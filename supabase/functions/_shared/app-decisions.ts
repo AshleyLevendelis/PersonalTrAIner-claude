@@ -176,7 +176,7 @@ export const APP_DECISIONS: AppDecision[] = [
 
   // ---- Training -----------------------------------------------------------------------------------------------------
   { area: 'Training', anchor: { file: 'src/lib/volume-adjust.ts', token: 'adjustDayVolumeAdvised' }, also: ['easier', 'lighter', 'deload', 'tired', 'fewer sets'],
-    rule: 'You can make a session lighter in a deload week, a second time, or below the plan\'s usual minimum sets; the app says why first. Below the minimum it takes one set off each exercise, never going under one set, and only for that one day, never as a lasting change; the weights do not change.',
+    rule: 'You can make one session lighter or heavier in a deload week, make it lighter a second time, or go below the plan\'s usual minimum sets; the app says why first. A lasting change leaves deload weeks alone and stops at the minimum. Below the minimum it takes one set off each exercise, never going under one set, and only for that one day, never as a lasting change; the weights do not change.',
     why: 'The minimum sets are what a planned session needs over a block; one lighter session on a bad day is a deliberate dip a coach gives, and easing a deload serves its job, recovery.' },
   { area: 'Training', anchor: { file: 'src/lib/volume-adjust.ts', token: 'adjustDayVolumeAdvised' }, also: ['easier', 'lighter', 'harder', 'warmup', 'warm-up'],
     rule: 'Making a session lighter or heavier never changes its warm-up moves.',
