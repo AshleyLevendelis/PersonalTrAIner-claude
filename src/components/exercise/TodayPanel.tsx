@@ -102,6 +102,7 @@ import type { ExerciseEntry } from '@/lib/exercise-db'
 // opened from a menu item, by a person who has something to explain about a
 // day — not a screen every load pays for. test:bundle holds the budget.
 const WhatHappenedSheet = lazyWithReload(() => import('./WhatHappenedSheet').then(m => ({ default: m.WhatHappenedSheet })))
+const DoseSheet = lazyWithReload(() => import('./DoseSheet').then(m => ({ default: m.DoseSheet })))
 const RemoveExerciseSheet = lazyWithReload(() => import('./RemoveExerciseSheet').then(m => ({ default: m.RemoveExerciseSheet })))
 // Same bargain as the two above: a sheet reached from one button at the foot
 // of the list, carrying the whole exercise catalogue's search with it.
@@ -268,6 +269,8 @@ export function TodayPanel({
   const [whatHappened, setWhatHappened] = useState<WhatHappenedTarget | null>(null)
   // Taking one exercise out — the drop-or-swap sheet (her ruling, 11 Sep 2026).
   const [removeTarget, setRemoveTarget] = useState<RemoveTarget | null>(null)
+  /** The exercise whose sets or reps are being changed, on today or a peeked day (advise, then allow, item 12). */
+  const [doseTarget, setDoseTarget] = useState<{ ref: SessionRef; exIndex: number } | null>(null)
   // REMEMBERED FOR TODAY'S DATE (run 5, M45): the Exercise tab is not kept
   // mounted, so a borrow held only in state was gone the moment she looked
   // at Home, and the sets she had logged on it with it.
@@ -1755,6 +1758,27 @@ export function TodayPanel({
       />
       </Suspense>
       <Suspense fallback={null}>
+      {doseTarget && (() => {
+        const t = editTarget(doseTarget.ref)
+        const planDay = t.ok ? t.planDayName : doseTarget.ref.planDayName
+        const ex = mesocycle?.find(w => w.week_number === doseTarget.ref.weekNumber)?.days.find(d => d.day === planDay)?.exercises[doseTarget.exIndex]
+        return (
+          <DoseSheet
+            target={ex ? { dayName: doseTarget.ref.sayDay, exercise: ex } : null}
+            profile={profile ?? null}
+            onClose={() => setDoseTarget(null)}
+            onSave={async (sets, reps, scope) => {
+              if (!profile || !mesocycle || !ex) return 'No plan to edit.'
+              if (!t.ok) return t.refusal
+              // Loaded with the sheet, never on first paint (test:bundle).
+              const { changeExerciseDose, writeRepRange } = await import('@/lib/exercise-dose')
+              const r = changeExerciseDose({ mesocycle, profile, weekNumber: doseTarget.ref.weekNumber, dayName: planDay, exIndex: doseTarget.exIndex, sets, reps, scope })
+              if (!r.changed) return sayDayIn(r.refusal ?? "That didn't change anything.", doseTarget.ref)
+              return applySessionEdit({ mesocycle: r.mesocycle, changed: true }, scope, `Changed ${ex.name} to ${sets} × ${reps ? writeRepRange(reps) : ex.reps}.`, undefined, doseTarget.ref.weekNumber)
+            }}
+          />
+        )
+      })()}
       <RemoveExerciseSheet
         target={removeTarget}
         onClose={() => { setRemoveTarget(null); setEditRefOverride(null) }}
@@ -1911,6 +1935,7 @@ export function TodayPanel({
                 onRemove={peekRef && profileId && mesocycle ? (exIndex, name) => { setEditRefOverride(peekRef); setRemoveTarget({ dayName: peekRef.sayDay, exIndex, exerciseName: name, weekNumber: peekRef.weekNumber }) } : undefined}
                 onMove={peekRef && profileId && mesocycle ? (exIndex, dir) => void moveExercise(exIndex, dir, peekRef) : undefined}
                 onAdd={peekRef && profileId && mesocycle ? () => { setEditRefOverride(peekRef); setAddOpen(true) } : undefined}
+                onChangeDose={peekRef && profileId && mesocycle ? exIndex => setDoseTarget({ ref: peekRef, exIndex }) : undefined}
                 onBan={handleBan}
                 onOpenDetail={onOpenDetail}
                 banBusyName={banBusy}
@@ -2245,6 +2270,7 @@ export function TodayPanel({
             banBusy={banBusy}
             onBan={handleBan}
             onRemove={profileId && mesocycle ? (exIndex, name) => setRemoveTarget({ dayName: todayRef.sayDay, exIndex, exerciseName: name }) : undefined}
+            onChangeDose={profileId && mesocycle ? exIndex => setDoseTarget({ ref: todayRef, exIndex }) : undefined}
             onMove={profileId && mesocycle ? moveExercise : undefined}
             onSetCompleted={(exerciseName, setNumber, _weight, _reps, restStr, sets) => {
               const restSeconds = parseRestSeconds(restStr)
@@ -2413,6 +2439,7 @@ function ExerciseList({
   onOpenHistory,
   onOpenDetail,
   onRemove,
+  onChangeDose,
   onMove,
   banBusy,
   onBan,
@@ -2437,6 +2464,8 @@ function ExerciseList({
   onOpenDetail?: (exerciseName: string) => void
   /** Open the take-it-out sheet for one slot. Absent when there is no plan to edit. */
   onRemove?: (exIndex: number, exerciseName: string) => void
+  /** Change one slot's sets or reps (advise, then allow, item 12). */
+  onChangeDose?: (exIndex: number) => void
   /** Reorder one slot within this session. */
   onMove?: (exIndex: number, direction: -1 | 1) => void
   banBusy: string | null
@@ -2556,6 +2585,7 @@ function ExerciseList({
       onSwap: () => onOpenSwap(dayName, exIndex, ex.name, sayDay),
       onBan: () => onBan(ex.name),
       onRemove: onRemove ? () => onRemove(exIndex, ex.name) : undefined,
+      onChangeDose: onChangeDose ? () => onChangeDose(exIndex) : undefined,
       onMove: onMove ? (direction: -1 | 1) => onMove(exIndex, direction) : undefined,
       canMoveUp: exIndex > 0,
       canMoveDown: exIndex < workout.exercises.length - 1,

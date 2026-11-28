@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { TesterReportMenuItem } from '@/components/TesterButtons'
-import { ArrowRightLeft, BookOpen, Ban, History, Info, MoreVertical, ArrowUp, ArrowDown, MinusCircle, Plus } from 'lucide-react'
+import { ArrowRightLeft, BookOpen, Ban, History, Info, MoreVertical, ArrowUp, ArrowDown, MinusCircle, Plus, SlidersHorizontal } from 'lucide-react'
 import { formatRampSets, groupExercises, isConditioningDay, mainLiftGroupIndex, type ExerciseGroup } from '@/lib/session-derive'
 import { getExerciseId } from '@/lib/exercise-db'
 import { RampStrip } from './RampStrip'
@@ -48,6 +48,8 @@ export interface ReadOnlyDayListProps {
   onRemove?: (exIndex: number, exerciseName: string) => void
   onMove?: (exIndex: number, direction: -1 | 1) => void
   onAdd?: () => void
+  /** Change one exercise's sets or reps on this day (advise, then allow, item 12). */
+  onChangeDose?: (exIndex: number, exerciseName: string) => void
   /** The same technique panel today's rows open — one dialog, several entry points. */
   onOpenDetail?: (exerciseName: string) => void
   /**
@@ -86,6 +88,7 @@ export function ReadOnlyDayList({
   onRemove,
   onMove,
   onAdd,
+  onChangeDose,
   onOpenDetail,
   onOpenHistory,
   banBusyName,
@@ -169,6 +172,12 @@ export function ReadOnlyDayList({
                   <DropdownMenuItem onClick={() => onMove(exIndex, 1)} data-testid="peek-move-down">
                     <ArrowDown className="size-3.5" />
                     Move later
+                  </DropdownMenuItem>
+                )}
+                {onChangeDose && (
+                  <DropdownMenuItem onClick={() => onChangeDose(exIndex, ex.name)} data-testid="peek-dose">
+                    <SlidersHorizontal className="size-3.5" />
+                    Change sets or reps
                   </DropdownMenuItem>
                 )}
                 {onRemove && (

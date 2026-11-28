@@ -101,8 +101,15 @@ earlier ruling of his and wait for his word.
     (23 checks, 8/8 mutations), `test:edit-tradeoff`, `test:exercise-detail`. Coach half: the coach already names a day.
 11. [x] **"Add exercise" on any day**, including a rest or recovery day. DONE 28 Nov 2026: today (rest and recovery
     cards, fix 9) and a past or future day's peek (fix 10).
-12. [ ] **Change an exercise's sets, reps or weight** for today or the block, on the row and by the coach. Weight
-    stays under the ceilings. Missing on both surfaces.
+12. [~] **Change an exercise's sets, reps or weight** for today or the block, on the row and by the coach. Weight
+    stays under the ceilings. Missing on both surfaces. SETS AND REPS DONE 28 Nov 2026 (screen + engine): "Change sets
+    or reps" on every exercise's ⋮, today and a peeked day; steppers, what the numbers cost said before the tap
+    (`doseAdvice`: over the role's ceiling, under its floor, past 20 reps on a lift that can be made heavier, under 6
+    off the main lift, which way the weight goes), Just today / Whole block (the block moves each week by the same step,
+    so a lighter week stays lighter); the pregnancy 8-rep floor is the only refusal. `changeExerciseDose`
+    (`src/lib/exercise-dose.ts`), `test:exercise-dose` (39 checks, 12/12), `verify:dose-change`. OPEN: the WEIGHT
+    (today's card works its number out from the log and the plan, which needs tracing first), and **the coach half
+    (Builder B)**: a tool that calls `changeExerciseDose` and shows `advice` on the offer.
 13. [ ] **The coach can start, plan or log a workout of his own** (the screen can).
 14. [ ] **A weights session on a future rest day, as part of the plan**, from either surface.
 15. [ ] **Move a session into next week** (session-move.ts keeps a move inside its own week).

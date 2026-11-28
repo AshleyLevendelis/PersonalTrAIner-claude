@@ -1,0 +1,86 @@
+// CHANGE SETS OR REPS (advise, then allow, item 12, 28 Nov 2026). He picks the numbers; what they cost is said under
+// them before anything is saved, and "Just today" / "Whole block" save it (the swap's own words). The one refusal is a
+// hard stop of his (the pregnancy rep floor), said where the buttons are.
+import { useEffect, useState } from 'react'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
+import { Minus, Plus } from 'lucide-react'
+import { doseAdvice, readRepRange, writeRepRange, MAX_REPS, MAX_SETS, type RepRange } from '@/lib/exercise-dose'
+import type { SwapScope } from '@/lib/mesocycle-edit'
+import type { Exercise, UserProfile } from '@/lib/types'
+
+export interface DoseTarget {
+  dayName: string
+  exercise: Exercise
+}
+
+function Stepper({ label, value, min, max, onChange, testId }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void; testId: string }) {
+  return (
+    <div className="flex items-center justify-between gap-3" data-testid={testId}>
+      <span className="text-sm">{label}</span>
+      <div className="flex items-center gap-2">
+        <Button type="button" variant="outline" size="icon" className="size-11" aria-label={`Fewer ${label.toLowerCase()}`} disabled={value <= min} onClick={() => onChange(value - 1)} data-step="down"><Minus className="size-4" /></Button>
+        <span className="w-8 text-center text-lg font-semibold tabular-nums" data-value>{value}</span>
+        <Button type="button" variant="outline" size="icon" className="size-11" aria-label={`More ${label.toLowerCase()}`} disabled={value >= max} onClick={() => onChange(value + 1)} data-step="up"><Plus className="size-4" /></Button>
+      </div>
+    </div>
+  )
+}
+
+export function DoseSheet({ target, profile, onClose, onSave }: {
+  target: DoseTarget | null
+  profile: UserProfile | null
+  onClose: () => void
+  /** Saves; a refusal or failure comes back as a sentence, null on success. */
+  onSave: (sets: number, reps: RepRange | null, scope: SwapScope) => Promise<string | null>
+}) {
+  const ex = target?.exercise
+  const was = readRepRange(ex?.reps)
+  const [sets, setSets] = useState(1)
+  const [reps, setReps] = useState<RepRange | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    if (!ex) return
+    setSets(ex.sets); setReps(readRepRange(ex.reps)); setError(null); setBusy(false)
+  }, [ex])
+
+  const changed = !!ex && (sets !== ex.sets || (!!reps && !!was && (reps.low !== was.low || reps.high !== was.high)))
+  const advice = ex && profile && changed ? doseAdvice(ex, sets, reps, profile) : []
+  const save = async (scope: SwapScope) => {
+    setBusy(true); setError(null)
+    const refusal = await onSave(sets, reps, scope)
+    setBusy(false)
+    if (refusal) setError(refusal)
+    else onClose()
+  }
+
+  return (
+    <Dialog open={!!target} onOpenChange={open => { if (!open) onClose() }}>
+      <DialogContent data-testid="dose-sheet">
+        <DialogHeader>
+          <DialogTitle className="pr-8">Change {ex?.name}</DialogTitle>
+          <DialogDescription>{target?.dayName}: now {ex?.sets} × {ex?.reps}</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          <Stepper label="Sets" value={sets} min={1} max={MAX_SETS} onChange={setSets} testId="dose-sets" />
+          {reps ? (
+            <>
+              <Stepper label="Reps, lowest" value={reps.low} min={1} max={reps.high} onChange={v => setReps({ ...reps, low: v })} testId="dose-reps-low" />
+              <Stepper label="Reps, highest" value={reps.high} min={reps.low} max={MAX_REPS} onChange={v => setReps({ ...reps, high: v })} testId="dose-reps-high" />
+            </>
+          ) : (
+            <p className="text-xs text-muted-foreground" data-testid="dose-no-reps">It's done for {ex?.reps}, so only its sets change here.</p>
+          )}
+          {changed && <p className="text-sm font-medium" data-testid="dose-new">New: {sets} × {reps ? writeRepRange(reps) : ex?.reps}</p>}
+          {advice.map(a => <p key={a} className="text-xs text-[color:var(--role-warn-text)]" data-testid="dose-advice">{a}</p>)}
+          {error && <p className="text-xs text-destructive" role="alert" data-testid="dose-error">{error}</p>}
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            <Button disabled={!changed || busy} onClick={() => save('today')} data-scope="today">Just today</Button>
+            <Button variant="outline" disabled={!changed || busy} onClick={() => save('permanent')} data-scope="permanent">Whole block</Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}

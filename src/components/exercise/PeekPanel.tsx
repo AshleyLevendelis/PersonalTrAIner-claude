@@ -68,6 +68,7 @@ export function PeekPanel({
   onRemove,
   onMove,
   onAdd,
+  onChangeDose,
   onOpenDetail,
   banBusyName,
   dayLabel,
@@ -82,6 +83,7 @@ export function PeekPanel({
   onRemove?: (exIndex: number, exerciseName: string) => void
   onMove?: (exIndex: number, direction: -1 | 1) => void
   onAdd?: () => void
+  onChangeDose?: (exIndex: number, exerciseName: string) => void
   /** Same technique panel the day view opens — one dialog, two entry points. */
   onOpenDetail?: (exerciseName: string) => void
   banBusyName: string | null
@@ -147,6 +149,7 @@ export function PeekPanel({
         onRemove={onRemove}
         onMove={onMove}
         onAdd={onAdd}
+        onChangeDose={onChangeDose}
         onOpenDetail={onOpenDetail}
         banBusyName={banBusyName}
         className="px-4 pb-2"
