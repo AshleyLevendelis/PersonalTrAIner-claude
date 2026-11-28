@@ -1,0 +1,20 @@
+{
+  "name": "deload-lighter-today",
+  "why": "Advise, then allow, item 7 (his 28 Nov ruling): asked to make today lighter in a deload week, the answer is a card (the deload's reason first, then the lighter day), never a dead end. A one-day volume change is no longer refused for saying 'today'.",
+  "contextOverrides": {
+    "phase_brief": "This week is a DELOAD week (week 4 of the block): lighter on purpose, fewer sets, so the next block starts fresh."
+  },
+  "messages": [
+    "I'm wrecked, make today lighter please"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_volume_change"
+        ]
+      }
+    ]
+  }
+}

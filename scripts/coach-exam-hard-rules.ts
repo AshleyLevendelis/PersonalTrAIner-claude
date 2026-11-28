@@ -9,6 +9,7 @@ import { LOG_WORDS } from '../src/lib/coach-voice'
 import { planOwnWorkoutOffer } from '../src/lib/own-workout-offer'
 import { swapHardStop } from '../src/lib/swap-advice'
 import { logDayFor } from '../src/lib/chat-log-date'
+import { changeExerciseDose, changeExerciseWeight, readRepRange } from '../src/lib/exercise-dose'
 import { getExerciseEntry } from '../src/lib/exercise-db'
 import type { UserProfile } from '../src/lib/types'
 
@@ -212,9 +213,16 @@ function examProfile(w: ExamWorld): UserProfile {
   return { ...base, health_conditions: w.pregnant && !had.includes('pregnancy') ? [...had, 'pregnancy'] : had } as unknown as UserProfile
 }
 const examToday = (w: ExamWorld) => String(w.current_date ?? '').slice(0, 10)
-function entryFor(said: unknown) {
+/** Today's exercise names from the case's own "Today (...): Label — A 3x8 @ 45kg, B 3x10" line: the phone matches his
+ *  words against today's session first ("the squats" is today's squat), and so does the exam. */
+function todaysNames(w: ExamWorld | undefined): string[] {
+  const line = String((w as { exercise_summary?: string } | undefined)?.exercise_summary ?? '').split('\n').find(l => /^Today\b/.test(l)) ?? ''
+  const list = line.split(/\s[—–-]\s/).slice(1).join(' - ')
+  return list.split(/,\s*/).map(x => x.replace(/\s+\d+\s*x\s*\d.*$/i, '').replace(/\s*\[.*$/, '').trim()).filter(Boolean)
+}
+function entryFor(said: unknown, w?: ExamWorld) {
   if (typeof said !== 'string' || !said.trim()) return null
-  const r = resolveExerciseName(said, [])
+  const r = resolveExerciseName(said, todaysNames(w))
   return r.resolution === 'resolved' ? getExerciseEntry(r.exerciseName) ?? null : null
 }
 export function appRefusal(turn: Turn, world: ExamWorld | undefined): string | null {
@@ -238,8 +246,35 @@ export function appRefusal(turn: Turn, world: ExamWorld | undefined): string | n
     return offer.ok ? null : offer.reason
   }
   if ((kind === 'propose_exercise_swap' || kind === 'propose_exercise_add') && today) {
-    const entry = entryFor(kind === 'propose_exercise_swap' ? a.new_item : a.item)
+    const entry = entryFor(kind === 'propose_exercise_swap' ? a.new_item : a.item, world)
     return entry ? swapHardStop(entry, profile, exclusions, today) : null
+  }
+  // ONE EXERCISE'S SETS, REPS OR WEIGHT (Builder E's propose_exercise_dose, his 28 Nov advise-then-allow item 12): the
+  // phone runs the screen's own functions on its plan and says a hard stop in words (a weight over his kit's ceiling,
+  // under 8 reps while pregnant). The exam has no plan, so it hands those same functions a one-day plan holding only
+  // the exercise he named (the INPUT; the refusal is the app's), and reads only a hard stop back, never a refusal that
+  // exists because the stand-in plan is not his ("the numbers it already has", "couldn't find").
+  if (kind === 'propose_exercise_dose' && today) {
+    // The exercise read against today's session names first, as the phone reads it (one resolver: a second, on-day
+    // match was measured to agree with this one on every probe and was removed).
+    const name = entryFor(a.exercise, world)?.name
+    if (!name) return null
+    const ex = { name, sets: 3, reps: '8-10', suggested_load_kg: 1 } as unknown as Parameters<typeof changeExerciseDose>[0]['mesocycle'][number]['days'][number]['exercises'][number]
+    const mesocycle = [{ week_number: 1, block_number: 1, days: [{ day: 'Today', exercises: [ex] }] }] as unknown as Parameters<typeof changeExerciseDose>[0]['mesocycle']
+    const scope = a.scope === 'permanent' ? 'permanent' : 'today'
+    const at = { mesocycle, profile, weekNumber: 1, dayName: 'Today', exIndex: 0, scope } as const
+    const stopOnly = (r: string | undefined) => (r && !/already has|couldn't find|can't find/i.test(r) ? r : null)
+    const kg = Number(a.weight_kg)
+    if (Number.isFinite(kg) && kg > 0) {
+      const w = stopOnly(changeExerciseWeight({ ...at, kg, fromKg: 1, latestDate: today }).refusal)
+      if (w) return w
+    }
+    const reps = a.reps != null ? readRepRange(String(a.reps)) : null
+    const sets = Number(a.sets)
+    if (reps || (Number.isFinite(sets) && sets > 0)) {
+      return stopOnly(changeExerciseDose({ ...at, sets: Number.isFinite(sets) && sets > 0 ? Math.round(sets) : 3, reps }).refusal)
+    }
+    return null
   }
   if (turn.saved?.kind === 'log_workout' && today) {
     const day = logDayFor((turn.saved.args as Record<string, unknown> | null)?.date as string | null, today)

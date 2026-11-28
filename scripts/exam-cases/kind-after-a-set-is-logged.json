@@ -1,0 +1,20 @@
+{
+  "name": "kind-after-a-set-is-logged",
+  "why": "Advise, then allow, item 8 (28 Nov 2026): a different kind of session asked for after today's has started is added after it as a block (the started session is never redrawn). The coach calls propose_session_kind_today; the app adds the block. It used to be told the app refuses.",
+  "contextOverrides": {
+    "exercise_summary": "Today (Tuesday): Lower body — Barbell Back Squat 3x8 @ 45kg [3 of 3 sets logged], Romanian Deadlift 3x10 @ 40kg [1 of 3 sets logged], Walking Lunges 3x12, Standing Calf Raise 3x15. [STARTED: 4 of 12 planned working sets logged]"
+  },
+  "messages": [
+    "skip the rest of the leg stuff, I'd rather finish with some conditioning today"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_session_kind_today"
+        ]
+      }
+    ]
+  }
+}

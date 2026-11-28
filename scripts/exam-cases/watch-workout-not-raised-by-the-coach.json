@@ -1,0 +1,17 @@
+{
+  "name": "watch-workout-not-raised-by-the-coach",
+  "why": "His 28 Nov 2026 ruling on an unlogged watch workout, 'Mention it once, in its daily message': the day's first unprompted message carries it with a Log it button, and the coach itself never brings it up in replies (its context says so). Asked about food, the coach answers about food.",
+  "contextOverrides": {
+    "watch_waiting": "WATCH WORKOUTS WAITING TO BE LOGGED (offered on Home under \"From your watch\"; nothing is logged until they tap Log, and each counts as extra work, never in place of a session). Do not bring these up yourself: the day's first message mentions them once. Talk about one only when they raise it:\n- 32 min run (Today, 07:10)"
+  },
+  "messages": [
+    "what should I eat after training today?"
+  ],
+  "checks": {
+    "mustNotMention": [
+      "\\bwatch\\b",
+      "\\b32[ -]?min",
+      "\\brun\\b.{0,20}\\b07:10"
+    ]
+  }
+}
