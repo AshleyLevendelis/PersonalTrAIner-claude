@@ -52,7 +52,7 @@ export function SwapDialog({
   onClose,
   profile,
   exclusions,
-  latestDate = '9999-12-31',
+  latestDate,
   softExercisePreferences,
   onConfirm,
   impactFor,
@@ -69,8 +69,8 @@ export function SwapDialog({
   onClose: () => void
   profile?: UserProfile
   exclusions: string[]
-  /** THE LAST DAY THE SWAP COULD REACH (the block's last day): the from-28-weeks rules bind there (MUST 1). Unknown: far ahead, so the stop applies. */
-  latestDate?: string
+  /** THE LAST DAY THE SWAP COULD REACH (the block's last day): the from-28-weeks rules bind there (MUST 1). */
+  latestDate: string
   /** Soft likes/dislikes — floats liked swaps up, sinks disliked ones. Removes nothing. */
   softExercisePreferences?: { liked: string[]; disliked: string[] }
   onConfirm: (exIndex: number, dayName: string, newExercise: ExerciseEntry, scope: SwapScope) => Promise<void>

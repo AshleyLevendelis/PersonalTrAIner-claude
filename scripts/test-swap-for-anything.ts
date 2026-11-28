@@ -48,7 +48,7 @@ async function main() {
   console.log('\n1b. The hard stops, on the ENTRY (a machine version, the pregnancy rules early and late, never-again)')
   const base = { equipment_access: 'full_gym', injuries: [], training_style: 'bodybuilding', training_experience: 'intermediate', health_conditions: [] } as unknown as UserProfile
   const hyper = getExerciseEntry('45-Degree Hyperextension Bench (Roman Chair)')
-  check('the fixture: a machine VERSION, outside the catalogue the add lookup searches', !!hyper && !EXERCISE_DATABASE.some(e => e.name === hyper.name) && resolveAdditionAnywhere(hyper.name, { ...base, injuries: ['lower_back'] } as unknown as UserProfile, []) === null)
+  check('the fixture: a machine VERSION, outside the catalogue the add lookup searches', !!hyper && !EXERCISE_DATABASE.some(e => e.name === hyper.name) && resolveAdditionAnywhere(hyper.name, { ...base, injuries: ['lower_back'] } as unknown as UserProfile, [], '2026-11-28') === null)
   const backStop = hyper ? swapHardStop(hyper, { ...base, injuries: ['lower_back'] } as unknown as UserProfile, [], '2026-11-28') : null
   check('a bad back STOPS that machine version (it was waved through: the add lookup returned nothing)', !!backStop && /loads your lower back axial, which your plan is protecting for your injuries, so I won't swap it in/.test(backStop), backStop)
   check('...and the same move is fine with no injury', !!hyper && swapHardStop(hyper, base, [], '2026-11-28') === null)
