@@ -2609,7 +2609,7 @@ export async function sessionDoneBefore(sessionId: string): Promise<boolean | nu
 }
 
 /** Opens a past day again (the write that closed it is being undone). Throws on a refused write, so Undo can say so. */
-export async function reopenPastSession(sessionId: string): Promise<void> {
+async function reopenPastSession(sessionId: string): Promise<void> {
   const { error } = await supabase.from('workout_sessions').update({ is_completed: false, finished_at: null }).eq('id', sessionId)
   if (error) throw error
 }
