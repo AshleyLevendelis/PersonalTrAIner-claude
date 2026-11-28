@@ -65,7 +65,7 @@ const words = (s: string) => s.replace("so I won't swap it in", "so I won't put 
  * HIS OWN NUMBERS MEET THE PLAN'S HARD STOPS TOO (his ruling 28 Nov 2026, "Same hard stop as the plan", over
  * warn-then-allow and over no check): a weight over the kit's ceiling for that lift (ONE function with the screen's
  * sheets, plannedWeightCeiling: the plan's own ceiling, a stated limit and a bag's strap limit; an exercise the app
- * cannot price fails closed to his kit's heaviest lift, never no limit), and, while
+ * cannot price takes no weight at all, never a guessed maximum), and, while
  * pregnant, a rep count under the plan's 8-rep floor, are refused with the reason. A rep count that is not a number
  * ("AMRAP", "45s") has no floor to read and is kept.
  */
@@ -73,9 +73,9 @@ function ownLiftNumbersStop(entry: ExerciseEntry, lift: Pick<OwnWorkoutOfferLift
   const kg = lift.weight ? Number(lift.weight) : null
   if (kg != null && Number.isFinite(kg) && kg > 0) {
     const c = plannedWeightCeiling(entry.name, profile)
-    if (kg > c.kg) return c.known
-      ? `${entry.name} at ${kg} kg is over the ${c.kg} kg your plan allows for it with your kit, so I won't put it in. Tell me a weight up to ${c.kg} kg.`
-      : `${entry.name} at ${kg} kg is over ${c.kg} kg, the heaviest any lift with your kit is given, so I won't put it in. Tell me a weight up to ${c.kg} kg.`
+    // An exercise the app cannot price has no weight it can check (A's re-review: never a guessed maximum).
+    if (!c.known) return `I can't check a weight for ${entry.name} against your kit, so I won't put it in at ${kg} kg. Tell me it without a weight, or pick one from the exercise list.`
+    if (kg > c.kg) return `${entry.name} at ${kg} kg is over the ${c.kg} kg your plan allows for it with your kit, so I won't put it in. Tell me a weight up to ${c.kg} kg.`
   }
   const lowest = /^(\d{1,3})(?:-\d{1,3})?$/.exec(lift.reps.trim())
   if (isPregnant(profile) && lowest && Number(lowest[1]) < PREGNANCY_REP_FLOOR) {

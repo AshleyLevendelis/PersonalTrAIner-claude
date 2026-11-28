@@ -906,7 +906,10 @@ console.log('\n3. Nothing has crept back up')
   // MOVED 28 Nov 2026: 3645 -> 3665, the coach half (Builder B) merged with main after PR #84. MEASURED 3650.
   // MOVED 28 Nov 2026: 3665 -> 3685, Builder A's fixes 9-12 merged with main after PR #85. MEASURED 3668 on the merged
   // tree (the sets/reps/weight sheet is its own on-demand chunk).
-  const TOTAL_BUDGET_KB = 3685
+  // MOVED 28 Nov 2026: 3685 -> 3700, Builder E's coach batch (the watch mention, the dose card, the past-day Undo,
+  // near-copies by chat) merged with A's re-review and D. MEASURED 3686 on the merged tree (1 over the old line). The
+  // app chunk measured 1754 of 1760: the next change to it moves that line too.
+  const TOTAL_BUDGET_KB = 3700
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

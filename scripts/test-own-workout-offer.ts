@@ -104,7 +104,7 @@ check('AT APPLY TOO: carded at 24 kg, refused once his dumbbells are said to sto
 // ONE CEILING WITH THE SCREEN (the lead's review, 28 Nov 2026): the number is plannedWeightCeiling's, whatever it is.
 {
   const { plannedWeightCeiling } = await import('../src/lib/weight-ceiling')
-  const c = plannedWeightCeiling('Hammer Curls', dbHome).kg
+  const cc = plannedWeightCeiling('Hammer Curls', dbHome); const c = cc.known ? cc.kg : -1
   const at = offer({ mode: 'start', items: [{ exercise: 'Hammer Curls', weight_kg: c }] }, dbHome)
   const over = offer({ mode: 'start', items: [{ exercise: 'Hammer Curls', weight_kg: c + 1 }] }, dbHome)
   check('the ceiling is the screen\'s own number: at it kept, one over refused, naming it', at.ok && !over.ok && over.reason.includes(`${c} kg`), { c, at, over })
