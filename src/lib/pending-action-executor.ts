@@ -1280,8 +1280,8 @@ export interface VolumeChangePayload {
 /**
  * ONE STEP FOR ONE WEEK'S DAY, read by the card and by confirm (advise, then allow, fix 7 of
  * docs/plans/advise-then-allow.md). A one-day change goes through in a deload week and under the plan's set floor, with
- * `advice` saying why; a lasting change skips a deload week (CSCS, mine: a standing change does not cancel the planned
- * recovery week) and stops at the floor, as it always did. Returns null for a week the change does not reach.
+ * `advice` saying why; a lasting change skips a deload week and stops at the floor, as it always did (the coaching
+ * basis is volume-adjust.ts's, on the why-sheet there). Returns null for a week the change does not reach.
  */
 export function volumeStepForWeek(
   week: MesocycleWeek,
@@ -1511,14 +1511,25 @@ export async function executeSessionKindToday(
   profile: UserProfile,
   mesocycle: MesocycleWeek[],
   payload: SessionKindTodayPayload,
+  /** Working sets logged on the day NOW: a card built before the session started never redraws it (fix 8). */
+  loggedSetsNow = 0,
 ): Promise<AdaptationResult> {
   const preImage = mesocycle
+  // A STARTED SESSION IS NEVER REDRAWN (fix 8): a card offering to REPLACE the day, tapped after sets were logged,
+  // writes nothing and says the better option; asked again, the app offers the block added after it instead.
+  if (!payload.offer.added && loggedSetsNow > 0) {
+    const kind = payload.offer.label.toLowerCase()
+    return { mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'session_kind', error: `You've started that session since I offered this, so I've left it as it is. Ask me again and I'll add the ${kind} work as a block after it.` }] } }
+  }
   // Fetched when used: this file is in the first download (TodayPanel imports
   // it), and the builder need not be (test:bundle, 20 Oct 2026).
   const { confirmSessionKindToday } = await import('./session-kind')
   const done = confirmSessionKindToday(mesocycle, payload.offer)
   if (!done.ok) return { mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'session_kind', error: done.refusal }] } }
-  const landed = [`${payload.dayName}: ${payload.offer.label} session, ${payload.offer.session.length} exercises, about ${payload.offer.minutes} min`]
+  // THE RECEIPT SAYS WHICH (fix 8): an added block is on top of the session, not in place of it.
+  const landed = [payload.offer.added
+    ? `${payload.dayName}: ${payload.offer.label} block added after the session, ${payload.offer.session.length} exercises, about ${payload.offer.minutes} min`
+    : `${payload.dayName}: ${payload.offer.label} session, ${payload.offer.session.length} exercises, about ${payload.offer.minutes} min`]
   const failed: { op: string; error: string }[] = []
   const week = done.mesocycle.find(w => w.week_number === payload.weekNumber)
   try { if (profile.id && week) await saveMesocycleWeek(profile.id, week) }
@@ -1537,12 +1548,14 @@ export async function undoSessionKindTodayWrite(
   weekNumber: number,
   dayName: string,
   loggedSets: number,
+  /** The exercises with working sets logged on the day: an ADDED block comes off while none of it is logged (fix 8). */
+  loggedNames?: string[],
 ): Promise<{ ok: true; mesocycle: MesocycleWeek[] } | { ok: false; refusal: string }> {
   const { undoSessionKindToday } = await import('./session-kind')
-  const back = undoSessionKindToday(mesocycle, weekNumber, dayName, loggedSets)
+  const back = undoSessionKindToday(mesocycle, weekNumber, dayName, loggedSets, loggedNames)
   if (!back.ok) return back
   const week = back.mesocycle.find(w => w.week_number === weekNumber)
-  if (week) await saveMesocycleWeek(profileId, week)
+  if (week && profileId) await saveMesocycleWeek(profileId, week)
   return { ok: true, mesocycle: back.mesocycle }
 }
 

@@ -1769,3 +1769,6 @@ export function coachMessageChips(key: string, d: { pattern?: { kind: string } |
     default: return []
   }
 }
+
+/** The receipt title when the different kind went on AFTER a started session (fix 8): nothing was swapped. */
+export const SESSION_KIND_BLOCK_ADDED = 'Block added'
