@@ -9171,6 +9171,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       // A card made before midnight and tapped after it would start a workout dated yesterday: it says so instead.
       const stale = payload.mode === 'start' && payload.date !== activeSession.date
       // THE HARD STOPS AGAIN AT APPLY (the lead's review): his injuries or the date may have changed while it sat.
+      // The near-copy table first: a version he named is found by its name, never refused as unknown.
+      await ensureNearCopies()
       const stopNow = stale ? null : ownWorkoutStopAtApply(payload, poolProfile, exerciseExclusions, activeSession.date)
       // Its set numbers run on after the day's logged sets AND the plan's own sets of that lift today, so ticking his
       // own Bench never fills the plan's Bench row (it is a separate workout).
