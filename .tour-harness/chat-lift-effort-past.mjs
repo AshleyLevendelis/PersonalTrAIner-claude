@@ -1,0 +1,65 @@
+// ---------------------------------------------------------------------------
+// HOW A LIFT FELT, TOLD ABOUT AN EARLIER DAY (handover item 8, 28 Nov 2026, Builder E). PORT 9966. "Last week's bench
+// felt easy": the card names that day; Apply puts the answer on that day's own last working set, at that day's time
+// (never today's, which would make an old session read as the latest); Undo takes it back. Once the lift is done
+// again (today), an answer about last week is kept as history and the card says the next weight goes by the latest.
+// The model is stubbed at the fetch boundary.
+// ---------------------------------------------------------------------------
+import { startDriver } from './driver-kit.mjs'
+
+const d = await startDriver({ port: 9966, page: 'chat.html', name: 'chat-lift-effort-past', openOfferDetails: true })
+const { send, ev, check, until, wait, go, shoot, finish } = d
+await send('Emulation.setFocusEmulationEnabled', { enabled: true })
+await send('Page.addScriptToEvaluateOnNewDocument', { source: `
+  const realFetch = window.fetch
+  window.fetch = async (url, init) => {
+    if (String(url).includes('chat-gemini')) {
+      const said = String(JSON.parse((init && init.body) || '{}').message || '')
+      const json = b => new Response(JSON.stringify(b), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      const back = n => { const [y, m, d] = String(window.__todayStr).split('-').map(Number); const x = new Date(Date.UTC(y, m - 1, d - n)); return x.toISOString().slice(0, 10) }
+      if (/last week/i.test(said)) return json({ reply: '', proposal: { kind: 'propose_lift_effort', rawArgs: { lift: window.__firstLoadedLift, felt: 'easy', date: back(7) } } })
+      const m = /^did (.+?) (\\d+x\\d+ at [\\d.]+ ?kg)$/.exec(said)
+      if (m) return json({ reply: '', logWorkout: { date: null, corrects_previous: false, entries: [{ raw_text: said, exercise_phrase: m[1], sets_phrase: m[2] }] } })
+      return json({ reply: 'Sure.' })
+    }
+    return realFetch(url, init)
+  }
+` })
+await go('&earlier=60&started=40')
+check('0. the chat is up', (await until(() => ev(`!!document.querySelector('textarea')`), v => v === true, 40)) === true)
+const lift = await ev('window.__firstLoadedLift ?? null')
+check('0a. a loaded lift with a set a week ago', typeof lift === 'string', lift)
+const say = async t => {
+  await ev(`(() => { const x = document.querySelector('textarea'); const s = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; s.call(x, ${JSON.stringify(t)}); x.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  await wait(300)
+  return ev(`(() => { const b = [...document.querySelectorAll('button')].find(x => /send/i.test(x.getAttribute('aria-label') || '')); if (!b || b.disabled) return false; b.click(); return true })()`)
+}
+const lastCard = () => ev(`(() => { const c = [...document.querySelectorAll('[data-testid="proposal-card"]')].pop(); return c ? c.innerText.replace(/\\s+/g, ' ') : null })()`)
+const body = () => ev('document.body.innerText')
+// The LAST row for that set: the fake inserts an upsert as a new row, where the database updates the one row.
+const row = () => ev(`(() => { const r = (window.__fakeDb.exercise_set_logs || []).filter(x => x.set_number === 1 && x.weight_kg === 60).pop(); return r ? { rpe: r.rpe ?? null, at: String(r.completed_at).slice(0, 10) } : null })()`)
+const weekAgo = await ev(`(() => { const [y, m, d] = String(window.__todayStr).split('-').map(Number); return new Date(Date.UTC(y, m - 1, d - 7)).toISOString().slice(0, 10) })()`)
+
+console.log('\n1. Last week’s lift: the card names that day\n')
+check('1a. he says how it felt', await say(`last week ${lift} felt easy`))
+const c1 = await until(lastCard, v => !!v && /down as too easy/.test(v), 60)
+check('1b. a card for THAT day, not today', !!c1 && new RegExp(`put ${lift.replace(/[()]/g, '.')} on \\w+ \\d+ \\w+ down as too easy`).test(c1), c1 ?? (await body()).slice(-300))
+check('1c. ...it was his latest, so the next weight hears it', /next weight/i.test(c1 ?? '') && !/goes by that latest session/.test(c1 ?? ''), c1)
+await shoot('chat-lift-effort-past-card')
+check('1d. Apply', await ev(`(() => { const b = [...document.querySelectorAll('button')].filter(x => /^Apply/.test((x.textContent || '').trim())).pop(); if (!b || b.disabled) return false; b.click(); return true })()`))
+const after = await until(row, v => !!v && v.rpe != null, 60)
+check('1e. the answer is on that day’s set', !!after && after.rpe != null, after)
+check('1f. ...and the set is still on THAT day (never stamped today)', after?.at === weekAgo, { after, weekAgo })
+
+console.log('\n2. Undo takes it back\n')
+await ev(`(() => { const b = [...document.querySelectorAll('button')].filter(x => (x.textContent || '').trim() === 'Undo').pop(); if (b) b.click() })()`)
+const undone = await until(row, v => !!v && v.rpe == null, 60)
+check('2a. the answer is gone again', !!undone && undone.rpe == null, undone)
+
+console.log('\n3. Done again since: kept as history, said so\n')
+check('3a. he logs the lift today', await say(`did ${lift} 3x8 at 62 kg`))
+await until(body, t => /logged|Logged/.test(t.slice(-400)), 60)
+check('3b. ...and says how last week’s felt', await say(`last week ${lift} felt easy`))
+const c3 = await until(lastCard, v => !!v && /goes by that latest session/.test(v), 60)
+check('3c. the card says the next weight goes by the latest session', /you've done .+ since, so the next weight goes by that latest session/.test(c3 ?? ''), c3)
+await finish()

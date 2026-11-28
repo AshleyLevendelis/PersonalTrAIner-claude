@@ -96,7 +96,7 @@ import { planStartDate } from '@/lib/program-calendar'
 import { ask, whichOne, didNotSave, personalBest, bestReadingOf, recordPhrase, weeksOnPlanSentence, turnedDownLine, whenSaid, NOT_LOADED_YET, WEEK_NOT_LOADED, RECEIPTS, RECEIPTS_UNDONE, SESSION_KIND_BLOCK_ADDED, sessionKindOtherDayDone, LOG_WORDS, OFFER_UNREACHABLE, SCOPE, MORE_MEALS, DAY_MOVE, REBALANCE, PLAN_RESTART, layoffCardLine, coachShortcutLabel } from '@/lib/coach-voice'
 import { layoffStatus, NO_LAYOFF, type LayoffStatus } from '@/lib/layoff'
 import { restartStillOffered } from '@/lib/plan-restart'
-import { getLastWorkingSessionDate, getSetsForDates, ensureSessionSynced, writeHistoricalSession, type SaveSetInput } from '@/lib/set-log-store'
+import { getLastWorkingSessionDate, getLastSessionSets, getSetsForDates, ensureSessionSynced, writeHistoricalSession, type SaveSetInput } from '@/lib/set-log-store'
 import { isHedged } from '@/lib/definite-mention'
 import { KIT_ITEMS, KIT_ITEM_LABELS, isKitItem, kitStatementInUserWords, kitItemsSaidNotOwned, describeKitStatement, kitItemsFor, kitOf, kitLine, kitInWords, type KitStatement } from '@/lib/kit-list'
 import type { KitController } from '@/lib/kit-change'
@@ -4723,15 +4723,55 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
   }
 
   /** What propose_lift_effort writes: the set as logged, the answer, and the answer before (for Undo). */
-  type LiftEffortPayload = { input: SaveSetInput; rpe: number; oldRpe: number | null }
+  type LiftEffortPayload = { input: SaveSetInput; rpe: number; oldRpe: number | null; past?: { completedAt: string; label: string } }
   /**
    * Builds propose_lift_effort's card (Builder D's route, wired 28 Nov 2026): "that bench felt easy" put on today's lift
    * as the Exercise screen's own Too easy / About right / Too hard does (SetGrid's sayEffort): its last working set, as
    * logged, with that answer. Today only: the screen asks it today, and the chat writes through the same facade.
    */
-  const buildLiftEffortProposal = (rawArgs: Record<string, unknown>): {
+  const buildLiftEffortProposal = async (rawArgs: Record<string, unknown>): Promise<{
     ok: true; scopeKey: string; preconditions: Record<string, unknown>; payload: LiftEffortPayload; diff: import('@/lib/pending-actions-store').ProposalDiff
-  } | { ok: false; reason: string } => {
+  } | { ok: false; reason: string }> => {
+    // AN EARLIER DAY (handover item 8, 28 Nov 2026): that day's own sets, through the same planner; the answer goes on
+    // the set as it was logged, at its own time (a fresh time would make an old session read as the latest).
+    if (typeof rawArgs.date === 'string' && rawArgs.date.trim() && rawArgs.date.trim() !== activeSession.date) {
+      const when = chatLogDay(rawArgs.date, true)
+      if (when.kind === 'refused') return { ok: false, reason: when.say }
+      if (when.kind !== 'past') return { ok: false, reason: "Tell me which day you did it." }
+      const day = when
+      let logs: ExerciseSetLog[] = []
+      try { logs = (await getSetsForDates(profile.id ?? '', [day.date])).get(day.date) ?? [] }
+      catch { return { ok: false, reason: `I couldn't read what you logged on ${day.label}, so nothing was noted. Try again in a moment.` } }
+      const weekNo = getActiveMesocycleWeek(planCreatedAt ?? profile.created_at, new Date(`${day.date}T12:00:00`), mesocycle.length || 4)
+      const thatDay = mesocycle.find(w => w.week_number === weekNo)?.days.find(d => d.day === day.dayName)
+      const plan = planLiftEffort({
+        logs, lift: String(rawArgs.lift ?? ''), said: String(rawArgs.felt ?? ''), dayWords: `on ${day.label}`,
+        prescribedSets: name => { const e = thatDay?.exercises.find(x => x.name === name); return e ? Number(e.sets) || null : null },
+        deloadWeek: !!mesocycle.find(w => w.week_number === weekNo)?.is_deload,
+      })
+      if (!plan.ok) return { ok: false, reason: plan.choices && plan.choices.length > 0 ? `${plan.reason} ${plan.choices.join(', ')}.` : plan.reason }
+      const set = plan.set
+      // ONLY THE LATEST SESSION OF A LIFT MOVES ITS NEXT WEIGHT (CSCS, mine): an answer about an older one is kept on
+      // that day as history, and the card says so rather than promising a change it will not make.
+      const exId = set.exercise_id ?? getExerciseId(set.exercise_name)
+      const latest = (await getLastSessionSets(profile.id ?? '', exId, activeSession.date).catch(() => []))[0]?.date ?? null
+      const newer = (!!latest && latest > day.date) || activeSession.logs.some(l => !l.is_warmup && (l.exercise_id ?? getExerciseId(l.exercise_name)) === exId)
+      const input: SaveSetInput = {
+        userId: profile.id ?? '', date: day.date, weekNumber: weekNo, day: day.dayName,
+        exerciseId: exId, exerciseName: set.exercise_name,
+        setNumber: set.set_number, weightKg: set.weight_kg, repsCompleted: set.reps_completed, unit: set.unit,
+        isBodyweight: set.is_bodyweight, addedLoadKg: set.added_load_kg ?? null, isWarmup: false, dropIndex: 0,
+      }
+      const follow = plan.lead.slice(plan.lead.indexOf('?') + 1).trim()
+      const note = newer ? `It's kept on ${day.label}; you've done ${plan.lift} since, so the next weight goes by that latest session.` : follow
+      return {
+        ok: true,
+        scopeKey: `${profile.id}:propose_lift_effort:${day.date}:${plan.lift}`,
+        preconditions: { date: day.date, lift: plan.lift },
+        payload: { input, rpe: plan.rpe, oldRpe: set.rpe ?? null, past: { completedAt: `${day.date}T12:00:00`, label: day.label } },
+        diff: { lead: ask(`put **${plan.lift}** on ${day.label} down as ${plan.row.after}`), rows: [plan.row], implications: [{ severity: 'info', text: note }], reversible: true },
+      }
+    }
     const today = todayResolved.day
     const plan = planLiftEffort({
       logs: activeSession.logs,
@@ -4758,6 +4798,19 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       // the next weight) go under it.
       diff: { lead: ask(`put **${plan.lift}** down as ${plan.row.after}`), rows: [plan.row], implications: [{ severity: 'info', text: plan.lead.slice(plan.lead.indexOf('?') + 1).trim() }], reversible: true },
     }
+  }
+
+  /** A past day's effort answer, written on the set as logged at that day's own time (the historical writer). */
+  const writePastEffort = async (payload: LiftEffortPayload, rpe: number | null): Promise<boolean> => {
+    if (!payload.past || !profile.id) return false
+    const i = payload.input
+    try {
+      await writeHistoricalSession({
+        userId: profile.id, date: i.date, weekNumber: i.weekNumber ?? null, day: i.day ?? '',
+        sets: [{ exerciseId: i.exerciseId, exerciseName: i.exerciseName, setNumber: i.setNumber, weightKg: i.weightKg, repsCompleted: i.repsCompleted, rpe, unit: i.unit, isBodyweight: i.isBodyweight, isWarmup: false, addedLoadKg: i.addedLoadKg, completedAt: payload.past.completedAt }],
+      })
+      return true
+    } catch { return false }
   }
 
   /**
@@ -7511,7 +7564,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         if (dose.ok) built = { scopeKey: dose.scopeKey, preconditions: dose.preconditions, payload: dose.payload as unknown as Record<string, unknown>, preImage: dose.preImage, diff: dose.diff }
         else refusal = dose.reason
       } else if (result.proposal.kind === 'propose_lift_effort') {
-        const le = buildLiftEffortProposal(result.proposal.rawArgs ?? {})
+        const le = await buildLiftEffortProposal(result.proposal.rawArgs ?? {})
         if (le.ok) built = { scopeKey: le.scopeKey, preconditions: le.preconditions, payload: le.payload as unknown as Record<string, unknown>, diff: le.diff }
         else refusal = le.reason
       } else if (result.proposal.kind === 'propose_own_workout') {
@@ -9090,8 +9143,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     } else if (row.kind === 'propose_lift_effort') {
       // THE SCREEN'S OWN WRITE (SetGrid's sayEffort): the set as logged, with the answer. Today only.
       const payload = row.payload as unknown as LiftEffortPayload
-      const ok = payload.input.date === activeSession.date && !!activeSession.logSet({ ...payload.input, rpe: payload.rpe })
-      receipt = ok ? { landed: [`${payload.input.exerciseName}: ${({ easy: 'too easy', right: 'about right', hard: 'too hard' } as const)[liftEffortFromRpe(payload.rpe) ?? 'right']}`], failed: [] } : { landed: [], failed: [{ op: 'propose_lift_effort', error: payload.input.date === activeSession.date ? "it didn't save on this phone" : 'that was for yesterday' }] }
+      // AN EARLIER DAY'S ANSWER goes on that day's set at its own time; today's through the screen's own facade.
+      const ok = payload.past ? await writePastEffort(payload, payload.rpe) : payload.input.date === activeSession.date && !!activeSession.logSet({ ...payload.input, rpe: payload.rpe })
+      receipt = ok ? { landed: [`${payload.input.exerciseName}${payload.past ? ` (${payload.past.label})` : ''}: ${({ easy: 'too easy', right: 'about right', hard: 'too hard' } as const)[liftEffortFromRpe(payload.rpe) ?? 'right']}`], failed: [] } : { landed: [], failed: [{ op: 'propose_lift_effort', error: payload.past ? "it didn't save" : payload.input.date === activeSession.date ? "it didn't save on this phone" : 'that was for yesterday' }] }
       title = ok ? RECEIPTS['propose_lift_effort'].done : RECEIPTS['propose_lift_effort'].failed
       rows = ok ? receipt.landed.map(line => { const [label, ...rest] = line.split(': '); return { label, detail: rest.join(': ') } }) : []
       undoToken = ok ? row.id : undefined
@@ -9666,7 +9720,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       } else if (row.kind === 'propose_lift_effort') {
         // The answer before goes back on the same set (none: no answer), only on the day it was given.
         const payload = row.payload as unknown as LiftEffortPayload
-        if (payload.input.date !== activeSession.date || !activeSession.logSet({ ...payload.input, rpe: payload.oldRpe })) return { refused: RECEIPTS_UNDONE.failed, keep: true }
+        if (payload.past) { if (!(await writePastEffort(payload, payload.oldRpe))) return { refused: RECEIPTS_UNDONE.failed, keep: true } }
+        else if (payload.input.date !== activeSession.date || !activeSession.logSet({ ...payload.input, rpe: payload.oldRpe })) return { refused: RECEIPTS_UNDONE.failed, keep: true }
         onLogsUpdated?.()
       } else if (row.kind === 'propose_own_workout') {
         // A started workout goes only while nothing in it is logged; a saved one is removed everywhere.

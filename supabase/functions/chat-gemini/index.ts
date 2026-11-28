@@ -1614,12 +1614,13 @@ const toolDeclarations = [
   {
     name: "propose_lift_effort",
     description:
-      "PROPOSES recording how one of TODAY'S lifts felt, as the Exercise screen's Too easy / About right / Too hard question does — this does NOT apply anything, the app shows a card and they tap Apply. Call it when they TELL you how a lift they did today felt ('that bench felt easy', 'squats were brutal today'). The app finds the lift in today's log, puts the answer on its last working set, and the next weight for it takes that into account. Pass their words; never a guess at how it felt (a maybe is not an answer). NOT log_workout (sets and reps), NOT record_session_feel (the whole session).",
+      "PROPOSES recording how one of TODAY'S lifts felt (or an EARLIER day's, when they say which: pass `date`), as the Exercise screen's Too easy / About right / Too hard question does — this does NOT apply anything, the app shows a card and they tap Apply. Call it when they TELL you how a lift they did felt ('that bench felt easy', 'squats were brutal today', 'Monday's deadlifts felt too heavy'). The app finds the lift in today's log, puts the answer on its last working set, and the next weight for it takes that into account. Pass their words; never a guess at how it felt (a maybe is not an answer). NOT log_workout (sets and reps), NOT record_session_feel (the whole session).",
     parameters: {
       type: "object",
       properties: {
         lift: { type: "string", description: "The lift, in their words ('bench', 'the squats')." },
         felt: { type: "string", description: "How it felt, in their words ('easy', 'about right', 'too hard')." },
+        date: { type: "string", description: "The day the lift was done, as YYYY-MM-DD, ONLY when it was not today ('yesterday' is today minus one). Omit for today." },
         origin_verbatim_quote: { type: "string", description: "The exact substring of the user's CURRENT message saying how it felt. Copied verbatim." },
       },
       required: ["lift", "felt", "origin_verbatim_quote"],
@@ -4248,7 +4249,7 @@ Keep this context in mind to ensure your greetings and questions naturally align
       if (name === "propose_lift_effort") {
         // Proposal, not a write: the app finds the lift in today's log and writes the answer on its last working set.
         return new Response(
-          JSON.stringify({ reply: "", proposal: { kind: "propose_lift_effort", rawArgs: { lift: args.lift, felt: args.felt } } }),
+          JSON.stringify({ reply: "", proposal: { kind: "propose_lift_effort", rawArgs: { lift: args.lift, felt: args.felt, date: args.date } } }),
           { headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
