@@ -12,7 +12,7 @@
 // guard against double-execution, that's the claim's job.
 // ---------------------------------------------------------------------------
 
-import { didNotSave, DAY_MOVE, logOnlyRefusal } from './coach-voice'
+import { didNotSave, DAY_MOVE } from './coach-voice'
 import { adjustDayVolumeAdvised, describeVolumeChange, isVolumeAdjustable, type VolumeDirection } from './volume-adjust'
 import { rebuildFromCurrentWeek, rebuiltLine } from './plan-invalidation'
 import { updateProfileField } from './profile-store'
@@ -103,6 +103,8 @@ export async function executeExerciseSwap(
   stops?: { profile: UserProfile; exclusions: string[]; latestDate: string },
 ): Promise<ExerciseSwapResult> {
   const preImage = mesocycle
+  // A near-copy is found by its name only once its table is loaded (it is fetched on its own, after first paint).
+  await (await import('./near-copies-loader')).ensureNearCopies()
   const newExercise = getExerciseEntry(payload.newExerciseName)
   if (stops && newExercise) {
     const { swapHardStop } = await import('./swap-advice')
@@ -116,9 +118,7 @@ export async function executeExerciseSwap(
       receipt: { landed: [], failed: [{ op: 'propose_exercise_swap', error: `"${payload.newExerciseName}" is no longer a recognized exercise` }] },
     }
   }
-  if (newExercise.log_only) {
-    return { mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'propose_exercise_swap', error: logOnlyRefusal(newExercise) }] } }
-  }
+  // A NEAR-COPY HE PICKED GOES IN (his ruling 28 Nov 2026, "Yes, with a note"), priced from the lift it is a version of.
 
   const updatedMesocycle = await swapExerciseInMesocycle({
     mesocycle,
@@ -298,10 +298,12 @@ export async function executeExerciseAdd(
   // replaying a stored diff.
   // The card's own lookup (28 Nov 2026): anything in the catalogue, the hard stops (injury, pregnancy, never-again)
   // checked again here because they may have changed since the card was made.
-  const looked = resolveAdditionAnywhere(payload.exerciseName, profile, exclusions)
-  // A machine version is outside the catalogue the lookup searches: found by its exact name (the card named it).
+  // A machine version or a near-copy (his "Yes, with a note") is outside the catalogue the lookup searches: found by
+  // its exact name (the card named it), and that name wins, as on the card.
+  await (await import('./near-copies-loader')).ensureNearCopies()
   const byName = getExerciseEntry(payload.exerciseName)
-  const found = looked ?? (byName && !byName.log_only ? { entry: byName, warnings: [] } : null)
+  const looked = byName?.log_only ? null : resolveAdditionAnywhere(payload.exerciseName, profile, exclusions)
+  const found = looked ?? (byName ? { entry: byName, warnings: [] } : null)
   if (!found) return fail(`I couldn't find ${payload.exerciseName} in the exercise list.`)
   if ('stop' in found) return fail(found.stop)
   const entry = found.entry

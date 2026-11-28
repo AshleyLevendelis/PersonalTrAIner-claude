@@ -440,6 +440,7 @@
     "verify:diary-preservation": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/diary-preservation.mjs",
     "verify:coach-speaks-first": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/coach-speaks-first.mjs",
     "verify:watch-mention": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/watch-mention.mjs",
+    "verify:chat-near-copy": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/chat-near-copy.mjs",
     "verify:coach-hello": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/coach-hello.mjs",
     "verify:edit-undo": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/edit-undo.mjs",
     "verify:allergy-profile": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/allergy-profile.mjs",

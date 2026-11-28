@@ -93,7 +93,7 @@ import { bestAmongLogged, logBubble } from '@/lib/log-words'
 import { appAsksFirst } from '@/lib/app-asks-first'
 import { logDayFor, refusalToTakeOff, type PastLogDay } from '@/lib/chat-log-date'
 import { planStartDate } from '@/lib/program-calendar'
-import { ask, whichOne, didNotSave, personalBest, bestReadingOf, recordPhrase, weeksOnPlanSentence, turnedDownLine, whenSaid, NOT_LOADED_YET, WEEK_NOT_LOADED, RECEIPTS, RECEIPTS_UNDONE, SESSION_KIND_BLOCK_ADDED, LOG_WORDS, OFFER_UNREACHABLE, SCOPE, MORE_MEALS, DAY_MOVE, REBALANCE, PLAN_RESTART, layoffCardLine, logOnlyRefusal, coachShortcutLabel } from '@/lib/coach-voice'
+import { ask, whichOne, didNotSave, personalBest, bestReadingOf, recordPhrase, weeksOnPlanSentence, turnedDownLine, whenSaid, NOT_LOADED_YET, WEEK_NOT_LOADED, RECEIPTS, RECEIPTS_UNDONE, SESSION_KIND_BLOCK_ADDED, LOG_WORDS, OFFER_UNREACHABLE, SCOPE, MORE_MEALS, DAY_MOVE, REBALANCE, PLAN_RESTART, layoffCardLine, coachShortcutLabel } from '@/lib/coach-voice'
 import { layoffStatus, NO_LAYOFF, type LayoffStatus } from '@/lib/layoff'
 import { restartStillOffered } from '@/lib/plan-restart'
 import { getLastWorkingSessionDate, getSetsForDates, ensureSessionSynced, writeHistoricalSession, type SaveSetInput } from '@/lib/set-log-store'
@@ -142,7 +142,8 @@ import { reasonChipsFor, reasonQuestion, equipmentNothingToChange, type Reasoned
 import { assessMealEdit, mealAskKey, type MealEditKind, type MealEditContext } from '@/lib/meal-tradeoff'
 import { settleWeek } from '@/lib/settle-week'
 import { shortenOrFloor, SHORTEST_VERSION_MINUTES } from '@/lib/exercise-plan'
-import { resolveAdditionAnywhere } from '@/lib/exercise-add-candidates'
+import { resolveAdditionAnywhere, nearCopyNote } from '@/lib/exercise-add-candidates'
+import { ensureNearCopies } from '@/lib/near-copies-loader'
 import { swapPatternAdvice, swapHardStop, swapFitWarnings } from '@/lib/swap-advice'
 import { blockSwapEndsOn } from '@/lib/block-swap-until'
 import { buildCoachLiftFeel } from '@/lib/lift-feel-context'
@@ -3235,6 +3236,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     // Raises" was a dead end too. resolveExerciseName is the resolver the set
     // parser already uses, so the chat means the same thing by a name however
     // it arrives.
+    await ensureNearCopies()
     const newResolved = resolveExerciseName(newItem, day.exercises.map(e => e.name))
     const coachEntry = newResolved.resolution === 'resolved' ? getExerciseEntry(newResolved.exerciseName) : undefined
     // WHEN SHE NAMED NOTHING, THE SWAP LIST CHOOSES (coach exam, 7 Nov 2026): a pick the list does not hold (kit she
@@ -3249,8 +3251,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     if (!newEntry) {
       return { ok: false, reason: swapNameFallback({ typed: newItem, oldExercise: oldEx.name, resolution: newResolved, profile: poolProfile, exclusions: exerciseExclusions }).text }
     }
-    // A NEAR-COPY IS NEVER PRESCRIBED (her ruling "Searchable, log-only"): said here, before any card is drawn.
-    if (newEntry.log_only) return { ok: false, reason: logOnlyRefusal(newEntry) }
+    // A NEAR-COPY HE NAMES GOES IN, WITH A NOTE (his ruling 28 Nov 2026, "Yes, with a note"; it reverses 3 Nov's
+    // "Searchable, log-only" for swapping): priced from the lift it is a version of, the card naming the plan's own
+    // choice (nearCopyNote, the screen's own sentence). The hard stops below still apply to it.
+    const copyNote = nearCopyNote(newEntry)
     // SWAP FOR ANYTHING, WITH THE WHY (advise-then-allow fix 17, 28 Nov 2026): his own named choice is no longer held
     // to the generator's pool. The hard stops stay stops, by the same lookup the coach's add uses: a move his injuries
     // list rules out, the pregnancy rules, his never-again list. Outside his kit, style or level it is said on the card.
@@ -3328,6 +3332,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
           // plan, and quoting a number here that confirm could supersede is the
           // thing this card was correct to refuse.
           ...(patternNote ? [{ severity: 'warn' as const, text: patternNote }] : []),
+          ...(copyNote ? [{ severity: 'info' as const, text: copyNote }] : []),
           ...fitWarnings.map(text => ({ severity: 'warn' as const, text })),
           { severity: 'info', text: 'Load recomputed for the new movement once you confirm.' },
           ...(impact.balancing ? [{ severity: 'info' as const, text: impact.balancing }] : []),
@@ -3360,7 +3365,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
    * state — the new length and the balance cost — do not read the weight, so
    * they are exact.
    */
-  const buildExerciseAddProposal = (rawArgs: Record<string, unknown>): {
+  const buildExerciseAddProposal = async (rawArgs: Record<string, unknown>): Promise<{
     ok: true
     scopeKey: string
     preconditions: Record<string, unknown>
@@ -3368,7 +3373,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     preImage: MesocycleWeek[]
     diff: import('@/lib/pending-actions-store').ProposalDiff
     advice: EditAdvice
-  } | { ok: false; reason: string } => {
+  } | { ok: false; reason: string }> => {
     const item = String(rawArgs.item ?? '')
     if (mesocycle.length === 0) return { ok: false, reason: NOT_LOADED_YET }
     if (!item) return { ok: false, reason: whichOne('exercise', 'add') }
@@ -3387,9 +3392,14 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     // ONE HARD-STOP RULE ON EVERY PATH (the lead's review, 28 Nov 2026): the add lookup searches the catalogue, so a
     // machine version (477 of them, outside it) came back "couldn't find"; it is found by name here, and every entry
     // meets swapHardStop at the farthest day the card can reach (the from-28-weeks rules too).
-    const looked = resolveAdditionAnywhere(item, poolProfile, exerciseExclusions)
-    const byName = (() => { const r = resolveExerciseName(item, []); const e = r.resolution === 'resolved' ? getExerciseEntry(r.exerciseName) : undefined; return e && !e.log_only ? e : undefined })()
-    const found = looked && 'entry' in looked ? looked : looked ? looked : byName ? { entry: byName, warnings: swapFitWarnings(byName, poolProfile, exerciseExclusions) } : null
+    // A NEAR-COPY HE NAMES (his ruling 28 Nov 2026, "Yes, with a note"): found by its own name, with the screen's note
+    // first; one he named exactly wins over a catalogue lift the words also reach.
+    await ensureNearCopies()
+    const byName = (() => { const r = resolveExerciseName(item, []); return r.resolution === 'resolved' ? getExerciseEntry(r.exerciseName) : undefined })()
+    const exactCopy = byName?.log_only && byName.name.toLowerCase() === item.trim().toLowerCase() ? byName : undefined
+    const looked = exactCopy ? null : resolveAdditionAnywhere(item, poolProfile, exerciseExclusions)
+    const viaName = (e: NonNullable<typeof byName>) => ({ entry: e, warnings: [...(nearCopyNote(e) ? [nearCopyNote(e)!] : []), ...swapFitWarnings(e, poolProfile, exerciseExclusions)] })
+    const found = looked ? looked : byName ? viaName(byName) : null
     if (!found) return { ok: false, reason: `I couldn't find ${item} in the exercise list. What's it called, or what does it work?` }
     if ('stop' in found) return { ok: false, reason: found.stop }
     const addStop = swapHardStop(found.entry, poolProfile, exerciseExclusions, editReachesUntil('permanent'))
@@ -6798,6 +6808,19 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
    * log of something already eaten is a record, so its card stays, under the refusal. A diet or the avoid list
    * refuses a card and leaves prose alone. docs/plans/runs-7-10-batch-1-safety.md.
    */
+  /** His words for a turn: a tap on one of the app's own chips (it names nothing) carries the message the chips asked
+   *  about, so "Do it anyway" after "swap chin-ups for paused bench" still names the paused bench. */
+  const wordsBehindChip = (history: ChatMessage[], said: string): string => {
+    const t = said.trim()
+    if (!t) return said
+    const askAt = [...history].map((m, i) => ({ m, i })).reverse().find(x => x.m.role === 'assistant')
+    if (!askAt) return said
+    const chips = [...(askAt.m.quickReplies ?? []), ...extractQuickReplies(askAt.m.content)]
+    if (!chips.some(c => c.trim().toLowerCase() === t.toLowerCase())) return said
+    const asked = history.slice(0, askAt.i).reverse().find(m => m.role === 'user')
+    return asked ? `${asked.content} ${said}` : said
+  }
+
   const processResponse = async (result: ChatApiResponse, userSaid = ''): ReturnType<typeof processResponseInner> => {
     const out = await processResponseChecked(result, userSaid)
     // WITH AN ALLERGEN RULE ON, THE COACH'S WORDS NEVER PROMISE WHAT THE APP CANNOT CHECK (allergies.ts). The app's own
@@ -7151,7 +7174,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
           built = { scopeKey: kitCard.scopeKey, preconditions: kitCard.preconditions, payload: kitCard.payload, diff: kitCard.diff }
           kindOverride = 'propose_kit_change'
         } else {
-          const swap = await buildExerciseSwapProposal(result.proposal.rawArgs, userSaid)
+          // A CHIP ANSWER CARRIES THE ASK BEHIND IT (28 Nov 2026, found driving a near-copy swap): "Do it anyway" names no
+          // lift, so the replacement HE named in the turn the app asked about was replaced by the swap list's first.
+          const swap = await buildExerciseSwapProposal(result.proposal.rawArgs, wordsBehindChip(messages, userSaid))
           if (swap.ok) { built = { scopeKey: swap.scopeKey, preconditions: swap.preconditions, payload: swap.payload as unknown as Record<string, unknown>, preImage: swap.preImage, diff: swap.diff }; advice = swap.advice }
           else refusal = swap.reason
         }
@@ -7410,7 +7435,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
             : "That's already a rest day on your plan, so there's no session to swap. I can bring one of this week's sessions onto it, or put some cardio on it instead."
         }
       } else if (result.proposal.kind === 'propose_exercise_add' && result.proposal.rawArgs) {
-        const ad = buildExerciseAddProposal(result.proposal.rawArgs)
+        const ad = await buildExerciseAddProposal(result.proposal.rawArgs)
         if (ad.ok) { built = { scopeKey: ad.scopeKey, preconditions: ad.preconditions, payload: ad.payload as unknown as Record<string, unknown>, preImage: ad.preImage, diff: ad.diff }; advice = ad.advice }
         else refusal = ad.reason
       } else if (result.proposal.kind === 'propose_exercise_ban' && result.proposal.rawArgs) {
