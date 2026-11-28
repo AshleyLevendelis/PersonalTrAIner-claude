@@ -76,6 +76,8 @@ import { buildCustomMealProposal } from '@/lib/custom-meal'
 import { buildMealFoodAddProposal, withKnockOn } from '@/lib/meal-food-add'
 import type { MealKnockOnFn, MealKnockOn } from '@/lib/meal-knock-on'
 import type { PoolOption } from '@/lib/meal-generation'
+import type { FreestyleController } from '@/lib/freestyle'
+import type { MealsElsewhereController } from '@/lib/coach-routes/meals-elsewhere'
 import { buildMealMoveProposal, type MealMovePayload } from '@/lib/meal-move'
 import type { MealRefit } from '@/lib/meal-refit'
 import type { TopUpOutcome, TopUpPlan } from '@/lib/meal-top-up'
@@ -385,6 +387,19 @@ interface ChatAssistantProps {
    * it cannot change the kit from here.
    */
   kitController?: KitController | null
+  // ITEM 1 OF THE ADVISE-THEN-ALLOW HANDOVER (agreed with Builder A, 28 Nov 2026): each is the SAME controller or save
+  // the screen uses, passed from App, so the coach's card applies through the screen's own path. Optional until App
+  // passes them; a card is offered only when its prop is there.
+  /** Profile's "Meals cooked for me" grid controller (makeMealsElsewhereController). */
+  mealsElsewhere?: MealsElsewhereController
+  /** Nutrition's freestyle-day controller (useMealDays' `freestyle`). */
+  freestyle?: FreestyleController
+  /** Saves cardio days a week and runs Profile's own rebuild; true only when both landed. */
+  onCardioDaysChange?: (n: 0 | 1 | 2 | 3) => Promise<boolean>
+  /** Profile's macro-split save (handleMacroSplitChange), true when it landed. */
+  onMacroSplitChange?: (patch: Partial<UserProfile>) => Promise<boolean>
+  /** Today's chosen dish per meal, the object Nutrition draws (the meal-markers context block). */
+  chosenMeals?: Partial<Record<MealSlotName, PoolOption>>
   /** Living targets from computeTargets (M0) — the SAME numbers the Nutrition tab shows, respecting the user's selected macro mode. Null when a body metric is missing; already guarded internally (line ~355) before any use. */
   macros: MacroTargets | null
   exercisePlan: WorkoutDay[]
