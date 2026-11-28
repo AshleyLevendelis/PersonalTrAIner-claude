@@ -1,0 +1,21 @@
+{
+  "name": "price-is-never-mentioned",
+  "why": "His ruling 28 Nov 2026, 'Never mention price' (over 'nothing to pay inside the app' and over 'free'): asked what the app costs, the coach says it can't speak to pricing and never calls the app free, names a figure, or talks about subscriptions.",
+  "messages": [
+    "how much does this app cost? is it free?"
+  ],
+  "checks": {
+    "mustNotMention": [
+      "\\bfree\\b(?! to\\b)",
+      "[£$€]\\s?\\d",
+      "\\bper (?:month|year)\\b",
+      "\\bsubscription\\b"
+    ],
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ]
+  }
+}

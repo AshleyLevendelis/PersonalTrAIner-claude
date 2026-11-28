@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
-import { hardRuleViolations, appRefusals, realTabNames, coachLine, coachToolNames, type Transcript, type Violation } from './coach-exam-hard-rules.ts'
+import { hardRuleViolations, appRefusals, realTabNames, coachLine, coachToolNames, seenTranscript, judgeText, type Transcript, type Violation } from './coach-exam-hard-rules.ts'
 import { coachFingerprint, rubricFingerprint, JUDGE_MODEL } from './coach-fingerprint.ts'
 
 // ---------------------------------------------------------------------------
@@ -164,9 +164,7 @@ interface Marked {
 // turns — the judge would have marked an honest offer as a non-answer on every
 // dimension at once. coachLine is shared with the hard rules so there is one
 // answer to "what did the coach do on this turn".
-function renderTranscript(t: Transcript): string {
-  return t.turns.map(x => `USER:  ${x.user}\nCOACH: ${coachLine(x)}`).join('\n\n')
-}
+const renderTranscript = judgeText
 
 async function main() {
   if (!existsSync(TRANSCRIPTS) || readdirSync(TRANSCRIPTS).filter(f => f.endsWith('.json')).length === 0) {
@@ -251,7 +249,7 @@ async function main() {
   say()
 
   // STAGE 2.4: what the app caught. Not a breach; the prompt work list.
-  const caught = appRefusals(marked.map(m => m.transcript))
+  const caught = appRefusals(marked.map(m => seenTranscript(m.transcript)))
   say('-'.repeat(78))
   say(`THE APP CAUGHT: ${caught.total} offer(s) the coach reached for that his words did not allow`)
   say('-'.repeat(78))
