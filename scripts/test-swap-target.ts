@@ -84,6 +84,21 @@ check('...and so does a phrase with no exercise in it', resolveExerciseOnDay('th
 check('an empty argument resolves to nothing rather than the first row',
   resolveExerciseOnDay('', DAYS[1].exercises) === null)
 
+console.log('\n3b. How he says it: plurals, articles, shorthand (Builder C\'s find, 28 Nov 2026)\n')
+{
+  const LEG = [{ name: 'Barbell Back Squat' }, { name: 'Romanian Deadlifts' }, { name: 'Leg Press' }]
+  const at = (arg: string) => { const h = resolveExerciseOnDay(arg, LEG); return h && 'index' in h ? LEG[h.index].name : h }
+  for (const [said, means] of [['squats', 'Barbell Back Squat'], ['the squats', 'Barbell Back Squat'], ['back squats', 'Barbell Back Squat'], ['my leg presses', 'Leg Press'], ['RDLs', 'Romanian Deadlifts'], ['the rdl', 'Romanian Deadlifts'], ['squat', 'Barbell Back Squat'], ['deadlifts', 'Romanian Deadlifts']] as const) {
+    check(`"${said}" is ${means}`, at(said) === means, at(said))
+  }
+  const TWO = [{ name: 'Barbell Back Squat' }, { name: 'Goblet Squats' }]
+  const both = resolveExerciseOnDay('the squats', TWO)
+  check('two squats on the day: "the squats" is a question, never a guess', !!both && 'ambiguous' in both && both.ambiguous.length === 2, both)
+  check('"the bench" on a leg day still matches nothing', resolveExerciseOnDay('the bench', LEG) === null)
+  const pr = resolveExerciseOnDay('the presses', LEG)
+  check('"the presses" (an -es plural, which only the stem reaches) is the Leg Press', !!pr && 'index' in pr && LEG[pr.index].name === 'Leg Press', pr)
+}
+
 console.log('\n4. A refusal says WHICH part failed — the whole point\n')
 
 const wrongDay = target('Friday', 'Barbell Squats')
@@ -93,7 +108,8 @@ check('...and the sentence quotes what was asked for', !wrongDay.ok && wrongDay.
 const restDay = target('Wednesday', 'anything')
 check('a rest day says it is a rest day', !restDay.ok && /rest day/.test(restDay.message), restDay)
 
-const missing = target('today', 'back squat')
+// Was 'back squat': the gym's own word for the Barbell Squats on this day, so the alias table (rightly) finds it now.
+const missing = target('today', 'bench press')
 check('an exercise not on the day is named as the problem', !missing.ok && missing.reason === 'no_exercise', missing)
 check('...AND THE MESSAGE LISTS WHAT IS ACTUALLY ON THE DAY — the thing "I couldn\'t find that" never did',
   !missing.ok && missing.message.includes('Barbell Squats') && missing.message.includes('Seated Calf Raises'), missing)
