@@ -177,7 +177,7 @@ export function ReadOnlyDayList({
                 {onChangeDose && (
                   <DropdownMenuItem onClick={() => onChangeDose(exIndex, ex.name)} data-testid="peek-dose">
                     <SlidersHorizontal className="size-3.5" />
-                    Change sets or reps
+                    Change sets, reps or weight
                   </DropdownMenuItem>
                 )}
                 {onRemove && (

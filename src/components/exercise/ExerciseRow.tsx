@@ -473,7 +473,7 @@ function ExerciseMenu({ ex, onOpenDetail, onOpenHistory, onSwap, onMove, canMove
         {onChangeDose && (
           <DropdownMenuItem onClick={onChangeDose} data-testid="dose-exercise">
             <SlidersHorizontal className="size-3.5" />
-            Change sets or reps
+            Change sets, reps or weight
           </DropdownMenuItem>
         )}
         {onRemove && (

@@ -4413,7 +4413,7 @@ function clampForCoherence(ex: Exercise, entry: ExerciseEntry, targetKg: number)
   // A WEIGHT SHE LIFTED IS EVIDENCE, NOT A GUESS (3 Nov 2026, CSCS). These clamps keep estimates in proportion; they
   // must not pull an earned 10 kg kickback back to 6 because another triceps lift is still on its guess (found by
   // test:rebuild-honours once the clamps compared load on the body).
-  if (ex.load_from_log) return
+  if (ex.load_from_log || ex.weight_set_by_user) return
   const before = ex.suggested_load_kg
   rebuildLoadForExercise(ex, entry, targetKg)
   if (before != null && ex.suggested_load_kg != null && ex.suggested_load_kg < before && !ex.load_hold) ex.load_hold = 'coherence'
@@ -4560,6 +4560,8 @@ export function enforceOneWeightPerPrescription(days: WorkoutDay[]): void {
   for (const day of days) {
     for (const ex of day.exercises) {
       if (ex.suggested_load_kg == null) continue
+      // A weight he set himself is his, not a copy to match (item 12, 28 Nov 2026).
+      if (ex.weight_set_by_user) continue
       const entry = findEntry(ex.name)
       if (!entry) continue
       // The same key the memo keys on, and the same one the gate groups by:

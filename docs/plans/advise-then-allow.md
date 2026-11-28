@@ -107,9 +107,15 @@ earlier ruling of his and wait for his word.
     (`doseAdvice`: over the role's ceiling, under its floor, past 20 reps on a lift that can be made heavier, under 6
     off the main lift, which way the weight goes), Just today / Whole block (the block moves each week by the same step,
     so a lighter week stays lighter); the pregnancy 8-rep floor is the only refusal. `changeExerciseDose`
-    (`src/lib/exercise-dose.ts`), `test:exercise-dose` (39 checks, 12/12), `verify:dose-change`. OPEN: the WEIGHT
-    (today's card works its number out from the log and the plan, which needs tracing first), and **the coach half
-    (Builder B)**: a tool that calls `changeExerciseDose` and shows `advice` on the offer.
+    (`src/lib/exercise-dose.ts`), `test:exercise-dose` (39 checks, 12/12), `verify:dose-change`. AND THE WEIGHT, same
+    day: the same sheet ("Change sets, reps or weight") starts at the number the card shows; the hard stop is the plan's
+    own ceiling for that lift with his kit (asked of prescribeLoad, strap limits included) and, from 28 weeks pregnant,
+    no heavier weight; today's slot is marked his (`weight_set_by_user`) so the card shows it over the log's
+    progression and the week's settle passes leave it; the block scales every later week by the same ratio.
+    `changeExerciseWeight`, `test:exercise-dose` §6-7 (59 checks, 9/9 more), `verify:dose-change` §3 (27 checks). NOT
+    PROVEN IN A BROWSER: the card choosing his weight over a LOGGED progression (the harness has no lift history; the
+    trace is the evidence). OPEN: **the coach half (Builder B)**: a tool that calls `changeExerciseDose` /
+    `changeExerciseWeight` and shows `advice` on the offer.
 13. [ ] **The coach can start, plan or log a workout of his own** (the screen can).
 14. [ ] **A weights session on a future rest day, as part of the plan**, from either surface.
 15. [ ] **Move a session into next week** (session-move.ts keeps a move inside its own week).

@@ -17,8 +17,9 @@
 import { getRoleSetCeiling, getRoleSetFloor } from './exercise-plan'
 import { getExerciseEntry, getVolumeRole } from './exercise-db'
 import { isMovementPrepRow } from './session-duration'
-import { isPregnant } from './health-conditions'
+import { isPregnant, lateInPregnancy } from './health-conditions'
 import { PREGNANCY_REP_FLOOR } from './pregnancy-rules'
+import { categorize, effectiveLoadingCeilingKg, formatLoad, labelModeForEntry, prescribeLoad } from './load-prescription'
 import type { SwapScope } from './mesocycle-edit'
 import type { Exercise, MesocycleWeek, UserProfile } from './types'
 
@@ -157,5 +158,110 @@ export function changeExerciseDose(p: DoseChangeParams): DoseChangeResult {
     return { ...w, days: w.days.map(x => (x.day === dayName ? { ...x, exercises } : x)) }
   })
   const advice = doseAdvice(target, sets, reps, profile)
+  return changed ? { mesocycle: next, changed: true, advice } : { mesocycle, changed: false, refusal: "I couldn't find that exercise on that day.", advice: [] }
+}
+
+// ---------------------------------------------------------------------------
+// CHANGING ONE EXERCISE'S WEIGHT (item 12, its second half, 28 Nov 2026).
+//
+// THE HARD STOP is the plan's own load ceiling for that lift with his kit, asked of prescribeLoad itself (the one place
+// the table, a stated limit and a bag's strap limit all live; beat-target-offer.ts's reachableKg does the same). Over
+// it is refused with the number it can be.
+//
+// TODAY'S CARD SHOWS IT: the slot is marked `weight_set_by_user`, which the card's live progression and the week's
+// settle passes leave alone (without it the log's number wins on most days, measured by trace: TodayPanel's
+// progression and cardLoadFor). Only this week's slot carries the mark, so his next session reads his log as usual.
+// THE BLOCK scales every later week of the block by the same ratio, rounded to the implement and capped at the same
+// ceiling, so a deload stays its fraction of the week before (CSCS, mine).
+// ---------------------------------------------------------------------------
+
+
+export interface WeightChangeParams {
+  mesocycle: MesocycleWeek[]
+  profile: UserProfile
+  weekNumber: number
+  dayName: string
+  exIndex: number
+  kg: number
+  scope: SwapScope
+  /** Today's date (YYYY-MM-DD), for the late-pregnancy hold. */
+  today: string
+}
+
+/** The most this lift can be given with his kit, or null when it has no weight to give (bodyweight). */
+export function weightCeilingFor(name: string, profile: UserProfile): number | null {
+  const entry = getExerciseEntry(name)
+  if (!entry) return null
+  // The table and a stated limit, then whatever prescribeLoad itself still takes off (a bag's strap limit).
+  const ceiling = effectiveLoadingCeilingKg(entry, categorize(entry), profile)
+  return prescribeLoad(entry, profile, { forceStartingWeightKg: ceiling }).starting_weight_kg ?? null
+}
+
+/** The weight rounded to what the implement can be (a plate, a dumbbell pair, a pin), as the plan prescribes it. */
+export function reachableWeightFor(name: string, kg: number, profile: UserProfile): number | null {
+  const entry = getExerciseEntry(name)
+  if (!entry) return null
+  return prescribeLoad(entry, profile, { forceStartingWeightKg: kg }).starting_weight_kg ?? null
+}
+
+export function weightAdvice(ex: Exercise, kg: number): string[] {
+  const was = ex.suggested_load_kg
+  if (was == null || was <= 0) return []
+  const change = (kg - was) / was
+  if (change > 0.2) return [`That's ${Math.round(change * 100)}% more than your plan's ${was} kg. A jump that size at once raises the risk of a strain; two smaller steps over two sessions gets you there with less.`]
+  if (change < -0.3) return [`That's well under your plan's ${was} kg, so it will do less for you. On a rough day it still counts; the plan picks up from what you lift.`]
+  return []
+}
+
+function withWeight(ex: Exercise, kg: number, mark: boolean): Exercise {
+  const entry = getExerciseEntry(ex.name)
+  const was = ex.suggested_load_kg ?? kg
+  const ratio = was > 0 ? kg / was : 1
+  return {
+    ...ex,
+    suggested_load_kg: kg,
+    suggested_load: entry ? formatLoad(kg, labelModeForEntry(entry)) : `~${kg}kg`,
+    per_set_load: ex.per_set_load ? ex.per_set_load.map(s => {
+      const k = Math.round(s.load_kg * ratio * 2) / 2
+      return { ...s, load_kg: k, display: entry ? formatLoad(k, labelModeForEntry(entry)) : `~${k}kg` }
+    }) : ex.per_set_load,
+    load_hold: undefined,
+    ...(mark ? { weight_set_by_user: true, load_guidance: 'You set this weight.' } : {}),
+  }
+}
+
+export function changeExerciseWeight(p: WeightChangeParams): DoseChangeResult {
+  const { mesocycle, profile, weekNumber, dayName, exIndex, kg, scope, today } = p
+  const target = mesocycle.find(w => w.week_number === weekNumber)?.days.find(d => d.day === dayName)?.exercises[exIndex]
+  if (!target) return { mesocycle, changed: false, refusal: "I couldn't find that exercise on that day.", advice: [] }
+  if (target.suggested_load_kg == null) return { mesocycle, changed: false, refusal: `${target.name} has no weight to set: it is your body weight. Its reps and sets can change.`, advice: [] }
+  if (!Number.isFinite(kg) || kg <= 0) return { mesocycle, changed: false, refusal: 'Type a weight above 0 kg.', advice: [] }
+  // HIS HARD STOP (the load ceilings, his ruling 28 Nov 2026): the most the plan would ever give this lift with his kit.
+  const ceiling = weightCeilingFor(target.name, profile)
+  if (ceiling != null && kg > ceiling) {
+    return { mesocycle, changed: false, refusal: `${kg} kg is over ${ceiling} kg, the most your plan would ever give ${target.name} with your kit, so it can't be saved. ${ceiling} kg or less can.`, advice: [] }
+  }
+  const set = reachableWeightFor(target.name, kg, profile) ?? kg
+  // HIS HARD STOP (the pregnancy rules): from 28 weeks the plan holds weights where they are, so none goes up.
+  if (lateInPregnancy(profile, today) && set > target.suggested_load_kg) {
+    return { mesocycle, changed: false, refusal: `From 28 weeks pregnant your plan holds every weight where it is, so ${target.name} can't go above ${target.suggested_load_kg} kg. Lighter can.`, advice: [] }
+  }
+  if (set === target.suggested_load_kg && target.weight_set_by_user) return { mesocycle, changed: false, refusal: 'That is the weight it already has.', advice: [] }
+  const ratio = set / target.suggested_load_kg
+  const reach = weeksReached(mesocycle, weekNumber, scope)
+  let changed = false
+  const next = mesocycle.map(w => {
+    if (!reach.has(w.week_number)) return w
+    const d = w.days.find(x => x.day === dayName)
+    const slot = d?.exercises[exIndex]
+    if (!d || !slot || !sameMovement(slot, target) || slot.suggested_load_kg == null) return w
+    const isThis = w.week_number === weekNumber
+    const kgHere = isThis ? set : (reachableWeightFor(slot.name, slot.suggested_load_kg * ratio, profile) ?? slot.suggested_load_kg)
+    changed = true
+    const exercises = d.exercises.map((e, i) => (i === exIndex ? withWeight(e, kgHere, isThis) : e))
+    return { ...w, days: w.days.map(x => (x.day === dayName ? { ...x, exercises } : x)) }
+  })
+  const advice = weightAdvice(target, set)
+  if (set !== kg) advice.unshift(`${kg} kg isn't a weight your kit makes, so it's set at ${set} kg.`)
   return changed ? { mesocycle: next, changed: true, advice } : { mesocycle, changed: false, refusal: "I couldn't find that exercise on that day.", advice: [] }
 }

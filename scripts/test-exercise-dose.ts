@@ -11,7 +11,10 @@
  * 5. No settle pass: an accessory given more sets than the main lift keeps them.
  */
 import { generateMesocycle } from '../src/lib/exercise-plan'
-import { changeExerciseDose, doseAdvice, readRepRange, writeRepRange } from '../src/lib/exercise-dose'
+import { changeExerciseDose, changeExerciseWeight, doseAdvice, readRepRange, writeRepRange, weightCeilingFor, weightAdvice } from '../src/lib/exercise-dose'
+import { settleWeekLoads } from '../src/lib/exercise-plan'
+import { getExerciseEntry } from '../src/lib/exercise-db'
+import { formatLoad, labelModeForEntry } from '../src/lib/load-prescription'
 import { isMovementPrepRow } from '../src/lib/session-duration'
 import type { UserProfile, MesocycleWeek } from '../src/lib/types'
 
@@ -136,6 +139,50 @@ console.log('\n5. No settle pass undoes what he asked')
 const over = Math.min(10, (dayOf(MESO, W1).exercises[MAIN_IDX]?.sets ?? 3) + 2)
 const o = changeExerciseDose({ mesocycle: MESO, profile: PROFILE, weekNumber: W1, dayName: DAY, exIndex: IDX, sets: over, reps: null, scope: 'today' })
 check('an accessory given more sets than the day\'s main lift keeps them', dayOf(o.mesocycle, W1).exercises[IDX].sets === over, { over, got: dayOf(o.mesocycle, W1).exercises[IDX].sets })
+
+console.log('\n6. The weight: his number, today or for the block, under the plan\'s own ceiling')
+const TODAY = '2026-11-28'
+const LIDX = dayOf(MESO, W1).exercises.findIndex((e, i) => !isMovementPrepRow(e) && (e.suggested_load_kg ?? 0) > 0
+  && blockWeeks.every(w => dayOf(MESO, w).exercises[i]?.name === e.name && (dayOf(MESO, w).exercises[i]?.suggested_load_kg ?? 0) > 0))
+const LEX = dayOf(MESO, W1).exercises[LIDX]
+check('a loaded lift, the same in every week of the block, is found', LIDX >= 0 && !!LEX)
+const was = LEX.suggested_load_kg!
+const up = changeExerciseWeight({ mesocycle: MESO, profile: PROFILE, weekNumber: W1, dayName: DAY, exIndex: LIDX, kg: was + 5, scope: 'today', today: TODAY })
+const upSlot = dayOf(up.mesocycle, W1).exercises[LIDX]
+check('today: this week\'s slot takes the weight (rounded to the kit)', up.changed && Math.abs(upSlot.suggested_load_kg! - (was + 5)) <= 2.5, { was, now: upSlot.suggested_load_kg, r: up.refusal })
+check('...its display string says the same number, in its own unit', upSlot.suggested_load === formatLoad(upSlot.suggested_load_kg!, labelModeForEntry(getExerciseEntry(LEX.name)!)), upSlot.suggested_load)
+check('...it is marked his, so today\'s card shows it over the log', upSlot.weight_set_by_user === true)
+check('...no later week changes', blockWeeks.slice(1).every(w => JSON.stringify(dayOf(up.mesocycle, w).exercises[LIDX]) === JSON.stringify(dayOf(MESO, w).exercises[LIDX])))
+check('...and its per-set weights follow (none left at the old top)', !upSlot.per_set_load || upSlot.per_set_load.every((s, i) => s.load_kg >= (LEX.per_set_load?.[i]?.load_kg ?? 0)), upSlot.per_set_load)
+const blk = changeExerciseWeight({ mesocycle: MESO, profile: PROFILE, weekNumber: W1, dayName: DAY, exIndex: LIDX, kg: was * 1.2, scope: 'permanent', today: TODAY })
+const ratios = blockWeeks.map(w => dayOf(blk.mesocycle, w).exercises[LIDX].suggested_load_kg! / dayOf(MESO, w).exercises[LIDX].suggested_load_kg!)
+check('the block: every week moves by about the same ratio, so a lighter week stays lighter', blk.changed && ratios.every(r => r > 1.05 && r < 1.4), ratios)
+check('...only this week is marked his', blockWeeks.every(w => !!dayOf(blk.mesocycle, w).exercises[LIDX].weight_set_by_user === (w === W1)))
+const kgCeil = weightCeilingFor(LEX.name, PROFILE)!
+const overW = changeExerciseWeight({ mesocycle: MESO, profile: PROFILE, weekNumber: W1, dayName: DAY, exIndex: LIDX, kg: kgCeil + 10, scope: 'today', today: TODAY })
+check('over the plan\'s ceiling for this lift with his kit: refused, naming the ceiling (his hard stop)', !overW.changed && overW.refusal?.includes(`${kgCeil} kg, the most your plan would ever give`) === true, overW.refusal)
+check('...the ceiling itself is allowed', changeExerciseWeight({ mesocycle: MESO, profile: PROFILE, weekNumber: W1, dayName: DAY, exIndex: LIDX, kg: kgCeil, scope: 'today', today: TODAY }).changed)
+const BW = dayOf(MESO, W1).exercises.findIndex(e => e.suggested_load_kg == null)
+const bwr = BW >= 0 ? changeExerciseWeight({ mesocycle: MESO, profile: PROFILE, weekNumber: W1, dayName: DAY, exIndex: BW, kg: 10, scope: 'today', today: TODAY }) : null
+check('a body-weight exercise has no weight to set: refused, pointing at sets and reps', BW < 0 || (!!bwr && !bwr.changed && /has no weight to set/.test(bwr.refusal ?? '')), bwr?.refusal)
+const LATE = { ...PROFILE, health_conditions: ['pregnancy'], due_date: '2027-01-10' } as unknown as UserProfile
+const lateUp = changeExerciseWeight({ mesocycle: MESO, profile: LATE, weekNumber: W1, dayName: DAY, exIndex: LIDX, kg: was + 5, scope: 'today', today: TODAY })
+check('from 28 weeks pregnant, a heavier weight: refused (his hard stop)', !lateUp.changed && /From 28 weeks pregnant/.test(lateUp.refusal ?? ''), lateUp.refusal)
+check('...a lighter one is allowed', changeExerciseWeight({ mesocycle: MESO, profile: LATE, weekNumber: W1, dayName: DAY, exIndex: LIDX, kg: Math.max(2.5, was - 5), scope: 'today', today: TODAY }).changed)
+check('...and early in pregnancy, heavier is allowed', changeExerciseWeight({ mesocycle: MESO, profile: { ...LATE, due_date: '2027-06-01' } as unknown as UserProfile, weekNumber: W1, dayName: DAY, exIndex: LIDX, kg: was + 5, scope: 'today', today: TODAY }).changed)
+check('a jump over 20% is advised, with the better option', weightAdvice({ ...LEX, suggested_load_kg: 50 }, 62.5).some(a => /^That's 25% more than your plan's 50 kg/.test(a)))
+check('...20% is not', weightAdvice({ ...LEX, suggested_load_kg: 50 }, 60).length === 0)
+check('a drop over 30% is advised; it still counts', weightAdvice({ ...LEX, suggested_load_kg: 50 }, 30).some(a => /well under your plan's 50 kg/.test(a)))
+check('...30% is not', weightAdvice({ ...LEX, suggested_load_kg: 50 }, 35).length === 0)
+
+console.log('\n7. The week\'s settle passes leave a weight he set alone')
+const twin = (kg: number, mine: boolean) => ({ ...LEX, suggested_load_kg: kg, suggested_load: formatLoad(kg, labelModeForEntry(getExerciseEntry(LEX.name)!)), per_set_load: null, ...(mine ? { weight_set_by_user: true } : {}) })
+const days = [{ day: 'Monday', focus: 'A', exercises: [twin(was + 10, true)] }, { day: 'Thursday', focus: 'B', exercises: [twin(was, false)] }] as any
+settleWeekLoads(days)
+check('one weight per prescription does not pull his higher number down to the other day\'s', days[0].exercises[0].suggested_load_kg === was + 10, days[0].exercises[0].suggested_load_kg)
+const days2 = [{ day: 'Monday', focus: 'A', exercises: [twin(was + 10, false)] }, { day: 'Thursday', focus: 'B', exercises: [twin(was, false)] }] as any
+settleWeekLoads(days2)
+check('...while an unmarked one still is (the pass still runs)', days2[0].exercises[0].suggested_load_kg === was, days2[0].exercises[0].suggested_load_kg)
 
 console.log(`\n${ran} checks ran.`)
 if (failures > 0) { console.error(`${failures} check(s) FAILED.`); process.exit(1) }

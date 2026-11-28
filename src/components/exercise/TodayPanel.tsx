@@ -1062,7 +1062,8 @@ export function TodayPanel({
       workout.exercises
         // ONLY A REP PRESCRIPTION (19 Nov 2026, his summary: "Suitcase Carry — Hit 40 reps on every set"): a carry's
         // "40m" and a hold's "30-45s" were read as rep counts. They follow the plan's own distance and load ramp.
-        .filter(ex => (ex.suggested_load_kg != null || ex.suggested_added_load_kg != null) && prescribedRepsHigh(ex.reps) != null
+        // A WEIGHT HE SET HIMSELF this week (item 12) is the card's, not the log's.
+        .filter(ex => !ex.weight_set_by_user && (ex.suggested_load_kg != null || ex.suggested_added_load_kg != null) && prescribedRepsHigh(ex.reps) != null
           // A WARM-UP MOVE IS NOT PROGRESSED FROM ITS LOG (24 Nov 2026, warmup.ts primerPrescription): a dose for the
           // person, priced the same on every route (checkDoubleProgression already leaves primers out).
           && getExerciseEntry(ex.name)?.mechanics_tier !== 'primer')
@@ -1762,19 +1763,35 @@ export function TodayPanel({
         const t = editTarget(doseTarget.ref)
         const planDay = t.ok ? t.planDayName : doseTarget.ref.planDayName
         const ex = mesocycle?.find(w => w.week_number === doseTarget.ref.weekNumber)?.days.find(d => d.day === planDay)?.exercises[doseTarget.exIndex]
+        // The weight the card shows: today's is worked out from the log (progressedLoads), another day's is the plan's.
+        const isToday = doseTarget.ref.date === todayRef.date
+        const shownKg = ex?.suggested_load_kg == null ? null : (isToday && !ex.weight_set_by_user ? progressedLoads[ex.name] ?? ex.suggested_load_kg : ex.suggested_load_kg)
         return (
           <DoseSheet
-            target={ex ? { dayName: doseTarget.ref.sayDay, exercise: ex } : null}
+            target={ex ? { dayName: doseTarget.ref.sayDay, exercise: ex, shownKg } : null}
             profile={profile ?? null}
             onClose={() => setDoseTarget(null)}
-            onSave={async (sets, reps, scope) => {
+            onSave={async (sets, reps, kg, scope) => {
               if (!profile || !mesocycle || !ex) return 'No plan to edit.'
               if (!t.ok) return t.refusal
               // Loaded with the sheet, never on first paint (test:bundle).
-              const { changeExerciseDose, writeRepRange } = await import('@/lib/exercise-dose')
-              const r = changeExerciseDose({ mesocycle, profile, weekNumber: doseTarget.ref.weekNumber, dayName: planDay, exIndex: doseTarget.exIndex, sets, reps, scope })
-              if (!r.changed) return sayDayIn(r.refusal ?? "That didn't change anything.", doseTarget.ref)
-              return applySessionEdit({ mesocycle: r.mesocycle, changed: true }, scope, `Changed ${ex.name} to ${sets} × ${reps ? writeRepRange(reps) : ex.reps}.`, undefined, doseTarget.ref.weekNumber)
+              const { changeExerciseDose, changeExerciseWeight, writeRepRange } = await import('@/lib/exercise-dose')
+              const base = { profile, weekNumber: doseTarget.ref.weekNumber, dayName: planDay, exIndex: doseTarget.exIndex, scope }
+              const doseMoved = sets !== ex.sets || (reps != null && writeRepRange(reps) !== ex.reps)
+              let next = mesocycle
+              if (doseMoved) {
+                const r = changeExerciseDose({ ...base, mesocycle: next, sets, reps })
+                if (!r.changed) return sayDayIn(r.refusal ?? "That didn't change anything.", doseTarget.ref)
+                next = r.mesocycle
+              }
+              if (kg != null) {
+                const w = changeExerciseWeight({ ...base, mesocycle: next, kg, today })
+                if (!w.changed) return sayDayIn(w.refusal ?? "That didn't change anything.", doseTarget.ref)
+                next = w.mesocycle
+              }
+              const now = next.find(w => w.week_number === doseTarget.ref.weekNumber)?.days.find(d => d.day === planDay)?.exercises[doseTarget.exIndex]
+              const said = now ? `${now.sets} × ${now.reps}${now.suggested_load_kg != null && kg != null ? ` at ${now.suggested_load_kg} kg` : ''}` : ''
+              return applySessionEdit({ mesocycle: next, changed: true }, scope, `Changed ${ex.name} to ${said}.`, undefined, doseTarget.ref.weekNumber)
             }}
           />
         )
@@ -2674,7 +2691,7 @@ function liveRowExercise(
   // already said "Held at 35kg" — the figure between them was still the
   // plan's. withWorkingLoadKg moves all three views of it together and
   // scales the ramp rather than flattening it; see its own note.
-  const printedEasedFrom = progressedLoads[ex.name] == null && easePrinted && ex.suggested_load_kg != null
+  const printedEasedFrom = progressedLoads[ex.name] == null && easePrinted && !ex.weight_set_by_user && ex.suggested_load_kg != null
     ? ex.suggested_load_kg : null
   const progressedLoad = progressedLoads[ex.name]
     ?? (printedEasedFrom != null ? easeWeightKg(printedEasedFrom, layoff, getExerciseEntry(ex.name)) : undefined)
