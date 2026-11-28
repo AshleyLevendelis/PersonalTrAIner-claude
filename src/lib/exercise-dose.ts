@@ -20,7 +20,7 @@ import { isMovementPrepRow } from './session-duration'
 import { isPregnant, lateInPregnancy } from './health-conditions'
 import { PREGNANCY_REP_FLOOR } from './pregnancy-rules'
 import { formatLoad, labelModeForEntry, prescribeLoad } from './load-prescription'
-import { overCeilingLine, plannedWeightCeiling } from './weight-ceiling'
+import { plannedWeightCeiling, plannedWeightStop } from './weight-ceiling'
 import type { SwapScope } from './mesocycle-edit'
 import type { Exercise, MesocycleWeek, UserProfile, WorkoutDay } from './types'
 
@@ -278,8 +278,9 @@ export function changeExerciseWeight(p: WeightChangeParams): DoseChangeResult {
   // find (a near-copy that did not load offline) is FAILED CLOSED: refused, never written unrounded (MUST 2).
   const ceiling = plannedWeightCeiling(target.name, profile)
   const set = ceiling.known ? reachableWeightFor(target.name, kg, profile) : null
-  if (set == null) return { mesocycle, changed: false, refusal: `The app can't find ${target.name} right now, so it can't check a weight against your kit. Try again with a signal, or change its sets and reps.`, advice: [] }
-  if (kg > ceiling.kg) return { mesocycle, changed: false, refusal: overCeilingLine(target.name, kg, ceiling), advice: [] }
+  if (!ceiling.known || set == null) return { mesocycle, changed: false, refusal: `The app can't find ${target.name} right now, so it can't check a weight against your kit. Try again with a signal, or change its sets and reps.`, advice: [] }
+  const over = plannedWeightStop(target.name, kg, ceiling)
+  if (over) return { mesocycle, changed: false, refusal: over, advice: [] }
   // HIS HARD STOP (the pregnancy rules): from 28 weeks the plan holds every weight, on the LAST day the change reaches.
   if (lateInPregnancy(profile, latestDate) && set > fromKg) {
     return { mesocycle, changed: false, refusal: `From 28 weeks pregnant your plan holds every weight where it is, so ${target.name} can't go above ${fromKg} kg${unitWord(target.name)}${scope === 'permanent' ? ' in any week this reaches' : ''}. Lighter can.`, advice: [] }
@@ -289,7 +290,13 @@ export function changeExerciseWeight(p: WeightChangeParams): DoseChangeResult {
   // block change from it would compound its discount. Only this week moves, and that is said.
   const testing = !!week?.isCalibrationWeek
   const reach = weeksReached(mesocycle, weekNumber, testing ? 'today' : scope)
-  const ratio = fromKg > 0 ? set / fromKg : 1
+  // LATER WEEKS MOVE FROM THE PLAN'S OWN NUMBER, never the card's (the lead's re-review, MUST A): the card's number can
+  // carry a break's easing or the log's progression, and a ratio to it would compound into every later week (after a
+  // break, setting the plan's own 100 kg over a card's 90 would have put next week's 102.5 at 112.5). When the card
+  // shows the plan's own number the ratio is his change; when it does not, the later weeks stay as the plan has them,
+  // and that is said.
+  const cardIsPlan = fromKg === target.suggested_load_kg
+  const ratio = cardIsPlan && fromKg > 0 ? set / fromKg : 1
   let changed = false
   const next = mesocycle.map(w => {
     if (!reach.has(w.week_number)) return w
@@ -306,6 +313,7 @@ export function changeExerciseWeight(p: WeightChangeParams): DoseChangeResult {
   const advice = weightAdvice(target.name, fromKg, set)
   if (set !== kg) advice.unshift(`${kg} kg isn't a weight your kit makes, so it's set at ${set} kg${unitWord(target.name)}.`)
   if (easedNote && set > fromKg) advice.push(easedNote)
+  if (!cardIsPlan && !testing && scope === 'permanent' && reach.size > 1) advice.push(`The weeks after this one stay as your plan has them: today's ${fromKg} kg came from your recent lifting${easedNote ? ' and time off' : ''}, not the plan, so they follow what you lift.`)
   if (testing && scope === 'permanent') advice.push('This is your testing week, so only this week changes: the weeks after it are set from what you lift here.')
   return changed ? { mesocycle: next, changed: true, advice } : { mesocycle, changed: false, refusal: "I couldn't find that exercise on that day.", advice: [] }
 }

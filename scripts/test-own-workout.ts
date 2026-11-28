@@ -156,10 +156,20 @@ console.log('\n8. The plan\'s hard stops hold on his own workout (his ruling 28 
   const most = Number(said.match(/is over (\d+(?:\.\d+)?) kg/)?.[1])
   const at = { ...empty, name: 'Push', items: [{ ...db, weight: String(most) }] }
   check('...the ceiling itself is fine, and so is no weight', most > 0 && most < 100 && planProblem(at, me) === null && planProblem({ ...at, items: [{ ...db, weight: '' }] }, me) === null, most)
-  // A NAME THE APP DOES NOT KNOW (MUST 2): "Add 'my press'" at 9999 kg was saved. It fails closed to his kit's heaviest.
-  const mine = { ...empty, name: 'Mine', items: [{ ...newPlanLift('my weird press'), weight: '9999' }] }
-  check('a typed exercise the app does not know still has a ceiling: 9999 kg is refused', /^my weird press: 9999 kg is over \d+(\.\d+)? kg, the heaviest any lift with your kit is given, so it can't be saved\./.test(planProblem(mine, me) ?? ''), planProblem(mine, me))
-  check('...an ordinary weight for it is fine', planProblem({ ...mine, items: [{ ...mine.items[0], weight: '20' }] }, me) === null)
+  // A NAME THE APP DOES NOT KNOW (the re-review, SHOULD C): no weight can be planned for it, with the reason; with no
+  // weight it is fine (a workout of his own may hold anything he names).
+  const mine = { ...empty, name: 'Mine', items: [{ ...newPlanLift('my weird press'), weight: '20' }] }
+  check('a typed exercise the app does not know: a planned weight is refused, saying why and what to do', /^my weird press: the app doesn't know this exercise, so it can't check a weight for it against your kit\. Pick it from the list, or leave the weight blank\.$/.test(planProblem(mine, me) ?? ''), planProblem(mine, me))
+  check('...with no weight it is fine', planProblem({ ...mine, items: [{ ...mine.items[0], weight: '' }] }, me) === null)
+  // A SAVED WORKOUT ON A DAY (SHOULD D): the stops are asked on THAT day.
+  const { planStopsOn } = await import('../src/lib/own-workout-plans')
+  const sore = { ...(me as object), injuries: ['shoulders'] } as never
+  const pressPlan = { ...empty, name: 'Push', items: [newPlanLift('Overhead Press')] }
+  check('a saved workout holding a move his injuries rule out is stopped on the day, with the reason', /protecting for your injuries, so it can't be picked/.test(planStopsOn(pressPlan, sore, [], '2026-12-01') ?? ''), planStopsOn(pressPlan, sore, [], '2026-12-01'))
+  const late = { ...(me as object), health_conditions: ['pregnancy'], due_date: '2027-03-01' } as never
+  const lunge = { ...empty, name: 'Legs', items: [newPlanLift('Bulgarian Split Squats')] }
+  check('...a move from the 28-weeks list: fine on a day before 28 weeks, stopped on a day after', planStopsOn(lunge, late, [], '2026-11-01') === null && /28 weeks pregnant/.test(planStopsOn(lunge, late, [], '2027-01-01') ?? ''), [planStopsOn(lunge, late, [], '2026-11-01'), planStopsOn(lunge, late, [], '2027-01-01')])
+  check('the day screen asks it before a saved workout starts or goes on a day, never for a past day', /const stop = profile && date >= today \? planStopsOn\(p, profile, exclusions \?\? \[\], date\) : null/.test(readFileSync('src/components/exercise/OwnWorkoutDay.tsx', 'utf8')))
   const pregnant = { ...(me as object), health_conditions: ['pregnancy'] } as never
   const heavy = { ...empty, name: 'Legs', items: [{ ...newPlanLift('Goblet Squat'), reps: '5' }] }
   check('while pregnant, reps under 8 are refused with the reason', planProblem(heavy, pregnant) === "Goblet Squat: while you're pregnant your plan keeps every set at 8 reps or more, so 5 can't be saved.", planProblem(heavy, pregnant))

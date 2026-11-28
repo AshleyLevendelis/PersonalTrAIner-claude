@@ -237,9 +237,13 @@ const gr = W({ mesocycle: ghost, kg: 123.4 })
 check('an exercise the app cannot find: refused, saying why (fails closed)', !gr.changed && /can't find Mystery Press 9000/.test(gr.refusal ?? ''), gr.refusal)
 check('...and the plan is handed back untouched', gr.mesocycle === ghost)
 const typed = plannedWeightCeiling('my weird press', PROFILE)
-check('a name the app does not know still has a ceiling: his kit\'s heaviest lift, never unbounded', !typed.known && typed.kg > 0 && typed.kg < 1000, typed)
-const homeTyped = plannedWeightCeiling('my weird press', { ...PROFILE, equipment_access: 'home_gym' } as unknown as UserProfile)
-check('...and it is HIS kit\'s heaviest: a home gym\'s is lower than a full gym\'s', homeTyped.kg > 0 && homeTyped.kg < typed.kg, { home: homeTyped.kg, gym: typed.kg })
+check('a name the app does not know has NO weight that can be planned (the re-review, SHOULD C: no guessed maximum)', !typed.known, typed)
+// MUST B: a KNOWN body-weight move that takes added weight (a belt) keeps its own ceiling, never the unknown answer.
+const belt = ['Weighted Pull-Ups', 'Weighted Dips', 'Pull-Ups', 'Dips'].find(n => !!getExerciseEntry(n)) ?? ''
+const beltC = plannedWeightCeiling(belt, { ...PROFILE, equipment_access: 'bodyweight' } as unknown as UserProfile)
+check('a known body-weight move (pull-ups, dips) has its own ceiling, above 10 kg, on a body-weight kit too', !!belt && beltC.known && beltC.kg >= 10, { belt, beltC })
+const beltGym = plannedWeightCeiling(belt, PROFILE)
+check('...and on a full gym it is that move\'s own, not a leg press\'s', beltGym.known && beltGym.kg < 200, beltGym)
 // A STATED LIMIT BINDS: dumbbells up to 20 kg.
 const DB = dayOf(MESO_NC, W1).exercises.findIndex(e => /dumbbell/i.test(e.name) && (e.suggested_load_kg ?? 0) > 0)
 const LIMITED = { ...PROFILE, max_dumbbell_kg: 20 } as unknown as UserProfile
@@ -260,9 +264,18 @@ if (DB >= 0) {
 const shown = was + 10
 const fromShown = W({ kg: shown + 2.5, fromKg: shown })
 check('advice measures from the card\'s number (+2.5 on the card\'s number is no jump)', fromShown.changed && !fromShown.advice.some(a => /% more than/.test(a)), fromShown.advice)
-const blkShown = W({ kg: shown * 1.1, fromKg: shown, scope: 'permanent' })
-const r2 = blockWeeks.slice(1).map(w => dayOf(blkShown.mesocycle, w).exercises[LIDX].suggested_load_kg! / dayOf(MESO_NC, w).exercises[LIDX].suggested_load_kg!)
-check('the block scales by the ratio to the card\'s number (about 1.1), not to the plan\'s', r2.every(r => r > 1.02 && r < 1.2), r2)
+// MUST A: later weeks move from the PLAN's number, never the card's. After a break the card shows less than the plan;
+// with progression it shows more. Either way the later weeks keep the plan's numbers, and that is said.
+for (const [label, card] of [['a break-eased card (shows 10 under the plan)', was - 10], ['a progressed card (shows 10 over the plan)', was + 10]] as const) {
+  const b = W({ kg: was, fromKg: card, scope: 'permanent', easedNote: card < was ? 'EASED' : null })
+  const later = blockWeeks.slice(1).map(w => dayOf(b.mesocycle, w).exercises[LIDX].suggested_load_kg === dayOf(MESO_NC, w).exercises[LIDX].suggested_load_kg)
+  check(`${label}, Whole block: today takes his number, every later week keeps the plan's`, b.changed && dayOf(b.mesocycle, W1).exercises[LIDX].suggested_load_kg === was && later.every(Boolean), { later, today: dayOf(b.mesocycle, W1).exercises[LIDX].suggested_load_kg })
+  check('...and that is said', b.advice.some(a => /The weeks after this one stay as your plan has them/.test(a)), b.advice)
+}
+// A card showing the plan's own number: the block moves by his ratio.
+const planCard = W({ kg: was * 1.1, fromKg: was, scope: 'permanent' })
+const r2 = blockWeeks.slice(1).map(w => dayOf(planCard.mesocycle, w).exercises[LIDX].suggested_load_kg! / dayOf(MESO_NC, w).exercises[LIDX].suggested_load_kg!)
+check('a card showing the plan\'s own number, Whole block: every later week moves by about his ratio (1.1)', r2.every(r => r > 1.02 && r < 1.2), r2)
 const eased = W({ kg: was, fromKg: was - 5, easedNote: 'EASED-LINE' })
 check('going above a break-eased number keeps the easing sentence', eased.advice.includes('EASED-LINE'))
 check('...going lower does not', !W({ kg: was - 7.5, fromKg: was - 5, easedNote: 'EASED-LINE' }).advice.includes('EASED-LINE'))
