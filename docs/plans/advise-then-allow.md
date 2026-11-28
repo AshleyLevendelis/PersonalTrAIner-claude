@@ -92,10 +92,15 @@ earlier ruling of his and wait for his word.
    first"). DONE 28 Nov 2026 (engine + screen): the week's own tier prescription, counted as a session, the reason
    first (`restDayAdditionNote`). `test:exercise-add`, `verify:rest-day` §13. **Coach half: Builder B**, the executor's
    own refusal (pending-action-executor ~301) goes; call `addExerciseToSession` and show `restDayAdditionNote`.
-10. [ ] **A past or future day's exercises have the full menu** (swap, remove, move, add), and a swap that cannot
-    happen says why instead of doing nothing (TodayPanel peek).
-11. [~] **"Add exercise" on any day**, including a rest or recovery day. TODAY DONE 28 Nov 2026 (rest and recovery
-    cards); a past or future day's peek still has no Add (with item 10).
+10. [x] **A past or future day's exercises have the full menu** (swap, remove, move, add), and a swap that cannot
+    happen says why instead of doing nothing (TodayPanel peek). DONE 28 Nov 2026 (screen): the peek's ⋮ has Move
+    earlier / later and Take out, and the day has "Add an exercise", each through today's own sheets and edits, saved
+    in THAT day's plan week; a move that fails says so on the peek. The "swap says why" half needed nothing: since fix 1
+    every kind of day is editable, so no swap is refused (the week view now reads a day's own plan week, as the strip
+    does). Today's reason chips are not offered on another day's remove sheet (they change today). `verify:peek-edits`
+    (23 checks, 8/8 mutations), `test:edit-tradeoff`, `test:exercise-detail`. Coach half: the coach already names a day.
+11. [x] **"Add exercise" on any day**, including a rest or recovery day. DONE 28 Nov 2026: today (rest and recovery
+    cards, fix 9) and a past or future day's peek (fix 10).
 12. [ ] **Change an exercise's sets, reps or weight** for today or the block, on the row and by the coach. Weight
     stays under the ceilings. Missing on both surfaces.
 13. [ ] **The coach can start, plan or log a workout of his own** (the screen can).

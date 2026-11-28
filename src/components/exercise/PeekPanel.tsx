@@ -65,6 +65,9 @@ export function PeekPanel({
   onExit,
   onSwap,
   onBan,
+  onRemove,
+  onMove,
+  onAdd,
   onOpenDetail,
   banBusyName,
   dayLabel,
@@ -75,6 +78,10 @@ export function PeekPanel({
   onExit: () => void
   onSwap: (exIndex: number, exerciseName: string) => void
   onBan: (exerciseName: string) => void | Promise<void>
+  /** The rest of the exercise menu on this day (fix 10): take out, move, add. Absent where the day cannot be edited. */
+  onRemove?: (exIndex: number, exerciseName: string) => void
+  onMove?: (exIndex: number, direction: -1 | 1) => void
+  onAdd?: () => void
   /** Same technique panel the day view opens — one dialog, two entry points. */
   onOpenDetail?: (exerciseName: string) => void
   banBusyName: string | null
@@ -137,6 +144,9 @@ export function PeekPanel({
         workout={workout}
         onSwap={onSwap}
         onBan={onBan}
+        onRemove={onRemove}
+        onMove={onMove}
+        onAdd={onAdd}
         onOpenDetail={onOpenDetail}
         banBusyName={banBusyName}
         className="px-4 pb-2"

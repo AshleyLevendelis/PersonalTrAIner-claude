@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { TesterReportMenuItem } from '@/components/TesterButtons'
-import { ArrowRightLeft, BookOpen, Ban, History, Info, MoreVertical } from 'lucide-react'
+import { ArrowRightLeft, BookOpen, Ban, History, Info, MoreVertical, ArrowUp, ArrowDown, MinusCircle, Plus } from 'lucide-react'
 import { formatRampSets, groupExercises, isConditioningDay, mainLiftGroupIndex, type ExerciseGroup } from '@/lib/session-derive'
 import { getExerciseId } from '@/lib/exercise-db'
 import { RampStrip } from './RampStrip'
@@ -41,6 +41,13 @@ export interface ReadOnlyDayListProps {
   workout: WorkoutDay
   onSwap: (exIndex: number, exerciseName: string) => void
   onBan: (exerciseName: string) => void | Promise<void>
+  /**
+   * THE REST OF THE MENU (advise, then allow, fix 10): a past or future day's exercises take out, move earlier or later,
+   * and the day takes an added exercise, as today's do. Each is shown only where the caller can do it.
+   */
+  onRemove?: (exIndex: number, exerciseName: string) => void
+  onMove?: (exIndex: number, direction: -1 | 1) => void
+  onAdd?: () => void
   /** The same technique panel today's rows open — one dialog, several entry points. */
   onOpenDetail?: (exerciseName: string) => void
   /**
@@ -76,6 +83,9 @@ export function ReadOnlyDayList({
   workout,
   onSwap,
   onBan,
+  onRemove,
+  onMove,
+  onAdd,
   onOpenDetail,
   onOpenHistory,
   banBusyName,
@@ -149,6 +159,24 @@ export function ReadOnlyDayList({
                   <ArrowRightLeft className="size-3.5" />
                   Swap exercise
                 </DropdownMenuItem>
+                {onMove && exIndex > 0 && (
+                  <DropdownMenuItem onClick={() => onMove(exIndex, -1)} data-testid="peek-move-up">
+                    <ArrowUp className="size-3.5" />
+                    Move earlier
+                  </DropdownMenuItem>
+                )}
+                {onMove && exIndex < workout.exercises.length - 1 && (
+                  <DropdownMenuItem onClick={() => onMove(exIndex, 1)} data-testid="peek-move-down">
+                    <ArrowDown className="size-3.5" />
+                    Move later
+                  </DropdownMenuItem>
+                )}
+                {onRemove && (
+                  <DropdownMenuItem onClick={() => onRemove(exIndex, ex.name)} data-testid="peek-remove">
+                    <MinusCircle className="size-3.5" />
+                    Take out of this session
+                  </DropdownMenuItem>
+                )}
                 {/* Testers only (tester toolkit, 25 Nov 2026): every exercise menu, the week view's too. */}
                 <TesterReportMenuItem area="exercise" itemLabel={ex.name} />
                 <DropdownMenuItem variant="destructive" disabled={banBusyName === ex.name} onClick={() => onBan(ex.name)}>
@@ -253,6 +281,13 @@ export function ReadOnlyDayList({
             )}
         </div>
       ))}
+      {onAdd && limit == null && (
+        <button type="button" onClick={onAdd} data-testid="peek-add-exercise"
+          className="mt-1 flex min-h-11 items-center gap-2 self-start px-1 text-[0.875rem] font-semibold text-primary-text">
+          <Plus className="size-4" aria-hidden />
+          Add an exercise
+        </button>
+      )}
     </div>
   )
 }
