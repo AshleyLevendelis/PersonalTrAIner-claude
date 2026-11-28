@@ -7,8 +7,9 @@ import { Input } from '@/components/ui/input'
 import { Plus, ShieldAlert, Zap, Clock, Ban } from 'lucide-react'
 import { searchExercisesToLog, type ExerciseEntry } from '@/lib/exercise-db'
 import { ensureNearCopies } from '@/lib/near-copies-loader'
+import { getAppNow, getLocalDateString } from '@/lib/dev-clock'
 import { getExerciseCompatibilityWarnings } from '@/lib/exercise-plan'
-import { getAdditionCandidates, hardStopFor, hardStopLine, nearCopyNote } from '@/lib/exercise-add-candidates'
+import { getAdditionCandidates, nearCopyNote, screenHardStop } from '@/lib/exercise-add-candidates'
 import type { SwapScope } from '@/lib/mesocycle-edit'
 import type { UserProfile, WorkoutDay } from '@/lib/types'
 import { tierWords, machineVersionLine } from '@/lib/coach-voice'
@@ -145,7 +146,7 @@ export function AddExerciseSheet({
 
   // A HARD STOP IS SHOWN, NEVER PICKABLE (his ruling 28 Nov 2026, "Stop it on the screen too"): greyed, with the reason.
   const row = (exercise: ExerciseEntry, note: string | null, warnings: string[]) => {
-    const stop = profile ? hardStopFor(exercise, profile) : null
+    const stop = profile ? screenHardStop(exercise, profile, exclusions, getLocalDateString(getAppNow(profile.id))) : null
     return (
     <button
       key={exercise.name}
@@ -180,7 +181,7 @@ export function AddExerciseSheet({
           {stop ? (
             <p className="text-xs text-muted-foreground mt-1 flex items-start gap-1" data-testid="hard-stop-line">
               <Ban className="size-3 mt-0.5 shrink-0" />
-              <span>{hardStopLine(stop)}</span>
+              <span>{stop}</span>
             </p>
           ) : warnings.map((w, i) => (
             <p key={i} className="text-xs text-[color:var(--role-warn-text)] mt-1 flex items-start gap-1">

@@ -9,9 +9,10 @@ import { EditReasonStep, type ReasonAnswer } from './EditReasonStep'
 import { isNothingToChangeMessage } from '@/lib/edit-reason'
 import { tierWords, blockSwapLine, machineVersionLine } from '@/lib/coach-voice'
 import { ArrowRightLeft, ShieldAlert, Zap, Ban } from 'lucide-react'
-import { hardStopFor, hardStopLine, nearCopyNote } from '@/lib/exercise-add-candidates'
+import { nearCopyNote, screenHardStop } from '@/lib/exercise-add-candidates'
 import { getExerciseEntry, searchExercisesToLog, type ExerciseEntry } from '@/lib/exercise-db'
 import { ensureNearCopies } from '@/lib/near-copies-loader'
+import { getAppNow, getLocalDateString } from '@/lib/dev-clock'
 import { getExerciseCompatibilityWarnings } from '@/lib/exercise-plan'
 import { getReplacementCandidates, type SwapScope } from '@/lib/mesocycle-edit'
 import { OUTSIDE_YOUR_STYLE } from '@/lib/coach-voice'
@@ -374,7 +375,7 @@ export function SwapDialog({
                   {searchResults.map(exercise => {
                     const warnings = profile ? getExerciseCompatibilityWarnings(exercise, profile, exclusions) : []
                     // A HARD STOP IS SHOWN, NEVER PICKABLE (his ruling 28 Nov 2026, "Stop it on the screen too").
-                    const stop = profile ? hardStopFor(exercise, profile) : null
+                    const stop = profile ? screenHardStop(exercise, profile, exclusions, getLocalDateString(getAppNow(profile.id))) : null
                     return (
                       <button
                         key={exercise.name}
@@ -409,7 +410,7 @@ export function SwapDialog({
                             {stop ? (
                               <p className="text-xs text-muted-foreground mt-1 flex items-start gap-1" data-testid="hard-stop-line">
                                 <Ban className="size-3 mt-0.5 shrink-0" />
-                                <span>{hardStopLine(stop)}</span>
+                                <span>{stop}</span>
                               </p>
                             ) : warnings.map((w, i) => (
                               <p key={i} className="text-xs text-[color:var(--role-warn-text)] mt-1 flex items-start gap-1">
