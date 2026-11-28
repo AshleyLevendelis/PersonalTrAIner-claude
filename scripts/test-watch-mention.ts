@@ -53,6 +53,7 @@ check('the app\'s saved unprompted message (any kind) adds it after its words', 
 check('...a row the reminders\' server wrote does not use it up (no "first unprompted" count)', !/const firstToday = unprompted\.length === 0/.test(chat))
 check('...and remembers the ids and the day only once the row is saved', /rememberWatchMention\(profileId, watchMention\.ids, watchMention\.line, nudgeInputRef\.current\.today\)/.test(chat.slice(chat.indexOf("from('chat_messages')", helloAt), chat.indexOf("from('chat_messages')", helloAt) + 2400)))
 check('...and the decision waits for the watch read', /if \(!watchRead\) return/.test(chat))
+check('...which is read again on a new day (never yesterday\'s standing in)', /setWatchRead\(false\)\s*\n\s*readWatchOffers\(profile\.id, activeSession\.date\)/.test(chat))
 check('the unsaved opener bubble never carries it', !/withWatchMention\(coach \?\? content/.test(chat))
 check('the "Log it" button opens Home', /data-testid="chat-watch-log"[\s\S]{0,400}tabHash\('dashboard'\)/.test(chat))
 check('...drawn only on the message carrying the line', /carriesWatchMention\(msg\.content, watchMentionStore\)/.test(chat))

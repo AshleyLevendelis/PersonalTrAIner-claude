@@ -1556,10 +1556,15 @@ export async function undoSessionKindTodayWrite(
   loggedSets: number,
   /** The exercises with working sets logged on the day: an ADDED block comes off while none of it is logged (fix 8). */
   loggedNames?: string[],
+  /** The plan before the card (its pre-image): a rest day with NO row then gets no row back, never an empty one. */
+  before?: MesocycleWeek[] | null,
 ): Promise<{ ok: true; mesocycle: MesocycleWeek[] } | { ok: false; refusal: string }> {
   const { undoSessionKindToday } = await import('./session-kind')
-  const back = undoSessionKindToday(mesocycle, weekNumber, dayName, loggedSets, loggedNames)
-  if (!back.ok) return back
+  const undone = undoSessionKindToday(mesocycle, weekNumber, dayName, loggedSets, loggedNames)
+  if (!undone.ok) return undone
+  // A LATER REST DAY'S CARD (fix 8 (5)) was built on an empty row; the put-back removes it again when the plan had none.
+  const hadNoRow = !!before && !before.find(w => w.week_number === weekNumber)?.days.some(d => d.day === dayName)
+  const back = { ...undone, mesocycle: hadNoRow ? undone.mesocycle.map(w => w.week_number !== weekNumber ? w : { ...w, days: w.days.filter(d => d.day !== dayName || d.exercises.length > 0 || !!d.plannedActivity) }) : undone.mesocycle }
   const week = back.mesocycle.find(w => w.week_number === weekNumber)
   if (week && profileId) await saveMesocycleWeek(profileId, week)
   return { ok: true, mesocycle: back.mesocycle }

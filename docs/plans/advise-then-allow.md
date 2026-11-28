@@ -110,8 +110,8 @@ earlier ruling of his and wait for his word.
    deload week" and "will not go below the floor": true for a lasting change only. Builder D owns the why-sheet line
    (app-decisions.ts) that still says it is "refused in a deload week". A heavier step past the role ceiling or the session's time is not in
    this item (it moves nothing today and says why).
-8. [~] **A different kind of session on any day this week**, not only today; a started session takes an added block.
-   SCREEN DONE 28 Nov 2026; COACH HALF (1)-(4) DONE 28 Nov 2026 (Builder E, `test:session-kind-coach`); (5), another day by chat, OPEN (the coach's tool has no day the server forwards). A later session day in this week's view offers "A different kind of
+8. [x] **A different kind of session on any day this week**, not only today; a started session takes an added block.
+   SCREEN DONE 28 Nov 2026; COACH HALF DONE 28 Nov 2026 (Builder E): (1)-(4) `test:session-kind-coach`; (5) another day by chat, its own plan week, never off a maybe, `verify:chat-session-kind` §5. A later session day in this week's view offers "A different kind of
    session on Thursday" from its peek, in that day's name ("Just this week"), saved in the plan week the day is in, with
    its line and "Put my planned session back" on the peek. A started session (sets logged) is never redrawn: "Add a
    different kind of block" adds about twenty minutes of the new kind after it (no second warm-up, no second heavy main

@@ -63,7 +63,7 @@ check('...the same card with nothing logged still replaces the day, as before', 
 console.log('\n3. The chat wires it, and the coach is told')
 const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
 const chat = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
-check('the Undo passes the names of the exercises logged', /undoSessionKindTodayWrite\([^)]*working\.length, \[\.\.\.new Set\(working\.map\(l => l\.exercise_name\)\)\]\)/.test(chat))
+check('the Undo passes the names of the exercises logged', /undoSessionKindTodayWrite\([^)]*working\.length, \[\.\.\.new Set\(working\.map\(l => l\.exercise_name\)\)\], row\.pre_image/.test(chat))
 check('the confirm passes the working sets logged now', /executeSessionKindToday\(poolProfile, mesocycle, payload, forToday \? activeSession\.logs\.filter\(l => !l\.is_warmup\)\.length : 0\)/.test(chat))
 check('the receipt title says "Block added" for a block', /payload\.offer\.added \? SESSION_KIND_BLOCK_ADDED/.test(chat) && /SESSION_KIND_BLOCK_ADDED = 'Block added'/.test(readFileSync('src/lib/coach-voice.ts', 'utf8')))
 const srv = readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8')
@@ -75,6 +75,8 @@ check('the card reads the later day off its own week-strip cell and plan week', 
 check('...a day already gone is refused in words', /has been and gone, so there's no session to change on it/.test(chat))
 check('confirm counts today\'s sets only for a card about today', /const forToday = !payload\.date \|\| payload\.date === activeSession\.date/.test(chat) && /forToday \? activeSession\.logs\.filter\(l => !l\.is_warmup\)\.length : 0/.test(chat))
 check('...and so does its Undo', /const working = !payload\.date \|\| payload\.date === activeSession\.date \? activeSession\.logs\.filter/.test(chat))
+check('"tomorrow" on the week\'s last day is said to be next week, never "been and gone"', /if \(\/\\btomorrow\\b\/i\.test\(asked\) && named\.date !== addDays\(activeSession\.date, 1\)\) return \{ refusal: "Tomorrow starts a new week/.test(chat))
+check('a chip tap carries the ask behind it only while the ask is fresh (30 minutes)', /if \(!askAt\.m\.created_at \|\| Date\.now\(\) - new Date\(askAt\.m\.created_at\)\.getTime\(\) > 30 \* 60_000\) return said/.test(chat))
 console.log(`\n${ran} checks ran.`)
 if (failures > 0) { console.error(`${failures} check(s) failed`); process.exit(1) }
 console.log('The coach adds a block to a started session, never redraws it, and can take the block off.')

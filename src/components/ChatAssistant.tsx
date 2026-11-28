@@ -1622,6 +1622,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
   useEffect(() => {
     if (!profile.id) return
     let live = true
+    // A NEW DAY READS AGAIN (the review): yesterday's read never stands in for today's.
+    setWatchRead(false)
     readWatchOffers(profile.id, activeSession.date)
       .then(o => { if (live) watchOffersRef.current = o })
       .catch(() => {})
@@ -4545,6 +4547,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       if (isHedged(userSaid)) return { refusal: "Sounds like a maybe — say the word when you've decided and I'll change that day." }
       const named = sessionRefForDayArg(asked, { todayDate: activeSession.date, cells: trainingWeek.days, weekNumber: activeSession.liveWeek })
       if ('refusal' in named) return { refusal: named.refusal }
+      // "TOMORROW" ON THE WEEK'S LAST DAY is next week, which this week's days do not hold (the review): said plainly.
+      if (/\btomorrow\b/i.test(asked) && named.date !== addDays(activeSession.date, 1)) return { refusal: "Tomorrow starts a new week, so its session isn't in front of me yet. Ask me tomorrow and I'll change it then." }
       if (named.date < activeSession.date) return { refusal: `${named.sayDay} has been and gone, so there's no session to change on it. If you trained something else that day, tell me and I'll log it.` }
       const cell = trainingWeek.days.find(c => c.date === named.date)
       if (!cell || cell.planWeek == null) return { refusal: "I can't see that day's plan just now. Try again in a moment." }
@@ -7002,6 +7006,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     if (!t) return said
     const askAt = [...history].map((m, i) => ({ m, i })).reverse().find(x => x.m.role === 'assistant')
     if (!askAt) return said
+    // A FRESH ASK ONLY (the review): an hours-old reminder's chip is not the question this tap answered.
+    if (!askAt.m.created_at || Date.now() - new Date(askAt.m.created_at).getTime() > 30 * 60_000) return said
     const chips = [...(askAt.m.quickReplies ?? []), ...extractQuickReplies(askAt.m.content)]
     if (!chips.some(c => c.trim().toLowerCase() === t.toLowerCase())) return said
     const asked = history.slice(0, askAt.i).reverse().find(m => m.role === 'user')
@@ -9647,7 +9653,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         const payload = row.payload as unknown as SessionKindTodayPayload
         // Today's logged sets hold today's session; a later day's has none logged (fix 8 (5)).
         const working = !payload.date || payload.date === activeSession.date ? activeSession.logs.filter(l => !l.is_warmup) : []
-        const back = await undoSessionKindTodayWrite(profile.id, mesocycle, payload.weekNumber, payload.dayName, working.length, [...new Set(working.map(l => l.exercise_name))])
+        const back = await undoSessionKindTodayWrite(profile.id, mesocycle, payload.weekNumber, payload.dayName, working.length, [...new Set(working.map(l => l.exercise_name))], row.pre_image as MesocycleWeek[] | null)
         if (!back.ok) return { refused: back.refusal, keep: false }
         onMesocycleUpdated(back.mesocycle)
       } else if (row.kind === 'propose_session_rebuild') {

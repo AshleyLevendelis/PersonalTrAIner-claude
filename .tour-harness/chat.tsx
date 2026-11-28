@@ -831,6 +831,8 @@ function Harness() {
     const dayName = DAYS[todayIdx]
     w.__todayNames = () => kindMeso.find(x => x.week_number === weekNumber)?.days.find(d => d.day === dayName)?.exercises.map(e => e.name) ?? []
     w.__todayFocus2 = () => kindMeso.find(x => x.week_number === weekNumber)?.days.find(d => d.day === dayName)?.focus ?? null
+    // Another day's row in this plan week, or null when the week has no row for it (a rest day): what a later-day card writes.
+    w.__dayRow = (day: string) => { const d = kindMeso.find(x => x.week_number === weekNumber)?.days.find(x => x.day === day); return d ? { names: d.exercises.map(e => e.name), focus: d.focus ?? null } : null }
     w.__kindPlan = async (kind: SessionKind, moves: string[]) => {
       const r = await planSessionKindToday({ mesocycle, profile, weekNumber, dayName, kind, moves, exclusions: [], loggedSets: 0 })
       return r.ok ? r.offer.session.map(e => e.name) : r.refusal
