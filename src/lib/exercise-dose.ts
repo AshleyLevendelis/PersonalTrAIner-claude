@@ -198,7 +198,7 @@ export function weightCeilingFor(name: string, profile: UserProfile): number | n
 }
 
 /** The weight rounded to what the implement can be (a plate, a dumbbell pair, a pin), as the plan prescribes it. */
-export function reachableWeightFor(name: string, kg: number, profile: UserProfile): number | null {
+function reachableWeightFor(name: string, kg: number, profile: UserProfile): number | null {
   const entry = getExerciseEntry(name)
   if (!entry) return null
   return prescribeLoad(entry, profile, { forceStartingWeightKg: kg }).starting_weight_kg ?? null
