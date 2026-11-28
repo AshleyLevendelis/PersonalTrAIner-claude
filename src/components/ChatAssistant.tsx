@@ -153,6 +153,7 @@ import { buildCoachTightness } from '@/lib/tightness-context'
 import { tightnessWarmup } from '@/lib/tightness'
 import { normalizeWarmup } from '@/lib/session-derive'
 import { readWatchOffers } from '@/lib/watch-workouts'
+import { withWatchMention, readWatchMentioned, rememberWatchMention, carriesWatchMention } from '@/lib/watch-mention'
 import { loadOwnWorkouts } from '@/lib/own-workout'
 import { ownPlans } from '@/lib/own-workout-plans'
 import { planLiftEffort } from '@/lib/coach-routes/lift-effort'
@@ -1596,6 +1597,22 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
   const nudgeInputRef = useRef(nudgeInput)
   nudgeInputRef.current = nudgeInput
 
+  // THE WATCH'S ONCE-A-DAY MENTION (his ruling 28 Nov 2026, "Mention it once, in its daily message"): the workouts
+  // Home offers under "From your watch", read once a day for the day's first unprompted message (watch-mention.ts).
+  const watchOffersRef = useRef<Awaited<ReturnType<typeof readWatchOffers>>>([])
+  const [watchMentionStore, setWatchMentionStore] = useState(() => readWatchMentioned(profile.id ?? ''))
+  // The day's first message waits for this read (as it waits for the heart read), so the mention is not lost to a race.
+  const [watchRead, setWatchRead] = useState(false)
+  useEffect(() => {
+    if (!profile.id) return
+    let live = true
+    readWatchOffers(profile.id, activeSession.date)
+      .then(o => { if (live) watchOffersRef.current = o })
+      .catch(() => {})
+      .finally(() => { if (live) setWatchRead(true) })
+    return () => { live = false }
+  }, [profile.id, activeSession.date])
+
   // HER REMINDER SETTINGS (Profile → Reminders): the frequency caps every unprompted message of the day, and a
   // message she switched off there is not said in the chat either. Read again when she comes back to the app.
   const [reminderSettings, setReminderSettings] = useState<NotificationSettings>({})
@@ -1774,6 +1791,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     // the quick replies onto a different question.
     // Only while it is still open (waitingOnAnswer): an offer left untapped days ago is no longer a question.
     if (waitingOnAnswer(messages, nudgeInputRef.current.today, Date.now(), getLocalDateString)) return
+    if (!watchRead) return
 
     // HELLO + MORE MOMENTS (her ruling 7 Nov 2026): one decision over the day's events, the daily hello and the
     // phone's time-of-day moments, capped by her Light / Normal / Lots setting. Every unprompted message is a chat
@@ -1809,14 +1827,23 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
 
     nudgeInFlightRef.current = true
     const profileId = profile.id
+    const firstToday = unprompted.length === 0
     void (async () => {
       try {
         // THE HELLO IN THE COACH'S OWN WORDS when its server passes them (her 6 Nov "Coach writes, app checks"),
         // else the app's fixed sentence. Events and moments keep their fixed words.
         let text = pick.text
+        let watchMention: { ids: string[]; line: string } | null = null
         if (pick.fromOpener) {
           const chips = pick.chips.length > 0 ? pick.chips : null
           text = (await askCoachOpener(pick.text, chips ? openerQuestion(pick.text) : null, !!chips)) ?? pick.text
+        }
+        // THE DAY'S FIRST UNPROMPTED MESSAGE (the hello, an event standing in for it, or a moment): a watch workout new
+        // to the coach is said here, once, never as a message of its own.
+        if (firstToday) {
+          const w = withWatchMention(text, watchOffersRef.current, readWatchMentioned(profileId).ids, nudgeInputRef.current.today)
+          text = w.text
+          watchMention = w.mention
         }
         // The chips ride on the row (25 Nov 2026), so the easy out is still there after a reload.
         const marker = { source: 'reminder', moment: pick.moment, shortcut: pick.shortcut, ...(pick.chips.length > 0 ? { chips: pick.chips } : {}) }
@@ -1835,6 +1862,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
           writeNudgeStore({ ...nudgeStore(), lastAt: now })
           return
         }
+        if (watchMention) { rememberWatchMention(profileId, watchMention.ids, watchMention.line); setWatchMentionStore(readWatchMentioned(profileId)) }
         // MEASUREMENT (his strategy, 13 Nov 2026, slice 1): every unprompted message is kept apart from the chat.
         void recordMomentSent(profileId, { moment: pick.moment, surface: 'chat', chatMessageId: data.id as string, sentAt: new Date().toISOString() })
         let store = rememberNudge(nudgeStore(), pick.keys, now)
@@ -1860,7 +1888,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       }
     })()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile.id, historyLoaded, isFirstEverChat, isLoading, proactiveData, feelContext, trainingWeek.loading, planKnown, messages, seenAttention, clockTick, reminderSettings, logsMeals, heartLoaded, refreshedTick])
+  }, [profile.id, historyLoaded, isFirstEverChat, isLoading, proactiveData, feelContext, trainingWeek.loading, planKnown, messages, seenAttention, clockTick, reminderSettings, logsMeals, heartLoaded, refreshedTick, watchRead])
 
   // One-shot finalization of the synchronous fallback greeting once we know
   // (a) whether this is a genuinely first-ever conversation (no prior
@@ -1936,9 +1964,15 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       // coach must end on it word for word, or the fixed opener is used.
       const chips = opener.chips.length > 0 ? opener.chips : undefined
       void askCoachOpener(content, chips ? openerQuestion(content) : null, !!chips).then(coach => {
-        setMessages(prev => (prev.length === 1 && prev[0].role === 'assistant' && prev[0].content === seededGreetingRef.current
-          ? [{ role: 'assistant', content: coach ?? content, status: 'complete', created_at: new Date().toISOString(), quickReplies: chips }]
-          : prev))
+        // The opener is today's hello when he opens the chat first: the watch line goes here then, once.
+        const w = withWatchMention(coach ?? content, watchOffersRef.current, readWatchMentioned(profile.id ?? '').ids, activeSession.date)
+        let shown = false
+        setMessages(prev => {
+          if (!(prev.length === 1 && prev[0].role === 'assistant' && prev[0].content === seededGreetingRef.current)) return prev
+          shown = true
+          return [{ role: 'assistant', content: w.text, status: 'complete', created_at: new Date().toISOString(), quickReplies: chips }]
+        })
+        if (shown && w.mention && profile.id) { rememberWatchMention(profile.id, w.mention.ids, w.mention.line); setWatchMentionStore(readWatchMentioned(profile.id)) }
       })
       // ADVANCE THE ROTATION, so the next conversation opens differently.
       // After setMessages rather than before: a bubble that never rendered
@@ -10155,6 +10189,18 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
                               {/* A REMINDER'S SHORTCUT (her ruling 6 Nov 2026, "Chat, with a
                                   shortcut"): the one tap to the session or to Nutrition she
                                   liked, as a small outline button under the coach's message. */}
+                              {/* THE WATCH'S "Log it" (his "Mention it once"): Home's "From your watch" logs it in one tap. */}
+                              {msg.role === 'assistant' && carriesWatchMention(msg.content, watchMentionStore) && (
+                                <button
+                                  type="button"
+                                  data-testid="chat-watch-log"
+                                  onClick={() => { window.location.hash = tabHash('dashboard') }}
+                                  className="mt-1 mr-2 inline-flex min-h-11 items-center rounded-full px-4 text-sm font-medium"
+                                  style={{ border: '1px solid var(--primary)', color: 'var(--primary)', background: 'transparent' }}
+                                >
+                                  Log it
+                                </button>
+                              )}
                               {msg.reminder?.shortcut && (
                                 <button
                                   type="button"
