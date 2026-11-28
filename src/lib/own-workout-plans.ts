@@ -14,7 +14,8 @@
  */
 import { supabase } from './supabase'
 import { getExerciseId, getExerciseEntry } from './exercise-db'
-import { overCeilingLine, plannedWeightCeiling } from './weight-ceiling'
+import { plannedWeightCeiling, plannedWeightStop } from './weight-ceiling'
+import { screenHardStop } from './exercise-add-candidates'
 import { isPregnant } from './health-conditions'
 import { PREGNANCY_REP_FLOOR } from './pregnancy-rules'
 import type { UserProfile } from './types'
@@ -133,6 +134,21 @@ export function planSummary(p: Pick<OwnPlan, 'items'>): string {
 }
 
 /** Why it cannot be saved yet, or null. A name and one thing in it; nothing else is required of him. */
+/**
+ * A SAVED WORKOUT, STARTED OR PUT ON A DAY (the lead's re-review, SHOULD D): the plan's stops are asked again ON THAT DAY,
+ * because a move or a weight that was fine when it was saved may not be on the day it is done (an injury since, the
+ * from-28-weeks list). The day's date, not today's. A PAST day is never asked: logging work done is a record, not a plan.
+ */
+export function planStopsOn(p: Pick<OwnPlan, 'name' | 'items'>, profile: UserProfile, exclusions: readonly string[], date: string): string | null {
+  for (const item of p.items) {
+    if (item.kind !== 'lift') continue
+    const entry = getExerciseEntry(item.name)
+    const stop = entry ? screenHardStop(entry, profile, exclusions, date) : null
+    if (stop) return stop
+  }
+  return ownPlanHardStop(p.items, profile)
+}
+
 export function planProblem(p: Pick<OwnPlan, 'name' | 'items'>, profile?: UserProfile | null): string | null {
   if (!p.name.trim()) return 'Give it a name.'
   if (p.items.length === 0) return 'Add an exercise or a cardio.'
@@ -153,8 +169,8 @@ export function ownPlanHardStop(items: readonly PlanItem[], profile: UserProfile
     // ONE CEILING WITH THE PLAN (weight-ceiling.ts): a name the app does not know fails closed to his kit's heaviest
     // lift, never no limit (the lead's review, 28 Nov 2026: a typed "my press" at 9999 kg was saved).
     if (item.weight.trim() && Number.isFinite(kg) && kg > 0) {
-      const ceiling = plannedWeightCeiling(item.name, profile)
-      if (kg > ceiling.kg) return overCeilingLine(item.name, kg, ceiling)
+      const stop = plannedWeightStop(item.name, kg, plannedWeightCeiling(item.name, profile))
+      if (stop) return stop
     }
     const reps = parseInt(String(item.reps).match(/\d+/)?.[0] ?? '', 10)
     if (isPregnant(profile) && Number.isFinite(reps) && reps < PREGNANCY_REP_FLOOR) {

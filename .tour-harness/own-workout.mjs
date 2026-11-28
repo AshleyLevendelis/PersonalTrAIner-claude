@@ -292,6 +292,18 @@ check('H2. tapping it adds nothing', (await ev(`document.querySelectorAll('[data
 const openH = await ev(`[...document.querySelectorAll('[data-testid="own-search-result"]:not([data-hard-stop])')].map(b => b.getAttribute('data-name'))`)
 check('H3. ...while a move outside the stop is still there to pick', Array.isArray(openH) && openH.length > 0, openH)
 
+// H4. LOGGING A PAST DAY IS A RECORD (the re-review, SHOULD D): the same shoulder, the same search, nothing greyed.
+await load('&mobility=1')
+const todayH = await ev(`document.querySelector('[data-exercise-strip] [aria-current="date"]')?.getAttribute('data-strip-date') ?? null`)
+await tap('[data-testid="strip-prev"]'); await wait(800)
+const pastH = await ev(`(() => { const ds = [...document.querySelectorAll('[data-strip-date]')].map(e => e.getAttribute('data-strip-date')).filter(d => d < ${JSON.stringify(todayH)}).sort(); return ds[ds.length - 1] ?? null })()`)
+await tap(`[data-strip-date="${pastH}"]`); await wait(1200)
+await tap('[data-testid="own-start"]'); await until(`!!document.querySelector('[data-testid="own-choose-empty"]')`, 3000); await tap('[data-testid="own-choose-empty"]'); await until(q('[data-testid="own-search"]'))
+await type('[data-testid="own-search"]', 'press'); await wait(600)
+const pastRows = await ev(`document.querySelectorAll('[data-testid="own-search-result"]').length`)
+const pastStops = await ev(`document.querySelectorAll('[data-testid="own-search-result"][data-hard-stop]').length`)
+check('H4. logging a PAST day greys nothing: work he did is a record, not a plan', pastRows > 0 && pastStops === 0, { pastH, pastRows, pastStops })
+
 const txt = await ev('document.body.innerText')
 check('Z. nothing leaked onto the page', !/undefined|NaN|\[object Object\]/.test(txt ?? ''))
 

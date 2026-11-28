@@ -1785,6 +1785,7 @@ export function TodayPanel({
         return (
           <DoseSheet
             target={ex ? { dayName: doseTarget.ref.sayDay, exercise: ex, shownKg, noBlock: doseTarget.ref.date < today,
+              testingWeek: !!mesocycle?.find(w => w.week_number === doseTarget.ref.weekNumber)?.isCalibrationWeek,
               mainLift: mesocycle?.find(w => w.week_number === doseTarget.ref.weekNumber)?.days.find(d => d.day === planDay)?.exercises.find(e => e.tier === 'tier_1_primary') ?? null } : null}
             profile={profile ?? null}
             onClose={() => setDoseTarget(null)}

@@ -548,7 +548,9 @@ console.log('\n3. Nothing has crept back up')
   // MOVED 28 Nov 2026: 1725 -> 1735, advise-then-allow (the coach's rest-day session and the shared "Train anyway").
   // MEASURED 1726 with them.
   // MOVED 28 Nov 2026: 1735 -> 1750, the four-builder merge. MEASURED 1734 on the merged tree.
-  const APP_CHUNK_BUDGET_KB = 1750
+  // MOVED 28 Nov 2026: 1750 -> 1760, the re-review's fixes (one weight ceiling, the day's stops on his own workouts).
+  // MEASURED 1750 on the branch head, exactly on the line.
+  const APP_CHUNK_BUDGET_KB = 1760
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')

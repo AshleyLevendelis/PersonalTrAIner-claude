@@ -14,6 +14,8 @@ export interface DoseTarget {
   exercise: Exercise
   /** The weight the card shows now (the log's number on today's card, else the plan's); null for body weight. */
   shownKg: number | null
+  /** A testing week: its weight is a search, so "Whole block" moves only this week (said before the tap). */
+  testingWeek?: boolean
   /** The day's main lift, so more sets than it gets is said. */
   mainLift?: Exercise | null
   /** A PAST day (the review, 28 Nov 2026): "Whole block" from it would reach weeks before and including this one, so
@@ -94,6 +96,11 @@ export function DoseSheet({ target, profile, onClose, onSave }: {
           {kg != null && <Stepper label="Weight" value={kg} min={KG_STEP} max={500} step={KG_STEP} unit={`kg${ex ? unitWord(ex.name) : ''}`} onChange={v => { setKgTouched(true); setKg(v) }} testId="dose-kg" />}
           {changed && <p className="text-sm font-medium" data-testid="dose-new">New: {sets} × {reps ? writeRepRange(reps) : ex?.reps}{kg != null ? ` at ${kg} kg${ex ? unitWord(ex.name) : ''}` : ''}</p>}
           {advice.map(a => <p key={a} className="text-xs text-[color:var(--role-warn-text)]" data-testid="dose-advice">{a}</p>)}
+          {kgChanged && !target?.noBlock && (target?.testingWeek
+            ? <p className="text-xs text-muted-foreground" data-testid="dose-block-weight">Whole block changes this week's weight only: it's your testing week, and the weeks after it are set from what you lift here.</p>
+            : target?.shownKg != null && ex?.suggested_load_kg != null && target.shownKg !== ex.suggested_load_kg
+              ? <p className="text-xs text-muted-foreground" data-testid="dose-block-weight">Whole block changes today's weight; the weeks after keep your plan's numbers, because today's {target.shownKg} kg came from your recent lifting.</p>
+              : null)}
           {error && <p className="text-xs text-destructive" role="alert" data-testid="dose-error">{error}</p>}
           <div className="grid grid-cols-2 gap-2 pt-1">
             <Button disabled={!changed || busy} onClick={() => save('today')} data-scope="today">Just today</Button>

@@ -196,7 +196,7 @@ export function repriceForCorrectedProfile(
         // never stays over a ceiling the correction just lowered (the review, SHOULD 4): it comes down to it, and says so.
         if (ex.weight_set_by_user) {
           const most = plannedWeightCeiling(ex.name, corrected)
-          if (ex.suggested_load_kg <= most.kg) return ex
+          if (!most.known || ex.suggested_load_kg <= most.kg) return ex
           changes.push({ weekNumber: week.week_number, dayName: day.day, exerciseName: ex.name, fromKg: ex.suggested_load_kg, toKg: most.kg })
           dayTouched = true
           weekTouched = true

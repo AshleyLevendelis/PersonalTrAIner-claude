@@ -233,7 +233,7 @@ export default function OwnWorkoutSheet({
       </div>
 
       {picking === 'lift' ? (
-        <ExercisePicker profile={profile} exclusions={exclusions} onPick={addLift} onCancel={() => setPicking(null)} />
+        <ExercisePicker profile={profile} exclusions={exclusions} latestDate={live || w.date >= getLocalDateString(getAppNow(profileId)) ? w.date : null} onPick={addLift} onCancel={() => setPicking(null)} />
       ) : (
         <div className="mt-3 grid grid-cols-2 gap-2">
           <button type="button" data-testid="own-add-exercise" onClick={() => setPicking('lift')}
@@ -407,7 +407,17 @@ function OwnCardioBlock({ cardio, live, date, presets, onLogged, onUndo, onRemov
   )
 }
 
-export function ExercisePicker({ profile, exclusions, onPick, onCancel }: { profile?: UserProfile | null; exclusions?: string[]; onPick: (name: string) => void; onCancel: () => void }) {
+export function ExercisePicker({ profile, exclusions, latestDate, onPick, onCancel }: {
+  profile?: UserProfile | null
+  exclusions?: string[]
+  /**
+   * THE DAY THE WORKOUT IS DONE (the re-review, SHOULD D): the stops are asked on it (the from-28-weeks list binds by
+   * date). NULL FOR A PAST DAY: logging work he did is a record, and nothing is greyed.
+   */
+  latestDate: string | null
+  onPick: (name: string) => void
+  onCancel: () => void
+}) {
   const [q, setQ] = useState('')
   const [ready, setReady] = useState(0)
   useEffect(() => { let alive = true; void ensureNearCopies().then(() => { if (alive) setReady(n => n + 1) }); return () => { alive = false } }, [])
@@ -415,8 +425,7 @@ export function ExercisePicker({ profile, exclusions, onPick, onCancel }: { prof
   const exact = found.some(e => e.name.toLowerCase() === q.trim().toLowerCase())
   // THE PLAN'S HARD STOPS HOLD HERE TOO (Builder B's parity note, 28 Nov 2026; his rulings "Stop it on the screen too"
   // and "Greyed out, can't pick"): one rule with the plan's own searches and the coach (screenHardStop).
-  const today = getLocalDateString(getAppNow(profile?.id))
-  const stopOf = (e: (typeof found)[number]) => (profile ? screenHardStop(e, profile, exclusions ?? [], today) : null)
+  const stopOf = (e: (typeof found)[number]) => (profile && latestDate ? screenHardStop(e, profile, exclusions ?? [], latestDate) : null)
   const input = useRef<HTMLInputElement>(null)
   return (
     <div className="mt-3 rounded-2xl bg-[color:var(--surface-deep)] p-3" data-testid="own-picker">
