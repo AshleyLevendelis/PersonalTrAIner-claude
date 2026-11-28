@@ -8,8 +8,10 @@ import { Input } from '@/components/ui/input'
 import { EditReasonStep, type ReasonAnswer } from './EditReasonStep'
 import { isNothingToChangeMessage } from '@/lib/edit-reason'
 import { tierWords, blockSwapLine, machineVersionLine } from '@/lib/coach-voice'
-import { ArrowRightLeft, ShieldAlert, Zap } from 'lucide-react'
-import { getExerciseEntry, searchExerciseCatalogByWords, type ExerciseEntry } from '@/lib/exercise-db'
+import { ArrowRightLeft, ShieldAlert, Zap, Ban } from 'lucide-react'
+import { hardStopFor, hardStopLine, nearCopyNote } from '@/lib/exercise-add-candidates'
+import { getExerciseEntry, searchExercisesToLog, type ExerciseEntry } from '@/lib/exercise-db'
+import { ensureNearCopies } from '@/lib/near-copies-loader'
 import { getExerciseCompatibilityWarnings } from '@/lib/exercise-plan'
 import { getReplacementCandidates, type SwapScope } from '@/lib/mesocycle-edit'
 import { OUTSIDE_YOUR_STYLE } from '@/lib/coach-voice'
@@ -134,8 +136,17 @@ export function SwapDialog({
   const INITIAL_SHOWN = 4
   const visibleReplacements = showAllReplacements ? replacements : replacements.slice(0, INITIAL_SHOWN)
   const currentEntry = target ? getExerciseEntry(target.exerciseName) : undefined
-  const searchResults = target && searchQuery.trim()
-    ? searchExerciseCatalogByWords(searchQuery, 20).filter(e =>
+  // NEAR-COPIES TOO (his ruling 28 Nov 2026, "Yes, with a note"): the search reaches what the logging box reaches, once
+  // the near-copy table has arrived (it loads after the app opens), each marked as a version of the plan's own lift.
+  const [copiesReady, setCopiesReady] = useState(0)
+  useEffect(() => {
+    if (!target) return
+    let live = true
+    void ensureNearCopies().then(() => { if (live) setCopiesReady(n => n + 1) })
+    return () => { live = false }
+  }, [target])
+  const searchResults = target && searchQuery.trim() && copiesReady >= 0
+    ? searchExercisesToLog(searchQuery, 20).filter(e =>
         e.name.toLowerCase() !== target.exerciseName.toLowerCase() &&
         !replacements.some(r => r.exercise.name === e.name)
       )
@@ -360,10 +371,16 @@ export function SwapDialog({
                 <div className="space-y-2 max-h-60 overflow-y-auto">
                   {searchResults.map(exercise => {
                     const warnings = profile ? getExerciseCompatibilityWarnings(exercise, profile, exclusions) : []
+                    // A HARD STOP IS SHOWN, NEVER PICKABLE (his ruling 28 Nov 2026, "Stop it on the screen too").
+                    const stop = profile ? hardStopFor(exercise, profile) : null
                     return (
                       <button
                         key={exercise.name}
-                        className="w-full text-left rounded-md border p-3 hover:bg-accent hover:border-primary/30 transition-colors"
+                        data-swap-candidate={exercise.name}
+                        data-hard-stop={stop ? '' : undefined}
+                        disabled={!!stop}
+                        aria-disabled={!!stop}
+                        className="w-full text-left rounded-md border p-3 hover:bg-accent hover:border-primary/30 transition-colors disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent disabled:hover:border-border"
                         onClick={() => setPendingSwap(exercise)}
                       >
                         <div className="flex items-start justify-between gap-2">
@@ -384,14 +401,22 @@ export function SwapDialog({
                             {machineVersionLine(exercise) && (
                               <p data-testid="swap-version-of" className="text-xs leading-[1.45] text-muted-foreground">{machineVersionLine(exercise)}</p>
                             )}
-                            {warnings.map((w, i) => (
+                            {nearCopyNote(exercise) && (
+                              <p data-testid="near-copy-note" className="text-xs leading-[1.45] text-muted-foreground">{nearCopyNote(exercise)}</p>
+                            )}
+                            {stop ? (
+                              <p className="text-xs text-muted-foreground mt-1 flex items-start gap-1" data-testid="hard-stop-line">
+                                <Ban className="size-3 mt-0.5 shrink-0" />
+                                <span>{hardStopLine(stop)}</span>
+                              </p>
+                            ) : warnings.map((w, i) => (
                               <p key={i} className="text-xs text-[color:var(--role-warn-text)] mt-1 flex items-start gap-1">
                                 <ShieldAlert className="size-3 mt-0.5 shrink-0" />
                                 <span>{w}</span>
                               </p>
                             ))}
                           </div>
-                          <ArrowRightLeft className="size-4 shrink-0 text-muted-foreground mt-1" />
+                          {!stop && <ArrowRightLeft className="size-4 shrink-0 text-muted-foreground mt-1" />}
                         </div>
                       </button>
                     )
@@ -404,6 +429,7 @@ export function SwapDialog({
 
         {pendingSwap && (
           <div className="space-y-2 py-1">
+            {nearCopyNote(pendingSwap) && <p className="text-xs text-muted-foreground" data-testid="near-copy-card-note">{nearCopyNote(pendingSwap)}</p>}
             {profile && getExerciseCompatibilityWarnings(pendingSwap, profile, exclusions).map((w, i) => (
               <p key={i} className="text-xs text-[color:var(--role-warn-text)] flex items-start gap-1.5 rounded-lg bg-[color:var(--role-warn-bg)] p-2">
                 <ShieldAlert className="size-3.5 mt-0.5 shrink-0" />

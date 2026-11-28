@@ -84,8 +84,53 @@ earlier ruling of his and wait for his word.
    waits and the real minutes (~23 for 15 asked). "Shortest version" keeps its three-exercise definition. 15 minutes
    added to the screen's choices. `test:today-only` (4/4), `verify:shorten-today`. OPEN, HIS: cutting main-lift sets
    when even that is over the time (reverses 13 Sep).
-7. [ ] **Volume change and "make it lighter" in a deload week or at a set floor**: say which limit, then allow.
-8. [ ] **A different kind of session on any day this week**, not only today; a started session takes an added block.
+7. [~] **Volume change and "make it lighter" in a deload week or at a set floor**: say which limit, then allow.
+   SCREEN DONE 28 Nov 2026; COACH HALF OPEN (Builder B, below). The screen and the shared step: "Make it easier" takes its step in a deload week ("This is already a
+   lighter week, built to let you recover..."), on a day already made lighter (one "Put the full session back" still
+   restores the plan), and at the plan's set floor (one set off each, never under one; "...already at the fewest sets
+   the plan uses (15 across 7 exercises). Going under that is fine for a day when you're run down..."). Only "one set
+   of everything" is left as a no-op. Found on the way and fixed in the shared step: a warm-up move (no volume role)
+   lost its last set (a row of zero), and a "lighter" step on a day under the floor pushed sets back UP to it.
+   `test:lighter-today` §4, §6 (12/12), `test:sheet-manners`, `verify:shorten-today` §10 (2/2).
+   REVIEW FOLLOW-UP (same day): a swap or ban between two steps is never thrown away by Undo (the second step
+   starts afresh from the day as it stands); a third step says "already under"; the count is of working sets; a
+   heavier step adds one set at most; an unknown exercise name never goes under one set; the "I'm wiped" chip opens
+   the preview with the reasons instead of applying straight (`test:lighter-today` §7, 8/8; `verify:shorten-today`
+   §11, 2/2). NOT done: `test:edit-keeps-the-bar` still re-scores only the ordinary step, not one under the floor.
+   **Coach half: Builder B, call `adjustDayVolumeAdvised(day, direction, profile, { deload: week.is_deload, sayDay, scope })`**
+   (src/lib/volume-adjust.ts) in `buildVolumeChangeProposal` (ChatAssistant) and `executeVolumeChange`
+   (pending-action-executor): put its `advice` on the card first; for a TODAY scope in a deload week, keep that week
+   (both filter deload weeks out with `isVolumeAdjustable`, so today in a deload is still a dead end there); a lasting
+   ("from now on") change should still leave deload weeks alone (CSCS: a standing change does not cancel the planned
+   recovery week), and the card already says so. Pass `scope: 'ongoing'` for a lasting change: it then stops at the
+   floor (the library enforces it). The coach's tool description (chat-gemini) still says the change "never touches a
+   deload week" and "will not go below the floor": true for a lasting change only. Builder D owns the why-sheet line
+   (app-decisions.ts) that still says it is "refused in a deload week". A heavier step past the role ceiling or the session's time is not in
+   this item (it moves nothing today and says why).
+8. [~] **A different kind of session on any day this week**, not only today; a started session takes an added block.
+   SCREEN DONE 28 Nov 2026; COACH HALF OPEN. A later session day in this week's view offers "A different kind of
+   session on Thursday" from its peek, in that day's name ("Just this week"), saved in the plan week the day is in, with
+   its line and "Put my planned session back" on the peek. A started session (sets logged) is never redrawn: "Add a
+   different kind of block" adds about twenty minutes of the new kind after it (no second warm-up, no second heavy main
+   lift, nothing already on the day), the reason first ("You've started today's session, so it stays as it is ...
+   expect your next session to feel a little heavier"); "Take the added block off" works only while the day is still as
+   the block left it and none of the block is logged. The library also lets a REST day take a different kind with the
+   recovery cost first (the screen's rest-day card does not offer it: "Train anyway" is its road); a planned-activity
+   day is replaced with "This replaces the planned activity on X". CSCS, mine: an added block on top of training done
+   is ~20 min (a conditioning session's floor, the 27 Nov line), never a second heavy main lift. Reviewed
+   independently; its seven findings fixed or named below. `test:session-kind` §15 (22 mutations, all caught after three misses each got a check that binds),
+   `test:workout-scenarios`, `verify:session-kind` §7, §10 (4/4), `verify:workout-scenarios` A6b,
+   `verify:live-run-5` C3 (re-anchored to fix 2). NOT done: the added block skips the settling tail (to leave logged
+   lifts alone), so its lifts get no one-weight check against the rest of the week; the screen cannot prove the save
+   lands in NEXT plan week's row (its harness plan starts on a Monday), only by reading the code.
+   **Coach half: Builder B.** (1) `undoSessionKindToday(meso, week, day, loggedSets, loggedNames)`: pass the names of
+   the exercises with working sets logged that day, or an added block can never come off by chat (pending-action-
+   executor ~1500, ChatAssistant ~9123). (2) The coach's prompt (chat-gemini ~2851) still says the app refuses once a
+   set is logged; it now adds a block: offer it with the reason. (3) The card's other words assume a replacement
+   ("Here's today as a different kind of session", the "Today swapped" receipt, "Monday: Cardio session, N
+   exercises"); `offer.added` says which, and `buildSessionKindTodayProposal` already words both. (4) Confirm a card
+   built with nothing logged after sets ARE logged: rebuild the offer (it would now add a block) rather than replace the
+   started session. (5) `planSessionKindToday` takes `sayDay` for a day other than today.
 9. [ ] **An exercise added to a rest day makes it a training day** (session-edit.ts: "Make it a training day
    first").
 10. [ ] **A past or future day's exercises have the full menu** (swap, remove, move, add), and a swap that cannot
@@ -175,10 +220,15 @@ earlier ruling of his and wait for his word.
   14, 15 and moves onto a busy day.
 - [x] **Near-copies prescribable** (his 3 Nov "Searchable, log-only"): adding or swapping in a version of an exercise
   priced from its parent, with advice. **ANSWERED 28 Nov 2026: "Yes, with a note"** (over keeping log-only): he may add
-  or swap one in, priced from its parent, the card naming the plan's own choice; the generator still never picks one.
+  or swap one in, priced from its parent, the card naming the plan's own choice; the generator still never picks one. SCREEN BUILT 28 Nov 2026 (Builder A): both searches find them, `nearCopyNote` on the row and the card, the swap and
+  add writers take one. **Coach half: Builder B**: the coach's swap refuses a near-copy in ChatAssistant
+  (`newEntry.log_only`) and pending-action-executor (`newExercise.log_only`); drop both and show `nearCopyNote(entry)`
+  (exercise-add-candidates.ts) on the card. `resolveAdditionAnywhere` still reads the catalogue only, so the coach's add
+  finds none until it searches `logOnlyExercises()` as well.
 - [x] **The screen's injury stop** (found in fix 4; his 13 Sep "show everything, warn me"). **ANSWERED 28 Nov 2026:
   "Stop it on the screen too"** (over the warning only): a move his injuries list excludes stays visible in the add
-  and swap searches, greyed with the reason, and cannot be picked, as the coach already refuses.
+  and swap searches, greyed with the reason, and cannot be picked, as the coach already refuses. BUILT 28 Nov 2026 (Builder A):
+  `hardStopFor` greys injury and pregnancy stops in both searches, one predicate with the coach's add.
 - [x] **Shortening when warm-up + main lift alone is over the time** (fix 6). **ANSWERED 28 Nov 2026: "Keep it whole,
   say the real time"** (over cutting main-lift sets): his 13 Sep "protect the main lift" stands; nothing to build.
 
