@@ -84,6 +84,8 @@ export const COACH_ACTIONS: Record<string, CoachAction> = {
   propose_exercise_swap: { family: 'exercise', screen: 'screen', card: 'propose_exercise_swap', rule: none('the card offers Just today or Whole block; he picks the scope') },
   propose_exercise_remove: { family: 'exercise', screen: 'screen', rule: none('the card offers Just today or Whole block; he picks the scope') },
   propose_exercise_add: { family: 'exercise', screen: 'screen', card: 'propose_exercise_add', rule: none('the card offers Just today or Whole block; he picks the scope') },
+  // ONE EXERCISE'S SETS, REPS OR WEIGHT (advise, then allow, item 12, 28 Nov 2026): the screen's row menu does the same.
+  propose_exercise_dose: { family: 'exercise', screen: 'screen', card: 'propose_exercise_dose', rule: none('the card offers Just today or Whole block; he picks the scope') },
   propose_exercise_reorder: { family: 'exercise', screen: 'screen', rule: none('one day\'s order; a superset moves together') },
   propose_injury_adaptation: { family: 'plan', screen: 'screen', card: 'propose_injury_adaptation', rule: none('pain is triaged first (edit-reason); a sharp one changes nothing') },
   propose_injury_recovered: { family: 'plan', screen: 'screen', card: 'propose_injury_recovered', rule: none('ends a change he has; nothing new is added') },

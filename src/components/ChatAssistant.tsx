@@ -60,7 +60,7 @@ import { undoEatenCorrection } from '@/lib/eaten-correction'
 import { isBirthday } from '@/lib/body-units'
 import { wontText, timingRuleEffect, APPLIES_AT_NEXT_REBUILD } from '@/lib/fact-display'
 import { executeExerciseSwap, executeExerciseRemove, executeExerciseReorder, executeExerciseAdd, type ExerciseAddPayload, executeExerciseBan, type ExerciseBanPayload, undoSessionEdit, type ExerciseRemovePayload, type ExerciseReorderPayload, executeMealSwap, executeMealAddition, applyMealOptionToSlot, undoMealAddition, undoExerciseSwap, executeInjuryAdaptation, executeLastingInjury, executeInjuryRecovered, executeEquipmentAdaptation, executeVolumeChange, volumeStepForWeek, executeSessionShorten,
-  executeSessionRebuild, executeScheduleChange, executeStyleChange, executeGoalChange, executeSessionLength, executeRunningGoal, type RunningGoalPayload, executeConcurrentActivity, executeRestDay, undoRestDay, executeMissedSession, undoMissedSession, type MissedSessionPayload, undoWeekRangeChange, type ExerciseSwapPayload, type MealSwapPayload, type InjuryAdaptationPayload, type LastingInjuryPayload, type InjuryRecoveredPayload, type EquipmentAdaptationPayload, type VolumeChangePayload, type SessionShortenPayload, type SessionRebuildPayload, type ScheduleChangePayload, type StyleChangePayload, type GoalChangePayload, type SessionLengthPayload, type ConcurrentActivityPayload, type RestDayPayload, executeSessionMove, undoSessionMove, type SessionMovePayload, executeSwapForActivity, undoSwapForActivity, type SwapForActivityPayload, executeCircuitLog, undoCircuitLog, type CircuitLogPayload, executeCardioLog, undoCardioLog, type CardioLogPayload, executeCardioSession, emptyRestRow, type CardioSessionPayload, executeSessionKindToday, undoSessionKindTodayWrite, sessionDoneBefore, undoPastDayLog, type PastDayLogToken, type SessionKindTodayPayload, planAsSaved } from '@/lib/pending-action-executor'
+  executeSessionRebuild, executeScheduleChange, executeStyleChange, executeGoalChange, executeSessionLength, executeRunningGoal, type RunningGoalPayload, executeConcurrentActivity, executeRestDay, undoRestDay, executeMissedSession, undoMissedSession, type MissedSessionPayload, undoWeekRangeChange, type ExerciseSwapPayload, type MealSwapPayload, type InjuryAdaptationPayload, type LastingInjuryPayload, type InjuryRecoveredPayload, type EquipmentAdaptationPayload, type VolumeChangePayload, type SessionShortenPayload, type SessionRebuildPayload, type ScheduleChangePayload, type StyleChangePayload, type GoalChangePayload, type SessionLengthPayload, type ConcurrentActivityPayload, type RestDayPayload, executeSessionMove, undoSessionMove, type SessionMovePayload, executeSwapForActivity, undoSwapForActivity, type SwapForActivityPayload, executeCircuitLog, undoCircuitLog, type CircuitLogPayload, executeCardioLog, undoCardioLog, type CardioLogPayload, executeCardioSession, emptyRestRow, type CardioSessionPayload, executeSessionKindToday, undoSessionKindTodayWrite, planExerciseDose, executeExerciseDose, type ExerciseDosePayload, sessionDoneBefore, undoPastDayLog, type PastDayLogToken, type SessionKindTodayPayload, planAsSaved } from '@/lib/pending-action-executor'
 import { planSessionKindToday, sessionKindFrom, buildSessionKindTodayProposal, SESSION_KINDS } from '@/lib/session-kind'
 import { STYLE_OPTIONS, OFFERED_STYLE_OPTIONS, DURATION_OPTIONS, GOAL_OPTIONS } from '@/lib/onboarding-slots'
 import { getDurationBudgetSeconds } from '@/lib/session-duration'
@@ -3365,6 +3365,70 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
    * state — the new length and the balance cost — do not read the weight, so
    * they are exact.
    */
+  /**
+   * Builds propose_exercise_dose's card (advise, then allow, item 12; his ruling 28 Nov 2026): one exercise's sets, reps
+   * or weight, through the screen's own functions (exercise-dose.ts). The card is the trial: its numbers are what the
+   * function wrote, its notes are the function's advice, and a refusal (a hard stop) is said in words, never a card.
+   * Judged at the farther scope the card offers (the whole block), as a swap is; confirm re-runs at the one tapped.
+   */
+  const buildExerciseDoseProposal = async (rawArgs: Record<string, unknown>): Promise<{
+    ok: true
+    scopeKey: string
+    preconditions: Record<string, unknown>
+    payload: ExerciseDosePayload
+    preImage: MesocycleWeek[]
+    diff: import('@/lib/pending-actions-store').ProposalDiff
+  } | { ok: false; reason: string }> => {
+    const item = String(rawArgs.exercise ?? '').trim()
+    if (mesocycle.length === 0) return { ok: false, reason: NOT_LOADED_YET }
+    if (!item) return { ok: false, reason: whichOne('exercise', 'change') }
+    const week = mesocycle.find(w => w.week_number === activeSession.liveWeek)
+    if (!week) return { ok: false, reason: WEEK_NOT_LOADED }
+    const on = editDayFor(String(rawArgs.day ?? ''), week)
+    if (!on.ok) return on
+    const day = on.day
+    const target = resolveExerciseOnSession({ exerciseArg: item, sayDay: on.sayDay, planDayName: day.day, exercises: day.exercises })
+    if (!target.ok) return { ok: false, reason: target.message }
+    const ex = day.exercises[target.exIndex]
+    const { readRepRange } = await import('@/lib/exercise-dose')
+    const setsArg = Number(rawArgs.sets)
+    const sets = Number.isFinite(setsArg) && setsArg > 0 ? Math.round(setsArg) : undefined
+    const reps = typeof rawArgs.reps === 'string' || typeof rawArgs.reps === 'number' ? readRepRange(String(rawArgs.reps)) : null
+    if ((typeof rawArgs.reps === 'string' || typeof rawArgs.reps === 'number') && !reps) return { ok: false, reason: `How many reps for ${ex.name}: a number, or a range like 8-10?` }
+    const kgArg = Number(rawArgs.weight_kg)
+    const kg = Number.isFinite(kgArg) && kgArg > 0 ? kgArg : undefined
+    if (sets == null && !reps && kg == null) return { ok: false, reason: `What would you like for ${ex.name}: more or fewer sets, different reps, or another weight?` }
+    const scope: SwapScope = rawArgs.scope === 'today' ? 'today' : 'permanent'
+    const payload: ExerciseDosePayload = { weekNumber: activeSession.liveWeek, dayName: day.day, sayDay: on.sayDay, exIndex: target.exIndex, exerciseName: ex.name, sets, reps, kg, fromKg: ex.suggested_load_kg ?? undefined, scope }
+    // THE CARD IS JUDGED AT THE BLOCK (the farther scope it offers): a hard stop that binds any week it could reach.
+    const trial = await planExerciseDose(mesocycle, poolProfile, { ...payload, scope: 'permanent' }, editReachesUntil('permanent'))
+    if (!trial.ok) return { ok: false, reason: on.say(trial.refusal) }
+    const after = trial.mesocycle.find(w => w.week_number === activeSession.liveWeek)?.days.find(d => d.day === day.day)?.exercises[target.exIndex]
+    const rows: { field: string; before: string; after: string }[] = []
+    // EACH NUMBER WITH ITS UNIT (a bare "3 → 8" reads as anything; the decline then says "Keep 3 sets").
+    if (after && after.sets !== ex.sets) rows.push({ field: 'Sets', before: `${ex.sets} sets`, after: `${after.sets} sets` })
+    if (after && after.reps !== ex.reps) rows.push({ field: 'Reps', before: `${ex.reps} reps`, after: `${after.reps} reps` })
+    if (after && after.suggested_load_kg !== ex.suggested_load_kg) rows.push({ field: 'Weight', before: ex.suggested_load ?? `${ex.suggested_load_kg} kg`, after: after.suggested_load ?? `${after.suggested_load_kg} kg` })
+    return {
+      ok: true,
+      scopeKey: `${profile.id}:propose_exercise_dose:${day.day}:${ex.name}`,
+      preconditions: { day: day.day, exerciseName: ex.name },
+      payload,
+      preImage: mesocycle,
+      diff: {
+        lead: ask(`change **${ex.name}** on ${on.sayDay}`),
+        rows,
+        // THE COST FIRST (advise, then allow): the screen's own sentences, then what the scope means.
+        implications: [
+          ...trial.advice.map(text => ({ severity: 'warn' as const, text: on.say(text) })),
+          { severity: 'info' as const, text: `Just today changes ${on.sayDay}'s session only; whole block moves every later week of this block by the same step, so a lighter week stays lighter.` },
+        ],
+        reversible: true,
+        editable: [{ field: 'scope', options: ['today', 'permanent'] }],
+      },
+    }
+  }
+
   const buildExerciseAddProposal = async (rawArgs: Record<string, unknown>): Promise<{
     ok: true
     scopeKey: string
@@ -7405,6 +7469,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         const weighIn = buildWeighInProposal(profile.id, result.proposal.rawArgs, await getWeighInPicture(profile.id))
         if (weighIn) built = { scopeKey: weighIn.scopeKey, preconditions: weighIn.preconditions, payload: weighIn.payload as unknown as Record<string, unknown>, diff: weighIn.diff }
         else refusal = "That weight doesn't look right — could you give it to me in kilograms (e.g. 86.4)?"
+      } else if (result.proposal.kind === 'propose_exercise_dose') {
+        const dose = await buildExerciseDoseProposal(result.proposal.rawArgs ?? {})
+        if (dose.ok) built = { scopeKey: dose.scopeKey, preconditions: dose.preconditions, payload: dose.payload as unknown as Record<string, unknown>, preImage: dose.preImage, diff: dose.diff }
+        else refusal = dose.reason
       } else if (result.proposal.kind === 'propose_lift_effort') {
         const le = buildLiftEffortProposal(result.proposal.rawArgs ?? {})
         if (le.ok) built = { scopeKey: le.scopeKey, preconditions: le.preconditions, payload: le.payload as unknown as Record<string, unknown>, diff: le.diff }
@@ -8968,6 +9036,18 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       title = ok ? RECEIPTS['propose_concurrent_activity'].done : RECEIPTS['propose_concurrent_activity'].failed
       rows = ok ? receipt.landed.map(line => { const [label, ...rest] = line.split(': '); return { label, detail: rest.join(': ') } }) : []
       undoToken = ok ? row.id : undefined
+    } else if (row.kind === 'propose_exercise_dose') {
+      // THE SCREEN'S OWN FUNCTIONS, re-run at the scope he tapped against the live plan; a hard stop refuses in words.
+      const payload = row.payload as unknown as ExerciseDosePayload
+      const scope: SwapScope = editedScope === 'today' ? 'today' : editedScope === 'permanent' ? 'permanent' : payload.scope
+      appliedScope = scope
+      const result = await executeExerciseDose(poolProfile, mesocycle, { ...payload, scope }, editReachesUntil(scope))
+      onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
+      receipt = sayReceipt(result.receipt, payload)
+      const ok = receipt.failed.length === 0
+      title = ok ? RECEIPTS['propose_exercise_dose'].done : RECEIPTS['propose_exercise_dose'].failed
+      rows = ok ? receipt.landed.map(line => { const [label, ...rest] = line.split(': '); return { label, detail: rest.join(': ') } }) : []
+      undoToken = ok ? row.id : undefined
     } else if (row.kind === 'propose_lift_effort') {
       // THE SCREEN'S OWN WRITE (SetGrid's sayEffort): the set as logged, with the answer. Today only.
       const payload = row.payload as unknown as LiftEffortPayload
@@ -9422,6 +9502,13 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         if (!preImage || !planCreatedAt) return { refused: RECEIPTS_UNDONE.cannot, keep: false }
         // THE SCOPE IT WAS APPLIED WITH (the button she tapped), not the one it was offered with: a block-wide swap
         // put back one week.
+        await undoExerciseSwap(profile.id, preImage, payload.weekNumber, (row.result?.scope as SwapScope | undefined) ?? payload.scope, planCreatedAt)
+        onMesocycleUpdated(preImage)
+      } else if (row.kind === 'propose_exercise_dose') {
+        // The weeks it wrote, at the scope he tapped, put back from the plan as it was (the swap's own put-back).
+        const payload = row.payload as unknown as ExerciseDosePayload
+        const preImage = row.pre_image as MesocycleWeek[] | null
+        if (!preImage || !planCreatedAt) return { refused: RECEIPTS_UNDONE.cannot, keep: false }
         await undoExerciseSwap(profile.id, preImage, payload.weekNumber, (row.result?.scope as SwapScope | undefined) ?? payload.scope, planCreatedAt)
         onMesocycleUpdated(preImage)
       } else if (row.kind === 'propose_session_kind_today') {

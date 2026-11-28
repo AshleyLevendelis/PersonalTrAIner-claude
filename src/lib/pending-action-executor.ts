@@ -2645,3 +2645,65 @@ export async function undoPastDayLog(
   }
   return { ok: true }
 }
+
+// ---------------------------------------------------------------------------
+// ONE EXERCISE'S SETS, REPS OR WEIGHT, FROM THE COACH (advise, then allow, item 12; his ruling 28 Nov 2026). The
+// screen's own functions (exercise-dose.ts, Builder A): the advice on the card, a hard stop (the load ceilings, the
+// pregnancy rules) refused in words. Re-run at confirm against the live plan and the scope he tapped.
+// ---------------------------------------------------------------------------
+export interface ExerciseDosePayload {
+  weekNumber: number
+  dayName: string
+  sayDay?: string
+  exIndex: number
+  exerciseName: string
+  sets?: number
+  reps?: { low: number; high: number } | null
+  kg?: number
+  /** The weight the card quoted as "now": the plan's number for that week's slot. */
+  fromKg?: number
+  scope: 'today' | 'permanent'
+}
+
+/** The dose change and the weight change, one after the other, through the screen's functions. Pure. */
+export async function planExerciseDose(
+  mesocycle: MesocycleWeek[],
+  profile: UserProfile,
+  p: ExerciseDosePayload,
+  latestDate: string,
+): Promise<{ ok: true; mesocycle: MesocycleWeek[]; advice: string[] } | { ok: false; refusal: string }> {
+  const { changeExerciseDose, changeExerciseWeight } = await import('./exercise-dose')
+  const slot = mesocycle.find(w => w.week_number === p.weekNumber)?.days.find(d => d.day === p.dayName)?.exercises[p.exIndex]
+  // THE CARD NAMED ONE EXERCISE: a plan that moved under it since is never edited in the wrong slot.
+  if (!slot || slot.name !== p.exerciseName) return { ok: false, refusal: `${p.dayName}'s session has changed since I offered this, so nothing was changed. Ask me again and I'll work it out from what's there now.` }
+  let next = mesocycle
+  const advice: string[] = []
+  if (p.sets != null || p.reps) {
+    const r = changeExerciseDose({ mesocycle: next, profile, weekNumber: p.weekNumber, dayName: p.dayName, exIndex: p.exIndex, sets: p.sets ?? slot.sets, reps: p.reps ?? null, scope: p.scope })
+    if (!r.changed) return { ok: false, refusal: r.refusal ?? "I couldn't change that." }
+    next = r.mesocycle; advice.push(...r.advice)
+  }
+  if (p.kg != null) {
+    const r = changeExerciseWeight({ mesocycle: next, profile, weekNumber: p.weekNumber, dayName: p.dayName, exIndex: p.exIndex, kg: p.kg, scope: p.scope, fromKg: p.fromKg ?? slot.suggested_load_kg ?? p.kg, latestDate })
+    if (!r.changed) return { ok: false, refusal: r.refusal ?? "I couldn't change that." }
+    next = r.mesocycle; advice.push(...r.advice)
+  }
+  if (next === mesocycle) return { ok: false, refusal: `Tell me the sets, the reps or the weight you want for ${p.exerciseName}.` }
+  return { ok: true, mesocycle: next, advice }
+}
+
+export async function executeExerciseDose(
+  profile: UserProfile,
+  mesocycle: MesocycleWeek[],
+  payload: ExerciseDosePayload,
+  latestDate: string,
+): Promise<AdaptationResult> {
+  const preImage = mesocycle
+  const done = await planExerciseDose(mesocycle, profile, payload, latestDate)
+  if (!done.ok) return { mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'propose_exercise_dose', error: done.refusal }] } }
+  const slot = done.mesocycle.find(w => w.week_number === payload.weekNumber)?.days.find(d => d.day === payload.dayName)?.exercises[payload.exIndex]
+  const landed = [`${payload.exerciseName}: ${slot ? `${slot.sets} × ${slot.reps}${slot.suggested_load_kg != null ? ` @ ${slot.suggested_load_kg} kg` : ''}` : 'changed'}`]
+  try { if (profile.id) await saveScopedEdit(profile.id, done.mesocycle, payload.weekNumber, payload.scope) }
+  catch { return { mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'save', error: didNotSave('That change') }] } } }
+  return { mesocycle: done.mesocycle, preImage, receipt: { landed, failed: [] } }
+}

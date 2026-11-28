@@ -1436,6 +1436,7 @@ export const RECEIPTS: Record<string, ReceiptTitles> = {
   propose_rest_day: { done: 'Marked as rest', failed: "I couldn't mark that day" },
   propose_train_today: { done: 'On for today', failed: "I couldn't put that session on today" },
   propose_lift_effort: { done: 'Noted', failed: "I couldn't note that" },
+  propose_exercise_dose: { done: 'Changed', failed: "I couldn't change it" },
   propose_own_workout: { done: 'Workout set up', failed: "I couldn't set that workout up" },
   propose_missed_session: { done: 'Marked as missed', failed: "I couldn't mark that day" },
   propose_cardio_remove: { done: 'Taken off', failed: "I couldn't take that off" },

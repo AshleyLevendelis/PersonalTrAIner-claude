@@ -20,6 +20,10 @@
 >    two-sessions ruling), the volume floor words, train-today on a training day.
 > 7. Fix 13's log-afterwards, once A lifts `OwnWorkoutSheet.saveAfter` into a library.
 > 8. A lift's effort told about an EARLIER day (today only now).
+> **BUILDER E, 28 Nov 2026 (branch `claude/builder-e-coach`, contains Builder A's branch):** DONE 5 (both halves), 4, 2, 3 and
+> item 12's coach half (`propose_exercise_dose`). Found and fixed on the way: the coach's word check refused every
+> "make it lighter TODAY"; "Do it anyway" lost the replacement he had named. OPEN: 1 (each waits on A's prop), 6, 7, 8,
+> and fix 8 (5) (a different kind on another day by chat).
 > Everything here needs the `chat-gemini` deploy (and `onboarding-chat` for the shared rules) and a coach exam run.
 
 > **UPDATE, Builder B, later 28 Nov 2026:** the lead's review fixed (one hard-stop rule, read at the last day a change
@@ -108,7 +112,7 @@ earlier ruling of his and wait for his word.
    (app-decisions.ts) that still says it is "refused in a deload week". A heavier step past the role ceiling or the session's time is not in
    this item (it moves nothing today and says why).
 8. [~] **A different kind of session on any day this week**, not only today; a started session takes an added block.
-   SCREEN DONE 28 Nov 2026; COACH HALF OPEN. A later session day in this week's view offers "A different kind of
+   SCREEN DONE 28 Nov 2026; COACH HALF (1)-(4) DONE 28 Nov 2026 (Builder E, `test:session-kind-coach`); (5), another day by chat, OPEN (the coach's tool has no day the server forwards). A later session day in this week's view offers "A different kind of
    session on Thursday" from its peek, in that day's name ("Just this week"), saved in the plan week the day is in, with
    its line and "Put my planned session back" on the peek. A started session (sets logged) is never redrawn: "Add a
    different kind of block" adds about twenty minutes of the new kind after it (no second warm-up, no second heavy main
@@ -144,7 +148,7 @@ earlier ruling of his and wait for his word.
     (23 checks, 8/8 mutations), `test:edit-tradeoff`, `test:exercise-detail`. Coach half: the coach already names a day.
 11. [x] **"Add exercise" on any day**, including a rest or recovery day. DONE 28 Nov 2026: today (rest and recovery
     cards, fix 9) and a past or future day's peek (fix 10).
-12. [~] **Change an exercise's sets, reps or weight** for today or the block, on the row and by the coach. Weight
+12. [~] **Change an exercise's sets, reps or weight** for today or the block, on the row and by the coach. COACH HALF DONE 28 Nov 2026 (Builder E, `propose_exercise_dose`; `test:exercise-dose-coach`, `verify:chat-exercise-dose`). Weight
     stays under the ceilings. Missing on both surfaces. SETS AND REPS DONE 28 Nov 2026 (screen + engine): "Change sets
     or reps" on every exercise's ⋮, today and a peeked day; steppers, what the numbers cost said before the tap
     (`doseAdvice`: over the role's ceiling, under its floor, past 20 reps on a lift that can be made heavier, under 6
