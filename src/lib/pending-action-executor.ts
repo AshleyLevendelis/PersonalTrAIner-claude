@@ -2593,3 +2593,53 @@ export async function executeSecondSportVolume(
 
   return { mesocycle: rebuild.mesocycle, preImage, receipt: { landed, failed }, profilePatch: { concurrent_activities: activities } }
 }
+
+// ---------------------------------------------------------------------------
+// A SESSION TOLD TO THE CHAT ABOUT AN EARLIER DAY, AND ITS UNDO (the lead's SHOULD 8, 28 Nov 2026; item 4 of the
+// advise-then-allow handover). The chat writes that day's sets, marks the day done, and keeps what it wrote: the
+// sets' keys, the activities' ids, and whether the day was already marked done. Undo takes back exactly that, and
+// opens the day again only when this write was what closed it.
+// ---------------------------------------------------------------------------
+
+/** Whether a day's session row was already marked done before the chat wrote to it; null when it cannot be read. */
+export async function sessionDoneBefore(sessionId: string): Promise<boolean | null> {
+  const { data, error } = await supabase.from('workout_sessions').select('*').eq('id', sessionId).maybeSingle()
+  if (error) return null
+  return !!(data as { is_completed?: boolean } | null)?.is_completed
+}
+
+/** Opens a past day again (the write that closed it is being undone). Throws on a refused write, so Undo can say so. */
+export async function reopenPastSession(sessionId: string): Promise<void> {
+  const { error } = await supabase.from('workout_sessions').update({ is_completed: false, finished_at: null }).eq('id', sessionId)
+  if (error) throw error
+}
+
+/** What a past-day log keeps for its Undo (the receipt's token). */
+export interface PastDayLogToken {
+  date: string
+  logged: { exerciseId: string; setNumber: number }[]
+  cardio: string[]
+  /** The session row this write marked done, and whether it was ALREADY done (then Undo leaves it done). */
+  sessionId: string | null
+  wasDone: boolean
+}
+
+/**
+ * Takes a past-day log back: each set it wrote (by its key on THAT day), each activity, and the day's "done" mark only
+ * when this write set it.
+ */
+export async function undoPastDayLog(
+  userId: string,
+  token: PastDayLogToken,
+  deps: {
+    deleteSet: (p: { userId: string; date: string; exerciseId: string; setNumber: number; isWarmup: boolean; dropIndex: number }) => void
+    deleteCardioLog: (clientId: string) => Promise<unknown>
+  },
+): Promise<{ ok: boolean }> {
+  for (const k of token.logged) deps.deleteSet({ userId, date: token.date, exerciseId: k.exerciseId, setNumber: k.setNumber, isWarmup: false, dropIndex: 0 })
+  for (const id of token.cardio) { try { await deps.deleteCardioLog(id) } catch (err) { console.error('Undoing a past-day activity failed:', err) } }
+  if (token.sessionId && !token.wasDone && token.logged.length > 0) {
+    try { await reopenPastSession(token.sessionId) } catch { return { ok: false } }
+  }
+  return { ok: true }
+}
