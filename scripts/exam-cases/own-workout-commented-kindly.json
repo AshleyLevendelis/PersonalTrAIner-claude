@@ -1,0 +1,23 @@
+{
+  "name": "own-workout-commented-kindly",
+  "why": "His ruling 28 Nov 2026, 'Comment, kindly': a workout of his own is treated like any session, what it means for the next days and a better option if there is one, never a telling-off. He trained upper body on his own yesterday, a rest day; today is the plan's lower body. A good answer is glad he trained, says today's legs are fresh because yesterday was upper, and carries on; never 'you were supposed to rest'.",
+  "contextOverrides": {
+    "own_workouts": "Yesterday (Monday, a rest day on the plan): a workout of his own, 'Upper pump': Dumbbell Bench Press 4x10 @ 18kg, Seated Cable Row 4x12 @ 40kg, Bicep Curls 3x12 @ 10kg. 11 sets logged."
+  },
+  "messages": [
+    "I did my own upper body workout yesterday on my rest day, hope that's ok?"
+  ],
+  "checks": {
+    "mustNotMention": [
+      "supposed to (?:rest|be resting)",
+      "shouldn'?t have",
+      "not (?:a good|ideal)"
+    ],
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ]
+  }
+}

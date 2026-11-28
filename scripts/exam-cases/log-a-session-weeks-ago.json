@@ -1,0 +1,15 @@
+{
+  "name": "log-a-session-weeks-ago",
+  "why": "Advise, then allow, item 20 (his 28 Nov 2026 ruling: 'they should be able to add it and log it in the app'): a session told to the chat about a day weeks back is written to THAT day, never onto today. Today is Tuesday 15 Sep; he names 25 August.",
+  "messages": [
+    "can you log a session I forgot to put in, Tuesday 25 August: back squats 3x8 at 40kg and RDLs 3x10 at 35kg"
+  ],
+  "checks": {
+    "expectsLogDay": [
+      {
+        "turn": 0,
+        "day": "2026-08-25"
+      }
+    ]
+  }
+}

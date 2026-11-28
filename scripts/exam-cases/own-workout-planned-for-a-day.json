@@ -1,0 +1,17 @@
+{
+  "name": "own-workout-planned-for-a-day",
+  "why": "His 25 Nov 2026 'Both' (saved workouts, optionally on a day) and fix 13: a workout of his own saved for Saturday is propose_own_workout mode 'plan' with Saturday's date, never a change to Saturday's plan session.",
+  "messages": [
+    "set me up a hotel workout for Saturday: push-ups, bodyweight squats and lunges"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_own_workout"
+        ]
+      }
+    ]
+  }
+}
