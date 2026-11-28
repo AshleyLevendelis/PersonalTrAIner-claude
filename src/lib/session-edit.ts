@@ -212,7 +212,9 @@ export function addExerciseToSession(params: AddExerciseParams): SessionEditResu
   const { profile, weekNumber, dayName, entry, load, scope } = params
   // A REST DAY WITH NO ROW AT ALL (fix 11: the plan stores only the days it uses) is given an empty one in each week the
   // change reaches, so it can take the exercise like any rest day.
-  const mesocycle = params.mesocycle.map(w => (targetWeekNumbers(params.mesocycle, weekNumber, scope).includes(w.week_number) && !w.days.some(d => d.day === dayName)
+  // Only a real weekday: a name that is no day at all is still refused below, never invented.
+  const isWeekday = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].includes(dayName)
+  const mesocycle = params.mesocycle.map(w => (isWeekday && targetWeekNumbers(params.mesocycle, weekNumber, scope).includes(w.week_number) && !w.days.some(d => d.day === dayName)
     ? { ...w, days: [...w.days, { day: dayName, focus: 'Rest', exercises: [] }] }
     : w))
   const week = mesocycle.find(w => w.week_number === weekNumber)
