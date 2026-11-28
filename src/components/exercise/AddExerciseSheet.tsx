@@ -4,10 +4,11 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { Input } from '@/components/ui/input'
-import { Plus, ShieldAlert, Zap, Clock } from 'lucide-react'
-import { searchExerciseCatalogByWords, type ExerciseEntry } from '@/lib/exercise-db'
+import { Plus, ShieldAlert, Zap, Clock, Ban } from 'lucide-react'
+import { searchExercisesToLog, type ExerciseEntry } from '@/lib/exercise-db'
+import { ensureNearCopies } from '@/lib/near-copies-loader'
 import { getExerciseCompatibilityWarnings } from '@/lib/exercise-plan'
-import { getAdditionCandidates } from '@/lib/exercise-add-candidates'
+import { getAdditionCandidates, hardStopFor, hardStopLine, nearCopyNote } from '@/lib/exercise-add-candidates'
 import type { SwapScope } from '@/lib/mesocycle-edit'
 import type { UserProfile, WorkoutDay } from '@/lib/types'
 import { tierWords, machineVersionLine } from '@/lib/coach-voice'
@@ -94,8 +95,16 @@ export function AddExerciseSheet({
     ? getAdditionCandidates(target.day, profile, exclusions)
     : []
   const present = new Set((target?.day.exercises ?? []).map(e => e.name.toLowerCase()))
-  const searchResults = target && searchQuery.trim()
-    ? searchExerciseCatalogByWords(searchQuery, 20).filter(e =>
+  // NEAR-COPIES TOO (his ruling 28 Nov 2026, "Yes, with a note"), once their table has arrived.
+  const [copiesReady, setCopiesReady] = useState(0)
+  useEffect(() => {
+    if (!target) return
+    let live = true
+    void ensureNearCopies().then(() => { if (live) setCopiesReady(n => n + 1) })
+    return () => { live = false }
+  }, [target])
+  const searchResults = target && searchQuery.trim() && copiesReady >= 0
+    ? searchExercisesToLog(searchQuery, 20).filter(e =>
         !present.has(e.name.toLowerCase()) &&
         !suggestions.some(s => s.exercise.name === e.name)
       )
@@ -127,11 +136,17 @@ export function AddExerciseSheet({
     }
   }
 
-  const row = (exercise: ExerciseEntry, note: string | null, warnings: string[]) => (
+  // A HARD STOP IS SHOWN, NEVER PICKABLE (his ruling 28 Nov 2026, "Stop it on the screen too"): greyed, with the reason.
+  const row = (exercise: ExerciseEntry, note: string | null, warnings: string[]) => {
+    const stop = profile ? hardStopFor(exercise, profile) : null
+    return (
     <button
       key={exercise.name}
       data-add-candidate={exercise.name}
-      className="w-full text-left rounded-md border p-3 hover:bg-accent hover:border-primary/30 transition-colors"
+      data-hard-stop={stop ? '' : undefined}
+      disabled={!!stop}
+      aria-disabled={!!stop}
+      className="w-full text-left rounded-md border p-3 hover:bg-accent hover:border-primary/30 transition-colors disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent disabled:hover:border-border"
       onClick={() => setPending(exercise)}
     >
       <div className="flex items-start justify-between gap-2">
@@ -155,17 +170,23 @@ export function AddExerciseSheet({
               <span>{note}</span>
             </p>
           )}
-          {warnings.map((w, i) => (
+          {stop ? (
+            <p className="text-xs text-muted-foreground mt-1 flex items-start gap-1" data-testid="hard-stop-line">
+              <Ban className="size-3 mt-0.5 shrink-0" />
+              <span>{hardStopLine(stop)}</span>
+            </p>
+          ) : warnings.map((w, i) => (
             <p key={i} className="text-xs text-[color:var(--role-warn-text)] mt-1 flex items-start gap-1">
               <ShieldAlert className="size-3 mt-0.5 shrink-0" />
               <span>{w}</span>
             </p>
           ))}
         </div>
-        <Plus className="size-4 shrink-0 text-muted-foreground mt-1" />
+        {!stop && <Plus className="size-4 shrink-0 text-muted-foreground mt-1" />}
       </div>
     </button>
-  )
+    )
+  }
 
   return (
     <Dialog open={!!target} onOpenChange={(open) => { if (!open) handleClose() }}>
@@ -214,7 +235,7 @@ export function AddExerciseSheet({
                         shows, from the same helper. */}
                     {searchResults.map(exercise => row(
                       exercise,
-                      exercise.coach_note_swap ?? machineVersionLine(exercise),
+                      nearCopyNote(exercise) ?? exercise.coach_note_swap ?? machineVersionLine(exercise),
                       profile ? getExerciseCompatibilityWarnings(exercise, profile, exclusions) : [],
                     ))}
                   </div>
@@ -226,6 +247,7 @@ export function AddExerciseSheet({
 
         {pending && (
           <div className="space-y-2 py-1">
+            {nearCopyNote(pending) && <p className="text-xs text-muted-foreground" data-testid="near-copy-card-note">{nearCopyNote(pending)}</p>}
             {profile && getExerciseCompatibilityWarnings(pending, profile, exclusions).map((w, i) => (
               <p key={i} className="text-xs text-[color:var(--role-warn-text)] flex items-start gap-1.5 rounded-lg bg-[color:var(--role-warn-bg)] p-2">
                 <ShieldAlert className="size-3.5 mt-0.5 shrink-0" />

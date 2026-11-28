@@ -19,7 +19,7 @@
 // that marks a day done with nothing in it — an empty finished session is not
 // done (Ashley, 3 Sep), and no number is ever invented (log-correction).
 // ---------------------------------------------------------------------------
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -41,6 +41,8 @@ import { buildSessionKindTodayProposal, type SessionKind, type SessionKindOption
 export interface WhatHappenedTarget {
   date: string
   dayName: string
+  /** Open straight at a step's preview: the "I'm wiped" chip's step when it has advice to say first (fix 7). */
+  open?: 'lighter'
 }
 
 type Verb = DayVerb
@@ -77,6 +79,7 @@ export function WhatHappenedSheet({
   today,
   plan,
   weekDays,
+  laterCells,
   moves,
   weekOf,
   weekNumber,
@@ -97,6 +100,8 @@ export function WhatHappenedSheet({
   /** The LIVE week's plan — the same days the week strip is drawn from. */
   plan: WorkoutDay[]
   weekDays: TrainingWeekDay[]
+  /** The strip's cells, for a date this week's cells do not hold (a day in the next plan week, fix 8). */
+  laterCells?: TrainingWeekDay[]
   moves: SessionMove[]
   /** Which mesocycle week a date falls in — the move resolver keeps a move inside its own week. */
   weekOf: (date: string) => number
@@ -142,7 +147,7 @@ export function WhatHappenedSheet({
 
   const date = target?.date ?? ''
   const dayName = target?.dayName ?? ''
-  const cell = weekDays.find(d => d.date === date)
+  const cell = weekDays.find(d => d.date === date) ?? laterCells?.find(d => d.date === date)
   const resolved = useMemo(() => (target ? sessionForDate({ date, plan, moves }) : null), [target, date, plan, moves])
   const session = resolved?.day ?? null
   const hasSession = dayHasSession(session)
@@ -169,9 +174,10 @@ export function WhatHappenedSheet({
     isDone, hasSession, movedAway: !!movedAway, beforePlan, isPast, isToday,
     declared: { missed: declared.missed, rest: declared.rest, swapped: !!declared.swapped },
     canShorten: !!onShorten, canLighter: !!onLighter, canRebuild: !!onRebuild,
-    canKind: !!onKindPlan && !!onKindConfirm && kindOptions.length > 0,
+    // A later day only where this week's view holds its cell, so a rest or swap he declared on it is seen (fix 8).
+    canKind: !!onKindPlan && !!onKindConfirm && kindOptions.length > 0 && (isToday || !!cell),
     partlyLogged, activityOnly,
-  }) : []), [target, isDone, hasSession, movedAway, beforePlan, isPast, isToday, declared.missed, declared.rest, declared.swapped, onShorten, onLighter, onRebuild, onKindPlan, onKindConfirm, kindOptions.length, partlyLogged, activityOnly])
+  }) : []), [target, cell, isDone, hasSession, movedAway, beforePlan, isPast, isToday, declared.missed, declared.rest, declared.swapped, onShorten, onLighter, onRebuild, onKindPlan, onKindConfirm, kindOptions.length, partlyLogged, activityOnly])
 
   // Every day this week the resolver would accept as a destination — the
   // same function, the same rules (a free day, inside this mesocycle week,
@@ -246,6 +252,12 @@ export function WhatHappenedSheet({
     setLighterLines(plan.lines)
     setPhase('lighter')
   }
+  // OPENED AT THE STEP (fix 7): the reason chip's "I'm wiped" hands its step here when there is advice to say first,
+  // so the reasons are read before the tap, never skipped by the quicker route.
+  useEffect(() => {
+    if (target?.open === 'lighter') planLighter()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target])
   /** The TRIAL: nothing is written, the offer is shown in the sheet first. */
   const planKind = async (kind: SessionKind) => {
     setBusy(true); setError(null)
@@ -257,7 +269,10 @@ export function WhatHappenedSheet({
     setPhase('kind_offer')
   }
   const runKind = () => runEdit(() => onKindConfirm!(kindOffer!))
-  const kindWords = kindOffer ? buildSessionKindTodayProposal(kindOffer, 'today') : null
+  // THE DAY IN ITS OWN NAME (fix 8): "today" for today, the weekday for a later day; a started day ADDS a block.
+  const kindWhen = isToday ? 'today' : dayName
+  const kindVerbLabel = isToday && partlyLogged ? 'Add a different kind of block' : isToday ? 'A different kind of session today' : `A different kind of session on ${dayName}`
+  const kindWords = kindOffer ? buildSessionKindTodayProposal(kindOffer, kindWhen) : null
 
   /**
    * Only times genuinely shorter than the session in front of them, with a
@@ -443,7 +458,7 @@ export function WhatHappenedSheet({
               <Button variant="outline" className="w-full justify-start" disabled={busy} onClick={() => setPhase('rebuild')} data-verb="rebuild">Give me a different session</Button>
             )}
             {verbs.includes('kind') && (
-              <Button variant="outline" className="w-full justify-start" disabled={busy} onClick={() => setPhase('kind')} data-verb="kind">A different kind of session today</Button>
+              <Button variant="outline" className="w-full justify-start" disabled={busy} onClick={() => setPhase('kind')} data-verb="kind">{kindVerbLabel}</Button>
             )}
             {verbs.includes('lighter') && (
               <Button variant="outline" className="w-full justify-start" disabled={busy} onClick={planLighter} data-verb="lighter">Make it easier today</Button>
@@ -510,11 +525,13 @@ export function WhatHappenedSheet({
 
         {phase === 'kind' && (
           <div className="space-y-2" data-testid="what-happened-kind">
-            <p className="text-sm">What kind of session?</p>
-            {/* WHAT CHANGES, BEFORE THE TAP — her 20 Oct ruling in her terms. */}
-            <p className="text-xs text-muted-foreground">
-              The whole session changes for today, main lift included. Your main lift is back the next time it&rsquo;s due,
-              and missing it today doesn&rsquo;t change its weight. Nothing changes until you&rsquo;ve seen the session.
+            <p className="text-sm">{isToday && partlyLogged ? 'What kind of block?' : 'What kind of session?'}</p>
+            {/* WHAT CHANGES, BEFORE THE TAP — her 20 Oct ruling in her terms; a started session keeps its sets (fix 8). */}
+            <p className="text-xs text-muted-foreground" data-testid="kind-what-changes">
+              {isToday && partlyLogged
+                ? <>You&rsquo;ve started today&rsquo;s session, so it stays as it is and a block of the new kind goes on the end. Nothing changes until you&rsquo;ve seen it.</>
+                : <>The whole session changes for {isToday ? 'today' : `${dayName}, this week only`}, main lift included: a main lift is back the
+                  next time it&rsquo;s due, and missing it doesn&rsquo;t change its weight. Nothing changes until you&rsquo;ve seen the session.</>}
             </p>
             <Input value={kindMoves} onChange={e => setKindMoves(e.target.value)} placeholder="Any moves you want in it? e.g. box jumps" aria-label="Moves you want in it" data-testid="kind-moves" />
             <div className="grid gap-2">
@@ -539,7 +556,7 @@ export function WhatHappenedSheet({
               {kindWords.notes.map((note, i) => <p key={i} className="text-xs text-muted-foreground">{note}</p>)}
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" className="min-h-11" disabled={busy} onClick={runKind} data-testid="kind-confirm">Use this session</Button>
+              <Button size="sm" className="min-h-11" disabled={busy} onClick={runKind} data-testid="kind-confirm">{kindOffer.added ? 'Add this block' : 'Use this session'}</Button>
               <Button variant="ghost" size="sm" className="min-h-11" disabled={busy} onClick={() => { setKindOffer(null); setPhase('kind') }}>Back</Button>
             </div>
           </div>
