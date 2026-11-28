@@ -2687,8 +2687,10 @@ export interface ExerciseDosePayload {
   sets?: number
   reps?: { low: number; high: number } | null
   kg?: number
-  /** The weight the card quoted as "now": the plan's number for that week's slot. */
+  /** The weight his card SHOWS now (today: the row's own number after progression and a break's easing). */
   fromKg?: number
+  /** Why that number is under the plan's (back after a break), said again when he goes past it. */
+  easedNote?: string | null
   scope: 'today' | 'permanent'
 }
 
@@ -2711,7 +2713,7 @@ export async function planExerciseDose(
     next = r.mesocycle; advice.push(...r.advice)
   }
   if (p.kg != null) {
-    const r = changeExerciseWeight({ mesocycle: next, profile, weekNumber: p.weekNumber, dayName: p.dayName, exIndex: p.exIndex, kg: p.kg, scope: p.scope, fromKg: p.fromKg ?? slot.suggested_load_kg ?? p.kg, latestDate })
+    const r = changeExerciseWeight({ mesocycle: next, profile, weekNumber: p.weekNumber, dayName: p.dayName, exIndex: p.exIndex, kg: p.kg, scope: p.scope, fromKg: p.fromKg ?? slot.suggested_load_kg ?? p.kg, latestDate, easedNote: p.easedNote ?? null })
     if (!r.changed) return { ok: false, refusal: r.refusal ?? "I couldn't change that." }
     next = r.mesocycle; advice.push(...r.advice)
   }

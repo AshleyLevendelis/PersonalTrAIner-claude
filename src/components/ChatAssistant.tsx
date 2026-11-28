@@ -3422,7 +3422,20 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     if (unsaid.length > 0) return { ok: false, reason: `What numbers do you want for ${ex.name}? Tell me the sets, reps or weight and I'll set exactly those.` }
     // NO SCOPE SAID: Just today, as a swap (SHOULD 8); the card still offers the whole block.
     const scope: SwapScope = rawArgs.scope === 'permanent' ? 'permanent' : 'today'
-    const payload: ExerciseDosePayload = { weekNumber: activeSession.liveWeek, dayName: day.day, sayDay: on.sayDay, exIndex: target.exIndex, exerciseName: ex.name, sets, reps, kg, fromKg: ex.suggested_load_kg ?? undefined, scope }
+    // THE NUMBER HIS CARD SHOWS (the lead's review; A's todaysCardWeights, the one the Exercise row draws with): on
+    // today, after progression and a break's easing; on another day, the plan's.
+    let fromKg = ex.suggested_load_kg ?? undefined
+    let easedNote: string | null = null
+    if (on.ref.date === activeSession.date && kg != null) {
+      const { todaysCardWeights, liveRowExercise } = await import('@/lib/todays-card-weights')
+      const w = await todaysCardWeights({ profileId: profile.id, today: activeSession.date, liveWeek: activeSession.liveWeek, workout: day, liveWeekPlan: week.days, mesocycle, planCreatedAt: planCreatedAt ?? profile.created_at, currentWeek: week, profile: poolProfile, layoff: breakStatus }).catch(() => null)
+      if (w) {
+        fromKg = liveRowExercise(ex, { progressedLoads: w.loads, progressedAddedLoads: w.added, layoff: breakStatus, profile: poolProfile }).rowEx.suggested_load_kg ?? fromKg
+        const n = w.notes[ex.name]
+        if (breakStatus.band !== 'none' && n) easedNote = `Your card had eased it after time off (${n.note}). If last time felt easy, going back is fine; if not, one session at the eased weight first is the safer step.`
+      }
+    }
+    const payload: ExerciseDosePayload = { weekNumber: activeSession.liveWeek, dayName: day.day, sayDay: on.sayDay, exIndex: target.exIndex, exerciseName: ex.name, sets, reps, kg, fromKg, easedNote, scope }
     // JUDGED AT EACH SCOPE IT OFFERS (SHOULD 7): Just today must pass its own stops; a stop that binds only later in the
     // block (from 28 weeks pregnant, say) takes Whole block off the card, with the reason, instead of refusing today.
     const trial = await planExerciseDose(mesocycle, poolProfile, { ...payload, scope: 'today' }, editReachesUntil('today'))
@@ -3435,7 +3448,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     // EACH NUMBER WITH ITS UNIT (a bare "3 → 8" reads as anything; the decline then says "Keep 3 sets").
     if (after && after.sets !== ex.sets) rows.push({ field: 'Sets', before: `${ex.sets} sets`, after: `${after.sets} sets` })
     if (after && after.reps !== ex.reps) rows.push({ field: 'Reps', before: `${ex.reps} reps`, after: `${after.reps} reps` })
-    if (after && after.suggested_load_kg !== ex.suggested_load_kg) rows.push({ field: 'Weight', before: ex.suggested_load ?? `${ex.suggested_load_kg} kg`, after: after.suggested_load ?? `${after.suggested_load_kg} kg` })
+    if (after && after.suggested_load_kg !== fromKg) rows.push({ field: 'Weight', before: fromKg != null ? `${fromKg} kg` : ex.suggested_load ?? '', after: after.suggested_load ?? `${after.suggested_load_kg} kg` })
     return {
       ok: true,
       scopeKey: `${profile.id}:propose_exercise_dose:${day.day}:${ex.name}`,
