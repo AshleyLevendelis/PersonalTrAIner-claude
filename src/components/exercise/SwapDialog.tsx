@@ -9,7 +9,7 @@ import { EditReasonStep, type ReasonAnswer } from './EditReasonStep'
 import { isNothingToChangeMessage } from '@/lib/edit-reason'
 import { tierWords, blockSwapLine, machineVersionLine } from '@/lib/coach-voice'
 import { ArrowRightLeft, ShieldAlert, Zap, Ban } from 'lucide-react'
-import { hardStopFor, hardStopLine, nearCopyNote } from '@/lib/exercise-add-candidates'
+import { nearCopyNote, screenHardStop } from '@/lib/exercise-add-candidates'
 import { getExerciseEntry, searchExercisesToLog, type ExerciseEntry } from '@/lib/exercise-db'
 import { ensureNearCopies } from '@/lib/near-copies-loader'
 import { getExerciseCompatibilityWarnings } from '@/lib/exercise-plan'
@@ -52,6 +52,7 @@ export function SwapDialog({
   onClose,
   profile,
   exclusions,
+  latestDate = '9999-12-31',
   softExercisePreferences,
   onConfirm,
   impactFor,
@@ -68,6 +69,8 @@ export function SwapDialog({
   onClose: () => void
   profile?: UserProfile
   exclusions: string[]
+  /** THE LAST DAY THE SWAP COULD REACH (the block's last day): the from-28-weeks rules bind there (MUST 1). Unknown: far ahead, so the stop applies. */
+  latestDate?: string
   /** Soft likes/dislikes — floats liked swaps up, sinks disliked ones. Removes nothing. */
   softExercisePreferences?: { liked: string[]; disliked: string[] }
   onConfirm: (exIndex: number, dayName: string, newExercise: ExerciseEntry, scope: SwapScope) => Promise<void>
@@ -144,7 +147,9 @@ export function SwapDialog({
     let live = true
     void ensureNearCopies().then(() => { if (live) setCopiesReady(n => n + 1) })
     return () => { live = false }
-  }, [target])
+    // ONCE PER OPENING: the target is a new object on every render of the caller, so keying on it re-ran this, whose
+    // state update re-rendered the caller, for ever (a render loop, found 28 Nov 2026 reading the add path again).
+  }, [!!target])
   const searchResults = target && searchQuery.trim() && copiesReady >= 0
     ? searchExercisesToLog(searchQuery, 20).filter(e =>
         e.name.toLowerCase() !== target.exerciseName.toLowerCase() &&
@@ -301,11 +306,17 @@ export function SwapDialog({
               </p>
             )}
             <div className="space-y-2 max-h-80 overflow-y-auto">
-              {visibleReplacements.map(({ exercise, note, offStyle }) => (
+              {visibleReplacements.map(({ exercise, note, offStyle }) => {
+                // THE SUGGESTED LIST MEETS THE SAME STOP AS THE SEARCH (the review, 28 Nov 2026, SHOULD 8): greyed with
+                // the reason, never pickable, whatever produced the list.
+                const stop = profile ? screenHardStop(exercise, profile, exclusions, latestDate) : null
+                return (
                 <button
                   key={exercise.name}
                   data-testid="swap-option"
-                  className="w-full text-left rounded-md border p-3 hover:bg-accent hover:border-primary/30 transition-colors"
+                  data-hard-stop={stop ? '' : undefined}
+                  disabled={!!stop}
+                  className="w-full text-left rounded-md border p-3 hover:bg-accent hover:border-primary/30 transition-colors disabled:opacity-60 disabled:hover:bg-transparent"
                   onClick={() => setPendingSwap(exercise)}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -333,17 +344,20 @@ export function SwapDialog({
                           </Badge>
                         )}
                       </div>
-                      {note && (
+                      {stop ? (
+                        <p className="text-xs text-muted-foreground mt-1" data-testid="hard-stop-line">{stop}</p>
+                      ) : note && (
                         <p className="text-xs text-muted-foreground mt-1 flex items-start gap-1">
                           <Zap className="size-3 mt-0.5 shrink-0 text-primary-text" />
                           <span>{note}</span>
                         </p>
                       )}
                     </div>
-                    <ArrowRightLeft className="size-4 shrink-0 text-muted-foreground mt-1" />
+                    {!stop && <ArrowRightLeft className="size-4 shrink-0 text-muted-foreground mt-1" />}
                   </div>
                 </button>
-              ))}
+                )
+              })}
               {!showAllReplacements && replacements.length > INITIAL_SHOWN && (
                 <Button variant="ghost" size="sm" className="w-full text-xs" onClick={() => setShowAllReplacements(true)}>
                   Show {replacements.length - INITIAL_SHOWN} more
@@ -372,7 +386,7 @@ export function SwapDialog({
                   {searchResults.map(exercise => {
                     const warnings = profile ? getExerciseCompatibilityWarnings(exercise, profile, exclusions) : []
                     // A HARD STOP IS SHOWN, NEVER PICKABLE (his ruling 28 Nov 2026, "Stop it on the screen too").
-                    const stop = profile ? hardStopFor(exercise, profile) : null
+                    const stop = profile ? screenHardStop(exercise, profile, exclusions, latestDate) : null
                     return (
                       <button
                         key={exercise.name}
@@ -407,7 +421,7 @@ export function SwapDialog({
                             {stop ? (
                               <p className="text-xs text-muted-foreground mt-1 flex items-start gap-1" data-testid="hard-stop-line">
                                 <Ban className="size-3 mt-0.5 shrink-0" />
-                                <span>{hardStopLine(stop)}</span>
+                                <span>{stop}</span>
                               </p>
                             ) : warnings.map((w, i) => (
                               <p key={i} className="text-xs text-[color:var(--role-warn-text)] mt-1 flex items-start gap-1">

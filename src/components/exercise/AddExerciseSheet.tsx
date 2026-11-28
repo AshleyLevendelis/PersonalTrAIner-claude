@@ -8,7 +8,7 @@ import { Plus, ShieldAlert, Zap, Clock, Ban } from 'lucide-react'
 import { searchExercisesToLog, type ExerciseEntry } from '@/lib/exercise-db'
 import { ensureNearCopies } from '@/lib/near-copies-loader'
 import { getExerciseCompatibilityWarnings } from '@/lib/exercise-plan'
-import { getAdditionCandidates, hardStopFor, hardStopLine, nearCopyNote } from '@/lib/exercise-add-candidates'
+import { getAdditionCandidates, nearCopyNote, screenHardStop } from '@/lib/exercise-add-candidates'
 import type { SwapScope } from '@/lib/mesocycle-edit'
 import type { UserProfile, WorkoutDay } from '@/lib/types'
 import { tierWords, machineVersionLine } from '@/lib/coach-voice'
@@ -42,6 +42,13 @@ import { tierWords, machineVersionLine } from '@/lib/coach-voice'
 export interface AddExerciseTarget {
   dayName: string
   day: WorkoutDay
+  /** Said on the card before the tap (a rest day becoming a training day, fix 9/11). */
+  note?: string
+  /** The same, for "Whole block": a training day every week, not this week only (the review, SHOULD 7). */
+  blockNote?: string
+  /** A PAST day (the review, 28 Nov 2026): "Whole block" from it would reach weeks before and including this one, so
+   * only that day is offered. */
+  noBlock?: boolean
 }
 
 export interface AddImpact {
@@ -57,6 +64,7 @@ export function AddExerciseSheet({
   onClose,
   profile,
   exclusions,
+  latestDate = '9999-12-31',
   onConfirm,
   impactFor,
 }: {
@@ -64,6 +72,8 @@ export function AddExerciseSheet({
   onClose: () => void
   profile?: UserProfile
   exclusions: string[]
+  /** THE LAST DAY THE ADDITION COULD REACH (the block's last day): the from-28-weeks rules bind there (MUST 1). Unknown: far ahead, so the stop applies. */
+  latestDate?: string
   onConfirm: (entry: ExerciseEntry, scope: SwapScope) => Promise<string | null>
   /**
    * What adding this one does to the week and to the clock. Async for the
@@ -102,7 +112,9 @@ export function AddExerciseSheet({
     let live = true
     void ensureNearCopies().then(() => { if (live) setCopiesReady(n => n + 1) })
     return () => { live = false }
-  }, [target])
+    // ONCE PER OPENING: the target is a new object on every render of the caller, so keying on it re-ran this, whose
+    // state update re-rendered the caller, for ever (a render loop, found 28 Nov 2026 reading the add path again).
+  }, [!!target])
   const searchResults = target && searchQuery.trim() && copiesReady >= 0
     ? searchExercisesToLog(searchQuery, 20).filter(e =>
         !present.has(e.name.toLowerCase()) &&
@@ -138,7 +150,7 @@ export function AddExerciseSheet({
 
   // A HARD STOP IS SHOWN, NEVER PICKABLE (his ruling 28 Nov 2026, "Stop it on the screen too"): greyed, with the reason.
   const row = (exercise: ExerciseEntry, note: string | null, warnings: string[]) => {
-    const stop = profile ? hardStopFor(exercise, profile) : null
+    const stop = profile ? screenHardStop(exercise, profile, exclusions, latestDate) : null
     return (
     <button
       key={exercise.name}
@@ -173,7 +185,7 @@ export function AddExerciseSheet({
           {stop ? (
             <p className="text-xs text-muted-foreground mt-1 flex items-start gap-1" data-testid="hard-stop-line">
               <Ban className="size-3 mt-0.5 shrink-0" />
-              <span>{hardStopLine(stop)}</span>
+              <span>{stop}</span>
             </p>
           ) : warnings.map((w, i) => (
             <p key={i} className="text-xs text-[color:var(--role-warn-text)] mt-1 flex items-start gap-1">
@@ -247,6 +259,7 @@ export function AddExerciseSheet({
 
         {pending && (
           <div className="space-y-2 py-1">
+            {target?.note && <p className="text-xs text-[color:var(--role-warn-text)]" data-testid="add-day-note">{target.note}</p>}
             {nearCopyNote(pending) && <p className="text-xs text-muted-foreground" data-testid="near-copy-card-note">{nearCopyNote(pending)}</p>}
             {profile && getExerciseCompatibilityWarnings(pending, profile, exclusions).map((w, i) => (
               <p key={i} className="text-xs text-[color:var(--role-warn-text)] flex items-start gap-1.5 rounded-lg bg-[color:var(--role-warn-bg)] p-2">
@@ -286,7 +299,7 @@ export function AddExerciseSheet({
                 Only this session gains it. Next time this day comes around it's back to the planned session.
               </p>
             </button>
-            <button
+            {!target?.noBlock && <button
               className="w-full text-left rounded-md border p-3 hover:bg-accent hover:border-primary/30 transition-colors disabled:opacity-50"
               disabled={busy}
               data-scope="permanent"
@@ -297,7 +310,8 @@ export function AddExerciseSheet({
                 Adds it to this day for the rest of this training block; later blocks re-plan from your base program.
                 {' '}It starts at a conservative weight so you can find your working number, then ramps from there.
               </p>
-            </button>
+              {target?.blockNote && <p className="text-xs text-[color:var(--role-warn-text)] mt-1" data-testid="add-day-note-block">{target.blockNote}</p>}
+            </button>}
             <Button variant="ghost" size="sm" disabled={busy} onClick={() => { setPending(null); setError(null) }}>
               {busy ? (
                 <span className="inline-flex items-center gap-2">
