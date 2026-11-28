@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Minus, Plus } from 'lucide-react'
-import { doseAdvice, readRepRange, weightAdvice, writeRepRange, MAX_REPS, MAX_SETS, type RepRange } from '@/lib/exercise-dose'
+import { doseAdvice, readRepRange, unitWord, weightAdvice, writeRepRange, MAX_REPS, MAX_SETS, type RepRange } from '@/lib/exercise-dose'
 import type { SwapScope } from '@/lib/mesocycle-edit'
 import type { Exercise, UserProfile } from '@/lib/types'
 
@@ -48,20 +48,24 @@ export function DoseSheet({ target, profile, onClose, onSave }: {
   const [sets, setSets] = useState(1)
   const [reps, setReps] = useState<RepRange | null>(null)
   const [kg, setKg] = useState<number | null>(null)
+  const [kgTouched, setKgTouched] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // Reset only when a DIFFERENT exercise opens: a plan refresh behind the open sheet must not throw his numbers away.
   const key = target ? `${target.dayName}|${ex?.name}` : ''
   useEffect(() => {
     if (!ex) return
-    setSets(ex.sets); setReps(readRepRange(ex.reps)); setKg(target?.shownKg ?? null); setError(null); setBusy(false)
+    setSets(ex.sets); setReps(readRepRange(ex.reps)); setKg(target?.shownKg ?? null); setKgTouched(false); setError(null); setBusy(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
+  // The card's number can land after the sheet opened (the log's progression is read in the background): follow it
+  // until he has moved the weight himself (the review, 28 Nov 2026).
+  useEffect(() => { if (!kgTouched) setKg(target?.shownKg ?? null) }, [target?.shownKg]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const doseChanged = !!ex && (sets !== ex.sets || (!!reps && !!was && (reps.low !== was.low || reps.high !== was.high)))
   const kgChanged = kg != null && kg !== (target?.shownKg ?? null)
   const changed = doseChanged || kgChanged
-  const advice = ex && profile ? [...(doseChanged ? doseAdvice(ex, sets, reps, profile, target?.mainLift) : []), ...(kgChanged && kg != null ? weightAdvice(ex, kg) : [])] : []
+  const advice = ex && profile ? [...(doseChanged ? doseAdvice(ex, sets, reps, profile, target?.mainLift) : []), ...(kgChanged && kg != null ? weightAdvice(ex.name, target?.shownKg ?? kg, kg) : [])] : []
   const save = async (scope: SwapScope) => {
     setBusy(true); setError(null)
     const refusal = await onSave(sets, reps, kgChanged ? kg : null, scope)
@@ -87,8 +91,8 @@ export function DoseSheet({ target, profile, onClose, onSave }: {
           ) : (
             <p className="text-xs text-muted-foreground" data-testid="dose-no-reps">It's done for {ex?.reps}, so only its sets change here.</p>
           )}
-          {kg != null && <Stepper label="Weight" value={kg} min={KG_STEP} max={500} step={KG_STEP} unit="kg" onChange={setKg} testId="dose-kg" />}
-          {changed && <p className="text-sm font-medium" data-testid="dose-new">New: {sets} × {reps ? writeRepRange(reps) : ex?.reps}{kg != null ? ` at ${kg} kg` : ''}</p>}
+          {kg != null && <Stepper label="Weight" value={kg} min={KG_STEP} max={500} step={KG_STEP} unit={`kg${ex ? unitWord(ex.name) : ''}`} onChange={v => { setKgTouched(true); setKg(v) }} testId="dose-kg" />}
+          {changed && <p className="text-sm font-medium" data-testid="dose-new">New: {sets} × {reps ? writeRepRange(reps) : ex?.reps}{kg != null ? ` at ${kg} kg${ex ? unitWord(ex.name) : ''}` : ''}</p>}
           {advice.map(a => <p key={a} className="text-xs text-[color:var(--role-warn-text)]" data-testid="dose-advice">{a}</p>)}
           {error && <p className="text-xs text-destructive" role="alert" data-testid="dose-error">{error}</p>}
           <div className="grid grid-cols-2 gap-2 pt-1">

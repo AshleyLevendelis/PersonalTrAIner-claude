@@ -19,7 +19,8 @@ import { getExerciseEntry, getVolumeRole } from './exercise-db'
 import { isMovementPrepRow } from './session-duration'
 import { isPregnant, lateInPregnancy } from './health-conditions'
 import { PREGNANCY_REP_FLOOR } from './pregnancy-rules'
-import { categorize, effectiveLoadingCeilingKg, formatLoad, labelModeForEntry, prescribeLoad } from './load-prescription'
+import { formatLoad, labelModeForEntry, prescribeLoad } from './load-prescription'
+import { overCeilingLine, plannedWeightCeiling } from './weight-ceiling'
 import type { SwapScope } from './mesocycle-edit'
 import type { Exercise, MesocycleWeek, UserProfile, WorkoutDay } from './types'
 
@@ -209,17 +210,18 @@ export interface WeightChangeParams {
   exIndex: number
   kg: number
   scope: SwapScope
-  /** Today's date (YYYY-MM-DD), for the late-pregnancy hold. */
-  today: string
-}
-
-/** The most this lift can be given with his kit, or null when it has no weight to give (bodyweight). */
-export function weightCeilingFor(name: string, profile: UserProfile): number | null {
-  const entry = getExerciseEntry(name)
-  if (!entry) return null
-  // The table and a stated limit, then whatever prescribeLoad itself still takes off (a bag's strap limit).
-  const ceiling = effectiveLoadingCeilingKg(entry, categorize(entry), profile)
-  return prescribeLoad(entry, profile, { forceStartingWeightKg: ceiling }).starting_weight_kg ?? null
+  /**
+   * The weight the card SHOWS now (the lead's review, MUST 3): on today's card it is the log's progression or the
+   * break-eased number, not the plan's stored one. The advice and the block's ratio are measured from it.
+   */
+  fromKg: number
+  /**
+   * THE LAST DAY THE CHANGE REACHES (MUST 1, swapHardStop's own contract): the day itself for "Just today", the block's
+   * last day for "Whole block". The from-28-weeks hold binds any week the change lands in.
+   */
+  latestDate: string
+  /** Why the card's number is lower than the plan's (back after a break), said again when he goes past it. */
+  easedNote?: string | null
 }
 
 /** The weight rounded to what the implement can be (a plate, a dumbbell pair, a pin), as the plan prescribes it. */
@@ -229,16 +231,24 @@ function reachableWeightFor(name: string, kg: number, profile: UserProfile): num
   return prescribeLoad(entry, profile, { forceStartingWeightKg: kg }).starting_weight_kg ?? null
 }
 
-export function weightAdvice(ex: Exercise, kg: number): string[] {
-  const was = ex.suggested_load_kg
-  if (was == null || was <= 0) return []
-  const change = (kg - was) / was
-  if (change > 0.2) return [`That's ${Math.round(change * 100)}% more than your plan's ${was} kg. A jump that size at once raises the risk of a strain; two smaller steps over two sessions gets you there with less.`]
-  if (change < -0.3) return [`That's well under your plan's ${was} kg, so it will do less for you. On a rough day it still counts; the plan picks up from what you lift.`]
+/** " per hand", " per leg", " (single side)" or nothing: how the plan says this lift's weight. */
+export function unitWord(name: string): string {
+  const entry = getExerciseEntry(name)
+  const mode = entry ? labelModeForEntry(entry) : 'total'
+  return mode === 'per_hand' ? ' per hand' : mode === 'per_leg' ? ' per leg' : mode === 'single_side' ? ' (single side)' : ''
+}
+
+/** What a new weight costs, measured from the number he was shown. */
+export function weightAdvice(name: string, fromKg: number, kg: number): string[] {
+  if (fromKg <= 0) return []
+  const change = (kg - fromKg) / fromKg
+  const u = unitWord(name)
+  if (change > 0.2) return [`That's ${Math.round(change * 100)}% more than the ${fromKg} kg${u} on your card. A jump that size at once raises the risk of a strain; two smaller steps over two sessions gets you there with less.`]
+  if (change < -0.3) return [`That's well under the ${fromKg} kg${u} on your card, so it will do less for you. On a rough day it still counts; the plan picks up from what you lift.`]
   return []
 }
 
-function withWeight(ex: Exercise, kg: number, mark: boolean): Exercise {
+function withWeight(ex: Exercise, kg: number, mark: boolean, profile: UserProfile): Exercise {
   const entry = getExerciseEntry(ex.name)
   const was = ex.suggested_load_kg ?? kg
   const ratio = was > 0 ? kg / was : 1
@@ -246,34 +256,40 @@ function withWeight(ex: Exercise, kg: number, mark: boolean): Exercise {
     ...ex,
     suggested_load_kg: kg,
     suggested_load: entry ? formatLoad(kg, labelModeForEntry(entry)) : `~${kg}kg`,
+    // EACH SET'S WEIGHT ROUNDED TO THE IMPLEMENT, as the plan prescribes it (SHOULD 6), never to a half kilo.
     per_set_load: ex.per_set_load ? ex.per_set_load.map(s => {
-      const k = Math.round(s.load_kg * ratio * 2) / 2
+      const k = reachableWeightFor(ex.name, s.load_kg * ratio, profile) ?? s.load_kg
       return { ...s, load_kg: k, display: entry ? formatLoad(k, labelModeForEntry(entry)) : `~${k}kg` }
     }) : ex.per_set_load,
-    load_hold: undefined,
-    ...(mark ? { weight_set_by_user: true, load_guidance: 'You set this weight.' } : {}),
+    // His week: whatever held the old number no longer does, and the explainer says it is his. A later week keeps
+    // the plan's own hold and words (SHOULD 6).
+    ...(mark ? { weight_set_by_user: true, load_hold: undefined, load_guidance: 'You set this weight.' } : {}),
   }
 }
 
 export function changeExerciseWeight(p: WeightChangeParams): DoseChangeResult {
-  const { mesocycle, profile, weekNumber, dayName, exIndex, kg, scope, today } = p
-  const target = mesocycle.find(w => w.week_number === weekNumber)?.days.find(d => d.day === dayName)?.exercises[exIndex]
+  const { mesocycle, profile, weekNumber, dayName, exIndex, kg, scope, fromKg, latestDate, easedNote } = p
+  const week = mesocycle.find(w => w.week_number === weekNumber)
+  const target = week?.days.find(d => d.day === dayName)?.exercises[exIndex]
   if (!target) return { mesocycle, changed: false, refusal: "I couldn't find that exercise on that day.", advice: [] }
   if (target.suggested_load_kg == null) return { mesocycle, changed: false, refusal: `${target.name} has no weight to set: it is your body weight. Its reps and sets can change.`, advice: [] }
   if (!Number.isFinite(kg) || kg <= 0) return { mesocycle, changed: false, refusal: 'Type a weight above 0 kg.', advice: [] }
-  // HIS HARD STOP (the load ceilings, his ruling 28 Nov 2026): the most the plan would ever give this lift with his kit.
-  const ceiling = weightCeilingFor(target.name, profile)
-  if (ceiling != null && kg > ceiling) {
-    return { mesocycle, changed: false, refusal: `${kg} kg is over ${ceiling} kg, the most your plan would ever give ${target.name} with your kit, so it can't be saved. ${ceiling} kg or less can.`, advice: [] }
+  // HIS HARD STOP (the load ceilings): one ceiling with every other path (weight-ceiling.ts). An exercise the app cannot
+  // find (a near-copy that did not load offline) is FAILED CLOSED: refused, never written unrounded (MUST 2).
+  const ceiling = plannedWeightCeiling(target.name, profile)
+  const set = ceiling.known ? reachableWeightFor(target.name, kg, profile) : null
+  if (set == null) return { mesocycle, changed: false, refusal: `The app can't find ${target.name} right now, so it can't check a weight against your kit. Try again with a signal, or change its sets and reps.`, advice: [] }
+  if (kg > ceiling.kg) return { mesocycle, changed: false, refusal: overCeilingLine(target.name, kg, ceiling), advice: [] }
+  // HIS HARD STOP (the pregnancy rules): from 28 weeks the plan holds every weight, on the LAST day the change reaches.
+  if (lateInPregnancy(profile, latestDate) && set > fromKg) {
+    return { mesocycle, changed: false, refusal: `From 28 weeks pregnant your plan holds every weight where it is, so ${target.name} can't go above ${fromKg} kg${unitWord(target.name)}${scope === 'permanent' ? ' in any week this reaches' : ''}. Lighter can.`, advice: [] }
   }
-  const set = reachableWeightFor(target.name, kg, profile) ?? kg
-  // HIS HARD STOP (the pregnancy rules): from 28 weeks the plan holds weights where they are, so none goes up.
-  if (lateInPregnancy(profile, today) && set > target.suggested_load_kg) {
-    return { mesocycle, changed: false, refusal: `From 28 weeks pregnant your plan holds every weight where it is, so ${target.name} can't go above ${target.suggested_load_kg} kg. Lighter can.`, advice: [] }
-  }
-  if (set === target.suggested_load_kg && target.weight_set_by_user) return { mesocycle, changed: false, refusal: 'That is the weight it already has.', advice: [] }
-  const ratio = set / target.suggested_load_kg
-  const reach = weeksReached(mesocycle, weekNumber, scope)
+  if (set === fromKg && set === target.suggested_load_kg) return { mesocycle, changed: false, refusal: 'That is the weight it already has.', advice: [] }
+  // A TESTING WEEK'S NUMBER IS A SEARCH, NOT A PRESCRIPTION (MUST 3): later weeks are set from what he lifts in it, so a
+  // block change from it would compound its discount. Only this week moves, and that is said.
+  const testing = !!week?.isCalibrationWeek
+  const reach = weeksReached(mesocycle, weekNumber, testing ? 'today' : scope)
+  const ratio = fromKg > 0 ? set / fromKg : 1
   let changed = false
   const next = mesocycle.map(w => {
     if (!reach.has(w.week_number)) return w
@@ -282,12 +298,14 @@ export function changeExerciseWeight(p: WeightChangeParams): DoseChangeResult {
     const slot = d?.exercises[at]
     if (!d || !slot || slot.suggested_load_kg == null) return w
     const isThis = w.week_number === weekNumber
-    const kgHere = isThis ? set : (reachableWeightFor(slot.name, slot.suggested_load_kg * ratio, profile) ?? slot.suggested_load_kg)
+    const kgHere = isThis ? set : Math.min(ceiling.kg, reachableWeightFor(slot.name, slot.suggested_load_kg * ratio, profile) ?? slot.suggested_load_kg)
     changed = true
-    const exercises = d.exercises.map((e, i) => (i === at ? withWeight(e, kgHere, isThis) : e))
+    const exercises = d.exercises.map((e, i) => (i === at ? withWeight(e, kgHere, isThis, profile) : e))
     return { ...w, days: w.days.map(x => (x.day === dayName ? { ...x, exercises } : x)) }
   })
-  const advice = weightAdvice(target, set)
-  if (set !== kg) advice.unshift(`${kg} kg isn't a weight your kit makes, so it's set at ${set} kg.`)
+  const advice = weightAdvice(target.name, fromKg, set)
+  if (set !== kg) advice.unshift(`${kg} kg isn't a weight your kit makes, so it's set at ${set} kg${unitWord(target.name)}.`)
+  if (easedNote && set > fromKg) advice.push(easedNote)
+  if (testing && scope === 'permanent') advice.push('This is your testing week, so only this week changes: the weeks after it are set from what you lift here.')
   return changed ? { mesocycle: next, changed: true, advice } : { mesocycle, changed: false, refusal: "I couldn't find that exercise on that day.", advice: [] }
 }

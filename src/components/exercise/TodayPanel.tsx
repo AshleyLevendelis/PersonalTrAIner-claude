@@ -34,6 +34,7 @@ import { getExerciseId, getExerciseEntry } from '@/lib/exercise-db'
 import { layoffStatus, easesWeights, easeWeightKg, easeAddedKg, layoffWeightFrom, liftLayoff, NO_LAYOFF, type LayoffStatus } from '@/lib/layoff'
 import { getLastWorkingSessionDate } from '@/lib/set-log-store'
 import { addDays, dayNameOf } from '@/lib/session-move'
+import { lastDayOfBlock } from '@/lib/block-swap-until'
 import { restartStillOffered } from '@/lib/plan-restart'
 import { layoffCardLine, layoffLiftNote, layoffRestartOffer, staleLiftNote } from '@/lib/coach-voice'
 import { estimateDaySeconds, getSessionMaximumSeconds, getSessionMinimumSeconds, dayLengthParts, formatDayLength, isMovementPrepRow } from '@/lib/session-duration'
@@ -1754,11 +1755,12 @@ export function TodayPanel({
           const sessionDay = editRefOverride ? editRefOverride.session : workout
           return sessionDay && sessionDay.exercises.length > 0
             ? { dayName: eref.sayDay, day: sessionDay, noBlock: eref.date < today }
-            : { dayName: eref.sayDay, day: sessionDay ?? { day: eref.planDayName, focus: 'Rest', exercises: [] }, note: restDayAdditionNote(eref.sayDay, 'today'), noBlock: eref.date < today }
+            : { dayName: eref.sayDay, day: sessionDay ?? { day: eref.planDayName, focus: 'Rest', exercises: [] }, note: restDayAdditionNote(eref.sayDay, 'today'), blockNote: restDayAdditionNote(eref.sayDay, 'permanent'), noBlock: eref.date < today }
         })() : null}
         onClose={() => { setAddOpen(false); setEditRefOverride(null) }}
         profile={profile}
         exclusions={exclusions}
+        latestDate={lastDayOfBlock(mesocycle ?? [], eref.weekNumber, planCreatedAt)}
         onConfirm={addExercise}
         impactFor={additionImpact}
       />
@@ -1770,7 +1772,16 @@ export function TodayPanel({
         const ex = mesocycle?.find(w => w.week_number === doseTarget.ref.weekNumber)?.days.find(d => d.day === planDay)?.exercises[doseTarget.exIndex]
         // The weight the card shows: today's is worked out from the log (progressedLoads), another day's is the plan's.
         const isToday = doseTarget.ref.date === todayRef.date
-        const shownKg = ex?.suggested_load_kg == null ? null : (isToday && !ex.weight_set_by_user ? progressedLoads[ex.name] ?? ex.suggested_load_kg : ex.suggested_load_kg)
+        // EXACTLY THE NUMBER THE ROW DRAWS (the review, MUST 3): today's through the row's own function (progression,
+        // break easing, the ceiling clamp), another day's the plan's.
+        const shownKg = ex?.suggested_load_kg == null ? null
+          : isToday ? (liveRowExercise(ex, { progressedLoads, progressedAddedLoads, layoff, profile }).rowEx.suggested_load_kg ?? ex.suggested_load_kg)
+          : ex.suggested_load_kg
+        const easedNote = isToday && ex && layoff.band !== 'none' && progressionNotes[ex.name]?.note
+          ? `Your card had eased it after time off (${progressionNotes[ex.name].note}). If last time felt easy, going back is fine; if not, one session at the eased weight first is the safer step.`
+          : null
+        // THE LAST DAY THE CHANGE REACHES (MUST 1): the day for "Just today", the block's last day for "Whole block".
+        const latestFor = (scope: SwapScope) => scope === 'today' ? doseTarget.ref.date : lastDayOfBlock(mesocycle ?? [], doseTarget.ref.weekNumber, planCreatedAt)
         return (
           <DoseSheet
             target={ex ? { dayName: doseTarget.ref.sayDay, exercise: ex, shownKg, noBlock: doseTarget.ref.date < today,
@@ -1785,19 +1796,22 @@ export function TodayPanel({
               const base = { profile, weekNumber: doseTarget.ref.weekNumber, dayName: planDay, exIndex: doseTarget.exIndex, scope }
               const doseMoved = sets !== ex.sets || (reps != null && writeRepRange(reps) !== ex.reps)
               let next = mesocycle
+              let said: string[] = []
               if (doseMoved) {
                 const r = changeExerciseDose({ ...base, mesocycle: next, sets, reps })
                 if (!r.changed) return sayDayIn(r.refusal ?? "That didn't change anything.", doseTarget.ref)
                 next = r.mesocycle
               }
               if (kg != null) {
-                const w = changeExerciseWeight({ ...base, mesocycle: next, kg, today })
+                const w = changeExerciseWeight({ ...base, mesocycle: next, kg, fromKg: shownKg ?? kg, latestDate: latestFor(scope), easedNote })
                 if (!w.changed) return sayDayIn(w.refusal ?? "That didn't change anything.", doseTarget.ref)
                 next = w.mesocycle
+                // What the rounding or the testing week did to his number, said on the line beside the Undo (SHOULD 6).
+                said = w.advice.filter(a => /isn't a weight your kit makes|testing week/.test(a))
               }
               const now = next.find(w => w.week_number === doseTarget.ref.weekNumber)?.days.find(d => d.day === planDay)?.exercises[doseTarget.exIndex]
-              const said = now ? `${now.sets} × ${now.reps}${now.suggested_load_kg != null && kg != null ? ` at ${now.suggested_load_kg} kg` : ''}` : ''
-              return applySessionEdit({ mesocycle: next, changed: true }, scope, `Changed ${ex.name} to ${said}.`, undefined, doseTarget.ref.weekNumber)
+              const nowLine = now ? `${now.sets} × ${now.reps}${now.suggested_load_kg != null && kg != null ? ` at ${now.suggested_load_kg} kg` : ''}` : ''
+              return applySessionEdit({ mesocycle: next, changed: true }, scope, `Changed ${ex.name} to ${nowLine}.`, said.length > 0 ? said.join(' ') : undefined, doseTarget.ref.weekNumber)
             }}
           />
         )

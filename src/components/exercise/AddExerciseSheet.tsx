@@ -7,7 +7,6 @@ import { Input } from '@/components/ui/input'
 import { Plus, ShieldAlert, Zap, Clock, Ban } from 'lucide-react'
 import { searchExercisesToLog, type ExerciseEntry } from '@/lib/exercise-db'
 import { ensureNearCopies } from '@/lib/near-copies-loader'
-import { getAppNow, getLocalDateString } from '@/lib/dev-clock'
 import { getExerciseCompatibilityWarnings } from '@/lib/exercise-plan'
 import { getAdditionCandidates, nearCopyNote, screenHardStop } from '@/lib/exercise-add-candidates'
 import type { SwapScope } from '@/lib/mesocycle-edit'
@@ -45,6 +44,8 @@ export interface AddExerciseTarget {
   day: WorkoutDay
   /** Said on the card before the tap (a rest day becoming a training day, fix 9/11). */
   note?: string
+  /** The same, for "Whole block": a training day every week, not this week only (the review, SHOULD 7). */
+  blockNote?: string
   /** A PAST day (the review, 28 Nov 2026): "Whole block" from it would reach weeks before and including this one, so
    * only that day is offered. */
   noBlock?: boolean
@@ -63,6 +64,7 @@ export function AddExerciseSheet({
   onClose,
   profile,
   exclusions,
+  latestDate = '9999-12-31',
   onConfirm,
   impactFor,
 }: {
@@ -70,6 +72,8 @@ export function AddExerciseSheet({
   onClose: () => void
   profile?: UserProfile
   exclusions: string[]
+  /** THE LAST DAY THE ADDITION COULD REACH (the block's last day): the from-28-weeks rules bind there (MUST 1). Unknown: far ahead, so the stop applies. */
+  latestDate?: string
   onConfirm: (entry: ExerciseEntry, scope: SwapScope) => Promise<string | null>
   /**
    * What adding this one does to the week and to the clock. Async for the
@@ -146,7 +150,7 @@ export function AddExerciseSheet({
 
   // A HARD STOP IS SHOWN, NEVER PICKABLE (his ruling 28 Nov 2026, "Stop it on the screen too"): greyed, with the reason.
   const row = (exercise: ExerciseEntry, note: string | null, warnings: string[]) => {
-    const stop = profile ? screenHardStop(exercise, profile, exclusions, getLocalDateString(getAppNow(profile.id))) : null
+    const stop = profile ? screenHardStop(exercise, profile, exclusions, latestDate) : null
     return (
     <button
       key={exercise.name}
@@ -306,6 +310,7 @@ export function AddExerciseSheet({
                 Adds it to this day for the rest of this training block; later blocks re-plan from your base program.
                 {' '}It starts at a conservative weight so you can find your working number, then ramps from there.
               </p>
+              {target?.blockNote && <p className="text-xs text-[color:var(--role-warn-text)] mt-1" data-testid="add-day-note-block">{target.blockNote}</p>}
             </button>}
             <Button variant="ghost" size="sm" disabled={busy} onClick={() => { setPending(null); setError(null) }}>
               {busy ? (

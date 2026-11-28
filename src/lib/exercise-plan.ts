@@ -4425,7 +4425,9 @@ export function enforceLoadCoherence(days: WorkoutDay[]): void {
   for (const day of days) {
     const mainLifts = day.exercises.filter(ex => {
       const entry = findEntry(ex.name)
-      return entry && ex.suggested_load_kg != null && entry.mechanics_tier === 'tier1_compound' && !entry.unilateral
+      // A weight he set himself is never an ANCHOR either (the review, SHOULD 5): a rough-day 30 kg bench must not drag
+      // the day's laterals and incline down with it.
+      return entry && ex.suggested_load_kg != null && !ex.weight_set_by_user && entry.mechanics_tier === 'tier1_compound' && !entry.unilateral
     })
 
     // Unilateral accessory vs. this day's bilateral main lift, same broad pattern.
@@ -4443,7 +4445,7 @@ export function enforceLoadCoherence(days: WorkoutDay[]): void {
     // Incline press vs. flat press, same day — incline should never exceed flat.
     const flat = day.exercises.find(ex => {
       const entry = findEntry(ex.name)
-      return entry?.substitution_group === 'bench_press' && entry.angle_vector === 'horizontal' && ex.suggested_load_kg != null
+      return entry?.substitution_group === 'bench_press' && entry.angle_vector === 'horizontal' && ex.suggested_load_kg != null && !ex.weight_set_by_user
     })
     if (flat?.suggested_load_kg != null) {
       for (const ex of day.exercises) {
@@ -4477,7 +4479,7 @@ export function enforceLoadCoherence(days: WorkoutDay[]): void {
   for (const day of days) {
     for (const ex of day.exercises) {
       const entry = findEntry(ex.name)
-      if (!entry || ex.suggested_load_kg == null) continue
+      if (!entry || ex.suggested_load_kg == null || ex.weight_set_by_user) continue
       const group = coherenceGroup(entry)
       if (!group) continue
       if (!groups.has(group)) groups.set(group, [])

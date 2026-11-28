@@ -386,7 +386,10 @@ export function nearCopyNote(entry: Pick<ExerciseEntry, 'log_only' | 'parent'>):
 }
 
 
-export function resolveAdditionAnywhere(item: string, profile: UserProfile, exclusions: string[] = [], latestDate: string = new Date().toISOString().slice(0, 10)): AdditionResolution {
+export function resolveAdditionAnywhere(item: string, profile: UserProfile, exclusions: string[] = [], 
+  // FAILS CLOSED (the review, MUST 1): with no date given, the from-28-weeks rules are asked as if late, never skipped.
+  // Callers pass the last day the addition reaches.
+  latestDate: string = '9999-12-31'): AdditionResolution {
   const fits = resolveAdditionRequest(item, profile, exclusions)
   if (fits) return { entry: fits, warnings: [] }
   const wanted = item.trim().toLowerCase()

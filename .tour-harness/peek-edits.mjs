@@ -114,5 +114,18 @@ check('5b. the swap is SAVED in week 2\'s row for that day, where he is looking'
 const wk1Has = await ev(`(window.__fakeDb?.mesocycle_weeks ?? []).filter(r => r.week_number === 1).flatMap(r => (r.days ?? []).flatMap(x => x.exercises ?? [])).some(e => e.name === ${JSON.stringify(opt ?? '')})`)
 check('5c. ...and never in week 1\'s', wk1Has === false)
 
+// --- 6. sets on that day: saved in ITS week too (the review, SHOULD 9: the dose sheet on a next-plan-week day) --------
+const b6 = (await saved(day)).find(r => r.w === 2)?.ex ?? []
+const n6 = await ev(`document.querySelectorAll('[data-testid="peek-plan"] button[aria-label="Exercise options"]').length`)
+await clickAt(`document.querySelectorAll('[data-testid="peek-plan"] button[aria-label="Exercise options"]')[${n6 - 1}]`); await wait(500)
+await clickAt(`document.querySelector('[data-testid="peek-dose"]')`)
+check('6a. "Change sets, reps or weight" on that day opens its sheet', !!(await until(() => has('[data-testid="dose-sheet"]'), v => v, 20)))
+await click('[data-testid="dose-sets"] [data-step="up"]')
+await click('[data-testid="dose-sheet"] [data-scope="today"]')
+const slotIn = w => ev(`(() => { const r = (window.__fakeDb?.mesocycle_weeks ?? []).find(r => r.week_number === ${w}); const d = (r?.days ?? []).find(x => x.day === ${JSON.stringify(day)}); return d ? d.exercises.map(e => e.sets) : null })()`)
+const sets6 = await until(() => slotIn(2), v => Array.isArray(v), 30)
+check('6b. SAVED in week 2\'s row for that day', Array.isArray(sets6) && sets6.length === b6.length, sets6)
+check('6c. ...and week 1\'s row for that day is not written', (await slotIn(1)) === null || JSON.stringify(await slotIn(1)) !== JSON.stringify(sets6))
+
 check('9. no uncaught error on the page', (await ev('window.__err ?? null')) === null, await ev('window.__err ?? null'))
 await finish('verify:peek-edits PASSED')
