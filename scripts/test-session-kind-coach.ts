@@ -76,7 +76,7 @@ check('...a day already gone is refused in words', /has been and gone, so there'
 check('confirm counts today\'s sets only for a card about today', /const forToday = !payload\.date \|\| payload\.date === activeSession\.date/.test(chat) && /forToday \? activeSession\.logs\.filter\(l => !l\.is_warmup\)\.length : 0/.test(chat))
 check('...and so does its Undo', /const working = !payload\.date \|\| payload\.date === activeSession\.date \? activeSession\.logs\.filter/.test(chat))
 check('"tomorrow" on the week\'s last day is said to be next week, never "been and gone"', /if \(\/\\btomorrow\\b\/i\.test\(asked\) && named\.date !== addDays\(activeSession\.date, 1\)\) return \{ refusal: "Tomorrow starts a new week/.test(chat))
-check('a chip tap carries the ask behind it only while the ask is fresh (30 minutes)', /if \(!askAt\.m\.created_at \|\| Date\.now\(\) - new Date\(askAt\.m\.created_at\)\.getTime\(\) > 30 \* 60_000\) return said/.test(chat))
+check('a chip tap carries the ask behind it only while the ask is fresh (30 minutes)', /if \(askAt\.m\.created_at && Date\.now\(\) - new Date\(askAt\.m\.created_at\)\.getTime\(\) > 30 \* 60_000\) return said/.test(chat))
 console.log(`\n${ran} checks ran.`)
 if (failures > 0) { console.error(`${failures} check(s) failed`); process.exit(1) }
 console.log('The coach adds a block to a started session, never redraws it, and can take the block off.')

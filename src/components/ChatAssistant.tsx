@@ -394,8 +394,8 @@ interface ChatAssistantProps {
   mealsElsewhere?: MealsElsewhereController
   /** Nutrition's freestyle-day controller (useMealDays' `freestyle`). */
   freestyle?: FreestyleController
-  /** Saves cardio days a week and runs Profile's own rebuild; true only when both landed. */
-  onCardioDaysChange?: (n: 0 | 1 | 2 | 3) => Promise<boolean>
+  // onCardioDaysChange?: (n: 0 | 1 | 2 | 3) => Promise<boolean> is declared in the SAME change that App passes it
+  // (test:stale-after-write: a callback declared and never passed reads as wiring and does nothing).
   /** Profile's macro-split save (handleMacroSplitChange), true when it landed. */
   onMacroSplitChange?: (patch: Partial<UserProfile>) => Promise<boolean>
   /** Today's chosen dish per meal, the object Nutrition draws (the meal-markers context block). */
@@ -7006,8 +7006,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     if (!t) return said
     const askAt = [...history].map((m, i) => ({ m, i })).reverse().find(x => x.m.role === 'assistant')
     if (!askAt) return said
-    // A FRESH ASK ONLY (the review): an hours-old reminder's chip is not the question this tap answered.
-    if (!askAt.m.created_at || Date.now() - new Date(askAt.m.created_at).getTime() > 30 * 60_000) return said
+    // A FRESH ASK ONLY (the review): an hours-old reminder's chip is not the question this tap answered. A question the
+    // app has just put on screen carries no time yet, and is fresh by definition.
+    if (askAt.m.created_at && Date.now() - new Date(askAt.m.created_at).getTime() > 30 * 60_000) return said
     const chips = [...(askAt.m.quickReplies ?? []), ...extractQuickReplies(askAt.m.content)]
     if (!chips.some(c => c.trim().toLowerCase() === t.toLowerCase())) return said
     const asked = history.slice(0, askAt.i).reverse().find(m => m.role === 'user')
