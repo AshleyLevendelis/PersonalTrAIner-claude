@@ -13,12 +13,12 @@
 // ---------------------------------------------------------------------------
 
 import { didNotSave, DAY_MOVE, logOnlyRefusal } from './coach-voice'
-import { adjustDayVolume, describeVolumeChange, isVolumeAdjustable, type VolumeDirection } from './volume-adjust'
+import { adjustDayVolumeAdvised, describeVolumeChange, isVolumeAdjustable, type VolumeDirection } from './volume-adjust'
 import { rebuildFromCurrentWeek, rebuiltLine } from './plan-invalidation'
 import { updateProfileField } from './profile-store'
 import { isMissingColumnError } from './missing-column'
 import { isRunningGoal, runningGoalLabel, raceDateWords } from './running'
-import type { MesocycleWeek, UserProfile, EquipmentAccess, TrainingStyle, FitnessGoal, ConcurrentActivity, SessionDuration } from './types'
+import type { MesocycleWeek, UserProfile, WorkoutDay, EquipmentAccess, TrainingStyle, FitnessGoal, ConcurrentActivity, SessionDuration } from './types'
 import { describeActivity, activityCountsAsLoad } from './concurrent-activity'
 import { swapExerciseInMesocycle, type SwapScope } from './mesocycle-edit'
 import { removeExerciseFromSession, moveExerciseInSession, addExerciseToSession, peerProgrammingFor } from './session-edit'
@@ -1272,6 +1272,27 @@ export interface VolumeChangePayload {
   direction: VolumeDirection
   weekNumbers: number[]
   reason?: string
+  /** 'today' is one session (a deload week included, under the set floor allowed, with the reason said); absent or
+   *  'ongoing' is the lasting change, which leaves deload weeks alone and stops at the floor (fix 7). */
+  scope?: 'today' | 'ongoing'
+}
+
+/**
+ * ONE STEP FOR ONE WEEK'S DAY, read by the card and by confirm (advise, then allow, fix 7 of
+ * docs/plans/advise-then-allow.md). A one-day change goes through in a deload week and under the plan's set floor, with
+ * `advice` saying why; a lasting change skips a deload week (CSCS, mine: a standing change does not cancel the planned
+ * recovery week) and stops at the floor, as it always did. Returns null for a week the change does not reach.
+ */
+export function volumeStepForWeek(
+  week: MesocycleWeek,
+  day: WorkoutDay,
+  direction: VolumeDirection,
+  profile: UserProfile,
+  scope: 'today' | 'ongoing',
+  sayDay: string,
+): ReturnType<typeof adjustDayVolumeAdvised> | null {
+  if (scope !== 'today' && !isVolumeAdjustable(week)) return null
+  return adjustDayVolumeAdvised(day, direction, profile, { deload: scope === 'today' && !!week.is_deload, sayDay, scope })
 }
 
 /**
@@ -1282,8 +1303,8 @@ export interface VolumeChangePayload {
  * between the two, and applying a stale diff would write numbers that were
  * true when the coach spoke and are not now.
  *
- * DELOAD WEEKS ARE SKIPPED. A recovery week is already reduced on purpose;
- * stepping it again fights the plan rather than serving the request.
+ * DELOAD WEEKS ARE SKIPPED by a lasting change. A recovery week is already reduced on purpose; a one-day change (scope
+ * 'today') reaches it, with the reason on the card (volumeStepForWeek).
  */
 export async function executeVolumeChange(
   profile: UserProfile,
@@ -1296,11 +1317,14 @@ export async function executeVolumeChange(
 
   const next = mesocycle.map(week => {
     if (!payload.weekNumbers.includes(week.week_number)) return week
-    if (!isVolumeAdjustable(week)) return week
+    const scope = payload.scope === 'today' ? 'today' : 'ongoing'
+    if (scope !== 'today' && !isVolumeAdjustable(week)) return week
     let touched: string | null = null
     const days = (week.days ?? []).map(day => {
       if (day.day.toLowerCase() !== payload.dayName.toLowerCase()) return day
-      const result = adjustDayVolume(day, payload.direction, profile)
+      const step = volumeStepForWeek(week, day, payload.direction, profile, scope, payload.sayDay ?? day.day)
+      if (!step) return day
+      const result = step.result
       if (result.changed) {
         landed.push(`Week ${week.week_number}: ${describeVolumeChange(result, day.day)}`)
         touched = day.day

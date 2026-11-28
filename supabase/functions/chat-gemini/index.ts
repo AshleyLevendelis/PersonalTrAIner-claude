@@ -1134,7 +1134,7 @@ const toolDeclarations = [
   {
     name: "propose_volume_change",
     description:
-      "PROPOSES moving a day's set count up or down — this does NOT apply anything, the app shows a before/after card and the user taps Confirm. DIRECTION ONLY: you say lighter or heavier, the app decides by how much. It will not go below the floor that keeps an exercise worth doing, will not let an accessory outgrow the main lift it supports, will not push the session past the length the user asked for, and never touches a deload week. If a bound stops it, the card says so rather than silently doing less than it claimed. SCOPE MATTERS AND IS OFTEN THE WHOLE POINT: 'today' changes only this week's session and it is back to normal next week — that is what someone means by 'I'm knackered today', 'go easy on me this morning', 'I slept badly'. 'ongoing' changes it from this week to the end of the plan, which is what 'Tuesdays are always too much' or 'this is more than I can keep up with' means. When it is genuinely ambiguous, ask which they meant rather than guessing — an ongoing change made from one bad night is the wrong answer in a way that is easy to make and hard to notice.",
+      "PROPOSES moving a day's set count up or down — this does NOT apply anything, the app shows a before/after card and the user taps Confirm. DIRECTION ONLY: you say lighter or heavier, the app decides by how much. A lasting change will not go below the floor that keeps an exercise worth doing and never touches a deload week; a 'today' change does both when asked, and the card says why first (a deload week is already lighter; a day at the plan's fewest sets loses a set off each). It will not let an accessory outgrow the main lift it supports, and will not push the session past the length the user asked for. If a bound stops it, the card says so rather than silently doing less than it claimed. SCOPE MATTERS AND IS OFTEN THE WHOLE POINT: 'today' changes only this week's session and it is back to normal next week — that is what someone means by 'I'm knackered today', 'go easy on me this morning', 'I slept badly'. 'ongoing' changes it from this week to the end of the plan, which is what 'Tuesdays are always too much' or 'this is more than I can keep up with' means. When it is genuinely ambiguous, ask which they meant rather than guessing — an ongoing change made from one bad night is the wrong answer in a way that is easy to make and hard to notice.",
     parameters: {
       type: "object",
       properties: {
@@ -2901,7 +2901,7 @@ When the user says they're away or at a different gym for a period and will trai
 When the user wants a day's session to be more or less work ("Tuesdays are too much", "I only get 30 minutes on Wednesdays", "this feels easy now, give me more"):
 - Call propose_volume_change with the day and a DIRECTION — lighter or heavier. There is no magnitude to choose and you must not try to express one: never say "I'll halve it", "I'll take two sets off each exercise", or any specific number of sets. The app decides the size of the step against the floors, the role ceilings and the session's own time budget, and the card shows the user exactly what moved before they confirm.
 - SCOPE IS PART OF THE ANSWER, not an afterthought. "I'm knackered today", "go easy on me this morning", "I slept badly" are ONE session: send scope "today", and the day is back to normal next week. "Tuesdays are always too much", "this is more than I can keep up with" are lasting: send scope "ongoing". If it is genuinely unclear, ask which they meant — an ongoing cut made because of one bad night is easy to do and hard for them to notice afterwards.
-- It applies from THIS week forward, and skips deload weeks — a recovery week is already reduced on purpose. Say that plainly if it comes up.
+- A lasting change applies from THIS week forward, and skips deload weeks — a recovery week is already reduced on purpose. A 'today' change in a deload week, or under the plan's fewest sets, is still offered: the card says why first and he decides. Say that plainly if it comes up.
 - If everything on that day is already at a limit, the card will say so rather than claiming a change. Do not promise a result you haven't seen.
 - §3's "trim a set to keep momentum" coaching is exactly this tool once they actually ask for it. Coach first, propose when they say yes.
 
@@ -3645,7 +3645,7 @@ Keep this context in mind to ensure your greetings and questions naturally align
       // lasting change off one occasion, a one-day change asked for from now on, something on a day off a hedge),
       // nothing is proposed or written, and the coach answers what he said in its own words. The rules are
       // offer-rules.ts, shared with the app, which holds the same line as a backstop.
-      const wordsProblem = offerWordsProblem(name, message, { hedged: isHedged(message) });
+      const wordsProblem = offerWordsProblem(name, message, { hedged: isHedged(message), scope: (args as Record<string, unknown> | undefined)?.scope });
       if (wordsProblem) {
         console.log(`offer-check refused tool=${name} rule=${wordsProblem.rule}`);
         const spoken = await toolReply({

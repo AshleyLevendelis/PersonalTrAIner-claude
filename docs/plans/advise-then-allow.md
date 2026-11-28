@@ -84,8 +84,8 @@ earlier ruling of his and wait for his word.
    waits and the real minutes (~23 for 15 asked). "Shortest version" keeps its three-exercise definition. 15 minutes
    added to the screen's choices. `test:today-only` (4/4), `verify:shorten-today`. OPEN, HIS: cutting main-lift sets
    when even that is over the time (reverses 13 Sep).
-7. [~] **Volume change and "make it lighter" in a deload week or at a set floor**: say which limit, then allow.
-   SCREEN DONE 28 Nov 2026; COACH HALF OPEN (Builder B, below). The screen and the shared step: "Make it easier" takes its step in a deload week ("This is already a
+7. [x] **Volume change and "make it lighter" in a deload week or at a set floor**: say which limit, then allow.
+   SCREEN DONE 28 Nov 2026; COACH HALF DONE 28 Nov 2026 (Builder E: `volumeStepForWeek`, `test:coach-volume-schedule` §10, `verify:coach-volume-deload`; and the word check no longer refuses a one-day change for being one day). The screen and the shared step: "Make it easier" takes its step in a deload week ("This is already a
    lighter week, built to let you recover..."), on a day already made lighter (one "Put the full session back" still
    restores the plan), and at the plan's set floor (one set off each, never under one; "...already at the fewest sets
    the plan uses (15 across 7 exercises). Going under that is fine for a day when you're run down..."). Only "one set

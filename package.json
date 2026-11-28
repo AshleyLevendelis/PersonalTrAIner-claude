@@ -444,6 +444,7 @@
     "verify:weight-history": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/weight-history.mjs",
     "verify:testing-week-sweep": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/testing-week-sweep.mjs",
     "verify:food-list-box": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/food-list-box.mjs",
+    "verify:coach-volume-deload": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/coach-volume-deload.mjs",
     "verify:tradeoff-reach": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/tradeoff-reach.mjs",
     "verify:allergy-card": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/allergy-card.mjs",
     "verify:logged-set-word": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/logged-set-word.mjs",

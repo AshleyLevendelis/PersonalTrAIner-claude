@@ -59,7 +59,7 @@ import { pickAccountabilityCheckIn } from '@/lib/accountability'
 import { undoEatenCorrection } from '@/lib/eaten-correction'
 import { isBirthday } from '@/lib/body-units'
 import { wontText, timingRuleEffect, APPLIES_AT_NEXT_REBUILD } from '@/lib/fact-display'
-import { executeExerciseSwap, executeExerciseRemove, executeExerciseReorder, executeExerciseAdd, type ExerciseAddPayload, executeExerciseBan, type ExerciseBanPayload, undoSessionEdit, type ExerciseRemovePayload, type ExerciseReorderPayload, executeMealSwap, executeMealAddition, applyMealOptionToSlot, undoMealAddition, undoExerciseSwap, executeInjuryAdaptation, executeLastingInjury, executeInjuryRecovered, executeEquipmentAdaptation, executeVolumeChange, executeSessionShorten,
+import { executeExerciseSwap, executeExerciseRemove, executeExerciseReorder, executeExerciseAdd, type ExerciseAddPayload, executeExerciseBan, type ExerciseBanPayload, undoSessionEdit, type ExerciseRemovePayload, type ExerciseReorderPayload, executeMealSwap, executeMealAddition, applyMealOptionToSlot, undoMealAddition, undoExerciseSwap, executeInjuryAdaptation, executeLastingInjury, executeInjuryRecovered, executeEquipmentAdaptation, executeVolumeChange, volumeStepForWeek, executeSessionShorten,
   executeSessionRebuild, executeScheduleChange, executeStyleChange, executeGoalChange, executeSessionLength, executeRunningGoal, type RunningGoalPayload, executeConcurrentActivity, executeRestDay, undoRestDay, executeMissedSession, undoMissedSession, type MissedSessionPayload, undoWeekRangeChange, type ExerciseSwapPayload, type MealSwapPayload, type InjuryAdaptationPayload, type LastingInjuryPayload, type InjuryRecoveredPayload, type EquipmentAdaptationPayload, type VolumeChangePayload, type SessionShortenPayload, type SessionRebuildPayload, type ScheduleChangePayload, type StyleChangePayload, type GoalChangePayload, type SessionLengthPayload, type ConcurrentActivityPayload, type RestDayPayload, executeSessionMove, undoSessionMove, type SessionMovePayload, executeSwapForActivity, undoSwapForActivity, type SwapForActivityPayload, executeCircuitLog, undoCircuitLog, type CircuitLogPayload, executeCardioLog, undoCardioLog, type CardioLogPayload, executeCardioSession, emptyRestRow, type CardioSessionPayload, executeSessionKindToday, undoSessionKindTodayWrite, type SessionKindTodayPayload, planAsSaved } from '@/lib/pending-action-executor'
 import { planSessionKindToday, sessionKindFrom, buildSessionKindTodayProposal, SESSION_KINDS } from '@/lib/session-kind'
 import { STYLE_OPTIONS, OFFERED_STYLE_OPTIONS, DURATION_OPTIONS, GOAL_OPTIONS } from '@/lib/onboarding-slots'
@@ -68,7 +68,7 @@ import { MOVEMENT_DEMANDS, TIMES_OF_DAY, canonicalDay, activityDays, describeAct
 import { getSplitForDays, generateMesocycle, setRandomSource, resetRandomSource } from '@/lib/exercise-plan'
 import { seededRngFromKey } from '@/lib/seeded-random'
 import type { ConcurrentActivity, FitnessGoal, ExerciseSetLog } from '@/lib/types'
-import { adjustDayVolume, isVolumeAdjustable } from '@/lib/volume-adjust'
+import { isVolumeAdjustable } from '@/lib/volume-adjust'
 import { buildMealAdditionProposal, type MealAdditionPayload } from '@/lib/meal-addition'
 import { mealOnDay as mealOnDayFor } from '@/lib/meal-on-day'
 import { buildMealLogProposal, type MealLogPayload, type MealLogComputed } from '@/lib/meal-log-proposal'
@@ -4159,8 +4159,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     const todayOnly = rawArgs.scope === 'today'
     // Deload weeks are excluded from the SET the proposal carries, not just
     // skipped at execute time — so the card never counts a week it won't touch.
+    // ADVISE, THEN ALLOW (fix 7, 28 Nov 2026): a one-day change reaches a deload week too, with the reason first; a
+    // lasting change still leaves deload weeks alone (volumeStepForWeek, the one rule confirm also reads).
     const weekNumbers = mesocycle
-      .filter(w => w.week_number >= startWeek && isVolumeAdjustable(w))
+      .filter(w => w.week_number >= startWeek && (todayOnly || isVolumeAdjustable(w)))
       .filter(w => !todayOnly || w.week_number === startWeek)
       .map(w => w.week_number)
     if (weekNumbers.length === 0) return null
@@ -4173,8 +4175,15 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     if (!on.ok) return { refusal: on.reason }
     const day = on.day
 
-    const preview = adjustDayVolume(day, direction, profile)
-    if (!preview.changed) return null
+    const step = volumeStepForWeek(todayOnly ? liveWeek : { ...liveWeek, is_deload: false }, day, direction, profile, todayOnly ? 'today' : 'ongoing', on.sayDay)
+    if (!step || !step.result.changed) {
+      // A LASTING CUT STOPS AT THE FLOOR, and says the better option (one day under it) rather than "no room".
+      if (!todayOnly && direction === 'lighter' && volumeStepForWeek(liveWeek, day, direction, profile, 'today', on.sayDay)?.result.changed) {
+        return { refusal: `${on.sayDay}'s session is already at the fewest sets the plan uses, so I wouldn't cut it for good: it would stop training that work properly. If you're run down, I can take a set off each just for this week.` }
+      }
+      return null
+    }
+    const preview = step.result
 
     const rows = [{
       field: `${on.sayDay} — total sets`,
@@ -4182,6 +4191,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       after: String(preview.setsAfter),
     }]
     const implications: { severity: 'info' | 'warn'; text: string }[] = [
+      // THE REASON FIRST: a deload week, or a day already at the plan's fewest sets (the screen's own words).
+      ...step.advice.map(text => ({ severity: 'info' as const, text })),
       {
         severity: 'info',
         text: todayOnly
@@ -4189,7 +4200,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
           : `Applies from week ${startWeek} on. Weeks you've already trained don't change.`,
       },
     ]
-    if (mesocycle.some(w => w.week_number >= startWeek && !isVolumeAdjustable(w))) {
+    if (!todayOnly && mesocycle.some(w => w.week_number >= startWeek && !isVolumeAdjustable(w))) {
       implications.push({ severity: 'info', text: 'Your deload week is left alone — it\'s already lighter on purpose.' })
     }
     if (preview.blocked.length > 0) {
@@ -4216,7 +4227,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     return {
       scopeKey: `${profile.id}:propose_volume_change:${day.day}:${direction}:${startWeek}:${todayOnly ? 'today' : 'ongoing'}`,
       preconditions: { dayName: day.day, direction, startWeek, setsBefore: preview.setsBefore },
-      payload: { dayName: day.day, sayDay: on.sayDay, direction, weekNumbers, reason: typeof rawArgs.reason === 'string' ? rawArgs.reason : undefined },
+      payload: { dayName: day.day, sayDay: on.sayDay, direction, weekNumbers, scope: todayOnly ? 'today' : 'ongoing', reason: typeof rawArgs.reason === 'string' ? rawArgs.reason : undefined },
       preImage: mesocycle,
       diff: {
         lead: ask(`make ${on.sayDay} ${direction}${todayOnly ? ' just for today' : ''}`),
@@ -6814,7 +6825,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       // EVERY OFFER PASSES ONE CHECKPOINT (stage 1, docs/plans/coach-reaches-everything.md): the coach's server already
       // refuses an offer his words cannot license and answers in words; this is the same rule (offer-rules.ts) held on
       // the phone too, so a coach that has not been redeployed still cannot build the card. The app's sentence here.
-      const wordsProblem = offerWordsProblem(result.proposal.kind, userSaid, { hedged: isHedged(userSaid ?? '') })
+      const wordsProblem = offerWordsProblem(result.proposal.kind, userSaid, { hedged: isHedged(userSaid ?? ''), scope: result.proposal.rawArgs?.scope })
 
       if (wordsProblem) {
         refusal = wordsProblem.say

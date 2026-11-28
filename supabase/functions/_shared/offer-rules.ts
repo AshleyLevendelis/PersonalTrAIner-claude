@@ -203,11 +203,14 @@ export interface WordsProblem {
 export const CARD_KIND_TOOL: Record<string, string> = Object.fromEntries(
   Object.entries(COACH_ACTIONS).filter(([tool, a]) => a.card && a.card !== tool).map(([tool, a]) => [a.card as string, tool]))
 
-export function offerWordsProblem(tool: string, message: string | null | undefined, opts: { hedged: boolean }): WordsProblem | null {
+/** `scope` is the tool's own scope argument: a change the coach made for ONE DAY ('today', the volume change's
+ *  "I'm knackered today") is not a lasting change, so "only one occasion" cannot be a reason to refuse it (28 Nov
+ *  2026: "make it lighter today" was refused by the rule meant for "make it lighter from now on"). */
+export function offerWordsProblem(tool: string, message: string | null | undefined, opts: { hedged: boolean; scope?: unknown }): WordsProblem | null {
   const rule = OFFER_RULES[tool] ?? OFFER_RULES[CARD_KIND_TOOL[tool] ?? '']
   if (!rule || !('words' in rule)) return null
   for (const w of rule.words) {
-    if (w === 'standing' && isOneOffMention(message)) {
+    if (w === 'standing' && opts.scope !== 'today' && isOneOffMention(message)) {
       return { rule: w, why: 'they told you about ONE occasion, not something every week, so nothing about their plan changes',
         say: "I've left your plan as it is. If it's every week, tell me which days and I'll build your week around it." }
     }

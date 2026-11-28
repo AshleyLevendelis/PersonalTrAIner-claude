@@ -23,7 +23,8 @@ import { adjustDayVolume, describeVolumeChange, isVolumeAdjustable } from '../sr
 import { getRoleSetFloor, getRoleSetCeiling } from '../src/lib/exercise-plan'
 import { getExerciseEntry, getVolumeRole } from '../src/lib/exercise-db'
 import { estimateDaySeconds, getSessionMaximumSeconds } from '../src/lib/session-duration'
-import type { UserProfile, WorkoutDay } from '../src/lib/types'
+import type { UserProfile, WorkoutDay, MesocycleWeek } from '../src/lib/types'
+import { volumeStepForWeek, executeVolumeChange } from '../src/lib/pending-action-executor'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 let failures = 0
@@ -314,11 +315,51 @@ console.log('\n9. A deload week is excluded from the proposal, not just at execu
   const builderAt = ui.indexOf('const buildVolumeChangeProposal')
   const weeksAt = builderAt === -1 ? -1 : ui.indexOf('const weekNumbers =', builderAt)
   check('the proposal builder exists to check', weeksAt !== -1)
-  check('the weeks it carries are filtered for deloads',
+  check('the weeks it carries are filtered for deloads (a lasting change)',
     weeksAt !== -1 && ui.slice(weeksAt, weeksAt + 220).includes('isVolumeAdjustable'),
     weeksAt === -1 ? null : ui.slice(weeksAt, weeksAt + 220))
   check('the executor filters them again at confirm time',
     /isVolumeAdjustable\(week\)/.test(exec))
+}
+
+console.log('\n10. Advise, then allow (fix 7): a ONE-DAY change reaches a deload week and goes under the floor, with the reason')
+{
+  const atFloor = day(NAMES.map(n => ({ name: n, sets: getRoleSetFloor(roleOf(n)) })))
+  const above = day(NAMES.map(n => ({ name: n, sets: getRoleSetCeiling(roleOf(n), false) })))
+  const wk = (n: number, d: WorkoutDay, deload = false) => ({ week_number: n, is_deload: deload, days: [d] }) as unknown as MesocycleWeek
+
+  const deloadToday = volumeStepForWeek(wk(4, above, true), above, 'lighter', profile, 'today', 'Today')
+  check('today in a deload week: the step happens', !!deloadToday?.result.changed, deloadToday)
+  check('...with the deload reason said', !!deloadToday?.advice.some(a => /already a lighter week/.test(a)), deloadToday?.advice)
+  const deloadUp = volumeStepForWeek(wk(4, atFloor, true), atFloor, 'heavier', profile, 'today', 'Today')
+  check('today in a deload, heavier: done, with what it cuts into', !!deloadUp?.result.changed && deloadUp.advice.some(a => /cuts into that/.test(a)), deloadUp)
+  check('a LASTING change never reaches a deload week', volumeStepForWeek(wk(4, above, true), above, 'lighter', profile, 'ongoing', 'Tuesday') === null)
+  check('...and reaches an ordinary one, with no advice', (() => { const r = volumeStepForWeek(wk(3, above), above, 'lighter', profile, 'ongoing', 'Tuesday'); return !!r?.result.changed && r.advice.length === 0 })())
+
+  const underToday = volumeStepForWeek(wk(3, atFloor), atFloor, 'lighter', profile, 'today', 'Tuesday')
+  check('today at the floor: one set off each', !!underToday?.result.changed && underToday.result.setsAfter === underToday.result.setsBefore - NAMES.length, underToday?.result)
+  check('...and it says the plan\'s fewest sets first', !!underToday?.advice.some(a => /fewest sets the plan uses/.test(a)), underToday?.advice)
+  const underOngoing = volumeStepForWeek(wk(3, atFloor), atFloor, 'lighter', profile, 'ongoing', 'Tuesday')
+  check('a LASTING change still stops at the floor', !!underOngoing && !underOngoing.result.changed, underOngoing?.result)
+
+  // CONFIRM reads the same rule: a today payload in a deload week writes it; an old payload (no scope) does not.
+  const meso = [wk(4, above, true)]
+  const today = await executeVolumeChange({ ...profile, id: undefined } as UserProfile, meso, { dayName: 'Tuesday', sayDay: 'Today', direction: 'lighter', weekNumbers: [4], scope: 'today' })
+  const after = today.mesocycle[0].days[0].exercises.reduce((n, e) => n + (e.sets ?? 0), 0)
+  const before = above.exercises.reduce((n, e) => n + (e.sets ?? 0), 0)
+  check('confirm, today, deload week: the sets come down', after < before, { before, after, receipt: today.receipt })
+  const old = await executeVolumeChange({ ...profile, id: undefined } as UserProfile, meso, { dayName: 'Tuesday', direction: 'lighter', weekNumbers: [4] })
+  check('confirm, no scope (a lasting change): the deload week is left alone',
+    old.mesocycle[0].days[0].exercises.reduce((n, e) => n + (e.sets ?? 0), 0) === before, old.receipt)
+
+  const ui = stripComments(readFileSync(join(ROOT, 'src/components/ChatAssistant.tsx'), 'utf8'))
+  const b = ui.indexOf('const buildVolumeChangeProposal'); const e = ui.indexOf('const buildSessionShortenProposal', b)
+  const builder = ui.slice(b, e)
+  check('the card asks the same step confirm runs', /volumeStepForWeek\(/.test(builder))
+  check('...puts its advice on the card before the scope line', /\.\.\.step\.advice\.map[\s\S]{0,200}SCOPE\.thisWeek/.test(builder))
+  check('...lets a one-day change keep a deload week in the weeks it carries', /todayOnly \|\| isVolumeAdjustable\(w\)/.test(builder))
+  check('...carries the scope to confirm', /scope: todayOnly \? 'today' : 'ongoing'/.test(builder))
+  check('...and a lasting cut at the floor is answered with the one-day option, in words', /wouldn't cut it for good[\s\S]{0,120}just for this week/.test(builder))
 }
 
 if (failures > 0) { console.error(`\n${failures} failure(s)`); process.exit(1) }
