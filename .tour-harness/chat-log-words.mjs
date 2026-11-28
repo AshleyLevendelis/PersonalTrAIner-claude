@@ -170,4 +170,27 @@ const pre = await ev('document.body.innerText')
 check('7g. a day before the plan is refused, naming the plan\u2019s first day', /That's before your plan began on \w+day \d{1,2} \w{3}, so nothing was logged\./.test(pre.slice(pre.lastIndexOf(`on ${sixtyBack}`))), pre.slice(-200))
 check('7h. ...and wrote no set', (await ev(DB)).sets.length === before7 + 3, (await ev(DB)).sets.length)
 
+// 8. A PAST DAY'S LOG HAS AN UNDO (28 Nov 2026, the lead's SHOULD 8): it takes back exactly what it wrote on THAT day,
+// opens the day again only because this write closed it, and leaves every other day's sets alone.
+const before8 = await ev(DB)
+check('8a. the twenty-days-back line offers Undo', await ev(`[...document.querySelectorAll('button')].some(b => (b.textContent || '').trim() === 'Undo')`) === true)
+check('8a2. ...and the day was closed by that log', before8.sessions.some(r => r[0] === twentyBack && r[1] === true), before8.sessions)
+await ev(`(() => { const b = [...document.querySelectorAll('button')].filter(b => (b.textContent || '').trim() === 'Undo').pop(); if (b) b.click() })()`)
+const after8 = await until(() => ev(DB), v => !v.sets.some(r => r[3] === twentyBack), 60)
+await wait(800)
+await shoot('chat-log-words-8-undo')
+const card8 = await ev(`(() => { const c = [...document.querySelectorAll('[data-testid="chat-receipt"]')].find(c => c.innerText.includes('Put back') && c.innerText.includes(${JSON.stringify(twentyLabel)})); return c ? c.innerText : document.body.innerText.slice(-600) })()`)
+check('8a3. the card says it was put back, in the same words as today\u2019s', /Put back/.test(card8) && /Those sets are off your log\./.test(card8), card8)
+check('8b. Undo took that day\u2019s three sets back', !after8.sets.some(r => r[3] === twentyBack), after8.sets)
+check('8c. ...and left yesterday\u2019s five exactly as they were', JSON.stringify(after8.sets.filter(r => r[3] === yesterday)) === JSON.stringify(before8.sets.filter(r => r[3] === yesterday)), after8.sets)
+check('8d. ...and the day is open again (this log had closed it)', !after8.sessions.some(r => r[0] === twentyBack && r[1] === true), after8.sessions)
+check('8e. ...yesterday is still a finished session', after8.sessions.some(r => r[0] === yesterday && r[1] === true), after8.sessions)
+// The §6 line added two sets to a day ALREADY done: its Undo takes the two back and leaves the day done. Its card is
+// the LAST one titled with yesterday (the §5 card above it holds the first three).
+const undo8f = await ev(`(() => { const cards = [...document.querySelectorAll('[data-testid="chat-receipt"]')].filter(c => c.innerText.includes(${JSON.stringify(`Logged · ${label}`)})); const c = cards.pop(); const b = c && [...c.querySelectorAll('button')].find(b => (b.textContent || '').trim() === 'Undo'); if (!b) return { cards: cards.length + (c ? 1 : 0), text: c ? c.innerText : null }; b.click(); return true })()`)
+check('8e2. the second yesterday card has its Undo', undo8f === true, undo8f)
+const after8f = await until(() => ev(DB), v => v.sets.filter(r => r[3] === yesterday).length === 3, 60)
+check('8f. the second yesterday line\u2019s Undo took back its two sets, and only those', JSON.stringify(after8f.sets.filter(r => r[3] === yesterday).map(r => [r[1], r[2]]).sort()) === '[[1,50],[2,50],[3,50]]', after8f.sets)
+check('8g. ...and yesterday stays done: that line did not close it', after8f.sessions.some(r => r[0] === yesterday && r[1] === true), after8f.sessions)
+
 await finish()

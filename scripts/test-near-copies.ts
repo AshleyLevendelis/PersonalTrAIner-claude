@@ -127,13 +127,18 @@ console.log('\n2. Nothing that builds or edits a plan can reach one')
   check('both pickers search what the logging box searches, near-copies included, and fetch their table when opened', pickers.every(src => /searchExercisesToLog\(searchQuery, 20\)/.test(src) && /ensureNearCopies\(\)\.then/.test(src) && /nearCopyNote\((pending|pendingSwap)\)/.test(src)))
   check('the card names the plan\'s own choice', nearCopyNote(paused) === `A version of ${paused.parent}, priced like it. Your plan's own choice is ${paused.parent}; this one goes in because you picked it.` && nearCopyNote(parentEntry) === null, nearCopyNote(paused))
   const exec = await quiet(() => executeExerciseSwap(p, meso, { weekNumber: week.week_number, dayName: day.day, exIndex: 1, oldExerciseName: day.exercises[1].name, newExerciseName: 'Paused Bench Press', scope: 'today' }))
-  // The coach's half is Builder B's (docs/plans/advise-then-allow.md): until it is built its executor still refuses.
-  check('the coach\'s confirmed swap of one still lands nothing and says why (its half not built yet)', exec.mesocycle === meso && exec.receipt.landed.length === 0 && exec.receipt.failed[0]?.error === logOnlyRefusal(paused), exec.receipt)
+  // THE COACH'S HALF (Builder E, 28 Nov 2026): the confirm lands it (the only failure here is the test's own missing
+  // profile at the save, never a refusal), the card carries the screen's note, and the add finds one by its name.
+  check('the coach\'s confirmed swap of one is MADE, never refused (the save is the test\'s own missing profile)', !exec.receipt.failed.some(f => f.op === 'propose_exercise_swap') && exec.receipt.failed.every(f => f.op === 'save'), exec.receipt)
+  const { executeExerciseAdd } = await import('../src/lib/pending-action-executor')
+  const execAdd = await quiet(() => executeExerciseAdd(p, meso, { weekNumber: week.week_number, dayName: day.day, sayDay: day.day, exerciseName: 'Paused Bench Press', scope: 'today' } as never, [], '2026-11-28'))
+  check('the coach\'s confirmed add of one is MADE, never refused', !execAdd.receipt.failed.some(f => f.op === 'propose_exercise_add'), execAdd.receipt)
   const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
   const chat = strip(readFileSync(new URL('../src/components/ChatAssistant.tsx', import.meta.url), 'utf8'))
-  const guard = chat.indexOf('if (newEntry.log_only) return { ok: false, reason: logOnlyRefusal(newEntry) }')
-  const card = chat.indexOf('const payload: ExerciseSwapPayload = {')
-  check('the coach\'s swap card refuses one BEFORE a card is built (source; the executor above is the behaviour)', guard > 0 && card > 0 && guard < card, { guard, card })
+  check('the coach\'s swap card no longer refuses one', !/if \(newEntry\.log_only\) return \{ ok: false/.test(chat))
+  check('...it carries the screen\'s note, the plan\'s own choice named', /const copyNote = nearCopyNote\(newEntry\)/.test(chat) && /\.\.\.\(copyNote \? \[\{ severity: 'info' as const, text: copyNote \}\] : \[\]\)/.test(chat))
+  check('the coach\'s add finds one by name, the note first, an exact name winning', /const looked = exactCopy \? null : resolveAdditionAnywhere\(/.test(chat) && /const exactCopy = byName\?\.log_only && byName\.name\.toLowerCase\(\) === item\.trim\(\)\.toLowerCase\(\)/.test(chat) && /warnings: \[\.\.\.\(nearCopyNote\(e\) \? \[nearCopyNote\(e\)!\] : \[\]\)/.test(chat))
+  check('both builders load the near-copy table before they resolve a name', (chat.match(/await ensureNearCopies\(\)/g) ?? []).length >= 2)
   check('the refusal names the lift that does go in a plan', logOnlyRefusal(paused) === "Paused Bench Press is one to log, not to plan: it's a version of Barbell Bench Press, which is the one that goes in a plan.", logOnlyRefusal(paused))
 }
 

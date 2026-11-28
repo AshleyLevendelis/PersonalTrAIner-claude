@@ -449,7 +449,7 @@ console.log('\n9. Hello + more moments (her ruling 7 Nov 2026): one decision ove
   check('every unprompted row carries the reminder marker', /const marker = \{ source: 'reminder', moment: pick\.moment, shortcut: pick\.shortcut[,\s}]/.test(chat))
   check('the empty-chat opener counts as today\'s hello', /rememberWithoutSpeaking\([\s\S]{0,200}helloKey\(nudgeInputRef\.current\.today\)/.test(chat))
   check('a failed history read no longer silences the coach for the visit', /Failed to load chat history[\s\S]{0,400}setIsFirstEverChat\(prev => prev \?\? false\)/.test(chat))
-  check('the clock is checked again while the app sits open', /setInterval\(bump, 10 \* 60 \* 1000\)/.test(chat) && /clockTick, reminderSettings, logsMeals, heartLoaded, refreshedTick\]\)/.test(chat))
+  check('the clock is checked again while the app sits open', /setInterval\(bump, 10 \* 60 \* 1000\)/.test(chat) && /clockTick, reminderSettings, logsMeals, heartLoaded, refreshedTick(, watchRead)?\]\)/.test(chat))
   // THE COACH WAITS FOR THE RE-READ (his phone, 26 Nov 2026: the 8:00 reminder, then the same question at 8:05).
   const decide = chat.slice(chat.indexOf('const nudgeInFlightRef = useRef(false)'), chat.indexOf('const pick = pickUnprompted({'))
   check('the decision does not run while the chat is being re-read from the server', /if \(refreshingRef\.current > 0\) return/.test(decide) && decide.indexOf('if (refreshingRef.current > 0) return') < decide.indexOf('const unprompted = messages.filter('))

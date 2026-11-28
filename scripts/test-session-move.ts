@@ -492,7 +492,8 @@ const exec2 = strip(src('src/lib/pending-action-executor.ts'))
 check('confirming writes the activity through the client\'s cardio path, guarded by the same rule',
   /if \(payload\.alsoDoing && alsoDoingIsLoggable\(payload\.alsoDoing\)\) \{[\s\S]{0,400}saveCardioLog\(\{/.test(exec2))
 check('...and undo leaves a logged activity in place — a plan is undone, a fact is not',
-  !/deleteCardioLog/.test(exec2.slice(exec2.indexOf('export async function undoSessionMove'))))
+  // The function's own body only: it ends where the next export starts (a later function may delete its own logs).
+  (() => { const at = exec2.indexOf('export async function undoSessionMove'); const end = exec2.indexOf('\nexport ', at + 10); return at > 0 && !/deleteCardioLog/.test(exec2.slice(at, end > 0 ? end : undefined)) })())
 const chat2 = strip(src('src/components/ChatAssistant.tsx'))
 check('the card gets the passenger row and its implication',
   /\.\.\.\(alsoDoing \? \[alsoDoingRow\(alsoDoing\)\] : \[\]\)/.test(chat2) && /alsoDoingImplication\(alsoDoing\)/.test(chat2))

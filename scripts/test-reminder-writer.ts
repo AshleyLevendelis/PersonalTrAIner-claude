@@ -173,7 +173,8 @@ async function main() {
       && /setTimeout\(\(\) => \{ controller\.abort\(\); done\(null\) \}, OPENER_COACH_WAIT_MS\)/.test(chatUi) && /await Promise\.race\(\[ask, late\]\)/.test(chatUi) && /const OPENER_COACH_WAIT_MS = 4500\b/.test(chatUi))
   check('...an opener with buttons and no question is never handed to the coach', /if \(needsQuestion && !question\) return null/.test(chatUi))
   check('...and it shows the coach\'s words only while the chat is untouched, else keeps what is there',
-    /prev\.length === 1 && prev\[0\]\.role === 'assistant' && prev\[0\]\.content === seededGreetingRef\.current\s*\?\s*\[\{ role: 'assistant', content: coach \?\? content/.test(chatUi))
+    /if \(!\(prev\.length === 1 && prev\[0\]\.role === 'assistant' && prev\[0\]\.content === seededGreetingRef\.current\)\) return prev[\s\S]{0,120}return \[\{ role: 'assistant', content: w\.text/.test(chatUi)
+      && /const w = withWatchMention\(coach \?\? content/.test(chatUi))
 
   console.log(`\n${ran} checks ran`)
   if (failures > 0) { console.log(`reminder writer: ${failures} check(s) failed`); process.exit(1) }

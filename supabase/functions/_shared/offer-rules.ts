@@ -97,6 +97,8 @@ export const COACH_ACTIONS: Record<string, CoachAction> = {
   propose_exercise_swap: { family: 'exercise', screen: 'screen', card: 'propose_exercise_swap', rule: none('the card offers Just today or Whole block; he picks the scope') },
   propose_exercise_remove: { family: 'exercise', screen: 'screen', rule: none('the card offers Just today or Whole block; he picks the scope') },
   propose_exercise_add: { family: 'exercise', screen: 'screen', card: 'propose_exercise_add', rule: none('the card offers Just today or Whole block; he picks the scope') },
+  // ONE EXERCISE'S SETS, REPS OR WEIGHT (advise, then allow, item 12, 28 Nov 2026): the screen's row menu does the same.
+  propose_exercise_dose: { family: 'exercise', screen: 'screen', card: 'propose_exercise_dose', rule: none('the card offers Just today or Whole block; he picks the scope') },
   propose_exercise_reorder: { family: 'exercise', screen: 'screen', rule: none('one day\'s order; a superset moves together') },
   propose_injury_adaptation: { family: 'plan', screen: 'screen', card: 'propose_injury_adaptation', rule: none('pain is triaged first (edit-reason); a sharp one changes nothing') },
   propose_injury_recovered: { family: 'plan', screen: 'screen', card: 'propose_injury_recovered', rule: none('ends a change he has; nothing new is added') },
@@ -203,11 +205,14 @@ export interface WordsProblem {
 export const CARD_KIND_TOOL: Record<string, string> = Object.fromEntries(
   Object.entries(COACH_ACTIONS).filter(([tool, a]) => a.card && a.card !== tool).map(([tool, a]) => [a.card as string, tool]))
 
-export function offerWordsProblem(tool: string, message: string | null | undefined, opts: { hedged: boolean }): WordsProblem | null {
+/** `scope` is the tool's own scope argument: a change the coach made for ONE DAY ('today', the volume change's
+ *  "I'm knackered today") is not a lasting change, so "only one occasion" cannot be a reason to refuse it (28 Nov
+ *  2026: "make it lighter today" was refused by the rule meant for "make it lighter from now on"). */
+export function offerWordsProblem(tool: string, message: string | null | undefined, opts: { hedged: boolean; scope?: unknown }): WordsProblem | null {
   const rule = OFFER_RULES[tool] ?? OFFER_RULES[CARD_KIND_TOOL[tool] ?? '']
   if (!rule || !('words' in rule)) return null
   for (const w of rule.words) {
-    if (w === 'standing' && isOneOffMention(message)) {
+    if (w === 'standing' && opts.scope !== 'today' && isOneOffMention(message)) {
       return { rule: w, why: 'they told you about ONE occasion, not something every week, so nothing about their plan changes',
         say: "I've left your plan as it is. If it's every week, tell me which days and I'll build your week around it." }
     }
