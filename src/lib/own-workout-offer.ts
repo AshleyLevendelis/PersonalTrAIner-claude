@@ -22,7 +22,7 @@
 import { getExerciseEntry, type ExerciseEntry } from './exercise-db'
 import type { UserProfile } from './types'
 import { swapHardStop, swapFitWarnings } from './swap-advice'
-import { plannedWeightCeiling } from './weight-ceiling'
+import { plannedWeightCeiling, plannedWeightStop } from './weight-ceiling'
 import { isPregnant } from './health-conditions'
 import { PREGNANCY_REP_FLOOR } from './pregnancy-rules'
 import { saveOwnPlan, deleteOwnPlan, ownPlans, workoutFromPlan, newPlanLift, newPlanCardio, type OwnPlan } from './own-workout-plans'
@@ -74,7 +74,7 @@ function ownLiftNumbersStop(entry: ExerciseEntry, lift: Pick<OwnWorkoutOfferLift
   if (kg != null && Number.isFinite(kg) && kg > 0) {
     const c = plannedWeightCeiling(entry.name, profile)
     // An exercise the app cannot price has no weight it can check (A's re-review: never a guessed maximum).
-    if (!c.known) return `I can't check a weight for ${entry.name} against your kit, so I won't put it in at ${kg} kg. Tell me it without a weight, or pick one from the exercise list.`
+    if (!c.known) return plannedWeightStop(entry.name, kg, c)
     if (kg > c.kg) return `${entry.name} at ${kg} kg is over the ${c.kg} kg your plan allows for it with your kit, so I won't put it in. Tell me a weight up to ${c.kg} kg.`
   }
   const lowest = /^(\d{1,3})(?:-\d{1,3})?$/.exec(lift.reps.trim())

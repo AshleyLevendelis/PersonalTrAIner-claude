@@ -2711,3 +2711,18 @@ export async function executeExerciseDose(
   catch { return { mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'save', error: didNotSave('That change') }] } } }
   return { mesocycle: done.mesocycle, preImage, receipt: { landed, failed: [] } }
 }
+
+/**
+ * HOW A LIFT FELT, ON AN EARLIER DAY'S SET (handover item 8; the lead's review MUST 3): ONLY the effort column of that
+ * one row changes. Its time, weight, reps, week and day stay exactly as he logged them (an upsert of the whole set
+ * rewrote them). Found by the day's session and the set's own key; false when the row cannot be found or written.
+ */
+export async function setPastSetEffort(userId: string, date: string, exerciseId: string, setNumber: number, rpe: number | null): Promise<boolean> {
+  const { data: session, error: sErr } = await supabase.from('workout_sessions').select('*').eq('profile_id', userId).eq('date', date).maybeSingle()
+  const sessionId = (session as { id?: string } | null)?.id
+  if (sErr || !sessionId) return false
+  const { data, error } = await supabase.from('exercise_set_logs').update({ rpe })
+    .eq('session_id', sessionId).eq('user_id', userId).eq('exercise_id', exerciseId).eq('set_number', setNumber)
+    .eq('is_warmup', false).eq('drop_index', 0).select('*')
+  return !error && ((data as unknown[] | null)?.length ?? 0) > 0
+}

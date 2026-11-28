@@ -37,7 +37,8 @@ const say = async t => {
 const lastCard = () => ev(`(() => { const c = [...document.querySelectorAll('[data-testid="proposal-card"]')].pop(); return c ? c.innerText.replace(/\\s+/g, ' ') : null })()`)
 const body = () => ev('document.body.innerText')
 // The LAST row for that set: the fake inserts an upsert as a new row, where the database updates the one row.
-const row = () => ev(`(() => { const r = (window.__fakeDb.exercise_set_logs || []).filter(x => x.set_number === 1 && x.weight_kg === 60).pop(); return r ? { rpe: r.rpe ?? null, at: String(r.completed_at).slice(0, 10) } : null })()`)
+const row = () => ev(`(() => { const all = (window.__fakeDb.exercise_set_logs || []).filter(x => x.set_number === 1 && x.weight_kg === 60); const r = all[all.length - 1]; return r ? { rpe: r.rpe ?? null, at: String(r.completed_at).slice(0, 10), completed: String(r.completed_at), reps: r.reps_completed, kg: r.weight_kg, rows: all.length } : null })()`)
+const before0 = await row()
 const weekAgo = await ev(`(() => { const [y, m, d] = String(window.__todayStr).split('-').map(Number); return new Date(Date.UTC(y, m - 1, d - 7)).toISOString().slice(0, 10) })()`)
 
 console.log('\n1. Last week’s lift: the card names that day\n')
@@ -50,11 +51,12 @@ check('1d. Apply', await ev(`(() => { const b = [...document.querySelectorAll('b
 const after = await until(row, v => !!v && v.rpe != null, 60)
 check('1e. the answer is on that day’s set', !!after && after.rpe != null, after)
 check('1f. ...and the set is still on THAT day (never stamped today)', after?.at === weekAgo, { after, weekAgo })
+check('1f2. ...ONLY the effort changed: same row, same time, same weight and reps', !!after && !!before0 && after.rows === 1 && after.completed === before0.completed && after.kg === before0.kg && after.reps === before0.reps, { before0, after })
 
 console.log('\n2. Undo takes it back\n')
 await ev(`(() => { const b = [...document.querySelectorAll('button')].filter(x => (x.textContent || '').trim() === 'Undo').pop(); if (b) b.click() })()`)
 const undone = await until(row, v => !!v && v.rpe == null, 60)
-check('2a. the answer is gone again', !!undone && undone.rpe == null, undone)
+check('2a. the answer is gone again, and nothing else on the row moved', !!undone && undone.rpe == null && undone.rows === 1 && undone.completed === before0?.completed, { undone, before0 })
 
 console.log('\n3. Done again since: kept as history, said so\n')
 check('3a. he logs the lift today', await say(`did ${lift} 3x8 at 62 kg`))

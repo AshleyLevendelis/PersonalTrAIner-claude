@@ -60,7 +60,7 @@ import { undoEatenCorrection } from '@/lib/eaten-correction'
 import { isBirthday } from '@/lib/body-units'
 import { wontText, timingRuleEffect, APPLIES_AT_NEXT_REBUILD } from '@/lib/fact-display'
 import { executeExerciseSwap, executeExerciseRemove, executeExerciseReorder, executeExerciseAdd, type ExerciseAddPayload, executeExerciseBan, type ExerciseBanPayload, undoSessionEdit, type ExerciseRemovePayload, type ExerciseReorderPayload, executeMealSwap, executeMealAddition, applyMealOptionToSlot, undoMealAddition, undoExerciseSwap, executeInjuryAdaptation, executeLastingInjury, executeInjuryRecovered, executeEquipmentAdaptation, executeVolumeChange, volumeStepForWeek, executeSessionShorten,
-  executeSessionRebuild, executeScheduleChange, executeStyleChange, executeGoalChange, executeSessionLength, executeRunningGoal, type RunningGoalPayload, executeConcurrentActivity, executeRestDay, undoRestDay, executeMissedSession, undoMissedSession, type MissedSessionPayload, undoWeekRangeChange, type ExerciseSwapPayload, type MealSwapPayload, type InjuryAdaptationPayload, type LastingInjuryPayload, type InjuryRecoveredPayload, type EquipmentAdaptationPayload, type VolumeChangePayload, type SessionShortenPayload, type SessionRebuildPayload, type ScheduleChangePayload, type StyleChangePayload, type GoalChangePayload, type SessionLengthPayload, type ConcurrentActivityPayload, type RestDayPayload, executeSessionMove, undoSessionMove, type SessionMovePayload, executeSwapForActivity, undoSwapForActivity, type SwapForActivityPayload, executeCircuitLog, undoCircuitLog, type CircuitLogPayload, executeCardioLog, undoCardioLog, type CardioLogPayload, executeCardioSession, emptyRestRow, type CardioSessionPayload, executeSessionKindToday, undoSessionKindTodayWrite, planExerciseDose, executeExerciseDose, type ExerciseDosePayload, sessionDoneBefore, undoPastDayLog, type PastDayLogToken, type SessionKindTodayPayload, planAsSaved } from '@/lib/pending-action-executor'
+  executeSessionRebuild, executeScheduleChange, executeStyleChange, executeGoalChange, executeSessionLength, executeRunningGoal, type RunningGoalPayload, executeConcurrentActivity, executeRestDay, undoRestDay, executeMissedSession, undoMissedSession, type MissedSessionPayload, undoWeekRangeChange, type ExerciseSwapPayload, type MealSwapPayload, type InjuryAdaptationPayload, type LastingInjuryPayload, type InjuryRecoveredPayload, type EquipmentAdaptationPayload, type VolumeChangePayload, type SessionShortenPayload, type SessionRebuildPayload, type ScheduleChangePayload, type StyleChangePayload, type GoalChangePayload, type SessionLengthPayload, type ConcurrentActivityPayload, type RestDayPayload, executeSessionMove, undoSessionMove, type SessionMovePayload, executeSwapForActivity, undoSwapForActivity, type SwapForActivityPayload, executeCircuitLog, undoCircuitLog, type CircuitLogPayload, executeCardioLog, undoCardioLog, type CardioLogPayload, executeCardioSession, emptyRestRow, type CardioSessionPayload, executeSessionKindToday, undoSessionKindTodayWrite, planExerciseDose, executeExerciseDose, type ExerciseDosePayload, sessionDoneBefore, undoPastDayLog, setPastSetEffort, type PastDayLogToken, type SessionKindTodayPayload, planAsSaved } from '@/lib/pending-action-executor'
 import { planSessionKindToday, sessionKindFrom, buildSessionKindTodayProposal, SESSION_KINDS } from '@/lib/session-kind'
 import { STYLE_OPTIONS, OFFERED_STYLE_OPTIONS, DURATION_OPTIONS, GOAL_OPTIONS } from '@/lib/onboarding-slots'
 import { getDurationBudgetSeconds } from '@/lib/session-duration'
@@ -4738,7 +4738,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
   }
 
   /** What propose_lift_effort writes: the set as logged, the answer, and the answer before (for Undo). */
-  type LiftEffortPayload = { input: SaveSetInput; rpe: number; oldRpe: number | null; past?: { completedAt: string; label: string } }
+  type LiftEffortPayload = { input: SaveSetInput; rpe: number; oldRpe: number | null; past?: { label: string } }
   /**
    * Builds propose_lift_effort's card (Builder D's route, wired 28 Nov 2026): "that bench felt easy" put on today's lift
    * as the Exercise screen's own Too easy / About right / Too hard does (SetGrid's sayEffort): its last working set, as
@@ -4747,8 +4747,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
   const buildLiftEffortProposal = async (rawArgs: Record<string, unknown>): Promise<{
     ok: true; scopeKey: string; preconditions: Record<string, unknown>; payload: LiftEffortPayload; diff: import('@/lib/pending-actions-store').ProposalDiff
   } | { ok: false; reason: string }> => {
-    // AN EARLIER DAY (handover item 8, 28 Nov 2026): that day's own sets, through the same planner; the answer goes on
-    // the set as it was logged, at its own time (a fresh time would make an old session read as the latest).
+    // AN EARLIER DAY (handover item 8, 28 Nov 2026): that day's own sets, through the same planner; only the answer is
+    // written on that set (setPastSetEffort), its time and numbers untouched.
     if (typeof rawArgs.date === 'string' && rawArgs.date.trim() && rawArgs.date.trim() !== activeSession.date) {
       const when = chatLogDay(rawArgs.date, true)
       if (when.kind === 'refused') return { ok: false, reason: when.say }
@@ -4783,7 +4783,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         ok: true,
         scopeKey: `${profile.id}:propose_lift_effort:${day.date}:${plan.lift}`,
         preconditions: { date: day.date, lift: plan.lift },
-        payload: { input, rpe: plan.rpe, oldRpe: set.rpe ?? null, past: { completedAt: `${day.date}T12:00:00`, label: day.label } },
+        payload: { input, rpe: plan.rpe, oldRpe: set.rpe ?? null, past: { label: day.label } },
         diff: { lead: ask(`put **${plan.lift}** on ${day.label} down as ${plan.row.after}`), rows: [plan.row], implications: [{ severity: 'info', text: note }], reversible: true },
       }
     }
@@ -4815,17 +4815,11 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     }
   }
 
-  /** A past day's effort answer, written on the set as logged at that day's own time (the historical writer). */
+  /** A past day's effort answer: only that set's effort column changes (the lead's MUST 3), never its time or numbers. */
   const writePastEffort = async (payload: LiftEffortPayload, rpe: number | null): Promise<boolean> => {
     if (!payload.past || !profile.id) return false
     const i = payload.input
-    try {
-      await writeHistoricalSession({
-        userId: profile.id, date: i.date, weekNumber: i.weekNumber ?? null, day: i.day ?? '',
-        sets: [{ exerciseId: i.exerciseId, exerciseName: i.exerciseName, setNumber: i.setNumber, weightKg: i.weightKg, repsCompleted: i.repsCompleted, rpe, unit: i.unit, isBodyweight: i.isBodyweight, isWarmup: false, addedLoadKg: i.addedLoadKg, completedAt: payload.past.completedAt }],
-      })
-      return true
-    } catch { return false }
+    return setPastSetEffort(profile.id, i.date, i.exerciseId, i.setNumber, rpe).catch(() => false)
   }
 
   /**
