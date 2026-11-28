@@ -33,6 +33,8 @@ final class TodayStore {
         double step = 2.5; // the implement's notch, from the phone (2.5 a bar or a stack, 2 a dumbbell)
         int nextReps = -1;   // the phone's next set, when this is the exercise it is on: the reps its Log set would save
         double nextKg = Double.NaN; // ...and the weight; NaN: the plan's
+        /** The set before was changed on the watch and the carry setting is off: this set opens on the plan's numbers. */
+        boolean planOnly;
     }
 
     /** The day's planned cardio session, run on the wrist (IntervalFlow) and logged under `activity`, the plan's name. */
@@ -84,10 +86,10 @@ final class TodayStore {
     static String nowId(Context c) { Session s = read(c); return s == null ? null : s.nowId; }
 
     /** The reps a set of this exercise is offered at: the phone's next set where it is on it, else the plan's first. */
-    static int plannedReps(Exercise x) { return x.nextReps > 0 ? x.nextReps : LiftFlow.plannedReps(x.reps); }
+    static int plannedReps(Exercise x) { return x.nextReps > 0 && !x.planOnly ? x.nextReps : LiftFlow.plannedReps(x.reps); }
 
     /** ...and the weight: the phone's next set's, else the plan's. */
-    static double plannedKg(Exercise x) { return x.kg >= 0 && !Double.isNaN(x.nextKg) ? x.nextKg : x.kg; }
+    static double plannedKg(Exercise x) { return x.kg >= 0 && !Double.isNaN(x.nextKg) && !x.planOnly ? x.nextKg : x.kg; }
 
     /** His estimated maximum for the zones, from the last thing the phone sent, whatever its date; 0 for none. */
     static int estimatedMax(Context c) {
@@ -156,6 +158,7 @@ final class TodayStore {
                 x.phoneDone = Math.max(0, e.optInt("done", 0));
                 x.kg = e.has("kg") && !e.isNull("kg") ? e.optDouble("kg", -1) : -1;
                 x.step = e.optDouble("step", 2.5);
+                x.planOnly = prefs(c).getBoolean(planKey(x.id), false);
                 if (x.id.equals(s.nowId)) {
                     x.nextReps = now.optInt("reps", -1);
                     if (now.has("kg") && !now.isNull("kg")) x.nextKg = now.optDouble("kg", Double.NaN);
@@ -226,4 +229,68 @@ final class TodayStore {
     private static String skipKey(Exercise x) { return "skip:" + today() + ":" + x.id; }
 
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
+
+    // ---------------------------------------------------------------- the redesign (28 Nov 2026): what the watch logged
+
+    /** Sets logged on this watch today for x (the phone may hold more, logged on the phone). */
+    static int watchDone(Context c, Exercise x) { return prefs(c).getInt(watchKey(x), 0); }
+
+    /**
+     * A set logged on the watch: kept for the "Set 1: 47.5 kg × 9" line and the summary's kilograms, and, with the carry
+     * setting off (LiftFlow.CARRY_CHANGED_SET_TO_NEXT_SET), a changed set's numbers go back to the plan for the next set.
+     */
+    static void recordSet(Context c, Exercise x, double kg, int reps, boolean changed) {
+        String vols = prefs(c).getString(volKey(x), "");
+        double v = x.kg >= 0 ? Math.max(0, kg) * Math.max(0, reps) : 0;
+        SharedPreferences.Editor e = prefs(c).edit()
+                .putString(volKey(x), vols.isEmpty() ? String.valueOf(v) : vols + "," + v)
+                .putString(lastKey(x), kg + "|" + reps);
+        if (!LiftFlow.carryChange()) {
+            e.remove("reps:" + today() + ":" + x.id).remove("kg:" + today() + ":" + x.id);
+            if (changed) e.putBoolean(planKey(x.id), true); else e.remove(planKey(x.id));
+        }
+        e.apply();
+        x.planOnly = !LiftFlow.carryChange() && changed;
+    }
+
+    /** An Undo: the last set's kilograms come off the summary again. */
+    static void unrecordSet(Context c, Exercise x) {
+        String vols = prefs(c).getString(volKey(x), "");
+        int cut = vols.lastIndexOf(',');
+        prefs(c).edit().putString(volKey(x), cut < 0 ? "" : vols.substring(0, cut)).remove(lastKey(x)).apply();
+    }
+
+    /** The last set logged on the watch for x today: {kg, reps}, or null. */
+    static double[] lastSet(Context c, Exercise x) {
+        String v = prefs(c).getString(lastKey(x), null);
+        if (v == null) return null;
+        try { String[] p = v.split("\\|"); return new double[] { Double.parseDouble(p[0]), Double.parseDouble(p[1]) }; }
+        catch (Exception e) { return null; }
+    }
+
+    /**
+     * Kilograms lifted today: the sets logged on the watch at what he did, and any the phone logged beyond them at the
+     * plan's numbers (the phone does not send its own back).
+     */
+    static double lifted(Context c, Session s) {
+        double total = 0;
+        if (s == null) return 0;
+        for (Exercise x : s.exercises) {
+            if (x.kg < 0) continue;
+            int mine = 0;
+            for (String v : prefs(c).getString(volKey(x), "").split(",")) {
+                if (v.isEmpty()) continue;
+                try { total += Double.parseDouble(v); mine++; } catch (Exception ignored) { /* our own number */ }
+            }
+            int rest = Math.max(0, done(c, x) - mine);
+            total += rest * x.kg * LiftFlow.plannedReps(x.reps);
+        }
+        return total;
+    }
+
+    private static String volKey(Exercise x) { return "vol:" + today() + ":" + x.id; }
+
+    private static String lastKey(Exercise x) { return "last:" + today() + ":" + x.id; }
+
+    private static String planKey(String id) { return "plan:" + today() + ":" + id; }
 }

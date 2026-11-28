@@ -164,6 +164,21 @@ public final class FlowCheck {
         out("iv.buzzSteady", bz3.toString().trim());
         out("duration.65s", LiftFlow.duration(65_000));
         out("duration.1h", LiftFlow.duration(3_723_000));
+        // The redesigned screens' words (28 Nov 2026).
+        TodayStore.Exercise squat = ex("s", "Barbell Squats", 3, "9", "47.5 kg", 105);
+        TodayStore.Exercise plank = ex("p", "Plank", 1, "30s", "BW", 60);
+        out("ui.title", String.join("|", LiftFlow.titleLines("Lower Body & Core")) + "/" + String.join("|", LiftFlow.titleLines("Barbell Squats")) + "/" + String.join("|", LiftFlow.titleLines("Plank")));
+        out("ui.sets", LiftFlow.setsLine(squat) + "/" + LiftFlow.setsLine(plank));
+        out("ui.session", LiftFlow.sessionLine(java.util.Arrays.asList(squat, plank)));
+        out("ui.of", LiftFlow.exerciseOf(java.util.Arrays.asList(squat, plank), plank) + "/" + LiftFlow.setOf(2, 3));
+        out("ui.previous", LiftFlow.previousLine(2, 52.5, 8, true, "9") + "/" + LiftFlow.previousLine(1, 52.5, 8, true, "9") + "/" + LiftFlow.previousLine(2, 0, 30, false, "30s"));
+        out("ui.rest", LiftFlow.restNext(squat, 2, true) + "/" + LiftFlow.restNext(plank, 1, false) + "/" + LiftFlow.LAST_REST_LINE);
+        StringBuilder z = new StringBuilder();
+        for (int i = 0; i <= 5; i++) z.append(LiftFlow.zoneLine(i)).append(';');
+        out("ui.zones", z.toString());
+        out("ui.summary", LiftFlow.summaryLine(18, 6) + "/" + LiftFlow.liftedLine(4860));
+        out("ui.carry", LiftFlow.CARRY_CHANGED_SET_TO_NEXT_SET);
+        out("ui.hold", LiftFlow.HOLD_TO_END_MS);
     }
 }
 `)
@@ -239,6 +254,18 @@ check('the buzzes: rest at each round\'s end, 3-2-1 before work after a rest of 
 check('...no countdown after a rest under 10s', is('iv.buzzShortRest', '30r 35w 65e'), got['iv.buzzShortRest'])
 check('...and a steady session buzzes once, at its end', is('iv.buzzSteady', '1200e'))
 check('times read as the app prints them (1:05, 1:02:03)', is('duration.65s', '1:05') && is('duration.1h', '1:02:03'))
+
+console.log('\n10. The redesigned screens\' words (28 Nov 2026)')
+check('a name is two lines, split before "&" or at the last space', is('ui.title', 'Lower Body|& Core/Barbell|Squats/|Plank'), got['ui.title'])
+check('"3 sets × 9 reps", and a hold in seconds', is('ui.sets', '3 sets × 9 reps/1 set × 30s'), got['ui.sets'])
+check('the start screen\'s length is about each set\'s work and rest', is('ui.session', '~9 min · 2 exercises'), got['ui.session'])
+check('"EXERCISE 2 OF 2" and "SET 2 OF 3"', is('ui.of', 'EXERCISE 2 OF 2/SET 2 OF 3'))
+check('the set before is shown from set 2 on, a hold in seconds and no weight', is('ui.previous', 'Set 1: 52.5 kg × 8//Set 1: × 30s'), got['ui.previous'])
+check('the rest says the next set, the next exercise, or that it was the last', is('ui.rest', 'Next: set 2 of 3/Next: Plank/That was your last set'), got['ui.rest'])
+check('the five zones are named his way, no "fat burn" or "aerobic", and none without a zone', is('ui.zones', ';Zone 1 · Very easy;Zone 2 · Easy;Zone 3 · Moderate;Zone 4 · Hard;Zone 5 · Max;'), got['ui.zones'])
+check('the summary says sets, exercises and kilograms', is('ui.summary', '18 sets · 6 exercises/4,860 kg lifted'), got['ui.summary'])
+check('each set opens on the plan\'s numbers until he decides otherwise (one named setting)', is('ui.carry', 'false'))
+check('ending cardio takes a 1.5 s hold', is('ui.hold', '1500'))
 
 console.log(`\n${ran} checks ran`)
 if (failures > 0) { console.error(`${failures} failure(s)`); process.exit(1) }
