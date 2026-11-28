@@ -131,7 +131,7 @@ console.log('\n2. Nothing that builds or edits a plan can reach one')
   // profile at the save, never a refusal), the card carries the screen's note, and the add finds one by its name.
   check('the coach\'s confirmed swap of one is MADE, never refused (the save is the test\'s own missing profile)', !exec.receipt.failed.some(f => f.op === 'propose_exercise_swap') && exec.receipt.failed.every(f => f.op === 'save'), exec.receipt)
   const { executeExerciseAdd } = await import('../src/lib/pending-action-executor')
-  const execAdd = await quiet(() => executeExerciseAdd(p, meso, { weekNumber: week.week_number, dayName: day.day, sayDay: day.day, exerciseName: 'Paused Bench Press', scope: 'today' } as never))
+  const execAdd = await quiet(() => executeExerciseAdd(p, meso, { weekNumber: week.week_number, dayName: day.day, sayDay: day.day, exerciseName: 'Paused Bench Press', scope: 'today' } as never, [], '2026-11-28'))
   check('the coach\'s confirmed add of one is MADE, never refused', !execAdd.receipt.failed.some(f => f.op === 'propose_exercise_add'), execAdd.receipt)
   const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
   const chat = strip(readFileSync(new URL('../src/components/ChatAssistant.tsx', import.meta.url), 'utf8'))

@@ -145,7 +145,7 @@ import { shortenOrFloor, SHORTEST_VERSION_MINUTES } from '@/lib/exercise-plan'
 import { resolveAdditionAnywhere, nearCopyNote } from '@/lib/exercise-add-candidates'
 import { ensureNearCopies } from '@/lib/near-copies-loader'
 import { swapPatternAdvice, swapHardStop, swapFitWarnings } from '@/lib/swap-advice'
-import { blockSwapEndsOn } from '@/lib/block-swap-until'
+import { blockSwapEndsOn, lastDayOfBlock } from '@/lib/block-swap-until'
 import { buildCoachLiftFeel } from '@/lib/lift-feel-context'
 import { buildCoachSetupAnswers } from '@/lib/setup-answers-context'
 import { buildCoachOwnWorkouts } from '@/lib/own-workouts-context'
@@ -3198,8 +3198,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
    */
   const editReachesUntil = (scope: SwapScope): string => {
     if (scope !== 'permanent') return addDays(activeSession.date, 6)
-    const next = blockSwapEndsOn(mesocycle, activeSession.liveWeek, planCreatedAt ?? profile.created_at)
-    return next ? addDays(next, -1) : addDays(activeSession.date, 7 * Math.max(1, mesocycle.length - activeSession.liveWeek + 1))
+    // THE BLOCK'S OWN LAST DAY, from the one function A's sheets ask (block-swap-until.ts), so card and screen agree.
+    return lastDayOfBlock(mesocycle, activeSession.liveWeek, planCreatedAt ?? profile.created_at)
   }
 
   const buildExerciseSwapProposal = async (rawArgs: Record<string, unknown>, userSaid = ''): Promise<{
@@ -3461,7 +3461,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     await ensureNearCopies()
     const byName = (() => { const r = resolveExerciseName(item, []); return r.resolution === 'resolved' ? getExerciseEntry(r.exerciseName) : undefined })()
     const exactCopy = byName?.log_only && byName.name.toLowerCase() === item.trim().toLowerCase() ? byName : undefined
-    const looked = exactCopy ? null : resolveAdditionAnywhere(item, poolProfile, exerciseExclusions)
+    const looked = exactCopy ? null : resolveAdditionAnywhere(item, poolProfile, exerciseExclusions, editReachesUntil('permanent'))
     const viaName = (e: NonNullable<typeof byName>) => ({ entry: e, warnings: [...(nearCopyNote(e) ? [nearCopyNote(e)!] : []), ...swapFitWarnings(e, poolProfile, exerciseExclusions)] })
     const found = looked ? looked : byName ? viaName(byName) : null
     if (!found) return { ok: false, reason: `I couldn't find ${item} in the exercise list. What's it called, or what does it work?` }

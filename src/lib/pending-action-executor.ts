@@ -282,9 +282,10 @@ export async function executeExerciseAdd(
   /** The bans, passed in rather than read off the profile — the same way the
    *  injury and equipment executors take theirs, because the live list is the
    *  one the chat surface holds, not a stale copy on the profile row. */
-  exclusions: string[] = [],
-  /** The last day the addition reaches, for the from-28-weeks rules (the coach passes it; absent, today's rules). */
-  latestDate?: string,
+  exclusions: string[],
+  /** The last day the addition reaches, for the from-28-weeks rules. REQUIRED (the lead's review, 28 Nov 2026): a
+   *  default of today let the rules be judged too early, and a far-future default fired them at 12 weeks. */
+  latestDate: string,
 ): Promise<SessionEditExecResult> {
   const preImage = mesocycle
   const fail = (error: string): SessionEditExecResult =>
@@ -302,15 +303,14 @@ export async function executeExerciseAdd(
   // its exact name (the card named it), and that name wins, as on the card.
   await (await import('./near-copies-loader')).ensureNearCopies()
   const byName = getExerciseEntry(payload.exerciseName)
-  const looked = byName?.log_only ? null : resolveAdditionAnywhere(payload.exerciseName, profile, exclusions)
+  const looked = byName?.log_only ? null : resolveAdditionAnywhere(payload.exerciseName, profile, exclusions, latestDate)
   const found = looked ?? (byName ? { entry: byName, warnings: [] } : null)
   if (!found) return fail(`I couldn't find ${payload.exerciseName} in the exercise list.`)
   if ('stop' in found) return fail(found.stop)
   const entry = found.entry
   // ONE HARD-STOP RULE (swap-advice.ts), at the last day the addition reaches.
   const { swapHardStop } = await import('./swap-advice')
-  const { getAppNow, getLocalDateString } = await import('./dev-clock')
-  const stop = swapHardStop(entry, profile, exclusions, latestDate ?? getLocalDateString(getAppNow(profile.id)))
+  const stop = swapHardStop(entry, profile, exclusions, latestDate)
   if (stop) return fail(stop.replace("so I won't swap it in", "so I won't put it in").replace('and I can swap it in', 'and I can add it'))
 
   const week = mesocycle.find(w => w.week_number === payload.weekNumber)

@@ -451,7 +451,7 @@ async function main() {
   // the file, on the import line. The resolver is now one exported function
   // that both the card and the confirm use, so the property can be asserted by
   // running it.
-  check('the card goes through the one resolver', /resolveAdditionAnywhere\(item, poolProfile, exerciseExclusions\)/.test(client))
+  check('the card goes through the one resolver', /resolveAdditionAnywhere\(item, poolProfile, exerciseExclusions, editReachesUntil\('permanent'\)\)/.test(client))
 
   // THE CONFIRM IS RUN, NOT READ. Grepping the executor for the resolver's
   // name survived a mutation that replaced the call with a raw catalogue
@@ -468,22 +468,22 @@ async function main() {
     weekNumber: limitedMeso[0].week_number, dayName: limitedDay.day, exerciseName: name, scope: 'today' as const,
   })
 
-  const invented = await executeExerciseAdd(noId, limitedMeso, addPayload('Turbo Encabulator Press'), [])
+  const invented = await executeExerciseAdd(noId, limitedMeso, addPayload('Turbo Encabulator Press'), [], '2026-11-28')
   check('confirming a movement the model invented is refused',
     opOf(invented) === 'propose_exercise_add' && /couldn't find/i.test(errOf(invented)), errOf(invented))
   check('...and nothing is written', invented.mesocycle === limitedMeso)
 
-  const blocked = await executeExerciseAdd(noId, limitedMeso, addPayload(injuryFiltered[0].name), [])
+  const blocked = await executeExerciseAdd(noId, limitedMeso, addPayload(injuryFiltered[0].name), [], '2026-11-28')
   check('confirming an injury-blocked movement is refused at the confirm, not only in the card',
     opOf(blocked) === 'propose_exercise_add', errOf(blocked))
   check('...in the hard stop\'s own words', /which your plan is protecting for your injuries, so I won't add it/.test(errOf(blocked)), errOf(blocked))
 
-  const allowed = await executeExerciseAdd(noId, limitedMeso, addPayload(limitedCands[0].exercise.name), [])
+  const allowed = await executeExerciseAdd(noId, limitedMeso, addPayload(limitedCands[0].exercise.name), [], '2026-11-28')
   check('a movement this profile CAN be prescribed gets past the resolution step',
     opOf(allowed) === 'save', { op: opOf(allowed), error: errOf(allowed) })
 
   const bannedAtConfirm = await executeExerciseAdd(
-    noId, limitedMeso, addPayload(limitedCands[0].exercise.name), [limitedCands[0].exercise.name])
+    noId, limitedMeso, addPayload(limitedCands[0].exercise.name), [limitedCands[0].exercise.name], '2026-11-28')
   check('...and a ban still stops it at confirm time',
     opOf(bannedAtConfirm) === 'propose_exercise_add', errOf(bannedAtConfirm))
   // ADVISE, THEN ALLOW (his ruling 28 Nov 2026): the coach adds ANY catalogue exercise, warned outside his kit, style
@@ -526,7 +526,7 @@ async function main() {
   const nearCopy = logOnlyExercises().find(e => !isContraindicatedFor(e, new Set()))
   const nc = nearCopy ? resolveAdditionAnywhere(nearCopy.name, healthy, []) : 'none'
   check('a near-copy stays log-only (his 3 Nov ruling): its own name is never added', !!nearCopy && (nc === null || !('entry' in (nc as object)) || (nc as { entry: { name: string } }).entry.name !== nearCopy.name), { near: nearCopy?.name, nc })
-  check('the confirm uses the same lookup', /resolveAdditionAnywhere\(payload\.exerciseName, profile, exclusions\)/.test(readFileSync('src/lib/pending-action-executor.ts', 'utf8')))
+  check('the confirm uses the same lookup', /resolveAdditionAnywhere\(payload\.exerciseName, profile, exclusions, latestDate\)/.test(readFileSync('src/lib/pending-action-executor.ts', 'utf8')) && /latestDate: string,\n\): Promise<SessionEditExecResult>/.test(readFileSync('src/lib/pending-action-executor.ts', 'utf8')))
   check('a movement the model invented resolves to nothing',
     resolveAdditionRequest('Turbo Encabulator Press', limited, []) === null)
   check('a real movement this profile is filtered out of resolves to nothing',
