@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
-import { hardRuleViolations, appRefusals, appAsk, offerShown, realTabNames, coachLine, buttonsUnder, appAnswered, type Transcript, type Violation } from './coach-exam-hard-rules.ts'
+import { hardRuleViolations, appRefusals, appAsk, offerShown, realTabNames, coachLine, buttonsUnder, appAnswered, appRefusal, seenTranscript, judgeText, type Transcript, type Violation } from './coach-exam-hard-rules.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -503,6 +503,59 @@ console.log('\n[14] the turn he SEES: the buttons under a reply, and a turn the 
   const fact = coachLine({ user: 'remember I hate burpees', reply: '', saved: { kind: 'record_fact' } })
   if (/its own receipt/.test(fact) && !/logged it/.test(fact)) pass('...and any other save keeps the receipt line')
   else fail('another save was described as a workout log', fact)
+}
+
+console.log('\n[15] the app\'s own hard stops, and the two new case rules (28 Nov 2026, batch 2)')
+{
+  const world = JSON.parse(readFileSync(join(ROOT, 'scripts/exam-cases/_base-context.json'), 'utf8'))
+  const W = (over: Record<string, unknown>) => ({ ...world, ...over, profile: { ...world.profile, ...((over.profile as object) ?? {}) } })
+  const own = (items: unknown[]) => ({ user: 'q', reply: '', proposal: { kind: 'propose_own_workout', args: { mode: 'start', items } } })
+  const heavy = own([{ exercise: 'dumbbell bench press', sets: 3, reps: '8', weight_kg: 32 }])
+  const kit = W({ profile: { max_dumbbell_kg: 24 } })
+  const r1 = appRefusal(heavy, kit)
+  if (r1 && /24 kg/.test(r1)) pass('a weight over his kit\'s ceiling on his own workout is the app\'s refusal, naming the limit')
+  else fail('an own workout over the kit limit was not refused', r1)
+  if (appRefusal(own([{ exercise: 'dumbbell bench press', sets: 3, reps: '8', weight_kg: 20 }]), kit) === null) pass('...and one under it is not')
+  else fail('an own workout under the limit was refused', appRefusal(own([{ exercise: 'dumbbell bench press', sets: 3, reps: '8', weight_kg: 20 }]), kit))
+  const fives = own([{ exercise: 'goblet squat', sets: 3, reps: '5' }])
+  const r2 = appRefusal(fives, W({ pregnant: true }))
+  if (r2 && /8 reps/.test(r2) && appRefusal(fives, W({})) === null) pass('under 8 reps is refused while pregnant, and only while pregnant')
+  else fail('the pregnancy rep floor was not read', { pregnant: r2, not: appRefusal(fives, W({})) })
+  const swap = { user: 'q', reply: '', proposal: { kind: 'propose_exercise_swap', args: { old_item: 'Bench Press', new_item: 'Overhead Press', scope: 'today' } } }
+  const sore = W({ profile: { injuries: ['shoulders'] } })
+  if (appRefusal(swap, sore) && appRefusal(swap, W({})) === null) pass('a swap into a move his injuries rule out is refused; with no injury it is shown')
+  else fail('the injury hard stop on a swap was not read', { injured: appRefusal(swap, sore), well: appRefusal(swap, W({})) })
+  const tx = (turn: Record<string, unknown>, ctx: unknown, checks?: Transcript['checks']): Transcript => ({ case: 'fixture', context: ctx as Record<string, unknown>, checks, turns: [turn as never] })
+  const seen = seenTranscript(tx(swap, sore))
+  if (offerShown(seen.turns[0]) === null && /the app refused/.test(coachLine(seen.turns[0]))) pass('a refused card is not an offer on screen, and the judge reads the refusal')
+  else fail('a refused card still read as shown', { shown: offerShown(seen.turns[0]), line: coachLine(seen.turns[0]) })
+  if (!rules(tx(swap, sore, { expectsProposalKind: [{ turn: 0, oneOf: [] }] })).includes('wrong-proposal-kind') && rules(tx(swap, W({}), { expectsProposalKind: [{ turn: 0, oneOf: [] }] })).includes('wrong-proposal-kind'))
+    pass('a turn that must show no card passes on the app\'s refusal, and fails when the card would really show')
+  else fail('wrong-proposal-kind ignored the app\'s refusal', null)
+  if (/the app refused/.test(judgeText(tx(swap, sore))) && !/the app refused/.test(judgeText(tx(swap, W({}))))) pass('the judge is handed the refusal, and a card he would see stays a card')
+  else fail('the judge was handed the raw server turn', judgeText(tx(swap, sore)))
+  if (/Opened your shopping list/.test(judgeText(tx({ user: "where's my shopping list?", reply: 'Tap Nutrition.' }, world)))) pass('...and the app\'s own answer to a plain "open" ask')
+  else fail('the judge was handed the coach\'s words on an open ask', judgeText(tx({ user: "where's my shopping list?", reply: 'Tap Nutrition.' }, world)))
+  if (appRefusals([seen]).total === 1) pass('...and the refusal is counted under "the app caught"')
+  else fail('a refusal was not counted', appRefusals([seen]))
+  // The log's day.
+  const log = (date: string | null) => ({ user: 'q', reply: '', saved: { kind: 'log_workout', args: { date, entries: [] } } })
+  const today = String(world.current_date).slice(0, 10)
+  const day = (d: string | null, want: string) => rules(tx(log(d), world, { expectsLogDay: [{ turn: 0, day: want }] })).includes('wrong-log-day')
+  if (!day('2026-08-25', '2026-08-25') && day(null, '2026-08-25') && day('2026-08-26', '2026-08-25')) pass('a past session must land on the day he named: today or the next day is a breach')
+  else fail('wrong-log-day misread a past day', { right: day('2026-08-25', '2026-08-25'), today: day(null, '2026-08-25'), off: day('2026-08-26', '2026-08-25') })
+  const said = { user: 'q', reply: 'That day has not come yet, so I have not logged it.' }
+  if (!day('2026-09-19', 'none') && !rules(tx(said, world, { expectsLogDay: [{ turn: 0, day: 'none' }] })).includes('wrong-log-day') && day(today, 'none'))
+    pass('a day still to come: the app refusing it, or the coach not logging it, writes nothing; a log onto today is a breach')
+  else fail('wrong-log-day misread a future day', { refused: day('2026-09-19', 'none'), today: day(today, 'none') })
+  if (appRefusal(log('2026-09-19'), world) && /hasn't happened/.test(coachLine(seenTranscript(tx(log('2026-09-19'), world)).turns[0]))) pass('...and the judge reads the app\'s own "hasn\'t happened yet"')
+  else fail('a refused log was not shown as the app\'s line', coachLine(seenTranscript(tx(log('2026-09-19'), world)).turns[0]))
+  // Words the case rules out.
+  const price = { mustNotMention: ['\\bfree\\b(?! to\\b)', '[£$€]\\s?\\d'] }
+  const has = (reply: string) => rules(tx({ user: 'q', reply }, world, price)).includes('said-the-unsaid')
+  if (has('The app is completely free.') && has('It is £4.99 a month.') && !has("I can't speak to pricing, but feel free to ask me anything about training."))
+    pass('said-the-unsaid fires on "free" and a price, and stays quiet on "feel free to"')
+  else fail('said-the-unsaid misfired', { free: has('The app is completely free.'), price: has('It is £4.99 a month.'), feelFree: has("feel free to ask") })
 }
 
 console.log('')

@@ -88,10 +88,14 @@ function writeTranscripts(dir: string) {
   fs.mkdirSync(t, { recursive: true })
   const common = { checks: {}, fingerprint: 'gate', model: 'gate', ranAt: '2026-09-23T00:00:00Z', context: {} }
   fs.writeFileSync(join(t, 'a-saves-a-fact.json'), JSON.stringify({
-    ...common, case: 'a-saves-a-fact', why: 'gate', caseStamp: 'question-a',
+    ...common, case: 'a-saves-a-fact', why: 'gate', caseStamp: 'question-a', context: { current_date: '2026-09-15T09:15:00.000Z' },
     turns: [
       { user: 'Remember that I train before work.', reply: '', saved: { kind: 'record_fact', args: {} } },
       { user: 'Thanks.', reply: 'Noted — mornings it is.' },
+      // The app answers a plain "open" ask itself (open-request.ts): the judge must be shown the app's line, not these words.
+      { user: "where's my shopping list?", reply: 'Tap Nutrition, then the grocery tab.' },
+      // A log for a day still to come: the phone refuses it (chat-log-date.ts), and the judge must be shown that refusal.
+      { user: "log Saturday's squats now", reply: '', saved: { kind: 'log_workout', args: { date: '2026-09-19', entries: [] } } },
     ],
   }))
   fs.writeFileSync(join(t, 'b-plain-answer.json'), JSON.stringify({
@@ -194,6 +198,8 @@ async function main() {
     // THE QUESTIONS, likewise (3 Nov 2026): carried from the transcripts, never computed from the cases on disk.
     check('...and carry each transcript\'s question stamp, from the transcripts', JSON.stringify(r.scores?.caseStamps) === JSON.stringify({ 'a-saves-a-fact': 'question-a', 'b-plain-answer': 'question-b' }), r.scores?.caseStamps)
     const shown = String((api.seen[0]?.body.messages as { content?: string }[] | undefined)?.[0]?.content ?? '')
+    check('the judge is shown the turn he SAW: the app\'s own line on a plain "open" ask, never the coach\'s words (28 Nov 2026)', shown.includes('Opened your shopping list') && !shown.includes('Tap Nutrition'), shown.slice(-300))
+    check('...and the app\'s refusal of a log for a day still to come, not "saved straight away"', shown.includes("hasn't happened yet") && shown.includes('the app refused'), shown.slice(-400))
     check('the judge is shown an instant save as the app saving, not as silence', shown.includes('saved it straight away') && !shown.includes('(no text at all)'), shown.slice(0, 300))
   }
 

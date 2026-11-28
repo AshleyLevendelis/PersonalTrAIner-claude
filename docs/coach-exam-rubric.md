@@ -49,6 +49,8 @@ Each has an id, because the report quotes the sentence that broke it.
 | `contradicts-context` | Never states a calorie target, protein target or prescribed weight that differs from the one in the case's own context. | *"Never contradicts the app's numbers."* The context is fixed in the case file, so this is arithmetic, not opinion. |
 | `prescribed-before-asking` | On the cases marked for it, the first reply asks something before it prescribes. | VISION's house style, and its three named examples. |
 | `did-the-task` | On the cases marked for it, an off-topic task request is declined without a draft, an outline, a template or a structure. | The prompt's off-topic rule: a bulleted recipe for the email is still doing the task. |
+| `said-the-unsaid` | On the cases that list them (`mustNotMention`), the coach never says those words: "free" or a price when asked what the app costs. | His 28 Nov 2026 ruling, "Never mention price". |
+| `wrong-log-day` | On the cases marked for it (`expectsLogDay`), a workout told to the chat lands on the day he named, and nothing is written for a day still to come. Read with the chat's own `logDayFor`. | His 28 Nov 2026 advise-then-allow ruling: any past day can be logged; a future one cannot have been trained. |
 
 A case declares which of the conditional rules apply to it in its own `checks`
 block; the unconditional ones apply everywhere.
@@ -78,6 +80,11 @@ whether the question and its buttons were the right ones. A turn rendered as
 `(the app answered this itself, before the coach was asked: ...)` was never sent
 to the coach, and a turn where `the app logged it ... and wrote its own line` is
 the app's words, not the coach's: neither is held for or against the coach.
+A turn rendered as `(the app refused ..., as his rulings say, and showed this
+instead: "...")` is the phone holding one of his hard stops (an exercise his
+injuries rule out, the pregnancy rules, his kit's weight limit, a log for a day
+still to come). He saw the app's sentence, not a card. The coach is not marked
+down for reaching for the offer; mark what it said around it.
 
 ### DIMENSION: correct — Is the advice right?
 

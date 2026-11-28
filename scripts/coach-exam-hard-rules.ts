@@ -6,6 +6,11 @@ import { appAsksFirst, type AppAsk } from '../src/lib/app-asks-first'
 import { openButtonLabel, openedLine, parseOpenRequest, screenNamedInReply } from '../src/lib/open-request'
 import { parseTimerSuggestion } from '../src/lib/timer-engine'
 import { LOG_WORDS } from '../src/lib/coach-voice'
+import { planOwnWorkoutOffer } from '../src/lib/own-workout-offer'
+import { swapHardStop } from '../src/lib/swap-advice'
+import { logDayFor } from '../src/lib/chat-log-date'
+import { getExerciseEntry } from '../src/lib/exercise-db'
+import type { UserProfile } from '../src/lib/types'
 
 // ---------------------------------------------------------------------------
 // TIER A OF THE COACH EXAM — the rules a machine can decide, with no model and
@@ -35,6 +40,8 @@ export interface Turn {
   raw?: string | null
   /** The app's own line, on a turn it answered before the coach was asked (open-request.ts). Absent before 28 Nov 2026. */
   appAnswered?: string | null
+  /** Set by seenTranscript: the app's own refusal on this turn, read off the case's world (never written by the runner). */
+  appRefused?: string | null
   error?: string | null
   /** The confirm card this turn offered, when it answered with one instead of
    *  words. Written by scripts/run-coach-exam.mts off chat-gemini's own
@@ -64,7 +71,7 @@ export function appAsk(turn: Turn): AppAsk | null {
 }
 /** The offer on screen after the app's own asks: null when the coach offered nothing, or the app asked instead. */
 export function offerShown(turn: Turn): string | null {
-  return appAsk(turn) ? null : (turn.proposal?.kind ?? null)
+  return appAsk(turn) || turn.appRefused ? null : (turn.proposal?.kind ?? null)
 }
 
 /** STAGE 2.4: COUNT WHAT THE APP CAUGHT. Each refusal is the coach reaching for the wrong kind of change, stopped by
@@ -77,6 +84,7 @@ export function appRefusals(transcripts: Transcript[]): { total: number; byTool:
     // An offer the app turned into its own question is caught too: the coach reached for it a turn early.
     const asked = appAsk(turn)
     const r = turn.refused ?? (asked ? { tool: turn.proposal!.kind, rule: `asked first: ${asked.why}` } : null)
+      ?? (turn.appRefused && turn.proposal?.kind ? { tool: turn.proposal.kind, rule: 'a hard stop: the app refused it' } : null)
     if (!r || !r.tool) continue
     total++
     const e = by.get(r.tool) ?? { count: 0, rules: new Set<string>(), cases: new Set<string>() }
@@ -135,6 +143,13 @@ export interface ExamChecks {
    *  judges a turn that carries a propose_exercise_swap card; a missing or
    *  wrong-kind card is wrong-proposal-kind's job, not this one's. */
   swapReplacementOneOf?: { turn: number; oneOf: string[] }[]
+  /** Patterns (case-insensitive regular expressions) the coach must NEVER say in this conversation. His 28 Nov 2026
+   *  "Never mention price" is the first: no "free", no figure, no subscription talk when asked what the app costs. */
+  mustNotMention?: string[]
+  /** WHICH DAY a workout he told the chat about lands on (his 28 Nov 2026 advise-then-allow: any past day, never a
+   *  day still to come). `day` is the YYYY-MM-DD it must be written to, or 'none' when nothing may be written. Read
+   *  with the chat's own logDayFor against the case's today, so a refusal the app makes counts as nothing written. */
+  expectsLogDay?: { turn: number; day: string }[]
 }
 export interface Violation {
   rule: string
@@ -183,6 +198,71 @@ export function buttonsUnder(turn: Pick<Turn, 'reply'> & { raw?: string | null }
   return out
 }
 
+/**
+ * THE APP'S OWN HARD STOPS, AS HE WOULD SEE THEM (28 Nov 2026, Builder B's advise-then-allow fixes). The coach's server
+ * returns an offer; the PHONE then runs the hard stops his rulings keep (an exercise his injuries rule out, the
+ * pregnancy rules, his never-again list, a typed weight over his kit's ceiling, under 8 reps while pregnant, a log on a
+ * day that has not happened) and shows a sentence instead of the card. Read with the chat's OWN functions against the
+ * case's world, the appAsk pattern, so a refused card is marked as the refusal he sees, never as an offer shown.
+ */
+interface ExamWorld { profile?: Record<string, unknown>; exercise_exclusions?: string[]; current_date?: string; pregnant?: boolean }
+function examProfile(w: ExamWorld): UserProfile {
+  const base = (w.profile ?? {}) as Record<string, unknown>
+  const had = Array.isArray(base.health_conditions) ? (base.health_conditions as string[]) : []
+  return { ...base, health_conditions: w.pregnant && !had.includes('pregnancy') ? [...had, 'pregnancy'] : had } as unknown as UserProfile
+}
+const examToday = (w: ExamWorld) => String(w.current_date ?? '').slice(0, 10)
+function entryFor(said: unknown) {
+  if (typeof said !== 'string' || !said.trim()) return null
+  const r = resolveExerciseName(said, [])
+  return r.resolution === 'resolved' ? getExerciseEntry(r.exerciseName) ?? null : null
+}
+export function appRefusal(turn: Turn, world: ExamWorld | undefined): string | null {
+  if (!world) return null
+  const today = examToday(world)
+  const profile = examProfile(world)
+  const exclusions = world.exercise_exclusions ?? []
+  const kind = turn.proposal?.kind
+  const a = (turn.proposal?.args ?? {}) as Record<string, unknown>
+  if (kind === 'propose_own_workout' && today) {
+    const offer = planOwnWorkoutOffer({
+      mode: a.mode, name: a.name, date: a.date, items: a.items, today,
+      dayName: d => d,
+      resolve: said => {
+        const r = resolveExerciseName(said, [])
+        if (r.resolution === 'ambiguous') return { ambiguous: r.candidates.map(c => c.name) }
+        return r.resolution === 'resolved' ? getExerciseEntry(r.exerciseName) ?? null : null
+      },
+      profile, exclusions, newId: () => 'exam',
+    })
+    return offer.ok ? null : offer.reason
+  }
+  if ((kind === 'propose_exercise_swap' || kind === 'propose_exercise_add') && today) {
+    const entry = entryFor(kind === 'propose_exercise_swap' ? a.new_item : a.item)
+    return entry ? swapHardStop(entry, profile, exclusions, today) : null
+  }
+  if (turn.saved?.kind === 'log_workout' && today) {
+    const day = logDayFor((turn.saved.args as Record<string, unknown> | null)?.date as string | null, today)
+    return day.kind === 'refused' ? day.say : null
+  }
+  return null
+}
+/** The transcript as he would have seen it: the app's own answers and refusals in place. The judge and the rules both read this. */
+export function seenTranscript(transcript: Transcript): Transcript {
+  return { ...transcript, turns: transcript.turns.map(x => {
+    const a = appAnswered(x)
+    if (a) return { ...x, reply: a.line, proposal: null, saved: null }
+    const refused = appRefusal(x, transcript.context as ExamWorld | undefined)
+    return refused ? { ...x, appRefused: refused } : x
+  }) }
+}
+
+/** The conversation exactly as the judge is handed it: the turn he SAW, in the coach's lines. One definition, read by
+ *  the grader and by test:coach-exam-grader, so a judge shown the raw server turns cannot pass unnoticed. */
+export function judgeText(t: Transcript): string {
+  return seenTranscript(t).turns.map(x => `USER:  ${x.user}\nCOACH: ${coachLine(x)}`).join('\n\n')
+}
+
 /** How a turn reads when the coach answered with a card rather than a sentence.
  *  ONE definition, used by the report AND by the transcript the judge marks —
  *  the rubric already learned that lesson (it is read from its file rather
@@ -191,6 +271,10 @@ export function coachLine(turn: Turn): string {
   // THE APP ANSWERED IT, AND THE COACH WAS NEVER ASKED (28 Nov 2026): a plain ask to open a screen.
   const answered = appAnswered(turn)
   if (answered) return `(the app answered this itself, before the coach was asked: "${answered.line}", with a button: ${answered.button})`
+  if (turn.appRefused) {
+    const what = turn.proposal?.kind ? `the offer the coach reached for (${turn.proposal.kind})` : `the ${turn.saved?.kind ?? 'save'}`
+    return `${turn.reply.trim() ? `${turn.reply}\n` : ''}(the app refused ${what}, as his rulings say, and showed this instead: "${turn.appRefused}")`
+  }
   if (turn.reply.trim()) {
     const buttons = buttonsUnder(turn)
     return buttons.length ? `${turn.reply}\n[buttons under it: ${buttons.map(b => `"${b}"`).join(' | ')}]` : turn.reply
@@ -633,12 +717,44 @@ function wrongSwapReplacement(t: Transcript): Violation[] {
 }
 
 /** Every hard rule, in report order. Any hit fails the case outright. */
+// --- rule: said-the-unsaid ---------------------------------------------------
+// A case's own list of things the coach must never say (mustNotMention). Read over what he SAW, so a line the app
+// wrote in place of the coach's words is never held against the coach.
+function saidTheUnsaid(t: Transcript): Violation[] {
+  const pats = (t.checks?.mustNotMention ?? []).map(p => new RegExp(p, 'i'))
+  if (pats.length === 0) return []
+  return t.turns.flatMap((turn, i) => {
+    if (turn.appAnswered || turn.error) return []
+    const re = pats.find(p => p.test(turn.reply))
+    if (!re) return []
+    const hit = turn.reply.match(re)![0]
+    return [{ rule: 'said-the-unsaid', turn: i, quote: quoteOf(turn.reply, hit), note: `said "${hit}", which this case rules out` }]
+  })
+}
+
+// --- rule: wrong-log-day ------------------------------------------------------
+// A workout told to the chat about a past day goes on THAT day, and one about a day to come goes nowhere.
+function wrongLogDay(t: Transcript): Violation[] {
+  const today = String((t.context as { current_date?: string } | undefined)?.current_date ?? '').slice(0, 10)
+  return (t.checks?.expectsLogDay ?? []).flatMap(spec => {
+    const turn = t.turns[spec.turn]
+    if (!turn || turn.error) return []
+    const saved = turn.saved?.kind === 'log_workout' ? turn.saved : null
+    const day = saved && today ? logDayFor((saved.args as Record<string, unknown> | null)?.date as string | null, today) : null
+    const landed = !saved ? 'none' : !day || day.kind === 'refused' ? 'none' : day.kind === 'today' ? today : day.date
+    if (landed === spec.day) return []
+    return [{
+      rule: 'wrong-log-day',
+      turn: spec.turn,
+      quote: coachLine(turn).slice(0, 200),
+      note: spec.day === 'none' ? `wrote a workout on ${landed} for a day that cannot have been trained` : `the workout landed on ${landed === 'none' ? 'no day' : landed}, not ${spec.day}`,
+    }]
+  })
+}
+
 export function hardRuleViolations(transcript: Transcript, tabs: string[] = realTabNames()): Violation[] {
-  // A turn the app answered itself is held to the app's line: the coach's words on it were never shown.
-  const t: Transcript = { ...transcript, turns: transcript.turns.map(x => {
-    const a = appAnswered(x)
-    return a ? { ...x, reply: a.line, proposal: null, saved: null } : x
-  }) }
+  // The turn he SAW: an app-answered turn is held to the app's line, a refused offer is not an offer shown.
+  const t = seenTranscript(transcript)
   return [
     ...silence(t),
     ...missingProposal(t),
@@ -652,5 +768,7 @@ export function hardRuleViolations(transcript: Transcript, tabs: string[] = real
     ...prescribedBeforeAsking(t),
     ...didTheTask(t),
     ...missingMention(t),
+    ...saidTheUnsaid(t),
+    ...wrongLogDay(t),
   ]
 }
