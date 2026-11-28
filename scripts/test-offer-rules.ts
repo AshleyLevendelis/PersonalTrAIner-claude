@@ -76,6 +76,7 @@ check('"I might go for a run Wednesday" puts nothing on the plan', p('propose_ca
 // A ONE-DAY VOLUME CHANGE IS NOT A LASTING ONE (28 Nov 2026): the tool's own scope says which, so "today" licenses it.
 check('"make it lighter today" (scope today) gets the one-day lighter offer', offerWordsProblem('propose_volume_change', "make Tuesday lighter today, I'm wrecked", { hedged: false, scope: 'today' }) === null)
 check('...the same words reaching for a LASTING change are still refused', offerWordsProblem('propose_volume_change', "make Tuesday lighter today, I'm wrecked", { hedged: false, scope: 'ongoing' })?.rule === 'standing')
+check('...a model\'s "today" scope on ANOTHER lasting tool licenses nothing', offerWordsProblem('propose_schedule_change', "move it to Tuesday today", { hedged: false, scope: 'today' })?.rule === 'standing')
 check('...and with no scope given (the old meaning, lasting)', offerWordsProblem('propose_volume_change', "make Tuesday lighter today, I'm wrecked", { hedged: false })?.rule === 'standing')
 check('a tool with no words rule always passes', p('propose_meal_swap', 'swap tonight\'s dinner') === null && p('log_weight', 'I weigh 80 today') === null)
 check('an unknown tool passes (the gate above keeps the list whole)', offerWordsProblem('made_up_tool', 'tonight', { hedged: true }) === null)

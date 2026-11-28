@@ -199,7 +199,10 @@ export function offerWordsProblem(tool: string, message: string | null | undefin
   const rule = OFFER_RULES[tool] ?? OFFER_RULES[CARD_KIND_TOOL[tool] ?? '']
   if (!rule || !('words' in rule)) return null
   for (const w of rule.words) {
-    if (w === 'standing' && opts.scope !== 'today' && isOneOffMention(message)) {
+    // ONLY THE VOLUME CHANGE has a one-day scope this skip is for (the lead's review SHOULD 6): another tool's raw scope
+    // is the model's word, not a licence.
+    const oneDayVolume = tool === 'propose_volume_change' && opts.scope === 'today'
+    if (w === 'standing' && !oneDayVolume && isOneOffMention(message)) {
       return { rule: w, why: 'they told you about ONE occasion, not something every week, so nothing about their plan changes',
         say: "I've left your plan as it is. If it's every week, tell me which days and I'll build your week around it." }
     }

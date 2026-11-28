@@ -17,6 +17,7 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
       const json = b => new Response(JSON.stringify(b), { status: 200, headers: { 'Content-Type': 'application/json' } })
       const ex = window.__firstLoadedLift
       if (/8 sets/i.test(said)) return json({ reply: '', proposal: { kind: 'propose_exercise_dose', rawArgs: { exercise: ex, sets: 8, origin_verbatim_quote: said } } })
+      if (/harder/i.test(said)) return json({ reply: '', proposal: { kind: 'propose_exercise_dose', rawArgs: { exercise: ex, sets: 6, origin_verbatim_quote: said } } })
       if (/900/.test(said)) return json({ reply: '', proposal: { kind: 'propose_exercise_dose', rawArgs: { exercise: ex, weight_kg: 900, scope: 'today', origin_verbatim_quote: said } } })
       return json({ reply: 'Sure.' })
     }
@@ -60,4 +61,9 @@ const reply2 = t2.slice(t2.lastIndexOf('900 kg today') + 12)
 check('2b. no card is built', (await cards()) === n, await cards())
 check('2c. the reply says why, naming the limit', /\d+\s?kg/.test(reply2) && reply2.trim().length > 30, reply2.slice(0, 300))
 await shoot('chat-exercise-dose-refused')
+console.log('\n3. A number he never said: asked, never written\n')
+const n3 = await cards()
+check('3a. he asks for it harder, no number', await say(`make ${ex} a bit harder`))
+const asked = await until(body, t => /What numbers do you want for/.test(t), 60)
+check('3b. the app asks for his numbers, no card', /What numbers do you want for/.test(asked) && (await cards()) === n3, asked.slice(-200))
 await finish()

@@ -3382,7 +3382,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
    * function wrote, its notes are the function's advice, and a refusal (a hard stop) is said in words, never a card.
    * Judged at the farther scope the card offers (the whole block), as a swap is; confirm re-runs at the one tapped.
    */
-  const buildExerciseDoseProposal = async (rawArgs: Record<string, unknown>): Promise<{
+  const buildExerciseDoseProposal = async (rawArgs: Record<string, unknown>, userSaid = ''): Promise<{
     ok: true
     scopeKey: string
     preconditions: Record<string, unknown>
@@ -3409,11 +3409,25 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     const kgArg = Number(rawArgs.weight_kg)
     const kg = Number.isFinite(kgArg) && kgArg > 0 ? kgArg : undefined
     if (sets == null && !reps && kg == null) return { ok: false, reason: `What would you like for ${ex.name}: more or fewer sets, different reps, or another weight?` }
-    const scope: SwapScope = rawArgs.scope === 'today' ? 'today' : 'permanent'
+    // ONLY NUMBERS HE SAID (the lead's review SHOULD 5; the evidence rule in code, not only the prompt): a number the
+    // coach sends that his message does not hold is asked about, never written.
+    const saidNumber = (n: number) => {
+      const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty']
+      const said = userSaid.toLowerCase()
+      return new RegExp(`(^|[^\\d.])${String(n).replace('.', '\\.')}(?![\\d])`).test(said) || (Number.isInteger(n) && n <= 20 && new RegExp(`\\b${words[n]}\\b`).test(said))
+    }
+    const unsaid = [...(sets != null ? [sets] : []), ...(reps ? [reps.low, reps.high] : []), ...(kg != null ? [kg] : [])].filter(n => !saidNumber(n))
+    if (unsaid.length > 0) return { ok: false, reason: `What numbers do you want for ${ex.name}? Tell me the sets, reps or weight and I'll set exactly those.` }
+    // NO SCOPE SAID: Just today, as a swap (SHOULD 8); the card still offers the whole block.
+    const scope: SwapScope = rawArgs.scope === 'permanent' ? 'permanent' : 'today'
     const payload: ExerciseDosePayload = { weekNumber: activeSession.liveWeek, dayName: day.day, sayDay: on.sayDay, exIndex: target.exIndex, exerciseName: ex.name, sets, reps, kg, fromKg: ex.suggested_load_kg ?? undefined, scope }
-    // THE CARD IS JUDGED AT THE BLOCK (the farther scope it offers): a hard stop that binds any week it could reach.
-    const trial = await planExerciseDose(mesocycle, poolProfile, { ...payload, scope: 'permanent' }, editReachesUntil('permanent'))
+    // JUDGED AT EACH SCOPE IT OFFERS (SHOULD 7): Just today must pass its own stops; a stop that binds only later in the
+    // block (from 28 weeks pregnant, say) takes Whole block off the card, with the reason, instead of refusing today.
+    const trial = await planExerciseDose(mesocycle, poolProfile, { ...payload, scope: 'today' }, editReachesUntil('today'))
     if (!trial.ok) return { ok: false, reason: on.say(trial.refusal) }
+    const blockTrial = await planExerciseDose(mesocycle, poolProfile, { ...payload, scope: 'permanent' }, editReachesUntil('permanent'))
+    const blockNote = blockTrial.ok ? null : `Whole block isn't offered: ${on.say(blockTrial.refusal)}`
+    if (blockNote) payload.scope = 'today'
     const after = trial.mesocycle.find(w => w.week_number === activeSession.liveWeek)?.days.find(d => d.day === day.day)?.exercises[target.exIndex]
     const rows: { field: string; before: string; after: string }[] = []
     // EACH NUMBER WITH ITS UNIT (a bare "3 → 8" reads as anything; the decline then says "Keep 3 sets").
@@ -3432,10 +3446,11 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         // THE COST FIRST (advise, then allow): the screen's own sentences, then what the scope means.
         implications: [
           ...trial.advice.map(text => ({ severity: 'warn' as const, text: on.say(text) })),
-          { severity: 'info' as const, text: `Just today changes ${on.sayDay}'s session only; whole block moves every later week of this block by the same step, so a lighter week stays lighter.` },
+          ...(blockNote ? [{ severity: 'warn' as const, text: blockNote }] : []),
+          { severity: 'info' as const, text: blockNote ? `Just today changes ${on.sayDay}'s session only.` : `Just today changes ${on.sayDay}'s session only; whole block moves every later week of this block by the same step, so a lighter week stays lighter.` },
         ],
         reversible: true,
-        editable: [{ field: 'scope', options: ['today', 'permanent'] }],
+        editable: [{ field: 'scope', options: blockNote ? ['today'] : ['today', 'permanent'] }],
       },
     }
   }
@@ -7568,7 +7583,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         if (weighIn) built = { scopeKey: weighIn.scopeKey, preconditions: weighIn.preconditions, payload: weighIn.payload as unknown as Record<string, unknown>, diff: weighIn.diff }
         else refusal = "That weight doesn't look right — could you give it to me in kilograms (e.g. 86.4)?"
       } else if (result.proposal.kind === 'propose_exercise_dose') {
-        const dose = await buildExerciseDoseProposal(result.proposal.rawArgs ?? {})
+        const dose = await buildExerciseDoseProposal(result.proposal.rawArgs ?? {}, userSaid)
         if (dose.ok) built = { scopeKey: dose.scopeKey, preconditions: dose.preconditions, payload: dose.payload as unknown as Record<string, unknown>, preImage: dose.preImage, diff: dose.diff }
         else refusal = dose.reason
       } else if (result.proposal.kind === 'propose_lift_effort') {
