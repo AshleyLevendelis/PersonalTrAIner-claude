@@ -26,6 +26,9 @@ export interface RemoveTarget {
   exerciseName: string
   /** The week being edited — the browsed week in the program view, else the live one. */
   weekNumber?: number
+  /** A PAST day (the review, 28 Nov 2026): "Whole block" from it would reach weeks before and including this one, so
+   * only that day is offered. */
+  noBlock?: boolean
 }
 
 export function RemoveExerciseSheet({
@@ -158,9 +161,9 @@ export function RemoveExerciseSheet({
             {/* THE QUESTION USES THE BUTTONS' WORDS (M26). It asked "just this
                 week" over a button reading "Today only"; the buttons are the
                 swap dialog's, to the letter, so the question follows them. */}
-            <p className="text-sm" data-testid="remove-scope-question">Just today, or the rest of the block?</p>
+            <p className="text-sm" data-testid="remove-scope-question">{target?.noBlock ? 'That day only.' : 'Just today, or the rest of the block?'}</p>
             <Button className="w-full" disabled={busy} onClick={() => drop('today')} data-scope="today">Just today</Button>
-            <Button variant="outline" className="w-full" disabled={busy} onClick={() => drop('permanent')} data-scope="permanent">Whole block</Button>
+            {!target?.noBlock && <Button variant="outline" className="w-full" disabled={busy} onClick={() => drop('permanent')} data-scope="permanent">Whole block</Button>}
             {blockImpact?.cost && <p className="text-xs text-[color:var(--role-warn-text)]" data-testid="remove-block-cost">For the block: {blockImpact.cost}</p>}
             <Button variant="ghost" size="sm" disabled={busy} onClick={() => { setError(null); setChoosing(false) }} data-testid="remove-scope-back">Back</Button>
           </div>

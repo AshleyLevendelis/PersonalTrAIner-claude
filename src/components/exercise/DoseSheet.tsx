@@ -14,6 +14,11 @@ export interface DoseTarget {
   exercise: Exercise
   /** The weight the card shows now (the log's number on today's card, else the plan's); null for body weight. */
   shownKg: number | null
+  /** The day's main lift, so more sets than it gets is said. */
+  mainLift?: Exercise | null
+  /** A PAST day (the review, 28 Nov 2026): "Whole block" from it would reach weeks before and including this one, so
+   * only that day is offered. */
+  noBlock?: boolean
 }
 
 const KG_STEP = 2.5
@@ -56,7 +61,7 @@ export function DoseSheet({ target, profile, onClose, onSave }: {
   const doseChanged = !!ex && (sets !== ex.sets || (!!reps && !!was && (reps.low !== was.low || reps.high !== was.high)))
   const kgChanged = kg != null && kg !== (target?.shownKg ?? null)
   const changed = doseChanged || kgChanged
-  const advice = ex && profile ? [...(doseChanged ? doseAdvice(ex, sets, reps, profile) : []), ...(kgChanged && kg != null ? weightAdvice(ex, kg) : [])] : []
+  const advice = ex && profile ? [...(doseChanged ? doseAdvice(ex, sets, reps, profile, target?.mainLift) : []), ...(kgChanged && kg != null ? weightAdvice(ex, kg) : [])] : []
   const save = async (scope: SwapScope) => {
     setBusy(true); setError(null)
     const refusal = await onSave(sets, reps, kgChanged ? kg : null, scope)
@@ -88,7 +93,7 @@ export function DoseSheet({ target, profile, onClose, onSave }: {
           {error && <p className="text-xs text-destructive" role="alert" data-testid="dose-error">{error}</p>}
           <div className="grid grid-cols-2 gap-2 pt-1">
             <Button disabled={!changed || busy} onClick={() => save('today')} data-scope="today">Just today</Button>
-            <Button variant="outline" disabled={!changed || busy} onClick={() => save('permanent')} data-scope="permanent">Whole block</Button>
+            {!target?.noBlock && <Button variant="outline" disabled={!changed || busy} onClick={() => save('permanent')} data-scope="permanent">Whole block</Button>}
           </div>
         </div>
       </DialogContent>

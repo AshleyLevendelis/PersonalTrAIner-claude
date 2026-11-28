@@ -14,14 +14,14 @@
 // asked for; the cost is said instead (`advice`).
 // ---------------------------------------------------------------------------
 
-import { getRoleSetCeiling, getRoleSetFloor } from './exercise-plan'
+import { getRoleSetCeiling, getRoleSetFloor, reconcilePerSetLoads } from './exercise-plan'
 import { getExerciseEntry, getVolumeRole } from './exercise-db'
 import { isMovementPrepRow } from './session-duration'
 import { isPregnant, lateInPregnancy } from './health-conditions'
 import { PREGNANCY_REP_FLOOR } from './pregnancy-rules'
 import { categorize, effectiveLoadingCeilingKg, formatLoad, labelModeForEntry, prescribeLoad } from './load-prescription'
 import type { SwapScope } from './mesocycle-edit'
-import type { Exercise, MesocycleWeek, UserProfile } from './types'
+import type { Exercise, MesocycleWeek, UserProfile, WorkoutDay } from './types'
 
 export interface RepRange { low: number; high: number }
 
@@ -68,6 +68,20 @@ function sameMovement(slot: Exercise, target: Exercise): boolean {
   return !!a && a === b
 }
 
+/**
+ * WHERE THE SAME LIFT SITS IN A LATER WEEK (the review, 28 Nov 2026): at the same place, or, when that week was
+ * reordered or had something added, wherever that movement is on the day. -1 when the day does not hold it.
+ */
+function slotIndexIn(exercises: readonly Exercise[], exIndex: number, target: Exercise): number {
+  // The NAME first, where it was and then anywhere on the day; only then a variant of it (the block's own rotation),
+  // so a neighbour of the same movement group is never taken for it.
+  if (exercises[exIndex]?.name === target.name) return exIndex
+  const byName = exercises.findIndex(e => e.name === target.name)
+  if (byName >= 0) return byName
+  if (exercises[exIndex] && sameMovement(exercises[exIndex], target)) return exIndex
+  return exercises.findIndex(e => sameMovement(e, target))
+}
+
 function weeksReached(mesocycle: MesocycleWeek[], weekNumber: number, scope: SwapScope): Set<number> {
   if (scope === 'today') return new Set([weekNumber])
   const current = mesocycle.find(w => w.week_number === weekNumber)
@@ -86,7 +100,7 @@ function canBeMadeHeavier(ex: Exercise): boolean {
  * The advice for new numbers on one exercise (CSCS, mine; basis in BACKLOG). Each line says what the change does to
  * the training effect and the better option; none refuses.
  */
-export function doseAdvice(ex: Exercise, sets: number, reps: RepRange | null, profile: UserProfile): string[] {
+export function doseAdvice(ex: Exercise, sets: number, reps: RepRange | null, profile: UserProfile, mainLift?: Exercise | null): string[] {
   const out: string[] = []
   const entry = getExerciseEntry(ex.name)
   const role = entry ? getVolumeRole(entry) : null
@@ -97,6 +111,9 @@ export function doseAdvice(ex: Exercise, sets: number, reps: RepRange | null, pr
     const ceiling = getRoleSetCeiling(role, isLong)
     if (sets > ceiling) out.push(`${sets} sets is more than the ${ceiling} your plan gives ${ex.name}. Past that, the extra sets add tiredness faster than they add results, and the rest of the session pays for it.`)
     if (sets < floor) out.push(`${sets} set${sets === 1 ? '' : 's'} is under the ${floor} your plan keeps for ${ex.name}, so it will do less for you. It still counts.`)
+    // MORE SETS THAN THE DAY'S MAIN LIFT (the review, 28 Nov 2026; the 26 Nov rule "no accessory holds more sets than
+    // its day's main lift", said instead of enforced, because he asked for it).
+    if (!main && mainLift && mainLift.name !== ex.name && sets > mainLift.sets) out.push(`That's more sets than ${mainLift.name} gets (${mainLift.sets}), the day's main lift. Extra work on ${ex.name} uses energy the main lift needs; the main lift is where the day's progress comes from.`)
   }
   if (reps) {
     if (reps.high > 20 && canBeMadeHeavier(ex)) out.push(`Past 20 reps this trains stamina more than strength or size. A heavier weight for fewer reps keeps what it's in your plan for.`)
@@ -126,13 +143,15 @@ export function changeExerciseDose(p: DoseChangeParams): DoseChangeResult {
   if (reps && !was) return { mesocycle, changed: false, refusal: `${target.name} is done for ${target.reps}, not a number of reps, so only its sets can change.`, advice: [] }
   if (!Number.isInteger(sets) || sets < 1 || sets > MAX_SETS) return { mesocycle, changed: false, refusal: `Sets go from 1 to ${MAX_SETS}. To skip it today, take it out of the session instead.`, advice: [] }
   if (reps && (reps.low < 1 || reps.high > MAX_REPS || reps.low > reps.high)) return { mesocycle, changed: false, refusal: `Reps go from 1 to ${MAX_REPS}, the lower number first.`, advice: [] }
-  // HIS HARD STOP (his ruling 28 Nov 2026, the four hard stops): while pregnant every set stays at 8 reps or more.
-  if (reps && isPregnant(profile) && reps.low < PREGNANCY_REP_FLOOR) {
-    return { mesocycle, changed: false, refusal: `While you're pregnant your plan keeps every set at ${PREGNANCY_REP_FLOOR} reps or more, so ${writeRepRange(reps)} can't be saved.`, advice: [] }
-  }
   const setStep = sets - target.sets
   const lowStep = reps && was ? reps.low - was.low : 0
   const highStep = reps && was ? reps.high - was.high : 0
+  // HIS HARD STOP (his ruling 28 Nov 2026, the four hard stops): while pregnant every WORKING set stays at 8 reps or
+  // more. Asked only of reps he moved: a warm-up drill's 5 is generation's own (its floor covers working sets), and
+  // adding a set to it must not be refused over a number he never touched (the review, 28 Nov 2026).
+  if (reps && (lowStep !== 0 || highStep !== 0) && !isMovementPrepRow(target) && isPregnant(profile) && reps.low < PREGNANCY_REP_FLOOR) {
+    return { mesocycle, changed: false, refusal: `While you're pregnant your plan keeps every set at ${PREGNANCY_REP_FLOOR} reps or more, so ${writeRepRange(reps)} can't be saved.`, advice: [] }
+  }
   if (setStep === 0 && lowStep === 0 && highStep === 0) return { mesocycle, changed: false, refusal: 'Those are the numbers it already has.', advice: [] }
 
   const reach = weeksReached(mesocycle, weekNumber, scope)
@@ -140,8 +159,9 @@ export function changeExerciseDose(p: DoseChangeParams): DoseChangeResult {
   const next = mesocycle.map(w => {
     if (!reach.has(w.week_number)) return w
     const d = w.days.find(x => x.day === dayName)
-    const slot = d?.exercises[exIndex]
-    if (!d || !slot || !sameMovement(slot, target)) return w
+    const at = d ? slotIndexIn(d.exercises, exIndex, target) : -1
+    const slot = d?.exercises[at]
+    if (!d || !slot) return w
     const slotReps = readRepRange(slot.reps)
     // THIS WEEK takes his numbers exactly; a later week moves by the same step from its own.
     const isThis = w.week_number === weekNumber
@@ -150,14 +170,19 @@ export function changeExerciseDose(p: DoseChangeParams): DoseChangeResult {
     if (reps && slotReps) {
       const low = isThis ? reps.low : Math.max(1, slotReps.low + lowStep)
       const high = isThis ? reps.high : Math.min(MAX_REPS, Math.max(low, slotReps.high + highStep))
-      newReps = writeRepRange({ low: isPregnant(profile) ? Math.max(PREGNANCY_REP_FLOOR, low) : low, high: Math.max(high, isPregnant(profile) ? PREGNANCY_REP_FLOOR : 1) })
+      const floor = isPregnant(profile) && !isMovementPrepRow(slot) ? PREGNANCY_REP_FLOOR : 1
+      newReps = writeRepRange({ low: Math.max(floor, low), high: Math.max(high, floor) })
     }
     if (newSets === slot.sets && newReps === slot.reps) return w
     changed = true
-    const exercises = d.exercises.map((e, i) => (i === exIndex ? { ...e, sets: newSets, reps: newReps } : e))
+    // THE PER-SET WEIGHTS FOLLOW THE SET COUNT (the review: 3 chips over 5 boxes), through the generator's own pass.
+    const changedEx: Exercise = { ...slot, sets: newSets, reps: newReps, per_set_load: slot.per_set_load ? [...slot.per_set_load] : slot.per_set_load }
+    reconcilePerSetLoads([{ day: d.day, focus: d.focus, exercises: [changedEx] } as WorkoutDay])
+    const exercises = d.exercises.map((e, i) => (i === at ? changedEx : e))
     return { ...w, days: w.days.map(x => (x.day === dayName ? { ...x, exercises } : x)) }
   })
-  const advice = doseAdvice(target, sets, reps, profile)
+  const mainLift = week?.days.find(d => d.day === dayName)?.exercises.find(e => e.tier === 'tier_1_primary') ?? null
+  const advice = doseAdvice(target, sets, reps, profile, mainLift)
   return changed ? { mesocycle: next, changed: true, advice } : { mesocycle, changed: false, refusal: "I couldn't find that exercise on that day.", advice: [] }
 }
 
@@ -253,12 +278,13 @@ export function changeExerciseWeight(p: WeightChangeParams): DoseChangeResult {
   const next = mesocycle.map(w => {
     if (!reach.has(w.week_number)) return w
     const d = w.days.find(x => x.day === dayName)
-    const slot = d?.exercises[exIndex]
-    if (!d || !slot || !sameMovement(slot, target) || slot.suggested_load_kg == null) return w
+    const at = d ? slotIndexIn(d.exercises, exIndex, target) : -1
+    const slot = d?.exercises[at]
+    if (!d || !slot || slot.suggested_load_kg == null) return w
     const isThis = w.week_number === weekNumber
     const kgHere = isThis ? set : (reachableWeightFor(slot.name, slot.suggested_load_kg * ratio, profile) ?? slot.suggested_load_kg)
     changed = true
-    const exercises = d.exercises.map((e, i) => (i === exIndex ? withWeight(e, kgHere, isThis) : e))
+    const exercises = d.exercises.map((e, i) => (i === at ? withWeight(e, kgHere, isThis) : e))
     return { ...w, days: w.days.map(x => (x.day === dayName ? { ...x, exercises } : x)) }
   })
   const advice = weightAdvice(target, set)

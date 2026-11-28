@@ -97,5 +97,22 @@ await shoot('peek-edits-added')
 const others = await othersOf()
 check('4a. every other day of every week is as it was saved before', typeof othersBefore === 'string' && othersBefore.length > 10 && others === othersBefore)
 
+// --- 5. swap from the peek: saved in THAT day's week too (the review, 28 Nov 2026) ----------------------------------
+const b5 = weekOf(await saved(day))
+const swapAt = b5.length - 1
+await clickAt(`document.querySelectorAll('[data-testid="peek-plan"] button[aria-label="Exercise options"]')[${swapAt}]`); await wait(500)
+await clickAt(`[...document.querySelectorAll('[role="menuitem"]')].find(n => /^Swap exercise$/.test(n.textContent.trim()))`); await wait(700)
+check('5a. "Swap exercise" on the peek opens the swap', !!(await until(() => has('[data-testid="swap-dialog"]'), v => v, 20)))
+if (await has('[data-testid="reason-skip"]')) { await click('[data-testid="reason-skip"]'); await wait(400) }
+const nOpts = await until(() => ev(`document.querySelectorAll('[data-testid="swap-dialog"] [data-testid="swap-option"]').length`), v => v > 0, 20)
+check('5a2. it offers replacements', nOpts > 0, nOpts)
+await clickAt(`document.querySelector('[data-testid="swap-dialog"] [data-testid="swap-option"]')`); await wait(600)
+await clickAt(`[...document.querySelectorAll('[data-testid="swap-dialog"] button')].find(b => /^Just today/.test(b.textContent.trim()))`)
+const r5 = await until(async () => weekOf(await saved(day)), ex => !ex.includes(b5[swapAt]), 30)
+const opt = r5.find(n => !b5.includes(n)) ?? null
+check('5b. the swap is SAVED in week 2\'s row for that day, where he is looking', !!opt && r5.includes(opt) && !r5.includes(b5[swapAt]), { opt, b5, r5 })
+const wk1Has = await ev(`(window.__fakeDb?.mesocycle_weeks ?? []).filter(r => r.week_number === 1).flatMap(r => (r.days ?? []).flatMap(x => x.exercises ?? [])).some(e => e.name === ${JSON.stringify(opt ?? '')})`)
+check('5c. ...and never in week 1\'s', wk1Has === false)
+
 check('9. no uncaught error on the page', (await ev('window.__err ?? null')) === null, await ev('window.__err ?? null'))
 await finish('verify:peek-edits PASSED')

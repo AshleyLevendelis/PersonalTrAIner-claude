@@ -106,5 +106,29 @@ const saved3 = await ev(`(window.__fakeDb?.mesocycle_weeks ?? []).flatMap(r => (
 check('3h. SAVED, marked his, at that weight', Array.isArray(saved3) && saved3.length === 1 && saved3[0] === kg1, saved3)
 await shoot('dose-change-weight')
 
+console.log('\nA PAST DAY: THAT DAY ONLY\n')
+await go('&tour=off&load=4', '#/tab/exercise')
+await until(() => ev(`document.querySelectorAll('[data-strip-date]').length`), n => n >= 7, 40)
+const today4 = await ev(`document.querySelector('[data-strip-date]')?.getAttribute('data-strip-date')`)
+await clickAt(`document.querySelector('[data-testid="strip-prev"]')`); await wait(900)
+const pasts = await ev(`[...document.querySelectorAll('[data-strip-date]')].map(b => b.getAttribute('data-strip-date')).filter(x => x < ${JSON.stringify(today4)})`)
+let pastDay = null
+for (const date of pasts ?? []) {
+  await clickAt(`document.querySelector('[data-strip-date="${date}"]')`); await wait(900)
+  if (await ev(`document.querySelectorAll('[data-testid="peek-plan"] button[aria-label="Exercise options"]').length >= 2`)) { pastDay = date; break }
+}
+check('4a. a past day with exercises is peeked', !!pastDay, pasts)
+await clickAt(`document.querySelectorAll('[data-testid="peek-plan"] button[aria-label="Exercise options"]')[1]`); await wait(500)
+await clickAt(`document.querySelector('[data-testid="peek-dose"]')`)
+check('4b. its sheet opens', !!(await until(() => has('[data-testid="dose-sheet"]'), v => v, 20)))
+check('4c. ...offering that day only: no "Whole block" from a day already gone', (await has('[data-testid="dose-sheet"] [data-scope="today"]')) && !(await has('[data-testid="dose-sheet"] [data-scope="permanent"]')))
+await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`); await wait(500)
+if (await has('[data-testid="dose-sheet"]')) { await clickAt(`document.querySelector('[data-testid="dose-sheet"] [data-slot="dialog-close"], [data-testid="dose-sheet"] button[aria-label="Close"]')`); await wait(500) }
+await clickAt(`document.querySelectorAll('[data-testid="peek-plan"] button[aria-label="Exercise options"]')[1]`); await wait(500)
+await clickAt(`document.querySelector('[data-testid="peek-remove"]')`)
+await until(() => has('[data-testid="remove-exercise-sheet"]'), v => v, 20)
+await click('[data-verb="drop"]'); await wait(400)
+check('4d. the remove sheet the same: that day only', (await text('[data-testid="remove-scope-question"]')) === 'That day only.' && !(await has('[data-testid="remove-exercise-sheet"] [data-scope="permanent"]')), await text('[data-testid="remove-scope-question"]'))
+
 check('9. no uncaught error on the page', (await ev('window.__err ?? null')) === null, await ev('window.__err ?? null'))
 await finish('verify:dose-change PASSED')

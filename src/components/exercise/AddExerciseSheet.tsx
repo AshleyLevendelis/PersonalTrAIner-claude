@@ -44,6 +44,9 @@ export interface AddExerciseTarget {
   day: WorkoutDay
   /** Said on the card before the tap (a rest day becoming a training day, fix 9/11). */
   note?: string
+  /** A PAST day (the review, 28 Nov 2026): "Whole block" from it would reach weeks before and including this one, so
+   * only that day is offered. */
+  noBlock?: boolean
 }
 
 export interface AddImpact {
@@ -291,7 +294,7 @@ export function AddExerciseSheet({
                 Only this session gains it. Next time this day comes around it's back to the planned session.
               </p>
             </button>
-            <button
+            {!target?.noBlock && <button
               className="w-full text-left rounded-md border p-3 hover:bg-accent hover:border-primary/30 transition-colors disabled:opacity-50"
               disabled={busy}
               data-scope="permanent"
@@ -302,7 +305,7 @@ export function AddExerciseSheet({
                 Adds it to this day for the rest of this training block; later blocks re-plan from your base program.
                 {' '}It starts at a conservative weight so you can find your working number, then ramps from there.
               </p>
-            </button>
+            </button>}
             <Button variant="ghost" size="sm" disabled={busy} onClick={() => { setPending(null); setError(null) }}>
               {busy ? (
                 <span className="inline-flex items-center gap-2">

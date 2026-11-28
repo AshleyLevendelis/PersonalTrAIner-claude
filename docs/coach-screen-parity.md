@@ -129,6 +129,10 @@ header alone. Count what is below before trusting what is here.
   tells it about (its existing extra-cardio logging), and a recorded walk reaches it as an ordinary cardio log. NOT BUILT: the coach is not
   yet told a log's steps and calories burned.
 
+- **Changing one exercise's sets, reps or weight.** `screen only`, added 28 Nov 2026 with the feature (advise, then
+  allow, item 12): "Change sets, reps or weight" on every exercise's ⋮, today and a peeked day. NOT BUILT rather than
+  decided against: the coach's tool is Builder B's, calling the same `changeExerciseDose` / `changeExerciseWeight` and
+  showing their `advice` on the offer.
 - **Deleting a walk's route.** `screen only`, added 28 Nov 2026 (his "Save the route"): "Delete route" under the
   logged walk. Deliberately not the coach's: the coach is never told where he went (the points hold where he lives),
   so it has nothing to name the route by. Deleting the walk itself is both surfaces (`propose_cardio_remove`).

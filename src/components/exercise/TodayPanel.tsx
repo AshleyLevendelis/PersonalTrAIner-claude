@@ -199,7 +199,8 @@ export function TodayPanel({
   /** Fired when steps are logged here, so the always-mounted chat tab re-reads them. */
   devOverrideDay?: string | null
   onOpenProgram: () => void
-  onOpenSwap: (dayName: string, exIndex: number, exerciseName: string, sayDay?: string) => void
+  /** weekNumber: the plan week the day is in, for a day other than today (absent: this week). */
+  onOpenSwap: (dayName: string, exIndex: number, exerciseName: string, sayDay?: string, weekNumber?: number) => void
   onBanExercise: (exerciseName: string) => void | Promise<void>
   onMesocycleUpdated?: (mesocycle: MesocycleWeek[]) => void
   /**
@@ -527,7 +528,8 @@ export function TodayPanel({
     ? sessionRefForPlanDay({ date: today, planDayName: effectiveDayName, session: workout, weekNumber: liveWeek })
     : sessionRefFromCell(todayCell, liveWeek)
   /** Says the day on screen in whatever an edit wrote with the plan row's name. */
-  const say = (text: string | null): string | null => sayDayIn(text, todayRef)
+  // The day the edit is aimed at (fix 10: a peeked day, else today), so its sentences name the day on screen.
+  const say = (text: string | null): string | null => sayDayIn(text, editRefOverride ?? todayRef)
   // A REST SHE CHOSE, OR A SESSION SHE SAID SHE MISSED, is the swapped day's case in other words (1 Nov 2026,
   // whole-app test #3): the strip drew the dash and this card went on saying "Start session" over the full
   // workout. Read off the reference, which already ranks logged work above a flag, so a day she trained after
@@ -1326,6 +1328,9 @@ export function TodayPanel({
   // row the session LIVES in (Monday's, for a session moved to Friday), and
   // a day swapped for football or rested on purpose opens none.
   const peekRef: SessionRef | null = peekCell ? sessionRefFromCell(peekCell, peekCell.planWeek ?? liveWeek) : null
+  // EDITS ON A PEEKED DAY NEED ITS OWN PLAN WEEK (the review, 28 Nov 2026; kindRefFor's rule): a day whose week is not
+  // known is never edited as if it were this week's. Display still falls back; changes do not.
+  const peekEditRef: SessionRef | null = peekCell?.planWeek != null ? peekRef : null
   // The working sets logged on the peeked day (the week hook already holds
   // them) — "What you did" leads when there are any (run 5, M47).
   const peekDidLogs = peekCell?.workingLogs ?? []
@@ -1748,8 +1753,8 @@ export function TodayPanel({
           // The day it is aimed at (fix 10): today's session, or a peeked day's (its own session, in its own week).
           const sessionDay = editRefOverride ? editRefOverride.session : workout
           return sessionDay && sessionDay.exercises.length > 0
-            ? { dayName: eref.sayDay, day: sessionDay }
-            : { dayName: eref.sayDay, day: sessionDay ?? { day: eref.planDayName, focus: 'Rest', exercises: [] }, note: restDayAdditionNote(eref.sayDay, 'today') }
+            ? { dayName: eref.sayDay, day: sessionDay, noBlock: eref.date < today }
+            : { dayName: eref.sayDay, day: sessionDay ?? { day: eref.planDayName, focus: 'Rest', exercises: [] }, note: restDayAdditionNote(eref.sayDay, 'today'), noBlock: eref.date < today }
         })() : null}
         onClose={() => { setAddOpen(false); setEditRefOverride(null) }}
         profile={profile}
@@ -1768,7 +1773,8 @@ export function TodayPanel({
         const shownKg = ex?.suggested_load_kg == null ? null : (isToday && !ex.weight_set_by_user ? progressedLoads[ex.name] ?? ex.suggested_load_kg : ex.suggested_load_kg)
         return (
           <DoseSheet
-            target={ex ? { dayName: doseTarget.ref.sayDay, exercise: ex, shownKg } : null}
+            target={ex ? { dayName: doseTarget.ref.sayDay, exercise: ex, shownKg, noBlock: doseTarget.ref.date < today,
+              mainLift: mesocycle?.find(w => w.week_number === doseTarget.ref.weekNumber)?.days.find(d => d.day === planDay)?.exercises.find(e => e.tier === 'tier_1_primary') ?? null } : null}
             profile={profile ?? null}
             onClose={() => setDoseTarget(null)}
             onSave={async (sets, reps, kg, scope) => {
@@ -1800,7 +1806,7 @@ export function TodayPanel({
         target={removeTarget}
         onClose={() => { setRemoveTarget(null); setEditRefOverride(null) }}
         onDrop={scope => dropExercise(removeTarget!.exIndex, scope)}
-        onSwapInstead={() => removeTarget && onOpenSwap(eref.planDayName, removeTarget.exIndex, removeTarget.exerciseName, eref.sayDay)}
+        onSwapInstead={() => removeTarget && onOpenSwap(eref.planDayName, removeTarget.exIndex, removeTarget.exerciseName, eref.sayDay, eref.weekNumber)}
         balanceCost={scope => (removeTarget ? removalBalanceCost(removeTarget.exIndex, scope) : { cost: null, balancing: null })}
         // The reasons route to TODAY's shorten and lighten, so they are offered only on today's own sheet (fix 10).
         onReason={editRefOverride ? undefined : handleRemoveReason}
@@ -1823,7 +1829,7 @@ export function TodayPanel({
               <ReadOnlyDayList
                 workout={cell.session}
                 limit={limit}
-                onSwap={(exIndex, name) => ref && editTarget(ref).ok && onOpenSwap(ref.planDayName, exIndex, name, ref.sayDay)}
+                onSwap={(exIndex, name) => cell.planWeek != null && editTarget(ref).ok && onOpenSwap(ref.planDayName, exIndex, name, ref.sayDay, ref.weekNumber)}
                 onBan={handleBan}
                 onOpenDetail={onOpenDetail}
                 banBusyName={banBusy}
@@ -1946,13 +1952,13 @@ export function TodayPanel({
                 movedFromDayName={peekCell?.movedFrom?.dayName ?? null}
                 sessionLength={sessionEstimate.length}
                 onExit={() => setPeekDate(null)}
-                onSwap={(exIndex, name) => peekRef && editTarget(peekRef).ok && onOpenSwap(peekRef.planDayName, exIndex, name, peekRef.sayDay)}
+                onSwap={(exIndex, name) => peekEditRef && editTarget(peekEditRef).ok && onOpenSwap(peekEditRef.planDayName, exIndex, name, peekEditRef.sayDay, peekEditRef.weekNumber)}
                 // THE FULL MENU ON A PAST OR FUTURE DAY (advise, then allow, fix 10): take out, move and add, aimed at that
                 // day in its own plan week, through the same sheets and the same edits as today's.
-                onRemove={peekRef && profileId && mesocycle ? (exIndex, name) => { setEditRefOverride(peekRef); setRemoveTarget({ dayName: peekRef.sayDay, exIndex, exerciseName: name, weekNumber: peekRef.weekNumber }) } : undefined}
-                onMove={peekRef && profileId && mesocycle ? (exIndex, dir) => void moveExercise(exIndex, dir, peekRef) : undefined}
-                onAdd={peekRef && profileId && mesocycle ? () => { setEditRefOverride(peekRef); setAddOpen(true) } : undefined}
-                onChangeDose={peekRef && profileId && mesocycle ? exIndex => setDoseTarget({ ref: peekRef, exIndex }) : undefined}
+                onRemove={peekEditRef && profileId && mesocycle ? (exIndex, name) => { setEditRefOverride(peekEditRef); setRemoveTarget({ dayName: peekEditRef.sayDay, exIndex, exerciseName: name, weekNumber: peekEditRef.weekNumber, noBlock: peekEditRef.date < today }) } : undefined}
+                onMove={peekEditRef && profileId && mesocycle ? (exIndex, dir) => void moveExercise(exIndex, dir, peekEditRef) : undefined}
+                onAdd={peekEditRef && profileId && mesocycle ? () => { setEditRefOverride(peekEditRef); setAddOpen(true) } : undefined}
+                onChangeDose={peekEditRef && profileId && mesocycle ? exIndex => setDoseTarget({ ref: peekEditRef, exIndex }) : undefined}
                 onBan={handleBan}
                 onOpenDetail={onOpenDetail}
                 banBusyName={banBusy}

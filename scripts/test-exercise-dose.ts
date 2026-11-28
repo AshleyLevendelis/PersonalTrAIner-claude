@@ -13,7 +13,7 @@
 import { generateMesocycle } from '../src/lib/exercise-plan'
 import { changeExerciseDose, changeExerciseWeight, doseAdvice, readRepRange, writeRepRange, weightCeilingFor, weightAdvice } from '../src/lib/exercise-dose'
 import { settleWeekLoads } from '../src/lib/exercise-plan'
-import { getExerciseEntry } from '../src/lib/exercise-db'
+import { getExerciseEntry, EXERCISE_DATABASE } from '../src/lib/exercise-db'
 import { formatLoad, labelModeForEntry } from '../src/lib/load-prescription'
 import { isMovementPrepRow } from '../src/lib/session-duration'
 import type { UserProfile, MesocycleWeek } from '../src/lib/types'
@@ -183,6 +183,39 @@ check('one weight per prescription does not pull his higher number down to the o
 const days2 = [{ day: 'Monday', focus: 'A', exercises: [twin(was + 10, false)] }, { day: 'Thursday', focus: 'B', exercises: [twin(was, false)] }] as any
 settleWeekLoads(days2)
 check('...while an unmarked one still is (the pass still runs)', days2[0].exercises[0].suggested_load_kg === was, days2[0].exercises[0].suggested_load_kg)
+
+console.log('\n8. The review\'s fixes (28 Nov 2026)')
+// Per-set weights follow the set count.
+const ramped = MESO.map(w => (w.week_number === W1 ? { ...w, days: w.days.map(d => (d.day === DAY ? { ...d, exercises: d.exercises.map((e, i) => (i === IDX ? { ...e, sets: 3, suggested_load_kg: 20, per_set_load: [1, 2, 3].map(n => ({ set_number: n, load_kg: 20, display: '~20kg' })) } : e)) } : d)) } : w))
+const five = changeExerciseDose({ mesocycle: ramped, profile: PROFILE, weekNumber: W1, dayName: DAY, exIndex: IDX, sets: 5, reps: null, scope: 'today' })
+check('3 sets with 3 per-set weights, made 5: five weights, never three chips over five boxes', dayOf(five.mesocycle, W1).exercises[IDX].per_set_load?.length === 5, dayOf(five.mesocycle, W1).exercises[IDX].per_set_load?.length)
+const two = changeExerciseDose({ mesocycle: ramped, profile: PROFILE, weekNumber: W1, dayName: DAY, exIndex: IDX, sets: 2, reps: null, scope: 'today' })
+check('...made 2: two', dayOf(two.mesocycle, W1).exercises[IDX].per_set_load?.length === 2)
+// More sets than the day's main lift is said.
+const MAIN = dayOf(MESO, W1).exercises[MAIN_IDX]
+const mainSays = (n: number) => doseAdvice(EX, n, null, PROFILE, MAIN).some(a => a.startsWith(`That's more sets than ${MAIN.name} gets (${MAIN.sets})`))
+check('an accessory given more sets than the day\'s main lift: said, naming it', MAIN_IDX >= 0 && mainSays(MAIN.sets + 1))
+check('...as many as it: not said', !mainSays(MAIN.sets))
+check('...and changeExerciseDose passes the main lift', changeExerciseDose({ mesocycle: MESO, profile: PROFILE, weekNumber: W1, dayName: DAY, exIndex: IDX, sets: Math.min(10, MAIN.sets + 1), reps: null, scope: 'today' }).advice.some(a => a.startsWith(`That's more sets than ${MAIN.name}`)))
+// Pregnant: a sets-only change on a row whose reps sit under 8 (a warm-up drill's 5) is not refused over reps he did not touch.
+const prep = MESO.map(w => (w.week_number === W1 ? { ...w, days: w.days.map(d => (d.day === DAY ? { ...d, exercises: d.exercises.map((e, i) => (i === IDX ? { ...e, reps: '5' } : e)) } : d)) } : w))
+const pp = changeExerciseDose({ mesocycle: prep, profile: PREGNANT, weekNumber: W1, dayName: DAY, exIndex: IDX, sets: EX.sets + 1, reps: { low: 5, high: 5 }, scope: 'today' })
+check('pregnant, sets changed and reps left at the plan\'s 5: allowed', pp.changed, pp.refusal)
+check('...the same reps MOVED to 6: refused', !changeExerciseDose({ mesocycle: prep, profile: PREGNANT, weekNumber: W1, dayName: DAY, exIndex: IDX, sets: EX.sets, reps: { low: 6, high: 6 }, scope: 'today' }).changed)
+// A later week reordered: the block still reaches the lift where it now sits.
+const reordered = MESO.map(w => (w.week_number === blockWeeks[1] ? { ...w, days: w.days.map(d => (d.day === DAY ? { ...d, exercises: [d.exercises[IDX], ...d.exercises.filter((_, i) => i !== IDX)] } : d)) } : w))
+const ro = changeExerciseDose({ mesocycle: reordered, profile: PROFILE, weekNumber: W1, dayName: DAY, exIndex: IDX, sets: EX.sets + 1, reps: null, scope: 'permanent' })
+const moved = dayOf(ro.mesocycle, blockWeeks[1]).exercises.find(e => e.name === EX.name)!
+check('a later week where the lift moved place still takes the block step', moved.sets === dayOf(reordered, blockWeeks[1]).exercises[0].sets + 1, { was: dayOf(reordered, blockWeeks[1]).exercises[0].sets, now: moved.sets })
+check('...and the exercise now at its old place is untouched', JSON.stringify(dayOf(ro.mesocycle, blockWeeks[1]).exercises[IDX]) === JSON.stringify(dayOf(reordered, blockWeeks[1]).exercises[IDX]))
+// ...and a NEIGHBOUR of the same movement group sitting at its old place is never taken for it.
+const group = getExerciseEntry(EX.name)?.substitution_group
+const sibling = EXERCISE_DATABASE.find(e => e.substitution_group === group && e.name !== EX.name)
+const decoy = MESO.map(w => (w.week_number === blockWeeks[1] ? { ...w, days: w.days.map(d => (d.day === DAY ? { ...d, exercises: [d.exercises[IDX], ...d.exercises.filter((_, i) => i !== IDX)].map((e, i) => (i === IDX ? { ...e, name: sibling?.name ?? e.name } : e)) } : d)) } : w))
+const dc = changeExerciseDose({ mesocycle: decoy, profile: PROFILE, weekNumber: W1, dayName: DAY, exIndex: IDX, sets: EX.sets + 1, reps: null, scope: 'permanent' })
+check('a variant of the lift at its old place, the lift itself moved: the LIFT takes the step, not the variant', !!sibling && dayOf(dc.mesocycle, blockWeeks[1]).exercises[0].sets === dayOf(decoy, blockWeeks[1]).exercises[0].sets + 1 && dayOf(dc.mesocycle, blockWeeks[1]).exercises[IDX].sets === dayOf(decoy, blockWeeks[1]).exercises[IDX].sets, { sibling: sibling?.name })
+const rw = changeExerciseWeight({ mesocycle: reordered.map(w => (w.week_number === blockWeeks[1] ? { ...w, days: w.days.map(d => (d.day === DAY ? { ...d, exercises: [d.exercises.find(e => e.name === LEX.name)!, ...d.exercises.filter(e => e.name !== LEX.name)] } : d)) } : w)), profile: PROFILE, weekNumber: W1, dayName: DAY, exIndex: LIDX, kg: was * 1.2, scope: 'permanent', today: TODAY })
+check('...and the weight too', rw.changed && (dayOf(rw.mesocycle, blockWeeks[1]).exercises.find(e => e.name === LEX.name)!.suggested_load_kg ?? 0) > (dayOf(MESO, blockWeeks[1]).exercises[LIDX].suggested_load_kg ?? 0))
 
 console.log(`\n${ran} checks ran.`)
 if (failures > 0) { console.error(`${failures} check(s) FAILED.`); process.exit(1) }
