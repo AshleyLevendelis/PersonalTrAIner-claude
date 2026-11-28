@@ -156,7 +156,7 @@ import { buildCoachTightness } from '@/lib/tightness-context'
 import { tightnessWarmup } from '@/lib/tightness'
 import { normalizeWarmup } from '@/lib/session-derive'
 import { readWatchOffers } from '@/lib/watch-workouts'
-import { withWatchMention, readWatchMentioned, rememberWatchMention, carriesWatchMention } from '@/lib/watch-mention'
+import { withWatchMention, readWatchMentioned, rememberWatchMention, carriesWatchMention, mayMentionToday } from '@/lib/watch-mention'
 import { loadOwnWorkouts } from '@/lib/own-workout'
 import { ownPlans } from '@/lib/own-workout-plans'
 import { planLiftEffort } from '@/lib/coach-routes/lift-effort'
@@ -1843,7 +1843,6 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
 
     nudgeInFlightRef.current = true
     const profileId = profile.id
-    const firstToday = unprompted.length === 0
     void (async () => {
       try {
         // THE HELLO IN THE COACH'S OWN WORDS when its server passes them (her 6 Nov "Coach writes, app checks"),
@@ -1854,9 +1853,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
           const chips = pick.chips.length > 0 ? pick.chips : null
           text = (await askCoachOpener(pick.text, chips ? openerQuestion(pick.text) : null, !!chips)) ?? pick.text
         }
-        // THE DAY'S FIRST UNPROMPTED MESSAGE (the hello, an event standing in for it, or a moment): a watch workout new
-        // to the coach is said here, once, never as a message of its own.
-        if (firstToday) {
+        // THE FIRST UNPROMPTED MESSAGE THE APP SAVES TODAY (the hello, an event standing in for it, or a moment; a row the
+        // reminders' server wrote does not use it up, the lead's review MUST 1): a watch workout new to the coach is said
+        // here, once, never as a message of its own.
+        if (mayMentionToday(readWatchMentioned(profileId), nudgeInputRef.current.today)) {
           const w = withWatchMention(text, watchOffersRef.current, readWatchMentioned(profileId).ids, nudgeInputRef.current.today)
           text = w.text
           watchMention = w.mention
@@ -1878,7 +1878,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
           writeNudgeStore({ ...nudgeStore(), lastAt: now })
           return
         }
-        if (watchMention) { rememberWatchMention(profileId, watchMention.ids, watchMention.line); setWatchMentionStore(readWatchMentioned(profileId)) }
+        if (watchMention) { rememberWatchMention(profileId, watchMention.ids, watchMention.line, nudgeInputRef.current.today); setWatchMentionStore(readWatchMentioned(profileId)) }
         // MEASUREMENT (his strategy, 13 Nov 2026, slice 1): every unprompted message is kept apart from the chat.
         void recordMomentSent(profileId, { moment: pick.moment, surface: 'chat', chatMessageId: data.id as string, sentAt: new Date().toISOString() })
         let store = rememberNudge(nudgeStore(), pick.keys, now)
@@ -1980,15 +1980,11 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       // coach must end on it word for word, or the fixed opener is used.
       const chips = opener.chips.length > 0 ? opener.chips : undefined
       void askCoachOpener(content, chips ? openerQuestion(content) : null, !!chips).then(coach => {
-        // The opener is today's hello when he opens the chat first: the watch line goes here then, once.
-        const w = withWatchMention(coach ?? content, watchOffersRef.current, readWatchMentioned(profile.id ?? '').ids, activeSession.date)
-        let shown = false
-        setMessages(prev => {
-          if (!(prev.length === 1 && prev[0].role === 'assistant' && prev[0].content === seededGreetingRef.current)) return prev
-          shown = true
-          return [{ role: 'assistant', content: w.text, status: 'complete', created_at: new Date().toISOString(), quickReplies: chips }]
-        })
-        if (shown && w.mention && profile.id) { rememberWatchMention(profile.id, w.mention.ids, w.mention.line); setWatchMentionStore(readWatchMentioned(profile.id)) }
+        // NO WATCH LINE HERE (the lead's review MUST 1): this bubble is never saved, so a mention in it would be lost on
+        // reload while counted as made. The app's next saved unprompted message carries it.
+        setMessages(prev => (prev.length === 1 && prev[0].role === 'assistant' && prev[0].content === seededGreetingRef.current
+          ? [{ role: 'assistant', content: coach ?? content, status: 'complete', created_at: new Date().toISOString(), quickReplies: chips }]
+          : prev))
       })
       // ADVANCE THE ROTATION, so the next conversation opens differently.
       // After setMessages rather than before: a bubble that never rendered

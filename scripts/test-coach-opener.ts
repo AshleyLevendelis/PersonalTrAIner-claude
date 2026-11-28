@@ -275,8 +275,7 @@ console.log('\n4. Attention: the chat button lights for exactly the opener kinds
   // 6 Nov 2026: the opener may now be in the coach's own words (her "Coach writes, app checks"), and the
   // buttons ride on whichever words show, the coach's or the fixed ones.
   check('chips ride on the opener message', /const chips = opener\.chips\.length > 0 \? opener\.chips : undefined/.test(chatUi)
-    // The coach's words (or the fixed ones) are the message; the watch line may follow them (28 Nov 2026).
-    && /const w = withWatchMention\(coach \?\? content[\s\S]{0,700}content: w\.text, [^\n]*quickReplies: chips/.test(chatUi))
+    && /content: coach \?\? content, [^\n]*quickReplies: chips/.test(chatUi))
 
   // THE OTHER HALF OF THE 7 SEP FIX. pickOpener can only be honest about a
   // missing plan if it is TOLD the plan is missing, and the opener can only

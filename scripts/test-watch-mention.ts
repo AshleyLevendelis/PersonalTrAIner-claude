@@ -4,7 +4,7 @@
 // time. What this cannot see: a real watch (the offers are Home's own, read from the phone's health store).
 // ---------------------------------------------------------------------------
 import { readFileSync } from 'fs'
-import { withWatchMention, watchMentionLine, carriesWatchMention, readWatchMentioned, rememberWatchMention } from '../src/lib/watch-mention'
+import { withWatchMention, watchMentionLine, carriesWatchMention, readWatchMentioned, rememberWatchMention, mayMentionToday } from '../src/lib/watch-mention'
 
 let failures = 0, ran = 0
 const check = (label: string, ok: boolean, extra?: unknown) => {
@@ -36,24 +36,24 @@ check('no offers: the message is untouched', withWatchMention(hello, [], [], tod
 check('the statement form drops only the trailing question', watchMentionLine('Your watch recorded a 5 min walk (Today, 09:00). Want to log them?') === 'Your watch recorded a 5 min walk (Today, 09:00).')
 
 console.log('\n2. The phone remembers, and finds the message for its button')
-rememberWatchMention('p1', ['w1'], 'Your watch recorded a 32 min run (Today, 07:10).')
-rememberWatchMention('p1', ['w1', 'w2'], 'L2')
+rememberWatchMention('p1', ['w1'], 'Your watch recorded a 32 min run (Today, 07:10).', '2026-11-27')
+rememberWatchMention('p1', ['w1', 'w2'], 'L2', today)
 const st = readWatchMentioned('p1')
 check('ids kept once each, across days', JSON.stringify(st.ids) === '["w1","w2"]', st)
 check('another person\'s phone store is separate', readWatchMentioned('p2').ids.length === 0)
 check('the button is drawn on the message carrying the line', carriesWatchMention('Hey — hi\n\nL2', st) && !carriesWatchMention('Hey — hi', st))
-check('...and never with no line remembered', !carriesWatchMention('anything', { ids: [], line: null }))
+check('...and never with no line remembered', !carriesWatchMention('anything', { ids: [], line: null, day: null }))
+check('ONCE A DAY: said today, no more today; tomorrow it may be said again', !mayMentionToday(st, today) && mayMentionToday(st, '2026-11-29') && mayMentionToday({ ids: [], line: null, day: null }, today))
 
 console.log('\n3. Wired into the day\'s first unprompted message, both ways it can be the first')
 const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
 const chat = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
 const helloAt = chat.indexOf('if (pick.fromOpener) {')
-check('the day\'s first unprompted message (any kind) adds it after its words', helloAt > 0 && /if \(firstToday\) \{\s*const w = withWatchMention\(text, watchOffersRef\.current/.test(chat.slice(helloAt, helloAt + 1200)))
-check('..."first" is no unprompted message yet today', /const firstToday = unprompted\.length === 0/.test(chat))
+check('the app\'s saved unprompted message (any kind) adds it after its words', helloAt > 0 && /if \(mayMentionToday\(readWatchMentioned\(profileId\), nudgeInputRef\.current\.today\)\) \{\s*const w = withWatchMention\(text, watchOffersRef\.current/.test(chat.slice(helloAt, helloAt + 1400)))
+check('...a row the reminders\' server wrote does not use it up (no "first unprompted" count)', !/const firstToday = unprompted\.length === 0/.test(chat))
+check('...and remembers the ids and the day only once the row is saved', /rememberWatchMention\(profileId, watchMention\.ids, watchMention\.line, nudgeInputRef\.current\.today\)/.test(chat.slice(chat.indexOf("from('chat_messages')", helloAt), chat.indexOf("from('chat_messages')", helloAt) + 2400)))
 check('...and the decision waits for the watch read', /if \(!watchRead\) return/.test(chat))
-check('...and remembers the ids only once the row is saved', /rememberWatchMention\(profileId, watchMention\.ids, watchMention\.line\)/.test(chat.slice(chat.indexOf("from('chat_messages')", helloAt), chat.indexOf("from('chat_messages')", helloAt) + 2400)))
-const openerAt = chat.indexOf('void askCoachOpener(content')
-check('the opener bubble (chat opened first) carries it too', openerAt > 0 && /withWatchMention\(coach \?\? content, watchOffersRef\.current/.test(chat.slice(openerAt, openerAt + 900)))
+check('the unsaved opener bubble never carries it', !/withWatchMention\(coach \?\? content/.test(chat))
 check('the "Log it" button opens Home', /data-testid="chat-watch-log"[\s\S]{0,400}tabHash\('dashboard'\)/.test(chat))
 check('...drawn only on the message carrying the line', /carriesWatchMention\(msg\.content, watchMentionStore\)/.test(chat))
 check('no notification is sent for it (nothing outside the chat reads the module)', !/watch-mention/.test(readFileSync('supabase/functions/coach-reach-out/index.ts', 'utf8')))
