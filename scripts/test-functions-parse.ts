@@ -33,11 +33,21 @@ const parseError = (source: string, file: string): string | null => {
 
 console.log('\n1. The detector works')
 check('it reads valid TypeScript as valid', parseError('const a: number = 1\nexport const p = `x ${a ? `y` : \'\'} z`\n', 'a.ts') === null)
+check('...and an unescaped apostrophe inside a single-quoted string (a why-sheet line, 28 Nov 2026)', parseError("export const r = [{ why: 'you\\'re warm' }, { why: 'you're warm' }]\n", 'a.ts') !== null)
 check('...and catches the very slip that shipped: a doubled "` : \'\'}" after a conditional block in a template', parseError('const c = { a: 1, b: 2 }\nexport const p = `x ${c.a ? `\ny\n` : \'\'}` : \'\'}${c.b ? `z` : \'\'}`\n', 'a.ts') !== null)
 
 console.log('\n2. Every edge function file parses')
 check('the functions were found: each of the deployed functions has an index.ts (20 or more files in all)',
   files.length >= 20 && ['chat-gemini', 'generate-meals', 'onboarding-chat', 'coach-reach-out'].every(fn => files.includes(join(ROOT, fn, 'index.ts'))), files.length)
+// THE SHARED FILES THE COACH IMPORTS ARE PARSED TOO (28 Nov 2026): an apostrophe slip in _shared/app-decisions.ts
+// was reported as missed. Stated as a check, so the walk can never quietly stop reaching them: every file a deployed
+// function imports from ../_shared is in the list parsed below.
+const sharedImports = [...new Set(['chat-gemini', 'generate-meals', 'onboarding-chat', 'coach-reach-out'].flatMap(fn => {
+  const src = readFileSync(join(ROOT, fn, 'index.ts'), 'utf8')
+  return [...src.matchAll(/from\s+["']\.\.\/_shared\/([\w.-]+\.ts)["']/g)].map(m => join(ROOT, '_shared', m[1]))
+}))]
+check('every _shared file a deployed function imports is among the files parsed (and there are some: 5 or more)',
+  sharedImports.length >= 5 && sharedImports.every(f => files.includes(f)), { imported: sharedImports.length, missing: sharedImports.filter(f => !files.includes(f)) })
 const broken = files.map(f => ({ f, e: parseError(readFileSync(f, 'utf8'), f) })).filter(x => x.e != null)
 check('none has a syntax error', broken.length === 0, broken.slice(0, 5))
 const coach = readFileSync(join(ROOT, 'chat-gemini/index.ts'), 'utf8')

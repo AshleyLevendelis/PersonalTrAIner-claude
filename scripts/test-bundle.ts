@@ -901,7 +901,8 @@ console.log('\n3. Nothing has crept back up')
   // MOVED 28 Nov 2026: 3610 -> 3625, advise-then-allow fixes 1-6 and the coach's rest-day session. MEASURED 3610 on the
   // branch head, exactly on the old line (the check is a strict "under"). The app chunk measured 1727 of 1735.
   // MOVED 28 Nov 2026: 3625 -> 3645, the four-builder merge. MEASURED 3625 on the merged tree (on the old line).
-  const TOTAL_BUDGET_KB = 3645
+  // MOVED 28 Nov 2026: 3645 -> 3665, the coach half (Builder B) merged with main after PR #84. MEASURED 3650.
+  const TOTAL_BUDGET_KB = 3665
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)
