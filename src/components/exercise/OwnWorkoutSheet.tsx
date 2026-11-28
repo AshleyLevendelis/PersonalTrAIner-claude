@@ -1,3 +1,5 @@
+import { screenHardStop } from '@/lib/exercise-add-candidates'
+import { getAppNow, getLocalDateString } from '@/lib/dev-clock'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Minus, Plus, X, Dumbbell, Activity, Trash2 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
@@ -11,7 +13,6 @@ import { deleteCardioLog, isCardioLogUndoable, type CardioLogView } from '@/lib/
 import { markSessionCompleted } from '@/lib/daily-tracking'
 import { effortForRpe, effortLabel } from '@/lib/cardio-effort'
 import { cardioPresetsFor } from '@/lib/cardio-presets'
-import { getAppNow } from '@/lib/dev-clock'
 import type { EquipmentAccess, UserProfile } from '@/lib/types'
 import { UnplannedCardioEntry, type CardioPick } from './CardioSetRow'
 import {
@@ -412,24 +413,31 @@ export function ExercisePicker({ profile, exclusions, onPick, onCancel }: { prof
   useEffect(() => { let alive = true; void ensureNearCopies().then(() => { if (alive) setReady(n => n + 1) }); return () => { alive = false } }, [])
   const found = useMemo(() => (q.trim().length < 2 ? [] : searchExercisesToLog(q.trim(), 8)), [q, ready])
   const exact = found.some(e => e.name.toLowerCase() === q.trim().toLowerCase())
+  // THE PLAN'S HARD STOPS HOLD HERE TOO (Builder B's parity note, 28 Nov 2026; his rulings "Stop it on the screen too"
+  // and "Greyed out, can't pick"): one rule with the plan's own searches and the coach (screenHardStop).
+  const today = getLocalDateString(getAppNow(profile?.id))
+  const stopOf = (e: (typeof found)[number]) => (profile ? screenHardStop(e, profile, exclusions ?? [], today) : null)
   const input = useRef<HTMLInputElement>(null)
   return (
     <div className="mt-3 rounded-2xl bg-[color:var(--surface-deep)] p-3" data-testid="own-picker">
       <div className="flex items-center gap-2">
         <Input ref={input} autoFocus aria-label="Exercise" placeholder="Search: bench, leg press, cable row…" value={q} data-testid="own-search"
-          onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && q.trim()) onPick(found[0]?.name ?? q.trim()) }} className="h-11" />
+          onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && q.trim()) { const first = found[0]; if (!first) onPick(q.trim()); else if (!stopOf(first)) onPick(first.name) } }} className="h-11" />
         <button type="button" className="min-h-11 px-2 text-[0.8125rem] text-muted-foreground" onClick={onCancel}>Cancel</button>
       </div>
       {found.length > 0 && (
         <ul className="mt-2 flex flex-col gap-1">
           {found.map(e => {
+            const stop = stopOf(e)
             const marks = profile ? getExerciseCompatibilityWarnings(e, profile, exclusions ?? []) : []
             return (
               <li key={e.name}>
                 <button type="button" data-testid="own-search-result" data-name={e.name} onClick={() => onPick(e.name)}
-                  className="w-full min-h-11 rounded-lg bg-[color:var(--surface)] px-3 py-2 text-left text-[0.875rem]">
+                  disabled={!!stop} data-hard-stop={stop ? '' : undefined}
+                  className="w-full min-h-11 rounded-lg bg-[color:var(--surface)] px-3 py-2 text-left text-[0.875rem] disabled:opacity-60">
                   {e.name}
-                  {marks.length > 0 && <span className="block text-[0.75rem] text-muted-foreground">{marks[0]}</span>}
+                  {stop ? <span className="block text-[0.75rem] text-muted-foreground" data-testid="hard-stop-line">{stop}</span>
+                    : marks.length > 0 && <span className="block text-[0.75rem] text-muted-foreground">{marks[0]}</span>}
                 </button>
               </li>
             )
