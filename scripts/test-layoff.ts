@@ -266,7 +266,7 @@ console.log('\n[one lift away while training went on] (18 Nov 2026; docs/plans/w
   check('the note says how long, and never "your break"', staleLiftNote(30, 50, 45) === 'Eased to 45kg from 50kg: you last did this one 4 weeks ago. It climbs back from here.' && !/break/.test(staleLiftNote(30, 50, 45)))
   check('held reads as held, in days under a fortnight', staleLiftNote(12, 50, 50) === 'Held at 50kg: you last did this one 12 days ago. No increase this session.')
   check('added weight keeps its plus', /Eased to \+5kg from \+10kg/.test(staleLiftNote(60, 10, 5, true)))
-  const panel = readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+  const panel = (readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8') + readFileSync('src/lib/todays-card-weights.ts', 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
   check('today\'s card asks it of each lift\'s own last date, before the plan-week raise', /const lay = liftLayoff\(layoff, \(rec as \{ lastDate\?: string \| null \}\)\.lastDate \?\? null, today\)/.test(panel) && panel.indexOf('const lay = liftLayoff(') < panel.indexOf('const card = cardLoadFor('))
   check('...and the per-lift case uses its own sentence', /lay\.perLift \? staleLiftNote\(lay\.daysAway, from, to, added\) : layoffLiftNote\(lay, from, to, added\)/.test(panel))
 }

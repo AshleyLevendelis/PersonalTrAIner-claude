@@ -488,19 +488,19 @@ async function main() {
     opOf(bannedAtConfirm) === 'propose_exercise_add', errOf(bannedAtConfirm))
   // ADVISE, THEN ALLOW (his ruling 28 Nov 2026): the coach adds ANY catalogue exercise, warned outside his kit, style
   // or level; only the hard stops (an injury, the pregnancy rules, his never-again list) are refused.
-  const outOfKit = forbidden.find(e => !injuryFiltered.some(i => i.name === e.name) && !e.log_only && resolveAdditionAnywhere(e.name, limited, []) !== null && !('stop' in (resolveAdditionAnywhere(e.name, limited, []) as object)))
-  const kitAdd = outOfKit ? resolveAdditionAnywhere(outOfKit.name, limited, []) : null
+  const outOfKit = forbidden.find(e => !injuryFiltered.some(i => i.name === e.name) && !e.log_only && resolveAdditionAnywhere(e.name, limited, [], '2026-11-28') !== null && !('stop' in (resolveAdditionAnywhere(e.name, limited, [], '2026-11-28') as object)))
+  const kitAdd = outOfKit ? resolveAdditionAnywhere(outOfKit.name, limited, [], '2026-11-28') : null
   check('ANY CATALOGUE EXERCISE: one outside his kit is ADDED, not refused', !!kitAdd && 'entry' in kitAdd && kitAdd.entry.name === outOfKit!.name, outOfKit?.name)
   check('...with the warning the screen\'s search shows (what kit it needs)', !!kitAdd && 'entry' in kitAdd && kitAdd.warnings.some(w => /^Needs .+ — (outside your .+ equipment|not in the kit you've told me you have)\.$/.test(w)), kitAdd && 'entry' in kitAdd ? kitAdd.warnings : kitAdd)
-  const fitting = resolveAdditionAnywhere(limitedCands[0].exercise.name, limited, [])
+  const fitting = resolveAdditionAnywhere(limitedCands[0].exercise.name, limited, [], '2026-11-28')
   check('...and one that fits his plan carries no warning', !!fitting && 'entry' in fitting && fitting.warnings.length === 0, fitting)
-  const hurt = resolveAdditionAnywhere(injuryFiltered[0].name, limited, [])
+  const hurt = resolveAdditionAnywhere(injuryFiltered[0].name, limited, [], '2026-11-28')
   check('HARD STOP: a move his shoulder injury rules out is refused, naming the joint', !!hurt && 'stop' in hurt && /which your plan is protecting for your injuries, so I won't add it/.test(hurt.stop) && /shoulder/.test(hurt.stop), hurt)
   const bannedAny = resolveAdditionAnywhere(limitedCands[0].exercise.name, limited, [limitedCands[0].exercise.name])
   check('HARD STOP: one on his never-again list is refused', !!bannedAny && 'stop' in bannedAny && /never-again list/.test(bannedAny.stop), bannedAny)
   const pregnant = { ...baseProfile, health_conditions: ['pregnancy'] } as unknown as UserProfile
   const jump = ['Box Jumps', 'Burpees', 'Jump Squats'].map(n => getExerciseEntry(n)).find(Boolean)
-  const preg = jump ? resolveAdditionAnywhere(jump.name, pregnant, []) : null
+  const preg = jump ? resolveAdditionAnywhere(jump.name, pregnant, [], '2026-11-28') : null
   check('HARD STOP: a move the pregnancy rules leave out is refused', !!preg && 'stop' in preg, { jump: jump?.name, preg })
   // ONE PREDICATE FOR THE SCREEN AND THE COACH (his "Stop it on the screen too" and "Greyed out, can't pick", 28 Nov
   // 2026): screenHardStop is swapHardStop (the coach's rule) in the screen's voice, and the coach's add refuses by it.
@@ -524,7 +524,7 @@ async function main() {
   const healthy = { ...baseProfile, injuries: [] } as unknown as UserProfile
   registerNearCopies(NEAR_COPIES)
   const nearCopy = logOnlyExercises().find(e => !isContraindicatedFor(e, new Set()))
-  const nc = nearCopy ? resolveAdditionAnywhere(nearCopy.name, healthy, []) : 'none'
+  const nc = nearCopy ? resolveAdditionAnywhere(nearCopy.name, healthy, [], '2026-11-28') : 'none'
   check('a near-copy stays log-only (his 3 Nov ruling): its own name is never added', !!nearCopy && (nc === null || !('entry' in (nc as object)) || (nc as { entry: { name: string } }).entry.name !== nearCopy.name), { near: nearCopy?.name, nc })
   check('the confirm uses the same lookup', /resolveAdditionAnywhere\(payload\.exerciseName, profile, exclusions, latestDate\)/.test(readFileSync('src/lib/pending-action-executor.ts', 'utf8')) && /latestDate: string,\n\): Promise<SessionEditExecResult>/.test(readFileSync('src/lib/pending-action-executor.ts', 'utf8')))
   check('a movement the model invented resolves to nothing',

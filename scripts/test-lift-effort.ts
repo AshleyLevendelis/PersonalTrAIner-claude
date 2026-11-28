@@ -261,13 +261,13 @@ console.log('\n[9] The words say what the rule does')
 console.log('\n[10] The screen (source; the driver reads the pixels)')
 {
   const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '').replace(/^\s*\/\/.*$/gm, '')
-  const panel = strip(readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8'))
+  const panel = strip(readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8') + readFileSync('src/lib/todays-card-weights.ts', 'utf8'))
   const grid = strip(readFileSync('src/components/exercise/SetGrid.tsx', 'utf8'))
   const row = strip(readFileSync('src/components/exercise/ExerciseRow.tsx', 'utf8'))
   const effect = panel.slice(panel.indexOf('const card = cardLoadFor('), panel.indexOf('setProgressedLoads(nextLoads)'))
-  check('10a. today\'s weight goes through cardLoadFor, called, with the plan\'s week', /cardLoadFor\(load, \{/.test(panel) && /todayIsDeload: !!currentMesoWeekObj\?\.is_deload/.test(effect) && /lastWasDeload: !!thenWeek\?\.is_deload/.test(effect))
+  check('10a. today\'s weight goes through cardLoadFor, called, with the plan\'s week', /cardLoadFor\(load, \{/.test(panel) && /todayIsDeload: !!(?:currentMesoWeekObj|currentWeek)\?\.is_deload/.test(effect) && /lastWasDeload: !!thenWeek\?\.is_deload/.test(effect))
   check('10b. ...and the card takes ITS answer, not the log\'s raw one', /nextLoads\[name\] = card\.weightKg/.test(effect) && /findWeight: card\.findWeight/.test(effect))
-  check('10c. the plan\'s number for the last session\'s week is looked up by that session\'s date', /planDaysForDate\(load\.lastDate, today, liveWeekPlan, mesocycle, planCreatedAt\)/.test(panel))
+  check('10c. the plan\'s number for the last session\'s week is looked up by that session\'s date', /planDaysForDate\(load\.lastDate, today, liveWeekPlan, mesocycle(?: \?\? undefined)?, planCreatedAt(?: \?\? undefined)?\)/.test(panel))
   check('10d. a lift that finds its weight runs the calibration search on its own row',
     /isCalibrationWeek: !!currentMesoWeekObj\?\.isCalibrationWeek \|\| findsWeight\(ex\.name\)/.test(panel) && /showCalibrationCue: calibrationAnchorIndex === exIndex \|\| findsWeight\(ex\.name\)/.test(panel))
   check('10e. ...never while weights are eased after a break', /const findsWeight = \(name: string\) => !easesWeights\(layoff\) && !!progressionNotes\[name\]\?\.findWeight/.test(panel))
@@ -307,7 +307,8 @@ console.log('\n[R] The held note names the range it judges (his summary, 19 Nov 
   check('R2b. ...and never calls the work asked a shortfall (his report, 20 Nov 2026)', !/not every set|short of|didn't hit/i.test(held?.note ?? ''), held?.note)
   const noLow = await getDoubleProgressionRecommendation('p1', BENCH, TODAY, 10, { prescribedSets: 3 })
   check('R3. with no bottom to quote, the old sentence stands', /didn't hit 10 reps on every set/.test(noLow?.note ?? ''), noLow?.note)
-  const panel = (await import('fs')).readFileSync(new URL('../src/components/exercise/TodayPanel.tsx', import.meta.url), 'utf8')
+  const fsMod = await import('fs')
+  const panel = fsMod.readFileSync(new URL('../src/components/exercise/TodayPanel.tsx', import.meta.url), 'utf8') + fsMod.readFileSync(new URL('../src/lib/todays-card-weights.ts', import.meta.url), 'utf8')
   const site = /\.filter\(ex => (!ex\.weight_set_by_user && )?\(ex\.suggested_load_kg != null \|\| ex\.suggested_added_load_kg != null\) && prescribedRepsHigh\(ex\.reps\) != null\b/g
   const only = [...panel.matchAll(site)]
   // NOT WIDENED, PINNED (the review, SHOULD 9): exactly two sites, and exactly one (today's card) skips a weight he set.

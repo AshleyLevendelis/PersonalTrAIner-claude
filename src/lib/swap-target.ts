@@ -1,3 +1,4 @@
+import { exerciseAliasFor } from './exercise-aliases'
 // ---------------------------------------------------------------------------
 // WHICH EXERCISE, ON WHICH DAY — resolved the way a person means it.
 //
@@ -95,7 +96,35 @@ export function resolveExerciseOnDay(arg: string, exercises: { name: string }[])
     if (wordHits.length === 1) return { index: wordHits[0].i }
     if (wordHits.length > 1) return { ambiguous: wordHits.map(({ i }) => exercises[i].name) }
   }
+
+  // HOW HE SAYS IT (Builder C's find, measured by Builder E, 28 Nov 2026): "the squats", "back squats", "RDLs" matched
+  // nothing on a day holding Barbell Back Squat and Romanian Deadlifts, so every coach edit said "I couldn't match".
+  // The coach passes his words. So: a leading "the/my/those" is dropped, each word is compared by its stem (a plural s
+  // or es off, on both sides), and gym shorthand goes through the alias table resolveExerciseName uses. Still only one
+  // hit counts; two is a question.
+  const spoken = a.replace(/^(?:the|my|those|these|that|this|your)\s+/, '')
+  const stems = spoken.split(' ').filter(w => w.length > 1).map(stemOf)
+  if (stems.length > 0) {
+    const stemHits = names.map((n, i) => ({ words: n.split(/[^a-z0-9]+/).filter(Boolean).map(stemOf), i }))
+      .filter(({ words: nw }) => stems.every(s => nw.includes(s)))
+    if (stemHits.length === 1) return { index: stemHits[0].i }
+    if (stemHits.length > 1) return { ambiguous: stemHits.map(({ i }) => exercises[i].name) }
+  }
+  const alias = exerciseAliasFor(spoken) ?? exerciseAliasFor(stems.join(' '))
+  if (alias) {
+    const target = normalise(alias)
+    const aliasHits = names.map((n, i) => ({ n, i })).filter(({ n }) => n === target || n.includes(target) || target.includes(n) || stemOf(n) === stemOf(target))
+    if (aliasHits.length === 1) return { index: aliasHits[0].i }
+    if (aliasHits.length > 1) return { ambiguous: aliasHits.map(({ i }) => exercises[i].name) }
+  }
   return null
+}
+
+/** A word without its plural ending: "squats" -> "squat", "lunges" -> "lunge", "presses" -> "press", "press" stays. */
+function stemOf(word: string): string {
+  if (word.length > 4 && /(ss|sh|ch|x)es$/.test(word)) return word.slice(0, -2)
+  if (word.length > 3 && word.endsWith('s') && !word.endsWith('ss')) return word.slice(0, -1)
+  return word
 }
 
 /**

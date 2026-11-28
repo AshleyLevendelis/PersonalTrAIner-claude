@@ -64,7 +64,7 @@ export function AddExerciseSheet({
   onClose,
   profile,
   exclusions,
-  latestDate = '9999-12-31',
+  latestDate,
   onConfirm,
   impactFor,
 }: {
@@ -72,8 +72,8 @@ export function AddExerciseSheet({
   onClose: () => void
   profile?: UserProfile
   exclusions: string[]
-  /** THE LAST DAY THE ADDITION COULD REACH (the block's last day): the from-28-weeks rules bind there (MUST 1). Unknown: far ahead, so the stop applies. */
-  latestDate?: string
+  /** THE LAST DAY THE ADDITION COULD REACH (the block's last day): the from-28-weeks rules bind there (MUST 1). */
+  latestDate: string
   onConfirm: (entry: ExerciseEntry, scope: SwapScope) => Promise<string | null>
   /**
    * What adding this one does to the week and to the clock. Async for the

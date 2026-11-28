@@ -193,11 +193,11 @@ console.log('\n[5] The engine asks its questions of the working sets only')
     && /if \(sessionSets\.length < ctx\.prescribedSets \|\| !searchDate\) return null/.test(guard)
     && /if \(sessionEffort\(before\) !== 'easy'\) return null/.test(guard)
     && guard.indexOf("!== 'easy') return null") < guard.indexOf('const found ='), guard.slice(0, 200))
-  check('...and the screen tells it how many were prescribed', /prescribedSets: ex\.sets/.test(readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8')))
+  check('...and the screen tells it how many were prescribed', /prescribedSets: ex\.sets/.test(readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8') + readFileSync('src/lib/todays-card-weights.ts', 'utf8')))
   check('the added-load rule judges only the sets that carried the belt',
     /const topAdded = withAdded\.filter\(/.test(src) && /topAdded\.every\(s => s\.reps_completed >= prescribedRepRangeHigh(\)| && !repsLookImpossible)/.test(src))
 
-  const panel = readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8')
+  const panel = readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8') + readFileSync('src/lib/todays-card-weights.ts', 'utf8')
   // EVERY call site, not "somewhere in the file". MEASURED: a mutation that
   // stripped the context from ONE of the two calls ran green, because a bare
   // /workingCtx\(ex\)/ was still satisfied by the other one. Derived from the
