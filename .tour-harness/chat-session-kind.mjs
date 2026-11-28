@@ -36,7 +36,10 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
       if (/cardio workout today/i.test(said)) return card({ kind: 'cardio', reason: "can't do weights today" })
       // A MODEL THAT INVENTS A KIND, and one that reaches past today.
       if (/yoga/i.test(said)) return card({ kind: 'yoga' })
-      if (/next week/i.test(said)) return card({ kind: 'cardio', day: 'Saturday' })
+      // A LATER DAY THIS WEEK, and one already gone, named by weekday from the page's own today (fix 8 (5)).
+      const wd = n => { const [y, m, d] = String(window.__todayStr).split('-').map(Number); return new Date(y, m - 1, d + n).toLocaleDateString('en-GB', { weekday: 'long' }) }
+      if (/tomorrow/i.test(said)) return card({ kind: 'cardio', day: wd(1) })
+      if (/yesterday/i.test(said)) return card({ kind: 'cardio', day: wd(-1) })
       return reply({ reply: 'Sure.' })
     }
     return realFetch(url, init)
@@ -103,14 +106,26 @@ check('4e. "Not now" (Keep)', await button('/^(Keep|Not now)/'))
 await wait(800)
 check('4f. ...and today is untouched', JSON.stringify(await ev('window.__todayNames()')) === JSON.stringify(start))
 
-// 5. A MODEL THAT INVENTS A KIND, OR REACHES PAST TODAY: a sentence, no card.
+// 5. A MODEL THAT INVENTS A KIND: a sentence, no card. A LATER DAY: its own card. A DAY GONE: a sentence.
 const before5 = await cardCount()
 check('5a. a kind the app does not have', await say('can we do yoga instead') === true)
 const which = await until(body, t => /Which kind of session — cardio, functional, bodybuilding or hybrid\?/.test(t), 40)
 check('5b. ...is asked about, not carded', /Which kind of session — cardio, functional, bodybuilding or hybrid\?/.test(which) && (await cardCount()) === before5)
-check('5c. a day that is not today', await say('make it cardio next week') === true)
-const notToday = await until(body, t => /I can only change today's session this way[^\n]*ask me on the day\./.test(t), 60)
-check('5d. ...is refused in words, not carded', /I can only change today's session this way[^\n]*ask me on the day\./.test(notToday) && (await cardCount()) === before5, notToday.slice(-300))
+// A LATER DAY THIS WEEK IS CARDED (advise, then allow, fix 8 (5), 28 Nov 2026; it was refused "today-only").
+const tomorrow = await ev(`(() => { const [y, m, d] = String(window.__todayStr).split('-').map(Number); return new Date(y, m - 1, d + 1).toLocaleDateString('en-GB', { weekday: 'long' }) })()`)
+check('5c. a later day this week', await say('make tomorrow a cardio session') === true)
+const later = await until(body, t => new RegExp(`Want me to (make ${tomorrow} a cardio session instead of|put a cardio session on ${tomorrow})`).test(t), 60)
+check('5d. ...is carded, in that day\u2019s name', new RegExp(`Want me to (make ${tomorrow} a cardio session instead of|put a cardio session on ${tomorrow})`).test(later) && (await cardCount()) === before5 + 1, later.slice(-300))
+check('5d1. ...the rest day\u2019s cost on show, as a caution', ((await lastCard())?.notes ?? []).some(n => n.sev === 'warn' && /rest|recover/i.test(n.text)), (await lastCard())?.notes)
+check('5d2. ...just that week', ((await lastCard())?.notes ?? []).some(n => /back to normal|this week/i.test(n.text)), (await lastCard())?.notes)
+await shoot('chat-session-kind-later-day')
+check('5d3. Apply', await button('/^Apply/'))
+const laterDone = await until(body, t => new RegExp(`${tomorrow} swapped`).test(t), 60)
+check('5d4. the receipt names that day', new RegExp(`${tomorrow} swapped`).test(laterDone), laterDone.slice(-300))
+const before5e = await cardCount()
+check('5d5. a day already gone', await say('make yesterday a cardio session') === true)
+const gone = await until(body, t => /has been and gone, so there's no session to change on it/.test(t), 60)
+check('5d6. ...is refused in words, not carded', /has been and gone, so there's no session to change on it/.test(gone) && (await cardCount()) === before5e, gone.slice(-300))
 check('5e. and today is still the planned session', JSON.stringify(await ev('window.__todayNames()')) === JSON.stringify(start))
 await shoot('chat-session-kind-refused')
 

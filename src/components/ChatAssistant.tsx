@@ -93,7 +93,7 @@ import { bestAmongLogged, logBubble } from '@/lib/log-words'
 import { appAsksFirst } from '@/lib/app-asks-first'
 import { logDayFor, refusalToTakeOff, type PastLogDay } from '@/lib/chat-log-date'
 import { planStartDate } from '@/lib/program-calendar'
-import { ask, whichOne, didNotSave, personalBest, bestReadingOf, recordPhrase, weeksOnPlanSentence, turnedDownLine, whenSaid, NOT_LOADED_YET, WEEK_NOT_LOADED, RECEIPTS, RECEIPTS_UNDONE, SESSION_KIND_BLOCK_ADDED, LOG_WORDS, OFFER_UNREACHABLE, SCOPE, MORE_MEALS, DAY_MOVE, REBALANCE, PLAN_RESTART, layoffCardLine, coachShortcutLabel } from '@/lib/coach-voice'
+import { ask, whichOne, didNotSave, personalBest, bestReadingOf, recordPhrase, weeksOnPlanSentence, turnedDownLine, whenSaid, NOT_LOADED_YET, WEEK_NOT_LOADED, RECEIPTS, RECEIPTS_UNDONE, SESSION_KIND_BLOCK_ADDED, sessionKindOtherDayDone, LOG_WORDS, OFFER_UNREACHABLE, SCOPE, MORE_MEALS, DAY_MOVE, REBALANCE, PLAN_RESTART, layoffCardLine, coachShortcutLabel } from '@/lib/coach-voice'
 import { layoffStatus, NO_LAYOFF, type LayoffStatus } from '@/lib/layoff'
 import { restartStillOffered } from '@/lib/plan-restart'
 import { getLastWorkingSessionDate, getSetsForDates, ensureSessionSynced, writeHistoricalSession, type SaveSetInput } from '@/lib/set-log-store'
@@ -4510,8 +4510,45 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     if (!week) return null
     const asked = typeof rawArgs.day === 'string' ? rawArgs.day.trim() : ''
     const todayName = new Date(`${activeSession.date}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long' })
+    const movesAsked = Array.isArray(rawArgs.moves) ? rawArgs.moves.map(m => String(m)).filter(Boolean) : []
     if (asked && !/^today$/i.test(asked) && asked.toLowerCase() !== todayName.toLowerCase()) {
-      return { refusal: `I can only change today's session this way — it's a today-only swap. On ${asked} the plan is as written; ask me on the day.` }
+      // A LATER DAY THIS WEEK (advise, then allow, fix 8 (5); the screen's peek does the same): read in ITS OWN plan
+      // week, off its week-strip cell, so a Thursday-start plan's Saturday lands in next plan week's row.
+      const named = sessionRefForDayArg(asked, { todayDate: activeSession.date, cells: trainingWeek.days, weekNumber: activeSession.liveWeek })
+      if ('refusal' in named) return { refusal: named.refusal }
+      if (named.date < activeSession.date) return { refusal: `${named.sayDay} has been and gone, so there's no session to change on it. If you trained something else that day, tell me and I'll log it.` }
+      const cell = trainingWeek.days.find(c => c.date === named.date)
+      if (!cell || cell.planWeek == null) return { refusal: "I can't see that day's plan just now. Try again in a moment." }
+      const ref = sessionRefFromCell(cell, cell.planWeek)
+      const target = editTarget(ref)
+      if (!target.ok) return { refusal: target.refusal }
+      // A REST DAY HAS NO ROW: the empty one the chat fills for "put a run on Saturday" (the library then says the
+      // recovery cost first, its own rest-day branch).
+      const withRow = mesocycle.map(w => w.week_number !== ref.weekNumber || w.days.some(d => d.day === target.planDayName) ? w : { ...w, days: [...w.days, emptyRestRow(target.planDayName)] })
+      const later = await planSessionKindToday({
+        mesocycle: withRow, profile: poolProfile, weekNumber: ref.weekNumber, dayName: target.planDayName, kind, moves: movesAsked,
+        exclusions: exerciseExclusions, loggedSets: 0, sayDay: ref.sayDay,
+      })
+      if (!later.ok) return { refusal: sayDayIn(later.refusal, ref) ?? later.refusal }
+      const w0 = buildSessionKindTodayProposal(later.offer, ref.sayDay)
+      // ON A REST DAY there is nothing it is "instead of": the lead says what goes on the day.
+      const restDay = !later.offer.added && (withRow.find(x => x.week_number === ref.weekNumber)?.days.find(d => d.day === target.planDayName)?.exercises.length ?? 0) === 0
+      const w = restDay ? { ...w0, lead: ask(`put a ${later.offer.label.toLowerCase()} session on ${ref.sayDay}`) } : w0
+      const why = typeof rawArgs.reason === 'string' ? rawArgs.reason : undefined
+      return {
+        scopeKey: `${profile.id}:propose_session_kind_today:${target.planDayName}:${ref.weekNumber}`,
+        preconditions: { day: target.planDayName, kind, date: ref.date },
+        payload: { weekNumber: ref.weekNumber, dayName: target.planDayName, sayDay: ref.sayDay, date: ref.date, offer: later.offer, reason: why },
+        preImage: mesocycle,
+        diff: {
+          lead: sayDayIn(w.lead, ref) ?? w.lead,
+          rows: w.items.map(i => ({ field: i.name, before: '', after: i.dose })),
+          // THE REASON FIRST, ON SHOW (a cost line always shows): the library's advice (a rest day's recovery cost).
+          implications: w.notes.map(text => ({ severity: later.offer.asked.some(a => a.reason === text) || later.offer.advice.includes(text) ? 'warn' as const : 'info' as const, text: sayDayIn(text, ref) ?? text })),
+          rationale: why,
+          reversible: true,
+        },
+      }
     }
     const on = editDayFor('', week)
     if (!on.ok) return { refusal: on.reason }
@@ -8914,11 +8951,13 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       undoToken = ok ? row.id : undefined
     } else if (row.kind === 'propose_session_kind_today') {
       const payload = row.payload as unknown as SessionKindTodayPayload
-      const result = await executeSessionKindToday(poolProfile, mesocycle, payload, activeSession.logs.filter(l => !l.is_warmup).length)
+      // Sets logged TODAY decide a started session; a later day's card has none (fix 8 (5)).
+      const forToday = !payload.date || payload.date === activeSession.date
+      const result = await executeSessionKindToday(poolProfile, mesocycle, payload, forToday ? activeSession.logs.filter(l => !l.is_warmup).length : 0)
       onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
       receipt = sayReceipt(result.receipt, payload)
       const ok = receipt.failed.length === 0
-      title = ok ? (payload.offer.added ? SESSION_KIND_BLOCK_ADDED : RECEIPTS['propose_session_kind_today'].done) : RECEIPTS['propose_session_kind_today'].failed
+      title = ok ? (payload.offer.added ? SESSION_KIND_BLOCK_ADDED : forToday ? RECEIPTS['propose_session_kind_today'].done : sessionKindOtherDayDone(payload.sayDay ?? payload.dayName)) : RECEIPTS['propose_session_kind_today'].failed
       rows = ok ? receipt.landed.map(line => { const [label, detail] = line.split(': '); return { label, detail } }) : []
       undoToken = ok ? row.id : undefined
     } else if (row.kind === 'propose_cardio_session') {
@@ -9516,7 +9555,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         // from the marker the swap stored, and refused once working sets are
         // logged against the new session.
         const payload = row.payload as unknown as SessionKindTodayPayload
-        const working = activeSession.logs.filter(l => !l.is_warmup)
+        // Today's logged sets hold today's session; a later day's has none logged (fix 8 (5)).
+        const working = !payload.date || payload.date === activeSession.date ? activeSession.logs.filter(l => !l.is_warmup) : []
         const back = await undoSessionKindTodayWrite(profile.id, mesocycle, payload.weekNumber, payload.dayName, working.length, [...new Set(working.map(l => l.exercise_name))])
         if (!back.ok) return { refused: back.refusal, keep: false }
         onMesocycleUpdated(back.mesocycle)

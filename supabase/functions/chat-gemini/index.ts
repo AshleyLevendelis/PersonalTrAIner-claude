@@ -1282,7 +1282,7 @@ const toolDeclarations = [
   {
     name: "propose_session_kind_today",
     description:
-      "PROPOSES replacing TODAY'S WHOLE SESSION with a different KIND of session — cardio, functional, bodybuilding or hybrid — for today only. This does NOT apply anything: the app builds the session from their own kit, injuries and exercises to avoid, shows it, and the user taps Confirm. Use it when they want a different TYPE of workout today: 'let's do a cardio workout today', 'I can't do weights today', 'give me a functional workout today with sled push and box jumps', 'can I do a bodybuilding session today instead'. WHAT IT DOES, so you can say it plainly: the whole day changes, MAIN LIFT INCLUDED (Ashley's ruling), and the main lift is back the next time it is due — missing it today does not change its weight; the day is back to the planned session next week. IT IS NOT propose_session_rebuild: that one keeps the main lift and swaps the rest for more of the same kind ('give me something different today', 'I'm bored of this one'). IT IS NOT propose_style_change: that rebuilds the rest of their plan in a new style for good. IT IS NOT propose_cardio_session, which puts a cardio session on a day that has none. Pass the moves they NAMED in `moves`, in their words — never add moves they did not name; the app says which of them it cannot do with their kit (or does not have at all) and what it used instead.",
+      "PROPOSES replacing TODAY'S WHOLE SESSION (or, when they name one, a LATER day's this week) with a different KIND of session — cardio, functional, bodybuilding or hybrid — for that day only. Pass `day` only when they name a day other than today. This does NOT apply anything: the app builds the session from their own kit, injuries and exercises to avoid, shows it, and the user taps Confirm. Use it when they want a different TYPE of workout today: 'let's do a cardio workout today', 'I can't do weights today', 'give me a functional workout today with sled push and box jumps', 'can I do a bodybuilding session today instead'. WHAT IT DOES, so you can say it plainly: the whole day changes, MAIN LIFT INCLUDED (Ashley's ruling), and the main lift is back the next time it is due — missing it today does not change its weight; the day is back to the planned session next week. IT IS NOT propose_session_rebuild: that one keeps the main lift and swaps the rest for more of the same kind ('give me something different today', 'I'm bored of this one'). IT IS NOT propose_style_change: that rebuilds the rest of their plan in a new style for good. IT IS NOT propose_cardio_session, which puts a cardio session on a day that has none. Pass the moves they NAMED in `moves`, in their words — never add moves they did not name; the app says which of them it cannot do with their kit (or does not have at all) and what it used instead.",
     parameters: {
       type: "object",
       properties: {
@@ -1290,6 +1290,10 @@ const toolDeclarations = [
           type: "string",
           enum: ["cardio", "functional", "bodybuilding", "hybrid"],
           description: "The kind of session they asked for. 'Cardio', 'conditioning', 'HIIT', 'no weights' mean cardio. 'Functional', 'athletic', 'circuit', 'CrossFit-style', sled pushes, box jumps, swings and carries mean functional.",
+        },
+        day: {
+          type: "string",
+          description: "The weekday, ONLY when they name a later day this week ('make Thursday a cardio session'). Omit for today.",
         },
         moves: {
           type: "array",
@@ -2910,7 +2914,7 @@ When the user says they're away or at a different gym for a period and will trai
 - Do not reach for propose_volume_change for a TIME problem. Fewer sets across the board is a different thing from a shorter session, and time is what they told you about.
 
 === 3d4. A DIFFERENT KIND OF SESSION TODAY (propose_session_kind_today) ===
-- "Let's do a cardio workout today", "I can't do weights today", "give me a functional workout today with sled push and box jumps", "can I do a bodybuilding session today instead" — call propose_session_kind_today with the kind (cardio, functional, bodybuilding or hybrid) and, in moves, the exercises they named in their own words. They want a different TYPE of session, for today.
+- "Let's do a cardio workout today", "I can't do weights today", "give me a functional workout today with sled push and box jumps", "can I do a bodybuilding session today instead" — call propose_session_kind_today with the kind (cardio, functional, bodybuilding or hybrid) and, in moves, the exercises they named in their own words. They want a different TYPE of session, for today. A LATER day this week works the same way ("make Thursday cardio this week"): pass that day; that week only, the plan is back the week after.
 - THE DISTINCTION, word for word: SAME KIND, different exercises ("something different today", "I'm bored of this one") is propose_session_rebuild, which keeps the main lift. A DIFFERENT KIND today (cardio, functional, a different style) is this tool, which replaces the whole day. A different kind FROM NOW ON ("switch me to functional for good") is propose_style_change. If you cannot tell whether they mean today or for good, ask.
 - Say what it will do, in their terms: the whole session changes for today, main lift included; the main lift is back the next time it is due and missing it today does not change its weight; the day is back to the planned session next week. NEVER list the exercises yourself and never promise a move they named — the app builds it from their kit and injuries, and the card says which named moves it could not include and what it used instead (there is no sled in the app at all, so never promise one).
 - Once a working set is logged today, a session they have started is not redrawn: call it anyway and the app adds a block of the new kind AFTER the started session (about twenty minutes, no second warm-up or heavy main lift), with the reason first. Say that plainly: their session stays, the block goes on the end, and the next session may feel a little heavier.
@@ -5363,7 +5367,7 @@ Keep this context in mind to ensure your greetings and questions naturally align
             reply: "",
             proposal: {
               kind: "propose_session_kind_today",
-              rawArgs: { kind: args.kind, moves: args.moves, reason: args.reason },
+              rawArgs: { kind: args.kind, moves: args.moves, reason: args.reason, day: args.day },
             },
           }),
           { headers: { ...corsHeaders, "Content-Type": "application/json" } }

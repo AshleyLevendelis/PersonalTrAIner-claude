@@ -1773,3 +1773,6 @@ export function coachMessageChips(key: string, d: { pattern?: { kind: string } |
 
 /** The receipt title when the different kind went on AFTER a started session (fix 8): nothing was swapped. */
 export const SESSION_KIND_BLOCK_ADDED = 'Block added'
+
+/** The receipt title for a different kind of session on a LATER day this week (fix 8 (5)): "Thursday swapped". */
+export const sessionKindOtherDayDone = (day: string): string => `${day} swapped`

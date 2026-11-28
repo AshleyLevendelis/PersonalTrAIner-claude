@@ -1496,6 +1496,8 @@ export async function executeSessionRebuild(
 export interface SessionKindTodayPayload {
   weekNumber: number
   dayName: string
+  /** The date the card is for, when it is a LATER day this week (fix 8 (5)); absent: today. */
+  date?: string
   /** The weekday shown, when it is not the plan row's own name. Only ever read to word a receipt. */
   sayDay?: string
   /** The offer the card showed — the confirm writes exactly this week, or nothing. */
@@ -1526,7 +1528,9 @@ export async function executeSessionKindToday(
   // Fetched when used: this file is in the first download (TodayPanel imports
   // it), and the builder need not be (test:bundle, 20 Oct 2026).
   const { confirmSessionKindToday } = await import('./session-kind')
-  const done = confirmSessionKindToday(mesocycle, payload.offer)
+  // A REST DAY HAS NO ROW: the empty one the card was built on (fix 8 (5)), so the confirm compares like with like.
+  const withRow = mesocycle.map(w => w.week_number !== payload.weekNumber || w.days.some(d => d.day === payload.dayName) || !payload.offer.week.days.some(d => d.day === payload.dayName) ? w : { ...w, days: [...w.days, emptyRestRow(payload.dayName)] })
+  const done = confirmSessionKindToday(withRow, payload.offer)
   if (!done.ok) return { mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'session_kind', error: done.refusal }] } }
   // THE RECEIPT SAYS WHICH (fix 8): an added block is on top of the session, not in place of it.
   const landed = [payload.offer.added
