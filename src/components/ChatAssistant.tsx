@@ -4511,7 +4511,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
    * TODAY ONLY, in code: a day that is not today is refused before any trial,
    * because her ruling is about today and the tool says so.
    */
-  const buildKindTodayCard = async (rawArgs: Record<string, unknown>): Promise<{
+  const buildKindTodayCard = async (rawArgs: Record<string, unknown>, userSaid = ''): Promise<{
     scopeKey: string
     preconditions: Record<string, unknown>
     payload: SessionKindTodayPayload
@@ -4529,6 +4529,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     if (asked && !/^today$/i.test(asked) && asked.toLowerCase() !== todayName.toLowerCase()) {
       // A LATER DAY THIS WEEK (advise, then allow, fix 8 (5); the screen's peek does the same): read in ITS OWN plan
       // week, off its week-strip cell, so a Thursday-start plan's Saturday lands in next plan week's row.
+      // NEVER OFF A MAYBE (his 15 Sep 2026 ruling for putting a session on a day; the lead's review MUST 2): a hedge
+      // about a day to come ("I might do some cardio Saturday") changes nothing, read against his WHOLE message.
+      if (isHedged(userSaid)) return { refusal: "Sounds like a maybe — say the word when you've decided and I'll change that day." }
       const named = sessionRefForDayArg(asked, { todayDate: activeSession.date, cells: trainingWeek.days, weekNumber: activeSession.liveWeek })
       if ('refusal' in named) return { refusal: named.refusal }
       if (named.date < activeSession.date) return { refusal: `${named.sayDay} has been and gone, so there's no session to change on it. If you trained something else that day, tell me and I'll log it.` }
@@ -7391,7 +7394,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         else if (rebuilt) built = { scopeKey: rebuilt.scopeKey, preconditions: rebuilt.preconditions, payload: rebuilt.payload as unknown as Record<string, unknown>, preImage: rebuilt.preImage, diff: rebuilt.diff }
         else refusal = "I couldn't work out which session you meant — tell me the day."
       } else if (result.proposal.kind === 'propose_session_kind_today' && result.proposal.rawArgs) {
-        const kindCard = await buildKindTodayCard(result.proposal.rawArgs)
+        const kindCard = await buildKindTodayCard(result.proposal.rawArgs, userSaid)
         if (kindCard && 'refusal' in kindCard) refusal = kindCard.refusal
         else if (kindCard) built = { scopeKey: kindCard.scopeKey, preconditions: kindCard.preconditions, payload: kindCard.payload as unknown as Record<string, unknown>, preImage: kindCard.preImage, diff: kindCard.diff }
         else refusal = "I can't see today's session just now, so nothing has changed."

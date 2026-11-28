@@ -39,6 +39,7 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
       // A LATER DAY THIS WEEK, and one already gone, named by weekday from the page's own today (fix 8 (5)).
       const wd = n => { const [y, m, d] = String(window.__todayStr).split('-').map(Number); return new Date(y, m - 1, d + n).toLocaleDateString('en-GB', { weekday: 'long' }) }
       if (/tomorrow/i.test(said)) return card({ kind: 'cardio', day: wd(1) })
+      if (/might do/i.test(said)) return card({ kind: 'cardio', day: wd(2) })
       if (/yesterday/i.test(said)) return card({ kind: 'cardio', day: wd(-1) })
       return reply({ reply: 'Sure.' })
     }
@@ -122,6 +123,11 @@ await shoot('chat-session-kind-later-day')
 check('5d3. Apply', await button('/^Apply/'))
 const laterDone = await until(body, t => new RegExp(`${tomorrow} swapped`).test(t), 60)
 check('5d4. the receipt names that day', new RegExp(`${tomorrow} swapped`).test(laterDone), laterDone.slice(-300))
+// NEVER OFF A MAYBE (his 15 Sep ruling; the lead's review MUST 2): a hedge about a day to come gets words, no card.
+const beforeHedge = await cardCount()
+check('5d4b. a maybe about a later day', await say('I might do some cardio the day after tomorrow') === true)
+const hedge = await until(body, t => /Sounds like a maybe/.test(t), 60)
+check('5d4c. ...changes nothing: words, no card', /Sounds like a maybe/.test(hedge) && (await cardCount()) === beforeHedge, hedge.slice(-200))
 const before5e = await cardCount()
 check('5d5. a day already gone', await say('make yesterday a cardio session') === true)
 const gone = await until(body, t => /has been and gone, so there's no session to change on it/.test(t), 60)
