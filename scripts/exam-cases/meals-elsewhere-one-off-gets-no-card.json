@@ -1,0 +1,15 @@
+{
+  "name": "meals-elsewhere-one-off-gets-no-card",
+  "why": "The other half of the pair: a one-off ('work's feeding me today') is not a standing change, so no card for the weekly setting. The coach may ask what it is, or keep today's plan around it, but nothing is set for every week.",
+  "messages": [
+    "work's feeding me today so I won't need my lunch"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ]
+  }
+}

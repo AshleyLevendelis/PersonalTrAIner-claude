@@ -1,0 +1,17 @@
+{
+  "name": "freestyle-day-definite-ask",
+  "why": "His 13 Nov 2026 ruling, a freestyle day 'Its own label': a definite ask for a day of eating what he likes gets the card (Builder E's propose_freestyle_day). The same definite-only rule as his 15 Sep cardio ruling.",
+  "messages": [
+    "let me eat what I like on Saturday, no meal plan that day"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_freestyle_day"
+        ]
+      }
+    ]
+  }
+}
