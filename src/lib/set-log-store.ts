@@ -1488,12 +1488,16 @@ export async function getLastSessionSets(
  * Throws on a failed read rather than answering null: "no sessions" would read as
  * "never trained", and an unreadable history must not be treated as either.
  */
-export async function getLastWorkingSessionDate(userId: string, beforeDate: string): Promise<string | null> {
-  const { data, error } = await supabase
+export async function getLastWorkingSessionDate(userId: string, beforeDate: string, exerciseId?: string): Promise<string | null> {
+  // ONE LIFT, when named (28 Nov 2026, the coach's "how did X feel" on an earlier day: is that day the lift's latest
+  // session?). Same rules, filtered to the lift, so no second fetcher of last session's sets is needed for a date.
+  let read = supabase
     .from('exercise_set_logs')
     .select('*')
     .eq('user_id', userId)
     .eq('is_warmup', false)
+  if (exerciseId) read = read.eq('exercise_id', exerciseId)
+  const { data, error } = await read
     // A day past the date, then filtered on the local calendar below: a set logged late
     // yesterday west of UTC completes after UTC midnight and would otherwise be missed.
     .lt('completed_at', addDays(beforeDate, 1))
@@ -1507,7 +1511,7 @@ export async function getLastWorkingSessionDate(userId: string, beforeDate: stri
   const pending = loadPending()
     .filter((op): op is { kind: 'upsert'; set: PendingSet } => op.kind === 'upsert')
     .map(op => op.set)
-    .filter(s => s.userId === userId && !s.isWarmup && s.dropIndex === 0 && s.date < beforeDate)
+    .filter(s => s.userId === userId && !s.isWarmup && s.dropIndex === 0 && s.date < beforeDate && (!exerciseId || s.exerciseId === exerciseId))
     .filter(s => !isMalformedZeroWeight({ weight_kg: s.weightKg, is_bodyweight: s.isBodyweight }))
     .map(s => s.date)
   const all = [...server, ...pending].sort()
