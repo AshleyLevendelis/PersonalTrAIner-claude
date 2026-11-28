@@ -2607,11 +2607,21 @@ export async function executeSecondSportVolume(
 // opens the day again only when this write was what closed it.
 // ---------------------------------------------------------------------------
 
-/** Whether a day's session row was already marked done before the chat wrote to it; null when it cannot be read. */
-export async function sessionDoneBefore(sessionId: string): Promise<boolean | null> {
-  const { data, error } = await supabase.from('workout_sessions').select('*').eq('id', sessionId).maybeSingle()
-  if (error) return null
-  return !!(data as { is_completed?: boolean } | null)?.is_completed
+/** A past day's session row BEFORE the chat writes: null when there is none, 'unknown' when it cannot be read. */
+export async function pastSessionRow(userId: string, date: string): Promise<{ id: string; done: boolean } | null | 'unknown'> {
+  const { data, error } = await supabase.from('workout_sessions').select('*').eq('profile_id', userId).eq('date', date).maybeSingle()
+  if (error) return 'unknown'
+  const row = data as { id?: string; is_completed?: boolean } | null
+  return row?.id ? { id: row.id, done: !!row.is_completed } : null
+}
+
+/** Removes a day's session row the chat made, only while it holds no sets (Undo of a past-day log, SHOULD 4). */
+async function removeEmptyPastSession(userId: string, sessionId: string): Promise<boolean> {
+  const { data, error } = await supabase.from('exercise_set_logs').select('*').eq('user_id', userId).eq('session_id', sessionId)
+  if (error) return false
+  if (((data as unknown[] | null) ?? []).length > 0) return true // sets of his own are there: the day stays
+  const { error: delErr } = await supabase.from('workout_sessions').delete().eq('id', sessionId).eq('profile_id', userId)
+  return !delErr
 }
 
 /** Opens a past day again (the write that closed it is being undone). Throws on a refused write, so Undo can say so. */
@@ -2628,6 +2638,8 @@ export interface PastDayLogToken {
   /** The session row this write marked done, and whether it was ALREADY done (then Undo leaves it done). */
   sessionId: string | null
   wasDone: boolean
+  /** The write MADE the day's session row (none before): Undo removes it again once it holds no sets (SHOULD 4). */
+  created?: boolean
 }
 
 /**
@@ -2641,12 +2653,18 @@ export async function undoPastDayLog(
     deleteSet: (p: { userId: string; date: string; exerciseId: string; setNumber: number; isWarmup: boolean; dropIndex: number }) => void
     deleteCardioLog: (clientId: string) => Promise<unknown>
   },
-): Promise<{ ok: boolean }> {
+): Promise<{ ok: true } | { ok: false; partial: boolean }> {
   for (const k of token.logged) deps.deleteSet({ userId, date: token.date, exerciseId: k.exerciseId, setNumber: k.setNumber, isWarmup: false, dropIndex: 0 })
   for (const id of token.cardio) { try { await deps.deleteCardioLog(id) } catch (err) { console.error('Undoing a past-day activity failed:', err) } }
-  if (token.sessionId && !token.wasDone && token.logged.length > 0) {
-    try { await reopenPastSession(token.sessionId) } catch { return { ok: false } }
-  }
+  if (!token.sessionId || token.logged.length === 0) return { ok: true }
+  // THE DAY BACK AS IT WAS (SHOULD 4): a row this write made goes once it is empty; a day it closed is opened again.
+  // The sets are already off by here, so a failure is PARTIAL, said as such, never "Undo failed".
+  try {
+    if (token.created) {
+      await (await import('./set-log-store')).flushPending()
+      if (!(await removeEmptyPastSession(userId, token.sessionId))) return { ok: false, partial: true }
+    } else if (!token.wasDone) await reopenPastSession(token.sessionId)
+  } catch { return { ok: false, partial: true } }
   return { ok: true }
 }
 

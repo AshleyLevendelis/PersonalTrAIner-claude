@@ -22,7 +22,10 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
       const said = String(body.message || '')
       // "... on 2026-09-15" is the date the coach passes for a session from an earlier day.
       const m = /^did (.+?) (\\d+x\\d+ at [\\d.]+ ?kg)(?: on (\\S+))?$/.exec(said)
-      const logWorkout = m ? { date: m[3] || null, corrects_previous: false, entries: [{ raw_text: said, exercise_phrase: m[1], sets_phrase: m[2] }] } : undefined
+      // "did X 2x8 at 50 kg and X 2x6 at 55 kg on D": TWO groups of one lift in one message (the lead's SHOULD 4).
+      const two = /^did (.+?) (\\d+x\\d+ at [\\d.]+ ?kg) and (.+?) (\\d+x\\d+ at [\\d.]+ ?kg) on (\\S+)$/.exec(said)
+      const logWorkout = two ? { date: two[5], corrects_previous: false, entries: [{ raw_text: said, exercise_phrase: two[1], sets_phrase: two[2] }, { raw_text: said, exercise_phrase: two[3], sets_phrase: two[4] }] }
+        : m ? { date: m[3] || null, corrects_previous: false, entries: [{ raw_text: said, exercise_phrase: m[1], sets_phrase: m[2] }] } : undefined
       return new Response(JSON.stringify({ reply: logWorkout ? '' : 'Sure.', logWorkout }), { status: 200, headers: { 'Content-Type': 'application/json' } })
     }
     return realFetch(url, init)
@@ -183,7 +186,7 @@ const card8 = await ev(`(() => { const c = [...document.querySelectorAll('[data-
 check('8a3. the card says it was put back, in the same words as today\u2019s', /Put back/.test(card8) && /Those sets are off your log\./.test(card8), card8)
 check('8b. Undo took that day\u2019s three sets back', !after8.sets.some(r => r[3] === twentyBack), after8.sets)
 check('8c. ...and left yesterday\u2019s five exactly as they were', JSON.stringify(after8.sets.filter(r => r[3] === yesterday)) === JSON.stringify(before8.sets.filter(r => r[3] === yesterday)), after8.sets)
-check('8d. ...and the day is open again (this log had closed it)', !after8.sessions.some(r => r[0] === twentyBack && r[1] === true), after8.sessions)
+check('8d. ...and the day is as it was: the session row this log made is gone again', !after8.sessions.some(r => r[0] === twentyBack), after8.sessions)
 check('8e. ...yesterday is still a finished session', after8.sessions.some(r => r[0] === yesterday && r[1] === true), after8.sessions)
 // The §6 line added two sets to a day ALREADY done: its Undo takes the two back and leaves the day done. Its card is
 // the LAST one titled with yesterday (the §5 card above it holds the first three).
@@ -192,5 +195,13 @@ check('8e2. the second yesterday card has its Undo', undo8f === true, undo8f)
 const after8f = await until(() => ev(DB), v => v.sets.filter(r => r[3] === yesterday).length === 3, 60)
 check('8f. the second yesterday line\u2019s Undo took back its two sets, and only those', JSON.stringify(after8f.sets.filter(r => r[3] === yesterday).map(r => [r[1], r[2]]).sort()) === '[[1,50],[2,50],[3,50]]', after8f.sets)
 check('8g. ...and yesterday stays done: that line did not close it', after8f.sessions.some(r => r[0] === yesterday && r[1] === true), after8f.sessions)
+// TWO GROUPS OF ONE LIFT IN ONE MESSAGE (SHOULD 4): the save renumbers the second group; Undo takes back what landed.
+const thirtyBack = shift(today, -30)
+check('8h. the chat sent two groups of one lift for a day', await say(`did ${lift5} 2x8 at 50 kg and ${lift5} 2x6 at 55 kg on ${thirtyBack}`))
+const both = await until(() => ev(DB), v => v.sets.filter(r => r[3] === thirtyBack).length >= 4, 60)
+check('8i. ...all four sets landed on that day', both.sets.filter(r => r[3] === thirtyBack).length === 4, both.sets.filter(r => r[3] === thirtyBack))
+await ev(`(() => { const b = [...document.querySelectorAll('button')].filter(b => (b.textContent || '').trim() === 'Undo').pop(); if (b) b.click() })()`)
+const gone = await until(() => ev(DB), v => !v.sets.some(r => r[3] === thirtyBack), 60)
+check('8j. Undo takes back all four, the renumbered ones too', !gone.sets.some(r => r[3] === thirtyBack), gone.sets.filter(r => r[3] === thirtyBack))
 
 await finish()

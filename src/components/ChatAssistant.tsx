@@ -60,7 +60,7 @@ import { undoEatenCorrection } from '@/lib/eaten-correction'
 import { isBirthday } from '@/lib/body-units'
 import { wontText, timingRuleEffect, APPLIES_AT_NEXT_REBUILD } from '@/lib/fact-display'
 import { executeExerciseSwap, executeExerciseRemove, executeExerciseReorder, executeExerciseAdd, type ExerciseAddPayload, executeExerciseBan, type ExerciseBanPayload, undoSessionEdit, type ExerciseRemovePayload, type ExerciseReorderPayload, executeMealSwap, executeMealAddition, applyMealOptionToSlot, undoMealAddition, undoExerciseSwap, executeInjuryAdaptation, executeLastingInjury, executeInjuryRecovered, executeEquipmentAdaptation, executeVolumeChange, volumeStepForWeek, executeSessionShorten,
-  executeSessionRebuild, executeScheduleChange, executeStyleChange, executeGoalChange, executeSessionLength, executeRunningGoal, type RunningGoalPayload, executeConcurrentActivity, executeRestDay, undoRestDay, executeMissedSession, undoMissedSession, type MissedSessionPayload, undoWeekRangeChange, type ExerciseSwapPayload, type MealSwapPayload, type InjuryAdaptationPayload, type LastingInjuryPayload, type InjuryRecoveredPayload, type EquipmentAdaptationPayload, type VolumeChangePayload, type SessionShortenPayload, type SessionRebuildPayload, type ScheduleChangePayload, type StyleChangePayload, type GoalChangePayload, type SessionLengthPayload, type ConcurrentActivityPayload, type RestDayPayload, executeSessionMove, undoSessionMove, type SessionMovePayload, executeSwapForActivity, undoSwapForActivity, type SwapForActivityPayload, executeCircuitLog, undoCircuitLog, type CircuitLogPayload, executeCardioLog, undoCardioLog, type CardioLogPayload, executeCardioSession, emptyRestRow, type CardioSessionPayload, executeSessionKindToday, undoSessionKindTodayWrite, planExerciseDose, executeExerciseDose, type ExerciseDosePayload, sessionDoneBefore, undoPastDayLog, setPastSetEffort, type PastDayLogToken, type SessionKindTodayPayload, planAsSaved } from '@/lib/pending-action-executor'
+  executeSessionRebuild, executeScheduleChange, executeStyleChange, executeGoalChange, executeSessionLength, executeRunningGoal, type RunningGoalPayload, executeConcurrentActivity, executeRestDay, undoRestDay, executeMissedSession, undoMissedSession, type MissedSessionPayload, undoWeekRangeChange, type ExerciseSwapPayload, type MealSwapPayload, type InjuryAdaptationPayload, type LastingInjuryPayload, type InjuryRecoveredPayload, type EquipmentAdaptationPayload, type VolumeChangePayload, type SessionShortenPayload, type SessionRebuildPayload, type ScheduleChangePayload, type StyleChangePayload, type GoalChangePayload, type SessionLengthPayload, type ConcurrentActivityPayload, type RestDayPayload, executeSessionMove, undoSessionMove, type SessionMovePayload, executeSwapForActivity, undoSwapForActivity, type SwapForActivityPayload, executeCircuitLog, undoCircuitLog, type CircuitLogPayload, executeCardioLog, undoCardioLog, type CardioLogPayload, executeCardioSession, emptyRestRow, type CardioSessionPayload, executeSessionKindToday, undoSessionKindTodayWrite, planExerciseDose, executeExerciseDose, type ExerciseDosePayload, pastSessionRow, undoPastDayLog, setPastSetEffort, type PastDayLogToken, type SessionKindTodayPayload, planAsSaved } from '@/lib/pending-action-executor'
 import { planSessionKindToday, sessionKindFrom, buildSessionKindTodayProposal, SESSION_KINDS } from '@/lib/session-kind'
 import { STYLE_OPTIONS, OFFERED_STYLE_OPTIONS, DURATION_OPTIONS, GOAL_OPTIONS } from '@/lib/onboarding-slots'
 import { getDurationBudgetSeconds } from '@/lib/session-duration'
@@ -6884,17 +6884,27 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     let setsSaved = inputs.length === 0
     let sessionId: string | null = null
     let wasDone = false
+    let created = false
+    let written: { exerciseId: string; setNumber: number }[] = []
     if (inputs.length > 0) {
       try {
+        // THE DAY'S ROW BEFORE THIS WRITE (SHOULD 4): none means this write makes it, and Undo takes it away again.
+        // Unreadable: a day that already held sets is taken as done and as existing (Undo then leaves both).
+        const before = await pastSessionRow(profileId, day.date)
+        created = before === null
+        wasDone = before === 'unknown' ? existing.length > 0 : !!before?.done
         sessionId = await ensureSessionSynced(profileId, day.date, 'seeded')
-        // UNREADABLE BEFORE-STATE: a day that already held sets is taken as done (Undo then leaves it done).
-        wasDone = (await sessionDoneBefore(sessionId)) ?? existing.length > 0
         await writeHistoricalSession({
           userId: profileId, date: day.date, weekNumber, day: day.dayName,
           sets: inputs.map(i => ({ exerciseId: i.exerciseId, exerciseName: i.exerciseName, setNumber: i.setNumber, weightKg: i.weightKg, repsCompleted: i.repsCompleted, rpe: i.rpe ?? null, unit: i.unit, isBodyweight: i.isBodyweight, isWarmup: i.isWarmup, addedLoadKg: i.addedLoadKg, completedAt: `${day.date}T12:00:00` })),
         })
         await markSessionCompleted(sessionId, new Date(`${day.date}T12:00:00`))
         setsSaved = true
+        // WHAT LANDED, READ BACK (SHOULD 4): the save renumbers two groups of one lift that overlap, so the keys to undo
+        // are the day's sets now that were not there before, never the numbers this turn asked for.
+        const had = new Set(existing.map(l => `${l.exercise_id}|${l.set_number}|${l.is_warmup ? 1 : 0}`))
+        const now = (await getSetsForDates(profileId, [day.date]).catch(() => new Map())).get(day.date) as ExerciseSetLog[] | undefined
+        written = now ? now.filter(l => !l.is_warmup && (l.drop_index ?? 0) === 0 && !had.has(`${l.exercise_id}|${l.set_number}|0`)).map(l => ({ exerciseId: l.exercise_id ?? getExerciseId(l.exercise_name), setNumber: l.set_number })) : inputs.map(i => ({ exerciseId: i.exerciseId, setNumber: i.setNumber }))
       } catch { setsSaved = false }
     }
     onLogsUpdated?.()
@@ -6917,8 +6927,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         undoToken: saved ? JSON.stringify({
           past: {
             date: day.date,
-            logged: setsSaved ? inputs.map(i => ({ exerciseId: i.exerciseId, setNumber: i.setNumber })) : [],
-            cardio: cardioLogged, sessionId: setsSaved ? sessionId : null, wasDone,
+            logged: setsSaved ? written : [],
+            cardio: cardioLogged, sessionId: setsSaved ? sessionId : null, wasDone, created,
           } satisfies PastDayLogToken,
         }) : undefined,
       },
@@ -9482,7 +9492,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
           const back = await undoPastDayLog(profile.id, past, { deleteSet: activeSession.deleteSet, deleteCardioLog })
           activeSession.refresh()
           onLogsUpdated?.()
-          if (!back.ok) return { refused: RECEIPTS_UNDONE.failed, keep: true }
+          // PARTIAL IS SAID AS PARTIAL (SHOULD 4): the sets are off; only the day's mark could not be put back.
+          if (!back.ok) return { refused: back.partial ? "Those sets are off your log, but that day still shows as done. Mark it missed or a rest day from its menu if it wasn't." : RECEIPTS_UNDONE.failed, keep: !back.partial }
           return 'done'
         }
       } catch { /* not this shape: read below */ }
