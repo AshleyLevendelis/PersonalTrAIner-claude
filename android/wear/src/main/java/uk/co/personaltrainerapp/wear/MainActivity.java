@@ -62,7 +62,7 @@ public class MainActivity extends ComponentActivity {
         MainActivity a = open.get();
         // THE LIFT SCREENS FOLLOW THE PHONE (27 Nov 2026, his gym report): a set or a swap on the phone must not leave the
         // watch naming another exercise. A rest, an edit and the list are left as they are.
-        if (a != null) a.runOnUiThread(() -> { if (a.screen == Screen.HOME) a.showHome(); else if (a.screen == Screen.NEXT || a.screen == Screen.LOG) a.showLift(); });
+        if (a != null) a.runOnUiThread(() -> { if (a.screen == Screen.HOME || (a.screen == Screen.CARDIO_START && !a.hasLifting())) a.showHome(); else if (a.screen == Screen.NEXT || a.screen == Screen.LOG) a.showLift(); });
     }
 
     private enum Screen { HOME, NEXT, LOG, EDIT, REST, SUMMARY, LIST, CARDIO_START, CARDIO, PAUSED, CARDIO_DONE, EFFORT, SENT }
@@ -124,7 +124,7 @@ public class MainActivity extends ComponentActivity {
                 else if (l.endedAt > 0) showSummary();
                 else if (screen != Screen.EDIT && screen != Screen.LIST) showLift();
             } else if (WorkoutService.paused()) showPaused(); else showCardio();
-        } else if (screen != Screen.CARDIO_DONE && screen != Screen.EFFORT && screen != Screen.SUMMARY && screen != Screen.SENT) {
+        } else if (screen != Screen.CARDIO_DONE && screen != Screen.EFFORT && screen != Screen.SUMMARY && screen != Screen.SENT && !(screen == Screen.CARDIO_START && hasLifting())) {
             showHome();
         }
     }
@@ -150,8 +150,14 @@ public class MainActivity extends ComponentActivity {
             case CARDIO_DONE: toast("Save it, or tap Discard"); return;
             case EFFORT: showCardioDone(); return;
             case HOME: super.onBackPressed(); return;
+            case CARDIO_START: if (!hasLifting()) { super.onBackPressed(); return; } showHome(); return;
             default: showHome();
         }
+    }
+
+    private boolean hasLifting() {
+        TodayStore.Session s = TodayStore.read(this);
+        return s != null && !s.exercises.isEmpty();
     }
 
     private void onLive() {
@@ -202,21 +208,11 @@ public class MainActivity extends ComponentActivity {
 
     private void showHome() {
         TodayStore.Session s = TodayStore.read(this);
-        if (s != null && s.exercises.isEmpty() && s.cardio != null && !WorkoutService.LIVE.running) { cardioIndex = 0; showCardioStart(); return; }
+        // NOTHING TO LIFT (a cardio day, or nothing from the phone yet): straight to cardio, with no words about the
+        // phone (his "we dont need it. Clean it up", 28 Nov 2026).
+        if ((s == null || s.exercises.isEmpty()) && !WorkoutService.LIVE.running) { cardioIndex = 0; showCardioStart(); return; }
         begin(Screen.HOME);
-        if (s == null || s.exercises.isEmpty()) {
-            face.none();
-            space(56);
-            line(28).add("PERSONAL TRAINER", LABEL, 22, semibold()).spacing(0.18f);
-            space(40);
-            line(40).add("Open Exercise on your", TERTIARY, 30, medium());
-            line(40).add("phone once to get", TERTIARY, 30, medium());
-            line(40).add("today's session", TERTIARY, 30, medium());
-            grow();
-            outline("Cardio", 300, 92, 34, v -> showCardioStart());
-            space(52);
-            return;
-        }
+        if (s == null || s.exercises.isEmpty()) { showCardioStart(); return; }
         int done = 0, total = 0;
         for (TodayStore.Exercise x : s.exercises) { done += TodayStore.done(this, x); total += x.sets; }
         face.segments(exerciseStates(s), 226);
@@ -906,6 +902,8 @@ public class MainActivity extends ComponentActivity {
             if (zone > 0) e.put("zone", zone);
             if (l.steps >= 0) e.put("steps", l.steps);
             if (l.distanceM >= 0) e.put("distanceM", Math.round(l.distanceM));
+            long routeM = WorkoutService.realRouteMetres(l, System.currentTimeMillis());
+            if (routeM > 0) e.put("routeM", routeM); // the length of its own real GPS route
             if (l.kcal > 0) e.put("kcal", Math.round(l.kcal));
             if (l.readings > 0) { e.put("avgBpm", Math.round(l.sumBpm / (double) l.readings)); e.put("maxBpm", l.maxBpm); }
             PhoneLink.send(this, e);

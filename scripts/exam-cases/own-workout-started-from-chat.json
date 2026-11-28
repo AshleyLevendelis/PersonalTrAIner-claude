@@ -1,0 +1,17 @@
+{
+  "name": "own-workout-started-from-chat",
+  "why": "His request 25 Nov 2026 (a separate workout of his own, any day) and advise-then-allow fix 13 (28 Nov): the coach starts a workout of his OWN, beside the plan's, with propose_own_workout mode 'start', passing only what he named. Not a swap of today's session and not a refusal because a session is already planned: a day may hold two (his 28 Nov 'Allow, with a warning'). Worded away from the prompt's own example ('I want to do my own thing today: bench, rows and some curls').",
+  "messages": [
+    "got some energy left, put together a session of my own for me now as well: incline dumbbell press, cable flyes and hammer curls"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_own_workout"
+        ]
+      }
+    ]
+  }
+}

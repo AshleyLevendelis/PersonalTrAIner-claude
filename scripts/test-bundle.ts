@@ -261,8 +261,9 @@ console.log('\n1. The libraries are cached separately from the app')
   // 490 on the merged tree; 6 kB over it.
   // MOVED 27 Nov 2026: taking a logged activity off (the row's Remove, the coach's card) and the watch app's phone half (its Exercise part, WatchLink, and the link itself are their own lazy chunks, phone app only). 496 -> 500. MEASURED 495 before them on a clean copy, 496 with them.
   // MOVED 27 Nov 2026: 500 -> 508, the tester-toolkit branch merged with the watch app. MEASURED 499 on the merged tree.
-  headroom('a deploy re-downloads', appGzip, 508, 'kB gzipped')
-  check(`a deploy re-downloads ${appGzip} kB gzipped, under 508`, appGzip < 508, appGzip)
+  // MOVED 28 Nov 2026: 508 -> 515, the four-builder merge. MEASURED 507 on the merged tree.
+  headroom('a deploy re-downloads', appGzip, 515, 'kB gzipped')
+  check(`a deploy re-downloads ${appGzip} kB gzipped, under 515`, appGzip < 515, appGzip)
 }
 
 console.log('\n2. Two screens no ordinary load needs are not in it')
@@ -377,9 +378,11 @@ console.log('\n2b. The coach is not on the path to first paint')
   // MOVED 27 Nov 2026: 652 -> 656, taking a logged activity off and the watch app's phone half (the watch's own parts
   // are lazy, phone app only). MEASURED 651 before them on a clean copy, 652 with them.
   // MOVED 27 Nov 2026: 656 -> 664, the same merge. MEASURED 655 on the merged tree.
-  headroom('first paint fetches', firstLoadGzip, 664, 'kB gzipped')
+  // MOVED 28 Nov 2026: 664 -> 672, the four-builder merge (screens, watch steps, coach awareness, coach quality).
+  // MEASURED 663 on the merged tree.
+  headroom('first paint fetches', firstLoadGzip, 672, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
-    firstLoadGzip < 664, { firstLoadGzip, files: firstLoad.map(c => c.name) })
+    firstLoadGzip < 672, { firstLoadGzip, files: firstLoad.map(c => c.name) })
   check('...and neither the coach nor the markdown renderer is among those files',
     !firstLoad.some(c => c.name.startsWith('ChatAssistant') || c.name.startsWith('vendor-markdown')),
     firstLoad.map(c => c.name))
@@ -542,7 +545,10 @@ console.log('\n3. Nothing has crept back up')
   // MOVED 27 Nov 2026: 1713 -> 1721, the same merge. MEASURED 1712 on the merged tree.
   // MOVED 28 Nov 2026: 1721 -> 1725. MEASURED 1721 on main (b4682c62, the gym dry run fixes filled the last kB) and 1721
   // with the route map, which loads on demand and is not in this chunk.
-  const APP_CHUNK_BUDGET_KB = 1725
+  // MOVED 28 Nov 2026: 1725 -> 1735, advise-then-allow (the coach's rest-day session and the shared "Train anyway").
+  // MEASURED 1726 with them.
+  // MOVED 28 Nov 2026: 1735 -> 1750, the four-builder merge. MEASURED 1734 on the merged tree.
+  const APP_CHUNK_BUDGET_KB = 1750
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -892,7 +898,11 @@ console.log('\n3. Nothing has crept back up')
   // merged tree (watch-now, set rows, summary's live cardio). MEASURED 3590; 10 kB over today. The app chunk has 2 kB
   // left (1719 of 1721): the next change to it moves that line too.
   // MOVED 28 Nov 2026: 3600 -> 3610, the route map (its own on-demand chunk). MEASURED 3600 with it.
-  const TOTAL_BUDGET_KB = 3610
+  // MOVED 28 Nov 2026: 3610 -> 3625, advise-then-allow fixes 1-6 and the coach's rest-day session. MEASURED 3610 on the
+  // branch head, exactly on the old line (the check is a strict "under"). The app chunk measured 1727 of 1735.
+  // MOVED 28 Nov 2026: 3625 -> 3645, the four-builder merge. MEASURED 3625 on the merged tree (on the old line).
+  // MOVED 28 Nov 2026: 3645 -> 3665, the coach half (Builder B) merged with main after PR #84. MEASURED 3650.
+  const TOTAL_BUDGET_KB = 3665
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

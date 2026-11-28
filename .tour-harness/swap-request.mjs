@@ -238,7 +238,17 @@ if (cross) {
   //         because "Unchanged: … Sets × reps: 2×8" sits in the same card.
   // Reading the warn-severity lines fixes both: nothing else on the card is
   // one, so neither a silent card nor a neighbouring row can satisfy it.
-  const costs = [likeForLike, crossCard].flatMap(c => c?.warns ?? [])
+  // A SWAP ACROSS MOVEMENTS SAYS SO, as its own warning (advise-then-allow fix 17, 28 Nov 2026): set apart here, so a
+  // balance cost is still the only other warn line.
+  const ACROSS = /trains a different movement|does a different job there/
+  const COUNTED_SETS = /\d+[^.]*\bsets?\b/i
+  const acrossLines = [likeForLike, crossCard].flatMap(c => c?.warns ?? []).filter(w => ACROSS.test(w))
+  check('4e0. a swap he named across movements says which movements, and that it is his choice',
+    acrossLines.length > 0 && acrossLines.every(w => /^That puts .+ \(.+\) where .+'s session had .+ \(.+\)[:,] .+Fine if that's what you want/.test(w)), acrossLines)
+  // A warm-up or conditioning slot does a different JOB: never "keeps the work" there (the Leg Press here replaces a warm-up move).
+  check('4e1. a swap out of the warm-up says the session does a different job, never that it keeps the work',
+    acrossLines.some(w => /a warm-up move|conditioning/.test(w)) && acrossLines.filter(w => /a warm-up move|conditioning/.test(w)).every(w => /does a different job there/.test(w) && !/keeps the work/.test(w)), acrossLines)
+  const costs = [likeForLike, crossCard].flatMap(c => c?.warns ?? []).filter(w => !ACROSS.test(w))
   check('4e. at least one of the two swaps reports a balance cost, in its own warning line',
     costs.length > 0, { first: likeForLike?.warns, second: crossCard?.warns })
   // AND THE NUMBERS ARE IN THE SENTENCE SHE READS, not merely somewhere on the
@@ -265,8 +275,29 @@ if (cross) {
   // session-balance-cost's own header says a week no worse after gets silence.
   check('4g. ...and a swap that costs nothing stays quiet about balance',
     costs.length < 2, { first: likeForLike?.warns, second: crossCard?.warns })
+  check('4g2. ...and the balance line is still the card\'s, on the cross-pattern swap', (crossCard?.warns ?? []).some(w => !ACROSS.test(w) && (COUNTED_SETS.test(w) || /leaves nothing/i.test(w))), { first: likeForLike?.warns, second: crossCard?.warns })
   await shoot('swap-request-cost')
 }
+
+// 5. A HARD STOP ON THE SWAP CARD (advise-then-allow fix 17, the lead's review): pregnant, a jumping replacement she
+// names is refused in the app's words, and no card is drawn. (Pregnancy, not the knee ease-off: this page hands the
+// coach the saved profile, not App's pool profile, so an ease-off never reaches it here; test:swap-for-anything
+// holds the ease-off case on the rule itself.)
+await send('Page.navigate', { url: `http://127.0.0.1:${port}/?pregnant=1&n=stop` })
+await wait(4000)
+let up5 = await ev(`!!document.querySelector('textarea')`)
+for (let i = 0; i < 20 && !up5; i++) { await wait(500); up5 = await ev(`!!document.querySelector('textarea')`) }
+const cardsBefore = await ev(`document.querySelectorAll('[data-testid="proposal-card"]').length`)
+const target5 = await ev(`window.__swapTarget`)
+await ev(`window.__swapOld = ${JSON.stringify(target5?.full ?? swapTarget.full)}; window.__swapNew = 'Box Jumps'`)
+await ev(`(() => { const t = document.querySelector('textarea'); if (t) (${setValue})(t, 'swap this exercise for box jumps') })()`)
+await wait(400)
+check('5a. pregnant, asking for a jumping replacement', up5 === true && await ev(`(() => { const b = [...document.querySelectorAll('button')].find(x => /send/i.test(x.getAttribute('aria-label') || '')); if (!b || b.disabled) return false; b.click(); return true })()`))
+let said5 = ''
+for (let i = 0; i < 30 && !/won't swap it in/.test(said5); i++) { await wait(300); said5 = await ev('document.body.innerText') }
+check('5b. refused in the app\'s words: a jumping move, left out while pregnant', /Box Jumps is a jumping move, which your plan leaves out while you're pregnant, so I won't swap it in\./.test(said5), said5.slice(-300))
+check('5c. ...and no card to tap', (await ev(`document.querySelectorAll('[data-testid="proposal-card"]').length`)) === cardsBefore)
+await shoot('swap-request-hard-stop')
 
 const err = await ev('window.__err ?? null')
 check('3. no uncaught error on the page', err === null, err)

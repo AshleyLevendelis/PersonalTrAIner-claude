@@ -79,6 +79,13 @@ async function main() {
   check('a stored row\'s line reads its distance', cardioLine({ activity_name: 'Run', duration_minutes: 40, intensity_rpe: 7, distance_km: 5.25 }) === 'Run · 40 min · Hard · 5.25 km')
   const ai = formatCardioLogsForAI([{ user_id: 'u', date: '2026-10-20', activity_name: 'Run', duration_minutes: 40, intensity_rpe: 7, distance_km: 6 }])
   check('the coach\'s history line carries it', /Run for 40min at RPE 7, 6 km/.test(ai), ai)
+  // STEPS AND CALORIES of a recorded walk or run reach the coach too; an estimate says so; nothing when 0 or absent.
+  const rec = formatCardioLogsForAI([{ user_id: 'u', date: '2026-10-20', activity_name: 'Walk', duration_minutes: 30, intensity_rpe: 3, steps: 3412.4, active_kcal: 141.6, kcal_estimated: true }])
+  check('the coach\'s line carries a recorded walk\'s steps and calories, the estimate marked', /Walk for 30min at RPE 3, 3,412 steps, 142 kcal burned \(an estimate\)/.test(rec), rec)
+  const watched = formatCardioLogsForAI([{ user_id: 'u', date: '2026-10-20', activity_name: 'Walk', duration_minutes: 30, intensity_rpe: 3, steps: 3000, active_kcal: 120, kcal_estimated: false }])
+  check('...a watch\'s own figure is not called an estimate', /3,000 steps, 120 kcal burned/.test(watched) && !/estimate/.test(watched), watched)
+  const none = formatCardioLogsForAI([{ user_id: 'u', date: '2026-10-20', activity_name: 'Walk', duration_minutes: 30, intensity_rpe: 3, steps: 0, active_kcal: 0 }, { user_id: 'u', date: '2026-10-21', activity_name: 'Walk', duration_minutes: 30, intensity_rpe: 3, steps: null, active_kcal: null }])
+  check('...and nothing when there are none', !/steps|kcal/.test(none), none)
 
   const { makeFakeSupabase } = await import('../.tour-harness/fake-supabase')
   const { setSupabaseClient } = await import('../src/lib/supabase')
@@ -168,7 +175,7 @@ async function main() {
     && /hips and pelvis feel on the skipping/.test(easeOffQuestion('Skipping rope', [{ ...knee, injury_code: 'hips' }], now)?.text ?? ''))
   const both = easeOffQuestion('Football', [{ ...knee, injury_code: 'ankles', expires_at: '2026-10-30T12:00:00' }, knee], now)
   check('two running: ONE question, about the one ending soonest', /knees feel on that session/.test(both?.text ?? ''), both)
-  check('the chat asks it after the log, saved before it is shown, never blocking the write', /if \(receipt\.landed\.length > 0\) \{\s*const q = easeOffQuestion\(payload\.activityName, activeAdaptations, getAppNow\(profile\.id\)\)\s*if \(q\) followUp = \{ text: q\.text, chips: \[q\.fine, q\.hurtMessage\] \}/.test(confirm)
+  check('the chat asks it after the log, saved before it is shown, never blocking the write', /if \(receipt\.landed\.length > 0\) \{[\s\S]{0,300}?const q = easeOffQuestion\(payload\.activityName, activeAdaptations[^,]*, getAppNow\(profile\.id\)\)\s*if \(q\) followUp = \{ text: q\.text, chips: \[q\.fine, q\.hurtMessage\] \}/.test(confirm)
     && /if \(followUp\) \{[\s\S]{0,400}from\('chat_messages'\)[\s\S]{0,200}\.insert\(/.test(chat))
   const row = strip(readFileSync('src/components/exercise/CardioSetRow.tsx', 'utf8'))
   check('the screen asks it after its save from the ease-offs running now', /getActiveAdaptations\(profileId\)[\s\S]{0,120}easeOffQuestion\(loggedName, rows, getAppNow\(profileId\)\)/.test(row))

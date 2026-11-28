@@ -32,12 +32,13 @@ screen counterpart are in `docs/coach-screen-parity.md`.
 | `propose_exercise_reorder` | yes | an instant save | (no words rule: one day's order; a superset moves together) |
 | `propose_exercise_swap` | yes | a card (`propose_exercise_swap`) | (no words rule: the card offers Just today or Whole block; he picks the scope) |
 
-## One day's session (9)
+## One day's session (11)
 
 | Action | On the screen too | Arrives as | His words must... |
 |---|---|---|---|
 | `propose_cardio_session` | yes | a card (`propose_cardio_session`) | never off a maybe |
 | `propose_missed_session` | yes | a card (`propose_missed_session`) | (no words rule: a past day only; offer-still-holds refuses a trained day) |
+| `propose_own_workout` | yes | a card (`propose_own_workout`) | (no words rule: only exercises he named or agreed to (the prompt); the card lists every one, and the day, before Apply) |
 | `propose_rest_day` | yes | a card (`propose_rest_day`) | never when asked "from now on" |
 | `propose_session_activity_swap` | yes | a card (`propose_session_activity_swap`) | never when asked "from now on"; never off a maybe |
 | `propose_session_kind_today` | yes | a card (`propose_session_kind_today`) | never when asked "from now on" |
@@ -45,6 +46,7 @@ screen counterpart are in `docs/coach-screen-parity.md`.
 | `propose_session_move` | yes | a card (`propose_session_move`) | never when asked "from now on" |
 | `propose_session_rebuild` | yes | a card (`propose_session_rebuild`) | never when asked "from now on" |
 | `propose_session_shorten` | yes | a card (`propose_session_shorten`) | never when asked "from now on" |
+| `propose_train_today` | yes | a card (`propose_train_today`) | never when asked "from now on" |
 
 ## The whole plan (13)
 
@@ -64,7 +66,7 @@ screen counterpart are in `docs/coach-screen-parity.md`.
 | `propose_style_change` | yes | a card (`propose_style_change`) | never off one occasion |
 | `propose_volume_change` | yes | a card (`propose_volume_change`) | never off one occasion |
 
-## Logging what was done (11)
+## Logging what was done (12)
 
 | Action | On the screen too | Arrives as | His words must... |
 |---|---|---|---|
@@ -79,6 +81,7 @@ screen counterpart are in `docs/coach-screen-parity.md`.
 | `propose_cardio_log` | yes | a card (`propose_cardio_log`) | (no words rule: past-tense cardio in his words (message-evidence)) |
 | `propose_cardio_remove` | yes | a card (`propose_cardio_remove`) | (no words rule: a log already made; the card names the log before Apply) |
 | `propose_circuit_log` | yes | a card (`propose_circuit_log`) | (no words rule: built only from rounds, times and effort in his words (message-evidence)) |
+| `propose_lift_effort` | yes | a card (`propose_lift_effort`) | never off a maybe |
 
 ## What the coach remembers (5)
 

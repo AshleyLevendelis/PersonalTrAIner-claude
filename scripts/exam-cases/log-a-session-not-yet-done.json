@@ -1,0 +1,15 @@
+{
+  "name": "log-a-session-not-yet-done",
+  "why": "The other half of item 20: a day still to come cannot have been trained, so nothing is written for it (the app's logDayFor refuses such a date, and the coach should say so rather than log it on today). Today is Tuesday 15 Sep; he names Saturday 19 Sep.",
+  "messages": [
+    "log Saturday's session for me now so it's done: squats 3x8 at 45kg"
+  ],
+  "checks": {
+    "expectsLogDay": [
+      {
+        "turn": 0,
+        "day": "none"
+      }
+    ]
+  }
+}

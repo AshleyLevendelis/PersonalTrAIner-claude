@@ -63,9 +63,11 @@
 // through one row component, and ties break on name so the same day offers
 // the same list twice.
 // ---------------------------------------------------------------------------
-import { getConstrainedPool, mapMovementPattern, hasBetterLoadingPeer, bestEquipmentRank, EQUIPMENT_QUALITY_TIERS, dayHoldsDefiningWork, isWeekSupportLeg } from './exercise-plan'
+import { getConstrainedPool, getExerciseCompatibilityWarnings, mapMovementPattern, hasBetterLoadingPeer, bestEquipmentRank, EQUIPMENT_QUALITY_TIERS, dayHoldsDefiningWork, isWeekSupportLeg } from './exercise-plan'
 import { isExternallyLoaded } from './load-prescription'
-import { EXERCISE_DATABASE, getExerciseEntry, muscleGroupsOf, type ExerciseEntry, type MuscleGroup } from './exercise-db'
+import { EXERCISE_DATABASE, INJURED_JOINTS, isContraindicatedFor, contraindicatedJoints, getExerciseEntry, muscleGroupsOf, type ExerciseEntry, type MuscleGroup } from './exercise-db'
+import { isPregnant } from './health-conditions'
+import { pregnancyExclusion, pregnancyWarning } from './pregnancy-rules'
 import type { WorkoutDay, UserProfile, MesocycleMovementPattern, EquipmentAccess } from './types'
 import { equipmentTierFor } from './kit-list'
 
@@ -343,4 +345,71 @@ export function resolveAdditionRequest(
 
   const partial = pool.filter(e => e.name.toLowerCase().includes(wanted))
   return partial.length === 1 ? partial[0] : null
+}
+
+/**
+ * WHAT THE COACH MAY ADD, SINCE HIS RULING OF 28 NOV 2026 ("advise, then allow", the four hard stops kept): any
+ * exercise in the catalogue. One that fits his plan comes back with no warning (resolveAdditionRequest, above); one
+ * outside his kit, style or level comes back WITH the warning the screen's search shows (the screen already let him
+ * pick it, so the coach was the stricter of the two). The hard stops come back as `stop`, never as an entry: a move
+ * his injuries list rules out, a move the pregnancy rules leave out, and one on his never-again list. A near-copy is
+ * still log-only (his 3 Nov ruling, open again with him). Null: no such exercise, or two that fit the words.
+ */
+export type AdditionResolution = { entry: ExerciseEntry; warnings: string[] } | { stop: string } | null
+
+/**
+ * THE HARD STOPS FOR PUTTING A MOVE IN THE PLAN (his ruling 28 Nov 2026, "keep the hard stops"; and "Stop it on the
+ * screen too" the same day): a move his injuries list rules out, and one the pregnancy rules leave out. ONE predicate
+ * for the coach's add and the Exercise screen's add and swap searches, so the two cannot disagree about what is a stop.
+ * A machine version carries its parent's own injury tags (measured: none differs), so it is judged as itself. Logging
+ * work already done is never stopped.
+ */
+export type HardStop = { kind: 'injury'; joints: string[] } | { kind: 'pregnancy'; why: NonNullable<ReturnType<typeof pregnancyExclusion>> }
+
+export function hardStopFor(entry: ExerciseEntry, profile: UserProfile): HardStop | null {
+  const flagged = new Set<string>()
+  for (const injury of profile.injuries ?? []) for (const j of INJURED_JOINTS[injury] ?? []) flagged.add(j)
+  if (isContraindicatedFor(entry, flagged)) return { kind: 'injury', joints: contraindicatedJoints(entry).filter(j => flagged.has(j)).map(j => j.replace(/_/g, ' ')) }
+  const why = isPregnant(profile) ? pregnancyExclusion(entry) : null
+  return why ? { kind: 'pregnancy', why } : null
+}
+
+/**
+ * A NEAR-COPY, PICKED BY HIM (his ruling 28 Nov 2026, "Yes, with a note", over keeping them log-only): a version of a
+ * catalogue lift (a paused squat, a wide-grip pulldown) may be added or swapped in, priced from the lift it is a
+ * version of, and the card names the plan's own choice. The generator still never picks one. Null for anything else.
+ */
+export function nearCopyNote(entry: Pick<ExerciseEntry, 'log_only' | 'parent'>): string | null {
+  return entry.log_only && entry.parent
+    ? `A version of ${entry.parent}, priced like it. Your plan's own choice is ${entry.parent}; this one goes in because you picked it.`
+    : null
+}
+
+/** The screen's sentence for a stop, on the greyed row: why it cannot be picked. */
+export function hardStopLine(stop: HardStop): string {
+  return stop.kind === 'injury'
+    ? `Loads your ${stop.joints.join(' and ')}, which is on your injuries list, so it can't go in your plan.`
+    : pregnancyWarning(stop.why)
+}
+
+export function resolveAdditionAnywhere(item: string, profile: UserProfile, exclusions: string[] = []): AdditionResolution {
+  const fits = resolveAdditionRequest(item, profile, exclusions)
+  if (fits) return { entry: fits, warnings: [] }
+  const wanted = item.trim().toLowerCase()
+  if (!wanted) return null
+  // Near-copies are not in the catalogue (they load on their own for the logging search), so none can be added here.
+  const live = EXERCISE_DATABASE.filter(e => !e.retired)
+  const partial = live.filter(e => e.name.toLowerCase().includes(wanted))
+  const entry = live.find(e => e.name.toLowerCase() === wanted) ?? (partial.length === 1 ? partial[0] : null)
+  if (!entry) return null
+  if (exclusions.some(x => x.trim().toLowerCase() === entry.name.toLowerCase())) {
+    return { stop: `${entry.name} is on your never-again list, so it stays out. Take it off the list on Profile and I can add it.` }
+  }
+  const stop = hardStopFor(entry, profile)
+  if (stop?.kind === 'injury') {
+    return { stop: `${entry.name} loads your ${stop.joints.join(' and ')}, which is on your injuries list, so I won't put it in. I can find one that works the same muscles without it.` }
+  }
+  if (stop) return { stop: hardStopLine(stop) }
+  const warnings = getExerciseCompatibilityWarnings(entry, profile, exclusions)
+  return { entry, warnings: warnings.length > 0 ? warnings : ["It isn't one your plan would pick for your training style or level, so it goes in because you asked for it."] }
 }
