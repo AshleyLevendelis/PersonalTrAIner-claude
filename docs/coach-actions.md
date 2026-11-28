@@ -4,12 +4,14 @@ GENERATED from the master list in `src/lib/offer-rules.ts` (`COACH_ACTIONS`) by 
 Do not edit by hand: `test:coach-actions` fails when this file and the list differ. The reasons behind each
 screen counterpart are in `docs/coach-screen-parity.md`.
 
-## Meals (13)
+## Meals (16)
 
 | Action | On the screen too | Arrives as | His words must... |
 |---|---|---|---|
 | `propose_custom_meal` | coach only | a card (`propose_custom_meal`) | (no words rule: a meal he describes; the builder costs and checks every line) |
 | `propose_eating_out` | yes | a card (`propose_eating_out`) | (no words rule: one meal on one day; the size is asked by the app) |
+| `propose_freestyle_day` | yes | a card (`propose_freestyle_day`) | never off a maybe |
+| `propose_macro_split` | yes | a card (`propose_macro_split`) | never off a maybe |
 | `propose_meal_addition` | coach only | a card (`propose_meal_addition`) | (no words rule: asked-for meals only; a question gets the app-sized answer (answer-first)) |
 | `propose_meal_day_move` | yes | a card (`propose_meal_day_move`) | (no words rule: two named days within the week; the trial shows every knock-on) |
 | `propose_meal_food_add` | yes | a card (`propose_meal_food_add`) | (no words rule: one food in one meal; the food must be in the food list) |
@@ -21,6 +23,7 @@ screen counterpart are in `docs/coach-screen-parity.md`.
 | `propose_meal_refit` | yes | a card (`propose_meal_refit`) | (no words rule: offered off the app's own drift verdict, not his words) |
 | `propose_meal_swap` | yes | a card (`propose_meal_swap`) | (no words rule: one meal on one day; the card names the day) |
 | `propose_meal_top_up` | yes | a card (`propose_meal_top_up`) | (no words rule: offered off the app's own short-pool verdict) |
+| `propose_meals_elsewhere` | yes | a card (`propose_meals_elsewhere`) | never off one occasion |
 
 ## One exercise (6)
 
@@ -49,10 +52,11 @@ screen counterpart are in `docs/coach-screen-parity.md`.
 | `propose_session_shorten` | yes | a card (`propose_session_shorten`) | never when asked "from now on" |
 | `propose_train_today` | yes | a card (`propose_train_today`) | never when asked "from now on" |
 
-## The whole plan (13)
+## The whole plan (14)
 
 | Action | On the screen too | Arrives as | His words must... |
 |---|---|---|---|
+| `propose_cardio_days` | yes | a card (`propose_cardio_days`) | never off one occasion |
 | `propose_concurrent_activity` | yes | a card (`propose_concurrent_activity`) | never off one occasion; never off a maybe |
 | `propose_equipment_adaptation` | yes | a card (`propose_equipment_adaptation`) | never when asked to hold or pause |
 | `propose_goal_change` | yes | a card (`propose_goal_change`) | (no words rule: a goal is lasting by nature; "instead" is not an occasion) |

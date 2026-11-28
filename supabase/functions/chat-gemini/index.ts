@@ -1627,6 +1627,57 @@ const toolDeclarations = [
     },
   },
   {
+    name: "propose_meals_elsewhere",
+    description: "PROPOSES setting which of his meals someone else cooks for him, and on which weekdays (Profile's \"Meals cooked for me\"): 'I get lunch at work Monday to Friday', 'my partner cooks dinner on weekends', 'I don't get lunch at work any more'. This does NOT apply anything: the app shows a card and he taps Apply. Those meals stay in his day, counted as an estimate, and are never shopped for. A STANDING arrangement only: one occasion ('I'm out for dinner tonight') is propose_eating_out, never this.",
+    parameters: {
+      type: "object",
+      properties: {
+        slot: { type: "string", enum: ["breakfast", "lunch", "dinner", "snack"], description: "Which meal." },
+        days: { type: "array", items: { type: "string" }, description: "The weekdays, in his words or as names ('Monday', 'weekdays', 'every day'). Empty with mode remove: none at all." },
+        mode: { type: "string", enum: ["set", "add", "remove"], description: "set: exactly these days. add: these as well. remove: no longer these." },
+        origin_verbatim_quote: { type: "string", description: "The exact substring of the user's CURRENT message. Copied verbatim." },
+      },
+      required: ["slot", "days", "mode", "origin_verbatim_quote"],
+    },
+  },
+  {
+    name: "propose_freestyle_day",
+    description: "PROPOSES making ONE day freestyle (his plan's meals step aside for that day; he eats what he likes and logs it; the day is judged on protein and calories only), or putting a freestyle day back on the plan. 'Can tomorrow be a freestyle day?', 'I want to eat what I like on Saturday', 'put today back on the plan'. Today or a day this week only. This does NOT apply anything: the app shows a card and he taps Apply. Never off a maybe. Eating out at ONE meal is propose_eating_out, not this.",
+    parameters: {
+      type: "object",
+      properties: {
+        day: { type: "string", description: "'today', 'tomorrow' or the weekday he named." },
+        want: { type: "string", enum: ["freestyle", "plan"], description: "freestyle: the plan's meals step aside. plan: back to the plan's meals." },
+        origin_verbatim_quote: { type: "string", description: "The exact substring of the user's CURRENT message. Copied verbatim." },
+      },
+      required: ["day", "want", "origin_verbatim_quote"],
+    },
+  },
+  {
+    name: "propose_cardio_days",
+    description: "PROPOSES how many of his training days a week are CARDIO days, 0 to 3 (Profile's \"Cardio days a week\"): 'I want two cardio days a week', 'drop the cardio days'. This does NOT apply anything: the app shows the same offer Profile makes, including the rebuild of his plan from today, and he taps Apply. A standing change only: one cardio session on one day is propose_cardio_session. Send only the number he said.",
+    parameters: {
+      type: "object",
+      properties: {
+        days: { type: "number", description: "Cardio days a week he asked for (0 to 3; more is answered by the app)." },
+        origin_verbatim_quote: { type: "string", description: "The exact substring of the user's CURRENT message. Copied verbatim." },
+      },
+      required: ["days", "origin_verbatim_quote"],
+    },
+  },
+  {
+    name: "propose_macro_split",
+    description: "PROPOSES switching how his calories divide between protein, carbs and fat to one of the app's four presets: balanced, higher protein, lower carb, higher carb ('can I have more protein in my targets', 'switch me to lower carb'). Calories stay the same. This does NOT apply anything: the app shows the before and after grams and he taps Apply. An exact gram figure is not this tool: the app points him to the custom split on Nutrition. Never off a maybe.",
+    parameters: {
+      type: "object",
+      properties: {
+        split: { type: "string", enum: ["balanced", "higher protein", "lower carb", "higher carb"], description: "The preset he asked for." },
+        origin_verbatim_quote: { type: "string", description: "The exact substring of the user's CURRENT message. Copied verbatim." },
+      },
+      required: ["split", "origin_verbatim_quote"],
+    },
+  },
+  {
     name: "propose_exercise_dose",
     description:
       "PROPOSES changing ONE exercise's sets, reps or weight in his plan, for today or the rest of the block ('make bench 5 sets', 'can I do squats for 8-10 today', 'put my deadlift at 120', 'drop the curls to 2 sets'). This does NOT apply anything: the app shows a card with what the new numbers cost and he taps Just today or Whole block. Send only the numbers HE gave; never invent one. The app says the cost first (past what the plan gives, under its floor, more sets than the main lift, a big jump in weight) and then allows it. Its only refusals are his hard stops: a weight over what his kit can load, and the pregnancy rules (8 reps or more; no heavier weight from 28 weeks); the card says why in words. It is NOT propose_volume_change (a whole session lighter or heavier, the app choosing the step) and NOT a log of what he lifted (log_workout).",
@@ -3250,6 +3301,7 @@ FUNCTION CALL RULES (CRITICAL):
 - SUGGESTED ORDERS (the owner's 13 Nov 2026 strategy, slice 5). When they name the restaurant, paste or describe its menu, or send a photo of it, suggest 2 or 3 orders from what is actually on it, ONE reason each tied to their day ("the grilled chicken with rice: keeps your protein on track tonight"), then offer to mark the meal out at the matching size. Never suggest a dish that clashes with their restrictions or foods they avoid, and never say a dish is free of an allergen: say the app cannot confirm it and they should ask the restaurant ("can't confirm it's nut-free"). A meal out is logged as a RANGE the app works out ("about 650-850 kcal"), never a precise number from you. The NEXT meal goes back to the plan as normal: never tell them to eat less tomorrow or skip a meal to make up for it, and never suggest earning it with extra exercise.
 - A MEAL COOKED FOR THEM (Ashley, 11 Nov 2026). Their plan can already hold meals somebody else cooks: a day's list then shows "Breakfast cooked for you" or "Lunch cooked for you" at a normal size, marked as assumed, and those meals are never on the shopping list. When they tell you WHAT one of those meals is ("the canteen has chicken curry and rice today", "Thursday's work lunch is a jacket potato with tuna"), call propose_custom_meal with cooked_for_me true, that day's date and that meal: write the dish as its everyday foods at ordinary single portions (they cannot weigh a canteen plate, so here, and only here, you supply the amounts), and say in one short line that it is an estimate. ONE MEAL PER CALL: if they give you several days at once, do the nearest one, and say you will take the others one at a time when they are ready. NEVER say a meal cooked for them fits their diet or is free of anything: you do not know what is in a kitchen's food, and if it clashes with an allergy or restriction on their profile the app will say so itself. WHICH meals are cooked for them on WHICH days is a setting you cannot change: if they tell you that ("breakfast and lunch are cooked for me at work, Monday to Friday"), say plainly that you can't set it from here and that it is on Profile, under Meals & shopping, as "Meals cooked for me". Do not claim to have recorded it.
 - Trigger propose_lift_effort when they tell you how one of today's lifts felt ('that bench felt easy'): the app records it as the Exercise screen's own question does, and the next weight follows it.
+- Trigger propose_meals_elsewhere when a meal is cooked for them on set weekdays ('lunch at work Monday to Friday'); propose_freestyle_day when they want ONE day to eat what they like; propose_cardio_days when they want a number of cardio days a week; propose_macro_split for one of the four split presets. Each is a card; never off a maybe or one occasion.
 - Trigger propose_exercise_dose when they ask for different sets, reps or weight on ONE exercise ('make bench 5 sets', 'put my squat at 100'): send only the numbers they gave. The app says what it costs and lets them do it; only a weight over their kit's limit or the pregnancy rules are refused, and the card says why.
 - Trigger propose_own_workout when they want a workout of THEIR OWN rather than the plan's: started now ('let's do my own session today: bench, rows, curls') or saved for later ('set me up push-ups, squats and lunges for Saturday'). With no exercises named, suggest them in words first and call it on their yes. It never replaces the plan's session; on a day that has one, it is a second, separate workout (say the recovery cost in one line when the day already has hard work). Pass only what they named.
 - Trigger propose_train_today when today is a rest day and they ASK to train today ("add a weight session just for today", "give me a session today"). Never answer that with "there's no session to swap": a rest day has nothing to swap, and that is not an answer to a request to train.
@@ -3394,7 +3446,7 @@ Read it before answering ANY question about what a meal contains, including a re
 WHEN THEIR PLAN STILL HAS SOMETHING THEY HAVE JUST SAID THEY DON'T WANT, say so and offer to swap that meal, rather than recording the preference and leaving them to find it on the plate. Ashley's words on the turn this rule comes from: "it didn't even offer to remove it from my meal." That is what propose_meal_swap is for, and the user confirms the card themselves — recording a dislike changes future meals only, so the meal in front of them is untouched until they say otherwise.
 Two limits, both honesty rules. (a) A dish marked "ingredients not recorded for this dish" has NO list — say that plainly rather than reading the absence as "contains nothing". (b) A list ending "+N more not listed" is TRUNCATED: you can confirm what IS shown, and you cannot rule anything out from what is missing. In both cases the honest answer names the limit and offers to swap anyway if they'd rather not risk it.
 ${context.meal_summary}
-${context.empty_meals ? `${context.empty_meals}\n` : ''}${context.upcoming_meal_summary ? `
+${typeof context.meal_markers === 'string' && context.meal_markers.trim() ? `${String(context.meal_markers).slice(0, 800)}\n` : ''}${context.empty_meals ? `${context.empty_meals}\n` : ''}${context.upcoming_meal_summary ? `
 UPCOMING MEALS — the next six days, exactly as the Nutrition tab's day strip shows them (tap a day, see its meals). NAMES ONLY: each is one of their saved options, and the ingredient rule above holds — a dish name is not a list of what it contains, so for "is there X in Monday's dinner?" answer from the ingredients above if that dish is on today's plate, and otherwise say you can see its name but not its ingredients from here, and offer to swap it anyway. To change one of these meals, call propose_meal_swap with that day's date. To shop for a whole day, add_day_to_grocery_list with its date. To swap a meal with the same meal on another day, propose_meal_day_move with both dates.
 ${context.upcoming_meal_summary}` : ''}
 ${context.show_numbers === false ? `
@@ -4239,6 +4291,35 @@ Keep this context in mind to ensure your greetings and questions naturally align
         );
       }
 
+      // ITEM 1'S FOUR ROUTES (Builder D's planners, App's controllers; 28 Nov 2026): couriers, the app builds each card.
+      if (name === "propose_meals_elsewhere") {
+        // Courier shape (item 1): the app plans the card with the screen's own planner and applies it through the screen's own save.
+        return new Response(
+          JSON.stringify({ reply: "", proposal: { kind: "propose_meals_elsewhere", rawArgs: { slot: args.slot, days: args.days, mode: args.mode } } }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      if (name === "propose_freestyle_day") {
+        // Courier shape (item 1): the app plans the card with the screen's own planner and applies it through the screen's own save.
+        return new Response(
+          JSON.stringify({ reply: "", proposal: { kind: "propose_freestyle_day", rawArgs: { day: args.day, want: args.want } } }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      if (name === "propose_cardio_days") {
+        // Courier shape (item 1): the app plans the card with the screen's own planner and applies it through the screen's own save.
+        return new Response(
+          JSON.stringify({ reply: "", proposal: { kind: "propose_cardio_days", rawArgs: { days: args.days } } }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      if (name === "propose_macro_split") {
+        // Courier shape (item 1): the app plans the card with the screen's own planner and applies it through the screen's own save.
+        return new Response(
+          JSON.stringify({ reply: "", proposal: { kind: "propose_macro_split", rawArgs: { split: args.split } } }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
       if (name === "propose_exercise_dose") {
         // Courier shape: the app finds the exercise, runs the screen's own change functions and words the card.
         return new Response(

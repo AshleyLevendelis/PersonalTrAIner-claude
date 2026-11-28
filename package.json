@@ -446,6 +446,7 @@
     "verify:watch-mention": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/watch-mention.mjs",
     "verify:chat-near-copy": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/chat-near-copy.mjs",
     "verify:chat-exercise-dose": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/chat-exercise-dose.mjs",
+    "verify:chat-routes": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/chat-routes.mjs",
     "verify:chat-lift-effort-past": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/chat-lift-effort-past.mjs",
     "verify:coach-hello": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/coach-hello.mjs",
     "verify:edit-undo": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/edit-undo.mjs",

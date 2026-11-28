@@ -152,6 +152,7 @@ import { buildCoachLiftFeel } from '@/lib/lift-feel-context'
 import { buildCoachSetupAnswers } from '@/lib/setup-answers-context'
 import { buildCoachOwnWorkouts } from '@/lib/own-workouts-context'
 import { buildCoachWatchWaiting } from '@/lib/watch-workout-context'
+import { buildCoachMealMarkers } from '@/lib/meal-markers-context'
 import { buildCoachTightness } from '@/lib/tightness-context'
 import { tightnessWarmup } from '@/lib/tightness'
 import { normalizeWarmup } from '@/lib/session-derive'
@@ -610,7 +611,7 @@ const FOOD_OFFER_KINDS = new Set(['propose_meal_swap', 'propose_meal_addition', 
 /** How long a cleared chat can be put back (the app's other Undo lines use ten seconds or more). */
 const CLEAR_UNDO_MS = 10_000
 
-export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAdaptations = [], onAdaptationsChanged, onEndAdaptation, onPlanInvalidated, kitController = null, macros, exercisePlan, mesocycle, planCreatedAt, mealPlan, exerciseExclusions, latestWeightKg, targetWeightKg, onPlanUpdate, onLogsUpdated, onWeightLogged, onMesocycleUpdated, onProfileChanged, onGoalMealsNeedRebuild, mealRefit = null, onMealRefitConfirm, mealTopUp = null, emptyMeals = [], onMealTopUpStart, onMealTopUpConfirm, onRestartPlan, onPlanPause, onMealDayMovePlan, onMealDayMoveConfirm, onMealDayMoveUndo, onMealRebalance, onEatingOut, onMealKnockOn, onMealKnockOnMove, onMealSwapApplied, upcomingMeals, onUpcomingMealPickApplied, onMealOptionsChanged, onAddMealDayToGrocery, onRemoveMealDayFromGrocery, onFindMoreMealOptions, memoryFacts, memoryGoals, memoryContextFacts, onMemoryChanged, onOpenProfile, groceryItems, onGroceryChanged, onOpenGrocery, onWaterChanged, onStepsChanged, onOpenExercise, onOpenDashboard, dataVersion = 0, onAttentionChange, chatVisible = false, revealSpeed = DEFAULT_REVEAL_SPEED, pendingLoadSuggestions, headerAction }: ChatAssistantProps) {
+export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAdaptations = [], onAdaptationsChanged, onEndAdaptation, onPlanInvalidated, kitController = null, macros, exercisePlan, mesocycle, planCreatedAt, mealPlan, exerciseExclusions, latestWeightKg, targetWeightKg, onPlanUpdate, onLogsUpdated, onWeightLogged, onMesocycleUpdated, onProfileChanged, onGoalMealsNeedRebuild, mealRefit = null, onMealRefitConfirm, mealTopUp = null, emptyMeals = [], onMealTopUpStart, onMealTopUpConfirm, onRestartPlan, onPlanPause, onMealDayMovePlan, onMealDayMoveConfirm, onMealDayMoveUndo, onMealRebalance, onEatingOut, onMealKnockOn, onMealKnockOnMove, onMealSwapApplied, upcomingMeals, onUpcomingMealPickApplied, onMealOptionsChanged, onAddMealDayToGrocery, onRemoveMealDayFromGrocery, onFindMoreMealOptions, memoryFacts, memoryGoals, memoryContextFacts, onMemoryChanged, onOpenProfile, groceryItems, onGroceryChanged, onOpenGrocery, onWaterChanged, onStepsChanged, onOpenExercise, onOpenDashboard, dataVersion = 0, onAttentionChange, chatVisible = false, revealSpeed = DEFAULT_REVEAL_SPEED, pendingLoadSuggestions, headerAction, mealsElsewhere, freestyle, onCardioDaysChange, onMacroSplitChange, chosenMeals }: ChatAssistantProps) {
   // "Show numbers" off (slice 4b): no calorie figure in the chat's own pills or cards (QA, 14 Nov 2026).
   const showNumbers = useShowNumbers()
   // NL logging (§3) writes through the SAME frozen session identity +
@@ -2578,6 +2579,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       own_workouts: awareness.own_workouts ?? null,
       watch_waiting: awareness.watch_waiting ?? null,
       tightness_today: awareness.tightness_today ?? null,
+      meal_markers: awareness.meal_markers ?? null,
       // WHAT THEY LOGGED AS EATEN, today and the seven days before (H26). The
       // flag says it was read, so the coach can tell "nothing logged" from
       // "could not see".
@@ -2935,6 +2937,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       own_workouts: or(buildCoachOwnWorkouts({ workouts: loadOwnWorkouts(id), plans: ownPlans(id), today })),
       watch_waiting: or(buildCoachWatchWaiting(offers, today)),
       tightness_today: or(buildCoachTightness(tight, tightnessWarmup(tight, profile.injuries ?? [], warmupNames, isPregnant(profile)))),
+      // WHAT EACH OF TODAY'S MEALS IS (his own, cooked for him, eating out, freestyle): Builder D's block, App's chosenMeals.
+      meal_markers: chosenMeals ? or(buildCoachMealMarkers(chosenMeals, new Set((await slotsEatenToday().catch(() => [])) as MealSlotName[]))) : null,
     }
   }
 
@@ -3468,6 +3472,83 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         editable: [{ field: 'scope', options: blockNote ? ['today'] : ['today', 'permanent'] }],
       },
     }
+  }
+
+  // ---------------------------------------------------------------------------
+  // ITEM 1 OF THE ADVISE-THEN-ALLOW HANDOVER (28 Nov 2026): four settings the screen could change and the coach could
+  // not, each through Builder D's planner and the SAME controller or save the screen uses, passed in by App. The card is
+  // the planner's own trial; Apply is the screen's own write; a refusal is the planner's sentence, in words.
+  // ---------------------------------------------------------------------------
+  type RouteCard = { scopeKey: string; preconditions: Record<string, unknown>; payload: Record<string, unknown>; diff: import('@/lib/pending-actions-store').ProposalDiff }
+  const NOT_WIRED = "That one is on your Profile for now; I can't change it from here yet."
+  const buildRouteCard = async (kind: string, rawArgs: Record<string, unknown>): Promise<RouteCard | { refusal: string }> => {
+    if (kind === 'propose_meals_elsewhere') {
+      if (!mealsElsewhere) return { refusal: NOT_WIRED }
+      const days = Array.isArray(rawArgs.days) ? rawArgs.days.map(d => (typeof d === 'number' ? d : String(d))) : []
+      const mode = rawArgs.mode === 'add' || rawArgs.mode === 'remove' ? rawArgs.mode : 'set'
+      const req = { slot: String(rawArgs.slot ?? ''), days, mode } as const
+      const plan = mealsElsewhere.plan(req)
+      if (!plan.ok) return { refusal: plan.reason }
+      return {
+        scopeKey: `${profile.id}:propose_meals_elsewhere:${plan.slot}`,
+        preconditions: { slot: plan.slot },
+        payload: { req, shown: plan },
+        diff: { lead: plan.lead, rows: [plan.row], implications: [{ severity: 'info', text: plan.note }], reversible: true },
+      }
+    }
+    if (kind === 'propose_freestyle_day') {
+      if (!freestyle) return { refusal: NOT_WIRED }
+      const { planFreestyle } = await import('@/lib/coach-routes/freestyle')
+      const { isFreestyleDay } = await import('@/lib/freestyle')
+      // THE SCREEN'S OWN READING of a date: today's chosen meals, or that day's dishes by name (a freestyle dish is named).
+      const isFreestyleOn = (date: string) => date === activeSession.date
+        ? isFreestyleDay(chosenMeals ?? {})
+        : isFreestyleDay(Object.fromEntries(Object.entries(upcomingMeals?.find(u => u.date === date)?.meals ?? {}).map(([k, n]) => [k, { name: n }])))
+      const plan = planFreestyle({ day: String(rawArgs.day ?? ''), want: rawArgs.want === 'plan' ? 'plan' : 'freestyle' }, { dates: freestyle.dates, isFreestyleOn })
+      if (!plan.ok) return { refusal: plan.reason }
+      return {
+        scopeKey: `${profile.id}:propose_freestyle_day:${plan.date}`,
+        preconditions: { date: plan.date },
+        payload: { plan },
+        diff: { lead: plan.lead, rows: [plan.row], implications: [], reversible: true },
+      }
+    }
+    if (kind === 'propose_cardio_days') {
+      if (!onCardioDaysChange) return { refusal: NOT_WIRED }
+      const { planCardioDays } = await import('@/lib/coach-routes/cardio-days')
+      const said = typeof rawArgs.days === 'number' ? rawArgs.days : String(rawArgs.days ?? '')
+      const plan = planCardioDays(profile, said)
+      if (!plan.ok) return { refusal: plan.reason }
+      return {
+        scopeKey: `${profile.id}:propose_cardio_days`,
+        preconditions: { requested: plan.requested },
+        payload: { requested: plan.requested, before: profile.cardio_days_per_week ?? 0 },
+        // PROFILE'S OWN OFFER WORDS (its title and detail), then what the week becomes.
+        diff: {
+          lead: ask(`change your cardio days to ${plan.requested} a week`),
+          // The values in words: a bare "0 → 2" reads as nothing on the card.
+          rows: [{ field: plan.row.field, before: `${plan.row.before} a week`, after: `${plan.row.after} a week` }],
+          // Profile's title is a question ("Build 2 cardio days into your plan?"): joined without a second stop.
+          implications: [{ severity: 'warn', text: `${/[.?!]$/.test(plan.title) ? plan.title : `${plan.title}.`} ${plan.detail}` }, ...plan.lines.map(text => ({ severity: 'info' as const, text }))],
+          // A REBUILD IS NOT PUT BACK BY A TAP (Profile's own offer has no Undo either); asking again is the road back.
+          reversible: false,
+        },
+      }
+    }
+    if (kind === 'propose_macro_split') {
+      if (!onMacroSplitChange) return { refusal: NOT_WIRED }
+      const { planMacroSplit } = await import('@/lib/coach-routes/macro-split')
+      const plan = planMacroSplit(profile, String(rawArgs.split ?? ''))
+      if (!plan.ok) return { refusal: plan.reason }
+      const before = { macro_split_preset: profile.macro_split_preset ?? null, macro_protein_per_kg: profile.macro_protein_per_kg ?? null, macro_fat_percent: profile.macro_fat_percent ?? null }
+      return {
+        scopeKey: `${profile.id}:propose_macro_split`,
+        preconditions: { preset: plan.preset },
+        payload: { patch: plan.patch, before, preset: plan.preset },
+        diff: { lead: plan.lead, rows: plan.rows, implications: [{ severity: 'info', text: plan.note }], reversible: true },
+      }
+    }
+    return { refusal: "I couldn't make that change." }
   }
 
   const buildExerciseAddProposal = async (rawArgs: Record<string, unknown>): Promise<{
@@ -7612,6 +7693,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         const weighIn = buildWeighInProposal(profile.id, result.proposal.rawArgs, await getWeighInPicture(profile.id))
         if (weighIn) built = { scopeKey: weighIn.scopeKey, preconditions: weighIn.preconditions, payload: weighIn.payload as unknown as Record<string, unknown>, diff: weighIn.diff }
         else refusal = "That weight doesn't look right — could you give it to me in kilograms (e.g. 86.4)?"
+      } else if (['propose_meals_elsewhere', 'propose_freestyle_day', 'propose_cardio_days', 'propose_macro_split'].includes(result.proposal.kind)) {
+        const route = await buildRouteCard(result.proposal.kind, result.proposal.rawArgs ?? {})
+        if ('refusal' in route) refusal = route.refusal
+        else built = { scopeKey: route.scopeKey, preconditions: route.preconditions, payload: route.payload, diff: route.diff }
       } else if (result.proposal.kind === 'propose_exercise_dose') {
         const dose = await buildExerciseDoseProposal(result.proposal.rawArgs ?? {}, userSaid)
         if (dose.ok) built = { scopeKey: dose.scopeKey, preconditions: dose.preconditions, payload: dose.payload as unknown as Record<string, unknown>, preImage: dose.preImage, diff: dose.diff }
@@ -9181,6 +9266,29 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       title = ok ? RECEIPTS['propose_concurrent_activity'].done : RECEIPTS['propose_concurrent_activity'].failed
       rows = ok ? receipt.landed.map(line => { const [label, ...rest] = line.split(': '); return { label, detail: rest.join(': ') } }) : []
       undoToken = ok ? row.id : undefined
+    } else if (row.kind === 'propose_meals_elsewhere' || row.kind === 'propose_freestyle_day' || row.kind === 'propose_cardio_days' || row.kind === 'propose_macro_split') {
+      // ITEM 1: THE SCREEN'S OWN WRITE, through the controller or save App passed (the same one Profile or Nutrition uses).
+      const p = row.payload as Record<string, unknown>
+      let ok = false
+      let line = ''
+      if (row.kind === 'propose_meals_elsewhere' && mealsElsewhere) {
+        const r = await mealsElsewhere.confirm(p.req as never, p.shown as never)
+        ok = r.ok; line = r.message
+      } else if (row.kind === 'propose_freestyle_day' && freestyle) {
+        const { confirmFreestyle } = await import('@/lib/coach-routes/freestyle')
+        const r = await confirmFreestyle(freestyle, p.plan as never)
+        ok = r.ok; line = r.message
+      } else if (row.kind === 'propose_cardio_days' && onCardioDaysChange) {
+        ok = await onCardioDaysChange(p.requested as 0 | 1 | 2 | 3)
+        line = ok ? `Cardio days a week: ${p.requested as number}. Your plan is rebuilt from today.` : "That didn't save, so your plan is as it was."
+      } else if (row.kind === 'propose_macro_split' && onMacroSplitChange) {
+        ok = await onMacroSplitChange(p.patch as Partial<UserProfile>)
+        line = ok ? 'Your split is changed; calories stay the same.' : "That didn't save, so your split is as it was."
+      } else line = NOT_WIRED
+      receipt = ok ? { landed: [line], failed: [] } : { landed: [], failed: [{ op: row.kind, error: line }] }
+      title = ok ? RECEIPTS[row.kind].done : RECEIPTS[row.kind].failed
+      rows = ok ? [{ label: line, detail: '' }] : []
+      undoToken = ok && row.kind !== 'propose_cardio_days' ? row.id : undefined
     } else if (row.kind === 'propose_exercise_dose') {
       // THE SCREEN'S OWN FUNCTIONS, re-run at the scope he tapped against the live plan; a hard stop refuses in words.
       const payload = row.payload as unknown as ExerciseDosePayload
@@ -9653,6 +9761,20 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         // put back one week.
         await undoExerciseSwap(profile.id, preImage, payload.weekNumber, (row.result?.scope as SwapScope | undefined) ?? payload.scope, planCreatedAt)
         onMesocycleUpdated(preImage)
+      } else if (row.kind === 'propose_meals_elsewhere' || row.kind === 'propose_freestyle_day' || row.kind === 'propose_macro_split') {
+        // ITEM 1's put-backs: each the controller's own, refused when the setting moved since (the controller says so).
+        const p = row.payload as Record<string, unknown>
+        if (row.kind === 'propose_meals_elsewhere') {
+          const shown = p.shown as { slot: MealSlotName; before: unknown; next: unknown }
+          const r = mealsElsewhere ? await mealsElsewhere.undo({ slot: shown.slot, before: shown.before as never, after: shown.next as never }) : { ok: false, message: NOT_WIRED }
+          if (!r.ok) return { refused: r.message, keep: false }
+        } else if (row.kind === 'propose_freestyle_day') {
+          const { undoFreestyle } = await import('@/lib/coach-routes/freestyle')
+          const r = freestyle ? await undoFreestyle(freestyle, p.plan as never) : { ok: false, message: NOT_WIRED }
+          if (!r.ok) return { refused: r.message, keep: true }
+        } else {
+          if (!onMacroSplitChange || !(await onMacroSplitChange(p.before as Partial<UserProfile>))) return { refused: RECEIPTS_UNDONE.failed, keep: true }
+        }
       } else if (row.kind === 'propose_exercise_dose') {
         // The weeks it wrote, at the scope he tapped, put back from the plan as it was (the swap's own put-back).
         const payload = row.payload as unknown as ExerciseDosePayload
