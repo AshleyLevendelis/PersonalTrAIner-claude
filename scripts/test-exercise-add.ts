@@ -206,18 +206,21 @@ async function main() {
   // -------------------------------------------------------------------------
   console.log('\n4. Refusals, in words a person can read')
   // -------------------------------------------------------------------------
-  const restDay = MESO[0].days.find(d => d.exercises.length === 0)
-  if (restDay) {
-    const r = addExerciseToSession({ mesocycle: MESO, profile: PROFILE, weekNumber: WEEK, dayName: restDay.day, entry: PICK, load: LOAD, scope: 'today' })
-    check('a rest day is not silently turned into a one-exercise workout', !r.changed)
-    // THE REASON, NOT JUST A REFUSAL. Checking only that the sentence names
-    // the day let the guard be deleted outright: with no exercises there is no
-    // peer to copy, so the generic "I couldn't add X to Y" fires instead — and
-    // that names the day too. What a person needs to read here is that the day
-    // is a REST day and what to do about it, which the fallback never says.
-    check('...and says it is a rest day, and what to do instead',
-      /rest day/i.test(r.refusal ?? '') && /training day/i.test(r.refusal ?? ''), r.refusal)
-  }
+  // ADVISE, THEN ALLOW (fix 9, 28 Nov 2026): a REST DAY TAKES THE ADDITION AND BECOMES A TRAINING DAY, said first by
+  // restDayAdditionNote. Its numbers come from the same week's own days for that tier (CSCS, mine).
+  const { restDayAdditionNote } = await import('../src/lib/session-edit')
+  const restDay = MESO.find(w => w.week_number === WEEK)!.days.find(d => d.exercises.length === 0)
+  check('the fixture has a rest day in the week (the case binds)', !!restDay)
+  const r = restDay ? addExerciseToSession({ mesocycle: MESO, profile: PROFILE, weekNumber: WEEK, dayName: restDay.day, entry: PICK, load: LOAD, scope: 'today' }) : null
+  const rd = r?.changed ? r.mesocycle.find(w => w.week_number === WEEK)!.days.find(d => d.day === restDay!.day)! : null
+  check('a rest day takes the exercise', !!r?.changed && !!rd?.exercises.some(e => e.name === PICK.name), r?.refusal)
+  check('...and becomes a training day: counted as a session, named for it', rd?.is_scheduled === true && /^Extra session: /.test(rd?.focus ?? ''), rd && { s: rd.is_scheduled, f: rd.focus })
+  const peerOther = MESO.find(w => w.week_number === WEEK)!.days.flatMap(d => d.exercises).filter(e => e.tier === rd?.exercises.find(x => x.name === PICK.name)?.tier && !e.superset_label)
+  const added9 = rd?.exercises.find(e => e.name === PICK.name)
+  check('...its sets and rest are the week\'s own for that tier (a same-tier exercise on another day)', !!added9 && peerOther.some(e => e.sets === added9.sets && e.rest === added9.rest), { added9: added9 && [added9.sets, added9.rest], peers: peerOther.map(e => [e.sets, e.rest]).slice(0, 4) })
+  const otherDays = (m: typeof MESO) => JSON.stringify(m.map(w => ({ n: w.week_number, d: w.days.filter(x => !(w.week_number === WEEK && x.day === restDay?.day)) })))
+  check('...and no other day of any week moves', !!r?.changed && otherDays(r.mesocycle) === otherDays(MESO))
+  check('the reason is said first, for today and for the block', /^\w+day is a rest day, so this makes it a training day this week\./.test(restDayAdditionNote('Thursday', 'today')) && /for the rest of this block: one more session each week\./.test(restDayAdditionNote('Thursday', 'permanent')))
   const dup = addExerciseToSession({ mesocycle: added.mesocycle, profile: PROFILE, weekNumber: WEEK, dayName: DAY, entry: PICK, load: LOAD, scope: 'today' })
   check('adding the same exercise twice is refused', !dup.changed)
   // Same trap as the rest-day refusal above: the per-week duplicate skip makes
@@ -473,7 +476,7 @@ async function main() {
   const blocked = await executeExerciseAdd(noId, limitedMeso, addPayload(injuryFiltered[0].name), [])
   check('confirming an injury-blocked movement is refused at the confirm, not only in the card',
     opOf(blocked) === 'propose_exercise_add', errOf(blocked))
-  check('...in the hard stop\'s own words', /on your injuries list, so I won't put it in/.test(errOf(blocked)), errOf(blocked))
+  check('...in the hard stop\'s own words', /which your plan is protecting for your injuries, so I won't add it/.test(errOf(blocked)), errOf(blocked))
 
   const allowed = await executeExerciseAdd(noId, limitedMeso, addPayload(limitedCands[0].exercise.name), [])
   check('a movement this profile CAN be prescribed gets past the resolution step',
@@ -492,28 +495,32 @@ async function main() {
   const fitting = resolveAdditionAnywhere(limitedCands[0].exercise.name, limited, [])
   check('...and one that fits his plan carries no warning', !!fitting && 'entry' in fitting && fitting.warnings.length === 0, fitting)
   const hurt = resolveAdditionAnywhere(injuryFiltered[0].name, limited, [])
-  check('HARD STOP: a move his shoulder injury rules out is refused, naming the joint', !!hurt && 'stop' in hurt && /on your injuries list, so I won't put it in/.test(hurt.stop) && /shoulder/.test(hurt.stop), hurt)
+  check('HARD STOP: a move his shoulder injury rules out is refused, naming the joint', !!hurt && 'stop' in hurt && /which your plan is protecting for your injuries, so I won't add it/.test(hurt.stop) && /shoulder/.test(hurt.stop), hurt)
   const bannedAny = resolveAdditionAnywhere(limitedCands[0].exercise.name, limited, [limitedCands[0].exercise.name])
   check('HARD STOP: one on his never-again list is refused', !!bannedAny && 'stop' in bannedAny && /never-again list/.test(bannedAny.stop), bannedAny)
   const pregnant = { ...baseProfile, health_conditions: ['pregnancy'] } as unknown as UserProfile
   const jump = ['Box Jumps', 'Burpees', 'Jump Squats'].map(n => getExerciseEntry(n)).find(Boolean)
   const preg = jump ? resolveAdditionAnywhere(jump.name, pregnant, []) : null
   check('HARD STOP: a move the pregnancy rules leave out is refused', !!preg && 'stop' in preg, { jump: jump?.name, preg })
-  // ONE PREDICATE FOR THE SCREEN AND THE COACH (his "Stop it on the screen too", 28 Nov 2026): hardStopFor is what the
-  // coach's resolver refuses by and what greys a row in the add and swap searches.
-  const { hardStopFor, hardStopLine } = await import('../src/lib/exercise-add-candidates')
+  // ONE PREDICATE FOR THE SCREEN AND THE COACH (his "Stop it on the screen too" and "Greyed out, can't pick", 28 Nov
+  // 2026): screenHardStop is swapHardStop (the coach's rule) in the screen's voice, and the coach's add refuses by it.
+  const { screenHardStop } = await import('../src/lib/exercise-add-candidates')
+  const DAY0 = '2026-11-28'
   const hurtEntry = getExerciseEntry(injuryFiltered[0].name)!
-  const hs = hardStopFor(hurtEntry, limited)
-  check('SCREEN STOP: the same shoulder move is a hard stop, naming the joint, in the screen\'s words', hs?.kind === 'injury' && /shoulder/.test(hs.joints.join(' ')) && /^Loads your .*shoulder.*, which is on your injuries list, so it can't go in your plan\.$/.test(hardStopLine(hs!)), hs)
-  check('...a move that fits is no stop', hardStopFor(getExerciseEntry(limitedCands[0].exercise.name)!, limited) === null)
-  check('...a move outside his kit only is no stop (a warning, then allowed)', !!outOfKit && hardStopFor(outOfKit, limited) === null, outOfKit?.name)
-  check('...the pregnancy rules are a stop on the screen too, in the same words', !!jump && hardStopFor(jump, pregnant)?.kind === 'pregnancy' && 'stop' in (preg as object) && hardStopLine(hardStopFor(jump, pregnant)!) === (preg as { stop: string }).stop, jump?.name)
+  const hs = screenHardStop(hurtEntry, limited, [], DAY0)
+  check('SCREEN STOP: the same shoulder move is a hard stop, naming the joint, in the screen\'s words', new RegExp(`^${hurtEntry.name.replace(/[()]/g, '.')} loads your .*shoulder.*, which your plan is protecting for your injuries, so it can't be picked\\.$`).test(hs ?? ''), hs)
+  check('...a move that fits is no stop', screenHardStop(getExerciseEntry(limitedCands[0].exercise.name)!, limited, [], DAY0) === null)
+  check('...a move outside his kit only is no stop (a warning, then allowed)', !!outOfKit && screenHardStop(outOfKit, limited, [], DAY0) === null, outOfKit?.name)
+  const pregStop = jump ? screenHardStop(jump, pregnant, [], DAY0) : null
+  check('...the pregnancy rules are a stop on the screen too, by the same rule as the coach\'s add', !!jump && /^.+ is a jumping move, which your plan leaves out while you're pregnant, so it can't be picked\.$/.test(pregStop ?? '') && 'stop' in (preg as object) && (preg as { stop: string }).stop.startsWith(pregStop!.split(', so ')[0]), { pregStop, preg })
+  const neverName = limitedCands[0].exercise.name
+  check('A NEVER-AGAIN MOVE IS GREYED ON THE SCREEN TOO (his "Greyed out, can\'t pick")', /^.+ is on your never-again list, so it can't be picked\.$/.test(screenHardStop(getExerciseEntry(neverName)!, limited, [neverName], DAY0) ?? ''), screenHardStop(getExerciseEntry(neverName)!, limited, [neverName], DAY0))
   // A MACHINE VERSION is judged as the lift it is a version of: a version whose parent his injury rules out is a stop.
   const { machineVersions } = await import('../src/lib/exercise-db')
-  const versionOfHurt = machineVersions().find(e => !!e.parent && hardStopFor(getExerciseEntry(e.parent)!, limited)?.kind === 'injury')
-  check('...a machine version of a lift his injury rules out is a stop too (it carries its parent\'s tags)', !!versionOfHurt && hardStopFor(versionOfHurt, limited)?.kind === 'injury', versionOfHurt?.name)
+  const versionOfHurt = machineVersions().find(e => !!e.parent && /protecting for your injuries/.test(screenHardStop(getExerciseEntry(e.parent)!, limited, [], DAY0) ?? ''))
+  check('...a machine version of a lift his injury rules out is a stop too (it carries its parent\'s tags)', !!versionOfHurt && /protecting for your injuries/.test(screenHardStop(versionOfHurt, limited, [], DAY0) ?? ''), versionOfHurt?.name)
   const screenSrc = ['src/components/exercise/AddExerciseSheet.tsx', 'src/components/exercise/SwapDialog.tsx'].map(f => readFileSync(f, 'utf8'))
-  check('both screen searches ask hardStopFor and disable the row on it', screenSrc.every(src => /const stop = profile \? hardStopFor\(exercise, profile\) : null/.test(src) && /\sdisabled=\{!!stop\}/.test(src)))
+  check('both screen searches ask screenHardStop, with his never-again list, and disable the row on it', screenSrc.every(src => /const stop = profile \? screenHardStop\(exercise, profile, exclusions, /.test(src) && /\sdisabled=\{!!stop\}/.test(src)))
   const healthy = { ...baseProfile, injuries: [] } as unknown as UserProfile
   registerNearCopies(NEAR_COPIES)
   const nearCopy = logOnlyExercises().find(e => !isContraindicatedFor(e, new Set()))

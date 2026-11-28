@@ -403,6 +403,12 @@ export interface Exercise {
    */
   load_from_log?: boolean
   /**
+   * HE SET THIS WEEK'S WEIGHT HIMSELF ("Change weight", advise then allow, item 12, 28 Nov 2026). Today's card shows it
+   * rather than the log's progression for this session, and the week's settle passes (one weight per prescription, the
+   * coherence clamps) leave it as he set it. Only on the week he changed; the next session reads his log as usual.
+   */
+  weight_set_by_user?: boolean
+  /**
    * What is holding this week's weight where it is, when something is —
    * LoadPrescription.hold as computed for this slot's NATURAL prescription
    * (before any rep bump re-prescribed it), plus one the generator adds

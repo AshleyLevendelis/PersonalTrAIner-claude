@@ -56,6 +56,7 @@
 // ---------------------------------------------------------------------------
 import { prescribeLoad } from './load-prescription'
 import { getExerciseEntry } from './exercise-db'
+import { plannedWeightCeiling } from './weight-ceiling'
 import type { MesocycleWeek, UserProfile, Exercise } from './types'
 
 /** One weight that moved, in the terms the screen needs to say it. */
@@ -191,6 +192,18 @@ export function repriceForCorrectedProfile(
         // forced to "Light". Re-pricing one would be inventing a number for a
         // movement the plan deliberately prescribes without one.
         if (ex.suggested_load_kg == null) return ex
+        // A WEIGHT HE SET HIMSELF (item 12) is his number, not the plan's, so it is not re-priced by a ratio; but it
+        // never stays over a ceiling the correction just lowered (the review, SHOULD 4): it comes down to it, and says so.
+        if (ex.weight_set_by_user) {
+          const most = plannedWeightCeiling(ex.name, corrected)
+          if (ex.suggested_load_kg <= most.kg) return ex
+          changes.push({ weekNumber: week.week_number, dayName: day.day, exerciseName: ex.name, fromKg: ex.suggested_load_kg, toKg: most.kg })
+          dayTouched = true
+          weekTouched = true
+          const kg = most.kg
+          const display = prescribeLoad(entry, corrected, { forceStartingWeightKg: kg }).display
+          return { ...ex, suggested_load_kg: kg, suggested_load: display, per_set_load: ex.per_set_load?.map(s => (s.load_kg > kg ? { ...s, load_kg: kg, display } : s)) ?? ex.per_set_load, load_guidance: `You set this weight; lowered to ${kg} kg, the most your kit now allows.` }
+        }
 
         const opts = {
           targetRpeLabel: ex.intensity || '',

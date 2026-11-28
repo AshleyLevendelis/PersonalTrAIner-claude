@@ -5,7 +5,7 @@ import { TOUR_OPENS, setTourExercise, useTourStage } from '@/lib/tour-stage'
 import { isMovementPrepRow } from '@/lib/session-duration'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { ArrowDown, ArrowRightLeft, ArrowUp, Ban, BookOpen, History, Info, MoreVertical, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowRightLeft, ArrowUp, Ban, BookOpen, History, Info, MoreVertical, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { useActiveSession } from '@/hooks/useActiveSession'
 import { WrongExerciseSheet, type MoveUndo } from './WrongExerciseSheet'
 import { getExerciseEntry, getExerciseId } from '@/lib/exercise-db'
@@ -70,6 +70,8 @@ export interface ExerciseRowProps {
   onOpenDetail?: (exerciseName: string) => void
   /** Take this one out of the session — opens the drop-or-swap sheet (Ashley's ruling, 11 Sep 2026). */
   onRemove?: () => void
+  /** Change its sets or reps, today or for the block (advise, then allow, item 12). */
+  onChangeDose?: () => void
   /** Reorder within the session. Disabled at the ends, where there is nowhere to go. */
   onMove?: (direction: -1 | 1) => void
   canMoveUp?: boolean
@@ -105,6 +107,7 @@ export function ExerciseRow({
   onOpenHistory,
   onOpenDetail,
   onRemove,
+  onChangeDose,
   onMove,
   canMoveUp,
   canMoveDown,
@@ -194,6 +197,7 @@ export function ExerciseRow({
       canMoveUp={canMoveUp}
       canMoveDown={canMoveDown}
       onRemove={onRemove}
+      onChangeDose={onChangeDose}
       onBan={onBan}
       banBusy={banBusy}
       tourOpen={tourAnchor && tourStage === TOUR_OPENS.exerciseMenu}
@@ -411,7 +415,7 @@ const rampFoldChoice = new Map<string, boolean>()
  * and the ban rewrites every week — so only the ban is styled destructive.
  * "How to do it" leads: mid-set, "how does this go?" is the commoner question.
  */
-function ExerciseMenu({ ex, onOpenDetail, onOpenHistory, onSwap, onMove, canMoveUp, canMoveDown, onRemove, onBan, banBusy, tourOpen = false, anchor = false, onWrongExercise }: {
+function ExerciseMenu({ ex, onOpenDetail, onOpenHistory, onSwap, onMove, canMoveUp, canMoveDown, onRemove, onChangeDose, onBan, banBusy, tourOpen = false, anchor = false, onWrongExercise }: {
   ex: Exercise
   /** Shown once sets are logged: they were the wrong exercise (24 Nov 2026, WrongExerciseSheet). */
   onWrongExercise?: () => void
@@ -422,6 +426,7 @@ function ExerciseMenu({ ex, onOpenDetail, onOpenHistory, onSwap, onMove, canMove
   canMoveUp?: boolean
   canMoveDown?: boolean
   onRemove?: () => void
+  onChangeDose?: () => void
   onBan: () => void | Promise<void>
   banBusy: boolean
   /** Held open while the app tour's menu stop is on screen. */
@@ -463,6 +468,12 @@ function ExerciseMenu({ ex, onOpenDetail, onOpenHistory, onSwap, onMove, canMove
           <DropdownMenuItem disabled={!canMoveDown} onClick={() => onMove(1)} data-testid="move-down">
             <ArrowDown className="size-3.5" />
             Move later
+          </DropdownMenuItem>
+        )}
+        {onChangeDose && (
+          <DropdownMenuItem onClick={onChangeDose} data-testid="dose-exercise">
+            <SlidersHorizontal className="size-3.5" />
+            Change sets, reps or weight
           </DropdownMenuItem>
         )}
         {onRemove && (
