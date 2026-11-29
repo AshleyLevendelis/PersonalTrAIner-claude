@@ -113,12 +113,18 @@ export function scopeLabel(opt: string, labels?: Record<string, string>): string
  */
 export function justDayLabel(date: string | null | undefined, today: string): string | null {
   if (!date || date === today) return null
+  const said = dayAndDate(date)
+  return said ? `Just ${said}` : null
+}
+
+/** "Thursday 3 Dec": a date said the way the chat says one. */
+export function dayAndDate(date: string): string | null {
   const d = new Date(`${date}T12:00:00Z`)
   if (Number.isNaN(d.getTime())) return null
   const weekday = d.toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })
   // A fixed list: en-GB writes September as "Sept", the only month with four letters.
   const month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()]
-  return `Just ${weekday} ${d.getUTCDate()} ${month}`
+  return `${weekday} ${d.getUTCDate()} ${month}`
 }
 
 /**

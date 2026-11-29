@@ -1,6 +1,6 @@
 import { Fragment, useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, type ReactNode } from 'react'
 import { offerWordsProblem, exchangeUserTurns, scopeChoiceNeeded, asksToPause } from '@/lib/offer-rules'
-import { justDayLabel } from '@/lib/offer-text'
+import { dayAndDate, justDayLabel } from '@/lib/offer-text'
 import { dayArgInHisWords } from '@/lib/said-day'
 import { bestFor } from '@/lib/hold-best'
 import { sportToOffer, sportIsOtherTraining, alreadyNoted } from '@/lib/sport-offer'
@@ -1525,6 +1525,24 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     const day = inWeek.days.find(d => d.day === target.planDayName) ?? (opts.restRow ? emptyRestRow(target.planDayName) : undefined)
     if (!day) return { ok: false, reason: `I couldn't find ${target.sayDay} on your plan.` }
     return { ok: true, day, sayDay: target.sayDay, ref, say: (text: string) => sayDayIn(text, ref), week: inWeek, weekNumber: inWeek.week_number }
+  }
+  /** He named no day but today (or none at all): the day the chat resolves is today's date. */
+  const namesToday = (dayArg: string): boolean => {
+    const ref = sessionRefForDayArg(dayArgInHisWords(dayArg, saidThisTurn.current, activeSession.date), { todayDate: activeSession.date, cells: dayCells, weekNumber: activeSession.liveWeek })
+    return !('refusal' in ref) && ref.date === activeSession.date
+  }
+  /** The first day after today, within the coming week, whose session holds this lift: resolved as every edit is. */
+  const nextDayHolding = (exerciseArg: string, week: MesocycleWeek): { on: Extract<EditDay, { ok: true }>; exIndex: number } | null => {
+    for (let i = 1; i <= 7; i++) {
+      const d = new Date(`${activeSession.date}T12:00:00`)
+      d.setDate(d.getDate() + i)
+      const weekday = d.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase()
+      const on = editDayFor(i === 7 ? `next ${weekday}` : weekday, week)
+      if (!on.ok) continue
+      const t = resolveExerciseOnSession({ exerciseArg, sayDay: on.sayDay, planDayName: on.day.day, exercises: on.day.exercises })
+      if (t.ok) return { on, exIndex: t.exIndex }
+    }
+    return null
   }
   /** Today's reference — what a logged set is checked against, and what the coach is told is on today. */
   const todayRef: SessionRef | null = (() => {
@@ -3314,11 +3332,26 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
 
     // An absent day means TODAY. "Swap this exercise" names no day at all, and
     // demanding one was the commonest way into the dead end.
-    const on = editDayFor(dayArg, week)
+    let on = editDayFor(dayArg, week)
+    let target = on.ok ? resolveExerciseOnSession({ exerciseArg: oldItem, sayDay: on.sayDay, planDayName: on.day.day, exercises: on.day.exercises }) : null
+    // THE NEXT TIME THE LIFT COMES ROUND (his device check, 29 Nov 2026): "swap my squats" said on a rest day answered
+    // "I couldn't find Sunday on your plan". When he named no other day and today has no such lift, the swap goes to the
+    // next day in the coming week that holds it, and the card says which, with its date. "Which day?" only when no day
+    // ahead holds it.
+    let aheadOn: string | null = null
+    if ((!on.ok || !target?.ok) && namesToday(dayArg)) {
+      const next = nextDayHolding(oldItem, week)
+      if (next) {
+        on = next.on
+        target = { ok: true, dayName: next.on.day.day, exIndex: next.exIndex, exerciseName: next.on.day.exercises[next.exIndex].name }
+        aheadOn = dayAndDate(next.on.ref.date)
+      } else if (!on.ok) {
+        return { ok: false, reason: `${oldItem} isn't on today or the next week of your plan. Which day did you mean?` }
+      }
+    }
     if (!on.ok) return on
+    if (!target || !target.ok) return { ok: false, reason: target ? target.message : whichOne('exercise', 'change') }
     const day = on.day
-    const target = resolveExerciseOnSession({ exerciseArg: oldItem, sayDay: on.sayDay, planDayName: day.day, exercises: day.exercises })
-    if (!target.ok) return { ok: false, reason: target.message }
 
     const exIndex = target.exIndex
     const oldEx = day.exercises[exIndex]
@@ -3420,7 +3453,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       payload,
       preImage: mesocycle,
       diff: {
-        lead: ask(`swap **${oldEx.name}** for **${newEntry.name}**`),
+        lead: aheadOn
+          ? `${oldEx.name} is next on ${aheadOn}. Want me to swap it for **${newEntry.name}** there?`
+          : ask(`swap **${oldEx.name}** for **${newEntry.name}**`),
         rows: [{ field: 'Exercise', before: oldEx.name, after: newEntry.name }],
         unchanged: [`${on.sayDay}'s other ${day.exercises.length - 1} exercise${day.exercises.length - 1 === 1 ? '' : 's'}`, ...(dose === oldDose ? [`Sets × reps: ${oldDose}`] : [])],
         implications: [

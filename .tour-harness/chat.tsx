@@ -272,6 +272,24 @@ const swapTarget = (() => {
   const day = (mesocycle.find(w => w.week_number === weekNo) ?? mesocycle[0]).days.find(x => x.day === 'Monday')
   return day?.exercises.find(e => e.tier === 'tier_1_primary')?.name ?? null
 })()
+// THE NEXT TIME A LIFT COMES ROUND (device check, 29 Nov 2026), for verify:chat-day-ahead §6 under ?day=rest: a lift
+// that is NOT on the first training day after today but is on a later one, and the date it is next on. Read off the
+// plan week each date is in. A fact about the fixture only; which day the swap lands on is the app's.
+;(window as unknown as { __restAhead: unknown }).__restAhead = (() => {
+  const started = new Date(profile.created_at); started.setHours(0, 0, 0, 0)
+  const days = [1, 2, 3, 4, 5, 6].map(i => {
+    const d = anchorDate(); d.setDate(d.getDate() + i); d.setHours(0, 0, 0, 0)
+    const weekNo = Math.floor((d.getTime() - started.getTime()) / (7 * 86400000)) + 1
+    const row = (mesocycle.find(w => w.week_number === weekNo) ?? mesocycle[0]).days.find(x => x.day === DAYS[d.getDay()])
+    return { date: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, names: (row?.exercises ?? []).map(e => e.name) }
+  })
+  const firstTraining = days.findIndex(d => d.names.length > 0)
+  for (let i = firstTraining + 1; i < days.length; i++) {
+    const lift = days[i].names.find(n => !days.slice(0, i).some(d => d.names.includes(n)))
+    if (lift) return { lift, date: days[i].date, firstTrainingDate: days[firstTraining]?.date ?? null }
+  }
+  return null
+})()
 ;(window as unknown as { __todaysExercises: unknown }).__todaysExercises = (mesocycle[0].days.find(d => d.day === DAYS[todayIdx])?.exercises ?? []).map(e => e.name)
 
 // THE SESSION THAT WAS MOVED ONTO TODAY, by name — for verify:moved-edit
