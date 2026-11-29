@@ -71,6 +71,7 @@ import { checkForBeatTargetOffer, confirmBeatTargetOffer, declineBeatTargetOffer
 import { applyCalibrationAnchors, calibrationAnchorMessage, sweepCalibrationWeek } from '@/lib/calibration-anchor'
 import { getRevealSpeed, saveRevealSpeed, DEFAULT_REVEAL_SPEED, type RevealSpeed } from '@/lib/reveal-speed-store'
 import { readBootSnapshot, saveBootSnapshot, clearBootSnapshot, type BootSnapshot } from '@/lib/boot-cache'
+import { clearKeptWeeks } from '@/lib/week-read-cache'
 import { ensureSignedIn, claimProfile, hasClaimedOnThisPhone, markClaimedOnThisPhone, shouldAskForEmail, findOwnedProfileId, describeSignInFailure, AUTH_LINK_AT_LOAD, reloadApp } from '@/lib/auth'
 import { SetNewPasswordScreen } from '@/components/SetNewPasswordScreen'
 import { rebuildFromCurrentWeek, detectPlanInvalidation, type PlanInvalidation } from '@/lib/plan-invalidation'
@@ -3190,6 +3191,7 @@ function App() {
       // The copy of the OLD plan kept for a fast open (boot-cache.ts). It is filed under the old profile and never
       // read for another, so this is tidiness, not safety: the next open starts from the server either way.
       clearBootSnapshot()
+      clearKeptWeeks()
       localStorage.removeItem(STORAGE_KEY)
       localStorage.removeItem('active_session_cache')
       localStorage.removeItem('offline_log_queue')
@@ -3663,7 +3665,7 @@ function App() {
         <OfflineStatusIndicator />
       </div>
 
-      <DockPaddedMain className="max-w-6xl mx-auto px-4 pt-12 space-y-6">
+      <DockPaddedMain className="max-w-6xl mx-auto px-4 space-y-6">
         {/* In the page's flow, above the tabs (his ask 23 Nov 2026): pinned over the top it covered the greeting. */}
         {accountNotice && (
           <div role="status" className="rounded-lg border bg-background p-3 flex items-start gap-3" data-testid="account-notice">
@@ -4055,5 +4057,8 @@ export default App
  */
 function DockPaddedMain({ className, children }: { className: string; children: React.ReactNode }) {
   const { dockHeightPx } = useBottomDockHeight()
-  return <main className={className} style={{ paddingBottom: `calc(7rem + ${dockHeightPx}px)` }} data-dock-pad={dockHeightPx}>{children}</main>
+  // THE TOP CLEARS THE STATUS BAR AS THE GEAR DOES (device test, 29 Nov 2026, B12 / B8). The gear and the Offline
+  // badge sit at 0.625rem BELOW the status bar (env(safe-area-inset-top)); the page started 3rem from the top of the
+  // screen, so on the phone app the gear landed on Full Program's "Calendar" and the badge on Home's date line.
+  return <main className={className} style={{ paddingTop: 'calc(3rem + env(safe-area-inset-top))', paddingBottom: `calc(7rem + ${dockHeightPx}px)` }} data-dock-pad={dockHeightPx}>{children}</main>
 }

@@ -48,6 +48,9 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
     if (/Loading your day/.test(text) && !filling) { if (b.day == null) b.day = now; b.dayLast = now }
     if (filling) { if (b.fill == null) b.fill = now; b.fillLast = now }
     if (b.home == null && document.querySelector('[data-testid="home-so-far"]')) b.home = now
+    // Every "N of M sessions done" Home drew, in order: a cold start must never draw a 0 it later corrects (B8).
+    const wk = /(\\d+) of (\\d+) sessions? done/.exec(text)
+    if (wk) { b.weekSeen = b.weekSeen || []; if (b.weekSeen[b.weekSeen.length - 1] !== wk[1]) b.weekSeen.push(wk[1]) }
     if (b.home == null || performance.now() < 15000) requestAnimationFrame(look)
   }
   document.addEventListener('DOMContentLoaded', () => { new MutationObserver(look).observe(document, { subtree: true, childList: true, characterData: true }); look() })
@@ -85,6 +88,45 @@ await ev(`(() => { localStorage.removeItem('fitplan_boot_v1') })()`)
 await open('no signal, nothing kept ', '&netdown=1')
 await wait(800)
 const bare = { id: await ev(`localStorage.getItem('fitplan_profile_id')`), error: await ev(`document.querySelector('[data-testid="start-error"]')?.innerText ?? null`), setup: await ev(`/what should I call you|let's get started|welcome/i.test(document.body.innerText)`) }
+// THE WEEK'S COUNT SURVIVES A COLD START AND NO SIGNAL (device test 29 Nov 2026, B8). A session done this week;
+// opened online (so the week is read and kept), re-opened, then re-opened with no signal.
+await ev(`(() => { try { localStorage.clear() } catch {} })()`)
+await open('week done, first open    ', '&week-done=1')
+const weekDoneDay = await ev('window.__weekDoneDay')
+await wait(1500)
+const onlineSeen = await ev('window.__boot.weekSeen ?? []')
+await open('week done, re-open       ', '&week-done=1')
+await wait(1500)
+const againSeen = await ev('window.__boot.weekSeen ?? []')
+await open('week done, no signal     ', '&week-done=1&netdown=1')
+await wait(1500)
+const offlineSeen = await ev('window.__boot.weekSeen ?? []')
+await ev(`(() => { window.__homeText = document.body.innerText.slice(0, 1500) })()`)
+// THE STATUS BAR'S ROOM (device test, 29 Nov 2026, B12 and the Offline badge of B8). The phone app draws under the
+// status bar; the gear and the badge are placed below it (env(safe-area-inset-top)) and the page's content must be too,
+// or the gear lands on Full Program's "Calendar" and the badge on Home's date line. A 32px status bar, the real App.
+await send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 32, topMax: 32 } })
+await ev(`(() => { window.dispatchEvent(new Event('offline')) })()`)
+await ev(`(() => { location.hash = '#/exercise/program' })()`)
+for (let i = 0; i < 60 && !(await ev(`!!document.querySelector('[data-testid="program-view-toggle"]')`)); i++) await wait(100)
+await wait(500)
+const calHit = await ev(`(() => {
+  const b = [...document.querySelectorAll('[data-testid="program-view-toggle"] button')].find(x => x.textContent.trim() === 'Calendar')
+  const gear = document.querySelector('[data-tour="settings"] button')
+  if (!b || !gear) return null
+  const r = b.getBoundingClientRect(), g = gear.getBoundingClientRect()
+  const pts = [0.1, 0.5, 0.9].flatMap(fx => [0.3, 0.5, 0.7].map(fy => [r.left + r.width * fx, r.top + r.height * fy]))
+  return { own: pts.every(([x, y]) => b.contains(document.elementFromPoint(x, y))), apart: r.right <= g.left || r.top >= g.bottom, cal: [r.left, r.right, r.top, r.bottom].map(Math.round), gear: [g.left, g.right, g.top, g.bottom].map(Math.round) }
+})()`)
+await ev(`(() => { location.hash = '#/tab/home' })()`)
+await wait(800)
+const dateLine = await ev(`(() => {
+  const el = [...document.querySelectorAll('p,span,div')].find(e => e.children.length === 0 && /^[A-Z]+DAY · WEEK \\d+ OF \\d+$/i.test((e.textContent || '').trim()))
+  const top = document.querySelector('[data-tour="settings"]')?.getBoundingClientRect()
+  return el ? { line: Math.round(el.getBoundingClientRect().top), gearBottom: top ? Math.round(top.bottom) : null } : null
+})()`)
+await send('Emulation.setSafeAreaInsetsOverride', { insets: {} })
+const weekHomeText = await ev('window.__homeText')
 writeFileSync(new URL('./app-boot-timings.json', import.meta.url).pathname, JSON.stringify({ slow: SLOW, first, again, newDay, offline }, null, 1))
 console.log('')
 check('the first open reaches Home at all', first?.home != null, first)
@@ -98,6 +140,11 @@ check('the first open of a new day never shows "Loading your plan"', newDay?.pla
 check('...nor the "Loading your day" box: Home\'s own layout fills in instead', newDay?.day == null && newDay?.fill != null, newDay)
 check(`...and its numbers are in within two database answers (${2 * SLOW} ms) of the app starting`, newDay?.home != null && first?.plan != null && newDay.home < first.plan + 2 * SLOW + 150, { home: newDay?.home, appStart: first?.plan })
 check('a re-open with no signal still draws Home, from the copy kept on the phone', offline?.home != null && offline?.plan == null, offline)
+check('(the fixture: a session done earlier this week, and online Home counts it)', !!weekDoneDay && onlineSeen.length > 0 && onlineSeen[onlineSeen.length - 1] === '1', { weekDoneDay, onlineSeen, weekHomeText })
+check('a re-open never draws "0 of N sessions done" before the count it knows (B8)', againSeen.length > 0 && againSeen.every(n => n === '1'), againSeen)
+check('...and with no signal the week still counts the session done, never 0 (B8)', offlineSeen.length > 0 && offlineSeen.every(n => n === '1'), offlineSeen)
+check('with a 32px status bar the gear covers no part of Full Program\'s "Calendar" (B12)', !!calHit && calHit.own && calHit.apart, calHit)
+check('...and Home\'s date line starts below the corner the gear and the Offline badge sit in (B8)', !!dateLine && dateLine.gearBottom != null && dateLine.line >= dateLine.gearBottom, dateLine)
 check('...and the phone still knows whose profile it holds', offlineKeptId === '00000000-0000-4000-8000-00000000b007', { offlineKeptId, offlineText })
 check('no signal and nothing kept: it says so and offers Try again, never setup', !!bare.error && /Nothing is lost/.test(bare.error) && !bare.setup, bare)
 check('...and the phone still knows whose profile it holds', bare.id === '00000000-0000-4000-8000-00000000b007', bare)

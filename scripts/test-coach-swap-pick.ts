@@ -68,7 +68,7 @@ const b0 = chat.indexOf('const buildExerciseSwapProposal')
 const builder = b0 >= 0 ? chat.slice(b0, chat.indexOf('const buildExerciseAddProposal', b0) > b0 ? chat.indexOf('const buildExerciseAddProposal', b0) : b0 + 9000) : ''
 const pickAt = builder.search(/coachSwapPick\(\{/)
 const entryAt = builder.search(/const newEntry = pick \? getExerciseEntry\(pick\.name\)/)
-const cardAt = builder.search(/rows: \[\{ field: 'Exercise', before: oldEx\.name, after: newEntry\.name \}\]/)
+const cardAt = builder.search(/rows: \[\{ field: 'Exercise', before: oldEx\.name, after: newEntry\.name \}/)
 check('the swap card\'s exercise comes from coachSwapPick', pickAt >= 0 && entryAt > pickAt && cardAt > entryAt, { pickAt, entryAt, cardAt })
 check('...given her own words', /userSaid,/.test(builder.slice(pickAt, pickAt + 300)) && /buildExerciseSwapProposal\(result\.proposal\.rawArgs, wordsBehindChip\(messages, userSaid\)\)/.test(chat) && /const wordsBehindChip = [\s\S]{0,900}return asked \? `\$\{asked\.content\} \$\{said\}` : said/.test(chat))
 check('the coach is sent the swap list inside today\'s exercise summary', /exercise_summary:[\s\S]{0,200}\[exerciseSummary, swapOptionsBlock\(todayRow\.exercises\.map\(e => e\.name\)/.test(chat))

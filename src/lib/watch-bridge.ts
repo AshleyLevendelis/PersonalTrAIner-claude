@@ -213,6 +213,24 @@ async function fillFromWatch(profileId: string, date: string, e: Ev, startMs: nu
   } catch { return false }
 }
 
+/**
+ * THE WATCH'S PAUSES (B11, the lead's review S4, 29 Nov 2026). A watch app from 29 Nov sends its real End with the time
+ * moving (`movingMs`) and the pauses ([start, end] pairs): the log's minutes are the time moving, the phone's figures are
+ * read over the real window, and the heart rate is the watch's own (which leaves the pauses out). An older watch sends
+ * an End already shortened by its pauses and neither field, and is read exactly as before.
+ */
+export function watchPauses(e: Ev, startMs: number, endMs: number): { movingMs: number | null; pauses: { start: number; end: number }[] } {
+  const moving = num(e.movingMs)
+  const movingMs = moving != null && moving > 0 && moving <= endMs - startMs ? moving : null
+  const pauses = Array.isArray(e.pauses)
+    ? (e.pauses as unknown[]).flatMap(p => {
+      const a = Array.isArray(p) ? num(p[0]) : null, b = Array.isArray(p) ? num(p[1]) : null
+      return a != null && b != null && b > a && a >= startMs && b <= endMs ? [{ start: a, end: b }] : []
+    })
+    : []
+  return { movingMs, pauses }
+}
+
 /** A cardio workout ended on the watch, logged once. False when it was already logged or could not be. */
 async function logWatchCardio(e: Ev, ctx: WatchContext): Promise<boolean> {
   const startMs = num(e.startedAt), endMs = num(e.endedAt)
@@ -242,13 +260,17 @@ async function logWatchCardio(e: Ev, ctx: WatchContext): Promise<boolean> {
   // counted", never over a real figure.
   // Heart rate is the readings it sent (gathered above), else its own average and highest.
   const watchHeart = num(e.avgBpm) != null && num(e.maxBpm) != null ? { avg: num(e.avgBpm)!, max: num(e.maxBpm)! } : null
+  const { movingMs, pauses } = watchPauses(e, startMs, endMs)
+  // Paused: the phone's readings over the window include the pause, the watch's own leave it out.
+  const phoneHeart = phone.avgHeartRate != null && phone.maxHeartRate != null ? { avg: phone.avgHeartRate, max: phone.maxHeartRate } : null
   const figures = recordingFigures({
     start: new Date(startMs),
-    end: new Date(endMs),
+    // The minutes are the time moving (a new watch says it; an older one sent an End already shortened).
+    end: new Date(movingMs != null ? startMs + movingMs : endMs),
     steps: watchSteps(e.steps) ?? phone.steps,
     distanceM: watchMetres(e.routeM) ?? (phone.distanceKm != null ? phone.distanceKm * 1000 : watchMetres(e.distanceM)),
     deviceKcal: watchKcal(e.kcal) ?? (phone.kcalEstimated ? null : phone.kcal),
-    heart: phone.avgHeartRate != null && phone.maxHeartRate != null ? { avg: phone.avgHeartRate, max: phone.maxHeartRate } : watchHeart,
+    heart: pauses.length > 0 && watchHeart ? watchHeart : phoneHeart ?? watchHeart,
   }, ctx.body)
   const view = logRecording({ profileId: ctx.profileId, date, recording, figures, effort })
   // logRecording closes the open workout; one that was not this one is put back.

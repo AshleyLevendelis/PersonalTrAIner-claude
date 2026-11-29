@@ -374,9 +374,9 @@ export async function getSessionHistory(userId: string, limit = 30): Promise<Ses
   // older than that belongs to a page nobody is looking at); from the
   // beginning otherwise. It carries what is still waiting on this phone, so a
   // finisher logged a moment ago is in the history it is opened from.
-  const oldest = rows.length >= limit ? rows[rows.length - 1].date : '0000-01-01'
+  const oldest = rows.length >= limit ? rows[rows.length - 1].date : undefined
   const cardioByDate = new Map<string, string[]>()
-  for (const log of (await readCardioLogs(userId, { from: oldest })).rows) {
+  for (const log of (await readCardioLogs(userId, oldest ? { from: oldest } : {})).rows) {
     // Its heart rate beside it when the phone found one (health-heart.ts, 24 Nov 2026).
     const heart = heartLine(log.avg_heart_rate, log.max_heart_rate)
     cardioByDate.set(log.date, [...(cardioByDate.get(log.date) ?? []), heart ? `${cardioLine(log)} · ${heart}` : cardioLine(log)])
@@ -448,8 +448,13 @@ export async function getSessionHistory(userId: string, limit = 30): Promise<Ses
  * button did not have — so Friday's was titled by its fallback, "training",
  * beside "Thursday" (M30). The weekday is a fact about the date.
  */
+/** Fixed, not the phone's locale: a browser's own short month is "Sept" in one place and "Sep" in another. */
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
 export function sessionTitle(entry: Pick<SessionHistoryEntry, 'date'>): string {
-  return `${dayNameOf(entry.date)} · ${entry.date}`
+  // IN WORDS (device test, 29 Nov 2026, W15): "Sunday · 2026-11-29" read as a database row. "Sunday 29 Nov".
+  const [, m, d] = entry.date.split('-').map(Number)
+  return `${dayNameOf(entry.date)} ${d} ${SHORT_MONTHS[m - 1]}`
 }
 
 /** "N sessions" — workouts. A day of cardio with no lifting is listed in history but is not one (decided 9 Oct 2026, unprompted: the number keeps the meaning it has always had). */

@@ -36,9 +36,28 @@ const HEADER = /^[ \t]{0,3}#{1,6}[ \t]+(.+?)[ \t]*#*[ \t]*$/gm
 const BOLD_STARS = /\*\*(?=\S)([^*\n]+?)(?<=\S)\*\*/g
 const BOLD_UNDERSCORES = /(^|[^\w])__(?=\S)([^_\n]+?)(?<=\S)__(?=[^\w]|$)/g
 
+/**
+ * THE APP'S OWN NOTES ON A TURN, NEVER SAID TO HIM (his device test, 29 Nov 2026, B3: a reply to a quoted message began
+ * "[↩ their new message replies to this one]"). The history the coach reads carries three kinds, written by the app:
+ * the reply marker (chat-reply.ts), when a turn was said ("[said on Saturday evening, 6:10 PM]", stampTurnTime) and how
+ * an offer ended ("[OPEN: …]" / "[CLOSED: …]", stampTurnOutcome). The prompt asks the model not to repeat them; this
+ * makes sure, wherever one lands in the reply. Only these shapes: a bracket the app's buttons read ([QUICK_REPLIES: …])
+ * is a different word and is left alone.
+ */
+const APP_NOTES = /[ \t]*\[(?:↩[^\]\n]*|said (?:on|earlier)[^\]\n]*|(?:OPEN|CLOSED): [^\]\n]*)\][ \t]*/g
+
+export function withoutAppNotes(text: string): string {
+  // A reply with no note is returned exactly as written (the lead's review, NICE): the tidying is only for the gap a
+  // note leaves, never a rewrite of every reply's spacing.
+  APP_NOTES.lastIndex = 0
+  if (!APP_NOTES.test(text)) return text
+  APP_NOTES.lastIndex = 0
+  return text.replace(APP_NOTES, ' ').replace(/^ +/gm, '').replace(/ {2,}/g, ' ').replace(/ +$/gm, '')
+}
+
 export function textLikeACoach(text: string, ctx: TicContext = {}): string {
   if (!text) return text
-  const plain = text
+  const plain = withoutAppNotes(text)
     .replace(HEADER, '$1')
     .replace(BOLD_STARS, '$1')
     .replace(BOLD_UNDERSCORES, '$1$2')

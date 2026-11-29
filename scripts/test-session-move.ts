@@ -245,7 +245,8 @@ const panel = strip(src('src/components/exercise/TodayPanel.tsx'))
 check('the Exercise tab blanks a moved-away day rather than re-reading the plan',
   /const workout = todayCell\?\.movedTo\s*\?\s*undefined\s*:/.test(panel))
 check('...and still takes an ordinary day from the same hook, not its own plan lookup',
-  /\(todayCell\?\.session \?\? undefined\) \?\? liveWeekPlan\.find/.test(panel))
+  // RE-ANCHORED 29 Nov 2026 (device test B2): the tour's practice day now answers between the two, by date.
+  /\(todayCell\?\.session \?\? undefined\) \?\? \([^\n]*liveWeekPlan\.find/.test(panel))
 const movedBranchAt = panel.indexOf('isMovedAway && movedAwayTo ? (')
 const restBranchAt = panel.indexOf('isRestDay ? (')
 check('a moved day has its own branch, ahead of the rest-day one — it is not a rest day',
@@ -262,7 +263,8 @@ check('...and then re-reads the week and tells the app',
 check('...and the panel re-reads when the CHAT writes a move — the refresh token reaches it',
   /useTrainingWeek\(profileId, today, liveWeekPlan, planCreatedAt, logsVersion[,)]/.test(panel))
 check('tomorrow is previewed through the hook, so a move onto tomorrow shows there',
-  /const tomorrowCell = weekTrain\.days\.find\(d => d\.dayName === tomorrowName\)/.test(panel))
+  // RE-ANCHORED 29 Nov 2026 (device test B2): found by DATE now; by name on a Sunday it was the Monday just gone.
+  /const tomorrowCell = weekTrain\.days\.find\(d => d\.date === tomorrowDate\)/.test(panel))
 check('...and says where an arriving one came from',
   /data-testid="moved-in"[\s\S]{0,240}s session, moved here\./.test(panel))
 check('the old "still here if you want it today" is gone', !/still here if you want it today/.test(panel))

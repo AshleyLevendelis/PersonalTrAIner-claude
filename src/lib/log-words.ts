@@ -16,7 +16,8 @@
 // ---------------------------------------------------------------------------
 import type { ExerciseSetLog } from './types'
 import { checkForPR, readingFor } from './pr-engine'
-import { personalBest, LOG_WORDS, type BestReading } from './coach-voice'
+import { LOG_WORDS, type BestReading } from './coach-voice'
+import { bestFor } from './hold-best'
 
 export interface LoggedBest {
   exerciseName: string
@@ -26,7 +27,7 @@ export interface LoggedBest {
 }
 
 const size = (r: BestReading): [number, number] =>
-  r.kind === 'reps' ? [0, r.reps] : r.kind === 'added_load' ? [r.addedKg, 0] : r.kind === 'best_set' ? [r.weightKg, r.reps] : [r.weightKg, 0]
+  r.kind === 'reps' ? [0, r.reps] : r.kind === 'hold' ? [0, r.seconds] : r.kind === 'added_load' ? [r.addedKg, 0] : r.kind === 'best_set' ? [r.weightKg, r.reps] : [r.weightKg, 0]
 
 /**
  * The best among the sets this message wrote, or null. Build-up sets, drops,
@@ -57,6 +58,6 @@ export function bestAmongLogged(profileId: string, written: ExerciseSetLog[], on
 /** The line above the receipt. A log that saved nothing keeps the card's own title: that is the news. */
 export function logBubble(a: { saved: boolean; corrected: boolean; title: string; best: LoggedBest | null }): string {
   if (!a.saved) return a.title
-  if (a.best) return LOG_WORDS.best(a.best.exerciseName, personalBest(a.best.reading), a.best.more)
+  if (a.best) return LOG_WORDS.best(a.best.exerciseName, bestFor(a.best.exerciseName, a.best.reading), a.best.more)
   return a.corrected ? LOG_WORDS.corrected : LOG_WORDS.logged
 }

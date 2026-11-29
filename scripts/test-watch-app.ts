@@ -464,7 +464,9 @@ async function main() {
   check('no screen marks a workout running: only the service does (else it refuses to start and the app is killed)', !/LIVE\.running = true|l\.running = true/.test(main) && /l\.running = true; l\.kind = kind;/.test(service))
   // ALSO FOUND THERE: a pause still open at End was counted in the time shown.
   check('a pause still open at End is taken off the time at once', /static void endAt\(Context c, long wallMs\) \{[\s\S]{0,400}LIVE\.pausedMs \+= Math\.max\(0, LIVE\.endedAt - LIVE\.pausedAt\);/.test(service))
-  check('the paused time is never logged as moving time', /e\.put\("endedAt", \(l\.endedAt > 0 \? l\.endedAt : System\.currentTimeMillis\(\)\) - l\.pausedMs\);/.test(main))
+  // Since 29 Nov 2026 (the lead's review, S4) the real End goes with the time moving and the pauses; the phone logs the
+  // time moving (test:watch-pauses runs the phone's half).
+  check('the paused time is never logged as moving time', /long end = l\.endedAt > 0 \? l\.endedAt : System\.currentTimeMillis\(\);\s*e\.put\("endedAt", end\);\s*e\.put\("movingMs", Math\.max\(0, end - l\.startedAt - l\.pausedMs\)\);/.test(main) && /e\.put\("pauses", pauses\)/.test(main))
   console.log('\n4. The watch app\'s settings')
   const settings = read('android/settings.gradle')
   check('the watch is its own module in the phone\'s project', /include ':wear'/.test(settings))
@@ -613,7 +615,7 @@ async function main() {
   // (1) The cardio tail: a workout ends when End is tapped, and the watch's last readings, held back until then, still
   // reach the phone.
   const mainT = strip(read('android/wear/src/main/java/uk/co/personaltrainerapp/wear/MainActivity.java'))
-  check('the logged walk ends when End was tapped, not when Log was', /e\.put\("endedAt", \(l\.endedAt > 0 \? l\.endedAt : System\.currentTimeMillis\(\)\) - l\.pausedMs\);/.test(mainT)
+  check('the logged walk ends when End was tapped, not when Log was', /long end = l\.endedAt > 0 \? l\.endedAt : System\.currentTimeMillis\(\);\s*e\.put\("endedAt", end\);/.test(mainT)
     && /long ms = \(l\.endedAt > 0 \? l\.endedAt : System\.currentTimeMillis\(\)\) - l\.startedAt;\s*line\(96\)\.add\(LiftFlow\.duration\(ms - l\.pausedMs\)/.test(mainT)
     && /static void endAt\(Context c, long wallMs\) \{\s*if \(LIVE\.running && LIVE\.endedAt == 0\) LIVE\.endedAt = wallMs;/.test(svcHr))
   check('...the service listens on after End until the watch hands over its last readings (or a few seconds pass)',
@@ -622,7 +624,9 @@ async function main() {
     && !/private void finish\(\) \{[\s\S]{0,400}clearUpdateCallbackAsync/.test(svcHr))
   check('...a reading after End is not part of the workout, and the last message goes even empty, marked final',
     /if \(l\.endedAt > 0 && at > l\.endedAt\) return;/.test(svcHr) && /pending\.length\(\) == 0 && !\(force && finishing\)/.test(svcHr) && /if \(finishing\) e\.put\("final", true\);/.test(svcHr))
-  check('...the zone that held the most counts the last reading up to End', /long upTo = l\.endedAt > 0 \? l\.endedAt : System\.currentTimeMillis\(\);\s*if \(l\.lastZone > 0 && upTo > l\.lastZoneAt\) ms\[l\.lastZone - 1\] \+=/.test(svcHr))
+  // Since 29 Nov 2026 the counting is ZoneClock's (paused time left out, B11), run by test:watch-flow §9b, where the last
+  // reading counting up to the end is held; here, that the service asks it up to End.
+  check('...the zone that held the most counts the last reading up to End', /return l\.zones\.mostly\(l\.endedAt > 0 \? l\.endedAt : System\.currentTimeMillis\(\)\);/.test(svcHr))
   // (2) The outbox: heart rate folded while the phone is away, one send at a time, and sent when the phone is back.
   const link = strip(read('android/wear/src/main/java/uk/co/personaltrainerapp/wear/PhoneLink.java'))
   check('heart rate waiting for the phone is folded into the LAST waiting message, never the first (it may be on its way)',

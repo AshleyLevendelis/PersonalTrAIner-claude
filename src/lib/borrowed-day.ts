@@ -89,18 +89,23 @@ export function trainAnywayOptions(input: {
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
 /**
- * THE NEXT SESSION AFTER TODAY, by weekday (the app tour's practice day, 22 Nov 2026, tour-stage.ts): the first plan
- * row with exercises after today, wrapping round the week; today itself only when nothing else trains. Null with no
- * session in the plan at all.
+ * THE NEXT SESSION AFTER TODAY, BY DATE (the app tour's practice day, 22 Nov 2026, tour-stage.ts; device test 29 Nov
+ * 2026, B2): the first date after today whose OWN plan week trains that weekday, up to a week ahead; today itself only
+ * when nothing else does. `planOn` hands back the plan days of the week a date is in (plan-week.ts planDaysForDate).
+ * It was a weekday walk over today's week, so on a Sunday "Monday's session" was the Monday just gone (last week's
+ * Smith bench at 90 kg) while every screen showed next Monday's. Null with no session in reach.
  */
-export function nextTrainingDayName(plan: WorkoutDay[], todayName: string): string | null {
-  const trains = (name: string) => plan.some(d => d.day === name && d.exercises.length > 0)
-  const at = WEEKDAYS.indexOf(todayName)
-  if (at >= 0) {
-    for (let k = 1; k <= 7; k++) {
-      const name = WEEKDAYS[(at + k) % 7]
-      if (trains(name)) return name
-    }
+export function nextTrainingDay(today: string, planOn: (date: string) => WorkoutDay[]): { date: string; dayName: string; day: WorkoutDay } | null {
+  for (let k = 1; k <= 7; k++) {
+    const d = new Date(`${today}T12:00:00`)
+    d.setDate(d.getDate() + k)
+    const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    const dayName = WEEKDAYS[(d.getDay() + 6) % 7]
+    const day = planOn(date).find(x => x.day === dayName && x.exercises.length > 0)
+    if (day) return { date, dayName, day }
   }
-  return plan.find(d => d.exercises.length > 0)?.day ?? null
+  const d = new Date(`${today}T12:00:00`)
+  const dayName = WEEKDAYS[(d.getDay() + 6) % 7]
+  const day = planOn(today).find(x => x.day === dayName && x.exercises.length > 0)
+  return day ? { date: today, dayName, day } : null
 }

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The app's Nightshift background (src/index.css, --background), behind the phone's status and navigation bars. -->
+    <color name="app_bars_background">#1A1636</color>
+</resources>

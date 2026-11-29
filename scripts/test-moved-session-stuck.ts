@@ -215,7 +215,7 @@ check('...and no longer looks the day up in the plan directly',
 // property here; what it RETURNS is driven directly in test:coach-plan-context
 // §8, because the walk now lives in a module a gate can call.
 check('the next-session walk asks the resolver rather than the plan row',
-  /nextSessionAfter\(\{ date: activeSession\.date, plan: liveWeekDays, moves: trainingWeek\.moves \}\)/.test(chatSrc)
+  /nextSessionAfter\(\{ date: activeSession\.date, plan: liveWeekDays, moves: \w+(?:\.moves)?, mesocycle, planCreatedAt: /.test(chatSrc)
   && !/liveWeekDays\.find\(x => x\.day === name/.test(chatSrc), null)
 check("the coach's week rows are the resolved ones, so a moved day cannot list a session",
   /week: trainingWeek\.loading \? null : trainingWeek\.days/.test(chatSrc), null)

@@ -174,6 +174,17 @@ final class LiftFlow {
         return String.format(Locale.UK, "%d:%02d", s / 60, s % 60);
     }
 
+    /**
+     * THE TIME MOVING, WRIST DOWN (his device test, 29 Nov 2026, W14: during cardio the dimmed screen showed only the
+     * clock). Ambient redraws once a minute, so whole minutes ("12 min", "1 h 05 min"), never seconds that would stand
+     * still; a pause says so.
+     */
+    static String ambientElapsed(long activeMs, boolean paused) {
+        long m = Math.max(0, activeMs / 60_000);
+        String t = m >= 60 ? String.format(Locale.UK, "%d h %02d min", m / 60, m % 60) : m + " min";
+        return paused ? "Paused · " + t : t;
+    }
+
     // ------------------------------------------------------------ the redesigned screens (28 Nov 2026, his approved design)
 
     /**

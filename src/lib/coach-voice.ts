@@ -675,6 +675,8 @@ export type BestReading =
   | { kind: 'load'; weightKg: number }
   | { kind: 'added_load'; addedKg: number }
   | { kind: 'reps'; reps: number }
+  /** A timed hold's best, in seconds (device test, 29 Nov 2026, B10: "Side Plank · 40 reps"). */
+  | { kind: 'hold'; seconds: number }
   /**
    * A best the ESTIMATE found, not the bar. You lifted less weight for more
    * reps and worked harder for it — real progress that a heaviest-ever record
@@ -694,6 +696,7 @@ export type BestReading =
  */
 export function personalBest(reading: BestReading): string {
   if (reading.kind === 'reps') return `${reading.reps} reps`
+  if (reading.kind === 'hold') return `${reading.seconds} s`
   if (reading.kind === 'added_load') return `+${reading.addedKg}kg`
   if (reading.kind === 'best_set') return `${reading.weightKg}kg × ${reading.reps}`
   return `${reading.weightKg}kg`
@@ -979,8 +982,9 @@ export const BEST_SET_QUALIFIER = 'best set'
  * 'best_set' branch here ON PURPOSE: a metric alone cannot express it, so a
  * caller holding only a metric must not be able to claim one.
  */
-export function bestReadingOf(metric: 'load' | 'added_load' | 'reps', value: number, setReps?: number): BestReading {
-  if (metric === 'reps') return { kind: 'reps', reps: value }
+export function bestReadingOf(metric: 'load' | 'added_load' | 'reps', value: number, setReps?: number, hold?: boolean): BestReading {
+  // A timed hold logs its seconds in the reps box, so its "most reps" best is seconds (B10). The caller says which.
+  if (metric === 'reps') return hold ? { kind: 'hold', seconds: value } : { kind: 'reps', reps: value }
   // A best the estimate found carries its set's reps: the whole set, never a bare lighter weight (17 Sep ruling).
   if (metric === 'load' && setReps != null && setReps > 0) return { kind: 'best_set', weightKg: value, reps: setReps }
   if (metric === 'added_load') return { kind: 'added_load', addedKg: value }
@@ -998,9 +1002,9 @@ export function bestReadingOf(metric: 'load' | 'added_load' | 'reps', value: num
  * kind travels with the number now and none of them can drop it: the shape
  * they are handed has no `weightKg` to reach for.
  */
-export interface RecordFact { exerciseName: string; metric: 'load' | 'added_load' | 'reps'; value: number; setReps?: number }
+export interface RecordFact { exerciseName: string; metric: 'load' | 'added_load' | 'reps'; value: number; setReps?: number; /** A timed hold: the value is seconds. */ hold?: boolean }
 export function recordPhrase(pr: RecordFact): string {
-  return `${pr.exerciseName} at ${personalBest(bestReadingOf(pr.metric, pr.value, pr.setReps))}`
+  return `${pr.exerciseName} at ${personalBest(bestReadingOf(pr.metric, pr.value, pr.setReps, pr.hold))}`
 }
 
 /**

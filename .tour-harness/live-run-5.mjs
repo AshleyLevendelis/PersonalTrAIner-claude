@@ -107,6 +107,10 @@ check('B1. on shop day the card is up', stale.found === true, stale)
 check('B2. A LIST BUILT FOUR DAYS AGO IS NOT "THE WEEK AHEAD" — it says "out of date"', stale.scope === 'out of date' && !/week ahead/i.test(stale.text), stale)
 check('B3. ...says what it still covers, as the Grocery screen would', /Built from your next 3 days of meals\./.test(stale.stale ?? ''), stale.stale)
 check('B4. ...counts only what is still to buy: oats, rice and the toilet roll (not Wednesday\'s onions)', stale.count === 3 && !/onions/.test(stale.names) && /toilet roll/.test(stale.names), stale)
+// B9 (device test, 29 Nov 2026): "0 things to buy" over a list its own screen called 70 left. The figure says what it
+// counts, and the list's own count is beside it when they differ.
+check('B4b. ...SAYS it counts the days ahead, and names the list\'s own figure beside it (4 left, the onions too)',
+  /3 things to buy for the days ahead · 4 left on the list/.test(stale.text), stale.text)
 check('B5. ...and offers to rebuild it', stale.button === 'Rebuild the list', stale.button)
 await ev(`document.querySelector('[data-shop-day-card]')?.scrollIntoView({ block: 'center' })`)
 await shoot('live-run-5-shop-stale')
@@ -120,6 +124,7 @@ await wait(800)
 const fresh = await cardState()
 check('B7. a list built today for seven days DOES say "for the week ahead"', fresh.scope === 'for the week ahead' && fresh.stale === null, fresh)
 check('B8. ...with "Open the list", not a rebuild', fresh.button === 'Open the list', fresh.button)
+check('B8b. ...and a current list is plain "things to buy", with no second figure', /\d+ things? to buy/.test(fresh.text) && !/days ahead|left on the list/.test(fresh.text), fresh.text)
 
 await load('run5=shopchanged', { tab: 'dashboard' })
 await until(`!!document.querySelector('[data-shop-day-card] [data-shop-day-stale]')`, 12000)

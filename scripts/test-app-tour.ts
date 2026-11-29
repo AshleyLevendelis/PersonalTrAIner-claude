@@ -28,6 +28,8 @@ import { existsSync as fileExists } from 'fs'
 import { fileURLToPath } from 'url'
 import { TOUR_STEPS, SET_STEP_KEY, MEALS_STEP_KEY, type TourStep } from '../src/lib/app-tour-steps'
 import { TOUR_OPENS, TOUR_ABOUT_TABS, TOUR_PRACTICE_STOPS } from '../src/lib/tour-stage'
+import { nextTrainingDay } from '../src/lib/borrowed-day'
+import type { WorkoutDay } from '../src/lib/types'
 /** Both parts: the short tour and the full one it offers (his ruling 22 Nov 2026). Targets and copy are held for both. */
 const ALL_STEPS: TourStep[] = TOUR_STEPS
 import { TABS } from '../src/lib/app-route'
@@ -234,7 +236,7 @@ console.log('\n4. Nothing the tour promises is a capability the coach declines')
     [/\b(ban|never give you|blacklist)\b/i, 'ban_exercise'],
   ]
   for (const s of ALL_STEPS) {
-    const text = [s.copy, s.pendingCopy, s.teaser, s.tapHint, s.title].filter(Boolean).join(' ')
+    const text = [s.copy, s.pendingCopy, s.noStartCopy, s.practiceCopy, s.teaser, s.tapHint, s.title].filter(Boolean).join(' ')
     const hit = OVERCLAIM.find(([re]) => re.test(text))
     check(`${s.key}: promises nothing that lands on a decliner`,
       hit === undefined || !decliningStubs.includes(hit[1]), hit?.[1])
@@ -488,6 +490,25 @@ console.log('\n6b. ONE tour, and every stop shows what it describes (his ruling 
     exerciseStops.every(k => TOUR_PRACTICE_STOPS.has(k)) && TOUR_PRACTICE_STOPS.has(SET_STEP_KEY), exerciseStops.filter(k => !TOUR_PRACTICE_STOPS.has(k)))
   check('...and the Exercise tab reads the practice stops to put it up', /TOUR_PRACTICE_STOPS\.has\(tourStage\)/.test(strip('src/components/exercise/TodayPanel.tsx')))
   check('the tour says where it is, for every screen to read', /setTourStage\(running \? step\.key : null\)/.test(tourSrc))
+
+  // THE PRACTICE DAY IS A DATE IN ITS OWN WEEK (device test, 29 Nov 2026, B2): on Sunday "Monday's session" was the
+  // Monday just gone (last week's Smith bench, 90 kg). Two plan weeks that differ, today the Sunday between them.
+  const dayOf = (day: string, focus: string, n = 3) => ({ day, focus, exercises: Array.from({ length: n }, (_, i) => ({ name: `${focus} ${i}` })) }) as unknown as WorkoutDay
+  const weekA = [dayOf('Monday', 'Week A Push'), dayOf('Thursday', 'Week A Legs'), dayOf('Sunday', 'Rest', 0)]
+  const weekB = [dayOf('Monday', 'Week B Push'), dayOf('Thursday', 'Week B Legs')]
+  const planOn = (date: string) => (date >= '2026-11-30' ? weekB : weekA)
+  const next = nextTrainingDay('2026-11-29', planOn)
+  check('on a Sunday the practice day is tomorrow, in NEXT week\'s plan', next?.date === '2026-11-30' && next?.dayName === 'Monday' && next?.day.focus === 'Week B Push', next && { date: next.date, focus: next.day.focus })
+  const midweek = nextTrainingDay('2026-11-24', planOn)
+  check('...and midweek it is the next day this week that trains (Thursday 26th)', midweek?.date === '2026-11-26' && midweek?.day.focus === 'Week A Legs', midweek && { date: midweek.date, focus: midweek.day.focus })
+  check('...today only when nothing ahead trains', nextTrainingDay('2026-11-30', d => (d === '2026-11-30' ? [dayOf('Monday', 'Only Monday')] : []))?.date === '2026-11-30')
+  const doneToday = nextTrainingDay('2026-11-30', planOn)
+  check('...never today while a day ahead trains (today\'s session may be done)', doneToday?.date === '2026-12-03', doneToday?.date)
+  check('...and none with nothing to train', nextTrainingDay('2026-11-29', () => []) === null)
+  const panel = strip('src/components/exercise/TodayPanel.tsx')
+  check('the Exercise tab finds its practice day by date, each in its own plan week', /nextTrainingDay\(today, planOn\)/.test(panel) && /const planOn = \(date: string\) => planDaysForDate\(/.test(panel))
+  check('...and puts up THAT day\'s session, not today\'s week\'s row of the same name', /tourPractice \? tourPractice\.day :/.test(panel))
+  check('the rest day\'s "Tomorrow" preview is found by date, never by weekday name', /weekTrain\.days\.find\(d => d\.date === tomorrowDate\)/.test(panel) && !/d\.dayName === tomorrowName/.test(panel))
 }
 
 // ---------------------------------------------------------------------------
@@ -906,7 +927,7 @@ console.log('\n10. No stop says its tab "never logs" something that tab logs')
 
   let denials = 0
   for (const step of TOUR_STEPS) {
-    for (const line of [step.copy, step.pendingCopy, step.typedWeightCopy]) {
+    for (const line of [step.copy, step.pendingCopy, step.typedWeightCopy, step.noStartCopy, step.practiceCopy]) {
       for (const sentence of (line ?? '').split(/(?<=[.!?])\s+/)) {
         for (const l of deniedBy(sentence)) {
           denials++

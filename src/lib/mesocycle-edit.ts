@@ -2,7 +2,7 @@ import { blockSwapWeeks } from './block-swap-until'
 import type { MesocycleWeek, Exercise, UserProfile } from './types'
 import type { DayGuard } from './plan-guard'
 import { getSmartReplacements, NEAREST_PATTERN_FALLBACK, type ExerciseEntry, getExerciseEntry} from './exercise-db'
-import { getConstrainedPool, getFlaggedJoints, daysOwnPatterns, mapMovementPattern, mapTier, deriveFatigueCost, fixedUnitPrescription, isTempoEligible, repRangeForIncomingExercise, EQUIPMENT_QUALITY_TIERS, hasBetterLoadingPeer, POOL_WIDE_IMPLEMENT_TIERS } from './exercise-plan'
+import { getConstrainedPool, getFlaggedJoints, daysOwnPatterns, mapMovementPattern, mapTier, deriveFatigueCost, fixedUnitPrescription, isTempoEligible, repRangeForIncomingExercise, knownWorkingWeightsFor, EQUIPMENT_QUALITY_TIERS, hasBetterLoadingPeer, POOL_WIDE_IMPLEMENT_TIERS } from './exercise-plan'
 import { prescribeLoad, type LoadPrescription, isExternallyLoaded, DELOAD_LOAD_FRACTION } from './load-prescription'
 import { getGoalPolicy } from './goal-policies'
 import { resolveLoadFields, primerPrescription } from './warmup'
@@ -330,12 +330,10 @@ function parseRepsHigh(reps: string): number | null {
  * Fresh load for a swapped-in exercise — never a carry-over of the outgoing
  * exercise's kg/intensity/per-set fields.
  *
- * - Main-lift resets (a new main lift, first week it's touched) get a
- *   conservative first-prescription (isFirstBlock, no logged-history lookup)
- *   with an explicit "new lift" note — the whole point of resetting a main
- *   lift's baseline is to stop trusting a number that belonged to a
- *   different movement.
- * - Everything else prefers logged history on the new exercise itself
+ * - A new main lift (isMainLiftReset) is priced exactly as below, since 29 Nov 2026 (device test B1): it had its own
+ *   branch at the full estimate with no log lookup. It keeps only its "new lift — find your working weight" note when
+ *   no log on it exists. The old outgoing lift's number is still never trusted: the price is the incoming lift's own.
+ * - Every lift prefers logged history on the new exercise itself
  *   (rare immediately after a swap, but real once the trainee has logged a
  *   session on it — e.g. after a previous swap of the same slot) via
  *   getDoubleProgressionRecommendation, falling back to the normal
@@ -371,19 +369,6 @@ export async function recomputeLoad(
   // A WARM-UP MOVE IS PRICED FROM THE PERSON, as generation prices it (24 Nov 2026, warmup.ts primerPrescription):
   // never the testing week's discount, never its own halved weight read back as last week's.
   if (entry.mechanics_tier === 'primer') return primerPrescription(entry, profile, sets)
-  if (isMainLiftReset) {
-    // NOTE, 9 Oct 2026: `isFirstBlock` below is accepted by prescribeLoad and
-    // read by nothing — so the "conservative first-prescription" this
-    // function's doc comment promises a new main lift has only ever been the
-    // sentence, never a lighter number. Left exactly as it was (changing what
-    // a swapped-in main lift weighs is its own decision, recorded in BACKLOG);
-    // said here so the comment above stops being believed.
-    const load = prescribeLoad(entry, profile, {
-      targetRpeLabel: intensity, isFirstBlock: true, sets, repRangeLabel: reps, isCalibrationWeek,
-    })
-    return { ...load, basis: `New lift — find your working weight this session, then let it ramp from here. ${load.basis}` }
-  }
-
   const repHigh = parseRepsHigh(reps)
   let recommendation = null as Awaited<ReturnType<typeof import('./progression-engine').getDoubleProgressionRecommendation>>
   if (profile.id && repHigh != null) {
@@ -391,7 +376,13 @@ export async function recomputeLoad(
     recommendation = await getDoubleProgressionRecommendation(profile.id, entry.name, new Date().toISOString().split('T')[0], repHigh)
   }
 
-  return prescribeLoad(entry, profile, {
+  // A NEW MAIN LIFT IS PRICED AS EVERY OTHER UNTESTED LIFT IN ITS PLAN (device test, 29 Nov 2026, B1; CSCS, mine).
+  // It had its own branch: the full estimate, never his log on the lift, never the plan's testing-week start, so a
+  // Smith squat swapped in for a barbell squat printed about 117.5 kg x 9-11 beside the plan's own 80 x 6-8. A lift
+  // taking the main slot is the session's heaviest work and the one he has never done on this kit: his log wins; in a
+  // plan with a testing week, the light start the plan gave its own untested lifts; else the estimate. The card says
+  // to find the working weight this session, as before.
+  const load = prescribeLoad(entry, profile, {
     targetRpeLabel: intensity,
     isFirstBlock: false,
     sets,
@@ -399,8 +390,13 @@ export async function recomputeLoad(
     // A logged number wins; else a held weight holds; else (below) a stepping one steps from last week's.
     forceStartingWeightKg: recommendation?.weightKg ?? (!isCalibrationWeek && previousLoadingWeek && !previousLoadingWeek.step ? previousLoadingWeek.kg : undefined),
     isCalibrationWeek: isCalibrationWeek || (planCalibrates && recommendation?.weightKg == null && previousLoadingWeek == null),
+    // His setup lifts, as the plan itself was priced from them when he skipped the testing week (knownWorkingWeightsFor).
+    knownWorkingWeights: knownWorkingWeightsFor(profile),
     unverifiedPreviousLoadingWeekKg: recommendation?.weightKg == null && !isCalibrationWeek && previousLoadingWeek?.step ? previousLoadingWeek.kg : undefined,
   })
+  return isMainLiftReset && recommendation?.weightKg == null
+    ? { ...load, basis: `New lift — find your working weight this session, then let it ramp from here. ${load.basis}` }
+    : load
 }
 
 export interface ReplacementProgramming {
@@ -450,6 +446,13 @@ export function replacementProgramming(
   entry: ExerciseEntry,
   profile: UserProfile,
   week: Pick<MesocycleWeek, 'phase_label' | 'week_in_block' | 'is_deload'>,
+  /**
+   * The incoming lift takes the day's MAIN-LIFT slot (device test, 29 Nov 2026, B1; CSCS, mine). A compound taking
+   * that place does the main lift's work, at the main lift's reps: a Smith squat in for the barbell squat is the
+   * same session's heavy work, and its own accessory bracket (9-11 here, against the slot's 6-8) made it a different
+   * session. An isolation or a hold keeps its own prescription.
+   */
+  takesMainLift = false,
 ): ReplacementProgramming {
   const incomingType = entry.prescription_type ?? 'reps'
   const typeChanged = incomingType !== (slot.prescription_type ?? 'reps')
@@ -477,6 +480,10 @@ export function replacementProgramming(
       tempo,
     }
   }
+  // A LOADED compound only: a push-up or an air squat in for a barbell lift has no weight to carry the main lift's low
+  // reps, so it keeps its own climbing bracket (the review of 29 Nov 2026).
+  const compound = (entry.mechanics_tier === 'tier1_compound' || entry.mechanics_tier === 'tier2_compound') && isExternallyLoaded(entry)
+  if (takesMainLift && compound && /^\d+(\s*-\s*\d+)?$/.test(slot.reps)) return { sets: slot.sets, reps: slot.reps, rest: slot.rest, tempo }
   const own = repRangeForIncomingExercise(entry, profile, week, slot.intensity)
   if (own != null) return { sets: slot.sets, reps: own, rest: slot.rest, tempo }
   // THE WEEK'S PHASE COULD NOT BE READ (a plan row saved under a phase name
@@ -539,7 +546,7 @@ export async function buildReplacementSlot(
    */
   previousLoadingWeek?: { kg: number; step: boolean },
 ): Promise<Exercise> {
-  const programming = replacementProgramming(slot, entry, profile, week)
+  const programming = replacementProgramming(slot, entry, profile, week, isMainLiftReset)
   const fresh = await recomputeLoad(entry, profile, slot.intensity || '', programming.sets, programming.reps, isMainLiftReset, week.isCalibrationWeek === true, planCalibrates, week.is_deload ? undefined : previousLoadingWeek)
   // A DELOAD STAYS A DELOAD. recomputeLoad prices a lift at its full working
   // weight whatever the week, so a swap made "for the rest of the block" used
@@ -793,7 +800,7 @@ export async function swapExerciseInMesocycle(params: SwapExerciseParams): Promi
     // HER CHOICE IS RECORDED ON THE ROW (swapped_for), so a rebuild of these weeks can carry it through. A swap of
     // a swap keeps the name of the lift she first moved away from.
     const previous = previousLoadingKg != null
-      ? { kg: previousLoadingKg, step: swapStepsLoad(newExercise, profile, week, slot.intensity) }
+      ? { kg: previousLoadingKg, step: swapStepsLoad(newExercise, profile, week, slot.intensity, isMainLift) }
       : undefined
     const built = await buildReplacementSlot(slot, newExercise, profile, week, isMainLift, planCalibrates, previous)
     const replaced: Exercise = { ...built, swapped_for: slot.swapped_for ?? slot.name }
@@ -827,8 +834,11 @@ export async function swapExerciseInMesocycle(params: SwapExerciseParams): Promi
  * The two can never disagree, which a second copy did on its first run (10 Nov 2026: judged against the discounted
  * week-1 price, a dumbbell bench neither climbed by weight nor by reps).
  */
-export function swapStepsLoad(entry: ExerciseEntry, profile: UserProfile, week: Pick<MesocycleWeek, 'phase_label'>, intensity?: string): boolean {
+export function swapStepsLoad(entry: ExerciseEntry, profile: UserProfile, week: Pick<MesocycleWeek, 'phase_label'>, intensity?: string, takesMainLift = false): boolean {
   if (!isExternallyLoaded(entry)) return false
+  // A LOADED LIFT IN THE MAIN SLOT does the main lift's reps (replacementProgramming), which hold across the block, so
+  // its weight climbs as the main lift's does; asking its own bracket would hold both (the review of 29 Nov 2026).
+  if (takesMainLift && (entry.mechanics_tier === 'tier1_compound' || entry.mechanics_tier === 'tier2_compound')) return true
   const isCarry = entry.movement_pattern === 'carry'
   const policy = getGoalPolicy((profile.fitness_goal || 'hypertrophy') as Parameters<typeof getGoalPolicy>[0])
   if (!(policy.progressionEmphasis === 'load' || isCarry || entry.mechanics_tier === 'tier1_compound')) return false

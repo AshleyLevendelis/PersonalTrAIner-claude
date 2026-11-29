@@ -111,7 +111,7 @@ const mealRows = await ev(`[...document.querySelectorAll('[data-meal-row]')].map
   const grams = Object.fromEntries([...r.querySelectorAll('[data-macro]')].map(m => [m.dataset.macro, m.textContent.trim()]))
   const split = Object.fromEntries([...r.querySelectorAll('[data-split]')].map(s => [s.dataset.split, { share: Number(s.dataset.share), w: s.getBoundingClientRect().width }]))
   const label = r.querySelector('button span span span')?.textContent ?? ''
-  return { slot: r.dataset.mealRow, variant: r.dataset.variant, grams, split, label: r.querySelector('button')?.textContent ?? '' }
+  return { slot: r.dataset.mealRow, variant: r.dataset.variant, grams, split, label: r.querySelector('button:not([data-meal-tick])')?.textContent ?? '' }
 })`)
 check('three meal rows, each with its bar', mealRows.length === 3 && mealRows.every(m => Object.keys(m.split).length === 3), mealRows.map(m => Object.keys(m.split)))
 for (const m of mealRows) {

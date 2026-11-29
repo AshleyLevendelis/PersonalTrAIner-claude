@@ -173,6 +173,29 @@ if (new URLSearchParams(location.search).has('testing-day-used') && testingLift)
   const d = weeks[0].days.find(x => x.day === 'Thursday')!
   d.exercises[testingLift.index] = { ...d.exercises[testingLift.index], calibration_anchored_kg: testingLift.printedKg + 20 }
 }
+// ?week-done: a session this week before today, trained and finished (INPUTS: the session row and its sets, on the
+// first day this Monday-to-Sunday week before today that the plan trains). Device test 29 Nov 2026, B8: offline,
+// and for a second on every cold start, Home read "0 of 5 sessions done". verify:app-boot reads the count.
+const WEEK_DONE = new URLSearchParams(location.search).has('week-done')
+const weekDoneDay = (() => {
+  if (!WEEK_DONE) return null
+  const now = new Date(anchorNowMs())
+  for (let back = (now.getDay() + 6) % 7; back >= 1; back--) {
+    const d = new Date(anchorNowMs() - back * 86400000)
+    const dayName = DAYS[d.getDay()]
+    const weekNo = Math.floor((d.getTime() - new Date(created).getTime()) / (7 * 86400000)) + 1
+    const row = weeks.find(w => w.week_number === weekNo)?.days.find(x => x.day === dayName)
+    const ex = row?.exercises.find(e => e.tier !== 'tier_0_primer')
+    if (row && ex) return { date: isoOf(d), name: ex.name }
+  }
+  return null
+})()
+;(window as unknown as Record<string, unknown>).__weekDoneDay = weekDoneDay
+const weekDoneSets = weekDoneDay ? [1, 2].map(n => ({
+  id: `wd${n}`, user_id: PROFILE_ID, session_id: 'ws-weekdone', exercise_id: getExerciseId(weekDoneDay.name), exercise_name: weekDoneDay.name,
+  set_number: n, weight_kg: 20, reps_completed: 8, is_bodyweight: false, is_warmup: false, drop_index: 0, unit: 'kg', rpe: null,
+  completed_at: `${weekDoneDay.date}T10:0${n}:00.000Z`, date: weekDoneDay.date,
+})) : []
 const testingSets = UNFINISHED_TESTING && testingLift ? [1, 2, 3].map(n => ({
   id: `tw${n}`, user_id: PROFILE_ID, session_id: 'ws-testing', exercise_id: getExerciseId(testingLift.name), exercise_name: testingLift.name,
   set_number: n, weight_kg: testingLift.printedKg + 20, reps_completed: testingLift.reps, is_bodyweight: false, is_warmup: false, drop_index: 0, unit: 'kg', rpe: null,
@@ -204,8 +227,11 @@ const db: Db = {
     { id: 'm1', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs() - 86400000)), weight_kg: WEIGH },
     { id: 'm2', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs() - 5 * 86400000)), weight_kg: 80.4 },
   ],
-  daily_steps: [], water_logs: [], exercise_set_logs: testingSets,
-  workout_sessions: testingSets.length ? [{ id: 'ws-testing', profile_id: PROFILE_ID, date: testingThursday, is_completed: false, felt: null }] : [],
+  daily_steps: [], water_logs: [], exercise_set_logs: [...testingSets, ...weekDoneSets],
+  workout_sessions: [
+    ...(testingSets.length ? [{ id: 'ws-testing', profile_id: PROFILE_ID, date: testingThursday, is_completed: false, felt: null }] : []),
+    ...(weekDoneDay ? [{ id: 'ws-weekdone', profile_id: PROFILE_ID, date: weekDoneDay.date, is_completed: true, felt: null, split_type: 'training', duration_minutes: 40 }] : []),
+  ],
   cardio_logs: EASY_RAN_HARD ? (() => {
     const todayName = DAYS[new Date(anchorNowMs()).getDay()]
     const planned = weeks[1]?.days.find(d => d.day === todayName)?.plannedActivity
@@ -263,6 +289,8 @@ const { saveMesocycle } = await import('@/lib/mesocycle-persistence')
 await saveMesocycle(PROFILE_ID, weeks, created)
 setSupabaseClient(fake)
 ;(window as unknown as Record<string, unknown>).__fakeDb = db
+// THE PHONE APP'S BACK (verify:phone-back): window.__ptBack, as main.tsx installs it in the phone app.
+;(await import('@/lib/back-closes')).installPhoneBack()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

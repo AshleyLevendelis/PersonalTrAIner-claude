@@ -77,6 +77,12 @@ interface ProgramBrowseProps {
   /** Swaps carry the BROWSED week — a swap made while reading week 9 must land on week 9, not the live week. */
   onOpenSwap: (target: { weekNumber: number; dayName: string; sayDay?: string; exIndex: number; exerciseName: string }) => void
   onBanExercise: (exerciseName: string) => void | Promise<void>
+  /**
+   * TAKE OUT and MOVE on any week's day (device test, 29 Nov 2026, W6; his 28 Nov "other days take the same edits"):
+   * keyed like a swap, by the BROWSED week and the plan row the session lives in, said as the day it is listed under.
+   */
+  onRemoveExercise?: (target: { weekNumber: number; dayName: string; sayDay: string; exIndex: number; exerciseName: string; past: boolean }) => void
+  onMoveExercise?: (target: { weekNumber: number; dayName: string; sayDay: string; exIndex: number; direction: -1 | 1 }) => void
   onOpenHistory?: (exerciseId: string, exerciseName: string) => void
   /**
    * Opens the technique tab. THIS PROP DID NOT EXIST UNTIL 5 Sep 2026, and
@@ -138,6 +144,8 @@ export function ProgramBrowse({
   refreshToken,
   onOpenSwap,
   onBanExercise,
+  onRemoveExercise,
+  onMoveExercise,
   onOpenHistory,
   onOpenDetail,
 }: ProgramBrowseProps) {
@@ -204,6 +212,7 @@ export function ProgramBrowse({
 
   // One day open at a time: today when browsing the live week, the first
   // training day otherwise.
+  const openKey = useRef('')
   useEffect(() => {
     const fallback = DAY_ORDER.find(d => (days.find(x => x.day === d)?.exercises.length ?? 0) > 0) ?? null
     if (pickedDay.current) {
@@ -214,10 +223,18 @@ export function ProgramBrowse({
       requestAnimationFrame(() => document.querySelector(`[data-program-day="${picked}"]`)?.scrollIntoView({ block: 'center' }))
       return
     }
-    setOpenDay(browseWeek === liveWeek
-      ? (days.find(x => x.day === todayName)?.exercises.length ? todayName : fallback)
-      : fallback)
-    setWarmupOpen(false)
+    // AN EDIT KEEPS YOUR PLACE (device test, 29 Nov 2026, W6): a move or a take-out on Monday saves a new copy of the
+    // week, and this used to send the open day back to today. The week changing under the same day keeps the day
+    // open; a different week, or a new today, starts again.
+    const key = `${browseWeek}|${liveWeek}|${todayName}`
+    const sameWeek = openKey.current === key
+    openKey.current = key
+    setOpenDay(prev => sameWeek && prev && days.some(x => x.day === prev)
+      ? prev
+      : browseWeek === liveWeek
+        ? (days.find(x => x.day === todayName)?.exercises.length ? todayName : fallback)
+        : fallback)
+    if (!sameWeek) setWarmupOpen(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [browseWeek, liveWeek, todayName, weekObj])
 
@@ -385,15 +402,22 @@ export function ProgramBrowse({
                         aria-label={`Week ${w.week_number}, ${role.label}${selected ? ', showing' : ''}`}
                         aria-current={selected ? 'true' : undefined}
                         onClick={() => setBrowseWeek(w.week_number)}
-                        className="border-0 p-0 cursor-pointer"
-                        style={{
-                          flex: 1,
-                          height: selected ? 22 : role.key === 'deload' ? 8 : 14,
-                          borderRadius: 2,
-                          background: fill,
-                          boxShadow: isLive && !selected ? 'inset 0 0 0 1px var(--primary)' : undefined,
-                        }}
-                      />
+                        // A THUMB'S HEIGHT (device test, 29 Nov 2026, W11): the bar is 8-22px tall and was the whole
+                        // button. The button is 44px, standing up out of the strip, and the bar is drawn at its foot.
+                        className="flex items-end border-0 bg-transparent p-0 cursor-pointer"
+                        style={{ flex: 1, height: 44, marginTop: -22 }}
+                      >
+                        <span
+                          aria-hidden
+                          className="block w-full"
+                          style={{
+                            height: selected ? 22 : role.key === 'deload' ? 8 : 14,
+                            borderRadius: 2,
+                            background: fill,
+                            boxShadow: isLive && !selected ? 'inset 0 0 0 1px var(--primary)' : undefined,
+                          }}
+                        />
+                      </button>
                     )
                   })}
                 </div>
@@ -708,6 +732,10 @@ export function ProgramBrowse({
                       setBanBusy(exerciseName)
                       try { await onBanExercise(exerciseName) } finally { setBanBusy(null) }
                     }}
+                    // A DAY ALREADY GONE takes "Just that day" only: "Whole block" from it would reach back over days trained
+                    // (the review of 29 Nov 2026; today's strip says the same with noBlock).
+                    onRemove={onRemoveExercise ? (exIndex, exerciseName) => onRemoveExercise({ weekNumber: browseWeek, dayName: workout.day, sayDay: dayName, exIndex, exerciseName, past: browseWeek < liveWeek || (browsingLiveWeek && (cellFor(dayName)?.date ?? '9999-12-31') < todayDate) }) : undefined}
+                    onMove={onMoveExercise ? (exIndex, direction) => onMoveExercise({ weekNumber: browseWeek, dayName: workout.day, sayDay: dayName, exIndex, direction }) : undefined}
                     onOpenHistory={onOpenHistory}
                     onOpenDetail={onOpenDetail}
                     banBusyName={banBusy}

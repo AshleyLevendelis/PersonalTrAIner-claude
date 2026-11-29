@@ -97,7 +97,7 @@ async function main() {
   check('her words are cut short on a word, with an ellipsis', long.length <= 82 && long.endsWith('…”') && !/wor…/.test(long), long)
   const ctx = (() => { const a = chat.indexOf("if (intent.tool === 'record_context_fact') {"); const b = a < 0 ? -1 : chat.indexOf("if (intent.tool === 'record_fact')", a); return a >= 0 && b > a ? chat.slice(a, b) : '' })()
   check('the chat keeps and shows the checked text, never the raw label',
-    /const displayText = contextNoteText\(String\(args\.display_text \|\| ''\), rawPhrase\)/.test(ctx) && /createContextFact\(\{ profileId, source: 'chat', rawPhrase, displayText \}\)/.test(ctx) && /detail: displayText/.test(ctx))
+    /const displayText = contextNoteText\(String\(args\.display_text \|\| ''\), rawPhrase\)/.test(ctx) && /receipt: await saveContextNote\(rawPhrase, displayText\)/.test(ctx) && /const saveContextNote = [\s\S]{0,300}createContextFact\(\{ profileId: profile\.id!, source: 'chat', rawPhrase, displayText \}\)[\s\S]{0,300}detail: displayText/.test(chat))
   check('...and its own line is warm, never "Saved: <label>"', /text: 'Thanks for telling me\.'/.test(ctx) && !/Saved: \$\{/.test(ctx))
   const decl = (() => { const a = idx.indexOf('name: "record_context_fact"'); return a < 0 ? '' : idx.slice(a, a + 1500) })()
   check("the coach is told the label is plain, kind words, never clinical", /plain, kind words/.test(decl) && /Never a clinical, diagnostic or judging label/.test(decl))

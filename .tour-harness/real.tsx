@@ -1098,6 +1098,18 @@ const db: Db = {
             completed_at: new Date(anchorNowMs() - 10 * 86400000).toISOString(),
             date: isoOf(new Date(anchorNowMs() - 10 * 86400000)),
           },
+          // A TIMED HOLD (device test, 29 Nov 2026, B10): a plank logs its
+          // seconds in the reps box, and Progress read "Side Plank · 40 reps".
+          // An earlier, shorter hold so the 40 is a best, older than the pull
+          // so Home's latest-PR cell is unchanged.
+          ...[[12, 30], [4, 40]].map(([back, secs], i) => ({
+            id: `bwhold${i}`, user_id: PROFILE_ID, session_id: `bw-sess-hold${i}`,
+            exercise_id: getExerciseId('Side Plank') ?? 'side-plank', exercise_name: 'Side Plank',
+            set_number: 1, weight_kg: 0, reps_completed: secs,
+            is_bodyweight: true, is_warmup: false,
+            completed_at: new Date(anchorNowMs() - back * 86400000).toISOString(),
+            date: isoOf(new Date(anchorNowMs() - back * 86400000)),
+          })),
           {
             id: 'bwbelt', user_id: PROFILE_ID, session_id: 'bw-sess-belt',
             exercise_id: getExerciseId('Dips') ?? 'dips', exercise_name: 'Dips',

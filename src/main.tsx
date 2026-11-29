@@ -69,6 +69,11 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator && !inPhoneApp) {
 // THE PHONE APP'S NOTIFICATIONS (23 Nov 2026): listen as early as possible, so a tap that started the app still opens
 // the tab it names. The plugin itself is loaded by a dynamic import inside native-push.ts.
 if (inPhoneApp) void import('./lib/native-push').then(m => m.listenForNativePush()).catch(() => {})
+// THE COACH'S LISTEN BUTTON ON ANDROID (his device test, 29 Nov 2026, W4): the web view has no voice of its own, so the
+// phone's text-to-speech stands in for it (native-speech.ts).
+// THE PHONE'S BACK (B4, the lead's review): the native shell asks the page what Back should do (back-closes.ts).
+if (inPhoneApp) void import('./lib/back-closes').then(m => m.installPhoneBack()).catch(() => {})
+if (inPhoneApp) void import('./lib/native-speech').then(m => m.installPhoneSpeech()).catch(() => {})
 // THE HEART RATE STRAP (option 3, strap-live.ts): a strap paired on this phone is connected when the app opens and when
 // it comes back to the front, so the timer and the workout have the live number without a trip to Profile.
 if (inPhoneApp) {

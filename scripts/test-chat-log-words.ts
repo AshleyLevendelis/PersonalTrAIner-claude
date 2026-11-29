@@ -72,10 +72,10 @@ async function main() {
     best([row('Barbell Back Squat', { weight_kg: 80 })]) !== null && best([row('Press-Up', { is_bodyweight: true, reps_completed: 60 })]) !== null)
 
   console.log('\n3. Every kind of record is said in its own unit')
-  check('most reps at bodyweight: reps, never kg', bubble([row('Press-Up', { is_bodyweight: true, reps_completed: 9 })]) === "That's a new best on Press-Up: 9 reps. Nice work.", bubble([row('Press-Up', { is_bodyweight: true, reps_completed: 9 })]))
+  check('most reps at bodyweight: reps, never kg', bubble([row('Press-Up', { is_bodyweight: true, reps_completed: 9 })]) === "That's a new best on Press-Up: 9 reps in one set. Nice work.", bubble([row('Press-Up', { is_bodyweight: true, reps_completed: 9 })]))
   const lighter = bubble([row('Barbell Bench Press', { weight_kg: 55, reps_completed: 10 })])
   check('a best the estimate found shows the whole set, never a bare lighter weight (his 17 Sep ruling)', lighter === "That's a new best on Barbell Bench Press: 55kg × 10. Nice work.", lighter)
-  check('no best line ever carries a number with no unit', [bubble(three), lighter, bubble([row('Press-Up', { is_bodyweight: true, reps_completed: 9 })])].every(t => !/\d(?!\d|kg|\.\d| reps| ×|\))/.test(t.replace(/× \d+/, '× n'))), [bubble(three), lighter])
+  check('no best line ever carries a number with no unit', [bubble(three), lighter, bubble([row('Press-Up', { is_bodyweight: true, reps_completed: 9 })])].every(t => !/\d(?!\d|kg|\.\d| reps| ×|\))/.test(t.replace(/× \d+/, '× n'))), [bubble(three), lighter, bubble([row('Press-Up', { is_bodyweight: true, reps_completed: 9 })])])
 
   console.log('\n4. Several sets, several lifts')
   const climbing = [50, 52.5, 50].map((kg, i) => row('Barbell Back Squat', { set_number: i + 1, weight_kg: kg }))

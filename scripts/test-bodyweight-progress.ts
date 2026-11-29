@@ -469,5 +469,27 @@ console.log('\n[8] A build-up set is never a personal best')
   check('...and the working set survives', loadedSets[0]?.weight === 95 && loadedSets[0]?.reps === 8, loadedSets)
 }
 
+console.log('\n[hold] A TIMED HOLD\'S BEST IS SECONDS ON EVERY SURFACE (device test, 29 Nov 2026, B10; the lead\'s review)')
+{
+  const { recordPhrase } = await import('../src/lib/coach-voice')
+  const { pickRecentPRs } = await import('../src/lib/dashboard-data')
+  const { weekBestsOf } = await import('../src/lib/days-ahead')
+  const { bestFor } = await import('../src/lib/hold-best')
+  const today = '2026-11-29'
+  const prs = pickRecentPRs([
+    { exerciseName: 'Side Plank', metric: 'reps', value: 40, previous: 30, date: '2026-11-27' },
+    { exerciseName: 'Push-Ups', metric: 'reps', value: 20, previous: 15, date: '2026-11-28' },
+  ] as never[], today)
+  const plank = prs.find(p => p.exerciseName === 'Side Plank')
+  const push = prs.find(p => p.exerciseName === 'Push-Ups')
+  check('Home\'s records mark the plank as a hold, the press-ups not', plank?.hold === true && !push?.hold, prs)
+  check('the sentence the Home tip, the nudges and the coach read says "Side Plank at 40 s"', !!plank && recordPhrase(plank) === 'Side Plank at 40 s', plank && recordPhrase(plank))
+  check('...and "Push-Ups at 20 reps" beside it', !!push && recordPhrase(push) === 'Push-Ups at 20 reps', push && recordPhrase(push))
+  const week = weekBestsOf(prs, today)
+  check('the Saturday review\'s bests say "40 s" too', week.bests.some(b => b.lift === 'Side Plank' && b.best === '40 s'), week.bests)
+  check('a name the catalogue does not know is said as most reps in one set, with its unit', bestFor('My Garage Hold Thing', { kind: 'reps', reps: 12 }) === '12 reps in one set', bestFor('My Garage Hold Thing', { kind: 'reps', reps: 12 }))
+  check('...while a known rep lift keeps "reps" and a known hold "s"', bestFor('Push-Ups', { kind: 'reps', reps: 12 }) === '12 reps' && bestFor('Side Plank', { kind: 'reps', reps: 40 }) === '40 s')
+}
+
 console.log(failures === 0 ? '\nAll bodyweight-progress checks passed.\n' : `\n${failures} check(s) FAILED.\n`)
 process.exit(failures === 0 ? 0 : 1)

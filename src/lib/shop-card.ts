@@ -29,6 +29,12 @@ export interface ShopCardState {
   toBuy: GroceryItemRow[]
   /** Ticked rows, for "· N already in". */
   checked: number
+  /**
+   * Every unticked row, past days' included: the figure the Grocery screen's own hero says ("70 left"). An out-of-date
+   * list is counted this way on Home (device test, 29 Nov 2026, B9: Home said "0 things to buy" over a list the screen
+   * it opens called 70 left), with its staleness said beside it; a current list keeps `toBuy`.
+   */
+  left: GroceryItemRow[]
   /** True only when the days still ahead on the list reach a week out and nothing changed since. */
   weekAhead: boolean
   /** The list no longer matches the week: it stops short, or a meal changed since it was built. */
@@ -96,6 +102,7 @@ export function shopCardState(input: {
   return {
     toBuy,
     checked,
+    left: items.filter(i => !i.checked),
     weekAhead,
     outOfDate: hasBuiltList && !weekAhead,
     mealsChanged,

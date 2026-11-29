@@ -445,6 +445,46 @@ async function main() {
   const builtSlot = await buildReplacementSlot(repSlot, ote, cleared, wkAA, false)
   const expectKg = prescribeLoad(ote, cleared, { targetRpeLabel: 'RPE 6-7', isFirstBlock: false, sets: 3, repRangeLabel: builtSlot.reps }).starting_weight_kg
   check('buildReplacementSlot prices the weight for the reps it writes', builtSlot.suggested_load_kg === expectKg && builtSlot.reps === prog.reps, { kg: builtSlot.suggested_load_kg, expectKg, reps: builtSlot.reps })
+
+  // -------------------------------------------------------------------------
+  console.log('\n[6] A new MAIN lift: the main lift\'s reps, the plan\'s untested price (device test, 29 Nov 2026, B1)')
+  // -------------------------------------------------------------------------
+  // "swap my squats" put a Smith squat in the barbell squat's main slot at about 117.5 kg x 9-11, beside the plan's own
+  // 80 x 6-8: its accessory bracket and the full estimate, where every other untested lift in the plan starts light.
+  const mainSlot: Exercise = { name: 'Barbell Squats', sets: 3, reps: '6-8', rest: '150s', substitution: '', prescription_type: 'reps', intensity: 'RPE 7-8', tier: 'tier_1_primary' }
+  const smith = getExerciseEntry('Smith Machine Squat')!
+  const price = (reps: string, calibration: boolean) => prescribeLoad(smith, cleared, { targetRpeLabel: 'RPE 7-8', isFirstBlock: false, sets: 3, repRangeLabel: reps, isCalibrationWeek: calibration }).starting_weight_kg!
+  const newMain = await silencedAsync(() => buildReplacementSlot(mainSlot, smith, cleared, wkAA, true, true))
+  check('a compound taking the main slot does the main lift\'s reps (6-8), not its own bracket', newMain.reps === '6-8', newMain.reps)
+  check('(its own bracket differs, so the check above can fail)', replacementProgramming(mainSlot, smith, cleared, wkAA).reps !== '6-8', replacementProgramming(mainSlot, smith, cleared, wkAA).reps)
+  check('in a plan with a testing week it starts at the plan\'s untested price, under the full estimate',
+    newMain.suggested_load_kg === price('6-8', true) && price('6-8', true) < price('6-8', false), { kg: newMain.suggested_load_kg, light: price('6-8', true), full: price('6-8', false) })
+  const noCalMain = await silencedAsync(() => buildReplacementSlot(mainSlot, smith, cleared, wkAA, true, false))
+  check('...and at the estimate in a plan that skipped testing, as that plan\'s own lifts are', noCalMain.suggested_load_kg === price('6-8', false), { kg: noCalMain.suggested_load_kg, full: price('6-8', false) })
+  const iso = getExerciseEntry('Leg Extensions')!
+  const pushUps = getExerciseEntry('Push-Ups')!
+  check('a bodyweight compound in the main slot keeps its own climbing reps (no weight to carry 6-8)', replacementProgramming(mainSlot, pushUps, cleared, wkAA, true).reps === replacementProgramming(mainSlot, pushUps, cleared, wkAA).reps && replacementProgramming(mainSlot, pushUps, cleared, wkAA).reps !== '6-8', replacementProgramming(mainSlot, pushUps, cleared, wkAA, true))
+  // Held reps need a climbing weight, or a whole block of the main lift neither progresses: a goal that progresses by
+  // reps (conditioning) is where the lift's own bracket would have held the weight.
+  const cond = { ...cleared, fitness_goal: 'conditioning' } as typeof cleared
+  check('a loaded lift in the main slot climbs by weight across the block, whatever the goal', swapStepsLoad(smith, cond, wkAA, 'RPE 7-8', true) === true, swapStepsLoad(smith, cond, wkAA, 'RPE 7-8', true))
+  check('(the same lift outside the main slot does not, for that goal: the check above can fail)', swapStepsLoad(smith, cond, wkAA, 'RPE 7-8') === false, swapStepsLoad(smith, cond, wkAA, 'RPE 7-8'))
+  // END TO END: a whole-block swap of a conditioning plan's main lift for a loaded compound climbs by weight.
+  const condGym = { ...base, fitness_goal: 'conditioning', equipment_access: 'full_gym', injuries: [], training_style: 'bodybuilding',
+    training_experience: 'intermediate', session_duration_preference: '45-60', training_days: SAM_DAYS } as unknown as UserProfile
+  const condPlan = silenced(() => build(condGym, 'cond-main:1'))
+  const mainAt = (() => { for (const w of condPlan) for (const dd of w.days) { const i = dd.exercises.findIndex(e => e.tier === 'tier_1_primary' && (e.suggested_load_kg ?? 0) > 0); if (i >= 0) return { week: w.week_number, day: dd.day, i } } return null })()
+  const condSwapped = mainAt ? await silencedAsync(() => swapExerciseInMesocycle({ mesocycle: condPlan, profile: condGym, currentWeekNumber: mainAt.week, dayName: mainAt.day, exIndex: mainAt.i, newExercise: smith, scope: 'permanent' })) : null
+  const climb = (condSwapped && 'mesocycle' in condSwapped ? (condSwapped as { mesocycle: MesocycleWeek[] }).mesocycle : (condSwapped as unknown as MesocycleWeek[] | null) ?? [])
+    .filter(w => !w.is_deload && !w.isCalibrationWeek).map(w => w.days.find(dd => dd.day === mainAt?.day)?.exercises[mainAt?.i ?? 0]).filter(e => e?.name === smith.name).map(e => e!.suggested_load_kg ?? 0)
+  check('a whole-block swap into a conditioning plan\'s main slot climbs by weight, never flat all block', climb.length >= 2 && climb.some((kg, k) => k > 0 && kg > climb[k - 1]), climb)
+  // A PLAN THAT SKIPPED TESTING is priced from his setup lifts; so is a lift swapped into it (the lead's B1 check).
+  const knownSam = { ...cleared, skip_calibration_week: true, known_squat_kg: 60, training_experience: 'intermediate' } as typeof cleared
+  const fromKnown = prescribeLoad(smith, knownSam, { targetRpeLabel: 'RPE 7-8', isFirstBlock: false, sets: 3, repRangeLabel: '6-8', knownWorkingWeights: { squat: 60 } }).starting_weight_kg!
+  const fromEstimate = prescribeLoad(smith, knownSam, { targetRpeLabel: 'RPE 7-8', isFirstBlock: false, sets: 3, repRangeLabel: '6-8' }).starting_weight_kg!
+  const knownSwap = await silencedAsync(() => buildReplacementSlot(mainSlot, smith, knownSam, wkAA, true, false))
+  check('in a plan that skipped testing, a Smith squat swapped in is priced from his known squat, not the estimate', knownSwap.suggested_load_kg === fromKnown && fromKnown < fromEstimate, { kg: knownSwap.suggested_load_kg, fromKnown, fromEstimate })
+  check('an isolation in the main slot keeps its own prescription', replacementProgramming(mainSlot, iso, cleared, wkAA, true).reps === replacementProgramming(mainSlot, iso, cleared, wkAA).reps, replacementProgramming(mainSlot, iso, cleared, wkAA, true))
 }
 
 async function silencedAsync<T>(fn: () => Promise<T>): Promise<T> {

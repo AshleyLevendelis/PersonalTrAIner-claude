@@ -28,7 +28,7 @@ import { checkMealAgainstRestrictions, describeEatenBeforeChange, type MealRestr
 import { methodToShow, macroOnTarget, isFamiliarOption, computeSlotBudgets, type PoolOption } from '@/lib/meal-generation'
 import { emptyMealLine } from '@/lib/empty-meal'
 import type { MethodRules } from '@/lib/meal-method-check'
-import { formatKitchenQuantity, kitchenLine, pieceHint } from '@/lib/portion-scaler'
+import { kitchenLine, pieceHint } from '@/lib/portion-scaler'
 import { groceryHash } from '@/lib/app-route'
 import { MealFoodEditSheet, type MealFoodEditContext } from '@/components/nutrition/MealFoodEditSheet'
 // DEFERRED, NOT BUNDLED. Both sheets only exist once somebody taps Move or
@@ -38,7 +38,8 @@ import { MealFoodEditSheet, type MealFoodEditContext } from '@/components/nutrit
 // budget, which is the one thing that check exists to stop.
 import type { MealMoveContext, MealMoveUndo } from './nutrition/MealMoveSheet'
 import type { MealDayMoveController } from '@/lib/meal-day-move'
-import { cookAndKeep } from '@/lib/cook-once'
+import { cookAndKeep, cookKeepWords } from '@/lib/cook-once'
+import { isToTaste, lookupIngredient } from '@/lib/food-db'
 import { COOK_ONCE, didNotSave, aroundEatenLine, heldAroundLine, swapKnockOnLine } from '@/lib/coach-voice'
 import { dayAsShown, eatenMacrosBySlot, aroundEatenKeptKey, readAroundEatenKept } from '@/lib/day-as-shown'
 import type { AddGroceryDaysResult } from '@/lib/grocery-store'
@@ -1340,6 +1341,20 @@ function MealSlotRow({
     }
   }
 
+  // The circle (W12): the same toggle as the sheet's button, remembering it logged so the row can offer the Undo.
+  const [tickedNow, setTickedNow] = useState(false)
+  const tickCircle = async () => {
+    const wasLogged = isLogged
+    await handleLogToggle()
+    setTickedNow(!wasLogged)
+  }
+  // Undo of a tick puts the day back as it was: the log goes, and no second "taken off" line follows it.
+  const undoTick = async () => {
+    await handleLogToggle()
+    setUnlogged(null)
+    setTickedNow(false)
+  }
+
   const method = option ? methodToShow(option.prep, option.ingredients, methodRules) : ''
   const hasMethod = method.length > 0
   // NOT ONCE EATEN (whole-app QA walk, 7 Nov 2026): the log is what the day counts and shows, so a swap changed nothing
@@ -1385,15 +1400,32 @@ function MealSlotRow({
       data-variant={variant}
       style={{ borderBottom: '1px solid var(--hairline)' }}
     >
+      <div className="flex items-center gap-3">
+      {/* THE CIRCLE IS "I ATE THIS" — his ruling 29 Nov 2026, "Tick = I ate this" (W12: it looked like a tick box and only
+          opened the meal). One tap logs the meal as eaten, a tap on a ticked circle takes the log off, each with an Undo
+          line under the row; the rest of the row still opens the meal. Today's meals only (an upcoming day has nothing
+          to log), and a meal that clashes with a restriction cannot be ticked, as its sheet's button cannot. */}
+      {option && !upcoming ? (
+        <button
+          type="button"
+          onClick={() => void tickCircle()}
+          disabled={busy || ((blocked || emptyFreestyle) && !isLogged)}
+          aria-pressed={isLogged}
+          aria-label={isLogged ? `${SLOT_LABEL[slot]} is logged as eaten. Take it off` : `I ate this: log ${SLOT_LABEL[slot].toLowerCase()} as eaten`}
+          className="hit-slop-44 flex size-[26px] shrink-0 items-center justify-center rounded-full border-0 bg-transparent p-0 disabled:opacity-60"
+          data-meal-tick={slot}
+        >
+          <MealStatus variant={variant} />
+        </button>
+      ) : <MealStatus variant={upcoming ? 'later' : variant} />}
       <button
         type="button"
         onClick={onToggle}
         disabled={!option}
         aria-haspopup="dialog"
         aria-expanded={sheetOpen}
-        className="flex min-h-[62px] w-full items-center gap-3 py-2.5 text-left disabled:cursor-default"
+        className="flex min-h-[62px] min-w-0 flex-1 items-center gap-3 py-2.5 text-left disabled:cursor-default"
       >
-        <MealStatus variant={upcoming ? 'later' : variant} />
         {/* M2 (11 Nov 2026): the name and the calories on the top line, the split bar and its legend the full width under
             both, so the legend reads on one line. */}
         <span className="min-w-0 flex-1">
@@ -1435,6 +1467,21 @@ function MealSlotRow({
         {option && <MealMacros protein={rowMacros.protein} carbs={rowMacros.carbs} fat={rowMacros.fat} className="mt-2" />}
         </span>
       </button>
+      </div>
+
+      {/* THE CIRCLE'S UNDO LINE (his 8 Nov "Undo line", on the row where the tap was). */}
+      {!sheetOpen && tickedNow && isLogged && (
+        <p className="-mt-1 flex items-center gap-1 pb-2 pl-[38px] text-[0.75rem] text-muted-foreground" role="status" data-testid="meal-tick-undo-line">
+          {SLOT_LABEL[slot]} logged as eaten ·
+          <button type="button" className="hit-slop-44 font-semibold text-primary-text" disabled={busy} onClick={() => void undoTick()} data-testid="meal-tick-undo">Undo</button>
+        </p>
+      )}
+      {!sheetOpen && unlogged && !isLogged && (
+        <p className="-mt-1 flex items-center gap-1 pb-2 pl-[38px] text-[0.75rem] text-muted-foreground" role="status" data-testid="meal-untick-undo-line">
+          {SLOT_LABEL[slot]} taken off what you ate ·
+          <button type="button" className="hit-slop-44 font-semibold text-primary-text" disabled={busy} onClick={() => void handleRelog()} data-testid="meal-untick-undo">Undo</button>
+        </p>
+      )}
 
       {eatenNote && (
         /* QUIET, AND NOT AN INSTRUCTION — Ashley's ruling, 9 Sep 2026. Muted
@@ -1695,15 +1742,15 @@ function MealSlotRow({
                   {!planMovedOn && option.reusedTomorrow === true && option.keepForTomorrow && (() => {
                     const rows = cookAndKeep(option.ingredients, option.keepForTomorrow)
                     if (!rows) return null
-                    const amount = (q: number, unit: string) => `${formatKitchenQuantity(q, unit)}${unit === 'g' || unit === 'ml' ? unit : ` ${unit}`}`
+                    // As a cook says it (W10): counted foods counted, a cooked food kept as a share, seasonings left to the pan.
+                    const said = rows.map(r => ({ r, words: cookKeepWords(r, name => isToTaste(lookupIngredient(name))) })).filter((x): x is { r: typeof x.r; words: string } => !!x.words)
+                    if (said.length === 0) return null
                     return (
                       <div className="space-y-0.5 text-[0.71875rem] text-muted-foreground" data-meal-cook-keep={option.name} data-meal-cook-extra={option.name}>
                         <p>{COOK_ONCE.batchHeading}</p>
                         <ul className="space-y-0.5">
-                          {rows.map(r => (
-                            <li key={`${r.name}|${r.unit}`} data-cook-keep-row={r.name}>
-                              Cook {amount(r.cook, r.unit)} {r.name}{r.keep > 0 ? `, keep ${amount(r.keep, r.unit)}` : ''}
-                            </li>
+                          {said.map(({ r, words }) => (
+                            <li key={`${r.name}|${r.unit}`} data-cook-keep-row={r.name}>{words}</li>
                           ))}
                         </ul>
                       </div>

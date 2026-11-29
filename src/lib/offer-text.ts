@@ -107,6 +107,21 @@ export function scopeLabel(opt: string, labels?: Record<string, string>): string
 }
 
 /**
+ * "Just today" FOR A DAY THAT IS NOT TODAY NAMES THE DAY (device test 29 Nov 2026, B1): a swap for Thursday asked on a
+ * Sunday offered "Just today", the very wording that hid which Thursday it would change. "Just Thursday 3 Dec". Null on
+ * today itself, so the ordinary label stands.
+ */
+export function justDayLabel(date: string | null | undefined, today: string): string | null {
+  if (!date || date === today) return null
+  const d = new Date(`${date}T12:00:00Z`)
+  if (Number.isNaN(d.getTime())) return null
+  const weekday = d.toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })
+  // A fixed list: en-GB writes September as "Sept", the only month with four letters.
+  const month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()]
+  return `Just ${weekday} ${d.getUTCDate()} ${month}`
+}
+
+/**
  * The decline button (her 31 Oct "Mix"): on an exercise offer that would take ONE thing away (a swap or a removal,
  * the offers that ask "today or the whole block"), it names what she keeps: "Keep Romanian Deadlifts". Anything
  * else, where nothing she has goes, still says "Not now".

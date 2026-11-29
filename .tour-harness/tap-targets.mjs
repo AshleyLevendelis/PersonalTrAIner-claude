@@ -61,7 +61,10 @@ function audit(MIN) {
   // dashboard page is 1342px tall against an 844px viewport, so that silently
   // contaminated every number with controls whose only problem was being
   // further down the page.
-  const controls = [...document.querySelectorAll('button, a[href], [role="button"], input:not([type="hidden"]), select, textarea, [tabindex]:not([tabindex="-1"])')]
+  // AN OPEN SHEET IS THE SCREEN (device test, 29 Nov 2026, W11): with a dialog up, only its own controls can be tapped.
+  const dialogs = [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')].filter(d => d.getBoundingClientRect().height > 0)
+  const root = dialogs[dialogs.length - 1] ?? document
+  const controls = [...root.querySelectorAll('button, a[href], [role="button"], input:not([type="hidden"]), select, textarea, [tabindex]:not([tabindex="-1"])')]
     .filter(el => {
       const cs = getComputedStyle(el)
       if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) return false
@@ -225,6 +228,32 @@ for (const tab of TABS) {
   if (tab === 'exercise') cardBoxes.push(...await measureCards())
 }
 
+// THE SCREENS AND SHEETS OFF THE FOUR TABS (device test, 29 Nov 2026, W11: the report listed controls in the Full
+// Program, the shopping list, a meal's sheet, the plate calculator and Profile). Each opened the way a thumb opens it.
+// NOT HERE: Profile and its "‹ Profile" back row (this page's gear opens nothing; Profile is App.tsx's) and the plate
+// calculator's sheet. Said, never passed off as measured.
+const tapByText = re => call(r => { const b = [...document.querySelectorAll('button,[role=button],a,[role=menuitem]')].find(x => new RegExp(r, 'i').test((x.getAttribute('aria-label') || x.textContent || '').trim())); if (!b) return false; b.click(); return true }, re)
+const MORE = [
+  ['full program', '#/exercise/program', []],
+  ['shopping list', '#/nutrition/grocery', []],
+  ['a meal\'s sheet', '#/tab/nutrition', ['^Breakfast']],
+]
+const opened = []
+for (const [name, hash, taps] of MORE) {
+  await send('Page.navigate', { url: `http://127.0.0.1:${port}/?tour=off&more=${opened.length}${hash}` })
+  await wait(2600)
+  const did = []
+  for (const t of taps) { did.push(await tapByText(t)); await wait(900) }
+  const dialog = await call(() => !!document.querySelector('[role="dialog"]'))
+  opened.push({ name, did, dialog })
+  const r = await call(audit, MIN)
+  grandSmall += r.small.length; grandTotal += r.total; grandStolen += r.stolen.length; grandOffscreen += r.offscreen.length
+  allSmall.push(...r.small.map(x => ({ ...x, tab: name })))
+  console.log(`  ${name.toUpperCase().padEnd(14)} ${String(r.small.length).padStart(2)} of ${String(r.total).padStart(2)} controls under reach${r.stolen.length ? `  — ${r.stolen.length} TAP(S) STOLEN` : ''}`)
+  for (const x of r.small) console.log(`             ${String(x.h).padStart(3)}x${String(x.w).padStart(3)}  <${x.tag}> ${x.label}\n                        class="${x.cls}"`)
+  for (const x of r.stolen) console.log(`     STOLEN: "${x.label}" (${x.h}x${x.w}) -> tap lands on ${x.coveredBy}`)
+}
+
 console.log(`\n  TOTAL: ${grandSmall} of ${grandTotal} controls below a ${MIN}px tap reach` + (grandOffscreen ? ` (${grandOffscreen} unmeasurable, reported not counted)` : '') + '\n')
 
 console.log(`  OBSERVATION — ${grandCrowded} control(s) are under ${MIN}px and reachable only because a neighbour`)
@@ -234,6 +263,7 @@ for (const c of allCrowded) console.log(`      ${String(c.h).padStart(3)}x${Stri
 console.log('\n[1] No control is too small to hit')
 check(`all ${grandTotal} controls reach ${MIN}px in both axes`, grandSmall === 0, allSmall)
 check('...and there were controls to check (sanity check on this harness)', grandTotal > 50, grandTotal)
+check('...and every extra screen and sheet was reached (the meal sheet opened as a dialog)', opened.length === 3 && opened.every(o => o.did.every(Boolean)) && opened.filter(o => /sheet/.test(o.name)).every(o => o.dialog), opened)
 
 console.log('\n[2] No control has had its tap stolen by a neighbour\'s expanded hit area')
 check('every control\'s own centre still resolves to itself', grandStolen === 0, grandStolen)

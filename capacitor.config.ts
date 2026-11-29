@@ -9,6 +9,12 @@ const config: CapacitorConfig = {
   appId: 'uk.co.personaltrainerapp',
   appName: 'Personal TrAIner',
   webDir: 'dist',
+  plugins: {
+    // THE APP SITS BETWEEN THE PHONE'S BARS (his device test, 29 Nov 2026, B5): the shell pads the web view by the
+    // status and navigation bars itself (MainActivity.fitBetweenTheSystemBars), so Capacitor's own CSS injection is
+    // off (it failed at every start), and the bars' icons are light, for the app's dark background.
+    SystemBars: { insetsHandling: 'disable', style: 'DARK' },
+  },
 }
 
 export default config

@@ -142,7 +142,7 @@ async function main() {
   check('the screen, the coach\'s card and its executor all go through the one function',
     /shortenOrFloor\(week, target\.planDayName, profile, minutes\)/.test(src('src/components/exercise/TodayPanel.tsx'))
     && /shortenOrFloor\(week, payload\.dayName, profile, payload\.minutes\)/.test(src('src/lib/pending-action-executor.ts'))
-    && /shortenOrFloor\(week, day\.day, profile, minutes\)/.test(src('src/components/ChatAssistant.tsx')))
+    && /shortenOrFloor\((?:on\.)?week, day\.day, profile, minutes\)/.test(src('src/components/ChatAssistant.tsx')))
   check('the coach is told 0 is the short version', /0 means THE SHORTEST VERSION/.test(fn) && /call propose_session_shorten with minutes 0/.test(fn))
 
   console.log('\n7. Ignored three times running turns the coach down a level')

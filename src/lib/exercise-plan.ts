@@ -8640,13 +8640,7 @@ export function generateMesocycle(
   const flaggedLifts = new Set(
     implausibleLifts(profile, resolveBodyBasis(profile).assumed).map(f => f.lift),
   )
-  const knownWorkingWeights: KnownWorkingWeights | undefined = profile.skip_calibration_week
-    ? {
-        squat: flaggedLifts.has('squat') ? undefined : profile.known_squat_kg,
-        bench: flaggedLifts.has('bench') ? undefined : profile.known_bench_kg,
-        deadlift: flaggedLifts.has('deadlift') ? undefined : profile.known_deadlift_kg,
-      }
-    : undefined
+  const knownWorkingWeights = knownWorkingWeightsFor(profile)
 
   // Whether this trainee may skip the calibration week.
   //
@@ -10784,3 +10778,19 @@ export function generateMesocycle(
 
 
 export { MESOCYCLE_WEEK_LABELS }
+
+/**
+ * THE KNOWN LIFTS A PLAN IS PRICED FROM: his setup lifts when he skipped the testing week, minus any flagged as
+ * implausible (implausibleLifts). One function, so a lift swapped in later is priced from the same numbers as the plan
+ * it joins (device test, 29 Nov 2026, the lead's B1 check: with a known squat of 60 kg the plan's barbell squat was
+ * 65 kg and a Smith squat swapped in was 85-102.5 kg, from the estimate alone).
+ */
+export function knownWorkingWeightsFor(profile: UserProfile): KnownWorkingWeights | undefined {
+  if (!profile.skip_calibration_week) return undefined
+  const flaggedLifts = new Set(implausibleLifts(profile, resolveBodyBasis(profile).assumed).map(f => f.lift))
+  return {
+    squat: flaggedLifts.has('squat') ? undefined : profile.known_squat_kg,
+    bench: flaggedLifts.has('bench') ? undefined : profile.known_bench_kg,
+    deadlift: flaggedLifts.has('deadlift') ? undefined : profile.known_deadlift_kg,
+  }
+}

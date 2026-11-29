@@ -112,14 +112,14 @@ export function mondayOfDate(date: string): string {
 }
 
 /** A record as every screen says it: the kind travels with the number (his "a number never reaches a screen without its unit"). */
-function readingOf(r: { metric: PRMetric; value: number; setReps?: number }): BestReading {
-  if (r.metric === 'reps') return { kind: 'reps', reps: r.value }
+function readingOf(r: { metric: PRMetric; value: number; setReps?: number; hold?: boolean }): BestReading {
+  if (r.metric === 'reps') return r.hold ? { kind: 'hold', seconds: r.value } : { kind: 'reps', reps: r.value }
   if (r.metric === 'added_load') return { kind: 'added_load', addedKg: r.value }
   return r.setReps ? { kind: 'best_set', weightKg: r.value, reps: r.setReps } : { kind: 'load', weightKg: r.value }
 }
 
 /** This week's bests, Monday to today, in Home's own order (loaded records first), at most two. */
-export function weekBestsOf(prs: readonly { exerciseName: string; metric: PRMetric; value: number; setReps?: number; date: string }[], today: string): DaysAhead['week'] {
+export function weekBestsOf(prs: readonly { exerciseName: string; metric: PRMetric; value: number; setReps?: number; hold?: boolean; date: string }[], today: string): DaysAhead['week'] {
   const monday = mondayOfDate(today)
   const bests = prs
     .filter(r => r.date >= monday && r.date <= today && r.value > 0)
