@@ -13,7 +13,12 @@
  * nothing is saved until he ticks a set, exactly as an empty workout.
  */
 import { supabase } from './supabase'
-import { getExerciseId } from './exercise-db'
+import { getExerciseId, getExerciseEntry } from './exercise-db'
+import { plannedWeightCeiling, plannedWeightStop } from './weight-ceiling'
+import { screenHardStop } from './exercise-add-candidates'
+import { isPregnant } from './health-conditions'
+import { PREGNANCY_REP_FLOOR } from './pregnancy-rules'
+import type { UserProfile } from './types'
 import { type OwnWorkout, type OwnItem, type OwnLift, newOwnWorkout, nextOwnSetNumber } from './own-workout'
 
 export interface PlanLift {
@@ -129,9 +134,49 @@ export function planSummary(p: Pick<OwnPlan, 'items'>): string {
 }
 
 /** Why it cannot be saved yet, or null. A name and one thing in it; nothing else is required of him. */
-export function planProblem(p: Pick<OwnPlan, 'name' | 'items'>): string | null {
+/**
+ * A SAVED WORKOUT, STARTED OR PUT ON A DAY (the lead's re-review, SHOULD D): the plan's stops are asked again ON THAT DAY,
+ * because a move or a weight that was fine when it was saved may not be on the day it is done (an injury since, the
+ * from-28-weeks list). The day's date, not today's. A PAST day is never asked: logging work done is a record, not a plan.
+ */
+export function planStopsOn(p: Pick<OwnPlan, 'name' | 'items'>, profile: UserProfile, exclusions: readonly string[], date: string): string | null {
+  for (const item of p.items) {
+    if (item.kind !== 'lift') continue
+    const entry = getExerciseEntry(item.name)
+    const stop = entry ? screenHardStop(entry, profile, exclusions, date) : null
+    if (stop) return stop
+  }
+  return ownPlanHardStop(p.items, profile)
+}
+
+export function planProblem(p: Pick<OwnPlan, 'name' | 'items'>, profile?: UserProfile | null): string | null {
   if (!p.name.trim()) return 'Give it a name.'
   if (p.items.length === 0) return 'Add an exercise or a cardio.'
+  return profile ? ownPlanHardStop(p.items, profile) : null
+}
+
+/**
+ * THE PLAN'S HARD STOPS HOLD ON A WORKOUT OF HIS OWN (his ruling 28 Nov 2026, "Same hard stop as the plan", over
+ * warn-then-allow and over no check): a weight he types over the load ceiling the plan itself would never pass for that
+ * lift with his kit, and, while pregnant, reps under the plan's floor of 8, are refused with the reason. One rule with the
+ * plan: the same ceiling (plannedWeightCeiling) and the same floor (PREGNANCY_REP_FLOOR). Logged sets are not this:
+ * a set he did is recorded, with the existing "is that right?" ask.
+ */
+export function ownPlanHardStop(items: readonly PlanItem[], profile: UserProfile): string | null {
+  for (const item of items) {
+    if (item.kind !== 'lift') continue
+    const kg = Number(String(item.weight).replace(',', '.').trim())
+    // ONE CEILING WITH THE PLAN (weight-ceiling.ts): a name the app does not know fails closed to his kit's heaviest
+    // lift, never no limit (the lead's review, 28 Nov 2026: a typed "my press" at 9999 kg was saved).
+    if (item.weight.trim() && Number.isFinite(kg) && kg > 0) {
+      const stop = plannedWeightStop(item.name, kg, plannedWeightCeiling(item.name, profile))
+      if (stop) return stop
+    }
+    const reps = parseInt(String(item.reps).match(/\d+/)?.[0] ?? '', 10)
+    if (isPregnant(profile) && Number.isFinite(reps) && reps < PREGNANCY_REP_FLOOR) {
+      return `${item.name}: while you're pregnant your plan keeps every set at ${PREGNANCY_REP_FLOOR} reps or more, so ${reps} can't be saved.`
+    }
+  }
   return null
 }
 

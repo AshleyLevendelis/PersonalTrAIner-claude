@@ -1,3 +1,4 @@
+import { readFileSync } from 'fs'
 // ---------------------------------------------------------------------------
 // YOUR OWN WORKOUT (his request 25 Nov 2026). The rules under the screen, which verify:own-workout drives:
 //   1. a set's number runs on after every set already on that date for that lift, so it can never write over the
@@ -141,6 +142,41 @@ setPlanOnDate('p9', 'push', '2026-11-27', false, '2026-11-25T10:03:00.000Z')
 check('taken off it, still saved', ownPlansOn('p9', '2026-11-27').length === 0 && ownPlans('p9').length === 1)
 deleteOwnPlan('p9', 'push', '2026-11-25T10:04:00.000Z')
 check('deleted: gone from the list, sent as removed', ownPlans('p9').length === 0 && sent[sent.length - 1]?.deleted === true)
+
+console.log('\n8. The plan\'s hard stops hold on his own workout (his ruling 28 Nov 2026, "Same hard stop as the plan")')
+{
+  const { ownPlanHardStop } = await import('../src/lib/own-workout-plans')
+  const me = { equipment_access: 'home_gym', injuries: [], health_conditions: [] } as never
+  const db = newPlanLift('Dumbbell Bench Press')
+  // A LITERAL, never the ceiling function asked of itself (the review, SHOULD 9): a home gym's dumbbells top out well
+  // under 100 kg a hand, and no kit puts a dumbbell press at 9999.
+  const over = { ...empty, name: 'Push', items: [{ ...db, weight: '100' }] }
+  const said = planProblem(over, me) ?? ''
+  check('a weight over the plan\'s own ceiling for that lift is refused, with the reason and the most allowed', /^Dumbbell Bench Press: 100 kg is over (\d+(\.\d+)?) kg, the most your plan would ever give it with your kit, so it can't be saved\. \1 kg or less can\.$/.test(said), said)
+  const most = Number(said.match(/is over (\d+(?:\.\d+)?) kg/)?.[1])
+  const at = { ...empty, name: 'Push', items: [{ ...db, weight: String(most) }] }
+  check('...the ceiling itself is fine, and so is no weight', most > 0 && most < 100 && planProblem(at, me) === null && planProblem({ ...at, items: [{ ...db, weight: '' }] }, me) === null, most)
+  // A NAME THE APP DOES NOT KNOW (the re-review, SHOULD C): no weight can be planned for it, with the reason; with no
+  // weight it is fine (a workout of his own may hold anything he names).
+  const mine = { ...empty, name: 'Mine', items: [{ ...newPlanLift('my weird press'), weight: '20' }] }
+  check('a typed exercise the app does not know: a planned weight is refused, saying why and what to do', /^my weird press: the app doesn't know this exercise, so it can't check a weight for it against your kit\. Pick it from the list, or leave the weight blank\.$/.test(planProblem(mine, me) ?? ''), planProblem(mine, me))
+  check('...with no weight it is fine', planProblem({ ...mine, items: [{ ...mine.items[0], weight: '' }] }, me) === null)
+  // A SAVED WORKOUT ON A DAY (SHOULD D): the stops are asked on THAT day.
+  const { planStopsOn } = await import('../src/lib/own-workout-plans')
+  const sore = { ...(me as object), injuries: ['shoulders'] } as never
+  const pressPlan = { ...empty, name: 'Push', items: [newPlanLift('Overhead Press')] }
+  check('a saved workout holding a move his injuries rule out is stopped on the day, with the reason', /protecting for your injuries, so it can't be picked/.test(planStopsOn(pressPlan, sore, [], '2026-12-01') ?? ''), planStopsOn(pressPlan, sore, [], '2026-12-01'))
+  const late = { ...(me as object), health_conditions: ['pregnancy'], due_date: '2027-03-01' } as never
+  const lunge = { ...empty, name: 'Legs', items: [newPlanLift('Bulgarian Split Squats')] }
+  check('...a move from the 28-weeks list: fine on a day before 28 weeks, stopped on a day after', planStopsOn(lunge, late, [], '2026-11-01') === null && /28 weeks pregnant/.test(planStopsOn(lunge, late, [], '2027-01-01') ?? ''), [planStopsOn(lunge, late, [], '2026-11-01'), planStopsOn(lunge, late, [], '2027-01-01')])
+  check('the day screen asks it before a saved workout starts or goes on a day, never for a past day', /const stop = profile && date >= today \? planStopsOn\(p, profile, exclusions \?\? \[\], date\) : null/.test(readFileSync('src/components/exercise/OwnWorkoutDay.tsx', 'utf8')))
+  const pregnant = { ...(me as object), health_conditions: ['pregnancy'] } as never
+  const heavy = { ...empty, name: 'Legs', items: [{ ...newPlanLift('Goblet Squat'), reps: '5' }] }
+  check('while pregnant, reps under 8 are refused with the reason', planProblem(heavy, pregnant) === "Goblet Squat: while you're pregnant your plan keeps every set at 8 reps or more, so 5 can't be saved.", planProblem(heavy, pregnant))
+  check('...8 and up are fine, and the floor is only for pregnancy', planProblem({ ...heavy, items: [{ ...heavy.items[0], reps: '8-10' }] }, pregnant) === null && planProblem(heavy, me) === null)
+  check('the editor saves through the check with his profile', /planProblem\(p, profile\)/.test(readFileSync('src/components/exercise/OwnPlanEditor.tsx', 'utf8')))
+  void ownPlanHardStop
+}
 
 console.log(`\n${ran} checks ran.`)
 if (failures > 0) { console.log(`${failures} FAILED`); process.exit(1) }

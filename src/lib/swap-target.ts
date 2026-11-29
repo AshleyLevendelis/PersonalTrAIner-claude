@@ -1,3 +1,4 @@
+import { exerciseAliasFor, normaliseAliasPhrase } from './exercise-aliases'
 // ---------------------------------------------------------------------------
 // WHICH EXERCISE, ON WHICH DAY — resolved the way a person means it.
 //
@@ -74,7 +75,7 @@ export function resolveDayName(arg: string, days: SwapDay[], todayName: string):
  * then a word-level match for the case those miss. Each step only counts when
  * it lands on exactly ONE exercise; two is a question, never a coin toss.
  */
-export function resolveExerciseOnDay(arg: string, exercises: { name: string }[]): { index: number } | { ambiguous: string[] } | null {
+export function resolveExerciseOnDay(arg: string, exercises: { name: string }[]): { index: number } | { ambiguous: string[]; sibling?: true } | null {
   const a = normalise(arg)
   if (!a) return null
   const names = exercises.map(e => normalise(e.name))
@@ -82,20 +83,100 @@ export function resolveExerciseOnDay(arg: string, exercises: { name: string }[])
   const exact = names.indexOf(a)
   if (exact !== -1) return { index: exact }
 
-  const substring = names.map((n, i) => ({ n, i })).filter(({ n }) => n.includes(a) || a.includes(n))
-  if (substring.length === 1) return { index: substring[0].i }
-  if (substring.length > 1) return { ambiguous: substring.map(({ i }) => exercises[i].name) }
+  // NEVER A SIBLING FOR THE LIFT HE NAMED (the lead's review, 28 Nov 2026, MUST 6): "conventional deadlifts" on a day
+  // holding Romanian Deadlifts went through the alias to "Deadlifts" and matched the RDL as one clean hit, the word
+  // that told the two lifts apart thrown away; "RDLs" reached Single-Leg RDL; "military press" reached Backpack
+  // Overhead Press. Each feeds a swap, a dose change, a removal or a reorder, so a quick Apply acted on the wrong lift.
+  // So every loose hit is held to two rules (CSCS: a variant is a different lift, with its own load and pattern):
+  //   1. a qualifier he SAID (conventional, barbell, standing, military, single-leg...) is in the hit's name, unless
+  //      the hit IS the lift his words name (the alias table: "military press" is the Overhead Press);
+  //   2. where his words name one lift (the alias table), a hit carrying a qualifier that neither his words nor that
+  //      lift has ("romanian", "single leg", "backpack") is a sibling of it, not it, and so is one missing a qualifier
+  //      that lift has (rule 3 below).
+  // A hit that fails is a sibling: when the day holds only siblings he is ASKED which, never given one.
+  const spoken = a.replace(/^(?:the|my|those|these|that|this|your)\s+/, '')
+  const alias = exerciseAliasFor(spoken)
+  const said = qualifiersIn(spoken)
+  const aliasWords = alias ? stemSet(alias) : null
+  const siblings = new Set<number>()
+  const isAliasLift = (n: string) => !!aliasWords && sameWords(stemSet(n), aliasWords)
+  const holds = (i: number): boolean => {
+    const n = names[i]
+    if (isAliasLift(n)) return true
+    const nameWords = stemSet(n)
+    if ([...said].some(q => !nameWords.has(q))) return false
+    if (aliasWords && [...qualifiersIn(n)].some(q => !said.has(q) && !aliasWords.has(q))) return false
+    // 3. ...and the other way: a qualifier of the lift his words name ("romanian" for "RDLs") is in the hit's name, so
+    //    "RDLs" never lands on plain Deadlifts.
+    if (aliasWords && [...aliasWords].some(q => QUALIFIERS.has(q) && !nameWords.has(q))) return false
+    return true
+  }
+  // One step's hits: the ones that hold decide; the rest are remembered as siblings.
+  const decide = (hits: number[]): { index: number } | { ambiguous: string[] } | null => {
+    const good = hits.filter(holds)
+    hits.filter(i => !good.includes(i)).forEach(i => siblings.add(i))
+    if (good.length === 1) return { index: good[0] }
+    if (good.length > 1) return { ambiguous: good.map(i => exercises[i].name) }
+    return null
+  }
+  const all = names.map((n, i) => ({ n, i }))
 
-  // Last resort: every word of the request appears in the name. Catches
-  // "squat barbell" and "barbell squat" (singular) alike, which substring
-  // matching cannot.
+  const substring = decide(all.filter(({ n }) => n.includes(a) || a.includes(n)).map(({ i }) => i))
+  if (substring) return substring
+
+  // Every word of the request appears in the name. Catches "squat barbell" and "barbell squat" (singular) alike,
+  // which substring matching cannot.
   const words = a.split(' ').filter(w => w.length > 2)
   if (words.length > 0) {
-    const wordHits = names.map((n, i) => ({ n, i })).filter(({ n }) => words.every(w => n.includes(w) || w.includes(n)))
-    if (wordHits.length === 1) return { index: wordHits[0].i }
-    if (wordHits.length > 1) return { ambiguous: wordHits.map(({ i }) => exercises[i].name) }
+    const wordHits = decide(all.filter(({ n }) => words.every(w => n.includes(w) || w.includes(n))).map(({ i }) => i))
+    if (wordHits) return wordHits
   }
+
+  // HOW HE SAYS IT (Builder C's find, measured by Builder E, 28 Nov 2026): "the squats", "back squats", "RDLs" matched
+  // nothing on a day holding Barbell Back Squat and Romanian Deadlifts, so every coach edit said "I couldn't match".
+  // The coach passes his words. So: a leading "the/my/those" is dropped, each word is compared by its stem (a plural s
+  // or es off, on both sides), and gym shorthand goes through the alias table resolveExerciseName uses. Still only one
+  // hit counts; two is a question.
+  const stems = spoken.split(' ').filter(w => w.length > 1).map(stemOf)
+  if (stems.length > 0) {
+    const stemHits = decide(all.filter(({ n }) => { const nw = n.split(/[^a-z0-9]+/).filter(Boolean).map(stemOf); return stems.every(s => nw.includes(s)) }).map(({ i }) => i))
+    if (stemHits) return stemHits
+  }
+  const alias2 = alias ?? exerciseAliasFor(stems.join(' '))
+  if (alias2) {
+    const target = normalise(alias2)
+    const aliasHits = decide(all.filter(({ n }) => n === target || n.includes(target) || target.includes(n) || stemOf(n) === stemOf(target)).map(({ i }) => i))
+    if (aliasHits) return aliasHits
+  }
+  if (siblings.size > 0) return { ambiguous: [...siblings].sort((x, y) => x - y).map(i => exercises[i].name), sibling: true }
   return null
+}
+
+/** Words that tell one variant of a lift from another. A name holding the family word without these is a sibling. */
+const QUALIFIERS = new Set([
+  'conventional', 'romanian', 'sumo', 'stiff', 'deficit', 'trap', 'hex', 'barbell', 'dumbbell', 'kettlebell', 'cable',
+  'machine', 'smith', 'band', 'banded', 'landmine', 'backpack', 'bodyweight', 'weighted', 'standing', 'seated', 'military',
+  'single', 'one', 'incline', 'decline', 'flat', 'front', 'back', 'goblet', 'bulgarian', 'split', 'paused', 'close', 'wide',
+])
+
+/** The words of a name or a phrase, shorthand written out ("db" is dumbbell, "sl" single leg) and singular. */
+function stemSet(s: string): Set<string> {
+  return new Set(normaliseAliasPhrase(s).split(' ').filter(Boolean).map(stemOf))
+}
+
+function qualifiersIn(s: string): Set<string> {
+  return new Set([...stemSet(s)].filter(w => QUALIFIERS.has(w)))
+}
+
+function sameWords(x: Set<string>, y: Set<string>): boolean {
+  return x.size === y.size && [...x].every(w => y.has(w))
+}
+
+/** A word without its plural ending: "squats" -> "squat", "lunges" -> "lunge", "presses" -> "press", "press" stays. */
+function stemOf(word: string): string {
+  if (word.length > 4 && /(ss|sh|ch|x)es$/.test(word)) return word.slice(0, -2)
+  if (word.length > 3 && word.endsWith('s') && !word.endsWith('ss')) return word.slice(0, -1)
+  return word
 }
 
 /**
@@ -162,7 +243,10 @@ export function resolveExerciseOnSession(input: {
     return {
       ok: false,
       reason: 'ambiguous_exercise',
-      message: `${sayDay} has more than one of those — ${hit.ambiguous.join(' and ')}. Which one?`,
+      // A sibling is a different lift from the one he named, so it is asked about by name, never picked (MUST 6).
+      message: hit.sibling
+        ? `${sayDay} doesn't have "${input.exerciseArg.trim()}" as you named it. It has ${hit.ambiguous.join(' and ')}, a different lift. Did you mean ${hit.ambiguous.length === 1 ? 'that' : 'one of those'}?`
+        : `${sayDay} has more than one of those — ${hit.ambiguous.join(' and ')}. Which one?`,
     }
   }
 

@@ -73,6 +73,11 @@ check('..."45 minutes today" does', p('propose_session_shorten', 'I only have 45
 check('...and "from now on" does get the session-length offer', p('propose_session_length', 'I only have 45 minutes from now on') === null)
 check('"I don\'t want squats today" does not ban them', p('ban_exercise', "I don't want to do squats today")?.rule === 'standing')
 check('"I might go for a run Wednesday" puts nothing on the plan', p('propose_cardio_session', 'I might go for a run Wednesday')?.rule === 'definite')
+// A ONE-DAY VOLUME CHANGE IS NOT A LASTING ONE (28 Nov 2026): the tool's own scope says which, so "today" licenses it.
+check('"make it lighter today" (scope today) gets the one-day lighter offer', offerWordsProblem('propose_volume_change', "make Tuesday lighter today, I'm wrecked", { hedged: false, scope: 'today' }) === null)
+check('...the same words reaching for a LASTING change are still refused', offerWordsProblem('propose_volume_change', "make Tuesday lighter today, I'm wrecked", { hedged: false, scope: 'ongoing' })?.rule === 'standing')
+check('...a model\'s "today" scope on ANOTHER lasting tool licenses nothing', offerWordsProblem('propose_schedule_change', "move it to Tuesday today", { hedged: false, scope: 'today' })?.rule === 'standing')
+check('...and with no scope given (the old meaning, lasting)', offerWordsProblem('propose_volume_change', "make Tuesday lighter today, I'm wrecked", { hedged: false })?.rule === 'standing')
 check('a tool with no words rule always passes', p('propose_meal_swap', 'swap tonight\'s dinner') === null && p('log_weight', 'I weigh 80 today') === null)
 check('an unknown tool passes (the gate above keeps the list whole)', offerWordsProblem('made_up_tool', 'tonight', { hedged: true }) === null)
 const say = p('propose_concurrent_activity', 'Im doing myay thai this evening')?.say ?? ''
@@ -80,14 +85,14 @@ check('the app\'s fallback says the plan is left as it is and how to make it las
 
 console.log('\n5. Wired in front of every tool, on both sides')
 const srv = strip(server)
-const check1 = srv.indexOf('const wordsProblem = offerWordsProblem(name, message, { hedged: isHedged(message) });')
+const check1 = srv.indexOf('const wordsProblem = offerWordsProblem(name, message, { hedged: isHedged(message), scope: (args as Record<string, unknown> | undefined)?.scope });')
 const firstBranch = srv.indexOf('if (name === "propose_meal_swap")')
 check('the coach\'s server checks before the first tool branch', check1 > 0 && firstBranch > 0 && check1 < firstBranch)
 const block = check1 > 0 ? srv.slice(check1, firstBranch) : ''
 check('...answers in words through the checked reply path, with the app\'s sentence as the floor', /toolReply\(/.test(block) && /floor: wordsProblem\.say/.test(block))
 check('...and proposes nothing', /return new Response\(JSON\.stringify\(\{ reply: spoken\.reply, offerRefused: \{ tool: name, rule: wordsProblem\.rule \} \}\)/.test(block) && !/proposal:/.test(block))
 const chat = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
-const c1 = chat.indexOf("const wordsProblem = offerWordsProblem(result.proposal.kind, userSaid, { hedged: isHedged(userSaid ?? '') })")
+const c1 = chat.indexOf("const wordsProblem = offerWordsProblem(result.proposal.kind, userSaid, { hedged: isHedged(userSaid ?? ''), scope: result.proposal.rawArgs?.scope })")
 const c2 = chat.indexOf("} else if (result.proposal.kind === 'propose_meal_swap' && result.proposal.rawArgs) {")
 check('the app checks before it builds any card, and says its sentence', c1 > 0 && c2 > 0 && c1 < c2 && /if \(wordsProblem\) \{\s*refusal = wordsProblem\.say/.test(chat.slice(c1, c2)))
 for (const f of ['offer-rules', 'definite-mention']) {

@@ -22,7 +22,7 @@
 import { getExerciseEntry, type ExerciseEntry } from './exercise-db'
 import type { UserProfile } from './types'
 import { swapHardStop, swapFitWarnings } from './swap-advice'
-import { effectiveLoadingCeilingKg, categorize, isExternallyLoaded } from './load-prescription'
+import { plannedWeightCeiling, plannedWeightStop } from './weight-ceiling'
 import { isPregnant } from './health-conditions'
 import { PREGNANCY_REP_FLOOR } from './pregnancy-rules'
 import { saveOwnPlan, deleteOwnPlan, ownPlans, workoutFromPlan, newPlanLift, newPlanCardio, type OwnPlan } from './own-workout-plans'
@@ -63,16 +63,19 @@ const words = (s: string) => s.replace("so I won't swap it in", "so I won't put 
 
 /**
  * HIS OWN NUMBERS MEET THE PLAN'S HARD STOPS TOO (his ruling 28 Nov 2026, "Same hard stop as the plan", over
- * warn-then-allow and over no check): a weight over the kit's ceiling for that lift (the plan's own
- * effectiveLoadingCeilingKg: the implement's realistic top, or what he told the app his kit goes up to), and, while
+ * warn-then-allow and over no check): a weight over the kit's ceiling for that lift (ONE function with the screen's
+ * sheets, plannedWeightCeiling: the plan's own ceiling, a stated limit and a bag's strap limit; an exercise the app
+ * cannot price takes no weight at all, never a guessed maximum), and, while
  * pregnant, a rep count under the plan's 8-rep floor, are refused with the reason. A rep count that is not a number
  * ("AMRAP", "45s") has no floor to read and is kept.
  */
 function ownLiftNumbersStop(entry: ExerciseEntry, lift: Pick<OwnWorkoutOfferLift, 'reps' | 'weight'>, profile: UserProfile): string | null {
   const kg = lift.weight ? Number(lift.weight) : null
-  if (kg != null && Number.isFinite(kg) && isExternallyLoaded(entry)) {
-    const ceiling = effectiveLoadingCeilingKg(entry, categorize(entry), profile)
-    if (kg > ceiling) return `${entry.name} at ${kg} kg is over the ${ceiling} kg your plan allows for it with your kit, so I won't put it in. Tell me a weight up to ${ceiling} kg.`
+  if (kg != null && Number.isFinite(kg) && kg > 0) {
+    const c = plannedWeightCeiling(entry.name, profile)
+    // An exercise the app cannot price has no weight it can check (A's re-review: never a guessed maximum).
+    if (!c.known) return plannedWeightStop(entry.name, kg, c)
+    if (kg > c.kg) return `${entry.name} at ${kg} kg is over the ${c.kg} kg your plan allows for it with your kit, so I won't put it in. Tell me a weight up to ${c.kg} kg.`
   }
   const lowest = /^(\d{1,3})(?:-\d{1,3})?$/.exec(lift.reps.trim())
   if (isPregnant(profile) && lowest && Number(lowest[1]) < PREGNANCY_REP_FLOOR) {
@@ -204,6 +207,9 @@ export function ownWorkoutStopAtApply(p: OwnWorkoutPayload, profile: UserProfile
   const onDay = p.date ?? today
   for (const i of p.items) {
     const e = getExerciseEntry(i.kind === 'lift' ? i.name : i.activity)
+    // A LIFT THE APP CANNOT FIND NOW FAILS CLOSED (the lead's review, 28 Nov 2026): its stops and ceiling cannot be read,
+    // so nothing is written and he is told why. Cardio that is not a catalogue move (a run) has no stops to read.
+    if (!e && i.kind === 'lift') return `I can't find ${i.name} in the exercise list right now, so I can't check it against your injuries and kit. Nothing was saved; try again in a moment.`
     const stop = e ? swapHardStop(e, profile, exclusions, onDay) : null
     if (stop) return words(stop)
     const numbers = e && i.kind === 'lift' ? ownLiftNumbersStop(e, i, profile) : null

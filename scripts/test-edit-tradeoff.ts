@@ -619,7 +619,7 @@ console.log('\n12. A move that leaves the warm-up move behind the work says so, 
   check('the screen\'s line shows the cost after what was moved', /record\.note \? `\$\{record\.text\} \$\{record\.note\}` : record\.text/.test(line))
   check('...and "was taken back" names the move only, not the cost', /RECEIPTS_UNDONE\.detail\(record\.text\)/.test(line))
   const panel = stripComments(readFileSync(join(ROOT, 'src/components/exercise/TodayPanel.tsx'), 'utf8'))
-  check('the screen\'s move hands the sentence to the line', /const late = moved\.changed \? warmUpNowAfterWork\(dayIn\(mesocycle\), dayIn\(moved\.mesocycle\)\) : null/.test(panel) && /applySessionEdit\(moved, 'today', screenEditText\('reorder'[^\n]*, late\)/.test(panel))
+  check('the screen\'s move hands the sentence to the line', /const late = moved\.changed \? warmUpNowAfterWork\(dayIn\(mesocycle\), dayIn\(moved\.mesocycle\)\) : null/.test(panel) && /applySessionEdit\(moved, 'today', screenEditText\('reorder'[^\n]*, late(, [\w.]+)?\)/.test(panel))
 }
 
 console.log(failures === 0 ? '\nAll edit trade-off checks passed.\n' : `\n${failures} check(s) FAILED.\n`)

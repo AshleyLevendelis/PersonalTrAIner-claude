@@ -41,6 +41,7 @@ it is wrong.
 | `propose_equipment_adaptation` | SCREEN | Profile → Equipment. |
 | `propose_kit_change` | SCREEN | Profile → Equipment → "What you have", the ticks, since 11 Oct 2026 (Ashley's 9 Oct ruling, "Remember what they say"). **By construction, the `meal-refit` pattern**: App builds one kit controller (kit-change.ts `plan` / `apply`) and hands the same object to the ticks and to the coach, so the same change is priced against the same plan and saved by one function on both. Both show what changes on the plan before anything is saved. The coach's card is refused before it is built when the kit is not in her own words (`kitStatementInUserWords`). Distinct from `propose_equipment_adaptation`, which is a trip and reverts on its own; this is the kit she owns. |
 | `propose_exercise_add` | SCREEN | The session's "Add an exercise" row. Both surfaces since 13 Sep 2026. |
+| `propose_exercise_dose` | SCREEN | The exercise row's ⋮ → change sets, reps or weight (Builder A, advise-then-allow item 12). The coach's card (28 Nov 2026, Builder E) runs the screen's own `changeExerciseDose` / `changeExerciseWeight`: the same advice, the same hard stops (the load ceilings, the pregnancy rules), Just today or Whole block. |
 | `propose_exercise_remove` | SCREEN | The exercise row's menu. Both surfaces ask why first since 15 Sep 2026, with the same four answers. |
 | `propose_train_today` | SCREEN | The rest day card's "Train anyway" (borrow another day's session, today only). Both surfaces since 28 Nov 2026, his ruling "the app should be able to do whatever I ask it but give reasons or advise around it": the coach's card borrows through the same store and carries the advice the screen does not. |
 | `propose_lift_effort` | SCREEN | Exercise → a lift, once its sets are in → Too easy / About right / Too hard (his 11 Nov 2026 "One tap per lift"). The coach's card (Builder D's route, wired 28 Nov 2026) writes the same answer on the same set (the lift's last working set, as logged) through the same facade, so the next weight hears it either way. Today only, as the screen asks it. |
@@ -130,6 +131,10 @@ header alone. Count what is below before trusting what is here.
   tells it about (its existing extra-cardio logging), and a recorded walk reaches it as an ordinary cardio log. NOT BUILT: the coach is not
   yet told a log's steps and calories burned.
 
+- **Changing one exercise's sets, reps or weight.** `screen only`, added 28 Nov 2026 with the feature (advise, then
+  allow, item 12): "Change sets, reps or weight" on every exercise's ⋮, today and a peeked day. NOT BUILT rather than
+  decided against: the coach's tool is Builder B's, calling the same `changeExerciseDose` / `changeExerciseWeight` and
+  showing their `advice` on the offer.
 - **Deleting a walk's route.** `screen only`, added 28 Nov 2026 (his "Save the route"): "Delete route" under the
   logged walk. Deliberately not the coach's: the coach is never told where he went (the points hold where he lives),
   so it has nothing to name the route by. Deleting the walk itself is both surfaces (`propose_cardio_remove`).

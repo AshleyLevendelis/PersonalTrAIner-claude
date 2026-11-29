@@ -68,7 +68,7 @@ async function main() {
 
   console.log('\n5. The card does not progress a warm-up from its log; a saved plan is corrected on open (source)')
   const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
-  const panel = strip(readFileSync(join(ROOT, 'src/components/exercise/TodayPanel.tsx'), 'utf8'))
+  const panel = strip(readFileSync(join(ROOT, 'src/components/exercise/TodayPanel.tsx'), 'utf8') + readFileSync(join(ROOT, 'src/lib/todays-card-weights.ts'), 'utf8'))
   check('both of the card\'s progression reads leave primers out', (panel.match(/getExerciseEntry\(ex\.name\)\?\.mechanics_tier !== 'primer'/g) ?? []).length === 2)
   const app = strip(readFileSync(join(ROOT, 'src/App.tsx'), 'utf8'))
   check('the app corrects the saved plan once it is read from the server', /repricePrimerSlots\(mesocycleNow\.current, profile\)/.test(app) && /changed\.map\(w => saveMesocycleWeek\(profileId, w\)\)/.test(app))

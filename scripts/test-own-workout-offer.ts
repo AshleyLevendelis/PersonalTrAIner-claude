@@ -101,6 +101,21 @@ check('...8-10, AMRAP and a time are kept', offer({ mode: 'start', items: [{ exe
 check('...and not pregnant, 6 reps is his to choose', offer({ mode: 'start', items: [{ exercise: 'Hammer Curls', reps: '6' }] }).ok)
 const fine = offer({ mode: 'start', items: [{ exercise: 'Hammer Curls', weight_kg: 24 }] })
 check('AT APPLY TOO: carded at 24 kg, refused once his dumbbells are said to stop at 20', fine.ok && ownWorkoutStopAtApply(fine.payload, profile, [], TODAY) === null && /over the 20 kg your plan allows/.test(ownWorkoutStopAtApply(fine.payload, dbHome, [], TODAY) ?? ''))
+// ONE CEILING WITH THE SCREEN (the lead's review, 28 Nov 2026): the number is plannedWeightCeiling's, whatever it is.
+{
+  const { plannedWeightCeiling } = await import('../src/lib/weight-ceiling')
+  const cc = plannedWeightCeiling('Hammer Curls', dbHome); const c = cc.known ? cc.kg : -1
+  const at = offer({ mode: 'start', items: [{ exercise: 'Hammer Curls', weight_kg: c }] }, dbHome)
+  const over = offer({ mode: 'start', items: [{ exercise: 'Hammer Curls', weight_kg: c + 1 }] }, dbHome)
+  check('the ceiling is the screen\'s own number: at it kept, one over refused, naming it', at.ok && !over.ok && over.reason.includes(`${c} kg`), { c, at, over })
+}
+// A LIFT THE APP CANNOT FIND AT APPLY FAILS CLOSED, in words; cardio that is no catalogue move does not.
+{
+  const ghost = { ...(fine.ok ? fine.payload : {}), items: [{ kind: 'lift', name: 'Turbo Encabulator Press', sets: 3, reps: '8', weight: '40' }] } as unknown as OwnWorkoutPayload
+  check('AT APPLY: a lift it cannot find is refused, never written unchecked', /I can't find Turbo Encabulator Press in the exercise list right now/.test(ownWorkoutStopAtApply(ghost, profile, [], TODAY) ?? ''))
+  const run = { ...(fine.ok ? fine.payload : {}), items: [{ kind: 'cardio', activity: 'Run', minutes: 20 }] } as unknown as OwnWorkoutPayload
+  check('...a run (no catalogue move) still goes through', ownWorkoutStopAtApply(run, profile, [], TODAY) === null)
+}
 const home = { ...profile, equipment_access: 'bodyweight' } as unknown as UserProfile
 const outOfKit = offer({ mode: 'start', items: [{ exercise: 'Barbell Bench Press' }] }, home)
 check('outside his kit: in, with the screen\'s own warning named by exercise', outOfKit.ok && outOfKit.warnings.some(w => w.startsWith('Barbell Bench Press: ')), outOfKit)
