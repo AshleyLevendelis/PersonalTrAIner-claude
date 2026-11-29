@@ -70,6 +70,8 @@ async function main() {
   const due = wk.weekDayRow(day('due'), none)
   check('a session day names its focus and its main lift with the load', due.kind === 'session' && due.title === 'Squat & Carry' && due.line === 'Barbell Squats · 47.5 kg' && !due.done, due)
   check('...with its minutes and its working sets', due.kind === 'session' && due.minutes > 0 && due.sets === 6, due)
+  const prepOnly = { day: 'Tuesday', focus: 'Mobility', exercises: [ex('Arm Circles', { tier: 'tier_0_primer', sets: 2 }), ex('Leg Swings', { tier: 'tier_0_primer', sets: 2 })] }
+  check('a day of warm-up drills only names no drill as its lift (the lead\'s review, 29 Nov 2026)', wk.weekMainLift(prepOnly as never) === null, wk.weekMainLift(prepOnly as never))
   check('a done day is done', wk.weekDayRow(day('done'), none).kind === 'session' && (wk.weekDayRow(day('done'), none) as { done: boolean }).done)
   const rest = wk.weekDayRow({ date: '2026-09-15', dayName: 'Tuesday', state: 'rest', session: null } as never, none)
   check('a rest day is one line', rest.kind === 'rest' && rest.note === null, rest)

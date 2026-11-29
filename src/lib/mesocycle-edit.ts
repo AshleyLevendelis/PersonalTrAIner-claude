@@ -2,7 +2,7 @@ import { blockSwapWeeks } from './block-swap-until'
 import type { MesocycleWeek, Exercise, UserProfile } from './types'
 import type { DayGuard } from './plan-guard'
 import { getSmartReplacements, NEAREST_PATTERN_FALLBACK, type ExerciseEntry, getExerciseEntry} from './exercise-db'
-import { getConstrainedPool, getFlaggedJoints, daysOwnPatterns, mapMovementPattern, mapTier, deriveFatigueCost, fixedUnitPrescription, isTempoEligible, repRangeForIncomingExercise, EQUIPMENT_QUALITY_TIERS, hasBetterLoadingPeer, POOL_WIDE_IMPLEMENT_TIERS } from './exercise-plan'
+import { getConstrainedPool, getFlaggedJoints, daysOwnPatterns, mapMovementPattern, mapTier, deriveFatigueCost, fixedUnitPrescription, isTempoEligible, repRangeForIncomingExercise, knownWorkingWeightsFor, EQUIPMENT_QUALITY_TIERS, hasBetterLoadingPeer, POOL_WIDE_IMPLEMENT_TIERS } from './exercise-plan'
 import { prescribeLoad, type LoadPrescription, isExternallyLoaded, DELOAD_LOAD_FRACTION } from './load-prescription'
 import { getGoalPolicy } from './goal-policies'
 import { resolveLoadFields, primerPrescription } from './warmup'
@@ -330,12 +330,10 @@ function parseRepsHigh(reps: string): number | null {
  * Fresh load for a swapped-in exercise — never a carry-over of the outgoing
  * exercise's kg/intensity/per-set fields.
  *
- * - Main-lift resets (a new main lift, first week it's touched) get a
- *   conservative first-prescription (isFirstBlock, no logged-history lookup)
- *   with an explicit "new lift" note — the whole point of resetting a main
- *   lift's baseline is to stop trusting a number that belonged to a
- *   different movement.
- * - Everything else prefers logged history on the new exercise itself
+ * - A new main lift (isMainLiftReset) is priced exactly as below, since 29 Nov 2026 (device test B1): it had its own
+ *   branch at the full estimate with no log lookup. It keeps only its "new lift — find your working weight" note when
+ *   no log on it exists. The old outgoing lift's number is still never trusted: the price is the incoming lift's own.
+ * - Every lift prefers logged history on the new exercise itself
  *   (rare immediately after a swap, but real once the trainee has logged a
  *   session on it — e.g. after a previous swap of the same slot) via
  *   getDoubleProgressionRecommendation, falling back to the normal
@@ -392,6 +390,8 @@ export async function recomputeLoad(
     // A logged number wins; else a held weight holds; else (below) a stepping one steps from last week's.
     forceStartingWeightKg: recommendation?.weightKg ?? (!isCalibrationWeek && previousLoadingWeek && !previousLoadingWeek.step ? previousLoadingWeek.kg : undefined),
     isCalibrationWeek: isCalibrationWeek || (planCalibrates && recommendation?.weightKg == null && previousLoadingWeek == null),
+    // His setup lifts, as the plan itself was priced from them when he skipped the testing week (knownWorkingWeightsFor).
+    knownWorkingWeights: knownWorkingWeightsFor(profile),
     unverifiedPreviousLoadingWeekKg: recommendation?.weightKg == null && !isCalibrationWeek && previousLoadingWeek?.step ? previousLoadingWeek.kg : undefined,
   })
   return isMainLiftReset && recommendation?.weightKg == null

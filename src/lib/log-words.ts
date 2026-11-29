@@ -26,7 +26,7 @@ export interface LoggedBest {
 }
 
 const size = (r: BestReading): [number, number] =>
-  r.kind === 'reps' ? [0, r.reps] : r.kind === 'added_load' ? [r.addedKg, 0] : r.kind === 'best_set' ? [r.weightKg, r.reps] : [r.weightKg, 0]
+  r.kind === 'reps' ? [0, r.reps] : r.kind === 'hold' ? [0, r.seconds] : r.kind === 'added_load' ? [r.addedKg, 0] : r.kind === 'best_set' ? [r.weightKg, r.reps] : [r.weightKg, 0]
 
 /**
  * The best among the sets this message wrote, or null. Build-up sets, drops,

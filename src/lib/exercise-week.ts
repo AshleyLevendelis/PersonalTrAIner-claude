@@ -110,7 +110,8 @@ export function weekMainLift(session: WorkoutDay): Exercise | null {
   const idx = mainLiftGroupIndex(groups, exs)
   const g = idx >= 0 ? groups[idx] : null
   if (g && g.kind === 'single') return g.ex
-  return exs.find(e => !isMovementPrepRow(e)) ?? exs[0]
+  // A day of nothing but warm-up drills names none of them (the lead's review, 29 Nov 2026): a drill is never the lift.
+  return exs.find(e => !isMovementPrepRow(e)) ?? null
 }
 
 /**
