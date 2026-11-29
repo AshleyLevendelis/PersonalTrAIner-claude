@@ -26,6 +26,7 @@ import androidx.activity.ComponentActivity;
 import androidx.annotation.NonNull;
 import androidx.wear.ambient.AmbientLifecycleObserver;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.lang.ref.WeakReference;
@@ -908,6 +909,11 @@ public class MainActivity extends ComponentActivity {
             if (routeM > 0) e.put("routeM", routeM); // the length of its own real GPS route
             if (l.kcal > 0) e.put("kcal", Math.round(l.kcal));
             if (l.zones.readings() > 0) { e.put("avgBpm", l.zones.averageBpm()); e.put("maxBpm", l.zones.maxBpm()); }
+            // THE PAUSES, [start, end] wall-clock ms (B11, the lead's review): so the phone's zone chart can leave them
+            // out as the watch does, never holding a reading across one.
+            JSONArray pauses = new JSONArray();
+            for (long[] p : l.zones.pauses(l.endedAt > 0 ? l.endedAt : System.currentTimeMillis())) pauses.put(new JSONArray().put(p[0]).put(p[1]));
+            if (pauses.length() > 0) e.put("pauses", pauses);
             PhoneLink.send(this, e);
         } catch (Exception ignored) { /* our own object */ }
         showSent("Saved", "It's logged on your phone.");

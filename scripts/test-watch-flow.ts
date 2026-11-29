@@ -182,6 +182,29 @@ public final class FlowCheck {
         out("zc.pausedCounted", counted);
         out("zc.avgMax", zc.averageBpm() + "," + zc.maxBpm() + "," + zc.readings());
         out("zc.mostly", zc.mostly(end));
+        // THE LEAD'S REVIEW: readings taken BEFORE the Pause tap arrive AFTER it (5 s batches with the screen off).
+        // 0-30s delivered at zone 1; Pause at 34.5s; then the batch 31-34s arrives (33 and 34 in zone 2); readings inside
+        // the pause; Resume at 74s; 75-114s at zone 1.
+        ZoneClock zl = new ZoneClock();
+        for (int i = 0; i <= 30; i++) zl.reading(100, 1, t0 + i * 1000L);
+        zl.pause(t0 + 34_500);
+        for (int i = 31; i <= 34; i++) zl.reading(i >= 33 ? 125 : 100, i >= 33 ? 2 : 1, t0 + i * 1000L);
+        out("zl.whilePaused", zl.msIn(1, t0 + 60_000) + "," + zl.msIn(2, t0 + 60_000));
+        for (int i = 35; i < 74; i++) zl.reading(160, 3, t0 + i * 1000L);
+        zl.resume(t0 + 74_000);
+        zl.reading(100, 1, t0 + 34_200); // a straggler from just before the tap, after Resume: older than the resume
+        for (int i = 75; i <= 114; i++) zl.reading(100, 1, t0 + i * 1000L);
+        out("zl.end", zl.msIn(1, t0 + 114_000) + "," + zl.msIn(2, t0 + 114_000) + "," + zl.msIn(3, t0 + 114_000) + "," + zl.readings());
+        // Ended while still paused, with the late batch in: counted up to the tap, never to End.
+        ZoneClock ze = new ZoneClock();
+        for (int i = 0; i <= 30; i++) ze.reading(100, 1, t0 + i * 1000L);
+        ze.pause(t0 + 34_500);
+        for (int i = 31; i <= 34; i++) ze.reading(100, 1, t0 + i * 1000L);
+        out("ze.endPaused", ze.msIn(1, t0 + 200_000) + "," + ze.pauses(t0 + 200_000).size() + "," + ze.pauses(t0 + 200_000).get(0)[1]);
+        // A batch arriving out of order never moves the clock back.
+        ZoneClock zo = new ZoneClock();
+        zo.reading(100, 1, t0); zo.reading(100, 1, t0 + 10_000);
+        out("zo.older", zo.reading(170, 4, t0 + 5_000) + "," + zo.msIn(4, t0 + 20_000) + "," + zo.maxBpm());
         // Paused and left: the zone running stops at the pause, however long the pause.
         ZoneClock zp = new ZoneClock();
         zp.reading(100, 2, t0);
@@ -298,6 +321,10 @@ check('readings taken while paused add no zone time', is('zc.z3', '0'), got['zc.
 check('...none of them counts, the one delivered late after Resume included', is('zc.pausedCounted', '0'), got['zc.pausedCounted'])
 check('the average and the highest leave the paused readings out (100 average, 100 highest, 75 readings)', is('zc.avgMax', '100,100,75'), got['zc.avgMax'])
 check('...so the workout is mostly zone 1', is('zc.mostly', '1'))
+check('a batch taken before Pause but delivered after it counts, up to the tap and no further (zone 1 to 33s, zone 2 33-34.5s)', is('zl.whilePaused', '33000,1500'), got['zl.whilePaused'])
+check('...and after Resume nothing of the pause comes back, a straggler from before it included (72s, 1.5s, 0s, 75 readings)', is('zl.end', '72000,1500,0,75'), got['zl.end'])
+check('ended while paused: counted to the tap, never to End; the pause is sent as one window ending at End', is('ze.endPaused', `34500,1,${1_700_000_000_000 + 200_000}`), got['ze.endPaused'])
+check('a reading older than the latest counted is dropped (no zone, not the highest)', is('zo.older', 'false,0,100'), got['zo.older'])
 check('a second Pause leaves the pause where it began, so a reading from inside it never counts', is('zc.latePaused', 'false'))
 check('a zone running at the pause stops there, however long he stays paused', is('zc.heldWhilePaused', '20000,true'), got['zc.heldWhilePaused'])
 check('...and nothing is carried across the pause once he resumes', is('zc.afterResume', '20000'), got['zc.afterResume'])
