@@ -20,8 +20,9 @@ export function isTimedHold(exerciseName: string): boolean {
 /** A personal best with its unit, for a named lift: seconds for a hold, the phrasebook's words otherwise. */
 export function bestFor(exerciseName: string, reading: BestReading): string {
   if (reading.kind === 'reps' && isTimedHold(exerciseName)) return personalBest({ kind: 'hold', seconds: reading.reps })
-  // A NAME THE CATALOGUE DOES NOT KNOW (a log-only or typed lift): whether its number is reps or seconds cannot be
-  // told, so it is said without a unit the app cannot stand behind (the lead's review, 29 Nov 2026).
-  if (reading.kind === 'reps' && !getExerciseEntry(exerciseName)) return `${reading.reps} in one set`
+  // A NAME THE CATALOGUE DOES NOT KNOW (a log-only or typed lift): it cannot be shown to be a hold, so it is the
+  // bodyweight record his 16 Sep ruling names, most reps in one set, and says so with its unit (a number never
+  // reaches a screen without one).
+  if (reading.kind === 'reps' && !getExerciseEntry(exerciseName)) return `${reading.reps} reps in one set`
   return personalBest(reading)
 }

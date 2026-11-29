@@ -1923,6 +1923,10 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   foot); a bike or rower, with no step count, counts from the start; Keep going restarts the 2 hours; heart rate is not
   movement; End stops it at the last movement seen (idle hours are not training load), else now. Phone app screen
   only: no notification while the app is closed (that needs a local-notification plugin). `verify:record-activity` G
+- **The circle on a Nutrition meal row means "I ate this": his ruling 29 Nov 2026, "Tick = I ate this"** (the device
+  test, W12): one tap on the circle logs that meal as eaten, with "Lunch logged as eaten · Undo" under the row; a logged
+  meal shows the circle ticked, and tapping it again takes the log off, with an Undo. The rest of the row still opens
+  the meal. Today and past days only (a day ahead has no circle to tap); 44px reach. `verify:meal-tick`
 
 ### His requests of 28 Nov 2026
 - **ADVISE, THEN ALLOW, FOR EVERY TRAINING CHANGE: his ruling 28 Nov 2026, widened the same day** ("users can add or

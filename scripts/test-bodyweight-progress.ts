@@ -487,7 +487,7 @@ console.log('\n[hold] A TIMED HOLD\'S BEST IS SECONDS ON EVERY SURFACE (device t
   check('...and "Push-Ups at 20 reps" beside it', !!push && recordPhrase(push) === 'Push-Ups at 20 reps', push && recordPhrase(push))
   const week = weekBestsOf(prs, today)
   check('the Saturday review\'s bests say "40 s" too', week.bests.some(b => b.lift === 'Side Plank' && b.best === '40 s'), week.bests)
-  check('a name the catalogue does not know is said with no unit it cannot stand behind', bestFor('My Garage Hold Thing', { kind: 'reps', reps: 12 }) === '12 in one set', bestFor('My Garage Hold Thing', { kind: 'reps', reps: 12 }))
+  check('a name the catalogue does not know is said as most reps in one set, with its unit', bestFor('My Garage Hold Thing', { kind: 'reps', reps: 12 }) === '12 reps in one set', bestFor('My Garage Hold Thing', { kind: 'reps', reps: 12 }))
   check('...while a known rep lift keeps "reps" and a known hold "s"', bestFor('Push-Ups', { kind: 'reps', reps: 12 }) === '12 reps' && bestFor('Side Plank', { kind: 'reps', reps: 40 }) === '40 s')
 }
 

@@ -133,7 +133,7 @@ check('B1. with nothing cooked for him, no row is one', plainRows.length >= 3 &&
 
 // Where a dinner can be MOVED to, on the plain week (so the same question below means something).
 const moveDestinations = async () => {
-  await clickAt(`document.querySelector('[data-meal-row="dinner"] button')`)
+  await clickAt(`document.querySelector('[data-meal-row="dinner"] button:not([data-meal-tick])')`)
   await until(() => has('[data-meal-row="dinner"] [data-meal-sheet-root]'), v => v)
   await clickAt(`document.querySelector('[data-testid="meal-move-open"]')`)
   await until(() => has('[data-testid="meal-move-sheet"]'), v => v)
@@ -162,7 +162,7 @@ const awayDests = await moveDestinations()
 check('B8b. his dinner is NOT offered a move into a meal cooked for him', !awayDests.includes('lunch') && !awayDests.includes('breakfast'), awayDests)
 
 // The row opens in place: what it is, and only what is true of it.
-await clickAt(`document.querySelector('[data-meal-row="lunch"] button')`)
+await clickAt(`document.querySelector('[data-meal-row="lunch"] button:not([data-meal-tick])')`)
 await until(() => has('[data-testid="elsewhere-panel"]'), v => v)
 const noteText = await text('[data-testid="elsewhere-note"]')
 check('B9. opened, it says the size is assumed and the app does not know the plate', /A normal-sized lunch, assumed\. The app doesn't know what's on the plate\./.test(noteText) && /Tell the coach what's on the menu/.test(noteText), noteText)
@@ -182,7 +182,7 @@ check('B13. ...and the row reads as eaten', afterLog.find(r => r.slot === 'lunch
 // lunch: the record then carries its own name and size. Stood in for here by changing the stored record (INPUT), and
 // read back the way the screen reads it, on its next read of the day (logging breakfast).
 await ev(`(() => { const e = window.__fakeDb.meal_events.find(x => !x.voided_at && x.slot === 'lunch'); if ('meal_name' in e) e.meal_name = 'Beef lasagne at work'; if ('mealName' in e) e.mealName = 'Beef lasagne at work'; e.macros = { ...e.macros, kcal: 777 } })()`)
-await clickAt(`document.querySelector('[data-meal-row="breakfast"] button')`)
+await clickAt(`document.querySelector('[data-meal-row="breakfast"] button:not([data-meal-tick])')`)
 await until(() => has('[data-meal-row="breakfast"] [data-testid="elsewhere-log"]'), v => v)
 await clickAt(`document.querySelector('[data-meal-row="breakfast"] [data-testid="elsewhere-log"]')`)
 await until(events, e => e.length === 2)
@@ -191,7 +191,7 @@ check('B13b. a logged meal shows what was LOGGED: its own name and size, not the
 check('B13c. ...and once logged it no longer wears the "Assumed" badge', asEaten.find(r => r.slot === 'lunch')?.badge === null && asEaten.find(r => r.slot === 'breakfast')?.badge === null, asEaten)
 await clickAt(`document.querySelector('[data-meal-row="breakfast"] [data-testid="elsewhere-unlog"]')`)
 await until(events, e => e.length === 1)
-await clickAt(`document.querySelector('[data-meal-row="lunch"] button')`)
+await clickAt(`document.querySelector('[data-meal-row="lunch"] button:not([data-meal-tick])')`)
 await until(() => has('[data-meal-row="lunch"] [data-testid="elsewhere-unlog"]'), v => v)
 await clickAt(`document.querySelector('[data-meal-row="lunch"] [data-testid="elsewhere-unlog"]')`)
 await until(events, e => e.length === 0)
@@ -217,7 +217,7 @@ check('B19. ...saved as a pick for TODAY and that meal only', saved.length === 1
 await tapDay('2026-09-17') // Thursday
 const thu = await until(rows, r => r.length >= 3 && r.every(x => x.variant !== 'upnext'))
 check('B20. tomorrow (Thursday) has both, his pick for today did not reach it', thu.find(r => r.slot === 'breakfast')?.away === 'assumed' && thu.find(r => r.slot === 'lunch')?.away === 'assumed', thu)
-await clickAt(`document.querySelector('[data-meal-row="lunch"] button')`)
+await clickAt(`document.querySelector('[data-meal-row="lunch"] button:not([data-meal-tick])')`)
 await until(() => has('[data-testid="elsewhere-panel"]'), v => v)
 check('B21. an upcoming day\'s meal cannot be logged, and offers "Cooking my own that day"', !(await has('[data-testid="elsewhere-log"]')) && (await text('[data-testid="elsewhere-own"]')) === 'Cooking my own that day')
 await tapDay('2026-09-19') // Saturday
@@ -242,7 +242,7 @@ check('B28. ...Thursday\'s breakfast is still the assumed one', thuE.find(r => r
 const thuVerdict = await text('[data-planned-card] [data-testid="planned-verdict"]')
 const thuDinner = thuE.find(r => r.slot === 'dinner')
 check('B29. his own dinner is still there, and the day says where it lands', thuDinner?.away === null && thuDinner.kcal > 0 && /^(on target|\d[\d,]* kcal (over|under)|(protein|carbs|fat) \d+ g (over|under))$/.test(thuVerdict ?? ''), [thuDinner, thuVerdict])
-await clickAt(`document.querySelector('[data-meal-row="lunch"] button')`)
+await clickAt(`document.querySelector('[data-meal-row="lunch"] button:not([data-meal-tick])')`)
 await until(() => has('[data-testid="elsewhere-panel"]'), v => v)
 const foods = JSON.parse(await ev(`JSON.stringify([...document.querySelectorAll('[data-testid="elsewhere-foods"] li')].map(li => li.textContent.trim()))`))
 check('B30. opened, it says it is an estimate and lists the foods it was costed from', (await text('[data-testid="elsewhere-note"]')) === 'An estimate from what you told the coach, with ordinary portions.' && foods.length === 4 && foods.some(f => /chicken/.test(f)) && foods.some(f => /rice/.test(f)), foods)
