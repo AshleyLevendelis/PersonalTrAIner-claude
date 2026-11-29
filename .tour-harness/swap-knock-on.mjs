@@ -110,7 +110,7 @@ for (const date of (days ?? []).slice(1)) {
       await openDay(date)
       const before = await ev(MEALS)
       if (!before[slot]) continue
-      const opened = await ev(`(() => { const r = document.querySelector('[data-meal-name="${slot}"]')?.closest('[data-meal-row]'); const head = r?.querySelector('button'); if (!head) return false; head.click(); return true })()`)
+      const opened = await ev(`(() => { const r = document.querySelector('[data-meal-name="${slot}"]')?.closest('[data-meal-row]'); const head = r?.querySelector('button:not([data-meal-tick])'); if (!head) return false; head.click(); return true })()`)
       await wait(350)
       const swapBtn = await ev(`(() => { const r = document.querySelector('[data-meal-name="${slot}"]').closest('[data-meal-row]'); const b = [...r.querySelectorAll('button')].find(x => /^Swap/.test(x.textContent.trim())); if (!b) return false; b.click(); return true })()`)
       if (!opened || !swapBtn) break
@@ -180,7 +180,7 @@ for (let d = 1; d < days3.length - 1 && !cross; d++) {
   for (let opt = 0; opt < 3 && !cross; opt++) {
     await openDay(next); const nextBefore = await ev(MEALS)
     await openDay(date)
-    const opened = await ev(`(() => { const r = document.querySelector('[data-meal-name="dinner"]')?.closest('[data-meal-row]'); const head = r?.querySelector('button'); if (!head) return false; head.click(); return true })()`)
+    const opened = await ev(`(() => { const r = document.querySelector('[data-meal-name="dinner"]')?.closest('[data-meal-row]'); const head = r?.querySelector('button:not([data-meal-tick])'); if (!head) return false; head.click(); return true })()`)
     await wait(350)
     const swapBtn = opened && await ev(`(() => { const r = document.querySelector('[data-meal-name="dinner"]').closest('[data-meal-row]'); const b = [...r.querySelectorAll('button')].find(x => /^Swap/.test(x.textContent.trim())); if (!b) return false; b.click(); return true })()`)
     if (!swapBtn) break
@@ -212,7 +212,7 @@ if (days5.length >= 3) {
   const [d5, n5] = [days5[1], days5[2]]
   await openDay(n5); const nextWas = await ev(MEALS)
   await openDay(d5); const dayWas = await ev(MEALS)
-  await ev(`(() => { const r = document.querySelector('[data-meal-name="dinner"]')?.closest('[data-meal-row]'); r?.querySelector('button')?.click() })()`); await wait(350)
+  await ev(`(() => { const r = document.querySelector('[data-meal-name="dinner"]')?.closest('[data-meal-row]'); r?.querySelector('button:not([data-meal-tick])')?.click() })()`); await wait(350)
   await ev(`(() => { const r = document.querySelector('[data-meal-name="dinner"]')?.closest('[data-meal-row]'); [...(r?.querySelectorAll('button') ?? [])].find(x => /^Swap/.test(x.textContent.trim()))?.click() })()`); await wait(300)
   const picked = await ev(`(() => { const r = document.querySelector('[data-meal-name="dinner"]').closest('[data-meal-row]'); const b = [...r.querySelectorAll('button')].filter(x => x.querySelector('p.line-clamp-2') && !x.disabled)[0]; if (!b) return null; const t = b.querySelector('p').textContent.trim(); b.click(); return t })()`)
   await wait(1400)
@@ -240,7 +240,7 @@ const failDate = (await ev(`[...document.querySelectorAll('[data-meal-day]')].ma
 let failed = null
 if (failDate) {
   await openDay(failDate); const was = await ev(MEALS)
-  await ev(`(() => { const r = document.querySelector('[data-meal-name="dinner"]')?.closest('[data-meal-row]'); r?.querySelector('button')?.click() })()`); await wait(350)
+  await ev(`(() => { const r = document.querySelector('[data-meal-name="dinner"]')?.closest('[data-meal-row]'); r?.querySelector('button:not([data-meal-tick])')?.click() })()`); await wait(350)
   await ev(`(() => { const r = document.querySelector('[data-meal-name="dinner"]')?.closest('[data-meal-row]'); [...(r?.querySelectorAll('button') ?? [])].find(x => /^Swap/.test(x.textContent.trim()))?.click() })()`); await wait(300)
   const picked = await ev(`(() => { const r = document.querySelector('[data-meal-name="dinner"]').closest('[data-meal-row]'); const b = [...r.querySelectorAll('button')].filter(x => x.querySelector('p.line-clamp-2') && !x.disabled)[0]; if (!b) return null; const t = b.querySelector('p').textContent.trim(); b.click(); return t })()`)
   await wait(1400)
@@ -262,7 +262,7 @@ const todayWas = await ev(MEALS)
 let six = null
 for (const slot of ['breakfast', 'lunch', 'dinner', 'snack']) {
   if (!todayWas?.[slot]) continue
-  await ev(`(() => { const r = document.querySelector('[data-meal-name="${slot}"]')?.closest('[data-meal-row]'); r?.querySelector('button')?.click() })()`); await wait(350)
+  await ev(`(() => { const r = document.querySelector('[data-meal-name="${slot}"]')?.closest('[data-meal-row]'); r?.querySelector('button:not([data-meal-tick])')?.click() })()`); await wait(350)
   await ev(`(() => { const r = document.querySelector('[data-meal-name="${slot}"]')?.closest('[data-meal-row]'); [...(r?.querySelectorAll('button') ?? [])].find(x => /^Swap/.test(x.textContent.trim()))?.click() })()`); await wait(300)
   const picked = await ev(`(() => { const r = document.querySelector('[data-meal-name="${slot}"]')?.closest('[data-meal-row]'); const b = r && [...r.querySelectorAll('button')].filter(x => x.querySelector('p.line-clamp-2') && !x.disabled)[0]; if (!b) return null; const t = b.querySelector('p').textContent.trim(); b.click(); return t })()`)
   await wait(1500)
@@ -286,7 +286,7 @@ await shoot('swap-knock-on-today-undo')
 await send('Page.navigate', { url: `http://127.0.0.1:${port}/?tour=off&daymove=1&regen=1&deep=1&n=7#/tab/nutrition` })
 for (let i = 0; i < 60; i++) { if (await ev(`!!document.querySelector('[data-meal-name]')`)) break; await wait(200) }
 await wait(1200)
-const openSheet7 = async slot => { await ev(`(() => { const r = document.querySelector('[data-meal-name="${slot}"]')?.closest('[data-meal-row]'); r?.querySelector('button')?.click() })()`); await wait(500) }
+const openSheet7 = async slot => { await ev(`(() => { const r = document.querySelector('[data-meal-name="${slot}"]')?.closest('[data-meal-row]'); r?.querySelector('button:not([data-meal-tick])')?.click() })()`); await wait(500) }
 await openSheet7('breakfast')
 const regenBefore = await ev(`!!document.querySelector('[data-meal-sheet-root] [data-meal-regenerate]')`)
 await ev(`document.querySelector('[data-meal-sheet-root] [data-meal-log]')?.click()`); await wait(1500)

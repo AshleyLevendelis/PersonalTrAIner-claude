@@ -25,7 +25,7 @@ const picks = () => ev(`(window.__mealPicks ? window.__mealPicks() : []).map(r =
 const options = () => ev(`(window.__mealOptions ? window.__mealOptions() : []).map(r => r.slot + '|' + r.name)`)
 const tagsOf = name => ev(`(window.__fakeDb?.meal_plan_slots ?? []).filter(r => r.name === ${JSON.stringify(name)}).map(r => r.tags ?? [])[0] ?? null`)
 const openSheet = async slot => {
-  await ev(`(() => { const r = document.querySelector('[data-meal-name="${slot}"]')?.closest('[data-meal-row]'); r?.querySelector('button')?.click() })()`)
+  await ev(`(() => { const r = document.querySelector('[data-meal-name="${slot}"]')?.closest('[data-meal-row]'); r?.querySelector('button:not([data-meal-tick])')?.click() })()`)
   await until(() => ev(`!!document.querySelector('[data-meal-sheet-root]')`), v => v === true, 20)
   await wait(300)
 }
