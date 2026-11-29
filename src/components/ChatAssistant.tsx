@@ -395,8 +395,6 @@ interface ChatAssistantProps {
   mealsElsewhere?: MealsElsewhereController
   /** Nutrition's freestyle-day controller (useMealDays' `freestyle`). */
   freestyle?: FreestyleController
-  /** Saves cardio days a week and runs Profile's own rebuild; true only when both landed (App passes it, 5db1a8a7). */
-  onCardioDaysChange?: (n: 0 | 1 | 2 | 3) => Promise<boolean>
   /** Profile's macro-split save (handleMacroSplitChange), true when it landed. */
   onMacroSplitChange?: (patch: Partial<UserProfile>) => Promise<boolean>
   /** Today's chosen dish per meal, the object Nutrition draws (the meal-markers context block). */

@@ -812,7 +812,7 @@ const routeRec = (): RouteRec => { const w = window as unknown as { __routes?: R
 let elsewhereLive: unknown = null
 const routesElsewhere = makeMealsElsewhereController({
   read: () => elsewhereLive,
-  save: async next => { elsewhereLive = next; routeRec().elsewhere = next; return true },
+  save: async next => { elsewhereLive = next; routeRec().elsewhere = next; return 'saved' as const },
 })
 // ?reschedule=1 — HER TRAINING DAYS CHANGED FROM WEEK 2 (27 Oct 2026, verify:workout-scenarios-chat). Every session
 // from week 2 on sits one weekday later than in week 1, the shape a "Monday, Wednesday, Friday instead" rebuild

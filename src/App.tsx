@@ -3286,25 +3286,6 @@ function App() {
     }, revert)
   }
 
-  /**
-   * CARDIO DAYS FROM THE COACH'S CARD (Builder E's route; his tap on Apply is the yes): saved, then the SAME rebuild
-   * Profile's offer runs (rebuildPlanFrom), true only when both landed. One path for the screen and the chat.
-   */
-  const handleCardioDaysChange = async (n: 0 | 1 | 2 | 3): Promise<boolean> => {
-    if (!profile?.id) return false
-    try {
-      await updateProfileField(profile.id, { cardio_days_per_week: n })
-    } catch (err) {
-      console.error('Cardio days save failed:', err)
-      return false
-    }
-    const next = { ...profile, cardio_days_per_week: n }
-    setProfile(prev => (prev ? { ...prev, cardio_days_per_week: n } : prev))
-    const failed = await rebuildPlanFrom(next)
-    if (failed) { setWriteError(failed); return false }
-    return true
-  }
-
   /** Re-derives targets after a new weigh-in lands (Part 5's capture calls this). */
   const handleWeightLogged = async (profileCorrection?: { kg: number; previousKg: number | null }): Promise<{ correctedStartKg?: number } | undefined> => {
     if (!profile?.id) return
@@ -3866,7 +3847,6 @@ function App() {
               mealPlan={mealPlan}
               mealsElsewhere={mealsElsewhereController}
               freestyle={mealDays.freestyle}
-              onCardioDaysChange={handleCardioDaysChange}
               onMacroSplitChange={handleMacroSplitChange}
               chosenMeals={chosenMeals}
               exerciseExclusions={effectiveExclusions}
