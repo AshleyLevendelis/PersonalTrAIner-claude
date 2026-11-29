@@ -40,7 +40,8 @@ import { computeBMR, staticTDEEFor, resolveBodyMetrics, nutritionReferenceWeight
 import { getAppNow, getSessionDateContext, getLocalDateString } from '@/lib/dev-clock'
 import { groupMessages, bubblePositions, bubbleRadius, groupTimestamp, timeLabel } from '@/lib/chat-groups'
 import { supabase } from '@/lib/supabase'
-import { deletedSessionLine, workingSetCount } from '@/lib/session-delete-words'
+import { isTestingWeekDate } from '@/lib/calibration-anchor'
+import { deleteSessionQuestion, deletedSessionLine, workingSetCount } from '@/lib/session-delete-words'
 import { sessionTitle } from '@/lib/exercise-history'
 import { getRecentLogsWithWarmups, formatLogsForAI, cardioHistoryForCoach, markSessionCompleted } from '@/lib/daily-tracking'
 import { saveChatCache, loadChatCache, clearChatCache } from '@/lib/chat-cache'
@@ -5492,6 +5493,11 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     let hasCardio = false
     try { hasCardio = (await getCardioLogsForDateMerged(profile.id, date)).length > 0 } catch { /* the question just leaves the cardio line out */ }
     const title = sessionTitle({ date })
+    // A testing-week session set the weights for the weeks after it, and they stay (Builder A's trace, 29 Nov 2026):
+    // said before the tap. The sentences after the question are the screen's own (deleteSessionQuestion), never a copy.
+    const testingWeek = isTestingWeekDate(mesocycle, planCreatedAt ?? profile.created_at, date)
+    const sameAsTheScreen = deleteSessionQuestion(title, working, hasCardio, testingWeek)
+    const afterTheQuestion = sameAsTheScreen.slice(sameAsTheScreen.indexOf('?') + 1)
     return {
       ok: true,
       scopeKey: `${profile.id}:propose_session_delete:${session.id}`,
@@ -5500,7 +5506,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       diff: {
         // HIS ONE GRAMMAR (15 Sep 2026, ask()): "Want me to delete Wednesday 16 Sep's session, 20 sets?", with the screen's
         // own cardio line when the day has some (session-delete-words.ts says the same on Session history).
-        lead: `${ask(`delete ${title}'s session, ${working} set${working === 1 ? '' : 's'}`)}${hasCardio ? ' Its cardio stays.' : ''}`,
+        lead: `${ask(`delete ${title}'s session, ${working} set${working === 1 ? '' : 's'}`)}${afterTheQuestion}`,
         rows: [{ field: title, before: `${working} set${working === 1 ? '' : 's'} logged`, after: 'Deleted' }],
         implications: [{ severity: 'info', text: 'Your plan stays as it is. You can undo it.' }],
         reversible: true,
@@ -9703,14 +9709,17 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       const payload = row.payload as unknown as SessionDeletePayload
       const { deleteLoggedSession } = await import('@/lib/session-delete')
       const r = await deleteLoggedSession(profile.id, payload.sessionId).catch(() => ({ ok: false as const, reason: "Couldn't reach the server. Nothing was deleted." }))
+      // A DELETE THAT FAILED PART-WAY keeps what it took (Builder A, `partial`), so the card keeps an Undo that finishes
+      // putting it back, the screen's own rule.
+      const partial = !r.ok && 'partial' in r ? r.partial : undefined
       receipt = r.ok
         ? { landed: [deletedSessionLine(payload.title)], failed: [], deletedSession: r.deleted }
-        : { landed: [], failed: [{ op: 'propose_session_delete', error: r.reason }] }
+        : { landed: [], failed: [{ op: 'propose_session_delete', error: r.reason }], ...(partial ? { deletedSession: partial } : {}) }
       title = r.ok ? RECEIPTS['propose_session_delete'].done : RECEIPTS['propose_session_delete'].failed
       // The count of what WAS deleted (the lead's review of round 6, MUST 3), never the card's.
       rows = r.ok ? [{ label: `${payload.title}'s session`, detail: `${r.deleted.working} set${r.deleted.working === 1 ? '' : 's'}` }] : []
-      undoToken = r.ok ? row.id : undefined
-      if (r.ok) onLogsUpdated?.()
+      undoToken = r.ok || partial ? row.id : undefined
+      if (r.ok || partial) onLogsUpdated?.()
     } else if (row.kind === 'propose_cardio_remove') {
       // THE ROW'S OWN REMOVE (CardioSetRow): one road for the screen and the coach.
       const payload = row.payload as unknown as CardioRemovePayload

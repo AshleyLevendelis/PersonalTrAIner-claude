@@ -100,8 +100,8 @@ const say = async text => {
   await wait(300)
   return ev(`(() => { const b = [...document.querySelectorAll('button')].find(x => /send/i.test(x.getAttribute('aria-label') || '')); if (!b || b.disabled) return false; b.click(); return true })()`)
 }
-const loadChat = async () => {
-  await send('Page.navigate', { url: `http://127.0.0.1:${port}/?page=chat&day=done&earlier=60&n=${++loads}` })
+const loadChat = async (extra = '') => {
+  await send('Page.navigate', { url: `http://127.0.0.1:${port}/?page=chat&day=done&earlier=60${extra}&n=${++loads}` })
   return until(`!!document.querySelector('textarea')`, 15000)
 }
 const offer = () => ev(`(() => { const c = [...document.querySelectorAll('[data-testid="proposal-card"]')].pop(); if (!c) return null;
@@ -186,6 +186,33 @@ const pc1 = await pendingCount()
 check('D1. "maybe I should delete today\'s session?"', await say("Maybe I should delete today's session?"))
 await wait(3500)
 check('D2. no offer is stored for a maybe, and the session stays', (await pendingCount()) === pc1 && (await sessionRows('sess-today')) === 1)
+
+console.log('  E. A testing-week session, and a delete that fails part-way (Builder A, 29 Nov 2026)')
+const WEIGHTS_STAY = 'The weights it set for your next weeks stay as they are.'
+check('E0. a fresh chat whose week 1 was the testing week', !!(await loadChat('&calib=1')))
+check("E1. he asks to delete today's session (week 2)", await say('Delete todays logged weight session'))
+await pendingOffer()
+const e1 = await offer()
+check('E2. a session outside the testing week says nothing about weights', !!e1 && !(e1.text ?? '').includes(WEIGHTS_STAY), e1?.text)
+const e1no = (e1?.btns ?? []).find(b => b === 'Not now' || /^Keep/.test(b))
+if (e1no) await tapExpr(byText(e1no))
+await wait(600)
+check('E3. he asks to delete last Wednesday\'s (week 1)', await say("Delete last Wednesday's workout please"))
+await pendingOffer()
+const e3 = await offer()
+check(`E4. the testing-week session's card says, before the tap: "${WEIGHTS_STAY}"`, (e3?.text ?? '').includes(WEIGHTS_STAY), e3?.text)
+const earlierBefore = await stored('ws-earlier')
+await ev(`window.__failWrite = (t, o) => (t === 'workout_sessions' && o === 'delete') || (t === 'exercise_set_logs' && o === 'insert'); true`)
+const applyE = (e3?.btns ?? []).find(b => b !== 'Not now' && !/^Keep/.test(b))
+check('E5. Apply taps, with the session row refusing to go and the sets unable to go back', !!applyE && await tapExpr(byText(applyE)), e3?.btns)
+await until(`/Only part of it was deleted/.test(document.body.innerText)`, 8000)
+await wait(800)
+await ev('window.__failWrite = undefined; true')
+check('E6. it says it is half done, in the delete\'s own words', /Only part of it was deleted, and it couldn't all be put back\. Tap Undo to put the rest back\./.test(await ev('document.body.innerText')))
+check('E7. ...and the card keeps an Undo', await until(`[...document.querySelectorAll('button')].some(b => (b.textContent || '').trim() === 'Undo')`, 5000))
+check('E8. Undo taps', await tapExpr(byText('Undo')))
+await wait(2000)
+check('E9. ...and Undo finishes the put-back: every row as it was', (await stored('ws-earlier')) === earlierBefore, { before: earlierBefore.slice(0, 160), after: (await stored('ws-earlier')).slice(0, 160) })
 
 check('no uncaught error on any page', pageErrors.length === 0, pageErrors)
 ws.close(); chrome.kill(); server.close()

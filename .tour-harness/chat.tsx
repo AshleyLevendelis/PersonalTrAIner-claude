@@ -172,6 +172,9 @@ const profile: UserProfile = {
 
 setRandomSource(seededRngFromKey('chat-shell'))
 const mesocycle = generateMesocycle(profile)
+// ?calib=1 — WEEK 1 WAS THE TESTING WEEK (29 Nov 2026, verify:chat-session-delete E). INPUT only: which week tested;
+// what the delete card then says is the app's.
+if (new URLSearchParams(location.search).get('calib') === '1') mesocycle[0].isCalibrationWeek = true
 // ?trained=1 — A CHAT CLEARED AFTER TRAINING (QA round 3, 8 Nov 2026): with ?seed=opener&rows=0 the chat has no rows,
 // as after Clear chat, and this adds the one thing a cleared chat still has: a session trained last week.
 const TRAINED_BEFORE = new URLSearchParams(location.search).get('trained') === '1'
