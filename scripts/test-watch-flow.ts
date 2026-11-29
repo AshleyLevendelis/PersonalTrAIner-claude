@@ -245,6 +245,13 @@ public final class FlowCheck {
         out("ui.carry", LiftFlow.CARRY_CHANGED_SET_TO_NEXT_SET);
         out("ui.hold", LiftFlow.HOLD_TO_END_MS);
         out("ui.steps", LiftFlow.stepsLine(1234) + "/" + LiftFlow.stepsLine(1) + "/" + LiftFlow.stepsLine(0) + "/" + LiftFlow.stepsLine(-1));
+        out("feel.shown", LiftFlow.kgShown(0, true) + "/" + LiftFlow.kgShown(12, true) + "/" + LiftFlow.kgShown(0, false) + "/" + LiftFlow.kgShown(47.5, false));
+        out("feel.send", LiftFlow.sendsKg(true, true, false, 0, 0) + "/" + LiftFlow.sendsKg(true, true, true, 0, 0) + "/" + LiftFlow.sendsKg(true, true, false, 12, 0) + "/" + LiftFlow.sendsKg(true, false, false, 100, 100) + "/" + LiftFlow.sendsKg(true, false, false, 90, 100) + "/" + LiftFlow.sendsKg(false, false, true, 0, -1) + "/" + LiftFlow.sendsKg(true, true, false, 12, 12));
+        StringBuilder bk = new StringBuilder();
+        for (String sc : new String[] { "HOME", "NEXT", "LOG", "EDIT", "REST", "SUMMARY", "LIST", "CARDIO_START", "CARDIO", "PAUSED", "CARDIO_DONE", "EFFORT", "SENT" })
+            bk.append(sc).append('>').append(LiftFlow.backTarget(sc, true, false, false)).append(';');
+        out("back.lifting", bk.toString());
+        out("back.cases", LiftFlow.backTarget("CARDIO_START", false, false, false) + "/" + LiftFlow.backTarget("LIST", true, true, true) + "/" + LiftFlow.backTarget("LOG", true, false, true));
         out("ui.joined", LiftFlow.joined("0.4 km", "512 steps") + "/" + LiftFlow.joined("84 kcal", "") + "/" + LiftFlow.joined("", "5 steps"));
     }
 }
@@ -361,6 +368,35 @@ check('each set opens on the plan\'s numbers until he decides otherwise (one nam
 check('ending cardio takes a 1.5 s hold', is('ui.hold', '1500'))
 check('steps are counted in words, and not shown for an activity that records none', is('ui.steps', '1,234 steps/1 step/0 steps/'), got['ui.steps'])
 check('distance and steps join with a dot, either alone without one', is('ui.joined', '0.4 km · 512 steps/84 kcal/5 steps'), got['ui.joined'])
+
+
+// 10. "CHOOSE BY FEEL" ON KIT THAT TAKES A WEIGHT (his watch report, 29 Nov 2026: a Dumbbell Woodchop had no way to set one)
+check('a "by feel" weight shows "—" until he sets one, then the number; a planned weight is unchanged', is('feel.shown', '—/12/0/47.5'), got['feel.shown'])
+check('...and its weight is sent only once he has set one (never the empty 0, even on a set back on the plan; the phone saves its own figure when it already holds his last weight)', is('feel.send', 'false/false/true/false/true/false/false'), got['feel.send'])
+{
+  const W = (f: string) => readFileSync(`android/wear/src/main/java/uk/co/personaltrainerapp/wear/${f}`, 'utf8')
+  const store = W('TodayStore.java'), act = W('MainActivity.java')
+  check('the watch reads "weighable" as a weight starting empty, never on a lift that has a number', /if \(x\.kg < 0 && e\.optBoolean\("weighable", false\)\) \{ x\.byFeel = true;[^}]*x\.kg = 0; \}/.test(store))
+  check('...and a set sends the weight through sendsKg, with the lift\'s by-feel flag', /boolean sendKg = LiftFlow\.sendsKg\(x\.kg >= 0, x\.byFeel, x\.planOnly, kg, TodayStore\.plannedKg\(x\)\)/.test(act))
+  check('...the set screen and the − / + screen draw it with kgShown', /load\[0\] = LiftFlow\.kgShown\(kg, x\.byFeel\)/.test(act) && /LiftFlow\.kgShown\(ekg, editing\.byFeel\)/.test(act))
+  const { watchTodayPayload } = await import('../src/lib/watch-session')
+  const row = (name: string, load: string | null) => ({ id: name, name, sets: 3, reps: '8', suggestedLoad: load, restSeconds: 60, done: 0 })
+  const sent = JSON.parse(watchTodayPayload({ date: '2026-11-29', title: 'T', estimatedMax: null, rows: [row('Dumbbell Woodchop', 'Choose by feel'), row('Push-Up', 'BW'), row('Cable Woodchops', null), row('Goblet Squat', '~16kg')] }) ?? '{}')
+  const w = (sent.exercises ?? []).map((e: { name: string; weighable?: boolean; kg: number | null }) => `${e.name}:${e.weighable === true}:${e.kg}`).join('/')
+  check('the phone marks a "by feel" lift on weighted kit as weighable; bodyweight and a planned weight are not', w === 'Dumbbell Woodchop:true:null/Push-Up:false:null/Cable Woodchops:true:null/Goblet Squat:false:16', w)
+}
+
+// 11. BACK STEPS BACK A SCREEN (his watch report, 29 Nov 2026: Back did not go to the screen before)
+check('every screen\'s Back: Home exits, the rest step back, an ended cardio stays, nothing ends a workout', is('back.lifting', 'HOME>exit;NEXT>HOME;LOG>NEXT;EDIT>LOG;REST>HOME;SUMMARY>HOME;LIST>LIFT;CARDIO_START>HOME;CARDIO>HOME;PAUSED>HOME;CARDIO_DONE>stay;EFFORT>CARDIO_DONE;SENT>HOME;'), got['back.lifting'])
+check('...the cardio start is the home with no lifting; the list goes back to a running rest; a set already logged goes Home', is('back.cases', 'exit/REST/HOME'), got['back.cases'])
+{
+  const act = readFileSync('android/wear/src/main/java/uk/co/personaltrainerapp/wear/MainActivity.java', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
+  check('Back goes through the dispatcher (Android 16 never calls onBackPressed), registered at start', /getOnBackPressedDispatcher\(\)\.addCallback\(this, back\)/.test(act) && /handleOnBackPressed\(\) \{ stepBack\(\); \}/.test(act))
+  check('...no onBackPressed override is left to look as if it works', !/public void onBackPressed\(\)/.test(act))
+  check('...and the callback is off only where Back exits, set on every screen', /screen = next;\s*back\.setEnabled\(!"exit"\.equals\(backTargetHere\(\)\)\);/.test(act))
+  const step = act.slice(act.indexOf('private void stepBack()'), act.indexOf('private boolean hasLifting()'))
+  check('...and no Back ends or discards a workout', step.length > 50 && !/endCardio|discard|WorkoutService\.end|rest\(this, 0/.test(step), step.slice(0, 80))
+}
 
 console.log(`\n${ran} checks ran`)
 if (failures > 0) { console.error(`${failures} failure(s)`); process.exit(1) }

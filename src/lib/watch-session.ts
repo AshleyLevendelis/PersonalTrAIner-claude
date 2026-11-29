@@ -13,6 +13,21 @@
 import { splitLoadDisplay } from './load-prescription'
 import type { WatchCardio } from './planned-rounds'
 import { tracksSteps } from './cardio-kinds'
+import { getExerciseEntry } from './exercise-db'
+
+/**
+ * WHETHER A LIFT'S KIT TAKES A WEIGHT (his watch report, 29 Nov 2026: a Dumbbell Woodchop "by feel" had no way to set
+ * one). A bar, a dumbbell, a kettlebell, a cable or a machine stack, a loaded backpack; never bodyweight, a band, a
+ * cardio machine, a box or an assisted pull-up (whose number is help, not load).
+ */
+const CARDIO_MACHINES = /treadmill|bike|rowing|elliptical|assisted/i
+export function kitTakesWeight(equipment: readonly string[] | undefined): boolean {
+  return (equipment ?? []).some(e => {
+    const k = e.toLowerCase()
+    if (CARDIO_MACHINES.test(k)) return false
+    return /barbell|dumbbell|kettlebell|smith|trap bar|ez bar|t-bar|weighted backpack|farmer|medicine ball|machine/.test(k)
+  })
+}
 
 export interface WatchRow {
   id: string
@@ -61,6 +76,8 @@ const watchExercise = (r: WatchRow, done: number) => ({
   // His ruling 27 Nov 2026, "Adjust reps and weight": the watch steps the weight from here, a notch at a time.
   kg: watchKg(r),
   step: r.stepKg ?? 2.5,
+  // No number in the plan ("Choose by feel") on kit that takes one: the watch still lets him set the weight.
+  ...(watchKg(r) == null && kitTakesWeight(getExerciseEntry(r.name)?.equipment) ? { weighable: true } : {}),
 })
 
 /**

@@ -35,6 +35,13 @@ final class TodayStore {
         double nextKg = Double.NaN; // ...and the weight; NaN: the plan's
         /** The set before was changed on the watch and the carry setting is off: this set opens on the plan's numbers. */
         boolean planOnly;
+        /**
+         * "Choose by feel" on a lift whose kit takes a weight (his watch report, 29 Nov 2026: a Dumbbell Woodchop had no
+         * way to set one). The weight starts empty ("—", kg 0) or at the phone's next set; − / + and the bezel set it,
+         * and it is sent only once he has set one. `feel` is the plan's own words for the announcement.
+         */
+        boolean byFeel;
+        String feel = "";
     }
 
     /** The day's planned cardio session, run on the wrist (IntervalFlow) and logged under `activity`, the plan's name. */
@@ -161,6 +168,7 @@ final class TodayStore {
                 x.phoneDone = Math.max(0, e.optInt("done", 0));
                 x.kg = e.has("kg") && !e.isNull("kg") ? e.optDouble("kg", -1) : -1;
                 x.step = e.optDouble("step", 2.5);
+                if (x.kg < 0 && e.optBoolean("weighable", false)) { x.byFeel = true; x.feel = x.load; x.load = ""; x.kg = 0; }
                 x.planOnly = prefs(c).getBoolean(planKey(x.id), false);
                 if (x.id.equals(s.nowId)) {
                     x.nextReps = now.optInt("reps", -1);
