@@ -41,6 +41,8 @@ export const MEALS_ELSEWHERE_REFUSALS = {
     : `${SLOT_WORD[slot]} is already yours to cook every day.`,
   stale: 'That changed on your Profile in the meantime, so nothing was saved. Ask again and I will work it out from what is there now.',
   notSaved: "That didn't save. Check your connection and try again.",
+  // The setting's database step is not applied yet: nothing is wrong with his connection, so it must not say so.
+  notLive: "Meals cooked for you isn't switched on for the app yet, so nothing was saved.",
   undoStale: "That changed again since, so I've left it as it is now.",
 }
 
@@ -116,7 +118,7 @@ const same = (a: MealsElsewhere, b: MealsElsewhere) => JSON.stringify(readMealsE
 /** One object for Profile and the coach. `read` gives the live stored answer; `save` writes it and says if it landed. */
 export function makeMealsElsewhereController(live: {
   read: () => unknown
-  save: (next: MealsElsewhere) => Promise<boolean>
+  save: (next: MealsElsewhere) => Promise<'saved' | 'not-yet' | 'failed'>
 }): MealsElsewhereController {
   return {
     plan: req => planMealsElsewhere(live.read(), req),
@@ -124,13 +126,15 @@ export function makeMealsElsewhereController(live: {
       const now = planMealsElsewhere(live.read(), req)
       if (!now.ok) return { ok: false, message: now.reason }
       if (!shown.ok || !same(now.next, shown.next)) return { ok: false, message: MEALS_ELSEWHERE_REFUSALS.stale }
-      if (!(await live.save(now.next))) return { ok: false, message: MEALS_ELSEWHERE_REFUSALS.notSaved }
+      const r = await live.save(now.next)
+      if (r !== 'saved') return { ok: false, message: r === 'not-yet' ? MEALS_ELSEWHERE_REFUSALS.notLive : MEALS_ELSEWHERE_REFUSALS.notSaved }
       return { ok: true, message: now.note, receipt: { slot: now.slot, before: now.before, after: now.next } }
     },
     undo: async receipt => {
       if (!same(readMealsElsewhere(live.read()), receipt.after)) return { ok: false, message: MEALS_ELSEWHERE_REFUSALS.undoStale }
-      const ok = await live.save(receipt.before)
-      return { ok, message: ok ? `Put back: ${SLOT_WORD[receipt.slot].toLowerCase()} ${daysWords(receipt.before[receipt.slot]) || 'yours to cook every day'}.` : MEALS_ELSEWHERE_REFUSALS.notSaved }
+      const r = await live.save(receipt.before)
+      const ok = r === 'saved'
+      return { ok, message: ok ? `Put back: ${SLOT_WORD[receipt.slot].toLowerCase()} ${daysWords(receipt.before[receipt.slot]) || 'yours to cook every day'}.` : r === 'not-yet' ? MEALS_ELSEWHERE_REFUSALS.notLive : MEALS_ELSEWHERE_REFUSALS.notSaved }
     },
   }
 }

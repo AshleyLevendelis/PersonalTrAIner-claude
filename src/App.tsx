@@ -3249,10 +3249,11 @@ function App() {
   const mealsElsewhereController = useMemo(() => makeMealsElsewhereController({
     read: () => mealsElsewhereLive.current,
     save: async next => {
-      if (!profile?.id) return false
-      const result = await saveMealsElsewhere(profile.id, next).catch(() => 'not-yet' as const)
+      if (!profile?.id) return 'failed'
+      // A thrown save is a failure, said as one; 'not-yet' is only the database without the column (E's find, 29 Nov).
+      const result = await saveMealsElsewhere(profile.id, next).catch(() => 'failed' as const)
       if (result === 'saved') handleProfilePatched({ meals_elsewhere: next })
-      return result === 'saved'
+      return result
     },
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [profile?.id])

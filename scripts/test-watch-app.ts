@@ -116,7 +116,7 @@ async function main() {
     /JSONObject now = o == sent \? o\.optJSONObject\("now"\) : null;/.test(todayStoreSrc) && /x\.nextReps = now\.optInt\("reps", -1\)/.test(todayStoreSrc)
     && /static int reps\(Context c, Exercise x\) \{ return prefs\(c\)\.getInt\("reps:" \+ today\(\) \+ ":" \+ x\.id, plannedReps\(x\)\); \}/.test(todayStoreSrc)
     && /return v == null \? plannedKg\(x\) : Double\.parseDouble\(v\);/.test(todayStoreSrc))
-  check('...and the lift screen is redrawn when one arrives', /else if \(a\.screen == Screen\.LIFT\) a\.showLift\(\);/.test(strip(read('android/wear/src/main/java/uk/co/personaltrainerapp/wear/MainActivity.java'))))
+  check('...and the lift screen is redrawn when one arrives', /else if \(a\.screen == Screen\.NEXT \|\| a\.screen == Screen\.LOG\) a\.showLift\(\);/.test(strip(read('android/wear/src/main/java/uk/co/personaltrainerapp/wear/MainActivity.java'))))
   check('the watch reads today\'s session out of the week ahead when today\'s own is not the one sent', /JSONObject sent = new JSONObject\(raw\);\s*JSONObject o = dayFor\(sent, today\(\)\)/.test(todayStoreSrc) && /if \(date\.equals\(sent\.optString\("date"\)\)\) return sent;/.test(todayStoreSrc) && /sent\.optJSONArray\("days"\)/.test(todayStoreSrc))
   // A PLANNED CARDIO SESSION (27 Nov 2026): sent with today and with the days ahead, under the plan's own name.
   const { watchCardioOf } = await import('../src/lib/planned-rounds')
@@ -404,33 +404,34 @@ async function main() {
   const mainSrc = strip(read(`${W}MainActivity.java`))
   // ONLY WHERE HE CHANGED THEM: unchanged, the phone saves its own number, the right one even for a session that came
   // days ago with the week ahead.
-  check('a watch set carries his reps and his weight ("kg") only where he changed them from the phone\'s next set', /if \(reps != TodayStore\.plannedReps\(x\)\) e\.put\("reps", reps\)/.test(mainSrc) && /if \(x\.kg >= 0 && kg != TodayStore\.plannedKg\(x\)\) e\.put\("kg", kg\)/.test(mainSrc) && !/put\("weight/.test(mainSrc))
+  check('a watch set carries his reps and weight only where he changed them, or where this set went back to the plan after a changed one', /boolean sendReps = x\.planOnly \|\| reps != TodayStore\.plannedReps\(x\);/.test(mainSrc) && /boolean sendKg = x\.kg >= 0 && \(x\.planOnly \|\| kg != TodayStore\.plannedKg\(x\)\);/.test(mainSrc) && /if \(sendReps\) e\.put\("reps", reps\);\s*if \(sendKg\) e\.put\("kg", kg\);/.test(mainSrc) && !/put\("weight/.test(mainSrc))
+  check('...read before the set is recorded, which moves what "the plan" means', mainSrc.indexOf('boolean sendReps') > 0 && mainSrc.indexOf('boolean sendReps') < mainSrc.indexOf('TodayStore.recordSet(this'))
   check('steps and distance only on foot (walk, run, or a planned session the phone calls on foot), as the phone records them', /onFoot = "cardio"\.equals\(kind\) && isOnFoot\(activity, onFootPlanned\);/.test(service)
     && /if \(plannedOnFoot\) return true;/.test(service) && /a\.matches\("\.\*\\\\b\(walk\|run\|jog\|hik\)\.\*"\)/.test(service))
   const main = strip(read(`${W}MainActivity.java`))
   // HIS FLOW, 27 Nov 2026 ("One tap, with options"): the words and the order come from LiftFlow, which
   // test:watch-flow RUNS; these hold that the screens draw what it decides rather than words of their own.
-  check('the lift screen draws LiftFlow\'s kicker, the exercise, his reps and weight as numbers to tap, and the set', /kicker\(LiftFlow\.liftKicker\(setNumber\)/.test(main) && /setLine\(x, /.test(main) && /String count = LiftFlow\.countText\(reps, x\.reps\);/.test(main) && /tapNumber\(r, count, null, reps != TodayStore\.plannedReps\(x\) \? WatchStyle\.VIOLET : FG, sp, v -> showEdit\(x, false\)\)/.test(main) && /tapNumber\(r, load\[0\], load\[1\], kg != TodayStore\.plannedKg\(x\) \? WatchStyle\.VIOLET : MINT, sp, v -> showEdit\(x, true\)\)/.test(main) && /int sp = LiftFlow\.setLineSp\(/.test(main) && /t\.setSingleLine\(true\);/.test(main.slice(main.indexOf('private void tapNumber('), main.indexOf('private void edge('))) && /"Set " \+ setNumber \+ " of " \+ x\.sets/.test(main))
-  check('Log set is ONE tap: it ticks the set and starts the rest', /edge\(LiftFlow\.logLabel\(x\), R\.drawable\.ic_check, v -> setDone\(s, x\)\)/.test(main) && /startRest\(x\.restSeconds \* 1000L, x\.restSeconds \* 1000L, after\)/.test(main))
-  check('the rest\'s button is LiftFlow\'s "Next set" / "Next exercise", and ends the rest in the service', /edge\(LiftFlow\.restButton\(same\), 0, v -> endRest\(\)\)/.test(main) && /private void endRest\(\) \{\s*WorkoutService\.rest\(this, 0, 0, null, null\);/.test(main) && /nextLine = text\(LiftFlow\.restLine\(x, setNumber, same\)/.test(main))
-  // BIG ENOUGH FOR SHAKY, SWEATY HANDS (28 Nov 2026, his words): every session screen's one action is the edge
-  // button across the bottom of the face, and nothing he taps mid-session is under 48dp.
-  const fnBody = (name: string) => new RegExp(`private void ${name}\\([^)]*\\) \\{[\\s\\S]*?\\n    \\}`).exec(main)?.[0] ?? ''
-  const edgeDp = Number(/static final int EDGE_DP = (\d+);/.exec(main)?.[1] ?? 0)
-  check('the edge button is the whole bottom of the face, at least 56dp tall, and never scrolls away', edgeDp >= 56 && /root\.addView\(edgeBtn, new FrameLayout\.LayoutParams\(FrameLayout\.LayoutParams\.MATCH_PARENT, dp\(EDGE_DP\), Gravity\.BOTTOM\)\)/.test(main), edgeDp)
-  check('each session screen\'s action is on it: Log set, Next set, Done, End workout', ['showLift', 'showRest', 'showEdit', 'showSessionDone'].every(f => /\bedge\(/.test(fnBody(f))) && !['showLift', 'showRest', 'showEdit', 'showSessionDone'].some(f => /\bbutton\(/.test(fnBody(f))))
-  check('...and it goes when a screen without one is drawn', (main.match(/column\.removeAllViews\(\);\s*hideEdge\(\);/g) ?? []).length === (main.match(/column\.removeAllViews\(\);/g) ?? []).length)
-  const minH = (name: string) => Number(new RegExp(`setMinHeight\\(dp\\((\\d+)\\)\\)`).exec(fnBody(name))?.[1] ?? 0)
-  const roundDp = Number(/new LinearLayout\.LayoutParams\(dp\((\d+)\), dp\(\1\)\)\);/.exec(fnBody('round'))?.[1] ?? 0)
-  check('the numbers to tap, the ±15s, the quiet actions are 48dp tall at least, the − / + 56dp', minH('tapNumber') >= 48 && minH('small') >= 48 && /setMinHeight\(dp\((4[89]|[5-9]\d)\)\)/.test(/private TextView quiet\([\s\S]*?\n    \}/.exec(main)?.[0] ?? '') && roundDp >= 56, { tap: minH('tapNumber'), small: minH('small'), round: roundDp })
+  const fnBody = (name: string) => new RegExp(`private [\\w.<>\\[\\]]+ ${name}\\([^)]*\\) \\{[\\s\\S]*?\\n    \\}`).exec(main)?.[0] ?? ''
+  const logScreen = fnBody('showLog')
+  check('Log set draws LiftFlow\'s set line, the weight and reps as numbers to tap, the set before, and the name', /LiftFlow\.setOf\(setNumber, x\.sets\)/.test(logScreen) && /weight\.setOnClickListener\(v -> showEdit\(x, true\)\)/.test(logScreen) && /repsTap\(x, reps, 40\)/.test(logScreen) && /r\.setOnClickListener\(v -> showEdit\(x, false\)\)/.test(fnBody('repsTap')) && /LiftFlow\.previousLine\(/.test(logScreen) && /name\.setOnClickListener\(v -> showList\(\)\)/.test(logScreen))
+  check('the next exercise is announced before its first set, from LiftFlow\'s words', /if \(TodayStore\.done\(this, x\) == 0 && !x\.id\.equals\(startedId\)\) showNext\(s, x\); else showLog\(\);/.test(fnBody('showLift')) && /LiftFlow\.exerciseOf\(s\.exercises, x\)/.test(fnBody('showNext')) && /LiftFlow\.setsLine\(x\)/.test(fnBody('showNext')))
+  check('Log set is ONE tap: it ticks the set and starts the rest', /mint\("Log set", 290, 88, 36, true, 0, v -> setDone\(s, x\)\)/.test(main) && /startRest\(x\.restSeconds \* 1000L, x\.restSeconds \* 1000L, after\);\s*showRest\(\);/.test(main))
+  const rest = fnBody('showRest')
+  check('the rest says what is next and ends on the next set: Skip rest, or after the last set Finish workout', /LiftFlow\.restNext\(x, /.test(rest) && /if \(x == null\) mint\("Finish workout"[^;]*endRest\(\)\);\s*else outline\("Skip rest"[^;]*endRest\(\)\);/.test(rest) && /private void endRest\(\) \{\s*WorkoutService\.rest\(this, 0, 0, null, null\);\s*showLift\(\);/.test(main))
+  check('at 0:00 the screen goes on by itself (no "Start set" tap)', /screen == Screen\.REST && resting\(\) && WorkoutService\.LIVE\.restEndsAt <= SystemClock\.elapsedRealtime\(\) && !inAmbient\) \{\s*endRest\(\);/.test(main) && !/"Start set"/.test(main))
+
+  check('one mint button on each screen: Start workout, Start, Log set, Done, Save, Resume', ['showHome', 'showNext', 'showLog', 'showEdit', 'showSummary', 'showPaused', 'showCardioStart', 'showCardioDone'].every(f => (fnBody(f).match(/\bmint\(/g) ?? []).length === 1), ['showHome', 'showNext', 'showLog', 'showEdit', 'showSummary', 'showPaused', 'showCardioStart', 'showCardioDone'].map(f => [f, (fnBody(f).match(/\bmint\(/g) ?? []).length]))
+
+  check('every button is at least 64 units tall, the design\'s tap size', [...main.matchAll(/\b(?:mint|outline)\("[^"]*"[^,]*, (\d+), (\d+),/g)].every(m => Number(m[2]) >= 64) && /new LinearLayout\.LayoutParams\(u\(150\), u\(64\)\)/.test(fnBody('small')) && /new LinearLayout\.LayoutParams\(u\(150\), u\(72\)\)/.test(fnBody('stepButton')))
   // THE GYM-FLOOR REVIEW, 27 Nov 2026: what a lifter needs with chalky hands and a sleeping screen.
-  check('the bezel turns the number being changed (rotary events, on the edit screen only)', /screen == Screen\.EDIT && ev\.getAction\(\) == MotionEvent\.ACTION_SCROLL[\s\S]{0,120}SOURCE_ROTARY_ENCODER[\s\S]{0,160}stepEdit\(delta > 0 \? 1 : -1\)/.test(main))
+  check('the bezel turns the number being changed, one haptic tick a step', /SOURCE_ROTARY_ENCODER[\s\S]{0,300}if \(screen == Screen\.EDIT\) \{ stepEdit\(dir\); content\.performHapticFeedback\(HapticFeedbackConstants\.CLOCK_TICK\);/.test(main))
+  check('...and a held − or + repeats', /main\.postDelayed\(repeat, REPEAT_AFTER_MS\);/.test(fnBody('stepButton')) && /main\.postDelayed\(this, REPEAT_EVERY_MS\);/.test(fnBody('stepButton')) && /main\.removeCallbacks\(repeat\);/.test(fnBody('stepButton')))
   check('the − / + step through LiftFlow, by the implement\'s notch and the count\'s step', /LiftFlow\.stepKg\(TodayStore\.kg\(this, editing\), dir, editing\.step\)/.test(main) && /LiftFlow\.stepReps\(TodayStore\.reps\(this, editing\), dir, editing\.reps\)/.test(main))
   check('the rest moves ±15s', /small\(nudge, "−15s", v -> nudgeRest\(-1\)\)/.test(main) && /small\(nudge, "\+15s", v -> nudgeRest\(1\)\)/.test(main) && /LiftFlow\.nudgeRestMs\(left, dir\)/.test(main))
   const undoSrc = /private void undoLast\([\s\S]*?\n    \}/.exec(main)?.[0] ?? ''
   check('Undo takes the set off the watch AND tells the phone ("set-undo")', /TodayStore\.untick\(this, x\)/.test(undoSrc) && /e\.put\("type", "set-undo"\)/.test(undoSrc) && /PhoneLink\.send\(this, e\)/.test(undoSrc), undoSrc.slice(0, 200))
-  check('"All exercises" lists every one, and a tap makes it the next', /quiet\("All exercises", v -> showList\(\)\)/.test(main) && /TodayStore\.choose\(this, e\); showLift\(\);/.test(main))
-  check('"Next exercise" is offered on the lift screen and, mid-exercise, on the rest', /if \(exerciseAfter\(s, x\) != null\) quiet\("Next exercise", v -> moveOn\(x\)\)/.test(main) && /if \(same && exerciseAfter\(s, x\) != null\) quiet\("Next exercise", v -> moveOn\(x\)\)/.test(main))
+  check('the exercise name opens every exercise, and a tap makes one next', /for \(TodayStore\.Exercise e : s\.exercises\)/.test(fnBody('showList')) && /TodayStore\.choose\(this, e\); startedId = null;[^}]*showLift\(\);/.test(fnBody('showList')))
+  check('"Next exercise" and Undo are in that list, while there is somewhere to go', /if \(x != null && exerciseAfter\(s, x\) != null\) listButton\("Next exercise", v -> moveOn\(x\)\)/.test(fnBody('showList')) && /listButton\("Undo set " \+ TodayStore\.done\(this, last\), v -> undoLast\(s, last\)\)/.test(fnBody('showList')))
   const moveOn = /private void moveOn\([\s\S]*?\n    \}/.exec(main)?.[0] ?? ''
   check('moving on is kept on the watch only: nothing is sent, so the phone keeps those sets open', /TodayStore\.skip\(this, x\)/.test(moveOn) && !/PhoneLink/.test(moveOn), moveOn)
   check('the watch decides "what next" through LiftFlow, with its own counts', /LiftFlow\.next\(s\.exercises, state\)/.test(main) && /TodayStore\.skipped\(MainActivity\.this, x\)/.test(main) && /prefs\(c\)\.getBoolean\(skipKey\(x\), false\)/.test(todayStore) && /"skip:" \+ today\(\)/.test(todayStore))
@@ -441,24 +442,29 @@ async function main() {
   check('...and the screen never buzzes itself (no second buzz)', !/vibrate\(/.test(main))
   // A PLANNED CARDIO SESSION RUNS IN THE SERVICE: every buzz of IntervalFlow scheduled with the CPU held, under the plan's name.
   check('a planned session\'s buzzes are IntervalFlow\'s, scheduled in the service with the CPU kept awake', /IntervalFlow\.buzzes\(l\.pRounds, l\.pWork, l\.pRest, l\.pMinutes\)/.test(service) && /restLock\.acquire\(total \+ 60_000L\)/.test(service) && /main\.postDelayed\(r, in\)/.test(service))
-  check('...it starts from the watch\'s home under the plan\'s own activity name (so the phone marks the day done)', /button\("Start " \+ \(k\.rounds > 0 \? "intervals" : "session"\), true, 0, v -> startPlannedCardio\(k\)\)/.test(main) && /WorkoutService\.startPlanned\(this, k\)/.test(main) && /putExtra\(EXTRA_ACTIVITY, k\.activity\)/.test(service))
-  check('...and its screen reads IntervalFlow: WORK / REST, the round, this round\'s time left', /IntervalFlow\.kicker\(ph, l\.effort\)/.test(main) && /IntervalFlow\.line\(ph, l\.pMinutes\)/.test(main) && /duration\(ph\.leftMs \+ 999\)/.test(main))
+  check('...it starts from the cardio screen under the plan\'s own activity name (so the phone marks the day done)', /if \(planned\) startPlannedCardio\(k\); else startCardio\(free\[0\]\);/.test(main) && /WorkoutService\.startPlanned\(this, k\)/.test(main) && /putExtra\(EXTRA_ACTIVITY, k\.activity\)/.test(service))
+  check('...and its screen reads IntervalFlow: WORK / REST, the round, this round\'s time left', /IntervalFlow\.kicker\(ph, l\.effort\)/.test(main) && /IntervalFlow\.line\(ph, l\.pMinutes\)/.test(main) && /duration\([^;]*ph\.leftMs \+ 999\)/.test(main))
   // THE REVIEW OF 27 NOV 2026, before his first gym test (an independent read of the watch code, findings fixed):
   const manifest = read('android/wear/src/main/AndroidManifest.xml')
   const styles = read('android/wear/src/main/res/values/styles.xml')
   check('swipe-to-close is off (a swipe mid-workout closed the app)', /android:theme="@style\/WatchTheme"/.test(manifest) && /<item name="android:windowSwipeToDismiss">false<\/item>/.test(styles))
   const back = /public void onBackPressed\(\) \{[\s\S]*?\n    \}/.exec(main)?.[0] ?? ''
-  check('Back steps back a screen: a number or the list to the set, never out of an ended workout', /case EDIT: case LIST: showLift\(\); return;/.test(back) && /case LOGGED:[\s\S]*?return;/.test(back) && !/case LOGGED:[^;]*super/.test(back), back.slice(0, 300))
+  check('Back steps back a screen: a number to the set, never out of an ended cardio session', /case EDIT: showLog\(\); return;/.test(back) && /case LIST: showLift\(\); return;/.test(back) && /case CARDIO_DONE:[^;]*; return;/.test(back), back.slice(0, 400))
   check('Health Services is declared, so Android does not hide it', /<package android:name="com\.google\.android\.wearable\.healthservices" \/>/.test(manifest))
   check('a buzz is an alarm, so Do Not Disturb does not swallow it', /VibrationAttributes\.USAGE_ALARM/.test(service))
   check('a workout type the watch does not list falls back to a general workout (no crash)', /ExerciseType use = caps\.getSupportedExerciseTypes\(\)\.contains\(type\) \? type : ExerciseType\.WORKOUT;/.test(service) && /getExerciseTypeCapabilities\(use\)/.test(service))
   check('a start that fails ends any earlier exercise and tries once more', /exercise\.endExerciseAsync\(\), new FutureCallback<Void>\(\)[\s\S]{0,200}exercise\.startExerciseAsync\(config\)/.test(service))
-  check('the last set of a session can be undone from "Session done"', /private void showSessionDone\(\) \{[\s\S]*?quiet\("Undo set " \+ TodayStore\.done\(this, last\), v -> undoLast\(s, last\)\)/.test(main))
+  check('the last set of a session can be undone from the summary (its heading opens the list)', /kicker\.setOnClickListener\(v -> showList\(\)\)/.test(main.slice(main.indexOf('private void showSummary('), main.indexOf('private void endLift('))))
   check('a rest asked of a service with no workout stops it', /if \(LIVE\.running\) scheduleRest\([^)]*\)[^;]*;\s*else stopSelf\(\);/.test(service))
   check('a denied heart-rate permission says where to switch it on', /if \(!hasHeartPermission\(\)\) \{ askForHeart\(\); return; \}/.test(main) && /Switch it on in the watch's Settings/.test(main))
   check('...and ending a workout cancels every buzz still to come', /for \(Runnable r : programBuzzes\) main\.removeCallbacks\(r\);/.test(service))
-  check('End is tapped twice, so a sleeve does not end a run', /now - endArmedAt < 3000/.test(main))
-
+  check('a cardio session ends on a 1.5 s hold, not a tap, and letting go early cancels', /main\.postDelayed\(end, LiftFlow\.HOLD_TO_END_MS\);/.test(main) && /ACTION_UP \|\| a == MotionEvent\.ACTION_CANCEL\) \{[\s\S]{0,160}main\.removeCallbacks\(end\);/.test(main) && /HOLD_TO_END_MS = 1500;/.test(read(`${W}LiftFlow.java`)))
+  // FOUND ON THE EMULATOR, 28 Nov 2026: a screen that marked the workout running before the service started made the
+  // service refuse to start, and Android killed the app.
+  check('no screen marks a workout running: only the service does (else it refuses to start and the app is killed)', !/LIVE\.running = true|l\.running = true/.test(main) && /l\.running = true; l\.kind = kind;/.test(service))
+  // ALSO FOUND THERE: a pause still open at End was counted in the time shown.
+  check('a pause still open at End is taken off the time at once', /static void endAt\(Context c, long wallMs\) \{[\s\S]{0,400}LIVE\.pausedMs \+= Math\.max\(0, LIVE\.endedAt - LIVE\.pausedAt\);/.test(service))
+  check('the paused time is never logged as moving time', /e\.put\("endedAt", \(l\.endedAt > 0 \? l\.endedAt : System\.currentTimeMillis\(\)\) - l\.pausedMs\);/.test(main))
   console.log('\n4. The watch app\'s settings')
   const settings = read('android/settings.gradle')
   check('the watch is its own module in the phone\'s project', /include ':wear'/.test(settings))
@@ -492,19 +498,19 @@ async function main() {
   const pairs: [string, string | undefined][] = [
     ['BG', token('background')], ['FG', token('foreground')], ['MUTED', token('muted-foreground')], ['BORDER', token('border')],
     ['MINT', token('theme-primary')], ['MINT_2', token('theme-primary-2')], ['ON_MINT', token('primary-foreground')],
-    ['VIOLET', token('role-ai', css)], ['HEART', token('destructive', css)], ['NUM', token('num-hero')],
+    ['NUM', token('num-hero')], ['VIOLET', '#9C8DFF'], ['KG', '#7CC8F0'], ['CARD', '#241E4E'], ['CARD_2', '#221C4A'],
   ]
   const off = pairs.filter(([j, t]) => !t || javaColor(j) !== t).map(([j, t]) => `${j}: watch ${javaColor(j)} app ${t}`)
-  check('every watch colour is the app\'s own (the default theme)', off.length === 0, off)
+  check('the watch colours are the app\'s default theme, and his design\'s tokens', off.length === 0, off)
   const fonts = ['space_grotesk_medium', 'space_grotesk_semibold', 'space_grotesk_bold', 'jetbrains_mono_bold']
   const { existsSync, statSync } = await import('fs')
-  check('the app\'s font, Space Grotesk, and a monospace for numbers, are in the watch app', fonts.every(f => existsSync(`android/wear/src/main/res/font/${f}.ttf`) && statSync(`android/wear/src/main/res/font/${f}.ttf`).size > 20_000) && fonts.every(f => style.includes(`R.font.${f}`)))
-  const icons = ['ic_walk', 'ic_run', 'ic_bike', 'ic_other', 'ic_heart', 'ic_check']
-  check('the app\'s own icons (lucide), every one the screens use', icons.every(i => /lucide/.test(read(`android/wear/src/main/res/drawable/${i}.xml`))) && icons.every(i => main.includes(`R.drawable.${i}`)))
-  const ringSrc = strip(read(`${W}RingView.java`))
-  check('progress lives on the edge ring: sets in mint, rest in violet, the zone in the heart\'s colour', /ring\.set\(sessionFraction\(s\), MINT\)/.test(main) && /ring\.set\(live\.restTotalMs > 0 \? left \/ \(float\) live\.restTotalMs : 0f, WatchStyle\.VIOLET\)/.test(main) && /ring\.set\(zone \/ 5f, WatchStyle\.HEART\)/.test(main) && /drawArc/.test(ringSrc))
-  check('numbers are monospaced, so the clock does not shuffle', /clock = mono\(/.test(main) && /restClock = mono\(/.test(main) && /heartBpm = inline\(heartRow, "–", \d+, FG, WatchStyle\.mono\(this\)\)/.test(main))
-  check('a stale heart rate shows a dash, never its last number', /heartBpm\.setText\(fresh \? String\.valueOf\(l\.bpm\) : "–"\)/.test(main) && /System\.currentTimeMillis\(\) - l\.bpmAt <= WorkoutService\.HR_HOLD_MS/.test(main))
+  check('Space Grotesk for every word and number, bundled, and no monospace', ['space_grotesk_medium', 'space_grotesk_semibold', 'space_grotesk_bold'].every(f => existsSync(`android/wear/src/main/res/font/${f}.ttf`) && statSync(`android/wear/src/main/res/font/${f}.ttf`).size > 20_000 && style.includes(`R.font.${f}`)) && !/mono/i.test(strip(style)) && !/mono|MONOSPACE/i.test(main))
+
+  const faceSrc = strip(read(`${W}FaceView.java`))
+  check('progress lives on the edge ring: segments for exercises and sets, the rest draining in violet, cardio filling', /face\.segments\(exerciseStates\(s\), 226\)/.test(main) && /face\.segments\(setStates\(x\), 222\)/.test(main) && /face\.progress\([^;]*left \/ \(float\) l\.restTotalMs : 0f, WatchStyle\.VIOLET/.test(main) && /drawArc/.test(faceSrc))
+
+  check('a stale heart rate is hidden, never shown as its last number', /boolean fresh = l\.running && l\.bpm > 0 && System\.currentTimeMillis\(\) - l\.bpmAt <= WorkoutService\.HR_HOLD_MS;\s*face\.pill\(pillScreen\(\) && fresh/.test(main))
+  check('the heart-rate badge names the zone without "fat burn" or "aerobic"', !/fat burn|aerobic/i.test(strip(read(`${W}LiftFlow.java`)) + strip(faceSrc) + main))
   const svcHr = strip(read('android/wear/src/main/java/uk/co/personaltrainerapp/wear/WorkoutService.java'))
   const holdMs = Number(/HR_HOLD_MS = ([\d_]+)L?;/.exec(svcHr)?.[1]?.replace(/_/g, ''))
   check('the watch holds a reading through a sensor skip exactly as long as the phone does', holdMs === strap.WATCH_STALE_MS, { holdMs })
@@ -516,8 +522,10 @@ async function main() {
   check('readings go to the phone every second while the watch app is on screen (the phone keeps up with the wrist)', msOf('BATCH_VISIBLE_MS') <= 1000 && /appVisible \? BATCH_VISIBLE_MS : BATCH_HIDDEN_MS/.test(svcHr))
   check('...and every 10 seconds with it away, inside the phone\'s 15 second hold', msOf('BATCH_HIDDEN_MS') >= 5000 && msOf('BATCH_HIDDEN_MS') < strap.WATCH_STALE_MS)
   const mainB = strip(read('android/wear/src/main/java/uk/co/personaltrainerapp/wear/MainActivity.java'))
+  // HIS "the watch screen isn't showing steps" (29 Nov 2026): the redesign had dropped the count on foot.
+  check('steps show while walking or running, paused, and on the done screen', /goal\.text\(LiftFlow\.stepsLine\(l\.steps\)\);/.test(mainB) && /distance\.text\(LiftFlow\.joined\(distanceWords\(\), LiftFlow\.stepsLine\(l\.steps\)\)\);/.test(mainB) && (mainB.match(/LiftFlow\.joined\(distanceWords\(\), LiftFlow\.stepsLine\(WorkoutService\.LIVE\.steps\)\)|line\(36\)\.add\(LiftFlow\.joined\(distanceWords\(\), LiftFlow\.stepsLine\(l\.steps\)\)/g) ?? []).length === 2)
   check('the watch app says when it is on screen', /super\.onResume\(\);\s*WorkoutService\.appVisible = true;/.test(mainB) && /super\.onPause\(\);\s*WorkoutService\.appVisible = false;/.test(mainB))
-  check('the screen is never held on for a weights session (the rest buzzes with it off)', !/addFlags\(WindowManager\.LayoutParams\.FLAG_KEEP_SCREEN_ON\)/.test(mainB))
+  check('the screen is never held at full brightness: a workout dims to ambient, showing the time and when the rest ends', !/addFlags\(WindowManager\.LayoutParams\.FLAG_KEEP_SCREEN_ON\)/.test(mainB) && /boolean want = WorkoutService\.LIVE\.running;/.test(mainB) && /getLifecycle\(\)\.addObserver\(ambient\)/.test(mainB) && /"Rest ends "/.test(mainB))
   check('a weights workout with no set or rest for 90 minutes ends itself', msOf('LIFT_IDLE_END_MS') === 0 ? /LIFT_IDLE_END_MS = 90 \* 60 \* 1000;/.test(svcHr) && /long idle = SystemClock\.elapsedRealtime\(\) - LIVE\.lastActionAt;\s*if \("lift"\.equals\(LIVE\.kind\) && LIVE\.running && idle > LIFT_IDLE_END_MS\) \{[\s\S]{0,120}endAt\(WorkoutService\.this, System\.currentTimeMillis\(\) - idle\);/.test(svcHr) && /static void rest\([^)]*\) \{\s*LIVE\.lastActionAt = SystemClock\.elapsedRealtime\(\);/.test(svcHr) : false)
   const listenerSrc = strip(read('android/wear/src/main/java/uk/co/personaltrainerapp/wear/TodayListenerService.java'))
   check('a session finished on the phone ends the watch\'s weights workout', /if \(WorkoutService\.LIVE\.running && "lift"\.equals\(WorkoutService\.LIVE\.kind\) && TodayStore\.finishedToday\(json\)\) WorkoutService\.end\(this\);/.test(listenerSrc)
@@ -603,8 +611,8 @@ async function main() {
   // (1) The cardio tail: a workout ends when End is tapped, and the watch's last readings, held back until then, still
   // reach the phone.
   const mainT = strip(read('android/wear/src/main/java/uk/co/personaltrainerapp/wear/MainActivity.java'))
-  check('the logged walk ends when End was tapped, not when Log was', /e\.put\("endedAt", l\.endedAt > 0 \? l\.endedAt : System\.currentTimeMillis\(\)\);/.test(mainT)
-    && /long ms = \(l\.endedAt > 0 \? l\.endedAt : System\.currentTimeMillis\(\)\) - l\.startedAt;/.test(mainT)
+  check('the logged walk ends when End was tapped, not when Log was', /e\.put\("endedAt", \(l\.endedAt > 0 \? l\.endedAt : System\.currentTimeMillis\(\)\) - l\.pausedMs\);/.test(mainT)
+    && /long ms = \(l\.endedAt > 0 \? l\.endedAt : System\.currentTimeMillis\(\)\) - l\.startedAt;\s*line\(96\)\.add\(LiftFlow\.duration\(ms - l\.pausedMs\)/.test(mainT)
     && /static void endAt\(Context c, long wallMs\) \{\s*if \(LIVE\.running && LIVE\.endedAt == 0\) LIVE\.endedAt = wallMs;/.test(svcHr))
   check('...the service listens on after End until the watch hands over its last readings (or a few seconds pass)',
     /if \(finishing && update\.getExerciseStateInfo\(\)\.getState\(\)\.isEnded\(\)\) \{ main\.removeCallbacks\(stopNow\); stopNow\.run\(\); return; \}/.test(svcHr)
@@ -629,17 +637,12 @@ async function main() {
     && /new Status\.TimerPart\(LIVE\.restEndsAt\)/.test(svcHr) && /new Status\.StopwatchPart\(/.test(svcHr)
     && /implementation "androidx\.wear:wear-ongoing:/.test(read('android/wear/build.gradle')))
   check('...posted again once the workout has begun, so the face\'s clock counts from its start', /begin\(kind == null[^;]*;\s*showRunning\(\);/.test(svcHr))
-  // (4) The two cramped screens.
-  const pad = Number(/leftMargin = -dp\((\d+)\);/.exec(mainT)?.[1])
-  check('the − / + row stays clear of the ring: out by 8dp a side at most', pad > 0 && pad <= 8, { pad })
-  check('...and is drawn whole: the edit screen lets the row reach into the side padding, every other screen clips there again',
-    /private void showEdit\([^)]*\) \{[\s\S]{0,900}column\.setClipToPadding\(false\);\s*LinearLayout r = row\(8\);/.test(mainT)
-    && /private void hideEdge\(\) \{\s*column\.setClipToPadding\(true\);/.test(mainT))
-  check('"Session done" says it in one short line', /text\(movedOn \? "Sets you moved on from stay open on your phone\." : "Every set is on your phone\.", 13, MUTED, 4\);/.test(mainT))
+  // (4) The summary (28 Nov 2026 redesign): time, sets and exercises, kilograms lifted, and Save.
+  check('the summary says the sets, the exercises and the kilograms lifted, from LiftFlow\'s words, with Save', /LiftFlow\.summaryLine\(sets, exercises\)/.test(mainT) && /LiftFlow\.liftedLine\(lifted\)/.test(mainT) && /mint\("Save", 300, 92, 38, false, R\.drawable\.ic_check, v -> endLift\(\)\)/.test(mainT))
 
   // HIS "we dont need it. Clean it up" (28 Nov 2026): no words about the phone on the home screen; the cardio list leads.
   check('the home screen says nothing about opening the phone app', !/Open Exercise in the phone app|PERSONAL TRAINER/.test(mainT))
-  check('...and with nothing from the phone, CARDIO is the first thing on it, at the top', /boolean nothingAbove = s == null \|\| \(s\.exercises\.isEmpty\(\) && s\.cardio == null\);[\s\S]{0,120}kicker\("CARDIO", MINT, nothingAbove \? 0 : 18\);/.test(mainT))
+  check('...and with nothing from the phone, the cardio screen is what opens', /if \(\(s == null \|\| s\.exercises\.isEmpty\(\)\) && !WorkoutService\.LIVE\.running\) \{ cardioIndex = 0; showCardioStart\(\); return; \}/.test(mainT))
 
   console.log(`\n${ran} checks ran`)
   if (failures > 0) { console.error(`${failures} failure(s)`); process.exit(1) }
