@@ -43,6 +43,7 @@ const KEYS: Record<string, { clear: boolean; why: string }> = {
   // the setup coach parked is handed to the FIRST chat after that setup. Left
   // behind by a reset, it could greet a later plan's first chat instead.
   fitplan_boot_v1: { clear: true, why: "the old plan's copy kept for a fast open (31 Oct 2026); filed under the old profile, so tidiness" },
+  'week-read-cache:v1': { clear: true, why: "the old plan's weeks kept for an offline Home (29 Nov 2026, device test B8); filed by profile, so tidiness" },
   fitplan_parked_questions: { clear: true, why: "a question parked during the old plan's setup is not owed to the new one's first chat" },
 
   fitplan_appearance_v1: { clear: false, why: 'a theme choice is not plan data; resetting it would be a surprise' },
@@ -199,6 +200,7 @@ console.log('\n2. handleReset clears exactly the keys marked clear:true')
   if (/\bclearOnboardingDraft\(\)/.test(body)) cleared.add('fitplan_onboarding_draft')
   // And the kept copy for a fast open has its own (boot-cache.ts, 31 Oct 2026).
   if (/\bclearBootSnapshot\(\)/.test(body)) cleared.add('fitplan_boot_v1')
+  if (/\bclearKeptWeeks\(\)/.test(body)) cleared.add('week-read-cache:v1')
   if (/\bsetTester\(null\)/.test(body)) { cleared.add('fitplan_tester_on'); cleared.add('fitplan_tester_queue') }
 
   for (const [key, { clear, why }] of Object.entries(KEYS)) {

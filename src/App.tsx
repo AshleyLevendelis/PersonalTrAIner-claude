@@ -71,6 +71,7 @@ import { checkForBeatTargetOffer, confirmBeatTargetOffer, declineBeatTargetOffer
 import { applyCalibrationAnchors, calibrationAnchorMessage, sweepCalibrationWeek } from '@/lib/calibration-anchor'
 import { getRevealSpeed, saveRevealSpeed, DEFAULT_REVEAL_SPEED, type RevealSpeed } from '@/lib/reveal-speed-store'
 import { readBootSnapshot, saveBootSnapshot, clearBootSnapshot, type BootSnapshot } from '@/lib/boot-cache'
+import { clearKeptWeeks } from '@/lib/week-read-cache'
 import { ensureSignedIn, claimProfile, hasClaimedOnThisPhone, markClaimedOnThisPhone, shouldAskForEmail, findOwnedProfileId, describeSignInFailure, AUTH_LINK_AT_LOAD, reloadApp } from '@/lib/auth'
 import { SetNewPasswordScreen } from '@/components/SetNewPasswordScreen'
 import { rebuildFromCurrentWeek, detectPlanInvalidation, type PlanInvalidation } from '@/lib/plan-invalidation'
@@ -3190,6 +3191,7 @@ function App() {
       // The copy of the OLD plan kept for a fast open (boot-cache.ts). It is filed under the old profile and never
       // read for another, so this is tidiness, not safety: the next open starts from the server either way.
       clearBootSnapshot()
+      clearKeptWeeks()
       localStorage.removeItem(STORAGE_KEY)
       localStorage.removeItem('active_session_cache')
       localStorage.removeItem('offline_log_queue')

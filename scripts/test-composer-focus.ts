@@ -137,6 +137,10 @@ console.log('\n6. The chat harness still reproduces the container App.tsx actual
     !!mainClass && harness.includes(`<main className="${mainClass}"`),
     { app: mainClass, harnessHasIt: !!mainClass && harness.includes(mainClass) })
 
+  // ...and its top, which since 29 Nov 2026 clears the status bar (device test B12) and lives in a style, not the class.
+  const topPad = app.match(/paddingTop: '(calc\(3rem \+ env\(safe-area-inset-top\)\))'/)?.[1]
+  check('...with the same top padding, the status bar included', !!topPad && harness.includes(`paddingTop: '${topPad}'`), topPad)
+
   const shellClass = app.match(/<div className="(min-h-screen bg-background)">/)?.[1]
   check('...and the shell around it', !!shellClass && harness.includes(shellClass), shellClass)
 

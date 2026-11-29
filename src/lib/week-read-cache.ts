@@ -46,3 +46,8 @@ export function keepWeek(profileId: string, from: string, to: string, days: Week
     // A full or blocked store keeps nothing; the screen still draws the server's answer.
   }
 }
+
+/** Start a new plan: the last person's weeks leave with them (test:reset-clears-draft). */
+export function clearKeptWeeks(): void {
+  try { localStorage.removeItem(KEY) } catch { /* nothing kept is fine */ }
+}
