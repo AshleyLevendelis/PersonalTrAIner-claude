@@ -58,6 +58,7 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
       const offer = (kind, rawArgs) => new Response(JSON.stringify({ reply: '', proposal: { kind, rawArgs } }), { status: 200, headers: { 'Content-Type': 'application/json' } })
       const note = (quote, text) => new Response(JSON.stringify({ reply: 'Good to know.', memoryIntent: { tool: 'record_context_fact', rawArgs: { origin_verbatim_quote: quote, display_text: text } } }), { status: 200, headers: { 'Content-Type': 'application/json' } })
       if (/jiu jitsu/i.test(said)) return note(said, 'Does BJJ on Mondays and Wednesdays')
+      if (/judo/i.test(said)) return note(said, 'Does judo on Tuesdays and Fridays')
       if (/night shifts/i.test(said)) return note(said, 'Works night shifts')
       if (/45 minutes/i.test(said)) return offer('propose_session_shorten', { minutes: 45 })
       if (/run/i.test(said)) return offer('propose_cardio_session', { activity: 'Run', day: 'Wednesday', duration_minutes: 30, origin_verbatim_quote: said })
@@ -120,6 +121,16 @@ check('6a. "I work night shifts" goes', await say('I work night shifts'))
 check('6b. ...and is saved to memory', (await saved()) === saved5 + 1, { saved: await saved() })
 check('6c. said again, it goes', await say('I work night shifts'))
 check('6d. ...and is not saved a second time', (await saved()) === saved5 + 1, { saved: await saved() })
+
+// KEPT UNLESS THE CARD IS MADE (the lead's review S4): the same kind of sport said in a turn where another offer wins
+// (the pregnancy tick comes first) gets no other-training card, so the note is kept after all.
+const cards7 = await cards(), saved7 = await saved()
+check('7a. "I do judo on Tuesdays and Fridays, and I\'m pregnant" goes', await say("I do judo on Tuesdays and Fridays, and I'm pregnant"))
+await wait(2500)
+const text7 = await ev('document.body.innerText')
+check('7b. the pregnancy offer is made, and no other-training card for judo', (await cards()) === cards7 + 1 && !/Judo · /.test(text7), { cards: await cards(), tail: text7.slice(-400) })
+await shoot('chat-sport-note-kept')
+check('7c. ...so the judo note is kept after all', (await saved()) === saved7 + 1, { before: saved7, saved: await saved(), around: (await ev('document.body.innerText')).split('Saved to memory').map(x => x.slice(-80)) })
 
 console.log(`\n${ran} checks ran.`)
 ws.close(); chrome.kill(); server.close()

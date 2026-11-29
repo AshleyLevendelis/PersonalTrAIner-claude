@@ -212,13 +212,21 @@ export function offerButtons(text: string): string {
  * the door open; it may not hand him a button that applies something. So, only when his message is hedged: an offer as
  * the last sentence becomes an open line, and a button line that holds any yes-to-do-it button goes.
  */
-const APPLY_CHIP = /^\s*"?\s*(?:yes|yeah|yep|sure|ok(?:ay)?|please|go ahead|do it|add it|put it (?:in|on)|book it|sounds good|let'?s do it)\b/i
+/** A chip that DOES the thing whatever was asked ("Add it", "Book it"). */
+const DOES_IT_CHIP = /^\s*"?\s*(?:go ahead|do it|add it|put it (?:in|on)|book it|let'?s do it)\b/i
+/** A chip that only agrees: an offer's Apply after "want me to …?", a plain answer after "is it sore on stairs?". */
+const AGREES_CHIP = /^\s*"?\s*(?:yes|yeah|yep|sure|ok(?:ay)?|please|sounds good)\b/i
 export const MAYBE_OPEN_LINE = "If you decide to, tell me and I'll put it in."
 
 export function noOfferOnAMaybe(text: string, userMessage: string | null | undefined): string {
   if (!text || !userMessage || !isHedged(userMessage)) return text
+  // IS THE CLOSING QUESTION AN OFFER? Read before any tag is touched (the lead's review S5): a "Yes / No" under
+  // "is it sore on stairs?" is an answer to a question and stays; the same chips under "want me to put it in?" apply it.
+  const before = splitTail(text).body.trimEnd()
+  const lastQ = /([^.!?\n]+\?)$/.exec(before)
+  const offered = !!lastQ && BARE_OFFER.test(visible(lastQ[1]).trim())
   let out = text.replace(/\[QUICK_REPLIES:\s*([^\]]*)\]/gi, (tag: string, inner: string) =>
-    inner.split('|').some((chip: string) => APPLY_CHIP.test(chip)) ? '' : tag)
+    inner.split('|').some((chip: string) => DOES_IT_CHIP.test(chip) || (offered && AGREES_CHIP.test(chip))) ? '' : tag)
   const { body, tail } = splitTail(out)
   const trimmed = body.trimEnd()
   const m = /([^.!?\n]+\?)$/.exec(trimmed)

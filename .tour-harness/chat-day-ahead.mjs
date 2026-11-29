@@ -57,6 +57,9 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
     const u = String(url)
     if (u.includes('chat-gemini')) {
       const said = String(JSON.parse((init && init.body) || '{}').message || '')
+      const offer = (kind, rawArgs) => new Response(JSON.stringify({ reply: '', proposal: { kind, rawArgs } }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      if (/lighter/i.test(said)) return offer('propose_volume_change', { day: 'Monday', direction: 'lighter', scope: 'today', reason: 'Tired.' })
+      if (/last monday/i.test(said)) return offer('propose_exercise_swap', { day: 'last Monday', old_item: window.__comingMondayLift, new_item: 'leg press', scope: 'today', reason: 'Rack.' })
       if (/monday/i.test(said)) return new Response(JSON.stringify({ reply: '', proposal: { kind: 'propose_exercise_swap', rawArgs: { day: 'Monday', old_item: window.__comingMondayLift, new_item: 'leg press', scope: 'today', reason: 'The rack is busy on Mondays.' } } }), { status: 200, headers: { 'Content-Type': 'application/json' } })
       return new Response(JSON.stringify({ reply: 'Sure.' }), { status: 200, headers: { 'Content-Type': 'application/json' } })
     }
@@ -87,6 +90,30 @@ check('2a. "Just Monday 21 Sep" is tapped', await ev(`(() => { const b = [...doc
 let receipt = ''
 for (let i = 0; i < 24 && !/Monday 21 Sep only/.test(receipt); i++) { await wait(500); receipt = await ev('document.body.innerText') }
 check('2b. the receipt says the swap is for Monday 21 Sep only', /→ Leg Press · Monday 21 Sep only/i.test(receipt), receipt.slice(-400))
+const lastOffer = () => ev(`(() => { const r = (window.__fakeDb.pending_actions || []).slice(-1)[0]; return r ? { kind: r.kind, payload: r.payload } : null })()`)
+const swapRow = await ev(`(window.__fakeDb.pending_actions || []).filter(r => r.kind === 'propose_exercise_swap').slice(-1)[0]?.payload ?? null`)
+// The plan started 9 days before Wednesday 16 Sep (Monday 7 Sep): 14-20 Sep is week 2, so Monday 21 Sep is week 3.
+check('2c. ...and its stored change is for plan week 3, the week Monday 21 Sep is in', swapRow?.weekNumber === 3 && swapRow?.date === '2026-09-21', swapRow)
+
+// THE VOLUME CHANGE, THE SAME WAY (the lead's review M1): "make Monday lighter" said on the Wednesday is the coming one.
+const say = async text => {
+  await ev(`(() => { const t = document.querySelector('textarea'); if (t) (${setValue})(t, ${JSON.stringify(text)}) })()`)
+  await wait(400)
+  const sent = await ev(`(() => { const b = [...document.querySelectorAll('button')].find(x => /send/i.test(x.getAttribute('aria-label') || '')); if (!b || b.disabled) return false; b.click(); return true })()`)
+  await wait(3500)
+  return sent
+}
+check('3a. "make Monday lighter just this week" goes', await say('can you make Monday lighter just this week, I\'m wrecked'))
+const vol = await lastOffer()
+check('3b. the volume change is offered for plan week 3 only, never the Monday gone by', vol?.kind === 'propose_volume_change' && JSON.stringify(vol?.payload?.weekNumbers) === '[3]', vol)
+await shoot('chat-day-ahead-volume')
+
+// A DAY GONE BY IS NOT REPLANNED (the lead's review S2): "last Monday" is refused in words, and nothing is offered.
+const before4 = await ev(`(window.__fakeDb.pending_actions || []).length`)
+check('4a. "swap squats last Monday" goes', await say('swap my main lift last Monday for leg press'))
+const text4 = await ev('document.body.innerText')
+check('4b. it is refused plainly, with what does help', /Monday has been and gone, so its plan stays as it is\. If you trained that day, tell me what you did and I'll log it\./.test(text4), text4.slice(-300))
+check('4c. ...and no offer is stored', (await ev(`(window.__fakeDb.pending_actions || []).length`)) === before4)
 await shoot('chat-day-ahead-receipt')
 
 console.log(`\n${ran} checks ran.`)

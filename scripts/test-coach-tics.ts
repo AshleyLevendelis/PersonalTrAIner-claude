@@ -277,6 +277,12 @@ async function main() {
   check('a bare offer on a maybe never gains the "Yes please" button', !/Yes please/.test(textLikeACoach('Easy pace is fine. Want me to add it?', { userMessage: 'maybe a jog Sunday' })))
   check('on a DEFINITE ask the offer and its buttons stay exactly as written', textLikeACoach(OFFER, { userMessage: 'Put cardio on Saturday' }) === OFFER)
   check('on a maybe, buttons that only answer a question stay', textLikeACoach('How hard do you want it?\n[QUICK_REPLIES: "Easy" | "Hard"]', { userMessage: 'I might do cardio Saturday' }) === 'How hard do you want it?\n[QUICK_REPLIES: "Easy" | "Hard"]')
+  // THE LEAD'S REVIEW S5: a plain Yes / No under a QUESTION on a maybe is an answer, never an Apply.
+  const ASKS = 'Fair enough. Is it sore on stairs?\n[QUICK_REPLIES: "Yes" | "No"]'
+  check('on a maybe, "Yes / No" under a question about him stays', textLikeACoach(ASKS, { userMessage: 'my knee might be a bit off, maybe' }) === ASKS, textLikeACoach(ASKS, { userMessage: 'my knee might be a bit off, maybe' }))
+  const OFFER_YES = 'Easy pace is fine. Want me to add it to Sunday?\n[QUICK_REPLIES: "Yes" | "No"]'
+  check('...while "Yes / No" under an OFFER on a maybe still goes', !/QUICK_REPLIES/.test(textLikeACoach(OFFER_YES, { userMessage: 'maybe a jog Sunday' })), textLikeACoach(OFFER_YES, { userMessage: 'maybe a jog Sunday' }))
+  check('...and a chip that does it goes whatever the question', !/Add it/.test(textLikeACoach('How long would you go for?\n[QUICK_REPLIES: "Add it" | "Not sure"]', { userMessage: 'maybe a jog Sunday' })))
 
   console.log(`\ncoach-tics: ${ran} checks ran`)
   if (failures > 0) console.error(`coach-tics: ${failures} check(s) FAILED`)

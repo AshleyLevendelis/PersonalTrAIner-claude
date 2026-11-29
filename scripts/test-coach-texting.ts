@@ -12,7 +12,7 @@
 import { readFileSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
-import { textLikeACoach, cleanCoachResponse } from '../supabase/functions/chat-gemini/text-like-a-coach.ts'
+import { textLikeACoach, cleanCoachResponse, withoutAppNotes } from '../supabase/functions/chat-gemini/text-like-a-coach.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 let failures = 0
@@ -117,6 +117,10 @@ async function main() {
   check('an offer\'s OPEN / CLOSED note goes', textLikeACoach('[CLOSED: they declined this — nothing was changed] No problem, the plan stays.') === 'No problem, the plan stays.')
   check('...while the app\'s own button tags are left exactly as they were', textLikeACoach('Ready?\n[QUICK_REPLIES: "Yes" | "Not yet"]') === 'Ready?\n[QUICK_REPLIES: "Yes" | "Not yet"]')
   check('...and a bracket of his own words is left alone', textLikeACoach('You said [about 20 min] for the walk.') === 'You said [about 20 min] for the walk.')
+  // THE LEAD'S REVIEW, NICE: a reply with no note is not re-spaced.
+  const spaced = '  1. Brace first.\n  2. Drive  through the floor.'
+  check('a reply with no note is returned exactly as written', withoutAppNotes(spaced) === spaced, withoutAppNotes(spaced))
+  check('...and called twice in a row it still finds a note (no regex state left behind)', withoutAppNotes(`${MARKER} a`) === 'a' && withoutAppNotes(`${MARKER} b`) === 'b')
 
   console.log(`\ncoach-texting: ${ran} checks ran`)
   if (failures > 0) { console.error(`coach-texting: ${failures} check(s) FAILED`); process.exit(1) }

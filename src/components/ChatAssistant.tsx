@@ -649,6 +649,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
   const composerRef = useRef<HTMLTextAreaElement>(null)
   // Notes kept this session, so a second save in the same turn (before the memory list reloads) is caught (W5).
   const notesThisSession = useRef<{ display_text: string; raw_phrase: string }[]>([])
+  // A sport note held back for the other-training card, saved after the turn if no card was made (S4).
+  const heldSportNote = useRef<{ rawPhrase: string; displayText: string } | null>(null)
   const composerBoxRef = useRef<HTMLDivElement>(null)
 
   // Keyed by an in-memory resolverId, not persisted: holds the full
@@ -1485,6 +1487,14 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
   // A day swapped for another activity, rested on purpose, marked missed or
   // emptied by a move is edited all the same (28 Nov 2026), with a note on the card about the mark.
   // -------------------------------------------------------------------------
+  /** The lifts on the day the chat names, and how to say it: the same resolution every edit uses (editDayFor). */
+  const liftsOnDay = (dayArg: string): { names: string[]; sayDay: string } => {
+    const todaysWeek = mesocycle.find(w => w.week_number === activeSession.liveWeek)
+    const on = todaysWeek ? editDayFor(dayArg, todaysWeek) : null
+    return on && on.ok ? { names: on.day.exercises.map(e => e.name), sayDay: on.sayDay } : { names: [], sayDay: dayArg }
+  }
+  /** A day already lived is not replanned; what helps is logging it (the session-kind card's own words, shared). */
+  const dayGoneRefusal = (sayDay: string) => `${sayDay} has been and gone, so its plan stays as it is. If you trained that day, tell me what you did and I'll log it.`
   type EditDay =
     | { ok: true; day: WorkoutDay; sayDay: string; ref: SessionRef; say: (text: string) => string; week: MesocycleWeek; weekNumber: number }
     | { ok: false; reason: string }
@@ -1496,6 +1506,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       followMove: opts.followMove,
     })
     if ('refusal' in ref) return { ok: false, reason: ref.refusal }
+    // A DAY GONE BY IS NOT REPLANNED (the lead's review S2): "last Thursday" resolves to its date, and a swap, removal,
+    // addition, reorder, dose, shorten, rebuild or volume change written there would rewrite a day already lived.
+    // Said plainly, with the thing that does help: logging what he did.
+    if (ref.date < activeSession.date) return { ok: false, reason: dayGoneRefusal(ref.sayDay) }
     const target = editTarget(ref)
     if (!target.ok) return { ok: false, reason: target.refusal }
     // A REST DAY USUALLY HAS NO ROW AT ALL (a plan keeps rows for its training days and the odd rest day carrying
@@ -3267,10 +3281,13 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
    * just today's session, the end of this plan week; the whole block, its last day (the plan's last day when it is the
    * last block). Read like generation, which judges a block at its last week.
    */
-  const editReachesUntil = (scope: SwapScope): string => {
+  const editReachesUntil = (scope: SwapScope, weekNumber: number = activeSession.liveWeek): string => {
+    // A day-only change reaches a day of the next seven at most (the days the chat edits), so a week ahead covers it.
     if (scope !== 'permanent') return addDays(activeSession.date, 6)
-    // THE BLOCK'S OWN LAST DAY, from the one function A's sheets ask (block-swap-until.ts), so card and screen agree.
-    return lastDayOfBlock(mesocycle, activeSession.liveWeek, planCreatedAt ?? profile.created_at)
+    // THE BLOCK'S OWN LAST DAY, from the one function A's sheets ask (block-swap-until.ts), so card and screen agree,
+    // and the block of the WEEK THE EDIT IS IN (the lead's review M2): a Whole-block change for next week's day in the
+    // next block is held to that block's end, as the screen's sheets are (eref.weekNumber).
+    return lastDayOfBlock(mesocycle, weekNumber, planCreatedAt ?? profile.created_at)
   }
 
   const buildExerciseSwapProposal = async (rawArgs: Record<string, unknown>, userSaid = ''): Promise<{
@@ -3330,7 +3347,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     // to the generator's pool. The hard stops stay stops, by the same lookup the coach's add uses: a move his injuries
     // list rules out, the pregnancy rules, his never-again list. Outside his kit, style or level it is said on the card.
     // The card offers both scopes, so it is judged at the farther one; confirm judges the one he tapped.
-    const stop = swapHardStop(newEntry, poolProfile, exerciseExclusions, editReachesUntil('permanent'))
+    const stop = swapHardStop(newEntry, poolProfile, exerciseExclusions, editReachesUntil('permanent', on.weekNumber))
     if (stop) return { ok: false, reason: stop }
     const fitWarnings = swapFitWarnings(newEntry, poolProfile, exerciseExclusions)
     // Only about a replacement HE chose: when the swap list's first stood in for the coach's pick, he chose nothing.
@@ -3395,7 +3412,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     return {
       ok: true,
       advice,
-      scopeKey: `${profile.id}:propose_exercise_swap:${day.day}:${exIndex}`,
+      scopeKey: `${profile.id}:propose_exercise_swap:${day.day}:${exIndex}:${on.weekNumber}`,
       preconditions: { day: day.day, exIndex, currentExerciseName: oldEx.name },
       payload,
       preImage: mesocycle,
@@ -3503,7 +3520,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     // block (from 28 weeks pregnant, say) takes Whole block off the card, with the reason, instead of refusing today.
     const trial = await planExerciseDose(mesocycle, poolProfile, { ...payload, scope: 'today' }, editReachesUntil('today'))
     if (!trial.ok) return { ok: false, reason: on.say(trial.refusal) }
-    const blockTrial = await planExerciseDose(mesocycle, poolProfile, { ...payload, scope: 'permanent' }, editReachesUntil('permanent'))
+    const blockTrial = await planExerciseDose(mesocycle, poolProfile, { ...payload, scope: 'permanent' }, editReachesUntil('permanent', on.weekNumber))
     const blockNote = blockTrial.ok ? null : `Whole block isn't offered: ${on.say(blockTrial.refusal)}`
     if (blockNote) payload.scope = 'today'
     const after = trial.mesocycle.find(w => w.week_number === on.weekNumber)?.days.find(d => d.day === day.day)?.exercises[target.exIndex]
@@ -3514,7 +3531,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     if (after && after.suggested_load_kg !== fromKg) rows.push({ field: 'Weight', before: fromKg != null ? `${fromKg} kg` : ex.suggested_load ?? '', after: after.suggested_load ?? `${after.suggested_load_kg} kg` })
     return {
       ok: true,
-      scopeKey: `${profile.id}:propose_exercise_dose:${day.day}:${ex.name}`,
+      scopeKey: `${profile.id}:propose_exercise_dose:${day.day}:${ex.name}:${on.weekNumber}`,
       preconditions: { day: day.day, exerciseName: ex.name },
       payload,
       preImage: mesocycle,
@@ -3664,12 +3681,12 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     await ensureNearCopies()
     const byName = (() => { const r = resolveExerciseName(item, []); return r.resolution === 'resolved' ? getExerciseEntry(r.exerciseName) : undefined })()
     const exactCopy = byName?.log_only && byName.name.toLowerCase() === item.trim().toLowerCase() ? byName : undefined
-    const looked = exactCopy ? null : resolveAdditionAnywhere(item, poolProfile, exerciseExclusions, editReachesUntil('permanent'))
+    const looked = exactCopy ? null : resolveAdditionAnywhere(item, poolProfile, exerciseExclusions, editReachesUntil('permanent', on.weekNumber))
     const viaName = (e: NonNullable<typeof byName>) => ({ entry: e, warnings: [...(nearCopyNote(e) ? [nearCopyNote(e)!] : []), ...swapFitWarnings(e, poolProfile, exerciseExclusions)] })
     const found = looked ? looked : byName ? viaName(byName) : null
     if (!found) return { ok: false, reason: `I couldn't find ${item} in the exercise list. What's it called, or what does it work?` }
     if ('stop' in found) return { ok: false, reason: found.stop }
-    const addStop = swapHardStop(found.entry, poolProfile, exerciseExclusions, editReachesUntil('permanent'))
+    const addStop = swapHardStop(found.entry, poolProfile, exerciseExclusions, editReachesUntil('permanent', on.weekNumber))
     if (addStop) return { ok: false, reason: addStop.replace("so I won't swap it in", "so I won't put it in").replace('and I can swap it in', 'and I can add it') }
     const entry = found.entry
     const fitWarnings = found.warnings
@@ -3697,7 +3714,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     return {
       ok: true,
       advice,
-      scopeKey: `${profile.id}:propose_exercise_add:${dayName}:${entry.name}`,
+      scopeKey: `${profile.id}:propose_exercise_add:${dayName}:${entry.name}:${on.weekNumber}`,
       preconditions: { day: dayName, exerciseName: entry.name },
       payload: { weekNumber: on.weekNumber, dayName, sayDay: on.sayDay, exerciseName: entry.name, scope },
       preImage: mesocycle,
@@ -3897,7 +3914,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     return {
       ok: true,
       advice,
-      scopeKey: `${profile.id}:propose_exercise_remove:${day.day}:${target.exIndex}`,
+      scopeKey: `${profile.id}:propose_exercise_remove:${day.day}:${target.exIndex}:${on.weekNumber}`,
       preconditions: { day: day.day, exIndex: target.exIndex, currentExerciseName: target.exerciseName },
       payload: { weekNumber: on.weekNumber, dayName: day.day, sayDay: on.sayDay, exIndex: target.exIndex, exerciseName: target.exerciseName, scope },
       preImage: mesocycle,
@@ -3978,7 +3995,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         profile, before: mesocycle, after: trial.mesocycle, weekNumber: on.weekNumber,
         dayName: day.day, kind: 'reorder', scope: 'today', exerciseName: moving.exerciseName, exclusions: exerciseExclusions,
       }),
-      scopeKey: `${profile.id}:propose_exercise_reorder:${day.day}:${moving.exIndex}`,
+      scopeKey: `${profile.id}:propose_exercise_reorder:${day.day}:${moving.exIndex}:${on.weekNumber}`,
       preconditions: { day: day.day, exIndex: moving.exIndex, currentExerciseName: moving.exerciseName },
       payload: { weekNumber: on.weekNumber, dayName: day.day, sayDay: on.sayDay, fromIndex: moving.exIndex, toIndex, exerciseName: moving.exerciseName, neighbourName: neighbour.exerciseName, placement: beforeItem ? 'before' : 'after', scope: 'today' },
       preImage: mesocycle,
@@ -4458,7 +4475,16 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     const direction = rawArgs.direction === 'lighter' || rawArgs.direction === 'heavier' ? rawArgs.direction : null
     if (!dayName || !direction || mesocycle.length === 0) return null
 
-    const startWeek = activeSession.liveWeek
+    // THE WEEK THE DAY IS IN (the lead's review M1, device test B1): "make Thursday lighter just this week" said on a
+    // Sunday is next week's Thursday, so the card, its trial and the weeks it writes start there, never at today's.
+    const todaysWeek = mesocycle.find(w => w.week_number === activeSession.liveWeek)
+    if (!todaysWeek) return null
+    const on = editDayFor(dayName, todaysWeek)
+    // A day that cannot be edited says WHY ("Tuesday is down as football…"),
+    // rather than falling into the caller's "everything is at a limit".
+    if (!on.ok) return { refusal: on.reason }
+    const day = on.day
+    const startWeek = on.weekNumber
     // SCOPE, ADDED 13 Sep 2026. Until now this tool always meant "from this
     // week to the end of the plan", which is the wrong answer to "I'm knackered
     // today" — and it was the only lightening control the app had. 'today'
@@ -4479,13 +4505,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       .map(w => w.week_number)
     if (weekNumbers.length === 0) return null
 
-    const liveWeek = mesocycle.find(w => w.week_number === startWeek)
-    if (!liveWeek) return null
-    const on = editDayFor(dayName, liveWeek)
-    // A day that cannot be edited says WHY ("Tuesday is down as football…"),
-    // rather than falling into the caller's "everything is at a limit".
-    if (!on.ok) return { refusal: on.reason }
-    const day = on.day
+    const liveWeek = on.week
 
     const step = volumeStepForWeek(todayOnly ? liveWeek : { ...liveWeek, is_deload: false }, day, direction, profile, todayOnly ? 'today' : 'ongoing', on.sayDay)
     if (!step || !step.result.changed) {
@@ -4609,7 +4629,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     if (impact.cost) implications.push({ severity: 'warn', text: impact.cost })
 
     return {
-      scopeKey: `${profile.id}:propose_session_shorten:${day.day}:${activeSession.liveWeek}`,
+      scopeKey: `${profile.id}:propose_session_shorten:${day.day}:${on.weekNumber}`,
       preconditions: { day: day.day, exerciseCount: day.exercises.length },
       payload: { weekNumber: on.weekNumber, dayName: day.day, sayDay: on.sayDay, minutes, reason: typeof rawArgs.reason === 'string' ? rawArgs.reason : undefined },
       preImage: mesocycle,
@@ -4671,7 +4691,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     }
 
     return {
-      scopeKey: `${profile.id}:propose_session_rebuild:${day.day}:${activeSession.liveWeek}`,
+      scopeKey: `${profile.id}:propose_session_rebuild:${day.day}:${on.weekNumber}`,
       preconditions: { day: day.day, exerciseCount: day.exercises.length },
       payload: { weekNumber: on.weekNumber, dayName: day.day, sayDay: on.sayDay, exclusions: exerciseExclusions, reason: typeof rawArgs.reason === 'string' ? rawArgs.reason : undefined },
       preImage: mesocycle,
@@ -4723,10 +4743,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       if (isHedged(userSaid)) return { refusal: "Sounds like a maybe — say the word when you've decided and I'll change that day." }
       const named = sessionRefForDayArg(asked, { todayDate: activeSession.date, cells: dayCells, weekNumber: activeSession.liveWeek })
       if ('refusal' in named) return { refusal: named.refusal }
-      // "TOMORROW" ON THE WEEK'S LAST DAY is next week, which this week's days do not hold (the review): said plainly.
-      if (/\btomorrow\b/i.test(asked) && named.date !== addDays(activeSession.date, 1)) return { refusal: "Tomorrow starts a new week, so its session isn't in front of me yet. Ask me tomorrow and I'll change it then." }
-      if (named.date < activeSession.date) return { refusal: `${named.sayDay} has been and gone, so there's no session to change on it. If you trained something else that day, tell me and I'll log it.` }
-      const cell = trainingWeek.days.find(c => c.date === named.date)
+      // "TOMORROW" ON THE WEEK'S LAST DAY is in the days ahead the chat now reads (device test B1), never "not in front of me".
+      if (named.date < activeSession.date) return { refusal: dayGoneRefusal(named.sayDay) }
+      const cell = dayCells.find(c => c.date === named.date)
       if (!cell || cell.planWeek == null) return { refusal: "I can't see that day's plan just now. Try again in a moment." }
       const ref = sessionRefFromCell(cell, cell.planWeek)
       const target = editTarget(ref)
@@ -4770,7 +4789,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     const words = buildSessionKindTodayProposal(plan.offer, 'today')
     const reason = typeof rawArgs.reason === 'string' ? rawArgs.reason : undefined
     return {
-      scopeKey: `${profile.id}:propose_session_kind_today:${on.day.day}:${activeSession.liveWeek}`,
+      scopeKey: `${profile.id}:propose_session_kind_today:${on.day.day}:${on.weekNumber}`,
       preconditions: { day: on.day.day, kind },
       payload: { weekNumber: on.weekNumber, dayName: on.day.day, sayDay: on.sayDay, offer: plan.offer, reason },
       preImage: mesocycle,
@@ -4850,7 +4869,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     const line = `${prescriptionLine({ activity, duration: sessionMinutes, targetRpe })}${rounds ? `, ${blockShape(rounds)}` : ''}`
 
     return {
-      scopeKey: `${profile.id}:propose_cardio_session:${day.day}:${activeSession.liveWeek}`,
+      scopeKey: `${profile.id}:propose_cardio_session:${day.day}:${on.weekNumber}`,
       preconditions: { day: day.day, hadActivity: !wasRest },
       payload: {
         weekNumber: on.weekNumber,
@@ -6306,6 +6325,21 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     return {}
   }
 
+  /** One context note kept, and the receipt that says so (with its Undo). */
+  const saveContextNote = async (rawPhrase: string, displayText: string): Promise<ChatReceiptView> => {
+    notesThisSession.current.push({ display_text: displayText, raw_phrase: rawPhrase })
+    const row = await createContextFact({ profileId: profile.id!, source: 'chat', rawPhrase, displayText })
+    await onMemoryChanged()
+    return {
+      kind: 'memory_context_fact_saved',
+      title: 'Saved to memory',
+      rows: [{ label: 'Noted', detail: displayText }],
+      status: 'done',
+      undoToken: row.id,
+      resolvedAt: new Date().toISOString(),
+    }
+  }
+
   const resolveAndSaveMemory = async (intent: { tool: 'record_fact' | 'record_goal' | 'record_context_fact' | 'set_display_name'; rawArgs: Record<string, unknown> }): Promise<{ text: string; receipt?: ChatReceiptView }> => {
     const args = intent.rawArgs
     const profileId = profile.id
@@ -6343,21 +6377,11 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       if (!rawPhrase || displayText === '“”') return { text: '' }
       // A REGULAR SPORT IS OTHER TRAINING, NOT A NOTE, AND A NOTE IS KEPT ONCE (device test W5): the app offers the
       // other-training card for the sport after this turn; the same note already kept is not kept again.
+      // KEPT UNLESS THE CARD IS MADE (the lead's review S4): a sport the app will offer is HELD, and saved after the
+      // turn only if no other-training card was actually created (another card, a safety offer, a refusal, a failure).
+      if (sportToOffer(rawPhrase, profile.concurrent_activities)) { heldSportNote.current = { rawPhrase, displayText }; return { text: '' } }
       if (sportIsOtherTraining(rawPhrase, profile.concurrent_activities) || alreadyNoted({ displayText, rawPhrase }, [...memoryContextFacts, ...notesThisSession.current])) return { text: '' }
-      notesThisSession.current.push({ display_text: displayText, raw_phrase: rawPhrase })
-      const row = await createContextFact({ profileId, source: 'chat', rawPhrase, displayText })
-      await onMemoryChanged()
-      return {
-        text: 'Thanks for telling me.',
-        receipt: {
-          kind: 'memory_context_fact_saved',
-          title: 'Saved to memory',
-          rows: [{ label: 'Noted', detail: displayText }],
-          status: 'done',
-          undoToken: row.id,
-          resolvedAt: new Date().toISOString(),
-        },
-      }
+      return { text: 'Thanks for telling me.', receipt: await saveContextNote(rawPhrase, displayText) }
     }
 
     if (intent.tool === 'record_fact') {
@@ -7593,10 +7617,11 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         else if (adaptation) built = { scopeKey: adaptation.scopeKey, preconditions: adaptation.preconditions, payload: adaptation.payload as unknown as Record<string, unknown>, preImage: adaptation.preImage, diff: adaptation.diff }
       } else if (result.proposal.kind === 'propose_volume_change' && result.proposal.rawArgs
         // ONE LIFT'S WEIGHT IS NOT THE DAY'S VOLUME (his device test B7): "heavier on deadlifts" is the dose card's.
-        && oneLiftWeightAsk(userSaid, (mesocycle.find(w => w.week_number === activeSession.liveWeek)?.days.find(d => d.day.toLowerCase() === String(result.proposal?.rawArgs?.day ?? '').toLowerCase())?.exercises ?? []).map(e => e.name))) {
-        const dayName = String(result.proposal.rawArgs.day ?? '')
-        const lift = oneLiftWeightAsk(userSaid, (mesocycle.find(w => w.week_number === activeSession.liveWeek)?.days.find(d => d.day.toLowerCase() === dayName.toLowerCase())?.exercises ?? []).map(e => e.name))!
-        refusal = oneLiftWeightReply(lift, dayName.charAt(0).toUpperCase() + dayName.slice(1).toLowerCase())
+        // The day is resolved as every chat edit resolves it (the lead's review S3): "today", "tomorrow" and a weekday
+        // ahead, each in its own plan week.
+        && oneLiftWeightAsk(userSaid, liftsOnDay(String(result.proposal.rawArgs.day ?? '')).names)) {
+        const on = liftsOnDay(String(result.proposal.rawArgs.day ?? ''))
+        refusal = oneLiftWeightReply(oneLiftWeightAsk(userSaid, on.names)!, on.sayDay)
       } else if (result.proposal.kind === 'propose_volume_change' && result.proposal.rawArgs) {
         const volume = buildVolumeChangeProposal(result.proposal.rawArgs)
         if (volume && 'refusal' in volume) refusal = volume.refusal
@@ -8502,6 +8527,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     // memory notes while the Pregnant tick, the calories and the food rule stayed off; "pause my plan for a week, I'm on
     // holiday" got "have a fantastic holiday" and nothing paused. When the turn carried no card, the app raises the one
     // the words asked for. Nothing changes until it is tapped.
+    let sportCard = false
     if (!failed && !pendingAction) {
       if (saidPregnant(userText) && !isPregnant(profile)) await offerFromApp('propose_pregnancy_tick', buildPregnancyTickProposal(userText))
       // "I'M ALLERGIC TO TREE NUTS" offers the allergy card (his ruling 15 Nov 2026); never saved silently.
@@ -8519,20 +8545,28 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         const ca = sport ? buildConcurrentActivityProposal({ name: sport.name, days: sport.days, intensity: sport.intensity, movement_demands: sport.movement_demands, ...(sport.timeOfDay ? { time_of_day: sport.timeOfDay } : {}) }) : null
         if (ca) {
           const finished = await finishRebuildCard('propose_concurrent_activity', { scopeKey: ca.scopeKey, preconditions: ca.preconditions, payload: ca.payload as unknown as Record<string, unknown>, preImage: ca.preImage, diff: ca.diff }, {})
-          if (!('refusal' in finished)) await offerFromApp('propose_concurrent_activity', finished.built)
+          if (!('refusal' in finished)) sportCard = await offerFromApp('propose_concurrent_activity', finished.built)
         }
       }
+    }
+    // THE HELD SPORT NOTE (S4): no other-training card was made this turn, so what he said is kept as a note after all.
+    const held = heldSportNote.current
+    heldSportNote.current = null
+    if (held && !sportCard && profile.id) {
+      const receipt = await saveContextNote(held.rawPhrase, held.displayText).catch(() => null)
+      if (receipt) setMessages(prev => [...prev, { role: 'assistant' as const, content: '', status: 'complete' as const, receipt }])
     }
   }
 
   /** A card the APP raises (never the coach): stored like any offer, so Apply runs the same confirm. */
   const offerFromApp = async (kind: string, built: { scopeKey: string; preconditions: Record<string, unknown>; payload: Record<string, unknown>; preImage?: MesocycleWeek[]; diff: import('@/lib/pending-actions-store').ProposalDiff }) => {
-    if (!profile.id) return
+    if (!profile.id) return false
     try {
       const row = await createPendingAction({ profileId: profile.id, actionClass: 'plan_mutation', kind, scopeKey: built.scopeKey, preconditions: built.preconditions, payload: built.payload, preImage: built.preImage, diff: built.diff })
       const pa: ChatPendingActionView = { id: row.id, kind: row.kind, status: row.status, diff: row.diff, expiresAt: row.expires_at }
       setMessages(prev => [...prev, { role: 'assistant' as const, content: describeProposalClientSide(pa), status: 'complete' as const, pendingAction: pa }])
-    } catch { /* an offer that could not be stored is simply not shown */ }
+      return true
+    } catch { /* an offer that could not be stored is simply not shown */ return false }
   }
 
   /** "Record your tree-nut allergy?": the allergy card's offer from the chat (docs/plans/allergy-card.md). */
@@ -8799,7 +8833,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       const payload = row.payload as unknown as ExerciseSwapPayload
       const scope: SwapScope = editedScope === 'permanent' ? 'permanent' : payload.scope
       appliedScope = scope
-      const result = await executeExerciseSwap(profile, mesocycle, { ...payload, scope }, { profile: poolProfile, exclusions: exerciseExclusions, latestDate: editReachesUntil(scope) })
+      const result = await executeExerciseSwap(profile, mesocycle, { ...payload, scope }, { profile: poolProfile, exclusions: exerciseExclusions, latestDate: editReachesUntil(scope, payload.weekNumber) })
       onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
       receipt = sayReceipt(result.receipt, payload)
       const ok = receipt.failed.length === 0
@@ -9424,7 +9458,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       const payload = row.payload as unknown as ExerciseDosePayload
       const scope: SwapScope = editedScope === 'today' ? 'today' : editedScope === 'permanent' ? 'permanent' : payload.scope
       appliedScope = scope
-      const result = await executeExerciseDose(poolProfile, mesocycle, { ...payload, scope }, editReachesUntil(scope))
+      const result = await executeExerciseDose(poolProfile, mesocycle, { ...payload, scope }, editReachesUntil(scope, payload.weekNumber))
       onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
       receipt = sayReceipt(result.receipt, payload)
       const ok = receipt.failed.length === 0
@@ -9516,7 +9550,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       // THE BUTTON SHE TAPPED IS THE SCOPE (29 Oct 2026): "Rest of block" applied today only, from the offer's own scope.
       const addPayload = { ...(row.payload as unknown as ExerciseAddPayload), ...(editedScope === 'permanent' || editedScope === 'today' ? { scope: editedScope as SwapScope } : {}) }
       appliedScope = addPayload.scope
-      const result = await executeExerciseAdd(poolProfile, mesocycle, addPayload, exerciseExclusions, editReachesUntil(addPayload.scope))
+      const result = await executeExerciseAdd(poolProfile, mesocycle, addPayload, exerciseExclusions, editReachesUntil(addPayload.scope, addPayload.weekNumber))
       receipt = sayReceipt(result.receipt, row.payload as unknown as ExerciseAddPayload)
       const ok = receipt.failed.length === 0
       title = ok ? RECEIPTS['propose_exercise_add'].done : RECEIPTS['propose_exercise_add'].failed

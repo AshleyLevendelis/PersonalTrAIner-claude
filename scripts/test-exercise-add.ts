@@ -451,7 +451,7 @@ async function main() {
   // the file, on the import line. The resolver is now one exported function
   // that both the card and the confirm use, so the property can be asserted by
   // running it.
-  check('the card goes through the one resolver', /resolveAdditionAnywhere\(item, poolProfile, exerciseExclusions, editReachesUntil\('permanent'\)\)/.test(client))
+  check('the card goes through the one resolver', /resolveAdditionAnywhere\(item, poolProfile, exerciseExclusions, editReachesUntil\('permanent', on\.weekNumber\)\)/.test(client))
 
   // THE CONFIRM IS RUN, NOT READ. Grepping the executor for the resolver's
   // name survived a mutation that replaced the call with a raw catalogue

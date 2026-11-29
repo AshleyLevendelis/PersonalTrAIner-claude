@@ -920,7 +920,9 @@ console.log('\n3. Nothing has crept back up')
   // day; the last commit measured 3695.
   // MOVED 29 Nov 2026: 3715 -> 3725, Builder A's screens merged into Builder E's branch and the lead's last review of the
   // coach routes. MEASURED 3716 that day.
-  const TOTAL_BUDGET_KB = 3725
+  // MOVED 29 Nov 2026: 3725 -> 3735, Builders A and D merged into Builder E's branch for device test B1, B2 and B10,
+  // and the lead's review fixes on top. MEASURED 3725 that day.
+  const TOTAL_BUDGET_KB = 3735
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

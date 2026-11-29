@@ -27,17 +27,25 @@ check('2d. editDayFor writes into the week the ref is in', /mesocycle\.find\(x =
 
 console.log('§3 every edit builder writes the week of its day, never today\'s')
 const L = chat.split('\n')
-const starts = L.map((l, i) => (l.includes('const on = editDayFor(') && !l.includes('editDayFor(dayName, liveWeek)') ? i : -1)).filter(i => i >= 0)
+const starts = L.map((l, i) => (l.includes('const on = editDayFor(') ? i : -1)).filter(i => i >= 0)
 let leaks: string[] = []
 for (const st of starts) {
   let en = st
   while (en < L.length && !/^  \}$/.test(L[en])) en++
-  for (let i = st + 1; i < en; i++) if (/weekNumber: activeSession\.liveWeek|currentWeekNumber: activeSession\.liveWeek|week_number === activeSession\.liveWeek/.test(L[i])) leaks.push(`${i + 1}: ${L[i].trim().slice(0, 80)}`)
+  // Today's week may only be read to START the lookup (editDayFor's fallback); after it, every read, write and card key
+  // is the day's own week (the lead's review M1 and NICE: the volume change, and the keys that told two Thursdays apart).
+  for (let i = st + 1; i < en; i++) if (/activeSession\.liveWeek/.test(L[i])) leaks.push(`${i + 1}: ${L[i].trim().slice(0, 80)}`)
 }
-check('3a. nine builders found', starts.length === 9, starts.length)
+check('3a. ten builders found (the volume change among them)', starts.length === 10, starts.length)
 check('3b. none writes or reads today\'s week after resolving its day', leaks.length === 0, leaks)
 check('3c. a swap for another day carries its date for the receipt', /\.\.\.\(on\.ref\.date !== activeSession\.date \? \{ date: on\.ref\.date \} : \{\}\)/.test(chat))
 check('3d. the swap\'s one-day button is labelled with the day', /\.\.\.\(justDayLabel\(on\.ref\.date, activeSession\.date\) \? \{ labels: \{ today: justDayLabel\(on\.ref\.date, activeSession\.date\)/.test(chat))
+
+check('3e. a day already gone is refused before any edit, in the one sentence', /if \(ref\.date < activeSession\.date\) return \{ ok: false, reason: dayGoneRefusal\(ref\.sayDay\) \}/.test(chat))
+check('3f. the rest-day session card finds a day ahead among the days ahead (S1)', /const cell = dayCells\.find\(c => c\.date === named\.date\)/.test(chat))
+check('3g. a Whole-block hard stop is judged at the end of the block the edit is in (M2)', /const editReachesUntil = \(scope: SwapScope, weekNumber: number = activeSession\.liveWeek\)[\s\S]{0,600}lastDayOfBlock\(mesocycle, weekNumber,/.test(chat)
+  && (chat.match(/editReachesUntil\('permanent'\)/g) ?? []).length === 0
+  && (chat.match(/editReachesUntil\((?:scope|addPayload\.scope)\)/g) ?? []).length === 0, (chat.match(/editReachesUntil\([^)]*\)/g) ?? []))
 
 console.log('§4 the swap card says the reps it will write')
 check('4a. sets × reps read off the trial slot', /const incoming = trial\.find\(w => w\.week_number === on\.weekNumber\)/.test(chat))

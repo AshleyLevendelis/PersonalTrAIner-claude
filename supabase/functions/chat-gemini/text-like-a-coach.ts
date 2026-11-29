@@ -47,6 +47,11 @@ const BOLD_UNDERSCORES = /(^|[^\w])__(?=\S)([^_\n]+?)(?<=\S)__(?=[^\w]|$)/g
 const APP_NOTES = /[ \t]*\[(?:↩[^\]\n]*|said (?:on|earlier)[^\]\n]*|(?:OPEN|CLOSED): [^\]\n]*)\][ \t]*/g
 
 export function withoutAppNotes(text: string): string {
+  // A reply with no note is returned exactly as written (the lead's review, NICE): the tidying is only for the gap a
+  // note leaves, never a rewrite of every reply's spacing.
+  APP_NOTES.lastIndex = 0
+  if (!APP_NOTES.test(text)) return text
+  APP_NOTES.lastIndex = 0
   return text.replace(APP_NOTES, ' ').replace(/^ +/gm, '').replace(/ {2,}/g, ' ').replace(/ +$/gm, '')
 }
 

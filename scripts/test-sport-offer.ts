@@ -41,7 +41,8 @@ check('4c. a different note is kept', !alreadyNoted({ displayText: 'Has two kids
 check('4d. an empty quote never matches an empty stored quote', !alreadyNoted({ displayText: 'New', rawPhrase: '' }, [{ display_text: 'Old', raw_phrase: '' }]))
 console.log('§5 the chat calls them')
 const chat = readFileSync('src/components/ChatAssistant.tsx', 'utf8').replace(/\/\/.*$/gm, '')
-check('5a. the save handler skips a sport and a repeat', /sportIsOtherTraining\(rawPhrase, profile\.concurrent_activities\) \|\| alreadyNoted\(/.test(chat))
+check('5a. the save handler holds an offerable sport, and skips a recorded sport and a repeat', /if \(sportToOffer\(rawPhrase, profile\.concurrent_activities\)\) \{ heldSportNote\.current = \{ rawPhrase, displayText \}; return \{ text: '' \} \}/.test(chat) && /sportIsOtherTraining\(rawPhrase, profile\.concurrent_activities\) \|\| alreadyNoted\(/.test(chat))
+check('5a2. ...and the held note is saved after the turn unless the card was made (S4)', /sportCard = await offerFromApp\('propose_concurrent_activity'/.test(chat) && /if \(held && !sportCard && profile\.id\)/.test(chat) && /return true\n\s*\} catch \{[^}]*return false \}/.test(chat))
 check('5b. the app offers the card from sportToOffer, through the rebuild trial', /sportToOffer\(userText, profile\.concurrent_activities\)[\s\S]{0,600}finishRebuildCard\('propose_concurrent_activity'[\s\S]{0,300}offerFromApp\('propose_concurrent_activity'/.test(chat))
 check('5c. an app offer keeps the pre-image Undo needs', /preImage: built\.preImage, diff: built\.diff \}\)/.test(chat))
 

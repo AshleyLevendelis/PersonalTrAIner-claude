@@ -24,6 +24,11 @@ for (const said of ['make Tuesday heavier', 'go heavier tuesday, I feel great', 
   check(`"${said}" is not a one-lift weight question on this day`, oneLiftWeightAsk(said, day) === null, oneLiftWeightAsk(said, day))
 }
 check('a word that says how, not which ("dumbbell"), never picks a lift: the rows are still the rows', oneLiftWeightAsk("more weight on my rows, I'm on a dumbbell", ['Dumbbell Bench Press', 'Barbell Rows']) === 'Barbell Rows', oneLiftWeightAsk("more weight on my rows, I'm on a dumbbell", ['Dumbbell Bench Press', 'Barbell Rows']))
+// THE DAY AS THE SUBJECT (the lead's review S3): a lift named as the REASON for a lighter day is not its weight.
+for (const said of ['can Tuesday be lighter, deadlifts wrecked me', 'make today lighter, my deadlifts were awful yesterday', 'I need a lighter session, bench killed me']) {
+  check(`"${said}" is the day's volume, the lift only its reason`, oneLiftWeightAsk(said, day) === null, oneLiftWeightAsk(said, day))
+}
+check('...while "lighter on deadlifts" is still the weight on that lift', oneLiftWeightAsk('can I go lighter on deadlifts tomorrow', day) === 'Conventional Deadlifts', oneLiftWeightAsk('can I go lighter on deadlifts tomorrow', day))
 check('two lifts named with a weight word: not one lift', oneLiftWeightAsk('heavier on bench and deadlifts', day) === null)
 check('the reply names the lift and the day, asks for the weight, and leaves more sets open', /Conventional Deadlifts/.test(oneLiftWeightReply('Conventional Deadlifts', 'Tuesday')) && /Tuesday/.test(oneLiftWeightReply('Conventional Deadlifts', 'Tuesday')) && /weight you want/.test(oneLiftWeightReply('Conventional Deadlifts', 'Tuesday')) && /more sets/.test(oneLiftWeightReply('Conventional Deadlifts', 'Tuesday')))
 
@@ -32,6 +37,7 @@ const chat = readFileSync('src/components/ChatAssistant.tsx', 'utf8')
 const guard = chat.indexOf("&& oneLiftWeightAsk(userSaid,")
 const build = chat.indexOf('const volume = buildVolumeChangeProposal(result.proposal.rawArgs)')
 check('the one-lift check runs before the volume card is built, and refuses in words', guard > 0 && build > guard && /refusal = oneLiftWeightReply\(/.test(chat.slice(guard, build)))
+check('...over the day as every chat edit resolves it (today, tomorrow, a day ahead in its own week)', /oneLiftWeightAsk\(userSaid, liftsOnDay\(/.test(chat) && /const liftsOnDay = [\s\S]{0,300}editDayFor\(dayArg, todaysWeek\)/.test(chat))
 const srv = readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8')
 check('the volume tool says "heavier" there is the whole day, and one lift is the dose tool', /'Heavier' HERE MEANS MORE WORK ACROSS THE WHOLE DAY[^"]*propose_exercise_dose, never this/.test(srv))
 check('...and the dose trigger says heavier on one lift is its own', /'Heavier' or 'more weight' on ONE lift is this tool, never the day's volume change/.test(srv))
