@@ -329,6 +329,12 @@ function isCertainCatalogueMatch(query: string, name: string): boolean {
   return ` ${wordsOf(name)}`.includes(` ${q}`)
 }
 
+/** "Air Squats" to "Air Squat", "Bench Presses" to "Bench Press": a plural reaches an entry the catalogue keeps in the
+ *  singular (Builder C's exam find, 29 Nov 2026: "air squats" was unknown while "air squat" resolved). */
+function singularLastWord(phrase: string): string {
+  return phrase.replace(/(ss|sh|ch|x)es$/i, '$1').replace(/([^s])s$/i, '$1')
+}
+
 export function resolveExerciseName(phrase: string, todaysPlanExerciseNames: string[]): ExerciseResolution {
   const trimmed = phrase.trim()
   // AN EMPTY PHRASE MATCHES NOTHING, and saying so here is not belt-and-braces.
@@ -338,7 +344,7 @@ export function resolveExerciseName(phrase: string, todaysPlanExerciseNames: str
   if (!trimmed) return { resolution: 'unknown', exerciseId: '', exerciseName: '' }
 
   // Exact catalog match.
-  const exact = getExerciseEntry(trimmed)
+  const exact = getExerciseEntry(trimmed) ?? getExerciseEntry(singularLastWord(trimmed))
   if (exact) return { resolution: 'resolved', exerciseId: exact.id, exerciseName: exact.name, via: 'exact' }
 
   const lower = trimmed.toLowerCase()

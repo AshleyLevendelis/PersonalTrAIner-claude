@@ -232,5 +232,18 @@ console.log('\nTHE SEARCH BOXES READ "RDL" (4 Nov 2026, her "add RDL as a search
   check('the strict resolver is untouched ("step-downs" bans nothing it did not before)', searchExerciseCatalog('step-downs', 20).length === 0)
 }
 
+// BUILDER C'S EXAM FIND (29 Nov 2026): "set me up a hotel workout: push-ups, bodyweight squats and lunges" was refused
+// because "bodyweight squats" was unknown; "bodyweight squat" reached a marching drill; "air squats" missed "Air Squat".
+{
+  const named = (x: string) => { const r = resolveExerciseName(x, []); return r.resolution === 'resolved' ? r.exerciseName : r.resolution }
+  for (const [said, means] of [['bodyweight squats', 'Air Squat'], ['bodyweight squat', 'Air Squat'], ['body weight squats', 'Air Squat'],
+    ['air squats', 'Air Squat'], ['bench presses', 'Barbell Bench Press'], ['military presses', 'Overhead Press'], ['push-ups', 'Push-Ups']] as const) {
+    check(`"${said}" is ${means}`, named(said) === means, named(said))
+  }
+  check('"bodyweight squat" is never the marching drill', named('bodyweight squat') !== 'Bodyweight Squat Marches')
+  check('an -es plural is singular in the alias key ("presses" is "press", never "presse")', normaliseAliasPhrase('bench presses') === 'bench press', normaliseAliasPhrase('bench presses'))
+  check('...and "ss" words keep their s ("press" stays "press")', normaliseAliasPhrase('press') === 'press')
+}
+
 console.log(`\n${ran} checks ran, ${failures} failed`)
 if (failures > 0) process.exit(1)
