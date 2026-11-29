@@ -46,6 +46,8 @@ export interface SessionRefCell {
   swappedForActivity?: string | null
   markedMissed?: boolean
   deliberateRest?: boolean
+  /** The plan week this DATE is in (useTrainingWeek reads it per date). A ref is keyed by it, never by today's week. */
+  planWeek?: number
 }
 
 export type SessionRefKind =
@@ -103,7 +105,9 @@ export function sessionRefFromCell(cell: SessionRefCell, weekNumber: number): Se
     // The row the session CAME from on a moved-in day; the weekday's own row
     // everywhere else (which is what a rest day's cardio is written to).
     planDayName: !movedTo && movedFrom ? (session?.day ?? movedFrom.dayName) : (session?.day ?? cell.dayName),
-    weekNumber,
+    // The week THIS date is in when the cell knows it (device test, 29 Nov 2026, B1): on a Sunday the coming Monday
+    // is in the next plan week, and an edit keyed by today's week wrote into a day already gone.
+    weekNumber: cell.planWeek ?? weekNumber,
     session,
     kind,
     movedFrom,
@@ -137,7 +141,10 @@ export function sessionRefForPlanDay(input: { date: string; planDayName: string;
 export interface DayArgContext {
   /** Today's date, from the app's one clock. */
   todayDate: string
-  /** The seven resolved cells of the live week. */
+  /**
+   * The resolved cells the caller holds: the live Monday-to-Sunday week AND the seven days from today (the strip's
+   * window), so a weekday named on a Sunday can be found on the date it means. Looked up by DATE only.
+   */
   cells: SessionRefCell[]
   weekNumber: number
   /**
@@ -162,25 +169,36 @@ export function sessionRefForDayArg(dayArg: string, ctx: DayArgContext): Session
   const unknown = { refusal: a ? `I don't have a "${dayArg.trim()}" on your plan this week — which day did you mean?` : 'Which day did you want to change?' }
   const todayCell = cells.find(c => c.date === todayDate)
 
-  let cell: SessionRefCell | undefined
-  if (!a || a === 'today') {
-    cell = todayCell
-  } else if (a === 'tomorrow') {
-    const i = todayCell ? WEEKDAYS.indexOf(norm(todayCell.dayName)) : -1
-    if (i === -1) return unknown
+  // EVERY DAY NAMED IS A DATE (device test, 29 Nov 2026, B1). A weekday used to be matched by NAME over the
+  // Monday-to-Sunday week, which on a Sunday holds no day ahead: "swap my squats" for Thursday rewrote the Thursday
+  // three days BEFORE, a missed day, and said "Swapped". A weekday now means the coming one (today included), "last
+  // Thursday" the one just gone, "tomorrow" tomorrow's date; the cell is found by that date or not at all, never
+  // by its name, so a caller holding too few days gets a question, never last week's row.
+  const dateIn = (days: number) => {
     const d = new Date(`${todayDate}T12:00:00`)
-    d.setDate(d.getDate() + 1)
-    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-    // Sunday's "tomorrow" is next week, which these seven cells do not hold.
-    // The plan is a weekly pattern, so the same weekday's row is the honest
-    // stand-in — and it is what this lookup did before it knew about dates.
-    cell = cells.find(c => c.date === iso) ?? cells.find(c => norm(c.dayName) === WEEKDAYS[(i + 1) % 7])
+    d.setDate(d.getDate() + days)
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  }
+  const todayIdx = new Date(`${todayDate}T12:00:00`).getDay()
+  const byDate = (iso: string) => cells.find(c => c.date === iso)
+  const last = /^last\s+/.test(a)
+  const word = a.replace(/^(?:last|this|next|on)\s+/, '').replace(/'s$/, '')
+  let cell: SessionRefCell | undefined
+  if (!word || word === 'today') {
+    cell = byDate(todayDate)
+  } else if (word === 'tomorrow') {
+    cell = byDate(dateIn(1))
   } else {
-    cell = cells.find(c => norm(c.dayName) === a)
-    if (!cell) {
-      const prefixed = cells.filter(c => norm(c.dayName).startsWith(a) || a.startsWith(norm(c.dayName)))
-      cell = prefixed.length === 1 ? prefixed[0] : undefined
-    }
+    const exact = WEEKDAYS.indexOf(word)
+    const prefixed = WEEKDAYS.filter(w => word.length >= 3 && (w.startsWith(word) || word.startsWith(w)))
+    const idx = exact !== -1 ? exact : prefixed.length === 1 ? WEEKDAYS.indexOf(prefixed[0]) : -1
+    if (idx === -1) return unknown
+    const ahead = (idx - todayIdx + 7) % 7
+    // ONE EXCEPTION, the moved session: this week's Monday moved to today or later is still "my Monday session".
+    const pastOne = ahead === 0 ? undefined : byDate(dateIn(ahead - 7))
+    cell = !last && pastOne?.movedTo && pastOne.movedTo.date >= todayDate
+      ? pastOne
+      : byDate(dateIn(last ? (ahead === 0 ? -7 : ahead - 7) : ahead))
   }
   if (!cell) return unknown
 

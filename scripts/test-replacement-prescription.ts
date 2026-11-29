@@ -445,6 +445,24 @@ async function main() {
   const builtSlot = await buildReplacementSlot(repSlot, ote, cleared, wkAA, false)
   const expectKg = prescribeLoad(ote, cleared, { targetRpeLabel: 'RPE 6-7', isFirstBlock: false, sets: 3, repRangeLabel: builtSlot.reps }).starting_weight_kg
   check('buildReplacementSlot prices the weight for the reps it writes', builtSlot.suggested_load_kg === expectKg && builtSlot.reps === prog.reps, { kg: builtSlot.suggested_load_kg, expectKg, reps: builtSlot.reps })
+
+  // -------------------------------------------------------------------------
+  console.log('\n[6] A new MAIN lift: the main lift\'s reps, the plan\'s untested price (device test, 29 Nov 2026, B1)')
+  // -------------------------------------------------------------------------
+  // "swap my squats" put a Smith squat in the barbell squat's main slot at about 117.5 kg x 9-11, beside the plan's own
+  // 80 x 6-8: its accessory bracket and the full estimate, where every other untested lift in the plan starts light.
+  const mainSlot: Exercise = { name: 'Barbell Squats', sets: 3, reps: '6-8', rest: '150s', substitution: '', prescription_type: 'reps', intensity: 'RPE 7-8', tier: 'tier_1_primary' }
+  const smith = getExerciseEntry('Smith Machine Squat')!
+  const price = (reps: string, calibration: boolean) => prescribeLoad(smith, cleared, { targetRpeLabel: 'RPE 7-8', isFirstBlock: false, sets: 3, repRangeLabel: reps, isCalibrationWeek: calibration }).starting_weight_kg!
+  const newMain = await silencedAsync(() => buildReplacementSlot(mainSlot, smith, cleared, wkAA, true, true))
+  check('a compound taking the main slot does the main lift\'s reps (6-8), not its own bracket', newMain.reps === '6-8', newMain.reps)
+  check('(its own bracket differs, so the check above can fail)', replacementProgramming(mainSlot, smith, cleared, wkAA).reps !== '6-8', replacementProgramming(mainSlot, smith, cleared, wkAA).reps)
+  check('in a plan with a testing week it starts at the plan\'s untested price, under the full estimate',
+    newMain.suggested_load_kg === price('6-8', true) && price('6-8', true) < price('6-8', false), { kg: newMain.suggested_load_kg, light: price('6-8', true), full: price('6-8', false) })
+  const noCalMain = await silencedAsync(() => buildReplacementSlot(mainSlot, smith, cleared, wkAA, true, false))
+  check('...and at the estimate in a plan that skipped testing, as that plan\'s own lifts are', noCalMain.suggested_load_kg === price('6-8', false), { kg: noCalMain.suggested_load_kg, full: price('6-8', false) })
+  const iso = getExerciseEntry('Leg Extensions')!
+  check('an isolation in the main slot keeps its own prescription', replacementProgramming(mainSlot, iso, cleared, wkAA, true).reps === replacementProgramming(mainSlot, iso, cleared, wkAA).reps, replacementProgramming(mainSlot, iso, cleared, wkAA, true))
 }
 
 async function silencedAsync<T>(fn: () => Promise<T>): Promise<T> {

@@ -371,19 +371,6 @@ export async function recomputeLoad(
   // A WARM-UP MOVE IS PRICED FROM THE PERSON, as generation prices it (24 Nov 2026, warmup.ts primerPrescription):
   // never the testing week's discount, never its own halved weight read back as last week's.
   if (entry.mechanics_tier === 'primer') return primerPrescription(entry, profile, sets)
-  if (isMainLiftReset) {
-    // NOTE, 9 Oct 2026: `isFirstBlock` below is accepted by prescribeLoad and
-    // read by nothing — so the "conservative first-prescription" this
-    // function's doc comment promises a new main lift has only ever been the
-    // sentence, never a lighter number. Left exactly as it was (changing what
-    // a swapped-in main lift weighs is its own decision, recorded in BACKLOG);
-    // said here so the comment above stops being believed.
-    const load = prescribeLoad(entry, profile, {
-      targetRpeLabel: intensity, isFirstBlock: true, sets, repRangeLabel: reps, isCalibrationWeek,
-    })
-    return { ...load, basis: `New lift — find your working weight this session, then let it ramp from here. ${load.basis}` }
-  }
-
   const repHigh = parseRepsHigh(reps)
   let recommendation = null as Awaited<ReturnType<typeof import('./progression-engine').getDoubleProgressionRecommendation>>
   if (profile.id && repHigh != null) {
@@ -391,7 +378,13 @@ export async function recomputeLoad(
     recommendation = await getDoubleProgressionRecommendation(profile.id, entry.name, new Date().toISOString().split('T')[0], repHigh)
   }
 
-  return prescribeLoad(entry, profile, {
+  // A NEW MAIN LIFT IS PRICED AS EVERY OTHER UNTESTED LIFT IN ITS PLAN (device test, 29 Nov 2026, B1; CSCS, mine).
+  // It had its own branch: the full estimate, never his log on the lift, never the plan's testing-week start, so a
+  // Smith squat swapped in for a barbell squat printed about 117.5 kg x 9-11 beside the plan's own 80 x 6-8. A lift
+  // taking the main slot is the session's heaviest work and the one he has never done on this kit: his log wins; in a
+  // plan with a testing week, the light start the plan gave its own untested lifts; else the estimate. The card says
+  // to find the working weight this session, as before.
+  const load = prescribeLoad(entry, profile, {
     targetRpeLabel: intensity,
     isFirstBlock: false,
     sets,
@@ -401,6 +394,9 @@ export async function recomputeLoad(
     isCalibrationWeek: isCalibrationWeek || (planCalibrates && recommendation?.weightKg == null && previousLoadingWeek == null),
     unverifiedPreviousLoadingWeekKg: recommendation?.weightKg == null && !isCalibrationWeek && previousLoadingWeek?.step ? previousLoadingWeek.kg : undefined,
   })
+  return isMainLiftReset && recommendation?.weightKg == null
+    ? { ...load, basis: `New lift — find your working weight this session, then let it ramp from here. ${load.basis}` }
+    : load
 }
 
 export interface ReplacementProgramming {
@@ -450,6 +446,13 @@ export function replacementProgramming(
   entry: ExerciseEntry,
   profile: UserProfile,
   week: Pick<MesocycleWeek, 'phase_label' | 'week_in_block' | 'is_deload'>,
+  /**
+   * The incoming lift takes the day's MAIN-LIFT slot (device test, 29 Nov 2026, B1; CSCS, mine). A compound taking
+   * that place does the main lift's work, at the main lift's reps: a Smith squat in for the barbell squat is the
+   * same session's heavy work, and its own accessory bracket (9-11 here, against the slot's 6-8) made it a different
+   * session. An isolation or a hold keeps its own prescription.
+   */
+  takesMainLift = false,
 ): ReplacementProgramming {
   const incomingType = entry.prescription_type ?? 'reps'
   const typeChanged = incomingType !== (slot.prescription_type ?? 'reps')
@@ -477,6 +480,8 @@ export function replacementProgramming(
       tempo,
     }
   }
+  const compound = entry.mechanics_tier === 'tier1_compound' || entry.mechanics_tier === 'tier2_compound'
+  if (takesMainLift && compound && /^\d+(\s*-\s*\d+)?$/.test(slot.reps)) return { sets: slot.sets, reps: slot.reps, rest: slot.rest, tempo }
   const own = repRangeForIncomingExercise(entry, profile, week, slot.intensity)
   if (own != null) return { sets: slot.sets, reps: own, rest: slot.rest, tempo }
   // THE WEEK'S PHASE COULD NOT BE READ (a plan row saved under a phase name
@@ -539,7 +544,7 @@ export async function buildReplacementSlot(
    */
   previousLoadingWeek?: { kg: number; step: boolean },
 ): Promise<Exercise> {
-  const programming = replacementProgramming(slot, entry, profile, week)
+  const programming = replacementProgramming(slot, entry, profile, week, isMainLiftReset)
   const fresh = await recomputeLoad(entry, profile, slot.intensity || '', programming.sets, programming.reps, isMainLiftReset, week.isCalibrationWeek === true, planCalibrates, week.is_deload ? undefined : previousLoadingWeek)
   // A DELOAD STAYS A DELOAD. recomputeLoad prices a lift at its full working
   // weight whatever the week, so a swap made "for the rest of the block" used
