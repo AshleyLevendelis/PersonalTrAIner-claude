@@ -90,6 +90,8 @@ export interface PendingActionReceipt {
   scope?: string
   /** What every plan week read once the card landed (offer-still-holds.ts), so Undo can tell a later change. */
   planAfter?: Record<string, string>
+  /** The macro split as it was AT APPLY (not when the card was shown), so Undo puts back what Apply replaced. */
+  splitBefore?: Record<string, unknown>
   /** A meal marked as eating out: the dish it showed before, so Undo puts THAT back (eating-out.ts). */
   previousMeal?: string | null
   /** A move between two meals of a day: each meal's pick before it (null: none, the day's own choice), for Undo. */

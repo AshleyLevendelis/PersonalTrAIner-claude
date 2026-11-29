@@ -1,0 +1,17 @@
+{
+  "name": "macro-split-preset-ask",
+  "why": "A definite ask for one of the app's macro presets ('higher protein') gets the card (Builder E's propose_macro_split, presets only).",
+  "messages": [
+    "switch my macros to the higher protein split"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_macro_split"
+        ]
+      }
+    ]
+  }
+}

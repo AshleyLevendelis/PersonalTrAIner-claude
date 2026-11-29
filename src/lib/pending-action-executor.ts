@@ -1990,7 +1990,8 @@ export async function executeRunningGoal(
 
 // CARDIO DAYS A WEEK, BY CHAT (28 Nov 2026, the lead's review of item 1, MUST 3-4): the coach's rebuild road, the same
 // as the running goal's. The card was read off a seeded trial (finishRebuildCard); this runs that seed. REBUILD FIRST,
-// WRITE SECOND: a rebuild that fails writes nothing, so the setting can never say 2 while the plan still has none.
+// WRITE SECOND: a rebuild that fails writes nothing. Once the count is saved, a week that fails to save leaves a
+// half-saved plan, and the receipt says exactly that (the count landed, which weeks did not), never "nothing changed".
 export interface CardioDaysPayload {
   cardioDays: 0 | 1 | 2 | 3
   fromWeek: number
@@ -2012,9 +2013,9 @@ export async function executeCardioDays(
     return { mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'rebuild', error: rebuild.error ?? 'The plan could not be rebuilt, so nothing was changed.' }] } }
   }
   const failed: { op: string; error: string }[] = []
-  let savedWeeks = 0
+  let countSaved = false
   if (profile.id) {
-    try { await updateProfileField(profile.id, { cardio_days_per_week: payload.cardioDays }) }
+    try { await updateProfileField(profile.id, { cardio_days_per_week: payload.cardioDays }); countSaved = true }
     catch (e) {
       failed.push({ op: 'save', error: isMissingColumnError(e as { code?: string; message?: string }, 'cardio_days_per_week')
         ? "Cardio days aren't switched on yet, so nothing was changed"
@@ -2023,18 +2024,20 @@ export async function executeCardioDays(
     if (failed.length === 0) {
       for (const week of rebuild.mesocycle) {
         if (week.week_number < payload.fromWeek) continue
-        try { await saveMesocycleWeek(profile.id, week); savedWeeks++ }
+        try { await saveMesocycleWeek(profile.id, week) }
         catch { failed.push({ op: 'save', error: `Week ${week.week_number} didn't save` }) }
       }
     }
   }
-  // THE TRUE STATE, said (MUST 4): the setting saved and only some weeks did is a half-saved plan, never "as it was".
-  if (failed.length > 0 && savedWeeks > 0) failed.unshift({ op: 'save', error: `Cardio days a week is saved as ${payload.cardioDays}, but not every week of your plan was rebuilt` })
+  // THE TRUE STATE, said (MUST 4): the count saved and a week did not is a half-saved plan. The count is LANDED (the
+  // caller updates the app's profile from it, and Undo stays offered to put everything back), the weeks that failed are
+  // failed, and one line says what that means for him.
+  if (countSaved && failed.length > 0) failed.unshift({ op: 'save', error: `Cardio days a week is saved as ${payload.cardioDays}, but not every week of your plan was rebuilt. Undo puts it all back, or ask me again to finish it` })
   return {
     mesocycle: failed.length === 0 ? rebuild.mesocycle : mesocycle,
     preImage,
     receipt: {
-      landed: failed.length === 0 ? [`Cardio days a week: ${payload.cardioDays}`, rebuiltLine(rebuild, payload.fromWeek)] : [],
+      landed: !countSaved ? [] : failed.length === 0 ? [`Cardio days a week: ${payload.cardioDays}`, rebuiltLine(rebuild, payload.fromWeek)] : [`Cardio days a week: ${payload.cardioDays}`],
       failed,
     },
   }

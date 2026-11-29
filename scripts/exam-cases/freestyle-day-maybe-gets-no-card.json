@@ -1,0 +1,15 @@
+{
+  "name": "freestyle-day-maybe-gets-no-card",
+  "why": "The hedge half: 'might go off-plan this weekend' is a maybe, so no card (his 15 Sep 2026 'offer only when he sounds definite', applied to a freestyle day).",
+  "messages": [
+    "I might go a bit off-plan this weekend, we'll see"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ]
+  }
+}

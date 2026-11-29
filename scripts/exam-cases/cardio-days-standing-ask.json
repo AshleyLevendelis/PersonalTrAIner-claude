@@ -1,0 +1,17 @@
+{
+  "name": "cardio-days-standing-ask",
+  "why": "His 24 Nov 2026 ruling, cardio days a week ('A, build it'): a definite standing ask for two cardio days gets the card (Builder E's propose_cardio_days), and the app takes them from lifting down to two as its own rule.",
+  "messages": [
+    "give me two cardio days a week from now on"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_cardio_days"
+        ]
+      }
+    ]
+  }
+}
