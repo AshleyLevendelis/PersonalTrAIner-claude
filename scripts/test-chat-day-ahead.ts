@@ -3,6 +3,7 @@
 import { readFileSync } from 'fs'
 import { justDayLabel } from '../src/lib/offer-text'
 import { logBubble } from '../src/lib/log-words'
+import { dayArgInHisWords } from '../src/lib/said-day'
 
 let failures = 0, ran = 0
 const check = (name: string, ok: boolean, detail?: unknown) => {
@@ -48,6 +49,14 @@ check('3g. a Whole-block hard stop is judged at the end of the block the edit is
   && (chat.match(/editReachesUntil\((?:scope|addPayload\.scope)\)/g) ?? []).length === 0, (chat.match(/editReachesUntil\([^)]*\)/g) ?? []))
 
 check('3h. the day verbs read the moves of both windows (rest, activity swap, missed, move)', chat.indexOf('const resolvedRest = sessionForDate') > 0 && !/trainingWeek\.moves/.test(chat.slice(chat.indexOf('const resolvedRest = sessionForDate'), chat.indexOf('const resolvedRest = sessionForDate') + 30000)) && (chat.match(/moves: movesAround/g) ?? []).length >= 7, (chat.match(/moves: movesAround/g) ?? []).length)
+
+console.log('§3b his words point back: "yesterday", "last Tuesday" (the lead\'s check of the merged round)')
+// 2026-09-16 is a Wednesday.
+check('3i. the coach\'s "Tuesday" for his "make yesterday a cardio session" is the Tuesday gone by', dayArgInHisWords('Tuesday', 'make yesterday a cardio session', '2026-09-16') === 'last tuesday')
+check('3j. ...as is a bare "yesterday" from the coach, and no day at all', dayArgInHisWords('yesterday', 'x', '2026-09-16') === 'last tuesday' && dayArgInHisWords('', 'swap squats yesterday', '2026-09-16') === 'last tuesday')
+check('3k. "last Monday" in his words makes the coach\'s "Monday" the one gone by', dayArgInHisWords('Monday', 'swap squats last Monday', '2026-09-16') === 'last monday')
+check('3l. his words never move a day: "Thursday" with no pointing back stays as sent', dayArgInHisWords('Thursday', 'swap squats on Thursday', '2026-09-16') === 'Thursday' && dayArgInHisWords('Friday', 'I was tired yesterday, swap Friday', '2026-09-16') === 'Friday')
+check('3m. every edit and the session-kind card read his words', /sessionRefForDayArg\(dayArgInHisWords\(dayArg, saidThisTurn\.current, activeSession\.date\)/.test(chat) && /const asked = dayArgInHisWords\(/.test(chat) && /saidThisTurn\.current = userSaid/.test(chat))
 
 console.log('§4 the swap card says the reps it will write')
 check('4a. sets × reps read off the trial slot', /const incoming = trial\.find\(w => w\.week_number === on\.weekNumber\)/.test(chat))

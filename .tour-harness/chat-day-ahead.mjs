@@ -58,6 +58,7 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
     if (u.includes('chat-gemini')) {
       const said = String(JSON.parse((init && init.body) || '{}').message || '')
       const offer = (kind, rawArgs) => new Response(JSON.stringify({ reply: '', proposal: { kind, rawArgs } }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      if (/run yesterday/i.test(said)) return offer('propose_cardio_session', { day: 'Tuesday', activity: 'Run', minutes: 30, target_rpe: 5, origin_verbatim_quote: said })
       if (/lighter/i.test(said)) return offer('propose_volume_change', { day: 'Monday', direction: 'lighter', scope: 'today', reason: 'Tired.' })
       if (/last monday/i.test(said)) return offer('propose_exercise_swap', { day: 'last Monday', old_item: window.__comingMondayLift, new_item: 'leg press', scope: 'today', reason: 'Rack.' })
       if (/monday/i.test(said)) return new Response(JSON.stringify({ reply: '', proposal: { kind: 'propose_exercise_swap', rawArgs: { day: 'Monday', old_item: window.__comingMondayLift, new_item: 'leg press', scope: 'today', reason: 'The rack is busy on Mondays.' } } }), { status: 200, headers: { 'Content-Type': 'application/json' } })
@@ -114,6 +115,14 @@ check('4a. "swap squats last Monday" goes', await say('swap my main lift last Mo
 const text4 = await ev('document.body.innerText')
 check('4b. it is refused plainly, with what does help', /Monday has been and gone, so its plan stays as it is\. If you trained that day, tell me what you did and I'll log it\./.test(text4), text4.slice(-300))
 check('4c. ...and no offer is stored', (await ev(`(window.__fakeDb.pending_actions || []).length`)) === before4)
+
+// "YESTERDAY" IN HIS WORDS, THE WEEKDAY FROM THE COACH (the lead's check of the merged round): the coach sends
+// "Tuesday" for "put a run on yesterday"; his word makes it the Tuesday gone by, refused, never next Tuesday's card.
+const before5 = await ev(`(window.__fakeDb.pending_actions || []).length`)
+check('5a. "put a run yesterday on the plan" goes', await say('put a run yesterday on the plan, I forgot to'))
+const text5 = await ev('document.body.innerText')
+check('5b. it is refused as a day gone by, with the log-it offer', /Tuesday has been and gone, so its plan stays as it is/.test(text5.slice(-600)), text5.slice(-300))
+check('5c. ...and no card is stored for next Tuesday', (await ev(`(window.__fakeDb.pending_actions || []).length`)) === before5)
 await shoot('chat-day-ahead-receipt')
 
 console.log(`\n${ran} checks ran.`)

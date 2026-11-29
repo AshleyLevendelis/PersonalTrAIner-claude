@@ -1,6 +1,7 @@
 import { Fragment, useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, type ReactNode } from 'react'
 import { offerWordsProblem, exchangeUserTurns, scopeChoiceNeeded, asksToPause } from '@/lib/offer-rules'
 import { justDayLabel } from '@/lib/offer-text'
+import { dayArgInHisWords } from '@/lib/said-day'
 import { bestFor } from '@/lib/hold-best'
 import { sportToOffer, sportIsOtherTraining, alreadyNoted } from '@/lib/sport-offer'
 import { healthConditionsOf, healthConditionsInWords, mealRestrictionsOf, noteForProfile, isPregnant, saidPregnant, PREGNANCY_TICK_WORDS } from '@/lib/health-conditions'
@@ -651,6 +652,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
   const notesThisSession = useRef<{ display_text: string; raw_phrase: string }[]>([])
   // A sport note held back for the other-training card, saved after the turn if no card was made (S4).
   const heldSportNote = useRef<{ rawPhrase: string; displayText: string } | null>(null)
+  // His message this turn, read by every builder that takes a day (said-day.ts).
+  const saidThisTurn = useRef('')
   const composerBoxRef = useRef<HTMLDivElement>(null)
 
   // Keyed by an in-memory resolverId, not persisted: holds the full
@@ -1499,7 +1502,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     | { ok: true; day: WorkoutDay; sayDay: string; ref: SessionRef; say: (text: string) => string; week: MesocycleWeek; weekNumber: number }
     | { ok: false; reason: string }
   const editDayFor = (dayArg: string, week: MesocycleWeek, opts: { followMove?: boolean; restRow?: boolean } = {}): EditDay => {
-    const ref = sessionRefForDayArg(dayArg, {
+    const ref = sessionRefForDayArg(dayArgInHisWords(dayArg, saidThisTurn.current, activeSession.date), {
       todayDate: activeSession.date,
       cells: dayCells,
       weekNumber: activeSession.liveWeek,
@@ -4732,7 +4735,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     if (!kind) return { refusal: `Which kind of session — ${SESSION_KINDS.map(k => k.label.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' or $1')}?` }
     const week = mesocycle.find(w => w.week_number === activeSession.liveWeek)
     if (!week) return null
-    const asked = typeof rawArgs.day === 'string' ? rawArgs.day.trim() : ''
+    // "Make yesterday a cardio session": his words point back, so the coach's "Tuesday" is the one gone by (said-day.ts).
+    const asked = dayArgInHisWords(typeof rawArgs.day === 'string' ? rawArgs.day.trim() : '', userSaid, activeSession.date).trim()
     const todayName = new Date(`${activeSession.date}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long' })
     const movesAsked = Array.isArray(rawArgs.moves) ? rawArgs.moves.map(m => String(m)).filter(Boolean) : []
     if (asked && !/^today$/i.test(asked) && asked.toLowerCase() !== todayName.toLowerCase()) {
@@ -7232,6 +7236,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     return { ...out, text: withoutSafetyPromises(out.text).reply }
   }
   const processResponseChecked = async (result: ChatApiResponse, userSaid = ''): ReturnType<typeof processResponseInner> => {
+    // His words this turn, for the day a builder is asked about ("yesterday", "last Tuesday": said-day.ts).
+    saidThisTurn.current = userSaid
     // HE IS DESCRIBING A REACTION, NOT ASKING FOR THE FOOD (found by verify:allergy-card, 18 Nov 2026: "my lips are
     // swelling after that pesto" was answered "Pesto has tree nuts in it... so I won't suggest it"). The refusal is for
     // a food he wants; here the coach's own reply stands and no food card is built.

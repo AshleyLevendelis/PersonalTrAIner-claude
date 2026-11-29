@@ -135,8 +135,9 @@ const hedge = await until(body, t => /Sounds like a maybe/.test(t), 60)
 check('5d4c. ...changes nothing: words, no card', /Sounds like a maybe/.test(hedge) && (await cardCount()) === beforeHedge, hedge.slice(-200))
 const before5e = await cardCount()
 check('5d5. a day already gone', await say('make yesterday a cardio session') === true)
-const gone = await until(body, t => /has been and gone, so there's no session to change on it/.test(t), 60)
-check('5d6. ...is refused in words, not carded', /has been and gone, so there's no session to change on it/.test(gone) && (await cardCount()) === before5e, gone.slice(-300))
+// The coach names yesterday's WEEKDAY; his word "yesterday" makes it the one gone by, never next week's (said-day.ts).
+const gone = await until(body, t => /has been and gone, so its plan stays as it is\. If you trained that day, tell me what you did and I'll log it\./.test(t), 60)
+check('5d6. ...is refused in words (the one sentence every chat edit uses), not carded', /has been and gone, so its plan stays as it is\. If you trained that day, tell me what you did and I'll log it\./.test(gone) && (await cardCount()) === before5e, gone.slice(-300))
 check('5e. and today is still the planned session', JSON.stringify(await ev('window.__todayNames()')) === JSON.stringify(start))
 await shoot('chat-session-kind-refused')
 
