@@ -131,7 +131,7 @@ export function ReadOnlyDayList({
     const expanded = expandedKey === key
     const ramp = formatRampSets(ex)
     return (
-      <div key={key} className="space-y-2">
+      <div key={key} className="space-y-2" data-day-ex={ex.name}>
         <ExerciseLine
           ex={ex}
           supersetLabel={supersetLabel}

@@ -18,11 +18,16 @@ import { TodayPanel } from './TodayPanel'
 import { lazy, Suspense } from 'react'
 import type { SwapTarget } from './SwapDialog'
 const SwapDialog = lazyWithReload(() => import('./SwapDialog').then(m => ({ default: m.SwapDialog })))
+const RemoveExerciseSheet = lazyWithReload(() => import('./RemoveExerciseSheet').then(m => ({ default: m.RemoveExerciseSheet })))
 const BanExerciseSheet = lazyWithReload(() => import('./BanExerciseSheet').then(m => ({ default: m.BanExerciseSheet })))
 import { ExerciseDetailDialog, type ExerciseDetailTab } from './ExerciseDetailDialog'
 import { SessionHistoryDialog } from './SessionHistoryDialog'
 import type { ExerciseEntry } from '@/lib/exercise-db'
 import { swapExerciseInMesocycle, type SwapScope } from '@/lib/mesocycle-edit'
+import { removeExerciseFromSession, moveExerciseInSession, warmUpNowAfterWork, type SessionEditResult } from '@/lib/session-edit'
+import { sayDayIn } from '@/lib/session-ref'
+import { saveScreenSessionEdit } from '@/lib/screen-session-save'
+import { screenEditText } from '@/lib/screen-edit-undo'
 import { describeEditImpact } from '@/lib/session-balance-cost'
 import type { ReasonAnswer } from './EditReasonStep'
 import type { WorkoutDay, MesocycleWeek, UserProfile } from '@/lib/types'
@@ -147,6 +152,41 @@ export function ExerciseTab({
   // for good, and until now no screen did.
   const [banTarget, setBanTarget] = useState<string | null>(null)
   const requestBan = (exerciseName: string) => { setBanTarget(exerciseName) }
+  // TAKE OUT AND MOVE FROM THE FULL PROGRAM (device test, 29 Nov 2026, W6), through the same edits and the same save
+  // today's card uses (session-edit, screen-session-save), with the program view's own Undo line.
+  const [programRemove, setProgramRemove] = useState<{ weekNumber: number; dayName: string; sayDay: string; exIndex: number; exerciseName: string; past: boolean } | null>(null)
+  const [programEditError, setProgramEditError] = useState<string | null>(null)
+  // Said as the day the program LISTS it under (a session moved there is another weekday's row): sayDayIn.
+  const saveProgramEdit = async (next: SessionEditResult, weekNumber: number, scope: SwapScope, undoText: string, day: { planDayName: string; sayDay: string }, undoNote?: string | null): Promise<string | null> => {
+    if (!profileId || !mesocycle) return 'No plan to edit.'
+    const said = await saveScreenSessionEdit({ profileId, before: mesocycle, next, weekNumber, scope, undoText: sayDayIn(undoText, day) ?? undoText, undoNote: sayDayIn(undoNote ?? null, day), onMesocycleUpdated })
+    if (!said) onLogsUpdated?.()
+    return sayDayIn(said, day)
+  }
+  const programExerciseName = (weekNumber: number, dayName: string, exIndex: number) =>
+    mesocycle?.find(w => w.week_number === weekNumber)?.days.find(d => d.day === dayName)?.exercises[exIndex]?.name ?? 'that exercise'
+  const moveProgramExercise = async (t: { weekNumber: number; dayName: string; sayDay: string; exIndex: number; direction: -1 | 1 }) => {
+    if (!profile || !mesocycle) return
+    const moved = moveExerciseInSession({ mesocycle, profile, weekNumber: t.weekNumber, dayName: t.dayName, fromIndex: t.exIndex, toIndex: t.exIndex + t.direction, scope: 'today' })
+    // A MOVE THAT LEAVES THE WARM-UP MOVE BEHIND THE WORK SAYS SO, as on today's card (session-edit warmUpNowAfterWork).
+    const dayIn = (m: MesocycleWeek[]) => m.find(w => w.week_number === t.weekNumber)?.days.find(d => d.day === t.dayName)?.exercises ?? []
+    const late = moved.changed ? warmUpNowAfterWork(dayIn(mesocycle), dayIn(moved.mesocycle)) : null
+    setProgramEditError(await saveProgramEdit(moved, t.weekNumber, 'today', screenEditText('reorder', programExerciseName(t.weekNumber, t.dayName, t.exIndex), t.direction < 0 ? 'earlier' : 'later'), { planDayName: t.dayName, sayDay: t.sayDay }, late))
+  }
+  const dropProgramExercise = async (scope: SwapScope): Promise<string | null> => {
+    if (!profile || !mesocycle || !programRemove) return 'No plan to edit.'
+    const { weekNumber, dayName, exIndex } = programRemove
+    return saveProgramEdit(removeExerciseFromSession({ mesocycle, profile, weekNumber, dayName, exIndex, scope }), weekNumber, scope, screenEditText('remove', programExerciseName(weekNumber, dayName, exIndex)), { planDayName: dayName, sayDay: programRemove.sayDay })
+  }
+  const programRemoveCost = (scope: SwapScope): { cost: string | null; balancing: string | null } => {
+    if (!profile || !mesocycle || !programRemove) return { cost: null, balancing: null }
+    const { weekNumber, dayName, exIndex } = programRemove
+    const result = removeExerciseFromSession({ mesocycle, profile, weekNumber, dayName, exIndex, scope })
+    if (!result.changed) return { cost: null, balancing: null }
+    const impact = describeEditImpact(mesocycle.find(w => w.week_number === weekNumber), result.mesocycle.find(w => w.week_number === weekNumber), dayName)
+    const day = { planDayName: dayName, sayDay: programRemove.sayDay }
+    return { cost: sayDayIn([result.note ?? null, impact.cost].filter(Boolean).join(' ') || null, day), balancing: sayDayIn(impact.balancing, day) }
+  }
   const [plateCalcOpen, setPlateCalcOpen] = useState(false)
   const [plateCalcWeight, setPlateCalcWeight] = useState(0)
   // ONE TARGET, ONE DIALOG, THREE TABS. There were two dialogs about one
@@ -302,9 +342,23 @@ export function ExerciseTab({
           refreshToken={logsVersion}
           onOpenSwap={setSwapTarget}
           onBanExercise={requestBan}
+          onRemoveExercise={profileId && mesocycle ? t => { setProgramEditError(null); setProgramRemove(t) } : undefined}
+          onMoveExercise={profileId && mesocycle ? t => void moveProgramExercise(t) : undefined}
           onOpenHistory={(id, name) => setDetailTarget({ exerciseName: name, exerciseId: id, tab: 'history' })}
           onOpenDetail={(name: string) => setDetailTarget({ exerciseName: name, tab: 'howto' })}
         />
+        {programEditError && <p className="px-1 text-xs text-destructive" role="alert" data-testid="program-edit-error">{programEditError}</p>}
+        <Suspense fallback={null}>
+          <RemoveExerciseSheet
+            target={programRemove ? { dayName: programRemove.sayDay, exIndex: programRemove.exIndex, exerciseName: programRemove.exerciseName, weekNumber: programRemove.weekNumber, noBlock: programRemove.past } : null}
+            onClose={() => setProgramRemove(null)}
+            onDrop={dropProgramExercise}
+            onSwapInstead={() => { if (programRemove) setSwapTarget({ weekNumber: programRemove.weekNumber, dayName: programRemove.dayName, sayDay: programRemove.sayDay, exIndex: programRemove.exIndex, exerciseName: programRemove.exerciseName }); setProgramRemove(null) }}
+            balanceCost={programRemoveCost}
+            onDislike={() => { if (programRemove) requestBan(programRemove.exerciseName) }}
+            kit={kit ?? undefined}
+          />
+        </Suspense>
         {/* A swap made from the program view gets the same Undo line as one made on today's card (QA walk T7). */}
         <ScreenEditUndoLine
           mesocycle={mesocycle}

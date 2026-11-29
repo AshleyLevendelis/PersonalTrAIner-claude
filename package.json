@@ -426,6 +426,7 @@
     "verify:session-kind": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/session-kind.mjs",
     "verify:dose-change": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/dose-change.mjs",
     "verify:peek-edits": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/peek-edits.mjs",
+    "verify:program-edits": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/program-edits.mjs",
     "verify:short-version": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/short-version.mjs",
     "verify:shorten-today": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/shorten-today.mjs",
     "verify:planned-activity": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/planned-activity.mjs",
