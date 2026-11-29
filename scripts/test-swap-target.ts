@@ -123,12 +123,11 @@ console.log('\n3b. How he says it: plurals, articles, shorthand (Builder C\'s fi
   check('"seated calf raises" on a day with only Calf Raises is asked', asks('seated calf raises', [{ name: 'Calf Raises' }, { name: 'Leg Press' }], 'Calf Raises'), resolveExerciseOnDay('seated calf raises', [{ name: 'Calf Raises' }, { name: 'Leg Press' }]))
   // The re-review's cases (29 Nov 2026): the catalogue's own names, plurals in -es, variant words no list held.
   for (const [said, day] of [
-    ['overhead press', 'Backpack Overhead Press'], ['the overhead presses', 'Backpack Overhead Press'],
     ['leg presses', 'Single-Leg Leg Press'], ['leg press', 'Leg Press Calf Raise'], ['leg extensions', 'Single-Leg Leg Extension'],
     ['calf raises', 'Single-Leg Calf Raise (Bodyweight)'], ['lat pulldown', 'Single-Arm Lat Pulldown'],
-    ['dumbbell bench press', 'Single-Arm Dumbbell Bench Press'], ['front squats', 'Dumbbell Front Squat'], ['shrugs', 'Dumbbell Shrugs'],
+    ['dumbbell bench press', 'Single-Arm Dumbbell Bench Press'], 
     ['deadlifts', 'Suitcase Deadlift'], ['pull ups', 'Scapular Pull-Ups'], ['pull ups', 'Pull-Ups (Assisted)'],
-    ['bench presses', 'Dumbbell Bench Press'], ['bench presses', 'Incline Barbell Bench Press'], ['single-leg RDLs', 'Single-Leg Dumbbell RDL'],
+    ['bench presses', 'Incline Barbell Bench Press'], ['military press', 'Backpack Overhead Press'],
   ] as const) {
     const d = [{ name: day }, { name: 'Glute Bridge' }]
     check(`"${said}" on a day with only ${day} is asked`, asks(said, d, day), resolveExerciseOnDay(said, d))
@@ -147,6 +146,32 @@ console.log('\n3b. How he says it: plurals, articles, shorthand (Builder C\'s fi
     const h = resolveExerciseOnDay(said, d)
     check(`"${said}" on a day with ${day.join(' and ')} is ${means}`, !!h && 'index' in h && d[h.index].name === means, h)
   }
+  // THE SAME LIFT ON HIS KIT (the lead's re-review, SHOULD a): he named no implement and the day's one lift differs from
+  // the named one only by its implement, so it is his lift on his kit, not a question.
+  for (const [said, day, means] of [
+    ['bench', ['Dumbbell Bench Press', 'Glute Bridge'], 'Dumbbell Bench Press'], ['bench press', ['Dumbbell Bench Press', 'Glute Bridge'], 'Dumbbell Bench Press'],
+    ['bench presses', ['Dumbbell Bench Press', 'Glute Bridge'], 'Dumbbell Bench Press'], ['deadlifts', ['Kettlebell Deadlift', 'Glute Bridge'], 'Kettlebell Deadlift'],
+    ['overhead press', ['Backpack Overhead Press', 'Push-Ups'], 'Backpack Overhead Press'], ['the overhead presses', ['Backpack Overhead Press', 'Push-Ups'], 'Backpack Overhead Press'],
+    ['front squats', ['Dumbbell Front Squat', 'Glute Bridge'], 'Dumbbell Front Squat'], ['shrugs', ['Dumbbell Shrugs', 'Glute Bridge'], 'Dumbbell Shrugs'],
+    ['deadlifts', ['Romanian Deadlifts', 'Kettlebell Deadlift'], 'Kettlebell Deadlift'], ['deadlifts', ['Suitcase Deadlift', 'Kettlebell Deadlift'], 'Kettlebell Deadlift'],
+    ['barbell front squats', ['Front Squat'], 'Front Squat'], ['machine leg press', ['Leg Press'], 'Leg Press'],
+    ['cable lat pulldown', ['Lat Pulldown'], 'Lat Pulldown'], ['dumbbell goblet squats', ['Goblet Squats'], 'Goblet Squats'],
+  ] as const) {
+    const d = day.map(name => ({ name }))
+    const h = resolveExerciseOnDay(said, d)
+    check(`"${said}" on a day with ${day.join(' and ')} is ${means}`, !!h && 'index' in h && d[h.index].name === means, h)
+  }
+  // A hyphen in his words splits like one in the name ("knee-tuck" is knee and tuck), on the loose path.
+  const tuck = resolveExerciseOnDay('knee-tuck crunches', [{ name: 'Knee Tuck Crunch' }])
+  check('"knee-tuck crunches" is the Knee Tuck Crunch', !!tuck && 'index' in tuck, tuck)
+  // His kit never drops a word of the named lift that is not an implement: a name lacking "press" is not the Bench
+  // Press on dumbbells (an invented day name, so only this rule can decide).
+  const noPress = resolveExerciseOnDay('bench', [{ name: 'Dumbbell Bench' }, { name: 'Glute Bridge' }])
+  check('"bench" on a day with a "Dumbbell Bench" (no press) is asked, not taken as his kit', !!noPress && 'ambiguous' in noPress && noPress.sibling === true, noPress)
+  const twoKits = resolveExerciseOnDay('bench press', [{ name: 'Dumbbell Bench Press' }, { name: 'Smith Machine Bench Press' }])
+  check('two kit versions of the named lift on one day: a question, never a pick', !!twoKits && 'ambiguous' in twoKits && twoKits.ambiguous.length === 2, twoKits)
+  const saidKit = resolveExerciseOnDay('dumbbell bench press', [{ name: 'Barbell Bench Press' }, { name: 'Glute Bridge' }])
+  check('an implement he SAID that the lift lacks is never his kit ("dumbbell bench press" is not the barbell one)', !(saidKit && 'index' in saidKit), saidKit)
   const twoSib = resolveExerciseOnSession({ exerciseArg: 'deadlifts', sayDay: 'Monday', planDayName: 'Monday', exercises: [{ name: 'Romanian Deadlifts' }, { name: 'Suitcase Deadlift' }, { name: 'Leg Press' }] })
   check('two siblings: both named, "or", and "Which one"', !twoSib.ok && /Romanian Deadlifts or Suitcase Deadlift rather than "deadlifts"/.test(twoSib.message) && /Which one do you mean\?/.test(twoSib.message), twoSib)
   // ...while the lift itself, named any of his ways, is still found (the rule must not turn every alias into a question).

@@ -98,12 +98,26 @@ export function resolveExerciseOnDay(arg: string, exercises: { name: string }[])
     const itself = names.map((n, i) => ({ n, i })).filter(({ n }) => sameLift(n, named)).map(({ i }) => i)
     if (itself.length === 1) return { index: itself[0] }
     if (itself.length > 1) return { ambiguous: itself.map(i => exercises[i].name) }
+    // THE SAME LIFT ON HIS KIT (the lead's re-review, 29 Nov 2026, SHOULD a): "bench press" on a home plan holding only
+    // Dumbbell Bench Press, "deadlifts" with only Kettlebell Deadlift. When he named no implement and one lift on the day
+    // differs from the one he named ONLY by its implement (every word he said in it), it is that lift on his kit. A
+    // variant word (romanian, suitcase, single-leg) or a word he said that the name lacks ("military") still makes a
+    // sibling, and two such lifts are a question.
+    const saidWords = liftKey(spoken).split(' ')
+    if (!saidWords.some(w => IMPLEMENTS.has(w))) {
+      const namedWords = liftKey(named).split(' ')
+      const onHisKit = names.map((n, i) => ({ w: liftKey(n).split(' '), i })).filter(({ w }) =>
+        saidWords.every(x => w.includes(x))
+        && w.every(x => namedWords.includes(x) || IMPLEMENTS.has(x))
+        && namedWords.every(x => w.includes(x) || IMPLEMENTS.has(x))).map(({ i }) => i)
+      if (onHisKit.length === 1) return { index: onHisKit[0] }
+    }
     // Its siblings on the day: what his words reach loosely, and any lift sharing every word of the one he named
     // ("Romanian Deadlifts" for Deadlifts, "Backpack Overhead Press" for the Overhead Press) or all of whose words
     // the named one has.
-    const namedWords = liftKey(named).split(' ')
+    const namedKey = liftKey(named).split(' ')
     const near = [...new Set([...looseHits(a, spoken, names), ...names.map((n, i) => ({ w: liftKey(n).split(' '), i }))
-      .filter(({ w }) => namedWords.every(x => w.includes(x)) || w.every(x => namedWords.includes(x))).map(({ i }) => i)])].sort((x, y) => x - y)
+      .filter(({ w }) => namedKey.every(x => w.includes(x)) || w.every(x => namedKey.includes(x))).map(({ i }) => i)])].sort((x, y) => x - y)
     return near.length > 0 ? { ambiguous: near.map(i => exercises[i].name), sibling: true } : null
   }
   const hits = looseHits(a, spoken, names)
@@ -162,6 +176,9 @@ function catalogueLiftFor(spoken: string): string | null {
   if (alias) return alias
   return catalogueKeys.get(liftKey(spoken)) ?? null
 }
+
+/** The words that name an implement, not a variant: a lift differing only by one is the same lift on other kit. */
+const IMPLEMENTS = new Set(['barbell', 'dumbbell', 'kettlebell', 'cable', 'machine', 'smith', 'band', 'backpack', 'bodyweight'])
 
 /** "A", "A or B", "A, B or C". */
 function listOr(xs: string[]): string {
