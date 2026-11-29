@@ -1,5 +1,6 @@
 import { Fragment, useState, useRef, useEffect, useLayoutEffect, useCallback, type ReactNode } from 'react'
 import { offerWordsProblem, exchangeUserTurns, scopeChoiceNeeded, asksToPause } from '@/lib/offer-rules'
+import { sportToOffer, sportIsOtherTraining, alreadyNoted } from '@/lib/sport-offer'
 import { healthConditionsOf, healthConditionsInWords, mealRestrictionsOf, noteForProfile, isPregnant, saidPregnant, PREGNANCY_TICK_WORDS } from '@/lib/health-conditions'
 import { plainTyped } from '@/lib/typed-text'
 import { isRunningGoal, runningGoalLabel, raceDateWords, weeksBetween, reachableByRace, chooseRunningDays, raceDateMissing, RACE_DATE_QUESTION } from '@/lib/running'
@@ -644,6 +645,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
   // + keyboard-inset pattern BottomDock already uses.
   const { insetPx: composerInsetPx, isKeyboardOpen: composerKeyboardOpen } = useViewportInset()
   const composerRef = useRef<HTMLTextAreaElement>(null)
+  // Notes kept this session, so a second save in the same turn (before the memory list reloads) is caught (W5).
+  const notesThisSession = useRef<{ display_text: string; raw_phrase: string }[]>([])
   const composerBoxRef = useRef<HTMLDivElement>(null)
 
   // Keyed by an in-memory resolverId, not persisted: holds the full
@@ -6319,6 +6322,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       // A clinical or judging label is never kept or shown: her own words stand instead (save-reply.ts).
       const displayText = contextNoteText(String(args.display_text || ''), rawPhrase)
       if (!rawPhrase || displayText === '“”') return { text: '' }
+      // A REGULAR SPORT IS OTHER TRAINING, NOT A NOTE, AND A NOTE IS KEPT ONCE (device test W5): the app offers the
+      // other-training card for the sport after this turn; the same note already kept is not kept again.
+      if (sportIsOtherTraining(rawPhrase, profile.concurrent_activities) || alreadyNoted({ displayText, rawPhrase }, [...memoryContextFacts, ...notesThisSession.current])) return { text: '' }
+      notesThisSession.current.push({ display_text: displayText, raw_phrase: rawPhrase })
       const row = await createContextFact({ profileId, source: 'chat', rawPhrase, displayText })
       await onMemoryChanged()
       return {
@@ -8486,14 +8493,24 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         const pp = buildPlanPauseProposal({ action: 'pause', origin_verbatim_quote: userText })
         if (pp.ok) await offerFromApp('propose_plan_pause', pp)
       }
+      // "I DO MUAY THAI TUESDAYS AND THURSDAYS" offers other training, read off the same seeded rebuild trial as the
+      // coach's own card (device test W5); never only a memory note.
+      else {
+        const sport = sportToOffer(userText, profile.concurrent_activities)
+        const ca = sport ? buildConcurrentActivityProposal({ name: sport.name, days: sport.days, intensity: sport.intensity, movement_demands: sport.movement_demands, ...(sport.timeOfDay ? { time_of_day: sport.timeOfDay } : {}) }) : null
+        if (ca) {
+          const finished = await finishRebuildCard('propose_concurrent_activity', { scopeKey: ca.scopeKey, preconditions: ca.preconditions, payload: ca.payload as unknown as Record<string, unknown>, preImage: ca.preImage, diff: ca.diff }, {})
+          if (!('refusal' in finished)) await offerFromApp('propose_concurrent_activity', finished.built)
+        }
+      }
     }
   }
 
   /** A card the APP raises (never the coach): stored like any offer, so Apply runs the same confirm. */
-  const offerFromApp = async (kind: string, built: { scopeKey: string; preconditions: Record<string, unknown>; payload: Record<string, unknown>; diff: import('@/lib/pending-actions-store').ProposalDiff }) => {
+  const offerFromApp = async (kind: string, built: { scopeKey: string; preconditions: Record<string, unknown>; payload: Record<string, unknown>; preImage?: MesocycleWeek[]; diff: import('@/lib/pending-actions-store').ProposalDiff }) => {
     if (!profile.id) return
     try {
-      const row = await createPendingAction({ profileId: profile.id, actionClass: 'plan_mutation', kind, scopeKey: built.scopeKey, preconditions: built.preconditions, payload: built.payload, diff: built.diff })
+      const row = await createPendingAction({ profileId: profile.id, actionClass: 'plan_mutation', kind, scopeKey: built.scopeKey, preconditions: built.preconditions, payload: built.payload, preImage: built.preImage, diff: built.diff })
       const pa: ChatPendingActionView = { id: row.id, kind: row.kind, status: row.status, diff: row.diff, expiresAt: row.expires_at }
       setMessages(prev => [...prev, { role: 'assistant' as const, content: describeProposalClientSide(pa), status: 'complete' as const, pendingAction: pa }])
     } catch { /* an offer that could not be stored is simply not shown */ }
