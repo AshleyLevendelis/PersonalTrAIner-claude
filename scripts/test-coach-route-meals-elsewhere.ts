@@ -71,10 +71,10 @@ async function main() {
   {
     let stored: unknown = { lunch: [1] }
     let saves = 0
-    let failNext = false
+    let failNext: false | 'failed' | 'not-yet' = false
     const ctl = makeMealsElsewhereController({
       read: () => stored,
-      save: async next => { if (failNext) { failNext = false; return false } saves++; stored = next; return true },
+      save: async next => { if (failNext) { const r = failNext; failNext = false; return r } saves++; stored = next; return 'saved' as const },
     })
     const req = { slot: 'lunch', days: ['weekdays'], mode: 'set' as const }
     const shown = ctl.plan(req)
@@ -97,9 +97,17 @@ async function main() {
     check('Undo after another change leaves the newer answer alone', undo2?.ok === false && undo2.message === MEALS_ELSEWHERE_REFUSALS.undoStale && JSON.stringify(stored) === '{"lunch":[1,2]}' && saves === savesBefore + 1, { undo2, stored })
 
     stored = { lunch: [1] }
-    failNext = true
+    failNext = 'failed'
     const failed = await ctl.confirm(req, ctl.plan(req))
     check('a save that fails says so and changes nothing', !failed.ok && failed.message === MEALS_ELSEWHERE_REFUSALS.notSaved && JSON.stringify(stored) === '{"lunch":[1]}', { failed, stored })
+    failNext = 'not-yet'
+    const notLive = await ctl.confirm(req, ctl.plan(req))
+    check('the setting not switched on yet says so, never "check your connection"', !notLive.ok && notLive.message === MEALS_ELSEWHERE_REFUSALS.notLive && !/connection/i.test(notLive.message) && JSON.stringify(stored) === '{"lunch":[1]}', { notLive, stored })
+    const done3 = await ctl.confirm(req, ctl.plan(req))
+    failNext = 'not-yet'
+    const undo3 = done3.ok ? await ctl.undo(done3.receipt) : null
+    check('an Undo the setting cannot take says it is not switched on yet', undo3?.ok === false && undo3.message === MEALS_ELSEWHERE_REFUSALS.notLive, { undo3 })
+    stored = { lunch: [1] }
     const refusedTap = await ctl.confirm({ slot: 'brunch', days: [1], mode: 'set' }, ctl.plan({ slot: 'brunch', days: [1], mode: 'set' }))
     check('a refused request never saves', !refusedTap.ok && JSON.stringify(stored) === '{"lunch":[1]}')
   }
