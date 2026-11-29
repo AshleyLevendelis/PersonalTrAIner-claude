@@ -1266,6 +1266,8 @@ const db: Db = {
 // default. It supplies INPUT only — rows as the database would hold them —
 // never anything the app derives.
 ;(window as unknown as { __seedDb?: (tables: typeof db, ctx: { profileId: string; today: string }) => void }).__seedDb?.(db, { profileId: PROFILE_ID, today })
+// &slow-meals=MS: every meal_events read and write waits MS (verify:meal-tick §5, his device check of 29 Nov 2026).
+{ const ms = Number(new URLSearchParams(location.search).get('slow-meals') ?? 0); if (ms > 0) (window as unknown as Record<string, unknown>).__slowTables = { meal_events: ms } }
 setSupabaseClient(makeFakeSupabase(db) as never)
 // The stored rows, for a driver that must read the FIGURE the app wrote rather
 // than the words it drew — the cardio drivers check the RPE a tap stored, the

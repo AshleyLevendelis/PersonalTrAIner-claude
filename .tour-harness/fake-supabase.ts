@@ -182,7 +182,10 @@ function authCall(name: string, args: Record<string, unknown>): void {
 export function makeFakeSupabase(db: Db, opts: { session?: { user: { id: string; email: string | null; new_email?: string | null } }; slowMs?: number; alwaysUp?: boolean; confirmEmail?: boolean } = {}) {
   const down = () => !opts.alwaysUp && netDown()
   const slowMs = opts.slowMs ?? SLOW_MS
-  const wait = () => (slowMs > 0 ? new Promise<void>(r => setTimeout(r, slowMs)) : Promise.resolve())
+  // A DRIVER MAY SLOW ONE TABLE (window.__slowTables = { meal_events: 4000 }): the device check of 29 Nov 2026 saw
+  // the meal circle wait seconds for a slow read, which a page-wide delay cannot isolate.
+  const tableMs = (name?: string) => (name ? Number((globalThis as unknown as { __slowTables?: Record<string, number> }).__slowTables?.[name] ?? 0) : 0)
+  const wait = (name?: string) => { const ms = slowMs + tableMs(name); return ms > 0 ? new Promise<void>(r => setTimeout(r, ms)) : Promise.resolve() }
   const table = (name: string) => (db[name] ??= [])
 
   const from = (name: string) => {
@@ -374,7 +377,7 @@ export function makeFakeSupabase(db: Db, opts: { session?: { user: { id: string;
       maybeSingle: () => { single = true; return api },
       single: () => { single = true; return api },
       then: (resolve: (v: unknown) => void, reject?: (e: unknown) => void) =>
-        wait().then(() => resolve(exec()), reject),
+        wait(name).then(() => resolve(exec()), reject),
     }
     return api
   }
