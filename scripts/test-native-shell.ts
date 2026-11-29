@@ -1,0 +1,142 @@
+// test:native-shell — THE PHONE APP'S SHELL ON ANDROID: BACK, THE SYSTEM BARS AND THE LISTEN BUTTON (his device test,
+// 29 Nov 2026, B4, B5 and W4).
+//
+//   B4  The phone's Back closed the whole app everywhere: the activity finished on Back, so the web view's history,
+//       which every open sheet steps into (src/lib/back-closes.ts, his 18 Nov ruling), never moved.
+//   B5  Screens ran under the status and navigation bars (the tour's Next under the phone's Back).
+//   W4  The coach's listen button was never drawn: the Android web view has no speechSynthesis.
+//
+// The native halves (MainActivity, SpeechPlugin) need Android to compile and a phone to run, both Ashley's, so they
+// are held here by what their source says. The web half (native-speech.ts) is run, against a fake plugin, through the
+// app's own read-aloud.ts, the code the button calls. What this cannot prove: that Back, the bars and the voice
+// behave on a real phone. That is his rebuild and re-test.
+import { readFileSync } from 'fs'
+import { join, dirname } from 'path'
+import { fileURLToPath } from 'url'
+import { installNativeSpeech, makeNativeSynth, NativeUtterance, type SpeechPluginLike } from '../src/lib/native-speech'
+import { deviceSynth, makeReadAloud } from '../src/lib/read-aloud'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+const read = (p: string) => readFileSync(join(ROOT, p), 'utf8')
+const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1').replace(/<!--[\s\S]*?-->/g, '')
+let ran = 0, failures = 0
+const check = (label: string, ok: boolean, detail?: unknown) => {
+  ran++
+  if (ok) console.log(`  ok: ${label}`)
+  else { failures++; console.log(`  FAIL: ${label}${detail !== undefined ? ` — ${JSON.stringify(detail).slice(0, 300)}` : ''}`) }
+}
+/** The body of a Java method, braces balanced. */
+const body = (src: string, name: string): string => {
+  const at = src.search(new RegExp(`\\bvoid\\s+${name}\\s*\\(`))
+  if (at < 0) return ''
+  const open = src.indexOf('{', at)
+  let depth = 0
+  for (let i = open; i < src.length; i++) {
+    if (src[i] === '{') depth++
+    else if (src[i] === '}' && --depth === 0) return src.slice(open, i + 1)
+  }
+  return ''
+}
+const tick = () => new Promise(r => setTimeout(r, 0))
+
+async function main() {
+  const activity = strip(read('android/app/src/main/java/uk/co/personaltrainerapp/MainActivity.java'))
+  const onCreate = body(activity, 'onCreate')
+
+  console.log('\n1. Back takes the web view\'s step while it has one, and leaves the app only at the first page (B4)')
+  {
+    const back = body(activity, 'handleOnBackPressed')
+    const goes = back.indexOf('.goBack()')
+    const leaves = back.indexOf('onBackPressed()')
+    check('a Back handler is added to the activity\'s dispatcher', /getOnBackPressedDispatcher\(\)\.addCallback\(/.test(activity))
+    check('...and onCreate adds it, after the bridge starts', onCreate.indexOf('super.onCreate') >= 0 && onCreate.indexOf('backGoesBackInTheApp()') > onCreate.indexOf('super.onCreate'))
+    check('it goes back in the web view only when the web view can go back', /if\s*\([^)]*\.canGoBack\(\)\s*\)\s*\{\s*web\.goBack\(\);\s*return;/.test(back), back.slice(0, 300))
+    check('...and only then hands Back to the phone (leaving the app)', goes >= 0 && leaves > goes)
+    check('...stepping aside while it does, so the phone\'s own Back runs rather than this one again', /setEnabled\(false\);\s*getOnBackPressedDispatcher\(\)\.onBackPressed\(\);\s*setEnabled\(true\)/.test(back))
+    const web = strip(read('src/lib/back-closes.ts'))
+    check('the web side still closes the top layer on the history step back (popstate)', /addEventListener\(\s*['"]popstate['"]/.test(web))
+  }
+
+  console.log('\n2. The page sits between the status bar and the navigation bar (B5)')
+  {
+    const fit = body(activity, 'fitBetweenTheSystemBars')
+    check('onCreate fits the page after the bridge starts (so it replaces Capacitor\'s own listener)', onCreate.indexOf('fitBetweenTheSystemBars()') > onCreate.indexOf('super.onCreate'))
+    check('the window is drawn edge to edge on every Android, so the padding is the one rule everywhere', /setDecorFitsSystemWindows\(getWindow\(\),\s*false\)/.test(fit))
+    check('the bars and the camera cut-out are read', /Type\.systemBars\(\)\s*\|\s*WindowInsetsCompat\.Type\.displayCutout\(\)/.test(fit))
+    check('the page is padded by them on all four sides, and by the keyboard at the bottom while it is up', /setPadding\(bars\.left,\s*bars\.top,\s*bars\.right,\s*Math\.max\(bars\.bottom,\s*keyboard\.bottom\)\)/.test(fit), fit.slice(0, 400))
+    check('...and the web view is told there is nothing left to avoid, so no screen pads twice', /setInsets\(barsAndCutout,\s*Insets\.NONE\)/.test(fit) && /setInsets\(WindowInsetsCompat\.Type\.ime\(\),\s*Insets\.NONE\)/.test(fit))
+    const cfg = strip(read('capacitor.config.ts'))
+    check('Capacitor\'s own inset handling (whose CSS injection failed at every start) is off', /SystemBars:\s*\{[^}]*insetsHandling:\s*'disable'/.test(cfg), cfg)
+    check('...and the bars\' icons are light, for the dark page', /SystemBars:\s*\{[^}]*style:\s*'DARK'/.test(cfg))
+    const styles = strip(read('android/app/src/main/res/values/styles.xml'))
+    const theme = (styles.match(/<style name="AppTheme\.NoActionBar"[\s\S]*?<\/style>/) ?? [''])[0]
+    const colour = (read('android/app/src/main/res/values/app_colors.xml').match(/name="app_bars_background">([^<]+)</) ?? [])[1] ?? ''
+    const nightshift = (read('src/index.css').match(/\[data-theme="nightshift"\]\s*\{[^}]*?--background:\s*(#[0-9A-Fa-f]{6})/) ?? [])[1] ?? ''
+    check('behind the bars is the window colour of the theme the app runs in', /android:windowBackground">@color\/app_bars_background</.test(theme), theme)
+    check('...which is the app\'s own Nightshift background', nightshift !== '' && colour.toUpperCase() === nightshift.toUpperCase(), { colour, nightshift })
+  }
+
+  console.log('\n3. The listen button speaks with the phone\'s own voice on Android (W4)')
+  {
+    check('MainActivity registers the speech plugin before the bridge starts', onCreate.indexOf('registerPlugin(SpeechPlugin.class)') >= 0 && onCreate.indexOf('registerPlugin(SpeechPlugin.class)') < onCreate.indexOf('super.onCreate'))
+    const plugin = strip(read('android/app/src/main/java/uk/co/personaltrainerapp/SpeechPlugin.java'))
+    check('the plugin is named "Speech", as the web side asks for it', /@CapacitorPlugin\(name\s*=\s*"Speech"\)/.test(plugin) && /registerPlugin<SpeechPluginLike>\('Speech'\)/.test(read('src/lib/native-speech.ts')))
+    check('it reads with QUEUE_FLUSH (one at a time) and answers every speak, stopped ones included', /QUEUE_FLUSH/.test(plugin) && /onStop\([^)]*\)\s*\{\s*finish\(id,\s*false\)/.test(plugin) && /onDone\(String id\)\s*\{\s*finish\(id,\s*true\)/.test(plugin))
+    const manifest = strip(read('android/app/src/main/AndroidManifest.xml'))
+    check('the manifest says the app talks to the phone\'s text-to-speech engine (Android 11+ needs it)', /<queries>[\s\S]*android\.intent\.action\.TTS_SERVICE[\s\S]*<\/queries>/.test(manifest))
+    const main = strip(read('src/main.tsx'))
+    check('main.tsx loads it in the phone app only, by a dynamic import', /if \(inPhoneApp\) void import\('\.\/lib\/native-speech'\)\.then\(m => m\.installPhoneSpeech\(\)\)/.test(main))
+
+    // The web half, run.
+    const calls: string[] = []
+    let finishSpeak: ((done: boolean) => void) | null = null
+    const fake = (available: boolean): SpeechPluginLike => ({
+      available: async () => ({ available }),
+      speak: (o) => { calls.push(`speak:${o.text}`); return new Promise(r => { finishSpeak = d => r({ done: d }) }) },
+      stop: async () => { calls.push('stop'); finishSpeak?.(false) },
+    })
+    const win: Record<string, unknown> = {}
+    check('a web view with no voice has no listen button before (sanity: deviceSynth finds nothing)', deviceSynth(win) === null)
+    const installing = installNativeSpeech(win, fake(true))
+    check('...and has one at once, before the phone has answered', deviceSynth(win) !== null)
+    check('...and keeps it when the phone has an engine', (await installing) === true && deviceSynth(win) !== null)
+
+    const reader = makeReadAloud(() => deviceSynth(win), t => new (win.SpeechSynthesisUtterance as typeof NativeUtterance)(t) as unknown as SpeechSynthesisUtterance)
+    reader.toggle('m1', ' Squat first. ')
+    check('the button reads the message with the phone\'s voice', calls.includes('speak:Squat first.') && reader.current() === 'm1', calls)
+    finishSpeak!(true); await tick()
+    check('...and shows it stopped when the phone has finished', reader.current() === null)
+    calls.length = 0
+    reader.toggle('m1', 'Squat first.')
+    reader.toggle('m1', 'Squat first.')
+    await tick()
+    check('a second tap stops it, on the phone too', calls.includes('stop') && reader.current() === null, calls)
+    calls.length = 0
+    reader.toggle('m1', 'One'); reader.toggle('m2', 'Two')
+    await tick()
+    check('starting another stops the first, and the first finishing late does not stop the second', reader.current() === 'm2' && calls.join() === 'stop,speak:One,stop,speak:Two', calls)
+
+    reader.stop(); calls.length = 0
+    reader.toggle('m3', 'Three')
+    finishSpeak!(false); await tick() // the phone stopped it itself (another app took the sound, an engine error)
+    check('a reading the phone ends on its own shows stopped too', reader.current() === null)
+    let errored = false
+    const failing: SpeechPluginLike = { available: async () => ({ available: true }), speak: async () => { throw new Error('x') }, stop: async () => {} }
+    const u = new NativeUtterance('x'); u.onerror = () => { errored = true }
+    makeNativeSynth(failing).speak(u); await tick()
+    check('a speak the phone could not do ends the reading (onerror), never a button left "playing"', errored)
+
+    const mute: Record<string, unknown> = {}
+    check('a phone with no engine shows no button', (await installNativeSpeech(mute, fake(false))) === false && deviceSynth(mute) === null)
+    const own = { speak() {}, cancel() {} }
+    const speaks: Record<string, unknown> = { speechSynthesis: own, SpeechSynthesisUtterance: function () {} }
+    check('a web view that already speaks is left with its own voice', (await installNativeSpeech(speaks, fake(true))) === false && speaks.speechSynthesis === own)
+    const nothing: Record<string, unknown> = {}
+    check('no plugin (a browser), nothing is put in place', (await installNativeSpeech(nothing, null)) === false && deviceSynth(nothing) === null)
+  }
+
+  console.log(`\n${ran} checks ran`)
+  if (failures > 0) { console.log(`${failures} failure(s)`); process.exit(1) }
+  console.log('The phone app\'s Back, bars and voice are wired as his device test asked.')
+}
+main().catch(e => { console.error(e); process.exit(1) })

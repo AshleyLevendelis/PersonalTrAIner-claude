@@ -622,7 +622,9 @@ async function main() {
     && !/private void finish\(\) \{[\s\S]{0,400}clearUpdateCallbackAsync/.test(svcHr))
   check('...a reading after End is not part of the workout, and the last message goes even empty, marked final',
     /if \(l\.endedAt > 0 && at > l\.endedAt\) return;/.test(svcHr) && /pending\.length\(\) == 0 && !\(force && finishing\)/.test(svcHr) && /if \(finishing\) e\.put\("final", true\);/.test(svcHr))
-  check('...the zone that held the most counts the last reading up to End', /long upTo = l\.endedAt > 0 \? l\.endedAt : System\.currentTimeMillis\(\);\s*if \(l\.lastZone > 0 && upTo > l\.lastZoneAt\) ms\[l\.lastZone - 1\] \+=/.test(svcHr))
+  // Since 29 Nov 2026 the counting is ZoneClock's (paused time left out, B11), run by test:watch-flow §9b, where the last
+  // reading counting up to the end is held; here, that the service asks it up to End.
+  check('...the zone that held the most counts the last reading up to End', /return l\.zones\.mostly\(l\.endedAt > 0 \? l\.endedAt : System\.currentTimeMillis\(\)\);/.test(svcHr))
   // (2) The outbox: heart rate folded while the phone is away, one send at a time, and sent when the phone is back.
   const link = strip(read('android/wear/src/main/java/uk/co/personaltrainerapp/wear/PhoneLink.java'))
   check('heart rate waiting for the phone is folded into the LAST waiting message, never the first (it may be on its way)',

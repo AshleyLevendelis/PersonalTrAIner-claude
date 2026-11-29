@@ -13,6 +13,9 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- Behind the status and navigation bars (MainActivity.fitBetweenTheSystemBars, his device test B5): the
+             app's own Nightshift background, so the bars read as part of the page. -->
+        <item name="android:windowBackground">@color/app_bars_background</item>
     </style>
 
 
