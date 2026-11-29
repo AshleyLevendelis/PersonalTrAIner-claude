@@ -2,7 +2,7 @@ import { FailedCardioNotice } from '@/components/exercise/FailedCardioNotice'
 import { TOUR_ABOUT_TABS, useTourExercise, useTourStage } from '@/lib/tour-stage'
 import { blockSwapEnd, blockSwapEndsOn, lastDayOfBlock } from '@/lib/block-swap-until'
 import { getAppNow, getLocalDateString } from '@/lib/dev-clock'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { lazyWithReload } from '@/lib/chunk-reload'
 import { useAppRoute, programHash } from '@/lib/app-route'
 import { useActiveSession } from '@/hooks/useActiveSession'
@@ -16,12 +16,13 @@ import { TodayPanel } from './TodayPanel'
 // step it had grown enough for test:bundle to say so (915 -> 922 kB). Measured
 // rather than assumed: this is what took it back under.
 import { lazy, Suspense } from 'react'
+// Session history is fetched when first opened (29 Nov 2026: the app chunk was at its budget).
+const SessionHistoryDialog = lazyWithReload(() => import('@/components/exercise/SessionHistoryDialog').then(m => ({ default: m.SessionHistoryDialog })))
 import type { SwapTarget } from './SwapDialog'
 const SwapDialog = lazyWithReload(() => import('./SwapDialog').then(m => ({ default: m.SwapDialog })))
 const RemoveExerciseSheet = lazyWithReload(() => import('./RemoveExerciseSheet').then(m => ({ default: m.RemoveExerciseSheet })))
 const BanExerciseSheet = lazyWithReload(() => import('./BanExerciseSheet').then(m => ({ default: m.BanExerciseSheet })))
 import { ExerciseDetailDialog, type ExerciseDetailTab } from './ExerciseDetailDialog'
-import { SessionHistoryDialog } from './SessionHistoryDialog'
 import type { ExerciseEntry } from '@/lib/exercise-db'
 import { swapExerciseInMesocycle, type SwapScope } from '@/lib/mesocycle-edit'
 import { removeExerciseFromSession, moveExerciseInSession, warmUpNowAfterWork, type SessionEditResult } from '@/lib/session-edit'
@@ -199,6 +200,9 @@ export function ExerciseTab({
     { exerciseName: string; exerciseId?: string; tab: ExerciseDetailTab } | null
   >(null)
   const [sessionHistoryOpen, setSessionHistoryOpen] = useState(false)
+  // Kept mounted once opened, so it closes with its own animation.
+  const [historyMounted, setHistoryMounted] = useState(false)
+  useEffect(() => { if (sessionHistoryOpen) setHistoryMounted(true) }, [sessionHistoryOpen])
   // THE TOUR'S ABOUT STOPS OPEN THE SHEET (his request 22 Nov 2026: "show the about exercise tab, and everything in
   // it"): the main lift's sheet, on the tab each stop describes (tour-stage.ts). A sheet he opened himself comes first.
   const tourStage = useTourStage()
@@ -478,11 +482,13 @@ export function ExerciseTab({
         profileId={profileId}
         initialTab={detailShown?.tab ?? 'summary'}
       />
-      <SessionHistoryDialog
+      {(sessionHistoryOpen || historyMounted) && <Suspense fallback={null}><SessionHistoryDialog
         open={sessionHistoryOpen}
         onOpenChange={setSessionHistoryOpen}
         profileId={profileId}
-      />
+        mesocycle={mesocycle}
+        planCreatedAt={planCreatedAt}
+      /></Suspense>}
     </>
   )
 }

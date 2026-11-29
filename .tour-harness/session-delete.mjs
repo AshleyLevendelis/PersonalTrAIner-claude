@@ -26,7 +26,7 @@ const openHistory = async () => {
 const rowsOf = d => ev(`[...document.querySelectorAll('[data-testid="history-session"], [data-testid="history-cardio-day"]')].filter(n => n.dataset.date === ${JSON.stringify(d)}).map(n => n.getAttribute('data-testid'))`)
 const rowExpr = d => `[...document.querySelectorAll('[data-testid="history-session"]')].find(n => n.dataset.date === ${JSON.stringify(d)})`
 // What the database holds for the session: compared whole before the delete and after the Undo.
-const stored = id => ev(`(() => { const canon = r => Object.fromEntries(Object.keys(r).sort().map(k => [k, r[k]])); return JSON.stringify({ s: (window.__fakeDb.workout_sessions ?? []).filter(r => r.id === ${JSON.stringify(id)}).map(canon), x: (window.__fakeDb.exercise_set_logs ?? []).filter(r => r.session_id === ${JSON.stringify(id)}).sort((a, b) => a.id.localeCompare(b.id)).map(canon) }) })()`)
+const stored = id => ev(`(() => { const canon = r => Object.fromEntries(Object.keys(r).sort().map(k => [k, r[k]])); return JSON.stringify({ s: (window.__fakeDb.workout_sessions ?? []).filter(r => r.id === ${JSON.stringify(id)}).map(canon), x: (window.__fakeDb.exercise_set_logs ?? []).filter(r => r.session_id === ${JSON.stringify(id)}).sort((a, b) => a.id.localeCompare(b.id)).map(canon), e: (window.__fakeDb.workout_exercises ?? []).filter(r => r.workout_session_id === ${JSON.stringify(id)}).map(canon) }) })()`)
 
 // Harness today is a Wednesday; Monday this week holds the session to delete (a build-up, three working sets with
 // their efforts, a drop) and a walk; last Thursday holds another, which must not be touched.
@@ -44,7 +44,15 @@ await beforeLoad(`window.__seedDb = (db, ctx) => {
   session('s-thu', -6)
   set('s-thu', -6, 1, { weight_kg: 16 })
   set('s-thu', -6, 2, { weight_kg: 16 })
-  window.__days = { mon: day(-2), thu: day(-6) }
+  // For the failure paths (section 6): Sunday, Saturday and Friday, each a session with an exercise row; a day note.
+  for (const [id, n] of [['s-sun', -3], ['s-sat', -4], ['s-fri', -5]]) {
+    session(id, n)
+    set(id, n, 1, { weight_kg: 20 })
+    set(id, n, 2, { weight_kg: 20 })
+    db.workout_exercises.push({ id: 'we-' + id, workout_session_id: id, exercise_name: 'Goblet Squats', execution_order: 1, sets: 2, created_at: day(n) + 'T12:00:00' })
+  }
+  db.workout_sessions.push({ id: 's-note', profile_id: ctx.profileId, date: day(-7), split_type: 'training', is_completed: false, swapped_for_activity: 'Walk', created_at: day(-7) + 'T08:00:00' })
+  window.__days = { mon: day(-2), thu: day(-6), sun: day(-3), sat: day(-4), fri: day(-5), note: day(-7), profileId: ctx.profileId }
 }`)
 
 console.log('\nDELETE A SESSION, WITH UNDO\n')
@@ -66,7 +74,9 @@ check('1b. ...with "Delete session" in it', (await ev(`document.querySelector('[
 await ev(`document.querySelector('[data-testid="session-delete"]').click()`)
 await until(`!!document.querySelector('[data-testid="session-delete-confirm"]')`, 3000)
 const ask = await ev(`document.querySelector('[data-testid="session-delete-confirm"] p')?.textContent ?? null`)
-check('1c. the question names the day and its sets, and says the cardio stays', /^Delete Monday \d+ \w{3}'s session, 4 sets\? Its cardio stays\.$/.test(ask ?? ''), ask)
+check('1c. the question names the day and its working sets (the drop is part of set 3), and says the cardio stays', /^Delete Monday \d+ \w{3}'s session, 3 sets\? Its cardio stays\.$/.test(ask ?? ''), ask)
+const listed = await ev(`${rowExpr(D.mon)}?.innerText ?? ''`)
+check('1c2. ...the same count the history row shows', /\b3 sets\b/.test(listed) && !/\b4 sets\b/.test(listed), listed)
 check('1d. ...and nothing is deleted yet', (await stored('s-mon')) === before)
 await shoot('session-delete-ask')
 await ev(`document.querySelector('[data-testid="session-delete-no"]').click()`)
@@ -123,7 +133,7 @@ const lift = (await exerciseNames()).find(Boolean)
 await tick(lift, 0)
 await until(`!!${rowsExpr(lift)}[0]?.getAttribute('data-sync')`, 8000)
 await wait(2500)
-const today = await ev(`(window.__fakeDb.workout_sessions ?? []).find(r => (window.__fakeDb.exercise_set_logs ?? []).some(x => x.session_id === r.id && x.date !== ${JSON.stringify(D.mon)} && x.session_id !== 's-thu' && x.session_id !== 's-mon'))?.date ?? null`)
+const today = await ev(`(window.__fakeDb.workout_sessions ?? []).find(r => (window.__fakeDb.exercise_set_logs ?? []).some(x => x.session_id === r.id && !String(x.session_id).startsWith('s-')))?.date ?? null`)
 const saved = () => rowSaved(lift, 0)
 check('5a. a set is ticked on today\'s card and saved', !!today && (await saved()), { today, lift })
 await openHistory()
@@ -139,5 +149,67 @@ await ev(`document.querySelector('[data-testid="session-delete-undo"]').click()`
 await until(`!!${rowExpr(today ?? '')}`, 8000)
 await wait(1500)
 check('5c. ...and after Undo it is done again, without leaving the screen', await saved(), { saved: await saved() })
+
+console.log('\n6. Failure part-way: only what went is put back, a half-done delete says so, and Undo can always finish')
+await goto('home')
+const lineOf = () => ev(`document.querySelector('[data-testid="session-delete-line"]')?.innerText.replace(/\\s+/g, ' ').trim() ?? null`)
+const deleteVia = async date => {
+  await openHistory()
+  await tapExpr(`${rowExpr(date)}?.querySelector('[data-testid="session-menu"]')`)
+  await until(`!!document.querySelector('[data-testid="session-delete"]')`, 3000)
+  await ev(`document.querySelector('[data-testid="session-delete"]').click()`)
+  await until(`!!document.querySelector('[data-testid="session-delete-yes"]')`, 3000)
+  await ev(`document.querySelector('[data-testid="session-delete-yes"]').click()`)
+  await until(`!!document.querySelector('[data-testid="session-delete-line"]')`, 8000)
+  await wait(800)
+  return lineOf()
+}
+const closeHistory = async () => { await ev(`document.querySelector('[role="dialog"] button[aria-label="Close"], [role="dialog"] [data-dialog-close]')?.click()`); await wait(500); await goto('home') }
+const failOn = rules => ev(`window.__failWrite = (t, o) => ${JSON.stringify(rules)}.some(([tt, oo]) => tt === t && oo === o); true`)
+const failOff = () => ev('window.__failWrite = undefined; true')
+
+const sunBefore = await stored('s-sun')
+await failOn([['workout_exercises', 'delete']])
+const l6a = await deleteVia(D.sun)
+await failOff()
+check('6a. the exercise rows refuse to go: the sets alone are put back, and it says nothing was deleted', l6a === "Couldn't finish deleting it, so nothing was deleted." && (await stored('s-sun')) === sunBefore, { l6a, diff: diff(sunBefore, await stored('s-sun')) })
+await closeHistory()
+
+const satBefore = await stored('s-sat')
+await failOn([['workout_sessions', 'delete'], ['exercise_set_logs', 'insert']])
+const l6b = await deleteVia(D.sat)
+await failOff()
+const satMid = JSON.parse(await stored('s-sat'))
+check('6b. the row refuses to go and the sets cannot go back: it says it is half done, with an Undo', /^Only part of it was deleted, and it couldn't all be put back\. Tap Undo to put the rest back\. · Undo$/.test(l6b ?? '') && satMid.s.length === 1 && satMid.x.length < 2, { l6b, satMid })
+await ev(`document.querySelector('[data-testid="session-delete-undo"]').click()`)
+await until(`!document.querySelector('[data-testid="session-delete-line"]')`, 8000)
+await wait(800)
+check('6c. ...and that Undo finishes the put-back: every row as it was', (await stored('s-sat')) === satBefore, diff(satBefore, await stored('s-sat')))
+await closeHistory()
+
+const friBefore = await stored('s-fri')
+const l6d = await deleteVia(D.fri)
+check('6d. Friday deletes', /session deleted · Undo$/.test(l6d ?? '') && JSON.parse(await stored('s-fri')).s.length === 0, l6d)
+await failOn([['exercise_set_logs', 'insert']])
+await ev(`document.querySelector('[data-testid="session-delete-undo"]').click()`)
+await until(`/part of it went back/.test(document.querySelector('[data-testid="session-delete-line"]')?.innerText ?? '')`, 8000)
+await failOff()
+const l6e = await lineOf()
+check('6e. an Undo whose sets fail after the row went back says so and keeps its Undo', /^Only part of it went back\. Tap Undo again to finish\. · Undo$/.test(l6e ?? '') && JSON.parse(await stored('s-fri')).s.length === 1, l6e)
+await ev(`document.querySelector('[data-testid="session-delete-undo"]').click()`)
+await until(`!document.querySelector('[data-testid="session-delete-line"]')`, 8000)
+await wait(800)
+check('6f. ...and a second Undo finishes it: the row it wrote is its own, not "a session again"', (await stored('s-fri')) === friBefore, diff(friBefore, await stored('s-fri')))
+await closeHistory()
+
+console.log('\n7. Refused before anything is touched')
+await ev(`localStorage.setItem('fitplan_watch_sets', JSON.stringify([{ id: 'w1', date: ${JSON.stringify(D.sun)}, exerciseId: 'goblet-squats', name: 'Goblet Squats', setNumber: 3, at: 1 }])); true`)
+const l7a = await deleteVia(D.sun)
+await ev(`localStorage.removeItem('fitplan_watch_sets'); true`)
+check('7a. a set from the watch still waiting for that day: refused, nothing deleted', l7a === 'Some sets from your watch are still being saved. Try again in a moment.' && (await stored('s-sun')) === sunBefore, l7a)
+await closeHistory()
+const noteBefore = await stored('s-note')
+const r7b = await ev(`window.__sessionDelete().then(m => m.deleteLoggedSession(${JSON.stringify(D.profileId)}, 's-note'))`)
+check('7b. a day note (a swapped day, no sets) is refused by the planner itself, whoever asks', r7b && r7b.ok === false && /no logged sets/.test(r7b.reason) && (await stored('s-note')) === noteBefore, r7b)
 
 await finish()

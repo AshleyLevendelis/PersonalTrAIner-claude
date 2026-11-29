@@ -363,6 +363,16 @@ export function calibrationSweepDates(
 }
 
 /**
+ * Whether a date falls in the plan's testing week. A session logged then wrote its weights into the weeks after it
+ * (the Finish and the sweep above), and deleting the session does not take them back out: the delete confirm says so.
+ */
+export function isTestingWeekDate(mesocycle: MesocycleWeek[] | undefined, planCreatedAt: string | undefined, date: string): boolean {
+  const week = mesocycle?.find(w => w.isCalibrationWeek)
+  if (!week || !planCreatedAt || !mesocycle) return false
+  return getActiveMesocycleWeek(planCreatedAt, new Date(`${date}T12:00:00`), mesocycle.length || 4) === week.week_number
+}
+
+/**
  * The shell: reads moves and sets for the dates above, then decides against the plan AS IT IS NOW (`current()`, asked
  * after the reads, so an edit made while they were in flight is not written over). Saves exactly the changed weeks.
  */

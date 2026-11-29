@@ -281,6 +281,7 @@
     "test:price-words": "tsx scripts/test-price-words.ts",
     "test:invented-controls": "tsx scripts/test-invented-controls.ts",
     "test:chat-log-words": "tsx scripts/test-chat-log-words.ts",
+    "test:session-delete": "tsx scripts/test-session-delete.ts",
     "test:chat-log-date": "tsx scripts/test-chat-log-date.ts",
     "test:swap-for-anything": "tsx scripts/test-swap-for-anything.ts",
     "test:coach-advise-not-refuse": "tsx scripts/test-coach-advise-not-refuse.ts",
