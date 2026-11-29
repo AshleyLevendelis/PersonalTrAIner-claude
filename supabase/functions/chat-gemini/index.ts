@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { offerWordsProblem } from "../_shared/offer-rules.ts";
+import { offerWordsProblem, exchangeUserTurns } from "../_shared/offer-rules.ts";
 import { isHedged } from "../_shared/definite-mention.ts";
 import { acceptEstimates, estimateAssumption, notCountedQuestion } from "../_shared/log-estimate.ts";
 import { cleanCoachResponse, ticContextOf } from "./text-like-a-coach.ts";
@@ -3724,9 +3724,10 @@ Keep this context in mind to ensure your greetings and questions naturally align
       // nothing is proposed or written, and the coach answers what he said in its own words. The rules are
       // offer-rules.ts, shared with the app, which holds the same line as a backstop.
       const priorCoach = Array.isArray(history) ? [...history].reverse().find((t: { role?: string; content?: unknown }) => t && t.role === "assistant" && typeof t.content === "string" && t.content.trim() !== "")?.content ?? null : null;
-      // HIS LAST FEW TURNS too (the lead's review): the coach calls a kit change once it knows kit AND days, so the turn
-      // that triggers it is often "6 days", with the kit named a turn before.
-      const recentUser = Array.isArray(history) ? history.filter((t: { role?: string; content?: unknown }) => t && t.role === "user" && typeof t.content === "string").slice(-3).map((t: { content: string }) => t.content) : [];
+      // HIS EARLIER TURNS IN THIS EXCHANGE (the lead's reviews): the coach calls a kit change once it knows kit AND days,
+      // so the triggering turn is often "6 days" with the kit named before; but never yesterday's words. A turn the
+      // phone stamped "[said …]" is over 90 minutes old (stampTurnTime); the phone's own check holds it to 30.
+      const recentUser = exchangeUserTurns(Array.isArray(history) ? history.filter((t: { role?: string; content?: unknown }) => t && typeof t.content === "string" && t.content.trim() !== "").slice(-12).map((t: { role: string; content: string }) => ({ role: t.role, content: t.content, recent: !/\[said (on|earlier)/.test(t.content.slice(0, 160)) })) : [], message);
       const wordsProblem = offerWordsProblem(name, message, { hedged: isHedged(message), scope: (args as Record<string, unknown> | undefined)?.scope, priorCoach, recentUser });
       if (wordsProblem) {
         console.log(`offer-check refused tool=${name} rule=${wordsProblem.rule}`);
