@@ -180,6 +180,19 @@ export function asksToPause(message: string | null | undefined): boolean {
     || /\bstop\s+(my|the)\s+(plan|training|program(me)?|workouts)\s+(for|until|till|while)\b/.test(t)
 }
 
+/**
+ * DOES HE SAY WHAT HE'LL TRAIN WITH (or that he'll train at all)? Builder C's exam run of 28 Nov 2026: "I'm in Lisbon
+ * with work all of next week" got a kit-change card. Being away is not a kit change until he says what he'll have, so
+ * the card needs his words to name kit, a gym or training ("hotel gym", "only bands", "no weights", "train in my room").
+ */
+export function namesKit(message: string | null | undefined): boolean {
+  const t = (message ?? '').toLowerCase()
+  // A YES to a kit question the coach asked ("Want me to switch you to bodyweight for the week?" "Yes please") is his
+  // answer about kit: the question carried it.
+  if (/^\s*(yes|yeah|yep|yup|sure|ok|okay|please|do it|go on|go for it|sounds good|that works)\b/.test(t)) return true
+  return /\b(gym|kit|equipment|weights?|dumbbells?|kettlebells?|barbells?|bands?|bench|machines?|cables?|pull-?up bar|mat|bodyweight|body weight|nothing but|no equipment|train(ing)?|work ?out|exercise)\b/.test(t)
+}
+
 export interface WordsProblem {
   rule: WordsRule
   /** For the coach's retry: what was wrong, in a clause. */
@@ -218,6 +231,10 @@ export function offerWordsProblem(tool: string, message: string | null | undefin
     if (w === 'kit' && asksToPause(message)) {
       return { rule: w, why: 'they asked you to HOLD or PAUSE their training while they are away, not to train with different kit; the pause is the change to offer',
         say: "I've left your plan as it is. I can pause it until you're back, so nothing counts as missed, or fit your sessions to whatever kit you'll have. Which would you like?" }
+    }
+    if (w === 'kit' && !namesKit(message)) {
+      return { rule: w, why: 'they only said they will be away; ask first whether they want to train where they are (and with what) or pause, and offer the card on their answer',
+        say: "Do you want to keep training while you're away, and if so with what (a hotel gym, a few dumbbells, just your body weight)? Or I can pause your plan until you're back." }
     }
     if (w === 'definite' && opts.hedged) {
       return { rule: w, why: 'they only said they might, so nothing goes on their plan until they decide',

@@ -1307,6 +1307,25 @@ console.log('\nA change that works against the goal is ASKED about, not just war
   check('the setup coach never says the plan will flex around shifts', /TRAINING DAYS ARE FIXED WEEKDAYS\. Someone on shifts/.test(onboarding))
 }
 
+// BUILDER C'S EXAM RUN OF 28 NOV 2026, five coach faults (docs/audits/coach-exam-2026-11-28-triage.md on C's branch).
+// Source checks only: they say each line is THERE. Whether the coach obeys is the exam's, re-run after the deploy.
+console.log('\nThe exam run of 28 Nov: the five lines the coach is now given')
+{
+  const chatCode = readFileSync(join(ROOT, 'supabase/functions/chat-gemini/index.ts'), 'utf8')
+  const rules = readFileSync(join(ROOT, 'supabase/functions/_shared/coach-rules.ts'), 'utf8')
+  const six = chatCode.match(/6a\. TRAINING DAYS ARE FIXED WEEKDAYS[^\n]*/)?.[0] ?? ''
+  check('shifts: never "week by week" or "guarantee", and the two real options as offers', /week by week/.test(six) && /guarantee/.test(six) && /move this week's session/.test(six) && /change their training days/.test(six))
+  for (const [name, text] of [['the chat coach', chatCode], ['the shared rules', rules]] as const) {
+    const price = text.match(/NEVER MENTION PRICE[^\n]*/)?.[0] ?? ''
+    check(`price (${name}): only "can't speak to pricing", back to training, never point anywhere or name a subscription`, /go straight back to their training/.test(price) && /never point them anywhere/.test(price) && /a subscription/.test(price))
+  }
+  check('a bare hello picks up the newest live thing, by name, as the one question', /A BARE HELLO[^\n]*PICKS UP THE THREAD[^\n]*NEWEST LIVE thing they told you, by name/.test(chatCode))
+  check('the pregnancy week is said plainly, with the plan\'s 28-week rule as the reason', /THE PREGNANCY WEEK, SAID PLAINLY[^\n]*from 28 weeks the printed plan holds every weight where it was ON PURPOSE[^\n]*midwife or GP/.test(chatCode))
+  const ctx = readFileSync(join(ROOT, 'src/lib/setup-answers-context.ts'), 'utf8')
+  check('...and her context carries that rule even with no due date (the exam\'s case)', /no due date given[^\n]*The 28-week rules \(weights hold/.test(ctx))
+  check('an excluded move is declined in the same line with the nearest that fits', /A move their injuries or the pregnancy rules leave out is not on it[^\n]*offer the nearest that IS on it/.test(chatCode))
+}
+
 // THE AUTHORITATIVE EXIT, and it was missing.
 //
 // There is an earlier `if (failures > 0) process.exit(1)` part-way up this

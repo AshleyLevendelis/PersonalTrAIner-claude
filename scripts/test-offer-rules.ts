@@ -114,7 +114,16 @@ for (const yes of ['pause my plan for a week', 'put everything on hold till Marc
   check(`a pause: "${yes}"`, asksToPause(yes))
 }
 for (const no of ['hotel gym for a week, only dumbbells', "I'm away from my gym until Friday", "don't pause anything", 'hold the bar tighter', 'I need to stop my session early today', 'pause at the bottom of each rep', 'stop the timer']) {
-  check(`not a pause: "${no}"`, !asksToPause(no) && offerWordsProblem('propose_equipment_adaptation', no, { hedged: false }) === null)
+  // Not refused AS A PAUSE (the kit tool's other rule, below, may still ask what he'll train with).
+  check(`not a pause: "${no}"`, !asksToPause(no) && !/HOLD or PAUSE/.test(offerWordsProblem('propose_equipment_adaptation', no, { hedged: false })?.why ?? ''))
+}
+// AWAY IS NOT A KIT CHANGE UNTIL HE SAYS WHAT HE'LL HAVE (Builder C's exam run, 28 Nov 2026).
+for (const away of ["I'm in Lisbon with work all of next week", 'off to my parents for ten days', "I'm travelling for work from Monday"]) {
+  const p = offerWordsProblem('propose_equipment_adaptation', away, { hedged: false })
+  check(`away, no kit named, is asked first: "${away}"`, p?.rule === 'kit' && /keep training while you're away/.test(p.say) && /pause/.test(p.say), p)
+}
+for (const kit of ['yes please', 'Yeah go on', 'hotel gym for a week, only dumbbells', "I'm away and will only have bands", 'no weights at my mum\'s, bodyweight only', 'I can train in my room but there\'s no equipment']) {
+  check(`kit named, the card may come: "${kit}"`, offerWordsProblem('propose_equipment_adaptation', kit, { hedged: false }) === null, offerWordsProblem('propose_equipment_adaptation', kit, { hedged: false }))
 }
 check('a pause offer itself is never refused by this rule', offerWordsProblem('propose_plan_pause', HOLD, { hedged: false }) === null)
 // ONE READER: the app's own pause offer (raised when the coach's turn carried no offer) calls this same function. It
