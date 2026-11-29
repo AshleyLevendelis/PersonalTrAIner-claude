@@ -10,7 +10,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Trophy } from 'lucide-react'
 import type { SessionSummary } from '@/lib/session-derive'
 import { readingFor, type SessionPRHit } from '@/lib/pr-engine'
-import { personalBest, BEST_SET_QUALIFIER, noSetsButCardio, extraSetsNote } from '@/lib/coach-voice'
+import { bestFor } from '@/lib/hold-best'
+import { BEST_SET_QUALIFIER, noSetsButCardio, extraSetsNote } from '@/lib/coach-voice'
 import type { DoubleProgressionRecommendation } from '@/lib/progression-engine'
 import { useEffect, useState } from 'react'
 import { readSessionCalories, subscribeSessionCalories } from '@/lib/session-calories'
@@ -181,7 +182,7 @@ export function SessionSummaryDialog({
                         someone whose best is 100kg that their new best was
                         95kg. The whole set goes on the row instead. */}
                     <span className="tabular-mono text-primary-text glow-mint">
-                      {personalBest(readingFor(pr.result))}
+                      {bestFor(pr.exerciseName, readingFor(pr.result))}
                     </span>
                     {pr.result.type === 'e1rm' && (
                       <span className="text-xs text-muted-foreground">· {BEST_SET_QUALIFIER}</span>

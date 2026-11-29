@@ -51,7 +51,8 @@ const WatchSetsWaiting = lazyWithReload(() => import('@/components/WatchSetsWait
 const WatchWorkoutsCard = lazyWithReload(() => import('@/components/WatchWorkoutsCard').then(m => ({ default: m.WatchWorkoutsCard })))
 const SleepRow = lazyWithReload(() => import('@/components/SleepRow').then(m => ({ default: m.SleepRow })), { ambient: true })
 const ShopDayCard = lazyWithReload(() => import('@/components/ShopDayCard').then(m => ({ default: m.ShopDayCard })), { ambient: true })
-import { personalBest, bestReadingOf, weeksOnPlanPill, weeksOnPlanSentence } from '@/lib/coach-voice'
+import { bestFor } from '@/lib/hold-best'
+import { bestReadingOf, weeksOnPlanPill, weeksOnPlanSentence } from '@/lib/coach-voice'
 import { useCardioLogsToday } from '@/components/exercise/CardioSetRow'
 import { cardioLine } from '@/lib/cardio-lines'
 
@@ -533,8 +534,8 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
   // at Finish), else today's records off the PR cache.
   const prCount = card ? card.prs.length : (data.prsToday ?? []).length
   const topPr: string | null = card && card.prs.length > 0
-    ? personalBest(readingFor(card.prs[0].result))
-    : (data.prsToday ?? []).length > 0 ? personalBest(bestReadingOf(data.prsToday[0].metric, data.prsToday[0].value, data.prsToday[0].setReps)) : null
+    ? bestFor(card.prs[0].exerciseName, readingFor(card.prs[0].result))
+    : (data.prsToday ?? []).length > 0 ? bestFor(data.prsToday[0].exerciseName, bestReadingOf(data.prsToday[0].metric, data.prsToday[0].value, data.prsToday[0].setReps)) : null
   const topPrLift = card && card.prs.length > 0 ? card.prs[0].exerciseName : (data.prsToday ?? [])[0]?.exerciseName ?? null
   const minutes = card?.summary.durationMinutes ?? data.sessionMinutes ?? null
 
@@ -778,7 +779,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
             {latestPr ? (
               <span className="flex min-w-0 flex-col">
                 {/* The unit comes with the number, from the phrasebook — a bodyweight best is reps, never "0 kg". */}
-                <span className="tabular-mono glow-mint whitespace-nowrap text-[1.125rem] font-bold leading-none text-primary-text">{personalBest(bestReadingOf(latestPr.metric, latestPr.value, latestPr.setReps))}</span>
+                <span className="tabular-mono glow-mint whitespace-nowrap text-[1.125rem] font-bold leading-none text-primary-text">{bestFor(latestPr.exerciseName, bestReadingOf(latestPr.metric, latestPr.value, latestPr.setReps))}</span>
                 <span className="mt-1 line-clamp-2 text-[0.6875rem] leading-[1.3] text-muted-foreground">{shortLiftName(latestPr.exerciseName)} · new PR · {prDay(latestPr.date, data.today)}</span>
               </span>
             ) : (
@@ -827,7 +828,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
             {data.recentPRs.map(p => (
               <li key={`${p.exerciseName}-${p.date}`} className="flex items-baseline justify-between gap-3 py-1 text-[0.8125rem]">
                 <span className="min-w-0 truncate">{shortLiftName(p.exerciseName)} <span className="text-muted-foreground">· {prDay(p.date, data.today)}</span></span>
-                <span className="tabular-mono shrink-0 font-semibold text-primary-text">{personalBest(bestReadingOf(p.metric, p.value, p.setReps))}</span>
+                <span className="tabular-mono shrink-0 font-semibold text-primary-text">{bestFor(p.exerciseName, bestReadingOf(p.metric, p.value, p.setReps))}</span>
               </li>
             ))}
           </ul>
