@@ -24,7 +24,7 @@
 
 import { EXERCISE_ALIASES, exerciseAliasFor, normaliseAliasPhrase } from '../src/lib/exercise-aliases'
 import { resolveExerciseName, parseWorkoutEntries, isNamedByTheUser, type WorkoutEntryInput } from '../src/lib/set-parse'
-import { EXERCISE_DATABASE, getExerciseEntry, searchExerciseCatalog, searchExerciseCatalogByWords, searchExercisesToLog } from '../src/lib/exercise-db'
+import { EXERCISE_DATABASE, getExerciseEntry, machineVersions, searchExerciseCatalog, searchExerciseCatalogByWords, searchExercisesToLog } from '../src/lib/exercise-db'
 import { SEARCH_WORDS } from '../src/lib/exercise-aliases'
 import { ensureNearCopies } from '../src/lib/near-copies-loader'
 import { isExternallyLoaded } from '../src/lib/load-prescription'
@@ -243,6 +243,13 @@ console.log('\nTHE SEARCH BOXES READ "RDL" (4 Nov 2026, her "add RDL as a search
   check('"bodyweight squat" is never the marching drill', named('bodyweight squat') !== 'Bodyweight Squat Marches')
   check('an -es plural is singular in the alias key ("presses" is "press", never "presse")', normaliseAliasPhrase('bench presses') === 'bench press', normaliseAliasPhrase('bench presses'))
   check('...and "ss" words keep their s ("press" stays "press")', normaliseAliasPhrase('press') === 'press')
+  // The lead's review: a plural of a MACHINE VERSION's name is offered, never taken as certain (only a plan catalogue lift
+  // is), and the plural is heard after the alias table ("bodyweight squats" stays the alias's Air Squat).
+  const mv = machineVersions().map(e => e.name).find(n => /[a-rt-z]$/i.test(n) && !getExerciseEntry(n + 's'))
+  const mvr = mv ? resolveExerciseName(mv + 's', []) : null
+  check(`a machine version's plural ("${mv}s") is offered, not resolved`, !!mvr && mvr.resolution === 'ambiguous' && mvr.candidates.some(c => c.name === mv), mvr)
+  const bw = resolveExerciseName('bodyweight squats', [])
+  check('"bodyweight squats" is reached through the alias, before the plural rule', bw.resolution === 'resolved' && bw.via === 'alias', bw)
 }
 
 console.log(`\n${ran} checks ran, ${failures} failed`)

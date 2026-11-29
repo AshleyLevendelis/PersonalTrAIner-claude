@@ -6,7 +6,7 @@
 // imperative-classifier.ts.
 // ---------------------------------------------------------------------------
 
-import { getExerciseEntry, searchExerciseCatalog, slugifyExerciseName, type ExerciseEntry } from './exercise-db'
+import { EXERCISE_DATABASE, getExerciseEntry, searchExerciseCatalog, slugifyExerciseName, type ExerciseEntry } from './exercise-db'
 import { isExternallyLoaded } from './load-prescription'
 import { effortFromWords, EFFORTS, type EffortKey } from './cardio-effort'
 import { exerciseAliasFor, normaliseAliasPhrase } from './exercise-aliases'
@@ -344,7 +344,7 @@ export function resolveExerciseName(phrase: string, todaysPlanExerciseNames: str
   if (!trimmed) return { resolution: 'unknown', exerciseId: '', exerciseName: '' }
 
   // Exact catalog match.
-  const exact = getExerciseEntry(trimmed) ?? getExerciseEntry(singularLastWord(trimmed))
+  const exact = getExerciseEntry(trimmed)
   if (exact) return { resolution: 'resolved', exerciseId: exact.id, exerciseName: exact.name, via: 'exact' }
 
   const lower = trimmed.toLowerCase()
@@ -373,6 +373,16 @@ export function resolveExerciseName(phrase: string, todaysPlanExerciseNames: str
   if (inPlan.length === 1) {
     const entry = getExerciseEntry(inPlan[0])
     if (entry) return { resolution: 'resolved', exerciseId: entry.id, exerciseName: entry.name, via: 'plan' }
+  }
+
+  // A PLURAL OF A NAME THE CATALOGUE KEEPS SINGULAR ("air squats", Builder C's exam find), after the alias and today's
+  // plan have been heard (the lead's review, 29 Nov 2026): certain only for one of the plan's own catalogue lifts; a
+  // machine version or a log-only name is offered, as the search below offers it.
+  const singular = singularLastWord(trimmed)
+  const singularEntry = singular !== trimmed ? getExerciseEntry(singular) : undefined
+  if (singularEntry) {
+    if (EXERCISE_DATABASE.includes(singularEntry)) return { resolution: 'resolved', exerciseId: singularEntry.id, exerciseName: singularEntry.name, via: 'exact' }
+    return { resolution: 'ambiguous', candidates: [singularEntry] }
   }
 
   // Global search (prefix/substring). A hit is CERTAIN only when the words
