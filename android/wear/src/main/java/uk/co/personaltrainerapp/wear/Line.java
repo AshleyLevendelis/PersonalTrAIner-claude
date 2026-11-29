@@ -1,0 +1,122 @@
+package uk.co.personaltrainerapp.wear;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Typeface;
+import android.view.View;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * ONE LINE OF THE DESIGN'S TEXT, drawn as its HTML draws it (28 Nov 2026): a line box of the design's height with the
+ * words centred in it, in one or more colours and sizes ("47.5" + "kg"), with the soft glow on the big numbers. A line
+ * too wide for the round face shrinks to fit rather than wrapping or clipping. Sizes are in the design's 480 units.
+ */
+final class Line extends View {
+    private static final class Part {
+        final String text; final int color; final float size; final Typeface face; final float gap;
+        Part(String text, int color, float size, Typeface face, float gap) { this.text = text; this.color = color; this.size = size; this.face = face; this.gap = gap; }
+    }
+
+    private final List<Part> parts = new ArrayList<>();
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
+    private final float unit, height;
+    private float maxWidth = 400f, spacing, glow;
+    private int glowColor;
+    /** Room above and below the line box, for a tap area taller than the words (design units). */
+    private float pad;
+
+    Line(Context c, float unit, float height) {
+        super(c);
+        this.unit = unit;
+        this.height = height;
+    }
+
+    Line add(String text, int color, float size, Typeface face) { return add(text, color, size, face, 0); }
+
+    /** `gap`: space before this part, design units. */
+    Line add(String text, int color, float size, Typeface face, float gap) {
+        parts.add(new Part(text, color, size, face, gap));
+        invalidate();
+        return this;
+    }
+
+    Line clear() { parts.clear(); invalidate(); return this; }
+
+    /** One part in the line's first style: the countdowns and clocks, redrawn as they run. */
+    void text(String value) {
+        if (parts.isEmpty()) return;
+        Part f = parts.get(0);
+        if (parts.size() == 1 && f.text.equals(value)) return;
+        parts.set(0, new Part(value, f.color, f.size, f.face, f.gap));
+        invalidate();
+    }
+
+    void color(int color) {
+        if (parts.isEmpty() || parts.get(0).color == color) return;
+        Part f = parts.get(0);
+        parts.set(0, new Part(f.text, color, f.size, f.face, f.gap));
+        invalidate();
+    }
+
+    String words() {
+        StringBuilder b = new StringBuilder();
+        for (Part p : parts) b.append(p.text).append(' ');
+        return b.toString().trim();
+    }
+
+    Line max(float units) { maxWidth = units; return this; }
+    Line spacing(float em) { spacing = em; return this; }
+    Line glow(float radius, int color) { glow = radius; glowColor = color; return this; }
+    Line pad(float units) { pad = units; return this; }
+
+    @Override
+    protected void onMeasure(int w, int h) {
+        setMeasuredDimension(MeasureSpec.getSize(w), Math.round((height + 2 * pad) * unit));
+    }
+
+    @Override
+    protected void onDraw(Canvas canvas) {
+        if (parts.isEmpty()) return;
+        float total = width(1f);
+        float max = maxWidth * unit;
+        float k = total > max ? max / total : 1f;
+        float x = (getWidth() - width(k)) / 2f;
+        Part big = parts.get(0);
+        for (Part p : parts) if (p.size > big.size) big = p;
+        style(big, k);
+        Paint.FontMetrics fm = paint.getFontMetrics();
+        float baseline = getHeight() / 2f - (fm.ascent + fm.descent) / 2f;
+        for (Part p : parts) {
+            style(p, k);
+            x += p.gap * unit * k;
+            if (glow > 0) paint.setShadowLayer(glow * unit, 0, 0, glowColor); else paint.clearShadowLayer();
+            canvas.drawText(p.text, x, baseline, paint);
+            x += paint.measureText(p.text);
+        }
+    }
+
+    private float width(float k) {
+        float w = 0;
+        for (Part p : parts) { style(p, k); w += p.gap * unit * k + paint.measureText(p.text); }
+        return w;
+    }
+
+    private void style(Part p, float k) {
+        paint.setColor(p.color);
+        paint.setTypeface(p.face);
+        paint.setTextSize(p.size * unit * k);
+        paint.setLetterSpacing(spacing);
+    }
+
+    @Override
+    public CharSequence getAccessibilityClassName() { return android.widget.TextView.class.getName(); }
+
+    @Override
+    public void onInitializeAccessibilityNodeInfo(android.view.accessibility.AccessibilityNodeInfo info) {
+        super.onInitializeAccessibilityNodeInfo(info);
+        info.setText(words());
+    }
+}

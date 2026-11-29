@@ -67,6 +67,10 @@ public class WorkoutService extends Service {
     static final String ACTION_START = "uk.co.personaltrainerapp.wear.START";
     static final String ACTION_END = "uk.co.personaltrainerapp.wear.END";
     static final String ACTION_REST = "uk.co.personaltrainerapp.wear.REST";
+    // PAUSE AND RESUME A CARDIO SESSION (28 Nov 2026, his approved design C2/C3): the watch's own workout pauses too, so
+    // a paused minute adds no distance, steps or calories.
+    static final String ACTION_PAUSE = "uk.co.personaltrainerapp.wear.PAUSE";
+    static final String ACTION_RESUME = "uk.co.personaltrainerapp.wear.RESUME";
     static final String EXTRA_REST_ENDS = "restEnds";  // on the elapsed clock; 0 cancels
     static final String EXTRA_REST_NEXT = "restNext";  // what comes next, for the notification
     static final String EXTRA_KIND = "kind";         // "cardio" or "lift"
@@ -130,6 +134,44 @@ public class WorkoutService extends Service {
         long pStartedAt;      // on the elapsed clock
         String effort = "";
         String display = "";  // the plan's short name for the screens ("Assault Bike Rounds"); "" for a free workout
+        long pausedAt;        // wall clock of the pause, 0 while not paused
+        long pausedMs;        // paused time so far, wall clock
+    }
+
+    /** Time moving: since the start, less every pause (the cardio clock). */
+    static long activeMs() {
+        Live l = LIVE;
+        long upTo = l.endedAt > 0 ? l.endedAt : System.currentTimeMillis();
+        long paused = l.pausedMs + (l.pausedAt > 0 ? upTo - l.pausedAt : 0);
+        return Math.max(0, upTo - l.startedAt - paused);
+    }
+
+    static boolean paused() { return LIVE.pausedAt > 0; }
+
+    static void pause(Context c) {
+        if (!LIVE.running || LIVE.pausedAt > 0) return;
+        LIVE.pausedAt = System.currentTimeMillis();
+        c.startService(new Intent(c, WorkoutService.class).setAction(ACTION_PAUSE));
+    }
+
+    static void resume(Context c) {
+        if (!LIVE.running || LIVE.pausedAt == 0) return;
+        long away = System.currentTimeMillis() - LIVE.pausedAt;
+        LIVE.pausedMs += away;
+        LIVE.pausedAt = 0;
+        // A planned session's program moves on by the pause, so its rounds pick up where they stopped.
+        LIVE.pStartedAt += away;
+        c.startService(new Intent(c, WorkoutService.class).setAction(ACTION_RESUME));
+    }
+
+    /** Whole minutes in a zone (1-5), the last reading counted up to the end, as mostlyZone counts it. */
+    static int zoneMinutes(int zone) {
+        if (zone < 1 || zone > 5) return 0;
+        Live l = LIVE;
+        long ms = l.zoneMs[zone - 1];
+        long upTo = l.endedAt > 0 ? l.endedAt : System.currentTimeMillis();
+        if (l.lastZone == zone && upTo > l.lastZoneAt) ms += Math.min(upTo - l.lastZoneAt, LONGEST_HOLD_MS);
+        return (int) Math.round(ms / 60_000.0);
     }
     static final Live LIVE = new Live();
     private static Runnable onChange;
@@ -164,6 +206,8 @@ public class WorkoutService extends Service {
     /** End the workout as of `wallMs` (an idle weights workout ends at its last set or rest, not when it was noticed). */
     static void endAt(Context c, long wallMs) {
         if (LIVE.running && LIVE.endedAt == 0) LIVE.endedAt = wallMs;
+        // A pause still open ends here, now, so the screen that shows at once already leaves it out of the time.
+        if (LIVE.pausedAt > 0 && LIVE.endedAt > 0) { LIVE.pausedMs += Math.max(0, LIVE.endedAt - LIVE.pausedAt); LIVE.pausedAt = 0; }
         c.startService(new Intent(c, WorkoutService.class).setAction(ACTION_END));
     }
 
@@ -201,7 +245,8 @@ public class WorkoutService extends Service {
         }
     }
     private final Runnable warnBuzz = () -> vibrate(new long[] { 0, 120 });
-    private final Runnable endBuzz = () -> { vibrate(new long[] { 0, 400, 200, 400 }); releaseRestLock(); showRunning(); changed(); };
+    // ONE LONG BUZZ AT 0:00 (his brief 28 Nov 2026), and the screen goes straight to the next set.
+    private final Runnable endBuzz = () -> { vibrate(new long[] { 0, 900 }); releaseRestLock(); showRunning(); changed(); };
 
     private void scheduleRest(long endsAt, String next) {
         main.removeCallbacks(warnBuzz);
@@ -249,6 +294,17 @@ public class WorkoutService extends Service {
             if (intent.getIntExtra(EXTRA_MINUTES, 0) > 0) scheduleProgram();
         } else if (ACTION_END.equals(action)) {
             finish();
+        } else if (ACTION_PAUSE.equals(action)) {
+            if (exercise != null) Futures.addCallback(exercise.pauseExerciseAsync(), logFailure("pause"), ContextCompat.getMainExecutor(this));
+            for (Runnable r : programBuzzes) main.removeCallbacks(r);
+            programBuzzes.clear();
+            notify(LIVE.activity, "Paused", 0);
+            changed();
+        } else if (ACTION_RESUME.equals(action)) {
+            if (exercise != null) Futures.addCallback(exercise.resumeExerciseAsync(), logFailure("resume"), ContextCompat.getMainExecutor(this));
+            if (LIVE.pMinutes > 0) scheduleProgram();
+            showRunning();
+            changed();
         } else if (ACTION_REST.equals(action)) {
             if (LIVE.running) scheduleRest(intent.getLongExtra(EXTRA_REST_ENDS, 0), intent.getStringExtra(EXTRA_REST_NEXT));
             else stopSelf(); // no workout running: never leave a plain service behind
@@ -322,6 +378,7 @@ public class WorkoutService extends Service {
     private void begin(String kind, String activity) {
         Live l = LIVE;
         l.running = true; l.kind = kind; l.activity = activity; l.startedAt = System.currentTimeMillis(); l.endedAt = 0; l.routeMetres = 0; l.firstRouteAt = 0; l.lastRouteAt = 0;
+        l.pausedAt = 0; l.pausedMs = 0;
         l.bpm = 0; l.bpmAt = 0; l.maxBpm = 0; l.sumBpm = 0; l.readings = 0; l.lastZoneAt = 0; l.lastZone = 0;
         java.util.Arrays.fill(l.zoneMs, 0);
         boolean onFoot = "cardio".equals(kind) && isOnFoot(activity, onFootPlanned);
@@ -399,6 +456,7 @@ public class WorkoutService extends Service {
         if (a.matches(".*\\b(bike|cycl|spin).*")) return ExerciseType.BIKING;
         if (a.matches(".*\\b(run|jog|sprint).*")) return ExerciseType.RUNNING;
         if (a.matches(".*\\b(walk|hik).*")) return ExerciseType.WALKING;
+        if (a.matches(".*\\b(row|rowing|erg).*")) return ExerciseType.ROWING_MACHINE;
         return ExerciseType.WORKOUT;
     }
 
@@ -571,6 +629,7 @@ public class WorkoutService extends Service {
         if (finishing) return;
         Live l = LIVE;
         if (l.endedAt == 0) l.endedAt = System.currentTimeMillis();
+        if (l.pausedAt > 0) { l.pausedMs += Math.max(0, l.endedAt - l.pausedAt); l.pausedAt = 0; }
         sendBatch(true);
         sendRoute(true);
         l.running = false;
