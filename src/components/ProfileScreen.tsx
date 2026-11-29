@@ -1245,7 +1245,7 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
                 targets were worked out from, so they follow at once. Until
                 then this field moved nothing: the targets follow the weigh-in
                 anchor (verify:setup-weight-correction). */}
-            <Row label="Onboarding weight">
+            <Row label="Starting weight">
               <span ref={weightFieldRef} data-testid="profile-weight-field" data-weigh-in-check={weightCheck?.verdict}>
                 <EditableTextField key={weightFieldKey} value={profile.weight_kg} unit="kg" min={25} max={350} onSave={n => {
                   const verdict = checkWeighIn(n, profile.weight_kg ?? null, 0)
