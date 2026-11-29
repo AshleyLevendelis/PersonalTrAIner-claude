@@ -918,7 +918,9 @@ console.log('\n3. Nothing has crept back up')
   // MEASURED 3690.
   // MOVED 28 Nov 2026: 3700 -> 3715, Builder E's item 1 (the four route cards and their planners). MEASURED 3708 that
   // day; the last commit measured 3695.
-  const TOTAL_BUDGET_KB = 3715
+  // MOVED 29 Nov 2026: 3715 -> 3725, Builder A's screens merged into Builder E's branch and the lead's last review of the
+  // coach routes. MEASURED 3716 that day.
+  const TOTAL_BUDGET_KB = 3725
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

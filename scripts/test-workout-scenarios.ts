@@ -430,6 +430,18 @@ async function main() {
   check('a today-only swap writes back its one week', JSON.stringify(holds.weeksUndoWrites('propose_exercise_swap', { weekNumber: 2, scope: 'today' }, undefined, realWeeks)) === '[2]')
   check('...ONE APPLIED WITH "REST OF BLOCK" WRITES BACK EVERY WEEK (it put back one)', JSON.stringify(holds.weeksUndoWrites('propose_exercise_swap', { weekNumber: 2, scope: 'today' }, 'permanent', realWeeks)) === '[1,2,3,4]')
   check('a schedule change writes back its run of weeks', JSON.stringify(holds.weeksUndoWrites('propose_schedule_change', { fromWeek: 3 }, undefined, realWeeks)) === '[3,4]')
+  // THE LEAD'S REVIEWS OF ITEM 1 (29 Nov 2026): cardio days by chat is a run of weeks too; an Undo that stopped half
+  // way (weeks back, the count's save failed) can be finished; and an Undo with no record of the plan after Apply is
+  // refused, never written blind.
+  check('cardio days by chat writes back its run of weeks', JSON.stringify(holds.weeksUndoWrites('propose_cardio_days', { fromWeek: 3 }, undefined, realWeeks)) === '[3,4]')
+  check('weeks already put back read as back (a half-finished Undo can finish)', holds.weeksAlreadyBack(realWeeks, realWeeks, [2]) === true)
+  check('...while a week changed since is not back', holds.weeksAlreadyBack(realWeeks, changed, [2]) === false)
+  {
+    const { readFileSync } = await import('fs')
+    const chatSrc = readFileSync(new URL('../src/components/ChatAssistant.tsx', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
+    check('the chat refuses an Undo whose plan-after was never recorded, before reading the plan', /if \(undoWeeks && profile\.id\) \{\s*if \(!row\.result\?\.planAfter\) return \{ refused: UNDO_UNCHECKABLE/.test(chatSrc))
+    check('...and lets a cardio-days Undo finish once its weeks are already back', /halfDone = row\.kind === 'propose_cardio_days'[\s\S]{0,200}weeksAlreadyBack\(/.test(chatSrc) && /if \(!halfDone && !undoStillFits\(/.test(chatSrc))
+  }
   // A moved session moved again: the first card's Undo must not clear the second move.
   fresh()
   await track.setSessionMove(PID, MON, WED)

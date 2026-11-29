@@ -97,6 +97,17 @@ export function planReadsAsBefore(before: MesocycleWeek[], saved: MesocycleWeek[
   return Object.keys(now).every(n => was[n] === now[n])
 }
 
+/**
+ * Has an Undo already put these weeks back? Every week it writes reads as the plan BEFORE the card. A cardio-days Undo
+ * that stopped half way (weeks back, the count's save failed) is finished on a retry rather than refused.
+ */
+export function weeksAlreadyBack(preImage: MesocycleWeek[], live: MesocycleWeek[], weeks: number[] | null): boolean {
+  if (!weeks) return false
+  const was = fingerprintWeeks(preImage)
+  const now = fingerprintWeeks(live)
+  return weeks.every(n => was[String(n)] === undefined || now[String(n)] === was[String(n)])
+}
+
 /** Does the plan still read, in every week the Undo would write, as this card left it? No record means no check. */
 export function undoStillFits(planAfter: Record<string, string> | undefined, live: MesocycleWeek[], weeks: number[] | null): boolean {
   if (!planAfter || !weeks) return true

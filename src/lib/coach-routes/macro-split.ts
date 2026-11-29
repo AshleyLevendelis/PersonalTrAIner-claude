@@ -43,6 +43,21 @@ export function readMacroPreset(said: string): Preset | 'custom' | null {
   return null
 }
 
+/**
+ * AN EXACT SPLIT FIGURE IN HIS WORDS (the lead's reviews of item 1): grams or a percent ("200 g protein", "30% fat"), a
+ * bare figure beside a macro ("set my fat to 30"), or one in words ("thirty percent fat"). Such a figure is the custom
+ * split on Nutrition, never one of the four presets the tool's enum offers.
+ */
+export function asksExactSplitFigure(userSaid: string): boolean {
+  const t = userSaid.toLowerCase()
+  const num = String.raw`(?:\d+|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|a hundred|one hundred|two hundred)(?:[- ](?:one|two|three|four|five|six|seven|eight|nine))?)`
+  const macro = String.raw`(?:protein|carbs?|carbohydrates?|fats?)`
+  return new RegExp(String.raw`\d+\s*(?:%|g\b|grams?\b|percent\b|per ?cent\b)`).test(t)
+    || new RegExp(String.raw`\b${num}\s*(?:%|percent\b|per ?cent\b|grams?\b)`).test(t)
+    // A bare figure only RIGHT BESIDE a macro ("fat to 30", "protein at 180", "180 protein"), never "3 weeks" or "2 eggs".
+    || new RegExp(String.raw`\b${macro}\s+(?:(?:to|at|of|on|is|=)\s+)?${num}\b(?!\s*(?:weeks?|days?|months?|meals?|times?))`).test(t)
+    || new RegExp(String.raw`\b${num}\s+(?:of\s+)?${macro}\b`).test(t)
+}
 export function planMacroSplit(profile: UserProfile, said: string): MacroSplitPlan {
   const preset = readMacroPreset(said)
   if (preset === null) return { ok: false, reason: MACRO_SPLIT_REFUSALS.which }

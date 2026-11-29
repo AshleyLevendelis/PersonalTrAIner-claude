@@ -2,7 +2,7 @@
 // MacroSplitCard writes for the same preset, the grams on the card are getMacroDerivation's before and after (what the
 // Nutrition tab draws), calories do not move, exact grams go to the screen's custom slider, and the conditioning goal
 // changes nothing and says why in the screen's words.
-import { planMacroSplit as planRaw, readMacroPreset, MACRO_SPLIT_REFUSALS, CONDITIONING_SPLIT_REASON } from '../src/lib/coach-routes/macro-split'
+import { planMacroSplit as planRaw, readMacroPreset, asksExactSplitFigure, MACRO_SPLIT_REFUSALS, CONDITIONING_SPLIT_REASON } from '../src/lib/coach-routes/macro-split'
 import { getMacroDerivation, presetSplitFor } from '../src/lib/macro-calculator'
 import type { UserProfile } from '../src/lib/types'
 
@@ -65,6 +65,14 @@ console.log('3. What changes nothing says why')
   check('already on it: said', !same.ok && same.reason === MACRO_SPLIT_REFUSALS.same('Lower carb'), same)
   const noBody = planMacroSplit(profile({ weight_kg: undefined as never, height_cm: undefined as never }), 'higher carb')
   check('no weight or height: no targets to change, said', !noBody.ok && noBody.reason === MACRO_SPLIT_REFUSALS.noTargets, noBody)
+}
+
+console.log('\nAn exact figure in HIS words, whatever preset the tool sent (the lead\'s reviews, 29 Nov 2026)')
+for (const said of ['give me exactly 200 g protein', 'can I have 30% fat', 'set my fat to 30', 'thirty percent fat', 'protein at 180', 'two hundred grams of protein', '180 protein']) {
+  check(`a figure: "${said}"`, asksExactSplitFigure(said))
+}
+for (const said of ['switch me to higher protein', 'can I have more protein in my targets', 'lower carb please', 'I had 2 eggs, more protein please', 'switch to lower carb for the next 3 weeks', 'higher protein for 2 weeks', 'lower carbs 3 days a week']) {
+  check(`no figure: "${said}"`, !asksExactSplitFigure(said))
 }
 
 console.log(`${ran} checks ran`)
