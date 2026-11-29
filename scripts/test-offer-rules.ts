@@ -3,7 +3,7 @@
 // his message right (his own "this evening" among them); the app's sentences; and the wiring on both sides, in front of
 // every tool's own branch. The real function is driven by verify:chat-silent-tools, the screen by verify:chat-one-off-sport.
 import { readFileSync } from 'node:fs'
-import { OFFER_RULES, CARD_KIND_TOOL, isOneOffMention, saysForGood, offerWordsProblem, asksToPause } from '../src/lib/offer-rules'
+import { OFFER_RULES, CARD_KIND_TOOL, isOneOffMention, saysForGood, offerWordsProblem, asksToPause, exchangeUserTurns } from '../src/lib/offer-rules'
 import { isHedged } from '../src/lib/definite-mention'
 
 let ran = 0
@@ -96,7 +96,7 @@ const chat = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
 const c1 = chat.indexOf("const wordsProblem = offerWordsProblem(result.proposal.kind, userSaid, { hedged: isHedged(userSaid ?? ''),")
 const c2 = chat.indexOf("} else if (result.proposal.kind === 'propose_meal_swap' && result.proposal.rawArgs) {")
 check('the app checks before it builds any card, and says its sentence', c1 > 0 && c2 > 0 && c1 < c2 && /if \(wordsProblem\) \{\s*refusal = wordsProblem\.say/.test(chat.slice(c1, c2)))
-check('...and both sides hand the check the coach\'s last turn and his last few (a yes, and kit named a turn back, are read against them)', /offerWordsProblem\(name, message, \{[^}]*priorCoach, recentUser \}\)/.test(srv.slice(check1 - 800, check1 + 300)) && /priorCoach: \[\.\.\.messages\]\.reverse\(\)\.find\(m => m\.role === 'assistant'[^)]*\)[^,]*, recentUser: messages\.filter\(m => m\.role === 'user'\)/.test(chat))
+check('...and both sides hand the check the coach\'s last turn and his last few (a yes, and kit named a turn back, are read against them)', /recentUser = exchangeUserTurns\([\s\S]{0,400}\[said \(on\|earlier\)\/[\s\S]{0,120}message\)/.test(srv.slice(check1 - 1200, check1 + 300)) && /offerWordsProblem\(name, message, \{[^}]*priorCoach, recentUser \}\)/.test(srv.slice(check1 - 1200, check1 + 300)) && /priorCoach: \[\.\.\.messages\]\.reverse\(\)\.find\(m => m\.role === 'assistant'[^)]*\)[^,]*, recentUser: exchangeUserTurns\([\s\S]{0,300}30 \* 60_000[\s\S]{0,40}userSaid\)/.test(chat))
 for (const f of ['offer-rules', 'definite-mention']) {
   const copy = readFileSync(`supabase/functions/_shared/${f}.ts`, 'utf8')
   check(`the server reads the same ${f} (synced copy)`, copy.includes(readFileSync(`src/lib/${f}.ts`, 'utf8')))
@@ -141,6 +141,22 @@ for (const days of ['6 days', 'all week', 'Monday to Friday']) {
   check(`the days turn after he named the kit: "${days}"`, offerWordsProblem('propose_equipment_adaptation', days, { hedged: false, recentUser: ["I'm in Lisbon next week", 'the hotel gym only has dumbbells'] }) === null)
 }
 check('...but days alone, with nothing he said naming kit or training, is still asked', offerWordsProblem('propose_equipment_adaptation', 'all week', { hedged: false, recentUser: ["I'm in Lisbon next week"] })?.rule === 'kit')
+// ONLY THIS EXCHANGE, ONLY KIT WORDS FROM EARLIER (the lead's re-review, 29 Nov 2026): yesterday's "good workout today"
+// must not turn today's "I'm in Lisbon" into a kit card.
+const LISBON = "I'm in Lisbon with work all of next week"
+const yesterday = [{ role: 'user', content: '[said on Saturday evening, 6:10 PM] good workout today', recent: false }, { role: 'assistant', content: 'Nice one. How did the squats feel?', recent: false }]
+check('YESTERDAY\'S "GOOD WORKOUT TODAY" PLUS TODAY\'S LISBON MESSAGE: ASKED, NO CARD', offerWordsProblem('propose_equipment_adaptation', LISBON, { hedged: false, recentUser: exchangeUserTurns(yesterday, LISBON) })?.rule === 'kit', exchangeUserTurns(yesterday, LISBON))
+check('...the trip message itself starts the exchange: nothing before it counts', exchangeUserTurns([{ role: 'user', content: 'the gym at home has dumbbells', recent: true }], LISBON).length === 0)
+const thisExchange = [
+  { role: 'user', content: "I'm away next week", recent: true },
+  { role: 'assistant', content: "Do you want to keep training while you're away, and if so with what?", recent: true },
+  { role: 'user', content: 'the hotel gym, dumbbells up to 20kg', recent: true },
+  { role: 'assistant', content: 'How many days?', recent: true },
+]
+check('in this exchange, the kit named a turn back counts on the "6 days" turn', offerWordsProblem('propose_equipment_adaptation', '6 days', { hedged: false, recentUser: exchangeUserTurns(thisExchange, '6 days') }) === null, exchangeUserTurns(thisExchange, '6 days'))
+check('an earlier turn\'s "training" or "workout" alone does not count as kit', offerWordsProblem('propose_equipment_adaptation', 'all week', { hedged: false, recentUser: exchangeUserTurns([{ role: 'user', content: "I'm away next week", recent: true }, { role: 'user', content: 'I still want to train', recent: true }], 'all week') })?.rule === 'kit')
+check('an older turn counts only after the coach\'s question about kit or the trip', exchangeUserTurns([{ role: 'user', content: 'bands only', recent: false }, { role: 'assistant', content: 'Nice.', recent: false }], '5 days').length === 0
+  && exchangeUserTurns([{ role: 'assistant', content: 'What kit will you have at the hotel?', recent: false }, { role: 'user', content: 'bands only', recent: false }], '5 days').length === 1)
 for (const kit of ['hotel gym for a week, only dumbbells', "I'm away and will only have bands", 'no weights at my mum\'s, bodyweight only', 'I can train in my room but there\'s no equipment']) {
   check(`kit named, the card may come: "${kit}"`, offerWordsProblem('propose_equipment_adaptation', kit, { hedged: false }) === null, offerWordsProblem('propose_equipment_adaptation', kit, { hedged: false }))
 }

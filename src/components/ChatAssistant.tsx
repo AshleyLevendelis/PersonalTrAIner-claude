@@ -1,5 +1,5 @@
 import { Fragment, useState, useRef, useEffect, useLayoutEffect, useCallback, type ReactNode } from 'react'
-import { offerWordsProblem, scopeChoiceNeeded, asksToPause } from '@/lib/offer-rules'
+import { offerWordsProblem, exchangeUserTurns, scopeChoiceNeeded, asksToPause } from '@/lib/offer-rules'
 import { healthConditionsOf, healthConditionsInWords, mealRestrictionsOf, noteForProfile, isPregnant, saidPregnant, PREGNANCY_TICK_WORDS } from '@/lib/health-conditions'
 import { plainTyped } from '@/lib/typed-text'
 import { isRunningGoal, runningGoalLabel, raceDateWords, weeksBetween, reachableByRace, chooseRunningDays, raceDateMissing, RACE_DATE_QUESTION } from '@/lib/running'
@@ -7249,7 +7249,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       // EVERY OFFER PASSES ONE CHECKPOINT (stage 1, docs/plans/coach-reaches-everything.md): the coach's server already
       // refuses an offer his words cannot license and answers in words; this is the same rule (offer-rules.ts) held on
       // the phone too, so a coach that has not been redeployed still cannot build the card. The app's sentence here.
-      const wordsProblem = offerWordsProblem(result.proposal.kind, userSaid, { hedged: isHedged(userSaid ?? ''), scope: result.proposal.rawArgs?.scope, priorCoach: [...messages].reverse().find(m => m.role === 'assistant' && !!m.content?.trim() && !m.receipt && !m.pendingAction)?.content ?? null, recentUser: messages.filter(m => m.role === 'user').slice(-3).map(m => m.content) })
+      const wordsProblem = offerWordsProblem(result.proposal.kind, userSaid, { hedged: isHedged(userSaid ?? ''), scope: result.proposal.rawArgs?.scope, priorCoach: [...messages].reverse().find(m => m.role === 'assistant' && !!m.content?.trim() && !m.receipt && !m.pendingAction)?.content ?? null, recentUser: exchangeUserTurns(messages.filter(m => !!m.content?.trim() && !m.receipt && !m.pendingAction && m.content !== userSaid).slice(-12).map(m => ({ role: m.role, content: m.content, recent: !m.created_at || Date.now() - new Date(m.created_at).getTime() < 30 * 60_000 })), userSaid) })
 
       if (wordsProblem) {
         refusal = wordsProblem.say

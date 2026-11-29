@@ -204,17 +204,46 @@ export function asksToPause(message: string | null | undefined): boolean {
  */
 export function namesKit(message: string | null | undefined, priorCoach?: string | null, recentUser: readonly (string | null | undefined)[] = []): boolean {
   const t = (message ?? '').toLowerCase()
-  if (kitWords(t) || recentUser.some(u => kitWords((u ?? '').toLowerCase()))) return true
+  // His words THIS turn: any kit or training word. His EARLIER turns (already cut to this exchange by
+  // exchangeUserTurns): kit-specific words only, never "train", "workout" or "none" on their own (the lead's re-review).
+  if (kitWords(t) || recentUser.some(u => kitSpecific((u ?? '').toLowerCase()))) return true
   if (/^\s*(yes|yeah|yep|yup|sure|ok|okay|please|do it|go on|go for it|sounds good|that works)\b/.test(t)) {
     const asked = (priorCoach ?? '').toLowerCase()
-    return /\b(gym|kit|equipment|weights?|dumbbells?|kettlebells?|barbells?|bands?|bench|machines?|cables?|bodyweight|body weight|trx|skipping rope)\b/.test(asked)
-      && !/\b(pause|hold)\b/.test(asked)
+    return kitSpecific(asked) && !/\b(pause|hold)\b/.test(asked)
   }
   return false
 }
 
 function kitWords(t: string): boolean {
-  return /\b(gym|kit|equipment|weights?|dumbbells?|kettlebells?|barbells?|bands?|bench|machines?|cables?|pull-?up bar|mat|bodyweight|body weight|nothing( at all)?|none|no equipment|(hotel )?room|skipping rope|jump rope|rope|trx|suspension|set-?up|garage|garden|park|train(ing)?|work ?outs?|exercise)\b/.test(t)
+  return kitSpecific(t) || /\b(kit|equipment|mat|nothing( at all)?|none|room|set-?up|garage|garden|park|train(ing)?|work ?outs?|exercise)\b/.test(t)
+}
+
+/** Words that name kit and nothing else (gym, dumbbells, a TRX, the hotel room, nothing at all). */
+function kitSpecific(t: string): boolean {
+  return /\b(gym|weights?|dumbbells?|kettlebells?|barbells?|bands?|bench|machines?|cables?|pull-?up bar|bodyweight|body weight|trx|suspension|skipping rope|jump rope|hotel room|nothing at all|no equipment|no weights|(?:home|garage) (?:gym|set-?up))\b/.test(t)
+}
+
+const TRIP = /\b(away|trip|travel(l)?ing|holiday|hotel|abroad|conference|visiting|business|with work|staying (at|with)|flying|off to)\b/i
+const ABOUT_KIT_OR_TRIP = /\b(gym|kit|equipment|weights?|dumbbells?|bands?|bodyweight|body weight|train(ing)? (there|while)|away|trip|travel(l)?ing|hotel)\b/i
+
+/**
+ * THIS EXCHANGE'S EARLIER USER TURNS (the lead's re-review, 29 Nov 2026: yesterday's "good workout today" turned
+ * today's "I'm in Lisbon next week" into a kit card). From the turns before this message, oldest first, keep his only:
+ *   - those that are RECENT (about 30 minutes; the caller says which), or come after the coach's last turn about kit or
+ *     the trip;
+ *   - and never one before the latest message that mentions the trip (this one included: then none count).
+ */
+export function exchangeUserTurns(turns: readonly { role: string; content: string; recent: boolean }[], message: string | null | undefined): string[] {
+  if (TRIP.test(message ?? '')) return []
+  let from = 0
+  for (let k = turns.length - 1; k >= 0; k--) {
+    if (turns[k].role === 'user' && TRIP.test(turns[k].content)) { from = k; break }
+  }
+  let lastAsk = -1
+  for (let k = turns.length - 1; k >= from; k--) {
+    if (turns[k].role === 'assistant' && ABOUT_KIT_OR_TRIP.test(turns[k].content)) { lastAsk = k; break }
+  }
+  return turns.slice(from).filter((u, k) => u.role === 'user' && (u.recent || from + k > lastAsk && lastAsk !== -1)).map(u => u.content)
 }
 
 export interface WordsProblem {
