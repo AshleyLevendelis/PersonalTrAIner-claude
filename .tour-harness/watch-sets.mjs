@@ -210,4 +210,17 @@ const gone8 = await until(() => ev(`!document.querySelector('[data-testid="route
 const walkStill = await ev(`[...document.querySelectorAll('[data-testid="cardio-readback"]')].some(r => /Walk/.test(r.textContent || ''))`)
 check('8c. "Delete route" takes the route away and leaves the walk logged', saved8 === 1 && gone8 === true && walkStill === true, { saved8, gone8, walkStill })
 
+console.log('\n  9. A WALK PAUSED ON THE WATCH (B11, the lead\'s review S4): the time moving is logged, the pause left out')
+const logRow = name => ev(`JSON.stringify((window.__fakeDb?.cardio_logs ?? []).filter(r => r.activity_name === ${JSON.stringify(name)}).map(r => ({ min: r.duration_minutes, avg: r.avg_heart_rate ?? null, max: r.max_heart_rate ?? null, started: r.started_at, done: r.completed_at ?? null })))`).then(x => JSON.parse(x ?? '[]'))
+check('9a. an older watch\'s End (no time moving, no pauses) is read as before: the 12-minute walk is 12 minutes', (await logRow('Walk')).some(r => r.min === 12), await logRow('Walk'))
+const start9 = Date.parse(`${day8}T09:00:00`)
+const events9 = [
+  { id: 'c9', type: 'cardio-end', activity: 'Jog', startedAt: start9, endedAt: start9 + 20 * 60_000, movingMs: 15 * 60_000, pauses: [[start9 + 5 * 60_000, start9 + 10 * 60_000]], effort: 'steady', avgBpm: 131, maxBpm: 149 },
+]
+await ev(`(() => { window.__watchInbox = ${JSON.stringify(events9)}; window.__watchWake && window.__watchWake() })()`)
+const jog9 = await until(() => logRow('Jog'), v => Array.isArray(v) && v.length > 0, 40)
+check('9b. a 20-minute jog with 5 minutes paused is logged as 15 minutes', jog9?.[0]?.min === 15, jog9)
+check('9c. ...with the watch\'s own heart rate (which leaves the pause out), never the phone\'s readings across it', jog9?.[0]?.avg === 131 && jog9?.[0]?.max === 149, jog9)
+check('9d. ...and it ended at the real End, not 5 minutes early', !!jog9?.[0]?.done && Math.abs(Date.parse(jog9[0].done) - (start9 + 20 * 60_000)) < 60_000, jog9)
+
 await finish('verify:watch-sets PASSED')

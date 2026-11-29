@@ -464,7 +464,9 @@ async function main() {
   check('no screen marks a workout running: only the service does (else it refuses to start and the app is killed)', !/LIVE\.running = true|l\.running = true/.test(main) && /l\.running = true; l\.kind = kind;/.test(service))
   // ALSO FOUND THERE: a pause still open at End was counted in the time shown.
   check('a pause still open at End is taken off the time at once', /static void endAt\(Context c, long wallMs\) \{[\s\S]{0,400}LIVE\.pausedMs \+= Math\.max\(0, LIVE\.endedAt - LIVE\.pausedAt\);/.test(service))
-  check('the paused time is never logged as moving time', /e\.put\("endedAt", \(l\.endedAt > 0 \? l\.endedAt : System\.currentTimeMillis\(\)\) - l\.pausedMs\);/.test(main))
+  // Since 29 Nov 2026 (the lead's review, S4) the real End goes with the time moving and the pauses; the phone logs the
+  // time moving (test:watch-pauses runs the phone's half).
+  check('the paused time is never logged as moving time', /long end = l\.endedAt > 0 \? l\.endedAt : System\.currentTimeMillis\(\);\s*e\.put\("endedAt", end\);\s*e\.put\("movingMs", Math\.max\(0, end - l\.startedAt - l\.pausedMs\)\);/.test(main) && /e\.put\("pauses", pauses\)/.test(main))
   console.log('\n4. The watch app\'s settings')
   const settings = read('android/settings.gradle')
   check('the watch is its own module in the phone\'s project', /include ':wear'/.test(settings))
@@ -613,7 +615,7 @@ async function main() {
   // (1) The cardio tail: a workout ends when End is tapped, and the watch's last readings, held back until then, still
   // reach the phone.
   const mainT = strip(read('android/wear/src/main/java/uk/co/personaltrainerapp/wear/MainActivity.java'))
-  check('the logged walk ends when End was tapped, not when Log was', /e\.put\("endedAt", \(l\.endedAt > 0 \? l\.endedAt : System\.currentTimeMillis\(\)\) - l\.pausedMs\);/.test(mainT)
+  check('the logged walk ends when End was tapped, not when Log was', /long end = l\.endedAt > 0 \? l\.endedAt : System\.currentTimeMillis\(\);\s*e\.put\("endedAt", end\);/.test(mainT)
     && /long ms = \(l\.endedAt > 0 \? l\.endedAt : System\.currentTimeMillis\(\)\) - l\.startedAt;\s*line\(96\)\.add\(LiftFlow\.duration\(ms - l\.pausedMs\)/.test(mainT)
     && /static void endAt\(Context c, long wallMs\) \{\s*if \(LIVE\.running && LIVE\.endedAt == 0\) LIVE\.endedAt = wallMs;/.test(svcHr))
   check('...the service listens on after End until the watch hands over its last readings (or a few seconds pass)',

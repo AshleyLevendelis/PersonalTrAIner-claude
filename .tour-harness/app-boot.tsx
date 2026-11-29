@@ -263,6 +263,8 @@ const { saveMesocycle } = await import('@/lib/mesocycle-persistence')
 await saveMesocycle(PROFILE_ID, weeks, created)
 setSupabaseClient(fake)
 ;(window as unknown as Record<string, unknown>).__fakeDb = db
+// THE PHONE APP'S BACK (verify:phone-back): window.__ptBack, as main.tsx installs it in the phone app.
+;(await import('@/lib/back-closes')).installPhoneBack()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

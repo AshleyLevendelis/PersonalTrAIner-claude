@@ -899,8 +899,12 @@ public class MainActivity extends ComponentActivity {
             e.put("type", "cardio-end");
             e.put("activity", l.activity);
             e.put("startedAt", l.startedAt);
-            // When End was held, not when Save was (27 Nov 2026), less any pauses, so the phone logs the time moving.
-            e.put("endedAt", (l.endedAt > 0 ? l.endedAt : System.currentTimeMillis()) - l.pausedMs);
+            // When End was held, not when Save was (27 Nov 2026). Since 29 Nov (the lead's review, S4) the REAL End, with
+            // the time moving beside it and the pauses below, so the phone reads its figures over the whole window and
+            // logs the time moving; a phone older than this reads the End as the workout's end, as before.
+            long end = l.endedAt > 0 ? l.endedAt : System.currentTimeMillis();
+            e.put("endedAt", end);
+            e.put("movingMs", Math.max(0, end - l.startedAt - l.pausedMs));
             e.put("effort", effort);
             if (zone > 0) e.put("zone", zone);
             if (l.steps >= 0) e.put("steps", l.steps);
