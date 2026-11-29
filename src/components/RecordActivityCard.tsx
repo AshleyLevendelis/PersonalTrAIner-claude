@@ -19,6 +19,7 @@ import { startLiveSteps, useLiveSteps, useLiveStepsState } from '@/lib/live-step
 import { useWatchCardioSteps } from '@/lib/watch-cardio-live'
 import { readWatchHeart } from '@/lib/watch-workouts'
 import { watchCardioKcalFor } from '@/lib/session-calories'
+import { asksStillGoing, readMovement, stillGoingEndsAt, takeSteps, writeMovement } from '@/lib/still-going'
 
 // ---------------------------------------------------------------------------
 // A CARDIO WORKOUT BEING RECORDED (his request 25 Nov 2026; MOVED TO EXERCISE 27 Nov 2026 on his words: "it's under
@@ -83,6 +84,14 @@ export function RecordActivityCard({ profileId, date, body, noHeartBands, onLogg
   // open, also after the app was closed and opened again mid-walk.
   const stepsWanted = !!(phone && recordingStart && rec && tracksSteps(rec.activity))
   useEffect(() => { if (stepsWanted && recordingStart) void startLiveSteps(recordingStart) }, [stepsWanted, recordingStart])
+  // "STILL GOING?" (his ruling 29 Nov 2026, "Ask after 2 hours", still-going.ts): each rise in the step count shown is
+  // movement, kept on the phone with the recording.
+  useEffect(() => {
+    if (!recordingStart) return
+    const before = readMovement(recordingStart)
+    const after = takeSteps(before, liveSteps, Date.now())
+    if (after !== before) writeMovement(after)
+  }, [recordingStart, liveSteps])
   // JUST STARTED: bring the clock into sight (the Start he pressed is further down the page). Only for a recording
   // begun in the last few seconds, so coming back to Exercise mid-walk does not jump the page.
   const top = useRef<HTMLDivElement>(null)
@@ -150,6 +159,10 @@ export function RecordActivityCard({ profileId, date, body, noHeartBands, onLogg
   const onFoot = tracksSteps(name)
 
   if (!rec.endedAt) {
+    const movement = readMovement(rec.startedAt)
+    const stillGoing = asksStillGoing(movement, now)
+    const hm = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+    const endsAt = stillGoingEndsAt(movement, now)
     return (
       <div ref={top} data-record-card="recording" className="rounded-[20px] p-4" style={cardStyle}>
         <span className={kicker}>Recording</span>
@@ -194,7 +207,20 @@ export function RecordActivityCard({ profileId, date, body, noHeartBands, onLogg
           {phone && !onFoot && ' Calories come from your watch or strap when you end it.'}
           {' '}It keeps going with the phone locked.
         </p>
-        {confirmCancel ? (
+        {stillGoing && !confirmCancel ? (
+          <div className="mt-3 space-y-2 rounded-[12px] bg-muted/40 p-3" data-record-still-going role="status">
+            <p className="text-[0.9375rem] font-semibold">Still going?</p>
+            <p className="text-[0.8125rem] leading-[1.45] text-muted-foreground" data-record-still-going-why>
+              {movement.movedAt != null
+                ? `No movement since ${hm(movement.movedAt)}.${endsAt === movement.movedAt ? ' End stops it there.' : ` End stops it at ${hm(endsAt)}.`}`
+                : `It’s been recording for over 2 hours.${movement.keptGoingAt != null ? ` End stops it at ${hm(endsAt)}.` : ''}`}
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <Button className="min-h-11" onClick={() => endRecording(new Date(endsAt))} data-record-still-end>End</Button>
+              <Button variant="outline" className="min-h-11" onClick={() => { writeMovement({ ...movement, keptGoingAt: Date.now() }); setNow(Date.now()) }} data-record-still-keep>Keep going</Button>
+            </div>
+          </div>
+        ) : confirmCancel ? (
           <div className="mt-3 space-y-2" data-record-cancel-confirm>
             <p className="text-sm">Throw this {name.toLowerCase()} away? Nothing is logged.</p>
             <div className="grid grid-cols-2 gap-2">
