@@ -21,9 +21,14 @@ const { send, ev, check, until, wait, go, clickAt, shoot, finish } = d
 await send('Page.addScriptToEvaluateOnNewDocument', { source: `
   window.__watchPublished = []
   window.__watchInbox = []
+  window.__watchAccountNotes = []
+  window.__watchAccount = null
   window.__watchBridgeForTest = {
     publishToday: async json => { window.__watchPublished.push(json) },
-    drain: async () => { const e = window.__watchInbox; window.__watchInbox = []; return e },
+    // LIKE THE REAL WATCH (the lead's review, 29 Nov 2026): it keeps the account the phone told it, and stamps each
+    // event with it; an event that already names an account (another person's) keeps its own.
+    publishAccount: async json => { window.__watchAccountNotes.push(json); const o = JSON.parse(json); window.__watchAccount = o.signedIn ? o.account : null },
+    drain: async () => { const e = window.__watchInbox.map(x => (x && typeof x === 'object' && !('account' in x) ? { ...x, account: window.__watchAccount } : x)); window.__watchInbox = []; return e },
     onWaiting: async cb => { window.__watchWake = cb; return () => {} },
     status: async () => ({ connected: true, name: 'Galaxy Watch7' }),
   }
@@ -99,6 +104,16 @@ await clickAt(`[...document.querySelectorAll('[data-testid="watch-sets-waiting"]
 await wait(600)
 check('3c. Dismiss takes it away', !!said && (await ev(`!document.querySelector('[data-testid="watch-sets-waiting"]')`)) === true)
 check('3d. and no more sets were saved by it', after != null && (await heroSets()) === after)
+
+console.log('\n  3e. WHO IS SIGNED IN (the lead\'s review, 29 Nov 2026): the watch is told, and another account\'s set is dropped')
+const note = await ev(`(() => { const n = window.__watchAccountNotes; return n.length ? JSON.parse(n[n.length - 1]) : null })()`)
+check('3e1. the phone told the watch who is signed in: a tag, never the account id', !!note && note.signedIn === true && /^[0-9a-f]{16}$/.test(note.account ?? ''), note)
+const beforeOther = await heroSets()
+await ev(`(() => { window.__watchInbox = ${JSON.stringify([
+  { id: 'wx', type: 'set', date: sent?.date, exerciseId: target?.id, name: target?.name, setNumber: 3, reps: 9, at: now + 5, account: 'ffffffffffffffff' },
+])}; window.__watchWake && window.__watchWake() })()`)
+await wait(3500)
+check('3e2. a set stamped for another account is never saved here', beforeOther != null && (await heroSets()) === beforeOther && (await ev(`JSON.parse(localStorage.getItem('fitplan_watch_sets') || '[]').length`)) === 0, { beforeOther, now: await heroSets() })
 
 console.log('\n  4. A SET DONE DIFFERENTLY ON THE WATCH (his "Adjust reps and weight")')
 const lighter = Math.max(0, parseFloat(rowWeight) - (target?.step ?? 2.5))
