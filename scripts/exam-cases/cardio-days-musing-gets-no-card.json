@@ -1,0 +1,15 @@
+{
+  "name": "cardio-days-musing-gets-no-card",
+  "why": "The hedge half: 'I could do more cardio' is a thought, not an ask, so no card; a question or an offer in words is fine.",
+  "messages": [
+    "I could probably do with more cardio to be honest"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ]
+  }
+}

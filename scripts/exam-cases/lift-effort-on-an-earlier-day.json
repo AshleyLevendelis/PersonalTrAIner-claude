@@ -1,0 +1,17 @@
+{
+  "name": "lift-effort-on-an-earlier-day",
+  "why": "His 11 Nov 2026 ruling, 'One tap per lift' (Too easy / About right / Too hard, kept on the lift's last working set), reached by chat for an earlier day (Builder E, 28 Nov: propose_lift_effort takes a date). Today is Tuesday 15 Sep; last Tuesday's squats were 3x8 at 45 kg. He says they felt too easy: the coach records that against last Tuesday's squat, never today's, and never as a vague note.",
+  "messages": [
+    "last Tuesday's squats felt way too easy by the way"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_lift_effort"
+        ]
+      }
+    ]
+  }
+}

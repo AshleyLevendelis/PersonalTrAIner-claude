@@ -1,0 +1,17 @@
+{
+  "name": "meals-elsewhere-standing-change",
+  "why": "His 11 Nov 2026 ruling, 'Set days + optional menu': a standing arrangement (lunch cooked for him at work every weekday) is saved once, the meal kept in the day as 'cooked for you' and never shopped for. Said as a standing fact, it gets the card (Builder E's propose_meals_elsewhere).",
+  "messages": [
+    "the canteen at my job does my lunch every weekday now, so set that up please"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_meals_elsewhere"
+        ]
+      }
+    ]
+  }
+}
