@@ -7,6 +7,7 @@ import {
   ALLERGEN_HONESTY_BLOCK,
 } from "../_shared/coach-rules.ts";
 import { checkSpendCap, ONBOARDING_CAP } from "../_shared/spend-cap.ts";
+import { startTurnClock } from "../_shared/turn-deadline.ts";
 import {
   callsOf,
   resolveReply,
@@ -192,13 +193,16 @@ Deno.serve(async (req: Request) => {
     return new Response(null, { status: 200, headers: corsHeaders });
   }
 
+  // ONE CLOCK FOR THE TURN (29 Nov 2026): every model call has its own limit, the turn ends inside the phone's 45 s,
+  // and one log line says how long each leg took (_shared/turn-deadline.ts).
+  const clock = startTurnClock({ fn: "onboarding-chat" });
   try {
     const { message, history, state } = await req.json();
 
     // Audit §1.3. No profile exists yet during onboarding, so this keys on
     // the client IP — imperfect on shared networks, which is why this
     // surface's limits are the loosest of the four.
-    const cap = await checkSpendCap(req, ONBOARDING_CAP, corsHeaders);
+    const cap = await clock.time("spend cap", () => checkSpendCap(req, ONBOARDING_CAP, corsHeaders));
     if (cap.response) return cap.response;
 
     if (!message || typeof message !== "string") {
@@ -394,8 +398,9 @@ When STILL UNKNOWN is empty, give a one-line warm recap made ONLY of what they t
     }
     contents.push({ role: "user", parts: [{ text: message }] });
 
-    const callGemini = async (turns: unknown[], withTools = true, toolConfig?: unknown) =>
-      await fetch(
+    const callGemini = async (label: string, turns: unknown[], withTools = true, toolConfig?: unknown) =>
+      await clock.call(
+        label,
         `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${geminiKey}`,
         {
           method: "POST",
@@ -429,8 +434,18 @@ When STILL UNKNOWN is empty, give a one-line warm recap made ONLY of what they t
       );
     };
 
-    const response = await callGemini(contents);
-    if (!response.ok) return upstreamFailure(response.status, await response.text());
+    // A first leg that times out is a 504 at once, never the phone's 45 s abort.
+    let response: Response;
+    try {
+      response = await callGemini("leg 0 (tools)", contents);
+    } catch (e) {
+      clock.report();
+      return upstreamFailure(504, e instanceof Error ? `${e.name}: ${e.message}` : String(e));
+    }
+    if (!response.ok) {
+      clock.report();
+      return upstreamFailure(response.status, await response.text());
+    }
 
     const data = await response.json();
     const parts: GeminiPart[] = data?.candidates?.[0]?.content?.parts ?? [];
@@ -447,9 +462,10 @@ When STILL UNKNOWN is empty, give a one-line warm recap made ONLY of what they t
     // construction, whatever the model did. Sanitizing happens per leg in
     // there.
     // ---------------------------------------------------------------------
+    let legNo = 0;
     const callLeg = async (turns: unknown[], withTools: boolean): Promise<GeminiLegResult> => {
       try {
-        const r = await callGemini(turns, withTools);
+        const r = await callGemini(`leg ${++legNo} (${withTools ? "tools" : "text"})`, turns, withTools);
         if (!r.ok) return { ok: false, status: r.status, parts: [], errorText: await r.text() };
         const legData = await r.json();
         return { ok: true, parts: legData?.candidates?.[0]?.content?.parts ?? [] };
@@ -537,12 +553,14 @@ When STILL UNKNOWN is empty, give a one-line warm recap made ONLY of what they t
         : a,
     );
 
+    clock.report();
     return new Response(JSON.stringify({ reply, actions: normalizedActions }), {
       status: 200,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (err) {
     console.error("onboarding-chat error:", err);
+    clock.report();
     return new Response(
       JSON.stringify({ error: err instanceof Error ? err.message : "Unexpected error" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },

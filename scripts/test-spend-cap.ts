@@ -111,7 +111,7 @@ console.log('\n4. All four functions are behind it')
     const src = stripComments(readFileSync(join(ROOT, `supabase/functions/${fn}/index.ts`), 'utf8'))
     check(`${fn} imports the cap`, new RegExp(`checkSpendCap, ${capName}`).test(src))
     check(`${fn} calls it, and returns its refusal`,
-      /const cap = await checkSpendCap\(/.test(src) && /if \(cap\.response\) return cap\.response/.test(src))
+      /const cap = await (?:clock\.time\([^,]+,\s*\(\)\s*=>\s*)?checkSpendCap\(/.test(src) && /if \(cap\.response\) return cap\.response/.test(src))
     // Ordering is the whole point: a cap checked after the model call has
     // already spent the money it exists to save.
     const capAt = src.indexOf('checkSpendCap(')

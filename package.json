@@ -487,6 +487,7 @@
     "test:session-continuity": "tsx scripts/test-session-continuity.ts",
     "test:installable": "tsx scripts/test-installable.ts",
     "test:spend-cap": "tsx scripts/test-spend-cap.ts",
+    "test:turn-deadline": "tsx scripts/test-turn-deadline.ts",
     "test:user-data": "tsx scripts/test-user-data.ts",
     "test:context-is-read": "tsx scripts/test-context-is-read.ts",
     "test:queue-listeners": "tsx scripts/test-queue-listeners.ts",

@@ -151,6 +151,9 @@ async function incrementDaily(
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ p_scope: scopeKey, p_function: functionName }),
+      // A slow or paused store must not hold the turn (29 Nov 2026: the setup coach twice ran past the phone's 45 s on
+      // the test database). Past the limit it fails open, the same as an unreachable store.
+      signal: AbortSignal.timeout(USAGE_COUNT_TIMEOUT_MS),
     })
     if (!res.ok) return null // migration not applied yet, or the store is down
     const value = await res.json()
@@ -159,6 +162,9 @@ async function incrementDaily(
     return null
   }
 }
+
+/** How long one usage count may take before the cap fails open. */
+export const USAGE_COUNT_TIMEOUT_MS = 3_000
 
 // --- the one entry point ---------------------------------------------------
 
@@ -215,12 +221,17 @@ export async function checkSpendCap(
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
   if (!supabaseUrl || !serviceKey) return { response: null }
 
-  const callerCount = await incrementDaily(supabaseUrl, serviceKey, scopeKey, config.functionName)
+  // BOTH COUNTS AT ONCE (29 Nov 2026): they were two round trips one after the other before any model call. The global
+  // count now goes up even for a caller over their own limit; it is a ceiling on the service, so counting a refused
+  // request errs on the safe side.
+  const [callerCount, globalCount] = await Promise.all([
+    incrementDaily(supabaseUrl, serviceKey, scopeKey, config.functionName),
+    incrementDaily(supabaseUrl, serviceKey, 'global', config.functionName),
+  ])
   if (callerCount != null && callerCount > config.dailyPerCaller) {
     return deny(429, "You've hit today's limit for this — it resets tomorrow.")
   }
 
-  const globalCount = await incrementDaily(supabaseUrl, serviceKey, 'global', config.functionName)
   if (globalCount != null && globalCount > config.dailyGlobal) {
     // Deliberately NOT "you've used too much" — the user has done nothing
     // wrong, and blaming them for a service-wide ceiling would be a lie.

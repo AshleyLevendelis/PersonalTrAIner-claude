@@ -160,6 +160,11 @@ const isOpenEdit = (m: DraftMessage) => !!m.slotCardEditing && !m.slotCardResolv
 const isLiveCard = (m: DraftMessage) => !!m.slotCard && !m.slotCardResolved && !m.slotCardSuperseded
 
 const RECEIPT_PREFIX = '✓ '
+/** The phone stops waiting for the setup coach after this long (the server ends its own turn well before it). */
+const ONBOARDING_TURN_TIMEOUT_MS = 45000
+/** When the coach took too long, not when it failed: said differently so the two can be told apart. */
+const COACH_TOO_SLOW_SAVED = 'Your coach took too long to answer just then, but your answer is saved.'
+const COACH_TOO_SLOW_RESEND = 'Your coach took too long to answer just then, so that didn’t go through. Your message is back in the box: tap send to try again.'
 
 // Shown on resume, and NEVER persisted — see toDraftMessages.
 const RESUME_BANNER = "Welcome back — picking up right where we left off. Say anything and we'll carry on."
@@ -1452,13 +1457,16 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
     // the order things actually happened.
     setMessages(prev => [...prev, { role: 'user', content: trimmed }])
     if (immediateCommit) commitWorkingState(ws)
+    // A TIMEOUT IS SAID AS ONE (29 Nov 2026): the phone's own 45 s abort and a server error used to share one catch and
+    // one sentence, so a slow turn could not be told from a failed one.
+    let timedOut = false
     try {
       const history = priorMessages
         .filter(m => !m.isReceipt && m.content.trim())
         .slice(-24)
         .map(m => ({ role: m.role, content: m.content }))
       const controller = new AbortController()
-      const timeout = setTimeout(() => controller.abort(), 45000)
+      const timeout = setTimeout(() => { timedOut = true; controller.abort() }, ONBOARDING_TURN_TIMEOUT_MS)
       const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/onboarding-chat`, {
         method: 'POST',
         headers: {
@@ -1468,10 +1476,10 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
         body: JSON.stringify({ message: trimmed, history, state: buildState(ws) }),
         signal: controller.signal,
       })
-      clearTimeout(timeout)
-      if (!response.ok) throw new Error(`Request failed (${response.status})`)
+      if (!response.ok) { clearTimeout(timeout); throw new Error(`Request failed (${response.status})`) }
       const result: { reply?: string; actions?: Array<{ name: string; args: Record<string, unknown> }> } =
         await response.json()
+      clearTimeout(timeout)
       const responseWs: WorkingState = {
         ...ws,
         newMessages: [],
@@ -1746,14 +1754,14 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
       // list (the stuck-slot rescue's shape). A typed message that answered nothing goes back in the box to resend.
       const next = answeredThisTurn ? openSlotsInOrder(ws.confirmed, ws.values)[0] : undefined
       const def = next ? getSlotDef(next) : undefined
-      const saved = 'I couldn’t reach your coach just then, but your answer is saved.'
+      const saved = timedOut ? COACH_TOO_SLOW_SAVED : 'I couldn’t reach your coach just then, but your answer is saved.'
       setMessages(prev => [
         ...prev,
         def && next
           ? { role: 'assistant', content: `${saved} Next: ${cardQuestion(next as SlotKey, ws.values, ws.confirmed)}`, slotCard: def.control === 'text' ? undefined : next, asksSlot: def.control === 'text' ? next : undefined }
           : answeredThisTurn
             ? { role: 'assistant', content: saved }
-            : { role: 'assistant', content: 'I couldn’t reach your coach just then, so that didn’t go through. Your message is back in the box: tap send to try again.' },
+            : { role: 'assistant', content: timedOut ? COACH_TOO_SLOW_RESEND : 'I couldn’t reach your coach just then, so that didn’t go through. Your message is back in the box: tap send to try again.' },
       ])
       if (!answeredThisTurn && !preRecorded) setInput(trimmed)
     } finally {
