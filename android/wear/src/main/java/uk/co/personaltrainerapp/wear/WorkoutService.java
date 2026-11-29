@@ -79,8 +79,6 @@ public class WorkoutService extends Service {
     static final String EXTRA_ROUNDS = "rounds", EXTRA_WORK = "work", EXTRA_REST = "rest", EXTRA_MINUTES = "minutes", EXTRA_ON_FOOT = "onFoot";
     private static final String CHANNEL = "workout";
     private static final int NOTIFICATION_ID = 41;
-    /** A reading counts for the time until the next one, never longer (the phone's LONGEST_HOLD_MS): a gap is not effort. */
-    private static final long LONGEST_HOLD_MS = 5 * 60 * 1000;
     /**
      * How often readings go to the phone: every second while the app is on screen (the phone's number keeps up with the
      * wrist), every ten with it away or the screen off (27 Nov 2026, his "draining my watch battery fast": a Bluetooth
@@ -118,12 +116,8 @@ public class WorkoutService extends Service {
         long steps = -1;      // -1: not recorded for this activity
         double distanceM = -1;
         double kcal = -1;
-        final long[] zoneMs = new long[5];
-        long lastZoneAt;
-        int lastZone;
-        int maxBpm;
-        long sumBpm;
-        int readings;
+        /** Zone time, the average and the highest: they stop while paused (ZoneClock, his device test B11). */
+        final ZoneClock zones = new ZoneClock();
         // THE REST, held by the service so it runs and buzzes with the screen off (27 Nov 2026, the gym-floor review:
         // the arm drops, the screen sleeps, and a buzz from the screen's own timer never came).
         long restEndsAt;      // on the elapsed clock; 0: no rest running
@@ -151,12 +145,15 @@ public class WorkoutService extends Service {
     static void pause(Context c) {
         if (!LIVE.running || LIVE.pausedAt > 0) return;
         LIVE.pausedAt = System.currentTimeMillis();
+        LIVE.zones.pause(LIVE.pausedAt);
         c.startService(new Intent(c, WorkoutService.class).setAction(ACTION_PAUSE));
     }
 
     static void resume(Context c) {
         if (!LIVE.running || LIVE.pausedAt == 0) return;
-        long away = System.currentTimeMillis() - LIVE.pausedAt;
+        long now = System.currentTimeMillis();
+        long away = now - LIVE.pausedAt;
+        LIVE.zones.resume(now);
         LIVE.pausedMs += away;
         LIVE.pausedAt = 0;
         // A planned session's program moves on by the pause, so its rounds pick up where they stopped.
@@ -168,10 +165,8 @@ public class WorkoutService extends Service {
     static int zoneMinutes(int zone) {
         if (zone < 1 || zone > 5) return 0;
         Live l = LIVE;
-        long ms = l.zoneMs[zone - 1];
         long upTo = l.endedAt > 0 ? l.endedAt : System.currentTimeMillis();
-        if (l.lastZone == zone && upTo > l.lastZoneAt) ms += Math.min(upTo - l.lastZoneAt, LONGEST_HOLD_MS);
-        return (int) Math.round(ms / 60_000.0);
+        return (int) Math.round(l.zones.msIn(zone, upTo) / 60_000.0);
     }
     static final Live LIVE = new Live();
     private static Runnable onChange;
@@ -379,8 +374,8 @@ public class WorkoutService extends Service {
         Live l = LIVE;
         l.running = true; l.kind = kind; l.activity = activity; l.startedAt = System.currentTimeMillis(); l.endedAt = 0; l.routeMetres = 0; l.firstRouteAt = 0; l.lastRouteAt = 0;
         l.pausedAt = 0; l.pausedMs = 0;
-        l.bpm = 0; l.bpmAt = 0; l.maxBpm = 0; l.sumBpm = 0; l.readings = 0; l.lastZoneAt = 0; l.lastZone = 0;
-        java.util.Arrays.fill(l.zoneMs, 0);
+        l.bpm = 0; l.bpmAt = 0;
+        l.zones.reset();
         boolean onFoot = "cardio".equals(kind) && isOnFoot(activity, onFootPlanned);
         while (route.length() > 0) route.remove(0);
         lastRouteAt = 0; lastKeptLat = Double.NaN; lastKeptLng = Double.NaN;
@@ -497,10 +492,9 @@ public class WorkoutService extends Service {
         if (bpm < 30 || bpm > 230) return; // the phone's own believable range (heart-series.ts)
         Live l = LIVE;
         if (l.endedAt > 0 && at > l.endedAt) return; // after End: not part of the workout
-        if (l.lastZone > 0 && at > l.lastZoneAt) l.zoneMs[l.lastZone - 1] += Math.min(at - l.lastZoneAt, LONGEST_HOLD_MS);
-        int z = Zones.zoneOf(bpm, estimatedMax);
-        l.lastZone = z; l.lastZoneAt = at;
-        l.bpm = bpm; l.bpmAt = at; l.maxBpm = Math.max(l.maxBpm, bpm); l.sumBpm += bpm; l.readings++;
+        // A reading taken while paused counts for nothing: no zone time, no average, not sent (B11).
+        if (!l.zones.reading(bpm, Zones.zoneOf(bpm, estimatedMax), at)) return;
+        l.bpm = bpm; l.bpmAt = at;
         pending.put(new JSONArray().put(at).put(bpm));
     }
 
@@ -651,13 +645,8 @@ public class WorkoutService extends Service {
     /** The zone that held the most time, a tie to the lower (the phone's mostlyZone), or 0 under half a minute. */
     static int mostlyZone() {
         Live l = LIVE;
-        long[] ms = l.zoneMs.clone();
         // The last reading counts up to the end (or now), as every reading counts up to the next one.
-        long upTo = l.endedAt > 0 ? l.endedAt : System.currentTimeMillis();
-        if (l.lastZone > 0 && upTo > l.lastZoneAt) ms[l.lastZone - 1] += Math.min(upTo - l.lastZoneAt, LONGEST_HOLD_MS);
-        int best = 0; long most = 0;
-        for (int i = 0; i < 5; i++) if (ms[i] > most) { most = ms[i]; best = i + 1; }
-        return most >= 30_000 ? best : 0; // half a minute, as the phone asks
+        return l.zones.mostly(l.endedAt > 0 ? l.endedAt : System.currentTimeMillis());
     }
 
     private <T> FutureCallback<T> logFailure(String what) {
