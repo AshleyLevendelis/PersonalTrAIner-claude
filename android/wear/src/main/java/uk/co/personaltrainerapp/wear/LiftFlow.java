@@ -265,19 +265,20 @@ final class LiftFlow {
     /** "4,860 kg lifted". */
     static String liftedLine(double kg) { return String.format(Locale.UK, "%,d kg lifted", Math.round(kg)); }
 
-    /** The heart-rate pill's second line: "Zone 2 · Easy". Never "fat burn" or "aerobic" (his brief). */
+    /** The heart-rate pill's second line, one short word that fits the curved pill (his ruling, 29 Nov 2026: "Warm-Up,
+     *  Fat Burn, Aerobic, Threshold, Peak"; it REVERSES his earlier "never fat burn or aerobic" for the watch). */
     static String zoneName(int zone) {
         switch (zone) {
-            case 1: return "Very easy";
-            case 2: return "Easy";
-            case 3: return "Moderate";
-            case 4: return "Hard";
-            case 5: return "Max";
+            case 1: return "Warm-Up";
+            case 2: return "Fat Burn";
+            case 3: return "Aerobic";
+            case 4: return "Threshold";
+            case 5: return "Peak";
             default: return "";
         }
     }
 
-    static String zoneLine(int zone) { return zone <= 0 ? "" : "Zone " + zone + " · " + zoneName(zone); }
+    static String zoneLine(int zone) { return zone <= 0 ? "" : zoneName(zone); }
 
     /** A hold this long ends a paused cardio session ("Hold to end", so a wet wrist cannot). */
     static final long HOLD_TO_END_MS = 1500;
