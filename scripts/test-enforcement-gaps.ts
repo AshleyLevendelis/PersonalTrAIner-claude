@@ -180,7 +180,8 @@ console.log('\n4. One matcher, and the screens actually use it')
   // `isLogged`); the behaviour is identical and this was re-pinned, not
   // loosened.
   // Since strategy slice 4 an empty freestyle meal shares the same guard: ((blocked || emptyFreestyle) && !isLogged).
-  check('a flagged meal cannot be logged as eaten', /disabled=\{busy \|\| \(blocked && !isLogged\)\}/.test(plan) || /disabled=\{busy \|\| \(\(blocked \|\| emptyFreestyle\) && !isLogged\)\}/.test(plan))
+  // Since 29 Nov 2026 the circle and the sheet share one guard (toggleLogged): logging needs !isLogged, taking off is free.
+  check('a flagged meal cannot be logged as eaten', /disabled=\{busy \|\| shownAs !== null \|\| \(\(blocked \|\| emptyFreestyle\) && !circleLogged\)\}/.test(plan) && /const logIt = !isLogged\s*if \(logIt && \(blocked \|\| emptyFreestyle\)\) return/.test(plan))
   check('...and the reason is rendered', /restriction\.message/.test(plan))
   check('the offer to redo is an offer, not an automatic rebuild',
     /blockedSlots\.length > 0 &&/.test(plan) && !/useEffect[\s\S]{0,200}onRegenerateAll\(\)/.test(plan))
