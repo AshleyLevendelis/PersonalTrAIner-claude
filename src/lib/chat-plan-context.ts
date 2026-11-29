@@ -28,7 +28,8 @@
  */
 import { isMovementPrepRow } from './session-duration'
 import { weekMainLift } from './exercise-week'
-import type { Exercise, ExerciseSetLog, WorkoutDay } from './types'
+import type { Exercise, ExerciseSetLog, MesocycleWeek, WorkoutDay } from './types'
+import { planDaysForDate } from './plan-week'
 import { filterLoggableSets, isDropRow } from './session-derive'
 import { sessionSetCount } from './session-count'
 import { getActiveMesocycleWeek } from './calculations'
@@ -200,7 +201,7 @@ export interface CoachToday {
   /** True once the session has been closed out, not merely logged against. */
   finished: boolean
   /** The next scheduled session after today, when there is one within the week. */
-  next: { dayName: string; focus: string; isTomorrow: boolean } | null
+  next: { dayName: string; focus: string; isTomorrow: boolean; lifts?: string[] } | null
   /**
    * Set when today's prescribed session has been MOVED to another day, and
    * when today IS the day another day's session was moved onto.
@@ -501,7 +502,7 @@ export function buildTodayHeader(today: CoachToday): string {
   }
 
   const next = today.next
-    ? ` The next session after today is ${today.next.isTomorrow ? 'tomorrow' : today.next.dayName}'s ${today.next.focus}.`
+    ? ` The next session after today is ${today.next.isTomorrow ? 'tomorrow' : today.next.dayName}'s ${today.next.focus}${today.next.lifts && today.next.lifts.length > 0 ? ` (${today.next.lifts.join(', ')}, from that day's own plan week; when the rows below hold the same weekday from an earlier week, those are not its lifts)` : ''}.`
     : ''
 
   return `${when} ${session}${next}`
@@ -638,9 +639,14 @@ export function buildCoachExerciseSummary({ days, coachNote, pendingLoadSuggesti
   // it was confidently wrong.
   const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
   const todayIdx = today ? dayNames.indexOf(today.dayName) : -1
-  const tag = (day: string): string => {
+  // "(tomorrow)" BY DATE when the rows have dates (device test, 29 Nov 2026, B2): on a Sunday the Monday-to-Sunday
+  // rows hold the PAST Monday, and tagging it by weekday name told the coach that last week's session was tomorrow's.
+  const todayDate = today ? (week ?? []).find(r => r.dayName === today.dayName)?.date ?? null : null
+  const tomorrowDate = todayDate ? addDays(todayDate, 1) : null
+  const tag = (day: string, date?: string): string => {
     if (todayIdx === -1) return ''
     if (day === today!.dayName) return ' (TODAY)'
+    if (date && tomorrowDate) return date === tomorrowDate ? ' (tomorrow)' : ''
     const idx = dayNames.indexOf(day)
     if (idx === -1) return ''
     return idx === (todayIdx + 1) % 7 ? ' (tomorrow)' : ''
@@ -699,7 +705,7 @@ export function buildCoachExerciseSummary({ days, coachNote, pendingLoadSuggesti
   const shownDates = new Set((week ?? []).map(r => r.date))
 
   const rowFor = (r: CoachWeekRow): string => {
-    const label = `${r.dayName}${tag(r.dayName)}`
+    const label = `${r.dayName}${tag(r.dayName, r.date)}`
     if (r.movedTo) {
       // The plan's OWN row for this weekday, read deliberately raw: it is the
       // only thing that can still say what the session is called now that
@@ -788,19 +794,30 @@ export function nextSessionAfter(input: {
   moves: SessionMove[]
   /** How far to look. Six keeps it inside the week the moves were read for. */
   lookaheadDays?: number
-}): { dayName: string; focus: string; lead: string | null; isTomorrow: boolean } | null {
-  const { date, plan, moves, lookaheadDays = 6 } = input
+  /**
+   * EACH DATE IN ITS OWN PLAN WEEK (device test, 29 Nov 2026, B2): `plan` is today's week, so on a Sunday tomorrow's
+   * Monday was read from this week's Monday, last week's lifts. With the mesocycle and the plan's start, a date in
+   * another plan week is looked up in that week's days (planDaysForDate, the reader the week strip uses).
+   */
+  mesocycle?: MesocycleWeek[]
+  planCreatedAt?: string
+}): { dayName: string; focus: string; lead: string | null; isTomorrow: boolean; date: string; lifts: string[] } | null {
+  const { date, plan, moves, lookaheadDays = 6, mesocycle, planCreatedAt } = input
   for (let ahead = 1; ahead <= lookaheadDays; ahead++) {
     const on = addDays(date, ahead)
-    const resolved = sessionForDate({ date: on, plan, moves })
+    const resolved = sessionForDate({ date: on, plan: planDaysForDate(on, date, plan, mesocycle, planCreatedAt).days, moves })
     // A move ORIGIN resolves to nothing, which is the point: the session is
     // not run there, so it is not the next session.
     const day = resolved.movedTo ? null : resolved.day
     if (!day || day.exercises.length === 0) continue
-    // NAMED BY ITS LIFTS, NEVER A WARM-UP DRILL (his device test, 29 Nov 2026, B2: "Tomorrow's Push & Press leads with
-    // Arm Circles"). The week row's own reading: the lift the day protects, else its first real exercise.
-    const lead = weekMainLift(day)?.name ?? null
-    return { dayName: dayNameOf(on), focus: day.focus, lead, isTomorrow: ahead === 1 }
+    // A session is named by its lifts, never its warm-up drill (18 Nov 2026): "leads with Arm Circles" was the fallback.
+    const working = day.exercises.filter(e => !isMovementPrepRow(e))
+    // Home's rule (dashboard-data leadLift): the main lift, else the heaviest loaded lift, else the first working one.
+    const heaviest = [...working].sort((x, y) => (Number(y.suggested_load_kg) || 0) - (Number(x.suggested_load_kg) || 0))[0]
+    // The week row's own reading first (device test B2, the coach's half), then Home's fallbacks.
+    const lead = weekMainLift(day)?.name ?? day.exercises.find(e => e.tier === 'tier_1_primary')?.name ?? heaviest?.name ?? null
+    const lifts = working.filter(e => e.tier === 'tier_1_primary' || e.tier === 'tier_2_secondary').map(e => e.name).slice(0, 3)
+    return { dayName: dayNameOf(on), focus: day.focus, lead, isTomorrow: ahead === 1, date: on, lifts: lifts.length > 0 ? lifts : working.slice(0, 2).map(e => e.name) }
   }
   return null
 }
