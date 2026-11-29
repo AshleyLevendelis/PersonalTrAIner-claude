@@ -47,6 +47,14 @@ export interface MealAdditionArgs {
   days?: unknown
 }
 
+/**
+ * HE ASKED HOW MUCH (his ruling 16 Nov 2026, "App sizes it"; his device test B6, 29 Nov). "How much should I have?",
+ * "how many slices?", "what portion?": the answer is the app's own portion, never a question back.
+ */
+export function asksHowMuch(said: string | null | undefined): boolean {
+  return /\bhow (?:much|many)\b(?!\s+(?:protein|calories|kcal|carbs|fat)\s+(?:is|are|does|do|in)\b)|\bwhat (?:portion|amount|size|quantity)\b|\bportion size\b|\bhow big (?:a|should)\b/i.test(said ?? '')
+}
+
 export interface MealAdditionPayload {
   slot: MealSlotName
   date: string

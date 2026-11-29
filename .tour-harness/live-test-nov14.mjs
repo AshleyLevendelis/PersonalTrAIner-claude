@@ -46,6 +46,9 @@ await page.addInitScript(() => {
       // A meal he likes (16 Nov 2026): the like is saved; the button he taps is his instruction to add it.
       if (/^I like having greek yoghurt/i.test(said)) return reply({ reply: '', memoryIntent: { tool: 'record_fact', rawArgs: { origin_verbatim_quote: said, kind: 'food_preference', domain: 'food', polarity: 'like', hardness: 'soft', target_phrase: 'greek yoghurt with fruit and almonds' } } })
       if (/every breakfast this week/i.test(said)) return reply({ reply: '', proposal: { kind: 'propose_meal_addition', rawArgs: { meal_slot: 'breakfast', meal_name: 'Greek yoghurt with berries and almonds', ingredients: ['250g low-fat greek yoghurt', '100g blueberries', '20g almonds'], date: '2026-09-17', days: 7, origin_verbatim_quote: said } } })
+      // His device test B6 (29 Nov 2026): toast with honey, then "how much should I have?". The coach sends the dish with
+      // NO as_suggestion flag, as a dinner that leaves the day short on protein: the trade-off question must not win.
+      if (/how much should I have/i.test(said)) return reply({ reply: '', proposal: { kind: 'propose_meal_addition', rawArgs: { meal_slot: 'dinner', meal_name: 'Toast with honey', ingredients: ['80g wholemeal bread', '20g honey'], origin_verbatim_quote: said } } })
       if (/how much of each/i.test(said)) return reply({ reply: '', proposal: { kind: 'propose_meal_addition', rawArgs: { meal_slot: 'lunch', meal_name: 'Roast chicken, new potatoes & smoked salmon', ingredients: ['200g roast chicken breast', '275g new potatoes boiled', '60g smoked salmon'], origin_verbatim_quote: 'Tell me how much of each to have', as_suggestion: true } } })
       if (/plank/i.test(said)) return reply({ reply: 'Hold a plank and use the stopwatch to see how long you last.' })
       // A screen the coach NAMES is one tap away (18 Nov 2026): one screen gets a button, two get none.
@@ -153,6 +156,14 @@ const howMuch = await until(() => page.evaluate(() => { const t = [...document.q
 check('A26. the answer is the app\'s: portions with cooked weights, about N kcal and Ng protein, then the offer', !!howMuch && /about \d+g cooked/.test(howMuch.text) && /That's about \d+ kcal and \d+g protein, against about \d+ kcal and \d+g for your lunch\. Want it as your lunch\?/.test(howMuch.text), howMuch)
 check('A27. ...with buttons to put it in or not', !!howMuch && howMuch.btns.length >= 2 && howMuch.btns.includes('Not now'), howMuch?.btns)
 await shot('how-much-answer')
+
+// HIS DEVICE TEST B6 (29 Nov 2026): "how much should I have?" got a protein warning and "shall I do it anyway?", no
+// portion. His words alone make it a sized answer, and the cost never replaces the answer with a question.
+check('A26b. "how much should I have?" is sent (the coach sent no flag; the day falls short on protein)', await say('how much should I have?'))
+const howMuch2 = await until(() => page.evaluate(() => { const t = [...document.querySelectorAll('*')].find(n => n.children.length === 0 && /By the app's own food figures, for your dinner:/.test(n.textContent || '')); return t ? (t.closest('[data-testid="chat-bubble"]')?.textContent.trim() ?? t.textContent.trim()) : null }), v => !!v, 60)
+const tail2 = await page.evaluate(() => document.body.innerText.slice(-900))
+check('A26c. the answer is the app\'s portion for dinner, with the offer', !!howMuch2 && /That's about \d+ kcal and \d+g protein/.test(howMuch2) && /Want it as your dinner\?/.test(howMuch2), { howMuch2, tail2 })
+check('A26d. ...and never "shall I do it anyway?" in its place', !/shall I do it anyway/i.test(tail2), tail2)
 
 // A QUESTION GETS ITS ANSWER ABOVE THE OFFER (his ruling 16 Nov 2026, "Answer, then offer"): his report, "it doesn't
 // seem to understand the difference between me asking a question and a request".

@@ -16,7 +16,7 @@
 import { readFileSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
-import { buildMealAdditionProposal, formatPortion } from '../src/lib/meal-addition'
+import { buildMealAdditionProposal, formatPortion, asksHowMuch } from '../src/lib/meal-addition'
 import { FORBIDDEN_TAGS, DIETARY_PREFERENCES } from '../src/lib/diet-rules'
 import { FOOD_DB } from '../src/lib/food-db'
 import { computeSlotBudgets } from '../src/lib/meal-generation'
@@ -184,7 +184,7 @@ console.log('\n4. The tool exists end to end')
 
   const ui = readFileSync(join(ROOT, 'src/components/ChatAssistant.tsx'), 'utf8')
   check('ChatAssistant builds the proposal through the verifier',
-    /propose_meal_addition'[\s\S]{0,900}buildMealAdditionProposal\(/.test(ui))
+    /propose_meal_addition'[\s\S]{0,1400}buildMealAdditionProposal\(/.test(ui))
   check('...and a refusal reaches the user instead of the generic fallback',
     /return \{ text: refusal \?\?/.test(ui))
   check('there is a confirm arm', /row\.kind === 'propose_meal_addition'/.test(ui))
@@ -257,6 +257,16 @@ console.log('\n6. "How much should I have?" is answered by the app (his ruling 1
     /!additionClassification\.imperative && Array\.isArray\(args\.ingredients\)[\s\S]{0,300}reply: "", proposal: \{ kind: "propose_meal_addition", rawArgs: \{ \.\.\.args, as_suggestion: true \} \}/.test(server))
   check('the coach is told never to write a meal\'s grams or calories itself', /HOW MUCH IS THE APP'S TO SAY/.test(server) && /Never write grams, calories or protein for a meal in your own reply/.test(server))
   check('...and that what is on offer is not what was eaten', /WHAT IS ON OFFER IS NOT WHAT WAS EATEN/.test(server))
+}
+
+// HIS DEVICE TEST B6 (29 Nov 2026): "how much should I have?" is answered with the app's portion, read off his words.
+console.log('\nHow much: his words make it a sized answer')
+for (const said of ['how much should I have?', 'how many slices?', 'what portion should I eat', "what's a good portion size"]) check(`"${said}" asks how much`, asksHowMuch(said))
+for (const said of ['how much protein is in that?', 'add toast to breakfast', 'put that in my lunch']) check(`"${said}" does not`, !asksHowMuch(said))
+{
+  const chatSrc = readFileSync('src/components/ChatAssistant.tsx', 'utf8')
+  check('the chat flags the dish as a sized answer from his words before building it', /if \(asksHowMuch\(userSaid\)\) result\.proposal\.rawArgs = \{ \.\.\.result\.proposal\.rawArgs, as_suggestion: true \}\s*const addition = buildMealAdditionProposal\(/.test(chatSrc))
+  check('...and a sized answer is never replaced by the trade-off question', /const sizedAnswer = [^\n]*propose_meal_addition'[^\n]*as_suggestion === true\s*if \(!sizedAnswer && shouldAsk\(/.test(chatSrc))
 }
 
 if (failures > 0) { console.error(`\n${failures} check(s) failed`); process.exit(1) }

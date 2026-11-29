@@ -79,6 +79,7 @@ import type { PoolOption } from '@/lib/meal-generation'
 import type { FreestyleController } from '@/lib/freestyle'
 import { MEALS_ELSEWHERE_REFUSALS, type MealsElsewhereController } from '@/lib/coach-routes/meals-elsewhere'
 import { oneLiftWeightAsk, oneLiftWeightReply } from '@/lib/one-lift-weight'
+import { asksHowMuch } from '@/lib/meal-addition'
 import { buildMealMoveProposal, type MealMovePayload } from '@/lib/meal-move'
 import type { MealRefit } from '@/lib/meal-refit'
 import type { TopUpOutcome, TopUpPlan } from '@/lib/meal-top-up'
@@ -7322,6 +7323,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         if (!macros) {
           refusal = "I need your height, weight, age and sex before I can fit a meal to your targets — you can add them in Profile."
         } else {
+          // "HOW MUCH SHOULD I HAVE?" IS ANSWERED WITH THE APP'S PORTION (his ruling 16 Nov 2026, "App sizes it"; his
+          // device test B6, 29 Nov: it got a protein warning and "shall I do it anyway?", no portion). Read off HIS words
+          // as well as the coach's flag, so a coach that forgot the flag still gets the sized answer.
+          if (asksHowMuch(userSaid)) result.proposal.rawArgs = { ...result.proposal.rawArgs, as_suggestion: true }
           const addition = buildMealAdditionProposal({
             rawArgs: result.proposal.rawArgs,
             profileId: profile.id,
@@ -7968,7 +7973,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
           }
         }
 
-        if (shouldAsk(advice.verdict, advice.key, advice.scope, guards)) {
+        // A SIZED ANSWER IS NEVER REPLACED BY A QUESTION (device test B6): he asked how much, so the portion is the
+        // answer and what it costs the day goes on the card beside it.
+        const sizedAnswer = (kindOverride ?? result.proposal.kind) === 'propose_meal_addition' && result.proposal.rawArgs?.as_suggestion === true
+        if (!sizedAnswer && shouldAsk(advice.verdict, advice.key, advice.scope, guards)) {
           markAsked(advice.key)
           return { text: askText(advice.verdict) }
         }
