@@ -508,7 +508,8 @@ export async function loadDashboardData(input: LoadDashboardDataInput): Promise<
   const leadLift: LeadLift | null = loadedToday
     .map(e => {
       const entry = getExerciseEntry(e.name)
-      const kg = breakDayKg(e.suggested_load_kg as number, lastLogged.get(e.name) ?? null, breakStatus, entry)
+      // A WEIGHT HE SET HIMSELF (item 12) is the card's as he set it, never eased (the review, 28 Nov 2026).
+      const kg = e.weight_set_by_user ? e.suggested_load_kg as number : breakDayKg(e.suggested_load_kg as number, lastLogged.get(e.name) ?? null, breakStatus, entry)
       const logged = nonWarmupToday
         .filter(l => l.exercise_name === e.name && !l.is_bodyweight && (l.drop_index ?? 0) === 0 && Number(l.weight_kg) > 0)
         .map(l => Number(l.weight_kg))

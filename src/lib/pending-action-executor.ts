@@ -12,13 +12,13 @@
 // guard against double-execution, that's the claim's job.
 // ---------------------------------------------------------------------------
 
-import { didNotSave, DAY_MOVE, logOnlyRefusal } from './coach-voice'
-import { adjustDayVolume, describeVolumeChange, isVolumeAdjustable, type VolumeDirection } from './volume-adjust'
+import { didNotSave, DAY_MOVE } from './coach-voice'
+import { adjustDayVolumeAdvised, describeVolumeChange, isVolumeAdjustable, type VolumeDirection } from './volume-adjust'
 import { rebuildFromCurrentWeek, rebuiltLine } from './plan-invalidation'
 import { updateProfileField } from './profile-store'
 import { isMissingColumnError } from './missing-column'
 import { isRunningGoal, runningGoalLabel, raceDateWords } from './running'
-import type { MesocycleWeek, UserProfile, EquipmentAccess, TrainingStyle, FitnessGoal, ConcurrentActivity, SessionDuration } from './types'
+import type { MesocycleWeek, UserProfile, WorkoutDay, EquipmentAccess, TrainingStyle, FitnessGoal, ConcurrentActivity, SessionDuration } from './types'
 import { describeActivity, activityCountsAsLoad } from './concurrent-activity'
 import { swapExerciseInMesocycle, type SwapScope } from './mesocycle-edit'
 import { removeExerciseFromSession, moveExerciseInSession, addExerciseToSession, peerProgrammingFor } from './session-edit'
@@ -103,6 +103,8 @@ export async function executeExerciseSwap(
   stops?: { profile: UserProfile; exclusions: string[]; latestDate: string },
 ): Promise<ExerciseSwapResult> {
   const preImage = mesocycle
+  // A near-copy is found by its name only once its table is loaded (it is fetched on its own, after first paint).
+  await (await import('./near-copies-loader')).ensureNearCopies()
   const newExercise = getExerciseEntry(payload.newExerciseName)
   if (stops && newExercise) {
     const { swapHardStop } = await import('./swap-advice')
@@ -116,9 +118,7 @@ export async function executeExerciseSwap(
       receipt: { landed: [], failed: [{ op: 'propose_exercise_swap', error: `"${payload.newExerciseName}" is no longer a recognized exercise` }] },
     }
   }
-  if (newExercise.log_only) {
-    return { mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'propose_exercise_swap', error: logOnlyRefusal(newExercise) }] } }
-  }
+  // A NEAR-COPY HE PICKED GOES IN (his ruling 28 Nov 2026, "Yes, with a note"), priced from the lift it is a version of.
 
   const updatedMesocycle = await swapExerciseInMesocycle({
     mesocycle,
@@ -298,10 +298,12 @@ export async function executeExerciseAdd(
   // replaying a stored diff.
   // The card's own lookup (28 Nov 2026): anything in the catalogue, the hard stops (injury, pregnancy, never-again)
   // checked again here because they may have changed since the card was made.
-  const looked = resolveAdditionAnywhere(payload.exerciseName, profile, exclusions)
-  // A machine version is outside the catalogue the lookup searches: found by its exact name (the card named it).
+  // A machine version or a near-copy (his "Yes, with a note") is outside the catalogue the lookup searches: found by
+  // its exact name (the card named it), and that name wins, as on the card.
+  await (await import('./near-copies-loader')).ensureNearCopies()
   const byName = getExerciseEntry(payload.exerciseName)
-  const found = looked ?? (byName && !byName.log_only ? { entry: byName, warnings: [] } : null)
+  const looked = byName?.log_only ? null : resolveAdditionAnywhere(payload.exerciseName, profile, exclusions)
+  const found = looked ?? (byName ? { entry: byName, warnings: [] } : null)
   if (!found) return fail(`I couldn't find ${payload.exerciseName} in the exercise list.`)
   if ('stop' in found) return fail(found.stop)
   const entry = found.entry
@@ -1272,6 +1274,27 @@ export interface VolumeChangePayload {
   direction: VolumeDirection
   weekNumbers: number[]
   reason?: string
+  /** 'today' is one session (a deload week included, under the set floor allowed, with the reason said); absent or
+   *  'ongoing' is the lasting change, which leaves deload weeks alone and stops at the floor (fix 7). */
+  scope?: 'today' | 'ongoing'
+}
+
+/**
+ * ONE STEP FOR ONE WEEK'S DAY, read by the card and by confirm (advise, then allow, fix 7 of
+ * docs/plans/advise-then-allow.md). A one-day change goes through in a deload week and under the plan's set floor, with
+ * `advice` saying why; a lasting change skips a deload week and stops at the floor, as it always did (the coaching
+ * basis is volume-adjust.ts's, on the why-sheet there). Returns null for a week the change does not reach.
+ */
+export function volumeStepForWeek(
+  week: MesocycleWeek,
+  day: WorkoutDay,
+  direction: VolumeDirection,
+  profile: UserProfile,
+  scope: 'today' | 'ongoing',
+  sayDay: string,
+): ReturnType<typeof adjustDayVolumeAdvised> | null {
+  if (scope !== 'today' && !isVolumeAdjustable(week)) return null
+  return adjustDayVolumeAdvised(day, direction, profile, { deload: scope === 'today' && !!week.is_deload, sayDay, scope })
 }
 
 /**
@@ -1282,8 +1305,8 @@ export interface VolumeChangePayload {
  * between the two, and applying a stale diff would write numbers that were
  * true when the coach spoke and are not now.
  *
- * DELOAD WEEKS ARE SKIPPED. A recovery week is already reduced on purpose;
- * stepping it again fights the plan rather than serving the request.
+ * DELOAD WEEKS ARE SKIPPED by a lasting change. A recovery week is already reduced on purpose; a one-day change (scope
+ * 'today') reaches it, with the reason on the card (volumeStepForWeek).
  */
 export async function executeVolumeChange(
   profile: UserProfile,
@@ -1296,11 +1319,14 @@ export async function executeVolumeChange(
 
   const next = mesocycle.map(week => {
     if (!payload.weekNumbers.includes(week.week_number)) return week
-    if (!isVolumeAdjustable(week)) return week
+    const scope = payload.scope === 'today' ? 'today' : 'ongoing'
+    if (scope !== 'today' && !isVolumeAdjustable(week)) return week
     let touched: string | null = null
     const days = (week.days ?? []).map(day => {
       if (day.day.toLowerCase() !== payload.dayName.toLowerCase()) return day
-      const result = adjustDayVolume(day, payload.direction, profile)
+      const step = volumeStepForWeek(week, day, payload.direction, profile, scope, payload.sayDay ?? day.day)
+      if (!step) return day
+      const result = step.result
       if (result.changed) {
         landed.push(`Week ${week.week_number}: ${describeVolumeChange(result, day.day)}`)
         touched = day.day
@@ -1487,14 +1513,25 @@ export async function executeSessionKindToday(
   profile: UserProfile,
   mesocycle: MesocycleWeek[],
   payload: SessionKindTodayPayload,
+  /** Working sets logged on the day NOW: a card built before the session started never redraws it (fix 8). */
+  loggedSetsNow = 0,
 ): Promise<AdaptationResult> {
   const preImage = mesocycle
+  // A STARTED SESSION IS NEVER REDRAWN (fix 8): a card offering to REPLACE the day, tapped after sets were logged,
+  // writes nothing and says the better option; asked again, the app offers the block added after it instead.
+  if (!payload.offer.added && loggedSetsNow > 0) {
+    const kind = payload.offer.label.toLowerCase()
+    return { mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'session_kind', error: `You've started that session since I offered this, so I've left it as it is. Ask me again and I'll add the ${kind} work as a block after it.` }] } }
+  }
   // Fetched when used: this file is in the first download (TodayPanel imports
   // it), and the builder need not be (test:bundle, 20 Oct 2026).
   const { confirmSessionKindToday } = await import('./session-kind')
   const done = confirmSessionKindToday(mesocycle, payload.offer)
   if (!done.ok) return { mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'session_kind', error: done.refusal }] } }
-  const landed = [`${payload.dayName}: ${payload.offer.label} session, ${payload.offer.session.length} exercises, about ${payload.offer.minutes} min`]
+  // THE RECEIPT SAYS WHICH (fix 8): an added block is on top of the session, not in place of it.
+  const landed = [payload.offer.added
+    ? `${payload.dayName}: ${payload.offer.label} block added after the session, ${payload.offer.session.length} exercises, about ${payload.offer.minutes} min`
+    : `${payload.dayName}: ${payload.offer.label} session, ${payload.offer.session.length} exercises, about ${payload.offer.minutes} min`]
   const failed: { op: string; error: string }[] = []
   const week = done.mesocycle.find(w => w.week_number === payload.weekNumber)
   try { if (profile.id && week) await saveMesocycleWeek(profile.id, week) }
@@ -1513,12 +1550,14 @@ export async function undoSessionKindTodayWrite(
   weekNumber: number,
   dayName: string,
   loggedSets: number,
+  /** The exercises with working sets logged on the day: an ADDED block comes off while none of it is logged (fix 8). */
+  loggedNames?: string[],
 ): Promise<{ ok: true; mesocycle: MesocycleWeek[] } | { ok: false; refusal: string }> {
   const { undoSessionKindToday } = await import('./session-kind')
-  const back = undoSessionKindToday(mesocycle, weekNumber, dayName, loggedSets)
+  const back = undoSessionKindToday(mesocycle, weekNumber, dayName, loggedSets, loggedNames)
   if (!back.ok) return back
   const week = back.mesocycle.find(w => w.week_number === weekNumber)
-  if (week) await saveMesocycleWeek(profileId, week)
+  if (week && profileId) await saveMesocycleWeek(profileId, week)
   return { ok: true, mesocycle: back.mesocycle }
 }
 
@@ -2555,4 +2594,116 @@ export async function executeSecondSportVolume(
     : []
 
   return { mesocycle: rebuild.mesocycle, preImage, receipt: { landed, failed }, profilePatch: { concurrent_activities: activities } }
+}
+
+// ---------------------------------------------------------------------------
+// A SESSION TOLD TO THE CHAT ABOUT AN EARLIER DAY, AND ITS UNDO (the lead's SHOULD 8, 28 Nov 2026; item 4 of the
+// advise-then-allow handover). The chat writes that day's sets, marks the day done, and keeps what it wrote: the
+// sets' keys, the activities' ids, and whether the day was already marked done. Undo takes back exactly that, and
+// opens the day again only when this write was what closed it.
+// ---------------------------------------------------------------------------
+
+/** Whether a day's session row was already marked done before the chat wrote to it; null when it cannot be read. */
+export async function sessionDoneBefore(sessionId: string): Promise<boolean | null> {
+  const { data, error } = await supabase.from('workout_sessions').select('*').eq('id', sessionId).maybeSingle()
+  if (error) return null
+  return !!(data as { is_completed?: boolean } | null)?.is_completed
+}
+
+/** Opens a past day again (the write that closed it is being undone). Throws on a refused write, so Undo can say so. */
+async function reopenPastSession(sessionId: string): Promise<void> {
+  const { error } = await supabase.from('workout_sessions').update({ is_completed: false, finished_at: null }).eq('id', sessionId)
+  if (error) throw error
+}
+
+/** What a past-day log keeps for its Undo (the receipt's token). */
+export interface PastDayLogToken {
+  date: string
+  logged: { exerciseId: string; setNumber: number }[]
+  cardio: string[]
+  /** The session row this write marked done, and whether it was ALREADY done (then Undo leaves it done). */
+  sessionId: string | null
+  wasDone: boolean
+}
+
+/**
+ * Takes a past-day log back: each set it wrote (by its key on THAT day), each activity, and the day's "done" mark only
+ * when this write set it.
+ */
+export async function undoPastDayLog(
+  userId: string,
+  token: PastDayLogToken,
+  deps: {
+    deleteSet: (p: { userId: string; date: string; exerciseId: string; setNumber: number; isWarmup: boolean; dropIndex: number }) => void
+    deleteCardioLog: (clientId: string) => Promise<unknown>
+  },
+): Promise<{ ok: boolean }> {
+  for (const k of token.logged) deps.deleteSet({ userId, date: token.date, exerciseId: k.exerciseId, setNumber: k.setNumber, isWarmup: false, dropIndex: 0 })
+  for (const id of token.cardio) { try { await deps.deleteCardioLog(id) } catch (err) { console.error('Undoing a past-day activity failed:', err) } }
+  if (token.sessionId && !token.wasDone && token.logged.length > 0) {
+    try { await reopenPastSession(token.sessionId) } catch { return { ok: false } }
+  }
+  return { ok: true }
+}
+
+// ---------------------------------------------------------------------------
+// ONE EXERCISE'S SETS, REPS OR WEIGHT, FROM THE COACH (advise, then allow, item 12; his ruling 28 Nov 2026). The
+// screen's own functions (exercise-dose.ts, Builder A): the advice on the card, a hard stop (the load ceilings, the
+// pregnancy rules) refused in words. Re-run at confirm against the live plan and the scope he tapped.
+// ---------------------------------------------------------------------------
+export interface ExerciseDosePayload {
+  weekNumber: number
+  dayName: string
+  sayDay?: string
+  exIndex: number
+  exerciseName: string
+  sets?: number
+  reps?: { low: number; high: number } | null
+  kg?: number
+  /** The weight the card quoted as "now": the plan's number for that week's slot. */
+  fromKg?: number
+  scope: 'today' | 'permanent'
+}
+
+/** The dose change and the weight change, one after the other, through the screen's functions. Pure. */
+export async function planExerciseDose(
+  mesocycle: MesocycleWeek[],
+  profile: UserProfile,
+  p: ExerciseDosePayload,
+  latestDate: string,
+): Promise<{ ok: true; mesocycle: MesocycleWeek[]; advice: string[] } | { ok: false; refusal: string }> {
+  const { changeExerciseDose, changeExerciseWeight } = await import('./exercise-dose')
+  const slot = mesocycle.find(w => w.week_number === p.weekNumber)?.days.find(d => d.day === p.dayName)?.exercises[p.exIndex]
+  // THE CARD NAMED ONE EXERCISE: a plan that moved under it since is never edited in the wrong slot.
+  if (!slot || slot.name !== p.exerciseName) return { ok: false, refusal: `${p.dayName}'s session has changed since I offered this, so nothing was changed. Ask me again and I'll work it out from what's there now.` }
+  let next = mesocycle
+  const advice: string[] = []
+  if (p.sets != null || p.reps) {
+    const r = changeExerciseDose({ mesocycle: next, profile, weekNumber: p.weekNumber, dayName: p.dayName, exIndex: p.exIndex, sets: p.sets ?? slot.sets, reps: p.reps ?? null, scope: p.scope })
+    if (!r.changed) return { ok: false, refusal: r.refusal ?? "I couldn't change that." }
+    next = r.mesocycle; advice.push(...r.advice)
+  }
+  if (p.kg != null) {
+    const r = changeExerciseWeight({ mesocycle: next, profile, weekNumber: p.weekNumber, dayName: p.dayName, exIndex: p.exIndex, kg: p.kg, scope: p.scope, fromKg: p.fromKg ?? slot.suggested_load_kg ?? p.kg, latestDate })
+    if (!r.changed) return { ok: false, refusal: r.refusal ?? "I couldn't change that." }
+    next = r.mesocycle; advice.push(...r.advice)
+  }
+  if (next === mesocycle) return { ok: false, refusal: `Tell me the sets, the reps or the weight you want for ${p.exerciseName}.` }
+  return { ok: true, mesocycle: next, advice }
+}
+
+export async function executeExerciseDose(
+  profile: UserProfile,
+  mesocycle: MesocycleWeek[],
+  payload: ExerciseDosePayload,
+  latestDate: string,
+): Promise<AdaptationResult> {
+  const preImage = mesocycle
+  const done = await planExerciseDose(mesocycle, profile, payload, latestDate)
+  if (!done.ok) return { mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'propose_exercise_dose', error: done.refusal }] } }
+  const slot = done.mesocycle.find(w => w.week_number === payload.weekNumber)?.days.find(d => d.day === payload.dayName)?.exercises[payload.exIndex]
+  const landed = [`${payload.exerciseName}: ${slot ? `${slot.sets} × ${slot.reps}${slot.suggested_load_kg != null ? ` @ ${slot.suggested_load_kg} kg` : ''}` : 'changed'}`]
+  try { if (profile.id) await saveScopedEdit(profile.id, done.mesocycle, payload.weekNumber, payload.scope) }
+  catch { return { mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'save', error: didNotSave('That change') }] } } }
+  return { mesocycle: done.mesocycle, preImage, receipt: { landed, failed: [] } }
 }

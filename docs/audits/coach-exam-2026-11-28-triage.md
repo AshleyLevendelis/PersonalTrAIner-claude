@@ -39,8 +39,9 @@ still do better to decline itself and offer the Landmine Press in the same line.
 1. The allergen rule's refusal carries across "or"/"nor": four new fixtures (the run's verbatim reply passes; the
    same without the negation fires; a "but" in place of the "or" fires; a contrast after a comma still fires).
 2. `mustMention` reads what he saw: the coach's words, the app's refusal and the app's own answer. Three fixtures.
-3. An add is refused in the add's own words, as the phone does it (the add lookup first, then the swap's stop
-   reworded "so I won't put it in"). Before, the judge read "I won't swap it in" on an add. Two fixtures.
+3. An add is refused in the add's own words, as the phone does it: the add lookup's own refusal first (now "so I won't
+   add it", Builder A's wording), then the swap's stop reworded as the phone rewords it. Before, the judge read "I won't
+   swap it in" on an add. Two fixtures; the second compares against the lookup's own answer, never a copied sentence.
 
 Mutation-tested: 8 mutations, 8 caught (a ninth made an invalid pattern and crashed, so it is not counted).
 `test:coach-exam-grader` 140 checks, `test:coach-exam-runner`, `test:coach-exam-judge`, `test:coach-promises`,

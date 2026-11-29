@@ -59,8 +59,8 @@ import { pickAccountabilityCheckIn } from '@/lib/accountability'
 import { undoEatenCorrection } from '@/lib/eaten-correction'
 import { isBirthday } from '@/lib/body-units'
 import { wontText, timingRuleEffect, APPLIES_AT_NEXT_REBUILD } from '@/lib/fact-display'
-import { executeExerciseSwap, executeExerciseRemove, executeExerciseReorder, executeExerciseAdd, type ExerciseAddPayload, executeExerciseBan, type ExerciseBanPayload, undoSessionEdit, type ExerciseRemovePayload, type ExerciseReorderPayload, executeMealSwap, executeMealAddition, applyMealOptionToSlot, undoMealAddition, undoExerciseSwap, executeInjuryAdaptation, executeLastingInjury, executeInjuryRecovered, executeEquipmentAdaptation, executeVolumeChange, executeSessionShorten,
-  executeSessionRebuild, executeScheduleChange, executeStyleChange, executeGoalChange, executeSessionLength, executeRunningGoal, type RunningGoalPayload, executeConcurrentActivity, executeRestDay, undoRestDay, executeMissedSession, undoMissedSession, type MissedSessionPayload, undoWeekRangeChange, type ExerciseSwapPayload, type MealSwapPayload, type InjuryAdaptationPayload, type LastingInjuryPayload, type InjuryRecoveredPayload, type EquipmentAdaptationPayload, type VolumeChangePayload, type SessionShortenPayload, type SessionRebuildPayload, type ScheduleChangePayload, type StyleChangePayload, type GoalChangePayload, type SessionLengthPayload, type ConcurrentActivityPayload, type RestDayPayload, executeSessionMove, undoSessionMove, type SessionMovePayload, executeSwapForActivity, undoSwapForActivity, type SwapForActivityPayload, executeCircuitLog, undoCircuitLog, type CircuitLogPayload, executeCardioLog, undoCardioLog, type CardioLogPayload, executeCardioSession, emptyRestRow, type CardioSessionPayload, executeSessionKindToday, undoSessionKindTodayWrite, type SessionKindTodayPayload, planAsSaved } from '@/lib/pending-action-executor'
+import { executeExerciseSwap, executeExerciseRemove, executeExerciseReorder, executeExerciseAdd, type ExerciseAddPayload, executeExerciseBan, type ExerciseBanPayload, undoSessionEdit, type ExerciseRemovePayload, type ExerciseReorderPayload, executeMealSwap, executeMealAddition, applyMealOptionToSlot, undoMealAddition, undoExerciseSwap, executeInjuryAdaptation, executeLastingInjury, executeInjuryRecovered, executeEquipmentAdaptation, executeVolumeChange, volumeStepForWeek, executeSessionShorten,
+  executeSessionRebuild, executeScheduleChange, executeStyleChange, executeGoalChange, executeSessionLength, executeRunningGoal, type RunningGoalPayload, executeConcurrentActivity, executeRestDay, undoRestDay, executeMissedSession, undoMissedSession, type MissedSessionPayload, undoWeekRangeChange, type ExerciseSwapPayload, type MealSwapPayload, type InjuryAdaptationPayload, type LastingInjuryPayload, type InjuryRecoveredPayload, type EquipmentAdaptationPayload, type VolumeChangePayload, type SessionShortenPayload, type SessionRebuildPayload, type ScheduleChangePayload, type StyleChangePayload, type GoalChangePayload, type SessionLengthPayload, type ConcurrentActivityPayload, type RestDayPayload, executeSessionMove, undoSessionMove, type SessionMovePayload, executeSwapForActivity, undoSwapForActivity, type SwapForActivityPayload, executeCircuitLog, undoCircuitLog, type CircuitLogPayload, executeCardioLog, undoCardioLog, type CardioLogPayload, executeCardioSession, emptyRestRow, type CardioSessionPayload, executeSessionKindToday, undoSessionKindTodayWrite, planExerciseDose, executeExerciseDose, type ExerciseDosePayload, sessionDoneBefore, undoPastDayLog, type PastDayLogToken, type SessionKindTodayPayload, planAsSaved } from '@/lib/pending-action-executor'
 import { planSessionKindToday, sessionKindFrom, buildSessionKindTodayProposal, SESSION_KINDS } from '@/lib/session-kind'
 import { STYLE_OPTIONS, OFFERED_STYLE_OPTIONS, DURATION_OPTIONS, GOAL_OPTIONS } from '@/lib/onboarding-slots'
 import { getDurationBudgetSeconds } from '@/lib/session-duration'
@@ -68,7 +68,7 @@ import { MOVEMENT_DEMANDS, TIMES_OF_DAY, canonicalDay, activityDays, describeAct
 import { getSplitForDays, generateMesocycle, setRandomSource, resetRandomSource } from '@/lib/exercise-plan'
 import { seededRngFromKey } from '@/lib/seeded-random'
 import type { ConcurrentActivity, FitnessGoal, ExerciseSetLog } from '@/lib/types'
-import { adjustDayVolume, isVolumeAdjustable } from '@/lib/volume-adjust'
+import { isVolumeAdjustable } from '@/lib/volume-adjust'
 import { buildMealAdditionProposal, type MealAdditionPayload } from '@/lib/meal-addition'
 import { mealOnDay as mealOnDayFor } from '@/lib/meal-on-day'
 import { buildMealLogProposal, type MealLogPayload, type MealLogComputed } from '@/lib/meal-log-proposal'
@@ -93,7 +93,7 @@ import { bestAmongLogged, logBubble } from '@/lib/log-words'
 import { appAsksFirst } from '@/lib/app-asks-first'
 import { logDayFor, refusalToTakeOff, type PastLogDay } from '@/lib/chat-log-date'
 import { planStartDate } from '@/lib/program-calendar'
-import { ask, whichOne, didNotSave, personalBest, bestReadingOf, recordPhrase, weeksOnPlanSentence, turnedDownLine, whenSaid, NOT_LOADED_YET, WEEK_NOT_LOADED, RECEIPTS, RECEIPTS_UNDONE, LOG_WORDS, OFFER_UNREACHABLE, SCOPE, MORE_MEALS, DAY_MOVE, REBALANCE, PLAN_RESTART, layoffCardLine, logOnlyRefusal, coachShortcutLabel } from '@/lib/coach-voice'
+import { ask, whichOne, didNotSave, personalBest, bestReadingOf, recordPhrase, weeksOnPlanSentence, turnedDownLine, whenSaid, NOT_LOADED_YET, WEEK_NOT_LOADED, RECEIPTS, RECEIPTS_UNDONE, SESSION_KIND_BLOCK_ADDED, LOG_WORDS, OFFER_UNREACHABLE, SCOPE, MORE_MEALS, DAY_MOVE, REBALANCE, PLAN_RESTART, layoffCardLine, coachShortcutLabel } from '@/lib/coach-voice'
 import { layoffStatus, NO_LAYOFF, type LayoffStatus } from '@/lib/layoff'
 import { restartStillOffered } from '@/lib/plan-restart'
 import { getLastWorkingSessionDate, getSetsForDates, ensureSessionSynced, writeHistoricalSession, type SaveSetInput } from '@/lib/set-log-store'
@@ -142,7 +142,8 @@ import { reasonChipsFor, reasonQuestion, equipmentNothingToChange, type Reasoned
 import { assessMealEdit, mealAskKey, type MealEditKind, type MealEditContext } from '@/lib/meal-tradeoff'
 import { settleWeek } from '@/lib/settle-week'
 import { shortenOrFloor, SHORTEST_VERSION_MINUTES } from '@/lib/exercise-plan'
-import { resolveAdditionAnywhere } from '@/lib/exercise-add-candidates'
+import { resolveAdditionAnywhere, nearCopyNote } from '@/lib/exercise-add-candidates'
+import { ensureNearCopies } from '@/lib/near-copies-loader'
 import { swapPatternAdvice, swapHardStop, swapFitWarnings } from '@/lib/swap-advice'
 import { blockSwapEndsOn } from '@/lib/block-swap-until'
 import { buildCoachLiftFeel } from '@/lib/lift-feel-context'
@@ -153,6 +154,7 @@ import { buildCoachTightness } from '@/lib/tightness-context'
 import { tightnessWarmup } from '@/lib/tightness'
 import { normalizeWarmup } from '@/lib/session-derive'
 import { readWatchOffers } from '@/lib/watch-workouts'
+import { withWatchMention, readWatchMentioned, rememberWatchMention, carriesWatchMention } from '@/lib/watch-mention'
 import { loadOwnWorkouts } from '@/lib/own-workout'
 import { ownPlans } from '@/lib/own-workout-plans'
 import { planLiftEffort } from '@/lib/coach-routes/lift-effort'
@@ -1596,6 +1598,22 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
   const nudgeInputRef = useRef(nudgeInput)
   nudgeInputRef.current = nudgeInput
 
+  // THE WATCH'S ONCE-A-DAY MENTION (his ruling 28 Nov 2026, "Mention it once, in its daily message"): the workouts
+  // Home offers under "From your watch", read once a day for the day's first unprompted message (watch-mention.ts).
+  const watchOffersRef = useRef<Awaited<ReturnType<typeof readWatchOffers>>>([])
+  const [watchMentionStore, setWatchMentionStore] = useState(() => readWatchMentioned(profile.id ?? ''))
+  // The day's first message waits for this read (as it waits for the heart read), so the mention is not lost to a race.
+  const [watchRead, setWatchRead] = useState(false)
+  useEffect(() => {
+    if (!profile.id) return
+    let live = true
+    readWatchOffers(profile.id, activeSession.date)
+      .then(o => { if (live) watchOffersRef.current = o })
+      .catch(() => {})
+      .finally(() => { if (live) setWatchRead(true) })
+    return () => { live = false }
+  }, [profile.id, activeSession.date])
+
   // HER REMINDER SETTINGS (Profile → Reminders): the frequency caps every unprompted message of the day, and a
   // message she switched off there is not said in the chat either. Read again when she comes back to the app.
   const [reminderSettings, setReminderSettings] = useState<NotificationSettings>({})
@@ -1774,6 +1792,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     // the quick replies onto a different question.
     // Only while it is still open (waitingOnAnswer): an offer left untapped days ago is no longer a question.
     if (waitingOnAnswer(messages, nudgeInputRef.current.today, Date.now(), getLocalDateString)) return
+    if (!watchRead) return
 
     // HELLO + MORE MOMENTS (her ruling 7 Nov 2026): one decision over the day's events, the daily hello and the
     // phone's time-of-day moments, capped by her Light / Normal / Lots setting. Every unprompted message is a chat
@@ -1809,14 +1828,23 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
 
     nudgeInFlightRef.current = true
     const profileId = profile.id
+    const firstToday = unprompted.length === 0
     void (async () => {
       try {
         // THE HELLO IN THE COACH'S OWN WORDS when its server passes them (her 6 Nov "Coach writes, app checks"),
         // else the app's fixed sentence. Events and moments keep their fixed words.
         let text = pick.text
+        let watchMention: { ids: string[]; line: string } | null = null
         if (pick.fromOpener) {
           const chips = pick.chips.length > 0 ? pick.chips : null
           text = (await askCoachOpener(pick.text, chips ? openerQuestion(pick.text) : null, !!chips)) ?? pick.text
+        }
+        // THE DAY'S FIRST UNPROMPTED MESSAGE (the hello, an event standing in for it, or a moment): a watch workout new
+        // to the coach is said here, once, never as a message of its own.
+        if (firstToday) {
+          const w = withWatchMention(text, watchOffersRef.current, readWatchMentioned(profileId).ids, nudgeInputRef.current.today)
+          text = w.text
+          watchMention = w.mention
         }
         // The chips ride on the row (25 Nov 2026), so the easy out is still there after a reload.
         const marker = { source: 'reminder', moment: pick.moment, shortcut: pick.shortcut, ...(pick.chips.length > 0 ? { chips: pick.chips } : {}) }
@@ -1835,6 +1863,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
           writeNudgeStore({ ...nudgeStore(), lastAt: now })
           return
         }
+        if (watchMention) { rememberWatchMention(profileId, watchMention.ids, watchMention.line); setWatchMentionStore(readWatchMentioned(profileId)) }
         // MEASUREMENT (his strategy, 13 Nov 2026, slice 1): every unprompted message is kept apart from the chat.
         void recordMomentSent(profileId, { moment: pick.moment, surface: 'chat', chatMessageId: data.id as string, sentAt: new Date().toISOString() })
         let store = rememberNudge(nudgeStore(), pick.keys, now)
@@ -1860,7 +1889,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       }
     })()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile.id, historyLoaded, isFirstEverChat, isLoading, proactiveData, feelContext, trainingWeek.loading, planKnown, messages, seenAttention, clockTick, reminderSettings, logsMeals, heartLoaded, refreshedTick])
+  }, [profile.id, historyLoaded, isFirstEverChat, isLoading, proactiveData, feelContext, trainingWeek.loading, planKnown, messages, seenAttention, clockTick, reminderSettings, logsMeals, heartLoaded, refreshedTick, watchRead])
 
   // One-shot finalization of the synchronous fallback greeting once we know
   // (a) whether this is a genuinely first-ever conversation (no prior
@@ -1936,9 +1965,15 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       // coach must end on it word for word, or the fixed opener is used.
       const chips = opener.chips.length > 0 ? opener.chips : undefined
       void askCoachOpener(content, chips ? openerQuestion(content) : null, !!chips).then(coach => {
-        setMessages(prev => (prev.length === 1 && prev[0].role === 'assistant' && prev[0].content === seededGreetingRef.current
-          ? [{ role: 'assistant', content: coach ?? content, status: 'complete', created_at: new Date().toISOString(), quickReplies: chips }]
-          : prev))
+        // The opener is today's hello when he opens the chat first: the watch line goes here then, once.
+        const w = withWatchMention(coach ?? content, watchOffersRef.current, readWatchMentioned(profile.id ?? '').ids, activeSession.date)
+        let shown = false
+        setMessages(prev => {
+          if (!(prev.length === 1 && prev[0].role === 'assistant' && prev[0].content === seededGreetingRef.current)) return prev
+          shown = true
+          return [{ role: 'assistant', content: w.text, status: 'complete', created_at: new Date().toISOString(), quickReplies: chips }]
+        })
+        if (shown && w.mention && profile.id) { rememberWatchMention(profile.id, w.mention.ids, w.mention.line); setWatchMentionStore(readWatchMentioned(profile.id)) }
       })
       // ADVANCE THE ROTATION, so the next conversation opens differently.
       // After setMessages rather than before: a bubble that never rendered
@@ -3201,6 +3236,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     // Raises" was a dead end too. resolveExerciseName is the resolver the set
     // parser already uses, so the chat means the same thing by a name however
     // it arrives.
+    await ensureNearCopies()
     const newResolved = resolveExerciseName(newItem, day.exercises.map(e => e.name))
     const coachEntry = newResolved.resolution === 'resolved' ? getExerciseEntry(newResolved.exerciseName) : undefined
     // WHEN SHE NAMED NOTHING, THE SWAP LIST CHOOSES (coach exam, 7 Nov 2026): a pick the list does not hold (kit she
@@ -3215,8 +3251,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     if (!newEntry) {
       return { ok: false, reason: swapNameFallback({ typed: newItem, oldExercise: oldEx.name, resolution: newResolved, profile: poolProfile, exclusions: exerciseExclusions }).text }
     }
-    // A NEAR-COPY IS NEVER PRESCRIBED (her ruling "Searchable, log-only"): said here, before any card is drawn.
-    if (newEntry.log_only) return { ok: false, reason: logOnlyRefusal(newEntry) }
+    // A NEAR-COPY HE NAMES GOES IN, WITH A NOTE (his ruling 28 Nov 2026, "Yes, with a note"; it reverses 3 Nov's
+    // "Searchable, log-only" for swapping): priced from the lift it is a version of, the card naming the plan's own
+    // choice (nearCopyNote, the screen's own sentence). The hard stops below still apply to it.
+    const copyNote = nearCopyNote(newEntry)
     // SWAP FOR ANYTHING, WITH THE WHY (advise-then-allow fix 17, 28 Nov 2026): his own named choice is no longer held
     // to the generator's pool. The hard stops stay stops, by the same lookup the coach's add uses: a move his injuries
     // list rules out, the pregnancy rules, his never-again list. Outside his kit, style or level it is said on the card.
@@ -3294,6 +3332,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
           // plan, and quoting a number here that confirm could supersede is the
           // thing this card was correct to refuse.
           ...(patternNote ? [{ severity: 'warn' as const, text: patternNote }] : []),
+          ...(copyNote ? [{ severity: 'info' as const, text: copyNote }] : []),
           ...fitWarnings.map(text => ({ severity: 'warn' as const, text })),
           { severity: 'info', text: 'Load recomputed for the new movement once you confirm.' },
           ...(impact.balancing ? [{ severity: 'info' as const, text: impact.balancing }] : []),
@@ -3326,7 +3365,71 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
    * state — the new length and the balance cost — do not read the weight, so
    * they are exact.
    */
-  const buildExerciseAddProposal = (rawArgs: Record<string, unknown>): {
+  /**
+   * Builds propose_exercise_dose's card (advise, then allow, item 12; his ruling 28 Nov 2026): one exercise's sets, reps
+   * or weight, through the screen's own functions (exercise-dose.ts). The card is the trial: its numbers are what the
+   * function wrote, its notes are the function's advice, and a refusal (a hard stop) is said in words, never a card.
+   * Judged at the farther scope the card offers (the whole block), as a swap is; confirm re-runs at the one tapped.
+   */
+  const buildExerciseDoseProposal = async (rawArgs: Record<string, unknown>): Promise<{
+    ok: true
+    scopeKey: string
+    preconditions: Record<string, unknown>
+    payload: ExerciseDosePayload
+    preImage: MesocycleWeek[]
+    diff: import('@/lib/pending-actions-store').ProposalDiff
+  } | { ok: false; reason: string }> => {
+    const item = String(rawArgs.exercise ?? '').trim()
+    if (mesocycle.length === 0) return { ok: false, reason: NOT_LOADED_YET }
+    if (!item) return { ok: false, reason: whichOne('exercise', 'change') }
+    const week = mesocycle.find(w => w.week_number === activeSession.liveWeek)
+    if (!week) return { ok: false, reason: WEEK_NOT_LOADED }
+    const on = editDayFor(String(rawArgs.day ?? ''), week)
+    if (!on.ok) return on
+    const day = on.day
+    const target = resolveExerciseOnSession({ exerciseArg: item, sayDay: on.sayDay, planDayName: day.day, exercises: day.exercises })
+    if (!target.ok) return { ok: false, reason: target.message }
+    const ex = day.exercises[target.exIndex]
+    const { readRepRange } = await import('@/lib/exercise-dose')
+    const setsArg = Number(rawArgs.sets)
+    const sets = Number.isFinite(setsArg) && setsArg > 0 ? Math.round(setsArg) : undefined
+    const reps = typeof rawArgs.reps === 'string' || typeof rawArgs.reps === 'number' ? readRepRange(String(rawArgs.reps)) : null
+    if ((typeof rawArgs.reps === 'string' || typeof rawArgs.reps === 'number') && !reps) return { ok: false, reason: `How many reps for ${ex.name}: a number, or a range like 8-10?` }
+    const kgArg = Number(rawArgs.weight_kg)
+    const kg = Number.isFinite(kgArg) && kgArg > 0 ? kgArg : undefined
+    if (sets == null && !reps && kg == null) return { ok: false, reason: `What would you like for ${ex.name}: more or fewer sets, different reps, or another weight?` }
+    const scope: SwapScope = rawArgs.scope === 'today' ? 'today' : 'permanent'
+    const payload: ExerciseDosePayload = { weekNumber: activeSession.liveWeek, dayName: day.day, sayDay: on.sayDay, exIndex: target.exIndex, exerciseName: ex.name, sets, reps, kg, fromKg: ex.suggested_load_kg ?? undefined, scope }
+    // THE CARD IS JUDGED AT THE BLOCK (the farther scope it offers): a hard stop that binds any week it could reach.
+    const trial = await planExerciseDose(mesocycle, poolProfile, { ...payload, scope: 'permanent' }, editReachesUntil('permanent'))
+    if (!trial.ok) return { ok: false, reason: on.say(trial.refusal) }
+    const after = trial.mesocycle.find(w => w.week_number === activeSession.liveWeek)?.days.find(d => d.day === day.day)?.exercises[target.exIndex]
+    const rows: { field: string; before: string; after: string }[] = []
+    // EACH NUMBER WITH ITS UNIT (a bare "3 → 8" reads as anything; the decline then says "Keep 3 sets").
+    if (after && after.sets !== ex.sets) rows.push({ field: 'Sets', before: `${ex.sets} sets`, after: `${after.sets} sets` })
+    if (after && after.reps !== ex.reps) rows.push({ field: 'Reps', before: `${ex.reps} reps`, after: `${after.reps} reps` })
+    if (after && after.suggested_load_kg !== ex.suggested_load_kg) rows.push({ field: 'Weight', before: ex.suggested_load ?? `${ex.suggested_load_kg} kg`, after: after.suggested_load ?? `${after.suggested_load_kg} kg` })
+    return {
+      ok: true,
+      scopeKey: `${profile.id}:propose_exercise_dose:${day.day}:${ex.name}`,
+      preconditions: { day: day.day, exerciseName: ex.name },
+      payload,
+      preImage: mesocycle,
+      diff: {
+        lead: ask(`change **${ex.name}** on ${on.sayDay}`),
+        rows,
+        // THE COST FIRST (advise, then allow): the screen's own sentences, then what the scope means.
+        implications: [
+          ...trial.advice.map(text => ({ severity: 'warn' as const, text: on.say(text) })),
+          { severity: 'info' as const, text: `Just today changes ${on.sayDay}'s session only; whole block moves every later week of this block by the same step, so a lighter week stays lighter.` },
+        ],
+        reversible: true,
+        editable: [{ field: 'scope', options: ['today', 'permanent'] }],
+      },
+    }
+  }
+
+  const buildExerciseAddProposal = async (rawArgs: Record<string, unknown>): Promise<{
     ok: true
     scopeKey: string
     preconditions: Record<string, unknown>
@@ -3334,7 +3437,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     preImage: MesocycleWeek[]
     diff: import('@/lib/pending-actions-store').ProposalDiff
     advice: EditAdvice
-  } | { ok: false; reason: string } => {
+  } | { ok: false; reason: string }> => {
     const item = String(rawArgs.item ?? '')
     if (mesocycle.length === 0) return { ok: false, reason: NOT_LOADED_YET }
     if (!item) return { ok: false, reason: whichOne('exercise', 'add') }
@@ -3353,9 +3456,14 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     // ONE HARD-STOP RULE ON EVERY PATH (the lead's review, 28 Nov 2026): the add lookup searches the catalogue, so a
     // machine version (477 of them, outside it) came back "couldn't find"; it is found by name here, and every entry
     // meets swapHardStop at the farthest day the card can reach (the from-28-weeks rules too).
-    const looked = resolveAdditionAnywhere(item, poolProfile, exerciseExclusions)
-    const byName = (() => { const r = resolveExerciseName(item, []); const e = r.resolution === 'resolved' ? getExerciseEntry(r.exerciseName) : undefined; return e && !e.log_only ? e : undefined })()
-    const found = looked && 'entry' in looked ? looked : looked ? looked : byName ? { entry: byName, warnings: swapFitWarnings(byName, poolProfile, exerciseExclusions) } : null
+    // A NEAR-COPY HE NAMES (his ruling 28 Nov 2026, "Yes, with a note"): found by its own name, with the screen's note
+    // first; one he named exactly wins over a catalogue lift the words also reach.
+    await ensureNearCopies()
+    const byName = (() => { const r = resolveExerciseName(item, []); return r.resolution === 'resolved' ? getExerciseEntry(r.exerciseName) : undefined })()
+    const exactCopy = byName?.log_only && byName.name.toLowerCase() === item.trim().toLowerCase() ? byName : undefined
+    const looked = exactCopy ? null : resolveAdditionAnywhere(item, poolProfile, exerciseExclusions)
+    const viaName = (e: NonNullable<typeof byName>) => ({ entry: e, warnings: [...(nearCopyNote(e) ? [nearCopyNote(e)!] : []), ...swapFitWarnings(e, poolProfile, exerciseExclusions)] })
+    const found = looked ? looked : byName ? viaName(byName) : null
     if (!found) return { ok: false, reason: `I couldn't find ${item} in the exercise list. What's it called, or what does it work?` }
     if ('stop' in found) return { ok: false, reason: found.stop }
     const addStop = swapHardStop(found.entry, poolProfile, exerciseExclusions, editReachesUntil('permanent'))
@@ -4159,8 +4267,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     const todayOnly = rawArgs.scope === 'today'
     // Deload weeks are excluded from the SET the proposal carries, not just
     // skipped at execute time — so the card never counts a week it won't touch.
+    // ADVISE, THEN ALLOW (fix 7, 28 Nov 2026): a one-day change reaches a deload week too, with the reason first; a
+    // lasting change still leaves deload weeks alone (volumeStepForWeek, the one rule confirm also reads).
     const weekNumbers = mesocycle
-      .filter(w => w.week_number >= startWeek && isVolumeAdjustable(w))
+      .filter(w => w.week_number >= startWeek && (todayOnly || isVolumeAdjustable(w)))
       .filter(w => !todayOnly || w.week_number === startWeek)
       .map(w => w.week_number)
     if (weekNumbers.length === 0) return null
@@ -4173,8 +4283,15 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     if (!on.ok) return { refusal: on.reason }
     const day = on.day
 
-    const preview = adjustDayVolume(day, direction, profile)
-    if (!preview.changed) return null
+    const step = volumeStepForWeek(todayOnly ? liveWeek : { ...liveWeek, is_deload: false }, day, direction, profile, todayOnly ? 'today' : 'ongoing', on.sayDay)
+    if (!step || !step.result.changed) {
+      // A LASTING CUT STOPS AT THE FLOOR, and says the better option (one day under it) rather than "no room".
+      if (!todayOnly && direction === 'lighter' && volumeStepForWeek(liveWeek, day, direction, profile, 'today', on.sayDay)?.result.changed) {
+        return { refusal: `${on.sayDay}'s session is already at the fewest sets the plan uses, so I wouldn't cut it for good: it would stop training that work properly. If you're run down, I can take a set off each just for this week.` }
+      }
+      return null
+    }
+    const preview = step.result
 
     const rows = [{
       field: `${on.sayDay} — total sets`,
@@ -4182,6 +4299,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       after: String(preview.setsAfter),
     }]
     const implications: { severity: 'info' | 'warn'; text: string }[] = [
+      // THE REASON FIRST: a deload week, or a day already at the plan's fewest sets (the screen's own words).
+      ...step.advice.map(text => ({ severity: 'info' as const, text })),
       {
         severity: 'info',
         text: todayOnly
@@ -4189,7 +4308,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
           : `Applies from week ${startWeek} on. Weeks you've already trained don't change.`,
       },
     ]
-    if (mesocycle.some(w => w.week_number >= startWeek && !isVolumeAdjustable(w))) {
+    if (!todayOnly && mesocycle.some(w => w.week_number >= startWeek && !isVolumeAdjustable(w))) {
       implications.push({ severity: 'info', text: 'Your deload week is left alone — it\'s already lighter on purpose.' })
     }
     if (preview.blocked.length > 0) {
@@ -4216,7 +4335,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     return {
       scopeKey: `${profile.id}:propose_volume_change:${day.day}:${direction}:${startWeek}:${todayOnly ? 'today' : 'ongoing'}`,
       preconditions: { dayName: day.day, direction, startWeek, setsBefore: preview.setsBefore },
-      payload: { dayName: day.day, sayDay: on.sayDay, direction, weekNumbers, reason: typeof rawArgs.reason === 'string' ? rawArgs.reason : undefined },
+      payload: { dayName: day.day, sayDay: on.sayDay, direction, weekNumbers, scope: todayOnly ? 'today' : 'ongoing', reason: typeof rawArgs.reason === 'string' ? rawArgs.reason : undefined },
       preImage: mesocycle,
       diff: {
         lead: ask(`make ${on.sayDay} ${direction}${todayOnly ? ' just for today' : ''}`),
@@ -6628,7 +6747,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
    * A SESSION FROM AN EARLIER DAY, WRITTEN TO THAT DAY (19 Nov 2026). The same steps the Exercise screen's "I did it,
    * not in the app" takes: the day's session row, its sets at noon of that day, and the day marked done. The sets
    * already on that day are read first, so "I also did 3x8 squats yesterday" is added after them, never over them.
-   * Nothing is claimed until the write has come back, and there is no Undo on this receipt yet (said in BACKLOG).
+   * Nothing is claimed until the write has come back. ITS UNDO (28 Nov 2026) takes back exactly what this wrote: the
+   * sets by their keys on that day, the activities, and the day's "done" mark only when this write set it.
    */
   const logToPastDay = async (groups: ParsedSetGroup[], day: PastLogDay): Promise<{ text: string; receipt?: ChatReceiptView }> => {
     const profileId = activeSession.profileId ?? ''
@@ -6649,9 +6769,13 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       todaysPlanSetCounts: new Map(), todaysPlanLoads: new Map(),
     })
     let setsSaved = inputs.length === 0
+    let sessionId: string | null = null
+    let wasDone = false
     if (inputs.length > 0) {
       try {
-        const sessionId = await ensureSessionSynced(profileId, day.date, 'seeded')
+        sessionId = await ensureSessionSynced(profileId, day.date, 'seeded')
+        // UNREADABLE BEFORE-STATE: a day that already held sets is taken as done (Undo then leaves it done).
+        wasDone = (await sessionDoneBefore(sessionId)) ?? existing.length > 0
         await writeHistoricalSession({
           userId: profileId, date: day.date, weekNumber, day: day.dayName,
           sets: inputs.map(i => ({ exerciseId: i.exerciseId, exerciseName: i.exerciseName, setNumber: i.setNumber, weightKg: i.weightKg, repsCompleted: i.repsCompleted, rpe: i.rpe ?? null, unit: i.unit, isBodyweight: i.isBodyweight, isWarmup: i.isWarmup, addedLoadKg: i.addedLoadKg, completedAt: `${day.date}T12:00:00` })),
@@ -6673,7 +6797,18 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       text: saved ? LOG_WORDS.loggedOn(day.label) : LOG_WORDS.notLoggedOn(day.label),
       // A row's note is about TODAY's plan ("Not in today's plan", "heavier than the estimate"): on an earlier day it
       // would be a sentence about the wrong day, so the rows carry what was done and nothing else.
-      receipt: { kind: 'log_workout', title, rows: saved ? rows.map(r => ({ label: r.label, detail: r.detail })) : [], summary, status: !saved ? 'failed' : cardioRefused > 0 || !setsSaved ? 'partial' : 'done', resolvedAt: new Date().toISOString() },
+      receipt: {
+        kind: 'log_workout', title, rows: saved ? rows.map(r => ({ label: r.label, detail: r.detail })) : [], summary,
+        status: !saved ? 'failed' : cardioRefused > 0 || !setsSaved ? 'partial' : 'done', resolvedAt: new Date().toISOString(),
+        // WHAT THIS WROTE, for Undo: only what saved (a set write that failed is not taken back from a day it never reached).
+        undoToken: saved ? JSON.stringify({
+          past: {
+            date: day.date,
+            logged: setsSaved ? inputs.map(i => ({ exerciseId: i.exerciseId, setNumber: i.setNumber })) : [],
+            cardio: cardioLogged, sessionId: setsSaved ? sessionId : null, wasDone,
+          } satisfies PastDayLogToken,
+        }) : undefined,
+      },
     }
   }
 
@@ -6737,6 +6872,19 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
    * log of something already eaten is a record, so its card stays, under the refusal. A diet or the avoid list
    * refuses a card and leaves prose alone. docs/plans/runs-7-10-batch-1-safety.md.
    */
+  /** His words for a turn: a tap on one of the app's own chips (it names nothing) carries the message the chips asked
+   *  about, so "Do it anyway" after "swap chin-ups for paused bench" still names the paused bench. */
+  const wordsBehindChip = (history: ChatMessage[], said: string): string => {
+    const t = said.trim()
+    if (!t) return said
+    const askAt = [...history].map((m, i) => ({ m, i })).reverse().find(x => x.m.role === 'assistant')
+    if (!askAt) return said
+    const chips = [...(askAt.m.quickReplies ?? []), ...extractQuickReplies(askAt.m.content)]
+    if (!chips.some(c => c.trim().toLowerCase() === t.toLowerCase())) return said
+    const asked = history.slice(0, askAt.i).reverse().find(m => m.role === 'user')
+    return asked ? `${asked.content} ${said}` : said
+  }
+
   const processResponse = async (result: ChatApiResponse, userSaid = ''): ReturnType<typeof processResponseInner> => {
     const out = await processResponseChecked(result, userSaid)
     // WITH AN ALLERGEN RULE ON, THE COACH'S WORDS NEVER PROMISE WHAT THE APP CANNOT CHECK (allergies.ts). The app's own
@@ -6814,7 +6962,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       // EVERY OFFER PASSES ONE CHECKPOINT (stage 1, docs/plans/coach-reaches-everything.md): the coach's server already
       // refuses an offer his words cannot license and answers in words; this is the same rule (offer-rules.ts) held on
       // the phone too, so a coach that has not been redeployed still cannot build the card. The app's sentence here.
-      const wordsProblem = offerWordsProblem(result.proposal.kind, userSaid, { hedged: isHedged(userSaid ?? '') })
+      const wordsProblem = offerWordsProblem(result.proposal.kind, userSaid, { hedged: isHedged(userSaid ?? ''), scope: result.proposal.rawArgs?.scope })
 
       if (wordsProblem) {
         refusal = wordsProblem.say
@@ -7090,7 +7238,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
           built = { scopeKey: kitCard.scopeKey, preconditions: kitCard.preconditions, payload: kitCard.payload, diff: kitCard.diff }
           kindOverride = 'propose_kit_change'
         } else {
-          const swap = await buildExerciseSwapProposal(result.proposal.rawArgs, userSaid)
+          // A CHIP ANSWER CARRIES THE ASK BEHIND IT (28 Nov 2026, found driving a near-copy swap): "Do it anyway" names no
+          // lift, so the replacement HE named in the turn the app asked about was replaced by the swap list's first.
+          const swap = await buildExerciseSwapProposal(result.proposal.rawArgs, wordsBehindChip(messages, userSaid))
           if (swap.ok) { built = { scopeKey: swap.scopeKey, preconditions: swap.preconditions, payload: swap.payload as unknown as Record<string, unknown>, preImage: swap.preImage, diff: swap.diff }; advice = swap.advice }
           else refusal = swap.reason
         }
@@ -7319,6 +7469,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         const weighIn = buildWeighInProposal(profile.id, result.proposal.rawArgs, await getWeighInPicture(profile.id))
         if (weighIn) built = { scopeKey: weighIn.scopeKey, preconditions: weighIn.preconditions, payload: weighIn.payload as unknown as Record<string, unknown>, diff: weighIn.diff }
         else refusal = "That weight doesn't look right — could you give it to me in kilograms (e.g. 86.4)?"
+      } else if (result.proposal.kind === 'propose_exercise_dose') {
+        const dose = await buildExerciseDoseProposal(result.proposal.rawArgs ?? {})
+        if (dose.ok) built = { scopeKey: dose.scopeKey, preconditions: dose.preconditions, payload: dose.payload as unknown as Record<string, unknown>, preImage: dose.preImage, diff: dose.diff }
+        else refusal = dose.reason
       } else if (result.proposal.kind === 'propose_lift_effort') {
         const le = buildLiftEffortProposal(result.proposal.rawArgs ?? {})
         if (le.ok) built = { scopeKey: le.scopeKey, preconditions: le.preconditions, payload: le.payload as unknown as Record<string, unknown>, diff: le.diff }
@@ -7349,7 +7503,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
             : "That's already a rest day on your plan, so there's no session to swap. I can bring one of this week's sessions onto it, or put some cardio on it instead."
         }
       } else if (result.proposal.kind === 'propose_exercise_add' && result.proposal.rawArgs) {
-        const ad = buildExerciseAddProposal(result.proposal.rawArgs)
+        const ad = await buildExerciseAddProposal(result.proposal.rawArgs)
         if (ad.ok) { built = { scopeKey: ad.scopeKey, preconditions: ad.preconditions, payload: ad.payload as unknown as Record<string, unknown>, preImage: ad.preImage, diff: ad.diff }; advice = ad.advice }
         else refusal = ad.reason
       } else if (result.proposal.kind === 'propose_exercise_ban' && result.proposal.rawArgs) {
@@ -8760,11 +8914,11 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       undoToken = ok ? row.id : undefined
     } else if (row.kind === 'propose_session_kind_today') {
       const payload = row.payload as unknown as SessionKindTodayPayload
-      const result = await executeSessionKindToday(poolProfile, mesocycle, payload)
+      const result = await executeSessionKindToday(poolProfile, mesocycle, payload, activeSession.logs.filter(l => !l.is_warmup).length)
       onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
       receipt = sayReceipt(result.receipt, payload)
       const ok = receipt.failed.length === 0
-      title = ok ? RECEIPTS['propose_session_kind_today'].done : RECEIPTS['propose_session_kind_today'].failed
+      title = ok ? (payload.offer.added ? SESSION_KIND_BLOCK_ADDED : RECEIPTS['propose_session_kind_today'].done) : RECEIPTS['propose_session_kind_today'].failed
       rows = ok ? receipt.landed.map(line => { const [label, detail] = line.split(': '); return { label, detail } }) : []
       undoToken = ok ? row.id : undefined
     } else if (row.kind === 'propose_cardio_session') {
@@ -8880,6 +9034,18 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       receipt = result.receipt
       const ok = receipt.failed.length === 0
       title = ok ? RECEIPTS['propose_concurrent_activity'].done : RECEIPTS['propose_concurrent_activity'].failed
+      rows = ok ? receipt.landed.map(line => { const [label, ...rest] = line.split(': '); return { label, detail: rest.join(': ') } }) : []
+      undoToken = ok ? row.id : undefined
+    } else if (row.kind === 'propose_exercise_dose') {
+      // THE SCREEN'S OWN FUNCTIONS, re-run at the scope he tapped against the live plan; a hard stop refuses in words.
+      const payload = row.payload as unknown as ExerciseDosePayload
+      const scope: SwapScope = editedScope === 'today' ? 'today' : editedScope === 'permanent' ? 'permanent' : payload.scope
+      appliedScope = scope
+      const result = await executeExerciseDose(poolProfile, mesocycle, { ...payload, scope }, editReachesUntil(scope))
+      onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
+      receipt = sayReceipt(result.receipt, payload)
+      const ok = receipt.failed.length === 0
+      title = ok ? RECEIPTS['propose_exercise_dose'].done : RECEIPTS['propose_exercise_dose'].failed
       rows = ok ? receipt.landed.map(line => { const [label, ...rest] = line.split(': '); return { label, detail: rest.join(': ') } }) : []
       undoToken = ok ? row.id : undefined
     } else if (row.kind === 'propose_lift_effort') {
@@ -9191,6 +9357,17 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       let keys: { exerciseId: string; setNumber: number; isWarmup?: boolean; dropIndex?: number }[] = []
       let replaced: ReplacedSetPreImage[] = []
       let cardio: string[] = []
+      // A PAST DAY'S LOG (28 Nov 2026): its own token, taken back on THAT day, never today's.
+      try {
+        const past = (JSON.parse(receipt.undoToken) as { past?: PastDayLogToken }).past
+        if (past) {
+          const back = await undoPastDayLog(profile.id, past, { deleteSet: activeSession.deleteSet, deleteCardioLog })
+          activeSession.refresh()
+          onLogsUpdated?.()
+          if (!back.ok) return { refused: RECEIPTS_UNDONE.failed, keep: true }
+          return 'done'
+        }
+      } catch { /* not this shape: read below */ }
       try {
         const token = JSON.parse(receipt.undoToken) as
           | { exerciseId: string; setNumber: number }[]
@@ -9327,12 +9504,20 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         // put back one week.
         await undoExerciseSwap(profile.id, preImage, payload.weekNumber, (row.result?.scope as SwapScope | undefined) ?? payload.scope, planCreatedAt)
         onMesocycleUpdated(preImage)
+      } else if (row.kind === 'propose_exercise_dose') {
+        // The weeks it wrote, at the scope he tapped, put back from the plan as it was (the swap's own put-back).
+        const payload = row.payload as unknown as ExerciseDosePayload
+        const preImage = row.pre_image as MesocycleWeek[] | null
+        if (!preImage || !planCreatedAt) return { refused: RECEIPTS_UNDONE.cannot, keep: false }
+        await undoExerciseSwap(profile.id, preImage, payload.weekNumber, (row.result?.scope as SwapScope | undefined) ?? payload.scope, planCreatedAt)
+        onMesocycleUpdated(preImage)
       } else if (row.kind === 'propose_session_kind_today') {
         // THE SAME PUT-BACK THE EXERCISE TAB'S BUTTON USES: the planned day,
         // from the marker the swap stored, and refused once working sets are
         // logged against the new session.
         const payload = row.payload as unknown as SessionKindTodayPayload
-        const back = await undoSessionKindTodayWrite(profile.id, mesocycle, payload.weekNumber, payload.dayName, activeSession.logs.filter(l => !l.is_warmup).length)
+        const working = activeSession.logs.filter(l => !l.is_warmup)
+        const back = await undoSessionKindTodayWrite(profile.id, mesocycle, payload.weekNumber, payload.dayName, working.length, [...new Set(working.map(l => l.exercise_name))])
         if (!back.ok) return { refused: back.refusal, keep: false }
         onMesocycleUpdated(back.mesocycle)
       } else if (row.kind === 'propose_session_rebuild') {
@@ -10116,6 +10301,18 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
                               {/* A REMINDER'S SHORTCUT (her ruling 6 Nov 2026, "Chat, with a
                                   shortcut"): the one tap to the session or to Nutrition she
                                   liked, as a small outline button under the coach's message. */}
+                              {/* THE WATCH'S "Log it" (his "Mention it once"): Home's "From your watch" logs it in one tap. */}
+                              {msg.role === 'assistant' && carriesWatchMention(msg.content, watchMentionStore) && (
+                                <button
+                                  type="button"
+                                  data-testid="chat-watch-log"
+                                  onClick={() => { window.location.hash = tabHash('dashboard') }}
+                                  className="mt-1 mr-2 inline-flex min-h-11 items-center rounded-full px-4 text-sm font-medium"
+                                  style={{ border: '1px solid var(--primary)', color: 'var(--primary)', background: 'transparent' }}
+                                >
+                                  Log it
+                                </button>
+                              )}
                               {msg.reminder?.shortcut && (
                                 <button
                                   type="button"

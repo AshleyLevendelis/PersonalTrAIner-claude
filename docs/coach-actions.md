@@ -22,12 +22,13 @@ screen counterpart are in `docs/coach-screen-parity.md`.
 | `propose_meal_swap` | yes | a card (`propose_meal_swap`) | (no words rule: one meal on one day; the card names the day) |
 | `propose_meal_top_up` | yes | a card (`propose_meal_top_up`) | (no words rule: offered off the app's own short-pool verdict) |
 
-## One exercise (5)
+## One exercise (6)
 
 | Action | On the screen too | Arrives as | His words must... |
 |---|---|---|---|
 | `ban_exercise` | yes | a card (`propose_exercise_ban`) | never off one occasion |
 | `propose_exercise_add` | yes | a card (`propose_exercise_add`) | (no words rule: the card offers Just today or Whole block; he picks the scope) |
+| `propose_exercise_dose` | yes | a card (`propose_exercise_dose`) | (no words rule: the card offers Just today or Whole block; he picks the scope) |
 | `propose_exercise_remove` | yes | an instant save | (no words rule: the card offers Just today or Whole block; he picks the scope) |
 | `propose_exercise_reorder` | yes | an instant save | (no words rule: one day's order; a superset moves together) |
 | `propose_exercise_swap` | yes | a card (`propose_exercise_swap`) | (no words rule: the card offers Just today or Whole block; he picks the scope) |

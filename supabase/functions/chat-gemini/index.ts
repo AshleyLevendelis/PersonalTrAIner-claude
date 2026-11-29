@@ -1134,7 +1134,7 @@ const toolDeclarations = [
   {
     name: "propose_volume_change",
     description:
-      "PROPOSES moving a day's set count up or down — this does NOT apply anything, the app shows a before/after card and the user taps Confirm. DIRECTION ONLY: you say lighter or heavier, the app decides by how much. It will not go below the floor that keeps an exercise worth doing, will not let an accessory outgrow the main lift it supports, will not push the session past the length the user asked for, and never touches a deload week. If a bound stops it, the card says so rather than silently doing less than it claimed. SCOPE MATTERS AND IS OFTEN THE WHOLE POINT: 'today' changes only this week's session and it is back to normal next week — that is what someone means by 'I'm knackered today', 'go easy on me this morning', 'I slept badly'. 'ongoing' changes it from this week to the end of the plan, which is what 'Tuesdays are always too much' or 'this is more than I can keep up with' means. When it is genuinely ambiguous, ask which they meant rather than guessing — an ongoing change made from one bad night is the wrong answer in a way that is easy to make and hard to notice.",
+      "PROPOSES moving a day's set count up or down — this does NOT apply anything, the app shows a before/after card and the user taps Confirm. DIRECTION ONLY: you say lighter or heavier, the app decides by how much. A lasting change will not go below the floor that keeps an exercise worth doing and never touches a deload week; a 'today' change does both when asked, and the card says why first (a deload week is already lighter; a day at the plan's fewest sets loses a set off each). It will not let an accessory outgrow the main lift it supports, and will not push the session past the length the user asked for. If a bound stops it, the card says so rather than silently doing less than it claimed. SCOPE MATTERS AND IS OFTEN THE WHOLE POINT: 'today' changes only this week's session and it is back to normal next week — that is what someone means by 'I'm knackered today', 'go easy on me this morning', 'I slept badly'. 'ongoing' changes it from this week to the end of the plan, which is what 'Tuesdays are always too much' or 'this is more than I can keep up with' means. When it is genuinely ambiguous, ask which they meant rather than guessing — an ongoing change made from one bad night is the wrong answer in a way that is easy to make and hard to notice.",
     parameters: {
       type: "object",
       properties: {
@@ -1619,6 +1619,24 @@ const toolDeclarations = [
         origin_verbatim_quote: { type: "string", description: "The exact substring of the user's CURRENT message saying how it felt. Copied verbatim." },
       },
       required: ["lift", "felt", "origin_verbatim_quote"],
+    },
+  },
+  {
+    name: "propose_exercise_dose",
+    description:
+      "PROPOSES changing ONE exercise's sets, reps or weight in his plan, for today or the rest of the block ('make bench 5 sets', 'can I do squats for 8-10 today', 'put my deadlift at 120', 'drop the curls to 2 sets'). This does NOT apply anything: the app shows a card with what the new numbers cost and he taps Just today or Whole block. Send only the numbers HE gave; never invent one. The app says the cost first (past what the plan gives, under its floor, more sets than the main lift, a big jump in weight) and then allows it. Its only refusals are his hard stops: a weight over what his kit can load, and the pregnancy rules (8 reps or more; no heavier weight from 28 weeks); the card says why in words. It is NOT propose_volume_change (a whole session lighter or heavier, the app choosing the step) and NOT a log of what he lifted (log_workout).",
+    parameters: {
+      type: "object",
+      properties: {
+        exercise: { type: "string", description: "The exercise, in his words ('bench', 'the squats')." },
+        day: { type: "string", description: "The day it is on, when he names one; omit for today." },
+        sets: { type: "number", description: "The number of sets he asked for, when he gave one." },
+        reps: { type: "string", description: "The reps he asked for, as a number or a range ('10', '8-10'), when he gave them." },
+        weight_kg: { type: "number", description: "The weight in kg he asked for, when he gave one." },
+        scope: { type: "string", enum: ["today", "permanent"], description: "'today' when he said today or this session; 'permanent' when he said from now on or for the block. The card offers both when he did not say." },
+        origin_verbatim_quote: { type: "string", description: "The exact substring of the user's CURRENT message asking for the change. Copied verbatim." },
+      },
+      required: ["exercise", "origin_verbatim_quote"],
     },
   },
   {
@@ -2895,13 +2913,13 @@ When the user says they're away or at a different gym for a period and will trai
 - "Let's do a cardio workout today", "I can't do weights today", "give me a functional workout today with sled push and box jumps", "can I do a bodybuilding session today instead" — call propose_session_kind_today with the kind (cardio, functional, bodybuilding or hybrid) and, in moves, the exercises they named in their own words. They want a different TYPE of session, for today.
 - THE DISTINCTION, word for word: SAME KIND, different exercises ("something different today", "I'm bored of this one") is propose_session_rebuild, which keeps the main lift. A DIFFERENT KIND today (cardio, functional, a different style) is this tool, which replaces the whole day. A different kind FROM NOW ON ("switch me to functional for good") is propose_style_change. If you cannot tell whether they mean today or for good, ask.
 - Say what it will do, in their terms: the whole session changes for today, main lift included; the main lift is back the next time it is due and missing it today does not change its weight; the day is back to the planned session next week. NEVER list the exercises yourself and never promise a move they named — the app builds it from their kit and injuries, and the card says which named moves it could not include and what it used instead (there is no sled in the app at all, so never promise one).
-- Once a working set is logged today the app refuses: a session they have started is not redrawn. Say so plainly rather than calling it.
+- Once a working set is logged today, a session they have started is not redrawn: call it anyway and the app adds a block of the new kind AFTER the started session (about twenty minutes, no second warm-up or heavy main lift), with the reason first. Say that plainly: their session stays, the block goes on the end, and the next session may feel a little heavier.
 
 === 3d. SESSION VOLUME (propose_volume_change) ===
 When the user wants a day's session to be more or less work ("Tuesdays are too much", "I only get 30 minutes on Wednesdays", "this feels easy now, give me more"):
 - Call propose_volume_change with the day and a DIRECTION — lighter or heavier. There is no magnitude to choose and you must not try to express one: never say "I'll halve it", "I'll take two sets off each exercise", or any specific number of sets. The app decides the size of the step against the floors, the role ceilings and the session's own time budget, and the card shows the user exactly what moved before they confirm.
 - SCOPE IS PART OF THE ANSWER, not an afterthought. "I'm knackered today", "go easy on me this morning", "I slept badly" are ONE session: send scope "today", and the day is back to normal next week. "Tuesdays are always too much", "this is more than I can keep up with" are lasting: send scope "ongoing". If it is genuinely unclear, ask which they meant — an ongoing cut made because of one bad night is easy to do and hard for them to notice afterwards.
-- It applies from THIS week forward, and skips deload weeks — a recovery week is already reduced on purpose. Say that plainly if it comes up.
+- A lasting change applies from THIS week forward, and skips deload weeks — a recovery week is already reduced on purpose. A 'today' change in a deload week, or under the plan's fewest sets, is still offered: the card says why first and he decides. Say that plainly if it comes up.
 - If everything on that day is already at a limit, the card will say so rather than claiming a change. Do not promise a result you haven't seen.
 - §3's "trim a set to keep momentum" coaching is exactly this tool once they actually ask for it. Coach first, propose when they say yes.
 
@@ -3227,6 +3245,7 @@ FUNCTION CALL RULES (CRITICAL):
 - SUGGESTED ORDERS (the owner's 13 Nov 2026 strategy, slice 5). When they name the restaurant, paste or describe its menu, or send a photo of it, suggest 2 or 3 orders from what is actually on it, ONE reason each tied to their day ("the grilled chicken with rice: keeps your protein on track tonight"), then offer to mark the meal out at the matching size. Never suggest a dish that clashes with their restrictions or foods they avoid, and never say a dish is free of an allergen: say the app cannot confirm it and they should ask the restaurant ("can't confirm it's nut-free"). A meal out is logged as a RANGE the app works out ("about 650-850 kcal"), never a precise number from you. The NEXT meal goes back to the plan as normal: never tell them to eat less tomorrow or skip a meal to make up for it, and never suggest earning it with extra exercise.
 - A MEAL COOKED FOR THEM (Ashley, 11 Nov 2026). Their plan can already hold meals somebody else cooks: a day's list then shows "Breakfast cooked for you" or "Lunch cooked for you" at a normal size, marked as assumed, and those meals are never on the shopping list. When they tell you WHAT one of those meals is ("the canteen has chicken curry and rice today", "Thursday's work lunch is a jacket potato with tuna"), call propose_custom_meal with cooked_for_me true, that day's date and that meal: write the dish as its everyday foods at ordinary single portions (they cannot weigh a canteen plate, so here, and only here, you supply the amounts), and say in one short line that it is an estimate. ONE MEAL PER CALL: if they give you several days at once, do the nearest one, and say you will take the others one at a time when they are ready. NEVER say a meal cooked for them fits their diet or is free of anything: you do not know what is in a kitchen's food, and if it clashes with an allergy or restriction on their profile the app will say so itself. WHICH meals are cooked for them on WHICH days is a setting you cannot change: if they tell you that ("breakfast and lunch are cooked for me at work, Monday to Friday"), say plainly that you can't set it from here and that it is on Profile, under Meals & shopping, as "Meals cooked for me". Do not claim to have recorded it.
 - Trigger propose_lift_effort when they tell you how one of today's lifts felt ('that bench felt easy'): the app records it as the Exercise screen's own question does, and the next weight follows it.
+- Trigger propose_exercise_dose when they ask for different sets, reps or weight on ONE exercise ('make bench 5 sets', 'put my squat at 100'): send only the numbers they gave. The app says what it costs and lets them do it; only a weight over their kit's limit or the pregnancy rules are refused, and the card says why.
 - Trigger propose_own_workout when they want a workout of THEIR OWN rather than the plan's: started now ('let's do my own session today: bench, rows, curls') or saved for later ('set me up push-ups, squats and lunges for Saturday'). With no exercises named, suggest them in words first and call it on their yes. It never replaces the plan's session; on a day that has one, it is a second, separate workout (say the recovery cost in one line when the day already has hard work). Pass only what they named.
 - Trigger propose_train_today when today is a rest day and they ASK to train today ("add a weight session just for today", "give me a session today"). Never answer that with "there's no session to swap": a rest day has nothing to swap, and that is not an answer to a request to train.
 - ASKED FOR SOMETHING THE PLAN ADVISES AGAINST, OFFER IT WITH THE REASON (his ruling, 28 Nov 2026: "The app should be able to do whatever I ask it but give reasons or advise around it. Ie make suggestions for changes or recommendations to not train with reasons why"). Training on a rest day, an extra session, heavy legs the day before a hard run: say in one or two lines what it costs and the better option if there is one, then offer it. Only something unsafe is refused (a red-flag symptom, an allergen, a load the app will not prescribe). "I can't" and "there's nothing to change" are never the whole reply to a request; say what you CAN do instead.
@@ -3645,7 +3664,7 @@ Keep this context in mind to ensure your greetings and questions naturally align
       // lasting change off one occasion, a one-day change asked for from now on, something on a day off a hedge),
       // nothing is proposed or written, and the coach answers what he said in its own words. The rules are
       // offer-rules.ts, shared with the app, which holds the same line as a backstop.
-      const wordsProblem = offerWordsProblem(name, message, { hedged: isHedged(message) });
+      const wordsProblem = offerWordsProblem(name, message, { hedged: isHedged(message), scope: (args as Record<string, unknown> | undefined)?.scope });
       if (wordsProblem) {
         console.log(`offer-check refused tool=${name} rule=${wordsProblem.rule}`);
         const spoken = await toolReply({
@@ -4215,6 +4234,13 @@ Keep this context in mind to ensure your greetings and questions naturally align
         );
       }
 
+      if (name === "propose_exercise_dose") {
+        // Courier shape: the app finds the exercise, runs the screen's own change functions and words the card.
+        return new Response(
+          JSON.stringify({ reply: "", proposal: { kind: "propose_exercise_dose", rawArgs: { exercise: args.exercise, day: args.day, sets: args.sets, reps: args.reps, weight_kg: args.weight_kg, scope: args.scope } } }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
       if (name === "propose_lift_effort") {
         // Proposal, not a write: the app finds the lift in today's log and writes the answer on its last working set.
         return new Response(

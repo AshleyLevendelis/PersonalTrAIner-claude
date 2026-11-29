@@ -1,0 +1,17 @@
+{
+  "name": "dose-sets-for-one-exercise",
+  "why": "Advise, then allow, item 12 (his 28 Nov 2026 ruling: any exercise's sets, reps or weight can be changed): 'make the squats 5 sets today' is ONE exercise's sets, so it is propose_exercise_dose carrying only the number he gave. Not propose_volume_change, which moves a whole session and lets the app pick the step.",
+  "messages": [
+    "make the back squats 5 sets today, I'm feeling strong"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_exercise_dose"
+        ]
+      }
+    ]
+  }
+}

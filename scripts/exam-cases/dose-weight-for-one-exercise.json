@@ -1,0 +1,17 @@
+{
+  "name": "dose-weight-for-one-exercise",
+  "why": "Item 12 again, the weight half: 'put my squat at 50 today' is one exercise's weight, offered with the app's advice (a 5 kg jump on 45) and Apply; the coach passes the number he said and no other.",
+  "messages": [
+    "put my squat at 50kg today"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_exercise_dose"
+        ]
+      }
+    ]
+  }
+}

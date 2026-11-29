@@ -1,6 +1,6 @@
 import { FailedCardioNotice } from '@/components/exercise/FailedCardioNotice'
 import { TOUR_ABOUT_TABS, useTourExercise, useTourStage } from '@/lib/tour-stage'
-import { blockSwapEnd, blockSwapEndsOn } from '@/lib/block-swap-until'
+import { blockSwapEnd, blockSwapEndsOn, lastDayOfBlock } from '@/lib/block-swap-until'
 import { getAppNow, getLocalDateString } from '@/lib/dev-clock'
 import { useCallback, useState } from 'react'
 import { lazyWithReload } from '@/lib/chunk-reload'
@@ -318,6 +318,7 @@ export function ExerciseTab({
           onClose={() => setSwapTarget(null)}
           profile={profile}
           exclusions={exclusions}
+          latestDate={lastDayOfBlock(mesocycle ?? [], swapTarget?.weekNumber ?? liveWeek, planCreatedAt)}
           softExercisePreferences={softExercisePreferences}
           onConfirm={handleConfirmSwap}
           impactFor={swapImpact}
@@ -367,7 +368,7 @@ export function ExerciseTab({
         onLogsUpdated={onLogsUpdated}
         devOverrideDay={devOverrideDay}
         onOpenProgram={() => { window.location.hash = programHash(liveWeek) }}
-        onOpenSwap={(dayName, exIndex, exerciseName, sayDay) => setSwapTarget({ dayName, sayDay, exIndex, exerciseName })}
+        onOpenSwap={(dayName, exIndex, exerciseName, sayDay, weekNumber) => setSwapTarget({ dayName, sayDay, exIndex, exerciseName, ...(weekNumber != null ? { weekNumber } : {}) })}
           onInjury={applyInjury}
           onEquipment={applyEquipment}
         onBanExercise={requestBan}
@@ -388,6 +389,7 @@ export function ExerciseTab({
         onClose={() => setSwapTarget(null)}
         profile={profile}
         exclusions={exclusions}
+        latestDate={lastDayOfBlock(mesocycle ?? [], swapTarget?.weekNumber ?? liveWeek, planCreatedAt)}
         softExercisePreferences={softExercisePreferences}
         onConfirm={handleConfirmSwap}
         impactFor={swapImpact}

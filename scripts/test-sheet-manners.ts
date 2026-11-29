@@ -104,7 +104,7 @@ console.log('\n4. An error belongs to the step that produced it; the question ma
     check(`the reason step: ${raw} is called only by its announcing wrapper`, count(step, new RegExp(`\\b${raw}\\b`, 'g')) === 2, count(step, new RegExp(`\\b${raw}\\b`, 'g')))
   }
   check('...and every wrapper announces the change', count(step, /=> \{ onStepChange\?\.\(\); set\w+Raw\(v\) \}/g) === 4)
-  check('the scope question uses the buttons\' words', />Just today, or the rest of the block\?</.test(remove) && !/Just this week/.test(remove))
+  check('the scope question uses the buttons\' words', /'Just today, or the rest of the block\?'/.test(remove) && !/Just this week/.test(remove))
   check('...over buttons that read "Just today" and "Whole block" (her 31 Oct words)', />Just today</.test(remove) && />Whole block</.test(remove))
   // RE-ANCHORED 2 Nov 2026: the lighter day's trial moved into its own module (lighter-today.ts) so the sheet can show
   // it before the tap. The property is the same: an empty day says so before anything is adjusted; the floor says what

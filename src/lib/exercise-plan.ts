@@ -4413,7 +4413,7 @@ function clampForCoherence(ex: Exercise, entry: ExerciseEntry, targetKg: number)
   // A WEIGHT SHE LIFTED IS EVIDENCE, NOT A GUESS (3 Nov 2026, CSCS). These clamps keep estimates in proportion; they
   // must not pull an earned 10 kg kickback back to 6 because another triceps lift is still on its guess (found by
   // test:rebuild-honours once the clamps compared load on the body).
-  if (ex.load_from_log) return
+  if (ex.load_from_log || ex.weight_set_by_user) return
   const before = ex.suggested_load_kg
   rebuildLoadForExercise(ex, entry, targetKg)
   if (before != null && ex.suggested_load_kg != null && ex.suggested_load_kg < before && !ex.load_hold) ex.load_hold = 'coherence'
@@ -4425,7 +4425,9 @@ export function enforceLoadCoherence(days: WorkoutDay[]): void {
   for (const day of days) {
     const mainLifts = day.exercises.filter(ex => {
       const entry = findEntry(ex.name)
-      return entry && ex.suggested_load_kg != null && entry.mechanics_tier === 'tier1_compound' && !entry.unilateral
+      // A weight he set himself is never an ANCHOR either (the review, SHOULD 5): a rough-day 30 kg bench must not drag
+      // the day's laterals and incline down with it.
+      return entry && ex.suggested_load_kg != null && !ex.weight_set_by_user && entry.mechanics_tier === 'tier1_compound' && !entry.unilateral
     })
 
     // Unilateral accessory vs. this day's bilateral main lift, same broad pattern.
@@ -4443,7 +4445,7 @@ export function enforceLoadCoherence(days: WorkoutDay[]): void {
     // Incline press vs. flat press, same day — incline should never exceed flat.
     const flat = day.exercises.find(ex => {
       const entry = findEntry(ex.name)
-      return entry?.substitution_group === 'bench_press' && entry.angle_vector === 'horizontal' && ex.suggested_load_kg != null
+      return entry?.substitution_group === 'bench_press' && entry.angle_vector === 'horizontal' && ex.suggested_load_kg != null && !ex.weight_set_by_user
     })
     if (flat?.suggested_load_kg != null) {
       for (const ex of day.exercises) {
@@ -4477,7 +4479,7 @@ export function enforceLoadCoherence(days: WorkoutDay[]): void {
   for (const day of days) {
     for (const ex of day.exercises) {
       const entry = findEntry(ex.name)
-      if (!entry || ex.suggested_load_kg == null) continue
+      if (!entry || ex.suggested_load_kg == null || ex.weight_set_by_user) continue
       const group = coherenceGroup(entry)
       if (!group) continue
       if (!groups.has(group)) groups.set(group, [])
@@ -4560,6 +4562,8 @@ export function enforceOneWeightPerPrescription(days: WorkoutDay[]): void {
   for (const day of days) {
     for (const ex of day.exercises) {
       if (ex.suggested_load_kg == null) continue
+      // A weight he set himself is his, not a copy to match (item 12, 28 Nov 2026).
+      if (ex.weight_set_by_user) continue
       const entry = findEntry(ex.name)
       if (!entry) continue
       // The same key the memo keys on, and the same one the gate groups by:

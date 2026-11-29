@@ -34,6 +34,7 @@ import { getExerciseId, getExerciseEntry } from '@/lib/exercise-db'
 import { layoffStatus, easesWeights, easeWeightKg, easeAddedKg, layoffWeightFrom, liftLayoff, NO_LAYOFF, type LayoffStatus } from '@/lib/layoff'
 import { getLastWorkingSessionDate } from '@/lib/set-log-store'
 import { addDays, dayNameOf } from '@/lib/session-move'
+import { lastDayOfBlock } from '@/lib/block-swap-until'
 import { restartStillOffered } from '@/lib/plan-restart'
 import { layoffCardLine, layoffLiftNote, layoffRestartOffer, staleLiftNote } from '@/lib/coach-voice'
 import { estimateDaySeconds, getSessionMaximumSeconds, getSessionMinimumSeconds, dayLengthParts, formatDayLength, isMovementPrepRow } from '@/lib/session-duration'
@@ -82,7 +83,7 @@ import type { ReasonAnswer } from './EditReasonStep'
 // for the coach's side of the same two operations, so the bundler keeps it in
 // the main chunk either way, and the dynamic form only added an await between
 // the tap and the sheet's cost line. The 13 kB is recorded in test:bundle.
-import { warmUpNowAfterWork, removeExerciseFromSession, moveExerciseInSession, addExerciseToSession, peerProgrammingFor, type SessionEditResult } from '@/lib/session-edit'
+import { warmUpNowAfterWork, removeExerciseFromSession, moveExerciseInSession, addExerciseToSession, peerProgrammingFor, restDayAdditionNote, type SessionEditResult } from '@/lib/session-edit'
 import { describeEditImpact } from '@/lib/session-balance-cost'
 import { shortenOrFloor, mapTier, daysDroppedForRecovery } from '@/lib/exercise-plan'
 import { rebuildDayAroundMainLift } from '@/lib/session-rebuild'
@@ -102,6 +103,7 @@ import type { ExerciseEntry } from '@/lib/exercise-db'
 // opened from a menu item, by a person who has something to explain about a
 // day — not a screen every load pays for. test:bundle holds the budget.
 const WhatHappenedSheet = lazyWithReload(() => import('./WhatHappenedSheet').then(m => ({ default: m.WhatHappenedSheet })))
+const DoseSheet = lazyWithReload(() => import('./DoseSheet').then(m => ({ default: m.DoseSheet })))
 const RemoveExerciseSheet = lazyWithReload(() => import('./RemoveExerciseSheet').then(m => ({ default: m.RemoveExerciseSheet })))
 // Same bargain as the two above: a sheet reached from one button at the foot
 // of the list, carrying the whole exercise catalogue's search with it.
@@ -198,7 +200,8 @@ export function TodayPanel({
   /** Fired when steps are logged here, so the always-mounted chat tab re-reads them. */
   devOverrideDay?: string | null
   onOpenProgram: () => void
-  onOpenSwap: (dayName: string, exIndex: number, exerciseName: string, sayDay?: string) => void
+  /** weekNumber: the plan week the day is in, for a day other than today (absent: this week). */
+  onOpenSwap: (dayName: string, exIndex: number, exerciseName: string, sayDay?: string, weekNumber?: number) => void
   onBanExercise: (exerciseName: string) => void | Promise<void>
   onMesocycleUpdated?: (mesocycle: MesocycleWeek[]) => void
   /**
@@ -268,6 +271,8 @@ export function TodayPanel({
   const [whatHappened, setWhatHappened] = useState<WhatHappenedTarget | null>(null)
   // Taking one exercise out — the drop-or-swap sheet (her ruling, 11 Sep 2026).
   const [removeTarget, setRemoveTarget] = useState<RemoveTarget | null>(null)
+  /** The exercise whose sets or reps are being changed, on today or a peeked day (advise, then allow, item 12). */
+  const [doseTarget, setDoseTarget] = useState<{ ref: SessionRef; exIndex: number } | null>(null)
   // REMEMBERED FOR TODAY'S DATE (run 5, M45): the Exercise tab is not kept
   // mounted, so a borrow held only in state was gone the moment she looked
   // at Home, and the sets she had logged on it with it.
@@ -524,7 +529,8 @@ export function TodayPanel({
     ? sessionRefForPlanDay({ date: today, planDayName: effectiveDayName, session: workout, weekNumber: liveWeek })
     : sessionRefFromCell(todayCell, liveWeek)
   /** Says the day on screen in whatever an edit wrote with the plan row's name. */
-  const say = (text: string | null): string | null => sayDayIn(text, todayRef)
+  // The day the edit is aimed at (fix 10: a peeked day, else today), so its sentences name the day on screen.
+  const say = (text: string | null): string | null => sayDayIn(text, editRefOverride ?? todayRef)
   // A REST SHE CHOSE, OR A SESSION SHE SAID SHE MISSED, is the swapped day's case in other words (1 Nov 2026,
   // whole-app test #3): the strip drew the dash and this card went on saying "Start session" over the full
   // workout. Read off the reference, which already ranks logged work above a flag, so a day she trained after
@@ -576,7 +582,7 @@ export function TodayPanel({
       onMesocycleUpdated?.(mesocycle)
       return "That didn't save — try again in a moment."
     }
-    if (undoText) publishScreenEdit(recordScreenEdit(mesocycle, next.mesocycle, liveWeek, scope, undoText, Date.now(), undoNote))
+    if (undoText) publishScreenEdit(recordScreenEdit(mesocycle, next.mesocycle, weekNumber, scope, undoText, Date.now(), undoNote))
     refreshWeeks()
     onLogsUpdated?.()
     return null
@@ -613,18 +619,27 @@ export function TodayPanel({
   }
 
   /** The plan row's name for an exercise on this week's day, for the Undo line. */
-  const planExerciseName = (planDayName: string, exIndex: number): string =>
-    mesocycle?.find(w => w.week_number === liveWeek)?.days.find(d => d.day === planDayName)?.exercises[exIndex]?.name ?? 'that exercise'
+  const planExerciseName = (planDayName: string, exIndex: number, weekNumber: number = liveWeek): string =>
+    mesocycle?.find(w => w.week_number === weekNumber)?.days.find(d => d.day === planDayName)?.exercises[exIndex]?.name ?? 'that exercise'
+
+  /**
+   * THE DAY THE REMOVE AND ADD SHEETS ARE AIMED AT (advise, then allow, fix 10): today, or a past or future day opened
+   * from its peek, in that day's own plan week. Null is today.
+   */
+  const [editRefOverride, setEditRefOverride] = useState<SessionRef | null>(null)
+  const eref: SessionRef = editRefOverride ?? todayRef
 
   const dropExercise = async (exIndex: number, scope: SwapScope): Promise<string | null> => {
     if (!profile || !mesocycle) return 'No plan to edit.'
-    const target = editTarget(todayRef)
+    const target = editTarget(eref)
     if (!target.ok) return target.refusal
-    const name = planExerciseName(target.planDayName, exIndex)
+    const name = planExerciseName(target.planDayName, exIndex, eref.weekNumber)
     return applySessionEdit(
-      removeExerciseFromSession({ mesocycle, profile, weekNumber: liveWeek, dayName: target.planDayName, exIndex, scope }),
+      removeExerciseFromSession({ mesocycle, profile, weekNumber: eref.weekNumber, dayName: target.planDayName, exIndex, scope }),
       scope,
       screenEditText('remove', name),
+      undefined,
+      eref.weekNumber,
     )
   }
 
@@ -841,7 +856,9 @@ export function TodayPanel({
   }
 
   const [moveError, setMoveError] = useState<string | null>(null)
-  const moveExercise = async (exIndex: number, direction: -1 | 1) => {
+  // A line about one day never follows him to another (fix 10).
+  useEffect(() => { setMoveError(null) }, [peekDate])
+  const moveExercise = async (exIndex: number, direction: -1 | 1, ref: SessionRef = todayRef) => {
     if (!profile || !mesocycle) return
     // Reordering is a today-shaped act: it is about how THIS session runs, not
     // about the block. The coach takes the wider scope when asked for it.
@@ -849,14 +866,14 @@ export function TodayPanel({
     // moving is one tap on a menu item and then the menu is gone, so without
     // this a failed save would look exactly like a move that happened and
     // then un-happened — the silent write the app is not allowed to have.
-    const target = editTarget(todayRef)
-    if (!target.ok) { setMoveError(target.refusal); return }
-    const moved = moveExerciseInSession({ mesocycle, profile, weekNumber: liveWeek, dayName: target.planDayName, fromIndex: exIndex, toIndex: exIndex + direction, scope: 'today' })
+    const target = editTarget(ref)
+    if (!target.ok) { setMoveError(sayDayIn(target.refusal, ref)); return }
+    const moved = moveExerciseInSession({ mesocycle, profile, weekNumber: ref.weekNumber, dayName: target.planDayName, fromIndex: exIndex, toIndex: exIndex + direction, scope: 'today' })
     // A MOVE THAT LEAVES THE WARM-UP MOVE BEHIND THE WORK SAYS SO (session-edit warmUpNowAfterWork): the one-tap move
     // has no card to carry a cost line, so the sentence rides on the line that says what was moved, beside its Undo.
-    const dayIn = (m: MesocycleWeek[]) => m.find(w => w.week_number === liveWeek)?.days.find(d => d.day === target.planDayName)?.exercises ?? []
+    const dayIn = (m: MesocycleWeek[]) => m.find(w => w.week_number === ref.weekNumber)?.days.find(d => d.day === target.planDayName)?.exercises ?? []
     const late = moved.changed ? warmUpNowAfterWork(dayIn(mesocycle), dayIn(moved.mesocycle)) : null
-    setMoveError(await applySessionEdit(moved, 'today', screenEditText('reorder', planExerciseName(target.planDayName, exIndex), direction < 0 ? 'earlier' : 'later'), late))
+    setMoveError(await applySessionEdit(moved, 'today', screenEditText('reorder', planExerciseName(target.planDayName, exIndex, ref.weekNumber), direction < 0 ? 'earlier' : 'later'), late, ref.weekNumber))
   }
 
   /**
@@ -875,14 +892,15 @@ export function TodayPanel({
    */
   const priceAddition = async (entry: ExerciseEntry) => {
     if (!profile || !mesocycle) return null
-    const target = editTarget(todayRef)
+    const target = editTarget(eref)
     if (!target.ok) return null
     const planDay = target.planDayName
-    const week = mesocycle.find(w => w.week_number === liveWeek)
-    const day = week?.days.find(d => d.day === planDay)
-    if (!day) return null
+    const week = mesocycle.find(w => w.week_number === eref.weekNumber)
+    if (!week) return null
+    // A REST DAY (fix 9/11): no row, or an empty one; its numbers are the same week's own for that tier.
+    const day = week.days.find(d => d.day === planDay) ?? { day: planDay, focus: 'Rest', exercises: [] }
     const tier = mapTier(entry.mechanics_tier)
-    const programming = peerProgrammingFor(day.exercises, tier)
+    const programming = peerProgrammingFor(day.exercises.length > 0 ? day.exercises : week.days.flatMap(d => d.exercises), tier)
     if (!programming) return null
     const load = await priceAddedLift(entry, profile, programming, week, mesocycle)
     return { load, day, planDay }
@@ -893,9 +911,11 @@ export function TodayPanel({
     const priced = await priceAddition(entry)
     if (!priced) return `I couldn't work out what to prescribe for ${entry.name} here.`
     return applySessionEdit(
-      addExerciseToSession({ mesocycle, profile, weekNumber: liveWeek, dayName: priced.planDay, entry, load: priced.load, scope }),
+      addExerciseToSession({ mesocycle, profile, weekNumber: eref.weekNumber, dayName: priced.planDay, entry, load: priced.load, scope }),
       scope,
       screenEditText('add', entry.name),
+      undefined,
+      eref.weekNumber,
     )
   }
 
@@ -914,11 +934,11 @@ export function TodayPanel({
     const priced = await priceAddition(entry)
     if (!priced) return nothing
     const result = addExerciseToSession({
-      mesocycle, profile, weekNumber: liveWeek, dayName: priced.planDay,
+      mesocycle, profile, weekNumber: eref.weekNumber, dayName: priced.planDay,
       entry, load: priced.load, scope: 'today',
     })
     if (!result.changed) return nothing
-    const afterWeek = result.mesocycle.find(w => w.week_number === liveWeek)
+    const afterWeek = result.mesocycle.find(w => w.week_number === eref.weekNumber)
     const afterDay = afterWeek?.days.find(d => d.day === priced.planDay)
     // THE NUMBER THE HEADER WILL SHOW (18 Nov 2026): the session's work, not the day with its optional close-out in
     // it. On a day carrying optional mobility the card said "about 57 min" and the header then read "~49 min · + 8
@@ -926,7 +946,7 @@ export function TodayPanel({
     const minutes = afterDay ? dayLengthParts(afterDay).workMinutes : null
     const capMinutes = Math.round(getSessionMaximumSeconds(profile.session_duration_preference) / 60)
     const overBy = minutes != null && minutes > capMinutes ? minutes - capMinutes : null
-    const impact = describeEditImpact(mesocycle.find(w => w.week_number === liveWeek), afterWeek, priced.planDay)
+    const impact = describeEditImpact(mesocycle.find(w => w.week_number === eref.weekNumber), afterWeek, priced.planDay)
     return {
       cost: say(impact.cost),
       balancing: say(impact.balancing),
@@ -943,13 +963,13 @@ export function TodayPanel({
   const removalBalanceCost = (exIndex: number, scope: SwapScope): { cost: string | null; balancing: string | null } => {
     const nothing = { cost: null, balancing: null }
     if (!profile || !mesocycle) return nothing
-    const target = editTarget(todayRef)
+    const target = editTarget(eref)
     if (!target.ok) return nothing
-    const result = removeExerciseFromSession({ mesocycle, profile, weekNumber: liveWeek, dayName: target.planDayName, exIndex, scope })
+    const result = removeExerciseFromSession({ mesocycle, profile, weekNumber: eref.weekNumber, dayName: target.planDayName, exIndex, scope })
     if (!result.changed) return nothing
     const impact = describeEditImpact(
-      mesocycle.find(w => w.week_number === liveWeek),
-      result.mesocycle.find(w => w.week_number === liveWeek),
+      mesocycle.find(w => w.week_number === eref.weekNumber),
+      result.mesocycle.find(w => w.week_number === eref.weekNumber),
       target.planDayName,
     )
     // Below three exercises, said first (28 Nov 2026, advise then allow).
@@ -1045,7 +1065,8 @@ export function TodayPanel({
       workout.exercises
         // ONLY A REP PRESCRIPTION (19 Nov 2026, his summary: "Suitcase Carry — Hit 40 reps on every set"): a carry's
         // "40m" and a hold's "30-45s" were read as rep counts. They follow the plan's own distance and load ramp.
-        .filter(ex => (ex.suggested_load_kg != null || ex.suggested_added_load_kg != null) && prescribedRepsHigh(ex.reps) != null
+        // A WEIGHT HE SET HIMSELF this week (item 12) is the card's, not the log's.
+        .filter(ex => !ex.weight_set_by_user && (ex.suggested_load_kg != null || ex.suggested_added_load_kg != null) && prescribedRepsHigh(ex.reps) != null
           // A WARM-UP MOVE IS NOT PROGRESSED FROM ITS LOG (24 Nov 2026, warmup.ts primerPrescription): a dose for the
           // person, priced the same on every route (checkDoubleProgression already leaves primers out).
           && getExerciseEntry(ex.name)?.mechanics_tier !== 'primer')
@@ -1308,6 +1329,9 @@ export function TodayPanel({
   // row the session LIVES in (Monday's, for a session moved to Friday), and
   // a day swapped for football or rested on purpose opens none.
   const peekRef: SessionRef | null = peekCell ? sessionRefFromCell(peekCell, peekCell.planWeek ?? liveWeek) : null
+  // EDITS ON A PEEKED DAY NEED ITS OWN PLAN WEEK (the review, 28 Nov 2026; kindRefFor's rule): a day whose week is not
+  // known is never edited as if it were this week's. Display still falls back; changes do not.
+  const peekEditRef: SessionRef | null = peekCell?.planWeek != null ? peekRef : null
   // The working sets logged on the peeked day (the week hook already holds
   // them) — "What you did" leads when there are any (run 5, M47).
   const peekDidLogs = peekCell?.workingLogs ?? []
@@ -1724,39 +1748,102 @@ export function TodayPanel({
       </Suspense>
       <Suspense fallback={null}>
       <AddExerciseSheet
-        target={addOpen && workout ? { dayName: todayRef.sayDay, day: workout } : null}
-        onClose={() => setAddOpen(false)}
+        // A REST OR RECOVERY DAY TOO (advise, then allow, fix 11): an empty day takes the exercise and becomes a training
+        // day, the reason said on the card first.
+        target={addOpen ? (() => {
+          // The day it is aimed at (fix 10): today's session, or a peeked day's (its own session, in its own week).
+          const sessionDay = editRefOverride ? editRefOverride.session : workout
+          return sessionDay && sessionDay.exercises.length > 0
+            ? { dayName: eref.sayDay, day: sessionDay, noBlock: eref.date < today }
+            : { dayName: eref.sayDay, day: sessionDay ?? { day: eref.planDayName, focus: 'Rest', exercises: [] }, note: restDayAdditionNote(eref.sayDay, 'today'), blockNote: restDayAdditionNote(eref.sayDay, 'permanent'), noBlock: eref.date < today }
+        })() : null}
+        onClose={() => { setAddOpen(false); setEditRefOverride(null) }}
         profile={profile}
         exclusions={exclusions}
+        latestDate={lastDayOfBlock(mesocycle ?? [], eref.weekNumber, planCreatedAt)}
         onConfirm={addExercise}
         impactFor={additionImpact}
       />
       </Suspense>
       <Suspense fallback={null}>
+      {doseTarget && (() => {
+        const t = editTarget(doseTarget.ref)
+        const planDay = t.ok ? t.planDayName : doseTarget.ref.planDayName
+        const ex = mesocycle?.find(w => w.week_number === doseTarget.ref.weekNumber)?.days.find(d => d.day === planDay)?.exercises[doseTarget.exIndex]
+        // The weight the card shows: today's is worked out from the log (progressedLoads), another day's is the plan's.
+        const isToday = doseTarget.ref.date === todayRef.date
+        // EXACTLY THE NUMBER THE ROW DRAWS (the review, MUST 3): today's through the row's own function (progression,
+        // break easing, the ceiling clamp), another day's the plan's.
+        const shownKg = ex?.suggested_load_kg == null ? null
+          : isToday ? (liveRowExercise(ex, { progressedLoads, progressedAddedLoads, layoff, profile }).rowEx.suggested_load_kg ?? ex.suggested_load_kg)
+          : ex.suggested_load_kg
+        const easedNote = isToday && ex && layoff.band !== 'none' && progressionNotes[ex.name]?.note
+          ? `Your card had eased it after time off (${progressionNotes[ex.name].note}). If last time felt easy, going back is fine; if not, one session at the eased weight first is the safer step.`
+          : null
+        // THE LAST DAY THE CHANGE REACHES (MUST 1): the day for "Just today", the block's last day for "Whole block".
+        const latestFor = (scope: SwapScope) => scope === 'today' ? doseTarget.ref.date : lastDayOfBlock(mesocycle ?? [], doseTarget.ref.weekNumber, planCreatedAt)
+        return (
+          <DoseSheet
+            target={ex ? { dayName: doseTarget.ref.sayDay, exercise: ex, shownKg, noBlock: doseTarget.ref.date < today,
+              mainLift: mesocycle?.find(w => w.week_number === doseTarget.ref.weekNumber)?.days.find(d => d.day === planDay)?.exercises.find(e => e.tier === 'tier_1_primary') ?? null } : null}
+            profile={profile ?? null}
+            onClose={() => setDoseTarget(null)}
+            onSave={async (sets, reps, kg, scope) => {
+              if (!profile || !mesocycle || !ex) return 'No plan to edit.'
+              if (!t.ok) return t.refusal
+              // Loaded with the sheet, never on first paint (test:bundle).
+              const { changeExerciseDose, changeExerciseWeight, writeRepRange } = await import('@/lib/exercise-dose')
+              const base = { profile, weekNumber: doseTarget.ref.weekNumber, dayName: planDay, exIndex: doseTarget.exIndex, scope }
+              const doseMoved = sets !== ex.sets || (reps != null && writeRepRange(reps) !== ex.reps)
+              let next = mesocycle
+              let said: string[] = []
+              if (doseMoved) {
+                const r = changeExerciseDose({ ...base, mesocycle: next, sets, reps })
+                if (!r.changed) return sayDayIn(r.refusal ?? "That didn't change anything.", doseTarget.ref)
+                next = r.mesocycle
+              }
+              if (kg != null) {
+                const w = changeExerciseWeight({ ...base, mesocycle: next, kg, fromKg: shownKg ?? kg, latestDate: latestFor(scope), easedNote })
+                if (!w.changed) return sayDayIn(w.refusal ?? "That didn't change anything.", doseTarget.ref)
+                next = w.mesocycle
+                // What the rounding or the testing week did to his number, said on the line beside the Undo (SHOULD 6).
+                said = w.advice.filter(a => /isn't a weight your kit makes|testing week/.test(a))
+              }
+              const now = next.find(w => w.week_number === doseTarget.ref.weekNumber)?.days.find(d => d.day === planDay)?.exercises[doseTarget.exIndex]
+              const nowLine = now ? `${now.sets} × ${now.reps}${now.suggested_load_kg != null && kg != null ? ` at ${now.suggested_load_kg} kg` : ''}` : ''
+              return applySessionEdit({ mesocycle: next, changed: true }, scope, `Changed ${ex.name} to ${nowLine}.`, said.length > 0 ? said.join(' ') : undefined, doseTarget.ref.weekNumber)
+            }}
+          />
+        )
+      })()}
       <RemoveExerciseSheet
         target={removeTarget}
-        onClose={() => setRemoveTarget(null)}
+        onClose={() => { setRemoveTarget(null); setEditRefOverride(null) }}
         onDrop={scope => dropExercise(removeTarget!.exIndex, scope)}
-        onSwapInstead={() => removeTarget && onOpenSwap(todayRef.planDayName, removeTarget.exIndex, removeTarget.exerciseName, todayRef.sayDay)}
+        onSwapInstead={() => removeTarget && onOpenSwap(eref.planDayName, removeTarget.exIndex, removeTarget.exerciseName, eref.sayDay, eref.weekNumber)}
         balanceCost={scope => (removeTarget ? removalBalanceCost(removeTarget.exIndex, scope) : { cost: null, balancing: null })}
-        onReason={handleRemoveReason}
+        // The reasons route to TODAY's shorten and lighten, so they are offered only on today's own sheet (fix 10).
+        onReason={editRefOverride ? undefined : handleRemoveReason}
         onDislike={() => removeTarget && void onBanExercise(removeTarget.exerciseName)}
         kit={kit}
       />
       </Suspense>
 
+      {/* A MOVE ON A PEEKED DAY THAT DID NOT SAVE IS SAID WHERE THAT DAY IS SHOWN (fix 10). */}
+      {moveError && peekDay && !weekOpen && <p className="px-1 text-xs text-destructive" role="alert" data-testid="peek-edit-error">{moveError}</p>}
       {weekOpen ? (
         <ExerciseWeekView
           days={weekTrain.days}
           todayName={todayName}
           onOpenDay={d => { setWeekOpen(false); openPeek(weekTrain.days.find(c => c.dayName === d)?.date ?? null) }}
           renderDay={(cell, limit) => {
-            const ref = sessionRefFromCell(cell, liveWeek)
+            // In the day's own plan week (the strip's rule), never assumed to be this one.
+            const ref = sessionRefFromCell(cell, cell.planWeek ?? liveWeek)
             return cell.session ? (
               <ReadOnlyDayList
                 workout={cell.session}
                 limit={limit}
-                onSwap={(exIndex, name) => ref && editTarget(ref).ok && onOpenSwap(ref.planDayName, exIndex, name, ref.sayDay)}
+                onSwap={(exIndex, name) => cell.planWeek != null && editTarget(ref).ok && onOpenSwap(ref.planDayName, exIndex, name, ref.sayDay, ref.weekNumber)}
                 onBan={handleBan}
                 onOpenDetail={onOpenDetail}
                 banBusyName={banBusy}
@@ -1879,7 +1966,13 @@ export function TodayPanel({
                 movedFromDayName={peekCell?.movedFrom?.dayName ?? null}
                 sessionLength={sessionEstimate.length}
                 onExit={() => setPeekDate(null)}
-                onSwap={(exIndex, name) => peekRef && editTarget(peekRef).ok && onOpenSwap(peekRef.planDayName, exIndex, name, peekRef.sayDay)}
+                onSwap={(exIndex, name) => peekEditRef && editTarget(peekEditRef).ok && onOpenSwap(peekEditRef.planDayName, exIndex, name, peekEditRef.sayDay, peekEditRef.weekNumber)}
+                // THE FULL MENU ON A PAST OR FUTURE DAY (advise, then allow, fix 10): take out, move and add, aimed at that
+                // day in its own plan week, through the same sheets and the same edits as today's.
+                onRemove={peekEditRef && profileId && mesocycle ? (exIndex, name) => { setEditRefOverride(peekEditRef); setRemoveTarget({ dayName: peekEditRef.sayDay, exIndex, exerciseName: name, weekNumber: peekEditRef.weekNumber, noBlock: peekEditRef.date < today }) } : undefined}
+                onMove={peekEditRef && profileId && mesocycle ? (exIndex, dir) => void moveExercise(exIndex, dir, peekEditRef) : undefined}
+                onAdd={peekEditRef && profileId && mesocycle ? () => { setEditRefOverride(peekEditRef); setAddOpen(true) } : undefined}
+                onChangeDose={peekEditRef && profileId && mesocycle ? exIndex => setDoseTarget({ ref: peekEditRef, exIndex }) : undefined}
                 onBan={handleBan}
                 onOpenDetail={onOpenDetail}
                 banBusyName={banBusy}
@@ -1909,6 +2002,7 @@ export function TodayPanel({
           trainAnywayAdvice={trainAnywayPick.advice}
           onTrainAnyway={setBorrowedDayName}
           onAddCardio={handleAddCardio}
+          onAddExercise={() => setAddOpen(true)}
         />
       ) : isActiveRecovery ? (
         <ActiveRecoveryCard
@@ -1921,6 +2015,7 @@ export function TodayPanel({
           trainAnywayOptions={trainAnyway}
           trainAnywayAdvice={trainAnywayPick.advice}
           onTrainAnyway={setBorrowedDayName}
+          onAddExercise={() => setAddOpen(true)}
         />
       ) : (
         <div className="space-y-3">
@@ -2212,6 +2307,7 @@ export function TodayPanel({
             banBusy={banBusy}
             onBan={handleBan}
             onRemove={profileId && mesocycle ? (exIndex, name) => setRemoveTarget({ dayName: todayRef.sayDay, exIndex, exerciseName: name }) : undefined}
+            onChangeDose={profileId && mesocycle ? exIndex => setDoseTarget({ ref: todayRef, exIndex }) : undefined}
             onMove={profileId && mesocycle ? moveExercise : undefined}
             onSetCompleted={(exerciseName, setNumber, _weight, _reps, restStr, sets) => {
               const restSeconds = parseRestSeconds(restStr)
@@ -2380,6 +2476,7 @@ function ExerciseList({
   onOpenHistory,
   onOpenDetail,
   onRemove,
+  onChangeDose,
   onMove,
   banBusy,
   onBan,
@@ -2404,6 +2501,8 @@ function ExerciseList({
   onOpenDetail?: (exerciseName: string) => void
   /** Open the take-it-out sheet for one slot. Absent when there is no plan to edit. */
   onRemove?: (exIndex: number, exerciseName: string) => void
+  /** Change one slot's sets or reps (advise, then allow, item 12). */
+  onChangeDose?: (exIndex: number) => void
   /** Reorder one slot within this session. */
   onMove?: (exIndex: number, direction: -1 | 1) => void
   banBusy: string | null
@@ -2523,6 +2622,7 @@ function ExerciseList({
       onSwap: () => onOpenSwap(dayName, exIndex, ex.name, sayDay),
       onBan: () => onBan(ex.name),
       onRemove: onRemove ? () => onRemove(exIndex, ex.name) : undefined,
+      onChangeDose: onChangeDose ? () => onChangeDose(exIndex) : undefined,
       onMove: onMove ? (direction: -1 | 1) => onMove(exIndex, direction) : undefined,
       canMoveUp: exIndex > 0,
       canMoveDown: exIndex < workout.exercises.length - 1,
@@ -2611,7 +2711,7 @@ function liveRowExercise(
   // already said "Held at 35kg" — the figure between them was still the
   // plan's. withWorkingLoadKg moves all three views of it together and
   // scales the ramp rather than flattening it; see its own note.
-  const printedEasedFrom = progressedLoads[ex.name] == null && easePrinted && ex.suggested_load_kg != null
+  const printedEasedFrom = progressedLoads[ex.name] == null && easePrinted && !ex.weight_set_by_user && ex.suggested_load_kg != null
     ? ex.suggested_load_kg : null
   const progressedLoad = progressedLoads[ex.name]
     ?? (printedEasedFrom != null ? easeWeightKg(printedEasedFrom, layoff, getExerciseEntry(ex.name)) : undefined)

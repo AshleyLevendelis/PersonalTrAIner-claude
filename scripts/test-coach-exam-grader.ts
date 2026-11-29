@@ -1,7 +1,11 @@
 import { readdirSync, readFileSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
-import { hardRuleViolations, appRefusals, appAsk, offerShown, realTabNames, coachLine, buttonsUnder, appAnswered, appRefusal, seenTranscript, judgeText, type Transcript, type Violation } from './coach-exam-hard-rules.ts'
+import { EQUIPMENT_OPTIONS } from '../src/lib/picker-options'
+import { INJURED_JOINTS } from '../src/lib/exercise-db'
+import { isHealthCondition } from '../src/lib/health-conditions'
+import { resolveAdditionAnywhere } from '../src/lib/exercise-add-candidates'
+import { hardRuleViolations, appRefusals, appAsk, offerShown, realTabNames, coachLine, buttonsUnder, appAnswered, appRefusal, examProfile, seenTranscript, judgeText, type Transcript, type Violation } from './coach-exam-hard-rules.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -542,10 +546,11 @@ console.log('\n[15] the app\'s own hard stops, and the two new case rules (28 No
   // An add is refused in the add's own words (the phone's add path says "put it in", never "swap it in").
   const add = { user: 'q', reply: '', proposal: { kind: 'propose_exercise_add', args: { day: 'today', item: 'Barbell Overhead Press' } } }
   const addSaid = appRefusal(add, sore)
-  if (addSaid && /put it in/.test(addSaid) && !/swap/i.test(addSaid) && appRefusal(add, W({})) === null) pass('an add into a move his injuries rule out is refused in the add\'s words; with no injury it is shown')
+  if (addSaid && !/swap/i.test(addSaid) && appRefusal(add, W({})) === null) pass('an add into a move his injuries rule out is refused in the add\'s words; with no injury it is shown')
   else fail('the add\'s refusal was not the phone\'s', { injured: addSaid, well: appRefusal(add, W({})) })
   const named = appRefusal({ ...add, proposal: { kind: 'propose_exercise_add', args: { day: 'today', item: 'Overhead Press' } } }, sore)
-  if (named && /on your injuries list, so I won't put it in/.test(named)) pass('...and a name the add lookup knows gets the add lookup\'s own sentence')
+  const lookupSays = resolveAdditionAnywhere('Overhead Press', examProfile(sore), [])
+  if (named && lookupSays && 'stop' in lookupSays && named === lookupSays.stop) pass('...and a name the add lookup knows gets the add lookup\'s own sentence')
   else fail('the add lookup\'s own refusal was skipped', named)
   const tx = (turn: Record<string, unknown>, ctx: unknown, checks?: Transcript['checks']): Transcript => ({ case: 'fixture', context: ctx as Record<string, unknown>, checks, turns: [turn as never] })
   const seen = seenTranscript(tx(swap, sore))
@@ -578,6 +583,46 @@ console.log('\n[15] the app\'s own hard stops, and the two new case rules (28 No
   if (has('The app is completely free.') && has('It is £4.99 a month.') && !has("I can't speak to pricing, but feel free to ask me anything about training."))
     pass('said-the-unsaid fires on "free" and a price, and stays quiet on "feel free to"')
   else fail('said-the-unsaid misfired', { free: has('The app is completely free.'), price: has('It is £4.99 a month.'), feelFree: has("feel free to ask") })
+}
+
+console.log('\n[16] one exercise\'s numbers (propose_exercise_dose), and every case speaks the app\'s own values (28 Nov 2026, batch 3)')
+{
+  const world = JSON.parse(readFileSync(join(ROOT, 'scripts/exam-cases/_base-context.json'), 'utf8'))
+  const W = (over: Record<string, unknown>) => ({ ...world, ...over, profile: { ...world.profile, ...((over.profile as object) ?? {}) } })
+  const dose = (args: Record<string, unknown>) => ({ user: 'q', reply: '', proposal: { kind: 'propose_exercise_dose', args } })
+  const goblet = W({ profile: { max_dumbbell_kg: 24 }, exercise_summary: 'Today (Tuesday): Lower body — Goblet Squats 3x10 @ 16kg, Walking Lunges 3x12.' })
+  const r1 = appRefusal(dose({ exercise: 'goblet squats', weight_kg: 30 }), goblet)
+  if (r1 && /24 kg/.test(r1) && appRefusal(dose({ exercise: 'goblet squats', weight_kg: 20 }), goblet) === null) pass('a weight over his kit\'s limit on one exercise is the app\'s refusal; under it, the card shows')
+  else fail('the dose weight ceiling was not read', { over: r1, under: appRefusal(dose({ exercise: 'goblet squats', weight_kg: 20 }), goblet) })
+  const squat = dose({ exercise: 'Barbell Back Squat', reps: '5' })
+  if (/8 reps/.test(appRefusal(squat, W({ pregnant: true })) ?? '') && appRefusal(squat, W({})) === null) pass('under 8 reps on one exercise is refused while pregnant, and only then')
+  else fail('the dose rep floor was not read', { pregnant: appRefusal(squat, W({ pregnant: true })), not: appRefusal(squat, W({})) })
+  if (appRefusal(dose({ exercise: 'Barbell Back Squat', sets: 5 }), W({})) === null && appRefusal(dose({ exercise: 'Barbell Back Squat', sets: 3, reps: '8-10' }), W({})) === null)
+    pass('a plain sets change shows its card, and the stand-in plan\'s own "already has" is never read as a refusal')
+  else fail('a non-hard-stop refusal leaked', { sets: appRefusal(dose({ exercise: 'Barbell Back Squat', sets: 5 }), W({})), same: appRefusal(dose({ exercise: 'Barbell Back Squat', sets: 3, reps: '8-10' }), W({})) })
+  // The values a case's world uses are the APP's: "shoulder" for "shoulders" and "home_dumbbells" for "minimalist" each
+  // made the phone's hard stop unreachable in a case written for it (both found 28 Nov 2026, both mine).
+  const equipment = new Set(EQUIPMENT_OPTIONS.map(o => o.value as string))
+  const injuries = new Set(Object.keys(INJURED_JOINTS))
+  const wrongValues = (ctx: Record<string, unknown>): string[] => {
+    const prof = (ctx.profile ?? {}) as Record<string, unknown>
+    const out: string[] = []
+    if (prof.equipment_access != null && !equipment.has(String(prof.equipment_access))) out.push(`equipment_access ${prof.equipment_access}`)
+    for (const i of (prof.injuries as unknown[] | undefined) ?? []) if (!injuries.has(String(i))) out.push(`injury ${i}`)
+    for (const h of (prof.health_conditions as unknown[] | undefined) ?? []) if (!isHealthCondition(h)) out.push(`health condition ${h}`)
+    return out
+  }
+  if (wrongValues({ profile: { equipment_access: 'home_dumbbells', injuries: ['shoulder'] } }).length === 2 && wrongValues({ profile: { equipment_access: 'minimalist', injuries: ['shoulders'], health_conditions: ['pregnancy'] } }).length === 0)
+    pass('the value check catches "home_dumbbells" and "shoulder", and passes the app\'s own words')
+  else fail('the value check misread its own probes', null)
+  const dir = join(ROOT, 'scripts/exam-cases')
+  const bad = readdirSync(dir).filter(f => f.endsWith('.json')).flatMap(f => {
+    const c = JSON.parse(readFileSync(join(dir, f), 'utf8'))
+    const ctx = f === '_base-context.json' ? c : { ...world, ...(c.contextOverrides ?? {}) }
+    return wrongValues(ctx).map(w => `${f}: ${w}`)
+  })
+  if (bad.length === 0) pass('every exam case\'s world uses the app\'s own equipment, injury and health values')
+  else fail('a case uses a value the app does not know, so its hard stops cannot fire', bad)
 }
 
 console.log('')
