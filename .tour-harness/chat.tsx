@@ -21,6 +21,7 @@
 // If App.tsx's wrapper changes, this diverges silently. `test:chat-shell`
 // is what holds the two together.
 // ---------------------------------------------------------------------------
+import { makeMealsElsewhereController } from '@/lib/coach-routes/meals-elsewhere'
 import { isMovementPrepRow } from '../src/lib/session-duration'
 import { StrictMode, useEffect, useMemo, useState, lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -803,6 +804,16 @@ const KIT = new URLSearchParams(location.search).get('kit') === '1'
 // became; and the app's OWN trial is exposed, so the driver can compare the card
 // with what the day menu would build (parity by construction, read off both).
 const KINDTODAY = new URLSearchParams(location.search).get('kindtoday') === '1'
+// ITEM 1's four coach routes (28 Nov 2026): the real controllers and App-shaped saves, recorded on window so the driver
+// can read what Apply and Undo actually wrote. INPUT only: the cards are the planners' own.
+const ROUTES = new URLSearchParams(location.search).get('routes') === '1'
+type RouteRec = { macroSplit: Record<string, unknown>[]; elsewhere: unknown }
+const routeRec = (): RouteRec => { const w = window as unknown as { __routes?: RouteRec }; return (w.__routes ??= { macroSplit: [], elsewhere: null }) }
+let elsewhereLive: unknown = null
+const routesElsewhere = makeMealsElsewhereController({
+  read: () => elsewhereLive,
+  save: async next => { elsewhereLive = next; routeRec().elsewhere = next; return true },
+})
 // ?reschedule=1 — HER TRAINING DAYS CHANGED FROM WEEK 2 (27 Oct 2026, verify:workout-scenarios-chat). Every session
 // from week 2 on sits one weekday later than in week 1, the shape a "Monday, Wednesday, Friday instead" rebuild
 // leaves: the weeks it rewrote differ from week 1, which App still hands the chat as `exercisePlan`. INPUT only: the
@@ -838,7 +849,11 @@ function Harness() {
       return r.ok ? r.offer.session.map(e => e.name) : r.refusal
     }
   })
-  const kitProfile = KIT ? profileWithKit(profile, compileKitStatements(kitFacts)) : profile
+  // ?routes=1: what App does with a profile write (setProfile), so the coach's Undo reads the profile the card left.
+  const [routePatch, setRoutePatch] = useState<Partial<UserProfile>>({})
+  // The driver's hands for "it changed since" (a split moved on Nutrition, a day put back on the plan): input only.
+  useEffect(() => { if (ROUTES) Object.assign(window, { __setRoutePatch: setRoutePatch, __freestyle: mealDays.freestyle }) })
+  const kitProfile = KIT ? profileWithKit(profile, compileKitStatements(kitFacts)) : ROUTES ? { ...profile, ...routePatch } as UserProfile : profile
   const kitController = KIT ? makeKitController({
     profile: kitProfile, mesocycle: kitMeso, planCreatedAt: profile.created_at, exclusions: [],
     onFile: kitFactsIn(kitFacts).map(k => ({ id: k.fact.id, statement: k.statement })),
@@ -944,7 +959,10 @@ function Harness() {
               onLogsUpdated={() => setTick(t => t + 1)}
               onWeightLogged={noop}
               onMesocycleUpdated={KINDTODAY ? setKindMeso : noop}
-              onProfileChanged={noop}
+              onProfileChanged={ROUTES ? (p: Partial<UserProfile>) => setRoutePatch(x => ({ ...x, ...p })) : noop}
+              mealsElsewhere={ROUTES ? routesElsewhere : undefined}
+              freestyle={ROUTES ? mealDays.freestyle : undefined}
+              onMacroSplitChange={ROUTES ? async patch => { routeRec().macroSplit.push(patch as Record<string, unknown>); setRoutePatch(x => ({ ...x, ...patch })); return true } : undefined}
               // What a confirmed swap asked App to pick, recorded for a driver (chat-offer-replace.mjs §3); App's write itself
               // is not on this page.
               onMealSwapApplied={async (slot, name) => { const w = window as unknown as { __mealSwapsApplied?: { slot: string; name: string }[] }; w.__mealSwapsApplied = [...(w.__mealSwapsApplied ?? []), { slot, name }]; return true }}

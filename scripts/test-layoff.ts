@@ -211,6 +211,19 @@ console.log('\n6. Where the break is measured from')
   failNext = true
   const r5 = await getLastWorkingSessionDate('p1', '2026-10-08').then(v => `resolved ${v}`, () => 'threw')
   check('a failed read throws rather than answering "never trained"', r5 === 'threw', r5)
+  // ONE LIFT (28 Nov 2026, the coach's earlier-day effort; the lead's review SHOULD 10): filtered to that lift, and offline
+  // the phone's queue answers, because "done since?" is yes for a set waiting to send.
+  rows = [row({ completed_at: '2026-10-01T10:00:00.000Z', exercise_id: 'squat' }), row({ completed_at: '2026-09-05T10:00:00.000Z', exercise_id: 'bench' })]
+  const r6 = await getLastWorkingSessionDate('p1', '2026-10-08', 'bench')
+  check('one lift: its own latest session, never another lift\'s', r6 === '2026-09-05', r6)
+  store.set('fitplan_setlog_pending_v1', JSON.stringify([
+    { kind: 'upsert', set: { userId: 'p1', exerciseId: 'bench', isWarmup: false, dropIndex: 0, date: '2026-10-06', weightKg: 60, isBodyweight: false, completedAt: '2026-10-06T10:00:00.000Z' } },
+    { kind: 'upsert', set: { userId: 'p1', exerciseId: 'squat', isWarmup: false, dropIndex: 0, date: '2026-10-07', weightKg: 60, isBodyweight: false, completedAt: '2026-10-07T10:00:00.000Z' } },
+  ]))
+  failNext = true
+  const r7 = await getLastWorkingSessionDate('p1', '2026-10-08', 'bench').then(v => v, () => 'threw')
+  store.clear()
+  check('one lift, offline: the queued set of THAT lift answers, never a throw', r7 === '2026-10-06', r7)
 }
 
 // ---------------------------------------------------------------------------

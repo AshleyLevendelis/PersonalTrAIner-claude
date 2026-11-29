@@ -22,7 +22,9 @@
 > 8. A lift's effort told about an EARLIER day (today only now).
 > **BUILDER E, 28 Nov 2026 (branch `claude/builder-e-coach`, contains Builder A's branch):** DONE 5 (both halves), 4, 2, 3 and
 > item 12's coach half (`propose_exercise_dose`), 8 (an earlier day's lift effort) and fix 8 (5). Found and fixed on the way: the coach's word check refused every
-> "make it lighter TODAY"; "Do it anyway" lost the replacement he had named. OPEN: 1 (each waits on A's prop), 6 and 7 (each waits on A's library).
+> "make it lighter TODAY"; "Do it anyway" lost the replacement he had named. ITEM 1 DONE once A passed the props: the four routes
+> (`propose_meals_elsewhere`, `propose_freestyle_day`, `propose_cardio_days`, `propose_macro_split`, each through the screen's own
+> controller or save; the rebuild has no Undo, as on Profile) and the meal-markers block, `verify:chat-routes`. OPEN: 6 and 7 (each waits on A's library).
 > Everything here needs the `chat-gemini` deploy (and `onboarding-chat` for the shared rules) and a coach exam run.
 
 > **UPDATE, Builder B, later 28 Nov 2026:** the lead's review fixed (one hard-stop rule, read at the last day a change

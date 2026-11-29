@@ -64,4 +64,29 @@ await until(body, t => /logged|Logged/.test(t.slice(-400)), 60)
 check('3b. ...and says how last week’s felt', await say(`last week ${lift} felt easy`))
 const c3 = await until(lastCard, v => !!v && /goes by that latest session/.test(v), 60)
 check('3c. the card says the next weight goes by the latest session', /you've done .+ since, so the next weight goes by that latest session/.test(c3 ?? ''), c3)
+
+// 4-5 (28 Nov 2026, the lead's sweep): the newer session read from the STORE, not today's card. A fresh load each, a set
+// added to the fake store as input only; which session is the lift's latest is the app's read.
+const addSetDaysAgo = (n, otherLift) => ev(`(() => {
+  const t = window.__fakeDb.exercise_set_logs.find(x => x.id === 'es-earlier-1'); if (!t) return false
+  const at = new Date(Date.parse(t.completed_at) + ${7 - n} * 86400000).toISOString()
+  window.__fakeDb.exercise_set_logs.push({ ...t, id: 'es-newer-${'${n}'}', session_id: 'ws-newer', completed_at: at, date: at.slice(0, 10),
+    ...(${otherLift ? 'true' : 'false'} ? { exercise_id: 'some-other-lift', exercise_name: 'Some Other Lift' } : {}) })
+  return true })()`)
+
+console.log('\n4. A newer session of ANOTHER lift only: last week is still this lift\'s latest\n')
+await go('&earlier=60&started=40')
+await until(() => ev(`!!document.querySelector('textarea')`), v => v === true, 40)
+check('4a. another lift was done three days ago', await addSetDaysAgo(3, true))
+check('4b. he says how last week’s felt', await say(`last week ${lift} felt easy`))
+const c4 = await until(lastCard, v => !!v && /down as too easy/.test(v), 60)
+check('4c. ...the next weight hears it (another lift is not this one)', !!c4 && /next weight/i.test(c4) && !/goes by that latest session/.test(c4), c4)
+
+console.log('\n5. A newer session of THIS lift in the store: kept as history, said so\n')
+await go('&earlier=60&started=40')
+await until(() => ev(`!!document.querySelector('textarea')`), v => v === true, 40)
+check('5a. the lift was done again three days ago', await addSetDaysAgo(3, false))
+check('5b. he says how last week’s felt', await say(`last week ${lift} felt easy`))
+const c5 = await until(lastCard, v => !!v && /down as too easy/.test(v), 60)
+check('5c. the card says the next weight goes by the latest session', /you've done .+ since, so the next weight goes by that latest session/.test(c5 ?? ''), c5)
 await finish()
