@@ -76,6 +76,9 @@ final class TodayStore {
         e.apply();
     }
 
+    /** Everything the watch kept for him: the plan, the week ahead, his maximum, his choices and ticks. */
+    static void clearAll(Context c) { prefs(c).edit().clear().commit(); }
+
     /** The phone says today's weights session is finished (its payload for today carries "finished"). */
     static boolean finishedToday(String json) {
         try { JSONObject o = new JSONObject(json); return today().equals(o.optString("date")) && o.optBoolean("finished", false); }

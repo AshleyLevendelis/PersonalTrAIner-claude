@@ -41,9 +41,23 @@ final class PhoneLink {
     static final int MAX_SAMPLES_PER_MESSAGE = 900;
     private static final java.util.concurrent.atomic.AtomicBoolean SENDING = new java.util.concurrent.atomic.AtomicBoolean(false);
 
+    /**
+     * SIGNED OUT ON THE PHONE: what waited for him is thrown away (it must never reach whoever signs in next), and
+     * nothing new is kept until the phone sends a plan again (signedIn).
+     */
+    static void clearAll(Context c) {
+        synchronized (LOCK) { prefs(c.getApplicationContext()).edit().clear().putBoolean("signedOut", true).commit(); }
+    }
+
+    /** The phone sent a plan: someone is signed in there again. */
+    static void signedIn(Context c) {
+        synchronized (LOCK) { prefs(c.getApplicationContext()).edit().remove("signedOut").commit(); }
+    }
+
     /** Queues an event ("type" plus its fields) and tries to send everything waiting. */
     static void send(Context c, JSONObject event) {
         Context app = c.getApplicationContext();
+        if (prefs(app).getBoolean("signedOut", false)) return; // nobody to send it to
         try {
             event.put("id", UUID.randomUUID().toString());
             event.put("sentFrom", "watch");

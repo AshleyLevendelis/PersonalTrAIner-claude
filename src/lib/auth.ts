@@ -451,6 +451,8 @@ export async function signOutOfThisPhone(unsent: UnsentWork): Promise<AttachResu
     const { error } = await supabase.auth.signOut({ scope: 'local' })
     if (error) return { ok: false, error: describeAuthError(error.message) }
     clearThisPhone()
+    // The watch keeps nothing of him either (his device check, 29 Nov 2026). Phone app only; never blocks the sign-out.
+    void import('./watch-bridge').then(m => m.clearWatchOnSignOut()).catch(() => {})
     return { ok: true }
   } catch (err) {
     return { ok: false, error: describeAuthError(err instanceof Error ? err.message : String(err)) }

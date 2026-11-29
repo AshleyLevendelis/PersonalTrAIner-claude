@@ -12,6 +12,7 @@ import { execFileSync } from 'child_process'
 import { mkdtempSync, mkdirSync, writeFileSync, copyFileSync, readFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
+import { signedOutJson } from '../src/lib/watch-bridge'
 
 let ran = 0
 let failures = 0
@@ -28,6 +29,7 @@ mkdirSync(src, { recursive: true })
 copyFileSync(`android/wear/src/main/java/${PKG}/LiftFlow.java`, join(src, 'LiftFlow.java'))
 copyFileSync(`android/wear/src/main/java/${PKG}/IntervalFlow.java`, join(src, 'IntervalFlow.java'))
 copyFileSync(`android/wear/src/main/java/${PKG}/ZoneClock.java`, join(src, 'ZoneClock.java'))
+copyFileSync(`android/wear/src/main/java/${PKG}/Protocol.java`, join(src, 'Protocol.java'))
 // The watch's exercise record, fields only (the real TodayStore reads Android's storage, which a JDK does not have).
 writeFileSync(join(src, 'TodayStore.java'), `package uk.co.personaltrainerapp.wear;
 final class TodayStore {
@@ -220,6 +222,10 @@ public final class FlowCheck {
         out("zc.noPause", zn.msIn(2, t0 + 40_000) + "," + zn.msIn(2, t0 + 10 * 60_000));
         zn.reset();
         out("zc.reset", zn.readings() + "," + zn.msIn(2, t0 + 40_000));
+        // SIGNED OUT ON THE PHONE (his device check, 29 Nov 2026): the phone's own note, and what must not wipe.
+        out("so.phone", Protocol.signedOut(${JSON.stringify(signedOutJson(1_700_000_000_000))}));
+        out("so.spaced", Protocol.signedOut("{ \\"signedOut\\": true }"));
+        out("so.others", Protocol.signedOut("{\\"signedOut\\":false}") + "," + Protocol.signedOut("{\\"name\\":\\"Legs\\",\\"date\\":\\"2026-11-29\\"}") + "," + Protocol.signedOut(null));
         // W14: the dimmed screen's line during cardio.
         out("amb", LiftFlow.ambientElapsed(59_999, false) + "/" + LiftFlow.ambientElapsed(12 * 60_000 + 59_000, false) + "/" + LiftFlow.ambientElapsed(65 * 60_000, false) + "/" + LiftFlow.ambientElapsed(3 * 60_000, true));
         // The redesigned screens' words (28 Nov 2026).
@@ -246,7 +252,7 @@ public final class FlowCheck {
 
 let lines: string[] = []
 try {
-  const files = ['LiftFlow.java', 'IntervalFlow.java', 'ZoneClock.java', 'TodayStore.java', 'FlowCheck.java'].map(f => join(src, f))
+  const files = ['LiftFlow.java', 'IntervalFlow.java', 'ZoneClock.java', 'Protocol.java', 'TodayStore.java', 'FlowCheck.java'].map(f => join(src, f))
   execFileSync('javac', ['-encoding', 'UTF-8', '-d', join(dir, 'out'), ...files], { stdio: 'pipe' })
   lines = execFileSync('java', ['-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-cp', join(dir, 'out'), 'uk.co.personaltrainerapp.wear.FlowCheck'], { encoding: 'utf8' }).trim().split(/\r?\n/)
 } catch (e) {
@@ -331,6 +337,11 @@ check('a zone running at the pause stops there, however long he stays paused', i
 check('...and nothing is carried across the pause once he resumes', is('zc.afterResume', '20000'), got['zc.afterResume'])
 check('with no pause: each reading counts to the next, the last to the end, never more than 5 minutes', is('zc.noPause', '40000,310000'), got['zc.noPause'])
 check('a new workout starts from nothing', is('zc.reset', '0,0'), got['zc.reset'])
+
+console.log('\n9d. Signed out on the phone: the watch reads the phone\'s note, and nothing else wipes it')
+check('the phone\'s own "signed out" note is read as one', is('so.phone', 'true'), got['so.phone'])
+check('...spaced out too', is('so.spaced', 'true'))
+check('a plan, a "false", or nothing never wipes the watch', is('so.others', 'false,false,false'), got['so.others'])
 
 console.log('\n9c. Wrist down during cardio: the time moving under the clock (W14)')
 check('whole minutes, an hour as "1 h 05 min", and a pause said', is('amb', '0 min/12 min/1 h 05 min/Paused · 3 min'), got['amb'])

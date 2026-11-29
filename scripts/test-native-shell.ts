@@ -175,6 +175,49 @@ async function main() {
     check(`every Android XML file reads cleanly (${files.length} files)`, files.length > 20 && bad.length === 0, bad)
   }
 
+  console.log('\n5. Signed out on the phone: the watch keeps nothing of him (his device check, 29 Nov 2026)')
+  {
+    const calls: string[] = []
+    ;(globalThis as { __watchBridgeForTest?: unknown }).__watchBridgeForTest = {
+      publishToday: async (json: string) => { calls.push(`publish:${json}`) },
+      drain: async () => { calls.push('drain'); return [{ type: 'hr' }] },
+      onWaiting: async () => () => {},
+      status: async () => ({ connected: true }),
+    }
+    const wb = await import('../src/lib/watch-bridge')
+    await wb.publishToday('{"name":"Legs"}')
+    calls.length = 0
+    const sent = await wb.clearWatchOnSignOut(1234)
+    check('the phone tells the watch, on the road today\'s session takes', sent === true && calls.includes(`publish:${wb.signedOutJson(1234)}`), calls)
+    check('...after throwing away what the watch had sent and the app had not taken (never applied to the next person)', calls[0] === 'drain' && calls.length === 2, calls)
+    calls.length = 0
+    const again = await wb.publishToday('{"name":"Legs"}')
+    check('the same plan sent after it goes through again (signing back in, the watch gets his plan back)', again === true && calls.length === 1, calls)
+    ;(globalThis as { __watchBridgeForTest?: unknown }).__watchBridgeForTest = null
+    check('in a browser (no watch link) it does nothing and says so', (await wb.clearWatchOnSignOut()) === false)
+    delete (globalThis as { __watchBridgeForTest?: unknown }).__watchBridgeForTest
+
+    const auth = strip(read('src/lib/auth.ts'))
+    const signOut = auth.slice(auth.indexOf('export async function signOutOfThisPhone'), auth.indexOf('export async function signOutOfThisPhone') + 900)
+    const cleared = signOut.indexOf('clearThisPhone()'), told = signOut.indexOf('clearWatchOnSignOut()'), refused = signOut.indexOf('if (error) return')
+    check('a sign-out that went through tells the watch, after this phone is cleared; a refused one does not', refused > 0 && cleared > refused && told > cleared, { refused, cleared, told })
+
+    const W = 'android/wear/src/main/java/uk/co/personaltrainerapp/wear/'
+    const listener = strip(read(W + 'TodayListenerService.java'))
+    const wipe = listener.indexOf('Protocol.signedOut(json)'), save = listener.indexOf('TodayStore.save(this, json)')
+    check('the watch reads the note before it would save it as a plan', wipe > 0 && save > wipe)
+    const branch = listener.slice(wipe, save)
+    check('...and then wipes the plan and everything waiting to be sent, ending a running workout first, and saves nothing',
+      /TodayStore\.clearAll\(this\)/.test(branch) && /PhoneLink\.clearAll\(this\)/.test(branch) && /WorkoutService\.end\(this\)/.test(branch) && /continue;/.test(branch), branch)
+    check('a plan from the phone means someone is signed in again', /PhoneLink\.signedIn\(this\);\s*TodayStore\.save\(this, json\)/.test(listener))
+    const store = strip(read(W + 'TodayStore.java'))
+    check('wiping the plan clears everything the watch kept for him, at once', /static void clearAll\(Context c\) \{ prefs\(c\)\.edit\(\)\.clear\(\)\.commit\(\); \}/.test(store))
+    const link = strip(read(W + 'PhoneLink.java'))
+    check('what waited to be sent goes, and nothing new is kept while signed out',
+      /prefs\(c\.getApplicationContext\(\)\)\.edit\(\)\.clear\(\)\.putBoolean\("signedOut", true\)\.commit\(\)/.test(link)
+      && /static void send\(Context c, JSONObject event\) \{\s*Context app = c\.getApplicationContext\(\);\s*if \(prefs\(app\)\.getBoolean\("signedOut", false\)\) return;/.test(link))
+  }
+
   console.log(`\n${ran} checks ran`)
   if (failures > 0) { console.log(`${failures} failure(s)`); process.exit(1) }
   console.log('The phone app\'s Back, bars and voice are wired as his device test asked.')

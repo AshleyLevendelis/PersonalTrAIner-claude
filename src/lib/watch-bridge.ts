@@ -72,6 +72,24 @@ export async function publishToday(json: string | null): Promise<boolean> {
   try { await a.publishToday(json); lastPublished = json; return true } catch { return false }
 }
 
+/** SIGNED OUT on this phone: the note the watch reads (android/wear Protocol.signedOut). */
+export function signedOutJson(now = Date.now()): string {
+  return JSON.stringify({ signedOut: true, at: now })
+}
+
+/**
+ * SIGNED OUT ON THIS PHONE (his device check, 29 Nov 2026: the watch still held his whole week ahead). The watch is
+ * told to wipe what it keeps of him, on the same road as today's session, so it hears it whenever it next connects.
+ * Anything the watch had sent that the app has not taken yet is thrown away, never applied to whoever signs in next.
+ * Phone app only; never throws.
+ */
+export async function clearWatchOnSignOut(now = Date.now()): Promise<boolean> {
+  const a = await watchBridgeAdapter()
+  if (!a) return false
+  try { await a.drain() } catch { /* nothing waiting */ }
+  try { await a.publishToday(signedOutJson(now)); lastPublished = null; return true } catch { return false }
+}
+
 // ---------------------------------------------------------------------------
 // The watch's events.
 // ---------------------------------------------------------------------------

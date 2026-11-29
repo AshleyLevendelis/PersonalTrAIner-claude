@@ -18,4 +18,13 @@ final class Protocol {
     static final String TODAY_PATH = "/pt/today";
     static final String EVENT_PATH = "/pt/event";
     static final String TODAY_KEY = "json";
+
+    /**
+     * SIGNED OUT ON THE PHONE (his device check, 29 Nov 2026: after signing out, the watch still held his whole week
+     * ahead). The phone sends {"signedOut":true,"at":...} on the same road as today's session, so it reaches the watch
+     * whenever it next connects. The phone's copy is watch-bridge.ts signedOutJson; test:watch-flow runs this rule.
+     */
+    static boolean signedOut(String json) {
+        return json != null && json.replace(" ", "").contains("\"signedOut\":true");
+    }
 }
