@@ -15,6 +15,7 @@
 // every order of open, close and Back; the hook below binds one to the real window.
 // ---------------------------------------------------------------------------
 import { useEffect, useRef } from 'react'
+import { tabHash } from './app-route'
 
 /** The part of window.history this needs. */
 export interface BackHistory {
@@ -119,4 +120,39 @@ export function useBackCloses(open: boolean, close: () => void): void {
     if (!open) return
     return theStack().open(() => closeRef.current())
   }, [open])
+}
+
+// ---------------------------------------------------------------------------
+// THE PHONE APP'S BACK BUTTON (his device test, 29 Nov 2026, B4, and the lead's review S1-S2). Android's convention:
+// Back closes the top layer, otherwise goes to Home, otherwise leaves the app. The native shell asks this page
+// (window.__ptBack, android/.../MainActivity.java) and leaves the app only on "exit". It never walks the tab history:
+// on Home after launch (where the app's first hash already sits on a step) Back leaves, and a step spent by a sheet
+// closed with its own button never eats a press.
+// ---------------------------------------------------------------------------
+
+/** What the phone's Back did: closed something or went Home ("handled"), or there was nothing left ("exit"). */
+export type PhoneBack = 'handled' | 'exit'
+
+/** The decision, over the parts it touches, so the gate can drive it. */
+function phoneBackOn(
+  s: Pick<BackStack, 'depth'> | null,
+  history: Pick<BackHistory, 'back'>,
+  location: { hash: string; replace(url: string): void },
+): PhoneBack {
+  // A layer open: take its step back, and popstate closes it (onBack), exactly as a browser Back does.
+  if (s && s.depth > 0) { history.back(); return 'handled' }
+  // Any other screen: Home, in place of where he is (no new step to walk back through).
+  const home = tabHash('dashboard')
+  if (location.hash !== home) { location.replace(home); return 'handled' }
+  return 'exit'
+}
+
+/** The phone's Back, on this page. */
+function phoneBack(): PhoneBack {
+  return phoneBackOn(stack, window.history, window.location)
+}
+
+/** Phone app only (main.tsx): the native shell's Back asks window.__ptBack. */
+export function installPhoneBack(): void {
+  (window as unknown as { __ptBack?: () => PhoneBack }).__ptBack = phoneBack
 }

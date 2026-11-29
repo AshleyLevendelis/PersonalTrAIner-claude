@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Swatch } from '@/components/exercise/ExerciseBar'
-import { heartRange, heartSeries, heartZones, mostlyZone, pacePerKm, rowSpans, ZONES, type HeartReading, type HeartZones } from '@/lib/heart-series'
+import { heartRange, heartSeries, heartZones, mostlyZone, pacePerKm, rowSpans, ZONES, type HeartReading, type HeartZones, type PauseWindow } from '@/lib/heart-series'
 
 // ---------------------------------------------------------------------------
 // A WORKOUT'S FIGURES, DRAWN (his words 26 Nov 2026 on the first watch card: "too simple, doesn't add any real value
@@ -143,11 +143,13 @@ export interface WorkoutFiguresProps {
   end: Date
   /** His estimated maximum heart rate, or null when the zones must not be drawn (no age, or a condition ticked). */
   estimatedMax: number | null
+  /** When it was paused (a watch workout): left out of the zones, never held across. None: as before. */
+  pauses?: readonly PauseWindow[]
 }
 
 /** The zones this workout would draw, for a caller that words them (the plan-versus-done line). */
-export function zonesFor(p: Pick<WorkoutFiguresProps, 'samples' | 'start' | 'end' | 'estimatedMax'>): HeartZones | null {
-  return heartZones(p.samples, p.start, p.end, p.estimatedMax)
+export function zonesFor(p: Pick<WorkoutFiguresProps, 'samples' | 'start' | 'end' | 'estimatedMax' | 'pauses'>): HeartZones | null {
+  return heartZones(p.samples, p.start, p.end, p.estimatedMax, p.pauses)
 }
 
 export function WorkoutFigures(p: WorkoutFiguresProps) {

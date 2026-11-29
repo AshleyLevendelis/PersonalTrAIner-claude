@@ -8,7 +8,8 @@
 // half: the recorder is on Exercise's own Start and no longer on Tools; he picks a kind and presses Start; the clock
 // runs and survives a reload; End reads the phone for the window; a walk shows steps and distance and an Assault Bike
 // shows neither, though the phone holds steps for that time; one effort tap logs it under the name he picked and the
-// summary stays; "Something else" takes his own name; Cancel asks first. It cannot prove a real watch on a real phone.
+// summary stays; "Something else" takes his own name; Cancel asks first; after 2 hours with no movement it asks "Still
+// going?" and nothing ends on its own (G). It cannot prove a real watch on a real phone.
 //
 // Every check runs every time with a null-safe subject. PORT 9981.
 import { startDriver } from './driver-kit.mjs'
@@ -278,5 +279,71 @@ check('F1. End: the watch\'s 2,138 steps and the ROUTE\'s 1.75 km (never the wat
   [await figure('steps'), await figure('distance'), await ev(`document.querySelector('[data-record-steps-watch]')?.textContent ?? null`)])
 await ev(`document.querySelector('[data-record-card]').scrollIntoView({ block: 'start' })`)
 await shoot('record-activity-8-route-end')
+
+console.log('\n  G. "STILL GOING?" AFTER 2 HOURS WITH NO MOVEMENT (his ruling 29 Nov 2026, "Ask after 2 hours", W8)')
+const mv = () => ev(`localStorage.getItem('fitplan_recording_movement')`).then(x => JSON.parse(x ?? 'null'))
+const recNow = () => ev(`localStorage.getItem('fitplan_activity_recording')`).then(x => JSON.parse(x ?? 'null'))
+const still = () => ev(`!!document.querySelector('[data-record-still-going]')`)
+await openExercise('&clear-storage=1&health=android&g=0')
+await openChooser()
+await pick('Walk')
+await clickAt(`document.querySelector('[data-testid="own-cardio-start"]')`)
+await until(card, v => v === 'recording', 30)
+await wait(500)
+await ev(`window.__watchCardio(1000, 800)`); await wait(500)
+const m0 = await mv()
+await ev(`window.__watchCardio(1240, 990)`); await wait(500)
+const m1 = await mv()
+check('G1. the first count seen is not movement; a rise is, kept on the phone with the recording', m0?.steps === 1000 && m0?.movedAt == null && m1?.steps === 1240 && typeof m1?.movedAt === 'number' && Math.abs(Date.now() - m1.movedAt) < 60_000, { m0, m1 })
+check('G2. a walk just started is not asked', (await still()) === false)
+// Three hours ago he started; his steps last went up two and a half hours ago.
+const H = 3600_000
+const t = Date.now()
+const startedAt = new Date(t - 3 * H).toISOString()
+const movedAt = t - 2.5 * H
+const setIdle = (extra = {}) => ev(`(() => {
+  localStorage.setItem('fitplan_activity_recording', JSON.stringify({ activity: 'Walk', startedAt: ${JSON.stringify(startedAt)} }))
+  localStorage.setItem('fitplan_recording_movement', JSON.stringify(Object.assign({ startedAt: ${JSON.stringify(startedAt)}, steps: 1240, movedAt: ${movedAt}, keptGoingAt: null }, ${JSON.stringify(extra)})))
+  return true })()`)
+await setIdle()
+await openExercise('&health=android&g=1')
+await until(card, v => v === 'recording', 30)
+await wait(800)
+const hm = await ev(`new Date(${movedAt}).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })`)
+const why = await ev(`document.querySelector('[data-record-still-going-why]')?.textContent ?? null`)
+check('G3. two and a half hours with no movement: "Still going?" with End and Keep going', (await still()) === true && /Still going\?/.test((await cardText()) ?? '') && (await ev(`!!document.querySelector('[data-record-still-end]') && !!document.querySelector('[data-record-still-keep]')`)) === true, await cardText())
+check('G4. ...saying when he last moved, and that End stops it there', why === `No movement since ${hm}. End stops it there.`, { why, hm })
+check('G5. nothing ended on its own', (await card()) === 'recording' && (await recNow())?.endedAt === undefined)
+await ev(`document.querySelector('[data-record-still-going]').scrollIntoView({ block: 'center' })`)
+await shoot('record-activity-9-still-going')
+await clickAt(`document.querySelector('[data-record-still-keep]')`)
+await wait(600)
+const m2 = await mv()
+check('G6. Keep going: the question goes, the walk is still recording, and the 2 hours start again from the tap', (await still()) === false && (await card()) === 'recording' && typeof m2?.keptGoingAt === 'number' && Math.abs(Date.now() - m2.keptGoingAt) < 60_000, m2)
+await setIdle()
+await openExercise('&health=android&g=2')
+await until(card, v => v === 'recording', 30)
+await wait(800)
+await clickAt(`document.querySelector('[data-record-still-end]')`)
+await until(card, v => v === 'ended', 20)
+const ended = await recNow()
+check('G7. End: the walk ends at the last movement (2.5 hours ago), never with the idle hours in it', ended?.endedAt === new Date(movedAt).toISOString(), ended)
+// A bike has no step count: the 2 hours run from the start.
+const bikeAt = new Date(t - 2.1 * H).toISOString()
+await ev(`(() => { localStorage.setItem('fitplan_activity_recording', JSON.stringify({ activity: 'Assault bike', startedAt: ${JSON.stringify(bikeAt)} })); localStorage.removeItem('fitplan_recording_movement'); return true })()`)
+await openExercise('&health=android&g=3')
+await until(card, v => v === 'recording', 30)
+await wait(800)
+check('G8. an Assault bike recording for over 2 hours is asked too, with no step count to go by', (await still()) === true && (await ev(`document.querySelector('[data-record-still-going-why]')?.textContent ?? null`)) === 'It’s been recording for over 2 hours.', await cardText())
+await clickAt(`document.querySelector('[data-record-still-end]')`)
+await until(card, v => v === 'ended', 20)
+const bikeEnd = Date.parse((await recNow())?.endedAt ?? '')
+check('G9. ...and End ends it now, so a ride is never cut short', Math.abs(Date.now() - bikeEnd) < 60_000, (await recNow()))
+const fresh = new Date(t - 1.5 * H).toISOString()
+await ev(`(() => { localStorage.setItem('fitplan_activity_recording', JSON.stringify({ activity: 'Assault bike', startedAt: ${JSON.stringify(fresh)} })); localStorage.removeItem('fitplan_recording_movement'); return true })()`)
+await openExercise('&health=android&g=4')
+await until(card, v => v === 'recording', 30)
+await wait(800)
+check('G10. an hour and a half in, nothing is asked', (await still()) === false && (await ev(`!!document.querySelector('[data-record-end]')`)) === true)
 
 await finish('verify:record-activity passed: cardio starts from Exercise, End reads the phone, steps only on foot, one tap logs it.')

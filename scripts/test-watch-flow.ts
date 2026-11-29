@@ -27,6 +27,7 @@ const src = join(dir, 'src', PKG)
 mkdirSync(src, { recursive: true })
 copyFileSync(`android/wear/src/main/java/${PKG}/LiftFlow.java`, join(src, 'LiftFlow.java'))
 copyFileSync(`android/wear/src/main/java/${PKG}/IntervalFlow.java`, join(src, 'IntervalFlow.java'))
+copyFileSync(`android/wear/src/main/java/${PKG}/ZoneClock.java`, join(src, 'ZoneClock.java'))
 // The watch's exercise record, fields only (the real TodayStore reads Android's storage, which a JDK does not have).
 writeFileSync(join(src, 'TodayStore.java'), `package uk.co.personaltrainerapp.wear;
 final class TodayStore {
@@ -164,6 +165,63 @@ public final class FlowCheck {
         out("iv.buzzSteady", bz3.toString().trim());
         out("duration.65s", LiftFlow.duration(65_000));
         out("duration.1h", LiftFlow.duration(3_723_000));
+        // B11 (his device test, 29 Nov 2026): a walk at 100 bpm (zone 1), paused 34s-74s with readings of 160 (zone 3)
+        // still arriving, one of them delivered late after Resume, then 75s-114s at 100 again, ended at 114s.
+        ZoneClock zc = new ZoneClock();
+        long t0 = 1_700_000_000_000L;
+        for (int i = 0; i <= 34; i++) zc.reading(100, 1, t0 + i * 1000L);
+        zc.pause(t0 + 34_500);
+        int counted = 0;
+        for (int i = 35; i < 74; i++) if (zc.reading(160, 3, t0 + i * 1000L)) counted++;
+        zc.resume(t0 + 74_000);
+        if (zc.reading(160, 3, t0 + 60_000)) counted++; // a paused reading delivered after Resume
+        for (int i = 75; i <= 114; i++) zc.reading(100, 1, t0 + i * 1000L);
+        long end = t0 + 114_000;
+        out("zc.z1", zc.msIn(1, end));
+        out("zc.z3", zc.msIn(3, end));
+        out("zc.pausedCounted", counted);
+        out("zc.avgMax", zc.averageBpm() + "," + zc.maxBpm() + "," + zc.readings());
+        out("zc.mostly", zc.mostly(end));
+        // THE LEAD'S REVIEW: readings taken BEFORE the Pause tap arrive AFTER it (5 s batches with the screen off).
+        // 0-30s delivered at zone 1; Pause at 34.5s; then the batch 31-34s arrives (33 and 34 in zone 2); readings inside
+        // the pause; Resume at 74s; 75-114s at zone 1.
+        ZoneClock zl = new ZoneClock();
+        for (int i = 0; i <= 30; i++) zl.reading(100, 1, t0 + i * 1000L);
+        zl.pause(t0 + 34_500);
+        for (int i = 31; i <= 34; i++) zl.reading(i >= 33 ? 125 : 100, i >= 33 ? 2 : 1, t0 + i * 1000L);
+        out("zl.whilePaused", zl.msIn(1, t0 + 60_000) + "," + zl.msIn(2, t0 + 60_000));
+        for (int i = 35; i < 74; i++) zl.reading(160, 3, t0 + i * 1000L);
+        zl.resume(t0 + 74_000);
+        zl.reading(100, 1, t0 + 34_200); // a straggler from just before the tap, after Resume: older than the resume
+        for (int i = 75; i <= 114; i++) zl.reading(100, 1, t0 + i * 1000L);
+        out("zl.end", zl.msIn(1, t0 + 114_000) + "," + zl.msIn(2, t0 + 114_000) + "," + zl.msIn(3, t0 + 114_000) + "," + zl.readings());
+        // Ended while still paused, with the late batch in: counted up to the tap, never to End.
+        ZoneClock ze = new ZoneClock();
+        for (int i = 0; i <= 30; i++) ze.reading(100, 1, t0 + i * 1000L);
+        ze.pause(t0 + 34_500);
+        for (int i = 31; i <= 34; i++) ze.reading(100, 1, t0 + i * 1000L);
+        out("ze.endPaused", ze.msIn(1, t0 + 200_000) + "," + ze.pauses(t0 + 200_000).size() + "," + ze.pauses(t0 + 200_000).get(0)[1]);
+        // A batch arriving out of order never moves the clock back.
+        ZoneClock zo = new ZoneClock();
+        zo.reading(100, 1, t0); zo.reading(100, 1, t0 + 10_000);
+        out("zo.older", zo.reading(170, 4, t0 + 5_000) + "," + zo.msIn(4, t0 + 20_000) + "," + zo.maxBpm());
+        // Paused and left: the zone running stops at the pause, however long the pause.
+        ZoneClock zp = new ZoneClock();
+        zp.reading(100, 2, t0);
+        zp.pause(t0 + 20_000);
+        zp.pause(t0 + 40_000); // a second Pause tap changes nothing: the pause still began at 20s
+        out("zc.latePaused", zp.reading(150, 4, t0 + 30_000));
+        out("zc.heldWhilePaused", zp.msIn(2, t0 + 200_000) + "," + zp.paused());
+        zp.resume(t0 + 200_000);
+        out("zc.afterResume", zp.msIn(2, t0 + 260_000));
+        // Without a pause the old counting stands: every reading up to the next, the last up to the end, capped.
+        ZoneClock zn = new ZoneClock();
+        zn.reading(120, 2, t0); zn.reading(120, 2, t0 + 10_000);
+        out("zc.noPause", zn.msIn(2, t0 + 40_000) + "," + zn.msIn(2, t0 + 10 * 60_000));
+        zn.reset();
+        out("zc.reset", zn.readings() + "," + zn.msIn(2, t0 + 40_000));
+        // W14: the dimmed screen's line during cardio.
+        out("amb", LiftFlow.ambientElapsed(59_999, false) + "/" + LiftFlow.ambientElapsed(12 * 60_000 + 59_000, false) + "/" + LiftFlow.ambientElapsed(65 * 60_000, false) + "/" + LiftFlow.ambientElapsed(3 * 60_000, true));
         // The redesigned screens' words (28 Nov 2026).
         TodayStore.Exercise squat = ex("s", "Barbell Squats", 3, "9", "47.5 kg", 105);
         TodayStore.Exercise plank = ex("p", "Plank", 1, "30s", "BW", 60);
@@ -187,7 +245,7 @@ public final class FlowCheck {
 
 let lines: string[] = []
 try {
-  const files = ['LiftFlow.java', 'IntervalFlow.java', 'TodayStore.java', 'FlowCheck.java'].map(f => join(src, f))
+  const files = ['LiftFlow.java', 'IntervalFlow.java', 'ZoneClock.java', 'TodayStore.java', 'FlowCheck.java'].map(f => join(src, f))
   execFileSync('javac', ['-encoding', 'UTF-8', '-d', join(dir, 'out'), ...files], { stdio: 'pipe' })
   lines = execFileSync('java', ['-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-cp', join(dir, 'out'), 'uk.co.personaltrainerapp.wear.FlowCheck'], { encoding: 'utf8' }).trim().split(/\r?\n/)
 } catch (e) {
@@ -256,6 +314,25 @@ check('the buzzes: rest at each round\'s end, 3-2-1 before work after a rest of 
 check('...no countdown after a rest under 10s', is('iv.buzzShortRest', '30r 35w 65e'), got['iv.buzzShortRest'])
 check('...and a steady session buzzes once, at its end', is('iv.buzzSteady', '1200e'))
 check('times read as the app prints them (1:05, 1:02:03)', is('duration.65s', '1:05') && is('duration.1h', '1:02:03'))
+
+console.log('\n9b. Zone time and the average stop while paused (his device test, 29 Nov 2026, B11)')
+check('zone 1 counts the 34.5s before the pause and the 39s after it, never the 40s paused (73.5s, not about 2 min)', is('zc.z1', '73500'), got['zc.z1'])
+check('readings taken while paused add no zone time', is('zc.z3', '0'), got['zc.z3'])
+check('...none of them counts, the one delivered late after Resume included', is('zc.pausedCounted', '0'), got['zc.pausedCounted'])
+check('the average and the highest leave the paused readings out (100 average, 100 highest, 75 readings)', is('zc.avgMax', '100,100,75'), got['zc.avgMax'])
+check('...so the workout is mostly zone 1', is('zc.mostly', '1'))
+check('a batch taken before Pause but delivered after it counts, up to the tap and no further (zone 1 to 33s, zone 2 33-34.5s)', is('zl.whilePaused', '33000,1500'), got['zl.whilePaused'])
+check('...and after Resume nothing of the pause comes back, a straggler from before it included (72s, 1.5s, 0s, 75 readings)', is('zl.end', '72000,1500,0,75'), got['zl.end'])
+check('ended while paused: counted to the tap, never to End; the pause is sent as one window ending at End', is('ze.endPaused', `34500,1,${1_700_000_000_000 + 200_000}`), got['ze.endPaused'])
+check('a reading older than the latest counted is dropped (no zone, not the highest)', is('zo.older', 'false,0,100'), got['zo.older'])
+check('a second Pause leaves the pause where it began, so a reading from inside it never counts', is('zc.latePaused', 'false'))
+check('a zone running at the pause stops there, however long he stays paused', is('zc.heldWhilePaused', '20000,true'), got['zc.heldWhilePaused'])
+check('...and nothing is carried across the pause once he resumes', is('zc.afterResume', '20000'), got['zc.afterResume'])
+check('with no pause: each reading counts to the next, the last to the end, never more than 5 minutes', is('zc.noPause', '40000,310000'), got['zc.noPause'])
+check('a new workout starts from nothing', is('zc.reset', '0,0'), got['zc.reset'])
+
+console.log('\n9c. Wrist down during cardio: the time moving under the clock (W14)')
+check('whole minutes, an hour as "1 h 05 min", and a pause said', is('amb', '0 min/12 min/1 h 05 min/Paused · 3 min'), got['amb'])
 
 console.log('\n10. The redesigned screens\' words (28 Nov 2026)')
 check('a name is two lines, split before "&" or at the last space', is('ui.title', 'Lower Body|& Core/Barbell|Squats/|Plank'), got['ui.title'])

@@ -26,6 +26,7 @@ import androidx.activity.ComponentActivity;
 import androidx.annotation.NonNull;
 import androidx.wear.ambient.AmbientLifecycleObserver;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.lang.ref.WeakReference;
@@ -168,7 +169,7 @@ public class MainActivity extends ComponentActivity {
 
     private void toast(String words) { android.widget.Toast.makeText(this, words, android.widget.Toast.LENGTH_LONG).show(); }
 
-    // ---------------------------------------------------------------- AMBIENT: the time, and when the rest ends
+    // ---------------------------------------------------------------- AMBIENT: the time, when the rest ends, and cardio's time moving
 
     private boolean ambientOn, inAmbient;
 
@@ -201,7 +202,10 @@ public class MainActivity extends ComponentActivity {
         ambientClock.text(hm.format(new Date()));
         long left = WorkoutService.LIVE.restEndsAt - SystemClock.elapsedRealtime();
         // Ambient redraws once a minute, so it says when the rest ends rather than a count that would stand still.
-        ambientRest.text(resting() && left > 0 ? "Rest ends " + new SimpleDateFormat("HH:mm:ss", Locale.UK).format(new Date(System.currentTimeMillis() + left)) : "");
+        if (resting() && left > 0) ambientRest.text("Rest ends " + new SimpleDateFormat("HH:mm:ss", Locale.UK).format(new Date(System.currentTimeMillis() + left)));
+        // Cardio: the time moving under the clock (W14), in whole minutes because ambient redraws once a minute.
+        else if ("cardio".equals(WorkoutService.LIVE.kind) && WorkoutService.LIVE.running) ambientRest.text(LiftFlow.ambientElapsed(WorkoutService.activeMs(), WorkoutService.paused()));
+        else ambientRest.text("");
     }
 
     // ---------------------------------------------------------------- HOME
@@ -861,7 +865,7 @@ public class MainActivity extends ComponentActivity {
         int zone = WorkoutService.mostlyZone();
         int minutes = WorkoutService.zoneMinutes(zone);
         space(4);
-        String heart = l.readings > 0 ? "avg " + Math.round(l.sumBpm / (double) l.readings) + " bpm" : "";
+        String heart = l.zones.readings() > 0 ? "avg " + l.zones.averageBpm() + " bpm" : "";
         line(36).add(LiftFlow.joined(heart, zone > 0 && minutes > 0 ? "Zone " + zone + " for " + minutes + " min" : ""), TERTIARY, 30, semibold()).max(400);
         // An accidental start must be droppable: quiet, above the one main button.
         Line discard = new Line(this, unit, 64).add("Discard", MUTED, 24, semibold());
@@ -895,8 +899,12 @@ public class MainActivity extends ComponentActivity {
             e.put("type", "cardio-end");
             e.put("activity", l.activity);
             e.put("startedAt", l.startedAt);
-            // When End was held, not when Save was (27 Nov 2026), less any pauses, so the phone logs the time moving.
-            e.put("endedAt", (l.endedAt > 0 ? l.endedAt : System.currentTimeMillis()) - l.pausedMs);
+            // When End was held, not when Save was (27 Nov 2026). Since 29 Nov (the lead's review, S4) the REAL End, with
+            // the time moving beside it and the pauses below, so the phone reads its figures over the whole window and
+            // logs the time moving; a phone older than this reads the End as the workout's end, as before.
+            long end = l.endedAt > 0 ? l.endedAt : System.currentTimeMillis();
+            e.put("endedAt", end);
+            e.put("movingMs", Math.max(0, end - l.startedAt - l.pausedMs));
             e.put("effort", effort);
             if (zone > 0) e.put("zone", zone);
             if (l.steps >= 0) e.put("steps", l.steps);
@@ -904,7 +912,12 @@ public class MainActivity extends ComponentActivity {
             long routeM = WorkoutService.realRouteMetres(l, System.currentTimeMillis());
             if (routeM > 0) e.put("routeM", routeM); // the length of its own real GPS route
             if (l.kcal > 0) e.put("kcal", Math.round(l.kcal));
-            if (l.readings > 0) { e.put("avgBpm", Math.round(l.sumBpm / (double) l.readings)); e.put("maxBpm", l.maxBpm); }
+            if (l.zones.readings() > 0) { e.put("avgBpm", l.zones.averageBpm()); e.put("maxBpm", l.zones.maxBpm()); }
+            // THE PAUSES, [start, end] wall-clock ms (B11, the lead's review): so the phone's zone chart can leave them
+            // out as the watch does, never holding a reading across one.
+            JSONArray pauses = new JSONArray();
+            for (long[] p : l.zones.pauses(l.endedAt > 0 ? l.endedAt : System.currentTimeMillis())) pauses.put(new JSONArray().put(p[0]).put(p[1]));
+            if (pauses.length() > 0) e.put("pauses", pauses);
             PhoneLink.send(this, e);
         } catch (Exception ignored) { /* our own object */ }
         showSent("Saved", "It's logged on your phone.");

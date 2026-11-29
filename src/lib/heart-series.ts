@@ -82,6 +82,9 @@ export const ZONES = [
 /** A reading stands for the time until the next one, but never for more than this: a gap is not effort. */
 const LONGEST_HOLD_MS = 5 * 60 * 1000
 
+/** A stretch the workout was paused, wall-clock ms (the watch sends them with its End). */
+export interface PauseWindow { start: number; end: number }
+
 /** Which zone (1 to 5) a heart rate sits in, against a maximum. */
 export function zoneOf(bpm: number, max: number): 1 | 2 | 3 | 4 | 5 {
   const share = bpm / max
@@ -107,15 +110,24 @@ export interface HeartZones {
  * readings covering under half the session (a watch that dropped out for most of it shows nothing rather than a
  * confident chart built from ten minutes).
  */
-export function heartZones(samples: readonly HeartReading[], start: Date, end: Date, estimatedMax: number | null): HeartZones | null {
+export function heartZones(
+  samples: readonly HeartReading[], start: Date, end: Date, estimatedMax: number | null,
+  pauses: readonly PauseWindow[] = [],
+): HeartZones | null {
   if (estimatedMax == null) return null
-  const rows = inWindow(samples, start, end)
-  const span = end.getTime() - start.getTime()
+  const s0 = start.getTime(), e0 = end.getTime()
+  // PAUSED TIME IS NOT PART OF IT (the watch's Pause, B11, the lead's review): a reading inside a pause is left out,
+  // no reading is held across one, and the pause leaves the span. Without pauses this is exactly as it was.
+  const cuts = pauses.filter(p => p.end > p.start && p.end > s0 && p.start < e0)
+  const paused = (t: number) => cuts.some(p => t >= p.start && t < p.end)
+  const rows = inWindow(samples, start, end).filter(r => !paused(r.ms))
+  const span = e0 - s0 - cuts.reduce((sum, p) => sum + Math.min(p.end, e0) - Math.max(p.start, s0), 0)
   if (rows.length < 3 || !(span > 0)) return null
   const maxUsed = Math.max(estimatedMax, ...rows.map(r => r.bpm))
   const ms = [0, 0, 0, 0, 0]
   rows.forEach((r, i) => {
-    const until = i + 1 < rows.length ? rows[i + 1].ms : end.getTime()
+    let until = i + 1 < rows.length ? rows[i + 1].ms : e0
+    for (const p of cuts) if (p.start >= r.ms && p.start < until) until = p.start
     ms[zoneOf(r.bpm, maxUsed) - 1] += Math.min(Math.max(0, until - r.ms), LONGEST_HOLD_MS)
   })
   if (ms.reduce((a, b) => a + b, 0) < span * 0.5) return null
