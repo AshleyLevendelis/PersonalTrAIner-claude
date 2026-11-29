@@ -27,6 +27,7 @@
  *      prescription is the "+17.5kg" and `suggested_load` reads "Bodyweight".
  */
 import { isMovementPrepRow } from './session-duration'
+import { weekMainLift } from './exercise-week'
 import type { Exercise, ExerciseSetLog, WorkoutDay } from './types'
 import { filterLoggableSets, isDropRow } from './session-derive'
 import { sessionSetCount } from './session-count'
@@ -796,7 +797,9 @@ export function nextSessionAfter(input: {
     // not run there, so it is not the next session.
     const day = resolved.movedTo ? null : resolved.day
     if (!day || day.exercises.length === 0) continue
-    const lead = day.exercises.find(e => e.tier === 'tier_1_primary')?.name ?? day.exercises[0]?.name ?? null
+    // NAMED BY ITS LIFTS, NEVER A WARM-UP DRILL (his device test, 29 Nov 2026, B2: "Tomorrow's Push & Press leads with
+    // Arm Circles"). The week row's own reading: the lift the day protects, else its first real exercise.
+    const lead = weekMainLift(day)?.name ?? null
     return { dayName: dayNameOf(on), focus: day.focus, lead, isTomorrow: ahead === 1 }
   }
   return null

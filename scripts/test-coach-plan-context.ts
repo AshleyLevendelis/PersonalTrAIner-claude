@@ -630,5 +630,21 @@ console.log('\n7. The coach and the drop marker')
     /42P10/.test(writer) && /resp\.status === 400/.test(writer), writer.match(/42P10[^;]{0,100}/)?.[0])
 }
 
+// HIS DEVICE TEST B2 (29 Nov 2026): "Tomorrow's Push & Press leads with Arm Circles". The next session is named by its
+// lift, never a warm-up drill, through the week row's own reading (weekMainLift).
+console.log('\n9. THE NEXT SESSION IS NAMED BY ITS LIFT, NEVER A WARM-UP DRILL')
+{
+  const { nextSessionAfter } = await import('../src/lib/chat-plan-context')
+  type Day = import('../src/lib/types').WorkoutDay
+  const ex = (name: string, tier?: string) => ({ name, sets: 3, reps: '5', rest: '2 min', ...(tier ? { tier } : {}) }) as unknown as Exercise
+  const PLAN = [
+    { day: 'Monday', focus: 'Push & Press', exercises: [ex('Arm Circles', 'tier_0_primer'), ex('Barbell Bench Press'), ex('Shoulder Press Machine')] },
+  ] as unknown as Day[]
+  const next = nextSessionAfter({ date: '2026-11-29', plan: PLAN, moves: [] })
+  check('9a. a day that opens with a warm-up drill is led by its first real lift', next?.lead === 'Barbell Bench Press', next)
+  const MAIN = [{ day: 'Monday', focus: 'Push & Press', exercises: [ex('Arm Circles', 'tier_0_primer'), ex('Dumbbell Flyes'), ex('Barbell Bench Press', 'tier_1_primary')] }] as unknown as Day[]
+  check('9b. ...and by the lift the day protects when it has one', nextSessionAfter({ date: '2026-11-29', plan: MAIN, moves: [] })?.lead === 'Barbell Bench Press', nextSessionAfter({ date: '2026-11-29', plan: MAIN, moves: [] }))
+}
+
 if (failures > 0) { console.error(`\n${failures} check(s) failed`); process.exit(1) }
 console.log('\nAll coach plan-context checks passed.\n')
