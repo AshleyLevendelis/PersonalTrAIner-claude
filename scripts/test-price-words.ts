@@ -20,10 +20,10 @@ function check(name: string, ok: boolean, detail = '') {
 }
 
 console.log('\n1. What counts as a price question')
-for (const q of ['what does this app cost?', 'Is the app free?', 'is it free?', 'how much is a subscription', 'do I have to pay for this?', 'Is there a premium version?', 'how much does this app cost per month']) {
+for (const q of ['how much is the app?', 'Is there a paid plan?', 'what does this app cost?', 'Is the app free?', 'is it free?', 'how much is a subscription', 'do I have to pay for this?', 'Is there a premium version?', 'how much does this app cost per month']) {
   check(`price question: "${q}"`, asksAboutPrice(q))
 }
-for (const q of ['is this gluten-free?', 'how much protein should I eat?', 'how much does a gym membership cost?', 'is it worth paying for a gym membership?', 'what does creatine cost?', 'feel free to swap it', 'I have free weights at home', 'how much weight should I add?', '', 'swap my squats']) {
+for (const q of ['How much do you think I should walk each week?', 'how much does it matter if I miss one?', 'is it worth paying for a physio?', 'should I pay attention to it?', 'how much is a set of dumbbells?', 'how much does it cost to see a physio?', 'is this gluten-free?', 'how much protein should I eat?', 'how much does a gym membership cost?', 'is it worth paying for a gym membership?', 'what does creatine cost?', 'feel free to swap it', 'I have free weights at home', 'how much weight should I add?', '', 'swap my squats']) {
   check(`not a price question: "${q}"`, !asksAboutPrice(q))
 }
 
@@ -61,10 +61,19 @@ check('a store mentioned for food is untouched', noPriceTalk('Any big store sell
 check('on a price question, "feel free" and "free weights" stay', noPriceTalk("Feel free, it is your plan. Free weights work too.", 'is it free?') === "Feel free, it is your plan. Free weights work too.")
 check('no message, nothing touched', noPriceTalk(seen, null) === seen)
 
+console.log('\n4b. A sentence about a professional or about safety is never dropped')
+const withGp = "I can't give you details on pricing here. Any subscription is through the store. If the knee still hurts, see your GP: a physio referral is free."
+const gpOut = noPriceTalk(withGp, 'is this app free?')
+check('the GP sentence stays word for word, though it says "free"', gpOut.endsWith('If the knee still hurts, see your GP: a physio referral is free.'), gpOut)
+check('...while the subscription sentence goes', !/subscri/i.test(gpOut), gpOut)
+
 console.log('\n5. It runs at the door every reply leaves through')
 const door = textLikeACoach(seen, { userMessage: 'what does this app cost?' })
 check('the door takes out "subscription"', !/subscri/i.test(door), door)
 check('the door puts the line in', door.includes(PRICE_LINE), door)
+check('the door leaves coaching alone when "how much" is about training', textLikeACoach('Aim for 150 minutes per week. Spread it over five days.', { userMessage: 'How much do you think I should walk each week?' }) === 'Aim for 150 minutes per week. Spread it over five days.')
+const safety = 'That sharp pain needs a physio before you train on it. The app is free, but get it looked at first.'
+check('the door does not run the price step on safety wording at all', textLikeACoach(safety, { userMessage: 'my knee has a sharp pain, and is this app free?' }) === safety, textLikeACoach(safety, { userMessage: 'my knee has a sharp pain, and is this app free?' }))
 check('the door leaves a non-price reply alone', textLikeACoach(advice, { userMessage: 'can I swap the bench?' }) === advice)
 
 console.log(`\n${ran} checks ran, ${failures} failed`)

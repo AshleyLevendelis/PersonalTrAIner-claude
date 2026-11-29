@@ -15,8 +15,13 @@
 
 export const NO_SUCH_CONTROL = "There isn't a button in the app for that."
 
-/** A sentence that sends him somewhere or has him do something on a screen. */
-const DIRECTS = /\b(?:head(?:ing)? (?:over )?to|go(?:ing)? (?:over )?to|navigate to|open(?: up)?|tap(?:ping)?|press(?:ing)?|swip(?:e|ing)|scroll(?:ing)?|hit|select|find|long[- ]press|press and hold)\b/i
+/**
+ * A sentence that sends him somewhere or has him do something on a screen: a direction verb opening the sentence or one
+ * of its clauses ("Tap ...", "..., then swipe ...", "To remove it, head over to ..."), or "by swiping / tapping".
+ * "Press" only as "press the ... button" (the lead's review of round 6, SHOULD 4: every bench press sentence counted).
+ */
+const VERB = '(?:head(?:ing)? (?:over )?to|go(?:ing)? (?:over )?to|navigate to|open(?: up)?|tap(?:ping)?|swip(?:e|ing)|scroll(?:ing)?|hit|select|find|long[- ]press|press and hold)'
+const DIRECTS = new RegExp(`(?:^|[,;:]\\s*|\\b(?:and|then|or|just|you can|you'll need to|you need to)\\s+)${VERB}\\b|\\bby (?:swiping|tapping|long[- ]pressing|pressing and holding)\\b|\\bpress (?:the|a|that) [^.!?\\n]{0,30}\\bbutton\\b`, 'i')
 
 /**
  * The controls the app does not have, each as what the sentence must name. CLOSED: add one only when it is measured
@@ -26,8 +31,10 @@ const DIRECTS = /\b(?:head(?:ing)? (?:over )?to|go(?:ing)? (?:over )?to|navigate
 const INVENTED: Array<{ name: string; test: (s: string) => boolean }> = [
   {
     name: 'an edit in session history',
-    // Deleting a whole session there IS real since 29 Nov 2026 (its ⋮, "Delete, with Undo"); editing one is not.
-    test: s => /\b(?:session )?history\b/i.test(s) && /\b(?:edit|chang|undo|renam|swip)\w*/i.test(s),
+    // Deleting a whole session there IS real since 29 Nov 2026 (its ⋮, "Delete, with Undo", and its Undo); editing one
+    // is not. Session history only, never an exercise's own History tab; and an edit as something to DO there, never
+    // "how your weights have changed" (the lead's review of round 6, SHOULD 4).
+    test: s => /\bsession history\b|\b(?:your|the) (?:workout|training|session) history\b/i.test(s) && /\b(?:edit|change|rename|swipe)\b/i.test(s),
   },
   {
     name: 'a swipe that deletes',

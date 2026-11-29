@@ -1,7 +1,7 @@
 import { Fragment, useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, type ReactNode } from 'react'
 import { offerWordsProblem, exchangeUserTurns, scopeChoiceNeeded, asksToPause } from '@/lib/offer-rules'
 import { dayAndDate, justDayLabel } from '@/lib/offer-text'
-import { dayArgInHisWords } from '@/lib/said-day'
+import { dayArgInHisWords, liftMissingToday } from '@/lib/said-day'
 import { bestFor } from '@/lib/hold-best'
 import { sportToOffer, sportIsOtherTraining, alreadyNoted } from '@/lib/sport-offer'
 import { healthConditionsOf, healthConditionsInWords, mealRestrictionsOf, noteForProfile, isPregnant, saidPregnant, PREGNANCY_TICK_WORDS } from '@/lib/health-conditions'
@@ -3344,7 +3344,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     // next day in the coming week that holds it, and the card says which, with its date. "Which day?" only when no day
     // ahead holds it.
     let aheadOn: string | null = null
-    if ((!on.ok || !target?.ok) && namesToday(dayArg)) {
+    // Only when the lift is MISSING today (the lead's review of round 6, SHOULD 5): a name that fits two of today's lifts,
+    // or a near-copy of one, is asked about today ("which one?"), never answered on another day.
+    if (liftMissingToday(on.ok, target) && namesToday(dayArg)) {
       const next = nextDayHolding(oldItem, week)
       if (next) {
         on = next.on
@@ -5474,11 +5476,19 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     if (!profile.id) return { ok: false, reason: NOT_LOADED_YET }
     const { data: sessions, error } = await supabase.from('workout_sessions').select('*').eq('profile_id', profile.id).eq('date', date)
     if (error) return { ok: false, reason: "I couldn't reach your sessions just then, so nothing was changed. Try again in a moment." }
-    const session = (sessions ?? [])[0] as { id?: string } | undefined
-    if (!session?.id) return { ok: false, reason: `There's no weights session logged ${dayWord}, so there's nothing to delete.` }
-    const { data: sets, error: setsError } = await supabase.from('exercise_set_logs').select('*').eq('session_id', session.id)
-    if (setsError) return { ok: false, reason: "I couldn't reach your sessions just then, so nothing was changed. Try again in a moment." }
-    const working = workingSetCount((sets ?? []) as Record<string, unknown>[])
+    // A ROW IS NOT A SESSION (the lead's review of round 6, MUST 1): this table also holds the day's notes (missed,
+    // rested, moved, swapped), and deleting one undid a move or wiped a "missed" while the card said "0 sets". A session
+    // is a row with working sets in it, as Session history lists it (exercise-history.ts); anything else is refused.
+    let session: { id: string } | null = null
+    let working = 0
+    for (const row of (sessions ?? []) as { id?: string }[]) {
+      if (!row.id) continue
+      const { data: sets, error: setsError } = await supabase.from('exercise_set_logs').select('*').eq('session_id', row.id)
+      if (setsError) return { ok: false, reason: "I couldn't reach your sessions just then, so nothing was changed. Try again in a moment." }
+      const n = workingSetCount((sets ?? []) as Record<string, unknown>[])
+      if (n > 0) { session = { id: row.id }; working = n; break }
+    }
+    if (!session) return { ok: false, reason: `There's no weights session logged ${dayWord}, so there's nothing to delete.` }
     let hasCardio = false
     try { hasCardio = (await getCardioLogsForDateMerged(profile.id, date)).length > 0 } catch { /* the question just leaves the cardio line out */ }
     const title = sessionTitle({ date })
@@ -9697,7 +9707,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         ? { landed: [deletedSessionLine(payload.title)], failed: [], deletedSession: r.deleted }
         : { landed: [], failed: [{ op: 'propose_session_delete', error: r.reason }] }
       title = r.ok ? RECEIPTS['propose_session_delete'].done : RECEIPTS['propose_session_delete'].failed
-      rows = r.ok ? [{ label: `${payload.title}'s session`, detail: `${payload.working} set${payload.working === 1 ? '' : 's'}` }] : []
+      // The count of what WAS deleted (the lead's review of round 6, MUST 3), never the card's.
+      rows = r.ok ? [{ label: `${payload.title}'s session`, detail: `${r.deleted.working} set${r.deleted.working === 1 ? '' : 's'}` }] : []
       undoToken = r.ok ? row.id : undefined
       if (r.ok) onLogsUpdated?.()
     } else if (row.kind === 'propose_cardio_remove') {

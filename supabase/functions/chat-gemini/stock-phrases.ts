@@ -316,7 +316,6 @@ export interface TicContext {
 export function withoutTics(text: string, ctx: TicContext = {}): string {
   if (!text) return text
   let out = removeInventedTags(text)
-  out = noPriceTalk(out, ctx.userMessage)
   out = noInventedControls(out)
   out = plainInternalNames(out)
   out = capEmoji(out)
@@ -324,6 +323,9 @@ export function withoutTics(text: string, ctx: TicContext = {}): string {
   if (!mustNotRewrite(out, '')) {
     out = dropStockOpener(out)
     out = dropStockCloser(out)
+    // NEVER MENTION PRICE runs only on a reply that is not safety wording (the lead's review of round 6, MUST 2), and
+    // even then keeps every sentence about a professional or about safety (price-words.ts).
+    out = noPriceTalk(out, ctx.userMessage)
   }
   const name = (ctx.name ?? '').trim()
   if (name) out = limitName(out, name, (ctx.recentCoach ?? []).slice(-3).some(t => saysName(t, name)))

@@ -20,3 +20,13 @@ export function dayArgInHisWords(dayArg: string, said: string | null | undefined
   if (lastNamed && arg.replace(/^(?:this|on)\s+/, '') === lastNamed) return `last ${lastNamed}`
   return dayArg
 }
+
+/**
+ * Is the lift he named MISSING from today, so the swap may go to the next day that holds it (his device check, 29 Nov
+ * 2026)? Only when today has no session to look in, or nothing on it answers to the name. A name that fits two of
+ * today's lifts, or a near-copy of one, is asked about today ("which one?"), never answered on another day (the lead's
+ * review of round 6, SHOULD 5).
+ */
+export function liftMissingToday(todayResolved: boolean, onToday: { ok: boolean; reason?: string } | null): boolean {
+  return !todayResolved || (!!onToday && !onToday.ok && onToday.reason === 'no_exercise')
+}

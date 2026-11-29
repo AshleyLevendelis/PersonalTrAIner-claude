@@ -17,20 +17,31 @@
 
 export const PRICE_LINE = "I can't speak to pricing."
 
-/** He asked about money: a cost word, or "free" as a price (never "-free", "feel free", "free weights"). */
-const COST_WORD = /\b(?:cost|costs|costing|price|prices|pricing|priced|pay|paying|paid|charge|charged|charges|fee|fees|subscri\w*|premium|trial|membership|in-app purchase\w*)\b|\bhow much (?:is|does|do)\b(?![^?]*\b(?:protein|weight|kg|reps|sets|water|carbs?|fat|calories|sleep|rest)\b)/i
-const FREE_AS_PRICE = /(?<![\w-])free(?!\s*(?:-|weights?|time|day|weight|of|from|to\b))(?![\w-])/i
-/** ...about the app, not a gym, a food or a race entry. */
-const ABOUT_THE_APP = /\b(?:app|apps|this|it|you|your service|subscri\w*|premium|trial|version|account|personal trainer|trainer|coach)\b/i
-const ABOUT_SOMETHING_ELSE = /\b(?:gym|food|meal|protein powder|supplement|creatine|groceries|shopping|race|entry|ticket|shoes?|trainers|equipment|dumbbells?|kettlebells?|bench|bike|rower)\b/i
+/**
+ * He asked what THE APP costs (the lead's review of round 6, MUST 2): a money word together with the app as its subject.
+ * "How much" alone is never one ("how much should I walk", "how much does it matter"), nor is "pay attention", nor a
+ * cost that belongs to something else (a physio, a gym, a food). CLOSED and literal, like the rest of the door.
+ */
+const MONEY_WORD = /\b(?:cost|costs|costing|price|prices|pricing|priced|pay(?!\s+(?:attention|heed|off))|paying(?!\s+(?:attention|heed))|paid|charge|charged|charges|fee|fees|subscri\w*|premium|in-app purchase\w*)\b/i
+const FREE_AS_PRICE = /(?<![\w-])free(?!\s*(?:-|weights?|time|day|weight|of|from|to\b|rein))(?![\w-])/i
+/** "how much is the app", "how much does this app cost": the one "how much" that is about the app's price. */
+const HOW_MUCH_THE_APP = /\bhow much (?:is|does|do|are) (?:the|this|your) (?:app|subscription|premium|plan|plans|membership)\b/i
+/** ...with the app as its subject: the app, this, it, you, a subscription, premium, a plan or version as a product. */
+const ABOUT_THE_APP = /\b(?:app|apps|this|it|you|subscri\w*|premium|trial|version|account|(?:paid|pro|premium|monthly|yearly|annual)\s+(?:plan|tier|version)|plans?\s+cost)\b/i
+/** A cost that belongs to something else. */
+const ABOUT_SOMETHING_ELSE = /\b(?:gym|food|meal|protein powder|supplements?|creatine|groceries|shopping|race|entry|ticket|shoes?|trainers|equipment|dumbbells?|kettlebells?|bench|bike|rower|physio\w*|doctor|gp|dietitian|nutritionist|massage|sports? therap\w*|personal trainer|pt session|coaching session|class(?:es)?)\b/i
 
 export function asksAboutPrice(userMessage: string | null | undefined): boolean {
   const m = (userMessage ?? '').trim()
   if (!m) return false
-  if (!COST_WORD.test(m) && !FREE_AS_PRICE.test(m)) return false
   if (ABOUT_SOMETHING_ELSE.test(m)) return false
+  if (HOW_MUCH_THE_APP.test(m)) return true
+  if (!MONEY_WORD.test(m) && !FREE_AS_PRICE.test(m)) return false
   return ABOUT_THE_APP.test(m)
 }
+
+/** A sentence that sends him to a professional or says something about safety: never dropped here, whatever it says. */
+const SAFETY_OR_PROFESSIONAL = /\b(?:gp|doctor|physio\w*|midwife|pharmacist|dietitian|medical|emergency|999|111|a&e|pain|hurts?|injur\w*|allerg\w*|symptom\w*|stop (?:straight away|immediately)|see someone)\b/i
 
 /** A sentence that talks about paying for the app. */
 const PRICE_TALK = /\b(?:subscri\w*|app ?store|play store|google play|apple|store|pricing|price[sd]?|cost(?:s|ing)?|pay(?:ing|ment|s)?|paid|premium|tier|plan prices?|per (?:month|year|week)|a (?:month|year)|monthly|annual(?:ly)?|trial|purchase\w*|billing|bill(?:ed)?|charge[sd]?|fee)\b|[£$€]\s?\d|\d\s?(?:£|\$|€)/i
@@ -50,7 +61,7 @@ export function noPriceTalk(text: string, userMessage: string | null | undefined
     const parts = line.split(/(?<=[.!?])\s+/)
     const kept: string[] = []
     for (const s of parts) {
-      if (/can'?t speak to pricing/i.test(s)) { kept.push(s); continue }
+      if (/can'?t speak to pricing/i.test(s) || SAFETY_OR_PROFESSIONAL.test(s)) { kept.push(s); continue }
       if (PRICE_TALK.test(s) || FREE_TALK.test(s)) {
         changed = true
         if (!placed) { kept.push(PRICE_LINE); placed = true }

@@ -32,7 +32,7 @@ check('the plain line takes their place', fixed === `I can't delete a logged ses
 console.log('\n2. Each invented control, on its own')
 const cases: Array<[string, string]> = [
   ['an edit in session history', 'Open session history and tap the session to edit it.'],
-  ['a change in history', 'Go to your history and change the weights there.'],
+  ['a change in history', 'Go to session history and change the weights there.'],
   ['a swipe that deletes, anywhere', 'Swipe the set left to delete it.'],
   ['a delete by swipe, the other way round', 'You can delete the walk by swiping it away on Exercise.'],
   ['a long press that deletes', 'Long-press the meal to remove it.'],
@@ -48,6 +48,12 @@ const truths = [
   'Delete everything is on Profile, under App, Your data.',
   "I'll take it off your list.",
   "Open session history, tap the ⋮ on that session and choose Delete session.",
+  "Open session history, tap the ⋮ on that session and choose Delete session; you can undo it straight after.",
+  "Open the exercise's History tab to see how your weights have changed.",
+  "Open the exercise's History tab to see how your weights change week to week.",
+  "Press the bar up smoothly; your session history will show the change next week.",
+  "Press the bar up until your arms are straight, then lower it to your chest.",
+  "Keep your feet flat as you press, and find a grip just wider than your shoulders.",
 ]
 for (const t of truths) check(`untouched: "${t}"`, noInventedControls(t) === t && inventedControlIn(t) === null, noInventedControls(t))
 check('the line is said once, however many sentences went', noInventedControls('Open session history and delete it. Then swipe it away to remove it.').split(NO_SUCH_CONTROL).length - 1 === 1, noInventedControls('Open session history and delete it. Then swipe it away to remove it.'))
