@@ -25,6 +25,7 @@ console.log('1. His words for the count')
 check('digits and words', readCardioDays('2') === 2 && readCardioDays('two') === 2 && readCardioDays('three days') === 3)
 check('"none" and "no cardio days" are zero', readCardioDays('none') === 0 && readCardioDays('no cardio days') === 0)
 check('"a cardio day" is one', readCardioDays('a cardio day') === 1)
+check('"no more than two", "a few" and "two or three" are asked about, never read as a count (review SHOULD 12)', readCardioDays('no more than two') === null && readCardioDays('a few') === null && readCardioDays('two or three') === null)
 check('anything else is asked', readCardioDays('some') === null && readCardioDays('lots') === null)
 check('an unreadable count asks how many', (p => !p.ok && p.reason === CARDIO_DAYS_REFUSALS.count)(planCardioDays(profile(5), 'some')))
 

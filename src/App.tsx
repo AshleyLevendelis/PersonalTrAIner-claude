@@ -3267,20 +3267,22 @@ function App() {
     // Reuse the current anchor: no weight moved, so no notice.
     const targets = computeTargets(updated, { latestWeightKg: targetWeightAnchorKg })
     setMacros(targets)
+    // A FAILED SAVE AND A REJECTED ONE PUT THE SAME THING BACK (the lead's review SHOULD 11, 28 Nov 2026): a rejection had
+    // left the new split showing while nothing was saved.
+    const revert = (why: unknown) => {
+      console.error('Macro split save failed — reverting', why)
+      setProfile(prev => (prev ? { ...prev, ...revertPatch } : prev))
+      setMacros(computeTargets({ ...updated, ...revertPatch }, { latestWeightKg: targetWeightAnchorKg }))
+      return false
+    }
     return Promise.resolve(supabase.from('fitness_profiles').update(patch).eq('id', profile.id)).then(({ error }) => {
-      if (error) {
-        console.error('Macro split save failed — reverting', error)
-        setProfile(prev => (prev ? { ...prev, ...revertPatch } : prev))
-        const revertedTargets = computeTargets({ ...updated, ...revertPatch }, { latestWeightKg: targetWeightAnchorKg })
-        setMacros(revertedTargets)
-        return false
-      }
+      if (error) return revert(error)
       // Moved below the write on 5 Sep 2026: this snapshot is the target history, and a revert that leaves
       // one behind records a target the user was shown for a second and never
       // actually had. Both handlers now snapshot only what survived.
       if (profile.id && !anchorUnknownRef.current) snapshotTargetsIfChanged(profile.id, updated, targets, targetWeightAnchorKg)
       return true
-    }, () => false)
+    }, revert)
   }
 
   /**

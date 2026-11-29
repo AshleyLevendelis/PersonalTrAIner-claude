@@ -1497,14 +1497,23 @@ export async function getLastWorkingSessionDate(userId: string, beforeDate: stri
     .eq('user_id', userId)
     .eq('is_warmup', false)
   if (exerciseId) read = read.eq('exercise_id', exerciseId)
-  const { data, error } = await read
-    // A day past the date, then filtered on the local calendar below: a set logged late
-    // yesterday west of UTC completes after UTC midnight and would otherwise be missed.
-    .lt('completed_at', addDays(beforeDate, 1))
-    .order('completed_at', { ascending: false })
-    .limit(40)
-  if (error) throw error
-  const server = ((data || []) as ServerSetRow[])
+  // OFFLINE, ONE LIFT ANSWERS FROM THE PHONE'S OWN QUEUE (the lead's review SHOULD 10): the lift's question is "has it been
+  // done since?", and a set waiting to send is a yes. The whole-history read still throws (an unreadable history must
+  // not read as a break).
+  let rows: ServerSetRow[] = []
+  try {
+    const { data, error } = await read
+      // A day past the date, then filtered on the local calendar below: a set logged late
+      // yesterday west of UTC completes after UTC midnight and would otherwise be missed.
+      .lt('completed_at', addDays(beforeDate, 1))
+      .order('completed_at', { ascending: false })
+      .limit(40)
+    if (error) throw error
+    rows = (data || []) as ServerSetRow[]
+  } catch (e) {
+    if (!exerciseId) throw e
+  }
+  const server = rows
     .filter(r => !isMalformedZeroWeight(r) && (r.drop_index ?? 0) === 0)
     .map(r => getLocalDateString(new Date(r.completed_at)))
     .filter(d => d < beforeDate)

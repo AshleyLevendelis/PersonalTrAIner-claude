@@ -87,9 +87,9 @@ export const COACH_ACTIONS: Record<string, CoachAction> = {
   // ONE EXERCISE'S SETS, REPS OR WEIGHT (advise, then allow, item 12, 28 Nov 2026): the screen's row menu does the same.
   propose_exercise_dose: { family: 'exercise', screen: 'screen', card: 'propose_exercise_dose', rule: none('the card offers Just today or Whole block; he picks the scope') },
   // ITEM 1 (28 Nov 2026): Builder D's four routes, each the screen's own controller or save, passed by App.
-  propose_meals_elsewhere: { family: 'meals', screen: 'screen', card: 'propose_meals_elsewhere', rule: S },
+  propose_meals_elsewhere: { family: 'meals', screen: 'screen', card: 'propose_meals_elsewhere', rule: { words: ['standing', 'definite'] } },
   propose_freestyle_day: { family: 'meals', screen: 'screen', card: 'propose_freestyle_day', rule: { words: ['definite'] } },
-  propose_cardio_days: { family: 'plan', screen: 'screen', card: 'propose_cardio_days', rule: S },
+  propose_cardio_days: { family: 'plan', screen: 'screen', card: 'propose_cardio_days', rule: { words: ['standing', 'definite'] } },
   propose_macro_split: { family: 'meals', screen: 'screen', card: 'propose_macro_split', rule: { words: ['definite'] } },
   propose_exercise_reorder: { family: 'exercise', screen: 'screen', rule: none('one day\'s order; a superset moves together') },
   propose_injury_adaptation: { family: 'plan', screen: 'screen', card: 'propose_injury_adaptation', rule: none('pain is triaged first (edit-reason); a sharp one changes nothing') },
