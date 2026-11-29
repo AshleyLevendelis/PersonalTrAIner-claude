@@ -16,7 +16,7 @@
 // Kept on the phone (localStorage) with the recording's start, so closing the app or a night asleep does not reset it.
 // ---------------------------------------------------------------------------
 
-export const STILL_GOING_AFTER_MS = 2 * 60 * 60 * 1000
+const STILL_GOING_AFTER_MS = 2 * 60 * 60 * 1000
 
 export interface Movement {
   /** The recording this is about (its startedAt). */
@@ -31,7 +31,7 @@ export interface Movement {
 
 const KEY = 'fitplan_recording_movement'
 
-export function freshMovement(startedAt: string): Movement {
+function freshMovement(startedAt: string): Movement {
   return { startedAt, steps: null, movedAt: null, keptGoingAt: null }
 }
 
@@ -44,7 +44,7 @@ export function takeSteps(m: Movement, steps: number | null, now: number): Movem
 }
 
 /** The last time he was known to be going: a step rise, Keep going, or the start. */
-export function lastGoingAt(m: Movement): number {
+function lastGoingAt(m: Movement): number {
   return Math.max(Date.parse(m.startedAt) || 0, m.movedAt ?? 0, m.keptGoingAt ?? 0)
 }
 

@@ -134,7 +134,7 @@ export function useBackCloses(open: boolean, close: () => void): void {
 export type PhoneBack = 'handled' | 'exit'
 
 /** The decision, over the parts it touches, so the gate can drive it. */
-export function phoneBackOn(
+function phoneBackOn(
   s: Pick<BackStack, 'depth'> | null,
   history: Pick<BackHistory, 'back'>,
   location: { hash: string; replace(url: string): void },
@@ -148,7 +148,7 @@ export function phoneBackOn(
 }
 
 /** The phone's Back, on this page. */
-export function phoneBack(): PhoneBack {
+function phoneBack(): PhoneBack {
   return phoneBackOn(stack, window.history, window.location)
 }
 
