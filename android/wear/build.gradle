@@ -58,4 +58,8 @@ dependencies {
     // The workout on the watch face and in the recent apps while it runs (an "ongoing activity", as Samsung's own
     // workouts do), 27 Nov 2026.
     implementation "androidx.wear:wear-ongoing:1.0.0"
+    // Ambient mode (28 Nov 2026, his brief "ambient mode shows just the time and the rest countdown").
+    implementation "androidx.wear:wear:1.3.0"
+    implementation "androidx.activity:activity:$androidxActivityVersion"
+    compileOnly "com.google.android.wearable:wearable:2.9.0"
 }

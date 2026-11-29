@@ -173,4 +173,115 @@ final class LiftFlow {
         if (s >= 3600) return String.format(Locale.UK, "%d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60);
         return String.format(Locale.UK, "%d:%02d", s / 60, s % 60);
     }
+
+    // ------------------------------------------------------------ the redesigned screens (28 Nov 2026, his approved design)
+
+    /**
+     * SET 3 AFTER A CHANGED SET 2 (his brief 28 Nov 2026: "use the PLAN for now, behind one clearly named setting ... I
+     * haven't decided"). false: every set opens on the plan's reps and weight, whatever the set before it was changed to.
+     * true: a number changed on the watch carries to the exercise's next sets (the watch as it was before the redesign).
+     * Changing it means a new watch build.
+     */
+    static final boolean CARRY_CHANGED_SET_TO_NEXT_SET = false;
+
+    /** "Lower Body & Core" as two lines, the second drawn in mint: split before "&", else at the last space. */
+    static String[] titleLines(String title) {
+        String t = title == null ? "" : title.trim();
+        int amp = t.indexOf(" & ");
+        if (amp > 0) return new String[] { t.substring(0, amp), t.substring(amp + 1) };
+        int cut = t.lastIndexOf(' ');
+        if (cut > 0) return new String[] { t.substring(0, cut), t.substring(cut + 1) };
+        return new String[] { "", t };
+    }
+
+    /** "TODAY · FRIDAY". */
+    static String todayKicker(java.util.Calendar day) {
+        String[] names = { "SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY" };
+        return "TODAY · " + names[day.get(java.util.Calendar.DAY_OF_WEEK) - 1];
+    }
+
+    /**
+     * The session's length, about (the phone sends none): each set about 40 seconds of work and its rest, rounded to the
+     * minute. "~42 min".
+     */
+    static int estimateMinutes(List<TodayStore.Exercise> all) {
+        long s = 0;
+        for (TodayStore.Exercise x : all) s += (long) x.sets * (40 + Math.max(0, x.restSeconds));
+        return (int) Math.max(1, Math.round(s / 60.0));
+    }
+
+    static String sessionLine(List<TodayStore.Exercise> all) {
+        return "~" + estimateMinutes(all) + " min · " + all.size() + (all.size() == 1 ? " exercise" : " exercises");
+    }
+
+    /** "EXERCISE 1 OF 6": where this exercise sits in the plan's order. */
+    static String exerciseOf(List<TodayStore.Exercise> all, TodayStore.Exercise x) {
+        int i = 0;
+        for (int k = 0; k < all.size(); k++) if (all.get(k).id.equals(x.id)) i = k;
+        return "EXERCISE " + (i + 1) + " OF " + all.size();
+    }
+
+    /** "3 sets × 9 reps", "3 sets × 8-12 reps", "3 sets × 30s". */
+    static String setsLine(TodayStore.Exercise x) {
+        String reps = x.reps == null ? "" : x.reps.trim();
+        String count = timed(reps) ? plannedReps(reps) + "s" : reps + (reps.equals("1") ? " rep" : " reps");
+        return x.sets + (x.sets == 1 ? " set × " : " sets × ") + count;
+    }
+
+    /** "SET 1 OF 3". */
+    static String setOf(int setNumber, int sets) { return "SET " + setNumber + " OF " + sets; }
+
+    /** "× 9 reps", "× 1 rep", "× 30s". */
+    static String repsLine(int value, String reps) { return "× " + repsText(value, reps); }
+
+    /** The grey line under the set: the set before it as done on the watch ("Set 1: 47.5 kg × 9"), or nothing. */
+    static String previousLine(int setNumber, double kg, int reps, boolean weighted, String plannedReps) {
+        if (setNumber <= 1 || reps <= 0) return "";
+        String count = timed(plannedReps) ? reps + "s" : String.valueOf(reps);
+        return "Set " + (setNumber - 1) + ": " + (weighted ? kgText(kg) + " kg × " : "× ") + count;
+    }
+
+    /** The line under the rest clock: "Next: set 2 of 3", or the next exercise's name. */
+    static String restNext(TodayStore.Exercise next, int setNumber, boolean same) {
+        return same ? "Next: set " + setNumber + " of " + next.sets : "Next: " + next.name;
+    }
+
+    static final String LAST_REST_LINE = "That was your last set";
+
+    /** "1,234 steps", or "" when this activity records none (steps < 0: a bike, a row). */
+    static String stepsLine(long steps) {
+        if (steps < 0) return "";
+        return String.format(Locale.UK, "%,d %s", steps, steps == 1 ? "step" : "steps");
+    }
+
+    /** The parts that are there, joined: "0.4 km · 512 steps". */
+    static String joined(String a, String b) { return a.isEmpty() ? b : b.isEmpty() ? a : a + " · " + b; }
+
+    /** "18 sets · 6 exercises". */
+    static String summaryLine(int sets, int exercises) {
+        return sets + (sets == 1 ? " set · " : " sets · ") + exercises + (exercises == 1 ? " exercise" : " exercises");
+    }
+
+    /** "4,860 kg lifted". */
+    static String liftedLine(double kg) { return String.format(Locale.UK, "%,d kg lifted", Math.round(kg)); }
+
+    /** The heart-rate pill's second line: "Zone 2 · Easy". Never "fat burn" or "aerobic" (his brief). */
+    static String zoneName(int zone) {
+        switch (zone) {
+            case 1: return "Very easy";
+            case 2: return "Easy";
+            case 3: return "Moderate";
+            case 4: return "Hard";
+            case 5: return "Max";
+            default: return "";
+        }
+    }
+
+    static String zoneLine(int zone) { return zone <= 0 ? "" : "Zone " + zone + " · " + zoneName(zone); }
+
+    /** A hold this long ends a paused cardio session ("Hold to end", so a wet wrist cannot). */
+    static final long HOLD_TO_END_MS = 1500;
+
+    /** The weight and reps a fresh set opens on: the plan's unless the setting carries his change. */
+    static boolean carryChange() { return CARRY_CHANGED_SET_TO_NEXT_SET; }
 }

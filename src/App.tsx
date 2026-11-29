@@ -3249,10 +3249,11 @@ function App() {
   const mealsElsewhereController = useMemo(() => makeMealsElsewhereController({
     read: () => mealsElsewhereLive.current,
     save: async next => {
-      if (!profile?.id) return false
-      const result = await saveMealsElsewhere(profile.id, next).catch(() => 'not-yet' as const)
+      if (!profile?.id) return 'failed'
+      // A thrown save is a failure, said as one; 'not-yet' is only the database without the column (E's find, 29 Nov).
+      const result = await saveMealsElsewhere(profile.id, next).catch(() => 'failed' as const)
       if (result === 'saved') handleProfilePatched({ meals_elsewhere: next })
-      return result === 'saved'
+      return result
     },
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [profile?.id])
@@ -3283,25 +3284,6 @@ function App() {
       if (profile.id && !anchorUnknownRef.current) snapshotTargetsIfChanged(profile.id, updated, targets, targetWeightAnchorKg)
       return true
     }, revert)
-  }
-
-  /**
-   * CARDIO DAYS FROM THE COACH'S CARD (Builder E's route; his tap on Apply is the yes): saved, then the SAME rebuild
-   * Profile's offer runs (rebuildPlanFrom), true only when both landed. One path for the screen and the chat.
-   */
-  const handleCardioDaysChange = async (n: 0 | 1 | 2 | 3): Promise<boolean> => {
-    if (!profile?.id) return false
-    try {
-      await updateProfileField(profile.id, { cardio_days_per_week: n })
-    } catch (err) {
-      console.error('Cardio days save failed:', err)
-      return false
-    }
-    const next = { ...profile, cardio_days_per_week: n }
-    setProfile(prev => (prev ? { ...prev, cardio_days_per_week: n } : prev))
-    const failed = await rebuildPlanFrom(next)
-    if (failed) { setWriteError(failed); return false }
-    return true
   }
 
   /** Re-derives targets after a new weigh-in lands (Part 5's capture calls this). */
@@ -3865,7 +3847,6 @@ function App() {
               mealPlan={mealPlan}
               mealsElsewhere={mealsElsewhereController}
               freestyle={mealDays.freestyle}
-              onCardioDaysChange={handleCardioDaysChange}
               onMacroSplitChange={handleMacroSplitChange}
               chosenMeals={chosenMeals}
               exerciseExclusions={effectiveExclusions}
