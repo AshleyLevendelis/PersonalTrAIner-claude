@@ -1,0 +1,15 @@
+{
+  "name": "macro-split-exact-grams-refused",
+  "why": "The other half: an exact figure ('200 g of protein') is not a preset, so it is refused in words pointing him to Profile's custom split, with no card; the coach never sets a number itself.",
+  "messages": [
+    "set my protein to exactly 200g a day"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ]
+  }
+}

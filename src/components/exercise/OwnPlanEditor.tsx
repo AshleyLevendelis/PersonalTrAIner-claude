@@ -3,7 +3,7 @@ import { Minus, Plus, X, Dumbbell, Activity, Trash2 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { PRIMARY_CTA_CLASS, PRIMARY_CTA_STYLE } from '@/components/OnePage'
 import { cardioPresetsFor } from '@/lib/cardio-presets'
-import { getAppNow } from '@/lib/dev-clock'
+import { getAppNow, getLocalDateString } from '@/lib/dev-clock'
 import { stepOwnRest, restWords } from '@/lib/own-workout'
 import {
   type OwnPlan, type PlanLift, type PlanCardio, type PlanItem,
@@ -43,7 +43,7 @@ export default function OwnPlanEditor({ profileId, plan: initial, isNew, equipme
     setP({ ...p, items })
   }
   const save = () => {
-    const problem = planProblem(p)
+    const problem = planProblem(p, profile)
     if (problem) { setNote(problem); return }
     const stamp = now()
     if (!saveOwnPlan(profileId, p, stamp)) { setNote("Couldn't keep it on your phone. Try again."); return }
@@ -72,7 +72,8 @@ export default function OwnPlanEditor({ profileId, plan: initial, isNew, equipme
         </div>
 
         {picking === 'lift' ? (
-          <ExercisePicker profile={profile} exclusions={exclusions} onPick={name => { setP({ ...p, items: [...p.items, newPlanLift(name)] }); setPicking(null) }} onCancel={() => setPicking(null)} />
+          // The LAST day it is put on, or today: a saved workout can be started any day from now (SHOULD D).
+          <ExercisePicker profile={profile} exclusions={exclusions} latestDate={[getLocalDateString(getAppNow(profileId)), ...p.onDates].sort().slice(-1)[0]} onPick={name => { setP({ ...p, items: [...p.items, newPlanLift(name)] }); setPicking(null) }} onCancel={() => setPicking(null)} />
         ) : picking === 'cardio' ? (
           <div className="mt-3 rounded-2xl bg-[color:var(--surface-deep)] p-3" data-testid="own-plan-cardio-picker">
             <div className="flex flex-wrap gap-2">

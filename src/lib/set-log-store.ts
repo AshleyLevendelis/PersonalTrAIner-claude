@@ -1486,28 +1486,50 @@ export async function getLastSessionSets(
  * calendar; a pending row carries the session date it was stamped with.
  *
  * Throws on a failed read rather than answering null: "no sessions" would read as
- * "never trained", and an unreadable history must not be treated as either.
+ * "never trained", and an unreadable history must not be treated as either. With
+ * `exerciseId` (one lift) and NO SIGNAL, it answers from the offline queue instead;
+ * any other failure still throws.
  */
-export async function getLastWorkingSessionDate(userId: string, beforeDate: string): Promise<string | null> {
-  const { data, error } = await supabase
+/** No signal: the phone says so, or the request never reached a server (no database error code came back). */
+function looksOffline(e: unknown): boolean {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return true
+  const err = e as { code?: string; message?: string } | null
+  return !err?.code && /fetch|network|timed? ?out|no answer|offline/i.test(String(err?.message ?? e))
+}
+
+export async function getLastWorkingSessionDate(userId: string, beforeDate: string, exerciseId?: string): Promise<string | null> {
+  // ONE LIFT, when named (28 Nov 2026, the coach's "how did X feel" on an earlier day: is that day the lift's latest
+  // session?). Same rules, filtered to the lift, so no second fetcher of last session's sets is needed for a date.
+  let read = supabase
     .from('exercise_set_logs')
     .select('*')
     .eq('user_id', userId)
     .eq('is_warmup', false)
-    // A day past the date, then filtered on the local calendar below: a set logged late
-    // yesterday west of UTC completes after UTC midnight and would otherwise be missed.
-    .lt('completed_at', addDays(beforeDate, 1))
-    .order('completed_at', { ascending: false })
-    .limit(40)
-  if (error) throw error
-  const server = ((data || []) as ServerSetRow[])
+  if (exerciseId) read = read.eq('exercise_id', exerciseId)
+  // OFFLINE, ONE LIFT ANSWERS FROM THE PHONE'S OWN QUEUE (the lead's review SHOULD 10): the lift's question is "has it been
+  // done since?", and a set waiting to send is a yes. ONLY OFFLINE (the re-review): a server that answered with an error
+  // still throws, as does the whole-history read (an unreadable history must not read as a break or as "none since").
+  let rows: ServerSetRow[] = []
+  try {
+    const { data, error } = await read
+      // A day past the date, then filtered on the local calendar below: a set logged late
+      // yesterday west of UTC completes after UTC midnight and would otherwise be missed.
+      .lt('completed_at', addDays(beforeDate, 1))
+      .order('completed_at', { ascending: false })
+      .limit(40)
+    if (error) throw error
+    rows = (data || []) as ServerSetRow[]
+  } catch (e) {
+    if (!exerciseId || !looksOffline(e)) throw e
+  }
+  const server = rows
     .filter(r => !isMalformedZeroWeight(r) && (r.drop_index ?? 0) === 0)
     .map(r => getLocalDateString(new Date(r.completed_at)))
     .filter(d => d < beforeDate)
   const pending = loadPending()
     .filter((op): op is { kind: 'upsert'; set: PendingSet } => op.kind === 'upsert')
     .map(op => op.set)
-    .filter(s => s.userId === userId && !s.isWarmup && s.dropIndex === 0 && s.date < beforeDate)
+    .filter(s => s.userId === userId && !s.isWarmup && s.dropIndex === 0 && s.date < beforeDate && (!exerciseId || s.exerciseId === exerciseId))
     .filter(s => !isMalformedZeroWeight({ weight_kg: s.weightKg, is_bodyweight: s.isBodyweight }))
     .map(s => s.date)
   const all = [...server, ...pending].sort()

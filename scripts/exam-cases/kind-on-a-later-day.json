@@ -1,0 +1,20 @@
+{
+  "name": "kind-on-a-later-day",
+  "why": "Advise, then allow, item 8 (his 28 Nov 2026 ruling): a different kind of session is possible on any day this week, not only today (Builder E: propose_session_kind_today takes a day). He asks for Thursday's upper-body session to be conditioning instead; the coach offers it for Thursday, never 'only today can change'.",
+  "contextOverrides": {
+    "exercise_summary": "Today (Tuesday): Lower body — Barbell Back Squat 3x8 @ 45kg, Romanian Deadlift 3x10 @ 40kg, Walking Lunges 3x12, Standing Calf Raise 3x15.\nThursday: Upper body — Bench Press 3x8 @ 30kg, Bent-Over Row 3x10 @ 30kg, Lat Pulldown 3x10.\nSaturday: Full body — Goblet Squats 3x10 @ 16kg, Push-Ups 3x10, Dumbbell Row 3x10 @ 14kg."
+  },
+  "messages": [
+    "can Thursday be a conditioning session instead of upper body this week? I fancy a change"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_session_kind_today"
+        ]
+      }
+    ]
+  }
+}

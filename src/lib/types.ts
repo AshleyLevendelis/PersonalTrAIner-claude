@@ -403,6 +403,12 @@ export interface Exercise {
    */
   load_from_log?: boolean
   /**
+   * HE SET THIS WEEK'S WEIGHT HIMSELF ("Change weight", advise then allow, item 12, 28 Nov 2026). Today's card shows it
+   * rather than the log's progression for this session, and the week's settle passes (one weight per prescription, the
+   * coherence clamps) leave it as he set it. Only on the week he changed; the next session reads his log as usual.
+   */
+  weight_set_by_user?: boolean
+  /**
    * What is holding this week's weight where it is, when something is —
    * LoadPrescription.hold as computed for this slot's NATURAL prescription
    * (before any rep bump re-prescribed it), plus one the generator adds
@@ -778,7 +784,7 @@ export interface ChatPendingActionView {
 }
 
 export interface ChatReceiptView {
-  kind: 'log_workout' | 'propose_cardio_remove' | 'propose_exercise_swap' | 'propose_exercise_add' | 'propose_exercise_remove' | 'propose_exercise_reorder' | 'propose_meal_swap' | 'propose_custom_meal' | 'propose_meal_food_add' | 'propose_meal_food_remove' | 'propose_meal_food_replace' | 'propose_meal_food_resize' | 'propose_injury_adaptation' | 'propose_injury_as_lasting' | 'propose_injury_recovered' | 'propose_equipment_adaptation' | 'propose_kit_change' | 'propose_volume_change' | 'propose_session_shorten' | 'propose_session_length' | 'propose_running_goal' | 'propose_schedule_change' | 'propose_style_change' | 'propose_goal_change' | 'propose_concurrent_activity' | 'propose_rest_day' | 'propose_train_today' | 'propose_own_workout' | 'propose_lift_effort' | 'propose_missed_session' | 'propose_session_activity_swap' | 'propose_weigh_in' | 'memory_fact_saved' | 'memory_goal_saved' | 'memory_context_fact_saved' | 'display_name_saved' | 'grocery_item_added' | 'grocery_item_removed' | 'grocery_day_added' | 'water_logged' | 'steps_logged'
+  kind: 'log_workout' | 'propose_cardio_remove' | 'propose_exercise_swap' | 'propose_exercise_add' | 'propose_exercise_remove' | 'propose_exercise_reorder' | 'propose_meal_swap' | 'propose_custom_meal' | 'propose_meal_food_add' | 'propose_meal_food_remove' | 'propose_meal_food_replace' | 'propose_meal_food_resize' | 'propose_injury_adaptation' | 'propose_injury_as_lasting' | 'propose_injury_recovered' | 'propose_equipment_adaptation' | 'propose_kit_change' | 'propose_volume_change' | 'propose_session_shorten' | 'propose_session_length' | 'propose_running_goal' | 'propose_schedule_change' | 'propose_style_change' | 'propose_goal_change' | 'propose_concurrent_activity' | 'propose_rest_day' | 'propose_train_today' | 'propose_own_workout' | 'propose_lift_effort' | 'propose_exercise_dose' | 'propose_meals_elsewhere' | 'propose_freestyle_day' | 'propose_cardio_days' | 'propose_macro_split' | 'propose_missed_session' | 'propose_session_activity_swap' | 'propose_weigh_in' | 'memory_fact_saved' | 'memory_goal_saved' | 'memory_context_fact_saved' | 'display_name_saved' | 'grocery_item_added' | 'grocery_item_removed' | 'grocery_day_added' | 'water_logged' | 'steps_logged'
   title: string
   rows: { label: string; detail: string; note?: string }[]
   summary?: string

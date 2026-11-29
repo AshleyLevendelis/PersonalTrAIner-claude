@@ -188,7 +188,7 @@ const stopRows = () => ev(`[...document.querySelectorAll('[data-hard-stop]')].ma
 check('6a. the add sheet opens on a shoulder-injury profile', (await tap('[data-testid="add-exercise"]')) && !!(await until(() => has('[data-testid="add-exercise-sheet"]'), v => v)))
 await typeSearch('[data-testid="add-exercise-search"]', 'press'); await wait(700)
 const addStops = (await stopRows()) ?? []
-check('6b. a move his shoulder rules out is LISTED, greyed (disabled), with the reason', addStops.length > 0 && addStops.every(r => r.disabled && /^Loads your .*shoulder.*, which is on your injuries list, so it can't go in your plan\.$/.test(r.line)), addStops.slice(0, 3))
+check('6b. a move his shoulder rules out is LISTED, greyed (disabled), with the reason', addStops.length > 0 && addStops.every(r => r.disabled && / loads your .*shoulder.*, which your plan is protecting for your injuries, so it can't be picked\.$/.test(r.line)), addStops.slice(0, 3))
 check('6c. ...while moves outside the stop are still pickable rows', (await ev(`[...document.querySelectorAll('[data-add-candidate]:not([data-hard-stop])')].filter(b => !b.disabled).length`)) > 0)
 await shoot('exercise-add-hard-stop')
 if (addStops[0]) await tap(`[data-add-candidate=${JSON.stringify(addStops[0].name)}]`)
@@ -204,7 +204,7 @@ check('6e. the swap dialog opens', await tap('[data-testid="swap-exercise"]') &&
 if (await has('[data-testid="reason-skip"]')) { await tap('[data-testid="reason-skip"]'); await wait(600) }
 await typeSearch('[data-testid="swap-dialog"] input[placeholder^="e.g."]', 'press'); await wait(700)
 const swapStops = ((await stopRows()) ?? []).filter(r => r.name)
-check('6f. the swap search greys the same stopped moves, with the reason', swapStops.length > 0 && swapStops.every(r => r.disabled && /which is on your injuries list, so it can't go in your plan/.test(r.line)), swapStops.slice(0, 3))
+check('6f. the swap search greys the same stopped moves, with the reason', swapStops.length > 0 && swapStops.every(r => r.disabled && /which your plan is protecting for your injuries, so it can't be picked/.test(r.line)), swapStops.slice(0, 3))
 if (swapStops[0]) await tap(`[data-swap-candidate=${JSON.stringify(swapStops[0].name)}]`)
 await wait(700)
 check('6g. ...and tapping one picks nothing', (await ev(`!![...document.querySelectorAll('[data-testid="swap-dialog"] button')].find(b => /^Swap to|^Use /.test(b.textContent.trim()))`)) === false && (await stopRows())?.length > 0)

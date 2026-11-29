@@ -262,8 +262,10 @@ console.log('\n1. The libraries are cached separately from the app')
   // MOVED 27 Nov 2026: taking a logged activity off (the row's Remove, the coach's card) and the watch app's phone half (its Exercise part, WatchLink, and the link itself are their own lazy chunks, phone app only). 496 -> 500. MEASURED 495 before them on a clean copy, 496 with them.
   // MOVED 27 Nov 2026: 500 -> 508, the tester-toolkit branch merged with the watch app. MEASURED 499 on the merged tree.
   // MOVED 28 Nov 2026: 508 -> 515, the four-builder merge. MEASURED 507 on the merged tree.
-  headroom('a deploy re-downloads', appGzip, 515, 'kB gzipped')
-  check(`a deploy re-downloads ${appGzip} kB gzipped, under 515`, appGzip < 515, appGzip)
+  // MOVED 28 Nov 2026: 515 -> 525, Builder A's fc22a959 (the App props, today's card weights, the plural matcher)
+  // merged into the coach branch. MEASURED 515 on the merged tree (exactly on the old line; the check is strict).
+  headroom('a deploy re-downloads', appGzip, 525, 'kB gzipped')
+  check(`a deploy re-downloads ${appGzip} kB gzipped, under 525`, appGzip < 525, appGzip)
 }
 
 console.log('\n2. Two screens no ordinary load needs are not in it')
@@ -380,9 +382,11 @@ console.log('\n2b. The coach is not on the path to first paint')
   // MOVED 27 Nov 2026: 656 -> 664, the same merge. MEASURED 655 on the merged tree.
   // MOVED 28 Nov 2026: 664 -> 672, the four-builder merge (screens, watch steps, coach awareness, coach quality).
   // MEASURED 663 on the merged tree.
-  headroom('first paint fetches', firstLoadGzip, 672, 'kB gzipped')
+  // MOVED 28 Nov 2026: 672 -> 678, Builder E's item 1 (four coach routes: their rows in the shared action list and the
+  // receipts, which the first paint carries). MEASURED 672 that day; the last commit measured 671.
+  headroom('first paint fetches', firstLoadGzip, 678, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
-    firstLoadGzip < 672, { firstLoadGzip, files: firstLoad.map(c => c.name) })
+    firstLoadGzip < 678, { firstLoadGzip, files: firstLoad.map(c => c.name) })
   check('...and neither the coach nor the markdown renderer is among those files',
     !firstLoad.some(c => c.name.startsWith('ChatAssistant') || c.name.startsWith('vendor-markdown')),
     firstLoad.map(c => c.name))
@@ -548,7 +552,10 @@ console.log('\n3. Nothing has crept back up')
   // MOVED 28 Nov 2026: 1725 -> 1735, advise-then-allow (the coach's rest-day session and the shared "Train anyway").
   // MEASURED 1726 with them.
   // MOVED 28 Nov 2026: 1735 -> 1750, the four-builder merge. MEASURED 1734 on the merged tree.
-  const APP_CHUNK_BUDGET_KB = 1750
+  // MOVED 28 Nov 2026: 1750 -> 1760, the re-review's fixes (one weight ceiling, the day's stops on his own workouts).
+  // MEASURED 1750 on the branch head, exactly on the line.
+  // MOVED 28 Nov 2026: 1760 -> 1775, the same merge (A's fc22a959 into the coach branch). MEASURED 1760 (on the line).
+  const APP_CHUNK_BUDGET_KB = 1775
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -902,7 +909,16 @@ console.log('\n3. Nothing has crept back up')
   // branch head, exactly on the old line (the check is a strict "under"). The app chunk measured 1727 of 1735.
   // MOVED 28 Nov 2026: 3625 -> 3645, the four-builder merge. MEASURED 3625 on the merged tree (on the old line).
   // MOVED 28 Nov 2026: 3645 -> 3665, the coach half (Builder B) merged with main after PR #84. MEASURED 3650.
-  const TOTAL_BUDGET_KB = 3665
+  // MOVED 28 Nov 2026: 3665 -> 3685, Builder A's fixes 9-12 merged with main after PR #85. MEASURED 3668 on the merged
+  // tree (the sets/reps/weight sheet is its own on-demand chunk).
+  // MOVED 28 Nov 2026: 3685 -> 3700, Builder E's coach batch (the watch mention, the dose card, the past-day Undo,
+  // near-copies by chat) merged with A's re-review and D. MEASURED 3686 on the merged tree (1 over the old line). The
+  // app chunk measured 1754 of 1760: the next change to it moves that line too.
+  // MOVED 28 Nov 2026: 3685 -> 3700, Builder E's coach branch merged into Builder A's, with the five App props wired.
+  // MEASURED 3690.
+  // MOVED 28 Nov 2026: 3700 -> 3715, Builder E's item 1 (the four route cards and their planners). MEASURED 3708 that
+  // day; the last commit measured 3695.
+  const TOTAL_BUDGET_KB = 3715
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

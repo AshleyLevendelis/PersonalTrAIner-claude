@@ -30,16 +30,23 @@ export const CARDIO_DAYS_REFUSALS = {
   overThree: 'Three is the most the plan builds as their own sessions; any more and lifting would drop below two days. Want three?',
 }
 
-const NUMBER_WORDS: Record<string, number> = { none: 0, no: 0, zero: 0, one: 1, a: 1, an: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 }
+const NUMBER_WORDS: Record<string, number> = { none: 0, zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 }
 
-/** The count his words give, or null; a number over three comes back as itself so the card can say so. */
+/**
+ * The count his words give, or null; a number over three comes back as itself so the card can say so. STRICT (the lead's
+ * review SHOULD 12, 28 Nov 2026): the words "cardio", "days", "a week" are set aside and what is left must be ONE number,
+ * so "no more than two" or "a few" is asked about, never read as 0 or 1.
+ */
 export function readCardioDays(said: string | number): number | null {
   if (typeof said === 'number') return Number.isInteger(said) && said >= 0 ? said : null
   const s = said.trim().toLowerCase()
-  const digit = /^(\d+)$/.exec(s)
-  if (digit) return Number(digit[1])
-  const first = s.split(/\s+/)[0]
-  return first in NUMBER_WORDS ? NUMBER_WORDS[first] : null
+    .replace(/\b(a|per|each|every) week\b/g, ' ')
+    .replace(/\b(cardio|days?|sessions?)\b/g, ' ').replace(/\s+/g, ' ').trim()
+  if (/^\d+$/.test(s)) return Number(s)
+  // Whole phrases only: "no cardio days" is none and "a cardio day" is one; "no more than two" is neither.
+  if (s === 'no') return 0
+  if (s === 'a' || s === 'an') return 1
+  return s in NUMBER_WORDS ? NUMBER_WORDS[s] : null
 }
 
 const daysWord = (n: number) => `${n} cardio day${n === 1 ? '' : 's'}`

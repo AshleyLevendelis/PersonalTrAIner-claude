@@ -1436,6 +1436,11 @@ export const RECEIPTS: Record<string, ReceiptTitles> = {
   propose_rest_day: { done: 'Marked as rest', failed: "I couldn't mark that day" },
   propose_train_today: { done: 'On for today', failed: "I couldn't put that session on today" },
   propose_lift_effort: { done: 'Noted', failed: "I couldn't note that" },
+  propose_exercise_dose: { done: 'Changed', failed: "I couldn't change it" },
+  propose_meals_elsewhere: { done: 'Saved', failed: "I couldn't save that" },
+  propose_freestyle_day: { done: 'Saved', failed: "I couldn't change that day" },
+  propose_cardio_days: { done: 'Rebuilt', failed: "I couldn't change it" },
+  propose_macro_split: { done: 'Switched', failed: "I couldn't switch it" },
   propose_own_workout: { done: 'Workout set up', failed: "I couldn't set that workout up" },
   propose_missed_session: { done: 'Marked as missed', failed: "I couldn't mark that day" },
   propose_cardio_remove: { done: 'Taken off', failed: "I couldn't take that off" },
@@ -1769,3 +1774,9 @@ export function coachMessageChips(key: string, d: { pattern?: { kind: string } |
     default: return []
   }
 }
+
+/** The receipt title when the different kind went on AFTER a started session (fix 8): nothing was swapped. */
+export const SESSION_KIND_BLOCK_ADDED = 'Block added'
+
+/** The receipt title for a different kind of session on a LATER day this week (fix 8 (5)): "Thursday swapped". */
+export const sessionKindOtherDayDone = (day: string): string => `${day} swapped`

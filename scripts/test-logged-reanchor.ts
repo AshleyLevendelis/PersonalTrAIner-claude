@@ -218,7 +218,7 @@ console.log('\n5. The recommendation becomes the NUMBER, in every place it is wr
 
   // Only then, the wiring: that today's screen calls this on the copy the row
   // renders. A source check, and it is deliberately the SMALL half of §5.
-  const panel = stripComments(readFileSync(join(ROOT, 'src/components/exercise/TodayPanel.tsx'), 'utf8'))
+  const panel = stripComments(readFileSync(join(ROOT, 'src/components/exercise/TodayPanel.tsx'), 'utf8') + readFileSync(join(ROOT, 'src/lib/todays-card-weights.ts'), 'utf8'))
   check('today asks the progression engine for every loaded exercise',
     /getDoubleProgressionRecommendation\(profileId, ex\.name, today/.test(panel))
   check('...and the row renders the SUBSTITUTED copy, not the plan\'s exercise',
