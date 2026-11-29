@@ -107,6 +107,17 @@ async function main() {
     || (!!cleanedRes && returns.length > 0 && returns.every(madeFromCleaned)), { cleanedRes: cleanedRes?.[0], returns })
   check('...the detector can fail: a variable made straight from the handler is not "made from the cleaned response"', !!cleanedRes && !madeFromCleaned('request') && madeFromCleaned(cleanedRes[1]))
 
+  // B3 OF HIS DEVICE TEST (29 Nov 2026): the app's own notes on a turn never reach him, wherever the model puts them.
+  console.log('\nThe app\'s own notes on a turn are never said to him')
+  const MARKER = '[↩ their new message replies to this one]'
+  check('a reply that opens with the reply marker loses it', textLikeACoach(`${MARKER} Because it hits your upper back harder.`) === 'Because it hits your upper back harder.', textLikeACoach(`${MARKER} Because it hits your upper back harder.`))
+  check('...and in the middle of a line too', textLikeACoach(`It suits your shoulder. ${MARKER} It hits your upper back.`) === 'It suits your shoulder. It hits your upper back.', textLikeACoach(`It suits your shoulder. ${MARKER} It hits your upper back.`))
+  check('a time stamp copied from history goes', textLikeACoach('[said on Saturday evening, 6:10 PM] you said your knee was sore') === 'you said your knee was sore')
+  check('...and "said earlier today"', textLikeACoach('[said earlier today, morning, 9:02 AM] Squats felt heavy?') === 'Squats felt heavy?')
+  check('an offer\'s OPEN / CLOSED note goes', textLikeACoach('[CLOSED: they declined this — nothing was changed] No problem, the plan stays.') === 'No problem, the plan stays.')
+  check('...while the app\'s own button tags are left exactly as they were', textLikeACoach('Ready?\n[QUICK_REPLIES: "Yes" | "Not yet"]') === 'Ready?\n[QUICK_REPLIES: "Yes" | "Not yet"]')
+  check('...and a bracket of his own words is left alone', textLikeACoach('You said [about 20 min] for the walk.') === 'You said [about 20 min] for the walk.')
+
   console.log(`\ncoach-texting: ${ran} checks ran`)
   if (failures > 0) { console.error(`coach-texting: ${failures} check(s) FAILED`); process.exit(1) }
   console.log('The coach texts: markup is stripped on the way out, and nothing the client reads is touched.')
