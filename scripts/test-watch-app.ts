@@ -510,9 +510,9 @@ async function main() {
   check('progress lives on the edge ring: segments for exercises and sets, the rest draining in violet, cardio filling', /face\.segments\(exerciseStates\(s\), 226\)/.test(main) && /face\.segments\(setStates\(x\), 222\)/.test(main) && /face\.progress\([^;]*left \/ \(float\) l\.restTotalMs : 0f, WatchStyle\.VIOLET/.test(main) && /drawArc/.test(faceSrc))
 
   check('a stale heart rate is hidden, never shown as its last number', /boolean fresh = l\.running && l\.bpm > 0 && System\.currentTimeMillis\(\) - l\.bpmAt <= WorkoutService\.HR_HOLD_MS;\s*face\.pill\(pillScreen\(\) && fresh/.test(main))
-  // His ruling 29 Nov 2026 ("Warm-Up, Fat Burn, Aerobic, Threshold, Peak") replaced "never fat burn or aerobic": the
+  // His ruling 29 Nov 2026 ("go with Base · Tempo · Threshold · Peak", zone 1 Recovery; no "Fat Burn"): the
   // badge draws the one word from LiftFlow's zoneLine, never a "Zone N ·" prefix that wraps the curved pill.
-  check('the heart-rate badge draws the zone\'s one word (his 29 Nov names) from zoneLine', /LiftFlow\.zoneLine\(pillZone\)/.test(faceSrc) && /case 2: return "Fat Burn";/.test(strip(read(`${W}LiftFlow.java`))) && !/"Zone " \+ zone \+ " · "/.test(strip(read(`${W}LiftFlow.java`))))
+  check('the heart-rate badge draws the zone\'s one word (his 29 Nov names, no "fat burn") from zoneLine', !/fat burn/i.test(strip(read(`${W}LiftFlow.java`))) && /LiftFlow\.zoneLine\(pillZone\)/.test(faceSrc) && /case 2: return "Base";/.test(strip(read(`${W}LiftFlow.java`))) && !/"Zone " \+ zone \+ " · "/.test(strip(read(`${W}LiftFlow.java`))))
   const svcHr = strip(read('android/wear/src/main/java/uk/co/personaltrainerapp/wear/WorkoutService.java'))
   const holdMs = Number(/HR_HOLD_MS = ([\d_]+)L?;/.exec(svcHr)?.[1]?.replace(/_/g, ''))
   check('the watch holds a reading through a sensor skip exactly as long as the phone does', holdMs === strap.WATCH_STALE_MS, { holdMs })

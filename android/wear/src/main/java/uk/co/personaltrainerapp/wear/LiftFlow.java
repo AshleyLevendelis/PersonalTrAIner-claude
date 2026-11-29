@@ -265,13 +265,13 @@ final class LiftFlow {
     /** "4,860 kg lifted". */
     static String liftedLine(double kg) { return String.format(Locale.UK, "%,d kg lifted", Math.round(kg)); }
 
-    /** The heart-rate pill's second line, one short word that fits the curved pill (his ruling, 29 Nov 2026: "Warm-Up,
-     *  Fat Burn, Aerobic, Threshold, Peak"; it REVERSES his earlier "never fat burn or aerobic" for the watch). */
+    /** The heart-rate pill's second line, one short word that fits the curved pill (his ruling, 29 Nov 2026: "go with Base ·
+     *  Tempo · Threshold · Peak", over "Warm-Up, Fat Burn, Aerobic" the same day; zone 1 Recovery, from the same list). */
     static String zoneName(int zone) {
         switch (zone) {
-            case 1: return "Warm-Up";
-            case 2: return "Fat Burn";
-            case 3: return "Aerobic";
+            case 1: return "Recovery";
+            case 2: return "Base";
+            case 3: return "Tempo";
             case 4: return "Threshold";
             case 5: return "Peak";
             default: return "";
