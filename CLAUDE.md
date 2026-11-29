@@ -1530,7 +1530,8 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   into a fresh coach row the app made (it cannot see who is asking).
   `test:coach-texts-you`, `verify:coach-texts-you`, `test:reach-out`,
   `verify:reminders` 2j-2o. Needs the `coach-reach-out` and `chat-gemini` deploys
-- History is permanent — `diary-preservation`, `replace-without-losing`
+- History is permanent — `diary-preservation`, `replace-without-losing`. **NARROWED 29 Nov 2026 by his "Delete, with
+  Undo"** (below): a whole session he chooses to delete, after a confirm, goes; nothing else does, and Undo puts it back
 - Every write succeeds or says it did not — `silent-writes`,
   `queue-listeners`, `stale-after-write`
 - **Cardio is logged like a lifting set, on every screen that logs it** —
@@ -1923,6 +1924,13 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   foot); a bike or rower, with no step count, counts from the start; Keep going restarts the 2 hours; heart rate is not
   movement; End stops it at the last movement seen (idle hours are not training load), else now. Phone app screen
   only: no notification while the app is closed (that needs a local-notification plugin). `verify:record-activity` G
+- **A whole logged session can be deleted: his ruling 29 Nov 2026, "Delete, with Undo"**. It NARROWS "History is
+  permanent" for this one deliberate act. Session history's ⋮ on a session, "Delete session", asks first ("Delete Monday
+  14 Sep's session, 4 sets? Its cardio stays."), then the session row and every set, build-up, drop and effort go, and a
+  line under it says so with an Undo that writes back exactly those rows; the day's cardio stays (taken off on its own,
+  as before). One library function for the screen and the chat (`deleteLoggedSession` / `restoreLoggedSession`), so
+  the coach's card deletes the same way. Refused plainly with no signal or while that day's sets are still sending.
+  `verify:session-delete`. The coach's half is Builder E's
 - **The circle on a Nutrition meal row means "I ate this": his ruling 29 Nov 2026, "Tick = I ate this"** (the device
   test, W12): one tap on the circle logs that meal as eaten, with "Lunch logged as eaten · Undo" under the row; a logged
   meal shows the circle ticked, and tapping it again takes the log off, with an Undo. The rest of the row still opens

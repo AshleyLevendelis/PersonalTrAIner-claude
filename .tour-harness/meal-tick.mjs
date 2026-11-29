@@ -74,4 +74,36 @@ await until(`!!document.querySelector('[data-testid="meal-day-grocery"]')`, 2000
 await wait(500)
 check('6a. a day ahead shows its meals with no tick buttons', !!ahead && (await ev(`document.querySelectorAll('[data-meal-row]').length`)) > 0 && (await ev(`document.querySelectorAll('[data-meal-tick]').length`)) === 0, ahead)
 
+console.log('\n7. On a slow connection (his device check, 29 Nov 2026): the tick and its Undo at once, never logged twice')
+// Every meal_events read and write waits 3 s, and the taps land before the day's first read is back: the state his
+// phone was in when the row sat unchanged for seconds and a second tap logged breakfast twice.
+const live = s2 => `(window.__fakeDb?.meal_events ?? []).filter(e => e.slot === ${J('__S__')} && !e.voided_at).length`.replace('__S__', s2)
+const slowRow = async () => {
+  await load('slow-meals=3000', { tab: 'nutrition' })
+  await until(`!!document.querySelector('[data-meal-row] [data-meal-tick]')`, 30000)
+  return ev(`${q('[data-meal-row][data-variant="upnext"]')}?.dataset.mealRow ?? ${q('[data-meal-row]')}?.dataset.mealRow ?? null`)
+}
+const sState = s2 => ev(`(() => { const r = document.querySelector('[data-meal-row=${J('__S__')}]'); return r ? { pressed: r.querySelector('[data-meal-tick]')?.getAttribute('aria-pressed'), status: r.querySelector('[data-meal-status]')?.dataset.mealStatus, tickLine: r.querySelector('[data-testid="meal-tick-undo-line"]')?.innerText ?? null, untickLine: r.querySelector('[data-testid="meal-untick-undo-line"]')?.innerText ?? null } : null })()`.replaceAll('__S__', s2))
+const s7 = await slowRow()
+await ev(`document.querySelector('[data-meal-row=${J(s7 ?? '')}] [data-meal-tick]').click()`)
+await wait(300)
+const fast = await sState(s7 ?? '')
+check('7a. within 0.3 s of the tap the circle is ticked', fast?.pressed === 'true' && fast?.status === 'eaten', fast)
+check('7b. ...and the Undo line is already under the row', /logged as eaten ·\s*Undo/.test(fast?.tickLine ?? ''), fast)
+await ev(`document.querySelector('[data-meal-row=${J(s7 ?? '')}] [data-meal-tick]').click()`)
+await wait(9000)
+const settled = await sState(s7 ?? '')
+check('7c. a second tap while it saves logs nothing more: one meal in the log', (await ev(live(s7 ?? ''))) === 1, { rows: await ev(live(s7 ?? '')) })
+check('7d. ...and the circle is still ticked once the save lands', settled?.pressed === 'true', settled)
+await shoot('meal-tick-slow')
+const s8 = await slowRow()
+await ev(`document.querySelector('[data-meal-row=${J(s8 ?? '')}] [data-meal-tick]').click()`)
+await wait(300)
+await ev(`document.querySelector('[data-meal-row=${J(s8 ?? '')}] [data-testid="meal-tick-undo"]')?.click()`)
+await wait(200)
+const undoneFast = await sState(s8 ?? '')
+check('7e. Undo straight away clears the tick at once', undoneFast?.pressed === 'false' && !undoneFast?.tickLine, undoneFast)
+await wait(9000)
+check('7f. ...and once the saves land the meal is not in the log', (await ev(live(s8 ?? ''))) === 0 && (await sState(s8 ?? ''))?.pressed === 'false', { rows: await ev(live(s8 ?? '')), st: await sState(s8 ?? '') })
+
 await d.finish()
