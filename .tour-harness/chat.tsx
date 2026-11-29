@@ -262,6 +262,16 @@ const swapTarget = (() => {
 })()
 ;(window as unknown as { __swapTarget: unknown }).__swapTarget = swapTarget
 // The names on today's session, as the plan holds them, for verify:live-test-nov14's "videos of today's exercises".
+// THE COMING MONDAY'S SESSION (device test B1, 29 Nov 2026), for verify:chat-day-ahead: today is a Wednesday, so the
+// Monday-to-Sunday week's Monday is behind it and "Monday" means the coming one, in the next plan week. Its main lift
+// by name, read off the plan week that Monday's date is in. A fact about the fixture only.
+;(window as unknown as { __comingMondayLift: unknown }).__comingMondayLift = (() => {
+  const d = anchorDate(); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7))
+  const started = new Date(profile.created_at); started.setHours(0, 0, 0, 0)
+  const weekNo = Math.floor((d.getTime() - started.getTime()) / (7 * 86400000)) + 1
+  const day = (mesocycle.find(w => w.week_number === weekNo) ?? mesocycle[0]).days.find(x => x.day === 'Monday')
+  return day?.exercises.find(e => e.tier === 'tier_1_primary')?.name ?? null
+})()
 ;(window as unknown as { __todaysExercises: unknown }).__todaysExercises = (mesocycle[0].days.find(d => d.day === DAYS[todayIdx])?.exercises ?? []).map(e => e.name)
 
 // THE SESSION THAT WAS MOVED ONTO TODAY, by name — for verify:moved-edit

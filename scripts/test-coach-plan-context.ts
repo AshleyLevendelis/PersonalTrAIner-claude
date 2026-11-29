@@ -555,7 +555,7 @@ console.log('\n8. A MOVED SESSION LEAVES THE WEEK')
     check('the coach gets the resolved week, not just the plan rows',
       /week: trainingWeek\.loading \? null : trainingWeek\.days/.test(chat))
     check('...and the next-session walk goes through the resolver',
-      /nextSessionAfter\(\{ date: activeSession\.date, plan: liveWeekDays, moves: trainingWeek\.moves \}\)/.test(chat))
+      /nextSessionAfter\(\{ date: activeSession\.date, plan: liveWeekDays, moves: \w+(?:\.moves)?, mesocycle, planCreatedAt: /.test(chat))
     check('...with the naive weekday walk gone from the component',
       !/liveWeekDays\.find\(x => x\.day === name/.test(chat))
   }

@@ -73,6 +73,8 @@ export interface ExerciseSwapPayload {
    * `sayDay: 'Friday'`. Never a key; only ever read to word a receipt.
    */
   sayDay?: string
+  /** The date the session is on, when the coach named a day other than today (device test B1): the receipt names it. */
+  date?: string
   exIndex: number
   oldExerciseName: string
   newExerciseName: string

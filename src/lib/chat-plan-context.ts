@@ -814,8 +814,10 @@ export function nextSessionAfter(input: {
     const working = day.exercises.filter(e => !isMovementPrepRow(e))
     // Home's rule (dashboard-data leadLift): the main lift, else the heaviest loaded lift, else the first working one.
     const heaviest = [...working].sort((x, y) => (Number(y.suggested_load_kg) || 0) - (Number(x.suggested_load_kg) || 0))[0]
-    // The week row's own reading first (device test B2, the coach's half), then Home's fallbacks.
-    const lead = weekMainLift(day)?.name ?? day.exercises.find(e => e.tier === 'tier_1_primary')?.name ?? heaviest?.name ?? null
+    // The main lift, else the heaviest LOADED lift (Home's rule), else the week row's own reading (device test B2,
+    // the coach's half: the lift the day protects, else its first real exercise, never a warm-up drill).
+    const loaded = (Number(heaviest?.suggested_load_kg) || 0) > 0 ? heaviest : null
+    const lead = day.exercises.find(e => e.tier === 'tier_1_primary')?.name ?? loaded?.name ?? weekMainLift(day)?.name ?? null
     const lifts = working.filter(e => e.tier === 'tier_1_primary' || e.tier === 'tier_2_secondary').map(e => e.name).slice(0, 3)
     return { dayName: dayNameOf(on), focus: day.focus, lead, isTomorrow: ahead === 1, date: on, lifts: lifts.length > 0 ? lifts : working.slice(0, 2).map(e => e.name) }
   }
