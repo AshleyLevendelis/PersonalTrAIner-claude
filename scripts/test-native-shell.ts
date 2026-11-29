@@ -10,7 +10,8 @@
 // are held here by what their source says. The web half (native-speech.ts) is run, against a fake plugin, through the
 // app's own read-aloud.ts, the code the button calls. What this cannot prove: that Back, the bars and the voice
 // behave on a real phone. That is his rebuild and re-test.
-import { readFileSync } from 'fs'
+import { readFileSync, readdirSync, statSync } from 'fs'
+import { createRequire } from 'module'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
 import { installNativeSpeech, makeNativeSynth, NativeUtterance, type SpeechPluginLike } from '../src/lib/native-speech'
@@ -145,6 +146,33 @@ async function main() {
     check('a web view that already speaks is left with its own voice', (await installNativeSpeech(speaks, fake(true))) === false && speaks.speechSynthesis === own)
     const nothing: Record<string, unknown> = {}
     check('no plugin (a browser), nothing is put in place', (await installNativeSpeech(nothing, null)) === false && deviceSynth(nothing) === null)
+  }
+
+  console.log('\n4. Every Android XML file is well-formed, so the phone and watch apps build (his device check, 29 Nov 2026)')
+  {
+    // A comment holding "--" (app_colors.xml named a CSS variable) stopped the phone app building on his machine; the
+    // Android build is his, so a strict XML read here is the nearest check. sax comes with Capacitor's command line.
+    const sax = createRequire(import.meta.url)('sax') as { parser: (strict: boolean) => { onerror: (e: Error) => void; write: (s: string) => { close: () => void }; resume: () => void } }
+    const xmlErrors = (text: string): string[] => {
+      const out: string[] = []
+      const p = sax.parser(true)
+      p.onerror = e => { out.push(String(e.message).split('\n')[0]); p.resume() }
+      p.write(text).close()
+      return out
+    }
+    check('the strict reader refuses "--" inside a comment (sanity: it can fail)', xmlErrors('<a><!-- x --b --></a>').length > 0 && xmlErrors('<a><!-- fine --></a>').length === 0)
+    const files: string[] = []
+    const walk = (dir: string) => {
+      for (const name of readdirSync(join(ROOT, dir))) {
+        const rel = `${dir}/${name}`
+        if (/^(build|\.gradle|\.idea)$/.test(name)) continue
+        if (statSync(join(ROOT, rel)).isDirectory()) walk(rel)
+        else if (name.endsWith('.xml')) files.push(rel)
+      }
+    }
+    walk('android')
+    const bad = files.map(f => ({ f, e: xmlErrors(read(f)) })).filter(x => x.e.length > 0)
+    check(`every Android XML file reads cleanly (${files.length} files)`, files.length > 20 && bad.length === 0, bad)
   }
 
   console.log(`\n${ran} checks ran`)
