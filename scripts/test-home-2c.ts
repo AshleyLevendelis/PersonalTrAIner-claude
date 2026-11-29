@@ -107,10 +107,14 @@ async function main() {
   check('the Start button is only handed in while it can start or continue (her showCta rule)', /cta=\{showCta && \(/.test(home) && /const showCta = homeOffersStart\(status, swappedFor\)/.test(home))
 
   console.log('\n4. The coach line')
-  const tips = [{ key: 'a', text: 'Your bench moved from 60 to 62.5 kg.', tag: 'Training', prefill: 'p' }, { key: 'b', text: 'Second tip.', tag: 'Today', prefill: 'q' }]
+  // RE-KEYED 29 Nov 2026 (device test W13): "What changed?" is drawn under a note about something that moved, so the
+  // first tip is a lift note by its real key, and a second render holds a note that moved nothing.
+  const tips = [{ key: 'lift_progress', text: 'Your bench moved from 60 to 62.5 kg.', tag: 'Training', prefill: 'p' }, { key: 'b', text: 'Second tip.', tag: 'Today', prefill: 'q' }]
   const note = renderToStaticMarkup(React.createElement(HomeCoachNote, { tips }))
   check('the tips draw as the boxless coach line', /data-nudge-line/.test(note) && !/data-nudge-slim/.test(note))
   check('...with the two chips the design draws', /data-nudge-prompt[^>]*>What changed\?</.test(note) && /data-nudge-prompt[^>]*>Adjust today</.test(note), note.match(/data-nudge-prompt[^>]*>[^<]*/g))
+  const still = renderToStaticMarkup(React.createElement(HomeCoachNote, { tips: [{ key: 'whats_left', text: 'No meals logged yet.', tag: 'Today', prefill: 'q' }] }))
+  check('...and no "What changed?" under a note where nothing changed (W13)', !/>What changed\?</.test(still) && /data-nudge-prompt[^>]*>Adjust today</.test(still), still.match(/data-nudge-prompt[^>]*>[^<]*/g))
   check('...and still a rotation she can step through ("Tip 1 of 2")', /Tip 1 of 2/.test(note))
   check('an adaptation is the same coach line, shown alone (never one tip among the rotation)', /\{trainerNudge\s*\? <TrainerNudge \{\.\.\.trainerNudge\} line\b[^>]*\/>\s*: plainTips\.length > 0 && <HomeCoachNote tips=\{plainTips\}( restToday=\{[^}]*\})? \/>\}/.test(home))
   check('Home keeps its rotation rules: held while touched or focused, never under reduced motion', /onPointerDown=\{\(\) => setHeld\(true\)\}/.test(home) && /if \(count < 2 \|\| reduced \|\| held\) return/.test(home))
