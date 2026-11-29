@@ -404,7 +404,7 @@ async function main() {
   const mainSrc = strip(read(`${W}MainActivity.java`))
   // ONLY WHERE HE CHANGED THEM: unchanged, the phone saves its own number, the right one even for a session that came
   // days ago with the week ahead.
-  check('a watch set carries his reps and weight only where he changed them, or where this set went back to the plan after a changed one', /boolean sendReps = x\.planOnly \|\| reps != TodayStore\.plannedReps\(x\);/.test(mainSrc) && /boolean sendKg = x\.kg >= 0 && \(x\.planOnly \|\| kg != TodayStore\.plannedKg\(x\)\);/.test(mainSrc) && /if \(sendReps\) e\.put\("reps", reps\);\s*if \(sendKg\) e\.put\("kg", kg\);/.test(mainSrc) && !/put\("weight/.test(mainSrc))
+  check('a watch set carries his reps and weight only where he changed them, or where this set went back to the plan after a changed one', /boolean sendReps = x\.planOnly \|\| reps != TodayStore\.plannedReps\(x\);/.test(mainSrc) && /boolean sendKg = LiftFlow\.sendsKg\(x\.kg >= 0, x\.byFeel, x\.planOnly, kg, TodayStore\.plannedKg\(x\)\);/.test(mainSrc) && /if \(sendReps\) e\.put\("reps", reps\);\s*if \(sendKg\) e\.put\("kg", kg\);/.test(mainSrc) && !/put\("weight/.test(mainSrc))
   check('...read before the set is recorded, which moves what "the plan" means', mainSrc.indexOf('boolean sendReps') > 0 && mainSrc.indexOf('boolean sendReps') < mainSrc.indexOf('TodayStore.recordSet(this'))
   check('steps and distance only on foot (walk, run, or a planned session the phone calls on foot), as the phone records them', /onFoot = "cardio"\.equals\(kind\) && isOnFoot\(activity, onFootPlanned\);/.test(service)
     && /if \(plannedOnFoot\) return true;/.test(service) && /a\.matches\("\.\*\\\\b\(walk\|run\|jog\|hik\)\.\*"\)/.test(service))
@@ -448,8 +448,10 @@ async function main() {
   const manifest = read('android/wear/src/main/AndroidManifest.xml')
   const styles = read('android/wear/src/main/res/values/styles.xml')
   check('swipe-to-close is off (a swipe mid-workout closed the app)', /android:theme="@style\/WatchTheme"/.test(manifest) && /<item name="android:windowSwipeToDismiss">false<\/item>/.test(styles))
-  const back = /public void onBackPressed\(\) \{[\s\S]*?\n    \}/.exec(main)?.[0] ?? ''
-  check('Back steps back a screen: a number to the set, never out of an ended cardio session', /case EDIT: showLog\(\); return;/.test(back) && /case LIST: showLift\(\); return;/.test(back) && /case CARDIO_DONE:[^;]*; return;/.test(back), back.slice(0, 400))
+  // 29 Nov 2026 (his watch report): through the Back dispatcher, since Android 16 never calls onBackPressed; the targets
+  // are LiftFlow.backTarget's, played through in test:watch-flow §11.
+  const back = main.slice(main.indexOf('private void stepBack()'), main.indexOf('private boolean hasLifting()'))
+  check('Back steps back a screen: a number to the set, never out of an ended cardio session', /getOnBackPressedDispatcher\(\)\.addCallback\(this, back\)/.test(main) && /case "LOG": showLog\(\); return;/.test(back) && /case "LIFT": showLift\(\); return;/.test(back) && /case "stay": toast\([^;]*\); return;/.test(back), back.slice(0, 400))
   check('Health Services is declared, so Android does not hide it', /<package android:name="com\.google\.android\.wearable\.healthservices" \/>/.test(manifest))
   check('a buzz is an alarm, so Do Not Disturb does not swallow it', /VibrationAttributes\.USAGE_ALARM/.test(service))
   check('a workout type the watch does not list falls back to a general workout (no crash)', /ExerciseType use = caps\.getSupportedExerciseTypes\(\)\.contains\(type\) \? type : ExerciseType\.WORKOUT;/.test(service) && /getExerciseTypeCapabilities\(use\)/.test(service))

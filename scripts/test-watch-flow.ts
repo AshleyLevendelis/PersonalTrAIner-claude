@@ -381,9 +381,9 @@ check('...and its weight is sent only once he has set one (never the empty 0, ev
   check('...the set screen and the − / + screen draw it with kgShown', /load\[0\] = LiftFlow\.kgShown\(kg, x\.byFeel\)/.test(act) && /LiftFlow\.kgShown\(ekg, editing\.byFeel\)/.test(act))
   const { watchTodayPayload } = await import('../src/lib/watch-session')
   const row = (name: string, load: string | null) => ({ id: name, name, sets: 3, reps: '8', suggestedLoad: load, restSeconds: 60, done: 0 })
-  const sent = JSON.parse(watchTodayPayload({ date: '2026-11-29', title: 'T', estimatedMax: null, rows: [row('Dumbbell Woodchop', 'Choose by feel'), row('Push-Up', 'BW'), row('Cable Woodchops', null), row('Goblet Squat', '~16kg')] }) ?? '{}')
+  const sent = JSON.parse(watchTodayPayload({ date: '2026-11-29', title: 'T', estimatedMax: null, rows: [row('Dumbbell Woodchop', 'Choose by feel'), row('Push-Up', 'BW'), row('Cable Woodchops', null), row('Dumbbell Woodchop', '~8kg')] }) ?? '{}')
   const w = (sent.exercises ?? []).map((e: { name: string; weighable?: boolean; kg: number | null }) => `${e.name}:${e.weighable === true}:${e.kg}`).join('/')
-  check('the phone marks a "by feel" lift on weighted kit as weighable; bodyweight and a planned weight are not', w === 'Dumbbell Woodchop:true:null/Push-Up:false:null/Cable Woodchops:true:null/Goblet Squat:false:16', w)
+  check('the phone marks a "by feel" lift on weighted kit as weighable; bodyweight and a planned weight are not', w === 'Dumbbell Woodchop:true:null/Push-Up:false:null/Cable Woodchops:true:null/Dumbbell Woodchop:false:8', w)
 }
 
 // 11. BACK STEPS BACK A SCREEN (his watch report, 29 Nov 2026: Back did not go to the screen before)
