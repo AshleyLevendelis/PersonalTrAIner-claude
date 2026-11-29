@@ -50,6 +50,7 @@ import { cookedHint } from '@/lib/as-weighed'
 import { methodSteps } from '@/lib/method-steps'
 import { revealBelowTap } from '@/components/nutrition/reveal'
 import { TOUR_OPENS, useTourStage } from '@/lib/tour-stage'
+import { useBackCloses } from '@/lib/back-closes'
 import { MealMacros, KcalSwatch } from '@/components/nutrition/NutritionRings'
 import { EATING_OUT_SIZES, EATING_OUT_WORDS, eatingOutSizeOf, isEatingOut, type EatingOutController, type EatingOutSize } from '@/lib/eating-out'
 const MealMoveSheet = lazyWithReload(() => import('./nutrition/MealMoveSheet').then(m => ({ default: m.MealMoveSheet })))
@@ -1377,6 +1378,8 @@ function MealSlotRow({
   const [tab, setTab] = useState<'recipe' | 'swap'>('recipe')
   const sheetOpen = expanded && !!option
   const sheetRef = useRef<HTMLDivElement | null>(null)
+  // The phone's Back closes the meal sheet, as Escape and the scrim do (his device test, 29 Nov 2026: it went to Home).
+  useBackCloses(sheetOpen, onToggle)
   useEffect(() => {
     if (!sheetOpen) return
     setTab('recipe')

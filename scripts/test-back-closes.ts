@@ -243,10 +243,27 @@ console.log('\n5. Who uses it (source; the driver proves it on the real screen)'
   const closeBody = lib.slice(lib.indexOf('return () => {'), lib.indexOf('onNavigate()'))
   check('a close by its own button never asks the phone to go back', !/history\.back\(|history\.go\(/.test(closeBody), closeBody.slice(0, 120))
   check('the stack listens for the phone going back and for the app moving', /addEventListener\('popstate'/.test(lib) && /addEventListener\('hashchange'/.test(lib))
+  // EVERY OVERLAY IS A LAYER (his device test, 29 Nov 2026: Back on a meal sheet went Home, on the gear menu it left
+  // the app). The Radix roots register in one place, so a new Dialog, menu or picker cannot forget; the hand-made
+  // overlays register themselves.
+  check('the shared open-state hook registers the layer', /export function useBackClosesOpenState[\s\S]*?useBackCloses\(open && \(!controlled \|\| !!p\.onOpenChange\), \(\) => onOpenChange\(false\)\)/.test(lib))
+  for (const f of ['dialog', 'dropdown-menu', 'select']) {
+    const ui = strip(readFileSync(`src/components/ui/${f}.tsx`, 'utf8'))
+    check(`ui/${f}: its Root goes through the hook and hands Radix its open state`, /useBackClosesOpenState\(/.test(ui) && /open=\{state\.open\}/.test(ui) && /onOpenChange=\{state\.onOpenChange\}/.test(ui))
+  }
   const profile = strip(readFileSync('src/components/ProfileScreen.tsx', 'utf8'))
-  check('Profile is a layer while it is open', /useBackCloses\(open, \(\) => onOpenChange\(false\)\)/.test(profile))
-  check('...and so is the sheet open over it', /useBackCloses\(open && sheet != null, \(\) => setSheet\(null\)\)/.test(profile))
-  check('...Profile before its sheet, so the sheet is the top layer', profile.indexOf('useBackCloses(open, ') > 0 && profile.indexOf('useBackCloses(open, ') < profile.indexOf('useBackCloses(open && sheet'))
+  check('Profile (a Dialog) does not register itself a second time', !/useBackCloses\(open, /.test(profile))
+  check('...and the sheet open over it is its own layer', /useBackCloses\(open && sheet != null, \(\) => setSheet\(null\)\)/.test(profile))
+  const meal = strip(readFileSync('src/components/MealPlan.tsx', 'utf8'))
+  check('the meal sheet is a layer, closed as the scrim closes it', /useBackCloses\(sheetOpen, onToggle\)/.test(meal))
+  const email = strip(readFileSync('src/components/EmailPrompt.tsx', 'utf8'))
+  check('the email prompt is a layer (Back is "Not now")', /useBackCloses\(true, done \? onClose : notNow\)/.test(email))
+  for (const [f, closeName] of [['OwnWorkoutSheet', 'close'], ['OwnPlanEditor', 'onClose']] as const) {
+    const src = strip(readFileSync(`src/components/exercise/${f}.tsx`, 'utf8'))
+    const own = src.indexOf(`useBackCloses(true, ${closeName})`)
+    const pick = src.indexOf('useBackCloses(picking != null, () => setPicking(null))')
+    check(`${f} is a layer, and its exercise picker one above it`, own > 0 && pick > own, { own, pick })
+  }
 }
 
 console.log(`\n${ran} checks ran`)

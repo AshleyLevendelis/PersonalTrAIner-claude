@@ -14,7 +14,7 @@
 // The stack is a small class over "something shaped like window.history", so the gate can drive it with a fake and
 // every order of open, close and Back; the hook below binds one to the real window.
 // ---------------------------------------------------------------------------
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { tabHash } from './app-route'
 
 /** The part of window.history this needs. */
@@ -155,4 +155,25 @@ function phoneBack(): PhoneBack {
 /** Phone app only (main.tsx): the native shell's Back asks window.__ptBack. */
 export function installPhoneBack(): void {
   (window as unknown as { __ptBack?: () => PhoneBack }).__ptBack = phoneBack
+}
+
+/**
+ * EVERY DIALOG, MENU AND PICKER CLOSES ON BACK (his device check, 29 Nov 2026: Back with a meal sheet open jumped to
+ * Home, and with the gear menu open closed the app). The shared Radix wrappers (ui/dialog, ui/dropdown-menu,
+ * ui/select) call this with their own props, so every one of them is a layer while open, controlled or not, and its
+ * own close handler runs on Back. A controlled one with no onOpenChange is not meant to be closed (the tour holds the
+ * gear menu open) and takes no step.
+ */
+export function useBackClosesOpenState(
+  p: { open?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void },
+): { open: boolean | undefined; onOpenChange: (open: boolean) => void } {
+  const controlled = p.open !== undefined
+  const [inner, setInner] = useState(p.defaultOpen ?? false)
+  const open = controlled ? p.open! : inner
+  const onOpenChange = (next: boolean) => {
+    if (!controlled) setInner(next)
+    p.onOpenChange?.(next)
+  }
+  useBackCloses(open && (!controlled || !!p.onOpenChange), () => onOpenChange(false))
+  return { open, onOpenChange }
 }

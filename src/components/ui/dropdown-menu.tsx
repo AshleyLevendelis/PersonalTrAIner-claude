@@ -3,11 +3,14 @@ import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react"
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
+import { useBackClosesOpenState } from "@/lib/back-closes"
 
 function DropdownMenu({
-  ...props
+  open, defaultOpen, onOpenChange, ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
-  return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />
+  // The phone's Back closes it (back-closes.ts useBackClosesOpenState, his device check of 29 Nov 2026).
+  const state = useBackClosesOpenState({ open, defaultOpen, onOpenChange })
+  return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} open={state.open} onOpenChange={state.onOpenChange} />
 }
 
 function DropdownMenuTrigger({

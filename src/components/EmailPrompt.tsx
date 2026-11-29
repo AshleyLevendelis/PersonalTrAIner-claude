@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useBackCloses } from '@/lib/back-closes'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -117,6 +118,8 @@ export function EmailPrompt({ onClose }: { onClose: () => void }) {
     snoozeEmailPrompt()
     onClose()
   }
+  // The phone's Back is "Not now".
+  useBackCloses(true, done ? onClose : notNow)
 
   return (
     <div
