@@ -291,6 +291,9 @@ final class LiftFlow {
 
     static String zoneLine(int zone) { return zone <= 0 ? "" : zoneName(zone); }
 
+    /** The summary's line: "Base for 12 min", in the zone's own word (his device check, 29 Nov 2026: it said "Zone 1"). */
+    static String zoneSummary(int zone, int minutes) { return zone > 0 && minutes > 0 ? zoneName(zone) + " for " + minutes + " min" : ""; }
+
     /** A hold this long ends a paused cardio session ("Hold to end", so a wet wrist cannot). */
     static final long HOLD_TO_END_MS = 1500;
 

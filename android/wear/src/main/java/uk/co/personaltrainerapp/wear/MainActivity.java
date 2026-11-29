@@ -866,7 +866,7 @@ public class MainActivity extends ComponentActivity {
         int minutes = WorkoutService.zoneMinutes(zone);
         space(4);
         String heart = l.zones.readings() > 0 ? "avg " + l.zones.averageBpm() + " bpm" : "";
-        line(36).add(LiftFlow.joined(heart, zone > 0 && minutes > 0 ? "Zone " + zone + " for " + minutes + " min" : ""), TERTIARY, 30, semibold()).max(400);
+        line(36).add(LiftFlow.joined(heart, LiftFlow.zoneSummary(zone, minutes)), TERTIARY, 30, semibold()).max(400);
         // An accidental start must be droppable: quiet, above the one main button.
         Line discard = new Line(this, unit, 64).add("Discard", MUTED, 24, semibold());
         discard.setOnClickListener(v -> showHome());

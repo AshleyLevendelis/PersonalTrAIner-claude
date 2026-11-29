@@ -9,7 +9,7 @@
  * JDK. It needs `javac` and `java`; without them it fails, never skips.
  */
 import { execFileSync } from 'child_process'
-import { mkdtempSync, mkdirSync, writeFileSync, copyFileSync } from 'fs'
+import { mkdtempSync, mkdirSync, writeFileSync, copyFileSync, readFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 
@@ -234,6 +234,7 @@ public final class FlowCheck {
         StringBuilder z = new StringBuilder();
         for (int i = 0; i <= 5; i++) z.append(LiftFlow.zoneLine(i)).append(';');
         out("ui.zones", z.toString());
+        out("ui.zoneSummary", LiftFlow.zoneSummary(1, 12) + "/" + LiftFlow.zoneSummary(4, 3) + "/" + LiftFlow.zoneSummary(0, 5) + "/" + LiftFlow.zoneSummary(2, 0));
         out("ui.summary", LiftFlow.summaryLine(18, 6) + "/" + LiftFlow.liftedLine(4860));
         out("ui.carry", LiftFlow.CARRY_CHANGED_SET_TO_NEXT_SET);
         out("ui.hold", LiftFlow.HOLD_TO_END_MS);
@@ -342,6 +343,8 @@ check('"EXERCISE 2 OF 2" and "SET 2 OF 3"', is('ui.of', 'EXERCISE 2 OF 2/SET 2 O
 check('the set before is shown from set 2 on, a hold in seconds and no weight', is('ui.previous', 'Set 1: 52.5 kg × 8//Set 1: × 30s'), got['ui.previous'])
 check('the rest says the next set, the next exercise, or that it was the last', is('ui.rest', 'Next: set 2 of 3/Next: Plank/That was your last set'), got['ui.rest'])
 check('the five zones are named his way (29 Nov 2026: one short word each, for the curved pill), and none without a zone', is('ui.zones', ';Recovery;Base;Tempo;Threshold;Peak;'), got['ui.zones'])
+check('the done screen names the zone in its word, never "Zone 1" (his device check, 29 Nov 2026)', is('ui.zoneSummary', 'Recovery for 12 min/Threshold for 3 min//'), got['ui.zoneSummary'])
+check('...and the watch\'s done screen draws that line', /LiftFlow\.zoneSummary\(zone, minutes\)/.test(readFileSync('android/wear/src/main/java/uk/co/personaltrainerapp/wear/MainActivity.java', 'utf8')) && !/"Zone " \+ zone/.test(readFileSync('android/wear/src/main/java/uk/co/personaltrainerapp/wear/MainActivity.java', 'utf8')))
 check('the summary says sets, exercises and kilograms', is('ui.summary', '18 sets · 6 exercises/4,860 kg lifted'), got['ui.summary'])
 check('each set opens on the plan\'s numbers until he decides otherwise (one named setting)', is('ui.carry', 'false'))
 check('ending cardio takes a 1.5 s hold', is('ui.hold', '1500'))
