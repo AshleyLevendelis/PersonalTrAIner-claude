@@ -148,12 +148,16 @@ const batch = await ev(`(() => {
     card: card ? card.innerText : '',
   }
 })()`)
-const parsed = (batch?.rows ?? []).map(t => t.match(/^Cook (\d+)g (.+?), keep (\d+)g$/)).filter(Boolean).map(m => ({ cook: +m[1], food: m[2], keep: +m[3] }))
+// AS A COOK SAYS IT (device test, 29 Nov 2026, W10): a weighed food is cooked by its raw weight and kept as a SHARE of
+// the cooked batch ("Cook 380g chicken breast, keep half"), never a raw weight to keep.
+const SHARE = { 'a quarter': 1 / 4, 'a third': 1 / 3, half: 1 / 2, 'two thirds': 2 / 3, 'three quarters': 3 / 4 }
+const parsed = (batch?.rows ?? []).map(t => t.match(/^Cook (\d+)g (.+?), keep (a quarter|a third|half|two thirds|three quarters|about (\d+)%)$/)).filter(Boolean)
+  .map(m => ({ cook: +m[1], food: m[2], share: m[4] ? +m[4] / 100 : SHARE[m[3]] }))
 check('2d. the dinner card lists the batch, a row per food', (batch?.rows.length ?? 0) >= 2 && parsed.length === batch.rows.length, batch)
 check('2e. ...under a line saying to cook it all tonight and keep tomorrow\'s lunch aside', /cook it all tonight/i.test(batch?.heading ?? '') && /tomorrow/i.test(batch?.heading ?? ''), batch?.heading)
-check('2f. every row cooks more than it keeps, and keeps some', parsed.length > 0 && parsed.every(p => p.keep > 0 && p.cook > p.keep), parsed)
+check('2f. every row keeps a share of the cooked batch, never all of it and never a raw weight', parsed.length > 0 && parsed.every(p => p.share > 0 && p.share < 1) && !(batch?.rows ?? []).some(t => /keep \d+g/.test(t)), batch?.rows)
 const tonight = food => { const m = (batch?.card ?? '').match(new RegExp('(\\d+)g ' + food.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?!,)')); return m ? +m[1] : null }
-check('2g. cook minus keep is tonight\'s listed amount, within one kitchen step', parsed.length > 0 && parsed.every(p => tonight(p.food) !== null && Math.abs(p.cook - p.keep - tonight(p.food)) <= 10), parsed.map(p => ({ ...p, tonight: tonight(p.food) })))
+check('2g. the share kept is tomorrow\'s part of the batch: (cook - tonight\'s listed amount) / cook, within the words\' rounding', parsed.length > 0 && parsed.every(p => tonight(p.food) !== null && Math.abs((p.cook - tonight(p.food)) / p.cook - p.share) <= 0.06), parsed.map(p => ({ ...p, tonight: tonight(p.food) })))
 check('2h. the rows sit inside the screen at 390px', !!batch && batch.right <= batch.width + 1, batch && { right: batch.right, width: batch.width })
 await scrollTo('[data-meal-cook-keep]')
 await shoot('leftovers-dinner')
