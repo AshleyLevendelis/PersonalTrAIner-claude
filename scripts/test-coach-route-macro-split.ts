@@ -68,10 +68,14 @@ console.log('3. What changes nothing says why')
 }
 
 console.log('\nAn exact figure in HIS words, whatever preset the tool sent (the lead\'s reviews, 29 Nov 2026)')
-for (const said of ['give me exactly 200 g protein', 'can I have 30% fat', 'set my fat to 30', 'thirty percent fat', 'protein at 180', 'two hundred grams of protein', '180 protein']) {
+for (const said of ['give me exactly 200 g protein', 'can I have 30% fat', 'set my fat to 30', 'thirty percent fat', 'protein at 180', 'two hundred grams of protein', 'protein 180g', 'fat at 30 percent']) {
   check(`a figure: "${said}"`, asksExactSplitFigure(said))
 }
-for (const said of ['switch me to higher protein', 'can I have more protein in my targets', 'lower carb please', 'I had 2 eggs, more protein please', 'switch to lower carb for the next 3 weeks', 'higher protein for 2 weeks', 'lower carbs 3 days a week']) {
+for (const said of ['switch me to higher protein', 'can I have more protein in my targets', 'lower carb please', 'I had 2 eggs, more protein please', 'switch to lower carb for the next 3 weeks', 'higher protein for 2 weeks', 'lower carbs 3 days a week',
+  // The lead's review, 29 Nov 2026: a number that is not the macro's amount never refuses the preset.
+  '2 protein shakes a day, put me on higher protein', '3 protein bars', '4 carb-heavy meals', 'protein at 8 in the morning', 'protein 30 minutes after training', 'higher protein on 4 training days', 'at 3 of my meals', 'my protein is 2 eggs', '100% committed to higher protein', 'a hundred percent sure, lower carb',
+  // The guards on a bare figure, each where it binds: too small to be grams, and a time word after it.
+  'higher protein, and protein at 8 please', 'protein at 30 minutes after training']) {
   check(`no figure: "${said}"`, !asksExactSplitFigure(said))
 }
 

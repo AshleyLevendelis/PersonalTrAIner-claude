@@ -96,7 +96,7 @@ const chat = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
 const c1 = chat.indexOf("const wordsProblem = offerWordsProblem(result.proposal.kind, userSaid, { hedged: isHedged(userSaid ?? ''),")
 const c2 = chat.indexOf("} else if (result.proposal.kind === 'propose_meal_swap' && result.proposal.rawArgs) {")
 check('the app checks before it builds any card, and says its sentence', c1 > 0 && c2 > 0 && c1 < c2 && /if \(wordsProblem\) \{\s*refusal = wordsProblem\.say/.test(chat.slice(c1, c2)))
-check('...and both sides hand the check the coach\'s last turn (a yes is read against it)', /offerWordsProblem\(name, message, \{[^}]*priorCoach \}\)/.test(srv.slice(check1 - 400, check1 + 300)) && /priorCoach: \[\.\.\.messages\]\.reverse\(\)\.find\(m => m\.role === 'assistant'\)/.test(chat))
+check('...and both sides hand the check the coach\'s last turn and his last few (a yes, and kit named a turn back, are read against them)', /offerWordsProblem\(name, message, \{[^}]*priorCoach, recentUser \}\)/.test(srv.slice(check1 - 800, check1 + 300)) && /priorCoach: \[\.\.\.messages\]\.reverse\(\)\.find\(m => m\.role === 'assistant'[^)]*\)[^,]*, recentUser: messages\.filter\(m => m\.role === 'user'\)/.test(chat))
 for (const f of ['offer-rules', 'definite-mention']) {
   const copy = readFileSync(`supabase/functions/_shared/${f}.ts`, 'utf8')
   check(`the server reads the same ${f} (synced copy)`, copy.includes(readFileSync(`src/lib/${f}.ts`, 'utf8')))
@@ -131,6 +131,16 @@ const AWAY_ASK = offerWordsProblem('propose_equipment_adaptation', "I'm in Lisbo
 check('a yes to the coach\'s kit offer lets the card come', offerWordsProblem('propose_equipment_adaptation', 'yes please', { hedged: false, priorCoach: KIT_ASK }) === null)
 check('A YES TO THE APP\'S OWN "TRAIN WHERE YOU ARE, OR PAUSE?" IS ASKED AGAIN, never a kit card', offerWordsProblem('propose_equipment_adaptation', 'yes', { hedged: false, priorCoach: AWAY_ASK })?.rule === 'kit', AWAY_ASK)
 check('...and a yes with no coach turn at all is asked too', offerWordsProblem('propose_equipment_adaptation', 'yeah go on', { hedged: false })?.rule === 'kit')
+// ADVISE, THEN ALLOW (the lead's review, 29 Nov 2026): his own explicit answer is never blocked, whatever word it
+// starts with, and the kit he named a turn or two back counts on the turn that names the days.
+const APP_ASK = AWAY_ASK
+for (const answer of ['Yes, the hotel has a gym', 'Sure, just dumbbells', 'Please switch me to bodyweight', 'nothing at all', 'none', 'just my hotel room', 'a skipping rope', 'a TRX', "my mate's home setup"]) {
+  check(`his own answer to "train where you are, or pause?" is never blocked: "${answer}"`, offerWordsProblem('propose_equipment_adaptation', answer, { hedged: false, priorCoach: APP_ASK }) === null, offerWordsProblem('propose_equipment_adaptation', answer, { hedged: false, priorCoach: APP_ASK }))
+}
+for (const days of ['6 days', 'all week', 'Monday to Friday']) {
+  check(`the days turn after he named the kit: "${days}"`, offerWordsProblem('propose_equipment_adaptation', days, { hedged: false, recentUser: ["I'm in Lisbon next week", 'the hotel gym only has dumbbells'] }) === null)
+}
+check('...but days alone, with nothing he said naming kit or training, is still asked', offerWordsProblem('propose_equipment_adaptation', 'all week', { hedged: false, recentUser: ["I'm in Lisbon next week"] })?.rule === 'kit')
 for (const kit of ['hotel gym for a week, only dumbbells', "I'm away and will only have bands", 'no weights at my mum\'s, bodyweight only', 'I can train in my room but there\'s no equipment']) {
   check(`kit named, the card may come: "${kit}"`, offerWordsProblem('propose_equipment_adaptation', kit, { hedged: false }) === null, offerWordsProblem('propose_equipment_adaptation', kit, { hedged: false }))
 }

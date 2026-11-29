@@ -1322,7 +1322,7 @@ console.log('\nThe exam run of 28 Nov: the five lines the coach is now given')
   check('a bare hello picks up the newest live thing, by name, as the one question', /A BARE HELLO[^\n]*PICKS UP THE THREAD[^\n]*NEWEST LIVE thing they told you, by name/.test(chatCode))
   check('the pregnancy week is said plainly, with the plan\'s 28-week rule as the reason', /THE PREGNANCY WEEK, SAID PLAINLY[^\n]*from 28 weeks the printed plan holds every weight where it was ON PURPOSE[^\n]*midwife or GP/.test(chatCode))
   const ctx = readFileSync(join(ROOT, 'src/lib/setup-answers-context.ts'), 'utf8')
-  check('...and her context carries that rule even with no due date (the exam\'s case)', /no due date given[^\n]*The 28-week rules \(weights hold/.test(ctx))
+  check('...and with no due date her context says the rules are NOT applied yet and start once the due date is on Profile (the exam\'s case; the lead\'s review)', /no due date given[^\n]*The 28-week rules \(weights hold[^\n]*are NOT applied yet: they start once her due date is on Profile/.test(ctx))
   check('an excluded move is declined in the same line with the nearest that fits', /A move their injuries or the pregnancy rules leave out is not on it[^\n]*offer the nearest that IS on it/.test(chatCode))
 }
 

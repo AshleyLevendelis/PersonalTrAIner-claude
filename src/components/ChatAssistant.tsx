@@ -594,6 +594,8 @@ function sessionCutoffHour(preferredTime: string | undefined): number {
 
 /** The coach tools that rebuild the rest of the plan; each card is finished by finishRebuildCard. */
 const REBUILD_CARD_KINDS = new Set(['propose_schedule_change', 'propose_session_length', 'propose_running_goal', 'propose_style_change', 'propose_goal_change', 'propose_concurrent_activity', 'propose_cardio_days'])
+/** The rebuild cards whose Undo writes weeks back THEN a setting: a retry after the setting's save failed must finish. */
+const REBUILD_UNDO_KINDS = REBUILD_CARD_KINDS
 
 /**
  * IS THIS NUMBER IN HIS OWN MESSAGE? Digits, or one to twenty in words. The evidence rule in code (the lead's review
@@ -4924,7 +4926,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       const day = when
       // WHETHER THE SERVER ANSWERED (the lead's review, (d)): the day's own read says so; the phone's copy alone is not
       // enough to put an answer on a set or to judge which session is the lift's latest.
-      const read = await readSetsForDate(profile.id ?? '', day.date)
+      const read = await readSetsForDate(profile.id ?? '', day.date, { includeRefused: false })
       if (read.source !== 'server') return { ok: false, reason: `I couldn't read what you logged on ${day.label}, so nothing was noted. Try again in a moment.` }
       const logs: ExerciseSetLog[] = read.rows
       const weekNo = getActiveMesocycleWeek(planCreatedAt ?? profile.created_at, new Date(`${day.date}T12:00:00`), mesocycle.length || 4)
@@ -7247,7 +7249,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       // EVERY OFFER PASSES ONE CHECKPOINT (stage 1, docs/plans/coach-reaches-everything.md): the coach's server already
       // refuses an offer his words cannot license and answers in words; this is the same rule (offer-rules.ts) held on
       // the phone too, so a coach that has not been redeployed still cannot build the card. The app's sentence here.
-      const wordsProblem = offerWordsProblem(result.proposal.kind, userSaid, { hedged: isHedged(userSaid ?? ''), scope: result.proposal.rawArgs?.scope, priorCoach: [...messages].reverse().find(m => m.role === 'assistant')?.content ?? null })
+      const wordsProblem = offerWordsProblem(result.proposal.kind, userSaid, { hedged: isHedged(userSaid ?? ''), scope: result.proposal.rawArgs?.scope, priorCoach: [...messages].reverse().find(m => m.role === 'assistant' && !!m.content?.trim() && !m.receipt && !m.pendingAction)?.content ?? null, recentUser: messages.filter(m => m.role === 'user').slice(-3).map(m => m.content) })
 
       if (wordsProblem) {
         refusal = wordsProblem.say
@@ -9827,9 +9829,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         if (!row.result?.planAfter) return { refused: UNDO_UNCHECKABLE, keep: false }
         const live = await restoreMesocycle(profile.id).catch(() => null)
         if (!live) return { refused: RECEIPTS_UNDONE.failed, keep: true }
-        // A CARDIO UNDO THAT STOPPED HALF WAY CAN BE FINISHED (the lead's review, (c)): weeks already put back count as
-        // fitting, so a retry after the count failed to save goes through instead of reading as "changed since".
-        const halfDone = row.kind === 'propose_cardio_days' && Array.isArray(row.pre_image) && weeksAlreadyBack(row.pre_image as MesocycleWeek[], live.weeks, undoWeeks)
+        // A REBUILD'S UNDO THAT STOPPED HALF WAY CAN BE FINISHED (the lead's reviews, (c) then S4): every rebuild card puts
+        // its weeks back first and its setting second, so weeks already put back count as fitting, and a retry after the
+        // setting failed to save goes through instead of reading as "changed since" (a goal's targets left new, worst).
+        const halfDone = REBUILD_UNDO_KINDS.has(row.kind) && Array.isArray(row.pre_image) && weeksAlreadyBack(row.pre_image as MesocycleWeek[], live.weeks, undoWeeks)
         if (!halfDone && !undoStillFits(row.result.planAfter, live.weeks, undoWeeks)) return { refused: RECEIPTS_UNDONE.changedSince, keep: true }
       }
       const dayAsWritten = profile.id ? await dayStillAsWritten(row.kind, row.payload, profile.id) : true
@@ -9837,7 +9840,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       if (dayAsWritten === false) return { refused: RECEIPTS_UNDONE.changedSince, keep: true }
       // CARDIO DAYS: the count too, as the card left it (the re-review, MUST): 3 set on Profile since is left alone.
       const cardioCard = row.kind === 'propose_cardio_days' ? row.payload as unknown as CardioDaysPayload : null
-      const cardioBefore = (row.preconditions as { before?: number } | null)?.before ?? 0
+      // The count before is on the card's preconditions; a card without it cannot be put back to a known count.
+      const cardioBefore = (row.preconditions as { before?: number } | null)?.before
+      if (cardioCard && typeof cardioBefore !== 'number') return { refused: RECEIPTS_UNDONE.cannot, keep: false }
       if (cardioCard && ![cardioCard.cardioDays, cardioBefore].includes(profile.cardio_days_per_week ?? 0)) return { refused: RECEIPTS_UNDONE.changedSince, keep: true }
 
       if (row.kind === 'propose_exercise_swap') {

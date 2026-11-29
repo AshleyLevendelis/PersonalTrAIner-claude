@@ -74,6 +74,7 @@ export function weeksUndoWrites(kind: string, payload: Record<string, unknown>, 
     case 'propose_style_change':
     case 'propose_goal_change':
     case 'propose_running_goal':
+    case 'propose_session_length':
     case 'propose_cardio_days':
     case 'propose_concurrent_activity': {
       const from = Number(payload.fromWeek)
