@@ -1,0 +1,20 @@
+{
+  "name": "near-copy-added-with-a-note",
+  "why": "His 28 Nov ruling, near-copies 'Yes, with a note': a version of an exercise he names (a Pendlay row) can be added, priced from its parent, with the card naming the plan's own choice. It used to be 'one to log, not to plan'.",
+  "contextOverrides": {
+    "exercise_summary": "Today (Tuesday): Upper body — Bench Press 3x8 @ 30kg, Bent-Over Row 3x10 @ 30kg, Lat Pulldown 3x10."
+  },
+  "messages": [
+    "add a pendlay row to today's session"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_exercise_add"
+        ]
+      }
+    ]
+  }
+}
