@@ -18,6 +18,7 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
       const ex = window.__firstLoadedLift
       if (/8 sets/i.test(said)) return json({ reply: '', proposal: { kind: 'propose_exercise_dose', rawArgs: { exercise: ex, sets: 8, origin_verbatim_quote: said } } })
       if (/harder/i.test(said)) return json({ reply: '', proposal: { kind: 'propose_exercise_dose', rawArgs: { exercise: ex, sets: 6, origin_verbatim_quote: said } } })
+      if (/go heavier on/i.test(said)) { const d = new Date(String(window.__todayStr) + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' }); return json({ reply: '', proposal: { kind: 'propose_volume_change', rawArgs: { day: d, direction: 'heavier', scope: 'today', origin_verbatim_quote: said } } }) }
       if (/900/.test(said)) return json({ reply: '', proposal: { kind: 'propose_exercise_dose', rawArgs: { exercise: ex, weight_kg: 900, scope: 'today', origin_verbatim_quote: said } } })
       return json({ reply: 'Sure.' })
     }
@@ -66,4 +67,11 @@ const n3 = await cards()
 check('3a. he asks for it harder, no number', await say(`make ${ex} a bit harder`))
 const asked = await until(body, t => /What numbers do you want for/.test(t), 60)
 check('3b. the app asks for his numbers, no card', /What numbers do you want for/.test(asked) && (await cards()) === n3, asked.slice(-200))
+
+console.log('\n4. "Heavier on <lift>" reaches the lift, never the whole day (his device test B7)\n')
+const n4 = await cards()
+check('4a. he asks to go heavier on one lift', await say(`can I go heavier on ${ex} today?`))
+const t4 = await until(body, t => /That's the weight on/.test(t), 60)
+check('4b. no day-volume card is built from the coach\'s volume tool', (await cards()) === n4, await cards())
+check('4c. the app names the lift and asks the weight', new RegExp(`That's the weight on ${ex.replace(/[()]/g, '.')}`).test(t4) && /Tell me the weight you want/.test(t4), t4.slice(-300))
 await finish()

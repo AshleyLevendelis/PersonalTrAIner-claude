@@ -78,6 +78,7 @@ import type { MealKnockOnFn, MealKnockOn } from '@/lib/meal-knock-on'
 import type { PoolOption } from '@/lib/meal-generation'
 import type { FreestyleController } from '@/lib/freestyle'
 import { MEALS_ELSEWHERE_REFUSALS, type MealsElsewhereController } from '@/lib/coach-routes/meals-elsewhere'
+import { oneLiftWeightAsk, oneLiftWeightReply } from '@/lib/one-lift-weight'
 import { buildMealMoveProposal, type MealMovePayload } from '@/lib/meal-move'
 import type { MealRefit } from '@/lib/meal-refit'
 import type { TopUpOutcome, TopUpPlan } from '@/lib/meal-top-up'
@@ -7559,6 +7560,12 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         const adaptation = await buildEquipmentAdaptationProposal(result.proposal.rawArgs)
         if (adaptation && 'refusal' in adaptation) refusal = adaptation.refusal
         else if (adaptation) built = { scopeKey: adaptation.scopeKey, preconditions: adaptation.preconditions, payload: adaptation.payload as unknown as Record<string, unknown>, preImage: adaptation.preImage, diff: adaptation.diff }
+      } else if (result.proposal.kind === 'propose_volume_change' && result.proposal.rawArgs
+        // ONE LIFT'S WEIGHT IS NOT THE DAY'S VOLUME (his device test B7): "heavier on deadlifts" is the dose card's.
+        && oneLiftWeightAsk(userSaid, (mesocycle.find(w => w.week_number === activeSession.liveWeek)?.days.find(d => d.day.toLowerCase() === String(result.proposal?.rawArgs?.day ?? '').toLowerCase())?.exercises ?? []).map(e => e.name))) {
+        const dayName = String(result.proposal.rawArgs.day ?? '')
+        const lift = oneLiftWeightAsk(userSaid, (mesocycle.find(w => w.week_number === activeSession.liveWeek)?.days.find(d => d.day.toLowerCase() === dayName.toLowerCase())?.exercises ?? []).map(e => e.name))!
+        refusal = oneLiftWeightReply(lift, dayName.charAt(0).toUpperCase() + dayName.slice(1).toLowerCase())
       } else if (result.proposal.kind === 'propose_volume_change' && result.proposal.rawArgs) {
         const volume = buildVolumeChangeProposal(result.proposal.rawArgs)
         if (volume && 'refusal' in volume) refusal = volume.refusal
