@@ -1254,7 +1254,8 @@ console.log('\nA change that works against the goal is ASKED about, not just war
   // builders have run (so a trial exists) and BEFORE createPendingAction (so
   // a tier-2 can decline to make a card at all). Pinned as an ORDER rather
   // than on the text of either, per CLAUDE.md's property-not-mechanism rule.
-  const askAt = ui.indexOf('if (shouldAsk(advice.verdict')
+  // Anchored on the call, not the `if (` before it (29 Nov 2026: a sized meal answer now goes first in that condition).
+  const askAt = ui.indexOf('shouldAsk(advice.verdict')
   const rowAt = ui.indexOf('const row = await createPendingAction(')
   const builtAt = ui.indexOf('if (!built) {')
   check('the verdict is consulted after the builders have run', askAt > builtAt && builtAt > 0, { builtAt, askAt })
@@ -1323,6 +1324,7 @@ console.log('\nThe exam run of 28 Nov: the five lines the coach is now given')
   check('the pregnancy week is said plainly, with the plan\'s 28-week rule as the reason', /THE PREGNANCY WEEK, SAID PLAINLY[^\n]*from 28 weeks the printed plan holds every weight where it was ON PURPOSE[^\n]*midwife or GP/.test(chatCode))
   const ctx = readFileSync(join(ROOT, 'src/lib/setup-answers-context.ts'), 'utf8')
   check('...and with no due date her context says the rules are NOT applied yet and start once the due date is on Profile (the exam\'s case; the lead\'s review)', /no due date given[^\n]*The 28-week rules \(weights hold[^\n]*are NOT applied yet: they start once her due date is on Profile/.test(ctx))
+  check('his device test W2: the schedule tool says cardio days a week is the cardio-days tool, never more training days', /ONLY for a LASTING change to which WEEKDAYS they train\. A number of CARDIO days a week[^"]*is propose_cardio_days, never this/.test(chatCode))
   check('an excluded move is declined in the same line with the nearest that fits', /A move their injuries or the pregnancy rules leave out is not on it[^\n]*offer the nearest that IS on it/.test(chatCode))
 }
 
