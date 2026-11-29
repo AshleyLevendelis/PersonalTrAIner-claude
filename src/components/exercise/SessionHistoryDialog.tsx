@@ -13,16 +13,22 @@ import { getSessionHistory, sessionTitle, type SessionHistoryEntry } from '@/lib
 import { getSetsForSession } from '@/lib/set-log-store'
 import { deleteSessionQuestion, deletedSessionLine } from '@/lib/session-delete-words'
 import type { DeletedSession } from '@/lib/session-delete'
-import type { ExerciseSetLog } from '@/lib/types'
+import type { ExerciseSetLog, MesocycleWeek } from '@/lib/types'
+import { isTestingWeekDate } from '@/lib/calibration-anchor'
 
 export function SessionHistoryDialog({
   open,
   onOpenChange,
   profileId,
+  mesocycle,
+  planCreatedAt,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   profileId?: string
+  /** The plan, so the delete question can say when a testing-week session's weights stay in it. */
+  mesocycle?: MesocycleWeek[]
+  planCreatedAt?: string
 }) {
   const [entries, setEntries] = useState<SessionHistoryEntry[]>([])
   const [loading, setLoading] = useState(false)
@@ -62,7 +68,7 @@ export function SessionHistoryDialog({
       const { deleteLoggedSession } = await import('@/lib/session-delete')
       const r = await deleteLoggedSession(profileId, entry.sessionId)
       setConfirming(null)
-      if (!r.ok) { setNote({ sessionId: entry.sessionId, text: r.reason, undo: null }); return }
+      if (!r.ok) { setNote({ sessionId: entry.sessionId, text: r.reason, undo: r.partial ?? null }); if (r.partial) setReloads(n => n + 1); return }
       if (expandedSessionId === entry.sessionId) { setExpandedSessionId(null); setExpandedSets([]) }
       setNote({ sessionId: entry.sessionId, text: deletedSessionLine(sessionTitle(entry)), undo: r.deleted })
       setReloads(n => n + 1)
@@ -170,7 +176,7 @@ export function SessionHistoryDialog({
                 </div>
                 {confirming === entry.sessionId && (
                   <div className="mt-2 space-y-2 rounded-md p-2" style={{ background: 'var(--surface-2, transparent)' }} data-testid="session-delete-confirm">
-                    <p className="text-xs">{deleteSessionQuestion(sessionTitle(entry), entry.totalSets, entry.cardio.length > 0)}</p>
+                    <p className="text-xs">{deleteSessionQuestion(sessionTitle(entry), entry.totalSets, entry.cardio.length > 0, isTestingWeekDate(mesocycle, planCreatedAt, entry.date))}</p>
                     <div className="flex gap-2">
                       <Button size="sm" variant="destructive" className="min-h-[44px] flex-1" disabled={working} onClick={() => void doDelete(entry)} data-testid="session-delete-yes">Delete</Button>
                       <Button size="sm" variant="outline" className="min-h-[44px] flex-1" disabled={working} onClick={() => setConfirming(null)} data-testid="session-delete-no">Keep it</Button>

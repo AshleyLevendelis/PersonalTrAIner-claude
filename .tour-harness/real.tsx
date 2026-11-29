@@ -1273,6 +1273,8 @@ setSupabaseClient(makeFakeSupabase(db) as never)
 // than the words it drew — the cardio drivers check the RPE a tap stored, the
 // same exposure chat.tsx already makes for the coach drivers.
 ;(window as unknown as Record<string, unknown>).__fakeDb = db
+// The session delete's planner, for a driver to ask what no screen offers (a day note is never listed in history).
+;(window as unknown as Record<string, unknown>).__sessionDelete = () => import('@/lib/session-delete')
 
 // The Additional Work row for ?absurd=1. Declared through the same record
 // the app itself writes, so the section renders exactly as it does for a

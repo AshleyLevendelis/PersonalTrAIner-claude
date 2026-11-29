@@ -279,6 +279,7 @@
     "test:coach-texting": "tsx scripts/test-coach-texting.ts",
     "test:coach-tics": "tsx scripts/test-coach-tics.ts",
     "test:chat-log-words": "tsx scripts/test-chat-log-words.ts",
+    "test:session-delete": "tsx scripts/test-session-delete.ts",
     "test:chat-log-date": "tsx scripts/test-chat-log-date.ts",
     "test:swap-for-anything": "tsx scripts/test-swap-for-anything.ts",
     "test:coach-advise-not-refuse": "tsx scripts/test-coach-advise-not-refuse.ts",
