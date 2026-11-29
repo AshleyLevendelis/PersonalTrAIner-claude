@@ -462,6 +462,22 @@ async function main() {
   const noCalMain = await silencedAsync(() => buildReplacementSlot(mainSlot, smith, cleared, wkAA, true, false))
   check('...and at the estimate in a plan that skipped testing, as that plan\'s own lifts are', noCalMain.suggested_load_kg === price('6-8', false), { kg: noCalMain.suggested_load_kg, full: price('6-8', false) })
   const iso = getExerciseEntry('Leg Extensions')!
+  const pushUps = getExerciseEntry('Push-Ups')!
+  check('a bodyweight compound in the main slot keeps its own climbing reps (no weight to carry 6-8)', replacementProgramming(mainSlot, pushUps, cleared, wkAA, true).reps === replacementProgramming(mainSlot, pushUps, cleared, wkAA).reps && replacementProgramming(mainSlot, pushUps, cleared, wkAA).reps !== '6-8', replacementProgramming(mainSlot, pushUps, cleared, wkAA, true))
+  // Held reps need a climbing weight, or a whole block of the main lift neither progresses: a goal that progresses by
+  // reps (conditioning) is where the lift's own bracket would have held the weight.
+  const cond = { ...cleared, fitness_goal: 'conditioning' } as typeof cleared
+  check('a loaded lift in the main slot climbs by weight across the block, whatever the goal', swapStepsLoad(smith, cond, wkAA, 'RPE 7-8', true) === true, swapStepsLoad(smith, cond, wkAA, 'RPE 7-8', true))
+  check('(the same lift outside the main slot does not, for that goal: the check above can fail)', swapStepsLoad(smith, cond, wkAA, 'RPE 7-8') === false, swapStepsLoad(smith, cond, wkAA, 'RPE 7-8'))
+  // END TO END: a whole-block swap of a conditioning plan's main lift for a loaded compound climbs by weight.
+  const condGym = { ...base, fitness_goal: 'conditioning', equipment_access: 'full_gym', injuries: [], training_style: 'bodybuilding',
+    training_experience: 'intermediate', session_duration_preference: '45-60', training_days: SAM_DAYS } as unknown as UserProfile
+  const condPlan = silenced(() => build(condGym, 'cond-main:1'))
+  const mainAt = (() => { for (const w of condPlan) for (const dd of w.days) { const i = dd.exercises.findIndex(e => e.tier === 'tier_1_primary' && (e.suggested_load_kg ?? 0) > 0); if (i >= 0) return { week: w.week_number, day: dd.day, i } } return null })()
+  const condSwapped = mainAt ? await silencedAsync(() => swapExerciseInMesocycle({ mesocycle: condPlan, profile: condGym, currentWeekNumber: mainAt.week, dayName: mainAt.day, exIndex: mainAt.i, newExercise: smith, scope: 'permanent' })) : null
+  const climb = (condSwapped && 'mesocycle' in condSwapped ? (condSwapped as { mesocycle: MesocycleWeek[] }).mesocycle : (condSwapped as unknown as MesocycleWeek[] | null) ?? [])
+    .filter(w => !w.is_deload && !w.isCalibrationWeek).map(w => w.days.find(dd => dd.day === mainAt?.day)?.exercises[mainAt?.i ?? 0]).filter(e => e?.name === smith.name).map(e => e!.suggested_load_kg ?? 0)
+  check('a whole-block swap into a conditioning plan\'s main slot climbs by weight, never flat all block', climb.length >= 2 && climb.some((kg, k) => k > 0 && kg > climb[k - 1]), climb)
   check('an isolation in the main slot keeps its own prescription', replacementProgramming(mainSlot, iso, cleared, wkAA, true).reps === replacementProgramming(mainSlot, iso, cleared, wkAA).reps, replacementProgramming(mainSlot, iso, cleared, wkAA, true))
 }
 

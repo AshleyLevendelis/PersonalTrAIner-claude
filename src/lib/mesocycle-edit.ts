@@ -480,7 +480,9 @@ export function replacementProgramming(
       tempo,
     }
   }
-  const compound = entry.mechanics_tier === 'tier1_compound' || entry.mechanics_tier === 'tier2_compound'
+  // A LOADED compound only: a push-up or an air squat in for a barbell lift has no weight to carry the main lift's low
+  // reps, so it keeps its own climbing bracket (the review of 29 Nov 2026).
+  const compound = (entry.mechanics_tier === 'tier1_compound' || entry.mechanics_tier === 'tier2_compound') && isExternallyLoaded(entry)
   if (takesMainLift && compound && /^\d+(\s*-\s*\d+)?$/.test(slot.reps)) return { sets: slot.sets, reps: slot.reps, rest: slot.rest, tempo }
   const own = repRangeForIncomingExercise(entry, profile, week, slot.intensity)
   if (own != null) return { sets: slot.sets, reps: own, rest: slot.rest, tempo }
@@ -798,7 +800,7 @@ export async function swapExerciseInMesocycle(params: SwapExerciseParams): Promi
     // HER CHOICE IS RECORDED ON THE ROW (swapped_for), so a rebuild of these weeks can carry it through. A swap of
     // a swap keeps the name of the lift she first moved away from.
     const previous = previousLoadingKg != null
-      ? { kg: previousLoadingKg, step: swapStepsLoad(newExercise, profile, week, slot.intensity) }
+      ? { kg: previousLoadingKg, step: swapStepsLoad(newExercise, profile, week, slot.intensity, isMainLift) }
       : undefined
     const built = await buildReplacementSlot(slot, newExercise, profile, week, isMainLift, planCalibrates, previous)
     const replaced: Exercise = { ...built, swapped_for: slot.swapped_for ?? slot.name }
@@ -832,8 +834,11 @@ export async function swapExerciseInMesocycle(params: SwapExerciseParams): Promi
  * The two can never disagree, which a second copy did on its first run (10 Nov 2026: judged against the discounted
  * week-1 price, a dumbbell bench neither climbed by weight nor by reps).
  */
-export function swapStepsLoad(entry: ExerciseEntry, profile: UserProfile, week: Pick<MesocycleWeek, 'phase_label'>, intensity?: string): boolean {
+export function swapStepsLoad(entry: ExerciseEntry, profile: UserProfile, week: Pick<MesocycleWeek, 'phase_label'>, intensity?: string, takesMainLift = false): boolean {
   if (!isExternallyLoaded(entry)) return false
+  // A LOADED LIFT IN THE MAIN SLOT does the main lift's reps (replacementProgramming), which hold across the block, so
+  // its weight climbs as the main lift's does; asking its own bracket would hold both (the review of 29 Nov 2026).
+  if (takesMainLift && (entry.mechanics_tier === 'tier1_compound' || entry.mechanics_tier === 'tier2_compound')) return true
   const isCarry = entry.movement_pattern === 'carry'
   const policy = getGoalPolicy((profile.fitness_goal || 'hypertrophy') as Parameters<typeof getGoalPolicy>[0])
   if (!(policy.progressionEmphasis === 'load' || isCarry || entry.mechanics_tier === 'tier1_compound')) return false
