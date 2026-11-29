@@ -22,6 +22,7 @@
 // is what holds the two together.
 // ---------------------------------------------------------------------------
 import { makeMealsElsewhereController } from '@/lib/coach-routes/meals-elsewhere'
+import { saveMealsElsewhere } from '@/lib/profile-store'
 import { isMovementPrepRow } from '../src/lib/session-duration'
 import { StrictMode, useEffect, useMemo, useState, lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -812,7 +813,13 @@ const routeRec = (): RouteRec => { const w = window as unknown as { __routes?: R
 let elsewhereLive: unknown = null
 const routesElsewhere = makeMealsElsewhereController({
   read: () => elsewhereLive,
-  save: async next => { elsewhereLive = next; routeRec().elsewhere = next; return 'saved' as const },
+  // THE APP'S OWN SAVE against the fake store, read the way App reads it ('saved', 'not-yet' or a throw), so the driver
+  // sees what lands; the live answer follows only what saved (the re-review: it had returned true whatever happened).
+  save: async next => {
+    const result = await saveMealsElsewhere(PROFILE_ID, next).catch(() => 'failed' as const)
+    if (result === 'saved') { elsewhereLive = next; routeRec().elsewhere = next }
+    return result
+  },
 })
 // ?reschedule=1 — HER TRAINING DAYS CHANGED FROM WEEK 2 (27 Oct 2026, verify:workout-scenarios-chat). Every session
 // from week 2 on sits one weekday later than in week 1, the shape a "Monday, Wednesday, Friday instead" rebuild
