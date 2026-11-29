@@ -1,4 +1,5 @@
 import { exerciseAliasFor, normaliseAliasPhrase } from './exercise-aliases'
+import { EXERCISE_DATABASE, logOnlyExercises, machineVersions } from './exercise-db'
 // ---------------------------------------------------------------------------
 // WHICH EXERCISE, ON WHICH DAY — resolved the way a person means it.
 //
@@ -83,93 +84,88 @@ export function resolveExerciseOnDay(arg: string, exercises: { name: string }[])
   const exact = names.indexOf(a)
   if (exact !== -1) return { index: exact }
 
-  // NEVER A SIBLING FOR THE LIFT HE NAMED (the lead's review, 28 Nov 2026, MUST 6): "conventional deadlifts" on a day
-  // holding Romanian Deadlifts went through the alias to "Deadlifts" and matched the RDL as one clean hit, the word
-  // that told the two lifts apart thrown away; "RDLs" reached Single-Leg RDL; "military press" reached Backpack
-  // Overhead Press. Each feeds a swap, a dose change, a removal or a reorder, so a quick Apply acted on the wrong lift.
-  // So every loose hit is held to two rules (CSCS: a variant is a different lift, with its own load and pattern):
-  //   1. a qualifier he SAID (conventional, barbell, standing, military, single-leg...) is in the hit's name, unless
-  //      the hit IS the lift his words name (the alias table: "military press" is the Overhead Press);
-  //   2. where his words name one lift (the alias table), a hit carrying a qualifier that neither his words nor that
-  //      lift has ("romanian", "single leg", "backpack") is a sibling of it, not it, and so is one missing a qualifier
-  //      that lift has (rule 3 below).
-  // A hit that fails is a sibling: when the day holds only siblings he is ASKED which, never given one.
+  // NEVER A SIBLING FOR THE LIFT HE NAMED (the lead's review, 28 Nov 2026, MUST 6, and its re-review): "conventional
+  // deadlifts" on a day holding Romanian Deadlifts matched the RDL; "overhead press" matched Backpack Overhead Press;
+  // "pull ups" matched Scapular Pull-Ups. Each feeds a swap, a dose change, a removal or a reorder. A list of variant
+  // words cannot keep up with the catalogue (the re-review found "suitcase", "scapular", "-es" plurals through it), so
+  // the catalogue itself decides: when his words ARE one catalogue lift (its name, any plural, his shorthand through the
+  // alias table), only that lift on the day answers. Any other lift the loose steps reach is a sibling (CSCS: a variant
+  // is a different lift, with its own load and pattern), and he is asked, never given one. Only words that name no one
+  // catalogue lift ("squats", "the presses") are matched loosely against the day, which is what disambiguates them.
   const spoken = a.replace(/^(?:the|my|those|these|that|this|your)\s+/, '')
-  const alias = exerciseAliasFor(spoken)
-  const said = qualifiersIn(spoken)
-  const aliasWords = alias ? stemSet(alias) : null
-  const siblings = new Set<number>()
-  const isAliasLift = (n: string) => !!aliasWords && sameWords(stemSet(n), aliasWords)
-  const holds = (i: number): boolean => {
-    const n = names[i]
-    if (isAliasLift(n)) return true
-    const nameWords = stemSet(n)
-    if ([...said].some(q => !nameWords.has(q))) return false
-    if (aliasWords && [...qualifiersIn(n)].some(q => !said.has(q) && !aliasWords.has(q))) return false
-    // 3. ...and the other way: a qualifier of the lift his words name ("romanian" for "RDLs") is in the hit's name, so
-    //    "RDLs" never lands on plain Deadlifts.
-    if (aliasWords && [...aliasWords].some(q => QUALIFIERS.has(q) && !nameWords.has(q))) return false
-    return true
+  const named = catalogueLiftFor(spoken)
+  if (named) {
+    const itself = names.map((n, i) => ({ n, i })).filter(({ n }) => sameLift(n, named)).map(({ i }) => i)
+    if (itself.length === 1) return { index: itself[0] }
+    if (itself.length > 1) return { ambiguous: itself.map(i => exercises[i].name) }
+    // Its siblings on the day: what his words reach loosely, and any lift sharing every word of the one he named
+    // ("Romanian Deadlifts" for Deadlifts, "Backpack Overhead Press" for the Overhead Press) or all of whose words
+    // the named one has.
+    const namedWords = liftKey(named).split(' ')
+    const near = [...new Set([...looseHits(a, spoken, names), ...names.map((n, i) => ({ w: liftKey(n).split(' '), i }))
+      .filter(({ w }) => namedWords.every(x => w.includes(x)) || w.every(x => namedWords.includes(x))).map(({ i }) => i)])].sort((x, y) => x - y)
+    return near.length > 0 ? { ambiguous: near.map(i => exercises[i].name), sibling: true } : null
   }
-  // One step's hits: the ones that hold decide; the rest are remembered as siblings.
-  const decide = (hits: number[]): { index: number } | { ambiguous: string[] } | null => {
-    const good = hits.filter(holds)
-    hits.filter(i => !good.includes(i)).forEach(i => siblings.add(i))
-    if (good.length === 1) return { index: good[0] }
-    if (good.length > 1) return { ambiguous: good.map(i => exercises[i].name) }
-    return null
-  }
-  const all = names.map((n, i) => ({ n, i }))
-
-  const substring = decide(all.filter(({ n }) => n.includes(a) || a.includes(n)).map(({ i }) => i))
-  if (substring) return substring
-
-  // Every word of the request appears in the name. Catches "squat barbell" and "barbell squat" (singular) alike,
-  // which substring matching cannot.
-  const words = a.split(' ').filter(w => w.length > 2)
-  if (words.length > 0) {
-    const wordHits = decide(all.filter(({ n }) => words.every(w => n.includes(w) || w.includes(n))).map(({ i }) => i))
-    if (wordHits) return wordHits
-  }
-
-  // HOW HE SAYS IT (Builder C's find, measured by Builder E, 28 Nov 2026): "the squats", "back squats", "RDLs" matched
-  // nothing on a day holding Barbell Back Squat and Romanian Deadlifts, so every coach edit said "I couldn't match".
-  // The coach passes his words. So: a leading "the/my/those" is dropped, each word is compared by its stem (a plural s
-  // or es off, on both sides), and gym shorthand goes through the alias table resolveExerciseName uses. Still only one
-  // hit counts; two is a question.
-  const stems = spoken.split(' ').filter(w => w.length > 1).map(stemOf)
-  if (stems.length > 0) {
-    const stemHits = decide(all.filter(({ n }) => { const nw = n.split(/[^a-z0-9]+/).filter(Boolean).map(stemOf); return stems.every(s => nw.includes(s)) }).map(({ i }) => i))
-    if (stemHits) return stemHits
-  }
-  const alias2 = alias ?? exerciseAliasFor(stems.join(' '))
-  if (alias2) {
-    const target = normalise(alias2)
-    const aliasHits = decide(all.filter(({ n }) => n === target || n.includes(target) || target.includes(n) || stemOf(n) === stemOf(target)).map(({ i }) => i))
-    if (aliasHits) return aliasHits
-  }
-  if (siblings.size > 0) return { ambiguous: [...siblings].sort((x, y) => x - y).map(i => exercises[i].name), sibling: true }
+  const hits = looseHits(a, spoken, names)
+  if (hits.length === 1) return { index: hits[0] }
+  if (hits.length > 1) return { ambiguous: hits.map(i => exercises[i].name) }
   return null
 }
 
-/** Words that tell one variant of a lift from another. A name holding the family word without these is a sibling. */
-const QUALIFIERS = new Set([
-  'conventional', 'romanian', 'sumo', 'stiff', 'deficit', 'trap', 'hex', 'barbell', 'dumbbell', 'kettlebell', 'cable',
-  'machine', 'smith', 'band', 'banded', 'landmine', 'backpack', 'bodyweight', 'weighted', 'standing', 'seated', 'military',
-  'single', 'one', 'incline', 'decline', 'flat', 'front', 'back', 'goblet', 'bulgarian', 'split', 'paused', 'close', 'wide',
-])
-
-/** The words of a name or a phrase, shorthand written out ("db" is dumbbell, "sl" single leg) and singular. */
-function stemSet(s: string): Set<string> {
-  return new Set(normaliseAliasPhrase(s).split(' ').filter(Boolean).map(stemOf))
+/**
+ * The loose steps, first that reaches anything: a substring either way ("Squats" inside "Barbell Squats", or a model's
+ * over-long "Barbell Back Squats" containing the plan's name); every word of the request in the name ("squat
+ * barbell"); every word by its stem (HOW HE SAYS IT, Builder C's find, 28 Nov 2026: "the squats", "back squats", "my
+ * leg presses" matched nothing, so every coach edit said "I couldn't match").
+ */
+function looseHits(a: string, spoken: string, names: string[]): number[] {
+  const all = names.map((n, i) => ({ n, i }))
+  const substring = all.filter(({ n }) => n.includes(a) || a.includes(n))
+  if (substring.length > 0) return substring.map(({ i }) => i)
+  const words = a.split(' ').filter(w => w.length > 2)
+  if (words.length > 0) {
+    const wordHits = all.filter(({ n }) => words.every(w => n.includes(w) || w.includes(n)))
+    if (wordHits.length > 0) return wordHits.map(({ i }) => i)
+  }
+  const stems = spoken.split(/[^a-z0-9]+/).filter(w => w.length > 1).map(stemOf)
+  if (stems.length > 0) {
+    const stemHits = all.filter(({ n }) => { const nw = n.split(/[^a-z0-9]+/).filter(Boolean).map(stemOf); return stems.every(s => nw.includes(s)) })
+    if (stemHits.length > 0) return stemHits.map(({ i }) => i)
+  }
+  return []
 }
 
-function qualifiersIn(s: string): Set<string> {
-  return new Set([...stemSet(s)].filter(w => QUALIFIERS.has(w)))
+/** A name's words in order, shorthand written out ("db" is dumbbell, "sl" single leg), each by its stem, as one key. */
+function liftKey(s: string): string {
+  // Stem first ("presses" to "press"), as the alias normaliser alone makes "presse" of it.
+  const stemmed = s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map(stemOf).join(' ')
+  // IN ORDER: "Cable High-to-Low Fly" and "Cable Low-to-High Fly" share every word and are opposite lifts.
+  return normaliseAliasPhrase(stemmed).split(' ').filter(Boolean).map(stemOf).join(' ')
 }
 
-function sameWords(x: Set<string>, y: Set<string>): boolean {
-  return x.size === y.size && [...x].every(w => y.has(w))
+function sameLift(dayName: string, catalogueName: string): boolean {
+  return liftKey(dayName) === liftKey(catalogueName)
+}
+
+let catalogueKeys: Map<string, string | null> | null = null
+/** The one catalogue lift (the plan's, a machine version, a log-only one) whose name these words are; null when none or two. */
+function catalogueLiftFor(spoken: string): string | null {
+  if (!catalogueKeys) {
+    catalogueKeys = new Map()
+    for (const e of [...EXERCISE_DATABASE, ...machineVersions(), ...logOnlyExercises()]) {
+      const k = liftKey(e.name)
+      const had = catalogueKeys.get(k)
+      catalogueKeys.set(k, had === undefined || had === e.name ? e.name : null)
+    }
+  }
+  const alias = exerciseAliasFor(spoken) ?? exerciseAliasFor(spoken.split(' ').map(stemOf).join(' '))
+  if (alias) return alias
+  return catalogueKeys.get(liftKey(spoken)) ?? null
+}
+
+/** "A", "A or B", "A, B or C". */
+function listOr(xs: string[]): string {
+  return xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}`
 }
 
 /** A word without its plural ending: "squats" -> "squat", "lunges" -> "lunge", "presses" -> "press", "press" stays. */
@@ -245,7 +241,7 @@ export function resolveExerciseOnSession(input: {
       reason: 'ambiguous_exercise',
       // A sibling is a different lift from the one he named, so it is asked about by name, never picked (MUST 6).
       message: hit.sibling
-        ? `${sayDay} doesn't have "${input.exerciseArg.trim()}" as you named it. It has ${hit.ambiguous.join(' and ')}, a different lift. Did you mean ${hit.ambiguous.length === 1 ? 'that' : 'one of those'}?`
+        ? `${sayDay} has ${listOr(hit.ambiguous)} rather than "${input.exerciseArg.trim()}" as you named it. ${hit.ambiguous.length === 1 ? 'Is that the one you mean?' : 'Which one do you mean?'}`
         : `${sayDay} has more than one of those — ${hit.ambiguous.join(' and ')}. Which one?`,
     }
   }

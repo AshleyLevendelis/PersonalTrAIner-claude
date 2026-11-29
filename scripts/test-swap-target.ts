@@ -86,9 +86,9 @@ check('an empty argument resolves to nothing rather than the first row',
 
 console.log('\n3b. How he says it: plurals, articles, shorthand (Builder C\'s find, 28 Nov 2026)\n')
 {
-  const LEG = [{ name: 'Barbell Back Squat' }, { name: 'Romanian Deadlifts' }, { name: 'Leg Press' }]
+  const LEG = [{ name: 'Barbell Squats' }, { name: 'Romanian Deadlifts' }, { name: 'Leg Press' }]
   const at = (arg: string) => { const h = resolveExerciseOnDay(arg, LEG); return h && 'index' in h ? LEG[h.index].name : h }
-  for (const [said, means] of [['squats', 'Barbell Back Squat'], ['the squats', 'Barbell Back Squat'], ['back squats', 'Barbell Back Squat'], ['my leg presses', 'Leg Press'], ['RDLs', 'Romanian Deadlifts'], ['the rdl', 'Romanian Deadlifts'], ['squat', 'Barbell Back Squat']] as const) {
+  for (const [said, means] of [['squats', 'Barbell Squats'], ['the squats', 'Barbell Squats'], ['back squats', 'Barbell Squats'], ['my leg presses', 'Leg Press'], ['RDLs', 'Romanian Deadlifts'], ['the rdl', 'Romanian Deadlifts'], ['squat', 'Barbell Squats']] as const) {
     check(`"${said}" is ${means}`, at(said) === means, at(said))
   }
   const TWO = [{ name: 'Barbell Back Squat' }, { name: 'Goblet Squats' }]
@@ -121,6 +121,34 @@ console.log('\n3b. How he says it: plurals, articles, shorthand (Builder C\'s fi
   }
   // A qualifier he said with no alias behind it: only rule 1 decides (the standing calf raise is not the seated one).
   check('"seated calf raises" on a day with only Calf Raises is asked', asks('seated calf raises', [{ name: 'Calf Raises' }, { name: 'Leg Press' }], 'Calf Raises'), resolveExerciseOnDay('seated calf raises', [{ name: 'Calf Raises' }, { name: 'Leg Press' }]))
+  // The re-review's cases (29 Nov 2026): the catalogue's own names, plurals in -es, variant words no list held.
+  for (const [said, day] of [
+    ['overhead press', 'Backpack Overhead Press'], ['the overhead presses', 'Backpack Overhead Press'],
+    ['leg presses', 'Single-Leg Leg Press'], ['leg press', 'Leg Press Calf Raise'], ['leg extensions', 'Single-Leg Leg Extension'],
+    ['calf raises', 'Single-Leg Calf Raise (Bodyweight)'], ['lat pulldown', 'Single-Arm Lat Pulldown'],
+    ['dumbbell bench press', 'Single-Arm Dumbbell Bench Press'], ['front squats', 'Dumbbell Front Squat'], ['shrugs', 'Dumbbell Shrugs'],
+    ['deadlifts', 'Suitcase Deadlift'], ['pull ups', 'Scapular Pull-Ups'], ['pull ups', 'Pull-Ups (Assisted)'],
+    ['bench presses', 'Dumbbell Bench Press'], ['bench presses', 'Incline Barbell Bench Press'], ['single-leg RDLs', 'Single-Leg Dumbbell RDL'],
+  ] as const) {
+    const d = [{ name: day }, { name: 'Glute Bridge' }]
+    check(`"${said}" on a day with only ${day} is asked`, asks(said, d, day), resolveExerciseOnDay(said, d))
+  }
+  // Word ORDER names the lift: high-to-low and low-to-high share every word and are opposite movements.
+  check('"cable high to low fly" on a day with only the Low-to-High Fly is asked', asks('cable high to low fly', [{ name: 'Cable Low-to-High Fly' }, { name: 'Glute Bridge' }], 'Cable Low-to-High Fly'), resolveExerciseOnDay('cable high to low fly', [{ name: 'Cable Low-to-High Fly' }, { name: 'Glute Bridge' }]))
+  // ...and the lift itself still answers where a word he added is only a description of it, or two hits share a name.
+  for (const [said, day, means] of [
+    ['dumbbell lateral raises', ['Lateral Raises'], 'Lateral Raises'], ['leg press machine', ['Leg Press'], 'Leg Press'],
+    ['cable tricep pushdowns', ['Tricep Pushdowns'], 'Tricep Pushdowns'], ['standing overhead press', ['Overhead Press'], 'Overhead Press'],
+    ['military presses', ['Overhead Press'], 'Overhead Press'], ['standing presses', ['Overhead Press'], 'Overhead Press'],
+    ['pull ups', ['Scapular Pull-Ups', 'Pull-Ups'], 'Pull-Ups'], ['deadlift', ['Suitcase Deadlift', 'Deadlifts'], 'Deadlifts'],
+    ['the presses', ['Leg Press', 'Glute Bridge'], 'Leg Press'],
+  ] as const) {
+    const d = day.map(name => ({ name }))
+    const h = resolveExerciseOnDay(said, d)
+    check(`"${said}" on a day with ${day.join(' and ')} is ${means}`, !!h && 'index' in h && d[h.index].name === means, h)
+  }
+  const twoSib = resolveExerciseOnSession({ exerciseArg: 'deadlifts', sayDay: 'Monday', planDayName: 'Monday', exercises: [{ name: 'Romanian Deadlifts' }, { name: 'Suitcase Deadlift' }, { name: 'Leg Press' }] })
+  check('two siblings: both named, "or", and "Which one"', !twoSib.ok && /Romanian Deadlifts or Suitcase Deadlift rather than "deadlifts"/.test(twoSib.message) && /Which one do you mean\?/.test(twoSib.message), twoSib)
   // ...while the lift itself, named any of his ways, is still found (the rule must not turn every alias into a question).
   const OHP = [{ name: 'Overhead Press' }, { name: 'Push-Ups' }]
   for (const said of ['military press', 'standing press', 'overhead press', 'the overhead presses']) {
@@ -133,7 +161,7 @@ console.log('\n3b. How he says it: plurals, articles, shorthand (Builder C\'s fi
     check(`"${said}" on a day with both deadlifts is ${means}`, !!h && 'index' in h && DL[h.index].name === means, h)
   }
   const sibMsg = resolveExerciseOnSession({ exerciseArg: 'conventional deadlifts', sayDay: 'Monday', planDayName: 'Monday', exercises: RDL_DAY })
-  check('the question names the sibling and says it is a different lift', !sibMsg.ok && sibMsg.reason === 'ambiguous_exercise' && /Romanian Deadlifts, a different lift/.test(sibMsg.message) && /conventional deadlifts/.test(sibMsg.message), sibMsg)
+  check('the question names the sibling and asks if it is the one he means', !sibMsg.ok && sibMsg.reason === 'ambiguous_exercise' && /Romanian Deadlifts rather than/.test(sibMsg.message) && /Is that the one you mean\?/.test(sibMsg.message) && /conventional deadlifts/.test(sibMsg.message), sibMsg)
   const pr = resolveExerciseOnDay('the presses', LEG)
   check('"the presses" (an -es plural, which only the stem reaches) is the Leg Press', !!pr && 'index' in pr && LEG[pr.index].name === 'Leg Press', pr)
 }
