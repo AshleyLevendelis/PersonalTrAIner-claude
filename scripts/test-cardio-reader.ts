@@ -203,7 +203,14 @@ async function main() {
 
   // ---- 3. Session history -----------------------------------------------------
   console.log('\n[3] session history')
+  const readsBefore = cardioReads.length
   const entries: Row[] = await history.getSessionHistory(userId)
+  // Device test, 29 Nov 2026 (B13): with fewer sessions than the page holds the
+  // read asked for date >= 0000-01-01, which Postgres refuses (there is no
+  // year 0), so every history open was a 400 the phone's copy papered over.
+  const historyReads = cardioReads.slice(readsBefore)
+  check('history reads cardio once, with no date the server refuses (no year 0000)',
+    historyReads.length === 1 && historyReads.every(sent => sent.every(f => !/^gte:date:0000/.test(f))), historyReads)
   const thu = entries.find(e => e.date === THU)
   const thuCardio = (thu?.cardio ?? []) as string[]
   check('Thursday\'s session lists its finisher, as its own line (H21)', thuCardio.includes(`${FINISHER} · 30 min · Easy`), thu)

@@ -374,9 +374,9 @@ export async function getSessionHistory(userId: string, limit = 30): Promise<Ses
   // older than that belongs to a page nobody is looking at); from the
   // beginning otherwise. It carries what is still waiting on this phone, so a
   // finisher logged a moment ago is in the history it is opened from.
-  const oldest = rows.length >= limit ? rows[rows.length - 1].date : '0000-01-01'
+  const oldest = rows.length >= limit ? rows[rows.length - 1].date : undefined
   const cardioByDate = new Map<string, string[]>()
-  for (const log of (await readCardioLogs(userId, { from: oldest })).rows) {
+  for (const log of (await readCardioLogs(userId, oldest ? { from: oldest } : {})).rows) {
     // Its heart rate beside it when the phone found one (health-heart.ts, 24 Nov 2026).
     const heart = heartLine(log.avg_heart_rate, log.max_heart_rate)
     cardioByDate.set(log.date, [...(cardioByDate.get(log.date) ?? []), heart ? `${cardioLine(log)} · ${heart}` : cardioLine(log)])

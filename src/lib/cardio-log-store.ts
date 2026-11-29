@@ -616,7 +616,8 @@ function recordSynced(change: SyncedChange): void {
 
 /** A range of days, both ends included. A single day is a range of one; no `to` means "up to now, and anything dated later". */
 export interface CardioRange {
-  from: string
+  /** Absent: from the first log. Never a placeholder date: the server refuses year 0000 (device test, 29 Nov 2026). */
+  from?: string
   to?: string
 }
 
@@ -651,7 +652,8 @@ export async function readCardioLogs(userId: string, range: CardioRange): Promis
   const startedAtSeq = syncSeq
   let server: CardioLog[] | null = null
   try {
-    let query = supabase.from('cardio_logs').select('*').eq('user_id', userId).gte('date', range.from)
+    let query = supabase.from('cardio_logs').select('*').eq('user_id', userId)
+    if (range.from) query = query.gte('date', range.from)
     if (range.to) query = query.lte('date', range.to)
     const { data, error } = await query.order('completed_at', { ascending: false })
     if (!error) server = (data || []) as CardioLog[]
@@ -659,7 +661,7 @@ export async function readCardioLogs(userId: string, range: CardioRange): Promis
     // Thrown rather than returned — the same failure, the same answer below.
   }
 
-  const inRange = (r: { date: string }) => r.date >= range.from && (!range.to || r.date <= range.to)
+  const inRange = (r: { date: string }) => (!range.from || r.date >= range.from) && (!range.to || r.date <= range.to)
   let base: CardioLog[]
   if (server) {
     for (const { seq, change } of recentlySynced) {
