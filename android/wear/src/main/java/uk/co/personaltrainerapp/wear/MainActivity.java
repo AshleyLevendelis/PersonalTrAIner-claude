@@ -792,7 +792,7 @@ public class MainActivity extends ComponentActivity {
         clock = line(112).add("0:00", NUM, 112, bold()).glow(14, WatchStyle.alpha(NUM, 0.35f)).max(390);
         space(6);
         distance = line(38).add("", MINT, 32, bold()).max(380);
-        goal = line(28).add("", MUTED, 22, medium()).max(340);
+        goal = line(30).add("", TERTIARY, 26, semibold()).max(360);
         grow();
         outline("Pause", 250, 80, 34, v -> { WorkoutService.pause(this); showPaused(); });
         space(40);
@@ -805,7 +805,7 @@ public class MainActivity extends ComponentActivity {
         space(100);
         line(28).add("PAUSED", LABEL, 22, semibold()).spacing(0.18f);
         line(104).add(LiftFlow.duration(WorkoutService.activeMs()), TERTIARY, 104, bold()).max(390);
-        line(32).add(distanceWords(), MUTED, 30, semibold());
+        line(32).add(LiftFlow.joined(distanceWords(), LiftFlow.stepsLine(WorkoutService.LIVE.steps)), MUTED, 30, semibold()).max(380);
         grow();
         mint("Resume", 290, 84, 36, true, 0, v -> { WorkoutService.resume(this); showCardio(); });
         space(12);
@@ -857,13 +857,12 @@ public class MainActivity extends ComponentActivity {
         long ms = (l.endedAt > 0 ? l.endedAt : System.currentTimeMillis()) - l.startedAt;
         line(96).add(LiftFlow.duration(ms - l.pausedMs), NUM, 96, bold()).add("min", LABEL, 34, semibold(), 8).glow(14, WatchStyle.alpha(NUM, 0.35f)).max(400);
         space(6);
-        String figures = distanceWords();
-        if (l.readings > 0) figures += (figures.isEmpty() ? "" : " · ") + "avg " + Math.round(l.sumBpm / (double) l.readings) + " bpm";
-        line(36).add(figures, MINT, 30, semibold()).max(400);
+        line(36).add(LiftFlow.joined(distanceWords(), LiftFlow.stepsLine(l.steps)), MINT, 30, semibold()).max(400);
         int zone = WorkoutService.mostlyZone();
         int minutes = WorkoutService.zoneMinutes(zone);
         space(4);
-        line(36).add(zone > 0 && minutes > 0 ? "Zone " + zone + " for " + minutes + " min" : "", TERTIARY, 30, semibold()).max(400);
+        String heart = l.readings > 0 ? "avg " + Math.round(l.sumBpm / (double) l.readings) + " bpm" : "";
+        line(36).add(LiftFlow.joined(heart, zone > 0 && minutes > 0 ? "Zone " + zone + " for " + minutes + " min" : ""), TERTIARY, 30, semibold()).max(400);
         // An accidental start must be droppable: quiet, above the one main button.
         Line discard = new Line(this, unit, 64).add("Discard", MUTED, 24, semibold());
         discard.setOnClickListener(v -> showHome());
@@ -960,12 +959,15 @@ public class MainActivity extends ComponentActivity {
                 // Done: the clock shows the whole session; otherwise this round's time left.
                 clock.text(LiftFlow.duration(ph.done ? WorkoutService.activeMs() : ph.leftMs + 999));
                 goal.text(IntervalFlow.line(ph, l.pMinutes));
+                distance.text(LiftFlow.joined(distanceWords(), LiftFlow.stepsLine(l.steps)));
                 face.progress(ph.done ? 1f : ph.phaseMs > 0 ? 1f - ph.leftMs / (float) ph.phaseMs : 0f, work ? MINT : WatchStyle.VIOLET, WatchStyle.SECONDARY, 222, true);
             } else {
                 clock.text(LiftFlow.duration(WorkoutService.activeMs()));
                 face.progress(0f, MINT, WatchStyle.SECONDARY, 222, true);
+                // STEPS ON FOOT (his report 29 Nov 2026, "the watch screen isn't showing steps"): under the distance.
+                distance.text(distanceWords());
+                goal.text(LiftFlow.stepsLine(l.steps));
             }
-            distance.text(distanceWords());
         }
         if (screen == Screen.PAUSED) {
             float f = planned() ? Math.min(1f, WorkoutService.activeMs() / (l.pMinutes * 60_000f)) : 0f;

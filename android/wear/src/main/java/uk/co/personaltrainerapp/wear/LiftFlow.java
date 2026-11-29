@@ -248,6 +248,15 @@ final class LiftFlow {
 
     static final String LAST_REST_LINE = "That was your last set";
 
+    /** "1,234 steps", or "" when this activity records none (steps < 0: a bike, a row). */
+    static String stepsLine(long steps) {
+        if (steps < 0) return "";
+        return String.format(Locale.UK, "%,d %s", steps, steps == 1 ? "step" : "steps");
+    }
+
+    /** The parts that are there, joined: "0.4 km · 512 steps". */
+    static String joined(String a, String b) { return a.isEmpty() ? b : b.isEmpty() ? a : a + " · " + b; }
+
     /** "18 sets · 6 exercises". */
     static String summaryLine(int sets, int exercises) {
         return sets + (sets == 1 ? " set · " : " sets · ") + exercises + (exercises == 1 ? " exercise" : " exercises");

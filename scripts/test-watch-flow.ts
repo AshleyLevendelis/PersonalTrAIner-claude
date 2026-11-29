@@ -179,6 +179,8 @@ public final class FlowCheck {
         out("ui.summary", LiftFlow.summaryLine(18, 6) + "/" + LiftFlow.liftedLine(4860));
         out("ui.carry", LiftFlow.CARRY_CHANGED_SET_TO_NEXT_SET);
         out("ui.hold", LiftFlow.HOLD_TO_END_MS);
+        out("ui.steps", LiftFlow.stepsLine(1234) + "/" + LiftFlow.stepsLine(1) + "/" + LiftFlow.stepsLine(0) + "/" + LiftFlow.stepsLine(-1));
+        out("ui.joined", LiftFlow.joined("0.4 km", "512 steps") + "/" + LiftFlow.joined("84 kcal", "") + "/" + LiftFlow.joined("", "5 steps"));
     }
 }
 `)
@@ -266,6 +268,8 @@ check('the five zones are named his way, no "fat burn" or "aerobic", and none wi
 check('the summary says sets, exercises and kilograms', is('ui.summary', '18 sets · 6 exercises/4,860 kg lifted'), got['ui.summary'])
 check('each set opens on the plan\'s numbers until he decides otherwise (one named setting)', is('ui.carry', 'false'))
 check('ending cardio takes a 1.5 s hold', is('ui.hold', '1500'))
+check('steps are counted in words, and not shown for an activity that records none', is('ui.steps', '1,234 steps/1 step/0 steps/'), got['ui.steps'])
+check('distance and steps join with a dot, either alone without one', is('ui.joined', '0.4 km · 512 steps/84 kcal/5 steps'), got['ui.joined'])
 
 console.log(`\n${ran} checks ran`)
 if (failures > 0) { console.error(`${failures} failure(s)`); process.exit(1) }
