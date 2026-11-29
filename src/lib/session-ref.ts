@@ -182,6 +182,8 @@ export function sessionRefForDayArg(dayArg: string, ctx: DayArgContext): Session
   const todayIdx = new Date(`${todayDate}T12:00:00`).getDay()
   const byDate = (iso: string) => cells.find(c => c.date === iso)
   const last = /^last\s+/.test(a)
+  // "next Monday" said ON a Monday is a week ahead, never today (the review of 29 Nov 2026).
+  const next = /^next\s+/.test(a)
   const word = a.replace(/^(?:last|this|next|on)\s+/, '').replace(/'s$/, '')
   let cell: SessionRefCell | undefined
   if (!word || word === 'today') {
@@ -193,12 +195,18 @@ export function sessionRefForDayArg(dayArg: string, ctx: DayArgContext): Session
     const prefixed = WEEKDAYS.filter(w => word.length >= 3 && (w.startsWith(word) || word.startsWith(w)))
     const idx = exact !== -1 ? exact : prefixed.length === 1 ? WEEKDAYS.indexOf(prefixed[0]) : -1
     if (idx === -1) return unknown
-    const ahead = (idx - todayIdx + 7) % 7
+    const ahead = (idx - todayIdx + 7) % 7 || (next ? 7 : 0)
     // ONE EXCEPTION, the moved session: this week's Monday moved to today or later is still "my Monday session".
     const pastOne = ahead === 0 ? undefined : byDate(dateIn(ahead - 7))
-    cell = !last && pastOne?.movedTo && pastOne.movedTo.date >= todayDate
-      ? pastOne
-      : byDate(dateIn(last ? (ahead === 0 ? -7 : ahead - 7) : ahead))
+    const wanted = dateIn(last ? (ahead === 0 ? -7 : ahead - 7) : ahead)
+    cell = !last && pastOne?.movedTo && pastOne.movedTo.date >= todayDate ? pastOne : byDate(wanted)
+    // A REAL DAY OUT OF REACH IS SAID AS ONE, never "I don't have a Thursday on your plan" (it does): the days this
+    // lookup was handed stop short of it.
+    if (!cell) {
+      const [, m, d] = wanted.split('-').map(Number)
+      const said = `${WEEKDAYS[idx][0].toUpperCase()}${WEEKDAYS[idx].slice(1)} ${d} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1]}`
+      return { refusal: `${said} is further ahead than I can change from here yet.` }
+    }
   }
   if (!cell) return unknown
 
