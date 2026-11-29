@@ -83,9 +83,9 @@ export function buildCoachSetupAnswers(profile: SetupAnswersProfile | null | und
   if (isPregnant(profile)) {
     const weeks = pregnancyWeeksOn(profile.due_date ?? null, today)
     if (weeks == null) {
-      lines.push('Pregnancy: no due date given, so the plan treats her as past 16 weeks (no lying flat on the back, no impact).')
+      lines.push(`Pregnancy: no due date given, so the plan treats her as past 16 weeks (no lying flat on the back, no impact). The 28-week rules (weights hold where they are, sets stop at effort 7, no face-down work) are NOT applied yet: they start once her due date is on Profile. If she says she is 28 weeks or more, say plainly that those rules start from her due date and that adding it on Profile turns them on; never say they are why her plan looks as it does. ${PREGNANCY_WEEK_RULE}`)
     } else if (lateInPregnancy(profile, today)) {
-      lines.push(`Pregnancy: about week ${weeks} by her due date (${profile.due_date}). From 28 weeks the weights hold, sets stop at effort 7, and there is no face-down work. ${PREGNANCY_WEEK_RULE}`)
+      lines.push(`Pregnancy: about week ${weeks} by her due date (${profile.due_date}). From 28 weeks the weights hold ON PURPOSE (the printed plan keeps each lift where it was), sets stop at effort 7, and there is no face-down work: asked why her weights stopped going up, that is the answer, with the week. ${PREGNANCY_WEEK_RULE}`)
     } else {
       lines.push(`Pregnancy: about week ${weeks} by her due date (${profile.due_date}). The 28-week rules (weights hold, effort 7, no face-down work) have not started. ${PREGNANCY_WEEK_RULE}`)
     }

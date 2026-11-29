@@ -43,6 +43,29 @@ export function readMacroPreset(said: string): Preset | 'custom' | null {
   return null
 }
 
+/**
+ * AN EXACT SPLIT FIGURE IN HIS WORDS (the lead's reviews of item 1, 29 Nov 2026). It fires ONLY when a number is set AS
+ * a macro's amount, so a preset he asked for is never refused over a number that means something else:
+ *   - grams attached to a macro: "200 g protein", "protein 180g", "two hundred grams of protein";
+ *   - a percent attached to a macro: "30% fat", "fat at 30 percent", "thirty percent fat" (never "100% committed");
+ *   - "protein to/at/= N" with N grams-sized (20 or more) and no time or count word after it ("set my fat to 30",
+ *     "protein at 180"; never "protein at 8 in the morning", "protein 30 minutes after training").
+ * Such a figure is the custom split on Nutrition, never one of the four presets the tool's enum offers.
+ */
+export function asksExactSplitFigure(userSaid: string): boolean {
+  const t = userSaid.toLowerCase()
+  const word = String.raw`(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|a hundred|one hundred|two hundred|three hundred)(?:[- ](?:one|two|three|four|five|six|seven|eight|nine))?`
+  const num = String.raw`(?:\d+|${word})`
+  const macro = String.raw`(?:protein|carbs?|carbohydrates?|fats?)`
+  const grams = String.raw`(?:g|grams?)`
+  const pct = String.raw`(?:%|percent\b|per ?cent\b)`
+  if (new RegExp(String.raw`\b${num}\s*${grams}\s+(?:of\s+)?${macro}\b`).test(t)) return true
+  if (new RegExp(String.raw`\b${macro}\s+(?:(?:to|at|of|=|:)\s*)?${num}\s*${grams}\b`).test(t)) return true
+  if (new RegExp(String.raw`\b${num}\s*${pct}\s*(?:of\s+(?:my\s+)?(?:calories\s+(?:from|as|in)\s+)?)?${macro}\b`).test(t)) return true
+  if (new RegExp(String.raw`\b${macro}\s+(?:(?:to|at|=|:)\s*)?${num}\s*${pct}`).test(t)) return true
+  const bare = new RegExp(String.raw`\b${macro}\s+(?:to|at|=|:)\s*(\d+)\b(?!\s*(?:minutes?|mins?|hours?|hrs?|am|pm|o'?clock|in the|days?|weeks?|months?|meals?|times?|sets?|reps?|eggs?|shakes?|bars?|scoops?|servings?|portions?))`).exec(t)
+  return !!bare && Number(bare[1]) >= 20
+}
 export function planMacroSplit(profile: UserProfile, said: string): MacroSplitPlan {
   const preset = readMacroPreset(said)
   if (preset === null) return { ok: false, reason: MACRO_SPLIT_REFUSALS.which }

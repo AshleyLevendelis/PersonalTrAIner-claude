@@ -70,6 +70,11 @@ export const EXERCISE_ALIASES: Readonly<Record<string, string>> = {
   'bulgarian split squat': 'Bulgarian Split Squats',
   'bss': 'Bulgarian Split Squats',
   'goblet squat': 'Goblet Squats',
+  // A bodyweight squat is an air squat (Builder C's exam find, 29 Nov 2026: it reached "Bodyweight Squat Marches", a
+  // marching warm-up drill, or nothing). CSCS: the unloaded squat is the air squat; the marches are another drill.
+  'bodyweight squat': 'Air Squat',
+  'body weight squat': 'Air Squat',
+  'bw squat': 'Air Squat',
   // Deadlift.
   'deadlift': 'Deadlifts',
   'conventional deadlift': 'Deadlifts',
@@ -115,6 +120,8 @@ const WORD_EXPANSIONS: Readonly<Record<string, string>> = {
 
 /** "RDLs" -> "rdl", "pull-ups" -> "pull up"; "press" and "bss" keep their double s. */
 function singular(word: string): string {
+  // "presses", "crunches", "boxes": the -es goes (it had made "presse" of "presses", so "bench presses" missed its alias).
+  if (word.length > 4 && /(ss|sh|ch|x)es$/.test(word)) return word.slice(0, -2)
   if (word.length >= 3 && word.endsWith('s') && !word.endsWith('ss')) return word.slice(0, -1)
   return word
 }

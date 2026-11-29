@@ -6,7 +6,7 @@
 // imperative-classifier.ts.
 // ---------------------------------------------------------------------------
 
-import { getExerciseEntry, searchExerciseCatalog, slugifyExerciseName, type ExerciseEntry } from './exercise-db'
+import { EXERCISE_DATABASE, getExerciseEntry, searchExerciseCatalog, slugifyExerciseName, type ExerciseEntry } from './exercise-db'
 import { isExternallyLoaded } from './load-prescription'
 import { effortFromWords, EFFORTS, type EffortKey } from './cardio-effort'
 import { exerciseAliasFor, normaliseAliasPhrase } from './exercise-aliases'
@@ -329,6 +329,12 @@ function isCertainCatalogueMatch(query: string, name: string): boolean {
   return ` ${wordsOf(name)}`.includes(` ${q}`)
 }
 
+/** "Air Squats" to "Air Squat", "Bench Presses" to "Bench Press": a plural reaches an entry the catalogue keeps in the
+ *  singular (Builder C's exam find, 29 Nov 2026: "air squats" was unknown while "air squat" resolved). */
+function singularLastWord(phrase: string): string {
+  return phrase.replace(/(ss|sh|ch|x)es$/i, '$1').replace(/([^s])s$/i, '$1')
+}
+
 export function resolveExerciseName(phrase: string, todaysPlanExerciseNames: string[]): ExerciseResolution {
   const trimmed = phrase.trim()
   // AN EMPTY PHRASE MATCHES NOTHING, and saying so here is not belt-and-braces.
@@ -367,6 +373,16 @@ export function resolveExerciseName(phrase: string, todaysPlanExerciseNames: str
   if (inPlan.length === 1) {
     const entry = getExerciseEntry(inPlan[0])
     if (entry) return { resolution: 'resolved', exerciseId: entry.id, exerciseName: entry.name, via: 'plan' }
+  }
+
+  // A PLURAL OF A NAME THE CATALOGUE KEEPS SINGULAR ("air squats", Builder C's exam find), after the alias and today's
+  // plan have been heard (the lead's review, 29 Nov 2026): certain only for one of the plan's own catalogue lifts; a
+  // machine version or a log-only name is offered, as the search below offers it.
+  const singular = singularLastWord(trimmed)
+  const singularEntry = singular !== trimmed ? getExerciseEntry(singular) : undefined
+  if (singularEntry) {
+    if (EXERCISE_DATABASE.includes(singularEntry)) return { resolution: 'resolved', exerciseId: singularEntry.id, exerciseName: singularEntry.name, via: 'exact' }
+    return { resolution: 'ambiguous', candidates: [singularEntry] }
   }
 
   // Global search (prefix/substring). A hit is CERTAIN only when the words

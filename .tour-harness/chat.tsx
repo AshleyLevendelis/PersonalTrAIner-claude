@@ -813,8 +813,8 @@ const routeRec = (): RouteRec => { const w = window as unknown as { __routes?: R
 let elsewhereLive: unknown = null
 const routesElsewhere = makeMealsElsewhereController({
   read: () => elsewhereLive,
-  // THE APP'S OWN SAVE against the fake store, read the way App reads it ('saved', 'not-yet' or a throw), so the driver
-  // sees what lands; the live answer follows only what saved (the re-review: it had returned true whatever happened).
+  // THE APP'S OWN SAVE against the fake store, read three ways as App reads it ('saved', 'not-yet', or a throw read as
+  // 'failed'; D's controller says each in its own words), and the live answer follows only what saved.
   save: async next => {
     const result = await saveMealsElsewhere(PROFILE_ID, next).catch(() => 'failed' as const)
     if (result === 'saved') { elsewhereLive = next; routeRec().elsewhere = next }

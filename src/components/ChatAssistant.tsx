@@ -1,5 +1,5 @@
 import { Fragment, useState, useRef, useEffect, useLayoutEffect, useCallback, type ReactNode } from 'react'
-import { offerWordsProblem, scopeChoiceNeeded, asksToPause } from '@/lib/offer-rules'
+import { offerWordsProblem, exchangeUserTurns, scopeChoiceNeeded, asksToPause } from '@/lib/offer-rules'
 import { healthConditionsOf, healthConditionsInWords, mealRestrictionsOf, noteForProfile, isPregnant, saidPregnant, PREGNANCY_TICK_WORDS } from '@/lib/health-conditions'
 import { plainTyped } from '@/lib/typed-text'
 import { isRunningGoal, runningGoalLabel, raceDateWords, weeksBetween, reachableByRace, chooseRunningDays, raceDateMissing, RACE_DATE_QUESTION } from '@/lib/running'
@@ -98,7 +98,7 @@ import { planStartDate } from '@/lib/program-calendar'
 import { ask, whichOne, didNotSave, personalBest, bestReadingOf, recordPhrase, weeksOnPlanSentence, turnedDownLine, whenSaid, NOT_LOADED_YET, WEEK_NOT_LOADED, RECEIPTS, RECEIPTS_UNDONE, SESSION_KIND_BLOCK_ADDED, sessionKindOtherDayDone, LOG_WORDS, OFFER_UNREACHABLE, SCOPE, MORE_MEALS, DAY_MOVE, REBALANCE, PLAN_RESTART, layoffCardLine, coachShortcutLabel } from '@/lib/coach-voice'
 import { layoffStatus, NO_LAYOFF, type LayoffStatus } from '@/lib/layoff'
 import { restartStillOffered } from '@/lib/plan-restart'
-import { getLastWorkingSessionDate, getSetsForDates, ensureSessionSynced, writeHistoricalSession, type SaveSetInput } from '@/lib/set-log-store'
+import { getLastWorkingSessionDate, getSetsForDates, readSetsForDate, ensureSessionSynced, writeHistoricalSession, type SaveSetInput } from '@/lib/set-log-store'
 import { isHedged } from '@/lib/definite-mention'
 import { KIT_ITEMS, KIT_ITEM_LABELS, isKitItem, kitStatementInUserWords, kitItemsSaidNotOwned, describeKitStatement, kitItemsFor, kitOf, kitLine, kitInWords, type KitStatement } from '@/lib/kit-list'
 import type { KitController } from '@/lib/kit-change'
@@ -166,7 +166,7 @@ import { planOwnWorkoutOffer, applyOwnWorkout, undoOwnWorkout, ownWorkoutStopAtA
 import { dayLengthParts, formatDayLength } from '@/lib/session-duration'
 import { planDaysForDate } from '@/lib/plan-week'
 import { restoreMesocycle } from '@/lib/mesocycle-persistence'
-import { offerStillHolds, fingerprintWeeks, undoStillFits, weeksUndoWrites, dayStillAsWritten, planReadsAsBefore } from '@/lib/offer-still-holds'
+import { offerStillHolds, fingerprintWeeks, undoStillFits, weeksAlreadyBack, weeksUndoWrites, dayStillAsWritten, planReadsAsBefore } from '@/lib/offer-still-holds'
 import { dayHasSession } from '@/lib/day-verbs'
 import { planTrainToday, asksForWeightsSession } from '@/lib/train-today'
 import { readBorrowedDay, writeBorrowedDay } from '@/lib/borrowed-day'
@@ -594,12 +594,17 @@ function sessionCutoffHour(preferredTime: string | undefined): number {
 
 /** The coach tools that rebuild the rest of the plan; each card is finished by finishRebuildCard. */
 const REBUILD_CARD_KINDS = new Set(['propose_schedule_change', 'propose_session_length', 'propose_running_goal', 'propose_style_change', 'propose_goal_change', 'propose_concurrent_activity', 'propose_cardio_days'])
+/** The rebuild cards whose Undo writes weeks back THEN a setting: a retry after the setting's save failed must finish. */
+const REBUILD_UNDO_KINDS = REBUILD_CARD_KINDS
 
 /**
  * IS THIS NUMBER IN HIS OWN MESSAGE? Digits, or one to twenty in words. The evidence rule in code (the lead's review
  * SHOULD 5, then MUST 2 of item 1): a number the coach sends that his words do not hold is asked about, never written.
  */
 const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty']
+/** Undo of a card whose plan could not be read back after Apply: nothing to check it against, so nothing is written. */
+const UNDO_UNCHECKABLE = "I can't check your plan is still as that change left it, so I've left it as it is. Ask me for the change you want and I'll do it from here."
+
 function numberInHisWords(n: number, userSaid: string): boolean {
   const said = userSaid.toLowerCase()
   return new RegExp(`(^|[^\\d.])${String(n).replace('.', '\\.')}(?![\\d])`).test(said) || (Number.isInteger(n) && n >= 0 && n <= 20 && new RegExp(`\\b${NUMBER_WORDS[n]}\\b`).test(said))
@@ -3586,8 +3591,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       const { planMacroSplit } = await import('@/lib/coach-routes/macro-split')
       // AN EXACT FIGURE IS READ FROM HIS WORDS (MUST 2): the tool's enum turns "exactly 200 g protein" into a preset, so
       // a gram or percent figure in his message is pointed at the custom split, whatever the model chose.
-      if (/\d+\s*(?:%|g\b|grams?\b|percent\b|per ?cent\b)/i.test(userSaid)) {
-        const { MACRO_SPLIT_REFUSALS } = await import('@/lib/coach-routes/macro-split')
+      const { MACRO_SPLIT_REFUSALS, asksExactSplitFigure } = await import('@/lib/coach-routes/macro-split')
+      if (asksExactSplitFigure(userSaid)) {
         return { refusal: MACRO_SPLIT_REFUSALS.custom }
       }
       const plan = planMacroSplit(profile, String(rawArgs.split ?? ''))
@@ -4919,9 +4924,11 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       if (when.kind === 'refused') return { ok: false, reason: when.say }
       if (when.kind !== 'past') return { ok: false, reason: "Tell me which day you did it." }
       const day = when
-      let logs: ExerciseSetLog[] = []
-      try { logs = (await getSetsForDates(profile.id ?? '', [day.date])).get(day.date) ?? [] }
-      catch { return { ok: false, reason: `I couldn't read what you logged on ${day.label}, so nothing was noted. Try again in a moment.` } }
+      // WHETHER THE SERVER ANSWERED (the lead's review, (d)): the day's own read says so; the phone's copy alone is not
+      // enough to put an answer on a set or to judge which session is the lift's latest.
+      const read = await readSetsForDate(profile.id ?? '', day.date, { includeRefused: false })
+      if (read.source !== 'server') return { ok: false, reason: `I couldn't read what you logged on ${day.label}, so nothing was noted. Try again in a moment.` }
+      const logs: ExerciseSetLog[] = read.rows
       const weekNo = getActiveMesocycleWeek(planCreatedAt ?? profile.created_at, new Date(`${day.date}T12:00:00`), mesocycle.length || 4)
       const thatDay = mesocycle.find(w => w.week_number === weekNo)?.days.find(d => d.day === day.dayName)
       const plan = planLiftEffort({
@@ -7242,7 +7249,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       // EVERY OFFER PASSES ONE CHECKPOINT (stage 1, docs/plans/coach-reaches-everything.md): the coach's server already
       // refuses an offer his words cannot license and answers in words; this is the same rule (offer-rules.ts) held on
       // the phone too, so a coach that has not been redeployed still cannot build the card. The app's sentence here.
-      const wordsProblem = offerWordsProblem(result.proposal.kind, userSaid, { hedged: isHedged(userSaid ?? ''), scope: result.proposal.rawArgs?.scope })
+      const wordsProblem = offerWordsProblem(result.proposal.kind, userSaid, { hedged: isHedged(userSaid ?? ''), scope: result.proposal.rawArgs?.scope, priorCoach: [...messages].reverse().find(m => m.role === 'assistant' && !!m.content?.trim() && !m.receipt && !m.pendingAction)?.content ?? null, recentUser: exchangeUserTurns(messages.filter(m => !!m.content?.trim() && !m.receipt && !m.pendingAction && m.content !== userSaid).slice(-12).map(m => ({ role: m.role, content: m.content, recent: !m.created_at || Date.now() - new Date(m.created_at).getTime() < 30 * 60_000 })), userSaid) })
 
       if (wordsProblem) {
         refusal = wordsProblem.say
@@ -9591,7 +9598,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     // same way Undo reads it, so a later change to those weeks can be told from this one (offer-still-holds.ts).
     let planAfter: Record<string, string> | undefined
     if (row.pre_image && status !== 'failed' && profile.id) {
-      const stored = await restoreMesocycle(profile.id).catch(() => null)
+      // Read twice before giving up (the lead's review, (b)): with no record, the Undo is refused rather than written blind.
+      const stored = await restoreMesocycle(profile.id).catch(() => null) ?? await restoreMesocycle(profile.id).catch(() => null)
       if (stored) planAfter = fingerprintWeeks(stored.weeks)
     }
     receipt = { ...receipt, ...(appliedScope ? { scope: appliedScope } : {}), ...(planAfter ? { planAfter } : {}) }
@@ -9815,17 +9823,27 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       // to them was wiped while its own card still said it had happened. The weeks this undo would write must read
       // as they did when the card landed; a moved or swapped day must still hold this card's move or swap.
       const undoWeeks = Array.isArray(row.pre_image) ? weeksUndoWrites(row.kind, row.payload, row.result?.scope, row.pre_image as MesocycleWeek[]) : null
-      if (undoWeeks && row.result?.planAfter && profile.id) {
+      if (undoWeeks && profile.id) {
+        // NO RECORD OF THE PLAN AFTER APPLY, NO UNCHECKED UNDO (the lead's review, (b)): a whole run of weeks written back
+        // blind could wipe a change made since. Said, and the Undo goes.
+        if (!row.result?.planAfter) return { refused: UNDO_UNCHECKABLE, keep: false }
         const live = await restoreMesocycle(profile.id).catch(() => null)
         if (!live) return { refused: RECEIPTS_UNDONE.failed, keep: true }
-        if (!undoStillFits(row.result.planAfter, live.weeks, undoWeeks)) return { refused: RECEIPTS_UNDONE.changedSince, keep: true }
+        // A REBUILD'S UNDO THAT STOPPED HALF WAY CAN BE FINISHED (the lead's reviews, (c) then S4): every rebuild card puts
+        // its weeks back first and its setting second, so weeks already put back count as fitting, and a retry after the
+        // setting failed to save goes through instead of reading as "changed since" (a goal's targets left new, worst).
+        const halfDone = REBUILD_UNDO_KINDS.has(row.kind) && Array.isArray(row.pre_image) && weeksAlreadyBack(row.pre_image as MesocycleWeek[], live.weeks, undoWeeks)
+        if (!halfDone && !undoStillFits(row.result.planAfter, live.weeks, undoWeeks)) return { refused: RECEIPTS_UNDONE.changedSince, keep: true }
       }
       const dayAsWritten = profile.id ? await dayStillAsWritten(row.kind, row.payload, profile.id) : true
       if (dayAsWritten === null) return { refused: RECEIPTS_UNDONE.failed, keep: true }
       if (dayAsWritten === false) return { refused: RECEIPTS_UNDONE.changedSince, keep: true }
       // CARDIO DAYS: the count too, as the card left it (the re-review, MUST): 3 set on Profile since is left alone.
       const cardioCard = row.kind === 'propose_cardio_days' ? row.payload as unknown as CardioDaysPayload : null
-      if (cardioCard && (profile.cardio_days_per_week ?? 0) !== cardioCard.cardioDays) return { refused: RECEIPTS_UNDONE.changedSince, keep: true }
+      // The count before is on the card's preconditions; a card without it cannot be put back to a known count.
+      const cardioBefore = (row.preconditions as { before?: number } | null)?.before
+      if (cardioCard && typeof cardioBefore !== 'number') return { refused: RECEIPTS_UNDONE.cannot, keep: false }
+      if (cardioCard && ![cardioCard.cardioDays, cardioBefore].includes(profile.cardio_days_per_week ?? 0)) return { refused: RECEIPTS_UNDONE.changedSince, keep: true }
 
       if (row.kind === 'propose_exercise_swap') {
         const payload = row.payload as unknown as ExerciseSwapPayload

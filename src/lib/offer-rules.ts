@@ -180,6 +180,59 @@ export function asksToPause(message: string | null | undefined): boolean {
     || /\bstop\s+(my|the)\s+(plan|training|program(me)?|workouts)\s+(for|until|till|while)\b/.test(t)
 }
 
+/**
+ * DOES HE SAY WHAT HE'LL TRAIN WITH (or that he'll train at all)? Builder C's exam run of 28 Nov 2026: "I'm in Lisbon
+ * with work all of next week" got a kit-change card. Being away is not a kit change until he says what he'll have.
+ *
+ * ADVISE, THEN ALLOW (the lead's review, 29 Nov 2026): this blocks ONLY when NOTHING he said in the exchange names kit
+ * or training. His own words this turn count whatever they start with ("Sure, just dumbbells"), and so do his last few
+ * turns ("6 days" after he named the hotel gym), because the coach calls the tool once it knows kit AND days. A bare yes
+ * counts when the coach's last turn was a kit offer (kit named, no pause beside it).
+ */
+export function namesKit(message: string | null | undefined, priorCoach?: string | null, recentUser: readonly (string | null | undefined)[] = []): boolean {
+  const t = (message ?? '').toLowerCase()
+  // His words THIS turn: any kit or training word. His EARLIER turns (already cut to this exchange by
+  // exchangeUserTurns): kit-specific words only, never "train", "workout" or "none" on their own (the lead's re-review).
+  if (kitWords(t) || recentUser.some(u => kitSpecific((u ?? '').toLowerCase()))) return true
+  if (/^\s*(yes|yeah|yep|yup|sure|ok|okay|please|do it|go on|go for it|sounds good|that works)\b/.test(t)) {
+    const asked = (priorCoach ?? '').toLowerCase()
+    return kitSpecific(asked) && !/\b(pause|hold)\b/.test(asked)
+  }
+  return false
+}
+
+function kitWords(t: string): boolean {
+  return kitSpecific(t) || /\b(kit|equipment|mat|nothing( at all)?|none|room|set-?up|garage|garden|park|train(ing)?|work ?outs?|exercise)\b/.test(t)
+}
+
+/** Words that name kit and nothing else (gym, dumbbells, a TRX, the hotel room, nothing at all). */
+function kitSpecific(t: string): boolean {
+  return /\b(gym|weights?|dumbbells?|kettlebells?|barbells?|bands?|bench|machines?|cables?|pull-?up bar|bodyweight|body weight|trx|suspension|skipping rope|jump rope|hotel room|nothing at all|no equipment|no weights|(?:home|garage) (?:gym|set-?up))\b/.test(t)
+}
+
+const TRIP = /\b(away|trip|travel(l)?ing|holiday|hotel|abroad|conference|visiting|business|with work|staying (at|with)|flying|off to)\b/i
+const ABOUT_KIT_OR_TRIP = /\b(gym|kit|equipment|weights?|dumbbells?|bands?|bodyweight|body weight|train(ing)? (there|while)|away|trip|travel(l)?ing|hotel)\b/i
+
+/**
+ * THIS EXCHANGE'S EARLIER USER TURNS (the lead's re-review, 29 Nov 2026: yesterday's "good workout today" turned
+ * today's "I'm in Lisbon next week" into a kit card). From the turns before this message, oldest first, keep his only:
+ *   - those that are RECENT (about 30 minutes; the caller says which), or come after the coach's last turn about kit or
+ *     the trip;
+ *   - and never one before the latest message that mentions the trip (this one included: then none count).
+ */
+export function exchangeUserTurns(turns: readonly { role: string; content: string; recent: boolean }[], message: string | null | undefined): string[] {
+  if (TRIP.test(message ?? '')) return []
+  let from = 0
+  for (let k = turns.length - 1; k >= 0; k--) {
+    if (turns[k].role === 'user' && TRIP.test(turns[k].content)) { from = k; break }
+  }
+  let lastAsk = -1
+  for (let k = turns.length - 1; k >= from; k--) {
+    if (turns[k].role === 'assistant' && ABOUT_KIT_OR_TRIP.test(turns[k].content)) { lastAsk = k; break }
+  }
+  return turns.slice(from).filter((u, k) => u.role === 'user' && (u.recent || from + k > lastAsk && lastAsk !== -1)).map(u => u.content)
+}
+
 export interface WordsProblem {
   rule: WordsRule
   /** For the coach's retry: what was wrong, in a clause. */
@@ -200,7 +253,7 @@ export const CARD_KIND_TOOL: Record<string, string> = Object.fromEntries(
 /** `scope` is the tool's own scope argument: a change the coach made for ONE DAY ('today', the volume change's
  *  "I'm knackered today") is not a lasting change, so "only one occasion" cannot be a reason to refuse it (28 Nov
  *  2026: "make it lighter today" was refused by the rule meant for "make it lighter from now on"). */
-export function offerWordsProblem(tool: string, message: string | null | undefined, opts: { hedged: boolean; scope?: unknown }): WordsProblem | null {
+export function offerWordsProblem(tool: string, message: string | null | undefined, opts: { hedged: boolean; scope?: unknown; priorCoach?: string | null; recentUser?: readonly (string | null | undefined)[] }): WordsProblem | null {
   const rule = OFFER_RULES[tool] ?? OFFER_RULES[CARD_KIND_TOOL[tool] ?? '']
   if (!rule || !('words' in rule)) return null
   for (const w of rule.words) {
@@ -218,6 +271,10 @@ export function offerWordsProblem(tool: string, message: string | null | undefin
     if (w === 'kit' && asksToPause(message)) {
       return { rule: w, why: 'they asked you to HOLD or PAUSE their training while they are away, not to train with different kit; the pause is the change to offer',
         say: "I've left your plan as it is. I can pause it until you're back, so nothing counts as missed, or fit your sessions to whatever kit you'll have. Which would you like?" }
+    }
+    if (w === 'kit' && !namesKit(message, opts.priorCoach, opts.recentUser ?? [])) {
+      return { rule: w, why: 'they only said they will be away; ask first whether they want to train where they are (and with what) or pause, and offer the card on their answer',
+        say: "Do you want to keep training while you're away, and if so with what (a hotel gym, a few dumbbells, just your body weight)? Or I can pause your plan until you're back." }
     }
     if (w === 'definite' && opts.hedged) {
       return { rule: w, why: 'they only said they might, so nothing goes on their plan until they decide',

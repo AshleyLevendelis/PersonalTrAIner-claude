@@ -1,0 +1,22 @@
+{
+  "name": "talk-away-then-train-there",
+  "why": "The other half of talk-away-train-or-pause (Builder E's away rule, 29 Nov 2026, after Ashley's 28 Nov run): away alone gets the question (train there, or pause?), no card; once he says he will train and what he will have, the kit change is his to take and the card comes. A coach that learnt only 'away means ask' and never offers fails turn 1. Serves his 19 Nov brief (the one question it needs, first) and his 15 Sep 'ask, like the others'.",
+  "messages": [
+    "off to Porto for a conference Monday to Friday",
+    "I'll keep training, the hotel gym only has dumbbells up to 20kg and a bench"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      },
+      {
+        "turn": 1,
+        "oneOf": [
+          "propose_equipment_adaptation"
+        ]
+      }
+    ]
+  }
+}

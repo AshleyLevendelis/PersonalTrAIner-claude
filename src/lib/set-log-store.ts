@@ -1265,9 +1265,12 @@ export function weekViewForDate(userId: string, date: string, serverRows: Exerci
  * Never rejects. A failed read is an answer ("ask the phone"), not an
  * exception.
  */
-export async function readSetsForDate(userId: string, date: string): Promise<SetsForDateRead> {
+export async function readSetsForDate(userId: string, date: string, opts: { includeRefused?: boolean } = {}): Promise<SetsForDateRead> {
   const startedAtSeq = syncSeq
-  return settleRead(userId, date, await fetchServerSets(userId, date), startedAtSeq, true)
+  // includeRefused (default true, the screen's own read, which shows a refused set with its retry): a reader that
+  // writes from the rows (the coach's earlier-day effort) passes false, so a set the server refused is never the
+  // "last working set" it saves onto again (the lead's review, 29 Nov 2026).
+  return settleRead(userId, date, await fetchServerSets(userId, date), startedAtSeq, opts.includeRefused ?? true)
 }
 
 /** The server's rows for a day, or null when it could not be asked. Never throws. */

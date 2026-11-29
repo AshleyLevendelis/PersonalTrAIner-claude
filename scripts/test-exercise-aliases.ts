@@ -24,7 +24,7 @@
 
 import { EXERCISE_ALIASES, exerciseAliasFor, normaliseAliasPhrase } from '../src/lib/exercise-aliases'
 import { resolveExerciseName, parseWorkoutEntries, isNamedByTheUser, type WorkoutEntryInput } from '../src/lib/set-parse'
-import { EXERCISE_DATABASE, getExerciseEntry, searchExerciseCatalog, searchExerciseCatalogByWords, searchExercisesToLog } from '../src/lib/exercise-db'
+import { EXERCISE_DATABASE, getExerciseEntry, machineVersions, searchExerciseCatalog, searchExerciseCatalogByWords, searchExercisesToLog } from '../src/lib/exercise-db'
 import { SEARCH_WORDS } from '../src/lib/exercise-aliases'
 import { ensureNearCopies } from '../src/lib/near-copies-loader'
 import { isExternallyLoaded } from '../src/lib/load-prescription'
@@ -230,6 +230,26 @@ console.log('\nTHE SEARCH BOXES READ "RDL" (4 Nov 2026, her "add RDL as a search
   check('"hip thrusts" finds the hip thrust', first('hip thrusts') === 'Hip Thrust', searchExerciseCatalogByWords('hip thrusts', 5).map(e => e.name))
   check('the logging box gets plurals too', searchExercisesToLog('step-downs', 5)[0]?.name === 'Step-Down (Eccentric)')
   check('the strict resolver is untouched ("step-downs" bans nothing it did not before)', searchExerciseCatalog('step-downs', 20).length === 0)
+}
+
+// BUILDER C'S EXAM FIND (29 Nov 2026): "set me up a hotel workout: push-ups, bodyweight squats and lunges" was refused
+// because "bodyweight squats" was unknown; "bodyweight squat" reached a marching drill; "air squats" missed "Air Squat".
+{
+  const named = (x: string) => { const r = resolveExerciseName(x, []); return r.resolution === 'resolved' ? r.exerciseName : r.resolution }
+  for (const [said, means] of [['bodyweight squats', 'Air Squat'], ['bodyweight squat', 'Air Squat'], ['body weight squats', 'Air Squat'],
+    ['air squats', 'Air Squat'], ['bench presses', 'Barbell Bench Press'], ['military presses', 'Overhead Press'], ['push-ups', 'Push-Ups']] as const) {
+    check(`"${said}" is ${means}`, named(said) === means, named(said))
+  }
+  check('"bodyweight squat" is never the marching drill', named('bodyweight squat') !== 'Bodyweight Squat Marches')
+  check('an -es plural is singular in the alias key ("presses" is "press", never "presse")', normaliseAliasPhrase('bench presses') === 'bench press', normaliseAliasPhrase('bench presses'))
+  check('...and "ss" words keep their s ("press" stays "press")', normaliseAliasPhrase('press') === 'press')
+  // The lead's review: a plural of a MACHINE VERSION's name is offered, never taken as certain (only a plan catalogue lift
+  // is), and the plural is heard after the alias table ("bodyweight squats" stays the alias's Air Squat).
+  const mv = machineVersions().map(e => e.name).find(n => /[a-rt-z]$/i.test(n) && !getExerciseEntry(n + 's'))
+  const mvr = mv ? resolveExerciseName(mv + 's', []) : null
+  check(`a machine version's plural ("${mv}s") is offered, not resolved`, !!mvr && mvr.resolution === 'ambiguous' && mvr.candidates.some(c => c.name === mv), mvr)
+  const bw = resolveExerciseName('bodyweight squats', [])
+  check('"bodyweight squats" is reached through the alias, before the plural rule', bw.resolution === 'resolved' && bw.via === 'alias', bw)
 }
 
 console.log(`\n${ran} checks ran, ${failures} failed`)
