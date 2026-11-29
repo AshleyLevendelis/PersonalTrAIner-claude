@@ -85,8 +85,8 @@ export function resolveExerciseOnDay(arg: string, exercises: { name: string }[])
   if (exact !== -1) return { index: exact }
 
   // NEVER A SIBLING FOR THE LIFT HE NAMED (the lead's review, 28 Nov 2026, MUST 6, and its re-review): "conventional
-  // deadlifts" on a day holding Romanian Deadlifts matched the RDL; "overhead press" matched Backpack Overhead Press;
-  // "pull ups" matched Scapular Pull-Ups. Each feeds a swap, a dose change, a removal or a reorder. A list of variant
+  // deadlifts" on a day holding Romanian Deadlifts matched the RDL; "military press" matched Backpack Overhead Press;
+  // "pull ups" matched Scapular Pull-Ups. (Bare "overhead press" on that day IS his lift on his kit, below.) Each feeds a swap, a dose change, a removal or a reorder. A list of variant
   // words cannot keep up with the catalogue (the re-review found "suitcase", "scapular", "-es" plurals through it), so
   // the catalogue itself decides: when his words ARE one catalogue lift (its name, any plural, his shorthand through the
   // alias table), only that lift on the day answers. Any other lift the loose steps reach is a sibling (CSCS: a variant
