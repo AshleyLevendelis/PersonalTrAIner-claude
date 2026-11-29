@@ -28,6 +28,7 @@ check('a word that says how, not which ("dumbbell"), never picks a lift: the row
 for (const said of ['can Tuesday be lighter, deadlifts wrecked me', 'make today lighter, my deadlifts were awful yesterday', 'I need a lighter session, bench killed me']) {
   check(`"${said}" is the day's volume, the lift only its reason`, oneLiftWeightAsk(said, day) === null, oneLiftWeightAsk(said, day))
 }
+check('..."make it lighter on bench" is the bench\'s weight, "it" never makes it the day (the lead\'s re-review)', oneLiftWeightAsk('make it lighter on bench', day) === 'Barbell Bench Press', oneLiftWeightAsk('make it lighter on bench', day))
 check('...while "lighter on deadlifts" is still the weight on that lift', oneLiftWeightAsk('can I go lighter on deadlifts tomorrow', day) === 'Conventional Deadlifts', oneLiftWeightAsk('can I go lighter on deadlifts tomorrow', day))
 check('two lifts named with a weight word: not one lift', oneLiftWeightAsk('heavier on bench and deadlifts', day) === null)
 check('the reply names the lift and the day, asks for the weight, and leaves more sets open', /Conventional Deadlifts/.test(oneLiftWeightReply('Conventional Deadlifts', 'Tuesday')) && /Tuesday/.test(oneLiftWeightReply('Conventional Deadlifts', 'Tuesday')) && /weight you want/.test(oneLiftWeightReply('Conventional Deadlifts', 'Tuesday')) && /more sets/.test(oneLiftWeightReply('Conventional Deadlifts', 'Tuesday')))

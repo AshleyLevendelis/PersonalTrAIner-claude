@@ -47,6 +47,8 @@ check('3g. a Whole-block hard stop is judged at the end of the block the edit is
   && (chat.match(/editReachesUntil\('permanent'\)/g) ?? []).length === 0
   && (chat.match(/editReachesUntil\((?:scope|addPayload\.scope)\)/g) ?? []).length === 0, (chat.match(/editReachesUntil\([^)]*\)/g) ?? []))
 
+check('3h. the day verbs read the moves of both windows (rest, activity swap, missed, move)', chat.indexOf('const resolvedRest = sessionForDate') > 0 && !/trainingWeek\.moves/.test(chat.slice(chat.indexOf('const resolvedRest = sessionForDate'), chat.indexOf('const resolvedRest = sessionForDate') + 30000)) && (chat.match(/moves: movesAround/g) ?? []).length >= 7, (chat.match(/moves: movesAround/g) ?? []).length)
+
 console.log('§4 the swap card says the reps it will write')
 check('4a. sets × reps read off the trial slot', /const incoming = trial\.find\(w => w\.week_number === on\.weekNumber\)/.test(chat))
 check('4b. "unchanged" only when they match; a change is said beside the swap', /dose === oldDose \? \[`Sets × reps: \$\{oldDose\}`\] : \[\]/.test(chat) && /dose === oldDose \? \[\] : \[\{ severity: 'info' as const, text: `Sets × reps: \$\{oldDose\} → \$\{dose\}/.test(chat))

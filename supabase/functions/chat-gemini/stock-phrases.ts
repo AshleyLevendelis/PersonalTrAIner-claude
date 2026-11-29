@@ -212,8 +212,18 @@ export function offerButtons(text: string): string {
  * the door open; it may not hand him a button that applies something. So, only when his message is hedged: an offer as
  * the last sentence becomes an open line, and a button line that holds any yes-to-do-it button goes.
  */
-/** A chip that DOES the thing whatever was asked ("Add it", "Book it"). */
-const DOES_IT_CHIP = /^\s*"?\s*(?:go ahead|do it|add it|put it (?:in|on)|book it|let'?s do it)\b/i
+/**
+ * A chip that DOES the thing whatever was asked: an action word ANYWHERE in it (the lead's re-review), so "Yes, add it",
+ * "Yes please, book it" and "Put it in" all go, not only a chip that starts with one.
+ */
+const DOES_IT_CHIP = /\b(?:add|put|book|schedule|plan|slot|pencil|apply|go ahead|do it)\b/i
+/**
+ * A closing question that offers to put something on the plan, in any of the coach's ways: the five bare offers, and
+ * "Fancy putting a ride on Saturday's plan?", "Shall we…", "Want it on Thursday?", "…on your plan/schedule?". A
+ * question about HIM ("Is it sore on stairs?") names no plan and no placing, so its Yes / No stays.
+ */
+const PLAN_OFFER = /^(?:so\s+|and\s+)?(?:fancy|shall we|should we|want (?:it|that|one|me)|how about|what about|would you like|do you want|shall i|should i)\b|\b(?:add|put|book|schedule|slot|pencil)\b|\b(?:on|in|to|into)\s+(?:[\w']+\s+){0,2}(?:plan|schedule|calendar|programme|program)\b/i
+const isPlanOffer = (q: string) => BARE_OFFER.test(q) || PLAN_OFFER.test(q)
 /** A chip that only agrees: an offer's Apply after "want me to …?", a plain answer after "is it sore on stairs?". */
 const AGREES_CHIP = /^\s*"?\s*(?:yes|yeah|yep|sure|ok(?:ay)?|please|sounds good)\b/i
 export const MAYBE_OPEN_LINE = "If you decide to, tell me and I'll put it in."
@@ -224,13 +234,13 @@ export function noOfferOnAMaybe(text: string, userMessage: string | null | undef
   // "is it sore on stairs?" is an answer to a question and stays; the same chips under "want me to put it in?" apply it.
   const before = splitTail(text).body.trimEnd()
   const lastQ = /([^.!?\n]+\?)$/.exec(before)
-  const offered = !!lastQ && BARE_OFFER.test(visible(lastQ[1]).trim())
+  const offered = !!lastQ && isPlanOffer(visible(lastQ[1]).trim())
   let out = text.replace(/\[QUICK_REPLIES:\s*([^\]]*)\]/gi, (tag: string, inner: string) =>
     inner.split('|').some((chip: string) => DOES_IT_CHIP.test(chip) || (offered && AGREES_CHIP.test(chip))) ? '' : tag)
   const { body, tail } = splitTail(out)
   const trimmed = body.trimEnd()
   const m = /([^.!?\n]+\?)$/.exec(trimmed)
-  if (m && BARE_OFFER.test(visible(m[1]).trim())) out = `${trimmed.slice(0, m.index).trimEnd()} ${MAYBE_OPEN_LINE}`.trim() + tail
+  if (m && isPlanOffer(visible(m[1]).trim())) out = `${trimmed.slice(0, m.index).trimEnd()} ${MAYBE_OPEN_LINE}`.trim() + tail
   return out.replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trimEnd()
 }
 

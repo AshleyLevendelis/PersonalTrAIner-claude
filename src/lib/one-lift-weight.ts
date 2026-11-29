@@ -9,7 +9,7 @@
 const WEIGHT_WORDS = /\b(more weight|less weight|add (some )?weight|drop the weight|increase the weight|go up in weight|up the weight|weight on|kgs?|kilos?|lbs?|pounds)\b/i
 /** "Heavier" and "lighter" say weight only about a lift; about a DAY they are its volume (the lead's review S3). */
 const COMPARATIVE = /\b(heavier|lighter)\b/i
-const DAY_IS_THE_SUBJECT = /\b(?:today|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day|day|session|workout|it)\s+(?:be\s+|is\s+|a\s+(?:bit|little)\s+|any\s+)*(?:lighter|heavier)\b|\b(?:lighter|heavier)\s+(?:day|session|workout|week)\b/i
+const DAY_IS_THE_SUBJECT = /\b(?:today|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day|day|session|workout)\s+(?:be\s+|is\s+|a\s+(?:bit|little)\s+|any\s+)*(?:lighter|heavier)\b|\b(?:lighter|heavier)\s+(?:day|session|workout|week)\b/i
 /** Words in an exercise's name that say how, never which: they never pick a lift out on their own. */
 const GENERIC = new Set(['barbell', 'dumbbell', 'dumbbells', 'machine', 'cable', 'smith', 'single', 'standing', 'seated', 'incline', 'decline', 'weighted', 'assisted', 'bodyweight', 'single-arm', 'single-leg', 'alternating', 'kettlebell'])
 

@@ -5120,7 +5120,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     // also the "drop it" half of Ashley's ruling — dropping a twice-missed
     // session is exactly marking the day it sits on as a rest she chose, so
     // neither day counts against her and the work is not owed anywhere.
-    const resolvedRest = sessionForDate({ date: raw, plan: planForDate(raw), moves: trainingWeek.moves })
+    const resolvedRest = sessionForDate({ date: raw, plan: planForDate(raw), moves: movesAround })
     const session = resolvedRest.day
     // Nothing prescribed, or a day that is already active recovery. Resting a
     // rest day is not a change, and a card offering one would be the app
@@ -5175,7 +5175,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     if (!Number.isFinite(delta) || delta < -7 || delta > 7) return null
 
     const dayName = new Date(`${raw}T00:00:00`).toLocaleDateString('en-US', { weekday: 'long' })
-    const resolved = sessionForDate({ date: raw, plan: planForDate(raw), moves: trainingWeek.moves })
+    const resolved = sessionForDate({ date: raw, plan: planForDate(raw), moves: movesAround })
     const session = resolved.day
     if (!dayHasSession(session)) return null
 
@@ -5301,7 +5301,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     const intensityRpe = rpeToStore(effort)
     const dayName = when.kind === 'past' ? when.words : dayNameOf(date)
     const isToday = when.kind === 'today'
-    const session = sessionForDate({ date, plan: planForDate(date), moves: trainingWeek.moves }).day
+    const session = sessionForDate({ date, plan: planForDate(date), moves: movesAround }).day
     const dayState = trainingWeek.days.find(d => d.date === date)?.state
     // Only real work is offered as the day's workout (his ruling 27 Nov 2026, "Only ask after real work"): the same
     // rule as the Today card, so an easy walk told to the coach is logged as extra with no second button.
@@ -5357,7 +5357,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     }
     if (blocks.length === 0) return { ok: false, refusal: 'What did each block look like — how many rounds, and how long each?' }
     const dayName = when.kind === 'past' ? when.words : dayNameOf(date)
-    const session = sessionForDate({ date, plan: planForDate(date), moves: trainingWeek.moves }).day
+    const session = sessionForDate({ date, plan: planForDate(date), moves: movesAround }).day
     const dayState = trainingWeek.days.find(d => d.date === date)?.state
     const replaces = rawArgs.replaced_session === true && !!session && session.exercises.length > 0 && dayState === 'due'
     const swapName = replaces ? circuitName(blocks.map(b => b.activityName)) : null
@@ -5394,7 +5394,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         new Date(`${d}T12:00:00`),
         mesocycle.length > 0 ? mesocycle.length : 4,
       ),
-      existing: trainingWeek.moves,
+      existing: movesAround,
     })
     return target.ok ? { date: target.date, dayName: target.dayName } : null
   }
@@ -5465,7 +5465,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     const delta = (new Date(`${raw}T00:00:00`).getTime() - new Date(`${activeSession.date}T00:00:00`).getTime()) / dayMs
     if (!Number.isFinite(delta) || delta < -7 || delta > 0) return null
     const dayName = new Date(`${raw}T00:00:00`).toLocaleDateString('en-US', { weekday: 'long' })
-    const resolvedDay = sessionForDate({ date: raw, plan: planForDate(raw), moves: trainingWeek.moves })
+    const resolvedDay = sessionForDate({ date: raw, plan: planForDate(raw), moves: movesAround })
     const session = resolvedDay.day
     if (!dayHasSession(session)) return null
     const reason = typeof rawArgs.reason === 'string' && rawArgs.reason.trim() ? rawArgs.reason.trim() : undefined
@@ -5535,7 +5535,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         new Date(`${d}T12:00:00`),
         mesocycle.length > 0 ? mesocycle.length : 4,
       ),
-      existing: trainingWeek.moves,
+      existing: movesAround,
     })
     const fromDayName = new Date(`${fromDate}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long' })
     if (!target.ok) {
@@ -5587,7 +5587,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     // `liveWeekDays.find(d => d.day === fromDayName)` could not — so the card
     // would still have refused, and would have named the work after the day it
     // landed on rather than the day it came from.
-    const originResolved = sessionForDate({ date: fromDate, plan: planForDate(fromDate), moves: trainingWeek.moves })
+    const originResolved = sessionForDate({ date: fromDate, plan: planForDate(fromDate), moves: movesAround })
     const session = originResolved.day
     if (!dayHasSession(session)) {
       return { ok: false, reason: `There's no session on ${fromDayName} to move.` }
@@ -5658,7 +5658,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
           { field: trueFromDayName, before: session.focus, after: `Moved to ${target.dayName}` },
           // WHAT THE DAY HOLDS NOW, read off it (QA, 14 Nov 2026: Active Recovery read "Nothing scheduled").
           { field: target.dayName, before: (() => {
-            const there = sessionForDate({ date: target.date, plan: planForDate(target.date), moves: trainingWeek.moves }).day
+            const there = sessionForDate({ date: target.date, plan: planForDate(target.date), moves: movesAround }).day
             return there?.plannedActivity ? (there.focus || 'Active recovery') : there && there.exercises.length > 0 ? there.focus : 'Rest day'
           })(), after: session.focus },
           ...(alsoDoing ? [alsoDoingRow(alsoDoing)] : []),
@@ -8552,7 +8552,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     // THE HELD SPORT NOTE (S4): no other-training card was made this turn, so what he said is kept as a note after all.
     const held = heldSportNote.current
     heldSportNote.current = null
-    if (held && !sportCard && profile.id) {
+    // ANY other-training card this turn counts as made, the coach's own as well as the app's (the lead's re-review), and
+    // a note already kept is never kept twice.
+    if (pendingAction?.kind === 'propose_concurrent_activity') sportCard = true
+    if (held && !sportCard && profile.id && !alreadyNoted({ displayText: held.displayText, rawPhrase: held.rawPhrase }, [...memoryContextFacts, ...notesThisSession.current])) {
       const receipt = await saveContextNote(held.rawPhrase, held.displayText).catch(() => null)
       if (receipt) setMessages(prev => [...prev, { role: 'assistant' as const, content: '', status: 'complete' as const, receipt }])
     }

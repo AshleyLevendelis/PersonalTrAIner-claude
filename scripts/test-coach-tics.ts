@@ -282,6 +282,18 @@ async function main() {
   check('on a maybe, "Yes / No" under a question about him stays', textLikeACoach(ASKS, { userMessage: 'my knee might be a bit off, maybe' }) === ASKS, textLikeACoach(ASKS, { userMessage: 'my knee might be a bit off, maybe' }))
   const OFFER_YES = 'Easy pace is fine. Want me to add it to Sunday?\n[QUICK_REPLIES: "Yes" | "No"]'
   check('...while "Yes / No" under an OFFER on a maybe still goes', !/QUICK_REPLIES/.test(textLikeACoach(OFFER_YES, { userMessage: 'maybe a jog Sunday' })), textLikeACoach(OFFER_YES, { userMessage: 'maybe a jog Sunday' }))
+  // THE LEAD'S RE-REVIEW: an action word anywhere in a chip, and any offer to put something on the plan.
+  for (const [q, chips] of [
+    ["Fancy putting a ride on Saturday's plan?", '"Yes, add it" | "Not now"'],
+    ['Shall we pop an easy spin on Saturday?', '"Yes please, book it" | "No"'],
+    ['Want it on Thursday instead?', '"Yes, put it in" | "Not now"'],
+  ] as const) {
+    const t = `Keep it easy if you go. ${q}\n[QUICK_REPLIES: ${chips}]`
+    const out = textLikeACoach(t, { userMessage: 'I might do cardio Saturday' })
+    check(`on a maybe, "${q}" with ${chips.split('|')[0].trim()} loses the button and becomes the open line`, !/QUICK_REPLIES/.test(out) && /If you decide to, tell me and I'll put it in\./.test(out) && !out.includes(q), out)
+  }
+  const terse = textLikeACoach('Keep it easy. Saturday then?\n[QUICK_REPLIES: "Yes, add it" | "Not now"]', { userMessage: 'I might do cardio Saturday' })
+  check('...and "Yes, add it" goes even under a question that does not read as an offer', !/QUICK_REPLIES/.test(terse), terse)
   check('...and a chip that does it goes whatever the question', !/Add it/.test(textLikeACoach('How long would you go for?\n[QUICK_REPLIES: "Add it" | "Not sure"]', { userMessage: 'maybe a jog Sunday' })))
 
   console.log(`\ncoach-tics: ${ran} checks ran`)
