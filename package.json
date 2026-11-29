@@ -354,6 +354,7 @@
     "test:reset-clears-draft": "tsx scripts/test-reset-clears-draft.ts",
     "test:body-units": "tsx scripts/test-body-units.ts",
     "test:coach-plan-context": "tsx scripts/test-coach-plan-context.ts",
+    "test:coach-tomorrow-week": "tsx scripts/test-coach-tomorrow-week.ts",
     "report:added-load": "tsx scripts/report-added-load.ts",
     "report:band-slots": "tsx scripts/report-band-slots.ts",
     "report:swap-coverage": "tsx scripts/report-swap-coverage.ts",
