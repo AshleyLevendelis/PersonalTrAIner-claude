@@ -9,9 +9,10 @@
  * JDK. It needs `javac` and `java`; without them it fails, never skips.
  */
 import { execFileSync } from 'child_process'
-import { mkdtempSync, mkdirSync, writeFileSync, copyFileSync } from 'fs'
+import { mkdtempSync, mkdirSync, writeFileSync, copyFileSync, readFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
+import { signedOutJson, signedInJson } from '../src/lib/watch-bridge'
 
 let ran = 0
 let failures = 0
@@ -28,6 +29,7 @@ mkdirSync(src, { recursive: true })
 copyFileSync(`android/wear/src/main/java/${PKG}/LiftFlow.java`, join(src, 'LiftFlow.java'))
 copyFileSync(`android/wear/src/main/java/${PKG}/IntervalFlow.java`, join(src, 'IntervalFlow.java'))
 copyFileSync(`android/wear/src/main/java/${PKG}/ZoneClock.java`, join(src, 'ZoneClock.java'))
+copyFileSync(`android/wear/src/main/java/${PKG}/Protocol.java`, join(src, 'Protocol.java'))
 // The watch's exercise record, fields only (the real TodayStore reads Android's storage, which a JDK does not have).
 writeFileSync(join(src, 'TodayStore.java'), `package uk.co.personaltrainerapp.wear;
 final class TodayStore {
@@ -220,6 +222,28 @@ public final class FlowCheck {
         out("zc.noPause", zn.msIn(2, t0 + 40_000) + "," + zn.msIn(2, t0 + 10 * 60_000));
         zn.reset();
         out("zc.reset", zn.readings() + "," + zn.msIn(2, t0 + 40_000));
+        // SIGNED OUT ON THE PHONE (his device check, 29 Nov 2026): the phone's own note, and what must not wipe.
+        out("so.phone", Protocol.signedOut(${JSON.stringify(signedOutJson(1_700_000_000_000))}));
+        out("so.spaced", Protocol.signedOut("{ \\"signedOut\\": true }"));
+        {
+            // WHO IS SIGNED IN: the phone's own notes, in each order the two roads can bring them.
+            String inA = ${JSON.stringify(signedInJson('aaaa000000000001', 100))}, inB = ${JSON.stringify(signedInJson('bbbb000000000002', 300))};
+            String outAt200 = ${JSON.stringify(signedOutJson(200))};
+            out("acct.parse", Protocol.account(inA) + "/" + Protocol.at(inA) + "/" + Protocol.account(outAt200) + "/" + Protocol.at(outAt200) + "/" + Protocol.account("{\\"account\\":\\"aaaa\\"}"));
+            Protocol.Account none = new Protocol.Account(null, 0, 0);
+            Protocol.Account s1 = Protocol.afterNote(none, inA);
+            Protocol.Account s2 = Protocol.afterNote(s1, outAt200);
+            Protocol.Account s3 = Protocol.afterNote(s2, inB);
+            out("acct.inOrder", s1.tag + "/" + s2.tag + "/" + s3.tag);
+            // A switch whose sign-in (t300) reaches the watch before the sign-out written earlier (t200).
+            Protocol.Account late = Protocol.afterNote(Protocol.afterNote(s1, inB), outAt200);
+            out("acct.lateOut", String.valueOf(late.tag));
+            // A sign-in older than a sign-out already heard (A's note, late) signs nobody in.
+            out("acct.lateIn", String.valueOf(Protocol.afterNote(s2, inA).tag));
+            out("acct.junk", String.valueOf(Protocol.afterNote(s1, "{\\"name\\":\\"Legs\\"}").tag));
+        }
+        out("saved", String.join("|", LiftFlow.savedWords(true, "It's logged on your phone.")) + "/" + String.join("|", LiftFlow.savedWords(false, "It's logged on your phone.")));
+        out("so.others", Protocol.signedOut("{\\"signedOut\\":false}") + "," + Protocol.signedOut("{\\"name\\":\\"Legs\\",\\"date\\":\\"2026-11-29\\"}") + "," + Protocol.signedOut(null));
         // W14: the dimmed screen's line during cardio.
         out("amb", LiftFlow.ambientElapsed(59_999, false) + "/" + LiftFlow.ambientElapsed(12 * 60_000 + 59_000, false) + "/" + LiftFlow.ambientElapsed(65 * 60_000, false) + "/" + LiftFlow.ambientElapsed(3 * 60_000, true));
         // The redesigned screens' words (28 Nov 2026).
@@ -234,10 +258,18 @@ public final class FlowCheck {
         StringBuilder z = new StringBuilder();
         for (int i = 0; i <= 5; i++) z.append(LiftFlow.zoneLine(i)).append(';');
         out("ui.zones", z.toString());
+        out("ui.zoneSummary", LiftFlow.zoneSummary(1, 12) + "/" + LiftFlow.zoneSummary(4, 3) + "/" + LiftFlow.zoneSummary(0, 5) + "/" + LiftFlow.zoneSummary(2, 0));
         out("ui.summary", LiftFlow.summaryLine(18, 6) + "/" + LiftFlow.liftedLine(4860));
         out("ui.carry", LiftFlow.CARRY_CHANGED_SET_TO_NEXT_SET);
         out("ui.hold", LiftFlow.HOLD_TO_END_MS);
         out("ui.steps", LiftFlow.stepsLine(1234) + "/" + LiftFlow.stepsLine(1) + "/" + LiftFlow.stepsLine(0) + "/" + LiftFlow.stepsLine(-1));
+        out("feel.shown", LiftFlow.kgShown(0, true) + "/" + LiftFlow.kgShown(12, true) + "/" + LiftFlow.kgShown(0, false) + "/" + LiftFlow.kgShown(47.5, false));
+        out("feel.send", LiftFlow.sendsKg(true, true, false, 0, 0) + "/" + LiftFlow.sendsKg(true, true, true, 0, 0) + "/" + LiftFlow.sendsKg(true, true, false, 12, 0) + "/" + LiftFlow.sendsKg(true, false, false, 100, 100) + "/" + LiftFlow.sendsKg(true, false, false, 90, 100) + "/" + LiftFlow.sendsKg(false, false, true, 0, -1) + "/" + LiftFlow.sendsKg(true, true, false, 12, 12));
+        StringBuilder bk = new StringBuilder();
+        for (String sc : new String[] { "HOME", "NEXT", "LOG", "EDIT", "REST", "SUMMARY", "LIST", "CARDIO_START", "CARDIO", "PAUSED", "CARDIO_DONE", "EFFORT", "SENT" })
+            bk.append(sc).append('>').append(LiftFlow.backTarget(sc, true, false, false)).append(';');
+        out("back.lifting", bk.toString());
+        out("back.cases", LiftFlow.backTarget("CARDIO_START", false, false, false) + "/" + LiftFlow.backTarget("LIST", true, true, true) + "/" + LiftFlow.backTarget("LOG", true, false, true));
         out("ui.joined", LiftFlow.joined("0.4 km", "512 steps") + "/" + LiftFlow.joined("84 kcal", "") + "/" + LiftFlow.joined("", "5 steps"));
     }
 }
@@ -245,11 +277,11 @@ public final class FlowCheck {
 
 let lines: string[] = []
 try {
-  const files = ['LiftFlow.java', 'IntervalFlow.java', 'ZoneClock.java', 'TodayStore.java', 'FlowCheck.java'].map(f => join(src, f))
+  const files = ['LiftFlow.java', 'IntervalFlow.java', 'ZoneClock.java', 'Protocol.java', 'TodayStore.java', 'FlowCheck.java'].map(f => join(src, f))
   execFileSync('javac', ['-encoding', 'UTF-8', '-d', join(dir, 'out'), ...files], { stdio: 'pipe' })
   lines = execFileSync('java', ['-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-cp', join(dir, 'out'), 'uk.co.personaltrainerapp.wear.FlowCheck'], { encoding: 'utf8' }).trim().split(/\r?\n/)
 } catch (e) {
-  console.error(`  could not compile or run the watch's flow with the JDK: ${String((e as { stderr?: Buffer }).stderr ?? e).slice(0, 400)}`)
+  console.error(`  could not compile or run the watch's flow with the JDK: ${String((e as { stderr?: Buffer }).stderr ?? e).split("\n").filter(l => !/_OPTIONS/.test(l)).join("\n").slice(0, 1200)}`)
 }
 const got = Object.fromEntries(lines.map(l => { const i = l.indexOf('='); return [l.slice(0, i), l.slice(i + 1)] }))
 const is = (k: string, v: string) => got[k] === v
@@ -331,6 +363,11 @@ check('...and nothing is carried across the pause once he resumes', is('zc.after
 check('with no pause: each reading counts to the next, the last to the end, never more than 5 minutes', is('zc.noPause', '40000,310000'), got['zc.noPause'])
 check('a new workout starts from nothing', is('zc.reset', '0,0'), got['zc.reset'])
 
+console.log('\n9d. Signed out on the phone: the watch reads the phone\'s note, and nothing else wipes it')
+check('the phone\'s own "signed out" note is read as one', is('so.phone', 'true'), got['so.phone'])
+check('...spaced out too', is('so.spaced', 'true'))
+check('a plan, a "false", or nothing never wipes the watch', is('so.others', 'false,false,false'), got['so.others'])
+
 console.log('\n9c. Wrist down during cardio: the time moving under the clock (W14)')
 check('whole minutes, an hour as "1 h 05 min", and a pause said', is('amb', '0 min/12 min/1 h 05 min/Paused · 3 min'), got['amb'])
 
@@ -342,11 +379,55 @@ check('"EXERCISE 2 OF 2" and "SET 2 OF 3"', is('ui.of', 'EXERCISE 2 OF 2/SET 2 O
 check('the set before is shown from set 2 on, a hold in seconds and no weight', is('ui.previous', 'Set 1: 52.5 kg × 8//Set 1: × 30s'), got['ui.previous'])
 check('the rest says the next set, the next exercise, or that it was the last', is('ui.rest', 'Next: set 2 of 3/Next: Plank/That was your last set'), got['ui.rest'])
 check('the five zones are named his way (29 Nov 2026: one short word each, for the curved pill), and none without a zone', is('ui.zones', ';Recovery;Base;Tempo;Threshold;Peak;'), got['ui.zones'])
+check('the done screen names the zone in its word, never "Zone 1" (his device check, 29 Nov 2026)', is('ui.zoneSummary', 'Recovery for 12 min/Threshold for 3 min//'), got['ui.zoneSummary'])
+check('...and the watch\'s done screen draws that line', /LiftFlow\.zoneSummary\(zone, minutes\)/.test(readFileSync('android/wear/src/main/java/uk/co/personaltrainerapp/wear/MainActivity.java', 'utf8')) && !/"Zone " \+ zone/.test(readFileSync('android/wear/src/main/java/uk/co/personaltrainerapp/wear/MainActivity.java', 'utf8')))
 check('the summary says sets, exercises and kilograms', is('ui.summary', '18 sets · 6 exercises/4,860 kg lifted'), got['ui.summary'])
 check('each set opens on the plan\'s numbers until he decides otherwise (one named setting)', is('ui.carry', 'false'))
 check('ending cardio takes a 1.5 s hold', is('ui.hold', '1500'))
 check('steps are counted in words, and not shown for an activity that records none', is('ui.steps', '1,234 steps/1 step/0 steps/'), got['ui.steps'])
 check('distance and steps join with a dot, either alone without one', is('ui.joined', '0.4 km · 512 steps/84 kcal/5 steps'), got['ui.joined'])
+
+
+// 10. "CHOOSE BY FEEL" ON KIT THAT TAKES A WEIGHT (his watch report, 29 Nov 2026: a Dumbbell Woodchop had no way to set one)
+check('a "by feel" weight shows "—" until he sets one, then the number; a planned weight is unchanged', is('feel.shown', '—/12/0/47.5'), got['feel.shown'])
+check('...and its weight is sent only once he has set one (never the empty 0, even on a set back on the plan; the phone saves its own figure when it already holds his last weight)', is('feel.send', 'false/false/true/false/true/false/false'), got['feel.send'])
+{
+  const W = (f: string) => readFileSync(`android/wear/src/main/java/uk/co/personaltrainerapp/wear/${f}`, 'utf8')
+  const store = W('TodayStore.java'), act = W('MainActivity.java')
+  check('the watch reads "weighable" as a weight starting empty, never on a lift that has a number', /if \(x\.kg < 0 && e\.optBoolean\("weighable", false\)\) \{ x\.byFeel = true;[^}]*x\.kg = 0; \}/.test(store))
+  check('...and a set sends the weight through sendsKg, with the lift\'s by-feel flag', /boolean sendKg = LiftFlow\.sendsKg\(x\.kg >= 0, x\.byFeel, x\.planOnly, kg, TodayStore\.plannedKg\(x\)\)/.test(act))
+  check('...the set screen and the − / + screen draw it with kgShown', /load\[0\] = LiftFlow\.kgShown\(kg, x\.byFeel\)/.test(act) && /LiftFlow\.kgShown\(ekg, editing\.byFeel\)/.test(act))
+  const { watchTodayPayload } = await import('../src/lib/watch-session')
+  const row = (name: string, load: string | null) => ({ id: name, name, sets: 3, reps: '8', suggestedLoad: load, restSeconds: 60, done: 0 })
+  const sent = JSON.parse(watchTodayPayload({ date: '2026-11-29', title: 'T', estimatedMax: null, rows: [row('Dumbbell Woodchop', 'Choose by feel'), row('Push-Up', 'BW'), row('Cable Woodchops', null), row('Dumbbell Woodchop', '~8kg'), row('Walking Lunges', 'BW'), row('Forearm Pronation-Supination', 'Choose by feel'), row('Calf Raises', 'Bodyweight'), row('Plank', null)] }) ?? '{}')
+  const w = (sent.exercises ?? []).map((e: { name: string; weighable?: boolean; kg: number | null }) => `${e.name}:${e.weighable === true}:${e.kg}`).join('/')
+  check('the phone marks a lift weighable by its own rule (isExternallyLoaded) and its own label: a lift listing bodyweight beside a dumbbell or machine that the phone labels bodyweight is never weighed (the lead\'s review)', w === 'Dumbbell Woodchop:true:null/Push-Up:false:null/Cable Woodchops:true:null/Dumbbell Woodchop:false:8/Walking Lunges:false:null/Forearm Pronation-Supination:true:null/Calf Raises:false:null/Plank:false:null', w)
+}
+
+// 11. BACK STEPS BACK A SCREEN (his watch report, 29 Nov 2026: Back did not go to the screen before)
+check('every screen\'s Back: Home exits, the rest step back, an ended cardio stays, nothing ends a workout', is('back.lifting', 'HOME>exit;NEXT>HOME;LOG>NEXT;EDIT>LOG;REST>HOME;SUMMARY>HOME;LIST>LIFT;CARDIO_START>HOME;CARDIO>HOME;PAUSED>HOME;CARDIO_DONE>stay;EFFORT>CARDIO_DONE;SENT>HOME;'), got['back.lifting'])
+check('...the cardio start is the home with no lifting; the list goes back to a running rest; a set already logged goes Home', is('back.cases', 'exit/REST/HOME'), got['back.cases'])
+{
+  const act = readFileSync('android/wear/src/main/java/uk/co/personaltrainerapp/wear/MainActivity.java', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
+  check('Back goes through the dispatcher (Android 16 never calls onBackPressed), registered at start', /getOnBackPressedDispatcher\(\)\.addCallback\(this, back\)/.test(act) && /handleOnBackPressed\(\) \{ stepBack\(\); \}/.test(act))
+  check('...no onBackPressed override is left to look as if it works', !/public void onBackPressed\(\)/.test(act))
+  check('...and the callback is off only where Back exits, set on every screen', /screen = next;\s*refreshBack\(\);/.test(act))
+  const step = act.slice(act.indexOf('private void stepBack()'), act.indexOf('private boolean hasLifting()'))
+  check('...and no Back ends or discards a workout', step.length > 50 && !/endCardio|discard|WorkoutService\.end|rest\(this, 0/.test(step), step.slice(0, 80))
+}
+
+
+// 12. WHO IS SIGNED IN (the lead's review, 29 Nov 2026): the newer note wins, and "Saved" is never said for nothing
+check('the watch reads the phone\'s signed-in and signed-out notes: the account, and when each was written', is('acct.parse', 'aaaa000000000001/100/null/200/null'), got['acct.parse'])
+check('in order: signed in A, signed out, signed in B', is('acct.inOrder', 'aaaa000000000001/null/bbbb000000000002'), got['acct.inOrder'])
+check('a switch whose sign-in arrives before the earlier sign-out keeps B signed in', is('acct.lateOut', 'bbbb000000000002'), got['acct.lateOut'])
+check('...and a sign-in older than a sign-out already heard signs nobody in; a plan is not a note', is('acct.lateIn', 'null') && is('acct.junk', 'aaaa000000000001'), [got['acct.lateIn'], got['acct.junk']])
+check('the watch says "Not saved · Sign in on your phone" when nobody is signed in, and "Saved" only when it is kept', is('saved', "Saved|It's logged on your phone./Not saved|Sign in on your phone."), got['saved'])
+{
+  const act = readFileSync('android/wear/src/main/java/uk/co/personaltrainerapp/wear/MainActivity.java', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
+  check('...the cardio end says what send() did, and the lift end what the account is', /sent = PhoneLink\.send\(this, e\);[\s\S]{0,120}LiftFlow\.savedWords\(sent, "It's logged on your phone\."\)/.test(act) && /LiftFlow\.savedWords\(PhoneLink\.signedIn\(this\), "Your sets are on your phone\."\)/.test(act) && !/showSent\("Saved"/.test(act))
+  check('Back is set again when a plan arrives (the cardio start stops being the home)', /a\.refreshBack\(\);/.test(act) && /private void refreshBack\(\) \{ back\.setEnabled\(!"exit"\.equals\(backTargetHere\(\)\)\); \}/.test(act))
+}
 
 console.log(`\n${ran} checks ran`)
 if (failures > 0) { console.error(`${failures} failure(s)`); process.exit(1) }

@@ -26,6 +26,8 @@ import { sameWorkout, watchKcal, watchMetres, watchSteps } from './watch-cardio-
 
 export interface WatchBridgeAdapter {
   publishToday(json: string): Promise<void>
+  /** Who is signed in, on its own road (/pt/account), so it never takes the place of today's session. */
+  publishAccount(json: string): Promise<void>
   drain(): Promise<unknown[]>
   onWaiting(cb: () => void): Promise<() => void>
   status(): Promise<{ connected: boolean; name?: string | null }>
@@ -44,6 +46,7 @@ function watchBridgeAdapter(): Promise<WatchBridgeAdapter | null> {
         if (Capacitor.getPlatform() !== 'android') return null
         type Plugin = {
           publishToday(o: { json: string }): Promise<void>
+          publishAccount(o: { json: string }): Promise<void>
           drain(): Promise<{ events: unknown[] }>
           status(): Promise<{ connected: boolean; name?: string | null }>
           addListener(e: 'waiting', cb: () => void): Promise<{ remove: () => Promise<void> }>
@@ -51,6 +54,7 @@ function watchBridgeAdapter(): Promise<WatchBridgeAdapter | null> {
         const p = registerPlugin<Plugin>('WatchBridge')
         return {
           publishToday: json => p.publishToday({ json }),
+          publishAccount: json => p.publishAccount({ json }),
           drain: async () => (await p.drain()).events ?? [],
           onWaiting: async cb => { const h = await p.addListener('waiting', cb); return () => { void h.remove() } },
           status: () => p.status(),
@@ -70,6 +74,64 @@ export async function publishToday(json: string | null): Promise<boolean> {
   const a = await watchBridgeAdapter()
   if (!a) return false
   try { await a.publishToday(json); lastPublished = json; return true } catch { return false }
+}
+
+/** SIGNED OUT on this phone: the note the watch reads (android/wear Protocol.signedOut). */
+export function signedOutJson(now = Date.now()): string {
+  return JSON.stringify({ signedOut: true, at: now })
+}
+
+// ---------------------------------------------------------------------------
+// WHO IS SIGNED IN, for the watch (the lead's review, 29 Nov 2026). The watch stamps every event with the account it
+// was told, and the phone takes only events stamped with the account signed in now, so a walk recorded for one person
+// never lands on whoever signs in next. The tag is a hash of the account id, never the id itself.
+// ---------------------------------------------------------------------------
+/** A short, stable tag for an account (FNV-1a, 64 bits, in hex). */
+export function watchAccountTag(profileId: string): string {
+  let h = 0xcbf29ce484222325n
+  for (const ch of new TextEncoder().encode(profileId)) { h ^= BigInt(ch); h = (h * 0x100000001b3n) & 0xffffffffffffffffn }
+  return h.toString(16).padStart(16, '0')
+}
+
+/** SIGNED IN on this phone: the note the watch reads (android/wear Protocol.account). */
+export function signedInJson(tag: string, now = Date.now()): string {
+  return JSON.stringify({ signedIn: true, account: tag, at: now })
+}
+
+let toldAccount: string | null = null
+/**
+ * Tells the watch who is signed in, once per account a launch (on every sign-in: the app starts afresh after one).
+ * A watch told no account keeps nothing and says "Not saved: sign in on your phone". Phone app only; never throws.
+ */
+export async function tellWatchSignedIn(profileId: string, now = Date.now()): Promise<boolean> {
+  const tag = watchAccountTag(profileId)
+  if (tag === toldAccount) return false
+  const a = await watchBridgeAdapter()
+  if (!a) return false
+  try { await a.publishAccount(signedInJson(tag, now)); toldAccount = tag; return true } catch { return false }
+}
+
+/** Only the events stamped with this account: anything else was recorded for someone else, and is dropped. */
+export function forThisAccount(events: readonly unknown[], profileId: string): unknown[] {
+  const tag = watchAccountTag(profileId)
+  return events.filter(e => !!e && typeof e === 'object' && (e as { account?: unknown }).account === tag)
+}
+
+/**
+ * SIGNED OUT ON THIS PHONE, OR SWITCHED TO ANOTHER ACCOUNT (his device check, 29 Nov 2026: the watch still held his
+ * whole week ahead). The watch is told to wipe what it keeps of him, on both roads (today's session and the account),
+ * so it hears it whenever it next connects. Anything the watch had sent that the app has not taken yet is thrown away,
+ * never applied to whoever signs in next. Phone app only; never throws.
+ */
+export async function clearWatchOnSignOut(now = Date.now()): Promise<boolean> {
+  const a = await watchBridgeAdapter()
+  if (!a) return false
+  try { await a.drain() } catch { /* nothing waiting */ }
+  toldAccount = null
+  let ok = true
+  try { await a.publishToday(signedOutJson(now)); lastPublished = null } catch { ok = false }
+  try { await a.publishAccount(signedOutJson(now)) } catch { ok = false }
+  return ok
 }
 
 // ---------------------------------------------------------------------------
@@ -293,7 +355,8 @@ export function startWatchBridge(context: () => WatchContext | null): () => void
         const ctx = context()
         const a = await watchBridgeAdapter()
         if (!a || !ctx) return
-        const events = await a.drain()
+        await tellWatchSignedIn(ctx.profileId)
+        const events = forThisAccount(await a.drain(), ctx.profileId)
         if (events.length) await applyWatchEvents(events, ctx)
         await retryWaitingFills(ctx)
       } while (again && !stopped)

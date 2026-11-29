@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useBackCloses } from '@/lib/back-closes'
 import { Minus, Plus, X, Dumbbell, Activity, Trash2 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { PRIMARY_CTA_CLASS, PRIMARY_CTA_STYLE } from '@/components/OnePage'
@@ -32,6 +33,9 @@ export default function OwnPlanEditor({ profileId, plan: initial, isNew, equipme
   const [note, setNote] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const now = () => getAppNow(profileId).toISOString()
+  // The phone's Back closes the exercise picker open inside the editor first (it sits on top), then the editor, as its X does.
+  useBackCloses(true, onClose)
+  useBackCloses(picking != null, () => setPicking(null))
   const setItem = (key: string, next: PlanItem) => setP({ ...p, items: p.items.map(i => (i.key === key ? next : i)) })
   const removeItem = (key: string) => setP({ ...p, items: p.items.filter(i => i.key !== key) })
   const move = (key: string, dir: -1 | 1) => {

@@ -23,6 +23,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.activity.ComponentActivity;
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.wear.ambient.AmbientLifecycleObserver;
 
@@ -63,7 +64,11 @@ public class MainActivity extends ComponentActivity {
         MainActivity a = open.get();
         // THE LIFT SCREENS FOLLOW THE PHONE (27 Nov 2026, his gym report): a set or a swap on the phone must not leave the
         // watch naming another exercise. A rest, an edit and the list are left as they are.
-        if (a != null) a.runOnUiThread(() -> { if (a.screen == Screen.HOME || (a.screen == Screen.CARDIO_START && !a.hasLifting())) a.showHome(); else if (a.screen == Screen.NEXT || a.screen == Screen.LOG) a.showLift(); });
+        if (a != null) a.runOnUiThread(() -> {
+            if (a.screen == Screen.HOME || (a.screen == Screen.CARDIO_START && !a.hasLifting())) a.showHome(); else if (a.screen == Screen.NEXT || a.screen == Screen.LOG) a.showLift();
+            // A plan that arrived can change where Back goes (the cardio start was the home, and is not now).
+            a.refreshBack();
+        });
     }
 
     private enum Screen { HOME, NEXT, LOG, EDIT, REST, SUMMARY, LIST, CARDIO_START, CARDIO, PAUSED, CARDIO_DONE, EFFORT, SENT }
@@ -89,6 +94,7 @@ public class MainActivity extends ComponentActivity {
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        getOnBackPressedDispatcher().addCallback(this, back);
         android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
         unit = Math.min(dm.widthPixels, dm.heightPixels) / 480f;
         FrameLayout root = new FrameLayout(this);
@@ -138,20 +144,33 @@ public class MainActivity extends ComponentActivity {
     }
 
     /**
-     * BACK STEPS BACK A SCREEN, never out of a workout (27 Nov 2026 review): from a number or the list to the set; from
-     * an ended cardio session it stays, because leaving there would lose the log; from a running workout to Home (it
-     * keeps running). Only Home lets the watch close the app. Swipe-to-close is off in the theme for the same reason.
+     * BACK STEPS BACK A SCREEN, never out of a workout (27 Nov 2026 review; LiftFlow.backTarget says where). Through the
+     * Back dispatcher: the watch targets Android 16, where the system no longer calls onBackPressed, so the old override
+     * never ran and Back closed the app from every screen (his watch report, 29 Nov 2026). Only Home leaves the callback
+     * off, so Wear OS closes the app there as it expects. Swipe-to-close is off in the theme; the swipe is a Back.
      */
-    @Override
-    @SuppressWarnings("deprecation")
-    public void onBackPressed() {
-        switch (screen) {
-            case EDIT: showLog(); return;
-            case LIST: showLift(); return;
-            case CARDIO_DONE: toast("Save it, or tap Discard"); return;
-            case EFFORT: showCardioDone(); return;
-            case HOME: super.onBackPressed(); return;
-            case CARDIO_START: if (!hasLifting()) { super.onBackPressed(); return; } showHome(); return;
+    private final OnBackPressedCallback back = new OnBackPressedCallback(true) {
+        @Override public void handleOnBackPressed() { stepBack(); }
+    };
+
+    private String backTargetHere() {
+        TodayStore.Session s = TodayStore.read(this);
+        TodayStore.Exercise x = s == null ? null : nextExercise(s);
+        return LiftFlow.backTarget(screen.name(), s != null && !s.exercises.isEmpty(), resting(), x != null && TodayStore.done(this, x) > 0);
+    }
+
+    /** Back is ours on every screen but the home (LiftFlow.backTarget's "exit"): set on every screen and when a plan arrives. */
+    private void refreshBack() { back.setEnabled(!"exit".equals(backTargetHere())); }
+
+    private void stepBack() {
+        switch (backTargetHere()) {
+            case "LOG": showLog(); return;
+            case "NEXT": startedId = null; showLift(); return;
+            case "LIFT": showLift(); return;
+            case "REST": showRest(); return;
+            case "CARDIO_DONE": showCardioDone(); return;
+            case "stay": toast("Save it, or tap Discard"); return;
+            case "exit": back.setEnabled(false); getOnBackPressedDispatcher().onBackPressed(); return;
             default: showHome();
         }
     }
@@ -330,6 +349,7 @@ public class MainActivity extends ComponentActivity {
     }
 
     private String loadWords(TodayStore.Exercise x, double kg) {
+        if (x.byFeel && kg <= 0) return x.feel.isEmpty() ? "Choose by feel" : x.feel;
         String[] p = LiftFlow.loadParts(x.load, kg);
         return p[0] + " " + p[1] + (p[2].isEmpty() ? "" : " " + p[2]);
     }
@@ -344,6 +364,7 @@ public class MainActivity extends ComponentActivity {
         int reps = TodayStore.reps(this, x);
         double kg = x.kg >= 0 ? TodayStore.kg(this, x) : 0;
         String[] load = x.kg >= 0 ? LiftFlow.loadParts(x.load, kg) : null;
+        if (load != null) load[0] = LiftFlow.kgShown(kg, x.byFeel);
         face.segments(setStates(x), 222);
         space(96);
         line(28).add(LiftFlow.setOf(setNumber, x.sets) + (load != null && !load[2].isEmpty() ? " · " + load[2].toUpperCase(Locale.UK) : ""), LABEL, 22, semibold()).spacing(0.18f).max(360);
@@ -355,7 +376,7 @@ public class MainActivity extends ComponentActivity {
             Line weight = line(94).add(load[0], FG, 94, bold()).add(load[1], WatchStyle.KG, 38, bold(), 6)
                     .glow(14, WatchStyle.alpha(NUM, 0.35f)).max(390);
             weight.setOnClickListener(v -> showEdit(x, true));
-            weight.setContentDescription("Weight " + load[0] + " kilograms. Tap to change");
+            weight.setContentDescription(x.byFeel && kg <= 0 ? "No weight set. Tap to set one" : "Weight " + load[0] + " kilograms. Tap to change");
             stage.addView(repsTap(x, reps, 40), tapMargins(2));
         } else {
             // Bodyweight or a hold: the reps are the number that matters.
@@ -365,7 +386,7 @@ public class MainActivity extends ComponentActivity {
             line(46).add(bodyLoad(x), MINT, 34, bold()).max(380);
         }
         double[] before = TodayStore.watchDone(this, x) == setNumber - 1 ? TodayStore.lastSet(this, x) : null;
-        String previous = before == null ? "" : LiftFlow.previousLine(setNumber, before[0], (int) before[1], x.kg >= 0, x.reps);
+        String previous = before == null ? "" : LiftFlow.previousLine(setNumber, before[0], (int) before[1], x.kg >= 0 && !(x.byFeel && before[0] <= 0), x.reps);
         space(load != null ? 0 : 2);
         line(26).add(previous, MUTED, 22, medium()).max(340);
         grow();
@@ -388,7 +409,7 @@ public class MainActivity extends ComponentActivity {
         double kg = TodayStore.kg(this, x);
         // Read before recordSet, which moves what "the plan" means for the next set.
         boolean sendReps = x.planOnly || reps != TodayStore.plannedReps(x);
-        boolean sendKg = x.kg >= 0 && (x.planOnly || kg != TodayStore.plannedKg(x));
+        boolean sendKg = LiftFlow.sendsKg(x.kg >= 0, x.byFeel, x.planOnly, kg, TodayStore.plannedKg(x));
         boolean changed = reps != TodayStore.plannedReps(x) || (x.kg >= 0 && kg != TodayStore.plannedKg(x));
         TodayStore.tick(this, x);
         try {
@@ -525,8 +546,9 @@ public class MainActivity extends ComponentActivity {
         if (editing == null || editValue == null) return;
         editValue.clear();
         if (editingKg) {
-            String[] load = LiftFlow.loadParts(editing.load, TodayStore.kg(this, editing));
-            editValue.add(load[0], NUM, 112, bold()).add(load[1], LABEL, 34, semibold(), 8);
+            double ekg = TodayStore.kg(this, editing);
+            String[] load = LiftFlow.loadParts(editing.load, ekg);
+            editValue.add(LiftFlow.kgShown(ekg, editing.byFeel), NUM, 112, bold()).add(load[1], LABEL, 34, semibold(), 8);
         } else {
             int reps = TodayStore.reps(this, editing);
             editValue.add(String.valueOf(reps), NUM, 112, bold()).add(LiftFlow.timed(editing.reps) ? "sec" : reps == 1 ? "rep" : "reps", LABEL, 34, semibold(), 8);
@@ -683,7 +705,8 @@ public class MainActivity extends ComponentActivity {
         }
         if (l.running) WorkoutService.end(this);
         startedId = null;
-        showSent("Saved", "Your sets are on your phone.");
+        String[] words = LiftFlow.savedWords(PhoneLink.signedIn(this), "Your sets are on your phone.");
+        showSent(words[0], words[1]);
     }
 
     private void showSent(String head, String detail) {
@@ -866,7 +889,7 @@ public class MainActivity extends ComponentActivity {
         int minutes = WorkoutService.zoneMinutes(zone);
         space(4);
         String heart = l.zones.readings() > 0 ? "avg " + l.zones.averageBpm() + " bpm" : "";
-        line(36).add(LiftFlow.joined(heart, zone > 0 && minutes > 0 ? "Zone " + zone + " for " + minutes + " min" : ""), TERTIARY, 30, semibold()).max(400);
+        line(36).add(LiftFlow.joined(heart, LiftFlow.zoneSummary(zone, minutes)), TERTIARY, 30, semibold()).max(400);
         // An accidental start must be droppable: quiet, above the one main button.
         Line discard = new Line(this, unit, 64).add("Discard", MUTED, 24, semibold());
         discard.setOnClickListener(v -> showHome());
@@ -894,6 +917,7 @@ public class MainActivity extends ComponentActivity {
 
     private void logCardio(String effort, int zone) {
         WorkoutService.Live l = WorkoutService.LIVE;
+        boolean sent = false;
         try {
             JSONObject e = new JSONObject();
             e.put("type", "cardio-end");
@@ -918,9 +942,10 @@ public class MainActivity extends ComponentActivity {
             JSONArray pauses = new JSONArray();
             for (long[] p : l.zones.pauses(l.endedAt > 0 ? l.endedAt : System.currentTimeMillis())) pauses.put(new JSONArray().put(p[0]).put(p[1]));
             if (pauses.length() > 0) e.put("pauses", pauses);
-            PhoneLink.send(this, e);
+            sent = PhoneLink.send(this, e);
         } catch (Exception ignored) { /* our own object */ }
-        showSent("Saved", "It's logged on your phone.");
+        String[] words = LiftFlow.savedWords(sent, "It's logged on your phone.");
+        showSent(words[0], words[1]);
     }
 
     // ---------------------------------------------------------------- live figures
@@ -1033,6 +1058,7 @@ public class MainActivity extends ComponentActivity {
     private void begin(Screen next) {
         if (screen != next) { restClock = null; clock = null; }
         screen = next;
+        refreshBack();
         stopTimers();
         content.removeAllViews();
         scroll = null;

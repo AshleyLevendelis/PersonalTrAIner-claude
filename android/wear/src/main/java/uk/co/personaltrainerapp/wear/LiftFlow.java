@@ -75,6 +75,45 @@ final class LiftFlow {
         return Math.max(0, v);
     }
 
+    /**
+     * What the watch says after End (the lead's review, 29 Nov 2026: it said "Saved" while nothing was kept, signed out
+     * on the phone). `sent`: the phone has someone signed in and the event is queued for it.
+     */
+    static String[] savedWords(boolean sent, String saved) {
+        return sent ? new String[] { "Saved", saved } : new String[] { "Not saved", "Sign in on your phone." };
+    }
+
+    /** The weight on the watch: "—" while a "by feel" lift has none set yet, else the number. */
+    static String kgShown(double kg, boolean byFeel) { return byFeel && kg <= 0 ? "—" : kgText(kg); }
+
+    /**
+     * Whether a set sends its weight to the phone: only for a lift with a weight, only where he changed it (or the set
+     * went back to the plan after a changed one), and never the empty weight of a "by feel" lift he has not set.
+     */
+    static boolean sendsKg(boolean weighted, boolean byFeel, boolean planOnly, double kg, double planned) {
+        if (!weighted || (byFeel && kg <= 0)) return false;
+        return planOnly || kg != planned;
+    }
+
+    /**
+     * WHERE BACK GOES FROM EACH SCREEN (his watch report, 29 Nov 2026: Back did not step back). "exit" lets Wear OS close
+     * the app (Home only, and the cardio start when there is no lifting, which is the home then); "stay" keeps the ended
+     * cardio's screen, because leaving there loses the log. It never ends or discards a workout: a running one keeps
+     * running on Home.
+     */
+    static String backTarget(String screen, boolean hasLifting, boolean resting, boolean liftHasSets) {
+        switch (screen) {
+            case "HOME": return "exit";
+            case "CARDIO_START": return hasLifting ? "HOME" : "exit";
+            case "EDIT": return "LOG";
+            case "LIST": return resting ? "REST" : "LIFT";
+            case "LOG": return liftHasSets ? "HOME" : "NEXT";
+            case "EFFORT": return "CARDIO_DONE";
+            case "CARDIO_DONE": return "stay";
+            default: return "HOME";
+        }
+    }
+
     /** "100", "47.5": the weight as the phone's box takes it. */
     static String kgText(double kg) {
         return kg == Math.rint(kg) ? String.valueOf((long) kg) : String.valueOf(Math.round(kg * 10) / 10.0);
@@ -290,6 +329,9 @@ final class LiftFlow {
     }
 
     static String zoneLine(int zone) { return zone <= 0 ? "" : zoneName(zone); }
+
+    /** The summary's line: "Base for 12 min", in the zone's own word (his device check, 29 Nov 2026: it said "Zone 1"). */
+    static String zoneSummary(int zone, int minutes) { return zone > 0 && minutes > 0 ? zoneName(zone) + " for " + minutes + " min" : ""; }
 
     /** A hold this long ends a paused cardio session ("Hold to end", so a wet wrist cannot). */
     static final long HOLD_TO_END_MS = 1500;
