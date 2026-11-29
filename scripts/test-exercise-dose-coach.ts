@@ -83,7 +83,7 @@ check('...the advice goes on the card first', /implications: \[\s*\.\.\.trial\.a
 check('confirm re-runs at the scope he tapped', /executeExerciseDose\(poolProfile, mesocycle, \{ \.\.\.payload, scope \}, editReachesUntil\(scope\)\)/.test(chat))
 check('Undo puts back the weeks it wrote', /row\.kind === 'propose_exercise_dose'[\s\S]{0,400}undoExerciseSwap\(profile\.id, preImage, payload\.weekNumber/.test(chat))
 check('today, the weight is measured from the number his ROW shows (A\'s todaysCardWeights + liveRowExercise)', /fromKg = liveRowExercise\(ex, \{ progressedLoads: w\.loads, progressedAddedLoads: w\.added, layoff: breakStatus, profile: poolProfile \}\)\.rowEx\.suggested_load_kg \?\? fromKg/.test(dose) && /const payload: ExerciseDosePayload = \{[^}]*fromKg, easedNote, scope \}/.test(dose))
-check('...and after a break, the screen\'s own eased-weight sentence goes with it', /if \(breakStatus\.band !== 'none' && n\) easedNote = `Your card had eased it after time off/.test(dose))
+check('...and after a break, the screen\'s own eased-weight sentence goes with it', /if \(n && \(breakStatus\.band !== 'none' \|\| n\.staleEased\)\) easedNote = `Your card had eased it after time off/.test(dose))
 const exe = strip(readFileSync('src/lib/pending-action-executor.ts', 'utf8'))
 check('confirm hands the eased note to the weight change', /latestDate, easedNote: p\.easedNote \?\? null \}\)/.test(exe))
 check('confirm saves every week the scope reaches (source: no database here)', /saveScopedEdit\(profile\.id, done\.mesocycle, payload\.weekNumber, payload\.scope\)/.test(exe))
