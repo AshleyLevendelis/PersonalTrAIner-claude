@@ -49,6 +49,7 @@ import {
   type ExerciseHistorySession,
 } from '@/lib/exercise-history'
 import { ExerciseStrengthChart } from './ExerciseStrengthChart'
+import { bestFor } from '@/lib/hold-best'
 import { personalBest, BEST_SET_QUALIFIER } from '@/lib/coach-voice'
 import { MuscleMap } from './MuscleMap'
 
@@ -187,7 +188,7 @@ export function ExerciseDetailPanel({
                               the reading is decided in one place both this
                               screen and the session summary call. */}
                           <span className="tabular-mono text-primary-text glow-mint">
-                            {personalBest(readingForMoment(pr))}
+                            {exerciseName ? bestFor(exerciseName, readingForMoment(pr)) : personalBest(readingForMoment(pr))}
                           </span>
                           {pr.kind === 'e1rm' && (
                             <span className="text-xs text-muted-foreground">· {BEST_SET_QUALIFIER}</span>

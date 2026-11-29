@@ -103,6 +103,13 @@ check('1d. the bodyweight best reads in REPS', /\b14 reps\b/.test(prBlock) && LI
 check('1e. ...and NOT as kilograms', !/\b14 ?kg\b/.test(prBlock), prBlock)
 check('1f. ...and not as the "0 kg" it used to show', !/\b0 ?kg\b/.test(prBlock), prBlock)
 
+// A TIMED HOLD'S BEST IS IN SECONDS (device test, 29 Nov 2026, B10: "Side Plank · Fri — 40 reps").
+const recent = await ev(`[...document.querySelectorAll('[data-home-recent-prs] li')].map(li => li.innerText.replace(/\\s+/g, ' '))`) ?? []
+const plankRow = recent.find(r => /Side Plank/i.test(r)) ?? ''
+check('1g. the plank\'s best is in the recent list', plankRow.length > 0, recent)
+check('1h. ...and reads in SECONDS, "40 s", never "40 reps"', /\b40 s\b/.test(plankRow) && !/40 reps/.test(plankRow), plankRow)
+check('1h2. ...while the pull beside it still reads in reps', recent.some(r => LIFT_RE.test(r) && /\b14 reps\b/.test(r)), recent)
+
 await ev(`document.querySelector('[data-home-latest-pr]')?.scrollIntoView({ block: 'center' })`)
 await wait(600)
 await shoot('bodyweight-progress-home')

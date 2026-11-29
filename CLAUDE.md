@@ -1857,6 +1857,10 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
 - **Tester data is kept 90 days (activity) and 1 year (reports): his ruling 26 Nov 2026** (over 30 days and over a year for
   everything): a nightly clean-up only the database can run. `test:rls-local` §12. Needs migration 20261126120000
 ### His requests of 27 Nov 2026
+- **The watch's heart-rate zones are one short word: his rulings 29 Nov 2026** (one word, to fit the round screen's
+  curved pill; then "go with Base · Tempo · Threshold · Peak" over Warm-Up / Fat Burn / Aerobic): Recovery, Base, Tempo,
+  Threshold, Peak (zone 1 from the recommendation he took). The phone keeps its effort words. `test:watch-flow`,
+  `test:watch-app`. Needs a watch rebuild
 - **Planned cardio runs on the watch** (his "plans integrate well", UX mine): today's and the week ahead's planned cardio
   are sent to the watch; Start runs the rounds (WORK / REST, the round, buzzes at each change, 3-2-1 before work, screen
   off) or the minutes, and End logs it under the plan's name so the day reads done. `IntervalFlow.java`,

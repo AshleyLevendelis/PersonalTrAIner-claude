@@ -120,6 +120,8 @@ function cells(moves: SessionMove[], flags: Record<string, { swapped_for_activit
 const MOVED = cells(MOVES)
 const ctx = (c: SessionRefCell[], followMove?: boolean) => ({ todayDate: TODAY, cells: c, weekNumber: WEEK.week_number, followMove })
 const asRef = (r: SessionRef | { refusal: string }): SessionRef | null => ('refusal' in r ? null : r)
+/** editTarget of a lookup that may have found nothing: a missing day FAILS the check, never throws (one exit). */
+const targetOf = (r: SessionRef | { refusal: string }) => { const ref = asRef(r); return ref ? editTarget(ref) : ({ ok: false, refusal: 'no day found' } as const) }
 
 // ---------------------------------------------------------------------------
 console.log('\n0. The fixture is the tester\'s week')
@@ -199,9 +201,28 @@ for (const arg of ['today', 'Today', '', 'Friday', 'friday', 'Fri']) {
   check('...unless the caller means the calendar slot: then it is "moved away"', theSlot?.kind === 'moved_away' && theSlot?.sayDay === 'Monday', theSlot)
   const tomorrow = asRef(sessionRefForDayArg('tomorrow', ctx(MOVED)))
   check('"tomorrow" from Friday is Saturday', tomorrow?.sayDay === 'Saturday' && tomorrow?.planDayName === 'Saturday', tomorrow?.sayDay)
+  // RE-ANCHORED 29 Nov 2026 (device test B1). This held that "tomorrow" on a Sunday, with only this week's cells,
+  // "still finds Monday's session": it found LAST Monday's, by name, and that is how "swap my squats" on a Sunday
+  // rewrote a day already gone. With the day it means not in hand, it now asks; with it in hand it is that date.
   const sundayCtx = { todayDate: DATES.Sunday, cells: MOVED, weekNumber: WEEK.week_number }
-  const wrap = asRef(sessionRefForDayArg('tomorrow', sundayCtx))
-  check('"tomorrow" from Sunday still finds Monday\'s session rather than nothing', wrap?.planDayName === 'Monday', wrap?.sayDay)
+  const wrap = sessionRefForDayArg('tomorrow', sundayCtx)
+  check('"tomorrow" from Sunday, with only this week\'s days in hand, asks rather than giving last Monday', 'refusal' in wrap, wrap)
+  // The strip's window from Sunday: next week's Monday to Saturday, each cell in ITS plan week.
+  const NEXT: SessionRefCell[] = ['2026-10-12', '2026-10-13', '2026-10-14', '2026-10-15', '2026-10-16', '2026-10-17']
+    .map((date, i) => ({ date, dayName: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][i], state: 'upcoming', session: row(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][i]) ?? null, planWeek: WEEK.week_number + 1 }))
+  const both = { todayDate: DATES.Sunday, cells: [...cells([]), ...NEXT], weekNumber: WEEK.week_number }
+  const mon = asRef(sessionRefForDayArg('tomorrow', both))
+  check('...and with next week in hand, "tomorrow" from Sunday is next Monday, in next week\'s plan', mon?.date === '2026-10-12' && mon?.weekNumber === WEEK.week_number + 1, mon && { date: mon.date, week: mon.weekNumber })
+  const thu = asRef(sessionRefForDayArg('Thursday', both))
+  check('a weekday named on a Sunday is the COMING one, never the one three days gone (B1)', thu?.date === '2026-10-15' && thu?.weekNumber === WEEK.week_number + 1, thu && { date: thu.date, week: thu.weekNumber })
+  const thuShort = sessionRefForDayArg('Thursday', { todayDate: DATES.Sunday, cells: cells([]), weekNumber: WEEK.week_number })
+  check('...and with only this week in hand it asks, never last Thursday\'s row', 'refusal' in thuShort, thuShort)
+  const lastThu = asRef(sessionRefForDayArg('last Thursday', both))
+  check('"last Thursday" is the one just gone, when he says so', lastThu?.date === DATES.Thursday, lastThu?.date)
+  const sun = asRef(sessionRefForDayArg('Sunday', both))
+  check('today\'s own weekday is today', sun?.date === DATES.Sunday, sun?.date)
+  const thurs = asRef(sessionRefForDayArg('Thurs', both))
+  check('a prefix is a date too ("Thurs" from Sunday is the coming Thursday)', thurs?.date === '2026-10-15', thurs?.date)
   const nope = sessionRefForDayArg('Funday', ctx(MOVED))
   check('a day that is not a day is refused in words, never guessed', 'refusal' in nope && /Funday/.test(nope.refusal), nope)
   const t = asRef(sessionRefForDayArg('T', ctx(MOVED)))
@@ -212,22 +233,22 @@ for (const arg of ['today', 'Today', '', 'Friday', 'friday', 'Fri']) {
 console.log('\n4. Which references may be edited — and what the refusal says')
 // ---------------------------------------------------------------------------
 {
-  const ok = editTarget(asRef(sessionRefForDayArg('today', ctx(MOVED)))!)
+  const ok = targetOf(sessionRefForDayArg('today', ctx(MOVED)))
   check('the moved-in session is editable, under Monday\'s key and Friday\'s name', ok.ok && ok.planDayName === 'Monday' && ok.sayDay === 'Friday', ok)
-  check('a rest day passes through (the edits refuse an empty day in their own words; cardio goes ON one)', editTarget(asRef(sessionRefForDayArg('Wednesday', ctx(MOVED)))!).ok)
+  check('a rest day passes through (the edits refuse an empty day in their own words; cardio goes ON one)', targetOf(sessionRefForDayArg('last Wednesday', ctx(MOVED))).ok)
 
   // ADVISE, THEN ALLOW (his ruling 28 Nov 2026): a marked day is edited, never refused, and the note says what the mark is.
-  const away = editTarget(asRef(sessionRefForDayArg('Monday', ctx(MOVED, false)))!)
+  const away = targetOf(sessionRefForDayArg('Monday', ctx(MOVED, false)))
   check('the emptied origin is EDITED where the session now sits: Monday\'s row, said as Friday, the note naming both',
     away.ok && away.planDayName === 'Monday' && away.sayDay === 'Friday' && /Monday's session is on Friday this week, so this changes it there\./.test(away.note ?? ''), away)
 
-  const sw = editTarget(asRef(sessionRefForDayArg('Tuesday', ctx(cells([], { Tuesday: { swapped_for_activity: 'Football' } }))))!)
+  const sw = targetOf(sessionRefForDayArg('last Tuesday', ctx(cells([], { Tuesday: { swapped_for_activity: 'Football' } }))))
   check('a day swapped for football is edited, the note naming the day and the activity', sw.ok && sw.planDayName === 'Tuesday' && /^Tuesday is down as Football instead of this session\./.test(sw.note ?? ''), sw)
-  const re = editTarget(asRef(sessionRefForDayArg('Thursday', ctx(cells([], { Thursday: { deliberate_rest: true } }))))!)
+  const re = targetOf(sessionRefForDayArg('last Thursday', ctx(cells([], { Thursday: { deliberate_rest: true } }))))
   check('a chosen rest day is edited, the note saying a logged set makes it a session again', re.ok && re.planDayName === 'Thursday' && /^Thursday is down as a rest day you chose\..*log a set and it counts as a session again\.$/.test(re.note ?? ''), re)
-  const mi = editTarget(asRef(sessionRefForDayArg('Tuesday', ctx(cells([], { Tuesday: { marked_missed: true } }))))!)
+  const mi = targetOf(sessionRefForDayArg('last Tuesday', ctx(cells([], { Tuesday: { marked_missed: true } }))))
   check('a day said missed is edited, the note naming the day', mi.ok && /^Tuesday's session is down as missed\./.test(mi.note ?? ''), mi)
-  check('an ordinary day carries no note', editTarget(asRef(sessionRefForDayArg('Tuesday', ctx(MOVED)))!).ok && !(editTarget(asRef(sessionRefForDayArg('Tuesday', ctx(MOVED)))!) as { note?: string }).note)
+  check('an ordinary day carries no note', targetOf(sessionRefForDayArg('last Tuesday', ctx(MOVED))).ok && !(targetOf(sessionRefForDayArg('last Tuesday', ctx(MOVED))) as { note?: string }).note)
   for (const r of [away, sw, re, mi]) {
     check(`no note leaks "undefined" or "null": ${r.ok ? r.note : ''}`, r.ok && !!r.note && !/undefined|null|NaN/.test(r.note))
   }
@@ -262,8 +283,8 @@ console.log('\n5. The real edits, through the reference')
   check('...and never the plan row', !/Monday/.test(said), said)
 
   // An ordinary day is untouched by any of this.
-  const tue = asRef(sessionRefForDayArg('Tuesday', ctx(MOVED)))!
-  const tueKey = editTarget(tue)
+  const tue = asRef(sessionRefForDayArg('last Tuesday', ctx(MOVED))) ?? asRef(sessionRefForDayArg('today', ctx(MOVED)))!
+  const tueKey = targetOf(sessionRefForDayArg('last Tuesday', ctx(MOVED)))
   const tueRemove = removeExerciseFromSession({ mesocycle: MESO, profile, weekNumber: WEEK.week_number, dayName: tueKey.ok ? tueKey.planDayName : 'NO-KEY', exIndex: row('Tuesday')!.exercises.length - 1, scope: 'today' })
   check('an ordinary day still edits exactly as before', tueRemove.changed, tueRemove.refusal)
   check('sayDayIn is a no-op where the two names agree', sayDayIn('Tuesday goes from 14 sets to 12.', tue) === 'Tuesday goes from 14 sets to 12.')

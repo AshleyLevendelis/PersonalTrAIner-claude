@@ -27,7 +27,7 @@ import { readCardioLogsForDate } from '@/lib/cardio-log-store'
 import { cardioLine, splitActivity } from '@/lib/cardio-lines'
 import { calibrationCueText } from './CalibrationCue'
 import { planDaysForDate } from '@/lib/plan-week'
-import { readBorrowedDay, writeBorrowedDay, nextTrainingDayName, subscribeBorrowedDay } from '@/lib/borrowed-day'
+import { readBorrowedDay, writeBorrowedDay, nextTrainingDay, subscribeBorrowedDay } from '@/lib/borrowed-day'
 import { trainAnywayChoices } from '@/lib/train-today'
 import { TOUR_PRACTICE_STOPS, TOUR_OPENS, setTourPracticeDay, useTourStage } from '@/lib/tour-stage'
 import { computeSessionPRs } from '@/lib/pr-engine'
@@ -467,9 +467,12 @@ export function TodayPanel({
   const plainWorkout = plainCell?.movedTo ? undefined : (plainCell?.session ?? undefined) ?? liveWeekPlan.find(d => d.day === todayName)
   const plainHasSets = !!plainWorkout && plainWorkout.exercises.length > 0
     && !(plainCell && (plainCell.state === 'done' || plainCell.state === 'rest_chosen' || !!plainCell.swappedForActivity || !!plainCell.markedMissed))
-  const tourPracticeDay = !borrowedDayName && !!tourStage && TOUR_PRACTICE_STOPS.has(tourStage) && !plainHasSets
-    ? nextTrainingDayName(liveWeekPlan, todayName)
+  // EACH DATE IN ITS OWN PLAN WEEK (device test, 29 Nov 2026, B2): on a Sunday the next session is next week's.
+  const planOn = (date: string) => planDaysForDate(date, today, liveWeekPlan, mesocycle, planCreatedAt).days
+  const tourPractice = !borrowedDayName && !!tourStage && TOUR_PRACTICE_STOPS.has(tourStage) && !plainHasSets
+    ? nextTrainingDay(today, planOn)
     : null
+  const tourPracticeDay = tourPractice?.dayName ?? null
   useEffect(() => { setTourPracticeDay(tourPracticeDay) }, [tourPracticeDay])
   useEffect(() => () => setTourPracticeDay(null), [])
   const effectiveDayName = borrowedDayName ?? tourPracticeDay ?? todayName
@@ -488,7 +491,7 @@ export function TodayPanel({
   // day still works: it blanks todayCell above, so the plan lookup answers.
   const workout = todayCell?.movedTo
     ? undefined
-    : (todayCell?.session ?? undefined) ?? liveWeekPlan.find(d => d.day === effectiveDayName)
+    : (todayCell?.session ?? undefined) ?? (!borrowedDayName && tourPractice ? tourPractice.day : liveWeekPlan.find(d => d.day === effectiveDayName))
   // THE SUMMARY FOLLOWS A SET LOGGED AFTER FINISH (the Exercise walk, 19 Nov 2026; his 8 Nov "Add to it"). The card is
   // saved at the moment of finishing, so one more set left the day's bar on "2 of 18" beside a summary still reading
   // "1/18 planned sets". Its counts and volume are read again from the sets as they stand; only once the day's sets
@@ -979,7 +982,7 @@ export function TodayPanel({
   }
 
   const tourWhatHappenedCell = tourStage === TOUR_OPENS.whatHappened
-    ? (tourPracticeDay ? weekTrain.days.find(d => d.date > today && d.dayName === tourPracticeDay) : weekTrain.days.find(d => d.date === today)) ?? weekTrain.days.find(d => d.date === today)
+    ? (tourPractice ?? weekTrain.days.find(d => d.date === today))
     : undefined
   const tourWhatHappened: WhatHappenedTarget | null = tourWhatHappenedCell ? { date: tourWhatHappenedCell.date, dayName: tourWhatHappenedCell.dayName } : null
 
@@ -1071,10 +1074,13 @@ export function TodayPanel({
   // tomorrow's session and one moved off it previews as nothing; the plan's
   // own row answers only when nothing has happened to that date (or when
   // tomorrow falls outside the week the hook holds). Same source as the strip.
-  const tomorrowCell = weekTrain.days.find(d => d.dayName === tomorrowName)
+  // BY DATE, IN TOMORROW'S OWN WEEK (device test, 29 Nov 2026, B2): matched by name over Monday to Sunday, a Sunday's
+  // "Tomorrow" previewed the Monday just gone.
+  const tomorrowDate = addDays(today, 1)
+  const tomorrowCell = weekTrain.days.find(d => d.date === tomorrowDate) ?? stripWeek.days.find(d => d.date === tomorrowDate)
   const tomorrowWorkout = tomorrowCell?.movedTo
     ? undefined
-    : (tomorrowCell?.session ?? undefined) ?? liveWeekPlan.find(d => d.day === tomorrowName)
+    : (tomorrowCell?.session ?? undefined) ?? planDaysForDate(tomorrowDate, today, liveWeekPlan, mesocycle, planCreatedAt).days.find(d => d.day === tomorrowName)
   // A DAY IS SCHEDULED IF IT SAYS IT IS. `is_scheduled` exists precisely
   // because "scheduled" was being inferred from the exercise count, which
   // makes an activity-shaped day — a walk, a swim, no exercises array —
