@@ -811,7 +811,9 @@ export function nextSessionAfter(input: {
     if (!day || day.exercises.length === 0) continue
     // A session is named by its lifts, never its warm-up drill (18 Nov 2026): "leads with Arm Circles" was the fallback.
     const working = day.exercises.filter(e => !isMovementPrepRow(e))
-    const lead = day.exercises.find(e => e.tier === 'tier_1_primary')?.name ?? working[0]?.name ?? null
+    // Home's rule (dashboard-data leadLift): the main lift, else the heaviest loaded lift, else the first working one.
+    const heaviest = [...working].sort((x, y) => (Number(y.suggested_load_kg) || 0) - (Number(x.suggested_load_kg) || 0))[0]
+    const lead = day.exercises.find(e => e.tier === 'tier_1_primary')?.name ?? heaviest?.name ?? null
     const lifts = working.filter(e => e.tier === 'tier_1_primary' || e.tier === 'tier_2_secondary').map(e => e.name).slice(0, 3)
     return { dayName: dayNameOf(on), focus: day.focus, lead, isTomorrow: ahead === 1, date: on, lifts: lifts.length > 0 ? lifts : working.slice(0, 2).map(e => e.name) }
   }

@@ -45,6 +45,10 @@ const noMain = { day: 'Monday', focus: 'Push & Press', exercises: [ex('Arm Circl
 const lead = safe(() => nextSessionAfter({ date: SUNDAY, plan: [noMain], moves: [] }))?.lead
 check('with no main lift the lead is the first working lift, not Arm Circles', lead === 'Dumbbell Press', lead)
 
+const noMainLoaded = { day: 'Monday', focus: 'Push & Press', exercises: [ex('Arm Circles', 'tier_0_primer'), { ...ex('Band Pull-Apart', 'tier_3_isolation'), suggested_load_kg: 0 }, { ...ex('Dumbbell Press', 'tier_2_secondary'), suggested_load_kg: 24 }] } as unknown as WorkoutDay
+const heavyLead = safe(() => nextSessionAfter({ date: SUNDAY, plan: [noMainLoaded], moves: [] }))?.lead
+check('with no main lift the lead is the heaviest loaded lift (Home\'s rule), not the first listed', heavyLead === 'Dumbbell Press', heavyLead)
+
 console.log('3. The rows: on a Sunday the PAST Monday is never "(tomorrow)"')
 const dates = ['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29']
 const names = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
