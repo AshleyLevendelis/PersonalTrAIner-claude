@@ -1,0 +1,77 @@
+// verify:meal-tick — THE CIRCLE IS "I ATE THIS" (his ruling 29 Nov 2026, "Tick = I ate this"; device test W12: it looked
+// like a tick box and only opened the meal). On today's Nutrition: a tap on a row's circle logs that meal as eaten with
+// an Undo line; a tap on a ticked circle takes the log off with an Undo; the rest of the row still opens the meal; the
+// circle's tap reaches 44px. Reads the real MealPlan on the harness page (real.tsx).
+//
+// PORT 9881.
+// ---------------------------------------------------------------------------
+import { boot } from './session-driver-lib.mjs'
+
+const d = await boot({ debugPort: 9881, passed: 'The meal circle logs, unlogs and undoes: every check passed.' })
+const { ev, check, load, until, wait, shoot, tapExpr, q, J } = d
+const n = s => Number(String(s ?? '').replace(/,/g, ''))
+
+await load('', { tab: 'nutrition' })
+await until(`!!document.querySelector('[data-meal-row]')`, 30000)
+await wait(600)
+const slot = await ev(`${q('[data-meal-row][data-variant="upnext"]')}?.dataset.mealRow ?? null`)
+const row = `document.querySelector('[data-meal-row=${J(slot ?? '')}]')`
+const state = () => ev(`(() => { const r = ${row}; return r ? { variant: r.dataset.variant, status: r.querySelector('[data-meal-status]')?.dataset.mealStatus, pressed: r.querySelector('[data-meal-tick]')?.getAttribute('aria-pressed'), eaten: document.querySelector('[data-testid="kcal-eaten"]')?.innerText, sheet: !!document.querySelector('[data-meal-sheet]'), tickLine: r.querySelector('[data-testid="meal-tick-undo-line"]')?.innerText ?? null, untickLine: r.querySelector('[data-testid="meal-untick-undo-line"]')?.innerText ?? null } : null })()`)
+const logsOf = () => ev(`(window.__fakeDb?.meal_events ?? window.__fakeDb?.meal_log_events ?? []).filter(e => e.slot === ${J(slot ?? '')} && !e.voided && !e.deleted_at).length`)
+
+console.log('\n1. The circle is its own control, a thumb\'s size')
+check('1a. the next meal has a circle button, not pressed', !!slot && (await state())?.pressed === 'false', await state())
+const tap = await ev(`(() => { const b = ${row}?.querySelector('[data-meal-tick]'); if (!b) return null; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); const cx = r.left + r.width / 2, cy = r.top + r.height / 2; return [[0, -21], [0, 21], [-21, 0], [21, 0]].map(([dx, dy]) => { const h = document.elementFromPoint(cx + dx, cy + dy); return !!h && (h === b || b.contains(h)) }) })()`)
+const clip = await ev(`(() => { let n = ${row}?.querySelector('[data-meal-tick]'); const out = []; while (n && n !== document.body) { const cs = getComputedStyle(n); if (cs.overflow !== 'visible' || cs.overflowX !== 'visible') out.push(n.tagName + '.' + String(n.className).slice(0, 60) + ' L' + Math.round(n.getBoundingClientRect().left)); n = n.parentElement } const b = ${row}?.querySelector('[data-meal-tick]').getBoundingClientRect(); return { clip: out, left: Math.round(b.left), w: Math.round(b.width) } })()`)
+check('1b. its tap reaches 22px out each way (44px)', Array.isArray(tap) && tap.every(Boolean), { tap, clip })
+
+console.log('\n2. One tap logs it as eaten')
+const before = await state()
+await tapExpr(`${row}?.querySelector('[data-meal-tick]')`)
+await until(`${row}?.dataset.variant === 'eaten'`, 8000)
+await wait(400)
+const logged = await state()
+check('2a. the row turns eaten, the circle ticked and pressed', logged?.variant === 'eaten' && logged?.status === 'eaten' && logged?.pressed === 'true', logged)
+check('2b. ...no sheet opened', logged?.sheet === false, logged)
+check('2c. ...the day\'s eaten calories moved', n(logged?.eaten) > n(before?.eaten), { before: before?.eaten, after: logged?.eaten })
+check('2d. ...and an Undo line says so under the row', /logged as eaten ·\s*Undo/.test(logged?.tickLine ?? ''), logged?.tickLine)
+await shoot('meal-tick-logged')
+
+console.log('\n3. Undo puts it back, with no second line')
+await tapExpr(`${row}?.querySelector('[data-testid="meal-tick-undo"]')`)
+await until(`${row}?.dataset.variant !== 'eaten'`, 8000)
+await wait(400)
+const undone = await state()
+check('3a. the meal is not eaten any more and the calories are back', undone?.variant !== 'eaten' && n(undone?.eaten) === n(before?.eaten), { undone, before: before?.eaten })
+check('3b. ...with no "taken off" line after an Undo', !undone?.tickLine && !undone?.untickLine, undone)
+
+console.log('\n4. A ticked circle takes the log off, with an Undo')
+await tapExpr(`${row}?.querySelector('[data-meal-tick]')`)
+await until(`${row}?.dataset.variant === 'eaten'`, 8000)
+await wait(300)
+await tapExpr(`${row}?.querySelector('[data-meal-tick]')`)
+await until(`${row}?.dataset.variant !== 'eaten'`, 8000)
+await wait(400)
+const off = await state()
+check('4a. a tap on the ticked circle un-logs it', off?.variant !== 'eaten' && off?.pressed === 'false', off)
+check('4b. ...and says so with an Undo', /taken off what you ate ·\s*Undo/.test(off?.untickLine ?? ''), off?.untickLine)
+await tapExpr(`${row}?.querySelector('[data-testid="meal-untick-undo"]')`)
+await until(`${row}?.dataset.variant === 'eaten'`, 8000)
+check('4c. ...whose Undo logs it back', (await state())?.variant === 'eaten', await state())
+await shoot('meal-tick-relogged')
+
+console.log('\n5. The rest of the row still opens the meal')
+await tapExpr(`${row}?.querySelector('[data-meal-name]')`)
+await wait(500)
+check('5a. tapping the name opens its sheet', !!(await ev(`!!document.querySelector('[data-meal-sheet=${J(slot ?? '')}]')`)))
+await d.escape()
+
+console.log('\n6. An upcoming day has nothing to tick')
+await until(`document.querySelectorAll('[data-meal-day]').length > 1`, 30000)
+const ahead = await ev(`document.querySelectorAll('[data-meal-day]')[1].getAttribute('data-meal-day')`)
+await ev(`document.querySelector('[data-meal-day=${J(ahead ?? '')}]').click()`)
+await until(`!!document.querySelector('[data-testid="meal-day-grocery"]')`, 20000)
+await wait(500)
+check('6a. a day ahead shows its meals with no tick buttons', !!ahead && (await ev(`document.querySelectorAll('[data-meal-row]').length`)) > 0 && (await ev(`document.querySelectorAll('[data-meal-tick]').length`)) === 0, ahead)
+
+await d.finish()

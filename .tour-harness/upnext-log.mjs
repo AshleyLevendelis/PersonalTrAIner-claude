@@ -56,7 +56,7 @@ await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, devi
 // property is the same: after the log, next moves on, the meal is eaten, and nothing offers to log it again.
 const upNext = () => ev(`document.querySelector('[data-meal-row][data-variant="upnext"]')?.getAttribute('data-meal-row') ?? null`)
 const eatenRows = () => ev(`[...document.querySelectorAll('[data-meal-row][data-variant="eaten"]')].map(n => n.getAttribute('data-meal-row'))`)
-const openRow = slot => ev(`(() => { const b = document.querySelector('[data-meal-row="${slot}"] button'); if (b) b.click(); return !!b })()`)
+const openRow = slot => ev(`(() => { const b = document.querySelector('[data-meal-row="${slot}"] button:not([data-meal-tick])'); if (b) b.click(); return !!b })()`)
 const footer = slot => ev(`document.querySelector('[data-meal-row="${slot}"] [data-meal-log]')?.textContent.trim() ?? null`)
 
 console.log('\nLOG IT MOVES UP NEXT ON\n')

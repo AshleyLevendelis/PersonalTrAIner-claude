@@ -80,14 +80,14 @@ const strip = () => ev(`[...document.querySelectorAll('[data-meal-day]')].map(b 
 const tapDay = async date => { await ev(`document.querySelector('[data-meal-day="${date}"]').click()`); await wait(450) }
 const names = () => ev(`Object.fromEntries([...document.querySelectorAll('[data-meal-name]')].map(e => [e.dataset.mealName, e.textContent.trim()]))`)
 /** Every row collapsed, so each shows its kcal; then each row's kcal by slot. */
-const collapseAll = () => ev(`(() => { for (const r of document.querySelectorAll('[data-meal-row]')) { const b = r.querySelector('button'); if (b && /· open/.test(b.textContent)) b.click() } })()`)
+const collapseAll = () => ev(`(() => { for (const r of document.querySelectorAll('[data-meal-row]')) { const b = r.querySelector('button:not([data-meal-tick])'); if (b && /· open/.test(b.textContent)) b.click() } })()`)
 const kcals = async () => {
   await collapseAll(); await wait(300)
   return ev(`Object.fromEntries([...document.querySelectorAll('[data-testid="meal-row-kcal"]')].map(e => [e.dataset.slot, Number((e.textContent.match(/[\\d,]+/) || ['NaN'])[0].replace(/,/g, ''))]))`)
 }
 const openMove = async slot => {
   await collapseAll(); await wait(250)
-  await ev(`document.querySelector('[data-meal-row="${slot}"] button').click()`)
+  await ev(`document.querySelector('[data-meal-row="${slot}"] button:not([data-meal-tick])').click()`)
   await wait(350)
   await ev(`document.querySelector('[data-meal-row="${slot}"] [data-testid="meal-move-open"]').click()`)
   await wait(350)
@@ -172,7 +172,7 @@ console.log('\n[5] Undo puts both back exactly')
 // The note and its Undo live on the row the move was made from; the row was collapsed to read the sizes, so reopen it
 // (only the row: tapping Move again would start a new move and clear the note).
 await collapseAll(); await wait(250)
-await ev(`document.querySelector('[data-meal-row="lunch"] button').click()`)
+await ev(`document.querySelector('[data-meal-row="lunch"] button:not([data-meal-tick])').click()`)
 await wait(350)
 const undoThere = await has('[data-testid="meal-move-undo"]')
 check('the Undo is still on lunch\'s row', undoThere)

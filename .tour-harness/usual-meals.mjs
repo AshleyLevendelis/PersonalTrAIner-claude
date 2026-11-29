@@ -180,7 +180,7 @@ check('9c. ...and from the list', (await until(listed, l => l.length === 1)).map
 // That Profile then opens on the right sheet is held by source (test:usual-meals §13): no page boots App.
 await d.send('Page.navigate', { url: `${d.origin}/.tour-harness/real.html?load=900&tour=off&daymove=1&regen=1#/tab/nutrition` })
 await until(() => ev(`window.__poolsRead === true && document.querySelectorAll('[data-meal-row]').length >= 3`), v => v === true, 80)
-await clickAt(`document.querySelector('[data-meal-row="dinner"] button')`)
+await clickAt(`document.querySelector('[data-meal-row="dinner"] button:not([data-meal-tick])')`)
 await until(() => has('[data-meal-row="dinner"] [data-meal-sheet-root]'), v => v)
 await clickAt(`document.querySelector('[data-meal-sheet-tab="swap"]')`)
 const linkThere = await until(() => has('[data-testid="meal-open-my-meals"]'), v => v)

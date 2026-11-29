@@ -56,7 +56,7 @@ const openNutrition = async () => {
   return until(() => ev(`window.__poolsRead === true && !!document.querySelector('[data-testid="meal-day-strip"]') && document.querySelectorAll('[data-meal-row]').length >= 3`), v => v === true, 80)
 }
 const openSheet = async slot => {
-  await tap(`document.querySelector('[data-meal-row="${slot}"] button')`)
+  await tap(`document.querySelector('[data-meal-row="${slot}"] button:not([data-meal-tick])')`)
   return until(() => has(`[data-meal-row="${slot}"] [data-meal-sheet-root]`), v => v)
 }
 const closeSheet = async () => { await ev(`document.querySelector('[data-meal-sheet-scrim]')?.click()`); await until(() => has('[data-meal-sheet-root]'), v => !v) }
@@ -112,7 +112,7 @@ await tap(`document.querySelector('[data-testid="eating-out-sizes"] [data-eating
 await until(outOptions, o => o.length === 1)
 const light = (await outOptions())[0]
 await until(() => row('dinner'), r => r?.name === 'Dinner out (Wednesday)')
-await tap(`document.querySelector('[data-meal-row="dinner"] button')`)
+await tap(`document.querySelector('[data-meal-row="dinner"] button:not([data-meal-tick])')`)
 await until(() => has('[data-testid="eating-out-change"]'), v => v)
 const pressedNow = await ev(`[...document.querySelectorAll('[data-testid="eating-out-change"] [data-eating-out-size]')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.getAttribute('data-eating-out-size')).join()`)
 check('A18. opened, the row shows the size chosen, and says it is an estimate', pressedNow === 'light' && /An estimate for a light night out, about [\d,]+–[\d,]+ kcal; the day counts the middle/.test(await text('[data-meal-row="dinner"]')), [pressedNow, await text('[data-meal-row="dinner"]')])
@@ -123,7 +123,7 @@ check('A19. "Big night" on the row saves the new size, still ONE meal out', (awa
 check('A20. ...and the row follows it', Math.abs(((await until(() => row('dinner'), r => r && Math.abs(r.kcal - (big?.kcal ?? -999)) <= 1))?.kcal ?? 0) - (big?.kcal ?? -999)) <= 1)
 check('A21. ...a size change says so, with no Undo (the old size is one tap away)', /^Today's dinner is out, a big night\./.test(await text('[data-testid="eating-out-line"]')) && !(await has('[data-testid="eating-out-undo"]')), await text('[data-testid="eating-out-line"]'))
 await shoot('eating-out-big')
-if (!(await has('[data-testid="eating-out-clear"]'))) { await tap(`document.querySelector('[data-meal-row="dinner"] button')`); await until(() => has('[data-testid="eating-out-clear"]'), v => v) }
+if (!(await has('[data-testid="eating-out-clear"]'))) { await tap(`document.querySelector('[data-meal-row="dinner"] button:not([data-meal-tick])')`); await until(() => has('[data-testid="eating-out-clear"]'), v => v) }
 const clearH = await ev(`Math.round(document.querySelector('[data-testid="eating-out-clear"]')?.getBoundingClientRect().height ?? 0)`)
 check('A22. "Not eating out" is a 44px target', clearH >= 44, clearH)
 await tap(`document.querySelector('[data-testid="eating-out-clear"]')`)
