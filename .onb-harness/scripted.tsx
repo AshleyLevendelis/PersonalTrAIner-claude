@@ -61,6 +61,11 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
         if (signal) signal.addEventListener('abort', () => reject(new DOMException('The user aborted a request.', 'AbortError')), { once: true })
       })
     }
+    // ?server=timeout / ?server=504: the server answers at once, out of time on its own clock (504, error_type
+    // "timeout"), or a 504 that says nothing about time. INPUT only; which sentence follows is the app's.
+    const server = new URLSearchParams(location.search).get('server')
+    if (server === 'timeout') return new Response(JSON.stringify({ error: 'The coach took too long', error_type: 'timeout' }), { status: 504 })
+    if (server === '504') return new Response(JSON.stringify({ error: 'Gemini API returned 504', error_type: 'ai_upstream' }), { status: 504 })
     return new Response('{}', { status: 500 })
   }
   return new Response(JSON.stringify(next), { status: 200, headers: { 'Content-Type': 'application/json' } })

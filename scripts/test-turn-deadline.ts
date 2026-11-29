@@ -99,25 +99,35 @@ console.log('\n3. The worst case adds up to less than the phone\'s wait')
   check('the phone\'s wait is the constant the code uses', /setTimeout\(\(\) => \{ timedOut = true; controller\.abort\(\) \}, ONBOARDING_TURN_TIMEOUT_MS\)/.test(client))
 }
 
-console.log('\n4. The two usage counts run at once, each with its own limit')
+console.log('\n4. The caller is counted first, the service only for a request not refused, inside one shared limit (round 6, SHOULD 7)')
 {
   const realFetch = globalThis.fetch
-  const starts: number[] = []
+  const realWarn = console.warn
+  const warned: string[] = []
+  console.warn = (...a: unknown[]) => { warned.push(a.map(String).join(' ')) }
+  const asked: string[] = []
   const signals: (AbortSignal | undefined)[] = []
+  let callerValue = 1
   globalThis.fetch = (async (_u: unknown, init?: RequestInit) => {
-    starts.push(Date.now()); signals.push(init?.signal ?? undefined)
-    await new Promise(r => setTimeout(r, 200))
-    return new Response('1', { status: 200 })
+    const scope = JSON.parse(String(init?.body ?? '{}')).p_scope as string
+    asked.push(scope === 'global' ? 'global' : 'caller'); signals.push(init?.signal ?? undefined)
+    return new Response(String(scope === 'global' ? 1 : callerValue), { status: 200 })
   }) as typeof fetch
   const req = () => new Request('http://fn.test', { method: 'POST', headers: { 'content-length': '10', 'x-forwarded-for': '203.0.113.9' } })
   const config = { functionName: 'onboarding-chat', maxBodyBytes: 1000, burstWindowMs: 1000, burstMax: 100, dailyPerCaller: 100, dailyGlobal: 100 }
-  const t0 = Date.now()
   const r = await cap.checkSpendCap(req(), config as never, {})
-  const took = Date.now() - t0
-  check('both counts are asked', starts.length === 2, starts.length)
-  check('...at the same moment, not one after the other', starts.length === 2 && Math.abs(starts[1] - starts[0]) < 50 && took < 350, { took, gap: starts[1] - starts[0] })
-  check('...each with a time limit of its own', signals.length === 2 && signals.every(s => s instanceof AbortSignal), signals.map(s => typeof s))
-  check('...and the turn goes on when both are under the limits', r.response === null)
+  check('under both limits: the caller is counted, then the service', asked.join(',') === 'caller,global', asked)
+  check('...both under ONE time limit, so asking in turn adds nothing to the worst case', signals.length === 2 && signals[0] instanceof AbortSignal && signals[0] === signals[1], signals.map(s => typeof s))
+  check('...and the turn goes on', r.response === null)
+  asked.length = 0; callerValue = 101
+  const refused = await cap.checkSpendCap(req(), config as never, {})
+  check('a caller over their own limit is refused (429)', refused.response?.status === 429, refused.response?.status)
+  check('...and is never counted against the service', asked.join(',') === 'caller', asked)
+  check('nothing warned while the store answered', warned.length === 0, warned)
+  globalThis.fetch = (async () => new Response('nope', { status: 404 })) as typeof fetch
+  await cap.checkSpendCap(req(), config as never, {})
+  check('a store that answers with an error is logged, naming the count and the status, never the caller', warned.some(w => /onboarding-chat caller count not read \(HTTP 404\); request allowed/.test(w)) && !warned.some(w => /203\.0\.113\.9/.test(w)), warned)
+  warned.length = 0
   globalThis.fetch = stalled
   const t1 = Date.now()
   // A hard stop of the gate's own, so a store with no limit FAILS this check rather than hanging the run.
@@ -126,7 +136,9 @@ console.log('\n4. The two usage counts run at once, each with its own limit')
     new Promise<{ response: 'hung' }>(r => setTimeout(() => r({ response: 'hung' }), cap.USAGE_COUNT_TIMEOUT_MS + 3000)),
   ])
   const took1 = Date.now() - t1
-  check(`a store that never answers fails open at its limit (${cap.USAGE_COUNT_TIMEOUT_MS} ms)`, open.response === null && took1 >= cap.USAGE_COUNT_TIMEOUT_MS - 100 && took1 < cap.USAGE_COUNT_TIMEOUT_MS + 1000, took1)
+  check(`a store that never answers fails open at the shared limit (${cap.USAGE_COUNT_TIMEOUT_MS} ms), both counts included`, open.response === null && took1 >= cap.USAGE_COUNT_TIMEOUT_MS - 100 && took1 < cap.USAGE_COUNT_TIMEOUT_MS + 1000, took1)
+  check('...and the time-out is logged, never silent', warned.some(w => /caller count not read \(timed out at \d+ ms\); request allowed/.test(w)), warned)
+  console.warn = realWarn
   globalThis.fetch = realFetch
 }
 
@@ -135,7 +147,9 @@ console.log('\n5. Every model call in the setup coach goes through the clock')
   const src = stripComments(readFileSync(join(ROOT, 'supabase/functions/onboarding-chat/index.ts'), 'utf8'))
   check('the model is reached only through clock.call', /clock\.call\(\s*label,\s*`https:\/\/generativelanguage/.test(src) && !/await fetch\(\s*`https:\/\/generativelanguage/.test(src))
   check('the spend cap is timed on the same clock', /clock\.time\("spend cap", \(\) => checkSpendCap\(/.test(src))
-  check('a first leg that times out is a 504 at once', /catch \(e\) \{\s*clock\.report\(\);\s*return upstreamFailure\(504,/.test(src))
+  const leg0 = src.slice(src.indexOf('callGemini("leg 0 (tools)"'), src.indexOf('if (!response.ok)'))
+  check('a first leg that runs out of time is a 504 marked "timeout" (round 6, SHOULD 6)', /name === "TimeoutError" \|\| name === "AbortError" \|\| name === "TurnBudgetSpent"\)[\s\S]{0,300}error_type: "timeout"[\s\S]{0,200}status: 504/.test(leg0), leg0.slice(0, 200))
+  check('...and any other thrown error is a plain upstream failure, never marked a timeout', /return upstreamFailure\(502,/.test(leg0) && (leg0.match(/error_type: "timeout"/g) ?? []).length === 1)
   const returns = (src.match(/return new Response\(JSON\.stringify\(\{ reply, actions: normalizedActions \}\)/g) ?? []).length
   check('the turn is reported before its answer goes back', returns === 1 && /clock\.report\(\);\s*return new Response\(JSON\.stringify\(\{ reply, actions: normalizedActions \}\)/.test(src))
   check('...and before an error goes back', /console\.error\("onboarding-chat error:", err\);\s*clock\.report\(\);/.test(src))

@@ -91,4 +91,18 @@ await section(4, 'A typed message, then the coach takes too long', async () => {
   await shot('slow-typed')
 })
 
+// THE SERVER'S OWN CLOCK (the lead's review of round 6, SHOULD 6): a turn the server ends for time comes back at once
+// as 504 "timeout", and the screen says the coach was slow; any other failure, a 504 included, stays "couldn't reach".
+await section(5, 'The server runs out of time on its own clock', async () => {
+  for (const [mode, slow] of [['timeout', true], ['504', false]]) {
+    await send('Page.navigate', { url: `${origin}/?state=h14&server=${mode}&load=5${mode}` })
+    await wait(1800)
+    await tapEl(`document.querySelector('[data-slot-card="recoveryCapacity"] button')`, 'a recovery answer')
+    await wait(1500)
+    const said = await lastAssistant()
+    if (slow) check('5a. a server timeout is said as one, and the answer is saved', /^Your coach took too long to answer just then, but your answer is saved\./.test(said?.content ?? ''), said?.content)
+    else check('5b. a 504 that is not a timeout stays "couldn’t reach"', /^I couldn’t reach your coach just then, but your answer is saved\./.test(said?.content ?? ''), said?.content)
+  }
+})
+
 finish('When the setup coach cannot be reached, the answer is kept and setup moves on.')

@@ -434,13 +434,23 @@ When STILL UNKNOWN is empty, give a one-line warm recap made ONLY of what they t
       );
     };
 
-    // A first leg that times out is a 504 at once, never the phone's 45 s abort.
+    // A first leg that runs out of time is its own answer (504, error_type "timeout"), never the phone's 45 s abort and
+    // never the same answer as a failed call, so the phone can say "took too long" (the lead's review of round 6,
+    // SHOULD 6: every thrown error had been one 502).
     let response: Response;
     try {
       response = await callGemini("leg 0 (tools)", contents);
     } catch (e) {
       clock.report();
-      return upstreamFailure(504, e instanceof Error ? `${e.name}: ${e.message}` : String(e));
+      const name = e instanceof Error ? e.name : "";
+      if (name === "TimeoutError" || name === "AbortError" || name === "TurnBudgetSpent") {
+        console.error("Gemini API timed out:", e instanceof Error ? e.message : String(e));
+        return new Response(
+          JSON.stringify({ error: "The coach took too long", error_type: "timeout", user_message: message }),
+          { status: 504, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+      return upstreamFailure(502, e instanceof Error ? `${e.name}: ${e.message}` : String(e));
     }
     if (!response.ok) {
       clock.report();

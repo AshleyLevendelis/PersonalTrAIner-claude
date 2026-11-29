@@ -160,7 +160,7 @@ console.log('\n5. The counter store is the one table anon cannot touch')
 console.log('\n6. The two layers fail in the directions they were designed to')
 {
   const src = stripComments(readFileSync(join(ROOT, 'supabase/functions/_shared/spend-cap.ts'), 'utf8'))
-  check('an unreachable counter store returns null rather than throwing', /catch \{\s*return null/.test(src))
+  check('an unreachable counter store returns null rather than throwing', /catch(?: \(e\))? \{(?:(?!\n  \}\n)[\s\S]){0,400}?return null\s*\}/.test(src))
   check('...and null means allowed, so a database blip never breaks the coach',
     /callerCount != null &&/.test(src) && /globalCount != null &&/.test(src))
   check('the burst layer runs before the store is consulted',

@@ -163,6 +163,10 @@ const RECEIPT_PREFIX = '✓ '
 /** The phone stops waiting for the setup coach after this long (the server ends its own turn well before it). */
 const ONBOARDING_TURN_TIMEOUT_MS = 45000
 /** When the coach took too long, not when it failed: said differently so the two can be told apart. */
+/** The setup coach's server answered "I ran out of time" (504 with error_type "timeout"), not "I failed". */
+export function serverSaysTooSlow(status: number, body: { error_type?: string } | null): boolean {
+  return status === 504 && body?.error_type === 'timeout'
+}
 const COACH_TOO_SLOW_SAVED = 'Your coach took too long to answer just then, but your answer is saved.'
 const COACH_TOO_SLOW_RESEND = 'Your coach took too long to answer just then, so that didn’t go through. Your message is back in the box: tap send to try again.'
 
@@ -1476,7 +1480,13 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
         body: JSON.stringify({ message: trimmed, history, state: buildState(ws) }),
         signal: controller.signal,
       })
-      if (!response.ok) { clearTimeout(timeout); throw new Error(`Request failed (${response.status})`) }
+      if (!response.ok) {
+        clearTimeout(timeout)
+        // The server ran out of time on its own clock: said as a timeout, like the phone's own 45 s abort.
+        const failure = await response.json().catch(() => null) as { error_type?: string } | null
+        if (serverSaysTooSlow(response.status, failure)) timedOut = true
+        throw new Error(`Request failed (${response.status})`)
+      }
       const result: { reply?: string; actions?: Array<{ name: string; args: Record<string, unknown> }> } =
         await response.json()
       clearTimeout(timeout)
