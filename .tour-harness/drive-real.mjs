@@ -220,6 +220,7 @@ async function walk(query, tag, wholeApp = false) {
   const seen = []
   const taps = {}
   let practiceShown = null
+  let homeStop = null
   // Set once the set stop's row turns out to have no weight to offer, so the after-log line can be held to the
   // narrower claim. Ashley's ruling, 24 Sep 2026: on those days the tour says to type the weight, then tap the ✓.
   let typedWeightRow = false
@@ -278,6 +279,8 @@ async function walk(query, tag, wholeApp = false) {
         if (!typedWeightRow) { rec('set', 'typed-told', true, 'the row offered a weight'); rec('set', 'typed-box', true, 'the row offered a weight') }
         rec('set', 'afterlog', typedWeightRow ? /Wherever I've given you a weight/.test(s2.body ?? '') : /Leave the fields blank/.test(s2.body ?? ''), { typedWeightRow, body: s2.body })
       }
+      // W7 (device test, 29 Nov 2026): the Home stop names a Start button only when Home draws one.
+      if (stop.key === 'hero') homeStop = { body: s2.body ?? '', start: await evalJs(`!!document.querySelector('[data-home-cta]')`) }
       if (stop.key === 'exercise') practiceShown = await evalJs(`document.querySelector('[data-testid="tour-practice-day"]')?.textContent ?? null`)
       console.log(`      ${s2.counter} · ${String(s2.cta).trim()} · ${String(s2.body).slice(0, 72)}`)
       await shot(`${tag.replace(/\s+/g, '-')}-${n}-${stop.key}`)
@@ -342,11 +345,11 @@ async function walk(query, tag, wholeApp = false) {
   // ONE TOUR, NOTHING SKIPPED (his ruling 22 Nov 2026): every stop the tour has was shown, the set stop included.
   check(`${tag}: ONE tour, every stop shown (${seen.length} of ${STOPS.length}), the set stop included`,
     seen.length === STOPS.length && total === STOPS.length && STOPS.every(st => seen.includes(st.key)), { seen, total })
-  return { practiceShown }
+  return { practiceShown, homeStop }
 }
 
 practiceSaved = null; practiceBefore = null
-await walk('', 'training day')
+const trainWalk = await walk('', 'training day')
 // ...and once the tour has moved on, the practice set is gone: nothing counts, and today is not started.
 await wait(2500)
 await evalJs(`location.hash = '#/tab/exercise'`)
@@ -361,6 +364,9 @@ const restDay = await evalJs('window.__tourRestDay')
 check('the plan has a rest day to walk the tour on', !!restDay, restDay)
 practiceSaved = null; practiceBefore = null
 const rest = restDay ? await walk(`?today=${restDay}`, 'rest day') : { practiceShown: null }
+const homeOk = h => !!h && !/Up next/.test(h.body) && (/Start button takes you/.test(h.body) === h.start)
+check('rest day: the Home stop says there is no session to start, and names no button the card lacks (W7)', homeOk(rest.homeStop) && rest.homeStop.start === false, rest.homeStop)
+check('training day: the Home stop names the Start button the card shows (W7)', homeOk(trainWalk.homeStop) && trainWalk.homeStop.start === true, trainWalk.homeStop)
 check('rest day: the Exercise stops put up the next session, labelled as practice', /'s session · practice$/.test(rest.practiceShown ?? ''), rest.practiceShown)
 check('rest day: the practice set was really saved while its stop was showing', practiceSaved === 1, practiceSaved)
 await evalJs(`location.hash = '#/tab/exercise'`)

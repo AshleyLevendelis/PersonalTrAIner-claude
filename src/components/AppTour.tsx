@@ -517,7 +517,9 @@ export function AppTour({ profileId, armed, mealsPending = false, onRunningChang
   const showPending = stepIndex === MEALS_STEP_INDEX && mealsPending && !!step.pendingCopy
   const typedWeight = step.key === SET_STEP_KEY && setNeedsWeight
   const practiceCopy = practiceDay && step.practiceCopy ? step.practiceCopy.replace('{day}', practiceDay) : null
-  const body = tapPhase ? (step.teaser ?? '') : (showPending ? step.pendingCopy! : (typedWeight && step.typedWeightCopy ? step.typedWeightCopy : practiceCopy ?? step.copy))
+  // THE CARD SAYS WHETHER IT CAN START (W7): read off Home's own button, never re-derived here.
+  const noStart = !!step.noStartCopy && !document.querySelector('[data-home-cta]')
+  const body = tapPhase ? (step.teaser ?? '') : (showPending ? step.pendingCopy! : (typedWeight && step.typedWeightCopy ? step.typedWeightCopy : practiceCopy ?? (noStart ? step.noStartCopy! : step.copy)))
   const tapHint = typedWeight && step.typedWeightTapHint ? step.typedWeightTapHint : step.tapHint
   const callout = calloutPosition(rect, step.last === true)
 

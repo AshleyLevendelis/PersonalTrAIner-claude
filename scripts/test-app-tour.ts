@@ -236,7 +236,7 @@ console.log('\n4. Nothing the tour promises is a capability the coach declines')
     [/\b(ban|never give you|blacklist)\b/i, 'ban_exercise'],
   ]
   for (const s of ALL_STEPS) {
-    const text = [s.copy, s.pendingCopy, s.teaser, s.tapHint, s.title].filter(Boolean).join(' ')
+    const text = [s.copy, s.pendingCopy, s.noStartCopy, s.practiceCopy, s.teaser, s.tapHint, s.title].filter(Boolean).join(' ')
     const hit = OVERCLAIM.find(([re]) => re.test(text))
     check(`${s.key}: promises nothing that lands on a decliner`,
       hit === undefined || !decliningStubs.includes(hit[1]), hit?.[1])
@@ -927,7 +927,7 @@ console.log('\n10. No stop says its tab "never logs" something that tab logs')
 
   let denials = 0
   for (const step of TOUR_STEPS) {
-    for (const line of [step.copy, step.pendingCopy, step.typedWeightCopy]) {
+    for (const line of [step.copy, step.pendingCopy, step.typedWeightCopy, step.noStartCopy, step.practiceCopy]) {
       for (const sentence of (line ?? '').split(/(?<=[.!?])\s+/)) {
         for (const l of deniedBy(sentence)) {
           denials++
