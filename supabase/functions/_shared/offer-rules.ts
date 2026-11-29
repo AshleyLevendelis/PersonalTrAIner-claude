@@ -121,6 +121,9 @@ export const COACH_ACTIONS: Record<string, CoachAction> = {
   propose_missed_session: { family: 'day', screen: 'screen', card: 'propose_missed_session', rule: none('a past day only; offer-still-holds refuses a trained day') },
   // A LOGGED ACTIVITY TAKEN OFF ITS DAY (27 Nov 2026, his "I accidentally added a walk today. Remove it"): a log
   // already made, named on the card before Apply; the screen's Remove on the same row does the same.
+  // A WHOLE LOGGED SESSION DELETED (his ruling 29 Nov 2026, "Delete, with Undo"): a log already made, so a past day is
+  // fine (deleting a log is not an edit of the plan); never off a maybe. The card names the day and its sets first.
+  propose_session_delete: { family: 'logging', screen: 'screen', card: 'propose_session_delete', rule: { words: ['definite'] } },
   propose_cardio_remove: { family: 'logging', screen: 'screen', card: 'propose_cardio_remove', rule: none('a log already made; the card names the log before Apply') },
   propose_circuit_log: { family: 'logging', screen: 'screen', card: 'propose_circuit_log', rule: none('built only from rounds, times and effort in his words (message-evidence)') },
   propose_cardio_log: { family: 'logging', screen: 'screen', card: 'propose_cardio_log', rule: none('past-tense cardio in his words (message-evidence)') },

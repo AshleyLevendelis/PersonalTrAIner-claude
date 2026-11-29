@@ -605,6 +605,7 @@
     "test:offer-text": "tsx scripts/test-offer-text.ts",
     "verify:one-page": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/one-page.mjs",
     "verify:nutrition-3a": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/nutrition-3a.mjs",
+    "verify:chat-session-delete": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/chat-session-delete.mjs",
     "verify:session-delete": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/session-delete.mjs",
     "verify:meal-tick": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/meal-tick.mjs",
     "verify:flexible-nutrition": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/flexible-nutrition.mjs",

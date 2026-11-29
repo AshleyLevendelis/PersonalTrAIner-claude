@@ -2,11 +2,12 @@
 // DIRECTIONS TO A CONTROL THE APP DOES NOT HAVE, taken out at the reply door.
 //
 // His live chat, 29 Nov 2026: "Delete todays logged weight session" got "...head over to the Tools tab, tap Session
-// history, find today's session, and swipe or tap to delete it there." Session history is read-only: a list of
-// finished sessions, each opening to what was logged. Nothing there is deleted, and nothing in the app is swiped
-// away. His standing rule: the coach never describes a control that does not exist and never sends anyone to one.
+// history, find today's session, and swipe or tap to delete it there." Session history was read-only then, and
+// nothing in the app is swiped away. His standing rule: the coach never describes a control that does not exist and
+// never sends anyone to one. The same day he ruled "Delete, with Undo": a whole session is now deleted from its ⋮
+// there, or by the coach's propose_session_delete; an edit there, a swipe and a long press that delete are not real.
 //
-// The prompt now says session history is read-only and that the coach never gives step-by-step directions. This is
+// The prompt says what session history holds and that the coach never gives step-by-step directions. This is
 // the code half, CLOSED and literal like the rest of the door: a sentence that DIRECTS him (a "go/head/tap/swipe/
 // find" verb) to one of the controls below, which the app does not have, is replaced by one plain line. A sentence
 // that only says a thing can't be done ("you can't edit session history") directs nowhere and is left alone.
@@ -19,13 +20,14 @@ const DIRECTS = /\b(?:head(?:ing)? (?:over )?to|go(?:ing)? (?:over )?to|navigate
 
 /**
  * The controls the app does not have, each as what the sentence must name. CLOSED: add one only when it is measured
- * absent from the screens (session history is SessionHistoryDialog, a read-only list; the app's swipes are paging the
+ * absent from the screens (session history is SessionHistoryDialog, whose only change is the ⋮'s Delete session; the app's swipes are paging the
  * Exercise strip and replying to a chat message, neither of which deletes anything).
  */
 const INVENTED: Array<{ name: string; test: (s: string) => boolean }> = [
   {
     name: 'an edit in session history',
-    test: s => /\b(?:session )?history\b/i.test(s) && /\b(?:delet|remov|eras|clear|undo|edit|discard|trash|swip)\w*/i.test(s),
+    // Deleting a whole session there IS real since 29 Nov 2026 (its ⋮, "Delete, with Undo"); editing one is not.
+    test: s => /\b(?:session )?history\b/i.test(s) && /\b(?:edit|chang|undo|renam|swip)\w*/i.test(s),
   },
   {
     name: 'a swipe that deletes',

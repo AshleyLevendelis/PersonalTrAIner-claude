@@ -32,7 +32,7 @@ check('the plain line takes their place', fixed === `I can't delete a logged ses
 console.log('\n2. Each invented control, on its own')
 const cases: Array<[string, string]> = [
   ['an edit in session history', 'Open session history and tap the session to edit it.'],
-  ['a delete in history', 'Go to your history and remove that workout.'],
+  ['a change in history', 'Go to your history and change the weights there.'],
   ['a swipe that deletes, anywhere', 'Swipe the set left to delete it.'],
   ['a delete by swipe, the other way round', 'You can delete the walk by swiping it away on Exercise.'],
   ['a long press that deletes', 'Long-press the meal to remove it.'],
@@ -47,6 +47,7 @@ const truths = [
   'Tap the ⋮ next to the exercise and choose Remove.',
   'Delete everything is on Profile, under App, Your data.',
   "I'll take it off your list.",
+  "Open session history, tap the ⋮ on that session and choose Delete session.",
 ]
 for (const t of truths) check(`untouched: "${t}"`, noInventedControls(t) === t && inventedControlIn(t) === null, noInventedControls(t))
 check('the line is said once, however many sentences went', noInventedControls('Open session history and delete it. Then swipe it away to remove it.').split(NO_SUCH_CONTROL).length - 1 === 1, noInventedControls('Open session history and delete it. Then swipe it away to remove it.'))
@@ -57,8 +58,8 @@ check('the door takes the directions out', textLikeACoach(seen, { userMessage: '
 
 console.log("\n5. The coach's map says session history is read-only, and no directions")
 const prompt = readFileSync(join(ROOT, 'supabase/functions/chat-gemini/index.ts'), 'utf8')
-check('session history is described as read-only', /session history \(READ-ONLY:[^)]*nothing is changed, deleted or swiped away there\)/.test(prompt))
-check('deleting a logged session, or a swipe to delete, is on the does-not-exist list', /These do NOT exist[\s\S]{0,1500}deleting a logged weights session, or swiping or long-pressing anything to delete it/.test(prompt))
+check('session history says what it holds: Delete session on its ⋮, nothing edited or swiped', /session history \([^)]*its ⋮ has Delete session[^)]*propose_session_delete[^)]*nothing there is edited or swiped away\)/.test(prompt))
+check('a swipe or long press to delete is on the does-not-exist list, with the real route named', /These do NOT exist[\s\S]{0,1500}swiping or long-pressing anything to delete it, anywhere \(a logged weights session is deleted with propose_session_delete/.test(prompt))
 check('no step-by-step directions to a screen, whatever was asked', /NEVER GIVE STEP-BY-STEP DIRECTIONS TO A SCREEN/.test(prompt))
 
 console.log(`\n${ran} checks ran, ${failures} failed`)
