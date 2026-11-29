@@ -772,6 +772,7 @@
     "verify:account-row": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/account-row.mjs",
     "verify:heart-uses": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/heart-uses.mjs",
     "verify:heart-strap": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/heart-strap.mjs && node .tour-harness/heart-strap-app.mjs && node .tour-harness/heart-strap-workout.mjs",
+    "verify:phone-back": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/phone-back.mjs",
     "verify:record-activity": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/record-activity.mjs",
     "verify:health-steps": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/health-steps.mjs",
     "verify:watch-workouts": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/watch-workouts.mjs",
@@ -779,6 +780,7 @@
     "verify:watch-report": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/watch-report.mjs",
     "verify:coach-reopen": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/coach-reopen.mjs",
     "test:phone-app": "tsx scripts/test-phone-app.ts",
+    "test:native-shell": "tsx scripts/test-native-shell.ts",
     "test:native-push": "tsx scripts/test-native-push.ts",
     "test:coach-proactive": "tsx scripts/test-coach-proactive.ts",
     "phone:sync": "npm run build && npx cap sync",
@@ -813,6 +815,7 @@
     "verify:train-today": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/train-today.mjs",
     "verify:cardio-remove": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/cardio-remove.mjs",
     "test:gym-dry-run-fixes": "tsx scripts/test-gym-dry-run-fixes.ts",
+    "test:watch-pauses": "tsx scripts/test-watch-pauses.ts",
     "test:watch-flow": "tsx scripts/test-watch-flow.ts",
     "test:watch-app": "tsx scripts/test-watch-app.ts",
     "verify:watch-sets": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/watch-sets.mjs"
