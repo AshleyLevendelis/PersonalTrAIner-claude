@@ -198,11 +198,22 @@ export function asksToPause(message: string | null | undefined): boolean {
  * with work all of next week" got a kit-change card. Being away is not a kit change until he says what he'll have, so
  * the card needs his words to name kit, a gym or training ("hotel gym", "only bands", "no weights", "train in my room").
  */
-export function namesKit(message: string | null | undefined): boolean {
+export function namesKit(message: string | null | undefined, priorCoach?: string | null): boolean {
   const t = (message ?? '').toLowerCase()
   // A YES to a kit question the coach asked ("Want me to switch you to bodyweight for the week?" "Yes please") is his
-  // answer about kit: the question carried it.
-  if (/^\s*(yes|yeah|yep|yup|sure|ok|okay|please|do it|go on|go for it|sounds good|that works)\b/.test(t)) return true
+  // answer about kit: the question carried it. ONLY when the coach's last turn named kit (Builder C, 29 Nov 2026): a
+  // yes to "keep training where you are, or pause?" is not an answer about kit.
+  if (/^\s*(yes|yeah|yep|yup|sure|ok|okay|please|do it|go on|go for it|sounds good|that works)\b/.test(t)) {
+    // The coach's turn must be ONE kit offer: kit named, and no pause beside it (the app's own "keep training where you
+    // are, and with what, or pause?" names kit as examples and is answered with what he'll have, never a bare yes).
+    const asked = (priorCoach ?? '').toLowerCase()
+    return /\b(gym|kit|equipment|weights?|dumbbells?|kettlebells?|barbells?|bands?|bench|machines?|cables?|bodyweight|body weight)\b/.test(asked)
+      && !/\b(pause|hold)\b/.test(asked)
+  }
+  return kitWords(t)
+}
+
+function kitWords(t: string): boolean {
   return /\b(gym|kit|equipment|weights?|dumbbells?|kettlebells?|barbells?|bands?|bench|machines?|cables?|pull-?up bar|mat|bodyweight|body weight|nothing but|no equipment|train(ing)?|work ?out|exercise)\b/.test(t)
 }
 
@@ -226,7 +237,7 @@ export const CARD_KIND_TOOL: Record<string, string> = Object.fromEntries(
 /** `scope` is the tool's own scope argument: a change the coach made for ONE DAY ('today', the volume change's
  *  "I'm knackered today") is not a lasting change, so "only one occasion" cannot be a reason to refuse it (28 Nov
  *  2026: "make it lighter today" was refused by the rule meant for "make it lighter from now on"). */
-export function offerWordsProblem(tool: string, message: string | null | undefined, opts: { hedged: boolean; scope?: unknown }): WordsProblem | null {
+export function offerWordsProblem(tool: string, message: string | null | undefined, opts: { hedged: boolean; scope?: unknown; priorCoach?: string | null }): WordsProblem | null {
   const rule = OFFER_RULES[tool] ?? OFFER_RULES[CARD_KIND_TOOL[tool] ?? '']
   if (!rule || !('words' in rule)) return null
   for (const w of rule.words) {
@@ -245,7 +256,7 @@ export function offerWordsProblem(tool: string, message: string | null | undefin
       return { rule: w, why: 'they asked you to HOLD or PAUSE their training while they are away, not to train with different kit; the pause is the change to offer',
         say: "I've left your plan as it is. I can pause it until you're back, so nothing counts as missed, or fit your sessions to whatever kit you'll have. Which would you like?" }
     }
-    if (w === 'kit' && !namesKit(message)) {
+    if (w === 'kit' && !namesKit(message, opts.priorCoach)) {
       return { rule: w, why: 'they only said they will be away; ask first whether they want to train where they are (and with what) or pause, and offer the card on their answer',
         say: "Do you want to keep training while you're away, and if so with what (a hotel gym, a few dumbbells, just your body weight)? Or I can pause your plan until you're back." }
     }

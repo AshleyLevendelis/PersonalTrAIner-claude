@@ -85,16 +85,18 @@ check('the app\'s fallback says the plan is left as it is and how to make it las
 
 console.log('\n5. Wired in front of every tool, on both sides')
 const srv = strip(server)
-const check1 = srv.indexOf('const wordsProblem = offerWordsProblem(name, message, { hedged: isHedged(message), scope: (args as Record<string, unknown> | undefined)?.scope });')
+// Anchored on the call itself, not its whole argument list (29 Nov 2026: it gained the coach's last turn).
+const check1 = srv.indexOf('const wordsProblem = offerWordsProblem(name, message, { hedged: isHedged(message),')
 const firstBranch = srv.indexOf('if (name === "propose_meal_swap")')
 check('the coach\'s server checks before the first tool branch', check1 > 0 && firstBranch > 0 && check1 < firstBranch)
 const block = check1 > 0 ? srv.slice(check1, firstBranch) : ''
 check('...answers in words through the checked reply path, with the app\'s sentence as the floor', /toolReply\(/.test(block) && /floor: wordsProblem\.say/.test(block))
 check('...and proposes nothing', /return new Response\(JSON\.stringify\(\{ reply: spoken\.reply, offerRefused: \{ tool: name, rule: wordsProblem\.rule \} \}\)/.test(block) && !/proposal:/.test(block))
 const chat = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
-const c1 = chat.indexOf("const wordsProblem = offerWordsProblem(result.proposal.kind, userSaid, { hedged: isHedged(userSaid ?? ''), scope: result.proposal.rawArgs?.scope })")
+const c1 = chat.indexOf("const wordsProblem = offerWordsProblem(result.proposal.kind, userSaid, { hedged: isHedged(userSaid ?? ''),")
 const c2 = chat.indexOf("} else if (result.proposal.kind === 'propose_meal_swap' && result.proposal.rawArgs) {")
 check('the app checks before it builds any card, and says its sentence', c1 > 0 && c2 > 0 && c1 < c2 && /if \(wordsProblem\) \{\s*refusal = wordsProblem\.say/.test(chat.slice(c1, c2)))
+check('...and both sides hand the check the coach\'s last turn (a yes is read against it)', /offerWordsProblem\(name, message, \{[^}]*priorCoach \}\)/.test(srv.slice(check1 - 400, check1 + 300)) && /priorCoach: \[\.\.\.messages\]\.reverse\(\)\.find\(m => m\.role === 'assistant'\)/.test(chat))
 for (const f of ['offer-rules', 'definite-mention']) {
   const copy = readFileSync(`supabase/functions/_shared/${f}.ts`, 'utf8')
   check(`the server reads the same ${f} (synced copy)`, copy.includes(readFileSync(`src/lib/${f}.ts`, 'utf8')))
@@ -122,7 +124,14 @@ for (const away of ["I'm in Lisbon with work all of next week", 'off to my paren
   const p = offerWordsProblem('propose_equipment_adaptation', away, { hedged: false })
   check(`away, no kit named, is asked first: "${away}"`, p?.rule === 'kit' && /keep training while you're away/.test(p.say) && /pause/.test(p.say), p)
 }
-for (const kit of ['yes please', 'Yeah go on', 'hotel gym for a week, only dumbbells', "I'm away and will only have bands", 'no weights at my mum\'s, bodyweight only', 'I can train in my room but there\'s no equipment']) {
+// A YES COUNTS ONLY AS AN ANSWER TO A KIT OFFER (Builder C, 29 Nov 2026): the coach's last turn must name kit and offer
+// no pause beside it. A yes to "keep training where you are, or pause?" says neither which, nor what kit.
+const KIT_ASK = 'Want me to switch you to bodyweight sessions for the week you are away?'
+const AWAY_ASK = offerWordsProblem('propose_equipment_adaptation', "I'm in Lisbon with work all of next week", { hedged: false })?.say ?? ''
+check('a yes to the coach\'s kit offer lets the card come', offerWordsProblem('propose_equipment_adaptation', 'yes please', { hedged: false, priorCoach: KIT_ASK }) === null)
+check('A YES TO THE APP\'S OWN "TRAIN WHERE YOU ARE, OR PAUSE?" IS ASKED AGAIN, never a kit card', offerWordsProblem('propose_equipment_adaptation', 'yes', { hedged: false, priorCoach: AWAY_ASK })?.rule === 'kit', AWAY_ASK)
+check('...and a yes with no coach turn at all is asked too', offerWordsProblem('propose_equipment_adaptation', 'yeah go on', { hedged: false })?.rule === 'kit')
+for (const kit of ['hotel gym for a week, only dumbbells', "I'm away and will only have bands", 'no weights at my mum\'s, bodyweight only', 'I can train in my room but there\'s no equipment']) {
   check(`kit named, the card may come: "${kit}"`, offerWordsProblem('propose_equipment_adaptation', kit, { hedged: false }) === null, offerWordsProblem('propose_equipment_adaptation', kit, { hedged: false }))
 }
 check('a pause offer itself is never refused by this rule', offerWordsProblem('propose_plan_pause', HOLD, { hedged: false }) === null)

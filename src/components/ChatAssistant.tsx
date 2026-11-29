@@ -7247,7 +7247,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       // EVERY OFFER PASSES ONE CHECKPOINT (stage 1, docs/plans/coach-reaches-everything.md): the coach's server already
       // refuses an offer his words cannot license and answers in words; this is the same rule (offer-rules.ts) held on
       // the phone too, so a coach that has not been redeployed still cannot build the card. The app's sentence here.
-      const wordsProblem = offerWordsProblem(result.proposal.kind, userSaid, { hedged: isHedged(userSaid ?? ''), scope: result.proposal.rawArgs?.scope })
+      const wordsProblem = offerWordsProblem(result.proposal.kind, userSaid, { hedged: isHedged(userSaid ?? ''), scope: result.proposal.rawArgs?.scope, priorCoach: [...messages].reverse().find(m => m.role === 'assistant')?.content ?? null })
 
       if (wordsProblem) {
         refusal = wordsProblem.say

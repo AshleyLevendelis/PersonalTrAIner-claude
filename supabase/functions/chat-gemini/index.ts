@@ -3723,7 +3723,8 @@ Keep this context in mind to ensure your greetings and questions naturally align
       // lasting change off one occasion, a one-day change asked for from now on, something on a day off a hedge),
       // nothing is proposed or written, and the coach answers what he said in its own words. The rules are
       // offer-rules.ts, shared with the app, which holds the same line as a backstop.
-      const wordsProblem = offerWordsProblem(name, message, { hedged: isHedged(message), scope: (args as Record<string, unknown> | undefined)?.scope });
+      const priorCoach = Array.isArray(history) ? [...history].reverse().find((t: { role?: string; content?: unknown }) => t && t.role === "assistant" && typeof t.content === "string")?.content ?? null : null;
+      const wordsProblem = offerWordsProblem(name, message, { hedged: isHedged(message), scope: (args as Record<string, unknown> | undefined)?.scope, priorCoach });
       if (wordsProblem) {
         console.log(`offer-check refused tool=${name} rule=${wordsProblem.rule}`);
         const spoken = await toolReply({
