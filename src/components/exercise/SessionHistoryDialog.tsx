@@ -84,12 +84,12 @@ export function SessionHistoryDialog({
               // A DAY OF CARDIO AND NO LIFTING — a walk on a rest day. Not a
               // button: there are no sets behind it to open, and its lines are
               // the whole of it. (H7: before 9 Oct 2026 it was in no list.)
-              <div key={entry.sessionId} className="border-t pt-2 first:border-t-0 first:pt-0" style={{ borderColor: 'var(--hairline)' }} data-testid="history-cardio-day">
+              <div key={entry.sessionId} className="border-t pt-2 first:border-t-0 first:pt-0" style={{ borderColor: 'var(--hairline)' }} data-testid="history-cardio-day" data-date={entry.date}>
                 <p className="text-sm font-medium truncate">{sessionTitle(entry)}</p>
                 {entry.cardio.map((line, i) => <p key={i} className="text-xs text-muted-foreground">{line}</p>)}
               </div>
             ) : (
-              <div key={entry.sessionId} className="border-t pt-2 first:border-t-0 first:pt-0" style={{ borderColor: 'var(--hairline)' }} data-testid="history-session">
+              <div key={entry.sessionId} className="border-t pt-2 first:border-t-0 first:pt-0" style={{ borderColor: 'var(--hairline)' }} data-testid="history-session" data-date={entry.date}>
                 <button
                   type="button"
                   onClick={() => toggleExpand(entry.sessionId)}
