@@ -26,6 +26,7 @@
 import { mustNotRewrite } from './voice-pass.ts'
 import { isHedged } from '../_shared/definite-mention.ts'
 import { noPriceTalk } from './price-words.ts'
+import { noInventedControls } from './invented-controls.ts'
 
 /** The markers the app reads. Anything else in this shape is the model inventing one. */
 const APP_TAG_NAMES = 'QUICK_REPLIES|BREAK|ACTION|LESSON'
@@ -316,6 +317,7 @@ export function withoutTics(text: string, ctx: TicContext = {}): string {
   if (!text) return text
   let out = removeInventedTags(text)
   out = noPriceTalk(out, ctx.userMessage)
+  out = noInventedControls(out)
   out = plainInternalNames(out)
   out = capEmoji(out)
   // Safety and medical wording keeps every sentence it was written with (voice-pass's own rule).
