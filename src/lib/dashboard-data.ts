@@ -20,6 +20,7 @@ import { getTotalForDate as getWaterTotalForDate } from './water-store'
 import { getPRCache, getRecordsBeaten, refreshPRCacheFromDB, type PRMetric, type RecordBeaten } from './pr-engine'
 import { formatLoad, labelModeForEntry, isPerSideLoad, type LoadLabelMode } from './load-prescription'
 import { getExerciseEntry } from './exercise-db'
+import { isTimedHold } from './hold-best'
 import { isMainLiftSlot } from './mesocycle-edit'
 import { breakDayKg, layoffStatus, NO_LAYOFF, type LayoffStatus } from './layoff'
 import { getLastWorkingSessionDate } from './set-log-store'
@@ -213,6 +214,8 @@ export interface RecentPR {
   value: number
   /** A best the estimate found: the reps of that set, shown with `value` as the whole set. */
   setReps?: number
+  /** A timed hold (the catalogue prescribes it by time): `value` is seconds (device test, 29 Nov 2026, B10). */
+  hold?: true
   date: string
 }
 
@@ -243,7 +246,7 @@ export function pickRecentPRs(beaten: RecordBeaten[], todayStr: string): RecentP
       Number(b.metric !== 'reps') - Number(a.metric !== 'reps')
       || gain(b) - gain(a)
       || b.date.localeCompare(a.date))
-    .map(r => ({ exerciseName: r.exerciseName, metric: r.metric, value: r.value, ...(r.setReps ? { setReps: r.setReps } : {}), date: r.date }))
+    .map(r => ({ exerciseName: r.exerciseName, metric: r.metric, value: r.value, ...(r.setReps ? { setReps: r.setReps } : {}), ...(r.metric === 'reps' && isTimedHold(r.exerciseName) ? { hold: true as const } : {}), date: r.date }))
 }
 
 export interface WeightSeriesPoint {

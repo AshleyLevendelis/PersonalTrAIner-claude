@@ -297,6 +297,24 @@ console.log('\n5. The real edits, through the reference')
 }
 
 // ---------------------------------------------------------------------------
+console.log('\n5b. A day in ANOTHER plan week is edited in that week (the lead\'s review, 29 Nov 2026)')
+// ---------------------------------------------------------------------------
+{
+  // Today is the Sunday at the end of plan week 1; next Tuesday is in plan week 2. The edit is keyed by the REF's
+  // week (editTarget), and removing through it changes week 2's Tuesday and nothing of week 1.
+  const w2 = MESO[1]
+  const tuesday = w2.days.find(d => d.day === 'Tuesday' && d.exercises.length > MIN_EXERCISES_PER_SESSION)!
+  const cellsAhead: SessionRefCell[] = [...cells([]), { date: '2026-10-13', dayName: 'Tuesday', state: 'upcoming', session: tuesday, planWeek: w2.week_number }]
+  const ref = asRef(sessionRefForDayArg('Tuesday', { todayDate: DATES.Sunday, cells: cellsAhead, weekNumber: WEEK.week_number }))
+  const target = ref ? editTarget(ref) : null
+  check('the ref and its edit target carry plan week 2, not today\'s week 1', !!target && target.ok && target.weekNumber === w2.week_number && w2.week_number !== WEEK.week_number, target)
+  const out = target && target.ok ? removeExerciseFromSession({ mesocycle: MESO, profile, weekNumber: target.weekNumber, dayName: target.planDayName, exIndex: tuesday.exercises.length - 1, scope: 'today' }) : null
+  const tueOf = (m: MesocycleWeek[], wn: number) => m.find(w => w.week_number === wn)!.days.find(d => d.day === 'Tuesday')!.exercises.map(e => e.name)
+  check('...and removing through it changes week 2\'s Tuesday', !!out?.changed && tueOf(out.mesocycle, w2.week_number).length === tuesday.exercises.length - 1, out?.refusal)
+  check('...and leaves week 1\'s Tuesday exactly as it was', !!out?.changed && JSON.stringify(tueOf(out.mesocycle, WEEK.week_number)) === JSON.stringify(tueOf(MESO, WEEK.week_number)))
+}
+
+// ---------------------------------------------------------------------------
 console.log('\n6. Wiring: no edit is addressed by a bare weekday (source, comments stripped)')
 // ---------------------------------------------------------------------------
 {

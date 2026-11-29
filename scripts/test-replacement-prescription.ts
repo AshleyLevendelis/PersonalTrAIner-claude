@@ -478,6 +478,12 @@ async function main() {
   const climb = (condSwapped && 'mesocycle' in condSwapped ? (condSwapped as { mesocycle: MesocycleWeek[] }).mesocycle : (condSwapped as unknown as MesocycleWeek[] | null) ?? [])
     .filter(w => !w.is_deload && !w.isCalibrationWeek).map(w => w.days.find(dd => dd.day === mainAt?.day)?.exercises[mainAt?.i ?? 0]).filter(e => e?.name === smith.name).map(e => e!.suggested_load_kg ?? 0)
   check('a whole-block swap into a conditioning plan\'s main slot climbs by weight, never flat all block', climb.length >= 2 && climb.some((kg, k) => k > 0 && kg > climb[k - 1]), climb)
+  // A PLAN THAT SKIPPED TESTING is priced from his setup lifts; so is a lift swapped into it (the lead's B1 check).
+  const knownSam = { ...cleared, skip_calibration_week: true, known_squat_kg: 60, training_experience: 'intermediate' } as typeof cleared
+  const fromKnown = prescribeLoad(smith, knownSam, { targetRpeLabel: 'RPE 7-8', isFirstBlock: false, sets: 3, repRangeLabel: '6-8', knownWorkingWeights: { squat: 60 } }).starting_weight_kg!
+  const fromEstimate = prescribeLoad(smith, knownSam, { targetRpeLabel: 'RPE 7-8', isFirstBlock: false, sets: 3, repRangeLabel: '6-8' }).starting_weight_kg!
+  const knownSwap = await silencedAsync(() => buildReplacementSlot(mainSlot, smith, knownSam, wkAA, true, false))
+  check('in a plan that skipped testing, a Smith squat swapped in is priced from his known squat, not the estimate', knownSwap.suggested_load_kg === fromKnown && fromKnown < fromEstimate, { kg: knownSwap.suggested_load_kg, fromKnown, fromEstimate })
   check('an isolation in the main slot keeps its own prescription', replacementProgramming(mainSlot, iso, cleared, wkAA, true).reps === replacementProgramming(mainSlot, iso, cleared, wkAA).reps, replacementProgramming(mainSlot, iso, cleared, wkAA, true))
 }
 
