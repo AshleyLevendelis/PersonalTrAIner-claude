@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
-  changePendingEmail, readAccountStatus, reloadApp, clearThisPhone, resendConfirmation, signOutOfThisPhone, type AccountStatus,
+  changePendingEmail, readAccountStatus, reloadApp, switchAccountOnThisPhone, resendConfirmation, signOutOfThisPhone, type AccountStatus,
 } from '@/lib/auth'
 import { getSyncState } from '@/lib/set-log-store'
 import { hasKeptPlanWeeks } from '@/lib/mesocycle-persistence'
@@ -166,7 +166,7 @@ function SignInElsewhere() {
         <SignInScreen
           cancelLabel="Cancel"
           onCancel={() => setOpen(false)}
-          onSignedIn={() => { clearThisPhone(); reloadApp() }}
+          onSignedIn={() => { void switchAccountOnThisPhone() }}
         />
       </div>
     )

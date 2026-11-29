@@ -40,10 +40,16 @@ public class WatchBridgePlugin extends Plugin {
     }
 
     @PluginMethod
-    public void publishToday(PluginCall call) {
+    public void publishToday(PluginCall call) { publish(call, "/pt/today"); }
+
+    /** Who is signed in, or that nobody is (the lead's review, 29 Nov 2026): its own road, never in place of the plan. */
+    @PluginMethod
+    public void publishAccount(PluginCall call) { publish(call, "/pt/account"); }
+
+    private void publish(PluginCall call, String path) {
         String json = call.getString("json");
         if (json == null) { call.reject("no json"); return; }
-        PutDataMapRequest req = PutDataMapRequest.create("/pt/today");
+        PutDataMapRequest req = PutDataMapRequest.create(path);
         req.getDataMap().putString("json", json);
         // A data item that has not changed is not resent; the time makes each publish a change.
         req.getDataMap().putLong("at", System.currentTimeMillis());

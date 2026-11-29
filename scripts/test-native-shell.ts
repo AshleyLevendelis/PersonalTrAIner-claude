@@ -175,12 +175,14 @@ async function main() {
     check(`every Android XML file reads cleanly (${files.length} files)`, files.length > 20 && bad.length === 0, bad)
   }
 
-  console.log('\n5. Signed out on the phone: the watch keeps nothing of him (his device check, 29 Nov 2026)')
+  console.log('\n5. Signed out, or another account, on the phone: the watch keeps nothing of him (his device check and the lead\'s review, 29 Nov 2026)')
   {
     const calls: string[] = []
+    let waiting: unknown[] = [{ type: 'hr' }]
     ;(globalThis as { __watchBridgeForTest?: unknown }).__watchBridgeForTest = {
-      publishToday: async (json: string) => { calls.push(`publish:${json}`) },
-      drain: async () => { calls.push('drain'); return [{ type: 'hr' }] },
+      publishToday: async (json: string) => { calls.push(`today:${json}`) },
+      publishAccount: async (json: string) => { calls.push(`account:${json}`) },
+      drain: async () => { calls.push('drain'); const w = waiting; waiting = []; return w },
       onWaiting: async () => () => {},
       status: async () => ({ connected: true }),
     }
@@ -188,34 +190,61 @@ async function main() {
     await wb.publishToday('{"name":"Legs"}')
     calls.length = 0
     const sent = await wb.clearWatchOnSignOut(1234)
-    check('the phone tells the watch, on the road today\'s session takes', sent === true && calls.includes(`publish:${wb.signedOutJson(1234)}`), calls)
-    check('...after throwing away what the watch had sent and the app had not taken (never applied to the next person)', calls[0] === 'drain' && calls.length === 2, calls)
+    const out = wb.signedOutJson(1234)
+    check('the phone tells the watch on both roads, today\'s session and the account', sent === true && calls.includes(`today:${out}`) && calls.includes(`account:${out}`), calls)
+    check('...after throwing away what the watch had sent and the app had not taken (never applied to the next person)', calls[0] === 'drain' && calls.length === 3, calls)
     calls.length = 0
     const again = await wb.publishToday('{"name":"Legs"}')
     check('the same plan sent after it goes through again (signing back in, the watch gets his plan back)', again === true && calls.length === 1, calls)
+
+    // WHO IS SIGNED IN: a tag of the account, never the id; said once per account a launch; said again after a sign-out.
+    const A = '6f1c2b0e-0000-4000-8000-00000000000a', B = '6f1c2b0e-0000-4000-8000-00000000000b'
+    const ta = wb.watchAccountTag(A), tb = wb.watchAccountTag(B)
+    check('the tag is stable, differs per account, and is not the account id', ta === wb.watchAccountTag(A) && ta !== tb && /^[0-9a-f]{16}$/.test(ta) && !ta.includes(A.slice(0, 8)), { ta, tb })
+    calls.length = 0
+    const told1 = await wb.tellWatchSignedIn(A, 50), told2 = await wb.tellWatchSignedIn(A, 60)
+    check('a sign-in tells the watch, on the account road, once', told1 === true && told2 === false && calls.length === 1 && calls[0] === `account:${wb.signedInJson(ta, 50)}`, calls)
+    await wb.clearWatchOnSignOut(70)
+    calls.length = 0
+    check('...and again after a sign-out, even for the same account', (await wb.tellWatchSignedIn(A, 80)) === true && calls.length === 1, calls)
+    const mixed = [{ type: 'set', account: ta }, { type: 'set', account: tb }, { type: 'hr' }, null, 'x']
+    const kept = wb.forThisAccount(mixed, A)
+    check('the phone takes only events stamped with the account signed in now (another\'s, and an unstamped one, are dropped)', kept.length === 1 && (kept[0] as { account: string }).account === ta, kept)
+    const bridge = strip(read('src/lib/watch-bridge.ts'))
+    check('...and the drain goes through that filter, after the watch is told who is signed in', /await tellWatchSignedIn\(ctx\.profileId\)\s*const events = forThisAccount\(await a\.drain\(\), ctx\.profileId\)/.test(bridge))
     ;(globalThis as { __watchBridgeForTest?: unknown }).__watchBridgeForTest = null
-    check('in a browser (no watch link) it does nothing and says so', (await wb.clearWatchOnSignOut()) === false)
+    check('in a browser (no watch link) it does nothing and says so', (await wb.clearWatchOnSignOut()) === false && (await wb.tellWatchSignedIn(B)) === false)
     delete (globalThis as { __watchBridgeForTest?: unknown }).__watchBridgeForTest
 
     const auth = strip(read('src/lib/auth.ts'))
     const signOut = auth.slice(auth.indexOf('export async function signOutOfThisPhone'), auth.indexOf('export async function signOutOfThisPhone') + 900)
-    const cleared = signOut.indexOf('clearThisPhone()'), told = signOut.indexOf('clearWatchOnSignOut()'), refused = signOut.indexOf('if (error) return')
-    check('a sign-out that went through tells the watch, after this phone is cleared; a refused one does not', refused > 0 && cleared > refused && told > cleared, { refused, cleared, told })
+    const cleared = signOut.indexOf('clearThisPhone()'), told = signOut.indexOf('await tellWatchSignedOut()'), refused = signOut.indexOf('if (error) return')
+    check('a sign-out that went through tells the watch, awaited, after this phone is cleared; a refused one does not', refused > 0 && cleared > refused && told > cleared, { refused, cleared, told })
+    check('...told within 1.5 s at most, never failing the sign-out', /export async function tellWatchSignedOut\(waitMs = 1500\)[\s\S]*?clearWatchOnSignOut\(\)\)\.catch\(\(\) => false\)[\s\S]*?Promise\.race\(\[told, new Promise\(r => setTimeout\(r, waitMs\)\)\]\)/.test(auth))
+    const sw = auth.slice(auth.indexOf('export async function switchAccountOnThisPhone'), auth.indexOf('export async function switchAccountOnThisPhone') + 300)
+    check('switching account tells the watch too, before the app reloads', /clearThisPhone\(\)\s*await tellWatchSignedOut\(\)\s*reloadApp\(\)/.test(sw), sw)
+    const acct = strip(read('src/components/AccountSection.tsx'))
+    check('...and Profile\'s "sign in to another account" goes through it', /onSignedIn=\{\(\) => \{ void switchAccountOnThisPhone\(\) \}\}/.test(acct) && !/clearThisPhone\(\); reloadApp\(\)/.test(acct))
+    const plugin = strip(read('android/app/src/main/java/uk/co/personaltrainerapp/WatchBridgePlugin.java'))
+    check('the phone\'s plugin writes the account note on its own road', /public void publishAccount\(PluginCall call\) \{ publish\(call, "\/pt\/account"\); \}/.test(plugin) && /public void publishToday\(PluginCall call\) \{ publish\(call, "\/pt\/today"\); \}/.test(plugin))
 
     const W = 'android/wear/src/main/java/uk/co/personaltrainerapp/wear/'
+    check('the watch listens on /pt/ (both roads)', /android:pathPrefix="\/pt\/"/.test(read('android/wear/src/main/AndroidManifest.xml')))
     const listener = strip(read(W + 'TodayListenerService.java'))
     const wipe = listener.indexOf('Protocol.signedOut(json)'), save = listener.indexOf('TodayStore.save(this, json)')
-    check('the watch reads the note before it would save it as a plan', wipe > 0 && save > wipe)
+    check('the watch reads a note, on either road, before it would save it as a plan', wipe > 0 && save > wipe && /Protocol\.ACCOUNT_PATH\.equals\(path\)/.test(listener))
     const branch = listener.slice(wipe, save)
-    check('...and then wipes the plan and everything waiting to be sent, ending a running workout first, and saves nothing',
-      /TodayStore\.clearAll\(this\)/.test(branch) && /PhoneLink\.clearAll\(this\)/.test(branch) && /WorkoutService\.end\(this\)/.test(branch) && /continue;/.test(branch), branch)
-    check('a plan from the phone means someone is signed in again', /PhoneLink\.signedIn\(this\);\s*TodayStore\.save\(this, json\)/.test(listener))
+    check('...a sign-out wipes the plan, and ends a running workout only when nobody is signed in after it',
+      /boolean nobody = PhoneLink\.onAccountNote\(this, json\);/.test(branch) && /if \(nobody && WorkoutService\.LIVE\.running\) WorkoutService\.end\(this\);/.test(branch) && /TodayStore\.clearAll\(this\);\s*continue;/.test(branch), branch)
+    check('...a sign-in note on the account road is taken, never saved as a plan', /if \(!today\) \{ PhoneLink\.onAccountNote\(this, json\); continue; \}/.test(listener))
+    check('...and a plan alone no longer means someone is signed in', !/PhoneLink\.signedIn\(this\);\s*TodayStore\.save/.test(listener))
     const store = strip(read(W + 'TodayStore.java'))
     check('wiping the plan clears everything the watch kept for him, at once', /static void clearAll\(Context c\) \{ prefs\(c\)\.edit\(\)\.clear\(\)\.commit\(\); \}/.test(store))
     const link = strip(read(W + 'PhoneLink.java'))
-    check('what waited to be sent goes, and nothing new is kept while signed out',
-      /prefs\(c\.getApplicationContext\(\)\)\.edit\(\)\.clear\(\)\.putBoolean\("signedOut", true\)\.commit\(\)/.test(link)
-      && /static void send\(Context c, JSONObject event\) \{\s*Context app = c\.getApplicationContext\(\);\s*if \(prefs\(app\)\.getBoolean\("signedOut", false\)\) return;/.test(link))
+    check('every event is stamped with the account, and nothing is kept (send says no) when nobody is signed in',
+      /static boolean send\(Context c, JSONObject event\) \{\s*Context app = c\.getApplicationContext\(\);\s*String tag = account\(app\)\.tag;\s*if \(tag == null\) return false;/.test(link) && /event\.put\("account", tag\);/.test(link))
+    check('...and after a sign-out, what waited goes unless it is stamped with whoever is signed in now',
+      /if \(Protocol\.signedOut\(json\)\) keepOnly\(app, next\.tag\);/.test(link) && /tag != null && tag\.equals\(new JSONObject\(raw\)\.optString\("account", null\)\)/.test(link))
   }
 
   console.log(`\n${ran} checks ran`)

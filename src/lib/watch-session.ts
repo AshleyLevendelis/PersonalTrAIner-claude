@@ -10,23 +10,23 @@
 // wait here, on the phone, until the tab is open on that day; a set the tab cannot save in one tap (a weight still to
 // be typed) waits and is said, never guessed.
 // ---------------------------------------------------------------------------
-import { splitLoadDisplay } from './load-prescription'
+import { splitLoadDisplay, isExternallyLoaded } from './load-prescription'
 import type { WatchCardio } from './planned-rounds'
 import { tracksSteps } from './cardio-kinds'
 import { getExerciseEntry } from './exercise-db'
 
 /**
- * WHETHER A LIFT'S KIT TAKES A WEIGHT (his watch report, 29 Nov 2026: a Dumbbell Woodchop "by feel" had no way to set
- * one). A bar, a dumbbell, a kettlebell, a cable or a machine stack, a loaded backpack; never bodyweight, a band, a
- * cardio machine, a box or an assisted pull-up (whose number is help, not load).
+ * A LIFT WITH NO NUMBER THAT STILL TAKES A WEIGHT (his watch report, 29 Nov 2026: a Dumbbell Woodchop "by feel" had no
+ * way to set one). Decided by what the PHONE prescribes, never a second list (the lead's review the same day: a list
+ * that took any one weighted item offered a weight to a lift whose kit also lists bodyweight). The phone's own rule,
+ * isExternallyLoaded, is the one that prints "Choose by feel" in the first place, and a row the phone labels
+ * bodyweight or band is never weighed, whatever the entry lists.
  */
-const CARDIO_MACHINES = /treadmill|bike|rowing|elliptical|assisted/i
-export function kitTakesWeight(equipment: readonly string[] | undefined): boolean {
-  return (equipment ?? []).some(e => {
-    const k = e.toLowerCase()
-    if (CARDIO_MACHINES.test(k)) return false
-    return /barbell|dumbbell|kettlebell|smith|trap bar|ez bar|t-bar|weighted backpack|farmer|medicine ball|machine/.test(k)
-  })
+function takesAWeight(row: Pick<WatchRow, 'name' | 'suggestedLoad'>): boolean {
+  const label = (row.suggestedLoad ?? '').trim().replace(/^~/, '')
+  if (/^(bw|bodyweight|band)\b/i.test(label)) return false
+  const entry = getExerciseEntry(row.name)
+  return !!entry && isExternallyLoaded(entry)
 }
 
 export interface WatchRow {
@@ -77,7 +77,7 @@ const watchExercise = (r: WatchRow, done: number) => ({
   kg: watchKg(r),
   step: r.stepKg ?? 2.5,
   // No number in the plan ("Choose by feel") on kit that takes one: the watch still lets him set the weight.
-  ...(watchKg(r) == null && kitTakesWeight(getExerciseEntry(r.name)?.equipment) ? { weighable: true } : {}),
+  ...(watchKg(r) == null && takesAWeight(r) ? { weighable: true } : {}),
 })
 
 /**

@@ -391,7 +391,8 @@ async function main() {
   const P = 'android/app/src/main/java/uk/co/personaltrainerapp/'
   const proto = read(`${W}Protocol.java`)
   const today = /TODAY_PATH = "([^"]+)"/.exec(proto)?.[1], event = /EVENT_PATH = "([^"]+)"/.exec(proto)?.[1]
-  check('the watch reads today at the path the phone writes', !!today && read(`${P}WatchBridgePlugin.java`).includes(`PutDataMapRequest.create("${today}")`), today)
+  const plugin = read(`${P}WatchBridgePlugin.java`), account = /ACCOUNT_PATH = "([^"]+)"/.exec(proto)?.[1]
+  check('the watch reads today, and who is signed in, at the paths the phone writes', !!today && !!account && plugin.includes(`publish(call, "${today}")`) && plugin.includes(`publish(call, "${account}")`) && plugin.includes('PutDataMapRequest.create(path)'), { today, account })
   check('the phone listens at the path the watch sends on', !!event && read(`${P}PhoneWatchListenerService.java`).includes(`"${event}".equals(event.getPath())`), event)
   const froms = (/FROM = \{([^}]+)\}/.exec(read(`${W}Zones.java`))?.[1] ?? '').split(',').map(Number)
   check('the watch\'s zones are the phone\'s five (tenths of the maximum)', JSON.stringify(froms) === JSON.stringify(ZONES.map(z => z.from)), { watch: froms, phone: ZONES.map(z => z.from) })

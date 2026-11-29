@@ -7,7 +7,7 @@
 // The property throughout is the one he would feel: a press of Back does exactly one visible thing.
 // ---------------------------------------------------------------------------
 import { readFileSync } from 'fs'
-import { BackStack, type BackHistory } from '../src/lib/back-closes'
+import { BackStack, holdLayer, type BackHistory } from '../src/lib/back-closes'
 
 let ran = 0
 let failures = 0
@@ -236,6 +236,43 @@ console.log('\n4b. Closed by its own button, THEN he taps a tab: the tap stands 
   check('every tap after a close stands, however many times', h.hash === '#/tab/exercise' && h.left === 0, { hash: h.hash, left: h.left })
 }
 
+console.log('\n4b. A dialog that refuses to close keeps its layer (the lead\'s review, 29 Nov 2026: rebuilding, resetting)')
+{
+  const { h, s } = fresh(BEFORE)
+  // A dialog over Home that refuses every close while "busy", then accepts once the work is done.
+  let open = true, busy = true, asked = 0
+  const queue: (() => void)[] = []
+  const release = holdLayer(s, () => open, () => { asked++; if (!busy) { open = false; release() } }, fn => queue.push(fn))
+  const flush = () => { while (queue.length) queue.shift()!() }
+  h.press(); flush()
+  check('Back asks the busy dialog to close, and it stays open', asked === 1 && open, { asked, open })
+  check('...its layer is back on the stack, so it is still the top layer', s.depth === 1, s.depth)
+  h.press(); flush()
+  check('...the next Back asks it again, never going Home under it', asked === 2 && open && h.hash === '#/tab/home' && s.depth === 1, { asked, hash: h.hash, depth: s.depth })
+  busy = false
+  h.press(); flush()
+  check('once it is free, Back closes it and its layer goes', asked === 3 && !open && s.depth === 0, { asked, open, depth: s.depth })
+  h.press()
+  check('...and the next Back goes where Back goes, one step', h.hash === '#/tab/exercise' && h.left === 0, { hash: h.hash, left: h.left })
+}
+{
+  // A dialog that accepts at once never comes back, and one closed by its own button while a re-push waits stays closed.
+  const { h, s } = fresh(BEFORE)
+  let open = true
+  const queue: (() => void)[] = []
+  const release = holdLayer(s, () => open, () => { open = false }, fn => queue.push(fn))
+  h.press(); queue.splice(0).forEach(f => f()); release()
+  check('a dialog that closes on Back is not put back', s.depth === 0 && !open, s.depth)
+  const g = fresh(BEFORE)
+  let open2 = true
+  const q2: (() => void)[] = []
+  const release2 = holdLayer(g.s, () => open2, () => { /* refuses */ }, fn => q2.push(fn))
+  g.h.press()
+  release2() // unmounted (or no longer closable) while the re-push waits, though the dialog still reads open
+  q2.splice(0).forEach(f => f())
+  check('...and one that went away before the re-push is not put back', g.s.depth === 0 && open2, g.s.depth)
+}
+
 console.log('\n5. Who uses it (source; the driver proves it on the real screen)')
 {
   const strip = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
@@ -246,7 +283,7 @@ console.log('\n5. Who uses it (source; the driver proves it on the real screen)'
   // EVERY OVERLAY IS A LAYER (his device test, 29 Nov 2026: Back on a meal sheet went Home, on the gear menu it left
   // the app). The Radix roots register in one place, so a new Dialog, menu or picker cannot forget; the hand-made
   // overlays register themselves.
-  check('the shared open-state hook registers the layer', /export function useBackClosesOpenState[\s\S]*?useBackCloses\(open && \(!controlled \|\| !!p\.onOpenChange\), \(\) => onOpenChange\(false\)\)/.test(lib))
+  check('the shared open-state hook holds the layer (a refused close keeps it)', /export function useBackClosesOpenState[\s\S]*?const active = open && \(!controlled \|\| !!p\.onOpenChange\)[\s\S]*?return holdLayer\(theStack\(\), \(\) => openRef\.current, \(\) => closeRef\.current\(false\)\)/.test(lib))
   for (const f of ['dialog', 'dropdown-menu', 'select']) {
     const ui = strip(readFileSync(`src/components/ui/${f}.tsx`, 'utf8'))
     check(`ui/${f}: its Root goes through the hook and hands Radix its open state`, /useBackClosesOpenState\(/.test(ui) && /open=\{state\.open\}/.test(ui) && /onOpenChange=\{state\.onOpenChange\}/.test(ui))

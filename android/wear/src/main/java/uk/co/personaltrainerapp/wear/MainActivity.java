@@ -64,7 +64,11 @@ public class MainActivity extends ComponentActivity {
         MainActivity a = open.get();
         // THE LIFT SCREENS FOLLOW THE PHONE (27 Nov 2026, his gym report): a set or a swap on the phone must not leave the
         // watch naming another exercise. A rest, an edit and the list are left as they are.
-        if (a != null) a.runOnUiThread(() -> { if (a.screen == Screen.HOME || (a.screen == Screen.CARDIO_START && !a.hasLifting())) a.showHome(); else if (a.screen == Screen.NEXT || a.screen == Screen.LOG) a.showLift(); });
+        if (a != null) a.runOnUiThread(() -> {
+            if (a.screen == Screen.HOME || (a.screen == Screen.CARDIO_START && !a.hasLifting())) a.showHome(); else if (a.screen == Screen.NEXT || a.screen == Screen.LOG) a.showLift();
+            // A plan that arrived can change where Back goes (the cardio start was the home, and is not now).
+            a.refreshBack();
+        });
     }
 
     private enum Screen { HOME, NEXT, LOG, EDIT, REST, SUMMARY, LIST, CARDIO_START, CARDIO, PAUSED, CARDIO_DONE, EFFORT, SENT }
@@ -154,6 +158,9 @@ public class MainActivity extends ComponentActivity {
         TodayStore.Exercise x = s == null ? null : nextExercise(s);
         return LiftFlow.backTarget(screen.name(), s != null && !s.exercises.isEmpty(), resting(), x != null && TodayStore.done(this, x) > 0);
     }
+
+    /** Back is ours on every screen but the home (LiftFlow.backTarget's "exit"): set on every screen and when a plan arrives. */
+    private void refreshBack() { back.setEnabled(!"exit".equals(backTargetHere())); }
 
     private void stepBack() {
         switch (backTargetHere()) {
@@ -698,7 +705,8 @@ public class MainActivity extends ComponentActivity {
         }
         if (l.running) WorkoutService.end(this);
         startedId = null;
-        showSent("Saved", "Your sets are on your phone.");
+        String[] words = LiftFlow.savedWords(PhoneLink.signedIn(this), "Your sets are on your phone.");
+        showSent(words[0], words[1]);
     }
 
     private void showSent(String head, String detail) {
@@ -909,6 +917,7 @@ public class MainActivity extends ComponentActivity {
 
     private void logCardio(String effort, int zone) {
         WorkoutService.Live l = WorkoutService.LIVE;
+        boolean sent = false;
         try {
             JSONObject e = new JSONObject();
             e.put("type", "cardio-end");
@@ -933,9 +942,10 @@ public class MainActivity extends ComponentActivity {
             JSONArray pauses = new JSONArray();
             for (long[] p : l.zones.pauses(l.endedAt > 0 ? l.endedAt : System.currentTimeMillis())) pauses.put(new JSONArray().put(p[0]).put(p[1]));
             if (pauses.length() > 0) e.put("pauses", pauses);
-            PhoneLink.send(this, e);
+            sent = PhoneLink.send(this, e);
         } catch (Exception ignored) { /* our own object */ }
-        showSent("Saved", "It's logged on your phone.");
+        String[] words = LiftFlow.savedWords(sent, "It's logged on your phone.");
+        showSent(words[0], words[1]);
     }
 
     // ---------------------------------------------------------------- live figures
@@ -1048,8 +1058,7 @@ public class MainActivity extends ComponentActivity {
     private void begin(Screen next) {
         if (screen != next) { restClock = null; clock = null; }
         screen = next;
-        // Back is ours on every screen but the home (LiftFlow.backTarget's "exit").
-        back.setEnabled(!"exit".equals(backTargetHere()));
+        refreshBack();
         stopTimers();
         content.removeAllViews();
         scroll = null;

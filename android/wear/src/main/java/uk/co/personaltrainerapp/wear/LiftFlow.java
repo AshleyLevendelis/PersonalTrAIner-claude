@@ -75,6 +75,14 @@ final class LiftFlow {
         return Math.max(0, v);
     }
 
+    /**
+     * What the watch says after End (the lead's review, 29 Nov 2026: it said "Saved" while nothing was kept, signed out
+     * on the phone). `sent`: the phone has someone signed in and the event is queued for it.
+     */
+    static String[] savedWords(boolean sent, String saved) {
+        return sent ? new String[] { "Saved", saved } : new String[] { "Not saved", "Sign in on your phone." };
+    }
+
     /** The weight on the watch: "—" while a "by feel" lift has none set yet, else the number. */
     static String kgShown(double kg, boolean byFeel) { return byFeel && kg <= 0 ? "—" : kgText(kg); }
 

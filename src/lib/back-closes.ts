@@ -100,6 +100,30 @@ export class BackStack {
   get depth(): number { return this.layers.length }
 }
 
+/**
+ * A LAYER THAT MAY REFUSE TO CLOSE (the lead's review, 29 Nov 2026: a dialog that stays open while a rebuild or a reset
+ * runs lost its layer to Back, so the next Back went Home under it). Back asks it to close; when it is still open a
+ * moment later, its layer goes back on the stack. Returns what to call when it really closes or unmounts.
+ */
+export function holdLayer(
+  s: Pick<BackStack, 'open'>,
+  isOpen: () => boolean,
+  requestClose: () => void,
+  later: (fn: () => void) => void = fn => { setTimeout(fn, 0) },
+): () => void {
+  let off: (() => void) | null = null
+  let done = false
+  const push = () => {
+    off = s.open(() => {
+      off = null
+      requestClose()
+      later(() => { if (!done && !off && isOpen()) push() })
+    })
+  }
+  push()
+  return () => { done = true; off?.(); off = null }
+}
+
 let stack: BackStack | null = null
 const theStack = (): BackStack => {
   if (!stack) {
@@ -174,6 +198,15 @@ export function useBackClosesOpenState(
     if (!controlled) setInner(next)
     p.onOpenChange?.(next)
   }
-  useBackCloses(open && (!controlled || !!p.onOpenChange), () => onOpenChange(false))
+  // Held, not merely opened: a dialog that refuses the close (a rebuild running) keeps its layer.
+  const openRef = useRef(open)
+  openRef.current = open
+  const closeRef = useRef(onOpenChange)
+  closeRef.current = onOpenChange
+  const active = open && (!controlled || !!p.onOpenChange)
+  useEffect(() => {
+    if (!active) return
+    return holdLayer(theStack(), () => openRef.current, () => closeRef.current(false))
+  }, [active])
   return { open, onOpenChange }
 }
