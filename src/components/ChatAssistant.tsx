@@ -77,7 +77,7 @@ import { buildMealFoodAddProposal, withKnockOn } from '@/lib/meal-food-add'
 import type { MealKnockOnFn, MealKnockOn } from '@/lib/meal-knock-on'
 import type { PoolOption } from '@/lib/meal-generation'
 import type { FreestyleController } from '@/lib/freestyle'
-import type { MealsElsewhereController } from '@/lib/coach-routes/meals-elsewhere'
+import { MEALS_ELSEWHERE_REFUSALS, type MealsElsewhereController } from '@/lib/coach-routes/meals-elsewhere'
 import { buildMealMoveProposal, type MealMovePayload } from '@/lib/meal-move'
 import type { MealRefit } from '@/lib/meal-refit'
 import type { TopUpOutcome, TopUpPlan } from '@/lib/meal-top-up'
@@ -3549,14 +3549,19 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       }
     }
     if (kind === 'propose_cardio_days') {
-      const { planCardioDays, CARDIO_DAYS_REFUSALS } = await import('@/lib/coach-routes/cardio-days')
+      const { planCardioDays, readCardioDays, CARDIO_DAYS_REFUSALS } = await import('@/lib/coach-routes/cardio-days')
       const said = typeof rawArgs.days === 'number' ? rawArgs.days : String(rawArgs.days ?? '')
-      const plan = planCardioDays(profile, said)
-      if (!plan.ok) return { refusal: plan.reason }
+      // HIS WORDS FIRST, before any answer about the plan ("you have none already" off a nought he never said).
+      const asked = readCardioDays(said)
       // HIS NUMBER, NEVER THE MODEL'S (the lead's review MUST 2): the count must be in his message ("none" or "no cardio"
       // for nought), or the app asks rather than rebuild his plan around a figure he never said.
-      const heSaidIt = plan.requested === 0 ? /\b(no|none|zero|0)\b/i.test(userSaid) : numberInHisWords(plan.requested, userSaid)
-      if (!heSaidIt) return { refusal: CARDIO_DAYS_REFUSALS.count }
+      // Nought only as "none", "zero" or "no (more) cardio" ("No, more cardio days" is not nought); and two counts in
+      // his words ("two or three") are asked about, never read as the one the coach picked (the re-review, NICE).
+      const heSaidIt = asked === null ? false : asked === 0 ? /\b(none|zero)\b|\bno (more )?cardio\b|\b0\b/i.test(userSaid) : numberInHisWords(asked, userSaid)
+      const counts = [1, 2, 3, 4, 5, 6, 7].filter(n => numberInHisWords(n, userSaid))
+      if (asked !== null && (!heSaidIt || counts.length > 1)) return { refusal: CARDIO_DAYS_REFUSALS.count }
+      const plan = planCardioDays(profile, said)
+      if (!plan.ok) return { refusal: plan.reason }
       // A RUNNING GOAL PLANS HIS RUNS, so cardio days change nothing while it is on (MUST 3): said, never a rebuild that
       // the card calls "set aside" while Apply rebuilds anyway.
       if (profile.running_goal) return { refusal: "While your running goal is on, it plans your runs and cardio days don't change your plan. Want to take the running goal off first?" }
@@ -3583,7 +3588,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       const { planMacroSplit } = await import('@/lib/coach-routes/macro-split')
       // AN EXACT FIGURE IS READ FROM HIS WORDS (MUST 2): the tool's enum turns "exactly 200 g protein" into a preset, so
       // a gram or percent figure in his message is pointed at the custom split, whatever the model chose.
-      if (/\d+\s*(g|grams?|%|percent|per ?cent)\b/i.test(userSaid)) {
+      if (/\d+\s*(?:%|g\b|grams?\b|percent\b|per ?cent\b)/i.test(userSaid)) {
         const { MACRO_SPLIT_REFUSALS } = await import('@/lib/coach-routes/macro-split')
         return { refusal: MACRO_SPLIT_REFUSALS.custom }
       }
@@ -4931,7 +4936,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       // ONLY THE LATEST SESSION OF A LIFT MOVES ITS NEXT WEIGHT (CSCS, mine): an answer about an older one is kept on
       // that day as history, and the card says so rather than promising a change it will not make.
       const exId = set.exercise_id ?? getExerciseId(set.exercise_name)
-      const latest = await getLastWorkingSessionDate(profile.id ?? '', activeSession.date, exId).catch(() => null)
+      // A FAILED READ IS SAID, never "nothing newer" (the re-review, SHOULD 10): offline the store answers from the queue.
+      let latest: string | null
+      try { latest = await getLastWorkingSessionDate(profile.id ?? '', activeSession.date, exId) }
+      catch { return { ok: false, reason: `I couldn't check whether you've done ${plan.lift} since ${day.label}, so nothing was noted. Try again in a moment.` } }
       const newer = (!!latest && latest > day.date) || activeSession.logs.some(l => !l.is_warmup && (l.exercise_id ?? getExerciseId(l.exercise_name)) === exId)
       const input: SaveSetInput = {
         userId: profile.id ?? '', date: day.date, weekNumber: weekNo, day: day.dayName,
@@ -9322,17 +9330,21 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       const payload = row.payload as unknown as CardioDaysPayload
       const result = await executeCardioDays(profile, mesocycle, exerciseExclusions, payload, await loadEditContext())
       onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
-      if (result.receipt.failed.length === 0) onProfileChanged({ cardio_days_per_week: payload.cardioDays })
+      // THE COUNT SAVED IS THE COUNT THE APP SHOWS (the re-review, MUST 4), whether or not every week did.
+      const countSaved = result.receipt.landed.some(l => l.startsWith('Cardio days a week'))
+      if (countSaved) onProfileChanged({ cardio_days_per_week: payload.cardioDays })
       receipt = result.receipt
       const ok = receipt.failed.length === 0
-      title = ok ? RECEIPTS['propose_cardio_days'].done : RECEIPTS['propose_cardio_days'].failed
-      rows = ok ? receipt.landed.map(line => { const [label, detail] = line.split(': '); return { label, detail } }) : []
-      undoToken = ok ? row.id : undefined
+      title = ok ? RECEIPTS['propose_cardio_days'].done : countSaved ? 'Half saved' : RECEIPTS['propose_cardio_days'].failed
+      rows = receipt.landed.map(line => { const [label, detail] = line.split(': '); return { label, detail } })
+      // A half-saved plan keeps its Undo: putting everything back is the clean way out.
+      undoToken = countSaved ? row.id : undefined
     } else if (row.kind === 'propose_meals_elsewhere' || row.kind === 'propose_freestyle_day' || row.kind === 'propose_macro_split') {
       // ITEM 1: THE SCREEN'S OWN WRITE, through the controller or save App passed (the same one Profile or Nutrition uses).
       const p = row.payload as Record<string, unknown>
       let ok = false
       let line = ''
+      let splitBefore: Record<string, unknown> | undefined
       if (row.kind === 'propose_meals_elsewhere' && mealsElsewhere) {
         const r = await mealsElsewhere.confirm(p.req as never, p.shown as never)
         ok = r.ok; line = r.message
@@ -9341,10 +9353,12 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         const r = await confirmFreestyle(freestyle, p.plan as never)
         ok = r.ok; line = r.message
       } else if (row.kind === 'propose_macro_split' && onMacroSplitChange) {
+        // WHAT APPLY REPLACES is the split as it is NOW (the re-review, NICE), not as it was when the card was shown.
+        splitBefore = { macro_split_preset: profile.macro_split_preset ?? null, macro_protein_per_kg: profile.macro_protein_per_kg ?? null, macro_fat_percent: profile.macro_fat_percent ?? null }
         ok = await onMacroSplitChange(p.patch as Partial<UserProfile>)
         line = ok ? 'Your split is changed; calories stay the same.' : "That didn't save, so your split is as it was."
       } else line = NOT_WIRED
-      receipt = ok ? { landed: [line], failed: [] } : { landed: [], failed: [{ op: row.kind, error: line }] }
+      receipt = ok ? { landed: [line], failed: [], ...(splitBefore ? { splitBefore } : {}) } : { landed: [], failed: [{ op: row.kind, error: line }] }
       title = ok ? RECEIPTS[row.kind].done : RECEIPTS[row.kind].failed
       rows = ok ? [{ label: line, detail: '' }] : []
       undoToken = ok ? row.id : undefined
@@ -9811,6 +9825,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       const dayAsWritten = profile.id ? await dayStillAsWritten(row.kind, row.payload, profile.id) : true
       if (dayAsWritten === null) return { refused: RECEIPTS_UNDONE.failed, keep: true }
       if (dayAsWritten === false) return { refused: RECEIPTS_UNDONE.changedSince, keep: true }
+      // CARDIO DAYS: the count too, as the card left it (the re-review, MUST): 3 set on Profile since is left alone.
+      const cardioCard = row.kind === 'propose_cardio_days' ? row.payload as unknown as CardioDaysPayload : null
+      if (cardioCard && (profile.cardio_days_per_week ?? 0) !== cardioCard.cardioDays) return { refused: RECEIPTS_UNDONE.changedSince, keep: true }
 
       if (row.kind === 'propose_exercise_swap') {
         const payload = row.payload as unknown as ExerciseSwapPayload
@@ -9826,14 +9843,17 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         if (row.kind === 'propose_meals_elsewhere') {
           const shown = p.shown as { slot: MealSlotName; before: unknown; next: unknown }
           const r = mealsElsewhere ? await mealsElsewhere.undo({ slot: shown.slot, before: shown.before as never, after: shown.next as never }) : { ok: false, message: NOT_WIRED }
-          if (!r.ok) return { refused: r.message, keep: false }
+          // Changed since: the Undo goes. A save that failed keeps it, to try again.
+          if (!r.ok) return { refused: r.message, keep: r.message !== MEALS_ELSEWHERE_REFUSALS.undoStale }
         } else if (row.kind === 'propose_freestyle_day') {
           // ONLY WHILE THE DAY IS AS THE CARD LEFT IT (the lead's review MUST 5, the meals-elsewhere controller's rule): a
           // day put back on the plan (or made freestyle) on Nutrition since is left alone and said.
           const { undoFreestyle } = await import('@/lib/coach-routes/freestyle')
           const plan = p.plan as { date: string; want: 'freestyle' | 'plan' }
           const now = await freestyleOnDate(plan.date)
-          if (now === null || now !== (plan.want === 'freestyle')) return { refused: ROUTE_UNDO_STALE, keep: false }
+          // A day that can't be read keeps its Undo (the house rule: a failed read is not "changed since").
+          if (now === null) return { refused: RECEIPTS_UNDONE.failed, keep: true }
+          if (now !== (plan.want === 'freestyle')) return { refused: ROUTE_UNDO_STALE, keep: false }
           const r = freestyle ? await undoFreestyle(freestyle, p.plan as never) : { ok: false, message: NOT_WIRED }
           if (!r.ok) return { refused: r.message, keep: true }
         } else {
@@ -9841,7 +9861,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
           const set = p.patch as Partial<UserProfile>
           const still = (Object.keys(set) as (keyof UserProfile)[]).every(k => (profile[k] ?? null) === (set[k] ?? null))
           if (!still) return { refused: ROUTE_UNDO_STALE, keep: false }
-          if (!onMacroSplitChange || !(await onMacroSplitChange(p.before as Partial<UserProfile>))) return { refused: RECEIPTS_UNDONE.failed, keep: true }
+          if (!onMacroSplitChange || !(await onMacroSplitChange((row.result?.splitBefore ?? p.before) as Partial<UserProfile>))) return { refused: RECEIPTS_UNDONE.failed, keep: true }
         }
       } else if (row.kind === 'propose_exercise_dose') {
         // The weeks it wrote, at the scope he tapped, put back from the plan as it was (the swap's own put-back).
@@ -9948,7 +9968,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
           onProfileChanged(patch)
         }
         if (row.kind === 'propose_cardio_days') {
-          // The plan goes back, so the count it was built from goes back with it.
+          // The plan goes back, so the count it was built from goes back with it. (The live count was checked before
+          // any week was written: see the still-as-left check above.)
           const before = (row.preconditions as { before?: number } | null)?.before ?? 0
           await updateProfileField(profile.id, { cardio_days_per_week: before })
           onProfileChanged({ cardio_days_per_week: before })

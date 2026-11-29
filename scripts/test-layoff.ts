@@ -157,6 +157,7 @@ console.log('\n6. Where the break is measured from')
   type Row = Record<string, unknown>
   let rows: Row[] = []
   let failNext = false
+  let failWith: { message: string; code?: string } = { message: 'network' }
   const asked: string[] = []
   // A fake that HONOURS the filters it is given and records them, so a dropped filter is a
   // different answer, not the same one.
@@ -170,7 +171,7 @@ console.log('\n6. Where the break is measured from')
     chain.order = () => chain
     chain.limit = () => chain
     chain.then = (resolve: (v: unknown) => void) => {
-      if (failNext) { failNext = false; return resolve({ data: null, error: { message: 'network' } }) }
+      if (failNext) { failNext = false; return resolve({ data: null, error: failWith }) }
       const out = rows.filter(r => r.__table === table).filter(r => filters.every(f => f(r)))
         .sort((a, b) => String(b.completed_at).localeCompare(String(a.completed_at)))
       resolve({ data: out, error: null })
@@ -224,6 +225,12 @@ console.log('\n6. Where the break is measured from')
   const r7 = await getLastWorkingSessionDate('p1', '2026-10-08', 'bench').then(v => v, () => 'threw')
   store.clear()
   check('one lift, offline: the queued set of THAT lift answers, never a throw', r7 === '2026-10-06', r7)
+  // ONLY OFFLINE (the re-review, SHOULD 10): a database that answered with an error is not "no signal", and still throws.
+  failWith = { message: 'relation does not exist', code: '42P01' }
+  failNext = true
+  const r8 = await getLastWorkingSessionDate('p1', '2026-10-08', 'bench').then(v => `resolved ${v}`, () => 'threw')
+  failWith = { message: 'network' }
+  check('one lift, a database error (not offline): it throws, never "none since"', r8 === 'threw', r8)
 }
 
 // ---------------------------------------------------------------------------
