@@ -492,9 +492,11 @@ public class WorkoutService extends Service {
         if (bpm < 30 || bpm > 230) return; // the phone's own believable range (heart-series.ts)
         Live l = LIVE;
         if (l.endedAt > 0 && at > l.endedAt) return; // after End: not part of the workout
-        // A reading taken while paused counts for nothing: no zone time, no average, not sent (B11).
-        if (!l.zones.reading(bpm, Zones.zoneOf(bpm, estimatedMax), at)) return;
-        l.bpm = bpm; l.bpmAt = at;
+        // A reading taken while paused counts for nothing: no zone time, no average, not sent (B11). The live number on
+        // the Paused screen still moves (the lead's review: a frozen heart rate read as broken).
+        boolean counted = l.zones.reading(bpm, Zones.zoneOf(bpm, estimatedMax), at);
+        if (at >= l.bpmAt) { l.bpm = bpm; l.bpmAt = at; }
+        if (!counted) return;
         pending.put(new JSONArray().put(at).put(bpm));
     }
 

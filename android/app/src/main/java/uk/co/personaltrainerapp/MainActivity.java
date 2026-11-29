@@ -26,25 +26,35 @@ public class MainActivity extends BridgeActivity {
 
     /**
      * THE PHONE'S BACK CLOSES WHAT IS OPEN, NOT THE APP (his device test, 29 Nov 2026, B4; his 18 Nov ruling,
-     * src/lib/back-closes.ts). Every sheet and screen drawn over the app takes one step in the web view's history, and
-     * the web side closes the top one when that step is taken back (popstate). Without this the activity simply
-     * finished on Back, so the history never moved. Back now takes the web view's step while it has one, and only at
-     * the first page leaves the app as any app does.
+     * src/lib/back-closes.ts). Android's convention, from the lead's review: Back closes the top layer, otherwise goes
+     * to Home, otherwise leaves the app. Only the web side knows what is open and which tab is showing, so Back asks it
+     * (window.__ptBack, answering "handled" or "exit") and leaves the app only on "exit". A web build without that
+     * answer (older than this shell) gets the web view's own history step while it has one, as before.
      */
+    static final String ASK_WEB_BACK = "(function(){try{return window.__ptBack?String(window.__ptBack()):'none'}catch(e){return 'none'}})()";
+
     private void backGoesBackInTheApp() {
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
                 WebView web = bridge == null ? null : bridge.getWebView();
-                if (web != null && web.canGoBack()) {
-                    web.goBack();
-                    return;
-                }
-                setEnabled(false);
-                getOnBackPressedDispatcher().onBackPressed();
-                setEnabled(true);
+                if (web == null) { leaveApp(this); return; }
+                web.evaluateJavascript(ASK_WEB_BACK, answer -> {
+                    String a = answer == null ? "" : answer.replace("\"", "");
+                    if (a.equals("handled")) return;
+                    if (a.equals("exit")) { leaveApp(this); return; }
+                    if (web.canGoBack()) web.goBack();
+                    else leaveApp(this);
+                });
             }
         });
+    }
+
+    /** Hand Back to the phone (leaving the app), stepping this handler aside so it is not asked again. */
+    private void leaveApp(OnBackPressedCallback self) {
+        self.setEnabled(false);
+        getOnBackPressedDispatcher().onBackPressed();
+        self.setEnabled(true);
     }
 
     /**

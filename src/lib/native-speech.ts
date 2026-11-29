@@ -6,7 +6,8 @@
 // read-aloud.ts makes (speak, cancel) and an utterance that calls onend or onerror, so the button, its one-at-a-time
 // rule and its stop are the same code on every surface.
 //
-// Phone app only, loaded by a dynamic import from main.tsx. Never over a speechSynthesis the web view already has.
+// Phone app only, loaded by a dynamic import from main.tsx. Never over a web view that already speaks (both
+// speechSynthesis and SpeechSynthesisUtterance); a web view with only one of them gets the phone's voice.
 // It is put in place at once (so a chat drawn straight after start has its buttons) and taken away again if the
 // phone says it has no engine, so a phone that cannot speak shows no button from its next redraw.
 // ---------------------------------------------------------------------------
@@ -46,15 +47,18 @@ type SpeechWindow = { speechSynthesis?: unknown; SpeechSynthesisUtterance?: unkn
  * web view already speaks (left alone), where there is no plugin, or where the phone has no engine (taken away again).
  */
 export async function installNativeSpeech(win: SpeechWindow, plugin: SpeechPluginLike | null): Promise<boolean> {
-  if (!plugin || win.speechSynthesis) return false
+  // read-aloud.ts needs BOTH: a web view with only one of them cannot speak, so it gets the phone's voice (S3).
+  if (!plugin || (win.speechSynthesis && typeof win.SpeechSynthesisUtterance === 'function')) return false
+  const before = { synth: win.speechSynthesis, utterance: win.SpeechSynthesisUtterance }
   const synth = makeNativeSynth(plugin)
   win.speechSynthesis = synth
   win.SpeechSynthesisUtterance = NativeUtterance
   let ok = false
   try { ok = !!(await plugin.available())?.available } catch { ok = false }
   if (!ok && win.speechSynthesis === synth) {
-    delete win.speechSynthesis
-    delete win.SpeechSynthesisUtterance
+    // Put back exactly what was there (a half that cannot speak alone), or nothing.
+    if (before.synth === undefined) delete win.speechSynthesis; else win.speechSynthesis = before.synth
+    if (before.utterance === undefined) delete win.SpeechSynthesisUtterance; else win.SpeechSynthesisUtterance = before.utterance
   }
   return ok
 }

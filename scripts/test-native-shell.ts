@@ -43,16 +43,19 @@ async function main() {
   const activity = strip(read('android/app/src/main/java/uk/co/personaltrainerapp/MainActivity.java'))
   const onCreate = body(activity, 'onCreate')
 
-  console.log('\n1. Back takes the web view\'s step while it has one, and leaves the app only at the first page (B4)')
+  console.log('\n1. Back asks the app what to do: close the top layer, else Home, else leave (B4, the lead\'s S1-S2)')
   {
     const back = body(activity, 'handleOnBackPressed')
-    const goes = back.indexOf('.goBack()')
-    const leaves = back.indexOf('onBackPressed()')
+    const ask = (activity.match(/ASK_WEB_BACK\s*=\s*"([^\n]*)";/) ?? [])[1] ?? ''
     check('a Back handler is added to the activity\'s dispatcher', /getOnBackPressedDispatcher\(\)\.addCallback\(/.test(activity))
     check('...and onCreate adds it, after the bridge starts', onCreate.indexOf('super.onCreate') >= 0 && onCreate.indexOf('backGoesBackInTheApp()') > onCreate.indexOf('super.onCreate'))
-    check('it goes back in the web view only when the web view can go back', /if\s*\([^)]*\.canGoBack\(\)\s*\)\s*\{\s*web\.goBack\(\);\s*return;/.test(back), back.slice(0, 300))
-    check('...and only then hands Back to the phone (leaving the app)', goes >= 0 && leaves > goes)
-    check('...stepping aside while it does, so the phone\'s own Back runs rather than this one again', /setEnabled\(false\);\s*getOnBackPressedDispatcher\(\)\.onBackPressed\(\);\s*setEnabled\(true\)/.test(back))
+    check('Back asks the page (window.__ptBack), safely when the page has no answer', /evaluateJavascript\(ASK_WEB_BACK,/.test(back) && /window\.__ptBack\?String\(window\.__ptBack\(\)\):'none'/.test(ask) && /catch\(e\)\{return 'none'\}/.test(ask), ask)
+    check('"handled" does nothing more (the page closed a layer or went Home)', /if \(a\.equals\("handled"\)\) return;/.test(back))
+    check('"exit" leaves the app, even with history behind (Home after launch: the lead\'s S1)', /if \(a\.equals\("exit"\)\) \{ leaveApp\(this\); return; \}/.test(back))
+    const handled = back.indexOf('"handled"'), exit = back.indexOf('"exit"'), goBack = back.indexOf('web.goBack()')
+    check('...and only a page with no answer falls back to the web view\'s own history step', handled >= 0 && exit > handled && goBack > exit && /if \(web\.canGoBack\(\)\) web\.goBack\(\);\s*else leaveApp\(this\);/.test(back))
+    const leave = body(activity, 'leaveApp')
+    check('leaving steps this handler aside, so the phone\'s own Back runs rather than this one again', /setEnabled\(false\);\s*getOnBackPressedDispatcher\(\)\.onBackPressed\(\);\s*self\.setEnabled\(true\)/.test(leave.replace('self.setEnabled(false)', 'setEnabled(false)')), leave)
     const web = strip(read('src/lib/back-closes.ts'))
     check('the web side still closes the top layer on the history step back (popstate)', /addEventListener\(\s*['"]popstate['"]/.test(web))
   }
@@ -82,6 +85,9 @@ async function main() {
     const plugin = strip(read('android/app/src/main/java/uk/co/personaltrainerapp/SpeechPlugin.java'))
     check('the plugin is named "Speech", as the web side asks for it', /@CapacitorPlugin\(name\s*=\s*"Speech"\)/.test(plugin) && /registerPlugin<SpeechPluginLike>\('Speech'\)/.test(read('src/lib/native-speech.ts')))
     check('it reads with QUEUE_FLUSH (one at a time) and answers every speak, stopped ones included', /QUEUE_FLUSH/.test(plugin) && /onStop\([^)]*\)\s*\{\s*finish\(id,\s*false\)/.test(plugin) && /onDone\(String id\)\s*\{\s*finish\(id,\s*true\)/.test(plugin))
+    check('no engine is started at app start: available() only asks whether one is installed', !/public void load\(\)/.test(plugin) && /queryIntentServices\(new Intent\(TextToSpeech\.Engine\.INTENT_ACTION_TTS_SERVICE\)/.test(body(plugin, 'available')) && !/engine\(\)/.test(body(plugin, 'available')))
+    check('a speak while the engine starts waits for it (the lead\'s NICE: never a silent failure)', /engine\(\);[\s\S]*if \(state == 0\) \{[\s\S]*waiting\.add\(call\);\s*return;/.test(body(plugin, 'speak')) && /for \(PluginCall c : calls\) say\(c\);/.test(plugin))
+    check('...and Stop answers a speak still waiting too', /for \(PluginCall c : calls\) answer\(c, false\);/.test(body(plugin, 'stop')))
     const manifest = strip(read('android/app/src/main/AndroidManifest.xml'))
     check('the manifest says the app talks to the phone\'s text-to-speech engine (Android 11+ needs it)', /<queries>[\s\S]*android\.intent\.action\.TTS_SERVICE[\s\S]*<\/queries>/.test(manifest))
     const main = strip(read('src/main.tsx'))
@@ -128,6 +134,12 @@ async function main() {
 
     const mute: Record<string, unknown> = {}
     check('a phone with no engine shows no button', (await installNativeSpeech(mute, fake(false))) === false && deviceSynth(mute) === null)
+    // S3 (the lead's review): read-aloud needs both halves; a web view with only one of them gets the phone's voice.
+    const half: Record<string, unknown> = { speechSynthesis: { speak() {}, cancel() {} } }
+    check('a web view with a speechSynthesis but no SpeechSynthesisUtterance gets the phone\'s voice', (await installNativeSpeech(half, fake(true))) === true && deviceSynth(half) !== null && typeof half.SpeechSynthesisUtterance === 'function')
+    const halfOwn = { speak() {}, cancel() {} }
+    const halfMute: Record<string, unknown> = { speechSynthesis: halfOwn }
+    check('...and with no engine it is put back as it was', (await installNativeSpeech(halfMute, fake(false))) === false && halfMute.speechSynthesis === halfOwn && !('SpeechSynthesisUtterance' in halfMute))
     const own = { speak() {}, cancel() {} }
     const speaks: Record<string, unknown> = { speechSynthesis: own, SpeechSynthesisUtterance: function () {} }
     check('a web view that already speaks is left with its own voice', (await installNativeSpeech(speaks, fake(true))) === false && speaks.speechSynthesis === own)
