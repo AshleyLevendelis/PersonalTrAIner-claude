@@ -65,6 +65,10 @@ export function ShopDayCard({ profileId, exercisePlan, todayName, today, nowMs }
   const state = shopCardState({ items, today, legacyStartDate, picks })
   const unchecked = state.toBuy
   const checked = state.checked
+  // NEVER A FIGURE THE LIST IT OPENS CONTRADICTS (device test, 29 Nov 2026, B9: "0 things to buy" over a list the
+  // Grocery screen called 70 left). Out of date, the count is still only what the days ahead need (M44: no onions for
+  // a dinner already eaten), SAID so, with the list's own figure beside it whenever the two differ.
+  const leftOnList = state.left.length
   if (!isGroceryDueToday({ todayName, plan: exercisePlan, uncheckedCount: unchecked.length, nowMs, listOutOfDate: state.outOfDate })) return null
 
   const names = unchecked.slice(0, 4).map(i => i.display_name)
@@ -97,7 +101,8 @@ export function ShopDayCard({ profileId, exercisePlan, todayName, today, nowMs }
       <div className="mt-2 flex items-baseline gap-2.5">
         <span className="tabular-mono" style={{ fontSize: '2.125rem', fontWeight: 700, lineHeight: 1 }}>{unchecked.length}</span>
         <span className="text-[0.8125rem]" style={{ color: 'var(--text-tertiary)' }}>
-          thing{unchecked.length === 1 ? '' : 's'} to buy{checked > 0 ? ` · ${checked} already in` : ''}
+          thing{unchecked.length === 1 ? '' : 's'} to buy{state.outOfDate ? ' for the days ahead' : ''}
+          {state.outOfDate && leftOnList !== unchecked.length ? ` · ${leftOnList} left on the list` : checked > 0 ? ` · ${checked} already in` : ''}
         </span>
       </div>
 

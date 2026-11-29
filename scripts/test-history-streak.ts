@@ -115,9 +115,12 @@ async function main() {
   console.log('\n[2] ...and titles them from the date, which every row has')
   const fri = lifting.find(e => e.date === FRI9)!
   const thu = lifting.find(e => e.date === THU8)!
-  check('the session whose row was never told its day is still "Friday"', history.sessionTitle(fri) === `Friday · ${FRI9}`, history.sessionTitle(fri))
-  check('...in the same form as the one that was', history.sessionTitle(thu) === `Thursday · ${THU8}`, history.sessionTitle(thu))
-  check('an activity day is titled the same way', history.sessionTitle(football!) === `Tuesday · ${TUE6}`, football && history.sessionTitle(football))
+  // In words since 29 Nov 2026 (device test W15): "Friday 9 Oct", never "Friday · 2026-10-09".
+  const plain = (iso: string) => { const [, m, d] = iso.split('-').map(Number); return `${d} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1]}` }
+  check('a history title has no machine date in it', !/\d{4}-\d{2}-\d{2}/.test(history.sessionTitle(fri)), history.sessionTitle(fri))
+  check('the session whose row was never told its day is still "Friday"', history.sessionTitle(fri) === `Friday ${plain(FRI9)}`, history.sessionTitle(fri))
+  check('...in the same form as the one that was', history.sessionTitle(thu) === `Thursday ${plain(THU8)}`, history.sessionTitle(thu))
+  check('an activity day is titled the same way', history.sessionTitle(football!) === `Tuesday ${plain(TUE6)}`, football && history.sessionTitle(football))
   const dialog = strip(read('src/components/exercise/SessionHistoryDialog.tsx'))
   check('the dialog titles every row through that one function', (dialog.match(/sessionTitle\(entry\)/g) ?? []).length === 2 && !/entry\.day \?\? entry\.splitType/.test(dialog))
   check('"1 set", not "1 sets"', /totalSets === 1 \? '' : 's'/.test(dialog) && !/\{entry\.totalSets\} sets/.test(dialog))

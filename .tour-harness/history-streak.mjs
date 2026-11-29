@@ -83,12 +83,17 @@ await shoot('history-streak-home')
 console.log('\n  2. SESSION HISTORY')
 const hist = (await openHistory()) ?? []
 const sessions = hist.filter(h => h.kind === 'history-session')
+// TITLES ARE IN WORDS since 29 Nov 2026 (device test W15): "Monday 14 Sep", never "Monday · 2026-09-14".
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const said = iso => { const [, m, d] = iso.split('-').map(Number); return `${d} ${MONTHS[m - 1]}` }
+const titleDay = t => t.split(' ')[0]
+const titleDate = t => t.split(' ').slice(1).join(' ')
 check('2a. FOUR SESSIONS ARE LISTED — the four workouts', sessions.length === 4, hist.map(h => h.title))
-check('2b. ...on the days they were done, the moved ones on their Saturday and Thursday', sessions.map(s => s.title.split(' · ')[1]).join() === [D.mon, D.sat, D.thu, D.mon0].join(), sessions.map(s => s.title))
-check('2c. EVERY TITLE IS A WEEKDAY AND A DATE — none says "training", though no row was told its day', sessions.map(s => s.title.split(' · ')[0]).join() === 'Monday,Saturday,Thursday,Monday', sessions.map(s => s.title))
-check('2d. NO "moved" ENTRY, and nothing dated after today', !hist.some(h => /moved|swapped|missed|rest ·/i.test(h.title)) && !hist.some(h => h.title.includes(D.next) || h.title.includes(D.fri) || h.title.includes(D.wed)), hist.map(h => h.title))
+check('2b. ...on the days they were done, the moved ones on their Saturday and Thursday', sessions.map(s => titleDate(s.title)).join() === [D.mon, D.sat, D.thu, D.mon0].map(said).join(), sessions.map(s => s.title))
+check('2c. EVERY TITLE IS A WEEKDAY AND A DATE — none says "training", though no row was told its day', sessions.map(s => titleDay(s.title)).join() === 'Monday,Saturday,Thursday,Monday' && !hist.some(h => /\d{4}-\d{2}-\d{2}/.test(h.title)), sessions.map(s => s.title))
+check('2d. NO "moved" ENTRY, and nothing dated after today', !hist.some(h => /moved|swapped|missed|rest ·/i.test(h.title)) && !hist.some(h => [D.next, D.fri, D.wed].some(x => titleDate(h.title) === said(x))), hist.map(h => h.title))
 check('2e. no "0m · 0kg · 0 sets" anywhere', !hist.some(h => /0kg · 0 sets?/.test(h.text)), hist.map(h => h.text))
-const football = hist.find(h => h.title.includes(D.sun))
+const football = hist.find(h => titleDate(h.title) === said(D.sun))
 check('2f. the football is there as an activity: "Football · 60 min · Hard"', football?.kind === 'history-cardio-day' && /Football · 60 min · Hard/.test(football.text), football)
 check('2g. each session says "2 sets"', sessions.every(s => /· 2 sets$/.test(s.text.replace(/ (Football|Walk).*$/, ''))), sessions.map(s => s.text))
 await shoot('history-streak-history')
@@ -113,7 +118,7 @@ const s2 = await streak()
 // RE-ANCHORED 13 Nov 2026: weeks on plan count FINISHED weeks, so a set today cannot move the pill.
 check('4b. a set today leaves the finished weeks as they were', !!s2 && s2 === s1, { s1, s2 })
 const hist2 = (await openHistory()) ?? []
-const todays = hist2.find(h => h.title.includes(D.today))
-check('4c. today is in history, titled by its weekday, with "1 set"', todays?.kind === 'history-session' && /^Wednesday · /.test(todays.title) && /· 1 set( |$)/.test(todays.text), todays)
+const todays = hist2.find(h => titleDate(h.title) === said(D.today))
+check('4c. today is in history, titled by its weekday, with "1 set"', todays?.kind === 'history-session' && /^Wednesday \d+ [A-Z][a-z]{2}$/.test(todays.title) && /· 1 set( |$)/.test(todays.text), todays)
 
 finish()

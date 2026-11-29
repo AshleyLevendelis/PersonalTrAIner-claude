@@ -11,7 +11,7 @@
  *   §4 the card and the list read the same function (the screen half is driven in verify:cook-once).
  */
 import { readFileSync } from 'node:fs'
-import { cookAndKeep, shoppingLinesOf } from '../src/lib/cook-once'
+import { cookAndKeep, cookKeepWords, shoppingLinesOf } from '../src/lib/cook-once'
 import { serveDates, datesFrom, addDays, leftoverLunchFrom, type MealShape } from '../src/lib/meal-rotation'
 import { computeMealMacros } from '../src/lib/food-db'
 import { computeSlotBudgets, type PoolOption } from '../src/lib/meal-generation'
@@ -185,6 +185,18 @@ console.log('\n§5 The plan\'s first day has no last night (15 Nov 2026, Marcus:
   const app = readFileSync('src/App.tsx', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
   const shapeBlock = app.slice(app.indexOf('const mealShape: MealShape = useMemo('), app.indexOf('const mealRotation = useMemo('))
   check('the app puts his first day on the one shape the tab and the list share', /firstDay: profile\?\.created_at \? todayLocal\(new Date\(profile\.created_at\)\) : undefined/.test(shapeBlock) && /profile\?\.created_at\]\)/.test(shapeBlock))
+}
+
+{
+  console.log('\n[W] The batch rows as a cook says them (device test, 29 Nov 2026, W10)')
+  const spice = (n: string) => /curry powder|paprika|salt/.test(n)
+  const w = (name: string, unit: string, cook: number, keep: number) => cookKeepWords({ name, unit, cook, keep }, spice)
+  check('a counted food is counted, plural and all: "Cook 3 eggs, keep 1" (it read "Cook 2 whole egg, keep 1 whole")', w('egg', 'whole', 3, 1) === 'Cook 3 eggs, keep 1', w('egg', 'whole', 3, 1))
+  check('a seasoning is left to the pan, never "keep 5g curry powder"', w('curry powder', 'g', 9, 5) === null)
+  check('a weighed food is cooked by its raw weight and kept as a SHARE of the cooked batch', w('chicken breast', 'g', 380, 190) === 'Cook 380g chicken breast, keep half', w('chicken breast', 'g', 380, 190))
+  check('...a third, two thirds, three quarters by the nearest word', w('rice', 'g', 150, 50) === 'Cook 150g rice, keep a third' && w('rice', 'g', 120, 90)?.endsWith('keep three quarters') === true && w('rice', 'g', 150, 100)?.endsWith('keep two thirds') === true, [w('rice', 'g', 150, 50), w('rice', 'g', 120, 90), w('rice', 'g', 150, 100)])
+  check('...and a percent when no word is near', w('rice', 'g', 100, 41) === 'Cook 100g rice, keep about 41%', w('rice', 'g', 100, 41))
+  check('a line nothing is kept of says only what to cook', w('spinach', 'g', 80, 0) === 'Cook 80g spinach', w('spinach', 'g', 80, 0))
 }
 
 console.log(`\n${ran} checks ran`)

@@ -385,15 +385,22 @@ export function ProgramBrowse({
                         aria-label={`Week ${w.week_number}, ${role.label}${selected ? ', showing' : ''}`}
                         aria-current={selected ? 'true' : undefined}
                         onClick={() => setBrowseWeek(w.week_number)}
-                        className="border-0 p-0 cursor-pointer"
-                        style={{
-                          flex: 1,
-                          height: selected ? 22 : role.key === 'deload' ? 8 : 14,
-                          borderRadius: 2,
-                          background: fill,
-                          boxShadow: isLive && !selected ? 'inset 0 0 0 1px var(--primary)' : undefined,
-                        }}
-                      />
+                        // A THUMB'S HEIGHT (device test, 29 Nov 2026, W11): the bar is 8-22px tall and was the whole
+                        // button. The button is 44px, standing up out of the strip, and the bar is drawn at its foot.
+                        className="flex items-end border-0 bg-transparent p-0 cursor-pointer"
+                        style={{ flex: 1, height: 44, marginTop: -22 }}
+                      >
+                        <span
+                          aria-hidden
+                          className="block w-full"
+                          style={{
+                            height: selected ? 22 : role.key === 'deload' ? 8 : 14,
+                            borderRadius: 2,
+                            background: fill,
+                            boxShadow: isLive && !selected ? 'inset 0 0 0 1px var(--primary)' : undefined,
+                          }}
+                        />
+                      </button>
                     )
                   })}
                 </div>

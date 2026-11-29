@@ -28,7 +28,7 @@ import { checkMealAgainstRestrictions, describeEatenBeforeChange, type MealRestr
 import { methodToShow, macroOnTarget, isFamiliarOption, computeSlotBudgets, type PoolOption } from '@/lib/meal-generation'
 import { emptyMealLine } from '@/lib/empty-meal'
 import type { MethodRules } from '@/lib/meal-method-check'
-import { formatKitchenQuantity, kitchenLine, pieceHint } from '@/lib/portion-scaler'
+import { kitchenLine, pieceHint } from '@/lib/portion-scaler'
 import { groceryHash } from '@/lib/app-route'
 import { MealFoodEditSheet, type MealFoodEditContext } from '@/components/nutrition/MealFoodEditSheet'
 // DEFERRED, NOT BUNDLED. Both sheets only exist once somebody taps Move or
@@ -38,7 +38,8 @@ import { MealFoodEditSheet, type MealFoodEditContext } from '@/components/nutrit
 // budget, which is the one thing that check exists to stop.
 import type { MealMoveContext, MealMoveUndo } from './nutrition/MealMoveSheet'
 import type { MealDayMoveController } from '@/lib/meal-day-move'
-import { cookAndKeep } from '@/lib/cook-once'
+import { cookAndKeep, cookKeepWords } from '@/lib/cook-once'
+import { isToTaste, lookupIngredient } from '@/lib/food-db'
 import { COOK_ONCE, didNotSave, aroundEatenLine, heldAroundLine, swapKnockOnLine } from '@/lib/coach-voice'
 import { dayAsShown, eatenMacrosBySlot, aroundEatenKeptKey, readAroundEatenKept } from '@/lib/day-as-shown'
 import type { AddGroceryDaysResult } from '@/lib/grocery-store'
@@ -1695,15 +1696,15 @@ function MealSlotRow({
                   {!planMovedOn && option.reusedTomorrow === true && option.keepForTomorrow && (() => {
                     const rows = cookAndKeep(option.ingredients, option.keepForTomorrow)
                     if (!rows) return null
-                    const amount = (q: number, unit: string) => `${formatKitchenQuantity(q, unit)}${unit === 'g' || unit === 'ml' ? unit : ` ${unit}`}`
+                    // As a cook says it (W10): counted foods counted, a cooked food kept as a share, seasonings left to the pan.
+                    const said = rows.map(r => ({ r, words: cookKeepWords(r, name => isToTaste(lookupIngredient(name))) })).filter((x): x is { r: typeof x.r; words: string } => !!x.words)
+                    if (said.length === 0) return null
                     return (
                       <div className="space-y-0.5 text-[0.71875rem] text-muted-foreground" data-meal-cook-keep={option.name} data-meal-cook-extra={option.name}>
                         <p>{COOK_ONCE.batchHeading}</p>
                         <ul className="space-y-0.5">
-                          {rows.map(r => (
-                            <li key={`${r.name}|${r.unit}`} data-cook-keep-row={r.name}>
-                              Cook {amount(r.cook, r.unit)} {r.name}{r.keep > 0 ? `, keep ${amount(r.keep, r.unit)}` : ''}
-                            </li>
+                          {said.map(({ r, words }) => (
+                            <li key={`${r.name}|${r.unit}`} data-cook-keep-row={r.name}>{words}</li>
                           ))}
                         </ul>
                       </div>

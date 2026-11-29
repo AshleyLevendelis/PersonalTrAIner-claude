@@ -1189,6 +1189,13 @@ function tipPrefill(key: string, text: string): string {
   return TIP_PREFILL[key] ?? `Tell me more about this: "${text}"`
 }
 
+/**
+ * THE NOTES ABOUT SOMETHING THAT MOVED (device test, 29 Nov 2026, W13): "What changed?" sat under "No meals logged
+ * yet" and "1st session this week", where nothing had. It is offered under a note about a lift, the weight trend or
+ * protein, the three that report a change.
+ */
+const CHANGE_TIP_KEYS = new Set(['lift_progress', 'weight_trend', 'protein_streak'])
+
 /** The coach line's two chips (design 2c): each types a question into the chat, never sends it for her. */
 const HOME_PROMPTS = [
   { label: 'What changed?', prefill: 'What has changed in my plan lately, and why?' },
@@ -1240,7 +1247,7 @@ export function HomeCoachNote({ tips, restToday = false }: { tips: HomeTip[]; /*
       <TrainerNudge
         line
         className="px-1"
-        prompts={restToday ? HOME_PROMPTS.filter(p => p.label !== 'Adjust today') : HOME_PROMPTS}
+        prompts={HOME_PROMPTS.filter(p => !(restToday && p.label === 'Adjust today') && (p.label !== 'What changed?' || CHANGE_TIP_KEYS.has(tip.key)))}
         text={tip.text}
         tag={tip.tag}
         openChat

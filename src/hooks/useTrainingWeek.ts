@@ -15,6 +15,7 @@ import { getWeeklyDashboard, getSessionMovesInRange, type WeeklyDashboardDay } f
 import { subscribeSetLogView } from '@/lib/set-log-store'
 import { subscribeCardioLogStore } from '@/lib/cardio-log-store'
 import { weekWithLocalWork } from '@/lib/week-local-work'
+import { readKeptWeek, keepWeek } from '@/lib/week-read-cache'
 import { sessionForDate, type SessionMove } from '@/lib/session-move'
 import { getAppNow, getLocalDateString } from '@/lib/dev-clock'
 import { planDaysForDate } from '@/lib/plan-week'
@@ -391,6 +392,10 @@ export function useTrainingWeek(
   windowStart?: string,
 ): TrainingWeekResult {
   const [dashboard, setDashboard] = useState<WeeklyDashboardDay[]>([])
+  // THE WINDOW THE DASHBOARD ABOVE IS FOR, once something is known about it: the server's answer, or the copy kept
+  // on the phone from the last one (week-read-cache.ts, device test 29 Nov 2026, B8). Days are classified from it
+  // even while a read is in flight, so a cold start or no signal is never "0 of 5 done".
+  const [knownFor, setKnownFor] = useState<string | null>(null)
   // A SECOND READ, deliberately: a move's two ends need not sit in the same
   // Monday-to-Sunday window (see getSessionMovesInRange). Held separately so
   // the day loop below can ask one resolver about both ends at once.
@@ -405,6 +410,8 @@ export function useTrainingWeek(
     setLoading(true)
     const from = getLocalDateString(monday)
     const to = getLocalDateString(sunday)
+    const kept = readKeptWeek(profileId, from, to)
+    if (kept) { setDashboard(weekWithLocalWork(profileId, kept, from, to, false)); setKnownFor(`${from}|${to}`) }
     Promise.all([
       getWeeklyDashboard(profileId, from, to),
       // Never rejects — it logs and returns what it has, so one failing read
@@ -417,7 +424,8 @@ export function useTrainingWeek(
       // WITH THIS PHONE'S OWN WORK ON TOP (week-local-work.ts): sets still waiting to send and a session finished
       // offline are part of the week the moment they are logged. A read that FAILS no longer leaves the week as it
       // was before the workout: the phone's own copy is laid over what the screen held.
-      .then(([week, wk]) => { setDashboard(weekWithLocalWork(profileId, week, from, to, true)); setMoves(wk) })
+      .then(([week, wk]) => { keepWeek(profileId, from, to, week); setDashboard(weekWithLocalWork(profileId, week, from, to, true)); setMoves(wk); setKnownFor(`${from}|${to}`) })
+      // A failed read keeps what the screen holds: the kept copy drawn above, else the last answer.
       .catch(err => { console.error(err); setDashboard(prev => weekWithLocalWork(profileId, prev, from, to, false)) })
       .finally(() => setLoading(false))
     // refreshToken is intentionally a dependency and intentionally unused
@@ -450,7 +458,8 @@ export function useTrainingWeek(
 
   const monday = windowStart ? new Date(windowStart + 'T12:00:00')
     : sessionDate ? mondayOf(new Date(sessionDate + 'T12:00:00')) : new Date(getAppNow(profileId))
-  const days = buildTrainingWeekDays({ monday, today: sessionDate, plan, mesocycle, planCreatedAt, dashboard, moves, loading, pausedSince: planPausedSince(profileId) })
+  const windowKey = `${getLocalDateString(monday)}|${getLocalDateString(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6, 12))}`
+  const days = buildTrainingWeekDays({ monday, today: sessionDate, plan, mesocycle, planCreatedAt, dashboard, moves, loading: loading && knownFor !== windowKey, pausedSince: planPausedSince(profileId) })
 
   const { sessionsDone, sessionsPlanned, sessionsLeft } = tallyWeek(days, sessionDate)
   return { days, sessionsDone, sessionsPlanned, sessionsLeft, loading, refresh, moves }

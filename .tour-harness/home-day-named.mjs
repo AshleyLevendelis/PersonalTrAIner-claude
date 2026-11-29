@@ -14,6 +14,10 @@ const d = await startDriver({ port: 9563, page: 'app-boot.html', name: 'home-day
 const { ev, check, until, wait, go, clickAt, shoot, finish } = d
 const named = re => `[...document.querySelectorAll('button,[role=menuitem]')].find(b => ${re}.test((b.getAttribute('aria-label') || '').trim()) || ${re}.test(b.textContent.trim()))`
 const hero = () => ev(`(() => { const h = document.querySelector('[data-home-hero]'); if (!h) return null; const t = h.querySelector('[data-home-title]'); return { status: h.getAttribute('data-home-hero'), title: t?.textContent.trim() ?? null, sub: t?.nextElementSibling?.textContent.trim() ?? null } })()`)
+// The note on screen and its key, and whether "What changed?" is under it: offered only under a note about something
+// that moved (device test, 29 Nov 2026, W13: it sat under "No meals logged yet").
+const noteNow = () => ev(`(() => { const n = document.querySelector('[data-home-note]'); return n ? { key: n.getAttribute('data-tip-key'), changed: [...n.querySelectorAll('button')].some(b => b.textContent.trim() === 'What changed?') } : null })()`)
+const CHANGE_KEYS = ['lift_progress', 'weight_trend', 'protein_streak']
 const chips = () => ev(`[...document.querySelectorAll('[data-home-page] button')].map(b => b.textContent.trim()).filter(t => t === 'What changed?' || t === 'Adjust today')`)
 const up = async query => {
   // A FRESH PHONE EACH TIME: the app keeps a copy of the last plan on the phone and draws it first (boot-cache), so a
@@ -33,7 +37,9 @@ check('1b. today is a rest status on Home (no lifting; the case binds)', ar?.sta
 check('1c. ...and is named as the plan names it, saying it is optional', ar?.title === 'Rest day · optional cardio', ar)
 check('1d. ...with its cardio in the plan\'s words underneath', /Active Recovery Walk or Light Swim/.test(ar?.sub ?? '') && /\d+ min/.test(ar?.sub ?? ''), ar?.sub)
 const arChips = await chips()
-check('1e. the coach note offers "What changed?" (a note is on screen, so the next check binds)', arChips.includes('What changed?'), arChips)
+const arNote = await noteNow()
+check('1e. the coach note is on screen, so the next check binds', !!arNote, arNote)
+check('1e2. ..."What changed?" is under it only when the note is about something that moved (W13)', !!arNote && arNote.changed === CHANGE_KEYS.includes(arNote.key), arNote)
 check('1f. ...and "Adjust today" too: there is a session to adjust', arChips.includes('Adjust today'), arChips)
 await shoot('home-day-named-recovery')
 
@@ -42,7 +48,9 @@ check('2a. the app is up, a plain rest day', await up('&no-cardio=1'))
 const rest = await hero()
 check('2b. the plain rest day is still called "Rest day"', rest?.status === 'rest' && rest?.title === 'Rest day' && rest?.sub === 'Recovery is part of the program', rest)
 const restChips = await chips()
-check('2c. the coach note is on screen ("What changed?")', restChips.includes('What changed?'), restChips)
+const restNote = await noteNow()
+check('2c. the coach note is on screen', !!restNote, restNote)
+check('2c2. ..."What changed?" only under a note about something that moved (W13)', !!restNote && restNote.changed === CHANGE_KEYS.includes(restNote.key), restNote)
 check('2d. ...and offers no "Adjust today": nothing to adjust', !restChips.includes('Adjust today'), restChips)
 await shoot('home-day-named-rest')
 
@@ -62,5 +70,18 @@ await clickAt(`[...document.querySelectorAll('[data-profile-page] button')].find
 const profKg = await ev(`document.querySelector('[data-testid="profile-current-weight"]')?.textContent.trim() ?? null`)
 check('3e. ...and so does "Current weight" inside it', profKg === `${homeKg} kg`, { profKg, homeKg })
 await shoot('home-day-named-profile')
+
+// W13 BOTH WAYS: with four months of weigh-ins a weight-trend note exists, so a note that IS about a change is on
+// the walk too. Every note in the rotation, read one by one (the pager's own dots).
+await up('&weigh-history=1')
+const walked = []
+const tipCount = await ev(`Number((/ of (\\d+)/.exec([...document.querySelectorAll('[data-home-note] [aria-label^="Tip "]')][0]?.getAttribute('aria-label') ?? '') || [])[1] ?? 1)`)
+for (let k = 0; k < tipCount && k < 10; k++) {
+  walked.push(await noteNow())
+  await ev(`(() => { const b = [...document.querySelectorAll('[data-home-note] [aria-label^="Tip "]')].pop(); b?.click() })()`)
+  await wait(700)
+}
+check('4a. a note about something that moved is in the rotation (weight trend), so the rule is tested both ways', walked.some(n => n && CHANGE_KEYS.includes(n.key)), walked)
+check('4b. ..."What changed?" is under exactly the notes about something that moved (W13)', walked.length > 1 && walked.every(n => n && n.changed === CHANGE_KEYS.includes(n.key)), walked)
 
 await finish('verify:home-day-named PASSED')

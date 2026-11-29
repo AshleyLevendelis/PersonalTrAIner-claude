@@ -56,6 +56,12 @@ export interface TourStep {
    */
   practiceCopy?: string
   /**
+   * Home's words on a day its card has no Start button (a rest day, a session done or moved; device test, 29 Nov 2026,
+   * W7: the stop named "Up next" and "the button at the bottom" over a rest day that had neither). Here, so the
+   * honesty scan reads it too.
+   */
+  noStartCopy?: string
+  /**
    * The `data-tour` key of the control an opened menu hangs off. The tour scrolls it into view first, so the menu it
    * opens lands on screen (found 22 Nov 2026: the day menu opened 790px above the screen, its button scrolled away).
    */
@@ -101,7 +107,10 @@ export const TOUR_STEPS: TourStep[] = [
     // any "never logs" line to what that tab's own code does.
     // ONE-PAGE HOME (17 Oct 2026): the session is the first row under Up next, and the start button is
     // docked at the foot of the screen.
-    copy: "Home answers one question — what's next. Today's session is the first thing under Up next, and the button at the bottom hands you to Exercise, where every set gets logged. Home shows your training; it never logs a set.",
+    // NO "UP NEXT" (device test, 29 Nov 2026, W7): Home has no such heading; today's session is the card itself, and its
+    // Start button opens Exercise. On a day with no button the stop says what the card does show.
+    copy: "Home answers one question — what's next. Today's session is this card, and its Start button takes you to Exercise, where every set gets logged. Home shows your training; it never logs a set.",
+    noStartCopy: "Home answers one question — what's next. There's no session to start today, so this card says what today is and what's coming; on a training day it holds the session and a Start button that takes you to Exercise. Home shows your training; it never logs a set.",
   },
   {
     key: 'tiles', tab: 'dashboard', target: 'tiles',

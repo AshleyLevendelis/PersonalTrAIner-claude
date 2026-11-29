@@ -3663,7 +3663,7 @@ function App() {
         <OfflineStatusIndicator />
       </div>
 
-      <DockPaddedMain className="max-w-6xl mx-auto px-4 pt-12 space-y-6">
+      <DockPaddedMain className="max-w-6xl mx-auto px-4 space-y-6">
         {/* In the page's flow, above the tabs (his ask 23 Nov 2026): pinned over the top it covered the greeting. */}
         {accountNotice && (
           <div role="status" className="rounded-lg border bg-background p-3 flex items-start gap-3" data-testid="account-notice">
@@ -4055,5 +4055,8 @@ export default App
  */
 function DockPaddedMain({ className, children }: { className: string; children: React.ReactNode }) {
   const { dockHeightPx } = useBottomDockHeight()
-  return <main className={className} style={{ paddingBottom: `calc(7rem + ${dockHeightPx}px)` }} data-dock-pad={dockHeightPx}>{children}</main>
+  // THE TOP CLEARS THE STATUS BAR AS THE GEAR DOES (device test, 29 Nov 2026, B12 / B8). The gear and the Offline
+  // badge sit at 0.625rem BELOW the status bar (env(safe-area-inset-top)); the page started 3rem from the top of the
+  // screen, so on the phone app the gear landed on Full Program's "Calendar" and the badge on Home's date line.
+  return <main className={className} style={{ paddingTop: 'calc(3rem + env(safe-area-inset-top))', paddingBottom: `calc(7rem + ${dockHeightPx}px)` }} data-dock-pad={dockHeightPx}>{children}</main>
 }

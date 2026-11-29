@@ -448,8 +448,13 @@ export async function getSessionHistory(userId: string, limit = 30): Promise<Ses
  * button did not have — so Friday's was titled by its fallback, "training",
  * beside "Thursday" (M30). The weekday is a fact about the date.
  */
+/** Fixed, not the phone's locale: a browser's own short month is "Sept" in one place and "Sep" in another. */
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
 export function sessionTitle(entry: Pick<SessionHistoryEntry, 'date'>): string {
-  return `${dayNameOf(entry.date)} · ${entry.date}`
+  // IN WORDS (device test, 29 Nov 2026, W15): "Sunday · 2026-11-29" read as a database row. "Sunday 29 Nov".
+  const [, m, d] = entry.date.split('-').map(Number)
+  return `${dayNameOf(entry.date)} ${d} ${SHORT_MONTHS[m - 1]}`
 }
 
 /** "N sessions" — workouts. A day of cardio with no lifting is listed in history but is not one (decided 9 Oct 2026, unprompted: the number keeps the meaning it has always had). */
