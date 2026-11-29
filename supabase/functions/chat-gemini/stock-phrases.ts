@@ -24,6 +24,7 @@
 // wording (voice-pass's own test), no sentence is removed at all.
 // ---------------------------------------------------------------------------
 import { mustNotRewrite } from './voice-pass.ts'
+import { isHedged } from '../_shared/definite-mention.ts'
 
 /** The markers the app reads. Anything else in this shape is the model inventing one. */
 const APP_TAG_NAMES = 'QUICK_REPLIES|BREAK|ACTION|LESSON'
@@ -202,6 +203,29 @@ export function offerButtons(text: string): string {
   return `${trimmed}\n${OFFER_BUTTONS}${tail}`
 }
 
+// --- 5b2. A maybe never gets a button that does it ---------------------------
+
+/**
+ * HIS 15 SEP RULING, "offer it only when he sounds DEFINITE", met on his device test (29 Nov 2026, W3): "I might do
+ * cardio Saturday" got no card (the app refuses one off a maybe), but the reply ended "Want me to put a cardio session
+ * on Saturday's plan?" with a "Yes, add it" button, one tap from the card. On a MAYBE the coach may advise and leave
+ * the door open; it may not hand him a button that applies something. So, only when his message is hedged: an offer as
+ * the last sentence becomes an open line, and a button line that holds any yes-to-do-it button goes.
+ */
+const APPLY_CHIP = /^\s*"?\s*(?:yes|yeah|yep|sure|ok(?:ay)?|please|go ahead|do it|add it|put it (?:in|on)|book it|sounds good|let'?s do it)\b/i
+export const MAYBE_OPEN_LINE = "If you decide to, tell me and I'll put it in."
+
+export function noOfferOnAMaybe(text: string, userMessage: string | null | undefined): string {
+  if (!text || !userMessage || !isHedged(userMessage)) return text
+  let out = text.replace(/\[QUICK_REPLIES:\s*([^\]]*)\]/gi, (tag: string, inner: string) =>
+    inner.split('|').some((chip: string) => APPLY_CHIP.test(chip)) ? '' : tag)
+  const { body, tail } = splitTail(out)
+  const trimmed = body.trimEnd()
+  const m = /([^.!?\n]+\?)$/.exec(trimmed)
+  if (m && BARE_OFFER.test(visible(m[1]).trim())) out = `${trimmed.slice(0, m.index).trimEnd()} ${MAYBE_OPEN_LINE}`.trim() + tail
+  return out.replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trimEnd()
+}
+
 // --- 5c. A how-to in short steps gets its "Full form guide" button ---------
 
 /**
@@ -281,5 +305,5 @@ export function withoutTics(text: string, ctx: TicContext = {}): string {
   }
   const name = (ctx.name ?? '').trim()
   if (name) out = limitName(out, name, (ctx.recentCoach ?? []).slice(-3).some(t => saysName(t, name)))
-  return offerButtons(fullGuideButton(out, ctx.userMessage))
+  return noOfferOnAMaybe(offerButtons(fullGuideButton(out, ctx.userMessage)), ctx.userMessage)
 }
