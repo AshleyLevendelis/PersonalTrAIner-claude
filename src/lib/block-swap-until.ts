@@ -76,3 +76,16 @@ export function blockSwapEndsOn(mesocycle: MesocycleWeek[], weekNumber: number, 
   if (Number.isNaN(start.getTime())) return null
   return addDays(getLocalDateString(start), (next.week_number - 1) * 7)
 }
+
+/**
+ * THE LAST DAY OF THE BLOCK A WEEK IS IN (the lead's review, 28 Nov 2026, MUST 1): the date a "Whole block" change
+ * reaches to, for the rules that bind on a date (the from-28-weeks pregnancy rules). With no plan start it FAILS
+ * CLOSED to a date far ahead, so a date-bound stop applies rather than being skipped.
+ */
+export function lastDayOfBlock(mesocycle: MesocycleWeek[], weekNumber: number, planCreatedAt: string | null | undefined): string {
+  const here = mesocycle.find(w => w.week_number === weekNumber)
+  const start = planCreatedAt ? new Date(planCreatedAt) : null
+  if (!here || !start || Number.isNaN(start.getTime())) return '9999-12-31'
+  const last = Math.max(...mesocycle.filter(w => w.block_number === here.block_number).map(w => w.week_number))
+  return addDays(getLocalDateString(start), last * 7 - 1)
+}

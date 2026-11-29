@@ -74,7 +74,8 @@ import { readBootSnapshot, saveBootSnapshot, clearBootSnapshot, type BootSnapsho
 import { ensureSignedIn, claimProfile, hasClaimedOnThisPhone, markClaimedOnThisPhone, shouldAskForEmail, findOwnedProfileId, describeSignInFailure, AUTH_LINK_AT_LOAD, reloadApp } from '@/lib/auth'
 import { SetNewPasswordScreen } from '@/components/SetNewPasswordScreen'
 import { rebuildFromCurrentWeek, detectPlanInvalidation, type PlanInvalidation } from '@/lib/plan-invalidation'
-import { updateProfileField, savePlanPause, markProfileActive } from '@/lib/profile-store'
+import { updateProfileField, savePlanPause, markProfileActive, saveMealsElsewhere } from '@/lib/profile-store'
+import { makeMealsElsewhereController } from '@/lib/coach-routes/meals-elsewhere'
 import { setPlanPausedSince, PAUSE_WORDS, setPlanPauseHandler } from '@/lib/plan-pause'
 import { SignInScreen } from '@/components/SignInScreen'
 import { WelcomeScreen } from '@/components/WelcomeScreen'
@@ -3240,8 +3241,25 @@ function App() {
   }
 
   /** Macro-accuracy round, Part 2 — same optimistic-apply + revert-on-failure shape as ProfileScreen's savePatch, plus the living-targets recompute (the split is one of computeTargets' inputs). */
-  const handleMacroSplitChange = (patch: Partial<UserProfile>) => {
-    if (!profile?.id) return
+  // SAYS WHETHER IT LANDED (Builder E's coach card needs the answer; Profile ignores it): a revert is a false.
+  // MEALS COOKED ELSEWHERE, FOR THE COACH (Builder D's route): the same save Profile's grid uses (saveMealsElsewhere,
+  // saved before it is believed), read live through a ref so a confirm re-plans against the answer as it is NOW.
+  const mealsElsewhereLive = useRef(profile?.meals_elsewhere)
+  mealsElsewhereLive.current = profile?.meals_elsewhere
+  const mealsElsewhereController = useMemo(() => makeMealsElsewhereController({
+    read: () => mealsElsewhereLive.current,
+    save: async next => {
+      if (!profile?.id) return 'failed'
+      // A thrown save is a failure, said as one; 'not-yet' is only the database without the column (E's find, 29 Nov).
+      const result = await saveMealsElsewhere(profile.id, next).catch(() => 'failed' as const)
+      if (result === 'saved') handleProfilePatched({ meals_elsewhere: next })
+      return result
+    },
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [profile?.id])
+
+  const handleMacroSplitChange = (patch: Partial<UserProfile>): Promise<boolean> => {
+    if (!profile?.id) return Promise.resolve(false)
     const revertPatch = Object.fromEntries(
       Object.keys(patch).map(k => [k, profile[k as keyof UserProfile]])
     ) as Partial<UserProfile>
@@ -3250,19 +3268,22 @@ function App() {
     // Reuse the current anchor: no weight moved, so no notice.
     const targets = computeTargets(updated, { latestWeightKg: targetWeightAnchorKg })
     setMacros(targets)
-    supabase.from('fitness_profiles').update(patch).eq('id', profile.id).then(({ error }) => {
-      if (error) {
-        console.error('Macro split save failed — reverting', error)
-        setProfile(prev => (prev ? { ...prev, ...revertPatch } : prev))
-        const revertedTargets = computeTargets({ ...updated, ...revertPatch }, { latestWeightKg: targetWeightAnchorKg })
-        setMacros(revertedTargets)
-        return
-      }
+    // A FAILED SAVE AND A REJECTED ONE PUT THE SAME THING BACK (the lead's review SHOULD 11, 28 Nov 2026): a rejection had
+    // left the new split showing while nothing was saved.
+    const revert = (why: unknown) => {
+      console.error('Macro split save failed — reverting', why)
+      setProfile(prev => (prev ? { ...prev, ...revertPatch } : prev))
+      setMacros(computeTargets({ ...updated, ...revertPatch }, { latestWeightKg: targetWeightAnchorKg }))
+      return false
+    }
+    return Promise.resolve(supabase.from('fitness_profiles').update(patch).eq('id', profile.id)).then(({ error }) => {
+      if (error) return revert(error)
       // Moved below the write on 5 Sep 2026: this snapshot is the target history, and a revert that leaves
       // one behind records a target the user was shown for a second and never
       // actually had. Both handlers now snapshot only what survived.
       if (profile.id && !anchorUnknownRef.current) snapshotTargetsIfChanged(profile.id, updated, targets, targetWeightAnchorKg)
-    })
+      return true
+    }, revert)
   }
 
   /** Re-derives targets after a new weigh-in lands (Part 5's capture calls this). */
@@ -3824,6 +3845,10 @@ function App() {
               mesocycle={mesocycle}
               planCreatedAt={mesocycleCreatedAt ?? profile?.created_at}
               mealPlan={mealPlan}
+              mealsElsewhere={mealsElsewhereController}
+              freestyle={mealDays.freestyle}
+              onMacroSplitChange={handleMacroSplitChange}
+              chosenMeals={chosenMeals}
               exerciseExclusions={effectiveExclusions}
               latestWeightKg={latestWeightKg}
               targetWeightKg={targetWeightAnchorKg ?? profile?.weight_kg ?? null}

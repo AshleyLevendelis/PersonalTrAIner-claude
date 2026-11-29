@@ -233,6 +233,9 @@ const db: Db = {
   chat_messages: STALE_OFFER ? staleChat : new URLSearchParams(location.search).has('chat-yesterday') ? [
     { id: 'c1', profile_id: PROFILE_ID, role: 'user', content: 'How much protein should I eat?', status: 'complete', action_data: null, created_at: new Date(anchorNowMs() - 26 * 3600000).toISOString() },
     { id: 'c2', profile_id: PROFILE_ID, role: 'assistant', content: 'About 160g a day for you.', status: 'complete', action_data: null, created_at: new Date(anchorNowMs() - 26 * 3600000 + 5000).toISOString() },
+    // &reminder-today: a row the reminders' SERVER wrote this morning (an INPUT, as the phone notification's echo), so a
+    // driver can see what the app's own messages do on a day that already holds one (verify:watch-mention, 28 Nov 2026).
+    ...(new URLSearchParams(location.search).has('reminder-today') ? [{ id: 'c3', profile_id: PROFILE_ID, role: 'assistant', content: 'Morning Sam — water bottle and shoes ready?', status: 'complete', action_data: { source: 'reminder', moment: 'water', shortcut: null }, created_at: new Date(anchorNowMs() + 60000).toISOString() }] : []),
   ] : [],
   // ?targets-moved: an earlier target snapshot with other numbers (an INPUT: a row as the app writes it), so the start
   // says his targets moved (verify:new-plan-carryover needs a person with that line, to show the next person never gets it).

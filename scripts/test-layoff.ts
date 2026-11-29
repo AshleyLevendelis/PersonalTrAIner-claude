@@ -211,6 +211,19 @@ console.log('\n6. Where the break is measured from')
   failNext = true
   const r5 = await getLastWorkingSessionDate('p1', '2026-10-08').then(v => `resolved ${v}`, () => 'threw')
   check('a failed read throws rather than answering "never trained"', r5 === 'threw', r5)
+  // ONE LIFT (28 Nov 2026, the coach's earlier-day effort; the lead's review SHOULD 10): filtered to that lift, and offline
+  // the phone's queue answers, because "done since?" is yes for a set waiting to send.
+  rows = [row({ completed_at: '2026-10-01T10:00:00.000Z', exercise_id: 'squat' }), row({ completed_at: '2026-09-05T10:00:00.000Z', exercise_id: 'bench' })]
+  const r6 = await getLastWorkingSessionDate('p1', '2026-10-08', 'bench')
+  check('one lift: its own latest session, never another lift\'s', r6 === '2026-09-05', r6)
+  store.set('fitplan_setlog_pending_v1', JSON.stringify([
+    { kind: 'upsert', set: { userId: 'p1', exerciseId: 'bench', isWarmup: false, dropIndex: 0, date: '2026-10-06', weightKg: 60, isBodyweight: false, completedAt: '2026-10-06T10:00:00.000Z' } },
+    { kind: 'upsert', set: { userId: 'p1', exerciseId: 'squat', isWarmup: false, dropIndex: 0, date: '2026-10-07', weightKg: 60, isBodyweight: false, completedAt: '2026-10-07T10:00:00.000Z' } },
+  ]))
+  failNext = true
+  const r7 = await getLastWorkingSessionDate('p1', '2026-10-08', 'bench').then(v => v, () => 'threw')
+  store.clear()
+  check('one lift, offline: the queued set of THAT lift answers, never a throw', r7 === '2026-10-06', r7)
 }
 
 // ---------------------------------------------------------------------------
@@ -266,7 +279,7 @@ console.log('\n[one lift away while training went on] (18 Nov 2026; docs/plans/w
   check('the note says how long, and never "your break"', staleLiftNote(30, 50, 45) === 'Eased to 45kg from 50kg: you last did this one 4 weeks ago. It climbs back from here.' && !/break/.test(staleLiftNote(30, 50, 45)))
   check('held reads as held, in days under a fortnight', staleLiftNote(12, 50, 50) === 'Held at 50kg: you last did this one 12 days ago. No increase this session.')
   check('added weight keeps its plus', /Eased to \+5kg from \+10kg/.test(staleLiftNote(60, 10, 5, true)))
-  const panel = readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+  const panel = (readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8') + readFileSync('src/lib/todays-card-weights.ts', 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
   check('today\'s card asks it of each lift\'s own last date, before the plan-week raise', /const lay = liftLayoff\(layoff, \(rec as \{ lastDate\?: string \| null \}\)\.lastDate \?\? null, today\)/.test(panel) && panel.indexOf('const lay = liftLayoff(') < panel.indexOf('const card = cardLoadFor('))
   check('...and the per-lift case uses its own sentence', /lay\.perLift \? staleLiftNote\(lay\.daysAway, from, to, added\) : layoffLiftNote\(lay, from, to, added\)/.test(panel))
 }

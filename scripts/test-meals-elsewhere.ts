@@ -452,8 +452,10 @@ function main() {
     const rule = coach.slice(coach.indexOf('- A MEAL COOKED FOR THEM'), coach.indexOf('- A MEAL COOKED FOR THEM') + 2200)
     check('the coach is told: one meal a call', /ONE MEAL PER CALL/.test(rule))
     check('...never to say such a meal fits their diet or is free of anything', /NEVER say a meal cooked for them fits their diet or is free of anything/.test(rule))
-    check('...that it cannot set which days, and must not claim it recorded them', /you can't set it from here/.test(rule) && /Do not claim to have recorded it/.test(rule))
-    check('...and where that setting really is', /Profile, under Meals & shopping, as "Meals cooked for me"/.test(rule) && /Meals & shopping/.test(readFileSync('src/components/ProfileScreen.tsx', 'utf8')) && ELSEWHERE_WORDS.profileHeading === 'Meals cooked for me')
+    // RE-ANCHORED 28 Nov 2026 (item 1): the coach CAN set which days now, through propose_meals_elsewhere's card, so the
+    // rule is that it offers that card for a stated setting, and never off a maybe or a single occasion.
+    check('...that a stated setting of which days goes to its card, never off a maybe or one occasion', /call propose_meals_elsewhere/.test(rule) && /never off a maybe or one occasion/.test(rule) && !/you can't set it from here/.test(rule))
+    check('...and that setting lives on Profile under that name', /Meals & shopping/.test(readFileSync('src/components/ProfileScreen.tsx', 'utf8')) && ELSEWHERE_WORDS.profileHeading === 'Meals cooked for me')
   }
 
   console.log(`\n${ran} checks ran.`)

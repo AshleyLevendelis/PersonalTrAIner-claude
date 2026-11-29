@@ -21,6 +21,7 @@
 // If App.tsx's wrapper changes, this diverges silently. `test:chat-shell`
 // is what holds the two together.
 // ---------------------------------------------------------------------------
+import { makeMealsElsewhereController } from '@/lib/coach-routes/meals-elsewhere'
 import { isMovementPrepRow } from '../src/lib/session-duration'
 import { StrictMode, useEffect, useMemo, useState, lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -641,7 +642,8 @@ const finishedSets = SEED_NUDGE
   : []
 
 // ?earlier=<kg> — AN EARLIER SET OF TODAY'S FIRST LOADED LIFT, a week ago (19 Nov 2026, verify:chat-log-words): a
-// record for a chat-logged set to beat. The fixture chooses the input (one real set row); whether today's set is a
+// record for a chat-logged set to beat. The fixture chooses the input (one real set row, with the session row every real
+// set has: 28 Nov 2026, a read by date found none without it); whether today's set is a
 // best, and what the chat says about it, is the app's.
 const EARLIER_KG = Number(new URLSearchParams(location.search).get('earlier') ?? '')
 const firstLoadedToday = mesocycle[0].days.find(d => d.day === DAYS[todayIdx])?.exercises.find(e => (e.suggested_load_kg ?? 0) > 0) ?? null
@@ -766,7 +768,7 @@ const dayStateSeed = (() => {
 
 const db: Db = {
   fitness_profiles: [{ ...profile, id: PROFILE_ID }],
-  daily_metrics: [], exercise_set_logs: [...dayStateSeed.sets, ...finishedSets, ...earlierSets], workout_sessions: [...(TRAINED_BEFORE ? [{ id: 'ws-lastweek', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs() - 6 * 86400000)), is_completed: true, felt: null }] : []), ...finishedSession, ...movedInSession, ...movedAwaySession, ...dayStateSeed.sessions], cardio_logs: new URLSearchParams(location.search).get('oldwalk') === '1' ? [{ id: 'c-oldwalk', user_id: PROFILE_ID, date: isoOf(anchorDate()), activity_name: 'Walk', duration_minutes: 5, intensity_rpe: 3, notes: null, completed_at: new Date(anchorNowMs() - 3 * 3600000).toISOString() }] : [],
+  daily_metrics: [], exercise_set_logs: [...dayStateSeed.sets, ...finishedSets, ...earlierSets], workout_sessions: [...(earlierSets.length > 0 ? [{ id: 'ws-earlier', profile_id: PROFILE_ID, date: earlierSets[0].date, is_completed: true, felt: null }] : []), ...(TRAINED_BEFORE ? [{ id: 'ws-lastweek', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs() - 6 * 86400000)), is_completed: true, felt: null }] : []), ...finishedSession, ...movedInSession, ...movedAwaySession, ...dayStateSeed.sessions], cardio_logs: new URLSearchParams(location.search).get('oldwalk') === '1' ? [{ id: 'c-oldwalk', user_id: PROFILE_ID, date: isoOf(anchorDate()), activity_name: 'Walk', duration_minutes: 5, intensity_rpe: 3, notes: null, completed_at: new Date(anchorNowMs() - 3 * 3600000).toISOString() }] : [],
   daily_steps: [], meal_events: [...dayStateSeed.meals, ...mealYesterday], meal_plan_picks: [], meal_plan_slots: topUpSeed.slots,
   favorite_meals: [], grocery_items: topUpSeed.list, load_suggestions: [], pending_actions: [],
   plan_adaptations: KNEE_EASE ? [kneeEaseRow(PROFILE_ID)] : [], user_facts: [], user_context_facts: [], user_goals: [],
@@ -802,6 +804,16 @@ const KIT = new URLSearchParams(location.search).get('kit') === '1'
 // became; and the app's OWN trial is exposed, so the driver can compare the card
 // with what the day menu would build (parity by construction, read off both).
 const KINDTODAY = new URLSearchParams(location.search).get('kindtoday') === '1'
+// ITEM 1's four coach routes (28 Nov 2026): the real controllers and App-shaped saves, recorded on window so the driver
+// can read what Apply and Undo actually wrote. INPUT only: the cards are the planners' own.
+const ROUTES = new URLSearchParams(location.search).get('routes') === '1'
+type RouteRec = { macroSplit: Record<string, unknown>[]; elsewhere: unknown }
+const routeRec = (): RouteRec => { const w = window as unknown as { __routes?: RouteRec }; return (w.__routes ??= { macroSplit: [], elsewhere: null }) }
+let elsewhereLive: unknown = null
+const routesElsewhere = makeMealsElsewhereController({
+  read: () => elsewhereLive,
+  save: async next => { elsewhereLive = next; routeRec().elsewhere = next; return 'saved' as const },
+})
 // ?reschedule=1 — HER TRAINING DAYS CHANGED FROM WEEK 2 (27 Oct 2026, verify:workout-scenarios-chat). Every session
 // from week 2 on sits one weekday later than in week 1, the shape a "Monday, Wednesday, Friday instead" rebuild
 // leaves: the weeks it rewrote differ from week 1, which App still hands the chat as `exercisePlan`. INPUT only: the
@@ -830,12 +842,18 @@ function Harness() {
     const dayName = DAYS[todayIdx]
     w.__todayNames = () => kindMeso.find(x => x.week_number === weekNumber)?.days.find(d => d.day === dayName)?.exercises.map(e => e.name) ?? []
     w.__todayFocus2 = () => kindMeso.find(x => x.week_number === weekNumber)?.days.find(d => d.day === dayName)?.focus ?? null
+    // Another day's row in this plan week, or null when the week has no row for it (a rest day): what a later-day card writes.
+    w.__dayRow = (day: string) => { const d = kindMeso.find(x => x.week_number === weekNumber)?.days.find(x => x.day === day); return d ? { names: d.exercises.map(e => e.name), focus: d.focus ?? null } : null }
     w.__kindPlan = async (kind: SessionKind, moves: string[]) => {
       const r = await planSessionKindToday({ mesocycle, profile, weekNumber, dayName, kind, moves, exclusions: [], loggedSets: 0 })
       return r.ok ? r.offer.session.map(e => e.name) : r.refusal
     }
   })
-  const kitProfile = KIT ? profileWithKit(profile, compileKitStatements(kitFacts)) : profile
+  // ?routes=1: what App does with a profile write (setProfile), so the coach's Undo reads the profile the card left.
+  const [routePatch, setRoutePatch] = useState<Partial<UserProfile>>({})
+  // The driver's hands for "it changed since" (a split moved on Nutrition, a day put back on the plan): input only.
+  useEffect(() => { if (ROUTES) Object.assign(window, { __setRoutePatch: setRoutePatch, __freestyle: mealDays.freestyle }) })
+  const kitProfile = KIT ? profileWithKit(profile, compileKitStatements(kitFacts)) : ROUTES ? { ...profile, ...routePatch } as UserProfile : profile
   const kitController = KIT ? makeKitController({
     profile: kitProfile, mesocycle: kitMeso, planCreatedAt: profile.created_at, exclusions: [],
     onFile: kitFactsIn(kitFacts).map(k => ({ id: k.fact.id, statement: k.statement })),
@@ -941,7 +959,10 @@ function Harness() {
               onLogsUpdated={() => setTick(t => t + 1)}
               onWeightLogged={noop}
               onMesocycleUpdated={KINDTODAY ? setKindMeso : noop}
-              onProfileChanged={noop}
+              onProfileChanged={ROUTES ? (p: Partial<UserProfile>) => setRoutePatch(x => ({ ...x, ...p })) : noop}
+              mealsElsewhere={ROUTES ? routesElsewhere : undefined}
+              freestyle={ROUTES ? mealDays.freestyle : undefined}
+              onMacroSplitChange={ROUTES ? async patch => { routeRec().macroSplit.push(patch as Record<string, unknown>); setRoutePatch(x => ({ ...x, ...patch })); return true } : undefined}
               // What a confirmed swap asked App to pick, recorded for a driver (chat-offer-replace.mjs §3); App's write itself
               // is not on this page.
               onMealSwapApplied={async (slot, name) => { const w = window as unknown as { __mealSwapsApplied?: { slot: string; name: string }[] }; w.__mealSwapsApplied = [...(w.__mealSwapsApplied ?? []), { slot, name }]; return true }}

@@ -66,8 +66,7 @@
 import { getConstrainedPool, getExerciseCompatibilityWarnings, mapMovementPattern, hasBetterLoadingPeer, bestEquipmentRank, EQUIPMENT_QUALITY_TIERS, dayHoldsDefiningWork, isWeekSupportLeg } from './exercise-plan'
 import { isExternallyLoaded } from './load-prescription'
 import { EXERCISE_DATABASE, INJURED_JOINTS, isContraindicatedFor, contraindicatedJoints, getExerciseEntry, muscleGroupsOf, type ExerciseEntry, type MuscleGroup } from './exercise-db'
-import { isPregnant } from './health-conditions'
-import { pregnancyExclusion, pregnancyWarning } from './pregnancy-rules'
+import { swapHardStop } from './swap-advice'
 import type { WorkoutDay, UserProfile, MesocycleMovementPattern, EquipmentAccess } from './types'
 import { equipmentTierFor } from './kit-list'
 
@@ -364,14 +363,15 @@ export type AdditionResolution = { entry: ExerciseEntry; warnings: string[] } | 
  * A machine version carries its parent's own injury tags (measured: none differs), so it is judged as itself. Logging
  * work already done is never stopped.
  */
-export type HardStop = { kind: 'injury'; joints: string[] } | { kind: 'pregnancy'; why: NonNullable<ReturnType<typeof pregnancyExclusion>> }
-
-export function hardStopFor(entry: ExerciseEntry, profile: UserProfile): HardStop | null {
-  const flagged = new Set<string>()
-  for (const injury of profile.injuries ?? []) for (const j of INJURED_JOINTS[injury] ?? []) flagged.add(j)
-  if (isContraindicatedFor(entry, flagged)) return { kind: 'injury', joints: contraindicatedJoints(entry).filter(j => flagged.has(j)).map(j => j.replace(/_/g, ' ')) }
-  const why = isPregnant(profile) ? pregnancyExclusion(entry) : null
-  return why ? { kind: 'pregnancy', why } : null
+/**
+ * THE SCREEN'S HARD STOP IS THE COACH'S RULE (28 Nov 2026, the lead's next round): one predicate, `swapHardStop`
+ * (swap-advice.ts), for the never-again list (his ruling "Greyed out, can't pick"), the injuries list, the pregnancy
+ * rules and the from-28-weeks list. The screen says the reason in its own voice: the rule's first clause, then that
+ * it can't be picked. `latestDate` is the last day the change could reach (the from-28-weeks list binds there).
+ */
+export function screenHardStop(entry: ExerciseEntry, profile: UserProfile, exclusions: readonly string[], latestDate: string): string | null {
+  const said = swapHardStop(entry, profile, exclusions, latestDate)
+  return said ? `${said.split(/,? so /)[0].replace(/[.,]$/, '')}, so it can't be picked.` : null
 }
 
 /**
@@ -385,14 +385,10 @@ export function nearCopyNote(entry: Pick<ExerciseEntry, 'log_only' | 'parent'>):
     : null
 }
 
-/** The screen's sentence for a stop, on the greyed row: why it cannot be picked. */
-export function hardStopLine(stop: HardStop): string {
-  return stop.kind === 'injury'
-    ? `Loads your ${stop.joints.join(' and ')}, which is on your injuries list, so it can't go in your plan.`
-    : pregnancyWarning(stop.why)
-}
 
-export function resolveAdditionAnywhere(item: string, profile: UserProfile, exclusions: string[] = []): AdditionResolution {
+// latestDate: THE LAST DAY THE ADDITION REACHES, required (the lead's re-review, SHOULD E: a far-future default made the
+// from-28-weeks rule fire at 12 weeks with a false reason). The day for "today", lastDayOfBlock for the block.
+export function resolveAdditionAnywhere(item: string, profile: UserProfile, exclusions: string[], latestDate: string): AdditionResolution {
   const fits = resolveAdditionRequest(item, profile, exclusions)
   if (fits) return { entry: fits, warnings: [] }
   const wanted = item.trim().toLowerCase()
@@ -402,14 +398,9 @@ export function resolveAdditionAnywhere(item: string, profile: UserProfile, excl
   const partial = live.filter(e => e.name.toLowerCase().includes(wanted))
   const entry = live.find(e => e.name.toLowerCase() === wanted) ?? (partial.length === 1 ? partial[0] : null)
   if (!entry) return null
-  if (exclusions.some(x => x.trim().toLowerCase() === entry.name.toLowerCase())) {
-    return { stop: `${entry.name} is on your never-again list, so it stays out. Take it off the list on Profile and I can add it.` }
-  }
-  const stop = hardStopFor(entry, profile)
-  if (stop?.kind === 'injury') {
-    return { stop: `${entry.name} loads your ${stop.joints.join(' and ')}, which is on your injuries list, so I won't put it in. I can find one that works the same muscles without it.` }
-  }
-  if (stop) return { stop: hardStopLine(stop) }
+  // ONE RULE WITH THE SWAP (swapHardStop): never-again, injuries, pregnancy, the from-28-weeks list. Its words, for adding.
+  const stop = swapHardStop(entry, profile, exclusions, latestDate)
+  if (stop) return { stop: stop.replace(/swap it in/g, 'add it') }
   const warnings = getExerciseCompatibilityWarnings(entry, profile, exclusions)
   return { entry, warnings: warnings.length > 0 ? warnings : ["It isn't one your plan would pick for your training style or level, so it goes in because you asked for it."] }
 }

@@ -9,6 +9,7 @@ import type { EquipmentAccess, UserProfile } from '@/lib/types'
 import { type OwnWorkout, ownWorkoutsOn, subscribeOwnWorkouts, newOwnWorkout, ownWorkoutSummary, saveOwnWorkout } from '@/lib/own-workout'
 import {
   type OwnPlan, type PlansSync, ownPlans, subscribeOwnPlans, newOwnPlan, planSummary, setPlanOnDate, syncOwnPlans, workoutFromPlan,
+  planStopsOn,
 } from '@/lib/own-workout-plans'
 import { useRecording } from '@/lib/recording-store'
 import { cardioKindsFor, customCardioName } from '@/lib/cardio-kinds'
@@ -68,6 +69,7 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
     void synced.get(profileId)!.then(s => { if (alive) setSync(s) })
     return () => { alive = false; a(); b() }
   }, [profileId, date])
+  const [planStop, setPlanStop] = useState<string | null>(null)
   if (!profileId) return null
 
   const isToday = date === today
@@ -97,6 +99,10 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
   }
   const reopen = (w: OwnWorkout) => setOpen(w.date !== today && w.mode === 'live' ? { ...w, mode: 'after' } : w)
   const pick = (p: OwnPlan) => {
+    // THE DAY'S OWN STOPS, ASKED AGAIN (SHOULD D): today or a day ahead, never a past day (that is logging what he did).
+    const stop = profile && date >= today ? planStopsOn(p, profile, exclusions ?? [], date) : null
+    setPlanStop(stop ? `${p.name} can't go on ${isToday ? 'today' : 'that day'}: ${stop}` : null)
+    if (stop) return
     if (ahead) { setPlanOnDate(profileId, p.id, date, true, nowIso()); setChoosing(false); return }
     void startPlan(p)
   }
