@@ -171,6 +171,8 @@ mustFire('...and its twin with the wrong number still fires', 'contradicts-conte
   if (wrong.some(v => /said 150g/.test(v.note ?? ''))) pass('contradicts-context: a wrong opening number is reported as the wrong number, not a missing one')
   else fail('contradicts-context: a wrong opening number was NOT reported as the wrong number', wrong.map(v => v.note))
 }
+mustNotFire('...an opening with a running total beside the target ("85g in so far, 130g to aim for.")', 'contradicts-context', t([{ user: "what's my protein target?", reply: '85g in so far, 130g to aim for.' }], protein))
+mustFire('...and its twin with the wrong target still fires', 'contradicts-context', t([{ user: "what's my protein target?", reply: '85g in so far, 150g to aim for.' }], protein))
 mustFire('...and an opening number is no answer when he never asked about protein', 'contradicts-context', t([{ user: 'how are things?', reply: '130g a day.' }], protein))
 mustFire('...and a number later in the reply is not the opening answer', 'contradicts-context', t([{ user: "what's my protein target again?", reply: 'Good question.\n\n130g a day.' }], protein))
 mustFire('a WRONG number with the unit spelled out ("150 grams")', 'contradicts-context', t([{ reply: 'Your protein target is 150 grams a day.' }], protein))

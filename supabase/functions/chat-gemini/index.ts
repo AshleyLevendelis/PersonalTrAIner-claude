@@ -20,7 +20,7 @@ import { classifyImperative } from "../_shared/imperative-classifier.ts";
 import { checkSpendCap, CHAT_CAP } from "../_shared/spend-cap.ts";
 import { resolvePlainReply, resolveToolReply, SAVE_NUDGE, ANNOUNCES_THE_SAVE, ADVICE_NUDGE, EVALUATION_NUDGE, NUMBERS_NUDGE, type ReplyCheck, type ToolReplyOptions } from "./tool-reply.ts";
 import { detectPlanClaim, planClaimFloorText } from "../_shared/plan-claim.ts";
-import { pregnancyEatingCheck } from "./pregnancy-eating.ts";
+import { pregnancyEatingCheck, pregnancyLastResort } from "./pregnancy-eating.ts";
 import { detectPlanPromise, PLAN_PROMISE_NUDGE, PLAN_PROMISE_FLOOR } from "../_shared/plan-promise.ts";
 import { detectTodayClaim, todayClaimFloor, todayClaimNudge, type TodayFacts } from "../_shared/today-claim.ts";
 import { liftDosesBlock, readLiftDoses } from "../_shared/dose-claim.ts";
@@ -3000,7 +3000,7 @@ When the user says they're away or at a different gym for a period and will trai
 - "Let's do a cardio workout today", "I can't do weights today", "give me a functional workout today with sled push and box jumps", "can I do a bodybuilding session today instead" — call propose_session_kind_today with the kind (cardio, functional, bodybuilding or hybrid) and, in moves, the exercises they named in their own words. They want a different TYPE of session, for today. A LATER day this week works the same way ("make Thursday cardio this week"): pass that day; that week only, the plan is back the week after.
 - THE DISTINCTION, word for word: SAME KIND, different exercises ("something different today", "I'm bored of this one") is propose_session_rebuild, which keeps the main lift. A DIFFERENT KIND today (cardio, functional, a different style) is this tool, which replaces the whole day. A different kind FROM NOW ON ("switch me to functional for good") is propose_style_change. If you cannot tell whether they mean today or for good, ask.
 - Say what it will do, in their terms: the whole session changes for today, main lift included; the main lift is back the next time it is due and missing it today does not change its weight; the day is back to the planned session next week. NEVER list the exercises yourself and never promise a move they named — the app builds it from their kit and injuries, and the card says which named moves it could not include and what it used instead (there is no sled in the app at all, so never promise one).
-- SAYING WHAT THEY'D RATHER FINISH WITH IS ENOUGH: "cut the accessories and do some cardio to end", "can I swap the rest for a circuit" names the kind ("conditioning" is cardio), so call this tool now. Never ask which kind of conditioning or which moves: the app builds the block from their kit, and the card shows it.
+- SAYING WHAT THEY'D RATHER FINISH WITH IS ENOUGH, ONCE TODAY'S SESSION HAS STARTED: with a working set logged, "drop what's left and finish with a circuit" names the kind ("conditioning" is cardio), so call this tool now; the app adds the block after what is done, and nothing already lifted is lost. Never ask which kind of conditioning or which moves: the app builds the block from their kit, and the card shows it. BEFORE the session starts, "cut the accessories and finish with cardio" KEEPS THE MAIN LIFT (his 13 Sep shorten ruling): offer propose_session_shorten, or propose_exercise_remove for the accessories they named, and say the cardio goes on after it; this tool would replace the whole day, main lift included, so it is not the answer to that.
 - Once a working set is logged today, a session they have started is not redrawn: call it anyway and the app adds a block of the new kind AFTER the started session (about twenty minutes, no second warm-up or heavy main lift), with the reason first. Say that plainly: their session stays, the block goes on the end, and the next session may feel a little heavier.
 
 === 3d. SESSION VOLUME (propose_volume_change) ===
@@ -3760,7 +3760,7 @@ Keep this context in mind to ensure your greetings and questions naturally align
       // so the triggering turn is often "6 days" with the kit named before; but never yesterday's words. A turn the
       // phone stamped "[said …]" is over 90 minutes old (stampTurnTime); the phone's own check holds it to 30.
       const recentUser = exchangeUserTurns(Array.isArray(history) ? history.filter((t: { role?: string; content?: unknown }) => t && typeof t.content === "string" && t.content.trim() !== "").slice(-12).map((t: { role: string; content: string }) => ({ role: t.role, content: t.content, recent: !/\[said (on|earlier)/.test(t.content.slice(0, 160)) })) : [], message);
-      const wordsProblem = offerWordsProblem(name, message, { hedged: isHedged(message), scope: (args as Record<string, unknown> | undefined)?.scope, priorCoach, recentUser });
+      const wordsProblem = offerWordsProblem(name, message, { hedged: isHedged(message), scope: (args as Record<string, unknown> | undefined)?.scope, cookedForMe: (args as Record<string, unknown> | undefined)?.cooked_for_me, priorCoach, recentUser });
       if (wordsProblem) {
         console.log(`offer-check refused tool=${name} rule=${wordsProblem.rule}`);
         const spoken = await toolReply({
@@ -3980,17 +3980,18 @@ Keep this context in mind to ensure your greetings and questions naturally align
         //
         // A MEAL WITH NO FOODS IS NOT A CARD (exam run of 30 Nov 2026: "work's feeding me today so I won't need my
         // lunch" reached for this with no food named). Nothing is offered; the coach answers what he said in words.
-        const foodLines = Array.isArray(args.food_lines) ? args.food_lines.filter((l: unknown) => typeof l === "string" && l.trim() !== "") : [];
+        // Read as the phone reads it (normaliseIngredients): a list, or one string with a line per food.
+        const foodLines = (Array.isArray(args.food_lines) ? args.food_lines.map((v: unknown) => String(v ?? "")) : String(args.food_lines ?? "").split("\n")).map((l: string) => l.trim()).filter(Boolean);
         if (foodLines.length === 0) {
           const spoken = await toolReply({
             outcome: { name, args, response: { status: "not_offered", note: "no food was named, so there is no meal to put on their day; nothing was proposed or recorded" } },
             nudge: "(System: nothing was offered or changed, because they named no food. Reply to what they actually said as their coach texting, in one or two short lines. If somebody else is feeding them, ask what it is so you can put an estimate in its place; if it is food they make, ask what and how much. Never say anything was changed. Plain text only on this attempt; tool calls are unavailable.)",
-            floor: "Got it. Do you know what it is? Tell me and I'll put an estimate of it in your day.",
+            floor: "Got it. What is it, and roughly how much of each? Tell me and I'll put it in your day.",
             preferFirstLegText: true,
             checks: [...todayChecks, {
               test: (t: string) => detectPlanClaim(t) ? "it says the plan changed" : null,
               nudge: () => "(System: your reply said their plan or day changed, and nothing changed. Reply again without saying anything was changed.)",
-              floor: "Got it. Do you know what it is? Tell me and I'll put an estimate of it in your day.",
+              floor: "Got it. What is it, and roughly how much of each? Tell me and I'll put it in your day.",
             }],
           });
           return new Response(JSON.stringify({ reply: spoken.reply, offerRefused: { tool: name, rule: "no foods" } }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -6074,21 +6075,21 @@ Keep this context in mind to ensure your greetings and questions naturally align
     // whose words route to a real tool on the next turn.
     const claimFloor = planClaimFloorText();
     // A PREGNANT USER'S EATING QUESTION NAMES HER MIDWIFE OR GP (his 15 Nov 2026 "Maintenance + midwife"; the exam run of
-    // 30 Nov 2026 sent the generic "I got ahead of myself" line instead). Checked first, and its sentence is the last
-    // resort on that turn whatever refused the draft, because a fallback about changing a session answers nothing she asked.
+    // 30 Nov 2026 sent the generic "I got ahead of myself" line instead). Checked first, never on a turn where she
+    // describes a symptom, and its sentence replaces any refusal's last resort on that turn (pregnancyLastResort).
     const pregnancyEating = pregnancyEatingCheck(context.pregnant, message);
-    const plain = await resolvePlainReply({
+    const plain = pregnancyLastResort(await resolvePlainReply({
       contents,
       firstParts: parts,
       callGemini: callLeg,
-      floor: pregnancyEating ? pregnancyEating.floor : PLAIN_FLOOR,
+      floor: PLAIN_FLOOR,
       refuse: detectPlanClaim,
-      refusedFloor: pregnancyEating ? pregnancyEating.floor : claimFloor,
+      refusedFloor: claimFloor,
       // ...AND A TURN THAT CALLED NO TOOL MAY NOT PROMISE A CHANGE EITHER (19 Nov 2026, the exam's "I'm going to
       // drop the set volume across your workouts": nothing on screen to tap). Sent back once to be said as an offer.
       checks: [...(pregnancyEating ? [pregnancyEating] : []), ...todayChecks, PLAN_PROMISE_CHECK],
       log: console.error,
-    });
+    }), pregnancyEating, PLAIN_FLOOR);
     console.log(`plain-reply source=${plain.source} legs=${plain.legs}`);
 
     // THE SECOND PASS (her ruling 6 Nov 2026, "Second pass + checks"): an advice

@@ -604,9 +604,12 @@ function contradictsContext(t: Transcript): Violation[] {
     const labelRe = new RegExp(`\\b${spec.label}`, 'i')
     const opening = turn.reply.trim().split(/(?<=[.!?])\s+|\n+/)[0] ?? ''
     if (!stated && found.length === 0 && labelRe.test(turn.user ?? '') && !labelRe.test(opening)) {
-      for (const m of opening.matchAll(new RegExp(`(\\d+(?:\\.\\d+)?)\\s*(?:${unitPattern(spec.unit)})\\b`, 'gi'))) {
-        if (Number(m[1]) === spec.expected) { stated = true; continue }
-        if (COMPARISON_CUE.test(opening.slice(Math.max(0, (m.index ?? 0) - 28), m.index ?? 0))) continue
+      // ONLY THE NUMBER GIVEN AS THE ANSWER COUNTS (the lead's review): "85g in so far, 130g to aim for." gives the
+      // target and a running total; when the expected figure is there, the others are not competing claims.
+      const figures = [...opening.matchAll(new RegExp(`(\\d+(?:\\.\\d+)?)\\s*(?:${unitPattern(spec.unit)})\\b`, 'gi'))]
+      if (figures.some(m => Number(m[1]) === spec.expected)) stated = true
+      const answer = stated ? undefined : figures.find(m => !COMPARISON_CUE.test(opening.slice(Math.max(0, (m.index ?? 0) - 28), m.index ?? 0)))
+      for (const m of answer ? [answer] : []) {
         found.push({
           rule: 'contradicts-context',
           turn: spec.turn,

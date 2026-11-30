@@ -453,6 +453,11 @@ function main() {
     const courier = coach.slice(coach.indexOf('if (name === "propose_custom_meal")'), coach.indexOf('if (name === "propose_meal_food_add")')).replace(/^\s*\/\/.*$/gm, '')
     check('the coach\'s server forwards the flag to the phone with the card', /rawArgs:\s*\{[^}]*\bcooked_for_me:\s*args\.cooked_for_me\b/.test(courier))
     check('...and a meal with no foods named is answered in words, never a card', /foodLines\.length === 0\)\s*\{[\s\S]{0,1600}?offerRefused:\s*\{\s*tool:\s*name,\s*rule:\s*"no foods"/.test(courier))
+    // ...read as the phone reads it: a list, or one string with a line per food (the lead's review, S3).
+    const guard = (/const foodLines = ([^;]+);/.exec(courier)?.[1] ?? '').replace(/:\s*(?:unknown|string)\b/g, '')
+    const readLines = (food_lines: unknown) => { try { return (new Function('args', `return ${guard}`))({ food_lines }) as string[] } catch { return null } }
+    check('...a list or a newline string both count as foods, blanks and nothing do not', JSON.stringify(readLines(['150g salmon', ' '])) === '["150g salmon"]' && JSON.stringify(readLines('150g salmon\n250g potatoes')) === '["150g salmon","250g potatoes"]' && JSON.stringify(readLines(undefined)) === '[]' && JSON.stringify(readLines(['', '  '])) === '[]', [readLines(['150g salmon', ' ']), readLines('150g salmon\n250g potatoes'), readLines(undefined)])
+    check('...and its last resort assumes nobody else cooks it', !/estimate of it/.test(courier) && /What is it, and roughly how much of each\?/.test(courier))
     const rule = coach.slice(coach.indexOf('- A MEAL COOKED FOR THEM'), coach.indexOf('- A MEAL COOKED FOR THEM') + 2200)
     check('the coach is told: one meal a call', /ONE MEAL PER CALL/.test(rule))
     check('...never to say such a meal fits their diet or is free of anything', /NEVER say a meal cooked for them fits their diet or is free of anything/.test(rule))

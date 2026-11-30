@@ -33,6 +33,9 @@ const THEIR_THING = new RegExp(
   'i',
 )
 
+/** THEIR_THING within three words of the verb. */
+const OBJECT_NEXT = new RegExp('^\\s*(?:[\\w\'-]+\\s+){0,3}?' + THEIR_THING.source.replace(/^\\b/, ''), 'i')
+
 /** A named lift or meal changed for another: "swap your squat for a leg press". The name is his, so no list can hold it. */
 const ONE_FOR_ANOTHER = /\b(?:swap|switch|replace)\s+(?:your|the|today's|tomorrow's)\s+[\w' -]{2,40}?\s+(?:for|with|to)\b/i
 
@@ -63,7 +66,14 @@ export function detectPlanPromise(text: string): string | null {
   for (const s of sentences(text ?? '')) {
     if (s.endsWith('?')) continue
     if (OFFERED.test(s)) continue
-    if (WILL_DO.test(s) && (THEIR_THING.test(s) || ONE_FOR_ANOTHER.test(s))) return s
+    const will = WILL_DO.exec(s)
+    if (!will) continue
+    // THE OBJECT IS NEXT TO THE VERB, and a sentence that goes on to give the content is advice, not a promise (the
+    // lead's review of e1874c2a: "Let me map out your protein for the day: 40g..." and "We'll work around the knee:
+    // keep the leg press light" were refused). "your sessions" in a later clause is not what the verb acts on.
+    const after = s.slice((will.index ?? 0) + will[0].length)
+    if (/[:—–]\s*\S/.test(after)) continue
+    if (OBJECT_NEXT.test(after) || ONE_FOR_ANOTHER.test(s)) return s
   }
   return null
 }

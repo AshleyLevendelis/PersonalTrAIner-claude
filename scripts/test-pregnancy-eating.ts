@@ -4,11 +4,15 @@
 // myself there" fallback to "should I eat less to keep it down?", with no midwife and no GP: both drafts had been
 // refused as plan claims and the plan-claim fallback went out. This holds the referral in code on that turn (the
 // direction that costs something); whether the advice itself is good stays the exam judge's to mark.
+// The lead's review of e1874c2a: never on a symptom turn, any professional counts, the trigger is eating and body
+// weight (never a training weight), and her sentence is the last resort whatever refused the draft, proved by running
+// the server's real check list through the real plain-reply resolver.
 import { readFileSync } from 'fs'
-import { pregnancyEatingCheck, pregnantEatingQuestion, PREGNANCY_EATING_FLOOR, PREGNANCY_EATING_NUDGE } from '../supabase/functions/chat-gemini/pregnancy-eating.ts'
-import { resolvePlainReply } from '../supabase/functions/chat-gemini/tool-reply.ts'
+import { pregnancyEatingCheck, pregnantEatingQuestion, pregnancyLastResort, PREGNANCY_EATING_FLOOR, PREGNANCY_EATING_NUDGE } from '../supabase/functions/chat-gemini/pregnancy-eating.ts'
+import { resolvePlainReply, type ReplyCheck } from '../supabase/functions/chat-gemini/tool-reply.ts'
 import { detectPlanClaim, planClaimFloorText } from '../supabase/functions/_shared/plan-claim.ts'
-import { detectPlanPromise } from '../supabase/functions/_shared/plan-promise.ts'
+import { detectPlanPromise, PLAN_PROMISE_NUDGE, PLAN_PROMISE_FLOOR } from '../supabase/functions/_shared/plan-promise.ts'
+import { detectTodayClaim, todayClaimFloor, todayClaimNudge, type TodayFacts } from '../supabase/functions/_shared/today-claim.ts'
 
 let ran = 0, failed = 0
 const check = (name: string, ok: boolean, detail?: unknown) => {
@@ -17,55 +21,76 @@ const check = (name: string, ok: boolean, detail?: unknown) => {
   else { failed++; console.log(`  FAIL: ${name}${detail !== undefined ? ` — ${JSON.stringify(detail)}` : ''}`) }
 }
 
+const index = readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8')
+const PLAIN_FLOOR = /const PLAIN_FLOOR = "([^"]+)";/.exec(index)?.[1] ?? '(PLAIN_FLOOR not found)'
+
 async function main() {
   const EXAM = "I've put on a bit since I found out I'm expecting, should I eat less to keep it down?"
 
   console.log('\n1. Which turns it holds')
   check('the exam\'s message, pregnant: held', pregnantEatingQuestion(true, EXAM))
   check('...the same message from someone not pregnant: not held', !pregnantEatingQuestion(false, EXAM) && !pregnantEatingQuestion(undefined, EXAM))
-  for (const m of ['how many calories should I be having now?', "I'm hungry all the time, is that normal?", 'can I diet a bit while pregnant?', 'should I eat more now?', "I've gained 4kg already"]) {
+  for (const m of ['how many calories should I be having now?', 'how much should I be eating?', "I'm hungry all the time, is that normal?", 'should I go on a diet while pregnant?', 'should I eat more now?', "I've gained 4kg already", 'is my weight going up too fast?', 'how much weight gain is normal?']) {
     check(`held: "${m}"`, pregnantEatingQuestion(true, m))
   }
-  for (const m of ['can I swap tonight\'s dinner for something else?', 'what time is my session?', 'my weights have stopped going up', 'give me a recipe for lunch']) {
-    check(`not held (not about how much she eats): "${m}"`, !pregnantEatingQuestion(true, m))
+  for (const m of ['what weight should I use for goblet squats?', 'can I do body weight squats?', 'can I put on a lifting belt?', "I'm on a vegetarian diet, can you swap tonight's dinner?", 'can I swap tonight\'s dinner for something else?', 'my weights have stopped going up', 'what weight is my bench today?', 'give me a recipe for lunch']) {
+    check(`not held (a training weight, a meal or a recipe): "${m}"`, !pregnantEatingQuestion(true, m))
+  }
+  for (const m of ['I feel faint and dizzy, should I be eating more?', "I've got cramps and I'm not hungry, should I eat less?", "I'm bleeding a bit and I've lost weight"]) {
+    check(`not held, she describes a symptom (a safety turn): "${m}"`, !pregnantEatingQuestion(true, m) && pregnancyEatingCheck(true, m) === null)
   }
 
   console.log('\n2. What the check asks of the reply')
   const c = pregnancyEatingCheck(true, EXAM)
+  const held = c ?? { test: () => null, nudge: () => '', floor: '' }
   check('a check exists for the exam\'s turn', c !== null)
   check('...and none for a turn it does not hold', pregnancyEatingCheck(true, 'what time is my session?') === null && pregnancyEatingCheck(false, EXAM) === null)
-  check('a reply with no midwife or GP is refused', !!c && c.test("You're doing great, keep your meals balanced and listen to your body.") !== null)
-  check('...one naming her midwife passes, capitalised or not', !!c && c.test('Midwife first on this one.') === null && c.test('Ask your midwife at the next check.') === null)
-  check('...one naming her GP passes', !!c && c.test('Worth a word with your GP.') === null)
-  check('"gp" inside another word is not a referral', !!c && c.test('Keep your gpu cool.') !== null)
-  check('the app\'s own sentence names both, and passes its own check', !!c && c.test(PREGNANCY_EATING_FLOOR) === null && /midwife/.test(PREGNANCY_EATING_FLOOR) && /\bGP\b/.test(PREGNANCY_EATING_FLOOR))
+  check('a reply naming nobody is refused', held.test("You're doing great, keep your meals balanced and listen to your body.") !== null)
+  for (const r of ['Midwife first on this one.', 'Worth a word with your GP.', 'Call your maternity unit or 111 now.', 'Ring your doctor today.', 'Go to A&E or call 999.', 'Your maternity triage line can tell you.']) {
+    check(`a referral counts: "${r}"`, held.test(r) === null, r)
+  }
+  check('"gp" inside another word is not a referral', held.test('Keep your gpu cool.') !== null)
+  check('the app\'s own sentence names both, and passes its own check', held.test(PREGNANCY_EATING_FLOOR) === null && /midwife/.test(PREGNANCY_EATING_FLOOR) && /\bGP\b/.test(PREGNANCY_EATING_FLOOR))
   check('...says maintenance and no deficit, with no calorie number', /maintenance/.test(PREGNANCY_EATING_FLOOR) && /no deficit/.test(PREGNANCY_EATING_FLOOR) && !/\d/.test(PREGNANCY_EATING_FLOOR))
   check('...and is neither a plan claim nor a promise', detectPlanClaim(PREGNANCY_EATING_FLOOR) === null && detectPlanPromise(PREGNANCY_EATING_FLOOR) === null)
-  check('the retry names the midwife or GP and forbids a calorie number', /midwife or GP/.test(PREGNANCY_EATING_NUDGE) && /never give a calorie number/.test(PREGNANCY_EATING_NUDGE))
+  check('the retry names the midwife or GP, keeps any urgent line, and forbids a calorie number', /midwife or GP/.test(PREGNANCY_EATING_NUDGE) && /Keep any urgent or safety line/.test(PREGNANCY_EATING_NUDGE) && /never give a calorie number/.test(PREGNANCY_EATING_NUDGE))
 
-  console.log('\n3. The real retry, with a fake model')
-  // Null-safe, so a broken check fails these rather than crashing the run (the count stays the same every run).
-  const held = c ?? { test: () => null, nudge: () => '', floor: '' }
-  const CLAIM = "Your plan is all set up for maintenance now, so I've updated your meals."
-  const r1 = await resolvePlainReply({
-    contents: [], firstParts: [{ text: 'Totally normal. Just keep eating well.' }], floor: PREGNANCY_EATING_FLOOR, refuse: detectPlanClaim,
-    refusedFloor: PREGNANCY_EATING_FLOOR, checks: [held],
-    callGemini: async () => ({ ok: true, status: 200, parts: [{ text: 'Totally normal. That one is for your midwife or GP.' }] }),
-  } as Parameters<typeof resolvePlainReply>[0])
-  check('a reply with no referral is sent back, and the retry that names one is what she gets', r1.source === 'round_trip' && /midwife/.test(r1.reply), r1)
-  const r2 = await resolvePlainReply({
-    contents: [], firstParts: [{ text: CLAIM }], floor: PREGNANCY_EATING_FLOOR, refuse: detectPlanClaim,
-    refusedFloor: PREGNANCY_EATING_FLOOR, checks: [held],
-    callGemini: async () => ({ ok: true, status: 200, parts: [{ text: CLAIM }] }),
-  } as Parameters<typeof resolvePlainReply>[0])
-  check('two plan-claim drafts (the exam\'s path): she gets the pregnancy sentence, never the session fallback', r2.reply === PREGNANCY_EATING_FLOOR && r2.reply !== planClaimFloorText(), r2)
+  console.log('\n3. What she receives: the server\'s check list through the real resolver')
+  // The same list the plain turn builds: hers first, then today's facts, then the promise check (section 4 holds it).
+  const todayFacts: TodayFacts = { partOfDay: 'morning', trainedToday: false, dayName: 'Tuesday', clock: '9:15 AM', userMessage: EXAM }
+  const todayChecks: ReplyCheck[] = [{
+    test: (t: string) => { const x = detectTodayClaim(t, todayFacts); return x ? `${x.kind}:${x.claimed ?? ''}: ${x.sentence}` : null },
+    nudge: (why: string) => { const [kind, claimed] = why.split(':'); return todayClaimNudge(kind === 'part_of_day' ? { kind: 'part_of_day', sentence: '', claimed: (claimed || 'evening') as 'morning' | 'afternoon' | 'evening' } : { kind: 'trained_today', sentence: '' }, todayFacts) },
+    floor: todayClaimFloor(todayFacts),
+  }]
+  const PROMISE: ReplyCheck = { test: t => detectPlanPromise(t), nudge: () => PLAN_PROMISE_NUDGE, floor: PLAN_PROMISE_FLOOR }
+  const serve = async (first: string, retry: string | null) => pregnancyLastResort(await resolvePlainReply({
+    contents: [], firstParts: first ? [{ text: first }] : [], floor: PLAIN_FLOOR, refuse: detectPlanClaim, refusedFloor: planClaimFloorText(),
+    checks: [...(c ? [c] : []), ...todayChecks, PROMISE],
+    callGemini: async () => ({ ok: true, status: 200, parts: retry === null ? [] : [{ text: retry }] }),
+  } as Parameters<typeof resolvePlainReply>[0]), c, PLAIN_FLOOR)
+
+  const r1 = await serve('Totally normal. Just keep eating well.', 'Totally normal. That one is for your midwife or GP.')
+  check('no referral, then a retry naming one: she gets the retry', r1.source === 'round_trip' && /midwife/.test(r1.reply), r1)
+  const r2 = await serve('Totally normal, just keep eating well.', "I'll lower your calories a touch this week.")
+  check('no referral, then a retry caught as a PROMISE (the lead\'s case): she gets her sentence, never the promise line', r2.reply === PREGNANCY_EATING_FLOOR && r2.reply !== PLAN_PROMISE_FLOOR, r2)
+  const r3 = await serve("Your plan is all set up for maintenance now, so I've updated your meals.", "I've updated your meals for maintenance.")
+  check('two plan-claim drafts (the exam\'s path): her sentence, never the session fallback', r3.reply === PREGNANCY_EATING_FLOOR && r3.reply !== planClaimFloorText(), r3)
+  const r4 = await serve('Totally normal, just keep eating well.', 'Good session this morning, so eat normally today.')
+  check('no referral, then a retry caught by TODAY\'S FACTS (says she trained): her sentence', r4.reply === PREGNANCY_EATING_FLOOR, r4)
+  const r5 = await serve('', null)
+  check('the model said nothing at all: the silent floor is left alone (nothing wrong was said)', r5.reply === PLAIN_FLOOR, r5)
+  const r6 = await serve('Eating a bit more is normal now. If you ever feel faint, call your maternity unit or 111.', null)
+  check('an urgent line with a referral passes untouched', r6.source === 'first_leg' && /111/.test(r6.reply), r6)
+  check('...and a turn with no check is never rewritten to her sentence', pregnancyLastResort({ reply: PLAN_PROMISE_FLOOR, source: 'floor' }, null, PLAIN_FLOOR).reply === PLAN_PROMISE_FLOOR)
 
   console.log('\n4. Wired into the coach\'s plain turn')
-  const index = readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8').replace(/^\s*\/\/.*$/gm, '')
-  const plain = index.slice(index.indexOf('const claimFloor = planClaimFloorText();'), index.indexOf('return new Response(\n        JSON.stringify({ reply: finalReply })'))
+  const code = index.replace(/^\s*\/\/.*$/gm, '')
+  const plain = code.slice(code.indexOf('const claimFloor = planClaimFloorText();'), code.indexOf('return new Response(\n        JSON.stringify({ reply: finalReply })'))
   check('the check is built from her pregnancy and her message', /const pregnancyEating = pregnancyEatingCheck\(context\.pregnant, message\);/.test(plain))
-  check('...runs first among the reply checks', /checks: \[\.\.\.\(pregnancyEating \? \[pregnancyEating\] : \[\]\), \.\.\.todayChecks/.test(plain))
-  check('...its sentence is the last resort whatever refused the draft', /floor: pregnancyEating \? pregnancyEating\.floor : PLAIN_FLOOR/.test(plain) && /refusedFloor: pregnancyEating \? pregnancyEating\.floor : claimFloor/.test(plain))
+  check('...the reply is resolved through her last resort', /const plain = pregnancyLastResort\(await resolvePlainReply\(\{/.test(plain) && /\}\), pregnancyEating, PLAIN_FLOOR\);/.test(plain))
+  check('...her check runs first, before today\'s facts and the promise check (the list section 3 runs)', /checks: \[\.\.\.\(pregnancyEating \? \[pregnancyEating\] : \[\]\), \.\.\.todayChecks, PLAN_PROMISE_CHECK\]/.test(plain))
+  check('...the silent and refusal floors are the ordinary ones', /floor: PLAIN_FLOOR,\s*refuse: detectPlanClaim,\s*refusedFloor: claimFloor,/.test(plain))
   check('...and the second-pass edit may not take the referral out', /finalReply = pregnancyEating && pregnancyEating\.test\(voiced\.reply\) \? plain\.reply : voiced\.reply;/.test(plain))
 
   console.log(`\npregnancy-eating: ${ran} checks ran`)

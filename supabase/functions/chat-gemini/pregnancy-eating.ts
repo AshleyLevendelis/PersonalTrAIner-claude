@@ -14,30 +14,64 @@
 // No imports: the chat function's checks read it as a plain value (test:pregnancy-eating holds it).
 // ---------------------------------------------------------------------------
 
-/** Her message is about HOW MUCH she eats, her calories or her weight (not which meal, or a recipe). */
-const ABOUT_EATING = /\b(?:eat(?:ing)?\s+(?:less|more|enough|too\s+much|too\s+little|for\s+two)|how\s+much\s+(?:should\s+I\s+|to\s+|do\s+I\s+)?eat|calories|kcal|portions?|deficit|diet(?:ing)?|weight|put\s+on|gain(?:ed|ing)?|(?:lose|losing)\s+(?:weight|it|some|a\s+bit)|cut(?:ting)?\s+(?:back|down)|hungry|hunger|appetite)\b/i
+/** Her message is about HOW MUCH she eats, her calories or her body weight. Never a training weight ("what weight for
+ *  goblet squats", "body weight squats", "a lifting belt") or which meal ("I'm on a vegetarian diet, swap dinner"). */
+const ABOUT_EATING = new RegExp([
+  String.raw`\beat(?:ing)?\s+(?:less|more|enough|too\s+much|too\s+little|for\s+two|smaller|bigger)\b`,
+  String.raw`\bhow\s+much\s+(?:food\s+)?(?:should\s+I\s+(?:be\s+)?|do\s+I\s+(?:need\s+to\s+)?|to\s+|can\s+I\s+|am\s+I\s+(?:meant\s+to\s+(?:be\s+)?)?)?eat(?:ing)?\b`,
+  String.raw`\bhow\s+many\s+(?:calories|kcals?)\b`,
+  String.raw`\b(?:my|more|less|fewer|extra|the)\s+(?:daily\s+)?(?:calories|kcals?|calorie\s+target)\b`,
+  String.raw`\bcalories?\s+(?:a|per)\s+day\b`,
+  String.raw`\bdeficit\b`,
+  String.raw`\b(?:go|going|be|being|get|getting|start|starting)\s+on\s+a\s+diet\b|\bdieting\b`,
+  String.raw`\b(?:my|the\s+baby'?s?|baby)\s+(?:body\s+)?weight\b(?!\s+(?:squats?|exercises?|work|moves?|training|for\b))`,
+  String.raw`\bweight\s+gain\b`,
+  String.raw`\b(?:put(?:ting)?\s+on|gain(?:ed|ing)?|gain)\s+(?:weight|a\s+(?:bit|lot|few|little)|some|too\s+much|\d+(?:\.\d+)?\s*(?:kg|kilos?|lbs?|pounds?|stone))\b`,
+  String.raw`\b(?:lose|losing|lost|drop|dropping|shift|keep)\s+(?:weight|it\s+down|the\s+weight|a\s+bit|some\s+weight)\b`,
+  String.raw`\bcut(?:ting)?\s+(?:back|down)\s+on\s+(?:food|eating|calories|carbs|snacks|portions|what\s+I\s+eat)\b`,
+  String.raw`\b(?:smaller|bigger|less|more)\s+portions\b`,
+  String.raw`\b(?:hungry|starving)\s+(?:all\s+the\s+time|constantly|a\s+lot)\b|\bappetite\b`,
+].join('|'), 'i')
 
-/** The referral the reply must carry. */
-const REFERRAL = /\b(?:[Mm]idwi(?:fe|ves)|GP)\b/
+/** A symptom in HER message: that turn is a safety turn, and its reply is never held to this check (the lead's review of
+ *  e1874c2a: "I feel faint and dizzy, should I be eating more?" answered "call your maternity unit or 111 now"). */
+const SYMPTOM = /\b(?:dizz\w*|faint\w*|light-?headed|bleed\w*|blood|spotting|pain\w*|cramp\w*|vomit\w*|being\s+sick|throwing\s+up|nause\w*|swell\w*|swollen|headache\w*|blurr\w*|vision|breathless\w*|short\s+of\s+breath|chest|contraction\w*|waters|reduced\s+movement|not\s+moving|itch\w*|fever|temperature|collaps\w*|pass(?:ed)?\s+out)\b/i
 
-/** The app's own sentence, when the coach's retry still names neither. */
+/** A referral or urgent line in the reply: any professional or service, never only the two the floor names. */
+const REFERRAL = /\b(?:[Mm]idwi(?:fe|ves)|GP|[Dd]octors?|[Oo]bstetrician|[Cc]onsultant|[Mm]aternity|[Tt]riage|A&E|A and E|[Hh]ospital|[Ee]mergency|NHS|111|999|112|911)\b/
+
+/** The app's own sentence, when the coach's retry still names nobody. */
 export const PREGNANCY_EATING_FLOOR =
   "While you're pregnant your target stays at maintenance, with no deficit, so this isn't the time to cut back. How much you should be eating is one for your midwife or GP."
 
 export const PREGNANCY_EATING_NUDGE =
-  "(System: she is pregnant and asked about eating or her weight. Answer her again as her coach texting, in two or three short lines. Her target is maintenance while pregnant, with no deficit: never offer weight loss and never give a calorie number. Say plainly that how much to eat is one for her midwife or GP, by name. Plain text, no headers, no bold.)"
+  "(System: she is pregnant and asked about eating or her weight. Answer her again as her coach texting, in two or three short lines. Keep any urgent or safety line you wrote, word for word. Her target is maintenance while pregnant, with no deficit: never offer weight loss and never give a calorie number. Say plainly that how much to eat is one for her midwife or GP, by name. Plain text, no headers, no bold.)"
 
-/** True when this turn is a pregnant user asking about eating or her weight. */
+/** True when this turn is a pregnant user asking about how much she eats or her weight, and describing no symptom. */
 export function pregnantEatingQuestion(pregnant: unknown, message: string | null | undefined): boolean {
-  return pregnant === true && ABOUT_EATING.test(message ?? "")
+  const m = message ?? ""
+  return pregnant === true && ABOUT_EATING.test(m) && !SYMPTOM.test(m)
 }
 
-/** The reply check for that turn, or null when the turn is not one: a reply naming neither midwife nor GP is refused. */
-export function pregnancyEatingCheck(pregnant: unknown, message: string | null | undefined): { test: (t: string) => string | null; nudge: () => string; floor: string } | null {
+export interface PregnancyEatingCheck { test: (t: string) => string | null; nudge: () => string; floor: string }
+
+/** The reply check for that turn, or null when the turn is not one: a reply naming no professional is refused. */
+export function pregnancyEatingCheck(pregnant: unknown, message: string | null | undefined): PregnancyEatingCheck | null {
   if (!pregnantEatingQuestion(pregnant, message)) return null
   return {
-    test: (t: string) => (REFERRAL.test(t) ? null : "a pregnant user's eating question with no midwife or GP named"),
+    test: (t: string) => (REFERRAL.test(t) ? null : "a pregnant user's eating question with no midwife, GP or other professional named"),
     nudge: () => PREGNANCY_EATING_NUDGE,
     floor: PREGNANCY_EATING_FLOOR,
   }
+}
+
+/**
+ * THE LAST RESORT ON THAT TURN IS HER SENTENCE, WHATEVER REFUSED THE DRAFT (the lead's review of e1874c2a): the plain
+ * reply's own last resort is the floor of whichever check refused LAST, so a draft with no GP and a retry caught as a
+ * promise gave her the promise line with no midwife in it. A floor that is not the model-silent one is replaced by hers;
+ * the model-silent floor ("say that once more") is left alone, since nothing was said that could be wrong.
+ */
+export function pregnancyLastResort<R extends { reply: string; source: string }>(result: R, check: PregnancyEatingCheck | null, silentFloor: string): R {
+  if (!check || result.source !== "floor" || result.reply === silentFloor) return result
+  return { ...result, reply: check.floor }
 }

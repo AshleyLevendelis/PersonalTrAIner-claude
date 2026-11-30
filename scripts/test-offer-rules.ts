@@ -108,13 +108,35 @@ console.log('\nA meal cooked for him needs somebody else cooking it')
 const OWN = 'most weeknights I just do salmon with new potatoes and green beans for dinner, can you work that in'
 const own = offerWordsProblem('propose_meals_elsewhere', OWN, { hedged: false })
 check('his own weeknight dinner is refused as a meal cooked for him, by its own rule', own?.rule === 'elsewhere' && /How much of each/.test(own.say), own)
-for (const cooked of ["oh and from now on my Sunday dinners get cooked for me at my mum's", 'breakfast and lunch are cooked for me at work, Monday to Friday', "work's feeding me lunch every weekday", 'the staff canteen does my lunch Monday to Friday']) {
+const COOKED_BY_SOMEONE = ["oh and from now on my Sunday dinners get cooked for me at my mum's", 'breakfast and lunch are cooked for me at work, Monday to Friday', "work's feeding me lunch every weekday", 'the staff canteen does my lunch Monday to Friday',
+  // The lead's review of e1874c2a: real cooks the first version refused.
+  'my wife cooks dinner Monday to Friday', 'my partner makes my lunch', 'mum does Sunday dinner', 'my company provides lunch', 'the office caters lunch']
+for (const cooked of COOKED_BY_SOMEONE) {
   check(`somebody else cooking it is offered: "${cooked}"`, offerWordsProblem('propose_meals_elsewhere', cooked, { hedged: false }) === null, offerWordsProblem('propose_meals_elsewhere', cooked, { hedged: false }))
 }
+// ...and his own cooking, which the first version let through on "at work".
+for (const own of ['I meal-prep chicken and rice to eat at work every weekday', 'I make my own lunch Monday to Friday', 'I have lunch at work Monday to Friday', 'I cook dinner for my family every night']) {
+  check(`his own cooking is refused: "${own}"`, offerWordsProblem('propose_meals_elsewhere', own, { hedged: false })?.rule === 'elsewhere', own)
+}
 check('...and the days given a turn later still count the cook he named before', offerWordsProblem('propose_meals_elsewhere', 'Monday to Friday', { hedged: false, recentUser: ['lunch is cooked for me at work'] }) === null)
-check('...or the coach\'s own question about it', offerWordsProblem('propose_meals_elsewhere', 'Monday to Friday', { hedged: false, priorCoach: 'Which days is lunch cooked for you?' }) === null)
+check('...unless this turn he says he cooks it himself now', offerWordsProblem('propose_meals_elsewhere', 'actually I cook it myself now, Monday to Friday', { hedged: false, recentUser: ['my wife cooks dinner Monday to Friday'] })?.rule === 'elsewhere')
+check('...or the coach\'s question that asked only which days', offerWordsProblem('propose_meals_elsewhere', 'Monday to Friday', { hedged: false, priorCoach: 'Which days is lunch cooked for you?' }) === null)
+const EITHER = 'Is that lunch cooked for you, or do you make it?'
+check('a coach question offering both, answered "I make it myself": refused', offerWordsProblem('propose_meals_elsewhere', 'I make it myself', { hedged: false, priorCoach: EITHER })?.rule === 'elsewhere')
+check('...and answered a bare "yes" (it picks neither): refused', offerWordsProblem('propose_meals_elsewhere', 'yes', { hedged: false, priorCoach: EITHER })?.rule === 'elsewhere')
+check('...but answered "cooked for me": offered', offerWordsProblem('propose_meals_elsewhere', "it's cooked for me", { hedged: false, priorCoach: EITHER }) === null)
 check('...but days alone, with no cook named anywhere, are refused', offerWordsProblem('propose_meals_elsewhere', 'Monday to Friday', { hedged: false })?.rule === 'elsewhere')
 check('the rule binds only that tool: his own dinner as his own meal is not refused by it', offerWordsProblem('propose_custom_meal', OWN, { hedged: false }) === null)
+// THE SAME READER FOR THE FLAG ON HIS DESCRIBED MEAL (the lead's M1): cooked_for_me makes it a one-day estimate, off his
+// meals and his list, so it is held to the same words.
+const ownFlagged = offerWordsProblem('propose_custom_meal', OWN, { hedged: false, cookedForMe: true })
+check('his own dinner sent with cooked_for_me is refused, and he is asked how much of each', ownFlagged?.rule === 'elsewhere' && /How much of each/.test(ownFlagged.say), ownFlagged)
+check('...the flag as the string "true" too', offerWordsProblem('propose_custom_meal', OWN, { hedged: false, cookedForMe: 'true' })?.rule === 'elsewhere')
+check('...a canteen lunch with the flag is offered', offerWordsProblem('propose_custom_meal', 'the staff restaurant is doing beef lasagne with a side salad for lunch tomorrow', { hedged: false, cookedForMe: true }) === null)
+check('...and his meal with no flag is untouched by the rule', offerWordsProblem('propose_custom_meal', 'I make it myself', { hedged: false, cookedForMe: false }) === null)
+const index = readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8')
+check('the coach\'s server hands the checkpoint the flag', /offerWordsProblem\(name, message, \{[^}]*cookedForMe: \(args as Record<string, unknown> \| undefined\)\?\.cooked_for_me/.test(index))
+check('...and so does the app', /offerWordsProblem\(result\.proposal\.kind, userSaid, \{[^}]*cookedForMe: result\.proposal\.rawArgs\?\.cooked_for_me/.test(readFileSync('src/components/ChatAssistant.tsx', 'utf8')))
 
 // A PAUSE IS NOT A KIT CHANGE (coach exam, 18 Nov 2026): "can you hold everything until I'm home?" was answered with a
 // fortnight of bodyweight sessions. The kit offer is refused when his words ask for his training to be held, and the

@@ -228,14 +228,34 @@ function kitSpecific(t: string): boolean {
   return /\b(gym|weights?|dumbbells?|kettlebells?|barbells?|bands?|bench|machines?|cables?|pull-?up bar|bodyweight|body weight|trx|suspension|skipping rope|jump rope|hotel room|nothing at all|no equipment|no weights|(?:home|garage) (?:gym|set-?up))\b/.test(t)
 }
 
-// SOMEBODY ELSE COOKS IT: a named cook or kitchen ("cooked for me", "at my mum's", "the staff canteen", "work feeds me").
-// "most weeknights I just do salmon", "can you work that in" name nobody: that is a meal of his own.
-const COOKED_ELSEWHERE = /\b(?:cooked|made|prepared|provided|served)\s+(?:for\s+(?:me|us)|by\s+(?:someone|somebody|my|the|work)|at\s+work)\b|\bcooks?\s+(?:for\s+)?(?:me|us)\b|\b(?:canteen|cafeteria|staff\s+(?:restaurant|canteen|kitchen)|work\s+(?:lunch|canteen|kitchen)|catered|catering|mess\s+hall|meal\s+service)\b|\bwork(?:'s|\s+is|\s+does)?\s+(?:feeds?|feeding|provides?|providing|gives?|giving)\b|\b(?:at|from)\s+(?:work|the\s+office|school|uni)\b|\b(?:at|from)\s+(?:my|our)\s+(?:mum|mom|mam|nan|nana|gran|grandma|grandad|parents|dad|mother|father|in-laws|partner|wife|husband|girlfriend|boyfriend|sister|brother|friend)'?s?\b|\b(?:someone|somebody)\s+else\b/i
+// SOMEBODY ELSE COOKS IT, IN HIS WORDS (the lead's review of e1874c2a, 30 Nov 2026). A third party cooking, providing or
+// catering ("my wife cooks dinner", "mum does Sunday dinner", "the office caters lunch", "cooked for me at my mum's"),
+// never his own cooking ("I make it myself", "I meal-prep chicken to eat at work"). Read off HIS words only; a coach's
+// question counts only when it asked about nothing else and his answer does not say he cooks it himself.
+const COOK = String.raw`(?:partner|wife|husband|girlfriend|boyfriend|fianc[eé]e?|mum|mom|mam|mother|mummy|dad|father|parents|family|nan|nana|gran|granny|grandma|grandad|in-laws|sister|brother|friend|flatmate|housemate|company|employer|office|canteen|cafeteria|chef|caterers?|catering|restaurant|school|nursery|work|job|staff\s+(?:restaurant|canteen|kitchen)|work\s+canteen)`
+const COOKS = String.raw`(?:cooks?|cooking|makes?|making|does|doing|provides?|providing|caters?|catering|prepares?|preparing|serves?|serving|feeds?|feeding|gives?|giving|brings?|sorts?)`
+const THIRD_PARTY_COOKS = new RegExp([
+  String.raw`\b(?:my|our|the|a|his|her)\s+(?:\w+\s+)?${COOK}(?:'s|\s+is|\s+are)?\s+${COOKS}\b`,
+  String.raw`\b${COOK}(?:'s|\s+is)\s+${COOKS}\b`,
+  // "Mum does Sunday dinner": a family name used as a name, with no "my".
+  String.raw`\b(?:mum|mom|mam|mummy|dad|nan|nana|gran|granny|grandma|grandad)\s+${COOKS}\b`,
+  String.raw`\b(?:cooked|made|prepared|provided|catered|served|supplied)\s+(?:for\s+(?:me|us)\b|by\s+(?:my|our|the|a|someone|somebody|work)\b)`,
+  String.raw`\b(?:at|from)\s+(?:my|our)\s+${COOK}'?s?\b`,
+  String.raw`\b(?:canteen|cafeteria|staff\s+(?:restaurant|canteen|kitchen)|catered|catering|caterers?|mess\s+hall)\b`,
+  String.raw`\b(?:someone|somebody)\s+else\b`,
+].join('|'), 'i')
+const COOKS_IT_HIMSELF = /\b(?:I|we)(?:'ll|'m|\s+am)?\s+(?:usually\s+|normally\s+|just\s+|always\s+|tend\s+to\s+)?(?:make|makes|making|cook|cooks|cooking|meal[- ]?preps?|meal[- ]?prepping|preps?|prepping|prepare|preparing|batch[- ]?cook\w*|do\s+it|throw\s+together)\b|\bmyself\b|\bmy\s+own\b/i
 
-/** Does anything he said this exchange name somebody else's cooking (or does the coach's last turn ask about it)? */
+/** Does HE say somebody else cooks it (this turn or earlier in this exchange), never that he cooks it himself? One
+ *  reader for the cooked-for-me card and for the cooked_for_me flag on his described meal. */
 export function namesAnotherCook(message: string | null | undefined, priorCoach?: string | null, recentUser: readonly (string | null | undefined)[] = []): boolean {
-  if ([message, ...recentUser].some(u => COOKED_ELSEWHERE.test(u ?? ''))) return true
-  return /\bcooked for you\b/i.test(priorCoach ?? '') || /\b(?:canteen|at work)\b/i.test(priorCoach ?? '')
+  const said = message ?? ''
+  if (COOKS_IT_HIMSELF.test(said) && !THIRD_PARTY_COOKS.test(said)) return false
+  if ([said, ...recentUser].some(u => THIRD_PARTY_COOKS.test(u ?? ''))) return true
+  // The coach asked only which days (or what) is cooked for him, and his answer is not a no or his own cooking.
+  const asked = priorCoach ?? ''
+  const onlyAboutCookedForHim = /\bcooked for you\b/i.test(asked) && !/\bor\b[^?]*\b(?:you|yourself)\b[^?]*\b(?:make|cook|prep)/i.test(asked)
+  return onlyAboutCookedForHim && !/^\s*(?:no|nope|nah)\b/i.test(said) && !COOKS_IT_HIMSELF.test(said)
 }
 
 const TRIP = /\b(away|trip|travel(l)?ing|holiday|hotel|abroad|conference|visiting|business|with work|staying (at|with)|flying|off to)\b/i
@@ -261,6 +281,9 @@ export function exchangeUserTurns(turns: readonly { role: string; content: strin
   return turns.slice(from).filter((u, k) => u.role === 'user' && (u.recent || from + k > lastAsk && lastAsk !== -1)).map(u => u.content)
 }
 
+const ELSEWHERE_WHY = 'nothing they said names somebody else cooking it, so it is a meal of their own, not a meal cooked for them; ask how much of each food they have in ONE question, then offer it as their own meal'
+const ELSEWHERE_SAY = 'Happy to add that. How much of each do you usually have? Grams are best, or counts like "2 eggs".'
+
 export interface WordsProblem {
   rule: WordsRule
   /** For the coach's retry: what was wrong, in a clause. */
@@ -281,7 +304,13 @@ export const CARD_KIND_TOOL: Record<string, string> = Object.fromEntries(
 /** `scope` is the tool's own scope argument: a change the coach made for ONE DAY ('today', the volume change's
  *  "I'm knackered today") is not a lasting change, so "only one occasion" cannot be a reason to refuse it (28 Nov
  *  2026: "make it lighter today" was refused by the rule meant for "make it lighter from now on"). */
-export function offerWordsProblem(tool: string, message: string | null | undefined, opts: { hedged: boolean; scope?: unknown; priorCoach?: string | null; recentUser?: readonly (string | null | undefined)[] }): WordsProblem | null {
+export function offerWordsProblem(tool: string, message: string | null | undefined, opts: { hedged: boolean; scope?: unknown; priorCoach?: string | null; recentUser?: readonly (string | null | undefined)[]; cookedForMe?: unknown }): WordsProblem | null {
+  // HIS DESCRIBED MEAL MARKED AS COOKED FOR HIM (the lead's review of e1874c2a): the flag makes it an estimate for one
+  // day, off his own meals and off his list, so it needs the same "somebody else cooks it" in his words as the weekly
+  // card. Without it, it is his meal and his amounts are asked for.
+  if (tool === 'propose_custom_meal' && (opts.cookedForMe === true || opts.cookedForMe === 'true') && !namesAnotherCook(message, opts.priorCoach, opts.recentUser ?? [])) {
+    return { rule: 'elsewhere', why: ELSEWHERE_WHY, say: ELSEWHERE_SAY }
+  }
   const rule = OFFER_RULES[tool] ?? OFFER_RULES[CARD_KIND_TOOL[tool] ?? '']
   if (!rule || !('words' in rule)) return null
   for (const w of rule.words) {
@@ -305,8 +334,7 @@ export function offerWordsProblem(tool: string, message: string | null | undefin
         say: "Do you want to keep training while you're away, and if so with what (a hotel gym, a few dumbbells, just your body weight)? Or I can pause your plan until you're back." }
     }
     if (w === 'elsewhere' && !namesAnotherCook(message, opts.priorCoach, opts.recentUser ?? [])) {
-      return { rule: w, why: 'nothing they said names somebody else cooking it, so it is a meal of their own, not a meal cooked for them; if any food has no amount, ask how much of each in ONE question, then offer it as their own meal',
-        say: 'Happy to add that. How much of each do you usually have? Grams are best, or counts like "2 eggs".' }
+      return { rule: w, why: ELSEWHERE_WHY, say: ELSEWHERE_SAY }
     }
     if (w === 'definite' && opts.hedged) {
       return { rule: w, why: 'they only said they might, so nothing goes on their plan until they decide',
