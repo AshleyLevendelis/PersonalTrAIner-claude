@@ -186,10 +186,20 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
  * printed number, which is the safe side; nothing else is caught.
  */
 async function relatedCardWeight(reads: CardWeightsReads, args: RelatedCardArgs): Promise<RelatedCardWeight | null> {
-  let mod: typeof import('./related-lift-price')
-  try { mod = await import('./related-lift-price') } catch { return null }
-  return mod.relatedCardWeight(reads, args)
+  // A BUDGET, NOT A WAIT (30 Nov 2026, found by verify:moved-edit): every coach offer and today's card wait on this
+  // function, and a slow read here held a coach offer back by seconds. Past the budget the printed number stands,
+  // which is the safe side, and nothing else on the card waits longer than it did before.
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const budget = new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), RELATED_PRICE_BUDGET_MS) })
+  const work = (async () => {
+    let mod: typeof import('./related-lift-price')
+    try { mod = await import('./related-lift-price') } catch { return null }
+    return mod.relatedCardWeight(reads, args)
+  })()
+  try { return await Promise.race([work, budget]) } finally { clearTimeout(timer) }
 }
+/** How long today's card waits for a related price before keeping the printed number. */
+export const RELATED_PRICE_BUDGET_MS = 1500
 
 /**
  * TODAY'S ROW OF ONE EXERCISE — the plan's slot with today's progressed or

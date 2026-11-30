@@ -124,6 +124,20 @@ check('6h2. an old log eased BELOW the kit limit never says "held at your kit li
   && !/held at your kit limit/.test(dbStale.notes['Dumbbell Bench Press']?.note ?? '') && /so eased/.test(dbStale.notes['Dumbbell Bench Press']?.note ?? ''), dbStale)
 const store = readFileSync(new URL('../src/lib/set-log-store.ts', import.meta.url), 'utf8').replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '')
 check('6h3. the shared reader can be told to throw on a failed read, and nothing else changes for its other callers', /opts: \{ throwOnFail\?: boolean \} = \{\}/.test(store) && /if \(opts\.throwOnFail\) throw e/.test(store))
+// THE BUDGET (30 Nov 2026): a related lift's read that never answers must not hold the card, or a coach offer, back.
+const { RELATED_PRICE_BUDGET_MS } = await import('../src/lib/todays-card-weights')
+const hanging = { recommendation: async () => null, lastSessionSets: (_p: string, id: string) => id === 'barbell-bench-press' ? Promise.resolve([]) : new Promise<never>(() => {}) }
+const t0 = performance.now()
+// Bounded HERE too, so a missing budget fails this check rather than hanging the gate (a crash is not a catch).
+const keepAlive = setInterval(() => {}, 1000)
+const hung = await Promise.race([
+  todaysCardWeights({ profileId: 'p1', today: TODAY, liveWeek: 3, workout, liveWeekPlan: [], mesocycle: [], planCreatedAt: '2026-11-01', currentWeek: { week_number: 3, is_deload: false }, profile: male, layoff: NO_LAYOFF } as never, hanging as never),
+  new Promise<{ loads: Record<string, number>; hungForever: true }>(r => setTimeout(() => r({ loads: {}, hungForever: true }), 4000)),
+])
+clearInterval(keepAlive)
+const took = performance.now() - t0
+check(`6n. a related read that never answers keeps the printed number within the ${RELATED_PRICE_BUDGET_MS} ms budget (took ${Math.round(took)} ms)`,
+  !('hungForever' in hung) && hung.loads['Barbell Bench Press'] == null && took < RELATED_PRICE_BUDGET_MS + 500 && RELATED_PRICE_BUDGET_MS <= 2000, { took, hung })
 const known = await todaysCardWeights({ profileId: 'p1', today: TODAY, liveWeek: 3, workout: { day: 'Monday', focus: 'Push', exercises: [{ ...(benchRow as object), load_source: 'known_weight' }] }, liveWeekPlan: [], mesocycle: [], planCreatedAt: '2026-11-01', currentWeek: { week_number: 3 }, profile: male, layoff: NO_LAYOFF } as never, logsOf({ 'neutral-grip-dumbbell-press': ngLog(7) }) as never)
 check('6i. a number he told us at setup stands', known.loads['Barbell Bench Press'] == null, known)
 const row = liveRowExercise(benchRow, { progressedLoads: base.loads, progressedAddedLoads: {}, layoff: NO_LAYOFF, profile: male, notes: base.notes }).rowEx

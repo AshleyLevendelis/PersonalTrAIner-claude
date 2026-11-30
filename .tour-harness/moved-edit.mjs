@@ -417,6 +417,11 @@ const sentAt = Date.now()
 check('11a. another offer is asked for', await sayToCoach(LATE_SAID))
 const cardStatus = () => ev(`(() => { const c = [...document.querySelectorAll('[data-testid="proposal-card"]')].pop(); if (!c) return null; return { status: c.getAttribute('data-card-status'), apply: !!c.querySelector('[data-offer-weight="primary"]'), note: c.querySelector('[data-testid="proposal-terminal-note"]')?.textContent || '', opacity: Number(getComputedStyle(c).opacity) } })()`)
 const live = await until(async () => { const c = await cardStatus(); return c && c.status === 'pending' && (await since(LATE_SAID)).length > 0 ? c : null }, 20)
+// THE PATCH STAYS UNTIL THE OFFER'S OWN ROW HAS TAKEN IT (30 Nov 2026): the card draws before its row is saved, so
+// clearing on sight of the card was a race any slower save lost (A2's related-lift read made it lose). Waited on the
+// thing that matters: a pending row whose window is the eight seconds asked for.
+const patched = await until(() => ev(`(window.__fakeDb?.pending_actions ?? []).some(r => r.status === 'pending' && Date.parse(r.expires_at) - Date.now() < 60000)`), 30)
+check('11a2. the new offer\'s own row was saved with the eight-second window', !!patched)
 await ev(`window.__rowPatch = undefined`)
 check('11b. while it is live it has its Apply button and says nothing about a limit', !!live && live.apply === true && live.note === '' && live.opacity === 1 && !/minute|expire|timed/i.test((await since(LATE_SAID)).replace(/25 minutes|about \d+ minutes|~?\d+ min\b|\d+ minutes isn.t/g, '')), { live, text: (await since(LATE_SAID)).slice(0, 200) })
 await wait(Math.max(0, 9500 - (Date.now() - sentAt)))
