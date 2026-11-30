@@ -223,27 +223,34 @@ function kitSpecific(t: string): boolean {
 const COOK = String.raw`(?:partner|wife|husband|girlfriend|boyfriend|fianc[eé]e?|mum|mom|mam|mother|mummy|dad|father|parents|family|nan|nana|gran|granny|grandma|grandad|in-laws|sister|brother|friend|flatmate|housemate|company|employer|office|canteen|cafeteria|chef|caterers?|catering|restaurant|school|nursery|work|job|staff\s+(?:restaurant|canteen|kitchen)|work\s+canteen)`
 const COOKS = String.raw`(?:cooks?|cooking|makes?|making|does|doing|provides?|providing|caters?|catering|prepares?|preparing|serves?|serving|feeds?|feeding|gives?|giving|brings?)`
 const MEAL = String.raw`(?:breakfasts?|lunch(?:es)?|dinners?|teas?|suppers?|meals?|food|brunch)`
+const NOT_CAUSATIVE = String.raw`(?!\s+(?:a|an|so|such|hard|difficult|tricky|impossible|easy|awkward|messy|late|stressful|rushed|chaotic)\b)`
 const THIRD_PARTY_COOKS = new RegExp([
   // "my wife cooks dinner", "the office caters lunch", "my company provides lunch", "work's feeding me lunch"
-  String.raw`\b(?:(?:my|our|the|a|his|her)\s+(?:\w+\s+)?)?${COOK}(?:'s|\s+is|\s+are)?\s+${COOKS}\s+(?:(?:me|us|my|our|the|a|\w+)\s+){0,3}${MEAL}\b`,
+  // The meal straight after the verb ("cooks dinner", "makes my lunch", "provides lunch", "feeds me lunch"), and never a
+  // meal made into something else ("my job makes dinner a rush").
+  String.raw`\b(?:(?:my|our|the|a|his|her)\s+(?:\w+\s+)?)?${COOK}(?:'s|\s+is|\s+are)?\s+${COOKS}\s+(?:(?:me|us)\s+)?(?:(?:my|our|the|a|his|her|\w+day|weekday|work)\s+)?${MEAL}\b${NOT_CAUSATIVE}`,
   // "lunch is provided at work", "my Sunday dinners get cooked for me at my mum's", "dinner is cooked for me"
   String.raw`\b${MEAL}\s+(?:is|are|gets?|get|will\s+be|'s)\s+(?:\w+\s+)?(?:cooked|made|prepared|provided|catered|served|supplied|sorted)\b`,
   String.raw`\b(?:cooked|made|prepared|provided|catered|served|supplied)\s+for\s+(?:me|us)\b`,
   // "mum does Sunday dinner"
-  String.raw`\b(?:mum|mom|mam|mummy|dad|nan|nana|gran|granny|grandma|grandad)\s+${COOKS}\s+(?:\w+\s+){0,2}${MEAL}\b`,
+  String.raw`\b(?:mum|mom|mam|mummy|dad|nan|nana|gran|granny|grandma|grandad)\s+${COOKS}\s+(?:(?:me|us)\s+)?(?:(?:my|our|the|a|\w+day)\s+)?${MEAL}\b${NOT_CAUSATIVE}`,
   // "work feeds me", "work's feeding me today"
   String.raw`\bwork(?:'s|\s+is)?\s+(?:feeds?|feeding|provides?|providing|caters?|catering)\b`,
   String.raw`\b(?:canteen|cafeteria|staff\s+(?:restaurant|canteen|kitchen)|catered|catering|caterers?|mess\s+hall)\b`,
 ].join('|'), 'i')
-const COOKS_IT_HIMSELF = /\b(?:I|we)(?:'ll|'m|\s+am)?\s+(?:usually\s+|normally\s+|just\s+|always\s+|tend\s+to\s+|then\s+)?(?:make|makes|making|cook|cooks|cooking|meal[- ]?preps?|meal[- ]?prepping|preps?|prepping|prepare|preparing|batch[- ]?cook\w*|pack|packs|packing|bring|brings|bringing|do\s+it|throw\s+together)\b|\bmyself\b|\bmy\s+own\b|\bhome[- ]?made\b|\bfrom\s+home\b/i
+const COOKS_IT_HIMSELF = /\b(?:I|we)(?:'ll|'m|\s+am)?\s+(?:usually\s+|normally\s+|just\s+|always\s+|tend\s+to\s+|then\s+)?(?:make|makes|making|cook|cooks|cooking|meal[- ]?preps?|meal[- ]?prepping|preps?|prepping|prepare|preparing|batch[- ]?cook\w*|pack|packs|packing|bring|brings|bringing|do|throw\s+together)\b|\bmyself\b|\bmy\s+own\b|\bhome[- ]?made\b|\bfrom\s+home\b/i
 
 /** Does HIS current message say somebody else cooks the meal (or answer the coach by choosing that), with no word of
- *  him cooking it? One reader for the cooked-for-me card and for the cooked_for_me flag on his described meal.
- *  `_recentUser` is accepted for the call shape and NOT read: only this message counts. */
+ *  him cooking it? One reader for the cooked-for-me card and for the cooked_for_me flag on his described meal. Of his
+ *  earlier turns only the last is read, and only when the coach's reply to it was a follow-up question. */
 export function namesAnotherCook(message: string | null | undefined, priorCoach?: string | null, _recentUser: readonly (string | null | undefined)[] = []): boolean {
   const said = message ?? ''
   if (COOKS_IT_HIMSELF.test(said)) return false
   if (THIRD_PARTY_COOKS.test(said)) return true
+  // HIS PREVIOUS MESSAGE, when the coach's reply to it was a follow-up question ("my wife cooks dinner" -> "Which
+  // nights does she cook?" -> "Monday to Friday"); his own cooking in either message still refuses.
+  const previous = _recentUser[_recentUser.length - 1] ?? ''
+  if (previous && /\?\s*(?:\[QUICK_REPLIES[^\]]*\]\s*)?$/.test((priorCoach ?? '').trim()) && THIRD_PARTY_COOKS.test(previous) && !COOKS_IT_HIMSELF.test(previous)) return true
   // HIS DIRECT ANSWER TO THE COACH: the question asked only about meals cooked for him (which days, which meal), and
   // his answer is not a no. An either-or question ("cooked for you, or do you make it?") counts only when his answer
   // picks the cooked side in words, which the line above already reads; a bare yes picks neither.

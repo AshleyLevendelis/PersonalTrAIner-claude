@@ -23,7 +23,14 @@ const CHANGE_VERB =
   'update|change|adjust|rebuild|shorten|pause|reset|restart|put|set up|mark|log|bump|raise|increase|' +
   // A PLAN THAT FOLLOWS HIM ON ITS OWN (exam run of 30 Nov 2026, the shift worker: "we'll just anchor your workouts to
   // your off days each week"). Nothing follows a rota by itself: one session moves, or the standing days change.
-  'anchor|fit|flex|arrange|organi[sz]e|line up|map out|plan out|work around'
+  'anchor|fit|flex|arrange|organi[sz]e|line up|work around'
+
+/**
+ * WHAT A COACH DOES WHEN IT DESCRIBES rather than changes (the lead's re-review of 99bf168d: split on the VERB, never on
+ * what follows). "Let me map out your protein for the day: 40g at breakfast..." is advice when the content follows in
+ * the same sentence; a change verb above is a promise whatever follows ("I'll drop your volume: 3 sets instead of 4").
+ */
+const DESCRIBE_VERB = 'map out|plan out|lay out|break down|walk you through|run you through|run through|sketch out|spell out'
 
 /** The thing changed has to be his, and has to be something the app holds. */
 const THEIR_THING = new RegExp(
@@ -56,8 +63,8 @@ const ONE_FOR_ANOTHER = /\b(?:swap|switch|replace)\s+(?:your|the|today's|tomorro
 
 /** "I'm going to drop", "I'll move", "let me swap", "we're going to cut". */
 const WILL_DO = new RegExp(
-  "\\b(?:i'm|i am|we're|we are)\\s+(?:just\\s+)?going to\\s+(?:go ahead and\\s+)?(?:" + CHANGE_VERB + ')\\b' +
-  "|\\b(?:i'll|i will|we'll|we will|let me)\\s+(?:just\\s+|now\\s+|go ahead and\\s+)*(?:" + CHANGE_VERB + ')\\b',
+  "\\b(?:(?:i'm|i am|we're|we are)\\s+(?:just\\s+)?going to\\s+(?:go ahead and\\s+)?|(?:i'll|i will|we'll|we will|let me)\\s+(?:just\\s+|now\\s+|go ahead and\\s+)*)" +
+  '(?:(?<describe>' + DESCRIBE_VERB + ')|(?:' + CHANGE_VERB + '))\\b',
   'i',
 )
 
@@ -83,11 +90,10 @@ export function detectPlanPromise(text: string): string | null {
     if (OFFERED.test(s)) continue
     const will = WILL_DO.exec(s)
     if (!will) continue
-    // THE OBJECT IS NEXT TO THE VERB, and a sentence that goes on to give the content is advice, not a promise (the
-    // lead's review of e1874c2a: "Let me map out your protein for the day: 40g..." and "We'll work around the knee:
-    // keep the leg press light" were refused). "your sessions" in a later clause is not what the verb acts on.
+    // THE OBJECT IS NEXT TO THE VERB ("your sessions" in a later clause is not what the verb acts on), and only a
+    // DESCRIBE verb whose content follows in the sentence is advice. A change verb is a promise whatever follows.
     const after = s.slice((will.index ?? 0) + will[0].length)
-    if (deliversContent(after)) continue
+    if (will.groups?.describe && deliversContent(after)) continue
     if (OBJECT_NEXT.test(after) || ONE_FOR_ANOTHER.test(s)) return s
   }
   return null

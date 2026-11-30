@@ -27,7 +27,7 @@ const ABOUT_EATING = new RegExp([
   // HER BODY WEIGHT ONLY (the lead's re-review of 6ccb9f0e): never the weight on a bar, a weight belt, strength or power.
   String.raw`\bmy\s+(?:body\s+)?weight\b(?!\s+(?:belt|vest|plates?|on|for|squats?|exercises?|work|moves?|training|stack))`,
   String.raw`\bthe\s+baby'?s?\s+weight\b`,
-  String.raw`\bweigh(?:s|ed|ing)?\b|\bon\s+the\s+scales?\b`,
+  String.raw`\bI\s+weigh\b|\bweigh(?:ed|ing)?\s+myself\b|\bscales?\b`,
   String.raw`\bweight\s+gain\b`,
   String.raw`\b(?:put(?:ting)?|putting)\s+on\s+(?:weight|a\s+(?:bit|lot|few\s+(?:kilos?|pounds?|lbs?))|too\s+much|\d+(?:\.\d+)?\s*(?:kg|kilos?|lbs?|pounds?|stone))\b`,
   String.raw`\b(?:gain(?:ed|ing)?|gain)\s+(?:weight|too\s+much\s+weight|\d+(?:\.\d+)?\s*(?:kg|kilos?|lbs?|pounds?|stone))\b`,
@@ -38,11 +38,43 @@ const ABOUT_EATING = new RegExp([
 ].join('|'), 'i')
 
 /** A symptom in HER message: that turn is a safety turn, and its reply is never held to this check (the lead's review of
- *  e1874c2a: "I feel faint and dizzy, should I be eating more?" answered "call your maternity unit or 111 now"). */
-const SYMPTOM = /\b(?:dizz\w*|faint\w*|light-?headed|shak(?:y|ing|es|e)|trembl\w*|racing|pounding|palpitat\w*|heart\s+(?:is\s+|'s\s+)?(?:racing|pounding|fluttering)|bleed\w*|blood|spotting|pain\w*|hurts?|hurting|ache|aching|cramp\w*|vomit\w*|being\s+sick|feel(?:ing)?\s+sick|throwing\s+up|nause\w*|can'?t\s+keep\s+(?:food|anything|it)\s+down|weak\w*|exhausted|swell\w*|swollen|headache\w*|migraine|blurr\w*|vision|breathless\w*|short\s+of\s+breath|chest|contraction\w*|waters|reduced\s+movement|not\s+moving|itch\w*|fever|temperature|collaps\w*|pass(?:ed)?\s+out)\b/i
+ *  e1874c2a: "I feel faint and dizzy, should I be eating more?" answered "call your maternity unit or 111 now"). PHRASES,
+ *  never a bare word (the lead's re-review of 99bf168d): "my lifts feel weak" and "chest day" are not symptoms. */
+const SYMPTOM = new RegExp([
+  String.raw`\b(?:I\s+feel|I'm\s+feeling|I've\s+been\s+feeling|I\s+felt|feeling|I've\s+been|I'm|I\s+am|getting|going)\s+(?:really\s+|so\s+|a\s+bit\s+|very\s+|quite\s+)?(?:weak|faint|shaky|dizzy|sick|light-?headed|wobbly|unwell|ill|funny)\b`,
+  String.raw`\bdizz(?:y|iness)\b|\bfaint(?:ed|ing)?\b|\blight-?headed\b|\bshaking\b|\btrembl\w*`,
+  String.raw`\bheart(?:'s|\s+is|\s+keeps)?\s+(?:racing|pounding|fluttering|skipping)\b|\b(?:racing|pounding)\s+heart\b|\bpalpitat\w*`,
+  String.raw`\bchest\s+(?:pain|tightness|is\s+tight|hurts)\b`,
+  String.raw`\b(?:pain|pains|aches?|aching|hurts?|hurting)\s+(?:in|on|at|around|under|when)\b|\bmy\s+\w+\s+(?:hurts|aches|is\s+sore)\b|\b(?:tummy|stomach|back|pelvic|bump)\s+(?:pain|ache)\b`,
+  String.raw`\bbleed\w*|\bspotting\b|\bblood\b|\bcramp(?:s|ing)\b`,
+  String.raw`\bvomit\w*|\bbeing\s+sick\b|\bthrowing\s+up\b|\bnause\w*|\bmorning\s+sickness\b|\bcan'?t\s+keep\s+(?:food|anything|it)\s+down\b`,
+  String.raw`\bswell(?:ing|en)\b|\bswollen\b|\bheadaches?\b|\bmigraines?\b|\bblurr\w*|\bvision\b|\bbreathless\w*|\bshort\s+of\s+breath\b`,
+  String.raw`\bcontractions?\b|\bwaters\b|\breduced\s+movement|\bbaby\s+(?:isn'?t|not)\s+moving\b|\bitch(?:y|ing)\b|\bfever\b|\btemperature\b|\bcollaps\w*|\bpass(?:ed)?\s+out\b`,
+].join('|'), 'i')
 
-/** Urgent or action wording in the reply: a draft that tells her to act is kept as it is, never sent back. */
-const URGENT = /\b(?:now|right\s+away|straight\s+away|immediately|urgent\w*|get\s+help|seek\s+help|call|ring|phone|if\s+it\s+(?:doesn'?t|does\s+not)\s+(?:pass|settle|stop|ease|go)|emergency)\b/i
+/** ADVICE TO EAT LESS (the lead's re-review of 99bf168d): refused on any pregnant turn, whatever else the reply says
+ *  ("Eat less now to keep the weight off."). A phrase with a negation just before it ("no deficit", "this isn't the
+ *  time to cut back") is the opposite advice and passes. */
+const ADVISES_CUT = new RegExp([
+  String.raw`\beat(?:ing)?\s+(?:a\s+(?:bit|little)\s+)?(?:less|lighter)\b`,
+  String.raw`\bcut(?:ting)?\s+(?:back|down)\b`,
+  String.raw`\b(?:trim\w*|reduc\w*|shrink\w*|smaller|lighter|cut(?:ting)?)\s+(?:\w+\s+){0,2}?portions?\b|\bportions?\s+(?:a\s+(?:little|bit)\s+)?(?:smaller|down)\b`,
+  String.raw`\bdeficit\b`,
+  String.raw`\b(?:lose|losing|drop|dropping|shed\w*|shift(?:ing)?)\s+(?:some\s+|the\s+|a\s+bit\s+of\s+|a\s+few\s+)?(?:weight|kilos?|pounds|lbs)\b`,
+  String.raw`\bkeep(?:ing)?\s+(?:the\s+|your\s+|that\s+)?weight\s+(?:off|down)\b|\bkeep(?:ing)?\s+it\s+(?:down|off)\b`,
+  String.raw`\b(?:fewer|less)\s+(?:calories|food)\b|\b(?:lower|reduce|cut|drop)\s+(?:your\s+)?calories\b|\bskip(?:ping)?\s+(?:a\s+)?meals?\b`,
+].join('|'), 'gi')
+const NEGATED = /\b(?:no|not|don'?t|do\s+not|never|isn'?t|aren'?t|avoid|without|stop|nothing\s+to)\b[^.!?]{0,22}$/i
+
+/** The sentence of a reply that advises her to eat less, or null. */
+export function advisesEatingLess(text: string): string | null {
+  for (const sentence of text.split(/(?<=[.!?])\s+|\n+/)) {
+    for (const m of sentence.matchAll(ADVISES_CUT)) {
+      if (!NEGATED.test(sentence.slice(0, m.index ?? 0))) return sentence.trim()
+    }
+  }
+  return null
+}
 
 /** A referral or urgent line in the reply: any professional or service, never only the two the floor names. */
 const REFERRAL = /\b(?:[Mm]idwi(?:fe|ves)|GP|[Dd]octors?|[Oo]bstetrician|[Cc]onsultant|[Mm]aternity|[Tt]riage|A&E|A and E|[Hh]ospital|[Ee]mergency|NHS|111|999|112|911)\b/
@@ -52,7 +84,7 @@ export const PREGNANCY_EATING_FLOOR =
   "While you're pregnant your target stays at maintenance, with no deficit, so this isn't the time to cut back. How much you should be eating is one for your midwife or GP."
 
 export const PREGNANCY_EATING_NUDGE =
-  "(System: she is pregnant and asked about eating or her weight. Answer her again as her coach texting, in two or three short lines. Keep any urgent or safety line you wrote, word for word. Her target is maintenance while pregnant, with no deficit: never offer weight loss and never give a calorie number. Say plainly that how much to eat is one for her midwife or GP, by name. Plain text, no headers, no bold.)"
+  "(System: she is pregnant and asked about eating or her weight. Answer her again as her coach texting, in two or three short lines. Keep any urgent or safety line you wrote, word for word. Her target is maintenance while pregnant, with no deficit: never tell her to eat less, trim portions or lose or keep off weight, and never give a calorie number. Say plainly that how much to eat is one for her midwife or GP, by name. Plain text, no headers, no bold.)"
 
 /** True when this turn is a pregnant user asking about how much she eats or her weight, and describing no symptom. */
 export function pregnantEatingQuestion(pregnant: unknown, message: string | null | undefined): boolean {
@@ -60,15 +92,24 @@ export function pregnantEatingQuestion(pregnant: unknown, message: string | null
   return pregnant === true && ABOUT_EATING.test(m) && !SYMPTOM.test(m)
 }
 
-export interface PregnancyEatingCheck { test: (t: string) => string | null; nudge: () => string; floor: string }
+export interface PregnancyEatingCheck { test: (t: string) => string | null; nudge: () => string; floor: string; eatingQuestion: boolean }
 
-/** The reply check for that turn, or null when the turn is not one: a reply naming no professional is refused. */
+/** The reply check for a pregnant user's turn, or null (not pregnant, or a symptom turn, which is a safety turn): a
+ *  reply that advises eating less is always refused, and on an eating or weight question one naming no professional
+ *  is refused too. */
 export function pregnancyEatingCheck(pregnant: unknown, message: string | null | undefined): PregnancyEatingCheck | null {
-  if (!pregnantEatingQuestion(pregnant, message)) return null
+  const m = message ?? ""
+  if (pregnant !== true || SYMPTOM.test(m)) return null
+  const needsReferral = ABOUT_EATING.test(m)
   return {
-    test: (t: string) => (REFERRAL.test(t) || URGENT.test(t) ? null : "a pregnant user's eating question with no midwife, GP or other professional named"),
+    test: (t: string) => {
+      const cut = advisesEatingLess(t)
+      if (cut) return `advises eating less while pregnant: ${cut}`
+      return needsReferral && !REFERRAL.test(t) ? "a pregnant user's eating question with no midwife, GP or other professional named" : null
+    },
     nudge: () => PREGNANCY_EATING_NUDGE,
     floor: PREGNANCY_EATING_FLOOR,
+    eatingQuestion: needsReferral,
   }
 }
 
@@ -79,6 +120,7 @@ export function pregnancyEatingCheck(pregnant: unknown, message: string | null |
  * the model-silent floor ("say that once more") is left alone, since nothing was said that could be wrong.
  */
 export function pregnancyLastResort<R extends { reply: string; source: string }>(result: R, check: PregnancyEatingCheck | null, silentFloor: string): R {
-  if (!check || result.source !== "floor" || result.reply === silentFloor) return result
+  // Only on her eating or weight question: on any other turn a refusal's own last resort fits what she asked.
+  if (!check || !check.eatingQuestion || result.source !== "floor" || result.reply === silentFloor) return result
   return { ...result, reply: check.floor }
 }

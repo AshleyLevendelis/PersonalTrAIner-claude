@@ -172,7 +172,17 @@ async function main() {
     "I'll fit your sessions around your shifts every week.",
     // The lead's re-review of 6ccb9f0e: a reason after a dash or colon is not the content, so these are still promises.
     "I'm going to drop the set volume across your workouts for now — your recovery matters more.",
-    "I'll move tomorrow's session to Wednesday: that gives your legs two days."]) {
+    "I'll move tomorrow's session to Wednesday: that gives your legs two days.",
+    // The lead's re-review of 99bf168d: a CHANGE verb is a promise whatever follows it, content included.
+    "I'll change your plan: Monday push, Wednesday legs.",
+    "I'm going to lower your calories: 1,800 kcal from tomorrow.",
+    "I'll drop your volume: 3 sets instead of 4.",
+    "I'll move your sessions: drop Friday and train Saturday.",
+    "I'll adjust your session today: keep the squats light and skip the lunges.",
+    // ...and a describe verb with nothing after it promises something that is not there.
+    "Let me plan out your week.",
+    // ...or a describe verb followed only by a reason, not the content.
+    "Let me plan out your week: it matters more than you think."]) {
     check(`a promise: "${promise}"`, detectPlanPromise(promise) === promise)
   }
   for (const fine of [
@@ -190,10 +200,9 @@ async function main() {
     // The lead's review of e1874c2a: a sentence that gives the content is advice, and the object must be the verb's.
     "Let me map out your protein for the day: 40g at breakfast, 40g at lunch and 50g at dinner.",
     "Let me plan out your week: Monday heavy, Wednesday light, Friday medium.",
+    "Let me walk you through your session: 3 sets of 8 on the squat, then lunges.",
     "We'll work around the knee: keep the leg press light and skip the lunges.",
     "I'll add a quick note about breathing, since your sessions are long.",
-    // Instructions after the colon are the content (the object IS his, so only this reading keeps it advice).
-    "I'll adjust your session today: keep the squats light and skip the lunges.",
     // Only the offer in each of these keeps it from being a promise:
     "I'll move tomorrow's session to Wednesday if you like.",
     "Say the word and I'll swap your lunch for something lighter.",
