@@ -3076,17 +3076,13 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       proteinTargetG: macros?.protein ?? 0,
       tooHard: tirednessBuilding(recentLogsRef.current, eatenToday),
     })
-    // SIDE BY SIDE, AND CAPPED (the lead's review of round 7, S2): the card's weights are read beside the awareness
-    // blocks, never after them, and a slow read gives up at 3 s rather than holding the message (the coach is then
-    // sent the plan's own sources).
-    const [awareness, liveLoads] = await Promise.all([
-      readAwareness(eatenToday).catch(() => ({})),
-      Promise.race([readLiveLoads().catch(() => null), new Promise<null>(resolve => setTimeout(() => resolve(null), 3000))]),
-    ])
-    return { eatenByDay, weekReview, patterns, awareness, liveLoads }
+    // NEVER WAITED ON (the lead's review of round 7, S2 and the moved-edit blocker): the card's weights are read in the
+    // background (liveLoadsRef, below) and a message takes whatever is in hand, so a slow read costs no message a
+    // second. Nothing read yet means the coach is sent the plan's own sources.
+    return { eatenByDay, weekReview, patterns, awareness: await readAwareness(eatenToday).catch(() => ({})), liveLoads: liveLoadsRef.current }
   }
 
-  /** Today's card's own sources (his log, a lift eased after weeks away), read with the card's function for this turn. */
+  /** Today's card's own sources (his log, a lift eased after weeks away), read with the card's function. */
   const readLiveLoads = async (): Promise<LiveLoadFacts | null> => {
     const todayDay = todayMovedFrom ? todayMovedFrom.dayName : activeSession.dayName
     const row = liveWeekDays.find(d => d.day === todayDay)
@@ -3095,6 +3091,16 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     const w = await todaysCardWeights({ profileId: profile.id, today: activeSession.date, liveWeek: openerWeek, workout: row, liveWeekPlan: liveWeekDays, mesocycle, planCreatedAt: planCreatedAt ?? profile.created_at, currentWeek: mesocycle.find(m => m.week_number === openerWeek), profile: poolProfile, layoff: breakStatus })
     return liveLoadFactsFromCard(w, easesWeights(breakStatus))
   }
+  // READ IN THE BACKGROUND, kept for the next message: when the chat opens, when today or the break status changes,
+  // and again after each reply (the card may have moved: a set logged, a weight changed). A read that never answers
+  // leaves the last good one in place.
+  const liveLoadsRef = useRef<LiveLoadFacts | null>(null)
+  const refreshLiveLoads = () => { readLiveLoads().then(f => { if (f) liveLoadsRef.current = f }).catch(() => {}) }
+  useEffect(() => {
+    liveLoadsRef.current = null
+    refreshLiveLoads()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile.id, activeSession.date, openerWeek, breakStatus.band, mesocycle])
 
   const callGemini = async (userMessage: string, placeholderId?: string, facts?: ReturnType<typeof readTurnFacts>, replyTo: ReplyRef | null = null): Promise<ChatApiResponse> => {
     // Fix #4: Only send conversation turns (last 20), context goes separately as system prompt
@@ -3119,6 +3125,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     )
 
     const { eatenByDay, weekReview, patterns, awareness, liveLoads } = await (facts ?? readTurnFacts())
+    // ...and read again for the NEXT message, in the background (a set may have been logged since).
+    refreshLiveLoads()
 
     const apiUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/chat-gemini`
     const controller = new AbortController()
