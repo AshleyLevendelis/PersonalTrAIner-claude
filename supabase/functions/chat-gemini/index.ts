@@ -2535,7 +2535,7 @@ async function handleChatRequest(req: Request): Promise<Response> {
     const body = await req.json();
     const { message, history, context } = body;
     // Each loaded lift's dose and the app's source for its weight (30 Nov 2026, dose-claim.ts). An older client sends none.
-    const liftDoses = readLiftDoses(context?.lift_doses);
+    const liftDoses = readLiftDoses(context.lift_doses);
 
     // Audit §1.3 — a ceiling before any model call. The profile id keys the
     // per-caller counter; a request without one falls back to the client IP

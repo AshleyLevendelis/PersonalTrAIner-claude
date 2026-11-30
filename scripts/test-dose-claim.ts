@@ -95,7 +95,7 @@ const chat = strip(readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8
 const client = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
 check('the client builds the doses and sends them', /buildCoachLiftDoses\(/.test(client) && /lift_doses: liftDoses/.test(client))
 check('the client reads today\'s live sources with the card\'s own function', /readLiveLoads = async[\s\S]{0,600}todaysCardWeights\(/.test(client) && /buildContext\([^)]*liveLoads/.test(client))
-check('the server reads them', /const liftDoses = readLiftDoses\(context\?\.lift_doses\)/.test(chat))
+check('the server reads them', /const liftDoses = readLiftDoses\(context\.lift_doses\)/.test(chat))
 check('the prompt carries them beside the plan', /\$\{context\.exercise_summary\}\n\$\{liftDosesBlock\(liftDoses\)\}/.test(chat))
 // A SOURCE CHECK ONLY SAYS THE BRANCH EXISTS (a test: gate cannot prove it runs): the call's result must be what the
 // test returns, so "null && detectDoseClaim(...)" or an unused call fails here.
