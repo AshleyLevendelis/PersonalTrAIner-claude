@@ -50,6 +50,9 @@ check('a weight the plan wrote from his lifted sets is history too', by('Barbell
 check('setup\'s weight is "told"', by('Lat Pulldown')?.source === 'told')
 check('missing body details is "starting light"', by('Leg Press')?.source === 'starting_light')
 check('a related-lift price names the lift it came from', by('Incline Dumbbell Press')?.source === 'related_lift' && /Dumbbell Bench Press/.test(by('Incline Dumbbell Press')?.source_words ?? ''))
+const relDoses = buildCoachLiftDoses({ days: week, todayDayName: 'Tuesday', calibrationWeek: false, live: { related: new Map([['Barbell Bench Press', 'Neutral-Grip Dumbbell Press']]) } })
+check('today\'s card pricing from a related lift names that lift', relDoses.find(d => d.name === 'Barbell Bench Press')?.source === 'related_lift' && /Neutral-Grip Dumbbell Press/.test(relDoses.find(d => d.name === 'Barbell Bench Press')?.source_words ?? ''), relDoses.find(d => d.name === 'Barbell Bench Press'))
+check('...today only: Tuesday\'s row on a Thursday keeps the plan\'s source', buildCoachLiftDoses({ days: week, todayDayName: 'Thursday', calibrationWeek: false, live: { related: new Map([['Bent-Over Row', 'X']]) } }).find(d => d.name === 'Bent-Over Row')?.source === 'estimate')
 const easedDoses = buildCoachLiftDoses({ days: week, todayDayName: 'Tuesday', calibrationWeek: false, live: { breakEases: true } })
 check('a break eases today\'s rows only (the card is today-only)', easedDoses.find(d => d.name === 'Barbell Bench Press')?.source === 'eased_break' && easedDoses.find(d => d.name === 'Barbell Back Squat')?.source === 'history')
 check('the card\'s order: a break outranks his log', coachLoadSourceKey({ name: 'X', load_from_log: true } as never, false, { breakEases: true }) === 'eased_break')
@@ -95,6 +98,7 @@ const chat = strip(readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8
 const client = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
 check('the client builds the doses and sends them', /buildCoachLiftDoses\(/.test(client) && /lift_doses: liftDoses/.test(client))
 check('the client reads today\'s live sources with the card\'s own function', /readLiveLoads = async[\s\S]{0,600}todaysCardWeights\(/.test(client) && /buildContext\([^)]*liveLoads/.test(client))
+check('the client reads the card note\'s related lift', /related: new Map\(Object\.entries\(w\.notes\)/.test(client))
 check('the server reads them', /const liftDoses = readLiftDoses\(context\.lift_doses\)/.test(chat))
 check('the prompt carries them beside the plan', /\$\{context\.exercise_summary\}\n\$\{liftDosesBlock\(liftDoses\)\}/.test(chat))
 // A SOURCE CHECK ONLY SAYS THE BRANCH EXISTS (a test: gate cannot prove it runs): the call's result must be what the

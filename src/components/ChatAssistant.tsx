@@ -3090,6 +3090,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       breakEases: easesWeights(breakStatus),
       fromLog: new Set(Object.keys(w.loads)),
       staleEased: new Set(Object.entries(w.notes).filter(([, n]) => n.staleEased).map(([name]) => name)),
+      // A2's related-lift pricing (30 Nov 2026): the card's note names the logged lift today's weight was worked out from.
+      related: new Map(Object.entries(w.notes).flatMap(([name, n]) => { const r = (n as { related?: unknown }).related; return typeof r === 'string' && r ? [[name, r] as [string, string]] : [] })),
     }
   }
 

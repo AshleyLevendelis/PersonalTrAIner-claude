@@ -29,6 +29,8 @@ export interface LiveLoadFacts {
   fromLog?: ReadonlySet<string>
   /** Lifts eased today after weeks away from that lift alone (the card's staleEased). */
   staleEased?: ReadonlySet<string>
+  /** Lifts today's card priced from a related logged lift, by name, with that lift's name (Builder A2's note `related`). */
+  related?: ReadonlyMap<string, string>
 }
 
 /** Fields read off a row, so a pricing change elsewhere (a related lift) reaches the coach without a new import. */
@@ -42,6 +44,7 @@ export function coachLoadSourceKey(ex: Row, calibrationWeek: boolean, live: Live
   if (live.staleEased?.has(ex.name)) return 'eased_lift'
   if (ex.weight_set_by_user) return 'set_by_you'
   if (live.fromLog?.has(ex.name) || ex.load_from_log) return 'history'
+  if (live.related?.has(ex.name)) return 'related_lift'
   const stored = ex.load_source as string | undefined
   if (stored === 'related_lift') return 'related_lift'
   if (stored === 'known_weight') return 'told'
@@ -105,10 +108,12 @@ export function buildCoachLiftDoses(input: {
     for (const ex of d.exercises ?? []) {
       if (ex.suggested_load_kg == null || seen.has(ex.name)) continue
       seen.add(ex.name)
-      const key = coachLoadSourceKey(ex, input.calibrationWeek, isToday ? (input.live ?? {}) : {})
+      const live = isToday ? (input.live ?? {}) : {}
+      const key = coachLoadSourceKey(ex, input.calibrationWeek, live)
+      const from = live.related?.get(ex.name)
       out.push({
         name: ex.name, day: d.day, sets: ex.sets, reps: String(ex.reps), rest_s: restSeconds(ex.rest),
-        kg: ex.suggested_load_kg ?? null, source: key, source_words: coachLoadSourceWords(key, ex),
+        kg: ex.suggested_load_kg ?? null, source: key, source_words: coachLoadSourceWords(key, from ? { ...ex, load_source_from: from } : ex),
       })
     }
   }
