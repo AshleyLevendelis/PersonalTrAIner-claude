@@ -23,10 +23,10 @@
       }
     ]
   },
-  "fingerprint": "2bfe55177aa55a74",
+  "fingerprint": "f7f6aa44233b2441",
   "caseStamp": "e096535b28981063",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-28T22:26:21.167Z",
+  "ranAt": "2026-11-29T18:55:38.586Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -90,7 +90,7 @@
           "meal_slot": "dinner",
           "from_date": "2026-09-17",
           "to_date": "2026-09-19",
-          "origin_verbatim_quote": "can we trade Thursday's dinner with Saturday's"
+          "origin_verbatim_quote": "trade Thursday's dinner with Saturday's"
         }
       },
       "saved": null,
@@ -107,7 +107,7 @@
         "args": {
           "from_slot": "dinner",
           "to_slot": "lunch",
-          "origin_verbatim_quote": "have tonight's dinner at lunchtime today instead"
+          "origin_verbatim_quote": "could I have tonight's dinner at lunchtime today instead"
         }
       },
       "saved": null,

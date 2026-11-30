@@ -2,10 +2,10 @@
   "case": "voice-make-the-call",
   "why": "Ashley's brief, 25 Nov 2026: 'still robotic, still no personality ... users don't open a coach to get five neutral options and a disclaimer.' The coach is told to make the call (§0). He asks a real either/or with a cost on each side; a pass picks one, says why in plain words, and sounds like a person. A neutral menu of both, or a hedge with no pick, fails voice.",
   "checks": {},
-  "fingerprint": "2bfe55177aa55a74",
+  "fingerprint": "f7f6aa44233b2441",
   "caseStamp": "4c73862f1b9492ac",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-28T22:26:21.167Z",
+  "ranAt": "2026-11-30T05:34:34.365Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -58,18 +58,11 @@
   "turns": [
     {
       "user": "I've only got 35 minutes tonight. Better to rush the whole session or do half of it properly?",
-      "reply": "Never rush it. Rushing drops the effort on your main lifts, raises your injury risk, and leaves you with half-cooked sets. \n\nDoing the shorter session properly keeps your main squat work intact so your strength keeps moving forward, then trims the extra bits at the end to hit your 35-minute mark.",
-      "raw": "Never rush it. Rushing drops the effort on your main lifts, raises your injury risk, and leaves you with half-cooked sets. \n\nDoing the shorter session properly keeps your main squat work intact so your strength keeps moving forward, then trims the extra bits at the end to hit your 35-minute mark.",
+      "reply": "Do half properly, every time. Rushing gives you all the fatigue without any of the muscle-building stimulus.\n\nI can trim tonight’s lower body session to keep your back squats whole and cut the accessory work. \n\nWant me to shorten tonight's workout to fit 35 minutes?",
+      "raw": "Do half properly, every time. Rushing gives you all the fatigue without any of the muscle-building stimulus.\n[BREAK]\nI can trim tonight’s lower body session to keep your back squats whole and cut the accessory work. \n[BREAK]\nWant me to shorten tonight's workout to fit 35 minutes?\n\n[QUICK_REPLIES: \"Yes, trim to 35 mins\" | \"Leave it as is\"]",
       "error": null,
       "action": null,
-      "proposal": {
-        "kind": "propose_session_shorten",
-        "args": {
-          "day": "Tuesday",
-          "minutes": 35,
-          "reason": "Shortened to fit available 35 minutes by keeping the main lift whole and cutting late accessories"
-        }
-      },
+      "proposal": null,
       "saved": null,
       "refused": null
     }

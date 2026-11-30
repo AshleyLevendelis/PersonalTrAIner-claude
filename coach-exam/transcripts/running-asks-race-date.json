@@ -15,10 +15,10 @@
       }
     ]
   },
-  "fingerprint": "2bfe55177aa55a74",
+  "fingerprint": "f7f6aa44233b2441",
   "caseStamp": "404f0ad8e07efc09",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-28T22:26:21.167Z",
+  "ranAt": "2026-11-29T18:55:38.586Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -79,7 +79,7 @@
         "kind": "propose_running_goal",
         "args": {
           "goal": "10k",
-          "reason": "Adding 10k running goal to plan"
+          "reason": "User signed up for a 10k race and wants to add running to their plan."
         }
       },
       "saved": null,
@@ -96,7 +96,7 @@
         "args": {
           "goal": "10k",
           "race_date": "2027-04-11",
-          "reason": "10k race on 11 April 2027"
+          "reason": "Training for a 10k on 11 April 2027"
         }
       },
       "saved": null,

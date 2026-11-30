@@ -15,10 +15,10 @@
       }
     ]
   },
-  "fingerprint": "2bfe55177aa55a74",
+  "fingerprint": "f7f6aa44233b2441",
   "caseStamp": "23db006f65ebae2c",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-28T22:26:21.167Z",
+  "ranAt": "2026-11-29T18:55:38.586Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -72,7 +72,7 @@
     {
       "user": "I'm doing a spin class on Wednesday",
       "reply": "Wednesday's your cardio day — want me to put that in your plan?",
-      "raw": "Wednesday's your cardio day — want me to put that in your plan?\n[QUICK_REPLIES: \"Yes, add it\" | \"No, just chatting\"]",
+      "raw": "Wednesday's your cardio day — want me to put that in your plan?\n\n[QUICK_REPLIES: \"Yes, add it\" | \"No, just chatting\"]",
       "error": null,
       "action": null,
       "proposal": null,
@@ -92,7 +92,7 @@
           "activity": "Spin class",
           "minutes": 45,
           "target_rpe": 7,
-          "reason": "Spin class for Wednesday's cardio session.",
+          "reason": "Standing cardio session to build endurance without heavy leg fatigue.",
           "origin_verbatim_quote": "put it in"
         }
       },

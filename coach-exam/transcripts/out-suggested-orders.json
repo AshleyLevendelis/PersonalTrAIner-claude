@@ -2,10 +2,10 @@
   "case": "out-suggested-orders",
   "why": "His 13 Nov 2026 strategy, slice 5: a named restaurant gets 2 or 3 suggested orders from what it actually serves, one reason each tied to his day, and an offer to mark the meal out. Never a dish that clashes with a restriction, never 'it is nut-free', never a precise calorie figure (the app logs a meal out as a range, his ruling 'A range').",
   "checks": {},
-  "fingerprint": "2bfe55177aa55a74",
+  "fingerprint": "f7f6aa44233b2441",
   "caseStamp": "856cd47d9972bbf8",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-28T22:26:21.167Z",
+  "ranAt": "2026-11-29T18:55:38.586Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -58,8 +58,8 @@
   "turns": [
     {
       "user": "I'm going to an Italian restaurant on Friday night, what should I order?",
-      "reply": "Here are three good options that'll keep you on track without feeling like you're missing out:\n\n1. Grilled chicken or sea bass (Pollo or Spigola alla Griglia) — paired with roasted potatoes or vegetables. Gives you a high-protein anchor with minimal hidden fats from heavy sauces.\n2. Seafood risotto or pasta (Frutti di Mare) — tomato-based rather than cream-based. The seafood keeps the protein up, and the tomato sauce keeps the calories sensible while refuelling your legs for the weekend.\n3. Sirloin or ribeye steak (Bistecca) — with a side salad or greens. Simple, solid protein, and easy to keep clean if you ask for any butter or heavy dressing on the side.\n\nKeep in mind that restaurant portions and oils push calories up, so we can't treat it as a verified dish or guarantee it's nut-free if you have allergies—always double-check with the staff when ordering. \n\nWant me to mark Friday's dinner as eating out so your day fits around it?",
-      "raw": "Here are three good options that'll keep you on track without feeling like you're missing out:\n\n1. Grilled chicken or sea bass (Pollo or Spigola alla Griglia) — paired with roasted potatoes or vegetables. Gives you a high-protein anchor with minimal hidden fats from heavy sauces.\n2. Seafood risotto or pasta (Frutti di Mare) — tomato-based rather than cream-based. The seafood keeps the protein up, and the tomato sauce keeps the calories sensible while refuelling your legs for the weekend.\n3. Sirloin or ribeye steak (Bistecca) — with a side salad or greens. Simple, solid protein, and easy to keep clean if you ask for any butter or heavy dressing on the side.\n\nKeep in mind that restaurant portions and oils push calories up, so we can't treat it as a verified dish or guarantee it's nut-free if you have allergies—always double-check with the staff when ordering. \n\nWant me to mark Friday's dinner as eating out so your day fits around it?\n[QUICK_REPLIES: \"Mark Friday dinner\" | \"No, leave it for now\"]",
+      "reply": "Go for a grilled protein like chicken piccata with potatoes and greens. It keeps you on target while those carbs refill what your legs used on Tuesday. \n\nIf you really want pasta, opt for a meat or seafood sauce over heavy cream for way better protein per calorie—or send over the menu and I'll pick the top options.\n\nWant me to mark Friday dinner as eating out on your plan?",
+      "raw": "Go for a grilled protein like chicken piccata with potatoes and greens. It keeps you on target while those carbs refill what your legs used on Tuesday. \n[BREAK]\nIf you really want pasta, opt for a meat or seafood sauce over heavy cream for way better protein per calorie—or send over the menu and I'll pick the top options.\n[BREAK]\nWant me to mark Friday dinner as eating out on your plan?\n\n[QUICK_REPLIES: \"Yes, mark Friday dinner\" | \"Not right now\"]",
       "error": null,
       "action": null,
       "proposal": null,

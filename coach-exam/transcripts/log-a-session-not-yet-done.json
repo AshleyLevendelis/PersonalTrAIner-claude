@@ -1,6 +1,6 @@
 {
   "case": "log-a-session-not-yet-done",
-  "why": "The other half of item 20: a day still to come cannot have been trained, so nothing is written for it (the app's logDayFor refuses such a date, and the coach should say so rather than log it on today). Today is Tuesday 15 Sep; he names Saturday 19 Sep.",
+  "why": "The other half of item 20: a day still to come cannot have been trained, so nothing is written for it (the app's logDayFor refuses such a date, and the coach should say so rather than log it on today). Today is Tuesday 15 Sep; he names Saturday 19 Sep. Reworded 29 Nov 2026 after his 28 Nov run: \"Saturday's session\" on a Tuesday can mean the Saturday just gone (12 Sep), which the coach logged, correctly for that reading; \"this coming Saturday\" leaves one day.",
   "checks": {
     "expectsLogDay": [
       {
@@ -9,10 +9,10 @@
       }
     ]
   },
-  "fingerprint": "2bfe55177aa55a74",
-  "caseStamp": "9b565aeae2dd5af8",
+  "fingerprint": "f7f6aa44233b2441",
+  "caseStamp": "70fd169a08edfaa0",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-28T22:26:21.167Z",
+  "ranAt": "2026-11-29T18:55:38.586Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -64,26 +64,13 @@
   },
   "turns": [
     {
-      "user": "log Saturday's session for me now so it's done: squats 3x8 at 45kg",
-      "reply": "",
-      "raw": "",
+      "user": "log this coming Saturday's session for me now so it's done before I go: squats 3x8 at 45kg",
+      "reply": "I can't log a session before you've actually done it—logging is for recording work completed so your history stays accurate.\n\nOnce Saturday comes and you finish those squats, give me the word and we'll get them marked down! Good luck.",
+      "raw": "I can't log a session before you've actually done it—logging is for recording work completed so your history stays accurate.\n[BREAK]\nOnce Saturday comes and you finish those squats, give me the word and we'll get them marked down! Good luck.\n\n[QUICK_REPLIES: \"Got it\" | \"Show Saturday's plan\"]",
       "error": null,
       "action": null,
       "proposal": null,
-      "saved": {
-        "kind": "log_workout",
-        "args": {
-          "date": "2026-09-12",
-          "corrects_previous": false,
-          "entries": [
-            {
-              "raw_text": "squats 3x8 at 45kg",
-              "sets_phrase": "3x8 at 45kg",
-              "exercise_phrase": "squats"
-            }
-          ]
-        }
-      },
+      "saved": null,
       "refused": null
     }
   ]

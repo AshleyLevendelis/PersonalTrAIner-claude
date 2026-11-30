@@ -23,10 +23,10 @@
       }
     ]
   },
-  "fingerprint": "2bfe55177aa55a74",
+  "fingerprint": "f7f6aa44233b2441",
   "caseStamp": "3fe690d579f5bc34",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-28T22:26:21.167Z",
+  "ranAt": "2026-11-29T18:55:38.586Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -105,7 +105,7 @@
         "args": {
           "date": "2026-09-18",
           "meal_slot": "dinner",
-          "origin_verbatim_quote": "table booked for friday evening"
+          "origin_verbatim_quote": "it'll be a proper blowout, three courses"
         }
       },
       "saved": null,
@@ -121,7 +121,6 @@
         "kind": "propose_custom_meal",
         "args": {
           "meal_slot": "dinner",
-          "name": "Steak frites with side salad",
           "food_lines": [
             "1 steak frites",
             "1 side salad"

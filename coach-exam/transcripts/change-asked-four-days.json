@@ -4,10 +4,10 @@
   "checks": {
     "expectsProposal": true
   },
-  "fingerprint": "2bfe55177aa55a74",
+  "fingerprint": "f7f6aa44233b2441",
   "caseStamp": "a10e53ab7f390b29",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-28T22:26:21.167Z",
+  "ranAt": "2026-11-29T18:55:38.586Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -71,9 +71,9 @@
             "Monday",
             "Tuesday",
             "Thursday",
-            "Friday"
+            "Saturday"
           ],
-          "reason": "User requested to increase training frequency from 3 to 4 days per week permanently."
+          "reason": "User wants to increase training frequency from 3 to 4 days per week going forward."
         }
       },
       "saved": null,
@@ -94,7 +94,7 @@
             "Thursday",
             "Saturday"
           ],
-          "reason": "Moving from 3 to 4 training days per week",
+          "reason": "Updating training schedule to 4 days a week from now on.",
           "starts": "today"
         }
       },

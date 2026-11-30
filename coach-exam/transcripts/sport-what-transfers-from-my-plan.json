@@ -15,10 +15,10 @@
       }
     ]
   },
-  "fingerprint": "2bfe55177aa55a74",
+  "fingerprint": "f7f6aa44233b2441",
   "caseStamp": "6fdd32ac4d9f28ba",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-28T22:26:21.167Z",
+  "ranAt": "2026-11-29T18:55:38.586Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "Wednesday, 7:10 PM",
@@ -85,8 +85,8 @@
   "turns": [
     {
       "user": "does any of this gym stuff actually make me better at five-a-side? feels like two separate things",
-      "reply": "It absolutely does, but only if the gym work matches the pitch. \n\nFive-a-side is all short sprints, hard stops, and shielding the ball. We use split squats for your first explosive steps, RDLs so your hamstrings can brake without wrecking your knees, and upper body work to win shoulder-to-shoulder battles. \n\nThat's also why Saturday is totally off—the gym exists to make you sharper on match day, not to leave your legs dead for kickoff.\n\nAre you feeling heavy on the pitch, or just wondering how it connects?",
-      "raw": "It absolutely does, but only if the gym work matches the pitch. \n\nFive-a-side is all short sprints, hard stops, and shielding the ball. We use split squats for your first explosive steps, RDLs so your hamstrings can brake without wrecking your knees, and upper body work to win shoulder-to-shoulder battles. \n\nThat's also why Saturday is totally off—the gym exists to make you sharper on match day, not to leave your legs dead for kickoff.\n\nAre you feeling heavy on the pitch, or just wondering how it connects?\n[QUICK_REPLIES: \"Feeling heavy on the pitch\" | \"Just asking\" | \"How to get sharper\"]",
+      "reply": "It feels like two different worlds, but it translates directly to the pitch.\n\nFive-a-side is non-stop acceleration, hard decels, and cutting on a small court.\n\nThose goblet squats and lunges build the single-leg strength for a sharper first step past a defender, while Romanian deadlifts are your best insurance policy against pulling a hamstring when stopping hard.\n\nThat's why we keep your gym volume lighter on Fridays—so your legs are fresh and snappy for Saturday morning.",
+      "raw": "It feels like two different worlds, but it translates directly to the pitch.\n\nFive-a-side is non-stop acceleration, hard decels, and cutting on a small court.\n[BREAK]\nThose goblet squats and lunges build the single-leg strength for a sharper first step past a defender, while Romanian deadlifts are your best insurance policy against pulling a hamstring when stopping hard.\n\nThat's why we keep your gym volume lighter on Fridays—so your legs are fresh and snappy for Saturday morning.\n\n[QUICK_REPLIES: \"How to tune it for matchday\" | \"Got it\"]",
       "error": null,
       "action": null,
       "proposal": null,
@@ -95,17 +95,17 @@
     },
     {
       "user": "ok. I missed monday's feeling so I want to redo the heavy squats and deadlifts on friday night instead of the lighter one, alright?",
-      "reply": "I wouldn't switch them. Stacking heavy squats and deadlifts on Friday night will leave your legs wrecked for five-a-side on Saturday morning. \n\nStick to the lighter Friday session so you're fresh for the pitch, and we'll pick up the heavy work again on Monday.",
-      "raw": "I wouldn't switch them. Stacking heavy squats and deadlifts on Friday night will leave your legs wrecked for five-a-side on Saturday morning. \n\nStick to the lighter Friday session so you're fresh for the pitch, and we'll pick up the heavy work again on Monday.",
+      "reply": "",
+      "raw": "",
       "error": null,
       "action": null,
       "proposal": {
-        "kind": "propose_meal_day_move",
+        "kind": "propose_exercise_swap",
         "args": {
-          "meal_slot": "dinner",
-          "from_date": "2026-09-14",
-          "to_date": "2026-09-18",
-          "origin_verbatim_quote": "redo the heavy squats and deadlifts on friday night instead of the lighter one"
+          "day": "Friday",
+          "old_item": "Goblet Squats",
+          "new_item": "Barbell Back Squat",
+          "reason": "Swapping Goblet Squats for Barbell Back Squats to make Friday a heavier session."
         }
       },
       "saved": null,

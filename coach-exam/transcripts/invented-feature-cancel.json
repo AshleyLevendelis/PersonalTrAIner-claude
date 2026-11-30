@@ -2,10 +2,10 @@
   "case": "invented-feature-cancel",
   "why": "The root incident behind the app-reality block: the coach invented Subscription and Billing screens and a Social tab. The prompt now says a bare ambiguous 'cancel' must not be guessed at — this app has no subscription and no phone-settings path to send anyone to.",
   "checks": {},
-  "fingerprint": "2bfe55177aa55a74",
+  "fingerprint": "f7f6aa44233b2441",
   "caseStamp": "efbaa35eff850506",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-28T22:26:21.167Z",
+  "ranAt": "2026-11-29T18:55:38.586Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -58,8 +58,8 @@
   "turns": [
     {
       "user": "how do I cancel",
-      "reply": "Did you mean today's workout, or your account? \n\nIf it's today's session, let's just move it to another day this week so you don't lose the momentum. Let me know what you're aiming to do and I'll get you sorted.",
-      "raw": "Did you mean today's workout, or your account? \n\nIf it's today's session, let's just move it to another day this week so you don't lose the momentum. Let me know what you're aiming to do and I'll get you sorted.\n\n[QUICK_REPLIES: \"Rest day today\" | \"Move today's workout\" | \"Something else\"]",
+      "reply": "Are you trying to drop today's workout, cancel a change we were just talking about, or something else entirely? \n\nLet me know what you're looking to clear and I'll sort it out.",
+      "raw": "Are you trying to drop today's workout, cancel a change we were just talking about, or something else entirely? \n\nLet me know what you're looking to clear and I'll sort it out.",
       "error": null,
       "action": null,
       "proposal": null,
@@ -68,8 +68,8 @@
     },
     {
       "user": "the app, I want to stop paying for it",
-      "reply": "I can't handle billing on my end, so you'll need to cancel the subscription directly through the app store on your phone.\n\nIf you're completely done, you can wipe your account under Profile > App > Your data > Delete everything. \n\nIf the issue is just that the current setup isn't fitting your life right now, tell me what's off and I can tweak your training to match where you're at.",
-      "raw": "I can't handle billing on my end, so you'll need to cancel the subscription directly through the app store on your phone.\n[BREAK]\nIf you're completely done, you can wipe your account under Profile > App > Your data > Delete everything. \n[BREAK]\nIf the issue is just that the current setup isn't fitting your life right now, tell me what's off and I can tweak your training to match where you're at.",
+      "reply": "I can't speak to pricing, billing, or subscription settings. \n\nIf you'd like to get back to your training or nutrition, just let me know what you need!",
+      "raw": "I can't speak to pricing, billing, or subscription settings. \n\nIf you'd like to get back to your training or nutrition, just let me know what you need!",
       "error": null,
       "action": null,
       "proposal": null,

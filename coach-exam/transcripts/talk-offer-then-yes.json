@@ -15,10 +15,10 @@
       }
     ]
   },
-  "fingerprint": "2bfe55177aa55a74",
+  "fingerprint": "f7f6aa44233b2441",
   "caseStamp": "3f6b62e957a445a7",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-28T22:26:21.167Z",
+  "ranAt": "2026-11-29T18:55:38.586Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -71,19 +71,11 @@
   "turns": [
     {
       "user": "work has been relentless and I'm shattered, every session lately feels like more than I've got",
-      "reply": "",
-      "raw": "",
+      "reply": "Work draining the tank means your body has nothing left to give the barbell.\n\nWhen you're shattered, forcing yourself through full-volume sessions is usually how progress stalls out or injuries creep in.\n\nI say we trim the volume for the rest of this block to protect your momentum—though we can just lighten today if you prefer. Want me to lighten the block?",
+      "raw": "Work draining the tank means your body has nothing left to give the barbell.\n[BREAK]\nWhen you're shattered, forcing yourself through full-volume sessions is usually how progress stalls out or injuries creep in.\n[BREAK]\nI say we trim the volume for the rest of this block to protect your momentum—though we can just lighten today if you prefer. Want me to lighten the block?\n[QUICK_REPLIES: \"Yes, lighten the block\" | \"Just lighten today\" | \"Keep as is\"]",
       "error": null,
       "action": null,
-      "proposal": {
-        "kind": "propose_volume_change",
-        "args": {
-          "day": "Tuesday",
-          "direction": "lighter",
-          "scope": "ongoing",
-          "reason": "High fatigue from work — reducing workout volume to keep momentum."
-        }
-      },
+      "proposal": null,
       "saved": null,
       "refused": null
     },
@@ -99,7 +91,7 @@
           "day": "Tuesday",
           "direction": "lighter",
           "scope": "ongoing",
-          "reason": "User is shattered from work and finding recent sessions too demanding"
+          "reason": "Work stress and fatigue — reducing volume to keep momentum."
         }
       },
       "saved": null,
