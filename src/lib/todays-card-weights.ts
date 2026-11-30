@@ -222,14 +222,14 @@ export function liveRowExercise(
     ? ex.suggested_load_kg : null
   const progressedLoad = progressedLoads[ex.name]
     ?? (printedEasedFrom != null ? easeWeightKg(printedEasedFrom, layoff, getExerciseEntry(ex.name)) : undefined)
-  const loaded = progressedLoad != null
+  const rowEx = progressedLoad != null
     ? withWorkingLoadKg(withAdded, progressedLoad, profile)
     : withAdded
   // WHERE A RELATED LIFT PRICED IT (30 Nov 2026): said on the row itself, so every reader of today's row (the card,
   // the coach) can name the lift the number came from. Render-time only; never written to the plan.
   const relatedFrom = notes?.[ex.name]?.related
-  const rowEx = relatedFrom && progressedLoad != null && printedEasedFrom == null
-    ? { ...loaded, load_source: 'related_lift' as const, load_source_from: relatedFrom }
-    : loaded
-  return { rowEx, printedEasedFrom, progressedLoad }
+  const shown = relatedFrom && progressedLoad != null && printedEasedFrom == null
+    ? { ...rowEx, load_source: 'related_lift' as const, load_source_from: relatedFrom }
+    : rowEx
+  return { rowEx: shown, printedEasedFrom, progressedLoad }
 }
