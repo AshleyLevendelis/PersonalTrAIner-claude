@@ -28,7 +28,7 @@ for (const [f, re] of fields) {
   check(`${f}: sent as its own field`, new RegExp(`${f}: awareness\\.${f} \\?\\? null,`).test(chat))
   check(`${f}: printed by the server only when it has something in it`, new RegExp(`typeof context\\.${f} === 'string' && context\\.${f}\\.trim\\(\\) \\? \`\\n\\$\\{String\\(context\\.${f}\\)\\.slice\\(0, \\d+\\)\\}`).test(fn))
 }
-check('the turn reads them with the eaten log, and a failure tells the coach nothing rather than stopping the turn', /awareness: await readAwareness\(eatenToday\)\.catch\(\(\) => \(\{\}\)\)/.test(chat) && /context: buildContext\(eatenByDay, weekReview, patterns, awareness \?\? \{\}(?:, [^)]*)?\)/.test(chat))
+check('the turn reads them with the eaten log, and a failure tells the coach nothing rather than stopping the turn', /(?:awareness: await )?readAwareness\(eatenToday\)\.catch\(\(\) => \(\{\}\)\)/.test(chat) && /context: buildContext\(eatenByDay, weekReview, patterns, awareness \?\? \{\}(?:, [^)]*)?\)/.test(chat))
 console.log('\n2. The rules that go with them')
 check('how each lift felt: quote his answer, never promise a different number', /quote their own answer from HOW EACH LIFT FELT; the app already moves the weight off it, so never promise a different number\./.test(fn))
 check('setup answers: explain from them, never contradict them', /Explain a plan or meal choice from SETUP ANSWERS when it is the reason; never contradict those counts\./.test(fn))

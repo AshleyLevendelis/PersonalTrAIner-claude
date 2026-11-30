@@ -106,7 +106,7 @@ import { logDayFor, refusalToTakeOff, type PastLogDay } from '@/lib/chat-log-dat
 import { planStartDate } from '@/lib/program-calendar'
 import { ask, whichOne, didNotSave, bestReadingOf, recordPhrase, weeksOnPlanSentence, turnedDownLine, whenSaid, NOT_LOADED_YET, WEEK_NOT_LOADED, RECEIPTS, RECEIPTS_UNDONE, SESSION_KIND_BLOCK_ADDED, sessionKindOtherDayDone, LOG_WORDS, OFFER_UNREACHABLE, SCOPE, MORE_MEALS, DAY_MOVE, REBALANCE, PLAN_RESTART, layoffCardLine, coachShortcutLabel } from '@/lib/coach-voice'
 import { layoffStatus, NO_LAYOFF, easesWeights, type LayoffStatus } from '@/lib/layoff'
-import { buildCoachLiftDoses, type LiveLoadFacts } from '@/lib/coach-load-source'
+import { buildCoachLiftDoses, liveLoadFactsFromCard, type LiveLoadFacts } from '@/lib/coach-load-source'
 import { restartStillOffered } from '@/lib/plan-restart'
 import { getLastWorkingSessionDate, getSetsForDates, readSetsForDate, ensureSessionSynced, writeHistoricalSession, type SaveSetInput } from '@/lib/set-log-store'
 import { isHedged } from '@/lib/definite-mention'
@@ -3076,7 +3076,14 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       proteinTargetG: macros?.protein ?? 0,
       tooHard: tirednessBuilding(recentLogsRef.current, eatenToday),
     })
-    return { eatenByDay, weekReview, patterns, awareness: await readAwareness(eatenToday).catch(() => ({})), liveLoads: await readLiveLoads().catch(() => null) }
+    // SIDE BY SIDE, AND CAPPED (the lead's review of round 7, S2): the card's weights are read beside the awareness
+    // blocks, never after them, and a slow read gives up at 3 s rather than holding the message (the coach is then
+    // sent the plan's own sources).
+    const [awareness, liveLoads] = await Promise.all([
+      readAwareness(eatenToday).catch(() => ({})),
+      Promise.race([readLiveLoads().catch(() => null), new Promise<null>(resolve => setTimeout(() => resolve(null), 3000))]),
+    ])
+    return { eatenByDay, weekReview, patterns, awareness, liveLoads }
   }
 
   /** Today's card's own sources (his log, a lift eased after weeks away), read with the card's function for this turn. */
@@ -3086,13 +3093,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     if (!profile.id || !row) return null
     const { todaysCardWeights } = await import('@/lib/todays-card-weights')
     const w = await todaysCardWeights({ profileId: profile.id, today: activeSession.date, liveWeek: openerWeek, workout: row, liveWeekPlan: liveWeekDays, mesocycle, planCreatedAt: planCreatedAt ?? profile.created_at, currentWeek: mesocycle.find(m => m.week_number === openerWeek), profile: poolProfile, layoff: breakStatus })
-    return {
-      breakEases: easesWeights(breakStatus),
-      fromLog: new Set(Object.keys(w.loads)),
-      staleEased: new Set(Object.entries(w.notes).filter(([, n]) => n.staleEased).map(([name]) => name)),
-      // A2's related-lift pricing (30 Nov 2026): the card's note names the logged lift today's weight was worked out from.
-      related: new Map(Object.entries(w.notes).flatMap(([name, n]) => { const r = (n as { related?: unknown }).related; return typeof r === 'string' && r ? [[name, r] as [string, string]] : [] })),
-    }
+    return liveLoadFactsFromCard(w, easesWeights(breakStatus))
   }
 
   const callGemini = async (userMessage: string, placeholderId?: string, facts?: ReturnType<typeof readTurnFacts>, replyTo: ReplyRef | null = null): Promise<ChatApiResponse> => {
