@@ -389,7 +389,7 @@ export function ExerciseRow({
           loadIsEstimate={loadIsUnverified}
           // Derived ONCE, above, and passed down: formatRampSets is the one
           // place percentages become kilos.
-          rampSets={ramp && ramp.kind !== 'stale' ? ramp.sets.map(r => ({ setNumber: r.setNumber, kg: 'kg' in r ? r.kg : undefined, reps: r.reps })) : undefined}
+          rampSets={ramp && ramp.kind !== 'stale' ? ramp.sets.map(r => ({ setNumber: r.setNumber, kg: 'kg' in r ? r.kg : undefined, reps: r.reps, percent: 'percent' in r ? r.percent : undefined })) : undefined}
           rampKind={ramp?.kind}
           calibration={isCalibrationWeek}
           askEffort={askEffort}

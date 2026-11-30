@@ -4782,6 +4782,9 @@ function balanceWeeklyStructure(
     days[dayIdx].exercises[exIdx] = rebuildExerciseForSwap(
       days[dayIdx].exercises[exIdx], replacement, experience, profile, pool, allSelectedNames, styleConfig,
     )
+    // A COMPOUND THAT TAKES AN ISOLATION SLOT GOES IN WITH THE COMPOUNDS (30 Nov 2026): the slot keeps its place
+    // otherwise, and an end-of-day face pull swapped for a press left the press after the laterals.
+    days[dayIdx].exercises = withCompoundPlaced(days[dayIdx].exercises, exIdx, oldName)
   }
 
   // Final Generator round, Fix 2: when there's no accessory slot LEFT to
@@ -4834,16 +4837,8 @@ function balanceWeeklyStructure(
     // crushers: a multi-joint lift done on shoulders and triceps that isolation had already tired, and labelled the
     // main lift. A compound added here sits after the day's last compound and before its first isolation, finisher,
     // trunk or carry move, never between a superset's two halves.
-    if (isPlacedWithCompounds(entry)) {
-      const at = list.findIndex(e => e.name === entry.name)
-      const firstLater = slotAfterCompounds(list, at)
-      if (at !== -1 && firstLater !== -1 && firstLater < at) {
-        let to = firstLater
-        while (to > 0 && list[to - 1].superset_label && list[to - 1].superset_label === list[to].superset_label) to--
-        const [added] = list.splice(at, 1)
-        list.splice(to, 0, added)
-      }
-    }
+    const at = list.findIndex(e => e.name === entry.name)
+    if (at !== -1) days[dayIdx].exercises = withCompoundPlaced(list, at)
   }
 
   // Mirror of addExercise — removes the weakest excess-pattern accessory
@@ -8176,7 +8171,7 @@ export const BEGINNER_MAX_WORKING_SETS = 18
 export const LOWER_BACK_MAX_WORKING_SETS = 22
 
 /** A multi-joint lift of the session's main work: not isolation, a finisher, trunk work, a carry or cardio. */
-function isPlacedWithCompounds(e: ExerciseEntry): boolean {
+export function isPlacedWithCompounds(e: ExerciseEntry): boolean {
   return (e.mechanics_tier === 'tier1_compound' || e.mechanics_tier === 'tier2_compound')
     && e.movement_pattern !== 'core' && e.movement_pattern !== 'carry'
 }
@@ -8197,6 +8192,33 @@ export function slotAfterCompounds(list: ReadonlyArray<{ name: string }>, addedA
     const en = findEntry(e.name)
     return !!en && en.mechanics_tier !== 'primer' && !isPlacedWithCompounds(en)
   })
+}
+
+/**
+ * A COMPOUND PUT INTO A DAY GOES IN WITH THE COMPOUNDS — one rule for every path that adds a lift or replaces one in
+ * place (23 Nov 2026 for additions; widened 30 Nov 2026, his push day: Neutral-Grip Dumbbell Press sat after Lateral
+ * Raises and Straight-Bar Tricep Pushdown, because a swap, a ban, a rebuild and generation's own balance swap all keep
+ * the outgoing slot's position, and the outgoing slot was the day's last isolation move). CSCS, mine: a multi-joint
+ * press done on shoulders and triceps that isolation has already tired is a weaker, riskier set, so it sits after the
+ * day's last compound and before its first isolation, finisher, trunk or carry move.
+ *
+ * Returns a NEW list with the lift at `at` moved, or the same list when nothing moves. It moves nothing when:
+ * the lift is not a compound; it replaced a compound (`outgoingName`), so it keeps the place he or the plan gave that
+ * lift; it is half of a superset; or it already sits with the compounds. Never between a superset's two halves.
+ */
+export function withCompoundPlaced<T extends { name: string; superset_label?: string | null }>(list: T[], at: number, outgoingName?: string): T[] {
+  const incoming = list[at] ? findEntry(list[at].name) : undefined
+  if (!incoming || !isPlacedWithCompounds(incoming) || list[at].superset_label) return list
+  const outgoing = outgoingName ? findEntry(outgoingName) : undefined
+  if (outgoing && isPlacedWithCompounds(outgoing)) return list
+  const firstLater = slotAfterCompounds(list, at)
+  if (firstLater === -1 || firstLater >= at) return list
+  let to = firstLater
+  while (to > 0 && list[to - 1].superset_label && list[to - 1].superset_label === list[to].superset_label) to--
+  const next = [...list]
+  const [moved] = next.splice(at, 1)
+  next.splice(to, 0, moved)
+  return next
 }
 
 /**
@@ -10537,7 +10559,9 @@ export function generateMesocycle(
             // two sets to an 18-set beginner day.
             const setCap = sessionSetCap(profile, experience) ?? Infinity
             if (beginnerWorkingSets(d) + 2 > setCap) continue
-            days[i] = { ...d, exercises: [...d.exercises, { ...weekPull, sets: 2, superset_label: undefined, rest: weekPull.rest === 'alternate' ? '60s' : weekPull.rest }] }
+            // ...in with the day's compounds, never after its isolation work (withCompoundPlaced, 30 Nov 2026).
+            const withPull = [...d.exercises, { ...weekPull, sets: 2, superset_label: undefined, rest: weekPull.rest === 'alternate' ? '60s' : weekPull.rest }]
+            days[i] = { ...d, exercises: withCompoundPlaced(withPull, withPull.length - 1) }
             pullAddedOn.set(d.day, weekPull.name)
             if (sum(isPush) <= sum(isPull) * 1.5) break
           }
@@ -10757,7 +10781,7 @@ export function generateMesocycle(
             if (!t) break
             list = list.map((e, k) => (k === t.k ? { ...e, sets: e.sets - 1 } : e))
           }
-          if (estimateDaySeconds({ ...d, exercises: list }) <= maxSeconds) w.days[i] = { ...d, exercises: list }
+          if (estimateDaySeconds({ ...d, exercises: list }) <= maxSeconds) w.days[i] = { ...d, exercises: withCompoundPlaced(list, list.findIndex(e => e.name === added)) }
         }
         const lists = loadingWeeks.map(w => w.days.find(d => d.day === dn)?.exercises.map(e => e.name) ?? []).filter(l => l.length > 0)
         if (lists.length < 2) continue

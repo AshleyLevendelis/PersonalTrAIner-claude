@@ -2,7 +2,7 @@ import { blockSwapWeeks } from './block-swap-until'
 import type { MesocycleWeek, Exercise, UserProfile } from './types'
 import type { DayGuard } from './plan-guard'
 import { getSmartReplacements, NEAREST_PATTERN_FALLBACK, type ExerciseEntry, getExerciseEntry} from './exercise-db'
-import { getConstrainedPool, getFlaggedJoints, daysOwnPatterns, mapMovementPattern, mapTier, deriveFatigueCost, fixedUnitPrescription, isTempoEligible, repRangeForIncomingExercise, knownWorkingWeightsFor, EQUIPMENT_QUALITY_TIERS, hasBetterLoadingPeer, POOL_WIDE_IMPLEMENT_TIERS } from './exercise-plan'
+import { getConstrainedPool, getFlaggedJoints, daysOwnPatterns, mapMovementPattern, mapTier, deriveFatigueCost, fixedUnitPrescription, isTempoEligible, repRangeForIncomingExercise, knownWorkingWeightsFor, EQUIPMENT_QUALITY_TIERS, hasBetterLoadingPeer, POOL_WIDE_IMPLEMENT_TIERS, withCompoundPlaced } from './exercise-plan'
 import { prescribeLoad, type LoadPrescription, isExternallyLoaded, DELOAD_LOAD_FRACTION } from './load-prescription'
 import { getGoalPolicy } from './goal-policies'
 import { resolveLoadFields, primerPrescription } from './warmup'
@@ -807,9 +807,10 @@ export async function swapExerciseInMesocycle(params: SwapExerciseParams): Promi
     if (!week.is_deload && typeof replaced.suggested_load_kg === 'number' && replaced.suggested_load_kg > 0) {
       previousLoadingKg = replaced.suggested_load_kg
     }
-    const exercises = clearOrphanedSupersetLabels(
+    // A press swapped into an isolation slot goes in with the compounds (withCompoundPlaced, 30 Nov 2026).
+    const exercises = withCompoundPlaced(clearOrphanedSupersetLabels(
       day.exercises.map((e, i) => (i === exIndex ? replaced : e))
-    )
+    ), exIndex, slot.name)
     const days = week.days.map(d => (d.day === dayName ? { ...d, exercises } : d))
     // THE SHARED TAIL, added 13 Sep 2026. A swap used to end here, re-running
     // none of the passes that keep a day sane — and applyReplacement above
@@ -897,9 +898,9 @@ export async function banExerciseFromMesocycle(params: BanExerciseParams): Promi
 
       const replacement = candidates[0].exercise
       const replaced = await buildReplacementSlot(oldSlot, replacement, profile, week, isMainLiftSlot(oldSlot), calibrates(mesocycle))
-      const exercises = clearOrphanedSupersetLabels(
+      const exercises = withCompoundPlaced(clearOrphanedSupersetLabels(
         day.exercises.map((e, i) => (i === idx ? replaced : e))
-      )
+      ), idx, oldSlot.name)
       return { ...day, exercises }
     }))
     // Same tail as the swap, and for the same reason: a ban is a swap that

@@ -2,6 +2,7 @@ import { isExternallyLoaded } from './load-prescription'
 import { getExerciseEntry } from './exercise-db'
 import type { MesocycleWeek, Exercise, UserProfile } from './types'
 import { getReplacementCandidates, buildReplacementSlot, calibrates, isMainLiftSlot } from './mesocycle-edit'
+import { withCompoundPlaced } from './exercise-plan'
 import { settleWeek, clearOrphanedSupersetLabels } from './settle-week'
 import { dayAnchorExercise } from './session-derive'
 
@@ -156,7 +157,10 @@ export async function rebuildDayAroundMainLift(params: RebuildSessionParams): Pr
     return { ...NOTHING(mesocycle, `I couldn't find anything different for ${dayName} that works with your equipment and injuries.`), kept, mainLift: mainLift?.name ?? null }
   }
 
-  const days = week.days.map(d => (d.day === dayName ? { ...d, exercises: clearOrphanedSupersetLabels(next) } : d))
+  // A compound rebuilt into an isolation slot goes in with the compounds (withCompoundPlaced, 30 Nov 2026).
+  let rebuilt = clearOrphanedSupersetLabels(next)
+  for (const r of replaced) rebuilt = withCompoundPlaced(rebuilt, rebuilt.findIndex(e => e.name === r.to), r.from)
+  const days = week.days.map(d => (d.day === dayName ? { ...d, exercises: rebuilt } : d))
   const settled = settleWeek({ ...week, days }, dayName, profile).week
 
   return {

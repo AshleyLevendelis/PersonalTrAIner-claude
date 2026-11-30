@@ -60,16 +60,18 @@ check('4b. a lighter variant keeps its own discount (close-grip under flat bench
 // 5. the words
 check('5a. the note names the lift, the set and per hand', relatedLiftNote({ kg: 55, fromName: 'Neutral-Grip Dumbbell Press', fromKg: 25, fromReps: 9, fromPerHand: true })
   === 'From your Neutral-Grip Dumbbell Press (25 kg per hand × 9): about 55 kg here to start. Go up if it moves fast.')
-check('5b. the chip says it is from a related lift, never "from your last session"', loadSourceLabel('related') === 'from a related lift')
+check('5b. the chip says it is from a related lift, never "from your last session"', loadSourceLabel('related_lift') === 'from a related lift')
 
 // 6. the card is wired: only when this lift has no log of its own, never over a setup number, and labelled
 const strip = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '')
 const card = strip('../src/lib/todays-card-weights.ts')
 check('6a. asked only when the lift\'s own log has nothing', /if \(rec \|\| ex\.suggested_load_kg == null\) return \[ex\.name, rec, 'load'\]/.test(card) && /relatedLiftPriceFor\(/.test(card))
 check('6b. a setup number stands', /ex\.load_source === 'known_weight' \? null/.test(card))
-check('6c. the related number reaches the row with its note', /nextLoads\[name\] = r\.kg/.test(card) && /relatedLiftNote\(r\)/.test(card))
+check('6c. the related number reaches the row with its note', /nextLoads\[name\] = r\.kg/.test(card) && /relatedLiftNote\(r\)/.test(card)
+  && /load_source: 'related_lift' as const, load_source_from: relatedFrom/.test(card))
 const panel = strip('../src/components/exercise/TodayPanel.tsx')
-check('6d. the chip reads "related", ahead of "logged"', panel.indexOf("?.related) return 'related'") > 0 && panel.indexOf("?.related) return 'related'") < panel.indexOf("!= null) return 'logged'"))
+check('6d. the chip reads "related_lift", ahead of "logged"', panel.indexOf("?.related) return 'related_lift'") > 0 && panel.indexOf("?.related) return 'related_lift'") < panel.indexOf("!= null) return 'logged'"))
+check('6e. today\'s row carries the source and the lift it came from (the coach reads the row)', /notes: progressionNotes/.test(panel))
 
 console.log(`\n${ran} checks ran, ${failures} failed`)
 if (failures > 0) process.exit(1)

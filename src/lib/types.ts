@@ -395,7 +395,11 @@ export interface Exercise {
    * are still out there carrying 'estimate'; isUnverifiedLoadSource() treats
    * both (and undefined) as "still a guess".
    */
-  load_source?: 'estimate' | 'known_weight' | 'assumed_body'
+  // 'related_lift' is TODAY'S ROW only (liveRowExercise, 30 Nov 2026): a lift never logged, priced from the same lift
+  // on the other free-weight implement (related-lift-price.ts). Never written into a plan.
+  load_source?: 'estimate' | 'known_weight' | 'assumed_body' | 'related_lift'
+  /** With load_source 'related_lift': the logged lift the number came from, e.g. "Neutral-Grip Dumbbell Press". */
+  load_source_from?: string
   /**
    * (3 Nov 2026) This week's number is a weight she LIFTED, written in by a calibration anchor, the beat-target offer
    * or a rebuild carrying an earned weight (patchBlockFromLiftedKg). The proportion clamps in enforceLoadCoherence keep

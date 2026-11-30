@@ -292,6 +292,53 @@ check('...and a working row appears the moment it is pressed, with no other inte
 check('...leaving the build-up alone', (afterSet.warm?.length ?? 0) === (after.warm?.length ?? 0),
   { before: after.warm?.length, after: afterSet.warm?.length })
 
+// ---- 6. The build-up follows Set 1, and never takes its weight (30 Nov 2026) ----
+// His bench: printed 52.5, ladder to 47.5, Set 1 lifted at 60, and R1's box held 60. Every check runs every time.
+console.log('\n  6. THE BUILD-UP FOLLOWS SET 1, AND A WARM-UP NEVER TAKES ITS WEIGHT')
+const num = v => { const n = parseFloat(v ?? ''); return Number.isFinite(n) ? n : null }
+const before6 = await readCard(LOADED)
+const topOf = c => { const n = (c.warm ?? []).map(r => num(r.weight?.placeholder)).filter(x => x != null); return n.length ? Math.max(...n) : null }
+const warmTop0 = topOf(before6)
+const set1Kg = num(before6.work?.[0]?.weight?.placeholder)
+const heavier = set1Kg != null ? Math.round((set1Kg * 1.3) / 2.5) * 2.5 : null
+const typeInto = async (kind, index, text) => {
+  const ok = await ev(`(() => {
+    const card = [...document.querySelectorAll('[data-exercise-name]')].find(x => x.getAttribute('data-exercise-name') === ${JSON.stringify(LOADED)})
+    const row = card?.querySelectorAll('[data-testid="${kind}"]')[${index}]
+    const input = row?.querySelector('input'); if (!input) return false
+    input.scrollIntoView({ block: 'center' }); input.focus(); input.select(); return true
+  })()`)
+  if (ok) await send('Input.insertText', { text })
+  await wait(400)
+  return ok
+}
+await typeInto('working-row', 0, String(heavier ?? ''))
+const typed6 = await readCard(LOADED)
+const warmTop1 = topOf(typed6)
+check(`typing a heavier Set 1 (${heavier} kg over ${set1Kg}) moves the top warm-up toward it`, warmTop0 != null && warmTop1 != null && heavier != null && warmTop1 > warmTop0 && warmTop1 < heavier, { warmTop0, warmTop1, heavier })
+const ladder6 = (typed6.warm ?? []).map(r => num(r.weight?.placeholder)).filter(x => x != null)
+check('...and the build-up still climbs, every numbered row under Set 1', ladder6.length >= 3 && ladder6.every((kg, i) => kg < heavier && (i === 0 || kg >= ladder6[i - 1])), ladder6)
+check('...with the same number of rows as before', (typed6.warm?.length ?? -1) === (before6.warm?.length ?? -2))
+await typeInto('warmup-row', 0, String(heavier ?? ''))
+const tick = await ev(`(() => {
+  const card = [...document.querySelectorAll('[data-exercise-name]')].find(x => x.getAttribute('data-exercise-name') === ${JSON.stringify(LOADED)})
+  const row = card?.querySelectorAll('[data-testid="warmup-row"]')[0]
+  const b = [...(row?.querySelectorAll('button') ?? [])].find(x => /warm.?up/i.test(x.getAttribute('aria-label') || '') && /save|log/i.test(x.getAttribute('aria-label') || ''))
+  if (!b) return null; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+})()`)
+check('warm-up 1 has its tick to press', !!tick)
+if (tick) for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: tick.x, y: tick.y, button: 'left', clickCount: 1 })
+await wait(700)
+const refused = await ev(`(() => {
+  const card = [...document.querySelectorAll('[data-exercise-name]')].find(x => x.getAttribute('data-exercise-name') === ${JSON.stringify(LOADED)})
+  const t = card?.innerText || ''
+  const m = /[0-9.]+ kg is (?:your|over your) working weight[^\\n]*/.exec(t)
+  return { said: m ? m[0] : null, caption: card?.querySelector('[data-testid="ramp-summary"]')?.textContent?.trim() ?? null }
+})()`)
+check('a warm-up ticked at Set 1\'s weight is refused, saying it is a working set', /working weight/.test(refused?.said ?? '') && /Set 1|working set/.test(refused?.said ?? ''), refused)
+check('...and nothing was logged as a warm-up', /^0 of/i.test(refused?.caption ?? ''), refused?.caption)
+await shoot('warmup-rows-follow')
+
 // ---- 5. Not offered where there is nothing to build up to -----------------
 console.log('\n  5. NOT OFFERED WHERE THERE IS NO WEIGHT')
 await openCard(BODYWEIGHT)

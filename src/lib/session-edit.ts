@@ -34,7 +34,7 @@ import { getExerciseEntry, type ExerciseEntry } from './exercise-db'
 import type { LoadPrescription } from './load-prescription'
 import { settleWeek } from './settle-week'
 import { applyReplacement, type SwapScope } from './mesocycle-edit'
-import { mapTier } from './exercise-plan'
+import { mapTier, isPlacedWithCompounds, withCompoundPlaced } from './exercise-plan'
 import { isMovementPrepRow } from './session-duration'
 
 /**
@@ -349,6 +349,11 @@ function fallbackRest(exercises: Exercise[]): string {
  * the middle of one would break the thing the label means.
  */
 function insertByTier(exercises: Exercise[], slot: Exercise, tier: ExerciseTier): Exercise[] {
+  // A COMPOUND GOES IN WITH THE COMPOUNDS, by generation's own rule (withCompoundPlaced, 30 Nov 2026): after the day's
+  // last compound, before its first isolation, never ahead of the main lift. The tier scan below put an added press
+  // in front of a rehab drill sitting straight after the warm-up, and so in front of the main lift too.
+  const entry = getExerciseEntry(slot.name)
+  if (entry && isPlacedWithCompounds(entry)) return withCompoundPlaced([...exercises, slot], exercises.length)
   const rank = TIER_RANK[tier]
   let at = exercises.length
   for (let i = 0; i < exercises.length; i++) {

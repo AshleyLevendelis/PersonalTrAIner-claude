@@ -918,6 +918,16 @@ export function relatedLiftNote(r: { kg: number; fromName: string; fromKg: numbe
   return `From your ${r.fromName} (${r.fromKg} kg${r.fromPerHand ? ' per hand' : ''} × ${r.fromReps}): about ${r.kg} kg here to start. Go up if it moves fast.`
 }
 
+/**
+ * A WARM-UP TICKED AT THE WORKING WEIGHT (30 Nov 2026): refused, and says where the set belongs, so it is never
+ * logged as a build-up that counts for nothing.
+ */
+export function warmupAtWorkingWeight(kg: number, workingKg: number): string {
+  return kg === workingKg
+    ? `${kg} kg is your working weight, so log it as Set 1, not a warm-up`
+    : `${kg} kg is over your working weight (${workingKg} kg), so log it as a working set, not a warm-up`
+}
+
 export function lastTime(reading: LoggedSetReading): string {
   // NEVER A BARE COUNT. "last time 9" beside a weight box reads as 9kg;
   // the kind travels with the number, same rule as personalBest.

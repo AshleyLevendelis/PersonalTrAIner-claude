@@ -19,7 +19,8 @@ import { statedCeilingKg } from './load-prescription'
 import { relatedLiftNote } from './coach-voice'
 import type { Exercise, MesocycleWeek, UserProfile, WorkoutDay } from './types'
 
-export interface CardNote { note: string; didProgress: boolean; findWeight?: boolean; staleEased?: boolean; related?: boolean }
+/** `related`: the lift the number came from, when today's weight is a related lift's (related-lift-price.ts). */
+export interface CardNote { note: string; didProgress: boolean; findWeight?: boolean; staleEased?: boolean; related?: string }
 export interface CardWeights {
   /** The working weight the row shows, by exercise name, where the log decides it. */
   loads: Record<string, number>
@@ -100,7 +101,7 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
       if (kind === 'related') {
         const r = rec as RelatedPrice
         nextLoads[name] = r.kg
-        nextNotes[name] = { note: relatedLiftNote(r), didProgress: false, related: true }
+        nextNotes[name] = { note: relatedLiftNote(r), didProgress: false, related: r.fromName }
         continue
       }
       // Kept in separate maps on purpose: one is the weight of the bar,
@@ -199,7 +200,7 @@ async function relatedLiftPriceFor(profileId: string, ex: Exercise, today: strin
  */
 export function liveRowExercise(
   ex: Exercise,
-  { progressedLoads, progressedAddedLoads, layoff, profile }: { progressedLoads: Record<string, number>; progressedAddedLoads: Record<string, number>; layoff: LayoffStatus; profile?: UserProfile },
+  { progressedLoads, progressedAddedLoads, layoff, profile, notes }: { progressedLoads: Record<string, number>; progressedAddedLoads: Record<string, number>; layoff: LayoffStatus; profile?: UserProfile; notes?: Record<string, CardNote> },
 ): { rowEx: Exercise; printedEasedFrom: number | null; progressedLoad: number | undefined } {
   // The progressed added weight REPLACES the plan's figure on the row, so a
   // trainee who hit their reps last week actually sees +17.5kg rather than
@@ -223,8 +224,14 @@ export function liveRowExercise(
     ? ex.suggested_load_kg : null
   const progressedLoad = progressedLoads[ex.name]
     ?? (printedEasedFrom != null ? easeWeightKg(printedEasedFrom, layoff, getExerciseEntry(ex.name)) : undefined)
-  const rowEx = progressedLoad != null
+  const loaded = progressedLoad != null
     ? withWorkingLoadKg(withAdded, progressedLoad, profile)
     : withAdded
+  // WHERE A RELATED LIFT PRICED IT (30 Nov 2026): said on the row itself, so every reader of today's row (the card,
+  // the coach) can name the lift the number came from. Render-time only; never written to the plan.
+  const relatedFrom = notes?.[ex.name]?.related
+  const rowEx = relatedFrom && progressedLoad != null && printedEasedFrom == null
+    ? { ...loaded, load_source: 'related_lift' as const, load_source_from: relatedFrom }
+    : loaded
   return { rowEx, printedEasedFrom, progressedLoad }
 }
