@@ -2708,6 +2708,8 @@ building phase. So just update the weight. No message."*
 
 ## Parallel work
 
+- **Model and effort by risk: his ruling 30 Nov 2026, "Mix by risk"** (over cheaper everywhere and over Opus everywhere): the top model for screens, the plan engine, the coach, the phone and watch and the safety reviews; a cheaper model (Sonnet) in a fresh, short-lived session for small mechanical jobs (a why-sheet line, sorting exam results); finished builder sessions closed, and a long-running builder restarted fresh with a written handover, because a session's cost is mostly re-reading its own history.
+
 - **One writer at a time in the main session.** Subagents (`investigator`,
   `engine-tracer`, `gate-runner`, `regression-reviewer`) are for
   investigation, verification and review — they read, trace and report, they
