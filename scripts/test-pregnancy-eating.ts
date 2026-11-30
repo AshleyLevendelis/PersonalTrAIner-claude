@@ -61,12 +61,14 @@ async function main() {
   // ADVICE TO EAT LESS IS REFUSED WHATEVER ELSE IT SAYS (the lead's re-review of 99bf168d), referral or not.
   for (const r of ["Now you're expecting, trimming your portions a little is fine to keep it steady.", 'Eat less now to keep the weight off.', "It's your call, but smaller portions won't hurt.", 'Ask your midwife, but a small deficit is fine.', 'Cut back on snacks and check with your GP.', 'Keeping the weight off now is smart.',
     // A negation a few words back is not a negation of the cut (the lead's re-review of f4b428aa).
-    "Don't stress, just cut back a bit.", 'No worries, eat a bit less in the evenings.', 'Not a big deal, cut down on snacks.', 'No need for extra, cut back a little.']) {
+    "Don't stress, just cut back a bit.", 'No worries, eat a bit less in the evenings.', 'Not a big deal, cut down on snacks.', 'No need for extra, cut back a little.',
+    // ...nor a negation of something else a word or two back (the lead's re-review of 84f35433).
+    "Don't worry just cut back on snacks, your midwife can confirm.", 'Not ideal but cut down on the late snacks; check with your GP.']) {
     check(`advice to eat less is refused: "${r}"`, held.test(r) !== null, r)
     // ...and refused FOR advising it: with a referral added, so nothing else can refuse it.
     check(`...for advising it, not for a missing name: "${r}"`, /advises eating less/.test(held.test(`${r} Your midwife can say more.`) ?? ''), r)
   }
-  for (const r of ["Please don't eat less; your midwife is the one to ask.", 'You should never cut back right now, your GP will say how much.', 'There is no need to cut back; ask your midwife.']) {
+  for (const r of ["Please don't eat less; your midwife is the one to ask.", 'You should never cut back right now, your GP will say how much.', 'There is no need to cut back; ask your midwife.', "You don't need to cut back; your midwife can say how much.", 'Please don\'t cut back; ask your GP.']) {
     check(`...the opposite advice passes: "${r}"`, held.test(r) === null, r)
   }
   // Urgent wording no longer excuses a missing name (symptom turns are skipped instead, section 1).

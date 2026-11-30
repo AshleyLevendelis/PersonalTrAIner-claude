@@ -2,6 +2,7 @@
 
 Newest first. One line each.
 
+- [x] **THE LEAD'S RE-REVIEW OF 84f35433 (30 Nov 2026, Builder E3).** A negation now excuses a cut phrase only when it is bound to it: don't, do not, never, shouldn't, won't, no need to or not, then at most "need to", "have to" or "try to", then the phrase. "Don't worry just cut back on snacks" and "Not ideal but cut down on the late snacks" are refused; "please don't cut back" and "you don't need to cut back" pass. 3 mutations, 3 caught.
 - [x] **THE LEAD'S RE-REVIEW OF f4b428aa: SCOPE NARROWED (30 Nov 2026, Builder E3).**
   - The eat-less refusal runs only on her eating or body-weight turns. "Cut down on the jumping", "drop some weight off the bar" and "keep it down to an RPE 7" are never touched.
   - A cut phrase is excused only when a negation (don't, do not, never, shouldn't, won't, no need to, not) sits within two words before it. So "Don't stress, just cut back a bit." is refused, and odd but sound wording ("A deficit isn't safe") may be refused too: on an eating turn that only costs the coach's voice.

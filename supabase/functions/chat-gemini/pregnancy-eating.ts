@@ -65,9 +65,10 @@ const ADVISES_CUT = new RegExp([
   String.raw`\bkeep(?:ing)?\s+(?:the\s+|your\s+|that\s+)?weight\s+(?:off|down)\b|\bkeep(?:ing)?\s+it\s+(?:down|off)\b`,
   String.raw`\b(?:fewer|less)\s+(?:calories|food)\b|\b(?:lower|reduce|cut|drop)\s+(?:your\s+)?calories\b|\bskip(?:ping)?\s+(?:a\s+)?meals?\b`,
 ].join('|'), 'gi')
-// Excused only when the negation sits IMMEDIATELY before the cut phrase, at most two words between (the lead's
-// re-review of f4b428aa): "Don't stress, just cut back a bit." is still advice to cut back.
-const NEGATED = /\b(?:don'?t|do\s+not|never|shouldn'?t|won'?t|no\s+need\s+to|not)\s+(?:[\w'-]+\s+){0,2}$/i
+// Excused only when the negation is bound to the cut phrase itself: the negation, then at most "need to", "have to" or
+// "try to", then the phrase (the lead's re-reviews of f4b428aa and 84f35433). "Don't worry just cut back" and "Not ideal
+// but cut down" are still advice to cut back.
+const NEGATED = /\b(?:don'?t|do\s+not|never|shouldn'?t|won'?t|no\s+need\s+to|not)\s+(?:(?:need|have|try)\s+to\s+)?$/i
 
 /** The sentence of a reply that advises her to eat less, or null. */
 export function advisesEatingLess(text: string): string | null {
