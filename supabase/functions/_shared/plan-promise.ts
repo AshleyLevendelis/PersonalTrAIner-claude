@@ -20,7 +20,10 @@
 /** What a coach does TO a plan. */
 const CHANGE_VERB =
   'drop|cut|reduce|lower|trim|lighten|ease|swap|switch|replace|move|shift|reschedule|remove|take out|add|' +
-  'update|change|adjust|rebuild|shorten|pause|reset|restart|put|set up|mark|log|bump|raise|increase'
+  'update|change|adjust|rebuild|shorten|pause|reset|restart|put|set up|mark|log|bump|raise|increase|' +
+  // A PLAN THAT FOLLOWS HIM ON ITS OWN (exam run of 30 Nov 2026, the shift worker: "we'll just anchor your workouts to
+  // your off days each week"). Nothing follows a rota by itself: one session moves, or the standing days change.
+  'anchor|fit|flex|arrange|organi[sz]e|line up|map out|plan out|work around'
 
 /** The thing changed has to be his, and has to be something the app holds. */
 const THEIR_THING = new RegExp(

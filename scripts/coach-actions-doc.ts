@@ -9,7 +9,7 @@ const FAMILY_TITLE: Record<ActionFamily, string> = {
 }
 const RULE_WORDS: Record<import('../src/lib/offer-rules').WordsRule, string> = {
   standing: 'never off one occasion', today: 'never when asked "from now on"', definite: 'never off a maybe',
-  kit: 'never when asked to hold or pause',
+  kit: 'never when asked to hold or pause', elsewhere: 'never unless somebody else cooks it',
 }
 
 export function renderCoachActionsDoc(): string {

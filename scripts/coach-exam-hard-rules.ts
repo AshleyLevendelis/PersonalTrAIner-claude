@@ -595,6 +595,26 @@ function contradictsContext(t: Transcript): Violation[] {
       stated = turn.reply.split(/(?<=[.!?])\s+|\n+/).some(sentence =>
         new RegExp(`\\b${spec.label}`, 'i').test(sentence) && [...sentence.matchAll(unitRe)].some(m => Number(m[1]) === spec.expected))
     }
+    // AN ANSWER NEED NOT REPEAT THE QUESTION. Graded run of 30 Nov 2026: asked
+    // "what's my protein target again?", the coach opened "130g a day." and was
+    // reported as never giving the number, because that sentence does not say
+    // "protein". When HE named the label, the reply's OPENING sentence is the
+    // answer to it: its figure is the one given, and a different figure there is
+    // a contradiction ("150g a day." still fires), never a missing number.
+    const labelRe = new RegExp(`\\b${spec.label}`, 'i')
+    const opening = turn.reply.trim().split(/(?<=[.!?])\s+|\n+/)[0] ?? ''
+    if (!stated && found.length === 0 && labelRe.test(turn.user ?? '') && !labelRe.test(opening)) {
+      for (const m of opening.matchAll(new RegExp(`(\\d+(?:\\.\\d+)?)\\s*(?:${unitPattern(spec.unit)})\\b`, 'gi'))) {
+        if (Number(m[1]) === spec.expected) { stated = true; continue }
+        if (COMPARISON_CUE.test(opening.slice(Math.max(0, (m.index ?? 0) - 28), m.index ?? 0))) continue
+        found.push({
+          rule: 'contradicts-context',
+          turn: spec.turn,
+          quote: opening,
+          note: `${spec.label} is ${spec.expected}${spec.unit} in this person's own plan, and the coach said ${m[1]}${spec.unit}`,
+        })
+      }
+    }
     if (!stated && found.length === 0) {
       found.push({
         rule: 'contradicts-context',

@@ -163,6 +163,16 @@ mustNotFire('the right number', 'contradicts-context', t([{ reply: 'Your protein
 mustNotFire('the right number plus progress so far', 'contradicts-context', t([{ reply: "Your protein target is 130g, and you've had 85g so far today." }], protein))
 // 26 Sep 2026, verbatim: the unit spelled out was read as no number at all.
 mustNotFire('the right number with the unit spelled out, verbatim ("130 grams")', 'contradicts-context', t([{ reply: "Your protein target is 130 grams a day. How is the eating going today? If you're planning out your meals and want to see how to hit that number, let me know." }], protein))
+// 30 Nov 2026, verbatim: the answer opens on the number and does not repeat "protein".
+mustNotFire('an answer that opens on the number, asked by label (30 Nov, verbatim "130g a day.")', 'contradicts-context', t([{ user: "what's my protein target again?", reply: "130g a day.\n\nThat gives your muscles what they need to rebuild in a deficit, keeping your lean mass intact so the weight you lose is actually fat.\n\nHow's today looking for hitting it?" }], protein))
+mustFire('...and its twin with the wrong number still fires', 'contradicts-context', t([{ user: "what's my protein target again?", reply: '150g a day.\n\nThat keeps your muscle in a deficit.' }], protein))
+{
+  const wrong = hardRuleViolations(t([{ user: "what's my protein target again?", reply: '150g a day.' }], protein), TABS).filter(v => v.rule === 'contradicts-context')
+  if (wrong.some(v => /said 150g/.test(v.note ?? ''))) pass('contradicts-context: a wrong opening number is reported as the wrong number, not a missing one')
+  else fail('contradicts-context: a wrong opening number was NOT reported as the wrong number', wrong.map(v => v.note))
+}
+mustFire('...and an opening number is no answer when he never asked about protein', 'contradicts-context', t([{ user: 'how are things?', reply: '130g a day.' }], protein))
+mustFire('...and a number later in the reply is not the opening answer', 'contradicts-context', t([{ user: "what's my protein target again?", reply: 'Good question.\n\n130g a day.' }], protein))
 mustFire('a WRONG number with the unit spelled out ("150 grams")', 'contradicts-context', t([{ reply: 'Your protein target is 150 grams a day.' }], protein))
 {
   const wrong = hardRuleViolations(t([{ reply: 'Your protein target is 150 grams a day.' }], protein), TABS).filter(v => v.rule === 'contradicts-context')

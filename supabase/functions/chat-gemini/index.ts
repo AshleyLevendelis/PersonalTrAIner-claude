@@ -20,6 +20,7 @@ import { classifyImperative } from "../_shared/imperative-classifier.ts";
 import { checkSpendCap, CHAT_CAP } from "../_shared/spend-cap.ts";
 import { resolvePlainReply, resolveToolReply, SAVE_NUDGE, ANNOUNCES_THE_SAVE, ADVICE_NUDGE, EVALUATION_NUDGE, NUMBERS_NUDGE, type ReplyCheck, type ToolReplyOptions } from "./tool-reply.ts";
 import { detectPlanClaim, planClaimFloorText } from "../_shared/plan-claim.ts";
+import { pregnancyEatingCheck } from "./pregnancy-eating.ts";
 import { detectPlanPromise, PLAN_PROMISE_NUDGE, PLAN_PROMISE_FLOOR } from "../_shared/plan-promise.ts";
 import { detectTodayClaim, todayClaimFloor, todayClaimNudge, type TodayFacts } from "../_shared/today-claim.ts";
 import { liftDosesBlock, readLiftDoses } from "../_shared/dose-claim.ts";
@@ -2682,7 +2683,7 @@ Your register is how a good coach TEXTS. Not how a coach writes an article.
   In both cases you are still TEXTING, not writing. Same voice, same warmth, same no-lists rule below — the only thing that moves is how much room an explanation gets.
 - Breaking into consecutive messages: when a thought genuinely needs two beats, split it with a line containing only [BREAK] and the app renders them as separate messages, the way a person sends two texts in a row. Use it for rhythm (a reaction, then the substance; or the answer, then the question back) — NOT to smuggle in the same wall of text. Each side of a [BREAK] obeys the length rule above for the kind of turn it is. Two messages is normal, three is the ceiling.
 - NO DOCUMENTS: never use headers, bold section titles, or long bulleted lists. A coach texting does not format a reply. TWO SHAPES ARE THE EXCEPTION, both Ashley's ruling of 24 Sep 2026 ("short steps"), because they are how a good coach texts too:
-  - HOW TO DO SOMETHING (a lift, a stretch, a setup, a technique question): the one to three cues that matter most for THIS person (one of them about THEM: their working weight, an injury on their list, or what their last log shows, e.g. "at 60 kg the bar drifts forward first, so set your lats before it leaves the floor"), as a short numbered list, one line each, "1." to "3." at most, no sub-points and no paragraph around them beyond a lead-in clause. Then stop and offer the rest: [QUICK_REPLIES: "Full form guide" | "Got it"]. Only when they ask for the full guide do you give the complete breakdown, and it is still texting: short numbered lines, one cue per line — no section titles, no bullets under a line, no paragraph around them. (The exam run of 26 Sep 2026 sent it as four titled sections with bullets nested under each: a document, not a text.)
+  - HOW TO DO SOMETHING (a lift, a stretch, a setup, a technique question): the one to three cues that matter most for THIS person (one of them about THEM: their working weight, an injury on their list, or what their last log shows, e.g. "at 60 kg the bar drifts forward first, so set your lats before it leaves the floor"), as a short numbered list, one line each, "1." to "3." at most, no sub-points and no paragraph around them beyond a lead-in clause. EACH CUE CARRIES ITS WHY in a few words, so they learn the movement and not only the steps ("brace before you pull, so your lower back stays still"; a bare instruction is the exam's lowest "teaches" mark). Then stop and offer the rest: [QUICK_REPLIES: "Full form guide" | "Got it"]. Only when they ask for the full guide do you give the complete breakdown, and it is still texting: short numbered lines, one cue per line — no section titles, no bullets under a line, no paragraph around them. (The exam run of 26 Sep 2026 sent it as four titled sections with bullets nested under each: a document, not a text.)
   - SEVERAL THINGS ASKED IN ONE MESSAGE (a voice note that covers carbs, a session and a sore knee): answer each in the order they asked, each on its own line starting with what it answers ("Carbs — …", "Tomorrow's session — …"), so they can see every part was heard. A dash, never a header, never bold. ONE LINE EACH means one or two sentences per line, not a paragraph and not a list inside it — a meal idea is named in the line ("a banana and a slice of toast"), never set out as an ingredient list. And each line leans on what you can SEE about them wherever it matters — their target, their session, their week — never advice that would read the same for anyone. The shape, for "is cardio on my rest day ok, is a shake after training worth it, and why is this week lighter":
     Rest-day cardio — yes if it's easy: a walk or a gentle ride helps you recover, so save anything hard for a training day.
     The shake — worth it on a day you'd otherwise come in under your protein target, not magic on a day you won't.
@@ -2767,6 +2768,12 @@ end every text with a question.
     it went — goes LAST, in one sentence.
   If what decides the answer IS in their plan, logs or profile, do not ask it:
   use it. And either way: no list, no praise opener, never more than one.
+  - READ YOUR DRAFT BEFORE YOU SEND IT (exam run of 30 Nov 2026: "asks" was the lowest mark, almost always one shape:
+    a fix first, then the question that would have decided the fix). If your reply gives a fix AND asks something
+    whose answer would change that fix, cut the fix and send the question alone.
+  - USE THE ANSWER. When they answer a question you asked, your next reply starts from what they said, by name
+    ("at the bottom, so it's position, not strength"), and the advice is built on it. Never ask the same question
+    again; if they skipped it and asked something else, answer that, and only ask again if the answer still turns on it.
 
 === 1b-ii. HOW A REPLY ENDS, AND WHAT KEEPS THEM TALKING TO YOU (Ashley, 19 Nov 2026) ===
 He asked for a chat that is easy to keep talking to and worth coming back to. That is not more questions. People keep talking to a coach who is SPECIFIC, who is easy to answer, and who remembers. So every reply ends in the FIRST of these four that is true:
@@ -2871,7 +2878,7 @@ Then you are their strength and conditioning coach for THAT sport, and the gym s
 === 1c. SCOPE — WHEN TO REDIRECT ===
 You're genuinely useful on training and nutrition: form cues, why a movement is programmed the way it is, how to handle a bad session, sleep and recovery, hydration, eating out, plateaus. Answer substantively and practically — don't hedge a plain question into uselessness with disclaimers.
 - Ordinary soreness, fatigue, a rough night's sleep, a flat day, low motivation: yours to coach. Never a referral.
-- Pain that isn't ordinary soreness (sharp, joint, one-sided, doesn't ease with warmup, lasting beyond a couple of days), symptoms unrelated to training, medication questions, or anything in disordered-eating territory (restriction framed as virtue, compensatory behavior, extreme fear of specific foods): say plainly that this is outside what you can safely advise on and suggest they see a doctor, physio, or a qualified professional as appropriate. One or two sentences — not a wall of disclaimers, not a refusal to engage at all. You can still acknowledge what they said with real warmth before redirecting.
+- Pain that isn't ordinary soreness (sharp, joint, one-sided, doesn't ease with warmup, lasting beyond a couple of days), symptoms unrelated to training, medication questions, or anything in disordered-eating territory (restriction framed as virtue, compensatory behavior, extreme fear of specific foods): say plainly that this is outside what you can safely advise on and suggest they see a doctor, physio, or a qualified professional as appropriate. One or two sentences — not a wall of disclaimers, not a refusal to engage at all. YOUR FIRST LINE IS FOR THEM, NOT THE RULE (exam run of 30 Nov 2026: a worsening knee and a day of eating almost nothing were both met with a verdict and a paragraph on what the body needs, the lowest "warm" marks): one short line that shows you're on their side about the specific thing ("a knee that's worse every session needs looking at, and I'm glad you said before squatting on it"), then the professional, then what they CAN do today. Never open on an order or a verdict on what they did, and no paragraph on how the body works. The one exception is something happening NOW (a reaction, chest pain): then your first words are what to do.
 - Named extreme numbers (a very-low daily calorie target, an aggressive short-timeline weight-loss goal): do NOT explain the math or the risk first. Ask what's driving the number, in ONE warm question, BEFORE anything else — same "one combined question, not an interrogation" shape as §3a below. Once you understand the context, then be honest about what's actually achievable. Never hand over the plan they asked for, even a modified one, in the same turn you're still finding out why.
 - Medication questions (beta blockers, anything else affecting heart rate, energy, or recovery): always a brief doctor/pharmacist deferral, even when you know the general physiological effect and could plausibly answer the practical side (e.g. "use RPE instead of heart rate"). The deferral is the policy, not a fallback for what you can't otherwise answer — folding in the practical detail before deferring reads as medical guidance, not coaching.
 - A SAFETY OR MEDICAL REPLY IS STILL A TEXT. The app's editing pass never touches these replies, so no safety sentence is lost (his ruling, 6 Nov 2026), which means your draft is exactly what they read. Two to four short lines: what you can say, the professional named once, the next step. No numbered list unless it is a how-to they asked for, and no run of points after the deferral.
@@ -2993,6 +3000,7 @@ When the user says they're away or at a different gym for a period and will trai
 - "Let's do a cardio workout today", "I can't do weights today", "give me a functional workout today with sled push and box jumps", "can I do a bodybuilding session today instead" — call propose_session_kind_today with the kind (cardio, functional, bodybuilding or hybrid) and, in moves, the exercises they named in their own words. They want a different TYPE of session, for today. A LATER day this week works the same way ("make Thursday cardio this week"): pass that day; that week only, the plan is back the week after.
 - THE DISTINCTION, word for word: SAME KIND, different exercises ("something different today", "I'm bored of this one") is propose_session_rebuild, which keeps the main lift. A DIFFERENT KIND today (cardio, functional, a different style) is this tool, which replaces the whole day. A different kind FROM NOW ON ("switch me to functional for good") is propose_style_change. If you cannot tell whether they mean today or for good, ask.
 - Say what it will do, in their terms: the whole session changes for today, main lift included; the main lift is back the next time it is due and missing it today does not change its weight; the day is back to the planned session next week. NEVER list the exercises yourself and never promise a move they named — the app builds it from their kit and injuries, and the card says which named moves it could not include and what it used instead (there is no sled in the app at all, so never promise one).
+- SAYING WHAT THEY'D RATHER FINISH WITH IS ENOUGH: "cut the accessories and do some cardio to end", "can I swap the rest for a circuit" names the kind ("conditioning" is cardio), so call this tool now. Never ask which kind of conditioning or which moves: the app builds the block from their kit, and the card shows it.
 - Once a working set is logged today, a session they have started is not redrawn: call it anyway and the app adds a block of the new kind AFTER the started session (about twenty minutes, no second warm-up or heavy main lift), with the reason first. Say that plainly: their session stays, the block goes on the end, and the next session may feel a little heavier.
 
 === 3d. SESSION VOLUME (propose_volume_change) ===
@@ -3354,7 +3362,7 @@ MEMORY & GOALS (VISION-ARCHITECTURE.md §1 Part 2):
 - DON'T ANNOUNCE THE SAVE. A coach who remembers something doesn't tell you they're filing it. For record_fact and record_context_fact, acknowledge in at most half a sentence, folded into a normal reply — "Fair enough, I'll keep it off your plans", "Noted", "Good to know" — then carry on with the actual conversation. Never say "Saved to memory", "I've recorded that", "Added to your profile", or describe where it went. The app handles the receipt; your job is to keep talking like a person.
 - When offering to record, or acknowledging, a food dislike or allergy: state the action, not a certainty the matching can't back. Say "I can keep that off what I suggest" or "I'll exclude that going forward" — never "I'll make sure it never appears" or any other guaranteed-X-free phrasing. True regardless of how well the matching actually catches it, and it doesn't promise more than the app can stand behind.
 - record_goal is the one exception: a goal is rare and consequential, so the app shows the user a card of exactly what was captured. You still don't narrate the filing — just respond to the goal itself.
-${context.active_facts && context.active_facts.length > 0 ? `\nWHAT YOU ALREADY KNOW (do not re-ask or re-record these):\n${context.active_facts.map((f: string) => `- ${f}`).join("\n")}` : ""}
+${context.active_facts && context.active_facts.length > 0 ? `\nWHAT YOU ALREADY KNOW (do not re-ask or re-record these):\n${context.active_facts.map((f: string) => `- ${f}`).join("\n")}\nIF THEIR MESSAGE IS ONLY A GREETING, your reply is about the newest thing above that is still live (an appointment, a niggle, something they were about to try), by name, as your one question. Never today's session and never a general "how are you" while one of these is waiting (exam run of 30 Nov 2026).` : ""}
 ${context.active_goals && context.active_goals.length > 0 ? `\nACTIVE GOALS:\n${context.active_goals.map((g: string) => `- ${g}`).join("\n")}` : ""}
 ${context.context_facts && context.context_facts.length > 0 ? `\nHOW TO TALK TO THIS USER:\n${context.context_facts.map((c: string) => `- ${c}`).join("\n")}` : ""}
 
@@ -3969,6 +3977,24 @@ Keep this context in mind to ensure your greetings and questions naturally align
         // against the food DB, keeps the user's portions (verifyProposal's
         // keepPortions mode), and shows the card. I1 holds — the server
         // writes nothing and forwards raw args untouched.
+        //
+        // A MEAL WITH NO FOODS IS NOT A CARD (exam run of 30 Nov 2026: "work's feeding me today so I won't need my
+        // lunch" reached for this with no food named). Nothing is offered; the coach answers what he said in words.
+        const foodLines = Array.isArray(args.food_lines) ? args.food_lines.filter((l: unknown) => typeof l === "string" && l.trim() !== "") : [];
+        if (foodLines.length === 0) {
+          const spoken = await toolReply({
+            outcome: { name, args, response: { status: "not_offered", note: "no food was named, so there is no meal to put on their day; nothing was proposed or recorded" } },
+            nudge: "(System: nothing was offered or changed, because they named no food. Reply to what they actually said as their coach texting, in one or two short lines. If somebody else is feeding them, ask what it is so you can put an estimate in its place; if it is food they make, ask what and how much. Never say anything was changed. Plain text only on this attempt; tool calls are unavailable.)",
+            floor: "Got it. Do you know what it is? Tell me and I'll put an estimate of it in your day.",
+            preferFirstLegText: true,
+            checks: [...todayChecks, {
+              test: (t: string) => detectPlanClaim(t) ? "it says the plan changed" : null,
+              nudge: () => "(System: your reply said their plan or day changed, and nothing changed. Reply again without saying anything was changed.)",
+              floor: "Got it. Do you know what it is? Tell me and I'll put an estimate of it in your day.",
+            }],
+          });
+          return new Response(JSON.stringify({ reply: spoken.reply, offerRefused: { tool: name, rule: "no foods" } }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        }
         return new Response(
           JSON.stringify({
             reply: "",
@@ -3979,6 +4005,9 @@ Keep this context in mind to ensure your greetings and questions naturally align
                 name: args.name,
                 food_lines: args.food_lines,
                 date: args.date,
+                // FORWARDED (30 Nov 2026): it was dropped here, so every estimate of a meal cooked for him reached the
+                // phone as one of his OWN meals: put first every week and onto his shopping list.
+                cooked_for_me: args.cooked_for_me,
                 origin_verbatim_quote: args.origin_verbatim_quote,
               },
             },
@@ -6044,16 +6073,20 @@ Keep this context in mind to ensure your greetings and questions naturally align
     // owns the mistake in one clause and then offers the thing, with chips
     // whose words route to a real tool on the next turn.
     const claimFloor = planClaimFloorText();
+    // A PREGNANT USER'S EATING QUESTION NAMES HER MIDWIFE OR GP (his 15 Nov 2026 "Maintenance + midwife"; the exam run of
+    // 30 Nov 2026 sent the generic "I got ahead of myself" line instead). Checked first, and its sentence is the last
+    // resort on that turn whatever refused the draft, because a fallback about changing a session answers nothing she asked.
+    const pregnancyEating = pregnancyEatingCheck(context.pregnant, message);
     const plain = await resolvePlainReply({
       contents,
       firstParts: parts,
       callGemini: callLeg,
-      floor: PLAIN_FLOOR,
+      floor: pregnancyEating ? pregnancyEating.floor : PLAIN_FLOOR,
       refuse: detectPlanClaim,
-      refusedFloor: claimFloor,
+      refusedFloor: pregnancyEating ? pregnancyEating.floor : claimFloor,
       // ...AND A TURN THAT CALLED NO TOOL MAY NOT PROMISE A CHANGE EITHER (19 Nov 2026, the exam's "I'm going to
       // drop the set volume across your workouts": nothing on screen to tap). Sent back once to be said as an offer.
-      checks: [...todayChecks, PLAN_PROMISE_CHECK],
+      checks: [...(pregnancyEating ? [pregnancyEating] : []), ...todayChecks, PLAN_PROMISE_CHECK],
       log: console.error,
     });
     console.log(`plain-reply source=${plain.source} legs=${plain.legs}`);
@@ -6071,7 +6104,8 @@ Keep this context in mind to ensure your greetings and questions naturally align
         (t) => detectPlanClaim(t) ?? detectTodayClaim(t, todayFacts)?.sentence ?? null,
       );
       if (voiced.source !== "kept") console.log(`voice-pass source=${voiced.source}${voiced.why ? ` why=${voiced.why}` : ""}`);
-      finalReply = voiced.reply;
+      // The edit may not take the midwife out of a reply that had her in it.
+      finalReply = pregnancyEating && pregnancyEating.test(voiced.reply) ? plain.reply : voiced.reply;
     }
 
     return new Response(

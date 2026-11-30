@@ -24,6 +24,8 @@
 //   definite  something done on a day. Not offered off a hedge ("I might", "maybe"); his 15 Sep 2026 ruling.
 //   kit       training with different kit for a while. Not offered when he asked to HOLD or PAUSE his training
 //             (exam, 18 Nov 2026: "can you hold everything until I'm home?" got a fortnight of bodyweight sessions).
+//   elsewhere a meal SOMEBODY ELSE cooks. Not offered when nothing he said names another cook or kitchen (exam run of
+//             30 Nov 2026: "most weeknights I just do salmon with new potatoes" was set as a meal cooked for him).
 //   none      no words rule, with the reason: what checks it instead.
 // A rule can be several. When one fails nothing is built: the coach answers what he said in its own words (his ruling
 // 17 Nov 2026, "Coach answers"), the app's sentence below being the fallback.
@@ -32,7 +34,7 @@
 // definite-mention.ts (also synced); the caller passes its answer in.
 // ---------------------------------------------------------------------------
 
-export type WordsRule = 'standing' | 'today' | 'definite' | 'kit'
+export type WordsRule = 'standing' | 'today' | 'definite' | 'kit' | 'elsewhere'
 export type OfferRule = { words: readonly WordsRule[] } | { none: string }
 
 const S: OfferRule = { words: ['standing'] }
@@ -100,7 +102,7 @@ export const COACH_ACTIONS: Record<string, CoachAction> = {
   // ONE EXERCISE'S SETS, REPS OR WEIGHT (advise, then allow, item 12, 28 Nov 2026): the screen's row menu does the same.
   propose_exercise_dose: { family: 'exercise', screen: 'screen', card: 'propose_exercise_dose', rule: none('the card offers Just today or Whole block; he picks the scope') },
   // ITEM 1 (28 Nov 2026): Builder D's four routes, each the screen's own controller or save, passed by App.
-  propose_meals_elsewhere: { family: 'meals', screen: 'screen', card: 'propose_meals_elsewhere', rule: { words: ['standing', 'definite'] } },
+  propose_meals_elsewhere: { family: 'meals', screen: 'screen', card: 'propose_meals_elsewhere', rule: { words: ['standing', 'definite', 'elsewhere'] } },
   propose_freestyle_day: { family: 'meals', screen: 'screen', card: 'propose_freestyle_day', rule: { words: ['definite'] } },
   propose_cardio_days: { family: 'plan', screen: 'screen', card: 'propose_cardio_days', rule: { words: ['standing', 'definite'] } },
   propose_macro_split: { family: 'meals', screen: 'screen', card: 'propose_macro_split', rule: { words: ['definite'] } },
@@ -226,6 +228,16 @@ function kitSpecific(t: string): boolean {
   return /\b(gym|weights?|dumbbells?|kettlebells?|barbells?|bands?|bench|machines?|cables?|pull-?up bar|bodyweight|body weight|trx|suspension|skipping rope|jump rope|hotel room|nothing at all|no equipment|no weights|(?:home|garage) (?:gym|set-?up))\b/.test(t)
 }
 
+// SOMEBODY ELSE COOKS IT: a named cook or kitchen ("cooked for me", "at my mum's", "the staff canteen", "work feeds me").
+// "most weeknights I just do salmon", "can you work that in" name nobody: that is a meal of his own.
+const COOKED_ELSEWHERE = /\b(?:cooked|made|prepared|provided|served)\s+(?:for\s+(?:me|us)|by\s+(?:someone|somebody|my|the|work)|at\s+work)\b|\bcooks?\s+(?:for\s+)?(?:me|us)\b|\b(?:canteen|cafeteria|staff\s+(?:restaurant|canteen|kitchen)|work\s+(?:lunch|canteen|kitchen)|catered|catering|mess\s+hall|meal\s+service)\b|\bwork(?:'s|\s+is|\s+does)?\s+(?:feeds?|feeding|provides?|providing|gives?|giving)\b|\b(?:at|from)\s+(?:work|the\s+office|school|uni)\b|\b(?:at|from)\s+(?:my|our)\s+(?:mum|mom|mam|nan|nana|gran|grandma|grandad|parents|dad|mother|father|in-laws|partner|wife|husband|girlfriend|boyfriend|sister|brother|friend)'?s?\b|\b(?:someone|somebody)\s+else\b/i
+
+/** Does anything he said this exchange name somebody else's cooking (or does the coach's last turn ask about it)? */
+export function namesAnotherCook(message: string | null | undefined, priorCoach?: string | null, recentUser: readonly (string | null | undefined)[] = []): boolean {
+  if ([message, ...recentUser].some(u => COOKED_ELSEWHERE.test(u ?? ''))) return true
+  return /\bcooked for you\b/i.test(priorCoach ?? '') || /\b(?:canteen|at work)\b/i.test(priorCoach ?? '')
+}
+
 const TRIP = /\b(away|trip|travel(l)?ing|holiday|hotel|abroad|conference|visiting|business|with work|staying (at|with)|flying|off to)\b/i
 const ABOUT_KIT_OR_TRIP = /\b(gym|kit|equipment|weights?|dumbbells?|bands?|bodyweight|body weight|train(ing)? (there|while)|away|trip|travel(l)?ing|hotel)\b/i
 
@@ -291,6 +303,10 @@ export function offerWordsProblem(tool: string, message: string | null | undefin
     if (w === 'kit' && !namesKit(message, opts.priorCoach, opts.recentUser ?? [])) {
       return { rule: w, why: 'they only said they will be away; ask first whether they want to train where they are (and with what) or pause, and offer the card on their answer',
         say: "Do you want to keep training while you're away, and if so with what (a hotel gym, a few dumbbells, just your body weight)? Or I can pause your plan until you're back." }
+    }
+    if (w === 'elsewhere' && !namesAnotherCook(message, opts.priorCoach, opts.recentUser ?? [])) {
+      return { rule: w, why: 'nothing they said names somebody else cooking it, so it is a meal of their own, not a meal cooked for them; if any food has no amount, ask how much of each in ONE question, then offer it as their own meal',
+        say: 'Happy to add that. How much of each do you usually have? Grams are best, or counts like "2 eggs".' }
     }
     if (w === 'definite' && opts.hedged) {
       return { rule: w, why: 'they only said they might, so nothing goes on their plan until they decide',

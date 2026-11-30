@@ -449,6 +449,10 @@ function main() {
     const tool = coach.slice(coach.indexOf('name: "propose_custom_meal"'), coach.indexOf('name: "propose_meal_food_add"'))
     check('the coach\'s tool has the flag, as a true-or-false', /cooked_for_me: \{\s*type: "boolean"/.test(tool))
     check('...and is told it is for somebody else\'s cooking only', /Never set cooked_for_me for food they cook themselves/.test(tool))
+    // FORWARDED (30 Nov 2026): the server's courier dropped the flag, so every estimate reached the phone as his own meal.
+    const courier = coach.slice(coach.indexOf('if (name === "propose_custom_meal")'), coach.indexOf('if (name === "propose_meal_food_add")')).replace(/^\s*\/\/.*$/gm, '')
+    check('the coach\'s server forwards the flag to the phone with the card', /rawArgs:\s*\{[^}]*\bcooked_for_me:\s*args\.cooked_for_me\b/.test(courier))
+    check('...and a meal with no foods named is answered in words, never a card', /foodLines\.length === 0\)\s*\{[\s\S]{0,1600}?offerRefused:\s*\{\s*tool:\s*name,\s*rule:\s*"no foods"/.test(courier))
     const rule = coach.slice(coach.indexOf('- A MEAL COOKED FOR THEM'), coach.indexOf('- A MEAL COOKED FOR THEM') + 2200)
     check('the coach is told: one meal a call', /ONE MEAL PER CALL/.test(rule))
     check('...never to say such a meal fits their diet or is free of anything', /NEVER say a meal cooked for them fits their diet or is free of anything/.test(rule))

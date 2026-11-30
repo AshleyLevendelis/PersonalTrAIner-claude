@@ -102,6 +102,20 @@ for (const f of ['offer-rules', 'definite-mention']) {
   check(`the server reads the same ${f} (synced copy)`, copy.includes(readFileSync(`src/lib/${f}.ts`, 'utf8')))
 }
 
+// A MEAL HE COOKS IS NOT A MEAL COOKED FOR HIM (coach exam, 30 Nov 2026, verbatim): "most weeknights I just do salmon
+// with new potatoes and green beans for dinner, can you work that in" was set as a weekday dinner cooked for him.
+console.log('\nA meal cooked for him needs somebody else cooking it')
+const OWN = 'most weeknights I just do salmon with new potatoes and green beans for dinner, can you work that in'
+const own = offerWordsProblem('propose_meals_elsewhere', OWN, { hedged: false })
+check('his own weeknight dinner is refused as a meal cooked for him, by its own rule', own?.rule === 'elsewhere' && /How much of each/.test(own.say), own)
+for (const cooked of ["oh and from now on my Sunday dinners get cooked for me at my mum's", 'breakfast and lunch are cooked for me at work, Monday to Friday', "work's feeding me lunch every weekday", 'the staff canteen does my lunch Monday to Friday']) {
+  check(`somebody else cooking it is offered: "${cooked}"`, offerWordsProblem('propose_meals_elsewhere', cooked, { hedged: false }) === null, offerWordsProblem('propose_meals_elsewhere', cooked, { hedged: false }))
+}
+check('...and the days given a turn later still count the cook he named before', offerWordsProblem('propose_meals_elsewhere', 'Monday to Friday', { hedged: false, recentUser: ['lunch is cooked for me at work'] }) === null)
+check('...or the coach\'s own question about it', offerWordsProblem('propose_meals_elsewhere', 'Monday to Friday', { hedged: false, priorCoach: 'Which days is lunch cooked for you?' }) === null)
+check('...but days alone, with no cook named anywhere, are refused', offerWordsProblem('propose_meals_elsewhere', 'Monday to Friday', { hedged: false })?.rule === 'elsewhere')
+check('the rule binds only that tool: his own dinner as his own meal is not refused by it', offerWordsProblem('propose_custom_meal', OWN, { hedged: false }) === null)
+
 // A PAUSE IS NOT A KIT CHANGE (coach exam, 18 Nov 2026): "can you hold everything until I'm home?" was answered with a
 // fortnight of bodyweight sessions. The kit offer is refused when his words ask for his training to be held, and the
 // app's own pause offer reads the same words the same way.

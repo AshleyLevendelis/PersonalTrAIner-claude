@@ -166,7 +166,10 @@ async function main() {
 
   console.log('\n9. A promise with nothing behind it')
   check('the exam\'s sentence is a promise', detectPlanPromise(CANT_FACE_IT_2)?.includes("I'm going to drop the set volume") === true, detectPlanPromise(CANT_FACE_IT_2))
-  for (const promise of ["I'll move tomorrow's leg session to Wednesday.", "Let me swap your squat for a leg press this week.", "We'll cut today's session down to the main lift.", "I will add a snack to your plan for training days."]) {
+  for (const promise of ["I'll move tomorrow's leg session to Wednesday.", "Let me swap your squat for a leg press this week.", "We'll cut today's session down to the main lift.", "I will add a snack to your plan for training days.",
+    // 30 Nov 2026, the shift worker, verbatim: a plan that follows a rota on its own is a promise the app cannot keep.
+    "Shift work makes fixed schedules a nightmare, but we'll just anchor your workouts to your off days each week so you aren't fighting your roster.",
+    "I'll fit your sessions around your shifts every week."]) {
     check(`a promise: "${promise}"`, detectPlanPromise(promise) === promise)
   }
   for (const fine of [
@@ -178,6 +181,9 @@ async function main() {
     "You'll move better once the warm-up is done, so add a set of bodyweight squats first.",
     "I'm going to be straight with you: your plan is fine.",
     "I'll put the kettle on.",
+    // ...and its offer twin is not:
+    "I can move a session when your shifts change, or change your training days for good.",
+    "I'll fit in a quick stretch before bed.",
     // Only the offer in each of these keeps it from being a promise:
     "I'll move tomorrow's session to Wednesday if you like.",
     "Say the word and I'll swap your lunch for something lighter.",
@@ -211,8 +217,9 @@ async function main() {
   const chips = [...PLAN_PROMISE_FLOOR.matchAll(/"([^"]+)"/g)].map(m => m[1])
   check('...and its first two buttons say something the coach can act on', chips.length === 3 && chips.slice(0, 2).every(c => classifyImperative(c, c).imperative), chips.map(c => [c, classifyImperative(c, c)]))
   // EVERY turn that ends in the coach's own unsupervised words carries the check: each resolvePlainReply call, not one of them.
+  // (A turn may run a check of its own first: the pregnancy referral, 30 Nov 2026.)
   const plainCalls = index.split('resolvePlainReply({').slice(1).map(seg => seg.slice(0, seg.indexOf('})')))
-  check('every plain turn carries the promise check', plainCalls.length >= 2 && plainCalls.every(c => /checks:\s*\[\s*\.\.\.todayChecks\s*,\s*PLAN_PROMISE_CHECK\s*\]/.test(c)), plainCalls.map(c => c.slice(-120)))
+  check('every plain turn carries the promise check', plainCalls.length >= 2 && plainCalls.every(c => /checks:\s*\[[^\n]*?\.\.\.todayChecks\s*,\s*PLAN_PROMISE_CHECK\s*\]/.test(c)), plainCalls.map(c => c.slice(-120)))
   check('...and the check is the promise detector', /PLAN_PROMISE_CHECK:\s*ReplyCheck\s*=\s*\{\s*test:\s*\(t: string\)\s*=>\s*detectPlanPromise\(t\)/.test(index))
 
   console.log('\n10. A tool that does not exist is not his fault')

@@ -280,6 +280,7 @@
     "test:coach-parity": "tsx scripts/test-coach-parity.ts",
     "test:coach-texting": "tsx scripts/test-coach-texting.ts",
     "test:coach-tics": "tsx scripts/test-coach-tics.ts",
+    "test:pregnancy-eating": "tsx scripts/test-pregnancy-eating.ts",
     "test:price-words": "tsx scripts/test-price-words.ts",
     "test:invented-controls": "tsx scripts/test-invented-controls.ts",
     "test:chat-log-words": "tsx scripts/test-chat-log-words.ts",
