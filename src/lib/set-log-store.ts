@@ -1415,6 +1415,9 @@ export async function getLastSessionSets(
   userId: string,
   exerciseId: string,
   beforeDate: string,
+  /** throwOnFail: a failed or timed-out read THROWS instead of answering from the offline queue alone (a caller for
+   * whom "nothing read" and "nothing logged" must not look the same: related-lift-price, 30 Nov 2026). */
+  opts: { throwOnFail?: boolean } = {},
 ): Promise<ExerciseSetLog[]> {
   let serverRows: ServerSetRow[] = []
   try {
@@ -1442,7 +1445,8 @@ export async function getLastSessionSets(
     // week's suggestion, ratcheting the lift down every session it is used.
     serverRows = ((data || []) as ServerSetRow[])
       .filter(r => !isMalformedZeroWeight(r) && (r.drop_index ?? 0) === 0)
-  } catch {
+  } catch (e) {
+    if (opts.throwOnFail) throw e
     // Offline — pending-only view below.
   }
 

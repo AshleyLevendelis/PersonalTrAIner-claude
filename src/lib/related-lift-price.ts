@@ -139,7 +139,8 @@ export function priceFromRelatedLift(
   return best && best.kg > printedKg ? best : null
 }
 
-export interface RelatedCardWeight { kg: number; note: string; fromName: string }
+/** `staleEased`: the related log was old enough to be eased, so today's set nudge never moves it up (set-nudge noUp). */
+export interface RelatedCardWeight { kg: number; note: string; fromName: string; staleEased: boolean }
 export interface RelatedCardArgs { profileId: string; ex: Exercise; today: string; profile: UserProfile | null | undefined; layoff: LayoffStatus; currentWeek: MesocycleWeek | undefined }
 
 /**
@@ -154,14 +155,18 @@ export interface RelatedCardArgs { profileId: string; ex: Exercise; today: strin
  *    plan ceiling held it; a result no heavier than the printed number is dropped.
  */
 export async function relatedCardWeight(
-  reads: { lastSessionSets: (profileId: string, exerciseId: string, beforeDate: string) => Promise<ExerciseSetLog[]> },
+  reads: { lastSessionSets: (profileId: string, exerciseId: string, beforeDate: string, opts?: { throwOnFail?: boolean }) => Promise<ExerciseSetLog[]> },
   { profileId, ex, today, profile, layoff, currentWeek }: RelatedCardArgs,
 ): Promise<RelatedCardWeight | null> {
   const printed = ex.suggested_load_kg
   const entry = getExerciseEntry(ex.name)
   if (!entry || printed == null || ex.load_source === 'known_weight') return null
   if (currentWeek?.is_deload || layoff.band !== 'none' || lateInPregnancy(profile, today)) return null
-  const own = await reads.lastSessionSets(profileId, entry.id, today)
+  // A READ THAT FAILED IS NOT "NEVER LOGGED" (the lead's follow-up, 30 Nov 2026): the shared reader answers [] when it
+  // times out after 4 s, so a lift he HAS logged could be priced from another. This read asks to be told, and a failed
+  // one leaves the printed number.
+  let own: ExerciseSetLog[]
+  try { own = await reads.lastSessionSets(profileId, entry.id, today, { throwOnFail: true }) } catch { return null }
   if (own.some(s => !s.is_warmup)) return null
   const related: ExerciseEntry[] = relatedLiftsFor(entry)
   if (related.length === 0) return null
@@ -177,10 +182,14 @@ export async function relatedCardWeight(
   const eased = layoffWeightFrom(price.kg, lay, entry)
   const shown = withWorkingLoadKg(ex, eased, profile ?? undefined).suggested_load_kg ?? eased
   if (!(shown > printed)) return null
-  const capped = price.kitCapped ? 'kit' : shown < eased ? 'plan' : null
+  // "Held at your kit limit" only when the limit is what the row shows: an old log eased BELOW the limit was not held
+  // by it (the lead's follow-up). The easing is said on its own ("N weeks ago, so eased").
+  const staleEased = eased < price.kg
+  const capped = price.kitCapped && !staleEased ? 'kit' : shown < eased ? 'plan' : null
   return {
     kg: shown,
     fromName: price.fromName,
+    staleEased,
     note: relatedLiftNote({ ...price, kg: shown }, { capped, easedDays: eased < price.kg ? lay.daysAway : null }),
   }
 }

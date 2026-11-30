@@ -106,7 +106,8 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
       if (kind === 'related') {
         const r = rec as RelatedCardWeight
         nextLoads[name] = r.kg
-        nextNotes[name] = { note: r.note, didProgress: false, related: r.fromName }
+        // A stale-eased related price is a lift coming back: it carries the flag that holds today's nudge (S4).
+        nextNotes[name] = { note: r.note, didProgress: false, related: r.fromName, staleEased: r.staleEased }
         continue
       }
       // Kept in separate maps on purpose: one is the weight of the bar,
