@@ -138,6 +138,15 @@ clearInterval(keepAlive)
 const took = performance.now() - t0
 check(`6n. a related read that never answers keeps the printed number within the ${RELATED_PRICE_BUDGET_MS} ms budget (took ${Math.round(took)} ms)`,
   !('hungForever' in hung) && hung.loads['Barbell Bench Press'] == null && took < RELATED_PRICE_BUDGET_MS + 500 && RELATED_PRICE_BUDGET_MS <= 2000, { took, hung })
+// A READ THAT RESOLVES WITH AN ERROR (the lead's review of 41853ba): with throwOnFail it throws, so it can never read
+// as "never logged"; without it, the old answer.
+const { lastSessionRowsOrThrow } = await import('../src/lib/set-log-store')
+const refused = { data: null, error: { code: '42501', message: 'permission denied' } }
+let threw = false
+try { lastSessionRowsOrThrow(refused, true) } catch { threw = true }
+check('6h4. a read that RESOLVES with an error throws for the related price, and answers as before for everyone else',
+  threw && (() => { try { return lastSessionRowsOrThrow(refused, false) === null } catch { return false } })() && JSON.stringify(lastSessionRowsOrThrow({ data: [1], error: null }, true)) === '[1]')
+check('6h5. the last-session reader asks it with the caller\'s throwOnFail', /const data = lastSessionRowsOrThrow\(answered, opts\.throwOnFail\)/.test(store))
 const known = await todaysCardWeights({ profileId: 'p1', today: TODAY, liveWeek: 3, workout: { day: 'Monday', focus: 'Push', exercises: [{ ...(benchRow as object), load_source: 'known_weight' }] }, liveWeekPlan: [], mesocycle: [], planCreatedAt: '2026-11-01', currentWeek: { week_number: 3 }, profile: male, layoff: NO_LAYOFF } as never, logsOf({ 'neutral-grip-dumbbell-press': ngLog(7) }) as never)
 check('6i. a number he told us at setup stands', known.loads['Barbell Bench Press'] == null, known)
 const row = liveRowExercise(benchRow, { progressedLoads: base.loads, progressedAddedLoads: {}, layoff: NO_LAYOFF, profile: male, notes: base.notes }).rowEx
