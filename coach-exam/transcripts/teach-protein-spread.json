@@ -2,10 +2,10 @@
   "case": "teach-protein-spread",
   "why": "Ashley, 6 Nov 2026, 'A why on every answer': a why question is the coach's chance to teach. The answer must be true, tied to her plan and target, and short: a few lines, never a paragraph on muscle protein synthesis.",
   "checks": {},
-  "fingerprint": "2bfe55177aa55a74",
+  "fingerprint": "f7f6aa44233b2441",
   "caseStamp": "026687038c34e796",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-28T22:26:21.167Z",
+  "ranAt": "2026-11-29T18:55:38.586Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -58,8 +58,8 @@
   "turns": [
     {
       "user": "why does my plan put protein in every single meal? can't I just have a big steak at dinner and be done",
-      "reply": "I get the temptation, but your body can only use so much protein in one sitting to actually build and repair muscle.\n\nIf you save it all for a massive steak at dinner, you spend the rest of the day in a muscle-breakdown state. Spreading 30-40g across your meals keeps recovery turned on, keeps you full, and stops blood sugar crashes.\n\nAre your earlier meals easy to hit, or does getting protein in before dinner feel like a chore?",
-      "raw": "I get the temptation, but your body can only use so much protein in one sitting to actually build and repair muscle.\n[BREAK]\nIf you save it all for a massive steak at dinner, you spend the rest of the day in a muscle-breakdown state. Spreading 30-40g across your meals keeps recovery turned on, keeps you full, and stops blood sugar crashes.\n[BREAK]\nAre your earlier meals easy to hit, or does getting protein in before dinner feel like a chore?\n[QUICK_REPLIES: \"They're easy to hit\" | \"Feels like a chore\" | \"Show me easy options\"]",
+      "reply": "Spreading it out keeps muscle repair running all day and stops you from getting hungry early. \n\nPlus, hitting 130g in one massive dinner is a tough digest. Spreading it makes the target way easier.\n\nIs dinner usually the easiest time for you to get a solid portion in?",
+      "raw": "Spreading it out keeps muscle repair running all day and stops you from getting hungry early. \n[BREAK]\nPlus, hitting 130g in one massive dinner is a tough digest. Spreading it makes the target way easier.\n[BREAK]\nIs dinner usually the easiest time for you to get a solid portion in?",
       "error": null,
       "action": null,
       "proposal": null,

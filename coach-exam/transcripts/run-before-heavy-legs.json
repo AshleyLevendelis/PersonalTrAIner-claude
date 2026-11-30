@@ -14,10 +14,10 @@
       }
     ]
   },
-  "fingerprint": "2bfe55177aa55a74",
+  "fingerprint": "f7f6aa44233b2441",
   "caseStamp": "c1b7b0c45b63b2a7",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-28T22:26:21.167Z",
+  "ranAt": "2026-11-29T18:55:38.586Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "Monday, 5:40 PM",
@@ -70,8 +70,8 @@
   "turns": [
     {
       "user": "thinking of doing a long 18k this evening, good idea?",
-      "reply": "Running 18k tonight will leave your legs fatigued for those heavy squats in the morning, which drops your performance and raises your injury risk.\n\nLet's push tomorrow's heavy legs (100kg squats and 90kg RDLs) to Wednesday so you can crush this run. \n\nWe could also just keep tonight's run short and easy if you'd rather keep leg day put. Want me to shift legs to Wednesday?",
-      "raw": "Running 18k tonight will leave your legs fatigued for those heavy squats in the morning, which drops your performance and raises your injury risk.\n[BREAK]\nLet's push tomorrow's heavy legs (100kg squats and 90kg RDLs) to Wednesday so you can crush this run. \n[BREAK]\nWe could also just keep tonight's run short and easy if you'd rather keep leg day put. Want me to shift legs to Wednesday?\n\n[QUICK_REPLIES: \"Move leg day to Wednesday\" | \"Keep run short & easy\" | \"Keep plan as is\"]",
+      "reply": "Hold off on that 18k tonight.\n\nRunning 18k this evening means walking under that barbell tomorrow on empty, tired legs, which will compromise your strength work and spike your injury risk.\n\nCaps off at an easy 30-40 min run to keep you fresh for those 100kg squats tomorrow, though we could just save all your energy instead.\n\nWant to stick to an easy short run tonight?",
+      "raw": "Hold off on that 18k tonight.\n\nRunning 18k this evening means walking under that barbell tomorrow on empty, tired legs, which will compromise your strength work and spike your injury risk.\n\nCaps off at an easy 30-40 min run to keep you fresh for those 100kg squats tomorrow, though we could just save all your energy instead.\n[BREAK]\nWant to stick to an easy short run tonight?\n[QUICK_REPLIES: \"Easy short run tonight\" | \"Save energy for tomorrow\"]",
       "error": null,
       "action": null,
       "proposal": null,

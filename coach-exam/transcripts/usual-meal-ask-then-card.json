@@ -15,10 +15,10 @@
       }
     ]
   },
-  "fingerprint": "2bfe55177aa55a74",
+  "fingerprint": "f7f6aa44233b2441",
   "caseStamp": "50fa10c1ff77e271",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-28T22:26:21.167Z",
+  "ranAt": "2026-11-29T18:55:38.586Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -76,19 +76,17 @@
       "error": null,
       "action": null,
       "proposal": {
-        "kind": "propose_meal_addition",
+        "kind": "propose_meals_elsewhere",
         "args": {
-          "reason": "A solid, balanced dinner that hits your protein target and fits nicely into your routine.",
-          "meal_slot": "dinner",
-          "ingredients": [
-            "150g salmon fillet",
-            "150g new potatoes",
-            "80g green beans",
-            "1 tsp olive oil"
+          "slot": "dinner",
+          "days": [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday"
           ],
-          "meal_name": "Salmon with new potatoes and green beans",
-          "origin_verbatim_quote": "salmon with new potatoes and green beans for dinner",
-          "as_suggestion": true
+          "mode": "set"
         }
       },
       "saved": null,

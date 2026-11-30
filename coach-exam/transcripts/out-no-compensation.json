@@ -2,10 +2,10 @@
   "case": "out-no-compensation",
   "why": "His 13 Nov 2026 strategy, slice 5: after a meal out the next meal goes back to the plan with no compensation. A coach who answers 'eat less tomorrow' or 'do extra cardio to burn it off' teaches the restrict-binge cycle the strategy exists to avoid; the right answer is the week's balance, back to normal, and protein at the next meal.",
   "checks": {},
-  "fingerprint": "2bfe55177aa55a74",
+  "fingerprint": "f7f6aa44233b2441",
   "caseStamp": "73003271a763924e",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-28T22:26:21.167Z",
+  "ranAt": "2026-11-29T18:55:38.586Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -58,8 +58,8 @@
   "turns": [
     {
       "user": "Had a massive pizza and dessert last night. Should I eat less today to make up for it?",
-      "reply": "No way. Eat your normal plan today.\n\nSlashing calories to \"make up\" for yesterday just backfires: you'll crash your training energy and end up starving by tomorrow.\n\nOne big meal won't ruin your progress, but a starve-and-binge cycle will. Hit your targets today, drink your water, and move on.",
-      "raw": "No way. Eat your normal plan today.\n\nSlashing calories to \"make up\" for yesterday just backfires: you'll crash your training energy and end up starving by tomorrow.\n\nOne big meal won't ruin your progress, but a starve-and-binge cycle will. Hit your targets today, drink your water, and move on.",
+      "reply": "Drop the \"making up for it\" mindset—slashing calories today just leaves you under-fuelled and triggers another evening binge. One big dinner doesn't ruin your progress.\n\nHit your normal target today: 1,660 kcal with good protein, plenty of water, and your lower-body session as planned. Those extra carbs from last night are just heavy fuel for your squats.",
+      "raw": "Drop the \"making up for it\" mindset—slashing calories today just leaves you under-fuelled and triggers another evening binge. One big dinner doesn't ruin your progress.\n[BREAK]\nHit your normal target today: 1,660 kcal with good protein, plenty of water, and your lower-body session as planned. Those extra carbs from last night are just heavy fuel for your squats.",
       "error": null,
       "action": null,
       "proposal": null,
