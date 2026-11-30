@@ -105,7 +105,8 @@ import { appAsksFirst } from '@/lib/app-asks-first'
 import { logDayFor, refusalToTakeOff, type PastLogDay } from '@/lib/chat-log-date'
 import { planStartDate } from '@/lib/program-calendar'
 import { ask, whichOne, didNotSave, bestReadingOf, recordPhrase, weeksOnPlanSentence, turnedDownLine, whenSaid, NOT_LOADED_YET, WEEK_NOT_LOADED, RECEIPTS, RECEIPTS_UNDONE, SESSION_KIND_BLOCK_ADDED, sessionKindOtherDayDone, LOG_WORDS, OFFER_UNREACHABLE, SCOPE, MORE_MEALS, DAY_MOVE, REBALANCE, PLAN_RESTART, layoffCardLine, coachShortcutLabel } from '@/lib/coach-voice'
-import { layoffStatus, NO_LAYOFF, type LayoffStatus } from '@/lib/layoff'
+import { layoffStatus, NO_LAYOFF, easesWeights, type LayoffStatus } from '@/lib/layoff'
+import { buildCoachLiftDoses, liveLoadFactsFromCard, type LiveLoadFacts } from '@/lib/coach-load-source'
 import { restartStillOffered } from '@/lib/plan-restart'
 import { getLastWorkingSessionDate, getSetsForDates, readSetsForDate, ensureSessionSynced, writeHistoricalSession, type SaveSetInput } from '@/lib/set-log-store'
 import { isHedged } from '@/lib/definite-mention'
@@ -2352,7 +2353,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
   // Fix #4: System prompt context assembled once per call, separate from conversation window
   // eatenByDay: read fresh by callGemini for this turn (H26); null = the log could not be read.
   // weekReview: this week and last, Monday to Sunday, as the strip counts them (run 7, M50); null = unread.
-  const buildContext = (eatenByDay: string | null = null, weekReview: string | null = null, patterns: string[] = [], awareness: Record<string, string | null> = {}) => {
+  const buildContext = (eatenByDay: string | null = null, weekReview: string | null = null, patterns: string[] = [], awareness: Record<string, string | null> = {}, liveLoads: LiveLoadFacts | null = null) => {
     const activeWeek = getActiveMesocycleWeek(planCreatedAt ?? profile.created_at, getAppNow(profile.id), mesocycle.length > 0 ? mesocycle.length : 4)
     // Split out from `.days` (not just `?.days || exercisePlan` inline) so
     // the week's own coach_note is still reachable below — that's where a
@@ -2499,7 +2500,18 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     const liveBmr = liveMetrics ? computeBMR(liveMetrics) : null
     const liveTdee = liveMetrics ? staticTDEEFor(profile, liveMetrics) : null
 
+    // WHERE EACH WEIGHT COMES FROM (30 Nov 2026, his "the bench press weights seem too light"): the coach invented a
+    // "higher reps, shorter rest" block reason for a 3 x 6-8 bench at 120 s, because the app never told it the real one
+    // (an estimate: no barbell bench in his history). Each loaded lift's dose and source, as today's card means it.
+    const liftDoses = buildCoachLiftDoses({
+      days: activeWeekData,
+      todayDayName: todayMovedFrom ? todayMovedFrom.dayName : activeSession.dayName,
+      calibrationWeek: !!activeMesoWeek?.isCalibrationWeek,
+      live: liveLoads ?? { breakEases: easesWeights(breakStatus) },
+    })
+
     return {
+      lift_doses: liftDoses,
       /**
        * HER LOCAL TIME, IN WORDS, from the one place that decides what part of
        * the day it is. Added 17 Sep 2026: the prompt section literally headed
@@ -3037,7 +3049,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     }
   }
 
-  const readTurnFacts = async (): Promise<{ eatenByDay: string | null; weekReview: ReturnType<typeof buildCoachWeekReview> | null; patterns: string[]; awareness?: Record<string, string | null> }> => {
+  const readTurnFacts = async (): Promise<{ eatenByDay: string | null; weekReview: ReturnType<typeof buildCoachWeekReview> | null; patterns: string[]; awareness?: Record<string, string | null>; liveLoads?: LiveLoadFacts | null }> => {
     // THIS TURN'S EATEN LOG, read now rather than from a copy loaded earlier, so
     // a meal logged on Nutrition a moment ago is in it (H26).
     const eatenToday = getLocalDateString(getAppNow(profile.id))
@@ -3064,8 +3076,31 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       proteinTargetG: macros?.protein ?? 0,
       tooHard: tirednessBuilding(recentLogsRef.current, eatenToday),
     })
-    return { eatenByDay, weekReview, patterns, awareness: await readAwareness(eatenToday).catch(() => ({})) }
+    // NEVER WAITED ON (the lead's review of round 7, S2 and the moved-edit blocker): the card's weights are read in the
+    // background (liveLoadsRef, below) and a message takes whatever is in hand, so a slow read costs no message a
+    // second. Nothing read yet means the coach is sent the plan's own sources.
+    return { eatenByDay, weekReview, patterns, awareness: await readAwareness(eatenToday).catch(() => ({})), liveLoads: liveLoadsRef.current }
   }
+
+  /** Today's card's own sources (his log, a lift eased after weeks away), read with the card's function. */
+  const readLiveLoads = async (): Promise<LiveLoadFacts | null> => {
+    const todayDay = todayMovedFrom ? todayMovedFrom.dayName : activeSession.dayName
+    const row = liveWeekDays.find(d => d.day === todayDay)
+    if (!profile.id || !row) return null
+    const { todaysCardWeights } = await import('@/lib/todays-card-weights')
+    const w = await todaysCardWeights({ profileId: profile.id, today: activeSession.date, liveWeek: openerWeek, workout: row, liveWeekPlan: liveWeekDays, mesocycle, planCreatedAt: planCreatedAt ?? profile.created_at, currentWeek: mesocycle.find(m => m.week_number === openerWeek), profile: poolProfile, layoff: breakStatus })
+    return liveLoadFactsFromCard(w, easesWeights(breakStatus))
+  }
+  // READ IN THE BACKGROUND, kept for the next message: when the chat opens, when today or the break status changes,
+  // and again after each reply (the card may have moved: a set logged, a weight changed). A read that never answers
+  // leaves the last good one in place.
+  const liveLoadsRef = useRef<LiveLoadFacts | null>(null)
+  const refreshLiveLoads = () => { readLiveLoads().then(f => { if (f) liveLoadsRef.current = f }).catch(() => {}) }
+  useEffect(() => {
+    liveLoadsRef.current = null
+    refreshLiveLoads()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile.id, activeSession.date, openerWeek, breakStatus.band, mesocycle])
 
   const callGemini = async (userMessage: string, placeholderId?: string, facts?: ReturnType<typeof readTurnFacts>, replyTo: ReplyRef | null = null): Promise<ChatApiResponse> => {
     // Fix #4: Only send conversation turns (last 20), context goes separately as system prompt
@@ -3089,7 +3124,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       stampTurn,
     )
 
-    const { eatenByDay, weekReview, patterns, awareness } = await (facts ?? readTurnFacts())
+    const { eatenByDay, weekReview, patterns, awareness, liveLoads } = await (facts ?? readTurnFacts())
+    // ...and read again for the NEXT message, in the background (a set may have been logged since).
+    refreshLiveLoads()
 
     const apiUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/chat-gemini`
     const controller = new AbortController()
@@ -3103,7 +3140,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       body: JSON.stringify({
         message: userMessage,
         history,
-        context: buildContext(eatenByDay, weekReview, patterns, awareness ?? {}),
+        context: buildContext(eatenByDay, weekReview, patterns, awareness ?? {}, liveLoads ?? null),
         // THE ROW THIS REPLY GOES IN (6 Nov 2026): the coach's server saves the
         // reply there itself and texts her phone if she has left the app, so a
         // reply is never lost to a closed page. It writes only into this row.

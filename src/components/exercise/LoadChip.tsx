@@ -32,7 +32,7 @@ import type { PrescribedLoadSource } from '@/lib/load-prescription'
 // when estimate — this renders a real glyph for every state that has copy).
 // ---------------------------------------------------------------------------
 
-export type LoadSource = PrescribedLoadSource | 'logged' | 'eased' | 'eased_lift'
+export type LoadSource = PrescribedLoadSource | 'logged' | 'related_lift' | 'eased' | 'eased_lift'
 
 const ESTIMATE_CHIP_CLASS = 'border-dashed border-muted-foreground/40 text-muted-foreground/70'
 // Fainter still than an estimate, and italic: the visual order on screen has
@@ -65,6 +65,8 @@ export function loadSourceLabel(source: LoadSource | undefined, calibration = fa
   if (source === 'estimate') return 'suggested'
   if (source === 'known_weight') return 'you told us'
   if (source === 'logged') return 'from your last session'
+  // NEVER LOGGED, PRICED FROM THE SAME LIFT ON THE OTHER IMPLEMENT (related-lift-price.ts, 30 Nov 2026).
+  if (source === 'related_lift') return 'from a related lift'
   // THE FIRST SESSION BACK AFTER A BREAK (layoff.ts): the number is LESS than last
   // session, so "from your last session" over it would be a claim it does not meet.
   if (source === 'eased') return 'eased after your break'
@@ -147,6 +149,9 @@ function explainerFor(source: LoadSource | undefined, loadGuidance?: string, cal
   }
   if (source === 'logged') {
     return 'Calculated from your last session on this lift.' + (loadGuidance ? ` ${loadGuidance}` : '')
+  }
+  if (source === 'related_lift') {
+    return "Not logged yet, so it starts from the same lift on your other kit, on the light side. Log it and it follows your numbers." + (loadGuidance ? ` ${loadGuidance}` : '')
   }
   if (source === 'eased_lift') {
     return 'Eased because you have not done this lift for a few weeks. It climbs back from your next session.' + (loadGuidance ? ` ${loadGuidance}` : '')

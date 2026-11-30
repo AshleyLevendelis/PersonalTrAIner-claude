@@ -899,6 +899,28 @@ export function setNudgeLine(n: { reps: number; fromSet: number; kg: number; dir
     : `${n.reps} reps on set ${n.fromSet}, so down to ${n.kg} kg`
 }
 
+/**
+ * MORE WORKING SETS LOGGED THAN PLANNED (30 Nov 2026, his bench: 4 logged against "3 × 6-8"). Extra sets are allowed;
+ * the card says the count he did beside the plan's, never "4/3" and never a bar that stops at 3. Null when he did not
+ * go past the plan.
+ */
+export function extraSetsLine(done: number, planned: number): string | null {
+  if (!(planned > 0) || !(done > planned)) return null
+  const extra = done - planned
+  return `${done} sets done · ${extra} extra`
+}
+
+
+/**
+ * A WARM-UP TICKED AT SET 1'S WEIGHT (30 Nov 2026): refused, and says to go lighter. Never tells him to log a warm-up
+ * he did as a working set: that would be a record of a set nobody did (the lead's review, M5).
+ */
+export function warmupAtWorkingWeight(kg: number, workingKg: number): string {
+  return kg === workingKg
+    ? `${kg} kg is your Set 1 weight, so it isn't a warm-up. Go lighter here.`
+    : `${kg} kg is over your Set 1 weight (${workingKg} kg), so it isn't a warm-up. Go lighter here.`
+}
+
 export function lastTime(reading: LoggedSetReading): string {
   // NEVER A BARE COUNT. "last time 9" beside a weight box reads as 9kg;
   // the kind travels with the number, same rule as personalBest.

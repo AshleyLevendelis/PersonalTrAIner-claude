@@ -124,7 +124,7 @@ console.log('\n3. The ramp folds; its rows are the same rows, never counted')
   const log = (n: number, warm: boolean): ExerciseSetLog => ({ user_id: 'u', date: '2026-10-31', exercise_name: 'Deadlifts', exercise_id: 'deadlifts', set_number: n, weight_kg: 60, reps_completed: 5, is_bodyweight: false, is_warmup: warm })
   const logs = [log(1, true), log(2, true), log(3, true), log(1, false)]
   check('NOT COUNTED, run: three ramp rows and a set are one working set and three warm-ups', filterLoggableSets(logs, 'deadlifts', 'Deadlifts').length === 1 && filterWarmupSets(logs, 'deadlifts', 'Deadlifts').length === 3)
-  check('the card\'s working count is that same filter', /workingDone/.test(row) && /data-testid="working-counter">Working \{rampProgress\.workingDone\}/.test(row))
+  check('the card\'s working count is that same filter', /workingDone/.test(row) && /data-testid="working-counter">[^<]{0,220}rampProgress\.workingDone\b/.test(row))
 }
 
 // ---- 4. The plate button -------------------------------------------------------

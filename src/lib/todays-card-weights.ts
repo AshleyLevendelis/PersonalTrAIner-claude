@@ -12,10 +12,13 @@ import { layoffLiftNote, staleLiftNote } from './coach-voice'
 import { planDaysForDate } from './plan-week'
 import { lateInPregnancy, PREGNANCY_HOLD_NOTE } from './health-conditions'
 import { prescribedRepsHigh } from './set-plausibility'
-import { getExerciseEntry } from './exercise-db'
+import { getExerciseEntry, type ExerciseEntry } from './exercise-db'
+import { getLastSessionSets } from './set-log-store'
 import type { Exercise, MesocycleWeek, UserProfile, WorkoutDay } from './types'
+import type { RelatedCardArgs, RelatedCardWeight } from './related-lift-price'
 
-export interface CardNote { note: string; didProgress: boolean; findWeight?: boolean; staleEased?: boolean }
+/** `related`: the lift the number came from, when today's weight is a related lift's (related-lift-price.ts). */
+export interface CardNote { note: string; didProgress: boolean; findWeight?: boolean; staleEased?: boolean; related?: string }
 export interface CardWeights {
   /** The working weight the row shows, by exercise name, where the log decides it. */
   loads: Record<string, number>
@@ -60,7 +63,14 @@ export function workingCtx(ex: Exercise): WorkingSetContext {
 }
 
 /** Today's card weights for every lift on today's session. Empty in plan week 1 and with nothing to read. */
-export async function todaysCardWeights({ profileId, today, liveWeek, workout, liveWeekPlan, mesocycle, planCreatedAt, currentWeek, profile, layoff }: CardWeightsInput): Promise<CardWeights> {
+/** The reads the card makes, injectable so a gate can drive the real function (test:related-lift-price). */
+export interface CardWeightsReads {
+  lastSessionSets: typeof getLastSessionSets
+  recommendation: typeof getDoubleProgressionRecommendation
+}
+const REAL_READS: CardWeightsReads = { lastSessionSets: getLastSessionSets, recommendation: getDoubleProgressionRecommendation }
+
+export async function todaysCardWeights({ profileId, today, liveWeek, workout, liveWeekPlan, mesocycle, planCreatedAt, currentWeek, profile, layoff }: CardWeightsInput, reads: CardWeightsReads = REAL_READS): Promise<CardWeights> {
   if (!profileId || liveWeek <= 1 || !workout || workout.exercises.length === 0) return NONE
   const results = await Promise.all(
     // A pull-up's suggested_load_kg is null, so this filter meant the
@@ -80,15 +90,25 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
           const added = await getAddedLoadProgression(profileId, ex.name, today, parseRepsHigh(ex.reps))
           return [ex.name, added, 'added'] as const
         }
-        const rec = await getDoubleProgressionRecommendation(profileId, ex.name, today, parseRepsHigh(ex.reps), workingCtx(ex))
-        return [ex.name, rec, 'load'] as const
+        const rec = await reads.recommendation(profileId, ex.name, today, parseRepsHigh(ex.reps), workingCtx(ex))
+        if (rec || ex.suggested_load_kg == null) return [ex.name, rec, 'load'] as const
+        // NEVER LOGGED: priced from the same lift on the other free-weight implement, if he has logged that
+        // (related-lift-price.ts, 30 Nov 2026). Only an estimate is raised: a number he told us at setup stands.
+        const related = await relatedCardWeight(reads, { profileId, ex, today, profile, layoff, currentWeek })
+        return [ex.name, related, 'related'] as const
       })
 )
     const nextLoads: Record<string, number> = {}
     const nextAdded: Record<string, number> = {}
-    const nextNotes: Record<string, { note: string; didProgress: boolean; findWeight?: boolean; staleEased?: boolean }> = {}
+    const nextNotes: Record<string, CardNote> = {}
     for (const [name, rec, kind] of results) {
       if (!rec) continue
+      if (kind === 'related') {
+        const r = rec as RelatedCardWeight
+        nextLoads[name] = r.kg
+        nextNotes[name] = { note: r.note, didProgress: false, related: r.fromName }
+        continue
+      }
       // Kept in separate maps on purpose: one is the weight of the bar,
       // the other is what you hang off yourself, and a consumer that
       // confused them would render "+15kg" as a 15kg lift.
@@ -160,13 +180,24 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
 }
 
 /**
+ * A NEVER-LOGGED LIFT'S CARD WEIGHT FROM A RELATED LIFT: the rules live with the pricing (related-lift-price.ts
+ * relatedCardWeight), loaded on demand so they stay off the first paint. A chunk that cannot load (no signal) leaves the
+ * printed number, which is the safe side; nothing else is caught.
+ */
+async function relatedCardWeight(reads: CardWeightsReads, args: RelatedCardArgs): Promise<RelatedCardWeight | null> {
+  let mod: typeof import('./related-lift-price')
+  try { mod = await import('./related-lift-price') } catch { return null }
+  return mod.relatedCardWeight(reads, args)
+}
+
+/**
  * TODAY'S ROW OF ONE EXERCISE — the plan's slot with today's progressed or
  * eased weight put in. One function, read by the list and by the coach line,
  * so the line can never name a weight the card does not show.
  */
 export function liveRowExercise(
   ex: Exercise,
-  { progressedLoads, progressedAddedLoads, layoff, profile }: { progressedLoads: Record<string, number>; progressedAddedLoads: Record<string, number>; layoff: LayoffStatus; profile?: UserProfile },
+  { progressedLoads, progressedAddedLoads, layoff, profile, notes }: { progressedLoads: Record<string, number>; progressedAddedLoads: Record<string, number>; layoff: LayoffStatus; profile?: UserProfile; notes?: Record<string, CardNote> },
 ): { rowEx: Exercise; printedEasedFrom: number | null; progressedLoad: number | undefined } {
   // The progressed added weight REPLACES the plan's figure on the row, so a
   // trainee who hit their reps last week actually sees +17.5kg rather than
@@ -190,8 +221,14 @@ export function liveRowExercise(
     ? ex.suggested_load_kg : null
   const progressedLoad = progressedLoads[ex.name]
     ?? (printedEasedFrom != null ? easeWeightKg(printedEasedFrom, layoff, getExerciseEntry(ex.name)) : undefined)
-  const rowEx = progressedLoad != null
+  const loaded = progressedLoad != null
     ? withWorkingLoadKg(withAdded, progressedLoad, profile)
     : withAdded
+  // WHERE A RELATED LIFT PRICED IT (30 Nov 2026): said on the row itself, so every reader of today's row (the card,
+  // the coach) can name the lift the number came from. Render-time only; never written to the plan.
+  const relatedFrom = notes?.[ex.name]?.related
+  const rowEx = relatedFrom && progressedLoad != null && printedEasedFrom == null
+    ? { ...loaded, load_source: 'related_lift' as const, load_source_from: relatedFrom }
+    : loaded
   return { rowEx, printedEasedFrom, progressedLoad }
 }

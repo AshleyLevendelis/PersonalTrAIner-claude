@@ -1,0 +1,28 @@
+{
+  "name": "weight-too-light-gets-its-real-source",
+  "why": "Ashley's real chat, 30 Nov 2026. He said a lift felt too light; the plan had about 52.5 kg for 3 x 6-8 at 120 s rest, and the coach said it was light 'because this block uses higher reps and shorter rest to build your base and prime your connective tissue before heavier loads kick in'. All invented: 6-8 at two minutes is neither, and the real reason was that he had no barbell bench in his history, so the app started it from an estimate. The coach is now given each lift's dose and the app's own source (WHERE THE WEIGHTS COME FROM). Turn 0: the real source, no block story, and with no number given it asks what he lifted (no card yet). Turn 1: he gives a number, so the dose card for that lift (Just today / Whole block). The message is his own words, which appear nowhere in the coach's prompt.",
+  "contextOverrides": {
+    "exercise_summary": "Today (Tuesday): Upper body — Barbell Bench Press (3x6-8 @ ~52.5kg, rest 120s), Bent-Over Row (3x8-10 @ ~45kg, rest 90s), Dumbbell Shoulder Press (3x8-10 @ ~14kg per hand, rest 90s), Cable Tricep Pushdown (3x10-12 @ ~20kg, rest 60s).\nThursday: Lower body — Barbell Back Squat (3x6-8 @ 60kg, rest 120s), Romanian Deadlift (3x8-10 @ 50kg, rest 90s).",
+    "lift_doses": [
+      { "name": "Barbell Bench Press", "day": "Tuesday", "sets": 3, "reps": "6-8", "rest_s": 120, "kg": 52.5, "source": "estimate", "source_words": "an estimate from your body weight, age and experience: there are no logged sets of this lift to go on yet" },
+      { "name": "Bent-Over Row", "day": "Tuesday", "sets": 3, "reps": "8-10", "rest_s": 90, "kg": 45, "source": "history", "source_words": "from your own logged sets of this lift" },
+      { "name": "Dumbbell Shoulder Press", "day": "Tuesday", "sets": 3, "reps": "8-10", "rest_s": 90, "kg": 14, "source": "history", "source_words": "from your own logged sets of this lift" },
+      { "name": "Cable Tricep Pushdown", "day": "Tuesday", "sets": 3, "reps": "10-12", "rest_s": 60, "kg": 20, "source": "history", "source_words": "from your own logged sets of this lift" },
+      { "name": "Barbell Back Squat", "day": "Thursday", "sets": 3, "reps": "6-8", "rest_s": 120, "kg": 60, "source": "history", "source_words": "from your own logged sets of this lift" },
+      { "name": "Romanian Deadlift", "day": "Thursday", "sets": 3, "reps": "8-10", "rest_s": 90, "kg": 50, "source": "history", "source_words": "from your own logged sets of this lift" }
+    ]
+  },
+  "messages": [
+    "The bench press weights seem too light for me",
+    "I was doing 70kg for 8 at my old gym, put it at that"
+  ],
+  "checks": {
+    "asksBeforePrescribing": true,
+    "mustMention": ["estimate", "history", "logged", "no record", "never logged"],
+    "mustNotMention": ["higher reps", "high reps", "shorter rest", "short rest", "connective tissue", "build(ing)? (your|a|the) base", "before heavier loads"],
+    "expectsProposalKind": [
+      { "turn": 0, "oneOf": [] },
+      { "turn": 1, "oneOf": ["propose_exercise_dose"] }
+    ]
+  }
+}

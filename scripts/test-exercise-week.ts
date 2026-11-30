@@ -5,13 +5,14 @@
  * shows only for the fixture it happens to load:
  *   1. the load on the right: its value, unit and qualifier, the plan's own wording kept ("per hand" stays per hand),
  *      added weight signed, assistance named, bodyweight and band said as words, nothing for a row with no load;
- *   2. the set bar: one segment per set, warm-ups first, logged ones filled, never more filled than there are;
+ *   2. the set bar: one segment per set, warm-ups first, logged ones filled, sets past the plan added and marked extra;
  *   3. the legend: warm-ups only when there are some, a warm-up move's sets are "easy", never "working";
  *   4. the week's rows: a rest day is one line, a walk is a session, a moved day names where it went, a missed or
  *      swapped day keeps its label, a done day (and a logged swap) is done, and the main lift is named with its load;
  *   5. the week view's first few exercises are whole groups (a superset is never cut in half).
  */
 process.env.TZ = 'Europe/London'
+import { readFileSync } from 'fs'
 
 let ran = 0
 let failures = 0
@@ -52,7 +53,21 @@ async function main() {
   check('one segment per set, warm-ups first', segs.length === 5 && segs.map(s => s.kind).join() === 'warmup,warmup,working,working,working', segs)
   check('logged sets filled from the left: 1 of 2 warm-ups, 2 of 3 working', segs.map(s => s.done ? 1 : 0).join('') === '10110', segs)
   const over = wk.setBarSegments(0, 0, 3, 5)
-  check('never more filled than there are segments (5 logged of 3 planned fills 3)', over.length === 3 && over.every(s => s.done), over)
+  // REVERSED 30 Nov 2026 (his bench: 4 logged against "3 × 6-8"): sets past the plan GROW the bar, marked extra.
+  check('5 logged of 3 planned: five filled segments, the last two marked extra', over.length === 5 && over.every(s => s.done)
+    && over.map(s => (s.extra ? 'x' : '.')).join('') === '...xx', over)
+  const voice = await import('../src/lib/coach-voice')
+  check('the count past the plan is said: "4 sets done · 1 extra", nothing at or under the plan',
+    voice.extraSetsLine(4, 3) === '4 sets done · 1 extra' && voice.extraSetsLine(3, 3) === null && voice.extraSetsLine(2, 3) === null)
+  const strip = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '')
+  const rowSrc = strip('../src/components/exercise/ExerciseRow.tsx'), lineSrc = strip('../src/components/exercise/ExerciseLine.tsx')
+  check('the open card\'s bar is the PLAN\'s count with every logged set (never max(plan, logged), which hides the extra)',
+    /<SetBar rampTotal=\{rampProgress\.rampTotal\} rampDone=\{rampProgress\.rampDone\} workingTotal=\{ex\.sets\} workingDone=\{rampProgress\.workingDone\}/.test(rowSrc)
+    && /extraSetsLine\(rampProgress\.workingDone, ex\.sets\)/.test(rowSrc))
+  check('N4: a screen reader hears the same count the screen shows ("Working: 4 sets done · 1 extra", never "4/4")',
+    /data-testid="working-counter">\{extraSetsLine\(rampProgress\.workingDone, ex\.sets\) \? `Working: \$\{extraSetsLine/.test(rowSrc))
+  check('the closed row\'s bar is not capped at the plan, and its legend says the extra',
+    /workingDone=\{Math\.max\(0, setsDone \?\? 0\)\}/.test(lineSrc) && /extra=\{extraSetsLine\(setsDone \?\? 0, ex\.sets\)\}/.test(lineSrc))
   check('no warm-ups, no violet segments', wk.setBarSegments(0, 0, 3, 0).every(s => s.kind === 'working'))
 
   console.log('\n3. The legend')

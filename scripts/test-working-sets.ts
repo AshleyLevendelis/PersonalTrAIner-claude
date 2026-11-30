@@ -202,7 +202,7 @@ console.log('\n[5] The engine asks its questions of the working sets only')
   // stripped the context from ONE of the two calls ran green, because a bare
   // /workingCtx\(ex\)/ was still satisfied by the other one. Derived from the
   // calls themselves, so a third call site added later is covered too.
-  const calls = [...panel.matchAll(/getDoubleProgressionRecommendation\(/g)].map(m => panel.slice(m.index ?? 0, (m.index ?? 0) + 170).split('\n')[0])
+  const calls = [...panel.matchAll(/(?:getDoubleProgressionRecommendation|reads\.recommendation)\(/g)].map(m => panel.slice(m.index ?? 0, (m.index ?? 0) + 170).split('\n')[0])
   check('there are calls to check, so this is not vacuous', calls.length >= 2, calls.length)
   check('EVERY call hands the engine the exercise\'s OWN prescription',
     calls.every(c => c.includes('workingCtx(ex)')), calls.filter(c => !c.includes('workingCtx(ex)')))

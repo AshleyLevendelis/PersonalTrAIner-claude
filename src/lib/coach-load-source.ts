@@ -1,0 +1,140 @@
+// ---------------------------------------------------------------------------
+// WHERE A WEIGHT CAME FROM, for the coach (30 Nov 2026, Ashley's real chat).
+//
+// He said "The bench press weights seem too light for me". The plan had about 52.5 kg for 3 x 6-8 at 120 s rest, and
+// the coach replied "because this block uses higher reps and shorter rest to build your base and prime your
+// connective tissue before heavier loads kick in". Every part of that was invented: 6-8 reps at two minutes is
+// neither higher reps nor short rest. The real reason was that he had no barbell bench in his history, so the app
+// priced it from a general estimate. The app KNEW that (the row's load_source, the card's "suggested" chip) and never
+// told the coach, so the coach filled the gap with a periodisation story.
+//
+// So every loaded lift of the week reaches the coach with its dose (sets, reps, rest) and the app's own source for its
+// weight, in the same words the card means. The server reads the same list to refuse a reply that gives a rep or rest
+// reason the lift's real numbers contradict (_shared/dose-claim.ts).
+//
+// The order of the ladder is the card's (TodayPanel's loadSourceFor): a break's easing first, then this ONE lift eased,
+// then his own log, then the plan's stored source.
+// ---------------------------------------------------------------------------
+import type { Exercise, WorkoutDay } from './types'
+
+export type CoachLoadSourceKey =
+  | 'eased_break' | 'eased_lift' | 'set_by_you' | 'history' | 'related_lift'
+  | 'told' | 'starting_light' | 'testing_week' | 'estimate'
+
+/** What the card knows about today's row that the stored plan does not. */
+export interface LiveLoadFacts {
+  /** A break eases every weight today (layoff.ts easesWeights). */
+  breakEases?: boolean
+  /** Lifts today's card prices from his own log, by name (todaysCardWeights' loads). */
+  fromLog?: ReadonlySet<string>
+  /** Lifts eased today after weeks away from that lift alone (the card's staleEased). */
+  staleEased?: ReadonlySet<string>
+  /** Lifts today's card priced from a related logged lift, by name, with that lift's name (Builder A2's note `related`). */
+  related?: ReadonlyMap<string, string>
+}
+
+/**
+ * TODAY'S CARD, READ FOR THE COACH: the card's own weights (todaysCardWeights) become the live facts. Its `loads` hold
+ * every lift the log decides, a lift priced from a RELATED lift included; only those with no `related` note are his own
+ * history (the lead's review of round 7, M6: a never-logged bench reached the coach as "from your own logged sets").
+ */
+export function liveLoadFactsFromCard(
+  card: { loads: Record<string, number>; notes: Record<string, { staleEased?: boolean; related?: string }> },
+  breakEases: boolean,
+): LiveLoadFacts {
+  return {
+    breakEases,
+    fromLog: new Set(Object.keys(card.loads).filter(name => !card.notes[name]?.related)),
+    staleEased: new Set(Object.entries(card.notes).filter(([, n]) => n.staleEased).map(([name]) => name)),
+    related: new Map(Object.entries(card.notes).flatMap(([name, n]) => n.related ? [[name, n.related] as [string, string]] : [])),
+  }
+}
+
+/** Fields read off a row, so a pricing change elsewhere (a related lift) reaches the coach without a new import. */
+type Row = Pick<Exercise, 'name' | 'load_source' | 'load_from_log' | 'weight_set_by_user' | 'suggested_load_kg'> & {
+  /** Builder A2's related-lift pricing: the logged lift this one was priced from. */
+  load_source_from?: string
+}
+
+export function coachLoadSourceKey(ex: Row, calibrationWeek: boolean, live: LiveLoadFacts = {}): CoachLoadSourceKey {
+  if (live.breakEases) return 'eased_break'
+  if (live.staleEased?.has(ex.name)) return 'eased_lift'
+  if (ex.weight_set_by_user) return 'set_by_you'
+  // A related-lift price outranks "his log": the card's loads carry both, and a lift he has never logged must never
+  // be called his own history (the lead's review of round 7, M6).
+  if (live.related?.has(ex.name)) return 'related_lift'
+  if ((ex.load_source as string | undefined) === 'related_lift') return 'related_lift'
+  if (live.fromLog?.has(ex.name) || ex.load_from_log) return 'history'
+  const stored = ex.load_source as string | undefined
+  if (stored === 'known_weight') return 'told'
+  if (stored === 'assumed_body') return 'starting_light'
+  return calibrationWeek ? 'testing_week' : 'estimate'
+}
+
+/** The source in plain words, as the coach may say it. Never a periodisation reason: the source IS the reason. */
+export function coachLoadSourceWords(key: CoachLoadSourceKey, ex: Row): string {
+  switch (key) {
+    case 'eased_break': return 'eased after your break: deliberately lower than before, it climbs back from the next session'
+    case 'eased_lift': return 'eased because you have not done this lift lately'
+    case 'set_by_you': return 'the weight you set yourself for this week'
+    case 'history': return 'from your own logged sets of this lift'
+    case 'related_lift': return ex.load_source_from
+      ? `worked out from your logged ${ex.load_source_from}, since this lift has no history of its own yet`
+      : 'worked out from related lifts you have logged, since this lift has no history of its own yet'
+    case 'told': return 'from the working weight you gave the app at setup'
+    case 'starting_light': return 'starting light on purpose: some body details are missing, so it is a low floor, not a target'
+    case 'testing_week': return 'a testing-week starting weight: an estimate to work up from, the week finds your real number'
+    case 'estimate': return 'an estimate from your body weight, age and experience: there are no logged sets of this lift to go on yet'
+  }
+}
+
+export interface CoachLiftDose {
+  name: string
+  day: string
+  sets: number
+  reps: string
+  /** Seconds, or null for a superset partner ("alternate") or an unreadable rest. */
+  rest_s: number | null
+  kg: number | null
+  source: CoachLoadSourceKey
+  source_words: string
+}
+
+function restSeconds(rest: string | undefined): number | null {
+  if (!rest) return null
+  const m = /^\s*(\d+)\s*s\s*$/i.exec(rest) ?? /^\s*(\d+)\s*sec/i.exec(rest)
+  if (m) return Number(m[1])
+  const min = /^\s*(\d+(?:\.\d+)?)\s*min/i.exec(rest)
+  return min ? Math.round(Number(min[1]) * 60) : null
+}
+
+/**
+ * Every loaded lift of the week, once each (today's row first, so today's live source wins), with its dose and its
+ * source. A lift with no weight (bodyweight, a primer) is left out: there is no number to explain. The live facts
+ * (a break's easing, his log) apply to TODAY's row only, as on the card: another day shows the plan's own source.
+ */
+export function buildCoachLiftDoses(input: {
+  days: WorkoutDay[]
+  todayDayName: string | null
+  calibrationWeek: boolean
+  live?: LiveLoadFacts
+}): CoachLiftDose[] {
+  const ordered = [...input.days].sort((a, b) => Number(b.day === input.todayDayName) - Number(a.day === input.todayDayName))
+  const seen = new Set<string>()
+  const out: CoachLiftDose[] = []
+  for (const d of ordered) {
+    const isToday = d.day === input.todayDayName
+    for (const ex of d.exercises ?? []) {
+      if (ex.suggested_load_kg == null || seen.has(ex.name)) continue
+      seen.add(ex.name)
+      const live = isToday ? (input.live ?? {}) : {}
+      const key = coachLoadSourceKey(ex, input.calibrationWeek, live)
+      const from = live.related?.get(ex.name)
+      out.push({
+        name: ex.name, day: d.day, sets: ex.sets, reps: String(ex.reps), rest_s: restSeconds(ex.rest),
+        kg: ex.suggested_load_kg ?? null, source: key, source_words: coachLoadSourceWords(key, from ? { ...ex, load_source_from: from } : ex),
+      })
+    }
+  }
+  return out
+}

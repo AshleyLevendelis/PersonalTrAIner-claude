@@ -1,3 +1,4 @@
+import { extraSetsLine } from '@/lib/coach-voice'
 import { useEffect, useState } from 'react'
 import { TesterReportMenuItem } from '@/components/TesterButtons'
 import { domingCue } from '@/lib/pregnancy-rules'
@@ -58,6 +59,8 @@ export interface ExerciseRowProps {
   tourAnchor?: boolean
   /** The first session back after a break, with eased weights: the boxes ignore last time's numbers (layoff.ts). */
   easedForBreak?: boolean
+  /** No weight goes up by itself today (SetGrid noHeavierToday). */
+  noHeavierToday?: boolean
   onOpenPlateCalc: (weightKg: number, barKg?: number) => void
   onSwap: () => void
   onBan: () => void | Promise<void>
@@ -97,6 +100,7 @@ export function ExerciseRow({
   isCalibrationWeek,
   askEffort,
   easedForBreak = false,
+  noHeavierToday = false,
   onOpenPlateCalc,
   onSwap,
   onBan,
@@ -297,6 +301,9 @@ export function ExerciseRow({
               (one-day-one-look §4b): it is what he reads before he has trained. The load is on the right. */}
           <p className="mt-0.5 text-[0.8125rem] text-text-tertiary" data-testid="exercise-meta">
             <span className="tabular-mono">{prescribedDose(ex)}</span>
+            {extraSetsLine(rampProgress.workingDone, ex.sets) && (
+              <> · <span className="tabular-mono text-foreground" data-testid="extra-sets">{extraSetsLine(rampProgress.workingDone, ex.sets)}</span></>
+            )}
             {ex.rest && <> · rest <span className="tabular-mono">{ex.rest === 'alternate' ? 'alternate — no rest between' : ex.rest}</span></>}
           </p>
         </div>
@@ -309,10 +316,10 @@ export function ExerciseRow({
           the only separator needed. The counts are said for a screen reader; the segments say them to the eye. */}
       {(rampProgress.rampTotal > 0 || rampProgress.workingTotal > 0) && (
         <div className="mt-3" data-testid="set-progress-track">
-          <SetBar rampTotal={rampProgress.rampTotal} rampDone={rampProgress.rampDone} workingTotal={rampProgress.workingTotal} workingDone={rampProgress.workingDone} />
+          <SetBar rampTotal={rampProgress.rampTotal} rampDone={rampProgress.rampDone} workingTotal={ex.sets} workingDone={rampProgress.workingDone} />
           <span className="sr-only">
             {rampProgress.rampTotal > 0 && <span data-testid="ramp-counter">Warm-up {rampProgress.rampDone}/{rampProgress.rampTotal} </span>}
-            <span data-testid="working-counter">Working {rampProgress.workingDone}/{rampProgress.workingTotal}</span>
+            <span data-testid="working-counter">{extraSetsLine(rampProgress.workingDone, ex.sets) ? `Working: ${extraSetsLine(rampProgress.workingDone, ex.sets)}` : `Working ${rampProgress.workingDone}/${rampProgress.workingTotal}`}</span>
           </span>
         </div>
       )}
@@ -385,12 +392,13 @@ export function ExerciseRow({
           loadIsEstimate={loadIsUnverified}
           // Derived ONCE, above, and passed down: formatRampSets is the one
           // place percentages become kilos.
-          rampSets={ramp && ramp.kind !== 'stale' ? ramp.sets.map(r => ({ setNumber: r.setNumber, kg: 'kg' in r ? r.kg : undefined, reps: r.reps })) : undefined}
+          rampSets={ramp && ramp.kind !== 'stale' ? ramp.sets.map(r => ({ setNumber: r.setNumber, kg: 'kg' in r ? r.kg : undefined, reps: r.reps, percent: 'percent' in r ? r.percent : undefined })) : undefined}
           rampKind={ramp?.kind}
           calibration={isCalibrationWeek}
           askEffort={askEffort}
           tourEffortPreview={tourAnchor && tourStage === TOUR_OPENS.effort}
           ignoreLastTime={easedForBreak}
+          noHeavierToday={noHeavierToday}
           profile={profile}
           // THE PLATE BUTTON LIVES IN EACH WEIGHT BOX (2a), and only on a
           // movement with plates: the "Plate calculator" link left the footer.

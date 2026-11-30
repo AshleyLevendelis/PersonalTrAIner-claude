@@ -14,10 +14,12 @@
 // a warm-up, a drop or a bodyweight set; and never past a stated kit limit.
 // ---------------------------------------------------------------------------
 
-import { nextSetRungsKg, probeNextKg } from './load-prescription'
+import { nextSetRungsKg, probeNextKg, plateStepKg, statedCeilingKg, loadingMode } from './load-prescription'
+import { outgrownWeightKg } from './outgrown'
 import type { ExerciseEntry } from './exercise-db'
 import type { UserProfile } from './types'
 import { carriedWeightFor, type CarrySet } from './set-row'
+import { repsLookImpossible } from './set-plausibility'
 
 /** Reps over the top of the range that move the next set up. */
 const NUDGE_UP_OVER_TOP = 3
@@ -55,6 +57,11 @@ export function setNudgeFor(input: {
   profile: UserProfile | null | undefined
   /** False in the testing week, a deload, the first session back from a break, or on an unloaded lift. */
   enabled: boolean
+  /**
+   * Never UP today (the lead's review S4, 30 Nov 2026): from 28 weeks pregnant (no new heavier weights, a hard stop),
+   * or a lift eased for being away (its first session back holds). Down still applies.
+   */
+  noUp?: boolean
 }): SetNudge | null {
   if (!input.enabled || input.setNumber < 2) return null
   const range = repRange(input.prescribedReps)
@@ -65,8 +72,12 @@ export function setNudgeFor(input: {
   const reps = Number(above?.reps_completed)
   if (!Number.isFinite(reps) || reps <= 0) return null
   const [lo, hi] = range
+  // A REP COUNT NOBODY DID (his "Ask once, then save", 14 Nov 2026) never moves a weight.
+  if (repsLookImpossible(reps, hi)) return null
   if (reps >= hi + NUDGE_UP_OVER_TOP) {
-    const kg = nextSetRungsKg(carry.kg, input.entry, input.profile)[0]
+    if (input.noUp) return null
+    const oneStep = nextSetRungsKg(carry.kg, input.entry, input.profile)[0]
+    const kg = followUpKg(carry.kg, reps, lo, hi, oneStep, input.entry, input.profile)
     return kg != null && kg > carry.kg ? { kg, direction: 'up', fromSet: carry.fromSet, reps } : null
   }
   if (reps <= lo - NUDGE_DOWN_UNDER_BOTTOM) {
@@ -74,4 +85,32 @@ export function setNudgeFor(input: {
     return kg < carry.kg ? { kg, direction: 'down', fromSet: carry.fromSet, reps } : null
   }
   return null
+}
+
+/**
+ * HOW FAR UP, WHEN THE SET ABOVE BEAT THE RANGE BY A LOT (30 Nov 2026, his push day: bench printed at 52.5 kg for 6-8,
+ * lifted 60 x 10, 80 x 6, 90 x 6, 95 x 6). One step was right for a set that just cleared the margin and far too
+ * timid for one that buried it. CSCS, mine: the rest of the session follows the set by the SAME rule the plan already
+ * uses for a weight clearly outgrown between sessions (outgrown.ts): the set read as taken to the limit (the app's
+ * standing safe read), its estimated max carried to the TOP of the range, in whole steps of the implement, never more
+ * than 10% over the weight just lifted (the find-your-weight search's one-session ceiling), never past a stated kit
+ * limit, and never less than the one step the nudge already gave. Each later set reads the set just done, so a lifter
+ * who keeps clearing the range keeps climbing set by set, and one who lands in it stays.
+ */
+function followUpKg(
+  carriedKg: number,
+  reps: number,
+  lo: number,
+  hi: number,
+  oneStep: number | undefined,
+  entry: ExerciseEntry | undefined,
+  profile: UserProfile | null | undefined,
+): number | null {
+  const step = plateStepKg(entry ? loadingMode(entry) : 'stack')
+  const outgrown = outgrownWeightKg(carriedKg, [reps], lo, hi, step)
+  const best = Math.max(oneStep ?? 0, outgrown ?? 0)
+  if (!(best > carriedKg)) return null
+  const stated = entry && profile ? statedCeilingKg(entry, profile) : null
+  if (stated != null && best > stated) return oneStep != null && oneStep > carriedKg ? oneStep : null
+  return best
 }

@@ -12,7 +12,7 @@
 import { getExerciseEntry } from './exercise-db'
 import { anchorDifficultyBump } from './movement-difficulty'
 import { isMalformedZeroWeight, SESSION_ROW_DEFAULT_MINUTES } from './set-log-store'
-import { loadingMode, roundToPlate, getEquipmentFloorKg, isUnverifiedLoadSource, labelModeForEntry } from './load-prescription'
+import { loadingMode, roundToPlate, getEquipmentFloorKg, isUnverifiedLoadSource, labelModeForEntry, plateStepKg } from './load-prescription'
 import type { Exercise, ExerciseSetLog, WorkoutDay } from './types'
 import type { WarmupItem } from './warmup'
 
@@ -261,7 +261,7 @@ export function normalizeWarmup(warmup: WorkoutDay['warmup'] | null | undefined)
 // ---------------------------------------------------------------------------
 
 export type RampDisplay =
-  | { kind: 'kg'; sets: { setNumber: number; kg: number; reps: number }[] }
+  | { kind: 'kg'; sets: { setNumber: number; kg: number; reps: number; percent: number }[] }
   | { kind: 'bodyweight'; sets: { setNumber: number; reps: number }[] }
   | { kind: 'stale' }
 
@@ -327,9 +327,48 @@ export function formatRampSets(ex: Exercise): RampDisplay | null {
   const steps = ex.ramp_up.sets.map(s => ({
     kg: roundToPlate(Math.max((ex.suggested_load_kg! * s.load_percent) / 100, floor), mode),
     reps: s.reps,
+    percent: s.load_percent,
   }))
   const sets = climbingSteps(steps, ex.suggested_load_kg).map((s, i) => ({ setNumber: i + 1, ...s }))
   return sets.length > 0 ? { kind: 'kg', sets } : null
+}
+
+/**
+ * THE BUILD-UP FOLLOWS THE WEIGHT HE IS ACTUALLY ABOUT TO LIFT (30 Nov 2026, his bench: printed 52.5 kg, ladder
+ * 20 -> 47.5, and he took Set 1 at 60, then 80, 90, 95). The ladder was fixed to the printed number, so a heavier set 1
+ * was approached from a ramp that stopped 12.5 kg short. CSCS, mine: a specific warm-up climbs toward the first working
+ * weight in the same percentages (warmup.ts RAMP_SCHEMES), so when he TYPES or LOGS a set 1 weight, the build-up is
+ * worked out again toward it: each row its own percentage, rounded to a real step, never under the implement's floor,
+ * a step under the working weight, and kept only if it is heavier than the row before (the 18 Nov rule, climbingSteps),
+ * renumbered from 1. When even one row cannot sit a step under it (a working weight at the empty bar), the build-up is
+ * the printed rows lighter than it, the same rule. Null only with no percentages or no weight.
+ */
+export function rampToward<T extends { setNumber: number; kg?: number; reps: number; percent?: number }>(
+  sets: readonly T[] | undefined,
+  workingKg: number | null | undefined,
+  exerciseName: string,
+): T[] | null {
+  if (!sets || sets.length === 0 || !(workingKg != null && workingKg > 0)) return null
+  if (sets.some(s => s.percent == null || s.kg == null)) return null
+  const entry = getExerciseEntry(exerciseName)
+  if (!entry) return null
+  const mode = loadingMode(entry)
+  const floor = getEquipmentFloorKg(entry)
+  const ceiling = Math.round((workingKg - plateStepKg(mode)) * 100) / 100
+  const steps = ceiling < floor
+    ? sets.map(s => ({ ...s }))
+    : sets.map(s => ({ ...s, kg: Math.min(roundToPlate(Math.max((workingKg * (s.percent as number)) / 100, floor), mode), ceiling) }))
+  return climbingSteps(steps as (T & { kg: number })[], workingKg).map((s, i) => ({ ...s, setNumber: i + 1 }))
+}
+
+/**
+ * A WARM-UP TICK AT OR OVER SET 1'S WEIGHT IS REFUSED (30 Nov 2026; narrowed by the lead's review M5): only against a
+ * set 1 weight he has TYPED or LOGGED (never the printed number, which a heavier lifter warms up past), never in the
+ * testing week (its set 1 is a deliberately light probe), never on bodyweight. At that weight it is a working set
+ * (CSCS), and a build-up row would hide it from every count.
+ */
+export function warmupTickRefused(t: { warm: boolean; isBodyweight: boolean; kg: number; set1SaidKg: number | null; testingWeek: boolean }): boolean {
+  return t.warm && !t.isBodyweight && !t.testingWeek && t.set1SaidKg != null && t.kg >= t.set1SaidKg
 }
 
 /**

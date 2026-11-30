@@ -21,8 +21,8 @@ import { Check, ChevronDown, Disc, Dumbbell, Plus, RotateCcw, Trophy, Trash2 } f
 import { InlineRest, restBelongsToSet } from './InlineRest'
 import { useActiveSession } from '@/hooks/useActiveSession'
 import { prescriptionUnit } from '@/lib/set-log-store'
-import { computeSetRowNumbers, nextExtraSetNumber, filterWarmupSets, filterDropSets, rowKey, setLabel, setLabelLong, type SetRef } from '@/lib/session-derive'
-import { lastTime, sameAsSet, setReading, loggedSetReading, loggedCountLabel, SET_WAITING_TO_SEND, SET_DID_NOT_SAVE, FIRST_LOG_NOTE, EFFORT_ASK, effortLabel, effortLine, setNudgeLine } from '@/lib/coach-voice'
+import { computeSetRowNumbers, nextExtraSetNumber, filterWarmupSets, filterDropSets, rowKey, setLabel, setLabelLong, rampToward, warmupTickRefused, type SetRef } from '@/lib/session-derive'
+import { lastTime, sameAsSet, setReading, loggedSetReading, loggedCountLabel, SET_WAITING_TO_SEND, SET_DID_NOT_SAVE, FIRST_LOG_NOTE, EFFORT_ASK, effortLabel, effortLine, setNudgeLine, warmupAtWorkingWeight } from '@/lib/coach-voice'
 import { setNudgeFor, type SetNudge } from '@/lib/set-nudge'
 import { checkForPR, getTopPRSet, toSessionSets, isFirstTimeLogged, type PRResult } from '@/lib/pr-engine'
 import { getExerciseEntry } from '@/lib/exercise-db'
@@ -87,7 +87,7 @@ export interface SetGridProps {
    * re-derives per render off the CURRENT suggested_load_kg, which is exactly
    * why a warm-up row must never take a ghost from last week.
    */
-  rampSets?: { setNumber: number; kg?: number; reps: number }[]
+  rampSets?: { setNumber: number; kg?: number; reps: number; percent?: number }[]
   /** 'kg' | 'bodyweight' | 'stale' — a stale ramp names an exercise this row is no longer for, so it prescribes nothing. */
   rampKind?: 'kg' | 'bodyweight' | 'stale'
   /**
@@ -136,6 +136,8 @@ export interface SetGridProps {
    * prescription, with no "last time" marker claiming otherwise.
    */
   ignoreLastTime?: boolean
+  /** No weight goes UP by itself today: from 28 weeks pregnant, or a lift eased for being away (set-nudge noUp). */
+  noHeavierToday?: boolean
   /**
    * Needed only to judge a typed weight against what this trainee can
    * actually load — see set-plausibility.ts.
@@ -195,6 +197,7 @@ export function SetGrid({
   calibration = false,
   askEffort = false,
   ignoreLastTime = false,
+  noHeavierToday = false,
   profile,
   onSetCompleted,
   onOpenPlateCalc,
@@ -315,9 +318,27 @@ export function SetGrid({
   // component did until today — a value typed into warm-up 2 would appear in
   // working 2, and the armed delete on one would fire on the other.
   // ---------------------------------------------------------------------
+  const [inputs, setInputs] = useState<Record<string, SetInputState>>({})
+  /**
+   * SET 1'S WEIGHT AS HE HAS SAID IT (30 Nov 2026; the lead's review M5): logged, else typed (this session or a draft).
+   * Never the printed number: a lifter warming up 40 -> 50 -> 55 toward a heavier set than the plan printed is warming
+   * up, and the testing week's first set is a deliberately light probe. Null until he has said one.
+   */
+  const set1SaidKg = ((): number | null => {
+    if (rampKind !== 'kg') return null
+    const logged = existingLogs.find(l => l.set_number === 1)
+    if (logged) return !logged.is_bodyweight && Number(logged.weight_kg) > 0 ? Number(logged.weight_kg) : null
+    const held = inputs[rowKey({ kind: 'working', setNumber: 1 })] ?? setDraft(exerciseId, 1)
+    const typed = parseFloat(held?.weight ?? '')
+    return !held?.isBodyweight && Number.isFinite(typed) && typed > 0 ? typed : null
+  })()
+  /** The build-up, worked out again toward that weight (session-derive rampToward); the printed one until then. */
+  const liveRampSets = set1SaidKg != null && set1SaidKg !== suggestedLoadKg
+    ? (rampToward(rampSets, set1SaidKg, exerciseName) ?? rampSets)
+    : rampSets
   const warmupLogs = filterWarmupSets(logs, exerciseId, exerciseName)
   const loggedWarmupNumbers = warmupLogs.map(l => l.set_number)
-  const prescribedWarmupNumbers = (rampSets ?? []).map(r => r.setNumber)
+  const prescribedWarmupNumbers = (liveRampSets ?? []).map(r => r.setNumber)
   const extraWarmupNumbers = extraSetsFor(`${exerciseId}#warmup`)
   const warmupRowNumbers = Array.from(new Set([...prescribedWarmupNumbers, ...loggedWarmupNumbers, ...extraWarmupNumbers])).sort((a, b) => a - b)
   const workingRowNumbers = computeSetRowNumbers(totalSets, loggedSetNumbers, extraSetNumbers)
@@ -389,7 +410,6 @@ export function SetGrid({
         : existingLogs.find(l => l.set_number === ref.setNumber)
   )
 
-  const [inputs, setInputs] = useState<Record<string, SetInputState>>({})
   /**
    * A HOLD TIMER ON A TIMED SET'S ROW (runs 3-4, M42): a plank had no timer,
    * so the seconds were guessed and typed. Start, hold, Stop: the seconds go
@@ -437,7 +457,7 @@ export function SetGrid({
 
   const inputFor = (ref: SetRef): SetInputState => {
     const k = rowKey(ref)
-    if (inputs[k]) return inputs[k]
+    if (inputs[k]) return staleWarmup(ref, inputs[k]) && !loggedRowFor(ref) ? { ...inputs[k], weight: '' } : inputs[k]
     const existing = loggedRowFor(ref)
     if (existing) {
       return { weight: String(existing.weight_kg), reps: String(existing.reps_completed), isBodyweight: existing.is_bodyweight }
@@ -446,8 +466,19 @@ export function SetGrid({
     // Checked AFTER a real logged set, which is always the truth if one
     // exists, and before the empty default.
     const draft = setDraft(draftIdFor(ref), ref.setNumber)
-    if (draft) return draft
+    if (draft) return staleWarmup(ref, draft) ? { ...draft, weight: '' } : draft
     return { weight: '', reps: '', isBodyweight: false }
+  }
+  /**
+   * A BUILD-UP BOX STILL HOLDING A WORKING WEIGHT ONCE THE WORK HAS STARTED (30 Nov 2026, his bench: R1 kept "60" after
+   * Set 1 was logged at 60). Not logged, and at or over the weight set 1 is lifted at: it is not a warm-up any more, so
+   * the row shows the build-up's own number again. Only after a working set is logged, so nothing he is typing
+   * disappears under him.
+   */
+  const staleWarmup = (ref: SetRef, held: SetInputState): boolean => {
+    if (!isWarm(ref) || existingLogs.length === 0 || held.isBodyweight) return false
+    const kg = parseFloat(held.weight)
+    return Number.isFinite(kg) && set1SaidKg != null && kg >= set1SaidKg
   }
 
   /**
@@ -498,7 +529,7 @@ export function SetGrid({
     // rather than inventing a number.
     if (isWarm(ref)) {
       if (rampKind === 'bodyweight') return '0'
-      const step = (rampSets ?? []).find(r => r.setNumber === setNumber)
+      const step = (liveRampSets ?? []).find(r => r.setNumber === setNumber)
       return step?.kg != null ? String(step.kg) : ''
     }
     // A DROP'S NUMBER COMES FROM WHAT WAS JUST LIFTED, not from the
@@ -540,6 +571,7 @@ export function SetGrid({
       entry: catalogEntry,
       profile,
       enabled: askEffort && !ignoreLastTime && catalogEntryIsLoaded && prescriptionType !== 'time',
+      noUp: noHeavierToday,
     })
   }
   const workingBlankFor = (ref: SetRef): BlankWeight => {
@@ -750,6 +782,13 @@ export function SetGrid({
     const isBodyweight = input.isBodyweight || (weight === 0 && isBodyweightCapable)
     if (weight === 0 && !isBodyweight) {
       setRowErrors(prev => ({ ...prev, [k]: 'Enter the weight you lifted' }))
+      return
+    }
+    // A WARM-UP ROW NEVER TAKES A WORKING SET'S WEIGHT (30 Nov 2026, his bench: warm-up 1 held 60 kg, his set 1).
+    // A build-up set at the working weight IS a working set (CSCS): logged as a warm-up it would never count, never
+    // reach his progress, and leave Set 1 to be done again. Refused, saying where it belongs.
+    if (warmupTickRefused({ warm, isBodyweight, kg: weight, set1SaidKg, testingWeek: !!calibration })) {
+      setRowErrors(prev => ({ ...prev, [k]: warmupAtWorkingWeight(weight, set1SaidKg as number) }))
       return
     }
 
@@ -972,7 +1011,7 @@ export function SetGrid({
   // has just added (and not logged) opens the fold rather than vanishing in it.
   const rampOpen = rampChoice ?? rampDone < warmupRowNumbers.length
   const showWarm = !hasFold || rampOpen
-  const rampKgs = (rampSets ?? []).map(r => r.kg).filter((kg): kg is number => kg != null)
+  const rampKgs = (liveRampSets ?? []).map(r => r.kg).filter((kg): kg is number => kg != null)
   const rampSummary = rampDone >= warmupRowNumbers.length
     ? `${warmupRowNumbers.length} of ${warmupRowNumbers.length} done`
     : `${rampDone} of ${warmupRowNumbers.length}${rampKgs.length > 1 && rampKind === 'kg' ? ` · ${rampKgs[0]} → ${rampKgs[rampKgs.length - 1]} kg` : ''}`

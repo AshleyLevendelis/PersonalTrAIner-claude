@@ -69,11 +69,15 @@ export function exerciseLegend(ex: Pick<Exercise, 'sets' | 'reps' | 'prescriptio
  * THE SET BAR'S SEGMENTS: warm-ups first (violet), then working sets (mint, dim until logged). One segment per set,
  * the counts clamped so a bar never has more filled than it has segments.
  */
-export function setBarSegments(rampTotal: number, rampDone: number, workingTotal: number, workingDone: number): { kind: 'warmup' | 'working'; done: boolean }[] {
+export function setBarSegments(rampTotal: number, rampDone: number, workingTotal: number, workingDone: number): { kind: 'warmup' | 'working'; done: boolean; extra?: boolean }[] {
   const r = Math.max(0, rampTotal), w = Math.max(0, workingTotal)
+  // MORE SETS DONE THAN PLANNED GROW THE BAR (30 Nov 2026, 4 logged against 3): one segment per set he did, the ones
+  // past the plan marked extra, so the bar never reads "finished" one set early or hides the set he added.
+  const extra = Math.max(0, workingDone - w)
   return [
     ...Array.from({ length: r }, (_, i) => ({ kind: 'warmup' as const, done: i < Math.min(rampDone, r) })),
     ...Array.from({ length: w }, (_, i) => ({ kind: 'working' as const, done: i < Math.min(workingDone, w) })),
+    ...Array.from({ length: extra }, () => ({ kind: 'working' as const, done: true, extra: true })),
   ]
 }
 

@@ -1,5 +1,5 @@
 import { PAUSE_WORDS, isPausedOn, planPausedSince, pausedForDueDateOf } from '@/lib/plan-pause'
-import { noteForProfile, isPregnant } from '@/lib/health-conditions'
+import { noteForProfile, isPregnant, lateInPregnancy } from '@/lib/health-conditions'
 import { LiveHeart } from '@/components/LiveHeart'
 import { isStartingOut } from '@/lib/starting-out'
 import { useEffect, useMemo, useRef, useState, Suspense } from 'react'
@@ -1009,7 +1009,7 @@ export function TodayPanel({
   // Its own map, never merged with progressedLoads: one is the weight of the
   // bar and the other is what you hang off yourself.
   const [progressedAddedLoads, setProgressedAddedLoads] = useState<Record<string, number>>({})
-  const [progressionNotes, setProgressionNotes] = useState<Record<string, { note: string; didProgress: boolean; findWeight?: boolean; staleEased?: boolean }>>({})
+  const [progressionNotes, setProgressionNotes] = useState<Record<string, { note: string; didProgress: boolean; findWeight?: boolean; staleEased?: boolean; related?: string }>>({})
   // Answered or dismissed THIS session. The durable record is on the profile;
   // this only stops the card lingering after a tap, since `profile` is a prop
   // and does not refetch mid-session.
@@ -1505,7 +1505,7 @@ export function TodayPanel({
     const exs = workout.exercises
     const groups = groupExercises(exs)
     const inSuperset = new Set(groups.flatMap(g => (g.kind === 'superset' ? g.members.map(m => m.exIndex) : [])))
-    const rows = exs.map(ex => liveRowExercise(ex, { progressedLoads, progressedAddedLoads, layoff, profile }).rowEx)
+    const rows = exs.map(ex => liveRowExercise(ex, { progressedLoads, progressedAddedLoads, layoff, profile, notes: progressionNotes }).rowEx)
     const anchor = currentMesoWeekObj?.isCalibrationWeek ? resolveCalibrationAnchorIndex(exs) : null
     const anchorEntry = anchor != null ? getExerciseEntry(rows[anchor].name) : null
     const probeIndex = anchor != null && rows[anchor].suggested_load_kg != null && !!anchorEntry && isExternallyLoaded(anchorEntry) ? anchor : null
@@ -1536,7 +1536,7 @@ export function TodayPanel({
   // list's own ticks.
   const watchRows: WatchRow[] | null = showsTodaysSession && workout && isPhoneApp()
     ? workout.exercises.map(ex => {
-        const { rowEx } = liveRowExercise(ex, { progressedLoads, progressedAddedLoads, layoff, profile })
+        const { rowEx } = liveRowExercise(ex, { progressedLoads, progressedAddedLoads, layoff, profile, notes: progressionNotes })
         const id = ex.id ?? getExerciseId(ex.name)
         return {
           id, name: rowEx.name, sets: rowEx.sets, reps: rowEx.reps,
@@ -1687,7 +1687,7 @@ export function TodayPanel({
         // EXACTLY THE NUMBER THE ROW DRAWS (the review, MUST 3): today's through the row's own function (progression,
         // break easing, the ceiling clamp), another day's the plan's.
         const shownKg = ex?.suggested_load_kg == null ? null
-          : isToday ? (liveRowExercise(ex, { progressedLoads, progressedAddedLoads, layoff, profile }).rowEx.suggested_load_kg ?? ex.suggested_load_kg)
+          : isToday ? (liveRowExercise(ex, { progressedLoads, progressedAddedLoads, layoff, profile, notes: progressionNotes }).rowEx.suggested_load_kg ?? ex.suggested_load_kg)
           : ex.suggested_load_kg
         const easedNote = isToday && ex && layoff.band !== 'none' && progressionNotes[ex.name]?.note
           ? `Your card had eased it after time off (${progressionNotes[ex.name].note}). If last time felt easy, going back is fine; if not, one session at the eased weight first is the safer step.`
@@ -2213,6 +2213,7 @@ export function TodayPanel({
             progressionNotes={progressionNotes}
             layoff={layoff}
             profile={profile}
+            lateInPregnancyToday={lateInPregnancy(profile, today)}
             onOpenSwap={onOpenSwap}
             onOpenPlateCalc={onOpenPlateCalc}
             onOpenHistory={onOpenHistory}
@@ -2384,6 +2385,7 @@ function ExerciseList({
   progressionNotes,
   layoff,
   profile,
+  lateInPregnancyToday = false,
   onOpenSwap,
   onOpenPlateCalc,
   onOpenHistory,
@@ -2403,7 +2405,9 @@ function ExerciseList({
   currentMesoWeekObj?: MesocycleWeek
   progressedLoads: Record<string, number>
   progressedAddedLoads: Record<string, number>
-  progressionNotes: Record<string, { note: string; didProgress: boolean; findWeight?: boolean; staleEased?: boolean }>
+  progressionNotes: Record<string, { note: string; didProgress: boolean; findWeight?: boolean; staleEased?: boolean; related?: string }>
+  /** From 28 weeks pregnant: no weight goes up by itself today. */
+  lateInPregnancyToday?: boolean
   /** The first session back after a break (layoff.ts): eases every number on the row. */
   layoff: LayoffStatus
   /** Reaches SetGrid via ExerciseRow, to judge a typed weight — see set-plausibility.ts. */
@@ -2442,6 +2446,7 @@ function ExerciseList({
     // neither "from your last session" nor the plan's suggestion any more.
     if (easesWeights(layoff)) return 'eased'
     if (progressionNotes[ex.name]?.staleEased) return 'eased_lift'
+    if (progressionNotes[ex.name]?.related) return 'related_lift'
     if (progressedLoads[ex.name] != null) return 'logged'
     return ex.load_source ?? 'estimate'
   }
@@ -2500,7 +2505,7 @@ function ExerciseList({
     // THE TOUR'S ANCHOR (22 Nov 2026): the main lift, opened for the effort stop so its question is on screen.
     const tourAnchor = exIndex === tourAnchorIndex
     const expanded = (exIndex in expandOverrides ? expandOverrides[exIndex] : defaultExpanded) || (tourAnchor && tourStage === TOUR_OPENS.effort)
-    const { rowEx, printedEasedFrom, progressedLoad } = liveRowExercise(ex, { progressedLoads, progressedAddedLoads, layoff, profile })
+    const { rowEx, printedEasedFrom, progressedLoad } = liveRowExercise(ex, { progressedLoads, progressedAddedLoads, layoff, profile, notes: progressionNotes })
     return {
       ex: rowEx,
       dayName,
@@ -2518,6 +2523,8 @@ function ExerciseList({
       // weight from before the break, so they step aside while weights are eased.
       // ...and while a lift is finding its weight: last time's numbers are the ones that were too easy.
       easedForBreak: easesWeights(layoff) || findsWeight(ex.name),
+      // The set nudge never moves a weight UP: from 28 weeks pregnant, or a lift eased for being away (S4, 30 Nov 2026).
+      noHeavierToday: lateInPregnancyToday || !!progressionNotes[ex.name]?.staleEased,
       // A LIFT THAT WAS TOO EASY LAST TIME FINDS ITS WEIGHT TODAY (his ruling, 11 Nov 2026, "One tap per lift"): the
       // calibration week's own search, on that one row. Never while weights are eased after a break.
       showCalibrationCue: calibrationAnchorIndex === exIndex || findsWeight(ex.name),
