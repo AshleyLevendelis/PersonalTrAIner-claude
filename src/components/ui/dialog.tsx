@@ -4,11 +4,14 @@ import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import { useBackClosesOpenState } from "@/lib/back-closes"
 
 function Dialog({
-  ...props
+  open, defaultOpen, onOpenChange, ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root>) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+  // The phone's Back closes it (back-closes.ts useBackClosesOpenState, his device check of 29 Nov 2026).
+  const state = useBackClosesOpenState({ open, defaultOpen, onOpenChange })
+  return <DialogPrimitive.Root data-slot="dialog" {...props} open={state.open} onOpenChange={state.onOpenChange} />
 }
 
 function DialogTrigger({

@@ -555,7 +555,9 @@ console.log('\n3. Nothing has crept back up')
   // MOVED 28 Nov 2026: 1750 -> 1760, the re-review's fixes (one weight ceiling, the day's stops on his own workouts).
   // MEASURED 1750 on the branch head, exactly on the line.
   // MOVED 28 Nov 2026: 1760 -> 1775, the same merge (A's fc22a959 into the coach branch). MEASURED 1760 (on the line).
-  const APP_CHUNK_BUDGET_KB = 1775
+  // MOVED 29 Nov 2026: 1775 -> 1790, the coach's half of his "Delete, with Undo" (propose_session_delete, the turn
+  // clock's client words, the rest-day swap). MEASURED 1775 on the branch head, exactly on the line.
+  const APP_CHUNK_BUDGET_KB = 1790
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -925,7 +927,8 @@ console.log('\n3. Nothing has crept back up')
   // MOVED 29 Nov 2026: 3725 -> 3740, Builder A's device-test round (the Full Program's move and take-out, the kept week,
   // the hold kind, the known-lift swap price). MEASURED 3725 on the branch head (on the old line; strict "under").
   // MOVED 29 Nov 2026 by the lead: 3740 -> 3750, the whole device-report round (A, D, E, F) merged together. MEASURED 3737.
-  const TOTAL_BUDGET_KB = 3750
+  // MOVED 29 Nov 2026 by Builder E: 3750 -> 3760, round 6 (E's coach fixes with A's session-delete fixes merged in). MEASURED 3752.
+  const TOTAL_BUDGET_KB = 3760
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

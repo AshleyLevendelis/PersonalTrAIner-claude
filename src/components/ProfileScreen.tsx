@@ -1176,7 +1176,7 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
   }, [open])
   // THE PHONE'S BACK (the Profile walk, 18 Nov 2026): Profile is a layer and a sheet is a layer over it, so Back closes
   // the sheet, then Profile, where it used to leave the tab or the app. Profile first, so the sheet is the top layer.
-  useBackCloses(open, () => onOpenChange(false))
+  // Profile itself is its Dialog's layer (ui/dialog, since 29 Nov 2026), opened first; the sheet is the layer over it.
   useBackCloses(open && sheet != null, () => setSheet(null))
   // The Reminders row's words once the sheet has read or changed them; before that, the profile as loaded.
   const [remindersValue, setRemindersValue] = useState<string | null>(null)

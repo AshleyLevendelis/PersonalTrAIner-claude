@@ -122,7 +122,9 @@ async function main() {
   check('...in the same form as the one that was', history.sessionTitle(thu) === `Thursday ${plain(THU8)}`, history.sessionTitle(thu))
   check('an activity day is titled the same way', history.sessionTitle(football!) === `Tuesday ${plain(TUE6)}`, football && history.sessionTitle(football))
   const dialog = strip(read('src/components/exercise/SessionHistoryDialog.tsx'))
-  check('the dialog titles every row through that one function', (dialog.match(/sessionTitle\(entry\)/g) ?? []).length === 2 && !/entry\.day \?\? entry\.splitType/.test(dialog))
+  // RE-ANCHORED 29 Nov 2026: the delete's ⋮, question and line name the day through the same function too, so the
+  // property is the two drawn titles (a session row and a cardio day), not a count of every call.
+  check('the dialog titles every row through that one function', (dialog.match(/>\{sessionTitle\(entry\)\}</g) ?? []).length === 2 && !/entry\.day \?\? entry\.splitType/.test(dialog))
   check('"1 set", not "1 sets"', /totalSets === 1 \? '' : 's'/.test(dialog) && !/\{entry\.totalSets\} sets/.test(dialog))
   const tools = strip(read('src/components/ToolsTab.tsx'))
   check('Tools counts sessions with the same function', /countSessions\(rows\)/.test(tools))

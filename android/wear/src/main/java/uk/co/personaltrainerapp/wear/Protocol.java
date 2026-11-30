@@ -18,4 +18,56 @@ final class Protocol {
     static final String TODAY_PATH = "/pt/today";
     static final String EVENT_PATH = "/pt/event";
     static final String TODAY_KEY = "json";
+
+    /**
+     * SIGNED OUT ON THE PHONE (his device check, 29 Nov 2026: after signing out, the watch still held his whole week
+     * ahead). The phone sends {"signedOut":true,"at":...} on the same road as today's session, so it reaches the watch
+     * whenever it next connects. The phone's copy is watch-bridge.ts signedOutJson; test:watch-flow runs this rule.
+     */
+    static boolean signedOut(String json) {
+        return json != null && json.replace(" ", "").contains("\"signedOut\":true");
+    }
+
+    /**
+     * WHO IS SIGNED IN ON THE PHONE (the lead's review, 29 Nov 2026), on its own road so it never takes the place of the
+     * plan: {"signedIn":true,"account":"<tag>","at":...}, or the signed-out note. The watch stamps every event with the
+     * tag, and the phone takes only events stamped with the account signed in there now. The phone's copy is
+     * watch-bridge.ts signedInJson.
+     */
+    static final String ACCOUNT_PATH = "/pt/account";
+
+    private static final java.util.regex.Pattern ACCOUNT = java.util.regex.Pattern.compile("\"account\"\\s*:\\s*\"([0-9a-f]{1,64})\"");
+    private static final java.util.regex.Pattern AT = java.util.regex.Pattern.compile("\"at\"\\s*:\\s*(\\d+)");
+
+    /** The account a signed-in note names, or null. */
+    static String account(String json) {
+        if (json == null || signedOut(json) || !json.replace(" ", "").contains("\"signedIn\":true")) return null;
+        java.util.regex.Matcher m = ACCOUNT.matcher(json);
+        return m.find() ? m.group(1) : null;
+    }
+
+    /** When the phone wrote a note, ms; 0 when it says nothing. */
+    static long at(String json) {
+        java.util.regex.Matcher m = AT.matcher(json == null ? "" : json);
+        return m.find() ? Long.parseLong(m.group(1)) : 0;
+    }
+
+    /** The watch's idea of who is signed in: the tag (null: nobody), and when the last of each note was written. */
+    static final class Account {
+        final String tag; final long inAt; final long outAt;
+        Account(String tag, long inAt, long outAt) { this.tag = tag; this.inAt = inAt; this.outAt = outAt; }
+    }
+
+    /**
+     * After a note, on either road. THE NEWER NOTE WINS: the two roads can reach the watch in either order after a
+     * sign-out and a sign-in, so a sign-out written before the sign-in it arrives after changes nothing about who is
+     * signed in.
+     */
+    static Account afterNote(Account s, String json) {
+        long at = at(json);
+        if (signedOut(json)) return at >= s.inAt ? new Account(null, s.inAt, Math.max(s.outAt, at)) : s;
+        String tag = account(json);
+        if (tag == null) return s;
+        return at >= s.outAt ? new Account(tag, Math.max(s.inAt, at), s.outAt) : s;
+    }
 }

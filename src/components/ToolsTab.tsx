@@ -6,6 +6,8 @@ import { History, BookOpen, Timer, ChevronRight, TimerReset, ArrowLeft, Flag, Ho
 // loads: the round setup unfolds only under the Custom chip and the stopwatch
 // opens from a row. Eagerly imported they pushed the app chunk 1 kB past its
 // budget (test:bundle, 13 Sep 2026) for two panels most sessions never open.
+// Session history is fetched when first opened (29 Nov 2026: the app chunk was at its budget).
+const SessionHistoryDialog = lazyWithReload(() => import('@/components/exercise/SessionHistoryDialog').then(m => ({ default: m.SessionHistoryDialog })))
 const RoundTimerSheet = lazyWithReload(() => import('@/components/timers/RoundTimerSheet').then(m => ({ default: m.RoundTimerSheet })))
 const StopwatchPanel = lazyWithReload(() => import('@/components/timers/TimersPanel').then(m => ({ default: m.StopwatchPanel })))
 const CountdownPanel = lazyWithReload(() => import('@/components/timers/TimersPanel').then(m => ({ default: m.CountdownPanel })))
@@ -14,7 +16,6 @@ import { onOpenRequest, takeOpenRequest } from '@/lib/open-request'
 import { PlateCard } from '@/components/PlateCard'
 import { nextBarbellLift, weekEyebrow, programProgress, lastRoundLine, PLATE_CARD_DEFAULT_KG } from '@/lib/tools-card'
 import { startLabel } from '@/lib/round-setup'
-import { SessionHistoryDialog } from '@/components/exercise/SessionHistoryDialog'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { getSessionHistory, countSessions } from '@/lib/exercise-history'
 import { getRecordsBeaten, refreshPRCacheFromDB } from '@/lib/pr-engine'
@@ -149,6 +150,9 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
   const [groceryCount, setGroceryCount] = useState<{ total: number; checked: number } | null>(null)
   const [plateOpen, setPlateOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
+  // Kept mounted once opened, so it closes with its own animation.
+  const [historyMounted, setHistoryMounted] = useState(false)
+  useEffect(() => { if (historyOpen) setHistoryMounted(true) }, [historyOpen])
   // THE TIMERS SHEET, and which of the three it is showing. One piece of
   // state, so the sheet cannot be open on a timer it is not showing. 2a: no
   // chooser inside it any more — a tile on the tab opens its timer directly,
@@ -635,7 +639,7 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
       </Dialog>
 
       <PlateCalculator open={plateOpen} onOpenChange={setPlateOpen} initialWeight={plateStartKg} />
-      <SessionHistoryDialog open={historyOpen} onOpenChange={setHistoryOpen} profileId={profileId} />
+      {(historyOpen || historyMounted) && <Suspense fallback={null}><SessionHistoryDialog open={historyOpen} onOpenChange={setHistoryOpen} profileId={profileId} mesocycle={mesocycle} planCreatedAt={planCreatedAt} /></Suspense>}
       {logSheet}
     </div>
   )

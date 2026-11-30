@@ -443,6 +443,23 @@ export function signOutBlockedBy(unsent: UnsentWork): string | null {
     `Open the app with signal so ${one ? 'it sends' : 'they send'}, then sign out.`
 }
 
+/**
+ * THE WATCH KEEPS NOTHING OF HIM EITHER (his device check, 29 Nov 2026), on a sign-out and on a switch to another
+ * account (the lead's review). Awaited, so the note leaves before the app reloads, but never for more than 1.5 s and
+ * never failing the sign-out. Phone app only: elsewhere it returns at once.
+ */
+export async function tellWatchSignedOut(waitMs = 1500): Promise<void> {
+  const told = import('./watch-bridge').then(m => m.clearWatchOnSignOut()).catch(() => false)
+  await Promise.race([told, new Promise(r => setTimeout(r, waitMs))])
+}
+
+/** Signed in to another account from Profile: nothing of the last one is kept, on the phone or the watch. */
+export async function switchAccountOnThisPhone(): Promise<void> {
+  clearThisPhone()
+  await tellWatchSignedOut()
+  reloadApp()
+}
+
 /** Sign out of this phone. The account and everything on it stay on the server. */
 export async function signOutOfThisPhone(unsent: UnsentWork): Promise<AttachResult> {
   const blocked = signOutBlockedBy(unsent)
@@ -451,6 +468,7 @@ export async function signOutOfThisPhone(unsent: UnsentWork): Promise<AttachResu
     const { error } = await supabase.auth.signOut({ scope: 'local' })
     if (error) return { ok: false, error: describeAuthError(error.message) }
     clearThisPhone()
+    await tellWatchSignedOut()
     return { ok: true }
   } catch (err) {
     return { ok: false, error: describeAuthError(err instanceof Error ? err.message : String(err)) }

@@ -50,6 +50,7 @@ import { cookedHint } from '@/lib/as-weighed'
 import { methodSteps } from '@/lib/method-steps'
 import { revealBelowTap } from '@/components/nutrition/reveal'
 import { TOUR_OPENS, useTourStage } from '@/lib/tour-stage'
+import { useBackCloses } from '@/lib/back-closes'
 import { MealMacros, KcalSwatch } from '@/components/nutrition/NutritionRings'
 import { EATING_OUT_SIZES, EATING_OUT_WORDS, eatingOutSizeOf, isEatingOut, type EatingOutController, type EatingOutSize } from '@/lib/eating-out'
 const MealMoveSheet = lazyWithReload(() => import('./nutrition/MealMoveSheet').then(m => ({ default: m.MealMoveSheet })))
@@ -511,7 +512,8 @@ export function MealPlan({
         notOut: () => clearOut(slot, null),
       } : undefined}
       onLog={async option => {
-        if (!profileId) return
+        // Said, never a tick that quietly reverts (the lead's review, 29 Nov 2026): the row shows this.
+        if (!profileId) throw new Error("Your profile hasn't loaded yet, so it wasn't logged. Try again in a moment.")
         logMealEaten(profileId, date, slot, option.name, {
           kcal: option.macros.calories, protein: option.macros.protein, carbs: option.macros.carbs, fat: option.macros.fat,
         })
@@ -593,11 +595,13 @@ export function MealPlan({
             loggedEvents={loggedBySlot[slot] ?? []}
             restriction={restrictionBySlot[slot] ?? null}
             onLog={async option => {
-              if (!profileId) return
-              logMealEaten(profileId, date, slot, option.name, {
+              // Said, never a tick that quietly reverts (the lead's review, 29 Nov 2026): the row shows this.
+              if (!profileId) throw new Error("Your profile hasn't loaded yet, so it wasn't logged. Try again in a moment.")
+              const record = logMealEaten(profileId, date, slot, option.name, {
                 kcal: option.macros.calories, protein: option.macros.protein, carbs: option.macros.carbs, fat: option.macros.fat,
               })
               await reloadLogged()
+              return record
             }}
             onUnlog={async clientIds => {
               const removed = await voidMealEvents(clientIds)
@@ -1101,7 +1105,8 @@ function MealSlotRow({
   loggedEvents: MealEventRecord[]
   /** Null when there is no meal to check; ok:true when it passes. */
   restriction: MealRestrictionVerdict | null
-  onLog: (option: PoolOption) => Promise<void>
+  /** Resolves with the record written, so the circle's Undo can take back exactly that one. */
+  onLog: (option: PoolOption) => Promise<MealEventRecord | void>
   /** Resolves whether every copy was taken off (false: the write failed and the meal is still logged). */
   onUnlog: (clientIds: string[]) => Promise<boolean>
   /** Puts back exactly what an un-log took off, from its own records (her 8 Nov 2026 "Undo line"). */
@@ -1317,43 +1322,76 @@ function MealSlotRow({
     try { await onRelog(unlogged); setUnlogged(null) } finally { setBusy(false) }
   }
 
-  const handleLogToggle = async () => {
-    if (!option) return
-    // A flagged meal cannot be logged as eaten. This is the half that makes
-    // the flag mean something: a warning you can tap straight past teaches
-    // the user the warning is decorative. Unlogging is always allowed —
-    // whatever is already recorded stays correctable.
-    if ((blocked || emptyFreestyle) && !isLogged) return
-    setBusy(true)
+  // THE CIRCLE (W12), and his device check of 29 Nov 2026: the row took several seconds to change, showed no Undo, and
+  // a second tap logged the meal TWICE, because the log is queued at once while the day's list is re-read from the
+  // server, which has not caught up. So the circle answers from what it just did: the tick and the Undo show at once,
+  // a failed write puts them back, and while a tap is saving or the list has not caught up, another tap does nothing.
+  // A tick on a meal already logged never logs it again.
+  const [tickedNow, setTickedNow] = useState(false)
+  const [logFailed, setLogFailed] = useState<string | null>(null)
+  const logFailedLine = logFailed && <p className="flex items-center gap-1 pb-2 text-[0.75rem] text-muted-foreground" role="alert" data-testid="meal-log-failed">{logFailed}</p>
+  const [shownAs, setShownAs] = useState<boolean | null>(null)
+  const saving = useRef(false)
+  const pendingLog = useRef<Promise<MealEventRecord | void> | null>(null)
+  const circleLogged = shownAs ?? isLogged
+  // The row's mark and its "· eaten" follow the tap at once, not the re-read.
+  const shownVariant = shownAs === null ? variant : shownAs ? 'eaten' : variant === 'eaten' ? 'later' : variant
+  // The list has caught up with the tap: stop answering for it. A list that never catches up is let go after 20 s.
+  useEffect(() => {
+    if (shownAs === null) return
+    if (shownAs === isLogged) { setShownAs(null); return }
+    const t = setTimeout(() => setShownAs(null), 20000)
+    return () => clearTimeout(t)
+  }, [shownAs, isLogged])
+  // ONE GUARD FOR BOTH (the lead's review, 29 Nov 2026): the sheet's "I ate this" / "Logged" goes through this too, so
+  // a tick then the sheet's button on a slow connection cannot log the meal twice. A flagged meal cannot be logged as
+  // eaten (a warning you can tap straight past is decorative); taking a log off is always allowed. Taking off means ALL
+  // of them, so no second copy keeps counting while the button reads "I ate this".
+  const toggleLogged = async (fromTick: boolean) => {
+    if (!option || saving.current || shownAs !== null) return
+    const logIt = !isLogged
+    if (logIt && (blocked || emptyFreestyle)) return
+    saving.current = true
+    setLogFailed(null)
+    setShownAs(logIt)
+    setTickedNow(fromTick && logIt)
     try {
-      // ALL of them. Undo here means "this meal is not logged", and leaving
-      // a second copy counting while the button flips back to "Log this
-      // meal" is the state that made the double-count invisible.
-      if (isLogged) {
+      if (logIt) {
+        setUnlogged(null)
+        const p = onLog(option)
+        pendingLog.current = p
+        await p
+      } else {
         const was = loggedEvents
         if (await onUnlog(was.map(e => e.clientId))) setUnlogged(was)
-      } else {
-        setUnlogged(null)
-        await onLog(option)
+        else setShownAs(null)
       }
+    } catch (e) {
+      setShownAs(null)
+      setTickedNow(false)
+      setLogFailed(e instanceof Error && e.message ? e.message : "That didn't save. Try again in a moment.")
     } finally {
-      setBusy(false)
+      saving.current = false
+      pendingLog.current = null
     }
   }
-
-  // The circle (W12): the same toggle as the sheet's button, remembering it logged so the row can offer the Undo.
-  const [tickedNow, setTickedNow] = useState(false)
-  const tickCircle = async () => {
-    const wasLogged = isLogged
-    await handleLogToggle()
-    setTickedNow(!wasLogged)
-  }
-  // Undo of a tick puts the day back as it was: the log goes, and no second "taken off" line follows it.
+  // Undo of a tick puts the day back as it was, at once on screen: the log goes (the very record the tick wrote, once
+  // its write has landed), and no second "taken off" line follows it. A failed take-off shows the meal logged again.
   const undoTick = async () => {
-    await handleLogToggle()
-    setUnlogged(null)
     setTickedNow(false)
+    setShownAs(false)
+    let ids = loggedEvents.map(e => e.clientId)
+    if (pendingLog.current) {
+      try { const rec = await pendingLog.current; if (rec) ids = [rec.clientId] } catch { setShownAs(null); return }
+    }
+    saving.current = true
+    try {
+      if (!(await onUnlog(ids))) setShownAs(null)
+      setUnlogged(null)
+    } finally { saving.current = false }
   }
+  const tickCircle = () => toggleLogged(true)
+  const handleLogToggle = () => toggleLogged(false)
 
   const method = option ? methodToShow(option.prep, option.ingredients, methodRules) : ''
   const hasMethod = method.length > 0
@@ -1377,6 +1415,8 @@ function MealSlotRow({
   const [tab, setTab] = useState<'recipe' | 'swap'>('recipe')
   const sheetOpen = expanded && !!option
   const sheetRef = useRef<HTMLDivElement | null>(null)
+  // The phone's Back closes the meal sheet, as Escape and the scrim do (his device test, 29 Nov 2026: it went to Home).
+  useBackCloses(sheetOpen, onToggle)
   useEffect(() => {
     if (!sheetOpen) return
     setTab('recipe')
@@ -1409,13 +1449,13 @@ function MealSlotRow({
         <button
           type="button"
           onClick={() => void tickCircle()}
-          disabled={busy || ((blocked || emptyFreestyle) && !isLogged)}
-          aria-pressed={isLogged}
-          aria-label={isLogged ? `${SLOT_LABEL[slot]} is logged as eaten. Take it off` : `I ate this: log ${SLOT_LABEL[slot].toLowerCase()} as eaten`}
+          disabled={busy || ((blocked || emptyFreestyle) && !circleLogged)}
+          aria-pressed={circleLogged}
+          aria-label={circleLogged ? `${SLOT_LABEL[slot]} is logged as eaten. Take it off` : `I ate this: log ${SLOT_LABEL[slot].toLowerCase()} as eaten`}
           className="hit-slop-44 flex size-[26px] shrink-0 items-center justify-center rounded-full border-0 bg-transparent p-0 disabled:opacity-60"
           data-meal-tick={slot}
         >
-          <MealStatus variant={variant} />
+          <MealStatus variant={shownVariant} />
         </button>
       ) : <MealStatus variant={upcoming ? 'later' : variant} />}
       <button
@@ -1433,7 +1473,7 @@ function MealSlotRow({
         <span className="min-w-0 flex-1">
           {/* M2 (11 Nov 2026): "· eaten" once logged, "· leftovers" in amber when it is last night's dinner. */}
           <span className={`block text-[0.65625rem] uppercase tracking-[.12em] ${variant === 'upnext' ? 'font-semibold text-primary-text' : 'text-muted-foreground'}`}>
-            {SLOT_LABEL[slot]}{variant === 'upnext' ? ' · next' : ''}{variant === 'eaten' && !upcoming ? ' · eaten' : ''}
+            {SLOT_LABEL[slot]}{variant === 'upnext' ? ' · next' : ''}{shownVariant === 'eaten' && !upcoming ? ' · eaten' : ''}
             {option?.leftoverFrom === 'dinner' && !(isLogged && loggedName != null && loggedName !== option.name) && <span data-testid="meal-row-leftovers" style={{ color: 'var(--role-warn-text)' }}> · leftovers</span>}
             {expanded ? ' · open' : ''}
           </span>
@@ -1470,13 +1510,14 @@ function MealSlotRow({
       </div>
 
       {/* THE CIRCLE'S UNDO LINE (his 8 Nov "Undo line", on the row where the tap was). */}
-      {!sheetOpen && tickedNow && isLogged && (
+      {!sheetOpen && logFailedLine}
+      {!sheetOpen && tickedNow && circleLogged && (
         <p className="-mt-1 flex items-center gap-1 pb-2 pl-[38px] text-[0.75rem] text-muted-foreground" role="status" data-testid="meal-tick-undo-line">
           {SLOT_LABEL[slot]} logged as eaten ·
-          <button type="button" className="hit-slop-44 font-semibold text-primary-text" disabled={busy} onClick={() => void undoTick()} data-testid="meal-tick-undo">Undo</button>
+          <button type="button" className="hit-slop-44 font-semibold text-primary-text" onClick={() => void undoTick()} data-testid="meal-tick-undo">Undo</button>
         </p>
       )}
-      {!sheetOpen && unlogged && !isLogged && (
+      {!sheetOpen && unlogged && !circleLogged && (
         <p className="-mt-1 flex items-center gap-1 pb-2 pl-[38px] text-[0.75rem] text-muted-foreground" role="status" data-testid="meal-untick-undo-line">
           {SLOT_LABEL[slot]} taken off what you ate ·
           <button type="button" className="hit-slop-44 font-semibold text-primary-text" disabled={busy} onClick={() => void handleRelog()} data-testid="meal-untick-undo">Undo</button>
@@ -2078,9 +2119,11 @@ function MealSlotRow({
                 <button
                   type="button"
                   onClick={handleLogToggle}
-                  disabled={busy || ((blocked || emptyFreestyle) && !isLogged)}
-                  className={`flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-[0.9375rem] font-bold disabled:opacity-60 ${!isLogged && !blocked ? 'glow-mint-box' : ''}`}
-                  style={isLogged
+                  data-testid="meal-sheet-log"
+                  disabled={busy || shownAs !== null || ((blocked || emptyFreestyle) && !circleLogged)}
+                  aria-busy={shownAs !== null || undefined}
+                  className={`flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-[0.9375rem] font-bold disabled:opacity-60 ${!circleLogged && !blocked ? 'glow-mint-box' : ''}`}
+                  style={circleLogged
                     ? { background: 'rgba(var(--glow-rgb), .15)', color: 'var(--primary-text)' }
                     : blocked
                       ? { background: 'var(--surface-raised)', color: 'var(--muted-foreground)' }
@@ -2088,9 +2131,10 @@ function MealSlotRow({
                   data-meal-log
                 >
                   <Check className="size-4" strokeWidth={3} aria-hidden />
-                  {isLogged ? (duplicated ? `Clear ${loggedEvents.length} logs` : 'Logged') : 'I ate this'}
+                  {circleLogged ? (duplicated ? `Clear ${loggedEvents.length} logs` : 'Logged') : 'I ate this'}
                 </button>
-                {unlogged && !isLogged && (
+                {logFailedLine}
+                {unlogged && !circleLogged && (
                   <p className="flex items-center justify-center gap-1 text-[0.8125rem] text-muted-foreground" role="status" data-testid="meal-unlog-undo">
                     {SLOT_LABEL[slot]} taken off what you ate ·
                     <button type="button" className="hit-slop-44 font-semibold text-primary-text underline" disabled={busy} onClick={handleRelog} data-testid="meal-unlog-undo-button">

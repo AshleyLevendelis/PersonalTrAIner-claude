@@ -141,7 +141,14 @@ async function incrementDaily(
   serviceKey: string,
   scopeKey: string,
   functionName: string,
+  signal: AbortSignal,
 ): Promise<number | null> {
+  // Which count, never whose: the scope key holds a profile id or an IP, and neither belongs in a log.
+  const which = scopeKey === 'global' ? 'global' : 'caller'
+  if (signal.aborted) {
+    console.warn(`spend cap: ${functionName} ${which} count not asked (timed out at ${USAGE_COUNT_TIMEOUT_MS} ms); request allowed`)
+    return null
+  }
   try {
     const res = await fetch(`${supabaseUrl}/rest/v1/rpc/increment_ai_usage`, {
       method: 'POST',
@@ -151,14 +158,27 @@ async function incrementDaily(
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ p_scope: scopeKey, p_function: functionName }),
+      // A slow or paused store must not hold the turn (29 Nov 2026: the setup coach twice ran past the phone's 45 s on
+      // the test database). Past the limit it fails open, the same as an unreachable store.
+      signal,
     })
-    if (!res.ok) return null // migration not applied yet, or the store is down
+    if (!res.ok) {
+      // Migration not applied yet, or the store is down. Fails open, and SAYS so (the lead's review of round 6, SHOULD 7).
+      console.warn(`spend cap: ${functionName} ${which} count not read (HTTP ${res.status}); request allowed`)
+      return null
+    }
     const value = await res.json()
     return typeof value === 'number' ? value : null
-  } catch {
+  } catch (e) {
+    const name = e instanceof Error ? e.name : 'error'
+    const why = name === 'TimeoutError' || name === 'AbortError' ? `timed out at ${USAGE_COUNT_TIMEOUT_MS} ms` : name
+    console.warn(`spend cap: ${functionName} ${which} count not read (${why}); request allowed`)
     return null
   }
 }
+
+/** How long the usage counts may take, both together, before the cap fails open. */
+export const USAGE_COUNT_TIMEOUT_MS = 3_000
 
 // --- the one entry point ---------------------------------------------------
 
@@ -215,12 +235,17 @@ export async function checkSpendCap(
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
   if (!supabaseUrl || !serviceKey) return { response: null }
 
-  const callerCount = await incrementDaily(supabaseUrl, serviceKey, scopeKey, config.functionName)
+  // THE CALLER FIRST, THEN THE SERVICE (the lead's review of round 6, SHOULD 7). A request refused for the caller's own
+  // limit is never counted against the service's: counting both at once let one runaway caller spend the global
+  // ceiling for everybody. Both counts share ONE deadline, so asking them in turn adds nothing to the turn's worst case
+  // (29 Nov 2026: the setup coach twice ran past the phone's 45 s on the test database).
+  const deadline = AbortSignal.timeout(USAGE_COUNT_TIMEOUT_MS)
+  const callerCount = await incrementDaily(supabaseUrl, serviceKey, scopeKey, config.functionName, deadline)
   if (callerCount != null && callerCount > config.dailyPerCaller) {
     return deny(429, "You've hit today's limit for this — it resets tomorrow.")
   }
 
-  const globalCount = await incrementDaily(supabaseUrl, serviceKey, 'global', config.functionName)
+  const globalCount = await incrementDaily(supabaseUrl, serviceKey, 'global', config.functionName, deadline)
   if (globalCount != null && globalCount > config.dailyGlobal) {
     // Deliberately NOT "you've used too much" — the user has done nothing
     // wrong, and blaming them for a service-wide ceiling would be a lie.

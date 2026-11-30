@@ -60,6 +60,8 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
       const offer = (kind, rawArgs) => new Response(JSON.stringify({ reply: '', proposal: { kind, rawArgs } }), { status: 200, headers: { 'Content-Type': 'application/json' } })
       if (/run yesterday/i.test(said)) return offer('propose_cardio_session', { day: 'Tuesday', activity: 'Run', minutes: 30, target_rpe: 5, origin_verbatim_quote: said })
       if (/lighter/i.test(said)) return offer('propose_volume_change', { day: 'Monday', direction: 'lighter', scope: 'today', reason: 'Tired.' })
+      if (/swap my rest-ahead lift/i.test(said)) return offer('propose_exercise_swap', { day: '', old_item: window.__restAhead?.lift, new_item: 'leg press', scope: 'today', reason: 'Fancy a change.' })
+      if (/swap my zercher/i.test(said)) return offer('propose_exercise_swap', { day: '', old_item: 'Zercher Good Morning', new_item: 'leg press', scope: 'today', reason: 'Fancy a change.' })
       if (/last monday/i.test(said)) return offer('propose_exercise_swap', { day: 'last Monday', old_item: window.__comingMondayLift, new_item: 'leg press', scope: 'today', reason: 'Rack.' })
       if (/monday/i.test(said)) return new Response(JSON.stringify({ reply: '', proposal: { kind: 'propose_exercise_swap', rawArgs: { day: 'Monday', old_item: window.__comingMondayLift, new_item: 'leg press', scope: 'today', reason: 'The rack is busy on Mondays.' } } }), { status: 200, headers: { 'Content-Type': 'application/json' } })
       return new Response(JSON.stringify({ reply: 'Sure.' }), { status: 200, headers: { 'Content-Type': 'application/json' } })
@@ -124,6 +126,38 @@ const text5 = await ev('document.body.innerText')
 check('5b. it is refused as a day gone by, with the log-it offer', /Tuesday has been and gone, so its plan stays as it is/.test(text5.slice(-600)), text5.slice(-300))
 check('5c. ...and no card is stored for next Tuesday', (await ev(`(window.__fakeDb.pending_actions || []).length`)) === before5)
 await shoot('chat-day-ahead-receipt')
+
+// "SWAP MY SQUATS" ON A REST DAY (device check, 29 Nov 2026): it answered "I couldn't find Sunday on your plan". Today
+// is a rest day here (?day=rest); the lift is NOT on the first training day ahead, only on a later one, so the card has
+// to find the NEXT day that holds it, not merely the next training day. It names that day and its date.
+await send('Page.navigate', { url: `http://127.0.0.1:${port}/?day=rest&n=2` })
+await wait(4000)
+let ready6 = await ev(`!!document.querySelector('textarea')`)
+for (let i = 0; i < 20 && !ready6; i++) { await wait(500); ready6 = await ev(`!!document.querySelector('textarea')`) }
+const ahead = await ev('window.__restAhead')
+check('6a. the fixture has a lift that comes round after the first training day ahead', !!ahead?.lift && !!ahead?.date && ahead.date !== ahead.firstTrainingDate, ahead)
+const sayDate = iso => { const d = new Date(`${iso}T12:00:00Z`); return `${d.toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })} ${d.getUTCDate()} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()]}` }
+const nextOn = ahead?.date ? sayDate(ahead.date) : '?'
+check('6b. "swap my <lift>" said on the rest day goes', await say('swap my rest-ahead lift please'))
+let card6 = ''
+for (let i = 0; i < 20 && !card6.includes('is next on'); i++) { await wait(500); card6 = await ev(`[...document.querySelectorAll('[data-testid="proposal-card"]')].slice(-1)[0]?.innerText ?? ''`) }
+check(`6c. the card says the lift is next on ${nextOn}`, card6.includes(`${ahead?.lift} is next on ${nextOn}.`), card6)
+const buttons6 = await ev(`[...document.querySelectorAll('[data-testid="proposal-card"]')].slice(-1)[0] ? [...[...document.querySelectorAll('[data-testid="proposal-card"]')].slice(-1)[0].querySelectorAll('button')].map(b => (b.textContent || '').trim()) : []`)
+check(`6d. its one-day button is "Just ${nextOn}"`, buttons6.includes(`Just ${nextOn}`), buttons6)
+const text6 = await ev('document.body.innerText')
+check('6e. ...and never "I couldn\'t find" today', !/couldn't find \w+ on your plan/i.test(text6.slice(-800)), text6.slice(-300))
+await shoot('chat-day-ahead-rest')
+check(`6f. "Just ${nextOn}" is tapped`, await ev(`(() => { const b = [...document.querySelectorAll('button')].find(x => (x.textContent || '').trim() === ${JSON.stringify(`Just ${nextOn}`)}); if (!b) return false; b.click(); return true })()`))
+await wait(2500)
+const swap6 = await ev(`(window.__fakeDb.pending_actions || []).filter(r => r.kind === 'propose_exercise_swap').slice(-1)[0]?.payload ?? null`)
+check(`6g. the stored swap is for ${ahead?.date}, the day the lift is next on`, swap6?.date === ahead?.date, swap6)
+
+// NOTHING AHEAD HOLDS IT: "which day?", and no card.
+const before7 = await ev(`(window.__fakeDb.pending_actions || []).length`)
+check('7a. "swap my zercher good mornings" goes', await say('swap my zercher good mornings'))
+const text7 = await ev('document.body.innerText')
+check('7b. it asks which day, naming the lift', /Zercher Good Morning isn't on today or the next week of your plan\. Which day did you mean\?/.test(text7.slice(-600)), text7.slice(-300))
+check('7c. ...and no offer is stored', (await ev(`(window.__fakeDb.pending_actions || []).length`)) === before7)
 
 console.log(`\n${ran} checks ran.`)
 ws.close(); chrome.kill(); server.close()

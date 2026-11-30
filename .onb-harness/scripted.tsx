@@ -38,6 +38,15 @@ w.__onbUnscripted = 0
 // Every typing hint the box can show, for verify:setup-qa3's fit check (read only).
 ;(window as unknown as { __inputHints: string[] }).__inputHints = ONBOARDING_SLOTS.map(d => d.inputHint).filter((h): h is string => !!h)
 
+// ?hang=1 — THE COACH NEVER ANSWERS (29 Nov 2026, verify:setup-hiccup §3-4): an unscripted turn waits until the phone
+// gives up. INPUT only: the phone's own 45 s wait is brought forward to 0.4 s so the driver need not sit through it;
+// which sentence the screen then says is the app's.
+const HANG = new URLSearchParams(location.search).get('hang') === '1'
+if (HANG) {
+  const realSetTimeout = window.setTimeout.bind(window)
+  ;(window as unknown as { setTimeout: unknown }).setTimeout = ((fn: TimerHandler, ms?: number, ...rest: unknown[]) =>
+    realSetTimeout(fn, (ms ?? 0) >= 45000 ? 400 : ms, ...rest)) as typeof window.setTimeout
+}
 const realFetch = window.fetch.bind(window)
 window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
@@ -46,6 +55,17 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   const next = w.__onbQueue.shift()
   if (!next) {
     w.__onbUnscripted++
+    if (HANG) {
+      return await new Promise<Response>((_resolve, reject) => {
+        const signal = init?.signal
+        if (signal) signal.addEventListener('abort', () => reject(new DOMException('The user aborted a request.', 'AbortError')), { once: true })
+      })
+    }
+    // ?server=timeout / ?server=504: the server answers at once, out of time on its own clock (504, error_type
+    // "timeout"), or a 504 that says nothing about time. INPUT only; which sentence follows is the app's.
+    const server = new URLSearchParams(location.search).get('server')
+    if (server === 'timeout') return new Response(JSON.stringify({ error: 'The coach took too long', error_type: 'timeout' }), { status: 504 })
+    if (server === '504') return new Response(JSON.stringify({ error: 'Gemini API returned 504', error_type: 'ai_upstream' }), { status: 504 })
     return new Response('{}', { status: 500 })
   }
   return new Response(JSON.stringify(next), { status: 200, headers: { 'Content-Type': 'application/json' } })

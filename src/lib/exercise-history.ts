@@ -21,6 +21,7 @@ import { heartLine } from './cardio-effort'
 import { dayNameOf } from './session-move'
 import { setVolumeKg, honestSessionMinutes } from './session-derive'
 import { prMetricFor, calculateE1RM, type PRMetric } from './pr-engine'
+import { workingSetCount } from './session-delete-words'
 
 export interface ExerciseHistorySetRow {
   setNumber: number
@@ -407,10 +408,12 @@ export async function getSessionHistory(userId: string, limit = 30): Promise<Ses
         // Volume as the finish card counts it (session-derive's setVolumeKg:
         // a pair of dumbbells counts both hands), so one session does not
         // show two different totals on two screens.
-        const { totalVolumeKg, totalSets } = sumVolumeAndSets(
+        const { totalVolumeKg } = sumVolumeAndSets(
           sets.filter(s => !s.is_warmup).map(s => ({ weightKg: s.weight_kg, repsCompleted: s.reps_completed, exerciseName: s.exercise_name }))
         )
-        return { ...base, totalVolumeKg, totalSets }
+        // SETS AS ONE COUNT (the lead's review, 29 Nov 2026): a drop is part of the set it follows, so "N sets" here is
+        // the delete question's and the coach's number (workingSetCount). Volume still counts the drops' work.
+        return { ...base, totalVolumeKg, totalSets: workingSetCount(sets) }
       } catch (setsError) {
         console.error(`getSessionHistory: sets query failed for session ${row.id}:`, setsError)
         return { ...base, totalVolumeKg: 0, totalSets: 0, loadError: true }

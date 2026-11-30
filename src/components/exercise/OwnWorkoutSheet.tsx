@@ -1,6 +1,7 @@
 import { screenHardStop } from '@/lib/exercise-add-candidates'
 import { getAppNow, getLocalDateString } from '@/lib/dev-clock'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useBackCloses } from '@/lib/back-closes'
 import { Check, Minus, Plus, X, Dumbbell, Activity, Trash2 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { useActiveSession } from '@/hooks/useActiveSession'
@@ -82,6 +83,9 @@ export default function OwnWorkoutSheet({
     if (!hasAnythingSaved(w) && !w.finishedAtIso) removeOwnWorkout(profileId, w.id)
     onClose()
   }
+  // The phone's Back closes the workout as its X does (nothing is lost: every change is already kept).
+  useBackCloses(true, close)
+  useBackCloses(picking != null, () => setPicking(null))
 
   // ---- live: one set ----
   const tickSet = (lift: OwnLift, i: number) => {

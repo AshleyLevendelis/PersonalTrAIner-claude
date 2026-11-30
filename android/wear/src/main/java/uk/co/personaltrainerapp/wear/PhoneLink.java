@@ -41,13 +41,59 @@ final class PhoneLink {
     static final int MAX_SAMPLES_PER_MESSAGE = 900;
     private static final java.util.concurrent.atomic.AtomicBoolean SENDING = new java.util.concurrent.atomic.AtomicBoolean(false);
 
-    /** Queues an event ("type" plus its fields) and tries to send everything waiting. */
-    static void send(Context c, JSONObject event) {
+    private static final String ACCOUNT_PREFS = "pt_account";
+
+    /** Who the phone last said is signed in (Protocol.Account). */
+    static Protocol.Account account(Context c) {
+        SharedPreferences p = c.getApplicationContext().getSharedPreferences(ACCOUNT_PREFS, Context.MODE_PRIVATE);
+        return new Protocol.Account(p.getString("tag", null), p.getLong("inAt", 0), p.getLong("outAt", 0));
+    }
+
+    /** True when someone is signed in on the phone: what the watch records is kept and sent. */
+    static boolean signedIn(Context c) { return account(c).tag != null; }
+
+    /**
+     * A note from the phone (signed in, signed out, or a switch). After a sign-out, what waited is thrown away unless it
+     * is stamped with whoever is signed in now: it must never reach the next person. Returns true when nobody is
+     * signed in after it.
+     */
+    static boolean onAccountNote(Context c, String json) {
         Context app = c.getApplicationContext();
+        synchronized (LOCK) {
+            Protocol.Account next = Protocol.afterNote(account(app), json);
+            SharedPreferences.Editor e = app.getSharedPreferences(ACCOUNT_PREFS, Context.MODE_PRIVATE).edit()
+                    .putLong("inAt", next.inAt).putLong("outAt", next.outAt);
+            if (next.tag == null) e.remove("tag"); else e.putString("tag", next.tag);
+            e.commit();
+            if (Protocol.signedOut(json)) keepOnly(app, next.tag);
+            return next.tag == null;
+        }
+    }
+
+    /** The waiting events stamped with `tag`; none when it is null. */
+    private static void keepOnly(Context app, String tag) {
+        JSONArray box = read(app), kept = new JSONArray();
+        for (int i = 0; i < box.length(); i++) {
+            String raw = box.optString(i);
+            try { if (tag != null && tag.equals(new JSONObject(raw).optString("account", null))) kept.put(raw); }
+            catch (Exception ignored) { /* unreadable: dropped */ }
+        }
+        write(app, kept);
+    }
+
+    /**
+     * Queues an event ("type" plus its fields), stamped with the account signed in on the phone, and tries to send
+     * everything waiting. Returns false, keeping nothing, when nobody is signed in there (the screen says "Not saved").
+     */
+    static boolean send(Context c, JSONObject event) {
+        Context app = c.getApplicationContext();
+        String tag = account(app).tag;
+        if (tag == null) return false; // nobody to send it to
         try {
             event.put("id", UUID.randomUUID().toString());
             event.put("sentFrom", "watch");
-        } catch (Exception ignored) { /* the object is ours */ }
+            event.put("account", tag);
+        } catch (Exception ignored) { return false; }
         synchronized (LOCK) {
             JSONArray box = read(app);
             // FOLDED INTO THE LAST WAITING HEART RATE MESSAGE when it is of the same workout and is not the one that may
@@ -63,6 +109,7 @@ final class PhoneLink {
             write(app, box);
         }
         flush(app);
+        return true;
     }
 
     /** `next` added to the waiting heart rate message `tail`, or null when they are not the same workout's heart rate. */

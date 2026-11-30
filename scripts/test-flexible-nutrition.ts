@@ -78,7 +78,7 @@ const grocery = strip(readFileSync('src/lib/grocery-store.ts', 'utf8'))
 check('the shopping list skips a freestyle meal (with foods added or not)', /if \(isFreestyle\(option\)\) continue/.test(grocery))
 const mp = strip(readFileSync('src/components/MealPlan.tsx', 'utf8'))
 check('an empty freestyle meal cannot be logged as eaten', /emptyFreestyle = !!option && isFreestyle\(option\) && option\.ingredients\.length === 0/.test(mp)
-  && /disabled=\{busy \|\| \(\(blocked \|\| emptyFreestyle\) && !isLogged\)\}/.test(mp) && /if \(\(blocked \|\| emptyFreestyle\) && !isLogged\) return/.test(mp))
+  && /disabled=\{busy \|\| shownAs !== null \|\| \(\(blocked \|\| emptyFreestyle\) && !circleLogged\)\}/.test(mp) && /const logIt = !isLogged\s*if \(logIt && \(blocked \|\| emptyFreestyle\)\) return/.test(mp))
 
 console.log('\n3. The starter tier (4b): one switch, no numbers')
 check('the day line counts meals, never numbers', starterDayLine(2, 4) === 'Logged 2 of 4 meals' && starterDayLine(0, 3) === '3 meals planned')

@@ -6,25 +6,41 @@
 
 import { useEffect, useState } from 'react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, MoreVertical, Trash2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { getSessionHistory, sessionTitle, type SessionHistoryEntry } from '@/lib/exercise-history'
 import { getSetsForSession } from '@/lib/set-log-store'
-import type { ExerciseSetLog } from '@/lib/types'
+import { deleteSessionQuestion, deletedSessionLine } from '@/lib/session-delete-words'
+import type { DeletedSession } from '@/lib/session-delete'
+import type { ExerciseSetLog, MesocycleWeek } from '@/lib/types'
+import { isTestingWeekDate } from '@/lib/calibration-anchor'
 
 export function SessionHistoryDialog({
   open,
   onOpenChange,
   profileId,
+  mesocycle,
+  planCreatedAt,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   profileId?: string
+  /** The plan, so the delete question can say when a testing-week session's weights stay in it. */
+  mesocycle?: MesocycleWeek[]
+  planCreatedAt?: string
 }) {
   const [entries, setEntries] = useState<SessionHistoryEntry[]>([])
   const [loading, setLoading] = useState(false)
   const [loadFailed, setLoadFailed] = useState(false)
   const [expandedSessionId, setExpandedSessionId] = useState<string | null>(null)
   const [expandedSets, setExpandedSets] = useState<ExerciseSetLog[]>([])
+  // DELETE A WHOLE SESSION, WITH UNDO (his ruling 29 Nov 2026, "Delete, with Undo"): the ⋮ asks first, then the row's
+  // line says it is gone with an Undo that writes back exactly what went. One library function for screen and chat.
+  const [confirming, setConfirming] = useState<string | null>(null)
+  const [working, setWorking] = useState(false)
+  const [note, setNote] = useState<{ sessionId: string; text: string; undo: DeletedSession | null } | null>(null)
+  const [reloads, setReloads] = useState(0)
 
   useEffect(() => {
     if (!open || !profileId) return
@@ -39,11 +55,42 @@ export function SessionHistoryDialog({
       })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
-  }, [open, profileId])
+  }, [open, profileId, reloads])
 
   useEffect(() => {
-    if (!open) { setExpandedSessionId(null); setExpandedSets([]) }
+    if (!open) { setExpandedSessionId(null); setExpandedSets([]); setConfirming(null); setNote(null) }
   }, [open])
+
+  const doDelete = async (entry: SessionHistoryEntry) => {
+    if (!profileId || working) return
+    setWorking(true)
+    try {
+      const { deleteLoggedSession } = await import('@/lib/session-delete')
+      const r = await deleteLoggedSession(profileId, entry.sessionId)
+      setConfirming(null)
+      if (!r.ok) { setNote({ sessionId: entry.sessionId, text: r.reason, undo: r.partial ?? null }); if (r.partial) setReloads(n => n + 1); return }
+      if (expandedSessionId === entry.sessionId) { setExpandedSessionId(null); setExpandedSets([]) }
+      setNote({ sessionId: entry.sessionId, text: deletedSessionLine(sessionTitle(entry)), undo: r.deleted })
+      setReloads(n => n + 1)
+    } finally { setWorking(false) }
+  }
+  const doUndo = async (d: DeletedSession, sessionId: string) => {
+    if (working) return
+    setWorking(true)
+    try {
+      const { restoreLoggedSession } = await import('@/lib/session-delete')
+      const r = await restoreLoggedSession(d)
+      setNote(r.ok ? null : { sessionId, text: r.reason, undo: d })
+      setReloads(n => n + 1)
+    } finally { setWorking(false) }
+  }
+  // The line about a deleted session sits where its row was, at the top of the list when the row has gone.
+  const noteLine = note && (
+    <p role="status" className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground" data-testid="session-delete-line">
+      {note.text}
+      {note.undo && <> ·<button type="button" className="hit-slop-44 font-semibold text-primary-text" disabled={working} onClick={() => void doUndo(note.undo!, note.sessionId)} data-testid="session-delete-undo">Undo</button></>}
+    </p>
+  )
 
   const toggleExpand = (sessionId: string) => {
     if (expandedSessionId === sessionId) {
@@ -80,6 +127,7 @@ export function SessionHistoryDialog({
           <p className="text-sm text-muted-foreground">No completed sessions yet.</p>
         ) : (
           <div className="space-y-2">
+            {note && !entries.some(e => e.sessionId === note.sessionId) && noteLine}
             {entries.map(entry => entry.cardioOnly ? (
               // A DAY OF CARDIO AND NO LIFTING — a walk on a rest day. Not a
               // button: there are no sets behind it to open, and its lines are
@@ -90,10 +138,11 @@ export function SessionHistoryDialog({
               </div>
             ) : (
               <div key={entry.sessionId} className="border-t pt-2 first:border-t-0 first:pt-0" style={{ borderColor: 'var(--hairline)' }} data-testid="history-session" data-date={entry.date}>
+                <div className="flex items-start gap-1">
                 <button
                   type="button"
                   onClick={() => toggleExpand(entry.sessionId)}
-                  className="w-full flex items-center justify-between gap-2 text-left"
+                  className="min-w-0 flex-1 flex items-center justify-between gap-2 text-left"
                 >
                   <div className="min-w-0">
                     <p className="text-sm font-medium truncate">{sessionTitle(entry)}</p>
@@ -109,6 +158,32 @@ export function SessionHistoryDialog({
                   </div>
                   <ChevronDown className={`size-4 shrink-0 text-muted-foreground transition-transform ${expandedSessionId === entry.sessionId ? 'rotate-180' : ''}`} />
                 </button>
+                {!entry.loadError && profileId && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="icon" className="hit-slop-44 size-7 shrink-0" aria-label={`Options for ${sessionTitle(entry)}'s session`} data-testid="session-menu">
+                        <MoreVertical className="size-3.5" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onClick={() => { setNote(null); setConfirming(entry.sessionId) }} data-testid="session-delete">
+                        <Trash2 className="size-3.5" />
+                        Delete session
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+                </div>
+                {confirming === entry.sessionId && (
+                  <div className="mt-2 space-y-2 rounded-md p-2" style={{ background: 'var(--surface-2, transparent)' }} data-testid="session-delete-confirm">
+                    <p className="text-xs">{deleteSessionQuestion(sessionTitle(entry), entry.totalSets, entry.cardio.length > 0, isTestingWeekDate(mesocycle, planCreatedAt, entry.date))}</p>
+                    <div className="flex gap-2">
+                      <Button size="sm" variant="destructive" className="min-h-[44px] flex-1" disabled={working} onClick={() => void doDelete(entry)} data-testid="session-delete-yes">Delete</Button>
+                      <Button size="sm" variant="outline" className="min-h-[44px] flex-1" disabled={working} onClick={() => setConfirming(null)} data-testid="session-delete-no">Keep it</Button>
+                    </div>
+                  </div>
+                )}
+                {note?.sessionId === entry.sessionId && <div className="mt-1">{noteLine}</div>}
                 {expandedSessionId === entry.sessionId && (
                   <div className="mt-2 space-y-1.5 pl-1">
                     {[...byExercise.entries()].map(([name, sets]) => (

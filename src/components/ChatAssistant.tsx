@@ -1,7 +1,7 @@
 import { Fragment, useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, type ReactNode } from 'react'
 import { offerWordsProblem, exchangeUserTurns, scopeChoiceNeeded, asksToPause } from '@/lib/offer-rules'
-import { justDayLabel } from '@/lib/offer-text'
-import { dayArgInHisWords } from '@/lib/said-day'
+import { dayAndDate, justDayLabel } from '@/lib/offer-text'
+import { dayArgInHisWords, liftMissingToday } from '@/lib/said-day'
 import { bestFor } from '@/lib/hold-best'
 import { sportToOffer, sportIsOtherTraining, alreadyNoted } from '@/lib/sport-offer'
 import { healthConditionsOf, healthConditionsInWords, mealRestrictionsOf, noteForProfile, isPregnant, saidPregnant, PREGNANCY_TICK_WORDS } from '@/lib/health-conditions'
@@ -40,6 +40,9 @@ import { computeBMR, staticTDEEFor, resolveBodyMetrics, nutritionReferenceWeight
 import { getAppNow, getSessionDateContext, getLocalDateString } from '@/lib/dev-clock'
 import { groupMessages, bubblePositions, bubbleRadius, groupTimestamp, timeLabel } from '@/lib/chat-groups'
 import { supabase } from '@/lib/supabase'
+import { isTestingWeekDate } from '@/lib/calibration-anchor'
+import { deleteSessionQuestion, deletedSessionLine, workingSetCount } from '@/lib/session-delete-words'
+import { sessionTitle } from '@/lib/exercise-history'
 import { getRecentLogsWithWarmups, formatLogsForAI, cardioHistoryForCoach, markSessionCompleted } from '@/lib/daily-tracking'
 import { saveChatCache, loadChatCache, clearChatCache } from '@/lib/chat-cache'
 import { chatStarters } from '@/lib/chat-starters'
@@ -360,6 +363,9 @@ const DAY_NOTE_KINDS = new Set(['propose_exercise_swap', 'propose_exercise_add',
 
 /** What propose_train_today's card carries: the session borrowed onto today, and the borrow before it (none). */
 interface TrainTodayPayload { date: string; day: string; focus: string; previous: string | null }
+
+/** What propose_session_delete's card carries to Apply: the session it names, by id, and the words it was named in. */
+interface SessionDeletePayload { date: string; sessionId: string; title: string; working: number }
 
 /** What propose_cardio_remove's card carries to Apply and Undo: the log as it was, so Undo can put it back. */
 interface CardioRemovePayload { date: string; dayWord: string; line: string; log: CardioLogView }
@@ -1525,6 +1531,24 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     const day = inWeek.days.find(d => d.day === target.planDayName) ?? (opts.restRow ? emptyRestRow(target.planDayName) : undefined)
     if (!day) return { ok: false, reason: `I couldn't find ${target.sayDay} on your plan.` }
     return { ok: true, day, sayDay: target.sayDay, ref, say: (text: string) => sayDayIn(text, ref), week: inWeek, weekNumber: inWeek.week_number }
+  }
+  /** He named no day but today (or none at all): the day the chat resolves is today's date. */
+  const namesToday = (dayArg: string): boolean => {
+    const ref = sessionRefForDayArg(dayArgInHisWords(dayArg, saidThisTurn.current, activeSession.date), { todayDate: activeSession.date, cells: dayCells, weekNumber: activeSession.liveWeek })
+    return !('refusal' in ref) && ref.date === activeSession.date
+  }
+  /** The first day after today, within the coming week, whose session holds this lift: resolved as every edit is. */
+  const nextDayHolding = (exerciseArg: string, week: MesocycleWeek): { on: Extract<EditDay, { ok: true }>; exIndex: number } | null => {
+    for (let i = 1; i <= 7; i++) {
+      const d = new Date(`${activeSession.date}T12:00:00`)
+      d.setDate(d.getDate() + i)
+      const weekday = d.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase()
+      const on = editDayFor(i === 7 ? `next ${weekday}` : weekday, week)
+      if (!on.ok) continue
+      const t = resolveExerciseOnSession({ exerciseArg, sayDay: on.sayDay, planDayName: on.day.day, exercises: on.day.exercises })
+      if (t.ok) return { on, exIndex: t.exIndex }
+    }
+    return null
   }
   /** Today's reference — what a logged set is checked against, and what the coach is told is on today. */
   const todayRef: SessionRef | null = (() => {
@@ -3314,11 +3338,28 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
 
     // An absent day means TODAY. "Swap this exercise" names no day at all, and
     // demanding one was the commonest way into the dead end.
-    const on = editDayFor(dayArg, week)
+    let on = editDayFor(dayArg, week)
+    let target = on.ok ? resolveExerciseOnSession({ exerciseArg: oldItem, sayDay: on.sayDay, planDayName: on.day.day, exercises: on.day.exercises }) : null
+    // THE NEXT TIME THE LIFT COMES ROUND (his device check, 29 Nov 2026): "swap my squats" said on a rest day answered
+    // "I couldn't find Sunday on your plan". When he named no other day and today has no such lift, the swap goes to the
+    // next day in the coming week that holds it, and the card says which, with its date. "Which day?" only when no day
+    // ahead holds it.
+    let aheadOn: string | null = null
+    // Only when the lift is MISSING today (the lead's review of round 6, SHOULD 5): a name that fits two of today's lifts,
+    // or a near-copy of one, is asked about today ("which one?"), never answered on another day.
+    if (liftMissingToday(on.ok, target) && namesToday(dayArg)) {
+      const next = nextDayHolding(oldItem, week)
+      if (next) {
+        on = next.on
+        target = { ok: true, dayName: next.on.day.day, exIndex: next.exIndex, exerciseName: next.on.day.exercises[next.exIndex].name }
+        aheadOn = dayAndDate(next.on.ref.date)
+      } else if (!on.ok) {
+        return { ok: false, reason: `${oldItem} isn't on today or the next week of your plan. Which day did you mean?` }
+      }
+    }
     if (!on.ok) return on
+    if (!target || !target.ok) return { ok: false, reason: target ? target.message : whichOne('exercise', 'change') }
     const day = on.day
-    const target = resolveExerciseOnSession({ exerciseArg: oldItem, sayDay: on.sayDay, planDayName: day.day, exercises: day.exercises })
-    if (!target.ok) return { ok: false, reason: target.message }
 
     const exIndex = target.exIndex
     const oldEx = day.exercises[exIndex]
@@ -3420,7 +3461,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       payload,
       preImage: mesocycle,
       diff: {
-        lead: ask(`swap **${oldEx.name}** for **${newEntry.name}**`),
+        lead: aheadOn
+          ? `${oldEx.name} is next on ${aheadOn}. Want me to swap it for **${newEntry.name}** there?`
+          : ask(`swap **${oldEx.name}** for **${newEntry.name}**`),
         rows: [{ field: 'Exercise', before: oldEx.name, after: newEntry.name }],
         unchanged: [`${on.sayDay}'s other ${day.exercises.length - 1} exercise${day.exercises.length - 1 === 1 ? '' : 's'}`, ...(dose === oldDose ? [`Sets × reps: ${oldDose}`] : [])],
         implications: [
@@ -5413,6 +5456,64 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
    * cannot have been missed — that is a move or a rest, and the refusal
    * says so.
    */
+  /**
+   * Builds propose_session_delete's card (his ruling 29 Nov 2026, "Delete, with Undo"; his live chat: "Delete todays
+   * logged weight session" got directions to a swipe that does not exist). The session logged on that day is found,
+   * and the card says Session history's own question ("Delete Monday 14 Sep's session, 4 sets? Its cardio stays.")
+   * before Apply. Apply and Undo are the screen's own functions (session-delete.ts). Any day that has happened:
+   * deleting a log is not an edit of the plan.
+   */
+  const buildSessionDeleteProposal = async (rawArgs: Record<string, unknown>): Promise<{
+    ok: true
+    scopeKey: string
+    preconditions: Record<string, unknown>
+    payload: SessionDeletePayload
+    diff: import('@/lib/pending-actions-store').ProposalDiff
+  } | { ok: false; reason: string }> => {
+    const when = chatLogDay(rawArgs.date)
+    if (when.kind === 'refused') return { ok: false, reason: refusalToTakeOff(when.say) }
+    const date = when.kind === 'past' ? when.date : activeSession.date
+    const dayWord = when.kind === 'today' ? 'today' : `on ${when.words}`
+    if (!profile.id) return { ok: false, reason: NOT_LOADED_YET }
+    const { data: sessions, error } = await supabase.from('workout_sessions').select('*').eq('profile_id', profile.id).eq('date', date)
+    if (error) return { ok: false, reason: "I couldn't reach your sessions just then, so nothing was changed. Try again in a moment." }
+    // A ROW IS NOT A SESSION (the lead's review of round 6, MUST 1): this table also holds the day's notes (missed,
+    // rested, moved, swapped), and deleting one undid a move or wiped a "missed" while the card said "0 sets". A session
+    // is a row with working sets in it, as Session history lists it (exercise-history.ts); anything else is refused.
+    let session: { id: string } | null = null
+    let working = 0
+    for (const row of (sessions ?? []) as { id?: string }[]) {
+      if (!row.id) continue
+      const { data: sets, error: setsError } = await supabase.from('exercise_set_logs').select('*').eq('session_id', row.id)
+      if (setsError) return { ok: false, reason: "I couldn't reach your sessions just then, so nothing was changed. Try again in a moment." }
+      const n = workingSetCount((sets ?? []) as Record<string, unknown>[])
+      if (n > 0) { session = { id: row.id }; working = n; break }
+    }
+    if (!session) return { ok: false, reason: `There's no weights session logged ${dayWord}, so there's nothing to delete.` }
+    let hasCardio = false
+    try { hasCardio = (await getCardioLogsForDateMerged(profile.id, date)).length > 0 } catch { /* the question just leaves the cardio line out */ }
+    const title = sessionTitle({ date })
+    // A testing-week session set the weights for the weeks after it, and they stay (Builder A's trace, 29 Nov 2026):
+    // said before the tap. The sentences after the question are the screen's own (deleteSessionQuestion), never a copy.
+    const testingWeek = isTestingWeekDate(mesocycle, planCreatedAt ?? profile.created_at, date)
+    const sameAsTheScreen = deleteSessionQuestion(title, working, hasCardio, testingWeek)
+    const afterTheQuestion = sameAsTheScreen.slice(sameAsTheScreen.indexOf('?') + 1)
+    return {
+      ok: true,
+      scopeKey: `${profile.id}:propose_session_delete:${session.id}`,
+      preconditions: { date, sessionId: session.id },
+      payload: { date, sessionId: session.id, title, working },
+      diff: {
+        // HIS ONE GRAMMAR (15 Sep 2026, ask()): "Want me to delete Wednesday 16 Sep's session, 20 sets?", with the screen's
+        // own cardio line when the day has some (session-delete-words.ts says the same on Session history).
+        lead: `${ask(`delete ${title}'s session, ${working} set${working === 1 ? '' : 's'}`)}${afterTheQuestion}`,
+        rows: [{ field: title, before: `${working} set${working === 1 ? '' : 's'} logged`, after: 'Deleted' }],
+        implications: [{ severity: 'info', text: 'Your plan stays as it is. You can undo it.' }],
+        reversible: true,
+      },
+    }
+  }
+
   /**
    * Builds propose_cardio_remove's card — "take today's Walk · 5 min · Easy off your log" (27 Nov 2026, his report:
    * "I accidentally added a walk today. Remove it", and the coach could only search the session's exercises). The
@@ -7875,6 +7976,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
           advice = banAdvice(String((bn.payload as { exerciseName?: unknown }).exerciseName ?? result.proposal.rawArgs.item ?? ''))
         }
         else refusal = bn.reason
+      } else if (result.proposal.kind === 'propose_session_delete' && result.proposal.rawArgs) {
+        const sd = await buildSessionDeleteProposal(result.proposal.rawArgs)
+        if (sd.ok) built = { scopeKey: sd.scopeKey, preconditions: sd.preconditions, payload: sd.payload as unknown as Record<string, unknown>, diff: sd.diff }
+        else refusal = sd.reason
       } else if (result.proposal.kind === 'propose_cardio_remove' && result.proposal.rawArgs) {
         const cr = await buildCardioRemoveProposal(result.proposal.rawArgs)
         if (cr.ok) built = { scopeKey: cr.scopeKey, preconditions: cr.preconditions, payload: cr.payload as unknown as Record<string, unknown>, diff: cr.diff }
@@ -9598,6 +9703,23 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       rows = ok ? receipt.landed.map(line => { const [label, ...rest] = line.split(': '); return { label, detail: rest.join(': ') } }) : []
       undoToken = ok ? row.id : undefined
       if (ok) onMesocycleUpdated(result.mesocycle)
+    } else if (row.kind === 'propose_session_delete') {
+      // SESSION HISTORY'S OWN DELETE (session-delete.ts): one road for the screen and the coach. What it took rides on
+      // the receipt, so Undo writes back exactly that, after a reload too.
+      const payload = row.payload as unknown as SessionDeletePayload
+      const { deleteLoggedSession } = await import('@/lib/session-delete')
+      const r = await deleteLoggedSession(profile.id, payload.sessionId).catch(() => ({ ok: false as const, reason: "Couldn't reach the server. Nothing was deleted." }))
+      // A DELETE THAT FAILED PART-WAY keeps what it took (Builder A, `partial`), so the card keeps an Undo that finishes
+      // putting it back, the screen's own rule.
+      const partial = !r.ok && 'partial' in r ? r.partial : undefined
+      receipt = r.ok
+        ? { landed: [deletedSessionLine(payload.title)], failed: [], deletedSession: r.deleted }
+        : { landed: [], failed: [{ op: 'propose_session_delete', error: r.reason }], ...(partial ? { deletedSession: partial } : {}) }
+      title = r.ok ? RECEIPTS['propose_session_delete'].done : RECEIPTS['propose_session_delete'].failed
+      // The count of what WAS deleted (the lead's review of round 6, MUST 3), never the card's.
+      rows = r.ok ? [{ label: `${payload.title}'s session`, detail: `${r.deleted.working} set${r.deleted.working === 1 ? '' : 's'}` }] : []
+      undoToken = r.ok || partial ? row.id : undefined
+      if (r.ok || partial) onLogsUpdated?.()
     } else if (row.kind === 'propose_cardio_remove') {
       // THE ROW'S OWN REMOVE (CardioSetRow): one road for the screen and the coach.
       const payload = row.payload as unknown as CardioRemovePayload
@@ -10152,6 +10274,15 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         if (!preImage) return { refused: RECEIPTS_UNDONE.cannot, keep: false }
         await undoSessionEdit(profile.id, preImage, payload.weekNumber, (row.result?.scope as SwapScope | undefined) ?? payload.scope, planCreatedAt ?? profile.created_at ?? new Date().toISOString())
         onMesocycleUpdated(preImage)
+      } else if (row.kind === 'propose_session_delete') {
+        // Session history's own Undo: the session, its exercises and its sets written back exactly. AN UNDO IS A WRITE:
+        // one refused (that day has a session again) or not saved says why and keeps its button.
+        const deleted = (row.result as { deletedSession?: unknown } | null)?.deletedSession
+        if (!deleted) return { refused: RECEIPTS_UNDONE.cannot, keep: false }
+        const { restoreLoggedSession } = await import('@/lib/session-delete')
+        const back = await restoreLoggedSession(deleted as import('@/lib/session-delete').DeletedSession).catch(() => ({ ok: false as const, reason: "Couldn't put it back. Try again in a moment." }))
+        onLogsUpdated?.()
+        if (!back.ok) return { refused: back.reason, keep: true }
       } else if (row.kind === 'propose_cardio_remove') {
         // Puts the log back as it was. AN UNDO IS A WRITE: one that did not save says so and keeps its button.
         const back = restoreCardioLog((row.payload as unknown as CardioRemovePayload).log)

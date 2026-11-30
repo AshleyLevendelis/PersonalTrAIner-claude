@@ -25,6 +25,7 @@ import { dayHasSession } from './day-verbs'
 import { getSessionMovesInRange, getWeeklyDashboard } from './daily-tracking'
 import { supabase } from './supabase'
 import { readBorrowedDay } from './borrowed-day'
+import { workingSetCount } from './session-delete-words'
 
 /** A plan week as text that reads the same however it was built (in memory or read back), keys in order. */
 function canonical(value: unknown): string {
@@ -154,6 +155,13 @@ export async function offerStillHolds(kind: string, payload: Record<string, unkn
     // A SESSION BORROWED ONTO TODAY (28 Nov 2026): only while it is still that day and nothing was borrowed since.
     case 'propose_train_today':
       return payload.date === ctx.today && !readBorrowedDay(ctx.profileId, String(payload.date))
+    // A WHOLE SESSION DELETED (29 Nov 2026, the lead's review of round 6): the card named its set count; a set logged
+    // since makes the card wrong about what Apply would take, so it turns stale rather than deleting more than it said.
+    case 'propose_session_delete': {
+      const { data, error } = await supabase.from('exercise_set_logs').select('*').eq('session_id', String(payload.sessionId))
+      if (error) return true
+      return workingSetCount((data ?? []) as Record<string, unknown>[]) === Number(payload.working)
+    }
     case 'propose_rest_day':
     case 'propose_missed_session':
     case 'propose_session_activity_swap':

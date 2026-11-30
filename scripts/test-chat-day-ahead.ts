@@ -3,7 +3,7 @@
 import { readFileSync } from 'fs'
 import { justDayLabel } from '../src/lib/offer-text'
 import { logBubble } from '../src/lib/log-words'
-import { dayArgInHisWords } from '../src/lib/said-day'
+import { dayArgInHisWords, liftMissingToday } from '../src/lib/said-day'
 
 let failures = 0, ran = 0
 const check = (name: string, ok: boolean, detail?: unknown) => {
@@ -73,6 +73,14 @@ check('6a. a logged plank best reads "40 s"', /40 s/.test(plank) && !/40 reps/.t
 const press = logBubble({ saved: true, corrected: false, title: 'x', best: { exerciseName: 'Push-Ups', reading: { kind: 'reps', reps: 20 }, more: false } as never })
 check('6b. a press-up best still reads reps', /20 reps/.test(press), press)
 check('6c. both of the chat\'s PR lines go through bestFor', (chat.match(/bestFor\((?:pr|recentPR)\.exerciseName, bestReadingOf/g) ?? []).length === 2)
+
+console.log('§7 the swap goes to another day only when the lift is MISSING today (round 6, SHOULD 5)')
+check('7a. a name that fits two of today\'s lifts is asked about today', liftMissingToday(true, { ok: false, reason: 'ambiguous' }) === false)
+check('7b. a near-match today is asked about today', liftMissingToday(true, { ok: false, reason: 'near_match' }) === false)
+check('7c. a lift found today stays today', liftMissingToday(true, { ok: true }) === false)
+check('7d. a lift not on today looks ahead', liftMissingToday(true, { ok: false, reason: 'no_exercise' }) === true)
+check('7e. no session today looks ahead', liftMissingToday(false, null) === true)
+check('7f. ChatAssistant asks this predicate before jumping days', /liftMissingToday\(on\.ok, target\) && namesToday\(dayArg\)/.test(chat))
 
 console.log(`\n${ran} checks ran.`)
 if (failures > 0) { console.log(`${failures} failed`); process.exit(1) }

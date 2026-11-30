@@ -1640,6 +1640,30 @@ export async function writeHistoricalSession(params: {
   if (error) throw error
 }
 
+/**
+ * A WHOLE SESSION DELETED OR PUT BACK (his ruling 29 Nov 2026, "Delete, with Undo"; session-delete.ts). The rows are
+ * removed or written on the server by the caller; this is the phone's half. `forget` drops the day's kept copy and its
+ * registry entry, so no screen draws the deleted sets from the phone, and refuses (false) while that day still has sets
+ * waiting to send: they would re-create the session the moment the signal came back. `restore` drops the kept copy too,
+ * so the put-back rows are read fresh. Either way every screen reading sets is told to re-read.
+ */
+export function sessionRowsChanged(userId: string, date: string, how: 'forget' | 'restore', restoredRows: Record<string, unknown>[] = []): boolean {
+  if (how === 'forget') {
+    const waiting = loadPending().some(op => (op.kind === 'upsert' ? op.set : op.del).userId === userId && (op.kind === 'upsert' ? op.set : op.del).date === date)
+    if (waiting) return false
+    const reg = loadRegistry()
+    if (reg[dayKey(userId, date)]) { delete reg[dayKey(userId, date)]; saveRegistry(reg) }
+    const kept = loadLastKnown()
+    if (kept[dayKey(userId, date)]) { delete kept[dayKey(userId, date)]; saveLastKnown(kept) }
+  } else {
+    // The put-back rows ARE the day as the server now holds it: an open card draws them at once, as it drew the
+    // deletion, without waiting for a read nothing would start.
+    writeLastKnownDay(userId, date, (restoredRows as unknown as ServerSetRow[]).map(r => serverRowToView(r, date)))
+  }
+  notifyListeners()
+  return true
+}
+
 /** Dev tool: wipe a profile's unified logging data (sets + their session rows + local caches). */
 export async function clearAllSetLogs(userId: string): Promise<void> {
   const { error: setsError } = await supabase.from('exercise_set_logs').delete().eq('user_id', userId)

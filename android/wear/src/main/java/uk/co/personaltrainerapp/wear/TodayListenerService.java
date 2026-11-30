@@ -11,14 +11,25 @@ public class TodayListenerService extends WearableListenerService {
     public void onDataChanged(DataEventBuffer events) {
         for (DataEvent e : events) {
             if (e.getType() != DataEvent.TYPE_CHANGED) continue;
-            if (!Protocol.TODAY_PATH.equals(e.getDataItem().getUri().getPath())) continue;
+            String path = e.getDataItem().getUri().getPath();
+            boolean today = Protocol.TODAY_PATH.equals(path);
+            if (!today && !Protocol.ACCOUNT_PATH.equals(path)) continue;
             String json = DataMapItem.fromDataItem(e.getDataItem()).getDataMap().getString(Protocol.TODAY_KEY);
-            if (json != null) {
-                TodayStore.save(this, json);
-                // FINISHED ON THE PHONE (27 Nov 2026, the battery): today's weights session is done there, so the watch's
-                // workout ends too, its calories sent first (MainActivity's End sends them the same way).
-                if (WorkoutService.LIVE.running && "lift".equals(WorkoutService.LIVE.kind) && TodayStore.finishedToday(json)) WorkoutService.end(this);
+            if (json == null) continue;
+            if (Protocol.signedOut(json)) {
+                // SIGNED OUT OR SWITCHED ON THE PHONE (his device check and the lead's review, 29 Nov 2026): the watch
+                // keeps nothing of him, the plan, the week ahead and anything waiting to be sent included. A sign-out
+                // older than a sign-in already heard keeps that person's own waiting events and running workout.
+                boolean nobody = PhoneLink.onAccountNote(this, json);
+                if (nobody && WorkoutService.LIVE.running) WorkoutService.end(this);
+                TodayStore.clearAll(this);
+                continue;
             }
+            if (!today) { PhoneLink.onAccountNote(this, json); continue; }
+            TodayStore.save(this, json);
+            // FINISHED ON THE PHONE (27 Nov 2026, the battery): today's weights session is done there, so the watch's
+            // workout ends too, its calories sent first (MainActivity's End sends them the same way).
+            if (WorkoutService.LIVE.running && "lift".equals(WorkoutService.LIVE.kind) && TodayStore.finishedToday(json)) WorkoutService.end(this);
         }
         // THE PHONE IS IN REACH (it just sent this): whatever waited on the watch goes now, not at the next event.
         PhoneLink.flush(this);

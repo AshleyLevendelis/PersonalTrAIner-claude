@@ -2,9 +2,14 @@ import * as React from "react"
 import * as SelectPrimitive from "@radix-ui/react-select"
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { useBackClosesOpenState } from "@/lib/back-closes"
 
-function Select(props: React.ComponentProps<typeof SelectPrimitive.Root>) {
-  return <SelectPrimitive.Root data-slot="select" {...props} />
+function Select({
+  open, defaultOpen, onOpenChange, ...props
+}: React.ComponentProps<typeof SelectPrimitive.Root>) {
+  // The phone's Back closes it (back-closes.ts useBackClosesOpenState, his device check of 29 Nov 2026).
+  const state = useBackClosesOpenState({ open, defaultOpen, onOpenChange })
+  return <SelectPrimitive.Root data-slot="select" {...props} open={state.open} onOpenChange={state.onOpenChange} />
 }
 
 function SelectValue(props: React.ComponentProps<typeof SelectPrimitive.Value>) {

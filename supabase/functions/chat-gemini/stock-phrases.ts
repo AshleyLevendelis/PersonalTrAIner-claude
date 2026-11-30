@@ -25,6 +25,8 @@
 // ---------------------------------------------------------------------------
 import { mustNotRewrite } from './voice-pass.ts'
 import { isHedged } from '../_shared/definite-mention.ts'
+import { noPriceTalk } from './price-words.ts'
+import { noInventedControls } from './invented-controls.ts'
 
 /** The markers the app reads. Anything else in this shape is the model inventing one. */
 const APP_TAG_NAMES = 'QUICK_REPLIES|BREAK|ACTION|LESSON'
@@ -314,12 +316,16 @@ export interface TicContext {
 export function withoutTics(text: string, ctx: TicContext = {}): string {
   if (!text) return text
   let out = removeInventedTags(text)
+  out = noInventedControls(out)
   out = plainInternalNames(out)
   out = capEmoji(out)
   // Safety and medical wording keeps every sentence it was written with (voice-pass's own rule).
   if (!mustNotRewrite(out, '')) {
     out = dropStockOpener(out)
     out = dropStockCloser(out)
+    // NEVER MENTION PRICE runs only on a reply that is not safety wording (the lead's review of round 6, MUST 2), and
+    // even then keeps every sentence about a professional or about safety (price-words.ts).
+    out = noPriceTalk(out, ctx.userMessage)
   }
   const name = (ctx.name ?? '').trim()
   if (name) out = limitName(out, name, (ctx.recentCoach ?? []).slice(-3).some(t => saysName(t, name)))
