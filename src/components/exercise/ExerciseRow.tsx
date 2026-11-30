@@ -1,3 +1,4 @@
+import { extraSetsLine } from '@/lib/coach-voice'
 import { useEffect, useState } from 'react'
 import { TesterReportMenuItem } from '@/components/TesterButtons'
 import { domingCue } from '@/lib/pregnancy-rules'
@@ -297,6 +298,9 @@ export function ExerciseRow({
               (one-day-one-look §4b): it is what he reads before he has trained. The load is on the right. */}
           <p className="mt-0.5 text-[0.8125rem] text-text-tertiary" data-testid="exercise-meta">
             <span className="tabular-mono">{prescribedDose(ex)}</span>
+            {extraSetsLine(rampProgress.workingDone, ex.sets) && (
+              <> · <span className="tabular-mono text-foreground" data-testid="extra-sets">{extraSetsLine(rampProgress.workingDone, ex.sets)}</span></>
+            )}
             {ex.rest && <> · rest <span className="tabular-mono">{ex.rest === 'alternate' ? 'alternate — no rest between' : ex.rest}</span></>}
           </p>
         </div>
@@ -309,7 +313,7 @@ export function ExerciseRow({
           the only separator needed. The counts are said for a screen reader; the segments say them to the eye. */}
       {(rampProgress.rampTotal > 0 || rampProgress.workingTotal > 0) && (
         <div className="mt-3" data-testid="set-progress-track">
-          <SetBar rampTotal={rampProgress.rampTotal} rampDone={rampProgress.rampDone} workingTotal={rampProgress.workingTotal} workingDone={rampProgress.workingDone} />
+          <SetBar rampTotal={rampProgress.rampTotal} rampDone={rampProgress.rampDone} workingTotal={ex.sets} workingDone={rampProgress.workingDone} />
           <span className="sr-only">
             {rampProgress.rampTotal > 0 && <span data-testid="ramp-counter">Warm-up {rampProgress.rampDone}/{rampProgress.rampTotal} </span>}
             <span data-testid="working-counter">Working {rampProgress.workingDone}/{rampProgress.workingTotal}</span>

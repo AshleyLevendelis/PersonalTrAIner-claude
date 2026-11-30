@@ -50,6 +50,7 @@ export function SetBar({ rampTotal, rampDone, workingTotal, workingDone, classNa
             className="block h-2 flex-1 rounded-full"
             data-seg={s.kind}
             data-seg-done={s.done ? 'yes' : 'no'}
+            data-seg-extra={s.extra ? 'yes' : undefined}
             style={{ background: s.kind === 'warmup'
               ? (s.done ? 'var(--ramp-track-done)' : 'var(--ramp-track-pending)')
               : (s.done ? 'var(--working-track-done)' : 'var(--working-track-pending)') }}
@@ -61,7 +62,7 @@ export function SetBar({ rampTotal, rampDone, workingTotal, workingDone, classNa
 }
 
 /** THE LEGEND: "■ 2 warm-up  ■ 3 × 11-13 working", or "■ 2 × 8 easy" for a warm-up move. */
-export function SetLegend({ warmups, dose, word, tempo, className }: { warmups: number | null; dose: string; word: 'working' | 'easy'; tempo?: string | null; className?: string }) {
+export function SetLegend({ warmups, dose, word, tempo, extra, className }: { warmups: number | null; dose: string; word: 'working' | 'easy'; tempo?: string | null; extra?: string | null; className?: string }) {
   return (
     <span className={`flex flex-wrap items-center gap-x-3 gap-y-0.5 ${className ?? ''}`} data-set-legend>
       {warmups != null && (
@@ -78,6 +79,8 @@ export function SetLegend({ warmups, dose, word, tempo, className }: { warmups: 
       </span>
       {/* The tempo stays on the row (it is part of the prescription), quiet, after the counts. */}
       {tempo && <span className="text-[0.75rem] text-text-tertiary" data-legend="tempo">{tempo}</span>}
+      {/* Sets past the plan, said beside it (30 Nov 2026): "4 sets done · 1 extra". */}
+      {extra && <span className="text-[0.75rem] text-foreground" data-legend="extra">{extra}</span>}
     </span>
   )
 }

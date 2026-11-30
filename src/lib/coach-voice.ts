@@ -899,6 +899,25 @@ export function setNudgeLine(n: { reps: number; fromSet: number; kg: number; dir
     : `${n.reps} reps on set ${n.fromSet}, so down to ${n.kg} kg`
 }
 
+/**
+ * MORE WORKING SETS LOGGED THAN PLANNED (30 Nov 2026, his bench: 4 logged against "3 × 6-8"). Extra sets are allowed;
+ * the card says the count he did beside the plan's, never "4/3" and never a bar that stops at 3. Null when he did not
+ * go past the plan.
+ */
+export function extraSetsLine(done: number, planned: number): string | null {
+  if (!(planned > 0) || !(done > planned)) return null
+  const extra = done - planned
+  return `${done} sets done · ${extra} extra`
+}
+
+/**
+ * A NEVER-LOGGED LIFT PRICED FROM ONE HE HAS (related-lift-price.ts, 30 Nov 2026): says which lift, what he did on it
+ * and that this is a start, so the number is never read as his own log of this lift.
+ */
+export function relatedLiftNote(r: { kg: number; fromName: string; fromKg: number; fromReps: number; fromPerHand: boolean }): string {
+  return `From your ${r.fromName} (${r.fromKg} kg${r.fromPerHand ? ' per hand' : ''} × ${r.fromReps}): about ${r.kg} kg here to start. Go up if it moves fast.`
+}
+
 export function lastTime(reading: LoggedSetReading): string {
   // NEVER A BARE COUNT. "last time 9" beside a weight box reads as 9kg;
   // the kind travels with the number, same rule as personalBest.

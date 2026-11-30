@@ -1,3 +1,4 @@
+import { extraSetsLine } from '@/lib/coach-voice'
 import { Check } from 'lucide-react'
 import { isUnverifiedLoadSource, unloadedLoadLabel } from '@/lib/load-prescription'
 import { getExerciseEntry } from '@/lib/exercise-db'
@@ -129,10 +130,10 @@ export function ExerciseLine({
             </span>
             {badge && <span className="ml-auto"><LoadBadgeView badge={badge} progressing={progressing} /></span>}
           </span>
-          <SetBar className="mt-2.5" rampTotal={rampTotal} rampDone={rampDone} workingTotal={ex.sets} workingDone={done} />
+          <SetBar className="mt-2.5" rampTotal={rampTotal} rampDone={rampDone} workingTotal={ex.sets} workingDone={Math.max(0, setsDone ?? 0)} />
           {/* A FINISHED ROW KEEPS ITS LEGEND (the handoff's X1b): its bar is full and its circle ticked; what was lifted is
               on the card and in the history. */}
-          <SetLegend className="mt-1.5" warmups={legend.warmups} dose={legend.dose} word={legend.word} tempo={tempo} />
+          <SetLegend className="mt-1.5" warmups={legend.warmups} dose={legend.dose} word={legend.word} tempo={tempo} extra={extraSetsLine(setsDone ?? 0, ex.sets)} />
         </span>
       </div>
       {trailing && <div className="shrink-0 pr-2">{trailing}</div>}

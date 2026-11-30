@@ -12,10 +12,14 @@ import { layoffLiftNote, staleLiftNote } from './coach-voice'
 import { planDaysForDate } from './plan-week'
 import { lateInPregnancy, PREGNANCY_HOLD_NOTE } from './health-conditions'
 import { prescribedRepsHigh } from './set-plausibility'
-import { getExerciseEntry } from './exercise-db'
+import { getExerciseEntry, type ExerciseEntry } from './exercise-db'
+import { getLastSessionSets } from './set-log-store'
+import { relatedLiftsFor, priceFromRelatedLift, type RelatedPrice } from './related-lift-price'
+import { statedCeilingKg } from './load-prescription'
+import { relatedLiftNote } from './coach-voice'
 import type { Exercise, MesocycleWeek, UserProfile, WorkoutDay } from './types'
 
-export interface CardNote { note: string; didProgress: boolean; findWeight?: boolean; staleEased?: boolean }
+export interface CardNote { note: string; didProgress: boolean; findWeight?: boolean; staleEased?: boolean; related?: boolean }
 export interface CardWeights {
   /** The working weight the row shows, by exercise name, where the log decides it. */
   loads: Record<string, number>
@@ -81,14 +85,24 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
           return [ex.name, added, 'added'] as const
         }
         const rec = await getDoubleProgressionRecommendation(profileId, ex.name, today, parseRepsHigh(ex.reps), workingCtx(ex))
-        return [ex.name, rec, 'load'] as const
+        if (rec || ex.suggested_load_kg == null) return [ex.name, rec, 'load'] as const
+        // NEVER LOGGED: priced from the same lift on the other free-weight implement, if he has logged that
+        // (related-lift-price.ts, 30 Nov 2026). Only an estimate is raised: a number he told us at setup stands.
+        const related = ex.load_source === 'known_weight' ? null : await relatedLiftPriceFor(profileId, ex, today, profile)
+        return [ex.name, related, 'related'] as const
       })
 )
     const nextLoads: Record<string, number> = {}
     const nextAdded: Record<string, number> = {}
-    const nextNotes: Record<string, { note: string; didProgress: boolean; findWeight?: boolean; staleEased?: boolean }> = {}
+    const nextNotes: Record<string, CardNote> = {}
     for (const [name, rec, kind] of results) {
       if (!rec) continue
+      if (kind === 'related') {
+        const r = rec as RelatedPrice
+        nextLoads[name] = r.kg
+        nextNotes[name] = { note: relatedLiftNote(r), didProgress: false, related: true }
+        continue
+      }
       // Kept in separate maps on purpose: one is the weight of the bar,
       // the other is what you hang off yourself, and a consumer that
       // confused them would render "+15kg" as a 15kg lift.
@@ -157,6 +171,25 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
       }
     }
   return { loads: nextLoads, added: nextAdded, notes: nextNotes }
+}
+
+/** The related lifts' last sessions, read by id (the card's own read), priced for today's slot. Null on no signal. */
+async function relatedLiftPriceFor(profileId: string, ex: Exercise, today: string, profile: UserProfile | null | undefined): Promise<RelatedPrice | null> {
+  const entry = getExerciseEntry(ex.name)
+  if (!entry || ex.suggested_load_kg == null) return null
+  const related: ExerciseEntry[] = relatedLiftsFor(entry)
+  if (related.length === 0) return null
+  try {
+    const sessions = await Promise.all(related.map(async r => {
+      const sets = await getLastSessionSets(profileId, r.id, today)
+      const date = sets[0]?.date ?? null
+      const daysAgo = date ? Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / 86_400_000) : -1
+      return { entry: r, sets, daysAgo }
+    }))
+    return priceFromRelatedLift(entry, ex.reps, ex.suggested_load_kg, sessions, profile ? statedCeilingKg(entry, profile) : null)
+  } catch {
+    return null
+  }
 }
 
 /**

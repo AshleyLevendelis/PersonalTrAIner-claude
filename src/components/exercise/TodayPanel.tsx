@@ -1009,7 +1009,7 @@ export function TodayPanel({
   // Its own map, never merged with progressedLoads: one is the weight of the
   // bar and the other is what you hang off yourself.
   const [progressedAddedLoads, setProgressedAddedLoads] = useState<Record<string, number>>({})
-  const [progressionNotes, setProgressionNotes] = useState<Record<string, { note: string; didProgress: boolean; findWeight?: boolean; staleEased?: boolean }>>({})
+  const [progressionNotes, setProgressionNotes] = useState<Record<string, { note: string; didProgress: boolean; findWeight?: boolean; staleEased?: boolean; related?: boolean }>>({})
   // Answered or dismissed THIS session. The durable record is on the profile;
   // this only stops the card lingering after a tap, since `profile` is a prop
   // and does not refetch mid-session.
@@ -2403,7 +2403,7 @@ function ExerciseList({
   currentMesoWeekObj?: MesocycleWeek
   progressedLoads: Record<string, number>
   progressedAddedLoads: Record<string, number>
-  progressionNotes: Record<string, { note: string; didProgress: boolean; findWeight?: boolean; staleEased?: boolean }>
+  progressionNotes: Record<string, { note: string; didProgress: boolean; findWeight?: boolean; staleEased?: boolean; related?: boolean }>
   /** The first session back after a break (layoff.ts): eases every number on the row. */
   layoff: LayoffStatus
   /** Reaches SetGrid via ExerciseRow, to judge a typed weight — see set-plausibility.ts. */
@@ -2442,6 +2442,7 @@ function ExerciseList({
     // neither "from your last session" nor the plan's suggestion any more.
     if (easesWeights(layoff)) return 'eased'
     if (progressionNotes[ex.name]?.staleEased) return 'eased_lift'
+    if (progressionNotes[ex.name]?.related) return 'related'
     if (progressedLoads[ex.name] != null) return 'logged'
     return ex.load_source ?? 'estimate'
   }
