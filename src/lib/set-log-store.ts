@@ -1411,10 +1411,23 @@ const LAST_SESSION_READ_MS = 4000
  * same-session edit made after the last successful sync, or the not-yet-
  * synced half of a session that hasn't fully landed either way.
  */
+/**
+ * A READ THAT ANSWERED WITH AN ERROR (the lead's review of 41853ba, 30 Nov 2026): the client RESOLVES a refused read
+ * (a permission rule, a 500, a paused project) as `{ data: null, error }` rather than throwing, so with throwOnFail it
+ * must be thrown here or it reads as "nothing logged". Without throwOnFail it answers as before (rows, else none).
+ */
+export function lastSessionRowsOrThrow<R>(answered: { data: R[] | null; error?: unknown }, throwOnFail = false): R[] | null {
+  if (throwOnFail && answered.error) throw answered.error
+  return answered.data
+}
+
 export async function getLastSessionSets(
   userId: string,
   exerciseId: string,
   beforeDate: string,
+  /** throwOnFail: a failed or timed-out read THROWS instead of answering from the offline queue alone (a caller for
+   * whom "nothing read" and "nothing logged" must not look the same: related-lift-price, 30 Nov 2026). */
+  opts: { throwOnFail?: boolean } = {},
 ): Promise<ExerciseSetLog[]> {
   let serverRows: ServerSetRow[] = []
   try {
@@ -1431,7 +1444,8 @@ export async function getLastSessionSets(
     // retries a read three times with no limit on each; past this the pending-only view below answers.
     let timer: ReturnType<typeof setTimeout> | undefined
     const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('no answer in time')), LAST_SESSION_READ_MS) })
-    const { data } = await Promise.race([read, late]).finally(() => clearTimeout(timer))
+    const answered = await Promise.race([read, late]).finally(() => clearTimeout(timer))
+    const data = lastSessionRowsOrThrow(answered, opts.throwOnFail)
     // Malformed rows are filtered out BEFORE picking "the latest session" —
     // a session that's entirely malformed (e.g. an old chat-logged 0kg entry)
     // must be skipped in favor of the last session with real data, not
@@ -1442,7 +1456,8 @@ export async function getLastSessionSets(
     // week's suggestion, ratcheting the lift down every session it is used.
     serverRows = ((data || []) as ServerSetRow[])
       .filter(r => !isMalformedZeroWeight(r) && (r.drop_index ?? 0) === 0)
-  } catch {
+  } catch (e) {
+    if (opts.throwOnFail) throw e
     // Offline — pending-only view below.
   }
 

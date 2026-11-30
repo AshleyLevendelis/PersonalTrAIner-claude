@@ -2445,8 +2445,10 @@ function ExerciseList({
     // Eased after a break: whether the number came off the log or off the plan, it is
     // neither "from your last session" nor the plan's suggestion any more.
     if (easesWeights(layoff)) return 'eased'
-    if (progressionNotes[ex.name]?.staleEased) return 'eased_lift'
+    // A related price can carry staleEased (it holds the nudge); its label stays "from a related lift", whose note says
+    // the easing in words.
     if (progressionNotes[ex.name]?.related) return 'related_lift'
+    if (progressionNotes[ex.name]?.staleEased) return 'eased_lift'
     if (progressedLoads[ex.name] != null) return 'logged'
     return ex.load_source ?? 'estimate'
   }

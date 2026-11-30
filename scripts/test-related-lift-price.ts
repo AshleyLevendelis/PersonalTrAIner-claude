@@ -100,6 +100,15 @@ const stale = await card({}, { 'neutral-grip-dumbbell-press': ngLog(30, 30) })
 const fresh30 = await card({}, { 'neutral-grip-dumbbell-press': ngLog(7, 30) })
 check('6f. M2: a related log 4 weeks old is eased by the stale-lift rule, and the note says so',
   (stale.loads['Barbell Bench Press'] ?? 0) < (fresh30.loads['Barbell Bench Press'] ?? 0) && /4 weeks ago, so eased/.test(stale.notes['Barbell Bench Press']?.note ?? ''), { stale, fresh30 })
+check('6f2. a stale-eased related price carries the flag that holds today\'s nudge up (S4), a fresh one does not',
+  stale.notes['Barbell Bench Press']?.staleEased === true && fresh30.notes['Barbell Bench Press']?.staleEased === false, { s: stale.notes, f: fresh30.notes })
+// THE LIFT'S OWN READ FAILED (timed out): never "never logged" (the lead's follow-up M1).
+const failing = { recommendation: async () => null, lastSessionSets: async (_p: string, id: string, _d: string, opts?: { throwOnFail?: boolean }) => {
+  if (id === 'barbell-bench-press') { if (opts?.throwOnFail) throw new Error('no answer in time'); return [] }
+  return ngLog(7) as never
+} }
+const timedOut = await todaysCardWeights({ profileId: 'p1', today: TODAY, liveWeek: 3, workout, liveWeekPlan: [], mesocycle: [], planCreatedAt: '2026-11-01', currentWeek: { week_number: 3, is_deload: false }, profile: male, layoff: NO_LAYOFF } as never, failing as never)
+check('6f3. the lift\'s own read timing out leaves the printed number (a failed read is not "never logged")', timedOut.loads['Barbell Bench Press'] == null, timedOut)
 const preg = { ...(male as object), gender: 'female', health_conditions: ['pregnancy'], due_date: '2027-01-10' }
 const late = await card({ profile: preg })
 check('6g. M3: from 28 weeks pregnant no related price goes over the printed plan', late.loads['Barbell Bench Press'] == null, late)
@@ -109,12 +118,42 @@ const dbCard = await todaysCardWeights({ profileId: 'p1', today: TODAY, liveWeek
   logsOf({ 'barbell-bench-press': [{ set_number: 1, weight_kg: 100, reps_completed: 8, is_bodyweight: false, date: daysBefore(5) }] }) as never)
 check('6h. M4: a kit limit holds it, the card shows the held number, and the note says so',
   dbCard.loads['Dumbbell Bench Press'] === 22 && /about 22 kg here to start, held at your kit limit/.test(dbCard.notes['Dumbbell Bench Press']?.note ?? ''), dbCard)
+const dbStale = await todaysCardWeights({ profileId: 'p1', today: TODAY, liveWeek: 3, workout: { day: 'Monday', focus: 'Push', exercises: [dbRow] }, liveWeekPlan: [], mesocycle: [], planCreatedAt: '2026-11-01', currentWeek: { week_number: 3, is_deload: false }, profile: capped, layoff: NO_LAYOFF } as never,
+  logsOf({ 'barbell-bench-press': [{ set_number: 1, weight_kg: 100, reps_completed: 8, is_bodyweight: false, date: daysBefore(30) }] }) as never)
+check('6h2. an old log eased BELOW the kit limit never says "held at your kit limit"; it says it was eased', (dbStale.loads['Dumbbell Bench Press'] ?? 99) < 22
+  && !/held at your kit limit/.test(dbStale.notes['Dumbbell Bench Press']?.note ?? '') && /so eased/.test(dbStale.notes['Dumbbell Bench Press']?.note ?? ''), dbStale)
+const store = readFileSync(new URL('../src/lib/set-log-store.ts', import.meta.url), 'utf8').replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '')
+check('6h3. the shared reader can be told to throw on a failed read, and nothing else changes for its other callers', /opts: \{ throwOnFail\?: boolean \} = \{\}/.test(store) && /if \(opts\.throwOnFail\) throw e/.test(store))
+// THE BUDGET (30 Nov 2026): a related lift's read that never answers must not hold the card, or a coach offer, back.
+const { RELATED_PRICE_BUDGET_MS } = await import('../src/lib/todays-card-weights')
+const hanging = { recommendation: async () => null, lastSessionSets: (_p: string, id: string) => id === 'barbell-bench-press' ? Promise.resolve([]) : new Promise<never>(() => {}) }
+const t0 = performance.now()
+// Bounded HERE too, so a missing budget fails this check rather than hanging the gate (a crash is not a catch).
+const keepAlive = setInterval(() => {}, 1000)
+const hung = await Promise.race([
+  todaysCardWeights({ profileId: 'p1', today: TODAY, liveWeek: 3, workout, liveWeekPlan: [], mesocycle: [], planCreatedAt: '2026-11-01', currentWeek: { week_number: 3, is_deload: false }, profile: male, layoff: NO_LAYOFF } as never, hanging as never),
+  new Promise<{ loads: Record<string, number>; hungForever: true }>(r => setTimeout(() => r({ loads: {}, hungForever: true }), 4000)),
+])
+clearInterval(keepAlive)
+const took = performance.now() - t0
+check(`6n. a related read that never answers keeps the printed number within the ${RELATED_PRICE_BUDGET_MS} ms budget (took ${Math.round(took)} ms)`,
+  !('hungForever' in hung) && hung.loads['Barbell Bench Press'] == null && took < RELATED_PRICE_BUDGET_MS + 500 && RELATED_PRICE_BUDGET_MS <= 2000, { took, hung })
+// A READ THAT RESOLVES WITH AN ERROR (the lead's review of 41853ba): with throwOnFail it throws, so it can never read
+// as "never logged"; without it, the old answer.
+const { lastSessionRowsOrThrow } = await import('../src/lib/set-log-store')
+const refused = { data: null, error: { code: '42501', message: 'permission denied' } }
+let threw = false
+try { lastSessionRowsOrThrow(refused, true) } catch { threw = true }
+check('6h4. a read that RESOLVES with an error throws for the related price, and answers as before for everyone else',
+  threw && (() => { try { return lastSessionRowsOrThrow(refused, false) === null } catch { return false } })() && JSON.stringify(lastSessionRowsOrThrow({ data: [1], error: null }, true)) === '[1]')
+check('6h5. the last-session reader asks it with the caller\'s throwOnFail', /const data = lastSessionRowsOrThrow\(answered, opts\.throwOnFail\)/.test(store))
 const known = await todaysCardWeights({ profileId: 'p1', today: TODAY, liveWeek: 3, workout: { day: 'Monday', focus: 'Push', exercises: [{ ...(benchRow as object), load_source: 'known_weight' }] }, liveWeekPlan: [], mesocycle: [], planCreatedAt: '2026-11-01', currentWeek: { week_number: 3 }, profile: male, layoff: NO_LAYOFF } as never, logsOf({ 'neutral-grip-dumbbell-press': ngLog(7) }) as never)
 check('6i. a number he told us at setup stands', known.loads['Barbell Bench Press'] == null, known)
 const row = liveRowExercise(benchRow, { progressedLoads: base.loads, progressedAddedLoads: {}, layoff: NO_LAYOFF, profile: male, notes: base.notes }).rowEx
 check('6j. today\'s row carries the number and its source for every reader (the coach included)', row.suggested_load_kg === 55 && row.load_source === 'related_lift' && row.load_source_from === 'Neutral-Grip Dumbbell Press', row)
 const panel = readFileSync(new URL('../src/components/exercise/TodayPanel.tsx', import.meta.url), 'utf8').replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '')
-check('6k. the chip reads "related_lift", ahead of "logged", and the row gets the notes', panel.indexOf("?.related) return 'related_lift'") > 0 && panel.indexOf("?.related) return 'related_lift'") < panel.indexOf("!= null) return 'logged'") && /notes: progressionNotes/.test(panel))
+check('6k. the chip reads "related_lift", ahead of "eased_lift" and "logged", and the row gets the notes', panel.indexOf("?.related) return 'related_lift'") > 0
+  && panel.indexOf("?.related) return 'related_lift'") < panel.indexOf("?.staleEased) return 'eased_lift'") && panel.indexOf("?.related) return 'related_lift'") < panel.indexOf("!= null) return 'logged'") && /notes: progressionNotes/.test(panel))
 check('6l. a leg-drive or crushed press is never a relation (push press, squeeze, floor)', !relatedLiftsFor(E('Overhead Press')).some(e => /push press/i.test(e.name)) && relatedLiftsFor(E('Push Press')).length === 0 && !relBB.some(n => /squeeze|floor/i.test(n)))
 check('6m. presses and rows only: a back squat never prices dumbbell front squats', relatedLiftsFor(E('Barbell Squats')).length === 0 && relatedLiftsFor(E('Dumbbell Front Squat')).length === 0)
 
