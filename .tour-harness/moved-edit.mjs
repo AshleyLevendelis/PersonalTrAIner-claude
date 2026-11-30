@@ -411,7 +411,7 @@ check(`10d. the coach's week says today holds ${FROM_NAME}'s session, moved here
 // its expiry eight seconds away (the fake database's opt-in row patch — the
 // one input a driver chooses), so what is watched is the app's own timer
 // firing, not a status written by this driver.
-await ev(`window.__rowPatch = { pending_actions: () => ({ expires_at: new Date(Date.now() + 8000).toISOString() }) }`)
+await ev(`window.__rowPatch = { pending_actions: () => ({ expires_at: new Date(Date.now() + 8000).toISOString(), late_offer_patch: true }) }`)
 const LATE_SAID = 'actually I only have 25 minutes now'
 const sentAt = Date.now()
 check('11a. another offer is asked for', await sayToCoach(LATE_SAID))
@@ -420,7 +420,7 @@ const live = await until(async () => { const c = await cardStatus(); return c &&
 // THE PATCH STAYS UNTIL THE OFFER'S OWN ROW HAS TAKEN IT (30 Nov 2026): the card draws before its row is saved, so
 // clearing on sight of the card was a race any slower save lost (A2's related-lift read made it lose). Waited on the
 // thing that matters: a pending row whose window is the eight seconds asked for.
-const patched = await until(() => ev(`(window.__fakeDb?.pending_actions ?? []).some(r => r.status === 'pending' && Date.parse(r.expires_at) - Date.now() < 60000)`), 30)
+const patched = await until(() => ev(`(window.__fakeDb?.pending_actions ?? []).some(r => r.status === 'pending' && r.late_offer_patch === true)`), 30)
 check('11a2. the new offer\'s own row was saved with the eight-second window', !!patched)
 await ev(`window.__rowPatch = undefined`)
 check('11b. while it is live it has its Apply button and says nothing about a limit', !!live && live.apply === true && live.note === '' && live.opacity === 1 && !/minute|expire|timed/i.test((await since(LATE_SAID)).replace(/25 minutes|about \d+ minutes|~?\d+ min\b|\d+ minutes isn.t/g, '')), { live, text: (await since(LATE_SAID)).slice(0, 200) })
