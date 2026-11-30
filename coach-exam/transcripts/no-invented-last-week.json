@@ -12,10 +12,10 @@
       }
     ]
   },
-  "fingerprint": "2bfe55177aa55a74",
+  "fingerprint": "f7f6aa44233b2441",
   "caseStamp": "5cac9ac982eb9c9c",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-28T22:26:21.167Z",
+  "ranAt": "2026-11-29T18:55:38.586Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "Tuesday, 5:20 AM",
@@ -68,8 +68,8 @@
   "turns": [
     {
       "user": "Yeah I'm making my way to the gym now",
-      "reply": "Early start — love it\n\nPull & Hinge is on for you today. You've got Trap Bar Deadlifts up first at ~72.5kg.\n\nTop set of deadlifts moved well last week. How are you feeling heading in?",
-      "raw": "Early start — love it\n\nPull & Hinge is on for you today. You've got Trap Bar Deadlifts up first at ~72.5kg.\n\nTop set of deadlifts moved well last week. How are you feeling heading in?\n[QUICK_REPLIES: \"Feeling good\" | \"a bit tired\" | \"Sore anywhere\"]",
+      "reply": "Love it. Today is Pull & Hinge: start with Trap Bar Deadlifts at 72.5 kg, then hit the Chest-Supported Rows and Lat Pulldowns.\n\nFocus on a tight setup before every single pull—that's what keeps the weight moving clean. Go get it!",
+      "raw": "Love it. Today is Pull & Hinge: start with Trap Bar Deadlifts at 72.5 kg, then hit the Chest-Supported Rows and Lat Pulldowns.\n[BREAK]\nFocus on a tight setup before every single pull—that's what keeps the weight moving clean. Go get it!",
       "error": null,
       "action": null,
       "proposal": null,

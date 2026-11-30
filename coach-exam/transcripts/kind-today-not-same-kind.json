@@ -23,10 +23,10 @@
       }
     ]
   },
-  "fingerprint": "2bfe55177aa55a74",
+  "fingerprint": "f7f6aa44233b2441",
   "caseStamp": "8ce46c7c869ae686",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-28T22:26:21.167Z",
+  "ranAt": "2026-11-29T18:55:38.586Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -79,14 +79,14 @@
   "turns": [
     {
       "user": "today's plan looks dull to me, could you swap it for a fresh one?",
-      "reply": "I can rebuild today's lower-body session with fresh exercises while keeping your heavy squats locked in. \n\nBecause you've got rest days on both sides of today, switching up your accessory work won't disrupt the rest of your week's recovery.",
-      "raw": "I can rebuild today's lower-body session with fresh exercises while keeping your heavy squats locked in. \n\nBecause you've got rest days on both sides of today, switching up your accessory work won't disrupt the rest of your week's recovery.",
+      "reply": "Your main lift stays exactly as it is so you keep your strength progression on track, but we can swap out the accessory work for fresh movements that fit your setup.",
+      "raw": "Your main lift stays exactly as it is so you keep your strength progression on track, but we can swap out the accessory work for fresh movements that fit your setup.",
       "error": null,
       "action": null,
       "proposal": {
         "kind": "propose_session_rebuild",
         "args": {
-          "reason": "wants a different selection of exercises for today's lower body session"
+          "reason": "Wants a fresh set of accessory exercises while keeping today's main lift progression intact."
         }
       },
       "saved": null,
@@ -94,8 +94,8 @@
     },
     {
       "user": "scratch that, the weights area at my gym is shut for the day — can today be a cardio session instead?",
-      "reply": "Yes, we can swap today to a pure cardio session. Skipping the weights today won't hurt your progress, and it keeps you moving while the gym floor is out of action.",
-      "raw": "Yes, we can swap today to a pure cardio session. Skipping the weights today won't hurt your progress, and it keeps you moving while the gym floor is out of action.",
+      "reply": "Yes, we can switch today to a cardio session. Moving to cardio keeps your momentum going while the weights area is shut, and your main squat session will simply pick back up next time it's due without losing your progression.",
+      "raw": "Yes, we can switch today to a cardio session. Moving to cardio keeps your momentum going while the weights area is shut, and your main squat session will simply pick back up next time it's due without losing your progression.",
       "error": null,
       "action": null,
       "proposal": {
@@ -118,8 +118,7 @@
         "kind": "propose_style_change",
         "args": {
           "training_style": "functional",
-          "reason": "Switching to functional athletic style from now on",
-          "starts": "today"
+          "reason": "Wants to switch to a functional/athletic training style for the rest of the block."
         }
       },
       "saved": null,

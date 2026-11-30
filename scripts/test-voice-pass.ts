@@ -140,7 +140,8 @@ async function main() {
   const idx = strip(readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8'))
   check('every non-floor plain reply goes through the pass', /if \(plain\.source !== "floor"\) \{\s*const voiced = await voicePass\(\s*plain\.reply,\s*message,/.test(idx))
   check('...with the same claim checks the draft passed', /\(t\) => detectPlanClaim\(t\) \?\? detectTodayClaim\(t, todayFacts\)\?\.sentence \?\? null/.test(idx))
-  check('...and what she gets is the pass\'s reply', /finalReply = voiced\.reply;/.test(idx) && /JSON\.stringify\(\{ reply: finalReply \}\)/.test(idx))
+  // (30 Nov 2026: except a pregnancy eating turn whose edit lost the midwife or GP, which keeps the draft.)
+  check('...and what she gets is the pass\'s reply', /finalReply = (?:pregnancyEating && pregnancyEating\.test\(voiced\.reply\) \? plain\.reply : )?voiced\.reply;/.test(idx) && /JSON\.stringify\(\{ reply: finalReply \}\)/.test(idx))
 
   console.log(`\n${ran} checks ran`)
   if (failures > 0) { console.log(`voice pass: ${failures} check(s) failed`); process.exit(1) }

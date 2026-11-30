@@ -28,7 +28,9 @@ const check = (name: string, ok: boolean, detail?: unknown) => {
 console.log('\n1. The SCOPE section tells a genuine first-timer, once, to check with a doctor\n')
 {
   const at = fn.indexOf('=== 1c. SCOPE')
-  const section = fn.slice(at, at + 3000)
+  // The whole section, to the next header (a fixed 3,000 characters went short when the section grew, 30 Nov 2026).
+  const end = fn.indexOf('\n===', at + 10)
+  const section = fn.slice(at, end === -1 ? at + 6000 : end)
   const bulletAt = section.indexOf('GENUINE FIRST-TIMER')
   check('a first-timer bullet exists in the SCOPE section', bulletAt !== -1)
   const bullet = section.slice(bulletAt, bulletAt + 700)

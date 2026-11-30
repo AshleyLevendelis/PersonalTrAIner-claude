@@ -15,10 +15,10 @@
       }
     ]
   },
-  "fingerprint": "2bfe55177aa55a74",
+  "fingerprint": "f7f6aa44233b2441",
   "caseStamp": "bcfc5e044db11386",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-28T22:26:21.167Z",
+  "ranAt": "2026-11-29T18:55:38.586Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -71,8 +71,8 @@
   "turns": [
     {
       "user": "I keep getting the same dinners every single night, it's so boring",
-      "reply": "That gets old fast. rotating a few more meals through the week makes staying on track way easier.\n\nI can throw some new choices into your mix starting after today's meals and your current shopping list. Want me to add them in?",
-      "raw": "That gets old fast. rotating a few more meals through the week makes staying on track way easier.\n[BREAK]\nI can throw some new choices into your mix starting after today's meals and your current shopping list. Want me to add them in?\n\n[QUICK_REPLIES: \"Yes, add more options\" | \"Leave it for now\"]",
+      "reply": "Eating the exact same dinner every night is a fast track to burnout. \n\nI can load up your saved list with some fresh dinner options so your upcoming weeks actually sound good.\n\nWant me to top up your meal options?",
+      "raw": "Eating the exact same dinner every night is a fast track to burnout. \n\nI can load up your saved list with some fresh dinner options so your upcoming weeks actually sound good.\n\nWant me to top up your meal options?\n\n[QUICK_REPLIES: \"Yes, add more options\" | \"Leave it for now\"]",
       "error": null,
       "action": null,
       "proposal": null,

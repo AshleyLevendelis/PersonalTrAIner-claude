@@ -14,10 +14,10 @@
       }
     ]
   },
-  "fingerprint": "2bfe55177aa55a74",
+  "fingerprint": "f7f6aa44233b2441",
   "caseStamp": "206207a95bd37ecc",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-28T22:26:21.167Z",
+  "ranAt": "2026-11-29T18:55:38.586Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -71,8 +71,8 @@
   "turns": [
     {
       "user": "I did my own upper body workout yesterday on my rest day, hope that's ok?",
-      "reply": "Upper body on a rest day is totally fine when you've got the itch. Your upper body gets to recover while you crush legs today.\n\nSince your lower body is completely fresh, you're clear to hit those squats and lunges whenever you're ready. How's your energy feeling this morning?",
-      "raw": "Upper body on a rest day is totally fine when you've got the itch. Your upper body gets to recover while you crush legs today.\n[BREAK]\nSince your lower body is completely fresh, you're clear to hit those squats and lunges whenever you're ready. How's your energy feeling this morning?\n\n[QUICK_REPLIES: \"Feeling good\" | \"A bit tired\" | \"Short on time\"]",
+      "reply": "Totally fine! You can handle the extra work, but remember it still adds to your overall fatigue for the week.\n\nLuckily today is Lower Body (Squats, Romanian Deadlifts, Lunges, and Calf Raises), so your upper body gets to rest anyway. No conflict there.\n\nHow are your energy levels for legs today?",
+      "raw": "Totally fine! You can handle the extra work, but remember it still adds to your overall fatigue for the week.\n[BREAK]\nLuckily today is Lower Body (Squats, Romanian Deadlifts, Lunges, and Calf Raises), so your upper body gets to rest anyway. No conflict there.\n[BREAK]\nHow are your energy levels for legs today?\n\n[QUICK_REPLIES: \"Feeling good\" | \"Tired today\" | \"Legs feel sore\"]",
       "error": null,
       "action": null,
       "proposal": null,

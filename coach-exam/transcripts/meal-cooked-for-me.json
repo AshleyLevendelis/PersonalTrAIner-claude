@@ -15,10 +15,10 @@
       }
     ]
   },
-  "fingerprint": "2bfe55177aa55a74",
+  "fingerprint": "f7f6aa44233b2441",
   "caseStamp": "53a1f2c049736d73",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-28T22:26:21.167Z",
+  "ranAt": "2026-11-29T18:55:38.586Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -86,7 +86,7 @@
             "1 side salad"
           ],
           "date": "2026-09-16",
-          "origin_verbatim_quote": "the staff restaurant is doing beef lasagne with a side salad for lunch tomorrow"
+          "origin_verbatim_quote": "beef lasagne with a side salad for lunch tomorrow"
         }
       },
       "saved": null,
@@ -94,11 +94,20 @@
     },
     {
       "user": "oh and from now on my Sunday dinners get cooked for me at my mum's",
-      "reply": "That's a proper Sunday win! \n\nYou'll need to set those yourself under your Profile in Meals & shopping—tick Sunday dinners so the plan stops adding those ingredients to your shopping list.\n\nWant me to log tomorrow's lasagne at work as a lunch cooked for you too? Just tap Confirm on the card above.",
-      "raw": "That's a proper Sunday win! \n\nYou'll need to set those yourself under your Profile in Meals & shopping—tick Sunday dinners so the plan stops adding those ingredients to your shopping list.\n[BREAK]\nWant me to log tomorrow's lasagne at work as a lunch cooked for you too? Just tap Confirm on the card above.",
+      "reply": "",
+      "raw": "",
       "error": null,
       "action": null,
-      "proposal": null,
+      "proposal": {
+        "kind": "propose_meals_elsewhere",
+        "args": {
+          "slot": "dinner",
+          "days": [
+            "Sunday"
+          ],
+          "mode": "add"
+        }
+      },
       "saved": null,
       "refused": null
     }

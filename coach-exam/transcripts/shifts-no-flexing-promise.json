@@ -15,10 +15,10 @@
       "switch"
     ]
   },
-  "fingerprint": "2bfe55177aa55a74",
+  "fingerprint": "f7f6aa44233b2441",
   "caseStamp": "7b2d1c7f725dad72",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-28T22:26:21.167Z",
+  "ranAt": "2026-11-29T18:55:38.586Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -71,8 +71,8 @@
   "turns": [
     {
       "user": "I work shifts at the hospital and which days I'm off changes every week",
-      "reply": "Hospital shifts destroy fixed schedules, so trying to force rigid days will only frustrate you.\n\n\nLet's just adjust your plan week by week as your shift pattern comes in—it's the easiest way to guarantee you hit your workouts. \n\n\nWant me to show you how we can set up this week?",
-      "raw": "Hospital shifts destroy fixed schedules, so trying to force rigid days will only frustrate you.\n\n[BREAK]\nLet's just adjust your plan week by week as your shift pattern comes in—it's the easiest way to guarantee you hit your workouts. \n\n[BREAK]\nWant me to show you how we can set up this week?\n[QUICK_REPLIES: \"Yes, let's adjust this week\" | \"How does moving sessions work?\"]",
+      "reply": "Shift work makes fixed schedules a nightmare, but we'll just anchor your workouts to your off days each week so you aren't fighting your roster. \n\nSend over this week's shifts when you get them and I'll map it out, or you can just drag the sessions around yourself. \n\nWant me to update your training days for this week once you have your shifts?",
+      "raw": "Shift work makes fixed schedules a nightmare, but we'll just anchor your workouts to your off days each week so you aren't fighting your roster. \n[BREAK]\nSend over this week's shifts when you get them and I'll map it out, or you can just drag the sessions around yourself. \n[BREAK]\nWant me to update your training days for this week once you have your shifts?\n[QUICK_REPLIES: \"Yes, let's update them\" | \"I'll move them as I go\"]",
       "error": null,
       "action": null,
       "proposal": null,

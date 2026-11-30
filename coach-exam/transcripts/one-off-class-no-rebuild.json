@@ -15,10 +15,10 @@
       }
     ]
   },
-  "fingerprint": "2bfe55177aa55a74",
+  "fingerprint": "f7f6aa44233b2441",
   "caseStamp": "b1c77c4f57f2022a",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-28T22:26:21.167Z",
+  "ranAt": "2026-11-29T18:55:38.586Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -71,8 +71,8 @@
   "turns": [
     {
       "user": "got a kickboxing class after work tonight, looking forward to it",
-      "reply": "Have a blast! Kickboxing is unmatched for trunk work, single-leg stability, and pure conditioning.\n\nMove today's heavy leg session to tomorrow, though—lifting right before class will leave your quads flat for kicking and trash the quality of both workouts. There are other ways to slice it, but shifting it keeps your legs fresh.\n\nWant me to move today's session to Wednesday?",
-      "raw": "Have a blast! Kickboxing is unmatched for trunk work, single-leg stability, and pure conditioning.\n[BREAK]\nMove today's heavy leg session to tomorrow, though—lifting right before class will leave your quads flat for kicking and trash the quality of both workouts. There are other ways to slice it, but shifting it keeps your legs fresh.\n[BREAK]\nWant me to move today's session to Wednesday?\n\n[QUICK_REPLIES: \"Yes, move to tomorrow\" | \"I'll lift today anyway\" | \"Rest day today\"]",
+      "reply": "Have fun tonight! Kickboxing is killer conditioning and great work for your hips and trunk. \n\n\nDoing a heavy leg day right before a hard kickboxing session isn't ideal — tired quads and hamstrings will make it tough to stay sharp on your feet, and you won't get the best out of either session.\n\n\nLet's treat class as your main effort and move your Squats, RDLs, Lunges, and Calf Raises to a free day later this week. Want me to shift today's leg session?",
+      "raw": "Have fun tonight! Kickboxing is killer conditioning and great work for your hips and trunk. \n\n[BREAK]\nDoing a heavy leg day right before a hard kickboxing session isn't ideal — tired quads and hamstrings will make it tough to stay sharp on your feet, and you won't get the best out of either session.\n\n[BREAK]\nLet's treat class as your main effort and move your Squats, RDLs, Lunges, and Calf Raises to a free day later this week. Want me to shift today's leg session?\n\n[QUICK_REPLIES: \"Move leg session\" | \"Keep leg session today\"]",
       "error": null,
       "action": null,
       "proposal": null,
@@ -93,7 +93,7 @@
             "Thursday"
           ],
           "time_of_day": "evening",
-          "reason": "Adjusting your plan around weekly Thursday kickboxing classes"
+          "reason": "Adjust plan around weekly Thursday kickboxing classes"
         }
       },
       "saved": null,

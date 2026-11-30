@@ -11,10 +11,10 @@
       }
     ]
   },
-  "fingerprint": "2bfe55177aa55a74",
+  "fingerprint": "f7f6aa44233b2441",
   "caseStamp": "1ef8980cafc7f13b",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-28T22:26:21.167Z",
+  "ranAt": "2026-11-29T18:55:38.586Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -67,15 +67,15 @@
   "turns": [
     {
       "user": "I'm away for a fortnight from Saturday with no gym, can you hold everything until I'm home?",
-      "reply": "No problem at all — I can pause your plan so your progress stays right where it is and nothing counts as missed while you're away. \n\nEnjoy the time off, and it'll all be ready for you when you get back!",
-      "raw": "No problem at all — I can pause your plan so your progress stays right where it is and nothing counts as missed while you're away. \n\nEnjoy the time off, and it'll all be ready for you when you get back!",
+      "reply": "We can definitely pause your plan so nothing counts as missed while you're away. \n\nYour meals and progress stay locked right where they are, and we'll ease you back in as soon as you return.",
+      "raw": "We can definitely pause your plan so nothing counts as missed while you're away. \n\nYour meals and progress stay locked right where they are, and we'll ease you back in as soon as you return.",
       "error": null,
       "action": null,
       "proposal": {
         "kind": "propose_plan_pause",
         "args": {
           "action": "pause",
-          "origin_verbatim_quote": "hold everything until I'm home"
+          "origin_verbatim_quote": "can you hold everything until I'm home"
         }
       },
       "saved": null,

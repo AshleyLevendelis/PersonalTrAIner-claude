@@ -23,7 +23,7 @@ screen counterpart are in `docs/coach-screen-parity.md`.
 | `propose_meal_refit` | yes | a card (`propose_meal_refit`) | (no words rule: offered off the app's own drift verdict, not his words) |
 | `propose_meal_swap` | yes | a card (`propose_meal_swap`) | (no words rule: one meal on one day; the card names the day) |
 | `propose_meal_top_up` | yes | a card (`propose_meal_top_up`) | (no words rule: offered off the app's own short-pool verdict) |
-| `propose_meals_elsewhere` | yes | a card (`propose_meals_elsewhere`) | never off one occasion; never off a maybe |
+| `propose_meals_elsewhere` | yes | a card (`propose_meals_elsewhere`) | never off one occasion; never off a maybe; never unless somebody else cooks it |
 
 ## One exercise (6)
 

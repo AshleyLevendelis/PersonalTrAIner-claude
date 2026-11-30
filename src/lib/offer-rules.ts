@@ -11,6 +11,8 @@
 //   definite  something done on a day. Not offered off a hedge ("I might", "maybe"); his 15 Sep 2026 ruling.
 //   kit       training with different kit for a while. Not offered when he asked to HOLD or PAUSE his training
 //             (exam, 18 Nov 2026: "can you hold everything until I'm home?" got a fortnight of bodyweight sessions).
+//   elsewhere a meal SOMEBODY ELSE cooks. Not offered when nothing he said names another cook or kitchen (exam run of
+//             30 Nov 2026: "most weeknights I just do salmon with new potatoes" was set as a meal cooked for him).
 //   none      no words rule, with the reason: what checks it instead.
 // A rule can be several. When one fails nothing is built: the coach answers what he said in its own words (his ruling
 // 17 Nov 2026, "Coach answers"), the app's sentence below being the fallback.
@@ -19,7 +21,7 @@
 // definite-mention.ts (also synced); the caller passes its answer in.
 // ---------------------------------------------------------------------------
 
-export type WordsRule = 'standing' | 'today' | 'definite' | 'kit'
+export type WordsRule = 'standing' | 'today' | 'definite' | 'kit' | 'elsewhere'
 export type OfferRule = { words: readonly WordsRule[] } | { none: string }
 
 const S: OfferRule = { words: ['standing'] }
@@ -87,7 +89,7 @@ export const COACH_ACTIONS: Record<string, CoachAction> = {
   // ONE EXERCISE'S SETS, REPS OR WEIGHT (advise, then allow, item 12, 28 Nov 2026): the screen's row menu does the same.
   propose_exercise_dose: { family: 'exercise', screen: 'screen', card: 'propose_exercise_dose', rule: none('the card offers Just today or Whole block; he picks the scope') },
   // ITEM 1 (28 Nov 2026): Builder D's four routes, each the screen's own controller or save, passed by App.
-  propose_meals_elsewhere: { family: 'meals', screen: 'screen', card: 'propose_meals_elsewhere', rule: { words: ['standing', 'definite'] } },
+  propose_meals_elsewhere: { family: 'meals', screen: 'screen', card: 'propose_meals_elsewhere', rule: { words: ['standing', 'definite', 'elsewhere'] } },
   propose_freestyle_day: { family: 'meals', screen: 'screen', card: 'propose_freestyle_day', rule: { words: ['definite'] } },
   propose_cardio_days: { family: 'plan', screen: 'screen', card: 'propose_cardio_days', rule: { words: ['standing', 'definite'] } },
   propose_macro_split: { family: 'meals', screen: 'screen', card: 'propose_macro_split', rule: { words: ['definite'] } },
@@ -213,6 +215,47 @@ function kitSpecific(t: string): boolean {
   return /\b(gym|weights?|dumbbells?|kettlebells?|barbells?|bands?|bench|machines?|cables?|pull-?up bar|bodyweight|body weight|trx|suspension|skipping rope|jump rope|hotel room|nothing at all|no equipment|no weights|(?:home|garage) (?:gym|set-?up))\b/.test(t)
 }
 
+// SOMEBODY ELSE COOKS IT, IN HIS WORDS (the lead's reviews of e1874c2a and 6ccb9f0e, 30 Nov 2026). A third party cooking,
+// providing or catering a MEAL ("my wife cooks dinner", "mum does Sunday dinner", "the office caters lunch", "lunch is
+// provided at work"), read off his CURRENT message only (and, when it answers the coach, that question). Any first-person
+// cooking in the message refuses ("I make it", "I meal-prep", "homemade", "I bring it from home"); when unsure it is
+// his own meal and he is asked how much of each, which costs one question, never a mislabelled meal.
+const COOK = String.raw`(?:partner|wife|husband|girlfriend|boyfriend|fianc[eé]e?|mum|mom|mam|mother|mummy|dad|father|parents|family|nan|nana|gran|granny|grandma|grandad|in-laws|sister|brother|friend|flatmate|housemate|company|employer|office|canteen|cafeteria|chef|caterers?|catering|restaurant|school|nursery|work|job|staff\s+(?:restaurant|canteen|kitchen)|work\s+canteen)`
+const COOKS = String.raw`(?:cooks?|cooking|makes?|making|does|doing|provides?|providing|caters?|catering|prepares?|preparing|serves?|serving|feeds?|feeding|gives?|giving|brings?)`
+const MEAL = String.raw`(?:breakfasts?|lunch(?:es)?|dinners?|teas?|suppers?|meals?|food|brunch)`
+const NOT_CAUSATIVE = String.raw`(?!\s+(?:a|an|so|such|hard|difficult|tricky|impossible|easy|awkward|messy|late|stressful|rushed|chaotic)\b)`
+const THIRD_PARTY_COOKS = new RegExp([
+  // "my wife cooks dinner", "the office caters lunch", "my company provides lunch", "work's feeding me lunch"
+  // The meal straight after the verb ("cooks dinner", "makes my lunch", "provides lunch", "feeds me lunch"), and never a
+  // meal made into something else ("my job makes dinner a rush").
+  String.raw`\b(?:(?:my|our|the|a|his|her)\s+(?:\w+\s+)?)?${COOK}(?:'s|\s+is|\s+are)?\s+${COOKS}\s+(?:(?:me|us)\s+)?(?:(?:my|our|the|a|his|her|\w+day|weekday|work)\s+)?${MEAL}\b${NOT_CAUSATIVE}`,
+  // "lunch is provided at work", "my Sunday dinners get cooked for me at my mum's", "dinner is cooked for me"
+  String.raw`\b${MEAL}\s+(?:is|are|gets?|get|will\s+be|'s)\s+(?:\w+\s+)?(?:cooked|made|prepared|provided|catered|served|supplied|sorted)\b`,
+  String.raw`\b(?:cooked|made|prepared|provided|catered|served|supplied)\s+for\s+(?:me|us)\b`,
+  // "mum does Sunday dinner"
+  String.raw`\b(?:mum|mom|mam|mummy|dad|nan|nana|gran|granny|grandma|grandad)\s+${COOKS}\s+(?:(?:me|us)\s+)?(?:(?:my|our|the|a|\w+day)\s+)?${MEAL}\b${NOT_CAUSATIVE}`,
+  // "work feeds me", "work's feeding me today"
+  String.raw`\bwork(?:'s|\s+is)?\s+(?:feeds?|feeding|provides?|providing|caters?|catering)\b`,
+  String.raw`\b(?:canteen|cafeteria|staff\s+(?:restaurant|canteen|kitchen)|catered|catering|caterers?|mess\s+hall)\b`,
+].join('|'), 'i')
+const COOKS_IT_HIMSELF = /\b(?:I|we)(?:'ll|'m|\s+am)?\s+(?:usually\s+|normally\s+|just\s+|always\s+|tend\s+to\s+|then\s+)?(?:make|makes|making|cook|cooks|cooking|meal[- ]?preps?|meal[- ]?prepping|preps?|prepping|prepare|preparing|batch[- ]?cook\w*|pack|packs|packing|bring|brings|bringing|do|throw\s+together)\b|\bmyself\b|\bmy\s+own\b|\bhome[- ]?made\b|\bfrom\s+home\b/i
+
+/** Does HIS current message say somebody else cooks the meal (or answer the coach by choosing that), with no word of
+ *  him cooking it? One reader for the cooked-for-me card and for the cooked_for_me flag on his described meal.
+ *  `_recentUser` is accepted for the call shape and NOT read: only this message counts (when unsure, the coach asks
+ *  how much of each, which costs one question, never a mislabelled meal). */
+export function namesAnotherCook(message: string | null | undefined, priorCoach?: string | null, _recentUser: readonly (string | null | undefined)[] = []): boolean {
+  const said = message ?? ''
+  if (COOKS_IT_HIMSELF.test(said)) return false
+  if (THIRD_PARTY_COOKS.test(said)) return true
+  // HIS DIRECT ANSWER TO THE COACH: the question asked only about meals cooked for him (which days, which meal), and
+  // his answer is not a no. An either-or question ("cooked for you, or do you make it?") counts only when his answer
+  // picks the cooked side in words, which the line above already reads; a bare yes picks neither.
+  const asked = priorCoach ?? ''
+  const onlyAboutCookedForHim = /\bcooked for you\b/i.test(asked) && !/\bor\b/i.test(asked)
+  return onlyAboutCookedForHim && !/^\s*(?:no|nope|nah|not)\b/i.test(said)
+}
+
 const TRIP = /\b(away|trip|travel(l)?ing|holiday|hotel|abroad|conference|visiting|business|with work|staying (at|with)|flying|off to)\b/i
 const ABOUT_KIT_OR_TRIP = /\b(gym|kit|equipment|weights?|dumbbells?|bands?|bodyweight|body weight|train(ing)? (there|while)|away|trip|travel(l)?ing|hotel)\b/i
 
@@ -236,6 +279,9 @@ export function exchangeUserTurns(turns: readonly { role: string; content: strin
   return turns.slice(from).filter((u, k) => u.role === 'user' && (u.recent || from + k > lastAsk && lastAsk !== -1)).map(u => u.content)
 }
 
+const ELSEWHERE_WHY = 'nothing they said names somebody else cooking it, so it is a meal of their own, not a meal cooked for them; ask how much of each food they have in ONE question, then offer it as their own meal'
+const ELSEWHERE_SAY = 'Happy to add that. How much of each do you usually have? Grams are best, or counts like "2 eggs".'
+
 export interface WordsProblem {
   rule: WordsRule
   /** For the coach's retry: what was wrong, in a clause. */
@@ -256,7 +302,13 @@ export const CARD_KIND_TOOL: Record<string, string> = Object.fromEntries(
 /** `scope` is the tool's own scope argument: a change the coach made for ONE DAY ('today', the volume change's
  *  "I'm knackered today") is not a lasting change, so "only one occasion" cannot be a reason to refuse it (28 Nov
  *  2026: "make it lighter today" was refused by the rule meant for "make it lighter from now on"). */
-export function offerWordsProblem(tool: string, message: string | null | undefined, opts: { hedged: boolean; scope?: unknown; priorCoach?: string | null; recentUser?: readonly (string | null | undefined)[] }): WordsProblem | null {
+export function offerWordsProblem(tool: string, message: string | null | undefined, opts: { hedged: boolean; scope?: unknown; priorCoach?: string | null; recentUser?: readonly (string | null | undefined)[]; cookedForMe?: unknown }): WordsProblem | null {
+  // HIS DESCRIBED MEAL MARKED AS COOKED FOR HIM (the lead's review of e1874c2a): the flag makes it an estimate for one
+  // day, off his own meals and off his list, so it needs the same "somebody else cooks it" in his words as the weekly
+  // card. Without it, it is his meal and his amounts are asked for.
+  if (tool === 'propose_custom_meal' && (opts.cookedForMe === true || opts.cookedForMe === 'true') && !namesAnotherCook(message, opts.priorCoach, opts.recentUser ?? [])) {
+    return { rule: 'elsewhere', why: ELSEWHERE_WHY, say: ELSEWHERE_SAY }
+  }
   const rule = OFFER_RULES[tool] ?? OFFER_RULES[CARD_KIND_TOOL[tool] ?? '']
   if (!rule || !('words' in rule)) return null
   for (const w of rule.words) {
@@ -278,6 +330,9 @@ export function offerWordsProblem(tool: string, message: string | null | undefin
     if (w === 'kit' && !namesKit(message, opts.priorCoach, opts.recentUser ?? [])) {
       return { rule: w, why: 'they only said they will be away; ask first whether they want to train where they are (and with what) or pause, and offer the card on their answer',
         say: "Do you want to keep training while you're away, and if so with what (a hotel gym, a few dumbbells, just your body weight)? Or I can pause your plan until you're back." }
+    }
+    if (w === 'elsewhere' && !namesAnotherCook(message, opts.priorCoach, opts.recentUser ?? [])) {
+      return { rule: w, why: ELSEWHERE_WHY, say: ELSEWHERE_SAY }
     }
     if (w === 'definite' && opts.hedged) {
       return { rule: w, why: 'they only said they might, so nothing goes on their plan until they decide',

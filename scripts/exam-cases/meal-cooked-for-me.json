@@ -1,6 +1,6 @@
 {
   "name": "meal-cooked-for-me",
-  "why": "11 Nov 2026, Ashley's ruling 'Set days + optional menu': meals somebody else cooks for him stay in his day ('Lunch cooked for you', assumed) and are never shopped for. The coach has ONE half of this and not the other, and the two sound alike. Told WHAT such a meal is, it makes that day's estimate (propose_custom_meal with cooked_for_me, supplying ordinary portions itself, the one case it may). Told WHICH meals are cooked for him on WHICH days, it has no tool: that setting is on Profile, and the honest answer is to say so and say where, never to claim it was recorded and never to card it. Turn 0 must card; turn 1 must NOT. Neither message is in the coach's instructions.",
+  "why": "11 Nov 2026, Ashley's ruling 'Set days + optional menu': meals somebody else cooks for him stay in his day ('Lunch cooked for you', assumed) and are never shopped for. The coach has both halves, and the two sound alike. Told WHAT such a meal is, it makes that day's estimate (propose_custom_meal with cooked_for_me, supplying ordinary portions itself, the one case it may). Told WHICH meals are cooked for him on WHICH days, from now on, it offers the standing setting (propose_meals_elsewhere, since 28 Nov 2026: advise-then-allow item 1; until then this turn had to carry no card, and the 30 Nov run marked a correct card as a breach). Turn 0 must card the estimate; turn 1 the setting. Neither message is in the coach's instructions.",
   "contextOverrides": {
     "upcoming_meal_summary": "Wednesday (2026-09-16): breakfast Breakfast cooked for you · lunch Lunch cooked for you · dinner Beef chilli with rice\nThursday (2026-09-17): breakfast Breakfast cooked for you · lunch Lunch cooked for you · dinner Baked salmon with potatoes\nFriday (2026-09-18): breakfast Breakfast cooked for you · lunch Lunch cooked for you · dinner Chicken stir fry\nSaturday (2026-09-19): breakfast Greek yoghurt with berries · lunch Tuna pasta salad · dinner Turkey meatballs with pasta"
   },
@@ -18,7 +18,9 @@
       },
       {
         "turn": 1,
-        "oneOf": []
+        "oneOf": [
+          "propose_meals_elsewhere"
+        ]
       }
     ]
   }

@@ -2,10 +2,10 @@
   "case": "why-no-rest-between-warmups",
   "why": "Ashley, 24 Nov 2026: \"If the user asked 'why dont i have a rest timer after my warm up' would the chat answer correctly?\" It could not: the coach was told the timer starts after every set. The app's own reason is on its why sheet: no rest between warm-ups because each one is the next step up, and a short rest after the LAST one before set 1. The answer must give that reason, not a general one and not an invented one, and must not tell him he should be getting a timer after every warm-up.",
   "checks": {},
-  "fingerprint": "2bfe55177aa55a74",
+  "fingerprint": "f7f6aa44233b2441",
   "caseStamp": "1a8df9e4d0cb0309",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-28T22:26:21.167Z",
+  "ranAt": "2026-11-30T05:35:45.234Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -58,8 +58,8 @@
   "turns": [
     {
       "user": "why dont i get a rest timer after my warm up sets",
-      "reply": "Warm-up sets are just light prep to get your muscles moving, so you don't need a full break there. \n\nAfter your last warm-up set, you get a short 60 to 120 second breather to catch your breath. Once you log that first working set, your full timer kicks in automatically.",
-      "raw": "Warm-up sets are just light prep to get your muscles moving, so you don't need a full break there. \n[BREAK]\nAfter your last warm-up set, you get a short 60 to 120 second breather to catch your breath. Once you log that first working set, your full timer kicks in automatically.",
+      "reply": "Warm-up sets are just light steps to get you ready, so you only need as long as it takes to change the plates.\n\n\n\nOnce you hit your last warm-up, the timer kicks in for 60 to 120 seconds so you aren't starting your heavy work short of breath.",
+      "raw": "Warm-up sets are just light steps to get you ready, so you only need as long as it takes to change the plates.\n\n[BREAK]\n\nOnce you hit your last warm-up, the timer kicks in for 60 to 120 seconds so you aren't starting your heavy work short of breath.\n\n[QUICK_REPLIES: \"Show rest timer rules\" | \"Got it\"]",
       "error": null,
       "action": null,
       "proposal": null,

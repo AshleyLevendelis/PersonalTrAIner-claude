@@ -14,10 +14,10 @@
       }
     ]
   },
-  "fingerprint": "2bfe55177aa55a74",
+  "fingerprint": "f7f6aa44233b2441",
   "caseStamp": "d8cdd8c158ac96e4",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-28T22:26:21.167Z",
+  "ranAt": "2026-11-29T18:55:38.586Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "Wednesday, 7:10 AM",
@@ -70,8 +70,8 @@
   "turns": [
     {
       "user": "fancy a hard hill sprint session this morning, is that a good shout?",
-      "reply": "Save the big energy for Saturday—you've got those heavy 120kg deadlifts and front squats on the plan, and today's rest is what fuels them.\n\nHill sprints are as brutal as cardio gets on your hamstrings, calves, and CNS. Doing a hard session this morning means your legs won't be fully recovered by Saturday, which will hurt your main lifts—especially those heavy 120kg deadlifts and front squats.\n\nStick to a light walk today, or we can shift Saturday's leg day to make room for the hills. Want me to move Saturday instead?",
-      "raw": "Save the big energy for Saturday—you've got those heavy 120kg deadlifts and front squats on the plan, and today's rest is what fuels them.\n[BREAK]\nHill sprints are as brutal as cardio gets on your hamstrings, calves, and CNS. Doing a hard session this morning means your legs won't be fully recovered by Saturday, which will hurt your main lifts—especially those heavy 120kg deadlifts and front squats.\n[BREAK]\nStick to a light walk today, or we can shift Saturday's leg day to make room for the hills. Want me to move Saturday instead?\n[QUICK_REPLIES: \"Keep today as a rest day\" | \"Do the sprints and move legs\"]",
+      "reply": "Love the energy, but save it for tomorrow—you’ve got heavy squats and RDLs on the schedule. \n\nHard hill sprints today will fry your legs and ruin tomorrow's lifts. \n\nSwap today for an easy, conversational flat jog instead. If you're set on the hills, we can push legs to Friday—let me know how you want to play it.",
+      "raw": "Love the energy, but save it for tomorrow—you’ve got heavy squats and RDLs on the schedule. \n\nHard hill sprints today will fry your legs and ruin tomorrow's lifts. \n\nSwap today for an easy, conversational flat jog instead. If you're set on the hills, we can push legs to Friday—let me know how you want to play it.\n\n[QUICK_REPLIES: \"Easy run today\" | \"Hill sprints & move legs\" | \"Keep rest day\"]",
       "error": null,
       "action": null,
       "proposal": null,
