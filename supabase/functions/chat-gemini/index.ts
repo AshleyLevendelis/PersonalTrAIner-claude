@@ -22,7 +22,7 @@ import { resolvePlainReply, resolveToolReply, SAVE_NUDGE, ANNOUNCES_THE_SAVE, AD
 import { detectPlanClaim, planClaimFloorText } from "../_shared/plan-claim.ts";
 import { detectPlanPromise, PLAN_PROMISE_NUDGE, PLAN_PROMISE_FLOOR } from "../_shared/plan-promise.ts";
 import { detectTodayClaim, todayClaimFloor, todayClaimNudge, type TodayFacts } from "../_shared/today-claim.ts";
-import { detectDoseClaim, doseClaimFloor, doseClaimNudge, liftDosesBlock, readLiftDoses } from "../_shared/dose-claim.ts";
+import { liftDosesBlock, readLiftDoses } from "../_shared/dose-claim.ts";
 import type { GeminiLegResult, GeminiPart } from "../_shared/gemini-parts.ts";
 import { userNamedFood, isAdviceQuestion, isEvaluationQuestion, statedDurationsMinutes, eventTiming, statedDurationsSeconds, statedCount, statedEffort, statedDistancesKm, statedMinutes, circuitBlocksStated } from "../_shared/message-evidence.ts";
 
@@ -3693,15 +3693,6 @@ Keep this context in mind to ensure your greetings and questions naturally align
         );
       },
       floor: todayClaimFloor(todayFacts),
-    }, {
-      // A REASON THE LIFT'S OWN NUMBERS CONTRADICT (30 Nov 2026, dose-claim.ts): "this block uses higher reps and
-      // shorter rest" said of a 3 x 6-8 bench at 120 s. Refused, retried with the dose and the weight's real source.
-      test: (t: string) => {
-        const c = detectDoseClaim(t, liftDoses, typeof message === "string" ? message : null);
-        return c ? JSON.stringify(c) : null;
-      },
-      nudge: (why: string) => doseClaimNudge(JSON.parse(why)),
-      floor: doseClaimFloor(liftDoses, typeof message === "string" ? message : null),
     }];
 
     const PLAN_PROMISE_CHECK: ReplyCheck = {

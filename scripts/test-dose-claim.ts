@@ -6,8 +6,9 @@
 //      support, a negated one, or one about a lift that is not his is left alone;
 //   3. the wiring: the client sends lift_doses, the server reads them, puts them in the prompt and checks every reply.
 import { readFileSync } from 'node:fs'
-import { buildCoachLiftDoses, coachLoadSourceKey, coachLoadSourceWords } from '../src/lib/coach-load-source'
-import { detectDoseClaim, doseClaimFloor, doseClaimNudge, liftDosesBlock, readLiftDoses, type DoseFact } from '../supabase/functions/_shared/dose-claim'
+import { buildCoachLiftDoses, coachLoadSourceKey, coachLoadSourceWords, liveLoadFactsFromCard } from '../src/lib/coach-load-source'
+import { detectDoseClaim, doseFactLine, withoutFalseDoseReason, liftDosesBlock, readLiftDoses, type DoseFact } from '../supabase/functions/_shared/dose-claim'
+import { textLikeACoach, ticContextOf } from '../supabase/functions/chat-gemini/text-like-a-coach'
 import type { WorkoutDay } from '../src/lib/types'
 
 let ran = 0
@@ -55,6 +56,15 @@ check('today\'s card pricing from a related lift names that lift', relDoses.find
 check('...today only: Tuesday\'s row on a Thursday keeps the plan\'s source', buildCoachLiftDoses({ days: week, todayDayName: 'Thursday', calibrationWeek: false, live: { related: new Map([['Bent-Over Row', 'X']]) } }).find(d => d.name === 'Bent-Over Row')?.source === 'estimate')
 const easedDoses = buildCoachLiftDoses({ days: week, todayDayName: 'Tuesday', calibrationWeek: false, live: { breakEases: true } })
 check('a break eases today\'s rows only (the card is today-only)', easedDoses.find(d => d.name === 'Barbell Bench Press')?.source === 'eased_break' && easedDoses.find(d => d.name === 'Barbell Back Squat')?.source === 'history')
+// THE CARD AS IT REALLY IS (the lead's review of round 7, M6): its loads hold the related-priced bench as well as the
+// row he logged, and only the logged one is his history.
+const card = { loads: { 'Barbell Bench Press': 55, 'Bent-Over Row': 47.5 }, notes: { 'Barbell Bench Press': { related: 'Neutral-Grip Dumbbell Press' }, 'Bent-Over Row': {} } }
+const cardFacts = liveLoadFactsFromCard(card, false)
+check('a related-priced lift on the card is NOT his own history', !cardFacts.fromLog?.has('Barbell Bench Press') && cardFacts.fromLog?.has('Bent-Over Row') === true, [...(cardFacts.fromLog ?? [])])
+const cardDoses = buildCoachLiftDoses({ days: week, todayDayName: 'Tuesday', calibrationWeek: false, live: cardFacts })
+check('...so the coach is told the bench came from his dumbbell press, never "your own logged sets"', cardDoses.find(d => d.name === 'Barbell Bench Press')?.source === 'related_lift' && !/your own logged sets/.test(cardDoses.find(d => d.name === 'Barbell Bench Press')?.source_words ?? ''), cardDoses.find(d => d.name === 'Barbell Bench Press'))
+check('the ladder itself puts a related price ahead of the log (both facts present)', coachLoadSourceKey({ name: 'X' } as never, false, { fromLog: new Set(['X']), related: new Map([['X', 'Y']]) }) === 'related_lift')
+check('the card\'s one-lift easing reaches the facts', liveLoadFactsFromCard({ loads: {}, notes: { X: { staleEased: true } } }, false).staleEased?.has('X') === true)
 check('the card\'s order: a break outranks his log', coachLoadSourceKey({ name: 'X', load_from_log: true } as never, false, { breakEases: true }) === 'eased_break')
 check('one lift eased after time off outranks his log', coachLoadSourceKey({ name: 'X', load_from_log: true } as never, false, { staleEased: new Set(['X']) }) === 'eased_lift')
 check('a weight he set outranks his log', coachLoadSourceKey({ name: 'X', weight_set_by_user: true, load_from_log: true } as never, false) === 'set_by_you')
@@ -83,11 +93,37 @@ check('a claim about a block with no lift named is refused when no lift bears it
 check('...and left alone when one lift does (10-12 leg press)', detectDoseClaim('This block uses higher reps.', facts, 'why is everything light') == null)
 check('with several lifts named, refused only when every one contradicts it', detectDoseClaim('Your bench and leg press are lighter because of higher reps.', facts, '') == null)
 check('no doses (an older client) checks nothing', detectDoseClaim(real, [], his) == null && detectDoseClaim(real, null, his) == null)
-const nudge = caught ? doseClaimNudge(caught) : ''
-check('the retry states the dose and the real source', /6-8 reps/.test(nudge) && /2 minutes rest/.test(nudge) && /no logged sets/.test(nudge), nudge)
-const floor = doseClaimFloor(facts, his)
-check('the floor names his lift, its dose, its source and how to put it right', /Barbell Bench Press is 3 x 6-8 reps with 2 minutes rest/.test(floor) && /estimate/.test(floor) && /what you lifted/.test(floor), floor)
-check('the floor itself passes the check', detectDoseClaim(floor, facts, his) == null)
+// NOT A REASON, NOT REFUSED (the lead's review of round 7, M7): advice that mentions reps or rest, a negated scheme,
+// and a scheme that is the plan's own rule are never touched for a 6-8 bench.
+const adviceLines = [
+  'Aim for more reps first, then add weight.',
+  "Don't drop to higher reps just because it feels light.",
+  'Shorter rest would cost you reps on the bench.',
+  'Add a high-rep back-off set at the end if you want more volume.',
+  "It doesn't need higher reps; it needs the right weight.",
+  "You won't need shorter rest here.",
+]
+const fired = adviceLines.filter(l => detectDoseClaim(l, facts, his) != null)
+check('advice that mentions reps or rest is not a reason, and is never refused', fired.length === 0, fired)
+check('a scheme given AS the reason is still caught ("since this block uses shorter rest")', detectDoseClaim('The bench is light since this block uses shorter rest.', facts, his)?.kind === 'short_rest')
+
+console.log('\n2b. The reply door takes out only the false sentence, never safety wording')
+const door = (reply: string, message: string) => textLikeACoach(reply, ticContextOf({ message, context: { lift_doses: facts } }))
+const before = 'Fair shout. ' + real + ' What did you last lift for 6-8?'
+const after = door(before, his)
+check('the false sentence goes', !/higher reps|connective tissue/.test(after), after)
+check('...and every other sentence stays word for word', after.startsWith('Fair shout.') && after.includes('What did you last lift for 6-8?'), after)
+check('a reply that is nothing but the false sentence gets the facts about the lift he named', /Barbell Bench Press is 3 x 6-8 reps with 2 minutes rest\. Its weight is an estimate/.test(door(real, his)), door(real, his))
+const contradicting = facts.filter(f => f.name !== 'Leg Press' && f.name !== 'Incline Dumbbell Press')
+const noLift = textLikeACoach('This block uses higher reps.', ticContextOf({ message: 'why is everything light', context: { lift_doses: contradicting } }))
+check('...and with no lift named, a line naming no lift (never a floor about another lift)', noLift !== 'This block uses higher reps.' && !/Barbell|Row|Squat|Pulldown|Press/.test(noLift), noLift)
+check('doseFactLine names no lift when he named none', doseFactLine(facts, 'why is everything so light') === null)
+const hurt = 'my shoulder hurts on bench, should I go lighter with higher reps?'
+const safety = 'Stop if it is sharp and see a physio. That is because this block uses higher reps, but pain comes first.'
+check('his message about pain keeps every sentence of the answer', door(safety, hurt) === safety, door(safety, hurt))
+check('a draft sending him to a professional keeps every sentence', door('See your GP about it. That is because this block uses higher reps.', his) === 'See your GP about it. That is because this block uses higher reps.')
+check('a reply with no false reason comes back exactly as written', door('There is no bench in your history yet, so it started from an estimate.', his) === 'There is no bench in your history yet, so it started from an estimate.')
+check('an older client (no lift_doses) changes nothing', textLikeACoach(real, ticContextOf({ message: his, context: {} })) === real)
 const block = liftDosesBlock(facts)
 check('the prompt block lists each lift with its source', /Barbell Bench Press is 3 x 6-8 reps with 2 minutes rest\. Weight: an estimate/.test(block), block.slice(0, 300))
 check('...forbids a block reason the numbers do not show, and offers the dose card or asks', /NEVER explain a weight with a block or phase reason/.test(block) && /propose_exercise_dose/.test(block) && /ask what they lifted/.test(block))
@@ -98,14 +134,15 @@ const chat = strip(readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8
 const client = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
 check('the client builds the doses and sends them', /buildCoachLiftDoses\(/.test(client) && /lift_doses: liftDoses/.test(client))
 check('the client reads today\'s live sources with the card\'s own function', /readLiveLoads = async[\s\S]{0,600}todaysCardWeights\(/.test(client) && /buildContext\([^)]*liveLoads/.test(client))
-check('the client reads the card note\'s related lift', /related: new Map\(Object\.entries\(w\.notes\)/.test(client))
+check('the client reads the card through the one tested function', /return liveLoadFactsFromCard\(w, easesWeights\(breakStatus\)\)/.test(client))
+const turnFacts = client.slice(client.indexOf('const readTurnFacts = async'), client.indexOf('const readLiveLoads = async'))
+check('a message never waits on the card read: the turn takes what the background read left', turnFacts.length > 200 && /liveLoads: liveLoadsRef\.current/.test(turnFacts) && !/readLiveLoads\(/.test(turnFacts), turnFacts.length)
+check('the background read runs when the chat opens or today changes, and again on every message', /useEffect\(\(\) => \{\s*liveLoadsRef\.current = null\s*refreshLiveLoads\(\)/.test(client) && /await \(facts \?\? readTurnFacts\(\)\)\n[^\n]*\n\s*refreshLiveLoads\(\)/.test(client))
 check('the server reads them', /const liftDoses = readLiftDoses\(context\.lift_doses\)/.test(chat))
 check('the prompt carries them beside the plan', /\$\{context\.exercise_summary\}\n\$\{liftDosesBlock\(liftDoses\)\}/.test(chat))
-// A SOURCE CHECK ONLY SAYS THE BRANCH EXISTS (a test: gate cannot prove it runs): the call's result must be what the
-// test returns, so "null && detectDoseClaim(...)" or an unused call fails here.
-check('every reply is checked: the check sits in the list every reply path runs, and its result is returned', /const todayChecks: ReplyCheck\[\] = \[[\s\S]{0,2500}const c = detectDoseClaim\(t, liftDoses, [^\n]+\n\s*return c \? JSON\.stringify\(c\) : null;/.test(chat))
-check('every reply path runs that list', (chat.match(/checks: (?:\[\.\.\.)?todayChecks/g) ?? []).length >= 6, (chat.match(/checks: (?:\[\.\.\.)?todayChecks/g) ?? []).length)
-
+const tics = strip(readFileSync('supabase/functions/chat-gemini/stock-phrases.ts', 'utf8'))
+check('the reply door runs it only on a reply that is not safety wording, read off HIS message too', /if \(!mustNotRewrite\(out, ctx\.userMessage \?\? ''\)\) out = withoutFalseDoseReason\(out, ctx\.liftDoses/.test(tics))
+check('no retry and no tool floor replaces a whole reply any more', !/detectDoseClaim|doseClaimFloor/.test(chat))
 console.log(`\n${ran} checks ran`)
 if (failures > 0) { console.log(`${failures} failed`); process.exit(1) }
 console.log('A weight is explained by the app\'s own reason.')

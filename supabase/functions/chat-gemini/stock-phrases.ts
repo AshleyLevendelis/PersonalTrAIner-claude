@@ -26,6 +26,7 @@
 import { mustNotRewrite } from './voice-pass.ts'
 import { isHedged } from '../_shared/definite-mention.ts'
 import { noPriceTalk } from './price-words.ts'
+import { withoutFalseDoseReason, type DoseFact } from '../_shared/dose-claim.ts'
 import { noInventedControls } from './invented-controls.ts'
 
 /** The markers the app reads. Anything else in this shape is the model inventing one. */
@@ -311,6 +312,8 @@ export interface TicContext {
   recentCoach?: string[]
   /** What he just said (the how-to button reads it). */
   userMessage?: string | null
+  /** Each loaded lift's dose and weight source (dose-claim.ts), from the client's lift_doses. */
+  liftDoses?: DoseFact[]
 }
 
 export function withoutTics(text: string, ctx: TicContext = {}): string {
@@ -327,6 +330,10 @@ export function withoutTics(text: string, ctx: TicContext = {}): string {
     // even then keeps every sentence about a professional or about safety (price-words.ts).
     out = noPriceTalk(out, ctx.userMessage)
   }
+  // A WEIGHT EXPLAINED BY A REP OR REST SCHEME ITS OWN NUMBERS CONTRADICT (30 Nov 2026, "this block uses higher reps"
+  // of a 3 x 6-8 bench at 120 s): that sentence goes, nothing else. Never on safety wording, read off HIS message too
+  // ("my shoulder hurts on bench" keeps every sentence of its answer).
+  if (!mustNotRewrite(out, ctx.userMessage ?? '')) out = withoutFalseDoseReason(out, ctx.liftDoses, ctx.userMessage ?? null)
   const name = (ctx.name ?? '').trim()
   if (name) out = limitName(out, name, (ctx.recentCoach ?? []).slice(-3).some(t => saysName(t, name)))
   return noOfferOnAMaybe(offerButtons(fullGuideButton(out, ctx.userMessage)), ctx.userMessage)

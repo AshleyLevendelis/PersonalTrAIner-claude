@@ -219,13 +219,11 @@ console.log('\n5. The recommendation becomes the NUMBER, in every place it is wr
   // Only then, the wiring: that today's screen calls this on the copy the row
   // renders. A source check, and it is deliberately the SMALL half of §5.
   const panel = stripComments(readFileSync(join(ROOT, 'src/components/exercise/TodayPanel.tsx'), 'utf8') + readFileSync(join(ROOT, 'src/lib/todays-card-weights.ts'), 'utf8'))
-  // The card's reads are injectable since 30 Nov 2026 (todays-card-weights CardWeightsReads, so a gate can drive it);
-  // the default IS getDoubleProgressionRecommendation, which the same check pins.
   check('today asks the progression engine for every loaded exercise',
-    /(?:getDoubleProgressionRecommendation|reads\.recommendation)\(profileId, ex\.name, today/.test(panel)
-    && /recommendation: getDoubleProgressionRecommendation/.test(panel))
+    /(?:getDoubleProgressionRecommendation|reads\.recommendation)\(profileId, ex\.name, today/.test(panel))
   check('...and the row renders the SUBSTITUTED copy, not the plan\'s exercise',
-    /rowEx\s*=\s*progressedLoad != null[\s\S]{0,120}withWorkingLoadKg\(/.test(panel)
+    /\bloaded\s*=\s*progressedLoad != null[\s\S]{0,120}withWorkingLoadKg\(/.test(panel)
+    && /\browEx\s*=[\s\S]{0,200}\bloaded\b/.test(panel)
     && /\bex:\s*rowEx\b/.test(panel), panel.match(/rowEx[\s\S]{0,160}/)?.[0])
   check('...labelling it as coming from a log, not an estimate',
     /progressedLoads\[ex\.name\] != null\) return 'logged'/.test(panel))

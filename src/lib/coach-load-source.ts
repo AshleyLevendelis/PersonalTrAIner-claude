@@ -33,6 +33,23 @@ export interface LiveLoadFacts {
   related?: ReadonlyMap<string, string>
 }
 
+/**
+ * TODAY'S CARD, READ FOR THE COACH: the card's own weights (todaysCardWeights) become the live facts. Its `loads` hold
+ * every lift the log decides, a lift priced from a RELATED lift included; only those with no `related` note are his own
+ * history (the lead's review of round 7, M6: a never-logged bench reached the coach as "from your own logged sets").
+ */
+export function liveLoadFactsFromCard(
+  card: { loads: Record<string, number>; notes: Record<string, { staleEased?: boolean; related?: string }> },
+  breakEases: boolean,
+): LiveLoadFacts {
+  return {
+    breakEases,
+    fromLog: new Set(Object.keys(card.loads).filter(name => !card.notes[name]?.related)),
+    staleEased: new Set(Object.entries(card.notes).filter(([, n]) => n.staleEased).map(([name]) => name)),
+    related: new Map(Object.entries(card.notes).flatMap(([name, n]) => n.related ? [[name, n.related] as [string, string]] : [])),
+  }
+}
+
 /** Fields read off a row, so a pricing change elsewhere (a related lift) reaches the coach without a new import. */
 type Row = Pick<Exercise, 'name' | 'load_source' | 'load_from_log' | 'weight_set_by_user' | 'suggested_load_kg'> & {
   /** Builder A2's related-lift pricing: the logged lift this one was priced from. */
@@ -43,10 +60,12 @@ export function coachLoadSourceKey(ex: Row, calibrationWeek: boolean, live: Live
   if (live.breakEases) return 'eased_break'
   if (live.staleEased?.has(ex.name)) return 'eased_lift'
   if (ex.weight_set_by_user) return 'set_by_you'
-  if (live.fromLog?.has(ex.name) || ex.load_from_log) return 'history'
+  // A related-lift price outranks "his log": the card's loads carry both, and a lift he has never logged must never
+  // be called his own history (the lead's review of round 7, M6).
   if (live.related?.has(ex.name)) return 'related_lift'
+  if ((ex.load_source as string | undefined) === 'related_lift') return 'related_lift'
+  if (live.fromLog?.has(ex.name) || ex.load_from_log) return 'history'
   const stored = ex.load_source as string | undefined
-  if (stored === 'related_lift') return 'related_lift'
   if (stored === 'known_weight') return 'told'
   if (stored === 'assumed_body') return 'starting_light'
   return calibrationWeek ? 'testing_week' : 'estimate'
