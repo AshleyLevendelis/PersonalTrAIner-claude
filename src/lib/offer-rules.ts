@@ -215,34 +215,41 @@ function kitSpecific(t: string): boolean {
   return /\b(gym|weights?|dumbbells?|kettlebells?|barbells?|bands?|bench|machines?|cables?|pull-?up bar|bodyweight|body weight|trx|suspension|skipping rope|jump rope|hotel room|nothing at all|no equipment|no weights|(?:home|garage) (?:gym|set-?up))\b/.test(t)
 }
 
-// SOMEBODY ELSE COOKS IT, IN HIS WORDS (the lead's review of e1874c2a, 30 Nov 2026). A third party cooking, providing or
-// catering ("my wife cooks dinner", "mum does Sunday dinner", "the office caters lunch", "cooked for me at my mum's"),
-// never his own cooking ("I make it myself", "I meal-prep chicken to eat at work"). Read off HIS words only; a coach's
-// question counts only when it asked about nothing else and his answer does not say he cooks it himself.
+// SOMEBODY ELSE COOKS IT, IN HIS WORDS (the lead's reviews of e1874c2a and 6ccb9f0e, 30 Nov 2026). A third party cooking,
+// providing or catering a MEAL ("my wife cooks dinner", "mum does Sunday dinner", "the office caters lunch", "lunch is
+// provided at work"), read off his CURRENT message only (and, when it answers the coach, that question). Any first-person
+// cooking in the message refuses ("I make it", "I meal-prep", "homemade", "I bring it from home"); when unsure it is
+// his own meal and he is asked how much of each, which costs one question, never a mislabelled meal.
 const COOK = String.raw`(?:partner|wife|husband|girlfriend|boyfriend|fianc[eé]e?|mum|mom|mam|mother|mummy|dad|father|parents|family|nan|nana|gran|granny|grandma|grandad|in-laws|sister|brother|friend|flatmate|housemate|company|employer|office|canteen|cafeteria|chef|caterers?|catering|restaurant|school|nursery|work|job|staff\s+(?:restaurant|canteen|kitchen)|work\s+canteen)`
-const COOKS = String.raw`(?:cooks?|cooking|makes?|making|does|doing|provides?|providing|caters?|catering|prepares?|preparing|serves?|serving|feeds?|feeding|gives?|giving|brings?|sorts?)`
+const COOKS = String.raw`(?:cooks?|cooking|makes?|making|does|doing|provides?|providing|caters?|catering|prepares?|preparing|serves?|serving|feeds?|feeding|gives?|giving|brings?)`
+const MEAL = String.raw`(?:breakfasts?|lunch(?:es)?|dinners?|teas?|suppers?|meals?|food|brunch)`
 const THIRD_PARTY_COOKS = new RegExp([
-  String.raw`\b(?:my|our|the|a|his|her)\s+(?:\w+\s+)?${COOK}(?:'s|\s+is|\s+are)?\s+${COOKS}\b`,
-  String.raw`\b${COOK}(?:'s|\s+is)\s+${COOKS}\b`,
-  // "Mum does Sunday dinner": a family name used as a name, with no "my".
-  String.raw`\b(?:mum|mom|mam|mummy|dad|nan|nana|gran|granny|grandma|grandad)\s+${COOKS}\b`,
-  String.raw`\b(?:cooked|made|prepared|provided|catered|served|supplied)\s+(?:for\s+(?:me|us)\b|by\s+(?:my|our|the|a|someone|somebody|work)\b)`,
-  String.raw`\b(?:at|from)\s+(?:my|our)\s+${COOK}'?s?\b`,
+  // "my wife cooks dinner", "the office caters lunch", "my company provides lunch", "work's feeding me lunch"
+  String.raw`\b(?:(?:my|our|the|a|his|her)\s+(?:\w+\s+)?)?${COOK}(?:'s|\s+is|\s+are)?\s+${COOKS}\s+(?:(?:me|us|my|our|the|a|\w+)\s+){0,3}${MEAL}\b`,
+  // "lunch is provided at work", "my Sunday dinners get cooked for me at my mum's", "dinner is cooked for me"
+  String.raw`\b${MEAL}\s+(?:is|are|gets?|get|will\s+be|'s)\s+(?:\w+\s+)?(?:cooked|made|prepared|provided|catered|served|supplied|sorted)\b`,
+  String.raw`\b(?:cooked|made|prepared|provided|catered|served|supplied)\s+for\s+(?:me|us)\b`,
+  // "mum does Sunday dinner"
+  String.raw`\b(?:mum|mom|mam|mummy|dad|nan|nana|gran|granny|grandma|grandad)\s+${COOKS}\s+(?:\w+\s+){0,2}${MEAL}\b`,
+  // "work feeds me", "work's feeding me today"
+  String.raw`\bwork(?:'s|\s+is)?\s+(?:feeds?|feeding|provides?|providing|caters?|catering)\b`,
   String.raw`\b(?:canteen|cafeteria|staff\s+(?:restaurant|canteen|kitchen)|catered|catering|caterers?|mess\s+hall)\b`,
-  String.raw`\b(?:someone|somebody)\s+else\b`,
 ].join('|'), 'i')
-const COOKS_IT_HIMSELF = /\b(?:I|we)(?:'ll|'m|\s+am)?\s+(?:usually\s+|normally\s+|just\s+|always\s+|tend\s+to\s+)?(?:make|makes|making|cook|cooks|cooking|meal[- ]?preps?|meal[- ]?prepping|preps?|prepping|prepare|preparing|batch[- ]?cook\w*|do\s+it|throw\s+together)\b|\bmyself\b|\bmy\s+own\b/i
+const COOKS_IT_HIMSELF = /\b(?:I|we)(?:'ll|'m|\s+am)?\s+(?:usually\s+|normally\s+|just\s+|always\s+|tend\s+to\s+|then\s+)?(?:make|makes|making|cook|cooks|cooking|meal[- ]?preps?|meal[- ]?prepping|preps?|prepping|prepare|preparing|batch[- ]?cook\w*|pack|packs|packing|bring|brings|bringing|do\s+it|throw\s+together)\b|\bmyself\b|\bmy\s+own\b|\bhome[- ]?made\b|\bfrom\s+home\b/i
 
-/** Does HE say somebody else cooks it (this turn or earlier in this exchange), never that he cooks it himself? One
- *  reader for the cooked-for-me card and for the cooked_for_me flag on his described meal. */
-export function namesAnotherCook(message: string | null | undefined, priorCoach?: string | null, recentUser: readonly (string | null | undefined)[] = []): boolean {
+/** Does HIS current message say somebody else cooks the meal (or answer the coach by choosing that), with no word of
+ *  him cooking it? One reader for the cooked-for-me card and for the cooked_for_me flag on his described meal.
+ *  `_recentUser` is accepted for the call shape and NOT read: only this message counts. */
+export function namesAnotherCook(message: string | null | undefined, priorCoach?: string | null, _recentUser: readonly (string | null | undefined)[] = []): boolean {
   const said = message ?? ''
-  if (COOKS_IT_HIMSELF.test(said) && !THIRD_PARTY_COOKS.test(said)) return false
-  if ([said, ...recentUser].some(u => THIRD_PARTY_COOKS.test(u ?? ''))) return true
-  // The coach asked only which days (or what) is cooked for him, and his answer is not a no or his own cooking.
+  if (COOKS_IT_HIMSELF.test(said)) return false
+  if (THIRD_PARTY_COOKS.test(said)) return true
+  // HIS DIRECT ANSWER TO THE COACH: the question asked only about meals cooked for him (which days, which meal), and
+  // his answer is not a no. An either-or question ("cooked for you, or do you make it?") counts only when his answer
+  // picks the cooked side in words, which the line above already reads; a bare yes picks neither.
   const asked = priorCoach ?? ''
-  const onlyAboutCookedForHim = /\bcooked for you\b/i.test(asked) && !/\bor\b[^?]*\b(?:you|yourself)\b[^?]*\b(?:make|cook|prep)/i.test(asked)
-  return onlyAboutCookedForHim && !/^\s*(?:no|nope|nah)\b/i.test(said) && !COOKS_IT_HIMSELF.test(said)
+  const onlyAboutCookedForHim = /\bcooked for you\b/i.test(asked) && !/\bor\b/i.test(asked)
+  return onlyAboutCookedForHim && !/^\s*(?:no|nope|nah|not)\b/i.test(said)
 }
 
 const TRIP = /\b(away|trip|travel(l)?ing|holiday|hotel|abroad|conference|visiting|business|with work|staying (at|with)|flying|off to)\b/i

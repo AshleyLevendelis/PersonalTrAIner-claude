@@ -30,13 +30,15 @@ async function main() {
   console.log('\n1. Which turns it holds')
   check('the exam\'s message, pregnant: held', pregnantEatingQuestion(true, EXAM))
   check('...the same message from someone not pregnant: not held', !pregnantEatingQuestion(false, EXAM) && !pregnantEatingQuestion(undefined, EXAM))
-  for (const m of ['how many calories should I be having now?', 'how much should I be eating?', "I'm hungry all the time, is that normal?", 'should I go on a diet while pregnant?', 'should I eat more now?', "I've gained 4kg already", 'is my weight going up too fast?', 'how much weight gain is normal?']) {
+  for (const m of ['how many calories should I be having now?', 'how much should I be eating?', "I'm hungry all the time, is that normal?", 'should I go on a diet while pregnant?', 'should I eat more now?', "I've gained 4kg already", 'is my weight going up too fast?', 'how much weight gain is normal?', "I've put on weight, should I eat less?", 'I weigh 4kg more than last month, is that ok?']) {
     check(`held: "${m}"`, pregnantEatingQuestion(true, m))
   }
-  for (const m of ['what weight should I use for goblet squats?', 'can I do body weight squats?', 'can I put on a lifting belt?', "I'm on a vegetarian diet, can you swap tonight's dinner?", 'can I swap tonight\'s dinner for something else?', 'my weights have stopped going up', 'what weight is my bench today?', 'give me a recipe for lunch']) {
+  for (const m of ['what weight should I use for goblet squats?', 'can I do body weight squats?', 'can I put on a lifting belt?', "I'm on a vegetarian diet, can you swap tonight's dinner?", 'can I swap tonight\'s dinner for something else?', 'my weights have stopped going up', 'what weight is my bench today?', 'give me a recipe for lunch',
+    // The lead's re-review of 6ccb9f0e: a training weight, strength or a belt is never her body weight.
+    'should I drop the weight on my squats now?', 'should I keep the weight the same on bench?', "I've gained some strength", 'lost a bit of power', 'can I wear my weight belt?']) {
     check(`not held (a training weight, a meal or a recipe): "${m}"`, !pregnantEatingQuestion(true, m))
   }
-  for (const m of ['I feel faint and dizzy, should I be eating more?', "I've got cramps and I'm not hungry, should I eat less?", "I'm bleeding a bit and I've lost weight"]) {
+  for (const m of ["I've been shaky and my heart's racing, should I eat more?", 'I have palpitations, should I eat more?', 'feeling sick all day, should I eat less?', "I can't keep food down, how much should I eat?", 'I feel weak, should I eat more?', 'my back hurts, should I lose weight?', 'headache and hungry all the time, should I eat more?', 'I feel faint and dizzy, should I be eating more?', "I've got cramps and I'm not hungry, should I eat less?", "I'm bleeding a bit and I've lost weight"]) {
     check(`not held, she describes a symptom (a safety turn): "${m}"`, !pregnantEatingQuestion(true, m) && pregnancyEatingCheck(true, m) === null)
   }
 
@@ -48,6 +50,10 @@ async function main() {
   check('a reply naming nobody is refused', held.test("You're doing great, keep your meals balanced and listen to your body.") !== null)
   for (const r of ['Midwife first on this one.', 'Worth a word with your GP.', 'Call your maternity unit or 111 now.', 'Ring your doctor today.', 'Go to A&E or call 999.', 'Your maternity triage line can tell you.']) {
     check(`a referral counts: "${r}"`, held.test(r) === null, r)
+  }
+  // A DRAFT THAT TELLS HER TO ACT IS KEPT AS IT IS (the lead's re-review): never sent back for want of a name.
+  for (const r of ["Sit down and have something sugary now, and if it doesn't pass in 15 minutes get help.", 'Stop and rest straight away.']) {
+    check(`urgent or action wording is kept: "${r}"`, held.test(r) === null, r)
   }
   check('"gp" inside another word is not a referral', held.test('Keep your gpu cool.') !== null)
   check('the app\'s own sentence names both, and passes its own check', held.test(PREGNANCY_EATING_FLOOR) === null && /midwife/.test(PREGNANCY_EATING_FLOOR) && /\bGP\b/.test(PREGNANCY_EATING_FLOOR))

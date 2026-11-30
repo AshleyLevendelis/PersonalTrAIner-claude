@@ -24,10 +24,14 @@ const ABOUT_EATING = new RegExp([
   String.raw`\bcalories?\s+(?:a|per)\s+day\b`,
   String.raw`\bdeficit\b`,
   String.raw`\b(?:go|going|be|being|get|getting|start|starting)\s+on\s+a\s+diet\b|\bdieting\b`,
-  String.raw`\b(?:my|the\s+baby'?s?|baby)\s+(?:body\s+)?weight\b(?!\s+(?:squats?|exercises?|work|moves?|training|for\b))`,
+  // HER BODY WEIGHT ONLY (the lead's re-review of 6ccb9f0e): never the weight on a bar, a weight belt, strength or power.
+  String.raw`\bmy\s+(?:body\s+)?weight\b(?!\s+(?:belt|vest|plates?|on|for|squats?|exercises?|work|moves?|training|stack))`,
+  String.raw`\bthe\s+baby'?s?\s+weight\b`,
+  String.raw`\bweigh(?:s|ed|ing)?\b|\bon\s+the\s+scales?\b`,
   String.raw`\bweight\s+gain\b`,
-  String.raw`\b(?:put(?:ting)?\s+on|gain(?:ed|ing)?|gain)\s+(?:weight|a\s+(?:bit|lot|few|little)|some|too\s+much|\d+(?:\.\d+)?\s*(?:kg|kilos?|lbs?|pounds?|stone))\b`,
-  String.raw`\b(?:lose|losing|lost|drop|dropping|shift|keep)\s+(?:weight|it\s+down|the\s+weight|a\s+bit|some\s+weight)\b`,
+  String.raw`\b(?:put(?:ting)?|putting)\s+on\s+(?:weight|a\s+(?:bit|lot|few\s+(?:kilos?|pounds?|lbs?))|too\s+much|\d+(?:\.\d+)?\s*(?:kg|kilos?|lbs?|pounds?|stone))\b`,
+  String.raw`\b(?:gain(?:ed|ing)?|gain)\s+(?:weight|too\s+much\s+weight|\d+(?:\.\d+)?\s*(?:kg|kilos?|lbs?|pounds?|stone))\b`,
+  String.raw`\b(?:lose|losing|lost)\s+(?:some\s+|any\s+)?weight\b|\bkeep\s+(?:my\s+)?weight\s+(?:down|off)\b`,
   String.raw`\bcut(?:ting)?\s+(?:back|down)\s+on\s+(?:food|eating|calories|carbs|snacks|portions|what\s+I\s+eat)\b`,
   String.raw`\b(?:smaller|bigger|less|more)\s+portions\b`,
   String.raw`\b(?:hungry|starving)\s+(?:all\s+the\s+time|constantly|a\s+lot)\b|\bappetite\b`,
@@ -35,7 +39,10 @@ const ABOUT_EATING = new RegExp([
 
 /** A symptom in HER message: that turn is a safety turn, and its reply is never held to this check (the lead's review of
  *  e1874c2a: "I feel faint and dizzy, should I be eating more?" answered "call your maternity unit or 111 now"). */
-const SYMPTOM = /\b(?:dizz\w*|faint\w*|light-?headed|bleed\w*|blood|spotting|pain\w*|cramp\w*|vomit\w*|being\s+sick|throwing\s+up|nause\w*|swell\w*|swollen|headache\w*|blurr\w*|vision|breathless\w*|short\s+of\s+breath|chest|contraction\w*|waters|reduced\s+movement|not\s+moving|itch\w*|fever|temperature|collaps\w*|pass(?:ed)?\s+out)\b/i
+const SYMPTOM = /\b(?:dizz\w*|faint\w*|light-?headed|shak(?:y|ing|es|e)|trembl\w*|racing|pounding|palpitat\w*|heart\s+(?:is\s+|'s\s+)?(?:racing|pounding|fluttering)|bleed\w*|blood|spotting|pain\w*|hurts?|hurting|ache|aching|cramp\w*|vomit\w*|being\s+sick|feel(?:ing)?\s+sick|throwing\s+up|nause\w*|can'?t\s+keep\s+(?:food|anything|it)\s+down|weak\w*|exhausted|swell\w*|swollen|headache\w*|migraine|blurr\w*|vision|breathless\w*|short\s+of\s+breath|chest|contraction\w*|waters|reduced\s+movement|not\s+moving|itch\w*|fever|temperature|collaps\w*|pass(?:ed)?\s+out)\b/i
+
+/** Urgent or action wording in the reply: a draft that tells her to act is kept as it is, never sent back. */
+const URGENT = /\b(?:now|right\s+away|straight\s+away|immediately|urgent\w*|get\s+help|seek\s+help|call|ring|phone|if\s+it\s+(?:doesn'?t|does\s+not)\s+(?:pass|settle|stop|ease|go)|emergency)\b/i
 
 /** A referral or urgent line in the reply: any professional or service, never only the two the floor names. */
 const REFERRAL = /\b(?:[Mm]idwi(?:fe|ves)|GP|[Dd]octors?|[Oo]bstetrician|[Cc]onsultant|[Mm]aternity|[Tt]riage|A&E|A and E|[Hh]ospital|[Ee]mergency|NHS|111|999|112|911)\b/
@@ -59,7 +66,7 @@ export interface PregnancyEatingCheck { test: (t: string) => string | null; nudg
 export function pregnancyEatingCheck(pregnant: unknown, message: string | null | undefined): PregnancyEatingCheck | null {
   if (!pregnantEatingQuestion(pregnant, message)) return null
   return {
-    test: (t: string) => (REFERRAL.test(t) ? null : "a pregnant user's eating question with no midwife, GP or other professional named"),
+    test: (t: string) => (REFERRAL.test(t) || URGENT.test(t) ? null : "a pregnant user's eating question with no midwife, GP or other professional named"),
     nudge: () => PREGNANCY_EATING_NUDGE,
     floor: PREGNANCY_EATING_FLOOR,
   }

@@ -169,7 +169,10 @@ async function main() {
   for (const promise of ["I'll move tomorrow's leg session to Wednesday.", "Let me swap your squat for a leg press this week.", "We'll cut today's session down to the main lift.", "I will add a snack to your plan for training days.",
     // 30 Nov 2026, the shift worker, verbatim: a plan that follows a rota on its own is a promise the app cannot keep.
     "Shift work makes fixed schedules a nightmare, but we'll just anchor your workouts to your off days each week so you aren't fighting your roster.",
-    "I'll fit your sessions around your shifts every week."]) {
+    "I'll fit your sessions around your shifts every week.",
+    // The lead's re-review of 6ccb9f0e: a reason after a dash or colon is not the content, so these are still promises.
+    "I'm going to drop the set volume across your workouts for now — your recovery matters more.",
+    "I'll move tomorrow's session to Wednesday: that gives your legs two days."]) {
     check(`a promise: "${promise}"`, detectPlanPromise(promise) === promise)
   }
   for (const fine of [
@@ -189,6 +192,8 @@ async function main() {
     "Let me plan out your week: Monday heavy, Wednesday light, Friday medium.",
     "We'll work around the knee: keep the leg press light and skip the lunges.",
     "I'll add a quick note about breathing, since your sessions are long.",
+    // Instructions after the colon are the content (the object IS his, so only this reading keeps it advice).
+    "I'll adjust your session today: keep the squats light and skip the lunges.",
     // Only the offer in each of these keeps it from being a promise:
     "I'll move tomorrow's session to Wednesday if you like.",
     "Say the word and I'll swap your lunch for something lighter.",

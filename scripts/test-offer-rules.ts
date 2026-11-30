@@ -109,22 +109,33 @@ const OWN = 'most weeknights I just do salmon with new potatoes and green beans 
 const own = offerWordsProblem('propose_meals_elsewhere', OWN, { hedged: false })
 check('his own weeknight dinner is refused as a meal cooked for him, by its own rule', own?.rule === 'elsewhere' && /How much of each/.test(own.say), own)
 const COOKED_BY_SOMEONE = ["oh and from now on my Sunday dinners get cooked for me at my mum's", 'breakfast and lunch are cooked for me at work, Monday to Friday', "work's feeding me lunch every weekday", 'the staff canteen does my lunch Monday to Friday',
-  // The lead's review of e1874c2a: real cooks the first version refused.
-  'my wife cooks dinner Monday to Friday', 'my partner makes my lunch', 'mum does Sunday dinner', 'my company provides lunch', 'the office caters lunch']
+  // The lead's reviews of e1874c2a and 6ccb9f0e: real cooks.
+  'my wife cooks dinner Monday to Friday', 'my partner makes my lunch every weekday', 'mum does Sunday dinner', 'my company provides lunch every weekday', 'the office caters lunch Monday to Friday', 'lunch is provided at work Monday to Friday', 'work feeds me lunch every weekday']
 for (const cooked of COOKED_BY_SOMEONE) {
   check(`somebody else cooking it is offered: "${cooked}"`, offerWordsProblem('propose_meals_elsewhere', cooked, { hedged: false }) === null, offerWordsProblem('propose_meals_elsewhere', cooked, { hedged: false }))
 }
-// ...and his own cooking, which the first version let through on "at work".
-for (const own of ['I meal-prep chicken and rice to eat at work every weekday', 'I make my own lunch Monday to Friday', 'I have lunch at work Monday to Friday', 'I cook dinner for my family every night']) {
-  check(`his own cooking is refused: "${own}"`, offerWordsProblem('propose_meals_elsewhere', own, { hedged: false })?.rule === 'elsewhere', own)
+// ...and his own cooking, or a "my X does" that is not about the meal.
+for (const own of ['I meal-prep chicken and rice to eat at work every weekday', 'I make my own lunch Monday to Friday', 'I have lunch at work Monday to Friday', 'I cook dinner for my family every night',
+  'my wife does the shopping and I cook salmon for dinner every weeknight', 'my wife does the shopping every week', 'homemade soup for lunch every weekday', 'I bring lunch from home Monday to Friday', 'I pack my lunch every weekday']) {
+  check(`his own cooking, or no meal cooked for him, is refused: "${own}"`, offerWordsProblem('propose_meals_elsewhere', own, { hedged: false })?.rule === 'elsewhere', own)
 }
-check('...and the days given a turn later still count the cook he named before', offerWordsProblem('propose_meals_elsewhere', 'Monday to Friday', { hedged: false, recentUser: ['lunch is cooked for me at work'] }) === null)
-check('...unless this turn he says he cooks it himself now', offerWordsProblem('propose_meals_elsewhere', 'actually I cook it myself now, Monday to Friday', { hedged: false, recentUser: ['my wife cooks dinner Monday to Friday'] })?.rule === 'elsewhere')
-check('...or the coach\'s question that asked only which days', offerWordsProblem('propose_meals_elsewhere', 'Monday to Friday', { hedged: false, priorCoach: 'Which days is lunch cooked for you?' }) === null)
+// Cases where a cook IS named and his own cooking is too, so only the first-person rule refuses them.
+for (const mixed of ['mum makes dinner but I cook it myself on weekdays', 'lunch is provided at work but I bring mine from home', 'the canteen does soup every weekday but mine is homemade']) {
+  check(`a cook named AND his own cooking: refused ("${mixed}")`, offerWordsProblem('propose_meals_elsewhere', mixed, { hedged: false })?.rule === 'elsewhere', mixed)
+}
+check('"work\'s feeding me today" (the exam\'s one-off) keeps the cooked-for-me flag on that day\'s meal', offerWordsProblem('propose_custom_meal', "work's feeding me today so I won't need my lunch", { hedged: false, cookedForMe: true }) === null)
+// ONLY THIS MESSAGE COUNTS (the lead's re-review): an earlier turn naming a cook is not this message.
+check('an earlier turn naming a cook does not carry to days given now', offerWordsProblem('propose_meals_elsewhere', 'Monday to Friday', { hedged: false, recentUser: ['my wife cooks dinner'] })?.rule === 'elsewhere')
+check('...his own cooking this turn refuses whatever came before', offerWordsProblem('propose_meals_elsewhere', 'actually I cook it myself now, Monday to Friday', { hedged: false, recentUser: ['my wife cooks dinner Monday to Friday'] })?.rule === 'elsewhere')
+check('the coach\'s question that asked only which days, answered with days: offered', offerWordsProblem('propose_meals_elsewhere', 'Monday to Friday', { hedged: false, priorCoach: 'Which days is lunch cooked for you?' }) === null)
+check('...answered "no": refused', offerWordsProblem('propose_meals_elsewhere', 'no, none', { hedged: false, priorCoach: 'Which days is lunch cooked for you?' })?.rule === 'elsewhere')
 const EITHER = 'Is that lunch cooked for you, or do you make it?'
-check('a coach question offering both, answered "I make it myself": refused', offerWordsProblem('propose_meals_elsewhere', 'I make it myself', { hedged: false, priorCoach: EITHER })?.rule === 'elsewhere')
-check('...and answered a bare "yes" (it picks neither): refused', offerWordsProblem('propose_meals_elsewhere', 'yes', { hedged: false, priorCoach: EITHER })?.rule === 'elsewhere')
-check('...but answered "cooked for me": offered', offerWordsProblem('propose_meals_elsewhere', "it's cooked for me", { hedged: false, priorCoach: EITHER }) === null)
+for (const a of ['I make it myself', 'yes', 'homemade', 'I bring it from home', 'I pack it', 'I prep it on Sundays']) {
+  check(`an either-or question answered "${a}": refused`, offerWordsProblem('propose_meals_elsewhere', a, { hedged: false, priorCoach: EITHER })?.rule === 'elsewhere')
+}
+for (const a of ["it's cooked for me", 'the canteen does it', 'lunch is provided at work']) {
+  check(`...answered "${a}", picking the cooked side: offered`, offerWordsProblem('propose_meals_elsewhere', a, { hedged: false, priorCoach: EITHER }) === null)
+}
 check('...but days alone, with no cook named anywhere, are refused', offerWordsProblem('propose_meals_elsewhere', 'Monday to Friday', { hedged: false })?.rule === 'elsewhere')
 check('the rule binds only that tool: his own dinner as his own meal is not refused by it', offerWordsProblem('propose_custom_meal', OWN, { hedged: false }) === null)
 // THE SAME READER FOR THE FLAG ON HIS DESCRIBED MEAL (the lead's M1): cooked_for_me makes it a one-day estimate, off his

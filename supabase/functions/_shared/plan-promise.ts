@@ -33,6 +33,21 @@ const THEIR_THING = new RegExp(
   'i',
 )
 
+/**
+ * THE SENTENCE GOES ON TO GIVE WHAT THE VERB PROMISES (the lead's re-review of 6ccb9f0e): after a colon or dash come
+ * amounts, a list, day-by-day lines or instructions to do now, so it is advice, not a promise. A REASON after the dash
+ * ("— your recovery matters more", ": that gives your legs two days") is not content, and the promise stands.
+ */
+function deliversContent(after: string): boolean {
+  const m = /[:—–]\s*(\S[\s\S]*)$/.exec(after)
+  if (!m) return false
+  const rest = m[1]
+  const amounts = /\d+(?:\.\d+)?\s*(?:g|kg|kcal|cal|calories|ml|l|min(?:ute)?s?|secs?|seconds?|sets?|reps?|x\b|%|rounds?)/i.test(rest)
+  const days = (rest.match(/\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b/gi) ?? []).length >= 2
+  const instructions = /^(?:keep|skip|do|go|add|use|take|hold|try|aim|start|finish|stick|pair|swap|rest|eat|have|drink|walk|stretch|brace|breathe|warm|leave|stop|drop)\b/i.test(rest)
+  return amounts || days || instructions
+}
+
 /** THEIR_THING within three words of the verb. */
 const OBJECT_NEXT = new RegExp('^\\s*(?:[\\w\'-]+\\s+){0,3}?' + THEIR_THING.source.replace(/^\\b/, ''), 'i')
 
@@ -72,7 +87,7 @@ export function detectPlanPromise(text: string): string | null {
     // lead's review of e1874c2a: "Let me map out your protein for the day: 40g..." and "We'll work around the knee:
     // keep the leg press light" were refused). "your sessions" in a later clause is not what the verb acts on.
     const after = s.slice((will.index ?? 0) + will[0].length)
-    if (/[:—–]\s*\S/.test(after)) continue
+    if (deliversContent(after)) continue
     if (OBJECT_NEXT.test(after) || ONE_FOR_ANOTHER.test(s)) return s
   }
   return null
