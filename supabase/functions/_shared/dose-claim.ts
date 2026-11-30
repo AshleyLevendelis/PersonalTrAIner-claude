@@ -35,8 +35,15 @@ export interface DoseClaim {
 
 const HIGH_REPS = /\b(?:higher|high|more|lots of|plenty of)[- ](?:reps?|repetitions?)\b|\bhigh[- ]rep\b|\brep[- ]heavy\b|\bmuscular endurance\b|\b(?:lighter|light) (?:weights?|loads?) (?:and|for|with) (?:more|higher) reps\b/i
 const SHORT_REST = /\b(?:shorter|short|less|minimal|reduced|brief|quick)(?: rest| recovery)(?: periods?| times?)?\b|\brests? (?:is|are) (?:kept )?(?:short|shorter)\b/i
-/** "not higher reps", "isn't about short rest": the coach correcting the story, not telling it. */
-const NEGATED = /\b(?:not|isn't|aren't|wasn't|isnt|arent|no|never|rather than|instead of)\b[^.!?]{0,30}$/i
+/** "not higher reps", "don't drop to higher reps": the coach correcting the story or advising against it. */
+const NEGATED = /\b(?:not|isn't|aren't|wasn't|isnt|arent|no|never|rather than|instead of|don't|dont|doesn't|doesnt|won't|wont|didn't|didnt|avoid|without)\b[^.!?]{0,30}$/i
+/**
+ * THE SCHEME GIVEN AS THE REASON (the lead's review of round 7, M7): a sentence only counts when it explains something
+ * BY the rep or rest scheme: a cause word ("because", "that's why", "since") or the block described as doing it ("this
+ * block uses higher reps"). "Aim for more reps first", "add a high-rep back-off set" and "shorter rest would cost you
+ * reps" are advice, not a reason, and are never touched.
+ */
+const AS_REASON = /\b(?:because|since|that's why|thats why|that is why|which is why|due to|the reason|reason is)\b|\b(?:this|the|your|current) (?:block|phase|cycle|programme|program)(?:'s)? (?:uses|is|has|focuses|calls|keeps|runs|works|sticks|emphasi[sz]es|prioriti[sz]es)\b/i
 
 const EQUIPMENT = new Set(['barbell', 'dumbbell', 'dumbbells', 'machine', 'cable', 'smith', 'flat', 'seated', 'standing', 'kettlebell', 'ez', 'bar', 'lever'])
 const GENERIC_TAIL = new Set(['press', 'raise', 'row', 'curl', 'extension', 'fly', 'flye'])
@@ -78,6 +85,7 @@ export function detectDoseClaim(reply: string, doses: DoseFact[] | null | undefi
       const m = re.exec(sentence)
       if (!m) continue
       if (NEGATED.test(sentence.slice(0, m.index))) continue
+      if (!AS_REASON.test(sentence)) continue
       const named = liftsNamedIn(sentence, doses)
       const about = named.length ? named : inReply.length ? inReply : inMessage
       if (about.length > 0) {
@@ -94,21 +102,34 @@ export function detectDoseClaim(reply: string, doses: DoseFact[] | null | undefi
 const restWords = (s: number | null) => s == null ? 'no set rest' : s % 60 === 0 ? `${s / 60} minute${s === 60 ? '' : 's'}` : `${s} seconds`
 const doseWords = (d: DoseFact) => `${d.name} is ${d.sets ? `${d.sets} x ` : ''}${d.reps} reps with ${restWords(d.rest_s)} rest`
 
-/** The retry: the facts, and what the weight is really from. */
-export function doseClaimNudge(c: DoseClaim): string {
-  const facts = c.lifts.slice(0, 3).map(d => `${doseWords(d)}${d.source_words ? `; its weight is ${d.source_words}` : ''}`).join('. ')
-  return `Your reply said "${c.sentence}". That is not true of this plan: ${facts}. ${c.kind === 'high_reps' ? 'That is not higher reps.' : 'That is not short rest.'} Never explain a weight with a block reason its own reps and rest do not support. Rewrite the reply: give the weight's real source from WHERE THE WEIGHTS COME FROM, and if he says it is too light or too heavy, offer to set the weight he lifts (or ask what he lifted).`
-}
-
-/**
- * The last resort: the app's own words, built only from the facts. Known before any claim (a reply check's floor is
- * fixed for the turn), so it names the lift HE named, else the first lift of the week.
- */
-export function doseClaimFloor(doses: DoseFact[] | null | undefined, userMessage: string | null): string {
-  const d = (userMessage ? liftsNamedIn(userMessage, doses ?? []) : [])[0] ?? doses?.[0]
-  if (!d) return "If a weight feels too light or too heavy, tell me what you lifted and I'll set that weight."
+/** One line from the facts, about a lift HE named; null when he named none (never a floor about another lift). */
+export function doseFactLine(doses: DoseFact[] | null | undefined, userMessage: string | null): string | null {
+  const d = (userMessage ? liftsNamedIn(userMessage, doses ?? []) : [])[0]
+  if (!d) return null
   const source = d.source_words ? ` Its weight is ${d.source_words}.` : ''
   return `${doseWords(d)}.${source} If it feels too light or too heavy, tell me what you lifted and I'll set that weight.`
+}
+
+const NO_LIFT_LINE = "If a weight feels too light or too heavy, tell me what you lifted and I'll set that weight."
+
+/**
+ * THE REPLY DOOR (the lead's review of round 7): every sentence that gives a rep or rest scheme the lift's own numbers
+ * contradict as the reason for a weight is taken out, and nothing else is touched. The caller runs it only on a reply
+ * that is not safety or medical wording. A reply left with nothing in it gets the facts about the lift he named, or a
+ * line that names no lift.
+ */
+export function withoutFalseDoseReason(reply: string, doses: DoseFact[] | null | undefined, userMessage: string | null = null): string {
+  if (!reply || !doses || doses.length === 0) return reply
+  let out = reply
+  for (let i = 0; i < 6; i++) {
+    const c = detectDoseClaim(out, doses, userMessage)
+    if (!c) break
+    const at = out.indexOf(c.sentence)
+    if (at < 0) break
+    out = (out.slice(0, at) + out.slice(at + c.sentence.length)).replace(/[ \t]{2,}/g, ' ').replace(/^[ \t]+/gm, '').replace(/\n{3,}/g, '\n\n').trim()
+  }
+  if (out === reply) return reply
+  return out || doseFactLine(doses, userMessage) || NO_LIFT_LINE
 }
 
 /** Reads the client's lift_doses, keeping only well-formed rows: an older client sends none, and none checks nothing. */
