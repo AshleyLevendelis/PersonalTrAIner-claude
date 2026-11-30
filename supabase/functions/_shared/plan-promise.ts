@@ -30,7 +30,7 @@ const CHANGE_VERB =
  * what follows). "Let me map out your protein for the day: 40g at breakfast..." is advice when the content follows in
  * the same sentence; a change verb above is a promise whatever follows ("I'll drop your volume: 3 sets instead of 4").
  */
-const DESCRIBE_VERB = 'map out|plan out|lay out|break down|walk you through|run you through|run through|sketch out|spell out'
+const DESCRIBE_VERB = 'map out|plan out'
 
 /** The thing changed has to be his, and has to be something the app holds. */
 const THEIR_THING = new RegExp(

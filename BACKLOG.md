@@ -2,6 +2,14 @@
 
 Newest first. One line each.
 
+- [x] **THE LEAD'S RE-REVIEW OF f4b428aa: SCOPE NARROWED (30 Nov 2026, Builder E3).**
+  - The eat-less refusal runs only on her eating or body-weight turns. "Cut down on the jumping", "drop some weight off the bar" and "keep it down to an RPE 7" are never touched.
+  - A cut phrase is excused only when a negation (don't, do not, never, shouldn't, won't, no need to, not) sits within two words before it. So "Don't stress, just cut back a bit." is refused, and odd but sound wording ("A deficit isn't safe") may be refused too: on an eating turn that only costs the coach's voice.
+  - The last-resort sentence now ends with the urgent line ("If you feel unwell, faint or are bleeding, contact your midwife or maternity unit now, or call 111."), so a missed symptom never strips urgent advice.
+  - Symptoms gain exhausted, pains, sore head, stomach hurting and feeling awful.
+  - Of the describe verbs, only map out and plan out are promise triggers again; walking through or breaking down a session is not a promise.
+  - The cook reader is back to the current message only: a previous turn never carries, and the coach asks how much of each instead.
+  - Mutations: 9 tried, 9 caught.
 - [x] **THE LEAD'S RE-REVIEW OF 99bf168d: THE SHAPE CHANGED, NOT MORE WORDS (30 Nov 2026, Builder E3).**
   - PREGNANCY. The urgent-wording exemption is gone; symptom turns are skipped instead, and symptoms are now PHRASES ("I feel weak", "chest pain", "heart racing"), never a bare word, so "my lifts feel weak" and "chest day" are eating questions again.
   - A hard rule on every pregnant turn: a reply advising her to eat less, cut back, trim portions, run a deficit, or lose or keep off weight is refused, with or without a referral. A negation just before the phrase ("no deficit", "this isn't the time to cut back") is the opposite advice and passes.

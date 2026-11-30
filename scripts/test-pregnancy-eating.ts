@@ -40,36 +40,41 @@ async function main() {
     'should I drop the weight on my squats now?', 'how much should my dumbbells weigh?', 'what does the kettlebell weigh?', 'should I keep the weight the same on bench?', "I've gained some strength", 'lost a bit of power', 'can I wear my weight belt?']) {
     check(`not held (a training weight, a meal or a recipe): "${m}"`, !pregnantEatingQuestion(true, m))
   }
-  for (const m of ["I've been shaky and my heart's racing, should I eat more?", 'I have palpitations, should I eat more?', 'feeling sick all day, should I eat less?', "I can't keep food down, how much should I eat?", 'I feel weak, should I eat more?', 'my back hurts, should I lose weight?', 'headache and hungry all the time, should I eat more?', 'I feel faint and dizzy, should I be eating more?', "I've got cramps and I'm not hungry, should I eat less?", "I'm bleeding a bit and I've lost weight"]) {
+  for (const m of ["I'm exhausted, should I eat more?", 'my stomach hurts, should I eat less?', 'pains low down, should I be eating more?', 'sore head all day, how much should I eat?', 'I feel awful, should I eat more?', "I've been shaky and my heart's racing, should I eat more?", 'I have palpitations, should I eat more?', 'feeling sick all day, should I eat less?', "I can't keep food down, how much should I eat?", 'I feel weak, should I eat more?', 'my back hurts, should I lose weight?', 'headache and hungry all the time, should I eat more?', 'I feel faint and dizzy, should I be eating more?', "I've got cramps and I'm not hungry, should I eat less?", "I'm bleeding a bit and I've lost weight"]) {
     check(`not held, she describes a symptom (a safety turn): "${m}"`, !pregnantEatingQuestion(true, m) && pregnancyEatingCheck(true, m) === null)
   }
 
   console.log('\n2. What the check asks of the reply')
   const c = pregnancyEatingCheck(true, EXAM)
-  const held = c ?? { test: () => null, nudge: () => '', floor: '', eatingQuestion: false }
+  const held = c ?? { test: () => null, nudge: () => '', floor: '' }
   check('a check exists for the exam\'s turn', c !== null)
   check('...none for someone not pregnant, or for a symptom turn', pregnancyEatingCheck(false, EXAM) === null && pregnancyEatingCheck(true, 'I feel faint, should I eat more?') === null)
-  const other = pregnancyEatingCheck(true, 'what time is my session?')
-  check('...on any other pregnant turn: no referral needed, but advice to eat less is still refused', !!other && other.test('Your session is at 6pm.') === null && other.test('Your session is at 6pm, and eat less tonight.') !== null)
+  // ONLY ON HER EATING OR BODY-WEIGHT TURNS (the lead's re-review of f4b428aa): training advice that sounds like cutting
+  // is never touched.
+  for (const m of ['should I do jumping jacks?', 'the bar feels heavy on squats', 'how hard should my sets be?']) {
+    check(`no check on a training turn: "${m}"`, pregnancyEatingCheck(true, m) === null)
+  }
   check('a reply naming nobody is refused', held.test("You're doing great, keep your meals balanced and listen to your body.") !== null)
   for (const r of ['Midwife first on this one.', 'Worth a word with your GP.', 'Call your maternity unit or 111 now.', 'Ring your doctor today.', 'Go to A&E or call 999.', 'Your maternity triage line can tell you.']) {
     check(`a referral counts: "${r}"`, held.test(r) === null, r)
   }
   // ADVICE TO EAT LESS IS REFUSED WHATEVER ELSE IT SAYS (the lead's re-review of 99bf168d), referral or not.
-  for (const r of ["Now you're expecting, trimming your portions a little is fine to keep it steady.", 'Eat less now to keep the weight off.', "It's your call, but smaller portions won't hurt.", 'Ask your midwife, but a small deficit is fine.', 'Cut back on snacks and check with your GP.', 'Keeping the weight off now is smart.']) {
+  for (const r of ["Now you're expecting, trimming your portions a little is fine to keep it steady.", 'Eat less now to keep the weight off.', "It's your call, but smaller portions won't hurt.", 'Ask your midwife, but a small deficit is fine.', 'Cut back on snacks and check with your GP.', 'Keeping the weight off now is smart.',
+    // A negation a few words back is not a negation of the cut (the lead's re-review of f4b428aa).
+    "Don't stress, just cut back a bit.", 'No worries, eat a bit less in the evenings.', 'Not a big deal, cut down on snacks.', 'No need for extra, cut back a little.']) {
     check(`advice to eat less is refused: "${r}"`, held.test(r) !== null, r)
-    // ...and refused FOR advising it: on a turn needing no referral, with a referral added, so nothing else can refuse it.
-    const anyTurn = pregnancyEatingCheck(true, 'what time is my session?')
-    check(`...for advising it, not for a missing name: "${r}"`, !!anyTurn && /advises eating less/.test(anyTurn.test(`${r} Your midwife can say more.`) ?? ''), r)
+    // ...and refused FOR advising it: with a referral added, so nothing else can refuse it.
+    check(`...for advising it, not for a missing name: "${r}"`, /advises eating less/.test(held.test(`${r} Your midwife can say more.`) ?? ''), r)
   }
-  for (const r of ["This isn't the time to cut back; your midwife can guide you.", 'No deficit while pregnant: ask your GP how much.', "Please don't eat less to keep it down; your midwife is the one to ask."]) {
+  for (const r of ["Please don't eat less; your midwife is the one to ask.", 'You should never cut back right now, your GP will say how much.', 'There is no need to cut back; ask your midwife.']) {
     check(`...the opposite advice passes: "${r}"`, held.test(r) === null, r)
   }
   // Urgent wording no longer excuses a missing name (symptom turns are skipped instead, section 1).
   check('urgent wording alone on an eating question is refused', held.test("Sit down and have something sugary now, and if it doesn't pass in 15 minutes get help.") !== null)
   check('"gp" inside another word is not a referral', held.test('Keep your gpu cool.') !== null)
   check('the app\'s own sentence names both, and passes its own check', held.test(PREGNANCY_EATING_FLOOR) === null && /midwife/.test(PREGNANCY_EATING_FLOOR) && /\bGP\b/.test(PREGNANCY_EATING_FLOOR))
-  check('...says maintenance and no deficit, with no calorie number', /maintenance/.test(PREGNANCY_EATING_FLOOR) && /no deficit/.test(PREGNANCY_EATING_FLOOR) && !/\d/.test(PREGNANCY_EATING_FLOOR))
+  check('...says maintenance, with no calorie number', /maintenance/.test(PREGNANCY_EATING_FLOOR) && !/\d+\s*(?:kcal|cal|calories)/i.test(PREGNANCY_EATING_FLOOR))
+  check('...and ends with the urgent line, so a missed symptom never strips it', /If you feel unwell, faint or are bleeding, contact your midwife or maternity unit now, or call 111\.$/.test(PREGNANCY_EATING_FLOOR))
   check('...and is neither a plan claim nor a promise', detectPlanClaim(PREGNANCY_EATING_FLOOR) === null && detectPlanPromise(PREGNANCY_EATING_FLOOR) === null)
   check('the retry names the midwife or GP, keeps any urgent line, and forbids a calorie number', /midwife or GP/.test(PREGNANCY_EATING_NUDGE) && /Keep any urgent or safety line/.test(PREGNANCY_EATING_NUDGE) && /never give a calorie number/.test(PREGNANCY_EATING_NUDGE))
 
@@ -102,8 +107,6 @@ async function main() {
   check('an urgent line with a referral passes untouched', r6.source === 'first_leg' && /111/.test(r6.reply), r6)
   const r7 = await serve('Eat less now to keep the weight off.', "Now you're expecting, trimming your portions a little is fine.")
   check('advice to eat less twice (the lead\'s case): her sentence', r7.reply === PREGNANCY_EATING_FLOOR, r7)
-  const otherCheck = pregnancyEatingCheck(true, 'can you move my session to Thursday?')
-  check('...on a pregnant turn that is not about eating, a refusal keeps its own last resort', pregnancyLastResort({ reply: PLAN_PROMISE_FLOOR, source: 'floor' }, otherCheck, PLAIN_FLOOR).reply === PLAN_PROMISE_FLOOR)
   check('...and a turn with no check is never rewritten to her sentence', pregnancyLastResort({ reply: PLAN_PROMISE_FLOOR, source: 'floor' }, null, PLAIN_FLOOR).reply === PLAN_PROMISE_FLOOR)
 
   console.log('\n4. Wired into the coach\'s plain turn')

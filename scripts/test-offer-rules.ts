@@ -127,13 +127,9 @@ check('"work\'s feeding me today" (the exam\'s one-off) keeps the cooked-for-me 
 // ONLY THIS MESSAGE COUNTS (the lead's re-review): an earlier turn naming a cook is not this message.
 check('an earlier turn naming a cook does not carry to days given now', offerWordsProblem('propose_meals_elsewhere', 'Monday to Friday', { hedged: false, recentUser: ['my wife cooks dinner'] })?.rule === 'elsewhere')
 check('...his own cooking this turn refuses whatever came before', offerWordsProblem('propose_meals_elsewhere', 'actually I cook it myself now, Monday to Friday', { hedged: false, recentUser: ['my wife cooks dinner Monday to Friday'] })?.rule === 'elsewhere')
-// HIS PREVIOUS MESSAGE, ANSWERED WITH A FOLLOW-UP QUESTION (the lead's re-review of 99bf168d).
-const NIGHTS = 'Which nights does she cook?'
-check('"my wife cooks dinner" -> "Which nights does she cook?" -> "Monday to Friday": offered', offerWordsProblem('propose_meals_elsewhere', 'Monday to Friday', { hedged: false, priorCoach: NIGHTS, recentUser: ['my wife cooks dinner'] }) === null)
-check('...not when the previous message said he cooks too', offerWordsProblem('propose_meals_elsewhere', 'Monday to Friday', { hedged: false, priorCoach: NIGHTS, recentUser: ['my wife cooks dinner but I cook it myself on Fridays'] })?.rule === 'elsewhere')
-check('...not when this message says he cooks', offerWordsProblem('propose_meals_elsewhere', 'Mondays, and I cook the rest', { hedged: false, priorCoach: NIGHTS, recentUser: ['my wife cooks dinner'] })?.rule === 'elsewhere')
-check('...not an older turn than his last', offerWordsProblem('propose_meals_elsewhere', 'Monday to Friday', { hedged: false, priorCoach: NIGHTS, recentUser: ['my wife cooks dinner', 'thanks'] })?.rule === 'elsewhere')
-check('...not when the coach did not ask', offerWordsProblem('propose_meals_elsewhere', 'Monday to Friday', { hedged: false, priorCoach: 'Nice, that helps.', recentUser: ['my wife cooks dinner'] })?.rule === 'elsewhere')
+// ONLY THIS MESSAGE, AGAIN (the lead's re-review of f4b428aa): his previous message never carries, even answered.
+check('"wife cooks dinner on weekends" -> "Do you cook the rest of the week yourself?" -> "Monday to Friday": NOT offered', offerWordsProblem('propose_meals_elsewhere', 'Monday to Friday', { hedged: false, priorCoach: 'Do you cook the rest of the week yourself?', recentUser: ['my wife cooks dinner on weekends'] })?.rule === 'elsewhere')
+check('...nor "my wife cooks dinner" -> "Which nights does she cook?" -> "Monday to Friday" (the coach asks how much of each)', offerWordsProblem('propose_meals_elsewhere', 'Monday to Friday', { hedged: false, priorCoach: 'Which nights does she cook?', recentUser: ['my wife cooks dinner'] })?.rule === 'elsewhere')
 for (const own of ['my job makes dinner a rush, so I just do salmon every weeknight', 'my job makes dinner a rush every weeknight']) {
   check(`a meal made into something else is no cook: refused ("${own}")`, offerWordsProblem('propose_meals_elsewhere', own, { hedged: false })?.rule === 'elsewhere', own)
 }

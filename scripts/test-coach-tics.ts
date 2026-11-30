@@ -200,7 +200,9 @@ async function main() {
     // The lead's review of e1874c2a: a sentence that gives the content is advice, and the object must be the verb's.
     "Let me map out your protein for the day: 40g at breakfast, 40g at lunch and 50g at dinner.",
     "Let me plan out your week: Monday heavy, Wednesday light, Friday medium.",
-    "Let me walk you through your session: 3 sets of 8 on the squat, then lunges.",
+    // Describe verbs other than map out / plan out are not promise triggers (the lead's re-review of f4b428aa).
+    "Let me walk you through today's session.",
+    "Let me break down your week.",
     "We'll work around the knee: keep the leg press light and skip the lunges.",
     "I'll add a quick note about breathing, since your sessions are long.",
     // Only the offer in each of these keeps it from being a promise:

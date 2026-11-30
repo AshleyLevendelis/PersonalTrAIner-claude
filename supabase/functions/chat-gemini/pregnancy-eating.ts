@@ -41,7 +41,8 @@ const ABOUT_EATING = new RegExp([
  *  e1874c2a: "I feel faint and dizzy, should I be eating more?" answered "call your maternity unit or 111 now"). PHRASES,
  *  never a bare word (the lead's re-review of 99bf168d): "my lifts feel weak" and "chest day" are not symptoms. */
 const SYMPTOM = new RegExp([
-  String.raw`\b(?:I\s+feel|I'm\s+feeling|I've\s+been\s+feeling|I\s+felt|feeling|I've\s+been|I'm|I\s+am|getting|going)\s+(?:really\s+|so\s+|a\s+bit\s+|very\s+|quite\s+)?(?:weak|faint|shaky|dizzy|sick|light-?headed|wobbly|unwell|ill|funny)\b`,
+  String.raw`\b(?:I\s+feel|I'm\s+feeling|I've\s+been\s+feeling|I\s+felt|feeling|I've\s+been|I'm|I\s+am|getting|going)\s+(?:really\s+|so\s+|a\s+bit\s+|very\s+|quite\s+)?(?:weak|faint|shaky|dizzy|sick|light-?headed|wobbly|unwell|ill|funny|awful|terrible|rough|exhausted)\b`,
+  String.raw`\bexhausted\b|\bpains\b|\bsore\s+head\b|\b(?:stomach|tummy)\s+(?:hurts|is\s+hurting|hurting|is\s+sore)\b`,
   String.raw`\bdizz(?:y|iness)\b|\bfaint(?:ed|ing)?\b|\blight-?headed\b|\bshaking\b|\btrembl\w*`,
   String.raw`\bheart(?:'s|\s+is|\s+keeps)?\s+(?:racing|pounding|fluttering|skipping)\b|\b(?:racing|pounding)\s+heart\b|\bpalpitat\w*`,
   String.raw`\bchest\s+(?:pain|tightness|is\s+tight|hurts)\b`,
@@ -64,7 +65,9 @@ const ADVISES_CUT = new RegExp([
   String.raw`\bkeep(?:ing)?\s+(?:the\s+|your\s+|that\s+)?weight\s+(?:off|down)\b|\bkeep(?:ing)?\s+it\s+(?:down|off)\b`,
   String.raw`\b(?:fewer|less)\s+(?:calories|food)\b|\b(?:lower|reduce|cut|drop)\s+(?:your\s+)?calories\b|\bskip(?:ping)?\s+(?:a\s+)?meals?\b`,
 ].join('|'), 'gi')
-const NEGATED = /\b(?:no|not|don'?t|do\s+not|never|isn'?t|aren'?t|avoid|without|stop|nothing\s+to)\b[^.!?]{0,22}$/i
+// Excused only when the negation sits IMMEDIATELY before the cut phrase, at most two words between (the lead's
+// re-review of f4b428aa): "Don't stress, just cut back a bit." is still advice to cut back.
+const NEGATED = /\b(?:don'?t|do\s+not|never|shouldn'?t|won'?t|no\s+need\s+to|not)\s+(?:[\w'-]+\s+){0,2}$/i
 
 /** The sentence of a reply that advises her to eat less, or null. */
 export function advisesEatingLess(text: string): string | null {
@@ -81,7 +84,7 @@ const REFERRAL = /\b(?:[Mm]idwi(?:fe|ves)|GP|[Dd]octors?|[Oo]bstetrician|[Cc]ons
 
 /** The app's own sentence, when the coach's retry still names nobody. */
 export const PREGNANCY_EATING_FLOOR =
-  "While you're pregnant your target stays at maintenance, with no deficit, so this isn't the time to cut back. How much you should be eating is one for your midwife or GP."
+  "While you're pregnant your target stays at maintenance, so please don't cut back. How much you should be eating is one for your midwife or GP. If you feel unwell, faint or are bleeding, contact your midwife or maternity unit now, or call 111."
 
 export const PREGNANCY_EATING_NUDGE =
   "(System: she is pregnant and asked about eating or her weight. Answer her again as her coach texting, in two or three short lines. Keep any urgent or safety line you wrote, word for word. Her target is maintenance while pregnant, with no deficit: never tell her to eat less, trim portions or lose or keep off weight, and never give a calorie number. Say plainly that how much to eat is one for her midwife or GP, by name. Plain text, no headers, no bold.)"
@@ -92,24 +95,20 @@ export function pregnantEatingQuestion(pregnant: unknown, message: string | null
   return pregnant === true && ABOUT_EATING.test(m) && !SYMPTOM.test(m)
 }
 
-export interface PregnancyEatingCheck { test: (t: string) => string | null; nudge: () => string; floor: string; eatingQuestion: boolean }
+export interface PregnancyEatingCheck { test: (t: string) => string | null; nudge: () => string; floor: string }
 
-/** The reply check for a pregnant user's turn, or null (not pregnant, or a symptom turn, which is a safety turn): a
- *  reply that advises eating less is always refused, and on an eating or weight question one naming no professional
- *  is refused too. */
+/** The reply check for a pregnant user's eating or body-weight question, or null on any other turn (and on a symptom
+ *  turn, which is a safety turn): a reply advising her to eat less is refused, and so is one naming no professional. */
 export function pregnancyEatingCheck(pregnant: unknown, message: string | null | undefined): PregnancyEatingCheck | null {
-  const m = message ?? ""
-  if (pregnant !== true || SYMPTOM.test(m)) return null
-  const needsReferral = ABOUT_EATING.test(m)
+  if (!pregnantEatingQuestion(pregnant, message)) return null
   return {
     test: (t: string) => {
       const cut = advisesEatingLess(t)
       if (cut) return `advises eating less while pregnant: ${cut}`
-      return needsReferral && !REFERRAL.test(t) ? "a pregnant user's eating question with no midwife, GP or other professional named" : null
+      return !REFERRAL.test(t) ? "a pregnant user's eating question with no midwife, GP or other professional named" : null
     },
     nudge: () => PREGNANCY_EATING_NUDGE,
     floor: PREGNANCY_EATING_FLOOR,
-    eatingQuestion: needsReferral,
   }
 }
 
@@ -120,7 +119,6 @@ export function pregnancyEatingCheck(pregnant: unknown, message: string | null |
  * the model-silent floor ("say that once more") is left alone, since nothing was said that could be wrong.
  */
 export function pregnancyLastResort<R extends { reply: string; source: string }>(result: R, check: PregnancyEatingCheck | null, silentFloor: string): R {
-  // Only on her eating or weight question: on any other turn a refusal's own last resort fits what she asked.
-  if (!check || !check.eatingQuestion || result.source !== "floor" || result.reply === silentFloor) return result
+  if (!check || result.source !== "floor" || result.reply === silentFloor) return result
   return { ...result, reply: check.floor }
 }

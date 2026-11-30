@@ -241,16 +241,13 @@ const THIRD_PARTY_COOKS = new RegExp([
 const COOKS_IT_HIMSELF = /\b(?:I|we)(?:'ll|'m|\s+am)?\s+(?:usually\s+|normally\s+|just\s+|always\s+|tend\s+to\s+|then\s+)?(?:make|makes|making|cook|cooks|cooking|meal[- ]?preps?|meal[- ]?prepping|preps?|prepping|prepare|preparing|batch[- ]?cook\w*|pack|packs|packing|bring|brings|bringing|do|throw\s+together)\b|\bmyself\b|\bmy\s+own\b|\bhome[- ]?made\b|\bfrom\s+home\b/i
 
 /** Does HIS current message say somebody else cooks the meal (or answer the coach by choosing that), with no word of
- *  him cooking it? One reader for the cooked-for-me card and for the cooked_for_me flag on his described meal. Of his
- *  earlier turns only the last is read, and only when the coach's reply to it was a follow-up question. */
+ *  him cooking it? One reader for the cooked-for-me card and for the cooked_for_me flag on his described meal.
+ *  `_recentUser` is accepted for the call shape and NOT read: only this message counts (when unsure, the coach asks
+ *  how much of each, which costs one question, never a mislabelled meal). */
 export function namesAnotherCook(message: string | null | undefined, priorCoach?: string | null, _recentUser: readonly (string | null | undefined)[] = []): boolean {
   const said = message ?? ''
   if (COOKS_IT_HIMSELF.test(said)) return false
   if (THIRD_PARTY_COOKS.test(said)) return true
-  // HIS PREVIOUS MESSAGE, when the coach's reply to it was a follow-up question ("my wife cooks dinner" -> "Which
-  // nights does she cook?" -> "Monday to Friday"); his own cooking in either message still refuses.
-  const previous = _recentUser[_recentUser.length - 1] ?? ''
-  if (previous && /\?\s*(?:\[QUICK_REPLIES[^\]]*\]\s*)?$/.test((priorCoach ?? '').trim()) && THIRD_PARTY_COOKS.test(previous) && !COOKS_IT_HIMSELF.test(previous)) return true
   // HIS DIRECT ANSWER TO THE COACH: the question asked only about meals cooked for him (which days, which meal), and
   // his answer is not a no. An either-or question ("cooked for you, or do you make it?") counts only when his answer
   // picks the cooked side in words, which the line above already reads; a bare yes picks neither.
