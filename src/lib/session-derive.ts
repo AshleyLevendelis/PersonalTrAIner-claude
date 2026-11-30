@@ -12,7 +12,7 @@
 import { getExerciseEntry } from './exercise-db'
 import { anchorDifficultyBump } from './movement-difficulty'
 import { isMalformedZeroWeight, SESSION_ROW_DEFAULT_MINUTES } from './set-log-store'
-import { loadingMode, roundToPlate, getEquipmentFloorKg, isUnverifiedLoadSource, labelModeForEntry } from './load-prescription'
+import { loadingMode, roundToPlate, getEquipmentFloorKg, isUnverifiedLoadSource, labelModeForEntry, plateStepKg } from './load-prescription'
 import type { Exercise, ExerciseSetLog, WorkoutDay } from './types'
 import type { WarmupItem } from './warmup'
 
@@ -261,7 +261,7 @@ export function normalizeWarmup(warmup: WorkoutDay['warmup'] | null | undefined)
 // ---------------------------------------------------------------------------
 
 export type RampDisplay =
-  | { kind: 'kg'; sets: { setNumber: number; kg: number; reps: number }[] }
+  | { kind: 'kg'; sets: { setNumber: number; kg: number; reps: number; percent: number }[] }
   | { kind: 'bodyweight'; sets: { setNumber: number; reps: number }[] }
   | { kind: 'stale' }
 
@@ -327,9 +327,42 @@ export function formatRampSets(ex: Exercise): RampDisplay | null {
   const steps = ex.ramp_up.sets.map(s => ({
     kg: roundToPlate(Math.max((ex.suggested_load_kg! * s.load_percent) / 100, floor), mode),
     reps: s.reps,
+    percent: s.load_percent,
   }))
   const sets = climbingSteps(steps, ex.suggested_load_kg).map((s, i) => ({ setNumber: i + 1, ...s }))
   return sets.length > 0 ? { kind: 'kg', sets } : null
+}
+
+/**
+ * THE BUILD-UP FOLLOWS THE WEIGHT HE IS ACTUALLY ABOUT TO LIFT (30 Nov 2026, his bench: printed 52.5 kg, ladder
+ * 20 -> 47.5, and he took Set 1 at 60, then 80, 90, 95). The ladder was fixed to the printed number, so a heavier set 1
+ * was approached from a ramp that stopped 12.5 kg short. CSCS, mine: a specific warm-up climbs toward the first working
+ * weight in the same percentages (warmup.ts RAMP_SCHEMES), so when that weight changes, the rows not yet logged are
+ * worked out again from it. The SAME rows are kept (a row never appears or vanishes under his thumb): each is its own
+ * percentage of the new weight, rounded to a real step, never under the implement's floor, and always at least one step
+ * UNDER the working weight, because a warm-up row must never carry a working set's
+ * weight. Null when there is nothing to re-derive (no percentages, or the weight is unknown).
+ */
+export function rampToward<T extends { setNumber: number; kg?: number; reps: number; percent?: number }>(
+  sets: readonly T[] | undefined,
+  workingKg: number | null | undefined,
+  exerciseName: string,
+): T[] | null {
+  if (!sets || sets.length === 0 || !(workingKg != null && workingKg > 0)) return null
+  if (sets.some(s => s.percent == null || s.kg == null)) return null
+  const entry = getExerciseEntry(exerciseName)
+  if (!entry) return null
+  const mode = loadingMode(entry)
+  const floor = getEquipmentFloorKg(entry)
+  const step = plateStepKg(mode)
+  const ceiling = Math.round((workingKg - step) * 100) / 100
+  // A working weight at or under the implement's own floor (the empty bar) leaves no room for a step: nothing to do.
+  if (ceiling < floor) return null
+  return sets.map(s => {
+    let kg = roundToPlate(Math.max((workingKg * (s.percent as number)) / 100, floor), mode)
+    if (kg > ceiling) kg = ceiling
+    return { ...s, kg: Math.max(0, kg) }
+  })
 }
 
 /**

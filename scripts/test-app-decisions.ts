@@ -106,6 +106,9 @@ const probes: [string, string][] = [
   ['why are my warm up kettlebell swings so heavy', 'export function prepLoadKg'],
   // 30 Nov 2026: "too light" of a lift he has never logged reaches WHERE THE WEIGHT CAME FROM, not a block reason.
   ['my deadlift weight feels too light, where does it come from', 'coachLoadSourceKey'],
+  ['i have never done barbell bench, only dumbbell press, how did it get my bench weight', 'priceFromRelatedLift'],
+  ['why did my next set jump so much heavier after I did 12 reps', 'followUpKg'],
+  ['why cant I tick my warm-up at my working weight', 'rampToward'],
 ]
 for (const [q, token] of probes) {
   const got = pickAppDecisions(q).map(d => d.anchor.token)

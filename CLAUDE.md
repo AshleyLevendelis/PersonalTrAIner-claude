@@ -216,6 +216,14 @@ facts: re-measure before acting on one, correct it here when it is wrong.
   counts before 26 Nov are not comparable** (the scorer learnt the beginner conditioning dose, counts working sets,
   and exempts a lift at its implement's floor). `test:quality` now prints which rules moved since the committed
   report and fails on a large rise. `test:plan-faults-nov26`, `docs/plans/plan-faults-nov26.md`
+- **His push day of 30 Nov 2026** (CSCS, mine; BACKLOG): a never-logged free-weight compound is priced on today's card
+  from the same lift on the other free-weight implement he HAS logged (dumbbell pair ×1.1 to a bar, bar ×0.8 to a pair,
+  top of range at RPE 8, only ever raising an estimate, "from a related lift"); a set 3+ reps over the range moves the
+  next set by the outgrown rule, not one step; unlogged warm-ups re-derive toward set 1 as it stands and a warm-up is
+  never logged at the working weight; a compound that REPLACES later work in place (swap, ban, rebuild, balance swap)
+  goes in with the compounds, one rule (`withCompoundPlaced`); sets past the plan read "4 sets done · 1 extra".
+  `test:related-lift-price`, `test:set-nudge` §7, `test:ramp-toward`, `verify:warmup-rows` §6, `test:compound-order`
+  §3-4, `test:exercise-week`
 - **A beginner's session holds at most 18 working sets — his ruling 21 Nov 2026, "yes cap beginners at 18 sets"** (over
   filling the time with lifting): the spare minutes go to optional mobility. It narrows his session-length rulings for
   beginners only. `test:older-beginner` §14

@@ -58,7 +58,7 @@ export interface RampBlock {
    * working-set chip they're building toward. undefined when unknown (e.g. a
    * bodyweight compound has no load provenance to inherit).
    */
-  loadSource?: PrescribedLoadSource
+  loadSource?: PrescribedLoadSource | 'related_lift'
 }
 
 export interface WarmupBlock {
@@ -632,7 +632,7 @@ function buildRampSetsFor(
   entry: ExerciseEntry,
   scheme: { load_percent: number; reps: number }[],
   abbreviated: boolean,
-  loadSource: PrescribedLoadSource | undefined,
+  loadSource: PrescribedLoadSource | 'related_lift' | undefined,
 ): RampBlock {
   const sets: RampSet[] = scheme.map((s, i) => ({
     set_number: i + 1,
@@ -661,7 +661,7 @@ export interface WarmupContext {
    * round, Fix 2): a day with two main lifts used to ramp only whichever
    * came first, sending the second in cold.
    */
-  compounds: { entry: ExerciseEntry; suggestedLoadKg: number | null; loadSource?: PrescribedLoadSource }[]
+  compounds: { entry: ExerciseEntry; suggestedLoadKg: number | null; loadSource?: PrescribedLoadSource | 'related_lift' }[]
   equipment: EquipmentAccess
   /**
    * What the person has said about their kit, resolved (kit-list.ts), or

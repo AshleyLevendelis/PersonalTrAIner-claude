@@ -65,5 +65,20 @@ check('6a. the blank box takes the nudged weight', /const nudge = blank\.source 
 check('6b. the line is rendered', /setNudgeLine\(nudge\)/.test(grid) && /data-testid="set-nudge"/.test(grid))
 check('6c. gated like the effort question, and off after a break', /enabled: askEffort && !ignoreLastTime/.test(grid))
 
+// 7. A SET THAT BURIES THE RANGE IS FOLLOWED, NOT STEPPED (30 Nov 2026, his push day): the outgrown rule (the set's
+// estimated max carried to the top of the range, whole steps, at most 10% over the weight just lifted).
+const bench = (setNumber: number, logs: ReturnType<typeof set>[]) => ask({ setNumber, loggedWorkingSets: logs, prescribedReps: '6-8' })
+const oneStepOnly = 55 // 52.5 + one 2.5 kg step: what the nudge gave before
+const f11 = bench(2, [set(1, 52.5, 13)])
+check('7a. 52.5 x 13 at 6-8: up past one step (57.5), from the estimate', f11?.kg === 57.5 && f11.kg > oneStepOnly, f11)
+const f20 = bench(2, [set(1, 52.5, 20)])
+check('7b. 52.5 x 20: never more than 10% over the set just lifted', f20 != null && f20.kg > oneStepOnly && f20.kg <= 52.5 * 1.1, f20)
+const f3 = bench(3, [set(1, 52.5, 11), set(2, 57.5, 12)])
+check('7c. set 3 follows set 2 up again (57.5 x 12)', f3?.fromSet === 2 && (f3?.kg ?? 0) > 57.5 && (f3?.kg ?? 0) <= 57.5 * 1.1, f3)
+const fIn = bench(3, [set(1, 52.5, 11), set(2, 57.5, 8)])
+check('7d. a set that lands in the range stays there', fIn === null, fIn)
+const dbCap = ask({ entry: DB, profile: { ...capped, dumbbell_max_kg: 22.5, max_dumbbell_kg: 22.5 } as UserProfile, prescribedReps: '6-8', loggedWorkingSets: [set(1, 20, 14)] })
+check('7e. the follow-up never passes a stated kit limit', dbCap == null || dbCap.kg <= 22.5, dbCap)
+
 console.log(`\n${ran} checks ran, ${failures} failed`)
 if (failures > 0) process.exit(1)
