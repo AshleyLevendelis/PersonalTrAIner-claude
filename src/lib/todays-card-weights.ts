@@ -14,7 +14,7 @@ import { lateInPregnancy, PREGNANCY_HOLD_NOTE } from './health-conditions'
 import { prescribedRepsHigh } from './set-plausibility'
 import { getExerciseEntry, type ExerciseEntry } from './exercise-db'
 import { getLastSessionSets } from './set-log-store'
-import { relatedLiftsFor, priceFromRelatedLift, type RelatedPrice } from './related-lift-price'
+import type { RelatedPrice } from './related-lift-price'
 import { statedCeilingKg } from './load-prescription'
 import { relatedLiftNote } from './coach-voice'
 import type { Exercise, MesocycleWeek, UserProfile, WorkoutDay } from './types'
@@ -178,6 +178,8 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
 async function relatedLiftPriceFor(profileId: string, ex: Exercise, today: string, profile: UserProfile | null | undefined): Promise<RelatedPrice | null> {
   const entry = getExerciseEntry(ex.name)
   if (!entry || ex.suggested_load_kg == null) return null
+  // LOADED ON DEMAND (30 Nov 2026): only a never-logged lift asks, so the pricing stays off the first paint.
+  const { relatedLiftsFor, priceFromRelatedLift } = await import('./related-lift-price')
   const related: ExerciseEntry[] = relatedLiftsFor(entry)
   if (related.length === 0) return null
   try {
