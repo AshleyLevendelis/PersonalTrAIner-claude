@@ -185,7 +185,7 @@ console.log('\n5. The wiring — both guards, because they ship separately')
     /refused && refusedFloor \? refusedFloor : opts\.floor/.test(toolReply))
 
   check('the edge function hands the plain path the detector', /refuse: detectPlanClaim/.test(edge))
-  check('...and the offer floor to fall back to', /refusedFloor: claimFloor/.test(edge))
+  check('...and the offer floor to fall back to', /refusedFloor: (?:pregnancyEating \? pregnancyEating\.floor : )?claimFloor/.test(edge))
 
   // THE CLIENT COPY IS NOT BELT-AND-BRACES ALONE — it is the only guard running
   // between the frontend merge and the hand-run function deploy.
