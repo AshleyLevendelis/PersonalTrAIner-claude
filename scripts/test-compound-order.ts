@@ -95,12 +95,24 @@ const rehabFirst = [r3('Leg Swings', 'tier_0_primer'), r3('Bird Dog', 'tier_3_is
 check('3e. a rehab drill after the warm-up never pulls the press ahead of the main lift',
   names(withCompoundPlaced(rehabFirst, 4)) === 'Leg Swings > Bird Dog > Barbell Bench Press > Neutral-Grip Dumbbell Press > Lateral Raises', names(withCompoundPlaced(rehabFirst, 4)))
 
+// N3 (the lead's review): a day with NO other compound. The press goes after the rehab drill that opens the day and
+// after the main lift, never ahead of either.
+const noOther = [r3('Wrist Circles', 'tier_0_primer'), r3('Seated Short-Arc Quad Set', 'tier_3_isolation'), r3('Lateral Raises', 'tier_1_primary'),
+  r3('Face Pulls', 'tier_3_isolation'), r3('Neutral-Grip Dumbbell Press', 'tier_2_secondary')]
+check('3f. no other compound: after the rehab drill and the main lift, before the isolation after it',
+  names(withCompoundPlaced(noOther, 4)) === 'Wrist Circles > Seated Short-Arc Quad Set > Lateral Raises > Neutral-Grip Dumbbell Press > Face Pulls', names(withCompoundPlaced(noOther, 4)))
+const noMain = noOther.map(e => (e.name === 'Lateral Raises' ? { ...e, tier: 'tier_3_isolation' as Exercise['tier'] } : e))
+check('3g. ...and with no main lift, after the drills that open the day', names(withCompoundPlaced(noMain, 4)) === 'Wrist Circles > Seated Short-Arc Quad Set > Neutral-Grip Dumbbell Press > Lateral Raises > Face Pulls', names(withCompoundPlaced(noMain, 4)))
+
 // 4. Every path that puts a lift into a day calls it (source; the rule itself is section 3). Comments stripped.
 const src = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '')
 const edit = src('../src/lib/mesocycle-edit.ts')
 check('4a. the screen and coach swap, and the ban, place a compound by the rule', (edit.match(/withCompoundPlaced\(/g) ?? []).length >= 2
   && /withCompoundPlaced\(clearOrphanedSupersetLabels\([\s\S]{0,120}\), exIndex, slot\.name\)/.test(edit)
   && /withCompoundPlaced\(clearOrphanedSupersetLabels\([\s\S]{0,120}\), idx, oldSlot\.name\)/.test(edit))
+const adapt = src('../src/lib/plan-adaptations.ts')
+check('4e. S6: an injury or ease-off replacement, and a rebuild replaying his swap, place by the rule', /kept = withCompoundPlaced\(kept, kept\.findIndex\(e => e\.name === sl\.became\), sl\.was\.name\)/.test(adapt)
+  && /withCompoundPlaced\(clearOrphanedSupersetLabels\(current\.exercises\.map\([\s\S]{0,80}\), exIndex, slot\.name\)/.test(adapt))
 check('4b. rebuild today places each rebuilt compound by the rule', /withCompoundPlaced\(rebuilt, rebuilt\.findIndex\(e => e\.name === r\.to\), r\.from\)/.test(src('../src/lib/session-rebuild.ts')))
 check('4c. an added exercise that is a compound is placed by the rule, not the old tier scan', /isPlacedWithCompounds\(entry\)\) return withCompoundPlaced\(\[\.\.\.exercises, slot\], exercises\.length\)/.test(src('../src/lib/session-edit.ts')))
 const gen = src('../src/lib/exercise-plan.ts')

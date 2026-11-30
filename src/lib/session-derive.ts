@@ -337,11 +337,11 @@ export function formatRampSets(ex: Exercise): RampDisplay | null {
  * THE BUILD-UP FOLLOWS THE WEIGHT HE IS ACTUALLY ABOUT TO LIFT (30 Nov 2026, his bench: printed 52.5 kg, ladder
  * 20 -> 47.5, and he took Set 1 at 60, then 80, 90, 95). The ladder was fixed to the printed number, so a heavier set 1
  * was approached from a ramp that stopped 12.5 kg short. CSCS, mine: a specific warm-up climbs toward the first working
- * weight in the same percentages (warmup.ts RAMP_SCHEMES), so when that weight changes, the rows not yet logged are
- * worked out again from it. The SAME rows are kept (a row never appears or vanishes under his thumb): each is its own
- * percentage of the new weight, rounded to a real step, never under the implement's floor, and always at least one step
- * UNDER the working weight, because a warm-up row must never carry a working set's
- * weight. Null when there is nothing to re-derive (no percentages, or the weight is unknown).
+ * weight in the same percentages (warmup.ts RAMP_SCHEMES), so when he TYPES or LOGS a set 1 weight, the build-up is
+ * worked out again toward it: each row its own percentage, rounded to a real step, never under the implement's floor,
+ * a step under the working weight, and kept only if it is heavier than the row before (the 18 Nov rule, climbingSteps),
+ * renumbered from 1. When even one row cannot sit a step under it (a working weight at the empty bar), the build-up is
+ * the printed rows lighter than it, the same rule. Null only with no percentages or no weight.
  */
 export function rampToward<T extends { setNumber: number; kg?: number; reps: number; percent?: number }>(
   sets: readonly T[] | undefined,
@@ -354,15 +354,21 @@ export function rampToward<T extends { setNumber: number; kg?: number; reps: num
   if (!entry) return null
   const mode = loadingMode(entry)
   const floor = getEquipmentFloorKg(entry)
-  const step = plateStepKg(mode)
-  const ceiling = Math.round((workingKg - step) * 100) / 100
-  // A working weight at or under the implement's own floor (the empty bar) leaves no room for a step: nothing to do.
-  if (ceiling < floor) return null
-  return sets.map(s => {
-    let kg = roundToPlate(Math.max((workingKg * (s.percent as number)) / 100, floor), mode)
-    if (kg > ceiling) kg = ceiling
-    return { ...s, kg: Math.max(0, kg) }
-  })
+  const ceiling = Math.round((workingKg - plateStepKg(mode)) * 100) / 100
+  const steps = ceiling < floor
+    ? sets.map(s => ({ ...s }))
+    : sets.map(s => ({ ...s, kg: Math.min(roundToPlate(Math.max((workingKg * (s.percent as number)) / 100, floor), mode), ceiling) }))
+  return climbingSteps(steps as (T & { kg: number })[], workingKg).map((s, i) => ({ ...s, setNumber: i + 1 }))
+}
+
+/**
+ * A WARM-UP TICK AT OR OVER SET 1'S WEIGHT IS REFUSED (30 Nov 2026; narrowed by the lead's review M5): only against a
+ * set 1 weight he has TYPED or LOGGED (never the printed number, which a heavier lifter warms up past), never in the
+ * testing week (its set 1 is a deliberately light probe), never on bodyweight. At that weight it is a working set
+ * (CSCS), and a build-up row would hide it from every count.
+ */
+export function warmupTickRefused(t: { warm: boolean; isBodyweight: boolean; kg: number; set1SaidKg: number | null; testingWeek: boolean }): boolean {
+  return t.warm && !t.isBodyweight && !t.testingWeek && t.set1SaidKg != null && t.kg >= t.set1SaidKg
 }
 
 /**

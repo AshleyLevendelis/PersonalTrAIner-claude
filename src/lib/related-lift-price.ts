@@ -5,7 +5,7 @@
 // the lift's own id, finds nothing and keeps the printed estimate.
 //
 // CSCS, mine (basis in BACKLOG, 30 Nov 2026):
-//  - RELATED means the same lift on the other free-weight implement: the same load category, the same movement
+//  - RELATED means the same lift on the other free-weight implement (presses and rows only): the same load category, the same movement
 //    pattern and pressing or pulling angle, a compound, barbell <-> a pair of dumbbells. Never a machine, a cable or a
 //    Smith (their friction and leverage vary by make), never an isolation, never across angles (an incline press does
 //    not price a flat one).
@@ -21,11 +21,29 @@
 //    number he told us at setup, one he set himself, or one from this lift's own log.
 // ---------------------------------------------------------------------------
 
-import { EXERCISE_DATABASE, type ExerciseEntry } from './exercise-db'
-import { categorize, isExternallyLoaded, loadingMode, plateStepKg, variantPriceFraction } from './load-prescription'
+import { EXERCISE_DATABASE, getExerciseEntry, type ExerciseEntry } from './exercise-db'
+import { withWorkingLoadKg } from './progression-engine'
+import { layoffWeightFrom, liftLayoff, type LayoffStatus } from './layoff'
+import { lateInPregnancy } from './health-conditions'
+import type { Exercise, ExerciseSetLog, MesocycleWeek, UserProfile } from './types'
+import { categorize, isExternallyLoaded, loadingMode, plateStepKg, statedCeilingKg, variantPriceFraction } from './load-prescription'
 import { percentOf1RM, LIFT_SET_MAX_REPS } from './working-weight'
 
 /** Dumbbells -> barbell: a pair moves at most 90% of the barbell, so the barbell is at least 1/0.9 of the pair. */
+/* The card's sentence lives here, beside the only thing that writes it, so it loads on demand with it (first paint). */
+/**
+ * A NEVER-LOGGED LIFT PRICED FROM ONE HE HAS (related-lift-price.ts, 30 Nov 2026): says which lift, what he did on it
+ * and that this is a start, so the number is never read as his own log of this lift.
+ */
+export function relatedLiftNote(
+  r: { kg: number; fromName: string; fromKg: number; fromReps: number; fromPerHand: boolean },
+  how: { capped?: 'kit' | 'plan' | null; easedDays?: number | null } = {},
+): string {
+  const when = how.easedDays != null && how.easedDays >= 10 ? `, ${Math.round(how.easedDays / 7)} weeks ago, so eased` : ''
+  const held = how.capped === 'kit' ? ', held at your kit limit' : how.capped === 'plan' ? ', held at the plan\'s ceiling for it' : ''
+  return `From your ${r.fromName} (${r.fromKg} kg${r.fromPerHand ? ' per hand' : ''} × ${r.fromReps}${when}): about ${r.kg} kg here to start${held}. Go up if it moves fast.`
+}
+
 export const DUMBBELL_PAIR_TO_BARBELL = 1.1
 /** Barbell -> dumbbells: a pair moves at least 80% of the barbell. */
 export const BARBELL_TO_DUMBBELL_PAIR = 0.8
@@ -36,6 +54,15 @@ const TARGET_RPE = 8
 
 type FreeMode = 'barbell' | 'dumbbell'
 const MACHINE = /machine|cable|smith|landmine/i
+/** Leg drive or momentum moves more than the strict lift can (the lead's review, S3): never a relation either way. */
+const NOT_STRICT = /push press|jerk|thruster|cheat|kipping|swing|clean|squeeze|floor/i
+/**
+ * The pair ratio (a pair of dumbbells moves 80-90% of the bar) is a PRESSING and ROWING figure. A squat or a carry
+ * with dumbbells is held, not pressed, and is limited by grip and upper back long before the legs (measured 30 Nov
+ * 2026: a back squat would have priced dumbbell front squats at 40 kg a hand from 100 kg). A floor or squeeze press
+ * moves a different range or way (shorter, or crushed together), so it neither prices nor is priced.
+ */
+const PAIR_RATIO_CATEGORIES = new Set(['bench', 'overhead', 'row'])
 const freeMode = (e: ExerciseEntry): FreeMode | null => {
   // A Smith bar loads like a barbell and moves on rails: never free weight (measured, 30 Nov 2026: it was related).
   if (e.equipment.some(q => MACHINE.test(q))) return null
@@ -48,11 +75,11 @@ const isCompound = (e: ExerciseEntry) => e.mechanics_tier === 'tier1_compound' |
 export function relatedLiftsFor(target: ExerciseEntry): ExerciseEntry[] {
   const mode = freeMode(target)
   const cat = categorize(target)
-  if (!mode || !cat || !isCompound(target) || target.unilateral || !isExternallyLoaded(target)) return []
+  if (!mode || !cat || !PAIR_RATIO_CATEGORIES.has(cat) || !isCompound(target) || target.unilateral || !isExternallyLoaded(target) || NOT_STRICT.test(target.name)) return []
   return EXERCISE_DATABASE.filter(e =>
     e.id !== target.id
     && freeMode(e) != null && freeMode(e) !== mode
-    && isCompound(e) && !e.unilateral && isExternallyLoaded(e)
+    && isCompound(e) && !e.unilateral && isExternallyLoaded(e) && !NOT_STRICT.test(e.name)
     && categorize(e) === cat
     && e.movement_pattern === target.movement_pattern
     && e.angle_vector === target.angle_vector)
@@ -65,6 +92,8 @@ export interface RelatedPrice {
   fromKg: number
   fromReps: number
   fromPerHand: boolean
+  /** True when a stated kit limit held the number under what the related lift supports. */
+  kitCapped: boolean
 }
 
 const topOfRange = (repsLabel: string): number | null => {
@@ -101,10 +130,57 @@ export function priceFromRelatedLift(
       // A lighter variant (close-grip, floor press) keeps its own discount off the parent's price (price_fraction).
       const raw = targetE1rm * variantPriceFraction(target) * percentOf1RM(top, TARGET_RPE) / 100
       const step = plateStepKg(tMode)
-      const capped = ceilingKg != null ? Math.min(raw, ceilingKg) : raw
+      const kitCapped = ceilingKg != null && raw > ceilingKg
+      const capped = kitCapped ? ceilingKg : raw
       const kg = Math.floor(capped / step + 1e-9) * step
-      if (!best || kg > best.kg) best = { kg, fromName: s.entry.name, fromKg: w, fromReps: r, fromPerHand: mode === 'dumbbell' }
+      if (!best || kg > best.kg) best = { kg, fromName: s.entry.name, fromKg: w, fromReps: r, fromPerHand: mode === 'dumbbell', kitCapped }
     }
   }
   return best && best.kg > printedKg ? best : null
+}
+
+export interface RelatedCardWeight { kg: number; note: string; fromName: string }
+export interface RelatedCardArgs { profileId: string; ex: Exercise; today: string; profile: UserProfile | null | undefined; layoff: LayoffStatus; currentWeek: MesocycleWeek | undefined }
+
+/**
+ * A NEVER-LOGGED LIFT'S CARD WEIGHT FROM A RELATED LIFT (related-lift-price.ts), or null. The lead's review of 30 Nov
+ * 2026 (M1-M4), each a rule the lift's OWN log already obeys on this card, so a related price can never skip one:
+ *  - only a lift with NO working set of its own ever logged (the engine also answers null for a short last session);
+ *  - never a number he told us at setup;
+ *  - never in a deload week, or the first session back after a whole break (the printed number is eased then, and
+ *    the label says so), or from 28 weeks pregnant (no new heavier weights: the printed plan stands);
+ *  - a related log 10+ days old is eased by the per-lift stale rule (liftLayoff), and the note says so;
+ *  - the number is the one the row will SHOW: put through withWorkingLoadKg's clamp, and the note says when a kit or
+ *    plan ceiling held it; a result no heavier than the printed number is dropped.
+ */
+export async function relatedCardWeight(
+  reads: { lastSessionSets: (profileId: string, exerciseId: string, beforeDate: string) => Promise<ExerciseSetLog[]> },
+  { profileId, ex, today, profile, layoff, currentWeek }: RelatedCardArgs,
+): Promise<RelatedCardWeight | null> {
+  const printed = ex.suggested_load_kg
+  const entry = getExerciseEntry(ex.name)
+  if (!entry || printed == null || ex.load_source === 'known_weight') return null
+  if (currentWeek?.is_deload || layoff.band !== 'none' || lateInPregnancy(profile, today)) return null
+  const own = await reads.lastSessionSets(profileId, entry.id, today)
+  if (own.some(s => !s.is_warmup)) return null
+  const related: ExerciseEntry[] = relatedLiftsFor(entry)
+  if (related.length === 0) return null
+  const sessions = await Promise.all(related.map(async r => {
+    const sets = await reads.lastSessionSets(profileId, r.id, today)
+    const date = sets[0]?.date ?? null
+    const daysAgo = date ? Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / 86_400_000) : -1
+    return { entry: r, sets, daysAgo, date }
+  }))
+  const price = priceFromRelatedLift(entry, ex.reps, printed, sessions, profile ? statedCeilingKg(entry, profile) : null)
+  if (!price) return null
+  const lay = liftLayoff(layoff, sessions.find(s => s.entry.name === price.fromName)?.date ?? null, today)
+  const eased = layoffWeightFrom(price.kg, lay, entry)
+  const shown = withWorkingLoadKg(ex, eased, profile ?? undefined).suggested_load_kg ?? eased
+  if (!(shown > printed)) return null
+  const capped = price.kitCapped ? 'kit' : shown < eased ? 'plan' : null
+  return {
+    kg: shown,
+    fromName: price.fromName,
+    note: relatedLiftNote({ ...price, kg: shown }, { capped, easedDays: eased < price.kg ? lay.daysAway : null }),
+  }
 }

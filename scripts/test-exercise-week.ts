@@ -64,6 +64,8 @@ async function main() {
   check('the open card\'s bar is the PLAN\'s count with every logged set (never max(plan, logged), which hides the extra)',
     /<SetBar rampTotal=\{rampProgress\.rampTotal\} rampDone=\{rampProgress\.rampDone\} workingTotal=\{ex\.sets\} workingDone=\{rampProgress\.workingDone\}/.test(rowSrc)
     && /extraSetsLine\(rampProgress\.workingDone, ex\.sets\)/.test(rowSrc))
+  check('N4: a screen reader hears the same count the screen shows ("Working: 4 sets done · 1 extra", never "4/4")',
+    /data-testid="working-counter">\{extraSetsLine\(rampProgress\.workingDone, ex\.sets\) \? `Working: \$\{extraSetsLine/.test(rowSrc))
   check('the closed row\'s bar is not capped at the plan, and its legend says the extra',
     /workingDone=\{Math\.max\(0, setsDone \?\? 0\)\}/.test(lineSrc) && /extra=\{extraSetsLine\(setsDone \?\? 0, ex\.sets\)\}/.test(lineSrc))
   check('no warm-ups, no violet segments', wk.setBarSegments(0, 0, 3, 0).every(s => s.kind === 'working'))

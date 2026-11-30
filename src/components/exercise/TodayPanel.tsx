@@ -1,5 +1,5 @@
 import { PAUSE_WORDS, isPausedOn, planPausedSince, pausedForDueDateOf } from '@/lib/plan-pause'
-import { noteForProfile, isPregnant } from '@/lib/health-conditions'
+import { noteForProfile, isPregnant, lateInPregnancy } from '@/lib/health-conditions'
 import { LiveHeart } from '@/components/LiveHeart'
 import { isStartingOut } from '@/lib/starting-out'
 import { useEffect, useMemo, useRef, useState, Suspense } from 'react'
@@ -2213,6 +2213,7 @@ export function TodayPanel({
             progressionNotes={progressionNotes}
             layoff={layoff}
             profile={profile}
+            lateInPregnancyToday={lateInPregnancy(profile, today)}
             onOpenSwap={onOpenSwap}
             onOpenPlateCalc={onOpenPlateCalc}
             onOpenHistory={onOpenHistory}
@@ -2384,6 +2385,7 @@ function ExerciseList({
   progressionNotes,
   layoff,
   profile,
+  lateInPregnancyToday = false,
   onOpenSwap,
   onOpenPlateCalc,
   onOpenHistory,
@@ -2404,6 +2406,8 @@ function ExerciseList({
   progressedLoads: Record<string, number>
   progressedAddedLoads: Record<string, number>
   progressionNotes: Record<string, { note: string; didProgress: boolean; findWeight?: boolean; staleEased?: boolean; related?: string }>
+  /** From 28 weeks pregnant: no weight goes up by itself today. */
+  lateInPregnancyToday?: boolean
   /** The first session back after a break (layoff.ts): eases every number on the row. */
   layoff: LayoffStatus
   /** Reaches SetGrid via ExerciseRow, to judge a typed weight — see set-plausibility.ts. */
@@ -2519,6 +2523,8 @@ function ExerciseList({
       // weight from before the break, so they step aside while weights are eased.
       // ...and while a lift is finding its weight: last time's numbers are the ones that were too easy.
       easedForBreak: easesWeights(layoff) || findsWeight(ex.name),
+      // The set nudge never moves a weight UP: from 28 weeks pregnant, or a lift eased for being away (S4, 30 Nov 2026).
+      noHeavierToday: lateInPregnancyToday || !!progressionNotes[ex.name]?.staleEased,
       // A LIFT THAT WAS TOO EASY LAST TIME FINDS ITS WEIGHT TODAY (his ruling, 11 Nov 2026, "One tap per lift"): the
       // calibration week's own search, on that one row. Never while weights are eased after a break.
       showCalibrationCue: calibrationAnchorIndex === exIndex || findsWeight(ex.name),

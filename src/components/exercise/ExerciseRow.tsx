@@ -59,6 +59,8 @@ export interface ExerciseRowProps {
   tourAnchor?: boolean
   /** The first session back after a break, with eased weights: the boxes ignore last time's numbers (layoff.ts). */
   easedForBreak?: boolean
+  /** No weight goes up by itself today (SetGrid noHeavierToday). */
+  noHeavierToday?: boolean
   onOpenPlateCalc: (weightKg: number, barKg?: number) => void
   onSwap: () => void
   onBan: () => void | Promise<void>
@@ -98,6 +100,7 @@ export function ExerciseRow({
   isCalibrationWeek,
   askEffort,
   easedForBreak = false,
+  noHeavierToday = false,
   onOpenPlateCalc,
   onSwap,
   onBan,
@@ -316,7 +319,7 @@ export function ExerciseRow({
           <SetBar rampTotal={rampProgress.rampTotal} rampDone={rampProgress.rampDone} workingTotal={ex.sets} workingDone={rampProgress.workingDone} />
           <span className="sr-only">
             {rampProgress.rampTotal > 0 && <span data-testid="ramp-counter">Warm-up {rampProgress.rampDone}/{rampProgress.rampTotal} </span>}
-            <span data-testid="working-counter">Working {rampProgress.workingDone}/{rampProgress.workingTotal}</span>
+            <span data-testid="working-counter">{extraSetsLine(rampProgress.workingDone, ex.sets) ? `Working: ${extraSetsLine(rampProgress.workingDone, ex.sets)}` : `Working ${rampProgress.workingDone}/${rampProgress.workingTotal}`}</span>
           </span>
         </div>
       )}
@@ -395,6 +398,7 @@ export function ExerciseRow({
           askEffort={askEffort}
           tourEffortPreview={tourAnchor && tourStage === TOUR_OPENS.effort}
           ignoreLastTime={easedForBreak}
+          noHeavierToday={noHeavierToday}
           profile={profile}
           // THE PLATE BUTTON LIVES IN EACH WEIGHT BOX (2a), and only on a
           // movement with plates: the "Plate calculator" link left the footer.

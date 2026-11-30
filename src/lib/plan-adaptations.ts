@@ -12,7 +12,7 @@
 import { runningStartWeek } from './running'
 import type { MesocycleWeek, Exercise, UserProfile, EquipmentAccess, WorkoutDay } from './types'
 import { getExerciseEntry, isContraindicatedFor } from './exercise-db'
-import { getFlaggedJoints, isEquipmentAllowed, isLegPattern, isLegDay } from './exercise-plan'
+import { getFlaggedJoints, isEquipmentAllowed, isLegPattern, isLegDay, withCompoundPlaced } from './exercise-plan'
 import {
   pickAutomaticReplacement,
   pickDaysOwnWork,
@@ -226,8 +226,11 @@ async function substituteSlots(
 
       if (slots.length === 0) { days.push(day); continue }
       changedDays.push(day.day)
-      const kept = exercises.filter((e): e is Exercise => e !== null)
-      days.push({ ...day, exercises: clearOrphanedSupersetLabels(kept) })
+      // A compound that took an isolation slot goes in with the compounds (withCompoundPlaced; the lead's review S6,
+      // 30 Nov 2026). The put-back finds a stand-in by NAME, so moving it changes nothing the put-back reads.
+      let kept = clearOrphanedSupersetLabels(exercises.filter((e): e is Exercise => e !== null))
+      for (const sl of slots) if (sl.became) kept = withCompoundPlaced(kept, kept.findIndex(e => e.name === sl.became), sl.was.name)
+      days.push({ ...day, exercises: kept })
       changes.push({ weekNumber: week.week_number, dayName: day.day, was: day, became: [], slots })
     }
     if (changedDays.length === 0) return week
@@ -719,9 +722,10 @@ async function carryHerChoices(
         const allowed = getReplacementCandidates(slot.name, profile, exclusions).find(c => lower(c.exercise.name) === lower(herChoice))
         if (allowed) {
           const replaced: Exercise = { ...(await buildReplacementSlot(slot, allowed.exercise, profile, week, isMainLiftSlot(slot), planCalibrates)), swapped_for: slot.name }
-          week = { ...week, days: week.days.map(d => (d.day === day.day
-            ? { ...d, exercises: clearOrphanedSupersetLabels(d.exercises.map((e, i) => (i === exIndex ? replaced : e))) }
-            : d)) }
+          // Placed by the one rule (withCompoundPlaced), so a rebuild replaying his swap keeps the press with the
+          // compounds. It only ever moves EARLIER, so no slot after this one shifts and the loop skips none.
+          const placed = withCompoundPlaced(clearOrphanedSupersetLabels(current.exercises.map((e, i) => (i === exIndex ? replaced : e))), exIndex, slot.name)
+          week = { ...week, days: week.days.map(d => (d.day === day.day ? { ...d, exercises: placed } : d)) }
           touched.add(day.day)
           continue
         }

@@ -910,22 +910,15 @@ export function extraSetsLine(done: number, planned: number): string | null {
   return `${done} sets done · ${extra} extra`
 }
 
-/**
- * A NEVER-LOGGED LIFT PRICED FROM ONE HE HAS (related-lift-price.ts, 30 Nov 2026): says which lift, what he did on it
- * and that this is a start, so the number is never read as his own log of this lift.
- */
-export function relatedLiftNote(r: { kg: number; fromName: string; fromKg: number; fromReps: number; fromPerHand: boolean }): string {
-  return `From your ${r.fromName} (${r.fromKg} kg${r.fromPerHand ? ' per hand' : ''} × ${r.fromReps}): about ${r.kg} kg here to start. Go up if it moves fast.`
-}
 
 /**
- * A WARM-UP TICKED AT THE WORKING WEIGHT (30 Nov 2026): refused, and says where the set belongs, so it is never
- * logged as a build-up that counts for nothing.
+ * A WARM-UP TICKED AT SET 1'S WEIGHT (30 Nov 2026): refused, and says to go lighter. Never tells him to log a warm-up
+ * he did as a working set: that would be a record of a set nobody did (the lead's review, M5).
  */
 export function warmupAtWorkingWeight(kg: number, workingKg: number): string {
   return kg === workingKg
-    ? `${kg} kg is your working weight, so log it as Set 1, not a warm-up`
-    : `${kg} kg is over your working weight (${workingKg} kg), so log it as a working set, not a warm-up`
+    ? `${kg} kg is your Set 1 weight, so it isn't a warm-up. Go lighter here.`
+    : `${kg} kg is over your Set 1 weight (${workingKg} kg), so it isn't a warm-up. Go lighter here.`
 }
 
 export function lastTime(reading: LoggedSetReading): string {

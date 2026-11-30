@@ -14,10 +14,8 @@ import { lateInPregnancy, PREGNANCY_HOLD_NOTE } from './health-conditions'
 import { prescribedRepsHigh } from './set-plausibility'
 import { getExerciseEntry, type ExerciseEntry } from './exercise-db'
 import { getLastSessionSets } from './set-log-store'
-import type { RelatedPrice } from './related-lift-price'
-import { statedCeilingKg } from './load-prescription'
-import { relatedLiftNote } from './coach-voice'
 import type { Exercise, MesocycleWeek, UserProfile, WorkoutDay } from './types'
+import type { RelatedCardArgs, RelatedCardWeight } from './related-lift-price'
 
 /** `related`: the lift the number came from, when today's weight is a related lift's (related-lift-price.ts). */
 export interface CardNote { note: string; didProgress: boolean; findWeight?: boolean; staleEased?: boolean; related?: string }
@@ -65,7 +63,14 @@ export function workingCtx(ex: Exercise): WorkingSetContext {
 }
 
 /** Today's card weights for every lift on today's session. Empty in plan week 1 and with nothing to read. */
-export async function todaysCardWeights({ profileId, today, liveWeek, workout, liveWeekPlan, mesocycle, planCreatedAt, currentWeek, profile, layoff }: CardWeightsInput): Promise<CardWeights> {
+/** The reads the card makes, injectable so a gate can drive the real function (test:related-lift-price). */
+export interface CardWeightsReads {
+  lastSessionSets: typeof getLastSessionSets
+  recommendation: typeof getDoubleProgressionRecommendation
+}
+const REAL_READS: CardWeightsReads = { lastSessionSets: getLastSessionSets, recommendation: getDoubleProgressionRecommendation }
+
+export async function todaysCardWeights({ profileId, today, liveWeek, workout, liveWeekPlan, mesocycle, planCreatedAt, currentWeek, profile, layoff }: CardWeightsInput, reads: CardWeightsReads = REAL_READS): Promise<CardWeights> {
   if (!profileId || liveWeek <= 1 || !workout || workout.exercises.length === 0) return NONE
   const results = await Promise.all(
     // A pull-up's suggested_load_kg is null, so this filter meant the
@@ -85,11 +90,11 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
           const added = await getAddedLoadProgression(profileId, ex.name, today, parseRepsHigh(ex.reps))
           return [ex.name, added, 'added'] as const
         }
-        const rec = await getDoubleProgressionRecommendation(profileId, ex.name, today, parseRepsHigh(ex.reps), workingCtx(ex))
+        const rec = await reads.recommendation(profileId, ex.name, today, parseRepsHigh(ex.reps), workingCtx(ex))
         if (rec || ex.suggested_load_kg == null) return [ex.name, rec, 'load'] as const
         // NEVER LOGGED: priced from the same lift on the other free-weight implement, if he has logged that
         // (related-lift-price.ts, 30 Nov 2026). Only an estimate is raised: a number he told us at setup stands.
-        const related = ex.load_source === 'known_weight' ? null : await relatedLiftPriceFor(profileId, ex, today, profile)
+        const related = await relatedCardWeight(reads, { profileId, ex, today, profile, layoff, currentWeek })
         return [ex.name, related, 'related'] as const
       })
 )
@@ -99,9 +104,9 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
     for (const [name, rec, kind] of results) {
       if (!rec) continue
       if (kind === 'related') {
-        const r = rec as RelatedPrice
+        const r = rec as RelatedCardWeight
         nextLoads[name] = r.kg
-        nextNotes[name] = { note: relatedLiftNote(r), didProgress: false, related: r.fromName }
+        nextNotes[name] = { note: r.note, didProgress: false, related: r.fromName }
         continue
       }
       // Kept in separate maps on purpose: one is the weight of the bar,
@@ -174,25 +179,15 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
   return { loads: nextLoads, added: nextAdded, notes: nextNotes }
 }
 
-/** The related lifts' last sessions, read by id (the card's own read), priced for today's slot. Null on no signal. */
-async function relatedLiftPriceFor(profileId: string, ex: Exercise, today: string, profile: UserProfile | null | undefined): Promise<RelatedPrice | null> {
-  const entry = getExerciseEntry(ex.name)
-  if (!entry || ex.suggested_load_kg == null) return null
-  // LOADED ON DEMAND (30 Nov 2026): only a never-logged lift asks, so the pricing stays off the first paint.
-  const { relatedLiftsFor, priceFromRelatedLift } = await import('./related-lift-price')
-  const related: ExerciseEntry[] = relatedLiftsFor(entry)
-  if (related.length === 0) return null
-  try {
-    const sessions = await Promise.all(related.map(async r => {
-      const sets = await getLastSessionSets(profileId, r.id, today)
-      const date = sets[0]?.date ?? null
-      const daysAgo = date ? Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / 86_400_000) : -1
-      return { entry: r, sets, daysAgo }
-    }))
-    return priceFromRelatedLift(entry, ex.reps, ex.suggested_load_kg, sessions, profile ? statedCeilingKg(entry, profile) : null)
-  } catch {
-    return null
-  }
+/**
+ * A NEVER-LOGGED LIFT'S CARD WEIGHT FROM A RELATED LIFT: the rules live with the pricing (related-lift-price.ts
+ * relatedCardWeight), loaded on demand so they stay off the first paint. A chunk that cannot load (no signal) leaves the
+ * printed number, which is the safe side; nothing else is caught.
+ */
+async function relatedCardWeight(reads: CardWeightsReads, args: RelatedCardArgs): Promise<RelatedCardWeight | null> {
+  let mod: typeof import('./related-lift-price')
+  try { mod = await import('./related-lift-price') } catch { return null }
+  return mod.relatedCardWeight(reads, args)
 }
 
 /**

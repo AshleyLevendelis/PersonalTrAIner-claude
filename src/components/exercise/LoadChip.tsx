@@ -151,7 +151,7 @@ function explainerFor(source: LoadSource | undefined, loadGuidance?: string, cal
     return 'Calculated from your last session on this lift.' + (loadGuidance ? ` ${loadGuidance}` : '')
   }
   if (source === 'related_lift') {
-    return "You haven't logged this lift yet, so it starts from the same lift on the other kit you have logged, converted on the light side. Log what you lift and it follows your own numbers." + (loadGuidance ? ` ${loadGuidance}` : '')
+    return "Not logged yet, so it starts from the same lift on your other kit, on the light side. Log it and it follows your numbers." + (loadGuidance ? ` ${loadGuidance}` : '')
   }
   if (source === 'eased_lift') {
     return 'Eased because you have not done this lift for a few weeks. It climbs back from your next session.' + (loadGuidance ? ` ${loadGuidance}` : '')

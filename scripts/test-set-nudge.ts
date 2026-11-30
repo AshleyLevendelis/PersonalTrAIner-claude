@@ -77,8 +77,22 @@ const f3 = bench(3, [set(1, 52.5, 11), set(2, 57.5, 12)])
 check('7c. set 3 follows set 2 up again (57.5 x 12)', f3?.fromSet === 2 && (f3?.kg ?? 0) > 57.5 && (f3?.kg ?? 0) <= 57.5 * 1.1, f3)
 const fIn = bench(3, [set(1, 52.5, 11), set(2, 57.5, 8)])
 check('7d. a set that lands in the range stays there', fIn === null, fIn)
-const dbCap = ask({ entry: DB, profile: { ...capped, dumbbell_max_kg: 22.5, max_dumbbell_kg: 22.5 } as UserProfile, prescribedReps: '6-8', loggedWorkingSets: [set(1, 20, 14)] })
-check('7e. the follow-up never passes a stated kit limit', dbCap == null || dbCap.kg <= 22.5, dbCap)
+// 7e, NOT VACUOUS (the lead's review): the same set with no limit goes past 21, so the limit is what holds it.
+const dbOpen = ask({ entry: DB, profile: null, prescribedReps: '6-8', loggedWorkingSets: [set(1, 20, 14)] })
+const dbCap = ask({ entry: DB, profile: { ...capped, dumbbell_max_kg: 21, max_dumbbell_kg: 21 } as UserProfile, prescribedReps: '6-8', loggedWorkingSets: [set(1, 20, 14)] })
+check('7e. the follow-up never passes a stated kit limit (it holds at 20 when the next step, 22, is over 21), and does with none', (dbOpen?.kg ?? 0) > 21 && (dbCap === null || dbCap.kg <= 21), { dbOpen, dbCap })
+
+// 8. THE LEAD'S REVIEW, S4: never UP from 28 weeks pregnant or on a lift eased for being away; never off a rep count
+// nobody did.
+const upBlocked = bench(2, [set(1, 52.5, 13)])
+const upHeld = ask({ setNumber: 2, loggedWorkingSets: [set(1, 52.5, 13)], prescribedReps: '6-8', noUp: true })
+check('8a. noUp holds the weight a set would have moved up', upBlocked?.direction === 'up' && upHeld === null, { upBlocked, upHeld })
+check('8b. ...and a set short of the range still comes down', ask({ loggedWorkingSets: [set(1, 90, 7)], noUp: true })?.direction === 'down')
+check('8c. 40 reps on a 6-8 set (asked about, never believed) moves nothing', ask({ prescribedReps: '6-8', loggedWorkingSets: [set(1, 52.5, 40)] }) === null
+  && ask({ prescribedReps: '6-8', loggedWorkingSets: [set(1, 52.5, 20)] }) != null)
+const panel = readFileSync(new URL('../src/components/exercise/TodayPanel.tsx', import.meta.url), 'utf8').replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '')
+check('8d. the grid passes it, and today\'s card sets it from pregnancy and a stale lift', /noUp: noHeavierToday/.test(grid)
+  && /noHeavierToday: lateInPregnancyToday \|\| !!progressionNotes\[ex\.name\]\?\.staleEased/.test(panel) && /lateInPregnancyToday=\{lateInPregnancy\(profile, today\)\}/.test(panel))
 
 console.log(`\n${ran} checks ran, ${failures} failed`)
 if (failures > 0) process.exit(1)

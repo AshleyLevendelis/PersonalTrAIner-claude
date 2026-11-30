@@ -8206,12 +8206,22 @@ export function slotAfterCompounds(list: ReadonlyArray<{ name: string }>, addedA
  * the lift is not a compound; it replaced a compound (`outgoingName`), so it keeps the place he or the plan gave that
  * lift; it is half of a superset; or it already sits with the compounds. Never between a superset's two halves.
  */
-export function withCompoundPlaced<T extends { name: string; superset_label?: string | null }>(list: T[], at: number, outgoingName?: string): T[] {
+export function withCompoundPlaced<T extends { name: string; superset_label?: string | null; tier?: string }>(list: T[], at: number, outgoingName?: string): T[] {
   const incoming = list[at] ? findEntry(list[at].name) : undefined
   if (!incoming || !isPlacedWithCompounds(incoming) || list[at].superset_label) return list
   const outgoing = outgoingName ? findEntry(outgoingName) : undefined
   if (outgoing && isPlacedWithCompounds(outgoing)) return list
-  const firstLater = slotAfterCompounds(list, at)
+  // NEVER AHEAD OF THE MAIN LIFT OR THE PREP AT THE FRONT (the lead's review N3, 30 Nov 2026): on a day with no other
+  // compound, "the first later work" was a rehab drill straight after the warm-up. The earliest place is after the
+  // day's main lift, and after the run of warm-up and rehab drills that opens the day.
+  let earliest = 0
+  while (earliest < list.length && earliest !== at && (() => { const en = findEntry(list[earliest].name); return !!en && (en.mechanics_tier === 'primer' || isRehabOnly(en)) })()) earliest++
+  const main = list.findIndex((e, i) => i !== at && e.tier === 'tier_1_primary')
+  if (main !== -1) earliest = Math.max(earliest, main + 1)
+  let firstLater = slotAfterCompounds(list, at)
+  if (firstLater !== -1 && firstLater < earliest) {
+    firstLater = list.findIndex((e, i) => { if (i < earliest || i === at) return false; const en = findEntry(e.name); return !!en && en.mechanics_tier !== 'primer' && !isPlacedWithCompounds(en) })
+  }
   if (firstLater === -1 || firstLater >= at) return list
   let to = firstLater
   while (to > 0 && list[to - 1].superset_label && list[to - 1].superset_label === list[to].superset_label) to--

@@ -19,6 +19,7 @@ import { outgrownWeightKg } from './outgrown'
 import type { ExerciseEntry } from './exercise-db'
 import type { UserProfile } from './types'
 import { carriedWeightFor, type CarrySet } from './set-row'
+import { repsLookImpossible } from './set-plausibility'
 
 /** Reps over the top of the range that move the next set up. */
 const NUDGE_UP_OVER_TOP = 3
@@ -56,6 +57,11 @@ export function setNudgeFor(input: {
   profile: UserProfile | null | undefined
   /** False in the testing week, a deload, the first session back from a break, or on an unloaded lift. */
   enabled: boolean
+  /**
+   * Never UP today (the lead's review S4, 30 Nov 2026): from 28 weeks pregnant (no new heavier weights, a hard stop),
+   * or a lift eased for being away (its first session back holds). Down still applies.
+   */
+  noUp?: boolean
 }): SetNudge | null {
   if (!input.enabled || input.setNumber < 2) return null
   const range = repRange(input.prescribedReps)
@@ -66,7 +72,10 @@ export function setNudgeFor(input: {
   const reps = Number(above?.reps_completed)
   if (!Number.isFinite(reps) || reps <= 0) return null
   const [lo, hi] = range
+  // A REP COUNT NOBODY DID (his "Ask once, then save", 14 Nov 2026) never moves a weight.
+  if (repsLookImpossible(reps, hi)) return null
   if (reps >= hi + NUDGE_UP_OVER_TOP) {
+    if (input.noUp) return null
     const oneStep = nextSetRungsKg(carry.kg, input.entry, input.profile)[0]
     const kg = followUpKg(carry.kg, reps, lo, hi, oneStep, input.entry, input.profile)
     return kg != null && kg > carry.kg ? { kg, direction: 'up', fromSet: carry.fromSet, reps } : null

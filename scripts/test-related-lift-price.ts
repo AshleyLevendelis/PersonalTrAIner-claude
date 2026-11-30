@@ -5,9 +5,8 @@
 // ---------------------------------------------------------------------------
 
 import { readFileSync } from 'fs'
-import { relatedLiftsFor, priceFromRelatedLift, DUMBBELL_PAIR_TO_BARBELL, BARBELL_TO_DUMBBELL_PAIR } from '../src/lib/related-lift-price'
+import { relatedLiftsFor, priceFromRelatedLift, relatedLiftNote, DUMBBELL_PAIR_TO_BARBELL, BARBELL_TO_DUMBBELL_PAIR } from '../src/lib/related-lift-price'
 import { getExerciseEntry } from '../src/lib/exercise-db'
-import { relatedLiftNote } from '../src/lib/coach-voice'
 import { loadSourceLabel } from '../src/components/exercise/LoadChip'
 
 let failures = 0
@@ -62,16 +61,62 @@ check('5a. the note names the lift, the set and per hand', relatedLiftNote({ kg:
   === 'From your Neutral-Grip Dumbbell Press (25 kg per hand × 9): about 55 kg here to start. Go up if it moves fast.')
 check('5b. the chip says it is from a related lift, never "from your last session"', loadSourceLabel('related_lift') === 'from a related lift')
 
-// 6. the card is wired: only when this lift has no log of its own, never over a setup number, and labelled
-const strip = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '')
-const card = strip('../src/lib/todays-card-weights.ts')
-check('6a. asked only when the lift\'s own log has nothing', /if \(rec \|\| ex\.suggested_load_kg == null\) return \[ex\.name, rec, 'load'\]/.test(card) && /relatedLiftPriceFor\(/.test(card))
-check('6b. a setup number stands', /ex\.load_source === 'known_weight' \? null/.test(card))
-check('6c. the related number reaches the row with its note', /nextLoads\[name\] = r\.kg/.test(card) && /relatedLiftNote\(r\)/.test(card)
-  && /load_source: 'related_lift' as const, load_source_from: relatedFrom/.test(card))
-const panel = strip('../src/components/exercise/TodayPanel.tsx')
-check('6d. the chip reads "related_lift", ahead of "logged"', panel.indexOf("?.related) return 'related_lift'") > 0 && panel.indexOf("?.related) return 'related_lift'") < panel.indexOf("!= null) return 'logged'"))
-check('6e. today\'s row carries the source and the lift it came from (the coach reads the row)', /notes: progressionNotes/.test(panel))
+// 6. THE CARD, DRIVEN (the lead's review, 30 Nov 2026: M1-M4). todaysCardWeights runs for real, with the two reads it
+// makes swapped for fakes, against every rule the lift's own log already obeys on the card.
+const { todaysCardWeights, liveRowExercise } = await import('../src/lib/todays-card-weights')
+const { NO_LAYOFF, layoffStatus } = await import('../src/lib/layoff')
+const TODAY = '2026-11-30'
+const daysBefore = (n: number) => new Date(Date.parse(`${TODAY}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10)
+const benchRow = { name: 'Barbell Bench Press', sets: 3, reps: '6-8', rest: '120s', tier: 'tier_1_primary', suggested_load_kg: 52.5, load_source: 'estimate' } as never
+const workout = { day: 'Monday', focus: 'Push & Press', exercises: [benchRow] } as never
+const male = { id: 'p1', weight_kg: 80, gender: 'male', age: 35, training_experience: 'intermediate', equipment_access: 'full_gym' } as never
+type Log = { set_number: number; weight_kg: number; reps_completed: number; is_bodyweight: boolean; is_warmup?: boolean; date: string }
+const logsOf = (rows: Record<string, Log[]>) => ({
+  recommendation: async () => null,
+  lastSessionSets: async (_p: string, id: string) => (rows[id] ?? []) as never,
+})
+const ngLog = (daysAgo: number, kg = 25): Log[] => [24, kg, kg].map((w, i) => ({ set_number: i + 1, weight_kg: w, reps_completed: i === 1 ? 9 : 10, is_bodyweight: false, date: daysBefore(daysAgo) }))
+const card = (over: Record<string, unknown> = {}, rows: Record<string, Log[]> = { 'neutral-grip-dumbbell-press': ngLog(7) }) => todaysCardWeights({
+  profileId: 'p1', today: TODAY, liveWeek: 3, workout, liveWeekPlan: [], mesocycle: [], planCreatedAt: '2026-11-01',
+  currentWeek: { week_number: 3, is_deload: false } as never, profile: male, layoff: NO_LAYOFF, ...over,
+} as never, logsOf(rows) as never)
+const base = await card()
+check('6a. never logged, his dumbbell press logged: the card reads 55 with the related note', base.loads['Barbell Bench Press'] === 55
+  && base.notes['Barbell Bench Press']?.related === 'Neutral-Grip Dumbbell Press' && /^From your Neutral-Grip Dumbbell Press \(25 kg per hand × 9\): about 55 kg/.test(base.notes['Barbell Bench Press']?.note ?? ''), base)
+const short = await card({}, { 'neutral-grip-dumbbell-press': ngLog(7), 'barbell-bench-press': [{ set_number: 1, weight_kg: 60, reps_completed: 8, is_bodyweight: false, date: daysBefore(3) }, { set_number: 2, weight_kg: 60, reps_completed: 8, is_bodyweight: false, date: daysBefore(3) }] })
+check('6b. M1: a lift with ANY working set of its own (2 of 3) is never priced from another', short.loads['Barbell Bench Press'] == null, short)
+const warmOnly = await card({}, { 'neutral-grip-dumbbell-press': ngLog(7), 'barbell-bench-press': [{ set_number: 1, weight_kg: 20, reps_completed: 10, is_bodyweight: false, is_warmup: true, date: daysBefore(3) }] })
+check('6c. ...while warm-ups alone are not a log of the lift', warmOnly.loads['Barbell Bench Press'] === 55, warmOnly)
+const deload = await card({ currentWeek: { week_number: 4, is_deload: true } })
+check('6d. M2: never in a deload week', deload.loads['Barbell Bench Press'] == null, deload)
+const brk = layoffStatus(daysBefore(49), TODAY)
+// A strong log from before the break, so the stale easing alone would NOT take it under the printed 52.5.
+const strongOld = { 'neutral-grip-dumbbell-press': ngLog(49, 35) }
+const back = await card({ layoff: brk }, strongOld)
+const noBreak = await card({}, strongOld)
+check('6e. M2: never on the first session back from a whole break (the printed number is eased, and labelled so)',
+  brk.band !== 'none' && back.loads['Barbell Bench Press'] == null && (noBreak.loads['Barbell Bench Press'] ?? 0) > 52.5, { brk, back, noBreak })
+const stale = await card({}, { 'neutral-grip-dumbbell-press': ngLog(30, 30) })
+const fresh30 = await card({}, { 'neutral-grip-dumbbell-press': ngLog(7, 30) })
+check('6f. M2: a related log 4 weeks old is eased by the stale-lift rule, and the note says so',
+  (stale.loads['Barbell Bench Press'] ?? 0) < (fresh30.loads['Barbell Bench Press'] ?? 0) && /4 weeks ago, so eased/.test(stale.notes['Barbell Bench Press']?.note ?? ''), { stale, fresh30 })
+const preg = { ...(male as object), gender: 'female', health_conditions: ['pregnancy'], due_date: '2027-01-10' }
+const late = await card({ profile: preg })
+check('6g. M3: from 28 weeks pregnant no related price goes over the printed plan', late.loads['Barbell Bench Press'] == null, late)
+const capped = { ...(male as object), equipment_access: 'home_basic', dumbbell_max_kg: 22, max_dumbbell_kg: 22 }
+const dbRow = { name: 'Dumbbell Bench Press', sets: 3, reps: '8-10', rest: '90s', tier: 'tier_2_secondary', suggested_load_kg: 14, load_source: 'estimate' } as never
+const dbCard = await todaysCardWeights({ profileId: 'p1', today: TODAY, liveWeek: 3, workout: { day: 'Monday', focus: 'Push', exercises: [dbRow] }, liveWeekPlan: [], mesocycle: [], planCreatedAt: '2026-11-01', currentWeek: { week_number: 3, is_deload: false }, profile: capped, layoff: NO_LAYOFF } as never,
+  logsOf({ 'barbell-bench-press': [{ set_number: 1, weight_kg: 100, reps_completed: 8, is_bodyweight: false, date: daysBefore(5) }] }) as never)
+check('6h. M4: a kit limit holds it, the card shows the held number, and the note says so',
+  dbCard.loads['Dumbbell Bench Press'] === 22 && /about 22 kg here to start, held at your kit limit/.test(dbCard.notes['Dumbbell Bench Press']?.note ?? ''), dbCard)
+const known = await todaysCardWeights({ profileId: 'p1', today: TODAY, liveWeek: 3, workout: { day: 'Monday', focus: 'Push', exercises: [{ ...(benchRow as object), load_source: 'known_weight' }] }, liveWeekPlan: [], mesocycle: [], planCreatedAt: '2026-11-01', currentWeek: { week_number: 3 }, profile: male, layoff: NO_LAYOFF } as never, logsOf({ 'neutral-grip-dumbbell-press': ngLog(7) }) as never)
+check('6i. a number he told us at setup stands', known.loads['Barbell Bench Press'] == null, known)
+const row = liveRowExercise(benchRow, { progressedLoads: base.loads, progressedAddedLoads: {}, layoff: NO_LAYOFF, profile: male, notes: base.notes }).rowEx
+check('6j. today\'s row carries the number and its source for every reader (the coach included)', row.suggested_load_kg === 55 && row.load_source === 'related_lift' && row.load_source_from === 'Neutral-Grip Dumbbell Press', row)
+const panel = readFileSync(new URL('../src/components/exercise/TodayPanel.tsx', import.meta.url), 'utf8').replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '')
+check('6k. the chip reads "related_lift", ahead of "logged", and the row gets the notes', panel.indexOf("?.related) return 'related_lift'") > 0 && panel.indexOf("?.related) return 'related_lift'") < panel.indexOf("!= null) return 'logged'") && /notes: progressionNotes/.test(panel))
+check('6l. a leg-drive or crushed press is never a relation (push press, squeeze, floor)', !relatedLiftsFor(E('Overhead Press')).some(e => /push press/i.test(e.name)) && relatedLiftsFor(E('Push Press')).length === 0 && !relBB.some(n => /squeeze|floor/i.test(n)))
+check('6m. presses and rows only: a back squat never prices dumbbell front squats', relatedLiftsFor(E('Barbell Squats')).length === 0 && relatedLiftsFor(E('Dumbbell Front Squat')).length === 0)
 
 console.log(`\n${ran} checks ran, ${failures} failed`)
 if (failures > 0) process.exit(1)
