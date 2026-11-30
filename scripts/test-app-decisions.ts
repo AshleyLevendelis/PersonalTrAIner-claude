@@ -104,6 +104,8 @@ const probes: [string, string][] = [
   ['why is my lunch the same size as my dinner', 'BASE_RATIOS'],
   ['why did my week 2 weights go down after the testing week', 'calibrationLowersFor'],
   ['why are my warm up kettlebell swings so heavy', 'export function prepLoadKg'],
+  // 30 Nov 2026: "too light" of a lift he has never logged reaches WHERE THE WEIGHT CAME FROM, not a block reason.
+  ['my deadlift weight feels too light, where does it come from', 'coachLoadSourceKey'],
 ]
 for (const [q, token] of probes) {
   const got = pickAppDecisions(q).map(d => d.anchor.token)

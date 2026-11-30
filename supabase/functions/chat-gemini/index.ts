@@ -22,6 +22,7 @@ import { resolvePlainReply, resolveToolReply, SAVE_NUDGE, ANNOUNCES_THE_SAVE, AD
 import { detectPlanClaim, planClaimFloorText } from "../_shared/plan-claim.ts";
 import { detectPlanPromise, PLAN_PROMISE_NUDGE, PLAN_PROMISE_FLOOR } from "../_shared/plan-promise.ts";
 import { detectTodayClaim, todayClaimFloor, todayClaimNudge, type TodayFacts } from "../_shared/today-claim.ts";
+import { detectDoseClaim, doseClaimFloor, doseClaimNudge, liftDosesBlock, readLiftDoses } from "../_shared/dose-claim.ts";
 import type { GeminiLegResult, GeminiPart } from "../_shared/gemini-parts.ts";
 import { userNamedFood, isAdviceQuestion, isEvaluationQuestion, statedDurationsMinutes, eventTiming, statedDurationsSeconds, statedCount, statedEffort, statedDistancesKm, statedMinutes, circuitBlocksStated } from "../_shared/message-evidence.ts";
 
@@ -2533,6 +2534,8 @@ async function handleChatRequest(req: Request): Promise<Response> {
   try {
     const body = await req.json();
     const { message, history, context } = body;
+    // Each loaded lift's dose and the app's source for its weight (30 Nov 2026, dose-claim.ts). An older client sends none.
+    const liftDoses = readLiftDoses(context?.lift_doses);
 
     // Audit §1.3 — a ceiling before any model call. The profile id keys the
     // per-caller counter; a request without one falls back to the client IP
@@ -3437,6 +3440,7 @@ None of this relaxes the never-invent rule stated earlier in this prompt: what i
 HOW TO DO THEM. Where the plan below carries a "HOW TO PERFORM THESE" block, those cues are THE APP'S OWN COACHING — the exact words the user sees when they tap "How to do it" on the Exercise tab. Use them as the basis of any technique answer for those movements, and never contradict them: two screens giving one person two different accounts of a lift is the failure this block exists to stop. You may add context they do not cover (why it is programmed here, what a common mistake feels like, how it should feel today), and where the app has no notes for a movement the line says so and you answer from your own knowledge as before.
 This does NOT change how you talk. They arrive as a semicolon list because that is how they are stored; that is material, not a format to copy. The no-lists rule above still holds — lead with the one or two cues that actually matter for this person right now, in a sentence, and offer the rest rather than reciting all of them.
 ${context.exercise_summary}
+${liftDosesBlock(liftDoses)}
 
 WHERE THEY ARE IN THE PROGRAMME. Until now you were given the periodization
 theory above and never told which week of it was actually happening, so you
@@ -3689,6 +3693,15 @@ Keep this context in mind to ensure your greetings and questions naturally align
         );
       },
       floor: todayClaimFloor(todayFacts),
+    }, {
+      // A REASON THE LIFT'S OWN NUMBERS CONTRADICT (30 Nov 2026, dose-claim.ts): "this block uses higher reps and
+      // shorter rest" said of a 3 x 6-8 bench at 120 s. Refused, retried with the dose and the weight's real source.
+      test: (t: string) => {
+        const c = detectDoseClaim(t, liftDoses, typeof message === "string" ? message : null);
+        return c ? JSON.stringify(c) : null;
+      },
+      nudge: (why: string) => doseClaimNudge(JSON.parse(why)),
+      floor: doseClaimFloor(liftDoses, typeof message === "string" ? message : null),
     }];
 
     const PLAN_PROMISE_CHECK: ReplyCheck = {
