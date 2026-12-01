@@ -307,3 +307,20 @@ margin for an overclaimed level (an advanced deadlift now starts at 120 x 12 rat
 ramp first and the "How was set 1?" answer after; a beginner keeps the old margin; (3) fundamentals: overload restored,
 patterns untouched, recovery unchanged; (4) no floor or ceiling redefined: the kit limits, table ceilings, bar floor and
 pregnancy holds bind as before, and the swing's label now matches its number; (5) in scope.
+
+### Draft for his approval: the privacy page's deletion section (NOT in privacy.html yet; the lead puts it to him)
+Google's form asks for a web link where someone can delete their account, even without the app. Proposed as a new
+section of `public/privacy.html`, linked as `/privacy.html#delete-account`, and the existing "Your control" sentence
+updated to match. To publish only once migration 20261201120000 is applied (before it, the button refuses).
+
+> **Delete your account** (id `delete-account`)
+> You can delete your account and everything in it at any time. In the app, on your phone or on the web
+> (personal-tr-a-iner-claude-yco8.vercel.app), open Profile, then Your data, then Delete everything, and type "delete"
+> to confirm. This removes your account and its sign-in (your email address too), your plan, your meals, every
+> weigh-in and logged set, your workouts and routes, and your whole chat history, straight away. It cannot be undone.
+> If you can no longer open the app, email ashleylevendelis@gmail.com from the address on your account and ask for it
+> to be deleted; we will delete it within 30 days and reply to say it is done.
+
+Two choices in it are his: the email route (and its 30 days), and naming the web address. "Your control" would read:
+"On Profile, under Your data, you can download everything the app has stored about you as one file, or delete your
+account and everything in it (see Delete your account below)."
