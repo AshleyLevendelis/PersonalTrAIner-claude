@@ -39,17 +39,25 @@ await page.waitForSelector('[data-welcome-start]', { timeout: 20000 }).catch(() 
 await page.locator('[data-welcome-start]').click({ timeout: 5000 }).catch(() => {})
 await page.waitForSelector('.ob-composer-fade input', { timeout: 20000 }).catch(() => {})
 await page.evaluate(AUTO)
+let bodyPlaceholders = null, dietQuestion = null
 // A whole setup: three meals (so there is a lunch), a weight (so there are targets), every other card its first answer.
 for (let i = 0; i < 60 && !(await page.locator('[data-review-row]').count().catch(() => 1)); i++) {
   const c = page.locator('[data-slot-card]').last()
   if (await c.count()) {
     const key = await c.getAttribute('data-slot-card')
     if (key === 'age') {
+      // A grey example number in an empty box reads as an answer already given.
+      bodyPlaceholders ??= await page.evaluate(() => ['#slot-heightCm', '#slot-weightKg'].map(s => { const i = document.querySelector(s); return i ? i.placeholder : null }))
       await page.fill('#slot-age', '1990-05-17', { timeout: 2000 }).catch(() => {})
       await page.fill('#slot-heightCm', '178', { timeout: 2000 }).catch(() => {})
       await page.fill('#slot-weightKg', '85', { timeout: 2000 }).catch(() => {})
       await c.getByRole('button', { name: 'Save' }).click({ timeout: 3000 }).catch(() => {})
       await wait(1200); continue
+    }
+    if (key === 'dietaryPreferences' && dietQuestion == null) {
+      // The tallest card in setup: it opens with its own question in sight, not scrolled to its foot.
+      await wait(600)
+      dietQuestion = await page.evaluate(() => { const q = document.querySelector('[data-onboarding-question]'); const box = q?.closest('.overflow-y-auto'); if (!q || !box) return { found: false }; const a = q.getBoundingClientRect(), b = box.getBoundingClientRect(); return { found: true, qTop: Math.round(a.top), boxTop: Math.round(b.top), tall: box.scrollHeight > box.clientHeight } })
     }
     if (key === 'mealsPerDay') { await c.getByText('3 meals', { exact: true }).click({ timeout: 2000 }).catch(() => {}); await wait(1200); continue }
     if (key === 'trainingDays') {
@@ -63,6 +71,9 @@ for (let i = 0; i < 60 && !(await page.locator('[data-review-row]').count().catc
   }
   await sendText(/call you/i.test(await body()) ? 'Jo' : 'none')
 }
+check('the height and weight boxes show no example number before he types', Array.isArray(bodyPlaceholders) && bodyPlaceholders.every(p => p !== null && !/\d/.test(p)), bodyPlaceholders)
+check('harness: the diet card is taller than the screen (the case binds)', dietQuestion?.tall === true, dietQuestion)
+check('the diet question opens in sight, not cut off under the header', dietQuestion?.found === true && dietQuestion.qTop >= dietQuestion.boxTop, dietQuestion)
 check('harness: setup reached its summary', (await page.locator('[data-review-row]').count()) > 0, (await body()).slice(0, 200))
 await page.getByRole('button', { name: /Generate My Plan/ }).click({ timeout: 8000 }).catch(() => {})
 await page.waitForFunction(() => !document.querySelector('.ob-composer-fade input'), null, { timeout: 60000 }).catch(() => {})

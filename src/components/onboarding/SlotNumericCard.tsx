@@ -248,9 +248,10 @@ export function SlotNumericCard({
       control = (
         <div className="flex items-center gap-2">
           {withUnit(two ? 'st' : weightUnit, <Input id="slot-weightKg" type="number" inputMode="decimal" value={weightBoxes[0]} disabled={off} aria-label={two ? 'Weight, stone' : `Weight, ${weightUnit}`}
-            placeholder={weightUnit === 'kg' ? '87' : weightUnit === 'lb' ? '192' : '13'}
+            // NO EXAMPLE NUMBER IN THE BOX (beta prep, 1 Dec 2026): a grey "87" beside "kg" read as an answer already
+            // filled in. The unit inside the box and the label say what to type.
             onChange={e => { setUnitNote(null); setWeightBoxes([digits(e.target.value), weightBoxes[1]]) }} className={`${box} pr-9 ${bad ? 'border-destructive' : ''}`} />)}
-          {two && withUnit('lb', <Input id="slot-weightKg-lb" type="number" inputMode="decimal" value={weightBoxes[1]} disabled={off} aria-label="Weight, pounds" placeholder="2"
+          {two && withUnit('lb', <Input id="slot-weightKg-lb" type="number" inputMode="decimal" value={weightBoxes[1]} disabled={off} aria-label="Weight, pounds"
             onChange={e => { setUnitNote(null); setWeightBoxes([weightBoxes[0], digits(e.target.value)]) }} className={`${box} pr-9 ${bad ? 'border-destructive' : ''}`} />)}
           {toggle(WEIGHT_UNITS, weightUnit, switchWeight)}
         </div>
@@ -261,9 +262,8 @@ export function SlotNumericCard({
       control = (
         <div className="flex items-center gap-2">
           {withUnit(two ? 'ft' : 'cm', <Input id="slot-heightCm" type="number" inputMode="numeric" value={heightBoxes[0]} disabled={off} aria-label={two ? 'Height, feet' : 'Height, cm'}
-            placeholder={two ? '5' : '178'}
             onChange={e => { setUnitNote(null); setHeightBoxes([digits(e.target.value), heightBoxes[1]]) }} className={`${box} pr-9 ${bad ? 'border-destructive' : ''}`} />)}
-          {two && withUnit('in', <Input id="slot-heightCm-in" type="number" inputMode="decimal" value={heightBoxes[1]} disabled={off} aria-label="Height, inches" placeholder="10"
+          {two && withUnit('in', <Input id="slot-heightCm-in" type="number" inputMode="decimal" value={heightBoxes[1]} disabled={off} aria-label="Height, inches"
             onChange={e => { setUnitNote(null); setHeightBoxes([heightBoxes[0], digits(e.target.value)]) }} className={`${box} pr-9 ${bad ? 'border-destructive' : ''}`} />)}
           {toggle(HEIGHT_UNITS, heightUnit, switchHeight)}
         </div>

@@ -60,7 +60,18 @@ const db: CoachLineExercise = { name: 'Dumbbell Row', sets: 3, reps: '10', loadK
 check('...in the plan\'s own unit: "24 kg per hand", never a bare number', said({ exercises: [db], logged: [sets(24)] })?.text === 'Set 1 done. Hold 24 kg per hand for set 2.', said({ exercises: [db], logged: [sets(24)] }))
 const stepped: CoachLineExercise = { ...dead, perSetLoadKg: [60, 65, 70] }
 check('a plan that steps the load names the next number, without "Hold"', said({ exercises: [stepped], logged: [sets(60)] })?.text === 'Set 1 done. 65 kg for set 2.', said({ exercises: [stepped], logged: [sets(60)] }))
-check('one set left: "One set left. Same weight."', said({ logged: [sets(72.5, 72.5), []] })?.text === 'One set left. Same weight.', said({ logged: [sets(72.5, 72.5), []] }))
+check('one set left, naming the lift: "One set left on Deadlifts. Same weight."', said({ logged: [sets(72.5, 72.5), []] })?.text === 'One set left on Deadlifts. Same weight.', said({ logged: [sets(72.5, 72.5), []] }))
+// Beta prep, 1 Dec 2026: every last-set line names its lift, or "One set left." under an 18-set session reads as the session.
+const twoSetDrill: CoachLineExercise = { name: 'Prone Y-T Raises', sets: 2, reps: '10', loadKg: null, unit: 'kg' }
+check('...every last-set line names the lift (no weight, a stepped weight, the testing week)', [
+  said({ exercises: [twoSetDrill, dead], logged: [[{ set_number: 1, weight_kg: 0, is_bodyweight: true }], []] })?.text,
+  said({ exercises: [{ ...dead, perSetLoadKg: [60, 65, 70] }], logged: [sets(60, 65)] })?.text,
+  said({ probeIndex: 0, logged: [sets(40, 42.5), []] })?.text,
+].every((t, i) => typeof t === 'string' && t.startsWith(`One set left on ${i === 0 ? 'Prone Y-T Raises' : 'Deadlifts'}`)), [
+  said({ exercises: [twoSetDrill, dead], logged: [[{ set_number: 1, weight_kg: 0, is_bodyweight: true }], []] })?.text,
+  said({ exercises: [{ ...dead, perSetLoadKg: [60, 65, 70] }], logged: [sets(60, 65)] })?.text,
+  said({ probeIndex: 0, logged: [sets(40, 42.5), []] })?.text,
+])
 check('the lift done: "Deadlifts done. Next: Bench Press, 3 × 8 at 60 kg."', said({ logged: [sets(72.5, 72.5, 72.5), []] })?.text === 'Deadlifts done. Next: Bench Press, 3 × 8 at 60 kg.', said({ logged: [sets(72.5, 72.5, 72.5), []] }))
 check('every set in: it says so, and nothing more', said({ logged: [sets(72.5, 72.5, 72.5), sets(60, 60, 60)] })?.text === 'Bench Press done. Every working set is logged.', said({ logged: [sets(72.5, 72.5, 72.5), sets(60, 60, 60)] }))
 check('the probe lift after set 1: climb by the cue\'s own rule, never "Hold"', said({ probeIndex: 0, logged: [sets(40), []] })?.text === 'Set 1 done. 5 or more reps left? Go up 5-10% for set 2.', said({ probeIndex: 0, logged: [sets(40), []] }))

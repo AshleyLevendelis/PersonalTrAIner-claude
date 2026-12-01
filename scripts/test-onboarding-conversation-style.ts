@@ -67,7 +67,10 @@ console.log('\n2. One question per screen (design handoff 2e, 10 Oct 2026)')
   // The question is the screen: the last sentence that asks, set large, with
   // what came before it small above. Earlier turns are not drawn — except a
   // card still waiting for an answer, which holds the screen open.
-  const q = /data-onboarding-question/.test(ui) ? ui.slice(ui.lastIndexOf('className={`ob-message-in font-bold', ui.indexOf('data-onboarding-question')), ui.indexOf('data-onboarding-question') + 40) : ''
+  // The ATTRIBUTE on the rendered question, never a selector naming it ('[data-onboarding-question]' in the scroll code,
+  // 1 Dec 2026, which sits earlier in the file).
+  const qAt = ui.search(/\sdata-onboarding-question\s/)
+  const q = qAt >= 0 ? ui.slice(ui.lastIndexOf('className={`ob-message-in font-bold', qAt), qAt + 40) : ''
   check('the question exists', q.length > 40)
   check('...set at 28px / 1.12, bold, tight, glowing, pretty-wrapped',
     /font-bold tracking-\[-\.03em\] text-foreground glow-text \[text-wrap:pretty\]/.test(q) && /text-\[1\.75rem\]\/\[1\.12\]/.test(q))
