@@ -1944,6 +1944,12 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   meal shows the circle ticked, and tapping it again takes the log off, with an Undo. The rest of the row still opens
   the meal. Today and past days only (a day ahead has no circle to tap); 44px reach. `verify:meal-tick`
 
+### His ruling of 1 Dec 2026
+- **Next focus: "Private beta prep"** (over faster food logging, a week-to-week coach, and a tidy-up). First the
+  new-person path (setup, the first week's weights, the first day) is walked and fixed, together with the small known
+  gaps; then 5-10 people are invited. **Inviting anyone ends "No live users yet"**: the invite itself needs his word,
+  and from then on the user-facing transition rules apply again. `docs/plans/beta-prep.md`
+
 ### His requests of 28 Nov 2026
 - **ADVISE, THEN ALLOW, FOR EVERY TRAINING CHANGE: his ruling 28 Nov 2026, widened the same day** ("users can add or
   remove or change workouts, days' workouts, single exercises, whatever they want, and we just guide them and tell
