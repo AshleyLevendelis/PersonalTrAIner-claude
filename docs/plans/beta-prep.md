@@ -194,3 +194,88 @@ is_deload; and his profile's weight_kg, training_experience, gender, max_dumbbel
 last 8 weeks for barbell rows, any row, and any leg curl (date, name, weight, reps). Paste the output back to the cloud
 session. Done = those rows printed; nothing written.
 ```
+
+## Play closed test (the beta IS Google Play's closed test; his scope, 1 Dec 2026)
+
+Google's rule for a new personal developer account: before production, a closed test with **at least 12 testers opted
+in for 14 days in a row**. So the 5-10 friends are not enough on their own: 12 or more must join and stay.
+
+### What I could and could not check here
+- NOT RUN: the Android build itself. This cloud session has no Android SDK, emulator or phone, so sign-up and sign-in
+  inside the app, the first open with no signal, and the health permissions asked only on tap were NOT walked natively.
+  The checks for his machine are the prompt at the end of this section.
+- READ (source): the Android manifest declares exactly what the app reads, and every unused health permission is removed
+  (`tools:node="remove"`; held by `test:phone-app`). Phone-only code loads only in the phone app. The health reads are
+  asked from a Profile switch, never at open (`verify:health-steps` and siblings).
+- The web-app address appears once, as a FALLBACK for the sign-in link's return address when the page has no origin
+  (`auth.ts` `LIVE_APP_ADDRESS`); inside the Android app the origin is the app's own, so a tester is never sent to the
+  website. To confirm on a device: the email-change and password links (they open in the browser by design).
+
+### The tester's steps, in plain words
+1. Join the test with the link Ashley sends (it opens a Google Play page; tap "Become a tester").
+2. Install Personal TrAIner from the Play Store on your Android phone (the link on that page, or search the Play Store
+   once you have joined).
+3. Open it and set up your plan (about three minutes), then use it as you would: train, log, eat, ask the coach.
+4. Stay in the test for at least 14 days in a row and do not uninstall the app; that is what lets the app go public.
+5. Tell us what is wrong from inside the app (below).
+
+### The welcome message he can send (draft; wording is his)
+> Thanks for testing Personal TrAIner. 1) Tap this link and "Become a tester": <opt-in link>. 2) Install the app from the
+> Play Store. 3) Set up your plan and use it for real: train with it, log your meals, ask the coach anything.
+> Please keep the app installed and stay in the test for at least 14 days: Google needs 12 testers for 14 days in a row.
+> Found something wrong? Tap the bug icon (top of any screen), or "Report a problem" on an exercise's ⋮ menu, or the flag
+> on a meal or on any coach reply. If you're happy to, switch on Profile > Help test the app: it records what you tap
+> (never passwords or emails) so I can see exactly what went wrong. You can switch it off any time.
+> If you have a Galaxy or other Wear OS watch, the app has a watch app too: <watch paragraph, see "The watch" below>.
+
+### Play Console checklist (his machine; the console is his)
+- [ ] App created with the id `uk.co.personaltrainerapp` (permanent).
+- [ ] A release in **Testing > Closed testing**, with **versionCode raised** for every upload (the repo is at
+      versionCode 2 / 1.1; the watch app at 1001).
+- [ ] Testers: a list of emails or a Google Group; **12 or more** opted in, kept for **14 days** without a gap.
+- [ ] **Data safety form updated to what the app collects TODAY** (docs/store/listing.md is out of date: it says steps
+      only). Add: Health and fitness (steps, distance, active calories, heart rate, resting heart rate, exercise
+      sessions and sleep, each read only when switched on in Profile; sleep is not stored); **Location: precise** (a walk
+      or run's route from the watch's GPS, kept with the walk, his to delete); **App activity: app interactions** and
+      **App info and performance: crash logs and diagnostics** (the tester recording, only for those who switch it on,
+      kept 90 days, reports 1 year); **Photos**: read once for the coach and not stored (say so; Google may not count it
+      as collected); Messages (the coach chat); Email (optional). Shared: none (Gemini, Resend as service providers).
+- [ ] **Health Connect declaration** updated the same way: READ_STEPS, READ_DISTANCE, READ_ACTIVE_CALORIES_BURNED,
+      READ_HEART_RATE, READ_RESTING_HEART_RATE, READ_EXERCISE, READ_SLEEP (each with its reason; listing.md has steps).
+- [ ] **Account deletion**: in the app (Profile > Your data > Delete everything, which from migration 20261201120000
+      deletes the sign-in too), AND a **web URL** for the form: the privacy page's "Delete your account" section
+      (`/privacy.html#delete-account`). The migration must be applied before the release goes to testers.
+- [ ] Privacy policy URL: https://personal-tr-a-iner-claude-yco8.vercel.app/privacy.html
+- [ ] Sign-in for Google's review: none needed (the app makes an account on first open); say so in the review notes.
+- [ ] Target audience: 16 and over (the app stops anyone younger at setup, his 26 Nov ruling); not designed for children.
+- [ ] AI-generated content: the coach's replies are AI; each has an in-app report flag (already in listing.md).
+
+### What could fail review or break for a tester who installed from Play
+1. **Data safety and Health Connect answers out of date** (above): the commonest rejection; fix before uploading.
+2. **Account deletion**: built (this branch), live only once the migration is applied; until then the button says it
+   is not switched on and deletes nothing. A web deletion URL is required in the form.
+3. **Location on the watch** (`ACCESS_FINE_LOCATION`, foreground location service for the route): needs the location
+   declaration in the Console and a prominent in-app reason before the system prompt (the route is asked on tap; to
+   confirm on a device that the reason shows first).
+4. **Bluetooth (heart rate strap)** on Android 12+ is `neverForLocation`; the location permission is capped at Android
+   11 for the old scan rule. Fine as declared.
+5. Age gate: 16+ (setup stops younger). OK.
+6. No unused permissions found in the phone manifest.
+
+### Prompt for his machine (Android checks the cloud cannot run)
+```
+In the PersonalTrAIner repo on Windows (PowerShell), on branch main after the lead merges the beta-prep work:
+WHY: the private beta is Google Play's closed test, so the Android app is what testers use. These checks need a real
+Android phone (or an emulator with Play services) and cannot run in the cloud.
+1. npm ci; npm run test:phone-app; npm run phone:sync; build and install the debug app on the phone (as in Prompt 1).
+2. Uninstall any earlier copy first, so it opens as a brand-new person. Walk: the welcome page, Get started, the whole
+   setup, Generate My Plan, the tour to the end. Report anything that looks wrong, with a screenshot.
+3. Sign-up/sign-in INSIDE the app: Profile > Account, save an email; confirm the email's link returns to the app (not a
+   browser tab left on the website). Then Sign out of this phone, and "I already have an account" to sign back in.
+4. No signal on first open: put the phone in aeroplane mode, force-stop the app, open it. Report what shows.
+5. Health permissions asked only on tap: confirm NO permission prompt appears at open or during setup; then Profile >
+   Steps from your phone: the Health Connect sheet appears only then.
+6. Delete account (once migration 20261201120000 is on the TEST project): Profile > Your data > Delete everything,
+   type delete; confirm the app returns to the welcome page and the email can no longer sign in.
+Done = a short report per step, with screenshots of anything wrong. Nothing is uploaded or published.
+```

@@ -184,7 +184,7 @@ console.log('\n§5 The plan\'s first day has no last night (15 Nov 2026, Marcus:
   check('a plan that began a month ago is untouched: day one\'s lunch is still last night\'s dinner', notYet[0].day.chosen.lunch?.leftoverFrom === 'dinner')
   const app = readFileSync('src/App.tsx', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
   const shapeBlock = app.slice(app.indexOf('const mealShape: MealShape = useMemo('), app.indexOf('const mealRotation = useMemo('))
-  check('the app puts his first day on the one shape the tab and the list share', /firstDay: profile\?\.created_at \? todayLocal\(new Date\(profile\.created_at\)\) : undefined/.test(shapeBlock) && /profile\?\.created_at\]\)/.test(shapeBlock))
+  check('the app puts his first day on the one shape the tab and the list share', /firstDay: profile\?\.created_at \? todayLocal\(new Date\(profile\.created_at\)\) : undefined/.test(shapeBlock) && /\[[^\]]*profile\?\.created_at[^\]]*\]\)/.test(shapeBlock))
 }
 
 {

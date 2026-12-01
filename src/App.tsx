@@ -534,7 +534,9 @@ function App() {
     elsewhere: profile?.meals_elsewhere,
     // The plan's first day, his own local date: its lunch is never "last night's dinner" (meal-rotation.ts MealShape).
     firstDay: profile?.created_at ? todayLocal(new Date(profile.created_at)) : undefined,
-  }), [profile?.meals_per_day, profile?.include_snacks, profile?.breakfast_style, profile?.batch_cooking, profile?.meals_elsewhere, profile?.meal_variety, profile?.created_at])
+    // Pregnant: the week the app chooses holds at most two portions of oily fish (his ruling 1 Dec 2026).
+    pregnant: profile ? isPregnant(profile) : undefined,
+  }), [profile?.meals_per_day, profile?.include_snacks, profile?.breakfast_style, profile?.batch_cooking, profile?.meals_elsewhere, profile?.meal_variety, profile?.created_at, profile?.health_conditions, profile?.dietary_preferences])
   const mealRotation = useMemo(
     // Built from THIS WEEK'S MENU (9 Nov 2026, meal-menu.ts): a deep pool is never searched whole. The same object
     // serveDates draws for today, so the strip finds this rotation again rather than building its own.
