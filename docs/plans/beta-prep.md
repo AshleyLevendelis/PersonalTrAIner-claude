@@ -108,3 +108,16 @@ CSCS review of the proposal: (1) training effect: a first set near the intended 
 (2) takes away: some margin on a person who overstates their level, at dumbbell weights only; (3) fundamentals:
 overload and the testing week's purpose restored; (4) no floor or ceiling redefined, the kit and table ceilings still
 bind; (5) in scope.
+
+### #1 as built (1 Dec 2026)
+
+- BUILT: change 1. A dumbbell pair or a single bell takes at least 0.75 of the estimate in the testing week; barbell,
+  machine and cable keep the tier factor. `measure:testing-week-floor` (144 plans, 1,106 hand-held slots): at the
+  2 kg floor 161 (14.6%) -> 48 (4.3%), median 6 -> 8 kg. Her curls 2 -> 4 kg, press 4 -> 6, row 6 -> 10; the 65-year-old's
+  kettlebell deadlift 4 -> 6; an advanced deadlift unchanged at 65 kg.
+- FOUND ON THE WAY AND FIXED: a lift swapped in for the whole block stepped week 2 from the weight it was first priced
+  at, while the day's passes had lowered week 1's row; Single-Arm Dumbbell Bench Press printed 14 then 18 kg. Week 2
+  now steps from the weight week 1 shows (`test:block-swap-reach`, which found it).
+- NOT BUILT: change 2 (week 2 of an unlogged testing week). Tried and taken out: it moved four other gates' subjects
+  (reps walking, hold labels, the rep ceiling's sample), more than its worth while a logged testing week already resets
+  week 2 on the day. An unlogged testing week still repeats in week 2.

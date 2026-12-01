@@ -707,7 +707,10 @@ async function main() {
     const over = (k: 'added' | 'was', x: number) => cases.filter(c => c[k] / c.own > x)
     console.log(`    ${cases.length} additions on ${calibratingPlans} plans with a testing week; over 1.25x the plan's own: ${over('was', 1.25).length} before, ${over('added', 1.25).length} after`)
     check('the grid is big enough to mean something', cases.length >= 300 && calibratingPlans >= 6, { cases: cases.length, calibratingPlans })
-    check('the old pricing put most additions well over the plan\'s own number (the grid holds the defect)', over('was', 1.5).length > cases.length / 2, { over: over('was', 1.5).length, of: cases.length })
+    // A COUNT, NOT "MOST" (1 Dec 2026): the testing week stopped halving a hand-held weight, so the plan's own numbers
+    // rose and fewer additions sit 1.5x over them (133 of 390 after). The guard asks only that the grid still holds
+    // the defect in strength; the requirement is the check below.
+    check('the old pricing put many additions well over the plan\'s own number (the grid holds the defect)', over('was', 1.5).length >= 100, { over: over('was', 1.5).length, of: cases.length })
     check('an added lift is within 1.25x of the plan\'s own number in at least 97% of cases', over('added', 1.25).length <= cases.length * 0.03, { over: over('added', 1.25).length, of: cases.length, e: over('added', 1.25).slice(0, 4) })
     check('...and never twice it', over('added', 2).length === 0, over('added', 2).slice(0, 4))
     check('...and never under half of it', cases.filter(c => c.added / c.own < 0.5).length === 0, cases.filter(c => c.added / c.own < 0.5).slice(0, 4))

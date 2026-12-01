@@ -384,9 +384,11 @@ console.log('\n2b. The coach is not on the path to first paint')
   // MEASURED 663 on the merged tree.
   // MOVED 28 Nov 2026: 672 -> 678, Builder E's item 1 (four coach routes: their rows in the shared action list and the
   // receipts, which the first paint carries). MEASURED 672 that day; the last commit measured 671.
-  headroom('first paint fetches', firstLoadGzip, 678, 'kB gzipped')
+  // MOVED 1 Dec 2026: 678 -> 685, Builder B1's beta prep (the testing week's hand-held price, in the plan code the first
+  // chunk carries). MEASURED 677 on the branch without it, 678 with it; 8 kB over 677.
+  headroom('first paint fetches', firstLoadGzip, 685, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
-    firstLoadGzip < 678, { firstLoadGzip, files: firstLoad.map(c => c.name) })
+    firstLoadGzip < 685, { firstLoadGzip, files: firstLoad.map(c => c.name) })
   check('...and neither the coach nor the markdown renderer is among those files',
     !firstLoad.some(c => c.name.startsWith('ChatAssistant') || c.name.startsWith('vendor-markdown')),
     firstLoad.map(c => c.name))

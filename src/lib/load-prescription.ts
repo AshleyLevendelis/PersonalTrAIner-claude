@@ -1481,6 +1481,9 @@ const CALIBRATION_WEEK_CONSERVATISM_BY_EXPERIENCE: Record<TrainingExperience, nu
   advanced: 0.45,
 }
 
+/** The testing week's factor on a dumbbell pair or a single bell: three quarters, one probe step under the estimate. */
+export const HAND_HELD_TESTING_WEEK_FACTOR = 0.75
+
 // Every loading week after a trainee's calibration week, for as long as an
 // exercise stays unverified (no known working weight, no logged history) —
 // not just the first block. A percentage-of-standards schedule (this file
@@ -2141,7 +2144,16 @@ export function prescribeLoad(
       // conservative body compounds to absurdity (a 100kg man on 2kg
       // dumbbells) without adding safety.
       const experienceTier = profile.training_experience || 'novice'
-      estimate *= CALIBRATION_WEEK_CONSERVATISM_BY_EXPERIENCE[experienceTier]
+      // A HAND-HELD WEIGHT IS NEVER HALVED FOR THE TESTING WEEK (beta prep, 1 Dec 2026, CSCS, mine). The tier factor
+      // exists for an overclaimed level on a heavy bar (an advanced deadlift: 142.5 kg for twelve easy reps without
+      // it, 65 kg with it). On a dumbbell pair or a single bell the same factor, on top of week 1's already-easy RPE
+      // 5-6 and the per-hand split, put an experienced woman on 2 kg curls and 4 kg presses: about RPE 2, a set
+      // that tells the search nothing and needs three or four "Easy" taps of 2 kg to climb out of. Here the testing
+      // week starts one probe step under the estimate, and an overclaim costs a few kilos at most.
+      const factor = mode === 'dumbbell' || mode === 'single_implement'
+        ? Math.max(CALIBRATION_WEEK_CONSERVATISM_BY_EXPERIENCE[experienceTier], HAND_HELD_TESTING_WEEK_FACTOR)
+        : CALIBRATION_WEEK_CONSERVATISM_BY_EXPERIENCE[experienceTier]
+      estimate *= factor
     }
 
     // A per-side prescription is half the standard's total — two-implement

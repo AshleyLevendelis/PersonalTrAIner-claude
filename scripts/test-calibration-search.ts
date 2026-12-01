@@ -396,7 +396,7 @@ console.log('\n6. The sentence and the plan agree, when the person has said what
   setRandomSource(seededRngFromKey('sam:2'))
   const sam = {
     ...profile, fitness_goal: 'fat_loss', equipment_access: 'minimalist', injuries: ['shoulders'],
-    training_style: 'bodybuilding', session_duration_preference: '30-45', max_dumbbell_kg: 24, weight_kg: 82,
+    training_style: 'bodybuilding', session_duration_preference: '30-45', max_dumbbell_kg: 24, weight_kg: 70,
     training_days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
       .map(d => ({ day: d, available: ['Monday', 'Tuesday', 'Thursday', 'Saturday'].includes(d) })),
   } as unknown as UserProfile
@@ -405,6 +405,8 @@ console.log('\n6. The sentence and the plan agree, when the person has said what
   // Deadlift, and with it and the one-leg dumbbell RDL in the pool the week-to-week rotation traded his Romanian
   // Deadlifts away before the deload (0 of 60 seeds kept them). This check is about the RDL's anchor, so the plan is
   // made with the RDL as his only hinge, as it was until then.
+  // 70 KG, AN INPUT (1 Dec 2026): the case needs his Romanian deadlifts printed UNDER his 24 kg dumbbells. Once the
+  // testing week stopped halving a hand-held weight, at 82 kg they printed at the limit itself and the case no longer bound.
   const samPlan = generateMesocycle(sam, undefined, ['Kettlebell Deadlift', 'Single-Leg Dumbbell RDL'])
   console.log = quiet
   resetRandomSource()
