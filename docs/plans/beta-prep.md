@@ -83,3 +83,28 @@ waits up to 45 s before the error (a "still thinking" line would help, polish).
 5. (a) re-order a saved plan's day on open; (b) the program view and today's card agree.
 6. #11, #12: measure, then fix or record why not.
 7. #2, #3: his answers.
+
+## Plan for #1, the light first-week weights (CSCS, mine; load prescription, so planned before built)
+
+TRACED (engine-tracer, numbers reproduced by calling `prescribeLoad`): four factors multiply. The week-1 target is
+already easy (RPE 5-6 at 11-15 reps, about 0.89 of the 10-rep RPE 8 reference); the testing week then multiplies by
+0.50 (experienced) or 0.55 (beginner); a dumbbell pair is halved per hand; and rounding to the nearest 2 kg takes
+2.36 to 2. Without the testing-week factor the same slots read curls 4, shoulder press 8, KB deadlift 8. Two knock-ons:
+a 2 kg answer takes three or four "Easy" taps (+2 kg each) to reach a real weight, more than a 3-set lift offers; and
+week 2 then repeats week 1 because a 2 kg step is over 12% of a light dumbbell, which switches the weekly ramp off.
+
+WHY THE FACTOR EXISTS, and must stay where it bites: an advanced man's deadlift prices at 142.5 kg for 12 easy reps
+without it, 65 kg with it. An overclaimed level costs most on a heavy barbell lift.
+
+PROPOSED, each measured on the grid before and after (week-1 per-hand loads at the 2 kg floor; the testing-week and
+load gates: `calibration-search`, `testing-week-both-ways`, `load-ceilings`, `primer-load`, `quality`):
+1. Keep the factor for barbell, machine and cable work. For a dumbbell pair or a single bell, the testing-week figure
+   is never below three quarters of the undiscounted estimate (one probe step under it), because the absolute risk of
+   an overclaimed curl is a few kilos and the cost of a 2 kg probe is a wasted testing week.
+2. Week 2 of a lift that is still unverified (nothing logged in the testing week) is priced from the undiscounted
+   estimate, not frozen at the probe.
+3. Not changed: the probe steps, the rounding, the standards table (a coaching judgement to review on its own).
+CSCS review of the proposal: (1) training effect: a first set near the intended RPE 5-6 instead of about RPE 2;
+(2) takes away: some margin on a person who overstates their level, at dumbbell weights only; (3) fundamentals:
+overload and the testing week's purpose restored; (4) no floor or ceiling redefined, the kit and table ceilings still
+bind; (5) in scope.
