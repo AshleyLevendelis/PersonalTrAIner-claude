@@ -158,7 +158,7 @@ wrong.
 1. Testing-week factor by experience, every implement: beginner 0.55 (as now, his "as now"), novice 0.70,
    intermediate 0.85, advanced 0.85; the hand-held floor of 0.75 stays for beginners. After, man 85 kg intermediate:
    squat 72.5, bench 47.5, deadlift 95, row 47.5, OHP 32.5; advanced: squat 95, bench 72.5, deadlift 120, row 60,
-   OHP 42.5 (computed as 0.85 x the undiscounted RPE 5-6 figure, rounded down to the plate step; measured on the grid
+   OHP 42.5 (worked out as 0.85 x the undiscounted RPE 5-6 figure, rounded to the plate step; to be measured on the grid
    before building). Why not 1.0: the standards table is a population estimate and an overclaim is unverified; 0.85 is
    one to two plate steps of room, which the "How was set 1?" answer recovers in one tap.
 2. In-session: today, an "Easy" answer moves the next set +10% or one step; the set nudge (3+ reps over the range)
