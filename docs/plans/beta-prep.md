@@ -1,0 +1,85 @@
+# Private beta prep: a new person's first day (Builder B1, 1 Dec 2026)
+
+His ruling of 1 Dec 2026, "Private beta prep": before 5-10 friends are invited, the path a NEW person walks must be
+good. This file is the audit (phase 1) and the fix list (phase 2).
+
+## How it was walked
+
+`node .tour-harness/beta-walk.mjs` (an audit walker, not a gate) boots the WHOLE app as a phone that has never seen it
+(`app-boot.html?fresh`: App.tsx's own start, the fake database), and walks one persona from the welcome page through
+setup, Generate My Plan, the whole tour, Home, the first Exercise day (start, log every set the run button offers,
+answer "How was set 1?", Finish anyway, rate the session), Nutrition day 1 (open a meal, swap it, tick it eaten) and the
+first coach chat ("What should I do today?"). Every screen is screenshotted at 390x844 and was read.
+
+Four personas, all `PERSONA=` values in the walker:
+
+| persona | who | setup answers that matter |
+|---|---|---|
+| `beginner` | Jo, 33, man, 92 kg, sedentary | fat loss, beginner, full gym, Tue/Thu/Sat, 45-60 min |
+| `dumbbell` | Priya, 37, woman, 63 kg | muscle growth, **experienced**, minimalist with only dumbbells + flat bench ticked, Mon/Tue/Thu/Sat |
+| `senior` | Margaret, 65, woman, 71 kg | functional, beginner, full gym, knees, Tue/Thu/Sat, 30-45 min |
+| `pregnant` | Sophie, 32, woman, 66 kg | functional, some experience, full gym, **Pregnant** ticked, Mon/Wed/Fri (first open is a rest day) |
+
+**What a harness walk cannot tell you.** The setup coach is a stand-in that asks the next open question (no model is
+reachable from a cloud session), so the coach's own wording in setup is not audited. Meals come from the app's own
+library (the `generate-meals` model call answers nothing here), so a real new person's wait for meals is unmeasured.
+The training coach is unreachable on purpose, which is the "coach is down" case. No service worker runs in the harness,
+so "no signal" is covered by the existing `verify:gym-offline` and `verify:app-boot`, not by this walk. The real
+date is the app's today for a new profile (1 Dec 2026, a Tuesday).
+
+**One early "finding" was the harness:** chin-ups for the dumbbell persona (the walker un-ticked the pre-ticked
+dumbbells). **And one I first wrote off as the harness was real**, recorded because the wrong call is the useful part:
+the first run used the machine's calendar for the new person (1 Dec) while the fake database stamped the profile with
+its fixed date (16 Sep), so a day-1 "leftovers" lunch looked like a clock mismatch. With both on one date
+(`app-boot.html?fresh&anchor-new`), it was still there, and so was "Protein is behind — 147g to go" at noon on sign-up
+day: finding #0 below.
+
+## What works (verified on screen, all four personas)
+
+- Welcome page in ~0.4 s, Get started straight into setup.
+- Setup: 13-15 questions, one a screen, every card answered by tap, the summary reads back every answer, Generate My
+  Plan builds in 1.4-2.4 s. No page errors in any run.
+- The tour: all 22 stops complete with real taps, including the gated "log a set" stop, on a training day and on a
+  rest day (the rest day puts up the next session as practice, as designed).
+- First workout: Start, the run button logs warm-ups and working sets, "How was set 1?" moves the next set, Finish
+  anyway names what is left, the summary counts sets and volume and asks 1-10.
+- Nutrition: the day's meals on target, a swap with Undo, the eaten tick with Undo.
+- The coach's welcome message names day one's session.
+
+## Findings, ranked
+
+Severity: **blocks** (stops a new person), **confuses** (wrong number, dead end or missing explanation), **polish**.
+Screenshots are in the session scratchpad (`beta/<persona>/NN-*.png`); paths are given by persona and step name.
+
+| # | sev | what a new person sees | where | owner |
+|---|---|---|---|---|
+| 0 | confuses | **FIXED.** Straight after setup the profile the app keeps had no sign-up date (the save asked the database for the id only), so every first-day rule read "not today" until the app was reopened: day 1's lunch was "LEFTOVERS" of a dinner nobody cooked, and Nutrition said "Protein is behind — 147g to go" at noon on sign-up day | `beta2/beginner/63-nutrition-open` | mechanical; `verify:first-day` |
+| 1 | confuses | **First-week weights far too light for anyone past beginner**: an EXPERIENCED woman (2+ years) gets 2 kg curls and kickbacks, 4 kg shoulder press, 6 kg rows and floor press; a 65-year-old beginner a 4 kg kettlebell deadlift and 2 kg presses. The file's own history names "2 kg curls" as the defect it fixed. Cause found: the testing week multiplies the estimate by 0.50 for an experienced lifter (0.55 beginner), on top of an estimate that is already the cautious one | `dumbbell/47-exercise-full`, `senior/*exercise-summary` | CSCS, mine; load prescription, so plan before build |
+| 2 | confuses | **A pregnant woman's brand-new meal plan holds about 5 portions of oily fish, and the first thing Nutrition says is to swap one or two herself** (NHS: 2 a week). His 15 Nov ruling is "counted and said, never banned", so this is behaving as ruled; the question is whether a NEW plan should be built under the limit | `pregnant/*nutrition-open` | **his question** |
+| 3 | confuses | **No way to delete the account itself.** Profile's "Delete everything" removes the plan and logs but leaves the sign-in (the email) behind, so a friend who wants out cannot fully leave; the app stores can require this. Needs a server-side step (a function with the service key) | Profile, Your data | **his question** + a deploy |
+| 4 | confuses | **A lift with no printed weight asks a beginner to "type the weight" with no hint** (Landmine Rotation: boxes read "enter kg", run button "Set 1 · Landmine Rotation: type the weight") | `beginner/*exercise-midway` | mechanical + CSCS (what to suggest) |
+| 5 | confuses | **"Add a drop · 25kg" on a beginner's first ever working set, in the testing week.** A drop set is an intensity technique; a beginner finding their weight should not be offered one | `beginner/*exercise-ask-*` | CSCS, mine |
+| 6 | confuses | **"One set left."** in the coach line after the first set of a two-set warm-up drill, under a session of 18 sets: reads as the session | `beginner/*exercise-log-0` | mechanical (wording names the exercise) |
+| 7 | confuses | **Coach down: the first answer a new person gets is "Something went wrong on my side. Response failed — tap to retry"**, and "What should I do today?" is a question the app can answer itself (it knows today's session). Nothing says the rest of the app still works | `*/chat-reply` | screen wording mechanical; an app-side answer is his (what the app may say) |
+| 8 | polish | Setup's progress counter changes its total mid-way ("1 of 14" then "4 of 15") | `*/setup-*` | mechanical |
+| 9 | polish | The birthday/height/weight card shows grey example numbers (178 cm, 87 kg) that read as already filled in | `*/setup-age` | mechanical |
+| 10 | polish | The diet screen opens scrolled, so its question is cut off under the header ("…need to know about?") | `*/setup-dietaryPreferences` | mechanical |
+| 11 | check | Sedentary 92 kg beginner, week 1: a 10-minute **Hard** rowing finisher (6 × 20 s) after a ~60-minute session | `beginner/*exercise-midway` | CSCS, mine: measure against the beginner conditioning dose first |
+| 12 | check | Pregnant, some experience: kettlebell swings (10 kg × 5) as Monday's primer | plan read | CSCS, mine: against `pregnancy-rules.ts` |
+| (a) | known | A saved plan keeps a dumbbell press after the lateral raises until that day is edited or rebuilt | BACKLOG 30 Nov | mine |
+| (b) | known | The full-program view shows the standard estimate for a never-logged lift where today's card shows the related-lift price | BACKLOG 30 Nov | mine |
+
+Not findings, measured: setup asks no heaviest-dumbbell question (his ruling, never asked; Exercise asks it on the
+day, seen); a new person's first open on a non-training day reads "Rest day" with tomorrow's session named; the coach
+waits up to 45 s before the error (a "still thinking" line would help, polish).
+
+## Recommended fix order
+
+1. #1 light first-week weights (plan first: trace, measure the grid, then change the testing-week multiplier or its
+   floor; safety-adjacent).
+2. #4 a hint for an unpriced loaded lift; #5 no drop offer in a beginner's testing week; #6 the "one set left" wording.
+3. #7 the coach-down screen wording (say the plan and logging still work); an app-side answer only if he says yes.
+4. #8-#10 setup polish.
+5. (a) re-order a saved plan's day on open; (b) the program view and today's card agree.
+6. #11, #12: measure, then fix or record why not.
+7. #2, #3: his answers.

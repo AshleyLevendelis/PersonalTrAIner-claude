@@ -819,6 +819,8 @@
     "verify:planned-rounds": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/planned-rounds.mjs",
     "test:account-auth": "tsx scripts/test-account-auth.ts",
     "verify:welcome": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/welcome.mjs",
+    "verify:first-day": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/first-day.mjs",
+    "audit:beta-walk": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/beta-walk.mjs",
     "test:testing-week-both-ways": "tsx scripts/test-testing-week-both-ways.ts",
     "test:move-logged-sets": "tsx scripts/test-move-logged-sets.ts",
     "test:primer-dose": "tsx scripts/test-primer-dose.ts",

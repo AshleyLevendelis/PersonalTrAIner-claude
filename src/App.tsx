@@ -2093,7 +2093,10 @@ function App() {
         carbs_g: enrichedProfile.carbs_g,
         fat_g: enrichedProfile.fat_g,
     }
-    let { data, error: insertError } = await supabase.from('fitness_profiles').insert(profileInsert).select('id').maybeSingle()
+    // THE SIGN-UP INSTANT COMES BACK WITH THE ID (beta prep, 1 Dec 2026): the database stamps created_at, and the profile
+    // this session keeps must carry it, or every first-day rule reads "not today" until the app is reopened: day one's
+    // lunch was labelled last night's leftovers and Nutrition said "Protein is behind — 147g to go" at noon on sign-up.
+    let { data, error: insertError } = await supabase.from('fitness_profiles').insert(profileInsert).select('id, created_at').maybeSingle()
     // COLUMNS WHOSE MIGRATIONS MAY NOT HAVE RUN YET: each is dropped and the insert retried, so a pending
     // migration costs that one answer and never the whole profile.
     {
@@ -2105,7 +2108,7 @@ function App() {
         if (!column) break
         const { [column]: _notYet, ...without } = pending
         pending = without
-        ;({ data, error: insertError } = await supabase.from('fitness_profiles').insert(pending).select('id').maybeSingle())
+        ;({ data, error: insertError } = await supabase.from('fitness_profiles').insert(pending).select('id, created_at').maybeSingle())
       }
     }
 
@@ -2150,6 +2153,8 @@ function App() {
       setMesocycleCreatedAt(snapPlanStart(new Date().toISOString(), mesocycleData[0]?.days))
     }
 
+    // Kept even when the save failed: the profile in hand began today either way.
+    enrichedProfile.created_at = (data as { created_at?: string | null } | null)?.created_at ?? new Date().toISOString()
     if (data) {
       enrichedProfile.id = data.id
       localStorage.setItem(STORAGE_KEY, data.id)
