@@ -539,6 +539,30 @@ try {
     check('nobody signed out can run it', /permission/i.test(expectRefused(`SELECT * FROM prune_inactive_accounts();`, { role: 'anon' }) ?? ''))
     check('...nor anybody signed in', /permission/i.test(expectRefused(`SELECT * FROM prune_inactive_accounts();`, { role: 'authenticated', uid: UID_A }) ?? ''))
   }
+
+  console.log('\n14. Delete my account: his data AND his sign-in, nobody else\'s (his ruling 1 Dec 2026, "Yes, full delete")')
+  {
+    const U = n => `55555555-0000-4000-8000-${String(n).padStart(12, '0')}`
+    const P = n => `66666666-0000-4000-8000-${String(n).padStart(12, '0')}`
+    psql(`INSERT INTO auth.users (id, email) VALUES ('${U(1)}', 'leaving@example.test'), ('${U(2)}', 'staying@example.test');`)
+    const profile = (pid, uid) => `INSERT INTO fitness_profiles (id, owner_id, age, gender, height_cm, weight_kg, activity_level, fitness_goal, training_days, preferred_time, display_name)
+      VALUES ('${pid}','${uid}',30,'female',170,70,'moderate','muscle_gain','["mon"]','morning','N${pid.slice(-2)}');`
+    // Two plans for the person leaving (an old one from "New Plan" and today's), one for somebody else.
+    psql(profile(P(1), U(1)) + profile(P(2), U(1)) + profile(P(3), U(2)))
+    psql(`INSERT INTO chat_messages (profile_id, role, content) VALUES ('${P(1)}','user','leaving says hi'), ('${P(3)}','user','staying says hi');
+      INSERT INTO ai_usage_daily (scope, function_name, requests) VALUES ('profile:${P(1)}', 'chat-gemini', 3), ('profile:${P(3)}', 'chat-gemini', 2);`)
+    const count = sql => psql(sql)
+    check('signed out, it is refused and deletes nothing', !!expectRefused(`SELECT delete_my_account();`, { role: 'anon' })
+      && count(`SELECT count(*) FROM auth.users WHERE id IN ('${U(1)}','${U(2)}');`) === '2')
+    psql(`SELECT delete_my_account();`, { role: 'authenticated', uid: U(1) })
+    check('his sign-in (and its email) is gone', count(`SELECT count(*) FROM auth.users WHERE id = '${U(1)}';`) === '0')
+    check('...both his plans are gone, and the rows under them', count(`SELECT count(*) FROM fitness_profiles WHERE owner_id = '${U(1)}' OR id IN ('${P(1)}','${P(2)}');`) === '0'
+      && count(`SELECT count(*) FROM chat_messages WHERE content = 'leaving says hi';`) === '0')
+    check('...and his usage counter, which has no foreign key', count(`SELECT count(*) FROM ai_usage_daily WHERE scope = 'profile:${P(1)}';`) === '0')
+    check('the other person is untouched: sign-in, plan, messages and counter',
+      count(`SELECT count(*) FROM auth.users WHERE id = '${U(2)}';`) === '1' && count(`SELECT count(*) FROM fitness_profiles WHERE id = '${P(3)}';`) === '1'
+      && count(`SELECT count(*) FROM chat_messages WHERE content = 'staying says hi';`) === '1' && count(`SELECT count(*) FROM ai_usage_daily WHERE scope = 'profile:${P(3)}';`) === '1')
+  }
 } finally {
   stop()
 }

@@ -61,7 +61,11 @@ function fakeFrom(table: string) {
 }
 
 const { setSupabaseClient } = await import('../src/lib/supabase')
-setSupabaseClient({ from: fakeFrom } as never)
+const rpcs: string[] = []
+let rpcError: { code?: string; message?: string } | null = null
+let signedOut = 0
+setSupabaseClient({ from: fakeFrom, rpc: async (name: string) => { rpcs.push(name); return { data: null, error: rpcError } },
+  auth: { signOut: async () => { signedOut++; return { error: null } } } } as never)
 const userData = await import('../src/lib/user-data')
 
 console.log('\n1. The export reads every table it lists, and admits what it could not')
@@ -108,22 +112,32 @@ console.log('\n1. The export reads every table it lists, and admits what it coul
   check('the summary counts real rows, so the user is told a true number', summary.total > 0, summary.total)
 }
 
-console.log('\n2. The delete removes the profile, and the counter row that cannot cascade')
+console.log('\n2. Delete everything deletes the ACCOUNT, sign-in included, in one database call (his ruling 1 Dec 2026)')
 {
-  deletes.length = 0
-  const result = await userData.deleteAllUserData('prof-1')
+  deletes.length = 0; rpcs.length = 0; rpcError = null; signedOut = 0
+  const result = await userData.deleteMyAccount()
   check('it succeeds', result.ok, result)
-  check('it deletes the profile row — the one every cascade hangs off',
-    deletes.some(d => d.table === 'fitness_profiles' && d.column === 'id' && d.value === 'prof-1'), deletes)
-  // ai_usage_daily deliberately has no foreign key: it must outlive the
-  // profile it is rate-limiting, so it cannot cascade and must be cleared.
-  check('...and the usage counter, which has no foreign key by design',
-    deletes.some(d => d.table === 'ai_usage_daily' && d.value === 'profile:prof-1'), deletes)
+  check('it is ONE call to the database function that deletes the data and then the sign-in, all or nothing',
+    rpcs.length === 1 && rpcs[0] === 'delete_my_account', rpcs)
+  check('...and never deletes table by table from the phone (a half-delete is what it replaces)', deletes.length === 0, deletes)
+  check('...then this phone signs out', signedOut === 1, signedOut)
 
-  const src = stripComments(readFileSync(join(ROOT, 'src/lib/user-data.ts'), 'utf8'))
-  check('it does NOT hand-roll a list of per-table deletes',
-    (src.match(/\.delete\(\)/g) ?? []).length <= 2,
-    (src.match(/\.delete\(\)/g) ?? []).length)
+  rpcs.length = 0; signedOut = 0; rpcError = { code: 'PGRST202', message: 'Could not find the function public.delete_my_account' }
+  const missing = await userData.deleteMyAccount()
+  check('before the database has the function, it refuses and deletes nothing', !missing.ok && missing.error === userData.ACCOUNT_DELETE_NOT_READY && deletes.length === 0, { missing, deletes })
+  check('...and stays signed in', signedOut === 0, signedOut)
+
+  rpcError = { code: '23503', message: 'boom' }
+  const failed = await userData.deleteMyAccount()
+  check('a failing delete says so and stays signed in', !failed.ok && failed.error === 'boom' && signedOut === 0, { failed, signedOut })
+  rpcError = null
+
+  const sql = readFileSync(join(ROOT, 'supabase/migrations/20261201120000_delete_my_account.sql'), 'utf8').replace(/--.*$/gm, '')
+  const at = (re: RegExp) => sql.search(re)
+  check('the function acts on the caller only, and refuses no sign-in', /uid uuid := auth\.uid\(\)/.test(sql) && /IF uid IS NULL THEN\s+RAISE EXCEPTION/.test(sql) && !/delete_my_account\(\s*\w/.test(sql))
+  check('...data first (the counters, then the profiles every table cascades from), the sign-in last',
+    at(/DELETE FROM ai_usage_daily/) > 0 && at(/DELETE FROM ai_usage_daily/) < at(/DELETE FROM fitness_profiles WHERE owner_id = uid/) && at(/DELETE FROM fitness_profiles WHERE owner_id = uid/) < at(/DELETE FROM auth\.users WHERE id = uid/))
+  check('...callable by a signed-in person, never by anon', /GRANT EXECUTE ON FUNCTION public\.delete_my_account\(\) TO authenticated/.test(sql) && /REVOKE ALL ON FUNCTION public\.delete_my_account\(\) FROM anon/.test(sql))
 }
 
 console.log('\n3. Every user table still cascades from the profile')
@@ -168,7 +182,9 @@ console.log('\n4. The screen makes deletion deliberate, and says what it costs')
     /disabled=\{deleteConfirm\.trim\(\)\.toLowerCase\(\) !== 'delete'/.test(screen))
   check('the warning names what is lost, rather than saying "are you sure"',
     /every weigh-in and logged set/.test(screen) && /cannot be undone/.test(screen))
-  check('a failed delete is reported', /Couldn't delete your data/.test(screen))
+  check('a failed delete is reported, and says nothing was deleted', /Couldn't delete your account, so nothing was deleted/.test(screen))
+  check('the warning says the sign-in and email go too (his "full delete")', /account and its sign-in \(your email too\)/.test(screen))
+  check('the screen calls the full delete, never the old data-only one', /deleteMyAccount\(\)/.test(screen) && !/deleteAllUserData/.test(screen))
 
   // The duplicate-rule trap: a second list of localStorage keys to clear,
   // living beside handleReset's, is what test:reset-clears-draft exists to
