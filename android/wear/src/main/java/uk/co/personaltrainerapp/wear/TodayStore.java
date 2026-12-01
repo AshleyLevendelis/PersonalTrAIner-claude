@@ -223,6 +223,42 @@ final class TodayStore {
         prefs(c).edit().putInt(watchKey(x), n).putInt(capKey(x), n).apply();
     }
 
+    // ---------------------------------------------------------------- the phone's timer (1 Dec 2026)
+
+    /** The phone's timer as it last sent it (watch-timer.ts). */
+    static void saveTimer(Context c, String json) { prefs(c).edit().putString("timer", json).apply(); }
+
+    /** ...read back; "off" (kind) when nothing runs, the note is unreadable, or none came. */
+    static PhoneTimer.State readTimer(Context c) {
+        PhoneTimer.State s = new PhoneTimer.State();
+        try {
+            String raw = prefs(c).getString("timer", null);
+            if (raw == null) return s;
+            JSONObject o = new JSONObject(raw);
+            String kind = o.optString("kind", "off");
+            if (!kind.equals("round") && !kind.equals("countdown") && !kind.equals("stopwatch") && !kind.equals("lap")) return s;
+            s.running = o.optBoolean("running", false) && !o.isNull("startedAt") && o.optLong("startedAt", 0) > 0;
+            s.startedAt = o.optLong("startedAt", 0);
+            s.elapsedMs = Math.max(0, o.optLong("elapsedMs", 0));
+            s.done = o.optBoolean("done", false);
+            s.countdownMs = Math.max(0, o.optLong("countdownMs", 0));
+            s.name = o.optString("name", "");
+            JSONObject r = o.optJSONObject("round");
+            if (r != null) {
+                s.rounds = Math.max(0, r.optInt("rounds", 0));
+                s.work = Math.max(0, r.optInt("workSeconds", 0));
+                s.rest = Math.max(0, r.optInt("restSeconds", 0));
+                s.leadIn = Math.max(0, r.optInt("leadInSeconds", 0));
+                s.carried = Math.max(0, r.optInt("carriedRounds", 0));
+                s.emom = r.optBoolean("emom", false);
+            }
+            if (kind.equals("round") && (s.rounds <= 0 || s.work <= 0)) return s;
+            if (kind.equals("countdown") && s.countdownMs <= 0) return s;
+            s.kind = kind;
+        } catch (Exception ignored) { /* an unreadable note shows nothing */ }
+        return s;
+    }
+
     // ---------------------------------------------------------------- the build-up (1 Dec 2026)
 
     /** Build-up rows of x logged today: the more of the phone's count and the watch's own. */

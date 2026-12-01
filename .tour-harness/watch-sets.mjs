@@ -25,6 +25,7 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
   window.__watchAccount = null
   window.__watchBridgeForTest = {
     publishToday: async json => { window.__watchPublished.push(json) },
+    publishTimer: async json => { (window.__watchTimers = window.__watchTimers || []).push(json) },
     // LIKE THE REAL WATCH (the lead's review, 29 Nov 2026): it keeps the account the phone told it, and stamps each
     // event with it; an event that already names an account (another person's) keeps its own.
     publishAccount: async json => { window.__watchAccountNotes.push(json); const o = JSON.parse(json); window.__watchAccount = o.signedIn ? o.account : null },
@@ -282,5 +283,41 @@ const jog9 = await until(() => logRow('Jog'), v => Array.isArray(v) && v.length 
 check('9b. a 20-minute jog with 5 minutes paused is logged as 15 minutes', jog9?.[0]?.min === 15, jog9)
 check('9c. ...with the watch\'s own heart rate (which leaves the pause out), never the phone\'s readings across it', jog9?.[0]?.avg === 131 && jog9?.[0]?.max === 149, jog9)
 check('9d. ...and it ended at the real End, not 5 minutes early', !!jog9?.[0]?.done && Math.abs(Date.parse(jog9[0].done) - (start9 + 20 * 60_000)) < 60_000, jog9)
+
+console.log('\n  10. THE PHONE\'S TIMER GOES TO THE WATCH (his report, 1 Dec 2026: "you can\'t see that timer on the watch")')
+await go('&session-day=1&health=android')
+await until(() => ev(`!!document.querySelector('[data-testid="home-so-far"]')`), v => v === true, 120)
+await wait(1500)
+if (await ev(`!!(${btn('/^Not now$/')})`)) { await clickAt(btn('/^Not now$/')); await wait(500) }
+await ev(`location.hash = '#/tab/tools'`); await wait(2500)
+const lastTimer = () => ev(`(() => { const p = window.__watchTimers || []; return p.length ? JSON.parse(p[p.length - 1]) : null })()`)
+const phoneRecord = () => ev(`(() => { const k = Object.keys(localStorage).find(x => x.startsWith('fitplan_timers_v1:')); return k ? JSON.parse(localStorage.getItem(k)) : null })()`)
+// The Round tile opens the setup sheet; its Start runs the protocol shown.
+await ev(`(() => { const b = document.querySelector('[data-timer-choice="round"]'); if (b) b.click(); return !!b })()`)
+await wait(900)
+await ev(`(() => { const b = document.querySelector('[data-round-sheet-start]') || document.querySelector('[data-round-card-start]'); if (b) b.click(); return !!b })()`)
+await wait(900)
+const t1 = await until(lastTimer, v => v?.kind === 'round' && v.running === true, 30)
+const rec1 = await phoneRecord()
+check('10a. starting the round timer on Tools sends the watch the running round', t1?.kind === 'round' && t1.running === true, t1)
+check('10b. ONE CLOCK: the anchor is the phone record\'s own start, and the plan its own rounds, work, rest and get-ready',
+  !!t1 && !!rec1?.startedAtIso && t1.startedAt === Date.parse(rec1.startedAtIso) && t1.round?.rounds === rec1.roundConfig?.rounds && t1.round?.workSeconds === rec1.roundConfig?.workSeconds
+  && t1.round?.restSeconds === rec1.roundConfig?.restSeconds && t1.round?.leadInSeconds === (rec1.roundConfig?.leadInSeconds ?? 0), { t1, rec: rec1?.roundConfig, anchor: rec1?.startedAtIso })
+await wait(2500)
+const sentWhileRunning = await ev(`(window.__watchTimers || []).length`)
+await wait(2500)
+check('10c. nothing is sent tick by tick while it runs (the watch works the clock out itself)', (await ev(`(window.__watchTimers || []).length`)) === sentWhileRunning, sentWhileRunning)
+await clickAt(`document.querySelector('[data-round-card-primary]')`)
+const t2 = await until(lastTimer, v => v?.running === false, 30)
+const rec2 = await phoneRecord()
+check('10d. Pause on the phone: the watch is sent the round held where it stopped', t2?.kind === 'round' && t2.running === false && t2.startedAt === null && t2.elapsedMs === rec2?.accumulatedMs && t2.elapsedMs > 0, { t2, acc: rec2?.accumulatedMs })
+await clickAt(`document.querySelector('[data-round-card-primary]')`)
+const t3 = await until(lastTimer, v => v?.running === true && v.startedAt !== t1?.startedAt, 30)
+const rec3 = await phoneRecord()
+check('10e. Resume: running again from the re-anchored start, the same moment the phone uses', t3?.running === true && !!rec3?.startedAtIso && t3.startedAt === Date.parse(rec3.startedAtIso), { t3, anchor: rec3?.startedAtIso })
+await shoot('watch-sets-phone-timer')
+await clickAt(`[...document.querySelectorAll('[data-round-card] button, [data-tour="toolstimer"] button')].find(b => /^Reset$/.test((b.textContent || '').trim()))`)
+const t4 = await until(lastTimer, v => v?.kind === 'off', 30)
+check('10f. Reset on the phone takes it off the watch ("off")', t4?.kind === 'off', t4)
 
 await finish('verify:watch-sets PASSED')

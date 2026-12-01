@@ -69,12 +69,14 @@ public class MainActivity extends ComponentActivity {
             // ...and the rest's "what comes next" takes the phone's next set as it arrives (the nudged weight, the
             // copied reps: his 1 Dec report), the clock running on in the workout service.
             else if (a.screen == Screen.REST && a.resting()) a.showRest();
+            // THE PHONE'S TIMER (his report, 1 Dec 2026): shown when it starts, followed while it runs, gone when it ends.
+            a.onPhoneTimer();
             // A plan that arrived can change where Back goes (the cardio start was the home, and is not now).
             a.refreshBack();
         });
     }
 
-    private enum Screen { HOME, NEXT, LOG, EDIT, REST, SUMMARY, LIST, CARDIO_START, CARDIO, PAUSED, CARDIO_DONE, EFFORT, SENT }
+    private enum Screen { HOME, NEXT, LOG, EDIT, REST, SUMMARY, LIST, CARDIO_START, CARDIO, PAUSED, CARDIO_DONE, EFFORT, SENT, TIMER }
     private Screen screen = Screen.HOME;
     private final Handler main = new Handler(Looper.getMainLooper());
 
@@ -137,6 +139,7 @@ public class MainActivity extends ComponentActivity {
         } else if (screen != Screen.CARDIO_DONE && screen != Screen.EFFORT && screen != Screen.SUMMARY && screen != Screen.SENT && !(screen == Screen.CARDIO_START && hasLifting())) {
             showHome();
         }
+        onPhoneTimer();
     }
 
     @Override
@@ -166,6 +169,8 @@ public class MainActivity extends ComponentActivity {
     private void refreshBack() { back.setEnabled(!"exit".equals(backTargetHere())); }
 
     private void stepBack() {
+        // Off the phone's timer: back where he was, and not shown again until the phone starts or changes it.
+        if (screen == Screen.TIMER) { leaveTimer(); return; }
         switch (backTargetHere()) {
             case "LOG": showLog(); return;
             case "NEXT": startedId = null; showLift(); return;
@@ -203,7 +208,7 @@ public class MainActivity extends ComponentActivity {
 
     /** Ambient only while a workout runs: a screen left on Home goes back to the watch face as any app does. */
     private void ambientWhileRunning() {
-        boolean want = WorkoutService.LIVE.running;
+        boolean want = WorkoutService.LIVE.running || (screen == Screen.TIMER && PhoneTimer.live(TodayStore.readTimer(this)));
         if (want == ambientOn) return;
         ambientOn = want;
         if (want) getLifecycle().addObserver(ambient); else getLifecycle().removeObserver(ambient);
@@ -224,7 +229,13 @@ public class MainActivity extends ComponentActivity {
         ambientClock.text(hm.format(new Date()));
         long left = WorkoutService.LIVE.restEndsAt - SystemClock.elapsedRealtime();
         // Ambient redraws once a minute, so it says when the rest ends rather than a count that would stand still.
-        if (resting() && left > 0) ambientRest.text("Rest ends " + new SimpleDateFormat("HH:mm:ss", Locale.UK).format(new Date(System.currentTimeMillis() + left)));
+        if (screen == Screen.TIMER) {
+            // Ambient redraws once a minute: the phase and the round, never a count that would stand still.
+            PhoneTimer.State t = TodayStore.readTimer(this);
+            PhoneTimer.View v = PhoneTimer.at(t, System.currentTimeMillis());
+            ambientRest.text(PhoneTimer.live(t) ? PhoneTimer.kicker(t, v) + " · " + PhoneTimer.line(t, v) : "");
+        }
+        else if (resting() && left > 0) ambientRest.text("Rest ends " + new SimpleDateFormat("HH:mm:ss", Locale.UK).format(new Date(System.currentTimeMillis() + left)));
         // Cardio: the time moving under the clock (W14), in whole minutes because ambient redraws once a minute.
         else if ("cardio".equals(WorkoutService.LIVE.kind) && WorkoutService.LIVE.running) ambientRest.text(LiftFlow.ambientElapsed(WorkoutService.activeMs(), WorkoutService.paused()));
         else ambientRest.text("");
@@ -736,6 +747,8 @@ public class MainActivity extends ComponentActivity {
         if (x != null && exerciseAfter(s, x) != null) listButton("Next exercise", v -> moveOn(x));
         TodayStore.Exercise last = find(s, WorkoutService.LIVE.restAfterId);
         if (last != null && TodayStore.done(this, last) > 0) listButton("Undo set " + TodayStore.done(this, last), v -> undoLast(s, last));
+        // The phone's timer, back on screen after he left it (his report, 1 Dec 2026).
+        if (PhoneTimer.live(TodayStore.readTimer(this))) listButton("Phone timer", v -> { timerLeftKey = null; showTimer(); });
         if (WorkoutService.LIVE.running) listButton("End workout", v -> { WorkoutService.rest(this, 0, 0, null, null); showSummary(); });
         listButton("Back", v -> { if (resting()) showRest(); else showLift(); });
     }
@@ -1038,6 +1051,113 @@ public class MainActivity extends ComponentActivity {
         showSent(words[0], words[1]);
     }
 
+    // ---------------------------------------------------------------- TIMER: the phone's timer, shown (1 Dec 2026)
+
+    /*
+     * HIS REPORT, 1 Dec 2026: "When starting a timer or round timer on the phone you can't see that timer on the watch.
+     * Especially with a round timer, it would be able to see on the watch a similar screen to the phone that shows green
+     * amber red and the rounds." The phone sends its timer's anchor and plan whenever it changes (watch-timer.ts); this
+     * screen works out the phase from it (PhoneTimer, IntervalFlow's rounds), in the phone's colours, and buzzes as the
+     * planned intervals do. The watch shows, the phone controls: Start, Pause, Skip and Reset are the phone's.
+     */
+    private final Handler timerBuzz = new Handler(Looper.getMainLooper()); // its own: begin() clears the screen's
+    private String timerKey = "off";        // the anchor last acted on
+    private String timerLeftKey = null;     // the anchor he went Back from: not shown again until it changes
+    private android.os.PowerManager.WakeLock timerLock;
+    private Line timerKicker, timerClock, timerLine;
+
+    /** A note from the phone (or the app opening): follow it. */
+    private void onPhoneTimer() {
+        PhoneTimer.State t = TodayStore.readTimer(this);
+        String key = PhoneTimer.key(t);
+        if (!key.equals(timerKey)) { timerKey = key; scheduleTimerBuzzes(t); }
+        if (!PhoneTimer.live(t)) { if (screen == Screen.TIMER) leaveTimer(); return; }
+        if (screen == Screen.TIMER) { showTimer(); return; }
+        // Shown when it starts or changes, unless he is in the middle of something the timer must not take away.
+        boolean busy = screen == Screen.EDIT || screen == Screen.CARDIO || screen == Screen.PAUSED || screen == Screen.CARDIO_DONE
+                || screen == Screen.EFFORT || screen == Screen.SUMMARY || screen == Screen.SENT;
+        if (!busy && !key.equals(timerLeftKey)) showTimer();
+    }
+
+    private void leaveTimer() {
+        timerLeftKey = timerKey;
+        WorkoutService.Live l = WorkoutService.LIVE;
+        if (l.running && "lift".equals(l.kind)) { if (resting()) showRest(); else showLift(); } else showHome();
+    }
+
+    private void showTimer() {
+        PhoneTimer.State t = TodayStore.readTimer(this);
+        if (!PhoneTimer.live(t)) { leaveTimer(); return; }
+        begin(Screen.TIMER);
+        space(100);
+        timerKicker = line(28).add("", LABEL, 24, semibold()).spacing(0.18f).max(360);
+        timerClock = line(112).add("0:00", NUM, 112, bold()).glow(14, WatchStyle.alpha(NUM, 0.35f)).max(390);
+        space(4);
+        timerLine = line(40).add("", FG, 32, bold()).max(390);
+        line(30).add("round".equals(t.kind) ? t.name : "On your phone", MUTED, 24, semibold()).max(360);
+        grow();
+        outline("Back", 220, 76, 32, v -> leaveTimer());
+        space(40);
+        drawTimer();
+        timerTicker.run();
+    }
+
+    private final Runnable timerTicker = new Runnable() {
+        @Override public void run() {
+            if (screen != Screen.TIMER) return;
+            drawTimer();
+            main.postDelayed(this, 250);
+        }
+    };
+
+    private void drawTimer() {
+        if (timerClock == null) return;
+        PhoneTimer.State t = TodayStore.readTimer(this);
+        if (!PhoneTimer.live(t)) return;
+        PhoneTimer.View v = PhoneTimer.at(t, System.currentTimeMillis());
+        int colour = WatchStyle.phaseColor(PhoneTimer.colour(v));
+        timerKicker.text(PhoneTimer.kicker(t, v));
+        timerKicker.color(colour);
+        timerClock.text(LiftFlow.duration("clock".equals(v.phase) ? v.ms : v.ms + 999));
+        timerClock.color(t.running || "done".equals(v.phase) ? NUM : TERTIARY);
+        timerLine.text(PhoneTimer.line(t, v));
+        face.progress(PhoneTimer.filled(v), colour, WatchStyle.SECONDARY, 222, true);
+        redrawLive();
+    }
+
+    /** The buzzes of a running phone timer, from where it is now; none while paused, stopped or done. */
+    private void scheduleTimerBuzzes(PhoneTimer.State t) {
+        timerBuzz.removeCallbacksAndMessages(null);
+        if (timerLock != null && timerLock.isHeld()) timerLock.release();
+        if (!PhoneTimer.live(t) || !t.running || t.done) return;
+        long since = System.currentTimeMillis() - t.startedAt;
+        long last = 0;
+        for (IntervalFlow.Buzz b : PhoneTimer.buzzes(t)) {
+            long in = b.atMs - since;
+            if (in < 0) continue;
+            last = Math.max(last, in);
+            long[] pattern = "work".equals(b.kind) ? new long[] { 0, 600 }
+                : "rest".equals(b.kind) ? new long[] { 0, 150, 120, 150 }
+                : "count".equals(b.kind) ? new long[] { 0, 60 }
+                : new long[] { 0, 500, 200, 500 };
+            timerBuzz.postDelayed(() -> { vibrateTimer(pattern); if (screen == Screen.TIMER) drawTimer(); }, in);
+        }
+        if (last > 0) {
+            // The CPU stays awake to the last buzz, so they come on time with the screen off (WorkoutService's own way).
+            if (timerLock == null) {
+                timerLock = getSystemService(android.os.PowerManager.class).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "pt:phone-timer");
+                timerLock.setReferenceCounted(false);
+            }
+            timerLock.acquire(last + 5_000L);
+        }
+    }
+
+    private void vibrateTimer(long[] pattern) {
+        android.os.Vibrator vb = getSystemService(android.os.Vibrator.class);
+        if (vb == null || !vb.hasVibrator()) return;
+        vb.vibrate(android.os.VibrationEffect.createWaveform(pattern, -1));
+    }
+
     // ---------------------------------------------------------------- live figures
 
     private void tick() {
@@ -1061,7 +1181,7 @@ public class MainActivity extends ComponentActivity {
     private void stopTimers() { main.removeCallbacksAndMessages(null); }
 
     private boolean pillScreen() {
-        return screen == Screen.LOG || screen == Screen.REST || screen == Screen.CARDIO || screen == Screen.PAUSED;
+        return screen == Screen.LOG || screen == Screen.REST || screen == Screen.CARDIO || screen == Screen.PAUSED || screen == Screen.TIMER;
     }
 
     private void redrawLive() {

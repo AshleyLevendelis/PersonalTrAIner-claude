@@ -384,9 +384,12 @@ console.log('\n2b. The coach is not on the path to first paint')
   // MEASURED 663 on the merged tree.
   // MOVED 28 Nov 2026: 672 -> 678, Builder E's item 1 (four coach routes: their rows in the shared action list and the
   // receipts, which the first paint carries). MEASURED 672 that day; the last commit measured 671.
-  headroom('first paint fetches', firstLoadGzip, 678, 'kB gzipped')
+  // MOVED 1 Dec 2026 by Builder W2: 678 -> 680, the phone's timer on the watch (the timer store now announces each write
+  // so the phone-only watch bridge can send it; everything else of it is lazy). MEASURED 677.49 kB on the branch head
+  // (7 bytes under the rounding line) and 677.58 with it; the warm-up rows were kept off the first load by moving code.
+  headroom('first paint fetches', firstLoadGzip, 680, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
-    firstLoadGzip < 678, { firstLoadGzip, files: firstLoad.map(c => c.name) })
+    firstLoadGzip < 680, { firstLoadGzip, files: firstLoad.map(c => c.name) })
   check('...and neither the coach nor the markdown renderer is among those files',
     !firstLoad.some(c => c.name.startsWith('ChatAssistant') || c.name.startsWith('vendor-markdown')),
     firstLoad.map(c => c.name))
@@ -931,7 +934,9 @@ console.log('\n3. Nothing has crept back up')
   // MOVED 30 Nov 2026 by Builder A2: 3760 -> 3770, his push-day round (related-lift pricing, the warm-up toward set 1,
   // one placement rule for compounds) merged with E2's coach branch. MEASURED 3763. First paint NOT moved: the pricing
   // is loaded on demand to keep it at 677 of 678.
-  const TOTAL_BUDGET_KB = 3770
+  // MOVED 1 Dec 2026 by Builder W2: 3770 -> 3780, the watch's warm-up rows, the rest's next set and the phone's timer on
+  // the watch (phone-only, lazy). MEASURED 3769 on the branch head before it and 3771 with it.
+  const TOTAL_BUDGET_KB = 3780
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

@@ -18,6 +18,8 @@ final class Protocol {
     static final String TODAY_PATH = "/pt/today";
     static final String EVENT_PATH = "/pt/event";
     static final String TODAY_KEY = "json";
+    /** The phone's running timer (1 Dec 2026, his report): its anchor and plan, src/lib/watch-timer.ts; "off" ends it. */
+    static final String TIMER_PATH = "/pt/timer";
 
     /**
      * SIGNED OUT ON THE PHONE (his device check, 29 Nov 2026: after signing out, the watch still held his whole week

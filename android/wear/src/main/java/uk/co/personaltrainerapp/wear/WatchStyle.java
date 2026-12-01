@@ -35,6 +35,20 @@ final class WatchStyle {
     static final int KG = Color.parseColor("#7CC8F0");
     static final int SEG_UPCOMING = Color.parseColor("#3E3584");
     static final int TRACK_DARK = SECONDARY;
+    /** The phone's round timer phases (RoundField.tsx FIELD): get ready, rest (amber), done (red); work is MINT. */
+    static final int PHASE_READY = Color.parseColor("#C7D2DD");
+    static final int WARN = Color.parseColor("#FFB454");
+    static final int RED = Color.parseColor("#FF5C7A");
+
+    /** The colour of a phone-timer phase by PhoneTimer.colour's name. */
+    static int phaseColor(String name) {
+        switch (name) {
+            case "ready": return PHASE_READY;
+            case "rest": return WARN;
+            case "done": return RED;
+            default: return MINT;
+        }
+    }
 
     /** The five zones' colours (his brief): very easy, easy, moderate, hard, max. Zone 0 (no zone known) reads as 1. */
     static int zoneColor(int zone) {

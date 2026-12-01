@@ -98,12 +98,21 @@ export function getTimerRecord(profileId: string): TimerRecord | null {
   }
 }
 
+/**
+ * Said on every write (1 Dec 2026, his report "you can't see that timer on the watch"): the phone app's watch bridge
+ * listens and sends the watch the timer as it now stands (watch-timer.ts). Nothing else listens.
+ */
+export const TIMER_CHANGED = 'fitplan-timer'
+const changed = () => { try { globalThis.dispatchEvent?.(new Event(TIMER_CHANGED)) } catch { /* nothing listening */ } }
+
 export function saveTimerRecord(profileId: string, record: TimerRecord): void {
   localStorage.setItem(storageKey(profileId), JSON.stringify(record))
+  changed()
 }
 
 export function clearTimerRecord(profileId: string): void {
   localStorage.removeItem(storageKey(profileId))
+  changed()
 }
 
 // ---------------------------------------------------------------------------

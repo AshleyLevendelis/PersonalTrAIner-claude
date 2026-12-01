@@ -179,6 +179,7 @@ final class LiftFlow {
             case "LOG": return liftHasSets ? "HOME" : "NEXT";
             case "EFFORT": return "CARDIO_DONE";
             case "CARDIO_DONE": return "stay";
+            case "TIMER": return hasLifting ? "LIFT" : "HOME";
             default: return "HOME";
         }
     }

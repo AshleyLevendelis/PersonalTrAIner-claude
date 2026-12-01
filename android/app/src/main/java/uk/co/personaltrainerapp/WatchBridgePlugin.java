@@ -22,6 +22,7 @@ import java.util.concurrent.TimeUnit;
  * THE PHONE APP'S SIDE OF THE WATCH (27 Nov 2026, docs/plans/watch-app.md). Three things, read and called by
  * src/lib/watch-bridge.ts:
  *  - publishToday: today's session as the Exercise tab draws it, put where the watch reads it (/pt/today).
+ *  - publishTimer: the phone's round timer, countdown or stopwatch as it runs (/pt/timer), for the watch to show.
  *  - drain: every event the watch sent since the app last asked (heart rate, a cardio start or end, a set ticked).
  *  - "waiting": told to the app the moment the watch sends something while the app is open.
  *  - status: whether a watch is connected, for Profile.
@@ -45,6 +46,10 @@ public class WatchBridgePlugin extends Plugin {
     /** Who is signed in, or that nobody is (the lead's review, 29 Nov 2026): its own road, never in place of the plan. */
     @PluginMethod
     public void publishAccount(PluginCall call) { publish(call, "/pt/account"); }
+
+    /** The phone's running timer (1 Dec 2026, his report): the watch shows it live, worked out from its anchor. */
+    @PluginMethod
+    public void publishTimer(PluginCall call) { publish(call, "/pt/timer"); }
 
     private void publish(PluginCall call, String path) {
         String json = call.getString("json");

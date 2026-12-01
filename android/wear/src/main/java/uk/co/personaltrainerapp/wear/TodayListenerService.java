@@ -13,6 +13,12 @@ public class TodayListenerService extends WearableListenerService {
             if (e.getType() != DataEvent.TYPE_CHANGED) continue;
             String path = e.getDataItem().getUri().getPath();
             boolean today = Protocol.TODAY_PATH.equals(path);
+            // THE PHONE'S TIMER (his report, 1 Dec 2026): kept as sent; the screen works out where it is from its anchor.
+            if (Protocol.TIMER_PATH.equals(path)) {
+                String tj = DataMapItem.fromDataItem(e.getDataItem()).getDataMap().getString(Protocol.TODAY_KEY);
+                if (tj != null) TodayStore.saveTimer(this, tj);
+                continue;
+            }
             if (!today && !Protocol.ACCOUNT_PATH.equals(path)) continue;
             String json = DataMapItem.fromDataItem(e.getDataItem()).getDataMap().getString(Protocol.TODAY_KEY);
             if (json == null) continue;

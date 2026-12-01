@@ -13,6 +13,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, copyFileSync, readFileSync } fro
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { signedOutJson, signedInJson } from '../src/lib/watch-bridge'
+import { computeRoundState } from '../src/lib/timer-engine'
 
 let ran = 0
 let failures = 0
@@ -28,6 +29,7 @@ const src = join(dir, 'src', PKG)
 mkdirSync(src, { recursive: true })
 copyFileSync(`android/wear/src/main/java/${PKG}/LiftFlow.java`, join(src, 'LiftFlow.java'))
 copyFileSync(`android/wear/src/main/java/${PKG}/IntervalFlow.java`, join(src, 'IntervalFlow.java'))
+copyFileSync(`android/wear/src/main/java/${PKG}/PhoneTimer.java`, join(src, 'PhoneTimer.java'))
 copyFileSync(`android/wear/src/main/java/${PKG}/ZoneClock.java`, join(src, 'ZoneClock.java'))
 copyFileSync(`android/wear/src/main/java/${PKG}/Protocol.java`, join(src, 'Protocol.java'))
 // The watch's exercise record, fields only (the real TodayStore reads Android's storage, which a JDK does not have).
@@ -342,13 +344,66 @@ public final class FlowCheck {
             out("up.cap", LiftFlow.upNextSet(lc, st));
             done.clear();
         }
+        // THE PHONE'S TIMER ON THE WATCH (his report, 1 Dec 2026). 8 x 20/10 with a 10 s get-ready, started at T.
+        {
+            long T = 1_800_000_000_000L;
+            PhoneTimer.State pr = pt("round", true, T, 0, 8, 20, 10, 10, 0, false);
+            out("pt.ready", view(pr, T + 5_000));
+            out("pt.work", view(pr, T + 12_000));
+            out("pt.rest", view(pr, T + 33_000));
+            out("pt.round2", view(pr, T + 40_000));
+            out("pt.over", view(pr, T + 10_000 + 8 * 20_000 + 7 * 10_000 + 1));
+            PhoneTimer.State fin = pt("round", false, 0, 240_000, 8, 20, 10, 10, 0, false); fin.done = true;
+            out("pt.done", view(fin, T));
+            PhoneTimer.State paused = pt("round", false, 0, 33_000, 8, 20, 10, 10, 0, false);
+            out("pt.paused", view(paused, T + 999_999));
+            out("pt.carried", view(pt("round", true, T, 0, 5, 20, 10, 0, 3, false), T + 1_000));
+            out("pt.emom", view(pt("round", true, T, 0, 10, 60, 0, 0, 0, true), T + 61_000));
+            PhoneTimer.State cd = pt("countdown", true, T, 0, 0, 0, 0, 0, 0, false); cd.countdownMs = 30_000; cd.name = "Easy jog";
+            out("pt.countdown", view(cd, T + 10_000) + "|" + view(cd, T + 31_000));
+            PhoneTimer.State sw = pt("stopwatch", true, T, 0, 0, 0, 0, 0, 0, false);
+            PhoneTimer.State lp = pt("lap", false, 0, 65_000, 0, 0, 0, 0, 0, false);
+            out("pt.clock", view(sw, T + 75_000) + "|" + view(lp, T));
+            StringBuilder pbz = new StringBuilder();
+            for (IntervalFlow.Buzz bb : PhoneTimer.buzzes(pt("round", true, T, 0, 3, 20, 10, 10, 0, false))) pbz.append(bb.atMs / 1000).append(bb.kind.charAt(0)).append(' ');
+            out("pt.buzz", pbz.toString().trim());
+            StringBuilder bz0 = new StringBuilder();
+            for (IntervalFlow.Buzz bb : PhoneTimer.buzzes(pt("round", true, T, 0, 2, 30, 5, 0, 0, false))) bz0.append(bb.atMs / 1000).append(bb.kind.charAt(0)).append(' ');
+            out("pt.buzzNoLead", bz0.toString().trim());
+            StringBuilder bzc = new StringBuilder();
+            for (IntervalFlow.Buzz bb : PhoneTimer.buzzes(cd)) bzc.append(bb.atMs / 1000).append(bb.kind.charAt(0)).append(' ');
+            for (IntervalFlow.Buzz bb : PhoneTimer.buzzes(sw)) bzc.append("SW");
+            out("pt.buzzOther", bzc.toString().trim());
+            out("pt.keys", PhoneTimer.key(pr).equals(PhoneTimer.key(pt("round", true, T, 0, 8, 20, 10, 10, 0, false))) + "," + PhoneTimer.key(pr).equals(PhoneTimer.key(paused)) + "," + PhoneTimer.key(pr).equals(PhoneTimer.key(pt("round", true, T + 5, 0, 8, 20, 10, 10, 0, false))) + "," + PhoneTimer.live(new PhoneTimer.State()));
+            out("pt.back", LiftFlow.backTarget("TIMER", true, false, false) + "/" + LiftFlow.backTarget("TIMER", false, false, false));
+            // THE PHONE'S OWN ENGINE AND THIS ONE, MOMENT BY MOMENT: 5 x 40/20 with a 10 s get-ready; 6 x 30/0 (a continuous
+            // run); 4 x 20/15 carried 2. Each line: phase, round, whole seconds left, every 1.5 s.
+            for (int[] cf : new int[][] { { 5, 40, 20, 10, 0 }, { 6, 30, 0, 0, 0 }, { 4, 20, 15, 5, 2 } }) {
+                StringBuilder cmp = new StringBuilder();
+                PhoneTimer.State px = pt("round", true, T, 0, cf[0], cf[1], cf[2], cf[3], cf[4], false);
+                for (long el = 0; el <= 360_000; el += 1_500) {
+                    PhoneTimer.View v = PhoneTimer.at(px, T + el);
+                    cmp.append(v.phase).append(',').append(v.round).append(',').append((v.ms + 999) / 1000).append(';');
+                }
+                out("pt.cmp." + cf[0] + "x" + cf[1] + "/" + cf[2] + "+" + cf[3] + "c" + cf[4], cmp.toString());
+            }
+        }
+    }
+    static PhoneTimer.State pt(String kind, boolean running, long startedAt, long elapsed, int rounds, int work, int rest, int lead, int carried, boolean emom) {
+        PhoneTimer.State s = new PhoneTimer.State();
+        s.kind = kind; s.running = running; s.startedAt = startedAt; s.elapsedMs = elapsed; s.rounds = rounds; s.work = work; s.rest = rest; s.leadIn = lead; s.carried = carried; s.emom = emom;
+        return s;
+    }
+    static String view(PhoneTimer.State s, long now) {
+        PhoneTimer.View v = PhoneTimer.at(s, now);
+        return PhoneTimer.kicker(s, v) + "|" + PhoneTimer.colour(v) + "|" + (v.ms + 999) / 1000 + "|" + PhoneTimer.line(s, v) + "|" + Math.round(PhoneTimer.filled(v) * 100);
     }
 }
 `)
 
 let lines: string[] = []
 try {
-  const files = ['LiftFlow.java', 'IntervalFlow.java', 'ZoneClock.java', 'Protocol.java', 'TodayStore.java', 'FlowCheck.java'].map(f => join(src, f))
+  const files = ['LiftFlow.java', 'IntervalFlow.java', 'PhoneTimer.java', 'ZoneClock.java', 'Protocol.java', 'TodayStore.java', 'FlowCheck.java'].map(f => join(src, f))
   execFileSync('javac', ['-encoding', 'UTF-8', '-d', join(dir, 'out'), ...files], { stdio: 'pipe' })
   lines = execFileSync('java', ['-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-cp', join(dir, 'out'), 'uk.co.personaltrainerapp.wear.FlowCheck'], { encoding: 'utf8' }).trim().split(/\r?\n/)
 } catch (e) {
@@ -521,6 +576,46 @@ check('the watch says "Not saved · Sign in on your phone" when nobody is signed
   const act = readFileSync('android/wear/src/main/java/uk/co/personaltrainerapp/wear/MainActivity.java', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
   check('...the cardio end says what send() did, and the lift end what the account is', /sent = PhoneLink\.send\(this, e\);[\s\S]{0,120}LiftFlow\.savedWords\(sent, "It's logged on your phone\."\)/.test(act) && /LiftFlow\.savedWords\(PhoneLink\.signedIn\(this\), "Your sets are on your phone\."\)/.test(act) && !/showSent\("Saved"/.test(act))
   check('Back is set again when a plan arrives (the cardio start stops being the home)', /a\.refreshBack\(\);/.test(act) && /private void refreshBack\(\) \{ back\.setEnabled\(!"exit"\.equals\(backTargetHere\(\)\)\); \}/.test(act))
+}
+
+// 13. THE PHONE'S TIMER ON THE WATCH (his report, 1 Dec 2026: "you can't see that timer on the watch ... green amber red
+// and the rounds")
+check('the get-ready: GET READY in the phone\'s get-ready colour, its seconds, round 1 next', is('pt.ready', 'GET READY|ready|5|Round 1 of 8|50'), got['pt.ready'])
+check('work is WORK in mint (the phone\'s green), the time left, "Round 1 of 8"', is('pt.work', 'WORK|work|18|Round 1 of 8|10'), got['pt.work'])
+check('rest is REST in amber, its time left', is('pt.rest', 'REST|rest|7|Round 1 of 8|30'), got['pt.rest'])
+check('the next work round counts on', is('pt.round2', 'WORK|work|20|Round 2 of 8|0'), got['pt.round2'])
+check('past the last work round (no rest after it) it is DONE, in red', is('pt.over', 'DONE|done|0|All 8 rounds done|100'), got['pt.over'])
+check('...and a finished round the phone holds (its banked whole length) is DONE', is('pt.done', 'DONE|done|0|All 8 rounds done|100'), got['pt.done'])
+check('paused on the phone: held where it stopped, whatever the time, and it says so', is('pt.paused', 'REST|rest|7|Round 1 of 8 · paused on your phone|30'), got['pt.paused'])
+check('rounds carried from a protocol switch are counted (round 4 of 8, as the phone says)', is('pt.carried', 'WORK|work|19|Round 4 of 8|5'), got['pt.carried'])
+check('an EMOM counts minutes', is('pt.emom', 'WORK|work|59|Minute 2 of 10|2'), got['pt.emom'])
+check('a countdown: TIMER, its time left, its name; DONE in red at zero', is('pt.countdown', 'TIMER|work|20|Easy jog|33|DONE|done|0|Easy jog|100'), got['pt.countdown'])
+check('a stopwatch counts up; a paused lap timer says so', is('pt.clock', 'STOPWATCH|work|75||0|LAP TIMER|work|65|Paused on your phone|0'), got['pt.clock'])
+check('the buzzes: 3-2-1 and work as the get-ready ends, then the planned flow\'s own (rest, 3-2-1 before work after a 10 s rest, the end)',
+  is('pt.buzz', '7c 8c 9c 10w 30r 37c 38c 39c 40w 60r 67c 68c 69c 70w 90e'), got['pt.buzz'])
+check('...with no get-ready nothing before round 1, and no 3-2-1 after a rest under 10 s', is('pt.buzzNoLead', '30r 35w 65e'), got['pt.buzzNoLead'])
+check('...a countdown buzzes at its end, a stopwatch never', is('pt.buzzOther', '30e'), got['pt.buzzOther'])
+check('a new start or a pause is a new anchor (so the buzzes are set again); the same note is not; nothing sent is nothing shown', is('pt.keys', 'true,false,false,false'), got['pt.keys'])
+check('Back from the timer goes to the lift, or Home', is('pt.back', 'LIFT/HOME'), got['pt.back'])
+{
+  // ONE CLOCK: the phone's own engine (timer-engine.ts computeRoundState) and the watch's, at the same moments.
+  const phaseOf = (st: ReturnType<typeof computeRoundState>) => st.isComplete ? 'done' : st.currentPhase === 'lead_in' ? 'ready' : st.currentPhase
+  const cases: [string, { rounds: number; workSeconds: number; restSeconds: number; leadInSeconds: number; carried?: { rounds: number; seconds: number } }][] = [
+    ['5x40/20+10c0', { rounds: 5, workSeconds: 40, restSeconds: 20, leadInSeconds: 10 }],
+    ['6x30/0+0c0', { rounds: 6, workSeconds: 30, restSeconds: 0, leadInSeconds: 0 }],
+    ['4x20/15+5c2', { rounds: 4, workSeconds: 20, restSeconds: 15, leadInSeconds: 5, carried: { rounds: 2, seconds: 70 } }],
+  ]
+  for (const [k, cfg] of cases) {
+    let phone = ''
+    for (let e = 0; e <= 360_000; e += 1_500) {
+      const st = computeRoundState(cfg, new Date(0).toISOString(), e)
+      const round = (cfg.carried?.rounds ?? 0) + (st.isComplete ? cfg.rounds : st.currentRound)
+      phone += `${phaseOf(st)},${round},${Math.ceil((st.isComplete ? 0 : st.phaseRemainingMs) / 1000)};`
+    }
+    const watch = got[`pt.cmp.${k}`] ?? ''
+    const firstOff = phone.split(';').findIndex((p, i) => p !== watch.split(';')[i])
+    check(`the watch and the phone's engine agree at every moment (${k}: phase, round, seconds left, 241 moments)`, watch.length > 0 && watch === phone, { firstOff, phone: phone.split(';')[firstOff], watch: watch.split(';')[firstOff] })
+  }
 }
 
 console.log(`\n${ran} checks ran`)

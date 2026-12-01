@@ -23,11 +23,15 @@ import { isPhoneApp } from './steps-store'
 import { queueWatchSet } from './watch-session'
 import { tracksSteps } from './cardio-kinds'
 import { sameWorkout, watchKcal, watchMetres, watchSteps } from './watch-cardio-live'
+import { getTimerRecord, TIMER_CHANGED } from './timer-store'
+import { watchTimerFrom } from './watch-timer'
 
 export interface WatchBridgeAdapter {
   publishToday(json: string): Promise<void>
   /** Who is signed in, on its own road (/pt/account), so it never takes the place of today's session. */
   publishAccount(json: string): Promise<void>
+  /** The phone's running timer (/pt/timer, watch-timer.ts), so the watch shows it; optional on an older fake. */
+  publishTimer?(json: string): Promise<void>
   drain(): Promise<unknown[]>
   onWaiting(cb: () => void): Promise<() => void>
   status(): Promise<{ connected: boolean; name?: string | null }>
@@ -47,6 +51,7 @@ function watchBridgeAdapter(): Promise<WatchBridgeAdapter | null> {
         type Plugin = {
           publishToday(o: { json: string }): Promise<void>
           publishAccount(o: { json: string }): Promise<void>
+          publishTimer(o: { json: string }): Promise<void>
           drain(): Promise<{ events: unknown[] }>
           status(): Promise<{ connected: boolean; name?: string | null }>
           addListener(e: 'waiting', cb: () => void): Promise<{ remove: () => Promise<void> }>
@@ -55,6 +60,7 @@ function watchBridgeAdapter(): Promise<WatchBridgeAdapter | null> {
         return {
           publishToday: json => p.publishToday({ json }),
           publishAccount: json => p.publishAccount({ json }),
+          publishTimer: json => p.publishTimer({ json }),
           drain: async () => (await p.drain()).events ?? [],
           onWaiting: async cb => { const h = await p.addListener('waiting', cb); return () => { void h.remove() } },
           status: () => p.status(),
@@ -74,6 +80,19 @@ export async function publishToday(json: string | null): Promise<boolean> {
   const a = await watchBridgeAdapter()
   if (!a) return false
   try { await a.publishToday(json); lastPublished = json; return true } catch { return false }
+}
+
+/**
+ * THE PHONE'S TIMER, to the watch (his report 1 Dec 2026: "you can't see that timer on the watch"). Sent on every
+ * change to the timer's record, and the same state is not sent twice (the moment it was written aside).
+ */
+let lastTimer: string | null = null
+export async function publishTimer(json: string): Promise<boolean> {
+  const same = json.replace(/"at":\d+/, '')
+  if (same === lastTimer) return false
+  const a = await watchBridgeAdapter()
+  if (!a?.publishTimer) return false
+  try { await a.publishTimer(json); lastTimer = same; return true } catch { return false }
 }
 
 /** SIGNED OUT on this phone: the note the watch reads (android/wear Protocol.signedOut). */
@@ -369,6 +388,11 @@ export function startWatchBridge(context: () => WatchContext | null): () => void
   const onVisible = () => { if (document.visibilityState === 'visible') void take() }
   document.addEventListener('visibilitychange', onVisible)
   void take()
-  return () => { stopped = true; unlisten?.(); document.removeEventListener('visibilitychange', onVisible) }
+  // THE PHONE'S TIMER, TO THE WATCH (his report 1 Dec 2026): sent as it stands now, and again on every change the
+  // timer store announces (a start, pause, resume, skip, the end, a reset). Never a tick: the watch works it out.
+  const sendTimer = () => { const ctx = context(); if (ctx && !stopped) void publishTimer(JSON.stringify(watchTimerFrom(getTimerRecord(ctx.profileId), Date.now()))) }
+  globalThis.addEventListener?.(TIMER_CHANGED, sendTimer)
+  sendTimer()
+  return () => { stopped = true; unlisten?.(); document.removeEventListener('visibilitychange', onVisible); globalThis.removeEventListener?.(TIMER_CHANGED, sendTimer) }
 }
 

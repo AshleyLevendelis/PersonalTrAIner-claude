@@ -505,7 +505,12 @@ async function main() {
   // THE REST BUZZES WITH THE SCREEN OFF: the workout service holds it, keeps the CPU awake for it, and buzzes 10s
   // before (LiftFlow.warnBeforeMs) and at the end; the screen only shows it.
   check('the rest buzzes from the workout service, early and at the end, with the CPU kept awake', /restLock\.acquire\(left \+ 15_000L\)/.test(service) && /main\.postDelayed\(warnBuzz, left - warn\)/.test(service) && /main\.postDelayed\(endBuzz, left\)/.test(service) && /LiftFlow\.warnBeforeMs\(LIVE\.restTotalMs\)/.test(service))
-  check('...and the screen never buzzes itself (no second buzz)', !/vibrate\(/.test(main))
+  // NARROWED 1 Dec 2026 (the phone's timer on the watch): no workout service runs for a timer started on the phone, so
+  // its buzzes come from the screen, through vibrateTimer only, and only from the phone-timer schedule. A rest or a
+  // planned session still buzzes from the service alone.
+  check('...and the screen never buzzes itself for a rest or a planned session (no second buzz); only the phone\'s timer buzzes from the screen',
+    !/[^r]vibrate\(/.test(main.replace(/private void vibrateTimer\(long\[\] pattern\) \{[\s\S]*?\n    \}/, '')) && (main.match(/vibrateTimer\(pattern\)/g) ?? []).length === 1
+    && /private void scheduleTimerBuzzes\([\s\S]{0,900}vibrateTimer\(pattern\)/.test(main))
   // A PLANNED CARDIO SESSION RUNS IN THE SERVICE: every buzz of IntervalFlow scheduled with the CPU held, under the plan's name.
   check('a planned session\'s buzzes are IntervalFlow\'s, scheduled in the service with the CPU kept awake', /IntervalFlow\.buzzes\(l\.pRounds, l\.pWork, l\.pRest, l\.pMinutes\)/.test(service) && /restLock\.acquire\(total \+ 60_000L\)/.test(service) && /main\.postDelayed\(r, in\)/.test(service))
   check('...it starts from the cardio screen under the plan\'s own activity name (so the phone marks the day done)', /if \(planned\) startPlannedCardio\(k\); else startCardio\(free\[0\]\);/.test(main) && /WorkoutService\.startPlanned\(this, k\)/.test(main) && /putExtra\(EXTRA_ACTIVITY, k\.activity\)/.test(service))
@@ -597,7 +602,7 @@ async function main() {
   // HIS "the watch screen isn't showing steps" (29 Nov 2026): the redesign had dropped the count on foot.
   check('steps show while walking or running, paused, and on the done screen', /goal\.text\(LiftFlow\.stepsLine\(l\.steps\)\);/.test(mainB) && /distance\.text\(LiftFlow\.joined\(distanceWords\(\), LiftFlow\.stepsLine\(l\.steps\)\)\);/.test(mainB) && (mainB.match(/LiftFlow\.joined\(distanceWords\(\), LiftFlow\.stepsLine\(WorkoutService\.LIVE\.steps\)\)|line\(36\)\.add\(LiftFlow\.joined\(distanceWords\(\), LiftFlow\.stepsLine\(l\.steps\)\)/g) ?? []).length === 2)
   check('the watch app says when it is on screen', /super\.onResume\(\);\s*WorkoutService\.appVisible = true;/.test(mainB) && /super\.onPause\(\);\s*WorkoutService\.appVisible = false;/.test(mainB))
-  check('the screen is never held at full brightness: a workout dims to ambient, showing the time and when the rest ends', !/addFlags\(WindowManager\.LayoutParams\.FLAG_KEEP_SCREEN_ON\)/.test(mainB) && /boolean want = WorkoutService\.LIVE\.running;/.test(mainB) && /getLifecycle\(\)\.addObserver\(ambient\)/.test(mainB) && /"Rest ends "/.test(mainB))
+  check('the screen is never held at full brightness: a workout dims to ambient, showing the time and when the rest ends', !/addFlags\(WindowManager\.LayoutParams\.FLAG_KEEP_SCREEN_ON\)/.test(mainB) && /boolean want = WorkoutService\.LIVE\.running \|\| \(screen == Screen\.TIMER && PhoneTimer\.live\(TodayStore\.readTimer\(this\)\)\);/.test(mainB) && /getLifecycle\(\)\.addObserver\(ambient\)/.test(mainB) && /"Rest ends "/.test(mainB))
   check('a weights workout with no set or rest for 90 minutes ends itself', msOf('LIFT_IDLE_END_MS') === 0 ? /LIFT_IDLE_END_MS = 90 \* 60 \* 1000;/.test(svcHr) && /long idle = SystemClock\.elapsedRealtime\(\) - LIVE\.lastActionAt;\s*if \("lift"\.equals\(LIVE\.kind\) && LIVE\.running && idle > LIFT_IDLE_END_MS\) \{[\s\S]{0,120}endAt\(WorkoutService\.this, System\.currentTimeMillis\(\) - idle\);/.test(svcHr) && /static void rest\([^)]*\) \{\s*LIVE\.lastActionAt = SystemClock\.elapsedRealtime\(\);/.test(svcHr) : false)
   const listenerSrc = strip(read('android/wear/src/main/java/uk/co/personaltrainerapp/wear/TodayListenerService.java'))
   check('a session finished on the phone ends the watch\'s weights workout', /if \(WorkoutService\.LIVE\.running && "lift"\.equals\(WorkoutService\.LIVE\.kind\) && TodayStore\.finishedToday\(json\)\) WorkoutService\.end\(this\);/.test(listenerSrc)
@@ -717,6 +722,71 @@ async function main() {
   // HIS "we dont need it. Clean it up" (28 Nov 2026): no words about the phone on the home screen; the cardio list leads.
   check('the home screen says nothing about opening the phone app', !/Open Exercise in the phone app|PERSONAL TRAINER/.test(mainT))
   check('...and with nothing from the phone, the cardio screen is what opens', /if \(\(s == null \|\| s\.exercises\.isEmpty\(\)\) && !WorkoutService\.LIVE\.running\) \{ cardioIndex = 0; showCardioStart\(\); return; \}/.test(mainT))
+
+  console.log('\n6. The phone\'s timer on the watch (his report, 1 Dec 2026: "you can\'t see that timer on the watch")')
+  {
+    const { watchTimerFrom } = await import('../src/lib/watch-timer')
+    const { defaultTimerRecord } = await import('../src/lib/timer-store')
+    const T = Date.parse('2026-12-01T09:00:00Z')
+    const cfg = { rounds: 8, workSeconds: 20, restSeconds: 10, leadInSeconds: 10 }
+    const running = { ...defaultTimerRecord('round'), running: true, startedAtIso: new Date(T).toISOString(), roundConfig: cfg, selectedRoundConfig: cfg }
+    const r = watchTimerFrom(running, T + 5000)
+    check('a running round goes as its anchor (the phone\'s start instant) and its plan of phases, never a tick',
+      r.kind === 'round' && r.running === true && r.startedAt === T && JSON.stringify(r.round) === JSON.stringify({ rounds: 8, workSeconds: 20, restSeconds: 10, leadInSeconds: 10, carriedRounds: 0, emom: false }) && r.done === false && r.name === 'Tabata', r)
+    const paused = watchTimerFrom({ ...running, running: false, startedAtIso: null, accumulatedMs: 33_000 }, T + 99_000)
+    check('paused: no anchor, the time banked, not done', paused.kind === 'round' && paused.running === false && paused.startedAt === null && paused.elapsedMs === 33_000 && paused.done === false, paused)
+    const total = (10 + 8 * 20 + 7 * 10) * 1000
+    const fin = watchTimerFrom({ ...running, running: false, startedAtIso: null, accumulatedMs: total }, T)
+    check('finished: "done" is the phone engine\'s own answer (lead-in included)', fin.done === true, fin)
+    check('...one second short of the end is not done', watchTimerFrom({ ...running, running: false, startedAtIso: null, accumulatedMs: total - 1000 }, T).done === false)
+    const carried = watchTimerFrom({ ...running, roundConfig: { ...cfg, rounds: 5, leadInSeconds: 0, carried: { rounds: 3, seconds: 90 }, style: 'emom', planned: { activity: 'Assault Bike Rounds', date: '2026-12-01' } } }, T)
+    check('rounds carried from a switch, an EMOM, and a planned session\'s own name go with it', carried.round?.carriedRounds === 3 && carried.round?.emom === true && carried.name === 'Assault Bike Rounds', carried)
+    check('a reset (or nothing at all) is "off", which takes the timer off the watch',
+      watchTimerFrom(defaultTimerRecord('round'), T).kind === 'off' && watchTimerFrom(null, T).kind === 'off' && watchTimerFrom({ ...defaultTimerRecord('round'), running: true, startedAtIso: new Date(T).toISOString() }, T).kind === 'off')
+    const cd = watchTimerFrom({ ...defaultTimerRecord('countdown'), running: true, startedAtIso: new Date(T).toISOString(), countdownMs: 1_800_000, countdownPlanned: { activity: 'Easy jog', date: '2026-12-01' } }, T)
+    const cdDone = watchTimerFrom({ ...defaultTimerRecord('countdown'), running: false, accumulatedMs: 1_800_000, countdownMs: 1_800_000 }, T)
+    check('a countdown goes with its length and name; at its length it is done', cd.kind === 'countdown' && cd.countdownMs === 1_800_000 && cd.name === 'Easy jog' && cd.done === false && cdDone.done === true, { cd, cdDone })
+    const sw = watchTimerFrom({ ...defaultTimerRecord('stopwatch'), running: true, startedAtIso: new Date(T).toISOString() }, T)
+    const lap = watchTimerFrom({ ...defaultTimerRecord('lap'), running: false, accumulatedMs: 65_000 }, T)
+    check('the stopwatch and the lap timer go too, running or paused', sw.kind === 'stopwatch' && sw.startedAt === T && lap.kind === 'lap' && lap.elapsedMs === 65_000 && lap.running === false, { sw, lap })
+    const sentT: string[] = []
+    ;(globalThis as { __watchBridgeForTest?: unknown }).__watchBridgeForTest = { publishTimer: async (j: string) => { sentT.push(j) } }
+    const { publishTimer } = await import('../src/lib/watch-bridge')
+    await publishTimer(JSON.stringify(watchTimerFrom(running, T)))
+    await publishTimer(JSON.stringify(watchTimerFrom(running, T + 4000)))
+    await publishTimer(JSON.stringify(watchTimerFrom({ ...running, running: false, startedAtIso: null, accumulatedMs: 4000 }, T + 4000)))
+    check('the bridge sends each change once: a start, then a pause (the same state at a later moment is not resent)', sentT.length === 2 && JSON.parse(sentT[1]).running === false, sentT.length)
+    delete (globalThis as { __watchBridgeForTest?: unknown }).__watchBridgeForTest
+    const hook = strip(read('src/hooks/useTimers.tsx'))
+    const wt = strip(read('src/lib/watch-timer.ts'))
+    const bridge = strip(read('src/lib/watch-bridge.ts'))
+    check('every change to the phone\'s timer record is announced by its store, and the phone app\'s watch bridge (loaded only there) sends it as it stands',
+      (strip(read('src/lib/timer-store.ts')).match(/changed\(\)\n\}/g) ?? []).length === 2
+      && /const sendTimer = \(\) => \{ const ctx = context\(\); if \(ctx && !stopped\) void publishTimer\(JSON\.stringify\(watchTimerFrom\(getTimerRecord\(ctx\.profileId\), Date\.now\(\)\)\)\) \}/.test(bridge)
+      && /globalThis\.addEventListener\?\.\(TIMER_CHANGED, sendTimer\)\s*sendTimer\(\)/.test(bridge) && !/watch-timer/.test(hook) && wt.length > 0)
+    check('the phone app puts it on its own road, /pt/timer, and the watch listens there',
+      /public void publishTimer\(PluginCall call\) \{ publish\(call, "\/pt\/timer"\); \}/.test(read('android/app/src/main/java/uk/co/personaltrainerapp/WatchBridgePlugin.java'))
+      && /TIMER_PATH = "\/pt\/timer"/.test(read(`${W}Protocol.java`)) && /if \(Protocol\.TIMER_PATH\.equals\(path\)\) \{[\s\S]{0,260}TodayStore\.saveTimer\(this, tj\);/.test(read(`${W}TodayListenerService.java`)))
+    const store = strip(read(`${W}TodayStore.java`))
+    check('the watch reads the keys the phone sends', ['"kind"', '"running"', '"startedAt"', '"elapsedMs"', '"done"', '"countdownMs"', '"name"', '"round"', '"rounds"', '"workSeconds"', '"restSeconds"', '"leadInSeconds"', '"carriedRounds"', '"emom"'].every(k => store.includes(k))
+      && Object.keys({ ...r, ...cd }).every(k => k === 'v' || k === 'at' || store.includes(`"${k}"`)))
+    const m = strip(read(`${W}MainActivity.java`))
+    check('the timer screen is drawn from PhoneTimer in the phone\'s colour for the phase, the ring filling, the heart rate pill on top',
+      /int colour = WatchStyle\.phaseColor\(PhoneTimer\.colour\(v\)\);/.test(m) && /timerKicker\.color\(colour\);/.test(m) && /face\.progress\(PhoneTimer\.filled\(v\), colour,/.test(m)
+      && /screen == Screen\.PAUSED \|\| screen == Screen\.TIMER;/.test(m) && /timerLine\.text\(PhoneTimer\.line\(t, v\)\)/.test(m))
+    check('...it opens when the phone starts or changes a timer (never over an edit, a running cardio or a summary), follows it, and goes when the phone ends it',
+      /a\.onPhoneTimer\(\);/.test(m) && /if \(!PhoneTimer\.live\(t\)\) \{ if \(screen == Screen\.TIMER\) leaveTimer\(\); return; \}/.test(m) && /if \(!busy && !key\.equals\(timerLeftKey\)\) showTimer\(\);/.test(m) && /screen == Screen\.EDIT \|\| screen == Screen\.CARDIO/.test(m))
+    check('...buzzes as the planned intervals do, on its own handler (a new screen never clears them), set again only when the anchor changes',
+      /if \(!key\.equals\(timerKey\)\) \{ timerKey = key; scheduleTimerBuzzes\(t\); \}/.test(m) && /for \(IntervalFlow\.Buzz b : PhoneTimer\.buzzes\(t\)\)/.test(m) && /timerBuzz\.postDelayed\(/.test(m) && /timerBuzz\.removeCallbacksAndMessages\(null\);/.test(m))
+    check('...and the watch shows, the phone controls: no button on it starts, pauses or resets the phone\'s timer',
+      !/type", "timer|timer-(pause|stop|reset|skip)/.test(m))
+    const style = read(`${W}WatchStyle.java`)
+    const jc = (n: string) => new RegExp(`${n} = Color\\.parseColor\\("(#[0-9A-Fa-f]{6})"\\)`).exec(style)?.[1]?.toUpperCase()
+    const tk = (n: string) => new RegExp(`--${n}:\\s*(#[0-9A-Fa-f]{6})`).exec(read('src/index.css'))?.[1]?.toUpperCase()
+    check('the phase colours are the phone\'s own tokens: get ready, rest amber, done red; work the mint',
+      jc('PHASE_READY') === tk('phase-ready') && jc('WARN') === tk('role-warn') && jc('RED') === tk('destructive') && !!tk('role-warn')
+      && /case "ready": return PHASE_READY;\s*case "rest": return WARN;\s*case "done": return RED;\s*default: return MINT;/.test(style), { ready: [jc('PHASE_READY'), tk('phase-ready')], warn: [jc('WARN'), tk('role-warn')], red: [jc('RED'), tk('destructive')] })
+  }
 
   console.log(`\n${ran} checks ran`)
   if (failures > 0) { console.error(`${failures} failure(s)`); process.exit(1) }
