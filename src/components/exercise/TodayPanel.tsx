@@ -1544,6 +1544,9 @@ export function TodayPanel({
           restSeconds: parseRestSeconds(rowEx.rest ?? '60s'), done: setsFor(id, ex.name).length,
           // The notch the watch's − / + moves the weight by (his "Adjust reps and weight"): the implement's own.
           stepKg: (() => { const entry = getExerciseEntry(rowEx.name); return entry ? plateStepKg(loadingMode(entry)) : undefined })(),
+          // THE BUILD-UP (his gym report 1 Dec 2026: the watch went straight to the working sets): the row SetGrid draws,
+          // worked into warm-up rows by the watch's own download (WatchLink, watch-ramp.ts).
+          rampFrom: rowEx,
         }
       })
     : null
@@ -1569,6 +1572,7 @@ export function TodayPanel({
             suggestedLoad: rowEx.suggested_load, addedLoadKg: rowEx.suggested_added_load_kg ?? null,
             restSeconds: parseRestSeconds(rowEx.rest ?? '60s'), done: 0,
             stepKg: entry ? plateStepKg(loadingMode(entry)) : undefined,
+            rampFrom: rowEx,
           }
         }),
       }))

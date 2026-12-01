@@ -12,10 +12,13 @@
 //    deletes that set with the receipt's own delete (asked twice, as the list asks).
 // ---------------------------------------------------------------------------
 import { useEffect, useRef, useState } from 'react'
-import { watchTodayPayload, watchNowFrom, waitingWatchSets, subscribeWatchSets, dropWatchSets, tickForWatchSet, watchSetNeedsFill, deleteForWatchUndo, type WatchRow, type WatchSet, type WatchDay } from '@/lib/watch-session'
+import { watchTodayPayload, watchNowFrom, waitingWatchSets, subscribeWatchSets, dropWatchSets, type WatchRow, type WatchSet, type WatchDay } from '@/lib/watch-session'
+import { tickForWatchSet, watchSetNeedsFill, deleteForWatchUndo } from '@/lib/watch-ticks'
 import { estimatedMaxHeartRate } from '@/lib/heart-series'
 import { readNextSet } from '@/lib/next-set-label'
 import type { WatchCardio } from '@/lib/planned-rounds'
+import { watchRampFor } from '@/lib/watch-ramp'
+import type { ExerciseSetLog } from '@/lib/types'
 
 type NeedYou = { set: WatchSet; why: 'typed' | 'missing' | 'refused' | 'undo' }
 
@@ -58,7 +61,12 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
     return () => watcher.disconnect()
   }, [listEl, rows])
   const now = nowJson ? (JSON.parse(nowJson) as ReturnType<typeof watchNowFrom>) : null
-  const payload = watchTodayPayload({ date: today, title, estimatedMax: noZones ? null : estimatedMaxHeartRate(age), rows, cardio, days, now, finished })
+  // THE BUILD-UP (his gym report 1 Dec 2026: "deadlifts went straight to my working sets on the watch"): each row's
+  // warm-up rows from the row the tab draws, today's warm-up logs counted; a day ahead's with none done.
+  const withRamp = (r: WatchRow, dayLogs: ExerciseSetLog[]): WatchRow => (r.rampFrom ? { ...r, ...watchRampFor(r.rampFrom, dayLogs, r.id, r.restSeconds) } : r)
+  const todayLogs = Array.isArray(logs) ? (logs as ExerciseSetLog[]) : []
+  const payload = watchTodayPayload({ date: today, title, estimatedMax: noZones ? null : estimatedMaxHeartRate(age),
+    rows: rows.map(r => withRamp(r, todayLogs)), cardio, days: days?.map(d => ({ ...d, rows: d.rows.map(r => withRamp(r, [])) })), now, finished })
   useEffect(() => {
     if (payload) void import('@/lib/watch-bridge').then(m => m.publishToday(payload)).catch(() => {})
   }, [payload])
@@ -98,7 +106,7 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
           continue
         }
         if (done.includes(w.id)) continue
-        const sameAs = (u: WatchSet) => u.exerciseId === w.exerciseId && u.setNumber === w.setNumber
+        const sameAs = (u: WatchSet) => u.exerciseId === w.exerciseId && u.setNumber === w.setNumber && !!u.warmup === !!w.warmup
         // UNDONE ON THE WATCH BEFORE IT REACHED THE LIST: never pressed, so the set and its undo simply go together.
         // Pressed already: it is (or is being) saved, so this set is done and the undo deletes it from the list.
         const undoneLater = todays.find(u => u.undo && u.at >= w.at && sameAs(u))
@@ -148,8 +156,8 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
         <div key={set.id} className="flex min-h-11 items-center justify-between gap-2" data-watch-set={`${set.name}:${set.setNumber}`}>
           <span className="min-w-0">
             {why === 'undo'
-              ? <>Undone on your watch: set {set.setNumber} of {set.name}. Delete it here.</>
-              : <>From your watch: set {set.setNumber} of {set.name}{' '}
+              ? <>Undone on your watch: {set.warmup ? 'warm-up' : 'set'} {set.setNumber} of {set.name}. Delete it here.</>
+              : <>From your watch: {set.warmup ? 'warm-up' : 'set'} {set.setNumber} of {set.name}{' '}
                 {why === 'typed' ? 'needs its weight typed here.' : why === 'missing' ? 'isn’t on today’s list.' : 'didn’t save. Tap its tick to save it.'}</>}
           </span>
           <button type="button" className="shrink-0 min-h-11 px-2 text-xs font-semibold text-primary-text" onClick={() => dropWatchSets([set.id])}>Dismiss</button>

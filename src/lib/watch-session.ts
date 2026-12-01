@@ -41,6 +41,12 @@ export interface WatchRow {
   done: number
   /** The implement's notch in kg (plateStepKg): what one − / + on the watch moves the weight by. */
   stepKg?: number
+  /** The live row the Exercise tab draws, for its build-up (WatchLink works it out with watch-ramp.ts, off the first load). */
+  rampFrom?: import('./types').Exercise
+  /** THE BUILD-UP (his gym report 1 Dec 2026, watch-ramp.ts): the phone's warm-up rows, how many are logged, and the rest after the last. */
+  warmups?: { reps: number; kg?: number }[]
+  warmupsDone?: number
+  warmupRestSeconds?: number
 }
 
 /** The planned weight as a number for the watch's − / + ("~100kg" is 100), or null when there is none to change (BW). */
@@ -65,7 +71,7 @@ export interface WatchDay { date: string; title: string; rows: WatchRow[]; cardi
 /** The cardio as the watch reads it, with whether it is on foot (steps and distance, the phone's own rule). */
 const watchCardio = (c: WatchCardio | null | undefined) => (c ? { ...c, onFoot: tracksSteps(c.activity) } : undefined)
 
-const watchExercise = (r: WatchRow, done: number) => ({
+const watchExercise = (r: WatchRow, done: number, warmDone: number) => ({
   id: r.id,
   name: r.name,
   sets: r.sets,
@@ -78,6 +84,13 @@ const watchExercise = (r: WatchRow, done: number) => ({
   step: r.stepKg ?? 2.5,
   // No number in the plan ("Choose by feel") on kit that takes one: the watch still lets him set the weight.
   ...(watchKg(r) == null && takesAWeight(r) ? { weighable: true } : {}),
+  // THE BUILD-UP, before Set 1 (his gym report 1 Dec 2026: "deadlifts went straight to my working sets on the watch").
+  // Labelled and never counted in "SET N OF M" on the watch; a day ahead carries it with none done.
+  ...(r.warmups && r.warmups.length > 0 ? {
+    warmups: r.warmups.map(w => ({ reps: w.reps, ...(w.kg != null ? { kg: w.kg } : {}) })),
+    warmupsDone: Math.min(Math.max(0, warmDone), r.warmups.length),
+    warmupRest: Math.max(0, r.warmupRestSeconds ?? 0),
+  } : {}),
 })
 
 /**
@@ -113,13 +126,13 @@ export function watchTodayPayload(p: { date: string; title: string; estimatedMax
     date: p.date,
     title: p.title,
     estimatedMax: p.estimatedMax ?? 0,
-    exercises: p.rows.map(r => watchExercise(r, r.done)),
+    exercises: p.rows.map(r => watchExercise(r, r.done, r.warmupsDone ?? 0)),
     ...(p.now ? { now: p.now } : {}),
     // FINISHED ON THE PHONE: the watch ends its weights workout (27 Nov 2026, the battery).
     ...(p.finished ? { finished: true } : {}),
     // A PLANNED CARDIO SESSION (27 Nov 2026): the watch runs its rounds or minutes and logs it under this exact name.
     ...(p.cardio ? { cardio: watchCardio(p.cardio) } : {}),
-    ...(ahead.length ? { days: ahead.map(d => ({ date: d.date, title: d.title, exercises: d.rows.map(r => watchExercise(r, 0)), ...(d.cardio ? { cardio: watchCardio(d.cardio) } : {}) })) } : {}),
+    ...(ahead.length ? { days: ahead.map(d => ({ date: d.date, title: d.title, exercises: d.rows.map(r => watchExercise(r, 0, 0)), ...(d.cardio ? { cardio: watchCardio(d.cardio) } : {}) })) } : {}),
   })
 }
 
@@ -133,6 +146,11 @@ export interface WatchSet {
   kg?: number
   /** "Undo set N" on the watch: the set comes off the queue, or off today's list if the phone already saved it. */
   undo?: boolean
+  /**
+   * A BUILD-UP ROW (his gym report 1 Dec 2026): saved by the row's "Warm-up N" tick, so it is stored as a warm-up and
+   * never counts toward the weight going up, a best or volume (his 17 Sep ruling). setNumber is the warm-up's own number.
+   */
+  warmup?: boolean
 }
 
 const KEY = 'fitplan_watch_sets'
@@ -150,7 +168,7 @@ function write(sets: WatchSet[]): void {
   for (const l of listeners) l()
 }
 
-const sameSet = (a: WatchSet, b: WatchSet) => a.date === b.date && a.exerciseId === b.exerciseId && a.setNumber === b.setNumber
+const sameSet = (a: WatchSet, b: WatchSet) => a.date === b.date && a.exerciseId === b.exerciseId && a.setNumber === b.setNumber && !!a.warmup === !!b.warmup
 
 /**
  * A set from the watch, kept once (the watch may send it again). An UNDO is kept behind the set it undoes, whether or
@@ -169,32 +187,7 @@ export function queueWatchSet(s: WatchSet): void {
   write([...all, s].sort((a, b) => a.at - b.at))
 }
 
-/**
- * The boxes a watch set must fill before its tick is pressed, so the phone saves what he did (his "Adjust reps and
- * weight"): null when the tick already holds his numbers. A bodyweight tick ("BW") takes no weight.
- */
-export function watchSetNeedsFill(tick: HTMLElement, s: Pick<WatchSet, 'reps' | 'kg'>): { reps?: string; kg?: string } | null {
-  const want: { reps?: string; kg?: string } = {}
-  if (s.reps != null && Number(tick.dataset.nextReps) !== s.reps) want.reps = String(s.reps)
-  if (s.kg != null && tick.dataset.nextWeight !== 'BW' && Number(tick.dataset.nextWeight) !== s.kg) want.kg = String(s.kg)
-  return want.reps != null || want.kg != null ? want : null
-}
 
-/**
- * The receipt's delete for an undone set: "Delete set N", then "Confirm delete set N" (the list asks twice). Null when
- * the list holds no saved set of that number (nothing left to undo).
- */
-export function deleteForWatchUndo(root: ParentNode, s: Pick<WatchSet, 'name' | 'setNumber'>): HTMLElement | null {
-  const rows = [...root.querySelectorAll<HTMLElement>('[data-exercise-name]')].filter(r => r.dataset.exerciseName === s.name)
-  for (const row of rows) {
-    const buttons = [...row.querySelectorAll<HTMLElement>('button[aria-label]')]
-    const confirm = buttons.find(b => b.getAttribute('aria-label') === `Confirm delete set ${s.setNumber}`)
-    if (confirm) return confirm
-    const del = buttons.find(b => b.getAttribute('aria-label') === `Delete set ${s.setNumber}`)
-    if (del) return del
-  }
-  return null
-}
 
 /** Taken off once saved (or found already saved), or once its day has passed. */
 export function dropWatchSets(ids: readonly string[]): void {
@@ -207,26 +200,3 @@ export function subscribeWatchSets(l: () => void): () => void {
   return () => listeners.delete(l)
 }
 
-/**
- * The tick a watch set presses on today's list: that exercise's row, the open tick named "Set N". "saved" when the
- * row already holds it, "typed" when its weight is still to be typed (the tick would refuse), "missing" when the row
- * is not on the list, and the row's own header to open it when it is closed (a closed row draws no ticks).
- */
-export function tickForWatchSet(root: ParentNode, s: Pick<WatchSet, 'name' | 'setNumber' | 'kg'>): { tick: HTMLElement } | { opener: HTMLElement } | { state: 'saved' | 'typed' | 'missing' } {
-  const rows = [...root.querySelectorAll<HTMLElement>('[data-exercise-name]')].filter(r => r.dataset.exerciseName === s.name)
-  if (rows.length === 0) return { state: 'missing' }
-  if (!rows.some(r => r.querySelector('[data-set-tick]'))) {
-    const opener = rows[0].querySelector<HTMLElement>('[role="button"]')
-    return opener ? { opener } : { state: 'missing' }
-  }
-  const label = `Set ${s.setNumber}`
-  for (const row of rows) {
-    const open = [...row.querySelectorAll<HTMLElement>('[data-set-tick="open"]')].find(t => t.dataset.nextSet === label)
-    // A weight still to be typed is typed from the watch's number when it sent one; with none, it waits for him.
-    if (open) return open.dataset.nextWeight === '' && s.kg == null ? { state: 'typed' } : { tick: open }
-  }
-  // No open tick of that name: saved already when a saved tick says "Set N" (its spoken label: "Set 2 saved").
-  const named = new RegExp(`^Set ${s.setNumber}(?![,\\d])`)
-  const saved = rows.some(row => [...row.querySelectorAll<HTMLElement>('[data-set-tick="saved"]')].some(t => named.test(t.getAttribute('aria-label') ?? '')))
-  return { state: saved ? 'saved' : 'missing' }
-}

@@ -63,9 +63,12 @@ public class MainActivity extends ComponentActivity {
     static void refreshIfOpen() {
         MainActivity a = open.get();
         // THE LIFT SCREENS FOLLOW THE PHONE (27 Nov 2026, his gym report): a set or a swap on the phone must not leave the
-        // watch naming another exercise. A rest, an edit and the list are left as they are.
+        // watch naming another exercise. An edit and the list are left as they are; a rest is redrawn, its clock untouched.
         if (a != null) a.runOnUiThread(() -> {
             if (a.screen == Screen.HOME || (a.screen == Screen.CARDIO_START && !a.hasLifting())) a.showHome(); else if (a.screen == Screen.NEXT || a.screen == Screen.LOG) a.showLift();
+            // ...and the rest's "what comes next" takes the phone's next set as it arrives (the nudged weight, the
+            // copied reps: his 1 Dec report), the clock running on in the workout service.
+            else if (a.screen == Screen.REST && a.resting()) a.showRest();
             // A plan that arrived can change where Back goes (the cardio start was the home, and is not now).
             a.refreshBack();
         });
@@ -284,6 +287,8 @@ public class MainActivity extends ComponentActivity {
         @Override public boolean skipped(TodayStore.Exercise x) { return TodayStore.skipped(MainActivity.this, x); }
         @Override public String chosen() { return TodayStore.chosen(MainActivity.this); }
         @Override public String now() { return TodayStore.nowId(MainActivity.this); }
+        @Override public int warmDone(TodayStore.Exercise x) { return TodayStore.warmDone(MainActivity.this, x); }
+        @Override public boolean warmSkipped(TodayStore.Exercise x) { return TodayStore.warmSkipped(MainActivity.this, x); }
     };
 
     private TodayStore.Exercise nextExercise(TodayStore.Session s) { return LiftFlow.next(s.exercises, state); }
@@ -359,6 +364,8 @@ public class MainActivity extends ComponentActivity {
         TodayStore.Exercise x = s == null ? null : nextExercise(s);
         if (x == null) { showLift(); return; }
         startedId = x.id;
+        // THE BUILD-UP COMES FIRST (his gym report, 1 Dec 2026): its own screen, never counted as a set.
+        if (LiftFlow.onWarmup(x, state)) { showWarmup(s, x); return; }
         begin(Screen.LOG);
         int setNumber = TodayStore.done(this, x) + 1;
         int reps = TodayStore.reps(this, x);
@@ -394,6 +401,82 @@ public class MainActivity extends ComponentActivity {
         space(40);
         redrawLive();
         tick();
+    }
+
+    /**
+     * A BUILD-UP ROW (his gym report, 1 Dec 2026: "deadlifts went straight to my working sets on the watch").
+     * "WARM-UP 1 OF 3" over the lift, the row's own weight and reps as the phone prints them (the phone's numbers win,
+     * so they are shown, not changed here), what it builds toward, and the one tap. "Log all N warm-ups" (the phone's
+     * own words, his 2 Nov ruling) and "Skip warm-ups" sit under it. The ring counts the build-up rows, not the sets.
+     */
+    private void showWarmup(TodayStore.Session s, TodayStore.Exercise x) {
+        begin(Screen.LOG);
+        int total = x.warmReps.length;
+        int n = LiftFlow.warmupNumber(x, state);
+        int left = LiftFlow.warmupsLeft(x, state);
+        int[] ring = new int[total];
+        for (int i = 0; i < total; i++) ring[i] = i < n - 1 ? FaceView.DONE : i == n - 1 ? FaceView.CURRENT : FaceView.UPCOMING;
+        face.segments(ring, 222);
+        space(80);
+        line(28).add(LiftFlow.warmupOf(n, total), WatchStyle.VIOLET, 22, semibold()).spacing(0.18f).max(360);
+        space(2);
+        Line name = line(40).add(x.name, FG, 34, bold()).max(390);
+        name.setOnClickListener(v -> showList());
+        double kg = LiftFlow.warmupKg(x, n);
+        int reps = LiftFlow.warmupReps(x, n);
+        if (kg >= 0) {
+            String[] load = LiftFlow.loadParts(x.load, kg);
+            line(86).add(load[0], FG, 86, bold()).add(load[1], WatchStyle.KG, 34, bold(), 6).max(390);
+            line(44).add(LiftFlow.repsLine(reps, x.reps), WatchStyle.VIOLET, 36, bold()).max(380);
+        } else {
+            line(86).add(String.valueOf(reps), FG, 86, bold()).add(reps == 1 ? "rep" : "reps", WatchStyle.KG, 34, bold(), 8);
+            line(44).add(bodyLoad(x), WatchStyle.VIOLET, 32, bold()).max(380);
+        }
+        line(26).add(LiftFlow.warmupThen(x, x.kg >= 0 ? TodayStore.kg(this, x) : -1), MUTED, 22, medium()).max(340);
+        grow();
+        mint(LiftFlow.warmupLogLabel(x, n), 290, 80, 32, true, 0, v -> warmupDone(s, x, 1));
+        space(8);
+        LinearLayout more = row();
+        if (!LiftFlow.logAllLabel(left).isEmpty()) {
+            small(more, "Log all " + left, v -> warmupDone(s, x, left));
+            more.getChildAt(more.getChildCount() - 1).setContentDescription(LiftFlow.logAllLabel(left));
+        }
+        small(more, "Skip", v -> { TodayStore.skipWarm(this, x); showLog(); });
+        more.getChildAt(more.getChildCount() - 1).setContentDescription(LiftFlow.SKIP_WARMUPS);
+        space(30);
+        redrawLive();
+        tick();
+    }
+
+    /**
+     * `count` build-up rows logged from the one due, each sent as its own "set" with "warmup": true, so the phone presses
+     * that row's "Warm-up N" tick and stores it as a warm-up. Nothing typed is sent: the phone saves its own row. Then
+     * the next row at once, or after the last, the phone's short rest before Set 1.
+     */
+    private void warmupDone(TodayStore.Session s, TodayStore.Exercise x, int count) {
+        int last = 0;
+        for (int i = 0; i < count && LiftFlow.onWarmup(x, state); i++) {
+            int n = LiftFlow.warmupNumber(x, state);
+            TodayStore.tickWarm(this, x);
+            last = n;
+            try {
+                JSONObject e = new JSONObject();
+                e.put("type", "set");
+                e.put("warmup", true);
+                e.put("date", s.date);
+                e.put("exerciseId", x.id);
+                e.put("name", x.name);
+                e.put("setNumber", n);
+                e.put("at", System.currentTimeMillis());
+                PhoneLink.send(this, e);
+            } catch (Exception ignored) { /* our own object */ }
+        }
+        long rest = last > 0 ? LiftFlow.restAfterWarmupMs(x, last) : 0;
+        if (rest <= 0) { showLog(); return; }
+        WorkoutService.LIVE.restAfterId = x.id;
+        WorkoutService.LIVE.endedAt = 0;
+        startRest(rest, rest, TodayStore.read(this));
+        showRest();
     }
 
     private Line repsTap(TodayStore.Exercise x, int reps, int size) {
@@ -439,8 +522,7 @@ public class MainActivity extends ComponentActivity {
     /** The rest runs in the workout service, so it counts and buzzes with the screen off. */
     private void startRest(long leftMs, long totalMs, TodayStore.Session s) {
         TodayStore.Exercise next = s == null ? null : nextExercise(s);
-        boolean same = next != null && next.id.equals(WorkoutService.LIVE.restAfterId);
-        String line = next == null ? LiftFlow.LAST_REST_LINE : LiftFlow.restNext(next, TodayStore.done(this, next) + 1, same);
+        String line = next == null ? LiftFlow.LAST_REST_LINE : LiftFlow.upNextLine(next, state, workKg(next), TodayStore.reps(this, next));
         WorkoutService.rest(this, leftMs > 0 ? SystemClock.elapsedRealtime() + leftMs : 0, totalMs, null, line);
     }
 
@@ -458,15 +540,20 @@ public class MainActivity extends ComponentActivity {
         begin(Screen.REST);
         TodayStore.Session s = TodayStore.read(this);
         TodayStore.Exercise x = s == null ? null : nextExercise(s);
-        boolean same = x != null && x.id.equals(WorkoutService.LIVE.restAfterId);
-        space(100);
+        space(70);
         Line kicker = line(28).add("REST", LABEL, 22, semibold()).spacing(0.18f);
         kicker.setOnClickListener(v -> showList());
         restClock = line(102).add("", NUM, 102, bold()).glow(14, WatchStyle.alpha(NUM, 0.35f));
         space(2);
-        Line next = line(38).add(x == null ? LiftFlow.LAST_REST_LINE : LiftFlow.restNext(x, TodayStore.done(this, x) + 1, same), MINT, 32, bold()).max(400);
+        // WHAT COMES NEXT, ENOUGH TO SET UP WITHOUT THE PHONE (his watch report, 1 Dec 2026): the lift, then which set,
+        // its weight and reps, the numbers the next set's screen opens on.
+        Line next = line(36).add(x == null ? LiftFlow.LAST_REST_LINE : x.name, MINT, 30, bold()).max(380);
         next.setOnClickListener(v -> showList());
-        space(12);
+        if (x != null) {
+            line(40).add(LiftFlow.upNextSet(x, state) + " · ", LABEL, 26, semibold())
+                    .add(LiftFlow.upNextLoad(x, state, workKg(x), TodayStore.reps(this, x)), FG, 32, bold()).max(390);
+        }
+        space(8);
         LinearLayout nudge = row();
         small(nudge, "−15s", v -> nudgeRest(-1));
         small(nudge, "+15s", v -> nudgeRest(1));
@@ -477,6 +564,9 @@ public class MainActivity extends ComponentActivity {
         redrawLive();
         tick();
     }
+
+    /** The next working set's weight as its screen shows it, or -1 for a lift with no weight. */
+    private double workKg(TodayStore.Exercise x) { return x.kg >= 0 ? TodayStore.kg(this, x) : -1; }
 
     private void nudgeRest(int dir) {
         long left = Math.max(0, WorkoutService.LIVE.restEndsAt - SystemClock.elapsedRealtime());

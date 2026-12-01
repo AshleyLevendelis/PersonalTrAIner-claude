@@ -42,6 +42,14 @@ final class TodayStore {
          */
         boolean byFeel;
         String feel = "";
+        /**
+         * THE BUILD-UP (his gym report, 1 Dec 2026): each row's reps and weight (NaN: no weight), how many the phone has
+         * logged, and the rest after the last one in seconds. Empty when the phone draws no build-up.
+         */
+        int[] warmReps = new int[0];
+        double[] warmKg = new double[0];
+        int warmPhoneDone;
+        int warmRest;
     }
 
     /** The day's planned cardio session, run on the wrist (IntervalFlow) and logged under `activity`, the plan's name. */
@@ -170,6 +178,18 @@ final class TodayStore {
                 x.step = e.optDouble("step", 2.5);
                 if (x.kg < 0 && e.optBoolean("weighable", false)) { x.byFeel = true; x.feel = x.load; x.load = ""; x.kg = 0; }
                 x.planOnly = prefs(c).getBoolean(planKey(x.id), false);
+                JSONArray wu = e.optJSONArray("warmups");
+                if (wu != null && wu.length() > 0) {
+                    x.warmReps = new int[wu.length()];
+                    x.warmKg = new double[wu.length()];
+                    for (int k = 0; k < wu.length(); k++) {
+                        JSONObject w = wu.getJSONObject(k);
+                        x.warmReps[k] = Math.max(0, w.optInt("reps", 0));
+                        x.warmKg[k] = w.has("kg") && !w.isNull("kg") ? w.optDouble("kg", Double.NaN) : Double.NaN;
+                    }
+                    x.warmPhoneDone = Math.max(0, e.optInt("warmupsDone", 0));
+                    x.warmRest = Math.max(0, e.optInt("warmupRest", 0));
+                }
                 if (x.id.equals(s.nowId)) {
                     x.nextReps = now.optInt("reps", -1);
                     if (now.has("kg") && !now.isNull("kg")) x.nextKg = now.optDouble("kg", Double.NaN);
@@ -202,6 +222,25 @@ final class TodayStore {
         int n = Math.max(0, done(c, x) - 1);
         prefs(c).edit().putInt(watchKey(x), n).putInt(capKey(x), n).apply();
     }
+
+    // ---------------------------------------------------------------- the build-up (1 Dec 2026)
+
+    /** Build-up rows of x logged today: the more of the phone's count and the watch's own. */
+    static int warmDone(Context c, Exercise x) {
+        return Math.min(x.warmReps.length, Math.max(x.warmPhoneDone, prefs(c).getInt(warmKey(x), 0)));
+    }
+
+    static void tickWarm(Context c, Exercise x) { prefs(c).edit().putInt(warmKey(x), warmDone(c, x) + 1).apply(); }
+
+    /** "Skip warm-ups": kept on the watch only (the phone keeps the rows open, as it does when Set 1 is logged first). */
+    static boolean warmSkipped(Context c, Exercise x) { return prefs(c).getBoolean(warmSkipKey(x), false); }
+
+    static void skipWarm(Context c, Exercise x) { prefs(c).edit().putBoolean(warmSkipKey(x), true).apply(); }
+
+    private static String warmKey(Exercise x) { return "wdone:" + today() + ":" + x.id; }
+
+    // Not cleared when the phone sends again (save): his skip stands until Set 1, after which the build-up never returns.
+    private static String warmSkipKey(Exercise x) { return "wskip:" + today() + ":" + x.id; }
 
     /** The exercise picked from "All exercises", today; picking one he had moved on from brings it back. */
     static String chosen(Context c) { return prefs(c).getString("chosen:" + today(), null); }

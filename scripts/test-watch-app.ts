@@ -68,7 +68,7 @@ async function main() {
   const { setSupabaseClient } = await import('../src/lib/supabase')
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   setSupabaseClient({ from: fakeFrom } as any)
-  const { watchLoadText, watchTodayPayload, waitingWatchSets, queueWatchSet } = await import('../src/lib/watch-session')
+  const { watchLoadText, watchTodayPayload, waitingWatchSets, queueWatchSet, dropWatchSets: dropWatchSetsForTest } = await import('../src/lib/watch-session')
   const { applyWatchEvents } = await import('../src/lib/watch-bridge')
   const strap = await import('../src/lib/strap-live')
   const rec = await import('../src/lib/recording-store')
@@ -148,6 +148,52 @@ async function main() {
   const tsSrc = strip(read("android/wear/src/main/java/uk/co/personaltrainerapp/wear/TodayStore.java"))
   check('the watch reads the planned cardio, and a day with only cardio is a session', /JSONObject cj = o\.optJSONObject\("cardio"\)/.test(tsSrc) && /if \(\(arr == null \|\| arr\.length\(\) == 0\) && s\.cardio == null\) return null;/.test(tsSrc))
   check('nothing to send with no rows', watchTodayPayload({ date: 'd', title: 't', estimatedMax: null, rows: [] }) === null)
+
+  // THE BUILD-UP (his gym report, 1 Dec 2026: "the watch doesn't show warm up sets ... deadlifts went straight to my
+  // working sets on the watch"). The rows SetGrid draws, read from the same place (watch-ramp.ts), sent before Set 1.
+  const { watchRampFor } = await import('../src/lib/watch-ramp')
+  const { formatRampSets } = await import('../src/lib/session-derive')
+  const dl = { name: 'Trap Bar Deadlift', sets: 3, reps: '6', rest: '150s', tier: 'tier_1_primary', suggested_load_kg: 95,
+    ramp_up: { exercise: 'Trap Bar Deadlift', abbreviated: false, sets: [
+      { set_number: 1, load_percent: 40, reps: 8, note: '' }, { set_number: 2, load_percent: 60, reps: 5, note: '' }, { set_number: 3, load_percent: 80, reps: 3, note: '' }] } } as never
+  const dlLogs = [
+    { exercise_id: 'tbdl', exercise_name: 'Trap Bar Deadlift', is_warmup: true, set_number: 1, weight_kg: 40, reps: 8 },
+    { exercise_id: 'tbdl', exercise_name: 'Trap Bar Deadlift', is_warmup: false, set_number: 1, weight_kg: 95, reps: 6 },
+  ] as never
+  const ramp = watchRampFor(dl, dlLogs, 'tbdl', 150) as { warmups?: { reps: number; kg?: number }[]; warmupsDone?: number; warmupRestSeconds?: number }
+  const phoneRamp = formatRampSets(dl) as { kind: string; sets: { kg: number; reps: number }[] }
+  check('the watch is sent the build-up rows the phone draws, each its weight and reps, in order',
+    JSON.stringify(ramp.warmups) === JSON.stringify(phoneRamp.sets.map(r => ({ reps: r.reps, kg: r.kg }))) && (ramp.warmups?.length ?? 0) === 3, { ramp, phoneRamp })
+  check('...the done count is the WARM-UP logs only (a working set never counts as a warm-up)', ramp.warmupsDone === 1, ramp.warmupsDone)
+  check('...and the rest after the last one is the phone\'s own (a heavy main lift: 2:00, never over its working rest)', ramp.warmupRestSeconds === 120, ramp.warmupRestSeconds)
+  check('a ramp written for another lift (stale), or none, sends no build-up',
+    JSON.stringify(watchRampFor({ ...(dl as object), ramp_up: { exercise: 'Back Squat', abbreviated: false, sets: [{ set_number: 1, load_percent: 50, reps: 5, note: '' }] } } as never, [], 'tbdl', 150)) === '{}'
+    && JSON.stringify(watchRampFor({ ...(dl as object), ramp_up: undefined } as never, [], 'tbdl', 150)) === '{}')
+  const wuJson = JSON.parse(watchTodayPayload({ date: '2026-12-01', title: 'Legs', estimatedMax: null,
+    rows: [{ id: 'tbdl', name: 'Trap Bar Deadlift', sets: 3, reps: '6', suggestedLoad: '~95kg', restSeconds: 150, done: 0, ...ramp },
+      { id: 'curl', name: 'Curl', sets: 2, reps: '12', suggestedLoad: null, restSeconds: 60, done: 0 }],
+    days: [{ date: '2026-12-03', title: 'Legs', rows: [{ id: 'tbdl', name: 'Trap Bar Deadlift', sets: 3, reps: '6', suggestedLoad: '~95kg', restSeconds: 150, done: 0, ...ramp }] }] }) ?? '{}')
+  const wu0 = wuJson.exercises?.[0]
+  check('the payload carries the build-up under the keys the watch reads (warmups, warmupsDone, warmupRest)',
+    JSON.stringify(wu0?.warmups) === JSON.stringify(ramp.warmups) && wu0?.warmupsDone === 1 && wu0?.warmupRest === 120, wu0)
+  check('...the working sets are untouched by it (3 sets, none done)', wu0?.sets === 3 && wu0?.done === 0, wu0)
+  check('...a lift with no build-up carries none', !('warmups' in (wuJson.exercises?.[1] ?? {})), wuJson.exercises?.[1])
+  check('...and a day ahead carries its build-up with none done', wuJson.days?.[0]?.exercises?.[0]?.warmups?.length === 3 && wuJson.days[0].exercises[0].warmupsDone === 0, wuJson.days?.[0]?.exercises?.[0])
+  const panelWu = strip(read('src/components/exercise/TodayPanel.tsx'))
+  const linkWu = strip(read('src/components/exercise/WatchLink.tsx'))
+  check('the Exercise tab hands the watch the row it draws, today\'s and the days ahead\'s, and the watch link works out the build-up (today\'s warm-up logs counted, none for a day ahead)',
+    (panelWu.match(/rampFrom: rowEx,/g) ?? []).length === 2 && !/watchRampFor/.test(panelWu)
+    && /const withRamp = \(r: WatchRow, dayLogs: ExerciseSetLog\[\]\): WatchRow => \(r\.rampFrom \? \{ \.\.\.r, \.\.\.watchRampFor\(r\.rampFrom, dayLogs, r\.id, r\.restSeconds\) \} : r\)/.test(linkWu)
+    && /rows: rows\.map\(r => withRamp\(r, todayLogs\)\)/.test(linkWu) && /d\.rows\.map\(r => withRamp\(r, \[\]\)\)/.test(linkWu))
+  check('every exercise on the day goes to the watch, a movement-prep move (Kettlebell Swings) included: no filter on the list',
+    /const watchRows: WatchRow\[\] \| null = showsTodaysSession && workout && isPhoneApp\(\)\s*\? workout\.exercises\.map\(ex =>/.test(panelWu))
+  const tsWu = strip(read('android/wear/src/main/java/uk/co/personaltrainerapp/wear/TodayStore.java'))
+  check('the watch reads the same keys', /e\.optJSONArray\("warmups"\)/.test(tsWu) && /e\.optInt\("warmupsDone", 0\)/.test(tsWu) && /e\.optInt\("warmupRest", 0\)/.test(tsWu))
+  const mainWu = strip(read('android/wear/src/main/java/uk/co/personaltrainerapp/wear/MainActivity.java'))
+  check('the watch shows the build-up before the set screen, and a warm-up is sent marked "warmup", never as a numbered working set',
+    /if \(LiftFlow\.onWarmup\(x, state\)\) \{ showWarmup\(s, x\); return; \}\s*begin\(Screen\.LOG\);/.test(mainWu)
+    && /private void warmupDone\([\s\S]{0,500}TodayStore\.tickWarm\(this, x\);[\s\S]{0,200}e\.put\("warmup", true\);[\s\S]{0,250}e\.put\("setNumber", n\);/.test(mainWu))
+  check('...a warm-up never ticks the working count', !/private void warmupDone\([\s\S]{0,1400}TodayStore\.tick\(this, x\)/.test(mainWu))
 
   console.log('\n2. The watch\'s events on the phone')
   const ctx = { profileId: 'p1', body: { weightKg: 80, age: 40, gender: 'male' as const } }
@@ -372,6 +418,17 @@ async function main() {
   const a1 = waitingWatchSets().find(x => x.id === 'a1'), a2 = waitingWatchSets().find(x => x.id === 'a2')
   check('his reps and weight ride with the set', a1?.reps === 8 && a1?.kg === 57.5, a1)
   check('...a count or weight no set has is dropped, never saved', a2 != null && a2.reps === undefined && a2.kg === undefined, a2)
+  // A BUILD-UP ROW FROM THE WATCH (1 Dec 2026): kept as a warm-up, beside (never instead of) working set 1.
+  await applyWatchEvents([
+    { type: 'set', warmup: true, date: '2026-11-27', exerciseId: 'tbdl', name: 'Trap Bar Deadlift', setNumber: 1, at: 5.1 },
+    { type: 'set', date: '2026-11-27', exerciseId: 'tbdl', name: 'Trap Bar Deadlift', setNumber: 1, at: 5.2 },
+  ], ctx)
+  const w1 = waitingWatchSets().filter(x => x.exerciseId === 'tbdl')
+  check('a warm-up from the watch is kept marked as a warm-up, and working set 1 beside it is a different set',
+    w1.length === 2 && w1.filter(x => x.warmup).length === 1 && w1.find(x => x.warmup)?.setNumber === 1 && w1[0].id !== w1[1].id, w1)
+  const { watchSetLabel } = await import('../src/lib/watch-ticks')
+  check('...its tick is "Warm-up 1", the working one "Set 1" (the phone\'s own spoken names)', watchSetLabel({ setNumber: 1, warmup: true }) === 'Warm-up 1' && watchSetLabel({ setNumber: 1 }) === 'Set 1')
+  dropWatchSetsForTest(w1.map(x => x.id))
   // UNDO: a set still waiting simply comes off; one the list already saved waits here to be deleted from it.
   await applyWatchEvents([{ id: 'u1', type: 'set-undo', date: '2026-11-27', exerciseId: 'row', name: 'Cable Row', setNumber: 1, at: 6 }], ctx)
   // Kept behind the set, not taken off here: only the Exercise tab knows whether it already pressed that set's tick
@@ -418,7 +475,15 @@ async function main() {
   check('the next exercise is announced before its first set, from LiftFlow\'s words', /if \(TodayStore\.done\(this, x\) == 0 && !x\.id\.equals\(startedId\)\) showNext\(s, x\); else showLog\(\);/.test(fnBody('showLift')) && /LiftFlow\.exerciseOf\(s\.exercises, x\)/.test(fnBody('showNext')) && /LiftFlow\.setsLine\(x\)/.test(fnBody('showNext')))
   check('Log set is ONE tap: it ticks the set and starts the rest', /mint\("Log set", 290, 88, 36, true, 0, v -> setDone\(s, x\)\)/.test(main) && /startRest\(x\.restSeconds \* 1000L, x\.restSeconds \* 1000L, after\);\s*showRest\(\);/.test(main))
   const rest = fnBody('showRest')
-  check('the rest says what is next and ends on the next set: Skip rest, or after the last set Finish workout', /LiftFlow\.restNext\(x, /.test(rest) && /if \(x == null\) mint\("Finish workout"[^;]*endRest\(\)\);\s*else outline\("Skip rest"[^;]*endRest\(\)\);/.test(rest) && /private void endRest\(\) \{\s*WorkoutService\.rest\(this, 0, 0, null, null\);\s*showLift\(\);/.test(main))
+  // HIS 1 DEC REPORT: "the watch doesn't show what the next exercise [is] during a rest". The rest names the lift, which
+  // set, its weight and reps, from the SAME readers the next set's screen opens on (the phone's next set).
+  check('the rest shows the next lift, which set, and its weight and reps, read as the set screen reads them',
+    /LiftFlow\.upNextLoad\(x, state, workKg\(x\), TodayStore\.reps\(this, x\)\)/.test(rest) && /\? LiftFlow\.LAST_REST_LINE : x\.name/.test(rest)
+    && /private double workKg\(TodayStore\.Exercise x\) \{ return x\.kg >= 0 \? TodayStore\.kg\(this, x\) : -1; \}/.test(main)
+    && /int reps = TodayStore\.reps\(this, x\);\s*double kg = x\.kg >= 0 \? TodayStore\.kg\(this, x\) : 0;/.test(fnBody('showLog')))
+  check('...the screen-off notification says the same (lift, set, weight and reps)', /LiftFlow\.upNextLine\(next, state, workKg\(next\), TodayStore\.reps\(this, next\)\)/.test(fnBody('startRest')))
+  check('...and a rest is redrawn when the phone sends its next set (the nudged weight, the copied reps)', /else if \(a\.screen == Screen\.REST && a\.resting\(\)\) a\.showRest\(\);/.test(main))
+  check('the rest says what is next and ends on the next set: Skip rest, or after the last set Finish workout', /LiftFlow\.upNextSet\(x, state\)/.test(rest) && /if \(x == null\) mint\("Finish workout"[^;]*endRest\(\)\);\s*else outline\("Skip rest"[^;]*endRest\(\)\);/.test(rest) && /private void endRest\(\) \{\s*WorkoutService\.rest\(this, 0, 0, null, null\);\s*showLift\(\);/.test(main))
   check('at 0:00 the screen goes on by itself (no "Start set" tap)', /screen == Screen\.REST && resting\(\) && WorkoutService\.LIVE\.restEndsAt <= SystemClock\.elapsedRealtime\(\) && !inAmbient\) \{\s*endRest\(\);/.test(main) && !/"Start set"/.test(main))
 
   check('one mint button on each screen: Start workout, Start, Log set, Done, Save, Resume', ['showHome', 'showNext', 'showLog', 'showEdit', 'showSummary', 'showPaused', 'showCardioStart', 'showCardioDone'].every(f => (fnBody(f).match(/\bmint\(/g) ?? []).length === 1), ['showHome', 'showNext', 'showLog', 'showEdit', 'showSummary', 'showPaused', 'showCardioStart', 'showCardioDone'].map(f => [f, (fnBody(f).match(/\bmint\(/g) ?? []).length]))

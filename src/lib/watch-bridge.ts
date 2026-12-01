@@ -180,12 +180,14 @@ export async function applyWatchEvents(events: readonly unknown[], ctx: WatchCon
         const undo = e.type === 'set-undo'
         const reps = num(e.reps), kg = num(e.kg)
         queueWatchSet({
-          id: String(e.id ?? `${e.date}:${e.exerciseId}:${e.setNumber}${undo ? ':undo' : ''}`), date: e.date, exerciseId: String(e.exerciseId ?? ''),
+          id: String(e.id ?? `${e.date}:${e.exerciseId}:${e.warmup === true ? 'w' : ''}${e.setNumber}${undo ? ':undo' : ''}`), date: e.date, exerciseId: String(e.exerciseId ?? ''),
           name: e.name, setNumber: num(e.setNumber)!, at: num(e.at) ?? Date.now(),
           // What he did on the watch (his "Adjust reps and weight"): a believable count and weight, else the plan's.
           ...(!undo && reps != null && reps >= 1 && reps <= 600 ? { reps: Math.round(reps) } : {}),
           ...(!undo && kg != null && kg >= 0 && kg <= 500 ? { kg } : {}),
           ...(undo ? { undo: true } : {}),
+          // A build-up row (1 Dec 2026): saved by its "Warm-up N" tick, stored as a warm-up.
+          ...(e.warmup === true ? { warmup: true } : {}),
         })
         out.sets++
       }

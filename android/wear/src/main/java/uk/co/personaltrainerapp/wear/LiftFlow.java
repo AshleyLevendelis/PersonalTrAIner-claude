@@ -26,6 +26,10 @@ final class LiftFlow {
          * disagree with each other"). After his own pick, it outranks the plan's order, so both screens name one lift.
          */
         default String now() { return null; }
+        /** Build-up rows of x logged today (the phone's count or the watch's own, the more). */
+        default int warmDone(TodayStore.Exercise x) { return 0; }
+        /** "Skip warm-ups" tapped on the watch for x today: straight to Set 1, nothing logged. */
+        default boolean warmSkipped(TodayStore.Exercise x) { return false; }
     }
 
     static boolean open(TodayStore.Exercise x, State st) { return st.done(x) < x.sets && !st.skipped(x); }
@@ -49,6 +53,71 @@ final class LiftFlow {
         int n = Math.max(phoneDone, watchDone);
         if (cap >= 0) n = Math.min(n, cap);
         return Math.max(0, Math.min(sets, n));
+    }
+
+    // ------------------------------------------------------------ the build-up (his gym report, 1 Dec 2026)
+
+    /*
+     * "THE WATCH DOESN'T SHOW WARM UP SETS. For example deadlifts went straight to my working sets on the watch." The
+     * phone draws a box for every set, the build-up first and marked, never counted (his 17 Sep ruling). The watch now
+     * follows it: each build-up row comes before Set 1, labelled "WARM-UP 1 OF 3", with its own weight and reps, and is
+     * never counted in "SET N OF M". Logged on the watch, it is saved by the phone row's own "Warm-up N" tick, so it is
+     * stored as a warm-up and never counts toward the weight going up, a best or volume.
+     *
+     * Only BEFORE the first working set, as the phone's own build-up rest is (warmup-rest.ts): once Set 1 is logged,
+     * anywhere, the build-up is behind him and the watch never goes back to it.
+     */
+
+    /** Build-up rows still to do on the watch before Set 1: 0 once a working set is logged or he skipped them. */
+    static int warmupsLeft(TodayStore.Exercise x, State st) {
+        int total = x.warmReps == null ? 0 : x.warmReps.length;
+        if (total == 0 || st.done(x) > 0 || st.warmSkipped(x)) return 0;
+        return Math.max(0, total - st.warmDone(x));
+    }
+
+    /** Whether x's next row is a build-up row. */
+    static boolean onWarmup(TodayStore.Exercise x, State st) { return warmupsLeft(x, st) > 0; }
+
+    /** The build-up row due: 1 for the first. */
+    static int warmupNumber(TodayStore.Exercise x, State st) { return Math.min(x.warmReps.length, st.warmDone(x) + 1); }
+
+    /** "WARM-UP 1 OF 3": its own count, never the working sets'. */
+    static String warmupOf(int n, int total) { return "WARM-UP " + n + " OF " + total; }
+
+    /** The row's weight, or -1 when it has none (a bodyweight build-up). */
+    static double warmupKg(TodayStore.Exercise x, int n) {
+        return x.warmKg == null || n < 1 || n > x.warmKg.length || Double.isNaN(x.warmKg[n - 1]) ? -1 : x.warmKg[n - 1];
+    }
+
+    static int warmupReps(TodayStore.Exercise x, int n) { return n < 1 || n > x.warmReps.length ? 0 : x.warmReps[n - 1]; }
+
+    /**
+     * The rest after build-up row n, ms. None between build-up rows (the next is changing plates, not resting); after the
+     * LAST one, the phone's short rest before Set 1 (warmup-rest.ts, sent as warmRest). Skippable like any rest.
+     */
+    static long restAfterWarmupMs(TodayStore.Exercise x, int n) {
+        return n >= x.warmReps.length ? Math.max(0, x.warmRest) * 1000L : 0;
+    }
+
+    /** The one tap on a build-up row. */
+    static String warmupLogLabel(TodayStore.Exercise x, int n) {
+        long rest = restAfterWarmupMs(x, n);
+        return rest > 0 ? "Log warm-up · rest " + duration(rest) : "Log warm-up";
+    }
+
+    /**
+     * ALL OF THE BUILD-UP IN ONE TAP, the phone's own words (his 2 Nov 2026 ruling, "One tap for all": "Log all N
+     * warm-ups" logs every open row as written). Offered, as on the phone, only with two or more rows open; else "".
+     */
+    static String logAllLabel(int left) { return left >= 2 ? "Log all " + left + " warm-ups" : ""; }
+
+    /** Straight to Set 1, nothing logged: what the phone allows by ticking Set 1 with the build-up still open. */
+    static final String SKIP_WARMUPS = "Skip warm-ups";
+
+    /** The line under a build-up row: what it builds toward. "Then set 1 of 3 · 95 kg". */
+    static String warmupThen(TodayStore.Exercise x, double workingKg) {
+        String base = "Then set 1 of " + x.sets;
+        return workingKg >= 0 ? base + " · " + kgText(workingKg) + " kg" : base;
     }
 
     // ------------------------------------------------------------ the set as done (his ruling "Adjust reps and weight")
@@ -297,6 +366,43 @@ final class LiftFlow {
     }
 
     static final String LAST_REST_LINE = "That was your last set";
+
+    /*
+     * WHAT COMES NEXT, DURING THE REST, ENOUGH TO SET UP WITHOUT THE PHONE (his watch report, 1 Dec 2026: "The watch
+     * doesn't show what the next exercise [is] during a rest, so you still have to look at the phone to prepare for the
+     * next set or exercise"). The rest showed only "Next: Dumbbell Leg Curl". Now: which set, the weight with its unit
+     * ("per hand" where the phone says it) and the reps, the SAME numbers the next set's screen opens on (the phone's
+     * next set: the nudged weight, the copied reps), never the plan's raw figure where the phone shows another.
+     */
+
+    /** "Set 2 of 3", or "Warm-up 1 of 2" when the next row is a build-up row. */
+    static String upNextSet(TodayStore.Exercise x, State st) {
+        if (onWarmup(x, st)) return "Warm-up " + warmupNumber(x, st) + " of " + x.warmReps.length;
+        return "Set " + Math.min(x.sets, st.done(x) + 1) + " of " + x.sets;
+    }
+
+    /**
+     * "22 kg per hand × 9", "100 kg × 6", "Bodyweight × 12", "BW + 10 kg × 8", "Bodyweight × 30s". `workKg` and
+     * `workReps` are the next working set's as its screen shows them (workKg < 0: no weight); a build-up row brings its own.
+     */
+    static String upNextLoad(TodayStore.Exercise x, State st, double workKg, int workReps) {
+        boolean warm = onWarmup(x, st);
+        double kg = warm ? warmupKg(x, warmupNumber(x, st)) : workKg;
+        int reps = warm ? warmupReps(x, warmupNumber(x, st)) : workReps;
+        String count = timed(x.reps) ? reps + "s" : String.valueOf(reps);
+        if (kg >= 0 && !(x.byFeel && kg <= 0)) {
+            String[] p = loadParts(x.load, kg);
+            return p[0] + " " + p[1] + (p[2].isEmpty() ? "" : " " + p[2]) + " × " + count;
+        }
+        if (x.byFeel) return "Weight by feel × " + count;
+        String body = x.load == null || x.load.isEmpty() || x.load.equalsIgnoreCase("BW") ? "Bodyweight" : x.load;
+        return body + " × " + count;
+    }
+
+    /** One line, for the rest's notification with the screen off: "Dumbbell Leg Curl · Set 1 of 3 · 22 kg × 9". */
+    static String upNextLine(TodayStore.Exercise x, State st, double workKg, int workReps) {
+        return x.name + " · " + upNextSet(x, st) + " · " + upNextLoad(x, st, workKg, workReps);
+    }
 
     /** "1,234 steps", or "" when this activity records none (steps < 0: a bike, a row). */
     static String stepsLine(long steps) {

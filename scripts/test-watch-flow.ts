@@ -33,7 +33,7 @@ copyFileSync(`android/wear/src/main/java/${PKG}/Protocol.java`, join(src, 'Proto
 // The watch's exercise record, fields only (the real TodayStore reads Android's storage, which a JDK does not have).
 writeFileSync(join(src, 'TodayStore.java'), `package uk.co.personaltrainerapp.wear;
 final class TodayStore {
-    static final class Exercise { String id; String name; int sets; String reps; String load; int restSeconds; }
+    static final class Exercise { String id; String name; int sets; String reps; String load; int restSeconds; int[] warmReps = new int[0]; double[] warmKg = new double[0]; int warmRest; boolean byFeel; }
 }
 `)
 // Plays a session: Bench 3 x 10 @ 100 kg (rest 2:00), Row 3 x 10 @ 60 kg (rest 1:30), Curl 2 x 12, no rest.
@@ -48,7 +48,11 @@ public final class FlowCheck {
         public boolean skipped(TodayStore.Exercise x) { return skipped.contains(x.id); }
         public String chosen() { return chosen; }
         public String now() { return now; }
+        public int warmDone(TodayStore.Exercise x) { return warm.getOrDefault(x.id, 0); }
+        public boolean warmSkipped(TodayStore.Exercise x) { return warmSkip.contains(x.id); }
     };
+    static final Map<String, Integer> warm = new HashMap<>();
+    static final Set<String> warmSkip = new HashSet<>();
     static String chosen;
     static String now;
     static TodayStore.Exercise ex(String id, String name, int sets, String reps, String load, int rest) {
@@ -271,6 +275,73 @@ public final class FlowCheck {
         out("back.lifting", bk.toString());
         out("back.cases", LiftFlow.backTarget("CARDIO_START", false, false, false) + "/" + LiftFlow.backTarget("LIST", true, true, true) + "/" + LiftFlow.backTarget("LOG", true, false, true));
         out("ui.joined", LiftFlow.joined("0.4 km", "512 steps") + "/" + LiftFlow.joined("84 kcal", "") + "/" + LiftFlow.joined("", "5 steps"));
+        // THE BUILD-UP (his gym report, 1 Dec 2026: "deadlifts went straight to my working sets on the watch"). Trap Bar
+        // Deadlift 3 x 6 @ 95 kg, rest 2:30, built up 40 x 8, 60 x 5, 80 x 3, then 2:00 before Set 1 (warmup-rest.ts).
+        {
+            done.clear(); skipped.clear(); chosen = null; now = null; warm.clear(); warmSkip.clear();
+            TodayStore.Exercise dl = ex("dl", "Trap Bar Deadlift", 3, "6", "95 kg", 150);
+            dl.warmReps = new int[] { 8, 5, 3 }; dl.warmKg = new double[] { 40, 60, 80 }; dl.warmRest = 120;
+            TodayStore.Exercise curl = ex("c", "Curl", 2, "12", "", 0);
+            List<TodayStore.Exercise> day = Arrays.asList(dl, curl);
+            StringBuilder seen = new StringBuilder();
+            // Each screen in turn, as MainActivity draws it: a build-up row while one is due, else the working set.
+            for (int step = 0; step < 6; step++) {
+                TodayStore.Exercise x = LiftFlow.next(day, st);
+                if (x == null) break;
+                if (LiftFlow.onWarmup(x, st)) {
+                    int n = LiftFlow.warmupNumber(x, st);
+                    seen.append(LiftFlow.warmupOf(n, x.warmReps.length)).append(' ').append(LiftFlow.kgText(LiftFlow.warmupKg(x, n)))
+                        .append('x').append(LiftFlow.warmupReps(x, n)).append(" [").append(LiftFlow.warmupLogLabel(x, n)).append("] rest=")
+                        .append(LiftFlow.restAfterWarmupMs(x, n)).append(';');
+                    warm.put(x.id, warm.getOrDefault(x.id, 0) + 1);
+                } else {
+                    seen.append(LiftFlow.setOf(st.done(x) + 1, x.sets)).append(';');
+                    done.put(x.id, st.done(x) + 1);
+                }
+            }
+            out("wu.walk", seen.toString());
+            // Warm-ups are never sets: three logged, no working set counted.
+            done.clear(); warm.clear(); warm.put("dl", 3);
+            out("wu.notCounted", st.done(dl) + "," + LiftFlow.onWarmup(dl, st) + "," + LiftFlow.setOf(st.done(dl) + 1, dl.sets));
+            // The phone logged one already: the watch opens on the second.
+            warm.put("dl", 1);
+            out("wu.phoneAhead", LiftFlow.warmupNumber(dl, st) + "," + LiftFlow.warmupsLeft(dl, st) + "," + LiftFlow.logAllLabel(LiftFlow.warmupsLeft(dl, st)));
+            // Set 1 logged first (on the phone, warm-ups still open): the build-up is behind him, never shown again.
+            warm.clear(); done.put("dl", 1);
+            out("wu.afterWork", LiftFlow.onWarmup(dl, st) + "," + LiftFlow.warmupsLeft(dl, st));
+            // "Skip warm-ups": straight to Set 1, nothing logged.
+            done.clear(); warmSkip.add("dl");
+            out("wu.skipped", LiftFlow.onWarmup(dl, st) + "," + warm.getOrDefault("dl", 0) + "," + LiftFlow.SKIP_WARMUPS);
+            warmSkip.clear();
+            out("wu.logAll", LiftFlow.logAllLabel(3) + "|" + LiftFlow.logAllLabel(2) + "|" + LiftFlow.logAllLabel(1));
+            out("wu.then", LiftFlow.warmupThen(dl, 95) + "|" + LiftFlow.warmupThen(dl, -1));
+            out("wu.none", LiftFlow.onWarmup(curl, st) + "," + LiftFlow.warmupsLeft(curl, st));
+            TodayStore.Exercise bw = ex("pu", "Pull-Ups", 3, "6", "BW", 90);
+            bw.warmReps = new int[] { 3 }; bw.warmKg = new double[] { Double.NaN };
+            out("wu.bodyweight", LiftFlow.warmupKg(bw, 1) + "," + LiftFlow.warmupReps(bw, 1) + "," + LiftFlow.warmupOf(1, 1) + "," + LiftFlow.warmupLogLabel(bw, 1));
+            warm.clear(); done.clear();
+            // WHAT COMES NEXT, DURING THE REST (his watch report, 1 Dec 2026). The phone's next set is 24 kg x 10 (nudged
+            // up, reps copied) where the plan printed 22 per hand: the rest says the phone's numbers.
+            TodayStore.Exercise lc = ex("lc", "Dumbbell Leg Curl", 3, "8-10", "22 kg per hand", 60);
+            out("up.first", LiftFlow.upNextSet(lc, st) + " · " + LiftFlow.upNextLoad(lc, st, 24, 10));
+            done.put("lc", 1);
+            out("up.same", LiftFlow.upNextSet(lc, st) + " · " + LiftFlow.upNextLoad(lc, st, 24, 10));
+            out("up.line", LiftFlow.upNextLine(lc, st, 24, 10));
+            done.clear();
+            out("up.warm", LiftFlow.upNextSet(dl, st) + " · " + LiftFlow.upNextLoad(dl, st, 95, 6));
+            warm.put("dl", 3);
+            out("up.afterWarm", LiftFlow.upNextSet(dl, st) + " · " + LiftFlow.upNextLoad(dl, st, 95, 6));
+            warm.clear();
+            TodayStore.Exercise pu2 = ex("pu2", "Push-Up", 3, "12", "BW", 60);
+            TodayStore.Exercise pl = ex("pl", "Plank", 2, "30s", "BW", 45);
+            TodayStore.Exercise wd = ex("wd", "Weighted Dip", 3, "8", "BW + 10 kg", 90);
+            TodayStore.Exercise wc = ex("wc", "Dumbbell Woodchop", 3, "10", "", 60); wc.byFeel = true;
+            out("up.bodies", LiftFlow.upNextLoad(pu2, st, -1, 12) + "|" + LiftFlow.upNextLoad(pl, st, -1, 35) + "|" + LiftFlow.upNextLoad(wd, st, -1, 8)
+                + "|" + LiftFlow.upNextLoad(wc, st, 0, 10) + "|" + LiftFlow.upNextLoad(wc, st, 12, 10));
+            done.put("lc", 3);
+            out("up.cap", LiftFlow.upNextSet(lc, st));
+            done.clear();
+        }
     }
 }
 `)
@@ -290,6 +361,29 @@ console.log('\n1. "Next exercise up is ..." and the one tap')
 check('the session opens on its first exercise, as "next exercise up"', is('start.exercise', 'Bench Press') && is('start.kicker', 'NEXT EXERCISE UP'), got)
 check('one tap logs the set and starts the plan\'s rest: "Log set · rest 2:00"', is('start.log', 'Log set · rest 2:00'))
 check('"Next exercise" is offered while another exercise is still to come', is('start.nextExercise', 'true'))
+
+console.log('\n1b. The build-up comes first (his gym report, 1 Dec 2026)')
+check('a lift with a build-up shows each warm-up row, its own weight and reps, before Set 1; the short rest comes only after the last',
+  is('wu.walk', 'WARM-UP 1 OF 3 40x8 [Log warm-up] rest=0;WARM-UP 2 OF 3 60x5 [Log warm-up] rest=0;WARM-UP 3 OF 3 80x3 [Log warm-up · rest 2:00] rest=120000;SET 1 OF 3;SET 2 OF 3;SET 3 OF 3;'), got['wu.walk'])
+check('warm-ups never move "SET N OF M": three logged, still set 1 of 3, no working set counted', is('wu.notCounted', '0,false,SET 1 OF 3'), got['wu.notCounted'])
+check('a warm-up logged on the phone is not shown again: the watch opens on warm-up 2, "Log all 2 warm-ups"', is('wu.phoneAhead', '2,2,Log all 2 warm-ups'), got['wu.phoneAhead'])
+check('once a working set is logged the build-up never comes back (the phone\'s own rule)', is('wu.afterWork', 'false,0'), got['wu.afterWork'])
+check('"Skip warm-ups" goes straight to Set 1 and logs nothing', is('wu.skipped', 'false,0,Skip warm-ups'), got['wu.skipped'])
+check('"Log all N warm-ups" in the phone\'s words, only with two or more open', is('wu.logAll', 'Log all 3 warm-ups|Log all 2 warm-ups|'), got['wu.logAll'])
+check('the row says what it builds toward', is('wu.then', 'Then set 1 of 3 · 95 kg|Then set 1 of 3'), got['wu.then'])
+check('a lift with no build-up goes straight to its sets', is('wu.none', 'false,0'), got['wu.none'])
+check('a bodyweight build-up row has reps and no weight, and no rest when nothing follows it', is('wu.bodyweight', '-1.0,3,WARM-UP 1 OF 1,Log warm-up'), got['wu.bodyweight'])
+
+console.log('\n1c. What comes next, during the rest (his watch report, 1 Dec 2026)')
+check('the rest names the set, the weight with its unit and "per hand", and the reps: the phone\'s next set (24 x 10), never the plan\'s 22',
+  is('up.first', 'Set 1 of 3 · 24 kg per hand × 10'), got['up.first'])
+check('...the same lift again: "Set 2 of 3 · 24 kg per hand × 10"', is('up.same', 'Set 2 of 3 · 24 kg per hand × 10'), got['up.same'])
+check('...the screen-off line carries the lift as well', is('up.line', 'Dumbbell Leg Curl · Set 2 of 3 · 24 kg per hand × 10'), got['up.line'])
+check('...a build-up row next says so, with its own weight and reps', is('up.warm', 'Warm-up 1 of 3 · 40 kg × 8'), got['up.warm'])
+check('...and after the build-up, Set 1 at the working numbers', is('up.afterWarm', 'Set 1 of 3 · 95 kg × 6'), got['up.afterWarm'])
+check('...bodyweight, a hold, added weight and "by feel" each read right',
+  is('up.bodies', 'Bodyweight × 12|Bodyweight × 35s|BW + 10 kg × 8|Weight by feel × 10|12 kg × 10'), got['up.bodies'])
+check('...never a set past the last', is('up.cap', 'Set 3 of 3'), got['up.cap'])
 
 console.log('\n2. The rest: "Next set" or "Next exercise"')
 check('after set 1 the rest says what comes next and offers "Next set"', is('rest1.line', 'Then set 2 of 3 · Bench Press') && is('rest1.button', 'Next set'))
