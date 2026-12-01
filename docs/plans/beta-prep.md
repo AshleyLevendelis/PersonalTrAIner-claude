@@ -121,3 +121,76 @@ bind; (5) in scope.
 - NOT BUILT: change 2 (week 2 of an unlogged testing week). Tried and taken out: it moved four other gates' subjects
   (reps walking, hold labels, the rep ceiling's sample), more than its worth while a logged testing week already resets
   week 2 on the day. An unlogged testing week still repeats in week 2.
+
+## #1 REVISED, after the lead's objection (1 Dec 2026) — NOT BUILT beyond commit 8c04074, awaiting the lead
+
+The lead's objection, which I accept: a testing week whose first set is half the estimate is a warm-up, not a test;
+Ashley's own session (an experienced man) had three lifts far too light. CSCS basis: a testing set should be one the
+person can clearly do for the reps at about RPE 6-7, then the in-session answers find the real number. The danger the
+discount guarded (an overclaimed level on a heavy bar) is better handled by the warm-up ramp before the set and the
+"How was set 1?" answer after it than by halving everybody.
+
+### Measured: today's testing-week price against the undiscounted estimate (`prescribeLoad`, week 1's reps)
+
+| person | lift (reps) | testing week now | undiscounted RPE 5-6 | undiscounted RPE 6-7 |
+|---|---|---|---|---|
+| man 85 kg, intermediate | back squat (11-13) | 42.5 | 85 | 85 |
+| | bench press | 27.5 | 55 | 57.5 |
+| | deadlift | 55 | 112.5 | 115 |
+| | barbell row | 27.5 | 55 | 57.5 |
+| | overhead press | 20 | 37.5 | 37.5 |
+| | dumbbell curl (10-15, per hand) | 8 | 10 | 10 |
+| man 85 kg, advanced | back squat | 50 | 112.5 | 115 |
+| | bench press | 37.5 | 85 | 85 |
+| | deadlift | 62.5 | 140 | 142.5 |
+| | barbell row | 32.5 | 70 | 72.5 |
+| | overhead press | 22.5 | 50 | 52.5 |
+| | dumbbell curl | 12 | 16 | 16 |
+| woman 63 kg, intermediate | squat / bench / deadlift / row / OHP / curl | 20 / 20 / 27.5 / 20 / 20 / 4 | 42.5 / 25 / 55 / 25 / 20 / 4 | 42.5 / 25 / 57.5 / 25 / 20 / 4 |
+| woman 63 kg, advanced | same order | 27.5 / 20 / 32.5 / 20 / 20 / 6 | 62.5 / 35 / 72.5 / 32.5 / 22.5 / 6 | 62.5 / 35 / 75 / 35 / 22.5 / 6 |
+
+(The woman's bench, row and OHP sit at the 20 kg empty bar either way; "now" already includes 8c04074's hand-held
+floor, which is why the curl columns are close.) RPE 6-7 is within one plate step of RPE 5-6 at these reps, so "start
+near the RPE 6-7 load" means a factor near 1 on the estimate; the only margin needed is for the estimate itself being
+wrong.
+
+### Proposed rule
+1. Testing-week factor by experience, every implement: beginner 0.55 (as now, his "as now"), novice 0.70,
+   intermediate 0.85, advanced 0.85; the hand-held floor of 0.75 stays for beginners. After, man 85 kg intermediate:
+   squat 72.5, bench 47.5, deadlift 95, row 47.5, OHP 32.5; advanced: squat 95, bench 72.5, deadlift 120, row 60,
+   OHP 42.5 (computed as 0.85 x the undiscounted RPE 5-6 figure, rounded down to the plate step; measured on the grid
+   before building). Why not 1.0: the standards table is a population estimate and an overclaim is unverified; 0.85 is
+   one to two plate steps of room, which the "How was set 1?" answer recovers in one tap.
+2. In-session: today, an "Easy" answer moves the next set +10% or one step; the set nudge (3+ reps over the range)
+   is off in the testing week. His rows show the cost: 18 kg printed, he chose 20 x 9 then 22 x 9 and it was still
+   easy, because "Easy" is read as RPE 5 and the rule moves one step. Proposal: in the testing week, "Easy" on a set
+   at or over the bottom of the range moves the next set by the outgrown rule (to the top of the range at RPE 7,
+   at most 20% over the set just done), and the set nudge applies too. To be measured with the same probe ladder the
+   tracer ran (2 -> 4 -> 6 -> 8 -> 10 for a 2 kg start; 18 -> 20 -> 22 for his rows).
+3. A ballistic warm-up move he has never logged (kettlebell swing, clean, snatch): today it carries the full easy
+   estimate (24 Nov ruling, "never halved"), which for an 85 kg advanced man is 32 kg. Proposed: about 0.65 of that,
+   rounded DOWN to a real kettlebell size (8, 12, 16, 20, 24, 28, 32 kg): 32 -> 20 kg for him, 26 -> 16 for an
+   intermediate man, 14 -> 8 for an intermediate woman. Once he has logged a swing, his log prices it. The label
+   "Light — movement prep" then matches the number. It does not touch his 24 Nov floor case (an 8 kg swing for him is
+   still lighter than this).
+
+### His three live cases, and what I could not reproduce
+- Dumbbell rows 18 kg x 9-11 (RPE 6-7): with no known profile figures, an 85 kg intermediate man's testing price is
+  22, advanced 28, so 18 implies a lighter body figure or a non-testing week. Related-lift pricing covers rows, but
+  only from a logged barbell row or another row of the same angle in the last 8 weeks, and never on a lift he has
+  already logged; I cannot see whether he had one.
+- Dumbbell leg curl 32 kg x 15: the generator prices it at 14-18 kg for an 85 kg man (a third of the machine). 32 is
+  not reproducible from the generator; the likeliest sources are a swap from the machine leg curl carrying the
+  machine's number (the swap-pricing bug fixed in 8c04074 is one such path) or a testing-week write from a logged
+  machine curl. Needs his plan rows: a select-only read on his machine (prompt below).
+- The 32 kg swing: reproduced exactly (85 kg advanced man; the primer price is the full easy estimate).
+
+Prompt for his machine (read-only, production):
+```
+In the PersonalTrAIner repo, read-only against PRODUCTION (select only, change nothing): for Ashley's profile, print the
+current mesocycle week's rows for "Dumbbell Leg Curl" and "Dumbbell Rows" and "Kettlebell Swings" with suggested_load_kg,
+reps, load_source, load_hold, swapped_for, calibration_anchored_kg, weight_set_by_user, and the week number and
+is_deload; and his profile's weight_kg, training_experience, gender, max_dumbbell_kg; and any exercise_set_logs in the
+last 8 weeks for barbell rows, any row, and any leg curl (date, name, weight, reps). Paste the output back to the cloud
+session. Done = those rows printed; nothing written.
+```
