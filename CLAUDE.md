@@ -1949,6 +1949,8 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   new-person path (setup, the first week's weights, the first day) is walked and fixed, together with the small known
   gaps; then 5-10 people are invited. **Inviting anyone ends "No live users yet"**: the invite itself needs his word,
   and from then on the user-facing transition rules apply again. `docs/plans/beta-prep.md`
+- **The beta is the Google Play closed test: his words 1 Dec 2026, "Make these testers count towards the 12 Google play
+  testers"**. Testers join through Play on Android and stay opted in 14 days; at least 12 must, so aim for 15 or more.
 
 ### His requests of 28 Nov 2026
 - **ADVISE, THEN ALLOW, FOR EVERY TRAINING CHANGE: his ruling 28 Nov 2026, widened the same day** ("users can add or
