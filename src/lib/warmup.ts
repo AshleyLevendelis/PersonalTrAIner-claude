@@ -531,8 +531,27 @@ export function prepLoadKg(entry: ExerciseEntry, workingKg: number | null | unde
   // five), and a swing's job before a hinge is a hard hip snap, which a bell half that weight cannot ask for: a trained
   // man swings 16-24 kg to warm up. Halving is the first rung of a barbell build-up, and stays for the drills that
   // are one (wrist and forearm work).
-  if (isBallisticPrimer(entry)) return roundToPlate(workingKg, loadingMode(entry))
+  if (isBallisticPrimer(entry)) return ballisticPrimerKg(workingKg)
   return roundToPlate(workingKg * (PREP_LOAD_PERCENT / 100), loadingMode(entry))
+}
+
+/**
+ * A SWING AS A WARM-UP IS AN EASY BELL, NOT HIS WORKING SWING (1 Dec 2026, beta prep #1; CSCS, mine, the lead's
+ * approval). Ashley's swing came in at 32 kg under "Light — movement prep", his first swing ever, before a 95 kg trap bar
+ * deadlift: a plausible WORKING swing for him, not prep for a technique-heavy ballistic he had never done. A primer is
+ * never priced from its log (primerPrescription), so this is always the person's first-swing dose: about two thirds of
+ * the easy estimate, ROUNDED DOWN to a bell a gym actually has, never under the smallest common bell (6 kg) and never over
+ * the estimate. His case reads 20 kg (the 24 Nov case, 8 kg, stays well below it); an intermediate man 16, an
+ * intermediate woman 8, a beginner woman 6.
+ */
+export const BALLISTIC_PRIMER_FRACTION = 0.65
+export const KETTLEBELL_SIZES_KG = [6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 36, 40, 48] as const
+export function ballisticPrimerKg(easyEstimateKg: number): number {
+  const target = easyEstimateKg * BALLISTIC_PRIMER_FRACTION
+  let kg: number = KETTLEBELL_SIZES_KG[0]
+  for (const size of KETTLEBELL_SIZES_KG) if (size <= target + 1e-9) kg = Math.max(kg, size)
+  // ...and never heavier than the easy estimate itself (a light person's smallest bell can be over two thirds of it).
+  return Math.min(kg, easyEstimateKg)
 }
 
 /** A primer whose point is speed and power under a real load: the kettlebell swing family. */

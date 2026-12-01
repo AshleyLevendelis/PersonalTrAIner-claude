@@ -1113,6 +1113,8 @@ export function probeNextKg(
   feel: 'easy' | 'right' | 'hard',
   entry: ExerciseEntry | undefined,
   profile: UserProfile | null | undefined,
+  /** The reps the set above did, and today's rep range, when known: an Easy set past the range moves further. */
+  done?: { reps: number; range: [number, number] | null },
 ): number {
   if (!(baseKg > 0)) return baseKg
   if (feel === 'right') return baseKg
@@ -1121,7 +1123,17 @@ export function probeNextKg(
   if (feel === 'easy') {
     // About 10%, at least one step. NOT the ladder's top rung: that is forced a step above the 5% rung, so on a light
     // bar it is two steps (25 -> 30 kg, +20%). A stated kit limit still caps it, at the same weight if it is reached.
-    const up = Math.max(roundToPlate(baseKg * 1.10, mode), baseKg + step)
+    let up = Math.max(roundToPlate(baseKg * 1.10, mode), baseKg + step)
+    // EASY AND PAST THE RANGE MOVES BY WHAT THE SET SHOWED (beta prep #1, 1 Dec 2026; CSCS, mine, the lead's approval):
+    // "Easy" is 5 or more reps left, so the set's reps plus 5 is a floor on what he could do; the next set aims at the
+    // top of the range with 3 left (about RPE 7). Rounded DOWN to a real step, never more than 20% over the set just
+    // done in one go (the testing week's ceiling on a single jump), never less than the old step.
+    if (done && done.range && done.reps >= done.range[0]) {
+      const e1rm = baseKg * (1 + (done.reps + 5) / 30)
+      const target = Math.min(e1rm / (1 + (done.range[1] + 3) / 30), baseKg * 1.2)
+      const stepped = baseKg + Math.floor((target - baseKg) / step + 1e-9) * step
+      if (stepped > up) up = Number(stepped.toFixed(2))
+    }
     const stated = entry && profile ? statedCeilingKg(entry, profile) : null
     return Number((stated != null && up > stated ? Math.max(baseKg, Math.min(stated, up)) : up).toFixed(2))
   }
@@ -1474,15 +1486,21 @@ export function isImprovisedLoadImplement(entry: ExerciseEntry): boolean {
 // reproduction (37yo/87kg male, advanced, unknown lifts) landed a first-ever
 // deadlift working set at 130kg under the old flat 0.85 — these values bring
 // that same profile to ~70-72.5kg instead.
+//
+// REVISED 1 Dec 2026 (beta prep #1; CSCS, mine, the lead's approval): those values made the testing week a warm-up.
+// Measured on an 85 kg man, the undiscounted estimate at week 1's easy RPE 5-6 against what he was given: intermediate
+// squat 85 / 42.5, bench 55 / 27.5, deadlift 112.5 / 55; advanced deadlift 140 / 62.5; and Ashley himself, an
+// experienced man, found three lifts in one session far too light. A testing set should be one the person can clearly
+// do for the reps at about RPE 6-7, which at these reps is within a plate step of the undiscounted RPE 5-6 figure, so the
+// factor sits near 1 and keeps only room for the estimate being wrong; the warm-up ramp before the set and the "How was
+// set 1?" answer after it catch an overclaimed level, which halving everybody did not need to. A beginner stays at 0.55
+// (the table's guess is least certain, and technique comes first); a novice sits between.
 const CALIBRATION_WEEK_CONSERVATISM_BY_EXPERIENCE: Record<TrainingExperience, number> = {
   beginner: 0.55,
-  novice: 0.55,
-  intermediate: 0.50,
-  advanced: 0.45,
+  novice: 0.70,
+  intermediate: 0.85,
+  advanced: 0.85,
 }
-
-/** The testing week's factor on a dumbbell pair or a single bell: three quarters, one probe step under the estimate. */
-export const HAND_HELD_TESTING_WEEK_FACTOR = 0.75
 
 // Every loading week after a trainee's calibration week, for as long as an
 // exercise stays unverified (no known working weight, no logged history) —
@@ -2144,16 +2162,7 @@ export function prescribeLoad(
       // conservative body compounds to absurdity (a 100kg man on 2kg
       // dumbbells) without adding safety.
       const experienceTier = profile.training_experience || 'novice'
-      // A HAND-HELD WEIGHT IS NEVER HALVED FOR THE TESTING WEEK (beta prep, 1 Dec 2026, CSCS, mine). The tier factor
-      // exists for an overclaimed level on a heavy bar (an advanced deadlift: 142.5 kg for twelve easy reps without
-      // it, 65 kg with it). On a dumbbell pair or a single bell the same factor, on top of week 1's already-easy RPE
-      // 5-6 and the per-hand split, put an experienced woman on 2 kg curls and 4 kg presses: about RPE 2, a set
-      // that tells the search nothing and needs three or four "Easy" taps of 2 kg to climb out of. Here the testing
-      // week starts one probe step under the estimate, and an overclaim costs a few kilos at most.
-      const factor = mode === 'dumbbell' || mode === 'single_implement'
-        ? Math.max(CALIBRATION_WEEK_CONSERVATISM_BY_EXPERIENCE[experienceTier], HAND_HELD_TESTING_WEEK_FACTOR)
-        : CALIBRATION_WEEK_CONSERVATISM_BY_EXPERIENCE[experienceTier]
-      estimate *= factor
+      estimate *= CALIBRATION_WEEK_CONSERVATISM_BY_EXPERIENCE[experienceTier]
     }
 
     // A per-side prescription is half the standard's total — two-implement

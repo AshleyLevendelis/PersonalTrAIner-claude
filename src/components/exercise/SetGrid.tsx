@@ -23,7 +23,7 @@ import { useActiveSession } from '@/hooks/useActiveSession'
 import { prescriptionUnit } from '@/lib/set-log-store'
 import { computeSetRowNumbers, nextExtraSetNumber, filterWarmupSets, filterDropSets, rowKey, setLabel, setLabelLong, rampToward, warmupTickRefused, type SetRef } from '@/lib/session-derive'
 import { lastTime, sameAsSet, setReading, loggedSetReading, loggedCountLabel, SET_WAITING_TO_SEND, SET_DID_NOT_SAVE, FIRST_LOG_NOTE, EFFORT_ASK, effortLabel, effortLine, setNudgeLine, warmupAtWorkingWeight } from '@/lib/coach-voice'
-import { setNudgeFor, type SetNudge } from '@/lib/set-nudge'
+import { repRange, setNudgeFor, type SetNudge } from '@/lib/set-nudge'
 import { checkForPR, getTopPRSet, toSessionSets, isFirstTimeLogged, type PRResult } from '@/lib/pr-engine'
 import { getExerciseEntry } from '@/lib/exercise-db'
 import { isExternallyLoaded, loadingMode, roundToPlate, plateStepKg, takesPlateCalculator, plateBarKg, probeNextKg, unloadedLoadLabel } from '@/lib/load-prescription'
@@ -562,7 +562,17 @@ export function SetGrid({
    * session back from a break, whose eased weights are the point.
    */
   const nudgeFor = (ref: SetRef): SetNudge | null => {
-    if (isWarm(ref) || isDrop(ref) || calibrationProbe) return null
+    if (isWarm(ref) || isDrop(ref)) return null
+    // IN THE TESTING WEEK, UP ONLY (beta prep #1, 1 Dec 2026, the lead's approval): a set clearly past the range moves
+    // the next one up as on any other week; coming DOWN in the testing week is the "How was set N?" answer's, and the
+    // week's own both-ways rule's (calibration-anchor.ts), never this.
+    if (calibrationProbe) {
+      const up = setNudgeFor({
+        setNumber: ref.setNumber, loggedWorkingSets: existingLogs, prescribedReps, perSetLoadKg, entry: catalogEntry, profile,
+        enabled: !ignoreLastTime && catalogEntryIsLoaded && prescriptionType !== 'time', noUp: noHeavierToday,
+      })
+      return up && up.direction === 'up' ? up : null
+    }
     return setNudgeFor({
       setNumber: ref.setNumber,
       loggedWorkingSets: existingLogs,
@@ -576,7 +586,8 @@ export function SetGrid({
   }
   const workingBlankFor = (ref: SetRef): BlankWeight => {
     const blank = plainWorkingBlankFor(ref)
-    const nudge = blank.source === 'carried' ? nudgeFor(ref) : null
+    // The testing week's next box starts empty (it waits on "How was set N?"), so its nudge is asked for there too.
+    const nudge = blank.source === 'carried' || (calibrationProbe && ref.setNumber > 1) ? nudgeFor(ref) : null
     return nudge ? { ...blank, text: String(nudge.kg) } : blank
   }
   const plainWorkingBlankFor = (ref: SetRef): BlankWeight => {
@@ -1207,6 +1218,8 @@ export function SetGrid({
             const prev = existingLogs.find(l => l.set_number === setNumber - 1)
             if (!prev || prev.is_bodyweight || !(Number(prev.weight_kg) > 0)) return null
             const base = Number(prev.weight_kg)
+            // What the set above did against today's range: an Easy set past the range moves further (probeNextKg).
+            const probeDone = { reps: Number(prev.reps_completed) || 0, range: repRange(prescribedReps) }
             const chosen = probeFeel[k]
             const answers: { feel: 'easy' | 'right' | 'hard'; label: string; hint: string }[] = [
               { feel: 'easy', label: 'Easy', hint: '5 or more reps left' },
@@ -1218,7 +1231,7 @@ export function SetGrid({
                 <span className="text-xs text-foreground">How was set {setNumber - 1} at {base} kg?</span>
                 <div className="flex items-center gap-1.5 flex-wrap">
                   {answers.map(a => {
-                    const kg = probeNextKg(base, a.feel, catalogEntry, profile)
+                    const kg = probeNextKg(base, a.feel, catalogEntry, profile, probeDone)
                     return (
                       <button
                         key={a.feel}
@@ -1248,9 +1261,9 @@ export function SetGrid({
                 </div>
                 {chosen && (
                   <span className="text-[0.6875rem] text-muted-foreground" data-testid="probe-feel-result">
-                    {chosen === 'easy' && probeNextKg(base, 'easy', catalogEntry, profile) === base
+                    {chosen === 'easy' && probeNextKg(base, 'easy', catalogEntry, profile, probeDone) === base
                       ? `That's the heaviest you have: set ${setNumber} at ${base} kg, add a couple of reps.`
-                      : chosen === 'easy' ? `Set ${setNumber}: go up to ${probeNextKg(base, 'easy', catalogEntry, profile)} kg.`
+                      : chosen === 'easy' ? `Set ${setNumber}: go up to ${probeNextKg(base, 'easy', catalogEntry, profile, probeDone)} kg.`
                       : chosen === 'right' ? `Set ${setNumber}: stay at ${base} kg. That's your weight.`
                       : `Set ${setNumber}: come down to ${probeNextKg(base, 'hard', catalogEntry, profile)} kg.`}
                   </span>

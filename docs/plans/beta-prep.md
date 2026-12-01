@@ -279,3 +279,31 @@ Android phone (or an emulator with Play services) and cannot run in the cloud.
    type delete; confirm the app returns to the welcome page and the email can no longer sign in.
 Done = a short report per step, with screenshots of anything wrong. Nothing is uploaded or published.
 ```
+
+### #1 as built, after the lead's approval (1 Dec 2026)
+- Testing-week factor: beginner 0.55, novice 0.70, intermediate 0.85, advanced 0.85, every implement. 8c04074's
+  hand-held 0.75 floor is gone (superseded); its whole-block swap fix stays. Kit ceilings, pregnancy holds, the 60+ and
+  health-condition rules are untouched (they act after the estimate). An 85 kg intermediate man's testing deadlift
+  55 -> 95 kg; advanced 62.5 -> 120.
+- "Easy" in the testing week, on a set at or past the bottom of the range: the set's reps plus 5 (Easy = 5+ left) give an
+  estimate, the next set aims at the top of the range with 3 left, rounded down to a step, at most 20% over the set just
+  done, never less than the old step. Inside the range the math lands where the old +10% did (his 20 x 9 easy rows:
+  the next set is 22 either way); a set well past the range now moves further (a 60 kg barbell row x 16 on a 9-11 range: 65 -> 67.5).
+- **His 23 Nov "1" ruling's exclusion becomes**: "not in a testing week" -> "in a testing week, UP only": a set 3+ reps
+  over the range moves the next set up as on any other week (the box that waited on "How was set N?" is filled);
+  never down there (coming down is the answer's and the week's both-ways rule's). Deloads, the first session back and
+  ramped prescriptions stay excluded.
+- A warm-up swing: 0.65 of its easy estimate, rounded DOWN to a real bell (6, 8, 10, 12, 14, 16, 20, 24, 28, 32...),
+  never over the estimate. His case 32 -> 20 kg (the 24 Nov "8 kg was way too light" case stays well clear); an
+  intermediate man 16, an intermediate woman 8, a beginner woman 6. Label unchanged: "Light — movement prep".
+- The 32 kg dumbbell leg curl: NOT reproduced and NOT changed. Every generator and swap route applies the one-third
+  price (`price_fraction` 0.33, inside `prescribeLoad`), and every carried number (slot inheritance, the unverified
+  ramp) is capped by the lift's own estimate. Leading guesses: a testing-week anchor or a "just today" swap that
+  carried a logged machine-curl weight. Needs his rows: the read-only prompt above.
+
+CSCS review of what was built: (1) training effect: the testing week's first set is near the intended RPE 6-7, so it
+tests rather than warms up, and a set clearly past the range moves the next one within the session; (2) takes away:
+margin for an overclaimed level (an advanced deadlift now starts at 120 x 12 rather than 62.5), recovered by the warm-up
+ramp first and the "How was set 1?" answer after; a beginner keeps the old margin; (3) fundamentals: overload restored,
+patterns untouched, recovery unchanged; (4) no floor or ceiling redefined: the kit limits, table ceilings, bar floor and
+pregnancy holds bind as before, and the swing's label now matches its number; (5) in scope.

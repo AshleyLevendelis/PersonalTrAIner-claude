@@ -186,6 +186,17 @@ check('14b. ...logs it instead of demanding a weight',
 await ev(`(() => { const sec = ${BW_SECTION}; if (sec) sec.scrollIntoView({ block: 'center' }); return !!sec })()`); await wait(400)
 await shoot('calibration-search-bodyweight')
 
+// SET 2 WELL PAST THE RANGE MOVES SET 3 UP, IN THE TESTING WEEK TOO (beta prep #1, 1 Dec 2026, the lead's approval): the
+// in-session nudge used to be off here. Set 2 already holds the Easy weight; logged at 25 reps, set 3's box offers more.
+await ev(`(() => { const sec = ${SECTION}; const r = sec && sec.querySelector('input[id$="-s2"][id^="setgrid-reps-"]'); if (!r) return false; (${setValue})(r, '25'); return true })()`)
+await wait(300)
+check('15a. set 2 logged at 25 reps (well past the range)', await tapSave(2))
+await wait(1500)
+const set2Kg = parseFloat((await box(2))?.value || '0')
+const b3nudged = await box(3)
+check('15b. ...set 3\u2019s box now offers a heavier weight, without waiting on an answer', !!b3nudged && parseFloat(b3nudged.value || b3nudged.placeholder) > set2Kg, { set2Kg, b3nudged })
+await shoot('calibration-search-nudge')
+
 console.log(failures === 0 ? '\nCalibration week reads as a search on the screen.\n' : `\n${failures} check(s) FAILED.\n`)
 ws.close(); chrome.kill(); server.close()
 process.exit(failures === 0 ? 0 : 1)

@@ -826,7 +826,7 @@
     "verify:first-day": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/first-day.mjs",
     "audit:beta-walk": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/beta-walk.mjs",
     "test:testing-week-both-ways": "tsx scripts/test-testing-week-both-ways.ts",
-    "test:testing-week-hand-held": "tsx scripts/test-testing-week-hand-held.ts",
+    "test:testing-week-factor": "tsx scripts/test-testing-week-factor.ts",
     "test:move-logged-sets": "tsx scripts/test-move-logged-sets.ts",
     "test:primer-dose": "tsx scripts/test-primer-dose.ts",
     "verify:wrong-exercise": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/wrong-exercise.mjs",
