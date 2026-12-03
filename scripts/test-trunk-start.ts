@@ -4,7 +4,7 @@
 // crunch, rotary torso) printed "Choose by feel", and a beginner asked to "type the weight" with no hint. They now
 // start light, from the person (load-prescription.ts trunkStartKg), never from a barbell lift.
 // ---------------------------------------------------------------------------
-import { prescribeLoad, categorize, trunkStartKg } from '../src/lib/load-prescription'
+import { prescribeLoad, categorize, trunkStartKg, loadingMode, plateStepKg, getEquipmentFloorKg, roundToPlate } from '../src/lib/load-prescription'
 import { getExerciseEntry } from '../src/lib/exercise-db'
 import { generateMesocycle, setRandomSource, resetRandomSource } from '../src/lib/exercise-plan'
 import { seededRngFromKey } from '../src/lib/seeded-random'
@@ -41,6 +41,12 @@ check('medicine-ball slams and wrist drills are warm-up moves, not priced here',
   const capped = person('male', 85, 'intermediate', { equipment_access: 'minimalist', max_dumbbell_kg: 6 })
   const forced = prescribeLoad(g('Dumbbell Woodchop'), capped, { forceStartingWeightKg: 8, repRangeLabel: '10-12', targetRpeLabel: 'RPE 7-8' } as never)
   check(`a forced 8 kg woodchop under a stated 6 kg limit prints 6 (${forced.starting_weight_kg}), held by the limit`, forced.starting_weight_kg === 6 && forced.hold === 'stated_limit', forced)
+}
+{
+  // A MEDICINE BALL: ONE STEP RULE EVERYWHERE (the lead's review, 3 Dec 2026): whole kilos from 2 kg, its own mode.
+  const ball = g('Russian Twist')
+  check('a medicine ball is its own loading mode, 1 kg steps from 2 kg', loadingMode(ball) === 'ball' && plateStepKg('ball') === 1 && getEquipmentFloorKg(ball) === 2 && roundToPlate(3.4, 'ball') === 3 && roundToPlate(1, 'ball') === 2)
+  check('...and a forced ball weight keeps whole kilos (8 stays 8, 2.1 is 2)', prescribeLoad(ball, him, { forceStartingWeightKg: 8, repRangeLabel: '10-12', targetRpeLabel: 'RPE 7-8' } as never).starting_weight_kg === 8 && prescribeLoad(ball, him, { forceStartingWeightKg: 2.1, repRangeLabel: '10-12', targetRpeLabel: 'RPE 7-8' } as never).starting_weight_kg === 2)
 }
 check('a person with no body weight gets no guess', trunkStartKg(g('Cable Crunch'), person('male', 0, 'intermediate')) === null)
 

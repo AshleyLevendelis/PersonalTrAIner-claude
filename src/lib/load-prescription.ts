@@ -658,7 +658,11 @@ function ageAdjustment(age: number): number {
   return Math.max(0.7, 1 - (age - 40) * 0.007)
 }
 
-export type LoadingMode = 'barbell' | 'ez_bar' | 'dumbbell' | 'single_implement' | 'stack'
+/**
+ * 'ball': a medicine ball (3 Dec 2026, the lead's review): whole kilos from 2 kg, one step rule everywhere, where it used
+ * to fall through to 'stack' and take a machine's 5 kg floor and 2.5 kg pins.
+ */
+export type LoadingMode = 'barbell' | 'ez_bar' | 'dumbbell' | 'single_implement' | 'stack' | 'ball'
 
 /**
  * The exercise database distinguishes plural 'dumbbells' (two implements, one
@@ -694,6 +698,7 @@ export function loadingMode(entry: ExerciseEntry): LoadingMode {
   // it the honest 5kg floor and costs it nothing at the top.
   if (entry.equipment.some(e => e === 'barbell' || e === 'trap bar' || e === 't-bar'
     || e === 'smith machine')) return 'barbell'
+  if (entry.equipment.includes('medicine ball')) return 'ball'
   return 'stack'
 }
 
@@ -783,12 +788,10 @@ const LOADING_FLOOR_KG: Record<LoadingMode, number> = {
   barbell: 20,
   ez_bar: 10,
   stack: 5,
+  ball: 2,
 }
 
 export function getEquipmentFloorKg(entry: ExerciseEntry): number {
-  // A medicine ball comes from 2 kg (3 Dec 2026, trunkStartKg): it is no stack, and its 5 kg pin floor put a deload's
-  // Russian twist above the 3 kg ball of the week before (audit C6).
-  if (entry.movement_pattern === 'core' && entry.equipment.includes('medicine ball')) return 2
   return LOADING_FLOOR_KG[loadingMode(entry)]
 }
 
@@ -828,6 +831,7 @@ export const LOADING_CEILING_KG_PER_HAND_OR_TOTAL: Record<LoadingMode, number> =
   barbell: 300,
   ez_bar: 60,
   stack: 100,
+  ball: 12,
 }
 
 // Leg press sits on the 'stack' loading mode but is a fundamentally
@@ -1057,6 +1061,7 @@ const PLATE_STEP_KG: Record<LoadingMode, number> = {
   barbell: 2.5,
   ez_bar: 2.5,
   stack: 2.5,
+  ball: 1,
 }
 
 export function plateStepKg(mode: LoadingMode): number {
@@ -1240,6 +1245,9 @@ export function roundToPlate(kg: number, mode: LoadingMode): number {
     case 'ez_bar':
       // Below bar weight, prescribe the bar itself.
       return kg <= floor ? floor : Math.round(kg / step) * step
+    case 'ball':
+      // Whole kilos from 2 kg (a medicine ball).
+      return Math.max(floor, Math.round(kg / step) * step)
     case 'stack':
       // Cable and machine stacks have no bar to floor against — applying the
       // barbell's 20kg minimum here inflated light isolation work.
@@ -1275,6 +1283,8 @@ function realStepTotalKg(mode: LoadingMode, category: string | null): number {
       return 4
     case 'single_implement':
       return 2
+    case 'ball':
+      return 1
     case 'stack':
       return category === 'leg_press' ? 5 : 2.5
   }
@@ -1541,6 +1551,7 @@ const UNVERIFIED_RAMP_STEP_KG: Record<LoadingMode, number> = {
   dumbbell: 2,
   single_implement: 2,
   stack: 5,
+  ball: 1,
 }
 
 export function unverifiedRampStepKg(entry: ExerciseEntry): number {
@@ -2107,9 +2118,8 @@ export function prescribeLoad(
   // LOADED TRUNK WORK GETS A LIGHT STARTING WEIGHT (beta prep #4, 3 Dec 2026; CSCS, mine): see trunkStartKg.
   // A weight the caller has already worked out (the plan's own step, a logged weight) is kept, rounded, as for any lift.
   const trunkStart = !category ? trunkStartKg(entry, profile) : null
-  // A medicine ball comes in whole kilos, not a stack's 2.5 kg pins (trunkStartKg).
   const trunk = trunkStart != null && options.forceStartingWeightKg != null
-    ? (entry.equipment.includes('medicine ball') ? Math.max(2, Math.round(options.forceStartingWeightKg)) : roundToPlate(options.forceStartingWeightKg, loadingMode(entry)))
+    ? roundToPlate(options.forceStartingWeightKg, loadingMode(entry))
     : trunkStart
   if (trunk != null) {
     // EVERY CEILING HOLDS ON A FORCED TRUNK WEIGHT TOO (the lead's review of b1575ff, MUST 1): the table, his stated
