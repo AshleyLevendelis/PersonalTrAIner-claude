@@ -1112,9 +1112,7 @@ public class MainActivity extends ComponentActivity {
      * screen works out the phase from it (PhoneTimer, IntervalFlow's rounds), in the phone's colours, and buzzes as the
      * planned intervals do. The watch shows, the phone controls: Start, Pause, Skip and Reset are the phone's.
      */
-    private final Handler timerBuzz = new Handler(Looper.getMainLooper()); // its own: begin() clears the screen's
     private String timerKey = "off";        // the anchor last acted on
-    private android.os.PowerManager.WakeLock timerLock;
     private Line timerKicker, timerClock;
 
     /** A note from the phone (or the app opening): follow it. */
@@ -1126,7 +1124,8 @@ public class MainActivity extends ComponentActivity {
             toast(t.said);
         }
         String key = PhoneTimer.key(t);
-        if (!key.equals(timerKey)) { timerKey = key; scheduleTimerBuzzes(t); }
+        // The buzzes and the watch face live in TimerService (W-C 3), so they carry on with the app closed.
+        if (!key.equals(timerKey)) { timerKey = key; TimerService.sync(this); }
         if (!PhoneTimer.live(t)) { if (screen == Screen.TIMER) leaveTimer(); return; }
         if (screen == Screen.TIMER) { showTimer(); return; }
         // Shown by itself only when it has changed since the watch last showed it (kept on disk: a resume or a set note
@@ -1265,37 +1264,6 @@ public class MainActivity extends ComponentActivity {
         timerUnlock.color(clockOnly ? FG : ink);
         if (clockOnly) face.progress(0f, WatchStyle.MINT, WatchStyle.SECONDARY, 222, false); else face.none();
         redrawLive();
-    }
-
-    /** The buzzes of a running phone timer, from where it is now; none while paused, stopped or done. */
-    private void scheduleTimerBuzzes(PhoneTimer.State t) {
-        timerBuzz.removeCallbacksAndMessages(null);
-        if (timerLock != null && timerLock.isHeld()) timerLock.release();
-        if (!PhoneTimer.live(t) || !t.running || t.done) return;
-        // From the start of the timer as the phone counts it (banked time included, the lead's review N1).
-        long since = PhoneTimer.elapsed(t, System.currentTimeMillis());
-        long last = 0;
-        for (IntervalFlow.Buzz b : PhoneTimer.buzzes(t)) {
-            long in = b.atMs - since;
-            if (in < 0) continue;
-            last = Math.max(last, in);
-            long[] pattern = IntervalFlow.pattern(b.kind);
-            timerBuzz.postDelayed(() -> { vibrateTimer(pattern); if (screen == Screen.TIMER) drawTimer(); }, in);
-        }
-        if (last > 0) {
-            // The CPU stays awake to the last buzz, so they come on time with the screen off (WorkoutService's own way).
-            if (timerLock == null) {
-                timerLock = getSystemService(android.os.PowerManager.class).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "pt:phone-timer");
-                timerLock.setReferenceCounted(false);
-            }
-            timerLock.acquire(last + 5_000L);
-        }
-    }
-
-    private void vibrateTimer(long[] pattern) {
-        android.os.Vibrator vb = getSystemService(android.os.Vibrator.class);
-        if (vb == null || !vb.hasVibrator()) return;
-        vb.vibrate(android.os.VibrationEffect.createWaveform(pattern, -1));
     }
 
     // ---------------------------------------------------------------- live figures

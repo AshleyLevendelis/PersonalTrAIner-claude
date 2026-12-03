@@ -532,9 +532,8 @@ async function main() {
   // NARROWED 1 Dec 2026 (the phone's timer on the watch): no workout service runs for a timer started on the phone, so
   // its buzzes come from the screen, through vibrateTimer only, and only from the phone-timer schedule. A rest or a
   // planned session still buzzes from the service alone.
-  check('...and the screen never buzzes itself for a rest or a planned session (no second buzz); only the phone\'s timer buzzes from the screen',
-    !/[^r]vibrate\(/.test(main.replace(/private void vibrateTimer\(long\[\] pattern\) \{[\s\S]*?\n    \}/, '')) && (main.match(/vibrateTimer\(pattern\)/g) ?? []).length === 1
-    && /private void scheduleTimerBuzzes\([\s\S]{0,900}vibrateTimer\(pattern\)/.test(main))
+  check('...and the screen never buzzes itself (no second buzz): the phone\'s timer buzzes from TimerService (W-C 3), the rest and planned sessions from WorkoutService',
+    !/vibrate/.test(main) && /h\.postDelayed\(\(\) -> \{ vibrate\(pattern\); refresh\(\); \}, in\);/.test(strip(read(`${W}TimerService.java`))))
   // A PLANNED CARDIO SESSION RUNS IN THE SERVICE: every buzz of IntervalFlow scheduled with the CPU held, under the plan's name.
   check('a planned session\'s buzzes are IntervalFlow\'s, scheduled in the service with the CPU kept awake', /IntervalFlow\.buzzes\(l\.pRounds, l\.pWork, l\.pRest, l\.pMinutes\)/.test(service) && /restLock\.acquire\(total \+ 60_000L\)/.test(service) && /main\.postDelayed\(r, in\)/.test(service))
   check('...it starts from the cardio screen under the plan\'s own activity name (so the phone marks the day done)', /if \(planned\) startPlannedCardio\(k\); else startCardio\(free\[0\]\);/.test(main) && /WorkoutService\.startPlanned\(this, k\)/.test(main) && /putExtra\(EXTRA_ACTIVITY, k\.activity\)/.test(service))
@@ -799,8 +798,14 @@ async function main() {
       /WatchStyle\.phaseColor\(PhoneTimer\.colour\(v\)\)/.test(m) && /screen == Screen\.PAUSED \|\| screen == Screen\.TIMER;/.test(m))
     check('...it opens when the phone starts or changes a timer (never over an edit, a running cardio or a summary), follows it, and goes when the phone ends it',
       /a\.onPhoneTimer\(\);/.test(m) && /if \(!PhoneTimer\.live\(t\)\) \{ if \(screen == Screen\.TIMER\) leaveTimer\(\); return; \}/.test(m) && /if \(!busy && PhoneTimer\.autoShow\(t, System\.currentTimeMillis\(\), TodayStore\.timerSeen\(this\)\)\) showTimer\(\);/.test(m) && /screen == Screen\.EDIT \|\| screen == Screen\.CARDIO/.test(m))
-    check('...buzzes as the planned intervals do, on its own handler (a new screen never clears them), set again only when the anchor changes',
-      /if \(!key\.equals\(timerKey\)\) \{ timerKey = key; scheduleTimerBuzzes\(t\); \}/.test(m) && /for \(IntervalFlow\.Buzz b : PhoneTimer\.buzzes\(t\)\)/.test(m) && /timerBuzz\.postDelayed\(/.test(m) && /timerBuzz\.removeCallbacksAndMessages\(null\);/.test(m))
+    const ts3 = strip(read(`${W}TimerService.java`)), man = read('android/wear/src/main/AndroidManifest.xml')
+    check('...buzzes as the planned intervals do, in TimerService (W-C 3: on with the app closed, the CPU held to the last), set again only when the anchor changes',
+      /if \(!key\.equals\(timerKey\)\) \{ timerKey = key; TimerService\.sync\(this\); \}/.test(m) && /for \(IntervalFlow\.Buzz b : PhoneTimer\.buzzes\(t\)\)/.test(ts3) && /if \(!k\.equals\(key\)\) \{ key = k; schedule\(t, now\); \}/.test(ts3)
+      && /lock\.acquire\(last \+ 5_000L\);/.test(ts3))
+    check('W-C 3: while it runs the phone\'s timer is an ongoing activity on the face (the phase counting down, one tap back in), a foreground service declared in the manifest; paused, reset or done, it goes',
+      /new OngoingActivity\.Builder\(this, NOTIFICATION_ID, b\)/.test(ts3) && /new Status\.TimerPart\(er \+ v\.ms\)/.test(ts3) && /if \(!running\(t, now\)\) \{ finish\(\); return START_NOT_STICKY; \}/.test(ts3)
+      && /return PhoneTimer\.live\(t\) && t\.running && !"done"\.equals\(PhoneTimer\.at\(t, now\)\.phase\);/.test(ts3)
+      && /android:name="\.TimerService"[\s\S]{0,120}android:foregroundServiceType="specialUse"/.test(man) && /FOREGROUND_SERVICE_SPECIAL_USE/.test(man))
     // STARTED FROM THE WATCH (his words 3 Dec 2026): REPLACES "the watch shows, the phone controls". Each control sends a
     // command; nothing on the watch keeps time of its own.
     check('...the watch\'s controls send a command to the phone and keep no clock of their own',
@@ -820,7 +825,7 @@ async function main() {
         /PhoneTimer\.autoShow\(t, System\.currentTimeMillis\(\), TodayStore\.timerSeen\(this\)\)\) showTimer\(\);/.test(m) && /TodayStore\.seeTimer\(this, PhoneTimer\.key\(t\)\);\s*begin\(Screen\.TIMER\);/.test(m)
         && /putString\("timerSeen", key\)/.test(ts2) && !/timerLeftKey/.test(m))
       check('N1/N4: the buzzes count from the timer\'s own elapsed time (banked included), and no per-note clock offset is applied anywhere (a late note is not a clock difference)',
-        /long since = PhoneTimer\.elapsed\(t, System\.currentTimeMillis\(\)\);/.test(m) && !/offsetMs|clockOffset|timerAt/.test(ts2 + m + strip(read(`${W}PhoneTimer.java`))))
+        /long since = PhoneTimer\.elapsed\(t, now\);/.test(strip(read(`${W}TimerService.java`))) && !/offsetMs|clockOffset|timerAt/.test(ts2 + m + strip(read(`${W}PhoneTimer.java`))))
       const ls = strip(read(`${W}TodayListenerService.java`)), pl = strip(read(`${W}PhoneLink.java`))
       check('N5: the watch asks for the phone\'s timer on start-up and when an account note comes with no timer kept; the phone always answers, bypassing its "same as last time"',
         /askPermissions\(\);\s*PhoneLink\.askTimer\(this\);/.test(m) && /PhoneLink\.onAccountNote\(this, json\);\s*if \(!TodayStore\.hasTimer\(this\)\) PhoneLink\.askTimer\(this\);/.test(ls)
@@ -951,7 +956,7 @@ async function main() {
         && /sendTimer\(cmd, null, null, 0, PhoneTimer\.target\(t\)\);/.test(m3) && !/KEYCODE_BACK/.test(m3.slice(m3.indexOf('public boolean onKeyDown'), m3.indexOf('private long lastBezelLap'))))
     }
     check('W-C 1: the planned intervals and the phone\'s timer buzz from ONE set of patterns (IntervalFlow.pattern), none written out on their own',
-      /long\[\] pattern = IntervalFlow\.pattern\(b\.kind\);/.test(strip(read(`${W}MainActivity.java`))) && /long\[\] pattern = IntervalFlow\.pattern\(b\.kind\);/.test(strip(read(`${W}WorkoutService.java`)))
+      /long\[\] pattern = IntervalFlow\.pattern\(b\.kind\);/.test(strip(read(`${W}TimerService.java`))) && /long\[\] pattern = IntervalFlow\.pattern\(b\.kind\);/.test(strip(read(`${W}WorkoutService.java`)))
       && !/new long\[\] \{ 0, 600 \}/.test(strip(read(`${W}MainActivity.java`)) + strip(read(`${W}WorkoutService.java`))))
     const style = read(`${W}WatchStyle.java`)
     const jc = (n: string) => new RegExp(`${n} = Color\\.parseColor\\("(#[0-9A-Fa-f]{6})"\\)`).exec(style)?.[1]?.toUpperCase()
