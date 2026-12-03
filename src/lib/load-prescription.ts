@@ -786,6 +786,9 @@ const LOADING_FLOOR_KG: Record<LoadingMode, number> = {
 }
 
 export function getEquipmentFloorKg(entry: ExerciseEntry): number {
+  // A medicine ball comes from 2 kg (3 Dec 2026, trunkStartKg): it is no stack, and its 5 kg pin floor put a deload's
+  // Russian twist above the 3 kg ball of the week before (audit C6).
+  if (entry.movement_pattern === 'core' && entry.equipment.includes('medicine ball')) return 2
   return LOADING_FLOOR_KG[loadingMode(entry)]
 }
 
@@ -2094,7 +2097,7 @@ export function prescribeLoad(
   const trunkStart = !category ? trunkStartKg(entry, profile) : null
   // A medicine ball comes in whole kilos, not a stack's 2.5 kg pins (trunkStartKg).
   const trunk = trunkStart != null && options.forceStartingWeightKg != null
-    ? (entry.equipment.includes('medicine ball') ? Math.round(options.forceStartingWeightKg) : roundToPlate(options.forceStartingWeightKg, loadingMode(entry)))
+    ? (entry.equipment.includes('medicine ball') ? Math.max(2, Math.round(options.forceStartingWeightKg)) : roundToPlate(options.forceStartingWeightKg, loadingMode(entry)))
     : trunkStart
   if (trunk != null) {
     return {

@@ -935,7 +935,10 @@ console.log('\n3. Nothing has crept back up')
   // is loaded on demand to keep it at 677 of 678.
   // MOVED 1 Dec 2026 by Builder B1: 3770 -> 3780, beta prep (the full account delete, the coach-down answer, the
   // oily-fish cap for a pregnant week). MEASURED 3772 with them; under 3770 before them on this branch.
-  const TOTAL_BUDGET_KB = 3780
+  // MOVED 3 Dec 2026 by Builder B2: 3780 -> 3785, beta prep (double progression in print, a rest after every warm-up,
+  // trunk starting weights, why it's in your plan). MEASURED 3780.4 with them, while the full program moved to its own
+  // chunk took a deploy's re-download 523 -> 519 kB gzipped and first paint 679 -> 675 (da110b7 -> this branch).
+  const TOTAL_BUDGET_KB = 3785
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)
