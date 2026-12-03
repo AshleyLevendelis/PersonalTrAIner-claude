@@ -105,7 +105,7 @@ console.log('\n2. One rest timer, under the set it follows')
   const inline = code('src/components/exercise/InlineRest.tsx')
   check('the row keeps no clock: it reads the engine\'s remaining time and total', /restRemainingMs, restTotalMs, restTargetSetNumber, adjustRest, dismissRest \} = useActiveSession\(\)/.test(inline) && !/setInterval|setTimeout|Date\.now|new Date\(/.test(inline))
   check('...−15, +15 and Skip are the engine\'s own adjust and dismiss', /adjustRest\(-15\)/.test(inline) && /adjustRest\(15\)/.test(inline) && /onClick=\{dismissRest\}/.test(inline))
-  check('...at zero it says GO and the set', /over \? 'Go' : 'Rest'/.test(inline) && /over \? `Set \$\{restTargetSetNumber/.test(inline))
+  check('...at zero it says GO and the set', /over \? 'Go' : warmupOf \? 'Warm-up rest' : 'Rest'/.test(inline) && /over \? `\$\{warmupOf \? 'Warm-up' : 'Set'\} \$\{restTargetSetNumber/.test(inline))
   // 19 Nov 2026, his "the rest timer isn't easy to see from a distance": the clock is the biggest thing on the row.
   const inlineClockRem = Number(/font-mono text-\[([\d.]+)rem\][^"]*"\s+data-testid="inline-rest-clock"/.exec(inline)?.[1] ?? 0)
   check('...the clock is big enough to read from a distance (at least 2.5rem)', inlineClockRem >= 2.5)
@@ -114,7 +114,7 @@ console.log('\n2. One rest timer, under the set it follows')
   const grid = code('src/components/exercise/SetGrid.tsx')
   // RE-ANCHORED 24 Nov 2026: a working set's rest still sits after its last row; the last warm-up now has its own rest
   // before Set 1 (warmup-rest.ts, test:warmup-rest), so the warm-up branch is no longer simply excluded.
-  check('the grid draws it only where restBelongsToSet says, after the set\'s last row (its drops)', /const restHere = warm[\s\S]{0,200}: rowIndex === lastRowOfSet\(setNumber\) && restBelongsToSet\(rest, exerciseName, setNumber\)/.test(grid) && /\{restHere && <InlineRest \/>\}/.test(grid))
+  check('the grid draws it only where restBelongsToSet says, after the set\'s last row (its drops)', /const restHere = warm[\s\S]{0,200}: rowIndex === lastRowOfSet\(setNumber\) && restBelongsToSet\(rest, exerciseName, setNumber\)/.test(grid) && /\{restHere && <InlineRest warmupOf=\{[^}]*\} \/>\}/.test(grid))
   check('unticking (deleting) a working set cancels ITS rest', /deleteSet\(\{[^}]*\}\)\s*if \(!isWarm\(ref\) && !isDrop\(ref\) && restBelongsToSet\(rest, exerciseName, ref\.setNumber\)\) dismissRest\(\)/.test(grid))
   const dock = code('src/components/BottomDock.tsx')
   check('the dock stands aside while the row is in view — one countdown on screen', /useSyncExternalStore\(subscribeInlineRest, inlineRestOnScreen/.test(dock) && /\(hasRest && !inlineRestShown\)/.test(dock))

@@ -31,7 +31,7 @@ import { checkLoggedSetWeight, MAX_LOGGABLE_SET_KG, repsLookImpossible, prescrib
 import { blankWeightFor, carriedRepsFor, carriedWeightFor, type BlankWeight } from '@/lib/set-row'
 import type { UserProfile } from '@/lib/types'
 import { EFFORT_RPE, PROBE_RPE, effortFromRpe, type LiftEffort } from '@/lib/lift-effort'
-import { restAfterWarmupSeconds } from '@/lib/warmup-rest'
+import { restAfterWarmupSeconds, restBetweenWarmupsSeconds, warmupRestLabel } from '@/lib/warmup-rest'
 import { parseRestSeconds } from '@/lib/session-duration'
 
 // REPLACED 8 Sep 2026 by set-plausibility.ts's MAX_LOGGABLE_SET_KG. The old
@@ -946,15 +946,22 @@ export function SetGrid({
     }
     // EXCEPT THE LAST WARM-UP (24 Nov 2026, his "build it"): the next thing is Set 1, so a short rest counting down to
     // it, sized in warmup-rest.ts. Reported as "set 0", so the rest's next set is Set 1.
-    if (warm && onSetCompleted && prescribedReps && lastWarmupRowIndex >= 0 && rowKey(rowRefs[lastWarmupRowIndex]) === k) {
-      const seconds = restAfterWarmupSeconds({
+    // AND EVERY EARLIER WARM-UP (3 Dec 2026, his "warm up sets don't start a rest timer"): a short rest growing with the
+    // ramp up to the last one's (warmup-rest.ts restBetweenWarmupsSeconds), on the warm-up's own label, so it sits
+    // under the row just ticked and leads into the next warm-up, never into a working set.
+    if (warm && onSetCompleted && prescribedReps && lastWarmupRowIndex >= 0) {
+      const lastSeconds = restAfterWarmupSeconds({
         isLastWarmup: true,
         workingSetsLogged: existingLogs.length,
         workingRestSeconds: restTime ? parseRestSeconds(restTime) : 0,
         isMainLift: tier === 'tier_1_primary',
         repsHigh: prescribedRepsHigh(prescribedReps),
       })
-      if (seconds > 0) onSetCompleted(exerciseName, 0, weight, reps, `${seconds}s`, totalSets, prescribedReps, tier)
+      const warmRows = rowRefs.filter(isWarm)
+      const index = warmRows.findIndex(r => rowKey(r) === k)
+      const seconds = restBetweenWarmupsSeconds({ index, count: warmRows.length, lastSeconds, workingSetsLogged: existingLogs.length })
+      if (seconds > 0 && rowKey(rowRefs[lastWarmupRowIndex]) === k) onSetCompleted(exerciseName, 0, weight, reps, `${seconds}s`, totalSets, prescribedReps, tier)
+      else if (seconds > 0) onSetCompleted(warmupRestLabel(exerciseName), setNumber, weight, reps, `${seconds}s`, setNumber + 1, prescribedReps, tier)
     }
   }
 
@@ -1174,8 +1181,8 @@ export function SetGrid({
         // THE REST SITS UNDER THE SET IT FOLLOWS (Exercise 2a) — after that
         // set's drops, never after the last set. One engine, read here.
         const restHere = warm
-          // The rest before Set 1 sits under the last warm-up (warmup-rest.ts).
-          ? rowIndex === lastWarmupRowIndex && restBelongsToSet(rest, exerciseName, 0)
+          // The rest before Set 1 sits under the last warm-up (warmup-rest.ts); an earlier warm-up's under its own row.
+          ? (rowIndex === lastWarmupRowIndex ? restBelongsToSet(rest, exerciseName, 0) : restBelongsToSet(rest, warmupRestLabel(exerciseName), setNumber))
           : rowIndex === lastRowOfSet(setNumber) && restBelongsToSet(rest, exerciseName, setNumber)
         // THE PLATE BUTTON SITS IN THE BOX (2a): it works out the plates for
         // whatever this row would log. Not on a cable — the pin is the weight
@@ -1610,7 +1617,7 @@ export function SetGrid({
               {lastTime(loggedSetReading(ghost))}
             </p>
           )}
-          {restHere && <InlineRest />}
+          {restHere && <InlineRest warmupOf={warm && rowIndex !== lastWarmupRowIndex ? exerciseName : undefined} />}
           {/* "+ Add warm-up" sits with the build-up it adds to, inside the open ramp. */}
           {hasFold && showWarmupControls && warm && rowIndex === lastWarmupRowIndex && addWarmupButton}
           </React.Fragment>

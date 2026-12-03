@@ -2095,7 +2095,7 @@ export function prescribeLoad(
     return {
       starting_weight_kg: trunk,
       display: `~${trunk}kg`,
-      basis: 'A light start for trunk work, from your body weight and experience: add reps or slow it down before adding weight.',
+      basis: 'A light start from your body weight and level: add reps before weight.',
       load_source: 'estimate',
       per_set: null,
       hold: null,

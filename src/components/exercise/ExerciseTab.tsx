@@ -3,12 +3,11 @@ import { TOUR_ABOUT_TABS, useTourExercise, useTourStage } from '@/lib/tour-stage
 import { blockSwapEnd, blockSwapEndsOn, lastDayOfBlock } from '@/lib/block-swap-until'
 import { getAppNow, getLocalDateString } from '@/lib/dev-clock'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { getExerciseEntry } from '@/lib/exercise-db'
 import { whyInYourPlan } from '@/lib/why-in-plan'
+import { getExerciseEntry } from '@/lib/exercise-db'
 import { lazyWithReload } from '@/lib/chunk-reload'
 import { useAppRoute, programHash } from '@/lib/app-route'
 import { useActiveSession } from '@/hooks/useActiveSession'
-import { ProgramBrowse } from './ProgramBrowse'
 import { PlateCalculator } from '@/components/PlateCalculator'
 import { DevTestPanel } from '@/components/DevTestPanel'
 import { isDevAccount } from '@/lib/dev-clock'
@@ -21,6 +20,8 @@ import { lazy, Suspense } from 'react'
 // Session history is fetched when first opened (29 Nov 2026: the app chunk was at its budget).
 const SessionHistoryDialog = lazyWithReload(() => import('@/components/exercise/SessionHistoryDialog').then(m => ({ default: m.SessionHistoryDialog })))
 import type { SwapTarget } from './SwapDialog'
+// THE FULL PROGRAM LOADS WHEN IT IS OPENED (3 Dec 2026, the bundle budget): it is one tap from today, never the first paint.
+const ProgramBrowse = lazyWithReload(() => import('./ProgramBrowse').then(m => ({ default: m.ProgramBrowse })))
 const SwapDialog = lazyWithReload(() => import('./SwapDialog').then(m => ({ default: m.SwapDialog })))
 const RemoveExerciseSheet = lazyWithReload(() => import('./RemoveExerciseSheet').then(m => ({ default: m.RemoveExerciseSheet })))
 const BanExerciseSheet = lazyWithReload(() => import('./BanExerciseSheet').then(m => ({ default: m.BanExerciseSheet })))
@@ -343,7 +344,7 @@ export function ExerciseTab({
             onLogsSeeded={onLogsSeeded}
           />
         )}
-        <ProgramBrowse
+        <Suspense fallback={null}><ProgramBrowse
           plan={plan}
           mesocycle={mesocycle}
           profileId={profileId}
@@ -362,7 +363,7 @@ export function ExerciseTab({
           onMoveExercise={profileId && mesocycle ? t => void moveProgramExercise(t) : undefined}
           onOpenHistory={(id, name) => setDetailTarget({ exerciseName: name, exerciseId: id, tab: 'history' })}
           onOpenDetail={(name: string) => setDetailTarget({ exerciseName: name, tab: 'howto' })}
-        />
+        /></Suspense>
         {programEditError && <p className="px-1 text-xs text-destructive" role="alert" data-testid="program-edit-error">{programEditError}</p>}
         <Suspense fallback={null}>
           <RemoveExerciseSheet

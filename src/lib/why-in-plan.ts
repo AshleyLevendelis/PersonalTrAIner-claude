@@ -30,7 +30,7 @@ export function whyInYourPlan(
   profile: Pick<UserProfile, 'injuries' | 'age' | 'training_experience'> | null | undefined,
 ): string | null {
   if (slot?.swapped_for) return `You chose it, in place of ${slot.swapped_for}.`
-  if (slot?.tier === 'tier_1_primary') return 'It is the main lift of the day: the session is built around it, and it is the one the plan moves on week by week.'
+  if (slot?.tier === 'tier_1_primary') return 'The main lift of the day: the session is built around it, and it moves on week by week.'
   const flagged = getFlaggedJoints(profile?.injuries ?? [])
   const forHim = (entry.indicated_joints ?? []).filter(j => flagged.has(j))
   if (forHim.length > 0) {
@@ -38,9 +38,9 @@ export function whyInYourPlan(
     return `It is there for your ${jointListDisplay(forHim)}.${note}`
   }
   if (entry.name === BALANCE_HOLD && profile && needsBalanceWork({ age: profile.age, training_experience: profile.training_experience })) {
-    return 'Balance work is in your plan for your age: it trains the reflex that keeps you steady on one leg.'
+    return 'Balance work, for your age: it trains the reflex that keeps you steady on one leg.'
   }
   const own = entry.coach_note_swap && !injuryWrittenNote(entry.coach_note_swap) ? entry.coach_note_swap : null
-  if (entry.mechanics_tier === 'primer') return `It is part of the warm-up, to get you ready for the work that follows.${own ? ` ${own}` : ''}`
+  if (entry.mechanics_tier === 'primer') return `Part of the warm-up, to get you ready for the work.${own ? ` ${own}` : ''}`
   return own
 }

@@ -84,7 +84,7 @@ checkCounted('0. today has rows, and About opened on each', plain.length >= 3 &&
 checkCounted('1. a box says which lift is the main lift of the day', plain.some(r => /main lift of the day/.test(r.why ?? '')), plain)
 checkCounted('2. with no injuries, no box speaks of an injury, rehab, pain or a sprain', plain.every(r => !INJURY.test(r.why ?? '')), plain.filter(r => INJURY.test(r.why ?? '')))
 checkCounted('3. a heading is never drawn without its reason under it', plain.every(r => !r.heading || !!r.why), plain.filter(r => r.heading && !r.why))
-checkCounted('4. a warm-up drill says it is part of the warm-up', plain.some(r => /part of the warm-up/.test(r.why ?? '')), plain)
+checkCounted('4. a warm-up drill says it is part of the warm-up', plain.some(r => /part of the warm-up/i.test(r.why ?? '')), plain)
 await shoot('why-in-plan')
 
 console.log(`\n${ran} checks ran.`)

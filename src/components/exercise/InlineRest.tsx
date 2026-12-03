@@ -27,7 +27,8 @@ function clock(ms: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
-export function InlineRest() {
+/** `warmupOf`: a rest between two warm-ups of this lift, said as such (Warm-up rest on the card, the lift above it; Rest · Squat warm-up on the dock; then Warm-up 3). */
+export function InlineRest({ warmupOf }: { warmupOf?: string } = {}) {
   const { restRemainingMs, restTotalMs, restTargetSetNumber, adjustRest, dismissRest } = useActiveSession()
   const ref = useRef<HTMLDivElement | null>(null)
   const id = useId()
@@ -55,7 +56,8 @@ export function InlineRest() {
       data-testid="inline-rest"
       data-rest-left={Math.max(0, Math.ceil(left / 1000))}
       role="timer"
-      aria-label={over ? `Rest over. Go, set ${restTargetSetNumber ?? ''}` : `Rest, ${clock(left)} left`}
+      data-rest-kind={warmupOf ? 'warmup' : 'working'}
+      aria-label={over ? `Rest over. Go, ${warmupOf ? 'warm-up' : 'set'} ${restTargetSetNumber ?? ''}` : `Rest, ${clock(left)} left`}
       className="mx-0.5 mb-2 mt-1 flex items-center gap-2.5 rounded-2xl py-3 pl-3.5 pr-2"
       style={{ background: 'rgba(var(--glow-rgb), .08)', border: '1px solid rgba(var(--glow-rgb), .28)' }}
     >
@@ -65,10 +67,10 @@ export function InlineRest() {
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
           <Timer className="size-4 shrink-0 text-primary-text" aria-hidden />
-          <span className="text-[0.75rem] font-bold uppercase tracking-[.14em] text-primary-text">{over ? 'Go' : 'Rest'}</span>
+          <span className="truncate text-[0.75rem] font-bold uppercase tracking-[.14em] text-primary-text">{over ? 'Go' : warmupOf ? 'Warm-up rest' : 'Rest'}</span>
         </div>
         <div className="mt-0.5 font-mono text-[3rem] font-bold leading-none tracking-[-.03em] text-primary-text" data-testid="inline-rest-clock">
-          {over ? `Set ${restTargetSetNumber ?? ''}`.trim() : clock(left)}
+          {over ? `${warmupOf ? 'Warm-up' : 'Set'} ${restTargetSetNumber ?? ''}`.trim() : clock(left)}
         </div>
         <div className="mt-2.5 h-2 overflow-hidden rounded-full" style={{ background: 'var(--hairline)' }}>
           <div className="h-2 rounded-full transition-[width] duration-1000 ease-linear" data-testid="inline-rest-bar" style={{ width: `${share * 100}%`, background: 'var(--primary)', boxShadow: '0 0 8px rgba(var(--glow-rgb), .8)' }} />
