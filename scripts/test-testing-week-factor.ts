@@ -85,6 +85,18 @@ console.log('\n2. "Easy" past the range moves the next set by what it showed, up
   check('in the testing week the set nudge only ever moves UP', /return up && up\.direction === 'up' \? up : null/.test(probeBranch), probeBranch.slice(0, 200))
 }
 
+{
+  // THE LEAD'S MUST 2 (review of b1575ff): Easy honours "no heavier today" (from 28 weeks pregnant, the first session
+  // back) and every ceiling, not only a stated kit limit.
+  const row = g('Barbell Rows')
+  check('no heavier today: Easy holds the weight (30 weeks pregnant)', probeNextKg(40, 'easy', row, null, { reps: 16, range: [9, 11] }, true) === 40)
+  check('...while Hard still comes down', probeNextKg(40, 'hard', row, null) < 40)
+  const table = probeNextKg(1000, 'easy', g('Dumbbell Curls'), person('male', 85, 'advanced'), { reps: 30, range: [9, 11] })
+  check(`the table's ceiling holds on Easy (a 1,000 kg curl reads ${table})`, table === 1000, table)
+  const near = probeNextKg(48, 'easy', g('Dumbbell Curls'), person('male', 85, 'advanced'), { reps: 30, range: [9, 11] })
+  check(`...and a heavy Easy curl stops at the table's 50 kg, not 57.5 (${near})`, near === 50, near)
+}
+
 console.log('\n3. A warm-up swing: two thirds of its easy estimate, rounded DOWN to a real bell, labelled Light')
 {
   const swing = g('Kettlebell Swings')

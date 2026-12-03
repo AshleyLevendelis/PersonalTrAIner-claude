@@ -1118,9 +1118,12 @@ export function probeNextKg(
   profile: UserProfile | null | undefined,
   /** The reps the set above did, and today's rep range, when known: an Easy set past the range moves further. */
   done?: { reps: number; range: [number, number] | null },
+  /** No heavier weight today (from 28 weeks pregnant, the first session back after a break): Easy holds the weight. */
+  noUp = false,
 ): number {
   if (!(baseKg > 0)) return baseKg
   if (feel === 'right') return baseKg
+  if (feel === 'easy' && noUp) return baseKg
   const mode = entry ? loadingMode(entry) : 'stack'
   const step = plateStepKg(mode)
   if (feel === 'easy') {
@@ -1137,8 +1140,12 @@ export function probeNextKg(
       const stepped = baseKg + Math.floor((target - baseKg) / step + 1e-9) * step
       if (stepped > up) up = Number(stepped.toFixed(2))
     }
-    const stated = entry && profile ? statedCeilingKg(entry, profile) : null
-    return Number((stated != null && up > stated ? Math.max(baseKg, Math.min(stated, up)) : up).toFixed(2))
+    // EVERY CEILING (the lead's review of b1575ff, MUST 2): the table and his stated kit limit (effectiveLoadingCeilingKg)
+    // and the improvised-implement cap, never below the set just done.
+    const cap = entry && profile
+      ? Math.min(effectiveLoadingCeilingKg(entry, categorize(entry), profile), isImprovisedLoadImplement(entry) ? IMPROVISED_IMPLEMENT_CEILING_KG[profile.training_experience || 'novice'] : Infinity)
+      : Infinity
+    return Number((up > cap ? Math.max(baseKg, cap) : up).toFixed(2))
   }
   const down = Math.min(roundToPlate(baseKg * 0.95, mode), baseKg - step)
   return Number(Math.max(step, down).toFixed(2))
@@ -2103,13 +2110,18 @@ export function prescribeLoad(
     ? (entry.equipment.includes('medicine ball') ? Math.max(2, Math.round(options.forceStartingWeightKg)) : roundToPlate(options.forceStartingWeightKg, loadingMode(entry)))
     : trunkStart
   if (trunk != null) {
+    // EVERY CEILING HOLDS ON A FORCED TRUNK WEIGHT TOO (the lead's review of b1575ff, MUST 1): the table, his stated
+    // kit limit and the improvised-implement cap, as on every other lift.
+    const cap = Math.min(effectiveLoadingCeilingKg(entry, null, profile), isImprovisedLoadImplement(entry) ? IMPROVISED_IMPLEMENT_CEILING_KG[profile.training_experience || 'novice'] : Infinity)
+    const kg = Math.min(trunk, cap)
+    const stated = statedCeilingKg(entry, profile)
     return {
-      starting_weight_kg: trunk,
-      display: `~${trunk}kg`,
+      starting_weight_kg: kg,
+      display: `~${kg}kg`,
       basis: 'A light start from your body weight and level: add reps before weight.',
       load_source: 'estimate',
       per_set: null,
-      hold: null,
+      hold: kg < trunk ? (stated != null && kg >= stated ? 'stated_limit' : 'implement') : null,
     }
   }
   if (!category) {

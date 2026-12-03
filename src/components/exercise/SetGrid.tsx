@@ -1238,7 +1238,7 @@ export function SetGrid({
                 <span className="text-xs text-foreground">How was set {setNumber - 1} at {base} kg?</span>
                 <div className="flex items-center gap-1.5 flex-wrap">
                   {answers.map(a => {
-                    const kg = probeNextKg(base, a.feel, catalogEntry, profile, probeDone)
+                    const kg = probeNextKg(base, a.feel, catalogEntry, profile, probeDone, noHeavierToday)
                     return (
                       <button
                         key={a.feel}
@@ -1268,9 +1268,11 @@ export function SetGrid({
                 </div>
                 {chosen && (
                   <span className="text-[0.6875rem] text-muted-foreground" data-testid="probe-feel-result">
-                    {chosen === 'easy' && probeNextKg(base, 'easy', catalogEntry, profile, probeDone) === base
+                    {chosen === 'easy' && noHeavierToday
+                      ? `No heavier today: set ${setNumber} at ${base} kg, add a couple of reps.`
+                      : chosen === 'easy' && probeNextKg(base, 'easy', catalogEntry, profile, probeDone, noHeavierToday) === base
                       ? `That's the heaviest you have: set ${setNumber} at ${base} kg, add a couple of reps.`
-                      : chosen === 'easy' ? `Set ${setNumber}: go up to ${probeNextKg(base, 'easy', catalogEntry, profile, probeDone)} kg.`
+                      : chosen === 'easy' ? `Set ${setNumber}: go up to ${probeNextKg(base, 'easy', catalogEntry, profile, probeDone, noHeavierToday)} kg.`
                       : chosen === 'right' ? `Set ${setNumber}: stay at ${base} kg. That's your weight.`
                       : `Set ${setNumber}: come down to ${probeNextKg(base, 'hard', catalogEntry, profile)} kg.`}
                   </span>

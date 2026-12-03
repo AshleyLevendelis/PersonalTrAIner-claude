@@ -36,6 +36,12 @@ check('a stated dumbbell limit caps a dumbbell woodchop', (trunkStartKg(g('Dumbb
 const oneArm = getExerciseEntry('Cable Single-Arm Kneeling Crunch')
 check('a one-arm cable crunch is about half the two-arm one', !!oneArm && (price(oneArm.name, him) ?? 99) <= (price('Cable Crunch', him) ?? 0) / 2 + 2.5, oneArm && { one: price(oneArm.name, him), two: price('Cable Crunch', him) })
 check('medicine-ball slams and wrist drills are warm-up moves, not priced here', trunkStartKg(g('Medicine Ball Slams'), him) === null && trunkStartKg(g('Eccentric Wrist Extension'), him) === null)
+{
+  // THE LEAD'S MUST 1 (review of b1575ff): a weight the plan forces (a bought rep's pin, a deload) keeps every ceiling.
+  const capped = person('male', 85, 'intermediate', { equipment_access: 'minimalist', max_dumbbell_kg: 6 })
+  const forced = prescribeLoad(g('Dumbbell Woodchop'), capped, { forceStartingWeightKg: 8, repRangeLabel: '10-12', targetRpeLabel: 'RPE 7-8' } as never)
+  check(`a forced 8 kg woodchop under a stated 6 kg limit prints 6 (${forced.starting_weight_kg}), held by the limit`, forced.starting_weight_kg === 6 && forced.hold === 'stated_limit', forced)
+}
 check('a person with no body weight gets no guess', trunkStartKg(g('Cable Crunch'), person('male', 0, 'intermediate')) === null)
 
 console.log('\n3. Through the generator: week 1 has no loaded trunk move without a number')
