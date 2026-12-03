@@ -420,6 +420,16 @@ const notes = () => ev(`(window.__watchTimers || []).length`)
 await fromWatch([{ id: 'p1', type: 'timer-cmd', cmd: 'start', kind: 'countdown', seconds: 120, at: Date.now() - 15_000 }])
 const late = await until(lastTimer, v => !!v?.said, 30)
 check('10p. W2: a start 15 s late starts nothing, and the watch is told so (said, once, on the note)', late?.kind === 'off' && /too late/.test(late?.said?.text ?? '') && (await phoneRecord())?.running !== true, late)
+// S3: a start whose tap time is 2 minutes off the phone's clock but which reached the phone just now RUNS; one that
+// reached the phone 15 s ago (sat in its inbox) does not, whatever its tap time says.
+await fromWatch([{ id: 'p1b', type: 'timer-cmd', cmd: 'start', kind: 'countdown', seconds: 120, at: Date.now(), arrivedAt: Date.now() - 15_000 }])
+const late2 = await until(lastTimer, v => !!v?.said && v.said.at > (late?.said?.at ?? 0), 30)
+check('10p2. S3: a start that sat 15 s at the phone is too late, though its tap time is now', late2?.kind === 'off' && /too late/.test(late2?.said?.text ?? ''), late2)
+await fromWatch([{ id: 'p1c', type: 'timer-cmd', cmd: 'start', kind: 'stopwatch', at: Date.now() - 120_000, arrivedAt: Date.now() }])
+const skewed = await until(lastTimer, v => v?.kind === 'stopwatch' && v.running === true, 30)
+check('10p3. S3: a start from a watch whose clock is 2 minutes behind runs, because it reached the phone just now', skewed?.kind === 'stopwatch' && skewed.running === true, skewed)
+await fromWatch([{ id: 'p1d', type: 'timer-cmd', cmd: 'reset', target: aim(skewed), at: Date.now() }])
+await until(lastTimer, v => v?.kind === 'off', 30)
 // W3: two laps in ONE batch on a running lap timer: both land (the second reads what the first wrote).
 await fromWatch([{ id: 'p2', type: 'timer-cmd', cmd: 'start', kind: 'lap', at: Date.now() }])
 const lp = await until(lastTimer, v => v?.kind === 'lap' && v.running === true, 30)

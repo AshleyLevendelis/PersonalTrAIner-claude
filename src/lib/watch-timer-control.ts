@@ -12,7 +12,7 @@
 //
 // Off the first paint: loaded only when a watch command arrives.
 // ---------------------------------------------------------------------------
-import { ROUND_PRESETS, presetForConfig, chipNumbers, type RoundConfig } from './timer-engine'
+import { ROUND_PRESETS, presetForConfig, chipNumbers, totalRoundSeconds, type RoundConfig } from './timer-engine'
 import type { TimerRecord } from './timer-store'
 
 /** The countdown lengths the phone offers as chips (TimersPanel), in minutes. */
@@ -44,7 +44,7 @@ export type WatchTimerCommand =
 
 /** The phone's own timer functions (useTimers), and the record and countdown lead-in as they stand. */
 export interface WatchTimerApi {
-  record: Pick<TimerRecord, 'mode' | 'running' | 'accumulatedMs' | 'startedAtIso' | 'roundConfig' | 'customRoundConfig' | 'countdownMs'>
+  record: Pick<TimerRecord, 'mode' | 'running' | 'accumulatedMs' | 'startedAtIso' | 'roundConfig' | 'customRoundConfig' | 'countdownMs' | 'endedAtIso'>
   leadInSeconds: number
   startRound(c: RoundConfig): void
   startCountdown(ms: number): void
@@ -76,9 +76,14 @@ function timerTarget(r: Pick<TimerRecord, 'mode' | 'running' | 'startedAtIso' | 
   return `${r.mode}:${Number.isFinite(start) ? 'r' + start : 'p' + Math.max(0, r.accumulatedMs ?? 0)}`
 }
 
-/** Reads a watch event into a command, or null when it is not one, is malformed, or is over a minute old. */
+/**
+ * Reads a watch event into a command, or null when it is not one, is malformed, or is over a minute old. ITS AGE is
+ * measured from when it reached this phone (`arrivedAt`, stamped by the phone's WatchInbox on its own clock: the lead's
+ * review S3), never by setting the watch's tap time against the phone's clock; an event with no stamp (an older phone
+ * build) falls back to `at`.
+ */
 export function watchTimerCommand(e: Record<string, unknown>, now: number): WatchTimerCommand | null {
-  const at = typeof e.at === 'number' ? e.at : NaN
+  const at = typeof e.arrivedAt === 'number' ? e.arrivedAt : typeof e.at === 'number' ? e.at : NaN
   if (!(Number.isFinite(at) && now - at <= STALE_MS && at - now <= STALE_MS)) return null
   if (e.cmd === 'start') {
     let c: WatchTimerCommand | null = null
@@ -90,6 +95,19 @@ export function watchTimerCommand(e: Record<string, unknown>, now: number): Watc
   }
   if ((e.cmd === 'pause' || e.cmd === 'resume' || e.cmd === 'reset' || e.cmd === 'lap') && typeof e.target === 'string' && e.target) return { cmd: e.cmd, target: e.target }
   return null
+}
+
+/**
+ * A RESET TAPPED AS IT FINISHED (the lead's review S1): the watch aimed it at the running timer, and the phone's "done"
+ * note had not reached it yet. A finished round keeps its start; a finished countdown its end, inside its length.
+ */
+function justFinished(r: WatchTimerApi['record'], target: string): boolean {
+  const m = /^(round|countdown):r(\d+)$/.exec(target)
+  if (!m || r.mode !== m[1] || r.running || !(r.accumulatedMs > 0)) return false
+  const start = Number(m[2])
+  if (r.mode === 'round') return !!r.startedAtIso && new Date(r.startedAtIso).getTime() === start
+  const end = r.endedAtIso ? new Date(r.endedAtIso).getTime() : NaN
+  return Number.isFinite(end) && end > start && end <= start + (r.countdownMs ?? 0) + 1_000
 }
 
 const sameRound = (a: RoundConfig | null | undefined, b: RoundConfig) => !!a && a.rounds === b.rounds && a.workSeconds === b.workSeconds
@@ -107,6 +125,11 @@ export function applyWatchTimerCommand(c: WatchTimerCommand, api: WatchTimerApi)
       if (!config) return { did: 'no such round' }
       // A SECOND TAP ON A TILE (the lead's review W4) never restarts the round running on it.
       if (round && r.running && sameRound(r.roundConfig, config)) return { did: 'already running', say: `${preset?.label ?? 'Your round'} is already running on your phone.` }
+      // ...and on that round PAUSED part-way, carries it on rather than throwing the rounds away (the lead's review S4).
+      if (round && !r.running && r.roundConfig && sameRound(r.roundConfig, config) && r.accumulatedMs > 0 && r.accumulatedMs < totalRoundSeconds(r.roundConfig) * 1000) {
+        api.resumeRound()
+        return { did: 'resumed', say: `${preset?.label ?? 'Your round'} was paused on your phone, so it carried on from there.` }
+      }
       // The countdown he chose, written onto the run as the phone's own Start does (RoundTimerSheet).
       api.startRound({ ...config, leadInSeconds: api.leadInSeconds })
       return { did: `round ${c.key}` }
@@ -121,7 +144,7 @@ export function applyWatchTimerCommand(c: WatchTimerCommand, api: WatchTimerApi)
     return { did: c.kind }
   }
   // A CONTROL TAPPED ON ONE TIMER never acts on another (the lead's review W1): a queued Pause meets a newer timer.
-  if (c.target !== timerTarget(r)) return { did: 'changed', say: WATCH_TIMER_CHANGED }
+  if (c.target !== timerTarget(r) && !(c.cmd === 'reset' && justFinished(r, c.target))) return { did: 'changed', say: WATCH_TIMER_CHANGED }
   if (c.cmd === 'pause') {
     if (!r.running) return { did: 'not running' }
     if (round) api.pauseRound(); else api.stop()

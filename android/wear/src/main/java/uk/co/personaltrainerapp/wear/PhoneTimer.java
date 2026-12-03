@@ -86,14 +86,14 @@ final class PhoneTimer {
     /**
      * WHETHER IT IS STILL TODAY'S (the lead's review N2 gap): judged from the timer itself, never from when the phone
      * last sent it (a re-send on phone-app start is fresh), so a timer left from yesterday stays away. Running, from its
-     * start; otherwise from when it ended or last changed. Within three hours also counts, so a round running across
-     * midnight does not vanish at 00:00.
+     * start; otherwise from when it ended or last changed. A RUNNING one started within three hours also counts, so a
+     * round running across midnight does not vanish at 00:00; a paused or finished one from yesterday never does (S2).
      */
     static boolean fresh(State s, long now, java.util.TimeZone zone) {
         long ref = s.running ? s.startedAt : (s.endedAt > 0 ? s.endedAt : s.changedAt);
         if (ref <= 0) ref = s.sentAt;
         if (ref <= 0) return false;
-        return sameDay(ref, now, zone) || (now >= ref && now - ref < 3 * 3_600_000L);
+        return sameDay(ref, now, zone) || (s.running && now >= ref && now - ref < 3 * 3_600_000L);
     }
 
     /**

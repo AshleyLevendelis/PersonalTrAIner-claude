@@ -885,6 +885,20 @@ async function main() {
         && run({ cmd: 'start', kind: 'round', key: 'tabata' }, { mode: 'round', running: false, accumulatedMs: 240000, roundConfig: { rounds: 8, workSeconds: 20, restSeconds: 10 } }).startsWith('round tabata :: round')
         && run({ cmd: 'start', kind: 'countdown', seconds: 300 }, { mode: 'countdown', running: true, startedAtIso: RUN_AT, countdownMs: 300000 }) === 'already running ::  :: That countdown is already running on your phone.'
         && run({ cmd: 'start', kind: 'stopwatch' }, { mode: 'stopwatch', running: true, startedAtIso: RUN_AT }) === 'already running ::  :: The stopwatch is already running on your phone.')
+      check('S1: a Reset aimed at the RUNNING round or countdown, arriving after the phone marked it finished, still resets it; a Pause so aimed does not; another start does not',
+        run({ cmd: 'reset', target: `round:r${RUN_MS}` }, { mode: 'round', running: false, accumulatedMs: 240000, startedAtIso: RUN_AT, roundConfig: { rounds: 8, workSeconds: 20, restSeconds: 10 } }) === 'reset :: reset'
+        && run({ cmd: 'pause', target: `round:r${RUN_MS}` }, { mode: 'round', running: false, accumulatedMs: 240000, startedAtIso: RUN_AT }).startsWith('changed')
+        && run({ cmd: 'reset', target: `round:r${RUN_MS - 5000}` }, { mode: 'round', running: false, accumulatedMs: 240000, startedAtIso: RUN_AT }).startsWith('changed')
+        && run({ cmd: 'reset', target: `countdown:r${RUN_MS}` }, { mode: 'countdown', running: false, accumulatedMs: 300000, countdownMs: 300000, endedAtIso: new Date(RUN_MS + 300000).toISOString() }) === 'reset :: reset'
+        && run({ cmd: 'reset', target: `countdown:r${RUN_MS}` }, { mode: 'countdown', running: false, accumulatedMs: 300000, countdownMs: 300000, endedAtIso: new Date(RUN_MS + 900000).toISOString() }).startsWith('changed'))
+      check('S4: the same round tapped while it is PAUSED part-way carries it on (said), never restarts it; finished, it starts afresh',
+        run({ cmd: 'start', kind: 'round', key: 'tabata' }, { mode: 'round', running: false, accumulatedMs: 60000, roundConfig: { rounds: 8, workSeconds: 20, restSeconds: 10 } }) === 'resumed :: resumeRound :: Tabata was paused on your phone, so it carried on from there.'
+        && run({ cmd: 'start', kind: 'round', key: 'tabata' }, { mode: 'round', running: false, accumulatedMs: 240000, roundConfig: { rounds: 8, workSeconds: 20, restSeconds: 10 } }).startsWith('round tabata :: round'))
+      check('S3: age is counted from when it REACHED the phone (arrivedAt, the phone\'s clock), never the watch\'s tap time against the phone\'s clock: a watch clock 2 minutes behind still runs; a start that sat 15 s in the phone\'s inbox is late',
+        ctl.watchTimerCommand({ cmd: 'start', kind: 'stopwatch', at: now - 120_000, arrivedAt: now - 1_000 }, now)?.cmd === 'start'
+        && ctl.watchTimerCommand({ cmd: 'start', kind: 'stopwatch', at: now, arrivedAt: now - 15_000 }, now)?.cmd === 'late'
+        && ctl.watchTimerCommand({ cmd: 'reset', target: 'stopwatch:p0', at: now, arrivedAt: now - 61_000 }, now) === null
+        && /if \("timer-cmd"\.equals\(o\.optString\("type"\)\) && !o\.has\("arrivedAt"\)\) \{ o\.put\("arrivedAt", System\.currentTimeMillis\(\)\); json = o\.toString\(\); \}/.test(strip(read('android/app/src/main/java/uk/co/personaltrainerapp/WatchInbox.java'))))
       check('NEAR THE LINES: a control 59 s old runs and 61 s old does nothing; a START 9 s old runs, 11 s old is dropped AND the watch is told (W2)',
         ctl.watchTimerCommand({ cmd: 'reset', target: 'stopwatch:p0', at: now - 59_000 }, now) !== null && ctl.watchTimerCommand({ cmd: 'reset', target: 'stopwatch:p0', at: now - 61_000 }, now) === null
         && ctl.watchTimerCommand({ cmd: 'start', kind: 'stopwatch', at: now - 9_000 }, now)?.cmd === 'start'

@@ -413,6 +413,9 @@ public final class FlowCheck {
             PhoneTimer.State night = pt("round", true, M - 120_000, 0, 8, 20, 10, 10, 0, false); night.sentAt = M - 120_000;
             PhoneTimer.State yest = pt("stopwatch", false, 0, 65_000, 0, 0, 0, 0, 0, false); yest.changedAt = M - 14 * 3_600_000L; yest.sentAt = M + 9 * 3_600_000L;
             PhoneTimer.State today = pt("stopwatch", false, 0, 65_000, 0, 0, 0, 0, 0, false); today.changedAt = M + 8 * 3_600_000L; today.sentAt = M + 9 * 3_600_000L;
+            // S2: paused at 23:00 yesterday and re-sent at 00:30: within three hours, but paused, so it stays away.
+            PhoneTimer.State lateNight = pt("stopwatch", false, 0, 65_000, 0, 0, 0, 0, 0, false); lateNight.changedAt = M - 3_600_000L; lateNight.sentAt = M + 1_800_000L;
+            out("pt.freshPaused", String.valueOf(PhoneTimer.fresh(lateNight, M + 1_800_000L, utc)));
             out("pt.fresh", PhoneTimer.fresh(night, M + 60_000, utc) + "," + PhoneTimer.fresh(yest, M + 9 * 3_600_000L, utc) + "," + PhoneTimer.fresh(today, M + 9 * 3_600_000L, utc)
                 + "," + PhoneTimer.fresh(new PhoneTimer.State(), M, utc) + "," + PhoneTimer.sameDay(M - 1_000, M + 1_000, utc));
             // AIMED AT ONE TIMER (W1), and WHETHER A START WAS ANSWERED (W2).
@@ -673,6 +676,7 @@ check('WHEN IT MAY TAKE THE SCREEN (N2): a new timer yes; the same one again no;
   is('pt.autoShow', 'true,false,true,false,true,false,240000'), got['pt.autoShow'])
 check('TODAY\'S FROM THE TIMER ITSELF (N2): a round started 23:58 still shows at 00:01; paused yesterday and re-sent today, no; paused today, yes; no times, no',
   is('pt.fresh', 'true,false,true,false,false'), got['pt.fresh'])
+check('S2: a timer PAUSED at 23:00 yesterday does not take the watch at 00:30 (the midnight grace is for a running one only)', is('pt.freshPaused', 'false'), got['pt.freshPaused'])
 check('W1: a control names its timer by kind and anchor (the start while running, the banked time while stopped)', is('pt.target', 'round:r1800000000000,stopwatch:p65000'), got['pt.target'])
 check('W2: a start is answered by a new running timer of that kind, or by the phone saying something after the tap; nothing back, an old remark, another kind or the same timer is not an answer',
   is('pt.answered', 'true,false,true,false,false,false'), got['pt.answered'])
