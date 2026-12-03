@@ -224,6 +224,7 @@
     "test:compound-order": "tsx scripts/test-compound-order.ts",
     "measure:compound-order": "tsx scripts/measure-compound-order.ts",
     "test:compound-repair": "tsx scripts/test-compound-repair.ts",
+    "test:trunk-start": "tsx scripts/test-trunk-start.ts",
     "test:usual-meals": "tsx scripts/test-usual-meals.ts",
     "test:meals-elsewhere": "tsx scripts/test-meals-elsewhere.ts",
     "test:eating-out": "tsx scripts/test-eating-out.ts",

@@ -91,7 +91,7 @@ async function main() {
   check('no loaded lift is prescribed past 20 reps in any loading week', over.length === 0, over.slice(0, 4))
   check('...or in any recovery week (a deload eases reps up by two, and still stops at 20)', overDeload.length === 0, overDeload.slice(0, 4))
   check('the ceiling binds: many loaded lifts sit at 18 to 20 reps (they were 22 to 29)', atCeiling > 100, atCeiling)
-  check('a lift with no number that can still be made harder (a cable, a machine, a band) is held to 20 too: "Cable Woodchops 3x19-24" (200 or more such slots read)', byFeelSlots >= 200 && byFeelOver.length === 0, { byFeelSlots, eg: byFeelOver.slice(0, 4) })
+  check('a lift with no number that can still be made harder (a cable, a machine, a band) is held to 20 too: "Cable Woodchops 3x19-24" (100 or more such slots read; 124 measured 3 Dec 2026, when loaded trunk work gained a number and joined the loaded count above)', byFeelSlots >= 100 && byFeelOver.length === 0, { byFeelSlots, eg: byFeelOver.slice(0, 4) })
   check('the rule for which lifts: a weight, a stack or a band, never bodyweight alone', ['Cable Woodchops', 'Ab Crunch Machine', 'Pallof Press', 'Band Lat Pulldown', 'Dumbbell Curls'].every(n => ep.resistanceCanRise(getExerciseEntry(n)!)) && ['Push-Ups', 'Reverse Crunch', 'Hanging Leg Raises'].every(n => !ep.resistanceCanRise(getExerciseEntry(n)!)))
   check('a bodyweight lift is NOT capped: reps are the only lever it has, and some plans do ask more than 20', weightlessOver > 0, weightlessOver)
 
@@ -155,7 +155,7 @@ async function main() {
       if ((topOf(helper) ?? 0) > 20) byFeelDiffer.push(`${e.name} W${w.week_number}: plan ${e.reps}, helper ${helper}`)
     }
   }
-  check('a lift with no number swapped in mid-plan is never printed past 20 either (150 or more read)', byFeelCompared >= 150 && byFeelDiffer.length === 0, { byFeelCompared, eg: byFeelDiffer.slice(0, 4) })
+  check('a lift with no number swapped in mid-plan is never printed past 20 either (75 or more read; 93 measured 3 Dec 2026)', byFeelCompared >= 75 && byFeelDiffer.length === 0, { byFeelCompared, eg: byFeelDiffer.slice(0, 4) })
   check('week 1 isolation lifts were compared (20 or more)', compared >= 20, compared)
   check('the plan and the swap helper print the same range for at least nine in ten of them', differ.length <= compared * 0.1, { compared, differ: differ.slice(0, 4) })
   check('...and the helper never prints a loaded lift past 20 either', plans.every(({ profile, plan }) => plan.every(w => w.days.every(d => d.exercises.every(e => {

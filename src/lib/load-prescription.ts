@@ -2036,6 +2036,40 @@ function flaggedJointLoadFactor(entry: ExerciseEntry, profile: Pick<UserProfile,
   return (entry.loads_joints ?? []).some(j => flagged.has(j)) ? FLAGGED_JOINT_LOAD_FACTOR : 1
 }
 
+/**
+ * A STARTING WEIGHT FOR LOADED TRUNK WORK (beta prep #4, 3 Dec 2026; CSCS, mine). Trunk rotation and flexion strength
+ * is not predicted by any barbell lift, which is why categorize gives core no anchor (12 Sep 2026: a 27.5 kg Russian
+ * twist off a squat fraction). But "Choose by feel" left 92 of 2,340 week-1 loaded trunk moves with no number, and a
+ * beginner met "type the weight" with nothing to go on (the beta walk, #4). So these get a deliberately LIGHT start from
+ * the person, not from a lift: a hand-held implement (medicine ball, dumbbell) at about 5-11% of body weight by
+ * experience, which for an 85 kg intermediate man is an 8 kg ball or bell and for a 63 kg intermediate woman 4 kg; a
+ * cable or machine stack three times that (the stack's pulley and cam make the pin number read high, and a cable crunch
+ * at 20-25 kg is an ordinary start for that man); a landmine rotation that load on the bar's end over the bar itself.
+ * Rounded DOWN to a real step, never past a stated kit limit. The progression lever stays reps and tempo first, the
+ * basis says so, and his own log replaces the number from the next session. Medicine-ball slams and wrist drills are
+ * warm-up moves, priced by warmup.ts, so only the core pattern is priced here.
+ */
+const TRUNK_BODYWEIGHT_FRACTION: Record<TrainingExperience, number> = { beginner: 0.05, novice: 0.07, intermediate: 0.09, advanced: 0.11 }
+const TRUNK_STACK_MULTIPLIER = 3
+export function trunkStartKg(entry: ExerciseEntry, profile: UserProfile): number | null {
+  if (entry.movement_pattern !== 'core' || !isExternallyLoaded(entry) || !(Number(profile.weight_kg) > 0)) return null
+  const mode = loadingMode(entry)
+  const female = profile.gender === 'female' ? 0.7 : 1
+  const held = Number(profile.weight_kg) * TRUNK_BODYWEIGHT_FRACTION[profile.training_experience || 'novice'] * female
+  const isBall = entry.equipment.includes('medicine ball')
+  const raw = mode === 'barbell' ? LOADING_FLOOR_KG.barbell + held
+    : mode === 'stack' && !isBall ? held * TRUNK_STACK_MULTIPLIER
+    : held
+  const step = isBall ? 1 : PLATE_STEP_KG[mode]
+  const floor = isBall ? 2 : LOADING_FLOOR_KG[mode]
+  // A one-sided version (one arm on the cable) takes half, as every one-sided lift does (isPerSideLoad).
+  const sided = isPerSideLoad(entry) && mode !== 'barbell' ? raw / 2 : raw
+  let kg = Math.max(floor, Math.floor(sided / step + 1e-9) * step)
+  const stated = statedCeilingKg(entry, profile)
+  if (stated != null && kg > stated) kg = stated
+  return Number(kg.toFixed(2))
+}
+
 export function prescribeLoad(
   entry: ExerciseEntry,
   profile: UserProfile,
@@ -2055,6 +2089,18 @@ export function prescribeLoad(
   }
 
   const category = categorize(entry)
+  // LOADED TRUNK WORK GETS A LIGHT STARTING WEIGHT (beta prep #4, 3 Dec 2026; CSCS, mine): see trunkStartKg.
+  const trunk = !category ? trunkStartKg(entry, profile) : null
+  if (trunk != null) {
+    return {
+      starting_weight_kg: trunk,
+      display: `~${trunk}kg`,
+      basis: 'A light start for trunk work, from your body weight and experience: add reps or slow it down before adding weight.',
+      load_source: 'estimate',
+      per_set: null,
+      hold: null,
+    }
+  }
   if (!category) {
     return {
       starting_weight_kg: null,
