@@ -229,6 +229,8 @@ const felt = await until(() => ev(`(window.__fakeDb?.exercise_set_logs ?? []).fi
 check('4d. "Too easy" on the watch is saved where the phone\'s tap saves it: the last working set\'s effort (5), its button pressed on the phone',
   felt === 5 && (await ev(`!!document.querySelector('[data-exercise-name=${JSON.stringify(target?.name ?? '')}] [data-testid="lift-effort"] [data-effort="easy"][aria-pressed="true"]')`)) === true,
   { felt, q: await ev(`localStorage.getItem('fitplan_watch_sets')`), any: await ev(`document.querySelectorAll('[data-testid="lift-effort"]').length`), rows: await ev(`[...document.querySelectorAll('[data-exercise-name]')].map(r => r.dataset.exerciseName + ':' + !!r.querySelector('[data-set-tick]'))`), logs: await ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.exercise_name === ${JSON.stringify(target?.name ?? '')}).map(r => r.set_number + (r.is_warmup ? 'w' : '') + ':' + r.rpe)`) })
+const feltSent = await until(async () => (await lastSent())?.exercises?.find(x => x.name === target?.name)?.felt ?? null, v => v === 'easy', 30)
+check('4d2. the watch is sent the answer the phone now holds ("easy"), so it can say when its own has not landed', feltSent === 'easy', feltSent)
 await ev(`(() => { window.__watchInbox = ${JSON.stringify([
   { id: 'fx2', type: 'lift-effort', date: sent?.date, exerciseId: target?.id, name: target?.name, effort: 'easy', at: now + 13 },
 ])}; window.__watchWake && window.__watchWake() })()`)
@@ -268,6 +270,16 @@ await ev(`(() => { window.__watchInbox = ${JSON.stringify([
 await wait(3500)
 check('5e. a set undone before the phone saw it is never saved, and nothing is left waiting', before6 != null && (await heroSets()) === before6 && (await ev(`JSON.parse(localStorage.getItem('fitplan_watch_sets') || '[]').length`)) === 0, { before6, now: await heroSets() })
 await shoot('watch-sets-undone')
+
+console.log('\n  5e2. AN ANSWER HELD BY A SET THAT NEEDS HIM IS SAID ON THE SCREEN (the lead\'s M5 follow-up)')
+await ev(`(() => { window.__watchInbox = ${JSON.stringify([
+  { id: 'nx1', type: 'set', date: sent?.date, exerciseId: 'nope', name: 'Not On The Plan', setNumber: 2, at: now + 35 },
+  { id: 'nx2', type: 'lift-effort', date: sent?.date, exerciseId: 'nope', name: 'Not On The Plan', effort: 'easy', at: now + 36 },
+])}; window.__watchWake && window.__watchWake() })()`)
+const held = await until(() => ev(`document.querySelector('[data-testid="watch-sets-waiting"]')?.textContent ?? ''`), v => /Too easy.{0,4} for Not On The Plan didn.t save/.test(v), 30)
+check('5e2. an answer stuck behind a set that cannot save is said on the phone ("Your watch\'s \'Too easy\' for ... didn\'t save"), never lost', /Too easy.{0,4} for Not On The Plan didn.t save/.test(held ?? ''), held)
+await ev(`(() => { const raw = JSON.parse(localStorage.getItem('fitplan_watch_sets') || '[]').filter(x => x.name !== 'Not On The Plan'); localStorage.setItem('fitplan_watch_sets', JSON.stringify(raw)); window.dispatchEvent(new StorageEvent('storage')) })()`)
+await until(() => ev(`[...document.querySelectorAll('[data-watch-set]')].filter(e => /Not On The Plan/.test(e.getAttribute('data-watch-set'))).length`), v => v === 0, 10)
 
 console.log('\n  5f. AN ANSWER THAT ARRIVES BEFORE ITS LAST SET (the lead\'s M5, S1)')
 // Set 3 is off the list (undone above), so the question is not drawn: the answer waits, queued, never lost.

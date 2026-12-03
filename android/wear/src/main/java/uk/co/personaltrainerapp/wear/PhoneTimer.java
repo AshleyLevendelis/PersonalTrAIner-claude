@@ -330,4 +330,15 @@ final class PhoneTimer {
         }
         return new String[] { top, bottom };
     }
+
+    /**
+     * THE PHONE'S "DONE" ARRIVING A MOMENT BEFORE THE WATCH'S OWN END BUZZ (the lead's follow-up c): ms until that buzz
+     * should still play, or -1. Only for a note that says the timer finished (never a reset, an off or a pause), and only
+     * within 3 s of the end the watch had scheduled.
+     */
+    static long endBuzzStillDue(State s, long scheduledEnd, long now) {
+        if (scheduledEnd <= 0 || !live(s) || !"done".equals(at(s, now).phase)) return -1;
+        long in = scheduledEnd - now;
+        return in >= 0 && in <= 3_000 ? in : -1;
+    }
 }

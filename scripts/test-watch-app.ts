@@ -201,7 +201,7 @@ async function main() {
   check('the Exercise tab hands the watch the row it draws, today\'s and the days ahead\'s, and the watch link works out the build-up (today\'s warm-up logs counted, none for a day ahead)',
     (panelWu.match(/rampFrom: rowEx,/g) ?? []).length === 2 && !/watchRampFor/.test(panelWu)
     && /\.\.\.watchRampFor\(r\.rampFrom, dayLogs, r\.id, r\.restSeconds, held\)/.test(linkWu)
-    && /rows: rows\.map\(r => withRamp\(r, todayLogs, \{ draft: setDraft, extras: extraSetsFor \}\)\)/.test(linkWu) && /d\.rows\.map\(r => withRamp\(r, \[\]\)\)/.test(linkWu))
+    && /rows: rows\.map\(r => withFelt\(withRamp\(r, todayLogs, \{ draft: setDraft, extras: extraSetsFor \}\), todayLogs\)\)/.test(linkWu) && /d\.rows\.map\(r => withRamp\(r, \[\]\)\)/.test(linkWu))
   check('every exercise on the day goes to the watch, a movement-prep move (Kettlebell Swings) included: no filter on the list',
     /const watchRows: WatchRow\[\] \| null = showsTodaysSession && workout && isPhoneApp\(\)\s*\? workout\.exercises\.map\(ex =>/.test(panelWu))
   const tsWu = strip(read('android/wear/src/main/java/uk/co/personaltrainerapp/wear/TodayStore.java'))
@@ -914,7 +914,7 @@ async function main() {
         const tools = strip(read('src/components/ToolsTab.tsx')), store = strip(read('src/lib/timer-store.ts'))
         check('...the phone runs it through Tools\' own Log session sheet (setRoundToLog with the round\'s summary), kept until Tools takes it, and Tools is opened',
           /const take = \(\) => \{ if \(takeWatchRoundLog\(\) && timers\.roundConfig\) setRoundToLog\(roundLogSummary\(timers\.roundConfig\)\) \}\s*take\(\)\s*globalThis\.addEventListener\?\.\(WATCH_TIMER_LOG, take\)/.test(tools)
-          && /export function askWatchRoundLog\(\): void \{ watchLogAsked = true;/.test(store) && /const openLog = \(\) => \{ askWatchRoundLog\(\); void import\('@\/lib\/open-request'\)\.then\(o => o\.requestOpen\('tools'\)\) \}/.test(provT0))
+          && /export function askWatchRoundLog\(\): void \{ watchLogAsked = true;/.test(store) && /const openLog = \(\) => \{ askWatchRoundLog\(\); requestOpen\('tools'\) \}/.test(provT0))
       }
       check('NEAR THE LINE (M1): any command that waited 9 s at the phone runs, 11 s is dropped AND the watch is told; malformed is not read',
         ctl.watchTimerCommand({ cmd: 'reset', target: 'stopwatch:p0', arrivedAt: now - 9_000 }, now)?.cmd === 'reset'
@@ -996,10 +996,10 @@ async function main() {
       const ts9 = strip(read(`${W}TimerService.java`)), ls9 = strip(read(`${W}TodayListenerService.java`)), pl9 = strip(read(`${W}PhoneLink.java`)), m9 = strip(read(`${W}MainActivity.java`)), wl9 = strip(read('src/components/exercise/WatchLink.tsx'))
       check('M1: the watch drops a timer command too old by ITS clock as it sends the queue, and says so once',
         /if \(Protocol\.staleTimerCmd\(next, System\.currentTimeMillis\(\)\)\) \{\s*box\.remove\(0\);\s*write\(app, box\);\s*prefs\(app\)\.edit\(\)\.putLong\("timerDropped"/.test(pl9)
-        && /if \(dropped > TodayStore\.timerDropShown\(this\)[\s\S]{0,160}toast\("Your phone was out of reach, so that timer didn't start"\);/.test(m9))
+        && /if \(dropped > TodayStore\.timerDropShown\(this\)[\s\S]{0,160}toast\(PhoneLink\.timerDroppedStart\(this\) \? "Your phone was out of reach, so that timer didn't start"/.test(m9))
       check('M2: every timer note and a sign-out bring the running service up to date (rescheduled or stopped); it stops for a timer paused, reset or gone; the instance is let go on destroy',
         /TimerService\.wake\(this, t\);\s*TimerService\.resync\(\);/.test(ls9) && /TodayStore\.clearAll\(this\);\s*TimerService\.resync\(\);/.test(ls9)
-        && /private void onTimerChanged\(\) \{[\s\S]{0,160}if \(!running\(t, now\)\) \{ finish\(\); return; \}/.test(ts9) && /if \(live\.get\(\) == this\) live = new java\.lang\.ref\.WeakReference<>\(null\);/.test(ts9))
+        && /private void onTimerChanged\(\) \{[\s\S]{0,160}if \(!running\(t, now\)\) \{[\s\S]{0,500}finish\(\);\s*return;\s*\}/.test(ts9) && /if \(live\.get\(\) == this\) live = new java\.lang\.ref\.WeakReference<>\(null\);/.test(ts9))
       check('M3: a start Android refused is not recorded as done (the key is kept only when the service took it), so the next resume tries again',
         /return true;\s*\} catch \(Exception e\) \{[\s\S]{0,200}return false;/.test(ts9))
       check('S6: the service goes to the foreground before it can stop; S4: its notification opens the timer',
@@ -1007,8 +1007,16 @@ async function main() {
         && /new Intent\(this, MainActivity\.class\)\.putExtra\("open", "timers"\)/.test(ts9))
       check('M5: the watch lights an answer only once it is on its way, and says so when it cannot be sent; the phone presses again until the button shows it, a few times, and only once every set of that lift from the watch is saved (S1), matched by id as well as name (S3)',
         /sent = PhoneLink\.send\(this, e\);/.test(m9) && /if \(!sent\) \{ toast\("Not sent: sign in on your phone"\); return; \}\s*TodayStore\.saveEffort/.test(m9)
-        && /if \(btn && !acted && tries < 3\)/.test(wl9) && /if \(todays\.some\(u => !u\.effort && !u\.undo && sameLift\(u\) && !done\.includes\(u\.id\)\)\) continue/.test(wl9)
+        && /if \(tries >= 3\) \{ waiting\.push\(\{ set: w, why: 'effort' \}\); continue \}\s*if \(btn && !acted\)/.test(wl9) && /const blockers = todays\.filter\(u => !u\.effort && !u\.undo && sameLift\(u\) && !done\.includes\(u\.id\)\)\s*if \(blockers\.length\) \{[\s\S]{0,200}continue \}/.test(wl9)
         && /r\.dataset\.exerciseId === w\.exerciseId/.test(wl9) && /data-exercise-id=\{exerciseId\}/.test(read('src/components/exercise/ExerciseRow.tsx')))
+    }
+    {
+      const m10 = strip(read(`${W}MainActivity.java`)), ts10 = strip(read(`${W}TimerService.java`)), wl10 = strip(read('src/components/exercise/WatchLink.tsx'))
+      check('FOLLOW-UPS: the rest says when the watch\'s answer is not yet the phone\'s (the payload carries the phone\'s); the drop is said in a control\'s own words; an early "done" lets the end buzz play; the phone shows an answer that could not land and keeps one from an earlier day',
+        /String status = LiftFlow\.effortStatus\(said, was\.felt\);/.test(m10) && /felt: r\.felt/.test(strip(read('src/lib/watch-session.ts')))
+        && /PhoneLink\.timerDroppedStart\(this\) \? "Your phone was out of reach, so that timer didn't start" : "That didn't reach your phone in time, so nothing changed"/.test(m10)
+        && /long in = PhoneTimer\.endBuzzStillDue\(t, endAt, now\);/.test(ts10)
+        && /if \(tries >= 3\) \{ waiting\.push\(\{ set: w, why: 'effort' \}\); continue \}/.test(wl10) && /dropWatchSets\(sets\.filter\(x => x\.date < today && !x\.effort\)/.test(wl10))
     }
     check('W-C 5: a timer note the phone just sent, with the watch app closed, posts a notification that opens the app on the timer (full-screen where Android allows); the permission is declared',
       /if \(!WorkoutService\.appVisible && PhoneTimer\.wake\(t, System\.currentTimeMillis\(\), TodayStore\.timerSeen\(this\)\)\) TimerService\.wake\(this, t\);/.test(strip(read(`${W}TodayListenerService.java`)))
