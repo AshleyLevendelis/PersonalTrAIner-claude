@@ -533,7 +533,7 @@ async function main() {
   // its buzzes come from the screen, through vibrateTimer only, and only from the phone-timer schedule. A rest or a
   // planned session still buzzes from the service alone.
   check('...and the screen never buzzes itself (no second buzz): the phone\'s timer buzzes from TimerService (W-C 3), the rest and planned sessions from WorkoutService',
-    !/vibrate/.test(main) && /h\.postDelayed\(\(\) -> \{ vibrate\(pattern\); refresh\(\); \}, in\);/.test(strip(read(`${W}TimerService.java`))))
+    !/vibrate/.test(main) && /h\.postDelayed\(\(\) -> \{ if \(forKey\.equals\(PhoneTimer\.key\(TodayStore\.readTimer\(this\)\)\)\) vibrate\(pattern\); refresh\(\); \}, in\);/.test(strip(read(`${W}TimerService.java`))))
   // A PLANNED CARDIO SESSION RUNS IN THE SERVICE: every buzz of IntervalFlow scheduled with the CPU held, under the plan's name.
   check('a planned session\'s buzzes are IntervalFlow\'s, scheduled in the service with the CPU kept awake', /IntervalFlow\.buzzes\(l\.pRounds, l\.pWork, l\.pRest, l\.pMinutes\)/.test(service) && /restLock\.acquire\(total \+ 60_000L\)/.test(service) && /main\.postDelayed\(r, in\)/.test(service))
   check('...it starts from the cardio screen under the plan\'s own activity name (so the phone marks the day done)', /if \(planned\) startPlannedCardio\(k\); else startCardio\(free\[0\]\);/.test(main) && /WorkoutService\.startPlanned\(this, k\)/.test(main) && /putExtra\(EXTRA_ACTIVITY, k\.activity\)/.test(service))
@@ -800,7 +800,7 @@ async function main() {
       /a\.onPhoneTimer\(\);/.test(m) && /if \(!PhoneTimer\.live\(t\)\) \{ if \(screen == Screen\.TIMER\) leaveTimer\(\); return; \}/.test(m) && /if \(!busy && PhoneTimer\.autoShow\(t, System\.currentTimeMillis\(\), TodayStore\.timerSeen\(this\)\)\) showTimer\(\);/.test(m) && /screen == Screen\.EDIT \|\| screen == Screen\.CARDIO/.test(m))
     const ts3 = strip(read(`${W}TimerService.java`)), man = read('android/wear/src/main/AndroidManifest.xml')
     check('...buzzes as the planned intervals do, in TimerService (W-C 3: on with the app closed, the CPU held to the last), set again only when the anchor changes',
-      /if \(!key\.equals\(timerKey\)\) \{ timerKey = key; TimerService\.sync\(this\); \}/.test(m) && /for \(IntervalFlow\.Buzz b : PhoneTimer\.buzzes\(t\)\)/.test(ts3) && /if \(!k\.equals\(key\)\) \{ key = k; schedule\(t, now\); \}/.test(ts3)
+      /if \(!key\.equals\(timerKey\) && TimerService\.sync\(this\)\) timerKey = key;/.test(m) && /for \(IntervalFlow\.Buzz b : PhoneTimer\.buzzes\(t\)\)/.test(ts3) && /if \(!k\.equals\(key\)\) \{ key = k; schedule\(t, now\); \}/.test(ts3)
       && /lock\.acquire\(last \+ 5_000L\);/.test(ts3))
     check('W-C 3: while it runs the phone\'s timer is an ongoing activity on the face (the phase counting down, one tap back in), a foreground service declared in the manifest; paused, reset or done, it goes',
       /new OngoingActivity\.Builder\(this, NOTIFICATION_ID, b\)/.test(ts3) && /new Status\.TimerPart\(er \+ v\.ms\)/.test(ts3) && /if \(!running\(t, now\)\) \{ finish\(\); return START_NOT_STICKY; \}/.test(ts3)
@@ -861,7 +861,7 @@ async function main() {
         const full = { mode: 'stopwatch', running: false, accumulatedMs: 0, startedAtIso: null, ...rec } as import('../src/lib/timer-store').TimerRecord
         // A control aimed at the record as it stands, unless the event names its own target (the W1 fixtures do).
         const aim = `${full.mode}:${full.running && full.startedAtIso ? 'r' + new Date(full.startedAtIso).getTime() : 'p' + full.accumulatedMs}`
-        const c = ctl.watchTimerCommand({ at: now, ...(e.cmd !== 'start' ? { target: aim } : {}), ...e }, now)
+        const c = ctl.watchTimerCommand({ at: now, arrivedAt: now, ...(e.cmd !== 'start' ? { target: aim } : {}), ...e }, now)
         if (!c) return 'refused'
         const o = ctl.applyWatchTimerCommand(c, api(rec))
         return o.did + ' :: ' + calls.join(';') + (o.say ? ' :: ' + o.say : '')
@@ -879,7 +879,7 @@ async function main() {
         && run({ cmd: 'pause' }) === 'not running :: ' && run({ cmd: 'resume' }) === 'nothing to resume :: ')
       check('...lap only on a running lap timer; reset always', run({ cmd: 'lap' }, { mode: 'lap', running: true, startedAtIso: RUN_AT }) === 'lap :: lap' && run({ cmd: 'lap' }, { mode: 'stopwatch', running: true, startedAtIso: RUN_AT }) === 'not a running lap timer :: ' && run({ cmd: 'reset' }) === 'reset :: reset')
       check('W1: a control with no target is malformed; one aimed at a timer that has CHANGED between the tap and the delivery does nothing and tells the watch',
-        ctl.watchTimerCommand({ cmd: 'pause', at: now }, now) === null
+        ctl.watchTimerCommand({ cmd: 'pause', at: now, arrivedAt: now }, now) === null
         && run({ cmd: 'pause', target: `countdown:r${RUN_MS}` }, { mode: 'countdown', running: true, startedAtIso: '2026-12-03T10:05:00.000Z' }) === 'changed ::  :: That timer had changed on your phone, so nothing was done.'
         && run({ cmd: 'reset', target: `round:r${RUN_MS}` }, { mode: 'stopwatch', running: true, startedAtIso: RUN_AT }) === 'changed ::  :: That timer had changed on your phone, so nothing was done.'
         && run({ cmd: 'resume', target: 'stopwatch:p5000' }, { mode: 'stopwatch', accumulatedMs: 9000 }) === 'changed ::  :: That timer had changed on your phone, so nothing was done.'
@@ -899,10 +899,10 @@ async function main() {
       check('S4: the same round tapped while it is PAUSED part-way carries it on (said), never restarts it; finished, it starts afresh',
         run({ cmd: 'start', kind: 'round', key: 'tabata' }, { mode: 'round', running: false, accumulatedMs: 60000, roundConfig: { rounds: 8, workSeconds: 20, restSeconds: 10 } }) === 'resumed :: resumeRound :: Tabata was paused on your phone, so it carried on from there.'
         && run({ cmd: 'start', kind: 'round', key: 'tabata' }, { mode: 'round', running: false, accumulatedMs: 240000, roundConfig: { rounds: 8, workSeconds: 20, restSeconds: 10 } }).startsWith('round tabata :: round'))
-      check('S3: age is counted from when it REACHED the phone (arrivedAt, the phone\'s clock), never the watch\'s tap time against the phone\'s clock: a watch clock 2 minutes behind still runs; a start that sat 15 s in the phone\'s inbox is late',
+      check('S3/M1: age is counted from when it REACHED the phone (arrivedAt, the phone\'s clock), never the watch\'s tap time against the phone\'s clock: a watch clock 2 minutes behind still runs; a start that sat 15 s at the phone is late; an event with no arrival stamp is not read',
         ctl.watchTimerCommand({ cmd: 'start', kind: 'stopwatch', at: now - 120_000, arrivedAt: now - 1_000 }, now)?.cmd === 'start'
         && ctl.watchTimerCommand({ cmd: 'start', kind: 'stopwatch', at: now, arrivedAt: now - 15_000 }, now)?.cmd === 'late'
-        && ctl.watchTimerCommand({ cmd: 'reset', target: 'stopwatch:p0', at: now, arrivedAt: now - 61_000 }, now) === null
+        && ctl.watchTimerCommand({ cmd: 'start', kind: 'stopwatch', at: now }, now) === null
         && /if \("timer-cmd"\.equals\(o\.optString\("type"\)\) && !o\.has\("arrivedAt"\)\) \{ o\.put\("arrivedAt", System\.currentTimeMillis\(\)\); json = o\.toString\(\); \}/.test(strip(read('android/app/src/main/java/uk/co/personaltrainerapp/WatchInbox.java'))))
       check('W-B: Log session from the watch opens the phone\'s OWN log for a finished round (one route), also just after the "done" note; never for a round still running, paused part-way, or a timer that changed',
         run({ cmd: 'log', target: `round:p240000` }, { mode: 'round', running: false, accumulatedMs: 240000, roundConfig: { rounds: 8, workSeconds: 20, restSeconds: 10 } }) === 'log :: openLog'
@@ -916,12 +916,13 @@ async function main() {
           /const take = \(\) => \{ if \(takeWatchRoundLog\(\) && timers\.roundConfig\) setRoundToLog\(roundLogSummary\(timers\.roundConfig\)\) \}\s*take\(\)\s*globalThis\.addEventListener\?\.\(WATCH_TIMER_LOG, take\)/.test(tools)
           && /export function askWatchRoundLog\(\): void \{ watchLogAsked = true;/.test(store) && /const openLog = \(\) => \{ askWatchRoundLog\(\); void import\('@\/lib\/open-request'\)\.then\(o => o\.requestOpen\('tools'\)\) \}/.test(provT0))
       }
-      check('NEAR THE LINES: a control 59 s old runs and 61 s old does nothing; a START 9 s old runs, 11 s old is dropped AND the watch is told (W2)',
-        ctl.watchTimerCommand({ cmd: 'reset', target: 'stopwatch:p0', at: now - 59_000 }, now) !== null && ctl.watchTimerCommand({ cmd: 'reset', target: 'stopwatch:p0', at: now - 61_000 }, now) === null
-        && ctl.watchTimerCommand({ cmd: 'start', kind: 'stopwatch', at: now - 9_000 }, now)?.cmd === 'start'
-        && run({ cmd: 'start', kind: 'stopwatch', at: now - 11_000 }) === "too late ::  :: That start reached your phone too late, so it didn't start. Tap it again."
-        && ctl.watchTimerCommand({ cmd: 'start', kind: 'stopwatch', at: now - 61_000 }, now) === null
-        && ctl.watchTimerCommand({ cmd: 'start', kind: 'stopwatch' }, now) === null && ctl.watchTimerCommand({ cmd: 'start', kind: 'countdown', seconds: -5, at: now }, now) === null && ctl.watchTimerCommand({ cmd: 'explode', at: now }, now) === null)
+      check('NEAR THE LINE (M1): any command that waited 9 s at the phone runs, 11 s is dropped AND the watch is told; malformed is not read',
+        ctl.watchTimerCommand({ cmd: 'reset', target: 'stopwatch:p0', arrivedAt: now - 9_000 }, now)?.cmd === 'reset'
+        && ctl.watchTimerCommand({ cmd: 'reset', target: 'stopwatch:p0', arrivedAt: now - 11_000 }, now)?.cmd === 'late'
+        && ctl.watchTimerCommand({ cmd: 'start', kind: 'stopwatch', arrivedAt: now - 9_000 }, now)?.cmd === 'start'
+        && run({ cmd: 'start', kind: 'stopwatch', arrivedAt: now - 11_000 }) === "too late ::  :: That start reached your phone too late, so it didn't start. Tap it again."
+        && run({ cmd: 'pause', arrivedAt: now - 11_000 }, { mode: 'stopwatch', running: true, startedAtIso: RUN_AT }) === 'too late ::  :: That reached your phone too late, so nothing was done.'
+        && ctl.watchTimerCommand({ cmd: 'start', kind: 'countdown', seconds: -5, arrivedAt: now }, now) === null && ctl.watchTimerCommand({ cmd: 'explode', arrivedAt: now }, now) === null)
       const pre = ctl.watchTimerPresets({ rounds: 6, workSeconds: 45, restSeconds: 15 })
       check('the presets sent are the phone\'s: his own round first, then every protocol the phone offers, and its countdown chips',
         pre.rounds[0]?.key === 'custom' && pre.rounds.length === 1 + (await import('../src/lib/timer-engine')).ROUND_PRESETS.length && pre.countdownMinutes.join(',') === '1,2,3,5,10,15,20,30'
@@ -991,6 +992,24 @@ async function main() {
     check('HIS REPORT 3 Dec 2026: the watch is sent a 1 kg step for dumbbells and kettlebells, the implement\'s notch otherwise; the bezel moves a weight in quarter kilos, the − / + by that step',
       /return mode === 'dumbbell' \|\| mode === 'single_implement' \? 1 : plateStepKg\(mode\)/.test(strip(read('src/components/exercise/TodayPanel.tsx')))
       && /if \(screen == Screen\.EDIT\) \{ stepEdit\(dir, true\);/.test(strip(read(`${W}MainActivity.java`))) && /fine \? LiftFlow\.FINE_KG : editing\.step/.test(strip(read(`${W}MainActivity.java`))))
+    {
+      const ts9 = strip(read(`${W}TimerService.java`)), ls9 = strip(read(`${W}TodayListenerService.java`)), pl9 = strip(read(`${W}PhoneLink.java`)), m9 = strip(read(`${W}MainActivity.java`)), wl9 = strip(read('src/components/exercise/WatchLink.tsx'))
+      check('M1: the watch drops a timer command too old by ITS clock as it sends the queue, and says so once',
+        /if \(Protocol\.staleTimerCmd\(next, System\.currentTimeMillis\(\)\)\) \{\s*box\.remove\(0\);\s*write\(app, box\);\s*prefs\(app\)\.edit\(\)\.putLong\("timerDropped"/.test(pl9)
+        && /if \(dropped > TodayStore\.timerDropShown\(this\)[\s\S]{0,160}toast\("Your phone was out of reach, so that timer didn't start"\);/.test(m9))
+      check('M2: every timer note and a sign-out bring the running service up to date (rescheduled or stopped); it stops for a timer paused, reset or gone; the instance is let go on destroy',
+        /TimerService\.wake\(this, t\);\s*TimerService\.resync\(\);/.test(ls9) && /TodayStore\.clearAll\(this\);\s*TimerService\.resync\(\);/.test(ls9)
+        && /private void onTimerChanged\(\) \{[\s\S]{0,160}if \(!running\(t, now\)\) \{ finish\(\); return; \}/.test(ts9) && /if \(live\.get\(\) == this\) live = new java\.lang\.ref\.WeakReference<>\(null\);/.test(ts9))
+      check('M3: a start Android refused is not recorded as done (the key is kept only when the service took it), so the next resume tries again',
+        /return true;\s*\} catch \(Exception e\) \{[\s\S]{0,200}return false;/.test(ts9))
+      check('S6: the service goes to the foreground before it can stop; S4: its notification opens the timer',
+        ts9.indexOf('ServiceCompat.startForeground(this, NOTIFICATION_ID') > 0 && ts9.indexOf('ServiceCompat.startForeground(this, NOTIFICATION_ID') < ts9.indexOf('if (!running(t, now)) { finish(); return START_NOT_STICKY; }')
+        && /new Intent\(this, MainActivity\.class\)\.putExtra\("open", "timers"\)/.test(ts9))
+      check('M5: the watch lights an answer only once it is on its way, and says so when it cannot be sent; the phone presses again until the button shows it, a few times, and only once every set of that lift from the watch is saved (S1), matched by id as well as name (S3)',
+        /sent = PhoneLink\.send\(this, e\);/.test(m9) && /if \(!sent\) \{ toast\("Not sent: sign in on your phone"\); return; \}\s*TodayStore\.saveEffort/.test(m9)
+        && /if \(btn && !acted && tries < 3\)/.test(wl9) && /if \(todays\.some\(u => !u\.effort && !u\.undo && sameLift\(u\) && !done\.includes\(u\.id\)\)\) continue/.test(wl9)
+        && /r\.dataset\.exerciseId === w\.exerciseId/.test(wl9) && /data-exercise-id=\{exerciseId\}/.test(read('src/components/exercise/ExerciseRow.tsx')))
+    }
     check('W-C 5: a timer note the phone just sent, with the watch app closed, posts a notification that opens the app on the timer (full-screen where Android allows); the permission is declared',
       /if \(!WorkoutService\.appVisible && PhoneTimer\.wake\(t, System\.currentTimeMillis\(\), TodayStore\.timerSeen\(this\)\)\) TimerService\.wake\(this, t\);/.test(strip(read(`${W}TodayListenerService.java`)))
       && /putExtra\("open", "timers"\)/.test(strip(read(`${W}TimerService.java`))) && /\.setFullScreenIntent\(open, true\)/.test(strip(read(`${W}TimerService.java`)))

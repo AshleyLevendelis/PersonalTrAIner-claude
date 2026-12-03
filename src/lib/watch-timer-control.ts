@@ -60,13 +60,13 @@ export interface WatchTimerApi {
 }
 
 /**
- * HOW LATE IS TOO LATE (mine). A Start is a moment: one tapped over 10 s ago (the phone app was closed, then opened)
- * would start a timer late by however long it waited, so it is dropped and the watch is told to tap it again (the
- * lead's review W2). A Pause, Resume, Reset or Lap names its timer, so it waits up to a minute.
+ * HOW LATE IS TOO LATE (the lead's review M1). The watch drops a command tapped over 10 s ago on ITS clock before
+ * sending it (Protocol.staleTimerCmd); the phone drops one that waited over 10 s after it reached the phone, on THIS
+ * clock (`arrivedAt`, stamped by WatchInbox). No end compares the two clocks, and an unstamped event is not read.
  */
-const STALE_START_MS = 10_000
-const STALE_MS = 60_000
+const STALE_MS = 10_000
 const WATCH_START_TOO_LATE = "That start reached your phone too late, so it didn't start. Tap it again."
+const WATCH_CMD_TOO_LATE = 'That reached your phone too late, so nothing was done.'
 const WATCH_TIMER_CHANGED = 'That timer had changed on your phone, so nothing was done.'
 
 /**
@@ -85,18 +85,18 @@ function timerTarget(r: Pick<TimerRecord, 'mode' | 'running' | 'startedAtIso' | 
  * build) falls back to `at`.
  */
 export function watchTimerCommand(e: Record<string, unknown>, now: number): WatchTimerCommand | null {
-  const at = typeof e.arrivedAt === 'number' ? e.arrivedAt : typeof e.at === 'number' ? e.at : NaN
-  if (!(Number.isFinite(at) && now - at <= STALE_MS && at - now <= STALE_MS)) return null
+  const arrived = typeof e.arrivedAt === 'number' ? e.arrivedAt : NaN
+  if (!Number.isFinite(arrived)) return null
+  let c: WatchTimerCommand | null = null
   if (e.cmd === 'start') {
-    let c: WatchTimerCommand | null = null
     if (e.kind === 'round' && typeof e.key === 'string') c = { cmd: 'start', kind: 'round', key: e.key }
     else if (e.kind === 'countdown' && typeof e.seconds === 'number' && e.seconds > 0 && e.seconds <= 24 * 3600) c = { cmd: 'start', kind: 'countdown', seconds: Math.round(e.seconds) }
     else if (e.kind === 'stopwatch' || e.kind === 'lap') c = { cmd: 'start', kind: e.kind }
-    if (c && now - at > STALE_START_MS) return { cmd: 'late', say: WATCH_START_TOO_LATE }
-    return c
+  } else if ((e.cmd === 'pause' || e.cmd === 'resume' || e.cmd === 'reset' || e.cmd === 'lap' || e.cmd === 'log') && typeof e.target === 'string' && e.target) {
+    c = { cmd: e.cmd, target: e.target }
   }
-  if ((e.cmd === 'pause' || e.cmd === 'resume' || e.cmd === 'reset' || e.cmd === 'lap' || e.cmd === 'log') && typeof e.target === 'string' && e.target) return { cmd: e.cmd, target: e.target }
-  return null
+  if (c && now - arrived > STALE_MS) return { cmd: 'late', say: c.cmd === 'start' ? WATCH_START_TOO_LATE : WATCH_CMD_TOO_LATE }
+  return c
 }
 
 /**

@@ -467,6 +467,23 @@ public final class FlowCheck {
             java.util.TimeZone utcA = java.util.TimeZone.getTimeZone("UTC");
             out("pt.ambient", String.join("/", PhoneTimer.ambient(pr, T + 12_000, utcA)) + "#" + String.join("/", PhoneTimer.ambient(paused, T, utcA)) + "#" + String.join("/", PhoneTimer.ambient(fin, T, utcA))
                 + "#" + String.join("/", PhoneTimer.ambient(sw, T + 75_000, utcA)) + "#" + String.join("/", PhoneTimer.ambient(new PhoneTimer.State(), T, utcA)));
+            // M1, THE WATCH'S END OF A LATE FLUSH: a timer command tapped 11 s ago by the watch's clock is not sent; 9 s is.
+            long F = 1_800_000_000_000L;
+            out("m1.flush", Protocol.staleTimerCmd(q("{'type':'timer-cmd','cmd':'start','kind':'round','key':'tabata','at':" + (F - 11_000) + "}"), F)
+                + "," + Protocol.staleTimerCmd(q("{'type':'timer-cmd','cmd':'pause','at':" + (F - 9_000) + "}"), F)
+                + "," + Protocol.staleTimerCmd(q("{'type':'timer-cmd','cmd':'start','at':" + (F - 20L * 60_000) + ",'account':'ab'}"), F)
+                + "," + Protocol.staleTimerCmd(q("{'type':'set','at':" + (F - 3_600_000) + "}"), F)
+                + "," + Protocol.staleTimerCmd(q("{'type':'timer-ask','at':" + (F - 3_600_000) + "}"), F)
+                + "," + Protocol.staleTimerCmd(q("{'type':'timer-cmd','cmd':'start'}"), F));
+            // M4: today's tile is asked again at local midnight (23:00 UTC: an hour and a second).
+            out("m4.midnight", TileWords.msToMidnight(1_764_806_400_000L - 3_600_000L, java.util.TimeZone.getTimeZone("UTC")) + "," + TileWords.msToMidnight(1_764_806_400_000L, java.util.TimeZone.getTimeZone("UTC")));
+            // S2: the app comes up for a START only, never a resume.
+            PhoneTimer.State resumedSw = pt("stopwatch", true, T, 30_000, 0, 0, 0, 0, 0, false);
+            PhoneTimer.State resumedRound = pt("round", true, T - 30_000, 0, 8, 20, 10, 0, 0, false); resumedRound.changedAt = T;
+            PhoneTimer.State startedRound = pt("round", true, T, 0, 8, 20, 10, 10, 0, false); startedRound.changedAt = T;
+            out("s2.wake", PhoneTimer.wake(resumedSw, T + 1_000, "") + "," + PhoneTimer.wake(resumedRound, T + 1_000, "") + "," + PhoneTimer.wake(startedRound, T + 1_000, ""));
+            // S5: a typed 47.3 goes to the nearest grid value in the direction asked, never past it.
+            out("s5.offgrid", LiftFlow.kgText(LiftFlow.stepKg(47.3, -1, 1)) + "," + LiftFlow.kgText(LiftFlow.stepKg(47.3, 1, 1)) + "," + LiftFlow.kgText(LiftFlow.stepKg(47.3, -1, LiftFlow.FINE_KG)));
             // W-C 4, THE TILES' WORDS.
             out("tile.today", String.join("|", TileWords.today("2026-12-03", "2026-12-03", "Push day", 6, null)) + "#" + String.join("|", TileWords.today("2026-12-03", "2026-12-03", "", 0, "Easy jog"))
                 + "#" + String.join("|", TileWords.today("2026-12-03", "2026-12-03", "", 0, null)) + "#" + String.join("|", TileWords.today("2026-12-02", "2026-12-03", "Push day", 6, null))
@@ -504,6 +521,7 @@ public final class FlowCheck {
             }
         }
     }
+    static String q(String singleQuoted) { return singleQuoted.replace('\\'', '"'); }
     static PhoneTimer.State pt(String kind, boolean running, long startedAt, long elapsed, int rounds, int work, int rest, int lead, int carried, boolean emom) {
         PhoneTimer.State s = new PhoneTimer.State();
         s.kind = kind; s.running = running; s.startedAt = startedAt; s.elapsedMs = elapsed; s.rounds = rounds; s.work = work; s.rest = rest; s.leadIn = lead; s.carried = carried; s.emom = emom;
@@ -734,6 +752,11 @@ check('W-B: ROUND n OF 8 over the time, the phase word beside it, one line on wh
   is('pt.wb', 'ROUND 1 OF 8/READY/Round 1 starts when this hits zero/true#ROUND 1 OF 8/WORK/10s rest next/true#ROUND 1 OF 8/REST/Round 2 starts when this hits zero/true#ROUND 8 OF 8/WORK/Last round/true#ALL 8 ROUNDS/DONE/Log it on your phone, or reset/false#Paused/false#MINUTE 2 OF 10/Minute 3 starts when this hits zero#log#ROUND 4 OF 8'), got['pt.wb'])
 check('the buzzes: 3-2-1 and work as the get-ready ends, then the planned flow\'s own (rest, 3-2-1 before work after a 10 s rest, the end)',
   is('pt.buzz', '7c 8c 9c 10w 20t 30r 37c 38c 39c 40w 50t 60r 67c 68c 69c 70w 80t 90e'), got['pt.buzz'])
+check('M1, A LATE FLUSH: a timer command tapped over 10 s ago on the WATCH\'s clock is dropped before sending (one from 20 minutes ago never starts the phone\'s timer); under 10 s it goes; sets and the timer ask are never dropped; no tap time, dropped',
+  is('m1.flush', 'true,false,true,false,false,true'), got['m1.flush'])
+check('M4: today\'s tile is asked again at local midnight', is('m4.midnight', '3601000,86401000'), got['m4.midnight'])
+check('S2: the watch app comes up for a timer START only: never a resumed stopwatch or a resumed round; a round just started, yes', is('s2.wake', 'false,false,true'), got['s2.wake'])
+check('S5: a typed 47.3 steps to the nearest quarter in the direction asked (47.25 down, 47.5 up), never skipping past it', is('s5.offgrid', '47.25,47.5,47.25'), got['s5.offgrid'])
 check('W-C 8: the timer in ambient: what it is over the clock, and when the phase ENDS on the clock (a time, never a count that would stand still), Paused, Done, or a stopwatch Running; nothing for no timer',
   is('pt.ambient', 'WORK · ROUND 1 OF 8/Ends 08:00:30#REST · ROUND 1 OF 8/Paused#DONE/Done#STOPWATCH/Running#/'), got['pt.ambient'])
 check('W-C 7: heart rate recovery in the rest, "−22 bpm since your set" (a rise as "+4", no change "±0"), from 10 s in, and nothing without a reading at the set\'s end or now; no word judges it',

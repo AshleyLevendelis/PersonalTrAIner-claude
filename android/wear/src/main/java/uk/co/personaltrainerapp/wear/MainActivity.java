@@ -653,6 +653,7 @@ public class MainActivity extends ComponentActivity {
 
     /** The answer to the phone, which presses that lift's own button (saved where the phone's is); the same answer again takes it back there. */
     private void sendEffort(TodayStore.Session s, TodayStore.Exercise x, String effort) {
+        boolean sent = false;
         try {
             JSONObject e = new JSONObject();
             e.put("type", "lift-effort");
@@ -661,8 +662,10 @@ public class MainActivity extends ComponentActivity {
             e.put("name", x.name);
             e.put("effort", effort);
             e.put("at", System.currentTimeMillis());
-            PhoneLink.send(this, e);
+            sent = PhoneLink.send(this, e);
         } catch (Exception ignored) { /* our own object */ }
+        // LIT ONLY ONCE IT IS ON ITS WAY (the lead's M5): nobody signed in on the phone, it is said and nothing lights.
+        if (!sent) { toast("Not sent: sign in on your phone"); return; }
         TodayStore.saveEffort(this, s.date, x.id, effort);
         content.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
         showRest();
@@ -1189,6 +1192,12 @@ public class MainActivity extends ComponentActivity {
 
     /** A note from the phone (or the app opening): follow it. */
     private void onPhoneTimer() {
+        // A TIMER TAPPED WHILE THE PHONE WAS OUT OF REACH was not sent (the lead's review M1): said once.
+        long dropped = PhoneLink.timerDropped(this);
+        if (dropped > TodayStore.timerDropShown(this) && System.currentTimeMillis() - dropped < 600_000) {
+            TodayStore.timerDropShown(this, dropped);
+            toast("Your phone was out of reach, so that timer didn't start");
+        }
         PhoneTimer.State t = TodayStore.readTimer(this);
         // WHAT THE PHONE SAID about a command (a start too late, a timer that had changed, one already running): once.
         if (t.saidAt > TodayStore.timerSaidShown(this) && !t.said.isEmpty() && Math.abs(System.currentTimeMillis() - t.saidAt) <= 60_000) {
@@ -1197,7 +1206,8 @@ public class MainActivity extends ComponentActivity {
         }
         String key = PhoneTimer.key(t);
         // The buzzes and the watch face live in TimerService (W-C 3), so they carry on with the app closed.
-        if (!key.equals(timerKey)) { timerKey = key; TimerService.sync(this); }
+        // Recorded only once the service took it: a start Android refused is tried again on the next resume (M3).
+        if (!key.equals(timerKey) && TimerService.sync(this)) timerKey = key;
         if (!PhoneTimer.live(t)) { if (screen == Screen.TIMER) leaveTimer(); return; }
         if (screen == Screen.TIMER) { showTimer(); return; }
         // Shown by itself only when it has changed since the watch last showed it (kept on disk: a resume or a set note

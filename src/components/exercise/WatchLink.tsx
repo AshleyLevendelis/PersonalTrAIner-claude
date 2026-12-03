@@ -80,6 +80,7 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
   const [sets, setSets] = useState<WatchSet[]>(() => waitingWatchSets())
   useEffect(() => subscribeWatchSets(() => setSets(waitingWatchSets())), [])
   const pressed = useRef(new Set<string>())
+  const effortTries = useRef(new Map<string, number>())
   const opened = useRef(new Set<string>())
   const filled = useRef(new Set<string>())
   const deletes = useRef(new Map<string, number>())
@@ -98,11 +99,18 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
         // "HOW DID THAT FEEL?" FROM THE WATCH (W-C 6): that lift's own answer button, pressed once (saved where the
         // phone's tap is). It waits until the lift's last set is saved and the question is drawn; done once it reads pressed.
         if (w.effort) {
-          const btn = [...listEl.querySelectorAll<HTMLElement>('[data-exercise-name]')].filter(r => r.dataset.exerciseName === w.name)
+          // THAT LIFT, by its name AND id (the lead's S3), on today's list only (todays).
+          const sameLift = (u: WatchSet) => u.name === w.name && (!u.exerciseId || !w.exerciseId || u.exerciseId === w.exerciseId)
+          const btn = [...listEl.querySelectorAll<HTMLElement>('[data-exercise-name]')]
+            .filter(r => r.dataset.exerciseName === w.name && (!r.dataset.exerciseId || !w.exerciseId || r.dataset.exerciseId === w.exerciseId))
             .map(r => r.querySelector<HTMLElement>(`[data-testid="lift-effort"] [data-effort="${w.effort}"]`)).find(Boolean)
-          const later = todays.some(u => u.effort && u.name === w.name && u.at > w.at)
+          const later = todays.some(u => u.effort && sameLift(u) && u.at > w.at)
           if (later || btn?.getAttribute('aria-pressed') === 'true') { done.push(w.id); continue }
-          if (btn && !acted && !pressed.current.has(w.id)) { pressed.current.add(w.id); btn.click(); acted = true; setTimeout(() => setRecheck(n => n + 1), 700) }
+          // ONLY ONCE EVERY SET OF THAT LIFT FROM THE WATCH IS SAVED (S1): the answer belongs on the last saved set.
+          if (todays.some(u => !u.effort && !u.undo && sameLift(u) && !done.includes(u.id))) continue
+          // PRESSED UNTIL THE BUTTON SAYS SO (the lead's M5): a press that did not take is tried again, a few times.
+          const tries = effortTries.current.get(w.id) ?? 0
+          if (btn && !acted && tries < 3) { effortTries.current.set(w.id, tries + 1); btn.click(); acted = true; setTimeout(() => setRecheck(n => n + 1), 700) }
           continue
         }
         // AN UNDO: the receipt's delete, pressed twice (delete, then confirm); done once no saved set of that number is left.

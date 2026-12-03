@@ -254,6 +254,11 @@ final class TodayStore {
 
     static void saveEffort(Context c, String date, String id, String effort) { prefs(c).edit().putString("effort:" + date + ":" + id, effort).apply(); }
 
+    /** The last dropped timer command the screen has said (M1). */
+    static long timerDropShown(Context c) { return prefs(c).getLong("timerDropShown", 0); }
+
+    static void timerDropShown(Context c, long at) { prefs(c).edit().putLong("timerDropShown", at).apply(); }
+
     /** Whether any timer note is kept at all (none after a wipe or a fresh install). */
     static boolean hasTimer(Context c) { return prefs(c).getString("timer", null) != null; }
 

@@ -206,6 +206,10 @@ final class LiftFlow {
      */
     static double stepKg(double kg, int dir, double step) {
         double s = step > 0 ? step : 2.5;
+        // A TYPED WEIGHT OFF THE GRID (47.3) goes first to the nearest grid value in that direction, never past it
+        // (the lead's S5): 47.25 on −, 47.5 on +.
+        double grid = kg * 4;
+        if (Math.abs(grid - Math.rint(grid)) > 1e-6) return Math.max(0, (dir > 0 ? Math.ceil(grid) : Math.floor(grid)) / 4.0);
         double v = Math.round((kg + dir * s) * 4) / 4.0;
         return Math.max(0, v);
     }

@@ -288,8 +288,10 @@ final class PhoneTimer {
      */
     static boolean wake(State s, long now, String seenKey) {
         if (!live(s) || !s.running || key(s).equals(seenKey) || "done".equals(at(s, now).phase)) return false;
-        long ref = Math.max(s.startedAt, s.changedAt);
-        return ref > 0 && now >= ref - 5_000 && now - ref <= 60_000;
+        // A START, never a resume, a lap or a change (the lead's S2): a clock with nothing banked, a round whose anchor
+        // is the moment it changed (a resumed round is anchored back by what it had run).
+        boolean start = "round".equals(s.kind) ? s.changedAt <= 0 || Math.abs(s.changedAt - s.startedAt) <= 2_000 : s.elapsedMs <= 0;
+        return start && s.startedAt > 0 && now >= s.startedAt - 5_000 && now - s.startedAt <= 60_000;
     }
 
     /** How long the controls stay unlocked after a hold, ms. */

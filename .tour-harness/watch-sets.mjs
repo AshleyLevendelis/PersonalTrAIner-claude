@@ -269,6 +269,23 @@ await wait(3500)
 check('5e. a set undone before the phone saw it is never saved, and nothing is left waiting', before6 != null && (await heroSets()) === before6 && (await ev(`JSON.parse(localStorage.getItem('fitplan_watch_sets') || '[]').length`)) === 0, { before6, now: await heroSets() })
 await shoot('watch-sets-undone')
 
+console.log('\n  5f. AN ANSWER THAT ARRIVES BEFORE ITS LAST SET (the lead\'s M5, S1)')
+// Set 3 is off the list (undone above), so the question is not drawn: the answer waits, queued, never lost.
+await ev(`(() => { window.__watchInbox = ${JSON.stringify([
+  { id: 'fx6', type: 'lift-effort', date: sent?.date, exerciseId: target?.id, name: target?.name, effort: 'right', at: now + 40 },
+])}; window.__watchWake && window.__watchWake() })()`)
+await wait(2500)
+check('5f. with the lift\'s last set not saved, the question is not drawn and the answer waits in the queue (not dropped)',
+  (await ev(`!!document.querySelector('[data-exercise-name=${JSON.stringify(target?.name ?? '')}] [data-testid="lift-effort"]')`)) === false
+  && (await ev(`JSON.parse(localStorage.getItem('fitplan_watch_sets') || '[]').filter(x => x.effort === 'right').length`)) === 1)
+// Then the set comes, in the same batch as a second look: the answer is pressed only after it is saved (S1).
+await ev(`(() => { window.__watchInbox = ${JSON.stringify([
+  { id: 'w7', type: 'set', date: sent?.date, exerciseId: target?.id, name: target?.name, setNumber: 3, reps: 6, at: now + 41 },
+])}; window.__watchWake && window.__watchWake() })()`)
+const lateFeel = await until(() => ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.exercise_name === ${JSON.stringify(target?.name ?? '')} && !r.is_warmup && r.set_number === 3).map(r => r.rpe)[0] ?? null`), v => v === 8, 40)
+check('5g. ...and once the set is saved the answer lands on it ("About right", 8), pressed on the phone\'s own button, nothing left waiting',
+  lateFeel === 8 && (await until(() => ev(`JSON.parse(localStorage.getItem('fitplan_watch_sets') || '[]').length`), v => v === 0, 20)) === 0, lateFeel)
+
 
 console.log('\n  6. PLANNED CARDIO GOES TO THE WATCH (27 Nov 2026)')
 // The week the GENERATOR builds with two cardio days (?cardio-day); its sessions are read off the payload, never written here.
@@ -407,7 +424,9 @@ const t10 = Date.now()
 const stamp = (offsetMs = 0) => t10 + (Date.now() - t10) + offsetMs
 // A control names the timer it was tapped on (the lead's review W1), worked out from the note as the watch does.
 const aim = n => `${n?.kind}:${n?.running ? 'r' + n.startedAt : 'p' + (n?.elapsedMs ?? 0)}`
-const fromWatch = async evs => { await ev(`(() => { window.__watchInbox = ${JSON.stringify(evs)}; window.__watchWake && window.__watchWake() })()`) }
+// The phone's WatchInbox stamps each timer command with when it reached the phone (arrivedAt); this page has no native
+// inbox, so a command not given one is stamped as it is handed over.
+const fromWatch = async evsIn => { const evs = evsIn.map(e => e.type === 'timer-cmd' && e.arrivedAt == null ? { ...e, arrivedAt: stamp() } : e); await ev(`(() => { window.__watchInbox = ${JSON.stringify(evs)}; window.__watchWake && window.__watchWake() })()`) }
 await fromWatch([{ id: 'tc1', type: 'timer-cmd', cmd: 'start', kind: 'round', key: 'tabata', at: stamp() }])
 const w1 = await until(lastTimer, v => v?.kind === 'round' && v.running === true, 30)
 const wr1 = await phoneRecord()
@@ -419,7 +438,7 @@ const w2 = await until(lastTimer, v => v?.kind === 'round' && v.running === fals
 check('10j. Pause from the watch holds the phone\'s round where it stopped', w2?.running === false && (await phoneRecord())?.accumulatedMs > 0, w2)
 await fromWatch([{ id: 'tc3', type: 'timer-cmd', cmd: 'reset', target: aim(w2), at: stamp() }])
 check('10k. Reset from the watch takes it off both', (await until(lastTimer, v => v?.kind === 'off', 30))?.kind === 'off')
-await fromWatch([{ id: 'tc4', type: 'timer-cmd', cmd: 'start', kind: 'countdown', seconds: 300, at: stamp(-(5 * 60_000))}])
+await fromWatch([{ id: 'tc4', type: 'timer-cmd', cmd: 'start', kind: 'countdown', seconds: 300, at: stamp(-(5 * 60_000)), arrivedAt: stamp(-(5 * 60_000)) }])
 await wait(2500)
 check('10l. a Start queued on the watch five minutes ago (phone out of reach) starts nothing', (await lastTimer())?.kind === 'off', await lastTimer())
 await fromWatch([{ id: 'tc5', type: 'timer-cmd', cmd: 'start', kind: 'countdown', seconds: 300, at: stamp() }])
@@ -452,7 +471,7 @@ check('10o. the timer note names the account it was sent for (N5)', typeof (awai
 console.log('\n  10p. THE LEAD\'S REVIEW OF THE WATCH\'S CONTROLS (W1-W4, N5)')
 const notes = () => ev(`(window.__watchTimers || []).length`)
 // W2: a Start that reached the phone 15 s late (its app was closed) starts nothing, and the watch is TOLD.
-await fromWatch([{ id: 'p1', type: 'timer-cmd', cmd: 'start', kind: 'countdown', seconds: 120, at: stamp(-(15_000))}])
+await fromWatch([{ id: 'p1', type: 'timer-cmd', cmd: 'start', kind: 'countdown', seconds: 120, at: stamp(-(15_000)), arrivedAt: stamp(-(15_000)) }])
 const late = await until(lastTimer, v => !!v?.said, 30)
 check('10p. W2: a start 15 s late starts nothing, and the watch is told so (said, once, on the note)', late?.kind === 'off' && /too late/.test(late?.said?.text ?? '') && (await phoneRecord())?.running !== true, late)
 // S3: a start whose tap time is 2 minutes off the phone's clock but which reached the phone just now RUNS; one that

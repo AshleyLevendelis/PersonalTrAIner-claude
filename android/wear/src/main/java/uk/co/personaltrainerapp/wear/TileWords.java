@@ -23,4 +23,16 @@ final class TileWords {
         String line = PhoneTimer.line(s, v);
         return new String[] { PhoneTimer.kicker(s, v), s.name == null || s.name.isEmpty() ? "Phone timer" : s.name, line.isEmpty() ? "Tap to open" : line };
     }
+
+    /**
+     * HOW LONG TODAY'S TILE STAYS TRUE (the lead's review M4): to the next local midnight (and a second), so yesterday's
+     * session is never shown as today's; it asks again then, and reads "Open the app on your phone" until a new one comes.
+     */
+    static long msToMidnight(long now, java.util.TimeZone zone) {
+        java.util.Calendar c = java.util.Calendar.getInstance(zone);
+        c.setTimeInMillis(now);
+        c.add(java.util.Calendar.DAY_OF_YEAR, 1);
+        c.set(java.util.Calendar.HOUR_OF_DAY, 0); c.set(java.util.Calendar.MINUTE, 0); c.set(java.util.Calendar.SECOND, 0); c.set(java.util.Calendar.MILLISECOND, 0);
+        return Math.max(1_000, c.getTimeInMillis() - now + 1_000);
+    }
 }

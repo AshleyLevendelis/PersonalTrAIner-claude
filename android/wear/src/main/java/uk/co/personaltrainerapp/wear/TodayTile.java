@@ -12,4 +12,7 @@ public class TodayTile extends PtTile {
     }
 
     @Override String opens() { return "home"; }
+
+    /** Asked again at local midnight, so yesterday's session never stands as today's (M4). */
+    @Override long freshnessMs() { return TileWords.msToMidnight(System.currentTimeMillis(), java.util.TimeZone.getDefault()); }
 }

@@ -21,6 +21,8 @@ public class TodayListenerService extends WearableListenerService {
                     // JUST STARTED ON THE PHONE, the watch app closed (W-C 5): bring it up on the timer.
                     PhoneTimer.State t = TodayStore.readTimer(this);
                     if (!WorkoutService.appVisible && PhoneTimer.wake(t, System.currentTimeMillis(), TodayStore.timerSeen(this))) TimerService.wake(this, t);
+                    // The face and the buzzes follow the note with the app closed: rescheduled, or stopped (M2).
+                    TimerService.resync();
                 }
                 continue;
             }
@@ -34,6 +36,7 @@ public class TodayListenerService extends WearableListenerService {
                 boolean nobody = PhoneLink.onAccountNote(this, json);
                 if (nobody && WorkoutService.LIVE.running) WorkoutService.end(this);
                 TodayStore.clearAll(this);
+                TimerService.resync(); // signed out: the old account's timer leaves the face (M2)
                 continue;
             }
             if (!today) {

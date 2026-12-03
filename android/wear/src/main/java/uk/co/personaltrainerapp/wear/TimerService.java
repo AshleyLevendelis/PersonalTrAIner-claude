@@ -41,16 +41,43 @@ public class TimerService extends Service {
     private PowerManager.WakeLock lock;
     private String key = "";
 
-    /** Starts the service while the phone's timer runs, and stops it otherwise. Called from the app. */
-    static void sync(Context c) {
+    /** The running service, so a note that arrives with the app closed can bring it up to date (M2). */
+    private static java.lang.ref.WeakReference<TimerService> live = new java.lang.ref.WeakReference<>(null);
+
+    /**
+     * Starts the service while the phone's timer runs, and stops it otherwise. Called from the app. Returns whether it
+     * worked, so a start Android refused (its background limits) is tried again on the next resume (the lead's M3).
+     */
+    static boolean sync(Context c) {
         PhoneTimer.State t = TodayStore.readTimer(c);
         Intent i = new Intent(c, TimerService.class);
         try {
             if (running(t, System.currentTimeMillis())) ContextCompat.startForegroundService(c, i);
             else c.stopService(i);
+            return true;
         } catch (Exception e) {
             Log.w(TAG, "timer service", e); // the screen still shows it; only the face and the buzzes with the app closed are lost
+            return false;
         }
+    }
+
+    /**
+     * A NEW TIMER NOTE, OR A SIGN-OUT, WITH THE APP CLOSED (the lead's review M2): the running service re-reads the
+     * timer, reschedules for a changed one, and stops for one paused, reset, finished or gone. Nothing is started from
+     * here (the background may not start a foreground service); the app does that when it opens.
+     */
+    static void resync() {
+        TimerService s = live.get();
+        if (s != null) s.h.post(s::onTimerChanged);
+    }
+
+    private void onTimerChanged() {
+        PhoneTimer.State t = TodayStore.readTimer(this);
+        long now = System.currentTimeMillis();
+        if (!running(t, now)) { finish(); return; }
+        getSystemService(NotificationManager.class).notify(NOTIFICATION_ID, notification(t, now));
+        String k = PhoneTimer.key(t);
+        if (!k.equals(key)) { key = k; schedule(t, now); }
     }
 
     /** Whether there is a running phase to show and buzz. */
@@ -92,13 +119,16 @@ public class TimerService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        live = new java.lang.ref.WeakReference<>(this);
         PhoneTimer.State t = TodayStore.readTimer(this);
         long now = System.currentTimeMillis();
-        if (!running(t, now)) { finish(); return START_NOT_STICKY; }
         NotificationManager nm = getSystemService(NotificationManager.class);
         if (nm.getNotificationChannel(CHANNEL) == null) nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Timer", NotificationManager.IMPORTANCE_LOW));
         int type = Build.VERSION.SDK_INT >= 34 ? ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE : 0;
+        // FOREGROUND FIRST, ALWAYS (the lead's S6): a service started with startForegroundService must call it before
+        // it stops, even when the timer ended in between.
         ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(t, now), type);
+        if (!running(t, now)) { finish(); return START_NOT_STICKY; }
         String k = PhoneTimer.key(t);
         if (!k.equals(key)) { key = k; schedule(t, now); }
         return START_NOT_STICKY;
@@ -114,7 +144,9 @@ public class TimerService extends Service {
             if (in < 0) continue;
             last = Math.max(last, in);
             long[] pattern = IntervalFlow.pattern(b.kind);
-            h.postDelayed(() -> { vibrate(pattern); refresh(); }, in);
+            String forKey = PhoneTimer.key(t);
+            // ONLY FOR THE TIMER IT WAS SET FOR (M2): reset, paused or changed since, no buzz.
+            h.postDelayed(() -> { if (forKey.equals(PhoneTimer.key(TodayStore.readTimer(this)))) vibrate(pattern); refresh(); }, in);
         }
         if (last > 0) {
             if (lock == null) {
@@ -137,7 +169,8 @@ public class TimerService extends Service {
     private Notification notification(PhoneTimer.State t, long now) {
         PhoneTimer.View v = PhoneTimer.at(t, now);
         String what = PhoneTimer.kicker(t, v) + " · " + PhoneTimer.line(t, v);
-        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+        // A tap opens the timer itself (the lead's S4).
+        PendingIntent open = PendingIntent.getActivity(this, 2, new Intent(this, MainActivity.class).putExtra("open", "timers"), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         NotificationCompat.Builder b = new NotificationCompat.Builder(this, CHANNEL)
                 .setSmallIcon(R.mipmap.ic_launcher)
                 .setContentTitle(t.name == null || t.name.isEmpty() ? "Timer" : t.name)
@@ -178,7 +211,12 @@ public class TimerService extends Service {
         stopSelf();
     }
 
-    @Override public void onDestroy() { h.removeCallbacksAndMessages(null); if (lock != null && lock.isHeld()) lock.release(); super.onDestroy(); }
+    @Override public void onDestroy() {
+        h.removeCallbacksAndMessages(null);
+        if (lock != null && lock.isHeld()) lock.release();
+        if (live.get() == this) live = new java.lang.ref.WeakReference<>(null);
+        super.onDestroy();
+    }
 
     @Override public IBinder onBind(Intent intent) { return null; }
 }

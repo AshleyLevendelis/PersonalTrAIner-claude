@@ -56,6 +56,15 @@ Table editor, `coach_reply_reports`.
   native push notifications would help more (a later job).
 - Apple requires accounts to be deletable inside the app: Profile, Your data, Delete all, already exists.
 
+## Play policy risks on the watch app (added 3 Dec 2026, Builder W4)
+
+- **USE_FULL_SCREEN_INTENT** (the watch app comes up when the phone starts a timer, W-C 5): Google Play limits this
+  permission to alarm and calling apps and asks for a declaration; a timer started on another device may not qualify.
+  If Play refuses it, take the permission out: the notification stays and a tap still opens the timer.
+- **FOREGROUND_SERVICE_SPECIAL_USE** (the phone's timer on the watch face, W-C 3): needs the special-use declaration in
+  the Play Console, with the subtype written in the manifest ("Shows and buzzes the interval timer running on the
+  paired phone").
+
 ## Prompt 1: Android on his phone (paste into Claude Code on the Windows laptop)
 
 ```
