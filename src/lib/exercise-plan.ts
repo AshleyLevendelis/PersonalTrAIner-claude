@@ -13,7 +13,7 @@ import {
 import { PREGNANCY_LATE_EXCLUDED, PREGNANCY_LATE_REPLACEMENTS, lateReplacementKind, PELVIC_FLOOR_WARMUP_ITEM, pregnancyExclusion as pregnancyExclusionLate } from './pregnancy-rules'
 import { isOlderBeginner, needsBeginnerSafeguards, beginnerSafeguardExclusion, olderAdultExclusion, OLDER_BEGINNER_REASON_TEXT, OLDER_BEGINNER_FOUNDATIONS } from './older-beginner'
 import { buildWarmup, getWarmupReserveSeconds, rebuildWarmup, resolveLoadFields, shortenRampsToFit, withBalanceWork, PRIMER_INTENSITY } from './warmup'
-import { prescribeLoad, prescribeAddedLoad, categorize, getLoadIncrementKg, statedCeilingKg, isExternallyLoaded, getEquipmentFloorKg, loadingMode, roundToPlate, formatLoad, labelModeForEntry, isPerSideLoad, hasKnownWorkingWeight, unverifiedRampStepKg, isolationTargetBelowFloor, resizePerSetLoads, resolveBodyBasis, prescribeAssistance, assistanceGuidance, isImprovisedLoadImplement, IMPROVISED_IMPLEMENT_CEILING_KG, type KnownWorkingWeights, DELOAD_LOAD_FRACTION } from './load-prescription'
+import { ESTIMATE_CEILING_BASIS, prescribeLoad, prescribeAddedLoad, categorize, getLoadIncrementKg, isExternallyLoaded, getEquipmentFloorKg, loadingMode, roundToPlate, formatLoad, labelModeForEntry, isPerSideLoad, hasKnownWorkingWeight, unverifiedRampStepKg, isolationTargetBelowFloor, resizePerSetLoads, resolveBodyBasis, prescribeAssistance, assistanceGuidance, isImprovisedLoadImplement, IMPROVISED_IMPLEMENT_CEILING_KG, type KnownWorkingWeights, DELOAD_LOAD_FRACTION } from './load-prescription'
 import {
   getPhaseSequence, getPhaseConfig, rotateVariation, resolveTargetRpe,
   shiftReps, repFloorFor, adjustRest, dedupeAdjacentPhases, isRegressionFor, stepIntervalSeconds, stepHoldSeconds, getPhaseTempo, formatTempo, PHASE_CONFIGS, type PhaseConfig, type TrainingPhase,
@@ -8804,21 +8804,6 @@ export function generateMesocycle(
    * floor would pin the next block to a recovery weight.
    */
   const lastWeekDisplayedKgByLift = new Map<string, { kg: number; repLow: number | null }>()
-  /**
-   * DOUBLE PROGRESSION IN PRINT (3 Dec 2026, the lead's CSCS call; mine to finalise). A never-logged lift whose weight
-   * sits at the unverified ramp's ceiling buys a rep a week (the frozen-load bump below); once it has bought all
-   * MAX_FROZEN_LOAD_REP_BUMP, it used to repeat the same weight and reps for weeks while only the RPE label climbed
-   * (frozen_week 3,170 -> 4,568 plans once the testing week started at 0.85 of the estimate). Now the weight steps up
-   * one real increment and the reps go back to the week's own range: the classic double progression, his 10 Nov
-   * "or the weight held while the reps climb". Basis: three extra reps at a weight are worth about 10% in estimated
-   * strength (Epley, 1 + r/30), so a step of 10% or less at the base range asks no more than the set already printed.
-   * The step is refused when it is over 10% of the weight, past a stated kit limit, or more than 25% over a fresh
-   * estimate for the week (the same backstop the bump uses). This holds the weight the freeze path PRINTS for each lift;
-   * the natural probe it is compared against is unchanged, so a freeze is still detected the same way.
-   */
-  const frozenPrintedKgByLift = new Map<string, number>()
-  /** Every lift's weight as shown in the last LOADING week, after every pass: what a step has to beat. */
-  const lastLoadingWeekShownKgByLift = new Map<string, number>()
   /** Each lift's last loading-week weight before 28 weeks pregnant: the number it holds at from then on. */
   const pregnancyHoldKgByLift = new Map<string, number>()
 
@@ -9112,8 +9097,6 @@ export function generateMesocycle(
       // costs one legitimate case and catches everything else.
       const weightDecidedThisWeek = new Map<string, number>()
       const frozenBumpDecidedThisWeek = new Map<string, number>()
-      /** A lift whose weight stepped this week (double progression in print): every slot holding it takes the same number. */
-      const frozenSteppedThisWeek = new Map<string, number>()
       // ...and what that decision WAS, so a second slot of the same lift
       // reports the same outcome rather than 'bought' for a bump it copied.
       const frozenBumpOutcomeThisWeek = new Map<string, NonNullable<Exercise['rep_bump']>>()
@@ -9728,46 +9711,11 @@ export function generateMesocycle(
               && dbEntry.prescription_type !== 'steady_state'
 
             const previousNaturalKg = previousWeekPreCoherenceKgByLift.get(dbEntry.name)
-            // STILL HELD after a step: the natural figure can rise up to the stepped weight without the printed weight
-            // moving (a harder RPE week), and that is the same freeze, not a move (frozenPrintedKgByLift).
-            const heldUnderStep = naturalKg != null && (frozenPrintedKgByLift.get(dbEntry.name) ?? 0) >= naturalKg
-            if (canBuyReps && naturalKg != null && previousNaturalKg != null && (naturalKg === previousNaturalKg || heldUnderStep)) {
+            if (canBuyReps && naturalKg != null && previousNaturalKg != null && naturalKg === previousNaturalKg) {
               // Decided once per lift per week, then reused by any other slot
               // holding the same lift, so both slots show the same target.
               const alreadyDecided = frozenBumpDecidedThisWeek.get(dbEntry.name)
               const streak = frozenLoadStreakByLift.get(dbEntry.name) ?? 0
-              // THE WEIGHT THIS FREEZE PRINTS: the natural figure, or higher once a step was taken (frozenPrintedKgByLift).
-              const printedKg = Math.max(previousNaturalKg, naturalKg, frozenPrintedKgByLift.get(dbEntry.name) ?? 0)
-              // AT THE CAP, STEP THE WEIGHT AND RESET THE REPS (double progression; see frozenPrintedKgByLift).
-              const steppedDecided = frozenSteppedThisWeek.get(dbEntry.name)
-              if (steppedDecided != null || (alreadyDecided == null && streak >= MAX_FROZEN_LOAD_REP_BUMP)) {
-                const stepKg = getLoadIncrementKg(dbEntry, category, printedKg)
-                const nextKg = steppedDecided ?? roundToPlate(printedKg + stepKg, loadingMode(dbEntry))
-                const stated = statedCeilingKg(dbEntry, profile)
-                const fresh = steppedDecided != null ? null : prescribeLoad(dbEntry, profile, {
-                  targetRpeLabel: intensity, isFirstBlock: blockIndex === 0, sets, phase,
-                  isCalibrationWeek, knownWorkingWeights, repRangeLabel: reps, loadIsProgressing: rampLoad,
-                }).starting_weight_kg
-                const canStep = steppedDecided != null || (nextKg > printedKg && (nextKg - printedKg) <= printedKg * 0.10 + 1e-9
-                  && (stated == null || nextKg <= stated) && (fresh == null || nextKg <= fresh * 1.25))
-                // Priced first and kept only if the weight on the page really moves: an implement's ceiling can hold it,
-                // and a step that does not move the weight must not take the reps away.
-                const stepped = canStep ? prescribeLoad(dbEntry, profile, {
-                  targetRpeLabel: intensity, isFirstBlock: blockIndex === 0, sets, phase, isCalibrationWeek,
-                  knownWorkingWeights, forceStartingWeightKg: nextKg, repRangeLabel: reps, loadIsProgressing: rampLoad,
-                }) : null
-                if (stepped && (stepped.starting_weight_kg ?? 0) > printedKg) {
-                  const shownKg = stepped.starting_weight_kg!
-                  frozenSteppedThisWeek.set(dbEntry.name, shownKg)
-                  frozenPrintedKgByLift.set(dbEntry.name, shownKg)
-                  frozenLoadStreakByLift.set(dbEntry.name, 0)
-                  frozenBumpDecidedThisWeek.set(dbEntry.name, 0)
-                  frozenBumpOutcomeThisWeek.set(dbEntry.name, 'stepped')
-                  repBump = 'stepped'
-                  load = stepped
-                }
-              }
-              if (repBump !== 'stepped') {
               let bump = alreadyDecided ?? Math.min(streak + 1, MAX_FROZEN_LOAD_REP_BUMP)
               let bumpedReps = shiftReps(reps, bump, repFloor)
 
@@ -9828,7 +9776,7 @@ export function generateMesocycle(
               })
               const pinWithinBand = alreadyBought || (pinnedReference != null
                 && (pinnedReference.starting_weight_kg == null
-                  || printedKg <= pinnedReference.starting_weight_kg * 1.25))
+                  || previousNaturalKg <= pinnedReference.starting_weight_kg * 1.25))
               // Three ways to leave this block without a new rep, and they are
               // not the same thing: the range could not move (no permitted
               // size changes it — a floor question, Ashley's), the bump is at
@@ -9860,14 +9808,12 @@ export function generateMesocycle(
                   phase,
                   isCalibrationWeek,
                   knownWorkingWeights,
-                  forceStartingWeightKg: printedKg,
+                  forceStartingWeightKg: previousNaturalKg,
                   repRangeLabel: reps,
                   loadIsProgressing: rampLoad,
                 })
               }
-              }
             } else if (canBuyReps && naturalKg != null && previousNaturalKg != null) {
-              frozenPrintedKgByLift.delete(dbEntry.name)
               // It moved. Drop the accumulated reps with it — a weight
               // increase is exactly when double progression resets the range,
               // and carrying the bump forward would tax a lift for having once
@@ -9888,31 +9834,7 @@ export function generateMesocycle(
             // hazard the rep version had to engineer around.
             const canBuyDistance = isCarry && !isDeload && !isCalibrationWeek
               && /^\d+\s*m$/.test(String(reps))
-            const carryHeld = canBuyDistance && naturalKg != null && previousNaturalKg != null
-              && (naturalKg === previousNaturalKg || (frozenPrintedKgByLift.get(dbEntry.name) ?? 0) >= naturalKg)
-            // A CARRY THAT HAS WALKED ITS EXTRA METRES STEPS ITS WEIGHT (double progression in print, 3 Dec 2026, as the
-            // rep bump above): one increment of 10% or less, under a stated limit and the 1.25x backstop, and the distance
-            // goes back to the week's own.
-            const carryPrinted = carryHeld ? Math.max(previousNaturalKg!, naturalKg!, frozenPrintedKgByLift.get(dbEntry.name) ?? 0) : 0
-            const carryStepKg = carryHeld && carryStepDecidedThisWeek.get(dbEntry.name) == null && (frozenCarryStepsByLift.get(dbEntry.name) ?? 0) >= MAX_FROZEN_CARRY_DISTANCE_STEPS
-              ? roundToPlate(carryPrinted + getLoadIncrementKg(dbEntry, category, carryPrinted), loadingMode(dbEntry)) : null
-            const carryStated = carryStepKg != null ? statedCeilingKg(dbEntry, profile) : null
-            if (carryStepKg != null && carryStepKg > carryPrinted && carryStepKg - carryPrinted <= carryPrinted * 0.10 + 1e-9
-              && (carryStated == null || carryStepKg <= carryStated) && (naturalKg == null || carryStepKg <= naturalKg * 1.25)) {
-              carryStepDecidedThisWeek.set(dbEntry.name, 0)
-              frozenCarryStepsByLift.set(dbEntry.name, 0)
-              frozenPrintedKgByLift.set(dbEntry.name, carryStepKg)
-              load = prescribeLoad(dbEntry, profile, {
-                targetRpeLabel: intensity, isFirstBlock: blockIndex === 0, sets, phase, isCalibrationWeek,
-                knownWorkingWeights, forceStartingWeightKg: carryStepKg, repRangeLabel: reps, loadIsProgressing: rampLoad,
-              })
-            } else if (carryHeld) {
-              if (carryPrinted > (naturalKg ?? 0)) {
-                load = prescribeLoad(dbEntry, profile, {
-                  targetRpeLabel: intensity, isFirstBlock: blockIndex === 0, sets, phase, isCalibrationWeek,
-                  knownWorkingWeights, forceStartingWeightKg: carryPrinted, repRangeLabel: reps, loadIsProgressing: rampLoad,
-                })
-              }
+            if (canBuyDistance && naturalKg != null && previousNaturalKg != null && naturalKg === previousNaturalKg) {
               const alreadyStepped = carryStepDecidedThisWeek.get(dbEntry.name)
               const steps = alreadyStepped
                 ?? Math.min((frozenCarryStepsByLift.get(dbEntry.name) ?? 0) + 1, MAX_FROZEN_CARRY_DISTANCE_STEPS)
@@ -9926,7 +9848,6 @@ export function generateMesocycle(
               // identical week as progress.
               distanceBump = steps >= MAX_FROZEN_CARRY_DISTANCE_STEPS ? 'capped' : 'walked'
             } else if (canBuyDistance && naturalKg != null && previousNaturalKg != null) {
-              frozenPrintedKgByLift.delete(dbEntry.name)
               // The weight moved, so the distance resets — same reasoning as
               // the rep reset above. A carry that earned a heavier load should
               // not also still be walking the accumulated extra.
@@ -10036,14 +9957,16 @@ export function generateMesocycle(
                     // tempo before adding load", which is the opposite of
                     // what this week is asking for.
                     ? addedLoad.basis
-                    : (load ? `${expConfig.load_guidance} ${load.basis}` : ex.load_guidance)),
+                    // HELD AT THE ESTIMATE, SAID SO (his 3 Dec 2026 "Never past it, ask for a set"): a week whose reps were
+                    // bought at the held weight is priced through the pin, whose own basis says nothing of the hold.
+                    : (load ? `${expConfig.load_guidance} ${naturalHold === 'ceiling' && !isDeload ? ESTIMATE_CEILING_BASIS : load.basis}` : ex.load_guidance)),
             suggested_load: load ? load.display : ex.suggested_load,
             suggested_load_kg: load ? load.starting_weight_kg : ex.suggested_load_kg,
             load_source: load ? load.load_source : ex.load_source,
             per_set_load: load ? load.per_set : (ex.per_set_load ?? null),
             // Diagnostics for the frozen-week measurement — set fresh every
             // week (never carried through the ...ex spread from last week).
-            load_hold: load ? (repBump === 'stepped' ? undefined : naturalHold) : ex.load_hold,
+            load_hold: load ? naturalHold : ex.load_hold,
             rep_bump: repBump,
             distance_bump: distanceBump,
             // THE FALLBACK USED TO BE A BARE `ex.suggested_assistance_kg`, and
@@ -10231,27 +10154,7 @@ export function generateMesocycle(
       // erase the floor — not as a guard the gate can prove. I first wrote
       // "measured: removing it reintroduces the offenders" here; the mutation
       // left the gate green, and the claim was mine, not the measurement's.
-      // A STEP THE LATER PASSES TOOK BACK IS NOT A STEP (3 Dec 2026, double progression in print): load coherence or a
-      // ceiling can hold the stepped weight at last week's, and then resetting the reps would be the same weight for
-      // fewer reps. Put the bought reps back and leave the lift held, as it was before the step.
-      for (const day of days) {
-        for (const ex of day.exercises) {
-          if (ex.rep_bump !== 'stepped' || ex.suggested_load_kg == null) continue
-          const lastKg = lastLoadingWeekShownKgByLift.get(ex.name)
-          if (lastKg == null || ex.suggested_load_kg > lastKg) continue
-          ex.reps = shiftReps(ex.reps, MAX_FROZEN_LOAD_REP_BUMP, 1)
-          ex.rep_bump = 'capped'
-          frozenPrintedKgByLift.set(ex.name, lastKg)
-          frozenLoadStreakByLift.set(ex.name, MAX_FROZEN_LOAD_REP_BUMP)
-        }
-      }
       if (!isDeload) {
-        lastLoadingWeekShownKgByLift.clear()
-        for (const day of days) for (const ex of day.exercises) {
-          if (ex.suggested_load_kg == null) continue
-          const had = lastLoadingWeekShownKgByLift.get(ex.name)
-          lastLoadingWeekShownKgByLift.set(ex.name, had == null ? ex.suggested_load_kg : Math.min(had, ex.suggested_load_kg))
-        }
         lastWeekDisplayedKgByLift.clear()
         // The DISPLAYED number, floor included — this is the one the next
         // week must not go below, and thisWeekByLift above is deliberately

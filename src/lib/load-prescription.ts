@@ -2073,6 +2073,9 @@ export function trunkStartKg(entry: ExerciseEntry, profile: UserProfile): number
   return Number(kg.toFixed(2))
 }
 
+/** His 30 Aug 2026 ruling's sentence, said wherever a never-logged lift is held at its estimate (and his 3 Dec "Never past it, ask for a set"). */
+export const ESTIMATE_CEILING_BASIS = 'This is as far as the estimate goes — it has caught up with what the standards predict for you, so it holds here until there is something real to work from. Log a set and the number can start moving again.'
+
 export function prescribeLoad(
   entry: ExerciseEntry,
   profile: UserProfile,
@@ -2359,7 +2362,7 @@ export function prescribeLoad(
               // reps instead and over saying nothing: ASK FOR ONE REAL SET.
               // So this says what is happening, why, and the one thing that
               // changes it.
-              ? 'This is as far as the estimate goes — it has caught up with what the standards predict for you, so it holds here until there is something real to work from. Log a set and the number can start moving again.'
+              ? ESTIMATE_CEILING_BASIS
               : 'Still no logged number for this lift, so this week goes up by one small step from last time, capped by the standards estimate. Log it and let the effort target correct it.')
           : fromKnownWeight
             ? 'Seeded from the working weight you reported for this lift. Let the effort target correct it if it has changed.'
