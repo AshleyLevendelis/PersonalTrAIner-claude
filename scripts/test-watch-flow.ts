@@ -475,6 +475,14 @@ public final class FlowCheck {
                 + "," + Protocol.staleTimerCmd(q("{'type':'set','at':" + (F - 3_600_000) + "}"), F)
                 + "," + Protocol.staleTimerCmd(q("{'type':'timer-ask','at':" + (F - 3_600_000) + "}"), F)
                 + "," + Protocol.staleTimerCmd(q("{'type':'timer-cmd','cmd':'start'}"), F));
+            // FOLLOW-UPS a-c: the watch's answer not yet the phone's; a dropped Start or control in its own words; an early "done".
+            PhoneTimer.State doneNow = pt("countdown", false, 0, 300_000, 0, 0, 0, 0, 0, false); doneNow.countdownMs = 300_000; doneNow.done = true;
+            PhoneTimer.State resetNow = new PhoneTimer.State();
+            PhoneTimer.State pausedMid = pt("countdown", false, 0, 120_000, 0, 0, 0, 0, 0, false); pausedMid.countdownMs = 300_000;
+            out("fu.abc", LiftFlow.effortStatus("easy", "") + "|" + LiftFlow.effortStatus("easy", "easy") + "|" + LiftFlow.effortStatus("", "right")
+                + "|" + Protocol.isTimerStart(q("{'type':'timer-cmd','cmd':'start'}")) + "," + Protocol.isTimerStart(q("{'type':'timer-cmd','cmd':'pause'}"))
+                + "|" + PhoneTimer.endBuzzStillDue(doneNow, F + 2_000, F) + "," + PhoneTimer.endBuzzStillDue(doneNow, F + 5_000, F) + "," + PhoneTimer.endBuzzStillDue(resetNow, F + 1_000, F)
+                + "," + PhoneTimer.endBuzzStillDue(pausedMid, F + 1_000, F) + "," + PhoneTimer.endBuzzStillDue(doneNow, F - 500, F));
             // M4: today's tile is asked again at local midnight (23:00 UTC: an hour and a second).
             out("m4.midnight", TileWords.msToMidnight(1_764_806_400_000L - 3_600_000L, java.util.TimeZone.getTimeZone("UTC")) + "," + TileWords.msToMidnight(1_764_806_400_000L, java.util.TimeZone.getTimeZone("UTC")));
             // S2: the app comes up for a START only, never a resume.
@@ -754,6 +762,8 @@ check('the buzzes: 3-2-1 and work as the get-ready ends, then the planned flow\'
   is('pt.buzz', '7c 8c 9c 10w 20t 30r 37c 38c 39c 40w 50t 60r 67c 68c 69c 70w 80t 90e'), got['pt.buzz'])
 check('M1, A LATE FLUSH: a timer command tapped over 10 s ago on the WATCH\'s clock is dropped before sending (one from 20 minutes ago never starts the phone\'s timer); under 10 s it goes; sets and the timer ask are never dropped; no tap time, dropped',
   is('m1.flush', 'true,false,true,false,false,true'), got['m1.flush'])
+check('FOLLOW-UPS: the watch says "Not saved on your phone yet" while its answer is not the phone\'s; a dropped Start is told apart from a control; an early "done" still lets the end buzz play within 3 s, never for a reset or a pause',
+  is('fu.abc', 'Not saved on your phone yet||' + '|true,false|2000,-1,-1,-1,-1'), got['fu.abc'])
 check('M4: today\'s tile is asked again at local midnight', is('m4.midnight', '3601000,86401000'), got['m4.midnight'])
 check('S2: the watch app comes up for a timer START only: never a resumed stopwatch or a resumed round; a round just started, yes', is('s2.wake', 'false,false,true'), got['s2.wake'])
 check('S5: a typed 47.3 steps to the nearest quarter in the direction asked (47.25 down, 47.5 up), never skipping past it', is('s5.offgrid', '47.25,47.5,47.25'), got['s5.offgrid'])

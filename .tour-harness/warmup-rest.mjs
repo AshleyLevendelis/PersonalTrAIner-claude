@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// A SHORT REST AFTER THE LAST WARM-UP, NONE BETWEEN THE OTHERS (24 Nov 2026, his "build it"; warmup-rest.ts).
+// A REST AFTER EVERY WARM-UP, GROWING WITH THE RAMP (3 Dec 2026; the last one as on 24 Nov, his "build it"; warmup-rest.ts).
 // The whole app (app-boot.html, ?session-day: today trains a squat with a ramp of three or more rows). The first
 // warm-up is ticked by hand: no rest. The rest are logged with one tap: a rest appears where the build-up folded,
 // right above Set 1, counting down to it, no longer than two minutes. Set 1 is ticked: that rest is replaced by the working rest,
@@ -35,9 +35,19 @@ await ev(`document.querySelector('[data-testid="inline-rest-skip"]')?.click()`);
 const N = await ev(`document.querySelectorAll('button[aria-label^="Save warm-up"]').length`)
 check('2. today\'s squat has three or more warm-up rows (the case binds)', N >= 3, N)
 
+// AND A SHORT REST AFTER EVERY WARM-UP (3 Dec 2026, his "warm up sets don't start a rest timer"; warmup-rest.ts):
+// growing with the ramp, labelled for the warm-up, under the row just ticked and leading into the next warm-up.
 await clickAt(`document.querySelector('button[aria-label^="Save warm-up 1"]')`); await wait(1000)
 const r1 = await restAt()
-check('3. ticking the FIRST warm-up starts no rest', r1 === null, r1)
+const kind1 = await ev(`document.querySelector('[data-testid="inline-rest"]')?.getAttribute('data-rest-kind') ?? null`)
+const label1 = await ev(`document.querySelector('[data-testid="inline-rest"]')?.innerText.replace(/\\s+/g, ' ').trim() ?? null`)
+await shoot('warmup-rest-after-first')
+check('3. ticking the FIRST warm-up starts a rest, under it and before warm-up 2', /warm-up 1/i.test(r1?.before ?? '') && /warm-up 2/i.test(r1?.after ?? ''), r1)
+check('3b. ...a light one: about 30 seconds (25-45)', (r1?.seconds ?? 0) >= 25 && (r1?.seconds ?? 999) <= 45, r1)
+check('3c. ...said as the warm-up\'s rest ("Warm-up rest", under the squat), never as a working set', kind1 === 'warmup' && /warm-up rest/i.test(label1 ?? ''), { kind1, label1 })
+await clickAt(`document.querySelector('button[aria-label^="Save warm-up 2"]')`); await wait(1000)
+const r1b = await restAt()
+check('3d. the next warm-up rests at least as long, and the rest moves under it', /warm-up 2/i.test(r1b?.before ?? '') && (r1b?.seconds ?? 0) >= (r1?.seconds ?? 999) - 2, { r1, r1b })
 
 await clickAt(`document.querySelector('[data-testid="log-all-warmups"]')`); await wait(1500)
 const r2 = await until(restAt, v => !!v, 15)

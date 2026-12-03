@@ -15,8 +15,8 @@ const STEAK_AS_TINS = 2
 const STEAK_G = 140
 /** A meal-deal tuna sandwich holds about half a tin. */
 const SANDWICH_AS_TINS = 0.5
-const OILY_FISH_PORTION_G = 140
-const OILY_FISH_PORTIONS_PER_WEEK = 2
+export const OILY_FISH_PORTION_G = 140
+export const OILY_FISH_PORTIONS_PER_WEEK = 2
 
 const OILY = /\b(salmon|mackerel|sardines?|trout|anchov(y|ies)|herring|kippers?|pilchards?)\b/
 
@@ -54,3 +54,14 @@ export function pregnancyFishLines(days: readonly DayMeals[]): string[] {
   }
   return out
 }
+
+/** Grams of oily fish in one meal, by the counter Nutrition uses. */
+export function oilyFishGrams(meal: { ingredients: readonly Line[] } | null | undefined): number {
+  let g = 0
+  for (const line of meal?.ingredients ?? []) {
+    const entry = lookupIngredient(line.name)
+    if (entry && OILY.test(entry.name)) g += unitToGrams(entry, line.unit, line.quantity, line.name) ?? 0
+  }
+  return g
+}
+

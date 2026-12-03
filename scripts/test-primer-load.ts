@@ -256,8 +256,10 @@ console.log('\n[8] "Kept light" is half the working weight, and the app already 
     { got: prepLoadKg(drill, 40), working: 40 })
   check('8d. ...and it is genuinely lighter than the working weight it came from',
     (prepLoadKg(drill, 40) ?? Infinity) < 40, { got: prepLoadKg(drill, 40) })
-  check('8c2. the swing is the exception: its prep weight is its own easy estimate, not half',
-    prepLoadKg(bell, 24) === roundToPlate(24, loadingMode(bell)), { got: prepLoadKg(bell, 24) })
+  // REVISED 1 Dec 2026 (beta prep #1): the swing's prep is about two thirds of its easy estimate, rounded DOWN to a real
+  // bell (warmup.ts ballisticPrimerKg), never the half and never the whole estimate. 24 -> 14.
+  check('8c2. the swing is the exception: two thirds of its easy estimate, rounded down to a bell, not half',
+    prepLoadKg(bell, 24) === 14, { got: prepLoadKg(bell, 24) })
   // Held one layer down, on roundToPlate, because that is where the floor
   // actually is — prepLoadKg applies none of its own, and the second Math.max
   // it was written with was removed for being unkillable by mutation.

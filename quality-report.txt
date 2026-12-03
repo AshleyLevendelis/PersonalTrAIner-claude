@@ -3,13 +3,13 @@ PLAN QUALITY SCORE REPORT
 ================================================================================
 
 Combinations scored: 9216
-Runtime: 1600.7s
-Overall average: 11.79 / 12
+Runtime: 2894.8s
+Overall average: 11.73 / 12
 
 Per-dimension averages (max 2.0 each):
   Time fit         1.99
   Structure        2.00
-  Progression      1.86
+  Progression      1.80
   Selection        2.00
   Goal alignment   1.94
   Primer fit       2.00
@@ -25,34 +25,27 @@ Score distribution (out of 12):
   [7-8)     0
   [8-9)     0
   [9-10)    0
-  [10-11)  # 138
-  [11-12]  ########################################################### 9078
+  [10-11)  # 166
+  [11-12]  ########################################################### 9050
 
 Plans below the 7.2 floor: 0 / 9216
 
 --------------------------------------------------------------------------------
 RULE FREQUENCY — combinations tripping each rule (of 9216)
 --------------------------------------------------------------------------------
-  progression/frozen_week                          3170  34.4%
-  goalAlignment/recovery_volume_not_reduced         754  8.2%
+  progression/frozen_week                          4568  49.6%
+  goalAlignment/recovery_volume_not_reduced         726  7.9%
   selection/push_pull_imbalance                      54  0.6%
   timeFit/conditioning_share_over_budget             51  0.6%
   goalAlignment/fat_loss_load_too_low                20  0.2%
-  selection/load_incoherent                          19  0.2%
   goalAlignment/fat_loss_structure_reduced           16  0.2%
   selection/worse_implement_than_available            5  0.1%
+  selection/load_incoherent                           4  0.0%
+  structure/day_label_mismatch                        1  0.0%
 
 --------------------------------------------------------------------------------
 10 WORST-SCORING PLANS
 --------------------------------------------------------------------------------
-
-Score 10.1/12 — full_gym / shoulders+wrists / 30-45 / hybrid / beginner / conditioning / recovery=low / cardio=avoid
-  Time fit (1.0/2):
-    [conditioning_share_over_budget] wk1 Friday: Worst day (week 1 Friday) has cardio-only work at 42% of the session budget — an oversized conditioning reservation, even though the day's own total may already be within budget (expected: <=10min cardio (28% target), actual: 16min cardio)
-  Progression (1.6/2):
-    [frozen_week] wk14 Thursday: Loaded Backpack Walk: load and reps both unchanged from week 14 to week 15 (55m @ 8) — only the RPE label differs
-  Goal alignment (1.5/2):
-    [recovery_volume_not_reduced] wk1: low recovery_capacity weekly sets (39) not >=23% below high (50)
 
 Score 10.2/12 — minimalist / lower_back / 90+ / combat / advanced / hypertrophy / recovery=low / cardio=avoid
   Progression (1.6/2):
@@ -60,11 +53,13 @@ Score 10.2/12 — minimalist / lower_back / 90+ / combat / advanced / hypertroph
     [frozen_week] wk5 Thursday: Backpack Row: load and reps both unchanged from week 5 to week 6 (9-11 @ 25) — only the RPE label differs
     [frozen_week] wk6 Monday: Backpack Row: load and reps both unchanged from week 6 to week 7 (9-11 @ 25) — only the RPE label differs
     [frozen_week] wk6 Thursday: Backpack Row: load and reps both unchanged from week 6 to week 7 (9-11 @ 25) — only the RPE label differs
+    [frozen_week] wk9 Monday: Dumbbell Front Squat: load and reps both unchanged from week 9 to week 10 (9-11 @ 24) — only the RPE label differs
     [frozen_week] wk9 Monday: Backpack Row: load and reps both unchanged from week 9 to week 10 (9-11 @ 25) — only the RPE label differs
     [frozen_week] wk10 Monday: Backpack Row: load and reps both unchanged from week 10 to week 11 (9-11 @ 25) — only the RPE label differs
     [frozen_week] wk13 Monday: Backpack Row: load and reps both unchanged from week 13 to week 14 (9-11 @ 25) — only the RPE label differs
     [frozen_week] wk13 Thursday: Backpack Row: load and reps both unchanged from week 13 to week 14 (9-11 @ 25) — only the RPE label differs
     [frozen_week] wk14 Monday: Backpack Row: load and reps both unchanged from week 14 to week 15 (9-11 @ 25) — only the RPE label differs
+    [frozen_week] wk14 Tuesday: Half-Kneeling Single-Arm Dumbbell Press: load and reps both unchanged from week 14 to week 15 (9-11 @ 28) — only the RPE label differs
     [frozen_week] wk14 Thursday: Backpack Row: load and reps both unchanged from week 14 to week 15 (9-11 @ 25) — only the RPE label differs
   Selection (1.6/2):
     [push_pull_imbalance] wk1: Weekly push:pull set ratio is 0.50 (push=6, pull=12) (expected: 0.6 - 1.6, actual: 0.50)
@@ -81,13 +76,13 @@ Score 10.5/12 — full_gym / lower_back / 30-45 / hybrid / beginner / conditioni
   Time fit (1.0/2):
     [conditioning_share_over_budget] wk1 Friday: Worst day (week 1 Friday) has cardio-only work at 42% of the session budget — an oversized conditioning reservation, even though the day's own total may already be within budget (expected: <=10min cardio (28% target), actual: 16min cardio)
   Goal alignment (1.5/2):
-    [recovery_volume_not_reduced] wk1: low recovery_capacity weekly sets (45) not >=23% below high (57)
+    [recovery_volume_not_reduced] wk1: low recovery_capacity weekly sets (45) not >=23% below high (58)
 
 Score 10.5/12 — full_gym / shoulders / 45-60 / hybrid / beginner / conditioning / recovery=low / cardio=love
   Time fit (1.0/2):
     [conditioning_share_over_budget] wk1 Friday: Worst day (week 1 Friday) has cardio-only work at 39% of the session budget — an oversized conditioning reservation, even though the day's own total may already be within budget (expected: <=15min cardio (28% target), actual: 21min cardio)
   Goal alignment (1.5/2):
-    [recovery_volume_not_reduced] wk1: low recovery_capacity weekly sets (44) not >=23% below high (56)
+    [recovery_volume_not_reduced] wk1: low recovery_capacity weekly sets (44) not >=23% below high (57)
 
 Score 10.5/12 — full_gym / shoulders+wrists / 30-45 / hybrid / advanced / conditioning / recovery=low / cardio=love
   Time fit (1.0/2):
@@ -153,5 +148,12 @@ Score 10.6/12 — full_gym / none / 30-45 / hybrid / beginner / functional / rec
     [frozen_week] wk14 Thursday: Barbell Squats: load and reps both unchanged from week 14 to week 15 (11-13 @ 42.5) — only the RPE label differs
   Goal alignment (1.0/2):
     [recovery_volume_not_reduced] wk1: low recovery_capacity weekly sets (48) not >=23% below high (57)
+
+Score 10.6/12 — full_gym / none / 30-45 / hybrid / advanced / hypertrophy / recovery=low / cardio=avoid
+  Progression (1.6/2):
+    [frozen_week] wk14 Tuesday: Dumbbell Leg Curl: load and reps both unchanged from week 14 to week 15 (13-18 @ 18) — only the RPE label differs
+    [frozen_week] wk14 Thursday: Single-Leg Leg Extension: load and reps both unchanged from week 14 to week 15 (13-18 @ 30) — only the RPE label differs
+  Goal alignment (1.0/2):
+    [recovery_volume_not_reduced] wk1: low recovery_capacity weekly sets (41) not >=23% below high (48)
 
 ================================================================================

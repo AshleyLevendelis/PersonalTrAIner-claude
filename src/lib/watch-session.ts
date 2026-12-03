@@ -51,6 +51,8 @@ export interface WatchRow {
   set1Kg?: number
   /** The phone asks "How did that feel?" once this lift's sets are done (W-C 6): the watch asks the same. */
   askEffort?: boolean
+  /** The answer the phone HOLDS for it (the last working set's effort), so the watch can say when its own has not landed. */
+  felt?: 'easy' | 'right' | 'hard' | null
 }
 
 /** The planned weight as a number for the watch's − / + ("~100kg" is 100), or null when there is none to change (BW). */
@@ -87,6 +89,7 @@ const watchExercise = (r: WatchRow, done: number, warmDone: number) => ({
   kg: watchKg(r),
   step: r.stepKg ?? 2.5,
   ...(r.askEffort ? { askEffort: true } : {}),
+  ...(r.felt ? { felt: r.felt } : {}),
   // No number in the plan ("Choose by feel") on kit that takes one: the watch still lets him set the weight.
   ...(watchKg(r) == null && takesAWeight(r) ? { weighable: true } : {}),
   // THE BUILD-UP, before Set 1 (his gym report 1 Dec 2026: "deadlifts went straight to my working sets on the watch").

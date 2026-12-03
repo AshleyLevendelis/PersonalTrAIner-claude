@@ -2,11 +2,12 @@ import { FailedCardioNotice } from '@/components/exercise/FailedCardioNotice'
 import { TOUR_ABOUT_TABS, useTourExercise, useTourStage } from '@/lib/tour-stage'
 import { blockSwapEnd, blockSwapEndsOn, lastDayOfBlock } from '@/lib/block-swap-until'
 import { getAppNow, getLocalDateString } from '@/lib/dev-clock'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { whyInYourPlan } from '@/lib/why-in-plan'
+import { getExerciseEntry } from '@/lib/exercise-db'
 import { lazyWithReload } from '@/lib/chunk-reload'
 import { useAppRoute, programHash } from '@/lib/app-route'
 import { useActiveSession } from '@/hooks/useActiveSession'
-import { ProgramBrowse } from './ProgramBrowse'
 import { PlateCalculator } from '@/components/PlateCalculator'
 import { DevTestPanel } from '@/components/DevTestPanel'
 import { isDevAccount } from '@/lib/dev-clock'
@@ -19,6 +20,8 @@ import { lazy, Suspense } from 'react'
 // Session history is fetched when first opened (29 Nov 2026: the app chunk was at its budget).
 const SessionHistoryDialog = lazyWithReload(() => import('@/components/exercise/SessionHistoryDialog').then(m => ({ default: m.SessionHistoryDialog })))
 import type { SwapTarget } from './SwapDialog'
+// THE FULL PROGRAM LOADS WHEN IT IS OPENED (3 Dec 2026, the bundle budget): it is one tap from today, never the first paint.
+const ProgramBrowse = lazyWithReload(() => import('./ProgramBrowse').then(m => ({ default: m.ProgramBrowse })))
 const SwapDialog = lazyWithReload(() => import('./SwapDialog').then(m => ({ default: m.SwapDialog })))
 const RemoveExerciseSheet = lazyWithReload(() => import('./RemoveExerciseSheet').then(m => ({ default: m.RemoveExerciseSheet })))
 const BanExerciseSheet = lazyWithReload(() => import('./BanExerciseSheet').then(m => ({ default: m.BanExerciseSheet })))
@@ -209,6 +212,16 @@ export function ExerciseTab({
   const tourExercise = useTourExercise()
   const tourTab = tourStage ? TOUR_ABOUT_TABS[tourStage] : undefined
   const detailShown = detailTarget ?? (tourTab && tourExercise ? { exerciseName: tourExercise, exerciseId: null, tab: tourTab } : null)
+  // WHY IT'S IN HIS PLAN (why-in-plan.ts): read off the slot this week holds and his own profile, never the catalogue
+  // note on its own. The same exercise all block (his 16 Nov ruling), so the live week's slot is the one he opened.
+  const detailWhy = useMemo(() => {
+    const name = detailShown?.exerciseName
+    const entry = name ? getExerciseEntry(name) : undefined
+    if (!entry) return null
+    const weeks = mesocycle ?? []
+    const slot = [weeks.find(w => w.week_number === liveWeek), ...weeks].flatMap(w => w?.days ?? []).flatMap(d => d.exercises).find(e => e.name === name)
+    return whyInYourPlan(entry, slot, profile)
+  }, [detailShown?.exerciseName, mesocycle, liveWeek, profile])
 
   const [plateCalcBar, setPlateCalcBar] = useState(20)
   const handleOpenPlateCalc = (weightKg: number, barKg = 20) => {
@@ -331,7 +344,7 @@ export function ExerciseTab({
             onLogsSeeded={onLogsSeeded}
           />
         )}
-        <ProgramBrowse
+        <Suspense fallback={null}><ProgramBrowse
           plan={plan}
           mesocycle={mesocycle}
           profileId={profileId}
@@ -350,7 +363,7 @@ export function ExerciseTab({
           onMoveExercise={profileId && mesocycle ? t => void moveProgramExercise(t) : undefined}
           onOpenHistory={(id, name) => setDetailTarget({ exerciseName: name, exerciseId: id, tab: 'history' })}
           onOpenDetail={(name: string) => setDetailTarget({ exerciseName: name, tab: 'howto' })}
-        />
+        /></Suspense>
         {programEditError && <p className="px-1 text-xs text-destructive" role="alert" data-testid="program-edit-error">{programEditError}</p>}
         <Suspense fallback={null}>
           <RemoveExerciseSheet
@@ -395,6 +408,7 @@ export function ExerciseTab({
           exerciseId={detailShown?.exerciseId ?? null}
           profileId={profileId}
           initialTab={detailShown?.tab ?? 'summary'}
+          why={detailWhy}
         />
       </>
     )
@@ -481,6 +495,7 @@ export function ExerciseTab({
         exerciseId={detailShown?.exerciseId ?? null}
         profileId={profileId}
         initialTab={detailShown?.tab ?? 'summary'}
+        why={detailWhy}
       />
       {(sessionHistoryOpen || historyMounted) && <Suspense fallback={null}><SessionHistoryDialog
         open={sessionHistoryOpen}

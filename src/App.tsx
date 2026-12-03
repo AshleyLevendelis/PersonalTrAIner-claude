@@ -52,6 +52,7 @@ import { supabase } from '@/lib/supabase'
 import { describeRebuild } from '@/lib/rebuild-card'
 import { saveMesocycle, saveMesocycleWeek, saveScopedEdit, restoreMesocycle } from '@/lib/mesocycle-persistence'
 import { repricePrimerSlots } from '@/lib/primer-repair'
+import { placeSavedCompounds } from '@/lib/compound-repair'
 import { snapPlanStart } from '@/lib/plan-week'
 import { buildRestartedPlan } from '@/lib/plan-restart'
 import { repriceForCorrectedProfile, repriceableWeekNumbers, describeReprice } from '@/lib/reprice-plan'
@@ -534,7 +535,9 @@ function App() {
     elsewhere: profile?.meals_elsewhere,
     // The plan's first day, his own local date: its lunch is never "last night's dinner" (meal-rotation.ts MealShape).
     firstDay: profile?.created_at ? todayLocal(new Date(profile.created_at)) : undefined,
-  }), [profile?.meals_per_day, profile?.include_snacks, profile?.breakfast_style, profile?.batch_cooking, profile?.meals_elsewhere, profile?.meal_variety, profile?.created_at])
+    // Pregnant: the week the app chooses holds at most two portions of oily fish (his ruling 1 Dec 2026).
+    pregnant: profile ? isPregnant(profile) : undefined,
+  }), [profile?.meals_per_day, profile?.include_snacks, profile?.breakfast_style, profile?.batch_cooking, profile?.meals_elsewhere, profile?.meal_variety, profile?.created_at, profile?.health_conditions, profile?.dietary_preferences])
   const mealRotation = useMemo(
     // Built from THIS WEEK'S MENU (9 Nov 2026, meal-menu.ts): a deep pool is never searched whole. The same object
     // serveDates draws for today, so the strip finds this rotation again rather than building its own.
@@ -2093,7 +2096,10 @@ function App() {
         carbs_g: enrichedProfile.carbs_g,
         fat_g: enrichedProfile.fat_g,
     }
-    let { data, error: insertError } = await supabase.from('fitness_profiles').insert(profileInsert).select('id').maybeSingle()
+    // THE SIGN-UP INSTANT COMES BACK WITH THE ID (beta prep, 1 Dec 2026): the database stamps created_at, and the profile
+    // this session keeps must carry it, or every first-day rule reads "not today" until the app is reopened: day one's
+    // lunch was labelled last night's leftovers and Nutrition said "Protein is behind — 147g to go" at noon on sign-up.
+    let { data, error: insertError } = await supabase.from('fitness_profiles').insert(profileInsert).select('id, created_at').maybeSingle()
     // COLUMNS WHOSE MIGRATIONS MAY NOT HAVE RUN YET: each is dropped and the insert retried, so a pending
     // migration costs that one answer and never the whole profile.
     {
@@ -2105,7 +2111,7 @@ function App() {
         if (!column) break
         const { [column]: _notYet, ...without } = pending
         pending = without
-        ;({ data, error: insertError } = await supabase.from('fitness_profiles').insert(pending).select('id').maybeSingle())
+        ;({ data, error: insertError } = await supabase.from('fitness_profiles').insert(pending).select('id, created_at').maybeSingle())
       }
     }
 
@@ -2150,6 +2156,8 @@ function App() {
       setMesocycleCreatedAt(snapPlanStart(new Date().toISOString(), mesocycleData[0]?.days))
     }
 
+    // Kept even when the save failed: the profile in hand began today either way.
+    enrichedProfile.created_at = (data as { created_at?: string | null } | null)?.created_at ?? new Date().toISOString()
     if (data) {
       enrichedProfile.id = data.id
       localStorage.setItem(STORAGE_KEY, data.id)
@@ -2833,15 +2841,25 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.id, planReady, mesocycleCreatedAt, sweepToday, logsVersion, coachDataVersion])
 
-  // A SAVED PLAN TAKES THE CURRENT WARM-UP PRICE (24 Nov 2026, primer-repair.ts): a warm-up weight written by an older
-  // rule (his 8 kg swing) is corrected once the plan is read from the server, and saved. Quiet: no live users yet.
+  // A SAVED PLAN TAKES THE CURRENT WARM-UP PRICE AND PUTS ITS COMPOUNDS WITH THE COMPOUNDS — ONE PASS, ONE SAVE (the
+  // lead's review of b1575ff). primer-repair.ts: a warm-up weight written by an older rule (his 8 kg swing) is repriced.
+  // compound-repair.ts: a press saved after the lateral raises moves up, as every edit path already places it. THE
+  // CURRENT PLAN WEEK IS LEFT ALONE by the re-order: it holds today's row, a session moved onto today, one pulled in by
+  // "Train anyway" and anything logged today, and a started session is never redrawn; it is put right from next week.
+  // A save that fails says so, once, where adaptation notes show.
   useEffect(() => {
     if (!profile?.id || !planReady) return
     const profileId = profile.id
-    const { next, changed } = repricePrimerSlots(mesocycleNow.current, profile)
-    if (changed.length === 0) return
-    setMesocycle(next)
-    Promise.all(changed.map(w => saveMesocycleWeek(profileId, w))).catch(err => console.error('[primer-repair] could not save:', err))
+    const liveWeek = getActiveMesocycleWeek(mesocycleCreatedAt ?? profile.created_at, getAppNow(profileId), mesocycleNow.current.length || 4)
+    const primed = repricePrimerSlots(mesocycleNow.current, profile)
+    const ordered = placeSavedCompounds(primed.next, liveWeek)
+    const touched = new Set([...primed.changed, ...ordered.changed].map(w => w.week_number))
+    if (touched.size === 0) return
+    setMesocycle(ordered.next)
+    Promise.all(ordered.next.filter(w => touched.has(w.week_number)).map(w => saveMesocycleWeek(profileId, w))).catch(err => {
+      console.error('[plan-repair] could not save:', err)
+      setAdaptationMessages(prev => [...prev, { text: "I tidied your plan's warm-up weights and exercise order but couldn't save it just now. It will try again next time you open the app." }])
+    })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.id, planReady, profile?.weight_kg, profile?.training_experience, profile?.gender])
 

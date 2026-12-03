@@ -167,7 +167,7 @@ final class PhoneLink {
                         if (Protocol.staleTimerCmd(next, System.currentTimeMillis())) {
                             box.remove(0);
                             write(app, box);
-                            prefs(app).edit().putLong("timerDropped", System.currentTimeMillis()).apply();
+                            prefs(app).edit().putLong("timerDropped", System.currentTimeMillis()).putBoolean("timerDroppedStart", Protocol.isTimerStart(next)).apply();
                             MainActivity.refreshIfOpen();
                             continue;
                         }
@@ -193,6 +193,9 @@ final class PhoneLink {
 
     /** When a timer command was last dropped as too old (M1), for the screen to say so once; 0 if never. */
     static long timerDropped(Context c) { return prefs(c.getApplicationContext()).getLong("timerDropped", 0); }
+
+    /** Whether the command last dropped was a Start (its own words: "didn't start", else "didn't reach your phone in time"). */
+    static boolean timerDroppedStart(Context c) { return prefs(c.getApplicationContext()).getBoolean("timerDroppedStart", true); }
 
     static int waiting(Context c) { synchronized (LOCK) { return read(c.getApplicationContext()).length(); } }
 

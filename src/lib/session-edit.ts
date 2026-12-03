@@ -425,7 +425,8 @@ export function moveExerciseInSession(params: MoveExerciseParams): SessionEditRe
     // The passes preserve order (enforceSetHierarchy is a map, not a sort) and
     // are no-ops on a week they have nothing to fix, so running them costs the
     // move nothing and makes one rule true of every edit instead of most.
-    return settleWeek({ ...w, days: w.days.map(x => (x.day === dayName ? { ...d, exercises: reordered } : x)) }, dayName, profile, { weekBalance: false }).week
+    // HIS ORDER IS MARKED AS HIS (3 Dec 2026): the saved-plan compound repair never puts a day he re-ordered back.
+    return settleWeek({ ...w, days: w.days.map(x => (x.day === dayName ? { ...d, exercises: reordered, order_set_by_person: true } : x)) }, dayName, profile, { weekBalance: false }).week
   })
   return changed
     ? { mesocycle: next, changed: true }

@@ -217,6 +217,8 @@ import { takeChatPrefill, CHAT_PREFILL_EVENT } from '@/lib/chat-prefill-store'
 import { loadFeelContext, buildFeelBrief, feelRun, recordSessionFeel, type FeelContext } from '@/lib/session-feel'
 import { useTrainingWeek, readTrainingWeeks } from '@/hooks/useTrainingWeek'
 import { lessonDue, lessonBrief, lessonTaughtIn, taughtFromRows, actionDataWithLesson, type TaughtLesson } from '@/lib/coach-lessons'
+import { pausedForDueDateOf } from '@/lib/plan-pause'
+import { asksWhatToday, todayAnswer, COACH_DOWN_LINE, COACH_ERROR_LINE, COACH_OFFLINE_LINE } from '@/lib/coach-down-answer'
 import { pickOpener, sessionMovements, missedYesterdayFrom, readLastOrdinaryKind, rememberOrdinaryKind, PLAN_UNKNOWN_TEXT, type Opener } from '@/lib/coach-opener'
 import { cleanReplyText, applyMessageBreaks, ACTION_TAG_RE, QUICK_REPLIES_RE } from '@/lib/reply-text'
 import { rowToMessage, addServerMessages } from '@/lib/chat-history-merge'
@@ -3169,7 +3171,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       // NEVER THE SERVER'S OWN ERROR TEXT (1 Nov 2026, whole-app test #16): `error` is written for a log, and a
       // crash put "Cannot read properties of undefined" in her chat. It goes to the console; she gets a sentence.
       console.error('chat: the coach returned', response.status, errData.error ?? '(no error text)')
-      throw { message: 'Something went wrong on my side.', retryable: true, userInput: userMsg }
+      throw { message: COACH_ERROR_LINE, retryable: true, userInput: userMsg }
     }
 
     const data = await response.json()
@@ -8560,12 +8562,24 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       // for a console, not a user, so it's replaced with the same honest
       // copy rather than surfacing "Failed to fetch" verbatim.
       const displayMessage = error.retryable
-        ? (error.message || 'Something went wrong on my side.')
-        : 'Couldn\'t reach your Personal TrAIner. Check your connection.'
-      responseText = isTimeout
-        ? '_That took too long to answer._'
-        : `_${displayMessage}_`
-      setLastFailedInput(userText)
+        ? (error.message && error.message !== 'Something went wrong on my side.' ? error.message : COACH_ERROR_LINE)
+        : COACH_OFFLINE_LINE
+      // AND ONLY FROM HOME'S OWN TODAY (the lead's re-review): if that cell has not loaded, no plan answer at all.
+      if (asksWhatToday(userText) && !trainingWeek.loading && trainingWeek.days.some(d => d.date === activeSession.date)) {
+        // THE APP ANSWERS IT (his ruling 1 Dec 2026, "App answers it"): today's session from the plan, and one line that
+        // the coach is briefly unavailable. An answer, not a failure: no retry is armed.
+        failed = false
+        setLastFailedInput(null)
+        // HOME'S TODAY (the lead's review, MUST 6): the same cell the Home card reads, so a pause, a due-date pause, a
+        // chosen rest day, a swap or a move answers as Home does.
+        const homeToday = trainingWeek.days.find(d => d.date === activeSession.date)
+        responseText = `${todayAnswer(homeToday!.session ?? null, homeToday!.movedTo?.dayName ?? null, { state: homeToday!.state, swappedFor: homeToday!.swappedForActivity ?? homeToday!.swappedLine ?? null, pausedForDueDate: pausedForDueDateOf(profile.id) })}\n\n_${COACH_DOWN_LINE}_`
+      } else {
+        responseText = isTimeout
+          ? `_That took too long to answer. ${COACH_ERROR_LINE.replace(/^Your coach can't answer right now\. /, '')}_`
+          : `_${displayMessage}_`
+        setLastFailedInput(userText)
+      }
     }
 
     const quickReplies = extractQuickReplies(responseText!)

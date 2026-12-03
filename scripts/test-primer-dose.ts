@@ -10,7 +10,7 @@ import { readFileSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
 import { getExerciseEntry } from '../src/lib/exercise-db'
-import { prepLoadKg, primerPrescription, resolveLoadFields, isBallisticPrimer, PRIMER_INTENSITY } from '../src/lib/warmup'
+import { prepLoadKg, primerPrescription, resolveLoadFields, isBallisticPrimer, PRIMER_INTENSITY, ballisticPrimerKg } from '../src/lib/warmup'
 import { recomputeLoad } from '../src/lib/mesocycle-edit'
 import { repricePrimerSlots } from '../src/lib/primer-repair'
 import { calibrationAnchorsFor } from '../src/lib/calibration-anchor'
@@ -35,7 +35,8 @@ async function main() {
   const kg = swingKg(him)
   const estimate = primerPrescription(swing, him, 2).starting_weight_kg
   check('his swing is 16 kg or more (it was 8 after an edit, 14 fresh)', kg != null && kg >= 16, kg)
-  check('...its own easy estimate, not half of it', kg === estimate, { kg, estimate })
+  // REVISED 1 Dec 2026 (beta prep #1): about two thirds of its easy estimate, rounded down to a real bell; not half.
+  check('...two thirds of its easy estimate rounded down to a bell, not half of it', kg === ballisticPrimerKg(estimate ?? 0) && (kg ?? 0) > (estimate ?? 0) / 2, { kg, estimate })
   check('the swing is the ballistic primer; a wrist drill is not', isBallisticPrimer(swing) && !isBallisticPrimer(wrist))
   check('a wrist drill is still half its working weight', prepLoadKg(wrist, 20) === 10, prepLoadKg(wrist, 20))
   const novice = swingKg({ ...him, training_experience: 'novice' } as UserProfile)
@@ -71,7 +72,7 @@ async function main() {
   const panel = strip(readFileSync(join(ROOT, 'src/components/exercise/TodayPanel.tsx'), 'utf8') + readFileSync(join(ROOT, 'src/lib/todays-card-weights.ts'), 'utf8'))
   check('both of the card\'s progression reads leave primers out', (panel.match(/getExerciseEntry\(ex\.name\)\?\.mechanics_tier !== 'primer'/g) ?? []).length === 2)
   const app = strip(readFileSync(join(ROOT, 'src/App.tsx'), 'utf8'))
-  check('the app corrects the saved plan once it is read from the server', /repricePrimerSlots\(mesocycleNow\.current, profile\)/.test(app) && /changed\.map\(w => saveMesocycleWeek\(profileId, w\)\)/.test(app))
+  check('the app corrects the saved plan once it is read from the server', /repricePrimerSlots\(mesocycleNow\.current, profile\)/.test(app) && /primed\.changed/.test(app) && /\.map\(w => saveMesocycleWeek\(profileId, w\)\)/.test(app))
 }
 
 main().then(() => {

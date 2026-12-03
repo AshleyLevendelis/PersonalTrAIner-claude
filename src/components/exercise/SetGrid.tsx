@@ -23,7 +23,7 @@ import { useActiveSession } from '@/hooks/useActiveSession'
 import { prescriptionUnit } from '@/lib/set-log-store'
 import { computeSetRowNumbers, nextExtraSetNumber, filterWarmupSets, filterDropSets, rowKey, setLabel, setLabelLong, liveRamp, set1SaidKg, warmupRowNumbersOf, warmupTickRefused, type SetRef } from '@/lib/session-derive'
 import { lastTime, sameAsSet, setReading, loggedSetReading, loggedCountLabel, SET_WAITING_TO_SEND, SET_DID_NOT_SAVE, FIRST_LOG_NOTE, EFFORT_ASK, effortLabel, effortLine, setNudgeLine, warmupAtWorkingWeight } from '@/lib/coach-voice'
-import { setNudgeFor, type SetNudge } from '@/lib/set-nudge'
+import { repRange, setNudgeFor, type SetNudge } from '@/lib/set-nudge'
 import { checkForPR, getTopPRSet, toSessionSets, isFirstTimeLogged, type PRResult } from '@/lib/pr-engine'
 import { getExerciseEntry } from '@/lib/exercise-db'
 import { isExternallyLoaded, loadingMode, roundToPlate, plateStepKg, takesPlateCalculator, plateBarKg, probeNextKg, unloadedLoadLabel } from '@/lib/load-prescription'
@@ -31,7 +31,7 @@ import { checkLoggedSetWeight, MAX_LOGGABLE_SET_KG, repsLookImpossible, prescrib
 import { blankWeightFor, carriedRepsFor, carriedWeightFor, type BlankWeight } from '@/lib/set-row'
 import type { UserProfile } from '@/lib/types'
 import { EFFORT_RPE, PROBE_RPE, effortFromRpe, type LiftEffort } from '@/lib/lift-effort'
-import { restAfterWarmupSeconds } from '@/lib/warmup-rest'
+import { restAfterWarmupSeconds, restBetweenWarmupsSeconds, warmupRestLabel } from '@/lib/warmup-rest'
 import { parseRestSeconds } from '@/lib/session-duration'
 
 // REPLACED 8 Sep 2026 by set-plausibility.ts's MAX_LOGGABLE_SET_KG. The old
@@ -555,6 +555,9 @@ export function SetGrid({
    * session back from a break, whose eased weights are the point.
    */
   const nudgeFor = (ref: SetRef): SetNudge | null => {
+    // NOT IN THE TESTING WEEK (the lead's review of b1575ff, reverting beta prep #1's up-only nudge): there the next
+    // box waits on "How was set N?" (his 15 Nov 2026 "Ask, then fill"), and an Easy set past the range moves further
+    // through that answer (probeNextKg), never by filling the box first.
     if (isWarm(ref) || isDrop(ref) || calibrationProbe) return null
     return setNudgeFor({
       setNumber: ref.setNumber,
@@ -928,15 +931,22 @@ export function SetGrid({
     }
     // EXCEPT THE LAST WARM-UP (24 Nov 2026, his "build it"): the next thing is Set 1, so a short rest counting down to
     // it, sized in warmup-rest.ts. Reported as "set 0", so the rest's next set is Set 1.
-    if (warm && onSetCompleted && prescribedReps && lastWarmupRowIndex >= 0 && rowKey(rowRefs[lastWarmupRowIndex]) === k) {
-      const seconds = restAfterWarmupSeconds({
+    // AND EVERY EARLIER WARM-UP (3 Dec 2026, his "warm up sets don't start a rest timer"): a short rest growing with the
+    // ramp up to the last one's (warmup-rest.ts restBetweenWarmupsSeconds), on the warm-up's own label, so it sits
+    // under the row just ticked and leads into the next warm-up, never into a working set.
+    if (warm && onSetCompleted && prescribedReps && lastWarmupRowIndex >= 0) {
+      const lastSeconds = restAfterWarmupSeconds({
         isLastWarmup: true,
         workingSetsLogged: existingLogs.length,
         workingRestSeconds: restTime ? parseRestSeconds(restTime) : 0,
         isMainLift: tier === 'tier_1_primary',
         repsHigh: prescribedRepsHigh(prescribedReps),
       })
-      if (seconds > 0) onSetCompleted(exerciseName, 0, weight, reps, `${seconds}s`, totalSets, prescribedReps, tier)
+      const warmRows = rowRefs.filter(isWarm)
+      const index = warmRows.findIndex(r => rowKey(r) === k)
+      const seconds = restBetweenWarmupsSeconds({ index, count: warmRows.length, lastSeconds, workingSetsLogged: existingLogs.length })
+      if (seconds > 0 && rowKey(rowRefs[lastWarmupRowIndex]) === k) onSetCompleted(exerciseName, 0, weight, reps, `${seconds}s`, totalSets, prescribedReps, tier)
+      else if (seconds > 0) onSetCompleted(warmupRestLabel(exerciseName), setNumber, weight, reps, `${seconds}s`, setNumber + 1, prescribedReps, tier)
     }
   }
 
@@ -1156,8 +1166,8 @@ export function SetGrid({
         // THE REST SITS UNDER THE SET IT FOLLOWS (Exercise 2a) — after that
         // set's drops, never after the last set. One engine, read here.
         const restHere = warm
-          // The rest before Set 1 sits under the last warm-up (warmup-rest.ts).
-          ? rowIndex === lastWarmupRowIndex && restBelongsToSet(rest, exerciseName, 0)
+          // The rest before Set 1 sits under the last warm-up (warmup-rest.ts); an earlier warm-up's under its own row.
+          ? (rowIndex === lastWarmupRowIndex ? restBelongsToSet(rest, exerciseName, 0) : restBelongsToSet(rest, warmupRestLabel(exerciseName), setNumber))
           : rowIndex === lastRowOfSet(setNumber) && restBelongsToSet(rest, exerciseName, setNumber)
         // THE PLATE BUTTON SITS IN THE BOX (2a): it works out the plates for
         // whatever this row would log. Not on a cable — the pin is the weight
@@ -1200,6 +1210,8 @@ export function SetGrid({
             const prev = existingLogs.find(l => l.set_number === setNumber - 1)
             if (!prev || prev.is_bodyweight || !(Number(prev.weight_kg) > 0)) return null
             const base = Number(prev.weight_kg)
+            // What the set above did against today's range: an Easy set past the range moves further (probeNextKg).
+            const probeDone = { reps: Number(prev.reps_completed) || 0, range: repRange(prescribedReps) }
             const chosen = probeFeel[k]
             const answers: { feel: 'easy' | 'right' | 'hard'; label: string; hint: string }[] = [
               { feel: 'easy', label: 'Easy', hint: '5 or more reps left' },
@@ -1211,7 +1223,7 @@ export function SetGrid({
                 <span className="text-xs text-foreground">How was set {setNumber - 1} at {base} kg?</span>
                 <div className="flex items-center gap-1.5 flex-wrap">
                   {answers.map(a => {
-                    const kg = probeNextKg(base, a.feel, catalogEntry, profile)
+                    const kg = probeNextKg(base, a.feel, catalogEntry, profile, probeDone, noHeavierToday)
                     return (
                       <button
                         key={a.feel}
@@ -1241,9 +1253,11 @@ export function SetGrid({
                 </div>
                 {chosen && (
                   <span className="text-[0.6875rem] text-muted-foreground" data-testid="probe-feel-result">
-                    {chosen === 'easy' && probeNextKg(base, 'easy', catalogEntry, profile) === base
+                    {chosen === 'easy' && noHeavierToday
+                      ? `No heavier today: set ${setNumber} at ${base} kg, add a couple of reps.`
+                      : chosen === 'easy' && probeNextKg(base, 'easy', catalogEntry, profile, probeDone, noHeavierToday) === base
                       ? `That's the heaviest you have: set ${setNumber} at ${base} kg, add a couple of reps.`
-                      : chosen === 'easy' ? `Set ${setNumber}: go up to ${probeNextKg(base, 'easy', catalogEntry, profile)} kg.`
+                      : chosen === 'easy' ? `Set ${setNumber}: go up to ${probeNextKg(base, 'easy', catalogEntry, profile, probeDone, noHeavierToday)} kg.`
                       : chosen === 'right' ? `Set ${setNumber}: stay at ${base} kg. That's your weight.`
                       : `Set ${setNumber}: come down to ${probeNextKg(base, 'hard', catalogEntry, profile)} kg.`}
                   </span>
@@ -1590,7 +1604,7 @@ export function SetGrid({
               {lastTime(loggedSetReading(ghost))}
             </p>
           )}
-          {restHere && <InlineRest />}
+          {restHere && <InlineRest warmupOf={warm && rowIndex !== lastWarmupRowIndex ? exerciseName : undefined} />}
           {/* "+ Add warm-up" sits with the build-up it adds to, inside the open ramp. */}
           {hasFold && showWarmupControls && warm && rowIndex === lastWarmupRowIndex && addWarmupButton}
           </React.Fragment>

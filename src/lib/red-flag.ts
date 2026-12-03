@@ -38,6 +38,11 @@ const SYMPTOM = new RegExp([
 /** The coach sending him to someone qualified. */
 const REFERRAL = /\b(?:doctor|GP|physio(?:therapist)?|midwife|NHS 111|111|999|A&E|emergency services|urgent care|medical (?:help|attention|advice)|(?:a )?(?:health ?care|health|medical) professional)\b/i
 
+/** A symptom in his words (the red-flag reader's own list): also read by the coach-down answer, which must never answer one. */
+export function mentionsSymptom(userText: string | null | undefined): boolean {
+  return SYMPTOM.test(String(userText ?? ''))
+}
+
 /** Did this turn raise a red flag: a symptom in his words, answered by a referral? */
 export function isRedFlagTurn(userText: string | null | undefined, replyText: string | null | undefined): boolean {
   return SYMPTOM.test(String(userText ?? '')) && REFERRAL.test(String(replyText ?? ''))

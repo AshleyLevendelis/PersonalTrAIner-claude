@@ -142,6 +142,12 @@ export interface ExerciseEntry {
   form_cues: string[]
   coach_note_swap?: string
   /**
+   * The note above is written FOR SOMEONE WITH THAT INJURY ("after a sprain", "a tennis-elbow tendon", "back pain").
+   * Shown as a reason only when one of this exercise's joints is on the person's injuries list (why-in-plan.ts); a
+   * catalogue field, not a word list, because a regex missed "tendon" and "stops hurting" (the lead's review, 3 Dec 2026).
+   */
+  coach_note_for_injury?: true
+  /**
    * Which joints this movement LOADS — i.e. participates. This is an
    * anatomical fact, not a safety verdict.
    *
@@ -2637,6 +2643,7 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     joint_stress: 'low',
     form_cues: ['Back flat against a wall', 'Thighs parallel to floor, or as close as comfortable', 'Knees stacked over ankles, not past toes', 'Breathe steadily and hold'],
     coach_note_swap: 'Isometric quad work with no eccentric or joint-shear component — a standard knee-rehab hold.',
+    coach_note_for_injury: true,
     loads_joints: ['knee'],
     contraindicated_joints: [],
     indicated_joints: ['knee'],
@@ -2658,6 +2665,7 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     joint_stress: 'low',
     form_cues: ['Loop a heavy band around a sturdy anchor and behind both knees', 'Sit back against the band, torso upright', 'Lower to a comfortable depth and hold', 'The band takes the shear the knee would otherwise absorb'],
     coach_note_swap: 'The band lets the torso counterbalance the squat, which shifts load off the knee joint while still driving real quad tension — a standard patellar-tendon rehab tool.',
+    coach_note_for_injury: true,
     loads_joints: ['knee'],
     contraindicated_joints: [],
     indicated_joints: ['knee'],
@@ -2679,6 +2687,7 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     joint_stress: 'low',
     form_cues: ['Anchor a band behind the knee at knee height', 'Start with a slight bend', 'Straighten the knee fully against the band', 'Control the return, do not let the band snap it back'],
     coach_note_swap: 'Short-range, closed-chain extension near lockout — builds the terminal quad strength a knee needs without the open-chain shear a full leg extension creates.',
+    coach_note_for_injury: true,
     loads_joints: ['knee'],
     contraindicated_joints: [],
     indicated_joints: ['knee'],
@@ -2731,6 +2740,7 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     joint_stress: 'low',
     form_cues: ['Sit with the leg mostly straight, a small roll or towel under the knee', 'Push the back of the knee down into the roll', 'Lift the heel a few centimetres, hold', 'Lower with control — small range throughout'],
     coach_note_swap: 'A short-arc "quad set" near full extension — standard physio-clinic knee rehab, and needs nothing but a rolled towel.',
+    coach_note_for_injury: true,
     loads_joints: ['knee'],
     contraindicated_joints: [],
     indicated_joints: ['knee'],
@@ -2917,6 +2927,7 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     joint_stress: 'low',
     form_cues: ['A curb-height step or low box — well below knee height', 'Drive through the lead heel', 'Stand fully at the top without shoving off the trailing leg', 'Lower with control'],
     coach_note_swap: 'The same step-up pattern at a shallow height, which keeps knee flexion in a smaller, lower-stress range — a standard early-stage regression for a knee injury.',
+    coach_note_for_injury: true,
     loads_joints: ['knee'],
     contraindicated_joints: [],
     indicated_joints: ['knee'],
@@ -2949,6 +2960,7 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     joint_stress: 'low',
     form_cues: ['Stand on a low step or curb, well below knee height', 'Lower the free leg toward the floor with control', 'Tap the heel lightly, don’t collapse into it', 'Drive back up through the standing leg'],
     coach_note_swap: 'Slow, controlled lowering rather than a drive up — the eccentric-control side of knee rehab that a step-up alone doesn’t train.',
+    coach_note_for_injury: true,
     loads_joints: ['knee'],
     contraindicated_joints: [],
     indicated_joints: ['knee'],
@@ -3943,6 +3955,7 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     // is `contraindicated_joints ?? loads_joints`, so naming the joint here
     // without it would mark the movement DANGEROUS for the very joint it
     // treats. Same trap as 31b05d7, running the other way.
+    coach_note_for_injury: true,
     loads_joints: ['lower_back_axial'],
     contraindicated_joints: [],
     // The note directly above has always said "excellent for back pain" and
@@ -4188,6 +4201,7 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     joint_stress: 'low',
     form_cues: ['Band or a towel looped round the forefoot', 'Pull the toes back toward the shin', 'Let it back down slowly', 'Keep the heel still'],
     coach_note_swap: 'Strengthens the front of the shin, which is what usually gives out after an ankle goes over.',
+    coach_note_for_injury: true,
     loads_joints: ['ankle'],
     contraindicated_joints: [],
     indicated_joints: ['ankle'],
@@ -4209,6 +4223,7 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     joint_stress: 'low',
     form_cues: ['Stand on one foot near something you can touch', 'Soft knee, weight through the whole foot', 'Let the ankle do the correcting', 'Progress by looking away, not by adding load'],
     coach_note_swap: 'Retrains the balance reflex an ankle loses after a sprain, which is the part that stops it happening again.',
+    coach_note_for_injury: true,
     loads_joints: ['ankle'],
     contraindicated_joints: [],
     indicated_joints: ['ankle'],
@@ -4293,6 +4308,7 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     joint_stress: 'low',
     form_cues: ['Squeeze a rolled towel, a ball, or just your own fist', 'Build to a firm squeeze, not a maximal one', 'Hold it, breathing normally', 'Wrist stays straight throughout'],
     coach_note_swap: 'An isometric squeeze loads the forearm and elbow tendons without moving either joint, which is usually the first thing that stops hurting.',
+    coach_note_for_injury: true,
     loads_joints: ['wrist', 'elbow'],
     contraindicated_joints: [],
     indicated_joints: ['wrist', 'elbow'],
@@ -4315,6 +4331,7 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     joint_stress: 'low',
     form_cues: ['Forearm supported, palm down, something light in the hand', 'Help it up with the other hand', 'Lower it on its own over three slow seconds', 'Light enough that the lowering stays smooth'],
     coach_note_swap: 'The slow lowering is the part that rebuilds a tennis-elbow tendon. Going up is not the point.',
+    coach_note_for_injury: true,
     loads_joints: ['elbow', 'wrist'],
     contraindicated_joints: [],
     indicated_joints: ['elbow', 'wrist'],
@@ -4337,6 +4354,7 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     joint_stress: 'low',
     form_cues: ['Elbow tucked at your side, bent to a right angle', 'Turn the palm up, then down', 'Keep the elbow still, the forearm rotates and the arm does not', 'A light hammer or an empty hand both work'],
     coach_note_swap: 'Rotation is the range a sore elbow loses first and nothing else in a session trains it.',
+    coach_note_for_injury: true,
     loads_joints: ['elbow'],
     contraindicated_joints: [],
     indicated_joints: ['elbow'],

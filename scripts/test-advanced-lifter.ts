@@ -74,10 +74,14 @@ check('...and the single-leg ones keep it', perLeg.includes('Single-Leg Leg Pres
 
 console.log('\n5. A lift steps up from its OWN last number, not from a stranger in its slot')
 const pp = his.flatMap(w => w.is_deload ? [] : w.days.flatMap(d => d.exercises.filter(e => e.name === 'Push Press')
-  .map(e => ({ w: w.week_number, kg: (e as { suggested_load_kg?: number }).suggested_load_kg ?? 0 }))))
+  .map(e => ({ w: w.week_number, kg: (e as { suggested_load_kg?: number }).suggested_load_kg ?? 0, rpe: Number(String(e.intensity ?? '').match(/\d+/)?.[0] ?? 0) }))))
 check('the push press appears in two separate blocks (the measured case)', new Set(pp.map(x => Math.ceil(x.w / 4))).size >= 2, pp)
-const drops = pp.filter((x, i) => i > 0 && x.kg < pp[i - 1].kg)
-check('...and never drops from one loading week to the next it appears in', drops.length === 0, pp)
+// A NEW BLOCK'S EASIER FIRST WEEK MAY START ONE STEP DOWN (3 Dec 2026): since the testing week starts at 0.85 of the
+// estimate, an unverified lift reaches its estimate inside block 2, and from then on the estimate is its ceiling, so
+// block 4's first week (RPE 6-7) reads 55 kg after block 2's last (RPE 7-8) 57.5 kg: the block's own wave, not a
+// stranger's number. Any other drop, or a drop of more than one bar step, still fails.
+const drops = pp.filter((x, i) => i > 0 && x.kg < pp[i - 1].kg && !(x.rpe < pp[i - 1].rpe && pp[i - 1].kg - x.kg <= 2.5))
+check('...and never drops from one loading week to the next it appears in, past an easier week\'s one step', drops.length === 0, pp)
 
 console.log('\n6. A lift new to the plan takes its slot\'s number in its own units (total or per side)')
 {

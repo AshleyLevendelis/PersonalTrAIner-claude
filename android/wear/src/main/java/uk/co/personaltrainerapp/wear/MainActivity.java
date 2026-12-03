@@ -622,6 +622,8 @@ public class MainActivity extends ComponentActivity {
             line(28).add(LiftFlow.EFFORT_ASK, LABEL, 22, semibold()).max(360);
             LinearLayout feel = row();
             for (String e : LiftFlow.EFFORTS) effortChip(feel, LiftFlow.effortLabel(e), e.equals(said), v -> sendEffort(s, was, e));
+            String status = LiftFlow.effortStatus(said, was.felt);
+            if (!status.isEmpty()) line(26).add(status, MUTED, 20, semibold()).max(340);
         }
         space(8);
         LinearLayout nudge = row();
@@ -1196,7 +1198,7 @@ public class MainActivity extends ComponentActivity {
         long dropped = PhoneLink.timerDropped(this);
         if (dropped > TodayStore.timerDropShown(this) && System.currentTimeMillis() - dropped < 600_000) {
             TodayStore.timerDropShown(this, dropped);
-            toast("Your phone was out of reach, so that timer didn't start");
+            toast(PhoneLink.timerDroppedStart(this) ? "Your phone was out of reach, so that timer didn't start" : "That didn't reach your phone in time, so nothing changed");
         }
         PhoneTimer.State t = TodayStore.readTimer(this);
         // WHAT THE PHONE SAID about a command (a start too late, a timer that had changed, one already running): once.
