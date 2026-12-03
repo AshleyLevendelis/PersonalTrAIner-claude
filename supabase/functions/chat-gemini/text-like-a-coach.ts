@@ -68,7 +68,7 @@ export function textLikeACoach(text: string, ctx: TicContext = {}): string {
 
 /** What the door needs to know about the conversation, read off the request the client sent. */
 export function ticContextOf(request: unknown): TicContext {
-  const r = (request && typeof request === 'object' ? request : {}) as { context?: { display_name?: unknown; lift_doses?: unknown }; history?: unknown; message?: unknown }
+  const r = (request && typeof request === 'object' ? request : {}) as { context?: { display_name?: unknown; lift_doses?: unknown; held_lifts?: unknown }; history?: unknown; message?: unknown }
   const name = typeof r.context?.display_name === 'string' ? r.context.display_name : null
   const recentCoach = Array.isArray(r.history)
     ? r.history
@@ -82,7 +82,7 @@ export function ticContextOf(request: unknown): TicContext {
         .slice(-2)
         .map((t: { content: string }) => t.content)
     : []
-  const held = (r.context as { held_lifts?: unknown } | undefined)?.held_lifts
+  const held = r.context && r.context.held_lifts
   const heldLifts = Array.isArray(held) ? held.filter((x): x is string => typeof x === 'string' && !!x.trim()).slice(0, 10) : []
   return { name, recentCoach, userMessage: typeof r.message === 'string' ? r.message : null, liftDoses: readLiftDoses(r.context?.lift_doses), recentUser, heldLifts }
 }
