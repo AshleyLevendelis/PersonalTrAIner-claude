@@ -69,8 +69,10 @@ check('the history content really moved in rather than being dropped',
   /derivePRHistory/.test(panel) && /formatCompletedSummary/.test(panel)
   && /ExerciseStrengthChart/.test(panel))
 check('it reads cues from the catalogue', /entry\.form_cues\.map/.test(panel))
-check('it shows the rationale that used to appear only on other exercises',
-  /entry\.coach_note_swap/.test(panel))
+// 3 Dec 2026 (beta prep batch 3): the heading carries why-in-plan.ts's reason for THIS slot, never the catalogue note
+// on its own (an ankle-sprain note shown to a man with no ankle injury).
+check('it shows why the exercise is in HIS plan (why-in-plan.ts), not the catalogue note on its own',
+  /\{why && \(/.test(panel) && !/\{entry\.coach_note_swap\}/.test(panel))
 check('it shows muscles and equipment', /primary_muscles/.test(panel) && /entry\.equipment/.test(panel))
 // jointListDisplay exists because `lower_back_axial` is not a phrase — anyone
 // with a bad back once read "Loads your lower back axial" on a real screen.
@@ -97,7 +99,7 @@ check('the Muscles tab holds the map and nothing about history or the movement',
 check('the trend is on History with the PRs and sessions',
   /ExerciseStrengthChart/.test(tabBody('history')) && /trendLabel/.test(tabBody('history')) && /formatCompletedSummary/.test(tabBody('history')))
 check('How to holds the demonstration, the checked video, why it is in the plan and the cues',
-  /demo_image/.test(tabBody('howto')) && /demo_video_id/.test(tabBody('howto')) && /coach_note_swap/.test(tabBody('howto')) && /form_cues/.test(tabBody('howto')))
+  /demo_image/.test(tabBody('howto')) && /demo_video_id/.test(tabBody('howto')) && /data-testid="why-in-plan"/.test(tabBody('howto')) && /form_cues/.test(tabBody('howto')))
 check('...and the tab bodies were found (a missing slice cannot pass the checks above vacuously)',
   tabBody('howto').length > 500 && tabBody('summary').length > 50 && tabBody('history').length > 500)
 const sample = getExerciseEntry('Deadlifts')

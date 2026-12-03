@@ -135,7 +135,7 @@ check('the prompt carries it for THIS message, after the why-on-every-answer sec
 const block = appDecisionsFor('why dont i get a rest timer after my warm up sets')
 check('the block tells the coach to use the app\'s reason and never invent one', /answer with the app's OWN reason/.test(block) && /do not invent it/.test(block))
 check('...and says so when nothing matches', /No entry of the app's own reasons matches/.test(appDecisionsFor('hello')))
-check('the warm-up answer is in the block for his question', /no rest timer between warm-up sets/i.test(block) && /Why: /.test(block))
+check('the warm-up answer is in the block for his question', /every warm-up set starts a short rest/i.test(block) && /Why: /.test(block))
 for (const p of ['supabase/functions/chat-gemini/index.ts', 'supabase/functions/_shared/coach-rules.ts']) {
   check(`${p.split('/').slice(-2).join('/')} no longer says the timer starts after every set`, !/starts on its own the moment a set is logged/.test(read(p)) && /between warm-up sets there is none/.test(read(p)))
 }

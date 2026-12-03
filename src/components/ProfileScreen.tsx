@@ -79,7 +79,7 @@ import type { MesocycleWeek, UserProfile, TrainingDay, TrainingExperience, Equip
 import { describeActivity } from '@/lib/concurrent-activity'
 import { resolveExerciseName } from '@/lib/set-parse'
 import { resolveExerciseDislike } from '@/lib/fact-compiler'
-import { buildDataExport, downloadExport, summariseExport, deleteAllUserData } from '@/lib/user-data'
+import { buildDataExport, downloadExport, summariseExport, deleteMyAccount, ACCOUNT_DELETE_NOT_READY } from '@/lib/user-data'
 import { dietTargetCaveat, WORKING_WEIGHT_LIFTS, workingWeightProfileNote } from '@/lib/coach-voice'
 import { KitTicks } from '@/components/KitTicks'
 import type { KitController } from '@/lib/kit-change'
@@ -1063,10 +1063,11 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
   const handleDeleteEverything = async () => {
     if (!profileId || deleteConfirm.trim().toLowerCase() !== 'delete') return
     setDataBusy('delete')
-    const result = await deleteAllUserData(profileId)
+    // THE WHOLE ACCOUNT, SIGN-IN INCLUDED (his ruling 1 Dec 2026, "Yes, full delete"), all or nothing.
+    const result = await deleteMyAccount()
     setDataBusy(null)
     if (!result.ok) {
-      setSaveError(`Couldn't delete your data — ${result.error ?? 'try again'}.`)
+      setSaveError(result.error === ACCOUNT_DELETE_NOT_READY ? result.error : `Couldn't delete your account, so nothing was deleted — ${result.error ?? 'try again'}.`)
       return
     }
     // The rows are gone; the browser must not keep pointing at them. Reload
@@ -2275,7 +2276,7 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
 
             <div className="space-y-1.5 pt-3" style={{ borderTop: '1px solid var(--hairline)' }}>
               <p className="text-[0.6875rem] leading-snug text-muted-foreground">
-                Deleting removes your plan, your meals, every weigh-in and logged set, and your whole chat history. It cannot be undone, and there is no copy.
+                Deleting removes your account and its sign-in (your email too), your plan, your meals, every weigh-in and logged set, and your whole chat history. It cannot be undone, and there is no copy.
               </p>
               {!deleteArmed ? (
                 <Button

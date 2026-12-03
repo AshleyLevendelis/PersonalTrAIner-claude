@@ -141,28 +141,29 @@ export interface DeleteResult {
 }
 
 /**
- * Deletes the profile row, and with it every row that references it.
- *
- * ONE statement, on purpose. Every user-data table cascades from
- * fitness_profiles, so this cannot leave a partial wipe behind — which a
- * hand-written list of thirty deletes absolutely could, the first time
- * someone adds a table and forgets to add it to the list.
- *
- * The usage counter is cleared separately because it deliberately has no
- * foreign key: it must outlive the profile it is rate-limiting, so it cannot
- * cascade. Failing to clear it is NOT failure of the delete — the profile
- * and everything personal are already gone — so it is best-effort and does
- * not turn a successful deletion into a reported error.
+ * DELETES THE ACCOUNT ITSELF (his ruling 1 Dec 2026, "Yes, full delete"): every row he owns AND the sign-in, in one
+ * database transaction (`delete_my_account`, migration 20261201120000), so it is all or nothing. Then this phone forgets
+ * him. Refused before anything is deleted when the database does not have the function yet: a delete that took the data
+ * and left the sign-in is exactly what this replaces, so it never falls back to that.
  */
-export async function deleteAllUserData(profileId: string): Promise<DeleteResult> {
-  const { error } = await supabase.from('fitness_profiles').delete().eq('id', profileId)
-  if (error) return { ok: false, error: error.message }
-
+export const ACCOUNT_DELETE_NOT_READY = "Deleting your account isn't switched on yet, so nothing was deleted. Try again after the next update."
+export async function deleteMyAccount(): Promise<DeleteResult> {
+  let error: { message?: string; code?: string } | null = null
   try {
-    await supabase.from('ai_usage_daily').delete().eq('scope', `profile:${profileId}`)
-  } catch {
-    // See above: a leftover request count is not personal data and does not
-    // make the deletion incomplete in any way the user would care about.
+    ;({ error } = await supabase.rpc('delete_my_account'))
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) }
   }
+  if (error) {
+    // "Not switched on" ONLY when the function itself is missing (the lead's review): PostgREST's PGRST202, Postgres's
+    // 42883, or its "function ... does not exist". Any other error is said as itself.
+    const missing = error.code === 'PGRST202' || error.code === '42883' || /function[^]*delete_my_account[^]*does not exist|could not find the function[^]*delete_my_account/i.test(error.message ?? '')
+    return { ok: false, error: missing ? ACCOUNT_DELETE_NOT_READY : (error.message ?? 'try again') }
+  }
+  // The account is gone; the watch is told it is signed out (it keeps nothing), then the phone's session and keys go.
+  try { const { tellWatchSignedOut } = await import('./auth'); await tellWatchSignedOut() } catch { /* best effort: no watch */ }
+  try { await supabase.auth.signOut({ scope: 'local' }) } catch { /* the account no longer exists */ }
+  try { const { clearThisPhone } = await import('./auth'); clearThisPhone() } catch { /* best effort */ }
   return { ok: true }
 }
+

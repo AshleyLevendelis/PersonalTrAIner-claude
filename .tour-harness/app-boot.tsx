@@ -73,6 +73,14 @@ const MEALS_A_DAY = Number(new URLSearchParams(location.search).get('meals')) ||
 // ?fresh: a phone that holds no plan (a first open, or after signing out), for verify:welcome. An INPUT: what the
 // phone remembers, nothing about what the app shows.
 const FRESH_PHONE = new URLSearchParams(location.search).has('fresh')
+// &anchor-new: a person who signs up on this page lives on the page's fixed today too (an INPUT: the clock of the
+// profile setup makes, which has no id until the row is written). The page owns the clock (test:harness-clock), so the
+// new id's clock is set here, as the row is made. audit:beta-walk.
+if (FRESH_PHONE && new URLSearchParams(location.search).has('anchor-new')) {
+  ;(window as unknown as { __rowPatch?: Record<string, (row: Record<string, unknown>) => Record<string, unknown>> }).__rowPatch = {
+    fitness_profiles: raw => { const id = String(raw.id ?? crypto.randomUUID()); setDevClockOverride(id, ANCHOR_ISO); return { id } },
+  }
+}
 const NO_SNACKS = new URLSearchParams(location.search).has('no-snacks')
 const WEIGH = Number(new URLSearchParams(location.search).get('weigh')) || 80
 // ?setup-typo: he signed up TODAY and setup kept 187 kg (his live report, 14 Nov 2026). INPUTS only: the weight on the

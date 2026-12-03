@@ -75,7 +75,10 @@ export function ExerciseDetailPanel({
   exerciseId,
   profileId,
   initialTab = 'summary',
+  why = null,
 }: {
+  /** Why THIS slot is in THIS person's plan (why-in-plan.ts), or null: never the catalogue's note on its own. */
+  why?: string | null
   /** Reloads history and resets the tab when the dialog is (re)opened. */
   open?: boolean
   exerciseName: string | null
@@ -316,10 +319,10 @@ export function ExerciseDetailPanel({
                     )
                   )}
 
-                  {entry.coach_note_swap && (
-                    <div>
+                  {why && (
+                    <div data-testid="why-in-plan">
                       <p className="ds-label">Why it&apos;s in your plan</p>
-                      <p className="mt-1.5 text-[0.8125rem] leading-[1.5] text-text-tertiary">{entry.coach_note_swap}</p>
+                      <p className="mt-1.5 text-[0.8125rem] leading-[1.5] text-text-tertiary">{why}</p>
                     </div>
                   )}
                 <div>
@@ -388,7 +391,9 @@ export function ExerciseDetailDialog({
   exerciseId,
   profileId,
   initialTab = 'summary',
+  why = null,
 }: {
+  why?: string | null
   open: boolean
   onOpenChange: (open: boolean) => void
   exerciseName: string | null
@@ -408,6 +413,7 @@ export function ExerciseDetailDialog({
           exerciseId={exerciseId}
           profileId={profileId}
           initialTab={initialTab}
+          why={why}
         />
       </DialogContent>
     </Dialog>

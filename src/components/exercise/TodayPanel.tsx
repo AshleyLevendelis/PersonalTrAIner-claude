@@ -33,6 +33,7 @@ import { TOUR_PRACTICE_STOPS, TOUR_OPENS, setTourPracticeDay, useTourStage } fro
 import { computeSessionPRs } from '@/lib/pr-engine'
 import { getExerciseId, getExerciseEntry } from '@/lib/exercise-db'
 import { layoffStatus, easesWeights, NO_LAYOFF, type LayoffStatus } from '@/lib/layoff'
+import { restLiftName } from '@/lib/warmup-rest'
 import { getLastWorkingSessionDate } from '@/lib/set-log-store'
 import { addDays, dayNameOf } from '@/lib/session-move'
 import { lastDayOfBlock } from '@/lib/block-swap-until'
@@ -1524,7 +1525,7 @@ export function TodayPanel({
       logged: exs.map(ex => setsFor(ex.id ?? getExerciseId(ex.name), ex.name)),
       probeIndex,
       // The rest starts after every working set, so its label is the lift logged last.
-      recentIndex: restLabel ? exs.findIndex(ex => ex.name === restLabel) : null,
+      recentIndex: restLabel ? exs.findIndex(ex => ex.name === restLiftName(restLabel)) : null,
       probeAtLimit: probeIndex != null && rows[probeIndex].load_hold === 'stated_limit',
       fallback: todayNudge?.text ?? null,
       carry: carriedWeightFor,
@@ -2481,7 +2482,7 @@ function ExerciseList({
     const n = setsFor(ex.id ?? getExerciseId(ex.name), ex.name).length
     return n > 0 && n < ex.sets
   }
-  const recentExIndex = restLabel ? workout.exercises.findIndex(ex => ex.name === restLabel) : -1
+  const recentExIndex = restLabel ? workout.exercises.findIndex(ex => ex.name === restLiftName(restLabel)) : -1
   // A FINISHED SESSION HAS NO "NOW" (1 Nov 2026, whole-app test #6): finished short, the main lift still wore the
   // NOW marker as if she were mid-set.
   const lastOrNow = sessionStatus === 'finished' ? -1

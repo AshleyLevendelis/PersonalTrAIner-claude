@@ -91,7 +91,19 @@ async function main() {
   check('no loaded lift is prescribed past 20 reps in any loading week', over.length === 0, over.slice(0, 4))
   check('...or in any recovery week (a deload eases reps up by two, and still stops at 20)', overDeload.length === 0, overDeload.slice(0, 4))
   check('the ceiling binds: many loaded lifts sit at 18 to 20 reps (they were 22 to 29)', atCeiling > 100, atCeiling)
-  check('a lift with no number that can still be made harder (a cable, a machine, a band) is held to 20 too: "Cable Woodchops 3x19-24" (200 or more such slots read)', byFeelSlots >= 200 && byFeelOver.length === 0, { byFeelSlots, eg: byFeelOver.slice(0, 4) })
+  // THE FLOOR IS DERIVED, NOT HALVED (the lead's review, 3 Dec 2026): every slot whose lift can be made harder but that
+  // the pricing rule gives no number (a band; trunk work is priced since 3 Dec) is counted independently, and the check
+  // must read every one of them, and there must be enough of them (a band move in most of the eight plans) to mean it.
+  const { prescribeLoad } = await import('../src/lib/load-prescription')
+  let expectedByFeel = 0
+  for (const { profile, plan } of plans) for (const w of plan) for (const d of w.days) for (const e of d.exercises) {
+    const entry = getExerciseEntry(e.name)
+    if (!entry || entry.mechanics_tier === 'primer' || topOf(e.reps) == null || !ep.resistanceCanRise(entry)) continue
+    if (prescribeLoad(entry, profile, { targetRpeLabel: 'RPE 7-8', repRangeLabel: '10-12' } as never).starting_weight_kg == null && !loaded(e)) expectedByFeel++
+  }
+  const plansWithByFeel = plans.filter(({ plan }) => plan.some(w => w.days.some(d => d.exercises.some(e => { const en = getExerciseEntry(e.name); return !!en && en.mechanics_tier !== 'primer' && !loaded(e) && ep.resistanceCanRise(en) })))).length
+  check(`a lift with no number that can still be made harder (a band) is held to 20 too: "Cable Woodchops 3x19-24" (${byFeelSlots} read of the ${expectedByFeel} the pricing rule leaves by feel, in ${plansWithByFeel} of 8 plans)`,
+    byFeelSlots === expectedByFeel && plansWithByFeel >= 4 && byFeelOver.length === 0, { byFeelSlots, expectedByFeel, plansWithByFeel, eg: byFeelOver.slice(0, 4) })
   check('the rule for which lifts: a weight, a stack or a band, never bodyweight alone', ['Cable Woodchops', 'Ab Crunch Machine', 'Pallof Press', 'Band Lat Pulldown', 'Dumbbell Curls'].every(n => ep.resistanceCanRise(getExerciseEntry(n)!)) && ['Push-Ups', 'Reverse Crunch', 'Hanging Leg Raises'].every(n => !ep.resistanceCanRise(getExerciseEntry(n)!)))
   check('a bodyweight lift is NOT capped: reps are the only lever it has, and some plans do ask more than 20', weightlessOver > 0, weightlessOver)
 
@@ -155,7 +167,9 @@ async function main() {
       if ((topOf(helper) ?? 0) > 20) byFeelDiffer.push(`${e.name} W${w.week_number}: plan ${e.reps}, helper ${helper}`)
     }
   }
-  check('a lift with no number swapped in mid-plan is never printed past 20 either (150 or more read)', byFeelCompared >= 150 && byFeelDiffer.length === 0, { byFeelCompared, eg: byFeelDiffer.slice(0, 4) })
+  // Derived the same way: every by-feel slot in a loading week that the helper prices is compared, and that is most of them.
+  const byFeelLoading = plans.reduce((n, { plan }) => n + plan.filter(w => !w.is_deload).reduce((m, w) => m + w.days.reduce((k, d) => k + d.exercises.filter(e => { const en = getExerciseEntry(e.name); return !!en && en.mechanics_tier !== 'primer' && !loaded(e) && ep.resistanceCanRise(en) && topOf(e.reps) != null }).length, 0), 0), 0)
+  check(`a lift with no number swapped in mid-plan is never printed past 20 either (${byFeelCompared} of ${byFeelLoading} loading-week by-feel slots compared)`, byFeelLoading > 0 && byFeelCompared >= byFeelLoading * 0.75 && byFeelDiffer.length === 0, { byFeelCompared, byFeelLoading, eg: byFeelDiffer.slice(0, 4) })
   check('week 1 isolation lifts were compared (20 or more)', compared >= 20, compared)
   check('the plan and the swap helper print the same range for at least nine in ten of them', differ.length <= compared * 0.1, { compared, differ: differ.slice(0, 4) })
   check('...and the helper never prints a loaded lift past 20 either', plans.every(({ profile, plan }) => plan.every(w => w.days.every(d => d.exercises.every(e => {

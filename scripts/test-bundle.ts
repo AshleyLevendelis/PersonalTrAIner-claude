@@ -384,6 +384,8 @@ console.log('\n2b. The coach is not on the path to first paint')
   // MEASURED 663 on the merged tree.
   // MOVED 28 Nov 2026: 672 -> 678, Builder E's item 1 (four coach routes: their rows in the shared action list and the
   // receipts, which the first paint carries). MEASURED 672 that day; the last commit measured 671.
+  // MOVED 1 Dec 2026: 678 -> 685, Builder B1's beta prep (the testing week's hand-held price, in the plan code the first
+  // chunk carries). MEASURED 677 on the branch without it, 678 with it; 8 kB over 677.
   // MOVED 1 Dec 2026 by Builder W2: 678 -> 680, the phone's timer on the watch (the timer store now announces each write
   // so the phone-only watch bridge can send it; everything else of it is lazy). MEASURED 677.49 kB on the branch head
   // (7 bytes under the rounding line) and 677.58 with it; the warm-up rows were kept off the first load by moving code.
@@ -943,7 +945,13 @@ console.log('\n3. Nothing has crept back up')
   // (phone-only or lazy: the watch-command reader, the round-log hand-over, the effort answers). MEASURED 3780 (on the
   // line) with the full-screen round field moved off the first paint, which took first paint from 679 to 677.
   // MERGED 3 Dec 2026 by the lead (coach round 10 + the watch round): MEASURED 3783 together; the 3790 line kept.
-  const TOTAL_BUDGET_KB = 3790
+  // MOVED 1 Dec 2026 by Builder B1: 3770 -> 3780, beta prep (the full account delete, the coach-down answer, the
+  // oily-fish cap for a pregnant week). MEASURED 3772 with them; under 3770 before them on this branch.
+  // MOVED 3 Dec 2026 by Builder B2: 3780 -> 3785, beta prep (double progression in print, a rest after every warm-up,
+  // trunk starting weights, why it's in your plan). MEASURED 3780.4 with them, while the full program moved to its own
+  // chunk took a deploy's re-download 523 -> 519 kB gzipped and first paint 679 -> 675 (da110b7 -> this branch).
+  // MERGED 3 Dec 2026 by the lead (round 12: beta prep + the watch follow-up): MEASURED 3796 together.
+  const TOTAL_BUDGET_KB = 3800
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

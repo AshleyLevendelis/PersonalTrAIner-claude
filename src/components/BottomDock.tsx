@@ -18,6 +18,7 @@ import { Timer } from 'lucide-react'
 import { useActiveSession } from '@/hooks/useActiveSession'
 import { useDeadlineTick } from '@/hooks/useDeadlineTick'
 import { useTimers } from '@/hooks/useTimers'
+import { isWarmupRestLabel } from '@/lib/warmup-rest'
 import { useViewportInset } from '@/hooks/useViewportInset'
 import { TAB_BAR_HEIGHT_PX } from '@/components/BottomTabBar'
 import { useBottomDockHeight } from '@/hooks/useBottomDockHeight'
@@ -60,8 +61,10 @@ export function BottomDock() {
   // rather than a prop; ExerciseRow picks it up, force-expands, and focuses
   // the target set's input once it has painted. Navigates to the Exercise
   // tab first if the user is elsewhere.
+  const nextWord = isWarmupRestLabel(restLabel) ? 'warm-up' : 'set'
   const handleStartNextSet = () => {
-    if (restTargetSetNumber != null && restLabel) {
+    // A rest between warm-ups leads into the next warm-up, which is not a working set to focus (warmup-rest.ts).
+    if (restTargetSetNumber != null && restLabel && !isWarmupRestLabel(restLabel)) {
       requestSetFocus({ exerciseName: restLabel, setNumber: restTargetSetNumber })
     }
     dismissRest()
@@ -208,7 +211,7 @@ export function BottomDock() {
         <div className="rounded-xl bg-card/95 glow-mint-box backdrop-blur-sm shadow-lg px-3.5 py-2 inline-flex items-center gap-2 text-lg font-bold tabular-nums text-primary-text">
           <Timer className="size-5 text-primary-text shrink-0" />
           {isOverrun
-            ? (restTargetSetNumber != null ? `Rest complete — set ${restTargetSetNumber}` : 'Rest complete')
+            ? (restTargetSetNumber != null ? `Rest complete — ${nextWord} ${restTargetSetNumber}` : 'Rest complete')
             : formatDuration(restMs)}
         </div>
       </div>
@@ -229,7 +232,7 @@ export function BottomDock() {
               <div className="min-w-0" data-testid="rest-complete">
                 <p className="text-[1.5rem] font-bold leading-tight text-primary-text">Rest complete</p>
                 {restTargetSetNumber != null && (
-                  <p className="mt-0.5 text-base leading-tight text-foreground">Ready for set {restTargetSetNumber}?</p>
+                  <p className="mt-0.5 text-base leading-tight text-foreground">Ready for {nextWord} {restTargetSetNumber}?</p>
                 )}
               </div>
             </div>

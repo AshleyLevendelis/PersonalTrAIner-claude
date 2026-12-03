@@ -350,7 +350,8 @@ const profile: UserProfile = {
   // wrote myself renders.
   equipment_access: WALKER ? 'bodyweight' : SAM ? 'minimalist' : LEG_CURL ? 'home_gym' : 'full_gym', injuries: MOBILITY || SAM ? ['shoulders'] : [],
   training_style: WALKER || OFF_STYLE ? 'functional' : MOBILITY || SAM ? 'bodybuilding' : 'hybrid',
-  training_experience: WALKER || MOBILITY ? 'beginner' : 'intermediate', session_duration_preference: MOBILITY ? '90+' : SAM ? '30-45' : '45-60',
+  // &exp=beginner (3 Dec 2026, B2): the same seeded plan at another level, so a beginner's card can be read on screen.
+  training_experience: (new URLSearchParams(location.search).get('exp') as UserProfile['training_experience'] | null) ?? (WALKER || MOBILITY ? 'beginner' : 'intermediate'), session_duration_preference: MOBILITY ? '90+' : SAM ? '30-45' : '45-60',
   workout_split_preference: LEG_CURL ? 'push_pull_legs' : SAM ? 'ai_recommendation' : 'upper_lower',
   training_days: DAYS.map((day, i) => ({ day, available: availableIdx.has(i) })),
   weekly_schedule: {}, dietary_preferences: new URLSearchParams(location.search).get('ate') === '1' || new URLSearchParams(location.search).get('nutfree') === '1' ? ['nut-free'] : [],

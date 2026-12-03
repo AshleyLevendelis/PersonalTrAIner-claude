@@ -61,25 +61,60 @@ Data used to track you: **none**. Every item below is **linked to the user** and
 Photos sent to the coach are read once and not stored, so they are not "collected" in Apple's sense; say so in the
 review notes.
 
-## Google: Data safety form
+## Google: Data safety form (re-derived from the code, 1 Dec 2026, Builder B1; was "steps only")
 
-- Does the app collect or share user data? **Yes, collects. Does not share** (Google's Gemini service processes coach
-  messages on our behalf, which Google's form counts as a service provider, not sharing).
-- Encrypted in transit: **Yes**. Can users ask for data to be deleted: **Yes** (Profile, Your data, Delete all).
-- Data types collected, all **required for app functionality**, none optional except where marked:
-  - Personal info: Email address (optional)
-  - Health and fitness: Health info; Fitness info (steps optional)
-  - Messages: Other in-app messages (the coach chat)
-  - App activity: Other user-generated content (logged sets and meals, and a coach reply he chooses to report)
+Each line names where the app reads or stores it, so the answer can be re-checked when the code changes.
+
+- Does the app collect or share user data? **Yes, collects. Does not share** (Google's Gemini writes the coach's
+  replies and Resend sends report emails, both as service providers acting for us, which the form does not count as
+  sharing).
+- Encrypted in transit: **Yes**. Can users ask for data to be deleted: **Yes**: in the app (Profile > Your data >
+  Delete everything, which deletes the account and its sign-in once migration 20261201120000 is applied,
+  `src/lib/user-data.ts` `deleteMyAccount`) and a web link (the privacy page's deletion section, wording with Ashley).
+- Data types collected, all for **app functionality**; optional ones marked:
+  - **Personal info: Email address** (optional; Profile > Account, Supabase auth).
+  - **Health and fitness: Health info**: weight, height, date of birth, injuries and health conditions told to the app,
+    allergies, the pregnancy tick and due date (`fitness_profiles`, `daily_metrics`).
+  - **Health and fitness: Fitness info**: logged sets, workouts, cardio, meals and water (`exercise_set_logs`,
+    `workout_sessions`, `cardio_logs`, `meal_events`, `water_logs`); **steps** (optional, `daily_steps`,
+    `src/lib/health-steps.ts`); **heart rate**: each session's average and highest, from the watch or a strap
+    (optional, stored on the session/cardio row, `health-steps.ts` readSamples heartRate, `heart-strap.ts`);
+    **resting heart rate** (optional, `daily_resting_heart_rate`, `health-heart.ts`); **distance and active calories**
+    of a recorded walk or run, and a watch workout's calories (optional, on the cardio or session row);
+    **workouts the watch recorded** (optional, read to offer logging, `health-steps.ts` queryWorkouts; kept only when he
+    taps Log); **sleep** (optional, read on the phone each time and NOT stored, `health-sleep.ts`; a short summary goes
+    with a message he sends the coach).
+  - **Location: Precise location** (optional): a walk, jog or run's route from the watch's GPS, kept with that walk,
+    his alone, deletable (`workout_routes`, `src/lib/workout-routes.ts`; `android/wear` ACCESS_FINE_LOCATION).
+  - **Messages: Other in-app messages**: the coach chat (`chat_messages`).
+  - **Photos**: a photo sent to the coach is read once to answer and not stored (say so in the review notes; Google may
+    not count it as collected).
+  - **App activity: App interactions** and **App info and performance: Crash logs, Diagnostics** (optional, only for a
+    tester who switches on Profile > Help test the app: screens, taps, typing except passwords, emails and marked boxes,
+    errors; kept 90 days, reports 1 year; `tester_events`, `tester_reports`, `src/lib/tester-log.ts`).
+  - **App activity: Other user-generated content**: a coach reply he reports, and bug reports with an optional picture of
+    the screen (`coach_reply_reports`, `tester_reports`).
+  - **Device or other IDs**: the phone's notification token, to send the coach's messages (optional, only when
+    notifications are switched on; `push_subscriptions`, `src/lib/native-push.ts`).
 - **AI-generated content** (Google's policy): the coach's replies are written by AI. Each one has a flag that reports
   it from inside the app (reason + optional note, kept for review and emailed to the developer through Resend, an
   email service acting on our behalf). Say so in the Play Console's content questions.
 
-## Google: Health Connect declaration
+## Google: Health Connect declaration (re-derived 1 Dec 2026; the phone manifest declares exactly these reads)
 
-- Permission: **Steps (read)** only.
-- Why: "Shows the user's daily step count on their Home screen and lets the coach take today's activity into account
-  when it gives training and nutrition advice. Steps are read only when the user switches it on in Profile."
+Every read is asked only when he switches its feature on in Profile (`src/lib/health-steps.ts` requestAuthorization),
+never at open; every write permission and every other type is removed in `android/app/src/main/AndroidManifest.xml`.
+
+| Permission | What it is for | Where |
+|---|---|---|
+| READ_STEPS | Today's steps on Home; steps during a recorded walk or run | `health-steps.ts` queryAggregated steps |
+| READ_DISTANCE | The distance of a recorded walk or run, and of a watch workout | queryAggregated distance |
+| READ_ACTIVE_CALORIES_BURNED | Calories of a recorded walk or run, and of a watch workout (never changes the food target) | queryAggregated calories |
+| READ_HEART_RATE | Each session's average and highest heart rate; time in heart rate zones | readSamples heartRate |
+| READ_RESTING_HEART_RATE | Resting heart rate against his usual, on Progress and for the coach | readSamples restingHeartRate |
+| READ_EXERCISE | Workouts the watch recorded, offered for one-tap logging | queryWorkouts |
+| READ_SLEEP | Last night against his usual, on Home and for the coach (not stored) | readSamples sleep |
+
 - Privacy policy link: https://personal-tr-a-iner-claude-yco8.vercel.app/privacy.html
 
 ## Apple: notes for the reviewer

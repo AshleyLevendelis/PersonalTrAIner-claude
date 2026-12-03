@@ -119,10 +119,13 @@ export function exerciseCoachLine(input: CoachLineInput): { text: string; source
     ? (carried.isBodyweight ? null : { text: kgText(carried.kg, ex.unit), same: true })
     : planKg != null ? { text: kgText(planKg, ex.unit), same: false } : null
 
+  // THE LAST SET NAMES ITS LIFT (beta prep, 1 Dec 2026): "One set left." after the first set of a two-set warm-up drill,
+  // under a session of eighteen, read as the whole session nearly done.
   if (left <= 1) {
-    if (probe) return { text: 'One set left. Stop with 3 or 4 reps still in you.', source: 'last-set' }
-    if (!weight) return { text: 'One set left.', source: 'last-set' }
-    return { text: weight.same ? 'One set left. Same weight.' : `One set left: ${weight.text}.`, source: 'last-set' }
+    const last = `One set left on ${ex.name}`
+    if (probe) return { text: `${last}. Stop with 3 or 4 reps still in you.`, source: 'last-set' }
+    if (!weight) return { text: `${last}.`, source: 'last-set' }
+    return { text: weight.same ? `${last}. Same weight.` : `${last}: ${weight.text}.`, source: 'last-set' }
   }
   if (probe) {
     return {

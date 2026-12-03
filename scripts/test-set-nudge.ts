@@ -61,7 +61,8 @@ check('5. line', setNudgeLine({ reps: 14, fromSet: 1, kg: 92.5, direction: 'up' 
 
 // 6. the grid uses it: the blank box AND the line, under the effort question's gate
 const grid = readFileSync(new URL('../src/components/exercise/SetGrid.tsx', import.meta.url), 'utf8').replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '')
-check('6a. the blank box takes the nudged weight', /const nudge = blank\.source === 'carried' \? nudgeFor\(ref\) : null\s*return nudge \? \{ \.\.\.blank, text: String\(nudge\.kg\) \}/.test(grid))
+// (1 Dec 2026, beta prep #1) the testing week's next box, which starts empty, asks for the nudge too (up only there).
+check('6a. the blank box takes the nudged weight', /const nudge = blank\.source === 'carried'(?: \|\| \(calibrationProbe && ref\.setNumber > 1\))? \? nudgeFor\(ref\) : null\s*return nudge \? \{ \.\.\.blank, text: String\(nudge\.kg\) \}/.test(grid))
 check('6b. the line is rendered', /setNudgeLine\(nudge\)/.test(grid) && /data-testid="set-nudge"/.test(grid))
 check('6c. gated like the effort question, and off after a break', /enabled: askEffort && !ignoreLastTime/.test(grid))
 

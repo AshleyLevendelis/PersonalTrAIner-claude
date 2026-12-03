@@ -865,13 +865,25 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
   // reads "ResizeObserver-based scroll instead of setTimeout/useEffect
   // [messages]". Onboarding was still on the approach that was abandoned.
   // Same pattern here: watch the CONTENT BOX, not the data.
+  // NEVER PAST THE QUESTION (beta prep, 1 Dec 2026): a card taller than the screen (the diet ticks) scrolled to its
+  // foot and opened with its own question cut off under the header. The view stops with the question at the top; the
+  // rest is a scroll down, in reading order. With the keyboard up the box being typed in wins, as before.
+  // ...and on the summary the summary is the screen: it opens under the last question, so it is scrolled to as before.
+  const keyboardOpenRef = useRef(false)
+  keyboardOpenRef.current = isKeyboardOpen
+  const reviewOpenRef = useRef(false)
+  reviewOpenRef.current = reviewOpen
   const scrollToBottom = useCallback((force = false) => {
     if (!force && !isNearBottomRef.current) return
     // rAF so the scroll runs after layout, not against a height React has
     // mutated but the browser has not measured yet.
     requestAnimationFrame(() => {
       const el = scrollRef.current
-      if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'instant' as ScrollBehavior })
+      if (!el) return
+      const bottom = el.scrollHeight - el.clientHeight
+      const q = keyboardOpenRef.current || reviewOpenRef.current ? null : el.querySelector('[data-onboarding-question]')
+      const qTop = q ? q.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - 12 : Infinity
+      el.scrollTo({ top: Math.max(0, Math.min(bottom, qTop)), behavior: 'instant' as ScrollBehavior })
     })
   }, [])
 

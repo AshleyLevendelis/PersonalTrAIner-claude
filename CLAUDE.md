@@ -1952,6 +1952,18 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   the meal. Today and past days only (a day ahead has no circle to tap); 44px reach. `verify:meal-tick`
 
 ### His ruling of 1 Dec 2026
+- **Delete my account, sign-in included: his ruling 1 Dec 2026, "Yes, full delete"**: Profile's Delete everything, after
+  the typed confirm, removes every row he owns AND the sign-in and email, in one database transaction (data first, the
+  sign-in last; all or nothing); before the migration is applied it refuses and deletes nothing. It NARROWS "History is
+  permanent" for this one act. `test:rls-local` §14, `test:user-data`. Needs migration 20261201120000
+- **A pregnant week holds at most two portions of oily fish: his ruling 1 Dec 2026, "Build new plans under it"**: the
+  week the app chooses never serves more (one portion a rotation cycle, so any seven days in a row hold two at most);
+  a meal she picked is never removed and is still counted and said, as before; the tuna rule is unchanged.
+  `test:pregnancy-oily-cap`, `measure:pregnancy-oily-fish` (90 of 110 rolling weeks over before, 0 after)
+- **When the coach can't be reached, the app answers "what should I do today?": his ruling 1 Dec 2026, "App answers it"**:
+  today's session from the plan (its name and exercises) and one line that the coach is briefly unavailable and the plan
+  still works; no advice. Every other failure says the plan, logging and meals still work. `test:coach-down-answer`,
+  `verify:chat-errors` §5
 - **Next focus: "Private beta prep"** (over faster food logging, a week-to-week coach, and a tidy-up). First the
   new-person path (setup, the first week's weights, the first day) is walked and fixed, together with the small known
   gaps; then 5-10 people are invited. **Inviting anyone ends "No live users yet"**: the invite itself needs his word,

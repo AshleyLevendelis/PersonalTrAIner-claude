@@ -658,7 +658,11 @@ function ageAdjustment(age: number): number {
   return Math.max(0.7, 1 - (age - 40) * 0.007)
 }
 
-export type LoadingMode = 'barbell' | 'ez_bar' | 'dumbbell' | 'single_implement' | 'stack'
+/**
+ * 'ball': a medicine ball (3 Dec 2026, the lead's review): whole kilos from 2 kg, one step rule everywhere, where it used
+ * to fall through to 'stack' and take a machine's 5 kg floor and 2.5 kg pins.
+ */
+export type LoadingMode = 'barbell' | 'ez_bar' | 'dumbbell' | 'single_implement' | 'stack' | 'ball'
 
 /**
  * The exercise database distinguishes plural 'dumbbells' (two implements, one
@@ -694,6 +698,7 @@ export function loadingMode(entry: ExerciseEntry): LoadingMode {
   // it the honest 5kg floor and costs it nothing at the top.
   if (entry.equipment.some(e => e === 'barbell' || e === 'trap bar' || e === 't-bar'
     || e === 'smith machine')) return 'barbell'
+  if (entry.equipment.includes('medicine ball')) return 'ball'
   return 'stack'
 }
 
@@ -783,6 +788,7 @@ const LOADING_FLOOR_KG: Record<LoadingMode, number> = {
   barbell: 20,
   ez_bar: 10,
   stack: 5,
+  ball: 2,
 }
 
 export function getEquipmentFloorKg(entry: ExerciseEntry): number {
@@ -825,6 +831,7 @@ export const LOADING_CEILING_KG_PER_HAND_OR_TOTAL: Record<LoadingMode, number> =
   barbell: 300,
   ez_bar: 60,
   stack: 100,
+  ball: 12,
 }
 
 // Leg press sits on the 'stack' loading mode but is a fundamentally
@@ -1054,6 +1061,7 @@ const PLATE_STEP_KG: Record<LoadingMode, number> = {
   barbell: 2.5,
   ez_bar: 2.5,
   stack: 2.5,
+  ball: 1,
 }
 
 export function plateStepKg(mode: LoadingMode): number {
@@ -1113,17 +1121,36 @@ export function probeNextKg(
   feel: 'easy' | 'right' | 'hard',
   entry: ExerciseEntry | undefined,
   profile: UserProfile | null | undefined,
+  /** The reps the set above did, and today's rep range, when known: an Easy set past the range moves further. */
+  done?: { reps: number; range: [number, number] | null },
+  /** No heavier weight today (from 28 weeks pregnant, the first session back after a break): Easy holds the weight. */
+  noUp = false,
 ): number {
   if (!(baseKg > 0)) return baseKg
   if (feel === 'right') return baseKg
+  if (feel === 'easy' && noUp) return baseKg
   const mode = entry ? loadingMode(entry) : 'stack'
   const step = plateStepKg(mode)
   if (feel === 'easy') {
     // About 10%, at least one step. NOT the ladder's top rung: that is forced a step above the 5% rung, so on a light
     // bar it is two steps (25 -> 30 kg, +20%). A stated kit limit still caps it, at the same weight if it is reached.
-    const up = Math.max(roundToPlate(baseKg * 1.10, mode), baseKg + step)
-    const stated = entry && profile ? statedCeilingKg(entry, profile) : null
-    return Number((stated != null && up > stated ? Math.max(baseKg, Math.min(stated, up)) : up).toFixed(2))
+    let up = Math.max(roundToPlate(baseKg * 1.10, mode), baseKg + step)
+    // EASY AND PAST THE RANGE MOVES BY WHAT THE SET SHOWED (beta prep #1, 1 Dec 2026; CSCS, mine, the lead's approval):
+    // "Easy" is 5 or more reps left, so the set's reps plus 5 is a floor on what he could do; the next set aims at the
+    // top of the range with 3 left (about RPE 7). Rounded DOWN to a real step, never more than 20% over the set just
+    // done in one go (the testing week's ceiling on a single jump), never less than the old step.
+    if (done && done.range && done.reps >= done.range[0]) {
+      const e1rm = baseKg * (1 + (done.reps + 5) / 30)
+      const target = Math.min(e1rm / (1 + (done.range[1] + 3) / 30), baseKg * 1.2)
+      const stepped = baseKg + Math.floor((target - baseKg) / step + 1e-9) * step
+      if (stepped > up) up = Number(stepped.toFixed(2))
+    }
+    // EVERY CEILING (the lead's review of b1575ff, MUST 2): the table and his stated kit limit (effectiveLoadingCeilingKg)
+    // and the improvised-implement cap, never below the set just done.
+    const cap = entry && profile
+      ? Math.min(effectiveLoadingCeilingKg(entry, categorize(entry), profile), isImprovisedLoadImplement(entry) ? IMPROVISED_IMPLEMENT_CEILING_KG[profile.training_experience || 'novice'] : Infinity)
+      : Infinity
+    return Number((up > cap ? Math.max(baseKg, cap) : up).toFixed(2))
   }
   const down = Math.min(roundToPlate(baseKg * 0.95, mode), baseKg - step)
   return Number(Math.max(step, down).toFixed(2))
@@ -1218,6 +1245,9 @@ export function roundToPlate(kg: number, mode: LoadingMode): number {
     case 'ez_bar':
       // Below bar weight, prescribe the bar itself.
       return kg <= floor ? floor : Math.round(kg / step) * step
+    case 'ball':
+      // Whole kilos from 2 kg (a medicine ball).
+      return Math.max(floor, Math.round(kg / step) * step)
     case 'stack':
       // Cable and machine stacks have no bar to floor against — applying the
       // barbell's 20kg minimum here inflated light isolation work.
@@ -1253,6 +1283,8 @@ function realStepTotalKg(mode: LoadingMode, category: string | null): number {
       return 4
     case 'single_implement':
       return 2
+    case 'ball':
+      return 1
     case 'stack':
       return category === 'leg_press' ? 5 : 2.5
   }
@@ -1474,11 +1506,22 @@ export function isImprovisedLoadImplement(entry: ExerciseEntry): boolean {
 // reproduction (37yo/87kg male, advanced, unknown lifts) landed a first-ever
 // deadlift working set at 130kg under the old flat 0.85 — these values bring
 // that same profile to ~70-72.5kg instead.
+//
+// REVISED 1 Dec 2026 (beta prep #1; CSCS, mine, the lead's approval): those values made the testing week a warm-up.
+// Measured on an 85 kg man, the undiscounted estimate at week 1's easy RPE 5-6 against what he was given: intermediate
+// squat 85 / 42.5, bench 55 / 27.5, deadlift 112.5 / 55; advanced deadlift 140 / 62.5; and Ashley himself, an
+// experienced man, found three lifts in one session far too light. A testing set should be one the person can clearly
+// do for the reps at about RPE 6-7, which at these reps is within a plate step of the undiscounted RPE 5-6 figure, so the
+// factor sits near 1 and keeps only room for the estimate being wrong; the warm-up ramp before the set and the "How was
+// set 1?" answer after it catch an overclaimed level, which halving everybody did not need to. A beginner stays at 0.55
+// (the table's guess is least certain, and technique comes first); a novice sits between.
+/** From 60, the testing week's factor is at most this (MUST 4, 3 Dec 2026). */
+const OLDER_TESTING_WEEK_FACTOR_MAX = 0.70
 const CALIBRATION_WEEK_CONSERVATISM_BY_EXPERIENCE: Record<TrainingExperience, number> = {
   beginner: 0.55,
-  novice: 0.55,
-  intermediate: 0.50,
-  advanced: 0.45,
+  novice: 0.70,
+  intermediate: 0.85,
+  advanced: 0.85,
 }
 
 // Every loading week after a trainee's calibration week, for as long as an
@@ -1508,6 +1551,7 @@ const UNVERIFIED_RAMP_STEP_KG: Record<LoadingMode, number> = {
   dumbbell: 2,
   single_implement: 2,
   stack: 5,
+  ball: 1,
 }
 
 export function unverifiedRampStepKg(entry: ExerciseEntry): number {
@@ -2015,6 +2059,43 @@ function flaggedJointLoadFactor(entry: ExerciseEntry, profile: Pick<UserProfile,
   return (entry.loads_joints ?? []).some(j => flagged.has(j)) ? FLAGGED_JOINT_LOAD_FACTOR : 1
 }
 
+/**
+ * A STARTING WEIGHT FOR LOADED TRUNK WORK (beta prep #4, 3 Dec 2026; CSCS, mine). Trunk rotation and flexion strength
+ * is not predicted by any barbell lift, which is why categorize gives core no anchor (12 Sep 2026: a 27.5 kg Russian
+ * twist off a squat fraction). But "Choose by feel" left 92 of 2,340 week-1 loaded trunk moves with no number, and a
+ * beginner met "type the weight" with nothing to go on (the beta walk, #4). So these get a deliberately LIGHT start from
+ * the person, not from a lift: a hand-held implement (medicine ball, dumbbell) at about 5-11% of body weight by
+ * experience, which for an 85 kg intermediate man is an 8 kg ball or bell and for a 63 kg intermediate woman 4 kg; a
+ * cable or machine stack three times that (the stack's pulley and cam make the pin number read high, and a cable crunch
+ * at 20-25 kg is an ordinary start for that man); a landmine rotation that load on the bar's end over the bar itself.
+ * Rounded DOWN to a real step, never past a stated kit limit. The progression lever stays reps and tempo first, the
+ * basis says so, and his own log replaces the number from the next session. Medicine-ball slams and wrist drills are
+ * warm-up moves, priced by warmup.ts, so only the core pattern is priced here.
+ */
+const TRUNK_BODYWEIGHT_FRACTION: Record<TrainingExperience, number> = { beginner: 0.05, novice: 0.07, intermediate: 0.09, advanced: 0.11 }
+const TRUNK_STACK_MULTIPLIER = 3
+export function trunkStartKg(entry: ExerciseEntry, profile: UserProfile): number | null {
+  if (entry.movement_pattern !== 'core' || !isExternallyLoaded(entry) || !(Number(profile.weight_kg) > 0)) return null
+  const mode = loadingMode(entry)
+  const female = profile.gender === 'female' ? 0.7 : 1
+  const held = Number(profile.weight_kg) * TRUNK_BODYWEIGHT_FRACTION[profile.training_experience || 'novice'] * female
+  const isBall = entry.equipment.includes('medicine ball')
+  const raw = mode === 'barbell' ? LOADING_FLOOR_KG.barbell + held
+    : mode === 'stack' && !isBall ? held * TRUNK_STACK_MULTIPLIER
+    : held
+  const step = isBall ? 1 : PLATE_STEP_KG[mode]
+  const floor = isBall ? 2 : LOADING_FLOOR_KG[mode]
+  // A one-sided version (one arm on the cable) takes half, as every one-sided lift does (isPerSideLoad).
+  const sided = isPerSideLoad(entry) && mode !== 'barbell' ? raw / 2 : raw
+  let kg = Math.max(floor, Math.floor(sided / step + 1e-9) * step)
+  const stated = statedCeilingKg(entry, profile)
+  if (stated != null && kg > stated) kg = stated
+  return Number(kg.toFixed(2))
+}
+
+/** His 30 Aug 2026 ruling's sentence, said wherever a never-logged lift is held at its estimate (and his 3 Dec "Never past it, ask for a set"). */
+export const ESTIMATE_CEILING_BASIS = 'This is as far as the estimate goes — it has caught up with what the standards predict for you, so it holds here until there is something real to work from. Log a set and the number can start moving again.'
+
 export function prescribeLoad(
   entry: ExerciseEntry,
   profile: UserProfile,
@@ -2034,6 +2115,27 @@ export function prescribeLoad(
   }
 
   const category = categorize(entry)
+  // LOADED TRUNK WORK GETS A LIGHT STARTING WEIGHT (beta prep #4, 3 Dec 2026; CSCS, mine): see trunkStartKg.
+  // A weight the caller has already worked out (the plan's own step, a logged weight) is kept, rounded, as for any lift.
+  const trunkStart = !category ? trunkStartKg(entry, profile) : null
+  const trunk = trunkStart != null && options.forceStartingWeightKg != null
+    ? roundToPlate(options.forceStartingWeightKg, loadingMode(entry))
+    : trunkStart
+  if (trunk != null) {
+    // EVERY CEILING HOLDS ON A FORCED TRUNK WEIGHT TOO (the lead's review of b1575ff, MUST 1): the table, his stated
+    // kit limit and the improvised-implement cap, as on every other lift.
+    const cap = Math.min(effectiveLoadingCeilingKg(entry, null, profile), isImprovisedLoadImplement(entry) ? IMPROVISED_IMPLEMENT_CEILING_KG[profile.training_experience || 'novice'] : Infinity)
+    const kg = Math.min(trunk, cap)
+    const stated = statedCeilingKg(entry, profile)
+    return {
+      starting_weight_kg: kg,
+      display: `~${kg}kg`,
+      basis: 'A light start from your body weight and level: add reps before weight.',
+      load_source: 'estimate',
+      per_set: null,
+      hold: kg < trunk ? (stated != null && kg >= stated ? 'stated_limit' : 'implement') : null,
+    }
+  }
   if (!category) {
     return {
       starting_weight_kg: null,
@@ -2141,7 +2243,11 @@ export function prescribeLoad(
       // conservative body compounds to absurdity (a 100kg man on 2kg
       // dumbbells) without adding safety.
       const experienceTier = profile.training_experience || 'novice'
-      estimate *= CALIBRATION_WEEK_CONSERVATISM_BY_EXPERIENCE[experienceTier]
+      // FROM 60, AT MOST 0.70 (the lead's review of b1575ff, MUST 4; CSCS, mine): tendon and joint tolerance falls faster
+      // with age than the strength tables do, and an overclaimed level costs more to an older trainee, so an
+      // intermediate or advanced lifter from 60 tests at the novice's margin. A beginner keeps 0.55.
+      const factor = CALIBRATION_WEEK_CONSERVATISM_BY_EXPERIENCE[experienceTier]
+      estimate *= (profile.age ?? 0) >= 60 ? Math.min(factor, OLDER_TESTING_WEEK_FACTOR_MAX) : factor
     }
 
     // A per-side prescription is half the standard's total — two-implement
@@ -2284,7 +2390,7 @@ export function prescribeLoad(
               // reps instead and over saying nothing: ASK FOR ONE REAL SET.
               // So this says what is happening, why, and the one thing that
               // changes it.
-              ? 'This is as far as the estimate goes — it has caught up with what the standards predict for you, so it holds here until there is something real to work from. Log a set and the number can start moving again.'
+              ? ESTIMATE_CEILING_BASIS
               : 'Still no logged number for this lift, so this week goes up by one small step from last time, capped by the standards estimate. Log it and let the effort target correct it.')
           : fromKnownWeight
             ? 'Seeded from the working weight you reported for this lift. Let the effort target correct it if it has changed.'

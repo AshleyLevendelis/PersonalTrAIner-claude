@@ -804,9 +804,6 @@ export async function swapExerciseInMesocycle(params: SwapExerciseParams): Promi
       : undefined
     const built = await buildReplacementSlot(slot, newExercise, profile, week, isMainLift, planCalibrates, previous)
     const replaced: Exercise = { ...built, swapped_for: slot.swapped_for ?? slot.name }
-    if (!week.is_deload && typeof replaced.suggested_load_kg === 'number' && replaced.suggested_load_kg > 0) {
-      previousLoadingKg = replaced.suggested_load_kg
-    }
     // A press swapped into an isolation slot goes in with the compounds (withCompoundPlaced, 30 Nov 2026).
     const exercises = withCompoundPlaced(clearOrphanedSupersetLabels(
       day.exercises.map((e, i) => (i === exIndex ? replaced : e))
@@ -821,7 +818,13 @@ export async function swapExerciseInMesocycle(params: SwapExerciseParams): Promi
     // promises, and the week-balance pass had trimmed a set off another day (one already gone, in the walk). One session
     // that reverts next week is not worth re-balancing a week for (CSCS, mine; the addition's rule of 7 Nov 2026). The
     // whole-block swap keeps the pass: it changes the shape of every week it reaches.
-    replacedByWeek.set(weekNumber, settleWeek({ ...week, days }, dayName, profile, { weekBalance: scope !== 'today' }).week)
+    const settled = settleWeek({ ...week, days }, dayName, profile, { weekBalance: scope !== 'today' }).week
+    replacedByWeek.set(weekNumber, settled)
+    // NEXT WEEK STEPS FROM THE WEIGHT THIS WEEK SHOWS (1 Dec 2026): the day's passes can lower the row after it is
+    // priced (load coherence), and stepping from the unsettled number printed a Single-Arm Dumbbell Bench Press at
+    // 14 kg then 18 kg, two steps in one week. Read back by name: the compound placement can move the row.
+    const shown = settled.days.find(d => d.day === dayName)?.exercises.find(e => e.name === replaced.name)?.suggested_load_kg
+    if (!week.is_deload && typeof shown === 'number' && shown > 0) previousLoadingKg = shown
   }
   return mesocycle.map(week => replacedByWeek.get(week.week_number) ?? week)
 }
