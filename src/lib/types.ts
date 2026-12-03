@@ -463,12 +463,14 @@ export interface Exercise {
    *                  experience floor under a negative phase shift) — the
    *                  lever is mechanically absent, a prescription decision
    *   'band'         declined by the 25% divergence backstop
+   *   'stepped'      all the bought reps were used, so the weight stepped up a notch and the reps went back to the
+   *                  week's own range (double progression in print, 3 Dec 2026)
    *   'matched'      whatever the bump did, the rep target was then set to
    *                  the one this lift already shows at this weight this
    *                  week (one target per lift per week)
    * Absent when the bump was not in question (weight moved, deload, carry…).
    */
-  rep_bump?: 'bought' | 'capped' | 'range_fixed' | 'band' | 'matched'
+  rep_bump?: 'bought' | 'capped' | 'range_fixed' | 'band' | 'matched' | 'stepped'
   /**
    * The carry twin of `rep_bump` — what the frozen-load DISTANCE ramp did
    * this week, when it ran at all (a carry, weight unchanged from last
