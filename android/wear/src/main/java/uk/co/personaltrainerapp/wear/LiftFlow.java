@@ -518,4 +518,15 @@ final class LiftFlow {
 
     /** Asked once every working set of a lift the phone would ask about is done. */
     static boolean asksEffort(boolean ask, int done, int sets) { return ask && sets > 0 && done >= sets; }
+
+    /**
+     * HEART RATE RECOVERY IN THE REST (W-C 7, the lead's list): how far the heart rate has come down since the set
+     * ended, "−22 bpm", shown and never judged (no "good" or "slow"). Only with a reading at the set's end and a fresh
+     * one now, and from 10 s into the rest (before that it is still the set). A rise shows as one ("+4 bpm").
+     */
+    static String recovery(int startBpm, int nowBpm, long sinceMs) {
+        if (startBpm <= 0 || nowBpm <= 0 || sinceMs < 10_000) return "";
+        int d = nowBpm - startBpm;
+        return (d < 0 ? "\u2212" + (-d) : d > 0 ? "+" + d : "\u00b10") + " bpm since your set";
+    }
 }

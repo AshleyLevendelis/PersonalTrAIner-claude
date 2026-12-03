@@ -974,6 +974,13 @@ async function main() {
         && /\[data-testid="lift-effort"\] \[data-effort="\$\{w\.effort\}"\]/.test(wl6) && /btn\?\.getAttribute\('aria-pressed'\) === 'true'\) \{ done\.push\(w\.id\); continue \}/.test(wl6)
         && (tp6.match(/asksEffort\(ex, currentMesoWeekObj\)/g) ?? []).length === 2 && !/logSet\(/.test(wl6))
     }
+    {
+      const ws7 = strip(read(`${W}WorkoutService.java`)), m7 = strip(read(`${W}MainActivity.java`))
+      check('W-C 7: a NEW rest notes the heart rate the set ended on (fresh only), a nudge keeps it, the end clears it; the rest screen shows the change from it with a fresh reading now',
+        /if \(endsAt <= 0\) \{ LIVE\.restStartBpm = 0; LIVE\.restStartedAt = 0; \}\s*else if \(LIVE\.restEndsAt <= 0\) \{/.test(ws7) && /LIVE\.restStartBpm = fresh \? LIVE\.bpm : 0;/.test(ws7)
+        && /restRecovery\.text\(LiftFlow\.recovery\(l\.restStartBpm, fresh \? l\.bpm : 0, SystemClock\.elapsedRealtime\(\) - l\.restStartedAt\)\)/.test(m7)
+        && !/good|great|slow|fast|well done/i.test(strip(read(`${W}LiftFlow.java`)).slice(strip(read(`${W}LiftFlow.java`)).indexOf('static String recovery('))))
+    }
     check('W-C 5: a timer note the phone just sent, with the watch app closed, posts a notification that opens the app on the timer (full-screen where Android allows); the permission is declared',
       /if \(!WorkoutService\.appVisible && PhoneTimer\.wake\(t, System\.currentTimeMillis\(\), TodayStore\.timerSeen\(this\)\)\) TimerService\.wake\(this, t\);/.test(strip(read(`${W}TodayListenerService.java`)))
       && /putExtra\("open", "timers"\)/.test(strip(read(`${W}TimerService.java`))) && /\.setFullScreenIntent\(open, true\)/.test(strip(read(`${W}TimerService.java`)))

@@ -583,7 +583,7 @@ public class MainActivity extends ComponentActivity {
 
     private boolean resting() { return WorkoutService.LIVE.restEndsAt > 0; }
 
-    private Line restClock;
+    private Line restClock, restRecovery;
 
     private void showRest() {
         begin(Screen.REST);
@@ -593,6 +593,7 @@ public class MainActivity extends ComponentActivity {
         Line kicker = line(28).add("REST", LABEL, 22, semibold()).spacing(0.18f);
         kicker.setOnClickListener(v -> showList());
         restClock = line(102).add("", NUM, 102, bold()).glow(14, WatchStyle.alpha(NUM, 0.35f));
+        restRecovery = line(30).add("", LABEL, 22, semibold()).max(340);
         space(2);
         // WHAT COMES NEXT, ENOUGH TO SET UP WITHOUT THE PHONE (his watch report, 1 Dec 2026): the lift, then which set,
         // its weight and reps, the numbers the next set's screen opens on.
@@ -1360,6 +1361,8 @@ public class MainActivity extends ComponentActivity {
             // The service buzzes (10s before and at the end, screen on or off); the screen only shows it.
             long left = Math.max(0, l.restEndsAt - SystemClock.elapsedRealtime());
             restClock.text(LiftFlow.duration(left + 999));
+            // How far the heart rate has come down since the set (W-C 7): shown, never judged; blank without readings.
+            if (restRecovery != null) restRecovery.text(LiftFlow.recovery(l.restStartBpm, fresh ? l.bpm : 0, SystemClock.elapsedRealtime() - l.restStartedAt));
             face.progress(l.restTotalMs > 0 ? left / (float) l.restTotalMs : 0f, WatchStyle.VIOLET, WatchStyle.SECONDARY, 222, true);
         }
         if (screen == Screen.CARDIO && clock != null) {
