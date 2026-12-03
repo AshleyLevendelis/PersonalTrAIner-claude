@@ -155,10 +155,13 @@ export async function deleteMyAccount(): Promise<DeleteResult> {
     return { ok: false, error: err instanceof Error ? err.message : String(err) }
   }
   if (error) {
-    const missing = error.code === 'PGRST202' || error.code === '42883' || /delete_my_account/.test(error.message ?? '')
+    // "Not switched on" ONLY when the function itself is missing (the lead's review): PostgREST's PGRST202, Postgres's
+    // 42883, or its "function ... does not exist". Any other error is said as itself.
+    const missing = error.code === 'PGRST202' || error.code === '42883' || /function[^]*delete_my_account[^]*does not exist|could not find the function[^]*delete_my_account/i.test(error.message ?? '')
     return { ok: false, error: missing ? ACCOUNT_DELETE_NOT_READY : (error.message ?? 'try again') }
   }
-  // The account is gone; the phone's session and keys go with it. A sign-out that errors changes nothing that matters.
+  // The account is gone; the watch is told it is signed out (it keeps nothing), then the phone's session and keys go.
+  try { const { tellWatchSignedOut } = await import('./auth'); await tellWatchSignedOut() } catch { /* best effort: no watch */ }
   try { await supabase.auth.signOut({ scope: 'local' }) } catch { /* the account no longer exists */ }
   try { const { clearThisPhone } = await import('./auth'); clearThisPhone() } catch { /* best effort */ }
   return { ok: true }

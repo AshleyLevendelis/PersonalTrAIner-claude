@@ -127,6 +127,13 @@ console.log('\n2. Delete everything deletes the ACCOUNT, sign-in included, in on
   check('before the database has the function, it refuses and deletes nothing', !missing.ok && missing.error === userData.ACCOUNT_DELETE_NOT_READY && deletes.length === 0, { missing, deletes })
   check('...and stays signed in', signedOut === 0, signedOut)
 
+  // ONLY a missing function is "not switched on" (the lead's review): a permission error naming the function is said as itself.
+  rpcError = { code: '42501', message: 'permission denied for function delete_my_account' }
+  const denied = await userData.deleteMyAccount()
+  check('a permission error naming the function is not "not switched on"', !denied.ok && denied.error !== userData.ACCOUNT_DELETE_NOT_READY && /permission denied/.test(denied.error ?? ''), denied)
+  rpcError = { code: 'P0001', message: 'function public.delete_my_account() does not exist' }
+  const gone = await userData.deleteMyAccount()
+  check('..."does not exist" is', gone.error === userData.ACCOUNT_DELETE_NOT_READY, gone)
   rpcError = { code: '23503', message: 'boom' }
   const failed = await userData.deleteMyAccount()
   check('a failing delete says so and stays signed in', !failed.ok && failed.error === 'boom' && signedOut === 0, { failed, signedOut })
@@ -137,6 +144,11 @@ console.log('\n2. Delete everything deletes the ACCOUNT, sign-in included, in on
   check('the function acts on the caller only, and refuses no sign-in', /uid uuid := auth\.uid\(\)/.test(sql) && /IF uid IS NULL THEN\s+RAISE EXCEPTION/.test(sql) && !/delete_my_account\(\s*\w/.test(sql))
   check('...data first (the counters, then the profiles every table cascades from), the sign-in last',
     at(/DELETE FROM ai_usage_daily/) > 0 && at(/DELETE FROM ai_usage_daily/) < at(/DELETE FROM fitness_profiles WHERE owner_id = uid/) && at(/DELETE FROM fitness_profiles WHERE owner_id = uid/) < at(/DELETE FROM auth\.users WHERE id = uid/))
+  const pinned = readFileSync(join(ROOT, 'supabase/migrations/20261203120000_delete_my_account_search_path.sql'), 'utf8').replace(/--.*$/gm, '')
+  check('...its search path is pinned with pg_temp last', /ALTER FUNCTION public\.delete_my_account\(\) SET search_path = public, auth, pg_temp;/.test(pinned))
+  const ud = readFileSync(join(ROOT, 'src/lib/user-data.ts'), 'utf8')
+  const del = ud.slice(ud.indexOf('export async function deleteMyAccount'))
+  check('...and the watch is told it is signed out before the phone signs out', del.indexOf('tellWatchSignedOut()') > 0 && del.indexOf('tellWatchSignedOut()') < del.indexOf("supabase.auth.signOut({ scope: 'local' })"))
   check('...callable by a signed-in person, never by anon', /GRANT EXECUTE ON FUNCTION public\.delete_my_account\(\) TO authenticated/.test(sql) && /REVOKE ALL ON FUNCTION public\.delete_my_account\(\) FROM anon/.test(sql))
 }
 
