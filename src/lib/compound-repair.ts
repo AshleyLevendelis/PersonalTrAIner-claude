@@ -19,7 +19,8 @@ function isIsolationWork(name: string): boolean {
 // multi-joint lift sitting after the day's isolation work moves to the first slot after the day's compounds, by the
 // SAME function the edit paths use. Only the order moves: no exercise, set, rep or weight changes.
 //
-// Left alone, each on purpose: a superset (its pair is its place; withCompoundPlaced refuses one itself); the week's leg-support move on an upper day (it
+// Left alone, each on purpose: a day he re-ordered himself (order_set_by_person, set by the one move function every
+// surface uses); a superset (its pair is its place; withCompoundPlaced refuses one itself); the week's leg-support move on an upper day (it
 // closes the day by design, isWeekSupportLeg); and the whole current plan week (`skipWeek`), because a started session
 // is never redrawn. Pure: the shell in App.tsx saves the weeks it returns, and a plan that already agrees costs nothing.
 // ---------------------------------------------------------------------------
@@ -34,6 +35,9 @@ export function placeSavedCompounds(
     let touched = false
     const days = week.days.map(day => {
       if (skipWeek != null && week.week_number === skipWeek) return day
+      // HIS ORDER STANDS (the lead's sweep of 3 Dec 2026): a day he re-ordered himself carries his order, so a compound
+      // he chose to put after the isolation work stays there on every later open.
+      if (day.order_set_by_person) return day
       let list = day.exercises
       // One lift at a time, from the top, until nothing sits late: at most one pass per exercise.
       for (let guard = 0; guard < day.exercises.length; guard++) {

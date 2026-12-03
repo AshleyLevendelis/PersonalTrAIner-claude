@@ -6,7 +6,7 @@ import type {
   WorkoutDay, ConstraintTrace, PlanResult, TrainingExperience, RecoveryCapacity, FitnessGoal,
 } from './types'
 import { getSkillDemand, isSkillAppropriate } from './experience-config'
-import { categorize, isImprovisedLoadImplement, IMPROVISED_IMPLEMENT_CEILING_KG, estimateEffectiveTotalKg, isExternallyLoaded, isPerSideLoad, prescribeLoad, getEquipmentFloorKg, getLoadingCeilingKg, loadingMode, unverifiedRampStepKg } from './load-prescription'
+import { categorize, isImprovisedLoadImplement, IMPROVISED_IMPLEMENT_CEILING_KG, estimateEffectiveTotalKg, isExternallyLoaded, isPerSideLoad, prescribeLoad, getEquipmentFloorKg, getLoadingCeilingKg, loadingMode, unverifiedRampStepKg, plateStepKg } from './load-prescription'
 
 // A genuine outer-bound safety backstop — not a conservatism patch (the
 // capability-model round replaced the old CATEGORY_CAPS_KG, which existed to
@@ -1326,7 +1326,7 @@ async function runMesocycleBehaviorChecks(): Promise<AuditTestCase[]> {
   // GUARDRAIL (C0 calibration round, Fix 1): calibration-week working-set
   // load for an UNVERIFIED profile (no known working weights — the exact
   // "I don't know my numbers" case that produced a 130kg first-ever deadlift
-  // under the old flat 0.85x multiplier) must never exceed 60% of what the
+  // under the old flat 0.85x multiplier) must never exceed the testing-week factor of what the
   // standards table estimates for that same exercise at that same week's
   // reps/RPE without calibration dampening. A hard failing check, not a soft
   // quality-score deduction — this is what should have caught the original
@@ -1334,10 +1334,11 @@ async function runMesocycleBehaviorChecks(): Promise<AuditTestCase[]> {
   // ever compared week 1 against week 3 (relative), never against an
   // absolute bound. Run across every experience tier since the risk is
   // largest exactly where the standards table is most aggressive (advanced).
-  for (const experience of ALL_EXPERIENCE) {
-    const comboLabel = `[calibration load ceiling] experience=${experience}`
+  // And at 65, where the factor is capped at 0.70 (an intermediate or advanced lifter tests at the novice's margin).
+  for (const [experience, age] of [...ALL_EXPERIENCE.map(e => [e, null] as const), ...ALL_EXPERIENCE.map(e => [e, 65] as const)]) {
+    const comboLabel = `[calibration load ceiling] experience=${experience}${age != null ? ` age=${age}` : ''}`
     const failures: AuditFailure[] = []
-    const profile = baseMesocycleProfile({ training_experience: experience })
+    const profile = baseMesocycleProfile({ training_experience: experience, ...(age != null ? { age } : {}) })
     setRandomSource(seededRngFromKey(comboLabel))
     const meso = generateMesocycle(profile)
     resetRandomSource()
@@ -1361,7 +1362,7 @@ async function runMesocycleBehaviorChecks(): Promise<AuditTestCase[]> {
           // governed by their own absolute IMPROVISED_IMPLEMENT_CEILING_KG
           // clamp, applied unconditionally at the end of prescribeLoad — so
           // the "undamped" reference estimate below is capped by the SAME
-          // constant as the calibration-week estimate, making a 60% ratio
+          // constant as the calibration-week estimate, making the ratio
           // structurally unsatisfiable regardless of how conservative
           // calibration dampening is. That absolute ceiling is the real
           // safety mechanism for this equipment class; this check doesn't
@@ -1369,7 +1370,7 @@ async function runMesocycleBehaviorChecks(): Promise<AuditTestCase[]> {
           if (isImprovisedLoadImplement(entry)) continue
 
           // Same exercise, same week's own reps/RPE, WITHOUT calibration
-          // dampening — the reference the 60% ceiling is measured against.
+          // dampening — the reference the ceiling is measured against.
           const fullEstimate = prescribeLoad(entry, profile, {
             targetRpeLabel: ex.intensity,
             sets: ex.sets,
@@ -1377,21 +1378,33 @@ async function runMesocycleBehaviorChecks(): Promise<AuditTestCase[]> {
           })
           if (fullEstimate.starting_weight_kg == null || fullEstimate.starting_weight_kg <= 0) continue
 
-          const ceiling = fullEstimate.starting_weight_kg * 0.6
+          // RE-DERIVED 3 Dec 2026 (the lead's sweep of 6139a47): the ceiling was a flat 60%, the OLD testing-week factor.
+          // The property is unchanged: a testing-week load is never above the testing factor of the undamped estimate.
+          // The rule is WRITTEN HERE, not read from load-prescription: a check that asks the app for the factor moves
+          // with any defect in it. 0.55 / 0.70 / 0.85 / 0.85 by experience, at most 0.70 from 60 (the lead's MUST 4).
+          // Kit and table caps only ever lower the printed load, so they cannot make this fire.
+          const byLevel: Record<string, number> = { beginner: 0.55, novice: 0.70, intermediate: 0.85, advanced: 0.85 }
+          const factor = (profile.age ?? 0) >= 60 ? Math.min(byLevel[experience], 0.70) : byLevel[experience]
+          const ceiling = fullEstimate.starting_weight_kg * factor
           // Equipment rounding (plate/dumbbell/stack increments) is a
-          // physical constraint, not a conservatism failure — a 60% ceiling
+          // physical constraint, not a conservatism failure — a ceiling
           // of 7.2kg is unachievable when dumbbells step in 2kg increments.
           // Exempt overshoot no larger than half the exercise's own rounding
           // increment (the maximum error `roundToPlate` can introduce), and
           // separately exempt anything already sitting at the equipment
           // floor (can't go lower regardless of the math).
           const floor = getEquipmentFloorKg(entry)
-          const roundingTolerance = loadingMode(entry) === 'barbell' || loadingMode(entry) === 'stack' ? 1.25 : 1
+          // ONE FULL STEP of the implement, derived (3 Dec 2026): the printed testing load is the factor times the RAW
+          // estimate, rounded to the step, while the reference here is the raw estimate already rounded. Each rounding
+          // can add half a step, so factor x reference can sit up to (1 + factor) / 2 of a step under the honest
+          // bound: never more than one step. The old half step was calibrated to a 60% factor, where the two
+          // roundings rarely met.
+          const roundingTolerance = plateStepKg(loadingMode(entry))
           if (ex.suggested_load_kg > ceiling + roundingTolerance && ex.suggested_load_kg > floor) {
             failures.push({
               check: 'calibration_load_ceiling',
               combination: comboLabel,
-              details: `"${ex.name}" calibration-week load ${ex.suggested_load_kg}kg exceeds 60% of the undamped standards estimate (${fullEstimate.starting_weight_kg}kg) — ceiling is ${ceiling.toFixed(1)}kg (equipment floor is ${floor}kg)`,
+              details: `"${ex.name}" calibration-week load ${ex.suggested_load_kg}kg exceeds ${Math.round(factor * 100)}% (the testing-week factor for ${experience}) of the undamped standards estimate (${fullEstimate.starting_weight_kg}kg) — ceiling is ${ceiling.toFixed(1)}kg (equipment floor is ${floor}kg)`,
               exercise: ex.name,
             })
           }

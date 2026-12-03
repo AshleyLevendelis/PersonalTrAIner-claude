@@ -8564,7 +8564,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       const displayMessage = error.retryable
         ? (error.message && error.message !== 'Something went wrong on my side.' ? error.message : COACH_ERROR_LINE)
         : COACH_OFFLINE_LINE
-      if (asksWhatToday(userText)) {
+      // AND ONLY FROM HOME'S OWN TODAY (the lead's re-review): if that cell has not loaded, no plan answer at all.
+      if (asksWhatToday(userText) && !trainingWeek.loading && trainingWeek.days.some(d => d.date === activeSession.date)) {
         // THE APP ANSWERS IT (his ruling 1 Dec 2026, "App answers it"): today's session from the plan, and one line that
         // the coach is briefly unavailable. An answer, not a failure: no retry is armed.
         failed = false
@@ -8572,7 +8573,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         // HOME'S TODAY (the lead's review, MUST 6): the same cell the Home card reads, so a pause, a due-date pause, a
         // chosen rest day, a swap or a move answers as Home does.
         const homeToday = trainingWeek.days.find(d => d.date === activeSession.date)
-        responseText = `${todayAnswer(homeToday ? (homeToday.session ?? null) : (todayPlan ?? (todayResolved.day ?? null)), (homeToday?.movedTo ?? todayMovedTo)?.dayName ?? null, homeToday ? { state: homeToday.state, swappedFor: homeToday.swappedForActivity ?? homeToday.swappedLine ?? null, pausedForDueDate: pausedForDueDateOf(profile.id) } : null)}\n\n_${COACH_DOWN_LINE}_`
+        responseText = `${todayAnswer(homeToday!.session ?? null, homeToday!.movedTo?.dayName ?? null, { state: homeToday!.state, swappedFor: homeToday!.swappedForActivity ?? homeToday!.swappedLine ?? null, pausedForDueDate: pausedForDueDateOf(profile.id) })}\n\n_${COACH_DOWN_LINE}_`
       } else {
         responseText = isTimeout
           ? `_That took too long to answer. ${COACH_ERROR_LINE.replace(/^Your coach can't answer right now\. /, '')}_`
