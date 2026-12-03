@@ -42,6 +42,21 @@ final class TodayStore {
          */
         boolean byFeel;
         String feel = "";
+        /** The phone asks "How did that feel?" once this lift's sets are done (a loaded lift with a number, not a deload or testing week): W-C 6. */
+        boolean askEffort;
+        /**
+         * THE BUILD-UP (his gym report, 1 Dec 2026): each row's reps and weight (NaN: no weight), how many the phone has
+         * logged, and the rest after the last one in seconds. Empty when the phone draws no build-up.
+         */
+        int[] warmReps = new int[0];
+        double[] warmKg = new double[0];
+        /** Each row's own number (its phone tick is "Warm-up n") and whether the phone has saved it (the lead's review S1). */
+        int[] warmN = new int[0];
+        boolean[] warmSaved = new boolean[0];
+        int warmPhoneDone;
+        int warmRest;
+        /** Set 1's weight as he has said it on the phone (typed or logged), else NaN (the lead's review M1). */
+        double set1Kg = Double.NaN;
     }
 
     /** The day's planned cardio session, run on the wrist (IntervalFlow) and logged under `activity`, the plan's name. */
@@ -98,8 +113,16 @@ final class TodayStore {
     /** The reps a set of this exercise is offered at: the phone's next set where it is on it, else the plan's first. */
     static int plannedReps(Exercise x) { return x.nextReps > 0 && !x.planOnly ? x.nextReps : LiftFlow.plannedReps(x.reps); }
 
-    /** ...and the weight: the phone's next set's, else the plan's. */
-    static double plannedKg(Exercise x) { return x.kg >= 0 && !Double.isNaN(x.nextKg) && !x.planOnly ? x.nextKg : x.kg; }
+    /**
+     * ...and the weight: the phone's next set's, else (no working set logged yet) Set 1 as he typed it on the phone,
+     * else the plan's. While warm-ups are open the phone's next set is a warm-up and names no weight, so the watch's
+     * Set 1 and rest screens read the phone's Set 1 row, never the plan's figure (the lead's review).
+     */
+    static double plannedKg(Exercise x) {
+        if (x.kg < 0 || x.planOnly) return x.kg;
+        if (!Double.isNaN(x.nextKg)) return x.nextKg;
+        return x.phoneDone == 0 && !Double.isNaN(x.set1Kg) && x.set1Kg > 0 ? x.set1Kg : x.kg;
+    }
 
     /** His estimated maximum for the zones, from the last thing the phone sent, whatever its date; 0 for none. */
     static int estimatedMax(Context c) {
@@ -168,8 +191,26 @@ final class TodayStore {
                 x.phoneDone = Math.max(0, e.optInt("done", 0));
                 x.kg = e.has("kg") && !e.isNull("kg") ? e.optDouble("kg", -1) : -1;
                 x.step = e.optDouble("step", 2.5);
+                x.askEffort = e.optBoolean("askEffort", false);
                 if (x.kg < 0 && e.optBoolean("weighable", false)) { x.byFeel = true; x.feel = x.load; x.load = ""; x.kg = 0; }
                 x.planOnly = prefs(c).getBoolean(planKey(x.id), false);
+                JSONArray wu = e.optJSONArray("warmups");
+                if (wu != null && wu.length() > 0) {
+                    x.warmReps = new int[wu.length()];
+                    x.warmKg = new double[wu.length()];
+                    x.warmN = new int[wu.length()];
+                    x.warmSaved = new boolean[wu.length()];
+                    for (int k = 0; k < wu.length(); k++) {
+                        JSONObject w = wu.getJSONObject(k);
+                        x.warmReps[k] = Math.max(0, w.optInt("reps", 0));
+                        x.warmKg[k] = w.has("kg") && !w.isNull("kg") ? w.optDouble("kg", Double.NaN) : Double.NaN;
+                        x.warmN[k] = Math.max(1, w.optInt("n", k + 1));
+                        x.warmSaved[k] = w.optBoolean("done", false);
+                    }
+                    x.warmPhoneDone = Math.max(0, e.optInt("warmupsDone", 0));
+                    x.warmRest = Math.max(0, e.optInt("warmupRest", 0));
+                    if (e.has("set1Kg") && !e.isNull("set1Kg")) x.set1Kg = e.optDouble("set1Kg", Double.NaN);
+                }
                 if (x.id.equals(s.nowId)) {
                     x.nextReps = now.optInt("reps", -1);
                     if (now.has("kg") && !now.isNull("kg")) x.nextKg = now.optDouble("kg", Double.NaN);
@@ -202,6 +243,135 @@ final class TodayStore {
         int n = Math.max(0, done(c, x) - 1);
         prefs(c).edit().putInt(watchKey(x), n).putInt(capKey(x), n).apply();
     }
+
+    // ---------------------------------------------------------------- the phone's timer (1 Dec 2026)
+
+    /** The phone's timer as it last sent it (watch-timer.ts). */
+    static void saveTimer(Context c, String json) { prefs(c).edit().putString("timer", json).apply(); }
+
+    /** The answer to "How did that feel?" sent from the watch for a lift today ("easy", "right", "hard"), or "" (W-C 6). */
+    static String effort(Context c, String date, String id) { return prefs(c).getString("effort:" + date + ":" + id, ""); }
+
+    static void saveEffort(Context c, String date, String id, String effort) { prefs(c).edit().putString("effort:" + date + ":" + id, effort).apply(); }
+
+    /** The last dropped timer command the screen has said (M1). */
+    static long timerDropShown(Context c) { return prefs(c).getLong("timerDropShown", 0); }
+
+    static void timerDropShown(Context c, long at) { prefs(c).edit().putLong("timerDropShown", at).apply(); }
+
+    /** Whether any timer note is kept at all (none after a wipe or a fresh install). */
+    static boolean hasTimer(Context c) { return prefs(c).getString("timer", null) != null; }
+
+    /** The last thing the phone said about a command that the watch has shown, so it is said once (the lead's W1, W2, W4). */
+    static long timerSaidShown(Context c) { return prefs(c).getLong("timerSaid", 0); }
+
+    static void timerSaid(Context c, long at) { prefs(c).edit().putLong("timerSaid", at).apply(); }
+
+    /** The timer key last shown on the watch, kept on disk so a resume never brings it back (the lead's review N2). */
+    static String timerSeen(Context c) { return prefs(c).getString("timerSeen", ""); }
+
+    static void seeTimer(Context c, String key) { prefs(c).edit().putString("timerSeen", key).apply(); }
+
+    /** ...read back; "off" (kind) when nothing runs, the note is unreadable, or none came. */
+    static PhoneTimer.State readTimer(Context c) {
+        PhoneTimer.State s = new PhoneTimer.State();
+        try {
+            String raw = prefs(c).getString("timer", null);
+            if (raw == null) return s;
+            JSONObject o = new JSONObject(raw);
+            String kind = o.optString("kind", "off");
+            if (!kind.equals("round") && !kind.equals("countdown") && !kind.equals("stopwatch") && !kind.equals("lap")) return s;
+            s.running = o.optBoolean("running", false) && !o.isNull("startedAt") && o.optLong("startedAt", 0) > 0;
+            s.startedAt = o.optLong("startedAt", 0);
+            s.elapsedMs = Math.max(0, o.optLong("elapsedMs", 0));
+            s.done = o.optBoolean("done", false);
+            s.countdownMs = Math.max(0, o.optLong("countdownMs", 0));
+            s.name = o.optString("name", "");
+            s.sentAt = o.optLong("at", 0);
+            s.changedAt = o.optLong("changedAt", 0);
+            s.endedAt = o.optLong("endedAt", 0);
+            JSONObject said = o.optJSONObject("said");
+            if (said != null) { s.said = said.optString("text", ""); s.saidAt = said.optLong("at", 0); }
+            // ANOTHER PERSON'S TIMER, OR ANOTHER DAY'S, IS NEVER SHOWN (the lead's review N2, N5): the note names the
+            // account it was sent for, and a timer whose own start or last change was on another day is one left behind.
+            String tag = PhoneLink.account(c).tag;
+            if (tag == null || !tag.equals(o.optString("account", ""))) return new PhoneTimer.State();
+            if (!PhoneTimer.fresh(s, System.currentTimeMillis(), java.util.TimeZone.getDefault())) return s;
+            JSONObject r = o.optJSONObject("round");
+            if (r != null) {
+                s.rounds = Math.max(0, r.optInt("rounds", 0));
+                s.work = Math.max(0, r.optInt("workSeconds", 0));
+                s.rest = Math.max(0, r.optInt("restSeconds", 0));
+                s.leadIn = Math.max(0, r.optInt("leadInSeconds", 0));
+                s.carried = Math.max(0, r.optInt("carriedRounds", 0));
+                s.emom = r.optBoolean("emom", false);
+            }
+            if (kind.equals("round") && (s.rounds <= 0 || s.work <= 0)) return s;
+            if (kind.equals("countdown") && s.countdownMs <= 0) return s;
+            s.kind = kind;
+        } catch (Exception ignored) { /* an unreadable note shows nothing */ }
+        return s;
+    }
+
+    /** The phone's round setups the watch can start ({key, label, line}), from the timer note (watch-timer-control.ts). */
+    static java.util.List<String[]> timerRounds(Context c) {
+        java.util.List<String[]> out = new java.util.ArrayList<>();
+        try {
+            JSONObject p = new JSONObject(prefs(c).getString("timer", "{}")).optJSONObject("presets");
+            JSONArray r = p == null ? null : p.optJSONArray("rounds");
+            if (r != null) for (int i = 0; i < r.length(); i++) {
+                JSONObject o = r.getJSONObject(i);
+                if (!o.optString("key").isEmpty()) out.add(new String[] { o.optString("key"), o.optString("label"), o.optString("line") });
+            }
+        } catch (Exception ignored) { /* none offered */ }
+        return out;
+    }
+
+    /** ...and the countdown lengths, in minutes. */
+    static int[] timerMinutes(Context c) {
+        try {
+            JSONObject p = new JSONObject(prefs(c).getString("timer", "{}")).optJSONObject("presets");
+            JSONArray m = p == null ? null : p.optJSONArray("countdownMinutes");
+            if (m == null) return new int[0];
+            int[] out = new int[m.length()];
+            for (int i = 0; i < out.length; i++) out[i] = m.optInt(i);
+            return out;
+        } catch (Exception e) { return new int[0]; }
+    }
+
+    // ---------------------------------------------------------------- the build-up (1 Dec 2026)
+
+    /** Build-up row n of x sent from the watch today (by number; the phone's saved rows come in x.warmSaved). */
+    static boolean warmTicked(Context c, Exercise x, int n) {
+        return ("," + prefs(c).getString(warmKey(x), "") + ",").contains("," + n + ",");
+    }
+
+    /** Build-up row n sent with no weight, waiting for one on the phone (never counted done here). */
+    static boolean warmWaiting(Context c, Exercise x, int n) {
+        return ("," + prefs(c).getString("wwait:" + today() + ":" + x.id, "") + ",").contains("," + n + ",");
+    }
+
+    static void waitWarm(Context c, Exercise x, int n) {
+        if (warmWaiting(c, x, n)) return;
+        String k = "wwait:" + today() + ":" + x.id, was = prefs(c).getString(k, "");
+        prefs(c).edit().putString(k, was.isEmpty() ? String.valueOf(n) : was + "," + n).apply();
+    }
+
+    static void tickWarm(Context c, Exercise x, int n) {
+        if (warmTicked(c, x, n)) return;
+        String was = prefs(c).getString(warmKey(x), "");
+        prefs(c).edit().putString(warmKey(x), was.isEmpty() ? String.valueOf(n) : was + "," + n).apply();
+    }
+
+    /** "Skip warm-ups": kept on the watch only (the phone keeps the rows open, as it does when Set 1 is logged first). */
+    static boolean warmSkipped(Context c, Exercise x) { return prefs(c).getBoolean(warmSkipKey(x), false); }
+
+    static void skipWarm(Context c, Exercise x) { prefs(c).edit().putBoolean(warmSkipKey(x), true).apply(); }
+
+    private static String warmKey(Exercise x) { return "wsent:" + today() + ":" + x.id; }
+
+    // Not cleared when the phone sends again (save): his skip stands until Set 1, after which the build-up never returns.
+    private static String warmSkipKey(Exercise x) { return "wskip:" + today() + ":" + x.id; }
 
     /** The exercise picked from "All exercises", today; picking one he had moved on from brings it back. */
     static String chosen(Context c) { return prefs(c).getString("chosen:" + today(), null); }

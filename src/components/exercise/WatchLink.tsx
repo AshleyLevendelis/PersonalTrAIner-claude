@@ -12,10 +12,14 @@
 //    deletes that set with the receipt's own delete (asked twice, as the list asks).
 // ---------------------------------------------------------------------------
 import { useEffect, useRef, useState } from 'react'
-import { watchTodayPayload, watchNowFrom, waitingWatchSets, subscribeWatchSets, dropWatchSets, tickForWatchSet, watchSetNeedsFill, deleteForWatchUndo, type WatchRow, type WatchSet, type WatchDay } from '@/lib/watch-session'
+import { watchTodayPayload, watchNowFrom, waitingWatchSets, subscribeWatchSets, dropWatchSets, type WatchRow, type WatchSet, type WatchDay } from '@/lib/watch-session'
+import { tickForWatchSet, watchSetNeedsFill, deleteForWatchUndo } from '@/lib/watch-ticks'
 import { estimatedMaxHeartRate } from '@/lib/heart-series'
 import { readNextSet } from '@/lib/next-set-label'
 import type { WatchCardio } from '@/lib/planned-rounds'
+import { watchRampFor, type WatchRampHeld } from '@/lib/watch-ramp'
+import type { ExerciseSetLog } from '@/lib/types'
+import { useActiveSession } from '@/hooks/useActiveSession'
 
 type NeedYou = { set: WatchSet; why: 'typed' | 'missing' | 'refused' | 'undo' }
 
@@ -49,16 +53,26 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
   // THE PHONE'S NEXT SET, read off the list's own Log set facts and kept as text so a redraw that changes nothing sends
   // nothing (his gym report 27 Nov 2026: the watch and phone named different lifts and numbers).
   const [nowJson, setNowJson] = useState('')
+  // A BOX TYPED ON THE LIST (Set 1's weight re-works the build-up, rampToward) is a draft, not a log: any change to a
+  // tick's facts is the moment to work the build-up out again (the lead's review M1). The payload is text, so a redraw
+  // that changes nothing sends nothing.
+  const [, setListChanged] = useState(0)
+  const { setDraft, extraSetsFor } = useActiveSession()
   useEffect(() => {
     if (!listEl) return
-    const read = () => setNowJson(JSON.stringify(watchNowFrom(readNextSet(listEl), rows)))
+    const read = () => { setNowJson(JSON.stringify(watchNowFrom(readNextSet(listEl), rows))); setListChanged(n => n + 1) }
     read()
     const watcher = new MutationObserver(read)
     watcher.observe(listEl, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-next-set', 'data-next-reps', 'data-next-weight', 'data-set-tick'] })
     return () => watcher.disconnect()
   }, [listEl, rows])
   const now = nowJson ? (JSON.parse(nowJson) as ReturnType<typeof watchNowFrom>) : null
-  const payload = watchTodayPayload({ date: today, title, estimatedMax: noZones ? null : estimatedMaxHeartRate(age), rows, cardio, days, now, finished })
+  // THE BUILD-UP (his gym report 1 Dec 2026: "deadlifts went straight to my working sets on the watch"): each row's
+  // warm-up rows from the row the tab draws, today's warm-up logs counted; a day ahead's with none done.
+  const withRamp = (r: WatchRow, dayLogs: ExerciseSetLog[], held?: WatchRampHeld): WatchRow => (r.rampFrom ? { ...r, ...watchRampFor(r.rampFrom, dayLogs, r.id, r.restSeconds, held) } : r)
+  const todayLogs = Array.isArray(logs) ? (logs as ExerciseSetLog[]) : []
+  const payload = watchTodayPayload({ date: today, title, estimatedMax: noZones ? null : estimatedMaxHeartRate(age),
+    rows: rows.map(r => withRamp(r, todayLogs, { draft: setDraft, extras: extraSetsFor })), cardio, days: days?.map(d => ({ ...d, rows: d.rows.map(r => withRamp(r, [])) })), now, finished })
   useEffect(() => {
     if (payload) void import('@/lib/watch-bridge').then(m => m.publishToday(payload)).catch(() => {})
   }, [payload])
@@ -66,6 +80,7 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
   const [sets, setSets] = useState<WatchSet[]>(() => waitingWatchSets())
   useEffect(() => subscribeWatchSets(() => setSets(waitingWatchSets())), [])
   const pressed = useRef(new Set<string>())
+  const effortTries = useRef(new Map<string, number>())
   const opened = useRef(new Set<string>())
   const filled = useRef(new Set<string>())
   const deletes = useRef(new Map<string, number>())
@@ -81,6 +96,23 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
       let acted = false
       const todays = sets.filter(x => x.date === today)
       for (const w of todays) {
+        // "HOW DID THAT FEEL?" FROM THE WATCH (W-C 6): that lift's own answer button, pressed once (saved where the
+        // phone's tap is). It waits until the lift's last set is saved and the question is drawn; done once it reads pressed.
+        if (w.effort) {
+          // THAT LIFT, by its name AND id (the lead's S3), on today's list only (todays).
+          const sameLift = (u: WatchSet) => u.name === w.name && (!u.exerciseId || !w.exerciseId || u.exerciseId === w.exerciseId)
+          const btn = [...listEl.querySelectorAll<HTMLElement>('[data-exercise-name]')]
+            .filter(r => r.dataset.exerciseName === w.name && (!r.dataset.exerciseId || !w.exerciseId || r.dataset.exerciseId === w.exerciseId))
+            .map(r => r.querySelector<HTMLElement>(`[data-testid="lift-effort"] [data-effort="${w.effort}"]`)).find(Boolean)
+          const later = todays.some(u => u.effort && sameLift(u) && u.at > w.at)
+          if (later || btn?.getAttribute('aria-pressed') === 'true') { done.push(w.id); continue }
+          // ONLY ONCE EVERY SET OF THAT LIFT FROM THE WATCH IS SAVED (S1): the answer belongs on the last saved set.
+          if (todays.some(u => !u.effort && !u.undo && sameLift(u) && !done.includes(u.id))) continue
+          // PRESSED UNTIL THE BUTTON SAYS SO (the lead's M5): a press that did not take is tried again, a few times.
+          const tries = effortTries.current.get(w.id) ?? 0
+          if (btn && !acted && tries < 3) { effortTries.current.set(w.id, tries + 1); btn.click(); acted = true; setTimeout(() => setRecheck(n => n + 1), 700) }
+          continue
+        }
         // AN UNDO: the receipt's delete, pressed twice (delete, then confirm); done once no saved set of that number is left.
         if (w.undo) {
           if (done.includes(w.id)) continue
@@ -98,7 +130,7 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
           continue
         }
         if (done.includes(w.id)) continue
-        const sameAs = (u: WatchSet) => u.exerciseId === w.exerciseId && u.setNumber === w.setNumber
+        const sameAs = (u: WatchSet) => u.exerciseId === w.exerciseId && u.setNumber === w.setNumber && !!u.warmup === !!w.warmup
         // UNDONE ON THE WATCH BEFORE IT REACHED THE LIST: never pressed, so the set and its undo simply go together.
         // Pressed already: it is (or is being) saved, so this set is done and the undo deletes it from the list.
         const undoneLater = todays.find(u => u.undo && u.at >= w.at && sameAs(u))
@@ -116,8 +148,11 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
           continue
         }
         if ('opener' in found) {
-          if (!acted && !opened.current.has(w.id)) { opened.current.add(w.id); found.opener.click(); acted = true; setTimeout(() => setRecheck(n => n + 1), 700) }
-          else if (opened.current.has(w.id) && !acted) waiting.push({ set: w, why: 'refused' })
+          // A CLOSED ROW WITH A FOLDED BUILD-UP NEEDS TWO OPENINGS FOR ONE WATCH SET (the lead's review S2): the row's
+          // header, then the fold. Each is pressed once, keyed by which it is.
+          const key = `${w.id}#${found.fold ? 'fold' : 'row'}`
+          if (!acted && !opened.current.has(key)) { opened.current.add(key); found.opener.click(); acted = true; setTimeout(() => setRecheck(n => n + 1), 700) }
+          else if (opened.current.has(key) && !acted) waiting.push({ set: w, why: 'refused' })
           continue
         }
         if (pressed.current.has(w.id)) { waiting.push({ set: w, why: 'refused' }); continue }
@@ -148,8 +183,8 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
         <div key={set.id} className="flex min-h-11 items-center justify-between gap-2" data-watch-set={`${set.name}:${set.setNumber}`}>
           <span className="min-w-0">
             {why === 'undo'
-              ? <>Undone on your watch: set {set.setNumber} of {set.name}. Delete it here.</>
-              : <>From your watch: set {set.setNumber} of {set.name}{' '}
+              ? <>Undone on your watch: {set.warmup ? 'warm-up' : 'set'} {set.setNumber} of {set.name}. Delete it here.</>
+              : <>From your watch: {set.warmup ? 'warm-up' : 'set'} {set.setNumber} of {set.name}{' '}
                 {why === 'typed' ? 'needs its weight typed here.' : why === 'missing' ? 'isn’t on today’s list.' : 'didn’t save. Tap its tick to save it.'}</>}
           </span>
           <button type="button" className="shrink-0 min-h-11 px-2 text-xs font-semibold text-primary-text" onClick={() => dropWatchSets([set.id])}>Dismiss</button>

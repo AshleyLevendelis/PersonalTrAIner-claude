@@ -13,6 +13,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, copyFileSync, readFileSync } fro
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { signedOutJson, signedInJson } from '../src/lib/watch-bridge'
+import { computeRoundState } from '../src/lib/timer-engine'
 
 let ran = 0
 let failures = 0
@@ -28,12 +29,14 @@ const src = join(dir, 'src', PKG)
 mkdirSync(src, { recursive: true })
 copyFileSync(`android/wear/src/main/java/${PKG}/LiftFlow.java`, join(src, 'LiftFlow.java'))
 copyFileSync(`android/wear/src/main/java/${PKG}/IntervalFlow.java`, join(src, 'IntervalFlow.java'))
+copyFileSync(`android/wear/src/main/java/${PKG}/PhoneTimer.java`, join(src, 'PhoneTimer.java'))
 copyFileSync(`android/wear/src/main/java/${PKG}/ZoneClock.java`, join(src, 'ZoneClock.java'))
+copyFileSync(`android/wear/src/main/java/${PKG}/TileWords.java`, join(src, 'TileWords.java'))
 copyFileSync(`android/wear/src/main/java/${PKG}/Protocol.java`, join(src, 'Protocol.java'))
 // The watch's exercise record, fields only (the real TodayStore reads Android's storage, which a JDK does not have).
 writeFileSync(join(src, 'TodayStore.java'), `package uk.co.personaltrainerapp.wear;
 final class TodayStore {
-    static final class Exercise { String id; String name; int sets; String reps; String load; int restSeconds; }
+    static final class Exercise { String id; String name; int sets; String reps; String load; int restSeconds; int[] warmReps = new int[0]; double[] warmKg = new double[0]; int[] warmN; boolean[] warmSaved; int warmRest; boolean byFeel; double kg = -1; }
 }
 `)
 // Plays a session: Bench 3 x 10 @ 100 kg (rest 2:00), Row 3 x 10 @ 60 kg (rest 1:30), Curl 2 x 12, no rest.
@@ -48,7 +51,13 @@ public final class FlowCheck {
         public boolean skipped(TodayStore.Exercise x) { return skipped.contains(x.id); }
         public String chosen() { return chosen; }
         public String now() { return now; }
+        public boolean warmTicked(TodayStore.Exercise x, int n) { return warm.contains(x.id + ":" + n); }
+        public boolean warmWaiting(TodayStore.Exercise x, int n) { return waiting.contains(x.id + ":" + n); }
+        public boolean warmSkipped(TodayStore.Exercise x) { return warmSkip.contains(x.id); }
     };
+    static final Set<String> warm = new HashSet<>();
+    static final Set<String> waiting = new HashSet<>();
+    static final Set<String> warmSkip = new HashSet<>();
     static String chosen;
     static String now;
     static TodayStore.Exercise ex(String id, String name, int sets, String reps, String load, int rest) {
@@ -119,6 +128,10 @@ public final class FlowCheck {
         out("kg.down", LiftFlow.kgText(LiftFlow.stepKg(100, -1, 2.5)));
         out("kg.dumbbell", LiftFlow.kgText(LiftFlow.stepKg(20, 1, 2)));
         out("kg.floor", LiftFlow.kgText(LiftFlow.stepKg(1, -1, 2.5)));
+        // HIS REPORT, 3 Dec 2026: 14 kg dumbbells to 15 with one +; 90 kg to 91.25 with five turns of the bezel, shown as sent.
+        double fine = 90;
+        for (int i = 0; i < 5; i++) fine = LiftFlow.stepKg(fine, 1, LiftFlow.FINE_KG);
+        out("kg.his", LiftFlow.kgText(LiftFlow.stepKg(14, 1, 1)) + "," + LiftFlow.kgText(LiftFlow.stepKg(15, -1, 1)) + "," + LiftFlow.kgText(fine) + "," + fine + "," + LiftFlow.kgText(LiftFlow.stepKg(91.25, 1, 2.5)));
         out("kg.load", LiftFlow.loadWith("100 kg", 97.5) + "|" + LiftFlow.loadWith("20 kg per hand", 18));
         // His mock's set line, "3 × 10 @ 100kg" (28 Nov 2026): the count alone, and the weight split three ways.
         out("count.text", LiftFlow.countText(8, "8-12") + "|" + LiftFlow.countText(35, "30s"));
@@ -271,13 +284,259 @@ public final class FlowCheck {
         out("back.lifting", bk.toString());
         out("back.cases", LiftFlow.backTarget("CARDIO_START", false, false, false) + "/" + LiftFlow.backTarget("LIST", true, true, true) + "/" + LiftFlow.backTarget("LOG", true, false, true));
         out("ui.joined", LiftFlow.joined("0.4 km", "512 steps") + "/" + LiftFlow.joined("84 kcal", "") + "/" + LiftFlow.joined("", "5 steps"));
+        // THE BUILD-UP (his gym report, 1 Dec 2026: "deadlifts went straight to my working sets on the watch"). Trap Bar
+        // Deadlift 3 x 6 @ 95 kg, rest 2:30, built up 40 x 8, 60 x 5, 80 x 3, then 2:00 before Set 1 (warmup-rest.ts).
+        {
+            done.clear(); skipped.clear(); chosen = null; now = null; warm.clear(); warmSkip.clear();
+            TodayStore.Exercise dl = ex("dl", "Trap Bar Deadlift", 3, "6", "95 kg", 150);
+            dl.warmReps = new int[] { 8, 5, 3 }; dl.warmKg = new double[] { 40, 60, 80 }; dl.warmRest = 120; dl.kg = 95;
+            TodayStore.Exercise curl = ex("c", "Curl", 2, "12", "", 0);
+            List<TodayStore.Exercise> day = Arrays.asList(dl, curl);
+            StringBuilder seen = new StringBuilder();
+            // Each screen in turn, as MainActivity draws it: a build-up row while one is due, else the working set.
+            for (int step = 0; step < 6; step++) {
+                TodayStore.Exercise x = LiftFlow.next(day, st);
+                if (x == null) break;
+                if (LiftFlow.onWarmup(x, st)) {
+                    int n = LiftFlow.warmupNumber(x, st);
+                    seen.append(LiftFlow.warmupOf(n, x.warmReps.length)).append(' ').append(LiftFlow.kgText(LiftFlow.warmupKg(x, n)))
+                        .append('x').append(LiftFlow.warmupReps(x, n)).append(" [").append(LiftFlow.warmupLogLabel(x, st)).append("] rest=")
+                        .append(LiftFlow.restAfterWarmupMs(x, st)).append(';');
+                    warm.add(x.id + ":" + n);
+                } else {
+                    seen.append(LiftFlow.setOf(st.done(x) + 1, x.sets)).append(';');
+                    done.put(x.id, st.done(x) + 1);
+                }
+            }
+            out("wu.walk", seen.toString());
+            // Warm-ups are never sets: three logged, no working set counted.
+            done.clear(); warm.clear(); warm.add("dl:1"); warm.add("dl:2"); warm.add("dl:3");
+            out("wu.notCounted", st.done(dl) + "," + LiftFlow.onWarmup(dl, st) + "," + LiftFlow.setOf(st.done(dl) + 1, dl.sets));
+            // The phone logged one already: the watch opens on the second.
+            warm.clear(); warm.add("dl:1");
+            out("wu.phoneAhead", LiftFlow.warmupNumber(dl, st) + "," + LiftFlow.warmupsLeft(dl, st) + "," + LiftFlow.logAllLabel(LiftFlow.warmupsLeft(dl, st)));
+            // Set 1 logged first (on the phone, warm-ups still open): the build-up is behind him, never shown again.
+            warm.clear(); done.put("dl", 1);
+            out("wu.afterWork", LiftFlow.onWarmup(dl, st) + "," + LiftFlow.warmupsLeft(dl, st));
+            // "Skip warm-ups": straight to Set 1, nothing logged.
+            done.clear(); warmSkip.add("dl");
+            out("wu.skipped", LiftFlow.onWarmup(dl, st) + "," + warm.size() + "," + LiftFlow.SKIP_WARMUPS);
+            warmSkip.clear();
+            out("wu.logAll", LiftFlow.logAllLabel(3) + "|" + LiftFlow.logAllLabel(2) + "|" + LiftFlow.logAllLabel(1));
+            out("wu.then", LiftFlow.warmupThen(dl, 95) + "|" + LiftFlow.warmupThen(dl, -1));
+            out("wu.none", LiftFlow.onWarmup(curl, st) + "," + LiftFlow.warmupsLeft(curl, st));
+            TodayStore.Exercise bw = ex("pu", "Pull-Ups", 3, "6", "BW", 90);
+            bw.warmReps = new int[] { 3 }; bw.warmKg = new double[] { Double.NaN };
+            out("wu.bodyweight", LiftFlow.warmupKg(bw, 1) + "," + LiftFlow.warmupReps(bw, 1) + "," + LiftFlow.warmupOf(1, 1) + "," + LiftFlow.warmupLogLabel(bw, st));
+            // BY NUMBER (the lead's review S1): Warm-up 2 ticked alone on the phone leaves 1 and 3 open, in that order.
+            warm.clear(); done.clear();
+            dl.warmN = new int[] { 1, 2, 3 }; dl.warmSaved = new boolean[] { false, true, false };
+            int[] open = LiftFlow.openWarmupNumbers(dl, st);
+            out("wu.outOfOrder", LiftFlow.warmupNumber(dl, st) + "," + LiftFlow.warmupsLeft(dl, st) + "," + open.length + ":" + (open.length > 1 ? open[0] + "+" + open[1] : "")
+                + "," + LiftFlow.warmupKg(dl, 3) + "," + LiftFlow.upNextSet(dl, st));
+            // ...and the last open row (Warm-up 3, with Warm-up 2 already saved) is the one followed by the rest.
+            warm.add("dl:1");
+            out("wu.lastOpen", LiftFlow.warmupNumber(dl, st) + "," + LiftFlow.restAfterWarmupMs(dl, st) + "," + LiftFlow.warmupLogLabel(dl, st));
+            // A HAND-ADDED ROW (number 4, no weight typed) on a loaded lift: "Weight by feel", never "Bodyweight" (S3).
+            warm.clear();
+            dl.warmN = new int[] { 1, 2, 3, 4 }; dl.warmSaved = new boolean[] { true, true, true, false };
+            dl.warmReps = new int[] { 8, 5, 3, 3 }; dl.warmKg = new double[] { 40, 60, 80, Double.NaN };
+            out("wu.added", LiftFlow.warmupNumber(dl, st) + "," + LiftFlow.warmupByFeel(dl, 4) + "," + LiftFlow.upNextLoad(dl, st, 95, 6) + "," + LiftFlow.warmupByFeel(bw, 1));
+            // ...sent with no weight (the lead's review N3): the watch moves past it, never counting it done.
+            dl.warmN = new int[] { 1, 2, 3, 4 }; dl.warmSaved = new boolean[] { false, true, true, false };
+            dl.warmReps = new int[] { 8, 5, 3, 3 }; dl.warmKg = new double[] { 40, 60, 80, Double.NaN };
+            waiting.add("dl:4");
+            out("wu.waiting", LiftFlow.warmupNumber(dl, st) + "," + LiftFlow.warmupsLeft(dl, st) + "," + LiftFlow.warmDoneAt(dl, st, 3) + "," + LiftFlow.warmDoneAt(dl, st, 1) + "," + LiftFlow.TYPE_WEIGHT_ON_PHONE);
+            waiting.clear();
+            dl.warmN = null; dl.warmSaved = null; dl.warmReps = new int[] { 8, 5, 3 }; dl.warmKg = new double[] { 40, 60, 80 };
+            warm.clear(); done.clear();
+            // WHAT COMES NEXT, DURING THE REST (his watch report, 1 Dec 2026). The phone's next set is 24 kg x 10 (nudged
+            // up, reps copied) where the plan printed 22 per hand: the rest says the phone's numbers.
+            TodayStore.Exercise lc = ex("lc", "Dumbbell Leg Curl", 3, "8-10", "22 kg per hand", 60);
+            out("up.first", LiftFlow.upNextSet(lc, st) + " · " + LiftFlow.upNextLoad(lc, st, 24, 10));
+            done.put("lc", 1);
+            out("up.same", LiftFlow.upNextSet(lc, st) + " · " + LiftFlow.upNextLoad(lc, st, 24, 10));
+            out("up.line", LiftFlow.upNextLine(lc, st, 24, 10));
+            done.clear();
+            out("up.warm", LiftFlow.upNextSet(dl, st) + " · " + LiftFlow.upNextLoad(dl, st, 95, 6));
+            warm.add("dl:1"); warm.add("dl:2"); warm.add("dl:3");
+            out("up.afterWarm", LiftFlow.upNextSet(dl, st) + " · " + LiftFlow.upNextLoad(dl, st, 95, 6));
+            warm.clear();
+            TodayStore.Exercise pu2 = ex("pu2", "Push-Up", 3, "12", "BW", 60);
+            TodayStore.Exercise pl = ex("pl", "Plank", 2, "30s", "BW", 45);
+            TodayStore.Exercise wd = ex("wd", "Weighted Dip", 3, "8", "BW + 10 kg", 90);
+            TodayStore.Exercise wc = ex("wc", "Dumbbell Woodchop", 3, "10", "", 60); wc.byFeel = true;
+            out("up.bodies", LiftFlow.upNextLoad(pu2, st, -1, 12) + "|" + LiftFlow.upNextLoad(pl, st, -1, 35) + "|" + LiftFlow.upNextLoad(wd, st, -1, 8)
+                + "|" + LiftFlow.upNextLoad(wc, st, 0, 10) + "|" + LiftFlow.upNextLoad(wc, st, 12, 10));
+            done.put("lc", 3);
+            out("up.cap", LiftFlow.upNextSet(lc, st));
+            done.clear();
+        }
+        // THE PHONE'S TIMER ON THE WATCH (his report, 1 Dec 2026). 8 x 20/10 with a 10 s get-ready, started at T.
+        {
+            long T = 1_800_000_000_000L;
+            PhoneTimer.State pr = pt("round", true, T, 0, 8, 20, 10, 10, 0, false);
+            out("pt.ready", view(pr, T + 5_000));
+            out("pt.work", view(pr, T + 12_000));
+            out("pt.rest", view(pr, T + 33_000));
+            out("pt.round2", view(pr, T + 40_000));
+            out("pt.over", view(pr, T + 10_000 + 8 * 20_000 + 7 * 10_000 + 1));
+            PhoneTimer.State fin = pt("round", false, 0, 240_000, 8, 20, 10, 10, 0, false); fin.done = true;
+            out("pt.done", view(fin, T));
+            PhoneTimer.State paused = pt("round", false, 0, 33_000, 8, 20, 10, 10, 0, false);
+            out("pt.paused", view(paused, T + 999_999));
+            out("pt.carried", view(pt("round", true, T, 0, 5, 20, 10, 0, 3, false), T + 1_000));
+            out("pt.emom", view(pt("round", true, T, 0, 10, 60, 0, 0, 0, true), T + 61_000));
+            PhoneTimer.State cd = pt("countdown", true, T, 0, 0, 0, 0, 0, 0, false); cd.countdownMs = 30_000; cd.name = "Easy jog";
+            out("pt.countdown", view(cd, T + 10_000) + "|" + view(cd, T + 31_000));
+            PhoneTimer.State sw = pt("stopwatch", true, T, 0, 0, 0, 0, 0, 0, false);
+            PhoneTimer.State lp = pt("lap", false, 0, 65_000, 0, 0, 0, 0, 0, false);
+            out("pt.clock", view(sw, T + 75_000) + "|" + view(lp, T));
+            // RESUMED (the lead's review N1): a stopwatch, a lap timer and a countdown carry on from what was banked; a
+            // round re-anchors (the phone moves its start), so its banked time is not added again.
+            out("pt.resumed", view(pt("stopwatch", true, T, 60_000, 0, 0, 0, 0, 0, false), T + 5_000) + "#" + view(pt("lap", true, T, 60_000, 0, 0, 0, 0, 0, false), T + 5_000)
+                + "#" + (PhoneTimer.elapsed(pt("countdown", true, T, 120_000, 0, 0, 0, 0, 0, false), T + 10_000)) + "#" + PhoneTimer.elapsed(pt("round", true, T, 33_000, 8, 20, 10, 10, 0, false), T + 5_000));
+            PhoneTimer.State cdr = pt("countdown", true, T, 120_000, 0, 0, 0, 0, 0, false); cdr.countdownMs = 300_000;
+            out("pt.cdResumed", view(cdr, T + 10_000));
+            // DELAY AND CLOCK DIFFERENCE, FED SEPARATELY (the lead's review N4): a stopwatch started at T on the phone.
+            // A note delivered 20 s late on an equal clock: 30 s on, the watch reads the phone's 30 s, not 10 s.
+            PhoneTimer.State late = pt("stopwatch", true, T, 0, 0, 0, 0, 0, 0, false); late.sentAt = T;
+            // A watch clock 2 s behind the phone, the note on time: the watch reads 28 s, out by the difference only.
+            PhoneTimer.State skew = pt("stopwatch", true, T, 0, 0, 0, 0, 0, 0, false); skew.sentAt = T;
+            out("pt.delay", PhoneTimer.elapsed(late, T + 30_000) + "," + PhoneTimer.elapsed(skew, T + 30_000 - 2_000));
+            // WHEN IT MAY TAKE THE SCREEN (N2): changed since last shown; a finished one only in the minute it REALLY
+            // finished (its own end), never because the phone re-sent it an hour later with a fresh send time.
+            PhoneTimer.State fresh = pt("round", true, T, 0, 8, 20, 10, 10, 0, false); fresh.sentAt = T;
+            PhoneTimer.State oldDone = pt("round", false, 0, 240_000, 8, 20, 10, 10, 0, false); oldDone.done = true; oldDone.endedAt = T + 240_000; oldDone.sentAt = T + 3_600_000;
+            PhoneTimer.State ranOut = pt("round", true, T, 0, 8, 20, 10, 10, 0, false); ranOut.sentAt = T + 3_600_000;
+            out("pt.autoShow", PhoneTimer.autoShow(fresh, T + 1_000, "") + "," + PhoneTimer.autoShow(fresh, T + 1_000, PhoneTimer.key(fresh)) + "," + PhoneTimer.autoShow(oldDone, T + 270_000, "")
+                + "," + PhoneTimer.autoShow(oldDone, T + 3_601_000, "") + "," + PhoneTimer.autoShow(ranOut, T + 270_000, "") + "," + PhoneTimer.autoShow(ranOut, T + 3_601_000, "") + "," + PhoneTimer.planMs(fresh));
+            // TODAY'S, FROM THE TIMER ITSELF (N2): midnight UTC at M. A round started at 23:58 is still shown at 00:01; a timer
+            // paused yesterday morning and re-sent just now is not; one paused today is; one with no times at all is not.
+            java.util.TimeZone utc = java.util.TimeZone.getTimeZone("UTC");
+            long M = 1_764_806_400_000L;
+            PhoneTimer.State night = pt("round", true, M - 120_000, 0, 8, 20, 10, 10, 0, false); night.sentAt = M - 120_000;
+            PhoneTimer.State yest = pt("stopwatch", false, 0, 65_000, 0, 0, 0, 0, 0, false); yest.changedAt = M - 14 * 3_600_000L; yest.sentAt = M + 9 * 3_600_000L;
+            PhoneTimer.State today = pt("stopwatch", false, 0, 65_000, 0, 0, 0, 0, 0, false); today.changedAt = M + 8 * 3_600_000L; today.sentAt = M + 9 * 3_600_000L;
+            // S2: paused at 23:00 yesterday and re-sent at 00:30: within three hours, but paused, so it stays away.
+            PhoneTimer.State lateNight = pt("stopwatch", false, 0, 65_000, 0, 0, 0, 0, 0, false); lateNight.changedAt = M - 3_600_000L; lateNight.sentAt = M + 1_800_000L;
+            out("pt.freshPaused", String.valueOf(PhoneTimer.fresh(lateNight, M + 1_800_000L, utc)));
+            out("pt.fresh", PhoneTimer.fresh(night, M + 60_000, utc) + "," + PhoneTimer.fresh(yest, M + 9 * 3_600_000L, utc) + "," + PhoneTimer.fresh(today, M + 9 * 3_600_000L, utc)
+                + "," + PhoneTimer.fresh(new PhoneTimer.State(), M, utc) + "," + PhoneTimer.sameDay(M - 1_000, M + 1_000, utc));
+            // AIMED AT ONE TIMER (W1), and WHETHER A START WAS ANSWERED (W2).
+            PhoneTimer.State cdNew = pt("countdown", true, T + 1_500, 0, 0, 0, 0, 0, 0, false); cdNew.countdownMs = 300_000;
+            PhoneTimer.State saidLate = new PhoneTimer.State(); saidLate.said = "too late"; saidLate.saidAt = T + 1_000;
+            PhoneTimer.State saidOld = new PhoneTimer.State(); saidOld.said = "old"; saidOld.saidAt = T - 60_000;
+            out("pt.target", PhoneTimer.target(pt("round", true, T, 0, 8, 20, 10, 10, 0, false)) + "," + PhoneTimer.target(pt("stopwatch", false, 0, 65_000, 0, 0, 0, 0, 0, false)));
+            out("pt.answered", PhoneTimer.startAnswered(cdNew, "off", "countdown", T) + "," + PhoneTimer.startAnswered(new PhoneTimer.State(), "off", "countdown", T)
+                + "," + PhoneTimer.startAnswered(saidLate, "off", "countdown", T) + "," + PhoneTimer.startAnswered(saidOld, "off", "countdown", T)
+                + "," + PhoneTimer.startAnswered(pt("stopwatch", true, T + 1_500, 0, 0, 0, 0, 0, 0, false), "off", "countdown", T)
+                + "," + PhoneTimer.startAnswered(cdNew, PhoneTimer.key(cdNew), "countdown", T));
+            // STARTED AND STOPPED FROM THE WATCH (his words, 3 Dec 2026): the controls each state offers.
+            PhoneTimer.State lpRun = pt("lap", true, T, 0, 0, 0, 0, 0, 0, false);
+            out("pt.controls", String.join(",", PhoneTimer.controls(pr, PhoneTimer.at(pr, T + 12_000))) + "|" + String.join(",", PhoneTimer.controls(paused, PhoneTimer.at(paused, T)))
+                + "|" + String.join(",", PhoneTimer.controls(fin, PhoneTimer.at(fin, T))) + "|" + String.join(",", PhoneTimer.controls(lpRun, PhoneTimer.at(lpRun, T + 5_000)))
+                + "|" + PhoneTimer.commandOf("Resume") + "," + PhoneTimer.minutesLabel(5));
+            PhoneTimer.State lpRun0 = pt("lap", true, T, 0, 0, 0, 0, 0, 0, false);
+            // W-B, THE FULL-COLOUR ROUND TIMER: over the time, beside it, what's next, locked while running.
+            StringBuilder wb = new StringBuilder();
+            long[] at = { T + 5_000, T + 12_000, T + 33_000, T + 10_000 + 7 * 30_000 + 1_000 };
+            for (long m : at) { PhoneTimer.View vv = PhoneTimer.at(pr, m); wb.append(PhoneTimer.headline(pr, vv)).append('/').append(PhoneTimer.phaseWord(vv)).append('/').append(PhoneTimer.next(pr, vv)).append('/').append(PhoneTimer.locked(pr, vv)).append('#'); }
+            PhoneTimer.View fv = PhoneTimer.at(fin, T);
+            wb.append(PhoneTimer.headline(fin, fv)).append('/').append(PhoneTimer.phaseWord(fv)).append('/').append(PhoneTimer.next(fin, fv)).append('/').append(PhoneTimer.locked(fin, fv)).append('#');
+            PhoneTimer.View pv = PhoneTimer.at(paused, T);
+            wb.append(PhoneTimer.next(paused, pv)).append('/').append(PhoneTimer.locked(paused, pv)).append('#');
+            PhoneTimer.State em = pt("round", true, T, 0, 10, 60, 0, 0, 0, true);
+            wb.append(PhoneTimer.headline(em, PhoneTimer.at(em, T + 61_000))).append('/').append(PhoneTimer.next(em, PhoneTimer.at(em, T + 61_000))).append('#').append(PhoneTimer.commandOf("Log session"));
+            PhoneTimer.State car = pt("round", true, T, 0, 5, 20, 10, 0, 3, false);
+            wb.append('#').append(PhoneTimer.headline(car, PhoneTimer.at(car, T + 1_000)));
+            out("pt.wb", wb.toString());
+            // W-C 5: wake the watch only for a timer JUST started (by its own start), not seen, still running.
+            PhoneTimer.State justNow = pt("countdown", true, T, 0, 0, 0, 0, 0, 0, false); justNow.countdownMs = 300_000; justNow.sentAt = T;
+            PhoneTimer.State resent = pt("stopwatch", true, T, 0, 0, 0, 0, 0, 0, false); resent.sentAt = T + 600_000;
+            PhoneTimer.State pausedNow = pt("countdown", false, 0, 60_000, 0, 0, 0, 0, 0, false); pausedNow.countdownMs = 300_000; pausedNow.changedAt = T;
+            out("pt.wake", PhoneTimer.wake(justNow, T + 2_000, "") + "," + PhoneTimer.wake(justNow, T + 2_000, PhoneTimer.key(justNow)) + "," + PhoneTimer.wake(resent, T + 600_000, "")
+                + "," + PhoneTimer.wake(pausedNow, T + 2_000, "") + "," + PhoneTimer.wake(justNow, T + 301_000, ""));
+            // W-C 6: asked once every working set of a lift the phone asks about is done, in the phone's words.
+            out("lf.effort", LiftFlow.asksEffort(true, 3, 3) + "," + LiftFlow.asksEffort(true, 2, 3) + "," + LiftFlow.asksEffort(false, 3, 3) + "," + LiftFlow.asksEffort(true, 0, 0)
+                + "|" + LiftFlow.EFFORT_ASK + "|" + LiftFlow.effortLabel("easy") + "/" + LiftFlow.effortLabel("right") + "/" + LiftFlow.effortLabel("hard") + "|" + String.join(",", LiftFlow.EFFORTS));
+            // W-C 7: recovery since the set, shown and never judged.
+            out("lf.recovery", LiftFlow.recovery(152, 130, 30_000) + "|" + LiftFlow.recovery(150, 154, 30_000) + "|" + LiftFlow.recovery(140, 140, 30_000) + "|" + LiftFlow.recovery(152, 130, 5_000)
+                + "|" + LiftFlow.recovery(0, 130, 30_000) + "|" + LiftFlow.recovery(152, 0, 30_000));
+            // W-C 8: the timer in ambient, never a count that would stand still.
+            java.util.TimeZone utcA = java.util.TimeZone.getTimeZone("UTC");
+            out("pt.ambient", String.join("/", PhoneTimer.ambient(pr, T + 12_000, utcA)) + "#" + String.join("/", PhoneTimer.ambient(paused, T, utcA)) + "#" + String.join("/", PhoneTimer.ambient(fin, T, utcA))
+                + "#" + String.join("/", PhoneTimer.ambient(sw, T + 75_000, utcA)) + "#" + String.join("/", PhoneTimer.ambient(new PhoneTimer.State(), T, utcA)));
+            // M1, THE WATCH'S END OF A LATE FLUSH: a timer command tapped 11 s ago by the watch's clock is not sent; 9 s is.
+            long F = 1_800_000_000_000L;
+            out("m1.flush", Protocol.staleTimerCmd(q("{'type':'timer-cmd','cmd':'start','kind':'round','key':'tabata','at':" + (F - 11_000) + "}"), F)
+                + "," + Protocol.staleTimerCmd(q("{'type':'timer-cmd','cmd':'pause','at':" + (F - 9_000) + "}"), F)
+                + "," + Protocol.staleTimerCmd(q("{'type':'timer-cmd','cmd':'start','at':" + (F - 20L * 60_000) + ",'account':'ab'}"), F)
+                + "," + Protocol.staleTimerCmd(q("{'type':'set','at':" + (F - 3_600_000) + "}"), F)
+                + "," + Protocol.staleTimerCmd(q("{'type':'timer-ask','at':" + (F - 3_600_000) + "}"), F)
+                + "," + Protocol.staleTimerCmd(q("{'type':'timer-cmd','cmd':'start'}"), F));
+            // M4: today's tile is asked again at local midnight (23:00 UTC: an hour and a second).
+            out("m4.midnight", TileWords.msToMidnight(1_764_806_400_000L - 3_600_000L, java.util.TimeZone.getTimeZone("UTC")) + "," + TileWords.msToMidnight(1_764_806_400_000L, java.util.TimeZone.getTimeZone("UTC")));
+            // S2: the app comes up for a START only, never a resume.
+            PhoneTimer.State resumedSw = pt("stopwatch", true, T, 30_000, 0, 0, 0, 0, 0, false);
+            PhoneTimer.State resumedRound = pt("round", true, T - 30_000, 0, 8, 20, 10, 0, 0, false); resumedRound.changedAt = T;
+            PhoneTimer.State startedRound = pt("round", true, T, 0, 8, 20, 10, 10, 0, false); startedRound.changedAt = T;
+            out("s2.wake", PhoneTimer.wake(resumedSw, T + 1_000, "") + "," + PhoneTimer.wake(resumedRound, T + 1_000, "") + "," + PhoneTimer.wake(startedRound, T + 1_000, ""));
+            // S5: a typed 47.3 goes to the nearest grid value in the direction asked, never past it.
+            out("s5.offgrid", LiftFlow.kgText(LiftFlow.stepKg(47.3, -1, 1)) + "," + LiftFlow.kgText(LiftFlow.stepKg(47.3, 1, 1)) + "," + LiftFlow.kgText(LiftFlow.stepKg(47.3, -1, LiftFlow.FINE_KG)));
+            // W-C 4, THE TILES' WORDS.
+            out("tile.today", String.join("|", TileWords.today("2026-12-03", "2026-12-03", "Push day", 6, null)) + "#" + String.join("|", TileWords.today("2026-12-03", "2026-12-03", "", 0, "Easy jog"))
+                + "#" + String.join("|", TileWords.today("2026-12-03", "2026-12-03", "", 0, null)) + "#" + String.join("|", TileWords.today("2026-12-02", "2026-12-03", "Push day", 6, null))
+                + "#" + String.join("|", TileWords.today("2026-12-03", "2026-12-03", "Pull", 1, null)));
+            out("tile.timer", String.join("|", TileWords.timer(pr, T + 33_000)) + "#" + String.join("|", TileWords.timer(new PhoneTimer.State(), T)));
+            // W-C 2: the button pauses or resumes, the bezel laps a running lap timer; neither does anything on a finished one.
+            out("pt.hw", PhoneTimer.buttonCommand(pr, PhoneTimer.at(pr, T + 12_000)) + "," + PhoneTimer.buttonCommand(paused, PhoneTimer.at(paused, T)) + "," + PhoneTimer.buttonCommand(fin, PhoneTimer.at(fin, T))
+                + "," + PhoneTimer.bezelCommand(lpRun0, PhoneTimer.at(lpRun0, T + 5_000)) + "," + PhoneTimer.bezelCommand(pr, PhoneTimer.at(pr, T + 12_000)) + "," + PhoneTimer.bezelCommand(lp, PhoneTimer.at(lp, T)));
+            StringBuilder pbz = new StringBuilder();
+            for (IntervalFlow.Buzz bb : PhoneTimer.buzzes(pt("round", true, T, 0, 3, 20, 10, 10, 0, false))) pbz.append(bb.atMs / 1000).append(bb.kind.charAt(0)).append(' ');
+            out("pt.buzz", pbz.toString().trim());
+            // W-C 1: what each feels like: round start and end a long triple, ten seconds left a sharp double, 3-2-1 one tick.
+            StringBuilder pat = new StringBuilder();
+            for (String k : new String[] { "work", "rest", "ten", "count", "end" }) { long[] q = IntervalFlow.pattern(k); pat.append(k).append('=').append(q.length / 2).append('x').append(q[1]).append(' '); }
+            out("pt.patterns", pat.toString().trim());
+            StringBuilder bz0 = new StringBuilder();
+            for (IntervalFlow.Buzz bb : PhoneTimer.buzzes(pt("round", true, T, 0, 2, 30, 5, 0, 0, false))) bz0.append(bb.atMs / 1000).append(bb.kind.charAt(0)).append(' ');
+            out("pt.buzzNoLead", bz0.toString().trim());
+            StringBuilder bzc = new StringBuilder();
+            for (IntervalFlow.Buzz bb : PhoneTimer.buzzes(cd)) bzc.append(bb.atMs / 1000).append(bb.kind.charAt(0)).append(' ');
+            for (IntervalFlow.Buzz bb : PhoneTimer.buzzes(sw)) bzc.append("SW");
+            out("pt.buzzOther", bzc.toString().trim());
+            out("pt.keys", PhoneTimer.key(pr).equals(PhoneTimer.key(pt("round", true, T, 0, 8, 20, 10, 10, 0, false))) + "," + PhoneTimer.key(pr).equals(PhoneTimer.key(paused)) + "," + PhoneTimer.key(pr).equals(PhoneTimer.key(pt("round", true, T + 5, 0, 8, 20, 10, 10, 0, false))) + "," + PhoneTimer.live(new PhoneTimer.State()));
+            out("pt.back", LiftFlow.backTarget("TIMER", true, false, false) + "/" + LiftFlow.backTarget("TIMER", false, false, false));
+            // THE PHONE'S OWN ENGINE AND THIS ONE, MOMENT BY MOMENT: 5 x 40/20 with a 10 s get-ready; 6 x 30/0 (a continuous
+            // run); 4 x 20/15 carried 2. Each line: phase, round, whole seconds left, every 1.5 s.
+            for (int[] cf : new int[][] { { 5, 40, 20, 10, 0 }, { 6, 30, 0, 0, 0 }, { 4, 20, 15, 5, 2 } }) {
+                StringBuilder cmp = new StringBuilder();
+                PhoneTimer.State px = pt("round", true, T, 0, cf[0], cf[1], cf[2], cf[3], cf[4], false);
+                for (long el = 0; el <= 360_000; el += 1_500) {
+                    PhoneTimer.View v = PhoneTimer.at(px, T + el);
+                    cmp.append(v.phase).append(',').append(v.round).append(',').append((v.ms + 999) / 1000).append(';');
+                }
+                out("pt.cmp." + cf[0] + "x" + cf[1] + "/" + cf[2] + "+" + cf[3] + "c" + cf[4], cmp.toString());
+            }
+        }
+    }
+    static String q(String singleQuoted) { return singleQuoted.replace('\\'', '"'); }
+    static PhoneTimer.State pt(String kind, boolean running, long startedAt, long elapsed, int rounds, int work, int rest, int lead, int carried, boolean emom) {
+        PhoneTimer.State s = new PhoneTimer.State();
+        s.kind = kind; s.running = running; s.startedAt = startedAt; s.elapsedMs = elapsed; s.rounds = rounds; s.work = work; s.rest = rest; s.leadIn = lead; s.carried = carried; s.emom = emom;
+        return s;
+    }
+    static String view(PhoneTimer.State s, long now) {
+        PhoneTimer.View v = PhoneTimer.at(s, now);
+        return PhoneTimer.kicker(s, v) + "|" + PhoneTimer.colour(v) + "|" + (v.ms + 999) / 1000 + "|" + PhoneTimer.line(s, v) + "|" + Math.round(PhoneTimer.filled(v) * 100);
     }
 }
 `)
 
 let lines: string[] = []
 try {
-  const files = ['LiftFlow.java', 'IntervalFlow.java', 'ZoneClock.java', 'Protocol.java', 'TodayStore.java', 'FlowCheck.java'].map(f => join(src, f))
+  const files = ['LiftFlow.java', 'IntervalFlow.java', 'PhoneTimer.java', 'ZoneClock.java', 'TileWords.java', 'Protocol.java', 'TodayStore.java', 'FlowCheck.java'].map(f => join(src, f))
   execFileSync('javac', ['-encoding', 'UTF-8', '-d', join(dir, 'out'), ...files], { stdio: 'pipe' })
   lines = execFileSync('java', ['-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-cp', join(dir, 'out'), 'uk.co.personaltrainerapp.wear.FlowCheck'], { encoding: 'utf8' }).trim().split(/\r?\n/)
 } catch (e) {
@@ -290,6 +549,37 @@ console.log('\n1. "Next exercise up is ..." and the one tap')
 check('the session opens on its first exercise, as "next exercise up"', is('start.exercise', 'Bench Press') && is('start.kicker', 'NEXT EXERCISE UP'), got)
 check('one tap logs the set and starts the plan\'s rest: "Log set · rest 2:00"', is('start.log', 'Log set · rest 2:00'))
 check('"Next exercise" is offered while another exercise is still to come', is('start.nextExercise', 'true'))
+
+console.log('\n1b. The build-up comes first (his gym report, 1 Dec 2026)')
+check('a lift with a build-up shows each warm-up row, its own weight and reps, before Set 1; the short rest comes only after the last',
+  is('wu.walk', 'WARM-UP 1 OF 3 40x8 [Log warm-up] rest=0;WARM-UP 2 OF 3 60x5 [Log warm-up] rest=0;WARM-UP 3 OF 3 80x3 [Log warm-up · rest 2:00] rest=120000;SET 1 OF 3;SET 2 OF 3;SET 3 OF 3;'), got['wu.walk'])
+check('warm-ups never move "SET N OF M": three logged, still set 1 of 3, no working set counted', is('wu.notCounted', '0,false,SET 1 OF 3'), got['wu.notCounted'])
+check('a warm-up logged on the phone is not shown again: the watch opens on warm-up 2, "Log all 2 warm-ups"', is('wu.phoneAhead', '2,2,Log all 2 warm-ups'), got['wu.phoneAhead'])
+check('once a working set is logged the build-up never comes back (the phone\'s own rule)', is('wu.afterWork', 'false,0'), got['wu.afterWork'])
+check('"Skip warm-ups" goes straight to Set 1 and logs nothing', is('wu.skipped', 'false,0,Skip warm-ups'), got['wu.skipped'])
+check('"Log all N warm-ups" in the phone\'s words, only with two or more open', is('wu.logAll', 'Log all 3 warm-ups|Log all 2 warm-ups|'), got['wu.logAll'])
+check('the row says what it builds toward', is('wu.then', 'Then set 1 of 3 · 95 kg|Then set 1 of 3'), got['wu.then'])
+check('a lift with no build-up goes straight to its sets', is('wu.none', 'false,0'), got['wu.none'])
+check('a bodyweight build-up row has reps and no weight, and no rest when nothing follows it', is('wu.bodyweight', '-1.0,3,WARM-UP 1 OF 1,Log warm-up'), got['wu.bodyweight'])
+
+check('a warm-up ticked out of order on the phone: the watch opens on the first OPEN row by its number, and lists exactly the open rows (1 and 3)',
+  is('wu.outOfOrder', '1,2,2:1+3,80.0,Warm-up 1 of 3'), got['wu.outOfOrder'])
+check('...the last OPEN row (3, with 2 saved on the phone) is the one followed by the rest before Set 1',
+  is('wu.lastOpen', '3,120000,Log warm-up · rest 2:00'), got['wu.lastOpen'])
+check('a row added on the phone with no weight, on a loaded lift, reads "Weight by feel", never "Bodyweight"; a bodyweight lift\'s row is not by feel',
+  is('wu.added', '4,true,Weight by feel × 3,false'), got['wu.added'])
+
+check('a row sent with no weight (N3) is moved past with "Type its weight on your phone", and is NEVER counted done; a saved row is', is('wu.waiting', '1,1,false,true,Type its weight on your phone'), got['wu.waiting'])
+console.log('\n1c. What comes next, during the rest (his watch report, 1 Dec 2026)')
+check('the rest names the set, the weight with its unit and "per hand", and the reps: the phone\'s next set (24 x 10), never the plan\'s 22',
+  is('up.first', 'Set 1 of 3 · 24 kg per hand × 10'), got['up.first'])
+check('...the same lift again: "Set 2 of 3 · 24 kg per hand × 10"', is('up.same', 'Set 2 of 3 · 24 kg per hand × 10'), got['up.same'])
+check('...the screen-off line carries the lift as well', is('up.line', 'Dumbbell Leg Curl · Set 2 of 3 · 24 kg per hand × 10'), got['up.line'])
+check('...a build-up row next says so, with its own weight and reps', is('up.warm', 'Warm-up 1 of 3 · 40 kg × 8'), got['up.warm'])
+check('...and after the build-up, Set 1 at the working numbers', is('up.afterWarm', 'Set 1 of 3 · 95 kg × 6'), got['up.afterWarm'])
+check('...bodyweight, a hold, added weight and "by feel" each read right',
+  is('up.bodies', 'Bodyweight × 12|Bodyweight × 35s|BW + 10 kg × 8|Weight by feel × 10|12 kg × 10'), got['up.bodies'])
+check('...never a set past the last', is('up.cap', 'Set 3 of 3'), got['up.cap'])
 
 console.log('\n2. The rest: "Next set" or "Next exercise"')
 check('after set 1 the rest says what comes next and offers "Next set"', is('rest1.line', 'Then set 2 of 3 · Bench Press') && is('rest1.button', 'Next set'))
@@ -323,6 +613,8 @@ check('a rep step is one, never below one', is('reps.down', '7') && is('reps.flo
 check('a held exercise counts in seconds, stepped in fives', is('reps.timed', 'true,false,true') && is('reps.timedStep', '35'))
 check('the count reads as words ("1 rep", "8 reps", "35s")', is('reps.text', '1 rep|8 reps|35s'))
 check('the weight steps by the implement\'s notch (2.5 a bar, 2 a dumbbell), never below zero', is('kg.down', '97.5') && is('kg.dumbbell', '22') && is('kg.floor', '0'))
+check('HIS REPORT: 14 kg goes to 15 with one + on a dumbbell (1 kg) and back; five bezel clicks take 90 to 91.25, shown as 91.25 exactly what is sent; a 2.5 step from 91.25 is 93.75 (no snapping back to the half)',
+  is('kg.his', '15,14,91.25,91.25,93.75'), got['kg.his'])
 check('the load keeps its words ("97.5 kg", "18 kg per hand")', is('kg.load', '97.5 kg|18 kg per hand'))
 
 check('the set line prints the count alone ("8", "35s")', is('count.text', '8|35s'), got['count.text'])
@@ -342,8 +634,8 @@ check('a minute\'s rest later it is round 2 of work', is('iv.round2', '2,true'))
 check('the session is 4 × 3 min with three rests between (no rest after the last): 15 min', is('iv.total', '900000'))
 check('...and it is done at 15 minutes, not a moment before', is('iv.done', 'true,false'))
 check('a steady session counts its minutes down under its effort', is('iv.steady', 'true,1140000,EASY|20 min session'))
-check('the buzzes: rest at each round\'s end, 3-2-1 before work after a rest of 10s or more, work, and the end', is('iv.buzz', '60r 87c 88c 89c 90w 150r 177c 178c 179c 180w 240e'), got['iv.buzz'])
-check('...no countdown after a rest under 10s', is('iv.buzzShortRest', '30r 35w 65e'), got['iv.buzzShortRest'])
+check('the buzzes: ten seconds left (t) in a work or rest of 20 s or more, rest at each round\'s end, 3-2-1 before work after a rest of 10s or more, work, and the end', is('iv.buzz', '50t 60r 80t 87c 88c 89c 90w 140t 150r 170t 177c 178c 179c 180w 230t 240e'), got['iv.buzz'])
+check('...no countdown after a rest under 10s', is('iv.buzzShortRest', '20t 30r 35w 55t 65e'), got['iv.buzzShortRest'])
 check('...and a steady session buzzes once, at its end', is('iv.buzzSteady', '1200e'))
 check('times read as the app prints them (1:05, 1:02:03)', is('duration.65s', '1:05') && is('duration.1h', '1:02:03'))
 
@@ -427,6 +719,82 @@ check('the watch says "Not saved · Sign in on your phone" when nobody is signed
   const act = readFileSync('android/wear/src/main/java/uk/co/personaltrainerapp/wear/MainActivity.java', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
   check('...the cardio end says what send() did, and the lift end what the account is', /sent = PhoneLink\.send\(this, e\);[\s\S]{0,120}LiftFlow\.savedWords\(sent, "It's logged on your phone\."\)/.test(act) && /LiftFlow\.savedWords\(PhoneLink\.signedIn\(this\), "Your sets are on your phone\."\)/.test(act) && !/showSent\("Saved"/.test(act))
   check('Back is set again when a plan arrives (the cardio start stops being the home)', /a\.refreshBack\(\);/.test(act) && /private void refreshBack\(\) \{ back\.setEnabled\(!"exit"\.equals\(backTargetHere\(\)\)\); \}/.test(act))
+}
+
+// 13. THE PHONE'S TIMER ON THE WATCH (his report, 1 Dec 2026: "you can't see that timer on the watch ... green amber red
+// and the rounds")
+check('the get-ready: GET READY in the phone\'s get-ready colour, its seconds, round 1 next', is('pt.ready', 'GET READY|ready|5|Round 1 of 8|50'), got['pt.ready'])
+check('work is WORK in mint (the phone\'s green), the time left, "Round 1 of 8"', is('pt.work', 'WORK|work|18|Round 1 of 8|10'), got['pt.work'])
+check('rest is REST in amber, its time left', is('pt.rest', 'REST|rest|7|Round 1 of 8|30'), got['pt.rest'])
+check('the next work round counts on', is('pt.round2', 'WORK|work|20|Round 2 of 8|0'), got['pt.round2'])
+check('past the last work round (no rest after it) it is DONE, in red', is('pt.over', 'DONE|done|0|All 8 rounds done|100'), got['pt.over'])
+check('...and a finished round the phone holds (its banked whole length) is DONE', is('pt.done', 'DONE|done|0|All 8 rounds done|100'), got['pt.done'])
+check('paused (on the phone or the watch): held where it stopped, whatever the time, and it says so', is('pt.paused', 'REST|rest|7|Round 1 of 8 · paused|30'), got['pt.paused'])
+check('rounds carried from a protocol switch are counted (round 4 of 8, as the phone says)', is('pt.carried', 'WORK|work|19|Round 4 of 8|5'), got['pt.carried'])
+check('an EMOM counts minutes', is('pt.emom', 'WORK|work|59|Minute 2 of 10|2'), got['pt.emom'])
+check('a countdown: TIMER, its time left, its name; DONE in red at zero', is('pt.countdown', 'TIMER|work|20|Easy jog|33|DONE|done|0|Easy jog|100'), got['pt.countdown'])
+check('a stopwatch counts up; a paused lap timer says so', is('pt.clock', 'STOPWATCH|work|75||0|LAP TIMER|work|65|Paused|0'), got['pt.clock'])
+check('RESUMED (N1): a stopwatch and a lap timer carry on from 1:00 (1:05 five seconds later), a countdown from what was banked; a round re-anchors and never adds it again',
+  is('pt.resumed', 'STOPWATCH|work|65||0#LAP TIMER|work|65||0#130000#5000'), got['pt.resumed'])
+check('...a 5:00 countdown paused at 3:00 left and resumed shows 2:50 ten seconds later, not 5:00', is('pt.cdResumed', 'TIMER|work|170||43'), got['pt.cdResumed'])
+check('N4, DELAY AND CLOCK DIFFERENCE FED SEPARATELY: a note 20 s late on an equal clock reads the phone\'s 30 s (no 20 s error); a watch 2 s behind reads 28 s, out by the difference and no more',
+  is('pt.delay', '30000,28000'), got['pt.delay'])
+check('WHEN IT MAY TAKE THE SCREEN (N2): a new timer yes; the same one again no; a finished one in the minute it REALLY ended yes, an hour later no though the phone re-sent it just now; a round that ran out with the app closed the same; the plan is 240 s',
+  is('pt.autoShow', 'true,false,true,false,true,false,240000'), got['pt.autoShow'])
+check('TODAY\'S FROM THE TIMER ITSELF (N2): a round started 23:58 still shows at 00:01; paused yesterday and re-sent today, no; paused today, yes; no times, no',
+  is('pt.fresh', 'true,false,true,false,false'), got['pt.fresh'])
+check('S2: a timer PAUSED at 23:00 yesterday does not take the watch at 00:30 (the midnight grace is for a running one only)', is('pt.freshPaused', 'false'), got['pt.freshPaused'])
+check('W1: a control names its timer by kind and anchor (the start while running, the banked time while stopped)', is('pt.target', 'round:r1800000000000,stopwatch:p65000'), got['pt.target'])
+check('W2: a start is answered by a new running timer of that kind, or by the phone saying something after the tap; nothing back, an old remark, another kind or the same timer is not an answer',
+  is('pt.answered', 'true,false,true,false,false,false'), got['pt.answered'])
+check('controls from the watch: Pause and Reset while it runs, Resume and Reset paused, a finished round Log session and Reset, Lap first on a running lap timer', is('pt.controls', 'Pause,Reset|Resume,Reset|Log session,Reset|Lap,Pause,Reset|resume,5 min'), got['pt.controls'])
+check('W-B: ROUND n OF 8 over the time, the phase word beside it, one line on what is next (rest next, the next round when this hits zero, Last round), locked while it runs; done says ALL 8 ROUNDS and offers logging; paused unlocked; an EMOM counts minutes; rounds carried from a switch count (4 of 8); Log session sends "log"',
+  is('pt.wb', 'ROUND 1 OF 8/READY/Round 1 starts when this hits zero/true#ROUND 1 OF 8/WORK/10s rest next/true#ROUND 1 OF 8/REST/Round 2 starts when this hits zero/true#ROUND 8 OF 8/WORK/Last round/true#ALL 8 ROUNDS/DONE/Log it on your phone, or reset/false#Paused/false#MINUTE 2 OF 10/Minute 3 starts when this hits zero#log#ROUND 4 OF 8'), got['pt.wb'])
+check('the buzzes: 3-2-1 and work as the get-ready ends, then the planned flow\'s own (rest, 3-2-1 before work after a 10 s rest, the end)',
+  is('pt.buzz', '7c 8c 9c 10w 20t 30r 37c 38c 39c 40w 50t 60r 67c 68c 69c 70w 80t 90e'), got['pt.buzz'])
+check('M1, A LATE FLUSH: a timer command tapped over 10 s ago on the WATCH\'s clock is dropped before sending (one from 20 minutes ago never starts the phone\'s timer); under 10 s it goes; sets and the timer ask are never dropped; no tap time, dropped',
+  is('m1.flush', 'true,false,true,false,false,true'), got['m1.flush'])
+check('M4: today\'s tile is asked again at local midnight', is('m4.midnight', '3601000,86401000'), got['m4.midnight'])
+check('S2: the watch app comes up for a timer START only: never a resumed stopwatch or a resumed round; a round just started, yes', is('s2.wake', 'false,false,true'), got['s2.wake'])
+check('S5: a typed 47.3 steps to the nearest quarter in the direction asked (47.25 down, 47.5 up), never skipping past it', is('s5.offgrid', '47.25,47.5,47.25'), got['s5.offgrid'])
+check('W-C 8: the timer in ambient: what it is over the clock, and when the phase ENDS on the clock (a time, never a count that would stand still), Paused, Done, or a stopwatch Running; nothing for no timer',
+  is('pt.ambient', 'WORK · ROUND 1 OF 8/Ends 08:00:30#REST · ROUND 1 OF 8/Paused#DONE/Done#STOPWATCH/Running#/'), got['pt.ambient'])
+check('W-C 7: heart rate recovery in the rest, "−22 bpm since your set" (a rise as "+4", no change "±0"), from 10 s in, and nothing without a reading at the set\'s end or now; no word judges it',
+  is('lf.recovery', '\u221222 bpm since your set|+4 bpm since your set|\u00b10 bpm since your set|||'), got['lf.recovery'])
+check('W-C 6: "How did that feel?" once every working set of a lift the phone asks about is done (not before, not on a lift it does not ask about), with the phone\'s three answers',
+  is('lf.effort', 'true,false,false,false|How did that feel?|Too easy/About right/Too hard|easy,right,hard'), got['lf.effort'])
+check('W-C 5: the watch app is brought up for a timer the phone JUST started, not one already shown, a re-send ten minutes on, a pause, or one already over',
+  is('pt.wake', 'true,false,false,false,false'), got['pt.wake'])
+check('W-C 4: today\'s tile names the session and its exercises, a cardio day its session, a rest day as one, and a session from another day is never shown as today\'s',
+  is('tile.today', 'TODAY|Push day|6 exercises · Tap to start#TODAY|Easy jog|Tap to start#TODAY|Rest day|Nothing planned#TODAY|Open the app on your phone|to send today\'s session#TODAY|Pull|1 exercise · Tap to start'), got['tile.today'])
+check('...the timer tile shows the phone\'s timer as it stands, else offers to start one', is('tile.timer', 'REST|Phone timer|Round 1 of 8#TIMERS|Start a timer|Rounds, countdowns, stopwatch'), got['tile.timer'])
+check('W-C 2: the button pauses a running timer and resumes a paused one, nothing on a finished one; the bezel takes a lap only on a RUNNING lap timer',
+  is('pt.hw', 'pause,resume,null,lap,null,null'), got['pt.hw'])
+check('W-C 1: a round starting or ending is a long triple (the session\'s end the longest), ten seconds left a sharp double, the 3-2-1 one short tick',
+  is('pt.patterns', 'work=3x400 rest=3x400 ten=2x60 count=1x60 end=3x600'), got['pt.patterns'])
+check('...with no get-ready nothing before round 1, and no 3-2-1 after a rest under 10 s', is('pt.buzzNoLead', '20t 30r 35w 55t 65e'), got['pt.buzzNoLead'])
+check('...a countdown buzzes at its end, a stopwatch never', is('pt.buzzOther', '30e'), got['pt.buzzOther'])
+check('a new start or a pause is a new anchor (so the buzzes are set again); the same note is not; nothing sent is nothing shown', is('pt.keys', 'true,false,false,false'), got['pt.keys'])
+check('Back from the timer goes to the lift, or Home', is('pt.back', 'LIFT/HOME'), got['pt.back'])
+{
+  // ONE CLOCK: the phone's own engine (timer-engine.ts computeRoundState) and the watch's, at the same moments.
+  const phaseOf = (st: ReturnType<typeof computeRoundState>) => st.isComplete ? 'done' : st.currentPhase === 'lead_in' ? 'ready' : st.currentPhase
+  const cases: [string, { rounds: number; workSeconds: number; restSeconds: number; leadInSeconds: number; carried?: { rounds: number; seconds: number } }][] = [
+    ['5x40/20+10c0', { rounds: 5, workSeconds: 40, restSeconds: 20, leadInSeconds: 10 }],
+    ['6x30/0+0c0', { rounds: 6, workSeconds: 30, restSeconds: 0, leadInSeconds: 0 }],
+    ['4x20/15+5c2', { rounds: 4, workSeconds: 20, restSeconds: 15, leadInSeconds: 5, carried: { rounds: 2, seconds: 70 } }],
+  ]
+  for (const [k, cfg] of cases) {
+    let phone = ''
+    for (let e = 0; e <= 360_000; e += 1_500) {
+      const st = computeRoundState(cfg, new Date(0).toISOString(), e)
+      const round = (cfg.carried?.rounds ?? 0) + (st.isComplete ? cfg.rounds : st.currentRound)
+      phone += `${phaseOf(st)},${round},${Math.ceil((st.isComplete ? 0 : st.phaseRemainingMs) / 1000)};`
+    }
+    const watch = got[`pt.cmp.${k}`] ?? ''
+    const firstOff = phone.split(';').findIndex((p, i) => p !== watch.split(';')[i])
+    check(`the watch and the phone's engine agree at every moment (${k}: phase, round, seconds left, 241 moments)`, watch.length > 0 && watch === phone, { firstOff, phone: phone.split(';')[firstOff], watch: watch.split(';')[firstOff] })
+  }
 }
 
 console.log(`\n${ran} checks ran`)

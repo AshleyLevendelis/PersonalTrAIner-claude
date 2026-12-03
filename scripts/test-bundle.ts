@@ -384,9 +384,12 @@ console.log('\n2b. The coach is not on the path to first paint')
   // MEASURED 663 on the merged tree.
   // MOVED 28 Nov 2026: 672 -> 678, Builder E's item 1 (four coach routes: their rows in the shared action list and the
   // receipts, which the first paint carries). MEASURED 672 that day; the last commit measured 671.
-  headroom('first paint fetches', firstLoadGzip, 678, 'kB gzipped')
+  // MOVED 1 Dec 2026 by Builder W2: 678 -> 680, the phone's timer on the watch (the timer store now announces each write
+  // so the phone-only watch bridge can send it; everything else of it is lazy). MEASURED 677.49 kB on the branch head
+  // (7 bytes under the rounding line) and 677.58 with it; the warm-up rows were kept off the first load by moving code.
+  headroom('first paint fetches', firstLoadGzip, 680, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
-    firstLoadGzip < 678, { firstLoadGzip, files: firstLoad.map(c => c.name) })
+    firstLoadGzip < 680, { firstLoadGzip, files: firstLoad.map(c => c.name) })
   check('...and neither the coach nor the markdown renderer is among those files',
     !firstLoad.some(c => c.name.startsWith('ChatAssistant') || c.name.startsWith('vendor-markdown')),
     firstLoad.map(c => c.name))
@@ -934,7 +937,13 @@ console.log('\n3. Nothing has crept back up')
   // MOVED 3 Dec 2026 by Builder E4: 3770 -> 3780, the coach's unprompted-claims round (today's card sent with reminders
   // and the opener, the plan-held lift check, the cardio video names). MEASURED 3771 on the branch (main 3768). First
   // paint NOT moved: the card builder is loaded on demand, the YouTube link builder split out; 676 of 678.
-  const TOTAL_BUDGET_KB = 3780
+  // MOVED 1 Dec 2026 by Builder W2: 3770 -> 3780, the watch's warm-up rows, the rest's next set and the phone's timer on
+  // the watch (phone-only, lazy). MEASURED 3769 on the branch head before it and 3771 with it.
+  // MOVED 3 Dec 2026 by Builder W4: 3780 -> 3790, the lead's watch reviews (N1-N5, W1-W4, S1-S4), W-B and W-C 1-8
+  // (phone-only or lazy: the watch-command reader, the round-log hand-over, the effort answers). MEASURED 3780 (on the
+  // line) with the full-screen round field moved off the first paint, which took first paint from 679 to 677.
+  // MERGED 3 Dec 2026 by the lead (coach round 10 + the watch round): MEASURED 3783 together; the 3790 line kept.
+  const TOTAL_BUDGET_KB = 3790
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

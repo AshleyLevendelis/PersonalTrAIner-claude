@@ -68,7 +68,7 @@ console.log('\n2. The hook derives that state whether or not the clock runs')
     !/record\.running/.test(openingGuard), openingGuard)
   check('...and reads banked time when it is not', /record\.accumulatedMs/.test(derivation))
   check('completion banks the elapsed total, so the finished state survives',
-    /isComplete\)[\s\S]{0,400}accumulatedMs: totalRoundSeconds/.test(hook))
+    /isComplete\)[\s\S]{0,400}const total = totalRoundSeconds\(record\.roundConfig!\) \* 1000[\s\S]{0,200}persist\(\{ \.\.\.record, running: false, accumulatedMs: total,/.test(hook))
 }
 
 console.log('\n3. Pause moves the anchor — it does not erase the round')
@@ -79,7 +79,7 @@ console.log('\n3. Pause moves the anchor — it does not erase the round')
   // stop() clears startedAtIso, which for round mode is the single source of
   // truth for round and phase — using it here would erase the round, not
   // pause it. The field must not call it.
-  const field = stripComments(readFileSync(join(ROOT, 'src/components/timers/RoundField.tsx'), 'utf8'))
+  const field = stripComments((readFileSync(join(ROOT, 'src/components/timers/RoundField.tsx'), 'utf8') + '\n' + readFileSync(join(ROOT, 'src/components/timers/round-phase.ts'), 'utf8')))
   check('the field pauses with pauseRound, never with stop()',
     /timers\.pauseRound\(\)/.test(field) && !/timers\.stop\(\)/.test(field))
   // THE PROPERTY IS THE SUBTRACTION, NOT WHICH CLOCK FUNCTION IS CALLED.
@@ -106,7 +106,7 @@ console.log('\n3. Pause moves the anchor — it does not erase the round')
 
 console.log('\n4. The field is coloured from tokens, never from hexes')
 {
-  const field = readFileSync(join(ROOT, 'src/components/timers/RoundField.tsx'), 'utf8')
+  const field = (readFileSync(join(ROOT, 'src/components/timers/RoundField.tsx'), 'utf8') + '\n' + readFileSync(join(ROOT, 'src/components/timers/round-phase.ts'), 'utf8'))
   const code = stripComments(field)
   check('work is the accent', /work: \{ bg: 'var\(--primary\)'/.test(code))
   check('rest is the warn role', /rest: \{ bg: 'var\(--role-warn\)'/.test(code))
@@ -124,7 +124,7 @@ console.log('\n4. The field is coloured from tokens, never from hexes')
 
 console.log('\n5. It says what it is doing, out loud and truthfully')
 {
-  const field = stripComments(readFileSync(join(ROOT, 'src/components/timers/RoundField.tsx'), 'utf8'))
+  const field = stripComments((readFileSync(join(ROOT, 'src/components/timers/RoundField.tsx'), 'utf8') + '\n' + readFileSync(join(ROOT, 'src/components/timers/round-phase.ts'), 'utf8')))
   const engine = stripComments(readFileSync(join(ROOT, 'src/lib/timer-engine.ts'), 'utf8'))
   // Colour alone is not a signal for everyone.
   // RE-ANCHORED 11 Sep 2026, when the get-ready countdown arrived. These read
@@ -179,7 +179,7 @@ console.log('\n5. It says what it is doing, out loud and truthfully')
 
 console.log('\n6. The dock is never covered, and a live round owns the tab')
 {
-  const field = stripComments(readFileSync(join(ROOT, 'src/components/timers/RoundField.tsx'), 'utf8'))
+  const field = stripComments((readFileSync(join(ROOT, 'src/components/timers/RoundField.tsx'), 'utf8') + '\n' + readFileSync(join(ROOT, 'src/components/timers/round-phase.ts'), 'utf8')))
   check('the field stops at the tab bar rather than guessing a number',
     /bottom: TAB_BAR_HEIGHT_PX/.test(field))
 

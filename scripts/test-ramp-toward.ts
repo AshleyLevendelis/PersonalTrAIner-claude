@@ -5,7 +5,7 @@
 // One exit, at the bottom.
 // ---------------------------------------------------------------------------
 import { readFileSync } from 'fs'
-import { rampToward, formatRampSets, warmupTickRefused } from '../src/lib/session-derive'
+import { rampToward, formatRampSets, warmupTickRefused, set1SaidKg, liveRamp } from '../src/lib/session-derive'
 import { warmupAtWorkingWeight } from '../src/lib/coach-voice'
 import type { Exercise } from '../src/lib/types'
 
@@ -56,11 +56,17 @@ check('6e. a working set is never refused by this', !warmupTickRefused({ ...t, w
 check('6f. the words say go lighter, never "log it as Set 1"', warmupAtWorkingWeight(60, 60) === "60 kg is your Set 1 weight, so it isn't a warm-up. Go lighter here."
   && !/log it as/i.test(warmupAtWorkingWeight(60, 60) + warmupAtWorkingWeight(62.5, 60)))
 
+const printedSets = [{ setNumber: 1, kg: 37.5, reps: 8, percent: 40 }, { setNumber: 2, kg: 57.5, reps: 5, percent: 60 }, { setNumber: 3, kg: 75, reps: 3, percent: 80 }]
 const grid = readFileSync(new URL('../src/components/exercise/SetGrid.tsx', import.meta.url), 'utf8').replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '')
-check('7a. the rows, their numbers and the summary all come from the ladder toward set 1 as he said it', /const prescribedWarmupNumbers = \(liveRampSets \?\? \[\]\)/.test(grid)
-  && /const step = \(liveRampSets \?\? \[\]\)\.find/.test(grid) && /rampToward\(rampSets, set1SaidKg, exerciseName\)/.test(grid))
-check('7b. the tick asks the one refusal rule, with the testing week passed', /warmupTickRefused\(\{ warm, isBodyweight, kg: weight, set1SaidKg, testingWeek: !!calibration \}\)/.test(grid))
-check('7c. set 1 "as he said it" is logged or typed, never the plan\'s blank', /const set1SaidKg = /.test(grid) && !/set1SaidKg[\s\S]{0,600}workingBlankFor/.test(grid.slice(grid.indexOf('const set1SaidKg'), grid.indexOf('const liveRampSets'))))
+check('7a. the rows, their numbers and the summary all come from the ladder toward set 1 as he said it (one function, shared with the watch)', /const prescribedWarmupNumbers = \(liveRampSets \?\? \[\]\)/.test(grid)
+  && /const step = \(liveRampSets \?\? \[\]\)\.find/.test(grid) && /const liveRampSets = liveRamp\(rampSets, set1Said, suggestedLoadKg, exerciseName\)/.test(grid))
+check('7b. the tick asks the one refusal rule, with the testing week passed', /warmupTickRefused\(\{ warm, isBodyweight, kg: weight, set1SaidKg: set1Said, testingWeek: !!calibration \}\)/.test(grid))
+check('7c. set 1 "as he said it" is logged or typed, never the plan\'s blank', /set1SaidKg\(existingLogs\.find\(l => l\.set_number === 1\), inputs\[rowKey\(\{ kind: 'working', setNumber: 1 \}\)\] \?\? setDraft\(exerciseId, 1\)\)/.test(grid))
+check('7c2. the rule itself: a log wins, a bodyweight log or a typed nothing is none, a typed weight counts; the ladder moves only off the printed weight',
+  set1SaidKg({ weight_kg: 90 }, { weight: '110' }) === 90 && set1SaidKg({ weight_kg: 90, is_bodyweight: true }, undefined) === null
+  && set1SaidKg(undefined, { weight: '110' }) === 110 && set1SaidKg(undefined, { weight: '' }) === null && set1SaidKg(undefined, { weight: '110', isBodyweight: true }) === null
+  && liveRamp(printedSets, null, 95, 'Trap Bar Deadlift') === printedSets && liveRamp(printedSets, 95, 95, 'Trap Bar Deadlift') === printedSets
+  && liveRamp(printedSets, 110, 95, 'Trap Bar Deadlift') !== printedSets)
 check('7d. a stale warm-up box (a working weight, after the work started) shows the ladder again', /staleWarmup\(ref, draft\)/.test(grid) && /staleWarmup\(ref, inputs\[k\]\)/.test(grid))
 const row = readFileSync(new URL('../src/components/exercise/ExerciseRow.tsx', import.meta.url), 'utf8')
 check('7e. the row hands the grid each step\'s percentage', /percent: 'percent' in r \? r\.percent : undefined/.test(row))

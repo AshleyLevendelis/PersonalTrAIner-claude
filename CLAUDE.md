@@ -1879,6 +1879,13 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   bezel, sent only where changed; the rest buzzes from the workout service with the screen off (10s before, at the end,
   ±15s); Undo set N; All exercises in any order; the week ahead is sent with today so the watch works with the phone in
   the locker. `test:watch-flow`, `test:watch-app`, `verify:watch-sets`. Needs a watch rebuild
+- **The build-up on the watch, before Set 1: his gym report 1 Dec 2026 ("deadlifts went straight to my working sets on
+  the watch"), and his ruling the same day, "Both"** (Log all AND Skip on the watch, over only one): "WARM-UP n OF k", the
+  row's own weight and reps, "Log warm-up", "Log all N", "Skip". **The watch shows exactly the rows the phone will save,
+  by NAME, never a count or the printed plan** (the lead's review, 3 Dec 2026): rows go by number with their weight, reps
+  and whether saved, re-sent when Set 1 is typed (the phone re-works the ladder); "Log all" logs the phone's open rows;
+  a weightless row on a loaded lift reads "Weight by feel". `test:watch-flow`, `test:watch-app`, `verify:watch-sets`
+  5g3-5g6, 5k2, 5m. Needs a phone and watch rebuild
 - **The watch's lifting flow: his words "next exercise up is ..., Log set, Next set, Start rest timer, Next set, Next
   exercise", and his ruling "One tap, with options"**: Log set saves the set and starts the rest; the rest offers Next
   set, or Next exercise after an exercise's last set; Next exercise moves on early (kept on the watch, the phone keeps
@@ -1943,6 +1950,14 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   test, W12): one tap on the circle logs that meal as eaten, with "Lunch logged as eaten · Undo" under the row; a logged
   meal shows the circle ticked, and tapping it again takes the log off, with an Undo. The rest of the row still opens
   the meal. Today and past days only (a day ahead has no circle to tap); 44px reach. `verify:meal-tick`
+
+### His ruling of 1 Dec 2026
+- **Next focus: "Private beta prep"** (over faster food logging, a week-to-week coach, and a tidy-up). First the
+  new-person path (setup, the first week's weights, the first day) is walked and fixed, together with the small known
+  gaps; then 5-10 people are invited. **Inviting anyone ends "No live users yet"**: the invite itself needs his word,
+  and from then on the user-facing transition rules apply again. `docs/plans/beta-prep.md`
+- **The beta is the Google Play closed test: his words 1 Dec 2026, "Make these testers count towards the 12 Google play
+  testers"**. Testers join through Play on Android and stay opted in 14 days; at least 12 must, so aim for 15 or more.
 
 ### His requests of 28 Nov 2026
 - **ADVISE, THEN ALLOW, FOR EVERY TRAINING CHANGE: his ruling 28 Nov 2026, widened the same day** ("users can add or

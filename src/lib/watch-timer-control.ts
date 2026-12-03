@@ -1,0 +1,173 @@
+// ---------------------------------------------------------------------------
+// TIMERS STARTED FROM THE WATCH (his words, 3 Dec 2026: "I want to be able to start timers from the watch").
+//
+// ONE CLOCK, THE PHONE'S. The watch sends a command; the phone's own timer store runs it through the same functions
+// its buttons press (useTimers: startRound, startCountdown, startClock, pause, resume, reset, lap), and the mirror the
+// watch already reads (watch-timer.ts) sends the result back. Nothing is timed on the watch that the phone does not
+// hold, so the two can never disagree. The presets the watch offers are the phone's own (ROUND_PRESETS, his saved
+// custom round, the countdown chips), sent with the timer note.
+//
+// A COMMAND THAT ARRIVES LATE IS DROPPED (mine): the watch queues events while the phone is out of reach, and a Start
+// tapped twenty minutes ago would start a timer nobody is standing at. Older than a minute, it does nothing.
+//
+// Off the first paint: loaded only when a watch command arrives.
+// ---------------------------------------------------------------------------
+import { ROUND_PRESETS, presetForConfig, chipNumbers, totalRoundSeconds, type RoundConfig } from './timer-engine'
+import type { TimerRecord } from './timer-store'
+
+/** The countdown lengths the phone offers as chips (TimersPanel), in minutes. */
+const WATCH_COUNTDOWN_MINUTES = [1, 2, 3, 5, 10, 15, 20, 30] as const
+
+export interface WatchTimerPresets {
+  rounds: { key: string; label: string; line: string }[]
+  countdownMinutes: number[]
+}
+
+/** The round setups the phone offers, his own custom one first when he has one, then the protocols. */
+export function watchTimerPresets(custom: RoundConfig | null | undefined): WatchTimerPresets {
+  const own = custom && custom.rounds > 0 && custom.workSeconds > 0 && !presetForConfig(custom)
+    ? [{ key: 'custom', label: 'My round', line: chipNumbers(custom) }] : []
+  return {
+    rounds: [...own, ...ROUND_PRESETS.map(p => ({ key: p.key, label: p.label, line: chipNumbers(p.config, p.label) }))],
+    countdownMinutes: [...WATCH_COUNTDOWN_MINUTES],
+  }
+}
+
+/** What the watch may ask. A control names the timer it was tapped on (`target`, the lead's review W1). */
+export type WatchTimerCommand =
+  | { cmd: 'start'; kind: 'round'; key: string }
+  | { cmd: 'start'; kind: 'countdown'; seconds: number }
+  | { cmd: 'start'; kind: 'stopwatch' | 'lap' }
+  | { cmd: 'pause' | 'resume' | 'reset' | 'lap' | 'log'; target: string }
+  /** Arrived too late to act on: nothing is done, and the watch is told (W2). */
+  | { cmd: 'late'; say: string }
+
+/** The phone's own timer functions (useTimers), and the record and countdown lead-in as they stand. */
+export interface WatchTimerApi {
+  record: Pick<TimerRecord, 'mode' | 'running' | 'accumulatedMs' | 'startedAtIso' | 'roundConfig' | 'customRoundConfig' | 'countdownMs' | 'endedAtIso'>
+  leadInSeconds: number
+  startRound(c: RoundConfig): void
+  startCountdown(ms: number): void
+  startClock(mode: 'stopwatch' | 'lap'): void
+  pauseRound(): void
+  resumeRound(): void
+  stop(): void
+  start(): void
+  reset(): void
+  lap(): void
+  /** Opens the phone's own Log session for the finished round (Tools' sheet). */
+  openLog(): void
+}
+
+/**
+ * HOW LATE IS TOO LATE (the lead's review M1). The watch drops a command tapped over 10 s ago on ITS clock before
+ * sending it (Protocol.staleTimerCmd); the phone drops one that waited over 10 s after it reached the phone, on THIS
+ * clock (`arrivedAt`, stamped by WatchInbox). No end compares the two clocks, and an unstamped event is not read.
+ */
+const STALE_MS = 10_000
+const WATCH_START_TOO_LATE = "That start reached your phone too late, so it didn't start. Tap it again."
+const WATCH_CMD_TOO_LATE = 'That reached your phone too late, so nothing was done.'
+const WATCH_TIMER_CHANGED = 'That timer had changed on your phone, so nothing was done.'
+
+/**
+ * The timer a control is aimed at: its kind and its anchor (the start while running, the banked time while stopped).
+ * The watch works out the same words from the note it was sent (PhoneTimer.target).
+ */
+function timerTarget(r: Pick<TimerRecord, 'mode' | 'running' | 'startedAtIso' | 'accumulatedMs'>): string {
+  const start = r.running && r.startedAtIso ? new Date(r.startedAtIso).getTime() : NaN
+  return `${r.mode}:${Number.isFinite(start) ? 'r' + start : 'p' + Math.max(0, r.accumulatedMs ?? 0)}`
+}
+
+/**
+ * Reads a watch event into a command, or null when it is not one, is malformed, or is over a minute old. ITS AGE is
+ * measured from when it reached this phone (`arrivedAt`, stamped by the phone's WatchInbox on its own clock: the lead's
+ * review S3), never by setting the watch's tap time against the phone's clock; an event with no stamp (an older phone
+ * build) falls back to `at`.
+ */
+export function watchTimerCommand(e: Record<string, unknown>, now: number): WatchTimerCommand | null {
+  const arrived = typeof e.arrivedAt === 'number' ? e.arrivedAt : NaN
+  if (!Number.isFinite(arrived)) return null
+  let c: WatchTimerCommand | null = null
+  if (e.cmd === 'start') {
+    if (e.kind === 'round' && typeof e.key === 'string') c = { cmd: 'start', kind: 'round', key: e.key }
+    else if (e.kind === 'countdown' && typeof e.seconds === 'number' && e.seconds > 0 && e.seconds <= 24 * 3600) c = { cmd: 'start', kind: 'countdown', seconds: Math.round(e.seconds) }
+    else if (e.kind === 'stopwatch' || e.kind === 'lap') c = { cmd: 'start', kind: e.kind }
+  } else if ((e.cmd === 'pause' || e.cmd === 'resume' || e.cmd === 'reset' || e.cmd === 'lap' || e.cmd === 'log') && typeof e.target === 'string' && e.target) {
+    c = { cmd: e.cmd, target: e.target }
+  }
+  if (c && now - arrived > STALE_MS) return { cmd: 'late', say: c.cmd === 'start' ? WATCH_START_TOO_LATE : WATCH_CMD_TOO_LATE }
+  return c
+}
+
+/**
+ * A RESET TAPPED AS IT FINISHED (the lead's review S1): the watch aimed it at the running timer, and the phone's "done"
+ * note had not reached it yet. A finished round keeps its start; a finished countdown its end, inside its length.
+ */
+function justFinished(r: WatchTimerApi['record'], target: string): boolean {
+  const m = /^(round|countdown):r(\d+)$/.exec(target)
+  if (!m || r.mode !== m[1] || r.running || !(r.accumulatedMs > 0)) return false
+  const start = Number(m[2])
+  if (r.mode === 'round') return !!r.startedAtIso && new Date(r.startedAtIso).getTime() === start
+  const end = r.endedAtIso ? new Date(r.endedAtIso).getTime() : NaN
+  return Number.isFinite(end) && end > start && end <= start + (r.countdownMs ?? 0) + 1_000
+}
+
+const sameRound = (a: RoundConfig | null | undefined, b: RoundConfig) => !!a && a.rounds === b.rounds && a.workSeconds === b.workSeconds
+  && a.restSeconds === b.restSeconds && (a.style ?? 'intervals') === (b.style ?? 'intervals')
+
+/** Runs a command through the phone's own timer functions. Returns what it did, and anything the watch must be told. */
+export function applyWatchTimerCommand(c: WatchTimerCommand, api: WatchTimerApi): { did: string; say?: string } {
+  const r = api.record
+  const round = r.mode === 'round'
+  if (c.cmd === 'late') return { did: 'too late', say: c.say }
+  if (c.cmd === 'start') {
+    if (c.kind === 'round') {
+      const preset = ROUND_PRESETS.find(p => p.key === c.key)
+      const config = c.key === 'custom' ? api.record.customRoundConfig : preset?.config
+      if (!config) return { did: 'no such round' }
+      // A SECOND TAP ON A TILE (the lead's review W4) never restarts the round running on it.
+      if (round && r.running && sameRound(r.roundConfig, config)) return { did: 'already running', say: `${preset?.label ?? 'Your round'} is already running on your phone.` }
+      // ...and on that round PAUSED part-way, carries it on rather than throwing the rounds away (the lead's review S4).
+      if (round && !r.running && r.roundConfig && sameRound(r.roundConfig, config) && r.accumulatedMs > 0 && r.accumulatedMs < totalRoundSeconds(r.roundConfig) * 1000) {
+        api.resumeRound()
+        return { did: 'resumed', say: `${preset?.label ?? 'Your round'} was paused on your phone, so it carried on from there.` }
+      }
+      // The countdown he chose, written onto the run as the phone's own Start does (RoundTimerSheet).
+      api.startRound({ ...config, leadInSeconds: api.leadInSeconds })
+      return { did: `round ${c.key}` }
+    }
+    if (c.kind === 'countdown') {
+      if (r.mode === 'countdown' && r.running && r.countdownMs === c.seconds * 1000) return { did: 'already running', say: 'That countdown is already running on your phone.' }
+      api.startCountdown(c.seconds * 1000)
+      return { did: `countdown ${c.seconds}s` }
+    }
+    if (r.mode === c.kind && r.running) return { did: 'already running', say: `The ${c.kind === 'lap' ? 'lap timer' : 'stopwatch'} is already running on your phone.` }
+    api.startClock(c.kind)
+    return { did: c.kind }
+  }
+  // A CONTROL TAPPED ON ONE TIMER never acts on another (the lead's review W1): a queued Pause meets a newer timer.
+  if (c.target !== timerTarget(r) && !((c.cmd === 'reset' || c.cmd === 'log') && justFinished(r, c.target))) return { did: 'changed', say: WATCH_TIMER_CHANGED }
+  if (c.cmd === 'pause') {
+    if (!r.running) return { did: 'not running' }
+    if (round) api.pauseRound(); else api.stop()
+    return { did: 'paused' }
+  }
+  if (c.cmd === 'resume') {
+    if (r.running || !(r.accumulatedMs > 0)) return { did: 'nothing to resume' }
+    if (round) api.resumeRound(); else api.start()
+    return { did: 'resumed' }
+  }
+  if (c.cmd === 'log') {
+    // LOG SESSION FROM THE WATCH (W-B): one route, the phone's own Log session, and only for a round that has finished.
+    if (!round || r.running || !r.roundConfig || r.accumulatedMs < totalRoundSeconds(r.roundConfig) * 1000) return { did: 'not finished' }
+    api.openLog()
+    return { did: 'log' }
+  }
+  if (c.cmd === 'lap') {
+    if (r.mode !== 'lap' || !r.running) return { did: 'not a running lap timer' }
+    api.lap()
+    return { did: 'lap' }
+  }
+  api.reset()
+  return { did: 'reset' }
+}

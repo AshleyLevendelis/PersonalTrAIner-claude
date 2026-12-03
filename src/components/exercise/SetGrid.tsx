@@ -21,7 +21,7 @@ import { Check, ChevronDown, Disc, Dumbbell, Plus, RotateCcw, Trophy, Trash2 } f
 import { InlineRest, restBelongsToSet } from './InlineRest'
 import { useActiveSession } from '@/hooks/useActiveSession'
 import { prescriptionUnit } from '@/lib/set-log-store'
-import { computeSetRowNumbers, nextExtraSetNumber, filterWarmupSets, filterDropSets, rowKey, setLabel, setLabelLong, rampToward, warmupTickRefused, type SetRef } from '@/lib/session-derive'
+import { computeSetRowNumbers, nextExtraSetNumber, filterWarmupSets, filterDropSets, rowKey, setLabel, setLabelLong, liveRamp, set1SaidKg, warmupRowNumbersOf, warmupTickRefused, type SetRef } from '@/lib/session-derive'
 import { lastTime, sameAsSet, setReading, loggedSetReading, loggedCountLabel, SET_WAITING_TO_SEND, SET_DID_NOT_SAVE, FIRST_LOG_NOTE, EFFORT_ASK, effortLabel, effortLine, setNudgeLine, warmupAtWorkingWeight } from '@/lib/coach-voice'
 import { setNudgeFor, type SetNudge } from '@/lib/set-nudge'
 import { checkForPR, getTopPRSet, toSessionSets, isFirstTimeLogged, type PRResult } from '@/lib/pr-engine'
@@ -324,23 +324,16 @@ export function SetGrid({
    * Never the printed number: a lifter warming up 40 -> 50 -> 55 toward a heavier set than the plan printed is warming
    * up, and the testing week's first set is a deliberately light probe. Null until he has said one.
    */
-  const set1SaidKg = ((): number | null => {
-    if (rampKind !== 'kg') return null
-    const logged = existingLogs.find(l => l.set_number === 1)
-    if (logged) return !logged.is_bodyweight && Number(logged.weight_kg) > 0 ? Number(logged.weight_kg) : null
-    const held = inputs[rowKey({ kind: 'working', setNumber: 1 })] ?? setDraft(exerciseId, 1)
-    const typed = parseFloat(held?.weight ?? '')
-    return !held?.isBodyweight && Number.isFinite(typed) && typed > 0 ? typed : null
-  })()
-  /** The build-up, worked out again toward that weight (session-derive rampToward); the printed one until then. */
-  const liveRampSets = set1SaidKg != null && set1SaidKg !== suggestedLoadKg
-    ? (rampToward(rampSets, set1SaidKg, exerciseName) ?? rampSets)
-    : rampSets
+  const set1Said = rampKind === 'kg'
+    ? set1SaidKg(existingLogs.find(l => l.set_number === 1), inputs[rowKey({ kind: 'working', setNumber: 1 })] ?? setDraft(exerciseId, 1))
+    : null
+  /** The build-up, worked out again toward that weight (session-derive liveRamp); the printed one until then. */
+  const liveRampSets = liveRamp(rampSets, set1Said, suggestedLoadKg, exerciseName)
   const warmupLogs = filterWarmupSets(logs, exerciseId, exerciseName)
   const loggedWarmupNumbers = warmupLogs.map(l => l.set_number)
   const prescribedWarmupNumbers = (liveRampSets ?? []).map(r => r.setNumber)
   const extraWarmupNumbers = extraSetsFor(`${exerciseId}#warmup`)
-  const warmupRowNumbers = Array.from(new Set([...prescribedWarmupNumbers, ...loggedWarmupNumbers, ...extraWarmupNumbers])).sort((a, b) => a - b)
+  const warmupRowNumbers = warmupRowNumbersOf(prescribedWarmupNumbers, loggedWarmupNumbers, extraWarmupNumbers)
   const workingRowNumbers = computeSetRowNumbers(totalSets, loggedSetNumbers, extraSetNumbers)
 
   // -------------------------------------------------------------------
@@ -478,7 +471,7 @@ export function SetGrid({
   const staleWarmup = (ref: SetRef, held: SetInputState): boolean => {
     if (!isWarm(ref) || existingLogs.length === 0 || held.isBodyweight) return false
     const kg = parseFloat(held.weight)
-    return Number.isFinite(kg) && set1SaidKg != null && kg >= set1SaidKg
+    return Number.isFinite(kg) && set1Said != null && kg >= set1Said
   }
 
   /**
@@ -787,8 +780,8 @@ export function SetGrid({
     // A WARM-UP ROW NEVER TAKES A WORKING SET'S WEIGHT (30 Nov 2026, his bench: warm-up 1 held 60 kg, his set 1).
     // A build-up set at the working weight IS a working set (CSCS): logged as a warm-up it would never count, never
     // reach his progress, and leave Set 1 to be done again. Refused, saying where it belongs.
-    if (warmupTickRefused({ warm, isBodyweight, kg: weight, set1SaidKg, testingWeek: !!calibration })) {
-      setRowErrors(prev => ({ ...prev, [k]: warmupAtWorkingWeight(weight, set1SaidKg as number) }))
+    if (warmupTickRefused({ warm, isBodyweight, kg: weight, set1SaidKg: set1Said, testingWeek: !!calibration })) {
+      setRowErrors(prev => ({ ...prev, [k]: warmupAtWorkingWeight(weight, set1Said as number) }))
       return
     }
 

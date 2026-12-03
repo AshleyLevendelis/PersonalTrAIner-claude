@@ -35,6 +35,36 @@ final class WatchStyle {
     static final int KG = Color.parseColor("#7CC8F0");
     static final int SEG_UPCOMING = Color.parseColor("#3E3584");
     static final int TRACK_DARK = SECONDARY;
+    /** The phone's round timer phases (RoundField.tsx FIELD): get ready, rest (amber), done (red); work is MINT. */
+    static final int PHASE_READY = Color.parseColor("#C7D2DD");
+    static final int WARN = Color.parseColor("#FFB454");
+    static final int RED = Color.parseColor("#FF5C7A");
+
+    /** The colour of a phone-timer phase by PhoneTimer.colour's name. */
+    // The ink on each phase's colour: the app's own (--phase-*-ink, RoundField's FIELD), held equal by test:watch-app.
+    static final int INK_READY = Color.parseColor("#12202E");
+    static final int INK_WORK = Color.parseColor("#053026");
+    static final int INK_REST = Color.parseColor("#3A2205");
+    static final int INK_DONE = Color.parseColor("#4A0716");
+
+    /** The ink for a phase's full-colour screen (W-B, his mock-up of 3 Dec 2026). */
+    static int phaseInk(String name) {
+        switch (name) {
+            case "ready": return INK_READY;
+            case "rest": return INK_REST;
+            case "done": return INK_DONE;
+            default: return INK_WORK;
+        }
+    }
+
+    static int phaseColor(String name) {
+        switch (name) {
+            case "ready": return PHASE_READY;
+            case "rest": return WARN;
+            case "done": return RED;
+            default: return MINT;
+        }
+    }
 
     /** The five zones' colours (his brief): very easy, easy, moderate, hard, max. Zone 0 (no zone known) reads as 1. */
     static int zoneColor(int zone) {

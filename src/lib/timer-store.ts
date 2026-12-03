@@ -64,6 +64,10 @@ export interface TimerRecord {
    * that session. Dropped by every reset, like the round's own tag.
    */
   countdownPlanned?: { activity: string; date: string }
+  /** When the record last changed, and when a finished run really ended (its anchor plus its length, even when noticed
+   *  late): the watch judges "today's" and "just finished" from these, never from when the note was sent (3 Dec 2026). */
+  changedAtIso?: string | null
+  endedAtIso?: string | null
 }
 
 export function defaultTimerRecord(mode: TimerMode): TimerRecord {
@@ -98,12 +102,33 @@ export function getTimerRecord(profileId: string): TimerRecord | null {
   }
 }
 
+/**
+ * Said on every write (1 Dec 2026, his report "you can't see that timer on the watch"): the phone app's watch bridge
+ * listens and sends the watch the timer as it now stands (watch-timer.ts). Nothing else listens.
+ */
+export const TIMER_CHANGED = 'fitplan-timer'
+/** A timer command from the watch (watch-timer-control.ts), for TimersProvider to run with its own functions. */
+export const WATCH_TIMER_COMMAND = 'fitplan-watch-timer'
+/**
+ * LOG SESSION TAPPED ON THE WATCH (W-B): the finished round is logged by the phone's own Log session (Tools opens its
+ * sheet), never a second log from the watch. Kept until Tools takes it, so it survives Tools mounting afterwards.
+ */
+export const WATCH_TIMER_LOG = 'fitplan-watch-timer-log'
+let watchLogAsked = false
+export function askWatchRoundLog(): void { watchLogAsked = true; try { globalThis.dispatchEvent?.(new Event(WATCH_TIMER_LOG)) } catch { /* nothing listening */ } }
+export function takeWatchRoundLog(): boolean { const was = watchLogAsked; watchLogAsked = false; return was }
+/** What the phone says back to the watch about a command (too late, a changed timer, already running). */
+export const WATCH_TIMER_SAID = 'fitplan-watch-timer-said'
+const changed = () => { try { globalThis.dispatchEvent?.(new Event(TIMER_CHANGED)) } catch { /* nothing listening */ } }
+
 export function saveTimerRecord(profileId: string, record: TimerRecord): void {
   localStorage.setItem(storageKey(profileId), JSON.stringify(record))
+  changed()
 }
 
 export function clearTimerRecord(profileId: string): void {
   localStorage.removeItem(storageKey(profileId))
+  changed()
 }
 
 // ---------------------------------------------------------------------------

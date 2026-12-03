@@ -23,11 +23,16 @@ import { isPhoneApp } from './steps-store'
 import { queueWatchSet } from './watch-session'
 import { tracksSteps } from './cardio-kinds'
 import { sameWorkout, watchKcal, watchMetres, watchSteps } from './watch-cardio-live'
+import { getTimerRecord, TIMER_CHANGED, WATCH_TIMER_COMMAND, WATCH_TIMER_SAID } from './timer-store'
+import { watchTimerFrom } from './watch-timer'
+import { watchTimerPresets, watchTimerCommand } from './watch-timer-control'
 
 export interface WatchBridgeAdapter {
   publishToday(json: string): Promise<void>
   /** Who is signed in, on its own road (/pt/account), so it never takes the place of today's session. */
   publishAccount(json: string): Promise<void>
+  /** The phone's running timer (/pt/timer, watch-timer.ts), so the watch shows it; optional on an older fake. */
+  publishTimer?(json: string): Promise<void>
   drain(): Promise<unknown[]>
   onWaiting(cb: () => void): Promise<() => void>
   status(): Promise<{ connected: boolean; name?: string | null }>
@@ -47,6 +52,7 @@ function watchBridgeAdapter(): Promise<WatchBridgeAdapter | null> {
         type Plugin = {
           publishToday(o: { json: string }): Promise<void>
           publishAccount(o: { json: string }): Promise<void>
+          publishTimer(o: { json: string }): Promise<void>
           drain(): Promise<{ events: unknown[] }>
           status(): Promise<{ connected: boolean; name?: string | null }>
           addListener(e: 'waiting', cb: () => void): Promise<{ remove: () => Promise<void> }>
@@ -55,6 +61,7 @@ function watchBridgeAdapter(): Promise<WatchBridgeAdapter | null> {
         return {
           publishToday: json => p.publishToday({ json }),
           publishAccount: json => p.publishAccount({ json }),
+          publishTimer: json => p.publishTimer({ json }),
           drain: async () => (await p.drain()).events ?? [],
           onWaiting: async cb => { const h = await p.addListener('waiting', cb); return () => { void h.remove() } },
           status: () => p.status(),
@@ -74,6 +81,21 @@ export async function publishToday(json: string | null): Promise<boolean> {
   const a = await watchBridgeAdapter()
   if (!a) return false
   try { await a.publishToday(json); lastPublished = json; return true } catch { return false }
+}
+
+/**
+ * THE PHONE'S TIMER, to the watch (his report 1 Dec 2026: "you can't see that timer on the watch"). Sent on every
+ * change to the timer's record, and the same state is not sent twice (the moment it was written aside).
+ */
+let lastTimer: string | null = null
+/** Sends the timer note now, held back by nothing (set by the subscription below): the watch asked, or must be told. */
+let resendTimer: ((said?: string) => void) | null = null
+export async function publishTimer(json: string): Promise<boolean> {
+  const same = json.replace(/"at":\d+/, '')
+  if (same === lastTimer) return false
+  const a = await watchBridgeAdapter()
+  if (!a?.publishTimer) return false
+  try { await a.publishTimer(json); lastTimer = same; return true } catch { return false }
 }
 
 /** SIGNED OUT on this phone: the note the watch reads (android/wear Protocol.signedOut). */
@@ -128,6 +150,8 @@ export async function clearWatchOnSignOut(now = Date.now()): Promise<boolean> {
   if (!a) return false
   try { await a.drain() } catch { /* nothing waiting */ }
   toldAccount = null
+  // The next account's timer is sent afresh, never held back as "the same as last time" (the lead's review N5).
+  lastTimer = null
   let ok = true
   try { await a.publishToday(signedOutJson(now)); lastPublished = null } catch { ok = false }
   try { await a.publishAccount(signedOutJson(now)) } catch { ok = false }
@@ -176,16 +200,30 @@ export async function applyWatchEvents(events: readonly unknown[], ctx: WatchCon
         await (await import('./workout-routes')).noteWatchRoute(ctx.profileId, e)
       } else if (e.type === 'cardio-end') {
         if (await logWatchCardio(e, ctx)) out.logged++
+      } else if (e.type === 'timer-cmd') {
+        // A TIMER STARTED, PAUSED OR RESET ON THE WATCH (his words 3 Dec 2026): handed to the phone's own timer store
+        // (TimersProvider listens), so there is one clock; the mirror below sends the result back to the watch.
+        const cmd = watchTimerCommand(e, Date.now())
+        if (cmd) globalThis.dispatchEvent?.(new CustomEvent(WATCH_TIMER_COMMAND, { detail: cmd }))
+      } else if (e.type === 'timer-ask') {
+        // THE WATCH HAS NO TIMER NOTE (wiped, reinstalled, re-paired: the lead's review N5): always answered, never held
+        // back as "the same as last time".
+        resendTimer?.()
+      } else if (e.type === 'lift-effort' && typeof e.name === 'string' && typeof e.date === 'string' && (e.effort === 'easy' || e.effort === 'right' || e.effort === 'hard')) {
+        // "HOW DID THAT FEEL?" ANSWERED ON THE WATCH (W-C 6): queued like a set, and pressed on that lift's own answer.
+        queueWatchSet({ id: String(e.id ?? `${e.date}:${e.exerciseId}:effort:${e.at}`), date: e.date, exerciseId: String(e.exerciseId ?? ''), name: e.name, setNumber: 0, at: num(e.at) ?? Date.now(), effort: e.effort })
       } else if ((e.type === 'set' || e.type === 'set-undo') && typeof e.name === 'string' && num(e.setNumber) != null && typeof e.date === 'string') {
         const undo = e.type === 'set-undo'
         const reps = num(e.reps), kg = num(e.kg)
         queueWatchSet({
-          id: String(e.id ?? `${e.date}:${e.exerciseId}:${e.setNumber}${undo ? ':undo' : ''}`), date: e.date, exerciseId: String(e.exerciseId ?? ''),
+          id: String(e.id ?? `${e.date}:${e.exerciseId}:${e.warmup === true ? 'w' : ''}${e.setNumber}${undo ? ':undo' : ''}`), date: e.date, exerciseId: String(e.exerciseId ?? ''),
           name: e.name, setNumber: num(e.setNumber)!, at: num(e.at) ?? Date.now(),
           // What he did on the watch (his "Adjust reps and weight"): a believable count and weight, else the plan's.
           ...(!undo && reps != null && reps >= 1 && reps <= 600 ? { reps: Math.round(reps) } : {}),
           ...(!undo && kg != null && kg >= 0 && kg <= 500 ? { kg } : {}),
           ...(undo ? { undo: true } : {}),
+          // A build-up row (1 Dec 2026): saved by its "Warm-up N" tick, stored as a warm-up.
+          ...(e.warmup === true ? { warmup: true } : {}),
         })
         out.sets++
       }
@@ -367,6 +405,27 @@ export function startWatchBridge(context: () => WatchContext | null): () => void
   const onVisible = () => { if (document.visibilityState === 'visible') void take() }
   document.addEventListener('visibilitychange', onVisible)
   void take()
-  return () => { stopped = true; unlisten?.(); document.removeEventListener('visibilitychange', onVisible) }
+  // THE PHONE'S TIMER, TO THE WATCH (his report 1 Dec 2026): sent as it stands now, and again on every change the
+  // timer store announces (a start, pause, resume, skip, the end, a reset). Never a tick: the watch works it out.
+  const sendTimer = (said?: string) => {
+    const ctx = context()
+    if (!ctx || stopped) return
+    const rec = getTimerRecord(ctx.profileId)
+    const now = Date.now()
+    // The phone's own presets ride along, so the watch can start one (his words 3 Dec 2026).
+    // Stamped with the account (the lead's review N5): the watch shows a timer only for the account it holds.
+    void publishTimer(JSON.stringify({ ...watchTimerFrom(rec, now), presets: watchTimerPresets(rec?.customRoundConfig), account: watchAccountTag(ctx.profileId), ...(said ? { said: { text: said, at: now } } : {}) }))
+  }
+  const onChanged = () => sendTimer()
+  resendTimer = (said?: string) => { lastTimer = null; sendTimer(said) }
+  // What the phone's timer store says back about a watch command (too late, a changed timer, already running).
+  const onSaid = (ev: Event) => { const t = (ev as CustomEvent).detail; if (typeof t === 'string' && t) resendTimer?.(t) }
+  globalThis.addEventListener?.(TIMER_CHANGED, onChanged)
+  globalThis.addEventListener?.(WATCH_TIMER_SAID, onSaid)
+  sendTimer()
+  return () => {
+    stopped = true; unlisten?.(); resendTimer = null; document.removeEventListener('visibilitychange', onVisible)
+    globalThis.removeEventListener?.(TIMER_CHANGED, onChanged); globalThis.removeEventListener?.(WATCH_TIMER_SAID, onSaid)
+  }
 }
 

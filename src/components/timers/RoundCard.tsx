@@ -3,7 +3,7 @@ import { Maximize2, ArrowRight, ChevronRight } from 'lucide-react'
 import { LiveHeart } from '@/components/LiveHeart'
 import { Button } from '@/components/ui/button'
 import { useTimers, ROUND_LEAD_IN_SECONDS } from '@/hooks/useTimers'
-import { FIELD, roundPhaseOf, formatRemaining } from '@/components/timers/RoundField'
+import { FIELD, roundPhaseOf, formatRemaining } from '@/components/timers/round-phase'
 import {
   roundSubline, roundHeadline, roundDoneLabel, roundStyleOf, roundLogSummary,
   describeRoundPreset, protocolNameOf, presetForConfig, secondsPhrase,

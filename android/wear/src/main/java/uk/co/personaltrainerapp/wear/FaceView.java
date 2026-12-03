@@ -39,6 +39,8 @@ public class FaceView extends View {
     private int dialSteps;
     private int pillBpm, pillZone;
     private boolean pillOn, ambient, pillDimmed;
+    /** The whole face in one colour (the round timer's phase, W-B); 0 for the app's own background. */
+    private int fillColor;
 
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint blur = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -78,6 +80,8 @@ public class FaceView extends View {
 
     void none() { mode = Mode.NONE; invalidate(); }
 
+    void fill(int color) { if (color != fillColor) { fillColor = color; invalidate(); } }
+
     static final int UPCOMING = 0, CURRENT = 1, DONE = 2;
 
     /** One arc per item, each UPCOMING, CURRENT or DONE (items can be done out of order: the bench was taken). */
@@ -107,7 +111,7 @@ public class FaceView extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         float s = Math.min(getWidth(), getHeight()) / 480f;
-        canvas.drawColor(ambient ? Color.BLACK : WatchStyle.BG);
+        canvas.drawColor(ambient ? Color.BLACK : fillColor != 0 ? fillColor : WatchStyle.BG);
         if (ambient) return;
         canvas.save();
         canvas.translate((getWidth() - 480 * s) / 2f, (getHeight() - 480 * s) / 2f);

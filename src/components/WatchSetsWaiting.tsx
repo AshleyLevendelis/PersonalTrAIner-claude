@@ -16,7 +16,7 @@ function waitingLine(count: number): string | null {
 }
 
 export default function WatchSetsWaiting({ today }: { today: string }) {
-  const read = () => waitingWatchSets().filter(s => s.date === today && !s.undo).length
+  const read = () => waitingWatchSets().filter(s => s.date === today && !s.undo && !s.effort).length
   const [count, setCount] = useState(read)
   useEffect(() => { setCount(read()); return subscribeWatchSets(() => setCount(read())) }, [today]) // eslint-disable-line react-hooks/exhaustive-deps
   const line = waitingLine(count)

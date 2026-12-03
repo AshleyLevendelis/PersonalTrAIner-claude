@@ -12,12 +12,15 @@
     <!-- A workout keeps running with the screen off, as a foreground service of the health type. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- THE ROUTE OF A WALK, JOG OR RUN (his request 28 Nov 2026, "map out your journey"; his ruling "Save the route"):
          the watch's GPS while he is on foot only, asked with heart rate when he first starts a workout. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- A timer started on the phone brings the watch app up on it (W-C 5). -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- The buzz when a rest ends. -->
     <uses-permission android:name="android.permission.VIBRATE" />
@@ -53,6 +56,36 @@
             android:name=".WorkoutService"
             android:exported="false"
             android:foregroundServiceType="health|location" />
+
+        <!-- The phone's timer on the watch face, with its buzzes (W-C 3). Special use: a mirror of the phone's timer. -->
+        <service
+            android:name=".TimerService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Shows and buzzes the interval timer running on the paired phone" />
+        </service>
+
+        <!-- Two tiles (W-C 4): today's session, and the phone's timer or a way to start one. -->
+        <service
+            android:name=".TodayTile"
+            android:exported="true"
+            android:label="Today's session"
+            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter>
+                <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".TimerTile"
+            android:exported="true"
+            android:label="Timer"
+            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter>
+                <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
+            </intent-filter>
+        </service>
 
         <!-- Today's session, written by the phone app (path /pt/today). -->
         <service
