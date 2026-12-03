@@ -135,7 +135,13 @@ const folded5l = await ev(`!!${wuRowSel}?.querySelector('[data-ramp-toggle="clos
 await clickAt(`${wuRowSel}?.querySelector('[role="button"]')`); await wait(700)
 check('5k2. setup: the build-up folded by hand and the row closed (no ticks drawn)', folded5l === true && (await ev(`!${wuRowSel}?.querySelector('[data-set-tick]')`)) === true, folded5l)
 const restWu = (wuLift?.warmups ?? []).slice(2).map((_, i) => ({ id: `wu${i + 3}`, type: 'set', warmup: true, date: sent?.date, exerciseId: wuLift?.id, name: wuLift?.name, setNumber: i + 3, at: nowW + 2 + i }))
-await ev(`(() => { window.__watchInbox = ${JSON.stringify(restWu)}; window.__watchWake && window.__watchWake() })()`)
+// ONE warm-up ALONE into the closed row and folded build-up (the lead's review S2): a second watch set in the same batch
+// would open the fold under its own name and hide a refusal of the first.
+await ev(`(() => { window.__watchInbox = ${JSON.stringify(restWu.slice(0, 1))}; window.__watchWake && window.__watchWake() })()`)
+const one5l = await until(wuLogs, v => Array.isArray(v) && v.some(r => r.warm && r.n === 3), 40)
+check('5k3. one warm-up from the watch, alone, into a CLOSED row with a FOLDED build-up: the row and the fold are both opened for it and it is saved',
+  Array.isArray(one5l) && one5l.some(r => r.warm && r.n === 3), one5l)
+await ev(`(() => { window.__watchInbox = ${JSON.stringify(restWu.slice(1))}; window.__watchWake && window.__watchWake() })()`)
 const all5l = await until(wuLogs, v => Array.isArray(v) && v.filter(r => r.warm).length === (wuLift?.warmups?.length ?? -1), 40)
 const left5l = await until(() => ev(`JSON.stringify({ q: JSON.parse(localStorage.getItem('fitplan_watch_sets') || '[]').length, said: document.querySelector('[data-testid="watch-sets-waiting"]')?.innerText ?? null })`).then(x => JSON.parse(x)), v => v.q === 0 && v.said === null, 20)
 check('5l. the rest of the build-up from the watch is all saved as warm-ups, the last one through the folded build-up, nothing left waiting',
