@@ -22,6 +22,20 @@ check('a session moved away says where', /moved to Thursday/.test(todayAnswer(da
 check('nothing here gives advice', [a, todayAnswer(null), COACH_DOWN_LINE].every(t => !/should|try to|make sure|focus on|aim for/i.test(t)))
 check('the line says the coach is briefly unavailable and the plan still works', /can't be reached/.test(COACH_DOWN_LINE) && /plan and logging work/.test(COACH_DOWN_LINE))
 
+// THE LEAD'S MUST 6 (review of b1575ff): never from the plan when he mentions pain or a symptom (the retry keeps it
+// for the coach's triage); food questions get no training answer; Home's today decides a paused, rested or swapped day.
+check('"my knee hurts, what should I do today?" is not answered from the plan', !asksWhatToday('my knee hurts, what should I do today?') && !asksWhatToday('I feel dizzy, what should I train today?'))
+check('"what should I eat today?" / "what\'s my meal plan today?" get no training answer', !asksWhatToday('what should I eat today?') && !asksWhatToday("what's my meal plan today?"))
+check('...while the plain question still is', asksWhatToday('What should I do today?'))
+check('a paused plan says so (from her due date: the postnatal check)', /paused/.test(todayAnswer(day, null, { state: 'paused' })) && /postnatal check/.test(todayAnswer(day, null, { state: 'paused', pausedForDueDate: true })))
+check('a rest day he chose says so, not the plan\'s session', todayAnswer(day, null, { state: 'rest_chosen' }) === 'You made today a rest day.')
+check('a session swapped for an activity names it', /swapped for Swimming/.test(todayAnswer(day, null, { state: 'swapped', swappedFor: 'Swimming' })))
+{
+  const { readFileSync } = await import('fs')
+  const chat = readFileSync('src/components/ChatAssistant.tsx', 'utf8')
+  check('the chat answers from Home\'s own today cell (trainingWeek)', /const homeToday = trainingWeek\.days\.find\(d => d\.date === activeSession\.date\)/.test(chat) && /state: homeToday\.state/.test(chat))
+}
+
 console.log(`\n${ran} checks ran`)
 if (failures > 0) { console.log(`${failures} FAILED`); process.exit(1) }
 console.log('When the coach is down, the app answers what today holds, from the plan.')

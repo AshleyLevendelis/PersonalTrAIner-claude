@@ -217,6 +217,7 @@ import { takeChatPrefill, CHAT_PREFILL_EVENT } from '@/lib/chat-prefill-store'
 import { loadFeelContext, buildFeelBrief, feelRun, recordSessionFeel, type FeelContext } from '@/lib/session-feel'
 import { useTrainingWeek, readTrainingWeeks } from '@/hooks/useTrainingWeek'
 import { lessonDue, lessonBrief, lessonTaughtIn, taughtFromRows, actionDataWithLesson, type TaughtLesson } from '@/lib/coach-lessons'
+import { pausedForDueDateOf } from '@/lib/plan-pause'
 import { asksWhatToday, todayAnswer, COACH_DOWN_LINE, COACH_ERROR_LINE, COACH_OFFLINE_LINE } from '@/lib/coach-down-answer'
 import { pickOpener, sessionMovements, missedYesterdayFrom, readLastOrdinaryKind, rememberOrdinaryKind, PLAN_UNKNOWN_TEXT, type Opener } from '@/lib/coach-opener'
 import { cleanReplyText, applyMessageBreaks, ACTION_TAG_RE, QUICK_REPLIES_RE } from '@/lib/reply-text'
@@ -8565,7 +8566,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         // the coach is briefly unavailable. An answer, not a failure: no retry is armed.
         failed = false
         setLastFailedInput(null)
-        responseText = `${todayAnswer(todayPlan ?? (todayResolved.day ?? null), todayMovedTo ? todayMovedTo.dayName : null)}\n\n_${COACH_DOWN_LINE}_`
+        // HOME'S TODAY (the lead's review, MUST 6): the same cell the Home card reads, so a pause, a due-date pause, a
+        // chosen rest day, a swap or a move answers as Home does.
+        const homeToday = trainingWeek.days.find(d => d.date === activeSession.date)
+        responseText = `${todayAnswer(homeToday ? (homeToday.session ?? null) : (todayPlan ?? (todayResolved.day ?? null)), (homeToday?.movedTo ?? todayMovedTo)?.dayName ?? null, homeToday ? { state: homeToday.state, swappedFor: homeToday.swappedForActivity ?? homeToday.swappedLine ?? null, pausedForDueDate: pausedForDueDateOf(profile.id) } : null)}\n\n_${COACH_DOWN_LINE}_`
       } else {
         responseText = isTimeout
           ? `_That took too long to answer. ${COACH_ERROR_LINE.replace(/^Your coach can't answer right now\. /, '')}_`

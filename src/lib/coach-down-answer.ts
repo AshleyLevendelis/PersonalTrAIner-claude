@@ -12,6 +12,9 @@ import { isMovementPrepRow } from './session-duration'
 /** True for "what should I do today?" and close variants: what is today's session, workout or plan. */
 export function asksWhatToday(text: string): boolean {
   const t = text.toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, ' ').trim()
+  // NEVER FROM THE PLAN WHEN HE MENTIONS PAIN OR A SYMPTOM (the lead's review of b1575ff, MUST 6): that message keeps its
+  // retry so it reaches the coach and its triage. And a question about food gets no training answer.
+  if (MENTIONS_BODY.test(t) || MENTIONS_FOOD.test(t)) return false
   if (!/\btoday\b|\btonight\b/.test(t)) return /^what'?s (my |the )?(workout|session|plan)\??$/.test(t)
   return /\bwhat (should|do|shall|can|am) i\b.*\b(do|doing|train|training)\b/.test(t)
     || /\bwhat'?s? (is )?(on|my|the)\b.*\b(workout|session|training|plan|on)\b/.test(t)
@@ -19,6 +22,9 @@ export function asksWhatToday(text: string): boolean {
     || /\btoday'?s (workout|session|training|plan)\b/.test(t)
     || /\bwhat'?s on (for )?(today|tonight)\b/.test(t)
 }
+
+const MENTIONS_BODY = /\b(pain|painful|hurt|hurts|hurting|sore|injur\w*|ache|aches|aching|tweak\w*|pulled|strain\w*|sprain\w*|swollen|swelling|dizzy|faint\w*|chest|breath\w*|bleed\w*|sick|nause\w*|ill|unwell|fever|pregnan\w*|contraction\w*|numb\w*|tingl\w*|headache|migraine)\b/
+const MENTIONS_FOOD = /\b(eat|eating|ate|meal|meals|food|breakfast|lunch|dinner|snack\w*|calorie\w*|protein|carbs?|macros?|diet|recipe\w*|shopping|grocer\w*)\b/
 
 /** The one line beside the app's answer. */
 export const COACH_DOWN_LINE = "Your coach can't be reached for a moment, but your plan and logging work as normal."
@@ -35,7 +41,17 @@ export interface TodayForAnswer {
 }
 
 /** Today's session in the plan's own words: its name and its exercises, warm-up moves left out. */
-export function todayAnswer(day: TodayForAnswer | null | undefined, movedToDay: string | null = null): string {
+export function todayAnswer(
+  day: TodayForAnswer | null | undefined,
+  movedToDay: string | null = null,
+  /** What Home's today says happened to the day (useTrainingWeek's cell): read before the plan's own row. */
+  state?: { state?: string | null; swappedFor?: string | null; pausedForDueDate?: boolean } | null,
+): string {
+  if (state?.state === 'paused') return state.pausedForDueDate
+    ? 'Your plan is paused from your due date, so nothing is due today. Start again after your postnatal check with your GP.'
+    : 'Your plan is paused, so nothing is due today.'
+  if (state?.state === 'rest_chosen') return 'You made today a rest day.'
+  if (state?.state === 'swapped') return `Today's session is swapped for ${state.swappedFor || 'another activity'}.`
   if (movedToDay) return `Today's session is moved to ${movedToDay}, so today is free on your plan.`
   const work = (day?.exercises ?? []).filter(e => !isMovementPrepRow(e)).map(e => e.name)
   if (day && work.length > 0) {
