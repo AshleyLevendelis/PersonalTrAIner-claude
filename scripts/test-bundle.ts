@@ -931,7 +931,10 @@ console.log('\n3. Nothing has crept back up')
   // MOVED 30 Nov 2026 by Builder A2: 3760 -> 3770, his push-day round (related-lift pricing, the warm-up toward set 1,
   // one placement rule for compounds) merged with E2's coach branch. MEASURED 3763. First paint NOT moved: the pricing
   // is loaded on demand to keep it at 677 of 678.
-  const TOTAL_BUDGET_KB = 3770
+  // MOVED 3 Dec 2026 by Builder E4: 3770 -> 3780, the coach's unprompted-claims round (today's card sent with reminders
+  // and the opener, the plan-held lift check, the cardio video names). MEASURED 3771 on the branch (main 3768). First
+  // paint NOT moved: the card builder is loaded on demand, the YouTube link builder split out; 676 of 678.
+  const TOTAL_BUDGET_KB = 3780
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

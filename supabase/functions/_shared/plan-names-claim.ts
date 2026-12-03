@@ -115,7 +115,8 @@ export function strayTrainingWord(line: string, facts: TrainingFacts): string | 
     for (let i = 0; i + 1 < ts.length; i++) {
       if (ts[i] === a && ts[i + 1] === b && !used.has(i)) {
         used.add(i); used.add(i + 1)
-        if (!ok(f)) return `${a} ${b}`
+        // The session's own name says it too ("Lower Body Strength" is a lower body day).
+        if (!ok(f) && !(f.names.has(a) && f.names.has(b))) return `${a} ${b}`
       }
     }
   }

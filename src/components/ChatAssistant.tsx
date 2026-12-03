@@ -23,7 +23,6 @@ import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Send, CheckCircle2, ArrowDown, RotateCcw, AlertCircle, Trash2, Mic, MessageCircle, PlayCircle, Timer, Camera, Reply, Copy, X } from 'lucide-react'
 import { formVideoFor, linkifyBareUrls, sessionVideosFor, withoutCantPlayVideos } from '@/lib/exercise-video'
-import { cardExercisesOf } from '@/lib/days-ahead'
 import { parseTimerSuggestion, type TimerSuggestion } from '@/lib/timer-engine'
 import { startLabel } from '@/lib/round-setup'
 import { MEAL_LIKE_OFFER, datesLabel, wholeMealLike } from '@/lib/meal-like-offer'
@@ -2656,6 +2655,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       chat_summary: chatSummaryRef.current?.text ?? null,
       // PATTERNS THE APP SEES (coach-patterns.ts), worked out this turn with the eaten log.
       patterns_seen: patterns.length > 0 ? patterns.join('\n') : null,
+      // LIFTS THE PLAN HELD (3 Dec 2026): the coach's reply door never lets it call one of these a plateau.
+      held_lifts: heldByPlanLifts(recentLogsRef.current, prescriptionLookup(planForDate)),
       // WHAT THE OTHER SCREENS KNOW (readAwareness): each null when there is nothing to say.
       lift_feel: awareness.lift_feel ?? null,
       setup_answers: awareness.setup_answers ?? null,
@@ -3001,7 +3002,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
           body: JSON.stringify({
             mode: 'opener',
             // TODAY'S CARD AS SHOWN (3 Dec 2026): the only exercises, muscles and kit the opener may name.
-            opener: { fixed, question, training: { session: todayPlan?.focus ?? null, exercises: cardExercisesOf(todayPlan) } },
+            opener: { fixed, question, training: { session: todayPlan?.focus ?? null, exercises: (await import('@/lib/days-ahead')).cardExercisesOf(todayPlan) } },
             context: {
               profile_id: profile.id || '',
               current_part_of_day: partOfDay(now.getHours()),
@@ -3142,8 +3143,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       body: JSON.stringify({
         message: userMessage,
         history,
-        // LIFTS THE PLAN HELD (3 Dec 2026): the coach's reply door never lets it call one of these a plateau.
-        context: { ...buildContext(eatenByDay, weekReview, patterns, awareness ?? {}, liveLoads ?? null), held_lifts: heldByPlanLifts(recentLogsRef.current, prescriptionLookup(planForDate)) },
+        context: buildContext(eatenByDay, weekReview, patterns, awareness ?? {}, liveLoads ?? null),
         // THE ROW THIS REPLY GOES IN (6 Nov 2026): the coach's server saves the
         // reply there itself and texts her phone if she has left the app, so a
         // reply is never lost to a closed page. It writes only into this row.

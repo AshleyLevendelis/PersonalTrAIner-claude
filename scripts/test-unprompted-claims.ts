@@ -129,7 +129,7 @@ async function main() {
   const idx = strip(readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8'))
   check('the opener mode reads the phone\'s card', /training: readTrainingFacts\(o\.training\)/.test(idx) && /win: openerWin\(fixed\)/.test(idx))
   const ca = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
-  check('the chat sends today\'s card with the opener, and the held lifts with a message', /opener: \{ fixed, question, training: \{ session: todayPlan\?\.focus \?\? null, exercises: cardExercisesOf\(todayPlan\) \} \}/.test(ca) && /held_lifts: heldByPlanLifts\(/.test(ca))
+  check('the chat sends today\'s card with the opener, and the held lifts with a message', /opener: \{ fixed, question, training: \{ session: todayPlan\?\.focus \?\? null, exercises: \(await import\('@\/lib\/days-ahead'\)\)\.cardExercisesOf\(todayPlan\) \} \}/.test(ca) && /held_lifts: heldByPlanLifts\(/.test(ca))
   const da = strip(readFileSync('src/lib/days-ahead.ts', 'utf8'))
   check('Home sends every exercise on the card ahead', /exercises: cardExercisesOf\(day\)/.test(da))
   const cm = strip(readFileSync('supabase/functions/_shared/coach-moments.ts', 'utf8'))
