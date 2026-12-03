@@ -8817,6 +8817,8 @@ export function generateMesocycle(
    * the natural probe it is compared against is unchanged, so a freeze is still detected the same way.
    */
   const frozenPrintedKgByLift = new Map<string, number>()
+  /** Every lift's weight as shown in the last LOADING week, after every pass: what a step has to beat. */
+  const lastLoadingWeekShownKgByLift = new Map<string, number>()
   /** Each lift's last loading-week weight before 28 weeks pregnant: the number it holds at from then on. */
   const pregnancyHoldKgByLift = new Map<string, number>()
 
@@ -9748,17 +9750,21 @@ export function generateMesocycle(
                 }).starting_weight_kg
                 const canStep = steppedDecided != null || (nextKg > printedKg && (nextKg - printedKg) <= printedKg * 0.10 + 1e-9
                   && (stated == null || nextKg <= stated) && (fresh == null || nextKg <= fresh * 1.25))
-                if (canStep) {
-                  frozenSteppedThisWeek.set(dbEntry.name, nextKg)
-                  frozenPrintedKgByLift.set(dbEntry.name, nextKg)
+                // Priced first and kept only if the weight on the page really moves: an implement's ceiling can hold it,
+                // and a step that does not move the weight must not take the reps away.
+                const stepped = canStep ? prescribeLoad(dbEntry, profile, {
+                  targetRpeLabel: intensity, isFirstBlock: blockIndex === 0, sets, phase, isCalibrationWeek,
+                  knownWorkingWeights, forceStartingWeightKg: nextKg, repRangeLabel: reps, loadIsProgressing: rampLoad,
+                }) : null
+                if (stepped && (stepped.starting_weight_kg ?? 0) > printedKg) {
+                  const shownKg = stepped.starting_weight_kg!
+                  frozenSteppedThisWeek.set(dbEntry.name, shownKg)
+                  frozenPrintedKgByLift.set(dbEntry.name, shownKg)
                   frozenLoadStreakByLift.set(dbEntry.name, 0)
                   frozenBumpDecidedThisWeek.set(dbEntry.name, 0)
                   frozenBumpOutcomeThisWeek.set(dbEntry.name, 'stepped')
                   repBump = 'stepped'
-                  load = prescribeLoad(dbEntry, profile, {
-                    targetRpeLabel: intensity, isFirstBlock: blockIndex === 0, sets, phase, isCalibrationWeek,
-                    knownWorkingWeights, forceStartingWeightKg: nextKg, repRangeLabel: reps, loadIsProgressing: rampLoad,
-                  })
+                  load = stepped
                 }
               }
               if (repBump !== 'stepped') {
@@ -10225,7 +10231,27 @@ export function generateMesocycle(
       // erase the floor — not as a guard the gate can prove. I first wrote
       // "measured: removing it reintroduces the offenders" here; the mutation
       // left the gate green, and the claim was mine, not the measurement's.
+      // A STEP THE LATER PASSES TOOK BACK IS NOT A STEP (3 Dec 2026, double progression in print): load coherence or a
+      // ceiling can hold the stepped weight at last week's, and then resetting the reps would be the same weight for
+      // fewer reps. Put the bought reps back and leave the lift held, as it was before the step.
+      for (const day of days) {
+        for (const ex of day.exercises) {
+          if (ex.rep_bump !== 'stepped' || ex.suggested_load_kg == null) continue
+          const lastKg = lastLoadingWeekShownKgByLift.get(ex.name)
+          if (lastKg == null || ex.suggested_load_kg > lastKg) continue
+          ex.reps = shiftReps(ex.reps, MAX_FROZEN_LOAD_REP_BUMP, 1)
+          ex.rep_bump = 'capped'
+          frozenPrintedKgByLift.set(ex.name, lastKg)
+          frozenLoadStreakByLift.set(ex.name, MAX_FROZEN_LOAD_REP_BUMP)
+        }
+      }
       if (!isDeload) {
+        lastLoadingWeekShownKgByLift.clear()
+        for (const day of days) for (const ex of day.exercises) {
+          if (ex.suggested_load_kg == null) continue
+          const had = lastLoadingWeekShownKgByLift.get(ex.name)
+          lastLoadingWeekShownKgByLift.set(ex.name, had == null ? ex.suggested_load_kg : Math.min(had, ex.suggested_load_kg))
+        }
         lastWeekDisplayedKgByLift.clear()
         // The DISPLAYED number, floor included — this is the one the next
         // week must not go below, and thisWeekByLift above is deliberately

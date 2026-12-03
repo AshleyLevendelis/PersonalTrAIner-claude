@@ -2090,7 +2090,9 @@ export function prescribeLoad(
 
   const category = categorize(entry)
   // LOADED TRUNK WORK GETS A LIGHT STARTING WEIGHT (beta prep #4, 3 Dec 2026; CSCS, mine): see trunkStartKg.
-  const trunk = !category ? trunkStartKg(entry, profile) : null
+  // A weight the caller has already worked out (the plan's own step, a logged weight) is kept, rounded, as for any lift.
+  const trunkStart = !category ? trunkStartKg(entry, profile) : null
+  const trunk = trunkStart != null && options.forceStartingWeightKg != null ? roundToPlate(options.forceStartingWeightKg, loadingMode(entry)) : trunkStart
   if (trunk != null) {
     return {
       starting_weight_kg: trunk,
