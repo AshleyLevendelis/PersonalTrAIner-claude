@@ -46,7 +46,10 @@ function stem(w: string): string {
 }
 function tokens(text: string): string[] {
   // "pull ups", "chin-ups", "push ups", "step ups" and "sit ups" are one word either way (the lead's re-review, N5).
-  const joined = text.toLowerCase().replace(/[’']/g, '').replace(/\b(pull|chin|push|step|sit)[\s-]+(ups?)\b/g, '$1$2')
+  // ...only when plural, counted or hyphenated: "time to step up", "sit up tall", "push up that weight" name nothing.
+  const joined = text.toLowerCase().replace(/[’']/g, '')
+    .replace(/\b(pull|chin|push|step|sit)\s+ups\b/g, '$1ups')
+    .replace(/(\d\s*)(pull|chin|push|step|sit)\s+up\b/g, '$1$2up')
   return joined.replace(/(\w)-(\w)/g, '$1$2').split(/[^a-z0-9]+/).filter(Boolean).map(stem)
 }
 
@@ -54,12 +57,12 @@ function tokens(text: string): string[] {
 const SHORT: [string[], string][] = [[['romanian', 'deadlift'], 'rdl'], [['stiff', 'leg'], 'sldl'], [['overhead', 'press'], 'ohp'], [['pull', 'up'], 'pullup'], [['chin', 'up'], 'chinup'], [['push', 'up'], 'pushup']]
 
 /** Exercise words that stand on their own. */
-const MOVES = new Set(['squat', 'deadlift', 'lunge', 'rdl', 'sldl', 'ohp', 'thrust', 'bench', 'row', 'pulldown', 'pullup', 'chinup', 'curl', 'pushup', 'pushdown', 'stepup', 'kickback', 'shrug', 'plank', 'crunch', 'burpee', 'situp', 'deadbug', 'facepull', 'thruster', 'bridge'])
+const MOVES = new Set(['squat', 'deadlift', 'lunge', 'rdl', 'sldl', 'ohp', 'thrust', 'bench', 'row', 'pulldown', 'pullup', 'chinup', 'curl', 'pushup', 'pushdown', 'stepup', 'kickback', 'shrug', 'plank', 'crunch', 'burpee', 'situp', 'deadbug', 'facepull', 'thruster'])
 /** Words that are an exercise only inside a name: two words, both needed. */
 const PAIRS: [string, string][] = [
   ['bench', 'press'], ['leg', 'press'], ['overhead', 'press'], ['shoulder', 'press'], ['chest', 'press'], ['military', 'press'], ['floor', 'press'], ['push', 'press'],
   ['chest', 'fly'], ['cable', 'fly'], ['farmer', 'carry'], ['kettlebell', 'swing'], ['power', 'clean'], ['lateral', 'raise'], ['calf', 'raise'], ['front', 'raise'],
-  ['leg', 'extension'], ['tricep', 'extension'], ['leg', 'curl'], ['hip', 'thrust'], ['face', 'pull'], ['box', 'jump'], ['split', 'squat'], ['tricep', 'dip'], ['bench', 'dip'], ['jump', 'rope'],
+  ['leg', 'extension'], ['tricep', 'extension'], ['leg', 'curl'], ['hip', 'thrust'], ['face', 'pull'], ['box', 'jump'], ['split', 'squat'], ['tricep', 'dip'], ['bench', 'dip'], ['jump', 'rope'], ['glute', 'bridge'],
 ]
 const KIT = new Set(['barbell', 'dumbbell', 'kettlebell', 'backpack', 'band', 'cable', 'machine', 'smith', 'sled', 'bike', 'rower', 'treadmill', 'ezbar', 'trapbar'])
 const BODY: Record<string, string[]> = {
@@ -79,10 +82,20 @@ const SESSION_PHRASES: [string[], (f: Read) => boolean][] = [
 const SESSION_WORDS = new Set(['cardio', 'conditioning', 'interval', 'hiit', 'circuit'])
 
 /** Words that make a body part the session's focus: after it ("chest day", "legs today") or before it ("hitting chest"). */
-const FOCUS_AFTER = new Set(['day', 'session', 'workout', 'focu', 'today', 'tonight', 'work'])
-const FOCUS_BEFORE = new Set(['hitting', 'hit', 'training', 'train', 'smashing', 'smash', 'working'])
+const FOCUS_AFTER = new Set(['day', 'session', 'workout', 'focu', 'work'])
+/** A training verb makes the body part its object (the lead's re-review of 2478c84): "build that chest", "grow those quads". */
+const TRAIN_VERBS = new Set(['build', 'building', 'grow', 'growing', 'hit', 'hitting', 'work', 'working', 'train', 'training', 'blast', 'blasting', 'smash', 'smashing', 'target', 'targeting', 'targetting'])
+const DETERMINERS = new Set(['that', 'those', 'the', 'your', 'some', 'my', 'this', 'these', 'on', 'big', 'bigger'])
+const isBody = (w: string | undefined) => !!w && (w === 'leg' || !!BODY[w])
 function asFocus(ts: string[], i: number): boolean {
-  return FOCUS_AFTER.has(ts[i + 1] ?? '') || FOCUS_BEFORE.has(ts[i - 1] ?? '') || (ts[i - 1] === 'on' && FOCUS_BEFORE.has(ts[i - 2] ?? ''))
+  if (FOCUS_AFTER.has(ts[i + 1] ?? '')) return true
+  // The verb right before it, or before one or two words like "that", "those", "your".
+  for (let j = i - 1; j >= Math.max(0, i - 3); j--) {
+    if (TRAIN_VERBS.has(ts[j])) return true
+    if (!DETERMINERS.has(ts[j])) break
+  }
+  // Paired with another body part: "chest and shoulders".
+  return (ts[i + 1] === 'and' && isBody(ts[i + 2])) || (ts[i - 1] === 'and' && isBody(ts[i - 2]))
 }
 
 interface Read { names: Set<string>; muscles: Set<string>; patterns: string[]; muscleHas: (ws: string[]) => boolean }
@@ -99,7 +112,8 @@ function read(f: TrainingFacts): Read {
   for (const e of f.exercises ?? []) { add(e.name); (e.kit ?? []).forEach(add) }
   ;(f.extra ?? []).forEach(add)
   const muscles = new Set<string>()
-  for (const e of f.exercises ?? []) for (const m of e.muscles ?? []) tokens(m).forEach(x => muscles.add(x))
+  // A REAR deltoid (a face pull's) is the back of the shoulder: it never makes a "shoulders" session.
+  for (const e of f.exercises ?? []) for (const m of e.muscles ?? []) (/\brear\b/i.test(m) ? ['reardelt'] : tokens(m)).forEach(x => muscles.add(x))
   const patterns = (f.exercises ?? []).map(e => (e.pattern ?? '').toLowerCase())
   return { names, muscles, patterns, muscleHas: ws => ws.some(w => muscles.has(w)) }
 }

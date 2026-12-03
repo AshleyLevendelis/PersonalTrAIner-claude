@@ -66,6 +66,16 @@ async function main() {
     why('Morning Ashley, bench today, keep your chest up. Ready?', 'workout_today', pushDay) === null && why('Morning Ashley, squats today, all leg drive. Ready?', 'workout_today', legDay) === null
       && why('Morning Ashley, rows today, squeeze your lats. Ready?', 'workout_today', pullDay) === null && why('Morning Ashley, squats today, brace your core. Ready?', 'workout_today', legDay) === null,
     [why('Morning Ashley, bench today, keep your chest up. Ready?', 'workout_today', pushDay), why('Morning Ashley, squats today, all leg drive. Ready?', 'workout_today', legDay), why('Morning Ashley, rows today, squeeze your lats. Ready?', 'workout_today', pullDay), why('Morning Ashley, squats today, brace your core. Ready?', 'workout_today', legDay)])
+  check('a body part as the object of a training verb is a claim: "rows first, then we build that chest" (pull)', /chest/.test(why('Morning Ashley, rows first, then we build that chest. Ready?', 'workout_today', pullDay) ?? ''))
+  check('..."time to grow those quads" (RDL card)', /quad/.test(why('Morning Ashley, time to grow those quads. Ready?', 'workout_today', hingeDay) ?? ''))
+  check('...a pair is a claim: "big chest and shoulders session" (pull)', /chest|shoulder/.test(why('Morning Ashley, big chest and shoulders session. Ready?', 'workout_today', pullDay) ?? ''))
+  check('...a pair with nothing else marking it: "chest and shoulders get the pump" (pull)', /chest|shoulder/.test(why('Morning Ashley, rows, then chest and shoulders get the pump. Ready?', 'workout_today', pullDay) ?? ''))
+  check('a verb further back, past an ordinary word, does not reach the cue: "hit it, chest up" (pull)', why('Morning Ashley, rows today: hit it, chest up. Ready?', 'workout_today', pullDay) === null, why('Morning Ashley, rows today: hit it, chest up. Ready?', 'workout_today', pullDay))
+  check('"use your legs today" on a push card is a cue, not a claim', why('Morning Ashley, bench today, use your legs today. Ready?', 'workout_today', pushDay) === null, why('Morning Ashley, bench today, use your legs today. Ready?', 'workout_today', pushDay))
+  check('a face pull\'s rear deltoid does not make a shoulders session', /shoulder/.test(why('Morning Ashley, shoulders day today. Ready?', 'workout_today', pullDay) ?? ''))
+  check('everyday phrases name nothing: "time to step up", "sit up tall", "push up that weight"', strayTrainingWord('time to step up, sit up tall and push up that weight', { exercises: PULL }) === null)
+  check('...a counted one does: "3 x 10 pull up" on a push card', strayTrainingWord('3 x 10 pull up', { exercises: PUSH }) === 'pullup', strayTrainingWord('3 x 10 pull up', { exercises: PUSH }))
+  check('a bare "bridge" names nothing ("bridge the gap")', strayTrainingWord('bridge the gap today', { exercises: PULL }) === null)
   check('"upper body drive" is a focus, and refused on a leg day', /upper body/.test(why('Morning Ashley, upper body drive today. Ready?', 'workout_today', legDay) ?? ''))
   check('"pull ups", "chin-ups" and "push ups" read as one word each', strayTrainingWord('pull ups and push ups', { exercises: card(['Pull-Ups', 'Push-Ups']) }) === null && strayTrainingWord('chin ups', { exercises: PULL }) === 'chinup')
   const primed: MomentFacts = { ...base, todaySession: { name: 'Upper Pull', lift: 'Dumbbell Rows', weight: '24kg', exercises: cardExercisesOf({ day: 'Wednesday', focus: '', exercises: [{ name: 'Glute Bridge', tier: 'tier_0_primer', sets: 2, reps: '10' }, { name: 'Dumbbell Rows', tier: 'tier_1_primary', sets: 3, reps: '10' }] } as never) } }
@@ -107,6 +117,7 @@ async function main() {
   check('teaching is never touched ("what\'s a deload for?")', withoutInventedCause(teach, { userTurns: ["what's a deload for?"], heldLifts: held }) === teach)
   check('"this isn\'t a plateau, the app held it" is kept, his message about the held bench', withoutInventedCause("This isn't a plateau, the app held it. You're not stuck.", { userTurns: ['why is bench at 95 again?'], heldLifts: held }) === "This isn't a plateau, the app held it. You're not stuck.")
   check('a general sentence about plateaus, his message not about a held lift, is kept', withoutInventedCause('Everyone hits a plateau at some point. Train well.', { userTurns: ['hi'], heldLifts: held }) === 'Everyone hits a plateau at some point. Train well.')
+  check('a negation right after the plateau word keeps the sentence ("a plateau it is not")', withoutInventedCause('Bench at 95 again? A plateau it is not: the app held it. Hit your reps.', { userTurns: ['why is bench at 95 again?'], heldLifts: held }) === 'Bench at 95 again? A plateau it is not: the app held it. Hit your reps.')
   check('a strip that would empty the reply keeps it', withoutInventedCause('Your bench has plateaued.', { userTurns: ['hi'], heldLifts: held }) === 'Your bench has plateaued.')
 
   console.log('\n3. Praise')

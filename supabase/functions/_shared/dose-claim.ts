@@ -195,6 +195,8 @@ export function withoutInventedCause(reply: string, ctx: { userTurns: (string | 
     const m = CHAT_CAUSE.exec(sentence)
     if (!m) continue
     if (NEGATED.test(sentence.slice(0, m.index))) continue
+    // ...or right after it, in the same clause ("a plateau? not at all", "plateau it is not").
+    if (/^[^,.;!]{0,12}?\b(?:not|isn't|isnt|no)\b/i.test(sentence.slice(m.index + m[0].length))) continue
     const aboutHeld = liftsNamedIn(sentence, held).length > 0 || (!namesAnyLift(sentence) && messageAboutHeld)
     if (!aboutHeld) continue
     out = out.replace(sentence, '').replace(/[ \t]{2,}/g, ' ').replace(/^[ \t]+/gm, '').replace(/\n{3,}/g, '\n\n')
