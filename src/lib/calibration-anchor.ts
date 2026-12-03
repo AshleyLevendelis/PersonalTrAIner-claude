@@ -168,7 +168,11 @@ export function calibrationLowersFor(
 ): (CalibrationAnchor & { fromKg: number })[] {
   if (!week?.isCalibrationWeek || !day) return []
   const working = sets.filter(s => !s.is_warmup && !s.is_bodyweight && Number(s.weight_kg) > 0)
-  const ups = new Set(calibrationAnchorsFor(week, day, sets, nextSlot).map(a => a.exIndex))
+  // AN ANCHOR "UP" THAT DOES NOT REACH NEXT WEEK'S NUMBER IS NOT ONE (3 Dec 2026): since the testing week starts at
+  // 0.85 of the estimate, a set he called Hard at the guess can support a little over the guess and still well under
+  // next week's step (his bench: 47.5 Hard x 13 supports 48, week 2 printed 52.5). That must lower week 2, not leave it.
+  const ups = new Set(calibrationAnchorsFor(week, day, sets, nextSlot)
+    .filter(a => a.liftedKg >= (nextSlot(a.exIndex)?.suggested_load_kg ?? 0)).map(a => a.exIndex))
   const out: (CalibrationAnchor & { fromKg: number })[] = []
   day.exercises.forEach((ex, exIndex) => {
     if (ex.suggested_load_kg == null || ups.has(exIndex)) return
@@ -256,7 +260,8 @@ export function planCalibrationAnchors(
   // what a too-heavy guess is lowered from.
   const nextDay = mesocycle.find(w => w.week_number === weekNumber + 1 && w.block_number === week?.block_number)?.days.find(d => d.day === dayName)
   const nextSlot = (i: number) => (nextDay?.exercises[i]?.name === day?.exercises[i]?.name ? nextDay?.exercises[i] : undefined)
-  const anchors: CalibrationAnchor[] = [...calibrationAnchorsFor(week, day, sets, nextSlot), ...calibrationLowersFor(week, day, sets, nextSlot)]
+  const lowers = calibrationLowersFor(week, day, sets, nextSlot)
+  const anchors: CalibrationAnchor[] = [...calibrationAnchorsFor(week, day, sets, nextSlot).filter(a => !lowers.some(l => l.exIndex === a.exIndex)), ...lowers]
   if (!week || anchors.length === 0) return NOTHING(mesocycle)
 
   const blockNumber = week.block_number ?? 1

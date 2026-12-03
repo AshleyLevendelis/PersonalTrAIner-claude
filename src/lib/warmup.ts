@@ -545,7 +545,7 @@ export function prepLoadKg(entry: ExerciseEntry, workingKg: number | null | unde
  * the estimate. His case reads 20 kg (the 24 Nov case, 8 kg, stays well below it); an intermediate man 16, an
  * intermediate woman 8, a beginner woman 6.
  */
-export const BALLISTIC_PRIMER_FRACTION = 0.65
+const BALLISTIC_PRIMER_FRACTION = 0.65
 export const KETTLEBELL_SIZES_KG = [6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 36, 40, 48] as const
 export function ballisticPrimerKg(easyEstimateKg: number): number {
   const target = easyEstimateKg * BALLISTIC_PRIMER_FRACTION
