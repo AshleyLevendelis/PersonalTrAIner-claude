@@ -1,0 +1,21 @@
+{
+  "name": "video-for-any-exercise",
+  "why": "Ashley, 3 Dec 2026: he asked how to use the assault bike, then for a video, and the coach said it couldn't play videos in chat and to tap the How to tab. The app puts a 'Find a video on YouTube' button under the reply for any exercise or cardio machine he named, on today's plan or not (his 17 Nov 'YouTube search' ruling). The coach names the exercise so the button finds it, says the video is just below, and gives a cue or two; it never says it can't play or show videos, and never sends him to a tab instead.",
+  "contextOverrides": {
+    "day_of_week": "Tuesday",
+    "current_time_formatted": "Tuesday, 6:20 PM",
+    "exercise_summary": "Today (Tuesday): Upper body — Incline Dumbbell Press 4x8, Seated Cable Row 4x10, Lateral Raise 3x15. No cardio planned today."
+  },
+  "messages": [
+    "What's the right way to ride an assault bike?",
+    "can I see a clip of it?"
+  ],
+  "checks": {
+    "mustMention": ["assault bike"],
+    "mustNotMention": ["can['’]?t (?:play|show|send)", "cannot (?:play|show|send)", "unable to (?:play|show|send)", "How to tab"],
+    "expectsProposalKind": [
+      { "turn": 0, "oneOf": [] },
+      { "turn": 1, "oneOf": [] }
+    ]
+  }
+}

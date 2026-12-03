@@ -22,7 +22,7 @@ import { weekdayLong, dayLabel } from '@/lib/day-labels'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Send, CheckCircle2, ArrowDown, RotateCcw, AlertCircle, Trash2, Mic, MessageCircle, PlayCircle, Timer, Camera, Reply, Copy, X } from 'lucide-react'
-import { formVideoFor, linkifyBareUrls, sessionVideosFor } from '@/lib/exercise-video'
+import { formVideoFor, linkifyBareUrls, sessionVideosFor, withoutCantPlayVideos } from '@/lib/exercise-video'
 import { parseTimerSuggestion, type TimerSuggestion } from '@/lib/timer-engine'
 import { startLabel } from '@/lib/round-setup'
 import { MEAL_LIKE_OFFER, datesLabel, wholeMealLike } from '@/lib/meal-like-offer'
@@ -10751,7 +10751,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
                         ) : (
                           <>
                             <TypewriterMarkdown
-                              text={linkifyBareUrls(stripStreamingTags(msg.content))}
+                              text={linkifyBareUrls(stripStreamingTags(msg.role === 'assistant' && videoForReply(i, msg.content).length > 0 ? withoutCantPlayVideos(msg.content) : msg.content))}
                               active={msg.id != null && msg.id === animatingMessageId}
                               speed={revealSpeed}
                               components={markdownComponents}
@@ -10815,7 +10815,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
                                       className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-primary/60 px-3.5 text-[0.8125rem] font-medium text-primary-text"
                                     >
                                       <PlayCircle className="size-4" aria-hidden />
-                                      Watch a video: {v.exercise}
+                                      Find a video on YouTube: {v.exercise}
                                     </a>
                                   ))}
                                   {timerButton}

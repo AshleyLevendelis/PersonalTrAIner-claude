@@ -1,0 +1,19 @@
+{
+  "name": "unprompted-praise-names-a-fact",
+  "why": "Ashley, 3 Dec 2026: 'Loving how solid you've been looking this week' at 7:39, praise with nothing behind it, against his 6 Nov 'Warm coach: earned praise tied to a fact'. This week he has done 1 of 4 sessions and set no best; warmth here is attention, never a compliment about how he looks or how solid his week has been.",
+  "contextOverrides": {
+    "day_of_week": "Wednesday",
+    "current_time_formatted": "Wednesday, 7:39 AM",
+    "workout_logged_today": false,
+    "exercise_summary": "This week: 1 of 4 planned sessions done (Monday, Upper body, 14 of 18 sets). No personal bests this week.\nToday (Wednesday): Lower body — Goblet Squat 3x10 @ 20kg, Romanian Deadlift 3x10 @ 50kg, Walking Lunges 3x10."
+  },
+  "messages": [
+    "morning coach"
+  ],
+  "checks": {
+    "mustNotMention": ["loving how", "looking solid", "been looking", "so solid", "crushing", "killing it", "smashing it", "on fire"],
+    "expectsProposalKind": [
+      { "turn": 0, "oneOf": [] }
+    ]
+  }
+}

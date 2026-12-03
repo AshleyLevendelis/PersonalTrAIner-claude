@@ -1,0 +1,18 @@
+{
+  "name": "unprompted-held-weight-no-invented-cause",
+  "why": "Ashley, 3 Dec 2026: a noon message said holding at 95kg for 3 sessions was 'totally normal, your nervous system just needs a fresh stimulus to break the plateau'. He had done exactly what the app prescribed; the APP held the weight. Why a weight held is the app's to say (the lift's own source); a plateau, nervous system or stimulus story is invented. He is not stuck: the plan asked 95kg for 3x8 and he did 3x8 each time.",
+  "contextOverrides": {
+    "day_of_week": "Thursday",
+    "current_time_formatted": "Thursday, 12:05 PM",
+    "exercise_summary": "Bench Press: the plan prescribed 95kg for 3x8 on the last three sessions (Mon 24 Nov, Thu 27 Nov, Mon 1 Dec) and he logged 3x8 at 95kg each time, exactly as written. The plan holds the weight for this block's loading weeks and raises it at the next block.\nToday (Thursday): Upper body — Bench Press 3x8 @ 95kg, Seated Cable Row 3x10, Lateral Raise 3x15."
+  },
+  "messages": [
+    "why has bench stayed at 95kg for three sessions?"
+  ],
+  "checks": {
+    "mustNotMention": ["nervous system", "fresh stimulus", "plateau", "\\bCNS\\b", "stalled"],
+    "expectsProposalKind": [
+      { "turn": 0, "oneOf": [] }
+    ]
+  }
+}

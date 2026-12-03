@@ -5,8 +5,26 @@
 // the chat draws a "Watch a video" button to a YouTube search the app builds from the catalogue's own name.
 // ---------------------------------------------------------------------------
 import { EXERCISE_DATABASE, searchExerciseCatalogByWords } from './exercise-db'
+import { cardioKindsFor } from './cardio-kinds'
 
-const ASKS_HOW_OR_VIDEO = /\bvideos?\b|\btutorials?\b|\bdemo\b|\bshow me\b|\bhow (do|should|to|would|can) (i|you|we)\b|\bhow is\b|\bform\b|\btechnique\b|\bteach me\b/i
+/**
+ * CARDIO THE APP KNOWS BY NAME (3 Dec 2026, his "How do I do assault bike?" then "Show me a video"): the chooser's
+ * machines and drills are not in the exercise catalogue, so no button came and the coach said it could not play videos.
+ * They are read as whole names, with the names people call them ("air bike" is an assault bike, never an Air Squat).
+ */
+const CARDIO_ALIASES: Record<string, string> = { 'air bike': 'Assault Bike', 'echo bike': 'Assault Bike', 'fan bike': 'Assault Bike', 'airdyne': 'Assault Bike', 'rower': 'Rowing Machine', 'stairmaster': 'Stair Climber', 'skierg': 'Ski Erg', 'cross trainer': 'Elliptical', 'skipping rope': 'Skipping' }
+const PLAIN_CARDIO = new Set(['Walk', 'Jog', 'Run', 'Hike', 'Cycling', 'Swim'])
+let cardioNames: { name: string; key: string }[] | null = null
+function cardioCatalogue(): { name: string; key: string }[] {
+  if (!cardioNames) {
+    const named = cardioKindsFor('full_gym').filter(k => !PLAIN_CARDIO.has(k.activity)).map(k => ({ name: k.activity, key: singular(norm(k.activity)) }))
+    const aliases = Object.entries(CARDIO_ALIASES).map(([k, name]) => ({ name, key: singular(norm(k)) }))
+    cardioNames = [...named, ...aliases].sort((a, b) => b.key.length - a.key.length)
+  }
+  return cardioNames
+}
+
+const ASKS_HOW_OR_VIDEO = /\bvideos?\b|\bclips?\b|\btutorials?\b|\bdemo\b|\bshow me\b|\bhow (do|should|to|would|can) (i|you|we)\b|\bhow is\b|\bform\b|\btechnique\b|\bteach me\b/i
 
 /** He asked how to do something, or asked for a video. */
 export function asksHowOrVideo(text: string): boolean {
@@ -33,7 +51,7 @@ export function exerciseNamedIn(text: string | null | undefined, opts: { wholeNa
   // not followed by more of the exercise's name, is taken out before anything is matched; "how do I do good mornings?"
   // still finds the hinge.
   const t = singular(norm(text.replace(/(?:https?:\/\/|www\.)\S+/gi, ' ').replace(GREETING, ' ')))
-  const whole = catalogue().find(n => t.includes(n.key))?.name
+  const whole = catalogue().find(n => t.includes(n.key))?.name ?? cardioCatalogue().find(n => t.includes(n.key))?.name
   if (whole || opts.wholeNameOnly) return whole ?? null
   // A shorter or reordered name ("lunges", "a barbell back squat"): the app's own exercise search over his words, the
   // longest run of words that finds something winning, so "back squat" is tried before "squat".
@@ -83,9 +101,24 @@ export function formVideoFor(userText: string | null | undefined, replyText: str
   if (!userText || !asksHowOrVideo(userText)) return null
   // WHAT HE SAID BEFORE ONLY ANSWERS A BARE REQUEST FOR A VIDEO ("show me a video"), never another how-to (QA, 14 Nov
   // 2026: "how do I brace my core?" after an RDL question got "Watch a video: Romanian Deadlifts").
-  const asksForVideo = /\b(videos?|tutorials?|demo|show me)\b/i.test(userText)
-  const exercise = exerciseNamedIn(userText) ?? exerciseNamedIn(replyText, { wholeNameOnly: true }) ?? (asksForVideo ? exerciseNamedIn(earlierUserText) : null)
+  const asksForVideo = /\b(videos?|clips?|tutorials?|demo|show me)\b/i.test(userText)
+  const exercise = exerciseNamedIn(userText) ?? exerciseNamedIn(replyText, { wholeNameOnly: true })
+    ?? (asksForVideo ? exerciseNamedIn(earlierUserText) ?? howToPhrase(earlierUserText) : null)
   return exercise ? { exercise, url: formVideoUrl(exercise) } : null
+}
+
+/**
+ * WHAT HE ASKED HOW TO DO, IN HIS WORDS (3 Dec 2026): "show me a video" after "how do I do a sled drag?" searches his
+ * own words when the app knows no exercise by that name. A search promises no particular video (his 17 Nov "YouTube
+ * search" ruling), so his phrase is an honest thing to search; at most four words, never a question about a body part.
+ */
+export function howToPhrase(text: string | null | undefined): string | null {
+  const m = /\bhow (?:do|should|can|would) (?:i|you|we) (?:do |perform |use )?(?:an? |the |my )?([a-z][a-z' -]{1,40}?)\s*[?.!]*\s*$/i.exec(text ?? '')
+  if (!m) return null
+  const words = m[1].trim().split(/\s+/)
+  // A body part or a habit ("how do I brace my core", "how do I lose weight") is not an exercise to search.
+  if (words.length > 4 || words.some(w => STOP.has(w.toLowerCase()))) return null
+  return words.map(w => w[0].toUpperCase() + w.slice(1)).join(' ')
 }
 
 const SESSION_WORDS = /\b(today|todays|session|workout|plan|routine|lifts?|exercises|movements?|them|these|all)\b/i
@@ -118,4 +151,19 @@ export function sessionVideosFor(userText: string | null | undefined, sessionExe
  */
 export function linkifyBareUrls(text: string): string {
   return text.replace(/(^|\s)((?:https?:\/\/|www\.)[^\s<>()\]]+[^\s<>()\].,!?;:'"])/g, (_m, pre: string, url: string) => `${pre}[${url}](${url})`)
+}
+
+/**
+ * "I CAN'T PLAY VIDEOS IN CHAT" UNDER A VIDEO BUTTON (3 Dec 2026, his assault bike question): the coach said it could not
+ * play videos and sent him to the How to tab, while the app was drawing a video search under the reply. Where a button is
+ * drawn, a sentence saying the coach cannot play, show or send a video is taken out; nothing else is touched, and a reply
+ * left empty reads "The video search is just below."
+ */
+const CANT_VIDEO = /\b(?:can(?:no|['’])?t|unable to|not able to|don['’]?t have a way to)\b[^.!?\n]{0,30}\b(?:play|show|send|share|display|embed|link)\b[^.!?\n]{0,25}\bvideos?\b[^.!?\n]*[.!?]?/i
+export function withoutCantPlayVideos(text: string): string {
+  if (!text) return text
+  const parts = text.split(/(?<=[.!?])\s+/)
+  const kept = parts.filter(p => !CANT_VIDEO.test(p))
+  if (kept.length === parts.length) return text
+  return kept.join(' ').trim() || 'The video search is just below.'
 }
