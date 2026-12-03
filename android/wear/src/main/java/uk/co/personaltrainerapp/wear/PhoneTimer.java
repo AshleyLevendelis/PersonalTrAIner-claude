@@ -263,6 +263,24 @@ final class PhoneTimer {
     /** Locked against a stray touch while it runs (W-B): the controls show only after "Hold to unlock". */
     static boolean locked(State s, View v) { return s.running && !"done".equals(v.phase); }
 
+    /*
+     * BUTTON AND BEZEL (W-C 2): with the screen locked, a hardware button pauses or resumes the timer on screen and a
+     * turn of the bezel takes a lap on a running lap timer, so nothing needs a touch mid-set. Each is the same command
+     * the on-screen control sends, aimed at this timer.
+     */
+
+    /** What a hardware button does on the timer: "pause" while it runs, "resume" while paused, nothing once done. */
+    static String buttonCommand(State s, View v) {
+        if (!live(s) || "done".equals(v.phase)) return null;
+        return s.running ? "pause" : "resume";
+    }
+
+    /** What a turn of the bezel does: a lap on a running lap timer, nothing else. */
+    static String bezelCommand(State s, View v) { return live(s) && s.running && "lap".equals(s.kind) ? "lap" : null; }
+
+    /** A bezel turn sends many steps: one lap per this long at most, ms. */
+    static final long BEZEL_LAP_GAP_MS = 1_000;
+
     /** How long the controls stay unlocked after a hold, ms. */
     static final long UNLOCK_MS = 5_000;
 

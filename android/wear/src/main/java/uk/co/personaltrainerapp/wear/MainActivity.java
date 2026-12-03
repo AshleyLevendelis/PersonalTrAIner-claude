@@ -734,9 +734,35 @@ public class MainActivity extends ComponentActivity {
             if (screen == Screen.CARDIO_START) { switchCardio(dir); content.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); return true; }
             if (screen == Screen.HOME) { if (dir > 0) showCardioStart(); return true; }
             if ((screen == Screen.LIST || screen == Screen.TIMERS) && scroll != null) { scroll.smoothScrollBy(0, dir * u(90)); return true; }
+            if (screen == Screen.TIMER) { timerHardware(false); return true; }
             return true;
         }
         return super.dispatchGenericMotionEvent(ev);
+    }
+
+    /** A hardware button on a watch that has one free for apps (not the Galaxy Watch's Home or Back keys). */
+    @Override
+    public boolean onKeyDown(int keyCode, android.view.KeyEvent event) {
+        boolean stem = keyCode == android.view.KeyEvent.KEYCODE_STEM_1 || keyCode == android.view.KeyEvent.KEYCODE_STEM_2 || keyCode == android.view.KeyEvent.KEYCODE_STEM_3;
+        if (stem && screen == Screen.TIMER && event.getRepeatCount() == 0) { timerHardware(true); return true; }
+        return super.onKeyDown(keyCode, event);
+    }
+
+    private long lastBezelLap;
+
+    /** The button pauses or resumes, the bezel takes a lap (W-C 2): the on-screen controls' own commands, aimed at this timer. */
+    private void timerHardware(boolean button) {
+        PhoneTimer.State t = TodayStore.readTimer(this);
+        PhoneTimer.View v = PhoneTimer.at(t, System.currentTimeMillis());
+        String cmd = button ? PhoneTimer.buttonCommand(t, v) : PhoneTimer.bezelCommand(t, v);
+        if (cmd == null) return;
+        if (!button) {
+            long now = SystemClock.elapsedRealtime();
+            if (now - lastBezelLap < PhoneTimer.BEZEL_LAP_GAP_MS) return;
+            lastBezelLap = now;
+        }
+        content.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
+        sendTimer(cmd, null, null, 0, PhoneTimer.target(t));
     }
 
     // ---------------------------------------------------------------- LIST: any order, move on, Undo, end

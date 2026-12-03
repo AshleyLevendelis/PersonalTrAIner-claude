@@ -943,6 +943,13 @@ async function main() {
         /boolean locked = PhoneTimer\.locked\(t, v\) && SystemClock\.elapsedRealtime\(\) > unlockedUntil;\s*timerControls\.setVisibility\(locked \? View\.GONE : View\.VISIBLE\);\s*timerUnlock\.setVisibility\(locked \? View\.VISIBLE : View\.GONE\);/.test(m2)
         && /timerUnlock\.setOnLongClickListener\(v -> \{ unlockedUntil = SystemClock\.elapsedRealtime\(\) \+ PhoneTimer\.UNLOCK_MS;/.test(m2) && /if \("Log session"\.equals\(c\)\) toast\("Finish logging it on your phone"\);/.test(m2))
     }
+    {
+      const m3 = strip(read(`${W}MainActivity.java`))
+      check('W-C 2: on the timer screen the bezel and a free hardware button send the on-screen controls\' own command, aimed at this timer, a lap at most once a second; the Galaxy\'s Back key stays Back',
+        /if \(screen == Screen\.TIMER\) \{ timerHardware\(false\); return true; \}/.test(m3) && /if \(stem && screen == Screen\.TIMER && event\.getRepeatCount\(\) == 0\) \{ timerHardware\(true\); return true; \}/.test(m3)
+        && /String cmd = button \? PhoneTimer\.buttonCommand\(t, v\) : PhoneTimer\.bezelCommand\(t, v\);/.test(m3) && /if \(now - lastBezelLap < PhoneTimer\.BEZEL_LAP_GAP_MS\) return;/.test(m3)
+        && /sendTimer\(cmd, null, null, 0, PhoneTimer\.target\(t\)\);/.test(m3) && !/KEYCODE_BACK/.test(m3.slice(m3.indexOf('public boolean onKeyDown'), m3.indexOf('private long lastBezelLap'))))
+    }
     check('W-C 1: the planned intervals and the phone\'s timer buzz from ONE set of patterns (IntervalFlow.pattern), none written out on their own',
       /long\[\] pattern = IntervalFlow\.pattern\(b\.kind\);/.test(strip(read(`${W}MainActivity.java`))) && /long\[\] pattern = IntervalFlow\.pattern\(b\.kind\);/.test(strip(read(`${W}WorkoutService.java`)))
       && !/new long\[\] \{ 0, 600 \}/.test(strip(read(`${W}MainActivity.java`)) + strip(read(`${W}WorkoutService.java`))))

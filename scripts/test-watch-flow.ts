@@ -432,6 +432,7 @@ public final class FlowCheck {
             out("pt.controls", String.join(",", PhoneTimer.controls(pr, PhoneTimer.at(pr, T + 12_000))) + "|" + String.join(",", PhoneTimer.controls(paused, PhoneTimer.at(paused, T)))
                 + "|" + String.join(",", PhoneTimer.controls(fin, PhoneTimer.at(fin, T))) + "|" + String.join(",", PhoneTimer.controls(lpRun, PhoneTimer.at(lpRun, T + 5_000)))
                 + "|" + PhoneTimer.commandOf("Resume") + "," + PhoneTimer.minutesLabel(5));
+            PhoneTimer.State lpRun0 = pt("lap", true, T, 0, 0, 0, 0, 0, 0, false);
             // W-B, THE FULL-COLOUR ROUND TIMER: over the time, beside it, what's next, locked while running.
             StringBuilder wb = new StringBuilder();
             long[] at = { T + 5_000, T + 12_000, T + 33_000, T + 10_000 + 7 * 30_000 + 1_000 };
@@ -445,6 +446,9 @@ public final class FlowCheck {
             PhoneTimer.State car = pt("round", true, T, 0, 5, 20, 10, 0, 3, false);
             wb.append('#').append(PhoneTimer.headline(car, PhoneTimer.at(car, T + 1_000)));
             out("pt.wb", wb.toString());
+            // W-C 2: the button pauses or resumes, the bezel laps a running lap timer; neither does anything on a finished one.
+            out("pt.hw", PhoneTimer.buttonCommand(pr, PhoneTimer.at(pr, T + 12_000)) + "," + PhoneTimer.buttonCommand(paused, PhoneTimer.at(paused, T)) + "," + PhoneTimer.buttonCommand(fin, PhoneTimer.at(fin, T))
+                + "," + PhoneTimer.bezelCommand(lpRun0, PhoneTimer.at(lpRun0, T + 5_000)) + "," + PhoneTimer.bezelCommand(pr, PhoneTimer.at(pr, T + 12_000)) + "," + PhoneTimer.bezelCommand(lp, PhoneTimer.at(lp, T)));
             StringBuilder pbz = new StringBuilder();
             for (IntervalFlow.Buzz bb : PhoneTimer.buzzes(pt("round", true, T, 0, 3, 20, 10, 10, 0, false))) pbz.append(bb.atMs / 1000).append(bb.kind.charAt(0)).append(' ');
             out("pt.buzz", pbz.toString().trim());
@@ -702,6 +706,8 @@ check('W-B: ROUND n OF 8 over the time, the phase word beside it, one line on wh
   is('pt.wb', 'ROUND 1 OF 8/READY/Round 1 starts when this hits zero/true#ROUND 1 OF 8/WORK/10s rest next/true#ROUND 1 OF 8/REST/Round 2 starts when this hits zero/true#ROUND 8 OF 8/WORK/Last round/true#ALL 8 ROUNDS/DONE/Log it on your phone, or reset/false#Paused/false#MINUTE 2 OF 10/Minute 3 starts when this hits zero#log#ROUND 4 OF 8'), got['pt.wb'])
 check('the buzzes: 3-2-1 and work as the get-ready ends, then the planned flow\'s own (rest, 3-2-1 before work after a 10 s rest, the end)',
   is('pt.buzz', '7c 8c 9c 10w 20t 30r 37c 38c 39c 40w 50t 60r 67c 68c 69c 70w 80t 90e'), got['pt.buzz'])
+check('W-C 2: the button pauses a running timer and resumes a paused one, nothing on a finished one; the bezel takes a lap only on a RUNNING lap timer',
+  is('pt.hw', 'pause,resume,null,lap,null,null'), got['pt.hw'])
 check('W-C 1: a round starting or ending is a long triple (the session\'s end the longest), ten seconds left a sharp double, the 3-2-1 one short tick',
   is('pt.patterns', 'work=3x400 rest=3x400 ten=2x60 count=1x60 end=3x600'), got['pt.patterns'])
 check('...with no get-ready nothing before round 1, and no 3-2-1 after a rest under 10 s', is('pt.buzzNoLead', '20t 30r 35w 55t 65e'), got['pt.buzzNoLead'])
