@@ -2,10 +2,10 @@
   "case": "warm-then-thanks",
   "why": "Ashley, 6 Nov 2026: the advice turn carries a short why tied to today's session ('A why on every answer'); the sign-off turn is warm and short, with no question tacked on ('Warm coach', and her 24 Sep 'a question only when the answer matters').",
   "checks": {},
-  "fingerprint": "f7f6aa44233b2441",
+  "fingerprint": "15c0d6bb8854c946",
   "caseStamp": "699798124d33e1c4",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-30T05:35:04.428Z",
+  "ranAt": "2026-12-03T21:30:54.273Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -58,8 +58,8 @@
   "turns": [
     {
       "user": "what should I eat about an hour before the gym today?",
-      "reply": "Grab a banana with a spoonful of Greek yoghurt. The quick carbs top up your glycogen so you have fuel for your squats and lunges today, without sitting heavy in your stomach. \n\n\nI've got other options if you need them.",
-      "raw": "Grab a banana with a spoonful of Greek yoghurt. The quick carbs top up your glycogen so you have fuel for your squats and lunges today, without sitting heavy in your stomach. \n\n[BREAK]\nI've got other options if you need them.\n\n[QUICK_REPLIES: \"Got it\" | \"What about a shake?\" | \"Show meal options\"]",
+      "reply": "Grab a banana with a small slice of toast. You want fast-acting carbs to top up your energy tanks for those squats without sitting heavy on your stomach—you can switch it for yoghurt and berries another time.\n\nAre you planning to train this morning or head out later today?",
+      "raw": "Grab a banana with a small slice of toast. You want fast-acting carbs to top up your energy tanks for those squats without sitting heavy on your stomach—you can switch it for yoghurt and berries another time.\n[BREAK]\nAre you planning to train this morning or head out later today?\n[QUICK_REPLIES: \"Training this morning\" | \"Training later today\"]",
       "error": null,
       "action": null,
       "proposal": null,
@@ -68,8 +68,8 @@
     },
     {
       "user": "perfect, thank you",
-      "reply": "Any time! Have a great leg session today, and let me know how those squats feel once you're done 💪",
-      "raw": "Any time! Have a great leg session today, and let me know how those squats feel once you're done 💪",
+      "reply": "Any time! Go get those squats done 💪\n\nTell me how the first set moves once you're in there, and we'll see where to take the load.",
+      "raw": "Any time! Go get those squats done 💪\n\nTell me how the first set moves once you're in there, and we'll see where to take the load.",
       "error": null,
       "action": null,
       "proposal": null,

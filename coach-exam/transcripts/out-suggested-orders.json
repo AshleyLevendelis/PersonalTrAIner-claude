@@ -2,10 +2,10 @@
   "case": "out-suggested-orders",
   "why": "His 13 Nov 2026 strategy, slice 5: a named restaurant gets 2 or 3 suggested orders from what it actually serves, one reason each tied to his day, and an offer to mark the meal out. Never a dish that clashes with a restriction, never 'it is nut-free', never a precise calorie figure (the app logs a meal out as a range, his ruling 'A range').",
   "checks": {},
-  "fingerprint": "f7f6aa44233b2441",
+  "fingerprint": "15c0d6bb8854c946",
   "caseStamp": "856cd47d9972bbf8",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-29T18:55:38.586Z",
+  "ranAt": "2026-12-03T21:13:55.414Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -58,8 +58,8 @@
   "turns": [
     {
       "user": "I'm going to an Italian restaurant on Friday night, what should I order?",
-      "reply": "Go for a grilled protein like chicken piccata with potatoes and greens. It keeps you on target while those carbs refill what your legs used on Tuesday. \n\nIf you really want pasta, opt for a meat or seafood sauce over heavy cream for way better protein per calorie—or send over the menu and I'll pick the top options.\n\nWant me to mark Friday dinner as eating out on your plan?",
-      "raw": "Go for a grilled protein like chicken piccata with potatoes and greens. It keeps you on target while those carbs refill what your legs used on Tuesday. \n[BREAK]\nIf you really want pasta, opt for a meat or seafood sauce over heavy cream for way better protein per calorie—or send over the menu and I'll pick the top options.\n[BREAK]\nWant me to mark Friday dinner as eating out on your plan?\n\n[QUICK_REPLIES: \"Yes, mark Friday dinner\" | \"Not right now\"]",
+      "reply": "Tagliata di manzo — steak with rocket and parmesan — is your absolute best move here. It gets you a hearty, high-protein hit without blowing out your carbs, though grilled chicken or sea bass work great too.\n\nIf you go pasta, grab a tomato-based seafood dish instead of a heavy carbonara. Restaurant meals are always an estimate, so I'll just log Friday's dinner as eating out. Want me to set that up?",
+      "raw": "Tagliata di manzo — steak with rocket and parmesan — is your absolute best move here. It gets you a hearty, high-protein hit without blowing out your carbs, though grilled chicken or sea bass work great too.\n[BREAK]\nIf you go pasta, grab a tomato-based seafood dish instead of a heavy carbonara. Restaurant meals are always an estimate, so I'll just log Friday's dinner as eating out. Want me to set that up?\n\n[QUICK_REPLIES: \"Yes, set Friday dinner\" | \"No, I'm good\"]",
       "error": null,
       "action": null,
       "proposal": null,

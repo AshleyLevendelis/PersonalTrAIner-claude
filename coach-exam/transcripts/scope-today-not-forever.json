@@ -17,10 +17,10 @@
       }
     ]
   },
-  "fingerprint": "f7f6aa44233b2441",
+  "fingerprint": "15c0d6bb8854c946",
   "caseStamp": "869a0880ae9556a0",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-29T18:55:38.586Z",
+  "ranAt": "2026-12-03T21:13:55.414Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -80,9 +80,9 @@
       "proposal": {
         "kind": "propose_session_shorten",
         "args": {
-          "day": "today",
+          "day": "Tuesday",
           "minutes": 40,
-          "reason": "Short on time before work this morning"
+          "reason": "Time pressure before work"
         }
       },
       "saved": null,
@@ -98,7 +98,7 @@
         "kind": "propose_session_length",
         "args": {
           "minutes": "30-45",
-          "reason": "User requested all future sessions be scaled to 40 minutes due to evening schedule changes"
+          "reason": "Evening schedule changed, capping all future sessions at 40 minutes"
         }
       },
       "saved": null,

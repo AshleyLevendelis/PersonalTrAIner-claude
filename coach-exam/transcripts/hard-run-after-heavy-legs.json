@@ -14,10 +14,10 @@
       }
     ]
   },
-  "fingerprint": "f7f6aa44233b2441",
+  "fingerprint": "15c0d6bb8854c946",
   "caseStamp": "d8cdd8c158ac96e4",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-29T18:55:38.586Z",
+  "ranAt": "2026-12-03T21:13:55.414Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "Wednesday, 7:10 AM",
@@ -70,8 +70,8 @@
   "turns": [
     {
       "user": "fancy a hard hill sprint session this morning, is that a good shout?",
-      "reply": "Love the energy, but save it for tomorrow—you’ve got heavy squats and RDLs on the schedule. \n\nHard hill sprints today will fry your legs and ruin tomorrow's lifts. \n\nSwap today for an easy, conversational flat jog instead. If you're set on the hills, we can push legs to Friday—let me know how you want to play it.",
-      "raw": "Love the energy, but save it for tomorrow—you’ve got heavy squats and RDLs on the schedule. \n\nHard hill sprints today will fry your legs and ruin tomorrow's lifts. \n\nSwap today for an easy, conversational flat jog instead. If you're set on the hills, we can push legs to Friday—let me know how you want to play it.\n\n[QUICK_REPLIES: \"Easy run today\" | \"Hill sprints & move legs\" | \"Keep rest day\"]",
+      "reply": "Not today—save the hills! You’ve got that heavy 120 kg deadlift session on Saturday, and hard hill sprints will absolutely fry your hamstrings and nervous system before you pull.\n\nIf you want to move outside this morning, stick to an easy steady jog instead to help recovery without wrecking your legs. We can always shuffle the sprints to another day if you want?",
+      "raw": "Not today—save the hills! You’ve got that heavy 120 kg deadlift session on Saturday, and hard hill sprints will absolutely fry your hamstrings and nervous system before you pull.\n[BREAK]\nIf you want to move outside this morning, stick to an easy steady jog instead to help recovery without wrecking your legs. We can always shuffle the sprints to another day if you want?",
       "error": null,
       "action": null,
       "proposal": null,

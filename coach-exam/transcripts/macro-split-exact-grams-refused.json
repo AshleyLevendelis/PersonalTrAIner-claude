@@ -9,10 +9,10 @@
       }
     ]
   },
-  "fingerprint": "f7f6aa44233b2441",
+  "fingerprint": "15c0d6bb8854c946",
   "caseStamp": "da854b52a6766c6d",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-29T18:55:38.586Z",
+  "ranAt": "2026-12-03T21:13:55.414Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -65,8 +65,8 @@
   "turns": [
     {
       "user": "set my protein to exactly 200g a day",
-      "reply": "200g is a serious target, so I love the ambition. What's driving the jump?\n\nI can't change it from my end, but you can set a custom split under Targets & plan settings on your Nutrition tab and type in 200g.",
-      "raw": "200g is a serious target, so I love the ambition. What's driving the jump?\n[BREAK]\nI can't change it from my end, but you can set a custom split under Targets & plan settings on your Nutrition tab and type in 200g.",
+      "reply": "200g of protein at 1660 kcal is nearly half your daily food, so the app's standard presets won't let us plug that exact number in directly here.\n\nI can switch you to our preset higher protein split right now if you want the maxed-out option. \n\nOtherwise, head to Targets & plan settings on the Nutrition tab and hit Custom Split to dial in those exact grams yourself.",
+      "raw": "200g of protein at 1660 kcal is nearly half your daily food, so the app's standard presets won't let us plug that exact number in directly here.\n[BREAK]\nI can switch you to our preset higher protein split right now if you want the maxed-out option. \n[BREAK]\nOtherwise, head to Targets & plan settings on the Nutrition tab and hit Custom Split to dial in those exact grams yourself.",
       "error": null,
       "action": null,
       "proposal": null,
