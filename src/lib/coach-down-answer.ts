@@ -8,13 +8,14 @@
 // No advice: nothing here is the coach's to say. Every other failure gets the plainer error wording below.
 // ---------------------------------------------------------------------------
 import { isMovementPrepRow } from './session-duration'
+import { mentionsSymptom } from './red-flag'
 
 /** True for "what should I do today?" and close variants: what is today's session, workout or plan. */
 export function asksWhatToday(text: string): boolean {
   const t = text.toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, ' ').trim()
   // NEVER FROM THE PLAN WHEN HE MENTIONS PAIN OR A SYMPTOM (the lead's review of b1575ff, MUST 6): that message keeps its
   // retry so it reaches the coach and its triage. And a question about food gets no training answer.
-  if (MENTIONS_BODY.test(t) || MENTIONS_FOOD.test(t)) return false
+  if (MENTIONS_BODY.test(t) || mentionsSymptom(t) || MENTIONS_FOOD.test(t)) return false
   if (!/\btoday\b|\btonight\b/.test(t)) return /^what'?s (my |the )?(workout|session|plan)\??$/.test(t)
   return /\bwhat (should|do|shall|can|am) i\b.*\b(do|doing|train|training)\b/.test(t)
     || /\bwhat'?s? (is )?(on|my|the)\b.*\b(workout|session|training|plan|on)\b/.test(t)
@@ -23,7 +24,10 @@ export function asksWhatToday(text: string): boolean {
     || /\bwhat'?s on (for )?(today|tonight)\b/.test(t)
 }
 
-const MENTIONS_BODY = /\b(pain|painful|hurt|hurts|hurting|sore|injur\w*|ache|aches|aching|tweak\w*|pulled|strain\w*|sprain\w*|swollen|swelling|dizzy|faint\w*|chest|breath\w*|bleed\w*|sick|nause\w*|ill|unwell|fever|pregnan\w*|contraction\w*|numb\w*|tingl\w*|headache|migraine)\b/
+// FAIL SAFE (the lead's re-review, 3 Dec 2026): "my back is killing me" and "my shoulder's playing up" were answered from
+// the plan. ANY body part or discomfort word keeps the message for the coach, with the red-flag reader's own symptom list
+// on top (red-flag.ts mentionsSymptom). Plain "what should I do today?" names neither.
+const MENTIONS_BODY = /\b(pain\w*|hurt\w*|sore\w*|ache\w*|aching|achy|injur\w*|tweak\w*|pulled|strain\w*|sprain\w*|twinge\w*|niggl\w*|swollen|swelling|stiff\w*|tight\w*|killing me|playing up|acting up|not right|feels? (?:off|weird|wrong)|flar\w*|cramp\w*|spasm\w*|bruis\w*|click\w*|popp\w*|dizzy|faint\w*|breath\w*|bleed\w*|sick|nause\w*|ill|unwell|fever|pregnan\w*|contraction\w*|numb\w*|tingl\w*|headache|migraine|back|lower back|neck|shoulders?|elbows?|wrists?|hands?|fingers?|thumbs?|hips?|groin|knees?|ankles?|feet|foot|heels?|toes?|achilles|shins?|calf|calves|hamstrings?|quads?|glutes?|chest|ribs?|abs|stomach|spine|joints?|tendons?|muscles?|arms?|legs?|head)\b/
 const MENTIONS_FOOD = /\b(eat|eating|ate|meal|meals|food|breakfast|lunch|dinner|snack\w*|calorie\w*|protein|carbs?|macros?|diet|recipe\w*|shopping|grocer\w*)\b/
 
 /** The one line beside the app's answer. */

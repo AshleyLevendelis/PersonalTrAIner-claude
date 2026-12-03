@@ -26,6 +26,10 @@ check('the line says the coach is briefly unavailable and the plan still works',
 // for the coach's triage); food questions get no training answer; Home's today decides a paused, rested or swapped day.
 check('"my knee hurts, what should I do today?" is not answered from the plan', !asksWhatToday('my knee hurts, what should I do today?') && !asksWhatToday('I feel dizzy, what should I train today?'))
 check('"what should I eat today?" / "what\'s my meal plan today?" get no training answer', !asksWhatToday('what should I eat today?') && !asksWhatToday("what's my meal plan today?"))
+// FAIL SAFE (the lead's re-review): everyday pain wording, any body part or discomfort, keeps the message for the coach.
+for (const said of ["my back is killing me, what should I do today?", "my shoulder's playing up, what should I train today?", 'knee feels a bit off, what should I do today?', 'tight hamstrings, what should I do today?', 'what should I do today, got a twinge in my calf']) {
+  check(`not answered from the plan: "${said}"`, !asksWhatToday(said))
+}
 check('...while the plain question still is', asksWhatToday('What should I do today?'))
 check('a paused plan says so (from her due date: the postnatal check)', /paused/.test(todayAnswer(day, null, { state: 'paused' })) && /postnatal check/.test(todayAnswer(day, null, { state: 'paused', pausedForDueDate: true })))
 check('a rest day he chose says so, not the plan\'s session', todayAnswer(day, null, { state: 'rest_chosen' }) === 'You made today a rest day.')
@@ -33,7 +37,8 @@ check('a session swapped for an activity names it', /swapped for Swimming/.test(
 {
   const { readFileSync } = await import('fs')
   const chat = readFileSync('src/components/ChatAssistant.tsx', 'utf8')
-  check('the chat answers from Home\'s own today cell (trainingWeek)', /const homeToday = trainingWeek\.days\.find\(d => d\.date === activeSession\.date\)/.test(chat) && /state: homeToday\.state/.test(chat))
+  check('...and gives no plan answer while Home\'s today has not loaded (no raw plan fallback)', /asksWhatToday\(userText\) && !trainingWeek\.loading && trainingWeek\.days\.some\(d => d\.date === activeSession\.date\)/.test(chat) && !/homeToday \? \(homeToday\.session \?\? null\) : \(todayPlan/.test(chat))
+  check('the chat answers from Home\'s own today cell (trainingWeek)', /const homeToday = trainingWeek\.days\.find\(d => d\.date === activeSession\.date\)/.test(chat) && /state: homeToday!\.state/.test(chat))
 }
 
 console.log(`\n${ran} checks ran`)
