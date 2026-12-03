@@ -73,7 +73,7 @@ abstract class PtTile extends TileService {
                 .setMaxLines(2)
                 .setFontStyle(new LayoutElementBuilders.FontStyle.Builder()
                         .setSize(DimensionBuilders.sp(sp))
-                        .setBold(bold)
+                        .setWeight(bold ? LayoutElementBuilders.FONT_WEIGHT_BOLD : LayoutElementBuilders.FONT_WEIGHT_NORMAL)
                         .setColor(ColorBuilders.argb(color))
                         .build())
                 .build();
