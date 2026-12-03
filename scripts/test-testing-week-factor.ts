@@ -61,6 +61,16 @@ for (const exp of ['intermediate', 'advanced']) {
     !!w[0].isCalibrationWeek && (row?.suggested_load_kg ?? 0) >= 22, { cal: w[0].isCalibrationWeek, kg: row?.suggested_load_kg })
 }
 
+{
+  // FROM 60, AT MOST 0.70 (MUST 4): an intermediate or advanced lifter of 62 tests at the novice's margin; a beginner
+  // keeps 0.55; a 59-year-old keeps 0.85.
+  const at = (age: number, exp: string) => { const p = person('male', 85, exp, { age }); return { t: price('Deadlifts', p, '11-13', true), full: price('Deadlifts', p, '11-13', false) } }
+  const old = at(62, 'advanced'), young = at(59, 'advanced'), oldBeg = at(62, 'beginner')
+  check(`62, advanced: testing deadlift about 0.70 of the estimate (${old.t} of ${old.full})`, old.t <= old.full * 0.70 + 2.5 && old.t >= old.full * 0.70 - 2.5, old)
+  check(`59, advanced: still about 0.85 (${young.t} of ${young.full})`, young.t >= young.full * 0.85 - 2.5, young)
+  check(`62, beginner: still 0.55 or the bar (${oldBeg.t} of ${oldBeg.full})`, oldBeg.t <= Math.max(oldBeg.full * 0.55 + 2.5, 20), oldBeg)
+}
+
 console.log('\n2. "Easy" past the range moves the next set by what it showed, up only, at most 20%')
 {
   const row = g('Barbell Rows')

@@ -76,7 +76,7 @@ export const APP_DECISIONS: AppDecision[] = [
 
   // ---- Load ---------------------------------------------------------------------------------------------------------
   { area: 'Load', anchor: { file: 'src/lib/load-prescription.ts', token: 'CALIBRATION_WEEK_CONSERVATISM_BY_EXPERIENCE' }, also: ['first week', 'calibration', 'testing week', 'too light', 'weight'],
-    rule: 'In the testing week, a lift the app has never seen you do starts a little under its estimate: 55% for beginners, 70% for novices, 85% for intermediate and advanced lifters, on every kind of weight.',
+    rule: 'In the testing week, a lift the app has never seen you do starts a little under its estimate: 55% for beginners, 70% for novices, 85% for intermediate and advanced lifters (70% from age 60), on every kind of weight.',
     why: 'A testing set should be one you can clearly do for the reps, so it tells the app something; the warm-up before it and your answer to "How was set 1?" after it catch an estimate that was too high. A beginner keeps the bigger margin, because the guess is least certain and technique comes first.' },
   { area: 'Load', anchor: { file: 'src/lib/load-prescription.ts', token: 'trunkStartKg' }, numbersFrom: [{ file: 'src/lib/load-prescription.ts', token: 'TRUNK_BODYWEIGHT_FRACTION' }], also: ['russian twist', 'woodchop', 'cable crunch', 'ab machine', 'landmine rotation', 'core weight', 'how heavy'],
     rule: 'Loaded trunk work (Russian twists, woodchops, cable crunches, ab and rotary machines, landmine rotations) starts light, from your body weight and experience: a ball or dumbbell at about 5% of body weight for a beginner up to 11% for an advanced lifter (a bit less for women), a cable or machine about three times that.',

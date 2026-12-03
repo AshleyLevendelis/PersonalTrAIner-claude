@@ -1505,6 +1505,8 @@ export function isImprovisedLoadImplement(entry: ExerciseEntry): boolean {
 // factor sits near 1 and keeps only room for the estimate being wrong; the warm-up ramp before the set and the "How was
 // set 1?" answer after it catch an overclaimed level, which halving everybody did not need to. A beginner stays at 0.55
 // (the table's guess is least certain, and technique comes first); a novice sits between.
+/** From 60, the testing week's factor is at most this (MUST 4, 3 Dec 2026). */
+const OLDER_TESTING_WEEK_FACTOR_MAX = 0.70
 const CALIBRATION_WEEK_CONSERVATISM_BY_EXPERIENCE: Record<TrainingExperience, number> = {
   beginner: 0.55,
   novice: 0.70,
@@ -2231,7 +2233,11 @@ export function prescribeLoad(
       // conservative body compounds to absurdity (a 100kg man on 2kg
       // dumbbells) without adding safety.
       const experienceTier = profile.training_experience || 'novice'
-      estimate *= CALIBRATION_WEEK_CONSERVATISM_BY_EXPERIENCE[experienceTier]
+      // FROM 60, AT MOST 0.70 (the lead's review of b1575ff, MUST 4; CSCS, mine): tendon and joint tolerance falls faster
+      // with age than the strength tables do, and an overclaimed level costs more to an older trainee, so an
+      // intermediate or advanced lifter from 60 tests at the novice's margin. A beginner keeps 0.55.
+      const factor = CALIBRATION_WEEK_CONSERVATISM_BY_EXPERIENCE[experienceTier]
+      estimate *= (profile.age ?? 0) >= 60 ? Math.min(factor, OLDER_TESTING_WEEK_FACTOR_MAX) : factor
     }
 
     // A per-side prescription is half the standard's total — two-implement
