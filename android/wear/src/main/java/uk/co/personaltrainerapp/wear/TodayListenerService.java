@@ -44,6 +44,7 @@ public class TodayListenerService extends WearableListenerService {
         }
         // THE PHONE IS IN REACH (it just sent this): whatever waited on the watch goes now, not at the next event.
         PhoneLink.flush(this);
+        PtTile.refresh(this); // the tiles follow a new session or timer (W-C 4)
         MainActivity.refreshIfOpen();
     }
 }

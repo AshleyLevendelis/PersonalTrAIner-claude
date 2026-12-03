@@ -732,7 +732,7 @@ async function main() {
     && /t\.optLong\("startedAt"\) != next\.optLong\("startedAt"\)/.test(link)
     && /t\.put\("id", next\.getString\("id"\)\);/.test(link))
   check('...one send at a time, and whatever arrives as a send finishes goes too', /if \(!SENDING\.compareAndSet\(false, true\)\) return;/.test(link) && /finally \{\s*SENDING\.set\(false\);\s*\}/.test(link) && /if \(sentAll && waiting\(app\) > 0\) flush\(app\);/.test(link))
-  check('...and the phone sending "today" (its app opened) sends whatever waited', /PhoneLink\.flush\(this\);\s*MainActivity\.refreshIfOpen\(\);/.test(strip(read('android/wear/src/main/java/uk/co/personaltrainerapp/wear/TodayListenerService.java'))))
+  check('...and the phone sending "today" (its app opened) sends whatever waited', /PhoneLink\.flush\(this\);[\s\S]{0,80}MainActivity\.refreshIfOpen\(\);/.test(strip(read('android/wear/src/main/java/uk/co/personaltrainerapp/wear/TodayListenerService.java'))))
   // (3) On the watch face while it runs.
   check('a running workout is an ongoing activity: its icon on the watch face, its clock or the rest counting down',
     /new OngoingActivity\.Builder\(this, NOTIFICATION_ID, b\)[\s\S]{0,120}setStaticIcon\(iconFor\(LIVE\.kind, LIVE\.activity\)\)[\s\S]{0,400}\.apply\(this\);[\s\S]{0,200}return b\.build\(\);/.test(svcHr)
@@ -954,6 +954,17 @@ async function main() {
         /if \(screen == Screen\.TIMER\) \{ timerHardware\(false\); return true; \}/.test(m3) && /if \(stem && screen == Screen\.TIMER && event\.getRepeatCount\(\) == 0\) \{ timerHardware\(true\); return true; \}/.test(m3)
         && /String cmd = button \? PhoneTimer\.buttonCommand\(t, v\) : PhoneTimer\.bezelCommand\(t, v\);/.test(m3) && /if \(now - lastBezelLap < PhoneTimer\.BEZEL_LAP_GAP_MS\) return;/.test(m3)
         && /sendTimer\(cmd, null, null, 0, PhoneTimer\.target\(t\)\);/.test(m3) && !/KEYCODE_BACK/.test(m3.slice(m3.indexOf('public boolean onKeyDown'), m3.indexOf('private long lastBezelLap'))))
+    }
+    {
+      const pt = strip(read(`${W}PtTile.java`)), mT = strip(read(`${W}MainActivity.java`)), lsT = strip(read(`${W}TodayListenerService.java`)), manT = read('android/wear/src/main/AndroidManifest.xml')
+      check('W-C 4: two tiles declared as tile providers; each draws TileWords\' kicker, title and line and opens the app at its screen (the timer tile the running timer or the Timers list); both redraw when the phone sends a session or a timer',
+        ['TodayTile', 'TimerTile'].every(n => new RegExp(`android:name="\\.${n}"[\\s\\S]{0,200}BIND_TILE_PROVIDER[\\s\\S]{0,160}androidx\\.wear\\.tiles\\.action\\.BIND_TILE_PROVIDER`).test(manT))
+        && /String\[\] w = words\(this\);/.test(pt) && /addKeyToExtraMapping\("open", new ActionBuilders\.AndroidStringExtra\.Builder\(\)\.setValue\(opens\(\)\)\.build\(\)\)/.test(pt)
+        && /return TileWords\.timer\(TodayStore\.readTimer\(c\), System\.currentTimeMillis\(\)\);/.test(strip(read(`${W}TimerTile.java`))) && /TileWords\.today\(/.test(strip(read(`${W}TodayTile.java`)))
+        && /if \("timers"\.equals\(opened\) && !WorkoutService\.LIVE\.running\) \{\s*if \(PhoneTimer\.live\(TodayStore\.readTimer\(this\)\)\) showTimer\(\); else showTimers\(\);/.test(mT)
+        && /protected void onNewIntent\(Intent intent\) \{\s*super\.onNewIntent\(intent\);\s*setIntent\(intent\);/.test(mT) && /PtTile\.refresh\(this\);/.test(lsT)
+        && /androidx\.wear\.tiles:tiles:/.test(read('android/wear/build.gradle'))
+        && /String opens\(\) \{ return "timers"; \}/.test(strip(read(`${W}TimerTile.java`))) && /String opens\(\) \{ return "home"; \}/.test(strip(read(`${W}TodayTile.java`))))
     }
     check('W-C 1: the planned intervals and the phone\'s timer buzz from ONE set of patterns (IntervalFlow.pattern), none written out on their own',
       /long\[\] pattern = IntervalFlow\.pattern\(b\.kind\);/.test(strip(read(`${W}TimerService.java`))) && /long\[\] pattern = IntervalFlow\.pattern\(b\.kind\);/.test(strip(read(`${W}WorkoutService.java`)))

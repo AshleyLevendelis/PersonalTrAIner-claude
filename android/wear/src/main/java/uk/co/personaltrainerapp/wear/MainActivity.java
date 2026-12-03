@@ -6,6 +6,7 @@ import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
+import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -144,6 +145,20 @@ public class MainActivity extends ComponentActivity {
             showHome();
         }
         onPhoneTimer();
+        // OPENED FROM A TILE (W-C 4): the timer tile opens the running timer, or the Timers list; the today tile Home.
+        String opened = getIntent() == null ? null : getIntent().getStringExtra("open");
+        if (opened != null) {
+            getIntent().removeExtra("open");
+            if ("timers".equals(opened) && !WorkoutService.LIVE.running) {
+                if (PhoneTimer.live(TodayStore.readTimer(this))) showTimer(); else showTimers();
+            }
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
     }
 
     @Override

@@ -31,6 +31,7 @@ copyFileSync(`android/wear/src/main/java/${PKG}/LiftFlow.java`, join(src, 'LiftF
 copyFileSync(`android/wear/src/main/java/${PKG}/IntervalFlow.java`, join(src, 'IntervalFlow.java'))
 copyFileSync(`android/wear/src/main/java/${PKG}/PhoneTimer.java`, join(src, 'PhoneTimer.java'))
 copyFileSync(`android/wear/src/main/java/${PKG}/ZoneClock.java`, join(src, 'ZoneClock.java'))
+copyFileSync(`android/wear/src/main/java/${PKG}/TileWords.java`, join(src, 'TileWords.java'))
 copyFileSync(`android/wear/src/main/java/${PKG}/Protocol.java`, join(src, 'Protocol.java'))
 // The watch's exercise record, fields only (the real TodayStore reads Android's storage, which a JDK does not have).
 writeFileSync(join(src, 'TodayStore.java'), `package uk.co.personaltrainerapp.wear;
@@ -446,6 +447,11 @@ public final class FlowCheck {
             PhoneTimer.State car = pt("round", true, T, 0, 5, 20, 10, 0, 3, false);
             wb.append('#').append(PhoneTimer.headline(car, PhoneTimer.at(car, T + 1_000)));
             out("pt.wb", wb.toString());
+            // W-C 4, THE TILES' WORDS.
+            out("tile.today", String.join("|", TileWords.today("2026-12-03", "2026-12-03", "Push day", 6, null)) + "#" + String.join("|", TileWords.today("2026-12-03", "2026-12-03", "", 0, "Easy jog"))
+                + "#" + String.join("|", TileWords.today("2026-12-03", "2026-12-03", "", 0, null)) + "#" + String.join("|", TileWords.today("2026-12-02", "2026-12-03", "Push day", 6, null))
+                + "#" + String.join("|", TileWords.today("2026-12-03", "2026-12-03", "Pull", 1, null)));
+            out("tile.timer", String.join("|", TileWords.timer(pr, T + 33_000)) + "#" + String.join("|", TileWords.timer(new PhoneTimer.State(), T)));
             // W-C 2: the button pauses or resumes, the bezel laps a running lap timer; neither does anything on a finished one.
             out("pt.hw", PhoneTimer.buttonCommand(pr, PhoneTimer.at(pr, T + 12_000)) + "," + PhoneTimer.buttonCommand(paused, PhoneTimer.at(paused, T)) + "," + PhoneTimer.buttonCommand(fin, PhoneTimer.at(fin, T))
                 + "," + PhoneTimer.bezelCommand(lpRun0, PhoneTimer.at(lpRun0, T + 5_000)) + "," + PhoneTimer.bezelCommand(pr, PhoneTimer.at(pr, T + 12_000)) + "," + PhoneTimer.bezelCommand(lp, PhoneTimer.at(lp, T)));
@@ -492,7 +498,7 @@ public final class FlowCheck {
 
 let lines: string[] = []
 try {
-  const files = ['LiftFlow.java', 'IntervalFlow.java', 'PhoneTimer.java', 'ZoneClock.java', 'Protocol.java', 'TodayStore.java', 'FlowCheck.java'].map(f => join(src, f))
+  const files = ['LiftFlow.java', 'IntervalFlow.java', 'PhoneTimer.java', 'ZoneClock.java', 'TileWords.java', 'Protocol.java', 'TodayStore.java', 'FlowCheck.java'].map(f => join(src, f))
   execFileSync('javac', ['-encoding', 'UTF-8', '-d', join(dir, 'out'), ...files], { stdio: 'pipe' })
   lines = execFileSync('java', ['-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-cp', join(dir, 'out'), 'uk.co.personaltrainerapp.wear.FlowCheck'], { encoding: 'utf8' }).trim().split(/\r?\n/)
 } catch (e) {
@@ -706,6 +712,9 @@ check('W-B: ROUND n OF 8 over the time, the phase word beside it, one line on wh
   is('pt.wb', 'ROUND 1 OF 8/READY/Round 1 starts when this hits zero/true#ROUND 1 OF 8/WORK/10s rest next/true#ROUND 1 OF 8/REST/Round 2 starts when this hits zero/true#ROUND 8 OF 8/WORK/Last round/true#ALL 8 ROUNDS/DONE/Log it on your phone, or reset/false#Paused/false#MINUTE 2 OF 10/Minute 3 starts when this hits zero#log#ROUND 4 OF 8'), got['pt.wb'])
 check('the buzzes: 3-2-1 and work as the get-ready ends, then the planned flow\'s own (rest, 3-2-1 before work after a 10 s rest, the end)',
   is('pt.buzz', '7c 8c 9c 10w 20t 30r 37c 38c 39c 40w 50t 60r 67c 68c 69c 70w 80t 90e'), got['pt.buzz'])
+check('W-C 4: today\'s tile names the session and its exercises, a cardio day its session, a rest day as one, and a session from another day is never shown as today\'s',
+  is('tile.today', 'TODAY|Push day|6 exercises · Tap to start#TODAY|Easy jog|Tap to start#TODAY|Rest day|Nothing planned#TODAY|Open the app on your phone|to send today\'s session#TODAY|Pull|1 exercise · Tap to start'), got['tile.today'])
+check('...the timer tile shows the phone\'s timer as it stands, else offers to start one', is('tile.timer', 'REST|Phone timer|Round 1 of 8#TIMERS|Start a timer|Rounds, countdowns, stopwatch'), got['tile.timer'])
 check('W-C 2: the button pauses a running timer and resumes a paused one, nothing on a finished one; the bezel takes a lap only on a RUNNING lap timer',
   is('pt.hw', 'pause,resume,null,lap,null,null'), got['pt.hw'])
 check('W-C 1: a round starting or ending is a long triple (the session\'s end the longest), ten seconds left a sharp double, the 3-2-1 one short tick',
