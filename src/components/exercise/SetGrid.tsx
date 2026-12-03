@@ -562,17 +562,10 @@ export function SetGrid({
    * session back from a break, whose eased weights are the point.
    */
   const nudgeFor = (ref: SetRef): SetNudge | null => {
-    if (isWarm(ref) || isDrop(ref)) return null
-    // IN THE TESTING WEEK, UP ONLY (beta prep #1, 1 Dec 2026, the lead's approval): a set clearly past the range moves
-    // the next one up as on any other week; coming DOWN in the testing week is the "How was set N?" answer's, and the
-    // week's own both-ways rule's (calibration-anchor.ts), never this.
-    if (calibrationProbe) {
-      const up = setNudgeFor({
-        setNumber: ref.setNumber, loggedWorkingSets: existingLogs, prescribedReps, perSetLoadKg, entry: catalogEntry, profile,
-        enabled: !ignoreLastTime && catalogEntryIsLoaded && prescriptionType !== 'time', noUp: noHeavierToday,
-      })
-      return up && up.direction === 'up' ? up : null
-    }
+    // NOT IN THE TESTING WEEK (the lead's review of b1575ff, reverting beta prep #1's up-only nudge): there the next
+    // box waits on "How was set N?" (his 15 Nov 2026 "Ask, then fill"), and an Easy set past the range moves further
+    // through that answer (probeNextKg), never by filling the box first.
+    if (isWarm(ref) || isDrop(ref) || calibrationProbe) return null
     return setNudgeFor({
       setNumber: ref.setNumber,
       loggedWorkingSets: existingLogs,
@@ -586,8 +579,7 @@ export function SetGrid({
   }
   const workingBlankFor = (ref: SetRef): BlankWeight => {
     const blank = plainWorkingBlankFor(ref)
-    // The testing week's next box starts empty (it waits on "How was set N?"), so its nudge is asked for there too.
-    const nudge = blank.source === 'carried' || (calibrationProbe && ref.setNumber > 1) ? nudgeFor(ref) : null
+    const nudge = blank.source === 'carried' ? nudgeFor(ref) : null
     return nudge ? { ...blank, text: String(nudge.kg) } : blank
   }
   const plainWorkingBlankFor = (ref: SetRef): BlankWeight => {

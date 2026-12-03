@@ -186,15 +186,22 @@ check('14b. ...logs it instead of demanding a weight',
 await ev(`(() => { const sec = ${BW_SECTION}; if (sec) sec.scrollIntoView({ block: 'center' }); return !!sec })()`); await wait(400)
 await shoot('calibration-search-bodyweight')
 
-// SET 2 WELL PAST THE RANGE MOVES SET 3 UP, IN THE TESTING WEEK TOO (beta prep #1, 1 Dec 2026, the lead's approval): the
-// in-session nudge used to be off here. Set 2 already holds the Easy weight; logged at 25 reps, set 3's box offers more.
+// SET 2 WELL PAST THE RANGE: SET 3 STILL ASKS FIRST (the lead's review of b1575ff restores his 15 Nov 2026 "Ask, then
+// fill"): set 3's box stays empty and waits on "How was set 2?", and its Easy answer moves further than one step,
+// because set 2 went well past the range (probeNextKg).
 await ev(`(() => { const sec = ${SECTION}; const r = sec && sec.querySelector('input[id$="-s2"][id^="setgrid-reps-"]'); if (!r) return false; (${setValue})(r, '25'); return true })()`)
 await wait(300)
 check('15a. set 2 logged at 25 reps (well past the range)', await tapSave(2))
 await wait(1500)
 const set2Kg = parseFloat((await box(2))?.value || '0')
-const b3nudged = await box(3)
-check('15b. ...set 3\u2019s box now offers a heavier weight, without waiting on an answer', !!b3nudged && parseFloat(b3nudged.value || b3nudged.placeholder) > set2Kg, { set2Kg, b3nudged })
+const b3waits = await box(3)
+const ask3 = await ev(`(() => { const sec = ${SECTION}; return sec ? /How was set 2/.test(sec.innerText) : false })()`)
+await ev(`(() => { const sec = ${SECTION}; const b = sec && [...sec.querySelectorAll('button')].find(x => /^Easy/.test((x.textContent || '').trim())); if (!b) return false; b.click(); return true })()`)
+await wait(600)
+const easy3 = await ev(`(() => { const sec = ${SECTION}; return sec?.querySelector('[data-testid="probe-feel-result"]')?.textContent ?? null })()`)
+const easyKg = parseFloat((/up to ([\d.]+)\s*kg/.exec(easy3 || '') || [])[1] || '0')
+check('15b. ...set 3\u2019s box stays empty, waits on set 2 and asks "How was set 2?" first', !!b3waits && b3waits.value === '' && b3waits.placeholder === 'after set 2' && ask3, { b3waits, ask3 })
+check('15c. ...and its Easy answer moves more than one step from set 2 (set 2 went well past the range)', easyKg > set2Kg + 2.5, { set2Kg, easy3 })
 await shoot('calibration-search-nudge')
 
 console.log(failures === 0 ? '\nCalibration week reads as a search on the screen.\n' : `\n${failures} check(s) FAILED.\n`)

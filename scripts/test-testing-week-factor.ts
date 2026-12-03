@@ -91,8 +91,8 @@ console.log('\n2. "Easy" past the range moves the next set by what it showed, up
   // the week's both-ways rule's: read off the source, comments stripped, so a note cannot satisfy it.
   const { readFileSync } = await import('fs')
   const grid = readFileSync('src/components/exercise/SetGrid.tsx', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
-  const probeBranch = grid.slice(grid.indexOf('if (calibrationProbe) {', grid.indexOf('const nudgeFor = ')), grid.indexOf('return setNudgeFor({', grid.indexOf('const nudgeFor = ')))
-  check('in the testing week the set nudge only ever moves UP', /return up && up\.direction === 'up' \? up : null/.test(probeBranch), probeBranch.slice(0, 200))
+  // REVERTED 3 Dec 2026 (the lead's review): no nudge in the testing week; the box waits on the answer ("Ask, then fill").
+  check('in the testing week the set nudge is off: the box waits on "How was set N?"', /if \(isWarm\(ref\) \|\| isDrop\(ref\) \|\| calibrationProbe\) return null/.test(grid) && !/calibrationProbe && ref\.setNumber > 1\) \? nudgeFor/.test(grid))
 }
 
 {
