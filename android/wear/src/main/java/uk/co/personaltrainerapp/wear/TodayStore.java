@@ -44,6 +44,8 @@ final class TodayStore {
         String feel = "";
         /** The phone asks "How did that feel?" once this lift's sets are done (a loaded lift with a number, not a deload or testing week): W-C 6. */
         boolean askEffort;
+        /** The answer the phone holds for it ("" for none): the watch's own that differs has not landed (M5). */
+        String felt = "";
         /**
          * THE BUILD-UP (his gym report, 1 Dec 2026): each row's reps and weight (NaN: no weight), how many the phone has
          * logged, and the rest after the last one in seconds. Empty when the phone draws no build-up.
@@ -192,6 +194,7 @@ final class TodayStore {
                 x.kg = e.has("kg") && !e.isNull("kg") ? e.optDouble("kg", -1) : -1;
                 x.step = e.optDouble("step", 2.5);
                 x.askEffort = e.optBoolean("askEffort", false);
+                x.felt = e.optString("felt", "");
                 if (x.kg < 0 && e.optBoolean("weighable", false)) { x.byFeel = true; x.feel = x.load; x.load = ""; x.kg = 0; }
                 x.planOnly = prefs(c).getBoolean(planKey(x.id), false);
                 JSONArray wu = e.optJSONArray("warmups");

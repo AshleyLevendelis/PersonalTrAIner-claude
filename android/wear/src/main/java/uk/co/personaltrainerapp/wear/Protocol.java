@@ -87,4 +87,9 @@ final class Protocol {
         java.util.regex.Matcher m = AT.matcher(json);
         return !m.find() || now - Long.parseLong(m.group(1)) > TIMER_CMD_MAX_AGE_MS;
     }
+
+    private static final java.util.regex.Pattern CMD_START = java.util.regex.Pattern.compile("\"cmd\"\\s*:\\s*\"start\"");
+
+    /** A Start, as against a Pause, Resume, Reset or Lap: the drop is said in its own words (the lead's follow-up b). */
+    static boolean isTimerStart(String json) { return json != null && CMD_START.matcher(json).find(); }
 }

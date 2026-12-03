@@ -40,6 +40,8 @@ public class TimerService extends Service {
     private final Handler h = new Handler(Looper.getMainLooper());
     private PowerManager.WakeLock lock;
     private String key = "";
+    /** When the timer being buzzed ends, wall clock (0: none), for an early "done" note (follow-up c). */
+    private long endAt;
 
     /** The running service, so a note that arrives with the app closed can bring it up to date (M2). */
     private static java.lang.ref.WeakReference<TimerService> live = new java.lang.ref.WeakReference<>(null);
@@ -74,7 +76,14 @@ public class TimerService extends Service {
     private void onTimerChanged() {
         PhoneTimer.State t = TodayStore.readTimer(this);
         long now = System.currentTimeMillis();
-        if (!running(t, now)) { finish(); return; }
+        if (!running(t, now)) {
+            // THE PHONE'S "DONE" A MOMENT EARLY (the lead's follow-up c): the watch's own end buzz still plays when it
+            // is within a few seconds; a reset or pause stops at once.
+            long in = PhoneTimer.endBuzzStillDue(t, endAt, now);
+            if (in >= 0) { h.removeCallbacksAndMessages(null); h.postDelayed(() -> { vibrate(IntervalFlow.pattern("end")); finish(); }, in); return; }
+            finish();
+            return;
+        }
         getSystemService(NotificationManager.class).notify(NOTIFICATION_ID, notification(t, now));
         String k = PhoneTimer.key(t);
         if (!k.equals(key)) { key = k; schedule(t, now); }
@@ -139,6 +148,8 @@ public class TimerService extends Service {
         h.removeCallbacksAndMessages(null);
         long since = PhoneTimer.elapsed(t, now);
         long last = 0;
+        long plan = PhoneTimer.planMs(t);
+        endAt = plan > 0 ? now + Math.max(0, ("round".equals(t.kind) ? plan : plan) - since) : 0;
         for (IntervalFlow.Buzz b : PhoneTimer.buzzes(t)) {
             long in = b.atMs - since;
             if (in < 0) continue;

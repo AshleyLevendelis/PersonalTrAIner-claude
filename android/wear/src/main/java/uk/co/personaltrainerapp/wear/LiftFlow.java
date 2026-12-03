@@ -543,4 +543,9 @@ final class LiftFlow {
         int d = nowBpm - startBpm;
         return (d < 0 ? "\u2212" + (-d) : d > 0 ? "+" + d : "\u00b10") + " bpm since your set";
     }
+
+    /** Under the three answers: said when the watch's own answer is not yet the one the phone holds (the lead's M5). */
+    static String effortStatus(String sent, String phoneHolds) {
+        return sent == null || sent.isEmpty() || sent.equals(phoneHolds) ? "" : "Not saved on your phone yet";
+    }
 }
