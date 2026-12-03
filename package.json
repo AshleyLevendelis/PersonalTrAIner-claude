@@ -652,6 +652,7 @@
     "verify:kit-this-one": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/kit-this-one.mjs",
     "verify:exercise-video": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/exercise-video.mjs",
     "verify:why-in-plan": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/why-in-plan.mjs",
+    "verify:trunk-card": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/trunk-card.mjs",
     "verify:chat-day-ahead": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/chat-day-ahead.mjs",
     "verify:chat-one-off-sport": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/chat-one-off-sport.mjs",
     "verify:one-calorie-target": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/one-calorie-target.mjs",
