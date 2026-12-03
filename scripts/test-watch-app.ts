@@ -966,6 +966,10 @@ async function main() {
         && /androidx\.wear\.tiles:tiles:/.test(read('android/wear/build.gradle'))
         && /String opens\(\) \{ return "timers"; \}/.test(strip(read(`${W}TimerTile.java`))) && /String opens\(\) \{ return "home"; \}/.test(strip(read(`${W}TodayTile.java`))))
     }
+    check('W-C 5: a timer note the phone just sent, with the watch app closed, posts a notification that opens the app on the timer (full-screen where Android allows); the permission is declared',
+      /if \(!WorkoutService\.appVisible && PhoneTimer\.wake\(t, System\.currentTimeMillis\(\), TodayStore\.timerSeen\(this\)\)\) TimerService\.wake\(this, t\);/.test(strip(read(`${W}TodayListenerService.java`)))
+      && /putExtra\("open", "timers"\)/.test(strip(read(`${W}TimerService.java`))) && /\.setFullScreenIntent\(open, true\)/.test(strip(read(`${W}TimerService.java`)))
+      && /USE_FULL_SCREEN_INTENT/.test(read('android/wear/src/main/AndroidManifest.xml')))
     check('W-C 1: the planned intervals and the phone\'s timer buzz from ONE set of patterns (IntervalFlow.pattern), none written out on their own',
       /long\[\] pattern = IntervalFlow\.pattern\(b\.kind\);/.test(strip(read(`${W}TimerService.java`))) && /long\[\] pattern = IntervalFlow\.pattern\(b\.kind\);/.test(strip(read(`${W}WorkoutService.java`)))
       && !/new long\[\] \{ 0, 600 \}/.test(strip(read(`${W}MainActivity.java`)) + strip(read(`${W}WorkoutService.java`))))

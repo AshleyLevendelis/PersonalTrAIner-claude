@@ -16,7 +16,12 @@ public class TodayListenerService extends WearableListenerService {
             // THE PHONE'S TIMER (his report, 1 Dec 2026): kept as sent; the screen works out where it is from its anchor.
             if (Protocol.TIMER_PATH.equals(path)) {
                 String tj = DataMapItem.fromDataItem(e.getDataItem()).getDataMap().getString(Protocol.TODAY_KEY);
-                if (tj != null) TodayStore.saveTimer(this, tj);
+                if (tj != null) {
+                    TodayStore.saveTimer(this, tj);
+                    // JUST STARTED ON THE PHONE, the watch app closed (W-C 5): bring it up on the timer.
+                    PhoneTimer.State t = TodayStore.readTimer(this);
+                    if (!WorkoutService.appVisible && PhoneTimer.wake(t, System.currentTimeMillis(), TodayStore.timerSeen(this))) TimerService.wake(this, t);
+                }
                 continue;
             }
             if (!today && !Protocol.ACCOUNT_PATH.equals(path)) continue;

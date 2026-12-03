@@ -58,6 +58,38 @@ public class TimerService extends Service {
         return PhoneTimer.live(t) && t.running && !"done".equals(PhoneTimer.at(t, now).phase);
     }
 
+    private static final String WAKE_CHANNEL = "timer-start";
+    private static final int WAKE_ID = 7303;
+
+    /**
+     * THE PHONE STARTED A TIMER WITH THE WATCH APP CLOSED (W-C 5): a notification that opens the app on the timer, with
+     * a full-screen intent so the watch can bring it up at once. Android decides whether the full screen is allowed;
+     * either way a tap opens it. From the background listener, which may not start the app itself.
+     */
+    static void wake(Context c, PhoneTimer.State t) {
+        try {
+            NotificationManager nm = c.getSystemService(NotificationManager.class);
+            if (nm.getNotificationChannel(WAKE_CHANNEL) == null) nm.createNotificationChannel(new NotificationChannel(WAKE_CHANNEL, "Timer started", NotificationManager.IMPORTANCE_HIGH));
+            Intent i = new Intent(c, MainActivity.class).putExtra("open", "timers").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            PendingIntent open = PendingIntent.getActivity(c, 1, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            PhoneTimer.View v = PhoneTimer.at(t, System.currentTimeMillis());
+            Notification n = new NotificationCompat.Builder(c, WAKE_CHANNEL)
+                    .setSmallIcon(R.mipmap.ic_launcher)
+                    .setContentTitle(t.name == null || t.name.isEmpty() ? "Timer started" : t.name)
+                    .setContentText("Started on your phone · " + PhoneTimer.headline(t, v))
+                    .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setAutoCancel(true)
+                    .setTimeoutAfter(60_000)
+                    .setContentIntent(open)
+                    .setFullScreenIntent(open, true)
+                    .build();
+            nm.notify(WAKE_ID, n);
+        } catch (Exception e) {
+            Log.w(TAG, "timer wake", e);
+        }
+    }
+
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         PhoneTimer.State t = TodayStore.readTimer(this);

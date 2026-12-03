@@ -281,6 +281,17 @@ final class PhoneTimer {
     /** A bezel turn sends many steps: one lap per this long at most, ms. */
     static final long BEZEL_LAP_GAP_MS = 1_000;
 
+    /**
+     * WHETHER TO OPEN THE WATCH APP FOR IT (W-C 5): a timer the phone has JUST started (its own start, or its last
+     * change, within the last minute, by its anchor and never the send time) and that the watch has not shown yet.
+     * A pause, a finish or a re-send never wakes the watch.
+     */
+    static boolean wake(State s, long now, String seenKey) {
+        if (!live(s) || !s.running || key(s).equals(seenKey) || "done".equals(at(s, now).phase)) return false;
+        long ref = Math.max(s.startedAt, s.changedAt);
+        return ref > 0 && now >= ref - 5_000 && now - ref <= 60_000;
+    }
+
     /** How long the controls stay unlocked after a hold, ms. */
     static final long UNLOCK_MS = 5_000;
 
