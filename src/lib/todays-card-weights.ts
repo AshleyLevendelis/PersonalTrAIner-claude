@@ -214,7 +214,8 @@ export function liveRowExercise(
   // trainee who hit their reps last week actually sees +17.5kg rather than
   // the plan's +15kg with a note about it. Substituted here, on a copy,
   // rather than mutating the plan — the peek and program-browse surfaces
-  // deliberately show plan-derived numbers only.
+  // deliberately show plan-derived numbers only (except the program's TODAY row, which reads this same function since
+  // 3 Dec 2026, useTodaysCardRows, so the two cannot disagree).
   // AFTER A BREAK, A LIFT WITH NO HISTORY IS EASED TOO. Its number is the plan's
   // printed one, and the plan's weekly ramp kept climbing while the person did not.
   const easePrinted = easesWeights(layoff)

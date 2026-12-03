@@ -4,6 +4,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, Check } from 'lucide-react'
 import { tabHash } from '@/lib/app-route'
 import { useActiveSession } from '@/hooks/useActiveSession'
 import { useTrainingWeek } from '@/hooks/useTrainingWeek'
+import { useTodaysCardRows } from '@/hooks/useTodaysCardRows'
 import { dayLengthParts, formatDayLength, isSeparateSession } from '@/lib/session-duration'
 import { describeDayGap } from '@/lib/day-gap-note'
 import { SEPARATE_SESSION_LABEL } from './FinisherRow'
@@ -199,6 +200,14 @@ export function ProgramBrowse({
     browsingLiveWeek && !trainingWeek.loading
       ? trainingWeek.days.find(d => d.dayName === dayName) ?? null
       : null
+  // TODAY'S ROW READS TODAY'S CARD (beta prep (b), 3 Dec 2026; useTodaysCardRows): the same weights, by the same
+  // functions, so a lift priced from a related lift (or his last session, or eased after a break) says one number.
+  const todayCell = trainingWeek.loading ? null : trainingWeek.days.find(d => d.dayName === todayName) ?? null
+  const todayWorkout = todayCell?.movedTo ? undefined : (todayCell?.session ?? liveDays.find(d => d.day === todayName))
+  const todayAsCard = useTodaysCardRows({
+    profileId, today: todayDate, liveWeek, workout: todayWorkout, liveWeekPlan: liveDays, mesocycle, planCreatedAt,
+    profile: poolProfile, refreshToken,
+  })
 
   // Completion is real data this view used to throw away. One read-only
   // fetch; a `${week}|${day}` set is the whole contract (§7.3).
@@ -504,7 +513,8 @@ export function ProgramBrowse({
           const cell = cellFor(dayName)
           const movedTo = cell?.movedTo ?? null
           const movedFrom = cell?.movedFrom ?? null
-          const workout = movedTo ? undefined : (cell?.session ?? days.find(d => d.day === dayName))
+          const planned = movedTo ? undefined : (cell?.session ?? days.find(d => d.day === dayName))
+          const workout = planned && todayAsCard && browsingLiveWeek && dayName === todayName && planned === todayWorkout ? todayAsCard : planned
           // The plan's own row, read deliberately raw, so the origin can still
           // NAME what left after the resolver has correctly emptied the day.
           const leftBehind = movedTo ? days.find(d => d.day === dayName) : undefined
