@@ -66,5 +66,26 @@ check('...and that asked to start one, it CAN: no "cannot", no sending him to To
 check('the coach is told to name the timer it suggests', /A TIMER YOU SUGGEST STARTS FROM YOUR MESSAGE/.test(coach) && /"the stopwatch"/.test(coach) && /"the lap timer"/.test(coach))
 check('the tap starts the round', /timers\.startRound\(/.test(src))
 
+// §5 A sport-conditioning answer (3 Dec 2026, his Muay Thai question): one number of rounds gets the button, a range
+// gets none, and the easy-base line above the rounds does not hide them.
+check('a range of rounds ("3 to 5 rounds") gets no button',
+  shape("3-minute hard efforts with 1-minute rests, 3 to 5 rounds total.") === 'null', shape("3-minute hard efforts with 1-minute rests, 3 to 5 rounds total."))
+check('...nor "3-5 rounds"', shape('3-5 rounds of 3 minutes, 1 minute rest') === 'null', shape('3-5 rounds of 3 minutes, 1 minute rest'))
+check('...while one number does', shape('4 rounds of 3 minutes hard, 1 minute rest') === '4/180/60')
+const sportReply = [
+  'Two layers.',
+  'Easy base: one or two 30-45 minute easy rides a week, at a pace you could talk through.',
+  'Rounds: 4 rounds of 3 minutes hard (8/10), 1 minute easy, on the bag or the bike.',
+  'Power: 8 rounds of 15 seconds all-out, 45 seconds easy.',
+  'After Tuesday\'s upper session, never the day before legs.',
+].join('\n')
+check('an easy-base line above the rounds does not hide them (the first whole round wins)', shape(sportReply) === '4/180/60', shape(sportReply))
+check('...and a reply over several lines whose round spans them is still read whole',
+  shape('Do 3-minute rounds at 8/10.\nRest 1 minute between.\nDo 4 rounds.') === '4/180/60', shape('Do 3-minute rounds at 8/10.\nRest 1 minute between.\nDo 4 rounds.'))
+const sport = coach.slice(coach.indexOf('=== 1h. THEIR SPORT'), coach.indexOf('=== 1h. THEIR SPORT') + 12000)
+check('the sport section asks for ONE number of rounds, never a range', /ONE number of rounds, never a range/.test(sport) && !/3 to 5 rounds,/.test(sport))
+check('...and the easy base, the week and the offer are in its order', /THE EASY BASE/.test(sport) && /WHERE IT GOES IN THEIR WEEK/.test(sport) && /COUNT THEIR CLASSES OR MATCHES AS CONDITIONING/.test(sport) && /THE OFFER/.test(sport))
+check('the coach is never told to say "zone 2" (effort in words only)', !/zone 2/i.test(coach))
+
 console.log(`${ran} checks ran, ${failures} failed`)
 if (failures > 0) process.exit(1)

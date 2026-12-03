@@ -498,6 +498,9 @@ export const APP_DECISIONS: AppDecision[] = [
     why: 'The resting hour is already in the day\'s baseline; the class length is assumed to be an hour.' },
 
   // ---- Coaching -----------------------------------------------------------------------------------------------------
+  { area: 'Coaching', anchor: { file: 'src/lib/timer-engine.ts', token: 'readRounds' }, also: ['start button', 'round timer', 'intervals', 'rounds', 'conditioning', 'cardio'],
+    rule: 'A coach message gets a one-tap Start button for the round timer only when one line names the work, the rest and ONE number of rounds; a range ("3 to 5 rounds") gets no button.',
+    why: 'The timer needs one number to count, and choosing from a range would be the app picking a dose the coach never chose.' },
   { area: 'Coaching', anchor: { file: 'src/lib/consistency.ts', token: 'sessionsForOnPlan' }, also: ['weeks on plan', 'streak'],
     rule: 'A week is on plan at three quarters of its sessions, rounded up, and Home shows how many of the last 12 weeks were.',
     why: 'Missing one in four keeps the weekly dose; a count of weeks never shows a broken run.' },

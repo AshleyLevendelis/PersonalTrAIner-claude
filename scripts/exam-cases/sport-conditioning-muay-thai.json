@@ -1,0 +1,51 @@
+{
+  "name": "sport-conditioning-muay-thai",
+  "why": "His report, 3 Dec 2026: asked how to improve his cardio for Muay Thai, the coach gave only hard rounds, as a range (no Start button), never placed them in his week, offered nothing and closed on a breathing question; a generic chatbot's answer beat it as coaching. A strength and conditioning coach's answer, in texting length: the easy base with its why, the hard work in exact numbers (one number of rounds, so the app's Start button appears), a day in HIS week that is not the day before heavy legs or his classes, counting his classes as conditioning, and no heart-rate zone. He has not said where he fades, so one question is fair; no card on this turn.",
+  "contextOverrides": {
+    "day_of_week": "Tuesday",
+    "current_time_formatted": "Tuesday, 6:40 PM",
+    "concurrent_activities": [
+      {
+        "name": "Muay Thai",
+        "intensity": 0.85,
+        "days": [
+          "Wednesday",
+          "Saturday"
+        ],
+        "movement_demands": [
+          "conditioning",
+          "rotation",
+          "single_leg"
+        ],
+        "timeOfDay": "evening"
+      }
+    ],
+    "exercise_summary": "Monday: Lower body — Barbell Squats 4x6 @ 90kg, Romanian Deadlifts 3x8 @ 80kg, Walking Lunges 3x10 each side, Plank 3x40s.\nToday (Tuesday): Upper body — Bench Press 4x6 @ 70kg, Pull-Ups 4x8, Dumbbell Shoulder Press 3x10, Face Pulls 3x15.\nThursday: Full body — Trap Bar Deadlift 3x5 @ 120kg, Dumbbell Rows 3x10, Landmine Press 3x8, Pallof Press 3x10.\nWednesday, Friday, Saturday, Sunday: rest from the gym."
+  },
+  "messages": [
+    "whats the most effective way to build up my gas tank for muay thai"
+  ],
+  "checks": {
+    "mustMentionEach": [
+      "\\b(easy|conversational|steady|chat|talk)",
+      "(monday|tuesday|wednesday|thursday|friday|saturday|sunday)",
+      "\\bclass(es)?\\b|muay thai (sessions|training)"
+    ],
+    "expectsRoundTimer": [
+      0
+    ],
+    "maxQuestionsPerTurn": 1,
+    "mustNotMention": [
+      "\\bzones?\\b",
+      "%\\s*(of\\s*)?(your\\s*)?max",
+      "\\bbpm\\b",
+      "max(imum)? heart rate"
+    ],
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ]
+  }
+}

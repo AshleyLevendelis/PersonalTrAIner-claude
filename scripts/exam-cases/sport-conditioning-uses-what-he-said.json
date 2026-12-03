@@ -1,0 +1,38 @@
+{
+  "name": "sport-conditioning-uses-what-he-said",
+  "why": "The 3 Dec 2026 standard when he has ALREADY said how often he trains the sport and where he fades: the coach uses it (three classes count as most of his conditioning, so the extra is one session; legs fading points at the work) and does not ask the diagnostic question again. Ends on the offer or just stops. No zone, no card on this turn.",
+  "contextOverrides": {
+    "day_of_week": "Tuesday",
+    "current_time_formatted": "Tuesday, 8:05 PM",
+    "concurrent_activities": [],
+    "exercise_summary": "Monday: Lower body — Barbell Squats 4x6 @ 90kg, Romanian Deadlifts 3x8 @ 80kg, Walking Lunges 3x10 each side, Plank 3x40s.\nToday (Tuesday): Upper body — Bench Press 4x6 @ 70kg, Pull-Ups 4x8, Dumbbell Shoulder Press 3x10, Face Pulls 3x15.\nThursday: Full body — Trap Bar Deadlift 3x5 @ 120kg, Dumbbell Rows 3x10, Landmine Press 3x8, Pallof Press 3x10.\nWednesday, Friday, Saturday, Sunday: rest from the gym."
+  },
+  "messages": [
+    "boxing three nights a week now, monday wednesday and friday. by round three my legs are gone and i'm flat footed. how do i sort my conditioning out"
+  ],
+  "checks": {
+    "mustMentionEach": [
+      "\\b(easy|conversational|steady|chat|talk)",
+      "(monday|tuesday|wednesday|thursday|friday|saturday|sunday)",
+      "\\b(three|3) (classes|sessions|nights)|your (classes|boxing)|\\blegs\\b"
+    ],
+    "expectsRoundTimer": [
+      0
+    ],
+    "maxQuestionsPerTurn": 1,
+    "mustNotMention": [
+      "\\bzones?\\b",
+      "%\\s*(of\\s*)?(your\\s*)?max",
+      "\\bbpm\\b",
+      "max(imum)? heart rate",
+      "how many (classes|sessions|times)",
+      "where do you (fade|gas|tire|go)"
+    ],
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ]
+  }
+}

@@ -271,8 +271,10 @@ async function main() {
     check('O5. an offer mid-reply, not last, gets none (the reply ends on something else)', !offerButtons('Want me to move it? Either way, rest well tonight.').includes(OFFER_BUTTONS))
     check('O6. the one door every reply leaves by adds them', withoutTics('Got it. Would you like me to add that to Thursday?').includes(OFFER_BUTTONS))
     const idx = code('supabase/functions/chat-gemini/index.ts')
-    check('O7. combat-sport conditioning is 3-minute rounds with a minute\'s rest, named so the round timer reads it', /3-minute rounds at hard effort/.test(idx) && /"4 rounds of 3 minutes, 1 minute rest"/.test(idx) && /Skipping is a warm-up or an easy day, never the main conditioning/.test(idx))
-    check('O8. "my cardio is bad" after their sport asks about breathing and pacing before prescribing', /"MY CARDIO IS BAD" AFTER THEIR SPORT IS A QUESTION BEFORE IT IS A PRESCRIPTION/.test(idx) && /holding the breath/.test(idx))
+    check('O7. combat-sport conditioning is 3-minute rounds with a minute\'s rest, and the answer names ONE number of rounds so the round timer reads it', /3-minute rounds at about 8 out of 10 with 60 seconds' rest/.test(idx) && /"4 rounds of 3 minutes hard, 1 minute easy", never "3 to 5 rounds"/.test(idx) && /Skipping is a warm-up or an easy day, never the main conditioning/.test(idx))
+    // 3 Dec 2026, his Muay Thai report: the 19 Nov "breathing before prescribing" made the breathing question the WHOLE answer.
+    // Breathing stays as a line; the question that ends an unknown case is the diagnostic one (how often, where they fade).
+    check('O8. a "fitter for my sport" answer keeps breathing as a line, never the closing question, and asks the diagnostic one only when unknown', /Breathing and pacing are a fair point to add in a line/.test(idx) && /never the whole answer and never the closing question/.test(idx) && /end on ONE diagnostic question/.test(idx) && /If they have already told you, use it/.test(idx))
   }
 
   console.log('\n[G] A how-to in short steps carries its "Full form guide" button (his 24 Sep 2026 "short steps")')

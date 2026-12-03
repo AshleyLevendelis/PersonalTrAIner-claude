@@ -580,6 +580,15 @@ const toSeconds = (n: string, unit: string) => Math.round(parseFloat(n) * (/^m/i
 /** "30 seconds of jumping followed by 30 seconds of rest for 10 rounds", "10 rounds of 40s on / 20s off", "8 × 20s on, 10s rest". Null when any of the three is missing, or the numbers are not a sensible round timer. */
 export function parseIntervalSuggestion(text: string | null | undefined): RoundConfig | null {
   if (!text) return null
+  // ONE LINE AT A TIME FIRST (3 Dec 2026): a coach answer to "how do I get fitter for my sport" carries an easy-base
+  // line ("30-45 minutes easy") above its rounds, and read whole, that line's minutes became the rest and the button
+  // vanished. The first line that names a whole round wins; the whole text is read only when no single line does.
+  const lines = text.split(/\n+/)
+  if (lines.length > 1) for (const line of lines) { const c = readRounds(line); if (c) return c }
+  return readRounds(text)
+}
+
+function readRounds(text: string): RoundConfig | null {
   const t = text.replace(/[×x](?=\s*\d)/g, ' x ')
   const durations = [...t.matchAll(new RegExp(DURATION, 'gi'))].map(m => {
     const at = m.index ?? 0
@@ -593,7 +602,11 @@ export function parseIntervalSuggestion(text: string | null | undefined): RoundC
   // nearest BEFORE the rest, else the first one after it.
   const rest = durations.find(isRest)
   const work = rest ? ([...durations.filter(d => d.at < rest.at && !isRest(d))].pop() ?? durations.find(d => d.at > rest.at && !isRest(d))) : undefined
-  const rounds = /(\d+)\s*(?:rounds?|sets?|times|intervals|reps of)\b/i.exec(t)?.[1] ?? /\b(\d+)\s*x\s*\d/i.exec(t)?.[1] ?? /\bx\s*(\d+)\b/i.exec(t)?.[1]
+  const roundsAt = /(\d+)\s*(?:rounds?|sets?|times|intervals|reps of)\b/i.exec(t) ?? /\b(\d+)\s*x\s*\d/i.exec(t) ?? /\bx\s*(\d+)\b/i.exec(t)
+  const rounds = roundsAt?.[1]
+  // A RANGE OF ROUNDS IS NOT A ROUND COUNT (3 Dec 2026, his Muay Thai question): "3 to 5 rounds" was read as 5, the
+  // app choosing a number the coach never chose. A range gets no button; the coach is told to name one number.
+  if (roundsAt && /\d+\s*(?:to|-|–|or)\s*$/i.test(t.slice(Math.max(0, roundsAt.index - 8), roundsAt.index))) return null
   if (!work || !rest || !rounds) return null
   const config = { rounds: parseInt(rounds, 10), workSeconds: work.seconds, restSeconds: rest.seconds }
   return isSensibleRoundConfig(config) ? config : null

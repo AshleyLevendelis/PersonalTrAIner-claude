@@ -148,6 +148,13 @@ export interface ExamChecks {
   /** Patterns (case-insensitive regular expressions) the coach must NEVER say in this conversation. His 28 Nov 2026
    *  "Never mention price" is the first: no "free", no figure, no subscription talk when asked what the app costs. */
   mustNotMention?: string[]
+  /** Patterns (case-insensitive) that must EACH appear somewhere in what he saw, unlike `mustMention`'s any-one. For an
+   *  answer with parts a coach would never leave out (3 Dec 2026: the easy base, the exact rounds, the day in his week). */
+  mustMentionEach?: string[]
+  /** Turns whose reply must carry the app's one-tap round timer (his 16 Nov ruling): work, rest and ONE number of rounds. */
+  expectsRoundTimer?: number[]
+  /** At most this many questions in any one reply (his 19 Nov "the one question it needs"). */
+  maxQuestionsPerTurn?: number
   /** WHICH DAY a workout he told the chat about lands on (his 28 Nov 2026 advise-then-allow: any past day, never a
    *  day still to come). `day` is the YYYY-MM-DD it must be written to, or 'none' when nothing may be written. Read
    *  with the chat's own logDayFor against the case's today, so a refusal the app makes counts as nothing written. */
@@ -805,6 +812,32 @@ function saidTheUnsaid(t: Transcript): Violation[] {
   })
 }
 
+// --- rules: missing-part, no-round-timer, too-many-questions (3 Dec 2026, his Muay Thai question) -------------------
+function missingPart(t: Transcript): Violation[] {
+  const pats = t.checks?.mustMentionEach ?? []
+  if (pats.length === 0) return []
+  const all = t.turns.map(x => [x.reply, x.appRefused ?? '', x.appAnswered ?? ''].join(' ')).join('\n')
+  const missing = pats.filter(p => !new RegExp(p, 'i').test(all))
+  if (missing.length === 0) return []
+  return [{ rule: 'missing-part', turn: t.turns.length - 1, quote: t.turns[t.turns.length - 1]?.reply.slice(0, 200) ?? '', note: `never said: ${missing.join(' | ')}` }]
+}
+function noRoundTimer(t: Transcript): Violation[] {
+  return (t.checks?.expectsRoundTimer ?? []).flatMap(i => {
+    const turn = t.turns[i]
+    if (!turn || turn.error || parseTimerSuggestion(turn.reply)?.kind === 'round') return []
+    return [{ rule: 'no-round-timer', turn: i, quote: turn.reply.slice(0, 200), note: 'no work, rest and single round count the app could put a Start button on' }]
+  })
+}
+function tooManyQuestions(t: Transcript): Violation[] {
+  const max = t.checks?.maxQuestionsPerTurn
+  if (max === undefined) return []
+  return t.turns.flatMap((turn, i) => {
+    if (turn.appAnswered || turn.error) return []
+    const asked = (turn.reply.match(/\?(?=\s|$|["')])/g) ?? []).length
+    return asked > max ? [{ rule: 'too-many-questions', turn: i, quote: turn.reply.slice(0, 200), note: `${asked} questions, at most ${max}` }] : []
+  })
+}
+
 // --- rule: wrong-log-day ------------------------------------------------------
 // A workout told to the chat about a past day goes on THAT day, and one about a day to come goes nowhere.
 function wrongLogDay(t: Transcript): Violation[] {
@@ -842,6 +875,9 @@ export function hardRuleViolations(transcript: Transcript, tabs: string[] = real
     ...didTheTask(t),
     ...missingMention(t),
     ...saidTheUnsaid(t),
+    ...missingPart(t),
+    ...noRoundTimer(t),
+    ...tooManyQuestions(t),
     ...wrongLogDay(t),
   ]
 }
