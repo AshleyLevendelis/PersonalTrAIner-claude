@@ -459,6 +459,10 @@ public final class FlowCheck {
             // W-C 7: recovery since the set, shown and never judged.
             out("lf.recovery", LiftFlow.recovery(152, 130, 30_000) + "|" + LiftFlow.recovery(150, 154, 30_000) + "|" + LiftFlow.recovery(140, 140, 30_000) + "|" + LiftFlow.recovery(152, 130, 5_000)
                 + "|" + LiftFlow.recovery(0, 130, 30_000) + "|" + LiftFlow.recovery(152, 0, 30_000));
+            // W-C 8: the timer in ambient, never a count that would stand still.
+            java.util.TimeZone utcA = java.util.TimeZone.getTimeZone("UTC");
+            out("pt.ambient", String.join("/", PhoneTimer.ambient(pr, T + 12_000, utcA)) + "#" + String.join("/", PhoneTimer.ambient(paused, T, utcA)) + "#" + String.join("/", PhoneTimer.ambient(fin, T, utcA))
+                + "#" + String.join("/", PhoneTimer.ambient(sw, T + 75_000, utcA)) + "#" + String.join("/", PhoneTimer.ambient(new PhoneTimer.State(), T, utcA)));
             // W-C 4, THE TILES' WORDS.
             out("tile.today", String.join("|", TileWords.today("2026-12-03", "2026-12-03", "Push day", 6, null)) + "#" + String.join("|", TileWords.today("2026-12-03", "2026-12-03", "", 0, "Easy jog"))
                 + "#" + String.join("|", TileWords.today("2026-12-03", "2026-12-03", "", 0, null)) + "#" + String.join("|", TileWords.today("2026-12-02", "2026-12-03", "Push day", 6, null))
@@ -724,6 +728,8 @@ check('W-B: ROUND n OF 8 over the time, the phase word beside it, one line on wh
   is('pt.wb', 'ROUND 1 OF 8/READY/Round 1 starts when this hits zero/true#ROUND 1 OF 8/WORK/10s rest next/true#ROUND 1 OF 8/REST/Round 2 starts when this hits zero/true#ROUND 8 OF 8/WORK/Last round/true#ALL 8 ROUNDS/DONE/Log it on your phone, or reset/false#Paused/false#MINUTE 2 OF 10/Minute 3 starts when this hits zero#log#ROUND 4 OF 8'), got['pt.wb'])
 check('the buzzes: 3-2-1 and work as the get-ready ends, then the planned flow\'s own (rest, 3-2-1 before work after a 10 s rest, the end)',
   is('pt.buzz', '7c 8c 9c 10w 20t 30r 37c 38c 39c 40w 50t 60r 67c 68c 69c 70w 80t 90e'), got['pt.buzz'])
+check('W-C 8: the timer in ambient: what it is over the clock, and when the phase ENDS on the clock (a time, never a count that would stand still), Paused, Done, or a stopwatch Running; nothing for no timer',
+  is('pt.ambient', 'WORK · ROUND 1 OF 8/Ends 08:00:30#REST · ROUND 1 OF 8/Paused#DONE/Done#STOPWATCH/Running#/'), got['pt.ambient'])
 check('W-C 7: heart rate recovery in the rest, "−22 bpm since your set" (a rise as "+4", no change "±0"), from 10 s in, and nothing without a reading at the set\'s end or now; no word judges it',
   is('lf.recovery', '\u221222 bpm since your set|+4 bpm since your set|\u00b10 bpm since your set|||'), got['lf.recovery'])
 check('W-C 6: "How did that feel?" once every working set of a lift the phone asks about is done (not before, not on a lift it does not ask about), with the phone\'s three answers',

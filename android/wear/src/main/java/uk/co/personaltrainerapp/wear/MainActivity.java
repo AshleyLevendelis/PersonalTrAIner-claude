@@ -87,7 +87,7 @@ public class MainActivity extends ComponentActivity {
     private LinearLayout stage;
     private ScrollView scroll;
     private LinearLayout ambientView;
-    private Line ambientClock, ambientRest;
+    private Line ambientTop, ambientClock, ambientRest;
     /** Design units to pixels: the face is 480 units across. */
     private float unit = 1f;
 
@@ -113,8 +113,11 @@ public class MainActivity extends ComponentActivity {
         ambientView = new LinearLayout(this);
         ambientView.setOrientation(LinearLayout.VERTICAL);
         ambientView.setGravity(Gravity.CENTER);
+        // AMBIENT (W-C 8): grey on black, no fills (burn-in), three lines: what it is, the time of day, what comes next.
+        ambientTop = new Line(this, unit, 40).add("", Color.parseColor("#999999"), 26, WatchStyle.medium(this)).spacing(0.12f).max(340);
         ambientClock = new Line(this, unit, 120).add("", Color.parseColor("#BBBBBB"), 104, WatchStyle.medium(this));
-        ambientRest = new Line(this, unit, 48).add("", Color.parseColor("#999999"), 34, WatchStyle.medium(this));
+        ambientRest = new Line(this, unit, 48).add("", Color.parseColor("#999999"), 34, WatchStyle.medium(this)).max(360);
+        ambientView.addView(ambientTop, wide());
         ambientView.addView(ambientClock, wide());
         ambientView.addView(ambientRest, wide());
         ambientView.setVisibility(View.GONE);
@@ -247,17 +250,26 @@ public class MainActivity extends ComponentActivity {
         SimpleDateFormat hm = new SimpleDateFormat("HH:mm", Locale.UK);
         ambientClock.text(hm.format(new Date()));
         long left = WorkoutService.LIVE.restEndsAt - SystemClock.elapsedRealtime();
-        // Ambient redraws once a minute, so it says when the rest ends rather than a count that would stand still.
+        String top = "", bottom = "";
+        // Ambient redraws about once a minute: when something ends on the clock, never a count that would stand still.
         if (screen == Screen.TIMER) {
-            // Ambient redraws once a minute: the phase and the round, never a count that would stand still.
-            PhoneTimer.State t = TodayStore.readTimer(this);
-            PhoneTimer.View v = PhoneTimer.at(t, System.currentTimeMillis());
-            ambientRest.text(PhoneTimer.live(t) ? PhoneTimer.kicker(t, v) + " · " + PhoneTimer.line(t, v) : "");
+            String[] a = PhoneTimer.ambient(TodayStore.readTimer(this), System.currentTimeMillis(), java.util.TimeZone.getDefault());
+            top = a[0]; bottom = a[1];
+        } else if (resting() && left > 0) {
+            top = "REST";
+            bottom = "Rest ends " + new SimpleDateFormat("HH:mm:ss", Locale.UK).format(new Date(System.currentTimeMillis() + left));
+        } else if ("cardio".equals(WorkoutService.LIVE.kind) && WorkoutService.LIVE.running) {
+            // Cardio: the time moving under the clock (W14), in whole minutes because ambient redraws once a minute.
+            top = WorkoutService.LIVE.activity == null ? "" : WorkoutService.LIVE.activity.toUpperCase(Locale.UK);
+            bottom = LiftFlow.ambientElapsed(WorkoutService.activeMs(), WorkoutService.paused());
+        } else if ("lift".equals(WorkoutService.LIVE.kind) && WorkoutService.LIVE.running) {
+            // Lifting between sets: the lift he is on and which set is next, so a glance needs no wake.
+            TodayStore.Session s = TodayStore.read(this);
+            TodayStore.Exercise x = s == null ? null : nextExercise(s);
+            if (x != null) { top = x.name.toUpperCase(Locale.UK); bottom = LiftFlow.upNextSet(x, state); }
         }
-        else if (resting() && left > 0) ambientRest.text("Rest ends " + new SimpleDateFormat("HH:mm:ss", Locale.UK).format(new Date(System.currentTimeMillis() + left)));
-        // Cardio: the time moving under the clock (W14), in whole minutes because ambient redraws once a minute.
-        else if ("cardio".equals(WorkoutService.LIVE.kind) && WorkoutService.LIVE.running) ambientRest.text(LiftFlow.ambientElapsed(WorkoutService.activeMs(), WorkoutService.paused()));
-        else ambientRest.text("");
+        ambientTop.text(top);
+        ambientRest.text(bottom);
     }
 
     // ---------------------------------------------------------------- HOME

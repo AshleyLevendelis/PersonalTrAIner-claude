@@ -981,6 +981,13 @@ async function main() {
         && /restRecovery\.text\(LiftFlow\.recovery\(l\.restStartBpm, fresh \? l\.bpm : 0, SystemClock\.elapsedRealtime\(\) - l\.restStartedAt\)\)/.test(m7)
         && !/good|great|slow|fast|well done/i.test(strip(read(`${W}LiftFlow.java`)).slice(strip(read(`${W}LiftFlow.java`)).indexOf('static String recovery('))))
     }
+    {
+      const m8 = strip(read(`${W}MainActivity.java`))
+      check('W-C 8: ambient is three grey lines on black (what, the time of day, what next): the phone\'s timer by PhoneTimer.ambient, the rest by when it ends, cardio by its activity and minutes, lifting by the lift and its next set',
+        /ambientView\.addView\(ambientTop, wide\(\)\);\s*ambientView\.addView\(ambientClock, wide\(\)\);/.test(m8) && /String\[\] a = PhoneTimer\.ambient\(TodayStore\.readTimer\(this\), System\.currentTimeMillis\(\), java\.util\.TimeZone\.getDefault\(\)\);/.test(m8)
+        && /top = "REST";/.test(m8) && /if \(x != null\) \{ top = x\.name\.toUpperCase\(Locale\.UK\); bottom = LiftFlow\.upNextSet\(x, state\); \}/.test(m8)
+        && /ambientTop\.text\(top\);\s*ambientRest\.text\(bottom\);/.test(m8))
+    }
     check('W-C 5: a timer note the phone just sent, with the watch app closed, posts a notification that opens the app on the timer (full-screen where Android allows); the permission is declared',
       /if \(!WorkoutService\.appVisible && PhoneTimer\.wake\(t, System\.currentTimeMillis\(\), TodayStore\.timerSeen\(this\)\)\) TimerService\.wake\(this, t\);/.test(strip(read(`${W}TodayListenerService.java`)))
       && /putExtra\("open", "timers"\)/.test(strip(read(`${W}TimerService.java`))) && /\.setFullScreenIntent\(open, true\)/.test(strip(read(`${W}TimerService.java`)))

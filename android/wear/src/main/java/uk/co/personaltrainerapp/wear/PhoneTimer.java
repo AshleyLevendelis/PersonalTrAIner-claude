@@ -307,4 +307,25 @@ final class PhoneTimer {
 
     /** A countdown preset's words: "5 min". */
     static String minutesLabel(int minutes) { return minutes + " min"; }
+
+    /**
+     * THE TIMER IN AMBIENT (W-C 8): ambient redraws about once a minute, so it never shows a count that would stand
+     * still. Over the clock, what it is ("WORK · ROUND 3 OF 8"); under it, when this phase ends on the clock
+     * ("Ends 14:32:10"), "Paused", "Done", or for a stopwatch that it is running. {top, bottom}.
+     */
+    static String[] ambient(State s, long now, java.util.TimeZone zone) {
+        if (!live(s)) return new String[] { "", "" };
+        View v = at(s, now);
+        String top = "round".equals(s.kind) && !"done".equals(v.phase) ? kicker(s, v) + " · " + headline(s, v) : kicker(s, v);
+        String bottom;
+        if ("done".equals(v.phase)) bottom = "Done";
+        else if (!s.running) bottom = "Paused";
+        else if ("clock".equals(v.phase)) bottom = "Running";
+        else {
+            java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.UK);
+            f.setTimeZone(zone);
+            bottom = "Ends " + f.format(new java.util.Date(now + v.ms));
+        }
+        return new String[] { top, bottom };
+    }
 }
