@@ -17,11 +17,9 @@ import { needsBalanceWork, BALANCE_HOLD } from './pathway'
 // the catalogue note as a DESCRIPTION, never under this heading.
 // ---------------------------------------------------------------------------
 
-/** A catalogue note written for someone with an injury or in rehab: never shown as a reason to someone without one. */
-const INJURY_WRITTEN = /sprain|injur(?!y risk)|rehab|after (?:a|an|your) |surgery|post-op|\bpain\b|\bsore\b|physio/i
-
-export function injuryWrittenNote(note: string | undefined | null): boolean {
-  return !!note && INJURY_WRITTEN.test(note)
+/** A catalogue note written for someone with an injury or in rehab: the catalogue says so (coach_note_for_injury). */
+export function injuryWrittenNote(entry: ExerciseEntry): boolean {
+  return entry.coach_note_for_injury === true
 }
 
 export function whyInYourPlan(
@@ -29,6 +27,9 @@ export function whyInYourPlan(
   slot: Pick<Exercise, 'tier' | 'swapped_for'> | null | undefined,
   profile: Pick<UserProfile, 'injuries' | 'age' | 'training_experience'> | null | undefined,
 ): string | null {
+  // NOT IN HIS PLAN, NO REASON (the lead's review, 3 Dec 2026): an exercise opened from his history or a search is
+  // not "in your plan", so the box is not drawn.
+  if (!slot) return null
   if (slot?.swapped_for) return `You chose it, in place of ${slot.swapped_for}.`
   if (slot?.tier === 'tier_1_primary') return 'The main lift of the day: the session is built around it, and it moves on week by week.'
   const flagged = getFlaggedJoints(profile?.injuries ?? [])
@@ -40,7 +41,7 @@ export function whyInYourPlan(
   if (entry.name === BALANCE_HOLD && profile && needsBalanceWork({ age: profile.age, training_experience: profile.training_experience })) {
     return 'Balance work, for your age: it trains the reflex that keeps you steady on one leg.'
   }
-  const own = entry.coach_note_swap && !injuryWrittenNote(entry.coach_note_swap) ? entry.coach_note_swap : null
+  const own = entry.coach_note_swap && !injuryWrittenNote(entry) ? entry.coach_note_swap : null
   if (entry.mechanics_tier === 'primer') return `Part of the warm-up, to get you ready for the work.${own ? ` ${own}` : ''}`
   return own
 }
