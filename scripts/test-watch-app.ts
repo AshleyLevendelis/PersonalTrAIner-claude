@@ -966,6 +966,14 @@ async function main() {
         && /androidx\.wear\.tiles:tiles:/.test(read('android/wear/build.gradle'))
         && /String opens\(\) \{ return "timers"; \}/.test(strip(read(`${W}TimerTile.java`))) && /String opens\(\) \{ return "home"; \}/.test(strip(read(`${W}TodayTile.java`))))
     }
+    {
+      const m6 = strip(read(`${W}MainActivity.java`)), ts6 = strip(read(`${W}TodayStore.java`)), br6 = strip(read('src/lib/watch-bridge.ts')), wl6 = strip(read('src/components/exercise/WatchLink.tsx')), tp6 = strip(read('src/components/exercise/TodayPanel.tsx'))
+      check('W-C 6: the watch asks after the lift\'s last working set on the rest screen, sends the answer as "lift-effort"; the phone queues it and presses that lift\'s OWN answer button (saved where his tap is), never a second write; the row and the watch ask by one rule',
+        /if \(was != null && LiftFlow\.asksEffort\(was\.askEffort, TodayStore\.done\(this, was\), was\.sets\)\)/.test(m6) && /e\.put\("type", "lift-effort"\);/.test(m6) && /x\.askEffort = e\.optBoolean\("askEffort", false\);/.test(ts6)
+        && /e\.type === 'lift-effort'[\s\S]{0,300}queueWatchSet\(\{[\s\S]{0,300}effort: e\.effort \}\)/.test(br6)
+        && /\[data-testid="lift-effort"\] \[data-effort="\$\{w\.effort\}"\]/.test(wl6) && /btn\?\.getAttribute\('aria-pressed'\) === 'true'\) \{ done\.push\(w\.id\); continue \}/.test(wl6)
+        && (tp6.match(/asksEffort\(ex, currentMesoWeekObj\)/g) ?? []).length === 2 && !/logSet\(/.test(wl6))
+    }
     check('W-C 5: a timer note the phone just sent, with the watch app closed, posts a notification that opens the app on the timer (full-screen where Android allows); the permission is declared',
       /if \(!WorkoutService\.appVisible && PhoneTimer\.wake\(t, System\.currentTimeMillis\(\), TodayStore\.timerSeen\(this\)\)\) TimerService\.wake\(this, t\);/.test(strip(read(`${W}TodayListenerService.java`)))
       && /putExtra\("open", "timers"\)/.test(strip(read(`${W}TimerService.java`))) && /\.setFullScreenIntent\(open, true\)/.test(strip(read(`${W}TimerService.java`)))

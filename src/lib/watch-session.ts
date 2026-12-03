@@ -49,6 +49,8 @@ export interface WatchRow {
   warmupRestSeconds?: number
   /** Set 1's weight as he has said it on the phone (typed or logged), for the watch's Set 1 and rest screens. */
   set1Kg?: number
+  /** The phone asks "How did that feel?" once this lift's sets are done (W-C 6): the watch asks the same. */
+  askEffort?: boolean
 }
 
 /** The planned weight as a number for the watch's − / + ("~100kg" is 100), or null when there is none to change (BW). */
@@ -84,6 +86,7 @@ const watchExercise = (r: WatchRow, done: number, warmDone: number) => ({
   // His ruling 27 Nov 2026, "Adjust reps and weight": the watch steps the weight from here, a notch at a time.
   kg: watchKg(r),
   step: r.stepKg ?? 2.5,
+  ...(r.askEffort ? { askEffort: true } : {}),
   // No number in the plan ("Choose by feel") on kit that takes one: the watch still lets him set the weight.
   ...(watchKg(r) == null && takesAWeight(r) ? { weighable: true } : {}),
   // THE BUILD-UP, before Set 1 (his gym report 1 Dec 2026: "deadlifts went straight to my working sets on the watch").
@@ -156,6 +159,8 @@ export interface WatchSet {
    * never counts toward the weight going up, a best or volume (his 17 Sep ruling). setNumber is the warm-up's own number.
    */
   warmup?: boolean
+  /** "How did that feel?" answered on the watch (W-C 6): pressed on that lift's own answer button. setNumber is 0. */
+  effort?: 'easy' | 'right' | 'hard'
 }
 
 const KEY = 'fitplan_watch_sets'
@@ -164,7 +169,7 @@ const listeners = new Set<() => void>()
 export function waitingWatchSets(): WatchSet[] {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? '[]') as WatchSet[]
-    return Array.isArray(raw) ? raw.filter(s => s && typeof s.id === 'string' && typeof s.name === 'string' && s.setNumber >= 1) : []
+    return Array.isArray(raw) ? raw.filter(s => s && typeof s.id === 'string' && typeof s.name === 'string' && (s.setNumber >= 1 || !!s.effort)) : []
   } catch { return [] }
 }
 
@@ -184,8 +189,9 @@ const sameSet = (a: WatchSet, b: WatchSet) => a.date === b.date && a.exerciseId 
 export function queueWatchSet(s: WatchSet): void {
   const all = waitingWatchSets()
   if (all.some(x => x.id === s.id)) return
-  // An undo is only ever a repeat by its id (above): the same set number can be logged and undone twice in a session.
-  if (s.undo) { write([...all, s].sort((a, b) => a.at - b.at)); return }
+  // An undo, or an answer to "How did that feel?" (W-C 6), is only ever a repeat by its id (above): the same set
+  // number can be logged and undone twice in a session, and an answer can be changed.
+  if (s.undo || s.effort) { write([...all, s].sort((a, b) => a.at - b.at)); return }
   // The same set again after an undo (logged, undone, logged again) waits behind the undo: the old one comes off the
   // list first, then this one is saved with its own numbers.
   if (all.some(x => !x.undo && sameSet(x, s) && !all.some(u => u.undo && sameSet(u, s) && u.at >= x.at))) return

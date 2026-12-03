@@ -219,6 +219,35 @@ check('4a. the set is saved', before4 != null && after4 === before4 + 1, { befor
 check('4b. WITH HIS NUMBERS: 7 reps at the lighter weight, not the plan\'s', set3?.reps === 7 && Math.abs((set3?.kg ?? -1) - lighter) < 0.01, { set3, lighter })
 await shoot('watch-sets-his-numbers')
 
+console.log('\n  4c. HOW DID THAT FEEL, ANSWERED ON THE WATCH (W-C 6)')
+check('4c. the watch is told the phone will ask about this lift (a loaded lift with a number, an ordinary week)', target?.askEffort === true && target?.sets === 3, { askEffort: target?.askEffort, sets: target?.sets })
+await ev(`(() => { window.__watchInbox = ${JSON.stringify([
+  { id: 'fx1', type: 'lift-effort', date: sent?.date, exerciseId: target?.id, name: target?.name, effort: 'easy', at: now + 12 },
+])}; window.__watchWake && window.__watchWake() })()`)
+const felt = await until(() => ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.exercise_name === ${JSON.stringify(target?.name ?? '')} && !r.is_warmup && r.set_number === 3).map(r => r.rpe)[0] ?? null`), v => v === 5, 30)
+check('4d. "Too easy" on the watch is saved where the phone\'s tap saves it: the last working set\'s effort (5), its button pressed on the phone',
+  felt === 5 && (await ev(`!!document.querySelector('[data-exercise-name=${JSON.stringify(target?.name ?? '')}] [data-testid="lift-effort"] [data-effort="easy"][aria-pressed="true"]')`)) === true,
+  { felt, q: await ev(`localStorage.getItem('fitplan_watch_sets')`), any: await ev(`document.querySelectorAll('[data-testid="lift-effort"]').length`), rows: await ev(`[...document.querySelectorAll('[data-exercise-name]')].map(r => r.dataset.exerciseName + ':' + !!r.querySelector('[data-set-tick]'))`), logs: await ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.exercise_name === ${JSON.stringify(target?.name ?? '')}).map(r => r.set_number + (r.is_warmup ? 'w' : '') + ':' + r.rpe)`) })
+await ev(`(() => { window.__watchInbox = ${JSON.stringify([
+  { id: 'fx2', type: 'lift-effort', date: sent?.date, exerciseId: target?.id, name: target?.name, effort: 'easy', at: now + 13 },
+])}; window.__watchWake && window.__watchWake() })()`)
+await wait(2500)
+check('4e. the same answer sent again (a repeat from the watch) is not a second tap: it stays "Too easy", never taken back',
+  (await ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.exercise_name === ${JSON.stringify(target?.name ?? '')} && !r.is_warmup && r.set_number === 3).map(r => r.rpe)[0] ?? null`)) === 5
+  && (await ev(`JSON.parse(localStorage.getItem('fitplan_watch_sets') || '[]').filter(x => x.effort).length`)) === 0)
+await ev(`(() => { window.__watchInbox = ${JSON.stringify([
+  { id: 'fx3', type: 'lift-effort', date: sent?.date, exerciseId: target?.id, name: target?.name, effort: 'hard', at: now + 14 },
+])}; window.__watchWake && window.__watchWake() })()`)
+const changedFeel = await until(() => ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.exercise_name === ${JSON.stringify(target?.name ?? '')} && !r.is_warmup && r.set_number === 3).map(r => r.rpe)[0] ?? null`), v => v === 10, 30)
+check('4f. a CHANGED answer from the watch ("Too hard" after "Too easy") replaces it, as a second tap on the phone would', changedFeel === 10, changedFeel)
+await ev(`(() => { window.__watchInbox = ${JSON.stringify([
+  { id: 'fx4', type: 'lift-effort', date: sent?.date, exerciseId: target?.id, name: target?.name, effort: 'right', at: now + 15 },
+  { id: 'fx5', type: 'lift-effort', date: sent?.date, exerciseId: target?.id, name: target?.name, effort: 'easy', at: now + 16 },
+])}; window.__watchWake && window.__watchWake() })()`)
+const lastFeel = await until(() => ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.exercise_name === ${JSON.stringify(target?.name ?? '')} && !r.is_warmup && r.set_number === 3).map(r => r.rpe)[0] ?? null`), v => v === 5, 30)
+const leftQueued = await until(() => ev(`JSON.parse(localStorage.getItem('fitplan_watch_sets') || '[]').filter(x => x.effort).length`), v => v === 0, 20)
+check('4g. two answers arriving together: the LATER one stands ("Too easy"), the earlier one is never pressed over it, and neither is left waiting', lastFeel === 5 && leftQueued === 0, { lastFeel, leftQueued })
+
 console.log('\n  5. UNDO ON THE WATCH')
 await ev(`(() => { window.__watchInbox = ${JSON.stringify([
   { id: 'u3', type: 'set-undo', date: sent?.date, exerciseId: target?.id, name: target?.name, setNumber: 3, at: now + 20 },

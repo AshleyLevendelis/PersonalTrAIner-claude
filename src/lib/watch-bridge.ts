@@ -209,6 +209,9 @@ export async function applyWatchEvents(events: readonly unknown[], ctx: WatchCon
         // THE WATCH HAS NO TIMER NOTE (wiped, reinstalled, re-paired: the lead's review N5): always answered, never held
         // back as "the same as last time".
         resendTimer?.()
+      } else if (e.type === 'lift-effort' && typeof e.name === 'string' && typeof e.date === 'string' && (e.effort === 'easy' || e.effort === 'right' || e.effort === 'hard')) {
+        // "HOW DID THAT FEEL?" ANSWERED ON THE WATCH (W-C 6): queued like a set, and pressed on that lift's own answer.
+        queueWatchSet({ id: String(e.id ?? `${e.date}:${e.exerciseId}:effort:${e.at}`), date: e.date, exerciseId: String(e.exerciseId ?? ''), name: e.name, setNumber: 0, at: num(e.at) ?? Date.now(), effort: e.effort })
       } else if ((e.type === 'set' || e.type === 'set-undo') && typeof e.name === 'string' && num(e.setNumber) != null && typeof e.date === 'string') {
         const undo = e.type === 'set-undo'
         const reps = num(e.reps), kg = num(e.kg)

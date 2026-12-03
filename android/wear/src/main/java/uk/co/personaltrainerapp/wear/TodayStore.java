@@ -42,6 +42,8 @@ final class TodayStore {
          */
         boolean byFeel;
         String feel = "";
+        /** The phone asks "How did that feel?" once this lift's sets are done (a loaded lift with a number, not a deload or testing week): W-C 6. */
+        boolean askEffort;
         /**
          * THE BUILD-UP (his gym report, 1 Dec 2026): each row's reps and weight (NaN: no weight), how many the phone has
          * logged, and the rest after the last one in seconds. Empty when the phone draws no build-up.
@@ -189,6 +191,7 @@ final class TodayStore {
                 x.phoneDone = Math.max(0, e.optInt("done", 0));
                 x.kg = e.has("kg") && !e.isNull("kg") ? e.optDouble("kg", -1) : -1;
                 x.step = e.optDouble("step", 2.5);
+                x.askEffort = e.optBoolean("askEffort", false);
                 if (x.kg < 0 && e.optBoolean("weighable", false)) { x.byFeel = true; x.feel = x.load; x.load = ""; x.kg = 0; }
                 x.planOnly = prefs(c).getBoolean(planKey(x.id), false);
                 JSONArray wu = e.optJSONArray("warmups");
@@ -245,6 +248,11 @@ final class TodayStore {
 
     /** The phone's timer as it last sent it (watch-timer.ts). */
     static void saveTimer(Context c, String json) { prefs(c).edit().putString("timer", json).apply(); }
+
+    /** The answer to "How did that feel?" sent from the watch for a lift today ("easy", "right", "hard"), or "" (W-C 6). */
+    static String effort(Context c, String date, String id) { return prefs(c).getString("effort:" + date + ":" + id, ""); }
+
+    static void saveEffort(Context c, String date, String id, String effort) { prefs(c).edit().putString("effort:" + date + ":" + id, effort).apply(); }
 
     /** Whether any timer note is kept at all (none after a wipe or a fresh install). */
     static boolean hasTimer(Context c) { return prefs(c).getString("timer", null) != null; }

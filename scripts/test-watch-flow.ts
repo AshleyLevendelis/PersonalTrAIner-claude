@@ -453,6 +453,9 @@ public final class FlowCheck {
             PhoneTimer.State pausedNow = pt("countdown", false, 0, 60_000, 0, 0, 0, 0, 0, false); pausedNow.countdownMs = 300_000; pausedNow.changedAt = T;
             out("pt.wake", PhoneTimer.wake(justNow, T + 2_000, "") + "," + PhoneTimer.wake(justNow, T + 2_000, PhoneTimer.key(justNow)) + "," + PhoneTimer.wake(resent, T + 600_000, "")
                 + "," + PhoneTimer.wake(pausedNow, T + 2_000, "") + "," + PhoneTimer.wake(justNow, T + 301_000, ""));
+            // W-C 6: asked once every working set of a lift the phone asks about is done, in the phone's words.
+            out("lf.effort", LiftFlow.asksEffort(true, 3, 3) + "," + LiftFlow.asksEffort(true, 2, 3) + "," + LiftFlow.asksEffort(false, 3, 3) + "," + LiftFlow.asksEffort(true, 0, 0)
+                + "|" + LiftFlow.EFFORT_ASK + "|" + LiftFlow.effortLabel("easy") + "/" + LiftFlow.effortLabel("right") + "/" + LiftFlow.effortLabel("hard") + "|" + String.join(",", LiftFlow.EFFORTS));
             // W-C 4, THE TILES' WORDS.
             out("tile.today", String.join("|", TileWords.today("2026-12-03", "2026-12-03", "Push day", 6, null)) + "#" + String.join("|", TileWords.today("2026-12-03", "2026-12-03", "", 0, "Easy jog"))
                 + "#" + String.join("|", TileWords.today("2026-12-03", "2026-12-03", "", 0, null)) + "#" + String.join("|", TileWords.today("2026-12-02", "2026-12-03", "Push day", 6, null))
@@ -718,6 +721,8 @@ check('W-B: ROUND n OF 8 over the time, the phase word beside it, one line on wh
   is('pt.wb', 'ROUND 1 OF 8/READY/Round 1 starts when this hits zero/true#ROUND 1 OF 8/WORK/10s rest next/true#ROUND 1 OF 8/REST/Round 2 starts when this hits zero/true#ROUND 8 OF 8/WORK/Last round/true#ALL 8 ROUNDS/DONE/Log it on your phone, or reset/false#Paused/false#MINUTE 2 OF 10/Minute 3 starts when this hits zero#log#ROUND 4 OF 8'), got['pt.wb'])
 check('the buzzes: 3-2-1 and work as the get-ready ends, then the planned flow\'s own (rest, 3-2-1 before work after a 10 s rest, the end)',
   is('pt.buzz', '7c 8c 9c 10w 20t 30r 37c 38c 39c 40w 50t 60r 67c 68c 69c 70w 80t 90e'), got['pt.buzz'])
+check('W-C 6: "How did that feel?" once every working set of a lift the phone asks about is done (not before, not on a lift it does not ask about), with the phone\'s three answers',
+  is('lf.effort', 'true,false,false,false|How did that feel?|Too easy/About right/Too hard|easy,right,hard'), got['lf.effort'])
 check('W-C 5: the watch app is brought up for a timer the phone JUST started, not one already shown, a re-send ten minutes on, a pause, or one already over',
   is('pt.wake', 'true,false,false,false,false'), got['pt.wake'])
 check('W-C 4: today\'s tile names the session and its exercises, a cardio day its session, a rest day as one, and a session from another day is never shown as today\'s',

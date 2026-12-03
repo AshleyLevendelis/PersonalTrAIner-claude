@@ -602,6 +602,14 @@ public class MainActivity extends ComponentActivity {
             line(40).add(LiftFlow.upNextSet(x, state) + " · ", LABEL, 26, semibold())
                     .add(LiftFlow.upNextLoad(x, state, workKg(x), TodayStore.reps(this, x)), FG, 32, bold()).max(390);
         }
+        // HOW DID THAT FEEL (W-C 6): after the last working set of a lift the phone would ask about, its three answers.
+        TodayStore.Exercise was = s == null ? null : exerciseById(s, WorkoutService.LIVE.restAfterId);
+        if (was != null && LiftFlow.asksEffort(was.askEffort, TodayStore.done(this, was), was.sets)) {
+            String said = TodayStore.effort(this, s.date, was.id);
+            line(28).add(LiftFlow.EFFORT_ASK, LABEL, 22, semibold()).max(360);
+            LinearLayout feel = row();
+            for (String e : LiftFlow.EFFORTS) effortChip(feel, LiftFlow.effortLabel(e), e.equals(said), v -> sendEffort(s, was, e));
+        }
         space(8);
         LinearLayout nudge = row();
         small(nudge, "−15s", v -> nudgeRest(-1));
@@ -612,6 +620,39 @@ public class MainActivity extends ComponentActivity {
         space(36);
         redrawLive();
         tick();
+    }
+
+    private TodayStore.Exercise exerciseById(TodayStore.Session s, String id) {
+        if (id == null) return null;
+        for (TodayStore.Exercise e : s.exercises) if (id.equals(e.id)) return e;
+        return null;
+    }
+
+    /** One of the three answers, smaller than a control so three fit across the face; the chosen one lit. */
+    private void effortChip(LinearLayout parent, String words, boolean lit, View.OnClickListener onClick) {
+        TextView t = pill(words, 20, lit ? WatchStyle.ON_MINT : WatchStyle.ON_OUTLINE,
+                lit ? WatchStyle.outlinePill(u(28), 1.5f * unit, WatchStyle.MINT) : WatchStyle.outlinePill(u(28), 1.5f * unit, WatchStyle.CARD_2));
+        t.setOnClickListener(onClick);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(u(122), u(56));
+        lp.leftMargin = u(4); lp.rightMargin = u(4);
+        parent.addView(t, lp);
+    }
+
+    /** The answer to the phone, which presses that lift's own button (saved where the phone's is); the same answer again takes it back there. */
+    private void sendEffort(TodayStore.Session s, TodayStore.Exercise x, String effort) {
+        try {
+            JSONObject e = new JSONObject();
+            e.put("type", "lift-effort");
+            e.put("date", s.date);
+            e.put("exerciseId", x.id);
+            e.put("name", x.name);
+            e.put("effort", effort);
+            e.put("at", System.currentTimeMillis());
+            PhoneLink.send(this, e);
+        } catch (Exception ignored) { /* our own object */ }
+        TodayStore.saveEffort(this, s.date, x.id, effort);
+        content.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
+        showRest();
     }
 
     /** The next working set's weight as its screen shows it, or -1 for a lift with no weight. */

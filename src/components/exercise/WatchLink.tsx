@@ -95,6 +95,16 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
       let acted = false
       const todays = sets.filter(x => x.date === today)
       for (const w of todays) {
+        // "HOW DID THAT FEEL?" FROM THE WATCH (W-C 6): that lift's own answer button, pressed once (saved where the
+        // phone's tap is). It waits until the lift's last set is saved and the question is drawn; done once it reads pressed.
+        if (w.effort) {
+          const btn = [...listEl.querySelectorAll<HTMLElement>('[data-exercise-name]')].filter(r => r.dataset.exerciseName === w.name)
+            .map(r => r.querySelector<HTMLElement>(`[data-testid="lift-effort"] [data-effort="${w.effort}"]`)).find(Boolean)
+          const later = todays.some(u => u.effort && u.name === w.name && u.at > w.at)
+          if (later || btn?.getAttribute('aria-pressed') === 'true') { done.push(w.id); continue }
+          if (btn && !acted && !pressed.current.has(w.id)) { pressed.current.add(w.id); btn.click(); acted = true; setTimeout(() => setRecheck(n => n + 1), 700) }
+          continue
+        }
         // AN UNDO: the receipt's delete, pressed twice (delete, then confirm); done once no saved set of that number is left.
         if (w.undo) {
           if (done.includes(w.id)) continue

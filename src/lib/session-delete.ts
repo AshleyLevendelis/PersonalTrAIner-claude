@@ -63,7 +63,7 @@ export async function deleteLoggedSession(userId: string, sessionId: string): Pr
   // table with no working sets, and deleting one would wipe a missed mark or a move. Refused here, for every caller.
   if (deleted.working === 0) return { ok: false, reason: 'That day has no logged sets, so there is no session to delete.' }
   // Sets from the watch still waiting for the Exercise tab would be saved after the delete and bring the session back.
-  if (waitingWatchSets().some(w => w.date === date && !w.undo)) return { ok: false, reason: 'Some sets from your watch are still being saved. Try again in a moment.' }
+  if (waitingWatchSets().some(w => w.date === date && !w.undo && !w.effort)) return { ok: false, reason: 'Some sets from your watch are still being saved. Try again in a moment.' }
   if (!sessionRowsChanged(userId, date, 'forget')) return { ok: false, reason: 'Some of those sets are still sending. Try again in a moment.' }
   const { error: d1 } = await supabase.from('exercise_set_logs').delete().eq('session_id', sessionId)
   // One DELETE is all or nothing, so a refused one took nothing.

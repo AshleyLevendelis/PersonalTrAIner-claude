@@ -505,4 +505,17 @@ final class LiftFlow {
 
     /** The weight and reps a fresh set opens on: the plan's unless the setting carries his change. */
     static boolean carryChange() { return CARRY_CHANGED_SET_TO_NEXT_SET; }
+
+    /*
+     * HOW DID THAT FEEL, ON THE WATCH (W-C 6, the lead's list): the phone's own question after a lift's last working
+     * set, the same three answers in its words (coach-voice effortLabel). The answer goes to the phone, which presses
+     * that lift's own answer button, so it is saved where the phone's is (lift-effort, the last working set's effort).
+     */
+    static final String EFFORT_ASK = "How did that feel?";
+    static final String[] EFFORTS = { "easy", "right", "hard" };
+
+    static String effortLabel(String effort) { return "easy".equals(effort) ? "Too easy" : "right".equals(effort) ? "About right" : "Too hard"; }
+
+    /** Asked once every working set of a lift the phone would ask about is done. */
+    static boolean asksEffort(boolean ask, int done, int sets) { return ask && sets > 0 && done >= sets; }
 }
