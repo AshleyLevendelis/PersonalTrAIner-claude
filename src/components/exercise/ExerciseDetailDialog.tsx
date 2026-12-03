@@ -36,7 +36,7 @@ import { useEffect, useState } from 'react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Trophy, Play } from 'lucide-react'
-import { formVideoUrl } from '@/lib/exercise-video'
+import { formVideoUrl } from '@/lib/form-video-url'
 import { getExerciseEntry, getExerciseId, jointListDisplay } from '@/lib/exercise-db'
 import { formatCompletedSummary } from '@/lib/session-derive'
 import {

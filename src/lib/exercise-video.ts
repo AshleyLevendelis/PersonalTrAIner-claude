@@ -5,7 +5,7 @@
 // the chat draws a "Watch a video" button to a YouTube search the app builds from the catalogue's own name.
 // ---------------------------------------------------------------------------
 import { EXERCISE_DATABASE, searchExerciseCatalogByWords } from './exercise-db'
-import { cardioKindsFor } from './cardio-kinds'
+import { formVideoUrl } from './form-video-url'
 
 /**
  * CARDIO THE APP KNOWS BY NAME (3 Dec 2026, his "How do I do assault bike?" then "Show me a video"): the chooser's
@@ -13,11 +13,12 @@ import { cardioKindsFor } from './cardio-kinds'
  * They are read as whole names, with the names people call them ("air bike" is an assault bike, never an Air Squat).
  */
 const CARDIO_ALIASES: Record<string, string> = { 'air bike': 'Assault Bike', 'echo bike': 'Assault Bike', 'fan bike': 'Assault Bike', 'airdyne': 'Assault Bike', 'rower': 'Rowing Machine', 'stairmaster': 'Stair Climber', 'skierg': 'Ski Erg', 'cross trainer': 'Elliptical', 'skipping rope': 'Skipping' }
-const PLAIN_CARDIO = new Set(['Walk', 'Jog', 'Run', 'Hike', 'Cycling', 'Swim'])
+/** The chooser's machines and drills (cardio-kinds.ts), written out here so the first download does not grow. */
+const CARDIO_NAMES = ['Hill Sprints', 'Skipping', 'Treadmill', 'Assault Bike', 'Exercise Bike', 'Rowing Machine', 'Elliptical', 'Stair Climber', 'Ski Erg']
 let cardioNames: { name: string; key: string }[] | null = null
 function cardioCatalogue(): { name: string; key: string }[] {
   if (!cardioNames) {
-    const named = cardioKindsFor('full_gym').filter(k => !PLAIN_CARDIO.has(k.activity)).map(k => ({ name: k.activity, key: singular(norm(k.activity)) }))
+    const named = CARDIO_NAMES.map(name => ({ name, key: singular(norm(name)) }))
     const aliases = Object.entries(CARDIO_ALIASES).map(([k, name]) => ({ name, key: singular(norm(k)) }))
     cardioNames = [...named, ...aliases].sort((a, b) => b.key.length - a.key.length)
   }
@@ -43,7 +44,7 @@ function catalogue(): { name: string; key: string }[] {
 }
 
 /** The catalogue exercise this text names, the longest match winning ("Barbell Back Squat" over "Squat"); null when none. */
-export function exerciseNamedIn(text: string | null | undefined, opts: { wholeNameOnly?: boolean } = {}): string | null {
+export function exerciseNamedIn(text: string | null | undefined, opts: { wholeNameOnly?: boolean; catalogueOnly?: boolean } = {}): string | null {
   if (!text) return null
   // A web address is not words ("com" found a Compound Chest Press by its prefix, in his live test's video reply).
   // A GREETING IS NOT AN EXERCISE (his live test, 23 Nov 2026: "Good morning. How can I improve my cardio conditioning
@@ -51,7 +52,8 @@ export function exerciseNamedIn(text: string | null | undefined, opts: { wholeNa
   // not followed by more of the exercise's name, is taken out before anything is matched; "how do I do good mornings?"
   // still finds the hinge.
   const t = singular(norm(text.replace(/(?:https?:\/\/|www\.)\S+/gi, ' ').replace(GREETING, ' ')))
-  const whole = catalogue().find(n => t.includes(n.key))?.name ?? cardioCatalogue().find(n => t.includes(n.key))?.name
+  // Cardio is read from HIS words only: the coach suggesting an assault bike is not him asking about one.
+  const whole = catalogue().find(n => t.includes(n.key))?.name ?? (opts.catalogueOnly ? undefined : cardioCatalogue().find(n => t.includes(n.key))?.name)
   if (whole || opts.wholeNameOnly) return whole ?? null
   // A shorter or reordered name ("lunges", "a barbell back squat"): the app's own exercise search over his words, the
   // longest run of words that finds something winning, so "back squat" is tried before "squat".
@@ -88,10 +90,7 @@ const STOP = new Set(['how', 'do', 'does', 'did', 'i', 'you', 'we', 'to', 'a', '
   'knee', 'knees', 'hip', 'hips', 'posture', 'brace', 'breathe', 'breathing', 'stay', 'motivated', 'eat', 'cook', 'meal',
   'meals', 'sleep', 'lose', 'gain', 'weight', 'fat', 'muscle', 'build', 'grip'])
 
-/** A YouTube search for this exercise's form: what the chat's video button and the How to tab's link both open. */
-export function formVideoUrl(exercise: string): string {
-  return `https://www.youtube.com/results?search_query=${encodeURIComponent(`${exercise} exercise form tutorial`)}`
-}
+
 
 /**
  * The video button for a coach reply, or null. Asked of HIS message (did he ask how, or for a video?) and named from his
@@ -102,7 +101,7 @@ export function formVideoFor(userText: string | null | undefined, replyText: str
   // WHAT HE SAID BEFORE ONLY ANSWERS A BARE REQUEST FOR A VIDEO ("show me a video"), never another how-to (QA, 14 Nov
   // 2026: "how do I brace my core?" after an RDL question got "Watch a video: Romanian Deadlifts").
   const asksForVideo = /\b(videos?|clips?|tutorials?|demo|show me)\b/i.test(userText)
-  const exercise = exerciseNamedIn(userText) ?? exerciseNamedIn(replyText, { wholeNameOnly: true })
+  const exercise = exerciseNamedIn(userText) ?? exerciseNamedIn(replyText, { wholeNameOnly: true, catalogueOnly: true })
     ?? (asksForVideo ? exerciseNamedIn(earlierUserText) ?? howToPhrase(earlierUserText) : null)
   return exercise ? { exercise, url: formVideoUrl(exercise) } : null
 }
@@ -112,7 +111,7 @@ export function formVideoFor(userText: string | null | undefined, replyText: str
  * own words when the app knows no exercise by that name. A search promises no particular video (his 17 Nov "YouTube
  * search" ruling), so his phrase is an honest thing to search; at most four words, never a question about a body part.
  */
-export function howToPhrase(text: string | null | undefined): string | null {
+function howToPhrase(text: string | null | undefined): string | null {
   const m = /\bhow (?:do|should|can|would) (?:i|you|we) (?:do |perform |use )?(?:an? |the |my )?([a-z][a-z' -]{1,40}?)\s*[?.!]*\s*$/i.exec(text ?? '')
   if (!m) return null
   const words = m[1].trim().split(/\s+/)
