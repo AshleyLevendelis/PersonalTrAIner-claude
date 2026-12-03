@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // verify:live-test-nov14 — HIS EVENING LIVE TEST, 14 NOV 2026, ON THE REAL SCREENS AT 390px.
-//   A. the chat: "how do I do box jumps?" gets the app's "Watch a video" button (https, YouTube, new tab, 44px);
+//   A. the chat: "how do I do box jumps?" gets the app's "Find a video on YouTube" button (https, YouTube, new tab, 44px);
 //      "show me a video" gets it again and a bare address the coach typed becomes a link; a long change row on an
 //      offer keeps the new half wide enough to read (his screenshot: one or two letters a line);
 //   B. Nutrition (the whole app): a day on the shopping list whose dinner changed since says so, with "Update list",
@@ -82,7 +82,7 @@ await until(() => page.evaluate(() => !!document.querySelector('textarea')), v =
 check('A0. the chat is up', await page.evaluate(() => !!document.querySelector('textarea')))
 check('A1. "how do I do box jumps?" is sent', await say('how do I do box jumps?'))
 const v1 = await until(videoButtons, v => Array.isArray(v) && v.length >= 1)
-check('A2. the reply carries a "Watch a video" button for Box Jumps', v1?.length === 1 && /Watch a video: Box Jumps/.test(v1[0].text), v1)
+check('A2. the reply carries a "Find a video on YouTube" button for Box Jumps', v1?.length === 1 && /Find a video on YouTube: Box Jumps/.test(v1[0].text), v1)
 check('A3. ...to a YouTube search the app built: https, the exercise\'s name', v1?.[0]?.href === 'https://www.youtube.com/results?search_query=Box%20Jumps%20exercise%20form%20tutorial', v1?.[0]?.href)
 check('A4. ...opening in a new tab, safely', v1?.[0]?.target === '_blank' && /noopener/.test(v1?.[0]?.rel ?? ''), v1?.[0])
 check('A5. ...a thumb\'s height (44px)', (v1?.[0]?.h ?? 0) >= 44, v1?.[0]?.h)
@@ -97,7 +97,7 @@ check('A9. a plain question gets no video button', await say('did I train well t
 const sessionNames = await page.evaluate(() => window.__todaysExercises ?? null)
 check('A9c. "Show me videos of today\'s exercises" is sent', await say("Show me videos of today's exercises"))
 const v3 = await until(videoButtons, v => Array.isArray(v) && v.length > 2)
-const added = (v3 ?? []).slice(2).map(b => b.text.replace(/^Watch a video: /, ''))
+const added = (v3 ?? []).slice(2).map(b => b.text.replace(/^Find a video on YouTube: /, ''))
 check('A9d. it draws a button for EACH exercise of today\'s session (not one, and not one that is not in it)', added.length >= 3 && new Set(added).size === added.length && !added.includes('Scapular Pull-Ups') && (!Array.isArray(sessionNames) || JSON.stringify(added) === JSON.stringify(sessionNames)), { added, sessionNames })
 await shot('video-session')
 await shot('video-2')

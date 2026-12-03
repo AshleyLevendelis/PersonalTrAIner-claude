@@ -30,7 +30,8 @@ import { fileURLToPath } from 'url'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (p: string) => readFileSync(join(ROOT, p), 'utf8')
 const client = read('src/components/ChatAssistant.tsx')
-const server = read('supabase/functions/chat-gemini/index.ts')
+// The reply door (text-like-a-coach.ts) reads the request's context too (held_lifts, 3 Dec 2026).
+const server = read('supabase/functions/chat-gemini/index.ts') + read('supabase/functions/chat-gemini/text-like-a-coach.ts')
 
 /**
  * The server with its comments removed.

@@ -24,6 +24,7 @@ import { pregnancyEatingCheck, pregnancyLastResort } from "./pregnancy-eating.ts
 import { detectPlanPromise, PLAN_PROMISE_NUDGE, PLAN_PROMISE_FLOOR } from "../_shared/plan-promise.ts";
 import { detectTodayClaim, todayClaimFloor, todayClaimNudge, type TodayFacts } from "../_shared/today-claim.ts";
 import { liftDosesBlock, readLiftDoses } from "../_shared/dose-claim.ts";
+import { openerWin, readTrainingFacts } from "../_shared/plan-names-claim.ts";
 import type { GeminiLegResult, GeminiPart } from "../_shared/gemini-parts.ts";
 import { userNamedFood, isAdviceQuestion, isEvaluationQuestion, statedDurationsMinutes, eventTiming, statedDurationsSeconds, statedCount, statedEffort, statedDistancesKm, statedMinutes, circuitBlocksStated } from "../_shared/message-evidence.ts";
 
@@ -2560,6 +2561,8 @@ async function handleChatRequest(req: Request): Promise<Response> {
           question,
           partOfDay: part === "morning" || part === "afternoon" || part === "evening" ? part : null,
           trainedToday: typeof context?.trained_today === "boolean" ? context.trained_today : null,
+          training: readTrainingFacts(o.training),
+          win: openerWin(fixed),
         }, (prompt) => coachShortLine(prompt, 4000))
         : null;
       if (written?.by === "fixed" && written.why && written.why !== "no writer") console.log(`[chat-gemini] opener: fixed one used: ${written.why}`);
@@ -3350,8 +3353,8 @@ FUNCTION CALL RULES (CRITICAL):
 - When genuinely unsure if the user wants a change applied, don't call a propose_* tool at all — ask in plain text first, and only call the tool on their next, unambiguous reply.
 
 VIDEO & DEMONSTRATION REQUESTS:
-- NEVER type a link or a web address. The APP puts a "Watch a video" button under your reply whenever they ask how to do an exercise or ask for a video, built from the exercise's own name (the owner's live test, 14 Nov 2026: a link you typed came out as text that could not be opened).
-- When they ask for a video, demonstration or visual guide, NEVER say "I can't send videos". Name the exercise in your reply (so the button finds it), say the video is just below, and give one or two form cues to watch for.
+- NEVER type a link or a web address. The APP puts a "Find a video on YouTube" button under your reply whenever they ask how to do an exercise or ask for a video, built from the exercise's own name (the owner's live test, 14 Nov 2026: a link you typed came out as text that could not be opened).
+- When they ask for a video, demonstration or visual guide, NEVER say "I can't send videos" or "I can't play videos in chat", and never send them to the How to tab instead: the app puts a "Find a video on YouTube" button under your reply, for any exercise or cardio machine they named in this message or the one before, on today's plan or not. Name the exercise in your reply (so the button finds it), say the video is just below, and give one or two form cues to watch for.
 
 MEMORY & GOALS (VISION-ARCHITECTURE.md §1 Part 2):
 - Call record_fact/record_goal/record_context_fact ONLY when the user clearly and directly states a preference, goal, or constraint about themselves. Never infer one from an incidental mention — "I had eggs today" is not a fact; "I can't stand eggs" is.

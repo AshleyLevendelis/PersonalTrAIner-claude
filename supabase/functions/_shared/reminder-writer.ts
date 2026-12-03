@@ -24,7 +24,9 @@
 //   - more than one emoji;
 //   - not opening with a greeting: her WhatsApp shape ("Hey Ashley, are you ready..."), widened 25 Nov 2026 to
 //     the time of day ("Morning Ashley, ...") so every reminder does not start with the same word;
-//   - a message carrying one-tap answers that does not end on a question.
+//   - a message carrying one-tap answers that does not end on a question;
+//   - an exercise, kit, body part or session type that today's plan does not hold, a physiology reason the app never
+//     gave ("plateau", "nervous system"), or praise with no fact behind it (3 Dec 2026, plan-names-claim.ts).
 // Any refusal, a slow or failed call, or no key: the fixed sentence goes.
 //
 // Everything that touches the world is handed in (`call`), so
@@ -32,6 +34,8 @@
 // ---------------------------------------------------------------------------
 import type { CoachMoment, MomentFacts } from './coach-moments.ts'
 import { detectTodayClaim } from './today-claim.ts'
+import { strayTrainingWord, unfoundedPraise, type TrainingFacts } from './plan-names-claim.ts'
+import { namesInventedCause } from './dose-claim.ts'
 
 export const MAX_REMINDER_CHARS = 240
 
@@ -65,7 +69,7 @@ function purpose(moment: CoachMoment, f: MomentFacts): string {
     }
     case 'pattern_spotted': {
       const p = f.pattern
-      if (p?.kind === 'stuck_lift') return `${p.lift} has been at ${p.weight} for ${p.sessions} sessions with no rep gained. Say it is normal and fixable, and offer the fix. End on that offer as one short question.`
+      if (p?.kind === 'stuck_lift') return `${p.lift} has been at ${p.weight} for ${p.sessions} sessions with no rep gained. Say only that, plainly, and offer to look at it. Never give a reason for it: no plateau, nervous system, stimulus or adaptation; the app has not said why it held. End on that offer as one short question.`
       if (p?.kind === 'too_hard') return `They have answered "too hard" on ${p.times} lifts in the last week. Say tiredness is building, and offer a lighter next session so they recover. End on that offer as one short question.`
       return `Their protein has been short on ${p?.days ?? 3} days running. Offer a hand closing the gap, never naming a food. End on that offer as one short question.`
     }
@@ -105,7 +109,7 @@ export function reminderPrompt(moment: CoachMoment, f: MomentFacts): string {
     `Start with a greeting that fits the time of day ("Hey", ${f.localHour < 12 ? '"Morning"' : f.localHour >= 17 ? '"Evening"' : '"Afternoon"'})${name ? `, then "${name}"` : ''}, and keep it to one or two short sentences, under 200 characters. Lead with the thing that matters, not with small talk.`,
     'Where it fits, add one short why in plain words, so they learn something.',
     (moment.chips ?? []).length > 0 ? `It offers something: end on ONE short question, and the app puts these answers under it: ${moment.chips.map(c => `"${c}"`).join(' / ')}. Make the question one those answer.` : '',
-    'Rules: no number unless it is one given above; never name a food or a drink; never say they trained, ate or did anything the facts above do not say; no lists, no formatting; at most one emoji; never mention being an AI.',
+    'Rules: no number unless it is one given above; never name an exercise, a piece of kit, a body part or a kind of session that is not named above (if no session is named, name none); never praise them for something the facts above do not say; never name a food or a drink; never say they trained, ate or did anything the facts above do not say; no lists, no formatting; at most one emoji; never mention being an AI.',
     `For reference, a plain version: "${moment.text}" Write your own, warmer and more natural; do not copy it.`,
     'Reply with the message only.',
   ].filter(Boolean).join('\n')
@@ -134,6 +138,13 @@ export interface LineRules {
   mustEndWith?: string | null
   /** The message carries one-tap answers (25 Nov 2026): it must end on a question. */
   mustEndQuestion?: boolean
+  /**
+   * TODAY'S CARD AS SHOWN, or what else the moment is about (3 Dec 2026, "heavy squats" on a pull day): the only
+   * exercises, kit, body parts and session types the line may name (plan-names-claim.ts). Absent: it may name none.
+   */
+  training?: TrainingFacts
+  /** The win this moment is about, by the words it can be named in; null when the moment is no win (no praise). */
+  win?: string[] | null
 }
 
 /** Is this coach-written line safe to show in place of the fixed sentence? */
@@ -155,12 +166,50 @@ export function checkCoachLine(raw: string | null | undefined, r: LineRules): Re
   if ((text.match(EMOJI) ?? []).length > 1) return { ok: false, why: 'more than one emoji' }
   const claim = detectTodayClaim(text, { partOfDay: r.partOfDay, trainedToday: r.trainedToday })
   if (claim) return { ok: false, why: `a wrong claim about her day (${claim.kind})` }
+  // The app's own sentence names only what the moment is about, so its words count as names (never as muscles).
+  const strayWord = strayTrainingWord(text, { ...(r.training ?? {}), extra: [...(r.training?.extra ?? []), r.fixed] })
+  if (strayWord) return { ok: false, why: `names training today's plan does not hold (${strayWord})` }
+  if (namesInventedCause(text)) return { ok: false, why: 'gives a physiology reason the app never gave' }
+  const praise = unfoundedPraise(text, r.win ?? null)
+  if (praise) return { ok: false, why: `praise with no win behind it (${praise})` }
   return { ok: true, text }
+}
+
+/** The moments about today's card: its exercises are their facts. Every other moment is allowed only its own subject. */
+const ABOUT_TODAY = new Set(['workout_today', 'session_not_logged', 'load_clash', 'session_feel'])
+
+/** What the line may name, by the moment it is for (the lead's review of 3 Dec 2026, M1-M4). */
+export function trainingFacts(moment: CoachMoment, f: MomentFacts): TrainingFacts {
+  const p = f.pattern
+  if (ABOUT_TODAY.has(moment.key)) {
+    const t = f.todaySession
+    return { session: t?.name ?? null, exercises: t?.exercises ?? (t?.lift ? [{ name: t.lift }] : []), extra: [f.clash?.activity] }
+  }
+  if (moment.key === 'pattern_spotted') return { extra: [p && p.kind === 'stuck_lift' ? p.lift : null] }
+  if (moment.key === 'week_review') return { extra: [...(f.weekBests ?? []).map(b => b.lift), p && p.kind === 'stuck_lift' ? p.lift : null] }
+  return {}
+}
+
+/** The win a moment is about, as the words praise must name; null when it is none (EARNED PRAISE, M5). */
+export function winOf(moment: CoachMoment, f: MomentFacts): string[] | null {
+  switch (moment.key) {
+    case 'week_review': {
+      const bests = (f.weekBests ?? []).map(b => b.lift)
+      // ON PLAN SO FAR, the weeks-on-plan rule (three quarters of the sessions, rounded up); "1 of 4" is no win.
+      const planned = f.weekSessionsPlanned ?? 0
+      const onPlan = planned > 0 && (f.weekSessionsDone ?? 0) >= Math.ceil(planned * 0.75)
+      return bests.length > 0 || onPlan ? [...bests, ...(bests.length ? ['best'] : []), ...(onPlan ? ['week', 'session'] : [])] : null
+    }
+    case 'beat_target': return ['target', 'weight']
+    case 'block_review': return ['block']
+    case 'session_feel': return ['session']
+    default: return null
+  }
 }
 
 /** Is this written reminder safe to send in place of the fixed sentence? */
 export function checkReminder(raw: string | null | undefined, moment: CoachMoment, f: MomentFacts): ReminderCheck {
-  return checkCoachLine(raw, { fixed: moment.text, partOfDay: partOfDayFor(f.localHour), trainedToday: f.loggedToday, mustOpenHey: true, mustEndQuestion: (moment.chips ?? []).length > 0 })
+  return checkCoachLine(raw, { fixed: moment.text, partOfDay: partOfDayFor(f.localHour), trainedToday: f.loggedToday, mustOpenHey: true, mustEndQuestion: (moment.chips ?? []).length > 0, training: trainingFacts(moment, f), win: winOf(moment, f) })
 }
 
 export interface WrittenReminder {
@@ -202,6 +251,10 @@ export interface OpenerAsk {
   trainedToday: boolean | null
   /** The question its tap-buttons answer, when it has buttons: the message must end on it, word for word. */
   question: string | null
+  /** Today's card as the chat shows it (3 Dec 2026): the only training the opener may name. */
+  training?: TrainingFacts
+  /** The win the opener is about, when it is one (a best); null: no praise. */
+  win?: string[] | null
 }
 
 export function openerPrompt(a: OpenerAsk): string {
@@ -209,7 +262,7 @@ export function openerPrompt(a: OpenerAsk): string {
     COACH_PERSONA,
     'They have just opened the chat. Write the first message, the way a coach who has been watching their week texts.',
     `What the app wants said, plainly: "${a.fixed}"`,
-    'Say the same thing in your own warm, natural words. Keep every fact exactly as given and add none: no new exercise, session, day, number or food.',
+    'Say the same thing in your own warm, natural words. Keep every fact exactly as given and add none: no new exercise, session, body part, day, number or food, and no praise the app did not give.',
     a.question ? `End with exactly this question, word for word: "${a.question}"` : 'If it asks a question, end on a question.',
     `It is ${a.partOfDay ?? 'today'} for them.${a.trainedToday === false ? ' Nothing has been trained or logged today.' : ''}`,
     'One or two short sentences, under 200 characters. No lists, no formatting, at most one emoji, never mention being an AI.',
@@ -223,7 +276,7 @@ export async function writeOpener(a: OpenerAsk, call: ((prompt: string) => Promi
   try { raw = await call(openerPrompt(a)) } catch { raw = null }
   const checked = checkCoachLine(raw, {
     fixed: a.fixed, partOfDay: a.partOfDay, trainedToday: a.trainedToday, mustOpenHey: false,
-    mustEndWith: a.question,
+    mustEndWith: a.question, training: a.training ?? {}, win: a.win ?? null,
   })
   return checked.ok ? { text: checked.text, by: 'coach' } : { text: a.fixed, by: 'fixed', why: checked.why }
 }

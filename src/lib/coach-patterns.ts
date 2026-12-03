@@ -16,27 +16,83 @@
 
 import { effortFromRpe } from './lift-effort'
 
-export interface PatternSet { exercise_name: string; date: string; weight_kg: number | null; reps_completed: number | null; is_warmup?: boolean; unit?: string }
+export interface PatternSet { exercise_name: string; date: string; weight_kg: number | null; reps_completed: number | null; is_warmup?: boolean; unit?: string; drop_index?: number | null }
 export interface EatenProteinDay { protein: number; meals: number }
 
-/** A lift whose last three sessions held the same top weight with no rep gained. */
-export function stuckLifts(sets: readonly PatternSet[], minSessions = 3): { name: string; weightKg: number; reps: number; sessions: number }[] {
-  const top = new Map<string, Map<string, { w: number; r: number }>>()
+/** What the plan prescribed a lift on a date: its working weight and its rep range. */
+export type PrescribedFor = (name: string, date: string) => { weightKg: number; repsMin: number; repsMax: number } | null
+
+/**
+ * THE PLAN'S OWN PRESCRIPTION FOR A LIFT ON A DATE, looked up in that date's plan week by weekday and name (3 Dec 2026).
+ * Null where the day or the lift is not found or carries no weight: a lookup that cannot answer never hides a stall.
+ */
+export function prescriptionLookup(daysFor: (date: string) => readonly { day: string; exercises: readonly { name: string; reps: string; suggested_load_kg?: number | null }[] }[]): PrescribedFor {
+  const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+  return (name, date) => {
+    const weekday = WEEKDAYS[new Date(`${date}T12:00:00`).getDay()]
+    const ex = daysFor(date).find(d => d.day === weekday)?.exercises.find(e => e.name === name)
+    const w = Number(ex?.suggested_load_kg)
+    const nums = ((ex?.reps ?? '').match(/\d+/g) ?? []).map(Number)
+    return ex && w > 0 && nums.length > 0 ? { weightKg: w, repsMin: Math.min(...nums), repsMax: Math.max(...nums) } : null
+  }
+}
+
+type Session = { date: string; w: number; r: number; sets: { w: number; r: number }[] }
+
+/** Each lift's sessions, oldest first: the top working set, and every working set. */
+function sessionsByLift(sets: readonly PatternSet[]): Map<string, Session[]> {
+  const top = new Map<string, Map<string, Session>>()
   for (const s of sets) {
-    if (s.is_warmup || !(Number(s.weight_kg) > 0) || !(Number(s.reps_completed) > 0) || (s.unit && s.unit !== 'reps')) continue
-    const byDate = top.get(s.exercise_name) ?? new Map<string, { w: number; r: number }>()
-    const cur = byDate.get(s.date)
+    // A DROP SET is not a working set (the lead's re-review, 3 Dec 2026): never part of a stall or of done-as-written.
+    if (s.is_warmup || (Number(s.drop_index) || 0) > 0 || !(Number(s.weight_kg) > 0) || !(Number(s.reps_completed) > 0) || (s.unit && s.unit !== 'reps')) continue
+    const byDate = top.get(s.exercise_name) ?? new Map<string, Session>()
     const w = Number(s.weight_kg), r = Number(s.reps_completed)
-    if (!cur || w > cur.w || (w === cur.w && r > cur.r)) byDate.set(s.date, { w, r })
+    const cur = byDate.get(s.date) ?? { date: s.date, w, r, sets: [] }
+    if (w > cur.w || (w === cur.w && r > cur.r)) { cur.w = w; cur.r = r }
+    cur.sets.push({ w, r })
+    byDate.set(s.date, cur)
     top.set(s.exercise_name, byDate)
   }
+  return new Map([...top].map(([name, byDate]) => [name, [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date))]))
+}
+
+/**
+ * DONE AS THE PLAN SAID (the lead's review, 3 Dec 2026, M8): every working set at the prescribed weight, and every one
+ * reaching the top of its rep range. On a range, the plan asks him to climb it, so three sessions at the bottom are a
+ * stall; at the top, the next step is the app's, so holding it there is the app holding it.
+ */
+function heldByPlan(name: string, s: Session, prescribed: PrescribedFor): boolean {
+  const p = prescribed(name, s.date)
+  return !!p && s.sets.length > 0 && s.sets.every(x => Math.abs(x.w - p.weightKg) < 0.01 && x.r >= p.repsMax)
+}
+
+/**
+ * A lift whose last three sessions held the same top weight with no rep gained.
+ *
+ * NOT WHEN THE APP HELD IT (3 Dec 2026, his noon message: "Holding at 95kg for 3 sessions is totally normal ... break the
+ * plateau", when he had done exactly what the app prescribed). With `prescribed`, three sessions each done as the plan
+ * said are the plan holding the weight, never a stall. CSCS, mine: a stall is failing to progress against the
+ * prescription, not the prescription standing still.
+ */
+export function stuckLifts(sets: readonly PatternSet[], minSessions = 3, prescribed?: PrescribedFor): { name: string; weightKg: number; reps: number; sessions: number }[] {
   const out: { name: string; weightKg: number; reps: number; sessions: number }[] = []
-  for (const [name, byDate] of top) {
-    const sessions = [...byDate.entries()].sort((a, b) => a[0].localeCompare(b[0])).slice(-minSessions).map(e => e[1])
+  for (const [name, all] of sessionsByLift(sets)) {
+    const sessions = all.slice(-minSessions)
     if (sessions.length < minSessions) continue
+    if (prescribed && sessions.every(x => heldByPlan(name, x, prescribed))) continue
     const sameWeight = sessions.every(x => x.w === sessions[0].w)
     const noRepGained = sessions[sessions.length - 1].r <= sessions[0].r
     if (sameWeight && noRepGained) out.push({ name, weightKg: sessions[0].w, reps: sessions[sessions.length - 1].r, sessions: sessions.length })
+  }
+  return out
+}
+
+/** Lifts the PLAN held at one weight for the last three sessions, each done as written: what the coach must not call a plateau. */
+export function heldByPlanLifts(sets: readonly PatternSet[], prescribed: PrescribedFor, minSessions = 3): string[] {
+  const out: string[] = []
+  for (const [name, all] of sessionsByLift(sets)) {
+    const sessions = all.slice(-minSessions)
+    if (sessions.length >= minSessions && sessions.every(x => x.w === sessions[0].w) && sessions.every(x => heldByPlan(name, x, prescribed))) out.push(name)
   }
   return out
 }

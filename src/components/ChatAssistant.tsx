@@ -22,7 +22,7 @@ import { weekdayLong, dayLabel } from '@/lib/day-labels'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Send, CheckCircle2, ArrowDown, RotateCcw, AlertCircle, Trash2, Mic, MessageCircle, PlayCircle, Timer, Camera, Reply, Copy, X } from 'lucide-react'
-import { formVideoFor, linkifyBareUrls, sessionVideosFor } from '@/lib/exercise-video'
+import { formVideoFor, linkifyBareUrls, sessionVideosFor, withoutCantPlayVideos } from '@/lib/exercise-video'
 import { parseTimerSuggestion, type TimerSuggestion } from '@/lib/timer-engine'
 import { startLabel } from '@/lib/round-setup'
 import { MEAL_LIKE_OFFER, datesLabel, wholeMealLike } from '@/lib/meal-like-offer'
@@ -47,7 +47,7 @@ import { getRecentLogsWithWarmups, formatLogsForAI, cardioHistoryForCoach, markS
 import { saveChatCache, loadChatCache, clearChatCache } from '@/lib/chat-cache'
 import { chatStarters } from '@/lib/chat-starters'
 import { preparePhoto, photoMessageText } from '@/lib/photo-prepare'
-import { stuckLifts, lowProtein, tirednessBuilding, coachPatternLines } from '@/lib/coach-patterns'
+import { stuckLifts, lowProtein, tirednessBuilding, coachPatternLines, prescriptionLookup, heldByPlanLifts } from '@/lib/coach-patterns'
 import { daysSinceMomentSaid } from '@/lib/chat-history-merge'
 import { loadChatSummary, saveChatSummaryLocally, messagesToSummarise, nextSummary, type ChatSummary } from '@/lib/chat-summary'
 import { isMissingColumnError } from '@/lib/missing-column'
@@ -2655,6 +2655,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       chat_summary: chatSummaryRef.current?.text ?? null,
       // PATTERNS THE APP SEES (coach-patterns.ts), worked out this turn with the eaten log.
       patterns_seen: patterns.length > 0 ? patterns.join('\n') : null,
+      // LIFTS THE PLAN HELD (3 Dec 2026): the coach's reply door never lets it call one of these a plateau.
+      held_lifts: heldByPlanLifts(recentLogsRef.current, prescriptionLookup(planForDate)),
       // WHAT THE OTHER SCREENS KNOW (readAwareness): each null when there is nothing to say.
       lift_feel: awareness.lift_feel ?? null,
       setup_answers: awareness.setup_answers ?? null,
@@ -2999,7 +3001,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
           headers: { Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`, 'Content-Type': 'application/json' },
           body: JSON.stringify({
             mode: 'opener',
-            opener: { fixed, question },
+            // TODAY'S CARD AS SHOWN (3 Dec 2026): the only exercises, muscles and kit the opener may name.
+            opener: { fixed, question, training: { session: todayPlan?.focus ?? null, exercises: (await import('@/lib/days-ahead')).cardExercisesOf(todayPlan) } },
             context: {
               profile_id: profile.id || '',
               current_part_of_day: partOfDay(now.getHours()),
@@ -3071,7 +3074,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       : null
     // PATTERNS THE APP SEES (17 Nov 2026): a stuck lift, low protein on his last three logged days, "Too hard" piling up.
     const patterns = coachPatternLines({
-      stuck: stuckLifts(recentLogsRef.current),
+      stuck: stuckLifts(recentLogsRef.current, 3, prescriptionLookup(planForDate)),
       protein: macros ? lowProtein(todayEaten, eatenToday, macros.protein) : null,
       proteinTargetG: macros?.protein ?? 0,
       tooHard: tirednessBuilding(recentLogsRef.current, eatenToday),
@@ -10751,7 +10754,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
                         ) : (
                           <>
                             <TypewriterMarkdown
-                              text={linkifyBareUrls(stripStreamingTags(msg.content))}
+                              text={linkifyBareUrls(stripStreamingTags(msg.role === 'assistant' && videoForReply(i, msg.content).length > 0 ? withoutCantPlayVideos(msg.content) : msg.content))}
                               active={msg.id != null && msg.id === animatingMessageId}
                               speed={revealSpeed}
                               components={markdownComponents}
@@ -10815,7 +10818,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
                                       className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-primary/60 px-3.5 text-[0.8125rem] font-medium text-primary-text"
                                     >
                                       <PlayCircle className="size-4" aria-hidden />
-                                      Watch a video: {v.exercise}
+                                      Find a video on YouTube: {v.exercise}
                                     </a>
                                   ))}
                                   {timerButton}

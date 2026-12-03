@@ -5,8 +5,28 @@
 // the chat draws a "Watch a video" button to a YouTube search the app builds from the catalogue's own name.
 // ---------------------------------------------------------------------------
 import { EXERCISE_DATABASE, searchExerciseCatalogByWords } from './exercise-db'
+import { formVideoUrl } from './form-video-url'
 
-const ASKS_HOW_OR_VIDEO = /\bvideos?\b|\btutorials?\b|\bdemo\b|\bshow me\b|\bhow (do|should|to|would|can) (i|you|we)\b|\bhow is\b|\bform\b|\btechnique\b|\bteach me\b/i
+/**
+ * CARDIO THE APP KNOWS BY NAME (3 Dec 2026, his "How do I do assault bike?" then "Show me a video"): the chooser's
+ * machines and drills are not in the exercise catalogue, so no button came and the coach said it could not play videos.
+ * They are read as whole names, with the names people call them ("air bike" is an assault bike, never an Air Squat).
+ */
+const CARDIO_ALIASES: Record<string, string> = { 'air bike': 'Assault Bike', 'echo bike': 'Assault Bike', 'fan bike': 'Assault Bike', 'airdyne': 'Assault Bike', 'rower': 'Rowing Machine', 'stairmaster': 'Stair Climber', 'skierg': 'Ski Erg', 'cross trainer': 'Elliptical', 'skipping rope': 'Jump Rope' }
+/** The chooser's machines and drills (cardio-kinds.ts), written out here so the first download does not grow. "Skipping"
+ * alone is a habit ("skipping breakfast"); only "skipping rope" is the drill, read as the catalogue's Jump Rope. */
+const CARDIO_NAMES = ['Hill Sprints', 'Treadmill', 'Assault Bike', 'Exercise Bike', 'Rowing Machine', 'Elliptical', 'Stair Climber', 'Ski Erg']
+let cardioNames: { name: string; key: string }[] | null = null
+function cardioCatalogue(): { name: string; key: string }[] {
+  if (!cardioNames) {
+    const named = CARDIO_NAMES.map(name => ({ name, key: singular(norm(name)) }))
+    const aliases = Object.entries(CARDIO_ALIASES).map(([k, name]) => ({ name, key: singular(norm(k)) }))
+    cardioNames = [...named, ...aliases].sort((a, b) => b.key.length - a.key.length)
+  }
+  return cardioNames
+}
+
+const ASKS_HOW_OR_VIDEO = /\bvideos?\b|\bclips?\b|\btutorials?\b|\bdemo\b|\bshow me\b|\bhow (do|should|to|would|can) (i|you|we)\b|\bhow is\b|\bform\b|\btechnique\b|\bteach me\b/i
 
 /** He asked how to do something, or asked for a video. */
 export function asksHowOrVideo(text: string): boolean {
@@ -25,7 +45,7 @@ function catalogue(): { name: string; key: string }[] {
 }
 
 /** The catalogue exercise this text names, the longest match winning ("Barbell Back Squat" over "Squat"); null when none. */
-export function exerciseNamedIn(text: string | null | undefined, opts: { wholeNameOnly?: boolean } = {}): string | null {
+export function exerciseNamedIn(text: string | null | undefined, opts: { wholeNameOnly?: boolean; catalogueOnly?: boolean } = {}): string | null {
   if (!text) return null
   // A web address is not words ("com" found a Compound Chest Press by its prefix, in his live test's video reply).
   // A GREETING IS NOT AN EXERCISE (his live test, 23 Nov 2026: "Good morning. How can I improve my cardio conditioning
@@ -33,7 +53,8 @@ export function exerciseNamedIn(text: string | null | undefined, opts: { wholeNa
   // not followed by more of the exercise's name, is taken out before anything is matched; "how do I do good mornings?"
   // still finds the hinge.
   const t = singular(norm(text.replace(/(?:https?:\/\/|www\.)\S+/gi, ' ').replace(GREETING, ' ')))
-  const whole = catalogue().find(n => t.includes(n.key))?.name
+  // Cardio is read from HIS words only: the coach suggesting an assault bike is not him asking about one.
+  const whole = catalogue().find(n => t.includes(n.key))?.name ?? (opts.catalogueOnly ? undefined : cardioCatalogue().find(n => t.includes(n.key))?.name)
   if (whole || opts.wholeNameOnly) return whole ?? null
   // A shorter or reordered name ("lunges", "a barbell back squat"): the app's own exercise search over his words, the
   // longest run of words that finds something winning, so "back squat" is tried before "squat".
@@ -70,10 +91,7 @@ const STOP = new Set(['how', 'do', 'does', 'did', 'i', 'you', 'we', 'to', 'a', '
   'knee', 'knees', 'hip', 'hips', 'posture', 'brace', 'breathe', 'breathing', 'stay', 'motivated', 'eat', 'cook', 'meal',
   'meals', 'sleep', 'lose', 'gain', 'weight', 'fat', 'muscle', 'build', 'grip'])
 
-/** A YouTube search for this exercise's form: what the chat's video button and the How to tab's link both open. */
-export function formVideoUrl(exercise: string): string {
-  return `https://www.youtube.com/results?search_query=${encodeURIComponent(`${exercise} exercise form tutorial`)}`
-}
+
 
 /**
  * The video button for a coach reply, or null. Asked of HIS message (did he ask how, or for a video?) and named from his
@@ -83,8 +101,9 @@ export function formVideoFor(userText: string | null | undefined, replyText: str
   if (!userText || !asksHowOrVideo(userText)) return null
   // WHAT HE SAID BEFORE ONLY ANSWERS A BARE REQUEST FOR A VIDEO ("show me a video"), never another how-to (QA, 14 Nov
   // 2026: "how do I brace my core?" after an RDL question got "Watch a video: Romanian Deadlifts").
-  const asksForVideo = /\b(videos?|tutorials?|demo|show me)\b/i.test(userText)
-  const exercise = exerciseNamedIn(userText) ?? exerciseNamedIn(replyText, { wholeNameOnly: true }) ?? (asksForVideo ? exerciseNamedIn(earlierUserText) : null)
+  const asksForVideo = /\b(videos?|clips?|tutorials?|demo|show me)\b/i.test(userText)
+  const exercise = exerciseNamedIn(userText) ?? exerciseNamedIn(replyText, { wholeNameOnly: true, catalogueOnly: true })
+    ?? (asksForVideo ? exerciseNamedIn(earlierUserText) : null)
   return exercise ? { exercise, url: formVideoUrl(exercise) } : null
 }
 
@@ -118,4 +137,17 @@ export function sessionVideosFor(userText: string | null | undefined, sessionExe
  */
 export function linkifyBareUrls(text: string): string {
   return text.replace(/(^|\s)((?:https?:\/\/|www\.)[^\s<>()\]]+[^\s<>()\].,!?;:'"])/g, (_m, pre: string, url: string) => `${pre}[${url}](${url})`)
+}
+
+/**
+ * "I CAN'T PLAY VIDEOS IN CHAT" UNDER A VIDEO BUTTON (3 Dec 2026, his assault bike question): where the app draws a video
+ * search under the reply, every sentence saying the coach cannot play, show or send a video is taken out; the button is
+ * the route. Nothing else is touched, newlines included.
+ */
+const CANT_VIDEO = /\b(?:can(?:no|['’])?t|unable to|not able to|don['’]?t have a way to)\b[^.!?\n]{0,30}\b(?:play|show|send|share|display|embed|link)\b[^.!?\n]{0,25}\bvideos?\b/i
+export function withoutCantPlayVideos(text: string): string {
+  if (!text) return text
+  const out = text.split('\n').map(line => line.split(/(?<=[.!?])[ \t]+/).filter(p => !CANT_VIDEO.test(p)).join(' ')).join('\n')
+  if (out === text) return text
+  return out.trim() ? out.replace(/^\n+|\n+$/g, '') : 'The video search is just below.'
 }

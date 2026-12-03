@@ -164,7 +164,7 @@ async function main() {
   console.log('\n7. The coach\'s server and the chat, wired')
   const chatFn = strip(readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8'))
   check('the coach\'s server answers an opener request with the checked words, or null',
-    /if \(body\?\.mode === "opener"\)/.test(chatFn) && /await writeOpener\(\{[\s\S]{0,300}\}, \(prompt\) => coachShortLine\(prompt, 4000\)\)/.test(chatFn)
+    /if \(body\?\.mode === "opener"\)/.test(chatFn) && /await writeOpener\(\{[\s\S]{0,500}\}, \(prompt\) => coachShortLine\(prompt, 4000\)\)/.test(chatFn)
       && /JSON\.stringify\(\{ opener: written\?\.by === "coach" \? written\.text : null \}\)/.test(chatFn))
   check('...after the spending cap, like every other request', chatFn.indexOf('const cap = await checkSpendCap(') > 0 && chatFn.indexOf('const cap = await checkSpendCap(') < chatFn.indexOf('if (body?.mode === "opener")'))
   const chatUi = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
