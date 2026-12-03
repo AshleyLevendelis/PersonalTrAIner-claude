@@ -42,3 +42,11 @@ for (const targets of GRID) {
 }
 console.log(perTarget.join('\n'))
 console.log(`\nALL: ${windows} rolling weeks, ${over} over 2 portions (${(100 * over / windows).toFixed(1)}%), worst ${max}`)
+// AS A GATE (test:pregnancy-oily-library, 3 Dec 2026, the lead's review): the library weeks are the ones that caught a
+// salmon lunch and a salmon dinner on one day (3 of 110 weeks over), which the hand-built pools of
+// test:pregnancy-oily-cap never put side by side. Every rolling week at two or under, and some week serving one.
+if (process.argv.includes('--gate')) {
+  console.log(`${windows} rolling weeks read`)
+  if (over > 0 || max < 0.9 || windows < 100) { console.log(`FAILED: ${over} over two portions, worst ${max}`); process.exit(1) }
+  console.log('Every library week holds at most two portions of oily fish, and one fits.')
+}

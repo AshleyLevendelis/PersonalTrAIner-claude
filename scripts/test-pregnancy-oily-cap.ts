@@ -45,6 +45,15 @@ const after = worstWeek({ ...base, pregnant: true })
 check(`the worst week of 22 holds ${after.worst} portions`, after.worst <= 2, after.worst)
 check('...and the days are still served in full (no meal left empty)', after.served.every(d => SLOTS.filter(s => s !== 'snack').every(s => !!d.day.chosen[s])), after.served.filter(d => !d.day.chosen.dinner).length)
 
+// THE LEAD'S REVIEW (3 Dec 2026): one portion a week still fits for a batch cook (a dinner counted once, its leftover
+// yielding when the week cannot take it); two fish meals in one day are checked whole; and the pools a served day
+// hands to the refit trial are the capped ones.
+const batch = worstWeek({ ...base, pregnant: true, batchCooking: true } as MealShape)
+check(`a batch cook is still served oily fish (worst week ${batch.worst}; the NHS asks for one portion a week)`, batch.worst >= 0.9 && batch.worst <= 2, batch.worst)
+const overDays = after.served.filter(d => Object.values(d.day.chosen).filter(m => m && oilyFishGrams(m) > 0).length >= 2 && Object.values(d.day.chosen).reduce((n, m) => n + (m ? oilyFishGrams(m) : 0), 0) > 145)
+check('no day serves two oily-fish meals past one portion', overDays.length === 0, overDays.map(d => d.date))
+check('a served day hands the refit trial the capped pools (fewer fish dinners than the pool holds, somewhere in the weeks)', after.served.some(d => (d.pools.dinner ?? []).filter(o => oilyFishGrams(o) > 0).length < (pools.dinner ?? []).filter(o => oilyFishGrams(o) > 0).length))
+
 console.log('\n2b. A day re-planned around a meal she picked still keeps the cap (the day chooses from what the week chose)')
 const plainBreakfast = (pools.breakfast ?? []).find(o => oilyFishGrams(o) === 0)
 // HER OWN breakfast (a meal she added, not one of the plan's), so the rest of each day is planned afresh around it.

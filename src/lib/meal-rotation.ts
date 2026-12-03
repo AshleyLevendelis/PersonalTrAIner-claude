@@ -428,6 +428,11 @@ function oilyCapped(pools: Partial<Record<MealSlotName, PoolOption[]>>, allowanc
   const out: Partial<Record<MealSlotName, PoolOption[]>> = {}
   for (const [slot, list] of Object.entries(pools) as [MealSlotName, PoolOption[] | undefined][]) {
     if (!list) continue
+    // ONE PORTION PER SERVING DAY (the lead's review, 3 Dec 2026): a dinner is counted once, tonight. Doubling it for a
+    // batch cook kept every oily-fish dinner out of her week, so she was never served the one portion a week the NHS
+    // asks for. Its leftover lunch is what yields instead: when tomorrow cannot take the fish, lunch is cooked fresh
+    // (see the rotation loop), so any seven days still hold two portions at most.
+    // ...except the cycle's last dinner, whose leftover is next cycle's first lunch, out of reach of the check below.
     const kept = list.filter(o => oilyFishGrams(o) * (slot === 'dinner' && dinnerTwice ? 2 : 1) <= allowanceG + 5)
     if (kept.length > 0 && kept.length < list.length) { out[slot] = kept; changed = true } else out[slot] = list
   }
@@ -496,11 +501,14 @@ export function buildRotation(
     const away = elsewhereAt(i)
     elsewheres.push(away)
     const pinned: Partial<Record<MealSlotName, PoolOption>> = { ...away }
-    const leftover = i === 0 || away.lunch ? null : leftoverLunchFrom(previousDinner, lunchBudget)
+    const leftoverRaw = i === 0 || away.lunch ? null : leftoverLunchFrom(previousDinner, lunchBudget)
+    // PREGNANT: a leftover that would take the week past its oily fish is not carried; lunch is cooked fresh.
+    const leftoverAllowance = leftoverRaw ? oilyAllowanceG(shape, oilyUsedG, {}) : null
+    const leftover = leftoverRaw && leftoverAllowance != null && oilyFishGrams(leftoverRaw) > leftoverAllowance + 5 ? null : leftoverRaw
     if (leftover) pinned.lunch = leftover
     leftovers.push(leftover ? { lunch: leftover } : {})
 
-    const dayPools = oilyCapped(pools, oilyAllowanceG(shape, oilyUsedG, pinned), batchCookingOn(shape) && i < ROTATION_DAYS - 1)
+    const dayPools = oilyCapped(pools, oilyAllowanceG(shape, oilyUsedG, pinned), batchCookingOn(shape) && i === ROTATION_DAYS - 1)
     poolsByDay.push(dayPools)
     let day = assembleDay(dayPools, targets, historyForVariety(dayHistory, shape), softLikedFoods, pinned)
 
@@ -531,6 +539,19 @@ export function buildRotation(
       delete pinned.lunch
       leftovers[leftovers.length - 1] = {}
       day = assembleDay(dayPools, targets, historyForVariety(dayHistory, shape), softLikedFoods, pinned)
+    }
+    // TWO FISH MEALS IN ONE DAY CAN EACH FIT AND TOGETHER NOT (the lead's review, 3 Dec 2026: a salmon lunch and a salmon
+    // dinner, 270 g against a 140 g allowance). The cap is per meal, so the day is checked whole; over, dinner is chosen
+    // again without oily fish (a pinned or leftover meal is never the one moved).
+    const dayAllowance = oilyAllowanceG(shape, oilyUsedG, {})
+    if (dayAllowance != null && Object.values(day.chosen).reduce((n, m) => n + oilyFishGrams(m), 0) > dayAllowance + 5 && !pinned.dinner) {
+      const noFishDinner = (dayPools.dinner ?? []).filter(o => oilyFishGrams(o) === 0)
+      if (noFishDinner.length > 0) {
+        const narrowed = { ...dayPools, dinner: noFishDinner }
+        // The day is served from what it chose from (poolsFor), so the served day re-chooses the same dinner.
+        poolsByDay[poolsByDay.length - 1] = narrowed
+        day = assembleDay(narrowed, targets, historyForVariety(dayHistory, shape), softLikedFoods, pinned)
+      }
     }
     days.push(day)
     if (shape.pregnant) for (const m of Object.values(day.chosen)) oilyUsedG += oilyFishGrams(m)
@@ -920,7 +941,9 @@ export function serveDates(input: {
       rotations.set(dayPools, rotation)
     }
     const day = assembleRotationDay(rotation, date, dayPools, targets, softLikedFoods, pinsByDate[date] ?? {}, { previousDinner, keepHeldSizes: kept.has(date) })
-    served.push({ date, day, pools: dayPools, rotation })
+    // THE POOLS THE DAY CHOSE FROM (the lead's review, 3 Dec 2026): pregnant, those with the week's extra oily fish left
+    // out, so a refit trial on this day re-chooses inside the same cap the day was built under.
+    served.push({ date, day, pools: rotation.builtFrom.pools === dayPools ? rotation.poolsFor(rotationIndexFor(date)) : dayPools, rotation })
     previousDinner = day.chosen.dinner ?? null
   })
 

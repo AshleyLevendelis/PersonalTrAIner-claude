@@ -732,6 +732,7 @@
     "measure:deep-pool": "tsx scripts/measure-deep-pool.ts",
     "measure:testing-week-floor": "tsx scripts/measure-testing-week-floor.ts",
     "measure:pregnancy-oily-fish": "tsx scripts/measure-pregnancy-oily-fish.ts",
+    "test:pregnancy-oily-library": "tsx scripts/measure-pregnancy-oily-fish.ts --gate",
     "test:simple-meals": "tsx scripts/test-simple-meals.ts",
     "measure:simple-meals": "tsx scripts/measure-simple-meals.ts",
     "measure:usual-meals": "tsx scripts/measure-usual-meals.ts",
