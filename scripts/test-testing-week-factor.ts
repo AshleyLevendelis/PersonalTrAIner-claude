@@ -11,6 +11,8 @@
 import { prescribeLoad, probeNextKg } from '../src/lib/load-prescription'
 import { ballisticPrimerKg, primerPrescription, resolveLoadFields, PRIMER_INTENSITY, KETTLEBELL_SIZES_KG } from '../src/lib/warmup'
 import { getExerciseEntry } from '../src/lib/exercise-db'
+import { generateMesocycle, setRandomSource } from '../src/lib/exercise-plan'
+import { seededRngFromKey } from '../src/lib/seeded-random'
 import type { UserProfile } from '../src/lib/types'
 
 let failures = 0, ran = 0
@@ -41,6 +43,22 @@ for (const exp of ['intermediate', 'advanced']) {
 {
   const home = person('female', 63, 'intermediate', { equipment_access: 'minimalist', max_dumbbell_kg: 8 })
   check('a stated kit limit still caps it', price('Bent-Over Dumbbell Row', home, '11-13', true) <= 8, price('Bent-Over Dumbbell Row', home, '11-13', true))
+}
+
+{
+  // THROUGH THE GENERATOR, SEEDED (B2, 3 Dec 2026): the lead's case, an experienced 85 kg man's testing-week dumbbell
+  // row, had been about 18 kg a hand. The plan's own week 1 now prices it near a real working weight.
+  const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+  const him = { age: 35, gender: 'male', height_cm: 180, weight_kg: 85, activity_level: 'moderately_active', fitness_goal: 'hypertrophy',
+    start_preference: 'train', equipment_access: 'full_gym', training_days: days.map(d => ({ day: d, available: ['Monday', 'Tuesday', 'Thursday', 'Friday'].includes(d) })),
+    session_duration_preference: '60-90', training_style: 'hybrid', training_experience: 'intermediate', injuries: [], recovery_capacity: 'moderate',
+    workout_split_preference: 'ai_recommendation' } as unknown as UserProfile
+  const log = console.log; console.log = () => {}
+  setRandomSource(seededRngFromKey('b2row1')); const w = generateMesocycle(him)
+  console.log = log
+  const row = w[0].days.flatMap(d => d.exercises ?? []).find(x => x.name === 'Bent-Over Dumbbell Row')
+  check(`seeded plan: testing week, Bent-Over Dumbbell Row ${row?.suggested_load ?? 'missing'} (was about 18 kg a hand)`,
+    !!w[0].isCalibrationWeek && (row?.suggested_load_kg ?? 0) >= 22, { cal: w[0].isCalibrationWeek, kg: row?.suggested_load_kg })
 }
 
 console.log('\n2. "Easy" past the range moves the next set by what it showed, up only, at most 20%')
