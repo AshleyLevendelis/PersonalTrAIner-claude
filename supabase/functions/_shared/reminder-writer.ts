@@ -34,8 +34,8 @@
 // ---------------------------------------------------------------------------
 import type { CoachMoment, MomentFacts } from './coach-moments.ts'
 import { detectTodayClaim } from './today-claim.ts'
-import { strayTrainingWord, unfoundedPraise } from './plan-names-claim.ts'
-import { detectInventedCause } from './dose-claim.ts'
+import { strayTrainingWord, unfoundedPraise, type TrainingFacts } from './plan-names-claim.ts'
+import { namesInventedCause } from './dose-claim.ts'
 
 export const MAX_REMINDER_CHARS = 240
 
@@ -139,11 +139,12 @@ export interface LineRules {
   /** The message carries one-tap answers (25 Nov 2026): it must end on a question. */
   mustEndQuestion?: boolean
   /**
-   * TODAY'S TRAINING AS THE APP HOLDS IT (3 Dec 2026, "heavy squats" on a day with none): the session's name, its main
-   * lift, and any other lift the moment is about. With the fixed sentence, the only exercises and session types the
-   * line may name (plan-names-claim.ts).
+   * TODAY'S CARD AS SHOWN, or what else the moment is about (3 Dec 2026, "heavy squats" on a pull day): the only
+   * exercises, kit, body parts and session types the line may name (plan-names-claim.ts). Absent: it may name none.
    */
-  training?: (string | null | undefined)[]
+  training?: TrainingFacts
+  /** The win this moment is about, by the words it can be named in; null when the moment is no win (no praise). */
+  win?: string[] | null
 }
 
 /** Is this coach-written line safe to show in place of the fixed sentence? */
@@ -165,28 +166,48 @@ export function checkCoachLine(raw: string | null | undefined, r: LineRules): Re
   if ((text.match(EMOJI) ?? []).length > 1) return { ok: false, why: 'more than one emoji' }
   const claim = detectTodayClaim(text, { partOfDay: r.partOfDay, trainedToday: r.trainedToday })
   if (claim) return { ok: false, why: `a wrong claim about her day (${claim.kind})` }
-  const strayWord = strayTrainingWord(text, [r.fixed, ...(r.training ?? []).filter((x): x is string => !!x)])
+  // The app's own sentence names only what the moment is about, so its words count as names (never as muscles).
+  const strayWord = strayTrainingWord(text, { ...(r.training ?? {}), extra: [...(r.training?.extra ?? []), r.fixed] })
   if (strayWord) return { ok: false, why: `names training today's plan does not hold (${strayWord})` }
-  const cause = detectInventedCause(text)
-  if (cause && !detectInventedCause(r.fixed)) return { ok: false, why: 'gives a physiology reason the app never gave' }
-  const praise = unfoundedPraise(text, r.fixed)
-  if (praise) return { ok: false, why: `praise with no fact behind it (${praise})` }
+  if (namesInventedCause(text)) return { ok: false, why: 'gives a physiology reason the app never gave' }
+  const praise = unfoundedPraise(text, r.win ?? null)
+  if (praise) return { ok: false, why: `praise with no win behind it (${praise})` }
   return { ok: true, text }
 }
 
-/** Everything the app holds about today's training, by name: the only training a reminder may name. */
-export function trainingFacts(f: MomentFacts): string[] {
+/** The moments about today's card: its exercises are their facts. Every other moment is allowed only its own subject. */
+const ABOUT_TODAY = new Set(['workout_today', 'session_not_logged', 'load_clash', 'session_feel'])
+
+/** What the line may name, by the moment it is for (the lead's review of 3 Dec 2026, M1-M4). */
+export function trainingFacts(moment: CoachMoment, f: MomentFacts): TrainingFacts {
   const p = f.pattern
-  return [
-    f.todaySession?.name, f.todaySession?.lift, f.clash?.lift, f.clash?.activity,
-    p && p.kind === 'stuck_lift' ? p.lift : null,
-    ...(f.weekBests ?? []).map(b => b.lift),
-  ].filter((x): x is string => !!x)
+  if (ABOUT_TODAY.has(moment.key)) {
+    const t = f.todaySession
+    return { session: t?.name ?? null, exercises: t?.exercises ?? (t?.lift ? [{ name: t.lift }] : []), extra: [f.clash?.activity] }
+  }
+  if (moment.key === 'pattern_spotted') return { extra: [p && p.kind === 'stuck_lift' ? p.lift : null] }
+  if (moment.key === 'week_review') return { extra: [...(f.weekBests ?? []).map(b => b.lift), p && p.kind === 'stuck_lift' ? p.lift : null] }
+  return {}
+}
+
+/** The win a moment is about, as the words praise must name; null when it is none (EARNED PRAISE, M5). */
+export function winOf(moment: CoachMoment, f: MomentFacts): string[] | null {
+  switch (moment.key) {
+    case 'week_review': {
+      const bests = (f.weekBests ?? []).map(b => b.lift)
+      const onPlan = (f.weekSessionsDone ?? 0) > 0
+      return bests.length > 0 || onPlan ? [...bests, ...(bests.length ? ['best'] : []), ...(onPlan ? ['week', 'session'] : [])] : null
+    }
+    case 'beat_target': return ['target', 'weight']
+    case 'block_review': return ['block']
+    case 'session_feel': return ['session']
+    default: return null
+  }
 }
 
 /** Is this written reminder safe to send in place of the fixed sentence? */
 export function checkReminder(raw: string | null | undefined, moment: CoachMoment, f: MomentFacts): ReminderCheck {
-  return checkCoachLine(raw, { fixed: moment.text, partOfDay: partOfDayFor(f.localHour), trainedToday: f.loggedToday, mustOpenHey: true, mustEndQuestion: (moment.chips ?? []).length > 0, training: trainingFacts(f) })
+  return checkCoachLine(raw, { fixed: moment.text, partOfDay: partOfDayFor(f.localHour), trainedToday: f.loggedToday, mustOpenHey: true, mustEndQuestion: (moment.chips ?? []).length > 0, training: trainingFacts(moment, f), win: winOf(moment, f) })
 }
 
 export interface WrittenReminder {
@@ -228,6 +249,10 @@ export interface OpenerAsk {
   trainedToday: boolean | null
   /** The question its tap-buttons answer, when it has buttons: the message must end on it, word for word. */
   question: string | null
+  /** Today's card as the chat shows it (3 Dec 2026): the only training the opener may name. */
+  training?: TrainingFacts
+  /** The win the opener is about, when it is one (a best); null: no praise. */
+  win?: string[] | null
 }
 
 export function openerPrompt(a: OpenerAsk): string {
@@ -235,7 +260,7 @@ export function openerPrompt(a: OpenerAsk): string {
     COACH_PERSONA,
     'They have just opened the chat. Write the first message, the way a coach who has been watching their week texts.',
     `What the app wants said, plainly: "${a.fixed}"`,
-    'Say the same thing in your own warm, natural words. Keep every fact exactly as given and add none: no new exercise, session, day, number or food.',
+    'Say the same thing in your own warm, natural words. Keep every fact exactly as given and add none: no new exercise, session, body part, day, number or food, and no praise the app did not give.',
     a.question ? `End with exactly this question, word for word: "${a.question}"` : 'If it asks a question, end on a question.',
     `It is ${a.partOfDay ?? 'today'} for them.${a.trainedToday === false ? ' Nothing has been trained or logged today.' : ''}`,
     'One or two short sentences, under 200 characters. No lists, no formatting, at most one emoji, never mention being an AI.',
@@ -249,7 +274,7 @@ export async function writeOpener(a: OpenerAsk, call: ((prompt: string) => Promi
   try { raw = await call(openerPrompt(a)) } catch { raw = null }
   const checked = checkCoachLine(raw, {
     fixed: a.fixed, partOfDay: a.partOfDay, trainedToday: a.trainedToday, mustOpenHey: false,
-    mustEndWith: a.question,
+    mustEndWith: a.question, training: a.training ?? {}, win: a.win ?? null,
   })
   return checked.ok ? { text: checked.text, by: 'coach' } : { text: a.fixed, by: 'fixed', why: checked.why }
 }

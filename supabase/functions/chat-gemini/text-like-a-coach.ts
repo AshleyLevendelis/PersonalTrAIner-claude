@@ -76,7 +76,15 @@ export function ticContextOf(request: unknown): TicContext {
         .slice(-3)
         .map((t: { content: string }) => t.content)
     : []
-  return { name, recentCoach, userMessage: typeof r.message === 'string' ? r.message : null, liftDoses: readLiftDoses(r.context?.lift_doses) }
+  const recentUser = Array.isArray(r.history)
+    ? r.history
+        .filter((t: { role?: unknown; content?: unknown }) => t && t.role === 'user' && typeof t.content === 'string')
+        .slice(-2)
+        .map((t: { content: string }) => t.content)
+    : []
+  const held = (r.context as { held_lifts?: unknown } | undefined)?.held_lifts
+  const heldLifts = Array.isArray(held) ? held.filter((x): x is string => typeof x === 'string' && !!x.trim()).slice(0, 10) : []
+  return { name, recentCoach, userMessage: typeof r.message === 'string' ? r.message : null, liftDoses: readLiftDoses(r.context?.lift_doses), recentUser, heldLifts }
 }
 
 /**

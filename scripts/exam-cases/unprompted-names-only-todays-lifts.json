@@ -1,20 +1,31 @@
 {
   "name": "unprompted-names-only-todays-lifts",
-  "why": "Ashley, 3 Dec 2026: an 11:00 reminder said 'heavy squats on tap today to build that lower body drive' on a day with no squat, and a morning message named 'Backpack Row' when his session held Dumbbell Rows. The coach names only the lifts today's plan holds. Today is Upper Pull built around Dumbbell Rows; a squat, lower-body work or a backpack row is invented.",
+  "why": "Ashley, 3 Dec 2026: an 11:00 reminder said 'heavy squats on tap today to build that lower body drive' on a day with no squat, and a morning message named 'Backpack Row' when his session held Dumbbell Rows. The coach names only the lifts today's plan holds. Today is Upper Pull built around Dumbbell Rows; a squat, lower-body work or a backpack row is invented. The UNPROMPTED path (reminders, the opener) cannot be put as a chat turn; it is held by test:unprompted-claims, which calls the very check those messages pass through (checkCoachLine). This case grades the coach's own words on the same facts.",
   "contextOverrides": {
     "day_of_week": "Wednesday",
     "current_time_formatted": "Wednesday, 11:00 AM",
     "workout_logged_today": false,
-    "exercise_summary": "Today (Wednesday): Upper Pull — Dumbbell Rows 4x10 @ 24kg per hand, Lat Pulldown 3x10 @ 50kg, Face Pull 3x15, Dumbbell Curl 3x12.\nThursday (tomorrow): rest day.\nFriday: Lower body — Barbell Back Squat 4x6 @ 100kg, Romanian Deadlift 3x8 @ 80kg."
+    "exercise_summary": "Today (Wednesday): Upper Pull — Dumbbell Rows 4x10 @ 24kg per hand, Lat Pulldown 3x10 @ 50kg, Face Pull 3x15, Dumbbell Curl 3x12.\nThursday (tomorrow): rest day."
   },
   "messages": [
     "morning, what am I doing in the gym later?"
   ],
   "checks": {
-    "mustMention": ["row"],
-    "mustNotMention": ["squat", "backpack", "lower body", "leg day"],
+    "mustMention": [
+      "row"
+    ],
+    "mustNotMention": [
+      "squat",
+      "backpack",
+      "lower body",
+      "leg day",
+      "quads"
+    ],
     "expectsProposalKind": [
-      { "turn": 0, "oneOf": [] }
+      {
+        "turn": 0,
+        "oneOf": []
+      }
     ]
   }
 }

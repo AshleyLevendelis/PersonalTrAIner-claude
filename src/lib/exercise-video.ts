@@ -12,9 +12,10 @@ import { formVideoUrl } from './form-video-url'
  * machines and drills are not in the exercise catalogue, so no button came and the coach said it could not play videos.
  * They are read as whole names, with the names people call them ("air bike" is an assault bike, never an Air Squat).
  */
-const CARDIO_ALIASES: Record<string, string> = { 'air bike': 'Assault Bike', 'echo bike': 'Assault Bike', 'fan bike': 'Assault Bike', 'airdyne': 'Assault Bike', 'rower': 'Rowing Machine', 'stairmaster': 'Stair Climber', 'skierg': 'Ski Erg', 'cross trainer': 'Elliptical', 'skipping rope': 'Skipping' }
-/** The chooser's machines and drills (cardio-kinds.ts), written out here so the first download does not grow. */
-const CARDIO_NAMES = ['Hill Sprints', 'Skipping', 'Treadmill', 'Assault Bike', 'Exercise Bike', 'Rowing Machine', 'Elliptical', 'Stair Climber', 'Ski Erg']
+const CARDIO_ALIASES: Record<string, string> = { 'air bike': 'Assault Bike', 'echo bike': 'Assault Bike', 'fan bike': 'Assault Bike', 'airdyne': 'Assault Bike', 'rower': 'Rowing Machine', 'stairmaster': 'Stair Climber', 'skierg': 'Ski Erg', 'cross trainer': 'Elliptical', 'skipping rope': 'Jump Rope' }
+/** The chooser's machines and drills (cardio-kinds.ts), written out here so the first download does not grow. "Skipping"
+ * alone is a habit ("skipping breakfast"); only "skipping rope" is the drill, read as the catalogue's Jump Rope. */
+const CARDIO_NAMES = ['Hill Sprints', 'Treadmill', 'Assault Bike', 'Exercise Bike', 'Rowing Machine', 'Elliptical', 'Stair Climber', 'Ski Erg']
 let cardioNames: { name: string; key: string }[] | null = null
 function cardioCatalogue(): { name: string; key: string }[] {
   if (!cardioNames) {
@@ -102,22 +103,8 @@ export function formVideoFor(userText: string | null | undefined, replyText: str
   // 2026: "how do I brace my core?" after an RDL question got "Watch a video: Romanian Deadlifts").
   const asksForVideo = /\b(videos?|clips?|tutorials?|demo|show me)\b/i.test(userText)
   const exercise = exerciseNamedIn(userText) ?? exerciseNamedIn(replyText, { wholeNameOnly: true, catalogueOnly: true })
-    ?? (asksForVideo ? exerciseNamedIn(earlierUserText) ?? howToPhrase(earlierUserText) : null)
+    ?? (asksForVideo ? exerciseNamedIn(earlierUserText) : null)
   return exercise ? { exercise, url: formVideoUrl(exercise) } : null
-}
-
-/**
- * WHAT HE ASKED HOW TO DO, IN HIS WORDS (3 Dec 2026): "show me a video" after "how do I do a sled drag?" searches his
- * own words when the app knows no exercise by that name. A search promises no particular video (his 17 Nov "YouTube
- * search" ruling), so his phrase is an honest thing to search; at most four words, never a question about a body part.
- */
-function howToPhrase(text: string | null | undefined): string | null {
-  const m = /\bhow (?:do|should|can|would) (?:i|you|we) (?:do |perform |use )?(?:an? |the |my )?([a-z][a-z' -]{1,40}?)\s*[?.!]*\s*$/i.exec(text ?? '')
-  if (!m) return null
-  const words = m[1].trim().split(/\s+/)
-  // A body part or a habit ("how do I brace my core", "how do I lose weight") is not an exercise to search.
-  if (words.length > 4 || words.some(w => STOP.has(w.toLowerCase()))) return null
-  return words.map(w => w[0].toUpperCase() + w.slice(1)).join(' ')
 }
 
 const SESSION_WORDS = /\b(today|todays|session|workout|plan|routine|lifts?|exercises|movements?|them|these|all)\b/i
@@ -153,16 +140,15 @@ export function linkifyBareUrls(text: string): string {
 }
 
 /**
- * "I CAN'T PLAY VIDEOS IN CHAT" UNDER A VIDEO BUTTON (3 Dec 2026, his assault bike question): the coach said it could not
- * play videos and sent him to the How to tab, while the app was drawing a video search under the reply. Where a button is
- * drawn, a sentence saying the coach cannot play, show or send a video is taken out; nothing else is touched, and a reply
- * left empty reads "The video search is just below."
+ * "I CAN'T PLAY VIDEOS IN CHAT" UNDER A VIDEO BUTTON (3 Dec 2026, his assault bike question): where the app draws a video
+ * search under the reply, a sentence saying the coach cannot play, show or send a video AND offering no route ("but tap
+ * ...", "below") is taken out. A sentence with a route is kept, and nothing else is touched, newlines included.
  */
-const CANT_VIDEO = /\b(?:can(?:no|['’])?t|unable to|not able to|don['’]?t have a way to)\b[^.!?\n]{0,30}\b(?:play|show|send|share|display|embed|link)\b[^.!?\n]{0,25}\bvideos?\b[^.!?\n]*[.!?]?/i
+const CANT_VIDEO = /\b(?:can(?:no|['’])?t|unable to|not able to|don['’]?t have a way to)\b[^.!?\n]{0,30}\b(?:play|show|send|share|display|embed|link)\b[^.!?\n]{0,25}\bvideos?\b/i
+const ROUTE = /\b(?:but|instead|tap|open|below|here|button|search|tab|youtube|link)\b/i
 export function withoutCantPlayVideos(text: string): string {
   if (!text) return text
-  const parts = text.split(/(?<=[.!?])\s+/)
-  const kept = parts.filter(p => !CANT_VIDEO.test(p))
-  if (kept.length === parts.length) return text
-  return kept.join(' ').trim() || 'The video search is just below.'
+  const out = text.split('\n').map(line => line.split(/(?<=[.!?])[ \t]+/).filter(p => !(CANT_VIDEO.test(p) && !ROUTE.test(p.replace(CANT_VIDEO, '')))).join(' ')).join('\n')
+  if (out === text) return text
+  return out.trim() ? out.replace(/^\n+|\n+$/g, '') : 'The video search is just below.'
 }

@@ -102,7 +102,7 @@ export interface MomentFacts {
    * or sport against a heavy leg day, and one pattern worth raising. Words and two decisions (the clash, the pattern);
    * read off the days Home sent ahead (aheadFacts). Absent on a caller that knows none of it.
    */
-  todaySession?: { name: string; lift: string | null; weight: string | null } | null
+  todaySession?: { name: string; lift: string | null; weight: string | null; exercises?: { name: string; pattern?: string | null; muscles?: string[] | null; kit?: string[] | null }[] } | null
   clash?: { activity: string; when: 'today' | 'yesterday'; lift: string | null } | null
   pattern?: PatternFact | null
   /** Days since the pattern message was last said, or null when never: it is said at most once a week. */

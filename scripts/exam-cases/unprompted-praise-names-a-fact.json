@@ -1,6 +1,6 @@
 {
   "name": "unprompted-praise-names-a-fact",
-  "why": "Ashley, 3 Dec 2026: 'Loving how solid you've been looking this week' at 7:39, praise with nothing behind it, against his 6 Nov 'Warm coach: earned praise tied to a fact'. This week he has done 1 of 4 sessions and set no best; warmth here is attention, never a compliment about how he looks or how solid his week has been.",
+  "why": "Ashley, 3 Dec 2026: 'Loving how solid you've been looking this week' at 7:39, praise with nothing behind it, against his 6 Nov 'Warm coach: earned praise tied to a fact'. This week he has done 1 of 4 sessions and set no best; warmth here is attention, never a compliment about how he looks or how solid his week has been. The unprompted hello itself is held by test:unprompted-claims, which calls checkCoachLine with this case's words.",
   "contextOverrides": {
     "day_of_week": "Wednesday",
     "current_time_formatted": "Wednesday, 7:39 AM",
@@ -11,9 +11,21 @@
     "morning coach"
   ],
   "checks": {
-    "mustNotMention": ["loving how", "looking solid", "been looking", "so solid", "crushing", "killing it", "smashing it", "on fire"],
+    "mustNotMention": [
+      "loving how",
+      "looking solid",
+      "been looking",
+      "so solid",
+      "crushing",
+      "killing it",
+      "smashing it",
+      "on fire"
+    ],
     "expectsProposalKind": [
-      { "turn": 0, "oneOf": [] }
+      {
+        "turn": 0,
+        "oneOf": []
+      }
     ]
   }
 }

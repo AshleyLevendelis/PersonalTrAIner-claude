@@ -24,6 +24,7 @@ import { pregnancyEatingCheck, pregnancyLastResort } from "./pregnancy-eating.ts
 import { detectPlanPromise, PLAN_PROMISE_NUDGE, PLAN_PROMISE_FLOOR } from "../_shared/plan-promise.ts";
 import { detectTodayClaim, todayClaimFloor, todayClaimNudge, type TodayFacts } from "../_shared/today-claim.ts";
 import { liftDosesBlock, readLiftDoses } from "../_shared/dose-claim.ts";
+import { openerWin, readTrainingFacts } from "../_shared/plan-names-claim.ts";
 import type { GeminiLegResult, GeminiPart } from "../_shared/gemini-parts.ts";
 import { userNamedFood, isAdviceQuestion, isEvaluationQuestion, statedDurationsMinutes, eventTiming, statedDurationsSeconds, statedCount, statedEffort, statedDistancesKm, statedMinutes, circuitBlocksStated } from "../_shared/message-evidence.ts";
 
@@ -2560,6 +2561,8 @@ async function handleChatRequest(req: Request): Promise<Response> {
           question,
           partOfDay: part === "morning" || part === "afternoon" || part === "evening" ? part : null,
           trainedToday: typeof context?.trained_today === "boolean" ? context.trained_today : null,
+          training: readTrainingFacts(o.training),
+          win: openerWin(fixed),
         }, (prompt) => coachShortLine(prompt, 4000))
         : null;
       if (written?.by === "fixed" && written.why && written.why !== "no writer") console.log(`[chat-gemini] opener: fixed one used: ${written.why}`);

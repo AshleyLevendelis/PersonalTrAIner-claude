@@ -152,37 +152,45 @@ When they ask why a weight is what it is, or say it feels too light or too heavy
 }
 
 // ---------------------------------------------------------------------------
-// A PHYSIOLOGY STORY GIVEN AS THE CAUSE (3 Dec 2026, Ashley's noon message): "Holding at 95kg for 3 sessions is totally
-// normal, your nervous system just needs a fresh stimulus to break the plateau." He had done exactly what the app
-// prescribed; the APP held the weight. The coach invented a plateau and a cause. Why a weight held is the app's to say
-// (the why-sheet, the lift's own source); a plateau, a nervous system, a stimulus or an adaptation stated AS FACT about
-// HIM is a story nothing in the app knows. Refused in every unprompted message, and taken out of a chat reply unless he
-// raised being stuck himself (then it is his question, and the coach may answer it).
+// A PHYSIOLOGY STORY GIVEN AS THE CAUSE (3 Dec 2026, Ashley's noon message, reshaped on the lead's review): "Holding at
+// 95kg for 3 sessions is totally normal, your nervous system just needs a fresh stimulus to break the plateau." He had
+// done exactly what the app prescribed; the APP held the weight.
+//   - UNPROMPTED (a reminder, an opener): any plateau, stall, CNS, nervous-system or stimulus talk refuses the line,
+//     negated or not ("Don't worry, your nervous system just needs..." is the same story). The fixed sentence goes.
+//   - CHAT: only a sentence ASSERTING his lift has plateaued or stalled is taken out, and only when the app's data
+//     shows the plan held that lift and he has not raised being stuck with a lift in his last three turns. Teaching
+//     ("a deload lets your nervous system recover") is never touched, and a strip that would empty the reply keeps it.
 // ---------------------------------------------------------------------------
-const INVENTED_CAUSE = /\bplateau(?:s|ed|ing)?\b|\bnervous system\b|\bCNS\b|\bfresh stimulus\b|\bnew stimulus\b|\bmuscle confusion\b|\b(?:your )?(?:body|muscles) (?:has|have) adapted\b|\badapted to (?:the|this|that) (?:weight|load|stimulus)\b/i
-/** He raised it: "I'm stuck on bench", "why have I plateaued?", "no progress". */
-const HE_RAISED_STALL = /\bplateau|\bstuck\b|\bstall|\bno progress\b|\bnot progress|\bnot (?:going|moving) up\b|\bsame weight\b|\bnervous system\b|\bCNS\b/i
+const UNPROMPTED_CAUSE = /\bplateau(?:s|ed|ing)?\b|\bstall(?:s|ed|ing)?\b|\bnervous system\b|\bCNS\b|\b(?:fresh|new) stimulus\b|\bmuscle confusion\b|\b(?:body|muscles) (?:has|have) adapted\b/i
 
-export function detectInventedCause(text: string): string | null {
-  for (const sentence of sentencesOf(text ?? '')) {
-    const m = INVENTED_CAUSE.exec(sentence)
-    if (!m) continue
-    if (NEGATED.test(sentence.slice(0, m.index))) continue
-    return sentence
-  }
-  return null
+/** Does an unprompted line give a plateau or physiology cause? No exemption: the app never gave one. */
+export function namesInventedCause(text: string): boolean {
+  return UNPROMPTED_CAUSE.test(text ?? '')
 }
 
-/** The chat door: a plateau/nervous-system story he did not ask about is taken out, sentence by sentence. */
-export function withoutInventedCause(reply: string, userMessage: string | null): string {
-  if (!reply || (userMessage && HE_RAISED_STALL.test(userMessage))) return reply
+/** A sentence that says HIS lift has plateaued or stalled. */
+const ASSERTS_STALL = /\b(?:you(?:'ve|'re| have| are)?|your\b[^.!?]{0,30}?)\b[^.!?]{0,40}?\b(?:plateau(?:ed|ing)?|hit a plateau|stall(?:ed|ing)?|stuck)\b|\b(?:plateau(?:ed|ing)?|stall(?:ed|ing)?|stuck)\b[^.!?]{0,20}\b(?:for you|on your)\b/i
+const STUCK_WORDS = /\bstuck\b|\bplateau|\bstall|\bno progress\b|\bnot progress|\bnot (?:going|moving) up\b|\bsame weight\b/i
+const LIFT_WORDS = /\b(?:lift|lifts|lifting|weight|weights|kg|lbs?|reps?|sets?|bench|squat|deadlift|press|row|curl|pull-?ups?|progress|stronger|strength|pb|pr)\b/i
+
+/** He raised being stuck WITH A LIFT in one of these turns ("stuck at work" is not). */
+export function heRaisedStall(turns: (string | null | undefined)[], heldLifts: string[] = []): boolean {
+  return turns.some(t => !!t && STUCK_WORDS.test(t) && (LIFT_WORDS.test(t) || heldLifts.some(l => namesOf(l).some(n => t.toLowerCase().includes(n)))))
+}
+
+/** The chat door: a sentence saying a lift the PLAN held has plateaued or stalled goes, when he did not raise it. */
+export function withoutInventedCause(reply: string, ctx: { userTurns: (string | null | undefined)[]; heldLifts: string[] }): string {
+  if (!reply || ctx.heldLifts.length === 0 || heRaisedStall(ctx.userTurns, ctx.heldLifts)) return reply
+  const held = ctx.heldLifts.map(l => ({ name: l, reps: '', rest_s: null }))
+  const others = (sentence: string) => liftsNamedIn(sentence, held).length === 0 && /\b(?:bench|squat|deadlift|press|row|curl|lunge|pull-?up)\w*\b/i.test(sentence)
   let out = reply
-  for (let i = 0; i < 6; i++) {
-    const s = detectInventedCause(out)
-    if (!s) break
-    const at = out.indexOf(s)
-    if (at < 0) break
-    out = (out.slice(0, at) + out.slice(at + s.length)).replace(/[ \t]{2,}/g, ' ').replace(/^[ \t]+/gm, '').replace(/\n{3,}/g, '\n\n').trim()
+  for (const sentence of sentencesOf(reply)) {
+    const m = ASSERTS_STALL.exec(sentence)
+    if (!m) continue
+    if (NEGATED.test(sentence.slice(0, m.index + m[0].length).replace(/\b(?:plateau|stall|stuck)\w*\b[^]*$/i, ''))) continue
+    if (others(sentence)) continue // about a lift the plan did NOT hold: a real stall is the coach's to name
+    out = out.replace(sentence, '').replace(/[ \t]{2,}/g, ' ').replace(/^[ \t]+/gm, '').replace(/\n{3,}/g, '\n\n')
   }
-  return out === reply ? reply : (out || NO_LIFT_LINE)
+  out = out.trim()
+  return out ? out : reply
 }

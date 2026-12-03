@@ -53,7 +53,7 @@ export interface MomentFacts {
    * or sport against a heavy leg day, and one pattern worth raising. Words and two decisions (the clash, the pattern);
    * read off the days Home sent ahead (aheadFacts). Absent on a caller that knows none of it.
    */
-  todaySession?: { name: string; lift: string | null; weight: string | null } | null
+  todaySession?: { name: string; lift: string | null; weight: string | null; exercises?: { name: string; pattern?: string | null; muscles?: string[] | null; kit?: string[] | null }[] } | null
   clash?: { activity: string; when: 'today' | 'yesterday'; lift: string | null } | null
   pattern?: PatternFact | null
   /** Days since the pattern message was last said, or null when never: it is said at most once a week. */
@@ -136,12 +136,20 @@ export function aheadFacts(ahead: unknown, localToday: string): Pick<MomentFacts
       weight: text(r.weight, 30),
       heavyLegs: r.heavyLegs === true,
       hard: Array.isArray(r.hardActivities) ? r.hardActivities.map(x => text(x, 40)).filter((x): x is string => !!x) : [],
+      // EVERY EXERCISE ON TODAY'S CARD (3 Dec 2026), each checked: a name, and its pattern, muscles and kit as words.
+      exercises: Array.isArray(r.exercises)
+        ? r.exercises.slice(0, 20).map(x => {
+          const e = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>
+          const words = (v: unknown) => Array.isArray(v) ? v.map(w => text(w, 40)).filter((w): w is string => !!w).slice(0, 8) : []
+          return { name: text(e.name) ?? '', pattern: text(e.pattern, 40), muscles: words(e.muscles), kit: words(e.kit) }
+        }).filter(e => e.name)
+        : undefined,
     }
   }
   const today = day(localToday)
   const yesterday = day(dateShift(localToday, -1))
   if (today?.session) {
-    out.todaySession = { name: today.session, lift: today.lift, weight: today.lift ? today.weight : null }
+    out.todaySession = { name: today.session, lift: today.lift, weight: today.lift ? today.weight : null, ...(today.exercises ? { exercises: today.exercises } : {}) }
     if (today.heavyLegs) {
       if (today.hard[0]) out.clash = { activity: today.hard[0], when: 'today', lift: today.lift }
       else if (yesterday?.hard[0]) out.clash = { activity: yesterday.hard[0], when: 'yesterday', lift: today.lift }

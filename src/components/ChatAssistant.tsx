@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Send, CheckCircle2, ArrowDown, RotateCcw, AlertCircle, Trash2, Mic, MessageCircle, PlayCircle, Timer, Camera, Reply, Copy, X } from 'lucide-react'
 import { formVideoFor, linkifyBareUrls, sessionVideosFor, withoutCantPlayVideos } from '@/lib/exercise-video'
+import { cardExercisesOf } from '@/lib/days-ahead'
 import { parseTimerSuggestion, type TimerSuggestion } from '@/lib/timer-engine'
 import { startLabel } from '@/lib/round-setup'
 import { MEAL_LIKE_OFFER, datesLabel, wholeMealLike } from '@/lib/meal-like-offer'
@@ -47,7 +48,7 @@ import { getRecentLogsWithWarmups, formatLogsForAI, cardioHistoryForCoach, markS
 import { saveChatCache, loadChatCache, clearChatCache } from '@/lib/chat-cache'
 import { chatStarters } from '@/lib/chat-starters'
 import { preparePhoto, photoMessageText } from '@/lib/photo-prepare'
-import { stuckLifts, lowProtein, tirednessBuilding, coachPatternLines, prescriptionLookup } from '@/lib/coach-patterns'
+import { stuckLifts, lowProtein, tirednessBuilding, coachPatternLines, prescriptionLookup, heldByPlanLifts } from '@/lib/coach-patterns'
 import { daysSinceMomentSaid } from '@/lib/chat-history-merge'
 import { loadChatSummary, saveChatSummaryLocally, messagesToSummarise, nextSummary, type ChatSummary } from '@/lib/chat-summary'
 import { isMissingColumnError } from '@/lib/missing-column'
@@ -2999,7 +3000,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
           headers: { Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`, 'Content-Type': 'application/json' },
           body: JSON.stringify({
             mode: 'opener',
-            opener: { fixed, question },
+            // TODAY'S CARD AS SHOWN (3 Dec 2026): the only exercises, muscles and kit the opener may name.
+            opener: { fixed, question, training: { session: todayPlan?.focus ?? null, exercises: cardExercisesOf(todayPlan) } },
             context: {
               profile_id: profile.id || '',
               current_part_of_day: partOfDay(now.getHours()),
@@ -3140,7 +3142,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       body: JSON.stringify({
         message: userMessage,
         history,
-        context: buildContext(eatenByDay, weekReview, patterns, awareness ?? {}, liveLoads ?? null),
+        // LIFTS THE PLAN HELD (3 Dec 2026): the coach's reply door never lets it call one of these a plateau.
+        context: { ...buildContext(eatenByDay, weekReview, patterns, awareness ?? {}, liveLoads ?? null), held_lifts: heldByPlanLifts(recentLogsRef.current, prescriptionLookup(planForDate)) },
         // THE ROW THIS REPLY GOES IN (6 Nov 2026): the coach's server saves the
         // reply there itself and texts her phone if she has left the app, so a
         // reply is never lost to a closed page. It writes only into this row.

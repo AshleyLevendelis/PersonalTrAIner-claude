@@ -1,90 +1,168 @@
 // ---------------------------------------------------------------------------
-// AN UNPROMPTED MESSAGE NAMES ONLY WHAT TODAY'S PLAN HOLDS (3 Dec 2026, Ashley's live reports).
+// AN UNPROMPTED MESSAGE NAMES ONLY WHAT TODAY'S CARD HOLDS (3 Dec 2026, Ashley's live reports; reshaped on the lead's
+// review the same day).
 //
 // The 11:00 reminder said "we have heavy squats on tap today to build that lower body drive" on a day that held no
 // squat; another morning named "Backpack Row" when his session held Dumbbell Rows. His 6 Nov ruling is "Coach writes,
-// app checks", and the check (reminder-writer.ts) looked at numbers, foods, the part of the day and whether he trained,
-// never at an exercise or a session type. So any training word passed. When Home had not sent today's session ahead,
-// the coach was told only "today is a training day" and guessed the rest.
+// app checks", and the check looked at numbers, foods and the part of the day, never at an exercise.
 //
-// THE RULE: every exercise, implement, session type or body-part word in a coach-written unprompted message must be in
-// the facts the app gave for it (the fixed sentence, built from today's plan as the screens read it, plus the session's
-// name and main lift). One that is not refuses the line, and the warm fixed sentence goes instead. Families count as
-// one: "leg day" is fine of a session built around a squat, "chest" of one built around a bench press.
+// THE FACTS are TODAY'S CARD AS SHOWN: the session's name and every exercise on it, each with its movement pattern, its
+// primary muscles and its kit (Home sends them ahead; the chat sends them with the opener). A moment about something
+// else (the stuck lift, the week's bests) is allowed exactly that lift and nothing on today's card; that is what let
+// "heavy squats" through on a pull day when a squat best was logged that week.
 //
-// EARNED PRAISE (his 6 Nov "Warm coach: earned praise tied to a fact"): "Loving how solid you've been looking this
-// week" at 7:39 named nothing. Praise is kept only when the app's own sentence carries the fact it would be about (a
-// best, a beaten target, sessions done); otherwise the line is refused.
+// THE RULE, per kind of word in the coach's line:
+//   - an exercise word (squat, RDL, rows, pulldowns) must be a word of an exercise the facts name, or its short name;
+//   - a word that is only an exercise as part of a name (press, fly, dip, carry, swing, clean, run, ride, raise) counts
+//     only inside that name ("leg press", "kettlebell swing"); "a clean session" names nothing;
+//   - a kit word (dumbbells, barbell, backpack) must be kit or a name word of the facts, singular or plural either way;
+//   - a body part (chest, quads, triceps) must be a primary muscle of today's exercises; "legs", "lower body" and
+//     "leg day" need a leg muscle, "upper body" an upper one; "push day" and "pull day" need that pattern or name.
+// One word outside the facts refuses the line, and the warm fixed sentence goes instead.
+//
+// EARNED PRAISE (his 6 Nov "Warm coach: earned praise tied to a fact"): praise is allowed only when the moment itself is
+// a win (a best, a session done, a week on plan) and the praising sentence names that win.
 //
 // Zero imports: the chat function, the reminder sender (Deno) and the gates (Node) read the same file.
 // ---------------------------------------------------------------------------
 
-/** Lower and upper body, each as words that name it and the movements that are it. */
-const LOWER_WORDS = ['leg', 'legs', 'lower body', 'lower-body', 'quad', 'quads', 'glute', 'glutes', 'hamstring', 'hamstrings', 'calf', 'calves']
-const LOWER_MOVES = ['squat', 'deadlift', 'lunge', 'rdl', 'leg press', 'hip thrust', 'thrust', 'step-up', 'step up', 'leg curl', 'leg extension', 'calf raise', 'good morning', 'bridge']
-const UPPER_WORDS = ['upper body', 'upper-body', 'chest', 'shoulder', 'shoulders', 'arm', 'arms', 'tricep', 'triceps', 'bicep', 'biceps', 'lats', 'pecs']
-const UPPER_MOVES = ['bench', 'press', 'row', 'pull-up', 'pullup', 'pull up', 'chin-up', 'chinup', 'chin up', 'pulldown', 'pull-down', 'curl', 'dip', 'push-up', 'pushup', 'push up', 'fly', 'flye', 'pushdown', 'extension']
+export interface TodayExercise { name: string; pattern?: string | null; muscles?: string[] | null; kit?: string[] | null }
+export interface TrainingFacts {
+  /** Today's session name, when the moment is about today's card. */
+  session?: string | null
+  /** Every exercise on today's card, when the moment is about it. */
+  exercises?: TodayExercise[]
+  /** Names the moment itself is about (the stuck lift, a best, a class): name words only, never muscles. */
+  extra?: (string | null | undefined)[]
+}
 
-/** Every training word the check reads. Longest first, so "leg press" is read before "leg" and "press". */
-const MOVES = [
-  ...LOWER_MOVES, ...UPPER_MOVES,
-  'carry', 'swing', 'snatch', 'clean', 'jerk', 'plank', 'crunch', 'sit-up', 'situp', 'burpee', 'thruster', 'farmer',
+/** One word as both sides read it: lower case, no hyphen or apostrophe, a plural made singular. */
+function stem(w: string): string {
+  let t = w.toLowerCase().replace(/['’-]/g, '')
+  if (t === 'calves') return 'calf'
+  if (/sses$/.test(t)) return t.slice(0, -2)
+  if (t.length > 3 && /s$/.test(t) && !/ss$/.test(t)) t = t.slice(0, -1)
+  return t
+}
+function tokens(text: string): string[] {
+  return text.toLowerCase().replace(/[’']/g, '').replace(/(\w)-(\w)/g, '$1$2').split(/[^a-z0-9]+/).filter(Boolean).map(stem)
+}
+
+/** Short names people use for an exercise, from words of its name. */
+const SHORT: [string[], string][] = [[['romanian', 'deadlift'], 'rdl'], [['stiff', 'leg'], 'sldl'], [['overhead', 'press'], 'ohp'], [['pull', 'up'], 'pullup'], [['chin', 'up'], 'chinup'], [['push', 'up'], 'pushup']]
+
+/** Exercise words that stand on their own. */
+const MOVES = new Set(['squat', 'deadlift', 'lunge', 'rdl', 'sldl', 'ohp', 'thrust', 'bench', 'row', 'pulldown', 'pullup', 'chinup', 'curl', 'pushup', 'pushdown', 'stepup', 'kickback', 'shrug', 'plank', 'crunch', 'burpee', 'situp', 'deadbug', 'facepull', 'thruster'])
+/** Words that are an exercise only inside a name: two words, both needed. */
+const PAIRS: [string, string][] = [
+  ['bench', 'press'], ['leg', 'press'], ['overhead', 'press'], ['shoulder', 'press'], ['chest', 'press'], ['military', 'press'], ['floor', 'press'], ['push', 'press'],
+  ['chest', 'fly'], ['cable', 'fly'], ['farmer', 'carry'], ['kettlebell', 'swing'], ['power', 'clean'], ['lateral', 'raise'], ['calf', 'raise'], ['front', 'raise'],
+  ['leg', 'extension'], ['tricep', 'extension'], ['leg', 'curl'], ['hip', 'thrust'], ['face', 'pull'], ['box', 'jump'], ['split', 'squat'], ['tricep', 'dip'], ['bench', 'dip'], ['jump', 'rope'],
 ]
-const IMPLEMENTS = ['barbell', 'dumbbell', 'dumbbells', 'kettlebell', 'kettlebells', 'backpack', 'band', 'bands', 'cable', 'cables', 'machine', 'smith', 'trap bar', 'sled', 'bike', 'rower', 'treadmill', 'ez bar', 'ez-bar']
-const SESSION_TYPES = ['leg day', 'push day', 'pull day', 'full body', 'full-body', 'cardio', 'conditioning', 'intervals', 'hiit', 'circuit', 'mobility', 'run', 'jog', 'swim', 'ride']
-const WORDS = [...new Set([...MOVES, ...IMPLEMENTS, ...SESSION_TYPES, ...LOWER_WORDS, ...UPPER_WORDS])].sort((a, b) => b.length - a.length)
-
-function norm(t: string): string {
-  return ` ${t.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9\s-]/g, ' ').replace(/\s+/g, ' ').trim()} `
+const KIT = new Set(['barbell', 'dumbbell', 'kettlebell', 'backpack', 'band', 'cable', 'machine', 'smith', 'sled', 'bike', 'rower', 'treadmill', 'ezbar', 'trapbar'])
+const BODY: Record<string, string[]> = {
+  chest: ['chest', 'pec', 'pectoral'], tricep: ['tricep'], bicep: ['bicep', 'brachiali'], shoulder: ['shoulder', 'deltoid', 'delt'], delt: ['deltoid', 'delt', 'shoulder'],
+  quad: ['quad', 'quadricep'], quadricep: ['quad', 'quadricep'], glute: ['glute'], hamstring: ['hamstring'], calf: ['calf', 'gastrocnemiu', 'soleu'],
+  lat: ['lat'], arm: ['bicep', 'tricep', 'forearm', 'brachiali'], core: ['core', 'ab', 'oblique', 'rectu', 'transverse', 'abdominal'], ab: ['core', 'ab', 'oblique', 'rectu', 'abdominal'],
+  trap: ['trap'], pec: ['chest', 'pec', 'pectoral'],
 }
-/** "squats", "rows", "lunges", "presses", "curls" read as their word. */
-function has(hay: string, w: string): boolean {
-  const esc = w.replace(/[-]/g, '[- ]?').replace(/\s/g, '\\s')
-  return new RegExp(`(?:^|\\s)${esc}(?:s|es)?(?=\\s)`).test(hay)
-}
-const anyOf = (hay: string, ws: string[]) => ws.some(w => has(hay, w))
+const LEG_MUSCLES = ['quad', 'quadricep', 'glute', 'hamstring', 'calf', 'gastrocnemiu', 'soleu', 'adductor', 'leg']
+const UPPER_MUSCLES = ['chest', 'pec', 'pectoral', 'tricep', 'bicep', 'shoulder', 'deltoid', 'lat', 'rhomboid', 'trap', 'forearm']
+/** Session types: each with what in the facts makes it true. */
+const SESSION_PHRASES: [string[], (f: Read) => boolean][] = [
+  [['leg', 'day'], f => f.muscleHas(LEG_MUSCLES)], [['lower', 'body'], f => f.muscleHas(LEG_MUSCLES)], [['upper', 'body'], f => f.muscleHas(UPPER_MUSCLES)],
+  [['push', 'day'], f => f.names.has('push') || f.patterns.some(p => /push/.test(p))], [['pull', 'day'], f => f.names.has('pull') || f.patterns.some(p => /pull/.test(p))],
+  [['full', 'body'], f => f.names.has('full')],
+]
+const SESSION_WORDS = new Set(['cardio', 'conditioning', 'interval', 'hiit', 'circuit'])
 
-/** The training words a text names, longest first, each counted once (a "leg press" is not also a "leg"). */
-export function trainingWordsIn(text: string): string[] {
-  let hay = norm(text)
-  const found: string[] = []
-  for (const w of WORDS) {
-    if (!has(hay, w)) continue
-    found.push(w)
-    const esc = w.replace(/[-]/g, '[- ]?').replace(/\s/g, '\\s')
-    hay = hay.replace(new RegExp(`(?:^|\\s)${esc}(?:s|es)?(?=\\s)`, 'g'), ' ')
+interface Read { names: Set<string>; muscles: Set<string>; patterns: string[]; muscleHas: (ws: string[]) => boolean }
+
+function read(f: TrainingFacts): Read {
+  const names = new Set<string>()
+  const add = (t: string | null | undefined) => {
+    if (!t) return
+    const ts = tokens(t)
+    ts.forEach(x => names.add(x))
+    for (const [words, short] of SHORT) if (words.every(w => ts.includes(w))) names.add(short)
   }
-  return found
-}
-
-/** Is this word in the facts, itself or by family (a squat session is a leg day; a bench session is chest)? */
-function allowedBy(word: string, facts: string): boolean {
-  if (has(facts, word)) return true
-  if (word === 'leg day' || LOWER_WORDS.includes(word)) return anyOf(facts, LOWER_WORDS) || anyOf(facts, LOWER_MOVES)
-  if (UPPER_WORDS.includes(word)) return anyOf(facts, UPPER_WORDS) || anyOf(facts, UPPER_MOVES)
-  if (word === 'push day') return /\bpush\b/.test(facts)
-  if (word === 'pull day') return /\bpull\b/.test(facts)
-  return false
+  add(f.session)
+  for (const e of f.exercises ?? []) { add(e.name); (e.kit ?? []).forEach(add) }
+  ;(f.extra ?? []).forEach(add)
+  const muscles = new Set<string>()
+  for (const e of f.exercises ?? []) for (const m of e.muscles ?? []) tokens(m).forEach(x => muscles.add(x))
+  const patterns = (f.exercises ?? []).map(e => (e.pattern ?? '').toLowerCase())
+  return { names, muscles, patterns, muscleHas: ws => ws.some(w => muscles.has(w)) }
 }
 
 /**
- * The first training word in a coach-written line that today's facts do not hold, or null. `facts` is everything the
- * app said about today: its fixed sentence, the session's name, its main lift.
+ * The first training word in a coach-written line that the facts do not hold, or null.
  */
-export function strayTrainingWord(line: string, facts: string[]): string | null {
-  const hay = norm(facts.filter(Boolean).join(' . '))
-  for (const w of trainingWordsIn(line)) if (!allowedBy(w, hay)) return w
+export function strayTrainingWord(line: string, facts: TrainingFacts): string | null {
+  const f = read(facts)
+  const ts = tokens(line)
+  const used = new Set<number>()
+  // Two-word names and session types first, so their words are not read again on their own.
+  for (const [a, b] of PAIRS) {
+    for (let i = 0; i + 1 < ts.length; i++) {
+      if (ts[i] === a && ts[i + 1] === b && !used.has(i)) {
+        used.add(i); used.add(i + 1)
+        if (!(f.names.has(a) && f.names.has(b))) return `${a} ${b}`
+      }
+    }
+  }
+  for (const [[a, b], ok] of SESSION_PHRASES) {
+    for (let i = 0; i + 1 < ts.length; i++) {
+      if (ts[i] === a && ts[i + 1] === b && !used.has(i)) {
+        used.add(i); used.add(i + 1)
+        if (!ok(f)) return `${a} ${b}`
+      }
+    }
+  }
+  for (let i = 0; i < ts.length; i++) {
+    if (used.has(i)) continue
+    const w = ts[i]
+    if (MOVES.has(w) || KIT.has(w) || SESSION_WORDS.has(w)) { if (!f.names.has(w)) return w; continue }
+    if (w === 'leg') { if (!f.muscleHas(LEG_MUSCLES)) return w; continue }
+    if (BODY[w]) { if (!f.muscleHas(BODY[w])) return w; continue }
+  }
   return null
 }
 
 /** Praise of HIM, his week or his work. */
-const PRAISE = /\b(?:loving|love how|so proud|proud of you|crushing|crushed|killing it|smashing|smashed|nailing|nailed|on fire|beast|impressive|great work|nice work|good work|well done|solid|strong week|looking strong|looking great|been looking|incredible|amazing|awesome|legend|unstoppable|consistent|consistency)\b/i
-/** A fact in the app's own sentence that praise can be about. */
-const PRAISE_FACT = /\b(?:best|beat|beating|beaten|record|PR|done|finished|completed|logged)\b|\b\d+ of \d+\b/i
+const PRAISE = /\b(?:loving|love how|so proud|proud of you|crushing|crushed|killing it|smashing|smashed|nailing|nailed|on fire|beast|impressive|great work|nice work|good work|well done|solid|strong week|looking strong|looking great|been looking|incredible|amazing|awesome|legend|unstoppable|brilliant)\b/i
 
-/** Praise with no fact behind it in the app's own sentence; the praise word, or null. */
-export function unfoundedPraise(line: string, fixed: string): string | null {
-  const m = PRAISE.exec(line)
-  if (!m) return null
-  return PRAISE_FACT.test(fixed) ? null : m[0]
+/**
+ * Praise in a line, kept only when the moment is a win and the praising sentence names it. `win` is the words the win
+ * can be named by (a best's lift, "session", "week"), or null when the moment is no win. Returns the praise word that
+ * fails, or null.
+ */
+export function unfoundedPraise(line: string, win: string[] | null): string | null {
+  for (const sentence of line.split(/(?<=[.!?])\s+/)) {
+    const m = PRAISE.exec(sentence)
+    if (!m) continue
+    if (!win || win.length === 0) return m[0]
+    const said = new Set(tokens(sentence))
+    if (!win.some(w => tokens(w).every(t => said.has(t)))) return m[0]
+  }
+  return null
+}
+
+/** Reads the card a phone sent with an opener, keeping only well-formed words: anything malformed is simply absent. */
+export function readTrainingFacts(raw: unknown): TrainingFacts {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  const word = (v: unknown, max = 80) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null)
+  const words = (v: unknown) => (Array.isArray(v) ? v.map(w => word(w, 40)).filter((w): w is string => !!w).slice(0, 8) : [])
+  const exercises = Array.isArray(r.exercises)
+    ? r.exercises.slice(0, 20).map(x => {
+      const e = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>
+      return { name: word(e.name) ?? '', pattern: word(e.pattern, 40), muscles: words(e.muscles), kit: words(e.kit) }
+    }).filter(e => e.name)
+    : []
+  return { session: word(r.session), exercises }
+}
+
+/** An opener is a win only when the app's own sentence names a best; praise must then name the best. */
+export function openerWin(fixed: string): string[] | null {
+  return /\b(?:new best|personal best|PR)\b/i.test(fixed) ? ['best'] : null
 }
