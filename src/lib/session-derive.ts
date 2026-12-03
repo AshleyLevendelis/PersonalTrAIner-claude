@@ -362,6 +362,28 @@ export function rampToward<T extends { setNumber: number; kg?: number; reps: num
 }
 
 /**
+ * SET 1'S WEIGHT AS HE HAS SAID IT (30 Nov 2026, the lead's review M5): logged, else typed (held or drafted). Never the
+ * printed number. Null until he has said one. SetGrid and the watch (watch-ramp.ts) both read it here, so the watch's
+ * build-up is the one the phone will save (1 Dec 2026, the lead's review M1).
+ */
+export function set1SaidKg(logged: { weight_kg: unknown; is_bodyweight?: boolean | null } | undefined, held: { weight?: string; isBodyweight?: boolean } | undefined): number | null {
+  if (logged) return !logged.is_bodyweight && Number(logged.weight_kg) > 0 ? Number(logged.weight_kg) : null
+  const typed = parseFloat(held?.weight ?? '')
+  return !held?.isBodyweight && Number.isFinite(typed) && typed > 0 ? typed : null
+}
+
+/** The build-up the phone draws: worked out again toward the weight he said for Set 1 (rampToward), else the printed one. */
+export function liveRamp<T extends { setNumber: number; kg?: number; reps: number; percent?: number }>(
+  sets: T[] | undefined, saidKg: number | null, printedKg: number | null | undefined, exerciseName: string,
+): T[] | undefined {
+  return saidKg != null && saidKg !== printedKg ? (rampToward(sets, saidKg, exerciseName) ?? sets) : sets
+}
+
+/** The warm-up rows' numbers the phone draws: the live ladder's, any logged, any he added; in order, once each. */
+export const warmupRowNumbersOf = (prescribed: readonly number[], logged: readonly number[], extra: readonly number[]): number[] =>
+  Array.from(new Set([...prescribed, ...logged, ...extra])).sort((a, b) => a - b)
+
+/**
  * A WARM-UP TICK AT OR OVER SET 1'S WEIGHT IS REFUSED (30 Nov 2026; narrowed by the lead's review M5): only against a
  * set 1 weight he has TYPED or LOGGED (never the printed number, which a heavier lifter warms up past), never in the
  * testing week (its set 1 is a deliberately light probe), never on bodyweight. At that weight it is a working set

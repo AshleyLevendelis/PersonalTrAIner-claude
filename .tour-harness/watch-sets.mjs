@@ -25,6 +25,7 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
   window.__watchAccount = null
   window.__watchBridgeForTest = {
     publishToday: async json => { window.__watchPublished.push(json) },
+    publishTimer: async json => { (window.__watchTimers = window.__watchTimers || []).push(json) },
     // LIKE THE REAL WATCH (the lead's review, 29 Nov 2026): it keeps the account the phone told it, and stamps each
     // event with it; an event that already names an account (another person's) keeps its own.
     publishAccount: async json => { window.__watchAccountNotes.push(json); const o = JSON.parse(json); window.__watchAccount = o.signedIn ? o.account : null },
@@ -65,6 +66,97 @@ check('1f. THE WEIGHT THE WATCH SHOWS IS THE ONE THE ROW WOULD SAVE', !!target &
 check('1h. the week ahead rides with today: later dates only, each with its exercises', Array.isArray(sent?.days) && sent.days.length > 0 && sent.days.every(d => d.date > sent.date && d.exercises.length > 0), sent?.days?.map(d => [d.date, d.exercises.length]))
 check('1g. ...sent as a number to step, with the implement\'s notch', !!target && target.kg === parseFloat(rowWeight) && target.step > 0, target)
 await shoot('watch-sets-sent')
+
+console.log('\n  5f. THE BUILD-UP GOES TO THE WATCH, AND COMES BACK AS WARM-UPS (his gym report, 1 Dec 2026: "the watch doesn\'t show warm up sets")')
+const wuLift = sent?.exercises?.find(x => Array.isArray(x.warmups) && x.warmups.length >= 2 && x.done === 0) ?? null
+check('5f. a lift with a build-up on the phone is sent with its warm-up rows', !!wuLift, sent?.exercises?.map(x => [x.name, x.warmups?.length ?? 0, x.done]))
+const wuRowSel = `[...document.querySelectorAll('[data-today-exercises] [data-exercise-name]')].find(r => r.dataset.exerciseName === ${JSON.stringify(wuLift?.name ?? '')})`
+const wuOpenedByUs = !(await ev(`!!${wuRowSel}?.querySelector('[data-set-tick]')`))
+if (wuOpenedByUs) { await clickAt(`${wuRowSel}?.querySelector('[role="button"]')`); await wait(900) }
+const phoneWu = await ev(`(() => { const r = ${wuRowSel}; return r ? [...r.querySelectorAll('[data-set-tick="open"]')].filter(t => /^Warm-up \\d/.test(t.dataset.nextSet || '')).map(t => ({ set: t.dataset.nextSet, kg: t.dataset.nextWeight, reps: t.dataset.nextReps })) : null })()`)
+check('5g. ...the same rows the phone draws: as many, each its weight and reps, in order',
+  !!wuLift && Array.isArray(phoneWu) && phoneWu.length === wuLift.warmups.length
+  && phoneWu.every((t, i) => t.set === `Warm-up ${i + 1}` && Number(t.reps) === wuLift.warmups[i].reps && (wuLift.warmups[i].kg == null ? t.kg === 'BW' || t.kg === '' : Math.abs(Number(t.kg) - wuLift.warmups[i].kg) < 0.01)),
+  { watch: wuLift?.warmups, phone: phoneWu })
+check('5g2. ...none of them done yet, and the working sets untouched (none done)', wuLift?.warmupsDone === 0 && wuLift?.done === 0, wuLift)
+// THE ROWS THE PHONE WILL SAVE, BY NAME (the lead's review M1, S1): the watch's build-up is read against the phone's own
+// open "Warm-up N" ticks, number for number, after Set 1 is typed (the phone re-works the ladder) and after a warm-up is
+// ticked out of order on the phone.
+const phoneOpenWu = () => ev(`(() => { const r = ${wuRowSel}; return r ? [...r.querySelectorAll('[data-set-tick="open"]')].filter(t => /^Warm-up \\d/.test(t.dataset.nextSet || '')).map(t => ({ n: +t.dataset.nextSet.split(' ')[1], kg: t.dataset.nextWeight, reps: +t.dataset.nextReps })) : null })()`)
+const sentWu = async () => (await lastSent())?.exercises?.find(x => x.id === wuLift?.id) ?? null
+const sameByName = (watch, phone) => Array.isArray(phone) && Array.isArray(watch) && phone.length > 0
+  && phone.length === watch.filter(w => !w.done).length
+  && phone.every(t => { const w = watch.find(x => x.n === t.n && !x.done); return !!w && w.reps === t.reps && (w.kg == null ? t.kg === '' || t.kg === 'BW' : Math.abs(Number(t.kg) - w.kg) < 0.01) })
+const typeBox = (id, v) => ev(`(() => { const el = document.getElementById(${JSON.stringify(id)}); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; if (!el) return false; set.call(el, ${JSON.stringify(v)}); el.dispatchEvent(new Event('input', { bubbles: true })); return true })()`)
+const set1Box = await ev(`${wuRowSel}?.querySelector('[data-set-tick="open"][data-next-set="Set 1"]')?.dataset.nextWeightBox ?? null`)
+const printed1 = Number(await ev(`${wuRowSel}?.querySelector('[data-set-tick="open"][data-next-set="Set 1"]')?.dataset.nextWeight ?? ''`)) || 60
+const typed1 = printed1 + 20
+check('5g3. setup: Set 1\'s weight box is on the phone', !!set1Box && (await typeBox(set1Box, String(typed1))) === true, set1Box)
+const m1 = await until(async () => ({ watch: (await sentWu())?.warmups, set1Kg: (await sentWu())?.set1Kg, phone: await phoneOpenWu() }), v => v.set1Kg === typed1 && sameByName(v.watch, v.phone), 30)
+check(`5g4. Set 1 typed at ${typed1} on the phone: the watch is sent the RE-WORKED rows the phone will save, by name (never the printed ladder), and Set 1 at ${typed1}`,
+  m1.set1Kg === typed1 && sameByName(m1.watch, m1.phone) && JSON.stringify(m1.watch?.map(w => w.kg)) !== JSON.stringify(wuLift?.warmups?.map(w => w.kg)), { m1, printed: wuLift?.warmups })
+await typeBox(set1Box, '')
+const m1b = await until(async () => (await sentWu())?.warmups, v => JSON.stringify(v) === JSON.stringify(wuLift?.warmups), 30)
+check('5g5. ...cleared again, the watch is back on the printed rows, Set 1 no longer sent', JSON.stringify(m1b) === JSON.stringify(wuLift?.warmups) && (await sentWu())?.set1Kg === undefined, m1b)
+// Warm-up 2 ticked ALONE on the phone (S1): the watch is told row 2 is done by its number; 1 and 3 stay open.
+await clickAt(`${wuRowSel}?.querySelector('[data-set-tick="open"][data-next-set="Warm-up 2"]')`)
+const s1 = await until(async () => ({ watch: (await sentWu())?.warmups, phone: await phoneOpenWu() }), v => v.watch?.find(w => w.n === 2)?.done === true, 30)
+check('5g6. Warm-up 2 ticked alone on the phone: the watch has row 2 done BY NUMBER, the others open, the same open rows as the phone\'s ticks',
+  s1.watch?.find(w => w.n === 2)?.done === true && !s1.watch?.find(w => w.n === 1)?.done && sameByName(s1.watch, s1.phone) && !s1.phone?.some(t => t.n === 2), s1)
+await clickAt(`${wuRowSel}?.querySelector('[role="button"]')`); await wait(700) // closed, so the watch's set has to open it
+const before5f = await heroSets()
+const nowW = Date.now()
+const wuLogs = () => ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.exercise_name === ${JSON.stringify(wuLift?.name ?? '')}).map(r => ({ n: r.set_number, warm: !!r.is_warmup, kg: r.weight_kg, reps: r.reps_completed }))`)
+await ev(`(() => { window.__watchInbox = ${JSON.stringify([
+  { id: 'wu1', type: 'set', warmup: true, date: sent?.date, exerciseId: wuLift?.id, name: wuLift?.name, setNumber: 1, at: nowW },
+  // Working set 1 logged and undone on the watch before the phone saw it: it goes, and warm-up 1 (same number) stays.
+  { id: 'ws1', type: 'set', date: sent?.date, exerciseId: wuLift?.id, name: wuLift?.name, setNumber: 1, at: nowW + 0.2 },
+  { id: 'wsu1', type: 'set-undo', date: sent?.date, exerciseId: wuLift?.id, name: wuLift?.name, setNumber: 1, at: nowW + 0.4 },
+  { id: 'wu2', type: 'set', warmup: true, date: sent?.date, exerciseId: wuLift?.id, name: wuLift?.name, setNumber: 2, at: nowW + 1 },
+])}; window.__watchWake && window.__watchWake() })()`)
+const saved5f = await until(wuLogs, v => Array.isArray(v) && v.filter(r => r.warm).length === 2, 40)
+check('5h. two warm-ups from the watch are saved by the row\'s own "Warm-up 1" and "Warm-up 2" ticks, AS WARM-UPS (an undone working set 1 beside them takes no warm-up with it)',
+  Array.isArray(saved5f) && saved5f.filter(r => r.warm).map(r => r.n).sort().join(',') === '1,2', saved5f)
+check('5h2. ...at the weights the phone\'s rows print (the phone\'s numbers)',
+  !!wuLift && Array.isArray(saved5f) && saved5f.filter(r => r.warm).every(r => wuLift.warmups[r.n - 1]?.kg == null || Math.abs(r.kg - wuLift.warmups[r.n - 1].kg) < 0.01), { saved5f, watch: wuLift?.warmups })
+check('5i. NEVER A WORKING SET: no working set of that lift is logged, and the session\'s set count does not move',
+  Array.isArray(saved5f) && saved5f.every(r => r.warm) && before5f != null && (await heroSets()) === before5f, { saved5f, before5f, now: await heroSets() })
+const resent5f = await until(lastSent, v => v?.exercises?.find(x => x.id === wuLift?.id)?.warmupsDone === 2, 30)
+check('5j. the watch is sent the new count: 2 warm-ups done, still 0 working sets', resent5f?.exercises?.find(x => x.id === wuLift?.id)?.done === 0 && resent5f?.exercises?.find(x => x.id === wuLift?.id)?.warmupsDone === 2, resent5f?.exercises?.find(x => x.id === wuLift?.id))
+const left5k = await until(() => ev(`JSON.stringify({ q: JSON.parse(localStorage.getItem('fitplan_watch_sets') || '[]'), said: document.querySelector('[data-testid="watch-sets-waiting"]')?.innerText ?? null })`).then(x => JSON.parse(x)), v => v.q.length === 0 && v.said === null, 20)
+check('5k. nothing is left waiting or said', left5k.q.length === 0 && left5k.said === null, left5k)
+await shoot('watch-sets-warmups')
+// The rest of the build-up in one go (his "Log all N warm-ups", from the watch): the last one folds the build-up on the
+// phone, which then draws no warm-up ticks, so the save is checked through the fold's own toggle.
+// A CLOSED ROW WITH A FOLDED BUILD-UP (the lead's review S2): the watch's warm-up has to open the row's header AND the fold
+// for one watch set. Folded by its own toggle, then the row closed.
+await clickAt(`${wuRowSel}?.querySelector('[data-ramp-toggle="open"]')`); await wait(500)
+const folded5l = await ev(`!!${wuRowSel}?.querySelector('[data-ramp-toggle="closed"]')`)
+await clickAt(`${wuRowSel}?.querySelector('[role="button"]')`); await wait(700)
+check('5k2. setup: the build-up folded by hand and the row closed (no ticks drawn)', folded5l === true && (await ev(`!${wuRowSel}?.querySelector('[data-set-tick]')`)) === true, folded5l)
+const restWu = (wuLift?.warmups ?? []).slice(2).map((_, i) => ({ id: `wu${i + 3}`, type: 'set', warmup: true, date: sent?.date, exerciseId: wuLift?.id, name: wuLift?.name, setNumber: i + 3, at: nowW + 2 + i }))
+// ONE warm-up ALONE into the closed row and folded build-up (the lead's review S2): a second watch set in the same batch
+// would open the fold under its own name and hide a refusal of the first.
+await ev(`(() => { window.__watchInbox = ${JSON.stringify(restWu.slice(0, 1))}; window.__watchWake && window.__watchWake() })()`)
+const one5l = await until(wuLogs, v => Array.isArray(v) && v.some(r => r.warm && r.n === 3), 40)
+check('5k3. one warm-up from the watch, alone, into a CLOSED row with a FOLDED build-up: the row and the fold are both opened for it and it is saved',
+  Array.isArray(one5l) && one5l.some(r => r.warm && r.n === 3), one5l)
+await ev(`(() => { window.__watchInbox = ${JSON.stringify(restWu.slice(1))}; window.__watchWake && window.__watchWake() })()`)
+const all5l = await until(wuLogs, v => Array.isArray(v) && v.filter(r => r.warm).length === (wuLift?.warmups?.length ?? -1), 40)
+const left5l = await until(() => ev(`JSON.stringify({ q: JSON.parse(localStorage.getItem('fitplan_watch_sets') || '[]').length, said: document.querySelector('[data-testid="watch-sets-waiting"]')?.innerText ?? null })`).then(x => JSON.parse(x)), v => v.q === 0 && v.said === null, 20)
+check('5l. the rest of the build-up from the watch is all saved as warm-ups, the last one through the folded build-up, nothing left waiting',
+  restWu.length >= 1 && Array.isArray(all5l) && all5l.filter(r => r.warm).length === wuLift.warmups.length && all5l.every(r => r.warm) && left5l.q === 0 && left5l.said === null, { all5l, left5l })
+
+// A WARM-UP ADDED BY HAND on the phone (S1, S3): sent by its own number with no weight (the watch says "Weight by feel"),
+// open, beside the saved ones.
+if (!(await ev(`!!${wuRowSel}?.querySelector('[data-set-tick]')`))) { await clickAt(`${wuRowSel}?.querySelector('[role="button"]')`); await wait(700) }
+if (await ev(`!!${wuRowSel}?.querySelector('[data-ramp-toggle="closed"]')`)) { await clickAt(`${wuRowSel}?.querySelector('[data-ramp-toggle="closed"]')`); await wait(500) }
+await clickAt(`${wuRowSel}?.querySelector('[data-testid="add-warmup-set"]')`)
+const extraN = (wuLift?.warmups?.length ?? 0) + 1
+const s3 = await until(async () => ({ watch: (await sentWu())?.warmups, phone: await phoneOpenWu() }), v => v.watch?.length === extraN, 30)
+check('5m. a warm-up added by hand on the phone goes to the watch by its own number, open and with no weight; the saved rows stay done; the same open rows as the phone',
+  s3.watch?.length === extraN && s3.watch[extraN - 1]?.n === extraN && s3.watch[extraN - 1]?.kg === undefined && !s3.watch[extraN - 1]?.done
+  && s3.watch.slice(0, -1).every(w => w.done) && sameByName(s3.watch, s3.phone), s3)
 
 console.log('\n  2. SETS TICKED ON THE WATCH')
 const before = await heroSets()
@@ -116,7 +208,8 @@ await wait(3500)
 check('3e2. a set stamped for another account is never saved here', beforeOther != null && (await heroSets()) === beforeOther && (await ev(`JSON.parse(localStorage.getItem('fitplan_watch_sets') || '[]').length`)) === 0, { beforeOther, now: await heroSets() })
 
 console.log('\n  4. A SET DONE DIFFERENTLY ON THE WATCH (his "Adjust reps and weight")')
-const lighter = Math.max(0, parseFloat(rowWeight) - (target?.step ?? 2.5))
+// A quarter-kilo figure (his report 3 Dec 2026: 91.25 could not be logged): the phone must save it exactly, unrounded.
+const lighter = Math.max(0, parseFloat(rowWeight) - (target?.step ?? 2.5) - 0.25)
 const before4 = await heroSets()
 await ev(`(() => { window.__watchInbox = ${JSON.stringify([
   { id: 'w4', type: 'set', date: sent?.date, exerciseId: target?.id, name: target?.name, setNumber: 3, reps: 7, kg: 'LIGHTER', at: now + 10 },
@@ -124,8 +217,37 @@ await ev(`(() => { window.__watchInbox = ${JSON.stringify([
 const after4 = await until(heroSets, v => v === (before4 ?? 0) + 1, 40)
 const set3 = await until(() => ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.exercise_name === ${JSON.stringify(target?.name ?? '')} && !r.is_warmup && r.set_number === 3).map(r => ({ reps: r.reps_completed, kg: r.weight_kg }))[0] ?? null`), v => !!v, 30)
 check('4a. the set is saved', before4 != null && after4 === before4 + 1, { before4, after4 })
-check('4b. WITH HIS NUMBERS: 7 reps at the lighter weight, not the plan\'s', set3?.reps === 7 && Math.abs((set3?.kg ?? -1) - lighter) < 0.01, { set3, lighter })
+check('4b. WITH HIS NUMBERS: 7 reps at the lighter weight, not the plan\'s, a quarter-kilo figure saved exactly as sent', set3?.reps === 7 && set3?.kg === lighter && lighter % 0.5 !== 0, { set3, lighter })
 await shoot('watch-sets-his-numbers')
+
+console.log('\n  4c. HOW DID THAT FEEL, ANSWERED ON THE WATCH (W-C 6)')
+check('4c. the watch is told the phone will ask about this lift (a loaded lift with a number, an ordinary week)', target?.askEffort === true && target?.sets === 3, { askEffort: target?.askEffort, sets: target?.sets })
+await ev(`(() => { window.__watchInbox = ${JSON.stringify([
+  { id: 'fx1', type: 'lift-effort', date: sent?.date, exerciseId: target?.id, name: target?.name, effort: 'easy', at: now + 12 },
+])}; window.__watchWake && window.__watchWake() })()`)
+const felt = await until(() => ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.exercise_name === ${JSON.stringify(target?.name ?? '')} && !r.is_warmup && r.set_number === 3).map(r => r.rpe)[0] ?? null`), v => v === 5, 30)
+check('4d. "Too easy" on the watch is saved where the phone\'s tap saves it: the last working set\'s effort (5), its button pressed on the phone',
+  felt === 5 && (await ev(`!!document.querySelector('[data-exercise-name=${JSON.stringify(target?.name ?? '')}] [data-testid="lift-effort"] [data-effort="easy"][aria-pressed="true"]')`)) === true,
+  { felt, q: await ev(`localStorage.getItem('fitplan_watch_sets')`), any: await ev(`document.querySelectorAll('[data-testid="lift-effort"]').length`), rows: await ev(`[...document.querySelectorAll('[data-exercise-name]')].map(r => r.dataset.exerciseName + ':' + !!r.querySelector('[data-set-tick]'))`), logs: await ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.exercise_name === ${JSON.stringify(target?.name ?? '')}).map(r => r.set_number + (r.is_warmup ? 'w' : '') + ':' + r.rpe)`) })
+await ev(`(() => { window.__watchInbox = ${JSON.stringify([
+  { id: 'fx2', type: 'lift-effort', date: sent?.date, exerciseId: target?.id, name: target?.name, effort: 'easy', at: now + 13 },
+])}; window.__watchWake && window.__watchWake() })()`)
+await wait(2500)
+check('4e. the same answer sent again (a repeat from the watch) is not a second tap: it stays "Too easy", never taken back',
+  (await ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.exercise_name === ${JSON.stringify(target?.name ?? '')} && !r.is_warmup && r.set_number === 3).map(r => r.rpe)[0] ?? null`)) === 5
+  && (await ev(`JSON.parse(localStorage.getItem('fitplan_watch_sets') || '[]').filter(x => x.effort).length`)) === 0)
+await ev(`(() => { window.__watchInbox = ${JSON.stringify([
+  { id: 'fx3', type: 'lift-effort', date: sent?.date, exerciseId: target?.id, name: target?.name, effort: 'hard', at: now + 14 },
+])}; window.__watchWake && window.__watchWake() })()`)
+const changedFeel = await until(() => ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.exercise_name === ${JSON.stringify(target?.name ?? '')} && !r.is_warmup && r.set_number === 3).map(r => r.rpe)[0] ?? null`), v => v === 10, 30)
+check('4f. a CHANGED answer from the watch ("Too hard" after "Too easy") replaces it, as a second tap on the phone would', changedFeel === 10, changedFeel)
+await ev(`(() => { window.__watchInbox = ${JSON.stringify([
+  { id: 'fx4', type: 'lift-effort', date: sent?.date, exerciseId: target?.id, name: target?.name, effort: 'right', at: now + 15 },
+  { id: 'fx5', type: 'lift-effort', date: sent?.date, exerciseId: target?.id, name: target?.name, effort: 'easy', at: now + 16 },
+])}; window.__watchWake && window.__watchWake() })()`)
+const lastFeel = await until(() => ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.exercise_name === ${JSON.stringify(target?.name ?? '')} && !r.is_warmup && r.set_number === 3).map(r => r.rpe)[0] ?? null`), v => v === 5, 30)
+const leftQueued = await until(() => ev(`JSON.parse(localStorage.getItem('fitplan_watch_sets') || '[]').filter(x => x.effort).length`), v => v === 0, 20)
+check('4g. two answers arriving together: the LATER one stands ("Too easy"), the earlier one is never pressed over it, and neither is left waiting', lastFeel === 5 && leftQueued === 0, { lastFeel, leftQueued })
 
 console.log('\n  5. UNDO ON THE WATCH')
 await ev(`(() => { window.__watchInbox = ${JSON.stringify([
@@ -146,6 +268,24 @@ await ev(`(() => { window.__watchInbox = ${JSON.stringify([
 await wait(3500)
 check('5e. a set undone before the phone saw it is never saved, and nothing is left waiting', before6 != null && (await heroSets()) === before6 && (await ev(`JSON.parse(localStorage.getItem('fitplan_watch_sets') || '[]').length`)) === 0, { before6, now: await heroSets() })
 await shoot('watch-sets-undone')
+
+console.log('\n  5f. AN ANSWER THAT ARRIVES BEFORE ITS LAST SET (the lead\'s M5, S1)')
+// Set 3 is off the list (undone above), so the question is not drawn: the answer waits, queued, never lost.
+await ev(`(() => { window.__watchInbox = ${JSON.stringify([
+  { id: 'fx6', type: 'lift-effort', date: sent?.date, exerciseId: target?.id, name: target?.name, effort: 'right', at: now + 40 },
+])}; window.__watchWake && window.__watchWake() })()`)
+await wait(2500)
+check('5f. with the lift\'s last set not saved, the question is not drawn and the answer waits in the queue (not dropped)',
+  (await ev(`!!document.querySelector('[data-exercise-name=${JSON.stringify(target?.name ?? '')}] [data-testid="lift-effort"]')`)) === false
+  && (await ev(`JSON.parse(localStorage.getItem('fitplan_watch_sets') || '[]').filter(x => x.effort === 'right').length`)) === 1)
+// Then the set comes, in the same batch as a second look: the answer is pressed only after it is saved (S1).
+await ev(`(() => { window.__watchInbox = ${JSON.stringify([
+  { id: 'w7', type: 'set', date: sent?.date, exerciseId: target?.id, name: target?.name, setNumber: 3, reps: 6, at: now + 41 },
+])}; window.__watchWake && window.__watchWake() })()`)
+const lateFeel = await until(() => ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.exercise_name === ${JSON.stringify(target?.name ?? '')} && !r.is_warmup && r.set_number === 3).map(r => r.rpe)[0] ?? null`), v => v === 8, 40)
+check('5g. ...and once the set is saved the answer lands on it ("About right", 8), pressed on the phone\'s own button, nothing left waiting',
+  lateFeel === 8 && (await until(() => ev(`JSON.parse(localStorage.getItem('fitplan_watch_sets') || '[]').length`), v => v === 0, 20)) === 0, lateFeel)
+
 
 console.log('\n  6. PLANNED CARDIO GOES TO THE WATCH (27 Nov 2026)')
 // The week the GENERATOR builds with two cardio days (?cardio-day); its sessions are read off the payload, never written here.
@@ -237,5 +377,147 @@ const jog9 = await until(() => logRow('Jog'), v => Array.isArray(v) && v.length 
 check('9b. a 20-minute jog with 5 minutes paused is logged as 15 minutes', jog9?.[0]?.min === 15, jog9)
 check('9c. ...with the watch\'s own heart rate (which leaves the pause out), never the phone\'s readings across it', jog9?.[0]?.avg === 131 && jog9?.[0]?.max === 149, jog9)
 check('9d. ...and it ended at the real End, not 5 minutes early', !!jog9?.[0]?.done && Math.abs(Date.parse(jog9[0].done) - (start9 + 20 * 60_000)) < 60_000, jog9)
+
+console.log('\n  10. THE PHONE\'S TIMER GOES TO THE WATCH (his report, 1 Dec 2026: "you can\'t see that timer on the watch")')
+await go('&session-day=1&health=android')
+await until(() => ev(`!!document.querySelector('[data-testid="home-so-far"]')`), v => v === true, 120)
+await wait(1500)
+if (await ev(`!!(${btn('/^Not now$/')})`)) { await clickAt(btn('/^Not now$/')); await wait(500) }
+await ev(`location.hash = '#/tab/tools'`); await wait(2500)
+const lastTimer = () => ev(`(() => { const p = window.__watchTimers || []; return p.length ? JSON.parse(p[p.length - 1]) : null })()`)
+const phoneRecord = () => ev(`(() => { const k = Object.keys(localStorage).find(x => x.startsWith('fitplan_timers_v1:')); return k ? JSON.parse(localStorage.getItem(k)) : null })()`)
+// The Round tile opens the setup sheet; its Start runs the protocol shown.
+await ev(`(() => { const b = document.querySelector('[data-timer-choice="round"]'); if (b) b.click(); return !!b })()`)
+await wait(900)
+await ev(`(() => { const b = document.querySelector('[data-round-sheet-start]') || document.querySelector('[data-round-card-start]'); if (b) b.click(); return !!b })()`)
+await wait(900)
+const t1 = await until(lastTimer, v => v?.kind === 'round' && v.running === true, 30)
+const rec1 = await phoneRecord()
+check('10a. starting the round timer on Tools sends the watch the running round', t1?.kind === 'round' && t1.running === true, t1)
+check('10b. ONE CLOCK: the anchor is the phone record\'s own start, and the plan its own rounds, work, rest and get-ready',
+  !!t1 && !!rec1?.startedAtIso && t1.startedAt === Date.parse(rec1.startedAtIso) && t1.round?.rounds === rec1.roundConfig?.rounds && t1.round?.workSeconds === rec1.roundConfig?.workSeconds
+  && t1.round?.restSeconds === rec1.roundConfig?.restSeconds && t1.round?.leadInSeconds === (rec1.roundConfig?.leadInSeconds ?? 0), { t1, rec: rec1?.roundConfig, anchor: rec1?.startedAtIso })
+await wait(2500)
+const sentWhileRunning = await ev(`(window.__watchTimers || []).length`)
+await wait(2500)
+check('10c. nothing is sent tick by tick while it runs (the watch works the clock out itself)', (await ev(`(window.__watchTimers || []).length`)) === sentWhileRunning, sentWhileRunning)
+await clickAt(`document.querySelector('[data-round-card-primary]')`)
+const t2 = await until(lastTimer, v => v?.running === false, 30)
+const rec2 = await phoneRecord()
+check('10d. Pause on the phone: the watch is sent the round held where it stopped', t2?.kind === 'round' && t2.running === false && t2.startedAt === null && t2.elapsedMs === rec2?.accumulatedMs && t2.elapsedMs > 0, { t2, acc: rec2?.accumulatedMs })
+await clickAt(`document.querySelector('[data-round-card-primary]')`)
+const t3 = await until(lastTimer, v => v?.running === true && v.startedAt !== t1?.startedAt, 30)
+const rec3 = await phoneRecord()
+check('10e. Resume: running again from the re-anchored start, the same moment the phone uses', t3?.running === true && !!rec3?.startedAtIso && t3.startedAt === Date.parse(rec3.startedAtIso), { t3, anchor: rec3?.startedAtIso })
+await shoot('watch-sets-phone-timer')
+await clickAt(`[...document.querySelectorAll('[data-round-card] button, [data-tour="toolstimer"] button')].find(b => /^Reset$/.test((b.textContent || '').trim()))`)
+const t4 = await until(lastTimer, v => v?.kind === 'off', 30)
+check('10f. Reset on the phone takes it off the watch ("off")', t4?.kind === 'off', t4)
+
+console.log('\n  10g. TIMERS STARTED FROM THE WATCH (his words, 3 Dec 2026: "I want to be able to start timers from the watch")')
+check('10g. the phone sends the watch its own presets with the timer note (his round setups and the countdown chips)',
+  Array.isArray(t4?.presets?.rounds) && t4.presets.rounds.some(r => r.key === 'tabata') && t4.presets.countdownMinutes?.includes(5), t4?.presets)
+// WHEN A WATCH EVENT IS STAMPED. The app judges a command's age against its own clock (a real one), so the stamp has
+// to be "now", not the harness's fixed day: one reading at the start of section 10 and the time elapsed since it, the
+// stopwatch shape test:harness-clock allows. No check here depends on which day it is.
+const t10 = Date.now()
+const stamp = (offsetMs = 0) => t10 + (Date.now() - t10) + offsetMs
+// A control names the timer it was tapped on (the lead's review W1), worked out from the note as the watch does.
+const aim = n => `${n?.kind}:${n?.running ? 'r' + n.startedAt : 'p' + (n?.elapsedMs ?? 0)}`
+// The phone's WatchInbox stamps each timer command with when it reached the phone (arrivedAt); this page has no native
+// inbox, so a command not given one is stamped as it is handed over.
+const fromWatch = async evsIn => { const evs = evsIn.map(e => e.type === 'timer-cmd' && e.arrivedAt == null ? { ...e, arrivedAt: stamp() } : e); await ev(`(() => { window.__watchInbox = ${JSON.stringify(evs)}; window.__watchWake && window.__watchWake() })()`) }
+await fromWatch([{ id: 'tc1', type: 'timer-cmd', cmd: 'start', kind: 'round', key: 'tabata', at: stamp() }])
+const w1 = await until(lastTimer, v => v?.kind === 'round' && v.running === true, 30)
+const wr1 = await phoneRecord()
+check('10h. Tabata started on the watch runs on the PHONE\'s timer (its record, its anchor), and the watch is sent it back: one clock',
+  w1?.kind === 'round' && w1.round?.rounds === 8 && w1.round?.workSeconds === 20 && wr1?.running === true && w1.startedAt === Date.parse(wr1?.startedAtIso ?? ''), { w1, wr1: wr1?.roundConfig })
+check('10i. ...and the phone\'s Tools screen shows it running', (await until(() => ev(`!!document.querySelector('[data-round-card-primary]') && /pause/i.test(document.querySelector('[data-round-card-primary]')?.textContent || '')`), v => v === true, 20)) === true)
+await fromWatch([{ id: 'tc2', type: 'timer-cmd', cmd: 'pause', target: aim(w1), at: stamp() }])
+const w2 = await until(lastTimer, v => v?.kind === 'round' && v.running === false, 30)
+check('10j. Pause from the watch holds the phone\'s round where it stopped', w2?.running === false && (await phoneRecord())?.accumulatedMs > 0, w2)
+await fromWatch([{ id: 'tc3', type: 'timer-cmd', cmd: 'reset', target: aim(w2), at: stamp() }])
+check('10k. Reset from the watch takes it off both', (await until(lastTimer, v => v?.kind === 'off', 30))?.kind === 'off')
+await fromWatch([{ id: 'tc4', type: 'timer-cmd', cmd: 'start', kind: 'countdown', seconds: 300, at: stamp(-(5 * 60_000)), arrivedAt: stamp(-(5 * 60_000)) }])
+await wait(2500)
+check('10l. a Start queued on the watch five minutes ago (phone out of reach) starts nothing', (await lastTimer())?.kind === 'off', await lastTimer())
+await fromWatch([{ id: 'tc5', type: 'timer-cmd', cmd: 'start', kind: 'countdown', seconds: 300, at: stamp() }])
+const w5 = await until(lastTimer, v => v?.kind === 'countdown', 30)
+check('10m. a 5-minute countdown from the watch runs on the phone', w5?.kind === 'countdown' && w5.countdownMs === 300_000 && w5.running === true, w5)
+await fromWatch([{ id: 'tc6', type: 'timer-cmd', cmd: 'reset', target: aim(w5), at: stamp() }])
+await until(lastTimer, v => v?.kind === 'off', 30)
+
+// RESUMED (the lead's review N1): the note carries what was banked AND the new start, and banked + (now - start) is the
+// time the phone shows, for a stopwatch, a lap timer and a countdown (a round re-anchors; section 10e covers it).
+for (const kind of ['stopwatch', 'lap', 'countdown']) {
+  await fromWatch([{ id: `r1${kind}`, type: 'timer-cmd', cmd: 'start', kind, ...(kind === 'countdown' ? { seconds: 300 } : {}), at: stamp() }])
+  const s0 = await until(lastTimer, v => v?.kind === kind && v.running === true, 30)
+  await wait(1600)
+  await fromWatch([{ id: `r2${kind}`, type: 'timer-cmd', cmd: 'pause', target: aim(s0), at: stamp() }])
+  const p = await until(lastTimer, v => v?.kind === kind && v.running === false, 30)
+  await wait(800)
+  await fromWatch([{ id: `r3${kind}`, type: 'timer-cmd', cmd: 'resume', target: aim(p), at: stamp() }])
+  const r = await until(lastTimer, v => v?.kind === kind && v.running === true && v.startedAt != null, 30)
+  const rec = await phoneRecord()
+  const watchSays = r ? r.elapsedMs + (stamp() - r.startedAt) : -1
+  const phoneSays = rec?.startedAtIso ? rec.accumulatedMs + (stamp() - Date.parse(rec.startedAtIso)) : -2
+  check(`10n. a ${kind} resumed: the note carries the banked ${Math.round((p?.elapsedMs ?? 0) / 100) / 10} s and the new start, so the watch's banked + run equals the phone's time (never 0:00 again)`,
+    !!p && p.elapsedMs >= 1500 && r?.elapsedMs === p.elapsedMs && Math.abs(watchSays - phoneSays) < 300 && watchSays >= p.elapsedMs, { p, r, watchSays, phoneSays })
+  await fromWatch([{ id: `r4${kind}`, type: 'timer-cmd', cmd: 'reset', target: aim(r), at: stamp() }])
+  await until(lastTimer, v => v?.kind === 'off', 30)
+}
+check('10o. the timer note names the account it was sent for (N5)', typeof (await lastTimer())?.account === 'string' && (await lastTimer()).account.length > 0, await lastTimer())
+
+console.log('\n  10p. THE LEAD\'S REVIEW OF THE WATCH\'S CONTROLS (W1-W4, N5)')
+const notes = () => ev(`(window.__watchTimers || []).length`)
+// W2: a Start that reached the phone 15 s late (its app was closed) starts nothing, and the watch is TOLD.
+await fromWatch([{ id: 'p1', type: 'timer-cmd', cmd: 'start', kind: 'countdown', seconds: 120, at: stamp(-(15_000)), arrivedAt: stamp(-(15_000)) }])
+const late = await until(lastTimer, v => !!v?.said, 30)
+check('10p. W2: a start 15 s late starts nothing, and the watch is told so (said, once, on the note)', late?.kind === 'off' && /too late/.test(late?.said?.text ?? '') && (await phoneRecord())?.running !== true, late)
+// S3: a start whose tap time is 2 minutes off the phone's clock but which reached the phone just now RUNS; one that
+// reached the phone 15 s ago (sat in its inbox) does not, whatever its tap time says.
+await fromWatch([{ id: 'p1b', type: 'timer-cmd', cmd: 'start', kind: 'countdown', seconds: 120, at: stamp(), arrivedAt: stamp(-(15_000))}])
+const late2 = await until(lastTimer, v => !!v?.said && v.said.at > (late?.said?.at ?? 0), 30)
+check('10p2. S3: a start that sat 15 s at the phone is too late, though its tap time is now', late2?.kind === 'off' && /too late/.test(late2?.said?.text ?? ''), late2)
+await fromWatch([{ id: 'p1c', type: 'timer-cmd', cmd: 'start', kind: 'stopwatch', at: stamp(-(120_000)), arrivedAt: stamp() }])
+const skewed = await until(lastTimer, v => v?.kind === 'stopwatch' && v.running === true, 30)
+check('10p3. S3: a start from a watch whose clock is 2 minutes behind runs, because it reached the phone just now', skewed?.kind === 'stopwatch' && skewed.running === true, skewed)
+await fromWatch([{ id: 'p1d', type: 'timer-cmd', cmd: 'reset', target: aim(skewed), at: stamp() }])
+await until(lastTimer, v => v?.kind === 'off', 30)
+// W3: two laps in ONE batch on a running lap timer: both land (the second reads what the first wrote).
+await fromWatch([{ id: 'p2', type: 'timer-cmd', cmd: 'start', kind: 'lap', at: stamp() }])
+const lp = await until(lastTimer, v => v?.kind === 'lap' && v.running === true, 30)
+await wait(400)
+await fromWatch([{ id: 'p3', type: 'timer-cmd', cmd: 'lap', target: aim(lp), at: stamp() }, { id: 'p4', type: 'timer-cmd', cmd: 'lap', target: aim(lp), at: stamp() }])
+const twoLaps = await until(phoneRecord, v => (v?.laps?.length ?? 0) >= 2, 30)
+check('10q. W3: two commands in one batch run in order, each on what the one before wrote (two laps, not one)', twoLaps?.laps?.length === 2, twoLaps?.laps)
+// W1: a Pause aimed at the lap timer, delivered after the phone started a countdown, pauses nothing and says so.
+await fromWatch([{ id: 'p5', type: 'timer-cmd', cmd: 'start', kind: 'countdown', seconds: 300, at: stamp() }])
+const cd2 = await until(lastTimer, v => v?.kind === 'countdown' && v.running === true, 30)
+await fromWatch([{ id: 'p6', type: 'timer-cmd', cmd: 'pause', target: aim(lp), at: stamp() }])
+const changed = await until(lastTimer, v => /had changed/.test(v?.said?.text ?? ''), 30)
+check('10r. W1: a Pause tapped on an older timer, arriving after a newer one started, leaves the newer one running and tells the watch',
+  changed?.kind === 'countdown' && changed.running === true && changed.startedAt === cd2?.startedAt && (await phoneRecord())?.running === true, changed)
+// W4: a second tap on the same countdown does not restart it.
+await fromWatch([{ id: 'p7', type: 'timer-cmd', cmd: 'start', kind: 'countdown', seconds: 300, at: stamp() }])
+const again = await until(lastTimer, v => /already running/.test(v?.said?.text ?? ''), 30)
+check('10s. W4: the same start tapped again while it runs leaves it running from its first start, and says so', again?.startedAt === cd2?.startedAt && again?.running === true, again)
+// N5: the watch asks (wiped, reinstalled): the phone answers even though nothing changed since its last note.
+// First a plain note (no remark on it), so "the same as last time" really is the same: only the ask can send again.
+const plainBefore = await notes()
+await ev(`window.dispatchEvent(new Event('fitplan-timer'))`)
+await until(lastTimer, v => !v?.said && v?.kind === 'countdown', 30)
+await wait(800)
+const notesBefore = await notes()
+await ev(`window.dispatchEvent(new Event('fitplan-timer'))`)
+await wait(1200)
+check('10t0. ...and without an ask the phone sends nothing new (the fixture binds)', (await notes()) === notesBefore && notesBefore > plainBefore, { plainBefore, notesBefore })
+await fromWatch([{ id: 'p8', type: 'timer-ask', at: stamp() }])
+const asked = await until(notes, n => n > notesBefore, 30)
+const answer = await lastTimer()
+check('10t. N5: a watch that asks is sent the timer as it stands, though the phone sent the same a moment ago', asked > notesBefore && answer?.kind === 'countdown' && answer.startedAt === cd2?.startedAt, { notesBefore, asked, answer })
+check('10u. N2: the note carries when the timer last changed (the watch judges "today" from that, not the send time)', typeof answer?.changedAt === 'number' && answer.changedAt <= stamp(), answer)
+await fromWatch([{ id: 'p9', type: 'timer-cmd', cmd: 'reset', target: aim(answer), at: stamp() }])
+await until(lastTimer, v => v?.kind === 'off', 30)
 
 await finish('verify:watch-sets PASSED')

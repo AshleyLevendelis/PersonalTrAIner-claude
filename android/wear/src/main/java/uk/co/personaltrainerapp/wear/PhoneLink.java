@@ -85,6 +85,19 @@ final class PhoneLink {
      * Queues an event ("type" plus its fields), stamped with the account signed in on the phone, and tries to send
      * everything waiting. Returns false, keeping nothing, when nobody is signed in there (the screen says "Not saved").
      */
+    /**
+     * ASKS THE PHONE FOR ITS TIMER (the lead's review N5 gap): after a wipe, a reinstall or a re-pair the watch holds
+     * no timer note, and the phone holds back a note it thinks it already sent. The phone answers this every time.
+     */
+    static boolean askTimer(Context c) {
+        try {
+            JSONObject e = new JSONObject();
+            e.put("type", "timer-ask");
+            e.put("at", System.currentTimeMillis());
+            return send(c, e);
+        } catch (Exception ignored) { return false; }
+    }
+
     static boolean send(Context c, JSONObject event) {
         Context app = c.getApplicationContext();
         String tag = account(app).tag;
@@ -149,6 +162,15 @@ final class PhoneLink {
                         JSONArray box = read(app);
                         if (box.length() == 0) { sentAll = true; break; }
                         next = box.getString(0);
+                        // TOO OLD TO SEND (the lead's review M1): a timer command tapped over 10 s ago, by this
+                        // watch's clock, is dropped and he is told, never started late on the phone.
+                        if (Protocol.staleTimerCmd(next, System.currentTimeMillis())) {
+                            box.remove(0);
+                            write(app, box);
+                            prefs(app).edit().putLong("timerDropped", System.currentTimeMillis()).apply();
+                            MainActivity.refreshIfOpen();
+                            continue;
+                        }
                     }
                     if (next == null) break;
                     Tasks.await(Wearable.getMessageClient(app).sendMessage(phone.getId(), Protocol.EVENT_PATH, next.getBytes(StandardCharsets.UTF_8)), 10, TimeUnit.SECONDS);
@@ -168,6 +190,9 @@ final class PhoneLink {
             if (sentAll && waiting(app) > 0) flush(app);
         });
     }
+
+    /** When a timer command was last dropped as too old (M1), for the screen to say so once; 0 if never. */
+    static long timerDropped(Context c) { return prefs(c.getApplicationContext()).getLong("timerDropped", 0); }
 
     static int waiting(Context c) { synchronized (LOCK) { return read(c.getApplicationContext()).length(); } }
 

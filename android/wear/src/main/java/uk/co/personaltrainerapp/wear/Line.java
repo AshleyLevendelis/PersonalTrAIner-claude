@@ -54,6 +54,26 @@ final class Line extends View {
         invalidate();
     }
 
+    /** The first two parts at once: the round timer's time and the phase word beside it (W-B). */
+    void text(String first, String second) {
+        if (parts.size() < 2) { text(first); return; }
+        Part f = parts.get(0), g = parts.get(1);
+        if (f.text.equals(first) && g.text.equals(second)) return;
+        parts.set(0, new Part(first, f.color, f.size, f.face, f.gap));
+        parts.set(1, new Part(second, g.color, g.size, g.face, g.gap));
+        invalidate();
+    }
+
+    /** Every part in one colour (the phase's ink, W-B). */
+    void colorAll(int color) {
+        boolean changed = false;
+        for (int i = 0; i < parts.size(); i++) {
+            Part f = parts.get(i);
+            if (f.color != color) { parts.set(i, new Part(f.text, color, f.size, f.face, f.gap)); changed = true; }
+        }
+        if (changed) invalidate();
+    }
+
     void color(int color) {
         if (parts.isEmpty() || parts.get(0).color == color) return;
         Part f = parts.get(0);

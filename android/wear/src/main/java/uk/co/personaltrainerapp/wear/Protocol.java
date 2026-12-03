@@ -18,6 +18,8 @@ final class Protocol {
     static final String TODAY_PATH = "/pt/today";
     static final String EVENT_PATH = "/pt/event";
     static final String TODAY_KEY = "json";
+    /** The phone's running timer (1 Dec 2026, his report): its anchor and plan, src/lib/watch-timer.ts; "off" ends it. */
+    static final String TIMER_PATH = "/pt/timer";
 
     /**
      * SIGNED OUT ON THE PHONE (his device check, 29 Nov 2026: after signing out, the watch still held his whole week
@@ -69,5 +71,20 @@ final class Protocol {
         String tag = account(json);
         if (tag == null) return s;
         return at >= s.outAt ? new Account(tag, Math.max(s.inAt, at), s.outAt) : s;
+    }
+
+    /**
+     * A TIMER COMMAND TOO OLD TO SEND (the lead's review M1): queued on the watch while the phone was out of reach, it
+     * is dropped when the queue is sent if it was tapped over 10 s ago ON THE WATCH'S OWN CLOCK, so a Tabata tapped
+     * twenty minutes ago never starts. The phone drops one that waited over 10 s after it arrived, on ITS clock. Neither
+     * end compares the two clocks.
+     */
+    static final long TIMER_CMD_MAX_AGE_MS = 10_000;
+    private static final java.util.regex.Pattern TIMER_CMD = java.util.regex.Pattern.compile("\"type\"\\s*:\\s*\"timer-cmd\"");
+
+    static boolean staleTimerCmd(String json, long now) {
+        if (json == null || !TIMER_CMD.matcher(json).find()) return false;
+        java.util.regex.Matcher m = AT.matcher(json);
+        return !m.find() || now - Long.parseLong(m.group(1)) > TIMER_CMD_MAX_AGE_MS;
     }
 }

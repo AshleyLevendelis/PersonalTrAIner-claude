@@ -272,7 +272,7 @@ console.log('\n[10] The screen (source; the driver reads the pixels)')
     /isCalibrationWeek: !!currentMesoWeekObj\?\.isCalibrationWeek \|\| findsWeight\(ex\.name\)/.test(panel) && /showCalibrationCue: calibrationAnchorIndex === exIndex \|\| findsWeight\(ex\.name\)/.test(panel))
   check('10e. ...never while weights are eased after a break', /const findsWeight = \(name: string\) => !easesWeights\(layoff\) && !!progressionNotes\[name\]\?\.findWeight/.test(panel))
   check('10f. the question is asked only where an answer can mean something: a number, no deload, no calibration week',
-    /askEffort: ex\.suggested_load_kg != null && !currentMesoWeekObj\?\.is_deload && !currentMesoWeekObj\?\.isCalibrationWeek/.test(panel))
+    /return ex\.suggested_load_kg != null && !week\?\.is_deload && !week\?\.isCalibrationWeek/.test(panel) && /askEffort: asksEffort\(ex, currentMesoWeekObj\)/.test(panel))
   check('10g. the row hands it to the grid', /askEffort=\{askEffort\}/.test(row))
   check('10h. the grid asks only once every prescribed working set is in', /existingLogs\.length >= totalSets && existingLogs\.length > 0/.test(grid) && /\{\(?\(?askEffort && lastWorkingLog\)?(?: \|\| tourEffortPreview\))? && \(/.test(grid)
     // The tour's effort stop shows the question as a preview (22 Nov 2026), off unless the tour passes it.

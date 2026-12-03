@@ -22,7 +22,11 @@ final class WatchInbox {
     static void add(Context c, String json) {
         synchronized (LOCK) {
             try {
-                String id = new JSONObject(json).optString("id", "");
+                JSONObject o = new JSONObject(json);
+                String id = o.optString("id", "");
+                // WHEN A TIMER COMMAND REACHED THIS PHONE, on the phone's own clock (the lead's review S3): its age is
+                // measured from here, never by comparing the watch's tap time with the phone's clock.
+                if ("timer-cmd".equals(o.optString("type")) && !o.has("arrivedAt")) { o.put("arrivedAt", System.currentTimeMillis()); json = o.toString(); }
                 SharedPreferences p = prefs(c);
                 JSONArray seen = new JSONArray(p.getString("seen", "[]"));
                 for (int i = 0; i < seen.length(); i++) if (id.length() > 0 && id.equals(seen.getString(i))) return;

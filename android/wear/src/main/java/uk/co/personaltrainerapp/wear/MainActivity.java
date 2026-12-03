@@ -6,6 +6,7 @@ import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
+import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -19,6 +20,7 @@ import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.Toast;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -63,15 +65,20 @@ public class MainActivity extends ComponentActivity {
     static void refreshIfOpen() {
         MainActivity a = open.get();
         // THE LIFT SCREENS FOLLOW THE PHONE (27 Nov 2026, his gym report): a set or a swap on the phone must not leave the
-        // watch naming another exercise. A rest, an edit and the list are left as they are.
+        // watch naming another exercise. An edit and the list are left as they are; a rest is redrawn, its clock untouched.
         if (a != null) a.runOnUiThread(() -> {
             if (a.screen == Screen.HOME || (a.screen == Screen.CARDIO_START && !a.hasLifting())) a.showHome(); else if (a.screen == Screen.NEXT || a.screen == Screen.LOG) a.showLift();
+            // ...and the rest's "what comes next" takes the phone's next set as it arrives (the nudged weight, the
+            // copied reps: his 1 Dec report), the clock running on in the workout service.
+            else if (a.screen == Screen.REST && a.resting()) a.showRest();
+            // THE PHONE'S TIMER (his report, 1 Dec 2026): shown when it starts, followed while it runs, gone when it ends.
+            a.onPhoneTimer();
             // A plan that arrived can change where Back goes (the cardio start was the home, and is not now).
             a.refreshBack();
         });
     }
 
-    private enum Screen { HOME, NEXT, LOG, EDIT, REST, SUMMARY, LIST, CARDIO_START, CARDIO, PAUSED, CARDIO_DONE, EFFORT, SENT }
+    private enum Screen { HOME, NEXT, LOG, EDIT, REST, SUMMARY, LIST, CARDIO_START, CARDIO, PAUSED, CARDIO_DONE, EFFORT, SENT, TIMER, TIMERS }
     private Screen screen = Screen.HOME;
     private final Handler main = new Handler(Looper.getMainLooper());
 
@@ -80,7 +87,7 @@ public class MainActivity extends ComponentActivity {
     private LinearLayout stage;
     private ScrollView scroll;
     private LinearLayout ambientView;
-    private Line ambientClock, ambientRest;
+    private Line ambientTop, ambientClock, ambientRest;
     /** Design units to pixels: the face is 480 units across. */
     private float unit = 1f;
 
@@ -106,8 +113,11 @@ public class MainActivity extends ComponentActivity {
         ambientView = new LinearLayout(this);
         ambientView.setOrientation(LinearLayout.VERTICAL);
         ambientView.setGravity(Gravity.CENTER);
+        // AMBIENT (W-C 8): grey on black, no fills (burn-in), three lines: what it is, the time of day, what comes next.
+        ambientTop = new Line(this, unit, 40).add("", Color.parseColor("#999999"), 26, WatchStyle.medium(this)).spacing(0.12f).max(340);
         ambientClock = new Line(this, unit, 120).add("", Color.parseColor("#BBBBBB"), 104, WatchStyle.medium(this));
-        ambientRest = new Line(this, unit, 48).add("", Color.parseColor("#999999"), 34, WatchStyle.medium(this));
+        ambientRest = new Line(this, unit, 48).add("", Color.parseColor("#999999"), 34, WatchStyle.medium(this)).max(360);
+        ambientView.addView(ambientTop, wide());
         ambientView.addView(ambientClock, wide());
         ambientView.addView(ambientRest, wide());
         ambientView.setVisibility(View.GONE);
@@ -115,6 +125,9 @@ public class MainActivity extends ComponentActivity {
         root.setBackgroundColor(WatchStyle.BG);
         setContentView(root);
         askPermissions();
+        // AFTER A WIPE, A REINSTALL OR A RE-PAIR the watch holds no timer note, and the phone would not re-send one it
+        // thinks the watch already has (the lead's review N5 gap): ask, and the phone always answers.
+        PhoneLink.askTimer(this);
     }
 
     @Override
@@ -134,6 +147,21 @@ public class MainActivity extends ComponentActivity {
         } else if (screen != Screen.CARDIO_DONE && screen != Screen.EFFORT && screen != Screen.SUMMARY && screen != Screen.SENT && !(screen == Screen.CARDIO_START && hasLifting())) {
             showHome();
         }
+        onPhoneTimer();
+        // OPENED FROM A TILE (W-C 4): the timer tile opens the running timer, or the Timers list; the today tile Home.
+        String opened = getIntent() == null ? null : getIntent().getStringExtra("open");
+        if (opened != null) {
+            getIntent().removeExtra("open");
+            if ("timers".equals(opened) && !WorkoutService.LIVE.running) {
+                if (PhoneTimer.live(TodayStore.readTimer(this))) showTimer(); else showTimers();
+            }
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
     }
 
     @Override
@@ -163,6 +191,8 @@ public class MainActivity extends ComponentActivity {
     private void refreshBack() { back.setEnabled(!"exit".equals(backTargetHere())); }
 
     private void stepBack() {
+        // Off the phone's timer: back where he was, and not shown again until the phone starts or changes it.
+        if (screen == Screen.TIMER) { leaveTimer(); return; }
         switch (backTargetHere()) {
             case "LOG": showLog(); return;
             case "NEXT": startedId = null; showLift(); return;
@@ -200,7 +230,7 @@ public class MainActivity extends ComponentActivity {
 
     /** Ambient only while a workout runs: a screen left on Home goes back to the watch face as any app does. */
     private void ambientWhileRunning() {
-        boolean want = WorkoutService.LIVE.running;
+        boolean want = WorkoutService.LIVE.running || (screen == Screen.TIMER && PhoneTimer.live(TodayStore.readTimer(this)));
         if (want == ambientOn) return;
         ambientOn = want;
         if (want) getLifecycle().addObserver(ambient); else getLifecycle().removeObserver(ambient);
@@ -220,11 +250,26 @@ public class MainActivity extends ComponentActivity {
         SimpleDateFormat hm = new SimpleDateFormat("HH:mm", Locale.UK);
         ambientClock.text(hm.format(new Date()));
         long left = WorkoutService.LIVE.restEndsAt - SystemClock.elapsedRealtime();
-        // Ambient redraws once a minute, so it says when the rest ends rather than a count that would stand still.
-        if (resting() && left > 0) ambientRest.text("Rest ends " + new SimpleDateFormat("HH:mm:ss", Locale.UK).format(new Date(System.currentTimeMillis() + left)));
-        // Cardio: the time moving under the clock (W14), in whole minutes because ambient redraws once a minute.
-        else if ("cardio".equals(WorkoutService.LIVE.kind) && WorkoutService.LIVE.running) ambientRest.text(LiftFlow.ambientElapsed(WorkoutService.activeMs(), WorkoutService.paused()));
-        else ambientRest.text("");
+        String top = "", bottom = "";
+        // Ambient redraws about once a minute: when something ends on the clock, never a count that would stand still.
+        if (screen == Screen.TIMER) {
+            String[] a = PhoneTimer.ambient(TodayStore.readTimer(this), System.currentTimeMillis(), java.util.TimeZone.getDefault());
+            top = a[0]; bottom = a[1];
+        } else if (resting() && left > 0) {
+            top = "REST";
+            bottom = "Rest ends " + new SimpleDateFormat("HH:mm:ss", Locale.UK).format(new Date(System.currentTimeMillis() + left));
+        } else if ("cardio".equals(WorkoutService.LIVE.kind) && WorkoutService.LIVE.running) {
+            // Cardio: the time moving under the clock (W14), in whole minutes because ambient redraws once a minute.
+            top = WorkoutService.LIVE.activity == null ? "" : WorkoutService.LIVE.activity.toUpperCase(Locale.UK);
+            bottom = LiftFlow.ambientElapsed(WorkoutService.activeMs(), WorkoutService.paused());
+        } else if ("lift".equals(WorkoutService.LIVE.kind) && WorkoutService.LIVE.running) {
+            // Lifting between sets: the lift he is on and which set is next, so a glance needs no wake.
+            TodayStore.Session s = TodayStore.read(this);
+            TodayStore.Exercise x = s == null ? null : nextExercise(s);
+            if (x != null) { top = x.name.toUpperCase(Locale.UK); bottom = LiftFlow.upNextSet(x, state); }
+        }
+        ambientTop.text(top);
+        ambientRest.text(bottom);
     }
 
     // ---------------------------------------------------------------- HOME
@@ -251,6 +296,10 @@ public class MainActivity extends ComponentActivity {
         Line cardio = new Line(this, unit, 64).add("Cardio ›", LABEL, 26, semibold());
         cardio.setOnClickListener(v -> showCardioStart());
         stage.addView(cardio, wide());
+        // TIMERS FROM THE WATCH (his words, 3 Dec 2026): the phone's own presets, started on the phone's own clock.
+        Line timers = new Line(this, unit, 56).add("Timers ›", LABEL, 26, semibold());
+        timers.setOnClickListener(v -> showTimers());
+        stage.addView(timers, wide());
         grow();
         if (done < total) mint(done > 0 ? "Continue" : "Start workout", 300, 92, 38, false, 0, v -> startLift());
         else outline("Summary", 300, 92, 34, v -> showSummary());
@@ -284,6 +333,9 @@ public class MainActivity extends ComponentActivity {
         @Override public boolean skipped(TodayStore.Exercise x) { return TodayStore.skipped(MainActivity.this, x); }
         @Override public String chosen() { return TodayStore.chosen(MainActivity.this); }
         @Override public String now() { return TodayStore.nowId(MainActivity.this); }
+        @Override public boolean warmTicked(TodayStore.Exercise x, int n) { return TodayStore.warmTicked(MainActivity.this, x, n); }
+        @Override public boolean warmWaiting(TodayStore.Exercise x, int n) { return TodayStore.warmWaiting(MainActivity.this, x, n); }
+        @Override public boolean warmSkipped(TodayStore.Exercise x) { return TodayStore.warmSkipped(MainActivity.this, x); }
     };
 
     private TodayStore.Exercise nextExercise(TodayStore.Session s) { return LiftFlow.next(s.exercises, state); }
@@ -359,6 +411,8 @@ public class MainActivity extends ComponentActivity {
         TodayStore.Exercise x = s == null ? null : nextExercise(s);
         if (x == null) { showLift(); return; }
         startedId = x.id;
+        // THE BUILD-UP COMES FIRST (his gym report, 1 Dec 2026): its own screen, never counted as a set.
+        if (LiftFlow.onWarmup(x, state)) { showWarmup(s, x); return; }
         begin(Screen.LOG);
         int setNumber = TodayStore.done(this, x) + 1;
         int reps = TodayStore.reps(this, x);
@@ -394,6 +448,96 @@ public class MainActivity extends ComponentActivity {
         space(40);
         redrawLive();
         tick();
+    }
+
+    /**
+     * A BUILD-UP ROW (his gym report, 1 Dec 2026: "deadlifts went straight to my working sets on the watch").
+     * "WARM-UP 1 OF 3" over the lift, the row's own weight and reps as the phone prints them (the phone's numbers win,
+     * so they are shown, not changed here), what it builds toward, and the one tap. "Log all N warm-ups" (the phone's
+     * own words, his 2 Nov ruling) and "Skip warm-ups" sit under it. The ring counts the build-up rows, not the sets.
+     */
+    private void showWarmup(TodayStore.Session s, TodayStore.Exercise x) {
+        begin(Screen.LOG);
+        int total = x.warmReps.length;
+        int n = LiftFlow.warmupNumber(x, state);
+        int left = LiftFlow.warmupsLeft(x, state);
+        int at = LiftFlow.warmIndexOf(x, n);
+        int[] ring = new int[total];
+        // By row, as the phone has them: a row saved there (in any order) is done here.
+        for (int i = 0; i < total; i++) ring[i] = i == at ? FaceView.CURRENT : LiftFlow.warmDoneAt(x, state, i) ? FaceView.DONE : FaceView.UPCOMING;
+        face.segments(ring, 222);
+        space(80);
+        line(28).add(LiftFlow.warmupOf(LiftFlow.warmupPlace(x, n), total), WatchStyle.VIOLET, 22, semibold()).spacing(0.18f).max(360);
+        space(2);
+        Line name = line(40).add(x.name, FG, 34, bold()).max(390);
+        name.setOnClickListener(v -> showList());
+        double kg = LiftFlow.warmupKg(x, n);
+        int reps = LiftFlow.warmupReps(x, n);
+        if (kg >= 0) {
+            String[] load = LiftFlow.loadParts(x.load, kg);
+            line(86).add(load[0], FG, 86, bold()).add(load[1], WatchStyle.KG, 34, bold(), 6).max(390);
+            line(44).add(LiftFlow.repsLine(reps, x.reps), WatchStyle.VIOLET, 36, bold()).max(380);
+        } else {
+            line(86).add(reps > 0 ? String.valueOf(reps) : "—", FG, 86, bold()).add(reps == 1 ? "rep" : "reps", WatchStyle.KG, 34, bold(), 8);
+            // A row with no weight on a lift that takes one is "Weight by feel", as the rest screen says (review S3).
+            line(44).add(LiftFlow.warmupByFeel(x, n) ? "Weight by feel" : bodyLoad(x), WatchStyle.VIOLET, 32, bold()).max(380);
+        }
+        line(26).add(LiftFlow.warmupThen(x, x.kg >= 0 ? TodayStore.kg(this, x) : -1), MUTED, 22, medium()).max(340);
+        grow();
+        mint(LiftFlow.warmupLogLabel(x, state), 290, 80, 32, true, 0, v -> warmupDone(s, x, 1));
+        space(8);
+        LinearLayout more = row();
+        if (!LiftFlow.logAllLabel(left).isEmpty()) {
+            small(more, "Log all " + left, v -> warmupDone(s, x, left));
+            more.getChildAt(more.getChildCount() - 1).setContentDescription(LiftFlow.logAllLabel(left));
+        }
+        small(more, "Skip", v -> { TodayStore.skipWarm(this, x); showLog(); });
+        more.getChildAt(more.getChildCount() - 1).setContentDescription(LiftFlow.SKIP_WARMUPS);
+        space(30);
+        redrawLive();
+        tick();
+    }
+
+    /**
+     * `count` build-up rows logged from the one due, each sent as its own "set" with "warmup": true, so the phone presses
+     * that row's "Warm-up N" tick and stores it as a warm-up. Nothing typed is sent: the phone saves its own row. Then
+     * the next row at once, or after the last, the phone's short rest before Set 1.
+     */
+    private void warmupDone(TodayStore.Session s, TodayStore.Exercise x, int count) {
+        // EXACTLY THE PHONE'S OPEN ROWS, by number (the lead's review S1): the one due, or all of them for "Log all".
+        int[] open = LiftFlow.openWarmupNumbers(x, state);
+        if (open.length == 0) {
+            // Nothing left to log: the phone saved them meanwhile. Said, never a silent tap.
+            Toast.makeText(this, "Already logged on your phone", Toast.LENGTH_SHORT).show();
+            showLog();
+            return;
+        }
+        boolean restAfter = false;
+        for (int i = 0; i < Math.min(count, open.length); i++) {
+            int n = open[i];
+            restAfter = LiftFlow.restAfterWarmupMs(x, state) > 0;
+            // A row with no weight waits for one on the phone (the lead's review N3): sent, said, moved past, and never
+            // counted done here; the phone's save makes it done.
+            if (LiftFlow.warmupByFeel(x, n)) { TodayStore.waitWarm(this, x, n); toast(LiftFlow.TYPE_WEIGHT_ON_PHONE); }
+            else TodayStore.tickWarm(this, x, n);
+            try {
+                JSONObject e = new JSONObject();
+                e.put("type", "set");
+                e.put("warmup", true);
+                e.put("date", s.date);
+                e.put("exerciseId", x.id);
+                e.put("name", x.name);
+                e.put("setNumber", n);
+                e.put("at", System.currentTimeMillis());
+                PhoneLink.send(this, e);
+            } catch (Exception ignored) { /* our own object */ }
+        }
+        long rest = restAfter && !LiftFlow.onWarmup(x, state) ? Math.max(0, x.warmRest) * 1000L : 0;
+        if (rest <= 0) { showLog(); return; }
+        WorkoutService.LIVE.restAfterId = x.id;
+        WorkoutService.LIVE.endedAt = 0;
+        startRest(rest, rest, TodayStore.read(this));
+        showRest();
     }
 
     private Line repsTap(TodayStore.Exercise x, int reps, int size) {
@@ -439,8 +583,7 @@ public class MainActivity extends ComponentActivity {
     /** The rest runs in the workout service, so it counts and buzzes with the screen off. */
     private void startRest(long leftMs, long totalMs, TodayStore.Session s) {
         TodayStore.Exercise next = s == null ? null : nextExercise(s);
-        boolean same = next != null && next.id.equals(WorkoutService.LIVE.restAfterId);
-        String line = next == null ? LiftFlow.LAST_REST_LINE : LiftFlow.restNext(next, TodayStore.done(this, next) + 1, same);
+        String line = next == null ? LiftFlow.LAST_REST_LINE : LiftFlow.upNextLine(next, state, workKg(next), TodayStore.reps(this, next));
         WorkoutService.rest(this, leftMs > 0 ? SystemClock.elapsedRealtime() + leftMs : 0, totalMs, null, line);
     }
 
@@ -452,21 +595,35 @@ public class MainActivity extends ComponentActivity {
 
     private boolean resting() { return WorkoutService.LIVE.restEndsAt > 0; }
 
-    private Line restClock;
+    private Line restClock, restRecovery;
 
     private void showRest() {
         begin(Screen.REST);
         TodayStore.Session s = TodayStore.read(this);
         TodayStore.Exercise x = s == null ? null : nextExercise(s);
-        boolean same = x != null && x.id.equals(WorkoutService.LIVE.restAfterId);
-        space(100);
+        space(70);
         Line kicker = line(28).add("REST", LABEL, 22, semibold()).spacing(0.18f);
         kicker.setOnClickListener(v -> showList());
         restClock = line(102).add("", NUM, 102, bold()).glow(14, WatchStyle.alpha(NUM, 0.35f));
+        restRecovery = line(30).add("", LABEL, 22, semibold()).max(340);
         space(2);
-        Line next = line(38).add(x == null ? LiftFlow.LAST_REST_LINE : LiftFlow.restNext(x, TodayStore.done(this, x) + 1, same), MINT, 32, bold()).max(400);
+        // WHAT COMES NEXT, ENOUGH TO SET UP WITHOUT THE PHONE (his watch report, 1 Dec 2026): the lift, then which set,
+        // its weight and reps, the numbers the next set's screen opens on.
+        Line next = line(36).add(x == null ? LiftFlow.LAST_REST_LINE : x.name, MINT, 30, bold()).max(380);
         next.setOnClickListener(v -> showList());
-        space(12);
+        if (x != null) {
+            line(40).add(LiftFlow.upNextSet(x, state) + " · ", LABEL, 26, semibold())
+                    .add(LiftFlow.upNextLoad(x, state, workKg(x), TodayStore.reps(this, x)), FG, 32, bold()).max(390);
+        }
+        // HOW DID THAT FEEL (W-C 6): after the last working set of a lift the phone would ask about, its three answers.
+        TodayStore.Exercise was = s == null ? null : exerciseById(s, WorkoutService.LIVE.restAfterId);
+        if (was != null && LiftFlow.asksEffort(was.askEffort, TodayStore.done(this, was), was.sets)) {
+            String said = TodayStore.effort(this, s.date, was.id);
+            line(28).add(LiftFlow.EFFORT_ASK, LABEL, 22, semibold()).max(360);
+            LinearLayout feel = row();
+            for (String e : LiftFlow.EFFORTS) effortChip(feel, LiftFlow.effortLabel(e), e.equals(said), v -> sendEffort(s, was, e));
+        }
+        space(8);
         LinearLayout nudge = row();
         small(nudge, "−15s", v -> nudgeRest(-1));
         small(nudge, "+15s", v -> nudgeRest(1));
@@ -477,6 +634,45 @@ public class MainActivity extends ComponentActivity {
         redrawLive();
         tick();
     }
+
+    private TodayStore.Exercise exerciseById(TodayStore.Session s, String id) {
+        if (id == null) return null;
+        for (TodayStore.Exercise e : s.exercises) if (id.equals(e.id)) return e;
+        return null;
+    }
+
+    /** One of the three answers, smaller than a control so three fit across the face; the chosen one lit. */
+    private void effortChip(LinearLayout parent, String words, boolean lit, View.OnClickListener onClick) {
+        TextView t = pill(words, 20, lit ? WatchStyle.ON_MINT : WatchStyle.ON_OUTLINE,
+                lit ? WatchStyle.outlinePill(u(28), 1.5f * unit, WatchStyle.MINT) : WatchStyle.outlinePill(u(28), 1.5f * unit, WatchStyle.CARD_2));
+        t.setOnClickListener(onClick);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(u(122), u(56));
+        lp.leftMargin = u(4); lp.rightMargin = u(4);
+        parent.addView(t, lp);
+    }
+
+    /** The answer to the phone, which presses that lift's own button (saved where the phone's is); the same answer again takes it back there. */
+    private void sendEffort(TodayStore.Session s, TodayStore.Exercise x, String effort) {
+        boolean sent = false;
+        try {
+            JSONObject e = new JSONObject();
+            e.put("type", "lift-effort");
+            e.put("date", s.date);
+            e.put("exerciseId", x.id);
+            e.put("name", x.name);
+            e.put("effort", effort);
+            e.put("at", System.currentTimeMillis());
+            sent = PhoneLink.send(this, e);
+        } catch (Exception ignored) { /* our own object */ }
+        // LIT ONLY ONCE IT IS ON ITS WAY (the lead's M5): nobody signed in on the phone, it is said and nothing lights.
+        if (!sent) { toast("Not sent: sign in on your phone"); return; }
+        TodayStore.saveEffort(this, s.date, x.id, effort);
+        content.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
+        showRest();
+    }
+
+    /** The next working set's weight as its screen shows it, or -1 for a lift with no weight. */
+    private double workKg(TodayStore.Exercise x) { return x.kg >= 0 ? TodayStore.kg(this, x) : -1; }
 
     private void nudgeRest(int dir) {
         long left = Math.max(0, WorkoutService.LIVE.restEndsAt - SystemClock.elapsedRealtime());
@@ -555,9 +751,12 @@ public class MainActivity extends ComponentActivity {
         }
     }
 
-    private void stepEdit(int dir) {
+    private void stepEdit(int dir) { stepEdit(dir, false); }
+
+    /** `fine`: the bezel, which moves a weight by a quarter kilo (his report 3 Dec 2026); the − / + by the lift's jump. */
+    private void stepEdit(int dir, boolean fine) {
         if (editing == null) return;
-        if (editingKg) TodayStore.setKg(this, editing, LiftFlow.stepKg(TodayStore.kg(this, editing), dir, editing.step));
+        if (editingKg) TodayStore.setKg(this, editing, LiftFlow.stepKg(TodayStore.kg(this, editing), dir, fine ? LiftFlow.FINE_KG : editing.step));
         else TodayStore.setReps(this, editing, LiftFlow.stepReps(TodayStore.reps(this, editing), dir, editing.reps));
         dialSteps += dir;
         face.dial(dialSteps);
@@ -606,13 +805,39 @@ public class MainActivity extends ComponentActivity {
             float delta = -ev.getAxisValue(MotionEvent.AXIS_SCROLL);
             if (delta == 0) return true;
             int dir = delta > 0 ? 1 : -1;
-            if (screen == Screen.EDIT) { stepEdit(dir); content.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); return true; }
+            if (screen == Screen.EDIT) { stepEdit(dir, true); content.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); return true; }
             if (screen == Screen.CARDIO_START) { switchCardio(dir); content.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); return true; }
             if (screen == Screen.HOME) { if (dir > 0) showCardioStart(); return true; }
-            if (screen == Screen.LIST && scroll != null) { scroll.smoothScrollBy(0, dir * u(90)); return true; }
+            if ((screen == Screen.LIST || screen == Screen.TIMERS) && scroll != null) { scroll.smoothScrollBy(0, dir * u(90)); return true; }
+            if (screen == Screen.TIMER) { timerHardware(false); return true; }
             return true;
         }
         return super.dispatchGenericMotionEvent(ev);
+    }
+
+    /** A hardware button on a watch that has one free for apps (not the Galaxy Watch's Home or Back keys). */
+    @Override
+    public boolean onKeyDown(int keyCode, android.view.KeyEvent event) {
+        boolean stem = keyCode == android.view.KeyEvent.KEYCODE_STEM_1 || keyCode == android.view.KeyEvent.KEYCODE_STEM_2 || keyCode == android.view.KeyEvent.KEYCODE_STEM_3;
+        if (stem && screen == Screen.TIMER && event.getRepeatCount() == 0) { timerHardware(true); return true; }
+        return super.onKeyDown(keyCode, event);
+    }
+
+    private long lastBezelLap;
+
+    /** The button pauses or resumes, the bezel takes a lap (W-C 2): the on-screen controls' own commands, aimed at this timer. */
+    private void timerHardware(boolean button) {
+        PhoneTimer.State t = TodayStore.readTimer(this);
+        PhoneTimer.View v = PhoneTimer.at(t, System.currentTimeMillis());
+        String cmd = button ? PhoneTimer.buttonCommand(t, v) : PhoneTimer.bezelCommand(t, v);
+        if (cmd == null) return;
+        if (!button) {
+            long now = SystemClock.elapsedRealtime();
+            if (now - lastBezelLap < PhoneTimer.BEZEL_LAP_GAP_MS) return;
+            lastBezelLap = now;
+        }
+        content.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
+        sendTimer(cmd, null, null, 0, PhoneTimer.target(t));
     }
 
     // ---------------------------------------------------------------- LIST: any order, move on, Undo, end
@@ -646,6 +871,8 @@ public class MainActivity extends ComponentActivity {
         if (x != null && exerciseAfter(s, x) != null) listButton("Next exercise", v -> moveOn(x));
         TodayStore.Exercise last = find(s, WorkoutService.LIVE.restAfterId);
         if (last != null && TodayStore.done(this, last) > 0) listButton("Undo set " + TodayStore.done(this, last), v -> undoLast(s, last));
+        // The phone's timer, back on screen after he left it (his report, 1 Dec 2026).
+        if (PhoneTimer.live(TodayStore.readTimer(this))) listButton("Phone timer", v -> showTimer());
         if (WorkoutService.LIVE.running) listButton("End workout", v -> { WorkoutService.rest(this, 0, 0, null, null); showSummary(); });
         listButton("Back", v -> { if (resting()) showRest(); else showLift(); });
     }
@@ -763,6 +990,9 @@ public class MainActivity extends ComponentActivity {
         line(36).add(planned ? k.line : "No goal · just go", TERTIARY, 30, semibold()).max(400);
         if (name[0].isEmpty()) space(54);
         line(30).add("Bezel or tap to switch", MUTED, 20, medium());
+        Line timers = new Line(this, unit, 48).add("Timers ›", LABEL, 24, semibold());
+        timers.setOnClickListener(v -> showTimers());
+        stage.addView(timers, wide());
         grow();
         String verb = planned ? (k.rounds > 0 ? "intervals" : "session") : free[3];
         mint("Start " + verb, 300, 92, 38, false, 0, v -> { if (planned) startPlannedCardio(k); else startCardio(free[0]); });
@@ -948,6 +1178,176 @@ public class MainActivity extends ComponentActivity {
         showSent(words[0], words[1]);
     }
 
+    // ---------------------------------------------------------------- TIMER: the phone's timer, shown (1 Dec 2026)
+
+    /*
+     * HIS REPORT, 1 Dec 2026: "When starting a timer or round timer on the phone you can't see that timer on the watch.
+     * Especially with a round timer, it would be able to see on the watch a similar screen to the phone that shows green
+     * amber red and the rounds." The phone sends its timer's anchor and plan whenever it changes (watch-timer.ts); this
+     * screen works out the phase from it (PhoneTimer, IntervalFlow's rounds), in the phone's colours, and buzzes as the
+     * planned intervals do. The watch shows, the phone controls: Start, Pause, Skip and Reset are the phone's.
+     */
+    private String timerKey = "off";        // the anchor last acted on
+    private Line timerKicker, timerClock;
+
+    /** A note from the phone (or the app opening): follow it. */
+    private void onPhoneTimer() {
+        // A TIMER TAPPED WHILE THE PHONE WAS OUT OF REACH was not sent (the lead's review M1): said once.
+        long dropped = PhoneLink.timerDropped(this);
+        if (dropped > TodayStore.timerDropShown(this) && System.currentTimeMillis() - dropped < 600_000) {
+            TodayStore.timerDropShown(this, dropped);
+            toast("Your phone was out of reach, so that timer didn't start");
+        }
+        PhoneTimer.State t = TodayStore.readTimer(this);
+        // WHAT THE PHONE SAID about a command (a start too late, a timer that had changed, one already running): once.
+        if (t.saidAt > TodayStore.timerSaidShown(this) && !t.said.isEmpty() && Math.abs(System.currentTimeMillis() - t.saidAt) <= 60_000) {
+            TodayStore.timerSaid(this, t.saidAt);
+            toast(t.said);
+        }
+        String key = PhoneTimer.key(t);
+        // The buzzes and the watch face live in TimerService (W-C 3), so they carry on with the app closed.
+        // Recorded only once the service took it: a start Android refused is tried again on the next resume (M3).
+        if (!key.equals(timerKey) && TimerService.sync(this)) timerKey = key;
+        if (!PhoneTimer.live(t)) { if (screen == Screen.TIMER) leaveTimer(); return; }
+        if (screen == Screen.TIMER) { showTimer(); return; }
+        // Shown by itself only when it has changed since the watch last showed it (kept on disk: a resume or a set note
+        // never brings back the same timer), and never over something the timer must not take away.
+        boolean busy = screen == Screen.EDIT || screen == Screen.CARDIO || screen == Screen.PAUSED || screen == Screen.CARDIO_DONE
+                || screen == Screen.EFFORT || screen == Screen.SUMMARY || screen == Screen.SENT;
+        if (!busy && PhoneTimer.autoShow(t, System.currentTimeMillis(), TodayStore.timerSeen(this))) showTimer();
+    }
+
+    private void leaveTimer() {
+        WorkoutService.Live l = WorkoutService.LIVE;
+        if (l.running && "lift".equals(l.kind)) { if (resting()) showRest(); else showLift(); } else showHome();
+    }
+
+    /**
+     * THE TIMERS HE CAN START FROM THE WATCH (his words, 3 Dec 2026): the phone's round setups (his own first), the
+     * countdown lengths the phone offers, the stopwatch and the lap timer. A list the bezel scrolls. Each starts the
+     * PHONE's timer (one clock); the timer screen opens when the phone's note comes back.
+     */
+    private void showTimers() {
+        screen = Screen.TIMERS;
+        stopTimers();
+        content.removeAllViews();
+        face.pill(false, 0, 0);
+        face.none();
+        scroll = new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(false);
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setGravity(Gravity.CENTER_HORIZONTAL);
+        list.setPadding(u(50), u(56), u(50), u(110));
+        scroll.addView(list);
+        content.addView(scroll, match());
+        stage = list;
+        line(28).add("TIMERS", LABEL, 22, semibold()).spacing(0.14f).max(320);
+        space(10);
+        for (String[] r : TodayStore.timerRounds(this)) tile(r[1], r[2], false, v -> sendTimer("start", "round", r[0], 0));
+        for (int m : TodayStore.timerMinutes(this)) tile(PhoneTimer.minutesLabel(m), "Countdown", false, v -> sendTimer("start", "countdown", null, m * 60));
+        tile("Stopwatch", "Counts up", false, v -> sendTimer("start", "stopwatch", null, 0));
+        tile("Lap timer", "Counts up, with laps", false, v -> sendTimer("start", "lap", null, 0));
+        listButton("Back", v -> showHome());
+        refreshBack();
+    }
+
+    /** A command for the phone's timer (watch-timer-control.ts reads it); the phone's note brings the screen. */
+    private void sendTimer(String cmd, String kind, String key, int seconds) { sendTimer(cmd, kind, key, seconds, null); }
+
+    private final Handler startWait = new Handler(Looper.getMainLooper());
+
+    private void sendTimer(String cmd, String kind, String key, int seconds, String target) {
+        long tapped = System.currentTimeMillis();
+        try {
+            JSONObject e = new JSONObject();
+            e.put("type", "timer-cmd");
+            e.put("cmd", cmd);
+            if (kind != null) e.put("kind", kind);
+            if (key != null) e.put("key", key);
+            if (seconds > 0) e.put("seconds", seconds);
+            if (target != null) e.put("target", target);
+            e.put("at", tapped);
+            PhoneLink.send(this, e);
+        } catch (Exception ignored) { /* our own object */ }
+        if (!"start".equals(cmd)) return;
+        // NEVER SAYS IT STARTED (the lead's review W2): "Sending", and if the phone has not answered within a few
+        // seconds (its app closed), the watch says to open it. The timer screen opens when the phone's note comes back.
+        toast("Sending to your phone");
+        String before = PhoneTimer.key(TodayStore.readTimer(this));
+        startWait.removeCallbacksAndMessages(null);
+        startWait.postDelayed(() -> {
+            if (!PhoneTimer.startAnswered(TodayStore.readTimer(this), before, kind, tapped)) toast(PhoneTimer.OPEN_PHONE);
+        }, PhoneTimer.START_WAIT_MS);
+    }
+
+    private Line timerNext, timerUnlock;
+    private LinearLayout timerControls;
+    private long unlockedUntil;
+
+    /**
+     * THE PHONE'S TIMER, IN FULL COLOUR (W-B, his mock-up of 3 Dec 2026): the whole face in the phase's colour with its
+     * own ink, "ROUND 1 OF 8" over a big time, the phase word beside it, one "what's next" line, the heart rate pill on
+     * top. While it runs the controls are locked ("Hold to unlock", a long press shows them for a few seconds) so a
+     * sleeve never pauses it; done, a round offers Log session (the phone logs it its own way) and Reset.
+     */
+    private void showTimer() {
+        PhoneTimer.State t = TodayStore.readTimer(this);
+        if (!PhoneTimer.live(t)) { leaveTimer(); return; }
+        TodayStore.seeTimer(this, PhoneTimer.key(t));
+        begin(Screen.TIMER);
+        space(96);
+        timerKicker = line(30).add("", LABEL, 24, bold()).spacing(0.16f).max(360);
+        timerClock = line(124).add("0:00", NUM, 120, bold()).add("", NUM, 26, bold(), 10).max(400);
+        timerNext = line(34).add("", FG, 26, semibold()).max(360);
+        grow();
+        timerControls = row();
+        timerUnlock = line(44).add("Hold to unlock", FG, 22, semibold()).max(300);
+        timerUnlock.setOnLongClickListener(v -> { unlockedUntil = SystemClock.elapsedRealtime() + PhoneTimer.UNLOCK_MS; drawTimer(); return true; });
+        // Each control aimed at THIS timer (the lead's review W1): the phone ignores it if the timer has changed since.
+        String aim = PhoneTimer.target(t);
+        for (String c : PhoneTimer.controls(t, PhoneTimer.at(t, System.currentTimeMillis()))) small(timerControls, c, v -> {
+            sendTimer(PhoneTimer.commandOf(c), null, null, 0, aim);
+            if ("Log session".equals(c)) toast("Finish logging it on your phone");
+        });
+        space(30);
+        unlockedUntil = 0;
+        drawTimer();
+        timerTicker.run();
+    }
+
+    private final Runnable timerTicker = new Runnable() {
+        @Override public void run() {
+            if (screen != Screen.TIMER) return;
+            drawTimer();
+            main.postDelayed(this, 250);
+        }
+    };
+
+    private void drawTimer() {
+        if (timerClock == null) return;
+        PhoneTimer.State t = TodayStore.readTimer(this);
+        if (!PhoneTimer.live(t)) return;
+        PhoneTimer.View v = PhoneTimer.at(t, System.currentTimeMillis());
+        boolean clockOnly = "clock".equals(v.phase);
+        // A stopwatch or lap timer keeps the app's own look; the phases fill the face with their colour and ink.
+        int fill = clockOnly ? 0 : WatchStyle.phaseColor(PhoneTimer.colour(v));
+        int ink = clockOnly ? NUM : WatchStyle.phaseInk(PhoneTimer.colour(v));
+        face.fill(fill);
+        timerKicker.text(PhoneTimer.headline(t, v));
+        timerKicker.color(clockOnly ? LABEL : ink);
+        timerClock.text(LiftFlow.duration(clockOnly ? v.ms : v.ms + 999), PhoneTimer.phaseWord(v));
+        timerClock.colorAll(ink);
+        timerNext.text(PhoneTimer.next(t, v));
+        timerNext.color(clockOnly ? FG : ink);
+        boolean locked = PhoneTimer.locked(t, v) && SystemClock.elapsedRealtime() > unlockedUntil;
+        timerControls.setVisibility(locked ? View.GONE : View.VISIBLE);
+        timerUnlock.setVisibility(locked ? View.VISIBLE : View.GONE);
+        timerUnlock.color(clockOnly ? FG : ink);
+        if (clockOnly) face.progress(0f, WatchStyle.MINT, WatchStyle.SECONDARY, 222, false); else face.none();
+        redrawLive();
+    }
+
     // ---------------------------------------------------------------- live figures
 
     private void tick() {
@@ -971,7 +1371,7 @@ public class MainActivity extends ComponentActivity {
     private void stopTimers() { main.removeCallbacksAndMessages(null); }
 
     private boolean pillScreen() {
-        return screen == Screen.LOG || screen == Screen.REST || screen == Screen.CARDIO || screen == Screen.PAUSED;
+        return screen == Screen.LOG || screen == Screen.REST || screen == Screen.CARDIO || screen == Screen.PAUSED || screen == Screen.TIMER;
     }
 
     private void redrawLive() {
@@ -986,6 +1386,8 @@ public class MainActivity extends ComponentActivity {
             // The service buzzes (10s before and at the end, screen on or off); the screen only shows it.
             long left = Math.max(0, l.restEndsAt - SystemClock.elapsedRealtime());
             restClock.text(LiftFlow.duration(left + 999));
+            // How far the heart rate has come down since the set (W-C 7): shown, never judged; blank without readings.
+            if (restRecovery != null) restRecovery.text(LiftFlow.recovery(l.restStartBpm, fresh ? l.bpm : 0, SystemClock.elapsedRealtime() - l.restStartedAt));
             face.progress(l.restTotalMs > 0 ? left / (float) l.restTotalMs : 0f, WatchStyle.VIOLET, WatchStyle.SECONDARY, 222, true);
         }
         if (screen == Screen.CARDIO && clock != null) {
@@ -1063,6 +1465,7 @@ public class MainActivity extends ComponentActivity {
         content.removeAllViews();
         scroll = null;
         face.none();
+        face.fill(0);
         if (!pillScreen()) face.pill(false, 0, 0);
         stage = new LinearLayout(this);
         stage.setOrientation(LinearLayout.VERTICAL);

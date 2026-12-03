@@ -13,6 +13,19 @@ public class TodayListenerService extends WearableListenerService {
             if (e.getType() != DataEvent.TYPE_CHANGED) continue;
             String path = e.getDataItem().getUri().getPath();
             boolean today = Protocol.TODAY_PATH.equals(path);
+            // THE PHONE'S TIMER (his report, 1 Dec 2026): kept as sent; the screen works out where it is from its anchor.
+            if (Protocol.TIMER_PATH.equals(path)) {
+                String tj = DataMapItem.fromDataItem(e.getDataItem()).getDataMap().getString(Protocol.TODAY_KEY);
+                if (tj != null) {
+                    TodayStore.saveTimer(this, tj);
+                    // JUST STARTED ON THE PHONE, the watch app closed (W-C 5): bring it up on the timer.
+                    PhoneTimer.State t = TodayStore.readTimer(this);
+                    if (!WorkoutService.appVisible && PhoneTimer.wake(t, System.currentTimeMillis(), TodayStore.timerSeen(this))) TimerService.wake(this, t);
+                    // The face and the buzzes follow the note with the app closed: rescheduled, or stopped (M2).
+                    TimerService.resync();
+                }
+                continue;
+            }
             if (!today && !Protocol.ACCOUNT_PATH.equals(path)) continue;
             String json = DataMapItem.fromDataItem(e.getDataItem()).getDataMap().getString(Protocol.TODAY_KEY);
             if (json == null) continue;
@@ -23,9 +36,15 @@ public class TodayListenerService extends WearableListenerService {
                 boolean nobody = PhoneLink.onAccountNote(this, json);
                 if (nobody && WorkoutService.LIVE.running) WorkoutService.end(this);
                 TodayStore.clearAll(this);
+                TimerService.resync(); // signed out: the old account's timer leaves the face (M2)
                 continue;
             }
-            if (!today) { PhoneLink.onAccountNote(this, json); continue; }
+            if (!today) {
+                PhoneLink.onAccountNote(this, json);
+                // Signed in, with no timer note kept (a wipe or a fresh install): ask for the phone's (the lead's N5).
+                if (!TodayStore.hasTimer(this)) PhoneLink.askTimer(this);
+                continue;
+            }
             TodayStore.save(this, json);
             // FINISHED ON THE PHONE (27 Nov 2026, the battery): today's weights session is done there, so the watch's
             // workout ends too, its calories sent first (MainActivity's End sends them the same way).
@@ -33,6 +52,7 @@ public class TodayListenerService extends WearableListenerService {
         }
         // THE PHONE IS IN REACH (it just sent this): whatever waited on the watch goes now, not at the next event.
         PhoneLink.flush(this);
+        PtTile.refresh(this); // the tiles follow a new session or timer (W-C 4)
         MainActivity.refreshIfOpen();
     }
 }

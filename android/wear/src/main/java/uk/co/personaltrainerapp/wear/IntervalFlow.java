@@ -60,11 +60,30 @@ final class IntervalFlow {
                     if (rest >= 10_000L) for (int k = 3; k >= 1; k--) out.add(new Buzz(start - k * 1000L, "count"));
                     out.add(new Buzz(start, "work"));
                 }
-                if (i < rounds - 1 && rest > 0) out.add(new Buzz(start + work, "rest"));
+                // TEN SECONDS LEFT (W-C 1): a sharp double, in a work or rest of 20 s or more (a shorter one has barely begun).
+                if (work >= 20_000L) out.add(new Buzz(start + work - 10_000L, "ten"));
+                if (i < rounds - 1 && rest > 0) {
+                    out.add(new Buzz(start + work, "rest"));
+                    if (rest >= 20_000L) out.add(new Buzz(start + work + rest - 10_000L, "ten"));
+                }
             }
         }
         out.add(new Buzz(total, "end"));
         return out;
+    }
+
+    /**
+     * WHAT EACH BUZZ FEELS LIKE (W-C 1, the lead's list), one set for the planned intervals and the phone's timer: a
+     * round starting or ending is a long triple (the end of the session the longest), ten seconds left a sharp double,
+     * the 3-2-1 before work one short tick each.
+     */
+    static long[] pattern(String kind) {
+        switch (kind) {
+            case "work": case "rest": return new long[] { 0, 400, 150, 400, 150, 400 };
+            case "ten": return new long[] { 0, 60, 90, 60 };
+            case "count": return new long[] { 0, 60 };
+            default: return new long[] { 0, 600, 200, 600, 200, 600 };
+        }
     }
 
     /** The kicker over the clock: "WORK", "REST", "DONE", or for a steady session its effort or "GO". */

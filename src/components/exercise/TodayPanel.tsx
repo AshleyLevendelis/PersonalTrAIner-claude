@@ -1543,7 +1543,12 @@ export function TodayPanel({
           suggestedLoad: rowEx.suggested_load, addedLoadKg: rowEx.suggested_added_load_kg ?? null,
           restSeconds: parseRestSeconds(rowEx.rest ?? '60s'), done: setsFor(id, ex.name).length,
           // The notch the watch's − / + moves the weight by (his "Adjust reps and weight"): the implement's own.
-          stepKg: (() => { const entry = getExerciseEntry(rowEx.name); return entry ? plateStepKg(loadingMode(entry)) : undefined })(),
+          // His report 3 Dec 2026 (14 kg jumped to 16): 1 kg for dumbbells and kettlebells, the implement's notch otherwise.
+          stepKg: (() => { const entry = getExerciseEntry(rowEx.name); if (!entry) return undefined; const mode = loadingMode(entry); return mode === 'dumbbell' || mode === 'single_implement' ? 1 : plateStepKg(mode) })(),
+          // THE BUILD-UP (his gym report 1 Dec 2026: the watch went straight to the working sets): the row SetGrid draws,
+          // worked into warm-up rows by the watch's own download (WatchLink, watch-ramp.ts).
+          rampFrom: rowEx,
+          ...(asksEffort(ex, currentMesoWeekObj) ? { askEffort: true } : {}),
         }
       })
     : null
@@ -1569,6 +1574,7 @@ export function TodayPanel({
             suggestedLoad: rowEx.suggested_load, addedLoadKg: rowEx.suggested_added_load_kg ?? null,
             restSeconds: parseRestSeconds(rowEx.rest ?? '60s'), done: 0,
             stepKg: entry ? plateStepKg(loadingMode(entry)) : undefined,
+            rampFrom: rowEx,
           }
         }),
       }))
@@ -2536,7 +2542,7 @@ function ExerciseList({
       isCalibrationWeek: !!currentMesoWeekObj?.isCalibrationWeek || findsWeight(ex.name),
       // ASK HOW IT FELT, once the lift's sets are done: a loaded lift with a number, in a week where the answer
       // can mean something. Not a deload (light on purpose), not the calibration week (already a search).
-      askEffort: ex.suggested_load_kg != null && !currentMesoWeekObj?.is_deload && !currentMesoWeekObj?.isCalibrationWeek,
+      askEffort: asksEffort(ex, currentMesoWeekObj),
       onOpenPlateCalc,
       onOpenHistory,
       onOpenDetail,
@@ -2612,6 +2618,13 @@ function ExerciseList({
  * to tell a build-up step from a ramped WORKING set — both can sit at 85% of
  * the top weight, and only the reps separate them.
  */
+
+// ASK HOW IT FELT, once the lift's sets are done: a loaded lift with a number, in a week where the answer can mean
+// something. Not a deload (light on purpose), not the calibration week (already a search). The row and the watch ask by
+// this one rule (W-C 6).
+function asksEffort(ex: { suggested_load_kg?: number | null }, week: { is_deload?: boolean; isCalibrationWeek?: boolean } | undefined): boolean {
+  return ex.suggested_load_kg != null && !week?.is_deload && !week?.isCalibrationWeek
+}
 
 function parseRestSeconds(rest: string): number {
   const match = rest.match(/(\d+)/)

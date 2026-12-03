@@ -21,14 +21,16 @@ import { getSessionHistory, countSessions } from '@/lib/exercise-history'
 import { getRecordsBeaten, refreshPRCacheFromDB } from '@/lib/pr-engine'
 import { getAllItems, subscribeGroceryStore } from '@/lib/grocery-store'
 import { programHash, groceryHash } from '@/lib/app-route'
-import { RoundField } from '@/components/timers/RoundField'
+// THE FULL-SCREEN ROUND FIELD, fetched only when a round fills the screen (3 Dec 2026: off the first paint).
+const RoundField = lazyWithReload(() => import('@/components/timers/RoundField').then(m => ({ default: m.RoundField })))
 import { RoundCard } from '@/components/timers/RoundCard'
 import { useTimers } from '@/hooks/useTimers'
 import { useActiveSession } from '@/hooks/useActiveSession'
 import { PlannedRoundEffort, PlannedCountdownLog } from '@/components/exercise/PlannedRoundsStart'
 import { roundIsPlannedSession } from '@/lib/planned-rounds'
 import { useTrainingWeek } from '@/hooks/useTrainingWeek'
-import { blockShape, parseConditioningInterval, ROUND_PRESETS } from '@/lib/timer-engine'
+import { blockShape, parseConditioningInterval, ROUND_PRESETS, roundLogSummary } from '@/lib/timer-engine'
+import { takeWatchRoundLog, WATCH_TIMER_LOG } from '@/lib/timer-store'
 import { splitActivity } from '@/lib/cardio-lines'
 import type { WorkoutDay, MesocycleWeek, EquipmentAccess } from '@/lib/types'
 import type { RoundLogSummary } from '@/lib/timer-engine'
@@ -165,6 +167,13 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
   // app" — it never wrote anything, and it never said so either.
   const [roundToLog, setRoundToLog] = useState<RoundLogSummary | null>(null)
   const [loggedNote, setLoggedNote] = useState<string | null>(null)
+  // LOG SESSION TAPPED ON THE WATCH (W-B): the same sheet as the phone's own Log session, for the finished round.
+  useEffect(() => {
+    const take = () => { if (takeWatchRoundLog() && timers.roundConfig) setRoundToLog(roundLogSummary(timers.roundConfig)) }
+    take()
+    globalThis.addEventListener?.(WATCH_TIMER_LOG, take)
+    return () => globalThis.removeEventListener?.(WATCH_TIMER_LOG, take)
+  }, [timers.roundConfig])
 
   useEffect(() => {
     if (!profileId) return
@@ -327,7 +336,7 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
     // viewport, so this wrapper must stay unpositioned or it captures it again.
     return (
       <div>
-        <RoundField onLogSession={setRoundToLog} />
+        <Suspense fallback={null}><RoundField onLogSession={setRoundToLog} /></Suspense>
         {logSheet}
       </div>
     )
