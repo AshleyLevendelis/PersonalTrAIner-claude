@@ -612,6 +612,9 @@ export interface WorkoutDay {
   day: string
   focus: string
   exercises: Exercise[]
+  /** He re-ordered this day himself (moveExerciseInSession, every surface): the saved-plan compound repair leaves his
+   *  order alone (compound-repair.ts, the lead's sweep of 3 Dec 2026). */
+  order_set_by_person?: boolean
   warmup?: import('./warmup').WarmupBlock
   conditioning_note?: string
   recommendedCardio?: RecommendedCardio

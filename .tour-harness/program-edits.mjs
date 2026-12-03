@@ -35,10 +35,14 @@ check('0a. a day of the browsed week with four or more exercises is open, and it
 const browseWeek = await ev(`Number((/Week (\\d+)/.exec(document.body.innerText) || [])[1] ?? 0)`)
 const opts = () => ev(`document.querySelectorAll('[data-program-day-body] button[aria-label="Exercise options"]').length`)
 const names = () => ev(`[...document.querySelectorAll('[data-program-day-body] [data-exercise-name], [data-program-day-body] [data-ex-name]')].map(n => n.getAttribute('data-exercise-name') ?? n.getAttribute('data-ex-name'))`)
+// CLOSE AN OPEN MENU WITH ESCAPE, never a tap on the page's middle (3 Dec 2026): what sits at the middle of the
+// screen is whatever the plan put there, and on a plan whose rows reach it the tap opened "About this exercise" over
+// the next ⋮, so every check after 1a read a covered list (m1 null) while the app was right.
+const closeMenu = () => d.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }).then(() => d.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }))
 const menu = async (n, item) => {
   const opened = await clickAt(`document.querySelectorAll('[data-program-day-body] button[aria-label="Exercise options"]')[${n}]`)
   await wait(500)
-  if (!(await has(`[data-testid="${item}"]`))) { await clickAt('document.body'); await wait(300); return false }
+  if (!(await has(`[data-testid="${item}"]`))) { await closeMenu(); await wait(300); return false }
   await clickAt(`document.querySelector('[data-testid="${item}"]')`); await wait(700)
   return opened !== false
 }
@@ -52,8 +56,9 @@ const rowOf = async () => { if (!planDay) planDay = await findPlanDay(); const r
 const n0 = await opts()
 await clickAt(`document.querySelectorAll('[data-program-day-body] button[aria-label="Exercise options"]')[${n0 - 1}]`); await wait(500)
 const offered = { up: await has('[data-testid="peek-move-up"]'), down: await has('[data-testid="peek-move-down"]'), out: await has('[data-testid="peek-remove"]') }
-await clickAt('document.body'); await wait(400)
+await closeMenu(); await wait(400)
 check('1a. the last exercise\'s ⋮ offers Move earlier and Take out (and no Move later)', offered.up && offered.out && !offered.down, offered)
+check('1b. ...and closing the menu leaves the list in sight, no sheet over it', !(await has('[role="dialog"]')))
 
 // --- 2. move one earlier -------------------------------------------------------------------------------------------
 // The open day's exercise names in order, read off the rows before the move (the plan row itself is not saved yet).

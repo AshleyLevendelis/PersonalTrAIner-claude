@@ -5,7 +5,8 @@
 // ---------------------------------------------------------------------------
 import { readFileSync } from 'fs'
 import { placeSavedCompounds } from '../src/lib/compound-repair'
-import type { MesocycleWeek } from '../src/lib/types'
+import { moveExerciseInSession } from '../src/lib/session-edit'
+import type { MesocycleWeek, UserProfile } from '../src/lib/types'
 
 let failures = 0, ran = 0
 const check = (name: string, ok: boolean, detail?: unknown) => { ran++; if (ok) console.log(`  ok: ${name}`); else { failures++; console.log(`  FAIL: ${name}${detail !== undefined ? ` — ${JSON.stringify(detail)}` : ''}`) } }
@@ -46,6 +47,30 @@ console.log('\n2. A plan that already agrees costs nothing; supersets and today\
   check('no day of the current plan week is redrawn, the next week is', names(today.next[0], 0)[5] === 'Neutral-Grip Dumbbell Press' && names(today.next[0], 1)[5] === 'Neutral-Grip Dumbbell Press' && names(today.next[1], 0)[5] !== 'Neutral-Grip Dumbbell Press', [names(today.next[0], 0), names(today.next[0], 1), names(today.next[1], 0)])
   const carry = placeSavedCompounds([week(1, [{ day: 'Monday', focus: 'Squat & Carry', exercises: [ex('Barbell Squats', 'tier_1_primary'), ex('Suitcase Carry', 'tier_3_accessory'), ex('Dumbbell Reverse Lunge', 'tier_2_secondary')] }])])
   check('a carry the generator put after the main lift is not treated as isolation work', carry.changed.length === 0)
+}
+
+console.log('\n2b. HIS OWN ORDER STANDS (the lead\'s sweep of 3 Dec 2026): a compound he moves after the isolation work stays')
+{
+  const profile = { age: 30, gender: 'male', weight_kg: 80, equipment_access: 'full_gym', injuries: [], training_style: 'bodybuilding',
+    training_experience: 'intermediate', session_duration_preference: '60', training_days: [], concurrent_activities: [], exercise_exclusions: [] } as unknown as UserProfile
+  // A plan the repair has already put right: the press sits with the compounds, in a future week (week 4; week 3 is live).
+  const fixed = placeSavedCompounds([week(3, [pushDay('Monday')]), week(4, [pushDay('Monday')])], 3).next
+  const order = names(fixed[1])
+  const press = order.indexOf('Neutral-Grip Dumbbell Press')
+  // He browses week 4 and moves the press down, below the raises and the pushdown, by the one move every surface uses.
+  let plan = fixed
+  for (let at = press; at < order.length - 1; at++) {
+    const r = moveExerciseInSession({ mesocycle: plan, profile, weekNumber: 4, dayName: 'Monday', fromIndex: at, toIndex: at + 1, scope: 'today' })
+    plan = r.mesocycle
+  }
+  const his = names(plan[1])
+  check(`his move is made: the press is last again (${his.join(' > ')})`, his[his.length - 1] === 'Neutral-Grip Dumbbell Press', his)
+  check('...and the day carries his order', plan[1].days[0].order_set_by_person === true)
+  const reopened = placeSavedCompounds(plan, 3)
+  check('...and opening the app again leaves it where he put it (nothing to save)', names(reopened.next[1])[his.length - 1] === 'Neutral-Grip Dumbbell Press' && reopened.changed.length === 0, { order: names(reopened.next[1]), changed: reopened.changed.length })
+  const twice = placeSavedCompounds(reopened.next, 4)
+  check('...and still when that week becomes the live one and the next opens', names(twice.next[1])[his.length - 1] === 'Neutral-Grip Dumbbell Press')
+  check('a day he never re-ordered is still put right (the mark is per day, not per plan)', names(placeSavedCompounds([week(5, [pushDay('Monday')]), plan[1]], 3).next[0])[5] !== 'Neutral-Grip Dumbbell Press')
 }
 
 console.log('\n3. The app runs it when a plan opens, and saves what moved')

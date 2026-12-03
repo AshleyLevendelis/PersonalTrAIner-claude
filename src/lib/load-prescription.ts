@@ -1524,6 +1524,13 @@ const CALIBRATION_WEEK_CONSERVATISM_BY_EXPERIENCE: Record<TrainingExperience, nu
   advanced: 0.85,
 }
 
+/** The testing week's factor for this person: by experience, at most 0.70 from 60. The constraint audit's
+ *  calibration_load_ceiling writes the same rule as literal numbers, so a defect here cannot move both sides. */
+function testingWeekFactor(profile: Pick<UserProfile, 'training_experience' | 'age'>): number {
+  const factor = CALIBRATION_WEEK_CONSERVATISM_BY_EXPERIENCE[(profile.training_experience || 'novice') as TrainingExperience]
+  return (profile.age ?? 0) >= 60 ? Math.min(factor, OLDER_TESTING_WEEK_FACTOR_MAX) : factor
+}
+
 // Every loading week after a trainee's calibration week, for as long as an
 // exercise stays unverified (no known working weight, no logged history) —
 // not just the first block. A percentage-of-standards schedule (this file
@@ -2242,12 +2249,10 @@ export function prescribeLoad(
       // unverified ramp climbs toward. Stacking a discount on top of a
       // conservative body compounds to absurdity (a 100kg man on 2kg
       // dumbbells) without adding safety.
-      const experienceTier = profile.training_experience || 'novice'
       // FROM 60, AT MOST 0.70 (the lead's review of b1575ff, MUST 4; CSCS, mine): tendon and joint tolerance falls faster
       // with age than the strength tables do, and an overclaimed level costs more to an older trainee, so an
       // intermediate or advanced lifter from 60 tests at the novice's margin. A beginner keeps 0.55.
-      const factor = CALIBRATION_WEEK_CONSERVATISM_BY_EXPERIENCE[experienceTier]
-      estimate *= (profile.age ?? 0) >= 60 ? Math.min(factor, OLDER_TESTING_WEEK_FACTOR_MAX) : factor
+      estimate *= testingWeekFactor(profile)
     }
 
     // A per-side prescription is half the standard's total — two-implement
