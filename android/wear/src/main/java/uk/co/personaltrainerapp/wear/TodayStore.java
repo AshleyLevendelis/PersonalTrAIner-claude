@@ -244,7 +244,12 @@ final class TodayStore {
     // ---------------------------------------------------------------- the phone's timer (1 Dec 2026)
 
     /** The phone's timer as it last sent it (watch-timer.ts). */
-    static void saveTimer(Context c, String json) { prefs(c).edit().putString("timer", json).apply(); }
+    static void saveTimer(Context c, String json) { prefs(c).edit().putString("timer", json).putLong("timerAt", System.currentTimeMillis()).apply(); }
+
+    /** The timer key last shown on the watch, kept on disk so a resume never brings it back (the lead's review N2). */
+    static String timerSeen(Context c) { return prefs(c).getString("timerSeen", ""); }
+
+    static void seeTimer(Context c, String key) { prefs(c).edit().putString("timerSeen", key).apply(); }
 
     /** ...read back; "off" (kind) when nothing runs, the note is unreadable, or none came. */
     static PhoneTimer.State readTimer(Context c) {
@@ -261,6 +266,13 @@ final class TodayStore {
             s.done = o.optBoolean("done", false);
             s.countdownMs = Math.max(0, o.optLong("countdownMs", 0));
             s.name = o.optString("name", "");
+            s.sentAt = o.optLong("at", 0);
+            s.offsetMs = PhoneTimer.clockOffset(s.sentAt, prefs(c).getLong("timerAt", 0));
+            // ANOTHER PERSON'S TIMER, OR ANOTHER DAY'S, IS NEVER SHOWN (the lead's review N2, N5): the note names the
+            // account it was sent for, and one sent on another day is a timer left behind.
+            String tag = PhoneLink.account(c).tag;
+            if (tag == null || !tag.equals(o.optString("account", ""))) return s;
+            if (!PhoneTimer.sameDay(s.sentAt, System.currentTimeMillis() + s.offsetMs, java.util.TimeZone.getDefault())) return s;
             JSONObject r = o.optJSONObject("round");
             if (r != null) {
                 s.rounds = Math.max(0, r.optInt("rounds", 0));
@@ -308,6 +320,17 @@ final class TodayStore {
     /** Build-up row n of x sent from the watch today (by number; the phone's saved rows come in x.warmSaved). */
     static boolean warmTicked(Context c, Exercise x, int n) {
         return ("," + prefs(c).getString(warmKey(x), "") + ",").contains("," + n + ",");
+    }
+
+    /** Build-up row n sent with no weight, waiting for one on the phone (never counted done here). */
+    static boolean warmWaiting(Context c, Exercise x, int n) {
+        return ("," + prefs(c).getString("wwait:" + today() + ":" + x.id, "") + ",").contains("," + n + ",");
+    }
+
+    static void waitWarm(Context c, Exercise x, int n) {
+        if (warmWaiting(c, x, n)) return;
+        String k = "wwait:" + today() + ":" + x.id, was = prefs(c).getString(k, "");
+        prefs(c).edit().putString(k, was.isEmpty() ? String.valueOf(n) : was + "," + n).apply();
     }
 
     static void tickWarm(Context c, Exercise x, int n) {

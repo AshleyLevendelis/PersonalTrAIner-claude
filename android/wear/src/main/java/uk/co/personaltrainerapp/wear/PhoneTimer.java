@@ -28,6 +28,10 @@ final class PhoneTimer {
         boolean emom;
         long countdownMs;
         String name = "";
+        /** When the phone sent it, on the phone's clock (watch-timer.ts `at`). */
+        long sentAt;
+        /** The phone's clock minus the watch's, worked out from `at` on arrival (0 when unknown): the lead's review N4. */
+        long offsetMs;
     }
 
     /** Where it stands: ready, work, rest, done, or clock (a stopwatch counting up); time left (or elapsed); the round. */
@@ -43,7 +47,46 @@ final class PhoneTimer {
     /** The anchor's key: a new start (or a resume, which re-anchors) is a new key; a pause, a stop or off has its own. */
     static String key(State s) { return s == null ? "off" : s.kind + ":" + (s.running ? s.startedAt : -1) + ":" + s.done; }
 
-    static long elapsed(State s, long now) { return s.running ? Math.max(0, now - s.startedAt) : Math.max(0, s.elapsedMs); }
+    /**
+     * The time on it, by the phone's own rule (the lead's review N1): a round is anchored on its start alone (a resume
+     * re-anchors it, timer-engine computeRoundState); a stopwatch, lap timer or countdown is what was banked before
+     * this run PLUS the run (timer-engine computeStopwatchElapsedMs), so a resumed one carries on where it stopped.
+     * `now` is the watch's clock, moved onto the phone's by the offset.
+     */
+    static long elapsed(State s, long now) {
+        if (!s.running) return Math.max(0, s.elapsedMs);
+        long run = Math.max(0, now + s.offsetMs - s.startedAt);
+        return "round".equals(s.kind) ? run : Math.max(0, s.elapsedMs) + run;
+    }
+
+    /**
+     * The clock difference worth correcting (the lead's review N4): the phone's send time minus the watch's arrival
+     * time. A note can also arrive late (the watch was out of reach), which reads exactly like a clock difference, so
+     * anything over 30 seconds is taken for a delay and ignored: paired clocks are seconds apart, not minutes.
+     */
+    static long clockOffset(long sentAt, long receivedAt) {
+        if (sentAt <= 0 || receivedAt <= 0) return 0;
+        long d = sentAt - receivedAt;
+        return Math.abs(d) <= 30_000 ? d : 0;
+    }
+
+    /** Whether two instants fall on the same local day (a timer from another day is never shown: the lead's review N2). */
+    static boolean sameDay(long a, long b, java.util.TimeZone zone) {
+        java.util.Calendar x = java.util.Calendar.getInstance(zone), y = java.util.Calendar.getInstance(zone);
+        x.setTimeInMillis(a); y.setTimeInMillis(b);
+        return x.get(java.util.Calendar.YEAR) == y.get(java.util.Calendar.YEAR) && x.get(java.util.Calendar.DAY_OF_YEAR) == y.get(java.util.Calendar.DAY_OF_YEAR);
+    }
+
+    /**
+     * WHETHER IT MAY TAKE THE SCREEN BY ITSELF (the lead's review N2): only when it has changed since the watch last
+     * showed it (`seenKey`, kept on disk, so a resume never brings back the same timer), and a finished one only in the
+     * minute it finished, never a finished one left from earlier.
+     */
+    static boolean autoShow(State s, long now, String seenKey) {
+        if (!live(s) || key(s).equals(seenKey)) return false;
+        if (!"done".equals(at(s, now).phase)) return true;
+        return s.sentAt > 0 && Math.abs(now + s.offsetMs - s.sentAt) <= 60_000;
+    }
 
     static View at(State s, long now) {
         View v = new View();

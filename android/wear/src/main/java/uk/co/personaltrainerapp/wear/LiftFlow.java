@@ -28,6 +28,11 @@ final class LiftFlow {
         default String now() { return null; }
         /** Build-up row n of x logged on the watch today (sent to the phone; the phone's own saved rows come in x.warmSaved). */
         default boolean warmTicked(TodayStore.Exercise x, int n) { return false; }
+        /**
+         * Build-up row n sent from the watch with NO WEIGHT (the lead's review N3): waiting for its weight on the phone.
+         * The watch moves past it but never counts it done; the phone's save makes it done.
+         */
+        default boolean warmWaiting(TodayStore.Exercise x, int n) { return false; }
         /** "Skip warm-ups" tapped on the watch for x today: straight to Set 1, nothing logged. */
         default boolean warmSkipped(TodayStore.Exercise x) { return false; }
     }
@@ -80,8 +85,18 @@ final class LiftFlow {
     /** Row i is still to do: not saved on the phone, not sent from the watch. */
     static boolean warmOpenAt(TodayStore.Exercise x, State st, int i) {
         boolean saved = x.warmSaved != null && i < x.warmSaved.length && x.warmSaved[i];
-        return !saved && !st.warmTicked(x, warmNumberAt(x, i));
+        int n = warmNumberAt(x, i);
+        return !saved && !st.warmTicked(x, n) && !st.warmWaiting(x, n);
     }
+
+    /** Row i is done: saved on the phone or logged from the watch, never one only waiting for its weight. */
+    static boolean warmDoneAt(TodayStore.Exercise x, State st, int i) {
+        boolean saved = x.warmSaved != null && i < x.warmSaved.length && x.warmSaved[i];
+        return saved || st.warmTicked(x, warmNumberAt(x, i));
+    }
+
+    /** What the watch says when a row with no weight is sent: the phone asks for it. */
+    static final String TYPE_WEIGHT_ON_PHONE = "Type its weight on your phone";
 
     /** Build-up rows still to do on the watch before Set 1: 0 once a working set is logged or he skipped them. */
     static int warmupsLeft(TodayStore.Exercise x, State st) {

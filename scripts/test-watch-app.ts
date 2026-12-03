@@ -211,7 +211,7 @@ async function main() {
     /if \(LiftFlow\.onWarmup\(x, state\)\) \{ showWarmup\(s, x\); return; \}\s*begin\(Screen\.LOG\);/.test(mainWu)
     && /private void warmupDone\([\s\S]{0,900}int n = open\[i\];[\s\S]{0,300}TodayStore\.tickWarm\(this, x, n\);[\s\S]{0,200}e\.put\("warmup", true\);[\s\S]{0,250}e\.put\("setNumber", n\);/.test(mainWu))
   check('...exactly the phone\'s OPEN rows by number ("Log all" too), a row with no weight never counted done on the watch, and nothing open says so',
-    /int\[\] open = LiftFlow\.openWarmupNumbers\(x, state\);/.test(mainWu) && /if \(!LiftFlow\.warmupByFeel\(x, n\)\) TodayStore\.tickWarm\(this, x, n\);/.test(mainWu)
+    /int\[\] open = LiftFlow\.openWarmupNumbers\(x, state\);/.test(mainWu) && /if \(LiftFlow\.warmupByFeel\(x, n\)\) \{ TodayStore\.waitWarm\(this, x, n\);[\s\S]{0,80}else TodayStore\.tickWarm\(this, x, n\);/.test(mainWu)
     && /if \(open\.length == 0\) \{[\s\S]{0,80}Already logged on your phone/.test(mainWu))
   check('...and the watch reads each row\'s number, whether it is saved, and Set 1\'s weight, which its Set 1 screen uses before the phone names a working set',
     /x\.warmN\[k\] = Math\.max\(1, w\.optInt\("n", k \+ 1\)\);/.test(tsWu) && /x\.warmSaved\[k\] = w\.optBoolean\("done", false\);/.test(tsWu)
@@ -799,7 +799,7 @@ async function main() {
       /int colour = WatchStyle\.phaseColor\(PhoneTimer\.colour\(v\)\);/.test(m) && /timerKicker\.color\(colour\);/.test(m) && /face\.progress\(PhoneTimer\.filled\(v\), colour,/.test(m)
       && /screen == Screen\.PAUSED \|\| screen == Screen\.TIMER;/.test(m) && /timerLine\.text\(PhoneTimer\.line\(t, v\)\)/.test(m))
     check('...it opens when the phone starts or changes a timer (never over an edit, a running cardio or a summary), follows it, and goes when the phone ends it',
-      /a\.onPhoneTimer\(\);/.test(m) && /if \(!PhoneTimer\.live\(t\)\) \{ if \(screen == Screen\.TIMER\) leaveTimer\(\); return; \}/.test(m) && /if \(!busy && !key\.equals\(timerLeftKey\)\) showTimer\(\);/.test(m) && /screen == Screen\.EDIT \|\| screen == Screen\.CARDIO/.test(m))
+      /a\.onPhoneTimer\(\);/.test(m) && /if \(!PhoneTimer\.live\(t\)\) \{ if \(screen == Screen\.TIMER\) leaveTimer\(\); return; \}/.test(m) && /if \(!busy && PhoneTimer\.autoShow\(t, System\.currentTimeMillis\(\), TodayStore\.timerSeen\(this\)\)\) showTimer\(\);/.test(m) && /screen == Screen\.EDIT \|\| screen == Screen\.CARDIO/.test(m))
     check('...buzzes as the planned intervals do, on its own handler (a new screen never clears them), set again only when the anchor changes',
       /if \(!key\.equals\(timerKey\)\) \{ timerKey = key; scheduleTimerBuzzes\(t\); \}/.test(m) && /for \(IntervalFlow\.Buzz b : PhoneTimer\.buzzes\(t\)\)/.test(m) && /timerBuzz\.postDelayed\(/.test(m) && /timerBuzz\.removeCallbacksAndMessages\(null\);/.test(m))
     // STARTED FROM THE WATCH (his words 3 Dec 2026): REPLACES "the watch shows, the phone controls". Each control sends a
@@ -812,6 +812,21 @@ async function main() {
       && /for \(int m : TodayStore\.timerMinutes\(this\)\) tile\(PhoneTimer\.minutesLabel\(m\), "Countdown", false, v -> sendTimer\("start", "countdown", null, m \* 60\)\);/.test(m)
       && /sendTimer\("start", "stopwatch"/.test(m) && /sendTimer\("start", "lap"/.test(m)
       && /\(screen == Screen\.LIST \|\| screen == Screen\.TIMERS\) && scroll != null/.test(m) && (m.match(/timers\.setOnClickListener\(v -> showTimers\(\)\);/g) ?? []).length === 2)
+    {
+      const ts2 = read(`${W}TodayStore.java`)
+      check('N2/N5: the watch shows a timer only for the account it holds and only from today (a timer finished yesterday is never read back)',
+        /String tag = PhoneLink\.account\(c\)\.tag;\s*if \(tag == null \|\| !tag\.equals\(o\.optString\("account", ""\)\)\) return s;\s*if \(!PhoneTimer\.sameDay\(s\.sentAt, System\.currentTimeMillis\(\) \+ s\.offsetMs, java\.util\.TimeZone\.getDefault\(\)\)\) return s;/.test(ts2))
+      check('N2: it takes the screen only when it has changed since the watch last showed it, a key kept ON DISK; showing it records the key',
+        /PhoneTimer\.autoShow\(t, System\.currentTimeMillis\(\), TodayStore\.timerSeen\(this\)\)\) showTimer\(\);/.test(m) && /TodayStore\.seeTimer\(this, PhoneTimer\.key\(t\)\);\s*begin\(Screen\.TIMER\);/.test(m)
+        && /putString\("timerSeen", key\)/.test(ts2) && !/timerLeftKey/.test(m))
+      check('N1/N4: the buzzes count from the timer\'s own elapsed time (banked included), and the offset comes from the phone\'s `at` against the arrival time',
+        /long since = PhoneTimer\.elapsed\(t, System\.currentTimeMillis\(\)\);/.test(m) && /s\.offsetMs = PhoneTimer\.clockOffset\(s\.sentAt, prefs\(c\)\.getLong\("timerAt", 0\)\);/.test(ts2) && /putLong\("timerAt", System\.currentTimeMillis\(\)\)/.test(ts2))
+      check('N3: a row with no weight is sent, said ("Type its weight on your phone") and moved past, never ticked done',
+        /if \(LiftFlow\.warmupByFeel\(x, n\)\) \{ TodayStore\.waitWarm\(this, x, n\); toast\(LiftFlow\.TYPE_WEIGHT_ON_PHONE\); \}\s*else TodayStore\.tickWarm\(this, x, n\);/.test(m))
+      const br = strip(read('src/lib/watch-bridge.ts'))
+      check('N5: the phone stamps the timer note with the account, and forgets the last note sent on sign-out so the next account\'s is sent afresh',
+        /account: watchAccountTag\(ctx\.profileId\) \}\)\)/.test(br) && /export async function clearWatchOnSignOut[\s\S]{0,400}lastTimer = null/.test(br))
+    }
     const tsT = read(`${W}TodayStore.java`)
     check('...the watch reads the presets the phone sends with its timer note', /optJSONObject\("presets"\)[\s\S]{0,80}optJSONArray\("rounds"\)/.test(tsT) && /optJSONArray\("countdownMinutes"\)/.test(tsT))
     {

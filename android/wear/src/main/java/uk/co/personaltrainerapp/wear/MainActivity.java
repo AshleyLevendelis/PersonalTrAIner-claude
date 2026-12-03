@@ -304,6 +304,7 @@ public class MainActivity extends ComponentActivity {
         @Override public String chosen() { return TodayStore.chosen(MainActivity.this); }
         @Override public String now() { return TodayStore.nowId(MainActivity.this); }
         @Override public boolean warmTicked(TodayStore.Exercise x, int n) { return TodayStore.warmTicked(MainActivity.this, x, n); }
+        @Override public boolean warmWaiting(TodayStore.Exercise x, int n) { return TodayStore.warmWaiting(MainActivity.this, x, n); }
         @Override public boolean warmSkipped(TodayStore.Exercise x) { return TodayStore.warmSkipped(MainActivity.this, x); }
     };
 
@@ -433,7 +434,7 @@ public class MainActivity extends ComponentActivity {
         int at = LiftFlow.warmIndexOf(x, n);
         int[] ring = new int[total];
         // By row, as the phone has them: a row saved there (in any order) is done here.
-        for (int i = 0; i < total; i++) ring[i] = i == at ? FaceView.CURRENT : LiftFlow.warmOpenAt(x, state, i) ? FaceView.UPCOMING : FaceView.DONE;
+        for (int i = 0; i < total; i++) ring[i] = i == at ? FaceView.CURRENT : LiftFlow.warmDoneAt(x, state, i) ? FaceView.DONE : FaceView.UPCOMING;
         face.segments(ring, 222);
         space(80);
         line(28).add(LiftFlow.warmupOf(LiftFlow.warmupPlace(x, n), total), WatchStyle.VIOLET, 22, semibold()).spacing(0.18f).max(360);
@@ -485,8 +486,10 @@ public class MainActivity extends ComponentActivity {
         for (int i = 0; i < Math.min(count, open.length); i++) {
             int n = open[i];
             restAfter = LiftFlow.restAfterWarmupMs(x, state) > 0;
-            // A row with no weight waits for one on the phone: sent, but not counted done here until the phone saves it.
-            if (!LiftFlow.warmupByFeel(x, n)) TodayStore.tickWarm(this, x, n);
+            // A row with no weight waits for one on the phone (the lead's review N3): sent, said, moved past, and never
+            // counted done here; the phone's save makes it done.
+            if (LiftFlow.warmupByFeel(x, n)) { TodayStore.waitWarm(this, x, n); toast(LiftFlow.TYPE_WEIGHT_ON_PHONE); }
+            else TodayStore.tickWarm(this, x, n);
             try {
                 JSONObject e = new JSONObject();
                 e.put("type", "set");
@@ -765,7 +768,7 @@ public class MainActivity extends ComponentActivity {
         TodayStore.Exercise last = find(s, WorkoutService.LIVE.restAfterId);
         if (last != null && TodayStore.done(this, last) > 0) listButton("Undo set " + TodayStore.done(this, last), v -> undoLast(s, last));
         // The phone's timer, back on screen after he left it (his report, 1 Dec 2026).
-        if (PhoneTimer.live(TodayStore.readTimer(this))) listButton("Phone timer", v -> { timerLeftKey = null; showTimer(); });
+        if (PhoneTimer.live(TodayStore.readTimer(this))) listButton("Phone timer", v -> showTimer());
         if (WorkoutService.LIVE.running) listButton("End workout", v -> { WorkoutService.rest(this, 0, 0, null, null); showSummary(); });
         listButton("Back", v -> { if (resting()) showRest(); else showLift(); });
     }
@@ -1082,7 +1085,6 @@ public class MainActivity extends ComponentActivity {
      */
     private final Handler timerBuzz = new Handler(Looper.getMainLooper()); // its own: begin() clears the screen's
     private String timerKey = "off";        // the anchor last acted on
-    private String timerLeftKey = null;     // the anchor he went Back from: not shown again until it changes
     private android.os.PowerManager.WakeLock timerLock;
     private Line timerKicker, timerClock, timerLine;
 
@@ -1093,14 +1095,14 @@ public class MainActivity extends ComponentActivity {
         if (!key.equals(timerKey)) { timerKey = key; scheduleTimerBuzzes(t); }
         if (!PhoneTimer.live(t)) { if (screen == Screen.TIMER) leaveTimer(); return; }
         if (screen == Screen.TIMER) { showTimer(); return; }
-        // Shown when it starts or changes, unless he is in the middle of something the timer must not take away.
+        // Shown by itself only when it has changed since the watch last showed it (kept on disk: a resume or a set note
+        // never brings back the same timer), and never over something the timer must not take away.
         boolean busy = screen == Screen.EDIT || screen == Screen.CARDIO || screen == Screen.PAUSED || screen == Screen.CARDIO_DONE
                 || screen == Screen.EFFORT || screen == Screen.SUMMARY || screen == Screen.SENT;
-        if (!busy && !key.equals(timerLeftKey)) showTimer();
+        if (!busy && PhoneTimer.autoShow(t, System.currentTimeMillis(), TodayStore.timerSeen(this))) showTimer();
     }
 
     private void leaveTimer() {
-        timerLeftKey = timerKey;
         WorkoutService.Live l = WorkoutService.LIVE;
         if (l.running && "lift".equals(l.kind)) { if (resting()) showRest(); else showLift(); } else showHome();
     }
@@ -1147,12 +1149,13 @@ public class MainActivity extends ComponentActivity {
             e.put("at", System.currentTimeMillis());
             PhoneLink.send(this, e);
         } catch (Exception ignored) { /* our own object */ }
-        if ("start".equals(cmd)) { timerLeftKey = null; toast("Starting on your phone"); }
+        if ("start".equals(cmd)) toast("Starting on your phone");
     }
 
     private void showTimer() {
         PhoneTimer.State t = TodayStore.readTimer(this);
         if (!PhoneTimer.live(t)) { leaveTimer(); return; }
+        TodayStore.seeTimer(this, PhoneTimer.key(t));
         begin(Screen.TIMER);
         space(100);
         timerKicker = line(28).add("", LABEL, 24, semibold()).spacing(0.18f).max(360);
@@ -1197,7 +1200,8 @@ public class MainActivity extends ComponentActivity {
         timerBuzz.removeCallbacksAndMessages(null);
         if (timerLock != null && timerLock.isHeld()) timerLock.release();
         if (!PhoneTimer.live(t) || !t.running || t.done) return;
-        long since = System.currentTimeMillis() - t.startedAt;
+        // From the start of the timer as the phone counts it (banked time included, the lead's review N1).
+        long since = PhoneTimer.elapsed(t, System.currentTimeMillis());
         long last = 0;
         for (IntervalFlow.Buzz b : PhoneTimer.buzzes(t)) {
             long in = b.atMs - since;

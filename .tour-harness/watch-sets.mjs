@@ -391,4 +391,25 @@ check('10m. a 5-minute countdown from the watch runs on the phone', w5?.kind ===
 await fromWatch([{ id: 'tc6', type: 'timer-cmd', cmd: 'reset', at: Date.now() }])
 await until(lastTimer, v => v?.kind === 'off', 30)
 
+// RESUMED (the lead's review N1): the note carries what was banked AND the new start, and banked + (now - start) is the
+// time the phone shows, for a stopwatch, a lap timer and a countdown (a round re-anchors; section 10e covers it).
+for (const kind of ['stopwatch', 'lap', 'countdown']) {
+  await fromWatch([{ id: `r1${kind}`, type: 'timer-cmd', cmd: 'start', kind, ...(kind === 'countdown' ? { seconds: 300 } : {}), at: Date.now() }])
+  await until(lastTimer, v => v?.kind === kind && v.running === true, 30)
+  await wait(1600)
+  await fromWatch([{ id: `r2${kind}`, type: 'timer-cmd', cmd: 'pause', at: Date.now() }])
+  const p = await until(lastTimer, v => v?.kind === kind && v.running === false, 30)
+  await wait(800)
+  await fromWatch([{ id: `r3${kind}`, type: 'timer-cmd', cmd: 'resume', at: Date.now() }])
+  const r = await until(lastTimer, v => v?.kind === kind && v.running === true && v.startedAt != null, 30)
+  const rec = await phoneRecord()
+  const watchSays = r ? r.elapsedMs + (Date.now() - r.startedAt) : -1
+  const phoneSays = rec?.startedAtIso ? rec.accumulatedMs + (Date.now() - Date.parse(rec.startedAtIso)) : -2
+  check(`10n. a ${kind} resumed: the note carries the banked ${Math.round((p?.elapsedMs ?? 0) / 100) / 10} s and the new start, so the watch's banked + run equals the phone's time (never 0:00 again)`,
+    !!p && p.elapsedMs >= 1500 && r?.elapsedMs === p.elapsedMs && Math.abs(watchSays - phoneSays) < 300 && watchSays >= p.elapsedMs, { p, r, watchSays, phoneSays })
+  await fromWatch([{ id: `r4${kind}`, type: 'timer-cmd', cmd: 'reset', at: Date.now() }])
+  await until(lastTimer, v => v?.kind === 'off', 30)
+}
+check('10o. the timer note names the account it was sent for (N5)', typeof (await lastTimer())?.account === 'string' && (await lastTimer()).account.length > 0, await lastTimer())
+
 await finish('verify:watch-sets PASSED')

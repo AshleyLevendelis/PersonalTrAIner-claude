@@ -148,6 +148,8 @@ export async function clearWatchOnSignOut(now = Date.now()): Promise<boolean> {
   if (!a) return false
   try { await a.drain() } catch { /* nothing waiting */ }
   toldAccount = null
+  // The next account's timer is sent afresh, never held back as "the same as last time" (the lead's review N5).
+  lastTimer = null
   let ok = true
   try { await a.publishToday(signedOutJson(now)); lastPublished = null } catch { ok = false }
   try { await a.publishAccount(signedOutJson(now)) } catch { ok = false }
@@ -401,7 +403,8 @@ export function startWatchBridge(context: () => WatchContext | null): () => void
     if (!ctx || stopped) return
     const rec = getTimerRecord(ctx.profileId)
     // The phone's own presets ride along, so the watch can start one (his words 3 Dec 2026).
-    void publishTimer(JSON.stringify({ ...watchTimerFrom(rec, Date.now()), presets: watchTimerPresets(rec?.customRoundConfig) }))
+    // Stamped with the account (the lead's review N5): the watch shows a timer only for the account it holds.
+    void publishTimer(JSON.stringify({ ...watchTimerFrom(rec, Date.now()), presets: watchTimerPresets(rec?.customRoundConfig), account: watchAccountTag(ctx.profileId) }))
   }
   globalThis.addEventListener?.(TIMER_CHANGED, sendTimer)
   sendTimer()
