@@ -702,6 +702,7 @@
     "test:coach-texts-you": "tsx scripts/test-coach-texts-you.ts",
     "test:coach-lessons": "tsx scripts/test-coach-lessons.ts",
     "test:reminder-writer": "tsx scripts/test-reminder-writer.ts",
+    "test:unprompted-claims": "tsx scripts/test-unprompted-claims.ts",
     "test:voice-pass": "tsx scripts/test-voice-pass.ts",
     "test:save-reply": "tsx scripts/test-save-reply.ts",
     "test:goal-ask": "tsx scripts/test-goal-ask.ts",

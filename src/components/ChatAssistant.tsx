@@ -47,7 +47,7 @@ import { getRecentLogsWithWarmups, formatLogsForAI, cardioHistoryForCoach, markS
 import { saveChatCache, loadChatCache, clearChatCache } from '@/lib/chat-cache'
 import { chatStarters } from '@/lib/chat-starters'
 import { preparePhoto, photoMessageText } from '@/lib/photo-prepare'
-import { stuckLifts, lowProtein, tirednessBuilding, coachPatternLines } from '@/lib/coach-patterns'
+import { stuckLifts, lowProtein, tirednessBuilding, coachPatternLines, prescriptionLookup } from '@/lib/coach-patterns'
 import { daysSinceMomentSaid } from '@/lib/chat-history-merge'
 import { loadChatSummary, saveChatSummaryLocally, messagesToSummarise, nextSummary, type ChatSummary } from '@/lib/chat-summary'
 import { isMissingColumnError } from '@/lib/missing-column'
@@ -3071,7 +3071,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       : null
     // PATTERNS THE APP SEES (17 Nov 2026): a stuck lift, low protein on his last three logged days, "Too hard" piling up.
     const patterns = coachPatternLines({
-      stuck: stuckLifts(recentLogsRef.current),
+      stuck: stuckLifts(recentLogsRef.current, 3, prescriptionLookup(planForDate)),
       protein: macros ? lowProtein(todayEaten, eatenToday, macros.protein) : null,
       proteinTargetG: macros?.protein ?? 0,
       tooHard: tirednessBuilding(recentLogsRef.current, eatenToday),

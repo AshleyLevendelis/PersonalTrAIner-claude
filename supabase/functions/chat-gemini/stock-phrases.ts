@@ -26,7 +26,7 @@
 import { mustNotRewrite } from './voice-pass.ts'
 import { isHedged } from '../_shared/definite-mention.ts'
 import { noPriceTalk } from './price-words.ts'
-import { withoutFalseDoseReason, type DoseFact } from '../_shared/dose-claim.ts'
+import { withoutFalseDoseReason, withoutInventedCause, type DoseFact } from '../_shared/dose-claim.ts'
 import { noInventedControls } from './invented-controls.ts'
 
 /** The markers the app reads. Anything else in this shape is the model inventing one. */
@@ -334,6 +334,9 @@ export function withoutTics(text: string, ctx: TicContext = {}): string {
   // of a 3 x 6-8 bench at 120 s): that sentence goes, nothing else. Never on safety wording, read off HIS message too
   // ("my shoulder hurts on bench" keeps every sentence of its answer).
   if (!mustNotRewrite(out, ctx.userMessage ?? '')) out = withoutFalseDoseReason(out, ctx.liftDoses, ctx.userMessage ?? null)
+  // A PLATEAU OR NERVOUS-SYSTEM STORY HE DID NOT ASK ABOUT (3 Dec 2026, "your nervous system needs a fresh stimulus" of a
+  // weight the APP held): why a weight held is the app's to say, so that sentence goes.
+  if (!mustNotRewrite(out, ctx.userMessage ?? '')) out = withoutInventedCause(out, ctx.userMessage ?? null)
   const name = (ctx.name ?? '').trim()
   if (name) out = limitName(out, name, (ctx.recentCoach ?? []).slice(-3).some(t => saysName(t, name)))
   return noOfferOnAMaybe(offerButtons(fullGuideButton(out, ctx.userMessage)), ctx.userMessage)

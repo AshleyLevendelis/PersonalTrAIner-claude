@@ -150,3 +150,39 @@ Each loaded lift this week, its real dose, and the app's OWN source for its weig
 ${lines.join('\n')}
 When they ask why a weight is what it is, or say it feels too light or too heavy, the source above IS the reason: say it plainly ("there's no barbell bench in your history yet, so the app started it from an estimate"). NEVER explain a weight with a block or phase reason ("higher reps", "shorter rest", "building your base", "priming connective tissue", "before heavier loads") unless that lift's own reps and rest above show it; 6-8 reps at two minutes' rest is neither higher reps nor short rest. Then put it right: if they gave a number, offer propose_exercise_dose for that lift with that weight (the card offers Just today and Whole block); if they gave none, ask what they lifted, or would like, for it. One question, no lecture.`
 }
+
+// ---------------------------------------------------------------------------
+// A PHYSIOLOGY STORY GIVEN AS THE CAUSE (3 Dec 2026, Ashley's noon message): "Holding at 95kg for 3 sessions is totally
+// normal, your nervous system just needs a fresh stimulus to break the plateau." He had done exactly what the app
+// prescribed; the APP held the weight. The coach invented a plateau and a cause. Why a weight held is the app's to say
+// (the why-sheet, the lift's own source); a plateau, a nervous system, a stimulus or an adaptation stated AS FACT about
+// HIM is a story nothing in the app knows. Refused in every unprompted message, and taken out of a chat reply unless he
+// raised being stuck himself (then it is his question, and the coach may answer it).
+// ---------------------------------------------------------------------------
+const INVENTED_CAUSE = /\bplateau(?:s|ed|ing)?\b|\bnervous system\b|\bCNS\b|\bfresh stimulus\b|\bnew stimulus\b|\bmuscle confusion\b|\b(?:your )?(?:body|muscles) (?:has|have) adapted\b|\badapted to (?:the|this|that) (?:weight|load|stimulus)\b/i
+/** He raised it: "I'm stuck on bench", "why have I plateaued?", "no progress". */
+const HE_RAISED_STALL = /\bplateau|\bstuck\b|\bstall|\bno progress\b|\bnot progress|\bnot (?:going|moving) up\b|\bsame weight\b|\bnervous system\b|\bCNS\b/i
+
+export function detectInventedCause(text: string): string | null {
+  for (const sentence of sentencesOf(text ?? '')) {
+    const m = INVENTED_CAUSE.exec(sentence)
+    if (!m) continue
+    if (NEGATED.test(sentence.slice(0, m.index))) continue
+    return sentence
+  }
+  return null
+}
+
+/** The chat door: a plateau/nervous-system story he did not ask about is taken out, sentence by sentence. */
+export function withoutInventedCause(reply: string, userMessage: string | null): string {
+  if (!reply || (userMessage && HE_RAISED_STALL.test(userMessage))) return reply
+  let out = reply
+  for (let i = 0; i < 6; i++) {
+    const s = detectInventedCause(out)
+    if (!s) break
+    const at = out.indexOf(s)
+    if (at < 0) break
+    out = (out.slice(0, at) + out.slice(at + s.length)).replace(/[ \t]{2,}/g, ' ').replace(/^[ \t]+/gm, '').replace(/\n{3,}/g, '\n\n').trim()
+  }
+  return out === reply ? reply : (out || NO_LIFT_LINE)
+}

@@ -817,7 +817,7 @@ export async function loadDashboardData(input: LoadDashboardDataInput): Promise<
   if (planKnown) {
     try {
       // Loaded here, not at the top: none of it is needed to draw Home, and it keeps the first download its size.
-      const [{ dayBriefOf, patternAheadOf, weekBestsOf }, { stuckLifts, lowProtein, tirednessBuilding }] = await Promise.all([import('./days-ahead'), import('./coach-patterns')])
+      const [{ dayBriefOf, patternAheadOf, weekBestsOf }, { stuckLifts, lowProtein, tirednessBuilding, prescriptionLookup }] = await Promise.all([import('./days-ahead'), import('./coach-patterns')])
       const yesterdayStr = addDays(todayStr, -1)
       const activities = profile.concurrent_activities
       const eaten = await proteinP
@@ -830,7 +830,7 @@ export async function loadDashboardData(input: LoadDashboardDataInput): Promise<
           [tomorrowStr]: dayBriefOf(tomorrowWorkoutDay, tomorrowName, activities),
         },
         pattern: patternAheadOf({
-          stuck: stuckLifts(workingLogs),
+          stuck: stuckLifts(workingLogs, 3, prescriptionLookup(date => planDaysForDate(date, todayStr, activeWeekDays, mesocycle, planCreatedAt).days)),
           tooHard: tirednessBuilding(workingLogs, todayStr),
           protein: proteinTarget > 0 ? lowProtein(byDate, todayStr, proteinTarget) : null,
         }),
