@@ -943,6 +943,9 @@ async function main() {
         /boolean locked = PhoneTimer\.locked\(t, v\) && SystemClock\.elapsedRealtime\(\) > unlockedUntil;\s*timerControls\.setVisibility\(locked \? View\.GONE : View\.VISIBLE\);\s*timerUnlock\.setVisibility\(locked \? View\.VISIBLE : View\.GONE\);/.test(m2)
         && /timerUnlock\.setOnLongClickListener\(v -> \{ unlockedUntil = SystemClock\.elapsedRealtime\(\) \+ PhoneTimer\.UNLOCK_MS;/.test(m2) && /if \("Log session"\.equals\(c\)\) toast\("Finish logging it on your phone"\);/.test(m2))
     }
+    check('W-C 1: the planned intervals and the phone\'s timer buzz from ONE set of patterns (IntervalFlow.pattern), none written out on their own',
+      /long\[\] pattern = IntervalFlow\.pattern\(b\.kind\);/.test(strip(read(`${W}MainActivity.java`))) && /long\[\] pattern = IntervalFlow\.pattern\(b\.kind\);/.test(strip(read(`${W}WorkoutService.java`)))
+      && !/new long\[\] \{ 0, 600 \}/.test(strip(read(`${W}MainActivity.java`)) + strip(read(`${W}WorkoutService.java`))))
     const style = read(`${W}WatchStyle.java`)
     const jc = (n: string) => new RegExp(`${n} = Color\\.parseColor\\("(#[0-9A-Fa-f]{6})"\\)`).exec(style)?.[1]?.toUpperCase()
     const tk = (n: string) => new RegExp(`--${n}:\\s*(#[0-9A-Fa-f]{6})`).exec(read('src/index.css'))?.[1]?.toUpperCase()

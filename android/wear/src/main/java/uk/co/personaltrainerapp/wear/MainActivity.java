@@ -1253,10 +1253,7 @@ public class MainActivity extends ComponentActivity {
             long in = b.atMs - since;
             if (in < 0) continue;
             last = Math.max(last, in);
-            long[] pattern = "work".equals(b.kind) ? new long[] { 0, 600 }
-                : "rest".equals(b.kind) ? new long[] { 0, 150, 120, 150 }
-                : "count".equals(b.kind) ? new long[] { 0, 60 }
-                : new long[] { 0, 500, 200, 500 };
+            long[] pattern = IntervalFlow.pattern(b.kind);
             timerBuzz.postDelayed(() -> { vibrateTimer(pattern); if (screen == Screen.TIMER) drawTimer(); }, in);
         }
         if (last > 0) {

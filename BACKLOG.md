@@ -2,6 +2,7 @@
 
 Newest first. One line each.
 
+- [x] **W-C 1: HAPTICS (3 Dec 2026, Builder W4; the lead's list).** One set of patterns for the planned intervals and the phone's timer (`IntervalFlow.pattern`): a round starting or ending is a long triple (the session's end the longest), ten seconds left a sharp double (in a work or rest of 20 s or more), the 3-2-1 before work one short tick each, as before. `test:watch-flow` 143 -> 144 (the four buzz lists re-derived with the ten-second marks; the patterns), `test:watch-app` 260 -> 261 (no pattern written out on its own). Mutations: 5 tried, 4 caught; the 5th (dropping a sort) was equivalent, the list is built in time order, so the sort was deleted. Offline compile: same symbols. UNSURE ON WEAR OS: how the patterns feel on the wrist. NEEDS a watch rebuild.
 - [x] **W-B: THE ROUND TIMER IN FULL COLOUR ON THE WATCH (3 Dec 2026, Builder W4; his mock-up of 3 Dec, with the lead).**
   - The whole face is the phase's colour (get ready grey, work mint, rest amber, done red) with the app's own ink on it (`--phase-*-ink`, held equal by `test:watch-app`); "ROUND 3 OF 8" over a big time ("MINUTE" for an EMOM, rounds carried from a switch counted), the phase word beside the time, one "what's next" line in the phone's words shortened ("10s rest next", "Round 4 starts when this hits zero", "Last round"), the heart rate pill on top as before. A stopwatch or lap timer keeps the app's own look.
   - "Hold to unlock" while it runs: the controls are hidden, a long press shows them for 5 s. (The hardware button and bezel are W-C 2.)

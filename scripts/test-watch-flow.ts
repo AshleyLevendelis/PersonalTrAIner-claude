@@ -448,6 +448,10 @@ public final class FlowCheck {
             StringBuilder pbz = new StringBuilder();
             for (IntervalFlow.Buzz bb : PhoneTimer.buzzes(pt("round", true, T, 0, 3, 20, 10, 10, 0, false))) pbz.append(bb.atMs / 1000).append(bb.kind.charAt(0)).append(' ');
             out("pt.buzz", pbz.toString().trim());
+            // W-C 1: what each feels like: round start and end a long triple, ten seconds left a sharp double, 3-2-1 one tick.
+            StringBuilder pat = new StringBuilder();
+            for (String k : new String[] { "work", "rest", "ten", "count", "end" }) { long[] q = IntervalFlow.pattern(k); pat.append(k).append('=').append(q.length / 2).append('x').append(q[1]).append(' '); }
+            out("pt.patterns", pat.toString().trim());
             StringBuilder bz0 = new StringBuilder();
             for (IntervalFlow.Buzz bb : PhoneTimer.buzzes(pt("round", true, T, 0, 2, 30, 5, 0, 0, false))) bz0.append(bb.atMs / 1000).append(bb.kind.charAt(0)).append(' ');
             out("pt.buzzNoLead", bz0.toString().trim());
@@ -580,8 +584,8 @@ check('a minute\'s rest later it is round 2 of work', is('iv.round2', '2,true'))
 check('the session is 4 × 3 min with three rests between (no rest after the last): 15 min', is('iv.total', '900000'))
 check('...and it is done at 15 minutes, not a moment before', is('iv.done', 'true,false'))
 check('a steady session counts its minutes down under its effort', is('iv.steady', 'true,1140000,EASY|20 min session'))
-check('the buzzes: rest at each round\'s end, 3-2-1 before work after a rest of 10s or more, work, and the end', is('iv.buzz', '60r 87c 88c 89c 90w 150r 177c 178c 179c 180w 240e'), got['iv.buzz'])
-check('...no countdown after a rest under 10s', is('iv.buzzShortRest', '30r 35w 65e'), got['iv.buzzShortRest'])
+check('the buzzes: ten seconds left (t) in a work or rest of 20 s or more, rest at each round\'s end, 3-2-1 before work after a rest of 10s or more, work, and the end', is('iv.buzz', '50t 60r 80t 87c 88c 89c 90w 140t 150r 170t 177c 178c 179c 180w 230t 240e'), got['iv.buzz'])
+check('...no countdown after a rest under 10s', is('iv.buzzShortRest', '20t 30r 35w 55t 65e'), got['iv.buzzShortRest'])
 check('...and a steady session buzzes once, at its end', is('iv.buzzSteady', '1200e'))
 check('times read as the app prints them (1:05, 1:02:03)', is('duration.65s', '1:05') && is('duration.1h', '1:02:03'))
 
@@ -697,8 +701,10 @@ check('controls from the watch: Pause and Reset while it runs, Resume and Reset 
 check('W-B: ROUND n OF 8 over the time, the phase word beside it, one line on what is next (rest next, the next round when this hits zero, Last round), locked while it runs; done says ALL 8 ROUNDS and offers logging; paused unlocked; an EMOM counts minutes; rounds carried from a switch count (4 of 8); Log session sends "log"',
   is('pt.wb', 'ROUND 1 OF 8/READY/Round 1 starts when this hits zero/true#ROUND 1 OF 8/WORK/10s rest next/true#ROUND 1 OF 8/REST/Round 2 starts when this hits zero/true#ROUND 8 OF 8/WORK/Last round/true#ALL 8 ROUNDS/DONE/Log it on your phone, or reset/false#Paused/false#MINUTE 2 OF 10/Minute 3 starts when this hits zero#log#ROUND 4 OF 8'), got['pt.wb'])
 check('the buzzes: 3-2-1 and work as the get-ready ends, then the planned flow\'s own (rest, 3-2-1 before work after a 10 s rest, the end)',
-  is('pt.buzz', '7c 8c 9c 10w 30r 37c 38c 39c 40w 60r 67c 68c 69c 70w 90e'), got['pt.buzz'])
-check('...with no get-ready nothing before round 1, and no 3-2-1 after a rest under 10 s', is('pt.buzzNoLead', '30r 35w 65e'), got['pt.buzzNoLead'])
+  is('pt.buzz', '7c 8c 9c 10w 20t 30r 37c 38c 39c 40w 50t 60r 67c 68c 69c 70w 80t 90e'), got['pt.buzz'])
+check('W-C 1: a round starting or ending is a long triple (the session\'s end the longest), ten seconds left a sharp double, the 3-2-1 one short tick',
+  is('pt.patterns', 'work=3x400 rest=3x400 ten=2x60 count=1x60 end=3x600'), got['pt.patterns'])
+check('...with no get-ready nothing before round 1, and no 3-2-1 after a rest under 10 s', is('pt.buzzNoLead', '20t 30r 35w 55t 65e'), got['pt.buzzNoLead'])
 check('...a countdown buzzes at its end, a stopwatch never', is('pt.buzzOther', '30e'), got['pt.buzzOther'])
 check('a new start or a pause is a new anchor (so the buzzes are set again); the same note is not; nothing sent is nothing shown', is('pt.keys', 'true,false,false,false'), got['pt.keys'])
 check('Back from the timer goes to the lift, or Home', is('pt.back', 'LIFT/HOME'), got['pt.back'])

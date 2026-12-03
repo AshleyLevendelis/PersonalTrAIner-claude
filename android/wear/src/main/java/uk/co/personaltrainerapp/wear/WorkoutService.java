@@ -230,10 +230,7 @@ public class WorkoutService extends Service {
         for (IntervalFlow.Buzz b : IntervalFlow.buzzes(l.pRounds, l.pWork, l.pRest, l.pMinutes)) {
             long in = b.atMs - since;
             if (in < 0) continue;
-            long[] pattern = "work".equals(b.kind) ? new long[] { 0, 600 }
-                : "rest".equals(b.kind) ? new long[] { 0, 150, 120, 150 }
-                : "count".equals(b.kind) ? new long[] { 0, 60 }
-                : new long[] { 0, 500, 200, 500 };
+            long[] pattern = IntervalFlow.pattern(b.kind);
             Runnable r = () -> { vibrate(pattern); changed(); if ("end".equals(b.kind)) releaseRestLock(); };
             programBuzzes.add(r);
             main.postDelayed(r, in);
