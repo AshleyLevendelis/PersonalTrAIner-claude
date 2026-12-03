@@ -128,6 +128,10 @@ public final class FlowCheck {
         out("kg.down", LiftFlow.kgText(LiftFlow.stepKg(100, -1, 2.5)));
         out("kg.dumbbell", LiftFlow.kgText(LiftFlow.stepKg(20, 1, 2)));
         out("kg.floor", LiftFlow.kgText(LiftFlow.stepKg(1, -1, 2.5)));
+        // HIS REPORT, 3 Dec 2026: 14 kg dumbbells to 15 with one +; 90 kg to 91.25 with five turns of the bezel, shown as sent.
+        double fine = 90;
+        for (int i = 0; i < 5; i++) fine = LiftFlow.stepKg(fine, 1, LiftFlow.FINE_KG);
+        out("kg.his", LiftFlow.kgText(LiftFlow.stepKg(14, 1, 1)) + "," + LiftFlow.kgText(LiftFlow.stepKg(15, -1, 1)) + "," + LiftFlow.kgText(fine) + "," + fine + "," + LiftFlow.kgText(LiftFlow.stepKg(91.25, 1, 2.5)));
         out("kg.load", LiftFlow.loadWith("100 kg", 97.5) + "|" + LiftFlow.loadWith("20 kg per hand", 18));
         // His mock's set line, "3 × 10 @ 100kg" (28 Nov 2026): the count alone, and the weight split three ways.
         out("count.text", LiftFlow.countText(8, "8-12") + "|" + LiftFlow.countText(35, "30s"));
@@ -591,6 +595,8 @@ check('a rep step is one, never below one', is('reps.down', '7') && is('reps.flo
 check('a held exercise counts in seconds, stepped in fives', is('reps.timed', 'true,false,true') && is('reps.timedStep', '35'))
 check('the count reads as words ("1 rep", "8 reps", "35s")', is('reps.text', '1 rep|8 reps|35s'))
 check('the weight steps by the implement\'s notch (2.5 a bar, 2 a dumbbell), never below zero', is('kg.down', '97.5') && is('kg.dumbbell', '22') && is('kg.floor', '0'))
+check('HIS REPORT: 14 kg goes to 15 with one + on a dumbbell (1 kg) and back; five bezel clicks take 90 to 91.25, shown as 91.25 exactly what is sent; a 2.5 step from 91.25 is 93.75 (no snapping back to the half)',
+  is('kg.his', '15,14,91.25,91.25,93.75'), got['kg.his'])
 check('the load keeps its words ("97.5 kg", "18 kg per hand")', is('kg.load', '97.5 kg|18 kg per hand'))
 
 check('the set line prints the count alone ("8", "35s")', is('count.text', '8|35s'), got['count.text'])

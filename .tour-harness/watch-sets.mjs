@@ -208,7 +208,8 @@ await wait(3500)
 check('3e2. a set stamped for another account is never saved here', beforeOther != null && (await heroSets()) === beforeOther && (await ev(`JSON.parse(localStorage.getItem('fitplan_watch_sets') || '[]').length`)) === 0, { beforeOther, now: await heroSets() })
 
 console.log('\n  4. A SET DONE DIFFERENTLY ON THE WATCH (his "Adjust reps and weight")')
-const lighter = Math.max(0, parseFloat(rowWeight) - (target?.step ?? 2.5))
+// A quarter-kilo figure (his report 3 Dec 2026: 91.25 could not be logged): the phone must save it exactly, unrounded.
+const lighter = Math.max(0, parseFloat(rowWeight) - (target?.step ?? 2.5) - 0.25)
 const before4 = await heroSets()
 await ev(`(() => { window.__watchInbox = ${JSON.stringify([
   { id: 'w4', type: 'set', date: sent?.date, exerciseId: target?.id, name: target?.name, setNumber: 3, reps: 7, kg: 'LIGHTER', at: now + 10 },
@@ -216,7 +217,7 @@ await ev(`(() => { window.__watchInbox = ${JSON.stringify([
 const after4 = await until(heroSets, v => v === (before4 ?? 0) + 1, 40)
 const set3 = await until(() => ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.exercise_name === ${JSON.stringify(target?.name ?? '')} && !r.is_warmup && r.set_number === 3).map(r => ({ reps: r.reps_completed, kg: r.weight_kg }))[0] ?? null`), v => !!v, 30)
 check('4a. the set is saved', before4 != null && after4 === before4 + 1, { before4, after4 })
-check('4b. WITH HIS NUMBERS: 7 reps at the lighter weight, not the plan\'s', set3?.reps === 7 && Math.abs((set3?.kg ?? -1) - lighter) < 0.01, { set3, lighter })
+check('4b. WITH HIS NUMBERS: 7 reps at the lighter weight, not the plan\'s, a quarter-kilo figure saved exactly as sent', set3?.reps === 7 && set3?.kg === lighter && lighter % 0.5 !== 0, { set3, lighter })
 await shoot('watch-sets-his-numbers')
 
 console.log('\n  4c. HOW DID THAT FEEL, ANSWERED ON THE WATCH (W-C 6)')
@@ -399,46 +400,51 @@ check('10f. Reset on the phone takes it off the watch ("off")', t4?.kind === 'of
 console.log('\n  10g. TIMERS STARTED FROM THE WATCH (his words, 3 Dec 2026: "I want to be able to start timers from the watch")')
 check('10g. the phone sends the watch its own presets with the timer note (his round setups and the countdown chips)',
   Array.isArray(t4?.presets?.rounds) && t4.presets.rounds.some(r => r.key === 'tabata') && t4.presets.countdownMinutes?.includes(5), t4?.presets)
+// WHEN A WATCH EVENT IS STAMPED. The app judges a command's age against its own clock (a real one), so the stamp has
+// to be "now", not the harness's fixed day: one reading at the start of section 10 and the time elapsed since it, the
+// stopwatch shape test:harness-clock allows. No check here depends on which day it is.
+const t10 = Date.now()
+const stamp = (offsetMs = 0) => t10 + (Date.now() - t10) + offsetMs
 // A control names the timer it was tapped on (the lead's review W1), worked out from the note as the watch does.
 const aim = n => `${n?.kind}:${n?.running ? 'r' + n.startedAt : 'p' + (n?.elapsedMs ?? 0)}`
 const fromWatch = async evs => { await ev(`(() => { window.__watchInbox = ${JSON.stringify(evs)}; window.__watchWake && window.__watchWake() })()`) }
-await fromWatch([{ id: 'tc1', type: 'timer-cmd', cmd: 'start', kind: 'round', key: 'tabata', at: Date.now() }])
+await fromWatch([{ id: 'tc1', type: 'timer-cmd', cmd: 'start', kind: 'round', key: 'tabata', at: stamp() }])
 const w1 = await until(lastTimer, v => v?.kind === 'round' && v.running === true, 30)
 const wr1 = await phoneRecord()
 check('10h. Tabata started on the watch runs on the PHONE\'s timer (its record, its anchor), and the watch is sent it back: one clock',
   w1?.kind === 'round' && w1.round?.rounds === 8 && w1.round?.workSeconds === 20 && wr1?.running === true && w1.startedAt === Date.parse(wr1?.startedAtIso ?? ''), { w1, wr1: wr1?.roundConfig })
 check('10i. ...and the phone\'s Tools screen shows it running', (await until(() => ev(`!!document.querySelector('[data-round-card-primary]') && /pause/i.test(document.querySelector('[data-round-card-primary]')?.textContent || '')`), v => v === true, 20)) === true)
-await fromWatch([{ id: 'tc2', type: 'timer-cmd', cmd: 'pause', target: aim(w1), at: Date.now() }])
+await fromWatch([{ id: 'tc2', type: 'timer-cmd', cmd: 'pause', target: aim(w1), at: stamp() }])
 const w2 = await until(lastTimer, v => v?.kind === 'round' && v.running === false, 30)
 check('10j. Pause from the watch holds the phone\'s round where it stopped', w2?.running === false && (await phoneRecord())?.accumulatedMs > 0, w2)
-await fromWatch([{ id: 'tc3', type: 'timer-cmd', cmd: 'reset', target: aim(w2), at: Date.now() }])
+await fromWatch([{ id: 'tc3', type: 'timer-cmd', cmd: 'reset', target: aim(w2), at: stamp() }])
 check('10k. Reset from the watch takes it off both', (await until(lastTimer, v => v?.kind === 'off', 30))?.kind === 'off')
-await fromWatch([{ id: 'tc4', type: 'timer-cmd', cmd: 'start', kind: 'countdown', seconds: 300, at: Date.now() - 5 * 60_000 }])
+await fromWatch([{ id: 'tc4', type: 'timer-cmd', cmd: 'start', kind: 'countdown', seconds: 300, at: stamp(-(5 * 60_000))}])
 await wait(2500)
 check('10l. a Start queued on the watch five minutes ago (phone out of reach) starts nothing', (await lastTimer())?.kind === 'off', await lastTimer())
-await fromWatch([{ id: 'tc5', type: 'timer-cmd', cmd: 'start', kind: 'countdown', seconds: 300, at: Date.now() }])
+await fromWatch([{ id: 'tc5', type: 'timer-cmd', cmd: 'start', kind: 'countdown', seconds: 300, at: stamp() }])
 const w5 = await until(lastTimer, v => v?.kind === 'countdown', 30)
 check('10m. a 5-minute countdown from the watch runs on the phone', w5?.kind === 'countdown' && w5.countdownMs === 300_000 && w5.running === true, w5)
-await fromWatch([{ id: 'tc6', type: 'timer-cmd', cmd: 'reset', target: aim(w5), at: Date.now() }])
+await fromWatch([{ id: 'tc6', type: 'timer-cmd', cmd: 'reset', target: aim(w5), at: stamp() }])
 await until(lastTimer, v => v?.kind === 'off', 30)
 
 // RESUMED (the lead's review N1): the note carries what was banked AND the new start, and banked + (now - start) is the
 // time the phone shows, for a stopwatch, a lap timer and a countdown (a round re-anchors; section 10e covers it).
 for (const kind of ['stopwatch', 'lap', 'countdown']) {
-  await fromWatch([{ id: `r1${kind}`, type: 'timer-cmd', cmd: 'start', kind, ...(kind === 'countdown' ? { seconds: 300 } : {}), at: Date.now() }])
+  await fromWatch([{ id: `r1${kind}`, type: 'timer-cmd', cmd: 'start', kind, ...(kind === 'countdown' ? { seconds: 300 } : {}), at: stamp() }])
   const s0 = await until(lastTimer, v => v?.kind === kind && v.running === true, 30)
   await wait(1600)
-  await fromWatch([{ id: `r2${kind}`, type: 'timer-cmd', cmd: 'pause', target: aim(s0), at: Date.now() }])
+  await fromWatch([{ id: `r2${kind}`, type: 'timer-cmd', cmd: 'pause', target: aim(s0), at: stamp() }])
   const p = await until(lastTimer, v => v?.kind === kind && v.running === false, 30)
   await wait(800)
-  await fromWatch([{ id: `r3${kind}`, type: 'timer-cmd', cmd: 'resume', target: aim(p), at: Date.now() }])
+  await fromWatch([{ id: `r3${kind}`, type: 'timer-cmd', cmd: 'resume', target: aim(p), at: stamp() }])
   const r = await until(lastTimer, v => v?.kind === kind && v.running === true && v.startedAt != null, 30)
   const rec = await phoneRecord()
-  const watchSays = r ? r.elapsedMs + (Date.now() - r.startedAt) : -1
-  const phoneSays = rec?.startedAtIso ? rec.accumulatedMs + (Date.now() - Date.parse(rec.startedAtIso)) : -2
+  const watchSays = r ? r.elapsedMs + (stamp() - r.startedAt) : -1
+  const phoneSays = rec?.startedAtIso ? rec.accumulatedMs + (stamp() - Date.parse(rec.startedAtIso)) : -2
   check(`10n. a ${kind} resumed: the note carries the banked ${Math.round((p?.elapsedMs ?? 0) / 100) / 10} s and the new start, so the watch's banked + run equals the phone's time (never 0:00 again)`,
     !!p && p.elapsedMs >= 1500 && r?.elapsedMs === p.elapsedMs && Math.abs(watchSays - phoneSays) < 300 && watchSays >= p.elapsedMs, { p, r, watchSays, phoneSays })
-  await fromWatch([{ id: `r4${kind}`, type: 'timer-cmd', cmd: 'reset', target: aim(r), at: Date.now() }])
+  await fromWatch([{ id: `r4${kind}`, type: 'timer-cmd', cmd: 'reset', target: aim(r), at: stamp() }])
   await until(lastTimer, v => v?.kind === 'off', 30)
 }
 check('10o. the timer note names the account it was sent for (N5)', typeof (await lastTimer())?.account === 'string' && (await lastTimer()).account.length > 0, await lastTimer())
@@ -446,35 +452,35 @@ check('10o. the timer note names the account it was sent for (N5)', typeof (awai
 console.log('\n  10p. THE LEAD\'S REVIEW OF THE WATCH\'S CONTROLS (W1-W4, N5)')
 const notes = () => ev(`(window.__watchTimers || []).length`)
 // W2: a Start that reached the phone 15 s late (its app was closed) starts nothing, and the watch is TOLD.
-await fromWatch([{ id: 'p1', type: 'timer-cmd', cmd: 'start', kind: 'countdown', seconds: 120, at: Date.now() - 15_000 }])
+await fromWatch([{ id: 'p1', type: 'timer-cmd', cmd: 'start', kind: 'countdown', seconds: 120, at: stamp(-(15_000))}])
 const late = await until(lastTimer, v => !!v?.said, 30)
 check('10p. W2: a start 15 s late starts nothing, and the watch is told so (said, once, on the note)', late?.kind === 'off' && /too late/.test(late?.said?.text ?? '') && (await phoneRecord())?.running !== true, late)
 // S3: a start whose tap time is 2 minutes off the phone's clock but which reached the phone just now RUNS; one that
 // reached the phone 15 s ago (sat in its inbox) does not, whatever its tap time says.
-await fromWatch([{ id: 'p1b', type: 'timer-cmd', cmd: 'start', kind: 'countdown', seconds: 120, at: Date.now(), arrivedAt: Date.now() - 15_000 }])
+await fromWatch([{ id: 'p1b', type: 'timer-cmd', cmd: 'start', kind: 'countdown', seconds: 120, at: stamp(), arrivedAt: stamp(-(15_000))}])
 const late2 = await until(lastTimer, v => !!v?.said && v.said.at > (late?.said?.at ?? 0), 30)
 check('10p2. S3: a start that sat 15 s at the phone is too late, though its tap time is now', late2?.kind === 'off' && /too late/.test(late2?.said?.text ?? ''), late2)
-await fromWatch([{ id: 'p1c', type: 'timer-cmd', cmd: 'start', kind: 'stopwatch', at: Date.now() - 120_000, arrivedAt: Date.now() }])
+await fromWatch([{ id: 'p1c', type: 'timer-cmd', cmd: 'start', kind: 'stopwatch', at: stamp(-(120_000)), arrivedAt: stamp() }])
 const skewed = await until(lastTimer, v => v?.kind === 'stopwatch' && v.running === true, 30)
 check('10p3. S3: a start from a watch whose clock is 2 minutes behind runs, because it reached the phone just now', skewed?.kind === 'stopwatch' && skewed.running === true, skewed)
-await fromWatch([{ id: 'p1d', type: 'timer-cmd', cmd: 'reset', target: aim(skewed), at: Date.now() }])
+await fromWatch([{ id: 'p1d', type: 'timer-cmd', cmd: 'reset', target: aim(skewed), at: stamp() }])
 await until(lastTimer, v => v?.kind === 'off', 30)
 // W3: two laps in ONE batch on a running lap timer: both land (the second reads what the first wrote).
-await fromWatch([{ id: 'p2', type: 'timer-cmd', cmd: 'start', kind: 'lap', at: Date.now() }])
+await fromWatch([{ id: 'p2', type: 'timer-cmd', cmd: 'start', kind: 'lap', at: stamp() }])
 const lp = await until(lastTimer, v => v?.kind === 'lap' && v.running === true, 30)
 await wait(400)
-await fromWatch([{ id: 'p3', type: 'timer-cmd', cmd: 'lap', target: aim(lp), at: Date.now() }, { id: 'p4', type: 'timer-cmd', cmd: 'lap', target: aim(lp), at: Date.now() }])
+await fromWatch([{ id: 'p3', type: 'timer-cmd', cmd: 'lap', target: aim(lp), at: stamp() }, { id: 'p4', type: 'timer-cmd', cmd: 'lap', target: aim(lp), at: stamp() }])
 const twoLaps = await until(phoneRecord, v => (v?.laps?.length ?? 0) >= 2, 30)
 check('10q. W3: two commands in one batch run in order, each on what the one before wrote (two laps, not one)', twoLaps?.laps?.length === 2, twoLaps?.laps)
 // W1: a Pause aimed at the lap timer, delivered after the phone started a countdown, pauses nothing and says so.
-await fromWatch([{ id: 'p5', type: 'timer-cmd', cmd: 'start', kind: 'countdown', seconds: 300, at: Date.now() }])
+await fromWatch([{ id: 'p5', type: 'timer-cmd', cmd: 'start', kind: 'countdown', seconds: 300, at: stamp() }])
 const cd2 = await until(lastTimer, v => v?.kind === 'countdown' && v.running === true, 30)
-await fromWatch([{ id: 'p6', type: 'timer-cmd', cmd: 'pause', target: aim(lp), at: Date.now() }])
+await fromWatch([{ id: 'p6', type: 'timer-cmd', cmd: 'pause', target: aim(lp), at: stamp() }])
 const changed = await until(lastTimer, v => /had changed/.test(v?.said?.text ?? ''), 30)
 check('10r. W1: a Pause tapped on an older timer, arriving after a newer one started, leaves the newer one running and tells the watch',
   changed?.kind === 'countdown' && changed.running === true && changed.startedAt === cd2?.startedAt && (await phoneRecord())?.running === true, changed)
 // W4: a second tap on the same countdown does not restart it.
-await fromWatch([{ id: 'p7', type: 'timer-cmd', cmd: 'start', kind: 'countdown', seconds: 300, at: Date.now() }])
+await fromWatch([{ id: 'p7', type: 'timer-cmd', cmd: 'start', kind: 'countdown', seconds: 300, at: stamp() }])
 const again = await until(lastTimer, v => /already running/.test(v?.said?.text ?? ''), 30)
 check('10s. W4: the same start tapped again while it runs leaves it running from its first start, and says so', again?.startedAt === cd2?.startedAt && again?.running === true, again)
 // N5: the watch asks (wiped, reinstalled): the phone answers even though nothing changed since its last note.
@@ -487,12 +493,12 @@ const notesBefore = await notes()
 await ev(`window.dispatchEvent(new Event('fitplan-timer'))`)
 await wait(1200)
 check('10t0. ...and without an ask the phone sends nothing new (the fixture binds)', (await notes()) === notesBefore && notesBefore > plainBefore, { plainBefore, notesBefore })
-await fromWatch([{ id: 'p8', type: 'timer-ask', at: Date.now() }])
+await fromWatch([{ id: 'p8', type: 'timer-ask', at: stamp() }])
 const asked = await until(notes, n => n > notesBefore, 30)
 const answer = await lastTimer()
 check('10t. N5: a watch that asks is sent the timer as it stands, though the phone sent the same a moment ago', asked > notesBefore && answer?.kind === 'countdown' && answer.startedAt === cd2?.startedAt, { notesBefore, asked, answer })
-check('10u. N2: the note carries when the timer last changed (the watch judges "today" from that, not the send time)', typeof answer?.changedAt === 'number' && answer.changedAt <= Date.now(), answer)
-await fromWatch([{ id: 'p9', type: 'timer-cmd', cmd: 'reset', target: aim(answer), at: Date.now() }])
+check('10u. N2: the note carries when the timer last changed (the watch judges "today" from that, not the send time)', typeof answer?.changedAt === 'number' && answer.changedAt <= stamp(), answer)
+await fromWatch([{ id: 'p9', type: 'timer-cmd', cmd: 'reset', target: aim(answer), at: stamp() }])
 await until(lastTimer, v => v?.kind === 'off', 30)
 
 await finish('verify:watch-sets PASSED')

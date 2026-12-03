@@ -748,9 +748,12 @@ public class MainActivity extends ComponentActivity {
         }
     }
 
-    private void stepEdit(int dir) {
+    private void stepEdit(int dir) { stepEdit(dir, false); }
+
+    /** `fine`: the bezel, which moves a weight by a quarter kilo (his report 3 Dec 2026); the − / + by the lift's jump. */
+    private void stepEdit(int dir, boolean fine) {
         if (editing == null) return;
-        if (editingKg) TodayStore.setKg(this, editing, LiftFlow.stepKg(TodayStore.kg(this, editing), dir, editing.step));
+        if (editingKg) TodayStore.setKg(this, editing, LiftFlow.stepKg(TodayStore.kg(this, editing), dir, fine ? LiftFlow.FINE_KG : editing.step));
         else TodayStore.setReps(this, editing, LiftFlow.stepReps(TodayStore.reps(this, editing), dir, editing.reps));
         dialSteps += dir;
         face.dial(dialSteps);
@@ -799,7 +802,7 @@ public class MainActivity extends ComponentActivity {
             float delta = -ev.getAxisValue(MotionEvent.AXIS_SCROLL);
             if (delta == 0) return true;
             int dir = delta > 0 ? 1 : -1;
-            if (screen == Screen.EDIT) { stepEdit(dir); content.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); return true; }
+            if (screen == Screen.EDIT) { stepEdit(dir, true); content.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); return true; }
             if (screen == Screen.CARDIO_START) { switchCardio(dir); content.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); return true; }
             if (screen == Screen.HOME) { if (dir > 0) showCardioStart(); return true; }
             if ((screen == Screen.LIST || screen == Screen.TIMERS) && scroll != null) { scroll.smoothScrollBy(0, dir * u(90)); return true; }

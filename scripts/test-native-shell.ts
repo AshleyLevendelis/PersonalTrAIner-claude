@@ -236,7 +236,7 @@ async function main() {
     const branch = listener.slice(wipe, save)
     check('...a sign-out wipes the plan, and ends a running workout only when nobody is signed in after it',
       /boolean nobody = PhoneLink\.onAccountNote\(this, json\);/.test(branch) && /if \(nobody && WorkoutService\.LIVE\.running\) WorkoutService\.end\(this\);/.test(branch) && /TodayStore\.clearAll\(this\);\s*continue;/.test(branch), branch)
-    check('...a sign-in note on the account road is taken, never saved as a plan', /if \(!today\) \{ PhoneLink\.onAccountNote\(this, json\); continue; \}/.test(listener))
+    check('...a sign-in note on the account road is taken, never saved as a plan', /if \(!today\) \{\s*PhoneLink\.onAccountNote\(this, json\);[^}]*continue;\s*\}/.test(listener) && !/if \(!today\) \{[^}]*TodayStore\.save\(/.test(listener))
     check('...and a plan alone no longer means someone is signed in', !/PhoneLink\.signedIn\(this\);\s*TodayStore\.save/.test(listener))
     const store = strip(read(W + 'TodayStore.java'))
     check('wiping the plan clears everything the watch kept for him, at once', /static void clearAll\(Context c\) \{ prefs\(c\)\.edit\(\)\.clear\(\)\.commit\(\); \}/.test(store))

@@ -21,7 +21,8 @@ import { getSessionHistory, countSessions } from '@/lib/exercise-history'
 import { getRecordsBeaten, refreshPRCacheFromDB } from '@/lib/pr-engine'
 import { getAllItems, subscribeGroceryStore } from '@/lib/grocery-store'
 import { programHash, groceryHash } from '@/lib/app-route'
-import { RoundField } from '@/components/timers/RoundField'
+// THE FULL-SCREEN ROUND FIELD, fetched only when a round fills the screen (3 Dec 2026: off the first paint).
+const RoundField = lazyWithReload(() => import('@/components/timers/RoundField').then(m => ({ default: m.RoundField })))
 import { RoundCard } from '@/components/timers/RoundCard'
 import { useTimers } from '@/hooks/useTimers'
 import { useActiveSession } from '@/hooks/useActiveSession'
@@ -335,7 +336,7 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
     // viewport, so this wrapper must stay unpositioned or it captures it again.
     return (
       <div>
-        <RoundField onLogSession={setRoundToLog} />
+        <Suspense fallback={null}><RoundField onLogSession={setRoundToLog} /></Suspense>
         {logSheet}
       </div>
     )

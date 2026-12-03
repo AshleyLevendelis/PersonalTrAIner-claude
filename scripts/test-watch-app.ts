@@ -514,9 +514,9 @@ async function main() {
 
   check('every button is at least 64 units tall, the design\'s tap size', [...main.matchAll(/\b(?:mint|outline)\("[^"]*"[^,]*, (\d+), (\d+),/g)].every(m => Number(m[2]) >= 64) && /new LinearLayout\.LayoutParams\(u\(150\), u\(64\)\)/.test(fnBody('small')) && /new LinearLayout\.LayoutParams\(u\(150\), u\(72\)\)/.test(fnBody('stepButton')))
   // THE GYM-FLOOR REVIEW, 27 Nov 2026: what a lifter needs with chalky hands and a sleeping screen.
-  check('the bezel turns the number being changed, one haptic tick a step', /SOURCE_ROTARY_ENCODER[\s\S]{0,300}if \(screen == Screen\.EDIT\) \{ stepEdit\(dir\); content\.performHapticFeedback\(HapticFeedbackConstants\.CLOCK_TICK\);/.test(main))
+  check('the bezel turns the number being changed, one haptic tick a step', /SOURCE_ROTARY_ENCODER[\s\S]{0,300}if \(screen == Screen\.EDIT\) \{ stepEdit\(dir, true\); content\.performHapticFeedback\(HapticFeedbackConstants\.CLOCK_TICK\);/.test(main))
   check('...and a held − or + repeats', /main\.postDelayed\(repeat, REPEAT_AFTER_MS\);/.test(fnBody('stepButton')) && /main\.postDelayed\(this, REPEAT_EVERY_MS\);/.test(fnBody('stepButton')) && /main\.removeCallbacks\(repeat\);/.test(fnBody('stepButton')))
-  check('the − / + step through LiftFlow, by the implement\'s notch and the count\'s step', /LiftFlow\.stepKg\(TodayStore\.kg\(this, editing\), dir, editing\.step\)/.test(main) && /LiftFlow\.stepReps\(TodayStore\.reps\(this, editing\), dir, editing\.reps\)/.test(main))
+  check('the − / + step through LiftFlow, by the implement\'s notch and the count\'s step', /LiftFlow\.stepKg\(TodayStore\.kg\(this, editing\), dir, fine \? LiftFlow\.FINE_KG : editing\.step\)/.test(main) && /private void stepEdit\(int dir\) \{ stepEdit\(dir, false\); \}/.test(main) && /LiftFlow\.stepReps\(TodayStore\.reps\(this, editing\), dir, editing\.reps\)/.test(main))
   check('the rest moves ±15s', /small\(nudge, "−15s", v -> nudgeRest\(-1\)\)/.test(main) && /small\(nudge, "\+15s", v -> nudgeRest\(1\)\)/.test(main) && /LiftFlow\.nudgeRestMs\(left, dir\)/.test(main))
   const undoSrc = /private void undoLast\([\s\S]*?\n    \}/.exec(main)?.[0] ?? ''
   check('Undo takes the set off the watch AND tells the phone ("set-undo")', /TodayStore\.untick\(this, x\)/.test(undoSrc) && /e\.put\("type", "set-undo"\)/.test(undoSrc) && /PhoneLink\.send\(this, e\)/.test(undoSrc), undoSrc.slice(0, 200))
@@ -988,6 +988,9 @@ async function main() {
         && /top = "REST";/.test(m8) && /if \(x != null\) \{ top = x\.name\.toUpperCase\(Locale\.UK\); bottom = LiftFlow\.upNextSet\(x, state\); \}/.test(m8)
         && /ambientTop\.text\(top\);\s*ambientRest\.text\(bottom\);/.test(m8))
     }
+    check('HIS REPORT 3 Dec 2026: the watch is sent a 1 kg step for dumbbells and kettlebells, the implement\'s notch otherwise; the bezel moves a weight in quarter kilos, the − / + by that step',
+      /return mode === 'dumbbell' \|\| mode === 'single_implement' \? 1 : plateStepKg\(mode\)/.test(strip(read('src/components/exercise/TodayPanel.tsx')))
+      && /if \(screen == Screen\.EDIT\) \{ stepEdit\(dir, true\);/.test(strip(read(`${W}MainActivity.java`))) && /fine \? LiftFlow\.FINE_KG : editing\.step/.test(strip(read(`${W}MainActivity.java`))))
     check('W-C 5: a timer note the phone just sent, with the watch app closed, posts a notification that opens the app on the timer (full-screen where Android allows); the permission is declared',
       /if \(!WorkoutService\.appVisible && PhoneTimer\.wake\(t, System\.currentTimeMillis\(\), TodayStore\.timerSeen\(this\)\)\) TimerService\.wake\(this, t\);/.test(strip(read(`${W}TodayListenerService.java`)))
       && /putExtra\("open", "timers"\)/.test(strip(read(`${W}TimerService.java`))) && /\.setFullScreenIntent\(open, true\)/.test(strip(read(`${W}TimerService.java`)))

@@ -936,7 +936,10 @@ console.log('\n3. Nothing has crept back up')
   // is loaded on demand to keep it at 677 of 678.
   // MOVED 1 Dec 2026 by Builder W2: 3770 -> 3780, the watch's warm-up rows, the rest's next set and the phone's timer on
   // the watch (phone-only, lazy). MEASURED 3769 on the branch head before it and 3771 with it.
-  const TOTAL_BUDGET_KB = 3780
+  // MOVED 3 Dec 2026 by Builder W4: 3780 -> 3790, the lead's watch reviews (N1-N5, W1-W4, S1-S4), W-B and W-C 1-8
+  // (phone-only or lazy: the watch-command reader, the round-log hand-over, the effort answers). MEASURED 3780 (on the
+  // line) with the full-screen round field moved off the first paint, which took first paint from 679 to 677.
+  const TOTAL_BUDGET_KB = 3790
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

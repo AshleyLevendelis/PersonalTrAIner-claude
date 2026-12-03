@@ -197,12 +197,21 @@ final class LiftFlow {
         return Math.max(step, value + dir * step);
     }
 
-    /** One step of the weight on the implement's own notch (2.5 kg a bar or a stack, 2 kg a dumbbell); never below 0. */
+    /**
+     * One step of the weight; never below 0. ANY WEIGHT THE PHONE WOULD TAKE CAN BE REACHED (his report, 3 Dec 2026: "If
+     * it's on 14kg and I want to log 15kg I can't, it jumps to 16kg. Or if I want to log 91.25kg I can't"): the − / +
+     * move by the lift's usual jump (the phone sends 1 kg for dumbbells and kettlebells, 2.5 kg for bars and machines),
+     * the bezel by FINE_KG, and the weight sits on a quarter-kilo grid (it was rounded to the half, so 91.25 was out of
+     * reach whatever the step).
+     */
     static double stepKg(double kg, int dir, double step) {
         double s = step > 0 ? step : 2.5;
-        double v = Math.round((kg + dir * s) * 2) / 2.0;
+        double v = Math.round((kg + dir * s) * 4) / 4.0;
         return Math.max(0, v);
     }
+
+    /** The bezel's step for a weight: a quarter kilo, so 15 from 14 and 91.25 from 90 are both a few clicks away. */
+    static final double FINE_KG = 0.25;
 
     /**
      * What the watch says after End (the lead's review, 29 Nov 2026: it said "Saved" while nothing was kept, signed out
@@ -246,7 +255,8 @@ final class LiftFlow {
 
     /** "100", "47.5": the weight as the phone's box takes it. */
     static String kgText(double kg) {
-        return kg == Math.rint(kg) ? String.valueOf((long) kg) : String.valueOf(Math.round(kg * 10) / 10.0);
+        // To the hundredth, so the number shown is the number sent (91.25 was shown "91.3": his report 3 Dec 2026).
+        return kg == Math.rint(kg) ? String.valueOf((long) kg) : String.valueOf(Math.round(kg * 100) / 100.0);
     }
 
     /** The load line with the weight he chose: "100 kg" becomes "90 kg", "20 kg per hand" "18 kg per hand". */

@@ -31,7 +31,8 @@ const read = (p: string) => readFileSync(join(ROOT, p), 'utf8')
 const tools = read('src/components/ToolsTab.tsx')
 const grocery = read('src/components/GroceryList.tsx')
 const card = read('src/components/timers/RoundCard.tsx')
-const field = read('src/components/timers/RoundField.tsx')
+// The field's phase colours and rule live in round-phase.ts (3 Dec 2026: the field itself is off the first paint).
+const field = read('src/components/timers/RoundField.tsx') + '\n' + read('src/components/timers/round-phase.ts')
 const hook = read('src/hooks/useTimers.tsx')
 const route = read('src/lib/app-route.ts')
 const app = read('src/App.tsx')
@@ -82,7 +83,7 @@ console.log('\n1. One timer surface, and every row goes somewhere\n')
 
   // ONE PHASE MAP. Two surfaces painting the same running timer must not be
   // able to disagree about what "rest" looks like.
-  check('the card imports the field\'s phase colours rather than its own', /import \{ FIELD, roundPhaseOf, formatRemaining \} from '@\/components\/timers\/RoundField'/.test(card))
+  check('the card imports the field\'s phase colours rather than its own', /import \{ FIELD, roundPhaseOf, formatRemaining \} from '@\/components\/timers\/round-phase'/.test(card) && /import \{ FIELD, roundPhaseOf, formatRemaining, type Phase \} from '\.\/round-phase'/.test(field))
   check('...and defines no second map', !/const FIELD/.test(card))
   check('...and derives the phase by the one rule', /roundPhaseOf\(timers\)/.test(card) && /export function roundPhaseOf/.test(field))
 
