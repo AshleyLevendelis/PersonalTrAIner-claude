@@ -26,8 +26,8 @@ final class LiftFlow {
          * disagree with each other"). After his own pick, it outranks the plan's order, so both screens name one lift.
          */
         default String now() { return null; }
-        /** Build-up rows of x logged today (the phone's count or the watch's own, the more). */
-        default int warmDone(TodayStore.Exercise x) { return 0; }
+        /** Build-up row n of x logged on the watch today (sent to the phone; the phone's own saved rows come in x.warmSaved). */
+        default boolean warmTicked(TodayStore.Exercise x, int n) { return false; }
         /** "Skip warm-ups" tapped on the watch for x today: straight to Set 1, nothing logged. */
         default boolean warmSkipped(TodayStore.Exercise x) { return false; }
     }
@@ -68,40 +68,85 @@ final class LiftFlow {
      * anywhere, the build-up is behind him and the watch never goes back to it.
      */
 
+    /*
+     * BY NUMBER, NEVER A COUNT (1 Dec 2026, the lead's review S1). The phone sends each row it draws with its number
+     * (its tick is "Warm-up n") and whether it is saved; a row is open until the phone has saved it or the watch has
+     * sent it. Ticking Warm-up 2 alone on the phone leaves 1 and 3 open here, as there.
+     */
+
+    /** Row i's number ("Warm-up n"): the phone's, else its place. */
+    static int warmNumberAt(TodayStore.Exercise x, int i) { return x.warmN != null && i < x.warmN.length ? x.warmN[i] : i + 1; }
+
+    /** Row i is still to do: not saved on the phone, not sent from the watch. */
+    static boolean warmOpenAt(TodayStore.Exercise x, State st, int i) {
+        boolean saved = x.warmSaved != null && i < x.warmSaved.length && x.warmSaved[i];
+        return !saved && !st.warmTicked(x, warmNumberAt(x, i));
+    }
+
     /** Build-up rows still to do on the watch before Set 1: 0 once a working set is logged or he skipped them. */
     static int warmupsLeft(TodayStore.Exercise x, State st) {
         int total = x.warmReps == null ? 0 : x.warmReps.length;
         if (total == 0 || st.done(x) > 0 || st.warmSkipped(x)) return 0;
-        return Math.max(0, total - st.warmDone(x));
+        int left = 0;
+        for (int i = 0; i < total; i++) if (warmOpenAt(x, st, i)) left++;
+        return left;
     }
 
     /** Whether x's next row is a build-up row. */
     static boolean onWarmup(TodayStore.Exercise x, State st) { return warmupsLeft(x, st) > 0; }
 
-    /** The build-up row due: 1 for the first. */
-    static int warmupNumber(TodayStore.Exercise x, State st) { return Math.min(x.warmReps.length, st.warmDone(x) + 1); }
+    /** The build-up row due: the first open one's own number (its tick's), 1 for the first. */
+    static int warmupNumber(TodayStore.Exercise x, State st) {
+        for (int i = 0; i < x.warmReps.length; i++) if (warmOpenAt(x, st, i)) return warmNumberAt(x, i);
+        return warmNumberAt(x, Math.max(0, x.warmReps.length - 1));
+    }
+
+    /** The open rows' numbers in order: what "Log all" logs, exactly the phone's open rows. */
+    static int[] openWarmupNumbers(TodayStore.Exercise x, State st) {
+        int[] out = new int[warmupsLeft(x, st)];
+        int k = 0;
+        for (int i = 0; i < x.warmReps.length && k < out.length; i++) if (warmOpenAt(x, st, i)) out[k++] = warmNumberAt(x, i);
+        return out;
+    }
+
+    /** The array index of row number n, or -1. */
+    static int warmIndexOf(TodayStore.Exercise x, int n) {
+        for (int i = 0; i < x.warmReps.length; i++) if (warmNumberAt(x, i) == n) return i;
+        return -1;
+    }
+
+    /** Where row n sits among the rows ("WARM-UP 2 OF 3"): its place, 1 for the first. */
+    static int warmupPlace(TodayStore.Exercise x, int n) { return warmIndexOf(x, n) + 1; }
 
     /** "WARM-UP 1 OF 3": its own count, never the working sets'. */
     static String warmupOf(int n, int total) { return "WARM-UP " + n + " OF " + total; }
 
     /** The row's weight, or -1 when it has none (a bodyweight build-up). */
     static double warmupKg(TodayStore.Exercise x, int n) {
-        return x.warmKg == null || n < 1 || n > x.warmKg.length || Double.isNaN(x.warmKg[n - 1]) ? -1 : x.warmKg[n - 1];
+        int i = warmIndexOf(x, n);
+        return x.warmKg == null || i < 0 || i >= x.warmKg.length || Double.isNaN(x.warmKg[i]) ? -1 : x.warmKg[i];
     }
 
-    static int warmupReps(TodayStore.Exercise x, int n) { return n < 1 || n > x.warmReps.length ? 0 : x.warmReps[n - 1]; }
+    static int warmupReps(TodayStore.Exercise x, int n) { int i = warmIndexOf(x, n); return i < 0 ? 0 : x.warmReps[i]; }
+
+    /**
+     * A BUILD-UP ROW WITH NO WEIGHT ON A LIFT THAT TAKES ONE (the lead's review S3): one he added on the phone and has
+     * not typed. Its tick waits for a weight there, so the watch says "Weight by feel" (as the rest screen does), never
+     * "Bodyweight", and does not count it done until the phone has saved it.
+     */
+    static boolean warmupByFeel(TodayStore.Exercise x, int n) { return warmupKg(x, n) < 0 && (x.kg >= 0 || x.byFeel); }
 
     /**
      * The rest after build-up row n, ms. None between build-up rows (the next is changing plates, not resting); after the
      * LAST one, the phone's short rest before Set 1 (warmup-rest.ts, sent as warmRest). Skippable like any rest.
      */
-    static long restAfterWarmupMs(TodayStore.Exercise x, int n) {
-        return n >= x.warmReps.length ? Math.max(0, x.warmRest) * 1000L : 0;
+    static long restAfterWarmupMs(TodayStore.Exercise x, State st) {
+        return warmupsLeft(x, st) <= 1 ? Math.max(0, x.warmRest) * 1000L : 0;
     }
 
-    /** The one tap on a build-up row. */
-    static String warmupLogLabel(TodayStore.Exercise x, int n) {
-        long rest = restAfterWarmupMs(x, n);
+    /** The one tap on the build-up row due. */
+    static String warmupLogLabel(TodayStore.Exercise x, State st) {
+        long rest = restAfterWarmupMs(x, st);
         return rest > 0 ? "Log warm-up · rest " + duration(rest) : "Log warm-up";
     }
 
@@ -378,7 +423,7 @@ final class LiftFlow {
 
     /** "Set 2 of 3", or "Warm-up 1 of 2" when the next row is a build-up row. */
     static String upNextSet(TodayStore.Exercise x, State st) {
-        if (onWarmup(x, st)) return "Warm-up " + warmupNumber(x, st) + " of " + x.warmReps.length;
+        if (onWarmup(x, st)) return "Warm-up " + warmupPlace(x, warmupNumber(x, st)) + " of " + x.warmReps.length;
         return "Set " + Math.min(x.sets, st.done(x) + 1) + " of " + x.sets;
     }
 
@@ -395,7 +440,7 @@ final class LiftFlow {
             String[] p = loadParts(x.load, kg);
             return p[0] + " " + p[1] + (p[2].isEmpty() ? "" : " " + p[2]) + " × " + count;
         }
-        if (x.byFeel) return "Weight by feel × " + count;
+        if (x.byFeel || (warm && warmupByFeel(x, warmupNumber(x, st)))) return "Weight by feel × " + count;
         String body = x.load == null || x.load.isEmpty() || x.load.equalsIgnoreCase("BW") ? "Bodyweight" : x.load;
         return body + " × " + count;
     }

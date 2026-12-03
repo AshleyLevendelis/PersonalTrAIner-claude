@@ -17,8 +17,9 @@ import { tickForWatchSet, watchSetNeedsFill, deleteForWatchUndo } from '@/lib/wa
 import { estimatedMaxHeartRate } from '@/lib/heart-series'
 import { readNextSet } from '@/lib/next-set-label'
 import type { WatchCardio } from '@/lib/planned-rounds'
-import { watchRampFor } from '@/lib/watch-ramp'
+import { watchRampFor, type WatchRampHeld } from '@/lib/watch-ramp'
 import type { ExerciseSetLog } from '@/lib/types'
+import { useActiveSession } from '@/hooks/useActiveSession'
 
 type NeedYou = { set: WatchSet; why: 'typed' | 'missing' | 'refused' | 'undo' }
 
@@ -52,9 +53,14 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
   // THE PHONE'S NEXT SET, read off the list's own Log set facts and kept as text so a redraw that changes nothing sends
   // nothing (his gym report 27 Nov 2026: the watch and phone named different lifts and numbers).
   const [nowJson, setNowJson] = useState('')
+  // A BOX TYPED ON THE LIST (Set 1's weight re-works the build-up, rampToward) is a draft, not a log: any change to a
+  // tick's facts is the moment to work the build-up out again (the lead's review M1). The payload is text, so a redraw
+  // that changes nothing sends nothing.
+  const [, setListChanged] = useState(0)
+  const { setDraft, extraSetsFor } = useActiveSession()
   useEffect(() => {
     if (!listEl) return
-    const read = () => setNowJson(JSON.stringify(watchNowFrom(readNextSet(listEl), rows)))
+    const read = () => { setNowJson(JSON.stringify(watchNowFrom(readNextSet(listEl), rows))); setListChanged(n => n + 1) }
     read()
     const watcher = new MutationObserver(read)
     watcher.observe(listEl, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-next-set', 'data-next-reps', 'data-next-weight', 'data-set-tick'] })
@@ -63,10 +69,10 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
   const now = nowJson ? (JSON.parse(nowJson) as ReturnType<typeof watchNowFrom>) : null
   // THE BUILD-UP (his gym report 1 Dec 2026: "deadlifts went straight to my working sets on the watch"): each row's
   // warm-up rows from the row the tab draws, today's warm-up logs counted; a day ahead's with none done.
-  const withRamp = (r: WatchRow, dayLogs: ExerciseSetLog[]): WatchRow => (r.rampFrom ? { ...r, ...watchRampFor(r.rampFrom, dayLogs, r.id, r.restSeconds) } : r)
+  const withRamp = (r: WatchRow, dayLogs: ExerciseSetLog[], held?: WatchRampHeld): WatchRow => (r.rampFrom ? { ...r, ...watchRampFor(r.rampFrom, dayLogs, r.id, r.restSeconds, held) } : r)
   const todayLogs = Array.isArray(logs) ? (logs as ExerciseSetLog[]) : []
   const payload = watchTodayPayload({ date: today, title, estimatedMax: noZones ? null : estimatedMaxHeartRate(age),
-    rows: rows.map(r => withRamp(r, todayLogs)), cardio, days: days?.map(d => ({ ...d, rows: d.rows.map(r => withRamp(r, [])) })), now, finished })
+    rows: rows.map(r => withRamp(r, todayLogs, { draft: setDraft, extras: extraSetsFor })), cardio, days: days?.map(d => ({ ...d, rows: d.rows.map(r => withRamp(r, [])) })), now, finished })
   useEffect(() => {
     if (payload) void import('@/lib/watch-bridge').then(m => m.publishToday(payload)).catch(() => {})
   }, [payload])
@@ -124,8 +130,11 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
           continue
         }
         if ('opener' in found) {
-          if (!acted && !opened.current.has(w.id)) { opened.current.add(w.id); found.opener.click(); acted = true; setTimeout(() => setRecheck(n => n + 1), 700) }
-          else if (opened.current.has(w.id) && !acted) waiting.push({ set: w, why: 'refused' })
+          // A CLOSED ROW WITH A FOLDED BUILD-UP NEEDS TWO OPENINGS FOR ONE WATCH SET (the lead's review S2): the row's
+          // header, then the fold. Each is pressed once, keyed by which it is.
+          const key = `${w.id}#${found.fold ? 'fold' : 'row'}`
+          if (!acted && !opened.current.has(key)) { opened.current.add(key); found.opener.click(); acted = true; setTimeout(() => setRecheck(n => n + 1), 700) }
+          else if (opened.current.has(key) && !acted) waiting.push({ set: w, why: 'refused' })
           continue
         }
         if (pressed.current.has(w.id)) { waiting.push({ set: w, why: 'refused' }); continue }

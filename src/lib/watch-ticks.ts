@@ -41,7 +41,7 @@ export function deleteForWatchUndo(root: ParentNode, s: Pick<WatchSet, 'name' | 
  * row already holds it, "typed" when its weight is still to be typed (the tick would refuse), "missing" when the row
  * is not on the list, and the row's own header to open it when it is closed (a closed row draws no ticks).
  */
-export function tickForWatchSet(root: ParentNode, s: Pick<WatchSet, 'name' | 'setNumber' | 'kg' | 'warmup'>): { tick: HTMLElement } | { opener: HTMLElement } | { state: 'saved' | 'typed' | 'missing' } {
+export function tickForWatchSet(root: ParentNode, s: Pick<WatchSet, 'name' | 'setNumber' | 'kg' | 'warmup'>): { tick: HTMLElement } | { opener: HTMLElement; fold?: true } | { state: 'saved' | 'typed' | 'missing' } {
   const rows = [...root.querySelectorAll<HTMLElement>('[data-exercise-name]')].filter(r => r.dataset.exerciseName === s.name)
   if (rows.length === 0) return { state: 'missing' }
   if (!rows.some(r => r.querySelector('[data-set-tick]'))) {
@@ -61,5 +61,5 @@ export function tickForWatchSet(root: ParentNode, s: Pick<WatchSet, 'name' | 'se
   // A FOLDED BUILD-UP DRAWS NO WARM-UP TICKS (SetGrid folds it once every row is logged, or by his hand): its own
   // toggle opens it, as a closed row's header does, so the tick can be found or seen saved.
   const fold = s.warmup ? rows.map(r => r.querySelector<HTMLElement>('[data-ramp-toggle="closed"]')).find(Boolean) : null
-  return fold ? { opener: fold } : { state: 'missing' }
+  return fold ? { opener: fold, fold: true } : { state: 'missing' }
 }

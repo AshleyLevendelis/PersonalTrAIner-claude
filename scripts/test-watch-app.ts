@@ -157,13 +157,30 @@ async function main() {
     ramp_up: { exercise: 'Trap Bar Deadlift', abbreviated: false, sets: [
       { set_number: 1, load_percent: 40, reps: 8, note: '' }, { set_number: 2, load_percent: 60, reps: 5, note: '' }, { set_number: 3, load_percent: 80, reps: 3, note: '' }] } } as never
   const dlLogs = [
-    { exercise_id: 'tbdl', exercise_name: 'Trap Bar Deadlift', is_warmup: true, set_number: 1, weight_kg: 40, reps: 8 },
-    { exercise_id: 'tbdl', exercise_name: 'Trap Bar Deadlift', is_warmup: false, set_number: 1, weight_kg: 95, reps: 6 },
+    { exercise_id: 'tbdl', exercise_name: 'Trap Bar Deadlift', is_warmup: true, set_number: 1, weight_kg: 40, reps_completed: 8 },
+    { exercise_id: 'tbdl', exercise_name: 'Trap Bar Deadlift', is_warmup: false, set_number: 1, weight_kg: 95, reps_completed: 6 },
   ] as never
   const ramp = watchRampFor(dl, dlLogs, 'tbdl', 150) as { warmups?: { reps: number; kg?: number }[]; warmupsDone?: number; warmupRestSeconds?: number }
   const phoneRamp = formatRampSets(dl) as { kind: string; sets: { kg: number; reps: number }[] }
-  check('the watch is sent the build-up rows the phone draws, each its weight and reps, in order',
-    JSON.stringify(ramp.warmups) === JSON.stringify(phoneRamp.sets.map(r => ({ reps: r.reps, kg: r.kg }))) && (ramp.warmups?.length ?? 0) === 3, { ramp, phoneRamp })
+  check('the watch is sent the build-up rows the phone draws, by number, each with the weight and reps its tick saves (a saved row its own log), in order',
+    JSON.stringify(ramp.warmups) === JSON.stringify(phoneRamp.sets.map((r, i) => (i === 0 ? { n: 1, reps: 8, kg: 40, done: true } : { n: i + 1, reps: r.reps, kg: r.kg }))) && (ramp.warmups?.length ?? 0) === 3, { ramp, phoneRamp })
+  // THE LADDER THE PHONE WILL SAVE (the lead's review M1): Set 1 typed at 110 (a draft, nothing logged) re-works the
+  // build-up on the phone (SetGrid: set1SaidKg, liveRamp); the watch is sent exactly those rows and Set 1's weight.
+  const { liveRamp, set1SaidKg } = await import('../src/lib/session-derive')
+  const typed = { draft: (id: string, n: number) => (id === 'tbdl' && n === 1 ? { weight: '110', reps: '', isBodyweight: false } : undefined), extras: () => [] as number[] }
+  const ramp110 = watchRampFor(dl, [], 'tbdl', 150, typed) as { warmups?: { n: number; reps: number; kg?: number }[]; set1Kg?: number }
+  const phone110 = liveRamp(phoneRamp.sets.map((r, i) => ({ setNumber: i + 1, reps: r.reps, kg: r.kg, percent: [40, 60, 80][i] })), set1SaidKg(undefined, typed.draft('tbdl', 1)), 95, 'Trap Bar Deadlift') ?? []
+  check('Set 1 typed at 110 on the phone: the watch\'s rows ARE the phone\'s re-worked rows (never the printed 37.5/57.5/75), and Set 1 rides along at 110',
+    JSON.stringify(ramp110.warmups) === JSON.stringify(phone110.map(r => ({ n: r.setNumber, reps: r.reps, kg: r.kg }))) && ramp110.warmups?.[0]?.kg !== 37.5 && ramp110.set1Kg === 110, { ramp110, phone110 })
+  // BY NUMBER (S1): warm-up 2 ticked alone on the phone is done; 1 and 3 stay open. A row he added (4) with no weight
+  // typed goes with none (the watch says "Weight by feel"), and with one typed, at that weight.
+  const only2 = [{ exercise_id: 'tbdl', exercise_name: 'Trap Bar Deadlift', is_warmup: true, set_number: 2, weight_kg: 60, reps_completed: 5 }] as never
+  const added = (w?: string) => ({ draft: (id: string, n: number) => (id === 'tbdl#warmup' && n === 4 && w ? { weight: w, reps: '2', isBodyweight: false } : undefined), extras: (id: string) => (id === 'tbdl#warmup' ? [4] : []) })
+  const rOut = watchRampFor(dl, only2, 'tbdl', 150, added()) as { warmups?: { n: number; reps: number; kg?: number; done?: boolean }[] }
+  const rTyped = watchRampFor(dl, only2, 'tbdl', 150, added('85')) as { warmups?: { n: number; reps: number; kg?: number; done?: boolean }[] }
+  check('a warm-up ticked out of order (2 alone) is done by its NUMBER; 1 and 3 stay open',
+    (rOut.warmups ?? []).map(w => `${w.n}${w.done ? 'd' : ''}`).join(',') === '1,2d,3,4', rOut.warmups)
+  check('...a row he added with no weight goes with none; typed, at his weight and reps', rOut.warmups?.[3]?.kg === undefined && rTyped.warmups?.[3]?.kg === 85 && rTyped.warmups?.[3]?.reps === 2, { a: rOut.warmups?.[3], b: rTyped.warmups?.[3] })
   check('...the done count is the WARM-UP logs only (a working set never counts as a warm-up)', ramp.warmupsDone === 1, ramp.warmupsDone)
   check('...and the rest after the last one is the phone\'s own (a heavy main lift: 2:00, never over its working rest)', ramp.warmupRestSeconds === 120, ramp.warmupRestSeconds)
   check('a ramp written for another lift (stale), or none, sends no build-up',
@@ -183,8 +200,8 @@ async function main() {
   const linkWu = strip(read('src/components/exercise/WatchLink.tsx'))
   check('the Exercise tab hands the watch the row it draws, today\'s and the days ahead\'s, and the watch link works out the build-up (today\'s warm-up logs counted, none for a day ahead)',
     (panelWu.match(/rampFrom: rowEx,/g) ?? []).length === 2 && !/watchRampFor/.test(panelWu)
-    && /const withRamp = \(r: WatchRow, dayLogs: ExerciseSetLog\[\]\): WatchRow => \(r\.rampFrom \? \{ \.\.\.r, \.\.\.watchRampFor\(r\.rampFrom, dayLogs, r\.id, r\.restSeconds\) \} : r\)/.test(linkWu)
-    && /rows: rows\.map\(r => withRamp\(r, todayLogs\)\)/.test(linkWu) && /d\.rows\.map\(r => withRamp\(r, \[\]\)\)/.test(linkWu))
+    && /\.\.\.watchRampFor\(r\.rampFrom, dayLogs, r\.id, r\.restSeconds, held\)/.test(linkWu)
+    && /rows: rows\.map\(r => withRamp\(r, todayLogs, \{ draft: setDraft, extras: extraSetsFor \}\)\)/.test(linkWu) && /d\.rows\.map\(r => withRamp\(r, \[\]\)\)/.test(linkWu))
   check('every exercise on the day goes to the watch, a movement-prep move (Kettlebell Swings) included: no filter on the list',
     /const watchRows: WatchRow\[\] \| null = showsTodaysSession && workout && isPhoneApp\(\)\s*\? workout\.exercises\.map\(ex =>/.test(panelWu))
   const tsWu = strip(read('android/wear/src/main/java/uk/co/personaltrainerapp/wear/TodayStore.java'))
@@ -192,7 +209,14 @@ async function main() {
   const mainWu = strip(read('android/wear/src/main/java/uk/co/personaltrainerapp/wear/MainActivity.java'))
   check('the watch shows the build-up before the set screen, and a warm-up is sent marked "warmup", never as a numbered working set',
     /if \(LiftFlow\.onWarmup\(x, state\)\) \{ showWarmup\(s, x\); return; \}\s*begin\(Screen\.LOG\);/.test(mainWu)
-    && /private void warmupDone\([\s\S]{0,500}TodayStore\.tickWarm\(this, x\);[\s\S]{0,200}e\.put\("warmup", true\);[\s\S]{0,250}e\.put\("setNumber", n\);/.test(mainWu))
+    && /private void warmupDone\([\s\S]{0,900}int n = open\[i\];[\s\S]{0,300}TodayStore\.tickWarm\(this, x, n\);[\s\S]{0,200}e\.put\("warmup", true\);[\s\S]{0,250}e\.put\("setNumber", n\);/.test(mainWu))
+  check('...exactly the phone\'s OPEN rows by number ("Log all" too), a row with no weight never counted done on the watch, and nothing open says so',
+    /int\[\] open = LiftFlow\.openWarmupNumbers\(x, state\);/.test(mainWu) && /if \(!LiftFlow\.warmupByFeel\(x, n\)\) TodayStore\.tickWarm\(this, x, n\);/.test(mainWu)
+    && /if \(open\.length == 0\) \{[\s\S]{0,80}Already logged on your phone/.test(mainWu))
+  check('...and the watch reads each row\'s number, whether it is saved, and Set 1\'s weight, which its Set 1 screen uses before the phone names a working set',
+    /x\.warmN\[k\] = Math\.max\(1, w\.optInt\("n", k \+ 1\)\);/.test(tsWu) && /x\.warmSaved\[k\] = w\.optBoolean\("done", false\);/.test(tsWu)
+    && /x\.phoneDone == 0 && !Double\.isNaN\(x\.set1Kg\) && x\.set1Kg > 0 \? x\.set1Kg : x\.kg/.test(tsWu))
+  check('...and a weightless row on a loaded lift reads "Weight by feel" on its own screen', /LiftFlow\.warmupByFeel\(x, n\) \? "Weight by feel" : bodyLoad\(x\)/.test(mainWu))
   check('...a warm-up never ticks the working count', !/private void warmupDone\([\s\S]{0,1400}TodayStore\.tick\(this, x\)/.test(mainWu))
 
   console.log('\n2. The watch\'s events on the phone')

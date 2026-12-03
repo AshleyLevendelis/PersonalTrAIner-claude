@@ -44,9 +44,11 @@ export interface WatchRow {
   /** The live row the Exercise tab draws, for its build-up (WatchLink works it out with watch-ramp.ts, off the first load). */
   rampFrom?: import('./types').Exercise
   /** THE BUILD-UP (his gym report 1 Dec 2026, watch-ramp.ts): the phone's warm-up rows, how many are logged, and the rest after the last. */
-  warmups?: { reps: number; kg?: number }[]
+  warmups?: import('./watch-ramp').WatchRampRow[]
   warmupsDone?: number
   warmupRestSeconds?: number
+  /** Set 1's weight as he has said it on the phone (typed or logged), for the watch's Set 1 and rest screens. */
+  set1Kg?: number
 }
 
 /** The planned weight as a number for the watch's − / + ("~100kg" is 100), or null when there is none to change (BW). */
@@ -87,9 +89,12 @@ const watchExercise = (r: WatchRow, done: number, warmDone: number) => ({
   // THE BUILD-UP, before Set 1 (his gym report 1 Dec 2026: "deadlifts went straight to my working sets on the watch").
   // Labelled and never counted in "SET N OF M" on the watch; a day ahead carries it with none done.
   ...(r.warmups && r.warmups.length > 0 ? {
-    warmups: r.warmups.map(w => ({ reps: w.reps, ...(w.kg != null ? { kg: w.kg } : {}) })),
+    // BY NUMBER, each with the weight and reps its tick will save and whether it is saved (the lead's review M1/S1):
+    // the watch shows the phone's open rows, never a count, never the printed ladder.
+    warmups: r.warmups.map(w => ({ n: w.n, reps: w.reps, ...(w.kg != null ? { kg: w.kg } : {}), ...(w.done ? { done: true } : {}) })),
     warmupsDone: Math.min(Math.max(0, warmDone), r.warmups.length),
     warmupRest: Math.max(0, r.warmupRestSeconds ?? 0),
+    ...(r.set1Kg != null && r.set1Kg > 0 ? { set1Kg: r.set1Kg } : {}),
   } : {}),
 })
 

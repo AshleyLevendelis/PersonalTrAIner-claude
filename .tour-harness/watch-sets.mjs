@@ -79,6 +79,30 @@ check('5g. ...the same rows the phone draws: as many, each its weight and reps, 
   && phoneWu.every((t, i) => t.set === `Warm-up ${i + 1}` && Number(t.reps) === wuLift.warmups[i].reps && (wuLift.warmups[i].kg == null ? t.kg === 'BW' || t.kg === '' : Math.abs(Number(t.kg) - wuLift.warmups[i].kg) < 0.01)),
   { watch: wuLift?.warmups, phone: phoneWu })
 check('5g2. ...none of them done yet, and the working sets untouched (none done)', wuLift?.warmupsDone === 0 && wuLift?.done === 0, wuLift)
+// THE ROWS THE PHONE WILL SAVE, BY NAME (the lead's review M1, S1): the watch's build-up is read against the phone's own
+// open "Warm-up N" ticks, number for number, after Set 1 is typed (the phone re-works the ladder) and after a warm-up is
+// ticked out of order on the phone.
+const phoneOpenWu = () => ev(`(() => { const r = ${wuRowSel}; return r ? [...r.querySelectorAll('[data-set-tick="open"]')].filter(t => /^Warm-up \\d/.test(t.dataset.nextSet || '')).map(t => ({ n: +t.dataset.nextSet.split(' ')[1], kg: t.dataset.nextWeight, reps: +t.dataset.nextReps })) : null })()`)
+const sentWu = async () => (await lastSent())?.exercises?.find(x => x.id === wuLift?.id) ?? null
+const sameByName = (watch, phone) => Array.isArray(phone) && Array.isArray(watch) && phone.length > 0
+  && phone.length === watch.filter(w => !w.done).length
+  && phone.every(t => { const w = watch.find(x => x.n === t.n && !x.done); return !!w && w.reps === t.reps && (w.kg == null ? t.kg === '' || t.kg === 'BW' : Math.abs(Number(t.kg) - w.kg) < 0.01) })
+const typeBox = (id, v) => ev(`(() => { const el = document.getElementById(${JSON.stringify(id)}); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; if (!el) return false; set.call(el, ${JSON.stringify(v)}); el.dispatchEvent(new Event('input', { bubbles: true })); return true })()`)
+const set1Box = await ev(`${wuRowSel}?.querySelector('[data-set-tick="open"][data-next-set="Set 1"]')?.dataset.nextWeightBox ?? null`)
+const printed1 = Number(await ev(`${wuRowSel}?.querySelector('[data-set-tick="open"][data-next-set="Set 1"]')?.dataset.nextWeight ?? ''`)) || 60
+const typed1 = printed1 + 20
+check('5g3. setup: Set 1\'s weight box is on the phone', !!set1Box && (await typeBox(set1Box, String(typed1))) === true, set1Box)
+const m1 = await until(async () => ({ watch: (await sentWu())?.warmups, set1Kg: (await sentWu())?.set1Kg, phone: await phoneOpenWu() }), v => v.set1Kg === typed1 && sameByName(v.watch, v.phone), 30)
+check(`5g4. Set 1 typed at ${typed1} on the phone: the watch is sent the RE-WORKED rows the phone will save, by name (never the printed ladder), and Set 1 at ${typed1}`,
+  m1.set1Kg === typed1 && sameByName(m1.watch, m1.phone) && JSON.stringify(m1.watch?.map(w => w.kg)) !== JSON.stringify(wuLift?.warmups?.map(w => w.kg)), { m1, printed: wuLift?.warmups })
+await typeBox(set1Box, '')
+const m1b = await until(async () => (await sentWu())?.warmups, v => JSON.stringify(v) === JSON.stringify(wuLift?.warmups), 30)
+check('5g5. ...cleared again, the watch is back on the printed rows, Set 1 no longer sent', JSON.stringify(m1b) === JSON.stringify(wuLift?.warmups) && (await sentWu())?.set1Kg === undefined, m1b)
+// Warm-up 2 ticked ALONE on the phone (S1): the watch is told row 2 is done by its number; 1 and 3 stay open.
+await clickAt(`${wuRowSel}?.querySelector('[data-set-tick="open"][data-next-set="Warm-up 2"]')`)
+const s1 = await until(async () => ({ watch: (await sentWu())?.warmups, phone: await phoneOpenWu() }), v => v.watch?.find(w => w.n === 2)?.done === true, 30)
+check('5g6. Warm-up 2 ticked alone on the phone: the watch has row 2 done BY NUMBER, the others open, the same open rows as the phone\'s ticks',
+  s1.watch?.find(w => w.n === 2)?.done === true && !s1.watch?.find(w => w.n === 1)?.done && sameByName(s1.watch, s1.phone) && !s1.phone?.some(t => t.n === 2), s1)
 await clickAt(`${wuRowSel}?.querySelector('[role="button"]')`); await wait(700) // closed, so the watch's set has to open it
 const before5f = await heroSets()
 const nowW = Date.now()
@@ -104,12 +128,29 @@ check('5k. nothing is left waiting or said', left5k.q.length === 0 && left5k.sai
 await shoot('watch-sets-warmups')
 // The rest of the build-up in one go (his "Log all N warm-ups", from the watch): the last one folds the build-up on the
 // phone, which then draws no warm-up ticks, so the save is checked through the fold's own toggle.
+// A CLOSED ROW WITH A FOLDED BUILD-UP (the lead's review S2): the watch's warm-up has to open the row's header AND the fold
+// for one watch set. Folded by its own toggle, then the row closed.
+await clickAt(`${wuRowSel}?.querySelector('[data-ramp-toggle="open"]')`); await wait(500)
+const folded5l = await ev(`!!${wuRowSel}?.querySelector('[data-ramp-toggle="closed"]')`)
+await clickAt(`${wuRowSel}?.querySelector('[role="button"]')`); await wait(700)
+check('5k2. setup: the build-up folded by hand and the row closed (no ticks drawn)', folded5l === true && (await ev(`!${wuRowSel}?.querySelector('[data-set-tick]')`)) === true, folded5l)
 const restWu = (wuLift?.warmups ?? []).slice(2).map((_, i) => ({ id: `wu${i + 3}`, type: 'set', warmup: true, date: sent?.date, exerciseId: wuLift?.id, name: wuLift?.name, setNumber: i + 3, at: nowW + 2 + i }))
 await ev(`(() => { window.__watchInbox = ${JSON.stringify(restWu)}; window.__watchWake && window.__watchWake() })()`)
 const all5l = await until(wuLogs, v => Array.isArray(v) && v.filter(r => r.warm).length === (wuLift?.warmups?.length ?? -1), 40)
 const left5l = await until(() => ev(`JSON.stringify({ q: JSON.parse(localStorage.getItem('fitplan_watch_sets') || '[]').length, said: document.querySelector('[data-testid="watch-sets-waiting"]')?.innerText ?? null })`).then(x => JSON.parse(x)), v => v.q === 0 && v.said === null, 20)
 check('5l. the rest of the build-up from the watch is all saved as warm-ups, the last one through the folded build-up, nothing left waiting',
   restWu.length >= 1 && Array.isArray(all5l) && all5l.filter(r => r.warm).length === wuLift.warmups.length && all5l.every(r => r.warm) && left5l.q === 0 && left5l.said === null, { all5l, left5l })
+
+// A WARM-UP ADDED BY HAND on the phone (S1, S3): sent by its own number with no weight (the watch says "Weight by feel"),
+// open, beside the saved ones.
+if (!(await ev(`!!${wuRowSel}?.querySelector('[data-set-tick]')`))) { await clickAt(`${wuRowSel}?.querySelector('[role="button"]')`); await wait(700) }
+if (await ev(`!!${wuRowSel}?.querySelector('[data-ramp-toggle="closed"]')`)) { await clickAt(`${wuRowSel}?.querySelector('[data-ramp-toggle="closed"]')`); await wait(500) }
+await clickAt(`${wuRowSel}?.querySelector('[data-testid="add-warmup-set"]')`)
+const extraN = (wuLift?.warmups?.length ?? 0) + 1
+const s3 = await until(async () => ({ watch: (await sentWu())?.warmups, phone: await phoneOpenWu() }), v => v.watch?.length === extraN, 30)
+check('5m. a warm-up added by hand on the phone goes to the watch by its own number, open and with no weight; the saved rows stay done; the same open rows as the phone',
+  s3.watch?.length === extraN && s3.watch[extraN - 1]?.n === extraN && s3.watch[extraN - 1]?.kg === undefined && !s3.watch[extraN - 1]?.done
+  && s3.watch.slice(0, -1).every(w => w.done) && sameByName(s3.watch, s3.phone), s3)
 
 console.log('\n  2. SETS TICKED ON THE WATCH')
 const before = await heroSets()

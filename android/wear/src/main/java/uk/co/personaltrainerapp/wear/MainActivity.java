@@ -19,6 +19,7 @@ import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.Toast;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -298,7 +299,7 @@ public class MainActivity extends ComponentActivity {
         @Override public boolean skipped(TodayStore.Exercise x) { return TodayStore.skipped(MainActivity.this, x); }
         @Override public String chosen() { return TodayStore.chosen(MainActivity.this); }
         @Override public String now() { return TodayStore.nowId(MainActivity.this); }
-        @Override public int warmDone(TodayStore.Exercise x) { return TodayStore.warmDone(MainActivity.this, x); }
+        @Override public boolean warmTicked(TodayStore.Exercise x, int n) { return TodayStore.warmTicked(MainActivity.this, x, n); }
         @Override public boolean warmSkipped(TodayStore.Exercise x) { return TodayStore.warmSkipped(MainActivity.this, x); }
     };
 
@@ -425,11 +426,13 @@ public class MainActivity extends ComponentActivity {
         int total = x.warmReps.length;
         int n = LiftFlow.warmupNumber(x, state);
         int left = LiftFlow.warmupsLeft(x, state);
+        int at = LiftFlow.warmIndexOf(x, n);
         int[] ring = new int[total];
-        for (int i = 0; i < total; i++) ring[i] = i < n - 1 ? FaceView.DONE : i == n - 1 ? FaceView.CURRENT : FaceView.UPCOMING;
+        // By row, as the phone has them: a row saved there (in any order) is done here.
+        for (int i = 0; i < total; i++) ring[i] = i == at ? FaceView.CURRENT : LiftFlow.warmOpenAt(x, state, i) ? FaceView.UPCOMING : FaceView.DONE;
         face.segments(ring, 222);
         space(80);
-        line(28).add(LiftFlow.warmupOf(n, total), WatchStyle.VIOLET, 22, semibold()).spacing(0.18f).max(360);
+        line(28).add(LiftFlow.warmupOf(LiftFlow.warmupPlace(x, n), total), WatchStyle.VIOLET, 22, semibold()).spacing(0.18f).max(360);
         space(2);
         Line name = line(40).add(x.name, FG, 34, bold()).max(390);
         name.setOnClickListener(v -> showList());
@@ -440,12 +443,13 @@ public class MainActivity extends ComponentActivity {
             line(86).add(load[0], FG, 86, bold()).add(load[1], WatchStyle.KG, 34, bold(), 6).max(390);
             line(44).add(LiftFlow.repsLine(reps, x.reps), WatchStyle.VIOLET, 36, bold()).max(380);
         } else {
-            line(86).add(String.valueOf(reps), FG, 86, bold()).add(reps == 1 ? "rep" : "reps", WatchStyle.KG, 34, bold(), 8);
-            line(44).add(bodyLoad(x), WatchStyle.VIOLET, 32, bold()).max(380);
+            line(86).add(reps > 0 ? String.valueOf(reps) : "—", FG, 86, bold()).add(reps == 1 ? "rep" : "reps", WatchStyle.KG, 34, bold(), 8);
+            // A row with no weight on a lift that takes one is "Weight by feel", as the rest screen says (review S3).
+            line(44).add(LiftFlow.warmupByFeel(x, n) ? "Weight by feel" : bodyLoad(x), WatchStyle.VIOLET, 32, bold()).max(380);
         }
         line(26).add(LiftFlow.warmupThen(x, x.kg >= 0 ? TodayStore.kg(this, x) : -1), MUTED, 22, medium()).max(340);
         grow();
-        mint(LiftFlow.warmupLogLabel(x, n), 290, 80, 32, true, 0, v -> warmupDone(s, x, 1));
+        mint(LiftFlow.warmupLogLabel(x, state), 290, 80, 32, true, 0, v -> warmupDone(s, x, 1));
         space(8);
         LinearLayout more = row();
         if (!LiftFlow.logAllLabel(left).isEmpty()) {
@@ -465,11 +469,20 @@ public class MainActivity extends ComponentActivity {
      * the next row at once, or after the last, the phone's short rest before Set 1.
      */
     private void warmupDone(TodayStore.Session s, TodayStore.Exercise x, int count) {
-        int last = 0;
-        for (int i = 0; i < count && LiftFlow.onWarmup(x, state); i++) {
-            int n = LiftFlow.warmupNumber(x, state);
-            TodayStore.tickWarm(this, x);
-            last = n;
+        // EXACTLY THE PHONE'S OPEN ROWS, by number (the lead's review S1): the one due, or all of them for "Log all".
+        int[] open = LiftFlow.openWarmupNumbers(x, state);
+        if (open.length == 0) {
+            // Nothing left to log: the phone saved them meanwhile. Said, never a silent tap.
+            Toast.makeText(this, "Already logged on your phone", Toast.LENGTH_SHORT).show();
+            showLog();
+            return;
+        }
+        boolean restAfter = false;
+        for (int i = 0; i < Math.min(count, open.length); i++) {
+            int n = open[i];
+            restAfter = LiftFlow.restAfterWarmupMs(x, state) > 0;
+            // A row with no weight waits for one on the phone: sent, but not counted done here until the phone saves it.
+            if (!LiftFlow.warmupByFeel(x, n)) TodayStore.tickWarm(this, x, n);
             try {
                 JSONObject e = new JSONObject();
                 e.put("type", "set");
@@ -482,7 +495,7 @@ public class MainActivity extends ComponentActivity {
                 PhoneLink.send(this, e);
             } catch (Exception ignored) { /* our own object */ }
         }
-        long rest = last > 0 ? LiftFlow.restAfterWarmupMs(x, last) : 0;
+        long rest = restAfter && !LiftFlow.onWarmup(x, state) ? Math.max(0, x.warmRest) * 1000L : 0;
         if (rest <= 0) { showLog(); return; }
         WorkoutService.LIVE.restAfterId = x.id;
         WorkoutService.LIVE.endedAt = 0;

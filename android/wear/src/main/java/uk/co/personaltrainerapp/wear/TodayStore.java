@@ -48,8 +48,13 @@ final class TodayStore {
          */
         int[] warmReps = new int[0];
         double[] warmKg = new double[0];
+        /** Each row's own number (its phone tick is "Warm-up n") and whether the phone has saved it (the lead's review S1). */
+        int[] warmN = new int[0];
+        boolean[] warmSaved = new boolean[0];
         int warmPhoneDone;
         int warmRest;
+        /** Set 1's weight as he has said it on the phone (typed or logged), else NaN (the lead's review M1). */
+        double set1Kg = Double.NaN;
     }
 
     /** The day's planned cardio session, run on the wrist (IntervalFlow) and logged under `activity`, the plan's name. */
@@ -106,8 +111,16 @@ final class TodayStore {
     /** The reps a set of this exercise is offered at: the phone's next set where it is on it, else the plan's first. */
     static int plannedReps(Exercise x) { return x.nextReps > 0 && !x.planOnly ? x.nextReps : LiftFlow.plannedReps(x.reps); }
 
-    /** ...and the weight: the phone's next set's, else the plan's. */
-    static double plannedKg(Exercise x) { return x.kg >= 0 && !Double.isNaN(x.nextKg) && !x.planOnly ? x.nextKg : x.kg; }
+    /**
+     * ...and the weight: the phone's next set's, else (no working set logged yet) Set 1 as he typed it on the phone,
+     * else the plan's. While warm-ups are open the phone's next set is a warm-up and names no weight, so the watch's
+     * Set 1 and rest screens read the phone's Set 1 row, never the plan's figure (the lead's review).
+     */
+    static double plannedKg(Exercise x) {
+        if (x.kg < 0 || x.planOnly) return x.kg;
+        if (!Double.isNaN(x.nextKg)) return x.nextKg;
+        return x.phoneDone == 0 && !Double.isNaN(x.set1Kg) && x.set1Kg > 0 ? x.set1Kg : x.kg;
+    }
 
     /** His estimated maximum for the zones, from the last thing the phone sent, whatever its date; 0 for none. */
     static int estimatedMax(Context c) {
@@ -182,13 +195,18 @@ final class TodayStore {
                 if (wu != null && wu.length() > 0) {
                     x.warmReps = new int[wu.length()];
                     x.warmKg = new double[wu.length()];
+                    x.warmN = new int[wu.length()];
+                    x.warmSaved = new boolean[wu.length()];
                     for (int k = 0; k < wu.length(); k++) {
                         JSONObject w = wu.getJSONObject(k);
                         x.warmReps[k] = Math.max(0, w.optInt("reps", 0));
                         x.warmKg[k] = w.has("kg") && !w.isNull("kg") ? w.optDouble("kg", Double.NaN) : Double.NaN;
+                        x.warmN[k] = Math.max(1, w.optInt("n", k + 1));
+                        x.warmSaved[k] = w.optBoolean("done", false);
                     }
                     x.warmPhoneDone = Math.max(0, e.optInt("warmupsDone", 0));
                     x.warmRest = Math.max(0, e.optInt("warmupRest", 0));
+                    if (e.has("set1Kg") && !e.isNull("set1Kg")) x.set1Kg = e.optDouble("set1Kg", Double.NaN);
                 }
                 if (x.id.equals(s.nowId)) {
                     x.nextReps = now.optInt("reps", -1);
@@ -261,19 +279,23 @@ final class TodayStore {
 
     // ---------------------------------------------------------------- the build-up (1 Dec 2026)
 
-    /** Build-up rows of x logged today: the more of the phone's count and the watch's own. */
-    static int warmDone(Context c, Exercise x) {
-        return Math.min(x.warmReps.length, Math.max(x.warmPhoneDone, prefs(c).getInt(warmKey(x), 0)));
+    /** Build-up row n of x sent from the watch today (by number; the phone's saved rows come in x.warmSaved). */
+    static boolean warmTicked(Context c, Exercise x, int n) {
+        return ("," + prefs(c).getString(warmKey(x), "") + ",").contains("," + n + ",");
     }
 
-    static void tickWarm(Context c, Exercise x) { prefs(c).edit().putInt(warmKey(x), warmDone(c, x) + 1).apply(); }
+    static void tickWarm(Context c, Exercise x, int n) {
+        if (warmTicked(c, x, n)) return;
+        String was = prefs(c).getString(warmKey(x), "");
+        prefs(c).edit().putString(warmKey(x), was.isEmpty() ? String.valueOf(n) : was + "," + n).apply();
+    }
 
     /** "Skip warm-ups": kept on the watch only (the phone keeps the rows open, as it does when Set 1 is logged first). */
     static boolean warmSkipped(Context c, Exercise x) { return prefs(c).getBoolean(warmSkipKey(x), false); }
 
     static void skipWarm(Context c, Exercise x) { prefs(c).edit().putBoolean(warmSkipKey(x), true).apply(); }
 
-    private static String warmKey(Exercise x) { return "wdone:" + today() + ":" + x.id; }
+    private static String warmKey(Exercise x) { return "wsent:" + today() + ":" + x.id; }
 
     // Not cleared when the phone sends again (save): his skip stands until Set 1, after which the build-up never returns.
     private static String warmSkipKey(Exercise x) { return "wskip:" + today() + ":" + x.id; }

@@ -35,7 +35,7 @@ copyFileSync(`android/wear/src/main/java/${PKG}/Protocol.java`, join(src, 'Proto
 // The watch's exercise record, fields only (the real TodayStore reads Android's storage, which a JDK does not have).
 writeFileSync(join(src, 'TodayStore.java'), `package uk.co.personaltrainerapp.wear;
 final class TodayStore {
-    static final class Exercise { String id; String name; int sets; String reps; String load; int restSeconds; int[] warmReps = new int[0]; double[] warmKg = new double[0]; int warmRest; boolean byFeel; }
+    static final class Exercise { String id; String name; int sets; String reps; String load; int restSeconds; int[] warmReps = new int[0]; double[] warmKg = new double[0]; int[] warmN; boolean[] warmSaved; int warmRest; boolean byFeel; double kg = -1; }
 }
 `)
 // Plays a session: Bench 3 x 10 @ 100 kg (rest 2:00), Row 3 x 10 @ 60 kg (rest 1:30), Curl 2 x 12, no rest.
@@ -50,10 +50,10 @@ public final class FlowCheck {
         public boolean skipped(TodayStore.Exercise x) { return skipped.contains(x.id); }
         public String chosen() { return chosen; }
         public String now() { return now; }
-        public int warmDone(TodayStore.Exercise x) { return warm.getOrDefault(x.id, 0); }
+        public boolean warmTicked(TodayStore.Exercise x, int n) { return warm.contains(x.id + ":" + n); }
         public boolean warmSkipped(TodayStore.Exercise x) { return warmSkip.contains(x.id); }
     };
-    static final Map<String, Integer> warm = new HashMap<>();
+    static final Set<String> warm = new HashSet<>();
     static final Set<String> warmSkip = new HashSet<>();
     static String chosen;
     static String now;
@@ -282,7 +282,7 @@ public final class FlowCheck {
         {
             done.clear(); skipped.clear(); chosen = null; now = null; warm.clear(); warmSkip.clear();
             TodayStore.Exercise dl = ex("dl", "Trap Bar Deadlift", 3, "6", "95 kg", 150);
-            dl.warmReps = new int[] { 8, 5, 3 }; dl.warmKg = new double[] { 40, 60, 80 }; dl.warmRest = 120;
+            dl.warmReps = new int[] { 8, 5, 3 }; dl.warmKg = new double[] { 40, 60, 80 }; dl.warmRest = 120; dl.kg = 95;
             TodayStore.Exercise curl = ex("c", "Curl", 2, "12", "", 0);
             List<TodayStore.Exercise> day = Arrays.asList(dl, curl);
             StringBuilder seen = new StringBuilder();
@@ -293,9 +293,9 @@ public final class FlowCheck {
                 if (LiftFlow.onWarmup(x, st)) {
                     int n = LiftFlow.warmupNumber(x, st);
                     seen.append(LiftFlow.warmupOf(n, x.warmReps.length)).append(' ').append(LiftFlow.kgText(LiftFlow.warmupKg(x, n)))
-                        .append('x').append(LiftFlow.warmupReps(x, n)).append(" [").append(LiftFlow.warmupLogLabel(x, n)).append("] rest=")
-                        .append(LiftFlow.restAfterWarmupMs(x, n)).append(';');
-                    warm.put(x.id, warm.getOrDefault(x.id, 0) + 1);
+                        .append('x').append(LiftFlow.warmupReps(x, n)).append(" [").append(LiftFlow.warmupLogLabel(x, st)).append("] rest=")
+                        .append(LiftFlow.restAfterWarmupMs(x, st)).append(';');
+                    warm.add(x.id + ":" + n);
                 } else {
                     seen.append(LiftFlow.setOf(st.done(x) + 1, x.sets)).append(';');
                     done.put(x.id, st.done(x) + 1);
@@ -303,24 +303,39 @@ public final class FlowCheck {
             }
             out("wu.walk", seen.toString());
             // Warm-ups are never sets: three logged, no working set counted.
-            done.clear(); warm.clear(); warm.put("dl", 3);
+            done.clear(); warm.clear(); warm.add("dl:1"); warm.add("dl:2"); warm.add("dl:3");
             out("wu.notCounted", st.done(dl) + "," + LiftFlow.onWarmup(dl, st) + "," + LiftFlow.setOf(st.done(dl) + 1, dl.sets));
             // The phone logged one already: the watch opens on the second.
-            warm.put("dl", 1);
+            warm.clear(); warm.add("dl:1");
             out("wu.phoneAhead", LiftFlow.warmupNumber(dl, st) + "," + LiftFlow.warmupsLeft(dl, st) + "," + LiftFlow.logAllLabel(LiftFlow.warmupsLeft(dl, st)));
             // Set 1 logged first (on the phone, warm-ups still open): the build-up is behind him, never shown again.
             warm.clear(); done.put("dl", 1);
             out("wu.afterWork", LiftFlow.onWarmup(dl, st) + "," + LiftFlow.warmupsLeft(dl, st));
             // "Skip warm-ups": straight to Set 1, nothing logged.
             done.clear(); warmSkip.add("dl");
-            out("wu.skipped", LiftFlow.onWarmup(dl, st) + "," + warm.getOrDefault("dl", 0) + "," + LiftFlow.SKIP_WARMUPS);
+            out("wu.skipped", LiftFlow.onWarmup(dl, st) + "," + warm.size() + "," + LiftFlow.SKIP_WARMUPS);
             warmSkip.clear();
             out("wu.logAll", LiftFlow.logAllLabel(3) + "|" + LiftFlow.logAllLabel(2) + "|" + LiftFlow.logAllLabel(1));
             out("wu.then", LiftFlow.warmupThen(dl, 95) + "|" + LiftFlow.warmupThen(dl, -1));
             out("wu.none", LiftFlow.onWarmup(curl, st) + "," + LiftFlow.warmupsLeft(curl, st));
             TodayStore.Exercise bw = ex("pu", "Pull-Ups", 3, "6", "BW", 90);
             bw.warmReps = new int[] { 3 }; bw.warmKg = new double[] { Double.NaN };
-            out("wu.bodyweight", LiftFlow.warmupKg(bw, 1) + "," + LiftFlow.warmupReps(bw, 1) + "," + LiftFlow.warmupOf(1, 1) + "," + LiftFlow.warmupLogLabel(bw, 1));
+            out("wu.bodyweight", LiftFlow.warmupKg(bw, 1) + "," + LiftFlow.warmupReps(bw, 1) + "," + LiftFlow.warmupOf(1, 1) + "," + LiftFlow.warmupLogLabel(bw, st));
+            // BY NUMBER (the lead's review S1): Warm-up 2 ticked alone on the phone leaves 1 and 3 open, in that order.
+            warm.clear(); done.clear();
+            dl.warmN = new int[] { 1, 2, 3 }; dl.warmSaved = new boolean[] { false, true, false };
+            int[] open = LiftFlow.openWarmupNumbers(dl, st);
+            out("wu.outOfOrder", LiftFlow.warmupNumber(dl, st) + "," + LiftFlow.warmupsLeft(dl, st) + "," + open.length + ":" + (open.length > 1 ? open[0] + "+" + open[1] : "")
+                + "," + LiftFlow.warmupKg(dl, 3) + "," + LiftFlow.upNextSet(dl, st));
+            // ...and the last open row (Warm-up 3, with Warm-up 2 already saved) is the one followed by the rest.
+            warm.add("dl:1");
+            out("wu.lastOpen", LiftFlow.warmupNumber(dl, st) + "," + LiftFlow.restAfterWarmupMs(dl, st) + "," + LiftFlow.warmupLogLabel(dl, st));
+            // A HAND-ADDED ROW (number 4, no weight typed) on a loaded lift: "Weight by feel", never "Bodyweight" (S3).
+            warm.clear();
+            dl.warmN = new int[] { 1, 2, 3, 4 }; dl.warmSaved = new boolean[] { true, true, true, false };
+            dl.warmReps = new int[] { 8, 5, 3, 3 }; dl.warmKg = new double[] { 40, 60, 80, Double.NaN };
+            out("wu.added", LiftFlow.warmupNumber(dl, st) + "," + LiftFlow.warmupByFeel(dl, 4) + "," + LiftFlow.upNextLoad(dl, st, 95, 6) + "," + LiftFlow.warmupByFeel(bw, 1));
+            dl.warmN = null; dl.warmSaved = null; dl.warmReps = new int[] { 8, 5, 3 }; dl.warmKg = new double[] { 40, 60, 80 };
             warm.clear(); done.clear();
             // WHAT COMES NEXT, DURING THE REST (his watch report, 1 Dec 2026). The phone's next set is 24 kg x 10 (nudged
             // up, reps copied) where the plan printed 22 per hand: the rest says the phone's numbers.
@@ -331,7 +346,7 @@ public final class FlowCheck {
             out("up.line", LiftFlow.upNextLine(lc, st, 24, 10));
             done.clear();
             out("up.warm", LiftFlow.upNextSet(dl, st) + " · " + LiftFlow.upNextLoad(dl, st, 95, 6));
-            warm.put("dl", 3);
+            warm.add("dl:1"); warm.add("dl:2"); warm.add("dl:3");
             out("up.afterWarm", LiftFlow.upNextSet(dl, st) + " · " + LiftFlow.upNextLoad(dl, st, 95, 6));
             warm.clear();
             TodayStore.Exercise pu2 = ex("pu2", "Push-Up", 3, "12", "BW", 60);
@@ -428,6 +443,13 @@ check('"Log all N warm-ups" in the phone\'s words, only with two or more open', 
 check('the row says what it builds toward', is('wu.then', 'Then set 1 of 3 · 95 kg|Then set 1 of 3'), got['wu.then'])
 check('a lift with no build-up goes straight to its sets', is('wu.none', 'false,0'), got['wu.none'])
 check('a bodyweight build-up row has reps and no weight, and no rest when nothing follows it', is('wu.bodyweight', '-1.0,3,WARM-UP 1 OF 1,Log warm-up'), got['wu.bodyweight'])
+
+check('a warm-up ticked out of order on the phone: the watch opens on the first OPEN row by its number, and lists exactly the open rows (1 and 3)',
+  is('wu.outOfOrder', '1,2,2:1+3,80.0,Warm-up 1 of 3'), got['wu.outOfOrder'])
+check('...the last OPEN row (3, with 2 saved on the phone) is the one followed by the rest before Set 1',
+  is('wu.lastOpen', '3,120000,Log warm-up · rest 2:00'), got['wu.lastOpen'])
+check('a row added on the phone with no weight, on a loaded lift, reads "Weight by feel", never "Bodyweight"; a bodyweight lift\'s row is not by feel',
+  is('wu.added', '4,true,Weight by feel × 3,false'), got['wu.added'])
 
 console.log('\n1c. What comes next, during the rest (his watch report, 1 Dec 2026)')
 check('the rest names the set, the weight with its unit and "per hand", and the reps: the phone\'s next set (24 x 10), never the plan\'s 22',
