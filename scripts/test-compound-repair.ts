@@ -40,8 +40,10 @@ console.log('\n2. A plan that already agrees costs nothing; supersets and today\
   check('a second open changes nothing', again.changed.length === 0 && again.next[0] === next[0])
   const ss = placeSavedCompounds([week(1, [pushDay('Monday', { superset_label: 'A' })])])
   check('a press in a superset keeps its pair\'s place', ss.changed.length === 0)
-  const today = placeSavedCompounds([week(3, [pushDay('Monday'), pushDay('Thursday')])], { week: 3, day: 'Monday' })
-  check('today\'s started session is not redrawn, another day in its week is', names(today.next[0], 0)[5] === 'Neutral-Grip Dumbbell Press' && names(today.next[0], 1)[5] !== 'Neutral-Grip Dumbbell Press', [names(today.next[0], 0), names(today.next[0], 1)])
+  // THE CURRENT PLAN WEEK IS LEFT ALONE (the lead's review of b1575ff, MUST 5): it holds today's row, a session moved
+  // onto today, one pulled in by "Train anyway" and anything logged today; next week is put right.
+  const today = placeSavedCompounds([week(3, [pushDay('Monday'), pushDay('Thursday')]), week(4, [pushDay('Monday')])], 3)
+  check('no day of the current plan week is redrawn, the next week is', names(today.next[0], 0)[5] === 'Neutral-Grip Dumbbell Press' && names(today.next[0], 1)[5] === 'Neutral-Grip Dumbbell Press' && names(today.next[1], 0)[5] !== 'Neutral-Grip Dumbbell Press', [names(today.next[0], 0), names(today.next[0], 1), names(today.next[1], 0)])
   const carry = placeSavedCompounds([week(1, [{ day: 'Monday', focus: 'Squat & Carry', exercises: [ex('Barbell Squats', 'tier_1_primary'), ex('Suitcase Carry', 'tier_3_accessory'), ex('Dumbbell Reverse Lunge', 'tier_2_secondary')] }])])
   check('a carry the generator put after the main lift is not treated as isolation work', carry.changed.length === 0)
 }
@@ -50,10 +52,11 @@ console.log('\n3. The app runs it when a plan opens, and saves what moved')
 {
   const app = readFileSync('src/App.tsx', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
   const at = app.indexOf('placeSavedCompounds(')
-  const body = at === -1 ? '' : app.slice(at, at + 400)
+  const body = at === -1 ? '' : app.slice(at, at + 900)
   check('App calls placeSavedCompounds on open', at !== -1)
-  check('...hands it today\'s started session to skip', /placeSavedCompounds\(mesocycleNow\.current, skip\)/.test(app) && /getActiveSessionRecord\(profileId, today\)/.test(app))
-  check('...and saves the weeks it changed', /changed\.map\(w => saveMesocycleWeek\(profileId, w\)\)/.test(body), body.slice(0, 200))
+  check('...in ONE pass with the warm-up repricing, skipping the current plan week', /placeSavedCompounds\(primed\.next, liveWeek\)/.test(app) && /const primed = repricePrimerSlots\(mesocycleNow\.current, profile\)/.test(app))
+  check('...with ONE save of the weeks either changed, and a visible line if it fails', /ordered\.next\.filter\(w => touched\.has\(w\.week_number\)\)\.map\(w => saveMesocycleWeek\(profileId, w\)\)/.test(body) && /setAdaptationMessages\(/.test(body), body.slice(0, 300))
+  check('...and the old separate primer effect is gone (one save, not two)', (app.match(/repricePrimerSlots\(/g) || []).length === 1)
 }
 
 console.log(`\n${ran} checks ran`)

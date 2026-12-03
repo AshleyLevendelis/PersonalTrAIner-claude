@@ -53,7 +53,6 @@ import { describeRebuild } from '@/lib/rebuild-card'
 import { saveMesocycle, saveMesocycleWeek, saveScopedEdit, restoreMesocycle } from '@/lib/mesocycle-persistence'
 import { repricePrimerSlots } from '@/lib/primer-repair'
 import { placeSavedCompounds } from '@/lib/compound-repair'
-import { getActiveSessionRecord } from '@/lib/active-session-store'
 import { snapPlanStart } from '@/lib/plan-week'
 import { buildRestartedPlan } from '@/lib/plan-restart'
 import { repriceForCorrectedProfile, repriceableWeekNumbers, describeReprice } from '@/lib/reprice-plan'
@@ -2842,36 +2841,27 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.id, planReady, mesocycleCreatedAt, sweepToday, logsVersion, coachDataVersion])
 
-  // A SAVED PLAN TAKES THE CURRENT WARM-UP PRICE (24 Nov 2026, primer-repair.ts): a warm-up weight written by an older
-  // rule (his 8 kg swing) is corrected once the plan is read from the server, and saved. Quiet: no live users yet.
+  // A SAVED PLAN TAKES THE CURRENT WARM-UP PRICE AND PUTS ITS COMPOUNDS WITH THE COMPOUNDS — ONE PASS, ONE SAVE (the
+  // lead's review of b1575ff). primer-repair.ts: a warm-up weight written by an older rule (his 8 kg swing) is repriced.
+  // compound-repair.ts: a press saved after the lateral raises moves up, as every edit path already places it. THE
+  // CURRENT PLAN WEEK IS LEFT ALONE by the re-order: it holds today's row, a session moved onto today, one pulled in by
+  // "Train anyway" and anything logged today, and a started session is never redrawn; it is put right from next week.
+  // A save that fails says so, once, where adaptation notes show.
   useEffect(() => {
     if (!profile?.id || !planReady) return
     const profileId = profile.id
-    const { next, changed } = repricePrimerSlots(mesocycleNow.current, profile)
-    if (changed.length === 0) return
-    setMesocycle(next)
-    Promise.all(changed.map(w => saveMesocycleWeek(profileId, w))).catch(err => console.error('[primer-repair] could not save:', err))
+    const liveWeek = getActiveMesocycleWeek(mesocycleCreatedAt ?? profile.created_at, getAppNow(profileId), mesocycleNow.current.length || 4)
+    const primed = repricePrimerSlots(mesocycleNow.current, profile)
+    const ordered = placeSavedCompounds(primed.next, liveWeek)
+    const touched = new Set([...primed.changed, ...ordered.changed].map(w => w.week_number))
+    if (touched.size === 0) return
+    setMesocycle(ordered.next)
+    Promise.all(ordered.next.filter(w => touched.has(w.week_number)).map(w => saveMesocycleWeek(profileId, w))).catch(err => {
+      console.error('[plan-repair] could not save:', err)
+      setAdaptationMessages(prev => [...prev, { text: "I tidied your plan's warm-up weights and exercise order but couldn't save it just now. It will try again next time you open the app." }])
+    })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.id, planReady, profile?.weight_kg, profile?.training_experience, profile?.gender])
-
-  // A SAVED PLAN PUTS ITS COMPOUNDS WITH THE COMPOUNDS (3 Dec 2026, compound-repair.ts): a press saved after the lateral
-  // raises by an older rule moves up on open, as every edit path already places it. Today's session is left as it is
-  // once it has started (a started session is never redrawn). Quiet: only the order moves.
-  useEffect(() => {
-    if (!profile?.id || !planReady) return
-    const profileId = profile.id
-    const now = getAppNow(profileId)
-    const today = getLocalDateString(now)
-    const started = getActiveSessionRecord(profileId, today)
-    const skip = started
-      ? { week: getActiveMesocycleWeek(mesocycleCreatedAt ?? profile.created_at, now, mesocycleNow.current.length || 4), day: now.toLocaleDateString('en-GB', { weekday: 'long' }) }
-      : null
-    const { next, changed } = placeSavedCompounds(mesocycleNow.current, skip)
-    if (changed.length === 0) return
-    setMesocycle(next)
-    Promise.all(changed.map(w => saveMesocycleWeek(profileId, w))).catch(err => console.error('[compound-repair] could not save:', err))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile?.id, planReady])
 
   /**
    * The write behind a ban — recording the preference, rewriting the plan,

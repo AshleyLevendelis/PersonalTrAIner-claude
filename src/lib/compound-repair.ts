@@ -20,19 +20,20 @@ function isIsolationWork(name: string): boolean {
 // SAME function the edit paths use. Only the order moves: no exercise, set, rep or weight changes.
 //
 // Left alone, each on purpose: a superset (its pair is its place; withCompoundPlaced refuses one itself); the week's leg-support move on an upper day (it
-// closes the day by design, isWeekSupportLeg); and the session being trained today (`skip`), because a started session
+// closes the day by design, isWeekSupportLeg); and the whole current plan week (`skipWeek`), because a started session
 // is never redrawn. Pure: the shell in App.tsx saves the weeks it returns, and a plan that already agrees costs nothing.
 // ---------------------------------------------------------------------------
 
 export function placeSavedCompounds(
   weeks: MesocycleWeek[],
-  skip?: { week: number; day: string } | null,
+  /** The current plan week: left alone (today's row, a moved or pulled-in session, anything logged today). */
+  skipWeek?: number | null,
 ): { next: MesocycleWeek[]; changed: MesocycleWeek[] } {
   const changed: MesocycleWeek[] = []
   const next = weeks.map(week => {
     let touched = false
     const days = week.days.map(day => {
-      if (skip && skip.week === week.week_number && skip.day === day.day) return day
+      if (skipWeek != null && week.week_number === skipWeek) return day
       let list = day.exercises
       // One lift at a time, from the top, until nothing sits late: at most one pass per exercise.
       for (let guard = 0; guard < day.exercises.length; guard++) {

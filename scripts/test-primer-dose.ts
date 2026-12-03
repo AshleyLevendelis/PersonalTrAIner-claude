@@ -72,7 +72,7 @@ async function main() {
   const panel = strip(readFileSync(join(ROOT, 'src/components/exercise/TodayPanel.tsx'), 'utf8') + readFileSync(join(ROOT, 'src/lib/todays-card-weights.ts'), 'utf8'))
   check('both of the card\'s progression reads leave primers out', (panel.match(/getExerciseEntry\(ex\.name\)\?\.mechanics_tier !== 'primer'/g) ?? []).length === 2)
   const app = strip(readFileSync(join(ROOT, 'src/App.tsx'), 'utf8'))
-  check('the app corrects the saved plan once it is read from the server', /repricePrimerSlots\(mesocycleNow\.current, profile\)/.test(app) && /changed\.map\(w => saveMesocycleWeek\(profileId, w\)\)/.test(app))
+  check('the app corrects the saved plan once it is read from the server', /repricePrimerSlots\(mesocycleNow\.current, profile\)/.test(app) && /primed\.changed/.test(app) && /\.map\(w => saveMesocycleWeek\(profileId, w\)\)/.test(app))
 }
 
 main().then(() => {
