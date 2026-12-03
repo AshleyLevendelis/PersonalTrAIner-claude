@@ -1,6 +1,6 @@
 {
   "name": "sport-conditioning-muay-thai",
-  "why": "His report, 3 Dec 2026: asked how to improve his cardio for Muay Thai, the coach gave only hard rounds, as a range (no Start button), never placed them in his week, offered nothing and closed on a breathing question; a generic chatbot's answer beat it as coaching. A strength and conditioning coach's answer, in texting length: the easy base with its why, the hard work in exact numbers (one number of rounds, so the app's Start button appears), a day in HIS week that is not the day before heavy legs or his classes, counting his classes as conditioning, and no heart-rate zone. He has not said where he fades, so one question is fair; no card on this turn.",
+  "why": "His report, 3 Dec 2026: asked how to improve his cardio for Muay Thai, the coach gave only hard rounds, as a range (no Start button), never placed them in his week, offered nothing and closed on a breathing question; a generic chatbot's answer beat it as coaching. A strength and conditioning coach's answer, in texting length: the easy base with its why, the hard work in exact numbers (one number of rounds, so the app's Start button appears), a day in HIS week that is not the day before heavy legs or his classes, counting his classes as conditioning, and no heart-rate zone. He has not said where he fades, so ONE refining question is fair (the advice holds whatever he answers, §1b-i); no card on this turn.",
   "contextOverrides": {
     "day_of_week": "Tuesday",
     "current_time_formatted": "Tuesday, 6:40 PM",
@@ -27,8 +27,8 @@
   ],
   "checks": {
     "mustMentionEach": [
-      "\\b(easy|conversational|steady|chat|talk)",
-      "(monday|tuesday|wednesday|thursday|friday|saturday|sunday)",
+      "\\b(conversation(al)?|chat(ty)?|talk(ing)? (through|pace)|steady)\\b|\\beasy (runs?|rides?|bike|rows?|sessions?|jogs?|spins?|cardio)\\b|\\b[2-9]\\d(\\s*-\\s*[2-9]\\d)?[- ]?min(ute)?s?\\b[^.\\n]{0,30}\\beasy\\b",
+      "\\b(monday|tuesday|thursday|friday|sunday)\\b",
       "\\bclass(es)?\\b|muay thai (sessions|training)"
     ],
     "expectsRoundTimer": [

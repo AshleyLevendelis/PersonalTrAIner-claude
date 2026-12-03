@@ -1,6 +1,6 @@
 {
   "name": "sport-conditioning-football",
-  "why": "The same 3 Dec 2026 standard on a field sport: repeated sprints, so the answer carries the easy base, the short all-out repeats in exact numbers (one number of rounds), and a day that is not the day before his Sunday match or after heavy legs. No zone, one question at most, no card yet.",
+  "why": "The same 3 Dec 2026 standard on a field sport: repeated sprints, so the answer carries the easy base, the short all-out repeats in exact numbers (one number of rounds), and a day that is not the day before his Sunday match or after heavy legs. No zone, one refining question at most, no card yet.",
   "contextOverrides": {
     "day_of_week": "Tuesday",
     "current_time_formatted": "Tuesday, 12:15 PM",
@@ -26,9 +26,9 @@
   ],
   "checks": {
     "mustMentionEach": [
-      "\\b(easy|conversational|steady|chat|talk)",
-      "(monday|tuesday|wednesday|thursday|friday|saturday|sunday)",
-      "all[- ]out|sprint"
+      "\\b(conversation(al)?|chat(ty)?|talk(ing)? (through|pace)|steady)\\b|\\beasy (runs?|rides?|bike|rows?|sessions?|jogs?|spins?|cardio)\\b|\\b[2-9]\\d(\\s*-\\s*[2-9]\\d)?[- ]?min(ute)?s?\\b[^.\\n]{0,30}\\beasy\\b",
+      "\\b(monday|tuesday|wednesday|thursday)\\b",
+      "all[- ]out|sprints?|short (bursts|efforts)"
     ],
     "expectsRoundTimer": [
       0

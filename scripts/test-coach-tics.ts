@@ -17,6 +17,7 @@
  * The fixtures in section 1 are the replies as the exam recorded them,
  * frozen here: the next run replaces the transcript files.
  */
+import { namesARangeOfRounds } from '../src/lib/round-reader'
 import { readFileSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
@@ -271,10 +272,14 @@ async function main() {
     check('O5. an offer mid-reply, not last, gets none (the reply ends on something else)', !offerButtons('Want me to move it? Either way, rest well tonight.').includes(OFFER_BUTTONS))
     check('O6. the one door every reply leaves by adds them', withoutTics('Got it. Would you like me to add that to Thursday?').includes(OFFER_BUTTONS))
     const idx = code('supabase/functions/chat-gemini/index.ts')
-    check('O7. combat-sport conditioning is 3-minute rounds with a minute\'s rest, and the answer names ONE number of rounds so the round timer reads it', /3-minute rounds at about 8 out of 10 with 60 seconds' rest/.test(idx) && /"4 rounds of 3 minutes hard, 1 minute easy", never "3 to 5 rounds"/.test(idx) && /Skipping is a warm-up or an easy day, never the main conditioning/.test(idx))
-    // 3 Dec 2026, his Muay Thai report: the 19 Nov "breathing before prescribing" made the breathing question the WHOLE answer.
-    // Breathing stays as a line; the question that ends an unknown case is the diagnostic one (how often, where they fade).
-    check('O8. a "fitter for my sport" answer keeps breathing as a line, never the closing question, and asks the diagnostic one only when unknown', /Breathing and pacing are a fair point to add in a line/.test(idx) && /never the whole answer and never the closing question/.test(idx) && /end on ONE diagnostic question/.test(idx) && /If they have already told you, use it/.test(idx))
+    // 3 Dec 2026 (his Muay Thai report; the lead's review): read as properties of the sport section, not its wording.
+    const at1h = idx.indexOf('=== 1h. THEIR SPORT')
+    const sport1h = idx.slice(at1h, idx.indexOf('\n=== ', at1h + 20))
+    const recommended = sport1h.replace(/never\s+"[^"\n]*"/gi, '')
+    check('O7. combat conditioning is 3-minute rounds with a minute\'s rest, and the sport section recommends no range of rounds anywhere', /3-minute rounds/.test(sport1h) && /60 seconds' rest/.test(sport1h) && !namesARangeOfRounds(recommended) && /Skipping is a warm-up or an easy day/.test(sport1h))
+    const asks = [...sport1h.matchAll(/"([^"\n]*\?)"/g)].map(m => m[1])
+    check('O8. the sport answer\'s example question is ONE question and never about breathing; breathing is kept as a part, not the close',
+      asks.length > 0 && asks.every(q => !/breath/i.test(q) && (q.match(/\?/g) ?? []).length === 1 && !/\?.*\band\b.*\?|\band (how|where|what|when|do|are)\b/i.test(q)) && /breath/i.test(sport1h), asks)
   }
 
   console.log('\n[G] A how-to in short steps carries its "Full form guide" button (his 24 Sep 2026 "short steps")')

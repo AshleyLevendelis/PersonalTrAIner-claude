@@ -136,6 +136,14 @@ async function main() {
   check('the full form guide she asked for is never cut down', guide.source === 'skipped' && calls.length === 0, guide)
   check('the edit threshold is a measured figure, not zero (short replies cost nothing)', EDIT_OVER_CHARS >= 150 && EDIT_OVER_CHARS <= 300, EDIT_OVER_CHARS)
 
+  // 3 Dec 2026, the lead's review: an edit that merges or rewords the rounds line loses the Start button.
+  const sportDraft = "Build the easy base first: one or two 40 minute easy rides a week, at a pace you could chat through, because that is what recovers you between rounds and between sessions.\n4 rounds of 3 minutes hard, 1 minute easy, on the bag.\nAfter Thursday's full-body session works best, and your classes already count. Want me to add it?"
+  const kept = "One or two 40 minute easy rides a week, chatty pace: it recovers you between rounds.\n4 rounds of 3 minutes hard, 1 minute easy, on the bag.\nAfter Thursday's full-body session. Want me to add it?"
+  const merged = "One or two 40 minute easy rides a week, then 4 rounds hard on the bag after Thursday's full-body session with 1 minute easy between each 3 minutes. Want me to add it?"
+  check('an edit that keeps the rounds line passes', checkRewrite(kept, sportDraft, 'q').ok === true, checkRewrite(kept, sportDraft, 'q'))
+  check('...one that merges it into prose is refused: the Start button would go', (checkRewrite(merged, sportDraft, 'q') as { why?: string }).why === 'lost the round timer', checkRewrite(merged, sportDraft, 'q'))
+  check('...and the editor is told to keep it on its own line', /stays on its own line, its numbers unchanged/.test(voicePrompt(sportDraft, 'q', null)))
+
   console.log('\n5. The coach\'s server uses it')
   const idx = strip(readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8'))
   check('every non-floor plain reply goes through the pass', /if \(plain\.source !== "floor"\) \{\s*const voiced = await voicePass\(\s*plain\.reply,\s*message,/.test(idx))

@@ -12,8 +12,8 @@
   ],
   "checks": {
     "mustMentionEach": [
-      "\\b(easy|conversational|steady|chat|talk)",
-      "(monday|tuesday|wednesday|thursday|friday|saturday|sunday)",
+      "\\b(conversation(al)?|chat(ty)?|talk(ing)? (through|pace)|steady)\\b|\\beasy (runs?|rides?|bike|rows?|sessions?|jogs?|spins?|cardio)\\b|\\b[2-9]\\d(\\s*-\\s*[2-9]\\d)?[- ]?min(ute)?s?\\b[^.\\n]{0,30}\\beasy\\b",
+      "\\b(tuesday|thursday|saturday|sunday)\\b",
       "\\b(three|3) (classes|sessions|nights)|your (classes|boxing)|\\blegs\\b"
     ],
     "expectsRoundTimer": [
