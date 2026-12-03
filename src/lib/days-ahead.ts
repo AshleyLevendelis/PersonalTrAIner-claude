@@ -47,7 +47,8 @@ export interface CardExercise { name: string; pattern: string | null; muscles: s
 
 /** A day's exercises as the coach's check reads them (training-facts in reminder-writer.ts). */
 export function cardExercisesOf(day: WorkoutDay | null | undefined): CardExercise[] {
-  return (day?.exercises ?? []).map(e => {
+  // A WARM-UP OR PREP DRILL licenses nothing (the lead's re-review, 3 Dec 2026): "glute bridge" in the warm-up is not a glute day.
+  return (day?.exercises ?? []).filter(e => e.tier !== 'tier_0_primer').map(e => {
     const entry = getExerciseEntry(e.name)
     return { name: e.name, pattern: entry?.movement_pattern ?? null, muscles: entry?.primary_muscles ?? [], kit: entry?.equipment ?? [] }
   })

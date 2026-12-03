@@ -2,8 +2,8 @@
 //   He asked "How do I do assault bike?" then "Show me a video"; the coach said it couldn't play videos in chat and to tap
 //   the How to tab, and no button came (an assault bike is a cardio machine, not in the exercise catalogue). Now: the
 //   reply carries "Find a video on YouTube: Assault Bike" (the How to tab's own search), the can't-play sentence is not
-//   drawn, "air bike" is an assault bike (never an Air Squat), and an exercise the app does not know is searched in his
-//   own words. The coach is stubbed at the fetch boundary; every other answer is the app's own. Every check runs every time.
+//   drawn (the button is the route), "air bike" is an assault bike (never an Air Squat), and a habit or an arbitrary
+//   phrase ("skipping breakfast", "recover faster") gets no button. The coach is stubbed at the fetch boundary; every other answer is the app's own. Every check runs every time.
 // ---------------------------------------------------------------------------
 import { createServer } from 'http'
 import { readFileSync, existsSync, writeFileSync } from 'fs'
@@ -38,9 +38,9 @@ await page.addInitScript(() => {
       const reply = b => new Response(JSON.stringify(b), { status: 200, headers: { 'Content-Type': 'application/json' } })
       if (/how do i do assault bike/i.test(said)) return reply({ reply: 'Sit tall, push and pull the arms as you drive the pedals, and keep the effort steady.' })
       if (/skipping breakfast|recover faster/i.test(said)) return reply({ reply: 'Short answer: plan it the night before.' })
-      if (/clip/i.test(said)) return reply({ reply: "I can't play videos here, but the search below has plenty. Watch the hips." })
+      if (/clip/i.test(said)) return reply({ reply: "I can't play videos here. Watch the hips." })
       if (/air bike/i.test(said)) return reply({ reply: 'Push and pull the handles in rhythm with the pedals.' })
-      if (/video/i.test(said)) return reply({ reply: "I can't play videos in chat.\nKeep your chest up and drive through your legs." })
+      if (/video/i.test(said)) return reply({ reply: "I can't play videos in chat, but tap the How to tab on the exercise to see one.\nKeep your chest up and drive through your legs." })
       return reply({ reply: 'Good question.' })
     }
     return realFetch(url, init)
@@ -81,7 +81,8 @@ check('V11. none of them gets a video button (skipping is only a skipping rope; 
 check('V11b. "can I see a clip of the assault bike?" is sent', await say('can I see a clip of the assault bike?'))
 const v5 = await until(videoButtons, v => Array.isArray(v) && v.length >= 4)
 check('V11c. a clip counts as a video request', v5?.length === 4 && v5[3].text === 'Find a video on YouTube: Assault Bike', v5)
-check('V11d. a "can\'t play videos" sentence that offers a route is kept', /I can't play videos here, but the search below has plenty\./.test(await body() ?? ''))
+// Read after his clip question only: earlier, a video request with NO button ("recover faster") keeps its sentence, rightly.
+check('V11d. "I can\'t play videos here." is not drawn under the clip\'s button either, and the rest is', await body().then(b => { const after = (b ?? '').split('can I see a clip of the assault bike?').pop() ?? ''; return !/can't play videos/i.test(after) && /Watch the hips\./.test(after) }))
 check('V12. a plain question gets no video button', await say('did I train well this week?') && (await videoButtons()).length === 4)
 check('V13. no page error', errors.length === 0, errors)
 

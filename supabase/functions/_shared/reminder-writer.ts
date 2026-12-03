@@ -195,7 +195,9 @@ export function winOf(moment: CoachMoment, f: MomentFacts): string[] | null {
   switch (moment.key) {
     case 'week_review': {
       const bests = (f.weekBests ?? []).map(b => b.lift)
-      const onPlan = (f.weekSessionsDone ?? 0) > 0
+      // ON PLAN SO FAR, the weeks-on-plan rule (three quarters of the sessions, rounded up); "1 of 4" is no win.
+      const planned = f.weekSessionsPlanned ?? 0
+      const onPlan = planned > 0 && (f.weekSessionsDone ?? 0) >= Math.ceil(planned * 0.75)
       return bests.length > 0 || onPlan ? [...bests, ...(bests.length ? ['best'] : []), ...(onPlan ? ['week', 'session'] : [])] : null
     }
     case 'beat_target': return ['target', 'weight']

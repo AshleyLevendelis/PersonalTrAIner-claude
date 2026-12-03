@@ -56,9 +56,20 @@ async function main() {
   check('HIS CASE, WITH A SQUAT BEST LOGGED THIS WEEK: "heavy squats" on a pull day is refused', /names training/.test(why(squats, 'workout_today', pullDay) ?? ''), why(squats, 'workout_today', pullDay))
   check('...and on a day the app sent no card for (the coach guessed)', /names training/.test(why(squats, 'workout_today', noBrief) ?? ''), why(squats, 'workout_today', noBrief))
   check('HIS CASE: "Backpack Row" when the card holds Dumbbell Rows', /backpack/.test(why('Morning Ashley, Backpack Row leads today. Ready?', 'workout_today', pullDay) ?? ''))
-  check('chest and triceps on a pull day are refused', /chest|tricep/.test(why('Morning Ashley, chest and triceps today. Ready?', 'workout_today', pullDay) ?? ''))
-  check('quads on a hinge day are refused', /quad/.test(why('Morning Ashley, big quads day today. Ready?', 'workout_today', hingeDay) ?? ''))
-  check('hamstrings and glutes on a hinge day pass', why('Morning Ashley, hamstrings and glutes get the work today. Ready?', 'workout_today', hingeDay) === null, why('Morning Ashley, hamstrings and glutes get the work today. Ready?', 'workout_today', hingeDay))
+  check('"hitting chest today" on a pull day is refused (a body part as the focus)', /chest/.test(why('Morning Ashley, rows, then hitting chest hard. Ready?', 'workout_today', pullDay) ?? ''), why('Morning Ashley, rows, then hitting chest hard. Ready?', 'workout_today', pullDay))
+  check('a quads day on a hinge day is refused', /quad/.test(why('Morning Ashley, big quads day. Ready?', 'workout_today', hingeDay) ?? ''))
+  check('a hamstrings day on a hinge day passes', why('Morning Ashley, hamstrings day today. Ready?', 'workout_today', hingeDay) === null, why('Morning Ashley, hamstrings day today. Ready?', 'workout_today', hingeDay))
+  const PUSH = card(['Barbell Bench Press', 'Overhead Press', 'Tricep Pushdown'])
+  const pushDay: MomentFacts = { ...base, todaySession: { name: 'Upper Push', lift: 'Barbell Bench Press', weight: '80kg', exercises: PUSH } }
+  const legDay: MomentFacts = { ...base, todaySession: { name: 'Lower Squat', lift: 'Barbell Back Squat', weight: '100kg', exercises: card(['Barbell Back Squat', 'Walking Lunges']) } }
+  check('form cues pass on their own days: "chest up" (push), "leg drive" (squat), "squeeze your lats" (pull), "brace your core" (squat)',
+    why('Morning Ashley, bench today, keep your chest up. Ready?', 'workout_today', pushDay) === null && why('Morning Ashley, squats today, all leg drive. Ready?', 'workout_today', legDay) === null
+      && why('Morning Ashley, rows today, squeeze your lats. Ready?', 'workout_today', pullDay) === null && why('Morning Ashley, squats today, brace your core. Ready?', 'workout_today', legDay) === null,
+    [why('Morning Ashley, bench today, keep your chest up. Ready?', 'workout_today', pushDay), why('Morning Ashley, squats today, all leg drive. Ready?', 'workout_today', legDay), why('Morning Ashley, rows today, squeeze your lats. Ready?', 'workout_today', pullDay), why('Morning Ashley, squats today, brace your core. Ready?', 'workout_today', legDay)])
+  check('"upper body drive" is a focus, and refused on a leg day', /upper body/.test(why('Morning Ashley, upper body drive today. Ready?', 'workout_today', legDay) ?? ''))
+  check('"pull ups", "chin-ups" and "push ups" read as one word each', strayTrainingWord('pull ups and push ups', { exercises: card(['Pull-Ups', 'Push-Ups']) }) === null && strayTrainingWord('chin ups', { exercises: PULL }) === 'chinup')
+  const primed: MomentFacts = { ...base, todaySession: { name: 'Upper Pull', lift: 'Dumbbell Rows', weight: '24kg', exercises: cardExercisesOf({ day: 'Wednesday', focus: '', exercises: [{ name: 'Glute Bridge', tier: 'tier_0_primer', sets: 2, reps: '10' }, { name: 'Dumbbell Rows', tier: 'tier_1_primary', sets: 3, reps: '10' }] } as never) } }
+  check('a warm-up drill licenses nothing: a glute bridge primer does not make "glute bridges" or a glutes day', /bridge|glute/.test(why('Morning Ashley, glute bridges then rows today. Ready?', 'workout_today', primed) ?? ''), why('Morning Ashley, glute bridges then rows today. Ready?', 'workout_today', primed))
   check('"grab the dumbbells" passes on a dumbbell card (kit, plural either way)', why('Morning Ashley, grab the dumbbells, rows are up first. Ready?', 'workout_today', pullDay) === null, why('Morning Ashley, grab the dumbbells, rows are up first. Ready?', 'workout_today', pullDay))
   check('"RDLs first" passes with Romanian Deadlift on the card (its short name)', why('Morning Ashley, RDLs first today. Ready?', 'workout_today', hingeDay) === null, why('Morning Ashley, RDLs first today. Ready?', 'workout_today', hingeDay))
   check('"rows then pulldowns" passes with Lat Pulldown on the card', why('Morning Ashley, rows then pulldowns today. Ready?', 'workout_today', pullDay) === null, why('Morning Ashley, rows then pulldowns today. Ready?', 'workout_today', pullDay))
@@ -82,14 +93,20 @@ async function main() {
   check('"stalled" is refused in a reminder', namesInventedCause('Bench has stalled.') && !namesInventedCause('Bench Press has sat at 95kg.'))
   const held = ['Bench Press']
   const reply = 'Bench is right where the app set it. Your bench has plateaued, so we need a new stimulus. Hit the reps and it moves.'
-  check('CHAT: "your bench has plateaued" of a lift the plan held goes, the rest stays', withoutInventedCause(reply, { userTurns: ['what is today?'], heldLifts: held }) === 'Bench is right where the app set it. Hit the reps and it moves.', withoutInventedCause(reply, { userTurns: ['what is today?'], heldLifts: held }))
+  check('CHAT: a plateau cause for a lift the plan held goes, the rest stays', withoutInventedCause(reply, { userTurns: ['what is today?'], heldLifts: held }) === 'Bench is right where the app set it. Hit the reps and it moves.', withoutInventedCause(reply, { userTurns: ['what is today?'], heldLifts: held }))
+  const aboutBench = 'Your nervous system just needs a fresh stimulus. Keep hitting the reps.'
+  check('...and one naming no lift, when his message is about the held lift', withoutInventedCause(aboutBench, { userTurns: ['why has bench stayed at 95?'], heldLifts: held }) === 'Keep hitting the reps.', withoutInventedCause(aboutBench, { userTurns: ['why has bench stayed at 95?'], heldLifts: held }))
+  const squatStall = 'Your squat has plateaued, so drop to sets of 5 for two weeks. Bench is fine.'
+  check('the squat stall while bench is held is real advice, and kept', withoutInventedCause(squatStall, { userTurns: ['what should I change?'], heldLifts: held }) === squatStall)
+  check('"stuck" or "stalled" alone is never stripped', withoutInventedCause('Your bench has stalled? No: the app held it. You are not stuck.', { userTurns: ['why is bench the same?'], heldLifts: held }) === 'Your bench has stalled? No: the app held it. You are not stuck.')
+  check('"stuck at home this week" is not raising a lift, and its reply is untouched', !heRaisedStall(['stuck at home this week, what can I do?'], held) && withoutInventedCause("Being stuck at home is fine: bodyweight work keeps it ticking.", { userTurns: ['stuck at home this week, what can I do?'], heldLifts: held }) === "Being stuck at home is fine: bodyweight work keeps it ticking.")
   check('...kept when the plan held nothing', withoutInventedCause(reply, { userTurns: ['what is today?'], heldLifts: [] }) === reply)
   check('...kept when he raised being stuck on a lift two turns back ("I\'m stuck on bench", then "what would you change?")', withoutInventedCause(reply, { userTurns: ["I'm stuck on bench", 'what would you change?'], heldLifts: held }) === reply)
   check('"stuck at work" is not raising a lift', !heRaisedStall(["I'm stuck at work, gym later"], held))
   const teach = 'A deload lets your nervous system recover and your joints catch up. Then you push again.'
   check('teaching is never touched ("what\'s a deload for?")', withoutInventedCause(teach, { userTurns: ["what's a deload for?"], heldLifts: held }) === teach)
-  check('"this isn\'t a plateau, the app held it" is kept', withoutInventedCause("This isn't a plateau, the app held it. You're not stuck.", { userTurns: ['why?'], heldLifts: held }) === "This isn't a plateau, the app held it. You're not stuck.")
-  check('a general sentence about plateaus is not about him, and is kept', withoutInventedCause('Everyone hits a plateau at some point. Bench is where the app set it.', { userTurns: ['hi'], heldLifts: held }) === 'Everyone hits a plateau at some point. Bench is where the app set it.')
+  check('"this isn\'t a plateau, the app held it" is kept, his message about the held bench', withoutInventedCause("This isn't a plateau, the app held it. You're not stuck.", { userTurns: ['why is bench at 95 again?'], heldLifts: held }) === "This isn't a plateau, the app held it. You're not stuck.")
+  check('a general sentence about plateaus, his message not about a held lift, is kept', withoutInventedCause('Everyone hits a plateau at some point. Train well.', { userTurns: ['hi'], heldLifts: held }) === 'Everyone hits a plateau at some point. Train well.')
   check('a strip that would empty the reply keeps it', withoutInventedCause('Your bench has plateaued.', { userTurns: ['hi'], heldLifts: held }) === 'Your bench has plateaued.')
 
   console.log('\n3. Praise')
@@ -100,6 +117,8 @@ async function main() {
   const review: MomentFacts = { ...base, localHour: 13, weekday: 6, weekSessionsDone: 3, weekBests: [{ lift: 'Barbell Back Squat', best: '100kg x 5' }] }
   check('a week review may praise the best it names', unfoundedPraise('Loving that new squat best!', ['Barbell Back Squat', 'best']) === null)
   check('...and not praise something else', unfoundedPraise('Loving how solid you look!', ['Barbell Back Squat', 'best']) === 'Loving')
+  check('HIS CASE ON THE REVIEW: 1 of 4 done, "loving how solid you\'ve been looking" is refused', /praise/.test(why("Afternoon Ashley, loving how solid you've been looking. Want to adjust next week?", 'week_review', { ...review, weekSessionsDone: 1, weekBests: [] }) ?? ''))
+  check('...and 1 of 4 praised by name ("loving this week") is refused too: 1 of 4 is not on plan', /praise/.test(why('Afternoon Ashley, 1 of 4 so far, loving this week. Want to adjust next week?', 'week_review', { ...review, weekSessionsDone: 1, weekBests: [] }) ?? ''))
   check('the week review is a win; the session reminder is not', why('Afternoon Ashley, 3 of 4 sessions done and a squat best, loving that week. Want to adjust next week?', 'week_review', review) === null && /praise/.test(why('Morning Ashley, loving the week, rows today. Ready?', 'workout_today', pullDay) ?? ''), why('Afternoon Ashley, 3 of 4 sessions done and a squat best, loving that week. Want to adjust next week?', 'week_review', review))
 
   const quiet: MomentFacts = { ...review, weekSessionsDone: 0, weekBests: [] }
@@ -115,11 +134,13 @@ async function main() {
   check('95 x 8 three times on 8-10 is a stall (the range asks him to climb)', stuckLifts(asWritten, 3, planOf('8-10')).length === 1)
   check('95 x 10 every set on 8-10: the top reached, the step is the app\'s', stuckLifts(at([[10, 10, 10], [10, 10, 10], [10, 10, 10]]), 3, planOf('8-10')).length === 0)
   check('a plan asking more weight than he lifted is a stall', stuckLifts(asWritten, 3, prescriptionLookup(() => [{ day: 'Monday', exercises: [{ name: 'Bench Press', reps: '8', suggested_load_kg: 100 }] }, { day: 'Thursday', exercises: [{ name: 'Bench Press', reps: '8', suggested_load_kg: 100 }] }, { day: 'Tuesday', exercises: [{ name: 'Bench Press', reps: '8', suggested_load_kg: 100 }] }])).length === 1)
+  check('a drop set is not a working set: 95 x 8 then a drop of 70 x 12 is still done as written', stuckLifts([...asWritten, ...['2026-11-24', '2026-11-27', '2026-12-01'].map(date => ({ exercise_name: 'Bench Press', date, weight_kg: 70, reps_completed: 12, drop_index: 1 }))], 3, planOf('8')).length === 0)
   check('a day the lookup cannot find keeps it a stall', stuckLifts(asWritten, 3, prescriptionLookup(() => [{ day: 'Monday', exercises: [{ name: 'Bench Press', reps: '8', suggested_load_kg: 95 }] }])).length === 1)
 
   console.log('\n4b. A "can\'t play videos" sentence under the video button')
+  check('HIS SENTENCE goes, route or not: "I can\'t play videos in chat, but tap the How to tab on the exercise to see one."', withoutCantPlayVideos("I can't play videos in chat, but tap the How to tab on the exercise to see one. Keep your chest up.") === 'Keep your chest up.')
   check('one with no route goes, and the newlines stay', withoutCantPlayVideos("I can't play videos in chat.\nKeep your chest up.\n\nDrive the legs.") === 'Keep your chest up.\n\nDrive the legs.', withoutCantPlayVideos("I can't play videos in chat.\nKeep your chest up.\n\nDrive the legs."))
-  check('one offering a route is kept', withoutCantPlayVideos("I can't play videos here, but the search below has plenty. Go.") === "I can't play videos here, but the search below has plenty. Go.")
+  check('"I can\'t play videos here." goes', withoutCantPlayVideos("I can't play videos here. Go.") === 'Go.')
 
   console.log('\n5. Wiring')
   const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')

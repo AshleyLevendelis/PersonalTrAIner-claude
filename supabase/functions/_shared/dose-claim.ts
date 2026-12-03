@@ -168,27 +168,35 @@ export function namesInventedCause(text: string): boolean {
   return UNPROMPTED_CAUSE.test(text ?? '')
 }
 
-/** A sentence that says HIS lift has plateaued or stalled. */
-const ASSERTS_STALL = /\b(?:you(?:'ve|'re| have| are)?|your\b[^.!?]{0,30}?)\b[^.!?]{0,40}?\b(?:plateau(?:ed|ing)?|hit a plateau|stall(?:ed|ing)?|stuck)\b|\b(?:plateau(?:ed|ing)?|stall(?:ed|ing)?|stuck)\b[^.!?]{0,20}\b(?:for you|on your)\b/i
+/** The invented CAUSE a chat sentence may give: never "stuck" or "stalled" alone (the lead's re-review, 3 Dec 2026). */
+const CHAT_CAUSE = /\bplateau(?:s|ed|ing)?\b|\bnervous system\b|\bCNS\b|\b(?:fresh|new) stimulus\b/i
 const STUCK_WORDS = /\bstuck\b|\bplateau|\bstall|\bno progress\b|\bnot progress|\bnot (?:going|moving) up\b|\bsame weight\b/i
 const LIFT_WORDS = /\b(?:lift|lifts|lifting|weight|weights|kg|lbs?|reps?|sets?|bench|squat|deadlift|press|row|curl|pull-?ups?|progress|stronger|strength|pb|pr)\b/i
 
-/** He raised being stuck WITH A LIFT in one of these turns ("stuck at work" is not). */
+/** He raised being stuck WITH A LIFT in one of these turns ("stuck at home this week" is not). */
 export function heRaisedStall(turns: (string | null | undefined)[], heldLifts: string[] = []): boolean {
   return turns.some(t => !!t && STUCK_WORDS.test(t) && (LIFT_WORDS.test(t) || heldLifts.some(l => namesOf(l).some(n => t.toLowerCase().includes(n)))))
 }
 
-/** The chat door: a sentence saying a lift the PLAN held has plateaued or stalled goes, when he did not raise it. */
+/**
+ * The chat door: a sentence giving an invented CAUSE (plateau, nervous system, CNS, fresh stimulus) for a lift the plan
+ * HELD goes: the sentence names that lift, or names no lift while his message is about it. Nothing else is touched:
+ * "stuck" or "stalled" alone, advice about a real stall on another lift, teaching, a negated "this isn't a plateau".
+ * Never when he raised being stuck with a lift in his last three turns, and never to an empty reply.
+ */
 export function withoutInventedCause(reply: string, ctx: { userTurns: (string | null | undefined)[]; heldLifts: string[] }): string {
   if (!reply || ctx.heldLifts.length === 0 || heRaisedStall(ctx.userTurns, ctx.heldLifts)) return reply
   const held = ctx.heldLifts.map(l => ({ name: l, reps: '', rest_s: null }))
-  const others = (sentence: string) => liftsNamedIn(sentence, held).length === 0 && /\b(?:bench|squat|deadlift|press|row|curl|lunge|pull-?up)\w*\b/i.test(sentence)
+  const message = ctx.userTurns[ctx.userTurns.length - 1] ?? ''
+  const messageAboutHeld = liftsNamedIn(message, held).length > 0
+  const namesAnyLift = (t: string) => /\b(?:bench|squat|deadlift|press|row|curl|lunge|pull-?up|chin-?up|rdl|thrust)\w*\b/i.test(t)
   let out = reply
   for (const sentence of sentencesOf(reply)) {
-    const m = ASSERTS_STALL.exec(sentence)
+    const m = CHAT_CAUSE.exec(sentence)
     if (!m) continue
-    if (NEGATED.test(sentence.slice(0, m.index + m[0].length).replace(/\b(?:plateau|stall|stuck)\w*\b[^]*$/i, ''))) continue
-    if (others(sentence)) continue // about a lift the plan did NOT hold: a real stall is the coach's to name
+    if (NEGATED.test(sentence.slice(0, m.index))) continue
+    const aboutHeld = liftsNamedIn(sentence, held).length > 0 || (!namesAnyLift(sentence) && messageAboutHeld)
+    if (!aboutHeld) continue
     out = out.replace(sentence, '').replace(/[ \t]{2,}/g, ' ').replace(/^[ \t]+/gm, '').replace(/\n{3,}/g, '\n\n')
   }
   out = out.trim()

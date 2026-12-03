@@ -16,7 +16,7 @@
 
 import { effortFromRpe } from './lift-effort'
 
-export interface PatternSet { exercise_name: string; date: string; weight_kg: number | null; reps_completed: number | null; is_warmup?: boolean; unit?: string }
+export interface PatternSet { exercise_name: string; date: string; weight_kg: number | null; reps_completed: number | null; is_warmup?: boolean; unit?: string; drop_index?: number | null }
 export interface EatenProteinDay { protein: number; meals: number }
 
 /** What the plan prescribed a lift on a date: its working weight and its rep range. */
@@ -43,7 +43,8 @@ type Session = { date: string; w: number; r: number; sets: { w: number; r: numbe
 function sessionsByLift(sets: readonly PatternSet[]): Map<string, Session[]> {
   const top = new Map<string, Map<string, Session>>()
   for (const s of sets) {
-    if (s.is_warmup || !(Number(s.weight_kg) > 0) || !(Number(s.reps_completed) > 0) || (s.unit && s.unit !== 'reps')) continue
+    // A DROP SET is not a working set (the lead's re-review, 3 Dec 2026): never part of a stall or of done-as-written.
+    if (s.is_warmup || (Number(s.drop_index) || 0) > 0 || !(Number(s.weight_kg) > 0) || !(Number(s.reps_completed) > 0) || (s.unit && s.unit !== 'reps')) continue
     const byDate = top.get(s.exercise_name) ?? new Map<string, Session>()
     const w = Number(s.weight_kg), r = Number(s.reps_completed)
     const cur = byDate.get(s.date) ?? { date: s.date, w, r, sets: [] }

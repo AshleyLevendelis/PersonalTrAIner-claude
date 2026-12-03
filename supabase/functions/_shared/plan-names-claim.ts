@@ -45,14 +45,16 @@ function stem(w: string): string {
   return t
 }
 function tokens(text: string): string[] {
-  return text.toLowerCase().replace(/[’']/g, '').replace(/(\w)-(\w)/g, '$1$2').split(/[^a-z0-9]+/).filter(Boolean).map(stem)
+  // "pull ups", "chin-ups", "push ups", "step ups" and "sit ups" are one word either way (the lead's re-review, N5).
+  const joined = text.toLowerCase().replace(/[’']/g, '').replace(/\b(pull|chin|push|step|sit)[\s-]+(ups?)\b/g, '$1$2')
+  return joined.replace(/(\w)-(\w)/g, '$1$2').split(/[^a-z0-9]+/).filter(Boolean).map(stem)
 }
 
 /** Short names people use for an exercise, from words of its name. */
 const SHORT: [string[], string][] = [[['romanian', 'deadlift'], 'rdl'], [['stiff', 'leg'], 'sldl'], [['overhead', 'press'], 'ohp'], [['pull', 'up'], 'pullup'], [['chin', 'up'], 'chinup'], [['push', 'up'], 'pushup']]
 
 /** Exercise words that stand on their own. */
-const MOVES = new Set(['squat', 'deadlift', 'lunge', 'rdl', 'sldl', 'ohp', 'thrust', 'bench', 'row', 'pulldown', 'pullup', 'chinup', 'curl', 'pushup', 'pushdown', 'stepup', 'kickback', 'shrug', 'plank', 'crunch', 'burpee', 'situp', 'deadbug', 'facepull', 'thruster'])
+const MOVES = new Set(['squat', 'deadlift', 'lunge', 'rdl', 'sldl', 'ohp', 'thrust', 'bench', 'row', 'pulldown', 'pullup', 'chinup', 'curl', 'pushup', 'pushdown', 'stepup', 'kickback', 'shrug', 'plank', 'crunch', 'burpee', 'situp', 'deadbug', 'facepull', 'thruster', 'bridge'])
 /** Words that are an exercise only inside a name: two words, both needed. */
 const PAIRS: [string, string][] = [
   ['bench', 'press'], ['leg', 'press'], ['overhead', 'press'], ['shoulder', 'press'], ['chest', 'press'], ['military', 'press'], ['floor', 'press'], ['push', 'press'],
@@ -75,6 +77,13 @@ const SESSION_PHRASES: [string[], (f: Read) => boolean][] = [
   [['full', 'body'], f => f.names.has('full')],
 ]
 const SESSION_WORDS = new Set(['cardio', 'conditioning', 'interval', 'hiit', 'circuit'])
+
+/** Words that make a body part the session's focus: after it ("chest day", "legs today") or before it ("hitting chest"). */
+const FOCUS_AFTER = new Set(['day', 'session', 'workout', 'focu', 'today', 'tonight', 'work'])
+const FOCUS_BEFORE = new Set(['hitting', 'hit', 'training', 'train', 'smashing', 'smash', 'working'])
+function asFocus(ts: string[], i: number): boolean {
+  return FOCUS_AFTER.has(ts[i + 1] ?? '') || FOCUS_BEFORE.has(ts[i - 1] ?? '') || (ts[i - 1] === 'on' && FOCUS_BEFORE.has(ts[i - 2] ?? ''))
+}
 
 interface Read { names: Set<string>; muscles: Set<string>; patterns: string[]; muscleHas: (ws: string[]) => boolean }
 
@@ -124,8 +133,12 @@ export function strayTrainingWord(line: string, facts: TrainingFacts): string | 
     if (used.has(i)) continue
     const w = ts[i]
     if (MOVES.has(w) || KIT.has(w) || SESSION_WORDS.has(w)) { if (!f.names.has(w)) return w; continue }
+    // A BODY PART IS CHECKED ONLY AS THE SESSION'S FOCUS (the lead's re-review, N4): "leg day", "hitting chest today",
+    // "chest session". As a form cue ("chest up", "leg drive", "squeeze your lats", "brace your core") it claims nothing.
+    if (w !== 'leg' && !BODY[w]) continue
+    if (!asFocus(ts, i)) continue
     if (w === 'leg') { if (!f.muscleHas(LEG_MUSCLES)) return w; continue }
-    if (BODY[w]) { if (!f.muscleHas(BODY[w])) return w; continue }
+    if (!f.muscleHas(BODY[w])) return w
   }
   return null
 }

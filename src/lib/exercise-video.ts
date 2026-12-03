@@ -141,14 +141,13 @@ export function linkifyBareUrls(text: string): string {
 
 /**
  * "I CAN'T PLAY VIDEOS IN CHAT" UNDER A VIDEO BUTTON (3 Dec 2026, his assault bike question): where the app draws a video
- * search under the reply, a sentence saying the coach cannot play, show or send a video AND offering no route ("but tap
- * ...", "below") is taken out. A sentence with a route is kept, and nothing else is touched, newlines included.
+ * search under the reply, every sentence saying the coach cannot play, show or send a video is taken out; the button is
+ * the route. Nothing else is touched, newlines included.
  */
 const CANT_VIDEO = /\b(?:can(?:no|['’])?t|unable to|not able to|don['’]?t have a way to)\b[^.!?\n]{0,30}\b(?:play|show|send|share|display|embed|link)\b[^.!?\n]{0,25}\bvideos?\b/i
-const ROUTE = /\b(?:but|instead|tap|open|below|here|button|search|tab|youtube|link)\b/i
 export function withoutCantPlayVideos(text: string): string {
   if (!text) return text
-  const out = text.split('\n').map(line => line.split(/(?<=[.!?])[ \t]+/).filter(p => !(CANT_VIDEO.test(p) && !ROUTE.test(p.replace(CANT_VIDEO, '')))).join(' ')).join('\n')
+  const out = text.split('\n').map(line => line.split(/(?<=[.!?])[ \t]+/).filter(p => !CANT_VIDEO.test(p)).join(' ')).join('\n')
   if (out === text) return text
   return out.trim() ? out.replace(/^\n+|\n+$/g, '') : 'The video search is just below.'
 }
