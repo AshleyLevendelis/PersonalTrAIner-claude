@@ -109,6 +109,14 @@ export function getTimerRecord(profileId: string): TimerRecord | null {
 export const TIMER_CHANGED = 'fitplan-timer'
 /** A timer command from the watch (watch-timer-control.ts), for TimersProvider to run with its own functions. */
 export const WATCH_TIMER_COMMAND = 'fitplan-watch-timer'
+/**
+ * LOG SESSION TAPPED ON THE WATCH (W-B): the finished round is logged by the phone's own Log session (Tools opens its
+ * sheet), never a second log from the watch. Kept until Tools takes it, so it survives Tools mounting afterwards.
+ */
+export const WATCH_TIMER_LOG = 'fitplan-watch-timer-log'
+let watchLogAsked = false
+export function askWatchRoundLog(): void { watchLogAsked = true; try { globalThis.dispatchEvent?.(new Event(WATCH_TIMER_LOG)) } catch { /* nothing listening */ } }
+export function takeWatchRoundLog(): boolean { const was = watchLogAsked; watchLogAsked = false; return was }
 /** What the phone says back to the watch about a command (too late, a changed timer, already running). */
 export const WATCH_TIMER_SAID = 'fitplan-watch-timer-said'
 const changed = () => { try { globalThis.dispatchEvent?.(new Event(TIMER_CHANGED)) } catch { /* nothing listening */ } }

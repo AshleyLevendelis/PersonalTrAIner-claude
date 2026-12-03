@@ -216,15 +216,65 @@ final class PhoneTimer {
      * (watch-timer-control.ts), and the screen follows the note the phone sends back.
      */
 
-    /** The controls under the clock, in order: Reset only when it has finished; Lap first on a running lap timer. */
+    /*
+     * THE ROUND TIMER IN FULL COLOUR (W-B, his mock-up of 3 Dec 2026, with the lead): the whole screen in the phase's
+     * colour, a big time, "ROUND 1 OF 8" over it, the phase word beside it, one "what's next" line, the heart rate pill
+     * on top, "Hold to unlock" while it runs, and "Log session" plus Reset when it is done. The words follow the phone's
+     * own (timer-engine roundSubline), shortened for the wrist.
+     */
+
+    /** Over the time: "ROUND 3 OF 8" ("MINUTE" for an EMOM); a countdown or a clock says what it is. */
+    static String headline(State s, View v) {
+        if ("round".equals(s.kind)) {
+            if ("done".equals(v.phase)) return "ALL " + v.rounds + (s.emom ? " MINUTES" : " ROUNDS");
+            return (s.emom ? "MINUTE " : "ROUND ") + v.round + " OF " + v.rounds;
+        }
+        return kicker(s, v);
+    }
+
+    /** Beside the time: the phase in a word, the phone's (Get ready, Work, Rest, Done); none for a clock. */
+    static String phaseWord(View v) {
+        switch (v.phase) {
+            case "ready": return "READY";
+            case "work": return "WORK";
+            case "rest": return "REST";
+            case "done": return "DONE";
+            default: return "";
+        }
+    }
+
+    /** One line on what happens next: "30s rest next", "Round 9 starts when this hits zero", "Last round". */
+    static String next(State s, View v) {
+        boolean paused = !s.running && !"done".equals(v.phase);
+        if (paused) return "Paused";
+        if (!"round".equals(s.kind)) return "done".equals(v.phase) ? "Time's up" : "countdown".equals(s.kind) ? "Ends when this hits zero" : "";
+        String noun = s.emom ? "Minute " : "Round ";
+        switch (v.phase) {
+            case "ready": return noun + v.round + " starts when this hits zero";
+            case "work":
+                if (v.round >= v.rounds) return s.emom ? "Last minute" : "Last round";
+                if (s.emom || s.rest <= 0) return noun + (v.round + 1) + " starts when this hits zero";
+                return s.rest + "s rest next";
+            case "rest": return noun + Math.min(v.round + 1, v.rounds) + " starts when this hits zero";
+            default: return "Log it on your phone, or reset";
+        }
+    }
+
+    /** Locked against a stray touch while it runs (W-B): the controls show only after "Hold to unlock". */
+    static boolean locked(State s, View v) { return s.running && !"done".equals(v.phase); }
+
+    /** How long the controls stay unlocked after a hold, ms. */
+    static final long UNLOCK_MS = 5_000;
+
+    /** The controls under the clock, in order: a finished round offers Log session and Reset; Lap first on a running lap timer. */
     static String[] controls(State s, View v) {
-        if ("done".equals(v.phase)) return new String[] { "Reset" };
+        if ("done".equals(v.phase)) return "round".equals(s.kind) ? new String[] { "Log session", "Reset" } : new String[] { "Reset" };
         if (s.running) return "lap".equals(s.kind) ? new String[] { "Lap", "Pause", "Reset" } : new String[] { "Pause", "Reset" };
         return new String[] { "Resume", "Reset" };
     }
 
-    /** The command a control sends: "pause", "resume", "reset", "lap". */
-    static String commandOf(String control) { return control.toLowerCase(java.util.Locale.UK); }
+    /** The command a control sends: "pause", "resume", "reset", "lap", "log" (Log session: the phone logs it its own way). */
+    static String commandOf(String control) { return "Log session".equals(control) ? "log" : control.toLowerCase(java.util.Locale.UK); }
 
     /** A countdown preset's words: "5 min". */
     static String minutesLabel(int minutes) { return minutes + " min"; }

@@ -41,6 +41,22 @@ final class WatchStyle {
     static final int RED = Color.parseColor("#FF5C7A");
 
     /** The colour of a phone-timer phase by PhoneTimer.colour's name. */
+    // The ink on each phase's colour: the app's own (--phase-*-ink, RoundField's FIELD), held equal by test:watch-app.
+    static final int INK_READY = Color.parseColor("#12202E");
+    static final int INK_WORK = Color.parseColor("#053026");
+    static final int INK_REST = Color.parseColor("#3A2205");
+    static final int INK_DONE = Color.parseColor("#4A0716");
+
+    /** The ink for a phase's full-colour screen (W-B, his mock-up of 3 Dec 2026). */
+    static int phaseInk(String name) {
+        switch (name) {
+            case "ready": return INK_READY;
+            case "rest": return INK_REST;
+            case "done": return INK_DONE;
+            default: return INK_WORK;
+        }
+    }
+
     static int phaseColor(String name) {
         switch (name) {
             case "ready": return PHASE_READY;

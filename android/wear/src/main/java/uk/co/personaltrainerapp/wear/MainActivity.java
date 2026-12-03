@@ -1089,7 +1089,7 @@ public class MainActivity extends ComponentActivity {
     private final Handler timerBuzz = new Handler(Looper.getMainLooper()); // its own: begin() clears the screen's
     private String timerKey = "off";        // the anchor last acted on
     private android.os.PowerManager.WakeLock timerLock;
-    private Line timerKicker, timerClock, timerLine;
+    private Line timerKicker, timerClock;
 
     /** A note from the phone (or the app opening): follow it. */
     private void onPhoneTimer() {
@@ -1174,24 +1174,37 @@ public class MainActivity extends ComponentActivity {
         }, PhoneTimer.START_WAIT_MS);
     }
 
+    private Line timerNext, timerUnlock;
+    private LinearLayout timerControls;
+    private long unlockedUntil;
+
+    /**
+     * THE PHONE'S TIMER, IN FULL COLOUR (W-B, his mock-up of 3 Dec 2026): the whole face in the phase's colour with its
+     * own ink, "ROUND 1 OF 8" over a big time, the phase word beside it, one "what's next" line, the heart rate pill on
+     * top. While it runs the controls are locked ("Hold to unlock", a long press shows them for a few seconds) so a
+     * sleeve never pauses it; done, a round offers Log session (the phone logs it its own way) and Reset.
+     */
     private void showTimer() {
         PhoneTimer.State t = TodayStore.readTimer(this);
         if (!PhoneTimer.live(t)) { leaveTimer(); return; }
         TodayStore.seeTimer(this, PhoneTimer.key(t));
         begin(Screen.TIMER);
-        space(100);
-        timerKicker = line(28).add("", LABEL, 24, semibold()).spacing(0.18f).max(360);
-        timerClock = line(112).add("0:00", NUM, 112, bold()).glow(14, WatchStyle.alpha(NUM, 0.35f)).max(390);
-        space(4);
-        timerLine = line(40).add("", FG, 32, bold()).max(390);
-        line(30).add("round".equals(t.kind) ? t.name : "Same timer as your phone", MUTED, 24, semibold()).max(360);
+        space(96);
+        timerKicker = line(30).add("", LABEL, 24, bold()).spacing(0.16f).max(360);
+        timerClock = line(124).add("0:00", NUM, 120, bold()).add("", NUM, 26, bold(), 10).max(400);
+        timerNext = line(34).add("", FG, 26, semibold()).max(360);
         grow();
-        // The controls run on the phone's own clock (PhoneTimer.controls); the screen follows the note it sends back.
-        LinearLayout ctl = row();
-        // Each aimed at THIS timer (the lead's review W1): the phone ignores it if the timer has changed since.
+        timerControls = row();
+        timerUnlock = line(44).add("Hold to unlock", FG, 22, semibold()).max(300);
+        timerUnlock.setOnLongClickListener(v -> { unlockedUntil = SystemClock.elapsedRealtime() + PhoneTimer.UNLOCK_MS; drawTimer(); return true; });
+        // Each control aimed at THIS timer (the lead's review W1): the phone ignores it if the timer has changed since.
         String aim = PhoneTimer.target(t);
-        for (String c : PhoneTimer.controls(t, PhoneTimer.at(t, System.currentTimeMillis()))) small(ctl, c, v -> sendTimer(PhoneTimer.commandOf(c), null, null, 0, aim));
+        for (String c : PhoneTimer.controls(t, PhoneTimer.at(t, System.currentTimeMillis()))) small(timerControls, c, v -> {
+            sendTimer(PhoneTimer.commandOf(c), null, null, 0, aim);
+            if ("Log session".equals(c)) toast("Finish logging it on your phone");
+        });
         space(30);
+        unlockedUntil = 0;
         drawTimer();
         timerTicker.run();
     }
@@ -1209,13 +1222,22 @@ public class MainActivity extends ComponentActivity {
         PhoneTimer.State t = TodayStore.readTimer(this);
         if (!PhoneTimer.live(t)) return;
         PhoneTimer.View v = PhoneTimer.at(t, System.currentTimeMillis());
-        int colour = WatchStyle.phaseColor(PhoneTimer.colour(v));
-        timerKicker.text(PhoneTimer.kicker(t, v));
-        timerKicker.color(colour);
-        timerClock.text(LiftFlow.duration("clock".equals(v.phase) ? v.ms : v.ms + 999));
-        timerClock.color(t.running || "done".equals(v.phase) ? NUM : TERTIARY);
-        timerLine.text(PhoneTimer.line(t, v));
-        face.progress(PhoneTimer.filled(v), colour, WatchStyle.SECONDARY, 222, true);
+        boolean clockOnly = "clock".equals(v.phase);
+        // A stopwatch or lap timer keeps the app's own look; the phases fill the face with their colour and ink.
+        int fill = clockOnly ? 0 : WatchStyle.phaseColor(PhoneTimer.colour(v));
+        int ink = clockOnly ? NUM : WatchStyle.phaseInk(PhoneTimer.colour(v));
+        face.fill(fill);
+        timerKicker.text(PhoneTimer.headline(t, v));
+        timerKicker.color(clockOnly ? LABEL : ink);
+        timerClock.text(LiftFlow.duration(clockOnly ? v.ms : v.ms + 999), PhoneTimer.phaseWord(v));
+        timerClock.colorAll(ink);
+        timerNext.text(PhoneTimer.next(t, v));
+        timerNext.color(clockOnly ? FG : ink);
+        boolean locked = PhoneTimer.locked(t, v) && SystemClock.elapsedRealtime() > unlockedUntil;
+        timerControls.setVisibility(locked ? View.GONE : View.VISIBLE);
+        timerUnlock.setVisibility(locked ? View.VISIBLE : View.GONE);
+        timerUnlock.color(clockOnly ? FG : ink);
+        if (clockOnly) face.progress(0f, WatchStyle.MINT, WatchStyle.SECONDARY, 222, false); else face.none();
         redrawLive();
     }
 
@@ -1368,6 +1390,7 @@ public class MainActivity extends ComponentActivity {
         content.removeAllViews();
         scroll = null;
         face.none();
+        face.fill(0);
         if (!pillScreen()) face.pill(false, 0, 0);
         stage = new LinearLayout(this);
         stage.setOrientation(LinearLayout.VERTICAL);

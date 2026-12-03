@@ -796,8 +796,7 @@ async function main() {
       && Object.keys({ ...r, ...cd }).every(k => k === 'v' || k === 'at' || store.includes(`"${k}"`)))
     const m = strip(read(`${W}MainActivity.java`))
     check('the timer screen is drawn from PhoneTimer in the phone\'s colour for the phase, the ring filling, the heart rate pill on top',
-      /int colour = WatchStyle\.phaseColor\(PhoneTimer\.colour\(v\)\);/.test(m) && /timerKicker\.color\(colour\);/.test(m) && /face\.progress\(PhoneTimer\.filled\(v\), colour,/.test(m)
-      && /screen == Screen\.PAUSED \|\| screen == Screen\.TIMER;/.test(m) && /timerLine\.text\(PhoneTimer\.line\(t, v\)\)/.test(m))
+      /WatchStyle\.phaseColor\(PhoneTimer\.colour\(v\)\)/.test(m) && /screen == Screen\.PAUSED \|\| screen == Screen\.TIMER;/.test(m))
     check('...it opens when the phone starts or changes a timer (never over an edit, a running cardio or a summary), follows it, and goes when the phone ends it',
       /a\.onPhoneTimer\(\);/.test(m) && /if \(!PhoneTimer\.live\(t\)\) \{ if \(screen == Screen\.TIMER\) leaveTimer\(\); return; \}/.test(m) && /if \(!busy && PhoneTimer\.autoShow\(t, System\.currentTimeMillis\(\), TodayStore\.timerSeen\(this\)\)\) showTimer\(\);/.test(m) && /screen == Screen\.EDIT \|\| screen == Screen\.CARDIO/.test(m))
     check('...buzzes as the planned intervals do, on its own handler (a new screen never clears them), set again only when the anchor changes',
@@ -805,7 +804,7 @@ async function main() {
     // STARTED FROM THE WATCH (his words 3 Dec 2026): REPLACES "the watch shows, the phone controls". Each control sends a
     // command; nothing on the watch keeps time of its own.
     check('...the watch\'s controls send a command to the phone and keep no clock of their own',
-      /for \(String c : PhoneTimer\.controls\(t, PhoneTimer\.at\(t, System\.currentTimeMillis\(\)\)\)\) small\(ctl, c, v -> sendTimer\(PhoneTimer\.commandOf\(c\), null, null, 0, aim\)\);/.test(m)
+      /for \(String c : PhoneTimer\.controls\(t, PhoneTimer\.at\(t, System\.currentTimeMillis\(\)\)\)\) small\(timerControls, c, v -> \{\s*sendTimer\(PhoneTimer\.commandOf\(c\), null, null, 0, aim\);/.test(m)
       && /e\.put\("type", "timer-cmd"\);/.test(m) && /PhoneLink\.send\(this, e\);[\s\S]{0,120}if \(!"start"\.equals\(cmd\)\) return;/.test(m))
     check('...the Timers list offers the phone\'s round setups, its countdown lengths, the stopwatch and the lap timer, each starting the PHONE\'s timer; the bezel scrolls it; Home and the cardio start open it',
       /for \(String\[\] r : TodayStore\.timerRounds\(this\)\) tile\(r\[1\], r\[2\], false, v -> sendTimer\("start", "round", r\[0\], 0\)\);/.test(m)
@@ -828,7 +827,7 @@ async function main() {
         && /e\.put\("type", "timer-ask"\);[\s\S]{0,120}return send\(c, e\);/.test(pl)
         && /e\.type === 'timer-ask'\)[\s\S]{0,200}resendTimer\?\.\(\)/.test(strip(read('src/lib/watch-bridge.ts'))) && /resendTimer = \(said\?: string\) => \{ lastTimer = null; sendTimer\(said\) \}/.test(strip(read('src/lib/watch-bridge.ts'))))
       check('W1: each control is aimed at the timer on screen (its target), and W2: a start says "Sending", then "Open the app" if the phone has not answered within the wait; what the phone says back is shown once',
-        /String aim = PhoneTimer\.target\(t\);[\s\S]{0,200}sendTimer\(PhoneTimer\.commandOf\(c\), null, null, 0, aim\)/.test(m) && /if \(target != null\) e\.put\("target", target\);/.test(m)
+        /String aim = PhoneTimer\.target\(t\);[\s\S]{0,240}sendTimer\(PhoneTimer\.commandOf\(c\), null, null, 0, aim\)/.test(m) && /if \(target != null\) e\.put\("target", target\);/.test(m)
         && /toast\("Sending to your phone"\);/.test(m) && /if \(!PhoneTimer\.startAnswered\(TodayStore\.readTimer\(this\), before, kind, tapped\)\) toast\(PhoneTimer\.OPEN_PHONE\);[\s\S]{0,40}PhoneTimer\.START_WAIT_MS\);/.test(m)
         && !/toast\("Starting on your phone"\)/.test(m)
         && /if \(t\.saidAt > TodayStore\.timerSaidShown\(this\)[\s\S]{0,140}TodayStore\.timerSaid\(this, t\.saidAt\);\s*toast\(t\.said\);/.test(m))
@@ -849,8 +848,9 @@ async function main() {
         leadInSeconds: 7,
         startRound: (c: unknown) => calls.push('round ' + JSON.stringify(c)), startCountdown: (ms: number) => calls.push('countdown ' + ms),
         startClock: (k: string) => calls.push('clock ' + k), pauseRound: () => calls.push('pauseRound'), resumeRound: () => calls.push('resumeRound'),
-        stop: () => calls.push('stop'), start: () => calls.push('start'), reset: () => calls.push('reset'), lap: () => calls.push('lap'),
+        stop: () => calls.push('stop'), start: () => calls.push('start'), reset: () => calls.push('reset'), lap: () => calls.push('lap'), openLog: () => calls.push('openLog'),
       })
+      const provT0 = strip(read('src/hooks/useTimers.tsx'))
       const run = (e: Record<string, unknown>, rec: Partial<import('../src/lib/timer-store').TimerRecord> = {}) => {
         calls.length = 0
         const full = { mode: 'stopwatch', running: false, accumulatedMs: 0, startedAtIso: null, ...rec } as import('../src/lib/timer-store').TimerRecord
@@ -899,6 +899,18 @@ async function main() {
         && ctl.watchTimerCommand({ cmd: 'start', kind: 'stopwatch', at: now, arrivedAt: now - 15_000 }, now)?.cmd === 'late'
         && ctl.watchTimerCommand({ cmd: 'reset', target: 'stopwatch:p0', at: now, arrivedAt: now - 61_000 }, now) === null
         && /if \("timer-cmd"\.equals\(o\.optString\("type"\)\) && !o\.has\("arrivedAt"\)\) \{ o\.put\("arrivedAt", System\.currentTimeMillis\(\)\); json = o\.toString\(\); \}/.test(strip(read('android/app/src/main/java/uk/co/personaltrainerapp/WatchInbox.java'))))
+      check('W-B: Log session from the watch opens the phone\'s OWN log for a finished round (one route), also just after the "done" note; never for a round still running, paused part-way, or a timer that changed',
+        run({ cmd: 'log', target: `round:p240000` }, { mode: 'round', running: false, accumulatedMs: 240000, roundConfig: { rounds: 8, workSeconds: 20, restSeconds: 10 } }) === 'log :: openLog'
+        && run({ cmd: 'log', target: `round:r${RUN_MS}` }, { mode: 'round', running: false, accumulatedMs: 240000, startedAtIso: RUN_AT, roundConfig: { rounds: 8, workSeconds: 20, restSeconds: 10 } }) === 'log :: openLog'
+        && run({ cmd: 'log', target: `round:r${RUN_MS}` }, { mode: 'round', running: true, startedAtIso: RUN_AT, roundConfig: { rounds: 8, workSeconds: 20, restSeconds: 10 } }) === 'not finished :: '
+        && run({ cmd: 'log', target: 'round:p60000' }, { mode: 'round', running: false, accumulatedMs: 60000, roundConfig: { rounds: 8, workSeconds: 20, restSeconds: 10 } }) === 'not finished :: '
+        && run({ cmd: 'log', target: 'stopwatch:p5000' }, { mode: 'round', running: false, accumulatedMs: 240000, roundConfig: { rounds: 8, workSeconds: 20, restSeconds: 10 } }).startsWith('changed'))
+      {
+        const tools = strip(read('src/components/ToolsTab.tsx')), store = strip(read('src/lib/timer-store.ts'))
+        check('...the phone runs it through Tools\' own Log session sheet (setRoundToLog with the round\'s summary), kept until Tools takes it, and Tools is opened',
+          /const take = \(\) => \{ if \(takeWatchRoundLog\(\) && timers\.roundConfig\) setRoundToLog\(roundLogSummary\(timers\.roundConfig\)\) \}\s*take\(\)\s*globalThis\.addEventListener\?\.\(WATCH_TIMER_LOG, take\)/.test(tools)
+          && /export function askWatchRoundLog\(\): void \{ watchLogAsked = true;/.test(store) && /const openLog = \(\) => \{ askWatchRoundLog\(\); void import\('@\/lib\/open-request'\)\.then\(o => o\.requestOpen\('tools'\)\) \}/.test(provT0))
+      }
       check('NEAR THE LINES: a control 59 s old runs and 61 s old does nothing; a START 9 s old runs, 11 s old is dropped AND the watch is told (W2)',
         ctl.watchTimerCommand({ cmd: 'reset', target: 'stopwatch:p0', at: now - 59_000 }, now) !== null && ctl.watchTimerCommand({ cmd: 'reset', target: 'stopwatch:p0', at: now - 61_000 }, now) === null
         && ctl.watchTimerCommand({ cmd: 'start', kind: 'stopwatch', at: now - 9_000 }, now)?.cmd === 'start'
@@ -912,7 +924,7 @@ async function main() {
       const bridgeT = strip(read('src/lib/watch-bridge.ts')), provT = strip(read('src/hooks/useTimers.tsx'))
       check('...sent with every timer note, and a watch command is handed to the phone\'s timer store, which runs it with its own functions (loaded only when one comes)',
         /presets: watchTimerPresets\(rec\?\.customRoundConfig\)/.test(bridgeT) && /e\.type === 'timer-cmd'[\s\S]{0,200}watchTimerCommand\(e, Date\.now\(\)\)[\s\S]{0,120}new CustomEvent\(WATCH_TIMER_COMMAND, \{ detail: cmd \}\)/.test(bridgeT)
-        && /addEventListener\?\.\(WATCH_TIMER_COMMAND, on\)/.test(provT) && /import\('@\/lib\/watch-timer-control'\)[\s\S]{0,200}applyWatchTimerCommand\(cmd, \{ \.\.\.v, record: recordRef\.current, leadInSeconds: v\.timerPrefs\.countdownSeconds \}\)/.test(provT)
+        && /addEventListener\?\.\(WATCH_TIMER_COMMAND, on\)/.test(provT) && /import\('@\/lib\/watch-timer-control'\)[\s\S]{0,200}applyWatchTimerCommand\(cmd, \{ \.\.\.v, record: recordRef\.current, leadInSeconds: v\.timerPrefs\.countdownSeconds, openLog \}\)/.test(provT)
         && /if \(out\.say\) globalThis\.dispatchEvent\?\.\(new CustomEvent\(WATCH_TIMER_SAID, \{ detail: out\.say \}\)\)/.test(provT))
       // W3: every action reads the record as last WRITTEN, so two commands in one batch act in order.
       const acts = ['start', 'startClock', 'startCountdown', 'stop', 'reset', 'lap', 'pauseRound', 'resumeRound', 'startRound']
@@ -921,11 +933,22 @@ async function main() {
         && /const next = \{ \.\.\.stamped, changedAtIso: new Date\(nowMs\(\)\)\.toISOString\(\) \}\s*recordRef\.current = next/.test(provT) && /recordRef\.current = next\s*setRecord\(next\)/.test(provT),
         acts.filter(n => !new RegExp(`const ${n} = useCallback\\([^)]*\\) => \\{\\s*const record = recordRef\\.current`).test(provT)))
     }
+    {
+      const m2 = strip(read(`${W}MainActivity.java`)), fv = strip(read(`${W}FaceView.java`))
+      check('W-B: the whole face takes the phase\'s colour with its own ink (a clock keeps the app\'s look); ROUND n OF 8 over the time, the phase word beside it, what is next under it; any other screen goes back to the app\'s colour',
+        /face\.fill\(fill\);/.test(m2) && /int fill = clockOnly \? 0 : WatchStyle\.phaseColor\(PhoneTimer\.colour\(v\)\);/.test(m2) && /int ink = clockOnly \? NUM : WatchStyle\.phaseInk\(PhoneTimer\.colour\(v\)\);/.test(m2)
+        && /timerKicker\.text\(PhoneTimer\.headline\(t, v\)\);/.test(m2) && /timerClock\.text\(LiftFlow\.duration\([^;]+, PhoneTimer\.phaseWord\(v\)\);/.test(m2) && /timerNext\.text\(PhoneTimer\.next\(t, v\)\);/.test(m2)
+        && /face\.none\(\);\s*face\.fill\(0\);/.test(m2) && /canvas\.drawColor\(ambient \? Color\.BLACK : fillColor != 0 \? fillColor : WatchStyle\.BG\);/.test(fv))
+      check('W-B: while it runs the controls are hidden behind "Hold to unlock" (a long press shows them for a few seconds); Log session tells him to finish on the phone',
+        /boolean locked = PhoneTimer\.locked\(t, v\) && SystemClock\.elapsedRealtime\(\) > unlockedUntil;\s*timerControls\.setVisibility\(locked \? View\.GONE : View\.VISIBLE\);\s*timerUnlock\.setVisibility\(locked \? View\.VISIBLE : View\.GONE\);/.test(m2)
+        && /timerUnlock\.setOnLongClickListener\(v -> \{ unlockedUntil = SystemClock\.elapsedRealtime\(\) \+ PhoneTimer\.UNLOCK_MS;/.test(m2) && /if \("Log session"\.equals\(c\)\) toast\("Finish logging it on your phone"\);/.test(m2))
+    }
     const style = read(`${W}WatchStyle.java`)
     const jc = (n: string) => new RegExp(`${n} = Color\\.parseColor\\("(#[0-9A-Fa-f]{6})"\\)`).exec(style)?.[1]?.toUpperCase()
     const tk = (n: string) => new RegExp(`--${n}:\\s*(#[0-9A-Fa-f]{6})`).exec(read('src/index.css'))?.[1]?.toUpperCase()
     check('the phase colours are the phone\'s own tokens: get ready, rest amber, done red; work the mint',
       jc('PHASE_READY') === tk('phase-ready') && jc('WARN') === tk('role-warn') && jc('RED') === tk('destructive') && !!tk('role-warn')
+      && ['ready', 'work', 'rest', 'done'].every(ph => jc(`INK_${ph.toUpperCase()}`) === tk(`phase-${ph}-ink`) && !!tk(`phase-${ph}-ink`))
       && /case "ready": return PHASE_READY;\s*case "rest": return WARN;\s*case "done": return RED;\s*default: return MINT;/.test(style), { ready: [jc('PHASE_READY'), tk('phase-ready')], warn: [jc('WARN'), tk('role-warn')], red: [jc('RED'), tk('destructive')] })
   }
 

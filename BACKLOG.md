@@ -2,6 +2,14 @@
 
 Newest first. One line each.
 
+- [x] **W-B: THE ROUND TIMER IN FULL COLOUR ON THE WATCH (3 Dec 2026, Builder W4; his mock-up of 3 Dec, with the lead).**
+  - The whole face is the phase's colour (get ready grey, work mint, rest amber, done red) with the app's own ink on it (`--phase-*-ink`, held equal by `test:watch-app`); "ROUND 3 OF 8" over a big time ("MINUTE" for an EMOM, rounds carried from a switch counted), the phase word beside the time, one "what's next" line in the phone's words shortened ("10s rest next", "Round 4 starts when this hits zero", "Last round"), the heart rate pill on top as before. A stopwatch or lap timer keeps the app's own look.
+  - "Hold to unlock" while it runs: the controls are hidden, a long press shows them for 5 s. (The hardware button and bezel are W-C 2.)
+  - Done, a round offers Log session and Reset. Log session sends `log` (aimed at that timer, and accepted just after the finish like Reset); the phone opens Tools and its OWN Log session sheet for that round (the same `setRoundToLog`), so it is logged once, the phone's way; the watch says "Finish logging it on your phone". Never for a round running or paused part-way.
+  - UX, mine: the phone's log asks for an effort (and for an unplanned round, what it was), so the watch hands over rather than logging blind.
+  - CHECKS: `test:watch-flow` 142 -> 143 (headline, phase word, next line, lock, controls, the carried count), `test:watch-app` 256 -> 260 (Log session both sides, the inks equal to the tokens, the full-colour wiring, the lock). Mutations: 10 tried, 10 caught (the carried-rounds one MISSED first: no fixture had carried rounds; added). `verify:watch-sets` 84 and `verify:tools-2a` 47 green; the Tools sheet opening from a watch Log session is NOT browser-driven (held by source check and the logic test). tsc, no-dead-code green; offline watch compile: the same missing-library symbols, no new kind of error.
+  - BUDGET: first paint 678 -> 679 of 680 kB (the listener on Tools and the store flag). 1 kB left.
+  - UNSURE ON WEAR OS: the look on a real round screen (text sizes at 120 units, the long press on the unlock line); never seen on a watch. NEEDS a phone app and watch rebuild.
 - [x] **THE LEAD'S SHOULDS ON 52ae1cc, S1-S4 (3 Dec 2026, Builder W4).**
   - S1: a Reset aimed at the running round or countdown, arriving after the phone marked it finished, still resets it (a finished round keeps its start; a finished countdown's end must fall inside its length from that start). A Pause so aimed is still refused.
   - S2: the 3-hour midnight grace is for a RUNNING timer only; a paused or finished one from yesterday never takes the watch.

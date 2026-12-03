@@ -50,6 +50,7 @@ import {
   saveTimerRecord,
   WATCH_TIMER_COMMAND,
   WATCH_TIMER_SAID,
+  askWatchRoundLog,
   clearTimerRecord,
   defaultTimerRecord,
   getTimerPrefs,
@@ -618,7 +619,8 @@ export function TimersProvider({ profileId, children }: { profileId: string | un
       const cmd = (ev as CustomEvent).detail
       void import('@/lib/watch-timer-control').then(m => {
         const v = valueRef.current
-        const out = m.applyWatchTimerCommand(cmd, { ...v, record: recordRef.current, leadInSeconds: v.timerPrefs.countdownSeconds })
+        const openLog = () => { askWatchRoundLog(); void import('@/lib/open-request').then(o => o.requestOpen('tools')) }
+        const out = m.applyWatchTimerCommand(cmd, { ...v, record: recordRef.current, leadInSeconds: v.timerPrefs.countdownSeconds, openLog })
         // Anything the watch must be told (a start too late, a changed timer, one already running) goes back to it.
         if (out.say) globalThis.dispatchEvent?.(new CustomEvent(WATCH_TIMER_SAID, { detail: out.say }))
       })

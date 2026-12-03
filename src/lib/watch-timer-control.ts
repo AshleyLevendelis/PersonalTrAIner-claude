@@ -38,7 +38,7 @@ export type WatchTimerCommand =
   | { cmd: 'start'; kind: 'round'; key: string }
   | { cmd: 'start'; kind: 'countdown'; seconds: number }
   | { cmd: 'start'; kind: 'stopwatch' | 'lap' }
-  | { cmd: 'pause' | 'resume' | 'reset' | 'lap'; target: string }
+  | { cmd: 'pause' | 'resume' | 'reset' | 'lap' | 'log'; target: string }
   /** Arrived too late to act on: nothing is done, and the watch is told (W2). */
   | { cmd: 'late'; say: string }
 
@@ -55,6 +55,8 @@ export interface WatchTimerApi {
   start(): void
   reset(): void
   lap(): void
+  /** Opens the phone's own Log session for the finished round (Tools' sheet). */
+  openLog(): void
 }
 
 /**
@@ -93,7 +95,7 @@ export function watchTimerCommand(e: Record<string, unknown>, now: number): Watc
     if (c && now - at > STALE_START_MS) return { cmd: 'late', say: WATCH_START_TOO_LATE }
     return c
   }
-  if ((e.cmd === 'pause' || e.cmd === 'resume' || e.cmd === 'reset' || e.cmd === 'lap') && typeof e.target === 'string' && e.target) return { cmd: e.cmd, target: e.target }
+  if ((e.cmd === 'pause' || e.cmd === 'resume' || e.cmd === 'reset' || e.cmd === 'lap' || e.cmd === 'log') && typeof e.target === 'string' && e.target) return { cmd: e.cmd, target: e.target }
   return null
 }
 
@@ -144,7 +146,7 @@ export function applyWatchTimerCommand(c: WatchTimerCommand, api: WatchTimerApi)
     return { did: c.kind }
   }
   // A CONTROL TAPPED ON ONE TIMER never acts on another (the lead's review W1): a queued Pause meets a newer timer.
-  if (c.target !== timerTarget(r) && !(c.cmd === 'reset' && justFinished(r, c.target))) return { did: 'changed', say: WATCH_TIMER_CHANGED }
+  if (c.target !== timerTarget(r) && !((c.cmd === 'reset' || c.cmd === 'log') && justFinished(r, c.target))) return { did: 'changed', say: WATCH_TIMER_CHANGED }
   if (c.cmd === 'pause') {
     if (!r.running) return { did: 'not running' }
     if (round) api.pauseRound(); else api.stop()
@@ -154,6 +156,12 @@ export function applyWatchTimerCommand(c: WatchTimerCommand, api: WatchTimerApi)
     if (r.running || !(r.accumulatedMs > 0)) return { did: 'nothing to resume' }
     if (round) api.resumeRound(); else api.start()
     return { did: 'resumed' }
+  }
+  if (c.cmd === 'log') {
+    // LOG SESSION FROM THE WATCH (W-B): one route, the phone's own Log session, and only for a round that has finished.
+    if (!round || r.running || !r.roundConfig || r.accumulatedMs < totalRoundSeconds(r.roundConfig) * 1000) return { did: 'not finished' }
+    api.openLog()
+    return { did: 'log' }
   }
   if (c.cmd === 'lap') {
     if (r.mode !== 'lap' || !r.running) return { did: 'not a running lap timer' }

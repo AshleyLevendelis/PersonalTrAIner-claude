@@ -432,6 +432,19 @@ public final class FlowCheck {
             out("pt.controls", String.join(",", PhoneTimer.controls(pr, PhoneTimer.at(pr, T + 12_000))) + "|" + String.join(",", PhoneTimer.controls(paused, PhoneTimer.at(paused, T)))
                 + "|" + String.join(",", PhoneTimer.controls(fin, PhoneTimer.at(fin, T))) + "|" + String.join(",", PhoneTimer.controls(lpRun, PhoneTimer.at(lpRun, T + 5_000)))
                 + "|" + PhoneTimer.commandOf("Resume") + "," + PhoneTimer.minutesLabel(5));
+            // W-B, THE FULL-COLOUR ROUND TIMER: over the time, beside it, what's next, locked while running.
+            StringBuilder wb = new StringBuilder();
+            long[] at = { T + 5_000, T + 12_000, T + 33_000, T + 10_000 + 7 * 30_000 + 1_000 };
+            for (long m : at) { PhoneTimer.View vv = PhoneTimer.at(pr, m); wb.append(PhoneTimer.headline(pr, vv)).append('/').append(PhoneTimer.phaseWord(vv)).append('/').append(PhoneTimer.next(pr, vv)).append('/').append(PhoneTimer.locked(pr, vv)).append('#'); }
+            PhoneTimer.View fv = PhoneTimer.at(fin, T);
+            wb.append(PhoneTimer.headline(fin, fv)).append('/').append(PhoneTimer.phaseWord(fv)).append('/').append(PhoneTimer.next(fin, fv)).append('/').append(PhoneTimer.locked(fin, fv)).append('#');
+            PhoneTimer.View pv = PhoneTimer.at(paused, T);
+            wb.append(PhoneTimer.next(paused, pv)).append('/').append(PhoneTimer.locked(paused, pv)).append('#');
+            PhoneTimer.State em = pt("round", true, T, 0, 10, 60, 0, 0, 0, true);
+            wb.append(PhoneTimer.headline(em, PhoneTimer.at(em, T + 61_000))).append('/').append(PhoneTimer.next(em, PhoneTimer.at(em, T + 61_000))).append('#').append(PhoneTimer.commandOf("Log session"));
+            PhoneTimer.State car = pt("round", true, T, 0, 5, 20, 10, 0, 3, false);
+            wb.append('#').append(PhoneTimer.headline(car, PhoneTimer.at(car, T + 1_000)));
+            out("pt.wb", wb.toString());
             StringBuilder pbz = new StringBuilder();
             for (IntervalFlow.Buzz bb : PhoneTimer.buzzes(pt("round", true, T, 0, 3, 20, 10, 10, 0, false))) pbz.append(bb.atMs / 1000).append(bb.kind.charAt(0)).append(' ');
             out("pt.buzz", pbz.toString().trim());
@@ -680,7 +693,9 @@ check('S2: a timer PAUSED at 23:00 yesterday does not take the watch at 00:30 (t
 check('W1: a control names its timer by kind and anchor (the start while running, the banked time while stopped)', is('pt.target', 'round:r1800000000000,stopwatch:p65000'), got['pt.target'])
 check('W2: a start is answered by a new running timer of that kind, or by the phone saying something after the tap; nothing back, an old remark, another kind or the same timer is not an answer',
   is('pt.answered', 'true,false,true,false,false,false'), got['pt.answered'])
-check('controls from the watch: Pause and Reset while it runs, Resume and Reset paused, Reset only when done, Lap first on a running lap timer', is('pt.controls', 'Pause,Reset|Resume,Reset|Reset|Lap,Pause,Reset|resume,5 min'), got['pt.controls'])
+check('controls from the watch: Pause and Reset while it runs, Resume and Reset paused, a finished round Log session and Reset, Lap first on a running lap timer', is('pt.controls', 'Pause,Reset|Resume,Reset|Log session,Reset|Lap,Pause,Reset|resume,5 min'), got['pt.controls'])
+check('W-B: ROUND n OF 8 over the time, the phase word beside it, one line on what is next (rest next, the next round when this hits zero, Last round), locked while it runs; done says ALL 8 ROUNDS and offers logging; paused unlocked; an EMOM counts minutes; rounds carried from a switch count (4 of 8); Log session sends "log"',
+  is('pt.wb', 'ROUND 1 OF 8/READY/Round 1 starts when this hits zero/true#ROUND 1 OF 8/WORK/10s rest next/true#ROUND 1 OF 8/REST/Round 2 starts when this hits zero/true#ROUND 8 OF 8/WORK/Last round/true#ALL 8 ROUNDS/DONE/Log it on your phone, or reset/false#Paused/false#MINUTE 2 OF 10/Minute 3 starts when this hits zero#log#ROUND 4 OF 8'), got['pt.wb'])
 check('the buzzes: 3-2-1 and work as the get-ready ends, then the planned flow\'s own (rest, 3-2-1 before work after a 10 s rest, the end)',
   is('pt.buzz', '7c 8c 9c 10w 30r 37c 38c 39c 40w 60r 67c 68c 69c 70w 90e'), got['pt.buzz'])
 check('...with no get-ready nothing before round 1, and no 3-2-1 after a rest under 10 s', is('pt.buzzNoLead', '30r 35w 65e'), got['pt.buzzNoLead'])
