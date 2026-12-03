@@ -244,7 +244,15 @@ final class TodayStore {
     // ---------------------------------------------------------------- the phone's timer (1 Dec 2026)
 
     /** The phone's timer as it last sent it (watch-timer.ts). */
-    static void saveTimer(Context c, String json) { prefs(c).edit().putString("timer", json).putLong("timerAt", System.currentTimeMillis()).apply(); }
+    static void saveTimer(Context c, String json) { prefs(c).edit().putString("timer", json).apply(); }
+
+    /** Whether any timer note is kept at all (none after a wipe or a fresh install). */
+    static boolean hasTimer(Context c) { return prefs(c).getString("timer", null) != null; }
+
+    /** The last thing the phone said about a command that the watch has shown, so it is said once (the lead's W1, W2, W4). */
+    static long timerSaidShown(Context c) { return prefs(c).getLong("timerSaid", 0); }
+
+    static void timerSaid(Context c, long at) { prefs(c).edit().putLong("timerSaid", at).apply(); }
 
     /** The timer key last shown on the watch, kept on disk so a resume never brings it back (the lead's review N2). */
     static String timerSeen(Context c) { return prefs(c).getString("timerSeen", ""); }
@@ -267,12 +275,15 @@ final class TodayStore {
             s.countdownMs = Math.max(0, o.optLong("countdownMs", 0));
             s.name = o.optString("name", "");
             s.sentAt = o.optLong("at", 0);
-            s.offsetMs = PhoneTimer.clockOffset(s.sentAt, prefs(c).getLong("timerAt", 0));
+            s.changedAt = o.optLong("changedAt", 0);
+            s.endedAt = o.optLong("endedAt", 0);
+            JSONObject said = o.optJSONObject("said");
+            if (said != null) { s.said = said.optString("text", ""); s.saidAt = said.optLong("at", 0); }
             // ANOTHER PERSON'S TIMER, OR ANOTHER DAY'S, IS NEVER SHOWN (the lead's review N2, N5): the note names the
-            // account it was sent for, and one sent on another day is a timer left behind.
+            // account it was sent for, and a timer whose own start or last change was on another day is one left behind.
             String tag = PhoneLink.account(c).tag;
-            if (tag == null || !tag.equals(o.optString("account", ""))) return s;
-            if (!PhoneTimer.sameDay(s.sentAt, System.currentTimeMillis() + s.offsetMs, java.util.TimeZone.getDefault())) return s;
+            if (tag == null || !tag.equals(o.optString("account", ""))) return new PhoneTimer.State();
+            if (!PhoneTimer.fresh(s, System.currentTimeMillis(), java.util.TimeZone.getDefault())) return s;
             JSONObject r = o.optJSONObject("round");
             if (r != null) {
                 s.rounds = Math.max(0, r.optInt("rounds", 0));

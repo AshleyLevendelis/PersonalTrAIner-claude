@@ -23,7 +23,7 @@ import { isPhoneApp } from './steps-store'
 import { queueWatchSet } from './watch-session'
 import { tracksSteps } from './cardio-kinds'
 import { sameWorkout, watchKcal, watchMetres, watchSteps } from './watch-cardio-live'
-import { getTimerRecord, TIMER_CHANGED, WATCH_TIMER_COMMAND } from './timer-store'
+import { getTimerRecord, TIMER_CHANGED, WATCH_TIMER_COMMAND, WATCH_TIMER_SAID } from './timer-store'
 import { watchTimerFrom } from './watch-timer'
 import { watchTimerPresets, watchTimerCommand } from './watch-timer-control'
 
@@ -88,6 +88,8 @@ export async function publishToday(json: string | null): Promise<boolean> {
  * change to the timer's record, and the same state is not sent twice (the moment it was written aside).
  */
 let lastTimer: string | null = null
+/** Sends the timer note now, held back by nothing (set by the subscription below): the watch asked, or must be told. */
+let resendTimer: ((said?: string) => void) | null = null
 export async function publishTimer(json: string): Promise<boolean> {
   const same = json.replace(/"at":\d+/, '')
   if (same === lastTimer) return false
@@ -203,6 +205,10 @@ export async function applyWatchEvents(events: readonly unknown[], ctx: WatchCon
         // (TimersProvider listens), so there is one clock; the mirror below sends the result back to the watch.
         const cmd = watchTimerCommand(e, Date.now())
         if (cmd) globalThis.dispatchEvent?.(new CustomEvent(WATCH_TIMER_COMMAND, { detail: cmd }))
+      } else if (e.type === 'timer-ask') {
+        // THE WATCH HAS NO TIMER NOTE (wiped, reinstalled, re-paired: the lead's review N5): always answered, never held
+        // back as "the same as last time".
+        resendTimer?.()
       } else if ((e.type === 'set' || e.type === 'set-undo') && typeof e.name === 'string' && num(e.setNumber) != null && typeof e.date === 'string') {
         const undo = e.type === 'set-undo'
         const reps = num(e.reps), kg = num(e.kg)
@@ -398,16 +404,25 @@ export function startWatchBridge(context: () => WatchContext | null): () => void
   void take()
   // THE PHONE'S TIMER, TO THE WATCH (his report 1 Dec 2026): sent as it stands now, and again on every change the
   // timer store announces (a start, pause, resume, skip, the end, a reset). Never a tick: the watch works it out.
-  const sendTimer = () => {
+  const sendTimer = (said?: string) => {
     const ctx = context()
     if (!ctx || stopped) return
     const rec = getTimerRecord(ctx.profileId)
+    const now = Date.now()
     // The phone's own presets ride along, so the watch can start one (his words 3 Dec 2026).
     // Stamped with the account (the lead's review N5): the watch shows a timer only for the account it holds.
-    void publishTimer(JSON.stringify({ ...watchTimerFrom(rec, Date.now()), presets: watchTimerPresets(rec?.customRoundConfig), account: watchAccountTag(ctx.profileId) }))
+    void publishTimer(JSON.stringify({ ...watchTimerFrom(rec, now), presets: watchTimerPresets(rec?.customRoundConfig), account: watchAccountTag(ctx.profileId), ...(said ? { said: { text: said, at: now } } : {}) }))
   }
-  globalThis.addEventListener?.(TIMER_CHANGED, sendTimer)
+  const onChanged = () => sendTimer()
+  resendTimer = (said?: string) => { lastTimer = null; sendTimer(said) }
+  // What the phone's timer store says back about a watch command (too late, a changed timer, already running).
+  const onSaid = (ev: Event) => { const t = (ev as CustomEvent).detail; if (typeof t === 'string' && t) resendTimer?.(t) }
+  globalThis.addEventListener?.(TIMER_CHANGED, onChanged)
+  globalThis.addEventListener?.(WATCH_TIMER_SAID, onSaid)
   sendTimer()
-  return () => { stopped = true; unlisten?.(); document.removeEventListener('visibilitychange', onVisible); globalThis.removeEventListener?.(TIMER_CHANGED, sendTimer) }
+  return () => {
+    stopped = true; unlisten?.(); resendTimer = null; document.removeEventListener('visibilitychange', onVisible)
+    globalThis.removeEventListener?.(TIMER_CHANGED, onChanged); globalThis.removeEventListener?.(WATCH_TIMER_SAID, onSaid)
+  }
 }
 

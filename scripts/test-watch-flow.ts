@@ -393,15 +393,37 @@ public final class FlowCheck {
                 + "#" + (PhoneTimer.elapsed(pt("countdown", true, T, 120_000, 0, 0, 0, 0, 0, false), T + 10_000)) + "#" + PhoneTimer.elapsed(pt("round", true, T, 33_000, 8, 20, 10, 10, 0, false), T + 5_000));
             PhoneTimer.State cdr = pt("countdown", true, T, 120_000, 0, 0, 0, 0, 0, false); cdr.countdownMs = 300_000;
             out("pt.cdResumed", view(cdr, T + 10_000));
-            // THE CLOCK OFFSET (N4): a phone 2 s ahead moves the watch's reading 2 s on; a note 2 minutes late is a delay, not an offset.
-            PhoneTimer.State off = pt("stopwatch", true, T, 0, 0, 0, 0, 0, 0, false); off.offsetMs = PhoneTimer.clockOffset(T + 2_000, T);
-            out("pt.offset", off.offsetMs + "," + PhoneTimer.elapsed(off, T + 10_000) + "," + PhoneTimer.clockOffset(T, T + 120_000) + "," + PhoneTimer.clockOffset(0, T));
-            // WHEN IT MAY TAKE THE SCREEN (N2): changed since last shown; a finished one only in the minute it finished.
+            // DELAY AND CLOCK DIFFERENCE, FED SEPARATELY (the lead's review N4): a stopwatch started at T on the phone.
+            // A note delivered 20 s late on an equal clock: 30 s on, the watch reads the phone's 30 s, not 10 s.
+            PhoneTimer.State late = pt("stopwatch", true, T, 0, 0, 0, 0, 0, 0, false); late.sentAt = T;
+            // A watch clock 2 s behind the phone, the note on time: the watch reads 28 s, out by the difference only.
+            PhoneTimer.State skew = pt("stopwatch", true, T, 0, 0, 0, 0, 0, 0, false); skew.sentAt = T;
+            out("pt.delay", PhoneTimer.elapsed(late, T + 30_000) + "," + PhoneTimer.elapsed(skew, T + 30_000 - 2_000));
+            // WHEN IT MAY TAKE THE SCREEN (N2): changed since last shown; a finished one only in the minute it REALLY
+            // finished (its own end), never because the phone re-sent it an hour later with a fresh send time.
             PhoneTimer.State fresh = pt("round", true, T, 0, 8, 20, 10, 10, 0, false); fresh.sentAt = T;
-            PhoneTimer.State oldDone = pt("round", false, 0, 240_000, 8, 20, 10, 10, 0, false); oldDone.done = true; oldDone.sentAt = T;
+            PhoneTimer.State oldDone = pt("round", false, 0, 240_000, 8, 20, 10, 10, 0, false); oldDone.done = true; oldDone.endedAt = T + 240_000; oldDone.sentAt = T + 3_600_000;
+            PhoneTimer.State ranOut = pt("round", true, T, 0, 8, 20, 10, 10, 0, false); ranOut.sentAt = T + 3_600_000;
+            out("pt.autoShow", PhoneTimer.autoShow(fresh, T + 1_000, "") + "," + PhoneTimer.autoShow(fresh, T + 1_000, PhoneTimer.key(fresh)) + "," + PhoneTimer.autoShow(oldDone, T + 270_000, "")
+                + "," + PhoneTimer.autoShow(oldDone, T + 3_601_000, "") + "," + PhoneTimer.autoShow(ranOut, T + 270_000, "") + "," + PhoneTimer.autoShow(ranOut, T + 3_601_000, "") + "," + PhoneTimer.planMs(fresh));
+            // TODAY'S, FROM THE TIMER ITSELF (N2): midnight UTC at M. A round started at 23:58 is still shown at 00:01; a timer
+            // paused yesterday morning and re-sent just now is not; one paused today is; one with no times at all is not.
             java.util.TimeZone utc = java.util.TimeZone.getTimeZone("UTC");
-            out("pt.autoShow", PhoneTimer.autoShow(fresh, T + 1_000, "") + "," + PhoneTimer.autoShow(fresh, T + 1_000, PhoneTimer.key(fresh)) + "," + PhoneTimer.autoShow(oldDone, T + 30_000, "")
-                + "," + PhoneTimer.autoShow(oldDone, T + 3_600_000, "") + "," + PhoneTimer.sameDay(1_764_806_399_000L, 1_764_806_401_000L, utc) + "," + PhoneTimer.sameDay(1_764_806_401_000L, 1_764_806_500_000L, utc));
+            long M = 1_764_806_400_000L;
+            PhoneTimer.State night = pt("round", true, M - 120_000, 0, 8, 20, 10, 10, 0, false); night.sentAt = M - 120_000;
+            PhoneTimer.State yest = pt("stopwatch", false, 0, 65_000, 0, 0, 0, 0, 0, false); yest.changedAt = M - 14 * 3_600_000L; yest.sentAt = M + 9 * 3_600_000L;
+            PhoneTimer.State today = pt("stopwatch", false, 0, 65_000, 0, 0, 0, 0, 0, false); today.changedAt = M + 8 * 3_600_000L; today.sentAt = M + 9 * 3_600_000L;
+            out("pt.fresh", PhoneTimer.fresh(night, M + 60_000, utc) + "," + PhoneTimer.fresh(yest, M + 9 * 3_600_000L, utc) + "," + PhoneTimer.fresh(today, M + 9 * 3_600_000L, utc)
+                + "," + PhoneTimer.fresh(new PhoneTimer.State(), M, utc) + "," + PhoneTimer.sameDay(M - 1_000, M + 1_000, utc));
+            // AIMED AT ONE TIMER (W1), and WHETHER A START WAS ANSWERED (W2).
+            PhoneTimer.State cdNew = pt("countdown", true, T + 1_500, 0, 0, 0, 0, 0, 0, false); cdNew.countdownMs = 300_000;
+            PhoneTimer.State saidLate = new PhoneTimer.State(); saidLate.said = "too late"; saidLate.saidAt = T + 1_000;
+            PhoneTimer.State saidOld = new PhoneTimer.State(); saidOld.said = "old"; saidOld.saidAt = T - 60_000;
+            out("pt.target", PhoneTimer.target(pt("round", true, T, 0, 8, 20, 10, 10, 0, false)) + "," + PhoneTimer.target(pt("stopwatch", false, 0, 65_000, 0, 0, 0, 0, 0, false)));
+            out("pt.answered", PhoneTimer.startAnswered(cdNew, "off", "countdown", T) + "," + PhoneTimer.startAnswered(new PhoneTimer.State(), "off", "countdown", T)
+                + "," + PhoneTimer.startAnswered(saidLate, "off", "countdown", T) + "," + PhoneTimer.startAnswered(saidOld, "off", "countdown", T)
+                + "," + PhoneTimer.startAnswered(pt("stopwatch", true, T + 1_500, 0, 0, 0, 0, 0, 0, false), "off", "countdown", T)
+                + "," + PhoneTimer.startAnswered(cdNew, PhoneTimer.key(cdNew), "countdown", T));
             // STARTED AND STOPPED FROM THE WATCH (his words, 3 Dec 2026): the controls each state offers.
             PhoneTimer.State lpRun = pt("lap", true, T, 0, 0, 0, 0, 0, 0, false);
             out("pt.controls", String.join(",", PhoneTimer.controls(pr, PhoneTimer.at(pr, T + 12_000))) + "|" + String.join(",", PhoneTimer.controls(paused, PhoneTimer.at(paused, T)))
@@ -645,10 +667,15 @@ check('a stopwatch counts up; a paused lap timer says so', is('pt.clock', 'STOPW
 check('RESUMED (N1): a stopwatch and a lap timer carry on from 1:00 (1:05 five seconds later), a countdown from what was banked; a round re-anchors and never adds it again',
   is('pt.resumed', 'STOPWATCH|work|65||0#LAP TIMER|work|65||0#130000#5000'), got['pt.resumed'])
 check('...a 5:00 countdown paused at 3:00 left and resumed shows 2:50 ten seconds later, not 5:00', is('pt.cdResumed', 'TIMER|work|170||43'), got['pt.cdResumed'])
-check('THE CLOCK OFFSET (N4): a phone 2 s ahead moves the reading on 2 s; a note 2 minutes late is a delay and moves nothing; no send time, no offset',
-  is('pt.offset', '2000,12000,0,0'), got['pt.offset'])
-check('WHEN IT MAY TAKE THE SCREEN (N2): a new timer yes; the same one again (a resume, a set note) no; a finished one only in the minute it finished; another day is another day',
-  is('pt.autoShow', 'true,false,true,false,false,true'), got['pt.autoShow'])
+check('N4, DELAY AND CLOCK DIFFERENCE FED SEPARATELY: a note 20 s late on an equal clock reads the phone\'s 30 s (no 20 s error); a watch 2 s behind reads 28 s, out by the difference and no more',
+  is('pt.delay', '30000,28000'), got['pt.delay'])
+check('WHEN IT MAY TAKE THE SCREEN (N2): a new timer yes; the same one again no; a finished one in the minute it REALLY ended yes, an hour later no though the phone re-sent it just now; a round that ran out with the app closed the same; the plan is 240 s',
+  is('pt.autoShow', 'true,false,true,false,true,false,240000'), got['pt.autoShow'])
+check('TODAY\'S FROM THE TIMER ITSELF (N2): a round started 23:58 still shows at 00:01; paused yesterday and re-sent today, no; paused today, yes; no times, no',
+  is('pt.fresh', 'true,false,true,false,false'), got['pt.fresh'])
+check('W1: a control names its timer by kind and anchor (the start while running, the banked time while stopped)', is('pt.target', 'round:r1800000000000,stopwatch:p65000'), got['pt.target'])
+check('W2: a start is answered by a new running timer of that kind, or by the phone saying something after the tap; nothing back, an old remark, another kind or the same timer is not an answer',
+  is('pt.answered', 'true,false,true,false,false,false'), got['pt.answered'])
 check('controls from the watch: Pause and Reset while it runs, Resume and Reset paused, Reset only when done, Lap first on a running lap timer', is('pt.controls', 'Pause,Reset|Resume,Reset|Reset|Lap,Pause,Reset|resume,5 min'), got['pt.controls'])
 check('the buzzes: 3-2-1 and work as the get-ready ends, then the planned flow\'s own (rest, 3-2-1 before work after a 10 s rest, the end)',
   is('pt.buzz', '7c 8c 9c 10w 30r 37c 38c 39c 40w 60r 67c 68c 69c 70w 90e'), got['pt.buzz'])

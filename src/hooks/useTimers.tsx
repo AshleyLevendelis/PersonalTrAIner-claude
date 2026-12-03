@@ -49,6 +49,7 @@ import {
   getTimerRecord,
   saveTimerRecord,
   WATCH_TIMER_COMMAND,
+  WATCH_TIMER_SAID,
   clearTimerRecord,
   defaultTimerRecord,
   getTimerPrefs,
@@ -170,6 +171,9 @@ export function useTimers(): TimersValue {
 
 export function TimersProvider({ profileId, children }: { profileId: string | undefined; children: React.ReactNode }) {
   const [record, setRecord] = useState<TimerRecord>(() => defaultTimerRecord('stopwatch'))
+  // THE RECORD AS LAST WRITTEN, not as last drawn (the lead's review W3): two watch commands in one batch run before
+  // a render, so the second must see what the first wrote. Every action below reads it.
+  const recordRef = useRef<TimerRecord>(record)
   const [timerPrefs, setPrefsState] = useState<TimerPrefs>(DEFAULT_TIMER_PREFS)
   // The cue effect below closes over one render; a ref lets it read the
   // switches as they are now, so turning beeps off mid-round silences the
@@ -197,14 +201,18 @@ export function TimersProvider({ profileId, children }: { profileId: string | un
     const existing = getTimerRecord(profileId)
     if (!existing) return
     if (existing.mode === 'round' && existing.running && !existing.startedAtIso) {
-      setRecord({ ...existing, running: false })
+      recordRef.current = { ...existing, running: false }
+      setRecord(recordRef.current)
       return
     }
+    recordRef.current = existing
     setRecord(existing)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileId])
 
-  const persist = useCallback((next: TimerRecord) => {
+  const persist = useCallback((stamped: TimerRecord) => {
+    const next = { ...stamped, changedAtIso: new Date(nowMs()).toISOString() }
+    recordRef.current = next
     setRecord(next)
     if (profileId) saveTimerRecord(profileId, next)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -227,12 +235,14 @@ export function TimersProvider({ profileId, children }: { profileId: string | un
   }, [persist])
 
   const start = useCallback(() => {
+    const record = recordRef.current
     if (!profileId) return
     persist({ ...record, running: true, startedAtIso: new Date(nowMs()).toISOString() })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileId, persist, record])
 
   const startClock = useCallback((mode: 'stopwatch' | 'lap') => {
+    const record = recordRef.current
     if (!profileId) return
     if (record.mode === mode && record.running) return
     persist({
@@ -246,6 +256,7 @@ export function TimersProvider({ profileId, children }: { profileId: string | un
   }, [profileId, persist, record])
 
   const startCountdown = useCallback((ms: number, planned?: { activity: string; date: string }) => {
+    const record = recordRef.current
     if (!profileId || !(ms > 0)) return
     setRoundFullScreen(false)
     persist({
@@ -261,6 +272,7 @@ export function TimersProvider({ profileId, children }: { profileId: string | un
   }, [profileId, persist, record])
 
   const stop = useCallback(() => {
+    const record = recordRef.current
     if (!profileId) return
     const elapsed = computeStopwatchElapsedMs(record.accumulatedMs, record.startedAtIso, record.running, nowMs())
     persist({ ...record, running: false, accumulatedMs: elapsed, startedAtIso: null })
@@ -268,6 +280,7 @@ export function TimersProvider({ profileId, children }: { profileId: string | un
   }, [profileId, persist, record])
 
   const reset = useCallback(() => {
+    const record = recordRef.current
     // BACK TO THE CARD. Full screen is a view she asked for on ONE round;
     // carrying it into the next one would flood the tab for a round nobody
     // asked to flood it with.
@@ -284,11 +297,13 @@ export function TimersProvider({ profileId, children }: { profileId: string | un
       ...(record.mode === 'countdown' && record.countdownMs ? { countdownMs: record.countdownMs } : {}),
     }
     if (profileId) saveTimerRecord(profileId, next)
+    recordRef.current = next
     setRecord(next)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileId, record.mode, record.selectedRoundConfig, record.countdownMs])
 
   const lap = useCallback(() => {
+    const record = recordRef.current
     if (!profileId) return
     const elapsed = computeStopwatchElapsedMs(record.accumulatedMs, record.startedAtIso, record.running, nowMs())
     const nextLap: LapEntry = { lapNumber: record.laps.length + 1, elapsedMs: elapsed }
@@ -308,6 +323,7 @@ export function TimersProvider({ profileId, children }: { profileId: string | un
    * computeRoundState is untouched.
    */
   const pauseRound = useCallback(() => {
+    const record = recordRef.current
     if (!profileId || !record.startedAtIso || !record.running) return
     const elapsed = nowMs() - new Date(record.startedAtIso).getTime()
     persist({ ...record, running: false, accumulatedMs: Math.max(0, elapsed), startedAtIso: null })
@@ -315,6 +331,7 @@ export function TimersProvider({ profileId, children }: { profileId: string | un
   }, [profileId, persist, record])
 
   const resumeRound = useCallback(() => {
+    const record = recordRef.current
     if (!profileId || record.running || !record.roundConfig) return
     const anchor = nowMs() - record.accumulatedMs
     persist({ ...record, running: true, startedAtIso: new Date(anchor).toISOString() })
@@ -322,6 +339,7 @@ export function TimersProvider({ profileId, children }: { profileId: string | un
   }, [profileId, persist, record])
 
   const startRound = useCallback((config: RoundConfig) => {
+    const record = recordRef.current
     if (!profileId) return
     setRoundFullScreen(false)
     const now = new Date(nowMs())
@@ -513,7 +531,9 @@ export function TimersProvider({ profileId, children }: { profileId: string | un
       // accumulatedMs is what keeps the finished state alive: once running
       // goes false the anchor is no longer consulted, so without this the
       // completed round would vanish rather than hold the screen.
-      persist({ ...record, running: false, accumulatedMs: totalRoundSeconds(record.roundConfig!) * 1000 })
+      const total = totalRoundSeconds(record.roundConfig!) * 1000
+      const endedAtIso = record.startedAtIso ? new Date(new Date(record.startedAtIso).getTime() + total).toISOString() : null
+      persist({ ...record, running: false, accumulatedMs: total, endedAtIso })
       return
     }
     if (isFirstObservation) return
@@ -534,7 +554,8 @@ export function TimersProvider({ profileId, children }: { profileId: string | un
     if (record.mode !== 'countdown' || !record.running || countdownMs == null || countdownRemainingMs == null) return
     if (countdownRemainingMs > 0) return
     if (!document.hidden) playTimerCue('round-complete', roundCueOpts(prefsRef.current))
-    persist({ ...record, running: false, accumulatedMs: countdownMs, startedAtIso: null })
+    const endedAtIso = record.startedAtIso ? new Date(new Date(record.startedAtIso).getTime() + countdownMs - Math.max(0, record.accumulatedMs)).toISOString() : null
+    persist({ ...record, running: false, accumulatedMs: countdownMs, startedAtIso: null, endedAtIso })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [countdownRemainingMs, record.running, record.mode])
 
@@ -589,14 +610,17 @@ export function TimersProvider({ profileId, children }: { profileId: string | un
 
   // A TIMER STARTED OR STOPPED ON THE WATCH (his words 3 Dec 2026): run with these same functions, so there is one
   // clock. The reader is loaded only when a command arrives (off the first paint).
-  const valueRef = useRef({ value, record })
-  valueRef.current = { value, record }
+  // Commands run in the order they came, each against the record the one before it wrote (recordRef, W3).
+  const valueRef = useRef(value)
+  valueRef.current = value
   useEffect(() => {
     const on = (ev: Event) => {
       const cmd = (ev as CustomEvent).detail
       void import('@/lib/watch-timer-control').then(m => {
-        const { value: v, record: r } = valueRef.current
-        m.applyWatchTimerCommand(cmd, { ...v, record: r, leadInSeconds: v.timerPrefs.countdownSeconds })
+        const v = valueRef.current
+        const out = m.applyWatchTimerCommand(cmd, { ...v, record: recordRef.current, leadInSeconds: v.timerPrefs.countdownSeconds })
+        // Anything the watch must be told (a start too late, a changed timer, one already running) goes back to it.
+        if (out.say) globalThis.dispatchEvent?.(new CustomEvent(WATCH_TIMER_SAID, { detail: out.say }))
       })
     }
     globalThis.addEventListener?.(WATCH_TIMER_COMMAND, on)

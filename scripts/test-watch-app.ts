@@ -786,8 +786,8 @@ async function main() {
     const bridge = strip(read('src/lib/watch-bridge.ts'))
     check('every change to the phone\'s timer record is announced by its store, and the phone app\'s watch bridge (loaded only there) sends it as it stands',
       (strip(read('src/lib/timer-store.ts')).match(/changed\(\)\n\}/g) ?? []).length === 2
-      && /const sendTimer = \(\) => \{[\s\S]{0,160}const rec = getTimerRecord\(ctx\.profileId\)[\s\S]{0,160}void publishTimer\(JSON\.stringify\(\{ \.\.\.watchTimerFrom\(rec, Date\.now\(\)\)/.test(bridge)
-      && /globalThis\.addEventListener\?\.\(TIMER_CHANGED, sendTimer\)\s*sendTimer\(\)/.test(bridge) && !/from '@\/lib\/watch-timer|from '\.\/watch-timer/.test(hook) && wt.length > 0)
+      && /const sendTimer = \(said\?: string\) => \{[\s\S]{0,160}const rec = getTimerRecord\(ctx\.profileId\)[\s\S]{0,200}void publishTimer\(JSON\.stringify\(\{ \.\.\.watchTimerFrom\(rec, now\)/.test(bridge)
+      && /const onChanged = \(\) => sendTimer\(\)/.test(bridge) && /globalThis\.addEventListener\?\.\(TIMER_CHANGED, onChanged\)[\s\S]{0,80}sendTimer\(\)/.test(bridge) && !/from '@\/lib\/watch-timer|from '\.\/watch-timer/.test(hook) && wt.length > 0)
     check('the phone app puts it on its own road, /pt/timer, and the watch listens there',
       /public void publishTimer\(PluginCall call\) \{ publish\(call, "\/pt\/timer"\); \}/.test(read('android/app/src/main/java/uk/co/personaltrainerapp/WatchBridgePlugin.java'))
       && /TIMER_PATH = "\/pt\/timer"/.test(read(`${W}Protocol.java`)) && /if \(Protocol\.TIMER_PATH\.equals\(path\)\) \{[\s\S]{0,260}TodayStore\.saveTimer\(this, tj\);/.test(read(`${W}TodayListenerService.java`)))
@@ -805,8 +805,8 @@ async function main() {
     // STARTED FROM THE WATCH (his words 3 Dec 2026): REPLACES "the watch shows, the phone controls". Each control sends a
     // command; nothing on the watch keeps time of its own.
     check('...the watch\'s controls send a command to the phone and keep no clock of their own',
-      /for \(String c : PhoneTimer\.controls\(t, PhoneTimer\.at\(t, System\.currentTimeMillis\(\)\)\)\) small\(ctl, c, v -> sendTimer\(PhoneTimer\.commandOf\(c\), null, null, 0\)\);/.test(m)
-      && /e\.put\("type", "timer-cmd"\);/.test(m) && /PhoneLink\.send\(this, e\);[\s\S]{0,80}if \("start"\.equals\(cmd\)\)/.test(m))
+      /for \(String c : PhoneTimer\.controls\(t, PhoneTimer\.at\(t, System\.currentTimeMillis\(\)\)\)\) small\(ctl, c, v -> sendTimer\(PhoneTimer\.commandOf\(c\), null, null, 0, aim\)\);/.test(m)
+      && /e\.put\("type", "timer-cmd"\);/.test(m) && /PhoneLink\.send\(this, e\);[\s\S]{0,120}if \(!"start"\.equals\(cmd\)\) return;/.test(m))
     check('...the Timers list offers the phone\'s round setups, its countdown lengths, the stopwatch and the lap timer, each starting the PHONE\'s timer; the bezel scrolls it; Home and the cardio start open it',
       /for \(String\[\] r : TodayStore\.timerRounds\(this\)\) tile\(r\[1\], r\[2\], false, v -> sendTimer\("start", "round", r\[0\], 0\)\);/.test(m)
       && /for \(int m : TodayStore\.timerMinutes\(this\)\) tile\(PhoneTimer\.minutesLabel\(m\), "Countdown", false, v -> sendTimer\("start", "countdown", null, m \* 60\)\);/.test(m)
@@ -815,17 +815,28 @@ async function main() {
     {
       const ts2 = read(`${W}TodayStore.java`)
       check('N2/N5: the watch shows a timer only for the account it holds and only from today (a timer finished yesterday is never read back)',
-        /String tag = PhoneLink\.account\(c\)\.tag;\s*if \(tag == null \|\| !tag\.equals\(o\.optString\("account", ""\)\)\) return s;\s*if \(!PhoneTimer\.sameDay\(s\.sentAt, System\.currentTimeMillis\(\) \+ s\.offsetMs, java\.util\.TimeZone\.getDefault\(\)\)\) return s;/.test(ts2))
+        /String tag = PhoneLink\.account\(c\)\.tag;\s*if \(tag == null \|\| !tag\.equals\(o\.optString\("account", ""\)\)\) return new PhoneTimer\.State\(\);\s*if \(!PhoneTimer\.fresh\(s, System\.currentTimeMillis\(\), java\.util\.TimeZone\.getDefault\(\)\)\) return s;/.test(ts2)
+        && /s\.changedAt = o\.optLong\("changedAt", 0\);/.test(ts2) && /s\.endedAt = o\.optLong\("endedAt", 0\);/.test(ts2))
       check('N2: it takes the screen only when it has changed since the watch last showed it, a key kept ON DISK; showing it records the key',
         /PhoneTimer\.autoShow\(t, System\.currentTimeMillis\(\), TodayStore\.timerSeen\(this\)\)\) showTimer\(\);/.test(m) && /TodayStore\.seeTimer\(this, PhoneTimer\.key\(t\)\);\s*begin\(Screen\.TIMER\);/.test(m)
         && /putString\("timerSeen", key\)/.test(ts2) && !/timerLeftKey/.test(m))
-      check('N1/N4: the buzzes count from the timer\'s own elapsed time (banked included), and the offset comes from the phone\'s `at` against the arrival time',
-        /long since = PhoneTimer\.elapsed\(t, System\.currentTimeMillis\(\)\);/.test(m) && /s\.offsetMs = PhoneTimer\.clockOffset\(s\.sentAt, prefs\(c\)\.getLong\("timerAt", 0\)\);/.test(ts2) && /putLong\("timerAt", System\.currentTimeMillis\(\)\)/.test(ts2))
+      check('N1/N4: the buzzes count from the timer\'s own elapsed time (banked included), and no per-note clock offset is applied anywhere (a late note is not a clock difference)',
+        /long since = PhoneTimer\.elapsed\(t, System\.currentTimeMillis\(\)\);/.test(m) && !/offsetMs|clockOffset|timerAt/.test(ts2 + m + strip(read(`${W}PhoneTimer.java`))))
+      const ls = strip(read(`${W}TodayListenerService.java`)), pl = strip(read(`${W}PhoneLink.java`))
+      check('N5: the watch asks for the phone\'s timer on start-up and when an account note comes with no timer kept; the phone always answers, bypassing its "same as last time"',
+        /askPermissions\(\);\s*PhoneLink\.askTimer\(this\);/.test(m) && /PhoneLink\.onAccountNote\(this, json\);\s*if \(!TodayStore\.hasTimer\(this\)\) PhoneLink\.askTimer\(this\);/.test(ls)
+        && /e\.put\("type", "timer-ask"\);[\s\S]{0,120}return send\(c, e\);/.test(pl)
+        && /e\.type === 'timer-ask'\)[\s\S]{0,200}resendTimer\?\.\(\)/.test(strip(read('src/lib/watch-bridge.ts'))) && /resendTimer = \(said\?: string\) => \{ lastTimer = null; sendTimer\(said\) \}/.test(strip(read('src/lib/watch-bridge.ts'))))
+      check('W1: each control is aimed at the timer on screen (its target), and W2: a start says "Sending", then "Open the app" if the phone has not answered within the wait; what the phone says back is shown once',
+        /String aim = PhoneTimer\.target\(t\);[\s\S]{0,200}sendTimer\(PhoneTimer\.commandOf\(c\), null, null, 0, aim\)/.test(m) && /if \(target != null\) e\.put\("target", target\);/.test(m)
+        && /toast\("Sending to your phone"\);/.test(m) && /if \(!PhoneTimer\.startAnswered\(TodayStore\.readTimer\(this\), before, kind, tapped\)\) toast\(PhoneTimer\.OPEN_PHONE\);[\s\S]{0,40}PhoneTimer\.START_WAIT_MS\);/.test(m)
+        && !/toast\("Starting on your phone"\)/.test(m)
+        && /if \(t\.saidAt > TodayStore\.timerSaidShown\(this\)[\s\S]{0,140}TodayStore\.timerSaid\(this, t\.saidAt\);\s*toast\(t\.said\);/.test(m))
       check('N3: a row with no weight is sent, said ("Type its weight on your phone") and moved past, never ticked done',
         /if \(LiftFlow\.warmupByFeel\(x, n\)\) \{ TodayStore\.waitWarm\(this, x, n\); toast\(LiftFlow\.TYPE_WEIGHT_ON_PHONE\); \}\s*else TodayStore\.tickWarm\(this, x, n\);/.test(m))
       const br = strip(read('src/lib/watch-bridge.ts'))
       check('N5: the phone stamps the timer note with the account, and forgets the last note sent on sign-out so the next account\'s is sent afresh',
-        /account: watchAccountTag\(ctx\.profileId\) \}\)\)/.test(br) && /export async function clearWatchOnSignOut[\s\S]{0,400}lastTimer = null/.test(br))
+        /account: watchAccountTag\(ctx\.profileId\), \.\.\.\(said \?/.test(br) && /export async function clearWatchOnSignOut[\s\S]{0,400}lastTimer = null/.test(br))
     }
     const tsT = read(`${W}TodayStore.java`)
     check('...the watch reads the presets the phone sends with its timer note', /optJSONObject\("presets"\)[\s\S]{0,80}optJSONArray\("rounds"\)/.test(tsT) && /optJSONArray\("countdownMinutes"\)/.test(tsT))
@@ -840,7 +851,17 @@ async function main() {
         startClock: (k: string) => calls.push('clock ' + k), pauseRound: () => calls.push('pauseRound'), resumeRound: () => calls.push('resumeRound'),
         stop: () => calls.push('stop'), start: () => calls.push('start'), reset: () => calls.push('reset'), lap: () => calls.push('lap'),
       })
-      const run = (e: Record<string, unknown>, rec: Partial<import('../src/lib/timer-store').TimerRecord> = {}) => { calls.length = 0; const c = ctl.watchTimerCommand({ at: now, ...e }, now); return c ? ctl.applyWatchTimerCommand(c, api(rec)) + ' :: ' + calls.join(';') : 'refused' }
+      const run = (e: Record<string, unknown>, rec: Partial<import('../src/lib/timer-store').TimerRecord> = {}) => {
+        calls.length = 0
+        const full = { mode: 'stopwatch', running: false, accumulatedMs: 0, startedAtIso: null, ...rec } as import('../src/lib/timer-store').TimerRecord
+        // A control aimed at the record as it stands, unless the event names its own target (the W1 fixtures do).
+        const aim = `${full.mode}:${full.running && full.startedAtIso ? 'r' + new Date(full.startedAtIso).getTime() : 'p' + full.accumulatedMs}`
+        const c = ctl.watchTimerCommand({ at: now, ...(e.cmd !== 'start' ? { target: aim } : {}), ...e }, now)
+        if (!c) return 'refused'
+        const o = ctl.applyWatchTimerCommand(c, api(rec))
+        return o.did + ' :: ' + calls.join(';') + (o.say ? ' :: ' + o.say : '')
+      }
+      const RUN_AT = '2026-12-03T10:00:00.000Z', RUN_MS = Date.parse(RUN_AT)
       check('6b. a round from the watch starts the phone\'s own startRound with that preset and his countdown lead-in',
         run({ cmd: 'start', kind: 'round', key: 'tabata' }) === 'round tabata :: round {"rounds":8,"workSeconds":20,"restSeconds":10,"leadInSeconds":7}', run({ cmd: 'start', kind: 'round', key: 'tabata' }))
       check('...his own round ("custom") is his saved custom setup; an unknown key starts nothing',
@@ -848,12 +869,27 @@ async function main() {
       check('...a countdown, a stopwatch and a lap timer start through the phone\'s own functions',
         run({ cmd: 'start', kind: 'countdown', seconds: 300 }) === 'countdown 300s :: countdown 300000' && run({ cmd: 'start', kind: 'stopwatch' }) === 'stopwatch :: clock stopwatch' && run({ cmd: 'start', kind: 'lap' }) === 'lap :: clock lap')
       check('...pause and resume: a round by its own pause/resume (the anchor moves), a clock by stop/start; nothing to do says so',
-        run({ cmd: 'pause' }, { mode: 'round', running: true }) === 'paused :: pauseRound' && run({ cmd: 'pause' }, { mode: 'countdown', running: true }) === 'paused :: stop'
+        run({ cmd: 'pause' }, { mode: 'round', running: true, startedAtIso: RUN_AT }) === 'paused :: pauseRound' && run({ cmd: 'pause' }, { mode: 'countdown', running: true, startedAtIso: RUN_AT }) === 'paused :: stop'
         && run({ cmd: 'resume' }, { mode: 'round', accumulatedMs: 5000 }) === 'resumed :: resumeRound' && run({ cmd: 'resume' }, { mode: 'stopwatch', accumulatedMs: 5000 }) === 'resumed :: start'
         && run({ cmd: 'pause' }) === 'not running :: ' && run({ cmd: 'resume' }) === 'nothing to resume :: ')
-      check('...lap only on a running lap timer; reset always', run({ cmd: 'lap' }, { mode: 'lap', running: true }) === 'lap :: lap' && run({ cmd: 'lap' }, { mode: 'stopwatch', running: true }) === 'not a running lap timer :: ' && run({ cmd: 'reset' }) === 'reset :: reset')
-      check('...a command over a minute old (queued while the phone was out of reach) or malformed does nothing',
-        ctl.watchTimerCommand({ cmd: 'start', kind: 'stopwatch', at: now - 61_000 }, now) === null && ctl.watchTimerCommand({ cmd: 'start', kind: 'stopwatch', at: now - 59_000 }, now) !== null
+      check('...lap only on a running lap timer; reset always', run({ cmd: 'lap' }, { mode: 'lap', running: true, startedAtIso: RUN_AT }) === 'lap :: lap' && run({ cmd: 'lap' }, { mode: 'stopwatch', running: true, startedAtIso: RUN_AT }) === 'not a running lap timer :: ' && run({ cmd: 'reset' }) === 'reset :: reset')
+      check('W1: a control with no target is malformed; one aimed at a timer that has CHANGED between the tap and the delivery does nothing and tells the watch',
+        ctl.watchTimerCommand({ cmd: 'pause', at: now }, now) === null
+        && run({ cmd: 'pause', target: `countdown:r${RUN_MS}` }, { mode: 'countdown', running: true, startedAtIso: '2026-12-03T10:05:00.000Z' }) === 'changed ::  :: That timer had changed on your phone, so nothing was done.'
+        && run({ cmd: 'reset', target: `round:r${RUN_MS}` }, { mode: 'stopwatch', running: true, startedAtIso: RUN_AT }) === 'changed ::  :: That timer had changed on your phone, so nothing was done.'
+        && run({ cmd: 'resume', target: 'stopwatch:p5000' }, { mode: 'stopwatch', accumulatedMs: 9000 }) === 'changed ::  :: That timer had changed on your phone, so nothing was done.'
+        && run({ cmd: 'pause', target: `round:r${RUN_MS}` }, { mode: 'round', running: true, startedAtIso: RUN_AT }) === 'paused :: pauseRound')
+      check('W4: a second tap on the round running on the phone does not restart it (said); another round, or the same one finished, does',
+        run({ cmd: 'start', kind: 'round', key: 'tabata' }, { mode: 'round', running: true, startedAtIso: RUN_AT, roundConfig: { rounds: 8, workSeconds: 20, restSeconds: 10, leadInSeconds: 7 } }) === 'already running ::  :: Tabata is already running on your phone.'
+        && run({ cmd: 'start', kind: 'round', key: 'custom' }, { mode: 'round', running: true, startedAtIso: RUN_AT, roundConfig: { rounds: 8, workSeconds: 20, restSeconds: 10 } }).startsWith('round custom :: round')
+        && run({ cmd: 'start', kind: 'round', key: 'tabata' }, { mode: 'round', running: false, accumulatedMs: 240000, roundConfig: { rounds: 8, workSeconds: 20, restSeconds: 10 } }).startsWith('round tabata :: round')
+        && run({ cmd: 'start', kind: 'countdown', seconds: 300 }, { mode: 'countdown', running: true, startedAtIso: RUN_AT, countdownMs: 300000 }) === 'already running ::  :: That countdown is already running on your phone.'
+        && run({ cmd: 'start', kind: 'stopwatch' }, { mode: 'stopwatch', running: true, startedAtIso: RUN_AT }) === 'already running ::  :: The stopwatch is already running on your phone.')
+      check('NEAR THE LINES: a control 59 s old runs and 61 s old does nothing; a START 9 s old runs, 11 s old is dropped AND the watch is told (W2)',
+        ctl.watchTimerCommand({ cmd: 'reset', target: 'stopwatch:p0', at: now - 59_000 }, now) !== null && ctl.watchTimerCommand({ cmd: 'reset', target: 'stopwatch:p0', at: now - 61_000 }, now) === null
+        && ctl.watchTimerCommand({ cmd: 'start', kind: 'stopwatch', at: now - 9_000 }, now)?.cmd === 'start'
+        && run({ cmd: 'start', kind: 'stopwatch', at: now - 11_000 }) === "too late ::  :: That start reached your phone too late, so it didn't start. Tap it again."
+        && ctl.watchTimerCommand({ cmd: 'start', kind: 'stopwatch', at: now - 61_000 }, now) === null
         && ctl.watchTimerCommand({ cmd: 'start', kind: 'stopwatch' }, now) === null && ctl.watchTimerCommand({ cmd: 'start', kind: 'countdown', seconds: -5, at: now }, now) === null && ctl.watchTimerCommand({ cmd: 'explode', at: now }, now) === null)
       const pre = ctl.watchTimerPresets({ rounds: 6, workSeconds: 45, restSeconds: 15 })
       check('the presets sent are the phone\'s: his own round first, then every protocol the phone offers, and its countdown chips',
@@ -862,7 +898,14 @@ async function main() {
       const bridgeT = strip(read('src/lib/watch-bridge.ts')), provT = strip(read('src/hooks/useTimers.tsx'))
       check('...sent with every timer note, and a watch command is handed to the phone\'s timer store, which runs it with its own functions (loaded only when one comes)',
         /presets: watchTimerPresets\(rec\?\.customRoundConfig\)/.test(bridgeT) && /e\.type === 'timer-cmd'[\s\S]{0,200}watchTimerCommand\(e, Date\.now\(\)\)[\s\S]{0,120}new CustomEvent\(WATCH_TIMER_COMMAND, \{ detail: cmd \}\)/.test(bridgeT)
-        && /addEventListener\?\.\(WATCH_TIMER_COMMAND, on\)/.test(provT) && /import\('@\/lib\/watch-timer-control'\)[\s\S]{0,200}applyWatchTimerCommand\(cmd, \{ \.\.\.v, record: r, leadInSeconds: v\.timerPrefs\.countdownSeconds \}\)/.test(provT))
+        && /addEventListener\?\.\(WATCH_TIMER_COMMAND, on\)/.test(provT) && /import\('@\/lib\/watch-timer-control'\)[\s\S]{0,200}applyWatchTimerCommand\(cmd, \{ \.\.\.v, record: recordRef\.current, leadInSeconds: v\.timerPrefs\.countdownSeconds \}\)/.test(provT)
+        && /if \(out\.say\) globalThis\.dispatchEvent\?\.\(new CustomEvent\(WATCH_TIMER_SAID, \{ detail: out\.say \}\)\)/.test(provT))
+      // W3: every action reads the record as last WRITTEN, so two commands in one batch act in order.
+      const acts = ['start', 'startClock', 'startCountdown', 'stop', 'reset', 'lap', 'pauseRound', 'resumeRound', 'startRound']
+      check('W3: every timer action reads the record as last written (recordRef), and every write keeps it',
+        acts.every(n => new RegExp(`const ${n} = useCallback\\([^)]*\\) => \\{\\s*const record = recordRef\\.current`).test(provT))
+        && /const next = \{ \.\.\.stamped, changedAtIso: new Date\(nowMs\(\)\)\.toISOString\(\) \}\s*recordRef\.current = next/.test(provT) && /recordRef\.current = next\s*setRecord\(next\)/.test(provT),
+        acts.filter(n => !new RegExp(`const ${n} = useCallback\\([^)]*\\) => \\{\\s*const record = recordRef\\.current`).test(provT)))
     }
     const style = read(`${W}WatchStyle.java`)
     const jc = (n: string) => new RegExp(`${n} = Color\\.parseColor\\("(#[0-9A-Fa-f]{6})"\\)`).exec(style)?.[1]?.toUpperCase()

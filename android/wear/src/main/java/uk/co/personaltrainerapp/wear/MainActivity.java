@@ -121,6 +121,9 @@ public class MainActivity extends ComponentActivity {
         root.setBackgroundColor(WatchStyle.BG);
         setContentView(root);
         askPermissions();
+        // AFTER A WIPE, A REINSTALL OR A RE-PAIR the watch holds no timer note, and the phone would not re-send one it
+        // thinks the watch already has (the lead's review N5 gap): ask, and the phone always answers.
+        PhoneLink.askTimer(this);
     }
 
     @Override
@@ -1091,6 +1094,11 @@ public class MainActivity extends ComponentActivity {
     /** A note from the phone (or the app opening): follow it. */
     private void onPhoneTimer() {
         PhoneTimer.State t = TodayStore.readTimer(this);
+        // WHAT THE PHONE SAID about a command (a start too late, a timer that had changed, one already running): once.
+        if (t.saidAt > TodayStore.timerSaidShown(this) && !t.said.isEmpty() && Math.abs(System.currentTimeMillis() - t.saidAt) <= 60_000) {
+            TodayStore.timerSaid(this, t.saidAt);
+            toast(t.said);
+        }
         String key = PhoneTimer.key(t);
         if (!key.equals(timerKey)) { timerKey = key; scheduleTimerBuzzes(t); }
         if (!PhoneTimer.live(t)) { if (screen == Screen.TIMER) leaveTimer(); return; }
@@ -1138,7 +1146,12 @@ public class MainActivity extends ComponentActivity {
     }
 
     /** A command for the phone's timer (watch-timer-control.ts reads it); the phone's note brings the screen. */
-    private void sendTimer(String cmd, String kind, String key, int seconds) {
+    private void sendTimer(String cmd, String kind, String key, int seconds) { sendTimer(cmd, kind, key, seconds, null); }
+
+    private final Handler startWait = new Handler(Looper.getMainLooper());
+
+    private void sendTimer(String cmd, String kind, String key, int seconds, String target) {
+        long tapped = System.currentTimeMillis();
         try {
             JSONObject e = new JSONObject();
             e.put("type", "timer-cmd");
@@ -1146,10 +1159,19 @@ public class MainActivity extends ComponentActivity {
             if (kind != null) e.put("kind", kind);
             if (key != null) e.put("key", key);
             if (seconds > 0) e.put("seconds", seconds);
-            e.put("at", System.currentTimeMillis());
+            if (target != null) e.put("target", target);
+            e.put("at", tapped);
             PhoneLink.send(this, e);
         } catch (Exception ignored) { /* our own object */ }
-        if ("start".equals(cmd)) toast("Starting on your phone");
+        if (!"start".equals(cmd)) return;
+        // NEVER SAYS IT STARTED (the lead's review W2): "Sending", and if the phone has not answered within a few
+        // seconds (its app closed), the watch says to open it. The timer screen opens when the phone's note comes back.
+        toast("Sending to your phone");
+        String before = PhoneTimer.key(TodayStore.readTimer(this));
+        startWait.removeCallbacksAndMessages(null);
+        startWait.postDelayed(() -> {
+            if (!PhoneTimer.startAnswered(TodayStore.readTimer(this), before, kind, tapped)) toast(PhoneTimer.OPEN_PHONE);
+        }, PhoneTimer.START_WAIT_MS);
     }
 
     private void showTimer() {
@@ -1166,7 +1188,9 @@ public class MainActivity extends ComponentActivity {
         grow();
         // The controls run on the phone's own clock (PhoneTimer.controls); the screen follows the note it sends back.
         LinearLayout ctl = row();
-        for (String c : PhoneTimer.controls(t, PhoneTimer.at(t, System.currentTimeMillis()))) small(ctl, c, v -> sendTimer(PhoneTimer.commandOf(c), null, null, 0));
+        // Each aimed at THIS timer (the lead's review W1): the phone ignores it if the timer has changed since.
+        String aim = PhoneTimer.target(t);
+        for (String c : PhoneTimer.controls(t, PhoneTimer.at(t, System.currentTimeMillis()))) small(ctl, c, v -> sendTimer(PhoneTimer.commandOf(c), null, null, 0, aim));
         space(30);
         drawTimer();
         timerTicker.run();

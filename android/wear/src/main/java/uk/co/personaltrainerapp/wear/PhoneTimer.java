@@ -28,10 +28,15 @@ final class PhoneTimer {
         boolean emom;
         long countdownMs;
         String name = "";
-        /** When the phone sent it, on the phone's clock (watch-timer.ts `at`). */
+        /** When the phone sent it, on the phone's clock (watch-timer.ts `at`). A RE-SEND carries a fresh one, so this
+         *  never says when the timer itself changed (the lead's review N2 gap): `changedAt` and `endedAt` do. */
         long sentAt;
-        /** The phone's clock minus the watch's, worked out from `at` on arrival (0 when unknown): the lead's review N4. */
-        long offsetMs;
+        /** When the phone's record last changed (a start, pause, resume), and when a finished one really ended
+         *  (its anchor plus its length, even when the phone noticed late). 0 from an older phone. */
+        long changedAt, endedAt;
+        /** Something the phone said back about a command (a stale start, a changed timer, one already running). */
+        String said = "";
+        long saidAt;
     }
 
     /** Where it stands: ready, work, rest, done, or clock (a stopwatch counting up); time left (or elapsed); the round. */
@@ -51,24 +56,67 @@ final class PhoneTimer {
      * The time on it, by the phone's own rule (the lead's review N1): a round is anchored on its start alone (a resume
      * re-anchors it, timer-engine computeRoundState); a stopwatch, lap timer or countdown is what was banked before
      * this run PLUS the run (timer-engine computeStopwatchElapsedMs), so a resumed one carries on where it stopped.
-     * `now` is the watch's clock, moved onto the phone's by the offset.
+     *
+     * NO CLOCK CORRECTION (the lead's review N4, 3 Dec 2026). The watch's clock is read as the phone's. A one-way note
+     * cannot tell a late delivery from a clock difference (send time minus arrival is the difference MINUS the delay),
+     * so the old per-note offset made a note 20 s late run the watch 20 s behind for the whole timer. The least-delayed
+     * of several notes would estimate it, but a timer usually has one note (its start), so one late note would still
+     * set the error. A paired Wear OS watch takes its time from the phone and the network, so the real difference is
+     * well under a second: a delay is now never an error, and a clock difference shows as itself, no larger.
      */
     static long elapsed(State s, long now) {
         if (!s.running) return Math.max(0, s.elapsedMs);
-        long run = Math.max(0, now + s.offsetMs - s.startedAt);
+        long run = Math.max(0, now - s.startedAt);
         return "round".equals(s.kind) ? run : Math.max(0, s.elapsedMs) + run;
     }
 
-    /**
-     * The clock difference worth correcting (the lead's review N4): the phone's send time minus the watch's arrival
-     * time. A note can also arrive late (the watch was out of reach), which reads exactly like a clock difference, so
-     * anything over 30 seconds is taken for a delay and ignored: paired clocks are seconds apart, not minutes.
-     */
-    static long clockOffset(long sentAt, long receivedAt) {
-        if (sentAt <= 0 || receivedAt <= 0) return 0;
-        long d = sentAt - receivedAt;
-        return Math.abs(d) <= 30_000 ? d : 0;
+    /** The whole run, ms: a round's get-ready and rounds (no rest after the last); a countdown's length; 0 for a clock. */
+    static long planMs(State s) {
+        if ("round".equals(s.kind)) return s.leadIn * 1000L + s.rounds * (s.work + s.rest) * 1000L - s.rest * 1000L;
+        if ("countdown".equals(s.kind)) return s.countdownMs;
+        return 0;
     }
+
+    /** When it finishes or finished, on the clock: the timer's OWN end (start plus what is left), never the send time. */
+    static long endAt(State s) {
+        if (s.running) return planMs(s) > 0 ? s.startedAt + ("round".equals(s.kind) ? planMs(s) : planMs(s) - Math.max(0, s.elapsedMs)) : 0;
+        return s.endedAt > 0 ? s.endedAt : s.changedAt;
+    }
+
+    /**
+     * WHETHER IT IS STILL TODAY'S (the lead's review N2 gap): judged from the timer itself, never from when the phone
+     * last sent it (a re-send on phone-app start is fresh), so a timer left from yesterday stays away. Running, from its
+     * start; otherwise from when it ended or last changed. Within three hours also counts, so a round running across
+     * midnight does not vanish at 00:00.
+     */
+    static boolean fresh(State s, long now, java.util.TimeZone zone) {
+        long ref = s.running ? s.startedAt : (s.endedAt > 0 ? s.endedAt : s.changedAt);
+        if (ref <= 0) ref = s.sentAt;
+        if (ref <= 0) return false;
+        return sameDay(ref, now, zone) || (now >= ref && now - ref < 3 * 3_600_000L);
+    }
+
+    /**
+     * The timer a control is aimed at (the lead's review W1): its kind and its anchor, the start while running or the
+     * banked time while stopped. The phone runs a Pause, Resume, Reset or Lap only on the timer it names
+     * (watch-timer-control.ts timerTarget, the same words), so a queued Pause never pauses a newer one.
+     */
+    static String target(State s) { return s.kind + ":" + (s.running ? "r" + s.startedAt : "p" + Math.max(0, s.elapsedMs)); }
+
+    /**
+     * WHETHER A START WAS ANSWERED (the lead's review W2): a running timer of that kind with a new anchor came back,
+     * or the phone said something about it after the tap. Not answered within a few seconds, the watch says to open
+     * the app, never that it started.
+     */
+    static boolean startAnswered(State s, String keyBefore, String kind, long tappedAt) {
+        if (live(s) && s.running && kind.equals(s.kind) && !key(s).equals(keyBefore)) return true;
+        return s.saidAt > 0 && s.saidAt >= tappedAt - 2_000;
+    }
+
+    /** What the watch says when a start was not answered in time. */
+    static final String OPEN_PHONE = "Open the app on your phone to start it";
+    /** How long a start waits for the phone's answer before saying so. */
+    static final long START_WAIT_MS = 5_000;
 
     /** Whether two instants fall on the same local day (a timer from another day is never shown: the lead's review N2). */
     static boolean sameDay(long a, long b, java.util.TimeZone zone) {
@@ -80,12 +128,13 @@ final class PhoneTimer {
     /**
      * WHETHER IT MAY TAKE THE SCREEN BY ITSELF (the lead's review N2): only when it has changed since the watch last
      * showed it (`seenKey`, kept on disk, so a resume never brings back the same timer), and a finished one only in the
-     * minute it finished, never a finished one left from earlier.
+     * minute it finished, judged from its own end (start plus its length), never from when the phone re-sent it.
      */
     static boolean autoShow(State s, long now, String seenKey) {
         if (!live(s) || key(s).equals(seenKey)) return false;
         if (!"done".equals(at(s, now).phase)) return true;
-        return s.sentAt > 0 && Math.abs(now + s.offsetMs - s.sentAt) <= 60_000;
+        long end = endAt(s);
+        return end > 0 && Math.abs(now - end) <= 60_000;
     }
 
     static View at(State s, long now) {

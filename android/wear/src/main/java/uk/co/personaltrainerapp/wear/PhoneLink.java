@@ -85,6 +85,19 @@ final class PhoneLink {
      * Queues an event ("type" plus its fields), stamped with the account signed in on the phone, and tries to send
      * everything waiting. Returns false, keeping nothing, when nobody is signed in there (the screen says "Not saved").
      */
+    /**
+     * ASKS THE PHONE FOR ITS TIMER (the lead's review N5 gap): after a wipe, a reinstall or a re-pair the watch holds
+     * no timer note, and the phone holds back a note it thinks it already sent. The phone answers this every time.
+     */
+    static boolean askTimer(Context c) {
+        try {
+            JSONObject e = new JSONObject();
+            e.put("type", "timer-ask");
+            e.put("at", System.currentTimeMillis());
+            return send(c, e);
+        } catch (Exception ignored) { return false; }
+    }
+
     static boolean send(Context c, JSONObject event) {
         Context app = c.getApplicationContext();
         String tag = account(app).tag;

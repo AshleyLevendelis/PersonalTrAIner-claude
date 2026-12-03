@@ -64,6 +64,10 @@ export interface TimerRecord {
    * that session. Dropped by every reset, like the round's own tag.
    */
   countdownPlanned?: { activity: string; date: string }
+  /** When the record last changed, and when a finished run really ended (its anchor plus its length, even when noticed
+   *  late): the watch judges "today's" and "just finished" from these, never from when the note was sent (3 Dec 2026). */
+  changedAtIso?: string | null
+  endedAtIso?: string | null
 }
 
 export function defaultTimerRecord(mode: TimerMode): TimerRecord {
@@ -105,6 +109,8 @@ export function getTimerRecord(profileId: string): TimerRecord | null {
 export const TIMER_CHANGED = 'fitplan-timer'
 /** A timer command from the watch (watch-timer-control.ts), for TimersProvider to run with its own functions. */
 export const WATCH_TIMER_COMMAND = 'fitplan-watch-timer'
+/** What the phone says back to the watch about a command (too late, a changed timer, already running). */
+export const WATCH_TIMER_SAID = 'fitplan-watch-timer-said'
 const changed = () => { try { globalThis.dispatchEvent?.(new Event(TIMER_CHANGED)) } catch { /* nothing listening */ } }
 
 export function saveTimerRecord(profileId: string, record: TimerRecord): void {

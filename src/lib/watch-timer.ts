@@ -31,6 +31,12 @@ export interface WatchTimer {
   countdownMs?: number
   /** What the phone calls it: the planned session, or the protocol ("Tabata"). */
   name?: string
+  /** When the record last changed, and when a finished one really ended (wall-clock ms). The watch judges "today's"
+   *  and "just finished" from these, never from `at`: a re-send on phone-app start carries a fresh `at` (N2 gap). */
+  changedAt?: number
+  endedAt?: number
+  /** What the phone says back about a watch command, once (3 Dec 2026, the lead's W1, W2, W4). */
+  said?: { text: string; at: number }
   at: number
 }
 
@@ -48,15 +54,24 @@ export function watchTimerFrom(r: TimerRecord | null | undefined, now: number): 
   const startedAt = r.running && r.startedAtIso ? new Date(r.startedAtIso).getTime() : null
   const elapsedMs = Math.max(0, r.accumulatedMs ?? 0)
   if (!r.running && elapsedMs <= 0) return off
-  const base = { v: 1 as const, running: !!r.running && startedAt != null, startedAt, elapsedMs, at: now }
+  const ms = (iso: string | null | undefined) => { const t = iso ? new Date(iso).getTime() : NaN; return Number.isFinite(t) ? t : undefined }
+  const changedAt = ms(r.changedAtIso)
+  const base = { v: 1 as const, running: !!r.running && startedAt != null, startedAt, elapsedMs, ...(changedAt ? { changedAt } : {}), at: now }
+  // A finished run's real end: its own record of it, else (a round finished before this was kept) its anchor plus length.
+  const endedOf = (done: boolean) => {
+    if (!done) return {}
+    const end = ms(r.endedAtIso) ?? (r.startedAtIso ? (ms(r.startedAtIso) ?? 0) + elapsedMs : undefined)
+    return end ? { endedAt: end } : {}
+  }
   if (r.mode === 'round') {
     if (!r.roundConfig) return off
     const done = !base.running && computeRoundState(r.roundConfig, EPOCH_ISO, elapsedMs).isComplete
-    return { ...base, kind: 'round', done, round: roundOf(r.roundConfig), name: r.roundConfig.planned?.activity ?? protocolNameOf(r.roundConfig) }
+    return { ...base, ...endedOf(done), kind: 'round', done, round: roundOf(r.roundConfig), name: r.roundConfig.planned?.activity ?? protocolNameOf(r.roundConfig) }
   }
   if (r.mode === 'countdown') {
     if (!(r.countdownMs && r.countdownMs > 0)) return off
-    return { ...base, kind: 'countdown', done: !base.running && elapsedMs >= r.countdownMs, countdownMs: r.countdownMs, name: r.countdownPlanned?.activity ?? 'Timer' }
+    const done = !base.running && elapsedMs >= r.countdownMs
+    return { ...base, ...endedOf(done), kind: 'countdown', done, countdownMs: r.countdownMs, name: r.countdownPlanned?.activity ?? 'Timer' }
   }
   return { ...base, kind: r.mode === 'lap' ? 'lap' : 'stopwatch', name: r.mode === 'lap' ? 'Lap timer' : 'Stopwatch' }
 }

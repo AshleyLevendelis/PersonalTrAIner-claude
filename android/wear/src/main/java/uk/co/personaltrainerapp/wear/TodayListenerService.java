@@ -31,7 +31,12 @@ public class TodayListenerService extends WearableListenerService {
                 TodayStore.clearAll(this);
                 continue;
             }
-            if (!today) { PhoneLink.onAccountNote(this, json); continue; }
+            if (!today) {
+                PhoneLink.onAccountNote(this, json);
+                // Signed in, with no timer note kept (a wipe or a fresh install): ask for the phone's (the lead's N5).
+                if (!TodayStore.hasTimer(this)) PhoneLink.askTimer(this);
+                continue;
+            }
             TodayStore.save(this, json);
             // FINISHED ON THE PHONE (27 Nov 2026, the battery): today's weights session is done there, so the watch's
             // workout ends too, its calories sent first (MainActivity's End sends them the same way).
