@@ -16,7 +16,7 @@ import { ROUND_PRESETS, presetForConfig, chipNumbers, type RoundConfig } from '.
 import type { TimerRecord } from './timer-store'
 
 /** The countdown lengths the phone offers as chips (TimersPanel), in minutes. */
-export const WATCH_COUNTDOWN_MINUTES = [1, 2, 3, 5, 10, 15, 20, 30] as const
+const WATCH_COUNTDOWN_MINUTES = [1, 2, 3, 5, 10, 15, 20, 30] as const
 
 export interface WatchTimerPresets {
   rounds: { key: string; label: string; line: string }[]
