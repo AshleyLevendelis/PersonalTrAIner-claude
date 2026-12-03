@@ -52,6 +52,8 @@ import { supabase } from '@/lib/supabase'
 import { describeRebuild } from '@/lib/rebuild-card'
 import { saveMesocycle, saveMesocycleWeek, saveScopedEdit, restoreMesocycle } from '@/lib/mesocycle-persistence'
 import { repricePrimerSlots } from '@/lib/primer-repair'
+import { placeSavedCompounds } from '@/lib/compound-repair'
+import { getActiveSessionRecord } from '@/lib/active-session-store'
 import { snapPlanStart } from '@/lib/plan-week'
 import { buildRestartedPlan } from '@/lib/plan-restart'
 import { repriceForCorrectedProfile, repriceableWeekNumbers, describeReprice } from '@/lib/reprice-plan'
@@ -2851,6 +2853,25 @@ function App() {
     Promise.all(changed.map(w => saveMesocycleWeek(profileId, w))).catch(err => console.error('[primer-repair] could not save:', err))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.id, planReady, profile?.weight_kg, profile?.training_experience, profile?.gender])
+
+  // A SAVED PLAN PUTS ITS COMPOUNDS WITH THE COMPOUNDS (3 Dec 2026, compound-repair.ts): a press saved after the lateral
+  // raises by an older rule moves up on open, as every edit path already places it. Today's session is left as it is
+  // once it has started (a started session is never redrawn). Quiet: only the order moves.
+  useEffect(() => {
+    if (!profile?.id || !planReady) return
+    const profileId = profile.id
+    const now = getAppNow(profileId)
+    const today = getLocalDateString(now)
+    const started = getActiveSessionRecord(profileId, today)
+    const skip = started
+      ? { week: getActiveMesocycleWeek(mesocycleCreatedAt ?? profile.created_at, now, mesocycleNow.current.length || 4), day: now.toLocaleDateString('en-GB', { weekday: 'long' }) }
+      : null
+    const { next, changed } = placeSavedCompounds(mesocycleNow.current, skip)
+    if (changed.length === 0) return
+    setMesocycle(next)
+    Promise.all(changed.map(w => saveMesocycleWeek(profileId, w))).catch(err => console.error('[compound-repair] could not save:', err))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.id, planReady])
 
   /**
    * The write behind a ban — recording the preference, rewriting the plan,
