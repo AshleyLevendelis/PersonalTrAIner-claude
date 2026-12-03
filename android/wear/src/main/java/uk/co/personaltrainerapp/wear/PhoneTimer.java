@@ -86,7 +86,7 @@ final class PhoneTimer {
             base = "done".equals(v.phase) ? "All " + v.rounds + (s.emom ? " minutes" : " rounds") + " done" : noun + v.round + " of " + v.rounds;
         } else base = s.name == null || s.name.isEmpty() ? "" : s.name;
         boolean paused = !s.running && !"done".equals(v.phase);
-        return paused ? (base.isEmpty() ? "Paused on your phone" : base + " · paused on your phone") : base;
+        return paused ? (base.isEmpty() ? "Paused" : base + " · paused") : base;
     }
 
     /** The phone's phase colour, by name: ready, work, rest, done (WatchStyle holds them as the app's tokens). */
@@ -117,4 +117,23 @@ final class PhoneTimer {
         }
         return out;
     }
+
+    /*
+     * STARTED AND STOPPED FROM THE WATCH TOO (his words, 3 Dec 2026: "I want to be able to start timers from the
+     * watch"). One clock, the phone's: each control sends a command the phone runs with its own timer functions
+     * (watch-timer-control.ts), and the screen follows the note the phone sends back.
+     */
+
+    /** The controls under the clock, in order: Reset only when it has finished; Lap first on a running lap timer. */
+    static String[] controls(State s, View v) {
+        if ("done".equals(v.phase)) return new String[] { "Reset" };
+        if (s.running) return "lap".equals(s.kind) ? new String[] { "Lap", "Pause", "Reset" } : new String[] { "Pause", "Reset" };
+        return new String[] { "Resume", "Reset" };
+    }
+
+    /** The command a control sends: "pause", "resume", "reset", "lap". */
+    static String commandOf(String control) { return control.toLowerCase(java.util.Locale.UK); }
+
+    /** A countdown preset's words: "5 min". */
+    static String minutesLabel(int minutes) { return minutes + " min"; }
 }

@@ -23,8 +23,9 @@ import { isPhoneApp } from './steps-store'
 import { queueWatchSet } from './watch-session'
 import { tracksSteps } from './cardio-kinds'
 import { sameWorkout, watchKcal, watchMetres, watchSteps } from './watch-cardio-live'
-import { getTimerRecord, TIMER_CHANGED } from './timer-store'
+import { getTimerRecord, TIMER_CHANGED, WATCH_TIMER_COMMAND } from './timer-store'
 import { watchTimerFrom } from './watch-timer'
+import { watchTimerPresets, watchTimerCommand } from './watch-timer-control'
 
 export interface WatchBridgeAdapter {
   publishToday(json: string): Promise<void>
@@ -195,6 +196,11 @@ export async function applyWatchEvents(events: readonly unknown[], ctx: WatchCon
         await (await import('./workout-routes')).noteWatchRoute(ctx.profileId, e)
       } else if (e.type === 'cardio-end') {
         if (await logWatchCardio(e, ctx)) out.logged++
+      } else if (e.type === 'timer-cmd') {
+        // A TIMER STARTED, PAUSED OR RESET ON THE WATCH (his words 3 Dec 2026): handed to the phone's own timer store
+        // (TimersProvider listens), so there is one clock; the mirror below sends the result back to the watch.
+        const cmd = watchTimerCommand(e, Date.now())
+        if (cmd) globalThis.dispatchEvent?.(new CustomEvent(WATCH_TIMER_COMMAND, { detail: cmd }))
       } else if ((e.type === 'set' || e.type === 'set-undo') && typeof e.name === 'string' && num(e.setNumber) != null && typeof e.date === 'string') {
         const undo = e.type === 'set-undo'
         const reps = num(e.reps), kg = num(e.kg)
@@ -390,7 +396,13 @@ export function startWatchBridge(context: () => WatchContext | null): () => void
   void take()
   // THE PHONE'S TIMER, TO THE WATCH (his report 1 Dec 2026): sent as it stands now, and again on every change the
   // timer store announces (a start, pause, resume, skip, the end, a reset). Never a tick: the watch works it out.
-  const sendTimer = () => { const ctx = context(); if (ctx && !stopped) void publishTimer(JSON.stringify(watchTimerFrom(getTimerRecord(ctx.profileId), Date.now()))) }
+  const sendTimer = () => {
+    const ctx = context()
+    if (!ctx || stopped) return
+    const rec = getTimerRecord(ctx.profileId)
+    // The phone's own presets ride along, so the watch can start one (his words 3 Dec 2026).
+    void publishTimer(JSON.stringify({ ...watchTimerFrom(rec, Date.now()), presets: watchTimerPresets(rec?.customRoundConfig) }))
+  }
   globalThis.addEventListener?.(TIMER_CHANGED, sendTimer)
   sendTimer()
   return () => { stopped = true; unlisten?.(); document.removeEventListener('visibilitychange', onVisible); globalThis.removeEventListener?.(TIMER_CHANGED, sendTimer) }

@@ -379,6 +379,11 @@ public final class FlowCheck {
             PhoneTimer.State sw = pt("stopwatch", true, T, 0, 0, 0, 0, 0, 0, false);
             PhoneTimer.State lp = pt("lap", false, 0, 65_000, 0, 0, 0, 0, 0, false);
             out("pt.clock", view(sw, T + 75_000) + "|" + view(lp, T));
+            // STARTED AND STOPPED FROM THE WATCH (his words, 3 Dec 2026): the controls each state offers.
+            PhoneTimer.State lpRun = pt("lap", true, T, 0, 0, 0, 0, 0, 0, false);
+            out("pt.controls", String.join(",", PhoneTimer.controls(pr, PhoneTimer.at(pr, T + 12_000))) + "|" + String.join(",", PhoneTimer.controls(paused, PhoneTimer.at(paused, T)))
+                + "|" + String.join(",", PhoneTimer.controls(fin, PhoneTimer.at(fin, T))) + "|" + String.join(",", PhoneTimer.controls(lpRun, PhoneTimer.at(lpRun, T + 5_000)))
+                + "|" + PhoneTimer.commandOf("Resume") + "," + PhoneTimer.minutesLabel(5));
             StringBuilder pbz = new StringBuilder();
             for (IntervalFlow.Buzz bb : PhoneTimer.buzzes(pt("round", true, T, 0, 3, 20, 10, 10, 0, false))) pbz.append(bb.atMs / 1000).append(bb.kind.charAt(0)).append(' ');
             out("pt.buzz", pbz.toString().trim());
@@ -608,11 +613,12 @@ check('rest is REST in amber, its time left', is('pt.rest', 'REST|rest|7|Round 1
 check('the next work round counts on', is('pt.round2', 'WORK|work|20|Round 2 of 8|0'), got['pt.round2'])
 check('past the last work round (no rest after it) it is DONE, in red', is('pt.over', 'DONE|done|0|All 8 rounds done|100'), got['pt.over'])
 check('...and a finished round the phone holds (its banked whole length) is DONE', is('pt.done', 'DONE|done|0|All 8 rounds done|100'), got['pt.done'])
-check('paused on the phone: held where it stopped, whatever the time, and it says so', is('pt.paused', 'REST|rest|7|Round 1 of 8 · paused on your phone|30'), got['pt.paused'])
+check('paused (on the phone or the watch): held where it stopped, whatever the time, and it says so', is('pt.paused', 'REST|rest|7|Round 1 of 8 · paused|30'), got['pt.paused'])
 check('rounds carried from a protocol switch are counted (round 4 of 8, as the phone says)', is('pt.carried', 'WORK|work|19|Round 4 of 8|5'), got['pt.carried'])
 check('an EMOM counts minutes', is('pt.emom', 'WORK|work|59|Minute 2 of 10|2'), got['pt.emom'])
 check('a countdown: TIMER, its time left, its name; DONE in red at zero', is('pt.countdown', 'TIMER|work|20|Easy jog|33|DONE|done|0|Easy jog|100'), got['pt.countdown'])
-check('a stopwatch counts up; a paused lap timer says so', is('pt.clock', 'STOPWATCH|work|75||0|LAP TIMER|work|65|Paused on your phone|0'), got['pt.clock'])
+check('a stopwatch counts up; a paused lap timer says so', is('pt.clock', 'STOPWATCH|work|75||0|LAP TIMER|work|65|Paused|0'), got['pt.clock'])
+check('controls from the watch: Pause and Reset while it runs, Resume and Reset paused, Reset only when done, Lap first on a running lap timer', is('pt.controls', 'Pause,Reset|Resume,Reset|Reset|Lap,Pause,Reset|resume,5 min'), got['pt.controls'])
 check('the buzzes: 3-2-1 and work as the get-ready ends, then the planned flow\'s own (rest, 3-2-1 before work after a 10 s rest, the end)',
   is('pt.buzz', '7c 8c 9c 10w 30r 37c 38c 39c 40w 60r 67c 68c 69c 70w 90e'), got['pt.buzz'])
 check('...with no get-ready nothing before round 1, and no 3-2-1 after a rest under 10 s', is('pt.buzzNoLead', '30r 35w 65e'), got['pt.buzzNoLead'])

@@ -77,7 +77,7 @@ public class MainActivity extends ComponentActivity {
         });
     }
 
-    private enum Screen { HOME, NEXT, LOG, EDIT, REST, SUMMARY, LIST, CARDIO_START, CARDIO, PAUSED, CARDIO_DONE, EFFORT, SENT, TIMER }
+    private enum Screen { HOME, NEXT, LOG, EDIT, REST, SUMMARY, LIST, CARDIO_START, CARDIO, PAUSED, CARDIO_DONE, EFFORT, SENT, TIMER, TIMERS }
     private Screen screen = Screen.HOME;
     private final Handler main = new Handler(Looper.getMainLooper());
 
@@ -266,6 +266,10 @@ public class MainActivity extends ComponentActivity {
         Line cardio = new Line(this, unit, 64).add("Cardio ›", LABEL, 26, semibold());
         cardio.setOnClickListener(v -> showCardioStart());
         stage.addView(cardio, wide());
+        // TIMERS FROM THE WATCH (his words, 3 Dec 2026): the phone's own presets, started on the phone's own clock.
+        Line timers = new Line(this, unit, 56).add("Timers ›", LABEL, 26, semibold());
+        timers.setOnClickListener(v -> showTimers());
+        stage.addView(timers, wide());
         grow();
         if (done < total) mint(done > 0 ? "Continue" : "Start workout", 300, 92, 38, false, 0, v -> startLift());
         else outline("Summary", 300, 92, 34, v -> showSummary());
@@ -723,7 +727,7 @@ public class MainActivity extends ComponentActivity {
             if (screen == Screen.EDIT) { stepEdit(dir); content.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); return true; }
             if (screen == Screen.CARDIO_START) { switchCardio(dir); content.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); return true; }
             if (screen == Screen.HOME) { if (dir > 0) showCardioStart(); return true; }
-            if (screen == Screen.LIST && scroll != null) { scroll.smoothScrollBy(0, dir * u(90)); return true; }
+            if ((screen == Screen.LIST || screen == Screen.TIMERS) && scroll != null) { scroll.smoothScrollBy(0, dir * u(90)); return true; }
             return true;
         }
         return super.dispatchGenericMotionEvent(ev);
@@ -879,6 +883,9 @@ public class MainActivity extends ComponentActivity {
         line(36).add(planned ? k.line : "No goal · just go", TERTIARY, 30, semibold()).max(400);
         if (name[0].isEmpty()) space(54);
         line(30).add("Bezel or tap to switch", MUTED, 20, medium());
+        Line timers = new Line(this, unit, 48).add("Timers ›", LABEL, 24, semibold());
+        timers.setOnClickListener(v -> showTimers());
+        stage.addView(timers, wide());
         grow();
         String verb = planned ? (k.rounds > 0 ? "intervals" : "session") : free[3];
         mint("Start " + verb, 300, 92, 38, false, 0, v -> { if (planned) startPlannedCardio(k); else startCardio(free[0]); });
@@ -1098,6 +1105,51 @@ public class MainActivity extends ComponentActivity {
         if (l.running && "lift".equals(l.kind)) { if (resting()) showRest(); else showLift(); } else showHome();
     }
 
+    /**
+     * THE TIMERS HE CAN START FROM THE WATCH (his words, 3 Dec 2026): the phone's round setups (his own first), the
+     * countdown lengths the phone offers, the stopwatch and the lap timer. A list the bezel scrolls. Each starts the
+     * PHONE's timer (one clock); the timer screen opens when the phone's note comes back.
+     */
+    private void showTimers() {
+        screen = Screen.TIMERS;
+        stopTimers();
+        content.removeAllViews();
+        face.pill(false, 0, 0);
+        face.none();
+        scroll = new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(false);
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setGravity(Gravity.CENTER_HORIZONTAL);
+        list.setPadding(u(50), u(56), u(50), u(110));
+        scroll.addView(list);
+        content.addView(scroll, match());
+        stage = list;
+        line(28).add("TIMERS", LABEL, 22, semibold()).spacing(0.14f).max(320);
+        space(10);
+        for (String[] r : TodayStore.timerRounds(this)) tile(r[1], r[2], false, v -> sendTimer("start", "round", r[0], 0));
+        for (int m : TodayStore.timerMinutes(this)) tile(PhoneTimer.minutesLabel(m), "Countdown", false, v -> sendTimer("start", "countdown", null, m * 60));
+        tile("Stopwatch", "Counts up", false, v -> sendTimer("start", "stopwatch", null, 0));
+        tile("Lap timer", "Counts up, with laps", false, v -> sendTimer("start", "lap", null, 0));
+        listButton("Back", v -> showHome());
+        refreshBack();
+    }
+
+    /** A command for the phone's timer (watch-timer-control.ts reads it); the phone's note brings the screen. */
+    private void sendTimer(String cmd, String kind, String key, int seconds) {
+        try {
+            JSONObject e = new JSONObject();
+            e.put("type", "timer-cmd");
+            e.put("cmd", cmd);
+            if (kind != null) e.put("kind", kind);
+            if (key != null) e.put("key", key);
+            if (seconds > 0) e.put("seconds", seconds);
+            e.put("at", System.currentTimeMillis());
+            PhoneLink.send(this, e);
+        } catch (Exception ignored) { /* our own object */ }
+        if ("start".equals(cmd)) { timerLeftKey = null; toast("Starting on your phone"); }
+    }
+
     private void showTimer() {
         PhoneTimer.State t = TodayStore.readTimer(this);
         if (!PhoneTimer.live(t)) { leaveTimer(); return; }
@@ -1107,10 +1159,12 @@ public class MainActivity extends ComponentActivity {
         timerClock = line(112).add("0:00", NUM, 112, bold()).glow(14, WatchStyle.alpha(NUM, 0.35f)).max(390);
         space(4);
         timerLine = line(40).add("", FG, 32, bold()).max(390);
-        line(30).add("round".equals(t.kind) ? t.name : "On your phone", MUTED, 24, semibold()).max(360);
+        line(30).add("round".equals(t.kind) ? t.name : "Same timer as your phone", MUTED, 24, semibold()).max(360);
         grow();
-        outline("Back", 220, 76, 32, v -> leaveTimer());
-        space(40);
+        // The controls run on the phone's own clock (PhoneTimer.controls); the screen follows the note it sends back.
+        LinearLayout ctl = row();
+        for (String c : PhoneTimer.controls(t, PhoneTimer.at(t, System.currentTimeMillis()))) small(ctl, c, v -> sendTimer(PhoneTimer.commandOf(c), null, null, 0));
+        space(30);
         drawTimer();
         timerTicker.run();
     }

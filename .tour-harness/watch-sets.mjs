@@ -367,4 +367,28 @@ await clickAt(`[...document.querySelectorAll('[data-round-card] button, [data-to
 const t4 = await until(lastTimer, v => v?.kind === 'off', 30)
 check('10f. Reset on the phone takes it off the watch ("off")', t4?.kind === 'off', t4)
 
+console.log('\n  10g. TIMERS STARTED FROM THE WATCH (his words, 3 Dec 2026: "I want to be able to start timers from the watch")')
+check('10g. the phone sends the watch its own presets with the timer note (his round setups and the countdown chips)',
+  Array.isArray(t4?.presets?.rounds) && t4.presets.rounds.some(r => r.key === 'tabata') && t4.presets.countdownMinutes?.includes(5), t4?.presets)
+const fromWatch = async evs => { await ev(`(() => { window.__watchInbox = ${JSON.stringify(evs)}; window.__watchWake && window.__watchWake() })()`) }
+await fromWatch([{ id: 'tc1', type: 'timer-cmd', cmd: 'start', kind: 'round', key: 'tabata', at: Date.now() }])
+const w1 = await until(lastTimer, v => v?.kind === 'round' && v.running === true, 30)
+const wr1 = await phoneRecord()
+check('10h. Tabata started on the watch runs on the PHONE\'s timer (its record, its anchor), and the watch is sent it back: one clock',
+  w1?.kind === 'round' && w1.round?.rounds === 8 && w1.round?.workSeconds === 20 && wr1?.running === true && w1.startedAt === Date.parse(wr1?.startedAtIso ?? ''), { w1, wr1: wr1?.roundConfig })
+check('10i. ...and the phone\'s Tools screen shows it running', (await until(() => ev(`!!document.querySelector('[data-round-card-primary]') && /pause/i.test(document.querySelector('[data-round-card-primary]')?.textContent || '')`), v => v === true, 20)) === true)
+await fromWatch([{ id: 'tc2', type: 'timer-cmd', cmd: 'pause', at: Date.now() }])
+const w2 = await until(lastTimer, v => v?.kind === 'round' && v.running === false, 30)
+check('10j. Pause from the watch holds the phone\'s round where it stopped', w2?.running === false && (await phoneRecord())?.accumulatedMs > 0, w2)
+await fromWatch([{ id: 'tc3', type: 'timer-cmd', cmd: 'reset', at: Date.now() }])
+check('10k. Reset from the watch takes it off both', (await until(lastTimer, v => v?.kind === 'off', 30))?.kind === 'off')
+await fromWatch([{ id: 'tc4', type: 'timer-cmd', cmd: 'start', kind: 'countdown', seconds: 300, at: Date.now() - 5 * 60_000 }])
+await wait(2500)
+check('10l. a Start queued on the watch five minutes ago (phone out of reach) starts nothing', (await lastTimer())?.kind === 'off', await lastTimer())
+await fromWatch([{ id: 'tc5', type: 'timer-cmd', cmd: 'start', kind: 'countdown', seconds: 300, at: Date.now() }])
+const w5 = await until(lastTimer, v => v?.kind === 'countdown', 30)
+check('10m. a 5-minute countdown from the watch runs on the phone', w5?.kind === 'countdown' && w5.countdownMs === 300_000 && w5.running === true, w5)
+await fromWatch([{ id: 'tc6', type: 'timer-cmd', cmd: 'reset', at: Date.now() }])
+await until(lastTimer, v => v?.kind === 'off', 30)
+
 await finish('verify:watch-sets PASSED')

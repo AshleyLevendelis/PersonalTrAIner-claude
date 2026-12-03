@@ -48,6 +48,7 @@ import {
 import {
   getTimerRecord,
   saveTimerRecord,
+  WATCH_TIMER_COMMAND,
   clearTimerRecord,
   defaultTimerRecord,
   getTimerPrefs,
@@ -585,6 +586,22 @@ export function TimersProvider({ profileId, children }: { profileId: string | un
     startRound,
     startClock,
   }
+
+  // A TIMER STARTED OR STOPPED ON THE WATCH (his words 3 Dec 2026): run with these same functions, so there is one
+  // clock. The reader is loaded only when a command arrives (off the first paint).
+  const valueRef = useRef({ value, record })
+  valueRef.current = { value, record }
+  useEffect(() => {
+    const on = (ev: Event) => {
+      const cmd = (ev as CustomEvent).detail
+      void import('@/lib/watch-timer-control').then(m => {
+        const { value: v, record: r } = valueRef.current
+        m.applyWatchTimerCommand(cmd, { ...v, record: r, leadInSeconds: v.timerPrefs.countdownSeconds })
+      })
+    }
+    globalThis.addEventListener?.(WATCH_TIMER_COMMAND, on)
+    return () => globalThis.removeEventListener?.(WATCH_TIMER_COMMAND, on)
+  }, [])
 
   return <TimersContext.Provider value={value}>{children}</TimersContext.Provider>
 }

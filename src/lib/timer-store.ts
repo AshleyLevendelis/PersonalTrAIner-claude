@@ -103,6 +103,8 @@ export function getTimerRecord(profileId: string): TimerRecord | null {
  * listens and sends the watch the timer as it now stands (watch-timer.ts). Nothing else listens.
  */
 export const TIMER_CHANGED = 'fitplan-timer'
+/** A timer command from the watch (watch-timer-control.ts), for TimersProvider to run with its own functions. */
+export const WATCH_TIMER_COMMAND = 'fitplan-watch-timer'
 const changed = () => { try { globalThis.dispatchEvent?.(new Event(TIMER_CHANGED)) } catch { /* nothing listening */ } }
 
 export function saveTimerRecord(profileId: string, record: TimerRecord): void {

@@ -277,6 +277,32 @@ final class TodayStore {
         return s;
     }
 
+    /** The phone's round setups the watch can start ({key, label, line}), from the timer note (watch-timer-control.ts). */
+    static java.util.List<String[]> timerRounds(Context c) {
+        java.util.List<String[]> out = new java.util.ArrayList<>();
+        try {
+            JSONObject p = new JSONObject(prefs(c).getString("timer", "{}")).optJSONObject("presets");
+            JSONArray r = p == null ? null : p.optJSONArray("rounds");
+            if (r != null) for (int i = 0; i < r.length(); i++) {
+                JSONObject o = r.getJSONObject(i);
+                if (!o.optString("key").isEmpty()) out.add(new String[] { o.optString("key"), o.optString("label"), o.optString("line") });
+            }
+        } catch (Exception ignored) { /* none offered */ }
+        return out;
+    }
+
+    /** ...and the countdown lengths, in minutes. */
+    static int[] timerMinutes(Context c) {
+        try {
+            JSONObject p = new JSONObject(prefs(c).getString("timer", "{}")).optJSONObject("presets");
+            JSONArray m = p == null ? null : p.optJSONArray("countdownMinutes");
+            if (m == null) return new int[0];
+            int[] out = new int[m.length()];
+            for (int i = 0; i < out.length; i++) out[i] = m.optInt(i);
+            return out;
+        } catch (Exception e) { return new int[0]; }
+    }
+
     // ---------------------------------------------------------------- the build-up (1 Dec 2026)
 
     /** Build-up row n of x sent from the watch today (by number; the phone's saved rows come in x.warmSaved). */
