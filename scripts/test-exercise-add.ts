@@ -710,7 +710,8 @@ async function main() {
     // A COUNT, NOT "MOST" (1 Dec 2026): the testing week stopped halving a hand-held weight, so the plan's own numbers
     // rose and fewer additions sit 1.5x over them (133 of 390 after). The guard asks only that the grid still holds
     // the defect in strength; the requirement is the check below.
-    check('the old pricing put many additions well over the plan\'s own number (the grid holds the defect)', over('was', 1.5).length >= 100, { over: over('was', 1.5).length, of: cases.length })
+    // 3 Dec 2026: at 0.85 the undiscounted price sits about 1.18x over the plan's own number, so the guard asks 1.1x.
+    check('the old pricing put many additions over the plan\'s own number (the grid holds the defect)', over('was', 1.1).length >= 100, { over: over('was', 1.1).length, of: cases.length })
     check('an added lift is within 1.25x of the plan\'s own number in at least 97% of cases', over('added', 1.25).length <= cases.length * 0.03, { over: over('added', 1.25).length, of: cases.length, e: over('added', 1.25).slice(0, 4) })
     check('...and never twice it', over('added', 2).length === 0, over('added', 2).slice(0, 4))
     check('...and never under half of it', cases.filter(c => c.added / c.own < 0.5).length === 0, cases.filter(c => c.added / c.own < 0.5).slice(0, 4))
@@ -723,7 +724,8 @@ async function main() {
     const full = (await silence(() => priceAddedLift(bench, PROFILE, prog, noTest[1], noTest))).starting_weight_kg ?? 0
     const light = (await silence(() => priceAddedLift(bench, PROFILE, prog, withTest[1], withTest))).starting_weight_kg ?? 0
     const inTest = (await silence(() => priceAddedLift(bench, PROFILE, prog, withTest[0], withTest))).starting_weight_kg ?? 0
-    check('a plan with a testing week starts an added bench light, in every week', light > 0 && light < full * 0.75 && inTest === light, { full, light, inTest })
+    // "Light" is the testing week's own factor (0.85 for this intermediate since 1 Dec 2026), not the old half.
+    check('a plan with a testing week starts an added bench light, in every week', light > 0 && light <= full * 0.9 && inTest === light, { full, light, inTest })
     check('a plan with no testing week keeps the estimate', full > 0 && full === ((await silence(() => recomputeLoad(bench, PROFILE, prog.intensity, prog.sets, prog.reps, true))).starting_weight_kg ?? -1), { full })
 
     // BOTH ROUTES CALL THE ONE FUNCTION, and neither prices an addition down the new-main-lift branch again.

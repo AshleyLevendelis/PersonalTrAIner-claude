@@ -531,7 +531,8 @@ export function prepLoadKg(entry: ExerciseEntry, workingKg: number | null | unde
   // five), and a swing's job before a hinge is a hard hip snap, which a bell half that weight cannot ask for: a trained
   // man swings 16-24 kg to warm up. Halving is the first rung of a barbell build-up, and stays for the drills that
   // are one (wrist and forearm work).
-  if (isBallisticPrimer(entry)) return ballisticPrimerKg(workingKg)
+  // Through roundToPlate as every prep weight is, so the implement's floor holds (a 1 kg answer is no bell).
+  if (isBallisticPrimer(entry)) return roundToPlate(ballisticPrimerKg(workingKg), loadingMode(entry))
   return roundToPlate(workingKg * (PREP_LOAD_PERCENT / 100), loadingMode(entry))
 }
 

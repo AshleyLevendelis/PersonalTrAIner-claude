@@ -239,7 +239,8 @@ check('...never off the prescription', !/suggestedLoadKg|perSetLoadKg|defaultWei
 // dumbbell limit, and three checks that pinned its exact lines in SetGrid went
 // red on a correct change. They now hold the same properties by RUNNING the
 // ladder, plus one source check that the grid really uses it.
-check('...each answer\'s weight from probeNextKg, off that logged weight and nothing else', /probeNextKg\(base, a\.feel, catalogEntry, profile\)/.test(cascade) && /const base = Number\(prev\.weight_kg\)/.test(cascade))
+// (1 Dec 2026, beta prep #1) ...and the reps that set did against today's range, so an Easy set past the range moves further.
+check('...each answer\'s weight from probeNextKg, off that logged set (its weight, and its reps against today\'s range) and nothing else', /probeNextKg\(base, a\.feel, catalogEntry, profile, probeDone\)/.test(cascade) && /const base = Number\(prev\.weight_kg\)/.test(cascade) && /const probeDone = \{ reps: Number\(prev\.reps_completed\) \|\| 0, range: repRange\(prescribedReps\) \}/.test(cascade))
 const barbellLift = getExerciseEntry('Barbell Bench Press')!
 const pairLift = getExerciseEntry('Romanian Deadlifts')!
 check('...snapped to the implement\'s real plate step', nextSetRungsKg(40, barbellLift, null).every(kg => (kg * 2) % 5 === 0) && nextSetRungsKg(20, pairLift, null).every(kg => kg % 2 === 0), { bar: nextSetRungsKg(40, barbellLift, null), pair: nextSetRungsKg(20, pairLift, null) })
@@ -380,8 +381,9 @@ check('the grid\'s calibration behaviour is off unless the week turns it on', /c
 // replace — the same test the plan re-anchor uses for evidence.
 check('the search is gated on there being a weight to search for',
   /const calibrationProbe = calibration && suggestedLoadKg != null && !!catalogEntry && isExternallyLoaded\(catalogEntry\)/.test(grid))
-check('...and all four rules (blank box, refusal, its words, the question) read that same flag, not the week alone',
-  (grid.match(/calibrationProbe && [^\n]*setNumber > 1/g) || []).length === 4
+// Five since 1 Dec 2026 (beta prep #1): the testing week's next box also asks the set nudge, up only.
+check('...and all five rules (blank box, refusal, its words, the question, the nudge) read that same flag, not the week alone',
+  (grid.match(/calibrationProbe && [^\n]*setNumber > 1/g) || []).length === 5
   && !/[^a-zA-Z]calibration && [^\n]*setNumber > 1/.test(grid), (grid.match(/calibration(Probe)? && [^\n]*setNumber > 1/g) || []))
 
 // ---------------------------------------------------------------------------
@@ -396,7 +398,7 @@ console.log('\n6. The sentence and the plan agree, when the person has said what
   setRandomSource(seededRngFromKey('sam:2'))
   const sam = {
     ...profile, fitness_goal: 'fat_loss', equipment_access: 'minimalist', injuries: ['shoulders'],
-    training_style: 'bodybuilding', session_duration_preference: '30-45', max_dumbbell_kg: 24, weight_kg: 70,
+    training_style: 'bodybuilding', session_duration_preference: '30-45', max_dumbbell_kg: 24, weight_kg: 62,
     training_days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
       .map(d => ({ day: d, available: ['Monday', 'Tuesday', 'Thursday', 'Saturday'].includes(d) })),
   } as unknown as UserProfile
@@ -405,7 +407,8 @@ console.log('\n6. The sentence and the plan agree, when the person has said what
   // Deadlift, and with it and the one-leg dumbbell RDL in the pool the week-to-week rotation traded his Romanian
   // Deadlifts away before the deload (0 of 60 seeds kept them). This check is about the RDL's anchor, so the plan is
   // made with the RDL as his only hinge, as it was until then.
-  // 70 KG, AN INPUT (1 Dec 2026): the case needs his Romanian deadlifts printed UNDER his 24 kg dumbbells. Once the
+  // 62 KG, AN INPUT (1 Dec 2026; 70 until 3 Dec, when the 0.85 factor put week 2 at the limit): the case needs his
+  // Romanian deadlifts printed UNDER his 24 kg dumbbells. Once the
   // testing week stopped halving a hand-held weight, at 82 kg they printed at the limit itself and the case no longer bound.
   const samPlan = generateMesocycle(sam, undefined, ['Kettlebell Deadlift', 'Single-Leg Dumbbell RDL'])
   console.log = quiet
