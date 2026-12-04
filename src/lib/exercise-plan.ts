@@ -5,7 +5,7 @@ import type {
   ConstraintTrace, ConstraintTraceEntry, PlanResult, TrainingExperience,
 } from './types'
 import { getAppNow, getLocalDateString } from './dev-clock'
-import { EXERCISE_DATABASE, INJURED_JOINTS, getMovementFamily, isGenuineDuplicate, getVolumeRole, muscleGroupsOf, meetsCapabilityRequirement, getExerciseId, contraindicatedJoints, isContraindicatedFor, isIndicatedFor, isRehabOnly, isBandEquipped, isBallisticMovement, jointListDisplay, NEAREST_PATTERN_FALLBACK, EXPLOSIVE_PREP_GROUPS, type ExerciseEntry, type MovementPattern, type AngleVector, type VolumeRole, type MuscleGroup, getExerciseEntry } from './exercise-db'
+import { EXERCISE_DATABASE, INJURED_JOINTS, getMovementFamily, isGenuineDuplicate, getVolumeRole, muscleGroupsOf, meetsCapabilityRequirement, getExerciseId, contraindicatedJoints, isContraindicatedFor, isIndicatedFor, isRehabOnly, warmupSuitsDay, dayLiftPatterns, isPulseRaiser, isBandEquipped, isBallisticMovement, jointListDisplay, NEAREST_PATTERN_FALLBACK, EXPLOSIVE_PREP_GROUPS, type ExerciseEntry, type MovementPattern, type AngleVector, type VolumeRole, type MuscleGroup, getExerciseEntry } from './exercise-db'
 import {
   getExperienceConfig, getSkillDemand, isSkillAppropriate, applyRepFloor,
   type ExperienceConfig,
@@ -2890,8 +2890,12 @@ function selectExercisesForTrack(
   // which is exactly the right fallback for the one case where affinity
   // can't be honored).
   const affinityPrimerPool = getAffinityPrimerPool(pool, track.primer_patterns)
-  const anyPrimerPool = pool.filter(e => e.mechanics_tier === 'primer')
-  const primerPool = affinityPrimerPool.length > 0 ? affinityPrimerPool : anyPrimerPool
+  // NEVER AN INJURY DRILL, NEVER THE OTHER HALF OF THE BODY (4 Dec 2026, his Upper Pull & Core day opened with Ankle
+  // Alphabet): the fallback was every primer in the pool, wrist and ankle drills included. It is now general prep only,
+  // a whole-body pulse raiser (warmupSuitsDay), and with none of those the day has no warm-up drill rather than a wrong
+  // one; an injured joint's own drill still comes by the rehab slot below.
+  const generalPrimerPool = pool.filter(e => e.mechanics_tier === 'primer' && warmupSuitsDay(e, track.primer_patterns))
+  const primerPool = affinityPrimerPool.length > 0 ? affinityPrimerPool : generalPrimerPool
   const primer = primerPool.length > 0
     ? shuffle(primerPool.filter(p => !weeklyUsed.has(p.name)))[0] ?? shuffle(primerPool)[0]
     : null
@@ -3614,7 +3618,20 @@ function selectExercisesForTrack(
   // rather than a second one invented beside it.
   if (rehab) requiredNames.add(rehab.name)
 
-  return { primer, rehab, main: selected, requiredNames, uncoveredPatterns, selectionNotes }
+  // THE DAY'S OWN LIFTS DECIDE (the lead's review, 4 Dec 2026: one definition of "suits the day" for every route). The
+  // primer was picked from the track's planned patterns before the lifts existed; once they do, a drill that suits
+  // none of them is replaced by one that does, else a whole-body pulse raiser, never other work. A drill that is the
+  // day's rehab for a flagged joint stays (it is the rehab slot). Only shuffles when a replacement is needed, so a day
+  // that already fits draws nothing extra.
+  const liftPatterns = dayLiftPatterns(selected.map(e => e.name))
+  let dayPrimer = primer
+  if (liftPatterns.length > 0 && !primerIsRehab && (!dayPrimer || !warmupSuitsDay(dayPrimer, liftPatterns))) {
+    const fits = pool.filter(e => e.mechanics_tier === 'primer' && warmupSuitsDay(e, liftPatterns) && !usedGroups.has(getMovementFamily(e)))
+    const specific = fits.filter(e => !isPulseRaiser(e))
+    const from = specific.length > 0 ? specific : fits
+    if (from.length > 0) dayPrimer = shuffle(from.filter(e => !weeklyUsed.has(e.name)))[0] ?? shuffle(from)[0]
+  }
+  return { primer: dayPrimer, rehab, main: selected, requiredNames, uncoveredPatterns, selectionNotes }
 }
 
 // ---------------------------------------------------------------------------
@@ -4219,7 +4236,11 @@ function coherenceGroup(entry: ExerciseEntry): string | null {
   switch (entry.movement_pattern) {
     case 'isolation_bicep': return 'bicep'
     case 'isolation_tricep': return 'tricep'
-    case 'isolation_shoulder': return entry.substitution_group === 'shrug' ? 'shrug' : 'lateral_delt'
+    case 'isolation_shoulder': return 'lateral_delt'
+    // SHRUGS ARE 'isolation_trap' NOW, and the branch that grouped them read 'isolation_shoulder' + substitution group
+    // 'shrug', which no shrug has any more: a barbell, dumbbell and machine shrug in one week were never compared
+    // (found 4 Dec 2026, his shrugs). Compared with their own family, by the load on the body like every bucket here.
+    case 'isolation_trap': return 'shrug'
     case 'isolation_quad': return 'quad_isolation'
     case 'isolation_hamstring': return 'hamstring_isolation'
     // Split the same way shrugs were split from laterals, and for the same
@@ -4493,14 +4514,17 @@ export function enforceLoadCoherence(days: WorkoutDay[]): void {
   // under their own price, median x1.33, at most x2.25 (a pushdown held at 7.5 kg beside a 5 kg kickback). The scorer
   // has always compared on the body (quality-score.ts, "the per-side x2 below"). This pass only ever LOWERS a weight,
   // so comparing correctly can never take one above the lift's own price.
-  const onBody = (kg: number, entry: ExerciseEntry) => labelModeForEntry(entry) !== 'total' ? kg * 2 : kg
+  // ...AND AT ITS PARENT'S PRICE (4 Dec 2026): a lighter variant is priced at a FRACTION of its parent on purpose
+  // (price_fraction: a kickback is half an extension), so it is compared as the parent it stands for. Read raw, a 4 kg
+  // kickback held an intermediate's pushdown at 15 kg once dumbbell pairs stopped carrying the bar's whole figure.
+  const onBody = (kg: number, entry: ExerciseEntry) => (labelModeForEntry(entry) !== 'total' ? kg * 2 : kg) / (entry.price_fraction ?? 1)
   for (const items of groups.values()) {
     if (items.length < 2) continue
     const min = Math.min(...items.map(i => onBody(i.ex.suggested_load_kg!, i.entry)))
     if (min <= 0) continue
     const ceiling = min * SAME_MUSCLE_GROUP_MAX_RATIO
     for (const { ex, entry } of items) {
-      if (onBody(ex.suggested_load_kg!, entry) > ceiling) clampForCoherence(ex, entry, onBody(1, entry) === 2 ? ceiling / 2 : ceiling)
+      if (onBody(ex.suggested_load_kg!, entry) > ceiling) clampForCoherence(ex, entry, ceiling / onBody(1, entry))
     }
   }
 }
@@ -8878,7 +8902,14 @@ export function generateMesocycle(
             const rotationPool = poolForRotation(pool, equipmentTierFor(profile))
             const joints = getFlaggedJoints(profile.injuries ?? [])
             const base = findEntry(ex.name)
-            return base && isIndicatedFor(base, joints) ? rotationPool.filter(e => isIndicatedFor(e, joints)) : rotationPool
+            if (base && isIndicatedFor(base, joints)) return rotationPool.filter(e => isIndicatedFor(e, joints))
+            // A WARM-UP ROTATES ONLY TO A WARM-UP THAT SUITS THIS DAY (4 Dec 2026): the 'conditioning' group holds Band
+            // Pull-Aparts beside ankle, wrist and hip drills, so a pull day took Ankle Alphabet at the block change.
+            if (base?.mechanics_tier === 'primer') {
+              const dayPatterns = dayLiftPatterns(day.exercises.map(o => o.name))
+              return rotationPool.filter(e => e.mechanics_tier !== 'primer' || warmupSuitsDay(e, dayPatterns))
+            }
+            return rotationPool
           })(), experience, profile, usedNamesThisDay, avoidFamilies)
         // FROM 28 WEEKS PREGNANT (pregnancy-rules.ts PREGNANCY_LATE_EXCLUDED): the block's split-stance, single-leg and
         // face-down work becomes a supported, two-footed or side-on version, the first the person's pool allows.

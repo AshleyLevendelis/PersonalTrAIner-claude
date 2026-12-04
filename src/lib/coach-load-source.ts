@@ -19,7 +19,7 @@ import type { Exercise, WorkoutDay } from './types'
 
 export type CoachLoadSourceKey =
   | 'eased_break' | 'eased_lift' | 'set_by_you' | 'history' | 'related_lift'
-  | 'told' | 'starting_light' | 'testing_week' | 'estimate'
+  | 'told' | 'starting_light' | 'testing_week' | 'estimate' | 'bodyweight'
 
 /** What the card knows about today's row that the stored plan does not. */
 export interface LiveLoadFacts {
@@ -31,6 +31,8 @@ export interface LiveLoadFacts {
   staleEased?: ReadonlySet<string>
   /** Lifts today's card priced from a related logged lift, by name, with that lift's name (Builder A2's note `related`). */
   related?: ReadonlyMap<string, string>
+  /** Today's bodyweight lifts with a next step from his log, by name, with the card's own line (4 Dec 2026). */
+  bodyweightNext?: ReadonlyMap<string, string>
 }
 
 /**
@@ -39,7 +41,7 @@ export interface LiveLoadFacts {
  * history (the lead's review of round 7, M6: a never-logged bench reached the coach as "from your own logged sets").
  */
 export function liveLoadFactsFromCard(
-  card: { loads: Record<string, number>; notes: Record<string, { staleEased?: boolean; related?: string }> },
+  card: { loads: Record<string, number>; notes: Record<string, { note?: string; staleEased?: boolean; related?: string; bodyweight?: unknown }> },
   breakEases: boolean,
 ): LiveLoadFacts {
   return {
@@ -47,6 +49,7 @@ export function liveLoadFactsFromCard(
     fromLog: new Set(Object.keys(card.loads).filter(name => !card.notes[name]?.related)),
     staleEased: new Set(Object.entries(card.notes).filter(([, n]) => n.staleEased).map(([name]) => name)),
     related: new Map(Object.entries(card.notes).flatMap(([name, n]) => n.related ? [[name, n.related] as [string, string]] : [])),
+    bodyweightNext: new Map(Object.entries(card.notes).flatMap(([name, n]) => n.bodyweight && n.note ? [[name, n.note] as [string, string]] : [])),
   }
 }
 
@@ -85,6 +88,7 @@ export function coachLoadSourceWords(key: CoachLoadSourceKey, ex: Row): string {
     case 'starting_light': return 'starting light on purpose: some body details are missing, so it is a low floor, not a target'
     case 'testing_week': return 'a testing-week starting weight: an estimate to work up from, the week finds your real number'
     case 'estimate': return 'an estimate from your body weight, age and experience: there are no logged sets of this lift to go on yet'
+    case 'bodyweight': return 'bodyweight, no weight to explain'
   }
 }
 
@@ -125,9 +129,20 @@ export function buildCoachLiftDoses(input: {
   for (const d of ordered) {
     const isToday = d.day === input.todayDayName
     for (const ex of d.exercises ?? []) {
+      const live = isToday ? (input.live ?? {}) : {}
+      // TODAY'S BODYWEIGHT LIFTS WITH A NEXT STEP (4 Dec 2026, bodyweight-progression.ts): the coach is told the card's
+      // own line, so "why haven't my pull-ups gone up?" is answered from his log, never from a story.
+      const bwNext = ex.suggested_load_kg == null ? live.bodyweightNext?.get(ex.name) : undefined
+      if (bwNext && !seen.has(ex.name)) {
+        seen.add(ex.name)
+        out.push({
+          name: ex.name, day: d.day, sets: ex.sets, reps: String(ex.reps), rest_s: restSeconds(ex.rest), kg: null,
+          source: 'bodyweight', source_words: `bodyweight, so it moves on from his own log: more reps, and added weight only where this week of the plan would load it (a deload, testing week or first session back keeps the plan's own week). Next step today, from his last session: ${bwNext}`,
+        })
+        continue
+      }
       if (ex.suggested_load_kg == null || seen.has(ex.name)) continue
       seen.add(ex.name)
-      const live = isToday ? (input.live ?? {}) : {}
       const key = coachLoadSourceKey(ex, input.calibrationWeek, live)
       const from = live.related?.get(ex.name)
       out.push({

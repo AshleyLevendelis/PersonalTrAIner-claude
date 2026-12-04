@@ -134,7 +134,10 @@ console.log('\n2 & 3. It cooperates with the push:pull pass, and only nudges wha
                 if (!en) continue
                 if (PUSH.has(en.movement_pattern)) push += e.sets
                 if (PULL.has(en.movement_pattern)) pull += e.sets
-                const groups = muscleGroupsOf(en)
+                // WORKING SETS ONLY (4 Dec 2026): a warm-up drill is not a hard set. Counted, a day's face pulls and
+                // pull-aparts read as back volume, and warm-ups that suit a pull day moved this ratio with no working
+                // set changing (back:chest 1.65 -> 1.76 counting drills; 1.59 -> 1.58 without).
+                const groups = en.mechanics_tier === 'primer' ? [] : muscleGroupsOf(en)
                 if (groups.includes('chest' as never)) chest += e.sets
                 if (groups.includes('back' as never)) back += e.sets
                 // §3: a nudge must never invert the main >= accessory rule.
@@ -193,6 +196,8 @@ console.log('\n2 & 3. It cooperates with the push:pull pass, and only nudges wha
   //
   // Measured here, same sweep, pass inert vs pass live: back:chest
   // 2.00 -> 1.70, and weeks worse than 1.5x fall 471 -> 372.
+  // RE-MEASURED 4 Dec 2026 on WORKING sets (warm-up drills no longer counted): inert 1.85 and 426 weeks, live 1.58
+  // and 351. The lines sit between, so a dead pass still fails both.
   //
   // It does NOT reach the 1.25 the pass aims at, and that is recorded rather
   // than hidden. Chest often has only one or two adjustable accessory slots;
@@ -200,8 +205,9 @@ console.log('\n2 & 3. It cooperates with the push:pull pass, and only nudges wha
   // whole chest EXERCISE, which this late in the pipeline needs the
   // periodization-aware rebuild the code deliberately does not do after
   // periodization has run. Closing the rest of that gap is a separate change.
-  check('back:chest is below 1.80 across the sweep (2.00 with the pass inert)', ratio < 1.80, ratio.toFixed(3))
-  check('fewer than 420 weeks are worse than 1.5x (471 with the pass inert)', chestBackOver < 420, chestBackOver)
+  check('back:chest is below 1.72 across the sweep (1.85 with the pass inert)', ratio < 1.72, ratio.toFixed(3))
+  console.log(`     weeks worse than 1.5x: ${chestBackOver}`)
+  check('fewer than 390 weeks are worse than 1.5x (426 with the pass inert)', chestBackOver < 390, chestBackOver)
 }
 
 if (failures > 0) { console.error(`\n${failures} check(s) failed\n`); process.exit(1) }
