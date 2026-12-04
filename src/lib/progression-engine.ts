@@ -706,7 +706,7 @@ export async function getAddedLoadProgression(
   if (belted.length === 0) return null
   const lastAddedKg = Math.max(...belted.map(r => r.added_load_kg ?? 0))
   // Loaded on demand (the lead's re-review: the bodyweight rule stays off the first load).
-  const { bodyweightNextStep, BODYWEIGHT_REP_CEILING } = await import('./bodyweight-progression')
+  const [{ bodyweightNextStep }, { BODYWEIGHT_REP_CEILING }] = await Promise.all([import('./bodyweight-next-step'), import('./bodyweight-progression')])
   const step = bodyweightNextStep({
     // A count nobody did (three times the top, set-plausibility's rule) never reaches the top: dropped, so it reads as a
     // prescribed set not done (under), the card's own reading.

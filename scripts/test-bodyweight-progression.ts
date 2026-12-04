@@ -26,7 +26,8 @@ const check = (name: string, ok: boolean, detail: unknown = '') => {
   else { failures++; console.log(`  FAIL: ${name} — ${JSON.stringify(detail)?.slice(0, 400)}`) }
 }
 
-const { bodyweightNextStep, bodyweightSetNudge, addedLoadSourceFor, bodyweightEffortLine, hangPhrase, BODYWEIGHT_ADDED_OFFER_KG, BODYWEIGHT_REP_CEILING } = await import('../src/lib/bodyweight-progression')
+const { bodyweightNextStep } = await import('../src/lib/bodyweight-next-step')
+const { bodyweightSetNudge, addedLoadSourceFor, bodyweightEffortLine, hangPhrase, BODYWEIGHT_ADDED_OFFER_KG, BODYWEIGHT_REP_CEILING } = await import('../src/lib/bodyweight-progression')
 
 console.log('1. The rule, where it binds')
 type L = 'easy' | 'right' | 'hard' | null

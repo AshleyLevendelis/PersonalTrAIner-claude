@@ -7,7 +7,7 @@
 // ---------------------------------------------------------------------------
 
 import { getDoubleProgressionRecommendation, sessionEffort, planSessionSets, withWorkingLoadKg, cardLoadFor, type DoubleProgressionRecommendation, type WorkingSetContext } from './progression-engine'
-import { bodyweightNextStep, addedLoadSourceFor, hangPhrase, BODYWEIGHT_REP_CEILING, type BodyweightStep, type BodyweightStepKind, type AddedLoadSource, type BodyweightAllowance, type BodyweightSession } from './bodyweight-progression'
+import { addedLoadSourceFor, hangPhrase, BODYWEIGHT_REP_CEILING, type BodyweightStep, type BodyweightStepKind, type AddedLoadSource, type BodyweightAllowance, type BodyweightSession } from './bodyweight-progression'
 import { kitItemsFor } from './kit-list'
 import { isExternallyLoaded, addedLoadAllowance, statedImplementKg, prescribeLoad } from './load-prescription'
 import { getFlaggedJoints } from './exercise-plan'
@@ -352,6 +352,8 @@ async function bodyweightCard(
   const lastSession = kind === 'same' ? session(rows) : null
   const beforeRows = kind === 'same' && rows[0]?.date ? await lastSessionSets(id, rows[0].date).catch(() => []) : []
   const entry = getExerciseEntry(ex.name)
+  // The rule itself loads on demand, off the first paint (the lead's re-review).
+  const { bodyweightNextStep } = await import('./bodyweight-next-step')
   const step = bodyweightNextStep({
     last: lastSession,
     before: beforeRows.length > 0 && kindOf(beforeRows[0].date) === 'same' ? session(beforeRows) : null,

@@ -28,7 +28,6 @@ export const BODYWEIGHT_ADDED_OFFER_KG = 2.5
 /** The rep ceiling for a lift whose resistance can be raised (18 Nov 2026): bodyweight alone is not capped. */
 export const BODYWEIGHT_REP_CEILING = 20
 /** Sets under the bottom of the range that hold the lift. */
-const HOLD_SETS_UNDER = 2
 /** Reps over the top of the range on one set that make the NEXT set the harder option (set-nudge's own margin). */
 const BODYWEIGHT_SET_NUDGE_OVER_TOP = 3
 
@@ -96,34 +95,6 @@ export interface BodyweightStepInput {
   carriedBeltKg?: number | null
 }
 
-/** The belt a session carried: its heaviest added weight, or null. */
-function beltOf(s: BodyweightSession): number | null {
-  const kg = s.sets.map(x => x.addedKg).filter((v): v is number => v != null && v > 0)
-  return kg.length ? Math.max(...kg) : null
-}
-
-/** Every prescribed set logged at the top of the range, and at the belt when there was one. */
-function atTop(s: BodyweightSession, repHigh: number, prescribedSets: number): boolean {
-  const belt = beltOf(s)
-  // The prescribed sets, in order: an extra set past the plan never stands in for one he could not do (F9).
-  const done = s.sets.slice(0, Math.max(1, prescribedSets)).filter(x => x.reps >= repHigh && (belt == null || (x.addedKg ?? 0) >= belt))
-  return prescribedSets > 0 && done.length >= prescribedSets
-}
-
-/**
- * PRESCRIBED SETS UNDER THE RANGE (F9, the simulator on main: "1, 0, 0, 0" with "Too easy" stepped up): a set logged at
- * 0 reps is a set under the range, and so is a prescribed set not logged at all. Two or more hold the lift, before any
- * effort answer is read. Sets past the plan are not counted.
- */
-function setsUnder(s: BodyweightSession, repLow: number, prescribedSets: number): number {
-  const prescribed = s.sets.slice(0, Math.max(1, prescribedSets))
-  return prescribed.filter(x => x.reps < repLow).length + Math.max(0, prescribedSets - prescribed.length)
-}
-
-function movesOn(s: BodyweightSession, repHigh: number, prescribedSets: number): boolean {
-  return atTop(s, repHigh, prescribedSets) || s.effort === 'easy'
-}
-
 /**
  * HOW TO HANG IT, BY MOVEMENT, or null when nothing he has fits the movement (no offer then). A belt or a vest on a
  * pull-up or a dip; a dumbbell or kettlebell held on a step-up; a vest or a bag on the back for a push-up.
@@ -150,88 +121,6 @@ export function hangPhrase(lift: { name: string; movement_pattern: string }, sou
 }
 
 const kg = (n: number) => `${n} kg`
-
-/**
- * THE NEXT STEP for one bodyweight lift, from his last comparable session. Null when there is nothing to say: no such
- * session, or no reps to read.
- */
-export function bodyweightNextStep(input: BodyweightStepInput): BodyweightStep | null {
-  const { last, before, repLow, repHigh, allowance, prescribedSets } = input
-  if (!(repHigh >= repLow) || repLow <= 0) return null
-  const range = `${repLow}-${repHigh}`
-  // A CARD-BUILT BELT CARRIES OVER A DELOAD AND INTO A NEW BLOCK (the lead's review, SHOULD 3): no session to judge
-  // today, but the belt he earned is not dropped. Held, never stepped (the reps are new).
-  if ((!last || last.sets.length === 0) && input.carriedBeltKg != null && input.carriedBeltKg > 0 && allowance && input.planAddedKg == null) {
-    const carried = Math.min(input.carriedBeltKg, allowance.maxKg)
-    return { kind: 'hold', rowAddedKg: carried, note: `+${kg(carried)} again, from before: get every set to ${repHigh} with it and it moves on.` }
-  }
-  if (!last || last.sets.length === 0) return null
-  const belt = beltOf(last)
-  // THE PLAN'S OWN BELT STANDS until his log carries one (one rule for both routes, the lead's review MUST 1).
-  if (belt == null && input.planAddedKg != null) return null
-
-  if (belt != null) {
-    // A BELT LAST TIME. Only where today still allows one: else today is bodyweight, and the card says so.
-    if (!allowance) {
-      return { kind: 'hold', note: `Bodyweight today: this week's ${range} is not a week for added weight. Aim for ${repHigh} on every set.` }
-    }
-    const capped = Math.min(belt, allowance.maxKg)
-    const cap = capped < belt ? ` (+${kg(capped)}, the most for this lift)` : ''
-    if (last.effort === 'hard' && before?.effort === 'hard' && beltOf(before) != null) {
-      const down = Math.max(0, capped - BODYWEIGHT_ADDED_OFFER_KG)
-      return down > 0
-        ? { kind: 'down', rowAddedKg: down, note: `Too hard twice running: down to +${kg(down)} today, same ${range}.` }
-        : { kind: 'down', note: `Too hard twice running: bodyweight today, same ${range}.` }
-    }
-    if (last.effort === 'hard') {
-      return { kind: 'hold', rowAddedKg: capped, note: `Too hard last time: +${kg(capped)} again${cap}, same ${range}. Twice running and it comes down a step.` }
-    }
-    const under = setsUnder(last, repLow, prescribedSets)
-    if (under >= HOLD_SETS_UNDER) {
-      return { kind: 'hold', rowAddedKg: capped, note: `${under} sets came in under ${repLow} last time: +${kg(capped)} again${cap}, and get every set to ${repLow} first.` }
-    }
-    if (!movesOn(last, repHigh, prescribedSets) || input.holdForPregnancy) {
-      return { kind: 'chase', rowAddedKg: capped, note: `Holding at +${kg(capped)}${cap}: every set at ${repHigh} with it moves you on.` }
-    }
-    // The next step is offered, never applied: a plate pair, or the plan's own figure where it prints a heavier one.
-    const next = Math.min(Math.max(belt + BODYWEIGHT_ADDED_OFFER_KG, input.planAddedKg ?? 0), allowance.maxKg)
-    if (next <= capped) {
-      return { kind: 'hold', rowAddedKg: capped, note: `+${kg(capped)} is the most for this lift: keep it, and own every rep.` }
-    }
-    const why = last.effort === 'easy' && !atTop(last, repHigh, prescribedSets) ? 'Too easy last time' : `${repHigh} on every set at +${kg(belt)} last time`
-    return { kind: 'add_load', rowAddedKg: capped, offerKg: next, fromKg: capped, note: `${why}: try +${kg(next)} today on ${allowance.phrase}, or keep +${kg(capped)}.` }
-  }
-
-  // THE PRESCRIBED SETS ARE THE EVIDENCE: an extra set past the plan never sets "lowest" or "under".
-  const reps = last.sets.slice(0, Math.max(1, prescribedSets)).map(s => s.reps)
-  const under = setsUnder(last, repLow, prescribedSets)
-  if (under >= HOLD_SETS_UNDER) {
-    return { kind: 'hold', note: `${under} of ${Math.max(prescribedSets, reps.length)} sets came in under ${repLow} last time: same ${range} today, and get every set to ${repLow} before anything gets harder.` }
-  }
-  if (last.effort === 'hard') {
-    return { kind: 'hold', note: `Too hard last time: same ${range} today, no step up.` }
-  }
-  if (!movesOn(last, repHigh, prescribedSets)) {
-    return { kind: 'chase', note: `Last time ${reps.join(', ')}: aim to beat one of those today, up to ${repHigh}. Every set at ${repHigh} moves you on.` }
-  }
-  const why = atTop(last, repHigh, prescribedSets) ? `Hit ${repHigh} on every set last time` : 'Too easy last time'
-  if (input.holdForPregnancy) {
-    return { kind: 'hold', note: `${why}: from 28 weeks it stays as it is, and the effort stays comfortable.` }
-  }
-  if (allowance && BODYWEIGHT_ADDED_OFFER_KG <= allowance.maxKg) {
-    return { kind: 'add_load', offerKg: BODYWEIGHT_ADDED_OFFER_KG, fromKg: 0, note: `${why}: try +${kg(BODYWEIGHT_ADDED_OFFER_KG)} on ${allowance.phrase}, or aim for one more rep on every set.` }
-  }
-  const lowest = Math.min(...reps)
-  const ceiling = input.repCeiling ?? null
-  if (ceiling != null && lowest >= ceiling) {
-    return { kind: 'hold', note: `${why}: ${ceiling} on every set is the most reps this lift is taken to. Keep it, and own every rep.` }
-  }
-  // Never below the range's top + 1 at the top, never below the range's bottom otherwise (the lead's review, SHOULD 4).
-  const floor = atTop(last, repHigh, prescribedSets) ? repHigh + 1 : repLow
-  const wanted = Math.max(lowest + 1, floor)
-  const targetReps = ceiling != null ? Math.min(wanted, ceiling) : wanted
-  return { kind: 'add_rep', targetReps, note: `${why}: beat your lowest set by one, ${targetReps} on every set today.` }
-}
 
 /**
  * THE NEXT SET, ON A BODYWEIGHT LIFT (the twin of set-nudge.ts, which moves a weight): a set 3+ reps over the top of

@@ -138,7 +138,7 @@ export const APP_DECISIONS: AppDecision[] = [
   { area: 'Progression', anchor: { file: 'src/lib/progression-engine.ts', token: 'getDoubleProgressionRecommendation' }, also: ['weight not going up', 'increase', 'progress', 'stuck', 'top of range'],
     rule: 'The weight goes up one step once every set reaches the top of the rep range (or "About right" twice running with every set done); a set under the range, or "Too hard", holds it, and two such sessions running bring it down a step.',
     why: 'Double progression: earn the reps first, then the weight, so each increase is one you can actually lift.' },
-  { area: 'Progression', anchor: { file: 'src/lib/bodyweight-progression.ts', token: 'export function bodyweightNextStep' }, numbersFrom: [{ file: 'src/lib/bodyweight-progression.ts', token: 'BODYWEIGHT_ADDED_OFFER_KG = 2.5' }, { file: 'src/lib/bodyweight-progression.ts', token: 'BODYWEIGHT_REP_CEILING = 20' }], also: ['pull ups', 'pull-ups', 'chin ups', 'chin-ups', 'push ups', 'dips', 'bodyweight', 'not gone up', 'harder', 'belt'],
+  { area: 'Progression', anchor: { file: 'src/lib/bodyweight-progression.ts', token: 'export function addedLoadSourceFor' }, numbersFrom: [{ file: 'src/lib/bodyweight-progression.ts', token: 'BODYWEIGHT_ADDED_OFFER_KG = 2.5' }, { file: 'src/lib/bodyweight-progression.ts', token: 'BODYWEIGHT_REP_CEILING = 20' }], also: ['pull ups', 'pull-ups', 'chin ups', 'chin-ups', 'push ups', 'dips', 'bodyweight', 'not gone up', 'harder', 'belt'],
     rule: 'A bodyweight lift moves on from his own log: every prescribed set at the top of the range, or too easy, earns an offer of 2.5 kg more, only where this week of the plan would load it and he has a way to hang it; otherwise he beats his lowest set by one rep (up to 20 where a belt could go on). Too hard or two sets under hold it; too hard twice on a belt takes 2.5 kg off.',
     why: 'Double progression is how a fixed load is progressed, and for a bodyweight lift the body is the load; a harder version keeps the reps in the range the block is built around, and added weight is only offered because he has to have something to hang and choose to use it. A belt he earned carries over a deload and into the next block.' },
   { area: 'Progression', anchor: { file: 'src/lib/todays-card-weights.ts', token: 'const firstExposure = async' }, also: ['first session', 'first time on this lift', 'never done', 'find your weight'],
@@ -567,6 +567,7 @@ export const APP_DECISIONS: AppDecision[] = [
 
 /** Files that mention a coaching decision but make none of their own; each with the reason. */
 export const APP_DECISIONS_EXEMPT: Record<string, string> = {
+  'src/lib/bodyweight-next-step.ts': 'the bodyweight next-step rule, split out of bodyweight-progression.ts only to load on demand; its entry and its CSCS basis are there',
   'src/lib/set-parse.ts': 'parses typed workouts; its one CSCS note points at the alias table, which has its own entry',
   'src/lib/types.ts': 'type definitions; the macro default it mentions is decided in macro-calculator.ts',
   'src/lib/coach-nudge.ts': 'when the coach speaks unprompted; the one coaching rule it carries, the raised resting heart rate, is on the sheet under heart-trends.ts',
