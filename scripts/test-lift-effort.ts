@@ -271,8 +271,8 @@ console.log('\n[10] The screen (source; the driver reads the pixels)')
   check('10d. a lift that finds its weight runs the calibration search on its own row',
     /isCalibrationWeek: !!currentMesoWeekObj\?\.isCalibrationWeek \|\| findsWeight\(ex\.name\)/.test(panel) && /showCalibrationCue: calibrationAnchorIndex === exIndex \|\| findsWeight\(ex\.name\)/.test(panel))
   check('10e. ...never while weights are eased after a break', /const findsWeight = \(name: string\) => !easesWeights\(layoff\) && !!progressionNotes\[name\]\?\.findWeight/.test(panel))
-  check('10f. the question is asked only where an answer can mean something: a number, no deload, no calibration week',
-    /return ex\.suggested_load_kg != null && !week\?\.is_deload && !week\?\.isCalibrationWeek/.test(panel) && /askEffort: asksEffort\(ex, currentMesoWeekObj\)/.test(panel))
+  check('10f. the question is asked only where an answer can mean something: a number (or a bodyweight lift in reps, 4 Dec 2026), no deload, no calibration week',
+    /return \(?ex\.suggested_load_kg != null(?: \|\| isBodyweightRepLift\(ex\)\))? && !week\?\.is_deload && !week\?\.isCalibrationWeek/.test(panel) && /askEffort: asksEffort\(ex, currentMesoWeekObj\)/.test(panel))
   check('10g. the row hands it to the grid', /askEffort=\{askEffort\}/.test(row))
   check('10h. the grid asks only once every prescribed working set is in', /existingLogs\.length >= totalSets && existingLogs\.length > 0/.test(grid) && /\{\(?\(?askEffort && lastWorkingLog\)?(?: \|\| tourEffortPreview\))? && \(/.test(grid)
     // The tour's effort stop shows the question as a preview (22 Nov 2026), off unless the tour passes it.
@@ -309,7 +309,7 @@ console.log('\n[R] The held note names the range it judges (his summary, 19 Nov 
   check('R3. with no bottom to quote, the old sentence stands', /didn't hit 10 reps on every set/.test(noLow?.note ?? ''), noLow?.note)
   const fsMod = await import('fs')
   const panel = fsMod.readFileSync(new URL('../src/components/exercise/TodayPanel.tsx', import.meta.url), 'utf8') + fsMod.readFileSync(new URL('../src/lib/todays-card-weights.ts', import.meta.url), 'utf8')
-  const site = /\.filter\(ex => (!ex\.weight_set_by_user && )?\(ex\.suggested_load_kg != null \|\| ex\.suggested_added_load_kg != null\) && prescribedRepsHigh\(ex\.reps\) != null\b/g
+  const site = /\.filter\(ex => (!ex\.weight_set_by_user && )?\(ex\.suggested_load_kg != null \|\| ex\.suggested_added_load_kg != null(?: \|\| isBodyweightRepLift\(ex\))?\) && prescribedRepsHigh\(ex\.reps\) != null\b/g
   const only = [...panel.matchAll(site)]
   // NOT WIDENED, PINNED (the review, SHOULD 9): exactly two sites, and exactly one (today's card) skips a weight he set.
   check('R4. a carry ("40m") or a hold ("30-45s") never reaches the reps note: both call sites ask for a rep prescription', only.length === 2 && only.filter(m => !!m[1]).length === 1, only.map(m => !!m[1]))

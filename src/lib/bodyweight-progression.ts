@@ -19,11 +19,11 @@ import type { LiftEffort } from './lift-effort'
 /** The smallest added load a belt or a dumbbell between the feet takes. */
 export const BODYWEIGHT_ADDED_OFFER_KG = 2.5
 /** The slower lowering, in seconds. */
-export const SLOW_LOWERING_SECONDS = 3
+const SLOW_LOWERING_SECONDS = 3
 /** Sets under the bottom of the range that hold the lift. */
 const HOLD_SETS_UNDER = 2
 /** Reps over the top of the range on one set that make the NEXT set the harder option (set-nudge's own margin). */
-export const BODYWEIGHT_SET_NUDGE_OVER_TOP = 3
+const BODYWEIGHT_SET_NUDGE_OVER_TOP = 3
 
 export type BodyweightStepKind = 'add_load' | 'slow_lowering' | 'add_rep' | 'hold' | 'chase'
 
