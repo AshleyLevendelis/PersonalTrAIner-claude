@@ -251,12 +251,6 @@ const THIRD_PARTY_COOKS = new RegExp([
   String.raw`\bwork(?:'s|\s+is)?\s+(?:feeds?|feeding|provides?|providing|caters?|catering)\b`,
   String.raw`\b(?:canteen|cafeteria|staff\s+(?:restaurant|canteen|kitchen)|catered|catering|caterers?|mess\s+hall)\b`,
 ].join('|'), 'i')
-// A RESTAURANT OR TAKEAWAY DISH, IN HIS WORDS (exam run of 3 Dec 2026: "I'm going to order the steak frites with a side
-// salad", the night out he had just marked, was refused as his own cooking): ordering a dish, a table booked, eating
-// out, a takeaway or delivery. A kitchen that is not his, so the estimate is the coach's to make. Never food ordered to
-// cook himself ("I ordered chicken from Tesco").
-const GROCERY_ORDER = /\b(?:groceries|grocery|shopping|supermarket|online|tesco|sainsbury'?s|asda|ocado|aldi|lidl|waitrose|morrisons|butcher'?s?)\b/i
-const ORDERED_OUT = /(?<!\bin\s)\border(?:s|ing|ed)?\s+(?!to\b|of\b|in\b)(?:the|a|an|some|my|our|\w+)\b|\b(?:booked\s+a\s+table|table\s+(?:is\s+)?booked|eat(?:ing)?\s+out|(?:meal|dinner|lunch|brunch)\s+out|take-?aways?|room\s+service|on\s+the\s+menu|deliveroo|uber\s*eats|just\s+eat)\b/i
 const COOKS_IT_HIMSELF = /\b(?:I|we)(?:'ll|'m|\s+am)?\s+(?:usually\s+|normally\s+|just\s+|always\s+|tend\s+to\s+|then\s+)?(?:make|makes|making|cook|cooks|cooking|meal[- ]?preps?|meal[- ]?prepping|preps?|prepping|prepare|preparing|batch[- ]?cook\w*|pack|packs|packing|bring|brings|bringing|do|throw\s+together)\b|\bmyself\b|\bmy\s+own\b|\bhome[- ]?made\b|\bfrom\s+home\b/i
 
 /** Does HIS current message say somebody else cooks the meal (or answer the coach by choosing that), with no word of
@@ -266,13 +260,30 @@ const COOKS_IT_HIMSELF = /\b(?:I|we)(?:'ll|'m|\s+am)?\s+(?:usually\s+|normally\s
 export function namesAnotherCook(message: string | null | undefined, priorCoach?: string | null, _recentUser: readonly (string | null | undefined)[] = []): boolean {
   const said = message ?? ''
   if (COOKS_IT_HIMSELF.test(said)) return false
-  if (THIRD_PARTY_COOKS.test(said) || (ORDERED_OUT.test(said) && !GROCERY_ORDER.test(said))) return true
+  if (THIRD_PARTY_COOKS.test(said)) return true
   // HIS DIRECT ANSWER TO THE COACH: the question asked only about meals cooked for him (which days, which meal), and
   // his answer is not a no. An either-or question ("cooked for you, or do you make it?") counts only when his answer
   // picks the cooked side in words, which the line above already reads; a bare yes picks neither.
   const asked = priorCoach ?? ''
   const onlyAboutCookedForHim = /\bcooked for you\b/i.test(asked) && !/\bor\b/i.test(asked)
   return onlyAboutCookedForHim && !/^\s*(?:no|nope|nah|not)\b/i.test(said)
+}
+
+// A RESTAURANT OR TAKEAWAY DISH, IN HIS WORDS (exam run of 3 Dec 2026: "I'm going to order the steak frites with a side
+// salad", the night out he had just marked, was refused as his own cooking). For the ONE-OFF estimate only
+// (propose_custom_meal with cooked_for_me), never the weekly cooked-for-me card. It counts only with a place or an
+// occasion (a restaurant, pub, café, a named takeaway or delivery shop, out for dinner, a booked table, the menu at a
+// place, ordering from or at a place), and any sign of his own food anywhere in the message refuses it (meal prep, a
+// container, a food shop, a meal kit, "cook it", a supermarket): when unsure he is asked how much of each.
+const OUT_PLACE = /\b(?:restaurants?|pubs?|caf[eé]s?|bistros?|brasseries?|diners?|steakhouses?|pizzerias?|carvery|nando'?s|wagamama|domino'?s|pizza\s+hut|papa\s+john'?s|kfc|mcdonald'?s|burger\s+king|five\s+guys|deliveroo|uber\s*eats|just\s+eat|chippy|chip\s+shop|curry\s+house|indian\s+takeaway|chinese\s+takeaway|thai\s+takeaway|takeaway\s+(?:tonight|later|after)|(?:get(?:ting)?|order(?:ing)?|grab(?:bing)?|having)\s+(?:a|an|the)\s+takeaway|out\s+for\s+(?:dinner|lunch|brunch|breakfast|a\s+meal|food|tea)|(?:booked|book)\s+a\s+table|table\s+(?:is\s+)?booked|(?:the|their)\s+menu\s+(?:at|in)\s+\w+|order(?:ing|ed)?\s+[\w\s'-]{1,40}?\s+(?:from|at)\s+(?!(?:my|the)\s+(?:farm\s+shop|butcher|supermarket))\w+)\b/i
+const HIS_OWN_FOOD = /\b(?:meal[- ]?prep\w*|my\s+own|containers?|tupperware|food\s+shop|weekly\s+shop|groceries|grocery|shopping|(?:from|at|in)\s+(?:the\s+|my\s+)?(?:supermarkets?|tesco|sainsbury'?s|asda|ocado|aldi|lidl|waitrose|morrisons)|farm\s+shop|butcher'?s?|meal\s+kits?|gousto|hello\s*fresh|mindful\s+chef|cook\s+it|cooking\s+it|home[- ]?made|from\s+home)\b/i
+/** His message, or an earlier turn of THIS exchange (exchangeUserTurns: recent, the same window the kit rule reads),
+ *  names eating out somewhere, and his current message shows no sign of his own food. The exam's order ("I'm going to
+ *  order the steak frites") names no place: the booked table was two turns before it. */
+export function namesEatingOut(message: string | null | undefined, recentUser: readonly (string | null | undefined)[] = []): boolean {
+  const said = message ?? ''
+  if (COOKS_IT_HIMSELF.test(said) || HIS_OWN_FOOD.test(said)) return false
+  return [said, ...recentUser].some(t => OUT_PLACE.test(t ?? ''))
 }
 
 const TRIP = /\b(away|trip|travel(l)?ing|holiday|hotel|abroad|conference|visiting|business|with work|staying (at|with)|flying|off to)\b/i
@@ -325,7 +336,7 @@ export function offerWordsProblem(tool: string, message: string | null | undefin
   // HIS DESCRIBED MEAL MARKED AS COOKED FOR HIM (the lead's review of e1874c2a): the flag makes it an estimate for one
   // day, off his own meals and off his list, so it needs the same "somebody else cooks it" in his words as the weekly
   // card. Without it, it is his meal and his amounts are asked for.
-  if (tool === 'propose_custom_meal' && (opts.cookedForMe === true || opts.cookedForMe === 'true') && !namesAnotherCook(message, opts.priorCoach, opts.recentUser ?? [])) {
+  if (tool === 'propose_custom_meal' && (opts.cookedForMe === true || opts.cookedForMe === 'true') && !namesAnotherCook(message, opts.priorCoach, opts.recentUser ?? []) && !namesEatingOut(message, opts.recentUser ?? [])) {
     return { rule: 'elsewhere', why: ELSEWHERE_WHY, say: ELSEWHERE_SAY }
   }
   const rule = OFFER_RULES[tool] ?? OFFER_RULES[CARD_KIND_TOOL[tool] ?? '']

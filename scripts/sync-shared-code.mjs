@@ -40,6 +40,7 @@ export const SHARED_FILES = [
   { source: 'src/lib/definite-mention.ts', copy: 'supabase/functions/_shared/definite-mention.ts' },
   { source: 'src/lib/round-reader.ts', copy: 'supabase/functions/_shared/round-reader.ts' },
   { source: 'src/lib/photo-safety.ts', copy: 'supabase/functions/_shared/photo-safety.ts' },
+  { source: 'src/lib/dose-ask.ts', copy: 'supabase/functions/_shared/dose-ask.ts' },
 ]
 
 const header = (source) => `// ===========================================================================

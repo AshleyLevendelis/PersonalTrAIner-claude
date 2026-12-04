@@ -23,7 +23,8 @@ import { detectPlanClaim, planClaimFloorText } from "../_shared/plan-claim.ts";
 import { pregnancyEatingCheck, pregnancyLastResort } from "./pregnancy-eating.ts";
 import { detectPlanPromise, PLAN_PROMISE_NUDGE, PLAN_PROMISE_FLOOR } from "../_shared/plan-promise.ts";
 import { detectTodayClaim, todayClaimFloor, todayClaimNudge, type TodayFacts } from "../_shared/today-claim.ts";
-import { doseCallHasNoNumber, doseNoNumberLine, liftDosesBlock, readLiftDoses } from "../_shared/dose-claim.ts";
+import { doseNoNumberLine, liftDosesBlock, readLiftDoses } from "../_shared/dose-claim.ts";
+import { doseNoNumberRoute, PAIN_TRIAGE_QUESTION } from "../_shared/dose-ask.ts";
 import { openerWin, readTrainingFacts } from "../_shared/plan-names-claim.ts";
 import { greetingThreadLine } from "./greeting-thread.ts";
 import type { GeminiLegResult, GeminiPart } from "../_shared/gemini-parts.ts";
@@ -3800,12 +3801,16 @@ Keep this context in mind to ensure your greetings and questions naturally align
       // too light" reached the dose card with nothing to set. Nothing is offered; the coach says where today's weight
       // comes from (the app's own source, never a block story) and asks what he has been lifting. The card comes on
       // his number. The app's floor is the lift's own source line.
-      if (name === "propose_exercise_dose" && doseCallHasNoNumber(args as Record<string, unknown> | undefined)) {
-        console.log(`offer-check refused tool=${name} rule=number`);
-        const floor = doseNoNumberLine(liftDoses, message);
+      const doseRoute = name === "propose_exercise_dose" ? doseNoNumberRoute(args as Record<string, unknown> | undefined, message) : "card";
+      if (doseRoute !== "card") {
+        console.log(`offer-check refused tool=${name} rule=number route=${doseRoute}`);
+        const floor = doseRoute === "triage" ? PAIN_TRIAGE_QUESTION : doseNoNumberLine(liftDoses, message);
+        const nudge = doseRoute === "triage"
+          ? `(System: nothing was offered or changed. They mentioned pain or discomfort, so no weight changes yet: in one or two short lines, acknowledge it and ask which it is, a niggle today, something there a while, or sharp, one-sided or getting worse, with those three as [QUICK_REPLIES]. Never say their plan changed. Plain text only on this attempt; tool calls are unavailable.)`
+          : `(System: nothing was offered or changed, because they gave no number. Reply as their coach texting, two or three short lines: say where this lift's weight comes from, from WHERE THE WEIGHTS COME FROM in your own words (an estimate, or their own logged sets), never a reason about reps, rest or the block; then ask the one thing you need: what they have been lifting on it, and for how many reps. Never say their plan changed. Plain text only on this attempt; tool calls are unavailable.)`;
         const spoken = await toolReply({
-          outcome: { name, args, response: { status: "not_offered", note: "they gave no weight, sets or reps, so there is nothing to set yet; nothing was proposed or recorded" } },
-          nudge: `(System: nothing was offered or changed, because they gave no number. Reply as their coach texting, two or three short lines: say where this lift's weight comes from, from WHERE THE WEIGHTS COME FROM in your own words (an estimate, or their own logged sets), never a reason about reps, rest or the block; then ask the one thing you need: what they have been lifting on it, and for how many reps. Never say their plan changed. Plain text only on this attempt; tool calls are unavailable.)`,
+          outcome: { name, args, response: { status: "not_offered", note: doseRoute === "triage" ? "they mentioned pain, so the pain is asked about before any weight changes; nothing was proposed or recorded" : "they gave no weight, sets or reps, so there is nothing to set yet; nothing was proposed or recorded" } },
+          nudge,
           floor,
           preferFirstLegText: true,
           checks: [...todayChecks, {
