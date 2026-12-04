@@ -490,6 +490,7 @@
     "verify:chat-first-answer": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/chat-first-answer.mjs",
     "verify:profile-back": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/profile-back.mjs",
     "verify:profile-fixes": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/profile-fixes.mjs",
+    "verify:home-tiles": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/home-tiles.mjs",
     "verify:profile-tidy": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/profile-tidy.mjs",
     "verify:home-tools-fixes": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/home-tools-fixes.mjs",
     "verify:chat-offer-replace": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/chat-offer-replace.mjs",

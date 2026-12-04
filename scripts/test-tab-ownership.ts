@@ -97,8 +97,10 @@ check('the vocabulary has its own module', /export const GLYPH/.test(glyphs))
 check('Home imports it rather than copying', /from '@\/lib\/week-glyphs'/.test(homeStrip) && !/const GLYPH\s*[:=]/.test(homeStrip))
 check('Exercise imports it too', /from '@\/lib\/week-glyphs'/.test(exStrip) && !/const GLYPH\s*[:=]/.test(exStrip))
 // The distinction is the whole point: same marks, different affordance.
-check("Home's strip is not interactive — no handler", !/onClick/.test(homeStrip))
-check('...and not a button', !/<button/.test(homeStrip))
+// RE-ANCHORED 4 Dec 2026 (tidy-up, his "Build as recommended"): Home's cells looked tappable and did nothing. Each now
+// OPENS that date on Exercise and does nothing else: Home still logs nothing and holds no selected day.
+check("Home's strip cell opens that date on Exercise, and only that", /onClick=\{\(\) => openExerciseOnDate\(d\.date\)\}/.test(homeStrip) && (homeStrip.match(/onClick/g) ?? []).length === 1)
+check('...and keeps no selected day of its own', !/useState/.test(homeStrip))
 check("Exercise's strip IS interactive", /onClick/.test(exStrip) && /<button/.test(exStrip))
 // RE-ANCHORED 10 Oct 2026 (design handoff 2a): Home's cells are 26px CIRCLES
 // now (size-[26px]); the point is unchanged — the record is small, the

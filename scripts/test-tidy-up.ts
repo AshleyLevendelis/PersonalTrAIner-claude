@@ -7,6 +7,7 @@ import { fileURLToPath } from 'url'
 import { shareListText } from '../src/lib/grocery-display'
 import { watchSeenLine } from '../src/lib/watch-seen'
 import type { GroceryItemRow } from '../src/lib/grocery-store'
+import { weeksOnPlan } from '../src/lib/consistency'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (f: string) => readFileSync(join(ROOT, f), 'utf8')
@@ -59,6 +60,19 @@ const now = new Date('2026-12-04T15:00:00').getTime()
 check('never heard: says so', watchSeenLine(null, now) === 'Not heard from a watch on this phone yet.')
 check('heard today: "today at HH:MM"', /^Last heard from your watch today at 07:42\.$/.test(watchSeenLine(new Date('2026-12-04T07:42:00').getTime(), now)), watchSeenLine(new Date('2026-12-04T07:42:00').getTime(), now))
 check('heard another day: names the day', /^Last heard from your watch on Wed,? 2 Dec at 09:05\.$/.test(watchSeenLine(new Date('2026-12-02T09:05:00').getTime(), now)), watchSeenLine(new Date('2026-12-02T09:05:00').getTime(), now))
+
+// ---------------------------------------------------------------------------
+console.log('\n4. The weeks-on-plan pill opens the weeks themselves (item 5)')
+// ---------------------------------------------------------------------------
+{
+  const w = (done: number, planned: number) => ({ sessionsDone: done, sessionsPlanned: planned })
+  const r = weeksOnPlan([w(4, 4), w(1, 4), w(0, 0), w(3, 4)])
+  check('each counted week, newest first, on plan or not; an empty week is skipped', JSON.stringify(r.weeks) === '[true,false,true]', r)
+  check('...and the count is those weeks', r.onPlan === 2 && r.of === 3, r)
+  const sheet = read('src/components/WeeksOnPlanSheet.tsx')
+  check('the sheet draws them oldest first', /\[\.\.\.\(weeks\.weeks \?\? \[\]\)\]\.reverse\(\)/.test(sheet))
+  check('...and never a run (his 13 Nov ruling)', !/in a row|streak/i.test(strip(sheet)))
+}
 
 console.log(`\n${ran} checks ran.`)
 if (failures > 0) { console.log(`${failures} tidy-up check(s) FAILED`); process.exit(1) }

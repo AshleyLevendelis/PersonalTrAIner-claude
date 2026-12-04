@@ -85,7 +85,8 @@ console.log('\n[2] Every other day')
   check('a swapped day counts as done', lookOf(html, 'Saturday', 'swapped') === 'done')
   check('a missed day is the warn ring', lookOf(html, 'Sunday', 'missed') === 'missed')
   check('a rest day is sunken', lookOf(html, 'Wednesday', 'rest') === 'rest')
-  check('no day is drawn twice', (html.match(/role="img"/g) ?? []).length === 7)
+  // Buttons since 4 Dec 2026 (a day opens on Exercise): seven, one a day.
+  check('no day is drawn twice', (html.match(/<button type="button"/g) ?? []).length === 7)
   check('the week count sits beside them', /data-home-week-count[^>]*>1\/4</.test(html), html.slice(-200))
 }
 

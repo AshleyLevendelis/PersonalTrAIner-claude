@@ -47,6 +47,9 @@ const SessionSummaryDialog = lazyWithReload(() => import('@/components/exercise/
 // meals now, and is up one day a week; first paint does not wait for it.
 // AMBIENT: it appears on its own day, nobody taps to open it, so with its file missing Home draws nothing in its place.
 const WeightHistory = lazyWithReload(() => import('@/components/WeightHistory').then(m => ({ default: m.WeightHistory })))
+// HOME'S TILES OPEN WHAT THEY SHOW (tidy-up, his "Build as recommended", 4 Dec 2026): the PR tile opens that lift's History.
+const ExerciseDetailDialog = lazyWithReload(() => import('@/components/exercise/ExerciseDetailDialog').then(m => ({ default: m.ExerciseDetailDialog })))
+const WeeksOnPlanSheet = lazyWithReload(() => import('@/components/WeeksOnPlanSheet').then(m => ({ default: m.WeeksOnPlanSheet })))
 const WatchSetsWaiting = lazyWithReload(() => import('@/components/WatchSetsWaiting'), { ambient: true })
 const WatchWorkoutsCard = lazyWithReload(() => import('@/components/WatchWorkoutsCard').then(m => ({ default: m.WatchWorkoutsCard })))
 const SleepRow = lazyWithReload(() => import('@/components/SleepRow').then(m => ({ default: m.SleepRow })), { ambient: true })
@@ -344,6 +347,9 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
   // Water moved to Nutrition's water cell with the one-page layout; this screen reads it from `data`.
   const [stepsInput, setStepsInput] = useState('')
   const [stepsOpen, setStepsOpen] = useState(false)
+  // Home's tiles open what they show (tidy-up, 4 Dec 2026).
+  const [prOpen, setPrOpen] = useState(false)
+  const [weeksOpen, setWeeksOpen] = useState(false)
   const [stepsError, setStepsError] = useState<string | null>(null)
   const [weighInOpen, setWeighInOpen] = useState(false)
   const [progressOpenState, setProgressOpen] = useState(false)
@@ -617,6 +623,8 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
   const nextAfter = nextUp?.when === 'Tomorrow' && nextUp.date ? nextSessionAfter(week.days, nextUp.date, '', null) : null
   const tileTitle = nextUp?.when === 'Tomorrow' ? (nextAfter ? nextAfter.focus : 'Nothing else this week') : (tomorrow ? (tomorrow.rest ? 'Rest day' : tomorrow.focus) : '—')
   const tileSub = nextUp?.when === 'Tomorrow' ? (nextAfter ? `Then ${nextAfter.when}` : 'After tomorrow') : tomorrowSub
+  // The date the tile names, so a tap opens THAT day on Exercise (tidy-up, 4 Dec 2026). None when it names nothing.
+  const tileDate = nextUp?.when === 'Tomorrow' ? (nextAfter?.date ?? null) : (tomorrow ? addDays(data.today, 1) : null)
 
   return (
     // TAB POLISH, DESIGN 2c (31 Oct 2026, her "build, keep my rulings"): two boxes only, the session card and the
@@ -630,18 +638,19 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
         </div>
         {/* WEEKS ON PLAN, his 13 Nov 2026 ruling, in place of the "12 in a row" streak: "9 of 12 weeks", never a run. */}
         {weeksOnPlanPill(data.weeksOnPlan) && (
-          <span
-            className="mb-0.5 inline-flex h-[30px] shrink-0 items-center gap-[5px] rounded-full border px-[11px]"
+          <button
+            type="button"
+            onClick={() => setWeeksOpen(true)}
+            className="hit-slop-44 mb-0.5 inline-flex h-[30px] shrink-0 items-center gap-[5px] rounded-full border px-[11px]"
             style={data.weeksOnPlan && data.weeksOnPlan.onPlan > 0
               ? { background: 'rgba(var(--glow-rgb), .12)', borderColor: 'rgba(var(--glow-rgb), .3)', color: 'var(--primary-text)' }
               : { background: 'var(--surface-raised)', borderColor: 'transparent', color: 'var(--muted-foreground)' }}
             data-testid="home-consistency"
-            role="img"
             aria-label={weeksOnPlanSentence(data.weeksOnPlan) ?? ''}
           >
             <CalendarCheck aria-hidden className="size-[13px]" />
             <span className="tabular-mono text-[0.75rem] font-semibold" data-testid="home-consistency-label">{weeksOnPlanPill(data.weeksOnPlan)}</span>
-          </span>
+          </button>
         )}
       </div>
 
@@ -772,7 +781,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
           recent PRs, the weight (its header is the door to the weigh-in) and the training volume. */}
       <section className="overflow-hidden rounded-[20px]" style={{ background: 'var(--surface-raised)' }} data-home-highlights>
         <div className="grid grid-cols-2">
-          <div className="flex min-w-0 items-center gap-2.5 border-r border-[color:var(--hairline)] px-3.5 py-4" data-home-latest-pr>
+          <button type="button" disabled={!latestPr} onClick={() => setPrOpen(true)} aria-label={latestPr ? `Latest PR: ${latestPr.exerciseName}. Open its history` : 'Latest PR: none this week'} className="flex min-w-0 items-center gap-2.5 border-r border-[color:var(--hairline)] px-3.5 py-4 text-left disabled:cursor-default" data-home-latest-pr>
             <span aria-hidden className="flex size-[34px] shrink-0 items-center justify-center rounded-[11px]" style={latestPr ? { background: 'rgba(var(--glow-rgb), .14)', color: 'var(--primary-text)' } : { background: 'var(--surface-raised)', color: 'var(--muted-foreground)' }}>
               <Trophy className="size-4" />
             </span>
@@ -788,8 +797,8 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
                 <span className="mt-1 line-clamp-2 text-[0.6875rem] text-muted-foreground">none this week</span>
               </span>
             )}
-          </div>
-          <div className="flex min-w-0 items-center gap-2.5 px-3.5 py-4" data-home-tomorrow>
+          </button>
+          <button type="button" disabled={!tileDate} onClick={() => { if (tileDate) openExerciseOnDate(tileDate) }} aria-label={`${tileTitle}, ${tileSub}. Open it on Exercise`} className="flex min-w-0 items-center gap-2.5 px-3.5 py-4 text-left disabled:cursor-default" data-home-tomorrow>
             <span aria-hidden className="flex size-[34px] shrink-0 items-center justify-center rounded-[11px]" style={{ background: 'color-mix(in srgb, var(--chart-2) 16%, transparent)', color: 'var(--role-ai-label, var(--chart-2))' }}>
               <CalendarDays className="size-4" />
             </span>
@@ -797,7 +806,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
               <span className="line-clamp-2 text-[0.9375rem] font-bold leading-[1.1]">{tileTitle}</span>
               <span className="mt-1 line-clamp-2 text-[0.6875rem] leading-[1.3] text-muted-foreground">{tileSub}</span>
             </span>
-          </div>
+          </button>
         </div>
         {/* SLEEP (his pick "A", 26 Nov 2026: "show it on Home against his usual"): its own row, in sight without a tap,
             and only for someone who switched it on, so Home is no longer for anyone else. */}
@@ -932,6 +941,16 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
       {card && (
         <Suspense fallback={null}>
           <SessionSummaryDialog open={summaryOpen} onOpenChange={setSummaryOpen} data={card} effortFor={profile.id ? { profileId: profile.id, date: data.today } : undefined} />
+        </Suspense>
+      )}
+      {prOpen && latestPr && (
+        <Suspense fallback={null}>
+          <ExerciseDetailDialog open={prOpen} onOpenChange={setPrOpen} exerciseName={latestPr.exerciseName} profileId={profile.id} initialTab="history" />
+        </Suspense>
+      )}
+      {weeksOpen && data.weeksOnPlan && (
+        <Suspense fallback={null}>
+          <WeeksOnPlanSheet open={weeksOpen} onOpenChange={setWeeksOpen} weeks={data.weeksOnPlan} />
         </Suspense>
       )}
     </div>
