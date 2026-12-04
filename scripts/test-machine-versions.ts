@@ -19,7 +19,7 @@ import {
 } from '../src/lib/exercise-db'
 import { MACHINE_VERSIONS } from '../src/lib/exercise-machine-versions'
 import { NEAR_COPIES } from '../src/lib/exercise-near-copies'
-import { categorize, isPerSideLoad, prescribeLoad, DUMBBELL_PAIR_OF_BAR } from '../src/lib/load-prescription'
+import { categorize, isPerSideLoad, prescribeLoad } from '../src/lib/load-prescription'
 import { getConstrainedPool, generateMesocycle, setRandomSource, resetRandomSource } from '../src/lib/exercise-plan'
 import { seededRngFromKey } from '../src/lib/seeded-random'
 import { swapExerciseInMesocycle } from '../src/lib/mesocycle-edit'
@@ -266,9 +266,7 @@ console.log('\n8. The gym machines with nothing to be a version of: priced and e
     const smithStep = /^Smith /.test(n) && m.mechanics_tier === 'tier1_compound' && e.mechanics_tier === 'tier2_compound'
     if (e.mechanics_tier !== m.mechanics_tier && !smithStep) wrong.push(`${n}: tier ${e.mechanics_tier} vs ${m.mechanics_tier}`)
     if (JSON.stringify(contraindicatedJoints(e)) !== JSON.stringify(contraindicatedJoints(m))) wrong.push(`${n}: excluded for ${contraindicatedJoints(e)} vs ${contraindicatedJoints(m)}`)
-    // "Shrugs" (bar or dumbbells) is priced as a dumbbell pair, which takes 0.8 of the bar figure since 4 Dec 2026; a
-    // Smith shrug is a bar, so it is held to the bar figure the pair came from.
-    const a = total(n), raw = total(near), b = raw != null && near === 'Shrugs' ? raw / DUMBBELL_PAIR_OF_BAR : raw
+    const a = total(n), b = total(near)
     if (a == null ? b != null : b == null || Math.abs(a - b) > 0.1 * b + 2.5) wrong.push(`${n}: ${a} kg on the body vs ${near} ${b}`)
   }
   check('each is in its nearest lift\'s price category and pattern, its tier, excluded for the same injuries, within 10% of its load on the body', wrong.length === 0, wrong)

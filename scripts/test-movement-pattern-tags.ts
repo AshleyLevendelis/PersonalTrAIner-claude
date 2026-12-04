@@ -137,9 +137,11 @@ console.log('\n4. Placement is not load — not one kilo may move')
     const e = EXERCISE_DATABASE.find(x => x.name === name)!
     check(`${name} still categorises as 'shrug'`, categorize(e) === 'shrug', String(categorize(e)))
     const kg = prescribeLoad(e, profile, { targetRpeLabel: 'RPE 6-7', repRangeLabel: '15-18', sets: 3 }).starting_weight_kg
-    // Captured before the retag, on this exact profile and bracket: 28kg. RE-ANCHORED 4 Dec 2026: a pair now takes 0.8
-    // of the bar figure (his shrugs), 28 x 0.8 = 22. The retag still moves nothing: both names price the same.
-    check(`${name} is at the pair figure, 22kg (28 before the pair rule)`, kg === 22, `${kg}kg`)
+    // Captured before the retag, on this exact profile and bracket: 28kg. RE-ANCHORED 4 Dec 2026, twice: a pair takes 0.8
+    // of the bar figure (his shrugs), 28 x 0.8 = 22 a hand; and "Shrugs" is the barbell shrug now, a bar total of 55
+    // (22 / 0.8 x 2). The retag still moves nothing: the category is unchanged above.
+    const expected = name === 'Shrugs' ? 55 : 22
+    check(`${name} is at ${expected}kg (${name === 'Shrugs' ? 'the bar total' : 'the pair, per hand'})`, kg === expected, `${kg}kg`)
   }
 }
 

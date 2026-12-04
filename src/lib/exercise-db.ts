@@ -1522,9 +1522,11 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     angle_vector: 'vertical',
     primary_muscles: ['upper trapezius'],
     secondary_muscles: ['mid traps', 'forearms'],
-    equipment: ['barbell', 'dumbbells'],
-    // Either implement shrugs the same way -- not both required.
-    equipment_alternatives: true,
+    // THE BARBELL SHRUG (4 Dec 2026, the lead's ruling). It listed a bar OR dumbbells, so it was always priced and
+    // labelled as a pair: a lifter on a bar typed the bar's total into a per-hand box, and the next session read it
+    // back per hand, double. Dumbbell Shrugs is the pair lift; this is the bar, so the name says which implement a
+    // logged number belongs to. Old "Shrugs" logs now read as bar totals (no live users; a dumbbell one reads light).
+    equipment: ['barbell'],
     joint_stress: 'low',
     form_cues: ['Elevate shoulders straight up', 'Hold at top 1 second', 'Do not roll shoulders', 'Full depression at bottom'],
     coach_note_swap: 'Direct trap work for neck and yoke thickness.',

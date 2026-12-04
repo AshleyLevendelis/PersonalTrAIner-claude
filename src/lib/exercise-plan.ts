@@ -13,7 +13,7 @@ import {
 import { PREGNANCY_LATE_EXCLUDED, PREGNANCY_LATE_REPLACEMENTS, lateReplacementKind, PELVIC_FLOOR_WARMUP_ITEM, pregnancyExclusion as pregnancyExclusionLate } from './pregnancy-rules'
 import { isOlderBeginner, needsBeginnerSafeguards, beginnerSafeguardExclusion, olderAdultExclusion, OLDER_BEGINNER_REASON_TEXT, OLDER_BEGINNER_FOUNDATIONS } from './older-beginner'
 import { buildWarmup, getWarmupReserveSeconds, rebuildWarmup, resolveLoadFields, shortenRampsToFit, withBalanceWork, PRIMER_INTENSITY } from './warmup'
-import { ESTIMATE_CEILING_BASIS, prescribeLoad, prescribeAddedLoad, categorize, getLoadIncrementKg, isExternallyLoaded, getEquipmentFloorKg, loadingMode, roundToPlate, formatLoad, labelModeForEntry, isPerSideLoad, hasKnownWorkingWeight, unverifiedRampStepKg, isolationTargetBelowFloor, resizePerSetLoads, resolveBodyBasis, prescribeAssistance, assistanceGuidance, isImprovisedLoadImplement, IMPROVISED_IMPLEMENT_CEILING_KG, type KnownWorkingWeights, DELOAD_LOAD_FRACTION } from './load-prescription'
+import { ESTIMATE_CEILING_BASIS, prescribeLoad, prescribeAddedLoad, categorize, getLoadIncrementKg, isExternallyLoaded, getEquipmentFloorKg, loadingMode, roundToPlate, formatLoad, labelModeForEntry, isPerSideLoad, hasKnownWorkingWeight, unverifiedRampStepKg, isolationTargetBelowFloor, resizePerSetLoads, resolveBodyBasis, prescribeAssistance, assistanceGuidance, isImprovisedLoadImplement, IMPROVISED_IMPLEMENT_CEILING_KG, type KnownWorkingWeights, DELOAD_LOAD_FRACTION, pairPriceFactor } from './load-prescription'
 import {
   getPhaseSequence, getPhaseConfig, rotateVariation, resolveTargetRpe,
   shiftReps, repFloorFor, adjustRest, dedupeAdjacentPhases, isRegressionFor, stepIntervalSeconds, stepHoldSeconds, getPhaseTempo, formatTempo, PHASE_CONFIGS, type PhaseConfig, type TrainingPhase,
@@ -4520,7 +4520,9 @@ export function enforceLoadCoherence(days: WorkoutDay[]): void {
   // ...AND AT ITS PARENT'S PRICE (4 Dec 2026): a lighter variant is priced at a FRACTION of its parent on purpose
   // (price_fraction: a kickback is half an extension), so it is compared as the parent it stands for. Read raw, a 4 kg
   // kickback held an intermediate's pushdown at 15 kg once dumbbell pairs stopped carrying the bar's whole figure.
-  const onBody = (kg: number, entry: ExerciseEntry) => (labelModeForEntry(entry) !== 'total' ? kg * 2 : kg) / (entry.price_fraction ?? 1)
+  // ...AND A PAIR AT THE BAR FIGURE IT WAS PRICED FROM (4 Dec 2026): a dumbbell pair takes 0.8 (isolation) or 0.85
+  // (presses) of the bar, so read raw it would hold the bar version under its own price.
+  const onBody = (kg: number, entry: ExerciseEntry) => (labelModeForEntry(entry) !== 'total' ? kg * 2 : kg) / (entry.price_fraction ?? 1) / pairPriceFactor(entry)
   for (const items of groups.values()) {
     if (items.length < 2) continue
     const min = Math.min(...items.map(i => onBody(i.ex.suggested_load_kg!, i.entry)))
@@ -5609,7 +5611,9 @@ function enforceWeeklyPatternBalance(
     for (const day of trainingDays) {
       for (const ex of day.exercises) {
         const entry = findEntry(ex.name)
-        if (entry && muscleGroupsOf(entry).includes(group)) total += ex.sets
+        // WORKING SETS ONLY (4 Dec 2026, the lead's CSCS ruling): a warm-up drill is not training volume. Counted, a
+        // pull day's face pulls and pull-aparts read as back sets and the pass trimmed real chest-day work for them.
+        if (entry && entry.mechanics_tier !== 'primer' && muscleGroupsOf(entry).includes(group)) total += ex.sets
       }
     }
     return total
@@ -9613,9 +9617,11 @@ export function generateMesocycle(
               // Total <-> per side: one arm or leg carries half of what both did.
               const slotPerSide = slotEntry ? isPerSideLoad(slotEntry) : null
               const thisPerSide = dbEntry ? isPerSideLoad(dbEntry) : null
-              const inheritedInSlot = previousInSlot == null || slotPerSide == null || thisPerSide == null || slotPerSide === thisPerSide
+              // ...and through the bar figure (4 Dec 2026): a pair is priced at 0.8 or 0.85 of the bar, so a dumbbell floor
+              // press carried onto the barbell one is 2 x per hand / 0.85, never just 2 x per hand.
+              const inheritedInSlot = previousInSlot == null || slotPerSide == null || thisPerSide == null || !slotEntry || !dbEntry
                 ? previousInSlot
-                : thisPerSide ? previousInSlot / 2 : previousInSlot * 2
+                : previousInSlot * (slotPerSide ? 2 : 1) / pairPriceFactor(slotEntry) * pairPriceFactor(dbEntry) / (thisPerSide ? 2 : 1)
               const previous = previousForThisLift ?? inheritedInSlot
               if (previous != null) unverifiedPreviousLoadingWeekKg = previous
             }
