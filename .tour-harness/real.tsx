@@ -713,12 +713,18 @@ const awayTarget = (() => {
 // ?seenloaded=1 — EVERY LOADED LIFT ON TODAY'S CARD HAS BEEN DONE BEFORE (4 Dec 2026, the simulator's F8): a lift with no
 // log at all now opens as a find-your-weight session, where a warm-up may pass Set 1 as in the testing week. A driver
 // about an ORDINARY session gives each loaded lift in the plan one earlier working session, 3 sets at its first printed
-// weight for the bottom of its range, the day before the plan began. INPUT only: what the card makes of it is the app's.
+// weight for the bottom of its range, a week before today inside the plan. INPUT only: what the card makes of it is the app's.
 const SEEN_LOADED = new URLSearchParams(location.search).get('seenloaded') === '1'
 const seenLoadedSeed = (() => {
   if (!SEEN_LOADED) return []
   // The day before the plan began: before every "today" a driver can pick (?today=), and outside every week's count.
-  const when = new Date(new Date(profile.created_at as string).getTime() - 86400000)
+  // A WEEK BEFORE TODAY, INSIDE THE PLAN (the lead's review of e6b989f, S5): the day before the plan began sat 10 days
+  // back, inside a break's 'hold' band, which now changes a never-logged lift's card. The same weekday last week (or
+  // the plan's first day when the plan is younger), never today: a session done, no break in training.
+  const todayMs = Date.parse(`${TODAY_ISO}T12:00:00Z`)
+  const startMs = Date.parse(`${(profile.created_at as string).slice(0, 10)}T12:00:00Z`)
+  const whenMs = Math.max(todayMs - 7 * 86400000, startMs)
+  const when = new Date(whenMs >= todayMs ? todayMs - 86400000 : whenMs)
   const firstLoad = new Map<string, { kg: number; reps: number }>()
   for (const w of mesocycle) for (const d of w.days) for (const e of d.exercises) {
     if ((e.suggested_load_kg ?? 0) > 0 && !firstLoad.has(e.name)) firstLoad.set(e.name, { kg: e.suggested_load_kg as number, reps: Number(String(e.reps).split('-')[0].replace(/[^0-9]/g, '')) || 8 })

@@ -206,12 +206,18 @@ const weekDoneSets = weekDoneDay ? [1, 2].map(n => ({
 })) : []
 // ?seen-loaded — EVERY LOADED LIFT IN THE PLAN HAS BEEN DONE BEFORE (4 Dec 2026, the simulator's F8): a lift with no
 // log now opens as a find-your-weight session (Set 2 his to choose). A driver about an ORDINARY session gives each loaded
-// lift one earlier session, the day before the plan began (outside every week's count), 3 sets at its printed weight for
+// lift one earlier session, a week before today inside the plan (no break in training), 3 sets at its printed weight for
 // the bottom of its range. INPUT only.
 const SEEN_LOADED = new URLSearchParams(location.search).has('seen-loaded')
 const seenLoadedSets = (() => {
   if (!SEEN_LOADED) return []
-  const when = new Date(new Date(created).getTime() - 86400000)
+  // A WEEK BEFORE TODAY, INSIDE THE PLAN (the lead's review of e6b989f, S5): the day before the plan began sat 10 days
+  // back, inside a break's 'hold' band, which now changes a never-logged lift's card. The same weekday last week (or
+  // the plan's first day when the plan is younger), never today: a session done, no break in training.
+  const todayMs = Date.parse(`${isoOf(new Date(anchorNowMs()))}T12:00:00Z`)
+  const startMs = Date.parse(`${(created).slice(0, 10)}T12:00:00Z`)
+  const whenMs = Math.max(todayMs - 7 * 86400000, startMs)
+  const when = new Date(whenMs >= todayMs ? todayMs - 86400000 : whenMs)
   const firstLoad = new Map<string, { kg: number; reps: number }>()
   for (const w of weeks) for (const d of w.days) for (const e of d.exercises) {
     if ((e.suggested_load_kg ?? 0) > 0 && !firstLoad.has(e.name)) firstLoad.set(e.name, { kg: e.suggested_load_kg as number, reps: Number(String(e.reps).split('-')[0].replace(/[^0-9]/g, '')) || 8 })
