@@ -174,6 +174,19 @@ for (const inv of INVARIANTS) {
   check(`${inv.id} applies to its planted record`, inv.applies(c.bad))
 }
 
+// ---- 1b. every simulated person is somebody the app could hold ----------------------------------------------------
+console.log('\n1b. Every simulated profile uses only values the app accepts, and has finite calorie targets')
+const { profileProblems } = await import('./sim-users/profile-check')
+const bad: string[] = []
+for (let i = 0; i < 3000; i++) { const pr = profileProblems(personFor(i).profile as never); if (pr.length) bad.push(`#${i}: ${pr.join('; ')}`) }
+check('1b-1. 3,000 simulated profiles, none the app would not hold', bad.length === 0, bad.slice(0, 3))
+const base0 = personFor(0).profile as unknown as Record<string, unknown>
+for (const [field, v] of [['activity_level', 'moderately_active'], ['conditioning_preference', 'enjoy'], ['session_duration_preference', '45-75'], ['gender', 'm'], ['injuries', ['knee']], ['health_conditions', ['asthma']]] as const) {
+  const pr = profileProblems({ ...base0, [field]: v } as never)
+  check(`1b-2. a planted ${field} '${v}' is caught`, pr.some(x => x.startsWith(field)), pr)
+}
+check('1b-3. targets that are not finite are caught (no weight)', profileProblems({ ...base0, weight_kg: undefined } as never).some(x => x.startsWith('targets')))
+
 // ---- 2. the database ------------------------------------------------------------------------------------------
 console.log('\n2. The in-memory database filters as it is asked')
 const db = new FakeDb()
