@@ -877,8 +877,8 @@ public final class SetupCheck {
         RoundSetup e = new RoundSetup(); e.select(RoundSetup.WORK);
         e.set(RoundSetup.WORK, 55); e.step(1); String b1 = "" + e.work; e.step(-1); b1 += "," + e.work; e.set(RoundSetup.WORK, 75); e.step(-1); b1 += "," + e.work;
         out("boundary", b1);
-        RoundSetup o1 = RoundSetup.of(3, 62, 7), o2 = RoundSetup.of(25, 900, -3), o3 = RoundSetup.of(0, 0, 0), o4 = RoundSetup.of(8, 20, 10);
-        out("of", o1.rounds + "/" + o1.work + "/" + o1.rest + " " + o2.rounds + "/" + o2.work + "/" + o2.rest + " " + o3.rounds + "/" + o3.work + "/" + o3.rest + " " + o4.rounds + "/" + o4.work + "/" + o4.rest);
+        RoundSetup o1 = RoundSetup.of(3, 62, 7), o2 = RoundSetup.of(25, 900, -3), o3 = RoundSetup.of(0, 0, 0), o4 = RoundSetup.of(8, 20, 10), o5 = RoundSetup.of(4, 100, 53);
+        out("of", o1.rounds + "/" + o1.work + "/" + o1.rest + " " + o2.rounds + "/" + o2.work + "/" + o2.rest + " " + o3.rounds + "/" + o3.work + "/" + o3.rest + " " + o4.rounds + "/" + o4.work + "/" + o4.rest + " " + o5.rounds + "/" + o5.work + "/" + o5.rest);
         RoundSetup d = RoundSetup.of(3, 180, 60);
         out("total", d.totalSeconds() + "," + RoundSetup.of(1, 45, 30).totalSeconds() + "," + RoundSetup.of(10, 60, 0).totalSeconds() + "," + RoundSetup.clock(d.totalSeconds()));
         out("summary", String.join("|", d.summary(10, true)) + "#" + String.join("|", d.summary(0, false)));
@@ -947,8 +947,8 @@ public final class SetupCheck {
   check('rest can be 0', sis('downRest', '20,15,10,5,0'), su['su.downRest'])
   check('rounds 1-20 in ones, stopping at both ends', sis('rounds', '18,19,20|2,1'), su['su.rounds'])
   check('the minute boundary: 55 up is 1:00, 1:00 down is 55, 1:15 down is 1:00', sis('boundary', '60,55,60'), su['su.boundary'])
-  check('the phone\'s last round is snapped onto the steps and the limits; none gives the Boxing round; a preset is kept as it is',
-    sis('of', '3/60/5 20/600/0 3/180/60 8/20/10'), su['su.of'])
+  check('the phone\'s last round is snapped onto the steps (1:40 to 1:45, 53 s to 55) and the limits; none gives the Boxing round; a preset is kept as it is',
+    sis('of', '3/60/5 20/600/0 3/180/60 8/20/10 4/105/55'), su['su.of'])
   check('the total is rounds of work plus the rests between them (none after the last), as the phone counts it: 3 x 3:00 + 2 x 1:00 = 11:00',
     sis('total', '660,45,600,11:00'), su['su.total'])
   check('one summary line: "Total 11:00 · 10s countdown · Sound on", and "No countdown · Sound off"',
