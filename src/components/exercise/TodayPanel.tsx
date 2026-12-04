@@ -396,7 +396,10 @@ export function TodayPanel({
           && getExerciseEntry(ex.name)?.mechanics_tier !== 'primer')
         .map(async ex => {
           const rec = ex.suggested_added_load_kg != null
-            ? await getAddedLoadProgression(profileId!, ex.name, dayAfterStr, parseRepsHigh(ex.reps))
+            ? await getAddedLoadProgression(profileId!, ex.name, dayAfterStr, parseRepsHigh(ex.reps), {
+                allowance: bodyweightAllowanceOf(ex, { profile, mesocycle, currentWeek: currentMesoWeekObj, layoff }),
+                prescribedSets: ex.sets, repRangeLow: workingCtx(ex).repRangeLow, planAddedKg: ex.suggested_added_load_kg,
+              })
             : await getDoubleProgressionRecommendation(profileId!, ex.name, dayAfterStr, parseRepsHigh(ex.reps), workingCtx(ex))
           return [ex.name, rec] as const
         })
@@ -2583,6 +2586,7 @@ function ExerciseList({
       bodyweightLift: isBodyweightRepLift(ex) ? {
         allowance: bodyweightAllowanceOf(ex, { profile, mesocycle, currentWeek: currentMesoWeekObj, layoff }),
         belted: rowEx.suggested_added_load_kg != null,
+        addedKg: rowEx.suggested_added_load_kg ?? null,
       } : null,
       onAcceptAddedOffer: onAcceptAddedOffer ? (kg: number) => onAcceptAddedOffer(ex.name, kg) : undefined,
       addedOfferTaken: takenOffers[ex.name] != null,

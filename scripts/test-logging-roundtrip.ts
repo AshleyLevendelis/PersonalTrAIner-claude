@@ -840,8 +840,9 @@ async function main() {
   }
 
   // ---- 11. Double progression on the belt ----------------------------------
-  // Same rule as the bar: top of the rep range on every set and it goes up by
-  // one plate pair; short of it and it holds while reps catch up.
+  // One rule for a belt (the lead's re-review of 4a53d10, MUST 1): the top of the range on every prescribed set
+  // OFFERS one plate pair, never applies it (the row keeps last time's belt until he taps); short of it, it holds.
+  // With no added weight open today (no allowance) the belt says nothing.
   console.log('\n11. Double progression reads the belt')
   {
     const { getAddedLoadProgression, ADDED_LOAD_PROGRESSION_STEP_KG } = await import('../src/lib/progression-engine')
@@ -859,19 +860,21 @@ async function main() {
     }
     await flushPending()
     const after = isoDatePlusDays(7)
-    const hit = await getAddedLoadProgression(userId, 'Chest Dips', after, 7)
-    check('all sets at the top of the range -> the belt goes up',
-      hit?.didProgress === true && hit?.addedKg === 20 + ADDED_LOAD_PROGRESSION_STEP_KG, hit)
+    const OPEN = { allowance: { maxKg: 30, phrase: 'a dip belt or a weighted vest' }, prescribedSets: 3, repRangeLow: 5 }
+    const hit = await getAddedLoadProgression(userId, 'Chest Dips', after, 7, OPEN)
+    check('all sets at the top of the range -> one step OFFERED, the row keeps the belt it had',
+      hit?.didProgress === true && hit?.addedKg === 20, hit)
     check('the note is written in added terms, not as a bare weight',
-      !!hit && hit.note.includes(`+${20 + ADDED_LOAD_PROGRESSION_STEP_KG}kg`), hit?.note)
+      !!hit && hit.note.includes(`+${20 + ADDED_LOAD_PROGRESSION_STEP_KG} kg`), hit?.note)
+    check('with no added weight open today, nothing is said', (await getAddedLoadProgression(userId, 'Chest Dips', after, 7)) === null)
 
-    const short = await getAddedLoadProgression(userId, 'Chest Dips', after, 9)
+    const short = await getAddedLoadProgression(userId, 'Chest Dips', after, 9, OPEN)
     check('short of the top -> it holds and chases reps',
       short?.didProgress === false && short?.addedKg === 20, short)
 
     // A session with no belt at all must say nothing rather than "you used
     // 0kg, add 2.5" — a claim about a session we have no such record of.
-    const none = await getAddedLoadProgression(userId, 'Barbell Bench Press', after, 8)
+    const none = await getAddedLoadProgression(userId, 'Barbell Bench Press', after, 8, OPEN)
     check('a session with no added weight yields no added-weight advice', none === null, none)
   }
 

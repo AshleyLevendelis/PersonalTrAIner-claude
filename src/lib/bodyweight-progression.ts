@@ -25,7 +25,7 @@ import type { LiftEffort } from './lift-effort'
 
 /** The smallest added load a belt or a dumbbell takes, and every belt step after it. */
 export const BODYWEIGHT_ADDED_OFFER_KG = 2.5
-/** The rep ceiling: no lift whose difficulty can be raised another way is chased past this (18 Nov 2026). */
+/** The rep ceiling for a lift whose resistance can be raised (18 Nov 2026): bodyweight alone is not capped. */
 export const BODYWEIGHT_REP_CEILING = 20
 /** Sets under the bottom of the range that hold the lift. */
 const HOLD_SETS_UNDER = 2
@@ -82,6 +82,18 @@ export interface BodyweightStepInput {
   allowance: BodyweightAllowance | null
   /** From 28 weeks pregnant: no step up. */
   holdForPregnancy?: boolean
+  /**
+   * The rep ceiling, or null for none: 20 where the lift's resistance can be raised (it takes added load), none for a
+   * lift that is bodyweight alone (his 18 Nov ruling caps only lifts whose resistance can rise; the lead's review).
+   */
+  repCeiling?: number | null
+  /** The belt the PLAN prints today, if any: the plan's own belt stands until his log carries one. */
+  planAddedKg?: number | null
+  /**
+   * A belt he built on the card, from his last COMPARABLE belted session before a deload, testing week or a new block
+   * (the lead's review, SHOULD 3): with no comparable session today, it is carried rather than dropped.
+   */
+  carriedBeltKg?: number | null
 }
 
 /** The belt a session carried: its heaviest added weight, or null. */
@@ -110,7 +122,7 @@ export function hangPhrase(lift: { name: string; movement_pattern: string }, sou
   if (lift.movement_pattern === 'vertical_pull' || dip) {
     if (source === 'weighted_bag') return 'your weighted vest or bag'
     if (source === 'dumbbells') return 'a dumbbell on a dip belt or between your feet'
-    if (source === 'kettlebell') return 'a kettlebell on a dip belt'
+    if (source === 'kettlebell') return 'a kettlebell held between your feet'
     return 'a dip belt or a weighted vest'
   }
   if (lift.movement_pattern === 'single_leg' || lift.movement_pattern === 'knee_dominant') {
@@ -134,9 +146,18 @@ const kg = (n: number) => `${n} kg`
  */
 export function bodyweightNextStep(input: BodyweightStepInput): BodyweightStep | null {
   const { last, before, repLow, repHigh, allowance, prescribedSets } = input
-  if (!last || last.sets.length === 0 || !(repHigh >= repLow) || repLow <= 0) return null
+  if (!(repHigh >= repLow) || repLow <= 0) return null
   const range = `${repLow}-${repHigh}`
+  // A CARD-BUILT BELT CARRIES OVER A DELOAD AND INTO A NEW BLOCK (the lead's review, SHOULD 3): no session to judge
+  // today, but the belt he earned is not dropped. Held, never stepped (the reps are new).
+  if ((!last || last.sets.length === 0) && input.carriedBeltKg != null && input.carriedBeltKg > 0 && allowance && input.planAddedKg == null) {
+    const carried = Math.min(input.carriedBeltKg, allowance.maxKg)
+    return { kind: 'hold', rowAddedKg: carried, note: `+${kg(carried)} again, from before: get every set to ${repHigh} with it and it moves on.` }
+  }
+  if (!last || last.sets.length === 0) return null
   const belt = beltOf(last)
+  // THE PLAN'S OWN BELT STANDS until his log carries one (one rule for both routes, the lead's review MUST 1).
+  if (belt == null && input.planAddedKg != null) return null
 
   if (belt != null) {
     // A BELT LAST TIME. Only where today still allows one: else today is bodyweight, and the card says so.
@@ -161,7 +182,8 @@ export function bodyweightNextStep(input: BodyweightStepInput): BodyweightStep |
     if (!movesOn(last, repHigh, prescribedSets) || input.holdForPregnancy) {
       return { kind: 'chase', rowAddedKg: capped, note: `Holding at +${kg(capped)}${cap}: every set at ${repHigh} with it moves you on.` }
     }
-    const next = Math.min(belt + BODYWEIGHT_ADDED_OFFER_KG, allowance.maxKg)
+    // The next step is offered, never applied: a plate pair, or the plan's own figure where it prints a heavier one.
+    const next = Math.min(Math.max(belt + BODYWEIGHT_ADDED_OFFER_KG, input.planAddedKg ?? 0), allowance.maxKg)
     if (next <= capped) {
       return { kind: 'hold', rowAddedKg: capped, note: `+${kg(capped)} is the most for this lift: keep it, and own every rep.` }
     }
@@ -169,7 +191,8 @@ export function bodyweightNextStep(input: BodyweightStepInput): BodyweightStep |
     return { kind: 'add_load', rowAddedKg: capped, offerKg: next, fromKg: capped, note: `${why}: try +${kg(next)} today on ${allowance.phrase}, or keep +${kg(capped)}.` }
   }
 
-  const reps = last.sets.map(s => s.reps)
+  // THE PRESCRIBED SETS ARE THE EVIDENCE: an extra set past the plan never sets "lowest" or "under".
+  const reps = last.sets.slice(0, Math.max(1, prescribedSets)).map(s => s.reps)
   const under = reps.filter(r => r < repLow).length
   if (under >= HOLD_SETS_UNDER) {
     return { kind: 'hold', note: `${under} of ${reps.length} sets came in under ${repLow} last time: same ${range} today, and get every set to ${repLow} before anything gets harder.` }
@@ -188,10 +211,14 @@ export function bodyweightNextStep(input: BodyweightStepInput): BodyweightStep |
     return { kind: 'add_load', offerKg: BODYWEIGHT_ADDED_OFFER_KG, fromKg: 0, note: `${why}: try +${kg(BODYWEIGHT_ADDED_OFFER_KG)} on ${allowance.phrase}, or aim for one more rep on every set.` }
   }
   const lowest = Math.min(...reps)
-  if (lowest >= BODYWEIGHT_REP_CEILING) {
-    return { kind: 'hold', note: `${why}: ${BODYWEIGHT_REP_CEILING} on every set is as far as reps go here. Keep it, and own every rep.` }
+  const ceiling = input.repCeiling ?? null
+  if (ceiling != null && lowest >= ceiling) {
+    return { kind: 'hold', note: `${why}: ${ceiling} on every set is the most reps this lift is taken to. Keep it, and own every rep.` }
   }
-  const targetReps = Math.min(lowest + 1, BODYWEIGHT_REP_CEILING)
+  // Never below the range's top + 1 at the top, never below the range's bottom otherwise (the lead's review, SHOULD 4).
+  const floor = atTop(last, repHigh, prescribedSets) ? repHigh + 1 : repLow
+  const wanted = Math.max(lowest + 1, floor)
+  const targetReps = ceiling != null ? Math.min(wanted, ceiling) : wanted
   return { kind: 'add_rep', targetReps, note: `${why}: beat your lowest set by one, ${targetReps} on every set today.` }
 }
 
@@ -207,14 +234,22 @@ export function bodyweightSetNudge(input: {
   repHigh: number | null
   enabled: boolean
   allowance: BodyweightAllowance | null
+  /** The added weight the row already carries today: the line never offers past the cap or the kit (SHOULD 6). */
+  currentAddedKg?: number | null
 }): string | null {
   if (!input.enabled || !input.allowance || input.setNumber < 2 || input.repHigh == null) return null
+  if (!bodyweightOfferOpen(input.allowance, input.currentAddedKg)) return null
   // The set just above, only: a later set waits for its own turn.
   const above = input.logged.find(l => l.set_number === input.setNumber - 1)
   const reps = Number(above?.reps_completed)
   // A rep count nobody did (three times the top) never moves anything (set-plausibility's rule).
   if (!Number.isFinite(reps) || reps < input.repHigh + BODYWEIGHT_SET_NUDGE_OVER_TOP || reps > 3 * input.repHigh) return null
   return `${reps} reps on set ${input.setNumber - 1}, well past ${input.repHigh}: on this set, add ${kg(BODYWEIGHT_ADDED_OFFER_KG)} (${input.allowance.phrase}).`
+}
+
+/** Another step of added weight is open: an allowance, and a step from where the row stands stays under its cap. */
+export function bodyweightOfferOpen(allowance: BodyweightAllowance | null, currentAddedKg?: number | null): boolean {
+  return !!allowance && (currentAddedKg ?? 0) + BODYWEIGHT_ADDED_OFFER_KG <= allowance.maxKg
 }
 
 /** The kit or plan that opens added load, or null. Inputs are plain so the gate can drive it without a profile. */

@@ -2,6 +2,7 @@ import { repsLookImpossible } from './set-plausibility'
 import { supabase } from './supabase'
 import { sessionDeclaresWarmups } from './session-derive'
 import { getExerciseEntry, getExerciseId } from './exercise-db'
+import type { BodyweightAllowance } from './bodyweight-progression'
 import { categorize, getLoadIncrementKg, isExternallyLoaded, getLoadingCeilingKg, loadingMode, roundToPlate, labelModeForEntry, formatLoad, effectiveLoadingCeilingKg, getEquipmentFloorKg, DELOAD_LOAD_FRACTION } from './load-prescription'
 import { getLastSessionSets, getSetsForDate, isMalformedZeroWeight } from './set-log-store'
 import type { ExerciseTier, ExerciseSetLog, Exercise, UserProfile } from './types'
@@ -624,53 +625,37 @@ export interface AddedLoadProgression {
   note: string
 }
 
+/**
+ * A BELT'S NEXT STEP, ONE RULE (the lead's review of 4a53d10, MUST 1): the summary's "next session" list asks the
+ * same function today's card does (bodyweight-progression.ts bodyweightNextStep): every PRESCRIBED set at the top
+ * earns an OFFER, never an applied step; "Too hard" holds and twice running comes down; capped at the allowance
+ * (0.35 of body weight, his kit). Null when the session carried no belt or no belt is open (the allowance is the
+ * caller's, todays-card-weights.ts bodyweightAllowanceOf). The added weight returned is the one the row carries.
+ */
 export async function getAddedLoadProgression(
   profileId: string,
   exerciseName: string,
   sessionDate: string,
   prescribedRepRangeHigh: number,
+  opts: { allowance?: BodyweightAllowance | null; prescribedSets?: number; repRangeLow?: number; planAddedKg?: number | null } = {},
 ): Promise<AddedLoadProgression | null> {
-  const exerciseId = getExerciseId(exerciseName)
-  const sessionSets = await getLastSessionSets(profileId, exerciseId, sessionDate)
-  return addedLoadProgressionFrom(sessionSets, prescribedRepRangeHigh)
-}
-
-/**
- * The same rule on rows already read (todaysCardWeights reads a bodyweight lift's last session once and, when it
- * carried a belt, asks this rather than reading again; bodyweight-progression.ts, 4 Dec 2026).
- */
-function addedLoadProgressionFrom(sessionSets: ExerciseSetLog[], prescribedRepRangeHigh: number): AddedLoadProgression | null {
-  if (sessionSets.length === 0) return null
-
-  // A session where nothing carried added weight tells us nothing about it —
-  // returning 0 would read as "you used no belt last time, add 2.5kg", which
-  // is a claim about a session we have no such record of.
-  // THE TWIN, and it had a bug of its own: `every` ran over EVERY row,
-  // including ones carrying no added weight at all — so a single unweighted
-  // warm-up pull-up froze the belt weight exactly as a 5-rep build-up froze
-  // the deadlift. The question is about the sets that carried the belt.
-  const withAdded = sessionSets.filter(s => s.added_load_kg != null)
-  if (withAdded.length === 0) return null
-
-  const lastAdded = withAdded.reduce((max, s) => Math.max(max, s.added_load_kg ?? 0), 0)
-  const topAdded = withAdded.filter(s => (s.added_load_kg ?? 0) >= lastAdded)
-  const hitTopOnAllSets = topAdded.every(s => s.reps_completed >= prescribedRepRangeHigh && !repsLookImpossible(s.reps_completed, prescribedRepRangeHigh))
-
-  if (!hitTopOnAllSets) {
-    return {
-      addedKg: lastAdded,
-      lastAddedKg: lastAdded,
-      didProgress: false,
-      note: `Holding at +${lastAdded}kg — didn't hit ${prescribedRepRangeHigh} reps on every set last time. Chase the reps before adding more.`,
-    }
-  }
-  const addedKg = lastAdded + ADDED_LOAD_PROGRESSION_STEP_KG
-  return {
-    addedKg,
-    lastAddedKg: lastAdded,
-    didProgress: true,
-    note: `Hit ${prescribedRepRangeHigh} reps on every set last time — up to +${addedKg}kg. Reps reset toward the bottom of the range.`,
-  }
+  const rows = await getLastSessionSets(profileId, getExerciseId(exerciseName), sessionDate)
+  const belted = rows.filter(r => (r.added_load_kg ?? 0) > 0)
+  if (belted.length === 0) return null
+  const lastAddedKg = Math.max(...belted.map(r => r.added_load_kg ?? 0))
+  // Loaded on demand (the lead's re-review: the bodyweight rule stays off the first load).
+  const { bodyweightNextStep, BODYWEIGHT_REP_CEILING } = await import('./bodyweight-progression')
+  const step = bodyweightNextStep({
+    last: { sets: [...rows].sort((a, b) => a.set_number - b.set_number).map(r => ({ reps: Number(r.reps_completed), addedKg: r.added_load_kg ?? null })), effort: sessionEffort(rows) },
+    prescribedSets: opts.prescribedSets ?? belted.length,
+    repLow: opts.repRangeLow ?? prescribedRepRangeHigh,
+    repHigh: prescribedRepRangeHigh,
+    allowance: opts.allowance ?? null,
+    planAddedKg: opts.planAddedKg ?? null,
+    repCeiling: BODYWEIGHT_REP_CEILING,
+  })
+  if (!step || step.rowAddedKg == null) return null
+  return { addedKg: step.rowAddedKg, lastAddedKg, didProgress: step.kind === 'add_load', note: step.note }
 }
 
 /** Most recent logged working set for an exercise (optionally scoped to a mesocycle week). */

@@ -2,6 +2,7 @@ import { equipmentTierFor, ownsKitItem, type KitItem } from './kit-list'
 import type { TrainingExperience, UserProfile } from './types'
 import { getExerciseEntry, INJURED_JOINTS, type ExerciseEntry } from './exercise-db'
 import { KNOWN_WEIGHT_REFERENCE_REPS, KNOWN_WEIGHT_REFERENCE_RPE, percentOf1RM } from './working-weight'
+import { isPregnant } from './health-conditions'
 
 // ---------------------------------------------------------------------------
 // LOAD PRESCRIPTION
@@ -2744,6 +2745,10 @@ export function addedLoadAllowance(
   options: { repRangeLabel?: string; phase: string; isDeload: boolean; isCalibrationWeek?: boolean },
 ): { maxKg: number } | null {
   if (!entry.accepts_added_load) return null
+  // NO ADDED WEIGHT WHILE PREGNANT, in the plan and on the card alike (the lead's review of 4a53d10, SHOULD 1; CSCS,
+  // the lead's): a belt or a weighted vest loads the trunk and the pelvic floor, and her rules already hold the effort
+  // and the reps (pregnancy-rules.ts). One gate, here, read by generation (prescribeAddedLoad) and the card.
+  if (isPregnant(profile)) return null
 
   // A deload exists to back off. Recovery comes from doing less, not from
   // carrying the same belt for fewer reps — the same reason tempo skips it.

@@ -3626,7 +3626,10 @@ function selectExercisesForTrack(
   const liftPatterns = dayLiftPatterns(selected.map(e => e.name))
   let dayPrimer = primer
   if (liftPatterns.length > 0 && !primerIsRehab && (!dayPrimer || !warmupSuitsDay(dayPrimer, liftPatterns))) {
-    const fits = pool.filter(e => e.mechanics_tier === 'primer' && warmupSuitsDay(e, liftPatterns) && !usedGroups.has(getMovementFamily(e)))
+    // Never two drills doing one job (the lead's re-review, SHOULD 7): with a rehab drill already on the day, a
+    // replacement warm-up is never another drill for that joint (nor the rehab drill itself).
+    const fits = pool.filter(e => e.mechanics_tier === 'primer' && warmupSuitsDay(e, liftPatterns) && !usedGroups.has(getMovementFamily(e))
+      && !(rehab && (e.name === rehab.name || isIndicatedFor(e, rehabJoints))))
     const specific = fits.filter(e => !isPulseRaiser(e))
     const from = specific.length > 0 ? specific : fits
     if (from.length > 0) dayPrimer = shuffle(from.filter(e => !weeklyUsed.has(e.name)))[0] ?? shuffle(from)[0]
@@ -8905,9 +8908,12 @@ export function generateMesocycle(
             if (base && isIndicatedFor(base, joints)) return rotationPool.filter(e => isIndicatedFor(e, joints))
             // A WARM-UP ROTATES ONLY TO A WARM-UP THAT SUITS THIS DAY (4 Dec 2026): the 'conditioning' group holds Band
             // Pull-Aparts beside ankle, wrist and hip drills, so a pull day took Ankle Alphabet at the block change.
+            // ...and never a second drill for a flagged joint the day's rehab slot already covers (the lead's re-review,
+            // SHOULD 7: Band Pull-Aparts beside Band Face Pulls on a shoulder day from block 2, 236 days measured).
             if (base?.mechanics_tier === 'primer') {
               const dayPatterns = dayLiftPatterns(day.exercises.map(o => o.name))
-              return rotationPool.filter(e => e.mechanics_tier !== 'primer' || warmupSuitsDay(e, dayPatterns))
+              const rehabOnDay = day.exercises.some((o, i) => i !== exIdx && (() => { const e = findEntry(o.name); return !!e && isIndicatedFor(e, joints) })())
+              return rotationPool.filter(e => e.mechanics_tier !== 'primer' || (warmupSuitsDay(e, dayPatterns) && !(rehabOnDay && isIndicatedFor(e, joints))))
             }
             return rotationPool
           })(), experience, profile, usedNamesThisDay, avoidFamilies)

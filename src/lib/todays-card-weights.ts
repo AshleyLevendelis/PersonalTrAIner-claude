@@ -6,9 +6,8 @@
 // liveRowExercise, which puts those numbers on the row (and eases a printed weight after a break).
 // ---------------------------------------------------------------------------
 
-import { getDoubleProgressionRecommendation, getAddedLoadProgression, sessionEffort, withWorkingLoadKg, cardLoadFor, type DoubleProgressionRecommendation, type WorkingSetContext } from './progression-engine'
-import { bodyweightNextStep, addedLoadSourceFor, hangPhrase, type BodyweightStep, type BodyweightStepKind, type AddedLoadSource, type BodyweightAllowance, type BodyweightSession } from './bodyweight-progression'
-import { isPregnant } from './health-conditions'
+import { getDoubleProgressionRecommendation, sessionEffort, withWorkingLoadKg, cardLoadFor, type DoubleProgressionRecommendation, type WorkingSetContext } from './progression-engine'
+import { bodyweightNextStep, addedLoadSourceFor, hangPhrase, BODYWEIGHT_REP_CEILING, type BodyweightStep, type BodyweightStepKind, type AddedLoadSource, type BodyweightAllowance, type BodyweightSession } from './bodyweight-progression'
 import { kitItemsFor } from './kit-list'
 import { isExternallyLoaded, addedLoadAllowance, statedImplementKg } from './load-prescription'
 import { getFlaggedJoints } from './exercise-plan'
@@ -99,10 +98,9 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
         && getExerciseEntry(ex.name)?.mechanics_tier !== 'primer')
       .map(async ex => {
         if (isBodyweightRepLift(ex)) return bodyweightCard(reads, { profileId, ex, today, profile, mesocycle, currentWeek, layoff, liveWeekPlan, planCreatedAt })
-        if (ex.suggested_added_load_kg != null) {
-          const added = await getAddedLoadProgression(profileId, ex.name, today, parseRepsHigh(ex.reps))
-          return [ex.name, added, 'added'] as const
-        }
+        // ONE RULE FOR A BELT (the lead's review, MUST 1): the plan-printed belt is read by the same card rule as one
+        // he built himself (offers never applied, "Too hard" holds and twice comes down, the caps, every prescribed set).
+        if (ex.suggested_added_load_kg != null) return bodyweightCard(reads, { profileId, ex, today, profile, mesocycle, currentWeek, layoff, liveWeekPlan, planCreatedAt })
         const rec = await reads.recommendation(profileId, ex.name, today, parseRepsHigh(ex.reps), workingCtx(ex))
         if (rec || ex.suggested_load_kg == null) return [ex.name, rec, 'load'] as const
         // NEVER LOGGED: priced from the same lift on the other free-weight implement, if he has logged that
@@ -141,23 +139,11 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
       // stronger of the whole-training break and this lift's own gap. Its note says how long, never "your break".
       const lay = liftLayoff(layoff, (rec as { lastDate?: string | null }).lastDate ?? null, today)
       if (lay.band !== 'none') {
-        const say = (from: number, to: number, added = false) => lay.perLift ? staleLiftNote(lay.daysAway, from, to, added) : layoffLiftNote(lay, from, to, added)
-        if (kind === 'added') {
-          const last = (rec as { lastAddedKg: number }).lastAddedKg
-          const eased = easeAddedKg(last, lay)
-          nextAdded[name] = eased
-          nextNotes[name] = { note: say(last, eased, true), didProgress: false }
-        } else {
-          const last = (rec as { lastWeightKg: number }).lastWeightKg
-          const eased = layoffWeightFrom(last, lay, getExerciseEntry(name))
-          nextLoads[name] = eased
-          nextNotes[name] = { note: say(last, eased), didProgress: false, staleEased: !!lay.perLift && eased < last }
-        }
-        continue
-      }
-      if (kind === 'added') {
-        nextAdded[name] = (rec as { addedKg: number }).addedKg
-        nextNotes[name] = { note: rec.note, didProgress: rec.didProgress }
+        const say = (from: number, to: number) => lay.perLift ? staleLiftNote(lay.daysAway, from, to, false) : layoffLiftNote(lay, from, to, false)
+        const last = (rec as { lastWeightKg: number }).lastWeightKg
+        const eased = layoffWeightFrom(last, lay, getExerciseEntry(name))
+        nextLoads[name] = eased
+        nextNotes[name] = { note: say(last, eased), didProgress: false, staleEased: !!lay.perLift && eased < last }
         continue
       }
       // THE LOG'S ANSWER, READ AGAINST THE PLAN'S OWN WEEK (11 Nov 2026): a deload stays a deload, the session
@@ -181,19 +167,11 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
     // FROM 28 WEEKS PREGNANT, NO NEW HEAVIER WEIGHTS (his ruling 15 Nov 2026, "Ask due date"): a weight that would
     // go up stays at last time's, and the note says why. Lower or the same is untouched.
     if (lateInPregnancy(profile, today)) {
-      for (const [name, rec, kind] of results) {
-        if (!rec || kind === 'added') continue
+      for (const [name, rec] of results) {
+        if (!rec) continue
         const last = (rec as { lastWeightKg?: number }).lastWeightKg
         if (last != null && nextLoads[name] != null && nextLoads[name] > last) {
           nextLoads[name] = last
-          nextNotes[name] = { note: PREGNANCY_HOLD_NOTE, didProgress: false }
-        }
-      }
-      for (const [name, rec, kind] of results) {
-        if (!rec || kind !== 'added') continue
-        const last = (rec as { lastAddedKg?: number }).lastAddedKg
-        if (last != null && nextAdded[name] != null && nextAdded[name] > last) {
-          nextAdded[name] = last
           nextNotes[name] = { note: PREGNANCY_HOLD_NOTE, didProgress: false }
         }
       }
@@ -222,7 +200,7 @@ function addedLoadSourceOf(ex: Exercise, profile: UserProfile | null | undefined
   return addedLoadSourceFor({
     acceptsAddedLoad: entry?.accepts_added_load === true,
     beginner: !profile?.training_experience || profile.training_experience === 'beginner',
-    pregnant: isPregnant(profile),
+    pregnant: false,
     planLoadsIt,
     kit: profile ? kitItemsFor(profile) : [],
   })
@@ -230,7 +208,7 @@ function addedLoadSourceOf(ex: Exercise, profile: UserProfile | null | undefined
 
 /** The phase a stored week is in, read back from its label (the week stores the label, not the phase). */
 function phaseOfWeek(week: MesocycleWeek | undefined): string | null {
-  const label = week?.phase_label
+  const label = week?.phase_label?.trim()
   if (!label) return null
   return Object.values(PHASE_CONFIGS).find(c => c.label === label)?.phase ?? null
 }
@@ -246,7 +224,9 @@ export function bodyweightAllowanceOf(ex: Exercise, ctx: { profile: UserProfile 
   const { profile, currentWeek } = ctx
   const entry = getExerciseEntry(ex.name)
   if (!entry || !profile || ctx.layoff.band !== 'none') return null
-  if (isIndicatedFor(entry, getFlaggedJoints(profile.injuries ?? []))) return null
+  // A REHAB MOVE FOR A FLAGGED JOINT carries weight only once the joint has had a block (the 22 Nov step-up ruling;
+  // the lead's review, SHOULD 1): never in the first block.
+  if (isIndicatedFor(entry, getFlaggedJoints(profile.injuries ?? [])) && (currentWeek?.block_number ?? 1) <= 1) return null
   const phase = phaseOfWeek(currentWeek)
   if (!phase) return null
   const gate = addedLoadAllowance(entry, profile, { repRangeLabel: ex.reps, phase, isDeload: !!currentWeek?.is_deload, isCalibrationWeek: !!currentWeek?.isCalibrationWeek })
@@ -278,15 +258,16 @@ async function bodyweightCard(
   if (last.length === 0) return [ex.name, null, 'bodyweight'] as const
   const lastDate = last[0]?.date ?? null
   if (liftLayoff(layoff, lastDate, today).band !== 'none') return [ex.name, null, 'bodyweight'] as const
-  const comparable = (date: string | null) => {
-    if (!date) return false
+  // WHICH SESSIONS SPEAK FOR TODAY: one in this block is read against today's range ('same'; inside a block the plan
+  // moves the range up a rep a week, 13-15, 14-16, 15-17, so the ramp is never counted twice); a deload or testing
+  // week is read past ('paused'); a previous block is no history for the reps ('older': its range was reset on
+  // purpose), but a belt he built there is carried (the lead's review, SHOULD 3).
+  const kindOf = (date: string | null): 'same' | 'paused' | 'older' => {
+    if (!date) return 'older'
     const then = planDaysForDate(date, today, liveWeekPlan, mesocycle ?? undefined, planCreatedAt ?? undefined)
     const thenWeek = then?.week != null ? mesocycle?.find(w => w.week_number === then.week) : undefined
-    if (thenWeek?.is_deload || thenWeek?.isCalibrationWeek) return false
-    // A PREVIOUS BLOCK'S RANGE IS NO HISTORY (the lead's review): a new block resets the range on purpose. Inside a
-    // block the plan moves the range up a rep a week (13-15, 14-16, 15-17), so last week's sets are read against TODAY's
-    // range: the plan's own ramp is never counted twice.
-    return thenWeek?.block_number == null || currentWeek?.block_number == null || thenWeek.block_number === currentWeek.block_number
+    if (thenWeek?.is_deload || thenWeek?.isCalibrationWeek) return 'paused'
+    return thenWeek?.block_number == null || currentWeek?.block_number == null || thenWeek.block_number === currentWeek.block_number ? 'same' : 'older'
   }
   const session = (rows: typeof last): BodyweightSession | null => rows.length === 0 ? null : {
     sets: [...rows].sort((a, b) => a.set_number - b.set_number)
@@ -294,17 +275,28 @@ async function bodyweightCard(
       .filter(r => r.reps > 0 && r.reps <= 3 * range[1]),
     effort: sessionEffort(rows),
   }
-  if (!comparable(lastDate)) return [ex.name, null, 'bodyweight'] as const
-  const beforeRows = lastDate ? await reads.lastSessionSets(profileId, id, lastDate).catch(() => []) : []
-  const beforeDate = beforeRows[0]?.date ?? null
+  let rows = last
+  let kind = kindOf(lastDate)
+  for (let i = 0; i < 6 && kind === 'paused' && rows.length > 0; i++) {
+    rows = await reads.lastSessionSets(profileId, id, rows[0].date).catch(() => [])
+    kind = rows.length > 0 ? kindOf(rows[0].date) : 'older'
+  }
+  const beltIn = (r: typeof last) => { const kg = r.map(x => x.added_load_kg ?? 0).filter(v => v > 0); return kg.length ? Math.max(...kg) : null }
+  const lastSession = kind === 'same' ? session(rows) : null
+  const beforeRows = kind === 'same' && rows[0]?.date ? await reads.lastSessionSets(profileId, id, rows[0].date).catch(() => []) : []
+  const entry = getExerciseEntry(ex.name)
   const step = bodyweightNextStep({
-    last: session(last),
-    before: comparable(beforeDate) ? session(beforeRows) : null,
+    last: lastSession,
+    before: beforeRows.length > 0 && kindOf(beforeRows[0].date) === 'same' ? session(beforeRows) : null,
     prescribedSets: ex.sets,
     repLow: range[0],
     repHigh: range[1],
     allowance: bodyweightAllowanceOf(ex, { profile, mesocycle, currentWeek, layoff }),
     holdForPregnancy: lateInPregnancy(profile, today),
+    // 20 only where the lift's resistance can be raised (his 18 Nov ruling); bodyweight alone is not capped.
+    repCeiling: entry?.accepts_added_load ? BODYWEIGHT_REP_CEILING : null,
+    planAddedKg: ex.suggested_added_load_kg ?? null,
+    carriedBeltKg: kind === 'older' && rows.length > 0 ? beltIn(rows) : null,
   })
   return [ex.name, step, 'bodyweight'] as const
 }
