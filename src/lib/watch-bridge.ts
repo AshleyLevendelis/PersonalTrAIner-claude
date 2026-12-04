@@ -20,7 +20,7 @@
 import type { BodyForEstimate } from './activity-figures'
 import type { EffortKey } from './cardio-effort'
 import { isPhoneApp } from './steps-store'
-import { queueWatchSet } from './watch-session'
+import { queueWatchSet, noteWatchFinish } from './watch-session'
 import { tracksSteps } from './cardio-kinds'
 import { sameWorkout, watchKcal, watchMetres, watchSteps } from './watch-cardio-live'
 import { getTimerPrefs, getTimerRecord, TIMER_CHANGED, WATCH_TIMER_COMMAND, WATCH_TIMER_SAID } from './timer-store'
@@ -194,7 +194,11 @@ export async function applyWatchEvents(events: readonly unknown[], ctx: WatchCon
         if (!logged && !rec.readRecording()) { rec.writeRecording({ activity: e.activity, startedAt: new Date(startMs).toISOString() }); out.started++ }
       } else if (e.type === 'lift-end' && typeof e.date === 'string') {
         // A WEIGHTS SESSION ENDED ON THE WATCH (his request 27 Nov 2026): its calories, kept with the day's session.
-        if (await (await import('./session-calories')).saveSessionCalories(ctx.profileId, e.date, e.kcal)) out.logged++
+        if (num(e.kcal) != null && num(e.kcal)! > 0) await (await import('./session-calories')).saveSessionCalories(ctx.profileId, e.date, e.kcal)
+        // ...AND THE END ITSELF (his live session 4 Dec 2026): the phone's session for that day is finished by its own
+        // Finish once the watch's sets are saved (ActiveSessionProvider), never left open while the watch reads done.
+        noteWatchFinish({ date: e.date, endedAt: num(e.endedAt) ?? Date.now() })
+        out.logged++
       } else if (e.type === 'route') {
         // THE ROUTE OF A WALK, JOG OR RUN (his ruling 28 Nov 2026, "Save the route"): kept with the workout, his alone.
         await (await import('./workout-routes')).noteWatchRoute(ctx.profileId, e)

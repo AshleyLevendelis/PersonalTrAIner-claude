@@ -1108,6 +1108,31 @@ async function main() {
       && /PREVIEW: drawn by RoundSetup\.java, not a watch screenshot/.test(read('scripts/test-watch-flow.ts')))
   }
 
+  console.log('\n13. Ended on the watch, finished on the phone (his live session 4 Dec 2026)')
+  {
+    const ws = await import('../src/lib/watch-session')
+    const f = { date: '2026-12-04', endedAt: 1 }
+    const set = (date: string, extra: Record<string, unknown> = {}) => ({ id: 'a' + date, date, exerciseId: 'x', name: 'X', setNumber: 1, at: 0, ...extra }) as import('../src/lib/watch-session').WatchSet
+    const step = ws.watchFinishStep
+    check('13a. the phone finishes a running session the watch ended, at once when nothing from the watch is waiting',
+      step(f, '2026-12-04', 'running', []) === 'finish' && step(null, '2026-12-04', 'running', []) === 'none')
+    check('13b. ...but WAITS while a set the watch sent for that day is still to be saved (the summary counts it); another day\'s set, or an unanswered "how did that feel", does not hold it',
+      step(f, '2026-12-04', 'running', [set('2026-12-04')]) === 'wait' && step(f, '2026-12-04', 'running', [set('2026-12-03')]) === 'finish'
+      && step(f, '2026-12-04', 'running', [set('2026-12-04', { effort: 'right', setNumber: 0 })]) === 'finish')
+    check('13c. nothing to finish (done already, never started, an earlier day) is dropped; a later day\'s waits for that day',
+      step(f, '2026-12-04', 'finished', []) === 'drop' && step(f, '2026-12-04', 'idle', []) === 'drop' && step(f, '2026-12-05', 'running', []) === 'drop' && step(f, '2026-12-03', 'running', []) === 'wait')
+    const m13 = strip(read(`${W}MainActivity.java`))
+    check('13d. the watch always tells the phone a weights workout ended, calories or none', /if \(l\.running\) \{\s*try \{\s*JSONObject e = new JSONObject\(\);\s*e\.put\("type", "lift-end"\);[\s\S]{0,120}if \(l\.kcal > 0\) e\.put\("kcal"/.test(m13))
+    const br = strip(read('src/lib/watch-bridge.ts'))
+    check('13e. the phone keeps the end until it can finish (never only the calories)', /e\.type === 'lift-end'[\s\S]{0,500}noteWatchFinish\(\{ date: e\.date, endedAt: num\(e\.endedAt\) \?\? Date\.now\(\) \}\)/.test(br))
+    const hook = strip(read('src/hooks/useActiveSession.tsx'))
+    check('13f. ...and runs its own Finish at the watch\'s end time (never later than now), then tells the Exercise tab',
+      /void finishSession\(\{ finishedAtIso: new Date\(Math\.min\(f\.endedAt, Date\.now\(\)\)\)\.toISOString\(\) \}\)/.test(hook) && /return subscribeWatchSets\(step\)/.test(hook)
+      && /window\.addEventListener\(WATCH_FINISHED_EVENT, on\)/.test(strip(read('src/components/exercise/TodayPanel.tsx'))))
+    check('13g. a new day from the phone redraws the watch\'s exercise list, and leaves an edit of an exercise the phone no longer has, saying so',
+      /else if \(a\.screen == Screen\.LIST\) a\.showList\(\);/.test(m13) && /else if \(a\.screen == Screen\.EDIT && a\.editing != null && !LiftFlow\.stillOnDay\(a\.editing, a\.todayExercises\(\)\)\) \{ a\.toast\("That exercise changed on your phone"\); a\.showLift\(\); \}/.test(m13))
+  }
+
   console.log(`\n${ran} checks ran`)
   if (failures > 0) { console.error(`${failures} failure(s)`); process.exit(1) }
   console.log('All watch-app checks passed.')

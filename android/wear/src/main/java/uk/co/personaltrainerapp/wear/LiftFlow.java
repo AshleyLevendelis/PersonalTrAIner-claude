@@ -40,6 +40,13 @@ final class LiftFlow {
     static boolean open(TodayStore.Exercise x, State st) { return st.done(x) < x.sets && !st.skipped(x); }
 
     /** The exercise he picked while it has sets left, else the phone's, else the first with sets left in the plan's order. */
+    /** The exercise is still on the phone's day, by its id and name (a swap keeps neither). */
+    static boolean stillOnDay(TodayStore.Exercise x, List<TodayStore.Exercise> all) {
+        if (x == null || all == null) return false;
+        for (TodayStore.Exercise y : all) if (y.id.equals(x.id) && y.name.equals(x.name)) return true;
+        return false;
+    }
+
     static TodayStore.Exercise next(List<TodayStore.Exercise> all, State st) {
         String pick = st.chosen();
         if (pick != null) for (TodayStore.Exercise x : all) if (x.id.equals(pick) && st.done(x) < x.sets) return x;

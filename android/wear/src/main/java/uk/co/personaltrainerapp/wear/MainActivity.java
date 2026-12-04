@@ -68,6 +68,10 @@ public class MainActivity extends ComponentActivity {
         // watch naming another exercise. An edit and the list are left as they are; a rest is redrawn, its clock untouched.
         if (a != null) a.runOnUiThread(() -> {
             if (a.screen == Screen.HOME || (a.screen == Screen.CARDIO_START && !a.hasLifting())) a.showHome(); else if (a.screen == Screen.NEXT || a.screen == Screen.LOG) a.showLift();
+            // A SWAP OR REMOVAL ON THE PHONE (his live session 4 Dec 2026): the list shows the phone's day as it is now, and
+            // an exercise being changed that the phone no longer has is left, said, never logged under its old name.
+            else if (a.screen == Screen.LIST) a.showList();
+            else if (a.screen == Screen.EDIT && a.editing != null && !LiftFlow.stillOnDay(a.editing, a.todayExercises())) { a.toast("That exercise changed on your phone"); a.showLift(); }
             // ...and the rest's "what comes next" takes the phone's next set as it arrives (the nudged weight, the
             // copied reps: his 1 Dec report), the clock running on in the workout service.
             else if (a.screen == Screen.REST && a.resting()) a.showRest();
@@ -204,6 +208,12 @@ public class MainActivity extends ComponentActivity {
             case "exit": back.setEnabled(false); getOnBackPressedDispatcher().onBackPressed(); return;
             default: showHome();
         }
+    }
+
+    /** Today's exercises as the phone last sent them (empty with none). */
+    private java.util.List<TodayStore.Exercise> todayExercises() {
+        TodayStore.Session s = TodayStore.read(this);
+        return s == null ? new java.util.ArrayList<>() : s.exercises;
     }
 
     private boolean hasLifting() {
@@ -922,13 +932,15 @@ public class MainActivity extends ComponentActivity {
     private void endLift() {
         WorkoutService.Live l = WorkoutService.LIVE;
         // ITS CALORIES GO TO THE PHONE (his request 27 Nov 2026: "my watch was on the weight session ... it didn't log
-        // any calories burned"), kept with the day's session and shown on its summary.
-        if (l.running && l.kcal > 0) {
+        // any calories burned"), kept with the day's session and shown on its summary. AND THE END ITSELF, always (his
+        // live session 4 Dec 2026: the watch said "Session done" while the phone still read "IN PROGRESS"): the phone
+        // finishes its session the way its own Finish does, once the watch's sets are saved.
+        if (l.running) {
             try {
                 JSONObject e = new JSONObject();
                 e.put("type", "lift-end");
                 e.put("date", TodayStore.today());
-                e.put("kcal", Math.round(l.kcal));
+                if (l.kcal > 0) e.put("kcal", Math.round(l.kcal));
                 e.put("startedAt", l.startedAt);
                 e.put("endedAt", l.endedAt > 0 ? l.endedAt : System.currentTimeMillis());
                 PhoneLink.send(this, e);

@@ -209,6 +209,42 @@ export function dropWatchSets(ids: readonly string[]): void {
   write(waitingWatchSets().filter(s => !ids.includes(s.id)))
 }
 
+// ---------------------------------------------------------------------------
+// A WEIGHTS WORKOUT ENDED ON THE WATCH (his live session 4 Dec 2026: the watch said "Session done" while the phone
+// still read "IN PROGRESS · 14 of 14 sets"). Kept here until the phone's session for that day can be finished: after
+// the watch's sets for it are saved (the summary counts them), by the phone's own Finish (ActiveSessionProvider).
+// ---------------------------------------------------------------------------
+const FINISH_KEY = 'fitplan_watch_finish'
+
+export interface WatchFinish { date: string; endedAt: number }
+
+export function pendingWatchFinish(): WatchFinish | null {
+  try {
+    const f = JSON.parse(localStorage.getItem(FINISH_KEY) ?? 'null') as WatchFinish | null
+    return f && typeof f.date === 'string' && typeof f.endedAt === 'number' ? f : null
+  } catch { return null }
+}
+
+export function noteWatchFinish(f: WatchFinish | null): void {
+  try { if (f) localStorage.setItem(FINISH_KEY, JSON.stringify(f)); else localStorage.removeItem(FINISH_KEY) } catch { /* kept for this open */ }
+  for (const l of listeners) l()
+}
+
+/**
+ * What the phone does with a watch's End now: 'wait' while a set from the watch for that day is still to be saved,
+ * 'finish' when the phone's session for that day is running, 'drop' when there is nothing to finish (finished already,
+ * never started, another day).
+ */
+export function watchFinishStep(f: WatchFinish | null, today: string, status: 'idle' | 'running' | 'finished', waiting: readonly WatchSet[]): 'none' | 'wait' | 'finish' | 'drop' {
+  if (!f) return 'none'
+  if (f.date !== today) return f.date < today ? 'drop' : 'wait'
+  if (waiting.some(s => s.date === f.date && !s.effort)) return 'wait'
+  return status === 'running' ? 'finish' : 'drop'
+}
+
+/** Fired once the phone has finished a session the watch ended, so the Exercise tab re-reads its week. */
+export const WATCH_FINISHED_EVENT = 'pt-watch-finished'
+
 export function subscribeWatchSets(l: () => void): () => void {
   listeners.add(l)
   return () => listeners.delete(l)

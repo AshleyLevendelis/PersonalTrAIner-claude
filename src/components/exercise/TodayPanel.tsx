@@ -126,7 +126,7 @@ import type { Exercise, WorkoutDay, MesocycleWeek, UserProfile, PlannedActivity 
 import type { LoadSource } from './LoadChip'
 import { isPhoneApp } from '@/lib/steps-store'
 import { watchCardioOf, withTodayChange, readTodayChange, subscribeTodayChange } from '@/lib/planned-rounds'
-import type { WatchRow, WatchDay } from '@/lib/watch-session'
+import { WATCH_FINISHED_EVENT, type WatchRow, type WatchDay } from '@/lib/watch-session'
 // THE WATCH'S PART OF THIS TAB, downloaded only in the phone app (watch-session.ts says what it does).
 // Ambient: nobody tapped for it, so a missing file draws nothing (and reloads onto a new version, as every part does).
 const WatchLink = lazyWithReload(() => import('./WatchLink'), { ambient: true })
@@ -343,6 +343,14 @@ export function TodayPanel({
     }
     void handleFinish()
   }
+
+  // FINISHED FROM THE WATCH (his live session 4 Dec 2026): the provider ran the phone's own Finish; the week re-reads
+  // here as it does after a tap on Finish, so today's cell reads done.
+  useEffect(() => {
+    const on = () => { refreshWeeks(); onLogsUpdated?.() }
+    window.addEventListener(WATCH_FINISHED_EVENT, on)
+    return () => window.removeEventListener(WATCH_FINISHED_EVENT, on)
+  })
 
   const handleFinish = async () => {
     const result = await finishSession()

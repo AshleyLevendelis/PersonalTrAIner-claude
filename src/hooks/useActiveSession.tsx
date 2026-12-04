@@ -41,6 +41,7 @@ import {
   type ActiveSessionRecord,
 } from '@/lib/active-session-store'
 import type { ExerciseSetLog } from '@/lib/types'
+import { pendingWatchFinish, noteWatchFinish, watchFinishStep, waitingWatchSets, subscribeWatchSets, WATCH_FINISHED_EVENT } from '@/lib/watch-session'
 
 export interface ActiveSessionIdentity {
   profileId: string | undefined
@@ -144,7 +145,7 @@ export interface ActiveSessionValue extends ActiveSessionIdentity, RestState {
   status: 'idle' | 'running' | 'finished'
   startedAtIso: string | null
   startSession: () => void
-  finishSession: () => Promise<FinishSessionResult | null>
+  finishSession: (at?: { finishedAtIso?: string }) => Promise<FinishSessionResult | null>
   startRest: (label: string, durationSeconds: number, targetSetNumber?: number) => void
   adjustRest: (deltaSeconds: number) => void
   dismissRest: () => void
@@ -637,10 +638,11 @@ export function ActiveSessionProvider({
     }).catch(console.error)
   }, [identity.profileId, identity.date, identity.dayName, identity.liveWeek, patchRecord])
 
-  const finishSession = useCallback(async (): Promise<FinishSessionResult | null> => {
+  const finishSession = useCallback(async (at?: { finishedAtIso?: string }): Promise<FinishSessionResult | null> => {
     if (!identity.profileId || !identity.date) return null
     const record = getActiveSessionRecord(identity.profileId, identity.date)
-    const finishedAtIso = getAppNow(identity.profileId).toISOString()
+    // The moment the workout ended: the tap, or the watch's End (his live session 4 Dec 2026).
+    const finishedAtIso = at?.finishedAtIso ?? getAppNow(identity.profileId).toISOString()
     const startedAt = record?.startedAtIso ?? finishedAtIso
     // NOTHING LOGGED, NOTHING COMPLETED. Ashley's Thursday, 3 Sep 2026: Start
     // and Finish four seconds apart with no set between them — a look at the
@@ -749,6 +751,30 @@ export function ActiveSessionProvider({
     saveActiveSessionRecord({ ...record, status: 'finished', finishedAtIso: record.lastActivityIso })
     if (record.date === todayDate) setStatus('finished')
   }, [])
+
+  // A WEIGHTS WORKOUT ENDED ON THE WATCH (his live session 4 Dec 2026: the watch read "Session done", the phone
+  // "IN PROGRESS · 14 of 14 sets"): the phone's own Finish, at the watch's end time, once every set the watch sent for
+  // that day is saved, so the day reads done and the timer stops on both. Waits while sets are still to be saved.
+  const finishingFromWatch = useRef(false)
+  useEffect(() => {
+    if (!identity.profileId || !identity.date) return
+    const step = () => {
+      const f = pendingWatchFinish()
+      const what = watchFinishStep(f, identity.date!, statusRef.current, waitingWatchSets())
+      if (what === 'drop') noteWatchFinish(null)
+      if (what !== 'finish' || finishingFromWatch.current || !f) return
+      finishingFromWatch.current = true
+      void finishSession({ finishedAtIso: new Date(Math.min(f.endedAt, Date.now())).toISOString() })
+        .then(r => {
+          // The pending End clears itself: the session now reads finished, which the next step drops.
+          if (!r) return
+          if (typeof window !== 'undefined') window.dispatchEvent(new Event(WATCH_FINISHED_EVENT))
+        })
+        .finally(() => { finishingFromWatch.current = false })
+    }
+    step()
+    return subscribeWatchSets(step)
+  }, [identity.profileId, identity.date, status, finishSession])
 
   useEffect(() => {
     if (!identity.profileId || !identity.date) return

@@ -92,6 +92,11 @@ public final class FlowCheck {
         out(tag + ".moveOn", same && LiftFlow.after(all, x, st) != null);
     }
     public static void main(String[] a) {
+        {   // A SWAP ON THE PHONE (his live session 4 Dec 2026): an exercise is still on the day only by its id AND name.
+            List<TodayStore.Exercise> day = new ArrayList<>(List.of(ex("b", "Bench Press", 3, "10", "100 kg", 120), ex("r", "Row", 3, "10", "60 kg", 90)));
+            out("onDay", LiftFlow.stillOnDay(ex("b", "Bench Press", 3, "10", "100 kg", 120), day) + "," + LiftFlow.stillOnDay(ex("b", "Incline Press", 3, "10", "80 kg", 120), day)
+                + "," + LiftFlow.stillOnDay(ex("c", "Curl", 2, "12", "", 0), day) + "," + LiftFlow.stillOnDay(null, day) + "," + LiftFlow.stillOnDay(day.get(1), new ArrayList<>()));
+        }
         List<TodayStore.Exercise> all = Arrays.asList(
             ex("bench", "Bench Press", 3, "10", "100 kg", 120),
             ex("row", "Cable Row", 3, "10", "60 kg", 90),
@@ -808,6 +813,7 @@ check('Back from the timer goes to the lift, or Home', is('pt.back', 'LIFT/HOME'
 }
 
 
+check('a swap or removal on the phone: an exercise is still on the watch\'s day only by the same id and name', is('onDay', 'true,false,false,false,false'), got['onDay'])
 console.log('\n11. The round timer setup screen (his chosen design, 4 Dec 2026, "this is better")')
 {
   // RoundSetup.java is the screen's rules AND its drawing (to a Pen). Run with the JDK; the drawing goes to an SVG pen,

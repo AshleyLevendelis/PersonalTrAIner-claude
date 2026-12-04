@@ -336,6 +336,23 @@ await clickAt(`[...document.querySelectorAll('[data-testid="watch-sets-home"] bu
 const saved7 = await until(() => ev(`JSON.parse(localStorage.getItem('fitplan_watch_sets') || '[]').length`), v => v === 0, 40)
 check('7b. "Save them" opens Exercise, which saves it: nothing is left waiting', saved7 === 0 && /#\/tab\/exercise/.test(await ev('location.hash')), { saved7, hash: await ev('location.hash') })
 
+console.log('\n  7c. ENDED ON THE WATCH, FINISHED ON THE PHONE (his live session 4 Dec 2026: "Session done" on the watch, "IN PROGRESS" on the phone)')
+const finishBtn = btn('/^Finish session$/')
+if (!(await ev(`!!(${finishBtn})`))) { await clickAt(`document.querySelector('[data-testid="hero-start"]')`); await wait(1200) }
+const runningBefore = await ev(`!!(${finishBtn})`)
+const endedAt = now + 1_000 // a past moment: the run started minutes ago (now is read at section 2)
+await ev(`(() => { window.__watchInbox = [${JSON.stringify({ id: 'le1', type: 'lift-end', date: last7?.date, startedAt: now - 3_600_000, endedAt })}]; window.__watchWake && window.__watchWake() })()`)
+const doneHero = await until(() => ev(`document.querySelector('[data-testid="hero-status"]')?.textContent ?? null`), v => v === 'Done', 40)
+check('7c. End on the watch finishes the phone\'s session as its own Finish does: the day reads Done and Finish session is gone',
+  runningBefore === true && doneHero === 'Done' && !(await ev(`!!(${finishBtn})`)), { runningBefore, doneHero })
+// The record the phone's own Finish writes (the server close is the harness's to fake; this harness keeps none).
+const closed = await ev(`Object.keys(localStorage).filter(k => k.startsWith('fitplan_active_session_v1:')).flatMap(k => Object.values(JSON.parse(localStorage.getItem(k) || '{}'))).filter(r => r && r.date === ${JSON.stringify(last7?.date ?? '')}).map(r => [r.status, r.finishedAtIso])`)
+check('7d. ...finished at the watch\'s end time, not when the message arrived', Array.isArray(closed) && closed.some(([st, at]) => st === 'finished' && Math.abs(Date.parse(at) - endedAt) < 2000), { closed, endedAt: new Date(endedAt).toISOString() })
+const finishedNote = await until(lastSent, v => v?.finished === true, 30)
+check('7e. ...and the phone tells the watch the session is finished (its workout ends there too)', finishedNote?.finished === true, finishedNote?.finished)
+check('7f. ...nothing is left waiting to finish', (await ev(`localStorage.getItem('fitplan_watch_finish')`)) === null)
+await shoot('watch-sets-finished-from-watch')
+
 console.log('\n  8. A WALK\'S ROUTE (his request 28 Nov 2026, "map out your journey"; his ruling "Save the route")')
 await go('&session-day=1&health=android')
 await until(() => ev(`!!document.querySelector('[data-testid="home-so-far"]')`), v => v === true, 120)
