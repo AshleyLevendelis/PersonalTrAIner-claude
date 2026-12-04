@@ -59,8 +59,9 @@ await ev(`location.hash = '#/tab/chat'`)
 await until(() => ev(`[...document.querySelectorAll('button')].some(b => /A bit tired/.test(b.textContent || ''))`), v => v === true, 80).catch(() => {})
 await wait(600)
 const chips = await ev(`[...document.querySelectorAll('[data-testid="chat-quick-replies"] button, button')].map(b => (b.textContent || '').trim()).filter(t => /^(Feeling good|A bit tired|Something hurts|Can't today)$/.test(t))`)
-// His ruling 4 Dec 2026, "Four, balanced": "Feeling good" is the yes, so no separate "Open today's session" over them.
-check('B4. under it, the four answers, "Feeling good" first, and no separate "Open today\'s session"', Array.isArray(chips) && new Set(chips).size === 4 && chips[0] === 'Feeling good' && (await ev(`[...document.querySelectorAll('button')].some(b => /Open today.s session/.test(b.textContent || ''))`)) === false, chips)
+// His ruling 4 Dec 2026, "Four, balanced": "Feeling good" is the yes, so no separate "Open today's session" over them
+// (this morning's reminder only: an answered message, like the evening before's, gets its way in back).
+check('B4. under it, the four answers, "Feeling good" first, and no separate "Open today\'s session"', Array.isArray(chips) && new Set(chips).size === 4 && chips[0] === 'Feeling good' && (await ev(`[...document.querySelectorAll('[data-testid="chat-group"]')].filter(g => (g.innerText || '').includes("today's session is on, with your main lift first")).some(g => g.querySelector('[data-testid="chat-reminder-shortcut"]'))`)) === false, chips)
 const small = await ev(`[...document.querySelectorAll('button')].filter(b => /^(Feeling good|A bit tired|Something hurts|Can't today)$/.test((b.textContent || '').trim()) && b.getBoundingClientRect().height < 40).length`)
 check('B5. each answer is a full-height pill, and they fit the phone', small === 0 && (await ev(`[...document.querySelectorAll('button')].filter(b => /^(Feeling good|A bit tired|Something hurts|Can't today)$/.test((b.textContent || '').trim())).every(b => b.getBoundingClientRect().right <= innerWidth)`)) === true, small)
 await ev(`(() => { const b = [...document.querySelectorAll('button')].find(b => /Can't today/.test(b.textContent || '')); b && b.scrollIntoView({ block: 'end' }) })()`)
