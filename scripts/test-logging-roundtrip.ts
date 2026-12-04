@@ -874,6 +874,16 @@ async function main() {
 
     // A session with no belt at all must say nothing rather than "you used
     // 0kg, add 2.5" — a claim about a session we have no such record of.
+    // An impossible count (three times the top) never reaches the top: 30 on 5-7 is read as a set not done, and holds.
+    const odd = isoDatePlusDays(1)
+    for (const setNumber of [1, 2, 3]) {
+      saveSet({ userId, date: odd, weekNumber: 4, day: 'Friday', exerciseId: 'tricep-dips', exerciseName: 'Tricep Dips', setNumber,
+        weightKg: 0, repsCompleted: setNumber === 1 ? 30 : 7, isBodyweight: true, addedLoadKg: 10 })
+    }
+    await flushPending()
+    const oddRead = await getAddedLoadProgression(userId, 'Tricep Dips', isoDatePlusDays(8), 7, OPEN)
+    check('an impossible count on the belt (30 on 5-7) never counts as the top: no step offered', oddRead?.didProgress === false && oddRead?.addedKg === 10, oddRead)
+
     const none = await getAddedLoadProgression(userId, 'Barbell Bench Press', after, 8, OPEN)
     check('a session with no added weight yields no added-weight advice', none === null, none)
   }

@@ -708,7 +708,9 @@ export async function getAddedLoadProgression(
   // Loaded on demand (the lead's re-review: the bodyweight rule stays off the first load).
   const { bodyweightNextStep, BODYWEIGHT_REP_CEILING } = await import('./bodyweight-progression')
   const step = bodyweightNextStep({
-    last: { sets: [...rows].sort((a, b) => a.set_number - b.set_number).map(r => ({ reps: Number(r.reps_completed), addedKg: r.added_load_kg ?? null })), effort: sessionEffort(rows) },
+    // A count nobody did (three times the top, set-plausibility's rule) never reaches the top: dropped, so it reads as a
+    // prescribed set not done (under), the card's own reading.
+    last: { sets: [...rows].sort((a, b) => a.set_number - b.set_number).filter(r => !repsLookImpossible(r.reps_completed, prescribedRepRangeHigh)).map(r => ({ reps: Number(r.reps_completed), addedKg: r.added_load_kg ?? null })), effort: sessionEffort(rows) },
     prescribedSets: opts.prescribedSets ?? belted.length,
     repLow: opts.repRangeLow ?? prescribedRepRangeHigh,
     repHigh: prescribedRepRangeHigh,

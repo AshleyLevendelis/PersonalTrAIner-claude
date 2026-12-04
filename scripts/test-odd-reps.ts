@@ -35,7 +35,10 @@ console.log('\n2. Where it binds')
   const upd = grid.slice(grid.indexOf('const updateInput = '), grid.indexOf('const toggleBodyweight = '))
   check('...and a changed number, either one, clears the question and asks again', /\n    if \(rowWarnings\[k\]\) setRowWarnings\(/.test(upd) && /\n    if \(confirmRepsSet === k\) setConfirmRepsSet\(null\)/.test(upd) && !/if \(field === 'weight'\) \{[\s\S]*rowWarnings/.test(upd), upd.slice(0, 600))
   const prog = read('src/lib/progression-engine.ts')
-  check('an impossible count never reaches the top of the range, at all three places progression asks', (prog.match(/&& !repsLookImpossible\(s\.reps_completed, (topReps|prescribedRepRangeHigh)\)/g) ?? []).length === 3)
+  // RE-ANCHORED 4 Dec 2026 (the lead's re-review, MUST 1): the third place, the belt, now goes through the one bodyweight
+  // rule, and its sets are filtered before the rule reads them.
+  check('an impossible count never reaches the top of the range, at all three places progression asks', (prog.match(/&& !repsLookImpossible\(s\.reps_completed, (topReps|prescribedRepRangeHigh)\)/g) ?? []).length === 2
+    && /\.filter\(r => !repsLookImpossible\(r\.reps_completed, prescribedRepRangeHigh\)\)\.map\(r => \(\{ reps: Number\(r\.reps_completed\), addedKg/.test(prog.slice(prog.indexOf('export async function getAddedLoadProgression'))))
   const pr = read('src/lib/pr-engine.ts')
   check('...and is never a personal best, on both roads a best is built', /if \(repsLookImpossible\(row\.reps_completed, null,/.test(pr) && /\.filter\(l => l\.reps_completed > 0 && !repsLookImpossible\(l\.reps_completed, null,/.test(pr))
 }
