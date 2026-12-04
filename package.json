@@ -96,6 +96,7 @@
     "test:reach-out": "tsx scripts/test-reach-out.ts",
     "test:push-link": "tsx scripts/test-push-link.ts",
     "test:offer-rules": "tsx scripts/test-offer-rules.ts",
+    "verify:chat-missing-fields": "npx -y deno@2.9.6 run --allow-net --allow-env --allow-read --allow-run --no-lock --quiet scripts/smoke-chat-missing-fields.ts",
     "verify:chat-hello-dec4": "npx -y deno@2.9.6 run --allow-net --allow-env --allow-read --no-lock --quiet scripts/smoke-chat-hello-dec4.ts",
     "verify:chat-silent-tools": "npx -y deno@2.9.6 run --allow-net --allow-env --allow-read --no-lock --quiet scripts/smoke-chat-silent-tools.ts",
     "verify:reach-out-function": "node scripts/smoke-reach-out.mjs",

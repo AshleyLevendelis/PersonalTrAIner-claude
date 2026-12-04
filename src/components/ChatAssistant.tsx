@@ -2652,6 +2652,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       workout_split_preference: profile.workout_split_preference,
       display_name: profile.display_name || '',
       macros,
+      // THE APP'S OWN PER-MEAL BUDGETS (Builder E8, 4 Dec 2026): the coach's prompt had a hard-coded 25/35/30/10 copy,
+      // against his 24 Nov ruling (lunch = dinner). Sent from the function every meal screen sizes with; null with no targets.
+      slot_budgets: macros ? computeSlotBudgets(macros, profile.meals_per_day, profile.include_snacks, skipsBreakfast(profile)) : null,
       dietary_preferences: mealRestrictionsOf(profile),
       concurrent_activities: profile.concurrent_activities || [],
       // A RUNNING GOAL TO OFFER (his 14 Nov 2026 "Move it to the coach"): setup no longer asks it of someone who loves

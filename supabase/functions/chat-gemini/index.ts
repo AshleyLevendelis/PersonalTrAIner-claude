@@ -28,6 +28,7 @@ import { doseNoNumberRoute, PAIN_TRIAGE_QUESTION } from "../_shared/dose-ask.ts"
 import { openerWin, readTrainingFacts } from "../_shared/plan-names-claim.ts";
 import { feelingAskedLine } from "./feeling-asked-line.ts";
 import { whyInPlanReply, whyInPlanLines } from "./why-in-plan-answer.ts";
+import { mealBudgetBlock, nutritionTargetsLines } from "./targets-block.ts";
 import type { GeminiLegResult, GeminiPart } from "../_shared/gemini-parts.ts";
 import { userNamedFood, isAdviceQuestion, isEvaluationQuestion, statedDurationsMinutes, eventTiming, statedDurationsSeconds, statedCount, statedEffort, statedDistancesKm, statedMinutes, circuitBlocksStated } from "../_shared/message-evidence.ts";
 
@@ -2538,7 +2539,12 @@ async function handleChatRequest(req: Request): Promise<Response> {
 
   try {
     const body = await req.json();
-    const { message, history, context } = body;
+    const { message, history } = body;
+    // EVERY OPTIONAL FIELD MAY BE MISSING (Builder E8, 4 Dec 2026): a person who skipped the body card has no targets, and
+    // an older or failed client can send no profile at all. The two objects the prompt reads THROUGH are made objects
+    // here, once, so a missing one is an empty one and never a 500; each field read is then guarded where it is used.
+    const context = (body.context && typeof body.context === "object") ? body.context : {};
+    if (!context.profile || typeof context.profile !== "object") context.profile = {};
     // Each loaded lift's dose and the app's source for its weight (30 Nov 2026, dose-claim.ts). An older client sends none.
     const liftDoses = readLiftDoses(context.lift_doses);
 
@@ -3320,12 +3326,8 @@ MACRO PRIORITY MATRIX (solve in this order):
 Do NOT guess macro numbers; adjust the ingredient quantities until the meal plan matches the targets.
 
 MEAL SLOT BUDGETS:
-The user's daily targets are ${context.macros.calories} kcal, ${context.macros.protein}g protein, ${context.macros.carbs}g carbs, ${context.macros.fat}g fat.
+${mealBudgetBlock(context)}
 ${context.nutrition_reference_weight_kg ? `THEIR PROTEIN AND FAT TARGETS ARE WORKED OUT FROM ${Math.round(context.nutrition_reference_weight_kg)} kg, NOT THEIR FULL WEIGHT (protein needs follow muscle, not total weight). Never work protein or fat out per kilo of their full weight, and never say the target is too low for their weight: the targets above are right. If they ask why, say exactly that in one plain sentence, with no label for their body.` : ''}
-- Breakfast: ~25% of daily (${Math.round(context.macros.calories * 0.25)} kcal, ${Math.round(context.macros.protein * 0.25)}g P, ${Math.round(context.macros.carbs * 0.25)}g C, ${Math.round(context.macros.fat * 0.25)}g F)
-- Lunch: ~35% of daily (${Math.round(context.macros.calories * 0.35)} kcal, ${Math.round(context.macros.protein * 0.35)}g P, ${Math.round(context.macros.carbs * 0.35)}g C, ${Math.round(context.macros.fat * 0.35)}g F)
-- Dinner: ~30% of daily (${Math.round(context.macros.calories * 0.30)} kcal, ${Math.round(context.macros.protein * 0.30)}g P, ${Math.round(context.macros.carbs * 0.30)}g C, ${Math.round(context.macros.fat * 0.30)}g F)
-- Snack: ~10% of daily (${Math.round(context.macros.calories * 0.10)} kcal, ${Math.round(context.macros.protein * 0.10)}g P, ${Math.round(context.macros.carbs * 0.10)}g C, ${Math.round(context.macros.fat * 0.10)}g F)
 
 When replacing a food item, scale the new dish's ingredient weights to hit THAT SLOT'S specific macro budget above. Your "estimated_macros" here is an internal scaling input only, never shown to the user as a verified number — the meal actually applied to the plan comes from a separately verified pool, not your estimate.
 
@@ -3449,9 +3451,7 @@ WORKOUT SPLIT ENFORCEMENT:
 ${context.workout_split_preference === 'ai_recommendation' ? 'The user chose AI-optimized split selection. You may freely restructure days based on their goals.' : `The user explicitly chose "${context.workout_split_preference}" split. You MUST strictly adhere to this architecture. Do NOT suggest or apply changes that violate this split structure unless the user explicitly asks to change it.`}
 
 NUTRITION TARGETS:
-- BMR: ${context.profile.bmr} kcal/day | TDEE: ${context.profile.tdee} kcal/day
-- Daily Calories: ${context.macros.calories} kcal
-- Protein: ${context.macros.protein}g | Carbs: ${context.macros.carbs}g | Fat: ${context.macros.fat}g
+${nutritionTargetsLines(context)}
 
 STEPS: ${context.steps_summary || 'no step count available for today.'}
 WATER: ${context.water_summary || 'no water total available for today.'}

@@ -26,6 +26,10 @@
 //             (exam, 18 Nov 2026: "can you hold everything until I'm home?" got a fortnight of bodyweight sessions).
 //   elsewhere a meal SOMEBODY ELSE cooks. Not offered when nothing he said names another cook or kitchen (exam run of
 //             30 Nov 2026: "most weeknights I just do salmon with new potatoes" was set as a meal cooked for him).
+//   triaged   an injury card. Not offered on a pain report until it has been triaged (his 15 Sep 2026 ruling): his
+//             words say which kind (a niggle, or there a while), or he is answering the coach's three-way question;
+//             and NEVER when he says sharp, one-sided or getting worse (a professional, nothing changes). AI testers,
+//             4 Dec 2026: "my knee is aching on the step downs" went straight to an ease-off card.
 //   none      no words rule, with the reason: what checks it instead.
 // A rule can be several. When one fails nothing is built: the coach answers what he said in its own words (his ruling
 // 17 Nov 2026, "Coach answers"), the app's sentence below being the fallback.
@@ -34,7 +38,7 @@
 // definite-mention.ts (also synced); the caller passes its answer in.
 // ---------------------------------------------------------------------------
 
-export type WordsRule = 'standing' | 'today' | 'definite' | 'kit' | 'elsewhere'
+export type WordsRule = 'standing' | 'today' | 'definite' | 'kit' | 'elsewhere' | 'triaged'
 export type OfferRule = { words: readonly WordsRule[] } | { none: string }
 
 const S: OfferRule = { words: ['standing'] }
@@ -70,7 +74,7 @@ export const COACH_ACTIONS: Record<string, CoachAction> = {
   propose_goal_change: { family: 'plan', screen: 'screen', card: 'propose_goal_change', rule: none('a goal is lasting by nature; "instead" is not an occasion') },
   propose_session_length: { family: 'day', screen: 'screen', card: 'propose_session_length', rule: S },
   propose_running_goal: { family: 'plan', screen: 'screen', card: 'propose_running_goal', rule: S },
-  propose_injury_as_lasting: { family: 'plan', screen: 'screen', card: 'propose_injury_as_lasting', rule: S },
+  propose_injury_as_lasting: { family: 'plan', screen: 'screen', card: 'propose_injury_as_lasting', rule: { words: ['standing', 'triaged'] } },
   propose_volume_change: { family: 'plan', screen: 'screen', card: 'propose_volume_change', rule: S },
   propose_kit_change: { family: 'plan', screen: 'screen', card: 'propose_kit_change', rule: S },
   ban_exercise: { family: 'exercise', screen: 'screen', card: 'propose_exercise_ban', rule: S },
@@ -107,7 +111,7 @@ export const COACH_ACTIONS: Record<string, CoachAction> = {
   propose_cardio_days: { family: 'plan', screen: 'screen', card: 'propose_cardio_days', rule: { words: ['standing', 'definite'] } },
   propose_macro_split: { family: 'meals', screen: 'screen', card: 'propose_macro_split', rule: { words: ['definite'] } },
   propose_exercise_reorder: { family: 'exercise', screen: 'screen', rule: none('one day\'s order; a superset moves together') },
-  propose_injury_adaptation: { family: 'plan', screen: 'screen', card: 'propose_injury_adaptation', rule: none('pain is triaged first (edit-reason); a sharp one changes nothing') },
+  propose_injury_adaptation: { family: 'plan', screen: 'screen', card: 'propose_injury_adaptation', rule: { words: ['triaged'] } },
   propose_injury_recovered: { family: 'plan', screen: 'screen', card: 'propose_injury_recovered', rule: none('ends a change he has; nothing new is added') },
   propose_equipment_adaptation: { family: 'plan', screen: 'screen', card: 'propose_equipment_adaptation', rule: { words: ['kit'] } },
   // A SESSION ON A REST DAY, TODAY ONLY (28 Nov 2026, his "Add a weight session just for today" and his ruling "the
@@ -315,6 +319,25 @@ const MEAL_OUT_WHY = 'nothing in THIS message says somebody else is cooking it; 
 const MEAL_OUT_SAY = "Is that the meal out, or something you're making? Tell me which and I'll add it."
 const ELSEWHERE_SAY = 'Happy to add that. How much of each do you usually have? Grams are best, or counts like "2 eggs".'
 
+// PAIN TRIAGE, IN HIS WORDS (edit-reason.ts HURT_KINDS, his 15 Sep 2026 ruling). Narrow on purpose: an injury card
+// waits for the answer, which costs one question; a wrong card costs a plan change he never chose.
+const HURT_NIGGLE = /\b(?:niggles?|niggly|comes\s+and\s+goes|a\s+twinge|twinges?|just\s+a\s+bit\s+(?:sore|stiff|tight|achy))\b/i
+const HURT_LASTING = /\b(?:been\s+there\s+a\s+while|for\s+(?:a\s+while|ages|weeks|months|years|a\s+long\s+time)|old\s+injury|chronic|long[- ]standing|on\s+and\s+off|(?:had|have\s+had)\s+(?:it|this|a\s+bad\s+\w+)\s+(?:for|since)|always\s+(?:been|had))\b/i
+const HURT_RED_FLAG = /\b(?:sharp|stabbing|shooting|one[- ]sided|getting\s+worse|worsening|worse\s+(?:every|each|and\s+worse)|swollen|swelling|numb(?:ness)?|tingl\w*|gave\s+way|giv(?:es|ing)\s+way|popped|locks?\s+up|locking)\b/i
+// The coach asked the three-way question last turn (its chips name the niggle and the sharp one).
+const ASKED_TRIAGE = /\bniggle\b[\s\S]*\b(?:sharp|getting\s+worse)\b|\b(?:sharp|getting\s+worse)\b[\s\S]*\bniggle\b/i
+const TRIAGE_ASK = "Sorry it's sore. Which is it most like?\n[QUICK_REPLIES: \"A niggle, comes and goes\" | \"It's been there a while\" | \"Sharp, or getting worse\"]"
+const RED_FLAG_SAY = "Sharp, one-sided or getting-worse pain is worth getting looked at by a physio or GP before you train it. I haven't changed your plan; once they've seen it, tell me what they said and I'll adjust around it."
+
+/** Has this pain report been triaged, and is it one the plan may change for? 'red_flag' refuses any injury card. */
+export function painTriage(message: string | null | undefined, priorCoach?: string | null, recentUser: readonly (string | null | undefined)[] = []): 'triaged' | 'untriaged' | 'red_flag' {
+  const said = String(message ?? '')
+  if (HURT_RED_FLAG.test(said) || recentUser.some(u => HURT_RED_FLAG.test(String(u ?? '')))) return 'red_flag'
+  if (HURT_NIGGLE.test(said) || HURT_LASTING.test(said)) return 'triaged'
+  if (ASKED_TRIAGE.test(priorCoach ?? '') && said.trim().length > 0) return 'triaged'
+  return 'untriaged'
+}
+
 export interface WordsProblem {
   rule: WordsRule
   /** For the coach's retry: what was wrong, in a clause. */
@@ -366,6 +389,11 @@ export function offerWordsProblem(tool: string, message: string | null | undefin
     }
     if (w === 'elsewhere' && !namesAnotherCook(message, opts.priorCoach, opts.recentUser ?? [])) {
       return { rule: w, why: ELSEWHERE_WHY, say: ELSEWHERE_SAY }
+    }
+    if (w === 'triaged') {
+      const t = painTriage(message, opts.priorCoach, opts.recentUser ?? [])
+      if (t === 'red_flag') return { rule: w, why: 'they described sharp, one-sided or worsening pain: name a physio or GP and change NOTHING (no card, no plan change)', say: RED_FLAG_SAY }
+      if (t === 'untriaged') return { rule: w, why: 'pain is triaged before anything changes: ask which kind it is, with the three buttons ("A niggle, comes and goes" | "It\'s been there a while" | "Sharp, or getting worse"), and offer the card on the answer', say: TRIAGE_ASK }
     }
     if (w === 'definite' && opts.hedged) {
       return { rule: w, why: 'they only said they might, so nothing goes on their plan until they decide',
