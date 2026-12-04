@@ -202,6 +202,9 @@ const START_UNREACHABLE = "I couldn't reach your plan just now. Nothing is lost.
 const LAST_TAB_KEY = 'fitplan_last_tab'
 
 
+/** The banner when setup's save is refused: never the database's own words (those go to the log). */
+const PROFILE_NOT_SAVED_BANNER = "Couldn't save your profile. Check your connection and try again. You can keep using your plan now, but it won't be here if you reload."
+
 function App() {
   const { hash, route } = useAppRoute()
   // `program`/`train` are sub-routes of the exercise tab (LAYOUT-DESIGN.md
@@ -2119,11 +2122,10 @@ function App() {
       // Surface this rather than swallowing it. The most likely cause after a
       // schema change is a column the database does not have yet — silently
       // continuing would leave the user with a plan that vanishes on reload.
+      // The detail goes to the log; the person reads plain words (AI testers, 4 Dec 2026: the banner showed "new row
+      // violates row-level security policy for table fitness_profiles").
       console.error('Saving profile failed:', insertError)
-      setUnsavedProfileWarning(
-        `Your plan was built, but we couldn't save it: ${insertError.message}. ` +
-        `You can keep using it now, but it won't be here if you reload.`
-      )
+      setUnsavedProfileWarning(PROFILE_NOT_SAVED_BANNER)
     }
 
     // The seven commits that make the app appear, as a function so both paths

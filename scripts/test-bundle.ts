@@ -568,7 +568,9 @@ console.log('\n3. Nothing has crept back up')
   // clock's client words, the rest-day swap). MEASURED 1775 on the branch head, exactly on the line.
   // MOVED 4 Dec 2026 by Builder E7b (main at aea8b56f + the sessions-as-done block): 1790 -> 1795. MEASURED 1786 on main
   // alone, 1793 with it.
-  const APP_CHUNK_BUDGET_KB = 1795
+  // MOVED 4 Dec 2026 by Builder E8: 1795 -> 1800, the AI testers' fixes (the unsaved-plan notice on Exercise, the
+  // chat's per-meal budgets for the coach, the coeliac and triage rules). MEASURED 1795 with them, exactly on the line.
+  const APP_CHUNK_BUDGET_KB = 1800
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')

@@ -51,10 +51,22 @@ export function countdownOffered(sentence: string): number | null {
  *   countdown <length>                                          "countdown 90 seconds"
  *   start [the] (stopwatch|lap timer)
  *   start a timer | open the timer(s)                           opens the timers
+ * WIDENED NARROWLY (AI testers, 4 Dec 2026: "start a 90 second rest timer" reached the coach for all five personas, and
+ * the coach said "starting that now" with no timer running):
+ *   (start|set|run) [me] [a|an] <length> rest (timer|countdown)  "start a 90 second rest timer"
+ *   (start|set|run) [me] [a|an] [rest] timer for <length>        "set a rest timer for 2 minutes"
+ *   time my <one to four words>(,| for) <length>                "time my side plank, 40 seconds"
  * No question, no "do/can I", no second clause, no "?": anything else goes to the coach untouched.
  */
 const POLITE = /^(?:(?:please|pls|plz|thanks|thank you|cheers|ta)[,!.\s]+)+|(?:[,!.\s]+(?:please|pls|plz|thanks|thank you|cheers|ta))+$/g
-const COUNTDOWN_CMD = new RegExp(String.raw`^(?:(?:start|set|run)(?: me)?(?: an?)? ${LENGTH}\s*-?\s*(?:timer|countdown)|countdown ${LENGTH})$`)
+const COUNTDOWN_CMD = new RegExp(String.raw`^(?:(?:start|set|run)(?: me)?(?: an?)? ${LENGTH}\s*-?\s*(?:rest )?(?:timer|countdown)|countdown ${LENGTH}|(?:start|set|run)(?: me)?(?: an?)?(?: rest)? timer for ${LENGTH}|time my [a-z'-]+(?: [a-z'-]+){0,3}(?:,| for) ${LENGTH})$`)
+/** Which LENGTH in the pattern matched (each carries five groups). */
+function secondsOfAny(m: RegExpExecArray): number | null {
+  for (let at = 1; at < m.length; at += 5) {
+    if ([0, 1, 2, 3, 4].some(k => m[at + k] != null)) return secondsOf(m, at)
+  }
+  return null
+}
 export function parseTimerRequest(text: string): TimerRequest | null {
   const t = (text ?? '').trim().toLowerCase().replace(/[’]/g, "'").replace(/\p{Extended_Pictographic}|\u{FE0F}/gu, '').trim()
     .replace(POLITE, '').replace(/[.!]+$/, '').trim()
@@ -62,7 +74,7 @@ export function parseTimerRequest(text: string): TimerRequest | null {
   if (!t) return null
   const m = COUNTDOWN_CMD.exec(t)
   if (m) {
-    const seconds = secondsOf(m, m[1] != null || m[3] != null || m[5] != null ? 1 : 6)
+    const seconds = secondsOfAny(m)
     return seconds != null ? { kind: 'countdown', seconds } : null
   }
   if (/^start (?:the )?(?:stop ?watch)$/.test(t)) return { kind: 'stopwatch' }
