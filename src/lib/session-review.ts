@@ -105,7 +105,7 @@ export interface SessionReviewInput {
   maxChars?: number
 }
 
-export const SESSION_REVIEW_MAX_CHARS = 2800
+const SESSION_REVIEW_MAX_CHARS = 2800
 
 const amountOf = (l: ExerciseSetLog) => (l.unit === 'seconds' ? `${l.reps_completed}s` : l.unit === 'meters' ? `${l.reps_completed}m` : `${l.reps_completed}`)
 /** One set in words: its weight with its unit and qualifier, its reps, and whether the phone could save it. */
