@@ -173,5 +173,53 @@ console.log('\nF5. A floor-clamp swap to a timed hold is prescribed in seconds')
   check(`F5a. ${seen} timed carry holds on bar-and-rack plans: every one in seconds, none in metres`, seen > 0 && bad === 0, { seen, bad, ex })
 }
 
+
+console.log('\nR. The lead\'s review of e6b989f')
+{
+  const { layoffStatus, easeWeightKg } = await import('../src/lib/layoff')
+  const price = prescribeLoad(getExerciseEntry(BENCH)!, male as never, { targetRpeLabel: 'RPE 7-8', isFirstBlock: true, isCalibrationWeek: true, sets: 3, repRangeLabel: '6-8' }).starting_weight_kg!
+  const at = async (wk: number, today: string, layoff: unknown, ex = bench(3, 62.5), over: Record<string, unknown> = {}) => {
+    const w = { ...meso[wk - 1], days: [{ ...meso[wk - 1].days[0], exercises: [ex] }] }
+    return quiet(() => todaysCardWeights({ profileId: 'p1', today, liveWeek: wk, workout: w.days[0], liveWeekPlan: w.days, mesocycle: meso, planCreatedAt: '2026-09-07T08:00:00Z', currentWeek: w, profile: male, layoff, ...over } as never))
+  }
+  // MUST 1: a break never opens a never-logged lift heavier than no break would.
+  rows = []
+  const today = mondayOf(6)
+  const daysBack = (n: number) => new Date(Date.parse(today + 'T12:00:00Z') - n * 86_400_000).toISOString().slice(0, 10)
+  for (const [label, days] of [['12 days (hold)', 12], ['25 days (eased)', 25], ['45 days (eased below the testing price)', 45]] as const) {
+    const lay = layoffStatus(daysBack(days), today)
+    const c = await at(6, today, lay)
+    const want = Math.min(price, easeWeightKg(62.5, lay, getExerciseEntry(BENCH)))
+    check(`R1. never logged, after a break of ${label}: the lower of the testing price and the eased number (${want}), said as a first session back`, lay.band !== 'none' && c.loads[BENCH] === want && /back from your break/.test(c.notes[BENCH]?.note ?? ''), { band: lay.band, c })
+  }
+  // MUST 2: a session short of the plan's reps on a day off the plan is evidence; never read past to an older good one.
+  rows = [...sess(mondayOf(2), [[60, 8], [60, 8], [60, 8]]), ...sess(wednesdayOf(2), [[60, 3], [60, 0], [60, 0]])]
+  const short = await at(3, mondayOf(3), NO_LAYOFF)
+  check('R2. 60 x 8, 8, 8 on Monday, then 60 x 3, 0, 0 on a moved Wednesday: never above 60 (the failed session counts)', (short.loads[BENCH] ?? 62.5) <= 60, short)
+  // S1: a related lift's log at or below the printed number is used, never the first-session price.
+  const NG = { id: 'neutral-grip-dumbbell-press', name: 'Neutral-Grip Dumbbell Press' }
+  rows = sess(mondayOf(4), [[16, 10], [16, 10], [16, 10]], NG)
+  const rel = await at(5, mondayOf(5), NO_LAYOFF)
+  check('R3. no bench log, a lighter related press logged: priced from it (under 62.5), said "from your", never a find-your-weight card', rel.loads[BENCH] != null && rel.loads[BENCH]! < 62.5 && /From your Neutral-Grip/.test(rel.notes[BENCH]?.note ?? '') && rel.notes[BENCH]?.findWeight !== true, rel)
+  // S2: never logged decides, not the price: a printed number under the testing price is still a first session.
+  rows = []
+  const low = await at(5, mondayOf(5), NO_LAYOFF, bench(3, 30))
+  check('R4. never logged, printed 30 (under the testing price): still a find-your-weight card, at 30', low.loads[BENCH] === 30 && low.notes[BENCH]?.findWeight === true, low)
+  // S3: a weight he gave at setup is not overridden in week 1 by a log from before this plan.
+  const w1 = { ...week(1), days: [{ day: 'Monday', focus: 'Push', exercises: [{ ...bench(3, 62.5), load_source: 'known_weight' }] }] }
+  const wk1 = (r: Row[]) => { rows = r; return quiet(() => todaysCardWeights({ profileId: 'p1', today: wednesdayOf(1), liveWeek: 1, workout: w1.days[0], liveWeekPlan: w1.days, mesocycle: [w1, ...meso.slice(1)], planCreatedAt: '2026-09-07T08:00:00Z', currentWeek: w1, profile: male, layoff: NO_LAYOFF } as never)) }
+  const old = await wk1(sess('2026-08-31', [[80, 8], [80, 8], [80, 8]]))
+  const inPlan = await wk1(sess(mondayOf(1), [[62.5, 8], [62.5, 8], [62.5, 8]]))
+  check('R5. week 1, no testing week, he told the app 62.5: an 80 kg log from before this plan does not override it', old.loads[BENCH] == null, old)
+  check('R5b. ...while a session inside this plan is read (the control)', inPlan.loads[BENCH] != null, inPlan)
+  // S8: the summary reads the belt with the card's inputs: "Too hard" twice running comes down.
+  const { getAddedLoadProgression } = await import('../src/lib/progression-engine')
+  const CH = { id: 'chin-ups', name: 'Chin-Ups' }
+  const belted = (date: string) => sess(date, [[0, 8], [0, 8], [0, 8]], CH).map((r, i) => ({ ...r, is_bodyweight: true, added_load_kg: 10, rpe: i === 2 ? 9.5 : null }))
+  rows = [...belted(mondayOf(2)), ...belted(mondayOf(3))]
+  const twice = await quiet(() => getAddedLoadProgression('p1', 'Chin-Ups', wednesdayOf(3), 10, { allowance: { maxKg: 25, phrase: 'a dip belt' }, prescribedSets: 3, repRangeLow: 8 }))
+  check('R6. the summary after two "Too hard" belt sessions says the belt comes down (+7.5), as the card does', twice?.addedKg === 7.5, twice)
+}
+
 console.log(`\n${ran} checks ran, ${failures} failed`)
 if (failures > 0) process.exit(1)

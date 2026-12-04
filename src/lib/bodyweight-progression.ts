@@ -81,6 +81,8 @@ export interface BodyweightStepInput {
   allowance: BodyweightAllowance | null
   /** From 28 weeks pregnant: no step up. */
   holdForPregnancy?: boolean
+  /** Pregnant: no added weight at all, a printed belt included, and the line says so (the lead's review, S7). */
+  pregnant?: boolean
   /**
    * The rep ceiling, or null for none: 20 where the lift's resistance can be raised (it takes added load), none for a
    * lift that is bodyweight alone (his 18 Nov ruling caps only lifts whose resistance can rise; the lead's review).

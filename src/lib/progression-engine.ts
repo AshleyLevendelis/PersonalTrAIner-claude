@@ -137,7 +137,7 @@ export interface WorkingSetContext {
   sessionDeclaresWarmups?: boolean
   /**
    * True for a date whose PLAN day does not hold this lift (his own workout on a free day). planSessionSets reads past
-   * such a session unless it is heavier and at the plan's reps. Absent: every session is the plan's (the old reading).
+   * such a session only when it is lighter. Absent: every session is the plan's (the old reading).
    */
   offPlan?: (date: string) => boolean
 }
@@ -147,10 +147,10 @@ export interface WorkingSetContext {
  * lighter workout of his own on a rest day became the lift's "last session" and the plan's next card followed it down
  * (an RDL 6 -> 5 kg a hand, "Same 5kg next time"). CSCS (the lead's): a deliberately lighter day of his own says nothing
  * about what the plan's sets can carry. So a session on a date whose plan day does not hold the lift is read past, back
- * to the plan's own, unless it was AT LEAST AS HEAVY as the session before it and done at the plan's reps (then it is
- * evidence, and counts). One rule, for every reader of "last time" on the plan's card: the loaded lift, the belt and
- * the bodyweight lift. NAMED LIMIT: the plan day is the date's weekday, so a plan session he MOVED to another weekday
- * reads as off the plan; it is read unless it was lighter than the session before it or short of the plan's reps.
+ * to the plan's own, when it was LIGHTER than the session before it. At least as heavy, it is evidence and counts, short
+ * of the plan's reps or not (the lead's review of e6b989f, MUST 2: a failed session is never read past). One rule, for
+ * every reader of "last time" on the plan's card: the loaded lift, the belt and the bodyweight lift. NAMED LIMIT: the
+ * plan day is the date's weekday, so a plan session he MOVED to another weekday reads as off the plan.
  */
 export async function planSessionSets(
   read: (before: string) => Promise<ExerciseSetLog[]>,
@@ -165,9 +165,10 @@ export async function planSessionSets(
     // AT LEAST AS HEAVY, not only heavier: a plan session he MOVED to another weekday is done at the plan's weight, and
     // a bodyweight lift weighs nothing either way; read past, both were lost (the simulator's P2, 69 people with moved
     // sessions). A lighter session of his own (the habit F6 measured) is still read past.
-    const notLighter = maxWorkingWeight(sets) >= maxWorkingWeight(earlier)
-    const atPlanReps = repRangeLow == null || sets.every(x => x.reps_completed >= repRangeLow)
-    if (notLighter && atPlanReps) break
+    // A SESSION SHORT OF THE PLAN'S REPS IS EVIDENCE (the lead's review of e6b989f, MUST 2): on a moved, "Train anyway"
+    // or swapped day it was read past, back to an older good session, so a failed session ("1, 0, 0") never held the
+    // lift. Only a LIGHTER session of his own is read past; at the plan's weight or heavier it counts, short or not.
+    if (maxWorkingWeight(sets) >= maxWorkingWeight(earlier)) break
     sets = earlier
   }
   return sets
@@ -697,7 +698,7 @@ export async function getAddedLoadProgression(
   exerciseName: string,
   sessionDate: string,
   prescribedRepRangeHigh: number,
-  opts: { allowance?: BodyweightAllowance | null; prescribedSets?: number; repRangeLow?: number; planAddedKg?: number | null; offPlan?: (date: string) => boolean } = {},
+  opts: { allowance?: BodyweightAllowance | null; prescribedSets?: number; repRangeLow?: number; planAddedKg?: number | null; offPlan?: (date: string) => boolean; pregnant?: boolean } = {},
 ): Promise<AddedLoadProgression | null> {
   const exerciseId = getExerciseId(exerciseName)
   // His own lighter workout is read past, as for a loaded lift (planSessionSets, F1).
@@ -707,10 +708,16 @@ export async function getAddedLoadProgression(
   const lastAddedKg = Math.max(...belted.map(r => r.added_load_kg ?? 0))
   // Loaded on demand (the lead's re-review: the bodyweight rule stays off the first load).
   const [{ bodyweightNextStep }, { BODYWEIGHT_REP_CEILING }] = await Promise.all([import('./bodyweight-next-step'), import('./bodyweight-progression')])
+  // A count nobody did (three times the top, set-plausibility's rule) never reaches the top: dropped, so it reads as a
+  // prescribed set not done (under), the card's own reading.
+  const session = (r: ExerciseSetLog[]) => ({ sets: [...r].sort((a, b) => a.set_number - b.set_number).filter(x => !repsLookImpossible(x.reps_completed, prescribedRepRangeHigh)).map(x => ({ reps: Number(x.reps_completed), addedKg: x.added_load_kg ?? null })), effort: sessionEffort(r) })
+  // THE SAME INPUTS AS THE CARD (the lead's review of e6b989f, S8): the session before (a second "Too hard" brings the
+  // belt down), the off-plan reading and pregnancy, so the summary never says "+X again" while the card comes down.
+  const beforeRows = rows[0]?.date ? await planSessionSets(b => getLastSessionSets(profileId, exerciseId, b), rows[0].date, opts.offPlan) : []
   const step = bodyweightNextStep({
-    // A count nobody did (three times the top, set-plausibility's rule) never reaches the top: dropped, so it reads as a
-    // prescribed set not done (under), the card's own reading.
-    last: { sets: [...rows].sort((a, b) => a.set_number - b.set_number).filter(r => !repsLookImpossible(r.reps_completed, prescribedRepRangeHigh)).map(r => ({ reps: Number(r.reps_completed), addedKg: r.added_load_kg ?? null })), effort: sessionEffort(rows) },
+    last: session(rows),
+    before: beforeRows.length > 0 ? session(beforeRows) : null,
+    pregnant: opts.pregnant,
     prescribedSets: opts.prescribedSets ?? belted.length,
     repLow: opts.repRangeLow ?? prescribedRepRangeHigh,
     repHigh: prescribedRepRangeHigh,

@@ -9,14 +9,14 @@
 import { getDoubleProgressionRecommendation, sessionEffort, planSessionSets, withWorkingLoadKg, cardLoadFor, type DoubleProgressionRecommendation, type WorkingSetContext } from './progression-engine'
 import { addedLoadSourceFor, hangPhrase, BODYWEIGHT_REP_CEILING, type BodyweightStep, type BodyweightStepKind, type AddedLoadSource, type BodyweightAllowance, type BodyweightSession } from './bodyweight-progression'
 import { kitItemsFor } from './kit-list'
-import { isExternallyLoaded, addedLoadAllowance, statedImplementKg, prescribeLoad } from './load-prescription'
+import { isExternallyLoaded, addedLoadAllowance, statedImplementKg, prescribeLoad, loadingMode } from './load-prescription'
 import { getFlaggedJoints } from './exercise-plan'
 import { PHASE_CONFIGS } from './periodization'
 import { repRange } from './set-nudge'
 import { easesWeights, easeWeightKg, easeAddedKg, layoffWeightFrom, liftLayoff, type LayoffStatus } from './layoff'
 import { layoffLiftNote, staleLiftNote } from './coach-voice'
 import { planDaysForDate } from './plan-week'
-import { lateInPregnancy, PREGNANCY_HOLD_NOTE } from './health-conditions'
+import { lateInPregnancy, isPregnant, PREGNANCY_HOLD_NOTE } from './health-conditions'
 import { prescribedRepsHigh } from './set-plausibility'
 import { getExerciseEntry, getExerciseId, isIndicatedFor, type ExerciseEntry } from './exercise-db'
 import { getLastSessionSets } from './set-log-store'
@@ -94,14 +94,7 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
   // back-from-a-deload rule (the block's: about where he was before it, never above the plan) takes it from there.
   // THE PLAN'S OWN SESSIONS ARE ITS EVIDENCE (planSessionSets, the simulator's F6): a date whose plan day does not hold
   // the lift (his own workout on a free day) is read past unless it was heavier at the plan's reps.
-  const offPlanFor = (name: string) => (date: string): boolean => {
-    const then = planDaysForDate(date, today, liveWeekPlan, mesocycle ?? undefined, planCreatedAt ?? undefined)
-    // No plan to read is not evidence that a session was off it: unknown reads as the plan's (the old reading).
-    if (!then || then.days.length === 0) return false
-    const weekday = WEEKDAYS[new Date(`${date}T12:00:00Z`).getUTCDay()]
-    const day = then.days.find(d => d.day === weekday)
-    return !day?.exercises.some(e => e.name === name)
-  }
+  const offPlanFor = offPlanReader({ today, liveWeekPlan, mesocycle, planCreatedAt })
   const ctxFor = (ex: Exercise): WorkingSetContext => ({ ...workingCtx(ex), offPlan: offPlanFor(ex.name) })
   const planLast = (ex: Exercise, id: string, before: string) =>
     planSessionSets(b => reads.lastSessionSets(profileId, id, b).catch(() => []), before, offPlanFor(ex.name), parseRepsLow(ex.reps))
@@ -115,15 +108,22 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
     const entry = getExerciseEntry(ex.name)
     const printed = ex.suggested_load_kg
     if (!entry || !profile || printed == null || !isExternallyLoaded(entry) || ex.load_source === 'known_weight') return null
-    // Not the first session back from a break either: its printed number is already eased, and labelled so.
-    if (currentWeek?.isCalibrationWeek || currentWeek?.is_deload || layoff.band !== 'none') return null
+    if (currentWeek?.isCalibrationWeek || currentWeek?.is_deload) return null
     const id = ex.id ?? getExerciseId(ex.name)
     // A FAILED READ IS NOT "NEVER LOGGED": the store answers a failure from the phone's queue alone unless asked to throw.
     const ever = await reads.lastSessionSets(profileId, id, today, { throwOnFail: true }).catch(() => null)
     if (ever == null || ever.length > 0) return null
     const price = prescribeLoad(entry, profile, { targetRpeLabel: ex.intensity || '', isFirstBlock: true, isCalibrationWeek: true, sets: ex.sets, repRangeLabel: ex.reps }).starting_weight_kg
-    if (price == null || !(price < printed)) return null
-    return { kg: price, note: `First time on this lift: start at ${price}kg and find your weight. Go up if set 1 is easy; your best good set becomes your weight.` }
+    // NEVER LOGGED DECIDES, NOT THE PRICE (the lead's review of e6b989f, S2): every route to a lift he has never done
+    // (a swap priced at the testing week's number included) gets the same find-your-weight card. CSCS (mine): with no
+    // log there is no evidence, so set 1 is the probe whatever the number; the number is no higher than it was.
+    // AND A BREAK ONLY EVER LOWERS IT (MUST 1): the lower of the first-session price and the break's eased number, so a
+    // break can never open a never-logged lift heavier than no break would.
+    const ceiling = easeWeightKg(printed, layoff, entry)
+    const kg = price == null ? ceiling : Math.min(price, ceiling)
+    const shown = loadingMode(entry) === 'dumbbell' ? `${kg} kg a hand` : `${kg}kg`
+    const back = layoff.band !== 'none' ? ', and back from your break' : ''
+    return { kg, note: `First time on this lift${back}: start at ${shown} and find your weight. Go up if set 1 is easy; your best good set becomes your weight.` }
   }
   const afterDeloadRecommendation = async (ex: Exercise): Promise<DoubleProgressionRecommendation | null> => {
     if (ex.suggested_load_kg == null) return null
@@ -155,6 +155,12 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
         // ONE RULE FOR A BELT (the lead's review, MUST 1): the plan-printed belt is read by the same card rule as one
         // he built himself (offers never applied, "Too hard" holds and twice comes down, the caps, every prescribed set).
         if (ex.suggested_added_load_kg != null) return bodyweightCard((id, before) => planLast(ex, id, before), { profileId, ex, today, profile, mesocycle, currentWeek, layoff, liveWeekPlan, planCreatedAt })
+        // A WEIGHT HE GAVE AT SETUP STANDS OVER AN EARLIER PLAN'S LOG (the lead's review of e6b989f, S3): in week 1 of a
+        // plan with no testing week, a last session from before this plan began does not override his known weight.
+        if (ex.load_source === 'known_weight' && liveWeek <= 1 && planCreatedAt) {
+          const last = await planLast(ex, ex.id ?? getExerciseId(ex.name), today)
+          if (!last[0]?.date || last[0].date < planCreatedAt.slice(0, 10)) return [ex.name, null, 'load'] as const
+        }
         const rec = await reads.recommendation(profileId, ex.name, today, parseRepsHigh(ex.reps), ctxFor(ex))
           ?? await afterDeloadRecommendation(ex)
         if (rec || ex.suggested_load_kg == null) return [ex.name, rec, 'load'] as const
@@ -243,6 +249,21 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
       }
     }
   return { loads: nextLoads, added: nextAdded, notes: nextNotes }
+}
+
+/**
+ * IS THIS DATE OFF THE PLAN FOR THIS LIFT (the simulator's F6, planSessionSets): its plan day does not hold the lift.
+ * One reader, for the card and the summary alike (the lead's review of e6b989f, S8: one rule, one input).
+ */
+export function offPlanReader({ today, liveWeekPlan, mesocycle, planCreatedAt }: Pick<CardWeightsInput, 'today' | 'liveWeekPlan' | 'mesocycle' | 'planCreatedAt'>) {
+  return (name: string) => (date: string): boolean => {
+    const then = planDaysForDate(date, today, liveWeekPlan, mesocycle ?? undefined, planCreatedAt ?? undefined)
+    // No plan to read is not evidence that a session was off it: unknown reads as the plan's (the old reading).
+    if (!then || then.days.length === 0) return false
+    const weekday = WEEKDAYS[new Date(`${date}T12:00:00Z`).getUTCDay()]
+    const day = then.days.find(d => d.day === weekday)
+    return !day?.exercises.some(e => e.name === name)
+  }
 }
 
 /**
@@ -335,6 +356,11 @@ async function bodyweightCard(
     if (thenWeek?.is_deload || thenWeek?.isCalibrationWeek) return 'paused'
     return thenWeek?.block_number == null || currentWeek?.block_number == null || thenWeek.block_number === currentWeek.block_number ? 'same' : 'older'
   }
+  const setsPrescribedOn = (date: string | null): number | null => {
+    if (!date) return null
+    const then = planDaysForDate(date, today, liveWeekPlan, mesocycle ?? undefined, planCreatedAt ?? undefined)
+    return then?.days.flatMap(d => d.exercises).find(e => e.name === ex.name)?.sets ?? null
+  }
   const session = (rows: typeof last): BodyweightSession | null => rows.length === 0 ? null : {
     sets: [...rows].sort((a, b) => a.set_number - b.set_number)
       .map(r => ({ reps: Number(r.reps_completed), addedKg: r.added_load_kg ?? null }))
@@ -357,10 +383,13 @@ async function bodyweightCard(
   const step = bodyweightNextStep({
     last: lastSession,
     before: beforeRows.length > 0 && kindOf(beforeRows[0].date) === 'same' ? session(beforeRows) : null,
-    prescribedSets: ex.sets,
+    // THAT SESSION'S OWN PRESCRIPTION (the lead's review of e6b989f, S4): a shortened or "Shortest version" day of 2 of 2
+    // is not "2 of 4 came in under". The smaller of today's sets and the plan's sets that day, as F2 reads a deload.
+    prescribedSets: Math.min(ex.sets, setsPrescribedOn(rows[0]?.date ?? null) ?? ex.sets),
     repLow: range[0],
     repHigh: range[1],
     allowance: bodyweightAllowanceOf(ex, { profile, mesocycle, currentWeek, layoff }),
+    pregnant: isPregnant(profile),
     holdForPregnancy: lateInPregnancy(profile, today),
     // 20 only where the lift's resistance can be raised (his 18 Nov ruling); bodyweight alone is not capped.
     repCeiling: entry?.accepts_added_load ? BODYWEIGHT_REP_CEILING : null,
@@ -384,7 +413,10 @@ async function relatedCardWeight<F>(reads: CardWeightsReads, args: RelatedCardAr
   const work = (async () => {
     let mod: typeof import('./related-lift-price')
     try { mod = await import('./related-lift-price') } catch { return null }
-    return (await mod.relatedCardWeight(reads, args)) ?? (orElse ? await orElse() : null)
+    const r = await mod.relatedCardWeight(reads, args)
+    // His related log is held back today (a deload, a break): the printed number stands, never a first-session card.
+    if (r && 'held' in r) return null
+    return r ?? (orElse ? await orElse() : null)
   })()
   try { return await Promise.race([work, budget]) } finally { clearTimeout(timer) }
 }
@@ -448,8 +480,10 @@ export function liveRowExercise(
   // ...AND ON A BODYWEIGHT LIFT THAT TAKES ONE (4 Dec 2026): the plan printed none, and either he took today's offer or
   // last session carried a belt (bodyweight-progression.ts). The row carries it, so the chip and the box agree.
   const takesAdded = ex.suggested_added_load_kg != null || getExerciseEntry(ex.name)?.accepts_added_load === true
+  // 0 IS "NO BELT TODAY" (the lead's review of e6b989f, S7): a printed belt is taken off the row (pregnant, a shut week,
+  // a failed session), never shown as "+0".
   const withAdded = progressedAdded != null && takesAdded
-    ? { ...ex, suggested_added_load_kg: progressedAdded }
+    ? (progressedAdded > 0 ? { ...ex, suggested_added_load_kg: progressedAdded } : { ...ex, suggested_added_load_kg: undefined })
     : ex
   // AND THE ORDINARY WEIGHT, for the same reason and on the same copy. The
   // chip above already said "from your last session" and the note below

@@ -51,15 +51,30 @@ export function bodyweightNextStep(input: BodyweightStepInput): BodyweightStep |
     const carried = Math.min(input.carriedBeltKg, allowance.maxKg)
     return { kind: 'hold', rowAddedKg: carried, note: `+${kg(carried)} again, from before: get every set to ${repHigh} with it and it moves on.` }
   }
+  // ON A ROW THE PLAN PRINTS A BELT ON, "no belt today" has to be said as 0, or the printed figure shows through.
+  const noBelt = input.planAddedKg != null ? 0 : undefined
+  const shutWhy = input.pregnant ? 'no added weight while pregnant' : `this week's ${range} is not a week for added weight`
+  // A PRINTED BELT IS NOT A PASS (the lead's review of e6b989f, S7): pregnant (or any day added weight is shut), the
+  // row is bodyweight whatever the plan printed, and the line says why.
+  if (input.planAddedKg != null && !allowance) {
+    return { kind: 'hold', rowAddedKg: 0, note: `Bodyweight today: ${shutWhy}. Aim for ${repHigh} on every set.` }
+  }
   if (!last || last.sets.length === 0) return null
   const belt = beltOf(last)
-  // THE PLAN'S OWN BELT STANDS until his log carries one (one rule for both routes, the lead's review MUST 1).
-  if (belt == null && input.planAddedKg != null) return null
+  if (belt == null && input.planAddedKg != null) {
+    // ...and a session he could not complete at bodyweight holds there, never on to the plan's belt (F9 applies).
+    const under = setsUnder(last, repLow, prescribedSets)
+    if (under >= HOLD_SETS_UNDER) {
+      return { kind: 'hold', rowAddedKg: 0, note: `${under} of ${Math.max(prescribedSets, last.sets.length)} sets came in under ${repLow} last time: bodyweight today, and get every set to ${repLow} before any added weight.` }
+    }
+    // THE PLAN'S OWN BELT STANDS until his log carries one (one rule for both routes, the lead's review MUST 1).
+    return null
+  }
 
   if (belt != null) {
     // A BELT LAST TIME. Only where today still allows one: else today is bodyweight, and the card says so.
     if (!allowance) {
-      return { kind: 'hold', note: `Bodyweight today: this week's ${range} is not a week for added weight. Aim for ${repHigh} on every set.` }
+      return { kind: 'hold', rowAddedKg: noBelt, note: `Bodyweight today: ${shutWhy}. Aim for ${repHigh} on every set.` }
     }
     const capped = Math.min(belt, allowance.maxKg)
     const cap = capped < belt ? ` (+${kg(capped)}, the most for this lift)` : ''
@@ -67,7 +82,7 @@ export function bodyweightNextStep(input: BodyweightStepInput): BodyweightStep |
       const down = Math.max(0, capped - BODYWEIGHT_ADDED_OFFER_KG)
       return down > 0
         ? { kind: 'down', rowAddedKg: down, note: `Too hard twice running: down to +${kg(down)} today, same ${range}.` }
-        : { kind: 'down', note: `Too hard twice running: bodyweight today, same ${range}.` }
+        : { kind: 'down', rowAddedKg: noBelt, note: `Too hard twice running: bodyweight today, same ${range}.` }
     }
     if (last.effort === 'hard') {
       return { kind: 'hold', rowAddedKg: capped, note: `Too hard last time: +${kg(capped)} again${cap}, same ${range}. Twice running and it comes down a step.` }

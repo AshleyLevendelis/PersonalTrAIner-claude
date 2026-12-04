@@ -269,6 +269,24 @@ check('4r. a flagged knee\'s step-up: no offer in the first block, an offer from
 // RE-ANCHORED 4 Dec 2026 (F8): week 1 is read when it is NOT a testing week (a plan that skipped it); a testing week 1
 // still reads nothing.
 const week1 = await card({ 'chin-ups': [sess(3, [10, 10, 10])] }, { liveWeek: 1, currentWeek: { ...HYP, week_number: 1, isCalibrationWeek: true } })
+// THE LEAD'S REVIEW OF e6b989f.
+// MUST 2: a failed session on a day off the plan (a moved, "Train anyway" or swapped day) is evidence, never read past.
+const offPlanFail = await card({ 'chin-ups': [sess(3, [10, 10, 10]), sess(2, [1, 0, 0]).map((r, i) => i === 0 ? { ...r, rpe: 6 } : r)] }, planWeeks())
+check('4v. 10, 10, 10 on the plan\'s Tuesday, then 1, 0, 0 "Too easy" on Wednesday (off the plan): holds, never steps up', offPlanFail.notes['Chin-Ups']?.bodyweight?.kind === 'hold', offPlanFail.notes)
+// S4: the sets a session is judged against are that day's own prescription when it was smaller (a 2-set day, 2 of 2).
+const twoSetDay = { ...planWeeks(), mesocycle: [{ ...HYP, week_number: 1, block_number: 1, days: [{ day: 'Tuesday', exercises: [chin] }] }, { ...HYP, week_number: 2, block_number: 1, days: [{ day: 'Tuesday', exercises: [{ ...chin, sets: 2 }] }] }, { ...HYP, week_number: 3, block_number: 1, days: [workout] }],
+  liveWeekPlan: [workout], workout }
+const twoOfTwo = await card({ 'chin-ups': [sess(3, [10, 10])] }, twoSetDay)
+check('4w. a 2-set day done 10, 10 is every set at the top (2 of 2), not "2 of 3": it moves on', twoOfTwo.notes['Chin-Ups']?.bodyweight?.kind === 'add_load', twoOfTwo.notes)
+// S7: a belt the plan PRINTS is taken off while pregnant, said as pregnancy; and a failed bodyweight session holds there.
+const pregnantProfile = { ...male, gender: 'female', health_conditions: ['pregnancy'] }
+const pregBelt = await card({ 'chin-ups': [sess(3, [10, 10, 10])] }, { ...planWeeks(), profile: pregnantProfile })
+check('4x. pregnant, the plan prints +10: the row is bodyweight (0), and the line says pregnancy', pregBelt.added['Chin-Ups'] === 0 && /pregnant/.test(pregBelt.notes['Chin-Ups']?.note ?? ''), pregBelt)
+const planBeltFailed = await card({ 'chin-ups': [sess(3, [1, 0, 0])] }, planWeeks())
+check('4y. the plan prints +10, he managed 1, 0, 0 at bodyweight: bodyweight today (0), never the plan\'s belt', planBeltFailed.added['Chin-Ups'] === 0 && planBeltFailed.notes['Chin-Ups']?.bodyweight?.kind === 'hold', planBeltFailed)
+const row0 = liveRowExercise(planChin as never, { progressedLoads: {}, progressedAddedLoads: { 'Chin-Ups': 0 }, layoff: NO_LAYOFF }).rowEx
+const row5 = liveRowExercise(planChin as never, { progressedLoads: {}, progressedAddedLoads: { 'Chin-Ups': 5 }, layoff: NO_LAYOFF }).rowEx
+check('4z. a belt of 0 takes the printed belt off the row (never "+0"); a real one is shown', row0.suggested_added_load_kg == null && row5.suggested_added_load_kg === 5, { row0: row0.suggested_added_load_kg, row5: row5.suggested_added_load_kg })
 const negatives = { name: 'Pull-Up Negatives', sets: 3, reps: '3-5', rest: '120s' }
 const failedCard = await card({ 'pull-up-negatives': [sess(3, [1, 0, 0]).map((r, i) => i === 0 ? { ...r, rpe: 6 } : r)] }, { workout: { ...workout, exercises: [negatives] } })
 check('4t. F9 on the card: Pull-Up Negatives "1, 0, 0" marked Too easy holds, never "2 on every set today"', failedCard.notes['Pull-Up Negatives']?.bodyweight?.kind === 'hold' && !/2 on every set/.test(failedCard.notes['Pull-Up Negatives']?.note ?? ''), failedCard.notes)

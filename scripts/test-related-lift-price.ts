@@ -39,7 +39,9 @@ check('2c. it names what it came from', p?.fromName === 'Neutral-Grip Dumbbell P
 check('2d. the ratios are the published low ends', DUMBBELL_PAIR_TO_BARBELL === 1.1 && BARBELL_TO_DUMBBELL_PAIR === 0.8)
 
 // 3. where it must stay out
-check('3a. a related lift that reads LIGHTER changes nothing', priceFromRelatedLift(BB, '6-8', 52.5, [{ entry: NG, daysAgo: 7, sets: [s(14, 10)] }]) === null)
+// RE-ANCHORED 4 Dec 2026 (the lead's review of e6b989f, S1): real evidence wins, at or below the printed number too.
+const lighter = priceFromRelatedLift(BB, '6-8', 52.5, [{ entry: NG, daysAgo: 7, sets: [s(14, 10)] }])
+check('3a. a related lift that reads LIGHTER is used, priced under the printed number', lighter != null && lighter.kg < 52.5, lighter)
 check('3b. a log older than 8 weeks says nothing', priceFromRelatedLift(BB, '6-8', 52.5, [{ entry: NG, daysAgo: 60, sets: [s(25, 10)] }]) === null
   && priceFromRelatedLift(BB, '6-8', 52.5, [{ entry: NG, daysAgo: 55, sets: [s(25, 10)] }]) != null)
 check('3c. warm-ups, bodyweight and 16+ rep sets are not evidence', priceFromRelatedLift(BB, '6-8', 52.5, [{ entry: NG, daysAgo: 7, sets: [s(30, 10, { is_warmup: true }), s(30, 16), s(0, 10, { is_bodyweight: true })] }]) === null)
