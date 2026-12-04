@@ -36,6 +36,7 @@ import {
 import { momentsToRaise, dailyCap, type MomentFacts } from '../src/lib/coach-moments'
 import { hasUnreadCoachMessage } from '../src/lib/chat-unread'
 import { isBirthday } from '../src/lib/body-units'
+import { SESSION_READY_CHIPS } from '../src/lib/coach-voice'
 import type { ChatMessage } from '../src/lib/types'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -222,12 +223,15 @@ console.log('\n6. Every chip is a sentence the coach can finish')
   check('no event that ends on a question has exactly one button', lone.length === 0, lone)
   const due = all.find(n => n.kind === 'session_due')
   check('"Feeling good for it?" carries four answers', !!due && /Feeling good for it\?$/.test(due.text) && due.chips.length === 4, due?.chips)
+  check('...exactly his four, the yes first: Feeling good · A bit tired · Something hurts · Can\'t today (his ruling 4 Dec 2026)', JSON.stringify(due?.chips) === JSON.stringify(['Feeling good', 'A bit tired', 'Something hurts', "Can't today"]), due?.chips)
   for (const n of all) {
     for (const chip of n.chips) {
       // Each chip is SENT as the trainee's own message, so a bare "Yes" or
       // "Lighter" would reach the coach with nothing to attach it to.
+      // EXCEPT THE FOUR ANSWERS TO "FEELING GOOD FOR IT?" (his ruling 4 Dec 2026, "Four, balanced"): his own short words,
+      // read beside the question they answer, and "Feeling good" opens the session rather than being sent.
       check(`chip stands alone when sent: ${chip}`,
-        chip.trim().split(/\s+/).length >= 3 && /^[A-Z]/.test(chip.trim()))
+        SESSION_READY_CHIPS.includes(chip) || (chip.trim().split(/\s+/).length >= 3 && /^[A-Z]/.test(chip.trim())))
     }
     for (const chip of n.chips) {
       check(`${n.kind}: chip says nothing about nutrition or weigh-ins`,

@@ -90,7 +90,24 @@ async function main() {
   check('a build-up set and a drop are not planned sets done',
     derive.plannedSetProgress([log('Goblet Squats', 1, { is_warmup: true }), log('Goblet Squats', 1, { drop_index: 1 })], planned).done === 0)
   const panel = strip(read('src/components/exercise/TodayPanel.tsx'))
-  check('Finish session goes through the check', /onClick=\{requestFinish\}>Finish session</.test(panel) && !/onClick=\{handleFinish\}>Finish session</.test(panel))
+  // THE PROPERTY, not one line (re-anchored 4 Dec 2026, when the watch's End joined the button): every way to finish
+  // reaches handleFinish only through requestFinish, whose body asks plannedSetProgress first, or through the check's
+  // own "Finish" answer. The button and the watch's End both call requestFinish.
+  {
+    const reqStart = panel.indexOf('const requestFinish = ')
+    const reqEnd = reqStart >= 0 ? panel.indexOf('\n  }\n', reqStart) : -1
+    const reqBody = reqStart >= 0 && reqEnd > reqStart ? panel.slice(reqStart, reqEnd) : ''
+    const askAt = reqBody.indexOf('plannedSetProgress(')
+    const lastFinish = reqBody.lastIndexOf('handleFinish()')
+    check('...requestFinish asks the check before it finishes', askAt > 0 && lastFinish > askAt && /if \(progress\.remaining > 0[\s\S]*?return\s*\}/.test(reqBody), { askAt, lastFinish })
+    const outside = (panel.slice(0, reqStart) + panel.slice(reqEnd)).match(/handleFinish\(\)/g) ?? []
+    const sheetFinish = /onFinish=\{\(\) => \{ setFinishCheck\(null\); void handleFinish\(\) \}\}/.test(panel)
+    check('Finish session goes through the check: the button calls requestFinish, never handleFinish',
+      /onClick=\{(?:\(\) => )?requestFinish(?:\(\))?\}>Finish session</.test(panel) && !/handleFinish[^<]{0,40}>Finish session</.test(panel))
+    check("...and so does the watch's End: its effect calls requestFinish's own ref",
+      /requestFinishRef\.current = requestFinish\b/.test(panel) && /pendingWatchFinish\(\)[\s\S]{0,600}requestFinishRef\.current\(/.test(panel))
+    check('...and nothing else reaches handleFinish but the check\'s own Finish answer', reqBody.length > 0 && sheetFinish && outside.length === 1, outside.length)
+  }
   check('...which only opens the sheet when planned sets remain and something is logged', /if \(progress\.remaining > 0 && anyLogged\) \{\s*setFinishCheck\(/.test(panel), /const requestFinish[\s\S]{0,400}/.exec(panel)?.[0])
 
   // -------------------------------------------------------------------------

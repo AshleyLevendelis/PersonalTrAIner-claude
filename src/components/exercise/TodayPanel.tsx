@@ -126,7 +126,8 @@ import type { Exercise, WorkoutDay, MesocycleWeek, UserProfile, PlannedActivity 
 import type { LoadSource } from './LoadChip'
 import { isPhoneApp } from '@/lib/steps-store'
 import { watchCardioOf, withTodayChange, readTodayChange, subscribeTodayChange } from '@/lib/planned-rounds'
-import type { WatchRow, WatchDay } from '@/lib/watch-session'
+import { pendingWatchFinish, noteWatchFinish, watchFinishStep, waitingWatchSets, subscribeWatchSets, type WatchRow, type WatchDay } from '@/lib/watch-session'
+import { getActiveSessionRecord } from '@/lib/active-session-store'
 // THE WATCH'S PART OF THIS TAB, downloaded only in the phone app (watch-session.ts says what it does).
 // Ambient: nobody tapped for it, so a missing file draws nothing (and reloads onto a new version, as every part does).
 const WatchLink = lazyWithReload(() => import('./WatchLink'), { ambient: true })
@@ -325,7 +326,10 @@ export function TodayPanel({
   // the line under the button already says what Finish will do, and with
   // everything done there is nothing to ask.
   const [finishCheck, setFinishCheck] = useState<{ done: number; planned: number; left: { name: string; sets: number }[] } | null>(null)
-  const requestFinish = () => {
+  // THE MOMENT A WATCH'S END NAMED (the lead's review S4): the same Finish, at the watch's start and end times.
+  const finishAt = useRef<{ finishedAtIso?: string; startedAtIso?: string } | undefined>(undefined)
+  const requestFinish = (at?: { finishedAtIso?: string; startedAtIso?: string }) => {
+    finishAt.current = at
     if (!workout) { void handleFinish(); return }
     // Working sets only, as every count on the app reads them: movement prep is a warm-up (isMovementPrepRow).
     const plannedExercises = workout.exercises.filter(ex => !isMovementPrepRow(ex)).map(ex => ({ id: ex.id, name: ex.name, sets: ex.sets }))
@@ -344,8 +348,32 @@ export function TodayPanel({
     void handleFinish()
   }
 
+  // ENDED ON THE WATCH (his live session 4 Dec 2026; the lead's review S4): THIS tab's own Finish, the one the button
+  // runs, at the watch's times, once every set the watch sent for that day is saved: the "sets left?" question when some
+  // remain (S5), the summary and its 1-10 question, the testing week. Read off the stored record, never a lagging copy
+  // (S1). Answered once: if he keeps training on the phone, that is his call.
+  const requestFinishRef = useRef(requestFinish)
+  requestFinishRef.current = requestFinish
+  useEffect(() => {
+    if (!profileId) return
+    const step = () => {
+      const f = pendingWatchFinish()
+      const what = watchFinishStep(f, today, (f && getActiveSessionRecord(profileId, f.date)?.status) || 'idle', waitingWatchSets())
+      if (what === 'drop') noteWatchFinish(null)
+      if (what !== 'finish' || !f) return
+      noteWatchFinish(null)
+      requestFinishRef.current({
+        finishedAtIso: new Date(Math.min(f.endedAt, Date.now())).toISOString(),
+        ...(f.startedAt ? { startedAtIso: new Date(f.startedAt).toISOString() } : {}),
+      })
+    }
+    step()
+    return subscribeWatchSets(step)
+  }, [profileId, today, status, logs.length])
+
   const handleFinish = async () => {
-    const result = await finishSession()
+    const result = await finishSession(finishAt.current)
+    finishAt.current = undefined
     if (!result || !workout) return
     // THE WEEK RE-READS WHEN A SESSION CLOSES (runs 3-4, M39, found by
     // verify:finish-check): every other write on this panel refreshes it, and
@@ -1457,7 +1485,7 @@ export function TodayPanel({
             type="button"
             className="mt-3.5 flex h-12 w-full items-center justify-center rounded-[14px] text-[0.875rem] font-semibold text-primary-text"
             style={{ border: '1px solid rgba(var(--glow-rgb), .45)' }}
-            onClick={requestFinish}>Finish session</button>
+            onClick={() => requestFinish()}>Finish session</button>
           {/* The line between a look and a workout, said before Finish is
               tapped: with nothing logged, Finish closes the screen and counts
               nothing. Only when the app KNOWS nothing is logged (H20). */}
@@ -1550,6 +1578,8 @@ export function TodayPanel({
           // worked into warm-up rows by the watch's own download (WatchLink, watch-ramp.ts).
           rampFrom: rowEx,
           ...(asksEffort(ex, currentMesoWeekObj) ? { askEffort: true } : {}),
+          // A HOLD (his live session 4 Dec 2026): seconds on the watch, run there; each side for a one-sided hold.
+          ...(rowEx.prescription_type === 'time' ? { timed: true, ...(getExerciseEntry(rowEx.name)?.unilateral ? { perSide: true } : {}) } : {}),
         }
       })
     : null
@@ -1576,6 +1606,7 @@ export function TodayPanel({
             restSeconds: parseRestSeconds(rowEx.rest ?? '60s'), done: 0,
             stepKg: entry ? plateStepKg(loadingMode(entry)) : undefined,
             rampFrom: rowEx,
+            ...(rowEx.prescription_type === 'time' ? { timed: true, ...(entry?.unilateral ? { perSide: true } : {}) } : {}),
           }
         }),
       }))

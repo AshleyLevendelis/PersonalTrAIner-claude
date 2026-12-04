@@ -318,9 +318,7 @@ export function coachMessageShortcut(key: string): 'exercise' | 'nutrition' | nu
  * reaches a tool the coach already has (trim today: propose_session_shorten) and the no is simply heard.
  */
 /** A copy of coach-voice.ts `SESSION_READY_CHIPS`: the answers to "ready for it?" (his words 26 Nov 2026: one button was not enough choice). */
-export const SESSION_READY_CHIPS: readonly string[] = [
-  "I'm short on time today", "I'm tired today", 'Something hurts today', "I can't train today",
-]
+export const SESSION_READY_CHIPS: readonly string[] = ['Feeling good', 'A bit tired', 'Something hurts', "Can't today"]
 
 export function coachMessageChips(key: string, d: { pattern?: { kind: string } | null } = {}): string[] {
   switch (key) {

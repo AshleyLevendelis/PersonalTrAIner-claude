@@ -40,6 +40,95 @@ final class LiftFlow {
     static boolean open(TodayStore.Exercise x, State st) { return st.done(x) < x.sets && !st.skipped(x); }
 
     /** The exercise he picked while it has sets left, else the phone's, else the first with sets left in the plan's order. */
+    // ------------------------------------------------------------ a timed hold (his live session 4 Dec 2026)
+
+    /*
+     * "Side Plank 2 x 40-55s" showed "Log set" and "40", which reads as reps. A hold is seconds, and the watch runs it:
+     * "Start 40s" (the low end of the range), a get-ready, the hold counting down, a buzz at the start and the end,
+     * then the set is logged with the seconds held; Stop logs the seconds reached. Per side: one side, a get-ready to
+     * switch, the other, and the set holds the shorter side. The phone's row runs the same rule (hold-countdown.ts),
+     * held equal by test:watch-flow.
+     */
+    static final int HOLD_READY_S = 5;
+    static final int HOLD_READY = 0, HOLD_ON = 1, HOLD_DONE = 2;
+
+    /** A hold's seconds as words: "40-55s" is "40-55 s", "30s" is "30 s". */
+    static String holdRange(String reps) { return reps.trim().replaceAll("\\s*s(ec.*)?$", "").replaceAll("\\s*-\\s*", "-") + " s"; }
+
+    /**
+     * THE NEXT SET'S COUNT, the one rule the phone's box uses (the lead's review M2): the phone's next set when it sent
+     * one (and the carry setting is on), else the low end of the plan's range. A hold's seconds are this number.
+     */
+    static int nextReps(TodayStore.Exercise x) { return x.nextReps > 0 && !x.planOnly ? x.nextReps : plannedReps(x.reps); }
+
+    /**
+     * WHAT STOP LOGS (the lead's review M1), {seconds to log, seconds held on ONE side to offer}: a two-sided hold logs
+     * the shorter side, so a side never held is never logged as held. Stopped on side 1, during the switch, or in side
+     * 2's first second, only one side was held: {0, seconds} and the watch asks "Log 40 s (one side)" or "Discard".
+     * Before any hold, nothing.
+     */
+    static int[] holdStop(long ms, int target, boolean perSide) {
+        int[] h = holdAt(ms, target, perSide);
+        if (h[0] == HOLD_DONE) return new int[] { target, 0 };
+        if (!perSide) return new int[] { h[0] == HOLD_ON ? h[3] : 0, 0 };
+        if (h[1] == 1) return new int[] { 0, h[0] == HOLD_ON ? h[3] : 0 };
+        int second = h[0] == HOLD_ON ? h[3] : 0;
+        return second > 0 ? new int[] { Math.min(target, second), 0 } : new int[] { 0, target };
+    }
+
+    static final String ONE_SIDE_KICKER = "ONE SIDE ONLY";
+
+    /** The choice after Stop with one side held: "Log 40 s (one side)". */
+    static String oneSideLabel(int seconds) { return "Log " + seconds + " s (one side)"; }
+
+    /** The day a workout belongs to: the local date it STARTED (an End after midnight finishes that day's session). */
+    static String workoutDate(long startedAtWallMs, java.util.TimeZone zone) {
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US);
+        f.setTimeZone(zone);
+        return f.format(new java.util.Date(startedAtWallMs));
+    }
+
+    /** {phase, side (1 or 2), seconds left in the phase, seconds held so far} at `ms` after Start. */
+    static int[] holdAt(long ms, int target, boolean perSide) {
+        int sides = perSide ? 2 : 1;
+        long seg = (HOLD_READY_S + (long) target) * 1000L;
+        int side = (int) Math.min(sides, Math.max(0, ms) / seg + 1);
+        if (ms >= seg * sides) return new int[] { HOLD_DONE, sides, 0, target };
+        long t = Math.max(0, ms) - (side - 1) * seg;
+        if (t < HOLD_READY_S * 1000L) {
+            return new int[] { HOLD_READY, side, (int) ((HOLD_READY_S * 1000L - t + 999) / 1000), side > 1 ? target : 0 };
+        }
+        int held = (int) ((t - HOLD_READY_S * 1000L) / 1000);
+        return new int[] { HOLD_ON, side, target - held, side > 1 ? Math.min(target, held) : held };
+    }
+
+    /** The hold's buzzes: {ms after Start, 0 a hold starting / 1 the last one ending}. */
+    static long[][] holdBuzzes(int target, boolean perSide) {
+        int sides = perSide ? 2 : 1;
+        long seg = (HOLD_READY_S + (long) target) * 1000L;
+        long[][] out = new long[sides + 1][];
+        for (int i = 0; i < sides; i++) out[i] = new long[] { i * seg + HOLD_READY_S * 1000L, 0 };
+        out[sides] = new long[] { sides * seg, 1 };
+        return out;
+    }
+
+    /** The Log button on a hold: "Start 40s", "Start 40s each side". */
+    static String holdStart(int target, boolean perSide) { return "Start " + target + "s" + (perSide ? " each side" : ""); }
+
+    /** Over the countdown: "GET READY", "HOLD", per side "SIDE 1 · HOLD" and "SWITCH SIDES". */
+    static String holdKicker(int[] h, boolean perSide) {
+        if (h[0] == HOLD_DONE) return "DONE";
+        if (h[0] == HOLD_READY) return perSide && h[1] > 1 ? "SWITCH SIDES" : "GET READY";
+        return perSide ? "SIDE " + h[1] + " · HOLD" : "HOLD";
+    }
+
+    /** The exercise is still on the phone's day, by its id and name (a swap keeps neither). */
+    static boolean stillOnDay(TodayStore.Exercise x, List<TodayStore.Exercise> all) {
+        if (x == null || all == null) return false;
+        for (TodayStore.Exercise y : all) if (y.id.equals(x.id) && y.name.equals(x.name)) return true;
+        return false;
+    }
+
     static TodayStore.Exercise next(List<TodayStore.Exercise> all, State st) {
         String pick = st.chosen();
         if (pick != null) for (TodayStore.Exercise x : all) if (x.id.equals(pick) && st.done(x) < x.sets) return x;
@@ -282,7 +371,7 @@ final class LiftFlow {
     }
 
     static String countText(int value, String reps) {
-        return timed(reps) ? value + "s" : String.valueOf(value);
+        return timed(reps) ? value + " s" : String.valueOf(value);
     }
 
     /**
@@ -303,7 +392,7 @@ final class LiftFlow {
 
     /** The count as words: "10 reps", "1 rep", "30s". */
     static String repsText(int value, String reps) {
-        if (timed(reps)) return value + "s";
+        if (timed(reps)) return value + " s hold";
         return value == 1 ? "1 rep" : value + " reps";
     }
 
@@ -347,7 +436,7 @@ final class LiftFlow {
 
     /** "3 × 10 @ 100 kg", "3 × 8-12", "3 × 30s" — the phone's prescription, as the Exercise tab prints it. */
     static String prescription(TodayStore.Exercise x) {
-        String base = x.sets + " × " + x.reps;
+        String base = x.sets + " × " + (timed(x.reps) ? holdRange(x.reps) : x.reps);
         return x.load == null || x.load.isEmpty() ? base : base + " @ " + x.load;
     }
 
@@ -416,10 +505,10 @@ final class LiftFlow {
         return "EXERCISE " + (i + 1) + " OF " + all.size();
     }
 
-    /** "3 sets × 9 reps", "3 sets × 8-12 reps", "3 sets × 30s". */
+    /** "3 sets × 9 reps", "3 sets × 8-12 reps", a hold "2 sets × 40-55 s" ("each side" where the plan holds each side). */
     static String setsLine(TodayStore.Exercise x) {
         String reps = x.reps == null ? "" : x.reps.trim();
-        String count = timed(reps) ? plannedReps(reps) + "s" : reps + (reps.equals("1") ? " rep" : " reps");
+        String count = timed(reps) ? holdRange(reps) + (x.perSide ? " each side" : "") : reps + (reps.equals("1") ? " rep" : " reps");
         return x.sets + (x.sets == 1 ? " set × " : " sets × ") + count;
     }
 

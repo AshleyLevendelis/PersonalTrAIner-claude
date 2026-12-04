@@ -127,6 +127,7 @@ const KEYS: Record<string, { clear: boolean; why: string }> = {
   fitplan_live_steps: { clear: false, why: "the phone's own step count at the start of a walk being recorded (27 Nov 2026), kept with that walk" },
   fitplan_watch_heart_seen: { clear: false, why: "when the watch app last sent heart rate to this phone (27 Nov 2026): about this phone's watch, not the plan" },
   fitplan_watch_sets: { clear: true, why: "sets ticked on the watch for the old plan's session (27 Nov 2026): they must never tick the new plan's rows" },
+  fitplan_watch_finish: { clear: true, why: "an End tapped on the watch, waiting to finish the old plan's session (4 Dec 2026): it must never finish the new plan's" },
   fitplan_recording_movement: { clear: false, why: 'when the walk being recorded last moved, for its "Still going?" (29 Nov 2026); it belongs to the recording below, which a New Plan keeps, and is keyed by its start so it can never apply to another' },
   fitplan_activity_recording: { clear: false, why: 'a walk or run being recorded right now (25 Nov 2026) — a New Plan mid-walk must not lose the walk' },
   fitplan_watch_cardio_live: { clear: false, why: "the watch's running steps, distance and calories for a walk or run (28 Nov 2026), matched to the log by its times: history, which a New Plan never takes" },
