@@ -38,7 +38,9 @@ const btn = re => `[...document.querySelectorAll('button')].find(b => ${re}.test
 const lastSent = () => ev(`(() => { const p = window.__watchPublished; return p.length ? JSON.parse(p[p.length - 1]) : null })()`)
 const heroSets = () => ev(`(() => { const m = document.querySelector('[data-testid="hero-sets"]')?.textContent?.match(/(\\d+) of (\\d+) sets/); return m ? +m[1] : null })()`)
 
-await go('&session-day=1&health=android')
+// seen-loaded: the loaded lifts were done before, so a set from the watch saves at the row's own weight (F8, 4 Dec 2026: a
+// first session's next box is his to fill, and the watch's tick saved nothing).
+await go('&session-day=1&health=android&seen-loaded=1')
 check('0. the app is up', (await until(() => ev(`!!document.querySelector('[data-testid="home-so-far"]')`), v => v === true, 120)) === true)
 await wait(1500)
 if (await ev(`!!(${btn('/^Not now$/')})`)) { await clickAt(btn('/^Not now$/')); await wait(500) }
@@ -106,7 +108,7 @@ check('5g6. Warm-up 2 ticked alone on the phone: the watch has row 2 done BY NUM
 await clickAt(`${wuRowSel}?.querySelector('[role="button"]')`); await wait(700) // closed, so the watch's set has to open it
 const before5f = await heroSets()
 const nowW = Date.now()
-const wuLogs = () => ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.exercise_name === ${JSON.stringify(wuLift?.name ?? '')}).map(r => ({ n: r.set_number, warm: !!r.is_warmup, kg: r.weight_kg, reps: r.reps_completed }))`)
+const wuLogs = () => ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.session_id !== 'ws-seen').filter(r => r.exercise_name === ${JSON.stringify(wuLift?.name ?? '')}).map(r => ({ n: r.set_number, warm: !!r.is_warmup, kg: r.weight_kg, reps: r.reps_completed }))`)
 await ev(`(() => { window.__watchInbox = ${JSON.stringify([
   { id: 'wu1', type: 'set', warmup: true, date: sent?.date, exerciseId: wuLift?.id, name: wuLift?.name, setNumber: 1, at: nowW },
   // Working set 1 logged and undone on the watch before the phone saw it: it goes, and warm-up 1 (same number) stays.
@@ -173,7 +175,7 @@ const after = await until(heroSets, v => v === (before ?? 0) + 2, 40)
 check('2b. both sets are saved: the session counts two more', before != null && after === before + 2, { before, after })
 const ticks = await ev(`(() => { const r = ${rowSel}; return r ? [...r.querySelectorAll('[data-set-tick="saved"]')].map(t => t.getAttribute('aria-label')) : null })()`)
 check('2c. by the row\'s own ticks: Set 1 and Set 2 of that lift', Array.isArray(ticks) && ticks.some(l => /^Set 1\b/.test(l)) && ticks.some(l => /^Set 2\b/.test(l)), ticks)
-const rows = await ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.exercise_name === ${JSON.stringify(target?.name ?? '')} && !r.is_warmup).map(r => ({ n: r.set_number, kg: r.weight_kg }))`)
+const rows = await ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.session_id !== 'ws-seen').filter(r => r.exercise_name === ${JSON.stringify(target?.name ?? '')} && !r.is_warmup).map(r => ({ n: r.set_number, kg: r.weight_kg }))`)
 const local = await ev(`(() => { try { return JSON.stringify(Object.entries(localStorage).filter(([k]) => /set/i.test(k)).map(([, v]) => v)).includes(${JSON.stringify(target?.name ?? '')}) } catch { return false } })()`)
 check('2d. saved at the weight the row prints (the phone\'s number, never the watch\'s)', rows.length === 2 && rows.every(r => Math.abs(r.kg - parseFloat(rowWeight)) < 0.01), { rows, rowWeight, local })
 const resent = await until(lastSent, v => v?.exercises?.find(x => x.name === target?.name)?.done === 2, 30)
@@ -215,7 +217,7 @@ await ev(`(() => { window.__watchInbox = ${JSON.stringify([
   { id: 'w4', type: 'set', date: sent?.date, exerciseId: target?.id, name: target?.name, setNumber: 3, reps: 7, kg: 'LIGHTER', at: now + 10 },
 ]).replace('"LIGHTER"', String(lighter))}; window.__watchWake && window.__watchWake() })()`)
 const after4 = await until(heroSets, v => v === (before4 ?? 0) + 1, 40)
-const set3 = await until(() => ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.exercise_name === ${JSON.stringify(target?.name ?? '')} && !r.is_warmup && r.set_number === 3).map(r => ({ reps: r.reps_completed, kg: r.weight_kg }))[0] ?? null`), v => !!v, 30)
+const set3 = await until(() => ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.session_id !== 'ws-seen').filter(r => r.exercise_name === ${JSON.stringify(target?.name ?? '')} && !r.is_warmup && r.set_number === 3).map(r => ({ reps: r.reps_completed, kg: r.weight_kg }))[0] ?? null`), v => !!v, 30)
 check('4a. the set is saved', before4 != null && after4 === before4 + 1, { before4, after4 })
 check('4b. WITH HIS NUMBERS: 7 reps at the lighter weight, not the plan\'s, a quarter-kilo figure saved exactly as sent', set3?.reps === 7 && set3?.kg === lighter && lighter % 0.5 !== 0, { set3, lighter })
 await shoot('watch-sets-his-numbers')
@@ -225,10 +227,10 @@ check('4c. the watch is told the phone will ask about this lift (a loaded lift w
 await ev(`(() => { window.__watchInbox = ${JSON.stringify([
   { id: 'fx1', type: 'lift-effort', date: sent?.date, exerciseId: target?.id, name: target?.name, effort: 'easy', at: now + 12 },
 ])}; window.__watchWake && window.__watchWake() })()`)
-const felt = await until(() => ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.exercise_name === ${JSON.stringify(target?.name ?? '')} && !r.is_warmup && r.set_number === 3).map(r => r.rpe)[0] ?? null`), v => v === 5, 30)
+const felt = await until(() => ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.session_id !== 'ws-seen').filter(r => r.exercise_name === ${JSON.stringify(target?.name ?? '')} && !r.is_warmup && r.set_number === 3).map(r => r.rpe)[0] ?? null`), v => v === 5, 30)
 check('4d. "Too easy" on the watch is saved where the phone\'s tap saves it: the last working set\'s effort (5), its button pressed on the phone',
   felt === 5 && (await ev(`!!document.querySelector('[data-exercise-name=${JSON.stringify(target?.name ?? '')}] [data-testid="lift-effort"] [data-effort="easy"][aria-pressed="true"]')`)) === true,
-  { felt, q: await ev(`localStorage.getItem('fitplan_watch_sets')`), any: await ev(`document.querySelectorAll('[data-testid="lift-effort"]').length`), rows: await ev(`[...document.querySelectorAll('[data-exercise-name]')].map(r => r.dataset.exerciseName + ':' + !!r.querySelector('[data-set-tick]'))`), logs: await ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.exercise_name === ${JSON.stringify(target?.name ?? '')}).map(r => r.set_number + (r.is_warmup ? 'w' : '') + ':' + r.rpe)`) })
+  { felt, q: await ev(`localStorage.getItem('fitplan_watch_sets')`), any: await ev(`document.querySelectorAll('[data-testid="lift-effort"]').length`), rows: await ev(`[...document.querySelectorAll('[data-exercise-name]')].map(r => r.dataset.exerciseName + ':' + !!r.querySelector('[data-set-tick]'))`), logs: await ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.session_id !== 'ws-seen').filter(r => r.exercise_name === ${JSON.stringify(target?.name ?? '')}).map(r => r.set_number + (r.is_warmup ? 'w' : '') + ':' + r.rpe)`) })
 const feltSent = await until(async () => (await lastSent())?.exercises?.find(x => x.name === target?.name)?.felt ?? null, v => v === 'easy', 30)
 check('4d2. the watch is sent the answer the phone now holds ("easy"), so it can say when its own has not landed', feltSent === 'easy', feltSent)
 await ev(`(() => { window.__watchInbox = ${JSON.stringify([
@@ -236,18 +238,18 @@ await ev(`(() => { window.__watchInbox = ${JSON.stringify([
 ])}; window.__watchWake && window.__watchWake() })()`)
 await wait(2500)
 check('4e. the same answer sent again (a repeat from the watch) is not a second tap: it stays "Too easy", never taken back',
-  (await ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.exercise_name === ${JSON.stringify(target?.name ?? '')} && !r.is_warmup && r.set_number === 3).map(r => r.rpe)[0] ?? null`)) === 5
+  (await ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.session_id !== 'ws-seen').filter(r => r.exercise_name === ${JSON.stringify(target?.name ?? '')} && !r.is_warmup && r.set_number === 3).map(r => r.rpe)[0] ?? null`)) === 5
   && (await ev(`JSON.parse(localStorage.getItem('fitplan_watch_sets') || '[]').filter(x => x.effort).length`)) === 0)
 await ev(`(() => { window.__watchInbox = ${JSON.stringify([
   { id: 'fx3', type: 'lift-effort', date: sent?.date, exerciseId: target?.id, name: target?.name, effort: 'hard', at: now + 14 },
 ])}; window.__watchWake && window.__watchWake() })()`)
-const changedFeel = await until(() => ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.exercise_name === ${JSON.stringify(target?.name ?? '')} && !r.is_warmup && r.set_number === 3).map(r => r.rpe)[0] ?? null`), v => v === 10, 30)
+const changedFeel = await until(() => ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.session_id !== 'ws-seen').filter(r => r.exercise_name === ${JSON.stringify(target?.name ?? '')} && !r.is_warmup && r.set_number === 3).map(r => r.rpe)[0] ?? null`), v => v === 10, 30)
 check('4f. a CHANGED answer from the watch ("Too hard" after "Too easy") replaces it, as a second tap on the phone would', changedFeel === 10, changedFeel)
 await ev(`(() => { window.__watchInbox = ${JSON.stringify([
   { id: 'fx4', type: 'lift-effort', date: sent?.date, exerciseId: target?.id, name: target?.name, effort: 'right', at: now + 15 },
   { id: 'fx5', type: 'lift-effort', date: sent?.date, exerciseId: target?.id, name: target?.name, effort: 'easy', at: now + 16 },
 ])}; window.__watchWake && window.__watchWake() })()`)
-const lastFeel = await until(() => ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.exercise_name === ${JSON.stringify(target?.name ?? '')} && !r.is_warmup && r.set_number === 3).map(r => r.rpe)[0] ?? null`), v => v === 5, 30)
+const lastFeel = await until(() => ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.session_id !== 'ws-seen').filter(r => r.exercise_name === ${JSON.stringify(target?.name ?? '')} && !r.is_warmup && r.set_number === 3).map(r => r.rpe)[0] ?? null`), v => v === 5, 30)
 const leftQueued = await until(() => ev(`JSON.parse(localStorage.getItem('fitplan_watch_sets') || '[]').filter(x => x.effort).length`), v => v === 0, 20)
 check('4g. two answers arriving together: the LATER one stands ("Too easy"), the earlier one is never pressed over it, and neither is left waiting', lastFeel === 5 && leftQueued === 0, { lastFeel, leftQueued })
 
@@ -257,9 +259,9 @@ await ev(`(() => { window.__watchInbox = ${JSON.stringify([
 ])}; window.__watchWake && window.__watchWake() })()`)
 const after5 = await until(heroSets, v => v === (after4 ?? 0) - 1, 40)
 check('5a. the undone set comes off the list: the session counts one fewer', after4 != null && after5 === after4 - 1, { after4, after5 })
-const gone = await until(() => ev(`(window.__fakeDb?.exercise_set_logs ?? []).some(r => r.exercise_name === ${JSON.stringify(target?.name ?? '')} && !r.is_warmup && r.set_number === 3)`), v => v === false, 20)
+const gone = await until(() => ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.session_id !== 'ws-seen').some(r => r.exercise_name === ${JSON.stringify(target?.name ?? '')} && !r.is_warmup && r.set_number === 3)`), v => v === false, 20)
 check('5b. ...and from the log itself', gone === false, gone)
-check('5c. sets 1 and 2 are untouched', (await ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.exercise_name === ${JSON.stringify(target?.name ?? '')} && !r.is_warmup).length`)) === 2)
+check('5c. sets 1 and 2 are untouched', (await ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.session_id !== 'ws-seen').filter(r => r.exercise_name === ${JSON.stringify(target?.name ?? '')} && !r.is_warmup).length`)) === 2)
 check('5d. nothing is left waiting or said', (await ev(`!document.querySelector('[data-testid="watch-sets-waiting"]')`)) === true)
 // Logged and undone on the watch before the phone ever saw it: the two arrive together and nothing is saved.
 const before6 = await heroSets()
@@ -294,7 +296,7 @@ check('5f. with the lift\'s last set not saved, the question is not drawn and th
 await ev(`(() => { window.__watchInbox = ${JSON.stringify([
   { id: 'w7', type: 'set', date: sent?.date, exerciseId: target?.id, name: target?.name, setNumber: 3, reps: 6, at: now + 41 },
 ])}; window.__watchWake && window.__watchWake() })()`)
-const lateFeel = await until(() => ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.exercise_name === ${JSON.stringify(target?.name ?? '')} && !r.is_warmup && r.set_number === 3).map(r => r.rpe)[0] ?? null`), v => v === 8, 40)
+const lateFeel = await until(() => ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.session_id !== 'ws-seen').filter(r => r.exercise_name === ${JSON.stringify(target?.name ?? '')} && !r.is_warmup && r.set_number === 3).map(r => r.rpe)[0] ?? null`), v => v === 8, 40)
 check('5g. ...and once the set is saved the answer lands on it ("About right", 8), pressed on the phone\'s own button, nothing left waiting',
   lateFeel === 8 && (await until(() => ev(`JSON.parse(localStorage.getItem('fitplan_watch_sets') || '[]').length`), v => v === 0, 20)) === 0, lateFeel)
 
@@ -319,7 +321,7 @@ check('6d. ...and the activity it is logged under is the plan\'s, which names it
 await shoot('watch-sets-cardio')
 
 console.log('\n  7. SETS WAITING, SAID ON HOME (27 Nov 2026)')
-await go('&session-day=1&health=android')
+await go('&session-day=1&health=android&seen-loaded=1')
 await until(() => ev(`!!document.querySelector('[data-testid="home-so-far"]')`), v => v === true, 120)
 await wait(1500)
 if (await ev(`!!(${btn('/^Not now$/')})`)) { await clickAt(btn('/^Not now$/')); await wait(500) }
@@ -354,7 +356,7 @@ check('7c. on Home: "Your watch ended your workout · 1 set to save", with "Fini
 const stillRunning = await ev(`Object.keys(localStorage).filter(k => k.startsWith('fitplan_active_session_v1:')).flatMap(k => Object.values(JSON.parse(localStorage.getItem(k) || '{}'))).filter(r => r && r.date === ${JSON.stringify(last7?.date ?? '')}).map(r => r.status)`)
 check('7d. ...and nothing is finished while the watch\'s set is still to be saved', runningBefore === true && Array.isArray(stillRunning) && stillRunning.includes('running'), { runningBefore, stillRunning })
 // A COLD OPEN: the app starts afresh, the End kept on the phone.
-await go('&session-day=1&health=android')
+await go('&session-day=1&health=android&seen-loaded=1')
 await until(() => ev(`!!document.querySelector('[data-testid="home-so-far"]')`), v => v === true, 120)
 await wait(1500)
 if (await ev(`!!(${btn('/^Not now$/')})`)) { await clickAt(btn('/^Not now$/')); await wait(500) }
@@ -362,7 +364,7 @@ const homeLine2 = await until(() => ev(`document.querySelector('[data-testid="wa
 check('7e. after a cold open the End is still kept, and said', /Your watch ended your workout/.test(homeLine2 ?? ''), homeLine2)
 await clickAt(`[...document.querySelectorAll('[data-testid="watch-sets-home"] button')].find(b => /Finish it/.test(b.textContent))`)
 const finishAsked = await until(() => ev(`!!document.querySelector('[data-testid="finish-check"]')`), v => v === true, 60)
-const setSaved = await ev(`(window.__fakeDb?.exercise_set_logs ?? []).some(r => r.exercise_name === ${JSON.stringify(liftL?.name ?? '')} && r.set_number === ${(liftL?.done ?? 0) + 1} && !r.is_warmup)`)
+const setSaved = await ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.session_id !== 'ws-seen').some(r => r.exercise_name === ${JSON.stringify(liftL?.name ?? '')} && r.set_number === ${(liftL?.done ?? 0) + 1} && !r.is_warmup)`)
 check('7f. "Finish it" opens Exercise, which saves the watch\'s set FIRST, then asks its own "sets left?" question (S5), never silent', finishAsked === true && setSaved === true, { finishAsked, setSaved, lift: liftL?.name })
 await shoot('watch-sets-finish-asks')
 await clickAt(`document.querySelector('[data-testid="finish-anyway"]')`)
@@ -379,7 +381,7 @@ check('7i. the phone tells the watch the session is finished; nothing is left wa
 await shoot('watch-sets-finished-from-watch')
 
 console.log('\n  8. A WALK\'S ROUTE (his request 28 Nov 2026, "map out your journey"; his ruling "Save the route")')
-await go('&session-day=1&health=android')
+await go('&session-day=1&health=android&seen-loaded=1')
 await until(() => ev(`!!document.querySelector('[data-testid="home-so-far"]')`), v => v === true, 120)
 await wait(1500)
 if (await ev(`!!(${btn('/^Not now$/')})`)) { await clickAt(btn('/^Not now$/')); await wait(500) }
@@ -433,7 +435,7 @@ check('9c. ...with the watch\'s own heart rate (which leaves the pause out), nev
 check('9d. ...and it ended at the real End, not 5 minutes early', !!jog9?.[0]?.done && Math.abs(Date.parse(jog9[0].done) - (start9 + 20 * 60_000)) < 60_000, jog9)
 
 console.log('\n  10. THE PHONE\'S TIMER GOES TO THE WATCH (his report, 1 Dec 2026: "you can\'t see that timer on the watch")')
-await go('&session-day=1&health=android')
+await go('&session-day=1&health=android&seen-loaded=1')
 await until(() => ev(`!!document.querySelector('[data-testid="home-so-far"]')`), v => v === true, 120)
 await wait(1500)
 if (await ev(`!!(${btn('/^Not now$/')})`)) { await clickAt(btn('/^Not now$/')); await wait(500) }
