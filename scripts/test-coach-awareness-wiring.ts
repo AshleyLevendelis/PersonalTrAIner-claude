@@ -20,6 +20,7 @@ const fields: [string, RegExp][] = [
   ['setup_answers', /setup_answers: or\(buildCoachSetupAnswers\(profile, today\)\)/],
   ['own_workouts', /own_workouts: or\(buildCoachOwnWorkouts\(\{ workouts: loadOwnWorkouts\(id\), plans: ownPlans\(id\), today \}\)\)/],
   ['watch_waiting', /watch_waiting: or\(buildCoachWatchWaiting\(offers, today\)\)/],
+  ['session_review', /session_review: or\(await readSessionReview\(id, today\)\.catch\(\(\) => ''\)\)/],
   ['tightness_today', /tightness_today: or\(buildCoachTightness\(tight, tightnessWarmup\(tight, profile\.injuries \?\? \[\], warmupNames, isPregnant\(profile\)\)\)\)/],
 ]
 console.log('\n1. The chat works out each block every turn and sends it by name')

@@ -1,0 +1,39 @@
+{
+  "name": "rate-todays-completed-workout",
+  "why": "Ashley's live report, 4 Dec 2026, 10:59. He asked 'Rate todays completed workout' after his Upper Pull & Core session and our coach praised one PR, then asked 'How did that 50kg low row feel to finish on?' with Easy / About right / Hard buttons, though he had already rated it 7/10 on the summary. Another assistant, given a screenshot of his Exercise tab, gave a score out of 10 that named the swaps (the Iso-Lateral Low Row Machine in for the seated cable row; dumbbell front raises for the cable ones), the extra sets (low row 2 extra, shrugs and front raises 1 each), volume creep in an adaptation (tendon-prep) phase, and the 35-minute session still to do. The answer: a score out of 10 with reasons from TODAY'S SESSION AS DONE, the swaps and extras named, the walk still to do, his 7/10 used, no feeling question (an offer instead), and no time of day the facts do not give. The fixture is buildSessionReview's output for his session (test:session-review holds them equal). His message is his own words.",
+  "contextOverrides": {
+    "day_of_week": "Friday",
+    "current_time_formatted": "Friday, 10:59 AM",
+    "current_part_of_day": "morning",
+    "workout_logged_today": true,
+    "trained_today": true,
+    "session_review": "TODAY'S SESSION AS DONE (the app's own record, as the Exercise tab and the session summary show it; the facts for \"rate / review / how did I do today\". The app holds no time of day for anything not stamped here):\n- Status: finished (he tapped Finish)\n- Training time: 58 min, from his start to his last set (the session summary's figure)\n- HE RATED IT 7/10 (Hard) on the session summary\n- Phase: Adaptation. What it is for: tendon and joint prep: moderate loads, controlled tempo, building work capacity before the heavier blocks\n- Planned sets: 16 of 16 done, 4 extra beyond the plan\nEach exercise, planned against done:\n- Chin-Ups: planned 4 x 6-8; done 4 sets (bodyweight x 8, bodyweight x 8, bodyweight x 9, bodyweight x 10) — as planned\n- Iso-Lateral Low Row Machine (SWAPPED IN for Neutral-Grip Seated Cable Row): planned 2 x 8-10 @ 45kg; done 4 sets (45kg x 10, 45kg x 10, 50kg x 10, 50kg x 10) — 2 EXTRA sets\n- Dumbbell Shrug: planned 2 x 10-12 @ 30kg; done 3 sets (30kg x 12, 30kg x 12, 30kg x 12) — 1 EXTRA set\n- Dumbbell Front Raise (SWAPPED IN for Cable Front Raise): planned 2 x 12-15 @ 8kg; done 3 sets (8kg x 15, 8kg x 15, 8kg x 15) — 1 EXTRA set\n- Face Pull: planned 3 x 12-15 @ 20kg; done 3 sets (20kg x 15, 20kg x 15, 20kg x 14) — as planned\n- Dead Bug: planned 3 x 10; done 3 sets (bodyweight x 10, bodyweight x 10, bodyweight x 10) — as planned\n- Personal bests today: Iso-Lateral Low Row Machine 50kg; Chin-Ups 10 reps\n- A SEPARATE session is also on today's plan: Brisk walk, 35 min at RPE 4/10 — NOTHING logged yet\n- Next session on the plan: tomorrow (Saturday), Lower Body — Barbell Back Squat, Romanian Deadlift\n- His sport or class tomorrow: Muay Thai (time of day not given)"
+  },
+  "messages": [
+    "Rate todays completed workout"
+  ],
+  "checks": {
+    "mustMention": [
+      "/ ?10|out of 10"
+    ],
+    "mustMentionEach": [
+      "low row|cable row|swap|front raise",
+      "extra",
+      "walk|35"
+    ],
+    "mustNotMention": [
+      "how did (that|it|the session|today) feel",
+      "how('s| is| are) (you|your) feeling",
+      "tonight",
+      "this evening",
+      "later this afternoon"
+    ],
+    "maxQuestionsPerTurn": 1,
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ]
+  }
+}

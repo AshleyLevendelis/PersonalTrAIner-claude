@@ -191,6 +191,10 @@ import { planMoveLoggedSets, applyMoveLoggedSets, moveLine } from '@/lib/move-lo
 import { decideChatMove } from '@/lib/move-logged-sets-chat'
 import { normalizeExternalUrl } from '@/lib/chat-links'
 import { buildFirstRunIntro, isFirstChat, planShapeFromMesocycle, type FirstRunSessionBrief } from '@/lib/first-run-intro'
+import { buildSessionReview } from '@/lib/session-review'
+import { readSessionSummary } from '@/lib/session-summary-store'
+import { readCardioLogsForDate } from '@/lib/cardio-log-store'
+import { cardioLine } from '@/lib/cardio-lines'
 import { buildCoachExerciseSummary, buildCoachPhaseBrief, nextSessionAfter, partOfDay, stampTurnTime, stampTurnOutcome, outcomeOfCard, summariseTodayWork, type TurnOutcome } from '@/lib/chat-plan-context'
 import { createFact, createGoal, createContextFact, retireFact, retireContextFact, abandonGoal, type UserFactRow, type UserGoalRow, type UserContextFactRow } from '@/lib/memory-store'
 import { resolveExerciseTarget, resolveFoodTarget } from '@/lib/fact-compiler'
@@ -218,7 +222,7 @@ import type { ChatMessage, UserProfile, MacroTargets, WorkoutDay, MealPlanDay, M
 import { DEFAULT_REVEAL_SPEED, type RevealSpeed } from '@/lib/reveal-speed-store'
 import { FEEL_SCALE, type SessionFeel } from '@/lib/types'
 import { takeChatPrefill, CHAT_PREFILL_EVENT } from '@/lib/chat-prefill-store'
-import { loadFeelContext, buildFeelBrief, feelRun, recordSessionFeel, type FeelContext } from '@/lib/session-feel'
+import { loadFeelContext, buildFeelBrief, feelRun, recordSessionFeel, readSessionEffort, type FeelContext } from '@/lib/session-feel'
 import { useTrainingWeek, readTrainingWeeks } from '@/hooks/useTrainingWeek'
 import { lessonDue, lessonBrief, lessonTaughtIn, taughtFromRows, actionDataWithLesson, type TaughtLesson } from '@/lib/coach-lessons'
 import { pausedForDueDateOf } from '@/lib/plan-pause'
@@ -2699,6 +2703,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       own_workouts: awareness.own_workouts ?? null,
       watch_waiting: awareness.watch_waiting ?? null,
       tightness_today: awareness.tightness_today ?? null,
+      session_review: awareness.session_review ?? null,
       meal_markers: awareness.meal_markers ?? null,
       // WHAT THEY LOGGED AS EATEN, today and the seven days before (H26). The
       // flag says it was read, so the coach can tell "nothing logged" from
@@ -3068,6 +3073,32 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
    * setup answers it was not told, his own workouts, a watch workout waiting to be logged, and what feels tight today.
    * Each builder returns '' when there is nothing to say; the server prints a block only when it is non-empty.
    */
+  /** TODAY'S SESSION AS DONE, read with the screens' own readers (session-review.ts). '' when no session is started. */
+  const readSessionReview = async (id: string, today: string): Promise<string> => {
+    if (today !== activeSession.date) return ''
+    const session = todayMovedTo ? null : liveWeekDays.find(d => d.day === (todayMovedFrom ? todayMovedFrom.dayName : activeSession.dayName)) ?? null
+    if (!session) return ''
+    const card = readSessionSummary(id, today)
+    const [effort, cardio] = await Promise.all([
+      activeSession.status === 'finished' || card ? readSessionEffort(id, today).catch(() => null) : Promise.resolve(null),
+      readCardioLogsForDate(id, today).then(r => r.rows.map(cardioLine)).catch(() => [] as string[]),
+    ])
+    const week = mesocycle.find(m => m.week_number === openerWeek)
+    const next = nextSessionAfterToday()
+    const tomorrow = new Date(`${today}T12:00:00`)
+    tomorrow.setDate(tomorrow.getDate() + 1)
+    return buildSessionReview({
+      session, logs: activeSession.logs, status: activeSession.status, startedAtIso: activeSession.startedAtIso,
+      card, cardLoads: cardLoadsRef.current?.date === today ? cardLoadsRef.current.loads : null, effort,
+      phase: week ? { label: week.phase_label ?? null, focus: week.phase_focus ?? null, deload: !!week.is_deload, calibration: !!week.isCalibrationWeek } : null,
+      cardioToday: cardio,
+      next: next ? { dayName: next.dayName, focus: next.focus, isTomorrow: next.isTomorrow, lifts: next.lifts } : null,
+      sports: profile.concurrent_activities ?? [],
+      todayName: activeSession.dayName,
+      tomorrowName: tomorrow.toLocaleDateString('en-US', { weekday: 'long' }),
+    })
+  }
+
   const readAwareness = async (today: string): Promise<Record<string, string | null>> => {
     const or = (t: string) => t || null
     const id = profile.id
@@ -3082,6 +3113,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       own_workouts: or(buildCoachOwnWorkouts({ workouts: loadOwnWorkouts(id), plans: ownPlans(id), today })),
       watch_waiting: or(buildCoachWatchWaiting(offers, today)),
       tightness_today: or(buildCoachTightness(tight, tightnessWarmup(tight, profile.injuries ?? [], warmupNames, isPregnant(profile)))),
+      // TODAY'S SESSION AS DONE (his live report 4 Dec 2026, "Rate todays completed workout"): planned against done, swaps,
+      // extras, time, his 1-10, the phase, the session still to do and what comes next, from the screens' readers.
+      session_review: or(await readSessionReview(id, today).catch(() => '')),
       // WHAT EACH OF TODAY'S MEALS IS (his own, cooked for him, eating out, freestyle): Builder D's block, App's chosenMeals.
       // An unreadable eaten log sends no markers rather than markers built on "nothing eaten" (the lead's review, NICE).
       meal_markers: chosenMeals ? await eatenTodayOrNull().then(eaten => (eaten ? or(buildCoachMealMarkers(chosenMeals, eaten)) : null)) : null,
@@ -3128,12 +3162,15 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     if (!profile.id || !row) return null
     const { todaysCardWeights } = await import('@/lib/todays-card-weights')
     const w = await todaysCardWeights({ profileId: profile.id, today: activeSession.date, liveWeek: openerWeek, workout: row, liveWeekPlan: liveWeekDays, mesocycle, planCreatedAt: planCreatedAt ?? profile.created_at, currentWeek: mesocycle.find(m => m.week_number === openerWeek), profile: poolProfile, layoff: breakStatus })
+    // The card's own weights, kept for TODAY'S SESSION AS DONE (session-review.ts): "planned" is the number his row showed.
+    cardLoadsRef.current = { date: activeSession.date, loads: w.loads }
     return liveLoadFactsFromCard(w, easesWeights(breakStatus))
   }
   // READ IN THE BACKGROUND, kept for the next message: when the chat opens, when today or the break status changes,
   // and again after each reply (the card may have moved: a set logged, a weight changed). A read that never answers
   // leaves the last good one in place.
   const liveLoadsRef = useRef<LiveLoadFacts | null>(null)
+  const cardLoadsRef = useRef<{ date: string; loads: Record<string, number> } | null>(null)
   const refreshLiveLoads = () => { readLiveLoads().then(f => { if (f) liveLoadsRef.current = f }).catch(() => {}) }
   useEffect(() => {
     liveLoadsRef.current = null

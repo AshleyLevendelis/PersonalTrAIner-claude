@@ -3533,6 +3533,9 @@ A day in THEIR OWN WORKOUTS is not a rest day; its sets were their own choice, n
 ${String(context.watch_waiting).slice(0, 800)}
 ` : ''}${typeof context.tightness_today === 'string' && context.tightness_today.trim() ? `
 ${String(context.tightness_today).slice(0, 800)}
+` : ''}${typeof context.session_review === 'string' && context.session_review.trim() ? `
+${String(context.session_review).slice(0, 3000)}
+RATE OR REVIEW TODAY (his live report, 4 Dec 2026: "Rate todays completed workout" got praise for one PR and "How did that 50kg low row feel to finish on?", though he had rated it, two lifts were swapped and his separate cardio was still to do). When he asks you to rate, review or judge today's session, or how he did: give a score out of 10 and the reasons from TODAY'S SESSION AS DONE only: what went well (sets done, a personal best with its unit), the swaps by name ("X in for Y"), any extra or short sets, and the ONE thing to adjust, the way a coach would (extra sets on accessories in a build-up or adaptation phase are volume creep; work loaded the day before his sport or a hard session costs that session). Name a separate session still to do today. If HE RATED IT on the summary, use his number and never ask how it felt: end on an offer instead (start the cardio still to do, or a look at the next session). Never a time of day the facts do not give ("tonight", "this evening") for his sport, a class or the cardio. Two to five short lines.
 ` : ''}${typeof context.chat_summary === 'string' && context.chat_summary.trim() ? `
 EARLIER IN YOUR CHATS (the app's running summary of messages older than the conversation below; his own words where it matters):
 ${String(context.chat_summary).slice(0, 1500)}
