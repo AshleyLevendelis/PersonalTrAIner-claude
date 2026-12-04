@@ -33,6 +33,7 @@ const sent: string[] = []
 let insertHold: Promise<void> | null = null
 let upsertHold: Promise<void> | null = null
 let netDown = false
+let failNextInsert = false
 const DOWN = { error: { message: 'TypeError: Failed to fetch' } }
 function makeFake() {
   const builder = (table: string) => {
@@ -43,6 +44,7 @@ function makeFake() {
       insert: async (row: Row) => {
         if (netDown) return DOWN
         if (insertHold) await insertHold
+        if (failNextInsert) { failNextInsert = false; return DOWN }
         if (table === 'meal_events') { serverRows.push({ ...row }); sent.push(`insert:${row.client_id}`) }
         return { error: null }
       },
@@ -207,6 +209,22 @@ async function main() {
     check('...and on the server the void comes AFTER the insert, so it lands voided (never counted twice)',
       sent.indexOf(`insert:${rec2.clientId}`) >= 0 && sent.indexOf(`void:${rec2.clientId}`) > sent.indexOf(`insert:${rec2.clientId}`) && !!row?.voided_at, { sent: sent.slice(-4), row })
     check('...and stays gone once its void has landed (the remembered server rows drop it too)', !(M.getLedgerSnapshot(PROFILE, D2)?.events ?? []).some(e => e.clientId === rec2.clientId) && !(await live()).includes('Banana · 1 banana'))
+    // THE CASE THE ORDER GUARD EXISTS FOR (a MISSED mutation found the race above never reached it): the log fails
+    // mid-send and is still waiting when its removal comes up. The removal must wait for the log, not go first and miss.
+    {
+      let release2!: () => void
+      insertHold = new Promise<void>(r => { release2 = r })
+      const recF = M.logExtraFood(PROFILE, D2, 'dinner', 'Pear · 1 pear', { kcal: 57, protein: 0, carbs: 15, fat: 0 })
+      await new Promise(r => setTimeout(r, 5))
+      M.queueVoidMealEvent(recF.clientId)
+      failNextInsert = true
+      release2(); insertHold = null
+      await M.flushPending(); await flush()
+      check('a log that failed mid-send keeps its removal waiting behind it', (localStorage.getItem('fitplan_mealevent_voids_v1') ?? '').includes(recF.clientId) && !sent.includes(`void:${recF.clientId}`))
+      await M.flushPending(); await flush(); await M.flushPending(); await flush()
+      const rowF = serverRows.find(r => r.client_id === recF.clientId)
+      check('...and when the log lands, the removal follows it: voided, never counted', !!rowF?.voided_at && sent.indexOf(`void:${recF.clientId}`) > sent.indexOf(`insert:${recF.clientId}`), { rowF, sent: sent.slice(-3) })
+    }
     const rec3 = M.logExtraFood(PROFILE, D2, 'snack', 'Apple · 1 apple', { kcal: 95, protein: 0, carbs: 25, fat: 0 })
     await M.flushPending(); await flush()
     netDown = true

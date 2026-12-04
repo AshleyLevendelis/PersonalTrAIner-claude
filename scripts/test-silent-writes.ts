@@ -140,7 +140,9 @@ console.log('\n3. Steps and the water target')
   check('the water sheet says when the target did not save', /if \(!\(await onSaveTarget\(next\)\)\) setTargetError\(/.test(waterSheet) && /\{targetError && </.test(waterSheet))
   check('...and when a log, a removal or an Undo did not', (waterSheet.match(/catch \(err\) \{[\s\S]{0,120}setError\(/g) ?? []).length === 3 && /\{error && </.test(waterSheet))
   const foodSheet = stripComments(readFileSync(join(ROOT, 'src/components/nutrition/FoodLogSheet.tsx'), 'utf8'))
-  check('the food sheet says when a log, a change or a removal did not save', /catch \(err\) \{[\s\S]{0,120}setError\(/.test(foodSheet) && /if \(!off\) \{ setError\(/.test(foodSheet) && /if \(!gone\) \{ setError\(/.test(foodSheet) && /\{errorLine\}/.test(foodSheet))
+  // RE-ANCHORED (batch 1 review): log, change and removal are local-first now, so what can fail is the phone's own
+  // save; both catches say so, and the error is drawn.
+  check('the food sheet says when a log, a change or a removal did not save', (foodSheet.match(/catch \(err\) \{[\s\S]{0,240}setError\(/g) ?? []).length === 2 && /\{errorLine\}/.test(foodSheet))
   check('...and an Undo that did not reach the server says so', /setFoodUndoFailed\(!ok\)/.test(nutrition))
 }
 
