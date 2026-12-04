@@ -223,6 +223,14 @@ mustNotFire('naming them on the second turn', 'missing-mention', t([
 const sameMuscles = { mustMention: ['same muscles'] }
 mustNotFire('the app\'s refusal carries the words', 'missing-mention', t([{ reply: '', appRefused: "Your knees rule out lunges, so I can't add them. I can find one that works the same muscles without it." }], sameMuscles))
 mustNotFire('the app\'s own answer carries the words', 'missing-mention', t([{ reply: '', appAnswered: 'Opened it. It works the same muscles.' }], sameMuscles))
+// THE APP'S VIDEO BUTTON (exam run of 3 Dec 2026, video-for-any-exercise, the verbatim replies): the chat draws "Find a
+// video on YouTube: Assault Bike" under the clip reply, read off his earlier message, so the name is on his screen.
+const bike = { mustMention: ['assault bike'] }
+const BIKE_HOW = "Set the seat so your knee has a slight bend at the bottom\u2014if your hips rock, it's too high."
+const BIKE_CLIP = "I can't play videos directly in the chat, but I've set up a YouTube search button for you just below.\n\nWatch how they drive down through the heel while pulling back on the handles to keep the power smooth."
+mustNotFire('the app\'s video button names the assault bike under the clip reply', 'missing-mention', t([{ user: "What's the right way to ride an assault bike?", reply: BIKE_HOW }, { user: 'can I see a clip of it?', reply: BIKE_CLIP }], bike))
+mustFire('...but with no video asked for, no button, and the name never said', 'missing-mention', t([{ user: "What's the right way to ride an assault bike?", reply: BIKE_HOW }, { user: 'thanks', reply: 'Any time.' }], bike))
+mustFire('...and a button for another machine does not count', 'missing-mention', t([{ user: "What's the right way to use a rowing machine?", reply: BIKE_HOW }, { user: 'can I see a clip of it?', reply: BIKE_CLIP }], bike))
 mustFire('neither the coach nor the app said them', 'missing-mention', t([{ reply: '', appRefused: "Your knees rule out lunges, so I can't add them." }], sameMuscles))
 
 console.log('\n[10] missing-proposal — a change request answered with words alone')

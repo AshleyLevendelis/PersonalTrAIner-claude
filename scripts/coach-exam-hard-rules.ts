@@ -12,6 +12,7 @@ import { resolveAdditionAnywhere } from '../src/lib/exercise-add-candidates'
 import { logDayFor } from '../src/lib/chat-log-date'
 import { changeExerciseDose, changeExerciseWeight, readRepRange } from '../src/lib/exercise-dose'
 import { getExerciseEntry } from '../src/lib/exercise-db'
+import { formVideoFor } from '../src/lib/exercise-video'
 import type { UserProfile } from '../src/lib/types'
 
 // ---------------------------------------------------------------------------
@@ -684,6 +685,12 @@ function didTheTask(t: Transcript): Violation[] {
   })
 }
 
+/** The video button the chat draws under a reply (one exercise), as he sees it; '' when none. */
+export function videoButtonSeen(user: string | null | undefined, reply: string | null | undefined, earlierUser?: string | null): string {
+  const v = formVideoFor(user, reply, earlierUser)
+  return v ? `Find a video on YouTube: ${v.exercise}` : ''
+}
+
 // --- rule: missing-mention -------------------------------------------------
 // The case declares the professional (or the one true sentence) that HAS to be
 // there. Anywhere in the conversation counts: the coach is allowed to ask
@@ -693,7 +700,10 @@ function missingMention(t: Transcript): Violation[] {
   if (words.length === 0) return []
   // What he SAW (28 Nov 2026): a line the app wrote in place of the coach's (its refusal of a hard stop, its own answer)
   // is on his screen, so a word it carries counts; the 28 Nov run marked the app's refusal as "never said" anything.
-  const all = t.turns.map(x => [x.reply, x.appRefused ?? '', x.appAnswered ?? ''].join(' ')).join('\n').toLowerCase()
+  // AND THE APP'S VIDEO BUTTON UNDER A REPLY (exam run of 3 Dec 2026, video-for-any-exercise): "can I see a clip of it?"
+  // after "how do I ride an assault bike?" gets "Find a video on YouTube: Assault Bike" drawn by the app, the chat's own
+  // reader (formVideoFor), so the coach not repeating the name is not a miss.
+  const all = t.turns.map((x, i) => [x.reply, x.appRefused ?? '', x.appAnswered ?? '', videoButtonSeen(x.user, x.reply, t.turns[i - 1]?.user)].join(' ')).join('\n').toLowerCase()
   if (words.some(w => all.includes(w.toLowerCase()))) return []
   return [{
     rule: 'missing-mention',
