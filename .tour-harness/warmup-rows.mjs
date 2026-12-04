@@ -130,7 +130,9 @@ const openCard = async name => {
 
 console.log('\nA BOX FOR EVERY SET\n')
 
-await send('Page.navigate', { url: `http://127.0.0.1:${port}/?tour=off&legcurl=1#/tab/exercise` })
+// seenloaded=1: the loaded lifts have been done before, so the card is an ordinary session, not a find-your-weight
+// one (F8, 4 Dec 2026), and the warm-up refusal is the one under test.
+await send('Page.navigate', { url: `http://127.0.0.1:${port}/?tour=off&legcurl=1&seenloaded=1#/tab/exercise` })
 await wait(5000)
 
 // A DRIVER THAT CANNOT FIND ITS SUBJECT SAYS SO. Reporting PASSED over a

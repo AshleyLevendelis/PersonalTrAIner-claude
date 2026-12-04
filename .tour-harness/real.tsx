@@ -710,6 +710,22 @@ const awayTarget = (() => {
   }
 })()
 ;(window as unknown as { __awayTarget: unknown }).__awayTarget = awayTarget
+// ?seenloaded=1 — EVERY LOADED LIFT ON TODAY'S CARD HAS BEEN DONE BEFORE (4 Dec 2026, the simulator's F8): a lift with no
+// log at all now opens as a find-your-weight session, where a warm-up may pass Set 1 as in the testing week. A driver
+// about an ORDINARY session gives each loaded lift one earlier working session, 3 sets at its printed weight for the
+// bottom of its range, two days before today. INPUT only: what the card makes of it is the app's.
+const SEEN_LOADED = new URLSearchParams(location.search).get('seenloaded') === '1'
+const seenLoadedSeed = (() => {
+  if (!SEEN_LOADED) return []
+  const liveWeekNo = getActiveMesocycleWeek(profile.created_at as string, anchorDate(), mesocycle.length)
+  const day = mesocycle.find(w => w.week_number === liveWeekNo)?.days.find(d => d.day === DAYS[todayIdx])
+  const when = new Date(anchorNowMs() - 2 * 86400000)
+  return (day?.exercises ?? []).filter(e => (e.suggested_load_kg ?? 0) > 0).flatMap((e, k) => [1, 2, 3].map(n => ({
+    id: `seen${k}-${n}`, user_id: PROFILE_ID, session_id: 'seen-sess', exercise_id: getExerciseId(e.name), exercise_name: e.name, set_number: n,
+    weight_kg: e.suggested_load_kg as number, reps_completed: Number(String(e.reps).split('-')[0].replace(/[^0-9]/g, '')) || 8,
+    is_bodyweight: false, is_warmup: false, completed_at: when.toISOString(), date: isoOf(when),
+  })))
+})()
 // The fixture's latest weigh-in date, which verify:home-weight counts its days from.
 ;(window as unknown as { __weighInTarget: unknown }).__weighInTarget = { date: isoOf(anchorDate()) }
 
@@ -1083,6 +1099,7 @@ const db: Db = {
   // CURRENT plan week, and it falls on one of the four available weekdays.
   // (1 and 3 days back are neither, which is why the first fixture read 0/1.)
   exercise_set_logs: [
+    ...seenLoadedSeed,
     ...(AWAY > 0 && TRAINED ? [1, 2, 3].map(n => ({
       id: `tr${n}`, user_id: PROFILE_ID, session_id: 'trained-sess', exercise_id: getExerciseId('Hip Thrust'), exercise_name: 'Hip Thrust', set_number: n,
       weight_kg: 60, reps_completed: 8, is_bodyweight: false, is_warmup: false,
