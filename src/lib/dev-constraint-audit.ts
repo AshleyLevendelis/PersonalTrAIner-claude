@@ -6,7 +6,7 @@ import type {
   WorkoutDay, ConstraintTrace, PlanResult, TrainingExperience, RecoveryCapacity, FitnessGoal,
 } from './types'
 import { getSkillDemand, isSkillAppropriate } from './experience-config'
-import { categorize, isImprovisedLoadImplement, IMPROVISED_IMPLEMENT_CEILING_KG, estimateEffectiveTotalKg, isExternallyLoaded, isPerSideLoad, prescribeLoad, getEquipmentFloorKg, getLoadingCeilingKg, loadingMode, unverifiedRampStepKg, plateStepKg } from './load-prescription'
+import { categorize, isImprovisedLoadImplement, IMPROVISED_IMPLEMENT_CEILING_KG, estimateEffectiveTotalKg, isExternallyLoaded, isPerSideLoad, prescribeLoad, getEquipmentFloorKg, getLoadingCeilingKg, loadingMode, unverifiedRampStepKg, plateStepKg, pairPriceFactor } from './load-prescription'
 
 // A genuine outer-bound safety backstop — not a conservatism patch (the
 // capability-model round replaced the old CATEGORY_CAPS_KG, which existed to
@@ -1495,8 +1495,10 @@ async function runMesocycleBehaviorChecks(): Promise<AuditTestCase[]> {
               const roundingTolerance = loadingMode(entry) === 'barbell' || loadingMode(entry) === 'stack' ? 1.25 : 1
               const own = ownBefore(ex.name, week.week_number)
               const lastEntry = lastLoadingWeekName ? EXERCISE_DATABASE.find(e => e.name === lastLoadingWeekName) : undefined
+              // A pair is carried at the bar figure it was priced from (pairPriceFactor, the generator's own rule:
+              // 30 kg a hand of dumbbell shrugs is 75 at the bar, not 60), so the reference is converted the same way.
               const converted = !lastEntry || isPerSideLoad(lastEntry) === isPerSideLoad(entry) ? lastLoadingWeekKg
-                : isPerSideLoad(entry) ? lastLoadingWeekKg / 2 : lastLoadingWeekKg * 2
+                : isPerSideLoad(entry) ? lastLoadingWeekKg / 2 * pairPriceFactor(entry) : lastLoadingWeekKg * 2 / pairPriceFactor(lastEntry)
               const reference = own ?? converted
               const ceiling = reference + step + roundingTolerance
               if (ex.suggested_load_kg > ceiling && ex.suggested_load_kg > floor) {
