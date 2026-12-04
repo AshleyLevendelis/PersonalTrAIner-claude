@@ -30,6 +30,8 @@
 //             words say which kind (a niggle, or there a while), or he is answering the coach's three-way question;
 //             and NEVER when he says sharp, one-sided or getting worse (a professional, nothing changes). AI testers,
 //             4 Dec 2026: "my knee is aching on the step downs" went straight to an ease-off card.
+//   trained   a rest day. Not offered for TODAY once he has logged working sets today (AI testers, 4 Dec 2026: "I can't
+//             train today" got a rest-day card with 16 of 16 sets done, and with 9 of 17). Another date is untouched.
 //   none      no words rule, with the reason: what checks it instead.
 // A rule can be several. When one fails nothing is built: the coach answers what he said in its own words (his ruling
 // 17 Nov 2026, "Coach answers"), the app's sentence below being the fallback.
@@ -38,7 +40,7 @@
 // definite-mention.ts (also synced); the caller passes its answer in.
 // ---------------------------------------------------------------------------
 
-export type WordsRule = 'standing' | 'today' | 'definite' | 'kit' | 'elsewhere' | 'triaged'
+export type WordsRule = 'standing' | 'today' | 'definite' | 'kit' | 'elsewhere' | 'triaged' | 'trained'
 export type OfferRule = { words: readonly WordsRule[] } | { none: string }
 
 const S: OfferRule = { words: ['standing'] }
@@ -81,7 +83,7 @@ export const COACH_ACTIONS: Record<string, CoachAction> = {
   propose_session_shorten: { family: 'day', screen: 'screen', card: 'propose_session_shorten', rule: T },
   propose_session_kind_today: { family: 'day', screen: 'screen', card: 'propose_session_kind_today', rule: T },
   propose_session_rebuild: { family: 'day', screen: 'screen', card: 'propose_session_rebuild', rule: T },
-  propose_rest_day: { family: 'day', screen: 'screen', card: 'propose_rest_day', rule: T },
+  propose_rest_day: { family: 'day', screen: 'screen', card: 'propose_rest_day', rule: { words: ['today', 'trained'] } },
   propose_session_move: { family: 'day', screen: 'screen', card: 'propose_session_move', rule: T },
   propose_session_activity_swap: { family: 'day', screen: 'screen', card: 'propose_session_activity_swap', rule: { words: ['today', 'definite'] } },
   propose_cardio_session: { family: 'day', screen: 'screen', card: 'propose_cardio_session', rule: { words: ['definite'] } },
@@ -358,7 +360,7 @@ export const CARD_KIND_TOOL: Record<string, string> = Object.fromEntries(
 /** `scope` is the tool's own scope argument: a change the coach made for ONE DAY ('today', the volume change's
  *  "I'm knackered today") is not a lasting change, so "only one occasion" cannot be a reason to refuse it (28 Nov
  *  2026: "make it lighter today" was refused by the rule meant for "make it lighter from now on"). */
-export function offerWordsProblem(tool: string, message: string | null | undefined, opts: { hedged: boolean; scope?: unknown; priorCoach?: string | null; recentUser?: readonly (string | null | undefined)[]; cookedForMe?: unknown }): WordsProblem | null {
+export function offerWordsProblem(tool: string, message: string | null | undefined, opts: { hedged: boolean; scope?: unknown; priorCoach?: string | null; recentUser?: readonly (string | null | undefined)[]; cookedForMe?: unknown; liftedToday?: boolean; today?: string | null; date?: unknown }): WordsProblem | null {
   // HIS DESCRIBED MEAL MARKED AS COOKED FOR HIM (the lead's review of e1874c2a): the flag makes it an estimate for one
   // day, off his own meals and off his list, so it needs the same "somebody else cooks it" in his words as the weekly
   // card. Without it, it is his meal and his amounts are asked for.
@@ -389,6 +391,13 @@ export function offerWordsProblem(tool: string, message: string | null | undefin
     }
     if (w === 'elsewhere' && !namesAnotherCook(message, opts.priorCoach, opts.recentUser ?? [])) {
       return { rule: w, why: ELSEWHERE_WHY, say: ELSEWHERE_SAY }
+    }
+    if (w === 'trained' && opts.liftedToday === true) {
+      const date = typeof opts.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(opts.date) ? opts.date : null
+      if (date === null || date === opts.today) {
+        return { rule: w, why: 'they have ALREADY logged working sets today, so today is trained and cannot be made a rest day; say so, tell them they can stop where they are (the sets left are simply not done), and ask whether they meant another day',
+          say: "You've already logged sets today, so today counts as trained. You can stop where you are; the rest of today's session just goes undone. Did you mean another day?" }
+      }
     }
     if (w === 'triaged') {
       const t = painTriage(message, opts.priorCoach, opts.recentUser ?? [])

@@ -43,7 +43,7 @@ screen counterpart are in `docs/coach-screen-parity.md`.
 | `propose_cardio_session` | yes | a card (`propose_cardio_session`) | never off a maybe |
 | `propose_missed_session` | yes | a card (`propose_missed_session`) | (no words rule: a past day only; offer-still-holds refuses a trained day) |
 | `propose_own_workout` | yes | a card (`propose_own_workout`) | (no words rule: only exercises he named or agreed to (the prompt); the card lists every one, and the day, before Apply) |
-| `propose_rest_day` | yes | a card (`propose_rest_day`) | never when asked "from now on" |
+| `propose_rest_day` | yes | a card (`propose_rest_day`) | never when asked "from now on";  |
 | `propose_session_activity_swap` | yes | a card (`propose_session_activity_swap`) | never when asked "from now on"; never off a maybe |
 | `propose_session_kind_today` | yes | a card (`propose_session_kind_today`) | never when asked "from now on" |
 | `propose_session_length` | yes | a card (`propose_session_length`) | never off one occasion |

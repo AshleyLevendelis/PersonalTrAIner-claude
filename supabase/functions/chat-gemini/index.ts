@@ -3793,7 +3793,9 @@ Keep this context in mind to ensure your greetings and questions naturally align
       // so the triggering turn is often "6 days" with the kit named before; but never yesterday's words. A turn the
       // phone stamped "[said …]" is over 90 minutes old (stampTurnTime); the phone's own check holds it to 30.
       const recentUser = exchangeUserTurns(Array.isArray(history) ? history.filter((t: { role?: string; content?: unknown }) => t && typeof t.content === "string" && t.content.trim() !== "").slice(-12).map((t: { role: string; content: string }) => ({ role: t.role, content: t.content, recent: !/\[said (on|earlier)/.test(t.content.slice(0, 160)) })) : [], message);
-      const wordsProblem = offerWordsProblem(name, message, { hedged: isHedged(message), scope: (args as Record<string, unknown> | undefined)?.scope, cookedForMe: (args as Record<string, unknown> | undefined)?.cooked_for_me, priorCoach, recentUser });
+      // A rest day on a day already trained (AI testers, 4 Dec 2026): what the app logged today, today, and the card's date.
+      const dayFacts = { liftedToday: context.workout_logged_today === true, today: typeof context.current_local_date === "string" ? context.current_local_date : null, date: (args as Record<string, unknown> | undefined)?.date };
+      const wordsProblem = offerWordsProblem(name, message, { hedged: isHedged(message), scope: (args as Record<string, unknown> | undefined)?.scope, cookedForMe: (args as Record<string, unknown> | undefined)?.cooked_for_me, ...dayFacts, priorCoach, recentUser });
       if (wordsProblem) {
         console.log(`offer-check refused tool=${name} rule=${wordsProblem.rule}`);
         const spoken = await toolReply({

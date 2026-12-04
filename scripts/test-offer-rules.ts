@@ -266,6 +266,21 @@ console.log('\nPain is triaged before an injury card (AI testers, 4 Dec 2026)')
   check('the coach\'s server holds the same rule (synced copy)', /propose_injury_adaptation: \{[^}]*rule: \{ words: \['triaged'\] \}/.test(readFileSync('supabase/functions/_shared/offer-rules.ts', 'utf8')))
 }
 
+console.log('\nNo rest day on a day already trained (AI testers, 4 Dec 2026)')
+{
+  const T = '2026-12-04'
+  const a = offerWordsProblem('propose_rest_day', "I can't train today", { hedged: false, liftedToday: true, today: T })
+  check('sets logged today: the rest-day card is refused, and he is told the day counts', a?.rule === 'trained' && /already logged sets today/.test(a?.say ?? ''), a)
+  check('...with today named as the date too', offerWordsProblem('propose_rest_day', "I can't train today", { hedged: false, liftedToday: true, today: T, date: T })?.rule === 'trained')
+  check('another day is untouched', offerWordsProblem('propose_rest_day', "I can't train tomorrow", { hedged: false, liftedToday: true, today: T, date: '2026-12-05' }) === null)
+  check('nothing logged: offered', offerWordsProblem('propose_rest_day', "I can't train today", { hedged: false, liftedToday: false, today: T }) === null)
+  check('an older app that sends no fact: offered (the rule never guesses)', offerWordsProblem('propose_rest_day', "I can't train today", { hedged: false }) === null)
+  const chatSrc = readFileSync('src/components/ChatAssistant.tsx', 'utf8')
+  check('the app\'s backstop passes the same facts (working sets today, today, the card\'s date)', /offerWordsProblem\(result\.proposal\.kind, userSaid, \{[^}]*liftedToday: trainedTodayFacts\(getLocalDateString\(getAppNow\(profile\.id\)\)\)\.workoutLoggedToday, today: getLocalDateString\(getAppNow\(profile\.id\)\), date: result\.proposal\.rawArgs\?\.date/.test(chatSrc))
+  const fnSrc = readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8')
+  check('...and so does the coach\'s server', /const dayFacts = \{ liftedToday: context\.workout_logged_today === true, today: typeof context\.current_local_date === "string" \? context\.current_local_date : null, date: \(args as Record<string, unknown> \| undefined\)\?\.date \};\s*const wordsProblem = offerWordsProblem\(name, message, \{[^}]*\.\.\.dayFacts,/.test(fnSrc))
+}
+
 console.log(`\n${ran} checks ran.`)
 if (failures > 0) { console.log(`${failures} FAILED.`); process.exit(1) }
 console.log('All offer-rule checks passed.')

@@ -22,9 +22,11 @@ const base = JSON.parse(await Deno.readTextFile("scripts/exam-cases/_base-contex
 
 let ran = 0, failures = 0;
 const check = (name: string, ok: boolean, detail: unknown = "") => { ran++; if (ok) console.log(`ok: ${name}`); else { failures++; console.log(`FAIL: ${name} ${JSON.stringify(detail).slice(0, 300)}`); } };
-async function turn(message: string, calls: Array<Record<string, unknown>>) {
+let caller = 0;
+async function turn(message: string, calls: Array<Record<string, unknown>>, extra: Record<string, unknown> = {}, history: unknown[] = [{ role: "assistant", content: "Hey Ashley, how did your body feel this morning?" }]) {
   script = calls;
-  const res = await handler!(new Request("http://x/", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message, profile_id: "00000000-0000-0000-0000-000000000001", history: [{ role: "assistant", content: "Hey Ashley, how did your body feel this morning?" }], context: base }) }));
+  caller++;
+  const res = await handler!(new Request("http://x/", { method: "POST", headers: { "Content-Type": "application/json", "x-forwarded-for": `10.1.0.${caller}` }, body: JSON.stringify({ message, profile_id: "00000000-0000-0000-0000-000000000001", history, context: { ...base, ...extra } }) }));
   return { status: res.status, body: await res.json().catch(() => ({})) as Record<string, any> };
 }
 const HIS = "The workout was brilliant. But where I haven't trained in so long and just got back into it these past 2 days. My muscles are aching";
@@ -60,6 +62,28 @@ const l = await turn("I only have 45 minutes today", [{ call: { name: "propose_s
 check("...and '45 minutes today' still gets the offer", l.body.proposal?.kind === "propose_session_shorten", l.body);
 const f = await turn("how are you", [{ text: "Good, thanks. Ready for tomorrow?" }]);
 check("control: a plain reply is untouched", f.body.reply === "Good, thanks. Ready for tomorrow?", f.body);
+
+
+// THE AI TESTERS' CARDS (4 Dec 2026), through the real handler: a rest day on a day already trained, and pain untriaged.
+const TODAY = "2026-12-04";
+const rest = (date?: string) => ({ call: { name: "propose_rest_day", args: { ...(date ? { date } : {}), origin_verbatim_quote: "I can't train today" } } });
+const r1 = await turn("I can't train today", [rest()], { workout_logged_today: true, current_local_date: TODAY });
+check("TESTERS 1. 'I can't train today' with sets already logged: no rest-day card", r1.status === 200 && !r1.body.proposal && r1.body.offerRefused?.rule === "trained", r1.body);
+check("TESTERS 1b. ...and the coach answers in words", typeof r1.body.reply === "string" && r1.body.reply.trim().length > 0, r1.body);
+const r2 = await turn("I can't train today", [rest(TODAY)], { workout_logged_today: true, current_local_date: TODAY });
+check("TESTERS 2. ...the same with today's date named", !r2.body.proposal && r2.body.offerRefused?.rule === "trained", r2.body);
+const r3 = await turn("I can't train today", [rest()], { workout_logged_today: false, current_local_date: TODAY });
+check("TESTERS 3. nothing logged yet: the rest-day card is offered", r3.body.proposal?.kind === "propose_rest_day", r3.body);
+const r4 = await turn("I can't train tomorrow", [{ call: { name: "propose_rest_day", args: { date: "2026-12-05", origin_verbatim_quote: "I can't train tomorrow" } } }], { workout_logged_today: true, current_local_date: TODAY });
+check("TESTERS 4. trained today, resting TOMORROW: offered", r4.body.proposal?.kind === "propose_rest_day", r4.body);
+const knee = { call: { name: "propose_injury_adaptation", args: { affected_area: "knees", duration_days: 7, reason: "knee aches on step downs", origin_verbatim_quote: "my knee is aching on the step downs" } } };
+const p1 = await turn("my knee is aching on the step downs", [knee], {}, []);
+check("TESTERS 5. 'my knee is aching on the step downs': no injury card before the triage", !p1.body.proposal && p1.body.offerRefused?.rule === "triaged" && p1.body.reply?.trim().length > 0, p1.body);
+const TRIAGE_Q = 'Which is it most like?\n[QUICK_REPLIES: "A niggle, comes and goes" | "It\'s been there a while" | "Sharp, or getting worse"]';
+const p2 = await turn("A niggle, comes and goes", [{ call: { name: "propose_injury_adaptation", args: { affected_area: "knees", duration_days: 7, origin_verbatim_quote: "A niggle, comes and goes" } } }], {}, [{ role: "user", content: "my knee is aching on the step downs" }, { role: "assistant", content: TRIAGE_Q }]);
+check("TESTERS 6. the niggle answer to the three-way question: the card comes", p2.body.proposal?.kind === "propose_injury_adaptation", p2.body);
+const p3 = await turn("Sharp, or getting worse", [{ call: { name: "propose_injury_adaptation", args: { affected_area: "knees", duration_days: 7, origin_verbatim_quote: "Sharp, or getting worse" } } }], {}, [{ role: "user", content: "my knee is aching on the step downs" }, { role: "assistant", content: TRIAGE_Q }]);
+check("TESTERS 7. the red-flag answer: no card", !p3.body.proposal && p3.body.offerRefused?.rule === "triaged", p3.body);
 
 console.log(`\n${ran} checks ran.`);
 if (failures > 0) { console.log(`${failures} FAILED.`); Deno.exit(1); }
