@@ -14,6 +14,7 @@
 // ---------------------------------------------------------------------------
 import { ROUND_PRESETS, presetForConfig, chipNumbers, totalRoundSeconds, type RoundConfig } from './timer-engine'
 import type { TimerRecord } from './timer-store'
+import { ROUNDS_MAX, ROUNDS_MIN, REST_STEPS, WORK_STEPS, withRest } from './round-setup'
 
 /** The countdown lengths the phone offers as chips (TimersPanel), in minutes. */
 const WATCH_COUNTDOWN_MINUTES = [1, 2, 3, 5, 10, 15, 20, 30] as const
@@ -22,14 +23,15 @@ export interface WatchTimerPresets {
   rounds: { key: string; label: string; line: string }[]
   countdownMinutes: number[]
   /** The watch's round setup screen starts from the phone's last round (his chosen design, 4 Dec 2026). */
-  setup?: { rounds: number; workSeconds: number; restSeconds: number }
+  setup?: { rounds: number; workSeconds: number; restSeconds: number; style?: 'emom' }
   /** The phone's own timer settings, shown on the setup screen: the get-ready seconds and the sound. */
   countdownSeconds?: number
   sound?: boolean
 }
 
-/** The round setup screen's limits (RoundSetup.java): rounds 1-20, work 5 s to 10:00, rest 0 to 10:00. */
-export const WATCH_SETUP_LIMITS = { maxRounds: 20, minWork: 5, maxSeconds: 600 } as const
+/** What the watch says when its setup's numbers are refused (out of the sheet's ranges, missing, or not whole). */
+const WATCH_SETUP_REFUSED = "Your phone couldn't use those numbers, so nothing started."
+const WATCH_NO_SUCH_ROUND = "Your phone doesn't have that round, so nothing started."
 
 /** The round setups the phone offers, his own custom one first when he has one, then the protocols. */
 export function watchTimerPresets(
@@ -44,18 +46,22 @@ export function watchTimerPresets(
   return {
     rounds: [...own, ...ROUND_PRESETS.map(p => ({ key: p.key, label: p.label, line: chipNumbers(p.config, p.label) }))],
     countdownMinutes: [...WATCH_COUNTDOWN_MINUTES],
-    ...(from ? { setup: { rounds: from.rounds, workSeconds: from.workSeconds, restSeconds: Math.max(0, from.restSeconds) } } : {}),
+    // Its style travels with it (an EMOM opens as one); no rest is always an EMOM, the sheet's own rule (withRest).
+    ...(from ? { setup: (({ rounds, workSeconds, restSeconds, style }) => ({ rounds, workSeconds, restSeconds, ...(style === 'emom' ? { style } : {}) }))(withRest(from, Math.max(0, from.restSeconds))) } : {}),
     ...(prefs ? { countdownSeconds: prefs.countdownSeconds, sound: prefs.beepsOn } : {}),
   }
 }
 
-/** Numbers from the watch's setup screen, kept only when whole and inside its limits. */
+/**
+ * Numbers from the watch's setup screen, kept only when whole and inside the phone sheet's own ranges (round-setup.ts,
+ * the same lists RoundSetup.java holds): rounds 1-50, work 10 s to 5:00, rest 0 to 2:00. No rest makes it an EMOM.
+ */
 function setupConfig(e: Record<string, unknown>): RoundConfig | null {
   const n = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) ? v : NaN)
   const rounds = n(e.rounds), work = n(e.workSeconds), rest = n(e.restSeconds)
-  const L = WATCH_SETUP_LIMITS
-  if (!(rounds >= 1 && rounds <= L.maxRounds && work >= L.minWork && work <= L.maxSeconds && rest >= 0 && rest <= L.maxSeconds)) return null
-  return { rounds, workSeconds: work, restSeconds: rest }
+  if (!(rounds >= ROUNDS_MIN && rounds <= ROUNDS_MAX && work >= WORK_STEPS[0] && work <= WORK_STEPS[WORK_STEPS.length - 1]
+    && rest >= REST_STEPS[0] && rest <= REST_STEPS[REST_STEPS.length - 1])) return null
+  return withRest({ rounds, workSeconds: work, restSeconds: rest }, rest)
 }
 
 /** What the watch may ask. A control names the timer it was tapped on (`target`, the lead's review W1). */
@@ -66,6 +72,8 @@ export type WatchTimerCommand =
   | { cmd: 'pause' | 'resume' | 'reset' | 'lap' | 'log'; target: string }
   /** Arrived too late to act on: nothing is done, and the watch is told (W2). */
   | { cmd: 'late'; say: string }
+  /** A setup the phone cannot use: nothing is done, and the watch is told why (the lead's review 3). */
+  | { cmd: 'refused'; say: string }
 
 /** The phone's own timer functions (useTimers), and the record and countdown lead-in as they stand. */
 export interface WatchTimerApi {
@@ -114,7 +122,7 @@ export function watchTimerCommand(e: Record<string, unknown>, now: number): Watc
   if (!Number.isFinite(arrived)) return null
   let c: WatchTimerCommand | null = null
   if (e.cmd === 'start') {
-    if (e.kind === 'round' && e.key === 'setup') { const config = setupConfig(e); if (config) c = { cmd: 'start', kind: 'round', key: 'setup', config } }
+    if (e.kind === 'round' && e.key === 'setup') { const config = setupConfig(e); c = config ? { cmd: 'start', kind: 'round', key: 'setup', config } : { cmd: 'refused', say: WATCH_SETUP_REFUSED } }
     else if (e.kind === 'round' && typeof e.key === 'string') c = { cmd: 'start', kind: 'round', key: e.key }
     else if (e.kind === 'countdown' && typeof e.seconds === 'number' && e.seconds > 0 && e.seconds <= 24 * 3600) c = { cmd: 'start', kind: 'countdown', seconds: Math.round(e.seconds) }
     else if (e.kind === 'stopwatch' || e.kind === 'lap') c = { cmd: 'start', kind: e.kind }
@@ -146,12 +154,13 @@ export function applyWatchTimerCommand(c: WatchTimerCommand, api: WatchTimerApi)
   const r = api.record
   const round = r.mode === 'round'
   if (c.cmd === 'late') return { did: 'too late', say: c.say }
+  if (c.cmd === 'refused') return { did: 'refused', say: c.say }
   if (c.cmd === 'start') {
     if (c.kind === 'round') {
       const preset = ROUND_PRESETS.find(p => p.key === c.key)
       // The setup screen's own numbers (4 Dec 2026), else a tile's preset or his saved round.
       const config = c.key === 'setup' ? c.config : c.key === 'custom' ? api.record.customRoundConfig : preset?.config
-      if (!config) return { did: 'no such round' }
+      if (!config) return { did: 'no such round', say: WATCH_NO_SUCH_ROUND }
       // A SECOND TAP ON A TILE (the lead's review W4) never restarts the round running on it.
       if (round && r.running && sameRound(r.roundConfig, config)) return { did: 'already running', say: `${preset?.label ?? 'Your round'} is already running on your phone.` }
       // ...and on that round PAUSED part-way, carries it on rather than throwing the rounds away (the lead's review S4).
