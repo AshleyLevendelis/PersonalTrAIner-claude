@@ -152,6 +152,9 @@ type DayEdit = { kind: 'shorten' | 'rebuild'; note: string | null; record: Scree
  */
 const dayEditKept = new Map<string, DayEdit>()
 
+/** What the Exercise tab says when the plan was built but never saved (no profile row to keep a set or a week against). */
+const PLAN_NOT_SAVED_LINE = "It was built, but it couldn't be saved, so this screen can't track your week or keep your sets. Set up again when you're back online and it will save."
+
 export function TodayPanel({
   plan,
   mesocycle,
@@ -1639,6 +1642,22 @@ export function TodayPanel({
   /** The line on screen is the week's note — so the week row must not print it again, and its chevron opens the rest. */
   const lineIsWeekNote = coachLine?.source === 'fallback' && todayNudge?.source === 'week-note'
   const weekPhase = weekPhaseLine(currentMesoWeekObj?.block_number, currentMesoWeekObj?.phase_label, { isDeload: currentMesoWeekObj?.is_deload, isCalibrationWeek: currentMesoWeekObj?.isCalibrationWeek })
+
+  // A PLAN THAT WAS NEVER SAVED HAS NO DAY TO TRACK (AI testers, 4 Dec 2026): when setup's save is refused the plan lives
+  // in memory with no profile id, the session's date is empty, and the strip drew "NaN" days, "Invalid Date – Invalid
+  // Date" and a rest-day card on a training day. With nowhere to keep a set or a week, the screen says so, and the plan
+  // itself is still one tap away. After every hook above, so the hook order never changes.
+  if (!today) {
+    return (
+      <div className="space-y-3 rounded-2xl border border-border bg-card p-4" role="status" data-testid="plan-not-saved">
+        <p className="text-[0.9375rem] font-semibold">Your plan isn't saved yet</p>
+        <p className="text-[0.8125rem] text-muted-foreground">{PLAN_NOT_SAVED_LINE}</p>
+        {onOpenProgram && (
+          <Button variant="outline" className="min-h-11" onClick={onOpenProgram} data-testid="plan-not-saved-program">See the plan<ChevronRight className="size-4" aria-hidden /></Button>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-3">

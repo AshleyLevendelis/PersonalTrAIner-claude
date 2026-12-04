@@ -175,7 +175,8 @@ export function WeekContextRow({
     if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) onPage(dx < 0 ? 7 : -7)
   }
   const first = days[0]?.date, last = days[days.length - 1]?.date
-  const shortDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
+  // Never "Invalid Date" on screen (AI testers, 4 Dec 2026): a date that does not read is left out, and so is the range.
+  const shortDate = (d: string) => { const t = new Date(`${d}T12:00:00`); return Number.isNaN(t.getTime()) ? '' : t.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) }
 
   return (
     <div data-tour="extoday">
@@ -330,7 +331,7 @@ export function WeekContextRow({
             })}
           </div>
 
-          {onPage && first && last && (
+          {onPage && first && last && shortDate(first) && shortDate(last) && (
             <div className="mt-1 flex items-center justify-between gap-2" data-testid="strip-pager">
               <button type="button" onClick={() => onPage(-7)} className="flex size-11 items-center justify-center rounded-full text-muted-foreground" aria-label="Show the 7 days before" data-testid="strip-prev">
                 <ChevronLeft className="size-4" aria-hidden />

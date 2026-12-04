@@ -56,6 +56,7 @@ await turn("how much protein should I eat?", { ...NO_BODY, macros: { calories: n
 check("A. a half-filled targets object counts as none: never 'undefined kcal' or 'null kcal'", /HAVE NO CALORIE OR MACRO TARGETS YET/.test(lastPrompt) && !/(?:undefined|null|NaN) kcal|(?:undefined|null)g (?:protein|carbs|fat)/.test(lastPrompt));
 await turn("how much protein should I eat?", NO_BODY);
 check("A. with no targets the coach is told they aren't set, and why (no body details)", /HAVE NO CALORIE OR MACRO TARGETS YET/.test(lastPrompt) && /weight, height and sex/.test(lastPrompt));
+check("A. ...and is never asked to size a meal to a share of targets it doesn't have", !/per-meal budgets/.test(lastPrompt));
 check("A. ...and is never handed a number to quote", !/daily targets are null|null kcal|undefined kcal|NaN/.test(lastPrompt));
 check("A. ...and still gets its training context (the coach can coach)", /CURRENT EXERCISE PLAN/.test(lastPrompt));
 

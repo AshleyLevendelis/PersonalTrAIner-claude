@@ -28,7 +28,7 @@ import { doseNoNumberRoute, PAIN_TRIAGE_QUESTION } from "../_shared/dose-ask.ts"
 import { openerWin, readTrainingFacts } from "../_shared/plan-names-claim.ts";
 import { feelingAskedLine } from "./feeling-asked-line.ts";
 import { whyInPlanReply, whyInPlanLines } from "./why-in-plan-answer.ts";
-import { mealBudgetBlock, nutritionTargetsLines } from "./targets-block.ts";
+import { dailyTargetsLine, mealSlotLines, nutritionTargetsLines } from "./targets-block.ts";
 import type { GeminiLegResult, GeminiPart } from "../_shared/gemini-parts.ts";
 import { userNamedFood, isAdviceQuestion, isEvaluationQuestion, statedDurationsMinutes, eventTiming, statedDurationsSeconds, statedCount, statedEffort, statedDistancesKm, statedMinutes, circuitBlocksStated } from "../_shared/message-evidence.ts";
 
@@ -3326,8 +3326,9 @@ MACRO PRIORITY MATRIX (solve in this order):
 Do NOT guess macro numbers; adjust the ingredient quantities until the meal plan matches the targets.
 
 MEAL SLOT BUDGETS:
-${mealBudgetBlock(context)}
+${dailyTargetsLine(context.macros)}
 ${context.nutrition_reference_weight_kg ? `THEIR PROTEIN AND FAT TARGETS ARE WORKED OUT FROM ${Math.round(context.nutrition_reference_weight_kg)} kg, NOT THEIR FULL WEIGHT (protein needs follow muscle, not total weight). Never work protein or fat out per kilo of their full weight, and never say the target is too low for their weight: the targets above are right. If they ask why, say exactly that in one plain sentence, with no label for their body.` : ''}
+${mealSlotLines(context.macros, context.slot_budgets)}
 
 When replacing a food item, scale the new dish's ingredient weights to hit THAT SLOT'S specific macro budget above. Your "estimated_macros" here is an internal scaling input only, never shown to the user as a verified number — the meal actually applied to the plan comes from a separately verified pool, not your estimate.
 
@@ -3451,7 +3452,7 @@ WORKOUT SPLIT ENFORCEMENT:
 ${context.workout_split_preference === 'ai_recommendation' ? 'The user chose AI-optimized split selection. You may freely restructure days based on their goals.' : `The user explicitly chose "${context.workout_split_preference}" split. You MUST strictly adhere to this architecture. Do NOT suggest or apply changes that violate this split structure unless the user explicitly asks to change it.`}
 
 NUTRITION TARGETS:
-${nutritionTargetsLines(context)}
+${nutritionTargetsLines(context.macros, context.profile)}
 
 STEPS: ${context.steps_summary || 'no step count available for today.'}
 WATER: ${context.water_summary || 'no water total available for today.'}
