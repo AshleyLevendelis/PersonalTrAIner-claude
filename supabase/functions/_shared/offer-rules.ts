@@ -251,6 +251,12 @@ const THIRD_PARTY_COOKS = new RegExp([
   String.raw`\bwork(?:'s|\s+is)?\s+(?:feeds?|feeding|provides?|providing|caters?|catering)\b`,
   String.raw`\b(?:canteen|cafeteria|staff\s+(?:restaurant|canteen|kitchen)|catered|catering|caterers?|mess\s+hall)\b`,
 ].join('|'), 'i')
+// A RESTAURANT OR TAKEAWAY DISH, IN HIS WORDS (exam run of 3 Dec 2026: "I'm going to order the steak frites with a side
+// salad", the night out he had just marked, was refused as his own cooking): ordering a dish, a table booked, eating
+// out, a takeaway or delivery. A kitchen that is not his, so the estimate is the coach's to make. Never food ordered to
+// cook himself ("I ordered chicken from Tesco").
+const GROCERY_ORDER = /\b(?:groceries|grocery|shopping|supermarket|online|tesco|sainsbury'?s|asda|ocado|aldi|lidl|waitrose|morrisons|butcher'?s?)\b/i
+const ORDERED_OUT = /(?<!\bin\s)\border(?:s|ing|ed)?\s+(?!to\b|of\b|in\b)(?:the|a|an|some|my|our|\w+)\b|\b(?:booked\s+a\s+table|table\s+(?:is\s+)?booked|eat(?:ing)?\s+out|(?:meal|dinner|lunch|brunch)\s+out|take-?aways?|room\s+service|on\s+the\s+menu|deliveroo|uber\s*eats|just\s+eat)\b/i
 const COOKS_IT_HIMSELF = /\b(?:I|we)(?:'ll|'m|\s+am)?\s+(?:usually\s+|normally\s+|just\s+|always\s+|tend\s+to\s+|then\s+)?(?:make|makes|making|cook|cooks|cooking|meal[- ]?preps?|meal[- ]?prepping|preps?|prepping|prepare|preparing|batch[- ]?cook\w*|pack|packs|packing|bring|brings|bringing|do|throw\s+together)\b|\bmyself\b|\bmy\s+own\b|\bhome[- ]?made\b|\bfrom\s+home\b/i
 
 /** Does HIS current message say somebody else cooks the meal (or answer the coach by choosing that), with no word of
@@ -260,7 +266,7 @@ const COOKS_IT_HIMSELF = /\b(?:I|we)(?:'ll|'m|\s+am)?\s+(?:usually\s+|normally\s
 export function namesAnotherCook(message: string | null | undefined, priorCoach?: string | null, _recentUser: readonly (string | null | undefined)[] = []): boolean {
   const said = message ?? ''
   if (COOKS_IT_HIMSELF.test(said)) return false
-  if (THIRD_PARTY_COOKS.test(said)) return true
+  if (THIRD_PARTY_COOKS.test(said) || (ORDERED_OUT.test(said) && !GROCERY_ORDER.test(said))) return true
   // HIS DIRECT ANSWER TO THE COACH: the question asked only about meals cooked for him (which days, which meal), and
   // his answer is not a no. An either-or question ("cooked for you, or do you make it?") counts only when his answer
   // picks the cooked side in words, which the line above already reads; a bare yes picks neither.

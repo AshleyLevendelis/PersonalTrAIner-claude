@@ -150,6 +150,16 @@ const ownFlagged = offerWordsProblem('propose_custom_meal', OWN, { hedged: false
 check('his own dinner sent with cooked_for_me is refused, and he is asked how much of each', ownFlagged?.rule === 'elsewhere' && /How much of each/.test(ownFlagged.say), ownFlagged)
 check('...the flag as the string "true" too', offerWordsProblem('propose_custom_meal', OWN, { hedged: false, cookedForMe: 'true' })?.rule === 'elsewhere')
 check('...a canteen lunch with the flag is offered', offerWordsProblem('propose_custom_meal', 'the staff restaurant is doing beef lasagne with a side salad for lunch tomorrow', { hedged: false, cookedForMe: true }) === null)
+// EXAM RUN OF 3 DEC 2026: the night out he had just marked, then the dish he will order. The coach's estimate of it
+// (propose_custom_meal with cooked_for_me) was refused as his own cooking. A restaurant or takeaway is another kitchen.
+const STEAK = "I'm going to order the steak frites with a side salad"
+check('the exam\'s verbatim restaurant order, flagged cooked for him, is offered', offerWordsProblem('propose_custom_meal', STEAK, { hedged: false, cookedForMe: true }) === null, offerWordsProblem('propose_custom_meal', STEAK, { hedged: false, cookedForMe: true }))
+for (const out of ['we\'ve booked a table and I\'ll have the lamb shank', 'getting a takeaway tonight, chicken tikka masala and rice', 'eating out tonight, probably a burger and chips', 'ordering a Deliveroo pizza tonight']) {
+  check(`a restaurant or takeaway dish is offered: "${out}"`, offerWordsProblem('propose_custom_meal', out, { hedged: false, cookedForMe: true }) === null, out)
+}
+for (const own of ['in order to hit my protein I have chicken and rice', 'I ordered chicken breasts from Tesco for dinner', 'I order my groceries online, chicken and rice for dinner', 'I\'m ordering the salmon and I\'ll cook it myself']) {
+  check(`food he orders to cook, or "order" meaning something else, is still his own: "${own}"`, offerWordsProblem('propose_custom_meal', own, { hedged: false, cookedForMe: true })?.rule === 'elsewhere', own)
+}
 check('...and his meal with no flag is untouched by the rule', offerWordsProblem('propose_custom_meal', 'I make it myself', { hedged: false, cookedForMe: false }) === null)
 const index = readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8')
 check('the coach\'s server hands the checkpoint the flag', /offerWordsProblem\(name, message, \{[^}]*cookedForMe: \(args as Record<string, unknown> \| undefined\)\?\.cooked_for_me/.test(index))
