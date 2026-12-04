@@ -13,7 +13,7 @@
 // ---------------------------------------------------------------------------
 import { effortFromRpe } from '@/lib/lift-effort'
 import { useEffect, useRef, useState } from 'react'
-import { watchTodayPayload, watchNowFrom, waitingWatchSets, subscribeWatchSets, dropWatchSets, type WatchRow, type WatchSet, type WatchDay } from '@/lib/watch-session'
+import { watchTodayPayload, watchNowFrom, waitingWatchSets, subscribeWatchSets, dropWatchSets, pendingWatchFinish, type WatchRow, type WatchSet, type WatchDay } from '@/lib/watch-session'
 import { tickForWatchSet, watchSetNeedsFill, deleteForWatchUndo } from '@/lib/watch-ticks'
 import { estimatedMaxHeartRate } from '@/lib/heart-series'
 import { readNextSet } from '@/lib/next-set-label'
@@ -195,8 +195,12 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
   }, [listEl, sets, today, logs, recheck])
 
   if (needYou.length === 0) return null
+  // A FINISH WAITING ON THESE (the lead's review S6): the watch ended the workout, and it finishes here once each is
+  // saved or dismissed.
+  const finishWaits = pendingWatchFinish()?.date === today && needYou.some(n => n.why !== 'effort' && n.set.date === today)
   return (
     <div className="space-y-1 rounded-xl px-3 py-2 text-[0.8125rem] text-muted-foreground bg-[color:var(--surface-raised)]" data-testid="watch-sets-waiting" role="status">
+      {finishWaits && <p data-testid="watch-finish-waits">Your watch ended the workout. It finishes here once these are saved or dismissed.</p>}
       {needYou.map(({ set, why }) => (
         <div key={set.id} className="flex min-h-11 items-center justify-between gap-2" data-watch-set={`${set.name}:${set.setNumber}`}>
           <span className="min-w-0">

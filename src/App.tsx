@@ -3218,6 +3218,8 @@ function App() {
       localStorage.removeItem('mesocycle_cache')
       // Sets ticked on the watch for the OLD plan's session: never pressed onto the new plan's rows.
       localStorage.removeItem('fitplan_watch_sets')
+      // A watch End waiting for the OLD plan's session: never finishes the new plan's.
+      localStorage.removeItem('fitplan_watch_finish')
       setProfile(null)
       setMacros(null)
       // Per-profile derived state — leaving this set leaked the previous

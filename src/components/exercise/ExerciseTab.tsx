@@ -4,7 +4,7 @@ import { blockSwapEnd, blockSwapEndsOn, lastDayOfBlock } from '@/lib/block-swap-
 import { getAppNow, getLocalDateString } from '@/lib/dev-clock'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { whyInYourPlan } from '@/lib/why-in-plan'
-import { getExerciseEntry } from '@/lib/exercise-db'
+import { getExerciseEntry, dayLiftPatterns } from '@/lib/exercise-db'
 import { lazyWithReload } from '@/lib/chunk-reload'
 import { useAppRoute, programHash } from '@/lib/app-route'
 import { useActiveSession } from '@/hooks/useActiveSession'
@@ -136,6 +136,13 @@ export function ExerciseTab({
   const isProgramView = route.kind === 'program'
 
   const [swapTarget, setSwapTarget] = useState<SwapTarget | null>(null)
+  // The day the swap is on, read off the plan: its lifts' patterns decide which warm-ups suit it (dayLiftPatterns).
+  const swapDayPatterns = useMemo(() => {
+    if (!swapTarget || !mesocycle) return undefined
+    const week = mesocycle.find(w => w.week_number === (swapTarget.weekNumber ?? liveWeek))
+    const day = week?.days.find(d => d.day === swapTarget.dayName)
+    return day ? dayLiftPatterns(day.exercises.map(e => e.name)) : undefined
+  }, [swapTarget, mesocycle, liveWeek])
   // THE KIT, FOR GOOD (H34): the SAVED profile's kit, through the one controller Profile's ticks use.
   const kit = kitController && storedProfile ? { profile: storedProfile, controller: kitController } : null
   // WHEN "REST OF BLOCK" ENDS, said on the swap (runs 3-4, M40b; her 10 Oct
@@ -393,6 +400,7 @@ export function ExerciseTab({
           softExercisePreferences={softExercisePreferences}
           onConfirm={handleConfirmSwap}
           impactFor={swapImpact}
+          dayPatterns={swapDayPatterns}
             onReason={handleSwapReason}
           onDislike={requestBan}
           blockEndsOn={swapBlockEndsOn}
@@ -465,6 +473,7 @@ export function ExerciseTab({
         softExercisePreferences={softExercisePreferences}
         onConfirm={handleConfirmSwap}
         impactFor={swapImpact}
+        dayPatterns={swapDayPatterns}
             onReason={handleSwapReason}
         onDislike={requestBan}
         blockEndsOn={swapBlockEndsOn}

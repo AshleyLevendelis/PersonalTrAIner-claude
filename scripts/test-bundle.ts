@@ -264,8 +264,10 @@ console.log('\n1. The libraries are cached separately from the app')
   // MOVED 28 Nov 2026: 508 -> 515, the four-builder merge. MEASURED 507 on the merged tree.
   // MOVED 28 Nov 2026: 515 -> 525, Builder A's fc22a959 (the App props, today's card weights, the plural matcher)
   // merged into the coach branch. MEASURED 515 on the merged tree (exactly on the old line; the check is strict).
-  headroom('a deploy re-downloads', appGzip, 525, 'kB gzipped')
-  check(`a deploy re-downloads ${appGzip} kB gzipped, under 525`, appGzip < 525, appGzip)
+  // MOVED 4 Dec 2026 by the lead (round 16: bodyweight progression, warm-ups that suit the day, pair prices, on top of
+  // rounds 14-15): 525 -> 535. MEASURED 525 on the merged tree (on the line; the check is strict).
+  headroom('a deploy re-downloads', appGzip, 535, 'kB gzipped')
+  check(`a deploy re-downloads ${appGzip} kB gzipped, under 535`, appGzip < 535, appGzip)
 }
 
 console.log('\n2. Two screens no ordinary load needs are not in it')
@@ -389,9 +391,11 @@ console.log('\n2b. The coach is not on the path to first paint')
   // MOVED 1 Dec 2026 by Builder W2: 678 -> 680, the phone's timer on the watch (the timer store now announces each write
   // so the phone-only watch bridge can send it; everything else of it is lazy). MEASURED 677.49 kB on the branch head
   // (7 bytes under the rounding line) and 677.58 with it; the warm-up rows were kept off the first load by moving code.
-  headroom('first paint fetches', firstLoadGzip, 680, 'kB gzipped')
+  // MOVED 4 Dec 2026 by the lead: 680 -> 686, round 16 (bodyweight progression's card line and effort words) on top of
+  // rounds 14-15. MEASURED 681 on the merged tree. Builder B3 is asked to move the next-step code off the first load.
+  headroom('first paint fetches', firstLoadGzip, 686, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
-    firstLoadGzip < 680, { firstLoadGzip, files: firstLoad.map(c => c.name) })
+    firstLoadGzip < 686, { firstLoadGzip, files: firstLoad.map(c => c.name) })
   check('...and neither the coach nor the markdown renderer is among those files',
     !firstLoad.some(c => c.name.startsWith('ChatAssistant') || c.name.startsWith('vendor-markdown')),
     firstLoad.map(c => c.name))
@@ -562,7 +566,9 @@ console.log('\n3. Nothing has crept back up')
   // MOVED 28 Nov 2026: 1760 -> 1775, the same merge (A's fc22a959 into the coach branch). MEASURED 1760 (on the line).
   // MOVED 29 Nov 2026: 1775 -> 1790, the coach's half of his "Delete, with Undo" (propose_session_delete, the turn
   // clock's client words, the rest-day swap). MEASURED 1775 on the branch head, exactly on the line.
-  const APP_CHUNK_BUDGET_KB = 1790
+  // MOVED 4 Dec 2026 by Builder E7b (main at aea8b56f + the sessions-as-done block): 1790 -> 1795. MEASURED 1786 on main
+  // alone, 1793 with it.
+  const APP_CHUNK_BUDGET_KB = 1795
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -957,7 +963,15 @@ console.log('\n3. Nothing has crept back up')
   // reader, why-in-plan, the app's timer asks): MEASURED 3807 with main merged in (round 14); under the line, so it did not move.
   // MOVED 4 Dec 2026 by Builder E7b: 3810 -> 3820, his "Rate todays completed workout" report (the sessions-as-done block
   // the coach gets every turn, session-review.ts, and its reader in the chat). MEASURED 3814 with it, 3807 before (c14c5f0).
-  const TOTAL_BUDGET_KB = 3820
+  // MOVED 4 Dec 2026 by the lead (round 15: the watch End/holds + the coach hello, timer and why-in-plan): 3810 -> 3820.
+  // MEASURED 3812 together.
+  // MOVED 4 Dec 2026 by Builder B3: 3800 -> 3810, a bodyweight lift moves on from his log (the next-step line and its
+  // offer, the effort question and next-set line on bodyweight lifts). MEASURED 3798 on main the same day (2 left),
+  // 3805 with it.
+  // MERGED 4 Dec 2026 by Builder B3 (round 14 + the bodyweight next step, warm-ups that suit the day, pair prices):
+  // MEASURED 3809 together, so 3810 -> 3815.
+  // MERGED 4 Dec 2026 by Builder E7b (main at aea8b56f + the sessions-as-done block): MEASURED 3825 on main alone, 3834 with it, so 3830 -> 3840.
+  const TOTAL_BUDGET_KB = 3840
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

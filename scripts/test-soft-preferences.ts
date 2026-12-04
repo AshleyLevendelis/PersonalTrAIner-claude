@@ -66,7 +66,7 @@ console.log('\n1. The compiler has a real consumer now')
     check(`${rel.split('/').pop()} carries them through`, /softExercisePreferences/.test(readFileSync(join(ROOT, rel), 'utf8')))
   }
   check('the swap list is actually asked with them',
-    /getReplacementCandidates\([^)]*softExercisePreferences\)/.test(readFileSync(join(ROOT, 'src/components/exercise/SwapDialog.tsx'), 'utf8')))
+    /getReplacementCandidates\([^)]*softExercisePreferences[,)]/.test(readFileSync(join(ROOT, 'src/components/exercise/SwapDialog.tsx'), 'utf8')))
 }
 
 console.log('\n2. It REORDERS and never REMOVES')

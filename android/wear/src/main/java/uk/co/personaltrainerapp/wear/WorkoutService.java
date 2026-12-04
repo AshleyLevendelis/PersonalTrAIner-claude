@@ -67,6 +67,8 @@ public class WorkoutService extends Service {
     static final String ACTION_START = "uk.co.personaltrainerapp.wear.START";
     static final String ACTION_END = "uk.co.personaltrainerapp.wear.END";
     static final String ACTION_REST = "uk.co.personaltrainerapp.wear.REST";
+    static final String ACTION_HOLD = "uk.co.personaltrainerapp.wear.HOLD";
+    static final String EXTRA_HOLD_FROM = "holdFrom", EXTRA_HOLD_SECONDS = "holdSeconds", EXTRA_HOLD_EACH = "holdEach";
     // PAUSE AND RESUME A CARDIO SESSION (28 Nov 2026, his approved design C2/C3): the watch's own workout pauses too, so
     // a paused minute adds no distance, steps or calories.
     static final String ACTION_PAUSE = "uk.co.personaltrainerapp.wear.PAUSE";
@@ -99,6 +101,11 @@ public class WorkoutService extends Service {
     /** What the screens draw. Read on the main thread only. */
     static final class Live {
         boolean running;
+        /** A TIMED HOLD running (his live session 4 Dec 2026): its exercise, start (elapsedRealtime), seconds and sides. */
+        String holdId, holdName;
+        long holdStartedAt;
+        int holdTarget;
+        boolean holdPerSide;
         long lastActionAt; // elapsedRealtime of the last start, set or rest (a weights workout ends itself when idle)
         String kind = "";
         String activity = "";
@@ -209,6 +216,21 @@ public class WorkoutService extends Service {
         c.startService(new Intent(c, WorkoutService.class).setAction(ACTION_END));
     }
 
+    /**
+     * A TIMED HOLD (his live session 4 Dec 2026): its buzzes (each hold starting, the last ending) scheduled here, so
+     * they come with the screen off as the rest's do. seconds 0 cancels them (Stop, Back).
+     */
+    static void hold(Context c, long fromElapsed, int seconds, boolean perSide) { hold(c, fromElapsed, seconds, perSide, null, null); }
+
+    /** ...and the hold itself kept here, like the rest, so a screen-off or a recreated screen picks it up where it is. */
+    static void hold(Context c, long fromElapsed, int seconds, boolean perSide, String exerciseId, String name) {
+        LIVE.holdId = seconds > 0 ? exerciseId : null;
+        LIVE.holdName = name;
+        LIVE.holdStartedAt = fromElapsed; LIVE.holdTarget = seconds; LIVE.holdPerSide = perSide;
+        c.startService(new Intent(c, WorkoutService.class).setAction(ACTION_HOLD).putExtra(EXTRA_HOLD_FROM, fromElapsed)
+                .putExtra(EXTRA_HOLD_SECONDS, seconds).putExtra(EXTRA_HOLD_EACH, perSide));
+    }
+
     /** Start, move or (endsAt 0) cancel the rest: a short buzz LiftFlow.warnBeforeMs before the end, a long one at it. */
     static void rest(Context c, long endsAt, long totalMs, String afterId, String next) {
         LIVE.lastActionAt = SystemClock.elapsedRealtime();
@@ -227,6 +249,8 @@ public class WorkoutService extends Service {
     private PowerManager.WakeLock restLock;
     private boolean onFootPlanned;
     private final java.util.List<Runnable> programBuzzes = new java.util.ArrayList<>();
+    private final java.util.List<Runnable> holdBuzzes = new java.util.ArrayList<>();
+    private PowerManager.WakeLock holdLock;
 
     /** Every buzz of a planned session, on time with the screen off (the CPU held for the session plus a minute). */
     private void scheduleProgram() {
@@ -308,6 +332,32 @@ public class WorkoutService extends Service {
             if (LIVE.pMinutes > 0) scheduleProgram();
             showRunning();
             changed();
+        } else if (ACTION_HOLD.equals(action)) {
+            for (Runnable r : holdBuzzes) main.removeCallbacks(r);
+            holdBuzzes.clear();
+            int seconds = intent.getIntExtra(EXTRA_HOLD_SECONDS, 0);
+            if (LIVE.running && seconds > 0) {
+                long from = intent.getLongExtra(EXTRA_HOLD_FROM, SystemClock.elapsedRealtime());
+                boolean each = intent.getBooleanExtra(EXTRA_HOLD_EACH, false);
+                long last = 0;
+                for (long[] b : LiftFlow.holdBuzzes(seconds, each)) {
+                    long[] pattern = IntervalFlow.pattern(b[1] == 1 ? "end" : "work");
+                    Runnable r = () -> vibrate(pattern);
+                    holdBuzzes.add(r);
+                    long in = Math.max(0, from + b[0] - SystemClock.elapsedRealtime());
+                    last = Math.max(last, in);
+                    main.postDelayed(r, in);
+                }
+                // Its own wake lock, so a rest starting or ending never cuts the hold's buzzes short (the lead's review S9).
+                if (holdLock == null) {
+                    holdLock = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "pt:hold");
+                    holdLock.setReferenceCounted(false);
+                }
+                holdLock.acquire(last + 15_000L);
+            } else {
+                if (holdLock != null && holdLock.isHeld()) holdLock.release();
+                if (!LIVE.running) stopSelf();
+            }
         } else if (ACTION_REST.equals(action)) {
             if (LIVE.running) scheduleRest(intent.getLongExtra(EXTRA_REST_ENDS, 0), intent.getStringExtra(EXTRA_REST_NEXT));
             else stopSelf(); // no workout running: never leave a plain service behind
@@ -640,6 +690,11 @@ public class WorkoutService extends Service {
         l.restEndsAt = 0;
         for (Runnable r : programBuzzes) main.removeCallbacks(r);
         programBuzzes.clear();
+        // A hold running at End goes with the workout (the lead's review S9).
+        for (Runnable r : holdBuzzes) main.removeCallbacks(r);
+        holdBuzzes.clear();
+        l.holdId = null;
+        if (holdLock != null && holdLock.isHeld()) holdLock.release();
         l.pMinutes = 0; l.pRounds = 0;
         main.removeCallbacks(warnBuzz);
         main.removeCallbacks(endBuzz);

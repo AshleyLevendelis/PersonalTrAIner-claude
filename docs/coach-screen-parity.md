@@ -140,6 +140,11 @@ header alone. Count what is below before trusting what is here.
   allow, item 12): "Change sets, reps or weight" on every exercise's ⋮, today and a peeked day. NOT BUILT rather than
   decided against: the coach's tool is Builder B's, calling the same `changeExerciseDose` / `changeExerciseWeight` and
   showing their `advice` on the offer.
+- **Taking a bodyweight lift's added-weight offer ("Add 2.5 kg today").** `screen only`, added 4 Dec 2026 with the
+  feature (bodyweight-progression.ts). The coach is told the card's own line, offer included, and can talk it through;
+  the tap is on the row because it changes only today's row (the plan is never written), is read at the moment he is
+  about to lift, and is kept on the phone for that day alone. A coach card for it would be an offer to accept an offer.
+  Revisit if he asks the coach to "add the weight today" and it cannot.
 - **Deleting a walk's route.** `screen only`, added 28 Nov 2026 (his "Save the route"): "Delete route" under the
   logged walk. Deliberately not the coach's: the coach is never told where he went (the points hold where he lives),
   so it has nothing to name the route by. Deleting the walk itself is both surfaces (`propose_cardio_remove`).

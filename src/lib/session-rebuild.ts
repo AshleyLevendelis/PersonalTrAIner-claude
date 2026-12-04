@@ -1,5 +1,5 @@
 import { isExternallyLoaded } from './load-prescription'
-import { getExerciseEntry } from './exercise-db'
+import { getExerciseEntry, dayLiftPatterns } from './exercise-db'
 import type { MesocycleWeek, Exercise, UserProfile } from './types'
 import { getReplacementCandidates, buildReplacementSlot, calibrates, isMainLiftSlot } from './mesocycle-edit'
 import { withCompoundPlaced } from './exercise-plan'
@@ -127,7 +127,7 @@ export async function rebuildDayAroundMainLift(params: RebuildSessionParams): Pr
     // that stays true is not looking at it.
     if (isKeptMain(slot)) { next.push(slot); continue }
 
-    const candidates = getReplacementCandidates(slot.name, profile, exclusions)
+    const candidates = getReplacementCandidates(slot.name, profile, exclusions, undefined, dayLiftPatterns(day.exercises.map(e => e.name)))
     // A LOADED LIFT IS NOT REBUILT INTO AN UNLOADED ONE (his 10 Sep ruling; QA, 14 Nov 2026: Leg Extensions became a band
     // knee drill on a full-gym plan, because the one loaded option was already in the week and the list fell through).
     // The swap sheet only OFFERS the unloaded ones; a rebuild picks, so it keeps the lift instead (mine, CSCS: the same

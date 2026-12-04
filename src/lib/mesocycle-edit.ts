@@ -58,6 +58,8 @@ export function getReplacementCandidates(
   profile: UserProfile,
   exclusions: string[],
   soft?: { liked: string[]; disliked: string[] },
+  /** The day's lifts' patterns (dayLiftPatterns), when the caller knows the day: a warm-up is swapped for one that suits it. */
+  dayPatterns?: string[],
 ): ReplacementCandidate[] {
   // TWO POOLS, AND THE STRICT ONE IS WHAT "MATCHES YOUR STYLE" MEANS.
   //
@@ -85,7 +87,7 @@ export function getReplacementCandidates(
   // already done every bit of filtering. Without them a cross-training
   // suggestion ("a squat, instead of your bench press") arrives unexplained.
   const restingJoints = [...getFlaggedJoints(profile.injuries ?? [])]
-  const ranked = getSmartReplacements(exerciseName, wide, profile.training_experience || 'novice', exclusions, restingJoints)
+  const ranked = getSmartReplacements(exerciseName, wide, profile.training_experience || 'novice', exclusions, restingJoints, dayPatterns)
 
   // IMPROVISED KIT SINKS, IT DOES NOT VANISH. getSmartReplacements ranks on
   // tier, joint stress and muscle overlap and has no equipment term at all, so
