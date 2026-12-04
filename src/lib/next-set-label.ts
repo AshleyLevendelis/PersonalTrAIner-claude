@@ -22,6 +22,8 @@ export interface NextSet {
   weight: string
   /** The weight column's unit: "kg", "kg per hand", "kg (single side)". */
   unit: string
+  /** The weight is ADDED to the body (a belt on a pull-up): said "+15 kg". */
+  added?: boolean
   /** What the tick would save as reps; '' when it would take none. */
   reps: string
   /** The id of the weight box, for when the weight has to be typed. */
@@ -65,6 +67,7 @@ export function readNextSet(root: ParentNode): NextSet | null {
     name,
     weight: tick.dataset.nextWeight ?? '',
     unit: tick.dataset.nextUnit ?? 'kg',
+    added: tick.dataset.nextAdded === '1',
     reps: tick.dataset.nextReps ?? '',
     weightBox: tick.dataset.nextWeightBox ?? '',
     repsBox: tick.dataset.nextRepsBox ?? '',
@@ -87,7 +90,7 @@ export function needsReps(next: NextSet): boolean {
 
 /**
  * "Log set 3 · Bench 80 kg × 6", "Log warm-up 1 · Squat 40 kg × 5",
- * "Log set 2 · Pull-ups × 8", or "Set 1 · Goblet squat: type the weight".
+ * "Log set 2 · Pull-ups × 8", "Log set 2 · Pull-ups +15 kg × 8", or "Set 1 · Goblet squat: type the weight".
  *
  * THE UNIT IS THE COLUMN'S, never a bare "kg" pasted on: 14 per hand printed
  * as "14 kg" reads as a total, the single-implement defect this app has
@@ -110,7 +113,7 @@ export function nextSetParts(next: NextSet): { head: string; tail: string } {
   if (needsReps(next)) return { head: `${next.set || 'Set'} · ${lift}`, tail: ': type the reps' }
   // NO LOAD SAID FOR A BODYWEIGHT SET: "BW", or a 0 the box saves for a move
   // that carries nothing ("Prone Y-T Raises 0 kg" read like a missing number).
-  const load = next.weight === 'BW' || Number(next.weight) === 0 ? '' : ` ${next.weight} ${next.unit}`
+  const load = next.weight === 'BW' || Number(next.weight) === 0 ? '' : ` ${next.added ? '+' : ''}${next.weight} ${next.unit}`
   const reps = next.reps ? ` × ${next.reps}` : ''
   return { head: `Log ${what} · ${lift}`, tail: `${load}${reps}` }
 }

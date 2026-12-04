@@ -17,7 +17,8 @@ import { exerciseCoachLine } from '@/lib/exercise-coach-line'
 import { carriedWeightFor } from '@/lib/set-row'
 import { isExternallyLoaded, splitLoadDisplay, plateStepKg, loadingMode } from '@/lib/load-prescription'
 import { getDoubleProgressionRecommendation, getAddedLoadProgression } from '@/lib/progression-engine'
-import { todaysCardWeights, liveRowExercise, parseRepsHigh, workingCtx } from '@/lib/todays-card-weights'
+import { todaysCardWeights, liveRowExercise, parseRepsHigh, workingCtx, isBodyweightRepLift, bodyweightAllowanceOf, type CardNote } from '@/lib/todays-card-weights'
+import { liveWeekPlanOf, baseWeekLine } from '@/lib/plan-week'
 import { groupExercises, isConditioningDay, mainLiftGroupIndex, resolveCalibrationAnchorIndex, computeSessionSummary, summaryAsItStands, normalizeWarmup, plannedSetProgress, type ExerciseGroup } from '@/lib/session-derive'
 import { supersetTurn, restAfterSupersetSet, type SupersetMember } from '@/lib/superset-turn'
 import { sessionNudge } from '@/lib/session-nudge'
@@ -258,9 +259,11 @@ export function TodayPanel({
 
   const totalWeeks = mesocycle && mesocycle.length > 0 ? mesocycle.length : 4
   const hasMesocycle = mesocycle && mesocycle.length > 0
-  const liveWeekPlan = hasMesocycle
-    ? mesocycle.find(w => w.week_number === liveWeek)?.days || plan
-    : plan
+  // NOT SILENT ANY MORE (4 Dec 2026, his "week 3 and pull ups haven't gone up"): a week the saved plan does not hold
+  // used to fall back to the base plan with no word, and the base plan's reps never climb. It still falls back (a card
+  // is better than none), and now the card says so (plan-week.ts liveWeekPlanOf).
+  const liveWeekResolved = liveWeekPlanOf(hasMesocycle ? mesocycle : null, liveWeek, plan)
+  const liveWeekPlan = liveWeekResolved.days
   const currentMesoWeekObj = hasMesocycle ? mesocycle.find(w => w.week_number === liveWeek) : undefined
 
   // THE DAY ON SCREEN IS A DATE, not a weekday (his ruling 15 Nov 2026: the strip runs from today and pages back and
@@ -1038,7 +1041,24 @@ export function TodayPanel({
   // Its own map, never merged with progressedLoads: one is the weight of the
   // bar and the other is what you hang off yourself.
   const [progressedAddedLoads, setProgressedAddedLoads] = useState<Record<string, number>>({})
-  const [progressionNotes, setProgressionNotes] = useState<Record<string, { note: string; didProgress: boolean; findWeight?: boolean; staleEased?: boolean; related?: string }>>({})
+  const [progressionNotes, setProgressionNotes] = useState<Record<string, CardNote>>({})
+  // AN ADDED LOAD HE TOOK TODAY on a bodyweight lift (bodyweight-progression.ts, 4 Dec 2026): offered, never applied
+  // until he taps; kept for this date only, on the phone, so a reload keeps the box he is logging into.
+  const offerKey = profileId ? `fitplan_added_offer_${profileId}_${today}` : null
+  const [takenOffers, setTakenOffers] = useState<Record<string, number>>({})
+  useEffect(() => {
+    let kept: Record<string, number> = {}
+    try { kept = offerKey ? JSON.parse(localStorage.getItem(offerKey) ?? '{}') ?? {} : {} } catch { kept = {} }
+    setTakenOffers(kept)
+  }, [offerKey])
+  const takeAddedOffer = (name: string, kg: number) => {
+    setTakenOffers(prev => {
+      const next = { ...prev, [name]: kg }
+      try { if (offerKey) localStorage.setItem(offerKey, JSON.stringify(next)) } catch { /* storage blocked: today's screen only */ }
+      return next
+    })
+  }
+  const addedForRows = useMemo(() => ({ ...progressedAddedLoads, ...takenOffers }), [progressedAddedLoads, takenOffers])
   // Answered or dismissed THIS session. The durable record is on the profile;
   // this only stops the card lingering after a tap, since `profile` is a prop
   // and does not refetch mid-session.
@@ -1534,7 +1554,7 @@ export function TodayPanel({
     const exs = workout.exercises
     const groups = groupExercises(exs)
     const inSuperset = new Set(groups.flatMap(g => (g.kind === 'superset' ? g.members.map(m => m.exIndex) : [])))
-    const rows = exs.map(ex => liveRowExercise(ex, { progressedLoads, progressedAddedLoads, layoff, profile, notes: progressionNotes }).rowEx)
+    const rows = exs.map(ex => liveRowExercise(ex, { progressedLoads, progressedAddedLoads: addedForRows, layoff, profile, notes: progressionNotes }).rowEx)
     const anchor = currentMesoWeekObj?.isCalibrationWeek ? resolveCalibrationAnchorIndex(exs) : null
     const anchorEntry = anchor != null ? getExerciseEntry(rows[anchor].name) : null
     const probeIndex = anchor != null && rows[anchor].suggested_load_kg != null && !!anchorEntry && isExternallyLoaded(anchorEntry) ? anchor : null
@@ -1565,7 +1585,7 @@ export function TodayPanel({
   // list's own ticks.
   const watchRows: WatchRow[] | null = showsTodaysSession && workout && isPhoneApp()
     ? workout.exercises.map(ex => {
-        const { rowEx } = liveRowExercise(ex, { progressedLoads, progressedAddedLoads, layoff, profile, notes: progressionNotes })
+        const { rowEx } = liveRowExercise(ex, { progressedLoads, progressedAddedLoads: addedForRows, layoff, profile, notes: progressionNotes })
         const id = ex.id ?? getExerciseId(ex.name)
         return {
           id, name: rowEx.name, sets: rowEx.sets, reps: rowEx.reps,
@@ -1631,6 +1651,9 @@ export function TodayPanel({
 
   return (
     <div className="space-y-3">
+      {liveWeekResolved.missing && (
+        <p className="px-1 text-[0.75rem] text-muted-foreground" role="status" data-testid="base-week-fallback">{baseWeekLine(liveWeek)}</p>
+      )}
       <WeekContextRow
         days={stripWeek.days}
         todayName={todayName}
@@ -1725,7 +1748,7 @@ export function TodayPanel({
         // EXACTLY THE NUMBER THE ROW DRAWS (the review, MUST 3): today's through the row's own function (progression,
         // break easing, the ceiling clamp), another day's the plan's.
         const shownKg = ex?.suggested_load_kg == null ? null
-          : isToday ? (liveRowExercise(ex, { progressedLoads, progressedAddedLoads, layoff, profile, notes: progressionNotes }).rowEx.suggested_load_kg ?? ex.suggested_load_kg)
+          : isToday ? (liveRowExercise(ex, { progressedLoads, progressedAddedLoads: addedForRows, layoff, profile, notes: progressionNotes }).rowEx.suggested_load_kg ?? ex.suggested_load_kg)
           : ex.suggested_load_kg
         const easedNote = isToday && ex && layoff.band !== 'none' && progressionNotes[ex.name]?.note
           ? `Your card had eased it after time off (${progressionNotes[ex.name].note}). If last time felt easy, going back is fine; if not, one session at the eased weight first is the safer step.`
@@ -2247,8 +2270,11 @@ export function TodayPanel({
             sayDay={todayRef.sayDay}
             currentMesoWeekObj={currentMesoWeekObj}
             progressedLoads={progressedLoads}
-            progressedAddedLoads={progressedAddedLoads}
+            progressedAddedLoads={addedForRows}
             progressionNotes={progressionNotes}
+            mesocycle={mesocycle}
+            takenOffers={takenOffers}
+            onAcceptAddedOffer={takeAddedOffer}
             layoff={layoff}
             profile={profile}
             lateInPregnancyToday={lateInPregnancy(profile, today)}
@@ -2421,6 +2447,9 @@ function ExerciseList({
   progressedLoads,
   progressedAddedLoads,
   progressionNotes,
+  mesocycle,
+  takenOffers = {},
+  onAcceptAddedOffer,
   layoff,
   profile,
   lateInPregnancyToday = false,
@@ -2443,7 +2472,12 @@ function ExerciseList({
   currentMesoWeekObj?: MesocycleWeek
   progressedLoads: Record<string, number>
   progressedAddedLoads: Record<string, number>
-  progressionNotes: Record<string, { note: string; didProgress: boolean; findWeight?: boolean; staleEased?: boolean; related?: string }>
+  progressionNotes: Record<string, CardNote>
+  /** For what opens added weight on a bodyweight lift (the plan already loading it). */
+  mesocycle?: MesocycleWeek[] | null
+  /** Added loads taken today, by lift. */
+  takenOffers?: Record<string, number>
+  onAcceptAddedOffer?: (name: string, kg: number) => void
   /** From 28 weeks pregnant: no weight goes up by itself today. */
   lateInPregnancyToday?: boolean
   /** The first session back after a break (layoff.ts): eases every number on the row. */
@@ -2575,6 +2609,14 @@ function ExerciseList({
       // ASK HOW IT FELT, once the lift's sets are done: a loaded lift with a number, in a week where the answer
       // can mean something. Not a deload (light on purpose), not the calibration week (already a search).
       askEffort: asksEffort(ex, currentMesoWeekObj),
+      // A BODYWEIGHT LIFT IN REPS (4 Dec 2026): its effort words, the next-set line and the added-load offer.
+      // One allowance (the plan's own gates for a belt) for the offer, the next-set line and the effort words.
+      bodyweightLift: isBodyweightRepLift(ex) ? {
+        allowance: bodyweightAllowanceOf(ex, { profile, mesocycle, currentWeek: currentMesoWeekObj, layoff }),
+        belted: rowEx.suggested_added_load_kg != null,
+      } : null,
+      onAcceptAddedOffer: onAcceptAddedOffer ? (kg: number) => onAcceptAddedOffer(ex.name, kg) : undefined,
+      addedOfferTaken: takenOffers[ex.name] != null,
       onOpenPlateCalc,
       onOpenHistory,
       onOpenDetail,
@@ -2654,8 +2696,9 @@ function ExerciseList({
 // ASK HOW IT FELT, once the lift's sets are done: a loaded lift with a number, in a week where the answer can mean
 // something. Not a deload (light on purpose), not the calibration week (already a search). The row and the watch ask by
 // this one rule (W-C 6).
-function asksEffort(ex: { suggested_load_kg?: number | null }, week: { is_deload?: boolean; isCalibrationWeek?: boolean } | undefined): boolean {
-  return ex.suggested_load_kg != null && !week?.is_deload && !week?.isCalibrationWeek
+function asksEffort(ex: WorkoutDay['exercises'][number], week: { is_deload?: boolean; isCalibrationWeek?: boolean } | undefined): boolean {
+  // AND A BODYWEIGHT LIFT IN REPS (4 Dec 2026): "Too easy" moves it on to a harder version (bodyweight-progression.ts).
+  return (ex.suggested_load_kg != null || isBodyweightRepLift(ex)) && !week?.is_deload && !week?.isCalibrationWeek
 }
 
 function parseRestSeconds(rest: string): number {

@@ -56,6 +56,7 @@ export function SwapDialog({
   softExercisePreferences,
   onConfirm,
   impactFor,
+  dayPatterns,
   onReason,
   onDislike,
   blockEndsOn,
@@ -84,6 +85,8 @@ export function SwapDialog({
    * render a list nobody has decided from yet.
    */
   impactFor?: (candidate: ExerciseEntry) => Promise<{ cost: string | null; balancing: string | null }>
+  /** The patterns of the day's own lifts (dayLiftPatterns): a warm-up is swapped for one that suits the day. */
+  dayPatterns?: string[]
   /**
    * WHY FIRST. The four answers a swap can have route to four different
    * things, and two of them are not swaps at all — "it hurts" is the injury
@@ -128,7 +131,7 @@ export function SwapDialog({
   }
 
   const replacements = target && profile
-    ? getReplacementCandidates(target.exerciseName, profile, exclusions, softExercisePreferences)
+    ? getReplacementCandidates(target.exerciseName, profile, exclusions, softExercisePreferences, dayPatterns)
     : []
   // ONE LIST, MARKED PER ROW — Ashley's ruling, 18 Sep 2026, settling the
   // collision between her 10 Sep rule (a loaded lift is never offered an

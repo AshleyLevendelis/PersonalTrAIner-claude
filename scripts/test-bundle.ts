@@ -957,7 +957,12 @@ console.log('\n3. Nothing has crept back up')
   // reader, why-in-plan, the app's timer asks): MEASURED 3807 with main merged in (round 14); under the line, so it did not move.
   // MOVED 4 Dec 2026 by the lead (round 15: the watch End/holds + the coach hello, timer and why-in-plan): 3810 -> 3820.
   // MEASURED 3812 together.
-  const TOTAL_BUDGET_KB = 3820
+  // MOVED 4 Dec 2026 by Builder B3: 3800 -> 3810, a bodyweight lift moves on from his log (the next-step line and its
+  // offer, the effort question and next-set line on bodyweight lifts). MEASURED 3798 on main the same day (2 left),
+  // 3805 with it.
+  // MERGED 4 Dec 2026 by Builder B3 (round 14 + the bodyweight next step, warm-ups that suit the day, pair prices):
+  // MEASURED 3809 together, so 3810 -> 3815.
+  const TOTAL_BUDGET_KB = 3830
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

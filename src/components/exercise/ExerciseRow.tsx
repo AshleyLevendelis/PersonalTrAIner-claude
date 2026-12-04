@@ -22,6 +22,7 @@ import { AddedLoadChip } from './AddedLoadChip'
 import { CalibrationCue } from './CalibrationCue'
 import { SetGrid, type SetGridProps } from './SetGrid'
 import type { Exercise, ExerciseSetLog } from '@/lib/types'
+import type { BodyweightAllowance } from '@/lib/bodyweight-progression'
 
 // ---------------------------------------------------------------------------
 // The repeated unit for the today view's exercise list (LAYOUT-DESIGN.md
@@ -39,7 +40,16 @@ export interface ExerciseRowProps {
   dayName: string
   supersetLabel?: string
   loadSource: LoadSource | undefined
-  progressionNote?: { note: string; didProgress: boolean }
+  progressionNote?: { note: string; didProgress: boolean; bodyweight?: { kind: string; offerKg?: number; fromKg?: number } }
+  /**
+   * A BODYWEIGHT LIFT COUNTED IN REPS (bodyweight-progression.ts, 4 Dec 2026): what opens added weight to him, for the
+   * effort words and the next-set line. Null or absent on every other row.
+   */
+  bodyweightLift?: { allowance: BodyweightAllowance | null; belted: boolean } | null
+  /** Takes the offered added weight for TODAY only: the row then carries it, and the box logs it as added weight. */
+  onAcceptAddedOffer?: (kg: number) => void
+  /** The offer was taken today: the line says so instead of offering again. */
+  addedOfferTaken?: boolean
   showCalibrationCue?: boolean
   /**
    * Week 1 with nothing verified yet.
@@ -96,6 +106,9 @@ export function ExerciseRow({
   supersetLabel,
   loadSource,
   progressionNote,
+  bodyweightLift = null,
+  onAcceptAddedOffer,
+  addedOfferTaken = false,
   showCalibrationCue,
   isCalibrationWeek,
   askEffort,
@@ -357,6 +370,26 @@ export function ExerciseRow({
             />
           )}
         </div>
+        {/* THE NEXT STEP ON A BODYWEIGHT LIFT, FROM HIS LOG (4 Dec 2026): LoadChip draws its note only beside a weight,
+            and AddedLoadChip never drew one, so a chin-up's line had nowhere to go. An added load is OFFERED (his 1 Sep
+            rule), one tap, today only. */}
+        {progressionNote && (progressionNote.bodyweight || ex.suggested_added_load_kg != null) && (
+          <div className="flex flex-col gap-1" data-testid="bodyweight-next-step" data-kind={progressionNote.bodyweight?.kind ?? 'added'}>
+            <span className={`text-[0.625rem] italic ${progressionNote.didProgress ? 'text-primary-text' : 'text-muted-foreground/80'}`}>
+              {addedOfferTaken ? `+${progressionNote.bodyweight?.offerKg ?? ''} kg for today: log the reps you get, and the next step is offered from there.` : progressionNote.note}
+            </span>
+            {progressionNote.bodyweight?.kind === 'add_load' && progressionNote.bodyweight.offerKg != null && onAcceptAddedOffer && !addedOfferTaken && (
+              <button
+                type="button"
+                data-testid="accept-added-offer"
+                onClick={() => onAcceptAddedOffer(progressionNote.bodyweight!.offerKg!)}
+                className="self-start min-h-11 rounded-full border border-primary px-3 text-[0.75rem] font-medium text-primary-text"
+              >
+                Add {progressionNote.bodyweight.offerKg - (progressionNote.bodyweight.fromKg ?? 0)} kg today
+              </button>
+            )}
+          </div>
+        )}
         {showCalibrationCue && <CalibrationCue hasLoad={ex.suggested_load_kg != null} atStatedLimit={ex.load_hold === 'stated_limit'} />}
         {ex.selection_note && (
           <div>
@@ -386,7 +419,10 @@ export function ExerciseRow({
           restTime={ex.rest}
           insideSuperset={!!supersetLabel}
           tier={ex.tier}
-          suggestedLoadKg={ex.suggested_load_kg}
+          // AN ADDED LOAD FILLS THE BOX (4 Dec 2026): on a lift that takes one, the box means added weight
+          // (SetGrid takesAddedLoad), so its figure is the one the chip shows. A blank tick had logged bodyweight.
+          suggestedLoadKg={ex.suggested_load_kg ?? ex.suggested_added_load_kg ?? null}
+          bodyweightLift={bodyweightLift}
           loadUnitLabel={loadParts?.unit}
           perSetLoadKg={ex.per_set_load?.map(s => s.load_kg)}
           loadIsEstimate={loadIsUnverified}

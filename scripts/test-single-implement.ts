@@ -31,7 +31,7 @@
 import { EXERCISE_DATABASE, getExerciseEntry, type ExerciseEntry } from '../src/lib/exercise-db'
 import {
   prescribeLoad, loadingMode, isPerSideLoad, labelModeForEntry, statedCeilingKg,
-  isExternallyLoaded, isLowerBodyMovement,
+  isExternallyLoaded, isLowerBodyMovement, DUMBBELL_PAIR_OF_BAR,
 } from '../src/lib/load-prescription'
 import { getReplacementCandidates } from '../src/lib/mesocycle-edit'
 import type { UserProfile } from '../src/lib/types'
@@ -180,12 +180,15 @@ for (const name of ['Dumbbell Bench Press', 'Dumbbell Rows', 'Lateral Raises', '
 // Stated as a ratio rather than a constant: the same movement, priced as one
 // implement instead of a pair, must come out ROUGHLY DOUBLE. Not exactly —
 // both ends round to the nearest real plate, so a 14 pairs with a 30.
-for (const name of ['Dumbbell Bench Press', 'Lateral Raises', 'Dumbbell Curls']) {
+// A curl is priced from a bar's figure, and since 4 Dec 2026 a pair takes 0.8 of it (his shrugs), so its per-hand
+// number is 0.4 of one implement: the same band, the pair factor taken out first.
+for (const [name, pair] of [['Dumbbell Bench Press', 1], ['Lateral Raises', 1], ['Dumbbell Curls', DUMBBELL_PAIR_OF_BAR]] as const) {
   const e = byName(name)
   const perHand = kg(e)
   const asOne = kg({ ...e, equipment: ['dumbbell'] } as ExerciseEntry)
-  check(`${name}'s per-hand number really is half the one-implement number`,
-    perHand !== null && asOne !== null && asOne >= perHand * 1.7 && asOne <= perHand * 2.4,
+  const one = asOne === null ? null : asOne * pair
+  check(`${name}'s per-hand number really is half the one-implement number${pair < 1 ? ', after the pair\'s 0.8' : ''}`,
+    perHand !== null && one !== null && one >= perHand * 1.7 - 1e-9 && one <= perHand * 2.4 + 1e-9,
     { perHand, asOne })
 }
 
