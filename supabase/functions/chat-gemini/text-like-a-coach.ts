@@ -32,6 +32,7 @@ import { readLiftDoses } from '../_shared/dose-claim.ts'
 import { withoutTics, type TicContext } from './stock-phrases.ts'
 import { withoutRepeatFeelingQuestion } from '../_shared/feeling-asked.ts'
 import { readFeelingAsked } from './feeling-asked-line.ts'
+import { withoutTimerClaims } from './timer-claims.ts'
 
 /** A markdown header line — "# X" to "###### X" — becomes "X". */
 const HEADER = /^[ \t]{0,3}#{1,6}[ \t]+(.+?)[ \t]*#*[ \t]*$/gm
@@ -67,7 +68,8 @@ export function textLikeACoach(text: string, ctx: TicContext = {}): string {
     .replace(/\n{3,}/g, '\n\n')
   // ONE CHECK-IN A DAY (his live report, 4 Dec 2026): a second "how are you feeling?" today, when he did not raise it,
   // goes, and its buttons with it.
-  return withoutRepeatFeelingQuestion(withoutTics(plain, ctx), !!ctx.feelingAskedToday, ctx.userMessage)
+  // NO TIMER STARTED BY THE COACH (his live report, 4 Dec 2026): it has no timer tool; the app starts timers.
+  return withoutRepeatFeelingQuestion(withoutTimerClaims(withoutTics(plain, ctx)), !!ctx.feelingAskedToday, ctx.userMessage)
 }
 
 /** What the door needs to know about the conversation, read off the request the client sent. */

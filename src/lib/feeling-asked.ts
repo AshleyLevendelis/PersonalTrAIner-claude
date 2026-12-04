@@ -23,6 +23,8 @@ const FEELING_ASKS: readonly RegExp[] = [
   /\benergy (?:feeling|levels?|like)\b/i,
   /\bhow(?:'s| is) the body\b/i,
   /\bfeeling (?:today|this morning|fresh|ready|up for)\b/i,
+  // "How are the rest of your pulling sets feeling this morning?" (his live report, 07:27, mid-session): the session, not a body part.
+  /\bhow (?:are|is|'s|do|did) (?:the |your |those |these )?(?:rest of (?:the |your )?)?(?:[\w-]+ ){0,2}(?:sets?|session|workout|lifts?|training|reps|pulls?|pulling|pushing|legs|body)\b[^?]*\bfeel(?:s|ing)?\b/i,
 ]
 
 /** True when this one sentence is a question about how he feels today. */

@@ -61,6 +61,11 @@ check("D2. ...and the coach was told, in its CONTEXT", /ALREADY ASKED TODAY: at 
 const e = await turn("What should I focus on today to get the most out of my workout?", [REPEAT]);
 check("D3. not asked today: the question stays", /energy/i.test(e.body.reply ?? ""), e.body);
 
+const TIMER = "Starting a 40-second timer for you now. The stopwatch will run for 40 seconds — use it for your rest between sets or to time your side planks. How are the rest of your pulling sets feeling this morning?";
+const f = await turn("can you time my rest between the chin up sets, 40 seconds", [TIMER], { feeling_asked_today: { question: "Feeling good for it?", clock: "5:49 AM", answer: "Feeling good" } });
+check("E1. his 07:27 reply through the real door: no claim, no feeling question, the app's one-tap line", f.status === 200 && f.body.reply === "A 40s countdown is one tap below.", f.body);
+check("E2. ...and the coach is told the app starts timers", /THE APP STARTS TIMERS, NEVER YOU/.test(lastPrompt));
+
 console.log(`\n${ran} checks ran, ${failures} failed.`);
 if (failures > 0) { console.log("verify:chat-hello-dec4 FAILED"); Deno.exit(1); }
 console.log("verify:chat-hello-dec4 PASSED");

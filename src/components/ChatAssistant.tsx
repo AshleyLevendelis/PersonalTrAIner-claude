@@ -105,6 +105,7 @@ import { appAsksFirst } from '@/lib/app-asks-first'
 import { logDayFor, refusalToTakeOff, type PastLogDay } from '@/lib/chat-log-date'
 import { planStartDate } from '@/lib/program-calendar'
 import { feelingAskedToday } from '@/lib/feeling-asked'
+import { parseTimerRequest, timerStartedLine, timerLineInReply, lengthLabel, ROUND_RUNNING_LINE, type TimerRequest } from '@/lib/timer-request'
 import { whyInYourPlanFor } from '@/lib/why-in-plan'
 import { ask, whichOne, didNotSave, bestReadingOf, recordPhrase, weeksOnPlanSentence, turnedDownLine, whenSaid, NOT_LOADED_YET, WEEK_NOT_LOADED, RECEIPTS, RECEIPTS_UNDONE, SESSION_KIND_BLOCK_ADDED, sessionKindOtherDayDone, LOG_WORDS, OFFER_UNREACHABLE, SCOPE, MORE_MEALS, DAY_MOVE, REBALANCE, PLAN_RESTART, layoffCardLine, coachShortcutLabel, opensTodaysSession, READY_YES } from '@/lib/coach-voice'
 import { layoffStatus, NO_LAYOFF, easesWeights, type LayoffStatus } from '@/lib/layoff'
@@ -8509,6 +8510,21 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       return
     }
 
+    // "START A 40S TIMER" IS THE APP'S (his live report, 4 Dec 2026): it starts the countdown at that length on Tools and
+    // keeps a line with a button to open it again, before the coach is asked (timer-request.ts).
+    const timerAsk = parseTimerRequest(userText)
+    if (timerAsk) {
+      persistUserMessage(userText, sent)
+      const line = startRequestedTimer(timerAsk)
+      const lineId = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : undefined
+      setMessages(prev => [...prev, { id: lineId, role: 'assistant' as const, content: line, status: 'complete' as const, created_at: new Date().toISOString() }])
+      if (profile.id) {
+        void supabase.from('chat_messages').insert({ ...(lineId ? { id: lineId } : {}), profile_id: profile.id, role: 'assistant', content: line, status: 'complete' })
+          .then(({ error }) => { if (error) console.error('timer request: the line was not saved', error) })
+      }
+      return
+    }
+
     const openAsk = parseOpenRequest(userText)
     if (openAsk) {
       persistUserMessage(userText, sent)
@@ -10540,6 +10556,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       timers.setRoundFullScreen(true)
     } else if (roundLive) {
       timers.setRoundFullScreen(true)
+    } else if (suggestion.kind === 'countdown') {
+      timers.startCountdown(suggestion.seconds * 1000)
+      timers.requestScreenOpen()
     } else {
       timers.startClock(suggestion.kind)
       timers.requestScreenOpen()
@@ -10549,7 +10568,30 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
   const timerButtonLabel = (suggestion: TimerSuggestion): string => {
     if (suggestion.kind === 'round') return `${blockShape(suggestion.config)} · ${startLabel(intervalLeadIn)}`
     if (roundLive) return 'A round is running · Open it'
+    if (suggestion.kind === 'countdown') return `Start a ${lengthLabel(suggestion.seconds)} countdown`
     return suggestion.kind === 'lap' ? 'Start the lap timer' : 'Start the stopwatch'
+  }
+  /**
+   * "START A 40S TIMER" (his live report, 4 Dec 2026): the app starts it, never the coach (timer-request.ts). A live
+   * round is never wiped: the line then says it is running, and its button opens it.
+   */
+  const startRequestedTimer = (req: TimerRequest): string => {
+    if (req.kind === 'open' || roundLive) {
+      if (roundLive) timers.setRoundFullScreen(true)
+      else timers.requestScreenOpen()
+      window.location.hash = tabHash('tools')
+      return roundLive ? ROUND_RUNNING_LINE : timerStartedLine(req)
+    }
+    if (req.kind === 'countdown') timers.startCountdown(req.seconds * 1000)
+    else timers.startClock(req.kind)
+    timers.requestScreenOpen()
+    window.location.hash = tabHash('tools')
+    return timerStartedLine(req)
+  }
+  const openTimers = () => {
+    if (roundLive) timers.setRoundFullScreen(true)
+    else timers.requestScreenOpen()
+    window.location.hash = tabHash('tools')
   }
 
   /** The video buttons for the coach message at `index`: only under a reply to his how-to or video ask (exercise-video.ts). */
@@ -10839,6 +10881,18 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
                               )
                               // "OPEN THE PLATE CALCULATOR" (his request 16 Nov 2026): under the app's own "Opened ..." line, a button
                               // to open it again, read back from that line so it survives a reload.
+                              // The app's own "Started a 40s countdown." line: a button to open the timer again (timer-request.ts).
+                              if (msg.role === 'assistant' && timerLineInReply(msg.content)) return (
+                                <button
+                                  type="button"
+                                  data-testid="open-timer"
+                                  onClick={openTimers}
+                                  className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-full border border-primary/60 px-3.5 text-[0.8125rem] font-medium text-primary-text"
+                                >
+                                  <Timer className="size-4" aria-hidden />
+                                  Open the timer
+                                </button>
+                              )
                               const opened = msg.role === 'assistant' ? openTargetInReply(msg.content) : null
                               if (opened) return (
                                 <button

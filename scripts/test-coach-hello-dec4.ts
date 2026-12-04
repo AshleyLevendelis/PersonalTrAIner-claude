@@ -20,6 +20,10 @@ import { pickUnprompted } from '../src/lib/coach-nudge'
 import { whyInPlanReply, whyInPlanLines, asksWhyInPlan } from '../supabase/functions/chat-gemini/why-in-plan-answer.ts'
 import { whyInYourPlanFor } from '../src/lib/why-in-plan'
 import { getExerciseEntry } from '../src/lib/exercise-db'
+import { parseTimerRequest, timerStartedLine, timerLineInReply, ROUND_RUNNING_LINE, secondsNamed } from '../src/lib/timer-request'
+import { parseTimerSuggestion } from '../src/lib/timer-engine'
+import { withoutTimerClaims, timerClaimIn, TIMER_CLAIM_FLOOR } from '../supabase/functions/chat-gemini/timer-claims.ts'
+import { appAnswered, buttonsUnder } from './coach-exam-hard-rules'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (p: string) => readFileSync(join(root, p), 'utf8')
@@ -141,6 +145,37 @@ console.log('\n5. Why it is in his plan: the app\'s reason, or none (his live re
   const fn = strip(read('supabase/functions/chat-gemini/index.ts'))
   check('the server answers before the model is asked', fn.indexOf('whyInPlanReply(message, context.why_in_plan)') > 0 && fn.indexOf('whyInPlanReply(message, context.why_in_plan)') < fn.indexOf('const geminiKey = Deno.env.get("GEMINI_KEY")'))
   check('...and the prompt carries the reason and the rule against a story', /\$\{whyInPlanLines\(message, context\.why_in_plan\)\}/.test(fn) && /NEVER A STORY OF YOUR OWN FOR WHY AN EXERCISE IS IN THEIR PLAN/.test(fn))
+}
+
+console.log('\n6. "Start a 40s timer" is the app\'s (his live report, 07:27)')
+{
+  const eq = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+  check('his words start a 40s countdown', eq(parseTimerRequest('Start a 40s timer'), { kind: 'countdown', seconds: 40 }))
+  check('...and the ways a length is asked', eq(parseTimerRequest('set a 2 minute timer'), { kind: 'countdown', seconds: 120 }) && eq(parseTimerRequest('countdown 90 seconds'), { kind: 'countdown', seconds: 90 })
+    && eq(parseTimerRequest('rest timer 60s'), { kind: 'countdown', seconds: 60 }) && eq(parseTimerRequest('can you start a 1:30 timer'), { kind: 'countdown', seconds: 90 }) && eq(parseTimerRequest('40 second timer please'), { kind: 'countdown', seconds: 40 }) && eq(parseTimerRequest('can you start a 40s timer?'), { kind: 'countdown', seconds: 40 }))
+  check('a bare "start a timer" opens the timers; "start the stopwatch" starts it', eq(parseTimerRequest('start a timer'), { kind: 'open' }) && eq(parseTimerRequest('start the stopwatch'), { kind: 'stopwatch' }))
+  check('...never a question or a message that is not a timer ask', parseTimerRequest('How long should my rest timer be?') === null && parseTimerRequest('should I set a 60s timer for my rest?') === null && parseTimerRequest('start my workout') === null && parseTimerRequest('set 3 of bench done') === null && parseTimerRequest('can you time my rest between the chin up sets, 40 seconds') === null)
+  check('the app\'s line is read back after a reload (its button comes back)', timerLineInReply(timerStartedLine({ kind: 'countdown', seconds: 40 })) && timerStartedLine({ kind: 'countdown', seconds: 40 }) === 'Started a 40s countdown.' && timerLineInReply(timerStartedLine({ kind: 'countdown', seconds: 90 })) && timerLineInReply(ROUND_RUNNING_LINE) && !timerLineInReply('Started a 40s countdown, nice.'))
+  const HIS = "Starting a 40-second timer for you now. The stopwatch will run for 40 seconds — use it for your rest between sets or to time your side planks. How are the rest of your pulling sets feeling this morning?"
+  check('his coach reply names a length: the button is a 40s countdown, never the stopwatch', eq(parseTimerSuggestion(HIS), { kind: 'countdown', seconds: 40 }), parseTimerSuggestion(HIS))
+  check('...the stopwatch only counts up with no length; a round keeps its numbers', eq(parseTimerSuggestion('Use the stopwatch and go for time.'), { kind: 'stopwatch' }) && parseTimerSuggestion('30 seconds on, 30 seconds rest, 10 rounds')?.kind === 'round' && parseTimerSuggestion('Rest 90 seconds between sets.') === null)
+  check('the lengths are read as said', secondsNamed('40-second') === 40 && secondsNamed('2 minutes') === 120 && secondsNamed('1:30') === 90 && secondsNamed('a minute') === 60 && secondsNamed('3 sets') === null)
+  const fixed = withoutTimerClaims(HIS)
+  check('the coach\'s claim to start it becomes the app\'s one-tap line; the second claim goes', fixed.startsWith('A 40s countdown is one tap below.') && !/Starting|will run/.test(fixed), fixed)
+  check('...and the chat reads that line as a 40s countdown', eq(parseTimerSuggestion(fixed), { kind: 'countdown', seconds: 40 }))
+  check('an instruction to HIM is not a claim, nor a question', withoutTimerClaims('Start a 40s timer between sets and keep the rows strict.') === 'Start a 40s timer between sets and keep the rows strict.' && !timerClaimIn('Want a 40s timer?') && timerClaimIn("I'll start your timer now.") && timerClaimIn('Your timer is running.'))
+  check('a reply that is only a claim with no length leaves the app\'s honest line', withoutTimerClaims("I've started the stopwatch for you.") === TIMER_CLAIM_FLOOR)
+  const ctx = ticContextOf({ message: 'Start a 40s timer', context: { feeling_asked_today: { question: 'Feeling good for it?', clock: '5:49 AM', answer: 'Feeling good' } } })
+  check('through the exit door, after the hello asked: the line alone, no claim and no feeling question', textLikeACoach(HIS, ctx) === 'A 40s countdown is one tap below.', textLikeACoach(HIS, ctx))
+  check('...his mid-session feeling question is read as one; a body part is not', isFeelingQuestion('How are the rest of your pulling sets feeling this morning?') && isFeelingQuestion('How are your sets feeling?') && !isFeelingQuestion("How's the shoulder feeling?"))
+  const chat = strip(read('src/components/ChatAssistant.tsx'))
+  const send = chat.indexOf('const timerAsk = parseTimerRequest(userText)')
+  check('the chat answers the ask before screens and before the coach', send > 0 && send < chat.indexOf('const openAsk = parseOpenRequest(userText)') && send < chat.indexOf('setIsLoading(true)', send))
+  check('...starting the countdown at the length he said, on Tools', /if \(req\.kind === 'countdown'\) timers\.startCountdown\(req\.seconds \* 1000\)/.test(chat) && /data-testid="open-timer"/.test(chat) && /timerLineInReply\(msg\.content\)/.test(chat))
+  check('...and a suggested countdown starts a countdown, labelled with its length', /suggestion\.kind === 'countdown'\) \{\s*timers\.startCountdown\(suggestion\.seconds \* 1000\)/.test(chat) && /Start a \$\{lengthLabel\(suggestion\.seconds\)\} countdown/.test(chat))
+  const fn = read('supabase/functions/chat-gemini/index.ts')
+  check('the coach is told the app starts timers, and a length is a countdown', /THE APP STARTS TIMERS, NEVER YOU/.test(fn) && /that is a countdown, never the stopwatch/.test(fn))
+  check('the exam marks the turn he saw: the app\'s line and its button', eq(appAnswered({ user: 'Start a 40s timer' }), { line: 'Started a 40s countdown.', button: 'Open the timer' }) && buttonsUnder({ reply: fixed }).includes('Start a 40s countdown'))
 }
 
 console.log('\n4. One rule, two copies')

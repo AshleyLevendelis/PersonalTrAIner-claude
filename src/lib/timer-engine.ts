@@ -1,3 +1,4 @@
+import { secondsNamed } from './timer-request'
 import { readRoundSuggestion, isSensibleRoundConfig } from './round-reader'
 // ---------------------------------------------------------------------------
 // Pure timer math for the standalone stopwatch/lap/round timers — no I/O, no
@@ -589,6 +590,7 @@ export { isSensibleRoundConfig }
  */
 export type TimerSuggestion =
   | { kind: 'round'; config: RoundConfig }
+  | { kind: 'countdown'; seconds: number }
   | { kind: 'lap' }
   | { kind: 'stopwatch' }
 
@@ -596,6 +598,14 @@ export function parseTimerSuggestion(text: string | null | undefined): TimerSugg
   if (!text) return null
   const config = parseIntervalSuggestion(text)
   if (config) return { kind: 'round', config }
+  // A TIMER WITH A LENGTH IS A COUNTDOWN (his live report, 4 Dec 2026: "Starting a 40-second timer ... The stopwatch
+  // will run for 40 seconds" drew "Start the stopwatch"). A sentence naming a timer, countdown or stopwatch AND a length
+  // gets "Start a 40s countdown"; the stopwatch only counts UP, with no length.
+  for (const sentence of text.split(/(?<=[.!?])\s+|\n+/)) {
+    if (!/\b(?:timer|countdown|count down|stop[- ]?watch|clock)\b/i.test(sentence)) continue
+    const seconds = secondsNamed(sentence)
+    if (seconds != null) return { kind: 'countdown', seconds }
+  }
   if (/\blap[- ]?timer\b|\btime (?:each|every|your) (?:lap|length|split)s?\b/i.test(text)) return { kind: 'lap' }
   if (/\bstop[- ]?watch\b|\btime (?:how long|yourself)\b|\bfor time\b/i.test(text)) return { kind: 'stopwatch' }
   return null
