@@ -17,6 +17,7 @@ import android.view.HapticFeedbackConstants;
 import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -165,6 +166,7 @@ public class MainActivity extends ComponentActivity {
                 if (PhoneTimer.live(TodayStore.readTimer(this))) showTimer(); else showTimers();
             }
         }
+        applyKeepOn(); // a screen not redrawn above (Edit, a list, setup) asks again too
     }
 
     @Override
@@ -178,6 +180,10 @@ public class MainActivity extends ComponentActivity {
         super.onPause();
         WorkoutService.appVisible = false;
         WorkoutService.setOnChange(null);
+        // OFF SCREEN: nothing of ours keeps it on or redraws it (his "make sure it doesn't drain the battery", 4 Dec 2026).
+        // onResume draws the screen again, which restarts its own ticker.
+        keepOn(0);
+        stopTimers();
     }
 
     /**
@@ -255,12 +261,64 @@ public class MainActivity extends ComponentActivity {
 
     private void ambient(boolean on) {
         inAmbient = on;
+        // In ambient the app is not being looked at: heart rate to the phone every 10 s, not every second.
+        WorkoutService.appVisible = !on;
+        applyKeepOn();
         face.ambient(on);
         content.setVisibility(on ? View.INVISIBLE : View.VISIBLE);
         ambientView.setVisibility(on ? View.VISIBLE : View.GONE);
         if (on) drawAmbient();
         else if (screen == Screen.REST && resting() && WorkoutService.LIVE.restEndsAt <= SystemClock.elapsedRealtime()) endRest();
-        else redrawLive();
+        else { redrawLive(); resumeTickers(); }
+    }
+
+    /**
+     * THE TICKERS STOP IN AMBIENT (the battery audit, 4 Dec 2026): ambient redraws once a minute through onUpdateAmbient,
+     * and a 200-500 ms ticker drawing the ambient view in between kept the watch busy for nothing. Back on, the screen's
+     * own ticker starts again here.
+     */
+    private void resumeTickers() {
+        if (screen == Screen.TIMER) { main.removeCallbacks(timerTicker); timerTicker.run(); }
+        else if (screen == Screen.HOLD) { main.removeCallbacks(holdTicker); holdTicker.run(); }
+        else if (screen == Screen.CARDIO || screen == Screen.PAUSED || screen == Screen.REST || screen == Screen.LOG) tick();
+    }
+
+    // ---------------------------------------------------------------- KEEP THE SCREEN ON while it is used (LiftFlow.keepOnFor)
+
+    private long lastActivityAt = SystemClock.elapsedRealtime();
+    private boolean keptOn;
+    private final Handler keepOnTimeout = new Handler(Looper.getMainLooper());
+    private final Runnable keepOnCheck = this::applyKeepOn;
+
+    /** A touch, a bezel turn or a new screen: he is using it. */
+    private void used() { lastActivityAt = SystemClock.elapsedRealtime(); applyKeepOn(); }
+
+    private void applyKeepOn() {
+        WorkoutService.Live l = WorkoutService.LIVE;
+        long ms = LiftFlow.keepOnFor(screen.name(), l.running, resting(), l.holdId != null && holdOneSide == 0,
+                screen == Screen.TIMER && PhoneTimer.live(TodayStore.readTimer(this)), WorkoutService.paused(), inAmbient,
+                SystemClock.elapsedRealtime() - lastActivityAt);
+        keepOn(ms);
+    }
+
+    /** The window flag only (no wake lock for the screen): on for ms (-1: until the screen's countdown changes it), else off. */
+    private void keepOn(long ms) {
+        keepOnTimeout.removeCallbacks(keepOnCheck);
+        boolean on = ms != 0;
+        if (on != keptOn) {
+            keptOn = on;
+            if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
+        // A kept-on screen asks again when its time is up, and a countdown every few seconds (it ends on its own).
+        if (ms > 0) keepOnTimeout.postDelayed(keepOnCheck, ms + 50);
+        else if (ms < 0) keepOnTimeout.postDelayed(keepOnCheck, 5_000);
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) used();
+        return super.dispatchTouchEvent(ev);
     }
 
     private void drawAmbient() {
@@ -507,7 +565,7 @@ public class MainActivity extends ComponentActivity {
     private final Runnable holdTicker = new Runnable() {
         @Override public void run() {
             WorkoutService.Live l = WorkoutService.LIVE;
-            if (screen != Screen.HOLD || holdOneSide > 0 || l.holdId == null) return;
+            if (screen != Screen.HOLD || holdOneSide > 0 || l.holdId == null || inAmbient) return;
             int[] h = LiftFlow.holdAt(SystemClock.elapsedRealtime() - l.holdStartedAt, l.holdTarget, l.holdPerSide);
             if (h[0] == LiftFlow.HOLD_DONE) { logHold(holdExercise(), h[3]); return; }
             holdKicker.text(LiftFlow.holdKicker(h, l.holdPerSide));
@@ -906,6 +964,7 @@ public class MainActivity extends ComponentActivity {
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent ev) {
         if (ev.getAction() == MotionEvent.ACTION_SCROLL && ev.isFromSource(InputDevice.SOURCE_ROTARY_ENCODER)) {
+            used();
             float delta = -ev.getAxisValue(MotionEvent.AXIS_SCROLL);
             if (delta == 0) return true;
             int dir = delta > 0 ? 1 : -1;
@@ -950,6 +1009,7 @@ public class MainActivity extends ComponentActivity {
     private void showList() {
         screen = Screen.LIST;
         stopTimers();
+        applyKeepOn();
         content.removeAllViews();
         face.pill(false, 0, 0);
         face.none();
@@ -1340,6 +1400,7 @@ public class MainActivity extends ComponentActivity {
     private void showTimers() {
         screen = Screen.TIMERS;
         stopTimers();
+        applyKeepOn();
         content.removeAllViews();
         face.pill(false, 0, 0);
         face.none();
@@ -1452,7 +1513,7 @@ public class MainActivity extends ComponentActivity {
 
     private final Runnable timerTicker = new Runnable() {
         @Override public void run() {
-            if (screen != Screen.TIMER) return;
+            if (screen != Screen.TIMER || inAmbient) return;
             drawTimer();
             main.postDelayed(this, 250);
         }
@@ -1492,6 +1553,7 @@ public class MainActivity extends ComponentActivity {
     private final Runnable ticker = new Runnable() {
         @Override public void run() {
             if (screen != Screen.CARDIO && screen != Screen.PAUSED && screen != Screen.REST && screen != Screen.LOG) return;
+            if (inAmbient) return; // ambient redraws once a minute on its own; resumeTickers starts this again
             if (screen == Screen.REST && resting() && WorkoutService.LIVE.restEndsAt <= SystemClock.elapsedRealtime() && !inAmbient) {
                 // 0:00: the service buzzes long; the screen goes straight on.
                 endRest();
@@ -1511,6 +1573,7 @@ public class MainActivity extends ComponentActivity {
     private void redrawLive() {
         WorkoutService.Live l = WorkoutService.LIVE;
         ambientWhileRunning();
+        applyKeepOn();
         // The pill shows only a fresh reading (his brief "Hide the pill if there's no reading").
         boolean fresh = l.running && l.bpm > 0 && System.currentTimeMillis() - l.bpmAt <= WorkoutService.HR_HOLD_MS;
         face.pill(pillScreen() && fresh, l.bpm, fresh ? Zones.zoneOf(l.bpm, TodayStore.estimatedMax(this)) : 0);
@@ -1592,7 +1655,7 @@ public class MainActivity extends ComponentActivity {
 
     /** A fresh screen: the old one's timers stopped, the face cleared, a column the size of the round screen. */
     private void begin(Screen next) {
-        if (screen != next) { restClock = null; clock = null; }
+        if (screen != next) { restClock = null; clock = null; lastActivityAt = SystemClock.elapsedRealtime(); }
         screen = next;
         refreshBack();
         stopTimers();
@@ -1608,6 +1671,7 @@ public class MainActivity extends ComponentActivity {
         content.addView(stage, lp);
         ambientWhileRunning();
         redrawLive();
+        applyKeepOn();
     }
 
     private int u(float units) { return Math.round(units * unit); }

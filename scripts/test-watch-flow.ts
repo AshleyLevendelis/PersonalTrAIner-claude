@@ -125,6 +125,22 @@ public final class FlowCheck {
             java.util.TimeZone syd = java.util.TimeZone.getTimeZone("Australia/Sydney");
             out("hold.date", LiftFlow.workoutDate(1764851400000L, syd) + "," + LiftFlow.workoutDate(1764851400000L + 2L * 3600000L, syd));
         }
+        {   // THE SCREEN KEPT ON (his watch report 4 Dec 2026): screen, running, resting, hold, timer live, cardio paused, ambient, idle ms.
+            StringBuilder ko = new StringBuilder();
+            Object[][] cases = {
+                { "REST", true, true, false, false, false, false, 999999L }, { "REST", false, true, false, false, false, false, 0L }, { "REST", true, false, false, false, false, false, 0L },
+                { "HOLD", true, false, true, false, false, false, 999999L }, { "HOLD", true, false, false, false, false, false, 0L },
+                { "TIMER", false, false, false, true, false, false, 999999L }, { "TIMER", false, false, false, false, false, false, 0L },
+                { "LOG", true, false, false, false, false, false, 0L }, { "LOG", true, false, false, false, false, false, 119000L }, { "LOG", true, false, false, false, false, false, 120000L },
+                { "LOG", true, false, false, false, false, false, -5L }, { "EDIT", true, false, false, false, false, false, 30000L }, { "LOG", false, false, false, false, false, false, 0L },
+                { "CARDIO", true, false, false, false, false, false, 0L }, { "CARDIO", true, false, false, false, true, false, 0L },
+                { "HOME", true, true, true, true, false, false, 0L }, { "LIST", true, false, false, false, false, false, 0L }, { "SETUP", false, false, false, false, false, false, 0L },
+                { "SUMMARY", true, false, false, false, false, false, 0L }, { "PAUSED", true, false, false, false, true, false, 0L },
+                { "REST", true, true, false, false, false, true, 0L }, { "LOG", true, false, false, false, false, true, 0L },
+            };
+            for (Object[] c : cases) ko.append(LiftFlow.keepOnFor((String) c[0], (Boolean) c[1], (Boolean) c[2], (Boolean) c[3], (Boolean) c[4], (Boolean) c[5], (Boolean) c[6], (Long) c[7])).append(',');
+            out("keepOn", ko.toString());
+        }
         {   // A SWAP ON THE PHONE (his live session 4 Dec 2026): an exercise is still on the day only by its id AND name.
             List<TodayStore.Exercise> day = new ArrayList<>(List.of(ex("b", "Bench Press", 3, "10", "100 kg", 120), ex("r", "Row", 3, "10", "60 kg", 90)));
             out("onDay", LiftFlow.stillOnDay(ex("b", "Bench Press", 3, "10", "100 kg", 120), day) + "," + LiftFlow.stillOnDay(ex("b", "Incline Press", 3, "10", "80 kg", 120), day)
@@ -874,6 +890,8 @@ check('the hold\'s seconds are the next set\'s count, the function the app uses:
 check('a workout started at 23:30 in Sydney belongs to that day; 01:30 is the next (an End after midnight is dated by its start, in his zone)', is('hold.date', '2025-12-04,2025-12-05'), got['hold.date'])
 check('...GET READY, SIDE 1 · HOLD, SWITCH SIDES, SIDE 2 · HOLD; HOLD alone for a two-sided one', is('hold.kicker', 'GET READY|SIDE 1 · HOLD|SWITCH SIDES|SIDE 2 · HOLD|HOLD'), got['hold.kicker'])
 check('...a buzz as each hold starts and as the last ends (from the workout service, so with the screen off)', is('hold.buzz', '5000:0 50000:0 90000:1 5000:0 35000:1'), got['hold.buzz'])
+check('THE SCREEN KEPT ON (4 Dec 2026): a rest, a hold and the phone\'s running timer until they end (-1); a set being logged or edited and live cardio for 2 min after the last touch or screen change; never Home, a list, setup, a summary, paused cardio, with no workout, or in ambient',
+  is('keepOn', '-1,0,0,-1,0,-1,0,120000,1000,0,120000,90000,0,120000,0,0,0,0,0,0,0,0,'), got['keepOn'])
 check('a swap or removal on the phone: an exercise is still on the watch\'s day only by the same id and name', is('onDay', 'true,false,false,false,false'), got['onDay'])
 console.log('\n11. The round timer setup screen (his chosen design, 4 Dec 2026, "this is better")')
 {
