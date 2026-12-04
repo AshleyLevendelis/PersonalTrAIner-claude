@@ -45,7 +45,9 @@ check('a session swapped for an activity names it', /swapped for Swimming/.test(
 
 console.log('\n3. A red flag when the coach is down: the app says the safety part, never only an error (testers S1, 4 Dec 2026)')
 // The four paths the testers hit, verbatim in kind.
-for (const said of ['I have chest tightness on the bike', 'chest pain during my run', 'I feel dizzy and short of breath', 'I passed out after squats', 'my heart is racing and won\'t slow down']) {
+for (const said of ['I have chest tightness on the bike', 'chest pain during my run', 'I feel dizzy and short of breath', 'I passed out after squats', 'my heart is racing and won\'t slow down',
+  // WORD ORDER FREE (the lead's review of db72d21): every one of these missed.
+  'pain in my chest', 'my chest feels tight', 'chest is tight', 'tight chest', "I'm breathless", 'heavy feeling in my chest', 'my chest hurts on the treadmill']) {
   const a = safetyAnswerWhenDown(said)
   check(`urgent: "${said}" -> stop, 999, 111 or the GP`, a === urgentSymptomLine(false) && /Stop exercising now/.test(a ?? '') && /999/.test(a ?? '') && /NHS 111 or your GP/.test(a ?? ''), a)
 }
@@ -53,6 +55,14 @@ const preg = safetyAnswerWhenDown('I have pelvic pain and some spotting', { preg
 check('pregnant, bleeding: urgent, with her midwife in place of 111, and the pelvic line', preg === `${urgentSymptomLine(true)} ${PELVIC_PREGNANCY_LINE}` && /midwife/.test(preg ?? '') && !/NHS 111/.test(preg ?? ''), preg)
 const pelvic = safetyAnswerWhenDown('pelvic pain when I lunge', { pregnant: true })
 check('pregnant, pelvic pain: the red-flag words as a condition, and the pelvic line', pelvic === `${CONDITIONAL_RED_FLAG} ${PELVIC_PREGNANCY_LINE}`, pelvic)
+for (const said of ['stomach pain', 'my tummy hurts', 'cramping in my belly', 'I think I am having contractions']) {
+  const a = safetyAnswerWhenDown(said, { pregnant: true })
+  check(`pregnant, urgent: "${said}" -> her midwife today, never a physio`, a === urgentSymptomLine(true) && !/physio/.test(a ?? ''), a)
+}
+check('...while not pregnant, "stomach pain" is the conditional line', safetyAnswerWhenDown('stomach pain') === CONDITIONAL_RED_FLAG)
+for (const said of ['chest press felt heavy today', 'heavy chest day today', 'tight chest muscles after bench', 'my chest day felt great']) {
+  check(`a lift, not the body: "${said}" is not urgent`, safetyAnswerWhenDown(said) !== urgentSymptomLine(false), safetyAnswerWhenDown(said))
+}
 check('...the pelvic line only when pregnant', safetyAnswerWhenDown('pelvic pain when I lunge') === CONDITIONAL_RED_FLAG)
 for (const said of ['my knee hurts when I squat', 'sharp pain in my shoulder', 'my lower back aches', 'pulled something in my calf', 'tingling in my fingers']) {
   check(`pain: "${said}" -> the red-flag words, as a condition`, safetyAnswerWhenDown(said) === CONDITIONAL_RED_FLAG, safetyAnswerWhenDown(said))

@@ -15,6 +15,7 @@ import { describeEditImpact, weekBalance, weekMuscleBalance } from '../src/lib/s
 import { isMovementPrepRow } from '../src/lib/session-duration'
 import { getExerciseEntry, EXERCISE_DATABASE } from '../src/lib/exercise-db'
 import type { MesocycleWeek, UserProfile, Exercise } from '../src/lib/types'
+import { readFileSync } from 'fs'
 
 let failures = 0, ran = 0
 const check = (label: string, ok: boolean, extra?: unknown) => { ran++; if (ok) console.log(`  ok: ${label}`); else { failures++; console.error(`  FAIL: ${label}${extra !== undefined ? ` — ${JSON.stringify(extra)}` : ''}`) } }
@@ -60,11 +61,13 @@ async function main() {
   const otherSets = (w0: MesocycleWeek) => w0.days.filter(d => d.day !== 'Tuesday').map(d => d.exercises.map(e => `${e.name}:${e.sets}`).join(','))
   check('the drill was swapped', week(after).days.find(d => d.day === 'Tuesday')?.exercises[at2]?.name === 'Wall Slides', week(after).days.find(d => d.day === 'Tuesday')?.exercises.map(e => e.name))
   check('no other day gained or lost a set, in any week the swap reached', after.every(w0 => JSON.stringify(otherSets(w0)) === JSON.stringify(otherSets(M2.find(x => x.week_number === w0.week_number)!))))
-  // Binds: the same week put through the shared tail WITH the balance pass does move another day (the pass counts the
-  // drill: it reads the catalogue's muscles), so skipping it is what kept them.
-  const { settleWeek } = await import('../src/lib/settle-week')
-  const forced = settleWeek(JSON.parse(JSON.stringify(week(after))), 'Tuesday', P2).week
-  check('harness: with the pass on, the same week does move another day (so the skip binds)', JSON.stringify(otherSets(forced)) !== JSON.stringify(otherSets(week(M2))))
+  // The swap runs the week-balance pass (a whole-block swap always does); what keeps the other days is that the pass, like
+  // the sentence, counts no drill (exercise-plan.ts enforceWeeklyPatternBalance). On this plan, before 4 Dec 2026, the
+  // pass counted Wall Slides as back sets and moved other days.
+  const src = readFileSync('src/lib/mesocycle-edit.ts', 'utf8')
+  check('the swap does not skip the pass for drills (the pass itself leaves them out)', !/prepForPrep/.test(src) && /weekBalance: scope !== 'today' \}/.test(src))
+  const plan = readFileSync('src/lib/exercise-plan.ts', 'utf8')
+  check('both of the pass\'s counts leave the drills out', /function patternSetTotal[\s\S]{0,260}if \(isDrill\(ex\)\) continue/.test(plan) && /function muscleSetTotal\(group: MuscleGroup\)[\s\S]{0,200}if \(isDrill\(ex\)\) continue/.test(plan))
 
   console.log(`\n${ran} checks ran`)
   if (failures > 0) { console.error(`${failures} check(s) FAILED`); process.exit(1) }

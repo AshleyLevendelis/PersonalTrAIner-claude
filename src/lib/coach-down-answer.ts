@@ -79,7 +79,25 @@ export function todayAnswer(
 //   - PAIN (any pain word, or a symptom from the red-flag reader's list): the existing red-flag words, as a condition
 //     ("if it's sharp, one-sided or getting worse"), because the app has not asked which kind it is.
 // ---------------------------------------------------------------------------
-const URGENT = /\bchest (?:pain|pains|tight\w*|pressure|hurts?)\b|\btight(?:ness)? (?:in|across) (?:my|the) chest\b|\b(?:can'?t|cannot|couldn'?t|struggling to|hard to) (?:breathe|catch my breath)\b|\bshort(?:ness)? of breath\b|\b(?:dizzy|dizziness|light-?headed|faint(?:ed|ing)?|passed out|black(?:ed)? out)\b|\b(?:palpitations?|heart (?:is |'s )?(?:racing|pounding|fluttering))\b|\b(?:blurred|blurry|double) vision\b|\b(?:bleeding|spotting)\b|\b(?:swollen|swelling) calf\b/i
+// WORD ORDER FREE (the lead's review of db72d21): "pain in my chest", "my chest feels tight", "tight chest", "I'm
+// breathless" all missed a pattern that read only "chest pain". The chest is urgent with any of its words within a few
+// words either side; breathing, fainting, the heart, vision, bleeding and a swollen calf by their own words.
+const CHEST_WORDS = String.raw`(?:pain\w*|hurt\w*|ach\w*|tight\w*|pressure|heav\w*|crush\w*|squeez\w*)`
+/** "Chest" naming a lift or a day, never the body: "chest press felt heavy", "heavy chest day". */
+const CHEST = String.raw`\bchest\b(?!\s*(?:press\w*|fly\w*|flies|flye\w*|day|days|workout|session|exercise\w*|dips?|machine|supported|stretch|muscles?))`
+const URGENT = new RegExp([
+  String.raw`${CHEST}(?:\W+\w+){0,4}?\W+${CHEST_WORDS}\b`,
+  String.raw`\b${CHEST_WORDS}(?:\W+\w+){0,4}?\W+${CHEST}`,
+  String.raw`\b(?:can'?t|cannot|couldn'?t|struggling to|hard to|unable to) (?:breathe|catch my breath|get my breath)\b`,
+  String.raw`\bshort(?:ness)? of breath\b|\bbreathless\w*\b|\b(?:wheez\w*|gasping)\b`,
+  String.raw`\b(?:dizzy|dizziness|light-?headed|faint(?:ed|ing)?|passed out|black(?:ed)? out)\b`,
+  String.raw`\b(?:palpitations?|heart (?:is |'s )?(?:racing|pounding|fluttering|skipping))\b`,
+  String.raw`\b(?:blurred|blurry|double) vision\b`,
+  String.raw`\b(?:bleeding|spotting)\b`,
+  String.raw`\b(?:swollen|swelling) (?:calf|leg)\b|\bcalf (?:is |'s )?(?:swollen|swelling)\b`,
+].join('|'), 'i')
+/** Pregnant: pain in the stomach, belly or abdomen is her midwife's today, never a physio's (the lead's review). */
+const PREGNANT_URGENT = /\b(?:stomach|tummy|belly|abdomen|abdominal|bump)\b(?:\W+\w+){0,4}?\W+(?:pain\w*|hurt\w*|ach\w*|cramp\w*)\b|\b(?:pain\w*|hurt\w*|ach\w*|cramp\w*)(?:\W+\w+){0,4}?\W+(?:stomach|tummy|belly|abdomen|bump)\b|\b(?:contraction\w*|waters? (?:broke|breaking|have broken)|baby (?:isn'?t|is not|hasn'?t been) moving)\b/i
 const PAIN = /\b(?:pain\w*|hurt\w*|sore\w*|ache\w*|aching|achy|injur\w*|tweak\w*|pulled|strain\w*|sprain\w*|twinge\w*|niggl\w*|swollen|swelling|numb\w*|tingl\w*|killing me)\b/i
 
 /** The urgent line: stop, and where to go. Pregnant: her midwife in place of 111 or the GP. */
@@ -95,7 +113,7 @@ export function safetyAnswerWhenDown(text: string, opts: { pregnant?: boolean } 
   const t = String(text ?? '').replace(/[’']/g, "'")
   const pregnant = !!opts.pregnant
   const pelvic = pregnant && aboutPelvis(t) ? ` ${PELVIC_PREGNANCY_LINE}` : ''
-  if (URGENT.test(t)) return urgentSymptomLine(pregnant) + pelvic
+  if (URGENT.test(t) || (pregnant && PREGNANT_URGENT.test(t))) return urgentSymptomLine(pregnant) + pelvic
   if (mentionsSymptom(t) || PAIN.test(t)) return CONDITIONAL_RED_FLAG + pelvic
   return null
 }

@@ -68,20 +68,23 @@ export function WeighInCard({ profileId, onWeightLogged }: { profileId: string; 
 
   const history = (picture?.recent ?? []).slice(0, 7)
 
-  const save = async (kg: number) => {
+  const save = async (kg: number, read: WeighInPicture | null = readFailed ? null : picture) => {
     setSaving(true)
     try {
       // Local calendar date on the app's clock, not UTC — the same "today" the
       // targets read (targetsToday), so the row and the 7-day window agree.
       const date = targetsToday(profileId)
-      const previousKg = picture?.recent.find(w => w.date === date)?.weight_kg ?? null
+      // KNOWN ONLY FROM A READ THAT WORKED (the lead's review): after a failed read the earlier weight is unknown, and an
+      // Undo would delete the day's row, so none is offered.
+      const known = !!read && read.today === date
+      const previousKg = read?.recent.find(w => w.date === date)?.weight_kg ?? null
       await upsertDailyMetric({ profile_id: profileId, date, weight_kg: kg })
       setInput('')
       setAsking(null)
       // Saved: a re-read that fails afterwards is said by the card's own line, never as a failed save.
       await refresh().catch(() => {})
       await onWeightLogged?.()
-      setUndo({ date, kg, previousKg })
+      setUndo(known ? { date, kg, previousKg } : null)
       setUndoLine(null)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Save failed — try again')
@@ -126,7 +129,7 @@ export function WeighInCard({ profileId, onWeightLogged }: { profileId: string; 
     const question = weighInQuestion(kg, current.today, current.recent.map(w => ({ date: w.date, kg: w.weight_kg })), current.anchors)
     setLastVerdict(question ? 'surprising' : 'ok')
     if (question) { setAsking({ kg, question }); return }
-    await save(kg)
+    await save(kg, current)
   }
 
   /** "No, change it": nothing was saved; the figure is back under her thumb to retype. */

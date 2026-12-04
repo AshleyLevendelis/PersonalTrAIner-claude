@@ -345,6 +345,8 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
   const [stepsInput, setStepsInput] = useState('')
   const [stepsOpen, setStepsOpen] = useState(false)
   const [stepsError, setStepsError] = useState<string | null>(null)
+  // The day whose count was actually READ (the lead's review): an Undo after a failed read would take the day's row away.
+  const [stepsReadFor, setStepsReadFor] = useState<string | null>(null)
   const [stepsUndo, setStepsUndo] = useState<{ date: string; logged: number; previous: number | null } | null>(null)
   const [stepsUndoLine, setStepsUndoLine] = useState<string | null>(null)
   const handleUndoSteps = async () => {
@@ -388,10 +390,13 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
       return
     }
     try {
+      const known = stepsReadFor === activeSession.date
       const previous = steps && steps.date === activeSession.date ? steps.steps : null
       setSteps(await logStepsManual(profile.id, activeSession.date, rounded))
-      // THE UNDO LINE (the testers' report, 4 Dec 2026): the day's count back as it was, by the chat's own restore.
-      setStepsUndo({ date: activeSession.date, logged: rounded, previous })
+      setStepsReadFor(activeSession.date)
+      // THE UNDO LINE (the testers' report, 4 Dec 2026): the day's count back as it was, by the chat's own restore. Only
+      // when the count before was READ: after a failed read the earlier figure is unknown, and an Undo would delete it.
+      setStepsUndo(known ? { date: activeSession.date, logged: rounded, previous } : null)
       setStepsUndoLine(null)
       setStepsInput('')
       setStepsOpen(false)
@@ -412,7 +417,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
 
   useEffect(() => {
     if (!profile.id) return
-    void getStepsForDate(profile.id, activeSession.date || '').then(setSteps).catch(() => setSteps(null))
+    void getStepsForDate(profile.id, activeSession.date || '').then(r => { setSteps(r); setStepsReadFor(activeSession.date || '') }).catch(() => { setSteps(null); setStepsReadFor(null) })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile.id, activeSession.date, stepsVersion])
 

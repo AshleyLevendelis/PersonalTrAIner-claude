@@ -305,6 +305,28 @@ console.log('\n5. The third day agrees: the target follows\n')
   await shoot('weigh-in-second-day')
 }
 
+console.log('\n6. No Undo when the count before was never read (the lead\'s review, 4 Dec 2026)\n')
+{
+  // The day's steps cannot be read from the moment the page opens: the count before is unknown, so an Undo would delete
+  // the day's row rather than put it back. Logging still works; no Undo is offered.
+  const { identifier } = await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__failRead = t => t === 'daily_steps'` })
+  await send('Page.navigate', { url: `http://127.0.0.1:${port}/.tour-harness/real.html?run=6&anchor=1` })
+  await until(() => ev(`!!document.querySelector('[data-home-rings]')`), v => v === true)
+  await wait(1200)
+  await ev(`(() => { const b = [...document.querySelectorAll('button, a')].find(x => (x.textContent || '').trim() === 'Skip'); if (b) b.click() })()`)
+  await wait(400)
+  await ev(`(() => { const b = document.querySelector('[data-ring="steps"] , [data-home-rings] > :nth-child(4) button, [data-home-rings] > :nth-child(4)'); b && b.click() })()`)
+  await wait(500)
+  await ev(`(() => { const n = document.querySelector('[data-home-steps-entry] input'); if (!n) return false; Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(n, '9000'); n.dispatchEvent(new Event('input', { bubbles: true })); return true })()`)
+  await wait(200)
+  await ev(`(() => { const b = [...document.querySelectorAll('button')].find(x => /^Log steps$/.test(x.innerText.trim())); b && b.click() })()`)
+  const logged = await until(() => ev(`(window.__fakeDb?.daily_steps ?? []).some(r => r.steps === 9000)`), v => v === true)
+  await wait(400)
+  check('6a. the steps are logged (the case binds)', logged === true)
+  check('6b. ...and no Undo is offered, since the count before was never read', (await ev(`!!document.querySelector('[data-testid="steps-undo"]')`)) === false)
+  await send('Page.removeScriptToEvaluateOnNewDocument', { identifier })
+}
+
 console.log(`\n${ran} checks ran.`)
 clearTimeout(watchdog)
 finishing = true

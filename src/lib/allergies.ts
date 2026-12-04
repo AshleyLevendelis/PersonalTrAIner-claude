@@ -1,3 +1,4 @@
+import { ALLERGEN_FOOD_PATTERNS } from './allergen-words'
 // ---------------------------------------------------------------------------
 // THE ALLERGY CARD (his ruling 15 Nov 2026, "Allergy card, peanuts split"; docs/plans/allergy-card.md).
 // An allergy is its own record, not a diet tick: which allergen, whether he carries an adrenaline pen, whether traces
@@ -104,9 +105,10 @@ export function oatsLabelApplies(allergies: readonly AllergyRecord[], dietaryPre
   return g?.oats === 'certified' || dietaryPreferences.includes('gluten-free') || !!g
 }
 
-/** True when a meal's lines name oats ("40g rolled oats", "oat milk" is not oats). */
+/** True when a meal's lines name oats, by the allergen word list's own oats (allergen-words.ts 'oat-free'): oatcakes,
+ *  flapjacks, granola and oat milk included, one definition for the filter, the step check and this line. */
 export function mealHasOats(ingredientNames: readonly string[]): boolean {
-  return ingredientNames.some(n => /\boats?\b(?!\s*(milk|drink|cream))/i.test(n) || /\b(porridge|oatmeal|granola|muesli)\b/i.test(n))
+  return ingredientNames.some(n => ALLERGEN_FOOD_PATTERNS['oat-free']!.test(n))
 }
 
 /** What the shopping list and meals add for things the app cannot see. Empty when nothing recorded asks for it. */

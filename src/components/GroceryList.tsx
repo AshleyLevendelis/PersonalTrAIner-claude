@@ -156,8 +156,9 @@ export function GroceryList({ profileId, mealPools, targets, softLikedFoods, tod
       if (!beforeRows) { showToast(REBUILD_OFFLINE_TOAST, null); return }
       const beforeMemo = built
       const beforeElsewhere = readGroceryElsewhereCount(profileId)
-      try { await generateGroceryList(input) } catch { showToast(REBUILD_OFFLINE_TOAST, null); return }
-      const memo = { startDate: input.startDate, days }
+      let result: Awaited<ReturnType<typeof generateGroceryList>>
+      try { result = await generateGroceryList(input) } catch { showToast(REBUILD_OFFLINE_TOAST, null); return }
+      const memo = { startDate: input.startDate, days, nothingToShop: result.nothingToShop ?? [] }
       writeGroceryBuildMemo(profileId, memo)
       setBuilt(memo)
       await reload()
@@ -461,7 +462,7 @@ export function GroceryList({ profileId, mealPools, targets, softLikedFoods, tod
             </div>
           </div>
           {/* FEWER DAYS THAN THE PILL (S2 #8): said beside the pill, never only at the foot of the list. */}
-          {datedCoverage && coverageShortOfHorizon(datedDates, horizonDays) && (
+          {datedCoverage && coverageShortOfHorizon(datedDates, horizonDays, built?.nothingToShop ?? []) && (
             <p data-testid="grocery-coverage-short" className="text-xs leading-snug text-muted-foreground">
               {`${datedCoverage} Rebuild to shop all ${horizonDays} days.`}
             </p>

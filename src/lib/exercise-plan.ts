@@ -5498,10 +5498,14 @@ function enforceWeeklyPatternBalance(
     days.flatMap(d => d.exercises.map(ex => ex.swapped_for?.toLowerCase()).filter((n): n is string => !!n)),
   )
 
+  // A WARM-UP DRILL IS NOT A WORKING SET (the testers' S2 #5 and the lead's review, 4 Dec 2026): both counts leave the
+  // drills out, as the edit's balance sentence does (session-balance-cost.ts), so the two can never disagree.
+  const isDrill = (ex: { name: string; tier?: string | null }) => ex.tier === 'tier_0_primer' || findEntry(ex.name)?.mechanics_tier === 'primer'
   function patternSetTotal(pattern: 'push' | 'pull'): number {
     let total = 0
     for (const day of trainingDays) {
       for (const ex of day.exercises) {
+        if (isDrill(ex)) continue
         const entry = findEntry(ex.name)
         if (entry && classifyForBalance(entry.movement_pattern) === pattern) total += ex.sets
       }
@@ -5605,6 +5609,7 @@ function enforceWeeklyPatternBalance(
     let total = 0
     for (const day of trainingDays) {
       for (const ex of day.exercises) {
+        if (isDrill(ex)) continue
         const entry = findEntry(ex.name)
         if (entry && muscleGroupsOf(entry).includes(group)) total += ex.sets
       }
