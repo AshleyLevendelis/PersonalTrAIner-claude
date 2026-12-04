@@ -380,7 +380,8 @@ const ISOLATION_PAIR_FROM_BAR: ReadonlySet<string> = new Set(['shrug', 'isolatio
  * A PAIR PRESS IS NOT A BAR PRESS EITHER (4 Dec 2026, the lead's CSCS ruling): a dumbbell bench or overhead press moves
  * about 80-90% of the bar (each arm stabilises alone, longer range), so a pair takes 0.85 of the bar figure. An advanced
  * 85 kg man had a 42 kg-a-hand dumbbell bench beside a 90 kg bar. Rows keep the bar's share: a one-arm row lets each hand
- * carry close to it. A single-implement press is not a pair and is unchanged.
+ * carry close to it. A ONE-ARM press (a dumbbell or kettlebell in one hand) takes the same share: one hand moves no more
+ * than each hand of a pair (test:machine-pack and test:exercise-library: a one-arm press had priced over its pair model).
  */
 export const DUMBBELL_PAIR_PRESS_OF_BAR = 0.85
 const PRESS_PAIR_FROM_BAR: ReadonlySet<string> = new Set(['bench', 'overhead'])
@@ -392,8 +393,11 @@ const PRESS_PAIR_FROM_BAR: ReadonlySet<string> = new Set(['bench', 'overhead'])
  * 2 x 34 kg = 68 onto the bar where the bar figure is 80).
  */
 export function pairPriceFactor(entry: ExerciseEntry): number {
-  if (loadingMode(entry) !== 'dumbbell') return 1
+  const mode = loadingMode(entry)
   const category = categorize(entry)
+  // A one-arm press is priced at the pair-press share too (see DUMBBELL_PAIR_PRESS_OF_BAR), so it is read through it.
+  if (mode === 'single_implement' && isPerSideLoad(entry) && category && PRESS_PAIR_FROM_BAR.has(category)) return DUMBBELL_PAIR_PRESS_OF_BAR
+  if (mode !== 'dumbbell') return 1
   if (category && ISOLATION_PAIR_FROM_BAR.has(category)) return DUMBBELL_PAIR_OF_BAR
   if (category && PRESS_PAIR_FROM_BAR.has(category)) return DUMBBELL_PAIR_PRESS_OF_BAR
   return 1
@@ -2311,7 +2315,7 @@ export function prescribeLoad(
     // bar's total gives each hand half of it, so a pair carried 100% of what the barbell version would. Where the
     // category's reference IS a bar or a stack (ISOLATION_PAIR_FROM_BAR), the pair takes the app's own pair rule.
     if (mode === 'dumbbell' && ISOLATION_PAIR_FROM_BAR.has(category)) estimate = estimate * DUMBBELL_PAIR_OF_BAR
-    if (mode === 'dumbbell' && PRESS_PAIR_FROM_BAR.has(category)) estimate = estimate * DUMBBELL_PAIR_PRESS_OF_BAR
+    if ((mode === 'dumbbell' || (mode === 'single_implement' && perSideLoad)) && PRESS_PAIR_FROM_BAR.has(category)) estimate = estimate * DUMBBELL_PAIR_PRESS_OF_BAR
 
     if (options.unverifiedPreviousLoadingWeekKg != null && !fromKnownWeight) {
       // Every loading week after calibration, still no verified number for

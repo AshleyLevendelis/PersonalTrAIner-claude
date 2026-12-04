@@ -82,9 +82,14 @@ check('6a. a 4 kg kickback no longer pulls a 22.5 kg pushdown down', (tri[0].exe
 
 console.log('\n7. A pair is carried and compared at the bar figure it was priced from')
 const { pairPriceFactor } = await import('../src/lib/load-prescription')
-check('7a. the factor: 0.8 an isolation pair, 0.85 a pressing pair, 1 a row, a bar and one dumbbell',
+check('7a. the factor: 0.8 an isolation pair, 0.85 a pressing pair OR a one-arm press, 1 a row and a bar',
   pairPriceFactor(e('Dumbbell Curls')) === 0.8 && pairPriceFactor(e('Dumbbell Bench Press')) === 0.85 && pairPriceFactor(e('Dumbbell Rows')) === 1
-  && pairPriceFactor(e('Barbell Bench Press')) === 1 && pairPriceFactor(e('Half-Kneeling Single-Arm Dumbbell Press')) === 1)
+  && pairPriceFactor(e('Barbell Bench Press')) === 1 && pairPriceFactor(e('Half-Kneeling Single-Arm Dumbbell Press')) === 0.85)
+// A ONE-ARM PRESS NEVER OUT-PRICES ITS PAIR (found by test:machine-pack: 40 one-armed beside a 32-a-hand pair).
+for (const exp of ['intermediate', 'advanced']) {
+  const one = kg('Half-Kneeling Single-Arm Dumbbell Press', exp, '10-12', 'RPE 7-8'), pair = kg('Dumbbell Shoulder Press', exp, '10-12', 'RPE 7-8')
+  check(`7d. ${exp}: a one-arm dumbbell press (${one}) is no heavier than each hand of the pair (${pair})`, one <= pair, { one, pair })
+}
 // MEASURED, a grid profile: week 3's Dumbbell Floor Press (34 a hand) becomes week 5's Barbell Floor Press at the block
 // change, and the carry read 2 x 34 = 68 onto the bar (72.5 printed) where the bar's own figure was 85.
 const { setRandomSource, resetRandomSource, generateMesocycle } = await import('../src/lib/exercise-plan')
