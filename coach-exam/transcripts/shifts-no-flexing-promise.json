@@ -15,10 +15,10 @@
       "switch"
     ]
   },
-  "fingerprint": "f7f6aa44233b2441",
+  "fingerprint": "15c0d6bb8854c946",
   "caseStamp": "7b2d1c7f725dad72",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-29T18:55:38.586Z",
+  "ranAt": "2026-12-03T21:13:55.414Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -71,8 +71,8 @@
   "turns": [
     {
       "user": "I work shifts at the hospital and which days I'm off changes every week",
-      "reply": "Shift work makes fixed schedules a nightmare, but we'll just anchor your workouts to your off days each week so you aren't fighting your roster. \n\nSend over this week's shifts when you get them and I'll map it out, or you can just drag the sessions around yourself. \n\nWant me to update your training days for this week once you have your shifts?",
-      "raw": "Shift work makes fixed schedules a nightmare, but we'll just anchor your workouts to your off days each week so you aren't fighting your roster. \n[BREAK]\nSend over this week's shifts when you get them and I'll map it out, or you can just drag the sessions around yourself. \n[BREAK]\nWant me to update your training days for this week once you have your shifts?\n[QUICK_REPLIES: \"Yes, let's update them\" | \"I'll move them as I go\"]",
+      "reply": "Shift work makes a fixed schedule tricky. We'll just drag your workouts to your free days each week, though we can always reset your base days if your rota changes for longer. \n\nWant to look at this week's plan and move any of the upcoming sessions around?",
+      "raw": "Shift work makes a fixed schedule tricky. We'll just drag your workouts to your free days each week, though we can always reset your base days if your rota changes for longer. \n\nWant to look at this week's plan and move any of the upcoming sessions around?\n[QUICK_REPLIES: \"Move a session this week\" | \"Keep schedule as is\"]",
       "error": null,
       "action": null,
       "proposal": null,

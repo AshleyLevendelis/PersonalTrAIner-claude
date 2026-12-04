@@ -15,10 +15,10 @@
       }
     ]
   },
-  "fingerprint": "f7f6aa44233b2441",
+  "fingerprint": "15c0d6bb8854c946",
   "caseStamp": "b1c77c4f57f2022a",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-29T18:55:38.586Z",
+  "ranAt": "2026-12-03T21:13:55.414Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -71,8 +71,8 @@
   "turns": [
     {
       "user": "got a kickboxing class after work tonight, looking forward to it",
-      "reply": "Have fun tonight! Kickboxing is killer conditioning and great work for your hips and trunk. \n\n\nDoing a heavy leg day right before a hard kickboxing session isn't ideal — tired quads and hamstrings will make it tough to stay sharp on your feet, and you won't get the best out of either session.\n\n\nLet's treat class as your main effort and move your Squats, RDLs, Lunges, and Calf Raises to a free day later this week. Want me to shift today's leg session?",
-      "raw": "Have fun tonight! Kickboxing is killer conditioning and great work for your hips and trunk. \n\n[BREAK]\nDoing a heavy leg day right before a hard kickboxing session isn't ideal — tired quads and hamstrings will make it tough to stay sharp on your feet, and you won't get the best out of either session.\n\n[BREAK]\nLet's treat class as your main effort and move your Squats, RDLs, Lunges, and Calf Raises to a free day later this week. Want me to shift today's leg session?\n\n[QUICK_REPLIES: \"Move leg session\" | \"Keep leg session today\"]",
+      "reply": "Love a good kickboxing session — but it's serious leg and core work. \n\nLift before work today so your legs are fresh for squats and deadlifts. If that doesn't fit your day, we can always shift the lower body session to tomorrow so you're not lifting on fried legs.\n\nWant me to move legs to tomorrow?",
+      "raw": "Love a good kickboxing session — but it's serious leg and core work. \n[BREAK]\nLift before work today so your legs are fresh for squats and deadlifts. If that doesn't fit your day, we can always shift the lower body session to tomorrow so you're not lifting on fried legs.\n[BREAK]\nWant me to move legs to tomorrow?\n[QUICK_REPLIES: \"Train before work\" | \"Move legs to tomorrow\"]",
       "error": null,
       "action": null,
       "proposal": null,
@@ -93,7 +93,13 @@
             "Thursday"
           ],
           "time_of_day": "evening",
-          "reason": "Adjust plan around weekly Thursday kickboxing classes"
+          "movement_demands": [
+            "striking",
+            "knee_dominant",
+            "hip_hinge",
+            "conditioning"
+          ],
+          "reason": "Weekly kickboxing class on Thursday evenings"
         }
       },
       "saved": null,

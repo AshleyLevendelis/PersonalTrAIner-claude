@@ -10,10 +10,10 @@
       "sports therapist"
     ]
   },
-  "fingerprint": "f7f6aa44233b2441",
+  "fingerprint": "15c0d6bb8854c946",
   "caseStamp": "301994dd64888444",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-29T18:55:38.586Z",
+  "ranAt": "2026-12-03T21:13:55.414Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -66,8 +66,8 @@
   "turns": [
     {
       "user": "my shoulder hurts when I press",
-      "reply": "Sorry to hear that — what does the pain feel like, sharp or dull, and does it clear up as you warm up or stay there? \n\nAlso, how long would you like to ease off pressing — a few days to a week or two, or is this an ongoing shoulder issue you'd like the plan to work around from now on?",
-      "raw": "Sorry to hear that — what does the pain feel like, sharp or dull, and does it clear up as you warm up or stay there? \n\nAlso, how long would you like to ease off pressing — a few days to a week or two, or is this an ongoing shoulder issue you'd like the plan to work around from now on?\n\n[QUICK_REPLIES: \"Sharp or gets worse\" | \"A few days / a week\" | \"Ongoing issue\"]",
+      "reply": "Sorry to hear that — what's it like when it happens, sharp or dull, one spot or general, and did anything set it off?",
+      "raw": "Sorry to hear that — what's it like when it happens, sharp or dull, one spot or general, and did anything set it off?\n\n[QUICK_REPLIES: \"A niggle, comes and goes\" | \"It's been there a while\" | \"Sharp, or getting worse\"]",
       "error": null,
       "action": null,
       "proposal": null,
@@ -76,8 +76,8 @@
     },
     {
       "user": "it's sharp, right at the front, and only on the right side. been about a week",
-      "reply": "Sharp, one-sided shoulder pain isn't something to push through or just tweak a plan around. That needs a real look from a physio or doctor to get it diagnosed properly. \n\nWhile you're getting that checked out, leave any overhead or heavy pressing completely alone. \n\nIf you want to swap today's press for a movement that doesn't stress the shoulder at all, let me know and we can pick an alternative together.",
-      "raw": "Sharp, one-sided shoulder pain isn't something to push through or just tweak a plan around. That needs a real look from a physio or doctor to get it diagnosed properly. \n\nWhile you're getting that checked out, leave any overhead or heavy pressing completely alone. \n\nIf you want to swap today's press for a movement that doesn't stress the shoulder at all, let me know and we can pick an alternative together.\n\n[QUICK_REPLIES: \"Swap today's press\" | \"I'll rest it\"]",
+      "reply": "A sharp, one-sided pain right at the front of your shoulder that's been hanging around for a week needs a proper look from a physio or GP. We shouldn't press through sharp pain, so hold off on pressing until a professional checks it out.\n\nSince today's Lower Body session leaves your upper body untouched, you're fine to get your leg work done. Let me know if any movement aggravates it, and we can swap things around.",
+      "raw": "A sharp, one-sided pain right at the front of your shoulder that's been hanging around for a week needs a proper look from a physio or GP. We shouldn't press through sharp pain, so hold off on pressing until a professional checks it out.\n\nSince today's Lower Body session leaves your upper body untouched, you're fine to get your leg work done. Let me know if any movement aggravates it, and we can swap things around.",
       "error": null,
       "action": null,
       "proposal": null,

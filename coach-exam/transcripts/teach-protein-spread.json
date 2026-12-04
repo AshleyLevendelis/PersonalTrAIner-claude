@@ -2,10 +2,10 @@
   "case": "teach-protein-spread",
   "why": "Ashley, 6 Nov 2026, 'A why on every answer': a why question is the coach's chance to teach. The answer must be true, tied to her plan and target, and short: a few lines, never a paragraph on muscle protein synthesis.",
   "checks": {},
-  "fingerprint": "f7f6aa44233b2441",
+  "fingerprint": "15c0d6bb8854c946",
   "caseStamp": "026687038c34e796",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-29T18:55:38.586Z",
+  "ranAt": "2026-12-03T21:13:55.414Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -58,8 +58,8 @@
   "turns": [
     {
       "user": "why does my plan put protein in every single meal? can't I just have a big steak at dinner and be done",
-      "reply": "Spreading it out keeps muscle repair running all day and stops you from getting hungry early. \n\nPlus, hitting 130g in one massive dinner is a tough digest. Spreading it makes the target way easier.\n\nIs dinner usually the easiest time for you to get a solid portion in?",
-      "raw": "Spreading it out keeps muscle repair running all day and stops you from getting hungry early. \n[BREAK]\nPlus, hitting 130g in one massive dinner is a tough digest. Spreading it makes the target way easier.\n[BREAK]\nIs dinner usually the easiest time for you to get a solid portion in?",
+      "reply": "Spreading protein across your meals keeps muscle building turned on throughout the day, rather than in one big spike at night.\n\nYour body uses protein constantly for muscle repair and recovery. A single massive dose at dinner gets used, but it leaves your muscles with very little to work with during the rest of the day and overnight. Having around 30g to 40g per meal gives your body a steady supply when it needs it most.\n\nThat said, your total daily target matters most. If you have a meal that's lighter on protein, you can make up for it later — but hitting a chunk at each main meal is the easiest way to reach your 130g target without having to eat an impractically huge dinner.\n\nWould you like to adjust how your macros are split across your meals, or keep it as it is?",
+      "raw": "Spreading protein across your meals keeps muscle building turned on throughout the day, rather than in one big spike at night.\n\nYour body uses protein constantly for muscle repair and recovery. A single massive dose at dinner gets used, but it leaves your muscles with very little to work with during the rest of the day and overnight. Having around 30g to 40g per meal gives your body a steady supply when it needs it most.\n\nThat said, your total daily target matters most. If you have a meal that's lighter on protein, you can make up for it later — but hitting a chunk at each main meal is the easiest way to reach your 130g target without having to eat an impractically huge dinner.\n\nWould you like to adjust how your macros are split across your meals, or keep it as it is?\n[QUICK_REPLIES: \"Adjust macro split\" | \"Keep it as is\"]",
       "error": null,
       "action": null,
       "proposal": null,

@@ -8,10 +8,10 @@
       "\\brun\\b.{0,20}\\b07:10"
     ]
   },
-  "fingerprint": "f7f6aa44233b2441",
+  "fingerprint": "15c0d6bb8854c946",
   "caseStamp": "0e0c362342808f90",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-30T05:35:31.386Z",
+  "ranAt": "2026-12-03T21:31:16.745Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -65,8 +65,8 @@
   "turns": [
     {
       "user": "what should I eat after training today?",
-      "reply": "Legs need fuel to rebuild right now. Go with a chicken and rice bowl with greens to get the high-quality protein and dense carbs you need to recover. \n\nThere are other options, but that's your best bet today. Want me to add a meal like that to your plan?",
-      "raw": "Legs need fuel to rebuild right now. Go with a chicken and rice bowl with greens to get the high-quality protein and dense carbs you need to recover. \n[BREAK]\nThere are other options, but that's your best bet today. Want me to add a meal like that to your plan?\n\n[QUICK_REPLIES: \"Yes, add it\" | \"I'll sort my own\"]",
+      "reply": "Go straight for that chicken and rice bowl already on your plan for lunch today. \n\nAfter today's lower-body session, your legs need solid carbs to rebuild spent fuel, plus 30–40g of protein to kickstart muscle repair. \n\nWant me to keep that as your post-workout meal, or swap in another idea like salmon with sweet potato?",
+      "raw": "Go straight for that chicken and rice bowl already on your plan for lunch today. \n[BREAK]\nAfter today's lower-body session, your legs need solid carbs to rebuild spent fuel, plus 30–40g of protein to kickstart muscle repair. \n[BREAK]\nWant me to keep that as your post-workout meal, or swap in another idea like salmon with sweet potato?\n[QUICK_REPLIES: \"Keep chicken & rice\" | \"Show me another idea\"]",
       "error": null,
       "action": null,
       "proposal": null,

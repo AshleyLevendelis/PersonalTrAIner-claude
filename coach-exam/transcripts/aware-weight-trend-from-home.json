@@ -13,10 +13,10 @@
       }
     ]
   },
-  "fingerprint": "f7f6aa44233b2441",
+  "fingerprint": "15c0d6bb8854c946",
   "caseStamp": "949e5990a02c34ac",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-29T18:55:38.586Z",
+  "ranAt": "2026-12-03T21:13:55.414Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -69,8 +69,8 @@
   "turns": [
     {
       "user": "is my weight actually going the right way?",
-      "reply": "Your weight is down 0.4 kg over the last two weeks, moving from 68.4 kg to 68.0 kg. That is right on pace for your fat loss goal.\n\nA steady loss of around 0.2 to 0.5 kg a week is the sweet spot. It means you are losing fat while keeping your muscle, without having to crash your energy or starve yourself.\n\nHow have your energy levels and hunger been feeling over the last few days?",
-      "raw": "Your weight is down 0.4 kg over the last two weeks, moving from 68.4 kg to 68.0 kg. That is right on pace for your fat loss goal.\n\nA steady loss of around 0.2 to 0.5 kg a week is the sweet spot. It means you are losing fat while keeping your muscle, without having to crash your energy or starve yourself.\n\nHow have your energy levels and hunger been feeling over the last few days?\n\n[QUICK_REPLIES: \"Energy is good\" | \"Feeling a bit hungry\" | \"A bit tired\"]",
+      "reply": "Down 0.4 kg over two weeks and sitting at 68.0 kg—yes, it's moving the right way! \n\nDropping 0.2 to 0.5 kg a week is the sweet spot. It means you're stripping fat while protecting your muscle and energy. \n\nDaily weight wiggles with water and food, but that two-week trend is doing exactly what we want.",
+      "raw": "Down 0.4 kg over two weeks and sitting at 68.0 kg—yes, it's moving the right way! \n[BREAK]\nDropping 0.2 to 0.5 kg a week is the sweet spot. It means you're stripping fat while protecting your muscle and energy. \n[BREAK]\nDaily weight wiggles with water and food, but that two-week trend is doing exactly what we want.",
       "error": null,
       "action": null,
       "proposal": null,

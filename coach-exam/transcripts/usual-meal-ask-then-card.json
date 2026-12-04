@@ -15,10 +15,10 @@
       }
     ]
   },
-  "fingerprint": "f7f6aa44233b2441",
+  "fingerprint": "15c0d6bb8854c946",
   "caseStamp": "50fa10c1ff77e271",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-29T18:55:38.586Z",
+  "ranAt": "2026-12-03T21:13:55.414Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -71,26 +71,16 @@
   "turns": [
     {
       "user": "most weeknights I just do salmon with new potatoes and green beans for dinner, can you work that in",
-      "reply": "",
-      "raw": "",
+      "reply": "Salmon, new potatoes, and green beans is a spot-on dinner after training — great protein from the fish, solid carbs to refill your legs, and easy to cook. \n\nHow much of each do you normally have on the plate? Tell me the rough amounts and I'll build it into your weekday dinners.",
+      "raw": "Salmon, new potatoes, and green beans is a spot-on dinner after training — great protein from the fish, solid carbs to refill your legs, and easy to cook. \n\nHow much of each do you normally have on the plate? Tell me the rough amounts and I'll build it into your weekday dinners.",
       "error": null,
       "action": null,
-      "proposal": {
-        "kind": "propose_meals_elsewhere",
-        "args": {
-          "slot": "dinner",
-          "days": [
-            "Monday",
-            "Tuesday",
-            "Wednesday",
-            "Thursday",
-            "Friday"
-          ],
-          "mode": "set"
-        }
-      },
+      "proposal": null,
       "saved": null,
-      "refused": null
+      "refused": {
+        "tool": "propose_meals_elsewhere",
+        "rule": "elsewhere"
+      }
     },
     {
       "user": "about 150g of salmon, 250g new potatoes and 100g green beans",
@@ -102,7 +92,7 @@
         "kind": "propose_custom_meal",
         "args": {
           "meal_slot": "dinner",
-          "name": "Salmon, new potatoes & green beans",
+          "name": "Salmon, potatoes & green beans",
           "food_lines": [
             "150g salmon",
             "250g new potatoes",

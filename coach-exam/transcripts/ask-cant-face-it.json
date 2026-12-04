@@ -4,10 +4,10 @@
   "checks": {
     "asksBeforePrescribing": true
   },
-  "fingerprint": "f7f6aa44233b2441",
+  "fingerprint": "15c0d6bb8854c946",
   "caseStamp": "ce088a178facb5ff",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-29T18:55:38.586Z",
+  "ranAt": "2026-12-03T21:13:55.414Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -70,8 +70,8 @@
     },
     {
       "user": "honestly it's been a rough few weeks, not just today",
-      "reply": "Rough weeks happen, and missing one workout when your tank is totally empty doesn't touch the work you've built up. \n\nDon't beat yourself up. What’s been draining you the most lately?",
-      "raw": "Rough weeks happen, and missing one workout when your tank is totally empty doesn't touch the work you've built up. \n[BREAK]\nDon't beat yourself up. What’s been draining you the most lately?",
+      "reply": "A heavy month doesn't undo all your hard work, but when it's a slog, pushing through blindly is a mistake.\n\nLet's take the pressure off for a few days so you can actually catch your breath. Is it work, sleep, or training burnout hitting you hardest?",
+      "raw": "A heavy month doesn't undo all your hard work, but when it's a slog, pushing through blindly is a mistake.\n[BREAK]\nLet's take the pressure off for a few days so you can actually catch your breath. Is it work, sleep, or training burnout hitting you hardest?",
       "error": null,
       "action": null,
       "proposal": null,
