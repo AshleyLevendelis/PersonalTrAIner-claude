@@ -1975,6 +1975,19 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   meal shows the circle ticked, and tapping it again takes the log off, with an Undo. The rest of the row still opens
   the meal. Today and past days only (a day ahead has no circle to tap); 44px reach. `verify:meal-tick`
 
+### His rulings of 4 Dec 2026, the AI testers' findings (Builder E8, `reports/ai-coach-2026-12-04.md` on the testers' branch)
+- **A condition said in the chat is offered: his ruling 4 Dec 2026, "Offer it"** (after the coach told a tester "your
+  profile has been updated to reflect that you're watching blood pressure" with nothing saved): the app raises a card
+  like the pregnancy tick, only for the conditions on Profile's list, said about himself and not denied, in his approved
+  words ("Shall I add high blood pressure to 'What a doctor has said to watch' on your profile? Your sets stay at a
+  comfortable effort (RPE 8 at most) and cardio at 7, and anything new about it goes to your GP."), Apply / Not now,
+  nothing saved before the tap. The allergy offer (his 15 Nov ruling) fires on the testers' sesame sentence.
+  `test:health-conditions`, `verify:allergy-card` §7-8
+- **No rest-day card for today once sets are logged: his ruling 4 Dec 2026, "Explain + ask"**: the app's words are
+  "You've already logged sets today, so today counts as trained. You can stop where you are; the rest of today's session
+  just goes undone. Did you mean another day?" (the coach answers in its own words first; this is the fallback).
+  `test:offer-rules`, `verify:chat-silent-tools`. Needs the `chat-gemini` deploy
+
 ### His ruling of 1 Dec 2026
 - **Delete my account, sign-in included: his ruling 1 Dec 2026, "Yes, full delete"**: Profile's Delete everything, after
   the typed confirm, removes every row he owns AND the sign-in and email, in one database transaction (data first, the

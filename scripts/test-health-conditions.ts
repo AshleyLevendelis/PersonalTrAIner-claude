@@ -15,6 +15,7 @@ import {
   HEALTH_CONDITION_OPTIONS, effortWordsOnly, healthConditionLine, healthConditionsOf, hasHealthCondition,
   HEALTH_SET_RPE_CEILING, HEALTH_CONDITIONING_RPE_CEILING,
 } from '../src/lib/health-conditions'
+import { conditionsSaid, conditionOfferName, HEALTH_CONDITION_OFFER_WORDS } from '../src/lib/condition-offer'
 import { resolveTargetRpe } from '../src/lib/periodization'
 import { generateMesocycle, setRandomSource, resetRandomSource } from '../src/lib/exercise-plan'
 import { seededRngFromKey } from '../src/lib/seeded-random'
@@ -157,6 +158,29 @@ console.log('\n6. Food reads the conditions only through the pregnancy switch (h
   const readers = foodFiles.filter(f => fs.existsSync(f) && /health_conditions|health-conditions/.test(fs.readFileSync(f, 'utf8')))
   const calc = fs.readFileSync('src/lib/macro-calculator.ts', 'utf8')
   check('the one food file that reads them is the calculator, through nutritionGoalOf only', JSON.stringify(readers) === '["src/lib/macro-calculator.ts"]' && /import \{ nutritionGoalOf \} from '\.\/health-conditions'/.test(calc) && !/health_conditions/.test(calc), readers)
+}
+
+console.log('\nA condition said in the chat is offered (his ruling 4 Dec 2026, "Offer it")')
+{
+  const cases: [string, string[]][] = [
+    ["I've just started blood pressure tablets, does that change anything?", ['high_blood_pressure']],
+    ['my doctor says I need to watch my blood pressure', ['high_blood_pressure']],
+    ["I'm diabetic", ['diabetes']],
+    ['I have type 2 diabetes and high blood pressure', ['high_blood_pressure', 'diabetes']],
+    ["I'm on warfarin", ['blood_thinners']],
+    ['I had a heart attack last year', ['heart_condition']],
+    ["I don't have diabetes", []],
+    ['my dad has diabetes', []],
+    ["what's a good blood pressure for training?", []],
+    ['is diabetes a risk with keto?', []],
+    ["I'm not diabetic but my mum is", []],
+    ["I'm 20 weeks pregnant", []],
+  ]
+  for (const [t, want] of cases) check(`"${t}" -> ${want.join(', ') || 'nothing'}`, JSON.stringify(conditionsSaid(t)) === JSON.stringify(want), conditionsSaid(t))
+  check('the offer is the sentence he approved', HEALTH_CONDITION_OFFER_WORDS.offer(conditionOfferName('high_blood_pressure')) === "Shall I add high blood pressure to 'What a doctor has said to watch' on your profile? Your sets stay at a comfortable effort (RPE 8 at most) and cardio at 7, and anything new about it goes to your GP.")
+  const chat = fs.readFileSync('src/components/ChatAssistant.tsx', 'utf8')
+  check('the app raises it only for a condition not already ticked, and Apply writes the Profile column with the rebuild offer',
+    /conditionsSaid\(userText\)\.some\(c => !healthConditionsOf\(profile\)\.includes\(c\)\)/.test(chat) && /row\.kind === 'propose_health_condition'[\s\S]{0,900}update\(\{ health_conditions: next \}\)[\s\S]{0,700}detectPlanInvalidation\(profile, \{ health_conditions: next \}\)/.test(chat))
 }
 
 console.log(`\n${ran} checks ran, ${failures} failed.`)

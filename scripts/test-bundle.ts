@@ -973,7 +973,9 @@ console.log('\n3. Nothing has crept back up')
   // MERGED 4 Dec 2026 by Builder B3 (round 14 + the bodyweight next step, warm-ups that suit the day, pair prices):
   // MEASURED 3809 together, so 3810 -> 3815.
   // MERGED 4 Dec 2026 by Builder E7b (main at aea8b56f + the sessions-as-done block): MEASURED 3825 on main alone, 3834 with it, so 3830 -> 3840.
-  const TOTAL_BUDGET_KB = 3840
+  // MOVED 4 Dec 2026 by Builder E8: 3840 -> 3850, the AI testers' fixes (unsaved-plan notice, round and rest timer asks,
+  // the rest-day and triage offer rules, the wider false-claim check). MEASURED 3841 with them.
+  const TOTAL_BUDGET_KB = 3850
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

@@ -4,7 +4,8 @@ import { dayAndDate, justDayLabel } from '@/lib/offer-text'
 import { dayArgInHisWords, liftMissingToday } from '@/lib/said-day'
 import { bestFor } from '@/lib/hold-best'
 import { sportToOffer, sportIsOtherTraining, alreadyNoted } from '@/lib/sport-offer'
-import { healthConditionsOf, healthConditionsInWords, mealRestrictionsOf, noteForProfile, isPregnant, saidPregnant, PREGNANCY_TICK_WORDS, pregnancyWeeksOn } from '@/lib/health-conditions'
+import { healthConditionsOf, healthConditionsInWords, mealRestrictionsOf, noteForProfile, isPregnant, saidPregnant, PREGNANCY_TICK_WORDS, pregnancyWeeksOn, isHealthCondition } from '@/lib/health-conditions'
+import { conditionsSaid, conditionOfferName, HEALTH_CONDITION_OFFER_WORDS } from '@/lib/condition-offer'
 import { plainTyped } from '@/lib/typed-text'
 import { isRunningGoal, runningGoalLabel, raceDateWords, weeksBetween, reachableByRace, chooseRunningDays, raceDateMissing, RACE_DATE_QUESTION } from '@/lib/running'
 import { blockShape } from '@/lib/timer-engine'
@@ -8901,6 +8902,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       else if (allergensSaid(userText).some(x => !allergiesOf(profile).some(r => r.allergen === x))) {
         await offerFromApp('propose_allergy_record', buildAllergyRecordProposal(userText, allergensSaid(userText).filter(x => !allergiesOf(profile).some(r => r.allergen === x))))
       }
+      // A CONDITION A DOCTOR SAID TO WATCH (his ruling 4 Dec 2026, "Offer it"): offered, never saved silently.
+      else if (conditionsSaid(userText).some(c => !healthConditionsOf(profile).includes(c))) {
+        await offerFromApp('propose_health_condition', buildHealthConditionProposal(userText, conditionsSaid(userText).filter(c => !healthConditionsOf(profile).includes(c))))
+      }
       else if (asksToPause(userText) && !profile.plan_paused_since) {
         const pp = buildPlanPauseProposal({ action: 'pause', origin_verbatim_quote: userText })
         if (pp.ok) await offerFromApp('propose_plan_pause', pp)
@@ -8951,6 +8956,24 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         lead: ask(ALLERGY_OFFER_WORDS.offer(names)),
         rows: [{ field: 'Allergies', before: allergiesOf(profile).map(allergyLine).join('; ') || 'None recorded', after: [...allergiesOf(profile), ...records].map(allergyLine).join('; ') }],
         unchanged: [ALLERGY_OFFER_WORDS.unchanged],
+        rationale: said,
+        reversible: false,
+      },
+    }
+  }
+
+  /** "Add high blood pressure?": a condition on Profile's list, said in the chat (his ruling 4 Dec 2026, "Offer it"). */
+  const buildHealthConditionProposal = (said: string, codes: string[]) => {
+    const names = codes.map(conditionOfferName)
+    const after = healthConditionsInWords([...healthConditionsOf(profile), ...codes])
+    return {
+      scopeKey: `${profile.id}:propose_health_condition`,
+      preconditions: {},
+      payload: { codes } as Record<string, unknown>,
+      diff: {
+        lead: ask(HEALTH_CONDITION_OFFER_WORDS.offer(names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0])),
+        rows: [{ field: 'What a doctor has said to watch', before: healthConditionsInWords(healthConditionsOf(profile)) || 'Nothing', after }],
+        unchanged: [PREGNANCY_TICK_WORDS.unchanged],
         rationale: said,
         reversible: false,
       },
@@ -9450,6 +9473,21 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       rows = ok ? [{ label: added.map(allergyLine).join('; '), detail: ALLERGY_OFFER_WORDS.done }] : []
       undoToken = undefined
       if (ok) onProfileChanged({ allergies: next })
+    } else if (row.kind === 'propose_health_condition') {
+      // The same column Profile's taps write, and the same rebuild offer (a condition caps the plan's effort).
+      const codes = Array.isArray(row.payload?.codes) ? (row.payload.codes as unknown[]).filter((c): c is string => typeof c === 'string' && isHealthCondition(c) && c !== 'pregnancy') : []
+      const next = [...new Set([...healthConditionsOf(profile), ...codes])]
+      const { error } = codes.length ? await supabase.from('fitness_profiles').update({ health_conditions: next }).eq('id', profile.id) : { error: { message: 'nothing to add' } }
+      const ok = !error
+      receipt = ok ? { landed: codes.map(conditionOfferName), failed: [] } : { landed: [], failed: [{ op: 'propose_health_condition', error: HEALTH_CONDITION_OFFER_WORDS.failed }] }
+      title = ok ? RECEIPTS['propose_health_condition'].done : RECEIPTS['propose_health_condition'].failed
+      rows = ok ? [{ label: codes.map(c => { const n = conditionOfferName(c); return n.charAt(0).toUpperCase() + n.slice(1) }).join(', '), detail: HEALTH_CONDITION_OFFER_WORDS.done }] : []
+      undoToken = undefined
+      if (ok) {
+        onProfileChanged({ health_conditions: next })
+        const offer = detectPlanInvalidation(profile, { health_conditions: next })
+        if (offer) onPlanInvalidated?.(offer)
+      }
     } else if (row.kind === 'propose_pregnancy_tick') {
       // The same column and the same rebuild offer as Profile's tick (one switch, two roads).
       const next = [...new Set([...healthConditionsOf(profile), 'pregnancy'])]
