@@ -4,7 +4,7 @@ import { dayAndDate, justDayLabel } from '@/lib/offer-text'
 import { dayArgInHisWords, liftMissingToday } from '@/lib/said-day'
 import { bestFor } from '@/lib/hold-best'
 import { sportToOffer, sportIsOtherTraining, alreadyNoted } from '@/lib/sport-offer'
-import { healthConditionsOf, healthConditionsInWords, mealRestrictionsOf, noteForProfile, isPregnant, saidPregnant, PREGNANCY_TICK_WORDS } from '@/lib/health-conditions'
+import { healthConditionsOf, healthConditionsInWords, mealRestrictionsOf, noteForProfile, isPregnant, saidPregnant, PREGNANCY_TICK_WORDS, pregnancyWeeksOn } from '@/lib/health-conditions'
 import { plainTyped } from '@/lib/typed-text'
 import { isRunningGoal, runningGoalLabel, raceDateWords, weeksBetween, reachableByRace, chooseRunningDays, raceDateMissing, RACE_DATE_QUESTION } from '@/lib/running'
 import { blockShape } from '@/lib/timer-engine'
@@ -2663,6 +2663,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       // WHAT A DOCTOR HAS SAID TO WATCH (health-conditions.ts, his 14 Nov 2026 ruling), in the app's own words.
       health_conditions: healthConditionsInWords(healthConditionsOf(profile)),
       pregnant: healthConditionsOf(profile).includes('pregnancy'),
+      // HER WEEK, ON ITS OWN LINE (AI testers, 4 Dec 2026: the coach said "because you are at 28 weeks" to a woman of about
+      // 25). It also rides in setup_answers, whose 1,500-character cut can drop it; null with no due date.
+      pregnancy_week: isPregnant(profile) ? pregnancyWeeksOn(profile.due_date ?? null, todayStr) : null,
       // The allergy card, in words (allergies.ts): what is recorded, the pen, traces.
       allergies: allergiesOf(profile).map(allergyLine),
       // A plan pause (his "Add a pause"): the coach never asks about a session while it holds.
