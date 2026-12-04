@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Scale } from 'lucide-react'
 import { getWeighInPicture, targetsToday, type WeighInPicture } from '@/lib/nutrition-targets'
-import { upsertDailyMetric } from '@/lib/daily-tracking'
+import { upsertDailyMetric, restoreWeighIn } from '@/lib/daily-tracking'
 import { computeWeightTrend, weighInAverageLine } from '@/lib/weight-trend'
 import { weighInQuestion, weighInQuestionText, weighInYesLabel, weighInHeldNote, WEIGH_IN_NO_LABEL, type WeighInQuestion } from '@/lib/weigh-in-check'
 import { shortDate } from '@/lib/day-labels'
@@ -24,6 +24,12 @@ import { shortDate } from '@/lib/day-labels'
  * Dashboard only mirrored it read-only.
  */
 export function WeighInCard({ profileId, onWeightLogged }: { profileId: string; onWeightLogged?: () => void | Promise<void> }) {
+  // THE UNDO LINE (the testers' report, 4 Dec 2026; his "Undo line" rulings of 8 Nov): after a save, one line says it with
+  // an Undo that puts the day back as it was, and the targets re-derive. A sign-up-day weigh-in that corrected the setup
+  // weight needs nothing more: the day's own weigh-in comes back, and the same-day rule sets the setup weight from it
+  // (verify:setup-weight-correction; an explicit second road was built and measured inert by mutation, so removed).
+  const [undo, setUndo] = useState<{ date: string; kg: number; previousKg: number | null } | null>(null)
+  const [undoLine, setUndoLine] = useState<string | null>(null)
   const [input, setInput] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -67,14 +73,36 @@ export function WeighInCard({ profileId, onWeightLogged }: { profileId: string; 
     try {
       // Local calendar date on the app's clock, not UTC — the same "today" the
       // targets read (targetsToday), so the row and the 7-day window agree.
-      await upsertDailyMetric({ profile_id: profileId, date: targetsToday(profileId), weight_kg: kg })
+      const date = targetsToday(profileId)
+      const previousKg = picture?.recent.find(w => w.date === date)?.weight_kg ?? null
+      await upsertDailyMetric({ profile_id: profileId, date, weight_kg: kg })
       setInput('')
       setAsking(null)
       // Saved: a re-read that fails afterwards is said by the card's own line, never as a failed save.
       await refresh().catch(() => {})
       await onWeightLogged?.()
+      setUndo({ date, kg, previousKg })
+      setUndoLine(null)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Save failed — try again')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleUndo = async () => {
+    if (!undo) return
+    setSaving(true)
+    try {
+      await restoreWeighIn(profileId, undo.date, undo.previousKg)
+      const was = undo
+      setUndo(null)
+      await refresh().catch(() => {})
+      await onWeightLogged?.()
+      setUndoLine(was.previousKg == null ? `${was.kg} kg taken off today.` : `Back to ${was.previousKg} kg for today.`)
+    } catch (err) {
+      console.error('Undoing the weigh-in failed:', err)
+      setUndoLine("Couldn't undo that — check your connection and tap Undo again.")
     } finally {
       setSaving(false)
     }
@@ -169,6 +197,13 @@ export function WeighInCard({ profileId, onWeightLogged }: { profileId: string; 
       {held && !asking && (
         <p className="text-[0.75rem] leading-snug text-foreground/90" data-testid="weigh-in-held">{weighInHeldNote(held.kg)}</p>
       )}
+      {undo && (
+        <p className="flex min-h-11 items-center justify-between gap-3 text-[0.75rem]" data-testid="weigh-in-saved" role="status">
+          <span>{`Saved ${undo.kg} kg for today.`}</span>
+          <button type="button" className="hit-slop-44 shrink-0 font-semibold text-primary-text" data-testid="weigh-in-undo" disabled={saving} onClick={() => void handleUndo()}>Undo</button>
+        </p>
+      )}
+      {undoLine && <p className="text-[0.75rem]" data-testid="weigh-in-undone" role="status">{undoLine}</p>}
       {readFailed && <p className="text-[0.6875rem] text-[color:var(--role-warn-text)]" data-testid="weigh-in-read-failed">{history.length > 0 ? 'Couldn\u2019t load your weigh-ins just now — the ones below are from earlier.' : 'Couldn\u2019t load your weigh-ins just now.'}</p>}
       <p className="text-[0.6875rem] text-muted-foreground/85" data-testid="weigh-in-average">{averageLine}</p>
       {history.length > 0 && (
