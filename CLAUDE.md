@@ -2263,6 +2263,12 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   front while "Pregnant" is ticked, each replaced by one of the same group (never a wider swap: it brought kettlebell swings);
   the coach is told; calories and food untouched. No due date is stored, so every pregnancy is treated as past week 16
   (mine, CSCS, the safe side). `test:pregnancy-rules`, `docs/plans/pregnancy-exercise-rules.md`
+- **No due date: "Assume later stage" — his ruling 4 Dec 2026, as relayed by the lead session** (from three options,
+  over "assume earlier stage" and "ask before planning"): with Pregnant ticked and no due date, exercise choice treats
+  her as past 28 weeks until a due date is added (the 28-week swaps; the weight hold and the lower effort stay keyed on a
+  known date), and the app asks for the due date on Profile, never blocking the plan. It WIDENS A HARD STOP by his
+  decision (late-pregnancy moves are refused as swaps without a date) and REPLACES "every pregnancy is treated as past
+  week 16" above for exercise choice. `test:pregnancy-rules` §13
 - **Pregnancy is ONE SWITCH: his rulings 15 Nov 2026 (browser test), "Maintenance + midwife", "NHS list, auto-on", "Ask
   due date"** — they REPLACE the "calories and food untouched" half above. While Pregnant is ticked: calories and
   macros are maintenance (fat loss and muscle gain count as maintenance; the goal is kept), Nutrition says "check with
