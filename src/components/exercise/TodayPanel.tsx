@@ -18,7 +18,8 @@ import { carriedWeightFor } from '@/lib/set-row'
 import { isExternallyLoaded, splitLoadDisplay, plateStepKg, loadingMode } from '@/lib/load-prescription'
 import { getDoubleProgressionRecommendation, getAddedLoadProgression } from '@/lib/progression-engine'
 import { todaysCardWeights, liveRowExercise, parseRepsHigh, workingCtx } from '@/lib/todays-card-weights'
-import { summaryRowsOf } from '@/lib/session-review'
+import { summaryRowsOf, resolveTodaysWorkout } from '@/lib/session-review'
+import { setTodaysCardShown } from '@/lib/todays-card-shown'
 import { groupExercises, isConditioningDay, mainLiftGroupIndex, resolveCalibrationAnchorIndex, computeSessionSummary, summaryAsItStands, normalizeWarmup, plannedSetProgress, type ExerciseGroup } from '@/lib/session-derive'
 import { supersetTurn, restAfterSupersetSet, type SupersetMember } from '@/lib/superset-turn'
 import { sessionNudge } from '@/lib/session-nudge'
@@ -483,9 +484,7 @@ export function TodayPanel({
   // session back "in case she still wanted it today"; Ashley, 8 Sep 2026: "it
   // didnt move my workout." A moved session leaves this screen. Borrowing a
   // day still works: it blanks todayCell above, so the plan lookup answers.
-  const workout = todayCell?.movedTo
-    ? undefined
-    : (todayCell?.session ?? undefined) ?? (!borrowedDayName && tourPractice ? tourPractice.day : liveWeekPlan.find(d => d.day === effectiveDayName))
+  const workout = resolveTodaysWorkout(todayCell, borrowedDayName, tourPractice ? tourPractice.day : null, liveWeekPlan, effectiveDayName)
   // THE SUMMARY FOLLOWS A SET LOGGED AFTER FINISH (the Exercise walk, 19 Nov 2026; his 8 Nov "Add to it"). The card is
   // saved at the moment of finishing, so one more set left the day's bar on "2 of 18" beside a summary still reading
   // "1/18 planned sets". Its counts and volume are read again from the sets as they stand; only once the day's sets
@@ -1057,6 +1056,8 @@ export function TodayPanel({
         setProgressedAddedLoads(w.added)
         setProgressedLoads(w.loads)
         setProgressionNotes(w.notes)
+        // THE ROWS AS THIS CARD SHOWS THEM, for the coach's "planned" weight (todays-card-shown.ts): only once read.
+        setTodaysCardShown(profileId, today, workout ? workout.exercises.map(ex => liveRowExercise(ex, { progressedLoads: w.loads, progressedAddedLoads: w.added, layoff, profile, notes: w.notes }).rowEx) : null)
       })
       .catch(() => {})
     return () => { cancelled = true }

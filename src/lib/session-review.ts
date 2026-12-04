@@ -1,19 +1,25 @@
 // ---------------------------------------------------------------------------
-// TODAY'S SESSION AS DONE (his live report, 4 Dec 2026, 10:59: "Rate todays completed workout"). The coach answered
-// "Solid session today, Ashley! You hit a clean PR on the Iso-Lateral Low Row Machine at 50kg ... How did that 50kg low
-// row feel to finish on?" with Easy / About right / Hard, though he had already rated the session on its summary. It
-// had no view of the session as it was DONE: which lifts were swapped in, which ran over the plan, which were short,
-// how long it took, what he rated it, and that his separate cardio session was still to do. Another assistant, given a
-// screenshot of his Exercise tab, named all of it.
+// HIS SESSIONS, AS PLANNED AND AS DONE (his live report, 4 Dec 2026, 10:59: "Rate todays completed workout", widened the
+// same day in his words: "any question relating to the user's session"). The coach praised one PR and asked "How did that
+// 50kg low row feel to finish on?" though he had rated the session, two lifts were swapped and his separate cardio was
+// still to do. It had no view of the session as DONE.
 //
-// One block, built from the screens' own readers (the coach-screen-numbers rule): the session summary's counts
-// (summaryAsItStands / computeSessionSummary, the card he sees after Finish, read again from the sets as they stand),
-// its duration (the card's, else honestSessionMinutes: from his start to his last set, never a chat message's time), its
-// personal bests (the card's, in the phrasebook's units), today's card weights (todaysCardWeights' loads, else the
-// plan's), his 1-10 (readSessionEffort), today's cardio lines (cardioLine), the phase's own words, the next session
-// (nextSessionAfter) and his sports as stored, with a time of day only where he gave one.
-//
-// FACTS, NOT INSTRUCTIONS: the prompt's own rule says what to do with them. '' when today has no session started.
+// THE COACH TREATS THIS BLOCK AS FACT, so every wrong fact becomes a confident wrong answer (the lead's review of
+// ba1b745). The rule: narrow and reuse the screens' own readers, and when a fact cannot be read, say so or leave it out.
+//   - Today's session is the Exercise tab's own resolution (resolveTodaysWorkout, which TodayPanel itself calls): the
+//     strip cell's session, the borrowed day of "Train anyway", nothing on the origin of a move. A rested, swapped,
+//     paused or missed day says so and lists nothing to do.
+//   - A PLANNED WEIGHT is today's only, and only the weight the Exercise tab's row showed (todays-card-shown.ts, written
+//     by TodayPanel once its card weights are read). Not read: no weight, and the block says so. Never the printed plan's
+//     figure in its place; never on a past day (a stored row is not what his card showed that day).
+//   - His OWN WORKOUT is its own block: its sets are never plan sets, extras, "added", time or "logged".
+//   - A read that failed says "couldn't read", never "not rated" or "nothing logged".
+//   - Drops stay out of every count and show as "+drop"; added weight, assistance and per-hand units are carried; a set
+//     the phone could not save is marked "not saved".
+//   - The counts are the summary's (summaryAsItStands / computeSessionSummary), the time is the summary's or
+//     honestSessionMinutes (his start to his last set, never a chat message's time), bests come from his logs.
+//   - A length cap drops whole lines from the END, sport first, then what comes next, then the last session, and says
+//     "(more not shown)": never a line cut in half.
 // ---------------------------------------------------------------------------
 
 import { computeSessionSummary, summaryAsItStands, honestSessionMinutes, filterLoggableSets, isDropRow, type SessionSummary } from './session-derive'
@@ -21,7 +27,10 @@ import { isMovementPrepRow, isSeparateSession } from './session-duration'
 import { readingFor, type SessionPRHit } from './pr-engine'
 import { personalBest } from './coach-voice'
 import { effortWord } from './session-feel'
-import type { ConcurrentActivity, ExerciseSetLog, WorkoutDay } from './types'
+import { exerciseLoadBadge, loadPhrase } from './exercise-week'
+import { cardioLine } from './cardio-lines'
+import type { ConcurrentActivity, Exercise, ExerciseSetLog, WorkoutDay } from './types'
+import type { TrainingWeekDay } from '@/hooks/useTrainingWeek'
 
 /** The rows a session summary counts: working exercises as planned sets, movement prep kept out of both counts. */
 export function summaryRowsOf(workout: WorkoutDay): { planned: { id?: string; name: string; sets: number }[]; prep: { id?: string; name: string; sets: number }[] } {
@@ -31,48 +40,86 @@ export function summaryRowsOf(workout: WorkoutDay): { planned: { id?: string; na
   }
 }
 
-/** One trained day, as done: its plan, its sets, and what the screens hold about it. */
-export interface SessionDone {
-  /** Today's session as run, or the last day he trained (moves already resolved by the caller). */
-  session: WorkoutDay | null | undefined
-  /** That day's set rows. */
+/**
+ * TODAY'S WORKOUT AS THE EXERCISE TAB RESOLVES IT, read by TodayPanel and the coach alike. `cell` is the strip's own
+ * cell for today (undefined while a day is borrowed or practised); on the ORIGIN of a move there is no workout.
+ */
+export function resolveTodaysWorkout(
+  cell: Pick<TrainingWeekDay, 'movedTo' | 'session'> | undefined,
+  borrowedDayName: string | null,
+  practice: WorkoutDay | null,
+  liveWeekPlan: WorkoutDay[],
+  effectiveDayName: string,
+): WorkoutDay | undefined {
+  return cell?.movedTo
+    ? undefined
+    : (cell?.session ?? undefined) ?? (!borrowedDayName && practice ? practice : liveWeekPlan.find(d => d.day === effectiveDayName))
+}
+
+/** A cardio row as the screens hold it. */
+export type CardioRow = { activity_name: string; duration_minutes: number; intensity_rpe: number; distance_km?: number | null; notes?: string | null }
+/** His own workout that day, as own-workout.ts keeps it: its name, its lifts' saved set numbers, its cardio. */
+export interface OwnDone { name: string; summary: string; lifts: { exerciseId: string; name: string; setNumbers: number[] }[]; cardio: string[] }
+
+/** One day, as the screens hold it. */
+export interface DayFacts {
+  /** "Friday" or "Wednesday 2 Dec". */
+  when: string
+  /** The session as the Exercise tab resolves it (or the strip's cell on a past day). Null when none. */
+  session: WorkoutDay | null
+  /** What the strip says of the day, when it says more than its session. */
+  cell?: Pick<TrainingWeekDay, 'state' | 'swappedLine' | 'movedTo' | 'movedFrom' | 'markedMissed'> | null
+  /** "Train anyway": the weekday whose session today borrowed. */
+  borrowedFrom?: string | null
+  /** Every set row on that date. */
   logs: ExerciseSetLog[]
+  /** His own workouts that date. */
+  own: OwnDone[]
   /** Today: the Exercise tab's status. A past day: 'past'. */
   status: 'idle' | 'running' | 'finished' | 'past'
   startedAtIso: string | null
-  /** The finish card saved on this phone (readSessionSummary): today only. */
-  card: { summary: SessionSummary; prs: SessionPRHit[] } | null
-  /** Today's card's own working weights, by exercise name (todaysCardWeights' loads): today only. */
-  cardLoads?: Record<string, number> | null
-  /** His 1-10 on the summary (readSessionEffort), null when he did not rate it. */
-  effort: number | null
-  /** That day's cardio rows, each as the screens word it (cardioLine). */
-  cardioToday: string[]
+  /** The finish card saved on this phone: today only. */
+  card: { summary: SessionSummary } | null
+  /** Personal bests from that day's logs against the bests before it; null when they could not be read. */
+  prs: SessionPRHit[] | null
+  /** TODAY ONLY: the Exercise tab's rows as it showed them, once its card weights were read. Null: not read. */
+  shownRows?: Exercise[] | null
+  /** His 1-10; null = not rated; 'unread' = the read failed. */
+  effort: number | null | 'unread'
+  /** That day's cardio; 'unread' = the read failed. */
+  cardio: CardioRow[] | 'unread'
 }
 
-export interface SessionReviewInput extends SessionDone {
+export interface SessionReviewInput {
+  /** Null when "today" is not the Exercise tab's today (past midnight): LAST and NEXT are still sent. */
+  today: DayFacts | null
   /** The week's phase, in the plan's own words. */
   phase: { label: string | null; focus: string | null; deload?: boolean; calibration?: boolean } | null
-  /** The last day before today he trained, within the two weeks the chat holds, with its weekday and date. */
-  last?: (SessionDone & { when: string }) | null
-  /** The next session on the plan after today (nextSessionAfter). */
+  /** The last day before today he trained his plan. */
+  last: DayFacts | null
   next: { dayName: string; focus: string | null; isTomorrow: boolean; lifts?: string[] } | null
-  /** His sports and classes, as stored. */
   sports: ConcurrentActivity[] | null | undefined
-  /** Today's and tomorrow's weekday names, the app's spelling. */
   todayName: string
   tomorrowName: string
+  /** Characters, whole lines only. */
+  maxChars?: number
 }
 
-function setWords(l: ExerciseSetLog): string {
-  const amount = l.unit === 'seconds' ? `${l.reps_completed}s` : l.unit === 'meters' ? `${l.reps_completed}m` : `${l.reps_completed}`
-  return l.is_bodyweight || !(l.weight_kg > 0) ? `bw x ${amount}` : `${l.weight_kg}kg x ${amount}`
-}
+export const SESSION_REVIEW_MAX_CHARS = 2800
 
+const amountOf = (l: ExerciseSetLog) => (l.unit === 'seconds' ? `${l.reps_completed}s` : l.unit === 'meters' ? `${l.reps_completed}m` : `${l.reps_completed}`)
+/** One set in words: its weight with its unit and qualifier, its reps, and whether the phone could save it. */
+function setWords(l: ExerciseSetLog, qualifier: string, drops: ExerciseSetLog[]): string {
+  const added = l.added_load_kg != null && l.added_load_kg > 0 ? ` +${l.added_load_kg}kg` : ''
+  const assist = l.assistance_kg != null && l.assistance_kg > 0 ? ` (${l.assistance_kg}kg assist)` : ''
+  const load = l.is_bodyweight || !(l.weight_kg > 0) ? `bw${added}${assist}` : `${l.weight_kg}kg${qualifier ? ` ${qualifier}` : ''}`
+  const drop = drops.some(d => d.set_number === l.set_number) ? ' +drop' : ''
+  return `${load} x ${amountOf(l)}${drop}${l.syncStatus === 'failed' ? ' (not saved)' : ''}`
+}
 /** "2x 45kg x 10, 2x 50kg x 10": runs of identical sets said once, so a line stays one line. */
-function setsWords(rows: ExerciseSetLog[]): string {
+function runs(words: string[]): string {
   const out: [string, number][] = []
-  for (const w of rows.map(setWords)) {
+  for (const w of words) {
     const last = out[out.length - 1]
     if (last && last[0] === w) last[1]++
     else out.push([w, 1])
@@ -80,9 +127,10 @@ function setsWords(rows: ExerciseSetLog[]): string {
   return out.map(([w, n]) => (n > 1 ? `${n}x ${w}` : w)).join(', ')
 }
 
-function prescribed(ex: WorkoutDay['exercises'][number], cardLoads: Record<string, number> | null | undefined): string {
-  const kg = cardLoads?.[ex.name] ?? (ex.suggested_load_kg != null && ex.suggested_load_kg > 0 ? ex.suggested_load_kg : null)
-  return `${ex.sets}x${ex.reps}${kg != null ? ` @ ${kg}kg` : ''}`
+/** Per hand / single side: the plan's own wording for its load, carried onto the sets he logged. */
+function qualifierOf(ex: Exercise): string {
+  const q = exerciseLoadBadge(ex, null)?.qualifier ?? ''
+  return /per hand|side/.test(q) ? q : ''
 }
 
 /** A sport on a given weekday, with its time of day only when he said one ("time of day not given" otherwise). */
@@ -92,98 +140,141 @@ function sportsOn(sports: ConcurrentActivity[] | null | undefined, day: string):
     .map(s => `${s.name}${s.timeOfDay ? ` (${s.timeOfDay})` : ' (time of day not given)'}`)
 }
 
-/** True when this day holds a session that was started: a set logged, or (today) Finish tapped. */
-function started(d: SessionDone): boolean {
-  if (!d.session || d.session.exercises.length === 0) return false
-  return d.status === 'finished' || d.logs.some(l => !l.is_warmup && !isDropRow(l))
+/** Its own workouts' sets taken out: a set is his own workout's when its exercise and number are one of its saved sets. */
+function planLogsOf(d: Pick<DayFacts, 'logs' | 'own'>): ExerciseSetLog[] {
+  const own = new Set(d.own.flatMap(w => w.lifts.flatMap(l => l.setNumbers.map(n => `${l.exerciseId}#${n}`))))
+  return d.logs.filter(l => !own.has(`${l.exercise_id ?? ''}#${l.set_number}`))
 }
 
-/** One trained day, planned against done, one line an exercise. */
-function doneLines(d: SessionDone, today: boolean): string[] {
-  const session = d.session as WorkoutDay
-  const { planned, prep } = summaryRowsOf(session)
-  const working = d.logs.filter(l => !l.is_warmup && !isDropRow(l))
-  // THE SUMMARY CARD'S NUMBERS: the saved card read again from the sets as they stand, as the screen shows it.
-  const summary = d.card
-    ? summaryAsItStands(d.card.summary, d.logs, planned, prep)
-    : computeSessionSummary(d.logs, planned, '', '', prep)
-  const minutes = d.card
-    ? d.card.summary.durationMinutes
-    : honestSessionMinutes(null, d.startedAtIso, null, d.logs.map(l => l.completed_at))
-  const lines: string[] = []
-  const status = d.status === 'finished' ? 'finished' : d.status === 'past' ? 'trained' : 'part-done, not finished yet'
-  const time = minutes != null && minutes > 0 ? `${minutes} min from his start to his last set` : 'time not known'
-  const rated = d.effort != null ? `HE RATED IT ${d.effort}/10 (${effortWord(d.effort)})` : 'not rated 1-10'
-  const extra = summary.extraSets
-  lines.push(`- ${status} · ${time} · ${rated} · planned sets ${summary.setsCompleted} of ${summary.setsPrescribed} done${extra > 0 ? `, ${extra} extra` : ''}`)
-  for (const ex of session.exercises) {
-    if (isMovementPrepRow(ex)) continue
-    const rows = filterLoggableSets(d.logs, ex.id ?? ex.name, ex.name)
-    const done = rows.length
-    const swap = ex.swapped_for ? ` (SWAPPED IN for ${ex.swapped_for})` : ''
-    const diff = done > ex.sets ? `${done - ex.sets} EXTRA`
-      : done === 0 ? 'NOT DONE'
-      : done < ex.sets ? `${ex.sets - done} SHORT`
-      : 'as planned'
-    lines.push(`- ${ex.name}${swap}: planned ${prescribed(ex, today ? d.cardLoads : null)} · done ${done}${done > 0 ? `: ${setsWords(rows)}` : ''} · ${diff}`)
-  }
-  for (const e of summary.exercises.filter(e => e.setsPrescribed === 0 && e.setsCompleted > 0)) {
-    const rows = working.filter(l => (l.exercise_id ?? l.exercise_name) === e.exerciseId || l.exercise_name === e.exerciseName)
-    lines.push(`- ${e.exerciseName} (ADDED, not on the plan): done ${e.setsCompleted}: ${setsWords(rows)}`)
-  }
-  if (d.card) {
-    lines.push(`- Personal bests: ${d.card.prs.length > 0 ? d.card.prs.map(p => `${p.exerciseName} ${personalBest(readingFor(p.result))}`).join('; ') : 'none'}`)
-  }
-  return lines
-}
-
-/** A separate session or conditioning on this day's plan, and whether anything is logged for it. */
-function cardioFact(d: SessionDone, today: boolean): string | null {
-  const cardio = d.session?.recommendedCardio
-  const logged = d.cardioToday.length > 0 ? `logged: ${d.cardioToday.join('; ')}` : today ? 'NOTHING logged yet' : 'nothing logged'
-  if (cardio && isSeparateSession(cardio)) return `- A SEPARATE session on ${today ? "today's" : 'that day\'s'} plan: ${cardio.activity}, ${cardio.duration} min at RPE ${cardio.targetRpe}/10 · ${logged}`
-  if (cardio) return `- Conditioning after the lifting: ${cardio.activity}, ${cardio.duration} min at RPE ${cardio.targetRpe}/10 · ${logged}`
-  if (d.cardioToday.length > 0) return `- Cardio logged: ${d.cardioToday.join('; ')}`
+/** Why nothing is due that day, or null when there is a session to describe. */
+function closedDay(d: DayFacts): string | null {
+  const c = d.cell
+  if (c?.state === 'paused') return '- his plan is PAUSED: nothing is due'
+  if (c?.movedTo) return `- its session was MOVED to ${c.movedTo.dayName}: nothing is due here`
+  if (c?.state === 'rest_chosen') return '- he chose to REST: nothing is due'
+  if (c?.state === 'swapped') return `- SWAPPED for ${c.swappedLine ?? 'another activity'}: nothing else is due`
   return null
 }
 
-/**
- * HIS SESSIONS AS PLANNED AND AS DONE, sent on every turn (the lead's widening, his words 4 Dec 2026: "any question
- * relating to the user's session"): today's (started or not), the last day he trained, and the next. '' when the app
- * holds none of them.
- */
-export function buildSessionReview(i: SessionReviewInput): string {
+function dayLines(d: DayFacts, today: boolean): string[] {
   const lines: string[] = []
-  const session = i.session ?? null
-  if (session && session.exercises.length > 0) {
-    lines.push(`TODAY (${i.todayName}), ${session.focus ?? 'session'}:`)
-    if (started(i)) lines.push(...doneLines(i, true))
-    else lines.push('- not started yet (its plan is in the exercise summary)')
-    if (i.phase && (i.phase.label || i.phase.focus)) {
-      lines.push(`- Phase: ${i.phase.label ?? 'unnamed'}${i.phase.focus ? `. What it is for: ${i.phase.focus}` : ''}${i.phase.deload ? '. A DELOAD week' : ''}${i.phase.calibration ? '. A testing (calibration) week' : ''}`)
+  const session = d.session && d.session.exercises.length > 0 ? d.session : null
+  const logs = planLogsOf(d)
+  const working = logs.filter(l => !l.is_warmup && !isDropRow(l))
+  const closed = closedDay(d)
+  const from = d.borrowedFrom ? ` (TRAIN ANYWAY: ${d.borrowedFrom}'s session)` : d.cell?.movedFrom ? ` (moved here from ${d.cell.movedFrom.dayName})` : ''
+  const title = today ? `TODAY (${d.when})` : `LAST SESSION HE TRAINED (${d.when})`
+  lines.push(`${title}${session && !closed ? `, ${session.focus ?? 'session'}` : ''}${from}:`)
+  if (closed && working.length === 0) {
+    lines.push(closed)
+  } else if (d.cell?.markedMissed && working.length === 0) {
+    lines.push('- he marked it MISSED')
+  } else if (session && (d.status === 'finished' || working.length > 0)) {
+    const { planned, prep } = summaryRowsOf(session)
+    const summary = d.card ? summaryAsItStands(d.card.summary, logs, planned, prep) : computeSessionSummary(logs, planned, '', '', prep)
+    const minutes = d.card ? d.card.summary.durationMinutes : honestSessionMinutes(null, d.startedAtIso, null, logs.map(l => l.completed_at))
+    const status = d.status === 'finished' ? 'finished' : d.status === 'past' ? 'trained' : 'part-done, not finished yet'
+    const time = minutes != null && minutes > 0 ? `${minutes} min from his start to his last set` : 'time not known'
+    const rated = d.effort === 'unread' ? "couldn't read his 1-10" : d.effort != null ? `HE RATED IT ${d.effort}/10 (${effortWord(d.effort)})` : 'not rated 1-10'
+    lines.push(`- ${status} · ${time} · ${rated} · planned sets ${summary.setsCompleted} of ${summary.setsPrescribed} done${summary.extraSets > 0 ? `, ${summary.extraSets} extra` : ''}`)
+    // PLANNED WEIGHTS: today's, from the rows the Exercise tab showed, and only once it read them.
+    const shown = today ? d.shownRows ?? null : null
+    if (today && !shown) lines.push("- (today's card weights not read yet: no planned weights given)")
+    for (const ex of session.exercises) {
+      if (isMovementPrepRow(ex)) continue
+      const rows = filterLoggableSets(logs, ex.id ?? ex.name, ex.name)
+      const drops = logs.filter(l => isDropRow(l) && (l.exercise_id ? l.exercise_id === ex.id : l.exercise_name === ex.name))
+      const done = rows.length
+      const row = shown?.find(r => r.name === ex.name) ?? null
+      const weight = row ? loadPhrase(exerciseLoadBadge(row, null)) : null
+      const swap = ex.swapped_for ? ` (SWAPPED IN for ${ex.swapped_for})` : ''
+      const diff = done > ex.sets ? `${done - ex.sets} EXTRA` : done === 0 ? 'NOT DONE' : done < ex.sets ? `${ex.sets - done} SHORT` : 'as planned'
+      const q = qualifierOf(row ?? ex)
+      lines.push(`- ${ex.name}${swap}: planned ${ex.sets}x${ex.reps}${weight ? ` @ ${weight}` : ''} · done ${done}${done > 0 ? `: ${runs(rows.map(l => setWords(l, q, drops)))}` : ''} · ${diff}`)
     }
-  } else if (i.cardioToday.length > 0 || session) {
-    lines.push(`TODAY (${i.todayName}): no lifting session on the plan`)
+    for (const e of summary.exercises.filter(e => e.setsPrescribed === 0 && e.setsCompleted > 0)) {
+      const rows = working.filter(l => (l.exercise_id ?? l.exercise_name) === e.exerciseId || l.exercise_name === e.exerciseName)
+      lines.push(`- ${e.exerciseName} (ADDED, not on the plan): done ${e.setsCompleted}: ${runs(rows.map(l => setWords(l, '', [])))}`)
+    }
+    lines.push(d.prs == null ? "- Personal bests: couldn't read" : `- Personal bests: ${d.prs.length > 0 ? d.prs.map(p => `${p.exerciseName} ${personalBest(readingFor(p.result))}`).join('; ') : 'none'}`)
+  } else if (session) {
+    lines.push('- not started yet (its plan is in the exercise summary)')
+  } else {
+    lines.push('- no lifting session on the plan')
   }
-  const todayCardio = session || i.cardioToday.length > 0 ? cardioFact(i, true) : null
-  if (todayCardio) lines.push(todayCardio)
-  const sportToday = sportsOn(i.sports, i.todayName)
-  if (sportToday.length > 0) lines.push(`- His sport or class today: ${sportToday.join(', ')}`)
-
-  if (i.last && started(i.last)) {
-    lines.push(`LAST SESSION HE TRAINED (${i.last.when}), ${i.last.session?.focus ?? 'session'}:`)
-    lines.push(...doneLines(i.last, false))
-    const c = cardioFact(i.last, false)
+  if (!closed) {
+    const c = cardioFact(d, today)
     if (c) lines.push(c)
   }
+  for (const w of d.own) lines.push(`- HIS OWN WORKOUT${w.name ? ` "${w.name}"` : ''} (not the plan's, never counted as plan sets): ${w.summary}`)
+  return lines
+}
 
-  // WHAT COMES NEXT, from what the app holds: no time of day the app was not told.
-  if (i.next) {
-    lines.push(`NEXT: ${i.next.isTomorrow ? 'tomorrow' : i.next.dayName} (${i.next.dayName}), ${i.next.focus ?? 'session'}${i.next.lifts && i.next.lifts.length > 0 ? `: ${i.next.lifts.slice(0, 4).join(', ')}` : ''}`)
+/**
+ * THE CARDIO ON THAT DAY'S PLAN, and whether a log MATCHES it (the planned row reads itself back by its own activity
+ * name: PlannedCardioRow and unclaimedCardio). Any other cardio is listed as extra, never as the planned session's.
+ */
+function cardioFact(d: DayFacts, today: boolean): string | null {
+  const cardio = d.session?.recommendedCardio ?? null
+  if (d.cardio === 'unread') return cardio ? `- ${cardioKind(cardio, d)}: ${cardio.activity}, ${cardio.duration} min · couldn't read his cardio log` : "- Cardio: couldn't read his cardio log"
+  const ownCardio = new Set(d.own.flatMap(w => w.cardio.map(c => c.toLowerCase())))
+  const logs = d.cardio.filter(l => !ownCardio.has(l.activity_name.toLowerCase()))
+  const matched = cardio ? logs.find(l => l.activity_name === cardio.activity) ?? null : null
+  const extra = logs.filter(l => l !== matched)
+  const parts: string[] = []
+  if (cardio) {
+    parts.push(`- ${cardioKind(cardio, d)}: ${cardio.activity}, ${cardio.duration} min at RPE ${cardio.targetRpe}/10 · ${matched ? `logged: ${cardioLine(matched)}` : today ? 'NOTHING logged for it yet' : 'not logged'}`)
   }
-  const sportTomorrow = sportsOn(i.sports, i.tomorrowName)
-  if (sportTomorrow.length > 0) lines.push(`- His sport or class tomorrow: ${sportTomorrow.join(', ')}`)
+  if (extra.length > 0) parts.push(`- Extra cardio logged, not the plan's: ${extra.map(cardioLine).join('; ')}`)
+  return parts.length > 0 ? parts.join('\n') : null
+}
+function cardioKind(cardio: NonNullable<WorkoutDay['recommendedCardio']>, d: DayFacts): string {
+  if (cardio.timing === 'rest_day' || !d.session || d.session.exercises.length === 0) return 'OPTIONAL cardio, rest day'
+  if (isSeparateSession(cardio)) return `A SEPARATE session on ${d.status === 'past' ? "that day's" : "today's"} plan`
+  return 'Conditioning after the lifting'
+}
 
-  if (lines.length === 0) return ''
-  return `HIS SESSIONS, AS PLANNED AND AS DONE (the app's own record, as the Exercise tab and the session summary show it; the facts for ANY question about his training. No time of day is known for anything not stamped here):\n${lines.join('\n')}`
+/** A day he trained his plan: a working set that is not his own workout's. */
+export function trainedPlan(d: Pick<DayFacts, 'logs' | 'own'>): boolean {
+  return planLogsOf(d).some(l => !l.is_warmup && !isDropRow(l))
+}
+
+/**
+ * HIS SESSIONS, AS PLANNED AND AS DONE, sent on every turn: today's (started or not, or why nothing is due), the last
+ * day he trained his plan, and the next. '' when the app holds none of them.
+ */
+export function buildSessionReview(i: SessionReviewInput): string {
+  type Line = { text: string; rank: number }
+  const out: Line[] = []
+  const add = (rank: number) => (text: string) => { for (const t of text.split('\n')) out.push({ text: t, rank }) }
+  if (i.today) {
+    dayLines(i.today, true).forEach(add(0))
+    if (i.phase && (i.phase.label || i.phase.focus)) {
+      add(0)(`- Phase: ${i.phase.label ?? 'unnamed'}${i.phase.focus ? `. What it is for: ${i.phase.focus}` : ''}${i.phase.deload ? '. A DELOAD week' : ''}${i.phase.calibration ? '. A testing (calibration) week' : ''}`)
+    }
+  }
+  const sportToday = sportsOn(i.sports, i.todayName)
+  if (sportToday.length > 0) add(3)(`- His sport or class today: ${sportToday.join(', ')}`)
+  if (i.last) dayLines(i.last, false).forEach(add(1))
+  if (i.next) add(2)(`NEXT: ${i.next.isTomorrow ? 'tomorrow' : i.next.dayName} (${i.next.dayName}), ${i.next.focus ?? 'session'}${i.next.lifts && i.next.lifts.length > 0 ? `: ${i.next.lifts.slice(0, 4).join(', ')}` : ''}`)
+  const sportTomorrow = sportsOn(i.sports, i.tomorrowName)
+  if (sportTomorrow.length > 0) add(3)(`- His sport or class tomorrow: ${sportTomorrow.join(', ')}`)
+  if (out.length === 0) return ''
+
+  const head = `HIS SESSIONS, AS PLANNED AND AS DONE (the app's own record, as the Exercise tab and the session summary show it; the facts for ANY question about his training. No time of day is known for anything not stamped here):`
+  const max = i.maxChars ?? SESSION_REVIEW_MAX_CHARS
+  const MORE = '(more not shown)'
+  const size = (ls: Line[]) => head.length + ls.reduce((n, l) => n + 1 + l.text.length, 0)
+  // WHOLE LINES FROM THE END, sport first, then what comes next, then the last session, then today's own.
+  let kept = out
+  let cut = false
+  for (const rank of [3, 2, 1, 0]) {
+    while (size(kept) + 1 + MORE.length > max && kept.some(l => l.rank === rank)) {
+      let at = -1
+      for (let k = kept.length - 1; k >= 0; k--) if (kept[k].rank === rank) { at = k; break }
+      kept = kept.filter((_, k) => k !== at)
+      cut = true
+    }
+  }
+  return `${head}\n${kept.map(l => l.text).join('\n')}${cut ? `\n${MORE}` : ''}`
 }

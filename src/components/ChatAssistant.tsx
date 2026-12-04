@@ -172,7 +172,7 @@ import { tightnessWarmup } from '@/lib/tightness'
 import { normalizeWarmup } from '@/lib/session-derive'
 import { readWatchOffers } from '@/lib/watch-workouts'
 import { withWatchMention, readWatchMentioned, rememberWatchMention, carriesWatchMention, mayMentionToday } from '@/lib/watch-mention'
-import { loadOwnWorkouts } from '@/lib/own-workout'
+import { loadOwnWorkouts, ownWorkoutsOn, ownWorkoutSummary } from '@/lib/own-workout'
 import { ownPlans } from '@/lib/own-workout-plans'
 import { planLiftEffort } from '@/lib/coach-routes/lift-effort'
 import { effortFromRpe as liftEffortFromRpe } from '@/lib/lift-effort'
@@ -191,10 +191,11 @@ import { planMoveLoggedSets, applyMoveLoggedSets, moveLine } from '@/lib/move-lo
 import { decideChatMove } from '@/lib/move-logged-sets-chat'
 import { normalizeExternalUrl } from '@/lib/chat-links'
 import { buildFirstRunIntro, isFirstChat, planShapeFromMesocycle, type FirstRunSessionBrief } from '@/lib/first-run-intro'
-import { buildSessionReview } from '@/lib/session-review'
+import { buildSessionReview, resolveTodaysWorkout, trainedPlan, type CardioRow, type OwnDone } from '@/lib/session-review'
+import { todaysCardShown } from '@/lib/todays-card-shown'
+import { isPRCacheLoaded, getPRBaseline, computeSessionPRs } from '@/lib/pr-engine'
 import { readSessionSummary } from '@/lib/session-summary-store'
 import { readCardioLogsForDate } from '@/lib/cardio-log-store'
-import { cardioLine } from '@/lib/cardio-lines'
 import { buildCoachExerciseSummary, buildCoachPhaseBrief, nextSessionAfter, partOfDay, stampTurnTime, stampTurnOutcome, outcomeOfCard, summariseTodayWork, type TurnOutcome } from '@/lib/chat-plan-context'
 import { createFact, createGoal, createContextFact, retireFact, retireContextFact, abandonGoal, type UserFactRow, type UserGoalRow, type UserContextFactRow } from '@/lib/memory-store'
 import { resolveExerciseTarget, resolveFoodTarget } from '@/lib/fact-compiler'
@@ -222,7 +223,7 @@ import type { ChatMessage, UserProfile, MacroTargets, WorkoutDay, MealPlanDay, M
 import { DEFAULT_REVEAL_SPEED, type RevealSpeed } from '@/lib/reveal-speed-store'
 import { FEEL_SCALE, type SessionFeel } from '@/lib/types'
 import { takeChatPrefill, CHAT_PREFILL_EVENT } from '@/lib/chat-prefill-store'
-import { loadFeelContext, buildFeelBrief, feelRun, recordSessionFeel, readSessionEffort, type FeelContext } from '@/lib/session-feel'
+import { loadFeelContext, buildFeelBrief, feelRun, recordSessionFeel, readSessionEffortOrUnread, type FeelContext } from '@/lib/session-feel'
 import { useTrainingWeek, readTrainingWeeks } from '@/hooks/useTrainingWeek'
 import { lessonDue, lessonBrief, lessonTaughtIn, taughtFromRows, actionDataWithLesson, type TaughtLesson } from '@/lib/coach-lessons'
 import { pausedForDueDateOf } from '@/lib/plan-pause'
@@ -1014,6 +1015,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
   const sendingPhotoRef = useRef<{ mime: 'image/jpeg'; data: string } | null>(null)
   /** The same 14 days of sets, as rows, for the patterns the app looks for (coach-patterns.ts). */
   const recentLogsRef = useRef<ExerciseSetLog[]>([])
+  // ANOTHER PERSON'S SETS ARE NEVER THIS PERSON'S (the lead's review): emptied when the profile changes, read again below.
+  useEffect(() => { recentLogsRef.current = [] }, [profile.id])
   const [cardioLogHistory, setCardioLogHistory] = useState('')
   // HEART RATE (his "Build 1, 2 and 3 now", 25 Nov 2026; health-heart.ts readHeartPicture): what the coach is told, and
   // a raised resting heart rate for the opener. Empty with no watch or strap.
@@ -3075,42 +3078,77 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
    */
   /** TODAY'S SESSION AS DONE, read with the screens' own readers (session-review.ts). '' when no session is started. */
   const readSessionReview = async (id: string, today: string): Promise<string> => {
-    if (today !== activeSession.date) return ''
-    const session = todayMovedTo ? null : liveWeekDays.find(d => d.day === (todayMovedFrom ? todayMovedFrom.dayName : activeSession.dayName)) ?? null
-    const card = readSessionSummary(id, today)
-    // THE LAST DAY HE TRAINED before today, from the two weeks of sets the chat already holds; its session is the
-    // strip's own cell when it is this week, else that date's plan week (planForDate), never the first week's.
-    const lastDate = recentLogsRef.current
-      .filter(l => l.date < today && !l.is_warmup)
-      .reduce<string | null>((m, l) => (m == null || l.date > m ? l.date : m), null)
-    const lastWeekday = lastDate ? new Date(`${lastDate}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long' }) : null
+    // HIS OWN WORKOUTS that date, as own-workout.ts keeps them: their sets and cardio are never the plan's.
+    const ownOn = (date: string): OwnDone[] => ownWorkoutsOn(id, date).map(w => ({
+      name: w.name,
+      summary: ownWorkoutSummary(w),
+      lifts: w.items.flatMap(x => (x.kind === 'lift' ? [{ exerciseId: x.exerciseId, name: x.name, setNumbers: x.sets.filter(st => st.done).map(st => st.setNumber) }] : [])),
+      cardio: w.items.flatMap(x => (x.kind === 'cardio' && x.done ? [x.activity] : [])),
+    }))
+    // A FAILED READ IS SAID, never read as "nothing": the cardio reader's cache answer, the effort's 'unread'.
+    const cardioOn = (date: string) => readCardioLogsForDate(id, date).then(r => (r.source === 'cache' ? 'unread' as const : r.rows)).catch(() => 'unread' as const)
+    // BESTS FROM THE DAY'S OWN LOGS against his bests before it (the PR cache the summary's baseline comes from).
+    const bestsOn = (date: string, logs: ExerciseSetLog[]) => (isPRCacheLoaded(id) ? computeSessionPRs(getPRBaseline(id, date), logs) : null)
+
+    // TODAY, AS THE EXERCISE TAB RESOLVES IT: the strip's cell (moves), the borrowed day of Train anyway, and only
+    // while the tab's today is this date (past midnight, LAST and NEXT still go).
+    const isToday = today === activeSession.date
+    const borrowed = isToday ? readBorrowedDay(id, today) : null
+    const cell = trainingWeek.days.find(d => d.date === today)
+    const todaySession = isToday ? resolveTodaysWorkout(borrowed ? undefined : cell, borrowed, null, liveWeekDays, borrowed ?? activeSession.dayName) ?? null : null
+    // THE LAST DAY HE TRAINED HIS PLAN before today, from the two weeks of sets the chat holds (own-workout-only days
+    // passed over); its session is the strip's own cell this week, else that date's plan week with the moves known.
+    const byDate = new Map<string, ExerciseSetLog[]>()
+    for (const l of recentLogsRef.current) if (l.date < today) byDate.set(l.date, [...(byDate.get(l.date) ?? []), l])
+    const lastDate = [...byDate.keys()].sort().reverse().find(d => trainedPlan({ logs: byDate.get(d) ?? [], own: ownOn(d) })) ?? null
+    const lastCell = lastDate ? trainingWeek.days.find(d => d.date === lastDate) : undefined
     const lastSession = lastDate
-      ? trainingWeek.days.find(d => d.date === lastDate)?.session ?? planForDate(lastDate).find(d => d.day === lastWeekday) ?? null
+      ? (lastCell ? lastCell.session ?? null : sessionForDate({ date: lastDate, plan: planForDate(lastDate), moves: movesAround }).day)
       : null
     const [effort, cardio, lastEffort, lastCardio] = await Promise.all([
-      readSessionEffort(id, today).catch(() => null),
-      readCardioLogsForDate(id, today).then(r => r.rows.map(cardioLine)).catch(() => [] as string[]),
-      lastDate ? readSessionEffort(id, lastDate).catch(() => null) : Promise.resolve(null),
-      lastDate ? readCardioLogsForDate(id, lastDate).then(r => r.rows.map(cardioLine)).catch(() => [] as string[]) : Promise.resolve([] as string[]),
+      isToday ? readSessionEffortOrUnread(id, today) : Promise.resolve(null),
+      isToday ? cardioOn(today) : Promise.resolve([] as CardioRow[]),
+      lastDate ? readSessionEffortOrUnread(id, lastDate) : Promise.resolve(null),
+      lastDate ? cardioOn(lastDate) : Promise.resolve([] as CardioRow[]),
     ])
     const week = mesocycle.find(m => m.week_number === openerWeek)
     const next = nextSessionAfterToday()
-    const tomorrow = new Date(`${today}T12:00:00`)
-    tomorrow.setDate(tomorrow.getDate() + 1)
+    const lastLogs = lastDate ? byDate.get(lastDate) ?? [] : []
+    const dateWords = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }).replace(',', '')
     return buildSessionReview({
-      session, logs: activeSession.logs, status: activeSession.status, startedAtIso: activeSession.startedAtIso,
-      card, cardLoads: cardLoadsRef.current?.date === today ? cardLoadsRef.current.loads : null, effort,
+      today: isToday ? {
+        when: activeSession.dayName,
+        session: todaySession,
+        cell: borrowed ? null : cell ?? null,
+        borrowedFrom: borrowed,
+        logs: activeSession.logs,
+        own: ownOn(today),
+        status: activeSession.status,
+        startedAtIso: activeSession.startedAtIso,
+        card: readSessionSummary(id, today),
+        prs: bestsOn(today, activeSession.logs),
+        shownRows: todaysCardShown(id, today),
+        effort,
+        cardio,
+      } : null,
       phase: week ? { label: week.phase_label ?? null, focus: week.phase_focus ?? null, deload: !!week.is_deload, calibration: !!week.isCalibrationWeek } : null,
-      cardioToday: cardio,
-      last: lastDate && lastSession ? {
-        when: `${lastWeekday} ${new Date(`${lastDate}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`,
-        session: lastSession, logs: recentLogsRef.current.filter(l => l.date === lastDate), status: 'past', startedAtIso: null,
-        card: null, effort: lastEffort, cardioToday: lastCardio,
+      last: lastDate ? {
+        when: dateWords(lastDate),
+        session: lastSession,
+        cell: lastCell ?? null,
+        logs: lastLogs,
+        own: ownOn(lastDate),
+        status: 'past',
+        startedAtIso: null,
+        card: null,
+        prs: bestsOn(lastDate, lastLogs),
+        effort: lastEffort,
+        cardio: lastCardio,
       } : null,
       next: next ? { dayName: next.dayName, focus: next.focus, isTomorrow: next.isTomorrow, lifts: next.lifts } : null,
       sports: profile.concurrent_activities ?? [],
-      todayName: activeSession.dayName,
-      tomorrowName: tomorrow.toLocaleDateString('en-US', { weekday: 'long' }),
+      todayName: dayNameOf(today),
+      tomorrowName: dayNameOf(addDays(today, 1)),
     })
   }
 
@@ -3177,15 +3215,12 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     if (!profile.id || !row) return null
     const { todaysCardWeights } = await import('@/lib/todays-card-weights')
     const w = await todaysCardWeights({ profileId: profile.id, today: activeSession.date, liveWeek: openerWeek, workout: row, liveWeekPlan: liveWeekDays, mesocycle, planCreatedAt: planCreatedAt ?? profile.created_at, currentWeek: mesocycle.find(m => m.week_number === openerWeek), profile: poolProfile, layoff: breakStatus })
-    // The card's own weights, kept for TODAY'S SESSION AS DONE (session-review.ts): "planned" is the number his row showed.
-    cardLoadsRef.current = { date: activeSession.date, loads: w.loads }
     return liveLoadFactsFromCard(w, easesWeights(breakStatus))
   }
   // READ IN THE BACKGROUND, kept for the next message: when the chat opens, when today or the break status changes,
   // and again after each reply (the card may have moved: a set logged, a weight changed). A read that never answers
   // leaves the last good one in place.
   const liveLoadsRef = useRef<LiveLoadFacts | null>(null)
-  const cardLoadsRef = useRef<{ date: string; loads: Record<string, number> } | null>(null)
   const refreshLiveLoads = () => { readLiveLoads().then(f => { if (f) liveLoadsRef.current = f }).catch(() => {}) }
   useEffect(() => {
     liveLoadsRef.current = null
