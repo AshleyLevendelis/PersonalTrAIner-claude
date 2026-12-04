@@ -3,7 +3,7 @@ import { MessageCircle } from 'lucide-react'
 import { useAppRoute, tabHash, type Tab } from '@/lib/app-route'
 import { tourStepsFor, SET_STEP_KEY, MEALS_STEP_KEY } from '@/lib/app-tour-steps'
 import { isPhoneApp } from '@/lib/steps-store'
-import { setTourStage, useTourPracticeDay } from '@/lib/tour-stage'
+import { setTourStage, useTourPracticeDay, TOUR_REPLAY_EVENT } from '@/lib/tour-stage'
 import { TAB_BAR_HEIGHT_PX } from '@/components/BottomTabBar'
 import { useBottomDockHeight } from '@/hooks/useBottomDockHeight'
 import { useViewportInset } from '@/hooks/useViewportInset'
@@ -80,11 +80,8 @@ interface Rect { top: number; left: number; width: number; height: number }
  * the app could restart a tour once it was over, so "gone for good" would
  * have meant one mistaken tap lost it forever.
  */
-export function replayAppTour(): void {
-  window.dispatchEvent(new CustomEvent(TOUR_REPLAY_EVENT))
-}
-
-const TOUR_REPLAY_EVENT = 'fitplan:replay-tour'
+// The replay trigger lives in tour-stage.ts (4 Dec 2026), so App can fetch this component after first paint.
+export { replayAppTour } from '@/lib/tour-stage'
 
 function storageKey(profileId: string): string {
   return `fitplan_tour_v1:${profileId}`

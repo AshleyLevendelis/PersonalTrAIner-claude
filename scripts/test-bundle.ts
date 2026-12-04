@@ -971,7 +971,11 @@ console.log('\n3. Nothing has crept back up')
   // MERGED 4 Dec 2026 by Builder B3 (round 14 + the bodyweight next step, warm-ups that suit the day, pair prices):
   // MEASURED 3809 together, so 3810 -> 3815.
   // MERGED 4 Dec 2026 by Builder E7b (main at aea8b56f + the sessions-as-done block): MEASURED 3825 on main alone, 3834 with it, so 3830 -> 3840.
-  const TOTAL_BUDGET_KB = 3840
+  // MOVED 4 Dec 2026 by Builder U2: 3840 -> 3870, the tidy-up (his "Build as recommended": the watch app sheet, the
+  // regrouped Profile, the weeks sheet, the day chips, the ⋮ Undo, start/finish from the chat, five tour stops). MEASURED
+  // 3837 on main the same day, 3860 with it. Its first paint (680 kB gz) and app chunk (1781 kB) are SMALLER than main's
+  // (685, 1794): the weigh-in card and the tour now load after first paint.
+  const TOTAL_BUDGET_KB = 3870
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

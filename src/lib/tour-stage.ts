@@ -85,3 +85,13 @@ export function useTourStage(): string | null {
 export function useTourPracticeDay(): string | null {
   return useSyncExternalStore(subscribe, () => practiceDay, () => null)
 }
+
+/**
+ * REPLAY THE TOUR (the gear's "Replay the tour", Profile's App row). Here, not in AppTour.tsx, since 4 Dec 2026: App
+ * fetches the tour after first paint (the tidy-up's five stops put first paint over its budget), and the trigger must
+ * not need the tour's code to be loaded. The tour listens for the event once it is.
+ */
+export const TOUR_REPLAY_EVENT = 'fitplan:replay-tour'
+export function replayAppTour(): void {
+  window.dispatchEvent(new CustomEvent(TOUR_REPLAY_EVENT))
+}

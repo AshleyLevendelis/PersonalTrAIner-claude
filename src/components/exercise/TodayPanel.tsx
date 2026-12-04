@@ -1,4 +1,4 @@
-import { onSessionFinishRequest, takeSessionFinishRequest } from '@/lib/session-request'
+import { onSessionFinishRequest, takeSessionFinishRequest } from '@/lib/session-finish-channel'
 import { PAUSE_WORDS, isPausedOn, planPausedSince, pausedForDueDateOf } from '@/lib/plan-pause'
 import { noteForProfile, isPregnant, lateInPregnancy } from '@/lib/health-conditions'
 import { LiveHeart } from '@/components/LiveHeart'
@@ -368,7 +368,7 @@ export function TodayPanel({
     return subscribeWatchSets(step)
   }, [profileId, today, status, logs.length])
 
-  // FINISH, ASKED FROM THE CHAT (tidy-up item 13, his ruling 4 Dec 2026): the chat's "Finish session" opens this tab
+  // FINISH, ASKED FROM THE CHAT (tidy-up item 13, his ruling 4 Dec 2026): the chat's finish button opens this tab
   // and asks THIS Finish, the one the button runs ("sets left?" first when some remain), never a silent finish.
   useEffect(() => {
     // Taken whatever the status, so an ask left over can never finish a LATER session.

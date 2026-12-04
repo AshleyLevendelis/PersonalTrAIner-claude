@@ -28,7 +28,6 @@ import { getStepsForDate, logStepsManual, restoreStepsForDate, isPlausibleStepCo
 
 import { getLedgerSnapshot, subscribeMealStore, loggedEventsBySlot, type MealSlotName } from '@/lib/meal-store'
 import { Trophy, UtensilsCrossed, Activity, ChevronDown, Flame, Drumstick, Droplet, Footprints, CalendarDays, CalendarCheck, Play } from 'lucide-react'
-import { WeighInCard } from '@/components/WeighInCard'
 import type { UserProfile, MacroTargets, WorkoutDay, MesocycleWeek } from '@/lib/types'
 import { useTrainingWeek } from '@/hooks/useTrainingWeek'
 import { HomeWeekStrip, HomeWeekBoundaryNote, sessionOrdinal } from '@/components/HomeWeekStrip'
@@ -48,6 +47,8 @@ const SessionSummaryDialog = lazyWithReload(() => import('@/components/exercise/
 // meals now, and is up one day a week; first paint does not wait for it.
 // AMBIENT: it appears on its own day, nobody taps to open it, so with its file missing Home draws nothing in its place.
 const WeightHistory = lazyWithReload(() => import('@/components/WeightHistory').then(m => ({ default: m.WeightHistory })))
+// Fetched when the Weight row opens (4 Dec 2026: the day chips, Edit and Undo put first paint over its budget).
+const WeighInCard = lazyWithReload(() => import('@/components/WeighInCard').then(m => ({ default: m.WeighInCard })))
 // HOME'S TILES OPEN WHAT THEY SHOW (tidy-up, his "Build as recommended", 4 Dec 2026): the PR tile opens that lift's History.
 const ExerciseDetailDialog = lazyWithReload(() => import('@/components/exercise/ExerciseDetailDialog').then(m => ({ default: m.ExerciseDetailDialog })))
 const WeeksOnPlanSheet = lazyWithReload(() => import('@/components/WeeksOnPlanSheet').then(m => ({ default: m.WeeksOnPlanSheet })))
@@ -916,7 +917,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
               <Suspense fallback={<p className="mt-3 text-xs text-muted-foreground">Loading your weigh-ins…</p>}>
                 <WeightHistory profileId={profile.id} today={data.today} goalKg={data.weightGoalKg} refreshKey={data.weightSeries.length + (lastWeighIn ? lastWeighIn.kg : 0)} />
               </Suspense>
-              <WeighInCard profileId={profile.id} onWeightLogged={handleWeighInChanged} />
+              <Suspense fallback={null}><WeighInCard profileId={profile.id} onWeightLogged={handleWeighInChanged} /></Suspense>
             </div>
           )}
         </div>

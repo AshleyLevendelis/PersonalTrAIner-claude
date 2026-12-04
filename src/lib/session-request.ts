@@ -54,10 +54,3 @@ export function sessionLineFor(ask: SessionAsk, now: { status: 'idle' | 'running
   }
   return now.status === 'running' ? SESSION_LINE.finish(now.done, now.planned) : SESSION_LINE.notRunning
 }
-
-// --- The finish channel: kept until Exercise takes it (the tab may not be mounted yet), read once.
-let finishAsked = false
-const listeners = new Set<() => void>()
-export function requestSessionFinish(): void { finishAsked = true; for (const l of listeners) l() }
-export function takeSessionFinishRequest(): boolean { const v = finishAsked; finishAsked = false; return v }
-export function onSessionFinishRequest(fn: () => void): () => void { listeners.add(fn); return () => { listeners.delete(fn) } }

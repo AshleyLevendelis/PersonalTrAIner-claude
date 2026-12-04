@@ -417,7 +417,8 @@ console.log('\n6. Skip actually skips')
   check('the resume pill still exists for an interrupted tour',
     /if \(state\.status === 'skipped'\) \{[\s\S]{0,400}?<ResumePill/.test(tour))
 
-  check('a replay trigger is exported', /export function replayAppTour/.test(tour))
+  // In tour-stage.ts since 4 Dec 2026, re-exported by the tour, so App fetches the tour after first paint.
+  check('a replay trigger is exported', /export function replayAppTour/.test(readFileSync(join(ROOT, 'src/lib/tour-stage.ts'), 'utf8')) && /export \{ replayAppTour \} from '@\/lib\/tour-stage'/.test(tour))
   check('...the tour listens for it', /TOUR_REPLAY_EVENT/.test(tour) && /addEventListener\(TOUR_REPLAY_EVENT/.test(tour))
   check('...the settings menu offers it', /Replay the tour/.test(menu) && /onReplayTour/.test(menu))
   check('...and App.tsx wires the two together',

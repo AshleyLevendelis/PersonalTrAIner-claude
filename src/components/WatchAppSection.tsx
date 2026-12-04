@@ -1,4 +1,4 @@
-import { Smartphone, Watch } from 'lucide-react'
+import { Watch } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { watchLastSeen, watchSeenLine } from '@/lib/watch-seen'
 
@@ -62,7 +62,7 @@ export function PhoneAppNeededSection() {
   return (
     <div className="space-y-4" data-testid="phone-app-needed">
       <div className="flex gap-3 rounded-2xl px-3.5 py-3" style={{ background: 'var(--surface-raised)' }}>
-        <Smartphone aria-hidden className="mt-0.5 size-6 shrink-0" style={{ color: 'var(--primary-text)' }} />
+        <Watch aria-hidden className="mt-0.5 size-6 shrink-0" style={{ color: 'var(--primary-text)' }} />
         <p className="text-[0.8125rem] leading-snug">{PHONE_APP_LINE}</p>
       </div>
       <div className="rounded-2xl px-3.5 py-3" style={{ background: 'var(--surface-raised)' }}>

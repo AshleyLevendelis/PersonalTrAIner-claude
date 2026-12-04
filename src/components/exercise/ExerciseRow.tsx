@@ -7,7 +7,7 @@ import { isMovementPrepRow } from '@/lib/session-duration'
 import { Button } from '@/components/ui/button'
 import { menuUndoFor, requestMenuUndo, useLastScreenEdit } from '@/lib/screen-edit-undo'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { ArrowDown, ArrowRightLeft, ArrowUp, Ban, BookOpen, History, Info, MoreVertical, SlidersHorizontal, Trash2, Undo2 } from 'lucide-react'
+import { ArrowDown, ArrowRightLeft, ArrowUp, Ban, BookOpen, History, Info, MoreVertical, SlidersHorizontal, Trash2, RotateCcw } from 'lucide-react'
 import { useActiveSession } from '@/hooks/useActiveSession'
 import { WrongExerciseSheet, type MoveUndo } from './WrongExerciseSheet'
 import { getExerciseEntry, getExerciseId } from '@/lib/exercise-db'
@@ -557,12 +557,12 @@ function UndoLastChangeItem() {
   if (!item) return null
   return item.kind === 'undo' ? (
     <DropdownMenuItem onClick={() => requestMenuUndo()} data-testid="menu-undo-last">
-      <Undo2 className="size-3.5" />
+      <RotateCcw className="size-3.5" />
       {item.label}
     </DropdownMenuItem>
   ) : (
     <DropdownMenuItem disabled data-testid="menu-undo-too-late">
-      <Undo2 className="size-3.5" />
+      <RotateCcw className="size-3.5" />
       {item.label}
     </DropdownMenuItem>
   )

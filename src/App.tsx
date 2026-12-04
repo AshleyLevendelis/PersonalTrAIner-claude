@@ -1,5 +1,5 @@
 import { likeClash } from '@/lib/named-food-clash'
-import { TOUR_OPENS, useTourStage } from '@/lib/tour-stage'
+import { TOUR_OPENS, useTourStage, replayAppTour } from '@/lib/tour-stage'
 import { emptyMealsOf } from '@/lib/empty-meal'
 import { ShowNumbersContext } from '@/lib/show-numbers'
 import { couldNot, targetsMoved, mealsDrifted, type TargetMoveCause } from '@/lib/coach-voice'
@@ -24,7 +24,8 @@ import { TimersProvider } from '@/hooks/useTimers'
 import { isPregnant, mealRestrictionsOf, dueDatePauseSince } from '@/lib/health-conditions'
 import { allergiesOf, labelLines as allergyLabelLines } from '@/lib/allergies'
 import { BottomDockHeightProvider, useBottomDockHeight } from '@/hooks/useBottomDockHeight'
-import { AppTour, replayAppTour } from '@/components/AppTour'
+// THE TOUR, AFTER FIRST PAINT (4 Dec 2026): it runs once, or on a replay, and its 27 stops' words weighed on first paint.
+const AppTour = lazyWithReload(() => import('@/components/AppTour').then(m => ({ default: m.AppTour })))
 import { isDevAccount, getSessionDateContext, getAppNow, getLocalDateString } from '@/lib/dev-clock'
 import { useKeptPlanSender } from '@/hooks/useKeptPlanSender'
 import { useAppRoute, tabHash, groceryHash, isTab, isKnownTabHash, type Tab } from '@/lib/app-route'
@@ -3943,7 +3944,7 @@ function App() {
       {/* Sibling of <main>, like BottomDock, so it overlays every tab AND the
           tab bar — the tour's nav stops spotlight the real tab buttons, which
           it could not reach from inside a tab's own subtree. */}
-      <AppTour
+      <Suspense fallback={null}><AppTour
         profileId={profile.id}
         armed={tourArmed}
         // Pending means a build is running AND there is nothing to show yet.
@@ -3952,7 +3953,7 @@ function App() {
         // kind of build started it.
         mealsPending={(isGeneratingMeals || initialMealBuild) && Object.keys(mealPools).length === 0}
         onRunningChange={setTourRunning}
-      />
+      /></Suspense>
       {/* THE TESTER'S REPORT SHEET (tester toolkit, 25 Nov 2026): one for the whole app, opened from anywhere. */}
       {testerOn && <Suspense fallback={null}><TesterReportHost profileId={profile?.id} /></Suspense>}
       <Suspense fallback={null}>
