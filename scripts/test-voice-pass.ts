@@ -119,6 +119,8 @@ async function main() {
     [safetySentencesOf('Cues:\n1. Brace.\n2. Stop if it hurts.'), safetySentencesOf('Cues:\n1) Brace.\n2) Stop if it hurts.')])
   check('...and the brief tells the editor to keep it word for word', voicePrompt(HOWTO, 'how do I do a romanian deadlift', null).includes('word for word') && voicePrompt(HOWTO, 'how do I do a romanian deadlift', null).includes('"Stop if you feel a sharp pain in your lower back."'))
   check('...while a draft with no warning asks for nothing extra', !voicePrompt(ESSAY, 'why', null).includes('word for word'))
+  check('the editor sends the deciding question alone when the draft fixed first (exam run of 3 Dec 2026, asks)', /the fix came too soon: send a short reaction to what they said and that question alone/.test(voicePrompt(ESSAY, 'x', null)))
+  check('...and acknowledges a bad session kindly before any fix (warm)', /the first line says so kindly in a few words before any fix/.test(voicePrompt(ESSAY, 'x', null)))
   const KEPT = "Hinge at the hips with the bar close.\nStop if you feel a sharp pain in your lower back.\nYou should feel it in your hamstrings, which is the point of the lift."
   const DROPPED = "Hinge at the hips with the bar close.\nYou should feel it in your hamstrings, which is the point of the lift."
   const REWORDED = "Hinge at the hips with the bar close.\nIf your back twinges, stop.\nYou should feel it in your hamstrings, which is the point of the lift."
