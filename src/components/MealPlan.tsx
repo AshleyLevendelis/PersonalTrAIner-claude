@@ -1,3 +1,4 @@
+import { mealHasOats, OATS_LABEL_LINE } from '@/lib/allergies'
 import { useShowNumbers } from '@/lib/show-numbers'
 import { TesterReportFlag } from '@/components/TesterButtons'
 import { dayLineFor, isFreestyle, isFreestyleDay, FREESTYLE_WORDS, type FreestyleController } from '@/lib/freestyle'
@@ -242,6 +243,10 @@ export function MealPlan({
     const option = chosen[slot]
     if (option) restrictionBySlot[slot] = checkMealAgainstRestrictions(option.name, option.ingredients, dietaryPreferences, avoidFoods)
   }
+  // OATS ON A GLUTEN-FREE DIET ARE SAID, NEVER SILENT (the testers' report, 4 Dec 2026, S2 #18; allergies.ts): the
+  // allergy card's own line, under the meals, when the day's meals hold oats. "No oats" on the card keeps them out.
+  const oatsLine = dietaryPreferences.includes('gluten-free') && !dietaryPreferences.includes('oat-free')
+    && SLOT_ORDER.some(slot => { const o = chosen[slot]; return !!o && mealHasOats(o.ingredients.map(i => i.name)) })
   // FAVOURITES LIVE ON THE PARENT so every row shows the same answer and one
   // read serves the whole card. The set is the NAMES, because that is how the
   // favourites table, the meal picks and the pool all identify a meal.
@@ -770,6 +775,7 @@ export function MealPlan({
             the tab in every theme. The secondary text colour is 9:1 or better on every theme's page. */}
         <p className="text-xs text-text-tertiary" data-testid="allergen-limit">
           Ingredients are filtered, not verified. Check labels if you have an allergy.
+          {oatsLine && <span className="block" data-testid="oats-label-line">{OATS_LABEL_LINE}</span>}
         </p>
         {!upcoming && !confirmRegenerateAll && (
           <button

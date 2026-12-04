@@ -1,5 +1,7 @@
 import { isExoticOption, isFamiliarOption, optionMatchesLikedFood, type PoolOption } from './meal-generation'
 import { dishKeysFor, dishKeyOf } from './meal-dish-identity'
+import { sinksAsStandIn } from './meal-library'
+import { lookupIngredient } from './food-db'
 import type { MealSlotName } from './meal-store'
 
 // ---------------------------------------------------------------------------
@@ -94,8 +96,18 @@ export function menuForSlot(options: readonly PoolOption[], week: number, softLi
   }
   // Then the week's window of the shuffled order. Each week starts where a full menu's worth on from the last one,
   // so consecutive weeks do not overlap until the pool is smaller than two menus.
+  // SOMEONE WHO EATS MEAT IS FED MEAT, ON THE MENU TOO (the testers' report, 4 Dec 2026, S2 #18): a gluten-free,
+  // nut-free meat-eater's pool holds a stand-in dish in four (the pool takes them while a meal is under 30), and the
+  // menu drew them like any other: 3 of her 4 meals one day were Quorn, tempeh and vegan mince. The pool says who eats
+  // meat or dairy (a vegetarian's never holds meat), so the window takes every real dish before any stand-in (the
+  // library's own rule, meal-library.ts sinksAsStandIn). A stand-in dish he likes is already on the menu: the liked half
+  // above takes it first.
+  const eatsMeat = dishes.some(([, o]) => o.ingredients.some(i => lookupIngredient(i.name)?.tags.contains_meat))
+  const eatsDairy = dishes.some(([, o]) => o.ingredients.some(i => lookupIngredient(i.name)?.tags.contains_dairy))
+  const sinks = (o: PoolOption) => sinksAsStandIn({ slot: o.slot, name: o.name, ingredients: o.ingredients.map(i => i.name), prep: '', cuisine: '' }, { eatsMeat, eatsDairy })
   const start = ((week * MENU_SIZE) % dishes.length + dishes.length) % dishes.length
-  for (let i = 0; i < dishes.length && chosen.length < MENU_SIZE; i++) take(dishes[(start + i) % dishes.length][1])
+  const windowed = dishes.map((_, i) => dishes[(start + i) % dishes.length][1])
+  for (const o of [...windowed.filter(o => !sinks(o)), ...windowed.filter(sinks)]) { if (chosen.length >= MENU_SIZE) break; take(o) }
   return chosen
 }
 

@@ -18,7 +18,7 @@ import {
   getPhaseSequence, getPhaseConfig, rotateVariation, resolveTargetRpe,
   shiftReps, repFloorFor, adjustRest, dedupeAdjacentPhases, isRegressionFor, stepIntervalSeconds, stepHoldSeconds, getPhaseTempo, formatTempo, PHASE_CONFIGS, type PhaseConfig, type TrainingPhase,
 } from './periodization'
-import { hasHealthCondition, isPregnant, noteForProfile, lateInPregnancy, LATE_PREGNANCY_SET_RPE_CEILING, effortWordsOnly, HEALTH_SET_RPE_CEILING, HEALTH_CONDITIONING_RPE_CEILING } from './health-conditions'
+import { hasHealthCondition, isPregnant, noteForProfile, lateInPregnancy, lateExerciseSwapsApply, LATE_PREGNANCY_SET_RPE_CEILING, effortWordsOnly, HEALTH_SET_RPE_CEILING, HEALTH_CONDITIONING_RPE_CEILING } from './health-conditions'
 import { pregnancyExclusion, pregnancyWarning } from './pregnancy-rules'
 import { getGoalPolicy, restrictPhaseSequence, resolveConditioningFrequency, RECOVERY_SET_MULTIPLIER, MAIN_LIFT_REST_FLOOR_SECONDS, type GoalPolicy } from './goal-policies'
 import { HEAVY_TRACKS, activityDays, reorderTracksForClassDays, effectiveRecoveryCapacity } from './concurrent-activity'
@@ -8862,7 +8862,8 @@ export function generateMesocycle(
     const lateDrops = new Set<string>()
     // Does this block reach 28 weeks pregnant? Read at its LAST week's date (weekCounter is the weeks before it): the
     // whole block takes the late versions, a little early rather than a little late.
-    const blockLate = isPregnant(profile) && lateInPregnancy(profile, getLocalDateString(new Date(getAppNow(profile.id).getTime() + (weekCounter + 3) * 7 * 86_400_000)))
+    // A STAGE NOT KNOWN TAKES THE SWAPS TOO (no due date: health-conditions.ts lateExerciseSwapsApply, the testers' S2 #14).
+    const blockLate = isPregnant(profile) && lateExerciseSwapsApply(profile, getLocalDateString(new Date(getAppNow(profile.id).getTime() + (weekCounter + 3) * 7 * 86_400_000)))
     const rotatedBlockDays = baseWeek.map((day, dayIdx) => {
       // Per-day dedup: a block rotation is computed independently per
       // exercise, with no visibility into what its day-mates just resolved

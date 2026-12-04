@@ -345,6 +345,17 @@ export function coverageSentence(dates: readonly string[], today: string): strin
   return `Built from the meals for ${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}.`
 }
 
+/**
+ * THE LIST COVERS FEWER DAYS THAN THE PILL SAYS (the testers' report, 4 Dec 2026, S2 #8): "Update list" on Thursday
+ * rebuilt from Thursday alone under a "7 days" pill, which reads as a week's shop. True when the list's own dated meal
+ * lines cover fewer days than the pill: the hero then says which days, beside the pill. A list with no dated lines says
+ * nothing here (the note under the list speaks for it).
+ */
+export function coverageShortOfHorizon(dates: readonly string[], horizonDays: number): boolean {
+  const n = new Set(dates).size
+  return n > 0 && n < horizonDays
+}
+
 /** "Fri 18 Sep", or a run: "Fri 18 to Sun 20 Sep", "Mon 28 Sep to Sun 4 Oct". */
 function runLabel(from: string, to: string): string {
   const month = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' })

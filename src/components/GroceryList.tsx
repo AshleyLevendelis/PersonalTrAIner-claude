@@ -31,7 +31,7 @@ import {
 import {
   GROCERY_AISLE_LABEL, trolleyToast, clearedToast, removedToast, REBUILT_TOAST, REBUILD_OFFLINE_TOAST, buildListLabel,
   MAX_GROCERY_QUANTITY, formatShoppingQuantity, stepperReadout, exactLabel, stepQuantity, purposeLine, mealRefLines,
-  coverageSentence, readGroceryBuildMemo, writeGroceryBuildMemo, typedGroceryAmount, type GroceryBuildMemo,
+  coverageSentence, coverageShortOfHorizon, readGroceryBuildMemo, writeGroceryBuildMemo, typedGroceryAmount, type GroceryBuildMemo,
 } from '@/lib/grocery-display'
 import { parseIngredientLine } from '@/lib/portion-scaler'
 import type { MealSlotName } from '@/lib/meal-store'
@@ -140,9 +140,8 @@ export function GroceryList({ profileId, mealPools, targets, softLikedFoods, tod
     if (pinTimer.current) clearTimeout(pinTimer.current)
   }, [])
 
-  const datedCoverage = profileId
-    ? coverageSentence(items.filter(r => r.source === 'generated').flatMap(r => (r.meal_refs ?? []).map(ref => ref.date).filter((d): d is string => !!d)), getSessionDateContext(profileId).date)
-    : null
+  const datedDates = items.filter(r => r.source === 'generated').flatMap(r => (r.meal_refs ?? []).map(ref => ref.date).filter((d): d is string => !!d))
+  const datedCoverage = profileId ? coverageSentence(datedDates, getSessionDateContext(profileId).date) : null
 
   const handleGenerate = async (days: number = horizonDays) => {
     if (!profileId || !targets) return
@@ -461,6 +460,12 @@ export function GroceryList({ profileId, mealPools, targets, softLikedFoods, tod
               </div>
             </div>
           </div>
+          {/* FEWER DAYS THAN THE PILL (S2 #8): said beside the pill, never only at the foot of the list. */}
+          {datedCoverage && coverageShortOfHorizon(datedDates, horizonDays) && (
+            <p data-testid="grocery-coverage-short" className="text-xs leading-snug text-muted-foreground">
+              {`${datedCoverage} Rebuild to shop all ${horizonDays} days.`}
+            </p>
+          )}
         </section>
 
         {chipAisles.length > 0 && (

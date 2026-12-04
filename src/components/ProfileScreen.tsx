@@ -740,6 +740,8 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
    * actually stored, not what was attempted. Then it rethrows, which is what
    * keeps the typed word in the box for a retry.
    */
+  /** "Peanut butter", "Peanut butter and almonds": the foods named in a line, the first capitalised. */
+  const listInWords = (xs: string[]) => { const t = xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`; return t.charAt(0).toUpperCase() + t.slice(1) }
   const saveDislikedFoods = async (next: string[]) => {
     if (!profileId) return
     const added = next.filter(v => !hardFoodDislikeValues.includes(v))
@@ -765,9 +767,23 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
       throw err
     }
     setSaveError(null)
+    // A FOOD IS NEVER BOTH LIKED AND AVOIDED (the testers' report, 4 Dec 2026, S2 #13): "peanut butter" added to Foods to
+    // avoid stayed in Foods you like. An avoid always saves (it is the safer instruction, and may be an allergy he has
+    // not ticked); a like it catches could never be served, so it comes off, matched by the avoid filter's own matcher
+    // (the like side's refusal uses it too), and a line under the box says so. Never silent.
+    const caught = added.length > 0 ? foodLikes.filter(f => added.some(a => a.trim() && containsPhrase('', [f.resolved_refs?.[0] ?? f.display_text], a))) : []
+    let off: string[] = []
+    if (caught.length > 0) {
+      const settled = await Promise.allSettled(caught.map(f => deleteFactPermanently(f.id)))
+      off = caught.filter((_, i) => settled[i].status === 'fulfilled').map(f => f.resolved_refs?.[0] ?? f.display_text)
+    }
+    setAvoidTookLike(caught.length === 0 ? null : off.length === caught.length
+      ? `${listInWords(off)} ${off.length === 1 ? 'is' : 'are'} off your foods you like now: ${off.length === 1 ? 'it is' : 'they are'} on your foods to avoid.`
+      : `${listInWords(caught.map(f => f.resolved_refs?.[0] ?? f.display_text))} couldn't be taken off your foods you like. Check your connection: your meals still leave ${caught.length === 1 ? 'it' : 'them'} out.`)
     await reload()
     await onMemoryChanged()
   }
+  const [avoidTookLike, setAvoidTookLike] = useState<string | null>(null)
 
   /**
    * EXERCISES SHE NEVER WANTS TO SEE — added 14 Sep 2026, closing the half of
@@ -1917,6 +1933,7 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
               <span className="text-muted-foreground">Foods to avoid</span>
               <p className="text-[0.6875rem] leading-snug text-muted-foreground">Anything else you'd rather not see. Matched by name.</p>
               <EditableTagList values={hardFoodDislikeValues} onSave={saveDislikedFoods} placeholder="e.g. mushrooms" foodSide="avoid" inputTestId="food-avoid-input" />
+              {avoidTookLike && <p role="status" data-testid="profile-avoid-took-like" className="text-[0.6875rem] leading-snug text-muted-foreground">{avoidTookLike}</p>}
             </div>
             {/* Honesty-copy round — applies to BOTH fields above (the
                 canonical picker's tag-based checks AND the free-text

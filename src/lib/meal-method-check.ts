@@ -121,5 +121,24 @@ export function checkMethod(prep: string | undefined, ingredientNames: readonly 
     const foodWords = foodTextWords(hit.words.join(' '), true).filter(w => !HARMLESS_WORDS.has(w) && !PREPARED_AS.has(w))
     if (foodWords.length === 0 || !foodWords.every(isListedWord)) return { text: '', hidden: { reason: 'unlisted', food: hit.words.join(' ') } }
   }
+  // A listed food of that kind: "the cheese" on a list that says "mozzarella" (whose other names include "mozzarella cheese").
+  const familyListed = (w: string) => listedFoods.some(e => [e.name, ...e.aliases].some(n => foodTextWords(n, true).includes(w)))
+  // 3. A FAMILY WORD THE DISH LACKS (the testers' report, 4 Dec 2026, S2 #15): "roll up the eggs with the beans, cheese
+  // and salsa" on a ham-and-egg burrito with no beans. A bare "beans" is no one food (black, kidney, baked), so the food
+  // reader above never read it, and the step passed. A word that ENDS two or more of the table's food names and is not a
+  // food of its own ("beans", "lentils", "cheese") is a food the step names; it must be a word of some line, as above.
+  for (let i = 0; i < words.length; i++) {
+    if (covered.has(i)) continue
+    const w = foodTextWords(words[i], true)[0]
+    if (w && FAMILY_WORDS.has(w) && !isListedWord(w) && !familyListed(w)) return { text: '', hidden: { reason: 'unlisted', food: words[i] } }
+  }
   return { text, hidden: null }
 }
+
+/**
+ * A food KIND a step can name with no one food behind it: "the beans", "the cheese". Reviewed by hand from the words
+ * that end two or more of the table's food names and are not a food of their own (4 Dec 2026): the kitchen words that
+ * list also holds ("roll", "mix", "flake", "sauce", "dressing", "cooked", "dry") describe a step, never a food, and are
+ * left out. Plural and singular both read ("bean" and "beans").
+ */
+const FAMILY_WORDS: ReadonlySet<string> = new Set(['bean', 'lentil', 'cheese', 'yoghurt', 'cream', 'milk', 'mince', 'sausage', 'bread', 'nut', 'nuts', 'seed', 'chocolate', 'pasta'])

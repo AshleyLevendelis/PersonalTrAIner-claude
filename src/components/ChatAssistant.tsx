@@ -226,7 +226,7 @@ import { loadFeelContext, buildFeelBrief, feelRun, recordSessionFeel, readSessio
 import { useTrainingWeek, readTrainingWeeks } from '@/hooks/useTrainingWeek'
 import { lessonDue, lessonBrief, lessonTaughtIn, taughtFromRows, actionDataWithLesson, type TaughtLesson } from '@/lib/coach-lessons'
 import { pausedForDueDateOf } from '@/lib/plan-pause'
-import { asksWhatToday, todayAnswer, COACH_DOWN_LINE, COACH_ERROR_LINE, COACH_OFFLINE_LINE } from '@/lib/coach-down-answer'
+import { asksWhatToday, todayAnswer, safetyAnswerWhenDown, COACH_DOWN_LINE, COACH_ERROR_LINE, COACH_OFFLINE_LINE } from '@/lib/coach-down-answer'
 import { pickOpener, sessionMovements, missedYesterdayFrom, readLastOrdinaryKind, rememberOrdinaryKind, PLAN_UNKNOWN_TEXT, type Opener } from '@/lib/coach-opener'
 import { cleanReplyText, applyMessageBreaks, ACTION_TAG_RE, QUICK_REPLIES_RE } from '@/lib/reply-text'
 import { rowToMessage, addServerMessages } from '@/lib/chat-history-merge'
@@ -1275,6 +1275,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     const content = contentRef.current
     if (!content) return
     const observer = new ResizeObserver(() => {
+      // NOT WHILE THE CHAT IS HIDDEN (the testers' report, 4 Dec 2026, S2 #12): the tab stays mounted behind the others,
+      // so a resize fired with the chat 0px tall, anchorLongReply read "taller than the window", scrolled to -8 and
+      // marked the chat as left by him. Opened, it never followed down: a long chat opened at its OLDEST message.
+      if (!scrollRef.current || scrollRef.current.clientHeight === 0) return
       // A LONG REPLY STARTS AT HIS MESSAGE, NOT AT ITS END (17 Nov 2026). Replies now appear all at once ("All at
       // once"), so following the bottom jumped straight past his question and the start of the answer. When the reply
       // to his message is taller than the window, the window stops at his message, the answer below it, and "Jump to
@@ -8771,9 +8775,13 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         const homeToday = trainingWeek.days.find(d => d.date === activeSession.date)
         responseText = `${todayAnswer(homeToday!.session ?? null, homeToday!.movedTo?.dayName ?? null, { state: homeToday!.state, swappedFor: homeToday!.swappedForActivity ?? homeToday!.swappedLine ?? null, pausedForDueDate: pausedForDueDateOf(profile.id) })}\n\n_${COACH_DOWN_LINE}_`
       } else {
-        responseText = isTimeout
+        const errorLine = isTimeout
           ? `_That took too long to answer. ${COACH_ERROR_LINE.replace(/^Your coach can't answer right now\. /, '')}_`
           : `_${displayMessage}_`
+        // A RED FLAG IS NEVER ONLY AN ERROR (the testers' report, 4 Dec 2026, S1): the app says the safety part itself,
+        // above the error line. The retry stays armed so the coach's own triage still gets the message.
+        const safety = safetyAnswerWhenDown(userText, { pregnant: isPregnant(profile) })
+        responseText = safety ? `${safety}\n\n${errorLine}` : errorLine
         setLastFailedInput(userText)
       }
     }

@@ -1,3 +1,4 @@
+import { isMovementPrepRow } from './session-duration'
 import { blockSwapWeeks } from './block-swap-until'
 import type { MesocycleWeek, Exercise, UserProfile } from './types'
 import type { DayGuard } from './plan-guard'
@@ -820,7 +821,11 @@ export async function swapExerciseInMesocycle(params: SwapExerciseParams): Promi
     // promises, and the week-balance pass had trimmed a set off another day (one already gone, in the walk). One session
     // that reverts next week is not worth re-balancing a week for (CSCS, mine; the addition's rule of 7 Nov 2026). The
     // whole-block swap keeps the pass: it changes the shape of every week it reaches.
-    const settled = settleWeek({ ...week, days }, dayName, profile, { weekBalance: scope !== 'today' }).week
+    // A WARM-UP DRILL FOR A WARM-UP DRILL MOVES NO WORKING SET (the testers' report, 4 Dec 2026, S2 #5): the pass read the
+    // drill's pattern and added "a set of neutral-grip dumbbell press on Monday to keep your week balanced". Skipped, as a
+    // just-today swap skips it.
+    const prepForPrep = isMovementPrepRow(slot) && newExercise.mechanics_tier === 'primer'
+    const settled = settleWeek({ ...week, days }, dayName, profile, { weekBalance: scope !== 'today' && !prepForPrep }).week
     replacedByWeek.set(weekNumber, settled)
     // NEXT WEEK STEPS FROM THE WEIGHT THIS WEEK SHOWS (1 Dec 2026): the day's passes can lower the row after it is
     // priced (load coherence), and stepping from the unsettled number printed a Single-Arm Dumbbell Bench Press at

@@ -99,5 +99,24 @@ const l5 = await label()
 check('5b. after he ticks the set AFTER the next one, the button names the set after that, not the one he skipped', typeof l5 === 'string' && !!open[2] && !l5.includes(other ?? '@@') && l5.toLowerCase().includes(open[2].set.toLowerCase()) && !l5.toLowerCase().includes(`log ${open[0].set.toLowerCase()} `), { l5, subj5, skipped: open[0]?.set, expected: open[2]?.set })
 await shoot('next-set-follows')
 
+// --- 6. ONE STEP FOR THE PAIR (the testers' report, 4 Dec 2026, S2 #11): "Move later" on a superset's first half and
+// "Move earlier" on its second did nothing, with no word. The pair moves one place, both halves together.
+const order6 = () => ev(`[...document.querySelectorAll('[data-exercise-name]')].map(n => n.getAttribute('data-exercise-name'))`)
+const pair = await ev(`(() => { for (const p of document.querySelectorAll('[data-testid="superset-alternation"]')) { const rows = [...p.parentElement.querySelectorAll('[data-exercise-name]')].map(r => r.getAttribute('data-exercise-name')); if (rows.length >= 2) return rows.slice(0, 2) } return null })()`)
+const before6 = await order6()
+const pairAt = pair ? before6.indexOf(pair[0]) : -1
+// Later on A1 when anything follows the pair, else earlier on A2: the step that used to land on the partner.
+const goLater = pairAt >= 0 && pairAt + 2 < before6.length
+const subj6 = pair ? (goLater ? pair[0] : pair[1]) : null
+check('6a. fixture: today holds a superset with room to move it', !!pair && (goLater || pairAt > 0), { pair, before6 })
+const row6 = `document.querySelector('[data-exercise-name=${JSON.stringify(subj6 ?? '@@')}]')`
+if (!(await ev(`!!${row6}?.querySelector('button[aria-label="Exercise options"]')`))) { await clickAt(row6); await wait(700) }
+await clickAt(`${row6}?.querySelector('button[aria-label="Exercise options"]')`); await wait(600)
+await clickAt(`document.querySelector('[data-testid="${goLater ? 'move-down' : 'move-up'}"]')`); await wait(1500)
+const after6 = await order6()
+const want6 = pair && pairAt >= 0 ? (() => { const rest = before6.filter(n => !pair.includes(n)); const at = goLater ? pairAt + 1 : pairAt - 1; return [...rest.slice(0, at), ...pair, ...rest.slice(at)] })() : null
+check(`6b. "${goLater ? 'Move later' : 'Move earlier'}" on the pair's ${goLater ? 'first' : 'second'} half moves the pair one place, together`, !!want6 && JSON.stringify(after6) === JSON.stringify(want6), { before6, after6, want6 })
+await shoot('next-set-superset-move')
+
 check('4. no uncaught error on the page', (await ev('window.__err ?? null')) === null, await ev('window.__err ?? null'))
 await finish('verify:next-set-now PASSED')

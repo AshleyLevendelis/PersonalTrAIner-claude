@@ -126,6 +126,19 @@ export const LATE_PREGNANCY_SET_RPE_CEILING = 7
 /** Said on a lift held at last time's weight from 28 weeks. */
 export const PREGNANCY_HOLD_NOTE = 'Same weight as last time: from 28 weeks the weights hold, and the effort stays comfortable.'
 
+/**
+ * THE 28-WEEK EXERCISE SWAPS WHEN HER WEEK IS NOT KNOWN (the testers' report, 4 Dec 2026, S2 #14: Rotary Torso Machine,
+ * loaded rotation, in a pregnant plan with no due date). With no due date the app cannot tell 12 weeks from 35, and the
+ * swaps were keyed on a known date only, so they never applied. CSCS, mine: the swaps (supported, two-footed and
+ * side-on versions of the same pattern, pregnancy-rules.ts) are right at any stage, so an unknown stage takes them,
+ * the safe side, as "past week 16" already does for lying flat. The weight hold and the lower effort stay keyed on a
+ * known date (lateInPregnancy): they cost progression, and nothing says she is that far on.
+ */
+export function lateExerciseSwapsApply(profile: { health_conditions?: readonly string[] | null; due_date?: string | null } | null | undefined, date: string): boolean {
+  if (!isPregnant(profile)) return false
+  return pregnancyWeeksOn(profile?.due_date ?? null, date) == null || lateInPregnancy(profile, date)
+}
+
 /** Pregnant and 28 weeks or more by the due date. False with no date. */
 export function lateInPregnancy(profile: { health_conditions?: readonly string[] | null; due_date?: string | null } | null | undefined, today: string): boolean {
   if (!isPregnant(profile)) return false
