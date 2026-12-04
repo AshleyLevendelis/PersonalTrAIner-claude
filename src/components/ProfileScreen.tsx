@@ -309,7 +309,9 @@ function SheetRow({ label, value, onOpen }: { label: string; value: string; onOp
       data-profile-row={label}
     >
       <span className="shrink-0 text-[0.875rem]">{label}</span>
-      <span className="ml-auto min-w-0 truncate whitespace-nowrap text-[0.8125rem] text-muted-foreground">{value}</span>
+      {/* TWO LINES, NOT ONE (4 Dec 2026): "Injuries & health" is a longer label, and a running ease-off ("Easing off
+          your knees until 22 Sep") must stay readable beside it, not be cut off (verify:profile-temporary 2c). */}
+      <span className="ml-auto line-clamp-2 min-w-0 break-words py-1.5 text-right text-[0.8125rem] leading-snug text-muted-foreground">{value}</span>
       <ChevronRight className="size-4 shrink-0 text-[color:var(--text-dim)]" aria-hidden />
     </button>
   )

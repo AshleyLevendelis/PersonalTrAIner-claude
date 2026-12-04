@@ -114,7 +114,9 @@ const clickTarget = key => evalJs(`(() => {
 })()`)
 
 // THE TOUR'S LENGTH, read off its own step list (one tour since 22 Nov 2026), never typed in here.
-const TOTAL = (readFileSync(new URL('../src/lib/app-tour-steps.ts', import.meta.url), 'utf8').match(/^\s+key: '/gm) ?? []).length
+// The website's tour: every stop but the phone-only ones (tidy-up, 4 Dec 2026: Phone & watch is the phone app's only).
+const STEPS_SRC = readFileSync(new URL('../src/lib/app-tour-steps.ts', import.meta.url), 'utf8')
+const TOTAL = (STEPS_SRC.match(/^\s+key: '/gm) ?? []).length - (STEPS_SRC.match(/^\s+key: '[^']+'.*phoneOnly: true/gm) ?? []).length
 console.log('\n1. It starts, and stop 1 is the welcome card')
 let s = await snapshot()
 check('the tour is on screen', s.hasCard, s)
@@ -161,6 +163,7 @@ console.log('\n4. The set stop advances only when the row actually saves')
 await clickCta(); await wait(400)   // meal strip
 await clickCta(); await wait(400)   // meals
 await clickCta(); await wait(400)   // a meal, opened
+await clickCta(); await wait(400)   // the shopping list, opened (tidy-up, 4 Dec 2026)
 await clickCta(); await wait(600)   // exercise (tap)
 s = await snapshot()
 check('the Exercise stop waits for the Exercise tap', s.pulsing && (s.body||'').includes('Tap Exercise'), s.body)
