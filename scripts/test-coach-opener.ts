@@ -271,7 +271,7 @@ console.log('\n4. Attention: the chat button lights for exactly the opener kinds
 
   // The opener composes from the LIVE week, not the base plan, so a
   // mesocycle user is told about the right day.
-  check('the opener reads the live week\'s days', /const liveWeekDays = mesocycle\.find\(w => w\.week_number === openerWeek\)\?\.days \?\? exercisePlan/.test(chatUi))
+  check('the opener reads the live week\'s days', /const liveWeekDays = liveWeekPlanOf\(mesocycle, openerWeek, exercisePlan\)\.days/.test(chatUi))
   check('...and the week strip\'s own states decide "missed"', /missedYesterdayFrom\(trainingWeek\.days, yesterdayDate, liveWeekDays\)/.test(chatUi))
   // 6 Nov 2026: the opener may now be in the coach's own words (her "Coach writes, app checks"), and the
   // buttons ride on whichever words show, the coach's or the fixed ones.
