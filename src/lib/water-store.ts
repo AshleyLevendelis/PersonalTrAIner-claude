@@ -218,6 +218,15 @@ export function deleteLog(row: WaterLogRow): void {
   enqueueDelete(row.id, row.profile_id)
 }
 
+/**
+ * PUTS A REMOVED LOG BACK, exactly: the same id, amount, day and time (batch 1, 4 Dec 2026: "if they accidentally log
+ * 3 500 ml cups ... can they undo all 3?"). An upsert on its own id, so a delete that already synced is undone and
+ * one still queued is simply replaced.
+ */
+export function restoreLog(row: WaterLogRow): void {
+  enqueueUpsert({ id: row.id, profileId: row.profile_id, date: row.date, amountMl: row.amount_ml, source: row.source, createdAt: row.created_at, attempts: 0 })
+}
+
 // ---------------------------------------------------------------------------
 // Background flush — identical shape to grocery-store.ts's doFlush.
 // ---------------------------------------------------------------------------
@@ -243,6 +252,9 @@ export function flushPending(): Promise<void> {
 async function syncUpsert(log: PendingLog): Promise<void> {
   const { error } = await supabase.from('water_logs').upsert({
     id: log.id, profile_id: log.profileId, date: log.date, amount_ml: log.amountMl, source: log.source, client_id: log.id,
+    // ITS OWN TIME, sent (batch 1, 4 Dec 2026): the column defaults to the moment the row lands, so an entry put back
+    // by Undo (restoreLog) came back stamped with the Undo's time, out of order in today's list.
+    created_at: log.createdAt,
   }, { onConflict: 'id' })
   if (error) throw error
 }

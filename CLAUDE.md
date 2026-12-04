@@ -1956,6 +1956,21 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   marked final and saved at once; heart rate waiting for the phone folds into the last waiting message; a running
   workout is an ongoing activity. `test:watch-app`. Needs a watch rebuild (wear-ongoing's first compile is his)
 
+### His rulings of 4 Dec 2026, logging it yourself (batch 1; design `docs/design/logging/`)
+- **Food and drink are logged on Nutrition without the chat: his words "It may just want to go into the app and add it
+  itself", and his approval "Build as shown"**: the round + opens "Log food or a drink" (search the food list, quick
+  chips, Recent on this phone), an amount in the food's own units, **the meal he picks** (the extra goes under it), the
+  numbers before the tap, one read-back line with Undo; the pencil on an extra changes, moves or removes it. **An unlisted
+  food may be logged with his own numbers, calories required, the rest optional**; "Ask the coach to estimate it" is his
+  15 Nov "estimate when asked". An extra is an `extra` meal event: it counts in the day and NEVER marks the planned meal
+  eaten. `test:self-logging`, `verify:self-logging`
+- **Water in any amount: his questions "a cup ... less than 250 ml ... undo all 3 ... change their water target?"**:
+  "+ Water" opens a sheet with 150 / 250 / 330 / 500 ml chips and any amount in ml, cups, glasses or fl oz; **a glass is
+  250 ml, the same as a cup; fl oz is the UK size (28 ml), said on screen** (his rulings); today's list with a remove on
+  each, an Undo that steps back the last few (removals in a row come back together); the daily target there in litres
+  and cups. Screen only for the target (the coach logs water, has no target tool). `test:self-logging`,
+  `verify:self-logging`
+
 ### His rulings of 29 Nov 2026, from his real-device test (`docs/audits/device-test-2026-11-29.md`)
 - **A recording that has stopped moving asks: his ruling 29 Nov 2026, "Ask after 2 hours"** (W8: a walk recorded 10.5
   hours overnight with no prompt): once a recording has run 2 hours with no movement, the recording card asks "Still

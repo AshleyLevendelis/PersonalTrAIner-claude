@@ -847,12 +847,33 @@ export function loggedEventsBySlot(events: MealEventRecord[]): Partial<Record<Me
   const bySlot: Partial<Record<MealSlotName, MealEventRecord[]>> = {}
   for (const e of events) {
     if (!e.slot) continue
-    if (e.eventType !== 'confirmed' && e.eventType !== 'extra') continue
+    // AN EXTRA IS NOT THE MEAL (batch 1, 4 Dec 2026): a banana logged under Snack from Nutrition's + counts in the
+    // day's totals (isEatenEvent) and never marks the planned snack eaten. extrasBySlot below draws it.
+    if (e.eventType !== 'confirmed') continue
     const bucket = bySlot[e.slot]
     if (bucket) bucket.push(e)
     else bySlot[e.slot] = [e]
   }
   return bySlot
+}
+
+/** The extras logged under each meal (Nutrition's "Log food or a drink"), oldest first. */
+export function extrasBySlot(events: MealEventRecord[]): Partial<Record<MealSlotName, MealEventRecord[]>> {
+  const bySlot: Partial<Record<MealSlotName, MealEventRecord[]>> = {}
+  for (const e of events) {
+    if (!e.slot || e.eventType !== 'extra') continue
+    ;(bySlot[e.slot] ??= []).push(e)
+  }
+  return bySlot
+}
+
+/**
+ * A FOOD OR DRINK HE LOGS HIMSELF (batch 1, 4 Dec 2026, his "Build as shown"): an 'extra' event under the meal he
+ * picked, on the same local-first queue the chat's log_meal writes through, so the rings, Home and the coach's day
+ * totals move at once, offline included. voidMealEvent is its remove and its Undo.
+ */
+export function logExtraFood(profileId: string, date: string, slot: MealSlotName, mealName: string, macros: MealMacros): MealEventRecord {
+  return recordMealEvent({ profileId, date, slot, eventType: 'extra', mealName, macros, source: 'manual' })
 }
 
 /**

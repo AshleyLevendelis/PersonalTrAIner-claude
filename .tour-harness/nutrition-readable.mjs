@@ -41,7 +41,8 @@ await shoot('nutrition-readable')
 await ev(`(() => { const h = document.documentElement; h.setAttribute('data-theme', 'nightshift') })()`)
 // RE-ANCHORED 12 Nov 2026 (Nutrition Week 3d): the water quick-add opens from the rings card's "+ Water".
 await clickAt(`document.querySelector('[data-water-add]')`); await wait(600)
-const water = await ev(`[...document.querySelectorAll('button')].filter(b => /^\\+\\s?(250|500)\\s?ml$/i.test(b.textContent.trim())).map(b => Math.round(b.getBoundingClientRect().height))`)
-check('4. the two water buttons are on the screen', Array.isArray(water) && water.length === 2, water)
-check('5. ...and each is at least 44px tall', Array.isArray(water) && water.length === 2 && water.every(h => h >= 44), water)
+// RE-ANCHORED 4 Dec 2026 (batch 1): the water sheet's four chips (150 / 250 / 330 / 500 ml), each a tap target.
+const water = await ev(`[...document.querySelectorAll('[data-water-chip]')].map(b => Math.round(b.getBoundingClientRect().height))`)
+check('4. the four water chips are on the screen', Array.isArray(water) && water.length === 4, water)
+check('5. ...and each is at least 44px tall', Array.isArray(water) && water.length === 4 && water.every(h => h >= 44), water)
 await finish('verify:nutrition-readable PASSED')
