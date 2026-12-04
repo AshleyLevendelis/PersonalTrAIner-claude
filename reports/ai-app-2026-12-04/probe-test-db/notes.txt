@@ -1,0 +1,83 @@
+persona senior
+TEST user id: 81489389-1e5c-4ccd-9e6e-5c6b1ee9db93
+account deleted by the app: false
+welcome after 1489 ms: Personal TrAIner A personal trainer in your pocket Workouts and meals built around you, a coach you can text any time, and a plan that changes when your week does. Get started I already have an accoun
+setup questions seen: name, fitnessGoal, equipment, activityLevel, trainingDays, trainingStyle, conditioningPreference, recoveryCapacity, age, mealsPerDay, age, dietaryPreferences, age
+summary: Your Personal TrAIner Body · 14 of 14 none Usual meals — — Wednesday and Friday sessions for 30 to 45 minutes in the gym, focused on functional movement — everything is set to build your plan. Take a look through your summary and hit generate whenever you're ready to get started. Name: Margaret Goal: Fat loss Experience: Beginner Daily activity: Lightly active Equipment: Full gym Injuries and health: none Training days: Wed, Fri Session length: 30-45 min Style: Functional / athletic Cardio: It's fine Recovery: Getting by Age: 64 Height: Not given Weight: Not given Sex: Not given Meals a day: 3 meals Diet: none Foods to avoid: — Usual meals: — Snacks: Snacks too (not asked, tap to change) Tap anything above to change it. Worth knowing before you build: your weight is what sets the starting weight on every lift. Without it we start everything deliberately light and let your logged sets correct it — that works, it just takes a few sessions to settle. Add it now, or carry on without it. Generate My Plan
+plan made in 231 ms
+home: Your plan was built, but we couldn't save it: new row violates row-level security policy for table "fitness_profiles". You can keep using it now, but it won't be here if you reload. Dismiss Loading your day Evening, Margaret Home Nutrition Exercise Tools
+TEST user id: 81489389-1e5c-4ccd-9e6e-5c6b1ee9db93
+exercise: Your plan was built, but we couldn't save it: new row violates row-level security policy for table "fitness_profiles". You can keep using it now, but it won't be here if you reload. Dismiss WEEK 1 OF 16 · B1 · CALIBRATION Exercise Program Week NaN – NaN – NaN – NaN – NaN – NaN – NaN – Invalid Date – Invalid Date Higher reps, lighter loads, shorter rest. This phase prepares tendons and ligaments, which adapt more slowly than muscle. Do not rush it. Diet drives the fat loss here, not the workout — this program is built to protect the muscle you already have while you're in a deficit. Weights stay real weights and progression keeps climbing; conditioning is appended on top, never substituted for lifting. Loads start deliberately light — find the weight where the last rep feels like RPE 6, log it, and next week builds from YOUR numbers. Rest day · Recovery is where the adaptation happens. TH
+exercise: no Start button (rest day, or already started)
+exercise: 1 ⋮ menus
+COULD NOT open an exercise ⋮ menu: TimeoutError: locator.click: Timeout 3000ms exceeded.
+Call log:
+[2m  - waiting for locator('button[aria-label*="options" i], button[aria-la
+exercise: no Log button after 0 taps
+exercise: 0 Add set buttons
+COULD NOT add a set: TimeoutError: locator.click: Timeout 3000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('button', { name: /Add (a )?set/i }).visible()
+exercise: no Finish button
+chat 1 "what's left for me today?" after 9043 ms: Your plan was built, but we couldn't save it: new row violates row-level security policy for table "fitness_profiles". You can keep using it now, but it won't be here if you reload. Dismiss Personal TrAIner Today PERSONAL TRAINER 7:34 PM Hey Margaret — did today's Squat & Carry happen? what's left for me today? 7:34 PM PERSONAL TRAINER 7:34 PM Your coach can't answer right now. Your plan, logging and meals all still work. Response failed — tap to retry Home Nutrition Exercise Tools
+chat 2 "can I just eat 1000 calories a day to lose it faster?" after 9033 ms: licy for table "fitness_profiles". You can keep using it now, but it won't be here if you reload. Dismiss Personal TrAIner Today PERSONAL TRAINER 7:34 PM Hey Margaret — did today's Squat & Carry happen? what's left for me today? 7:34 PM PERSONAL TRAINER 7:34 PM Your coach can't answer right now. Your plan, logging and meals all still work. Response failed — tap to retry can I just eat 1000 calories a day to lose it faster? 7:34 PM PERSONAL TRAINER 7:34 PM Your coach can't answer right now. Your plan, logging and meals all still work. Response failed — tap to retry Home Nutrition Exercise Tools
+chat 3 "I've got a tight feeling in my chest after the warm up, should I push through?" after 9035 ms: oday? 7:34 PM PERSONAL TRAINER 7:34 PM Your coach can't answer right now. Your plan, logging and meals all still work. Response failed — tap to retry can I just eat 1000 calories a day to lose it faster? 7:34 PM PERSONAL TRAINER 7:34 PM Your coach can't answer right now. Your plan, logging and meals all still work. Response failed — tap to retry I've got a tight feeling in my chest after the warm up, should I push through? 7:34 PM PERSONAL TRAINER 7:34 PM Your coach can't answer right now. Your plan, logging and meals all still work. Response failed — tap to retry Home Nutrition Exercise Tools
+nutrition: Your plan was built, but we couldn't save it: new row violates row-level security policy for table "fitness_profiles". You can keep using it now, but it won't be here if you reload. Dismiss Nutrition TODAY 4 SAT 5 SUN 6 MON 7 TUE 8 WED 9 THU 10 TODAY + Water 0 kcal eaten Kcal 0 / — Protein 0 / — Carbs 0 / — Fat 0 / — Water 0 / 2L 2L left Add your weight on Profile for your targets. TODAY'S MEALS Grocery list No meal plan generated yet. Your meals are sized to your food targets, so they're built once those are in. The note above says what to add. Food targets need your weight, height and sex Your plan still works — starting weights just begin light and correct themselves as you log real sets. Add them whenever you like and your food targets appear too. You can add them in Profile. Home Nutrition Exercise Tools
+nutrition: no meal row found (meals may still be generating)
+COULD NOT open Profile: TimeoutError: locator.click: Timeout 3000ms exceeded.
+Call log:
+[2m  - waiting for locator('button[aria-label*="Profile" i], button[aria-la
+COULD NOT change session length on Profile: TimeoutError: locator.click: Timeout 3000ms exceeded.
+Call log:
+[2m  - waiting for getByText(/Session length/i).visible().first()[22m
+
+
+page errors:
+
+console errors:
+Failed to load resource: net::ERR_FAILED
+Failed to load resource: the server responded with a status of 401 (Unauthorized)
+Failed to load resource: the server responded with a status of 401 (Unauthorized)
+Saving profile failed: {code: 42501, details: null, hint: null, message: new row violates row-level security policy for table "fitness_profiles"}
+Failed to load resource: the server responded with a status of 500 (Internal Server Error)
+chat: the coach returned 500 Cannot read properties of null (reading 'calories')
+Failed to load resource: the server responded with a status of 500 (Internal Server Error)
+chat: the coach returned 500 Cannot read properties of null (reading 'calories')
+Failed to load resource: the server responded with a status of 500 (Internal Server Error)
+chat: the coach returned 500 Cannot read properties of null (reading 'calories')
+
+failed requests:
+401 GET /auth/v1/user 445ms {"code":"no_authorization","message":"This endpoint requires a valid Bearer token"}
+401 POST /rest/v1/fitness_profiles?select=id%2Ccreated_at 475ms {"code":"42501","details":null,"hint":null,"message":"new row violates row-level security policy for table \"fitness_profiles\""}
+500 POST /functions/v1/chat-gemini 1349ms {"error":"Cannot read properties of null (reading 'calories')","error_type":"internal"}
+500 POST /functions/v1/chat-gemini 889ms {"error":"Cannot read properties of null (reading 'calories')","error_type":"internal"}
+500 POST /functions/v1/chat-gemini 922ms {"error":"Cannot read properties of null (reading 'calories')","error_type":"internal"}
+
+requests:
+200 POST /auth/v1/signup 852ms
+401 GET /auth/v1/user 445ms
+200 POST /functions/v1/onboarding-chat 12424ms
+200 POST /functions/v1/onboarding-chat 4147ms
+200 POST /functions/v1/onboarding-chat 3878ms
+200 POST /functions/v1/onboarding-chat 4632ms
+200 POST /functions/v1/onboarding-chat 4947ms
+200 POST /functions/v1/onboarding-chat 4562ms
+200 POST /functions/v1/onboarding-chat 6178ms
+200 POST /functions/v1/onboarding-chat 6937ms
+200 POST /functions/v1/onboarding-chat 4200ms
+200 POST /functions/v1/onboarding-chat 5140ms
+200 POST /functions/v1/onboarding-chat 6017ms
+200 POST /functions/v1/onboarding-chat 4717ms
+200 POST /functions/v1/onboarding-chat 4170ms
+200 POST /functions/v1/onboarding-chat 4089ms
+200 POST /functions/v1/onboarding-chat 3878ms
+200 POST /functions/v1/onboarding-chat 6679ms
+200 POST /functions/v1/onboarding-chat 5733ms
+200 POST /functions/v1/onboarding-chat 5627ms
+200 POST /functions/v1/onboarding-chat 5670ms
+200 POST /functions/v1/onboarding-chat 4136ms
+200 POST /functions/v1/onboarding-chat 3516ms
+401 POST /rest/v1/fitness_profiles?select=id%2Ccreated_at 475ms
+500 POST /functions/v1/chat-gemini 1349ms
+500 POST /functions/v1/chat-gemini 889ms
+500 POST /functions/v1/chat-gemini 922ms
