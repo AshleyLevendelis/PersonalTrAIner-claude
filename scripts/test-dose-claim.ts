@@ -153,9 +153,14 @@ check('...nor with empty or zero values', R({ exercise: 'bench', sets: 0, reps: 
 check('his 70 kg for 8 in the call: card', R({ exercise: 'bench', reps: '8', weight_kg: 70 }, 'put it at that') === 'card')
 check('sets alone in the call: card', R({ exercise: 'bench', sets: 5 }, 'more sets') === 'card')
 check('reps alone in the call, none in his words: card', R({ exercise: 'bench', reps: '8-10' }, 'change the reps on bench') === 'card')
-for (const said of ['put my deadlift at 120', 'eight reps on squats', 'add 5kg to bench', 'add a set to the rows', 'make it double']) {
+for (const said of ['put my deadlift at 120', 'eight reps on squats', 'add 5kg to bench', 'add a set to the rows', 'two more sets on bench']) {
   check(`a number in HIS words, none in the call: card ("${said}")`, R({ exercise: 'x' }, said) === 'card')
 }
+for (const said of ['this one feels light', 'can you make it a bit heavier', 'one of the lifts is too easy']) {
+  check(`no figure and no number word beside reps, sets or kg: ask ("${said}")`, R({ exercise: 'x' }, said) === 'ask')
+}
+check('pain wins over numbers in his words: "squats at 100 give me knee pain"', R({ exercise: 'squat' }, 'squats at 100 give me knee pain') === 'triage')
+check('...and over numbers in the call', R({ exercise: 'squat', weight_kg: 100 }, 'squats at 100 give me knee pain') === 'triage')
 for (const said of ['bench feels heavy, my shoulder hurts', 'squats give me knee pain, can you lighten them', 'deadlifts are uncomfortable on my back', 'a bit of a niggle in my elbow on curls']) {
   check(`pain with no number goes to triage, never the source-and-ask: "${said}"`, R({ exercise: 'x' }, said) === 'triage')
 }
@@ -170,7 +175,7 @@ const doseBlock = chat.slice(routeAt, courier)
 check('the server routes it before the dose card is built, and answers in words', routeAt > 0 && courier > routeAt && /offerRefused: \{ tool: name, rule: "number" \}/.test(doseBlock))
 check('...pain gets the triage question as its floor, the rest the lift\'s source', /doseRoute === "triage" \? PAIN_TRIAGE_QUESTION : doseNoNumberLine\(liftDoses, message\)/.test(doseBlock))
 const app = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
-check('the app\'s backstop routes the same way', /const route = doseNoNumberRoute\(rawArgs, userSaid\)\s*if \(route === 'triage'\) return \{ ok: false, reason: PAIN_TRIAGE_QUESTION \}/.test(app) && /coachLoadSourceWords\(coachLoadSourceKey\(ex,/.test(app))
+check('the app\'s backstop routes the same way, pain before the no-number check', /const route = doseNoNumberRoute\(rawArgs, userSaid\)\s*if \(route === 'triage'\) return \{ ok: false, reason: PAIN_TRIAGE_QUESTION \}\s*if \(sets == null && !reps && kg == null\) \{/.test(app) && /coachLoadSourceWords\(coachLoadSourceKey\(ex,/.test(app))
 console.log(`\n${ran} checks ran`)
 if (failures > 0) { console.log(`${failures} failed`); process.exit(1) }
 console.log('A weight is explained by the app\'s own reason.')

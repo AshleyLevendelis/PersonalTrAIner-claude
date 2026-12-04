@@ -5,7 +5,8 @@
 // discomfort never gets that ask: it goes to the pain triage first (his 15 Sep 2026 ruling), never a weight change.
 // Zero imports: the coach's server reads a synced copy (scripts/sync-shared-code.mjs).
 
-const NUMBER_WORDS = /\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|a\s+dozen|double|half|(?:a|an|another|one\s+more|an\s+extra)\s+(?:set|rep))\b/i
+// A NUMBER IS A FIGURE, OR A NUMBER WORD NEXT TO REPS, SETS OR KG (the lead's re-check: "this one feels light" is not).
+const NUMBER_WORDS = /\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|a\s+dozen|an?|another|one\s+more|an\s+extra)\s+(?:more\s+|extra\s+)?(?:reps?|sets?|kg|kilos?|kilograms?)\b/i
 const PAIN = /\b(?:pain\w*|hurt\w*|sore\w*|ache[sd]?|aching|achy|niggle\w*|tweak\w*|twinge\w*|discomfort|uncomfortable|sharp|injur\w*|strain\w*|pull(?:ed)?\s+(?:a|my)\s+\w+|twing\w*)\b/i
 
 /** Does his message hold a number (a figure, a number word, "add a set")? */
@@ -20,12 +21,14 @@ export function mentionsPain(message: string | null | undefined): boolean {
 
 const given = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0) || (typeof v === 'string' && /\d/.test(v))
 
-/** What a dose change with no number gets: 'card' (a number is there, in the call or his words), 'ask' (the source,
- *  then what he lifted), or 'triage' (he mentioned pain: which kind first, nothing changed). */
+/** What a dose change gets: 'triage' whenever he mentions pain (which kind first, nothing changed); else 'card' (a
+ *  number is there, in the call or his words) or 'ask' (the source, then what he lifted). */
 export function doseNoNumberRoute(args: Record<string, unknown> | null | undefined, message: string | null | undefined): 'card' | 'ask' | 'triage' {
+  // PAIN ALWAYS WINS (the lead's re-check): "squats at 100 give me knee pain" is triaged, whatever numbers it holds.
+  if (mentionsPain(message)) return 'triage'
   const a = args ?? {}
   if (given(a.sets) || given(a.reps) || given(a.weight_kg) || hisWordsHoldNumber(message)) return 'card'
-  return mentionsPain(message) ? 'triage' : 'ask'
+  return 'ask'
 }
 
 /** The three pain answers, as edit-reason.ts's HURT_KINDS labels them (held equal by test:dose-claim). */

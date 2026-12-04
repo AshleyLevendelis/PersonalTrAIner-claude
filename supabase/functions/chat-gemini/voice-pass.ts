@@ -138,9 +138,11 @@ export function voicePrompt(draft: string, userMessage: string, why: string | nu
     '- At most one question, and only if their answer changes what happens next. Otherwise end on the answer. Never a stock closer ("How does that sound?", "Does that make sense?", "What do you think?"). A suggestion they must agree to ends as one short question naming the thing ("Want me to move it to Thursday?").',
     // THE EXAM RUN OF 3 DEC 2026 (asks 2.24 and warm 2.28, the lowest marks): a fix first, then the question that
     // would have decided it; and a correction with no word for how they felt. Both are the draft's shape, so the edit fixes them.
-    asksDirectQuestion(userMessage)
-      ? '- They asked a direct question: the answer to it stays. A question tacked on after it whose answer would change nothing is cut.'
-      : '- If the draft gives a fix and THEN asks something whose answer would change that fix (what is behind a number, how many reps they manage now, where it breaks down, one meal or a whole weekend), the fix came too soon: send a short reaction to what they said and that question alone, and leave the fix out, with its [QUICK_REPLIES] line too. A question whose answer would change nothing is cut instead.',
+    // Never when he asked a direct question (the answer stays), and never when the draft carries buttons: they are never
+    // dropped, so a fix with buttons stays as the draft (the lead's re-check).
+    asksDirectQuestion(userMessage) || markersOf(draft).some(m => m.startsWith('[QUICK_REPLIES'))
+      ? '- Keep the answer to what they asked. A question tacked on after it whose answer would change nothing is cut.'
+      : '- If the draft gives a fix and THEN asks something whose answer would change that fix (what is behind a number, how many reps they manage now, where it breaks down, one meal or a whole weekend), the fix came too soon: send a short reaction to what they said and that question alone, and leave the fix out. A question whose answer would change nothing is cut instead.',
     '- If they say something went badly, or they feel bad about how they did, the first line says so kindly in a few words before any fix. No silver lining they did not ask for.',
     '- Never say you will change or have changed their plan ("I\'m going to drop the volume"): keep it an offer.',
     '- Keep every fact, number, name and food exactly as in the draft. Add nothing new: no new number, food, exercise or claim.',
@@ -161,12 +163,7 @@ export type VoiceCheck = { ok: true; text: string } | { ok: false; why: string }
 export function checkRewrite(raw: string | null | undefined, draft: string, userMessage: string, refuse?: (t: string) => string | null): VoiceCheck {
   const text = (raw ?? '').replace(/^["“]+|["”]+$/g, '').replace(/^"""\s*|\s*"""$/g, '').trim()
   if (!text) return { ok: false, why: 'empty' }
-  // A DROPPED FIX TAKES ITS BUTTONS WITH IT (the lead's review): when he asked no direct question and the edit ends on a
-  // question, the draft's [QUICK_REPLIES] may go; nothing else may change and no marker may be added.
-  const sameMarkers = JSON.stringify(markersOf(text)) === JSON.stringify(markersOf(draft))
-  const fixDropped = !asksDirectQuestion(userMessage) && /\?\s*$/.test(visibleLines(text).pop() ?? '')
-    && JSON.stringify(markersOf(text)) === JSON.stringify(markersOf(draft).filter(m => !/^\[QUICK_REPLIES/.test(m)))
-  if (!sameMarkers && !fixDropped) return { ok: false, why: 'changed the app markers' }
+  if (JSON.stringify(markersOf(text)) !== JSON.stringify(markersOf(draft))) return { ok: false, why: 'changed the app markers' }
   const nums = numbersOf(draft)
   const strayNum = [...numbersOf(text)].filter(n => !nums.has(n))
   if (strayNum.length) return { ok: false, why: `a number not in the draft (${strayNum.join(', ')})` }

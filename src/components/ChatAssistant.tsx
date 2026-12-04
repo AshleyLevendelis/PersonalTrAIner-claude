@@ -3584,9 +3584,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     const kg = Number.isFinite(kgArg) && kgArg > 0 ? kgArg : undefined
     // NO NUMBER, THE SAME RULE AS THE COACH'S SERVER (dose-ask.ts; exam run of 3 Dec 2026): pain is triaged first;
     // otherwise the lift's own source, then what he lifted. Never a card with nothing to set.
+    // PAIN ALWAYS WINS, numbers or not (the lead's re-check): which kind first, nothing changed.
+    const route = doseNoNumberRoute(rawArgs, userSaid)
+    if (route === 'triage') return { ok: false, reason: PAIN_TRIAGE_QUESTION }
     if (sets == null && !reps && kg == null) {
-      const route = doseNoNumberRoute(rawArgs, userSaid)
-      if (route === 'triage') return { ok: false, reason: PAIN_TRIAGE_QUESTION }
       // His words hold a number the coach did not send: ask for exactly what he wants, never his history.
       if (route === 'card') return { ok: false, reason: `What would you like for ${ex.name}: more or fewer sets, different reps, or another weight?` }
       const source = coachLoadSourceWords(coachLoadSourceKey(ex, !!on.week.isCalibrationWeek), ex)
