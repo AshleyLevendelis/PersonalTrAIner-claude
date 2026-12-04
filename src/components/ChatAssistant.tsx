@@ -105,6 +105,7 @@ import { appAsksFirst } from '@/lib/app-asks-first'
 import { logDayFor, refusalToTakeOff, type PastLogDay } from '@/lib/chat-log-date'
 import { planStartDate } from '@/lib/program-calendar'
 import { feelingAskedToday } from '@/lib/feeling-asked'
+import { whyInYourPlanFor } from '@/lib/why-in-plan'
 import { ask, whichOne, didNotSave, bestReadingOf, recordPhrase, weeksOnPlanSentence, turnedDownLine, whenSaid, NOT_LOADED_YET, WEEK_NOT_LOADED, RECEIPTS, RECEIPTS_UNDONE, SESSION_KIND_BLOCK_ADDED, sessionKindOtherDayDone, LOG_WORDS, OFFER_UNREACHABLE, SCOPE, MORE_MEALS, DAY_MOVE, REBALANCE, PLAN_RESTART, layoffCardLine, coachShortcutLabel, opensTodaysSession, READY_YES } from '@/lib/coach-voice'
 import { layoffStatus, NO_LAYOFF, easesWeights, type LayoffStatus } from '@/lib/layoff'
 import { buildCoachLiftDoses, coachLoadSourceKey, coachLoadSourceWords, liveLoadFactsFromCard, type LiveLoadFacts } from '@/lib/coach-load-source'
@@ -2548,6 +2549,23 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
        * asked about his energy again at 6:34. When the coach or the hello has asked how he feels today, the coach is
        * told so (and its reply's exit door takes a repeat out). feeling-asked.ts.
        */
+      /**
+       * WHY EACH OF THIS WEEK'S EXERCISES IS IN HIS PLAN, the app's own reason (his live report, 4 Dec 2026: "Why is ankle
+       * alphabet a warm up on my upper pull & Core day?" got an invented story about yesterday's squats). `specific` says
+       * whether the reason is about HIM; without one the coach says it cannot see why (chat-gemini/why-in-plan-answer.ts).
+       */
+      why_in_plan: (() => {
+        const seen = new Set<string>()
+        const out: { name: string; day: string; focus: string; reason: string | null; specific: boolean }[] = []
+        for (const d of liveWeekDays) for (const e of d.exercises) {
+          if (seen.has(e.name) || out.length >= 40) continue
+          seen.add(e.name)
+          const entry = getExerciseEntry(e.name)
+          const why = entry ? whyInYourPlanFor(entry, e, profile) : null
+          out.push({ name: e.name, day: d.day, focus: d.focus, reason: why?.text ?? null, specific: why?.specific ?? false })
+        }
+        return out
+      })(),
       feeling_asked_today: (() => {
         const f = feelingAskedToday(messages, getLocalDateString(getAppNow(profile.id)), iso => getLocalDateString(new Date(iso)))
         return f ? { ...f, clock: new Date(f.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }) } : null

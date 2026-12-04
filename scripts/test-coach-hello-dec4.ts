@@ -17,6 +17,9 @@ import { textLikeACoach, ticContextOf } from '../supabase/functions/chat-gemini/
 import { feelingAskedLine } from '../supabase/functions/chat-gemini/feeling-asked-line.ts'
 import { videosForMessage } from '../src/lib/exercise-video'
 import { pickUnprompted } from '../src/lib/coach-nudge'
+import { whyInPlanReply, whyInPlanLines, asksWhyInPlan } from '../supabase/functions/chat-gemini/why-in-plan-answer.ts'
+import { whyInYourPlanFor } from '../src/lib/why-in-plan'
+import { getExerciseEntry } from '../src/lib/exercise-db'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (p: string) => readFileSync(join(root, p), 'utf8')
@@ -112,6 +115,32 @@ console.log('\n3. One check-in a day')
   check('...and the rules: one check-in a day, and the whole day for "what should I focus on today?"', /ONE CHECK-IN A DAY/.test(prompt) && /WHAT SHOULD I FOCUS ON TODAY\?/.test(prompt) && /separate cardio session/.test(prompt))
   const chat = strip(read('src/components/ChatAssistant.tsx'))
   check('the chat sends the field, worked out from today\'s messages', /feeling_asked_today: \(\(\) => \{\s*const f = feelingAskedToday\(messages,/.test(chat))
+}
+
+console.log('\n5. Why it is in his plan: the app\'s reason, or none (his live report, 06:50)')
+{
+  const HIS = 'Why is ankle alphabet a warm up on my upper pull & Core day?'
+  const ankle = { name: 'Ankle Alphabet', day: 'Friday', focus: 'Upper Pull & Core', reason: 'Part of the warm-up, to get you ready for the work.', specific: false }
+  const chin = { name: 'Chin-Ups', day: 'Friday', focus: 'Upper Pull & Core', reason: 'The main lift of the day: the session is built around it.', specific: true }
+  const r = whyInPlanReply(HIS, [ankle, chin])
+  check('his question, a warm-up reason that says nothing about him: the app says it can\'t see why, and offers the swap', !!r && /doesn't say why it picked Ankle Alphabet for your Upper Pull & Core day/.test(r) && /won't guess/.test(r) && /"Swap Ankle Alphabet"/.test(r), r)
+  check('...no reason at all: "I can\'t see why the app put it in"', /I can't see why the app put Ankle Alphabet in your Upper Pull & Core day/.test(whyInPlanReply(HIS, [{ ...ankle, reason: null }]) ?? ''))
+  check('a reason about HIM is the coach\'s to give: no app line, and the prompt carries the reason', whyInPlanReply('Why are chin-ups in my plan?', [ankle, chin]) === null && /WHY CHIN-UPS IS IN HIS PLAN, the app's own reason: "The main lift/.test(whyInPlanLines('Why are chin-ups in my plan?', [ankle, chin])))
+  check('...and a non-specific one is never handed to the coach as a reason', whyInPlanLines(HIS, [ankle, chin]) === '')
+  check('an exercise not in his plan: not the app\'s line', whyInPlanReply('why is the deadlift in my plan?', [ankle, chin]) === null)
+  check('pain, feel or dose questions are never answered with it', !asksWhyInPlan('Why does ankle alphabet hurt in my warm up?') && !asksWhyInPlan('why is ankle alphabet so hard on my warm-up day') && !asksWhyInPlan('why is the weight on chin-ups in my plan so light'))
+  check('...while the ways he asks are read', asksWhyInPlan(HIS) && asksWhyInPlan('whats the point of ankle alphabet') && asksWhyInPlan('why am I doing ankle alphabets today?'))
+  check('...and a plural still finds the exercise ("ankle alphabets")', /Ankle Alphabet/.test(whyInPlanReply('why am I doing ankle alphabets today?', [ankle]) ?? ''))
+  check('a question that is not a why is untouched', whyInPlanReply('How do I do ankle alphabet?', [ankle]) === null && whyInPlanReply('Ankle alphabet done, what next?', [ankle]) === null)
+  const entry = getExerciseEntry('Ankle Alphabet')!
+  check('the reason\'s kind is read off his plan: a warm-up drill is not about him', whyInYourPlanFor(entry, { tier: 'tier_0_primer' } as never, { injuries: [], age: 40, training_experience: 'intermediate' } as never)?.specific === false)
+  check('...an ankle on HIS list makes it about him', whyInYourPlanFor(entry, { tier: 'tier_0_primer' } as never, { injuries: ['ankles'], age: 40, training_experience: 'intermediate' } as never)?.specific === true)
+  check('...so does the main lift, and his own swap', whyInYourPlanFor(entry, { tier: 'tier_1_primary' } as never, null)?.specific === true && whyInYourPlanFor(entry, { swapped_for: 'Calf Raise' } as never, null)?.specific === true)
+  const chat = strip(read('src/components/ChatAssistant.tsx'))
+  check('the chat sends each exercise\'s reason and its kind', /why_in_plan: \(\(\) => \{/.test(chat) && /whyInYourPlanFor\(entry, e, profile\)/.test(chat) && /specific: why\?\.specific \?\? false/.test(chat))
+  const fn = strip(read('supabase/functions/chat-gemini/index.ts'))
+  check('the server answers before the model is asked', fn.indexOf('whyInPlanReply(message, context.why_in_plan)') > 0 && fn.indexOf('whyInPlanReply(message, context.why_in_plan)') < fn.indexOf('const geminiKey = Deno.env.get("GEMINI_KEY")'))
+  check('...and the prompt carries the reason and the rule against a story', /\$\{whyInPlanLines\(message, context\.why_in_plan\)\}/.test(fn) && /NEVER A STORY OF YOUR OWN FOR WHY AN EXERCISE IS IN THEIR PLAN/.test(fn))
 }
 
 console.log('\n4. One rule, two copies')

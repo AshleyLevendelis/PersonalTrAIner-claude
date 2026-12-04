@@ -2118,8 +2118,9 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   today, on the hello, the chat's event and the phone's reminder; "Feeling good" opens today's session (no separate
   button over them), short on time is said by typing. And (the lead's rules, same report) a video button only under a
   reply to HIS how-to or video ask, never an unprompted message; how he feels is asked once a day unless he raises it,
-  and "what should I focus on today?" gets the whole day, cardio included. `test:coach-hello-dec4`,
-  `verify:coach-hello-dec4`. Needs the `chat-gemini` and `coach-reach-out` deploys
+  and "what should I focus on today?" gets the whole day, cardio included; "why is X in my plan?" is answered from the
+  app's own reason only, and with none about him the app says it can't see why and offers the swap, never a made-up
+  story. `test:coach-hello-dec4`, `verify:coach-hello-dec4`, `verify:chat-hello-dec4`. Needs the `chat-gemini` and `coach-reach-out` deploys
 - **The coach does not speak while the chat is being re-read** (26 Nov 2026, his screenshot: the 8:00 reminder and the
   same question at 8:05): coming back to the app, the decision waits for the server's rows. Held by source checks; the
   driver could not reproduce the double message on the old code (BACKLOG). `test:coach-nudge` §9, `verify:coach-reopen`

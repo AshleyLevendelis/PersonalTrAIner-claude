@@ -27,6 +27,7 @@ import { doseNoNumberLine, liftDosesBlock, readLiftDoses } from "../_shared/dose
 import { doseNoNumberRoute, PAIN_TRIAGE_QUESTION } from "../_shared/dose-ask.ts";
 import { openerWin, readTrainingFacts } from "../_shared/plan-names-claim.ts";
 import { feelingAskedLine } from "./feeling-asked-line.ts";
+import { whyInPlanReply, whyInPlanLines } from "./why-in-plan-answer.ts";
 import type { GeminiLegResult, GeminiPart } from "../_shared/gemini-parts.ts";
 import { userNamedFood, isAdviceQuestion, isEvaluationQuestion, statedDurationsMinutes, eventTiming, statedDurationsSeconds, statedCount, statedEffort, statedDistancesKm, statedMinutes, circuitBlocksStated } from "../_shared/message-evidence.ts";
 
@@ -2600,6 +2601,14 @@ Write the updated summary: at most 10 short lines, each starting "- ". Keep only
       );
     }
 
+    // "WHY IS X IN MY PLAN?" WITH NO REASON THE APP CAN GIVE (his live report, 4 Dec 2026: an invented story about
+    // yesterday's squats for an ankle drill on an upper-body day): the app answers, before the model, that it cannot
+    // see why and offers the swap. A reason about HIM goes to the coach as the app's (why-in-plan-answer.ts).
+    const whyReply = whyInPlanReply(message, context.why_in_plan);
+    if (whyReply) {
+      return new Response(JSON.stringify({ reply: whyReply }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     const geminiKey = Deno.env.get("GEMINI_KEY") || Deno.env.get("VITE_GEMINI_KEY");
     if (!geminiKey) {
       return new Response(
@@ -2716,7 +2725,8 @@ She wants people to LEARN as they use the app: the reason behind the food and th
 - A confirmation can carry a why too, in a clause, when it teaches something useful ("moved to Thursday, so you still get two leg days with a rest between").
 - The why never replaces the answer: answer first, then the reason.
 
-${appDecisionsFor(typeof message === 'string' ? message : '')}
+${appDecisionsFor(typeof message === 'string' ? message : '')}${whyInPlanLines(message, context.why_in_plan)}
+NEVER A STORY OF YOUR OWN FOR WHY AN EXERCISE IS IN THEIR PLAN (his live report, 4 Dec 2026: an ankle drill in the warm-up of an upper-body day was explained as recovery from the day before's squats, none of it the app's). The app's reason for an exercise is the one given above, or none: with none, say plainly you can't see why the app chose it and offer to swap it. Never a body story, a past session or an injury they have not told the app about as its reason.
 
 === 1-LEARN. LESSONS THAT BUILD OVER TIME (Ashley's ruling 6 Nov 2026) ===
 ${context.lesson_brief ? `${context.lesson_brief}
