@@ -59,7 +59,7 @@ export interface WatchRow {
 }
 
 /** The planned weight as a number for the watch's − / + ("~100kg" is 100), or null when there is none to change (BW). */
-function watchKg(row: Pick<WatchRow, 'suggestedLoad'>): number | null {
+export function watchKg(row: Pick<WatchRow, 'suggestedLoad'>): number | null {
   const parts = splitLoadDisplay((row.suggestedLoad ?? '').trim())
   const n = parts ? Number(parts.value) : NaN
   return Number.isFinite(n) ? n : null
