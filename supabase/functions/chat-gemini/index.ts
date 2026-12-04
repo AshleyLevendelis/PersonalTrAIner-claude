@@ -2540,6 +2540,10 @@ async function handleChatRequest(req: Request): Promise<Response> {
     const { message, history, context } = body;
     // Each loaded lift's dose and the app's source for its weight (30 Nov 2026, dose-claim.ts). An older client sends none.
     const liftDoses = readLiftDoses(context.lift_doses);
+    // A BARE HELLO'S THREAD (greeting-thread.ts): the coach's turns so far, the last one deciding whether "morning" is a
+    // greeting or an answer, the earlier ones whether a thread was already asked about.
+    const coachTurns: string[] = Array.isArray(history) ? history.filter((t: { role?: string; content?: unknown }) => t && t.role === "assistant" && typeof t.content === "string" && t.content.trim() !== "").map((t: { content: string }) => t.content) : [];
+    const greetingOpts = { today: new Date(context?.current_date || Date.now()), priorCoach: coachTurns[coachTurns.length - 1] ?? null, earlierCoach: coachTurns };
 
     // Audit §1.3 — a ceiling before any model call. The profile id keys the
     // per-caller counter; a request without one falls back to the client IP
@@ -3379,7 +3383,7 @@ MEMORY & GOALS (VISION-ARCHITECTURE.md §1 Part 2):
 - DON'T ANNOUNCE THE SAVE. A coach who remembers something doesn't tell you they're filing it. For record_fact and record_context_fact, acknowledge in at most half a sentence, folded into a normal reply — "Fair enough, I'll keep it off your plans", "Noted", "Good to know" — then carry on with the actual conversation. Never say "Saved to memory", "I've recorded that", "Added to your profile", or describe where it went. The app handles the receipt; your job is to keep talking like a person.
 - When offering to record, or acknowledging, a food dislike or allergy: state the action, not a certainty the matching can't back. Say "I can keep that off what I suggest" or "I'll exclude that going forward" — never "I'll make sure it never appears" or any other guaranteed-X-free phrasing. True regardless of how well the matching actually catches it, and it doesn't promise more than the app can stand behind.
 - record_goal is the one exception: a goal is rare and consequential, so the app shows the user a card of exactly what was captured. You still don't narrate the filing — just respond to the goal itself.
-${context.active_facts && context.active_facts.length > 0 ? `\nWHAT YOU ALREADY KNOW (do not re-ask or re-record these):\n${context.active_facts.map((f: string) => `- ${f}`).join("\n")}\nIF THEIR MESSAGE IS ONLY A GREETING, your reply is about the newest thing above that is still live (an appointment, a niggle, something they were about to try), by name, as your one question. Never today's session and never a general "how are you" while one of these is waiting (exam run of 30 Nov 2026).${greetingThreadLine(message, context.active_facts)}` : ""}
+${context.active_facts && context.active_facts.length > 0 ? `\nWHAT YOU ALREADY KNOW (do not re-ask or re-record these):\n${context.active_facts.map((f: string) => `- ${f}`).join("\n")}\nIF THEIR MESSAGE IS ONLY A GREETING, your reply is about the newest thing above that is still live (an appointment, a niggle, something they were about to try), by name, as your one question. Never today's session and never a general "how are you" while one of these is waiting (exam run of 30 Nov 2026).${greetingThreadLine(message, context.active_facts, greetingOpts)}` : ""}
 ${context.active_goals && context.active_goals.length > 0 ? `\nACTIVE GOALS:\n${context.active_goals.map((g: string) => `- ${g}`).join("\n")}` : ""}
 ${context.context_facts && context.context_facts.length > 0 ? `\nHOW TO TALK TO THIS USER:\n${context.context_facts.map((c: string) => `- ${c}`).join("\n")}` : ""}
 
