@@ -15,7 +15,8 @@ const { ev, check, until, wait, go, clickAt, shoot, finish, send } = d
 const inSuperset = n => `[...document.querySelectorAll('[data-testid="superset-alternation"]')].some(p => p.parentElement.contains(document.querySelector('[data-exercise-name=${JSON.stringify(n)}]')))`
 const btn = re => `[...document.querySelectorAll('button')].find(b => ${re}.test((b.textContent || '').trim()))`
 
-await go('&session-day=1')
+// seen-loaded: the loaded lifts have been done before, so each card is an ordinary session (F8, 4 Dec 2026).
+await go('&session-day=1&seen-loaded=1')
 check('0a. the app is up', (await until(() => ev(`!!document.querySelector('[data-testid="home-so-far"]')`), v => v === true, 120)) === true)
 await wait(1500)
 if (await ev(`!!(${btn('/^Not now$/')})`)) { await clickAt(btn('/^Not now$/')); await wait(500) }

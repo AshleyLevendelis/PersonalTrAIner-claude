@@ -204,6 +204,24 @@ const weekDoneSets = weekDoneDay ? [1, 2].map(n => ({
   set_number: n, weight_kg: 20, reps_completed: 8, is_bodyweight: false, is_warmup: false, drop_index: 0, unit: 'kg', rpe: null,
   completed_at: `${weekDoneDay.date}T10:0${n}:00.000Z`, date: weekDoneDay.date,
 })) : []
+// ?seen-loaded — EVERY LOADED LIFT IN THE PLAN HAS BEEN DONE BEFORE (4 Dec 2026, the simulator's F8): a lift with no
+// log now opens as a find-your-weight session (Set 2 his to choose). A driver about an ORDINARY session gives each loaded
+// lift one earlier session, the day before the plan began (outside every week's count), 3 sets at its printed weight for
+// the bottom of its range. INPUT only.
+const SEEN_LOADED = new URLSearchParams(location.search).has('seen-loaded')
+const seenLoadedSets = (() => {
+  if (!SEEN_LOADED) return []
+  const when = new Date(new Date(created).getTime() - 86400000)
+  const firstLoad = new Map<string, { kg: number; reps: number }>()
+  for (const w of weeks) for (const d of w.days) for (const e of d.exercises) {
+    if ((e.suggested_load_kg ?? 0) > 0 && !firstLoad.has(e.name)) firstLoad.set(e.name, { kg: e.suggested_load_kg as number, reps: Number(String(e.reps).split('-')[0].replace(/[^0-9]/g, '')) || 8 })
+  }
+  return [...firstLoad].flatMap(([name, v], k) => [1, 2, 3].map(n => ({
+    id: `seen${k}-${n}`, user_id: PROFILE_ID, session_id: 'ws-seen', exercise_id: getExerciseId(name), exercise_name: name,
+    set_number: n, weight_kg: v.kg, reps_completed: v.reps, is_bodyweight: false, is_warmup: false, drop_index: 0, unit: 'kg', rpe: null,
+    completed_at: `${isoOf(when)}T10:0${n}:00.000Z`, date: isoOf(when),
+  })))
+})()
 const testingSets = UNFINISHED_TESTING && testingLift ? [1, 2, 3].map(n => ({
   id: `tw${n}`, user_id: PROFILE_ID, session_id: 'ws-testing', exercise_id: getExerciseId(testingLift.name), exercise_name: testingLift.name,
   set_number: n, weight_kg: testingLift.printedKg + 20, reps_completed: testingLift.reps, is_bodyweight: false, is_warmup: false, drop_index: 0, unit: 'kg', rpe: null,
@@ -235,7 +253,7 @@ const db: Db = {
     { id: 'm1', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs() - 86400000)), weight_kg: WEIGH },
     { id: 'm2', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs() - 5 * 86400000)), weight_kg: 80.4 },
   ],
-  daily_steps: [], water_logs: [], exercise_set_logs: [...testingSets, ...weekDoneSets],
+  daily_steps: [], water_logs: [], exercise_set_logs: [...seenLoadedSets, ...testingSets, ...weekDoneSets],
   workout_sessions: [
     ...(testingSets.length ? [{ id: 'ws-testing', profile_id: PROFILE_ID, date: testingThursday, is_completed: false, felt: null }] : []),
     ...(weekDoneDay ? [{ id: 'ws-weekdone', profile_id: PROFILE_ID, date: weekDoneDay.date, is_completed: true, felt: null, split_type: 'training', duration_minutes: 40 }] : []),
