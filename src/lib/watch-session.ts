@@ -51,6 +51,9 @@ export interface WatchRow {
   set1Kg?: number
   /** The phone asks "How did that feel?" once this lift's sets are done (W-C 6): the watch asks the same. */
   askEffort?: boolean
+  /** A hold in seconds (prescription_type 'time'), and whether it is held each side (a side plank). */
+  timed?: boolean
+  perSide?: boolean
   /** The answer the phone HOLDS for it (the last working set's effort), so the watch can say when its own has not landed. */
   felt?: 'easy' | 'right' | 'hard' | null
 }
@@ -77,11 +80,19 @@ export interface WatchDay { date: string; title: string; rows: WatchRow[]; cardi
 /** The cardio as the watch reads it, with whether it is on foot (steps and distance, the phone's own rule). */
 const watchCardio = (c: WatchCardio | null | undefined) => (c ? { ...c, onFoot: tracksSteps(c.activity) } : undefined)
 
+/** The reps the watch is sent: a timed row's seconds always end in "s" ("40-55" becomes "40-55s"). */
+export function watchReps(r: Pick<WatchRow, 'reps' | 'timed'>): string {
+  const reps = String(r.reps ?? '').trim()
+  return r.timed && reps && !/s(ec\w*)?$/i.test(reps) ? `${reps}s` : reps
+}
+
 const watchExercise = (r: WatchRow, done: number, warmDone: number) => ({
   id: r.id,
   name: r.name,
   sets: r.sets,
-  reps: r.reps,
+  // A HOLD IS SECONDS (his live session 4 Dec 2026: "40" read as reps): "40-55" goes as "40-55s", which the watch runs.
+  reps: watchReps(r),
+  ...(r.timed && r.perSide ? { perSide: true } : {}),
   load: watchLoadText(r),
   restSeconds: r.restSeconds,
   done: Math.min(done, r.sets),

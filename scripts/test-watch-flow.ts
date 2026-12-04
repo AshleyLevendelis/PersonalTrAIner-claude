@@ -36,7 +36,7 @@ copyFileSync(`android/wear/src/main/java/${PKG}/Protocol.java`, join(src, 'Proto
 // The watch's exercise record, fields only (the real TodayStore reads Android's storage, which a JDK does not have).
 writeFileSync(join(src, 'TodayStore.java'), `package uk.co.personaltrainerapp.wear;
 final class TodayStore {
-    static final class Exercise { String id; String name; int sets; String reps; String load; int restSeconds; int[] warmReps = new int[0]; double[] warmKg = new double[0]; int[] warmN; boolean[] warmSaved; int warmRest; boolean byFeel; double kg = -1; }
+    static final class Exercise { String id; String name; int sets; String reps; String load; int restSeconds; boolean perSide; int[] warmReps = new int[0]; double[] warmKg = new double[0]; int[] warmN; boolean[] warmSaved; int warmRest; boolean byFeel; double kg = -1; }
 }
 `)
 // Plays a session: Bench 3 x 10 @ 100 kg (rest 2:00), Row 3 x 10 @ 60 kg (rest 1:30), Curl 2 x 12, no rest.
@@ -92,6 +92,27 @@ public final class FlowCheck {
         out(tag + ".moveOn", same && LiftFlow.after(all, x, st) != null);
     }
     public static void main(String[] a) {
+        {   // A TIMED HOLD (his live session 4 Dec 2026): the watch's rule, sampled for the phone's to be compared.
+            StringBuilder hb = new StringBuilder();
+            for (int[] c : new int[][] { { 40, 0 }, { 30, 1 }, { 1, 0 } }) {
+                for (long ms = 0; ms <= 2L * (LiftFlow.HOLD_READY_S + c[0]) * 1000L + 2000; ms += 700) {
+                    int[] h = LiftFlow.holdAt(ms, c[0], c[1] == 1);
+                    hb.append(h[0]).append(',').append(h[1]).append(',').append(h[2]).append(',').append(h[3]).append(';');
+                }
+                hb.append('|');
+            }
+            out("hold.at", hb);
+            TodayStore.Exercise sp = ex("sp", "Side Plank", 2, "40-55s", "", 45); sp.perSide = true;
+            TodayStore.Exercise pl = ex("pl", "Plank", 3, "30-45 s", "", 45);
+            out("hold.words", LiftFlow.holdStart(LiftFlow.holdTarget(sp.reps), true) + "|" + LiftFlow.holdStart(LiftFlow.holdTarget(pl.reps), false) + "|" + LiftFlow.setsLine(sp)
+                + "|" + LiftFlow.setsLine(pl) + "|" + LiftFlow.prescription(sp) + "|" + LiftFlow.repsLine(40, sp.reps) + "|" + LiftFlow.timed("40-55s"));
+            out("hold.kicker", LiftFlow.holdKicker(LiftFlow.holdAt(1000, 40, true), true) + "|" + LiftFlow.holdKicker(LiftFlow.holdAt(7000, 40, true), true) + "|"
+                + LiftFlow.holdKicker(LiftFlow.holdAt(46000, 40, true), true) + "|" + LiftFlow.holdKicker(LiftFlow.holdAt(52000, 40, true), true) + "|" + LiftFlow.holdKicker(LiftFlow.holdAt(7000, 40, false), false));
+            StringBuilder bz = new StringBuilder();
+            for (long[] b : LiftFlow.holdBuzzes(40, true)) bz.append(b[0]).append(':').append(b[1]).append(' ');
+            for (long[] b : LiftFlow.holdBuzzes(30, false)) bz.append(b[0]).append(':').append(b[1]).append(' ');
+            out("hold.buzz", bz.toString().trim());
+        }
         {   // A SWAP ON THE PHONE (his live session 4 Dec 2026): an exercise is still on the day only by its id AND name.
             List<TodayStore.Exercise> day = new ArrayList<>(List.of(ex("b", "Bench Press", 3, "10", "100 kg", 120), ex("r", "Row", 3, "10", "60 kg", 90)));
             out("onDay", LiftFlow.stillOnDay(ex("b", "Bench Press", 3, "10", "100 kg", 120), day) + "," + LiftFlow.stillOnDay(ex("b", "Incline Press", 3, "10", "80 kg", 120), day)
@@ -624,13 +645,13 @@ console.log('\n7. Reps and weight as done (his "Adjust reps and weight")')
 check('the planned count is the first of a range, as the phone\'s box saves it', is('reps.planned', '8'))
 check('a rep step is one, never below one', is('reps.down', '7') && is('reps.floor', '1'))
 check('a held exercise counts in seconds, stepped in fives', is('reps.timed', 'true,false,true') && is('reps.timedStep', '35'))
-check('the count reads as words ("1 rep", "8 reps", "35s")', is('reps.text', '1 rep|8 reps|35s'))
+check('the count reads as words ("1 rep", "8 reps", a hold "35 s hold": his live session 4 Dec 2026)', is('reps.text', '1 rep|8 reps|35 s hold'), got['reps.text'])
 check('the weight steps by the implement\'s notch (2.5 a bar, 2 a dumbbell), never below zero', is('kg.down', '97.5') && is('kg.dumbbell', '22') && is('kg.floor', '0'))
 check('HIS REPORT: 14 kg goes to 15 with one + on a dumbbell (1 kg) and back; five bezel clicks take 90 to 91.25, shown as 91.25 exactly what is sent; a 2.5 step from 91.25 is 93.75 (no snapping back to the half)',
   is('kg.his', '15,14,91.25,91.25,93.75'), got['kg.his'])
 check('the load keeps its words ("97.5 kg", "18 kg per hand")', is('kg.load', '97.5 kg|18 kg per hand'))
 
-check('the set line prints the count alone ("8", "35s")', is('count.text', '8|35s'), got['count.text'])
+check('the set line prints the count alone ("8", "35 s")', is('count.text', '8|35 s'), got['count.text'])
 check('the weight splits into the number he taps, its unit, and its other words ("single side", "per hand")',
   is('load.parts', '97.5,kg,|14,kg,single side|18,kg,per hand|40,kg,'), got['load.parts'])
   check('the watch is on the PHONE\'s exercise; his own pick still wins; a finished one falls back to the plan\'s order', got['now.lead'] === 'Chin-Ups|T-Bar Row|Prone Y-T Raises', got['now.lead'])
@@ -678,7 +699,7 @@ check('whole minutes, an hour as "1 h 05 min", and a pause said', is('amb', '0 m
 
 console.log('\n10. The redesigned screens\' words (28 Nov 2026)')
 check('a name is two lines, split before "&" or at the last space', is('ui.title', 'Lower Body|& Core/Barbell|Squats/|Plank'), got['ui.title'])
-check('"3 sets × 9 reps", and a hold in seconds', is('ui.sets', '3 sets × 9 reps/1 set × 30s'), got['ui.sets'])
+check('"3 sets × 9 reps", and a hold in seconds ("30 s")', is('ui.sets', '3 sets × 9 reps/1 set × 30 s'), got['ui.sets'])
 check('the start screen\'s length is about each set\'s work and rest', is('ui.session', '~9 min · 2 exercises'), got['ui.session'])
 check('"EXERCISE 2 OF 2" and "SET 2 OF 3"', is('ui.of', 'EXERCISE 2 OF 2/SET 2 OF 3'))
 check('the set before is shown from set 2 on, a hold in seconds and no weight', is('ui.previous', 'Set 1: 52.5 kg × 8//Set 1: × 30s'), got['ui.previous'])
@@ -813,6 +834,25 @@ check('Back from the timer goes to the lift, or Home', is('pt.back', 'LIFT/HOME'
 }
 
 
+{
+  // THE SAME HOLD ON BOTH (his live session 4 Dec 2026): the phone's row (hold-countdown.ts) and the watch agree.
+  const { holdAt: phoneHold } = await import('../src/lib/hold-countdown')
+  let phone = ''
+  for (const [t, each] of [[40, false], [30, true], [1, false]] as const) {
+    for (let ms = 0; ms <= 2 * (5 + t) * 1000 + 2000; ms += 700) {
+      const h = phoneHold(ms, t, each)
+      phone += `${h.phase === 'ready' ? 0 : h.phase === 'hold' ? 1 : 2},${h.side},${h.left},${h.held};`
+    }
+    phone += '|'
+  }
+  check('a hold runs the same on the watch and the phone at every moment (40 s, 30 s each side, 1 s: phase, side, seconds left, held)', !!got['hold.at'] && got['hold.at'] === phone,
+    { at: (got['hold.at'] ?? '').split(';').findIndex((x, i) => x !== phone.split(';')[i]) })
+  check('...a get-ready, the hold counting down, held = seconds reached; each side holds the shorter side', is('hold.at', phone) && phone.startsWith('0,1,5,0;0,1,5,0;0,1,4,0;') && phone.includes('1,1,40,0;') && phone.includes('2,1,0,40;') && /1,2,\d+,(\d+);/.test(phone))
+}
+check('a hold reads as seconds: "Start 40s each side", "Start 30s", "2 sets × 40-55 s each side", "3 sets × 30-45 s", "2 × 40-55 s", "× 40 s hold"',
+  is('hold.words', 'Start 40s each side|Start 30s|2 sets × 40-55 s each side|3 sets × 30-45 s|2 × 40-55 s|× 40 s hold|true'), got['hold.words'])
+check('...GET READY, SIDE 1 · HOLD, SWITCH SIDES, SIDE 2 · HOLD; HOLD alone for a two-sided one', is('hold.kicker', 'GET READY|SIDE 1 · HOLD|SWITCH SIDES|SIDE 2 · HOLD|HOLD'), got['hold.kicker'])
+check('...a buzz as each hold starts and as the last ends (from the workout service, so with the screen off)', is('hold.buzz', '5000:0 50000:0 90000:1 5000:0 35000:1'), got['hold.buzz'])
 check('a swap or removal on the phone: an exercise is still on the watch\'s day only by the same id and name', is('onDay', 'true,false,false,false,false'), got['onDay'])
 console.log('\n11. The round timer setup screen (his chosen design, 4 Dec 2026, "this is better")')
 {

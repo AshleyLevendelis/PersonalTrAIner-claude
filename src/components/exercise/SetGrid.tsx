@@ -13,7 +13,8 @@
 // contract already matches what P3 needs.
 // ---------------------------------------------------------------------------
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { holdAt, holdLine, holdTarget } from '@/lib/hold-countdown'
 import React from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -404,19 +405,22 @@ export function SetGrid({
   )
 
   /**
-   * A HOLD TIMER ON A TIMED SET'S ROW (runs 3-4, M42): a plank had no timer,
-   * so the seconds were guessed and typed. Start, hold, Stop: the seconds go
-   * into the box, which the ✓ then saves like any typed number. One at a time.
+   * A HOLD TIMER ON A TIMED SET'S ROW (runs 3-4, M42; a countdown since his live session 4 Dec 2026, as the watch
+   * runs it): "Start 40s", a get-ready, the hold counting down, a buzz at the end, and the set is logged with the
+   * seconds held; Stop logs the seconds reached. Each side for a one-sided hold. One at a time.
    */
-  const [holdTimer, setHoldTimer] = useState<{ ref: SetRef; startedAt: number; seconds: number } | null>(null)
+  const holdPerSide = prescriptionType === 'time' && !!catalogEntry?.unilateral
+  const [holdTimer, setHoldTimer] = useState<{ ref: SetRef; startedAt: number; target: number; ms: number } | null>(null)
   useEffect(() => {
     if (!holdTimer) return
     const id = setInterval(() => {
       // Date.now() as a stopwatch: elapsed time, never a date.
-      setHoldTimer(t => (t ? { ...t, seconds: Math.floor((Date.now() - t.startedAt) / 1000) } : t))
+      setHoldTimer(t => (t ? { ...t, ms: Date.now() - t.startedAt } : t))
     }, 250)
     return () => clearInterval(id)
   }, [holdTimer?.startedAt])
+  const holdNow = holdTimer ? holdAt(holdTimer.ms, holdTimer.target, holdPerSide) : null
+  const holdPhaseSeen = useRef<string | null>(null)
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({})
   /** The testing week's answer for each row: how the set above it felt (his "Ask, then fill", 15 Nov 2026). */
   const [probeFeel, setProbeFeel] = useState<Record<string, 'easy' | 'right' | 'hard'>>({})
@@ -949,6 +953,28 @@ export function SetGrid({
       else if (seconds > 0) onSetCompleted(warmupRestLabel(exerciseName), setNumber, weight, reps, `${seconds}s`, setNumber + 1, prescribedReps, tier)
     }
   }
+
+  // THE HOLD'S END LOGS THE SET (his live session 4 Dec 2026): the seconds into the box, then the row's own save,
+  // once the box has taken them (the save reads the inputs of the render after).
+  const saveSetRef = useRef(handleSaveSet)
+  saveSetRef.current = handleSaveSet
+  const finishHold = (ref: SetRef, held: number) => {
+    setHoldTimer(null)
+    holdPhaseSeen.current = null
+    if (held <= 0) return
+    updateInput(ref, 'reps', String(held))
+    setTimeout(() => saveSetRef.current(ref), 150)
+  }
+  useEffect(() => {
+    if (!holdTimer || !holdNow) return
+    const seen = holdPhaseSeen.current
+    // A buzz as each hold starts and as it ends, where the phone can.
+    if (seen !== null && seen !== `${holdNow.phase}${holdNow.side}` && holdNow.phase !== 'ready') {
+      try { navigator.vibrate?.(holdNow.phase === 'done' ? [400, 150, 400, 150, 400] : [300]) } catch { /* no vibration here */ }
+    }
+    holdPhaseSeen.current = `${holdNow.phase}${holdNow.side}`
+    if (holdNow.phase === 'done') finishHold(holdTimer.ref, holdNow.held)
+  })
 
   const handleDeleteSet = (ref: SetRef) => {
     if (!profileId) return
@@ -1556,14 +1582,15 @@ export function SetGrid({
           {/* THE HOLD TIMER (M42): a line under a timed set's row, so the
               row itself keeps its columns and its tap targets. */}
           {prescriptionType === 'time' && !warm && !drop && !isSaved && (
-            holdTimer && rowKey(holdTimer.ref) === k ? (
+            holdTimer && holdNow && rowKey(holdTimer.ref) === k ? (
               <button
                 type="button"
                 data-testid="hold-timer-stop"
+                data-hold-phase={holdNow.phase}
                 className="hit-slop-44 px-1 -mt-0.5 text-left text-[0.75rem] font-semibold text-primary-text tabular-mono"
-                onClick={() => { updateInput(ref, 'reps', String(Math.max(1, holdTimer.seconds))); setHoldTimer(null) }}
+                onClick={() => finishHold(ref, holdNow.held)}
               >
-                Stop · {holdTimer.seconds} s
+                {holdLine(holdNow, holdPerSide)} · Stop
               </button>
             ) : (
               <button
@@ -1571,9 +1598,9 @@ export function SetGrid({
                 data-testid="hold-timer-start"
                 className="hit-slop-44 px-1 -mt-0.5 text-left text-[0.75rem] font-semibold text-primary-text disabled:opacity-40"
                 disabled={!!holdTimer}
-                onClick={() => setHoldTimer({ ref, startedAt: Date.now(), seconds: 0 })}
+                onClick={() => { holdPhaseSeen.current = null; setHoldTimer({ ref, startedAt: Date.now(), target: Number(input.reps) > 0 ? Number(input.reps) : holdTarget(prescribedReps), ms: 0 }) }}
               >
-                Start hold timer
+                Start {Number(input.reps) > 0 ? Number(input.reps) : holdTarget(prescribedReps)}s{holdPerSide ? ' each side' : ''}
               </button>
             )
           )}

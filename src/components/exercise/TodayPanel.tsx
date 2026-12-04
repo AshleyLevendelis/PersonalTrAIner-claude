@@ -1558,6 +1558,8 @@ export function TodayPanel({
           // worked into warm-up rows by the watch's own download (WatchLink, watch-ramp.ts).
           rampFrom: rowEx,
           ...(asksEffort(ex, currentMesoWeekObj) ? { askEffort: true } : {}),
+          // A HOLD (his live session 4 Dec 2026): seconds on the watch, run there; each side for a one-sided hold.
+          ...(rowEx.prescription_type === 'time' ? { timed: true, ...(getExerciseEntry(rowEx.name)?.unilateral ? { perSide: true } : {}) } : {}),
         }
       })
     : null
@@ -1584,6 +1586,7 @@ export function TodayPanel({
             restSeconds: parseRestSeconds(rowEx.rest ?? '60s'), done: 0,
             stepKg: entry ? plateStepKg(loadingMode(entry)) : undefined,
             rampFrom: rowEx,
+            ...(rowEx.prescription_type === 'time' ? { timed: true, ...(entry?.unilateral ? { perSide: true } : {}) } : {}),
           }
         }),
       }))
