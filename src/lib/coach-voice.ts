@@ -52,6 +52,7 @@
 // ---------------------------------------------------------------------------
 
 import type { FitnessGoal, MacroTargets } from './types'
+import { READY_ANSWERS } from './feeling-asked'
 import { KNOWN_WEIGHT_REFERENCE_REPS, KNOWN_WEIGHT_REFERENCE_IN_RESERVE, LIFT_SET_MAX_REPS } from './working-weight'
 
 // ---------------------------------------------------------------------------
@@ -1778,18 +1779,18 @@ export function effortLine(effort: 'easy' | 'right' | 'hard'): string {
 // four, the yes first. "Feeling good" OPENS TODAY'S SESSION (opensTodaysSession below), so the separate "Open today's
 // session" button no longer sits over them; the other three are sent as his answer and the coach takes each down the
 // road it already has (a lighter session, the pain questions, moving the day). Short on time is said by typing.
-export const SESSION_READY_CHIPS: readonly string[] = ['Feeling good', 'A bit tired', 'Something hurts', "Can't today"]
+export const SESSION_READY_CHIPS: readonly string[] = READY_ANSWERS
 
 /** The yes among the four. */
-export const READY_YES = 'Feeling good'
+export const READY_YES = READY_ANSWERS[0]
 
 /**
  * "FEELING GOOD" DOES SOMETHING (his ruling 4 Dec 2026): tapped under an unprompted message about today's session (the
  * hello, the session reminder), it opens today's session rather than starting a conversation. Anywhere else (a coach
  * reply that happened to offer the same words) it is sent as words like any other button.
  */
-export function opensTodaysSession(tap: string, msg: { role: string; quickReplies?: string[]; reminder?: { shortcut: string | null } | null } | null | undefined): boolean {
-  return !!msg && tap === READY_YES && msg.role === 'assistant' && !!msg.reminder && msg.reminder.shortcut === 'exercise'
+export function opensTodaysSession(tap: string, msg: { role: string; quickReplies?: string[]; reminder?: { shortcut: string | null } | null; opensSession?: boolean } | null | undefined): boolean {
+  return !!msg && tap === READY_YES && msg.role === 'assistant' && (msg.reminder?.shortcut === 'exercise' || msg.opensSession === true)
     && (msg.quickReplies ?? []).includes(READY_YES)
 }
 

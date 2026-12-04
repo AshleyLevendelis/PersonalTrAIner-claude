@@ -33,6 +33,7 @@ import { withoutTics, type TicContext } from './stock-phrases.ts'
 import { withoutRepeatFeelingQuestion } from '../_shared/feeling-asked.ts'
 import { readFeelingAsked } from './feeling-asked-line.ts'
 import { withoutTimerClaims } from './timer-claims.ts'
+import { mustNotRewrite } from './voice-pass.ts'
 
 /** A markdown header line — "# X" to "###### X" — becomes "X". */
 const HEADER = /^[ \t]{0,3}#{1,6}[ \t]+(.+?)[ \t]*#*[ \t]*$/gm
@@ -69,7 +70,18 @@ export function textLikeACoach(text: string, ctx: TicContext = {}): string {
   // ONE CHECK-IN A DAY (his live report, 4 Dec 2026): a second "how are you feeling?" today, when he did not raise it,
   // goes, and its buttons with it.
   // NO TIMER STARTED BY THE COACH (his live report, 4 Dec 2026): it has no timer tool; the app starts timers.
-  return withoutRepeatFeelingQuestion(withoutTimerClaims(withoutTics(plain, ctx)), !!ctx.feelingAskedToday, ctx.userMessage)
+  const out = withoutTimerClaims(withoutTics(plain, ctx))
+  // ONE READINESS CHECK-IN A DAY (his live report, 4 Dec 2026), NEVER IN A CONVERSATION ABOUT PAIN OR A SYMPTOM (the
+  // lead's review): not when this reply, his message or his last two, or the coach's last few turns are safety wording
+  // (voice-pass's own reading), so a triage question or a check-in after a referral is never touched.
+  if (!ctx.feelingAskedToday) return out
+  const safety = mustNotRewrite(out, ctx.userMessage ?? '')
+    || (ctx.recentUser ?? []).some(u => mustNotRewrite('', u))
+    || (ctx.recentCoach ?? []).some(c => mustNotRewrite(c, ''))
+  if (safety) return out
+  const fixed = withoutRepeatFeelingQuestion(out, true, ctx.userMessage)
+  if (fixed !== out) console.log('feeling-repeat removed=1')
+  return fixed
 }
 
 /** What the door needs to know about the conversation, read off the request the client sent. */

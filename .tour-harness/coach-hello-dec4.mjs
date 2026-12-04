@@ -23,6 +23,7 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
 ` })
 const PID = '00000000-0000-4000-8000-00000000b007'
 const FOUR = ['Feeling good', 'A bit tired', 'Something hurts', "Can't today"]
+const helloShortcuts = `[...document.querySelectorAll('[data-testid="chat-group"]')].filter(g => (g.innerText || '').includes('Upper Pull & Core: Chin-Ups')).reduce((n, g) => n + g.querySelectorAll('[data-testid="chat-reminder-shortcut"]').length, 0)`
 const button = t => `[...document.querySelectorAll('button')].find(b => (b.textContent || '').trim() === ${JSON.stringify(t)})`
 
 await go('&slow=400&chat-yesterday&session-day')
@@ -70,7 +71,7 @@ await wait(800)
 console.log('\n  A. FOUR, BALANCED')
 const chips = await ev(`[...document.querySelectorAll('[data-testid="chat-quick-replies"] button')].map(b => (b.textContent || '').trim())`)
 check('A1. exactly his four, in his order', JSON.stringify(chips) === JSON.stringify(FOUR), chips)
-check('A2. no separate "Open today\'s session" button over them', (await ev(`document.querySelectorAll('[data-testid="chat-reminder-shortcut"]').length`)) === 0)
+check('A2. no separate "Open today\'s session" button over them', (await ev(helloShortcuts)) === 0)
 check('A3. each a full-height pill inside the phone', (await ev(`[...document.querySelectorAll('[data-testid="chat-quick-replies"] button')].every(b => b.getBoundingClientRect().height >= 40 && b.getBoundingClientRect().right <= innerWidth)`)) === true)
 
 console.log('\n  B. NO VIDEO HE DID NOT ASK FOR')
@@ -92,6 +93,7 @@ await shoot('coach-hello-dec4-2-exercise')
 console.log('\n  D. THE COACH IS TOLD IT WAS ALREADY ASKED')
 await ev(`location.hash = '#/tab/chat'`)
 await wait(1200)
+check('D0. once he has answered, the way into today\'s session is back under the hello', (await ev(helloShortcuts)) === 1 && (await ev(`document.querySelectorAll('[data-testid="chat-quick-replies"] button').length`)) === 0)
 await typeAndSend('What should I focus on today to get the most out of my workout?')
 await until(() => ev(`window.__coachBodies.length`), v => v > asked0, 60).catch(() => {})
 const f = await ev(`JSON.stringify((window.__coachBodies[window.__coachBodies.length - 1] || {}).context?.feeling_asked_today ?? null)`)

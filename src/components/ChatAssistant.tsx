@@ -2063,7 +2063,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         // NO WATCH LINE HERE (the lead's review MUST 1): this bubble is never saved, so a mention in it would be lost on
         // reload while counted as made. The app's next saved unprompted message carries it.
         setMessages(prev => (prev.length === 1 && prev[0].role === 'assistant' && prev[0].content === seededGreetingRef.current
-          ? [{ role: 'assistant', content: coach ?? content, status: 'complete', created_at: new Date().toISOString(), quickReplies: chips }]
+          ? [{ role: 'assistant', content: coach ?? content, status: 'complete', created_at: new Date().toISOString(), quickReplies: chips, ...(opener.kind === 'training_today' ? { opensSession: true } : {}) }]
           : prev))
       })
       // ADVANCE THE ROTATION, so the next conversation opens differently.
@@ -2556,13 +2556,13 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
        * whether the reason is about HIM; without one the coach says it cannot see why (chat-gemini/why-in-plan-answer.ts).
        */
       why_in_plan: (() => {
-        const seen = new Set<string>()
+        // EVERY DAY'S OCCURRENCE, each with that day's own reason (the lead's review: the same drill can be on two days
+        // for two reasons), read off the profile the pool is built from so an ease-off's rehab drill has its reason.
         const out: { name: string; day: string; focus: string; reason: string | null; specific: boolean }[] = []
         for (const d of liveWeekDays) for (const e of d.exercises) {
-          if (seen.has(e.name) || out.length >= 40) continue
-          seen.add(e.name)
+          if (out.length >= 60) break
           const entry = getExerciseEntry(e.name)
-          const why = entry ? whyInYourPlanFor(entry, e, profile) : null
+          const why = entry ? whyInYourPlanFor(entry, e, poolProfile) : null
           out.push({ name: e.name, day: d.day, focus: d.focus, reason: why?.text ?? null, specific: why?.specific ?? false })
         }
         return out
@@ -3153,7 +3153,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     // older than what is sent. Never pasted into his own words (chat-reply.ts).
     const history = historyWithReply(
       sendable,
-      sendable.slice(1).slice(-PAGE_SIZE).map(m => ({ source: m, turn: { role: m.role, content: stampTurn(m) } })),
+      // The first row is the seeded greeting and is left out, UNLESS it carries buttons or is an unprompted message (the
+      // lead's review, 4 Dec 2026): then it is the question his tap answers ("A bit tired" with nothing before it).
+      sendable.slice(sendable[0]?.role === 'assistant' && ((sendable[0].quickReplies?.length ?? 0) > 0 || !!sendable[0].reminder) ? 0 : 1).slice(-PAGE_SIZE).map(m => ({ source: m, turn: { role: m.role, content: stampTurn(m) } })),
       replyTo,
       PAGE_SIZE,
       stampTurn,
@@ -11079,8 +11081,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
                                   Log it
                                 </button>
                               )}
-                              {/* Not over the four answers: their "Feeling good" IS this button (his ruling 4 Dec 2026). */}
-                              {msg.reminder?.shortcut && !(msg.quickReplies ?? []).includes(READY_YES) && (
+                              {/* Not over the four answers while they are on screen: their "Feeling good" IS this button (his ruling 4 Dec 2026).
+                                  Once he has answered, the way into the session comes back (the lead's review). */}
+                              {msg.reminder?.shortcut && !(i === messages.length - 1 && !quickRepliesDismissed && (msg.quickReplies ?? []).includes(READY_YES)) && (
                                 <button
                                   type="button"
                                   data-testid="chat-reminder-shortcut"

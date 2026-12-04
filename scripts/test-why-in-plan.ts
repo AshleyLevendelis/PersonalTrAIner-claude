@@ -25,7 +25,7 @@ console.log('\n1. The lead\'s case: Single-Leg Balance Hold')
 }
 
 console.log('\n2. The reason comes from the slot first')
-check('his own swap says so', whyInYourPlan(g('Dumbbell Rows'), { swapped_for: 'Barbell Rows' } as never, who()) === 'You chose it, in place of Barbell Rows.')
+check('his own swap says so', whyInYourPlan(g('Dumbbell Rows'), { swapped_for: 'Barbell Rows' } as never, who()) === 'You swapped it in, in place of Barbell Rows.')
 check('the day\'s main lift says so', /main lift of the day/.test(whyInYourPlan(g('Barbell Squats'), { tier: 'tier_1_primary' } as never, who()) ?? ''))
 check('a warm-up drill says it is warm-up prep', /part of the warm-up/i.test(whyInYourPlan(g('Prone Y-T Raises'), {}, who()) ?? ''))
 check('an ordinary accessory keeps its own note', whyInYourPlan(g('Lateral Raises'), {}, who()) === g('Lateral Raises').coach_note_swap)

@@ -2604,7 +2604,7 @@ Write the updated summary: at most 10 short lines, each starting "- ". Keep only
     // "WHY IS X IN MY PLAN?" WITH NO REASON THE APP CAN GIVE (his live report, 4 Dec 2026: an invented story about
     // yesterday's squats for an ankle drill on an upper-body day): the app answers, before the model, that it cannot
     // see why and offers the swap. A reason about HIM goes to the coach as the app's (why-in-plan-answer.ts).
-    const whyReply = whyInPlanReply(message, context.why_in_plan);
+    const whyReply = whyInPlanReply(message, context.why_in_plan, typeof context.day_of_week === 'string' ? context.day_of_week : null);
     if (whyReply) {
       return new Response(JSON.stringify({ reply: whyReply }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
@@ -2725,7 +2725,7 @@ She wants people to LEARN as they use the app: the reason behind the food and th
 - A confirmation can carry a why too, in a clause, when it teaches something useful ("moved to Thursday, so you still get two leg days with a rest between").
 - The why never replaces the answer: answer first, then the reason.
 
-${appDecisionsFor(typeof message === 'string' ? message : '')}${whyInPlanLines(message, context.why_in_plan)}
+${appDecisionsFor(typeof message === 'string' ? message : '')}${whyInPlanLines(message, context.why_in_plan, typeof context.day_of_week === 'string' ? context.day_of_week : null)}
 NEVER A STORY OF YOUR OWN FOR WHY AN EXERCISE IS IN THEIR PLAN (his live report, 4 Dec 2026: an ankle drill in the warm-up of an upper-body day was explained as recovery from the day before's squats, none of it the app's). The app's reason for an exercise is the one given above, or none: with none, say plainly you can't see why the app chose it and offer to swap it. Never a body story, a past session or an injury they have not told the app about as its reason.
 
 === 1-LEARN. LESSONS THAT BUILD OVER TIME (Ashley's ruling 6 Nov 2026) ===

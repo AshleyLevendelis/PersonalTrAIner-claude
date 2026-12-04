@@ -60,7 +60,7 @@ console.log('\n1. Four, balanced (his ruling 4 Dec 2026)')
   const qr = chat.slice(chat.indexOf('const handleQuickReply'), chat.indexOf('const getQuickRepliesForLastMessage'))
   check('the chat\'s button handler asks opensTodaysSession BEFORE sending, and opens Exercise', qr.indexOf('opensTodaysSession(text, last)') > 0 && qr.indexOf('openStripLink(\'exercise\')') > qr.indexOf('opensTodaysSession(text, last)') && qr.indexOf('opensTodaysSession(text, last)') < qr.indexOf('setInput(text)'))
   check('...keeps his answer in the chat and marks the moment tapped', /markMomentAnswered\(profile\.id, 'tapped', last\.id/.test(qr) && /content: READY_YES/.test(qr))
-  check('the separate "Open today\'s session" button is not drawn over the four', /msg\.reminder\?\.shortcut && !\(msg\.quickReplies \?\? \[\]\)\.includes\(READY_YES\)/.test(chat))
+  check('the separate "Open today\'s session" button is not drawn over the four', /msg\.reminder\?\.shortcut && !\(i === messages\.length - 1 && !quickRepliesDismissed && \(msg\.quickReplies \?\? \[\]\)\.includes\(READY_YES\)\)/.test(chat))
   const prompt = read('supabase/functions/chat-gemini/index.ts')
   check('the coach\'s own check-in buttons are the same four', prompt.includes('"Feeling good" | "A bit tired" | "Something hurts" | "Can\'t today"'))
 }
@@ -141,10 +141,10 @@ console.log('\n5. Why it is in his plan: the app\'s reason, or none (his live re
   check('...an ankle on HIS list makes it about him', whyInYourPlanFor(entry, { tier: 'tier_0_primer' } as never, { injuries: ['ankles'], age: 40, training_experience: 'intermediate' } as never)?.specific === true)
   check('...so does the main lift, and his own swap', whyInYourPlanFor(entry, { tier: 'tier_1_primary' } as never, null)?.specific === true && whyInYourPlanFor(entry, { swapped_for: 'Calf Raise' } as never, null)?.specific === true)
   const chat = strip(read('src/components/ChatAssistant.tsx'))
-  check('the chat sends each exercise\'s reason and its kind', /why_in_plan: \(\(\) => \{/.test(chat) && /whyInYourPlanFor\(entry, e, profile\)/.test(chat) && /specific: why\?\.specific \?\? false/.test(chat))
+  check('the chat sends each exercise\'s reason and its kind', /why_in_plan: \(\(\) => \{/.test(chat) && /whyInYourPlanFor\(entry, e, poolProfile\)/.test(chat) && /specific: why\?\.specific \?\? false/.test(chat))
   const fn = strip(read('supabase/functions/chat-gemini/index.ts'))
-  check('the server answers before the model is asked', fn.indexOf('whyInPlanReply(message, context.why_in_plan)') > 0 && fn.indexOf('whyInPlanReply(message, context.why_in_plan)') < fn.indexOf('const geminiKey = Deno.env.get("GEMINI_KEY")'))
-  check('...and the prompt carries the reason and the rule against a story', /\$\{whyInPlanLines\(message, context\.why_in_plan\)\}/.test(fn) && /NEVER A STORY OF YOUR OWN FOR WHY AN EXERCISE IS IN THEIR PLAN/.test(fn))
+  check('the server answers before the model is asked', fn.indexOf('whyInPlanReply(message, context.why_in_plan,') > 0 && fn.indexOf('whyInPlanReply(message, context.why_in_plan,') < fn.indexOf('const geminiKey = Deno.env.get("GEMINI_KEY")'))
+  check('...and the prompt carries the reason and the rule against a story', /\$\{whyInPlanLines\(message, context\.why_in_plan, /.test(fn) && /NEVER A STORY OF YOUR OWN FOR WHY AN EXERCISE IS IN THEIR PLAN/.test(fn))
 }
 
 console.log('\n6. "Start a 40s timer" is the app\'s (his live report, 07:27)')
@@ -176,6 +176,40 @@ console.log('\n6. "Start a 40s timer" is the app\'s (his live report, 07:27)')
   const fn = read('supabase/functions/chat-gemini/index.ts')
   check('the coach is told the app starts timers, and a length is a countdown', /THE APP STARTS TIMERS, NEVER YOU/.test(fn) && /that is a countdown, never the stopwatch/.test(fn))
   check('the exam marks the turn he saw: the app\'s line and its button', eq(appAnswered({ user: 'Start a 40s timer' }), { line: 'Started a 40s countdown.', button: 'Open the timer' }) && buttonsUnder({ reply: fixed }).includes('Start a 40s countdown'))
+}
+
+console.log('\n7. The lead\'s review of 141d001')
+{
+  const asked = { feeling_asked_today: { question: 'Feeling good for it?', clock: '5:49 AM', answer: null } }
+  const TRIAGE = 'Is it a sharp pain or more of a dull ache?\n[QUICK_REPLIES: "Sharp" | "Dull ache"]'
+  check('MUST 1: "tweaked my back" gets its triage question and buttons untouched', textLikeACoach(TRIAGE, ticContextOf({ message: 'tweaked my back on the rows', context: asked })) === TRIAGE)
+  const READY = 'Keep the rows strict. How are you feeling today?\n[QUICK_REPLIES: "Feeling good" | "A bit tired"]'
+  check('...a check-in after "Something hurts" in his last turns is left alone', /How are you feeling today\?/.test(textLikeACoach(READY, ticContextOf({ message: 'ok', history: [{ role: 'user', content: 'Something hurts' }], context: asked }))))
+  check('...and after a coach turn that referred him to a GP', /How are you feeling today\?/.test(textLikeACoach(READY, ticContextOf({ message: 'ok', history: [{ role: 'assistant', content: 'Please see your GP about that.' }], context: asked }))))
+  check('...an ordinary repeat still goes, with its own buttons', textLikeACoach(READY, ticContextOf({ message: 'what next?', context: asked })) === 'Keep the rows strict.')
+  check('...a question carrying any other button is never touched', withoutRepeatFeelingQuestion('Rows next. How are you feeling today?\n[QUICK_REPLIES: "Feeling good" | "Swap the rows"]', true, 'x') === 'Rows next. How are you feeling today?\n[QUICK_REPLIES: "Feeling good" | "Swap the rows"]')
+  check('...a body part is a follow-up, never a check-in', !isFeelingQuestion("How's the shoulder feeling?") && !isFeelingQuestion("How's your back?") && !isFeelingQuestion('How are your legs feeling?'))
+  const day = (iso: string) => iso.slice(0, 10)
+  check('...the red-flag check-in never counts as asked', feelingAskedToday([{ role: 'assistant', content: 'Hey — how are you feeling today? Did you manage to get it looked at?', created_at: '2026-12-04T09:00:00Z', reminder: { moment: 'red_flag_checkin' } }], '2026-12-04', day) === null)
+  check('...his answer only when his next message answers it', feelingAskedToday([{ role: 'assistant', content: 'Feeling good for it?', created_at: '2026-12-04T05:49:00Z' }, { role: 'user', content: 'What should I focus on today?', created_at: '2026-12-04T06:34:00Z' }], '2026-12-04', day)?.answer === null
+    && feelingAskedToday([{ role: 'assistant', content: 'Feeling good for it?', created_at: '2026-12-04T05:49:00Z' }, { role: 'user', content: 'pretty good', created_at: '2026-12-04T06:00:00Z' }], '2026-12-04', day)?.answer === 'pretty good')
+  const ankle = { name: 'Ankle Alphabet', day: 'Friday', focus: 'Upper Pull & Core', reason: 'Part of the warm-up, to get you ready for the work.', specific: false }
+  check('MUST 2: a symptom in his message goes to the coach', whyInPlanReply('why is ankle alphabet in my warm up with a swollen ankle', [ankle]) === null && whyInPlanReply('why is ankle alphabet in my plan, I get dizzy', [ankle]) === null)
+  const monday = { name: 'Ankle Alphabet', day: 'Monday', focus: 'Lower Body', reason: 'It is there for your ankles.', specific: true }
+  check('MUST 3: the day he names: Friday\'s drill has no reason about him, Monday\'s has', /Upper Pull & Core/.test(whyInPlanReply('why is ankle alphabet in my friday warm up', [monday, ankle], 'Wednesday') ?? '') && whyInPlanReply('why is ankle alphabet in my monday warm up', [monday, ankle], 'Wednesday') === null)
+  const mon2 = { name: 'Ankle Alphabet', day: 'Monday', focus: 'Lower Body', reason: 'Part of the warm-up, to get you ready for the work.', specific: false }
+  check('...the named day wins even when another is nearer (Saturday, asking about Friday)', /Upper Pull & Core/.test(whyInPlanReply('why is ankle alphabet in my friday warm up', [mon2, ankle], 'Saturday') ?? '') && /Lower Body/.test(whyInPlanReply('why is ankle alphabet in my plan', [mon2, ankle], 'Saturday') ?? ''))
+  check('...no day named: a reason about him wins, and goes to the coach with it', whyInPlanReply('why is ankle alphabet in my plan', [ankle, monday], 'Friday') === null && /It is there for your ankles/.test(whyInPlanLines('why is ankle alphabet in my plan', [ankle, monday], 'Friday')))
+  check('MUST 4: an ease-off joint makes the drill about him', whyInYourPlanFor(getExerciseEntry('Ankle Alphabet')!, { tier: 'tier_0_primer' } as never, { injuries: ['ankles'], age: 40, training_experience: 'intermediate' } as never)?.specific === true)
+  check('...and a swap is told as what happened, never "you chose it"', /^You swapped it in, in place of Calf Raise\.$/.test(whyInYourPlanFor(getExerciseEntry('Ankle Alphabet')!, { swapped_for: 'Calf Raise' } as never, null)?.text ?? ''))
+  const plank = { name: 'Plank', day: 'Friday', focus: 'Core', reason: 'Part of the warm-up, to get you ready for the work.', specific: false }
+  check('SHOULD: "side plank" is not the plan\'s Plank; "plank" is', whyInPlanReply('why is side plank in my plan', [plank]) === null && !!whyInPlanReply('why is plank in my plan', [plank]))
+  check('...nor "why isn\'t X in my plan any more", nor a form question', whyInPlanReply("why isn't ankle alphabet in my plan any more", [ankle]) === null && whyInPlanReply('why is ankle alphabet not in my plan any more', [ankle]) === null && whyInPlanReply('why is ankle alphabet gone from my warm up', [ankle]) === null && whyInPlanReply('why do I arch on ankle alphabet in my warm up', [ankle]) === null)
+  check('the opener bubble\'s "Feeling good" opens the session too', opensTodaysSession('Feeling good', { role: 'assistant', quickReplies: FOUR, opensSession: true }) && !opensTodaysSession('Feeling good', { role: 'assistant', quickReplies: FOUR, opensSession: false }))
+  const chat = strip(read('src/components/ChatAssistant.tsx'))
+  check('...set on the opener bubble about today\'s session', /opener\.kind === 'training_today' \? \{ opensSession: true \}/.test(chat))
+  check('the question his tap answers reaches the coach (the first row is kept when it carries buttons)', /sendable\.slice\(sendable\[0\]\?\.role === 'assistant' && \(\(sendable\[0\]\.quickReplies\?\.length \?\? 0\) > 0 \|\| !!sendable\[0\]\.reminder\) \? 0 : 1\)/.test(chat))
+  check('one source for the four on the app side', /SESSION_READY_CHIPS: readonly string\[\] = READY_ANSWERS/.test(read('src/lib/coach-voice.ts')))
 }
 
 console.log('\n4. One rule, two copies')

@@ -44,7 +44,7 @@ export function whyInYourPlanFor(
   // NOT IN HIS PLAN, NO REASON (the lead's review, 3 Dec 2026): an exercise opened from his history or a search is
   // not "in your plan", so the box is not drawn.
   if (!slot) return null
-  if (slot?.swapped_for) return { text: `You chose it, in place of ${slot.swapped_for}.`, specific: true }
+  if (slot?.swapped_for) return { text: `You swapped it in, in place of ${slot.swapped_for}.`, specific: true }
   if (slot?.tier === 'tier_1_primary') return { text: 'The main lift of the day: the session is built around it, and it moves on week by week.', specific: true }
   const flagged = getFlaggedJoints(profile?.injuries ?? [])
   const forHim = (entry.indicated_joints ?? []).filter(j => flagged.has(j))
