@@ -89,6 +89,14 @@ check('1t. a set done without the belt is not at the top: holding at +15', beltM
 const beltShut = step(s([10, 10, 10], null, 15), { allowance: null })
 check('1u. a belt last time and today shut (deload-like week, over 10 reps, pregnant): bodyweight today, said, no belt on the row', beltShut?.kind === 'hold' && beltShut.rowAddedKg == null && /Bodyweight today/.test(beltShut.note), beltShut)
 
+// F9 (the simulator on main): a failed session, "1, 0, 0" with "Too easy", had stepped up to "2 on every set today".
+const failedEasy = bodyweightNextStep({ last: s([1, 0, 0], 'easy'), prescribedSets: 3, repLow: 3, repHigh: 5, allowance: null })
+check('1aa. F9: "1, 0, 0" of 3-5 marked Too easy: HOLDS (a set at 0 is a set under the range), never a step up', failedEasy?.kind === 'hold' && /3 of 3 sets came in under 3/.test(failedEasy.note), failedEasy)
+const oneOfThree = bodyweightNextStep({ last: s([5], 'easy'), prescribedSets: 3, repLow: 3, repHigh: 5, allowance: OPEN })
+check('1ab. ...and one set logged of 3 prescribed, Too easy: the two not done count as under, it holds', oneOfThree?.kind === 'hold', oneOfThree)
+const beltFailed = step(s([10, 0, 0], 'easy', 5), { allowance: OPEN })
+check('1ac. ...and on a belt: +5 held, no offer', beltFailed?.kind === 'hold' && beltFailed.rowAddedKg === 5 && beltFailed.offerKg == null, beltFailed)
+
 console.log('\n   The plan\'s own belt and a belt carried over')
 const planNoHistory = step(s([10, 10, 10]), { allowance: OPEN, planAddedKg: 10 })
 check('1v. the plan prints +10 and he has no belt history: the plan\'s number stands (no rule of the card over it)', planNoHistory === null, planNoHistory)
@@ -260,6 +268,11 @@ check('4r. a flagged knee\'s step-up: no offer in the first block, an offer from
 // RE-ANCHORED 4 Dec 2026 (F8): week 1 is read when it is NOT a testing week (a plan that skipped it); a testing week 1
 // still reads nothing.
 const week1 = await card({ 'chin-ups': [sess(3, [10, 10, 10])] }, { liveWeek: 1, currentWeek: { ...HYP, week_number: 1, isCalibrationWeek: true } })
+const negatives = { name: 'Pull-Up Negatives', sets: 3, reps: '3-5', rest: '120s' }
+const failedCard = await card({ 'pull-up-negatives': [sess(3, [1, 0, 0]).map((r, i) => i === 0 ? { ...r, rpe: 6 } : r)] }, { workout: { ...workout, exercises: [negatives] } })
+check('4t. F9 on the card: Pull-Up Negatives "1, 0, 0" marked Too easy holds, never "2 on every set today"', failedCard.notes['Pull-Up Negatives']?.bodyweight?.kind === 'hold' && !/2 on every set/.test(failedCard.notes['Pull-Up Negatives']?.note ?? ''), failedCard.notes)
+const zeroMid = await card({ 'pull-up-negatives': [sess(3, [5, 0, 5, 5])] }, { workout: { ...workout, exercises: [negatives] } })
+check('4u. ...and a 0 in the middle is a set (5, 0, 5 then an extra 5): not every prescribed set at the top, no step', zeroMid.notes['Pull-Up Negatives']?.bodyweight?.kind === 'chase', zeroMid.notes)
 check('4s. plan week 1 as a testing week reads nothing (the card\'s standing rule)', Object.keys(week1.notes).length === 0, week1)
 
 console.log('\n5. The row carries a taken offer; the Log set label says it is added')

@@ -338,7 +338,8 @@ async function bodyweightCard(
   const session = (rows: typeof last): BodyweightSession | null => rows.length === 0 ? null : {
     sets: [...rows].sort((a, b) => a.set_number - b.set_number)
       .map(r => ({ reps: Number(r.reps_completed), addedKg: r.added_load_kg ?? null }))
-      .filter(r => r.reps > 0 && r.reps <= 3 * range[1]),
+      // A set logged at 0 is a set he could not do (F9): kept, and read as under the range. Only an impossible count goes.
+      .filter(r => r.reps >= 0 && r.reps <= 3 * range[1]),
     effort: sessionEffort(rows),
   }
   let rows = last

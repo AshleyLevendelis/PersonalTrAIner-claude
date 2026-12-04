@@ -105,8 +105,19 @@ function beltOf(s: BodyweightSession): number | null {
 /** Every prescribed set logged at the top of the range, and at the belt when there was one. */
 function atTop(s: BodyweightSession, repHigh: number, prescribedSets: number): boolean {
   const belt = beltOf(s)
-  const done = s.sets.filter(x => x.reps >= repHigh && (belt == null || (x.addedKg ?? 0) >= belt))
+  // The prescribed sets, in order: an extra set past the plan never stands in for one he could not do (F9).
+  const done = s.sets.slice(0, Math.max(1, prescribedSets)).filter(x => x.reps >= repHigh && (belt == null || (x.addedKg ?? 0) >= belt))
   return prescribedSets > 0 && done.length >= prescribedSets
+}
+
+/**
+ * PRESCRIBED SETS UNDER THE RANGE (F9, the simulator on main: "1, 0, 0, 0" with "Too easy" stepped up): a set logged at
+ * 0 reps is a set under the range, and so is a prescribed set not logged at all. Two or more hold the lift, before any
+ * effort answer is read. Sets past the plan are not counted.
+ */
+function setsUnder(s: BodyweightSession, repLow: number, prescribedSets: number): number {
+  const prescribed = s.sets.slice(0, Math.max(1, prescribedSets))
+  return prescribed.filter(x => x.reps < repLow).length + Math.max(0, prescribedSets - prescribed.length)
 }
 
 function movesOn(s: BodyweightSession, repHigh: number, prescribedSets: number): boolean {
@@ -175,7 +186,7 @@ export function bodyweightNextStep(input: BodyweightStepInput): BodyweightStep |
     if (last.effort === 'hard') {
       return { kind: 'hold', rowAddedKg: capped, note: `Too hard last time: +${kg(capped)} again${cap}, same ${range}. Twice running and it comes down a step.` }
     }
-    const under = last.sets.filter(s => s.reps < repLow).length
+    const under = setsUnder(last, repLow, prescribedSets)
     if (under >= HOLD_SETS_UNDER) {
       return { kind: 'hold', rowAddedKg: capped, note: `${under} sets came in under ${repLow} last time: +${kg(capped)} again${cap}, and get every set to ${repLow} first.` }
     }
@@ -193,9 +204,9 @@ export function bodyweightNextStep(input: BodyweightStepInput): BodyweightStep |
 
   // THE PRESCRIBED SETS ARE THE EVIDENCE: an extra set past the plan never sets "lowest" or "under".
   const reps = last.sets.slice(0, Math.max(1, prescribedSets)).map(s => s.reps)
-  const under = reps.filter(r => r < repLow).length
+  const under = setsUnder(last, repLow, prescribedSets)
   if (under >= HOLD_SETS_UNDER) {
-    return { kind: 'hold', note: `${under} of ${reps.length} sets came in under ${repLow} last time: same ${range} today, and get every set to ${repLow} before anything gets harder.` }
+    return { kind: 'hold', note: `${under} of ${Math.max(prescribedSets, reps.length)} sets came in under ${repLow} last time: same ${range} today, and get every set to ${repLow} before anything gets harder.` }
   }
   if (last.effort === 'hard') {
     return { kind: 'hold', note: `Too hard last time: same ${range} today, no step up.` }
