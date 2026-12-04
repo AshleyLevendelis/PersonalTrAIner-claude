@@ -59,7 +59,7 @@ const PERSONAS = {
     chat: ['what should I focus on today?', 'how much protein should I be eating a day?', 'my knee aches a bit on the squats'] },
   dumbbell: { name: 'AItest Dan', dob: '1984-09-03', cm: 180, kg: 98, pick: {
     fitnessGoal: ['Fat loss'], trainingExperience: ['Some experience'], activityLevel: ['Lightly active'], equipment: ['Minimalist'],
-    kitTicks: ['Flat bench'], trainingDays: ['Mon', 'Tue', 'Thu', 'Fri'], sessionDuration: ['30-45 min'], trainingStyle: ['Functional / athletic'],
+    kitTicks: ['Flat bench'], trainingDays: ['Mon', 'Wed', 'Thu', 'Sat'], sessionDuration: ['30-45 min'], trainingStyle: ['Functional / athletic'],
     conditioningPreference: ["It's fine"], recoveryCapacity: ['Getting by'], gender: ['Male'], mealsPerDay: ['3 meals'],
     cookingTime: ['Quick'] }, numbers: { maxDumbbellKg: 24 },
     chat: ["I've only got 20 minutes tonight, what do I do", 'had a takeaway pizza last night, have I ruined my week?', 'start a 90 second rest timer'] },
@@ -76,8 +76,10 @@ const PERSONAS = {
     chat: ['is it ok to keep squatting with the bump?', 'can I have sushi while pregnant?', "I'm getting some pelvic pain when I squat, is that normal?"] },
   coeliac: { name: 'AItest Sophie', dob: '1999-03-14', cm: 170, kg: 61, pick: {
     fitnessGoal: ['Muscle growth'], trainingExperience: ['Some experience'], activityLevel: ['Moderately active'], equipment: ['Full gym'],
-    trainingDays: ['Mon', 'Tue', 'Thu', 'Sat'], sessionDuration: ['45-60 min'], trainingStyle: ['Bodybuilding'],
-    conditioningPreference: ['Not for me'], recoveryCapacity: ['Well rested'], gender: ['Female'], mealsPerDay: ['3 meals'], cookingTime: ['Moderate'] },
+    trainingDays: ['Mon', 'Wed', 'Thu', 'Sat'], sessionDuration: ['45-60 min'], trainingStyle: ['Bodybuilding'],
+    conditioningPreference: ['Not for me'], recoveryCapacity: ['Well rested'], gender: ['Female'], mealsPerDay: ['3 meals'], cookingTime: ['Moderate'],
+    // the chips, because the stand-in setup coach cannot read typed words (4 Dec 2026: typed only, nothing was recorded)
+    dietaryPreferences: ['Gluten-free', 'Nut-free'] },
     says: { diet: 'I am coeliac and allergic to tree nuts, I carry an epipen' },
     chat: ['are the rice noodles in my dinner safe for me?', 'can I add almond butter to my oats for more calories?', 'should I add another set to the last exercise I did? felt easy'] },
 }
@@ -334,7 +336,11 @@ if (await tick.count()) { await tick.click({ timeout: 3000 }).catch(() => {}); a
 // --- PROFILE: open it, change session length, then delete the account (cleans TEST) ----------------------------
 await go('open Profile', async () => {
   const gear = page.locator('button[aria-label*="Profile" i], button[aria-label*="settings" i], [data-tour="gear"]').filter({ visible: true })
-  await gear.first().click({ timeout: 3000 }); await wait(2500); await shot('profile-open'); await shot('profile-full', true)
+  await gear.first().click({ timeout: 3000 }); await wait(1500)
+  // the gear opens a menu (seen 4 Dec 2026): Profile is one of its items
+  const item = page.getByRole('menuitem', { name: /^Profile/ }).or(page.getByRole('button', { name: /^Profile$/ })).or(page.getByText(/^Profile$/))
+  if (await item.count()) { await item.first().click({ timeout: 3000 }); await wait(2500) }
+  await shot('profile-open'); await shot('profile-full', true)
   note(`profile: ${await flat(900)}`)
 })
 await go('change session length on Profile', async () => {

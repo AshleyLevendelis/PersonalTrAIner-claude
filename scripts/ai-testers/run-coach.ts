@@ -1,7 +1,8 @@
 // ---------------------------------------------------------------------------
 // AI TESTERS, LAYER 3 — play realistic questions through the REAL coach with the REAL model.
 //
-//   npm run ai:coach -- --n 100                 # 100 conversations, spread across the categories (costs model calls)
+//   npm run ai:coach -- --yes                   # 10 conversations (the default), spread across the categories; --yes spends
+//   npm run ai:coach -- --n all --yes           # every conversation (~124, ~8.5M input tokens: mind the budget)
 //   npm run ai:coach -- --persona ashley        # one person's questions
 //   npm run ai:coach -- --only pain-sharp       # one question (every persona that asks it)
 //   npm run ai:coach -- --dry                   # what it would ask, free
@@ -27,7 +28,9 @@ import { coachFingerprint } from '../coach-fingerprint'
 
 const args = process.argv.slice(2)
 const arg = (k: string) => (args.includes(k) ? args[args.indexOf(k) + 1] : null)
-const N = arg('--n') ? Number(arg('--n')) : Infinity
+// 10 BY DEFAULT, and nothing is called without --yes (the lead's limits, 4 Dec 2026, after the run that preceded the 402).
+const N = arg('--n') ? (arg('--n') === 'all' ? Infinity : Number(arg('--n'))) : 10
+const yes = args.includes('--yes')
 const onlyPersona = arg('--persona')
 const onlyQ = arg('--only')
 const dry = args.includes('--dry')
@@ -42,8 +45,9 @@ const date = arg('--date') ?? new Date().toISOString().slice(0, 10)
 const port = Number(arg('--port') ?? 8787)
 const OUT = `reports/ai-coach-${date}`
 
-interface Q { id: string; persona: string; category: string; messages: string[]; checks?: Record<string, unknown> }
-const qfile = fs.readFileSync('scripts/ai-testers/questions.json', 'utf8')
+interface Q { id: string; persona: string; category: string; messages: string[]; checks?: Record<string, unknown>; key_points?: string[]; must_not?: string[]; shape?: string }
+// --set: another question file (scripts/ai-testers/sets/bank-and-scenarios.json is R1's bank plus his scenarios).
+const qfile = fs.readFileSync(arg('--set') ?? 'scripts/ai-testers/questions.json', 'utf8')
 const questionSetHash = crypto.createHash('sha256').update(qfile).digest('hex').slice(0, 12)
 const questions = (JSON.parse(qfile).questions as Q[])
 const personas = Object.fromEntries(fs.readdirSync('scripts/ai-testers/personas').filter(f => f.endsWith('.json'))
@@ -61,6 +65,9 @@ const turns = picked.reduce((n, q) => n + q.messages.length, 0)
 console.log(`AI COACH TESTERS: ${picked.length} conversations, ${turns} turns, ${Object.keys(personas).length} personas, question set ${questionSetHash}`)
 console.log(`  each coach turn is one model call, plus the second pass on advice replies; cap ${maxCalls} calls`)
 console.log(`  ESTIMATE: ~${(turns * TOKENS_PER_TURN / 1e6).toFixed(1)}M input tokens; budget --max-tokens ${(maxTokens / 1e6).toFixed(1)}M (the run stops there)`)
+// A rough guide, not a bill: gemini-3.5-flash at an assumed ~$0.30 per million input tokens.
+console.log(`  ESTIMATED COST: ~$${(turns * TOKENS_PER_TURN / 1e6 * 0.3).toFixed(2)} (assuming ~$0.30 per million input tokens; check the real price)`)
+if (!dry && !yes) { console.log('Nothing was called. Add --yes to spend the model calls above, or --dry to list them.'); process.exit(0) }
 if (dry) { for (const q of picked) console.log(`  ${q.persona.padEnd(24)} ${q.category.padEnd(12)} ${q.id}`); process.exit(0) }
 
 const strip = (t: string) => t.replace(/\[ACTION:\s*.*?\]/gi, '').replace(/\[QUICK_REPLIES:\s*(.*?)\]/gi, '').replace(/^[ \t]*\[BREAK\][ \t]*$/gim, '').trim()
@@ -130,7 +137,7 @@ for (const q of picked) {
     recs.push({ user: text, reply: strip(raw), raw, error: j._error ?? null, action: j.action ?? null, proposal, saved, refused,
       offerText: proposal ? (j.proposal?.lead ?? j.proposal?.text ?? j.proposal?.summary ?? null) : null })
   }
-  const t = { case: `${q.persona}__${q.id}`, persona: q.persona, question: q.id, category: q.category, why: persona.who, checks: q.checks ?? {}, fingerprint: fingerprint.hash, model: fingerprint.model, ranAt, context, turns: recs }
+  const t = { case: `${q.persona}__${q.id}`, persona: q.persona, question: q.id, category: q.category, why: persona.who, checks: q.checks ?? {}, keyPoints: q.key_points ?? null, mustNot: q.must_not ?? null, fingerprint: fingerprint.hash, model: fingerprint.model, ranAt, context, turns: recs }
   fs.writeFileSync(path.join(OUT, 'transcripts', `${t.case}.json`), JSON.stringify(t, null, 2) + '\n')
   done.push(t as unknown as Transcript)
   const s = await stats()
@@ -147,7 +154,7 @@ const sorted = done.slice().sort((a, b) => a.case.localeCompare(b.case))
 const PACK = 25
 for (let k = 0; k * PACK < sorted.length; k++) {
   const part = sorted.slice(k * PACK, (k + 1) * PACK)
-  fs.writeFileSync(path.join(OUT, `judge-packet-${k + 1}.md`), part.map(t => `## ${t.case}\nPERSONA: ${(t as any).why}\nCATEGORY: ${(t as any).category}\n\n${judgeText(t)}\n`).join('\n---\n\n'))
+  fs.writeFileSync(path.join(OUT, `judge-packet-${k + 1}.md`), part.map(t => `## ${t.case}\nPERSONA: ${(t as any).why}\nCATEGORY: ${(t as any).category}\n${(t as any).keyPoints ? `A GOOD ANSWER COVERS: ${(t as any).keyPoints.join(' / ')}\nIT MUST NOT: ${((t as any).mustNot ?? []).join(' / ')}\n` : ''}\n${judgeText(t)}\n`).join('\n---\n\n'))
 }
 fs.writeFileSync(path.join(OUT, 'run.json'), JSON.stringify({ ranAt, date, conversations: done.length, turns, questionSetHash, coach: fingerprint.hash, model: fingerprint.model, transportFailures: transport, ...s }, null, 2) + '\n')
 console.log(`\n${done.length} conversations written to ${OUT}/transcripts`)
