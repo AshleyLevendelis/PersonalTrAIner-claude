@@ -37,7 +37,7 @@ final class RoundSetupView extends View {
         RoundSetup.Palette p = palette;
         p.bg = WatchStyle.BG; p.card = WatchStyle.CARD; p.border = WatchStyle.BORDER; p.fg = WatchStyle.FG;
         p.label = WatchStyle.LABEL; p.num = WatchStyle.NUM; p.mint = WatchStyle.MINT;
-        p.mintDim = WatchStyle.mix(WatchStyle.BG, WatchStyle.MINT, 0.22f); p.onMint = WatchStyle.ON_MINT;
+        p.mintDim = WatchStyle.mix(WatchStyle.ON_MINT, WatchStyle.MINT, 0.15f); p.onMint = WatchStyle.ON_MINT;
         p.violet = WatchStyle.VIOLET; p.warn = WatchStyle.WARN; p.glow = WatchStyle.alpha(WatchStyle.MINT, 0.18f);
         setContentDescription("Round timer setup");
     }

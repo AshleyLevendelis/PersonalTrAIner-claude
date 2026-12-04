@@ -108,8 +108,9 @@ final class RoundSetup {
     static final float HINT_Y = 278;
     static final float BAR_L = 102, BAR_R = 378, BAR_Y = 300, BAR_H = 10, READY_W = 12;
     static final float SUMMARY_Y = 332;
-    /** The bezel track: from lower left round the top to lower right, leaving the bottom to START. */
-    static final float ARC_START = 140, ARC_SWEEP = 260, ARC_R = 211, TICK_OUT = 229;
+    /** The ticks: from lower left round the top to lower right, leaving the bottom to START. The mint arc's track starts
+     *  with them and runs to 3 o'clock, so 3:00 of work ends near 11 o'clock as in his design. */
+    static final float ARC_START = 140, ARC_SWEEP = 220, TICK_SWEEP = 260, ARC_R = 211, TICK_OUT = 229;
     static final float START_TOP = 372, START_BOW = 650, START_HALF = 122, START_FOOT = 100, START_BOTTOM_R = 213, START_CORNER = 16;
 
     /** Tap targets: the pills, −, + and START. */
@@ -207,7 +208,7 @@ final class RoundSetup {
         pen.circle(CX, CY, 240, c.bg, 0, 0);
         // The bezel: ticks round the track, the mint arc to the selected value's place, a bar across its end.
         for (int i = 0; i <= 52; i++) {
-            double a = Math.toRadians(ARC_START + ARC_SWEEP * i / 52f);
+            double a = Math.toRadians(ARC_START + TICK_SWEEP * i / 52f);
             float len = i % 4 == 0 ? 15 : 9;
             pen.line((float) (CX + (TICK_OUT - len) * Math.cos(a)), (float) (CY + (TICK_OUT - len) * Math.sin(a)),
                     (float) (CX + TICK_OUT * Math.cos(a)), (float) (CY + TICK_OUT * Math.sin(a)), 3, c.border);
