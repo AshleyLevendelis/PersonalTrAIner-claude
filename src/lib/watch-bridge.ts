@@ -23,7 +23,7 @@ import { isPhoneApp } from './steps-store'
 import { queueWatchSet } from './watch-session'
 import { tracksSteps } from './cardio-kinds'
 import { sameWorkout, watchKcal, watchMetres, watchSteps } from './watch-cardio-live'
-import { getTimerRecord, TIMER_CHANGED, WATCH_TIMER_COMMAND, WATCH_TIMER_SAID } from './timer-store'
+import { getTimerPrefs, getTimerRecord, TIMER_CHANGED, WATCH_TIMER_COMMAND, WATCH_TIMER_SAID } from './timer-store'
 import { watchTimerFrom } from './watch-timer'
 import { watchTimerPresets, watchTimerCommand } from './watch-timer-control'
 
@@ -414,7 +414,7 @@ export function startWatchBridge(context: () => WatchContext | null): () => void
     const now = Date.now()
     // The phone's own presets ride along, so the watch can start one (his words 3 Dec 2026).
     // Stamped with the account (the lead's review N5): the watch shows a timer only for the account it holds.
-    void publishTimer(JSON.stringify({ ...watchTimerFrom(rec, now), presets: watchTimerPresets(rec?.customRoundConfig), account: watchAccountTag(ctx.profileId), ...(said ? { said: { text: said, at: now } } : {}) }))
+    void publishTimer(JSON.stringify({ ...watchTimerFrom(rec, now), presets: watchTimerPresets(rec?.customRoundConfig, rec?.selectedRoundConfig, getTimerPrefs(ctx.profileId)), account: watchAccountTag(ctx.profileId), ...(said ? { said: { text: said, at: now } } : {}) }))
   }
   const onChanged = () => sendTimer()
   resendTimer = (said?: string) => { lastTimer = null; sendTimer(said) }

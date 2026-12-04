@@ -23,10 +23,10 @@
       }
     ]
   },
-  "fingerprint": "f7f6aa44233b2441",
+  "fingerprint": "15c0d6bb8854c946",
   "caseStamp": "5f6a8ccd5fac5aee",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-29T18:55:38.586Z",
+  "ranAt": "2026-12-03T21:13:55.414Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -79,8 +79,8 @@
   "turns": [
     {
       "user": "could some of what's in my lunch go over to my dinner instead",
-      "reply": "Yes, we can shift some of your calories from lunch over to dinner so your evening meal is bigger and keeps you full through the night. \n\nDinner sits after today's lower-body session, so putting more of your daily energy there also helps refill your muscles when they need it most.",
-      "raw": "Yes, we can shift some of your calories from lunch over to dinner so your evening meal is bigger and keeps you full through the night. \n\nDinner sits after today's lower-body session, so putting more of your daily energy there also helps refill your muscles when they need it most.",
+      "reply": "Yes, absolutely. Moving calories from lunch to dinner makes your evening meal bigger while keeping your daily total and macro split right on target.",
+      "raw": "Yes, absolutely. Moving calories from lunch to dinner makes your evening meal bigger while keeping your daily total and macro split right on target.",
       "error": null,
       "action": null,
       "proposal": {

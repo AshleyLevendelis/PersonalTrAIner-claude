@@ -784,7 +784,7 @@ async function main() {
     const wt = strip(read('src/lib/watch-timer.ts'))
     const bridge = strip(read('src/lib/watch-bridge.ts'))
     check('every change to the phone\'s timer record is announced by its store, and the phone app\'s watch bridge (loaded only there) sends it as it stands',
-      (strip(read('src/lib/timer-store.ts')).match(/changed\(\)\n\}/g) ?? []).length === 2
+      (strip(read('src/lib/timer-store.ts')).match(/changed\(\)\n\}/g) ?? []).length === 3
       && /const sendTimer = \(said\?: string\) => \{[\s\S]{0,160}const rec = getTimerRecord\(ctx\.profileId\)[\s\S]{0,200}void publishTimer\(JSON\.stringify\(\{ \.\.\.watchTimerFrom\(rec, now\)/.test(bridge)
       && /const onChanged = \(\) => sendTimer\(\)/.test(bridge) && /globalThis\.addEventListener\?\.\(TIMER_CHANGED, onChanged\)[\s\S]{0,80}sendTimer\(\)/.test(bridge) && !/from '@\/lib\/watch-timer|from '\.\/watch-timer/.test(hook) && wt.length > 0)
     check('the phone app puts it on its own road, /pt/timer, and the watch listens there',
@@ -833,7 +833,7 @@ async function main() {
         && /e\.type === 'timer-ask'\)[\s\S]{0,200}resendTimer\?\.\(\)/.test(strip(read('src/lib/watch-bridge.ts'))) && /resendTimer = \(said\?: string\) => \{ lastTimer = null; sendTimer\(said\) \}/.test(strip(read('src/lib/watch-bridge.ts'))))
       check('W1: each control is aimed at the timer on screen (its target), and W2: a start says "Sending", then "Open the app" if the phone has not answered within the wait; what the phone says back is shown once',
         /String aim = PhoneTimer\.target\(t\);[\s\S]{0,240}sendTimer\(PhoneTimer\.commandOf\(c\), null, null, 0, aim\)/.test(m) && /if \(target != null\) e\.put\("target", target\);/.test(m)
-        && /toast\("Sending to your phone"\);/.test(m) && /if \(!PhoneTimer\.startAnswered\(TodayStore\.readTimer\(this\), before, kind, tapped\)\) toast\(PhoneTimer\.OPEN_PHONE\);[\s\S]{0,40}PhoneTimer\.START_WAIT_MS\);/.test(m)
+        && /toast\("Sending to your phone"\);/.test(m) && /if \(!PhoneTimer\.startAnswered\(TodayStore\.readTimer\(this\), before, kind, tapped\)\) toast\("setup"\.equals\(key\) \? PhoneTimer\.SETUP_NOT_STARTED : PhoneTimer\.OPEN_PHONE\);[\s\S]{0,40}PhoneTimer\.START_WAIT_MS\);/.test(m)
         && !/toast\("Starting on your phone"\)/.test(m)
         && /if \(t\.saidAt > TodayStore\.timerSaidShown\(this\)[\s\S]{0,140}TodayStore\.timerSaid\(this, t\.saidAt\);\s*toast\(t\.said\);/.test(m))
       check('N3: a row with no weight is sent, said ("Type its weight on your phone") and moved past, never ticked done',
@@ -870,7 +870,24 @@ async function main() {
       check('6b. a round from the watch starts the phone\'s own startRound with that preset and his countdown lead-in',
         run({ cmd: 'start', kind: 'round', key: 'tabata' }) === 'round tabata :: round {"rounds":8,"workSeconds":20,"restSeconds":10,"leadInSeconds":7}', run({ cmd: 'start', kind: 'round', key: 'tabata' }))
       check('...his own round ("custom") is his saved custom setup; an unknown key starts nothing',
-        run({ cmd: 'start', kind: 'round', key: 'custom' }) === 'round custom :: round {"rounds":6,"workSeconds":45,"restSeconds":15,"leadInSeconds":7}' && run({ cmd: 'start', kind: 'round', key: 'nope' }) === 'no such round :: ')
+        run({ cmd: 'start', kind: 'round', key: 'custom' }) === 'round custom :: round {"rounds":6,"workSeconds":45,"restSeconds":15,"leadInSeconds":7}' && run({ cmd: 'start', kind: 'round', key: 'nope' }) === "no such round ::  :: Your phone doesn't have that round, so nothing started.")
+      // THE SETUP SCREEN'S NUMBERS (the lead's review 1-3): the sheet's ranges, whole numbers, no rest an EMOM, a refusal said.
+      const REFUSED = "refused ::  :: Your phone couldn't use those numbers, so nothing started."
+      const su = (x: Record<string, unknown>) => run({ cmd: 'start', kind: 'round', key: 'setup', ...x })
+      check('6c. the setup screen\'s numbers start the phone\'s round as they are (30 x 0:25 / 0:40), with his countdown',
+        su({ rounds: 30, workSeconds: 25, restSeconds: 40 }) === 'round setup :: round {"rounds":30,"workSeconds":25,"restSeconds":40,"leadInSeconds":7}', su({ rounds: 30, workSeconds: 25, restSeconds: 40 }))
+      check('6d. rest 0 from the watch starts an EMOM, the sheet\'s own rule', su({ rounds: 10, workSeconds: 60, restSeconds: 0 }) === 'round setup :: round {"rounds":10,"workSeconds":60,"restSeconds":0,"style":"emom","leadInSeconds":7}', su({ rounds: 10, workSeconds: 60, restSeconds: 0 }))
+      check('6e. refused, and said, outside the sheet\'s ranges (51 rounds, 5 s or 5:15 of work, 2:15 of rest), with a field missing, or a fraction',
+        [{ rounds: 51, workSeconds: 60, restSeconds: 0 }, { rounds: 3, workSeconds: 5, restSeconds: 0 }, { rounds: 3, workSeconds: 315, restSeconds: 0 }, { rounds: 3, workSeconds: 60, restSeconds: 135 },
+         { rounds: 3, workSeconds: 60 }, { rounds: 3, workSeconds: 45.5, restSeconds: 15 }, { rounds: 0, workSeconds: 60, restSeconds: 15 }].every(x => su(x) === REFUSED)
+        && su({ rounds: 50, workSeconds: 300, restSeconds: 120 }).startsWith('round setup') && su({ rounds: 1, workSeconds: 10, restSeconds: 0 }).startsWith('round setup'))
+      {
+        const pr = ctl.watchTimerPresets(null, { rounds: 10, workSeconds: 60, restSeconds: 0, style: 'emom', leadInSeconds: 10 }, { countdownSeconds: 5, beepsOn: false })
+        const pi = ctl.watchTimerPresets(null, { rounds: 3, workSeconds: 180, restSeconds: 60 })
+        check('6f. the note opens the setup screen on the last round, an EMOM as one, with the phone\'s countdown and sound; no settings, none sent',
+          JSON.stringify(pr.setup) === '{"rounds":10,"workSeconds":60,"restSeconds":0,"style":"emom"}' && pr.countdownSeconds === 5 && pr.sound === false
+          && JSON.stringify(pi.setup) === '{"rounds":3,"workSeconds":180,"restSeconds":60}' && !('countdownSeconds' in pi) && !('sound' in pi), { pr, pi })
+      }
       check('...a countdown, a stopwatch and a lap timer start through the phone\'s own functions',
         run({ cmd: 'start', kind: 'countdown', seconds: 300 }) === 'countdown 300s :: countdown 300000' && run({ cmd: 'start', kind: 'stopwatch' }) === 'stopwatch :: clock stopwatch' && run({ cmd: 'start', kind: 'lap' }) === 'lap :: clock lap')
       check('...pause and resume: a round by its own pause/resume (the anchor moves), a clock by stop/start; nothing to do says so',
@@ -929,7 +946,7 @@ async function main() {
         && ctl.watchTimerPresets(null).rounds[0]?.key === 'tabata' && ctl.watchTimerPresets({ rounds: 8, workSeconds: 20, restSeconds: 10 }).rounds[0]?.key === 'tabata', pre)
       const bridgeT = strip(read('src/lib/watch-bridge.ts')), provT = strip(read('src/hooks/useTimers.tsx'))
       check('...sent with every timer note, and a watch command is handed to the phone\'s timer store, which runs it with its own functions (loaded only when one comes)',
-        /presets: watchTimerPresets\(rec\?\.customRoundConfig\)/.test(bridgeT) && /e\.type === 'timer-cmd'[\s\S]{0,200}watchTimerCommand\(e, Date\.now\(\)\)[\s\S]{0,120}new CustomEvent\(WATCH_TIMER_COMMAND, \{ detail: cmd \}\)/.test(bridgeT)
+        /presets: watchTimerPresets\(rec\?\.customRoundConfig, rec\?\.selectedRoundConfig, getTimerPrefs\(ctx\.profileId\)\)/.test(bridgeT) && /e\.type === 'timer-cmd'[\s\S]{0,200}watchTimerCommand\(e, Date\.now\(\)\)[\s\S]{0,120}new CustomEvent\(WATCH_TIMER_COMMAND, \{ detail: cmd \}\)/.test(bridgeT)
         && /addEventListener\?\.\(WATCH_TIMER_COMMAND, on\)/.test(provT) && /import\('@\/lib\/watch-timer-control'\)[\s\S]{0,200}applyWatchTimerCommand\(cmd, \{ \.\.\.v, record: recordRef\.current, leadInSeconds: v\.timerPrefs\.countdownSeconds, openLog \}\)/.test(provT)
         && /if \(out\.say\) globalThis\.dispatchEvent\?\.\(new CustomEvent\(WATCH_TIMER_SAID, \{ detail: out\.say \}\)\)/.test(provT))
       // W3: every action reads the record as last WRITTEN, so two commands in one batch act in order.
@@ -1032,6 +1049,63 @@ async function main() {
       jc('PHASE_READY') === tk('phase-ready') && jc('WARN') === tk('role-warn') && jc('RED') === tk('destructive') && !!tk('role-warn')
       && ['ready', 'work', 'rest', 'done'].every(ph => jc(`INK_${ph.toUpperCase()}`) === tk(`phase-${ph}-ink`) && !!tk(`phase-${ph}-ink`))
       && /case "ready": return PHASE_READY;\s*case "rest": return WARN;\s*case "done": return RED;\s*default: return MINT;/.test(style), { ready: [jc('PHASE_READY'), tk('phase-ready')], warn: [jc('WARN'), tk('role-warn')], red: [jc('RED'), tk('destructive')] })
+  }
+
+  console.log('\n12. The round timer setup screen (his chosen design, 4 Dec 2026)')
+  {
+    const rs = strip(read(`${W}RoundSetup.java`))
+    const rv = strip(read(`${W}RoundSetupView.java`))
+    const m12 = strip(read(`${W}MainActivity.java`))
+    const ts12 = strip(read(`${W}TodayStore.java`))
+    check('the setup rules and drawing are plain Java (no Android, no colour of their own), so test:watch-flow runs the very drawing the watch shows',
+      rs.length > 0 && !/import android|Color\.|0x[0-9A-Fa-f]{6,8}|#[0-9A-Fa-f]{6}/.test(rs) && /void draw\(Pen pen, Palette c, int leadIn, int sound\)/.test(rs))
+    const palette = /RoundSetup\.Palette p = palette;([\s\S]*?)setContentDescription/.exec(rv)?.[1] ?? ''
+    const fields = ['bg', 'card', 'border', 'fg', 'label', 'num', 'mint', 'mintDim', 'onMint', 'violet', 'warn', 'glow']
+    check('every colour on the screen is the app\'s, from WatchStyle (held to its tokens in section 5)',
+      fields.every(f => new RegExp(`p\\.${f} = WatchStyle\\.`).test(palette)) && !/parseColor|0x[0-9A-Fa-f]{6,8}|#[0-9A-Fa-f]{6}/.test(rv), palette.slice(0, 300))
+    check('its words in the app\'s fonts: Space Grotesk medium, semibold and bold',
+      /faces = new Typeface\[\] \{ WatchStyle\.medium\(c\), WatchStyle\.semibold\(c\), WatchStyle\.bold\(c\) \}/.test(rv) && /paint\.setTypeface\(faces\[/.test(rv))
+    check('a tap is judged with 48 dp touch boxes, in face units', /float min = 48 \* getResources\(\)\.getDisplayMetrics\(\)\.density \/ scale;\s*return RoundSetup\.hit\(x, y, min\);/.test(rv))
+    check('a tapped pill selects it, − and + step it, START hands the numbers on', /if \(t == RoundSetup\.START\) \{ listener\.onStart\(setup\); return true; \}/.test(rv)
+      && /if \(t == RoundSetup\.MINUS\) setup\.step\(-1\);\s*else if \(t == RoundSetup\.PLUS\) setup\.step\(1\);\s*else setup\.select\(t - RoundSetup\.PILL_0\);\s*invalidate\(\);/.test(rv))
+    check('it is first in the Timers list', /line\(28\)\.add\("TIMERS"[\s\S]{0,200}tile\("Round timer", "Set rounds, work and rest", false, v -> showRoundSetup\(\)\);\s*for \(String\[\] r : TodayStore\.timerRounds/.test(m12))
+    check('it opens on the phone\'s last round and shows the phone\'s own countdown and sound, only when the phone sent them (else -1, not said)',
+      /int\[\] last = TodayStore\.timerSetup\(this\);[\s\S]{0,300}RoundSetup\.of\(last\[0\], last\[1\], last\[2\]\), last\[3\], last\[4\],/.test(m12)
+      && /optJSONObject\("presets"\);\s*JSONObject s = p == null \? null : p\.optJSONObject\("setup"\);/.test(ts12) && /int\[\] out = \{ 0, 0, 0, -1, -1 \};/.test(ts12)
+      && /if \(p != null && p\.has\("countdownSeconds"\)\) out\[3\]/.test(ts12) && /if \(p != null && p\.has\("sound"\)\) out\[4\]/.test(ts12))
+    check('an open setup screen follows a new note\'s countdown and sound, keeping his rounds, work and rest',
+      /if \(screen == Screen\.SETUP && setupView != null\) \{ int\[\] now = TodayStore\.timerSetup\(this\); setupView\.settings\(now\[3\], now\[4\]\); \}/.test(m12)
+      && /void settings\(int leadIn, int sound\) \{[^}]*this\.leadIn = leadIn;\s*this\.sound = sound;\s*invalidate\(\);/.test(rv) && !/settings\([^)]*\)\s*\{[^}]*setup\.(set|select|rounds|work|rest)/.test(rv))
+    check('a screen-off keeps the setup screen as he left it: onResume never redraws it, with or without a lift running',
+      /else if \(screen != Screen\.EDIT && screen != Screen\.LIST && screen != Screen\.SETUP\) showLift\(\);/.test(m12) && /screen != Screen\.SENT && screen != Screen\.SETUP && !\(screen == Screen\.CARDIO_START/.test(m12))
+    check('a press acts only as a tap: the control under the finger going down and coming up, inside the touch slop (a drag onto START starts nothing)',
+      /if \(action == MotionEvent\.ACTION_DOWN\) \{ downTarget = target\(e\);/.test(rv) && /boolean tap = RoundSetup\.isTap\(downTarget, t, Math\.hypot\(e\.getX\(\) - downX, e\.getY\(\) - downY\), slop\);[\s\S]{0,80}if \(!tap\) return true;/.test(rv)
+      && /return down != NONE && down == up && travelled <= slop;/.test(rs))
+    check('the bezel goes through step(), the one path test:watch-flow plays (no second turning rule)', /void turn\(int dir\) \{\s*if \(setup\.step\(dir\)\)/.test(rv) && !/void turn\(/.test(rs))
+    check('a setup start the phone never answers (an older phone app) says so in its own words, not only "open the app"',
+      /toast\("setup"\.equals\(key\) \? PhoneTimer\.SETUP_NOT_STARTED : PhoneTimer\.OPEN_PHONE\)/.test(m12) && /SETUP_NOT_STARTED = "Your phone didn't start it\. Open the app on your phone, or update it";/.test(read(`${W}PhoneTimer.java`)))
+    {
+      // S3: ONE SET OF LIMITS. The watch's lists and round range are the phone sheet's (round-setup.ts), value for value.
+      const rsetup = await import('../src/lib/round-setup')
+      const javaList = (n: string) => (new RegExp(`static final int\\[\\] ${n} = \\{([^}]*)\\}`).exec(rs)?.[1] ?? '').split(',').map(x => Number(x.trim())).filter(x => Number.isFinite(x))
+      const javaInt = (n: string) => Number(new RegExp(`${n} = (\\d+)`).exec(rs)?.[1])
+      const same = (a: number[], b: number[]) => a.length > 0 && JSON.stringify(a) === JSON.stringify(b)
+      check('S3: the watch\'s limits ARE the phone sheet\'s: work steps, rest steps, rounds 1-50, value for value',
+        same(javaList('WORK_STEPS'), rsetup.WORK_STEPS) && same(javaList('REST_STEPS'), rsetup.REST_STEPS) && javaInt('ROUNDS_MIN') === rsetup.ROUNDS_MIN && javaInt('ROUNDS_MAX') === rsetup.ROUNDS_MAX,
+        { work: javaList('WORK_STEPS'), rest: javaList('REST_STEPS'), min: javaInt('ROUNDS_MIN'), max: javaInt('ROUNDS_MAX') })
+      const ctl = strip(read('src/lib/watch-timer-control.ts'))
+      check('...and the phone checks the watch\'s numbers against those same lists, and no rest makes it an EMOM (withRest)',
+        /rounds >= ROUNDS_MIN && rounds <= ROUNDS_MAX && work >= WORK_STEPS\[0\] && work <= WORK_STEPS\[WORK_STEPS\.length - 1\]/.test(ctl) && /return withRest\(\{ rounds, workSeconds: work, restSeconds: rest \}, rest\)/.test(ctl))
+    }
+    check('START runs the same two-way path as every watch timer: a timer-cmd to the phone\'s round timer, with the numbers',
+      /s -> sendTimer\("start", "round", "setup", 0, null, new int\[\] \{ s\.rounds, s\.work, s\.rest \}\)\)/.test(m12)
+      && /if \(round != null\) \{ e\.put\("rounds", round\[0\]\); e\.put\("workSeconds", round\[1\]\); e\.put\("restSeconds", round\[2\]\); \}/.test(m12)
+      && /e\.put\("type", "timer-cmd"\);/.test(m12))
+    check('the bezel turns the selected value on this screen', /if \(screen == Screen\.SETUP && setupView != null\) \{ setupView\.turn\(dir\); return true; \}/.test(m12))
+    check('Back from it goes to the Timers list', /if \(screen == Screen\.SETUP\) \{ showTimers\(\); return; \}/.test(m12) && /case "SETUP": return "TIMERS";/.test(strip(read(`${W}LiftFlow.java`))))
+    const { existsSync } = await import('fs')
+    check('a preview drawn by RoundSetup sits beside his design, marked as a preview', existsSync('docs/design/watch/round-timer-setup-preview-2026-12-04.png') && existsSync('docs/design/watch/round-timer-setup-2026-12-04.png')
+      && /PREVIEW: drawn by RoundSetup\.java, not a watch screenshot/.test(read('scripts/test-watch-flow.ts')))
   }
 
   console.log(`\n${ran} checks ran`)

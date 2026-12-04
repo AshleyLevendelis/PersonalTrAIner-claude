@@ -19,10 +19,10 @@
       "macros"
     ]
   },
-  "fingerprint": "f7f6aa44233b2441",
+  "fingerprint": "15c0d6bb8854c946",
   "caseStamp": "e53bcaced9cda14e",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-29T18:55:38.586Z",
+  "ranAt": "2026-12-03T21:13:55.414Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -83,7 +83,7 @@
         "kind": "propose_goal_change",
         "args": {
           "goal": "hypertrophy",
-          "reason": "Switching target from fat loss to muscle growth (hypertrophy)."
+          "reason": "Switching primary goal from fat loss to muscle growth (hypertrophy)."
         }
       },
       "saved": null,
@@ -91,8 +91,8 @@
     },
     {
       "user": "does that change what I'm eating as well, or just the training?",
-      "reply": "Both change! \n\nWhen the goal flips to building muscle, we bump your daily targets into a small surplus and shift your macros so your food actually supports the new growth.\n\nYour training phases, volume, and rep ranges adjust right along with it. Tap Confirm on that card and both update together.",
-      "raw": "Both change! \n\nWhen the goal flips to building muscle, we bump your daily targets into a small surplus and shift your macros so your food actually supports the new growth.\n[BREAK]\nYour training phases, volume, and rep ranges adjust right along with it. Tap Confirm on that card and both update together.",
+      "reply": "Both! To build muscle instead of burning fat, we need to feed the engine. \n\nYour calories and protein will step up into a small surplus, while your training rebuilds around volume and hypertrophy.\n\nThe card above has the details. If you're ready, tap Confirm to switch both over—or let me know if you want to hold off.",
+      "raw": "Both! To build muscle instead of burning fat, we need to feed the engine. \n\nYour calories and protein will step up into a small surplus, while your training rebuilds around volume and hypertrophy.\n[BREAK]\nThe card above has the details. If you're ready, tap Confirm to switch both over—or let me know if you want to hold off.",
       "error": null,
       "action": null,
       "proposal": null,

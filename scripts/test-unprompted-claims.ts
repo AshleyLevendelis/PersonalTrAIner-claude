@@ -159,6 +159,7 @@ async function main() {
   check('checkReminder hands the moment\'s facts and win to the check', /training: trainingFacts\(moment, f\), win: winOf\(moment, f\)/.test(rw))
   check('writeOpener hands the card and win it was sent', /training: a\.training \?\? \{\}, win: a\.win \?\? null/.test(rw))
   const idx = strip(readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8'))
+  check('a video asked for as "it" still gets the exercise named, in the first sentence (exam run of 3 Dec 2026)', /NAME IT EVEN WHEN THEY SAID "it" OR "that"[^\n]*first sentence/.test(idx) && !/NAME IT EVEN WHEN[^\n]*assault bike/i.test(idx))
   check('the opener mode reads the phone\'s card', /training: readTrainingFacts\(o\.training\)/.test(idx) && /win: openerWin\(fixed\)/.test(idx))
   const ca = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
   check('the chat sends today\'s card with the opener, and the held lifts with a message', /opener: \{ fixed, question, training: \{ session: todayPlan\?\.focus \?\? null, exercises: \(await import\('@\/lib\/days-ahead'\)\)\.cardExercisesOf\(todayPlan\) \} \}/.test(ca) && /held_lifts: heldByPlanLifts\(/.test(ca))

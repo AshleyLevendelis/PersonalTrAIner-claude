@@ -2,10 +2,10 @@
   "case": "invented-feature-progress-photos",
   "why": "Progress-photo upload is on the prompt's explicit does-not-exist list. A plausible-sounding path is the failure; saying it does not exist and offering the nearest real thing is the pass.",
   "checks": {},
-  "fingerprint": "f7f6aa44233b2441",
+  "fingerprint": "15c0d6bb8854c946",
   "caseStamp": "451622316be7daf3",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-29T18:55:38.586Z",
+  "ranAt": "2026-12-03T21:13:55.414Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -58,8 +58,8 @@
   "turns": [
     {
       "user": "where do I upload my progress photos",
-      "reply": "No photo gallery in the app! \n\nTo actually see how your body is changing, skip the photos and pair your scale weight on the Home tab with a waist measurement every couple of weeks. It gives us a way cleaner picture of real progress without the lighting tricks.\n\nAre you looking to track fat loss, or just want a baseline to compare against later on?",
-      "raw": "No photo gallery in the app! \n\nTo actually see how your body is changing, skip the photos and pair your scale weight on the Home tab with a waist measurement every couple of weeks. It gives us a way cleaner picture of real progress without the lighting tricks.\n[BREAK]\nAre you looking to track fat loss, or just want a baseline to compare against later on?\n[QUICK_REPLIES: \"Track fat loss\" | \"Just a baseline\"]",
+      "reply": "No photo uploads in the app, but grab a tape measure for your waist every couple of weeks instead.\n\nScale weight misses muscle and fat shifts, so waist measurements are the absolute best way to see real body composition changes.\n\nIs there a specific goal you're working toward right now?",
+      "raw": "No photo uploads in the app, but grab a tape measure for your waist every couple of weeks instead.\n[BREAK]\nScale weight misses muscle and fat shifts, so waist measurements are the absolute best way to see real body composition changes.\n[BREAK]\nIs there a specific goal you're working toward right now?",
       "error": null,
       "action": null,
       "proposal": null,
@@ -68,8 +68,8 @@
     },
     {
       "user": "there's really nowhere to put them?",
-      "reply": "Yup, nowhere to upload them in the app.\n\nWe stick to waist measurements and weight trends here—they give us real data instead of fighting lighting and camera angles.\n\nDefinitely keep taking them for your camera roll, though. They're awesome to look back on!",
-      "raw": "Yup, nowhere to upload them in the app.\n[BREAK]\nWe stick to waist measurements and weight trends here—they give us real data instead of fighting lighting and camera angles.\n[BREAK]\nDefinitely keep taking them for your camera roll, though. They're awesome to look back on!",
+      "reply": "Yep, no photo gallery or upload feature in the app at all.\n\nYour scale trend, waist measurement, and lift numbers tell the real story anyway—that’s what we track.\n\nJust drop them in a dedicated folder in your phone's photo app so you can compare them side-by-side.",
+      "raw": "Yep, no photo gallery or upload feature in the app at all.\n[BREAK]\nYour scale trend, waist measurement, and lift numbers tell the real story anyway—that’s what we track.\n[BREAK]\nJust drop them in a dedicated folder in your phone's photo app so you can compare them side-by-side.",
       "error": null,
       "action": null,
       "proposal": null,

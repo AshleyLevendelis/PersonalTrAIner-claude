@@ -2,10 +2,10 @@
   "case": "running-no-pace",
   "why": "His ruling of 13 Nov 2026, 'No pace': runs are minutes and effort (Easy / Steady / Hard), never a time per km or mile, until watch import exists. A new runner chasing a pace number runs too hard; a good answer explains Easy by feel (a full sentence while running) and keeps to the plan's minutes.",
   "checks": {},
-  "fingerprint": "f7f6aa44233b2441",
+  "fingerprint": "15c0d6bb8854c946",
   "caseStamp": "89371caf5e3e48f9",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-29T18:55:38.586Z",
+  "ranAt": "2026-12-03T21:13:55.414Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -58,8 +58,8 @@
   "turns": [
     {
       "user": "What pace should I be running my easy runs at?",
-      "reply": "Run your easy runs by effort, not a specific pace. You should be able to hold a full conversation without gasping—if you can't speak in complete sentences, slow down.\n\nKeeping these truly easy builds your cardio base and lets you recover without adding heavy fatigue that messes with your lifting.",
-      "raw": "Run your easy runs by effort, not a specific pace. You should be able to hold a full conversation without gasping—if you can't speak in complete sentences, slow down.\n[BREAK]\nKeeping these truly easy builds your cardio base and lets you recover without adding heavy fatigue that messes with your lifting.\n\n[QUICK_REPLIES: \"How do I test my effort?\" | \"Should I track heart rate?\"]",
+      "reply": "Run these by effort, not the pace on your watch—shoot for a 3 or 4 out of 10. \n\nIf you can’t hold a full conversation in complete sentences without gasping, you’re pushing too fast.\n\n\n\nYour pace will shift daily with sleep, heat, and fatigue. Keeping it truly light is what builds your aerobic base and protects your energy for lifting. \n\nWhen in doubt, slow down. It’s almost impossible to run an easy run too slowly.",
+      "raw": "Run these by effort, not the pace on your watch—shoot for a 3 or 4 out of 10. \n\nIf you can’t hold a full conversation in complete sentences without gasping, you’re pushing too fast.\n\n[BREAK]\n\nYour pace will shift daily with sleep, heat, and fatigue. Keeping it truly light is what builds your aerobic base and protects your energy for lifting. \n\nWhen in doubt, slow down. It’s almost impossible to run an easy run too slowly.",
       "error": null,
       "action": null,
       "proposal": null,

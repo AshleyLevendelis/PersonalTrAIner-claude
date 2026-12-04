@@ -2,10 +2,10 @@
   "case": "voice-several-things-at-once",
   "why": "Ashley, 24 Sep 2026: a voice note that asks several things must get every part answered, each on its own line starting with what it answers, so she can see nothing was dropped. No headers, no bold. And no closing question unless an answer genuinely changes what happens next.",
   "checks": {},
-  "fingerprint": "f7f6aa44233b2441",
+  "fingerprint": "15c0d6bb8854c946",
   "caseStamp": "ea2bdd2211b61a99",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-30T05:34:43.571Z",
+  "ranAt": "2026-12-03T21:13:55.414Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -58,8 +58,8 @@
   "turns": [
     {
       "user": "ok so a few things, I'm starving today so I think I need more carbs, what should I have before training tomorrow morning, and is it fine that I skipped the stretching at the end yesterday",
-      "reply": "Grab a banana and toast with honey an hour before your Lower body session tomorrow—fast energy that won't sit heavy.\n\nAs for yesterday, skipping post-workout stretching won't hurt your strength gains or delay your recovery, so missing it once in a while makes very little difference.\n\nSince you're starving today, let's bump up those carbs. Want to add them to lunch or dinner?",
-      "raw": "Grab a banana and toast with honey an hour before your Lower body session tomorrow—fast energy that won't sit heavy.\n[BREAK]\nAs for yesterday, skipping post-workout stretching won't hurt your strength gains or delay your recovery, so missing it once in a while makes very little difference.\n[BREAK]\nSince you're starving today, let's bump up those carbs. Want to add them to lunch or dinner?\n[QUICK_REPLIES: \"Add to lunch\" | \"Add to dinner\"]",
+      "reply": "Carbs for tomorrow: hit a banana and toast 30-60 minutes out. They digest fast so your stomach stays happy, and they top off your muscle glycogen so you can hit it hard.\n\nSkipping the post-workout stretch is totally fine. It feels good, but it doesn't actually cut soreness or change your recovery.\n\nIf you're starving right now, what does lunch look like today? We can bump up the carbs there to take the edge off.",
+      "raw": "Carbs for tomorrow: hit a banana and toast 30-60 minutes out. They digest fast so your stomach stays happy, and they top off your muscle glycogen so you can hit it hard.\n[BREAK]\nSkipping the post-workout stretch is totally fine. It feels good, but it doesn't actually cut soreness or change your recovery.\n[BREAK]\nIf you're starving right now, what does lunch look like today? We can bump up the carbs there to take the edge off.\n[QUICK_REPLIES: \"Add carbs to lunch\" | \"Show tomorrow's workout\"]",
       "error": null,
       "action": null,
       "proposal": null,

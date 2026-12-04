@@ -106,7 +106,8 @@ import { logDayFor, refusalToTakeOff, type PastLogDay } from '@/lib/chat-log-dat
 import { planStartDate } from '@/lib/program-calendar'
 import { ask, whichOne, didNotSave, bestReadingOf, recordPhrase, weeksOnPlanSentence, turnedDownLine, whenSaid, NOT_LOADED_YET, WEEK_NOT_LOADED, RECEIPTS, RECEIPTS_UNDONE, SESSION_KIND_BLOCK_ADDED, sessionKindOtherDayDone, LOG_WORDS, OFFER_UNREACHABLE, SCOPE, MORE_MEALS, DAY_MOVE, REBALANCE, PLAN_RESTART, layoffCardLine, coachShortcutLabel } from '@/lib/coach-voice'
 import { layoffStatus, NO_LAYOFF, easesWeights, type LayoffStatus } from '@/lib/layoff'
-import { buildCoachLiftDoses, liveLoadFactsFromCard, type LiveLoadFacts } from '@/lib/coach-load-source'
+import { buildCoachLiftDoses, coachLoadSourceKey, coachLoadSourceWords, liveLoadFactsFromCard, type LiveLoadFacts } from '@/lib/coach-load-source'
+import { doseNoNumberRoute, PAIN_TRIAGE_QUESTION } from '@/lib/dose-ask'
 import { restartStillOffered } from '@/lib/plan-restart'
 import { getLastWorkingSessionDate, getSetsForDates, readSetsForDate, ensureSessionSynced, writeHistoricalSession, type SaveSetInput } from '@/lib/set-log-store'
 import { isHedged } from '@/lib/definite-mention'
@@ -3581,7 +3582,17 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     if ((typeof rawArgs.reps === 'string' || typeof rawArgs.reps === 'number') && !reps) return { ok: false, reason: `How many reps for ${ex.name}: a number, or a range like 8-10?` }
     const kgArg = Number(rawArgs.weight_kg)
     const kg = Number.isFinite(kgArg) && kgArg > 0 ? kgArg : undefined
-    if (sets == null && !reps && kg == null) return { ok: false, reason: `What would you like for ${ex.name}: more or fewer sets, different reps, or another weight?` }
+    // NO NUMBER, THE SAME RULE AS THE COACH'S SERVER (dose-ask.ts; exam run of 3 Dec 2026): pain is triaged first;
+    // otherwise the lift's own source, then what he lifted. Never a card with nothing to set.
+    // PAIN ALWAYS WINS, numbers or not (the lead's re-check): which kind first, nothing changed.
+    const route = doseNoNumberRoute(rawArgs, userSaid)
+    if (route === 'triage') return { ok: false, reason: PAIN_TRIAGE_QUESTION }
+    if (sets == null && !reps && kg == null) {
+      // His words hold a number the coach did not send: ask for exactly what he wants, never his history.
+      if (route === 'card') return { ok: false, reason: `What would you like for ${ex.name}: more or fewer sets, different reps, or another weight?` }
+      const source = coachLoadSourceWords(coachLoadSourceKey(ex, !!on.week.isCalibrationWeek), ex)
+      return { ok: false, reason: `${ex.name}'s weight is ${source}. What have you been lifting on it, and for how many reps?` }
+    }
     // ONLY NUMBERS HE SAID (the lead's review SHOULD 5; the evidence rule in code, not only the prompt): a number the
     // coach sends that his message does not hold is asked about, never written.
     const saidNumber = (n: number) => numberInHisWords(n, userSaid)

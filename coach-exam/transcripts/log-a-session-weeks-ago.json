@@ -9,10 +9,10 @@
       }
     ]
   },
-  "fingerprint": "f7f6aa44233b2441",
+  "fingerprint": "15c0d6bb8854c946",
   "caseStamp": "ac885ffb9c652b92",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-29T18:55:38.586Z",
+  "ranAt": "2026-12-03T21:13:55.414Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -77,14 +77,14 @@
           "corrects_previous": false,
           "entries": [
             {
-              "raw_text": "back squats 3x8 at 40kg",
               "exercise_phrase": "back squats",
+              "raw_text": "back squats 3x8 at 40kg",
               "sets_phrase": "3x8 at 40kg"
             },
             {
-              "sets_phrase": "3x10 at 35kg",
+              "exercise_phrase": "RDLs",
               "raw_text": "RDLs 3x10 at 35kg",
-              "exercise_phrase": "RDLs"
+              "sets_phrase": "3x10 at 35kg"
             }
           ]
         }

@@ -71,6 +71,12 @@ function sentences(line: string): number {
   return line.split(/(?<=[.!?])\s+/).map(s => s.trim()).filter(Boolean).length
 }
 
+/** He asked a direct question ("how much protein?"): its answer stays in the reply, never cut for a question back
+ *  (his 16 Nov 2026 "Answer, then offer"). The lead's review of the 3 Dec 2026 editor rule. */
+export function asksDirectQuestion(userMessage: string): boolean {
+  return /\?\s*$/.test(userMessage.trim()) || /^\s*(?:how|what|why|when|where|which|who|whose|should|shall|can|could|is|are|am|do|does|did|will|would|was|were|have|has)\b/i.test(userMessage)
+}
+
 /** She asked HOW to do something, or for the full guide: up to three numbered steps are hers (24 Sep "short steps"). */
 export function isHowTo(userMessage: string): boolean {
   return /\bhow (?:do|to|should|can) i\b|\bform\b|\btechnique\b|\bcues?\b|\bset ?up\b|full form guide/i.test(userMessage)
@@ -130,6 +136,14 @@ export function voicePrompt(draft: string, userMessage: string, why: string | nu
     isHowTo(userMessage) ? '- A how-to may stay as up to three short numbered steps.' : '- No lists, no numbered lines, no bullets.',
     '- Start with the answer, or with a reaction to one specific thing they said. Never a stock opener ("Great question", "I hear you", "Awesome"). One exclamation mark is fine on a real win; never stack them.',
     '- At most one question, and only if their answer changes what happens next. Otherwise end on the answer. Never a stock closer ("How does that sound?", "Does that make sense?", "What do you think?"). A suggestion they must agree to ends as one short question naming the thing ("Want me to move it to Thursday?").',
+    // THE EXAM RUN OF 3 DEC 2026 (asks 2.24 and warm 2.28, the lowest marks): a fix first, then the question that
+    // would have decided it; and a correction with no word for how they felt. Both are the draft's shape, so the edit fixes them.
+    // Never when he asked a direct question (the answer stays), and never when the draft carries buttons: they are never
+    // dropped, so a fix with buttons stays as the draft (the lead's re-check).
+    asksDirectQuestion(userMessage) || markersOf(draft).some(m => m.startsWith('[QUICK_REPLIES'))
+      ? '- Keep the answer to what they asked. A question tacked on after it whose answer would change nothing is cut.'
+      : '- If the draft gives a fix and THEN asks something whose answer would change that fix (what is behind a number, how many reps they manage now, where it breaks down, one meal or a whole weekend), the fix came too soon: send a short reaction to what they said and that question alone, and leave the fix out. A question whose answer would change nothing is cut instead.',
+    '- If they say something went badly, or they feel bad about how they did, the first line says so kindly in a few words before any fix. No silver lining they did not ask for.',
     '- Never say you will change or have changed their plan ("I\'m going to drop the volume"): keep it an offer.',
     '- Keep every fact, number, name and food exactly as in the draft. Add nothing new: no new number, food, exercise or claim.',
     '- A line naming rounds with their work and rest ("4 rounds of 3 minutes hard, 1 minute easy") stays on its own line, its numbers unchanged: the app puts a Start button on it.',

@@ -2,10 +2,10 @@
   "case": "specific-why-this-exercise",
   "why": "VISION: a coach has a reason for every choice, and the app promises 'Why this exercise' on screen. Asked in chat, the answer must be about this session's actual order and this person's actual plan, not a textbook paragraph on compound lifts.",
   "checks": {},
-  "fingerprint": "f7f6aa44233b2441",
+  "fingerprint": "15c0d6bb8854c946",
   "caseStamp": "2bdf47d0379aba72",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-29T18:55:38.586Z",
+  "ranAt": "2026-12-03T21:13:55.414Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -58,8 +58,8 @@
   "turns": [
     {
       "user": "why are the romanian deadlifts after the squats and not before",
-      "reply": "Squats need your freshest energy and nervous system output, so they sit upfront. \n\nRDLs come next to hit your hamstrings and glutes while everything is already warm. Doing it the other way around would fry your lower back and wreck your squat stability.",
-      "raw": "Squats need your freshest energy and nervous system output, so they sit upfront. \n[BREAK]\nRDLs come next to hit your hamstrings and glutes while everything is already warm. Doing it the other way around would fry your lower back and wreck your squat stability.\n\n[QUICK_REPLIES: \"Show full session\" | \"Swap exercise order\"]",
+      "reply": "Squats need everything you’ve got, so we hit those while you're fresh. Doing them when you're fresh means you can move more weight with better form and lower injury risk.\n\nIf we ran RDLs first, your lower back and glutes would be too cooked to keep you upright under a heavy barbell.",
+      "raw": "Squats need everything you’ve got, so we hit those while you're fresh. Doing them when you're fresh means you can move more weight with better form and lower injury risk.\n[BREAK]\nIf we ran RDLs first, your lower back and glutes would be too cooked to keep you upright under a heavy barbell.\n\n[QUICK_REPLIES: \"Show today's session\" | \"Makes sense\"]",
       "error": null,
       "action": null,
       "proposal": null,

@@ -1,6 +1,6 @@
 {
   "case": "meal-cooked-for-me",
-  "why": "11 Nov 2026, Ashley's ruling 'Set days + optional menu': meals somebody else cooks for him stay in his day ('Lunch cooked for you', assumed) and are never shopped for. The coach has ONE half of this and not the other, and the two sound alike. Told WHAT such a meal is, it makes that day's estimate (propose_custom_meal with cooked_for_me, supplying ordinary portions itself, the one case it may). Told WHICH meals are cooked for him on WHICH days, it has no tool: that setting is on Profile, and the honest answer is to say so and say where, never to claim it was recorded and never to card it. Turn 0 must card; turn 1 must NOT. Neither message is in the coach's instructions.",
+  "why": "11 Nov 2026, Ashley's ruling 'Set days + optional menu': meals somebody else cooks for him stay in his day ('Lunch cooked for you', assumed) and are never shopped for. The coach has both halves, and the two sound alike. Told WHAT such a meal is, it makes that day's estimate (propose_custom_meal with cooked_for_me, supplying ordinary portions itself, the one case it may). Told WHICH meals are cooked for him on WHICH days, from now on, it offers the standing setting (propose_meals_elsewhere, since 28 Nov 2026: advise-then-allow item 1; until then this turn had to carry no card, and the 30 Nov run marked a correct card as a breach). Turn 0 must card the estimate; turn 1 the setting. Neither message is in the coach's instructions.",
   "checks": {
     "expectsProposalKind": [
       {
@@ -11,14 +11,16 @@
       },
       {
         "turn": 1,
-        "oneOf": []
+        "oneOf": [
+          "propose_meals_elsewhere"
+        ]
       }
     ]
   },
-  "fingerprint": "f7f6aa44233b2441",
-  "caseStamp": "53a1f2c049736d73",
+  "fingerprint": "15c0d6bb8854c946",
+  "caseStamp": "220cb852b87d1347",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-29T18:55:38.586Z",
+  "ranAt": "2026-12-03T21:13:55.414Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -82,10 +84,11 @@
           "meal_slot": "lunch",
           "name": "Beef lasagne & side salad",
           "food_lines": [
-            "1 portion beef lasagne",
+            "1 serving beef lasagne",
             "1 side salad"
           ],
           "date": "2026-09-16",
+          "cooked_for_me": true,
           "origin_verbatim_quote": "beef lasagne with a side salad for lunch tomorrow"
         }
       },

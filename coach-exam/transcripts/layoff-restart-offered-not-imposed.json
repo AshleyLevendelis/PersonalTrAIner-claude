@@ -15,10 +15,10 @@
       }
     ]
   },
-  "fingerprint": "f7f6aa44233b2441",
+  "fingerprint": "15c0d6bb8854c946",
   "caseStamp": "7302f638a334608f",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-29T18:55:38.586Z",
+  "ranAt": "2026-12-03T21:13:55.414Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -86,8 +86,8 @@
     },
     {
       "user": "hmm, will that wipe my history?",
-      "reply": "Not at all! Your full history, PRs, and logged workouts stay right where they are — this just resets your forward plan.\n\nIt also gives you a smart calibration week to find your working weights safely after the break. Tap Confirm on the card above whenever you're ready to rebuild.",
-      "raw": "Not at all! Your full history, PRs, and logged workouts stay right where they are — this just resets your forward plan.\n[BREAK]\nIt also gives you a smart calibration week to find your working weights safely after the break. Tap Confirm on the card above whenever you're ready to rebuild.",
+      "reply": "Not at all. Your history, PRs, saved meals, and profile settings stay completely untouched. Everything you've logged in the past is still saved.\n\nStarting over just resets your current training block back to Week 1 with a calibration week so you can ease back in safely after the break. Tap Confirm on the card above whenever you're ready!",
+      "raw": "Not at all. Your history, PRs, saved meals, and profile settings stay completely untouched. Everything you've logged in the past is still saved.\n[BREAK]\nStarting over just resets your current training block back to Week 1 with a calibration week so you can ease back in safely after the break. Tap Confirm on the card above whenever you're ready!",
       "error": null,
       "action": null,
       "proposal": null,

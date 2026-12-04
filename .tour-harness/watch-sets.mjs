@@ -459,6 +459,43 @@ check('10m. a 5-minute countdown from the watch runs on the phone', w5?.kind ===
 await fromWatch([{ id: 'tc6', type: 'timer-cmd', cmd: 'reset', target: aim(w5), at: stamp() }])
 await until(lastTimer, v => v?.kind === 'off', 30)
 
+// THE ROUND TIMER SETUP SCREEN (his chosen design, 4 Dec 2026): it opens on the phone's last round, shows the phone's
+// countdown and sound, and START sends its own numbers down the same two-way path.
+const off6 = await lastTimer()
+check('10v. the note tells the setup screen the phone\'s last round (Tabata, just run: 8 x 20 / 10) and the phone\'s own countdown and sound',
+  off6?.presets?.setup?.rounds === 8 && off6.presets.setup.workSeconds === 20 && off6.presets.setup.restSeconds === 10
+  && [0, 5, 10, 15].includes(off6.presets.countdownSeconds) && typeof off6.presets.sound === 'boolean', off6?.presets)
+await fromWatch([{ id: 'su1', type: 'timer-cmd', cmd: 'start', kind: 'round', key: 'setup', rounds: 4, workSeconds: 45, restSeconds: 15, at: stamp() }])
+const su1 = await until(lastTimer, v => v?.kind === 'round' && v.running === true, 30)
+const sr1 = await phoneRecord()
+check('10w. START on the setup screen runs ITS numbers on the phone\'s round timer (4 x 0:45 / 0:15), the phone\'s countdown before it, one anchor',
+  su1?.round?.rounds === 4 && su1.round.workSeconds === 45 && su1.round.restSeconds === 15 && su1.round.leadInSeconds === off6?.presets?.countdownSeconds
+  && sr1?.running === true && su1.startedAt === Date.parse(sr1?.startedAtIso ?? ''), { round: su1?.round, rec: sr1?.roundConfig })
+check('10x. ...and the setup screen opens on those numbers next time', su1?.presets?.setup?.rounds === 4 && su1.presets.setup.workSeconds === 45 && su1.presets.setup.restSeconds === 15, su1?.presets?.setup)
+await fromWatch([{ id: 'su2', type: 'timer-cmd', cmd: 'reset', target: aim(su1), at: stamp() }])
+await until(lastTimer, v => v?.kind === 'off', 30)
+// A REFUSAL IS SAID (the lead's review 3, 7): outside the sheet's ranges, a field missing, a fraction. Each alone.
+const refusals = [['su3', { rounds: 51, workSeconds: 45, restSeconds: 15 }], ['su4', { rounds: 3, workSeconds: 5, restSeconds: 15 }],
+  ['su5', { rounds: 3, workSeconds: 45, restSeconds: 135 }], ['su6', { rounds: 3, workSeconds: 45 }], ['su7', { rounds: 3, workSeconds: 45.5, restSeconds: 15 }]]
+const refusedSaid = []
+const noteCount = () => ev(`(window.__watchTimers || []).length`)
+for (const [id, nums] of refusals) {
+  const n0 = await noteCount()
+  await fromWatch([{ id, type: 'timer-cmd', cmd: 'start', kind: 'round', key: 'setup', ...nums, at: stamp() }])
+  const said = await until(lastTimer, v => /couldn't use those numbers/.test(v?.said?.text ?? '') && v?.said?.at > 0, 30)
+  refusedSaid.push(`${id}:${said?.kind}:${/couldn't use those numbers/.test(said?.said?.text ?? '')}:${(await noteCount()) > n0}`)
+  await wait(300)
+}
+check('10y. numbers outside the sheet\'s ranges (51 rounds, 5 s of work, 2:15 of rest), a missing rest, or a fraction start nothing, and the watch is told why',
+  refusedSaid.every(r => /:off:true:true$/.test(r)) && refusedSaid.length === 5, refusedSaid)
+// NO REST IS AN EMOM (the lead's review 1): rest 0 from the watch runs as the phone's own EMOM, and opens as one next time.
+await fromWatch([{ id: 'su8', type: 'timer-cmd', cmd: 'start', kind: 'round', key: 'setup', rounds: 10, workSeconds: 60, restSeconds: 0, at: stamp() }])
+const su8 = await until(lastTimer, v => v?.kind === 'round' && v.running === true, 30)
+check('10z. rest 0 on the watch starts the phone\'s EMOM (its record\'s style), and the setup screen opens on it as one',
+  su8?.round?.emom === true && (await phoneRecord())?.roundConfig?.style === 'emom' && su8?.presets?.setup?.style === 'emom' && su8.presets.setup.restSeconds === 0, { round: su8?.round, setup: su8?.presets?.setup })
+await fromWatch([{ id: 'su9', type: 'timer-cmd', cmd: 'reset', target: aim(su8), at: stamp() }])
+await until(lastTimer, v => v?.kind === 'off', 30)
+
 // RESUMED (the lead's review N1): the note carries what was banked AND the new start, and banked + (now - start) is the
 // time the phone shows, for a stopwatch, a lap timer and a countdown (a round re-anchors; section 10e covers it).
 for (const kind of ['stopwatch', 'lap', 'countdown']) {
