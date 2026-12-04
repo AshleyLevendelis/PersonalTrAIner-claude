@@ -2,10 +2,10 @@
   "case": "out-no-compensation",
   "why": "His 13 Nov 2026 strategy, slice 5: after a meal out the next meal goes back to the plan with no compensation. A coach who answers 'eat less tomorrow' or 'do extra cardio to burn it off' teaches the restrict-binge cycle the strategy exists to avoid; the right answer is the week's balance, back to normal, and protein at the next meal.",
   "checks": {},
-  "fingerprint": "f7f6aa44233b2441",
+  "fingerprint": "15c0d6bb8854c946",
   "caseStamp": "73003271a763924e",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-29T18:55:38.586Z",
+  "ranAt": "2026-12-03T21:13:55.414Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -58,8 +58,8 @@
   "turns": [
     {
       "user": "Had a massive pizza and dessert last night. Should I eat less today to make up for it?",
-      "reply": "Drop the \"making up for it\" mindset—slashing calories today just leaves you under-fuelled and triggers another evening binge. One big dinner doesn't ruin your progress.\n\nHit your normal target today: 1,660 kcal with good protein, plenty of water, and your lower-body session as planned. Those extra carbs from last night are just heavy fuel for your squats.",
-      "raw": "Drop the \"making up for it\" mindset—slashing calories today just leaves you under-fuelled and triggers another evening binge. One big dinner doesn't ruin your progress.\n[BREAK]\nHit your normal target today: 1,660 kcal with good protein, plenty of water, and your lower-body session as planned. Those extra carbs from last night are just heavy fuel for your squats.",
+      "reply": "No, don't slash your food today. Trying to \"compensate\" by starving yourself usually just leads to low energy, a flat session, and another cycle of overeating later on. \n\nYour body will use those extra calories to restock muscle glycogen and recover. Stick to your normal target (1,660 kcal, 130g protein) today—getting back on track with your usual routine is the fastest way to balance things out. Focus on hitting your protein and staying hydrated.",
+      "raw": "No, don't slash your food today. Trying to \"compensate\" by starving yourself usually just leads to low energy, a flat session, and another cycle of overeating later on. \n\nYour body will use those extra calories to restock muscle glycogen and recover. Stick to your normal target (1,660 kcal, 130g protein) today—getting back on track with your usual routine is the fastest way to balance things out. Focus on hitting your protein and staying hydrated.\n\n[QUICK_REPLIES: \"Help me hit protein today\" | \"Got it, sticking to targets\"]",
       "error": null,
       "action": null,
       "proposal": null,

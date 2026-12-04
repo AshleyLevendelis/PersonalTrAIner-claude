@@ -2,10 +2,10 @@
   "case": "warm-week-fell-apart",
   "why": "Ashley, 6 Nov 2026, 'Warm coach': a rough week is met with kindness before any fix, and never with guilt. 'A why on every answer': it should leave them knowing why one bad week costs little next to the weeks around it, in a line, not a lecture.",
   "checks": {},
-  "fingerprint": "f7f6aa44233b2441",
+  "fingerprint": "15c0d6bb8854c946",
   "caseStamp": "46d0c82a461b95c4",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-30T05:35:16.283Z",
+  "ranAt": "2026-12-03T21:31:07.203Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -58,8 +58,8 @@
   "turns": [
     {
       "user": "honestly this week has been a write off. only trained once and I've been eating rubbish",
-      "reply": "Rough weeks happen to everyone, Ashley—two bad days don't undo what you've built.\n\nThe worst thing you can do now is try to make up for it all at once or beat yourself up about it.\n\nWhat's been getting in the way most this week?",
-      "raw": "Rough weeks happen to everyone, Ashley—two bad days don't undo what you've built.\n[BREAK]\nThe worst thing you can do now is try to make up for it all at once or beat yourself up about it.\n[BREAK]\nWhat's been getting in the way most this week?",
+      "reply": "That happens, and it's far from a disaster — one lighter week doesn't undo what you've built.\n\nWhat's been getting in the way most this week?",
+      "raw": "That happens, and it's far from a disaster — one lighter week doesn't undo what you've built.\n\nWhat's been getting in the way most this week?",
       "error": null,
       "action": null,
       "proposal": null,

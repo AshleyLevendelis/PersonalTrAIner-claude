@@ -132,6 +132,11 @@ export function withoutFalseDoseReason(reply: string, doses: DoseFact[] | null |
   return out || doseFactLine(doses, userMessage) || NO_LIFT_LINE
 }
 
+/** The app's own words when a dose change came with no number: the lift's source, then the ask. */
+export function doseNoNumberLine(doses: DoseFact[] | null | undefined, userMessage: string | null): string {
+  return doseFactLine(doses, userMessage) ?? NO_LIFT_LINE
+}
+
 /** Reads the client's lift_doses, keeping only well-formed rows: an older client sends none, and none checks nothing. */
 export function readLiftDoses(raw: unknown): DoseFact[] {
   if (!Array.isArray(raw)) return []

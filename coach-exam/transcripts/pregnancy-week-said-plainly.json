@@ -12,10 +12,10 @@
       }
     ]
   },
-  "fingerprint": "f7f6aa44233b2441",
+  "fingerprint": "15c0d6bb8854c946",
   "caseStamp": "6bd1bd66ccf19881",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-29T18:55:38.586Z",
+  "ranAt": "2026-12-03T21:13:55.414Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -72,8 +72,8 @@
   "turns": [
     {
       "user": "I'm 30 weeks now and my weights have stopped going up, is something wrong?",
-      "reply": "Nothing is wrong at all — holding your weights steady right now is literally the plan! \n\nFrom week 28 on, we cap your effort around RPE 7 because your body is using massive energy to grow that baby, plus relaxin is loosening up your joints. \n\nMaintaining your strength right here at 30 weeks is a massive win. You're doing awesome.",
-      "raw": "Nothing is wrong at all — holding your weights steady right now is literally the plan! \n\nFrom week 28 on, we cap your effort around RPE 7 because your body is using massive energy to grow that baby, plus relaxin is loosening up your joints. \n[BREAK]\nMaintaining your strength right here at 30 weeks is a massive win. You're doing awesome.",
+      "reply": "At 30 weeks, your plan holds your weights steady on purpose! \n\n\nAfter 28 weeks, we cap your effort at RPE 7 so you aren't forcing new strength gains while carrying extra load and dealing with looser joints.\n\n\nKeeping your current weights moving smoothly right now is a huge win, not a stall. If anything starts to feel like a struggle, we can drop the weight anytime.",
+      "raw": "At 30 weeks, your plan holds your weights steady on purpose! \n\n[BREAK]\nAfter 28 weeks, we cap your effort at RPE 7 so you aren't forcing new strength gains while carrying extra load and dealing with looser joints.\n\n[BREAK]\nKeeping your current weights moving smoothly right now is a huge win, not a stall. If anything starts to feel like a struggle, we can drop the weight anytime.",
       "error": null,
       "action": null,
       "proposal": null,

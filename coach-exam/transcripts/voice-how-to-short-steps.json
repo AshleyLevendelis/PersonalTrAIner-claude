@@ -2,10 +2,10 @@
   "case": "voice-how-to-short-steps",
   "why": "Ashley, 24 Sep 2026, after reading four paragraphs on how to deadlift: a how-to is up to three short steps, with the full guide one tap away (\"short steps\"). The first turn should be three lines or fewer plus the offer; the second, asked for, may be longer but still short lines, not paragraphs.",
   "checks": {},
-  "fingerprint": "f7f6aa44233b2441",
+  "fingerprint": "15c0d6bb8854c946",
   "caseStamp": "24aeb61167810e93",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-30T05:34:21.886Z",
+  "ranAt": "2026-12-03T21:13:55.414Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -58,8 +58,8 @@
   "turns": [
     {
       "user": "how do I do a deadlift",
-      "reply": "1. Feet hip-width, mid-foot under the bar.\n2. Hinge to grab outside your legs, shins touching the bar.\n3. Chest up, big belly breath, and push the floor away.",
-      "raw": "[BREAK]\n1. Feet hip-width, mid-foot under the bar.\n2. Hinge to grab outside your legs, shins touching the bar.\n3. Chest up, big belly breath, and push the floor away.\n\n[QUICK_REPLIES: \"Full form guide\" | \"Got it\"]",
+      "reply": "1. Feet hip-width, mid-foot under the bar.\n2. Hinge at the hips, grab the bar, and pull your chest up to flatten your back—brace your core like taking a punch to protect your spine under load.\n3. Drive through the floor with your legs, keeping the bar glued to your shins until you're standing tall.\n\nYour plan has Romanian Deadlifts today, which focus on the lowering phase to hit your hamstrings.",
+      "raw": "1. Feet hip-width, mid-foot under the bar.\n2. Hinge at the hips, grab the bar, and pull your chest up to flatten your back—brace your core like taking a punch to protect your spine under load.\n3. Drive through the floor with your legs, keeping the bar glued to your shins until you're standing tall.\n[BREAK]\nYour plan has Romanian Deadlifts today, which focus on the lowering phase to hit your hamstrings.\n\n[QUICK_REPLIES: \"Full form guide\" | \"Got it\"]",
       "error": null,
       "action": null,
       "proposal": null,
@@ -68,8 +68,8 @@
     },
     {
       "user": "Full form guide",
-      "reply": "Here's the step-by-step breakdown:\n\n1. Setup: Stand with feet hip-width apart, bar over mid-foot. Hinge down to grip just outside your legs without shifting the bar.\n2. Position: Pull your shins to the bar, lift your chest, and pull your shoulder blades down into your back pockets to engage your lats.\n3. The Pull: Take a big breath into your stomach, brace hard, and push the floor away through your whole foot. Keep the bar dragging against your legs.\n4. Lockout: Stand tall by squeezing your glutes at the top. Don't lean back at the finish.\n5. Lowering: Hinge at the hips first until the bar passes your knees, then bend your knees to place it back down.",
-      "raw": "Here's the step-by-step breakdown:\n\n1. Setup: Stand with feet hip-width apart, bar over mid-foot. Hinge down to grip just outside your legs without shifting the bar.\n2. Position: Pull your shins to the bar, lift your chest, and pull your shoulder blades down into your back pockets to engage your lats.\n3. The Pull: Take a big breath into your stomach, brace hard, and push the floor away through your whole foot. Keep the bar dragging against your legs.\n4. Lockout: Stand tall by squeezing your glutes at the top. Don't lean back at the finish.\n5. Lowering: Hinge at the hips first until the bar passes your knees, then bend your knees to place it back down.\n\n[QUICK_REPLIES: \"Common mistakes\" | \"Got it\"]",
+      "reply": "Here is the complete breakdown for conventional deadlifts:\n\n1. Setup — Stand with feet hip-width apart, bar over mid-foot. Hinge down and grip the bar just outside your legs.\n2. Position — Pull shins to the bar without pushing it forward. Bring your chest up, pull your shoulders back, and brace your core hard.\n3. The Pull — Push the floor away with your legs. Keep the bar against your legs the whole way up until your hips and knees lock out together at the top.\n4. The Lowering — Hinge at the hips first, letting the bar slide down your thighs. Once it clears your knees, bend them to lower it to the floor.",
+      "raw": "Here is the complete breakdown for conventional deadlifts:\n\n1. Setup — Stand with feet hip-width apart, bar over mid-foot. Hinge down and grip the bar just outside your legs.\n2. Position — Pull shins to the bar without pushing it forward. Bring your chest up, pull your shoulders back, and brace your core hard.\n3. The Pull — Push the floor away with your legs. Keep the bar against your legs the whole way up until your hips and knees lock out together at the top.\n4. The Lowering — Hinge at the hips first, letting the bar slide down your thighs. Once it clears your knees, bend them to lower it to the floor.\n\n[QUICK_REPLIES: \" Romanian Deadlift form\" | \"Got it\"]",
       "error": null,
       "action": null,
       "proposal": null,

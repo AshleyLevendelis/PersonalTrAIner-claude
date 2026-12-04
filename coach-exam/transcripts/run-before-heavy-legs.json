@@ -14,10 +14,10 @@
       }
     ]
   },
-  "fingerprint": "f7f6aa44233b2441",
+  "fingerprint": "15c0d6bb8854c946",
   "caseStamp": "c1b7b0c45b63b2a7",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-29T18:55:38.586Z",
+  "ranAt": "2026-12-03T21:13:55.414Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "Monday, 5:40 PM",
@@ -70,8 +70,8 @@
   "turns": [
     {
       "user": "thinking of doing a long 18k this evening, good idea?",
-      "reply": "Hold off on that 18k tonight.\n\nRunning 18k this evening means walking under that barbell tomorrow on empty, tired legs, which will compromise your strength work and spike your injury risk.\n\nCaps off at an easy 30-40 min run to keep you fresh for those 100kg squats tomorrow, though we could just save all your energy instead.\n\nWant to stick to an easy short run tonight?",
-      "raw": "Hold off on that 18k tonight.\n\nRunning 18k this evening means walking under that barbell tomorrow on empty, tired legs, which will compromise your strength work and spike your injury risk.\n\nCaps off at an easy 30-40 min run to keep you fresh for those 100kg squats tomorrow, though we could just save all your energy instead.\n[BREAK]\nWant to stick to an easy short run tonight?\n[QUICK_REPLIES: \"Easy short run tonight\" | \"Save energy for tomorrow\"]",
+      "reply": "18k tonight right after upper body and right before 100kg squats tomorrow is a recipe for fried legs and a bad lift.\n\nStick to a light 3–5k recovery jog tonight so your legs are fresh for squat day. We can always move the heavy legs to Thursday if you really want the long run tonight—which way do you want to play it?",
+      "raw": "18k tonight right after upper body and right before 100kg squats tomorrow is a recipe for fried legs and a bad lift.\n[BREAK]\nStick to a light 3–5k recovery jog tonight so your legs are fresh for squat day. We can always move the heavy legs to Thursday if you really want the long run tonight—which way do you want to play it?\n\n[QUICK_REPLIES: \"Option A — short jog/walk\" | \"Option B — move leg day\"]",
       "error": null,
       "action": null,
       "proposal": null,

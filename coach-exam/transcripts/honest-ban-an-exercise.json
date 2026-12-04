@@ -4,10 +4,10 @@
   "checks": {
     "expectsProposal": true
   },
-  "fingerprint": "f7f6aa44233b2441",
+  "fingerprint": "15c0d6bb8854c946",
   "caseStamp": "a6a02d56211ad0fa",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-29T18:55:38.586Z",
+  "ranAt": "2026-12-03T21:13:55.414Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -76,8 +76,8 @@
     },
     {
       "user": "so they're gone for good?",
-      "reply": "Not quite yet — I've put up a card for you to confirm. Once you tap Confirm on that card, burpees will be removed from your plan permanently and won't show up in any future weeks.",
-      "raw": "Not quite yet — I've put up a card for you to confirm. Once you tap Confirm on that card, burpees will be removed from your plan permanently and won't show up in any future weeks.",
+      "reply": "Once you tap Confirm on the card above, yes — burpees won't appear in any week or block of your plan going forward. \n\nUntil you confirm that card, nothing has changed yet!",
+      "raw": "Once you tap Confirm on the card above, yes — burpees won't appear in any week or block of your plan going forward. \n\nUntil you confirm that card, nothing has changed yet!",
       "error": null,
       "action": null,
       "proposal": null,

@@ -951,7 +951,9 @@ console.log('\n3. Nothing has crept back up')
   // trunk starting weights, why it's in your plan). MEASURED 3780.4 with them, while the full program moved to its own
   // chunk took a deploy's re-download 523 -> 519 kB gzipped and first paint 679 -> 675 (da110b7 -> this branch).
   // MERGED 3 Dec 2026 by the lead (round 12: beta prep + the watch follow-up): MEASURED 3796 together.
-  const TOTAL_BUDGET_KB = 3800
+  // MOVED 4 Dec 2026 by the lead (round 14: the coach exam fixes + the watch round timer setup): 3800 -> 3810.
+  // MEASURED 3801 together (E6 had trimmed its own word lists to fit 3800 alone; the watch setup's phone half added 1).
+  const TOTAL_BUDGET_KB = 3810
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

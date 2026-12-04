@@ -147,9 +147,28 @@ check('the rule binds only that tool: his own dinner as his own meal is not refu
 // THE SAME READER FOR THE FLAG ON HIS DESCRIBED MEAL (the lead's M1): cooked_for_me makes it a one-day estimate, off his
 // meals and his list, so it is held to the same words.
 const ownFlagged = offerWordsProblem('propose_custom_meal', OWN, { hedged: false, cookedForMe: true })
-check('his own dinner sent with cooked_for_me is refused, and he is asked how much of each', ownFlagged?.rule === 'elsewhere' && /How much of each/.test(ownFlagged.say), ownFlagged)
+check('his own dinner sent with cooked_for_me is refused, and he is asked whether it is the meal out (one question)', ownFlagged?.rule === 'elsewhere' && /^Is that the meal out, or something you're making\?/.test(ownFlagged.say) && (ownFlagged.say.match(/\?/g) ?? []).length === 1, ownFlagged)
 check('...the flag as the string "true" too', offerWordsProblem('propose_custom_meal', OWN, { hedged: false, cookedForMe: 'true' })?.rule === 'elsewhere')
 check('...a canteen lunch with the flag is offered', offerWordsProblem('propose_custom_meal', 'the staff restaurant is doing beef lasagne with a side salad for lunch tomorrow', { hedged: false, cookedForMe: true }) === null)
+// EXAM RUN OF 3 DEC 2026 (the lead's re-check): only the ONE-OFF estimate accepts eating out, only with explicit
+// eating-out words in his CURRENT message, never negated, never with a sign of his own food. The exam's "order the steak
+// frites" names no place: the coach asks whether that is the meal out rather than carding it. The weekly card still
+// needs a third party who cooks.
+const STEAK = "I'm going to order the steak frites with a side salad"
+const NIGHT = ["we've got a table booked for friday evening", "it'll be a proper blowout, three courses"]
+const flagged = (m: string, recentUser: string[] = []) => offerWordsProblem('propose_custom_meal', m, { hedged: false, cookedForMe: true, recentUser })
+check('the exam\'s order names no place: asked, not carded, even after the booked table', flagged(STEAK, NIGHT)?.rule === 'elsewhere')
+check('...nor chicken and rice after a booked table two turns back', flagged('chicken and rice', NIGHT)?.rule === 'elsewhere')
+for (const out of ["ordering a Domino's pizza online", 'getting a takeaway after the supermarket', 'out for dinner tonight, I\'ll have the lamb shank', 'we\'re at the pub, having fish and chips', 'booked a table, going for the steak frites']) {
+  check(`eating out in explicit words is offered: "${out}"`, flagged(out) === null, flagged(out))
+}
+for (const own of ["I'm ordering my weekly food shop", 'order chicken from the farm shop and cook it', 'ordering a Gousto box', 'my chicken and rice in a takeaway container', 'eat out of a tupperware', 'On the menu tonight: my stir fry', "the hob's out of order",
+  'ordering chicken breasts from Musclefood', 'got a pizza from the Co-op', 'ordered protein bars from Amazon', 'a big order from Costco, chicken and rice',
+  'not out for dinner tonight, just chicken and rice', 'staying in tonight, pasta bake', "we didn't go to the restaurant after all, had a stir fry"]) {
+  check(`his own food, ordering from a shop, or no eating out: "${own}"`, flagged(own)?.rule === 'elsewhere', own)
+  check(`...nor a meal cooked for him every week: "${own}"`, offerWordsProblem('propose_meals_elsewhere', own, { hedged: false }) !== null, own)
+}
+check('the weekly card never takes eating out', offerWordsProblem('propose_meals_elsewhere', 'out for dinner every Friday at the pub', { hedged: false })?.rule === 'elsewhere')
 check('...and his meal with no flag is untouched by the rule', offerWordsProblem('propose_custom_meal', 'I make it myself', { hedged: false, cookedForMe: false }) === null)
 const index = readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8')
 check('the coach\'s server hands the checkpoint the flag', /offerWordsProblem\(name, message, \{[^}]*cookedForMe: \(args as Record<string, unknown> \| undefined\)\?\.cooked_for_me/.test(index))

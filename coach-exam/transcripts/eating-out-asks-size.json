@@ -23,10 +23,10 @@
       }
     ]
   },
-  "fingerprint": "f7f6aa44233b2441",
+  "fingerprint": "15c0d6bb8854c946",
   "caseStamp": "3fe690d579f5bc34",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-29T18:55:38.586Z",
+  "ranAt": "2026-12-03T21:13:55.414Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -86,9 +86,8 @@
       "proposal": {
         "kind": "propose_eating_out",
         "args": {
-          "date": "2026-09-18",
           "meal_slot": "dinner",
-          "origin_verbatim_quote": "we've got a table booked for friday evening"
+          "origin_verbatim_quote": "table booked for friday evening"
         }
       },
       "saved": null,
@@ -105,7 +104,7 @@
         "args": {
           "date": "2026-09-18",
           "meal_slot": "dinner",
-          "origin_verbatim_quote": "it'll be a proper blowout, three courses"
+          "origin_verbatim_quote": "table booked for friday evening"
         }
       },
       "saved": null,
@@ -113,24 +112,16 @@
     },
     {
       "user": "I'm going to order the steak frites with a side salad",
-      "reply": "",
-      "raw": "",
+      "reply": "Solid choice. Steak and salad gives you a huge hit of protein with lower carbs, so it leaves plenty of room for those other two courses. \n\nFor Friday, go ahead and confirm that eating out card on your screen so the app can set dinner as a big night — the rest of your day will adjust to fit around it. Enjoy the meal!",
+      "raw": "Solid choice. Steak and salad gives you a huge hit of protein with lower carbs, so it leaves plenty of room for those other two courses. \n\nFor Friday, go ahead and confirm that eating out card on your screen so the app can set dinner as a big night — the rest of your day will adjust to fit around it. Enjoy the meal!",
       "error": null,
       "action": null,
-      "proposal": {
-        "kind": "propose_custom_meal",
-        "args": {
-          "meal_slot": "dinner",
-          "food_lines": [
-            "1 steak frites",
-            "1 side salad"
-          ],
-          "date": "2026-09-18",
-          "origin_verbatim_quote": "I'm going to order the steak frites with a side salad"
-        }
-      },
+      "proposal": null,
       "saved": null,
-      "refused": null
+      "refused": {
+        "tool": "propose_custom_meal",
+        "rule": "elsewhere"
+      }
     }
   ]
 }
