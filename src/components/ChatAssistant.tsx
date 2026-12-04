@@ -21,7 +21,7 @@ import type { AddGroceryDaysResult } from '@/lib/grocery-store'
 import { weekdayLong, dayLabel } from '@/lib/day-labels'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
-import { Send, CheckCircle2, ArrowDown, RotateCcw, AlertCircle, Trash2, Mic, MessageCircle, PlayCircle, Timer, Camera, Reply, Copy, X } from 'lucide-react'
+import { Send, CheckCircle2, ArrowDown, RotateCcw, AlertCircle, Trash2, Mic, MessageCircle, PlayCircle, Timer, Camera, Reply, Copy, X, Play, Flag } from 'lucide-react'
 import { linkifyBareUrls, videosForMessage, withoutCantPlayVideos } from '@/lib/exercise-video'
 import { parseTimerSuggestion, type TimerSuggestion } from '@/lib/timer-engine'
 import { startLabel } from '@/lib/round-setup'
@@ -32,6 +32,9 @@ import { useShowNumbers } from '@/lib/show-numbers'
 import { sessionSetCount } from '@/lib/session-count'
 import { todayScreenCell, screenEatenKcal, coachTodayCalories } from '@/lib/coach-screen-numbers'
 import { tabHash } from '@/lib/app-route'
+import { parseSessionRequest, sessionLineFor, sessionButtonFor, requestSessionFinish } from '@/lib/session-request'
+import { plannedSetProgress } from '@/lib/session-derive'
+import { isMovementPrepRow } from '@/lib/session-duration'
 import { readAloud } from '@/lib/read-aloud'
 import { ReportReplyButton } from '@/components/chat/ReportReplyButton'
 import { ListenButton } from '@/components/chat/ListenButton'
@@ -8666,6 +8669,22 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       return
     }
 
+    // START OR FINISH TODAY'S SESSION (tidy-up item 13, his ruling 4 Dec 2026): answered by the app, with a button.
+    const sessionAsk = parseSessionRequest(userText)
+    if (sessionAsk) {
+      persistUserMessage(userText, sent)
+      const working = (todayPlan?.exercises ?? []).filter(ex => !isMovementPrepRow(ex)).map(ex => ({ id: ex.id, name: ex.name, sets: ex.sets }))
+      const progress = plannedSetProgress(activeSession.logs, working)
+      const line = sessionLineFor(sessionAsk, { status: activeSession.status, focus: todayPlan?.focus ?? null, done: progress.done, planned: progress.planned })
+      const lineId = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : undefined
+      setMessages(prev => [...prev, { id: lineId, role: 'assistant' as const, content: line, status: 'complete' as const, created_at: new Date().toISOString() }])
+      if (profile.id) {
+        void supabase.from('chat_messages').insert({ ...(lineId ? { id: lineId } : {}), profile_id: profile.id, role: 'assistant', content: line, status: 'complete' })
+          .then(({ error }) => { if (error) console.error('session request: the line was not saved', error) })
+      }
+      return
+    }
+
     const openAsk = parseOpenRequest(userText)
     if (openAsk) {
       persistUserMessage(userText, sent)
@@ -11034,6 +11053,24 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
                                 >
                                   <Timer className="size-4" aria-hidden />
                                   Open the timer
+                                </button>
+                              )
+                              // START / FINISH, FROM THE APP'S OWN LINE (tidy-up item 13): the same Start as Home's, and Exercise's own Finish.
+                              const sessionBtn = msg.role === 'assistant' ? sessionButtonFor(msg.content) : null
+                              if (sessionBtn) return (
+                                <button
+                                  type="button"
+                                  data-testid="chat-session-button"
+                                  data-session-button={sessionBtn}
+                                  onClick={() => {
+                                    if (sessionBtn === 'start' && activeSession.status === 'idle') activeSession.startSession()
+                                    if (sessionBtn === 'finish') requestSessionFinish()
+                                    window.location.hash = tabHash('exercise')
+                                  }}
+                                  className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-full border border-primary/60 px-3.5 text-[0.8125rem] font-medium text-primary-text"
+                                >
+                                  {sessionBtn === 'start' ? (activeSession.status === 'idle' ? <><Play className="size-4" aria-hidden />Start it</> : 'Open it')
+                                    : sessionBtn === 'open' ? 'Open it' : <><Flag className="size-4" aria-hidden />Finish session</>}
                                 </button>
                               )
                               const opened = msg.role === 'assistant' ? openTargetInReply(msg.content) : null
