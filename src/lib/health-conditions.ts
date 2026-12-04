@@ -139,6 +139,9 @@ export function lateExerciseSwapsApply(profile: { health_conditions?: readonly s
   return pregnancyWeeksOn(profile?.due_date ?? null, date) == null || lateInPregnancy(profile, date)
 }
 
+/** Profile's ask while Pregnant is ticked with no due date (his ruling 4 Dec 2026, "Assume later stage"): never blocks. */
+export const DUE_DATE_ASK = "Without your due date, your plan picks exercises as if you're past 28 weeks. Add it and the plan follows your own weeks."
+
 /** Pregnant and 28 weeks or more by the due date. False with no date. */
 export function lateInPregnancy(profile: { health_conditions?: readonly string[] | null; due_date?: string | null } | null | undefined, today: string): boolean {
   if (!isPregnant(profile)) return false

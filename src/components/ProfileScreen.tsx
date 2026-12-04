@@ -15,7 +15,7 @@ import { PAUSE_WORDS, planPausedSince, pausedForDueDateOf } from '@/lib/plan-pau
 import { otherInjuryOutcome, PELVIC_PREGNANCY_LINE } from '@/lib/other-injury'
 import { likeClash, likeRefusal as likeRefusalWords } from '@/lib/named-food-clash'
 import { HURT_KINDS, type HurtKind } from '@/lib/edit-reason'
-import { HEALTH_CONDITION_OPTIONS, healthConditionsOf, hasHealthCondition, healthConditionLine, mealRestrictionsOf, isPregnant, pregnancyWeeksOn } from '@/lib/health-conditions'
+import { HEALTH_CONDITION_OPTIONS, healthConditionsOf, hasHealthCondition, healthConditionLine, mealRestrictionsOf, isPregnant, pregnancyWeeksOn, DUE_DATE_ASK } from '@/lib/health-conditions'
 import { ENJOYED_ACTIVITY_OPTIONS } from '@/lib/pathway'
 import { RUNNING_GOAL_OPTIONS, isRunningGoal, raceDateWords } from '@/lib/running'
 import { MEAL_VARIETY_OPTIONS } from '@/lib/freestyle'
@@ -1588,6 +1588,8 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
                 aria-label="Due date"
               />
               {(() => { const w = pregnancyWeeksOn(profile.due_date ?? null, getLocalDateString(getAppNow(profileId))); return w != null ? <span data-testid="profile-pregnancy-weeks">About {w} weeks</span> : null })()}
+              {/* ASKED, NEVER REQUIRED (his ruling 4 Dec 2026, "Assume later stage"): with no date, exercise choice assumes past 28 weeks. */}
+              {!profile.due_date && <span className="text-foreground/90" data-testid="profile-due-date-ask">{DUE_DATE_ASK}</span>}
             </label>
           )}
           {hasHealthCondition(profile) && (
