@@ -23657,6 +23657,15 @@ Newest first. One line each.
   **Gated:** the noise entry removed from `test:rebuild-offer` §2 with the date and reason beside it; the exact-list assertion now names five fields; five positive checks (offers, says what it changes in plain terms, promises logged work untouched, names no database field, same goal does not offer). **Three mutations, each confirmed to apply:** goal removed from the list → red; the message emptied → two red; the same-goal guard removed → red. `test:profile-restore`, `test:no-forked-state`, `test:silent-writes` green. `test:audit` 17,423 / 17,423 (unchanged) — nothing on the generation path changed, and this is the proof no import leaked. No deploy needed; Settings ships with the Vercel push.
 
 
+
+## 4 Dec 2026 — Lead: round 16 merged (bodyweight progression, warm-ups that suit the day, dumbbell pair prices, the user simulator)
+
+- **Merged:** claude/builder-b3-bodyweight (4a53d10: bodyweight lifts progress from his log with the plan's own gates; warm-up drills suit the day on every route, Ankle Alphabet rehab-only; a dumbbell isolation pair priced at 0.8 of the bar, his shrugs 38 -> 30 kg/hand; two review rounds) and claude/builder-s1-sim (53d31c35: `npm run sim:users`, 3,000 simulated people training 8-16 weeks through the app's own logic, 21+ coaching rules; `test:sim-users` in the sweep).
+- **Known and queued for the next B3 round (second review):** the plan-PRINTED belt route still applies +2.5 kg and ignores "Too hard" (pre-existing, now the only belt rule left to align); knee step-up gate vs the 22 Nov ruling; no belt while pregnant; the warm-up rule on the coach/ban/auto paths; carrying a card-built belt over a deload; rep-target floor; no 20-rep cap for bodyweight-alone lifts; the nudge and the cap. Plus simulator findings F1-F8.
+- **Bundle:** re-download 525 -> 535 (measured 525, on the strict line), first paint 680 -> 686 (measured 681; B3 asked to move the next-step code off the first load), total 3830 (measured 3825).
+- **Full sweep** on the merged tree: 786 ran, 782 passed; fails verify:rls, test:meal-quality, test:schema-parity (no database here) and test:coach-exam-fresh (needs his exam run).
+- **Needs:** chat-gemini deploy (the why-sheet line), frontend on merge.
+
 ## 4 Dec 2026 — Lead: round 15 merged (the watch End, phone changes on the watch, timed holds + the coach's hello, timer and why-in-plan)
 
 - **Merged:** claude/builder-w5-watch (6b929c05: the watch's End runs the phone's own Finish; a swap on the phone reaches the watch; timed holds in seconds with a countdown on both, logged as seconds; two review rounds) and claude/builder-e7-hello (c14c5f0: his "Four, balanced" hello buttons; a video only under his own how-to; the feeling check-in told to the coach as context, the exit-door guard deleted after two review rounds; a bare "start a 40s timer" answered by the app, never replacing a running timer; "why is X in my plan" answered from the app's own reason or honestly not).
