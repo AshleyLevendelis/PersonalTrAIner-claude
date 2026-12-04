@@ -85,6 +85,17 @@ check("TESTERS 6. the niggle answer to the three-way question: the card comes", 
 const p3 = await turn("Sharp, or getting worse", [{ call: { name: "propose_injury_adaptation", args: { affected_area: "knees", duration_days: 7, origin_verbatim_quote: "Sharp, or getting worse" } } }], {}, [{ role: "user", content: "my knee is aching on the step downs" }, { role: "assistant", content: TRIAGE_Q }]);
 check("TESTERS 7. the red-flag answer: no card", !p3.body.proposal && p3.body.offerRefused?.rule === "triaged", p3.body);
 
+// CLAIMS OF THINGS NOT DONE (AI testers, 4 Dec 2026): on a turn with no card, the coach's "recorded" and "starting that
+// now" never reach the screen as written.
+for (const [said, lie] of [
+  ["I'm allergic to sesame", "Your sesame allergy is recorded, so any suggestion containing sesame seeds, sesame oil, tahini, or hummus gets filtered out."],
+  ["my doctor says I need to watch my blood pressure", "From the app's side, your profile has been updated to reflect that you're watching blood pressure."],
+  ["give me 90 seconds rest", "90 seconds on the clock — starting that now."],
+]) {
+  const r = await turn(said, [{ text: lie }, { text: lie }, { text: lie }], {}, [])
+  check(`TESTERS claim refused through the real handler: "${lie.slice(0, 50)}"`, r.status === 200 && typeof r.body.reply === "string" && !r.body.reply.includes(lie.slice(0, 30)) && !r.body.proposal, r.body)
+}
+
 console.log(`\n${ran} checks ran.`);
 if (failures > 0) { console.log(`${failures} FAILED.`); Deno.exit(1); }
 console.log("All silent-tool checks passed.");
