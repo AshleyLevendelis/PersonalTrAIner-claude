@@ -13,7 +13,7 @@
 import { readFileSync, existsSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
-import { stepsToKeep, dayBounds, stepsSourceLine, healthStoreName } from '../src/lib/health-steps'
+import { stepsToKeep, dayBounds, stepsSourceLine, healthStoreName, isPermissionRefusal, syncStepsFromHealth, connectHealthSteps, disconnectHealthSteps, isHealthStepsRefused, type HealthAdapter } from '../src/lib/health-steps'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (p: string) => readFileSync(join(ROOT, p), 'utf8')
@@ -100,6 +100,10 @@ console.log('\n5. Which number a day keeps')
   check('...and is replaced once the phone passes it', stepsToKeep({ steps: 9000, source: 'manual' }, 12000) === 12000)
   check('an earlier phone count is replaced by the newer one', stepsToKeep({ steps: 6400, source: 'healthkit' }, 7100) === 7100)
   check('the same count is not written again', stepsToKeep({ steps: 6400, source: 'health_connect' }, 6400) === null)
+  // His report 4 Dec 2026: a store that loses its source (Samsung Health's sharing off) answers less than this morning,
+  // often 0, and that was written over the morning's count, still labelled "From Health Connect".
+  check('an earlier phone count is never lowered by a later, smaller one (a day\'s steps only go up)', stepsToKeep({ steps: 6400, source: 'health_connect' }, 5100) === null)
+  check('...not even to 0', stepsToKeep({ steps: 6400, source: 'healthkit' }, 0) === null)
   check('a count no day can hold is refused', stepsToKeep(null, 250_000) === null)
   const now = new Date(2026, 10, 20, 15, 30)
   const b = dayBounds('2026-11-20', now)
@@ -110,6 +114,46 @@ console.log('\n5. Which number a day keeps')
     stepsSourceLine({ source: 'healthkit' }) === 'From Apple Health' && stepsSourceLine({ source: 'health_connect' }) === 'From Health Connect' && stepsSourceLine({ source: 'manual' }) === null)
   check('each phone\'s store by its own name', healthStoreName('ios') === 'Apple Health' && healthStoreName('android') === 'Health Connect')
 }
+
+console.log('\n5b. A refused read is said, never silent (his report 4 Dec 2026, "the steps aren\'t picking up from my watch again")')
+await (async () => {
+  const mem = new Map<string, string>()
+  ;(globalThis as { localStorage?: unknown }).localStorage = {
+    getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => { mem.set(k, String(v)) }, removeItem: (k: string) => { mem.delete(k) },
+  }
+  let mode: 'refused' | 'broken' | 'ok' = 'refused'
+  const adapter: HealthAdapter = {
+    platform: 'android',
+    isAvailable: async () => ({ available: true }),
+    requestStepsAccess: async () => true,
+    stepsBetween: async () => {
+      if (mode === 'refused') throw Object.assign(new Error('Missing permission'), { code: 'permission-denied' })
+      if (mode === 'broken') throw new Error('Health Connect is busy')
+      return 0
+    },
+  }
+  ;(globalThis as { __healthAdapterForTest?: HealthAdapter | null }).__healthAdapterForTest = adapter
+  check('the plugin\'s permission refusal is recognised by its code', isPermissionRefusal(Object.assign(new Error('x'), { code: 'permission-denied' })))
+  check('...and by a SecurityException message with no code', isPermissionRefusal(new Error('java.lang.SecurityException: Caller doesn\'t have android.permission.health.READ_STEPS')))
+  check('...and an ordinary failure is not a refusal', !isPermissionRefusal(new Error('Health Connect is busy')) && !isPermissionRefusal(null))
+  const c = await connectHealthSteps()
+  check('switched on', c.ok === true)
+  const r1 = await syncStepsFromHealth('p1', '2026-12-04', new Date(2026, 11, 4, 12))
+  check('a refused read comes back as failed, denied', r1.status === 'failed' && r1.reason === 'denied', r1)
+  check('...and is remembered on the phone, so Profile can say so', isHealthStepsRefused())
+  mode = 'broken'
+  const r2 = await syncStepsFromHealth('p1', '2026-12-04', new Date(2026, 11, 4, 12))
+  check('an ordinary failure comes back as failed, error (not denied)', r2.status === 'failed' && r2.reason === 'error', r2)
+  check('...and does not clear or set the refusal on its own', isHealthStepsRefused())
+  mode = 'ok'
+  const c2 = await connectHealthSteps()
+  check('allowing it again clears the refusal', c2.ok === true && !isHealthStepsRefused())
+  mode = 'refused'
+  await syncStepsFromHealth('p1', '2026-12-04', new Date(2026, 11, 4, 12))
+  disconnectHealthSteps()
+  check('switching it off clears the refusal too (nothing to say about a switch that is off)', !isHealthStepsRefused())
+  delete (globalThis as { __healthAdapterForTest?: unknown }).__healthAdapterForTest
+})()
 
 console.log('\n6. Store icons and the upload key (store work, 20 Nov 2026)')
 {
