@@ -86,7 +86,9 @@ const open = async (query, tab) => {
 // ---------------------------------------------------------------------------
 
 console.log('\nT1. A day already finished, with no record on this phone, is not offered "Start session"\n')
-await open('done=1', 'exercise')
+// seenloaded=1: the lifts were done before today, so the card is an ordinary one (F8, 4 Dec 2026: a never-logged lift's
+// card is a find-your-weight session, where an added set's box is his to fill, so the tick saved nothing).
+await open('done=1&seenloaded=1', 'exercise')
 const t1 = await ev(`(() => ({
   start: !!document.querySelector('[data-testid="hero-start"]'),
   finished: !!document.querySelector('[data-testid="session-finished"]'),
