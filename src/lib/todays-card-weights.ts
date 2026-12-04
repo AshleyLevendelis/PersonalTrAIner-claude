@@ -216,7 +216,7 @@ export function isBodyweightRepLift(ex: Exercise): boolean {
 }
 
 /** Added load open to him for this lift: the plan's own, or a thing in his kit. Never assumed. */
-export function addedLoadSourceOf(ex: Exercise, profile: UserProfile | null | undefined, mesocycle: MesocycleWeek[] | null | undefined): AddedLoadSource | null {
+function addedLoadSourceOf(ex: Exercise, profile: UserProfile | null | undefined, mesocycle: MesocycleWeek[] | null | undefined): AddedLoadSource | null {
   const entry = getExerciseEntry(ex.name)
   const planLoadsIt = !!mesocycle?.some(w => w.days.some(d => d.exercises.some(e => e.name === ex.name && e.suggested_added_load_kg != null)))
   return addedLoadSourceFor({

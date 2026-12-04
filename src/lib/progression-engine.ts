@@ -639,7 +639,7 @@ export async function getAddedLoadProgression(
  * The same rule on rows already read (todaysCardWeights reads a bodyweight lift's last session once and, when it
  * carried a belt, asks this rather than reading again; bodyweight-progression.ts, 4 Dec 2026).
  */
-export function addedLoadProgressionFrom(sessionSets: ExerciseSetLog[], prescribedRepRangeHigh: number): AddedLoadProgression | null {
+function addedLoadProgressionFrom(sessionSets: ExerciseSetLog[], prescribedRepRangeHigh: number): AddedLoadProgression | null {
   if (sessionSets.length === 0) return null
 
   // A session where nothing carried added weight tells us nothing about it —
