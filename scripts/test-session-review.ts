@@ -200,7 +200,9 @@ check('4b. time: the card\'s, else honestSessionMinutes over the plan sets (neve
 check('4c. bests in the phrasebook\'s units, from his logs (getPRBaseline + computeSessionPRs)', /personalBest\(readingFor\(p\.result\)\)/.test(review) && /isPRCacheLoaded\(id\) \? computeSessionPRs\(getPRBaseline\(id, date\), logs\) : null/.test(chat))
 check('4d. ONE resolution of today\'s workout and ONE summary-rows rule: the Exercise tab calls both from here',
   /import \{ summaryRowsOf, resolveTodaysWorkout \} from '@\/lib\/session-review'/.test(panel) && /const workout = resolveTodaysWorkout\(todayCell, borrowedDayName/.test(panel) && !/function summaryRowsOf/.test(panel))
-check('4e. the card publishes its rows only once its weights are read, through the row function', /setTodaysCardShown\(profileId, today, workout \? workout\.exercises\.map\(ex => liveRowExercise\(ex, \{ progressedLoads: w\.loads, progressedAddedLoads: w\.added/.test(panel))
+check('4e. the card publishes its rows only once its weights are read, through the row function, with the offers he took',
+  /setCardWeightsRead\(true\)/.test(panel) && /setCardWeightsRead\(false\)/.test(panel)
+  && /setTodaysCardShown\(profileId, today, cardWeightsRead && workout\s*\? workout\.exercises\.map\(ex => liveRowExercise\(ex, \{ progressedLoads, progressedAddedLoads: addedForRows,/.test(panel))
 const reader = chat.slice(chat.indexOf('const readSessionReview = async'), chat.indexOf('const readAwareness = async'))
 check('4f. the chat\'s today: the tab\'s resolution with the borrowed day and the strip\'s cell, only while it is the tab\'s today',
   reader.length > 400 && /const isToday = today === activeSession\.date/.test(reader) && /readBorrowedDay\(id, today\)/.test(reader) && /resolveTodaysWorkout\(borrowed \? undefined : cell, borrowed, null, liveWeekDays, borrowed \?\? activeSession\.dayName\)/.test(reader))
