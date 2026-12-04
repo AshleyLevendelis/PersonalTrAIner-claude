@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // WHAT A DUMBBELL PAIR IS PRICED AT, BY CATEGORY AND EXPERIENCE (4 Dec 2026, his shrugs: ~38 kg per hand for 2 x 15-18
-// in week 3 on an advanced profile, too heavy). Every 16th grid profile, seeded, every loading week: the per-hand
+// in week 3 on an advanced profile, too heavy). Every 37th grid profile (37 shares no factor with the grid; every 16th was all beginners), seeded, every loading week: the per-hand
 // figure of every dumbbell-pair slot in the isolation categories priced from a bar's figure, plus the categories left
 // alone, so a before/after run shows exactly which numbers moved.
 // ---------------------------------------------------------------------------
@@ -16,7 +16,7 @@ const quiet = <T,>(fn: () => T): T => {
   try { return fn() } finally { console.debug = d; console.warn = w; console.log = l }
 }
 const buckets = new Map<string, number[]>()
-const combos = generateAllCombinations().filter((_, i) => i % 16 === 0)
+const combos = generateAllCombinations().filter((_, i) => i % 37 === 0)
 for (const c of combos) {
   const profile = buildProfile(c)
   const plan = quiet(() => { setRandomSource(seededRngFromKey(comboKey(c))); try { return generateMesocycle(profile) } finally { resetRandomSource() } })

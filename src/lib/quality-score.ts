@@ -1165,7 +1165,8 @@ function scoreSelection(profile: UserProfile, mesocycle: MesocycleWeek[], exclus
       const group = coherenceGroupOf(entry)
       if (!group) continue
       if (!coherenceGroups.has(group)) coherenceGroups.set(group, [])
-      const normalizedKg = labelModeForEntry(entry) !== 'total' ? ex.suggested_load_kg * 2 : ex.suggested_load_kg
+      // At the parent's price too (4 Dec 2026, as exercise-plan.ts's coherence pass): a kickback is half an extension.
+      const normalizedKg = (labelModeForEntry(entry) !== 'total' ? ex.suggested_load_kg * 2 : ex.suggested_load_kg) / (entry.price_fraction ?? 1)
       coherenceGroups.get(group)!.push({ name: ex.name, kg: ex.suggested_load_kg, normalizedKg })
     }
   }

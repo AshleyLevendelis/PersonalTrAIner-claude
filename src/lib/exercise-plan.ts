@@ -4501,14 +4501,17 @@ export function enforceLoadCoherence(days: WorkoutDay[]): void {
   // under their own price, median x1.33, at most x2.25 (a pushdown held at 7.5 kg beside a 5 kg kickback). The scorer
   // has always compared on the body (quality-score.ts, "the per-side x2 below"). This pass only ever LOWERS a weight,
   // so comparing correctly can never take one above the lift's own price.
-  const onBody = (kg: number, entry: ExerciseEntry) => labelModeForEntry(entry) !== 'total' ? kg * 2 : kg
+  // ...AND AT ITS PARENT'S PRICE (4 Dec 2026): a lighter variant is priced at a FRACTION of its parent on purpose
+  // (price_fraction: a kickback is half an extension), so it is compared as the parent it stands for. Read raw, a 4 kg
+  // kickback held an intermediate's pushdown at 15 kg once dumbbell pairs stopped carrying the bar's whole figure.
+  const onBody = (kg: number, entry: ExerciseEntry) => (labelModeForEntry(entry) !== 'total' ? kg * 2 : kg) / (entry.price_fraction ?? 1)
   for (const items of groups.values()) {
     if (items.length < 2) continue
     const min = Math.min(...items.map(i => onBody(i.ex.suggested_load_kg!, i.entry)))
     if (min <= 0) continue
     const ceiling = min * SAME_MUSCLE_GROUP_MAX_RATIO
     for (const { ex, entry } of items) {
-      if (onBody(ex.suggested_load_kg!, entry) > ceiling) clampForCoherence(ex, entry, onBody(1, entry) === 2 ? ceiling / 2 : ceiling)
+      if (onBody(ex.suggested_load_kg!, entry) > ceiling) clampForCoherence(ex, entry, ceiling / onBody(1, entry))
     }
   }
 }

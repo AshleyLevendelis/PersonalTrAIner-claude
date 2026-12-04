@@ -63,5 +63,11 @@ const fine = day([{ name: 'Machine Shrug', kg: 60 }, { name: 'Dumbbell Shrugs', 
 quiet(() => enforceLoadCoherence(fine as never))
 check('5b. ...and a coherent pair is left alone', (fine[0].exercises[1] as { suggested_load_kg: number }).suggested_load_kg === 24)
 
+console.log('\n6. A lighter variant is compared as the parent it stands for')
+// A kickback is priced at half an extension (price_fraction); read raw it held the day's pushdown under its own price.
+const tri = day([{ name: 'Dumbbell Tricep Kickback', kg: 4 }, { name: 'Tricep Pushdowns', kg: 22.5 }])
+quiet(() => enforceLoadCoherence(tri as never))
+check('6a. a 4 kg kickback no longer pulls a 22.5 kg pushdown down', (tri[0].exercises[1] as { suggested_load_kg: number }).suggested_load_kg === 22.5, tri[0].exercises)
+
 console.log(`\n${ran} checks ran, ${failures} failed`)
 if (failures > 0) process.exit(1)
