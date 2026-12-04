@@ -1144,7 +1144,7 @@ async function main() {
     check('14b. today\'s rows and the days ahead both say which are holds, and which are held each side', (tp.match(/rowEx\.prescription_type === 'time' \? \{ timed: true/g) ?? []).length === 2)
     const m14 = strip(read(`${W}MainActivity.java`))
     check('14c. on the watch a hold\'s button is "Start 40s" and opens the countdown; a rep set\'s is "Log set"',
-      /mint\(hold \? LiftFlow\.holdStart\(reps, x\.perSide\) : "Log set"[\s\S]{0,120}if \(hold\) showHold\(s, x, reps\); else setDone\(s, x\);/.test(m14))
+      /boolean hold = LiftFlow\.timed\(x\.reps\);/.test(m14) && /mint\(hold \? LiftFlow\.holdStart\(reps, x\.perSide\) : "Log set"[\s\S]{0,120}if \(hold\) showHold\(s, x, reps\); else setDone\(s, x\);/.test(m14))
     check('14d. the countdown logs the set at its end with the seconds held, Stop with the seconds reached, nothing before the hold began',
       /if \(h\[0\] == LiftFlow\.HOLD_DONE\) \{ logHold\(h\[3\]\); return; \}/.test(m14) && /if \(h\[3\] <= 0\) \{ holding = null; showLog\(\); return; \}\s*logHold\(h\[3\]\);/.test(m14)
       && /TodayStore\.setReps\(this, x, Math\.max\(1, seconds\)\);\s*setDone\(/.test(m14))
