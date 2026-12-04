@@ -81,7 +81,7 @@ export interface WatchDay { date: string; title: string; rows: WatchRow[]; cardi
 const watchCardio = (c: WatchCardio | null | undefined) => (c ? { ...c, onFoot: tracksSteps(c.activity) } : undefined)
 
 /** The reps the watch is sent: a timed row's seconds always end in "s" ("40-55" becomes "40-55s"). */
-export function watchReps(r: Pick<WatchRow, 'reps' | 'timed'>): string {
+function watchReps(r: Pick<WatchRow, 'reps' | 'timed'>): string {
   const reps = String(r.reps ?? '').trim()
   return r.timed && reps && !/s(ec\w*)?$/i.test(reps) ? `${reps}s` : reps
 }
