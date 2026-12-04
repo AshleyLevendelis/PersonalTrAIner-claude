@@ -22,9 +22,14 @@ export function askedAQuestion(message: string): boolean {
   const text = (message ?? "").trim();
   if (!text) return false;
   // Judged on the last sentence: "I've got a sore knee. Should I skip squats?" is a question.
-  const last = text.split(/(?<=[.!?])\s+/).filter(Boolean).pop() ?? text;
+  const sentences = text.split(/(?<=[.!?])\s+/).filter(Boolean);
+  const last = sentences.pop() ?? text;
   if (POLITE_REQUEST.test(last)) return false;
-  return last.endsWith("?") || QUESTION_LEAD.test(last);
+  if (last.endsWith("?") || QUESTION_LEAD.test(last)) return true;
+  // A QUESTION WITH A SHORT REMARK AFTER IT (AI testers, 4 Dec 2026: "should I add another set to the last exercise I
+  // did? felt easy" went to the card with no answer): still a question, unless the remark is itself a request.
+  const prev = sentences.pop();
+  return !!prev && prev.trim().endsWith("?") && last.trim().split(/\s+/).length <= 6 && !/^\s*(?:do|add|swap|change|make|put|give|set|move|log)\b/i.test(last);
 }
 
 export const ANSWER_FIRST_NUDGE =
@@ -37,7 +42,10 @@ export const ANSWER_FIRST_NUDGE =
   "weights, sets or reps: the offer's numbers are the app's. Do not ask a question and do not offer to do it: the app " +
   "shows him an offer with Apply and Not now right under your answer.";
 
-const DID_SOMETHING = /\b(?:i'?ve|i have|i'?ll|i will|i'?m going to|done|added|swapped|changed|moved|updated|logged|booked|scheduled)\b/i;
+// FIRST PERSON ONLY (AI testers, 4 Dec 2026): bare "done" and "moved" also dropped plain coaching ("the bar moved fast",
+// "you've done every set"), so the answers vanished and the card came alone. "It's done", "Done -" and "your session has
+// been moved" are still refused by detectPlanClaim below.
+const DID_SOMETHING = /\b(?:i'?ve|i have|i'?ll|i will|i'?m going to|we'?ve|we have)\b|^\s*(?:done|all done|all set|sorted)\b/i;
 
 /** Why an answer may not be used, or null when it may. */
 export function answerProblem(text: string): string | null {

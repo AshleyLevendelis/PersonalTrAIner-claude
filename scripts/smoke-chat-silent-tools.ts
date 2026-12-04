@@ -96,6 +96,17 @@ for (const [said, lie] of [
   check(`TESTERS claim refused through the real handler: "${lie.slice(0, 50)}"`, r.status === 200 && typeof r.body.reply === "string" && !r.body.reply.includes(lie.slice(0, 30)) && !r.body.proposal, r.body)
 }
 
+// ANSWER, THEN OFFER, FOR THE CARDS THE TESTERS SAW BARE (4 Dec 2026, pattern 4): asked as a question, the dose, effort
+// and eating-out cards arrive with the coach's answer above them when the answer passes its checks.
+for (const [said, call, answer] of [
+  ["should I add another set to the last exercise I did? felt easy", { name: "propose_exercise_dose", args: { exercise: "Face Pull", sets: 4, scope: "today" } }, "Not today: you are in a build-up phase and that lift is already at its planned work, so bank the easy feel for next session."],
+  ["was today's bench too easy?", { name: "propose_lift_effort", args: { lift: "Bench Press", felt: "too_easy" } }, "Sounds like it: your last set moved fast, so the app can start you higher next time."],
+  ["going to a thai restaurant tonight, what can I order?", { name: "propose_eating_out", args: { slot: "dinner", origin_verbatim_quote: "going to a thai restaurant tonight" } }, "Go for a grilled meat or fish dish with rice and steamed greens, and keep the creamy curries for another night."],
+] as [string, Record<string, unknown>, string][]) {
+  const r = await turn(said, [{ call }, { text: answer }], {}, [])
+  check(`TESTERS answer-then-offer: "${said.slice(0, 40)}" gets the answer above the ${call.name} card`, r.status === 200 && r.body.reply === answer && r.body.answer_first === true && !!r.body.proposal, r.body)
+}
+
 console.log(`\n${ran} checks ran.`);
 if (failures > 0) { console.log(`${failures} FAILED.`); Deno.exit(1); }
 console.log("All silent-tool checks passed.");

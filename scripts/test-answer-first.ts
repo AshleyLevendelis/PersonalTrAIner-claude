@@ -38,6 +38,14 @@ async function main() {
   for (const r of requests) check(`a request: "${r}"`, !askedAQuestion(r))
 
   console.log('\n2. An answer is used only when it answers and claims nothing')
+  // AI TESTERS, 4 Dec 2026: their exact message, a question with a remark after it, came back as a bare card.
+  check('a question with a short remark after it is a question: "should I add another set to the last exercise I did? felt easy"', askedAQuestion('should I add another set to the last exercise I did? felt easy'))
+  check('...but a request after the question is a request: "should I? add a set to my rows"', !askedAQuestion('should I? add a set to my rows'))
+  check('...and a long statement after it is not read as the question\'s remark', !askedAQuestion('was it heavy? I think the last set of squats moved slower than the first three did today.'))
+  // ...and plain coaching words no longer throw the answer away.
+  check('"the bar moved fast" is coaching, not a claim', answerProblem('Sounds like it: the bar moved fast on your last set, so the app can start you higher next time.') === null, answerProblem('Sounds like it: the bar moved fast on your last set, so the app can start you higher next time.'))
+  check('"you\'ve done every set" is a fact, not a claim', answerProblem("Not today: you've done every set on the plan and this is a build-up week, so bank the easy feel.") === null)
+  check('...while "I\'ve added it" and "your session has been moved" are still refused', answerProblem("Yes, I've added it for you.") === 'says something was done' && answerProblem('Yes, your session has been moved to Thursday.') === 'says something was done')
   check('a short yes-and-why is used', answerProblem('Yes, leg press is a good call while your knee settles: it loads the quads without the balance demand.') === null)
   const bad: [string, string][] = [
     ['', 'empty'],
