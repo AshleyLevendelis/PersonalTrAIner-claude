@@ -16,7 +16,7 @@
  *   5. The coach's server uses it on every non-floor plain reply.
  */
 import { readFileSync } from 'node:fs'
-import { shapeProblem, voicePass, checkRewrite, voicePrompt, markersOf, mustNotRewrite, safetySentencesOf, EDIT_OVER_CHARS } from '../supabase/functions/chat-gemini/voice-pass'
+import { asksDirectQuestion, shapeProblem, voicePass, checkRewrite, voicePrompt, markersOf, mustNotRewrite, safetySentencesOf, EDIT_OVER_CHARS } from '../supabase/functions/chat-gemini/voice-pass'
 
 let ran = 0, failures = 0
 const check = (label: string, ok: boolean, extra?: unknown) => {
@@ -119,7 +119,19 @@ async function main() {
     [safetySentencesOf('Cues:\n1. Brace.\n2. Stop if it hurts.'), safetySentencesOf('Cues:\n1) Brace.\n2) Stop if it hurts.')])
   check('...and the brief tells the editor to keep it word for word', voicePrompt(HOWTO, 'how do I do a romanian deadlift', null).includes('word for word') && voicePrompt(HOWTO, 'how do I do a romanian deadlift', null).includes('"Stop if you feel a sharp pain in your lower back."'))
   check('...while a draft with no warning asks for nothing extra', !voicePrompt(ESSAY, 'why', null).includes('word for word'))
-  check('the editor sends the deciding question alone when the draft fixed first (exam run of 3 Dec 2026, asks)', /the fix came too soon: send a short reaction to what they said and that question alone/.test(voicePrompt(ESSAY, 'x', null)))
+  check('the editor sends the deciding question alone when the draft fixed first (exam run of 3 Dec 2026, asks)', /the fix came too soon: send a short reaction to what they said and that question alone/.test(voicePrompt(ESSAY, 'my bench has stalled at 80', null)))
+  check('...but never when he asked a direct question: the answer stays', !/the fix came too soon/.test(voicePrompt(ESSAY, 'how much protein should I have?', null)) && /the answer to it stays/.test(voicePrompt(ESSAY, 'how much protein should I have?', null)))
+  check('...a question without a question mark is still direct', asksDirectQuestion('should I train today') && !asksDirectQuestion('my bench has stalled at 80'))
+  check('...and a question mark alone makes it direct', asksDirectQuestion('protein after training?'))
+  check('...the editor is told to drop the dropped fix\'s buttons too', /leave the fix out, with its \[QUICK_REPLIES\] line too/.test(voicePrompt(ESSAY, 'my bench has stalled at 80', null)))
+  const FIXQL = 'Take 10% off and add a pause at the bottom.\nWhere does it stall? [QUICK_REPLIES: "Lighten it" | "Leave it"]\n[LESSON: progressive-overload]'
+  check('...only the buttons: a lesson marker kept is fine', checkRewrite('That is frustrating. Where in the rep does it stall?\n[LESSON: progressive-overload]', FIXQL, 'my bench has stalled at 80').ok)
+  check('...a lesson marker dropped with them is refused', !checkRewrite('That is frustrating. Where in the rep does it stall?', FIXQL, 'my bench has stalled at 80').ok)
+  const FIXQ = 'Take 10% off and add a pause at the bottom.\nWhere does it stall? [QUICK_REPLIES: "Lighten it" | "Leave it"]'
+  check('a dropped fix may take its buttons with it', checkRewrite('That is frustrating. Where in the rep does it stall?', FIXQ, 'my bench has stalled at 80').ok)
+  check('...not when he asked a direct question', !checkRewrite('That is frustrating. Where in the rep does it stall?', FIXQ, 'why has my bench stalled at 80?').ok)
+  check('...not when the edit does not end on the question', !checkRewrite('That is frustrating. Take a pause at the bottom.', FIXQ, 'my bench has stalled at 80').ok)
+  check('...and never another marker dropped or added', !checkRewrite('Where in the rep does it stall? [QUICK_REPLIES: "Top" | "Bottom"]', FIXQ, 'my bench has stalled at 80').ok)
   check('...and acknowledges a bad session kindly before any fix (warm)', /the first line says so kindly in a few words before any fix/.test(voicePrompt(ESSAY, 'x', null)))
   const KEPT = "Hinge at the hips with the bar close.\nStop if you feel a sharp pain in your lower back.\nYou should feel it in your hamstrings, which is the point of the lift."
   const DROPPED = "Hinge at the hips with the bar close.\nYou should feel it in your hamstrings, which is the point of the lift."
