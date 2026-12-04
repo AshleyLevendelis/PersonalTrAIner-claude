@@ -379,3 +379,21 @@ export function readGroceryBuildMemo(profileId?: string): GroceryBuildMemo | nul
 export function writeGroceryBuildMemo(profileId: string, memo: GroceryBuildMemo): void {
   try { localStorage.setItem(buildMemoKey(profileId), JSON.stringify(memo)) } catch { /* private window — the screen falls back to "Day 1" */ }
 }
+
+/**
+ * WHAT "SHARE THE LIST" SENDS (his ruling 4 Dec 2026, "Build as recommended", item 6): the items still to buy, as text
+ * grouped by aisle in the list's own aisle order, each with the amount the row shows. It sent "My shopping list" and
+ * nothing else (app map, GAP-NUT-11). Ticked items are left out: they are in the trolley. Null when nothing is left,
+ * so the button is never a way to send an empty message.
+ */
+export function shareListText(items: readonly Pick<GroceryItemRow, 'display_name' | 'quantity' | 'unit' | 'category' | 'checked'>[]): string | null {
+  const left = items.filter(i => !i.checked)
+  if (left.length === 0) return null
+  const lines = [`Shopping list · ${left.length} item${left.length === 1 ? '' : 's'}`]
+  for (const aisle of Object.keys(GROCERY_AISLE_LABEL) as GroceryCategory[]) {
+    const inAisle = left.filter(i => (GROCERY_AISLE_LABEL[i.category] ? i.category : 'other') === aisle)
+    if (inAisle.length === 0) continue
+    lines.push('', GROCERY_AISLE_LABEL[aisle], ...inAisle.map(i => `• ${i.display_name} · ${formatShoppingQuantity(i).primary}`))
+  }
+  return lines.join('\n')
+}

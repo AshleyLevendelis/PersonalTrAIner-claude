@@ -12,7 +12,7 @@ import { startDriver } from './driver-kit.mjs'
 const d = await startDriver({ port: 9977, page: 'profile.html', name: 'health-steps', timeoutMs: 300_000 })
 const { send, ev, check, wait, go, until, shoot, clickAt, finish } = d
 
-const ROW = 'Steps from your phone'
+const ROW = 'Steps'
 const rowValue = () => ev(`document.querySelector('[data-profile-row=${JSON.stringify(ROW)}]')?.textContent ?? null`)
 const sheet = () => ev(`document.querySelector('[data-profile-sheet="health"]')?.textContent ?? ''`)
 const state = () => ev(`document.querySelector('[data-health-steps]')?.getAttribute('data-health-steps') ?? null`)
@@ -33,7 +33,7 @@ const tap = async sel => { await ev(`document.querySelector('${sel}')?.click()`)
 
 console.log('\n  1. IN A BROWSER THERE IS NO SWITCH')
 await openProfile('')
-check('1a. no "Steps from your phone" row when the app is not the phone app', (await rowValue()) === null, await rowValue())
+check('1a. no "Steps" row when the app is not the phone app', (await rowValue()) === null, await rowValue())
 
 console.log('\n  2. ON AN IPHONE: OFFERED, ASKED FOR STEPS ONLY, THEN ON')
 await openProfile('&health=ios')
@@ -106,15 +106,19 @@ check('5a. switched off: no step count read from the phone and none saved', !JSO
 
 console.log('\n  6. HEART RATE FROM THE WATCH (his ruling 24 Nov 2026, "1 + 2"): its own switch, read only')
 await openProfile('&health=android')
-await openSheet()
+// Its own row since 4 Dec 2026 (Phone & watch: "Heart rate & strap").
+await ev(`document.querySelector('[data-profile-row="Heart rate & strap"]')?.click()`)
+await until(() => ev(`!!document.querySelector('[data-profile-sheet="heart"]')`), v => v === true, 30)
+await wait(300)
+const sheetH = () => ev(`document.querySelector('[data-profile-sheet="heart"]')?.textContent ?? ''`)
 const heartState = () => ev(`document.querySelector('[data-health-heart]')?.getAttribute('data-health-heart') ?? null`)
-check('6a. the sheet has a heart rate switch, off, saying it reads heart rate only and writes nothing', (await heartState()) === 'off' && /heart rate only/.test(await sheet()) && /writes nothing/.test(await sheet()), await sheet())
+check('6a. the sheet has a heart rate switch, off, saying it reads heart rate only and writes nothing', (await heartState()) === 'off' && /heart rate only/.test(await sheetH()) && /writes nothing/.test(await sheetH()), await sheetH())
 const before6 = JSON.parse((await calls()) ?? '[]').filter(c => c && c.request).length
 await ev(`document.querySelector('[data-heart-connect]')?.click()`)
 await until(() => heartState(), v => v === 'on', 30)
 const heartCalls = JSON.parse((await calls()) ?? '[]').filter(c => c && c.request).slice(before6)
 check('6b. the tap asked the phone for heart rate and resting heart rate, nothing else', heartCalls.length === 1 && JSON.stringify(heartCalls[0].request) === '["heartRate","restingHeartRate"]', heartCalls)
-check('6c. it is on, remembered on the phone, and says what it shows', (await heartState()) === 'on' && (await ev(`localStorage.getItem('fitplan_health_heart_connected')`)) === '1' && /resting heart rate/.test(await sheet()))
+check('6c. it is on, remembered on the phone, and says what it shows', (await heartState()) === 'on' && (await ev(`localStorage.getItem('fitplan_health_heart_connected')`)) === '1' && /resting heart rate/.test(await sheetH()))
 await shoot('health-heart-profile')
 
 console.log('\n  7. HOME: THE RESTING HEART RATE, THIS WEEK AGAINST LAST')

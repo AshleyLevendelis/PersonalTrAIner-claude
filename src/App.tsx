@@ -3984,6 +3984,7 @@ function App() {
         backLabel={activeTab === 'chat' ? 'Chat' : activeTab === 'dashboard' ? 'Home' : activeTab[0].toUpperCase() + activeTab.slice(1)}
         calorieTarget={macros?.calories ?? null}
         onPlanPause={handlePlanPause}
+        onReplayTour={replayAppTour}
         onNewPlan={() => {
           setActiveAdaptationsForReset([])
           if (profile?.id) getActiveAdaptations(profile.id).then(setActiveAdaptationsForReset).catch(console.error)

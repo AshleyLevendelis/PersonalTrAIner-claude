@@ -69,7 +69,7 @@ export function GroceryScreen({
         pinsByDate={pinsByDate}
         mealShape={mealShape}
         labelLines={labelLines}
-        header={({ left, compact }) => (
+        header={({ left, compact, shareText }) => (
           <header data-testid="grocery-topbar" className="shrink-0 bg-background" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
             <div className="relative flex h-[52px] items-center pl-3 pr-1.5">
               <button
@@ -91,7 +91,7 @@ export function GroceryScreen({
                 Grocery · <span className="tabular-mono text-primary-text">{left} left</span>
               </p>
               <div className="ml-auto flex items-center">
-                {canShare && (
+                {canShare && shareText && (
                   <button
                     type="button"
                     aria-label="Share the list"
@@ -102,7 +102,7 @@ export function GroceryScreen({
                       // OFFERED ONLY WHERE IT WORKS. The button is not rendered
                       // at all without navigator.share, rather than rendered
                       // and silently doing nothing.
-                      void navigator.share({ title: 'Grocery list', text: 'My shopping list' }).catch(() => {})
+                      void navigator.share({ title: 'Shopping list', text: shareText }).catch(() => {})
                     }}
                   >
                     <Share2 className="size-4" aria-hidden />

@@ -210,7 +210,7 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
             </button>
           </div>
           {sync === 'phone' && plans.length > 0 && (
-            <p className="mt-2 text-[0.75rem] text-muted-foreground" data-testid="own-sync-phone">Saved on this phone. They reach your other phones once the update is switched on.</p>
+            <p className="mt-2 text-[0.75rem] text-muted-foreground" data-testid="own-sync-phone">Saved on this phone. Another phone won't show them yet.</p>
           )}
           <button type="button" className="mt-1 min-h-11 text-[0.8125rem] text-muted-foreground" data-testid="own-chooser-cancel" onClick={() => setChoosing(false)}>Cancel</button>
         </div>
