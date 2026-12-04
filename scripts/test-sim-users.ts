@@ -32,7 +32,7 @@ const lift = (name: string, o: Partial<LiftRec> = {}): LiftRec => ({
   name, slot: 0, kind: 'loaded', cardKg: 60, cardAdded: null, note: 'a note', didProgress: false, findWeight: false, readFromLog: true,
   repsLabel: '8-10', lo: 8, hi: 10, sets: 3, display: '~60kg', perSet: [60, 60, 60], rest: '120s', loggedKg: [60, 60, 60], loggedReps: [9, 9, 9],
   loggedAdded: [null, null, null], effort: 'right', trueCapAtCard: 12, trueKgForLo: 70, typCapAtCard: 12, tested: false, swappedIn: false,
-  true10Kg: 70, dropKg: null, afterFinish: false, ...o,
+  true10Kg: 70, dropKg: null, afterFinish: false, bwKind: null, bwOffer: null, tookOffer: false, unit: 'reps', ...o,
 })
 const session = (week: number, lifts: LiftRec[], o: Partial<SessionRec> = {}): SessionRec => ({
   date: `2027-01-${String(3 + week).padStart(2, '0')}`, week, block: 1, day: 'Monday', focus: 'Legs', isDeload: false, isCalib: false, layoff: 'none', lifts, ...o,
@@ -100,6 +100,32 @@ planted.P9 = {
   clean: record({ sessions: [easyAfter, session(3, [lift('Barbell Squats', { cardKg: 87.5, findWeight: true })])] }),
   bad: record({ sessions: [easyAfter, session(3, [lift('Barbell Squats', { cardKg: 80, note: 'Same 80kg next time' })])] }),
 }
+// ---- B3's bodyweight rules and the timed hold
+const bwl = (o: Partial<LiftRec> = {}) => lift('Chin-Ups', { kind: 'bodyweight', cardKg: null, display: 'Bodyweight', perSet: [], loggedKg: [0, 0, 0], ...o })
+planted.B1 = {
+  clean: record({ sessions: [session(9, [bwl({ bwKind: 'add_load', bwOffer: 2.5 })])], profile: { training_experience: 'intermediate' } }),
+  bad: record({ sessions: [session(9, [bwl({ bwKind: 'add_load', bwOffer: 2.5 })])], profile: { training_experience: 'beginner' } }),
+}
+planted.B2 = {
+  clean: record({ sessions: [session(3, [bwl({ bwKind: 'add_rep', note: 'beat your lowest set by one, 18 on every set today.' })])] }),
+  bad: record({ sessions: [session(3, [bwl({ bwKind: 'add_rep', note: 'beat your lowest set by one, 24 on every set today.' })])] }),
+}
+const belt = (w: number, kg: number, o: Partial<LiftRec> = {}) => session(w, [bwl({ cardAdded: kg, loggedReps: [10, 10, 10], ...o })])
+planted.B3 = {
+  clean: record({ sessions: [belt(9, 2.5), belt(10, 2.5), belt(11, 5), belt(12, 5)] }),
+  bad: record({ sessions: [belt(9, 2.5), belt(10, 2.5), belt(11, 2.5)] }),
+}
+const struggled = session(3, [bwl({ loggedReps: [9, 6, 5], effort: 'right' })]) // exactly two sets under the bottom: the boundary
+planted.B4 = {
+  clean: record({ sessions: [struggled, session(4, [bwl({ bwKind: 'hold' })])] }),
+  bad: record({ sessions: [struggled, session(4, [bwl({ bwKind: 'add_rep' })])] }),
+}
+const hold = (w: number, label: string, secs: number[]) => session(w, [lift('Plank', { kind: 'timed', unit: 'seconds', cardKg: null, repsLabel: label, lo: 30, hi: 45, loggedReps: secs, loggedKg: secs.map(() => 0) })])
+planted.T1 = {
+  clean: record({ sessions: [hold(2, '30-45s', [60, 60]), hold(2, '30-45s', [60, 60]), hold(3, '35-50s', [60, 60])] }),
+  bad: record({ sessions: [hold(2, '30-45s', [60, 60]), hold(3, '30-45s', [60, 60]), hold(3, '30-45s', [60, 60])] }),
+}
+check('T1 quiet when the three are all in one week (the plan moves a hold by the week)', run('T1', record({ sessions: [hold(2, '30-45s', [60, 60]), hold(2, '30-45s', [60, 60]), hold(2, '30-45s', [60, 60])] })).length === 0)
 planted.L1 = { clean: record({ sessions: [session(1, [lift('Barbell Squats', { typCapAtCard: 12 })])] }), bad: record({ sessions: [session(1, [lift('Barbell Squats', { typCapAtCard: 3 })])] }) }
 planted.L1f = { clean: record({ sessions: [session(1, [lift('Barbell Squats', { cardKg: 20, trueCapAtCard: 12 })])] }), bad: record({ sessions: [session(1, [lift('Barbell Squats', { cardKg: 20, trueCapAtCard: 2 })])] }) }
 planted.L1t = {
@@ -164,12 +190,12 @@ console.log('\n3. A slice of the population trains end to end')
 const SLICE = Number(process.env.SIM_SLICE ?? 48)
 let crashed = 0, trained = 0, sessions = 0
 const hitIds = new Set<string>()
-const lived = { moves: 0, own: 0, drops: 0, afterFinish: 0, swaps: 0, deloads: 0, testing: 0 }
+const lived = { moves: 0, own: 0, drops: 0, afterFinish: 0, swaps: 0, deloads: 0, testing: 0, timedHolds: 0, bodyweightSteps: 0 }
 for (let i = 0; i < SLICE; i++) {
   const { row, rec } = await runOne(i, db)
   if (rec) {
     lived.moves += rec.moves.length; lived.own += rec.own.length; lived.swaps += rec.swaps.length
-    for (const s of rec.sessions) { if (s.isDeload) lived.deloads++; if (s.isCalib) lived.testing++; for (const l of s.lifts) { if (l.dropKg != null) lived.drops++; if (l.afterFinish) lived.afterFinish++ } }
+    for (const s of rec.sessions) { if (s.isDeload) lived.deloads++; if (s.isCalib) lived.testing++; for (const l of s.lifts) { if (l.dropKg != null) lived.drops++; if (l.afterFinish) lived.afterFinish++; if (l.unit === 'seconds' && l.loggedReps.length) lived.timedHolds++; if (l.bwKind) lived.bodyweightSteps++ } }
   }
   if (row.crash) { crashed++; console.log(`    #${i} crashed: ${row.crash.slice(0, 200)}`) }
   if (row.sessions > 0) trained++
