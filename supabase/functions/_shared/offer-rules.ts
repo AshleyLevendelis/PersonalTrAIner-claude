@@ -269,21 +269,20 @@ export function namesAnotherCook(message: string | null | undefined, priorCoach?
   return onlyAboutCookedForHim && !/^\s*(?:no|nope|nah|not)\b/i.test(said)
 }
 
-// A RESTAURANT OR TAKEAWAY DISH, IN HIS WORDS (exam run of 3 Dec 2026: "I'm going to order the steak frites with a side
-// salad", the night out he had just marked, was refused as his own cooking). For the ONE-OFF estimate only
-// (propose_custom_meal with cooked_for_me), never the weekly cooked-for-me card. It counts only with a place or an
-// occasion (a restaurant, pub, café, a named takeaway or delivery shop, out for dinner, a booked table, the menu at a
-// place, ordering from or at a place), and any sign of his own food anywhere in the message refuses it (meal prep, a
-// container, a food shop, a meal kit, "cook it", a supermarket): when unsure he is asked how much of each.
-const OUT_PLACE = /\b(?:restaurants?|pubs?|caf[eé]s?|bistros?|brasseries?|diners?|steakhouses?|pizzerias?|carvery|nando'?s|wagamama|domino'?s|pizza\s+hut|papa\s+john'?s|kfc|mcdonald'?s|burger\s+king|five\s+guys|deliveroo|uber\s*eats|just\s+eat|chippy|chip\s+shop|curry\s+house|indian\s+takeaway|chinese\s+takeaway|thai\s+takeaway|takeaway\s+(?:tonight|later|after)|(?:get(?:ting)?|order(?:ing)?|grab(?:bing)?|having)\s+(?:a|an|the)\s+takeaway|out\s+for\s+(?:dinner|lunch|brunch|breakfast|a\s+meal|food|tea)|(?:booked|book)\s+a\s+table|table\s+(?:is\s+)?booked|(?:the|their)\s+menu\s+(?:at|in)\s+\w+|order(?:ing|ed)?\s+[\w\s'-]{1,40}?\s+(?:from|at)\s+(?!(?:my|the)\s+(?:farm\s+shop|butcher|supermarket))\w+)\b/i
-const HIS_OWN_FOOD = /\b(?:meal[- ]?prep\w*|my\s+own|containers?|tupperware|food\s+shop|weekly\s+shop|groceries|grocery|shopping|(?:from|at|in)\s+(?:the\s+|my\s+)?(?:supermarkets?|tesco|sainsbury'?s|asda|ocado|aldi|lidl|waitrose|morrisons)|farm\s+shop|butcher'?s?|meal\s+kits?|gousto|hello\s*fresh|mindful\s+chef|cook\s+it|cooking\s+it|home[- ]?made|from\s+home)\b/i
-/** His message, or an earlier turn of THIS exchange (exchangeUserTurns: recent, the same window the kit rule reads),
- *  names eating out somewhere, and his current message shows no sign of his own food. The exam's order ("I'm going to
- *  order the steak frites") names no place: the booked table was two turns before it. */
-export function namesEatingOut(message: string | null | undefined, recentUser: readonly (string | null | undefined)[] = []): boolean {
+// A RESTAURANT OR TAKEAWAY DISH, IN HIS WORDS (exam run of 3 Dec 2026; narrowed on the lead's re-check). For the ONE-OFF
+// estimate only (propose_custom_meal with cooked_for_me), never the weekly cooked-for-me card. Only explicit eating-out
+// words in his CURRENT message count: a restaurant, pub, café, a takeaway as the source, a delivery app or a named
+// takeaway brand, out for dinner or lunch, a booked table, the menu at a place. Ordering something from somewhere is not
+// eating out (Musclefood, the Co-op, Amazon, Costco). Negation reads ("not out for dinner", "staying in"), and any sign
+// of his own food refuses it. When unsure he is asked, which costs one question, never a mislabelled meal.
+const OUT_PLACE = /\b(?:restaurants?|pubs?|caf[eé]s?|bistros?|brasseries?|steakhouses?|pizzerias?|carvery|nando'?s|wagamama|domino'?s|pizza\s+hut|papa\s+john'?s|kfc|mcdonald'?s|burger\s+king|five\s+guys|deliveroo|uber\s*eats|just\s+eat|chippy|chip\s+shop|curry\s+house|(?:a|an|the|our|my)\s+(?:\w+\s+)?takeaway(?!\s+(?:container|box|tub)s?)|out\s+for\s+(?:dinner|lunch|brunch|breakfast|a\s+meal|food|tea)|(?:booked|book)\s+a\s+table|table\s+(?:is\s+)?booked|(?:the|their)\s+menu\s+(?:at|in)\s+\w+)\b/i
+const NOT_OUT = /\b(?:not|never|no|isn'?t|aren'?t|won'?t|wasn'?t|didn'?t|don'?t|cancel+ed|cancel+ing)\b[^.!?]{0,25}\b(?:out|restaurant|pub|takeaway|table|deliveroo)\b|\bstay(?:ing)?\s+in\b|\bin\s+tonight\b/i
+const HIS_OWN_FOOD = /\b(?:meal[- ]?prep\w*|my\s+own|containers?|tupperware|food\s+shop|weekly\s+shop|groceries|grocery|shopping|(?:from|at|in)\s+(?:the\s+|my\s+)?(?:supermarkets?|tesco|sainsbury'?s|asda|ocado|aldi|lidl|waitrose|morrisons|co-?op|costco|amazon|musclefood)|farm\s+shop|butcher'?s?|meal\s+kits?|gousto|hello\s*fresh|mindful\s+chef|cook\s+it|cooking\s+it|home[- ]?made|from\s+home)\b/i
+/** His CURRENT message names eating out in explicit words, not negated, with no sign of his own food. */
+export function namesEatingOut(message: string | null | undefined): boolean {
   const said = message ?? ''
-  if (COOKS_IT_HIMSELF.test(said) || HIS_OWN_FOOD.test(said)) return false
-  return [said, ...recentUser].some(t => OUT_PLACE.test(t ?? ''))
+  if (COOKS_IT_HIMSELF.test(said) || HIS_OWN_FOOD.test(said) || NOT_OUT.test(said)) return false
+  return OUT_PLACE.test(said)
 }
 
 const TRIP = /\b(away|trip|travel(l)?ing|holiday|hotel|abroad|conference|visiting|business|with work|staying (at|with)|flying|off to)\b/i
@@ -310,6 +309,10 @@ export function exchangeUserTurns(turns: readonly { role: string; content: strin
 }
 
 const ELSEWHERE_WHY = 'nothing they said names somebody else cooking it, so it is a meal of their own, not a meal cooked for them; ask how much of each food they have in ONE question, then offer it as their own meal'
+// THE ONE-OFF ESTIMATE REFUSED (the lead's re-check): a dish with no place in this message may be the meal out he
+// mentioned before, or his own cooking. One question settles which, never a guess either way.
+const MEAL_OUT_WHY = 'nothing in THIS message says somebody else is cooking it; ask ONE short question, whether this is the meal out they mentioned or something they are making, and offer nothing until they say'
+const MEAL_OUT_SAY = "Is that the meal out, or something you're making? Tell me which and I'll add it."
 const ELSEWHERE_SAY = 'Happy to add that. How much of each do you usually have? Grams are best, or counts like "2 eggs".'
 
 export interface WordsProblem {
@@ -336,8 +339,8 @@ export function offerWordsProblem(tool: string, message: string | null | undefin
   // HIS DESCRIBED MEAL MARKED AS COOKED FOR HIM (the lead's review of e1874c2a): the flag makes it an estimate for one
   // day, off his own meals and off his list, so it needs the same "somebody else cooks it" in his words as the weekly
   // card. Without it, it is his meal and his amounts are asked for.
-  if (tool === 'propose_custom_meal' && (opts.cookedForMe === true || opts.cookedForMe === 'true') && !namesAnotherCook(message, opts.priorCoach, opts.recentUser ?? []) && !namesEatingOut(message, opts.recentUser ?? [])) {
-    return { rule: 'elsewhere', why: ELSEWHERE_WHY, say: ELSEWHERE_SAY }
+  if (tool === 'propose_custom_meal' && (opts.cookedForMe === true || opts.cookedForMe === 'true') && !namesAnotherCook(message, opts.priorCoach, opts.recentUser ?? []) && !namesEatingOut(message)) {
+    return { rule: 'elsewhere', why: MEAL_OUT_WHY, say: MEAL_OUT_SAY }
   }
   const rule = OFFER_RULES[tool] ?? OFFER_RULES[CARD_KIND_TOOL[tool] ?? '']
   if (!rule || !('words' in rule)) return null
