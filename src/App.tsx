@@ -203,6 +203,8 @@ const LAST_TAB_KEY = 'fitplan_last_tab'
 
 
 /** The banner when setup's save is refused: never the database's own words (those go to the log). */
+/** The setup screen when building the plan throws: never the error's own message (that goes to the log). */
+const SETUP_FAILED_LINE = "Something went wrong while building your plan. Check your connection and try again."
 const PROFILE_NOT_SAVED_BANNER = "Couldn't save your profile. Check your connection and try again. You can keep using your plan now, but it won't be here if you reload."
 
 function App() {
@@ -2008,9 +2010,11 @@ function App() {
     if (signIn.error || !signIn.userId) {
       // setupError, not authError: this is the onboarding screen's own error
       // surface, which is where the person actually is when it happens.
+      // Plain words only; the detail goes to the log (the lead's ask, 4 Dec 2026, after the save banner showed RLS text).
+      console.error('Setup sign-in failed:', signIn.error ?? 'no session')
       setSetupError(
         `${couldNot('start your account')} There was nowhere to save your plan. ` +
-        `Check your connection and try again — nothing was lost. (${signIn.error ?? 'no session'})`,
+        `Check your connection and try again — nothing was lost.`,
       )
       return
     }
@@ -2398,9 +2402,7 @@ function App() {
     if (!data) commitPlan()
     } catch (err) {
       console.error('Onboarding failed:', err)
-      setSetupError(
-        err instanceof Error ? err.message : 'Something went wrong while building your plan.'
-      )
+      setSetupError(SETUP_FAILED_LINE)
     } finally {
       // Always runs — the user is never left stranded on the loading screen.
       setIsGenerating(false)
