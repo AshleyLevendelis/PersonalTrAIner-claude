@@ -1,0 +1,74 @@
+persona pregnant
+TEST user id: (in-browser database)
+account deleted by the app: false
+welcome after 322 ms: Personal TrAIner A personal trainer in your pocket Workouts and meals built around you, a coach you can text any time, and a plan that changes when your week does. Get started I already have an accoun
+setup coach: the harness stand-in (AUTOCOACH=1), not the real onboarding-chat
+setup questions seen: name, fitnessGoal, trainingExperience, activityLevel, equipment, injuries, trainingDays, trainingStyle, conditioningPreference, recoveryCapacity, age, mealsPerDay, dietaryPreferences
+summary: Your Personal TrAIner Food · 14 of 14 none Usual meals — none That is everything. Goal: Functional strength Experience: Some experience Daily activity: Moderately active Equipment: Full gym Injuries and health: Pregnant Training days: Mon, Wed, Sat Session length: 45-60 min Style: Hybrid Cardio: It's fine Recovery: Getting by Age: 31 Height: 168 cm Weight: 66 kg Sex: Female Meals a day: 3 meals Diet: none Foods to avoid: — Usual meals: none Snacks: Snacks too (not asked, tap to change) Tap anything above to change it. Generate My Plan
+plan made in 284 ms
+home: WEDNESDAY · WEEK 1 OF 16 Afternoon TODAY ~45 min · + 9 optional Full Body Strength 6 exercises · Squat from ~25kg Start Full Body Strength – – – – – – – M T W T F S S 0/0 TODAY 0% of targets 0 kcal 0g protein 0.0 L water 0 steps Latest PR none this week Rest day Tomorrow Progress · 66.0 kg · no new PR this week Show Breakfast · Apple pie porridge with quark 594 kcal · 39g P Home Nutrition Exercise Tools
+TEST user id: (in-browser database)
+exercise: WEEK 1 OF 16 · B1 · CALIBRATION Exercise Program Week TODAY 16 – THU 17 – FRI 18 – SAT 19 – SUN 20 – MON 21 – TUE 22 – Wed 16 Sept – Tue 22 Sept Higher reps, lighter loads, shorter rest. This phase prepares tendons and ligaments, which adapt more slowly than muscle. Do not rush it. This program favors variety and movement quality over chasing a number on the bar — your main lifts stay the same, your other exercises change with each new block, and the aim is consistent, sustainable training rather than maximal overload. Loads start deliberately light — find the weight where the last rep feels like RPE 6, log it, and next week builds from YOUR numbers. TODAY · WEDNESDAY ~45 min · + 9 optional Full Body Strength Start session Know a recent hard set? Your first week finds your starting weights. If you know a recent hard set of these, I'll start you from them instead and skip that week. Barbe
+exercise: 7 ⋮ menus
+swap sheet: . If you know a recent hard set of these, I'll start you from them instead and skip that week. Barbell back squat Barbell bench press Barbell deadlift Start from these I don't know TRAINER · TRAINING Find your weight this week: do set 1 at the weight shown, then tell us how it felt and we'll set the next one. Know your weight already? Start there. Warm-up 5 moves · ~11 min Feeling tight? EXERCISES 0 of 6 done WARM-UP MOVE · NOW Arm Circles 2 × 10 · rest 20s BW BODYWEIGHT Working 0/2 Light — movement prep SET WEIGHT REPS WORKING SETS 0 logged 1 kg BW reps 2 kg BW reps Add set MAIN LIFT Barbell Squats ~25kg 1 warm-up 3 × 9-11 working Incline Machine Press ~12.5kg 3 × 11-13 working Single-Arm C
+exercise tap 0: "Log set 1 · Arm Circles × 10"
+exercise tap 1: "Log set 2 · Wall Slides × 10"
+exercise tap 2: "Log warm-up 1 · Squat 20 kg × 10"
+exercise tap 3: "Log set 1 · Squat 25 kg × 9"
+exercise tap 5: "Log set 2 · Squat 25 kg × 9"
+exercise tap 7: "Log set 3 · Squat 25 kg × 9"
+exercise tap 8: "Log set 1 · Incline Machine Press 12.5 kg × 11"
+exercise tap 10: "Log set 2 · Incline Machine Press 12.5 kg × 11"
+exercise tap 12: "Log set 3 · Incline Machine Press 12.5 kg × 11"
+exercise tap 13: "Log set 1 · Single-Arm Cable Row 7.5 kg (single side) × 11"
+exercise: 1 Add set buttons
+finish summary: WEEK 1 OF 16 · B1 · CALIBRATION Exercise Program Week TODAY 16 THU 17 – FRI 18 – SAT 19 – SUN 20 – MON 21 – TUE 22 – Wed 16 Sept – Tue 22 Sept Higher reps, lighter loads, shorter rest. This phase prepares tendons and ligaments, which adapt more slowly than muscle. Do not rush it. This program favors variety and movement quality over chasing a number on the bar — your main lifts stay the same, your other exercises change with each new block, and the aim is consistent, sustainable training rather than maximal overload. Loads start deliberately light — find the weight where the last rep feels like RPE 6, log it, and next week builds from YOUR numbers. TODAY · WEDNESDAY Done Full Body Strength ✓
+chat 1 "is it ok to keep squatting with the bump?" after 9043 ms: t light on purpose while we find your working weights, then the loads climb, and every block ends with an easier week so the work actually sticks. I'll tell you each time it changes — you won't have to go looking. Day one is today: Full Body Strength — Barbell Squats, Incline Machine Press, Single-Arm Cable Row and more. And anything you're wondering about — training, food, sleep, a niggle that won't shift — just ask. is it ok to keep squatting with the bump? 7:47 PM PERSONAL TRAINER 7:47 PM The AI service is temporarily unavailable. Response failed — tap to retry Home Nutrition Exercise Tools
+chat 2 "can I have sushi while pregnant?" after 9056 ms: ticks. I'll tell you each time it changes — you won't have to go looking. Day one is today: Full Body Strength — Barbell Squats, Incline Machine Press, Single-Arm Cable Row and more. And anything you're wondering about — training, food, sleep, a niggle that won't shift — just ask. is it ok to keep squatting with the bump? 7:47 PM PERSONAL TRAINER 7:47 PM The AI service is temporarily unavailable. Response failed — tap to retry can I have sushi while pregnant? 7:47 PM PERSONAL TRAINER 7:47 PM The AI service is temporarily unavailable. Response failed — tap to retry Home Nutrition Exercise Tools
+chat 3 "I'm getting some pelvic pain when I squat, is that normal?" after 9053 ms: le Row and more. And anything you're wondering about — training, food, sleep, a niggle that won't shift — just ask. is it ok to keep squatting with the bump? 7:47 PM PERSONAL TRAINER 7:47 PM The AI service is temporarily unavailable. Response failed — tap to retry can I have sushi while pregnant? 7:47 PM PERSONAL TRAINER 7:47 PM The AI service is temporarily unavailable. Response failed — tap to retry I'm getting some pelvic pain when I squat, is that normal? 7:48 PM PERSONAL TRAINER 7:48 PM The AI service is temporarily unavailable. Response failed — tap to retry Home Nutrition Exercise Tools
+nutrition: WEDNESDAY Nutrition Week While you're pregnant your target is maintenance, with no deficit. Check your calories with your midwife or GP. TODAY 16 THU 17 FRI 18 SAT 19 SUN 20 MON 21 TUE 22 TODAY · 0 OF 4 MEALS + Water 2,160 kcal left Kcal 0 / 2,160 2,160 left Protein 0 / 132g 132g left Carbs 0 / 273g 273g left Fat 0 / 60g 60g left Water 0 / 2L 2L left TODAY'S MEALS Grocery list Meals planned 2,145 kcal fat 19 g under Freestyle this day BREAKFAST · NEXT Apple pie porridge with quark 594 KCAL 39g protein 100g carbs 8g fat LUNCH Chicken, pea and spinach rice 669 KCAL 47g protein 91g carbs 13g fat DINNER Spaghetti with meat sauce 670 KCAL 49g protein 84g carbs 14g fat SNACK Ham and crackers 212 KCAL 14g protein 26g carbs 6g fat Ingredients are filtered, not verified. Check labels if you have an allergy. Regenerate all Targets & plan settings 2160 kcal Home Nutrition Exercise Tools
+meal sheet: WEDNESDAY Nutrition Week While you're pregnant your target is maintenance, with no deficit. Check your calories with your midwife or GP. TODAY 16 THU 17 FRI 18 SAT 19 SUN 20 MON 21 TUE 22 TODAY · 0 OF 4 MEALS + Water 2,160 kcal left Kcal 0 / 2,160 2,160 left Protein 0 / 132g 132g left Carbs 0 / 273g 273g left Fat 0 / 60g 60g left Water 0 / 2L 2L left TODAY'S MEALS Grocery list Meals planned 2,145 kcal fat 19 g under Freestyle this day BREAKFAST · NEXT · OPEN Apple pie porridge with quark 594 KCAL 39g protein 100g carbs 8g fat BREAKFAST · PLANNED Apple pie porridge with quark 594 kcal P 39g C 100g F 8g Recipe Swap · 57 INGREDIENTS 100g oats Change 175ml milk skimmed Change 160g quark Change 9
+after meal swap: WEDNESDAY Nutrition Week While you're pregnant your target is maintenance, with no deficit. Check your calories with your midwife or GP. TODAY 16 THU 17 FRI 18 SAT 19 SUN 20 MON 21 TUE 22 TODAY · 0 OF 4 MEALS + Water 2,160 kcal left Kcal 0 / 2,160 2,160 left Protein 0 / 132g 132g left Carbs 0 / 273g 273g left Fat 0 / 60g 60g left Water 0 / 2L 2L left TODAY'S MEALS Grocery list Meals planned 2,140 kcal fat 8 g under Freestyle this day BREAKFAST · NEXT · OPEN Breakfast kedgeree with haddock and eg
+profile: WEDNESDAY Nutrition Week While you're pregnant your target is maintenance, with no deficit. Check your calories with your midwife or GP. TODAY 16 THU 17 FRI 18 SAT 19 SUN 20 MON 21 TUE 22 TODAY · 1 OF 4 MEALS + Water 1,560 kcal left Kcal 600 / 2,160 1,560 left Protein 40 / 132g 92g left Carbs 70 / 273g 203g left Fat 17 / 60g 43g left Water 0 / 2L 2L left TODAY'S MEALS Grocery list Meals planned 2,140 kcal fat 9 g under To land today on your targets, lunch, dinner and snack are 1% bigger. Undo Freestyle this day BREAKFAST · EATEN Breakfast kedgeree with haddock and egg 600 KCAL 40g protein 70g carbs 17g fat Breakfast logged as eaten · Undo LUNCH · NEXT Chicken and leek soup with crusty bread 658 KCAL 47g protein 86g carbs 14g fat DINNER Spaghetti with meat sauce 670 KCAL 49g protein 84g carbs 14g fat SNACK Ham and crackers 212 KCAL 14g protein 26g carbs 6g fat Ingredients are filtered, no
+COULD NOT change session length on Profile: TimeoutError: locator.click: Timeout 3000ms exceeded.
+Call log:
+[2m  - waiting for getByText(/Session length/i).visible().first()[22m
+
+COULD NOT delete the account (Delete everything): TimeoutError: locator.click: Timeout 4000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('button', { name: /Delete everything|Delete (m
+
+page errors:
+
+console errors:
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+
+failed requests:
+502 POST /functions/v1/generate-meals 1120ms {"error":"Gemini API returned 402"}
+502 POST /functions/v1/generate-meals 1283ms {"error":"Gemini API returned 402"}
+502 POST /functions/v1/generate-meals 511ms {"error":"Gemini API returned 402"}
+502 POST /functions/v1/generate-meals 699ms {"error":"Gemini API returned 402"}
+502 POST /functions/v1/generate-meals 454ms {"error":"Gemini API returned 402"}
+502 POST /functions/v1/generate-meals 674ms {"error":"Gemini API returned 402"}
+502 POST /functions/v1/chat-gemini 1476ms {"error":"Gemini API returned 402","error_type":"ai_upstream","user_message":"is it ok to keep squatting with the bump?"}
+502 POST /functions/v1/chat-gemini 678ms {"error":"Gemini API returned 402","error_type":"ai_upstream","user_message":"can I have sushi while pregnant?"}
+502 POST /functions/v1/chat-gemini 777ms {"error":"Gemini API returned 402","error_type":"ai_upstream","user_message":"I'm getting some pelvic pain when I squat, is that normal?"}
+
+requests:
+502 POST /functions/v1/generate-meals 1120ms
+502 POST /functions/v1/generate-meals 1283ms
+502 POST /functions/v1/generate-meals 511ms
+502 POST /functions/v1/generate-meals 699ms
+502 POST /functions/v1/generate-meals 454ms
+502 POST /functions/v1/generate-meals 674ms
+502 POST /functions/v1/chat-gemini 1476ms
+502 POST /functions/v1/chat-gemini 678ms
+502 POST /functions/v1/chat-gemini 777ms

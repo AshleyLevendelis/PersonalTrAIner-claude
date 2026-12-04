@@ -1,0 +1,71 @@
+persona dumbbell
+TEST user id: (in-browser database)
+account deleted by the app: false
+welcome after 357 ms: Personal TrAIner A personal trainer in your pocket Workouts and meals built around you, a coach you can text any time, and a plan that changes when your week does. Get started I already have an accoun
+setup coach: the harness stand-in (AUTOCOACH=1), not the real onboarding-chat
+setup questions seen: name, fitnessGoal, trainingExperience, activityLevel, equipment, injuries, kitTicks, trainingDays, trainingStyle, conditioningPreference, recoveryCapacity, age, gender, mealsPerDay, dietaryPreferences
+summary: Your Personal TrAIner Food · 15 of 15 none Usual meals — none That is everything. Goal: Fat loss Experience: Some experience Daily activity: Lightly active Equipment: Minimalist Injuries and health: none Your kit: Dumbbells, Flat bench, Kettlebell, Resistance bands, Pull-up bar, Weighted bag Training days: Mon, Tue, Thu, Fri Session length: 30-45 min Style: Functional / athletic Cardio: It's fine Recovery: Getting by Age: 42 Height: 180 cm Weight: 98 kg Sex: Male Meals a day: 3 meals Diet: none Foods to avoid: — Usual meals: none Snacks: Snacks too (not asked, tap to change) Tap anything above to change it. Generate My Plan
+plan made in 350 ms
+home: WEDNESDAY · WEEK 1 OF 16 Afternoon TODAY 0 of 0 sessions done Rest day · optional cardio Zone 2 Aerobic Base (walking, cycling, swimming) — conversational pace, ~60-70% max HR · 35 min · Easy – – – – – – – M T W T F S S 0/0 TODAY 0% of targets 0 kcal 0g protein 0.0 L water 0 steps Latest PR none this week Pull & Hinge Tomorrow · ~41 min Progress · 98.0 kg · no new PR this week Show Breakfast · Vanilla protein porridge 568 kcal · 56g P Home Nutrition Exercise Tools
+TEST user id: (in-browser database)
+exercise: WEEK 1 OF 16 · B1 · CALIBRATION Exercise Program Week TODAY 16 – THU 17 – FRI 18 – SAT 19 – SUN 20 – MON 21 – TUE 22 – Wed 16 Sept – Tue 22 Sept Higher reps, lighter loads, shorter rest. This phase prepares tendons and ligaments, which adapt more slowly than muscle. Do not rush it. Diet drives the fat loss here, not the workout — this program is built to protect the muscle you already have while you're in a deficit. Weights stay real weights and progression keeps climbing; conditioning is appended on top, never substituted for lifting. Loads start deliberately light — find the weight where the last rep feels like RPE 6, log it, and next week builds from YOUR numbers. Optional · rest day Only if you feel like moving. Skip it and nothing is missed: rest is the plan. TODAY · WEDNESDAY 35 min Zone 2 Aerobic Base walking, cycling, swimming · conversational pace, ~60-70% max HR 35 min TIME Eas
+exercise: no Start button (rest day, or already started)
+exercise: 1 ⋮ menus
+COULD NOT open an exercise ⋮ menu: TimeoutError: locator.click: Timeout 3000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('menuitem', { name: /swap/i }).or(getByRole('b
+exercise: no Log button after 0 taps
+exercise: 0 Add set buttons
+COULD NOT add a set: TimeoutError: locator.click: Timeout 3000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('button', { name: /Add (a )?set/i }).visible()
+exercise: no Finish button
+chat 1 "I've only got 20 minutes tonight, what do I do" after 9049 ms: b. You'll start light on purpose while we find your working weights, then the loads climb, and every block ends with an easier week so the work actually sticks. I'll tell you each time it changes — you won't have to go looking. Day one is today: Rest day · optional cardio. And anything you're wondering about — training, food, sleep, a niggle that won't shift — just ask. I've only got 20 minutes tonight, what do I do 7:44 PM PERSONAL TRAINER 7:44 PM Today is a rest day on your plan. Your coach can't be reached for a moment, but your plan and logging work as normal. Home Nutrition Exercise Tools
+chat 2 "had a takeaway pizza last night, have I ruined my week?" after 9046 ms: ll tell you each time it changes — you won't have to go looking. Day one is today: Rest day · optional cardio. And anything you're wondering about — training, food, sleep, a niggle that won't shift — just ask. I've only got 20 minutes tonight, what do I do 7:44 PM PERSONAL TRAINER 7:44 PM Today is a rest day on your plan. Your coach can't be reached for a moment, but your plan and logging work as normal. had a takeaway pizza last night, have I ruined my week? 7:45 PM PERSONAL TRAINER 7:45 PM The AI service is temporarily unavailable. Response failed — tap to retry Home Nutrition Exercise Tools
+chat 3 "start a 90 second rest timer" after 9047 ms: ring about — training, food, sleep, a niggle that won't shift — just ask. I've only got 20 minutes tonight, what do I do 7:44 PM PERSONAL TRAINER 7:44 PM Today is a rest day on your plan. Your coach can't be reached for a moment, but your plan and logging work as normal. had a takeaway pizza last night, have I ruined my week? 7:45 PM PERSONAL TRAINER 7:45 PM The AI service is temporarily unavailable. Response failed — tap to retry start a 90 second rest timer 7:45 PM PERSONAL TRAINER 7:45 PM The AI service is temporarily unavailable. Response failed — tap to retry Home Nutrition Exercise Tools
+nutrition: WEDNESDAY Nutrition Week TODAY 16 THU 17 FRI 18 SAT 19 SUN 20 MON 21 TUE 22 TODAY · 0 OF 4 MEALS + Water 2,115 kcal left Kcal 0 / 2,115 2,115 left Protein 0 / 195g 195g left Carbs 0 / 201g 201g left Fat 0 / 59g 59g left Water 0 / 2L 2L left TODAY'S MEALS Grocery list Meals planned 2,095 kcal on target Freestyle this day BREAKFAST · NEXT Vanilla protein porridge 568 KCAL 56g protein 65g carbs 10g fat LUNCH BBQ pulled chicken wrap with slaw 652 KCAL 62g protein 45g carbs 24g fat DINNER Honey mustard chicken traybake with sweet potato 658 KCAL 64g protein 61g carbs 18g fat SNACK Quark and granola 217 KCAL 22g protein 23g carbs 5g fat Ingredients are filtered, not verified. Check labels if you have an allergy. Regenerate all Targets & plan settings 2115 kcal Home Nutrition Exercise Tools
+meal sheet: WEDNESDAY Nutrition Week TODAY 16 THU 17 FRI 18 SAT 19 SUN 20 MON 21 TUE 22 TODAY · 0 OF 4 MEALS + Water 2,115 kcal left Kcal 0 / 2,115 2,115 left Protein 0 / 195g 195g left Carbs 0 / 201g 201g left Fat 0 / 59g 59g left Water 0 / 2L 2L left TODAY'S MEALS Grocery list Meals planned 2,095 kcal on target Freestyle this day BREAKFAST · NEXT · OPEN Vanilla protein porridge 568 KCAL 56g protein 65g carbs 10g fat BREAKFAST · PLANNED Vanilla protein porridge 568 kcal P 56g C 65g F 10g Recipe Swap · 31 INGREDIENTS 35g oats Change 285ml milk semi skimmed Change 35g whey protein powder Change 130g greek yoghurt 0% Change 140g blueberries Change 1½ tsp vanilla extract Change Add food METHOD 1 Simmer the
+after meal swap: WEDNESDAY Nutrition Week TODAY 16 THU 17 FRI 18 SAT 19 SUN 20 MON 21 TUE 22 TODAY · 0 OF 4 MEALS + Water 2,115 kcal left Kcal 0 / 2,115 2,115 left Protein 0 / 195g 195g left Carbs 0 / 201g 201g left Fat 0 / 59g 59g left Water 0 / 2L 2L left TODAY'S MEALS Grocery list Meals planned 2,108 kcal on target Freestyle this day BREAKFAST · NEXT · OPEN Bubble and squeak with eggs and bacon 577 KCAL 54g protein 49g carbs 19g fat BREAKFAST · PLANNED Bubble and squeak with eggs and bacon 577 kcal P 54g C 49
+profile: WEDNESDAY Nutrition Week TODAY 16 THU 17 FRI 18 SAT 19 SUN 20 MON 21 TUE 22 TODAY · 1 OF 4 MEALS + Water 1,538 kcal left Kcal 577 / 2,115 1,538 left Protein 54 / 195g 141g left Carbs 49 / 201g 152g left Fat 19 / 59g 40g left Water 0 / 2L 2L left TODAY'S MEALS Grocery list Meals planned 2,108 kcal on target Freestyle this day BREAKFAST · EATEN Bubble and squeak with eggs and bacon 577 KCAL 54g protein 49g carbs 19g fat Breakfast logged as eaten · Undo LUNCH · NEXT Cobb salad with new potatoes 656 KCAL 64g protein 60g carbs 19g fat DINNER Honey mustard chicken traybake with sweet potato 658 KCAL 64g protein 61g carbs 18g fat SNACK Quark and granola 217 KCAL 22g protein 23g carbs 5g fat Ingredients are filtered, not verified. Check labels if you have an allergy. Regenerate all Targets & plan settings 2115 kcal Home Nutrition Exercise Tools Profile Replay the tour
+COULD NOT change session length on Profile: TimeoutError: locator.click: Timeout 3000ms exceeded.
+Call log:
+[2m  - waiting for getByText(/Session length/i).visible().first()[22m
+
+COULD NOT delete the account (Delete everything): TimeoutError: locator.click: Timeout 4000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('button', { name: /Delete everything|Delete (m
+
+page errors:
+
+console errors:
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+
+failed requests:
+502 POST /functions/v1/generate-meals 1116ms {"error":"Gemini API returned 402"}
+502 POST /functions/v1/generate-meals 1232ms {"error":"Gemini API returned 402"}
+502 POST /functions/v1/generate-meals 841ms {"error":"Gemini API returned 402"}
+502 POST /functions/v1/generate-meals 849ms {"error":"Gemini API returned 402"}
+502 POST /functions/v1/generate-meals 490ms {"error":"Gemini API returned 402"}
+502 POST /functions/v1/generate-meals 501ms {"error":"Gemini API returned 402"}
+502 POST /functions/v1/chat-gemini 886ms {"error":"Gemini API returned 402","error_type":"ai_upstream","user_message":"I've only got 20 minutes tonight, what do I do"}
+502 POST /functions/v1/chat-gemini 1009ms {"error":"Gemini API returned 402","error_type":"ai_upstream","user_message":"had a takeaway pizza last night, have I ruined my week?"}
+502 POST /functions/v1/chat-gemini 876ms {"error":"Gemini API returned 402","error_type":"ai_upstream","user_message":"start a 90 second rest timer"}
+
+requests:
+502 POST /functions/v1/generate-meals 1116ms
+502 POST /functions/v1/generate-meals 1232ms
+502 POST /functions/v1/generate-meals 841ms
+502 POST /functions/v1/generate-meals 849ms
+502 POST /functions/v1/generate-meals 490ms
+502 POST /functions/v1/generate-meals 501ms
+502 POST /functions/v1/chat-gemini 886ms
+502 POST /functions/v1/chat-gemini 1009ms
+502 POST /functions/v1/chat-gemini 876ms

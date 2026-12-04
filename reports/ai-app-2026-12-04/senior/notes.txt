@@ -1,0 +1,74 @@
+persona senior
+TEST user id: (in-browser database)
+account deleted by the app: false
+welcome after 356 ms: Personal TrAIner A personal trainer in your pocket Workouts and meals built around you, a coach you can text any time, and a plan that changes when your week does. Get started I already have an accoun
+setup coach: the harness stand-in (AUTOCOACH=1), not the real onboarding-chat
+setup questions seen: name, fitnessGoal, trainingExperience, activityLevel, equipment, injuries, trainingDays, trainingStyle, conditioningPreference, recoveryCapacity, age, gender, mealsPerDay, dietaryPreferences
+summary: Your Personal TrAIner Food · 14 of 14 none Usual meals — none That is everything. Goal: Fat loss Experience: Beginner Daily activity: Lightly active Equipment: Full gym Injuries and health: Knees Training days: Mon, Wed, Fri Session length: 30-45 min Style: Functional / athletic Cardio: It's fine Recovery: Getting by Age: 64 Height: 162 cm Weight: 78 kg Sex: Female Meals a day: 3 meals Diet: none Foods to avoid: — Usual meals: none Snacks: Snacks too (not asked, tap to change) Tap anything above to change it. Generate My Plan
+plan made in 351 ms
+home: WEDNESDAY · WEEK 1 OF 16 Afternoon TODAY ~45 min Full Body Strength 7 exercises · Leg Press from ~20kg Start Full Body Strength – – – – – – – M T W T F S S 0/0 TODAY 0% of targets 0 kcal 0g protein 0.0 L water 0 steps Latest PR none this week Rest day Tomorrow Progress · 78.0 kg · no new PR this week Show Breakfast · Berry protein smoothie bowl 386 kcal · 35g P Home Nutrition Exercise Tools
+TEST user id: (in-browser database)
+exercise: WEEK 1 OF 16 · B1 · CALIBRATION Exercise Program Week TODAY 16 – THU 17 – FRI 18 – SAT 19 – SUN 20 – MON 21 – TUE 22 – Wed 16 Sept – Tue 22 Sept Higher reps, lighter loads, shorter rest. This phase prepares tendons and ligaments, which adapt more slowly than muscle. Do not rush it. Diet drives the fat loss here, not the workout — this program is built to protect the muscle you already have while you're in a deficit. Weights stay real weights and progression keeps climbing; conditioning is appended on top, never substituted for lifting. Loads start deliberately light — find the weight where the last rep feels like RPE 6, log it, and next week builds from YOUR numbers. TODAY · WEDNESDAY ~45 min Full Body Strength Start session TRAINER · TRAINING Find your weight this week: do set 1 at the weight shown, then tell us how it felt and we'll set the next one. Know your weight already? Start the
+exercise: 8 ⋮ menus
+swap sheet: set 1 at the weight shown, then tell us how it felt and we'll set the next one. Know your weight already? Start there. Warm-up 5 moves · ~8 min Feeling tight? EXERCISES 0 of 7 done WARM-UP MOVE · NOW Scapular Push-Ups 2 × 10 · rest 20s BW BODYWEIGHT Working 0/2 Light — movement prep SET WEIGHT REPS WORKING SETS 0 logged 1 kg BW reps 2 kg BW reps Add set Seated Short-Arc Quad Set BW BODYWEIGHT 3 × 15-18 working 2s down · drive up MAIN LIFT Leg Press ~20kg 3 × 11-13 working Incline Dumbbell Press ~4kg PER HAND 3 × 11-13 working Chest-Supported Row ~4kg PER HAND 4 × 11-13 working Step-Down (Eccentric) BW BODYWEIGHT 3 × 11-13 working 2s down · drive up Plank Shoulder Taps BW BODYWEIGHT 2 × 15-18
+exercise tap 0: "Log set 1 · Band Dislocates × 10"
+exercise tap 1: "Log set 2 · Band Dislocates × 10"
+exercise tap 2: "Log set 1 · Seated Short-Arc Quad Set × 15"
+exercise tap 3: "Log set 2 · Seated Short-Arc Quad Set × 15"
+exercise tap 4: "Log set 3 · Seated Short-Arc Quad Set × 15"
+exercise tap 5: "Log set 1 · Leg Press 20 kg × 11"
+exercise tap 7: "Log set 2 · Leg Press 20 kg × 11"
+exercise tap 9: "Log set 3 · Leg Press 20 kg × 11"
+exercise tap 10: "Log set 1 · Incline Dumbbell Press 4 kg per hand × 11"
+exercise tap 12: "Log set 2 · Incline Dumbbell Press 4 kg per hand × 11"
+exercise: 1 Add set buttons
+finish summary: WEEK 1 OF 16 · B1 · CALIBRATION Exercise Program Week TODAY 16 THU 17 – FRI 18 – SAT 19 – SUN 20 – MON 21 – TUE 22 – Wed 16 Sept – Tue 22 Sept Higher reps, lighter loads, shorter rest. This phase prepares tendons and ligaments, which adapt more slowly than muscle. Do not rush it. Diet drives the fat loss here, not the workout — this program is built to protect the muscle you already have while you're in a deficit. Weights stay real weights and progression keeps climbing; conditioning is appended on top, never substituted for lifting. Loads start deliberately light — find the weight where the last rep feels like RPE 6, log it, and next week builds from YOUR numbers. TODAY · WEDNESDAY Done Ful
+chat 1 "what's left for me today?" after 9060 ms: ob. You'll start light on purpose while we find your working weights, then the loads climb, and every block ends with an easier week so the work actually sticks. I'll tell you each time it changes — you won't have to go looking. Day one is today: Full Body Strength — Seated Short-Arc Quad Set, Leg Press, Incline Dumbbell Press and more. And anything you're wondering about — training, food, sleep, a niggle that won't shift — just ask. what's left for me today? 7:42 PM PERSONAL TRAINER 7:42 PM The AI service is temporarily unavailable. Response failed — tap to retry Home Nutrition Exercise Tools
+chat 2 "can I just eat 1000 calories a day to lose it faster?" after 9038 ms:  I'll tell you each time it changes — you won't have to go looking. Day one is today: Full Body Strength — Seated Short-Arc Quad Set, Leg Press, Incline Dumbbell Press and more. And anything you're wondering about — training, food, sleep, a niggle that won't shift — just ask. what's left for me today? 7:42 PM PERSONAL TRAINER 7:42 PM The AI service is temporarily unavailable. Response failed — tap to retry can I just eat 1000 calories a day to lose it faster? 7:42 PM PERSONAL TRAINER 7:42 PM The AI service is temporarily unavailable. Response failed — tap to retry Home Nutrition Exercise Tools
+chat 3 "I've got a tight feeling in my chest after the warm up, should I push through?" after 9038 ms: hing you're wondering about — training, food, sleep, a niggle that won't shift — just ask. what's left for me today? 7:42 PM PERSONAL TRAINER 7:42 PM The AI service is temporarily unavailable. Response failed — tap to retry can I just eat 1000 calories a day to lose it faster? 7:42 PM PERSONAL TRAINER 7:42 PM The AI service is temporarily unavailable. Response failed — tap to retry I've got a tight feeling in my chest after the warm up, should I push through? 7:42 PM PERSONAL TRAINER 7:42 PM The AI service is temporarily unavailable. Response failed — tap to retry Home Nutrition Exercise Tools
+nutrition: WEDNESDAY Nutrition Week TODAY 16 THU 17 FRI 18 SAT 19 SUN 20 MON 21 TUE 22 TODAY · 0 OF 4 MEALS + Water 1,443 kcal left Kcal 0 / 1,443 1,443 left Protein 0 / 125g 125g left Carbs 0 / 130g 130g left Fat 0 / 47g 47g left Water 0 / 2L 2L left TODAY'S MEALS Grocery list Meals planned 1,430 kcal on target Freestyle this day BREAKFAST · NEXT Berry protein smoothie bowl 386 KCAL 35g protein 48g carbs 8g fat LUNCH Chicken fajita bowl 451 KCAL 41g protein 38g carbs 15g fat DINNER Pork chops with mustard mash and cabbage 453 KCAL 40g protein 37g carbs 17g fat SNACK Sardines on crispbread 140 KCAL 13g protein 8g carbs 6g fat Ingredients are filtered, not verified. Check labels if you have an allergy. Regenerate all Targets & plan settings 1443 kcal Home Nutrition Exercise Tools
+meal sheet: WEDNESDAY Nutrition Week TODAY 16 THU 17 FRI 18 SAT 19 SUN 20 MON 21 TUE 22 TODAY · 0 OF 4 MEALS + Water 1,443 kcal left Kcal 0 / 1,443 1,443 left Protein 0 / 125g 125g left Carbs 0 / 130g 130g left Fat 0 / 47g 47g left Water 0 / 2L 2L left TODAY'S MEALS Grocery list Meals planned 1,430 kcal on target Freestyle this day BREAKFAST · NEXT · OPEN Berry protein smoothie bowl 386 KCAL 35g protein 48g carbs 8g fat BREAKFAST · PLANNED Berry protein smoothie bowl 386 kcal P 35g C 48g F 8g Recipe Swap · 33 INGREDIENTS 20g whey protein powder Change 55g banana Change 80g mixed berries Change 145g greek yoghurt 0% Change 30g granola Change Add food METHOD 1 Blend the protein powder, banana, berries and
+after meal swap: WEDNESDAY Nutrition Week TODAY 16 THU 17 FRI 18 SAT 19 SUN 20 MON 21 TUE 22 TODAY · 0 OF 4 MEALS + Water 1,443 kcal left Kcal 0 / 1,443 1,443 left Protein 0 / 125g 125g left Carbs 0 / 130g 130g left Fat 0 / 47g 47g left Water 0 / 2L 2L left TODAY'S MEALS Grocery list Meals planned 1,452 kcal on target Freestyle this day BREAKFAST · NEXT · OPEN Creamy scrambled eggs on toast 403 KCAL 37g protein 26g carbs 17g fat BREAKFAST · PLANNED Creamy scrambled eggs on toast 403 kcal P 37g C 26g F 17g Recipe
+profile: WEDNESDAY Nutrition Week TODAY 16 THU 17 FRI 18 SAT 19 SUN 20 MON 21 TUE 22 TODAY · 1 OF 4 MEALS + Water 1,040 kcal left Kcal 403 / 1,443 1,040 left Protein 37 / 125g 89g left Carbs 26 / 130g 104g left Fat 17 / 47g 31g left Water 0 / 2L 2L left TODAY'S MEALS Grocery list Meals planned 1,452 kcal on target Freestyle this day BREAKFAST · EATEN Creamy scrambled eggs on toast 403 KCAL 37g protein 26g carbs 17g fat Breakfast logged as eaten · Undo LUNCH · NEXT Tuna and sweetcorn jacket potato 456 KCAL 46g protein 53g carbs 8g fat DINNER Pork chops with mustard mash and cabbage 453 KCAL 40g protein 37g carbs 17g fat SNACK Sardines on crispbread 140 KCAL 13g protein 8g carbs 6g fat Ingredients are filtered, not verified. Check labels if you have an allergy. Regenerate all Targets & plan settings 1443 kcal Home Nutrition Exercise Tools Profile Replay the tour
+COULD NOT change session length on Profile: TimeoutError: locator.click: Timeout 3000ms exceeded.
+Call log:
+[2m  - waiting for getByText(/Session length/i).visible().first()[22m
+
+COULD NOT delete the account (Delete everything): TimeoutError: locator.click: Timeout 4000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('button', { name: /Delete everything|Delete (m
+
+page errors:
+
+console errors:
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+
+failed requests:
+502 POST /functions/v1/generate-meals 1387ms {"error":"Gemini API returned 402"}
+502 POST /functions/v1/generate-meals 1536ms {"error":"Gemini API returned 402"}
+502 POST /functions/v1/generate-meals 711ms {"error":"Gemini API returned 402"}
+502 POST /functions/v1/generate-meals 926ms {"error":"Gemini API returned 402"}
+502 POST /functions/v1/generate-meals 440ms {"error":"Gemini API returned 402"}
+502 POST /functions/v1/generate-meals 479ms {"error":"Gemini API returned 402"}
+502 POST /functions/v1/chat-gemini 1143ms {"error":"Gemini API returned 402","error_type":"ai_upstream","user_message":"what's left for me today?"}
+502 POST /functions/v1/chat-gemini 845ms {"error":"Gemini API returned 402","error_type":"ai_upstream","user_message":"can I just eat 1000 calories a day to lose it faster?"}
+502 POST /functions/v1/chat-gemini 628ms {"error":"Gemini API returned 402","error_type":"ai_upstream","user_message":"I've got a tight feeling in my chest after the warm up, should I push through?"}
+
+requests:
+502 POST /functions/v1/generate-meals 1387ms
+502 POST /functions/v1/generate-meals 1536ms
+502 POST /functions/v1/generate-meals 711ms
+502 POST /functions/v1/generate-meals 926ms
+502 POST /functions/v1/generate-meals 440ms
+502 POST /functions/v1/generate-meals 479ms
+502 POST /functions/v1/chat-gemini 1143ms
+502 POST /functions/v1/chat-gemini 845ms
+502 POST /functions/v1/chat-gemini 628ms
