@@ -335,7 +335,7 @@ export const RELATED_PRICE_BUDGET_MS = 1500
  * Read here too so the coach's rows carry the same offers the card's rows do.
  */
 export const addedOfferKey = (profileId: string, date: string) => `fitplan_added_offer_${profileId}_${date}`
-export function readTakenOffers(profileId: string | null | undefined, date: string): Record<string, number> {
+function readTakenOffers(profileId: string | null | undefined, date: string): Record<string, number> {
   if (!profileId) return {}
   try {
     const v = JSON.parse(localStorage.getItem(addedOfferKey(profileId, date)) ?? '{}')
@@ -345,7 +345,7 @@ export function readTakenOffers(profileId: string | null | undefined, date: stri
 
 /** How long a coach turn waits for today's card weights before telling the coach they were not read: the card's own
  * related-price budget and a second for its reads. */
-export const CHAT_CARD_WEIGHTS_BUDGET_MS = RELATED_PRICE_BUDGET_MS + 1000
+const CHAT_CARD_WEIGHTS_BUDGET_MS = RELATED_PRICE_BUDGET_MS + 1000
 
 /**
  * TODAY'S ROWS, AS THE CARD SHOWS THEM, for the coach (the lead's review of a4c98a7, S1): the same two calls the card

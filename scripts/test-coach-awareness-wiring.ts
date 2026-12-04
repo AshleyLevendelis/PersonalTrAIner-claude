@@ -20,7 +20,7 @@ const fields: [string, RegExp][] = [
   ['setup_answers', /setup_answers: or\(buildCoachSetupAnswers\(profile, today\)\)/],
   ['own_workouts', /own_workouts: or\(buildCoachOwnWorkouts\(\{ workouts: loadOwnWorkouts\(id\), plans: ownPlans\(id\), today \}\)\)/],
   ['watch_waiting', /watch_waiting: or\(buildCoachWatchWaiting\(offers, today\)\)/],
-  ['session_review', /session_review: or\(await readSessionReview\(id, today\)\.catch\(\(\) => ''\)\)/],
+  ['session_review', /session_review: or\(await readSessionReview\(id, today, await cardRows\)\.catch\(\(\) => SESSION_FACTS_UNREAD\)\)/],
   ['tightness_today', /tightness_today: or\(buildCoachTightness\(tight, tightnessWarmup\(tight, profile\.injuries \?\? \[\], warmupNames, isPregnant\(profile\)\)\)\)/],
 ]
 console.log('\n1. The chat works out each block every turn and sends it by name')
@@ -29,7 +29,7 @@ for (const [f, re] of fields) {
   check(`${f}: sent as its own field`, new RegExp(`${f}: awareness\\.${f} \\?\\? null,`).test(chat))
   check(`${f}: printed by the server only when it has something in it`, new RegExp(`typeof context\\.${f} === 'string' && context\\.${f}\\.trim\\(\\) \\? \`\\n\\$\\{String\\(context\\.${f}\\)\\.slice\\(0, \\d+\\)\\}`).test(fn))
 }
-check('the turn reads them with the eaten log, and a failure tells the coach nothing rather than stopping the turn', /(?:awareness: await )?readAwareness\(eatenToday\)\.catch\(\(\) => \(\{\}\)\)/.test(chat) && /context: buildContext\(eatenByDay, weekReview, patterns, awareness \?\? \{\}(?:, [^)]*)?\)/.test(chat))
+check('the turn reads them with the eaten log, and a failure tells the coach nothing rather than stopping the turn', /(?:awareness: await )?readAwareness\(eatenToday(?:, cardRows)?\)\.catch\(\(\) => \(\{\}\)\)/.test(chat) && /context: buildContext\(eatenByDay, weekReview, patterns, awareness \?\? \{\}(?:, [^)]*)?\)/.test(chat))
 console.log('\n2. The rules that go with them')
 check('how each lift felt: quote his answer, never promise a different number', /quote their own answer from HOW EACH LIFT FELT; the app already moves the weight off it, so never promise a different number\./.test(fn))
 check('setup answers: explain from them, never contradict them', /Explain a plan or meal choice from SETUP ANSWERS when it is the reason; never contradict those counts\./.test(fn))
