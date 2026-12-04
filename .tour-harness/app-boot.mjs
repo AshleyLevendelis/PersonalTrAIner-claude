@@ -86,8 +86,9 @@ const offlineText = await ev(`document.body.innerText.slice(0, 300)`)
 // NO SIGNAL AND NOTHING KEPT (a phone that knows whose profile it holds, and nothing else).
 await ev(`(() => { localStorage.removeItem('fitplan_boot_v1') })()`)
 await open('no signal, nothing kept ', '&netdown=1')
-await wait(800)
-const bare = { id: await ev(`localStorage.getItem('fitplan_profile_id')`), error: await ev(`document.querySelector('[data-testid="start-error"]')?.innerText ?? null`), setup: await ev(`/what should I call you|let's get started|welcome/i.test(document.body.innerText)`) }
+// WAITS FOR THE SENTENCE, up to 6 s (4 Dec 2026): a fixed 800 ms read nothing on 1 run in 3 under load, with the screen right.
+for (let i = 0; i < 30 && !(await ev(`!!document.querySelector('[data-testid="start-error"]')`)); i++) await wait(200)
+const bare = { text: await ev(`document.body.innerText.slice(0, 200)`), id: await ev(`localStorage.getItem('fitplan_profile_id')`), error: await ev(`document.querySelector('[data-testid="start-error"]')?.innerText ?? null`), setup: await ev(`/what should I call you|let's get started|welcome/i.test(document.body.innerText)`) }
 // THE WEEK'S COUNT SURVIVES A COLD START AND NO SIGNAL (device test 29 Nov 2026, B8). A session done this week;
 // opened online (so the week is read and kept), re-opened, then re-opened with no signal.
 await ev(`(() => { try { localStorage.clear() } catch {} })()`)
