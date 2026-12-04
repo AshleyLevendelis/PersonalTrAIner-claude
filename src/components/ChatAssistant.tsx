@@ -3903,6 +3903,18 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         },
       }
     }
+    if (kind === 'propose_profile_answer') {
+      // TEN PROFILE ANSWERS (Batch 2 item 3): the value from his words against Profile's own options, or what to ask.
+      const { planProfileAnswer } = await import('@/lib/coach-routes/profile-answer')
+      const plan = planProfileAnswer(profile, rawArgs.field, rawArgs.value, userSaid)
+      if (!plan.ok) return { refusal: plan.reason }
+      return {
+        scopeKey: `${profile.id}:propose_profile_answer:${plan.field}`,
+        preconditions: {},
+        payload: { field: plan.field, patch: plan.patch, before: plan.before, lead: plan.lead },
+        diff: { lead: plan.lead, rows: plan.rows, reversible: true },
+      }
+    }
     if (kind === 'propose_water_target') {
       // THE AMOUNT IS HIS (Batch 2 item 2): read from his words, never the model's number; saved through Nutrition's own save.
       const { planWaterTarget } = await import('@/lib/coach-routes/water-target')
@@ -8168,7 +8180,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         const weighIn = buildWeighInProposal(profile.id, result.proposal.rawArgs, await getWeighInPicture(profile.id))
         if (weighIn) built = { scopeKey: weighIn.scopeKey, preconditions: weighIn.preconditions, payload: weighIn.payload as unknown as Record<string, unknown>, diff: weighIn.diff }
         else refusal = "That weight doesn't look right — could you give it to me in kilograms (e.g. 86.4)?"
-      } else if (['propose_meals_elsewhere', 'propose_freestyle_day', 'propose_cardio_days', 'propose_macro_split', 'propose_water_target'].includes(result.proposal.kind)) {
+      } else if (['propose_meals_elsewhere', 'propose_freestyle_day', 'propose_cardio_days', 'propose_macro_split', 'propose_water_target', 'propose_profile_answer'].includes(result.proposal.kind)) {
         const route = await buildRouteCard(result.proposal.kind, result.proposal.rawArgs ?? {}, userSaid)
         if ('refusal' in route) refusal = route.refusal
         else built = { scopeKey: route.scopeKey, preconditions: route.preconditions, payload: route.payload, preImage: route.preImage, diff: route.diff }
@@ -9897,6 +9909,21 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       rows = receipt.landed.map(line => { const [label, detail] = line.split(': '); return { label, detail } })
       // A half-saved plan keeps its Undo: putting everything back is the clean way out.
       undoToken = countSaved ? row.id : undefined
+    } else if (row.kind === 'propose_profile_answer') {
+      // WHAT PROFILE'S savePatch RUNS: the invalidation read against the profile as it was, the write, the screens
+      // following, and Profile's own rebuild offer once the write has landed (experience, recovery, conditioning).
+      const { PROFILE_ANSWER_WORDS } = await import('@/lib/coach-routes/profile-answer')
+      const { updateProfileField } = await import('@/lib/profile-store')
+      const p = row.payload as { patch: Partial<UserProfile>; lead: string }
+      const invalidation = detectPlanInvalidation(profile, p.patch)
+      let ok = false
+      try { await updateProfileField(profile.id, p.patch); ok = true } catch (err) { console.error('chat: the profile answer did not save', err) }
+      if (ok) { onProfileChanged(p.patch); if (invalidation) onPlanInvalidated?.(invalidation) }
+      const line = ok ? PROFILE_ANSWER_WORDS.done(p.lead) : PROFILE_ANSWER_WORDS.failed
+      receipt = ok ? { landed: [line], failed: [] } : { landed: [], failed: [{ op: row.kind, error: line }] }
+      title = ok ? RECEIPTS['propose_profile_answer'].done : RECEIPTS['propose_profile_answer'].failed
+      rows = ok ? [{ label: line, detail: '' }] : []
+      undoToken = ok ? row.id : undefined
     } else if (row.kind === 'propose_water_target') {
       // THE SCREEN'S OWN SAVE (Nutrition's Edit calls the same setWaterTargetMl), and the profile the screens read follows.
       const { setWaterTargetMl } = await import('@/lib/water-store')
@@ -10470,6 +10497,15 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         // put back one week.
         await undoExerciseSwap(profile.id, preImage, payload.weekNumber, (row.result?.scope as SwapScope | undefined) ?? payload.scope, planCreatedAt)
         onMesocycleUpdated(preImage)
+      } else if (row.kind === 'propose_profile_answer') {
+        // PUT BACK ONLY WHILE IT IS STILL WHAT THE CARD SET (changed on Profile since: left alone), through the same save.
+        const { PROFILE_ANSWER_WORDS } = await import('@/lib/coach-routes/profile-answer')
+        const { updateProfileField } = await import('@/lib/profile-store')
+        const p = row.payload as { patch: Partial<UserProfile>; before: Partial<UserProfile> }
+        const col = Object.keys(p.patch)[0] as keyof UserProfile
+        if (JSON.stringify(profile[col] ?? null) !== JSON.stringify(p.patch[col] ?? null)) return { refused: PROFILE_ANSWER_WORDS.undoStale, keep: false }
+        try { await updateProfileField(profile.id, p.before) } catch { return { refused: PROFILE_ANSWER_WORDS.failed, keep: true } }
+        onProfileChanged(p.before)
       } else if (row.kind === 'propose_water_target') {
         // PUT BACK ONLY WHILE IT IS STILL THE ONE THE CARD SET (the meal Undo rule): changed since on Nutrition, left alone.
         const { setWaterTargetMl } = await import('@/lib/water-store')

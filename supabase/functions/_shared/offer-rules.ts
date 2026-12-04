@@ -112,6 +112,7 @@ export const COACH_ACTIONS: Record<string, CoachAction> = {
   propose_freestyle_day: { family: 'meals', screen: 'screen', card: 'propose_freestyle_day', rule: { words: ['definite'] } },
   propose_cardio_days: { family: 'plan', screen: 'screen', card: 'propose_cardio_days', rule: { words: ['standing', 'definite'] } },
   propose_macro_split: { family: 'meals', screen: 'screen', card: 'propose_macro_split', rule: { words: ['definite'] } },
+  propose_profile_answer: { family: 'plan', screen: 'screen', card: 'propose_profile_answer', rule: S },
   propose_water_target: { family: 'meals', screen: 'screen', card: 'propose_water_target', rule: { words: ['definite'] } },
   propose_exercise_reorder: { family: 'exercise', screen: 'screen', rule: none('one day\'s order; a superset moves together') },
   propose_injury_adaptation: { family: 'plan', screen: 'screen', card: 'propose_injury_adaptation', rule: { words: ['triaged'] } },

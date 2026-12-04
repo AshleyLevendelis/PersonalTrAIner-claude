@@ -270,7 +270,7 @@ check('5c. ...voids that event (it stops counting), and nothing else', !!(await 
 console.log('\n6. "Take my lunch off": the app names it from today\'s log, Apply voids it, Undo puts it back\n')
 const pid = await ev(`(window.__fakeDb?.fitness_profiles ?? [])[0]?.id ?? null`)
 const day = (await eggRow())?.date
-await ev(`(window.__fakeDb.meal_events = window.__fakeDb.meal_events || []).push({ client_id: 'seed-lunch', profile_id: ${JSON.stringify(pid)}, date: ${JSON.stringify(day)}, slot: 'lunch', event_type: 'confirmed', meal_name: 'Chicken wrap', macros: { kcal: 520, protein: 40, carbs: 50, fat: 15 }, source: 'manual', created_at: new Date().toISOString(), voided_at: null })`)
+await ev(`(window.__fakeDb.meal_events = window.__fakeDb.meal_events || []).push({ client_id: 'seed-lunch', profile_id: ${JSON.stringify(pid)}, date: ${JSON.stringify(day)}, slot: 'lunch', event_type: 'confirmed', meal_name: 'Chicken wrap', macros: { kcal: 520, protein: 40, carbs: 50, fat: 15 }, source: 'manual', created_at: ${JSON.stringify(day + 'T12:30:00.000Z')}, voided_at: null })`)
 const lunches = () => ev(`(window.__fakeDb?.meal_events ?? []).filter(r => r.slot === 'lunch' && r.meal_name === 'Chicken wrap').map(r => ({ id: r.client_id, voided: !!r.voided_at }))`)
 const apply6 = await applyButtons()
 check('6a. he asks', await say("take my lunch off, I didn't eat it"))

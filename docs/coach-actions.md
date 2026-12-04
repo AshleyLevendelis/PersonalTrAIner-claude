@@ -53,7 +53,7 @@ screen counterpart are in `docs/coach-screen-parity.md`.
 | `propose_session_shorten` | yes | a card (`propose_session_shorten`) | never when asked "from now on" |
 | `propose_train_today` | yes | a card (`propose_train_today`) | never when asked "from now on" |
 
-## The whole plan (14)
+## The whole plan (15)
 
 | Action | On the screen too | Arrives as | His words must... |
 |---|---|---|---|
@@ -67,6 +67,7 @@ screen counterpart are in `docs/coach-screen-parity.md`.
 | `propose_kit_change` | yes | a card (`propose_kit_change`) | never off one occasion |
 | `propose_plan_pause` | yes | a card (`propose_plan_pause`) | (no words rule: a pause asked for or offered after a red flag; resume is one tap) |
 | `propose_plan_restart` | yes | a card (`propose_plan_restart`) | (no words rule: offered only after a long break the app measured) |
+| `propose_profile_answer` | yes | a card (`propose_profile_answer`) | never off one occasion |
 | `propose_running_goal` | yes | a card (`propose_running_goal`) | never off one occasion |
 | `propose_schedule_change` | yes | a card (`propose_schedule_change`) | never off one occasion |
 | `propose_style_change` | yes | a card (`propose_style_change`) | never off one occasion |

@@ -975,7 +975,10 @@ console.log('\n3. Nothing has crept back up')
   // MERGED 4 Dec 2026 by Builder E7b (main at aea8b56f + the sessions-as-done block): MEASURED 3825 on main alone, 3834 with it, so 3830 -> 3840.
   // MOVED 4 Dec 2026 by Builder E8: 3840 -> 3850, the AI testers' fixes (unsaved-plan notice, round and rest timer asks,
   // the rest-day and triage offer rules, the wider false-claim check). MEASURED 3841 with them.
-  const TOTAL_BUDGET_KB = 3850
+  // MOVED 4 Dec 2026 by Builder E8: 3850 -> 3875, Batch 2 (the chat takes a meal, water or a set back off, sets the water
+  // target and ten Profile answers; each its own lazily loaded reader). MEASURED 3869 with them. First paint unchanged
+  // (685 of 686: the timer engine's one helper moved out of the chat's timer reader to keep it so).
+  const TOTAL_BUDGET_KB = 3875
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

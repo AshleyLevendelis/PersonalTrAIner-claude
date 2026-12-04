@@ -1686,6 +1686,19 @@ const toolDeclarations = [
     },
   },
   {
+    name: "propose_profile_answer",
+    description: "PROPOSES changing one of these Profile answers when he asks for it changed from now on: experience ('put me as advanced'), recovery ('I'm not sleeping well, put my recovery down'), conditioning (how he feels about cardio), activity_level ('I've got a physical job now'), step_target ('set my step target to 10,000'), meals_per_day ('2 meals a day'), snacks (on or off), cooking_time ('I've no time to cook'), cuisines ('add Thai to my cuisines'), breakfast_style ('I skip breakfast now'). This does NOT apply anything: the app reads the new value from HIS words against Profile's own options, shows the answer now and the new one, and he taps Apply (with an Undo); experience, recovery and conditioning then get the rebuild offer Profile gives. If his words do not say the new value, the app asks him. Never say it has changed.",
+    parameters: {
+      type: "object",
+      properties: {
+        field: { type: "string", enum: ["experience", "recovery", "conditioning", "activity_level", "step_target", "meals_per_day", "snacks", "cooking_time", "cuisines", "breakfast_style"], description: "Which Profile answer." },
+        value: { type: "string", description: "The new value as you understood it (a hint only: the app reads his words)." },
+        origin_verbatim_quote: { type: "string", description: "The exact substring of the user's CURRENT message. Copied verbatim." },
+      },
+      required: ["field", "origin_verbatim_quote"],
+    },
+  },
+  {
     name: "propose_water_target",
     description: "PROPOSES changing his DAILY WATER TARGET ('set my water target to 3 litres', 'make my water goal 2.5l', 'I want to drink 3000 ml a day'). This does NOT apply anything: the app reads the amount from HIS words, shows a card with the target now and the new one, and he taps Apply (and can Undo). Not for logging water he drank (that is log_water). If he gave no amount, ask how much a day in one short question and do not call this. Never say the target has changed.",
     parameters: {
@@ -4471,6 +4484,14 @@ Keep this context in mind to ensure your greetings and questions naturally align
         // Courier shape (item 1): the app plans the card with the screen's own planner and applies it through the screen's own save.
         return new Response(
           JSON.stringify({ reply: "", proposal: { kind: "propose_cardio_days", rawArgs: { days: args.days } } }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      if (name === "propose_profile_answer") {
+        // Courier shape (Batch 2 item 3): the app reads the value from his words against Profile's options and saves it
+        // the way Profile does (with Profile's rebuild offer where Profile gives one).
+        return new Response(
+          JSON.stringify({ reply: "", proposal: { kind: "propose_profile_answer", rawArgs: { field: args.field, value: args.value } } }),
           { headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }

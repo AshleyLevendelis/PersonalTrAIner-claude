@@ -998,6 +998,8 @@ function Harness() {
               onWeightLogged={noop}
               onMesocycleUpdated={KINDTODAY ? setKindMeso : noop}
               onProfileChanged={ROUTES ? (p: Partial<UserProfile>) => setRoutePatch(x => ({ ...x, ...p })) : noop}
+              // What Profile's rebuild offer would be raised with (App's dialog is not on this page), recorded for chat-routes §7.
+              onPlanInvalidated={ROUTES ? inv => { const w = window as unknown as { __invalidated?: string[] }; w.__invalidated = [...(w.__invalidated ?? []), inv.field] } : undefined}
               mealsElsewhere={ROUTES ? routesElsewhere : undefined}
               freestyle={ROUTES ? mealDays.freestyle : undefined}
               onMacroSplitChange={ROUTES ? async patch => { routeRec().macroSplit.push(patch as Record<string, unknown>); setRoutePatch(x => ({ ...x, ...patch })); return true } : undefined}

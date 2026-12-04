@@ -1,0 +1,51 @@
+// TEN PROFILE ANSWERS FROM THE CHAT (Batch 2 item 3, 4 Dec 2026): the value is read from HIS words against Profile's own
+// options, never from the model's choice alone; Apply is Profile's own save with Profile's own rebuild offer.
+// The browser half is verify:chat-routes §7. Run with: npm run test:profile-answer
+import { readFileSync } from 'node:fs'
+import { planProfileAnswer, PROFILE_ANSWER_WORDS } from '../src/lib/coach-routes/profile-answer'
+import { detectPlanInvalidation } from '../src/lib/plan-invalidation'
+import type { UserProfile } from '../src/lib/types'
+
+let ran = 0, failures = 0
+const check = (name: string, ok: boolean, detail?: unknown) => { ran++; if (ok) console.log(`  ok: ${name}`); else { failures++; console.error(`  FAIL: ${name}${detail !== undefined ? ` — ${JSON.stringify(detail).slice(0, 300)}` : ''}`) } }
+const P = { id: 'u', training_experience: 'novice', recovery_capacity: 'moderate', conditioning_preference: 'tolerate', activity_level: 'light', daily_step_target: 8000, meals_per_day: 3, include_snacks: false, cooking_time_preference: 'moderate', favorite_cuisines: ['italian'], breakfast_style: 'cooked' } as unknown as UserProfile
+const plan = (field: string, said: string, hint = '') => planProfileAnswer(P, field, hint, said)
+const patchOf = (r: ReturnType<typeof plan>) => (r.ok ? r.patch : r.reason)
+
+check('experience from his words: "put me as advanced"', JSON.stringify(patchOf(plan('experience', 'put me as advanced'))) === '{"training_experience":"advanced"}', patchOf(plan('experience', 'put me as advanced')))
+check('the model\'s value is never taken over his words: hint "beginner", words "advanced"', JSON.stringify(patchOf(plan('experience', 'put me as advanced', 'beginner'))) === '{"training_experience":"advanced"}')
+check('no value in his words: asked, every option named, never a card', !plan('experience', 'change my experience', 'advanced').ok && /^Which experience: /.test((plan('experience', 'change my experience', 'advanced') as { reason: string }).reason))
+check('recovery: "I\'m not sleeping well, put my recovery down" reads low', JSON.stringify(patchOf(plan('recovery', "I'm not sleeping well, put my recovery down"))) === '{"recovery_capacity":"low"}')
+check('conditioning: "I hate cardio"', JSON.stringify(patchOf(plan('conditioning', 'I hate cardio, less of it please'))) === '{"conditioning_preference":"avoid"}')
+check('activity: "I\'ve got a physical job now"', JSON.stringify(patchOf(plan('activity_level', "I've got a physical job now"))) === '{"activity_level":"active"}')
+check('steps: "set my step target to 10,000"', JSON.stringify(patchOf(plan('step_target', 'set my step target to 10,000'))) === '{"daily_step_target":10000}')
+check('steps: "12k steps a day"', JSON.stringify(patchOf(plan('step_target', 'make it 12k steps a day'))) === '{"daily_step_target":12000}')
+check('steps out of range: asked again, nothing offered', !plan('step_target', 'set my steps to 100000').ok)
+check('meals: "2 meals a day"', JSON.stringify(patchOf(plan('meals_per_day', 'I only want 2 meals a day'))) === '{"meals_per_day":2}')
+check('snacks on: "add snacks"', JSON.stringify(patchOf(plan('snacks', 'add snacks to my day'))) === '{"include_snacks":true}')
+check('snacks off when already off: said, never a card', (plan('snacks', 'no snacks please') as { reason?: string }).reason === 'Snacks are already off.')
+check('cooking: "I\'ve no time to cook" reads Quick', JSON.stringify(patchOf(plan('cooking_time', "I've got no time to cook"))) === '{"cooking_time_preference":"quick"}')
+check('cuisines are ADDED to what is there', JSON.stringify(patchOf(plan('cuisines', 'add thai to my cuisines'))) === '{"favorite_cuisines":["italian","Thai"]}', patchOf(plan('cuisines', 'add thai to my cuisines')))
+check('a cuisine already there in other capitals is not added twice', !plan('cuisines', 'add Italian to my cuisines').ok)
+check('cuisines are REMOVED when he says so (Profile\'s list is typed, so any capitals)', JSON.stringify(patchOf(plan('cuisines', 'remove italian from my cuisines'))) === '{"favorite_cuisines":[]}')
+check('breakfast: "I skip breakfast now"', JSON.stringify(patchOf(plan('breakfast_style', 'I skip breakfast now'))) === '{"breakfast_style":"skip"}')
+check('already that value: said, never a card', /is already/.test((plan('recovery', 'my recovery is moderate') as { reason?: string }).reason ?? ''))
+check('an unknown field: asked which', !planProfileAnswer(P, 'calorie_target', '', 'set my calories to 2000').ok)
+const e = plan('experience', 'put me as advanced')
+check('the card says the new value and the old, in Profile\'s own words', e.ok && e.lead === 'Change your experience to "Advanced"? It\'s "Some experience" now.', e.ok ? e.lead : e)
+check('the card keeps the old value for the Undo', e.ok && JSON.stringify(e.before) === '{"training_experience":"novice"}')
+check('the receipt after Apply', e.ok && PROFILE_ANSWER_WORDS.done(e.lead) === 'Your experience is "Advanced".')
+// PROFILE'S REBUILD OFFER: the same reader Profile's save runs says experience, recovery and conditioning invalidate the
+// plan (his 8 Nov ruling), and the step target does not.
+const inv = (r: ReturnType<typeof plan>) => (r.ok ? detectPlanInvalidation(P, r.patch) : 'not ok')
+check('experience, recovery and conditioning reach Profile\'s rebuild offer', !!inv(e) && !!inv(plan('recovery', 'my recovery is low')) && !!inv(plan('conditioning', 'I love cardio')))
+check('a step target change offers no rebuild', inv(plan('step_target', 'set my step target to 10000')) === null)
+// THE APPLY IS PROFILE'S SAVE, IN PROFILE'S ORDER: the invalidation read against the profile AS IT WAS, the write, then
+// the offer only once the write landed.
+const chat = readFileSync('src/components/ChatAssistant.tsx', 'utf8').replace(/\/\/.*$/gm, '')
+const ex = chat.slice(chat.indexOf("row.kind === 'propose_profile_answer'"), chat.indexOf("row.kind === 'propose_water_target'", chat.indexOf("row.kind === 'propose_profile_answer'")))
+const iInv = ex.indexOf('detectPlanInvalidation(profile, p.patch)'), iW = ex.indexOf('updateProfileField(profile.id, p.patch)'), iOff = ex.indexOf('onPlanInvalidated?.(invalidation)')
+check('Apply: invalidation read before the write, offer after it, and only when it saved', iInv > 0 && iW > iInv && iOff > iW && /if \(ok\) \{[^}]*onPlanInvalidated\?\.\(invalidation\)/.test(ex), { iInv, iW, iOff })
+
+console.log(`\n${ran} checks ran, ${failures} failed.`)
+if (failures > 0) process.exit(1)

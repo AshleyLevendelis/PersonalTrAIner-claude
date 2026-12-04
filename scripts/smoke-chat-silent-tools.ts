@@ -110,6 +110,8 @@ for (const [said, call, answer] of [
 // BATCH 2 (4 Dec 2026): the water target is a courier card; the app reads the amount from his words.
 const wt = await turn("set my water target to 3 litres", [{ call: { name: "propose_water_target", args: { ml: 3000, origin_verbatim_quote: "set my water target to 3 litres" } } }], {}, [])
 check("BATCH2 the water target arrives as its card, the model's number only a hint", wt.status === 200 && wt.body.proposal?.kind === "propose_water_target" && wt.body.proposal?.rawArgs?.ml === 3000, wt.body)
+const pa = await turn("put me down as advanced", [{ call: { name: "propose_profile_answer", args: { field: "experience", value: "advanced", origin_verbatim_quote: "put me down as advanced" } } }], {}, [])
+check("BATCH2 a Profile answer arrives as its card (field and the model's value as a hint), nothing said for it", pa.status === 200 && pa.body.proposal?.kind === "propose_profile_answer" && pa.body.proposal?.rawArgs?.field === "experience" && pa.body.proposal?.rawArgs?.value === "advanced" && !pa.body.reply, pa.body)
 
 const sd = await turn("delete my last set of bench", [{ call: { name: "propose_set_delete", args: { exercise: "bench", origin_verbatim_quote: "delete my last set of bench" } } }], {}, [])
 check("BATCH2 a set delete arrives as its card, carrying only the exercise in his words", sd.status === 200 && sd.body.proposal?.kind === "propose_set_delete" && sd.body.proposal?.rawArgs?.exercise === "bench", sd.body)
