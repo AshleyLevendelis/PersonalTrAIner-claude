@@ -21,21 +21,46 @@ const WATCH_COUNTDOWN_MINUTES = [1, 2, 3, 5, 10, 15, 20, 30] as const
 export interface WatchTimerPresets {
   rounds: { key: string; label: string; line: string }[]
   countdownMinutes: number[]
+  /** The watch's round setup screen starts from the phone's last round (his chosen design, 4 Dec 2026). */
+  setup?: { rounds: number; workSeconds: number; restSeconds: number }
+  /** The phone's own timer settings, shown on the setup screen: the get-ready seconds and the sound. */
+  countdownSeconds?: number
+  sound?: boolean
 }
 
+/** The round setup screen's limits (RoundSetup.java): rounds 1-20, work 5 s to 10:00, rest 0 to 10:00. */
+export const WATCH_SETUP_LIMITS = { maxRounds: 20, minWork: 5, maxSeconds: 600 } as const
+
 /** The round setups the phone offers, his own custom one first when he has one, then the protocols. */
-export function watchTimerPresets(custom: RoundConfig | null | undefined): WatchTimerPresets {
+export function watchTimerPresets(
+  custom: RoundConfig | null | undefined,
+  last?: RoundConfig | null,
+  prefs?: { countdownSeconds: number; beepsOn: boolean },
+): WatchTimerPresets {
   const own = custom && custom.rounds > 0 && custom.workSeconds > 0 && !presetForConfig(custom)
     ? [{ key: 'custom', label: 'My round', line: chipNumbers(custom) }] : []
+  // The last round he ran or chose (an EMOM included: the watch reads its numbers), else his own, else none.
+  const from = [last, custom].find(c => c && c.rounds > 0 && c.workSeconds > 0)
   return {
     rounds: [...own, ...ROUND_PRESETS.map(p => ({ key: p.key, label: p.label, line: chipNumbers(p.config, p.label) }))],
     countdownMinutes: [...WATCH_COUNTDOWN_MINUTES],
+    ...(from ? { setup: { rounds: from.rounds, workSeconds: from.workSeconds, restSeconds: Math.max(0, from.restSeconds) } } : {}),
+    ...(prefs ? { countdownSeconds: prefs.countdownSeconds, sound: prefs.beepsOn } : {}),
   }
+}
+
+/** Numbers from the watch's setup screen, kept only when whole and inside its limits. */
+function setupConfig(e: Record<string, unknown>): RoundConfig | null {
+  const n = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) ? v : NaN)
+  const rounds = n(e.rounds), work = n(e.workSeconds), rest = n(e.restSeconds)
+  const L = WATCH_SETUP_LIMITS
+  if (!(rounds >= 1 && rounds <= L.maxRounds && work >= L.minWork && work <= L.maxSeconds && rest >= 0 && rest <= L.maxSeconds)) return null
+  return { rounds, workSeconds: work, restSeconds: rest }
 }
 
 /** What the watch may ask. A control names the timer it was tapped on (`target`, the lead's review W1). */
 export type WatchTimerCommand =
-  | { cmd: 'start'; kind: 'round'; key: string }
+  | { cmd: 'start'; kind: 'round'; key: string; config?: RoundConfig }
   | { cmd: 'start'; kind: 'countdown'; seconds: number }
   | { cmd: 'start'; kind: 'stopwatch' | 'lap' }
   | { cmd: 'pause' | 'resume' | 'reset' | 'lap' | 'log'; target: string }
@@ -89,7 +114,8 @@ export function watchTimerCommand(e: Record<string, unknown>, now: number): Watc
   if (!Number.isFinite(arrived)) return null
   let c: WatchTimerCommand | null = null
   if (e.cmd === 'start') {
-    if (e.kind === 'round' && typeof e.key === 'string') c = { cmd: 'start', kind: 'round', key: e.key }
+    if (e.kind === 'round' && e.key === 'setup') { const config = setupConfig(e); if (config) c = { cmd: 'start', kind: 'round', key: 'setup', config } }
+    else if (e.kind === 'round' && typeof e.key === 'string') c = { cmd: 'start', kind: 'round', key: e.key }
     else if (e.kind === 'countdown' && typeof e.seconds === 'number' && e.seconds > 0 && e.seconds <= 24 * 3600) c = { cmd: 'start', kind: 'countdown', seconds: Math.round(e.seconds) }
     else if (e.kind === 'stopwatch' || e.kind === 'lap') c = { cmd: 'start', kind: e.kind }
   } else if ((e.cmd === 'pause' || e.cmd === 'resume' || e.cmd === 'reset' || e.cmd === 'lap' || e.cmd === 'log') && typeof e.target === 'string' && e.target) {
@@ -123,7 +149,8 @@ export function applyWatchTimerCommand(c: WatchTimerCommand, api: WatchTimerApi)
   if (c.cmd === 'start') {
     if (c.kind === 'round') {
       const preset = ROUND_PRESETS.find(p => p.key === c.key)
-      const config = c.key === 'custom' ? api.record.customRoundConfig : preset?.config
+      // The setup screen's own numbers (4 Dec 2026), else a tile's preset or his saved round.
+      const config = c.key === 'setup' ? c.config : c.key === 'custom' ? api.record.customRoundConfig : preset?.config
       if (!config) return { did: 'no such round' }
       // A SECOND TAP ON A TILE (the lead's review W4) never restarts the round running on it.
       if (round && r.running && sameRound(r.roundConfig, config)) return { did: 'already running', say: `${preset?.label ?? 'Your round'} is already running on your phone.` }

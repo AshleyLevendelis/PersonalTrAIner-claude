@@ -78,7 +78,7 @@ public class MainActivity extends ComponentActivity {
         });
     }
 
-    private enum Screen { HOME, NEXT, LOG, EDIT, REST, SUMMARY, LIST, CARDIO_START, CARDIO, PAUSED, CARDIO_DONE, EFFORT, SENT, TIMER, TIMERS }
+    private enum Screen { HOME, NEXT, LOG, EDIT, REST, SUMMARY, LIST, CARDIO_START, CARDIO, PAUSED, CARDIO_DONE, EFFORT, SENT, TIMER, TIMERS, SETUP }
     private Screen screen = Screen.HOME;
     private final Handler main = new Handler(Looper.getMainLooper());
 
@@ -193,6 +193,7 @@ public class MainActivity extends ComponentActivity {
     private void stepBack() {
         // Off the phone's timer: back where he was, and not shown again until the phone starts or changes it.
         if (screen == Screen.TIMER) { leaveTimer(); return; }
+        if (screen == Screen.SETUP) { showTimers(); return; }
         switch (backTargetHere()) {
             case "LOG": showLog(); return;
             case "NEXT": startedId = null; showLift(); return;
@@ -812,6 +813,7 @@ public class MainActivity extends ComponentActivity {
             if (screen == Screen.HOME) { if (dir > 0) showCardioStart(); return true; }
             if ((screen == Screen.LIST || screen == Screen.TIMERS) && scroll != null) { scroll.smoothScrollBy(0, dir * u(90)); return true; }
             if (screen == Screen.TIMER) { timerHardware(false); return true; }
+            if (screen == Screen.SETUP && setupView != null) { setupView.turn(dir); return true; }
             return true;
         }
         return super.dispatchGenericMotionEvent(ev);
@@ -1246,6 +1248,8 @@ public class MainActivity extends ComponentActivity {
         stage = list;
         line(28).add("TIMERS", LABEL, 22, semibold()).spacing(0.14f).max(320);
         space(10);
+        // HIS CHOSEN SETUP SCREEN (4 Dec 2026): rounds, work and rest set on the watch, first in the list.
+        tile("Round timer", "Set rounds, work and rest", false, v -> showRoundSetup());
         for (String[] r : TodayStore.timerRounds(this)) tile(r[1], r[2], false, v -> sendTimer("start", "round", r[0], 0));
         for (int m : TodayStore.timerMinutes(this)) tile(PhoneTimer.minutesLabel(m), "Countdown", false, v -> sendTimer("start", "countdown", null, m * 60));
         tile("Stopwatch", "Counts up", false, v -> sendTimer("start", "stopwatch", null, 0));
@@ -1257,9 +1261,29 @@ public class MainActivity extends ComponentActivity {
     /** A command for the phone's timer (watch-timer-control.ts reads it); the phone's note brings the screen. */
     private void sendTimer(String cmd, String kind, String key, int seconds) { sendTimer(cmd, kind, key, seconds, null); }
 
+    private RoundSetupView setupView;
+
+    /**
+     * THE ROUND TIMER'S SETUP (his chosen design, 4 Dec 2026, "this is better"): drawn by RoundSetup, starting from the
+     * phone's last round; the countdown and sound shown are the phone's own settings (shown, changed on the phone).
+     * START sends the numbers to the phone, which starts its own round timer (one clock); the full-colour timer screen
+     * opens when the phone's note comes back.
+     */
+    private void showRoundSetup() {
+        int[] last = TodayStore.timerSetup(this);
+        begin(Screen.SETUP);
+        face.pill(false, 0, 0);
+        content.removeAllViews();
+        setupView = new RoundSetupView(this, RoundSetup.of(last[0], last[1], last[2]), last[3], last[4] == 1,
+                s -> sendTimer("start", "round", "setup", 0, null, new int[] { s.rounds, s.work, s.rest }));
+        content.addView(setupView, match());
+    }
+
     private final Handler startWait = new Handler(Looper.getMainLooper());
 
-    private void sendTimer(String cmd, String kind, String key, int seconds, String target) {
+    private void sendTimer(String cmd, String kind, String key, int seconds, String target) { sendTimer(cmd, kind, key, seconds, target, null); }
+
+    private void sendTimer(String cmd, String kind, String key, int seconds, String target, int[] round) {
         long tapped = System.currentTimeMillis();
         try {
             JSONObject e = new JSONObject();
@@ -1269,6 +1293,7 @@ public class MainActivity extends ComponentActivity {
             if (key != null) e.put("key", key);
             if (seconds > 0) e.put("seconds", seconds);
             if (target != null) e.put("target", target);
+            if (round != null) { e.put("rounds", round[0]); e.put("workSeconds", round[1]); e.put("restSeconds", round[2]); }
             e.put("at", tapped);
             PhoneLink.send(this, e);
         } catch (Exception ignored) { /* our own object */ }

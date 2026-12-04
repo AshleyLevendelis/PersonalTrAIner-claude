@@ -174,4 +174,6 @@ export function getTimerPrefs(profileId: string): TimerPrefs {
 
 export function saveTimerPrefs(profileId: string, prefs: TimerPrefs): void {
   try { localStorage.setItem(`${PREFS_PREFIX}${profileId}`, JSON.stringify(prefs)) } catch { /* a full or blocked store keeps the in-memory value */ }
+  // The watch's round setup shows the countdown and the sound (4 Dec 2026): a change is sent to it at once.
+  changed()
 }
