@@ -92,11 +92,17 @@ export function snapPlanStart(createdAt: string, week1Days: readonly WorkoutDay[
  * showed the base plan, whose reps never climb, and nothing said so. It still falls back (a card is better than none),
  * and `missing` says it did, so the card can say so and the console can name the week.
  */
+const warnedWeeks = new Set<string>()
 export function liveWeekPlanOf(mesocycle: MesocycleWeek[] | null | undefined, liveWeek: number, plan: WorkoutDay[]): { days: WorkoutDay[]; missing: boolean } {
   if (!mesocycle || mesocycle.length === 0) return { days: plan, missing: false }
   const days = mesocycle.find(w => w.week_number === liveWeek)?.days
   if (days && days.length > 0) return { days, missing: false }
-  if (typeof console !== 'undefined') console.warn(`[plan-week] week ${liveWeek} is not in the saved plan (${mesocycle.length} weeks): today shows the base week`)
+  // ONCE PER WEEK, not on every render (two readers call this each render: the card and the chat).
+  const key = `${liveWeek}/${mesocycle.length}`
+  if (!warnedWeeks.has(key)) {
+    warnedWeeks.add(key)
+    if (typeof console !== 'undefined') console.warn(`[plan-week] week ${liveWeek} is not in the saved plan (${mesocycle.length} weeks): today shows the base week`)
+  }
   return { days: plan, missing: true }
 }
 

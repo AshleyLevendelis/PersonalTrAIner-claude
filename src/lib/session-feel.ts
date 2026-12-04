@@ -220,10 +220,23 @@ export async function recordSessionEffort(profileId: string, date: string, effor
 
 /** The 1-10 already saved for a day, or null (none, no row, no column yet, or a failed read). */
 export async function readSessionEffort(profileId: string, date: string): Promise<number | null> {
-  const { data, error } = await supabase
-    .from('workout_sessions').select('*').eq('profile_id', profileId).eq('date', date).maybeSingle()
-  if (error || !data) return null
-  return validEffort((data as { effort?: unknown }).effort)
+  const r = await readSessionEffortOrUnread(profileId, date)
+  return r === 'unread' ? null : r
+}
+
+/**
+ * The same read, keeping a FAILED read apart from "not rated" (the lead's review of ba1b745: the coach must never be
+ * told "not rated" when the app simply could not read it). 'unread' when the read failed or threw.
+ */
+export async function readSessionEffortOrUnread(profileId: string, date: string): Promise<number | null | 'unread'> {
+  try {
+    const { data, error } = await supabase
+      .from('workout_sessions').select('*').eq('profile_id', profileId).eq('date', date).maybeSingle()
+    if (error) return 'unread'
+    return data ? validEffort((data as { effort?: unknown }).effort) : null
+  } catch {
+    return 'unread'
+  }
 }
 
 export interface FeelContext {

@@ -242,11 +242,16 @@ check('...and hands the moves to classifyDay', /classifyDay\([^)]*, moves(, paus
 // resolver already blanks the origin (§8); what these pin is that neither
 // screen puts the session back.
 const panel = strip(src('src/components/exercise/TodayPanel.tsx'))
+// RE-ANCHORED 4 Dec 2026: the resolution moved into resolveTodaysWorkout (session-review.ts) so the coach reads
+// today's session the way this tab does; the tab must call it with its own cell, and it must keep both halves.
+const resolver = strip(src('src/lib/session-review.ts'))
+const resolverBody = resolver.slice(resolver.indexOf('export function resolveTodaysWorkout'), resolver.indexOf('export function resolveTodaysWorkout') + 600)
 check('the Exercise tab blanks a moved-away day rather than re-reading the plan',
-  /const workout = todayCell\?\.movedTo\s*\?\s*undefined\s*:/.test(panel))
+  /const workout = resolveTodaysWorkout\(todayCell,/.test(panel) &&
+  /return cell\?\.movedTo\s*\?\s*undefined\s*:/.test(resolverBody))
 check('...and still takes an ordinary day from the same hook, not its own plan lookup',
   // RE-ANCHORED 29 Nov 2026 (device test B2): the tour's practice day now answers between the two, by date.
-  /\(todayCell\?\.session \?\? undefined\) \?\? \([^\n]*liveWeekPlan\.find/.test(panel))
+  /\(cell\?\.session \?\? undefined\) \?\? \([^\n]*liveWeekPlan\.find/.test(resolverBody))
 const movedBranchAt = panel.indexOf('isMovedAway && movedAwayTo ? (')
 const restBranchAt = panel.indexOf('isRestDay ? (')
 check('a moved day has its own branch, ahead of the rest-day one — it is not a rest day',

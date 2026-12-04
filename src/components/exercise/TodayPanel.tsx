@@ -17,8 +17,9 @@ import { exerciseCoachLine } from '@/lib/exercise-coach-line'
 import { carriedWeightFor } from '@/lib/set-row'
 import { isExternallyLoaded, splitLoadDisplay, plateStepKg, loadingMode } from '@/lib/load-prescription'
 import { getDoubleProgressionRecommendation, getAddedLoadProgression } from '@/lib/progression-engine'
-import { todaysCardWeights, liveRowExercise, parseRepsHigh, workingCtx, isBodyweightRepLift, bodyweightAllowanceOf, type CardNote } from '@/lib/todays-card-weights'
+import { todaysCardWeights, liveRowExercise, parseRepsHigh, workingCtx, isBodyweightRepLift, bodyweightAllowanceOf, addedOfferKey, type CardNote } from '@/lib/todays-card-weights'
 import { liveWeekPlanOf, baseWeekLine } from '@/lib/plan-week'
+import { summaryRowsOf, resolveTodaysWorkout } from '@/lib/session-review'
 import { groupExercises, isConditioningDay, mainLiftGroupIndex, resolveCalibrationAnchorIndex, computeSessionSummary, summaryAsItStands, normalizeWarmup, plannedSetProgress, type ExerciseGroup } from '@/lib/session-derive'
 import { supersetTurn, restAfterSupersetSet, type SupersetMember } from '@/lib/superset-turn'
 import { sessionNudge } from '@/lib/session-nudge'
@@ -150,14 +151,6 @@ type DayEdit = { kind: 'shorten' | 'rebuild'; note: string | null; record: Scree
  * the way back. For this visit to the app only: the put-back lasts ten minutes, so there is nothing worth storing.
  */
 const dayEditKept = new Map<string, DayEdit>()
-
-/** The rows a session summary counts: working exercises as planned sets, and movement prep kept out of both counts. */
-function summaryRowsOf(workout: WorkoutDay): { planned: { id?: string; name: string; sets: number }[]; prep: { id?: string; name: string; sets: number }[] } {
-  return {
-    planned: workout.exercises.filter(ex => !isMovementPrepRow(ex)).map(ex => ({ id: ex.id, name: ex.name, sets: ex.sets })),
-    prep: workout.exercises.filter(ex => isMovementPrepRow(ex)).map(ex => ({ id: ex.id, name: ex.name, sets: ex.sets })),
-  }
-}
 
 export function TodayPanel({
   plan,
@@ -524,9 +517,7 @@ export function TodayPanel({
   // session back "in case she still wanted it today"; Ashley, 8 Sep 2026: "it
   // didnt move my workout." A moved session leaves this screen. Borrowing a
   // day still works: it blanks todayCell above, so the plan lookup answers.
-  const workout = todayCell?.movedTo
-    ? undefined
-    : (todayCell?.session ?? undefined) ?? (!borrowedDayName && tourPractice ? tourPractice.day : liveWeekPlan.find(d => d.day === effectiveDayName))
+  const workout = resolveTodaysWorkout(todayCell, borrowedDayName, tourPractice ? tourPractice.day : null, liveWeekPlan, effectiveDayName)
   // THE SUMMARY FOLLOWS A SET LOGGED AFTER FINISH (the Exercise walk, 19 Nov 2026; his 8 Nov "Add to it"). The card is
   // saved at the moment of finishing, so one more set left the day's bar on "2 of 18" beside a summary still reading
   // "1/18 planned sets". Its counts and volume are read again from the sets as they stand; only once the day's sets
@@ -1047,7 +1038,7 @@ export function TodayPanel({
   const [progressionNotes, setProgressionNotes] = useState<Record<string, CardNote>>({})
   // AN ADDED LOAD HE TOOK TODAY on a bodyweight lift (bodyweight-progression.ts, 4 Dec 2026): offered, never applied
   // until he taps; kept for this date only, on the phone, so a reload keeps the box he is logging into.
-  const offerKey = profileId ? `fitplan_added_offer_${profileId}_${today}` : null
+  const offerKey = profileId ? addedOfferKey(profileId, today) : null
   const [takenOffers, setTakenOffers] = useState<Record<string, number>>({})
   useEffect(() => {
     let kept: Record<string, number> = {}
