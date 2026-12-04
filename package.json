@@ -853,7 +853,8 @@
     "test:watch-pauses": "tsx scripts/test-watch-pauses.ts",
     "test:watch-flow": "tsx scripts/test-watch-flow.ts",
     "test:watch-app": "tsx scripts/test-watch-app.ts",
-    "verify:watch-sets": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/watch-sets.mjs"
+    "verify:watch-sets": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/watch-sets.mjs",
+    "preview:watch-setup": "node scripts/preview-watch-setup.mjs"
   },
   "dependencies": {
     "@capacitor-community/bluetooth-le": "8.3.0",
