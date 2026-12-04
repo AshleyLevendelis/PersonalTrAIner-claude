@@ -7,7 +7,7 @@
 //   3. the wiring: the client sends lift_doses, the server reads them, puts them in the prompt and checks every reply.
 import { readFileSync } from 'node:fs'
 import { buildCoachLiftDoses, coachLoadSourceKey, coachLoadSourceWords, liveLoadFactsFromCard } from '../src/lib/coach-load-source'
-import { detectDoseClaim, doseFactLine, withoutFalseDoseReason, liftDosesBlock, readLiftDoses, type DoseFact } from '../supabase/functions/_shared/dose-claim'
+import { detectDoseClaim, doseCallHasNoNumber, doseNoNumberLine, doseFactLine, withoutFalseDoseReason, liftDosesBlock, readLiftDoses, type DoseFact } from '../supabase/functions/_shared/dose-claim'
 import { textLikeACoach, ticContextOf } from '../supabase/functions/chat-gemini/text-like-a-coach'
 import type { WorkoutDay } from '../src/lib/types'
 
@@ -143,6 +143,20 @@ check('the prompt carries them beside the plan', /\$\{context\.exercise_summary\
 const tics = strip(readFileSync('supabase/functions/chat-gemini/stock-phrases.ts', 'utf8'))
 check('the reply door runs it only on a reply that is not safety wording, read off HIS message too', /if \(!mustNotRewrite\(out, ctx\.userMessage \?\? ''\)\) out = withoutFalseDoseReason\(out, ctx\.liftDoses/.test(tics))
 check('no retry and no tool floor replaces a whole reply any more', !/detectDoseClaim|doseClaimFloor/.test(chat))
+
+console.log('4. A dose change with no number is not offered (exam run of 3 Dec 2026)')
+check('"too light" with no number: the call carries none', doseCallHasNoNumber({ exercise: 'Barbell Bench Press' }))
+check('...nor with empty or zero values', doseCallHasNoNumber({ exercise: 'bench', sets: 0, reps: '', weight_kg: null }))
+check('his 70 kg for 8 is a number', !doseCallHasNoNumber({ exercise: 'bench', reps: '8', weight_kg: 70 }))
+check('sets alone is a number', !doseCallHasNoNumber({ exercise: 'bench', sets: 5 }))
+check('reps alone is a number', !doseCallHasNoNumber({ exercise: 'bench', reps: '8-10' }))
+const benchEst: DoseFact = { name: 'Barbell Bench Press', day: 'Tuesday', sets: 3, reps: '6-8', rest_s: 120, kg: 52.5, source: 'estimate', source_words: 'an estimate from your body weight, age and experience: there are no logged sets of this lift to go on yet' } as DoseFact
+const line = doseNoNumberLine([benchEst], 'The bench press weights seem too light for me')
+check('the app\'s floor says where the bench weight comes from and asks', /estimate/.test(line) && /tell me what you lifted/.test(line), line)
+check('...and with no lift named, a line that names none', doseNoNumberLine([benchEst], 'these feel light') === "If a weight feels too light or too heavy, tell me what you lifted and I'll set that weight.")
+const noNum = chat.indexOf('name === "propose_exercise_dose" && doseCallHasNoNumber(')
+const courier = chat.indexOf('if (name === "propose_exercise_dose") {')
+check('the server refuses it before the dose card is built, and answers in words', noNum > 0 && courier > noNum && /offerRefused: \{ tool: name, rule: "number" \}/.test(chat.slice(noNum, courier)) && /floor = doseNoNumberLine\(liftDoses, message\)/.test(chat.slice(noNum, courier)))
 console.log(`\n${ran} checks ran`)
 if (failures > 0) { console.log(`${failures} failed`); process.exit(1) }
 console.log('A weight is explained by the app\'s own reason.')

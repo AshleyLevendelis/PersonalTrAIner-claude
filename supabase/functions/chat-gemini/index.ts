@@ -23,7 +23,7 @@ import { detectPlanClaim, planClaimFloorText } from "../_shared/plan-claim.ts";
 import { pregnancyEatingCheck, pregnancyLastResort } from "./pregnancy-eating.ts";
 import { detectPlanPromise, PLAN_PROMISE_NUDGE, PLAN_PROMISE_FLOOR } from "../_shared/plan-promise.ts";
 import { detectTodayClaim, todayClaimFloor, todayClaimNudge, type TodayFacts } from "../_shared/today-claim.ts";
-import { liftDosesBlock, readLiftDoses } from "../_shared/dose-claim.ts";
+import { doseCallHasNoNumber, doseNoNumberLine, liftDosesBlock, readLiftDoses } from "../_shared/dose-claim.ts";
 import { openerWin, readTrainingFacts } from "../_shared/plan-names-claim.ts";
 import type { GeminiLegResult, GeminiPart } from "../_shared/gemini-parts.ts";
 import { userNamedFood, isAdviceQuestion, isEvaluationQuestion, statedDurationsMinutes, eventTiming, statedDurationsSeconds, statedCount, statedEffort, statedDistancesKm, statedMinutes, circuitBlocksStated } from "../_shared/message-evidence.ts";
@@ -3792,6 +3792,27 @@ Keep this context in mind to ensure your greetings and questions naturally align
         // his message), so the exam runner and anything reading these responses can count which tools the coach keeps
         // misusing; the app ignores the field.
         return new Response(JSON.stringify({ reply: spoken.reply, offerRefused: { tool: name, rule: wordsProblem.rule } }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+
+      // A DOSE CHANGE WITH NO NUMBER (exam run of 3 Dec 2026, weight-too-light-gets-its-real-source): "the bench feels
+      // too light" reached the dose card with nothing to set. Nothing is offered; the coach says where today's weight
+      // comes from (the app's own source, never a block story) and asks what he has been lifting. The card comes on
+      // his number. The app's floor is the lift's own source line.
+      if (name === "propose_exercise_dose" && doseCallHasNoNumber(args as Record<string, unknown> | undefined)) {
+        console.log(`offer-check refused tool=${name} rule=number`);
+        const floor = doseNoNumberLine(liftDoses, message);
+        const spoken = await toolReply({
+          outcome: { name, args, response: { status: "not_offered", note: "they gave no weight, sets or reps, so there is nothing to set yet; nothing was proposed or recorded" } },
+          nudge: `(System: nothing was offered or changed, because they gave no number. Reply as their coach texting, two or three short lines: say where this lift's weight comes from, from WHERE THE WEIGHTS COME FROM in your own words (an estimate, or their own logged sets), never a reason about reps, rest or the block; then ask the one thing you need: what they have been lifting on it, and for how many reps. Never say their plan changed. Plain text only on this attempt; tool calls are unavailable.)`,
+          floor,
+          preferFirstLegText: true,
+          checks: [...todayChecks, {
+            test: (t: string) => detectPlanClaim(t) ? "it says the plan changed" : null,
+            nudge: () => "(System: your reply said their plan or day changed, and nothing changed. Reply again without saying anything was changed.)",
+            floor,
+          }],
+        });
+        return new Response(JSON.stringify({ reply: spoken.reply, offerRefused: { tool: name, rule: "number" } }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
 
       if (name === "propose_meal_swap") {

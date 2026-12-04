@@ -132,6 +132,22 @@ export function withoutFalseDoseReason(reply: string, doses: DoseFact[] | null |
   return out || doseFactLine(doses, userMessage) || NO_LIFT_LINE
 }
 
+/**
+ * A DOSE CHANGE WITH NO NUMBER IN IT (exam run of 3 Dec 2026: "The bench press weights seem too light for me" reached
+ * the dose card with no sets, reps or weight). There is nothing to tap yet, so it is not offered: the coach says where
+ * the weight comes from and asks what he lifted, and the card comes on his number. True when the call carries none.
+ */
+export function doseCallHasNoNumber(args: Record<string, unknown> | null | undefined): boolean {
+  const given = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0) || (typeof v === 'string' && /\d/.test(v))
+  const a = args ?? {}
+  return !given(a.sets) && !given(a.reps) && !given(a.weight_kg)
+}
+
+/** The app's own words when a dose change came with no number: the lift's source, then the ask. */
+export function doseNoNumberLine(doses: DoseFact[] | null | undefined, userMessage: string | null): string {
+  return doseFactLine(doses, userMessage) ?? NO_LIFT_LINE
+}
+
 /** Reads the client's lift_doses, keeping only well-formed rows: an older client sends none, and none checks nothing. */
 export function readLiftDoses(raw: unknown): DoseFact[] {
   if (!Array.isArray(raw)) return []
