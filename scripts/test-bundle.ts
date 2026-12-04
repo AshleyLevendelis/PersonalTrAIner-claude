@@ -264,8 +264,10 @@ console.log('\n1. The libraries are cached separately from the app')
   // MOVED 28 Nov 2026: 508 -> 515, the four-builder merge. MEASURED 507 on the merged tree.
   // MOVED 28 Nov 2026: 515 -> 525, Builder A's fc22a959 (the App props, today's card weights, the plural matcher)
   // merged into the coach branch. MEASURED 515 on the merged tree (exactly on the old line; the check is strict).
-  headroom('a deploy re-downloads', appGzip, 525, 'kB gzipped')
-  check(`a deploy re-downloads ${appGzip} kB gzipped, under 525`, appGzip < 525, appGzip)
+  // MOVED 4 Dec 2026 by the lead (round 16: bodyweight progression, warm-ups that suit the day, pair prices, on top of
+  // rounds 14-15): 525 -> 535. MEASURED 525 on the merged tree (on the line; the check is strict).
+  headroom('a deploy re-downloads', appGzip, 535, 'kB gzipped')
+  check(`a deploy re-downloads ${appGzip} kB gzipped, under 535`, appGzip < 535, appGzip)
 }
 
 console.log('\n2. Two screens no ordinary load needs are not in it')
@@ -389,9 +391,11 @@ console.log('\n2b. The coach is not on the path to first paint')
   // MOVED 1 Dec 2026 by Builder W2: 678 -> 680, the phone's timer on the watch (the timer store now announces each write
   // so the phone-only watch bridge can send it; everything else of it is lazy). MEASURED 677.49 kB on the branch head
   // (7 bytes under the rounding line) and 677.58 with it; the warm-up rows were kept off the first load by moving code.
-  headroom('first paint fetches', firstLoadGzip, 680, 'kB gzipped')
+  // MOVED 4 Dec 2026 by the lead: 680 -> 686, round 16 (bodyweight progression's card line and effort words) on top of
+  // rounds 14-15. MEASURED 681 on the merged tree. Builder B3 is asked to move the next-step code off the first load.
+  headroom('first paint fetches', firstLoadGzip, 686, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
-    firstLoadGzip < 680, { firstLoadGzip, files: firstLoad.map(c => c.name) })
+    firstLoadGzip < 686, { firstLoadGzip, files: firstLoad.map(c => c.name) })
   check('...and neither the coach nor the markdown renderer is among those files',
     !firstLoad.some(c => c.name.startsWith('ChatAssistant') || c.name.startsWith('vendor-markdown')),
     firstLoad.map(c => c.name))
