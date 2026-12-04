@@ -331,6 +331,40 @@ async function relatedCardWeight(reads: CardWeightsReads, args: RelatedCardArgs)
 export const RELATED_PRICE_BUDGET_MS = 1500
 
 /**
+ * AN ADDED LOAD HE TOOK TODAY on a bodyweight lift: kept for that date on the phone (TodayPanel writes it on his tap).
+ * Read here too so the coach's rows carry the same offers the card's rows do.
+ */
+export const addedOfferKey = (profileId: string, date: string) => `fitplan_added_offer_${profileId}_${date}`
+export function readTakenOffers(profileId: string | null | undefined, date: string): Record<string, number> {
+  if (!profileId) return {}
+  try {
+    const v = JSON.parse(localStorage.getItem(addedOfferKey(profileId, date)) ?? '{}')
+    return v && typeof v === 'object' ? v as Record<string, number> : {}
+  } catch { return {} }
+}
+
+/** How long a coach turn waits for today's card weights before telling the coach they were not read: the card's own
+ * related-price budget and a second for its reads. */
+export const CHAT_CARD_WEIGHTS_BUDGET_MS = RELATED_PRICE_BUDGET_MS + 1000
+
+/**
+ * TODAY'S ROWS, AS THE CARD SHOWS THEM, for the coach (the lead's review of a4c98a7, S1): the same two calls the card
+ * makes (todaysCardWeights, then liveRowExercise with the offers he took), each turn. Null when they are not read within
+ * the budget or the read fails: the coach is then given no planned weight at all.
+ */
+export async function todaysCardRows(input: CardWeightsInput, opts: { budgetMs?: number; reads?: CardWeightsReads } = {}): Promise<Exercise[] | null> {
+  const workout = input.workout
+  if (!workout || !input.profileId) return null
+  const taken = readTakenOffers(input.profileId, input.today)
+  const work = todaysCardWeights(input, opts.reads ?? REAL_READS)
+    .then(w => workout.exercises.map(ex => liveRowExercise(ex, { progressedLoads: w.loads, progressedAddedLoads: { ...w.added, ...taken }, layoff: input.layoff, profile: input.profile ?? undefined, notes: w.notes }).rowEx))
+    .catch(() => null)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const budget = new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), opts.budgetMs ?? CHAT_CARD_WEIGHTS_BUDGET_MS) })
+  try { return await Promise.race([work, budget]) } finally { clearTimeout(timer) }
+}
+
+/**
  * TODAY'S ROW OF ONE EXERCISE — the plan's slot with today's progressed or
  * eased weight put in. One function, read by the list and by the coach line,
  * so the line can never name a weight the card does not show.

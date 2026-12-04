@@ -17,10 +17,9 @@ import { exerciseCoachLine } from '@/lib/exercise-coach-line'
 import { carriedWeightFor } from '@/lib/set-row'
 import { isExternallyLoaded, splitLoadDisplay, plateStepKg, loadingMode } from '@/lib/load-prescription'
 import { getDoubleProgressionRecommendation, getAddedLoadProgression } from '@/lib/progression-engine'
-import { todaysCardWeights, liveRowExercise, parseRepsHigh, workingCtx, isBodyweightRepLift, bodyweightAllowanceOf, type CardNote } from '@/lib/todays-card-weights'
+import { todaysCardWeights, liveRowExercise, parseRepsHigh, workingCtx, isBodyweightRepLift, bodyweightAllowanceOf, addedOfferKey, type CardNote } from '@/lib/todays-card-weights'
 import { liveWeekPlanOf, baseWeekLine } from '@/lib/plan-week'
 import { summaryRowsOf, resolveTodaysWorkout } from '@/lib/session-review'
-import { setTodaysCardShown } from '@/lib/todays-card-shown'
 import { groupExercises, isConditioningDay, mainLiftGroupIndex, resolveCalibrationAnchorIndex, computeSessionSummary, summaryAsItStands, normalizeWarmup, plannedSetProgress, type ExerciseGroup } from '@/lib/session-derive'
 import { supersetTurn, restAfterSupersetSet, type SupersetMember } from '@/lib/superset-turn'
 import { sessionNudge } from '@/lib/session-nudge'
@@ -1036,7 +1035,7 @@ export function TodayPanel({
   const [progressionNotes, setProgressionNotes] = useState<Record<string, CardNote>>({})
   // AN ADDED LOAD HE TOOK TODAY on a bodyweight lift (bodyweight-progression.ts, 4 Dec 2026): offered, never applied
   // until he taps; kept for this date only, on the phone, so a reload keeps the box he is logging into.
-  const offerKey = profileId ? `fitplan_added_offer_${profileId}_${today}` : null
+  const offerKey = profileId ? addedOfferKey(profileId, today) : null
   const [takenOffers, setTakenOffers] = useState<Record<string, number>>({})
   useEffect(() => {
     let kept: Record<string, number> = {}
@@ -1051,9 +1050,6 @@ export function TodayPanel({
     })
   }
   const addedForRows = useMemo(() => ({ ...progressedAddedLoads, ...takenOffers }), [progressedAddedLoads, takenOffers])
-  // THE ROWS AS THIS CARD SHOWS THEM, for the coach's "planned" weight (todays-card-shown.ts): built by the rows' own call
-  // (taken offers included), and only once this card's weights have been read; until then the coach is told none.
-  const [cardWeightsRead, setCardWeightsRead] = useState(false)
   // Answered or dismissed THIS session. The durable record is on the profile;
   // this only stops the card lingering after a tap, since `profile` is a prop
   // and does not refetch mid-session.
@@ -1101,23 +1097,16 @@ export function TodayPanel({
     // TODAY'S CARD WEIGHTS: one library function (todays-card-weights.ts), so the coach's card reads the same number
     // the row shows (Builder E's ask, 28 Nov 2026). Here only the state it fills.
     let cancelled = false
-    setCardWeightsRead(false)
     void todaysCardWeights({ profileId, today, liveWeek, workout, liveWeekPlan, mesocycle, planCreatedAt, currentWeek: currentMesoWeekObj, profile, layoff })
       .then(w => {
         if (cancelled) return
         setProgressedAddedLoads(w.added)
         setProgressedLoads(w.loads)
         setProgressionNotes(w.notes)
-        setCardWeightsRead(true)
       })
       .catch(() => {})
     return () => { cancelled = true }
   }, [profileId, liveWeek, workout, today, layoff, liveWeekPlan, mesocycle, planCreatedAt, currentMesoWeekObj])
-  useEffect(() => {
-    setTodaysCardShown(profileId, today, cardWeightsRead && workout
-      ? workout.exercises.map(ex => liveRowExercise(ex, { progressedLoads, progressedAddedLoads: addedForRows, layoff, profile, notes: progressionNotes }).rowEx)
-      : null)
-  }, [profileId, today, cardWeightsRead, workout, progressedLoads, addedForRows, layoff, profile, progressionNotes])
 
   const tomorrowIdx = (DAY_ORDER.indexOf(todayName) + 1) % 7
   const tomorrowName = DAY_ORDER[tomorrowIdx]

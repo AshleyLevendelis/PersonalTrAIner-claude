@@ -9,10 +9,13 @@
 //   - Today's session is the Exercise tab's own resolution (resolveTodaysWorkout, which TodayPanel itself calls): the
 //     strip cell's session, the borrowed day of "Train anyway", nothing on the origin of a move. A rested, swapped,
 //     paused or missed day says so and lists nothing to do.
-//   - A PLANNED WEIGHT is today's only, and only the weight the Exercise tab's row showed (todays-card-shown.ts, written
-//     by TodayPanel once its card weights are read). Not read: no weight, and the block says so. Never the printed plan's
-//     figure in its place; never on a past day (a stored row is not what his card showed that day).
-//   - His OWN WORKOUT is its own block: its sets are never plan sets, extras, "added", time or "logged".
+//   - A PLANNED WEIGHT is today's only, and only the weight the Exercise tab's row shows: the chat works it out each turn
+//     with the card's own calls (todaysCardWeights, then liveRowExercise with the offers he took). Not read in time: no
+//     weight, and the block says so. Never the printed plan's figure in its place; never on a past day.
+//   - His OWN WORKOUT is its own block. The session summary's count is the SCREEN'S (every set logged that day, as his
+//     summary counts it, said when it includes his own workout's); each lift's line is the plan's sets only. Where the
+//     own-workout record is missing (it lives on one phone), sets off the plan are "unplanned sets", never extras.
+//   - A day with working sets lists them whatever its session resolves to ("no planned session; he lifted: ...").
 //   - A read that failed says "couldn't read", never "not rated" or "nothing logged".
 //   - Drops stay out of every count and show as "+drop"; added weight, assistance and per-hand units are carried; a set
 //     the phone could not save is marked "not saved".
@@ -57,9 +60,9 @@ export function resolveTodaysWorkout(
 }
 
 /** A cardio row as the screens hold it. */
-export type CardioRow = { activity_name: string; duration_minutes: number; intensity_rpe: number; distance_km?: number | null; notes?: string | null }
+export type CardioRow = { activity_name: string; duration_minutes: number; intensity_rpe: number; distance_km?: number | null; notes?: string | null; clientId?: string }
 /** His own workout that day, as own-workout.ts keeps it: its name, its lifts' saved set numbers, its cardio. */
-export interface OwnDone { name: string; summary: string; lifts: { exerciseId: string; name: string; setNumbers: number[] }[]; cardio: string[] }
+export interface OwnDone { name: string; summary: string; lifts: { exerciseId: string; name: string; setNumbers: number[] }[]; cardio: { activity: string; minutes: string; clientId?: string }[] }
 
 /** One day, as the screens hold it. */
 export interface DayFacts {
@@ -80,9 +83,11 @@ export interface DayFacts {
   startedAtIso: string | null
   /** The finish card saved on this phone: today only. */
   card: { summary: SessionSummary } | null
-  /** Personal bests from that day's logs against the bests before it; null when they could not be read. */
+  /** Personal bests from that day's PLAN sets against the bests before it; null when they could not be read. */
   prs: SessionPRHit[] | null
-  /** TODAY ONLY: the Exercise tab's rows as it showed them, once its card weights were read. Null: not read. */
+  /** Personal bests from his own workout's sets that day, kept apart from the plan's. */
+  ownPrs?: SessionPRHit[] | null
+  /** TODAY ONLY: the Exercise tab's rows, worked out with the card's own calls. Null: not read in time. */
   shownRows?: Exercise[] | null
   /** His 1-10; null = not rated; 'unread' = the read failed. */
   effort: number | null | 'unread'
@@ -98,6 +103,8 @@ export interface SessionReviewInput {
   /** The last day before today he trained his plan. */
   last: DayFacts | null
   next: { dayName: string; focus: string | null; isTomorrow: boolean; lifts?: string[] } | null
+  /** The two weeks of sets the last session is found in: 'failed' when the read failed, 'loading' before it answered. */
+  recentUnread?: 'failed' | 'loading' | null
   sports: ConcurrentActivity[] | null | undefined
   todayName: string
   tomorrowName: string
@@ -106,6 +113,9 @@ export interface SessionReviewInput {
 }
 
 const SESSION_REVIEW_MAX_CHARS = 2800
+
+/** The block when it could not be built at all: said, never a silent missing block. */
+export const SESSION_FACTS_UNREAD = "HIS SESSIONS, AS PLANNED AND AS DONE: couldn't read his session facts this turn. Say so if he asks about a session; never guess it."
 
 const amountOf = (l: ExerciseSetLog) => (l.unit === 'seconds' ? `${l.reps_completed}s` : l.unit === 'meters' ? `${l.reps_completed}m` : `${l.reps_completed}`)
 /** One set in words: its weight with its unit and qualifier, its reps, and whether the phone could save it. */
@@ -140,11 +150,22 @@ function sportsOn(sports: ConcurrentActivity[] | null | undefined, day: string):
     .map(s => `${s.name}${s.timeOfDay ? ` (${s.timeOfDay})` : ' (time of day not given)'}`)
 }
 
-/** Its own workouts' sets taken out: a set is his own workout's when its exercise and number are one of its saved sets. */
-function planLogsOf(d: Pick<DayFacts, 'logs' | 'own'>): ExerciseSetLog[] {
+/** The day's sets split: his own workout's (its exercise and number are one of its saved sets) and the rest. */
+export function splitDayLogs(d: Pick<DayFacts, 'logs' | 'own'>): { plan: ExerciseSetLog[]; own: ExerciseSetLog[] } {
   const own = new Set(d.own.flatMap(w => w.lifts.flatMap(l => l.setNumbers.map(n => `${l.exerciseId}#${n}`))))
-  return d.logs.filter(l => !own.has(`${l.exercise_id ?? ''}#${l.set_number}`))
+  const isOwn = (l: ExerciseSetLog) => own.has(`${l.exercise_id ?? ''}#${l.set_number}`)
+  return { plan: d.logs.filter(l => !isOwn(l)), own: d.logs.filter(isOwn) }
 }
+const planLogsOf = (d: Pick<DayFacts, 'logs' | 'own'>) => splitDayLogs(d).plan
+const isWorking = (l: ExerciseSetLog) => !l.is_warmup && !isDropRow(l)
+/** Working sets by exercise, in the order first logged. */
+function byExercise(logs: ExerciseSetLog[]): [string, ExerciseSetLog[]][] {
+  const m = new Map<string, ExerciseSetLog[]>()
+  for (const l of logs) m.set(l.exercise_name, [...(m.get(l.exercise_name) ?? []), l])
+  return [...m.entries()]
+}
+const bestsLine = (label: string, prs: SessionPRHit[] | null | undefined) =>
+  prs == null ? `- ${label}: couldn't read` : `- ${label}: ${prs.length > 0 ? prs.map(p => `${p.exerciseName} ${personalBest(readingFor(p.result))}`).join('; ') : 'none'}`
 
 /** Why nothing is due that day, or null when there is a session to describe. */
 function closedDay(d: DayFacts): string | null {
@@ -160,7 +181,8 @@ function dayLines(d: DayFacts, today: boolean): string[] {
   const lines: string[] = []
   const session = d.session && d.session.exercises.length > 0 ? d.session : null
   const logs = planLogsOf(d)
-  const working = logs.filter(l => !l.is_warmup && !isDropRow(l))
+  const working = logs.filter(isWorking)
+  const ownWorking = d.logs.filter(isWorking).length - working.length
   const closed = closedDay(d)
   const from = d.borrowedFrom ? ` (TRAIN ANYWAY: ${d.borrowedFrom}'s session)` : d.cell?.movedFrom ? ` (moved here from ${d.cell.movedFrom.dayName})` : ''
   const title = today ? `TODAY (${d.when})` : `LAST SESSION HE TRAINED (${d.when})`
@@ -171,16 +193,20 @@ function dayLines(d: DayFacts, today: boolean): string[] {
     lines.push('- he marked it MISSED')
   } else if (session && (d.status === 'finished' || working.length > 0)) {
     const { planned, prep } = summaryRowsOf(session)
-    const summary = d.card ? summaryAsItStands(d.card.summary, logs, planned, prep) : computeSessionSummary(logs, planned, '', '', prep)
+    // THE SCREEN'S COUNT: TodayPanel's summary reads every set logged that day (useActiveSession's logs).
+    const summary = d.card ? summaryAsItStands(d.card.summary, d.logs, planned, prep) : computeSessionSummary(d.logs, planned, '', '', prep)
     const minutes = d.card ? d.card.summary.durationMinutes : honestSessionMinutes(null, d.startedAtIso, null, logs.map(l => l.completed_at))
     const status = d.status === 'finished' ? 'finished' : d.status === 'past' ? 'trained' : 'part-done, not finished yet'
     const time = minutes != null && minutes > 0 ? `${minutes} min from his start to his last set` : 'time not known'
     const rated = d.effort === 'unread' ? "couldn't read his 1-10" : d.effort != null ? `HE RATED IT ${d.effort}/10 (${effortWord(d.effort)})` : 'not rated 1-10'
-    lines.push(`- ${status} · ${time} · ${rated} · planned sets ${summary.setsCompleted} of ${summary.setsPrescribed} done${summary.extraSets > 0 ? `, ${summary.extraSets} extra` : ''}`)
-    // PLANNED WEIGHTS: today's, from the rows the Exercise tab showed, and only once it read them.
+    const counted = ownWorking > 0 ? ` (as his session summary counts it, his own workout's ${ownWorking} set${ownWorking === 1 ? '' : 's'} included)` : ''
+    lines.push(`- ${status} · ${time} · ${rated} · planned sets ${summary.setsCompleted} of ${summary.setsPrescribed} done${summary.extraSets > 0 ? `, ${summary.extraSets} more than planned` : ''}${counted}`)
+    // PLANNED WEIGHTS: today's, from the rows the Exercise tab shows, and only once they were read.
     const shown = today ? d.shownRows ?? null : null
-    if (today && !shown) lines.push("- (today's card weights not read yet: no planned weights given)")
+    if (today && !shown) lines.push("- (today's card weights not read: no planned weights given; never compare a set with the plan's printed figure)")
+    const plannedNames = new Set<string>()
     for (const ex of session.exercises) {
+      plannedNames.add(ex.name)
       if (isMovementPrepRow(ex)) continue
       const rows = filterLoggableSets(logs, ex.id ?? ex.name, ex.name)
       const drops = logs.filter(l => isDropRow(l) && (l.exercise_id ? l.exercise_id === ex.id : l.exercise_name === ex.name))
@@ -188,15 +214,22 @@ function dayLines(d: DayFacts, today: boolean): string[] {
       const row = shown?.find(r => r.name === ex.name) ?? null
       const weight = row ? loadPhrase(exerciseLoadBadge(row, null)) : null
       const swap = ex.swapped_for ? ` (SWAPPED IN for ${ex.swapped_for})` : ''
-      const diff = done > ex.sets ? `${done - ex.sets} EXTRA` : done === 0 ? 'NOT DONE' : done < ex.sets ? `${ex.sets - done} SHORT` : 'as planned'
+      const diff = done > ex.sets ? `${done - ex.sets} more than planned` : done === 0 ? 'NOT DONE' : done < ex.sets ? `${ex.sets - done} SHORT` : `all ${ex.sets} planned sets`
       const q = qualifierOf(row ?? ex)
       lines.push(`- ${ex.name}${swap}: planned ${ex.sets}x${ex.reps}${weight ? ` @ ${weight}` : ''} · done ${done}${done > 0 ? `: ${runs(rows.map(l => setWords(l, q, drops)))}` : ''} · ${diff}`)
+      for (const r of rows) plannedNames.add(r.exercise_name)
     }
-    for (const e of summary.exercises.filter(e => e.setsPrescribed === 0 && e.setsCompleted > 0)) {
-      const rows = working.filter(l => (l.exercise_id ?? l.exercise_name) === e.exerciseId || l.exercise_name === e.exerciseName)
-      lines.push(`- ${e.exerciseName} (ADDED, not on the plan): done ${e.setsCompleted}: ${runs(rows.map(l => setWords(l, '', [])))}`)
+    for (const [name, rows] of byExercise(working.filter(l => !plannedNames.has(l.exercise_name) && !session.exercises.some(ex => ex.id && l.exercise_id === ex.id)))) {
+      lines.push(`- ${name}: unplanned sets (not on the plan), ${rows.length}: ${runs(rows.map(l => setWords(l, '', [])))}`)
     }
-    lines.push(d.prs == null ? "- Personal bests: couldn't read" : `- Personal bests: ${d.prs.length > 0 ? d.prs.map(p => `${p.exerciseName} ${personalBest(readingFor(p.result))}`).join('; ') : 'none'}`)
+    lines.push(bestsLine('Personal bests', d.prs))
+  } else if (working.length > 0) {
+    // A DAY WITH SETS AND NO SESSION TO HOLD THEM (a rest day trained, a session moved away, a borrow not kept): the
+    // sets are listed, never "no lifting session".
+    if (closed) lines.push(closed)
+    lines.push('- no planned session; he lifted:')
+    for (const [name, rows] of byExercise(working)) lines.push(`- ${name}: ${rows.length} set${rows.length === 1 ? '' : 's'}: ${runs(rows.map(l => setWords(l, '', [])))}`)
+    lines.push(bestsLine('Personal bests', d.prs))
   } else if (session) {
     lines.push('- not started yet (its plan is in the exercise summary)')
   } else {
@@ -206,7 +239,8 @@ function dayLines(d: DayFacts, today: boolean): string[] {
     const c = cardioFact(d, today)
     if (c) lines.push(c)
   }
-  for (const w of d.own) lines.push(`- HIS OWN WORKOUT${w.name ? ` "${w.name}"` : ''} (not the plan's, never counted as plan sets): ${w.summary}`)
+  for (const w of d.own) lines.push(`- HIS OWN WORKOUT${w.name ? ` "${w.name}"` : ''} (not the plan's): ${w.summary}`)
+  if (d.ownPrs && d.ownPrs.length > 0) lines.push(bestsLine('Personal bests in his own workout', d.ownPrs))
   return lines
 }
 
@@ -217,8 +251,13 @@ function dayLines(d: DayFacts, today: boolean): string[] {
 function cardioFact(d: DayFacts, today: boolean): string | null {
   const cardio = d.session?.recommendedCardio ?? null
   if (d.cardio === 'unread') return cardio ? `- ${cardioKind(cardio, d)}: ${cardio.activity}, ${cardio.duration} min · couldn't read his cardio log` : "- Cardio: couldn't read his cardio log"
-  const ownCardio = new Set(d.own.flatMap(w => w.cardio.map(c => c.toLowerCase())))
-  const logs = d.cardio.filter(l => !ownCardio.has(l.activity_name.toLowerCase()))
+  // HIS OWN WORKOUT'S CARDIO, by the log's own id where the phone kept it, else the name AND the minutes: never the name
+  // alone (a planned "Walk" is not his own workout's "Walk").
+  const ownCardio = d.own.flatMap(w => w.cardio)
+  const isOwn = (l: CardioRow) => ownCardio.some(c => (c.clientId && l.clientId
+    ? c.clientId === l.clientId
+    : c.activity.toLowerCase() === l.activity_name.toLowerCase() && Number(c.minutes) === l.duration_minutes))
+  const logs = d.cardio.filter(l => !isOwn(l))
   const matched = cardio ? logs.find(l => l.activity_name === cardio.activity) ?? null : null
   const extra = logs.filter(l => l !== matched)
   const parts: string[] = []
@@ -256,6 +295,7 @@ export function buildSessionReview(i: SessionReviewInput): string {
   const sportToday = sportsOn(i.sports, i.todayName)
   if (sportToday.length > 0) add(3)(`- His sport or class today: ${sportToday.join(', ')}`)
   if (i.last) dayLines(i.last, false).forEach(add(1))
+  else if (i.recentUnread) add(1)(`LAST SESSION HE TRAINED: ${i.recentUnread === 'failed' ? "couldn't read his recent sessions" : 'his recent sessions are not read yet'}`)
   if (i.next) add(2)(`NEXT: ${i.next.isTomorrow ? 'tomorrow' : i.next.dayName} (${i.next.dayName}), ${i.next.focus ?? 'session'}${i.next.lifts && i.next.lifts.length > 0 ? `: ${i.next.lifts.slice(0, 4).join(', ')}` : ''}`)
   const sportTomorrow = sportsOn(i.sports, i.tomorrowName)
   if (sportTomorrow.length > 0) add(3)(`- His sport or class tomorrow: ${sportTomorrow.join(', ')}`)

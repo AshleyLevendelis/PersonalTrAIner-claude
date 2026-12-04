@@ -110,9 +110,9 @@ export function loadClauseForCoach(e: Exercise): string {
  * the coach unable to answer "how hard should the push-ups be?" about a number
  * on the next screen.
  */
-export function describeExerciseForCoach(e: Exercise): string {
+export function describeExerciseForCoach(e: Exercise, opts: { load?: boolean } = {}): string {
   const tempo = describeExerciseTempo(e)
-  return `${e.name} (${e.sets}x${e.reps}${loadClauseForCoach(e)}, rest ${e.rest}`
+  return `${e.name} (${e.sets}x${e.reps}${opts.load === false ? '' : loadClauseForCoach(e)}, rest ${e.rest}`
     + (e.intensity ? `, ${e.intensity}` : '')
     + (tempo ? `, tempo ${tempo}` : '')
     + ')'
@@ -611,10 +611,16 @@ export interface CoachWeekBrief {
    * so the coach never quotes the printed weights as today's ask while the card shows less.
    */
   breakLine?: string | null
+  /**
+   * TODAY'S ROWS AS HIS CARD SHOWS THEM (the lead's review of a4c98a7, S2): one definition of today's planned weight. An
+   * array: today's row is described from those rows (by name). Null: the card's weights were not read this turn, so
+   * today's row carries no weight at all. Absent: as before (the plan's own rows).
+   */
+  todayCardRows?: Exercise[] | null
 }
 
 /** The whole `exercise_summary` payload sent to chat-gemini. */
-export function buildCoachExerciseSummary({ days, coachNote, pendingLoadSuggestions, today, week, breakLine }: CoachWeekBrief): string {
+export function buildCoachExerciseSummary({ days, coachNote, pendingLoadSuggestions, today, week, breakLine, todayCardRows }: CoachWeekBrief): string {
   // HOW TO DO THEM, not just what they are. Added 5 Sep 2026 on Ashley's
   // "fix it": the app's 801 curated form cues had one reader in the whole
   // repo (the Exercise tab's How-to panel) and the coach was not it, so it
@@ -656,11 +662,17 @@ export function buildCoachExerciseSummary({ days, coachNote, pendingLoadSuggesti
   // exercises and stopped, so the coach did not know a 30-minute walk was
   // already prescribed after the session — and offered to schedule one, or
   // could not say whether it "counted". A cardio-only day already printed it.
-  const listOf = (d: WorkoutDay): string => {
+  const describeToday = (e: Exercise): string => {
+    if (todayCardRows === undefined) return describeExerciseForCoach(e)
+    const row = todayCardRows?.find(r => r.name === e.name)
+    return row ? describeExerciseForCoach(row) : describeExerciseForCoach(e, { load: false })
+  }
+  const listOf = (d: WorkoutDay, isToday = false): string => {
     if (d.exercises.length === 0) return describeNonLiftingDay(d)
     const finisher = describeFinisherForCoach(d)
     const mobility = d.mobilityFiller
-    return d.exercises.map(describeExerciseForCoach).join(', ')
+    return (isToday && todayCardRows === null ? "[today's card weights not read: no weights given for today] " : '')
+      + d.exercises.map(e => (isToday ? describeToday(e) : describeExerciseForCoach(e))).join(', ')
       + (finisher ? ` | then the finisher: ${finisher}` : '')
       + (mobility ? ` | then optionally ${mobility.activity}, ${mobility.duration} min` : '')
   }
@@ -704,6 +716,7 @@ export function buildCoachExerciseSummary({ days, coachNote, pendingLoadSuggesti
   // weekday NAME instead would find the wrong Monday (see CoachWeekRow.date).
   const shownDates = new Set((week ?? []).map(r => r.date))
 
+  const isTodayRow = (r: CoachWeekRow): boolean => !!today && (todayDate ? r.date === todayDate : r.dayName === today.dayName)
   const rowFor = (r: CoachWeekRow): string => {
     const label = `${r.dayName}${tag(r.dayName, r.date)}`
     if (r.movedTo) {
@@ -727,10 +740,10 @@ export function buildCoachExerciseSummary({ days, coachNote, pendingLoadSuggesti
       // Named by where it came from, never by the weekday it landed on —
       // calling it Monday's session would quietly rename the work, which is
       // the same rule sessionForDate states and buildTodayHeader already uses.
-      return `${label}: ${r.movedFrom.dayName}'s ${r.session.focus}, MOVED HERE${happened(r)} - ${listOf(r.session)}`
+      return `${label}: ${r.movedFrom.dayName}'s ${r.session.focus}, MOVED HERE${happened(r)} - ${listOf(r.session, isTodayRow(r))}`
     }
     if (!r.session) return `${label}: Rest - no session prescribed`
-    return `${label}: ${r.session.focus}${happened(r)} - ${listOf(r.session)}`
+    return `${label}: ${r.session.focus}${happened(r)} - ${listOf(r.session, isTodayRow(r))}`
   }
 
   // `days.length > 0` GUARDS THE ROWS, not just the header. An empty `days`
@@ -744,7 +757,7 @@ export function buildCoachExerciseSummary({ days, coachNote, pendingLoadSuggesti
     ? ''
     : week && week.length > 0
       ? week.map(rowFor).join('\n')
-      : days.map(d => `${d.day}${tag(d.day)}: ${d.focus} - ${listOf(d)}`).join('\n')
+      : days.map(d => `${d.day}${tag(d.day)}: ${d.focus} - ${listOf(d, !!today && d.day === today.dayName)}`).join('\n')
 
   const byExercise = today && days.length > 0 ? buildTodayByExercise(today) : ''
 
