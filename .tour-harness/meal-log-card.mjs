@@ -157,6 +157,9 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
       const body = JSON.parse(init && init.body ? init.body : '{}')
       const said = String(body.message || '')
       const key = /scrambled eggs/.test(said) ? 'eggs' : /caesar wrap/.test(said) ? 'wrap' : /flargle/.test(said) ? 'bowl' : null
+      // Batch 2 item 1: taking a log back off. The model only names WHAT and WHICH; the app reads today's own log.
+      if (/take my lunch off/.test(said)) return new Response(JSON.stringify({ reply: '', proposal: { kind: 'propose_log_remove', rawArgs: { what: 'meal', item: 'lunch', origin_verbatim_quote: said } } }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      if (/water off/.test(said)) return new Response(JSON.stringify({ reply: '', proposal: { kind: 'propose_log_remove', rawArgs: { what: 'water', item: '', origin_verbatim_quote: said } } }), { status: 200, headers: { 'Content-Type': 'application/json' } })
       return new Response(JSON.stringify(key ? RESPONSES[key] : { reply: 'Sure.' }), { status: 200, headers: { 'Content-Type': 'application/json' } })
     }
     return realFetch(url, init)
@@ -256,6 +259,42 @@ check('4f. ...and nothing was written', (await logged()).length === loggedBefore
 const q4 = await ev(`(() => { const els = [...document.querySelectorAll('p, div, span')].filter(e => e.children.length <= 2 && /I don't have flargle/.test(e.textContent || '')); const r = els.length ? els[els.length - 1].getBoundingClientRect() : null; return r ? { top: Math.round(r.top), bottom: Math.round(r.bottom), h: innerHeight } : null })()`)
 check('4g. the question is on screen', !!q4 && q4.top >= 0 && q4.bottom <= q4.h, q4)
 await shoot('meal-log-card-not-counted')
+
+console.log('\n5. The chat\'s meal receipt has an Undo (Batch 2 item 1): it voids exactly the event the tap wrote\n')
+const eggRow = () => ev(`(window.__fakeDb?.meal_events ?? []).find(r => /Scrambled eggs/.test(r.meal_name)) ?? null`)
+check('5a. the eggs are logged and counting', !!(await eggRow()) && !(await eggRow())?.voided_at)
+check('5b. its receipt\'s Undo', await ev(`(() => { const b = [...document.querySelectorAll('button')].find(x => /^Undo$/i.test((x.textContent || '').trim()) && !x.disabled); if (!b) return false; b.click(); return true })()`))
+await wait(1500)
+check('5c. ...voids that event (it stops counting), and nothing else', !!(await eggRow())?.voided_at && (await ev(`(window.__fakeDb?.meal_events ?? []).filter(r => r.voided_at).length`)) === 1, await eggRow())
+
+console.log('\n6. "Take my lunch off": the app names it from today\'s log, Apply voids it, Undo puts it back\n')
+const pid = await ev(`(window.__fakeDb?.fitness_profiles ?? [])[0]?.id ?? null`)
+const day = (await eggRow())?.date
+await ev(`(window.__fakeDb.meal_events = window.__fakeDb.meal_events || []).push({ client_id: 'seed-lunch', profile_id: ${JSON.stringify(pid)}, date: ${JSON.stringify(day)}, slot: 'lunch', event_type: 'confirmed', meal_name: 'Chicken wrap', macros: { kcal: 520, protein: 40, carbs: 50, fat: 15 }, source: 'manual', created_at: new Date().toISOString(), voided_at: null })`)
+const lunches = () => ev(`(window.__fakeDb?.meal_events ?? []).filter(r => r.slot === 'lunch' && r.meal_name === 'Chicken wrap').map(r => ({ id: r.client_id, voided: !!r.voided_at }))`)
+const apply6 = await applyButtons()
+check('6a. he asks', await say("take my lunch off, I didn't eat it"))
+await wait(2500)
+const t6 = await text()
+check('6b. the card names it from today\'s log', /Take Lunch: Chicken wrap · 520 kcal off today's log\?/.test(t6) && (await applyButtons()) === apply6 + 1, t6.slice(-300))
+check('6c. nothing comes off before the tap', (await lunches()).every(l => !l.voided))
+await shoot('meal-log-card-remove')
+await ev(`(() => { const b = [...document.querySelectorAll('button')].reverse().find(x => (x.textContent || '').trim() === 'Apply' && !x.disabled); b && b.click() })()`)
+await wait(1500)
+check('6d. Apply voids it, the meal row\'s own way', (await lunches()).length === 1 && (await lunches())[0].voided, await lunches())
+await ev(`(() => { const b = [...document.querySelectorAll('button')].reverse().find(x => /^Undo$/i.test((x.textContent || '').trim()) && !x.disabled); b && b.click() })()`)
+await wait(1500)
+check('6e. Undo puts the lunch back (it counts again)', (await lunches()).some(l => !l.voided), await lunches())
+
+console.log('\n7. A water entry off: two logged, the vague ask is asked which, the named one comes off\n')
+await ev(`(window.__fakeDb.water_logs = window.__fakeDb.water_logs || []).push({ id: 'w-250', profile_id: ${JSON.stringify(pid)}, date: ${JSON.stringify(day)}, amount_ml: 250, source: 'manual', client_id: null, created_at: '2026-12-04T09:00:00' }, { id: 'w-500', profile_id: ${JSON.stringify(pid)}, date: ${JSON.stringify(day)}, amount_ml: 500, source: 'manual', client_id: null, created_at: '2026-12-04T12:00:00' })`)
+const waters = () => ev(`(window.__fakeDb?.water_logs ?? []).filter(r => r.date === ${JSON.stringify(day)}).map(r => r.amount_ml).sort((a, b) => a - b)`)
+const apply7 = await applyButtons()
+check('7a. "take my water off": asked which, naming both, no card', (await say('take my water off')) && (await wait(2500), /Which water entry: 250 ml of water at 09:00 or 500 ml of water at 12:00\?/.test(await text())) && (await applyButtons()) === apply7)
+check('7b. "take the 500 ml water off": the card', (await say('take the 500 ml water off')) && (await wait(2500), /Take 500 ml of water at 12:00 off today's log\?/.test(await text())))
+await ev(`(() => { const b = [...document.querySelectorAll('button')].reverse().find(x => (x.textContent || '').trim() === 'Apply' && !x.disabled); b && b.click() })()`)
+await wait(2500)
+check('7c. Apply takes that entry off, the 250 stays', JSON.stringify(await waters()) === JSON.stringify([250]), await waters())
 
 console.log(`\n${ran} checks ran.`)
 clearTimeout(watchdog)

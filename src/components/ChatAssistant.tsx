@@ -8222,6 +8222,27 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         const sd = await buildSessionDeleteProposal(result.proposal.rawArgs)
         if (sd.ok) built = { scopeKey: sd.scopeKey, preconditions: sd.preconditions, payload: sd.payload as unknown as Record<string, unknown>, diff: sd.diff }
         else refusal = sd.reason
+      } else if (result.proposal.kind === 'propose_log_remove') {
+        // A MEAL, FOOD OR WATER ENTRY OFF TODAY'S LOG (Batch 2 item 1): which, from his words and today's own logs.
+        const { decideLogRemove, LOG_REMOVE_WORDS } = await import('@/lib/log-remove-chat')
+        const { getLogsForDate } = await import('@/lib/water-store')
+        const date = activeSession.date
+        const what = result.proposal.rawArgs?.what === 'water' ? 'water' : 'meal'
+        const events = what === 'meal' ? (await getTodayLedger(profile.id, date, macros ?? { calories: 0, protein: 0, carbs: 0, fat: 0 }).catch(() => null))?.events ?? null : []
+        const water = what === 'water' ? await getLogsForDate(profile.id, date).catch(() => null) : []
+        if (events === null || water === null) refusal = "I couldn't read today's log just now. Try again in a moment."
+        else {
+          const d = decideLogRemove({ what, item: String(result.proposal.rawArgs?.item ?? ''), userSaid: userSaid ?? '', events, water })
+          if (d.kind === 'ask') refusal = d.say
+          else built = {
+            scopeKey: `${profile.id}:propose_log_remove:${date}:${d.kind === 'meal' ? d.events.map(e => e.clientId).join(',') : d.row.id}`,
+            preconditions: {},
+            payload: d.kind === 'meal'
+              ? { what: 'meal', date, line: d.line, events: d.events as unknown as Record<string, unknown>[] }
+              : { what: 'water', date, line: d.line, row: d.row as unknown as Record<string, unknown> },
+            diff: { lead: LOG_REMOVE_WORDS.lead(d.line), rows: [], reversible: true },
+          }
+        }
       } else if (result.proposal.kind === 'propose_set_delete') {
         // ONE SET OFF TODAY'S LOG (Batch 2 item 4): which set, from his words and today's own log, or what to ask.
         const { decideSetDelete, SET_DELETE_WORDS } = await import('@/lib/set-delete-chat')
@@ -9342,18 +9363,12 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         macros: payload.macros,
         source: 'chat',
       })
-      receipt = { landed: [`${payload.slot}: ${payload.mealName} — ${payload.macros.kcal} kcal`], failed: [] }
+      // AN UNDO ON THIS RECEIPT (Batch 2 item 1, the lead's ask, his "Undo line" pattern): it voids exactly the event this
+      // tap wrote, the way the meal row's circle takes a log off. The event's id rides on the receipt for the Undo.
+      receipt = { landed: [`${payload.slot}: ${payload.mealName} — ${payload.macros.kcal} kcal`], failed: [], mealEventId: event.clientId }
       title = 'Logged'
       rows = [{ label: payload.slot, detail: `${payload.mealName} · ${payload.macros.kcal} kcal` }]
-      void event
-      // NO UNDO ON THIS RECEIPT, deliberately and for now. The confirmation
-      // card IS the safety mechanism Ashley asked for — nothing is written
-      // until she taps — and the ledger's undo already exists where meals are
-      // managed: the Nutrition tab voids the event (meal_events is append-only,
-      // so undo is a void and never a delete). Wiring a second undo path
-      // through the receipt's single opaque token is real work and belongs in
-      // its own change, not bolted onto this one half-done.
-      //
+      undoToken = row.id
       // recordMealEvent has already notified every meal-store listener, and
       // this component subscribes, so the coach's own view of the day updates
       // without a refetch.
@@ -10071,6 +10086,26 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       rows = r.ok ? [{ label: `${payload.title}'s session`, detail: `${r.deleted.working} set${r.deleted.working === 1 ? '' : 's'}` }] : []
       undoToken = r.ok || partial ? row.id : undefined
       if (r.ok || partial) onLogsUpdated?.()
+    } else if (row.kind === 'propose_log_remove') {
+      // THE SCREENS' OWN TAKE-OFFS: the meal row's circle voids its events (voidMealEvents), the water entry's delete
+      // removes its row (deleteLog). Both stores notify their screens.
+      const { LOG_REMOVE_WORDS } = await import('@/lib/log-remove-chat')
+      const p = row.payload as { what: 'meal' | 'water'; line: string; events?: { clientId: string }[]; row?: Record<string, unknown> }
+      let ok = false
+      try {
+        if (p.what === 'meal') {
+          const { voidMealEvents } = await import('@/lib/meal-store')
+          ok = await voidMealEvents((p.events ?? []).map(e => e.clientId))
+        } else {
+          const { deleteLog } = await import('@/lib/water-store')
+          deleteLog(p.row as unknown as import('@/lib/water-store').WaterLogRow); ok = true
+        }
+      } catch (err) { console.error('chat: the log did not come off', err) }
+      if (ok) { bumpOwnWrites(); onLogsUpdated?.() }
+      receipt = ok ? { landed: [p.line], failed: [] } : { landed: [], failed: [{ op: 'propose_log_remove', error: LOG_REMOVE_WORDS.failed }] }
+      title = ok ? RECEIPTS['propose_log_remove'].done : RECEIPTS['propose_log_remove'].failed
+      rows = ok ? [{ label: LOG_REMOVE_WORDS.done(p.line), detail: '' }] : []
+      undoToken = ok ? row.id : undefined
     } else if (row.kind === 'propose_set_delete') {
       // THE GRID'S OWN DELETE (SetGrid's handleDeleteSet calls the same deleteSet with the row's own kind), then the same
       // refresh, so every screen reading today's sets follows. Only while the set is still on today's log.
@@ -10656,6 +10691,26 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         const back = await restoreLoggedSession(deleted as import('@/lib/session-delete').DeletedSession).catch(() => ({ ok: false as const, reason: "Couldn't put it back. Try again in a moment." }))
         onLogsUpdated?.()
         if (!back.ok) return { refused: back.reason, keep: true }
+      } else if (row.kind === 'propose_meal_log') {
+        // THE CHAT'S MEAL LOG TAKEN BACK (Batch 2 item 1): exactly the event the tap wrote, voided as the meal circle does.
+        const id = row.result?.mealEventId
+        if (!id) return { refused: "I couldn't find that log to take back.", keep: false }
+        const { voidMealEvents } = await import('@/lib/meal-store')
+        if (!(await voidMealEvents([id]))) return { refused: "That meal is still logged: I couldn't reach the server. Try again in a moment.", keep: true }
+        bumpOwnWrites(); onLogsUpdated?.()
+      } else if (row.kind === 'propose_log_remove') {
+        // PUT BACK WHAT CAME OFF, through the same writers the screens log with (a fresh event or entry, same contents).
+        const p = row.payload as { what: 'meal' | 'water'; date: string; events?: Record<string, unknown>[]; row?: Record<string, unknown> }
+        if (p.date !== activeSession.date) return { refused: "That was on another day, so I left it as it is.", keep: false }
+        try {
+          if (p.what === 'meal') {
+            for (const e of (p.events ?? []) as unknown as import('@/lib/meal-store').MealEventRecord[]) recordMealEvent({ profileId: profile.id, date: e.date, slot: e.slot, eventType: e.eventType, mealName: e.mealName, macros: e.macros, source: e.source })
+          } else {
+            const r = p.row as unknown as import('@/lib/water-store').WaterLogRow
+            logWater({ profileId: profile.id, date: r.date, amountMl: r.amount_ml, source: r.source })
+          }
+        } catch { return { refused: "I couldn't put that back.", keep: true } }
+        bumpOwnWrites(); onLogsUpdated?.()
       } else if (row.kind === 'propose_set_delete') {
         // PUT BACK EXACTLY THE ROW THAT WENT, through the grid's own log path; refused when a set with that key is back.
         const { SET_DELETE_WORDS } = await import('@/lib/set-delete-chat')

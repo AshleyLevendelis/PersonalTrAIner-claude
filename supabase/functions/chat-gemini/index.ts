@@ -1735,6 +1735,19 @@ const toolDeclarations = [
     },
   },
   {
+    name: "propose_log_remove",
+    description: "PROPOSES taking something he LOGGED TODAY back off: a meal or food ('take my lunch off, I didn't eat it', 'remove the protein shake I logged') or a water entry ('take the 500 ml water off', 'undo my last water'). This does NOT apply anything: the app finds it on today's own log from HIS words, names it on a card (and asks which when there are several), and he taps Apply (with an Undo). Not for a set (propose_set_delete), a whole session (propose_session_delete) or a cardio log (propose_cardio_remove). Never say it is gone.",
+    parameters: {
+      type: "object",
+      properties: {
+        what: { type: "string", enum: ["meal", "water"], description: "meal for any meal, food or drink other than water; water for a water entry." },
+        item: { type: "string", description: "Which one, in his words ('lunch', 'the protein shake', '500 ml', 'the last one'); omit when he did not say." },
+        origin_verbatim_quote: { type: "string", description: "The exact substring of the user's CURRENT message. Copied verbatim." },
+      },
+      required: ["what", "origin_verbatim_quote"],
+    },
+  },
+  {
     name: "propose_set_delete",
     description: "PROPOSES taking ONE logged set of a lift off TODAY's log, when he says it was logged by mistake or should not be there ('delete my third set of bench', 'I logged an extra set of curls, take it off', 'remove the last squat set'). This does NOT apply anything: the app finds the set on today's own log from HIS words, names it with its weight and reps on a card, and he taps Apply (with an Undo). Not for a whole session (propose_session_delete), not for sets under the wrong exercise (move_logged_sets), not for a cardio log (propose_cardio_remove), not for a set on another day. Never say the set is gone.",
     parameters: {
@@ -3256,6 +3269,7 @@ SESSION-WINDOW REASONING (do this yourself, every turn): read the current time f
 - When calling propose_exercise_swap, put the reasoning in the "reason" field (movement pattern, why it preserves stimulus, trade-offs) — the app shows the user a confirm card with the exact before/after, so do NOT also ask "Shall I make this change?" in your own text; the card IS the confirmation step, asking again is redundant and the card can be confirmed without you being told.
 - Trigger propose_exercise_add when they want to DO something the session does not contain ("add some face pulls", "can I put curls in on Thursday", "I want more calf work"). ADDING IS NOT LOGGING and the distinction matters: log_workout records something already done and it never joins the plan, while this puts the exercise IN the session so it is prescribed and progressed. Adding takes nothing out — if they name something to drop in exchange, that is propose_exercise_swap. The session gets longer and the card says the new length; never offer to cut something else to make room, and never say by how much yourself — the card does the arithmetic.
 - Trigger propose_session_delete when they want a whole LOGGED weights session gone from a day ("delete today's logged weight session", "get rid of Monday's workout"). Never send him to a screen for it: call the tool and the card asks. A logged walk or run is propose_cardio_remove; one wrong set is a correction, never a delete.
+- Trigger propose_log_remove when they want a MEAL, FOOD or WATER entry they logged TODAY taken back off ("take my lunch off, I didn't eat it", "remove the protein shake I logged", "undo my last water"): what = meal or water, item = which, in their words. The app finds it on today's log and asks which when there are several.
 - Trigger propose_set_delete when they want ONE logged set of a lift off TODAY ("delete my third set of bench", "I logged an extra set of curls", "take the last squat set off"): the app finds it on today's own log from their words, names it on a card and asks which when there are several. Not for a whole session (propose_session_delete) and not for sets under the wrong exercise (move_logged_sets).
 - Trigger propose_cardio_remove when they want a LOGGED activity off a day ("I accidentally added a walk today, remove it", "delete the run I logged"). A logged walk, run or class is not on the plan, so it is never propose_exercise_remove.
 - Trigger propose_exercise_remove when they want ONE exercise out of ONE session and name nothing to replace it ("drop the leg press", "take the calf raises out today"). Removing is not banning — a ban is every week of every block, and that is ban_exercise. If they name a replacement, that is propose_exercise_swap.
@@ -4489,6 +4503,14 @@ Keep this context in mind to ensure your greetings and questions naturally align
         );
       }
 
+      if (name === "propose_log_remove") {
+        // Courier shape (Batch 2 item 1): the app finds the meal or water entry on today's own log from his words and
+        // takes it off through the screens' own functions (the meal circle's void, the water entry's delete), with Undo.
+        return new Response(
+          JSON.stringify({ reply: "", proposal: { kind: "propose_log_remove", rawArgs: { what: args.what, item: args.item } } }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
       if (name === "propose_set_delete") {
         // Courier shape (Batch 2 item 4): the app finds the set on today's own log from his words and deletes it on Apply
         // through the Exercise grid's own deleteSet, with an Undo.

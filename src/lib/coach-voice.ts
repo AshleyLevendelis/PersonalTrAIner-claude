@@ -1473,6 +1473,7 @@ export const RECEIPTS: Record<string, ReceiptTitles> = {
   propose_missed_session: { done: 'Marked as missed', failed: "I couldn't mark that day" },
   propose_cardio_remove: { done: 'Taken off', failed: "I couldn't take that off" },
   propose_set_delete: { done: 'Taken off', failed: "I couldn't take that off" },
+  propose_log_remove: { done: 'Taken off', failed: "I couldn't take that off" },
   propose_session_delete: { done: 'Session deleted', failed: "I couldn't delete that session" },
   propose_session_move: { done: 'Moved', failed: "I couldn't move that session" },
   propose_session_activity_swap: { done: 'Swapped', failed: "I couldn't swap that day" },
