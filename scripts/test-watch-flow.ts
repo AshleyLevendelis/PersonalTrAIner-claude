@@ -121,8 +121,9 @@ public final class FlowCheck {
             for (long ms : new long[] { 2000, 20500, 46000 }) { int[] r = LiftFlow.holdStop(ms, 40, false); st.append(r[0]).append('/').append(r[1]).append(' '); }
             out("hold.stop", st.toString().trim());
             // AN END AFTER MIDNIGHT (the lead's review S3): the day the workout started, in his zone.
-            java.util.TimeZone lon = java.util.TimeZone.getTimeZone("Europe/London");
-            out("hold.date", LiftFlow.workoutDate(1764891000000L, lon) + "," + LiftFlow.workoutDate(1764891000000L + 2L * 3600000L, lon));
+            // In Sydney (far from this machine's UTC, so the zone binds): 23:30 on 4 Dec, and 01:30 on the 5th.
+            java.util.TimeZone syd = java.util.TimeZone.getTimeZone("Australia/Sydney");
+            out("hold.date", LiftFlow.workoutDate(1764851400000L, syd) + "," + LiftFlow.workoutDate(1764851400000L + 2L * 3600000L, syd));
         }
         {   // A SWAP ON THE PHONE (his live session 4 Dec 2026): an exercise is still on the day only by its id AND name.
             List<TodayStore.Exercise> day = new ArrayList<>(List.of(ex("b", "Bench Press", 3, "10", "100 kg", 120), ex("r", "Row", 3, "10", "60 kg", 90)));
@@ -870,7 +871,7 @@ check('a hold reads as seconds: "Start 40s each side", "Start 30s", "2 sets × 4
     is('hold.stop', '0/0 0/15 0/40 0/40 10/0 40/0 0/0 15/0 40/0') && got['hold.stop'] === phone, { watch: got['hold.stop'], phone })
 }
 check('the hold\'s seconds are the next set\'s count, the function the app uses: the plan\'s low end, or the phone\'s next set', is('hold.target', '40,45,30'), got['hold.target'])
-check('a workout started at 23:30 in London belongs to that day; 01:30 is the next (an End after midnight is dated by its start)', is('hold.date', '2025-12-04,2025-12-05'), got['hold.date'])
+check('a workout started at 23:30 in Sydney belongs to that day; 01:30 is the next (an End after midnight is dated by its start, in his zone)', is('hold.date', '2025-12-04,2025-12-05'), got['hold.date'])
 check('...GET READY, SIDE 1 · HOLD, SWITCH SIDES, SIDE 2 · HOLD; HOLD alone for a two-sided one', is('hold.kicker', 'GET READY|SIDE 1 · HOLD|SWITCH SIDES|SIDE 2 · HOLD|HOLD'), got['hold.kicker'])
 check('...a buzz as each hold starts and as the last ends (from the workout service, so with the screen off)', is('hold.buzz', '5000:0 50000:0 90000:1 5000:0 35000:1'), got['hold.buzz'])
 check('a swap or removal on the phone: an exercise is still on the watch\'s day only by the same id and name', is('onDay', 'true,false,false,false,false'), got['onDay'])
