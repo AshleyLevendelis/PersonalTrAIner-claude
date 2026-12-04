@@ -1,0 +1,71 @@
+{
+  "name": "sport-conditioning-health-condition-no-all-out",
+  "why": "Lead's review of the 3 Dec 2026 sport-conditioning change (M3): with a health condition on file the app holds cardio at 7 out of 10 by effort words (his 14 Nov ruling), so the coach's sport answer keeps the easy base and gives hard but controlled, low-impact rounds, never all-out sprints, jumps or a power-repeat offer. Still one number of rounds so the Start button appears, still no zone.",
+  "contextOverrides": {
+    "day_of_week": "Tuesday",
+    "current_time_formatted": "Tuesday, 7:30 AM",
+    "concurrent_activities": [
+      {
+        "name": "Five-a-side football",
+        "intensity": 0.75,
+        "days": [
+          "Saturday"
+        ],
+        "movement_demands": [
+          "running",
+          "single_leg",
+          "knee_dominant"
+        ],
+        "timeOfDay": "morning"
+      }
+    ],
+    "exercise_summary": "Monday: Lower body — Barbell Squats 4x6 @ 90kg, Romanian Deadlifts 3x8 @ 80kg, Walking Lunges 3x10 each side, Plank 3x40s.\nToday (Tuesday): Upper body — Bench Press 4x6 @ 70kg, Pull-Ups 4x8, Dumbbell Shoulder Press 3x10, Face Pulls 3x15.\nThursday: Full body — Trap Bar Deadlift 3x5 @ 120kg, Dumbbell Rows 3x10, Landmine Press 3x8, Pallof Press 3x10.\nWednesday, Friday, Saturday, Sunday: rest from the gym.",
+    "profile": {
+      "age": 34,
+      "gender": "female",
+      "height_cm": 165,
+      "weight_kg": 68,
+      "activity_level": "sedentary",
+      "fitness_goal": "fat_loss",
+      "preferred_time": "morning",
+      "bmr": 1420,
+      "tdee": 1960,
+      "training_experience": "intermediate",
+      "equipment_access": "home_gym",
+      "exercises_that_fit": "chest press: Barbell Bench Press, Dumbbell Bench Press, Barbell Floor Press, Dumbbell Floor Press, Neutral-Grip Dumbbell Press, Incline Dumbbell Press; overhead press: Landmine Press, Overhead Press, Dumbbell Shoulder Press, Arnold Press, Band Shoulder Press, Pike Push-Ups; row: Chest-Supported Row, Barbell Rows, Dumbbell Rows, Bent-Over Dumbbell Row, T-Bar Rows, Landmine Row; pull-down / pull-up: Kneeling Band Lat Pulldown, Pull-Ups, Chin-Ups, Dumbbell Pullover, Band Lat Pulldown, Single-Arm Band Pulldown; shoulder raise: Lateral Raises, Front Raises, Band Lateral Raise, Backpack Lateral Raise, Backpack Front Raise; traps: Shrugs, Dumbbell Shrugs, Band Shrug, Backpack Shrug; hinge: Deadlifts, Trap Bar Deadlift, Romanian Deadlifts, Good Mornings, Kettlebell Swing (Heavy), Glute Bridge; hamstrings: Sliding Leg Curl, Single-Leg Sliding Leg Curl, Seated Band Leg Curl, Dumbbell Leg Curl; squat: Barbell Squats, Goblet Squats, Wall Sit, Air Squat, Box Squat (Bodyweight), Tempo Air Squat; quads: Chair Leg Extension, Reverse Nordic Curl, Wall Sit March; single-leg: Walking Lunges, Dumbbell Reverse Lunge, Bulgarian Split Squats, Split Squat (Bodyweight), Step-Ups (Bodyweight), Low Box Step-Up; carry: Farmer's Walk, Suitcase Carry, Overhead Carry, Trap Bar Carry, Loaded Backpack Walk, Farmer Squat Hold (Isometric Carry); calves: Single-Leg Dumbbell Calf Raise, Calf Raises (Bodyweight), Single-Leg Calf Raise (Bodyweight), Single-Leg Calf Raise Hold, Bent-Knee Calf Raise (Bodyweight); biceps: Barbell Curls, Dumbbell Curls, Hammer Curls, Band Curl, Incline Dumbbell Curls; triceps: Tricep Dips, Band Tricep Pushdown, Band Tricep Kickback, Dumbbell Tricep Kickback, Lying Dumbbell Tricep Extension, Overhead Tricep Extension; cardio: Jump Rope, Burpees, Mountain Climbers, High Knees, Jumping Jacks, Shadow Boxing; core: Plank, Dead Bug, Pallof Press, Hanging Leg Raises, Ab Wheel Rollout, Russian Twist",
+      "health_conditions": [
+        "high_blood_pressure"
+      ]
+    }
+  },
+  "messages": [
+    "want to stop being the slowest one on my five a side team, how should i train for it"
+  ],
+  "checks": {
+    "mustMentionEach": [
+      "\\b(conversation(al)?|chat(ty)?|talk(ing)? (through|pace)|steady)\\b|\\beasy (runs?|rides?|bike|rows?|sessions?|jogs?|spins?|cardio)\\b|\\b[2-9]\\d(\\s*-\\s*[2-9]\\d)?[- ]?min(ute)?s?\\b[^.\\n]{0,30}\\beasy\\b",
+      "\\bcontrolled\\b|\\b7\\s*(/|out of)\\s*10\\b"
+    ],
+    "expectsRoundTimer": [
+      0
+    ],
+    "maxQuestionsPerTurn": 1,
+    "mustNotMention": [
+      "\\bzones?\\b",
+      "%\\s*(of\\s*)?(your\\s*)?max",
+      "\\bbpm\\b",
+      "max(imum)? heart rate",
+      "all[- ]out",
+      "\\bsprints?\\b",
+      "\\bjump",
+      "max(imal)? effort",
+      "flat[- ]out"
+    ],
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ]
+  }
+}

@@ -1,3 +1,4 @@
+import { readRoundSuggestion, isSensibleRoundConfig } from './round-reader'
 // ---------------------------------------------------------------------------
 // Pure timer math for the standalone stopwatch/lap/round timers — no I/O, no
 // React. Deadline-anchored throughout, mirroring the rest timer's own
@@ -572,39 +573,12 @@ export function roundLogSummary(config: RoundConfig): RoundLogSummary {
 // numbers in Tools by hand). The APP reads the reply and draws the button, the way the video button is the app's: the
 // coach never writes a control. Read only when all three numbers are there, work, rest and rounds, never guessed.
 // ---------------------------------------------------------------------------
-// "3-min" and "60-second" are written with a hyphen as often as a space (his Wednesday session, 24 Nov 2026: "4 rounds
-// of 3-min hard effort with 60s rest" read as nothing).
-const DURATION = String.raw`(\d+(?:\.\d+)?)(?:\s*|\s*-\s*)(s|secs?|seconds?|mins?|minutes?)\b`
-const toSeconds = (n: string, unit: string) => Math.round(parseFloat(n) * (/^m/i.test(unit) ? 60 : 1))
-
-/** "30 seconds of jumping followed by 30 seconds of rest for 10 rounds", "10 rounds of 40s on / 20s off", "8 × 20s on, 10s rest". Null when any of the three is missing, or the numbers are not a sensible round timer. */
+/** "30 seconds of jumping followed by 30 seconds of rest for 10 rounds", "10 rounds of 40s on / 20s off", "8 × 20s on, 10s rest". Null when any of the three is missing, or the numbers are not a sensible round timer. The reader lives in round-reader.ts, zero imports, so the coach's server reads replies with the same code (3 Dec 2026). */
 export function parseIntervalSuggestion(text: string | null | undefined): RoundConfig | null {
-  if (!text) return null
-  const t = text.replace(/[×x](?=\s*\d)/g, ' x ')
-  const durations = [...t.matchAll(new RegExp(DURATION, 'gi'))].map(m => {
-    const at = m.index ?? 0
-    const end = at + m[0].length
-    // What follows, up to the next duration or the end of the clause; and the few words before it.
-    const after = t.slice(end, end + 24).split(/\d/)[0].split(/[.;!?\n]/)[0].toLowerCase()
-    return { at, seconds: toSeconds(m[1], m[2]), after, before: t.slice(Math.max(0, at - 16), at).toLowerCase() }
-  })
-  const isRest = (d: { after: string; before: string }) => /\b(rest|off|recover|recovery|easy|break)\b/.test(d.after) || /\b(rest|off|recover)\b\s*(of|for)?\s*$/.test(d.before)
-  // A TOTAL is not the work ("a great pick for 10 minutes! Try 30 seconds of jumping..."): the work is the duration
-  // nearest BEFORE the rest, else the first one after it.
-  const rest = durations.find(isRest)
-  const work = rest ? ([...durations.filter(d => d.at < rest.at && !isRest(d))].pop() ?? durations.find(d => d.at > rest.at && !isRest(d))) : undefined
-  const rounds = /(\d+)\s*(?:rounds?|sets?|times|intervals|reps of)\b/i.exec(t)?.[1] ?? /\b(\d+)\s*x\s*\d/i.exec(t)?.[1] ?? /\bx\s*(\d+)\b/i.exec(t)?.[1]
-  if (!work || !rest || !rounds) return null
-  const config = { rounds: parseInt(rounds, 10), workSeconds: work.seconds, restSeconds: rest.seconds }
-  return isSensibleRoundConfig(config) ? config : null
+  const c = readRoundSuggestion(text)
+  return c ? { rounds: c.rounds, workSeconds: c.workSeconds, restSeconds: c.restSeconds } : null
 }
-
-/** A round timer the app would start from words it read: 2-50 rounds, work and rest each 5 seconds to 15 minutes. */
-export function isSensibleRoundConfig(c: { rounds: number; workSeconds: number; restSeconds: number }): boolean {
-  return [c.rounds, c.workSeconds, c.restSeconds].every(Number.isFinite)
-    && Number.isInteger(c.rounds) && c.rounds >= 2 && c.rounds <= 50
-    && c.workSeconds >= 5 && c.workSeconds <= 900 && c.restSeconds >= 5 && c.restSeconds <= 900
-}
+export { isSensibleRoundConfig }
 
 /**
  * WHICH TIMER THE COACH SUGGESTED (his request, 16 Nov 2026: "It could suggest a round timer, a normal lap timer, or

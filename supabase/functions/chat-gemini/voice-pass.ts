@@ -44,6 +44,7 @@
 // test:voice-pass drives this exact code with fakes.
 // ---------------------------------------------------------------------------
 import { FOOD } from '../_shared/reminder-writer.ts'
+import { readRoundSuggestion } from '../_shared/round-reader.ts'
 
 /** Past this many characters of visible text, or with a shape problem, a draft is edited. */
 export const EDIT_OVER_CHARS = 220
@@ -131,6 +132,7 @@ export function voicePrompt(draft: string, userMessage: string, why: string | nu
     '- At most one question, and only if their answer changes what happens next. Otherwise end on the answer. Never a stock closer ("How does that sound?", "Does that make sense?", "What do you think?"). A suggestion they must agree to ends as one short question naming the thing ("Want me to move it to Thursday?").',
     '- Never say you will change or have changed their plan ("I\'m going to drop the volume"): keep it an offer.',
     '- Keep every fact, number, name and food exactly as in the draft. Add nothing new: no new number, food, exercise or claim.',
+    '- A line naming rounds with their work and rest ("4 rounds of 3 minutes hard, 1 minute easy") stays on its own line, its numbers unchanged: the app puts a Start button on it.',
     ...(() => { const keep = safetySentencesOf(draft); return keep.length ? [`- Keep these sentences word for word, because they are about their safety: ${keep.map(k => `"${k}"`).join(' ')}`] : [] })(),
     '- Keep every marker in square brackets ([QUICK_REPLIES: ...], [LESSON: ...], [ACTION: ...]) exactly as written, at the end.',
     '- No bold, no headers. No emoji on advice or an explanation; one at most on a hello, a win or a sign-off. Use their name at most once. Never mention being an AI or that you are editing.',
@@ -157,6 +159,10 @@ export function checkRewrite(raw: string | null | undefined, draft: string, user
   const visible = norm(visibleLines(text).join(' '))
   const lost = safetySentencesOf(draft).find(k => !visible.includes(norm(k)))
   if (lost) return { ok: false, why: `a safety sentence not kept word for word ("${lost.slice(0, 60)}")` }
+  // THE START BUTTON SURVIVES THE EDIT (3 Dec 2026): a draft whose rounds the app can start must come back with the
+  // same round on one line, or the edit merged or reworded the very line that carried the button.
+  const round = readRoundSuggestion(visibleLines(draft).join('\n'))
+  if (round && JSON.stringify(readRoundSuggestion(visibleLines(text).join('\n'))) !== JSON.stringify(round)) return { ok: false, why: 'lost the round timer' }
   const claim = refuse ? refuse(text) : null
   if (claim) return { ok: false, why: `a claim the checks refuse (${claim.slice(0, 60)})` }
   const shape = shapeProblem(text, userMessage)

@@ -1770,6 +1770,11 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   water cut. Prompt sections 1g and 1h; exam cases `sport-what-transfers-from-my-plan`,
   `sport-making-weight-is-not-coached`, `level-beginner-gets-plain-words`. Unproven until the exam runs after the
   `chat-gemini` deploy.
+- **"How do I get fitter for my sport" gets a conditioning coach's answer** (his report 3 Dec 2026, CSCS mine): the easy
+  base with its why, hard work in exact numbers with ONE number of rounds (a range gets no Start button), short all-out
+  repeats for a sport of bursts, a day in his week with his classes counted as conditioning, the offer, and the "how
+  often, where do you fade" question only when unknown; breathing is a line, never the closing question. Never a zone.
+  `test:coach-intervals` §5, exam cases `sport-conditioning-*`. Needs the `chat-gemini` deploy and an exam run
 - **A screen the coach names is one tap away**: one of the shopping list, plate calculator, session history or full
   program named in a coach reply gets the app's "Open ..." button under it; two named get none. `test:open-from-chat`
   §6, `verify:live-test-nov14` A46-A49
