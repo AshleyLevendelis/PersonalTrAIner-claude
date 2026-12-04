@@ -3077,11 +3077,21 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
   const readSessionReview = async (id: string, today: string): Promise<string> => {
     if (today !== activeSession.date) return ''
     const session = todayMovedTo ? null : liveWeekDays.find(d => d.day === (todayMovedFrom ? todayMovedFrom.dayName : activeSession.dayName)) ?? null
-    if (!session) return ''
     const card = readSessionSummary(id, today)
-    const [effort, cardio] = await Promise.all([
-      activeSession.status === 'finished' || card ? readSessionEffort(id, today).catch(() => null) : Promise.resolve(null),
+    // THE LAST DAY HE TRAINED before today, from the two weeks of sets the chat already holds; its session is the
+    // strip's own cell when it is this week, else that date's plan week (planForDate), never the first week's.
+    const lastDate = recentLogsRef.current
+      .filter(l => l.date < today && !l.is_warmup)
+      .reduce<string | null>((m, l) => (m == null || l.date > m ? l.date : m), null)
+    const lastWeekday = lastDate ? new Date(`${lastDate}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long' }) : null
+    const lastSession = lastDate
+      ? trainingWeek.days.find(d => d.date === lastDate)?.session ?? planForDate(lastDate).find(d => d.day === lastWeekday) ?? null
+      : null
+    const [effort, cardio, lastEffort, lastCardio] = await Promise.all([
+      readSessionEffort(id, today).catch(() => null),
       readCardioLogsForDate(id, today).then(r => r.rows.map(cardioLine)).catch(() => [] as string[]),
+      lastDate ? readSessionEffort(id, lastDate).catch(() => null) : Promise.resolve(null),
+      lastDate ? readCardioLogsForDate(id, lastDate).then(r => r.rows.map(cardioLine)).catch(() => [] as string[]) : Promise.resolve([] as string[]),
     ])
     const week = mesocycle.find(m => m.week_number === openerWeek)
     const next = nextSessionAfterToday()
@@ -3092,6 +3102,11 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       card, cardLoads: cardLoadsRef.current?.date === today ? cardLoadsRef.current.loads : null, effort,
       phase: week ? { label: week.phase_label ?? null, focus: week.phase_focus ?? null, deload: !!week.is_deload, calibration: !!week.isCalibrationWeek } : null,
       cardioToday: cardio,
+      last: lastDate && lastSession ? {
+        when: `${lastWeekday} ${new Date(`${lastDate}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`,
+        session: lastSession, logs: recentLogsRef.current.filter(l => l.date === lastDate), status: 'past', startedAtIso: null,
+        card: null, effort: lastEffort, cardioToday: lastCardio,
+      } : null,
       next: next ? { dayName: next.dayName, focus: next.focus, isTomorrow: next.isTomorrow, lifts: next.lifts } : null,
       sports: profile.concurrent_activities ?? [],
       todayName: activeSession.dayName,

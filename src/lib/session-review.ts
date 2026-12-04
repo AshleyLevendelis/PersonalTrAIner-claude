@@ -31,23 +31,30 @@ export function summaryRowsOf(workout: WorkoutDay): { planned: { id?: string; na
   }
 }
 
-export interface SessionReviewInput {
-  /** Today's session as run (moves already resolved by the caller). */
+/** One trained day, as done: its plan, its sets, and what the screens hold about it. */
+export interface SessionDone {
+  /** Today's session as run, or the last day he trained (moves already resolved by the caller). */
   session: WorkoutDay | null | undefined
-  /** Today's set rows. */
+  /** That day's set rows. */
   logs: ExerciseSetLog[]
-  status: 'idle' | 'running' | 'finished'
+  /** Today: the Exercise tab's status. A past day: 'past'. */
+  status: 'idle' | 'running' | 'finished' | 'past'
   startedAtIso: string | null
-  /** The finish card saved on this phone (readSessionSummary), when there is one. */
+  /** The finish card saved on this phone (readSessionSummary): today only. */
   card: { summary: SessionSummary; prs: SessionPRHit[] } | null
-  /** Today's card's own working weights, by exercise name (todaysCardWeights' loads). */
+  /** Today's card's own working weights, by exercise name (todaysCardWeights' loads): today only. */
   cardLoads?: Record<string, number> | null
   /** His 1-10 on the summary (readSessionEffort), null when he did not rate it. */
   effort: number | null
+  /** That day's cardio rows, each as the screens word it (cardioLine). */
+  cardioToday: string[]
+}
+
+export interface SessionReviewInput extends SessionDone {
   /** The week's phase, in the plan's own words. */
   phase: { label: string | null; focus: string | null; deload?: boolean; calibration?: boolean } | null
-  /** Today's cardio rows, each as the screens word it (cardioLine). */
-  cardioToday: string[]
+  /** The last day before today he trained, within the two weeks the chat holds, with its weekday and date. */
+  last?: (SessionDone & { when: string }) | null
   /** The next session on the plan after today (nextSessionAfter). */
   next: { dayName: string; focus: string | null; isTomorrow: boolean; lifts?: string[] } | null
   /** His sports and classes, as stored. */
@@ -59,12 +66,23 @@ export interface SessionReviewInput {
 
 function setWords(l: ExerciseSetLog): string {
   const amount = l.unit === 'seconds' ? `${l.reps_completed}s` : l.unit === 'meters' ? `${l.reps_completed}m` : `${l.reps_completed}`
-  return l.is_bodyweight || !(l.weight_kg > 0) ? `bodyweight x ${amount}` : `${l.weight_kg}kg x ${amount}`
+  return l.is_bodyweight || !(l.weight_kg > 0) ? `bw x ${amount}` : `${l.weight_kg}kg x ${amount}`
+}
+
+/** "2x 45kg x 10, 2x 50kg x 10": runs of identical sets said once, so a line stays one line. */
+function setsWords(rows: ExerciseSetLog[]): string {
+  const out: [string, number][] = []
+  for (const w of rows.map(setWords)) {
+    const last = out[out.length - 1]
+    if (last && last[0] === w) last[1]++
+    else out.push([w, 1])
+  }
+  return out.map(([w, n]) => (n > 1 ? `${n}x ${w}` : w)).join(', ')
 }
 
 function prescribed(ex: WorkoutDay['exercises'][number], cardLoads: Record<string, number> | null | undefined): string {
   const kg = cardLoads?.[ex.name] ?? (ex.suggested_load_kg != null && ex.suggested_load_kg > 0 ? ex.suggested_load_kg : null)
-  return `${ex.sets} x ${ex.reps}${kg != null ? ` @ ${kg}kg` : ''}`
+  return `${ex.sets}x${ex.reps}${kg != null ? ` @ ${kg}kg` : ''}`
 }
 
 /** A sport on a given weekday, with its time of day only when he said one ("time of day not given" otherwise). */
@@ -74,76 +92,98 @@ function sportsOn(sports: ConcurrentActivity[] | null | undefined, day: string):
     .map(s => `${s.name}${s.timeOfDay ? ` (${s.timeOfDay})` : ' (time of day not given)'}`)
 }
 
-export function buildSessionReview(i: SessionReviewInput): string {
-  const session = i.session ?? null
-  if (!session || session.exercises.length === 0) return ''
+/** True when this day holds a session that was started: a set logged, or (today) Finish tapped. */
+function started(d: SessionDone): boolean {
+  if (!d.session || d.session.exercises.length === 0) return false
+  return d.status === 'finished' || d.logs.some(l => !l.is_warmup && !isDropRow(l))
+}
+
+/** One trained day, planned against done, one line an exercise. */
+function doneLines(d: SessionDone, today: boolean): string[] {
+  const session = d.session as WorkoutDay
   const { planned, prep } = summaryRowsOf(session)
-  const working = i.logs.filter(l => !l.is_warmup && !isDropRow(l))
-  // FINISHED, OR PART-DONE: a session with nothing logged and no Finish is not one to review.
-  if (i.status !== 'finished' && working.length === 0) return ''
-
+  const working = d.logs.filter(l => !l.is_warmup && !isDropRow(l))
   // THE SUMMARY CARD'S NUMBERS: the saved card read again from the sets as they stand, as the screen shows it.
-  const summary = i.card
-    ? summaryAsItStands(i.card.summary, i.logs, planned, prep)
-    : computeSessionSummary(i.logs, planned, '', '', prep)
-  const minutes = i.card
-    ? i.card.summary.durationMinutes
-    : honestSessionMinutes(null, i.startedAtIso, null, i.logs.map(l => l.completed_at))
-
+  const summary = d.card
+    ? summaryAsItStands(d.card.summary, d.logs, planned, prep)
+    : computeSessionSummary(d.logs, planned, '', '', prep)
+  const minutes = d.card
+    ? d.card.summary.durationMinutes
+    : honestSessionMinutes(null, d.startedAtIso, null, d.logs.map(l => l.completed_at))
   const lines: string[] = []
-  lines.push(`- Status: ${i.status === 'finished' ? 'finished (he tapped Finish)' : 'part-done (not finished yet)'}`)
-  lines.push(`- Training time: ${minutes != null && minutes > 0 ? `${minutes} min, from his start to his last set${i.card ? " (the session summary's figure)" : ''}` : 'not known'}`)
-  lines.push(i.effort != null
-    ? `- HE RATED IT ${i.effort}/10 (${effortWord(i.effort)}) on the session summary`
-    : '- He has not rated it 1-10')
-  if (i.phase && (i.phase.label || i.phase.focus)) {
-    lines.push(`- Phase: ${i.phase.label ?? 'unnamed'}${i.phase.focus ? `. What it is for: ${i.phase.focus}` : ''}${i.phase.deload ? '. A DELOAD week' : ''}${i.phase.calibration ? '. A testing (calibration) week' : ''}`)
-  }
+  const status = d.status === 'finished' ? 'finished' : d.status === 'past' ? 'trained' : 'part-done, not finished yet'
+  const time = minutes != null && minutes > 0 ? `${minutes} min from his start to his last set` : 'time not known'
+  const rated = d.effort != null ? `HE RATED IT ${d.effort}/10 (${effortWord(d.effort)})` : 'not rated 1-10'
   const extra = summary.extraSets
-  lines.push(`- Planned sets: ${summary.setsCompleted} of ${summary.setsPrescribed} done${extra > 0 ? `, ${extra} extra beyond the plan` : ''}`)
-
-  lines.push('Each exercise, planned against done:')
+  lines.push(`- ${status} · ${time} · ${rated} · planned sets ${summary.setsCompleted} of ${summary.setsPrescribed} done${extra > 0 ? `, ${extra} extra` : ''}`)
   for (const ex of session.exercises) {
     if (isMovementPrepRow(ex)) continue
-    const rows = filterLoggableSets(i.logs, ex.id ?? ex.name, ex.name)
+    const rows = filterLoggableSets(d.logs, ex.id ?? ex.name, ex.name)
     const done = rows.length
     const swap = ex.swapped_for ? ` (SWAPPED IN for ${ex.swapped_for})` : ''
-    const diff = done > ex.sets ? ` — ${done - ex.sets} EXTRA set${done - ex.sets === 1 ? '' : 's'}`
-      : done === 0 ? ' — NOT DONE'
-      : done < ex.sets ? ` — ${ex.sets - done} SHORT`
-      : ' — as planned'
-    lines.push(`- ${ex.name}${swap}: planned ${prescribed(ex, i.cardLoads)}; done ${done} set${done === 1 ? '' : 's'}${done > 0 ? ` (${rows.map(setWords).join(', ')})` : ''}${diff}`)
+    const diff = done > ex.sets ? `${done - ex.sets} EXTRA`
+      : done === 0 ? 'NOT DONE'
+      : done < ex.sets ? `${ex.sets - done} SHORT`
+      : 'as planned'
+    lines.push(`- ${ex.name}${swap}: planned ${prescribed(ex, today ? d.cardLoads : null)} · done ${done}${done > 0 ? `: ${setsWords(rows)}` : ''} · ${diff}`)
   }
   for (const e of summary.exercises.filter(e => e.setsPrescribed === 0 && e.setsCompleted > 0)) {
     const rows = working.filter(l => (l.exercise_id ?? l.exercise_name) === e.exerciseId || l.exercise_name === e.exerciseName)
-    lines.push(`- ${e.exerciseName} (ADDED, not on today's plan): ${e.setsCompleted} set${e.setsCompleted === 1 ? '' : 's'} (${rows.map(setWords).join(', ')})`)
+    lines.push(`- ${e.exerciseName} (ADDED, not on the plan): done ${e.setsCompleted}: ${setsWords(rows)}`)
   }
-
-  if (i.card) {
-    lines.push(i.card.prs.length > 0
-      ? `- Personal bests today: ${i.card.prs.map(p => `${p.exerciseName} ${personalBest(readingFor(p.result))}`).join('; ')}`
-      : '- Personal bests today: none')
+  if (d.card) {
+    lines.push(`- Personal bests: ${d.card.prs.length > 0 ? d.card.prs.map(p => `${p.exerciseName} ${personalBest(readingFor(p.result))}`).join('; ') : 'none'}`)
   }
+  return lines
+}
 
-  // ANY SEPARATE SESSION STILL ON TODAY'S PLAN, and whether anything is logged.
-  const cardio = session.recommendedCardio
-  const logged = i.cardioToday.length > 0 ? `cardio logged today: ${i.cardioToday.join('; ')}` : 'NOTHING logged yet'
-  if (cardio && isSeparateSession(cardio)) {
-    lines.push(`- A SEPARATE session is also on today's plan: ${cardio.activity}, ${cardio.duration} min at RPE ${cardio.targetRpe}/10 — ${logged}`)
-  } else if (cardio) {
-    lines.push(`- Conditioning on the plan after the lifting: ${cardio.activity}, ${cardio.duration} min at RPE ${cardio.targetRpe}/10 — ${logged}`)
-  } else if (i.cardioToday.length > 0) {
-    lines.push(`- Cardio logged today: ${i.cardioToday.join('; ')}`)
+/** A separate session or conditioning on this day's plan, and whether anything is logged for it. */
+function cardioFact(d: SessionDone, today: boolean): string | null {
+  const cardio = d.session?.recommendedCardio
+  const logged = d.cardioToday.length > 0 ? `logged: ${d.cardioToday.join('; ')}` : today ? 'NOTHING logged yet' : 'nothing logged'
+  if (cardio && isSeparateSession(cardio)) return `- A SEPARATE session on ${today ? "today's" : 'that day\'s'} plan: ${cardio.activity}, ${cardio.duration} min at RPE ${cardio.targetRpe}/10 · ${logged}`
+  if (cardio) return `- Conditioning after the lifting: ${cardio.activity}, ${cardio.duration} min at RPE ${cardio.targetRpe}/10 · ${logged}`
+  if (d.cardioToday.length > 0) return `- Cardio logged: ${d.cardioToday.join('; ')}`
+  return null
+}
+
+/**
+ * HIS SESSIONS AS PLANNED AND AS DONE, sent on every turn (the lead's widening, his words 4 Dec 2026: "any question
+ * relating to the user's session"): today's (started or not), the last day he trained, and the next. '' when the app
+ * holds none of them.
+ */
+export function buildSessionReview(i: SessionReviewInput): string {
+  const lines: string[] = []
+  const session = i.session ?? null
+  if (session && session.exercises.length > 0) {
+    lines.push(`TODAY (${i.todayName}), ${session.focus ?? 'session'}:`)
+    if (started(i)) lines.push(...doneLines(i, true))
+    else lines.push('- not started yet (its plan is in the exercise summary)')
+    if (i.phase && (i.phase.label || i.phase.focus)) {
+      lines.push(`- Phase: ${i.phase.label ?? 'unnamed'}${i.phase.focus ? `. What it is for: ${i.phase.focus}` : ''}${i.phase.deload ? '. A DELOAD week' : ''}${i.phase.calibration ? '. A testing (calibration) week' : ''}`)
+    }
+  } else if (i.cardioToday.length > 0 || session) {
+    lines.push(`TODAY (${i.todayName}): no lifting session on the plan`)
+  }
+  const todayCardio = session || i.cardioToday.length > 0 ? cardioFact(i, true) : null
+  if (todayCardio) lines.push(todayCardio)
+  const sportToday = sportsOn(i.sports, i.todayName)
+  if (sportToday.length > 0) lines.push(`- His sport or class today: ${sportToday.join(', ')}`)
+
+  if (i.last && started(i.last)) {
+    lines.push(`LAST SESSION HE TRAINED (${i.last.when}), ${i.last.session?.focus ?? 'session'}:`)
+    lines.push(...doneLines(i.last, false))
+    const c = cardioFact(i.last, false)
+    if (c) lines.push(c)
   }
 
   // WHAT COMES NEXT, from what the app holds: no time of day the app was not told.
   if (i.next) {
-    lines.push(`- Next session on the plan: ${i.next.isTomorrow ? 'tomorrow' : i.next.dayName} (${i.next.dayName}), ${i.next.focus ?? 'session'}${i.next.lifts && i.next.lifts.length > 0 ? ` — ${i.next.lifts.slice(0, 4).join(', ')}` : ''}`)
+    lines.push(`NEXT: ${i.next.isTomorrow ? 'tomorrow' : i.next.dayName} (${i.next.dayName}), ${i.next.focus ?? 'session'}${i.next.lifts && i.next.lifts.length > 0 ? `: ${i.next.lifts.slice(0, 4).join(', ')}` : ''}`)
   }
-  const sportToday = sportsOn(i.sports, i.todayName)
   const sportTomorrow = sportsOn(i.sports, i.tomorrowName)
-  if (sportToday.length > 0) lines.push(`- His sport or class today: ${sportToday.join(', ')}`)
   if (sportTomorrow.length > 0) lines.push(`- His sport or class tomorrow: ${sportTomorrow.join(', ')}`)
 
-  return `TODAY'S SESSION AS DONE (the app's own record, as the Exercise tab and the session summary show it; the facts for "rate / review / how did I do today". The app holds no time of day for anything not stamped here):\n${lines.join('\n')}`
+  if (lines.length === 0) return ''
+  return `HIS SESSIONS, AS PLANNED AND AS DONE (the app's own record, as the Exercise tab and the session summary show it; the facts for ANY question about his training. No time of day is known for anything not stamped here):\n${lines.join('\n')}`
 }

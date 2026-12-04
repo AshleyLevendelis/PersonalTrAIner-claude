@@ -955,7 +955,9 @@ console.log('\n3. Nothing has crept back up')
   // MEASURED 3801 together (E6 had trimmed its own word lists to fit 3800 alone; the watch setup's phone half added 1).
   // BUILDER E7 (his 4 Dec hello report: the four answers, the video only under his ask, the "already asked today"
   // reader, why-in-plan, the app's timer asks): MEASURED 3807 with main merged in (round 14); under the line, so it did not move.
-  const TOTAL_BUDGET_KB = 3810
+  // MOVED 4 Dec 2026 by Builder E7b: 3810 -> 3820, his "Rate todays completed workout" report (the sessions-as-done block
+  // the coach gets every turn, session-review.ts, and its reader in the chat). MEASURED 3814 with it, 3807 before (c14c5f0).
+  const TOTAL_BUDGET_KB = 3820
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)
