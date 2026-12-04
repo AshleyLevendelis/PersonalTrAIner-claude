@@ -106,6 +106,8 @@
     "verify:adaptation-line": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/adaptation-line.mjs",
     "test:qa-wording": "tsx scripts/test-qa-wording.ts",
     "test:quality": "NODE_ENV=production tsx scripts/run-quality-score.ts",
+    "sim:users": "NODE_ENV=production TZ=UTC tsx scripts/sim-users.ts",
+    "test:sim-users": "TZ=UTC tsx scripts/test-sim-users.ts",
     "measure:volume": "NODE_ENV=production tsx scripts/measure-volume.ts",
     "test:differentiation": "tsx scripts/run-differentiation-audit.ts",
     "test:llm-review": "tsx scripts/run-llm-review.ts",
