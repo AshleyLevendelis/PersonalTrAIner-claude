@@ -3,6 +3,7 @@
 // Holds the reader that turns the coach's words into a round: work, rest and rounds all named, or no button.
 import { readFileSync } from 'node:fs'
 import { blockShape, parseIntervalSuggestion, parseTimerSuggestion } from '../src/lib/timer-engine'
+import { namesARangeOfRounds, readRoundSuggestion } from '../src/lib/round-reader'
 
 let ran = 0
 let failures = 0
@@ -65,6 +66,35 @@ const coach = readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8')
 check('...and that asked to start one, it CAN: no "cannot", no sending him to Tools', /WHEN HE ASKS YOU TO START A TIMER, YOU CAN/.test(coach) && /Never say you can't start it, never tell him to go to Tools or tap Timers/.test(coach))
 check('the coach is told to name the timer it suggests', /A TIMER YOU SUGGEST STARTS FROM YOUR MESSAGE/.test(coach) && /"the stopwatch"/.test(coach) && /"the lap timer"/.test(coach))
 check('the tap starts the round', /timers\.startRound\(/.test(src))
+
+// §5 A sport-conditioning answer (3 Dec 2026, his Muay Thai question): one number of rounds gets the button, ANY written
+// range of the count gets none, and the easy-base line above the rounds does not hide them.
+const ranges = ['3 to 5 rounds of 3 minutes, 1 minute rest', '3-5 rounds of 3 minutes, 1 minute rest', '3–5 rounds of 3 min hard, 1 min easy',
+  'between 4 and 6 rounds of 3 minutes with 1 minute rest', '3 minutes hard, 1 minute easy x 4-5', '4-5 x 3 min hard, 1 min rest',
+  '3-minute hard efforts with 1-minute rests, 3 to 5 rounds total.', '4 or 5 rounds of 2 minutes, 1 minute off']
+for (const r of ranges) check(`a range gets no button: "${r.slice(0, 40)}"`, shape(r) === 'null' && namesARangeOfRounds(r), shape(r))
+const singles: [string, string][] = [['4 rounds of 3 minutes hard, 1 minute rest', '4/180/60'], ['Hard at 8/10 – 4 rounds of 3 minutes, 1 minute easy', '4/180/60'],
+  ['Do it 2 times a week: 4 rounds of 3 minutes, 1 minute rest', '4/180/60'], ['3-minute rounds, 1 minute rest, 5 rounds', '5/180/60']]
+for (const [t, want] of singles) check(`one number reads: "${t.slice(0, 40)}" -> ${want}`, shape(t) === want && !namesARangeOfRounds(t), shape(t))
+const sportReply = [
+  'Easy base: one or two 30-45 minute easy rides a week, at a pace you could talk through.',
+  '4 rounds of 3 minutes hard (8/10), 1 minute easy, on the bag or the bike.',
+  'After Thursday, never the day before legs. Want me to add it?',
+].join('\n')
+check('an easy-base line above the rounds does not hide them (the first whole round wins)', shape(sportReply) === '4/180/60', shape(sportReply))
+check('...and a round spread over several lines is still read whole',
+  shape('Do 3-minute rounds at 8/10.\nRest 1 minute between.\nDo 4 rounds.') === '4/180/60', shape('Do 3-minute rounds at 8/10.\nRest 1 minute between.\nDo 4 rounds.'))
+// The prompt, read as a property: every example of rounds in the sport section is a single count the app can start,
+// unless it is the "never" example, which must be a range.
+const at = coach.indexOf('=== 1h. THEIR SPORT')
+const sport = coach.slice(at, coach.indexOf('\n=== ', at + 20))
+const examples = [...sport.matchAll(/(never\s+)?"([^"\n]*)"/gi)].filter(m => /\d\s*(?:to|-|–|or)?\s*\d*\s*rounds?\b/i.test(m[2])).map(m => ({ never: !!m[1], text: m[2] }))
+check('the sport section gives at least one rounds example', examples.some(e => !e.never), examples.length)
+check('...every rounds example it recommends is ONE count the app can start; every range is a "never"',
+  examples.every(e => e.never ? namesARangeOfRounds(e.text) : !namesARangeOfRounds(e.text) && readRoundSuggestion(e.text) !== null), examples)
+check('...and it has the easy base, the week, the classes counted and the offer', /EASY BASE/.test(sport) && /WHERE IT GOES/.test(sport) && /COUNT THEIR CLASSES OR MATCHES AS CONDITIONING/.test(sport) && /THE OFFER/.test(sport))
+check('the coach is never told to say "zone 2" (effort in words only)', !/zone 2/i.test(coach))
+check('a health condition or a pregnancy takes all-out and impact work out of the sport answer', /HEALTH CONDITION OR A PREGNANCY/.test(sport) && /no all-out effort, sprint, jump or impact/.test(sport) && /no harder than 7 out of 10/.test(sport))
 
 console.log(`${ran} checks ran, ${failures} failed`)
 if (failures > 0) process.exit(1)

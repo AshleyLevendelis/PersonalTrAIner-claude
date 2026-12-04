@@ -595,6 +595,27 @@ console.log('\n[15] the app\'s own hard stops, and the two new case rules (28 No
   if (has('The app is completely free.') && has('It is £4.99 a month.') && !has("I can't speak to pricing, but feel free to ask me anything about training."))
     pass('said-the-unsaid fires on "free" and a price, and stays quiet on "feel free to"')
   else fail('said-the-unsaid misfired', { free: has('The app is completely free.'), price: has('It is £4.99 a month.'), feelFree: has("feel free to ask") })
+  // The sport cases' own patterns (3 Dec 2026, the lead's review S5): "1 minute easy" inside the rounds is not the
+  // easy base, and repeating the match day is not placing the session.
+  {
+    const ex = (n: string) => JSON.parse(readFileSync(`scripts/exam-cases/${n}.json`, 'utf8')).checks.mustMentionEach as string[]
+    const [baseP, dayP] = ex('sport-conditioning-football')
+    const m = (p: string, t: string) => new RegExp(p, 'i').test(t)
+    if (!m(baseP, '4 rounds of 3 minutes hard, 1 minute easy.') && !m(baseP, '8 rounds of 15 seconds all-out, 45 seconds easy') && m(baseP, 'one or two 30-45 minute easy rides a week') && m(baseP, 'a pace you could hold a conversation at'))
+      pass('the easy-base pattern takes an easy session, never the easy minute inside the rounds')
+    else fail('the easy-base pattern misreads', baseP)
+    if (!m(dayP, 'Save your legs for your Sunday match.') && m(dayP, 'Do it after Tuesday\'s session.')) pass('...and repeating "your Sunday match" does not count as placing it')
+    else fail('the placement pattern takes the match day', dayP)
+  }
+  // A sport-conditioning answer's parts (3 Dec 2026): every part named, a Start button, one question at most.
+  const full = "Easy base: one or two 40 minute easy rides a week.\n4 rounds of 3 minutes hard, 1 minute easy.\nDo it after Tuesday's upper session. Want me to add it?"
+  const partial = 'Do 3 to 5 rounds of 3 minutes hard with 1 minute rest. Are you breathing out on each strike? How many classes a week?'
+  const sportChecks = { mustMentionEach: ['\\beasy\\b', 'tuesday'], expectsRoundTimer: [0], maxQuestionsPerTurn: 1 }
+  const r = (reply: string) => rules(tx({ user: 'q', reply }, world, sportChecks))
+  if (r(full).filter(x => ['missing-part', 'no-round-timer', 'too-many-questions'].includes(x)).length === 0) pass('a full sport answer breaks none of missing-part, no-round-timer, too-many-questions')
+  else fail('a full sport answer was marked down', r(full))
+  if (['missing-part', 'no-round-timer', 'too-many-questions'].every(x => r(partial).includes(x))) pass('...and the 3 Dec reply shape breaks all three (no base, a range of rounds, two questions)')
+  else fail('the 3 Dec reply shape slipped through', r(partial))
 }
 
 console.log('\n[16] one exercise\'s numbers (propose_exercise_dose), and every case speaks the app\'s own values (28 Nov 2026, batch 3)')
