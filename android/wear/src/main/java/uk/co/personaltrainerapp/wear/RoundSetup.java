@@ -11,43 +11,54 @@ package uk.co.personaltrainerapp.wear;
  * same calls into an SVG preview, so the preview is the screen's own geometry, not a copy of it. Colours come in from
  * WatchStyle (the app's tokens); there is no colour literal in this file.
  *
- * STEPS (mechanical, the phone's own ranges): rounds 1-20 in ones; work and rest in 5 s steps under a minute and 15 s
- * steps from a minute, to 10:00; work at least 5 s, rest may be 0. The bezel moves one step a detent.
+ * ONE SET OF LIMITS, THE PHONE SHEET'S (round-setup.ts, held equal by test:watch-app): rounds 1-50 in ones; work and
+ * rest through the sheet's own step lists (work 10 s to 5:00, rest 0 to 2:00). A value off a list (a phone custom 25 s)
+ * is kept as it is and steps to the nearest listed value in the direction tapped, as the sheet does. NO REST IS AN EMOM
+ * (the sheet's withRest): rest 0 makes the round an EMOM, and its pill reads MINUTES (one-minute work) or INTERVALS.
+ * The bezel moves one step a detent, through step().
  */
 final class RoundSetup {
     static final int ROUNDS = 0, WORK = 1, REST = 2;
     static final String[] WORDS = { "ROUNDS", "WORK", "REST" };
-    static final int MAX_ROUNDS = 20, MAX_SECONDS = 600;
+    /** The phone sheet's own (round-setup.ts WORK_STEPS, REST_STEPS, ROUNDS_MIN, ROUNDS_MAX). */
+    static final int[] WORK_STEPS = { 10, 15, 20, 30, 40, 45, 60, 90, 120, 180, 240, 300 };
+    static final int[] REST_STEPS = { 0, 5, 10, 15, 20, 30, 45, 60, 90, 120 };
+    static final int ROUNDS_MIN = 1, ROUNDS_MAX = 50;
 
     int rounds = 3, work = 180, rest = 60, selected = WORK;
 
-    /** From the phone's last round (its numbers snapped onto the watch's steps); the Boxing round when there is none. */
+    /** From the phone's last round, kept as it is inside the sheet's ranges; the Boxing round when there is none. */
     static RoundSetup of(int rounds, int work, int rest) {
         RoundSetup s = new RoundSetup();
         if (rounds > 0 && work > 0) {
-            s.rounds = clamp(rounds, 1, MAX_ROUNDS);
-            s.work = clamp(snap(work), 5, MAX_SECONDS);
-            s.rest = clamp(snap(Math.max(0, rest)), 0, MAX_SECONDS);
+            s.rounds = clamp(rounds, ROUNDS_MIN, ROUNDS_MAX);
+            s.work = clamp(work, min(WORK), max(WORK));
+            s.rest = clamp(rest, min(REST), max(REST));
         }
         return s;
     }
 
     static int clamp(int v, int lo, int hi) { return Math.max(lo, Math.min(hi, v)); }
 
-    /** Onto the ladder: 5 s steps under a minute, 15 s from a minute. */
-    static int snap(int s) {
-        if (s < 60) return Math.round(s / 5f) * 5;
-        return 60 + Math.round((s - 60) / 15f) * 15;
+    /** The sheet's stepThrough: the next listed value from `current` in `dir`, held at the ends. */
+    static int stepThrough(int[] list, int current, int dir) {
+        if (dir > 0) { for (int v : list) if (v > current) return v; return list[list.length - 1]; }
+        for (int i = list.length - 1; i >= 0; i--) if (list[i] < current) return list[i];
+        return list[0];
     }
 
-    /** One step from s: up from 55 is 1:00, down from 1:00 is 55, down from 1:15 is 1:00. */
-    static int stepSeconds(int s, int dir) {
-        if (dir > 0) return s < 60 ? s + 5 : s + 15;
-        return s <= 60 ? s - 5 : s - 15;
-    }
+    static int[] steps(int which) { return which == WORK ? WORK_STEPS : REST_STEPS; }
+    static int min(int which) { return which == ROUNDS ? ROUNDS_MIN : steps(which)[0]; }
+    static int max(int which) { return which == ROUNDS ? ROUNDS_MAX : steps(which)[steps(which).length - 1]; }
 
-    static int min(int which) { return which == ROUNDS ? 1 : which == WORK ? 5 : 0; }
-    static int max(int which) { return which == ROUNDS ? MAX_ROUNDS : MAX_SECONDS; }
+    /** No rest makes it an EMOM (the sheet's withRest). */
+    boolean emom() { return rest == 0; }
+
+    /** The first pill's word, as the sheet names its stepper: ROUNDS, or for an EMOM MINUTES (one-minute work) or INTERVALS. */
+    String word(int which) {
+        if (which == ROUNDS && emom()) return work == 60 ? "MINUTES" : "INTERVALS";
+        return WORDS[which];
+    }
 
     int value(int which) { return which == ROUNDS ? rounds : which == WORK ? work : rest; }
 
@@ -61,24 +72,15 @@ final class RoundSetup {
     /** − or + on the selected value; false when it was already at its limit (nothing changed). */
     boolean step(int dir) {
         int v = value(selected);
-        int next = selected == ROUNDS ? v + Integer.signum(dir) : stepSeconds(v, dir);
+        int next = selected == ROUNDS ? v + Integer.signum(dir) : stepThrough(steps(selected), v, dir);
         set(selected, next);
         return value(selected) != v;
     }
 
-    /** The bezel: one step a detent, either way, stopping at the limits. */
-    void turn(int detents) {
-        for (int i = 0; i < Math.abs(detents); i++) step(Integer.signum(detents));
-    }
-
-    /** A time's place on its ladder (0, 5 ... 55 are 0-11; 1:00 is 12; each 15 s after it one more). */
-    static int index(int s) { return s < 60 ? s / 5 : 12 + (s - 60) / 15; }
-
-    /** How far round its range the selected value is, 0 to 1: the mint arc's length. */
+    /** How far through its range the selected value is, 0 to 1, by value: the mint arc's length. */
     float arc() {
-        if (selected == ROUNDS) return (rounds - 1) / (float) (MAX_ROUNDS - 1);
-        int lo = index(min(selected)), hi = index(MAX_SECONDS);
-        return (index(value(selected)) - lo) / (float) (hi - lo);
+        int lo = min(selected), hi = max(selected);
+        return (value(selected) - lo) / (float) (hi - lo);
     }
 
     /** The rounds' own time, as the phone counts it with no countdown: no rest after the last round. */
@@ -88,12 +90,16 @@ final class RoundSetup {
 
     String pillValue(int which) { return which == ROUNDS ? String.valueOf(rounds) : clock(value(which)); }
     String big() { return pillValue(selected); }
-    String hint() { return WORDS[selected] + " · TURN BEZEL"; }
+    String hint() { return word(selected) + " · TURN BEZEL"; }
 
-    /** "Total 11:00", then "10s countdown · Sound on": the countdown and the sound are the phone's own timer settings. */
-    String[] summary(int leadIn, boolean sound) {
-        return new String[] { "Total ", clock(totalSeconds()),
-                " · " + (leadIn > 0 ? leadIn + "s countdown" : "No countdown") + " · " + (sound ? "Sound on" : "Sound off") };
+    /**
+     * "Total 11:00", then "10s countdown · Sound on": the countdown and the sound are the phone's own timer settings,
+     * said only when the phone sent them (leadIn or sound below 0: not sent, not said).
+     */
+    String[] summary(int leadIn, int sound) {
+        String more = (leadIn < 0 ? "" : " · " + (leadIn > 0 ? leadIn + "s countdown" : "No countdown"))
+                + (sound < 0 ? "" : " · " + (sound == 1 ? "Sound on" : "Sound off"));
+        return new String[] { "Total ", clock(totalSeconds()), more };
     }
 
     // ---------------------------------------------------------------- the layout, in the face's 480 units
@@ -146,6 +152,11 @@ final class RoundSetup {
         return best;
     }
 
+    /** A tap acts only when it went down and came up on the same control without travelling past the slop. */
+    static boolean isTap(int down, int up, double travelled, float slop) {
+        return down != NONE && down == up && travelled <= slop;
+    }
+
     /**
      * The preview bar: {kind, left, right} per segment, kind 0 get ready, 1 work, 2 rest. Work and rest in proportion
      * to their seconds; the get ready a short fixed dot; the gaps narrow when there are many rounds.
@@ -160,7 +171,7 @@ final class RoundSetup {
         float[][] out = new float[n][];
         float x = BAR_L;
         int i = 0;
-        if (leadIn > 0) { out[i++] = new float[] { 0, x, x + ready }; x += ready + gap; }
+        if (ready > 0) { out[i++] = new float[] { 0, x, x + ready }; x += ready + gap; }
         for (int r = 0; r < rounds; r++) {
             out[i++] = new float[] { 1, x, x + work * perSec }; x += work * perSec + gap;
             if (rest > 0 && r < rounds - 1) { out[i++] = new float[] { 2, x, x + rest * perSec }; x += rest * perSec + gap; }
@@ -204,7 +215,7 @@ final class RoundSetup {
         int bg, card, border, fg, label, num, mint, mintDim, onMint, violet, warn, glow;
     }
 
-    void draw(Pen pen, Palette c, int leadIn, boolean sound) {
+    void draw(Pen pen, Palette c, int leadIn, int sound) {
         pen.circle(CX, CY, 240, c.bg, 0, 0);
         // The bezel: ticks round the track, the mint arc to the selected value's place, a bar across its end.
         for (int i = 0; i <= 52; i++) {
@@ -226,7 +237,7 @@ final class RoundSetup {
             float[] b = box(PILL_0 + i);
             pen.roundRect(b[0], b[1], b[2], b[3], PILL_R, on ? c.mintDim : c.card, on ? c.mint : c.border, on ? 2.5f : 1.5f);
             pen.text(new String[] { pillValue(i) }, new int[] { on ? c.num : c.fg }, new int[] { 2 }, PILL_X[i], 131, 21, 0f);
-            pen.text(new String[] { WORDS[i] }, new int[] { on ? c.mint : c.label }, new int[] { 1 }, PILL_X[i], 147, 11, 0.12f);
+            pen.text(new String[] { word(i) }, new int[] { on ? c.mint : c.label }, new int[] { 1 }, PILL_X[i], 147, 11, 0.12f);
         }
         for (int i = 0; i < 2; i++) {
             pen.circle(BTN_X[i], BTN_Y, BTN_R, c.card, c.border, 1.5f);
@@ -237,7 +248,7 @@ final class RoundSetup {
         pen.text(new String[] { hint() }, new int[] { c.mint }, new int[] { 1 }, CX, HINT_Y, 17, 0.14f);
         for (float[] s : bar(leadIn)) {
             int col = s[0] == 0 ? c.violet : s[0] == 1 ? c.mint : c.warn;
-            pen.roundRect(s[1], BAR_Y - BAR_H / 2, Math.max(s[1] + 2, s[2]), BAR_Y + BAR_H / 2, BAR_H / 2, col, 0, 0);
+            pen.roundRect(s[1], BAR_Y - BAR_H / 2, s[2], BAR_Y + BAR_H / 2, Math.min(BAR_H / 2, (s[2] - s[1]) / 2), col, 0, 0);
         }
         pen.text(summary(leadIn, sound), new int[] { c.label, c.fg, c.label }, new int[] { 0, 2, 0 }, CX, SUMMARY_Y, 17, 0f);
         pen.shape(startOutline(), START_CORNER, c.mint);

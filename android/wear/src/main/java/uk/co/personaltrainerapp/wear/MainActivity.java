@@ -142,9 +142,9 @@ public class MainActivity extends ComponentActivity {
             if ("lift".equals(l.kind)) {
                 if (resting()) { if (l.restEndsAt > SystemClock.elapsedRealtime()) showRest(); else endRest(); }
                 else if (l.endedAt > 0) showSummary();
-                else if (screen != Screen.EDIT && screen != Screen.LIST) showLift();
+                else if (screen != Screen.EDIT && screen != Screen.LIST && screen != Screen.SETUP) showLift();
             } else if (WorkoutService.paused()) showPaused(); else showCardio();
-        } else if (screen != Screen.CARDIO_DONE && screen != Screen.EFFORT && screen != Screen.SUMMARY && screen != Screen.SENT && !(screen == Screen.CARDIO_START && hasLifting())) {
+        } else if (screen != Screen.CARDIO_DONE && screen != Screen.EFFORT && screen != Screen.SUMMARY && screen != Screen.SENT && screen != Screen.SETUP && !(screen == Screen.CARDIO_START && hasLifting())) {
             showHome();
         }
         onPhoneTimer();
@@ -1208,6 +1208,8 @@ public class MainActivity extends ComponentActivity {
             TodayStore.timerSaid(this, t.saidAt);
             toast(t.said);
         }
+        // THE SETUP SCREEN OPEN (the lead's review 4): the phone's countdown and sound follow its new note; his edits stay.
+        if (screen == Screen.SETUP && setupView != null) { int[] now = TodayStore.timerSetup(this); setupView.settings(now[3], now[4]); }
         String key = PhoneTimer.key(t);
         // The buzzes and the watch face live in TimerService (W-C 3), so they carry on with the app closed.
         // Recorded only once the service took it: a start Android refused is tried again on the next resume (M3).
@@ -1265,7 +1267,8 @@ public class MainActivity extends ComponentActivity {
 
     /**
      * THE ROUND TIMER'S SETUP (his chosen design, 4 Dec 2026, "this is better"): drawn by RoundSetup, starting from the
-     * phone's last round; the countdown and sound shown are the phone's own settings (shown, changed on the phone).
+     * phone's last round; the countdown and sound shown are the phone's own settings (shown only when the phone sent them,
+     * changed on the phone). Kept as he left it through a screen-off (onResume leaves SETUP alone).
      * START sends the numbers to the phone, which starts its own round timer (one clock); the full-colour timer screen
      * opens when the phone's note comes back.
      */
@@ -1274,7 +1277,7 @@ public class MainActivity extends ComponentActivity {
         begin(Screen.SETUP);
         face.pill(false, 0, 0);
         content.removeAllViews();
-        setupView = new RoundSetupView(this, RoundSetup.of(last[0], last[1], last[2]), last[3], last[4] == 1,
+        setupView = new RoundSetupView(this, RoundSetup.of(last[0], last[1], last[2]), last[3], last[4],
                 s -> sendTimer("start", "round", "setup", 0, null, new int[] { s.rounds, s.work, s.rest }));
         content.addView(setupView, match());
     }
@@ -1304,7 +1307,7 @@ public class MainActivity extends ComponentActivity {
         String before = PhoneTimer.key(TodayStore.readTimer(this));
         startWait.removeCallbacksAndMessages(null);
         startWait.postDelayed(() -> {
-            if (!PhoneTimer.startAnswered(TodayStore.readTimer(this), before, kind, tapped)) toast(PhoneTimer.OPEN_PHONE);
+            if (!PhoneTimer.startAnswered(TodayStore.readTimer(this), before, kind, tapped)) toast("setup".equals(key) ? PhoneTimer.SETUP_NOT_STARTED : PhoneTimer.OPEN_PHONE);
         }, PhoneTimer.START_WAIT_MS);
     }
 

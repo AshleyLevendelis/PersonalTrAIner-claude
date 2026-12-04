@@ -869,36 +869,43 @@ public final class SetupCheck {
         for (float[] g : s.bar(lead)) b.append((int) g[0]);
         return b.toString();
     }
+    /** The bezel as the watch runs it: RoundSetupView.turn hands each detent to step(dir). */
+    static void bezel(RoundSetup s, int detents) { for (int i = 0; i < Math.abs(detents); i++) s.step(Integer.signum(detents)); }
     public static void main(String[] a) throws Exception {
-        out("upWork", walk(RoundSetup.WORK, 5, 1));
-        out("downWork", walk(RoundSetup.WORK, 600, -1));
-        out("downRest", walk(RoundSetup.REST, 20, -1));
-        out("rounds", walk(RoundSetup.ROUNDS, 18, 1) + "|" + walk(RoundSetup.ROUNDS, 2, -1));
+        out("upWork", walk(RoundSetup.WORK, 10, 1));
+        out("downRest", walk(RoundSetup.REST, 120, -1));
+        out("rounds", walk(RoundSetup.ROUNDS, 48, 1) + "|" + walk(RoundSetup.ROUNDS, 2, -1));
         RoundSetup e = new RoundSetup(); e.select(RoundSetup.WORK);
-        e.set(RoundSetup.WORK, 55); e.step(1); String b1 = "" + e.work; e.step(-1); b1 += "," + e.work; e.set(RoundSetup.WORK, 75); e.step(-1); b1 += "," + e.work;
-        out("boundary", b1);
-        RoundSetup o1 = RoundSetup.of(3, 62, 7), o2 = RoundSetup.of(25, 900, -3), o3 = RoundSetup.of(0, 0, 0), o4 = RoundSetup.of(8, 20, 10), o5 = RoundSetup.of(4, 100, 53);
+        e.set(RoundSetup.WORK, 25); e.step(1); String b1 = "" + e.work; e.set(RoundSetup.WORK, 25); e.step(-1); b1 += "," + e.work;
+        e.select(RoundSetup.REST); e.set(RoundSetup.REST, 40); e.step(1); b1 += "," + e.rest;
+        out("offList", b1);
+        RoundSetup o1 = RoundSetup.of(30, 25, 40), o2 = RoundSetup.of(70, 900, 500), o3 = RoundSetup.of(0, 0, 0), o4 = RoundSetup.of(8, 20, 10), o5 = RoundSetup.of(3, 5, -3);
         out("of", o1.rounds + "/" + o1.work + "/" + o1.rest + " " + o2.rounds + "/" + o2.work + "/" + o2.rest + " " + o3.rounds + "/" + o3.work + "/" + o3.rest + " " + o4.rounds + "/" + o4.work + "/" + o4.rest + " " + o5.rounds + "/" + o5.work + "/" + o5.rest);
+        RoundSetup em = RoundSetup.of(10, 60, 0), e2 = RoundSetup.of(10, 120, 0);
+        String emo = em.emom() + ":" + em.word(RoundSetup.ROUNDS) + ":" + e2.word(RoundSetup.ROUNDS) + ":" + RoundSetup.of(3, 60, 15).word(RoundSetup.ROUNDS);
+        em.select(RoundSetup.ROUNDS); emo += ":" + em.hint() + ":" + bar(em, 0) + ":" + em.totalSeconds();
+        RoundSetup toZero = RoundSetup.of(5, 60, 5); toZero.select(RoundSetup.REST); toZero.step(-1); emo += ":" + toZero.emom() + toZero.word(RoundSetup.ROUNDS);
+        out("emom", emo);
         RoundSetup d = RoundSetup.of(3, 180, 60);
         out("total", d.totalSeconds() + "," + RoundSetup.of(1, 45, 30).totalSeconds() + "," + RoundSetup.of(10, 60, 0).totalSeconds() + "," + RoundSetup.clock(d.totalSeconds()));
-        out("summary", String.join("|", d.summary(10, true)) + "#" + String.join("|", d.summary(0, false)));
+        out("summary", String.join("|", d.summary(10, 1)) + "#" + String.join("|", d.summary(0, 0)) + "#" + String.join("|", d.summary(-1, -1)) + "#" + String.join("|", d.summary(5, -1)));
         out("pill", d.selected + ":" + d.big() + ":" + d.hint());
         d.select(RoundSetup.REST); String p2 = d.big() + ":" + d.hint(); d.select(RoundSetup.ROUNDS); p2 += "/" + d.big() + ":" + d.hint() + ":" + d.pillValue(RoundSetup.WORK); d.select(9); p2 += "/" + d.selected;
         out("pillSelect", p2);
-        RoundSetup t = RoundSetup.of(3, 180, 60); t.turn(3); String tb = "" + t.work; t.turn(-2); tb += "," + t.work; t.turn(-100); tb += "," + t.work; t.select(RoundSetup.REST); t.turn(-100); tb += "," + t.rest + "," + t.work; t.select(RoundSetup.ROUNDS); t.turn(100); tb += "," + t.rounds;
+        RoundSetup t = RoundSetup.of(3, 180, 60); bezel(t, 3); String tb = "" + t.work; bezel(t, -2); tb += "," + t.work; bezel(t, -100); tb += "," + t.work; t.select(RoundSetup.REST); bezel(t, -100); tb += "," + t.rest + "," + t.work; t.select(RoundSetup.ROUNDS); bezel(t, 100); tb += "," + t.rounds;
         out("turn", tb);
         RoundSetup ar = RoundSetup.of(3, 180, 60);
         String arcs = String.format("%.3f", ar.arc());
-        ar.set(RoundSetup.WORK, 5); arcs += "," + String.format("%.3f", ar.arc()); ar.set(RoundSetup.WORK, 600); arcs += "," + String.format("%.3f", ar.arc());
-        ar.select(RoundSetup.ROUNDS); ar.set(RoundSetup.ROUNDS, 1); arcs += "," + String.format("%.3f", ar.arc()); ar.set(RoundSetup.ROUNDS, 20); arcs += "," + String.format("%.3f", ar.arc());
+        ar.set(RoundSetup.WORK, 10); arcs += "," + String.format("%.3f", ar.arc()); ar.set(RoundSetup.WORK, 300); arcs += "," + String.format("%.3f", ar.arc());
+        ar.select(RoundSetup.ROUNDS); ar.set(RoundSetup.ROUNDS, 1); arcs += "," + String.format("%.3f", ar.arc()); ar.set(RoundSetup.ROUNDS, 50); arcs += "," + String.format("%.3f", ar.arc());
         ar.select(RoundSetup.REST); ar.set(RoundSetup.REST, 0); arcs += "," + String.format("%.3f", ar.arc());
         out("arc", arcs);
         RoundSetup bb = RoundSetup.of(3, 180, 60);
-        out("bar", bar(bb, 10) + "," + bar(RoundSetup.of(2, 30, 0), 0) + "," + bar(RoundSetup.of(1, 60, 60), 5));
+        out("bar", bar(bb, 10) + "," + bar(RoundSetup.of(2, 30, 0), 0) + "," + bar(RoundSetup.of(1, 60, 60), 5) + "," + bar(RoundSetup.of(2, 30, 15), -1));
         float[][] g = bb.bar(10);
         out("barRatio", String.format("%.2f", (g[1][2] - g[1][1]) / (g[2][2] - g[2][1])));
         boolean fits = true;
-        for (RoundSetup z : new RoundSetup[] { RoundSetup.of(20, 600, 600), RoundSetup.of(20, 5, 0), RoundSetup.of(20, 5, 600), bb }) {
+        for (RoundSetup z : new RoundSetup[] { RoundSetup.of(50, 300, 120), RoundSetup.of(50, 10, 0), RoundSetup.of(50, 10, 120), bb }) {
             float[][] h = z.bar(15); float last = RoundSetup.BAR_L - 0.01f;
             for (float[] q : h) { if (q[1] < last - 0.01f || q[2] <= q[1] || q[2] > RoundSetup.BAR_R + 0.01f) fits = false; last = q[2]; }
         }
@@ -916,13 +923,16 @@ public final class SetupCheck {
         out("hitCentres", hits);
         out("touch48", big + "," + inFace);
         out("hitNear", RoundSetup.hit(131, 82, min) + "," + RoundSetup.hit(349, 170, min) + "," + RoundSetup.hit(60, 215, min) + "," + RoundSetup.hit(240, 445, min) + "," + RoundSetup.hit(240, 20, min) + "," + RoundSetup.hit(240, 300, min));
+        // A drag ending on START never starts it: down and up on the same control, inside the slop.
+        int S = RoundSetup.START, M = RoundSetup.MINUS;
+        out("tap", RoundSetup.isTap(S, S, 3, 8) + "," + RoundSetup.isTap(M, S, 3, 8) + "," + RoundSetup.isTap(RoundSetup.NONE, S, 0, 8) + "," + RoundSetup.isTap(S, S, 40, 8) + "," + RoundSetup.isTap(S, S, 8, 8));
         // The drawing, as the watch draws it: his design's moment (3 rounds, work 3:00 selected, rest 1:00, 10 s, sound on).
         RoundSetup shot = RoundSetup.of(3, 180, 60);
-        Svg svg = new Svg(); shot.draw(svg, P, 10, true);
+        Svg svg = new Svg(); shot.draw(svg, P, 10, 1);
         out("rects", String.join(" ", svg.rects.subList(0, 3)));
         out("texts", String.join("|", svg.texts));
         out("arcSweep", String.format("%.1f", svg.arcs.get(svg.arcs.size() - 1)));
-        Svg svg2 = new Svg(); shot.select(RoundSetup.REST); shot.draw(svg2, P, 10, true);
+        Svg svg2 = new Svg(); shot.select(RoundSetup.REST); shot.draw(svg2, P, 10, 1);
         out("rects2", String.join(" ", svg2.rects.subList(0, 3)) + " " + String.format("%.1f", svg2.arcs.get(svg2.arcs.size() - 1)));
         out("barColours", String.join(" ", svg.rects.subList(3, svg.rects.size())));
         String font = a.length > 1 ? "@font-face{font-family:SG;src:url('" + a[1] + "/space_grotesk_medium.ttf');font-weight:500}@font-face{font-family:SG;src:url('" + a[1] + "/space_grotesk_semibold.ttf');font-weight:600}@font-face{font-family:SG;src:url('" + a[1] + "/space_grotesk_bold.ttf');font-weight:700}" : "";
@@ -941,36 +951,41 @@ public final class SetupCheck {
     console.error(`  could not compile or run the setup screen with the JDK: ${String((e as { stderr?: Buffer }).stderr ?? e).split('\n').filter(l => !/_OPTIONS/.test(l)).join('\n').slice(0, 1200)}`)
   }
   const sis = (k: string, v: string) => su[`su.${k}`] === v
-  const ladder = [...Array.from({ length: 12 }, (_, i) => (i + 1) * 5), ...Array.from({ length: 36 }, (_, i) => 75 + i * 15)]
-  check('work steps 5 s under a minute and 15 s from a minute, and stops at 10:00', sis('upWork', ladder.join(',')), su['su.upWork'])
-  check('...and down again to 5 s, never under it', sis('downWork', [...ladder].reverse().join(',')), su['su.downWork'])
-  check('rest can be 0', sis('downRest', '20,15,10,5,0'), su['su.downRest'])
-  check('rounds 1-20 in ones, stopping at both ends', sis('rounds', '18,19,20|2,1'), su['su.rounds'])
-  check('the minute boundary: 55 up is 1:00, 1:00 down is 55, 1:15 down is 1:00', sis('boundary', '60,55,60'), su['su.boundary'])
-  check('the phone\'s last round is snapped onto the steps (1:40 to 1:45, 53 s to 55) and the limits; none gives the Boxing round; a preset is kept as it is',
-    sis('of', '3/60/5 20/600/0 3/180/60 8/20/10 4/105/55'), su['su.of'])
+  const W_STEPS = [10, 15, 20, 30, 40, 45, 60, 90, 120, 180, 240, 300], R_STEPS = [0, 5, 10, 15, 20, 30, 45, 60, 90, 120]
+  check('work steps through the phone sheet\'s own list, 10 s to 5:00, and stops there', sis('upWork', W_STEPS.join(',')), su['su.upWork'])
+  check('rest steps down the sheet\'s list to 0', sis('downRest', [...R_STEPS].reverse().join(',')), su['su.downRest'])
+  check('rounds 1-50 in ones, stopping at both ends (a 30-round phone setup is never cut)', sis('rounds', '48,49,50|2,1'), su['su.rounds'])
+  check('a value off the list (a phone custom 25 s, a 40 s rest) is kept and steps to the nearest listed value in the direction tapped, as the sheet does',
+    sis('offList', '30,20,45'), su['su.offList'])
+  check('the phone\'s last round is kept as it is inside the sheet\'s ranges (30 x 0:25 / 0:40 untouched), held to them outside; none gives the Boxing round',
+    sis('of', '30/25/40 50/300/120 3/180/60 8/20/10 3/10/0'), su['su.of'])
+  check('NO REST IS AN EMOM (the sheet\'s withRest): its first pill reads MINUTES for one-minute work, INTERVALS otherwise; no rest bars; rest stepped to 0 makes one',
+    sis('emom', 'true:MINUTES:INTERVALS:ROUNDS:MINUTES · TURN BEZEL:1111111111:600:trueMINUTES'), su['su.emom'])
   check('the total is rounds of work plus the rests between them (none after the last), as the phone counts it: 3 x 3:00 + 2 x 1:00 = 11:00',
     sis('total', '660,45,600,11:00'), su['su.total'])
-  check('one summary line: "Total 11:00 · 10s countdown · Sound on", and "No countdown · Sound off"',
-    sis('summary', 'Total |11:00| · 10s countdown · Sound on#Total |11:00| · No countdown · Sound off'), su['su.summary'])
+  check('the summary says the phone\'s countdown and sound only when the phone sent them, never an invented "10s countdown · Sound on"',
+    sis('summary', 'Total |11:00| · 10s countdown · Sound on#Total |11:00| · No countdown · Sound off#Total |11:00|#Total |11:00| · 5s countdown'), su['su.summary'])
   check('it opens on WORK: the big value "3:00" and "WORK · TURN BEZEL"', sis('pill', '1:3:00:WORK · TURN BEZEL'), su['su.pill'])
   check('a pill tapped selects it: the big value and the bezel line follow; a pill that is not there changes nothing',
     sis('pillSelect', '1:00:REST · TURN BEZEL/3:ROUNDS · TURN BEZEL:3:00/0'), su['su.pillSelect'])
-  check('the bezel moves the selected value one step a detent, stopping at its limits', sis('turn', '225,195,5,0,5,20'), su['su.turn'])
-  check('the mint arc is the value\'s place in its range: 3:00 is 19 of 47 steps, 5 s and 1 round empty, 10:00 and 20 rounds full, rest 0 empty',
-    sis('arc', '0.404,0.000,1.000,0.000,1.000,0.000'), su['su.arc'])
-  check('the preview bar: get ready, then work and rest by turn with no rest after the last; no rest bar when rest is 0', sis('bar', '012121,11,01'), su['su.bar'])
+  check('the bezel, as the watch runs it (each detent one step()), moves the selected value along its list, stopping at its limits', sis('turn', '300,180,10,0,10,50'), su['su.turn'])
+  check('the mint arc is the value\'s place in its range: 3:00 of 0:10-5:00 is 0.586; the ends empty and full',
+    sis('arc', '0.586,0.000,1.000,0.000,1.000,0.000'), su['su.arc'])
+  check('the preview bar: get ready, then work and rest by turn with no rest after the last; no rest bar when rest is 0; no get ready when the phone sent no countdown',
+    sis('bar', '012121,11,01,121'), su['su.bar'])
   check('...work and rest in proportion to their time (3:00 is three times 1:00)', sis('barRatio', '3.00'), su['su.barRatio'])
-  check('...and every bar fits its track in order, even at 20 rounds', sis('barFits', 'true'), su['su.barFits'])
+  check('...and every bar fits its track in order, even at 50 rounds', sis('barFits', 'true'), su['su.barFits'])
   check('every control is at least 48 dp each way on a Galaxy Watch 7, with its centre well inside the round face', sis('touch48', 'true,true'), su['su.touch48'])
   check('each control\'s centre taps that control (rounds, work, rest, −, +, START)', sis('hitCentres', '0,1,2,3,4,5,'), su['su.hitCentres'])
   check('a tap near a control reaches it; the big number and the empty top reach nothing', sis('hitNear', '0,2,3,5,-1,-1'), su['su.hitNear'])
+  check('a tap acts only when it goes down and up on the same control inside the slop: a drag from − onto START, or a long slide on START, starts nothing',
+    sis('tap', 'true,false,false,false,true'), su['su.tap'])
   check('drawn: the selected pill is filled dim mint with a mint outline, the others outlined', sis('rects', '131:55:border:card 240:55:mint:dim 349:55:border:card'), su['su.rects'])
   check('...and selecting REST moves the outline and the arc', (su['su.rects2'] ?? '').startsWith('131:55:border:card 240:55:border:card 349:55:mint:dim') && su['su.rects2'] !== su['su.rects'] && !(su['su.rects2'] ?? '').endsWith(su['su.arcSweep'] ?? 'x'), su['su.rects2'])
   check('drawn top to bottom in his order: ROUND TIMER, the pills, 3:00, WORK · TURN BEZEL, the summary, START',
     sis('texts', 'ROUND TIMER|3|ROUNDS|3:00|WORK|1:00|REST|3:00|WORK · TURN BEZEL|Total 11:00 · 10s countdown · Sound on|START'), su['su.texts'])
   check('the bar\'s colours: violet get ready, mint work, amber rest', /^\d+:10:none:violet( \d+:10:none:mint \d+:10:none:warn){2} \d+:10:none:mint$/.test(su['su.barColours'] ?? ''), su['su.barColours'])
-  check('the mint arc drawn to the value: 3:00 is 89 of the track\'s 220 degrees', sis('arcSweep', '88.9'), su['su.arcSweep'])
+  check('the mint arc drawn to the value: 3:00 is 129 of the track\'s 220 degrees', sis('arcSweep', '129.0'), su['su.arcSweep'])
 }
 
 console.log(`\n${ran} checks ran`)

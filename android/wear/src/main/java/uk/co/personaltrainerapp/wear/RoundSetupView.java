@@ -19,15 +19,16 @@ final class RoundSetupView extends View {
     interface Listener { void onStart(RoundSetup s); }
 
     final RoundSetup setup;
-    private final int leadIn;
-    private final boolean sound;
+    private int leadIn, sound;
+    private int downTarget = RoundSetup.NONE;
+    private float downX, downY;
     private final Listener listener;
     private final RoundSetup.Palette palette = new RoundSetup.Palette();
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Typeface[] faces;
     private float scale = 1f;
 
-    RoundSetupView(Context c, RoundSetup setup, int leadIn, boolean sound, Listener listener) {
+    RoundSetupView(Context c, RoundSetup setup, int leadIn, int sound, Listener listener) {
         super(c);
         this.setup = setup;
         this.leadIn = leadIn;
@@ -40,6 +41,14 @@ final class RoundSetupView extends View {
         p.mintDim = WatchStyle.mix(WatchStyle.ON_MINT, WatchStyle.MINT, 0.15f); p.onMint = WatchStyle.ON_MINT;
         p.violet = WatchStyle.VIOLET; p.warn = WatchStyle.WARN; p.glow = WatchStyle.alpha(WatchStyle.MINT, 0.18f);
         setContentDescription("Round timer setup");
+    }
+
+    /** A new note from the phone: its countdown and sound (below 0: not sent). His rounds, work and rest are kept. */
+    void settings(int leadIn, int sound) {
+        if (leadIn == this.leadIn && sound == this.sound) return;
+        this.leadIn = leadIn;
+        this.sound = sound;
+        invalidate();
     }
 
     /** The bezel: one step a detent. */
@@ -58,15 +67,26 @@ final class RoundSetupView extends View {
         canvas.restore();
     }
 
+    /** The control under a touch, in face units, with 48 dp touch boxes. */
+    private int target(MotionEvent e) {
+        if (scale <= 0) return RoundSetup.NONE;
+        float x = (e.getX() - (getWidth() - 480 * scale) / 2) / scale, y = (e.getY() - (getHeight() - 480 * scale) / 2) / scale;
+        float min = 48 * getResources().getDisplayMetrics().density / scale;
+        return RoundSetup.hit(x, y, min);
+    }
+
     @Override
     public boolean onTouchEvent(MotionEvent e) {
-        if (e.getAction() == MotionEvent.ACTION_DOWN) return true;
-        if (e.getAction() != MotionEvent.ACTION_UP || scale <= 0) return super.onTouchEvent(e);
-        float x = (e.getX() - (getWidth() - 480 * scale) / 2) / scale, y = (e.getY() - (getHeight() - 480 * scale) / 2) / scale;
-        // 48 dp, in face units.
-        float min = 48 * getResources().getDisplayMetrics().density / scale;
-        int t = RoundSetup.hit(x, y, min);
-        if (t == RoundSetup.NONE) return true;
+        int action = e.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) { downTarget = target(e); downX = e.getX(); downY = e.getY(); return true; }
+        if (action == MotionEvent.ACTION_CANCEL) { downTarget = RoundSetup.NONE; return true; }
+        if (action != MotionEvent.ACTION_UP) return true;
+        // A TAP, NOT A DRAG: down and up on the same control, and the finger never travelled past the touch slop.
+        float slop = android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop();
+        int t = target(e);
+        boolean tap = RoundSetup.isTap(downTarget, t, Math.hypot(e.getX() - downX, e.getY() - downY), slop);
+        downTarget = RoundSetup.NONE;
+        if (!tap) return true;
         performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
         if (t == RoundSetup.START) { listener.onStart(setup); return true; }
         if (t == RoundSetup.MINUS) setup.step(-1);
