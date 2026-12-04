@@ -107,6 +107,10 @@ for (const [said, call, answer] of [
   check(`TESTERS answer-then-offer: "${said.slice(0, 40)}" gets the answer above the ${call.name} card`, r.status === 200 && r.body.reply === answer && r.body.answer_first === true && !!r.body.proposal, r.body)
 }
 
+// BATCH 2 (4 Dec 2026): the water target is a courier card; the app reads the amount from his words.
+const wt = await turn("set my water target to 3 litres", [{ call: { name: "propose_water_target", args: { ml: 3000, origin_verbatim_quote: "set my water target to 3 litres" } } }], {}, [])
+check("BATCH2 the water target arrives as its card, the model's number only a hint", wt.status === 200 && wt.body.proposal?.kind === "propose_water_target" && wt.body.proposal?.rawArgs?.ml === 3000, wt.body)
+
 console.log(`\n${ran} checks ran.`);
 if (failures > 0) { console.log(`${failures} FAILED.`); Deno.exit(1); }
 console.log("All silent-tool checks passed.");

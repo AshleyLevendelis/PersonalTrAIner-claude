@@ -1686,6 +1686,18 @@ const toolDeclarations = [
     },
   },
   {
+    name: "propose_water_target",
+    description: "PROPOSES changing his DAILY WATER TARGET ('set my water target to 3 litres', 'make my water goal 2.5l', 'I want to drink 3000 ml a day'). This does NOT apply anything: the app reads the amount from HIS words, shows a card with the target now and the new one, and he taps Apply (and can Undo). Not for logging water he drank (that is log_water). If he gave no amount, ask how much a day in one short question and do not call this. Never say the target has changed.",
+    parameters: {
+      type: "object",
+      properties: {
+        ml: { type: "number", description: "The new daily target in ml, as he said it (3 litres = 3000). The app reads his own words for the number; this is a hint only." },
+        origin_verbatim_quote: { type: "string", description: "The exact substring of the user's CURRENT message. Copied verbatim." },
+      },
+      required: ["origin_verbatim_quote"],
+    },
+  },
+  {
     name: "propose_exercise_dose",
     description:
       "PROPOSES changing ONE exercise's sets, reps or weight in his plan, for today or the rest of the block ('make bench 5 sets', 'can I do squats for 8-10 today', 'put my deadlift at 120', 'drop the curls to 2 sets'). This does NOT apply anything: the app shows a card with what the new numbers cost and he taps Just today or Whole block. Send only the numbers HE gave; never invent one. The app says the cost first (past what the plan gives, under its floor, more sets than the main lift, a big jump in weight) and then allows it. Its only refusals are his hard stops: a weight over what his kit can load, and the pregnancy rules (8 reps or more; no heavier weight from 28 weeks); the card says why in words. It is NOT propose_volume_change (a whole session lighter or heavier, the app choosing the step) and NOT a log of what he lifted (log_workout).",
@@ -4432,6 +4444,13 @@ Keep this context in mind to ensure your greetings and questions naturally align
         // Courier shape (item 1): the app plans the card with the screen's own planner and applies it through the screen's own save.
         return new Response(
           JSON.stringify({ reply: "", proposal: { kind: "propose_cardio_days", rawArgs: { days: args.days } } }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      if (name === "propose_water_target") {
+        // Courier shape (Batch 2 item 2): the app reads the amount from his words and saves through Nutrition's own save.
+        return new Response(
+          JSON.stringify({ reply: "", proposal: { kind: "propose_water_target", rawArgs: { ml: args.ml } } }),
           { headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }

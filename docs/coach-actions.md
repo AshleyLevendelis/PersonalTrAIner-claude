@@ -4,7 +4,7 @@ GENERATED from the master list in `src/lib/offer-rules.ts` (`COACH_ACTIONS`) by 
 Do not edit by hand: `test:coach-actions` fails when this file and the list differ. The reasons behind each
 screen counterpart are in `docs/coach-screen-parity.md`.
 
-## Meals (16)
+## Meals (17)
 
 | Action | On the screen too | Arrives as | His words must... |
 |---|---|---|---|
@@ -24,6 +24,7 @@ screen counterpart are in `docs/coach-screen-parity.md`.
 | `propose_meal_swap` | yes | a card (`propose_meal_swap`) | (no words rule: one meal on one day; the card names the day) |
 | `propose_meal_top_up` | yes | a card (`propose_meal_top_up`) | (no words rule: offered off the app's own short-pool verdict) |
 | `propose_meals_elsewhere` | yes | a card (`propose_meals_elsewhere`) | never off one occasion; never off a maybe; never unless somebody else cooks it |
+| `propose_water_target` | yes | a card (`propose_water_target`) | never off a maybe |
 
 ## One exercise (6)
 

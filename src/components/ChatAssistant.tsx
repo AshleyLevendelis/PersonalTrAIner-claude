@@ -3903,6 +3903,18 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         },
       }
     }
+    if (kind === 'propose_water_target') {
+      // THE AMOUNT IS HIS (Batch 2 item 2): read from his words, never the model's number; saved through Nutrition's own save.
+      const { planWaterTarget } = await import('@/lib/coach-routes/water-target')
+      const plan = planWaterTarget(profile.water_target_ml ?? null, userSaid)
+      if (!plan.ok) return { refusal: plan.reason }
+      return {
+        scopeKey: `${profile.id}:propose_water_target`,
+        preconditions: { ml: plan.ml },
+        payload: { ml: plan.ml, before: plan.before },
+        diff: { lead: plan.lead, rows: plan.rows, reversible: true },
+      }
+    }
     if (kind === 'propose_macro_split') {
       if (!onMacroSplitChange) return { refusal: NOT_WIRED }
       const { planMacroSplit } = await import('@/lib/coach-routes/macro-split')
@@ -8156,7 +8168,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         const weighIn = buildWeighInProposal(profile.id, result.proposal.rawArgs, await getWeighInPicture(profile.id))
         if (weighIn) built = { scopeKey: weighIn.scopeKey, preconditions: weighIn.preconditions, payload: weighIn.payload as unknown as Record<string, unknown>, diff: weighIn.diff }
         else refusal = "That weight doesn't look right — could you give it to me in kilograms (e.g. 86.4)?"
-      } else if (['propose_meals_elsewhere', 'propose_freestyle_day', 'propose_cardio_days', 'propose_macro_split'].includes(result.proposal.kind)) {
+      } else if (['propose_meals_elsewhere', 'propose_freestyle_day', 'propose_cardio_days', 'propose_macro_split', 'propose_water_target'].includes(result.proposal.kind)) {
         const route = await buildRouteCard(result.proposal.kind, result.proposal.rawArgs ?? {}, userSaid)
         if ('refusal' in route) refusal = route.refusal
         else built = { scopeKey: route.scopeKey, preconditions: route.preconditions, payload: route.payload, preImage: route.preImage, diff: route.diff }
@@ -9855,6 +9867,19 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       rows = receipt.landed.map(line => { const [label, detail] = line.split(': '); return { label, detail } })
       // A half-saved plan keeps its Undo: putting everything back is the clean way out.
       undoToken = countSaved ? row.id : undefined
+    } else if (row.kind === 'propose_water_target') {
+      // THE SCREEN'S OWN SAVE (Nutrition's Edit calls the same setWaterTargetMl), and the profile the screens read follows.
+      const { setWaterTargetMl } = await import('@/lib/water-store')
+      const { WATER_TARGET_WORDS, waterAmountWords } = await import('@/lib/coach-routes/water-target')
+      const ml = Number((row.payload as Record<string, unknown>).ml)
+      let ok = false
+      try { await setWaterTargetMl(profile.id, ml); ok = true } catch (err) { console.error('chat: the water target did not save', err) }
+      if (ok) onProfileChanged({ water_target_ml: ml })
+      const line = ok ? WATER_TARGET_WORDS.done(waterAmountWords(ml)) : WATER_TARGET_WORDS.failed
+      receipt = ok ? { landed: [line], failed: [] } : { landed: [], failed: [{ op: row.kind, error: line }] }
+      title = ok ? RECEIPTS['propose_water_target'].done : RECEIPTS['propose_water_target'].failed
+      rows = ok ? [{ label: line, detail: '' }] : []
+      undoToken = ok ? row.id : undefined
     } else if (row.kind === 'propose_meals_elsewhere' || row.kind === 'propose_freestyle_day' || row.kind === 'propose_macro_split') {
       // ITEM 1: THE SCREEN'S OWN WRITE, through the controller or save App passed (the same one Profile or Nutrition uses).
       const p = row.payload as Record<string, unknown>
@@ -10381,6 +10406,14 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         // put back one week.
         await undoExerciseSwap(profile.id, preImage, payload.weekNumber, (row.result?.scope as SwapScope | undefined) ?? payload.scope, planCreatedAt)
         onMesocycleUpdated(preImage)
+      } else if (row.kind === 'propose_water_target') {
+        // PUT BACK ONLY WHILE IT IS STILL THE ONE THE CARD SET (the meal Undo rule): changed since on Nutrition, left alone.
+        const { setWaterTargetMl } = await import('@/lib/water-store')
+        const { WATER_TARGET_WORDS } = await import('@/lib/coach-routes/water-target')
+        const p = row.payload as Record<string, unknown>
+        if ((profile.water_target_ml ?? 2000) !== Number(p.ml)) return { refused: WATER_TARGET_WORDS.undoStale, keep: false }
+        try { await setWaterTargetMl(profile.id, Number(p.before)) } catch { return { refused: WATER_TARGET_WORDS.failed, keep: true } }
+        onProfileChanged({ water_target_ml: Number(p.before) })
       } else if (row.kind === 'propose_meals_elsewhere' || row.kind === 'propose_freestyle_day' || row.kind === 'propose_macro_split') {
         // ITEM 1's put-backs: each the controller's own, refused when the setting moved since (the controller says so).
         const p = row.payload as Record<string, unknown>
