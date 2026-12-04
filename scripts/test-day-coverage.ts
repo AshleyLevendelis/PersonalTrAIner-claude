@@ -101,10 +101,10 @@ console.log('\n6. The measured rate, across a real grid')
   const lost = new Map<string, number>()
   console.log = () => {}
   for (const workout_split_preference of ['ppl', 'upper_lower', 'bro_split']) {
-    for (const equipment_access of ['full_gym', 'home_gym', 'minimal']) {
+    for (const equipment_access of ['full_gym', 'home_gym', 'minimalist']) {
       for (const training_experience of ['novice', 'intermediate', 'advanced']) {
-        for (const session_duration_preference of ['30', '45', '60', '90']) {
-          const profile = { ...base, workout_split_preference, equipment_access, training_experience, session_duration_preference, fitness_goal: 'build_muscle' } as unknown as UserProfile
+        for (const session_duration_preference of ['20-30', '30-45', '45-60', '60-90']) {
+          const profile = { ...base, workout_split_preference, equipment_access, training_experience, session_duration_preference, fitness_goal: 'hypertrophy' } as unknown as UserProfile
           let meso: MesocycleWeek[]
           try { meso = generateMesocycle(profile) } catch { continue }
           const wk = meso.find(w => w.week_number === 1)

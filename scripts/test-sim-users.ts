@@ -187,7 +187,7 @@ for (const [field, v] of [['activity_level', 'moderately_active'], ['conditionin
 }
 const { assertProfileHoldable } = await import('./sim-users/profile-check')
 let threw = ''
-try { assertProfileHoldable({ ...base0, activity_level: 'lightly_active' }, 'planted') } catch (e) { threw = String((e as Error).message) }
+try { assertProfileHoldable({ ...base0, activity_level: 'lightly_active' }, 'planted') } catch (e) { threw = String((e as Error).message) } // impossible on purpose: the planted value the check must catch
 check('1b-4. assertProfileHoldable throws on a bad field, naming it', /planted: .*activity_level/.test(threw), threw)
 check('1b-5. ...and hands a good profile straight back', assertProfileHoldable(base0, 'good') === base0)
 check('1b-6. targets: false lets a deliberately bodiless fixture through', profileProblems({ ...base0, weight_kg: undefined } as never, { targets: false }).length === 0)

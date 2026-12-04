@@ -25,7 +25,7 @@ const { BARBELL_TO_DUMBBELL_PAIR } = await import('../src/lib/related-lift-price
 const { getExerciseEntry } = await import('../src/lib/exercise-db')
 const { enforceLoadCoherence } = await import('../src/lib/exercise-plan')
 
-const man = (exp: string) => ({ id: 'x', age: 35, gender: 'male', weight_kg: 85, height_cm: 180, training_experience: exp, equipment_access: 'full_gym', fitness_goal: 'muscle_gain' }) as never
+const man = (exp: string) => ({ id: 'x', age: 35, gender: 'male', weight_kg: 85, height_cm: 180, training_experience: exp, equipment_access: 'full_gym', fitness_goal: 'hypertrophy' }) as never
 const kg = (name: string, exp: string, reps = '15-18', rpe = 'RPE 6-7') => quiet(() => prescribeLoad(getExerciseEntry(name)!, man(exp), { repRangeLabel: reps, targetRpeLabel: rpe })).starting_weight_kg ?? NaN
 
 console.log('1. One pair rule')

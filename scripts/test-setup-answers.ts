@@ -63,11 +63,11 @@ function check(label: string, ok: boolean, extra?: unknown) {
 
 const BASE = {
   age: 30, gender: 'male', height_cm: 178, weight_kg: 80, activity_level: 'moderate',
-  fitness_goal: 'build_muscle', preferred_time: 'morning', bmr: 1800, tdee: 2500,
+  fitness_goal: 'hypertrophy', preferred_time: 'morning', bmr: 1800, tdee: 2500,
   // home_gym, because the three ceilings are DISCARDED for a full-gym trainee
   // (onboarding-slots.ts:1138) — a full-gym fixture would test nothing.
   equipment_access: 'home_gym', injuries: [], training_style: 'bodybuilding',
-  training_experience: 'intermediate', session_duration_preference: '60',
+  training_experience: 'intermediate', session_duration_preference: '45-60',
   workout_split_preference: 'ai_recommendation',
   training_days: [
     { day: 'Monday', available: true }, { day: 'Tuesday', available: true },

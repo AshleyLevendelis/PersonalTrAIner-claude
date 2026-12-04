@@ -107,7 +107,7 @@ console.log('\n2. Only the GOAL carries a food sentence — the others must not'
   const others: { patch: Record<string, unknown>; label: string }[] = [
     { patch: { training_style: 'bodybuilding' }, label: 'style' },
     { patch: { session_duration_preference: '30-45' }, label: 'session length' },
-    { patch: { equipment_access: 'home_basic' }, label: 'equipment' },
+    { patch: { equipment_access: 'minimalist' }, label: 'equipment' },
     { patch: { start_preference: 'move_more' }, label: 'starting point' },
   ]
   for (const { patch, label } of others) {

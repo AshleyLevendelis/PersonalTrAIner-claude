@@ -120,7 +120,7 @@ console.log('\n3. The over-fire check: deltoid work still gets its push-day slot
 {
   let lateralOnPush = 0
   for (let s = 0; s < 12; s++) {
-    for (const day of gen(buildProfile({ workout_split_preference: 'push_pull_legs' }), `pt:lat:${s}`)) {
+    for (const day of gen(buildProfile({ workout_split_preference: 'ppl' }), `pt:lat:${s}`)) {
       if (!isPushTrack(day.focus)) continue
       if (day.exercises.some(e => /lateral raise/i.test(e.name))) lateralOnPush++
     }

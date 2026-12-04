@@ -9,7 +9,7 @@ const profile = {
   fitness_goal: 'hypertrophy', preferred_time: 'morning', bmr: 1800, tdee: 2500,
   equipment_access: 'full_gym', injuries: [], training_style: 'hybrid',
   training_experience: 'novice', session_duration_preference: '45-60',
-  workout_split_preference: 'push_pull_legs',
+  workout_split_preference: 'ppl',
   training_days: [
     { day: 'Monday', available: true }, { day: 'Tuesday', available: true },
     { day: 'Wednesday', available: true }, { day: 'Thursday', available: true },

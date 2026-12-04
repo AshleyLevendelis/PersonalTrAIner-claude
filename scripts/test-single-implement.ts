@@ -237,7 +237,7 @@ const GYM = {
   id: 'x', age: 30, gender: 'female', height_cm: 168, weight_kg: 70,
   training_experience: 'intermediate', fitness_goal: 'hypertrophy',
   equipment_access: 'full_gym', injuries: [], training_style: 'hybrid',
-  workout_split_preference: 'push_pull_legs', session_duration_preference: '45-60',
+  workout_split_preference: 'ppl', session_duration_preference: '45-60',
   recovery_capacity: 'moderate', conditioning_preference: 'tolerate',
 } as unknown as UserProfile
 

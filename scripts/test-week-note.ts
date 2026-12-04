@@ -59,7 +59,7 @@ function planFor(o: Partial<UserProfile>, seed: string): MesocycleWeek[] {
 // got heavier: a bodyweight trainee has no weight to add.
 const PLANS: [string, MesocycleWeek[]][] = [
   ['full_gym/fat_loss', planFor({}, 'wn:1')],
-  ['full_gym/strength', planFor({ fitness_goal: 'strength', training_experience: 'advanced' }, 'wn:2')],
+  ['full_gym/strength', planFor({ fitness_goal: 'hypertrophy', training_experience: 'advanced' }, 'wn:2')],
   ['bodyweight/beginner', planFor({ equipment_access: 'bodyweight', training_experience: 'beginner' }, 'wn:3')],
   ['minimalist/hypertrophy', planFor({ equipment_access: 'minimalist', fitness_goal: 'hypertrophy' }, 'wn:4')],
 ]
