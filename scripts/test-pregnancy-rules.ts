@@ -145,7 +145,7 @@ console.log('\n9. His "yes fix all three", 21 Nov 2026: an injury, heavy low rep
 {
   const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
   const mum = (over: Partial<UserProfile>): UserProfile => ({
-    age: 31, gender: 'female', height_cm: 166, weight_kg: 68, activity_level: 'lightly_active', fitness_goal: 'fat_loss',
+    age: 31, gender: 'female', height_cm: 166, weight_kg: 68, activity_level: 'light', fitness_goal: 'fat_loss',
     start_preference: 'train', equipment_access: 'full_gym', training_style: 'hybrid', training_experience: 'beginner',
     training_days: DAYS.map((d, i) => ({ day: d, available: [0, 2, 4].includes(i) })), session_duration_preference: '45-60',
     injuries: [], recovery_capacity: 'moderate', workout_split_preference: 'ai_recommendation', conditioning_preference: 'tolerate',
@@ -207,7 +207,7 @@ console.log('\n10. From 28 weeks, one notch lower: read at the date each PLAN we
   const today = getLocalDateString(getAppNow(undefined))
   const due = getLocalDateString(new Date(Date.parse(`${today}T12:00:00Z`) + 20 * 7 * 86_400_000))
   const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-  const p = { age: 30, gender: 'female', height_cm: 166, weight_kg: 66, activity_level: 'lightly_active', fitness_goal: 'functional',
+  const p = { age: 30, gender: 'female', height_cm: 166, weight_kg: 66, activity_level: 'light', fitness_goal: 'functional',
     health_conditions: ['pregnancy'], due_date: due, start_preference: 'train', equipment_access: 'full_gym',
     training_days: DAYS.map(d => ({ day: d, available: ['Monday', 'Wednesday', 'Friday'].includes(d) })), session_duration_preference: '45-60',
     training_style: 'hybrid', training_experience: 'intermediate', injuries: [], recovery_capacity: 'moderate', workout_split_preference: 'ai_recommendation' } as unknown as UserProfile
@@ -227,7 +227,7 @@ console.log('\n11. His "yes fix all four", 21 Nov 2026: from 28 weeks, supported
   const dueIn = (weeks: number) => getLocalDateString(new Date(Date.parse(`${today}T12:00:00Z`) + weeks * 7 * 86_400_000))
   const weekDate = (n: number) => getLocalDateString(new Date(Date.parse(`${today}T12:00:00Z`) + (n - 1) * 7 * 86_400_000))
   const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-  const mum = (o: Record<string, unknown>) => ({ age: 30, gender: 'female', height_cm: 166, weight_kg: 66, activity_level: 'lightly_active', fitness_goal: 'functional',
+  const mum = (o: Record<string, unknown>) => ({ age: 30, gender: 'female', height_cm: 166, weight_kg: 66, activity_level: 'light', fitness_goal: 'functional',
     health_conditions: ['pregnancy'], due_date: dueIn(20), start_preference: 'train', equipment_access: 'full_gym',
     training_days: DAYS.map(d => ({ day: d, available: ['Monday', 'Wednesday', 'Friday'].includes(d) })), session_duration_preference: '45-60',
     training_style: 'hybrid', training_experience: 'intermediate', injuries: [], recovery_capacity: 'moderate', workout_split_preference: 'ai_recommendation', ...o } as unknown as UserProfile)
@@ -290,7 +290,7 @@ console.log('\n12. The pregnancy audit, 22 Nov 2026 (his "A, and build fixes 2 a
   const dueIn = (weeks: number) => getLocalDateString(new Date(Date.parse(`${today}T12:00:00Z`) + weeks * 7 * 86_400_000))
   const weekDate = (n: number) => getLocalDateString(new Date(Date.parse(`${today}T12:00:00Z`) + (n - 1) * 7 * 86_400_000))
   const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-  const mum = (o: Record<string, unknown>) => ({ age: 31, gender: 'female', height_cm: 166, weight_kg: 68, activity_level: 'lightly_active', fitness_goal: 'functional',
+  const mum = (o: Record<string, unknown>) => ({ age: 31, gender: 'female', height_cm: 166, weight_kg: 68, activity_level: 'light', fitness_goal: 'functional',
     health_conditions: ['pregnancy'], due_date: dueIn(10), start_preference: 'train', equipment_access: 'full_gym', conditioning_preference: 'tolerate',
     training_days: DAYS.map(d => ({ day: d, available: ['Monday', 'Wednesday', 'Friday', 'Saturday'].includes(d) })), session_duration_preference: '45-60',
     training_style: 'hybrid', training_experience: 'intermediate', injuries: [], recovery_capacity: 'moderate', workout_split_preference: 'ai_recommendation', ...o } as unknown as UserProfile)

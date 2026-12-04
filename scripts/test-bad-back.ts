@@ -14,7 +14,7 @@ const check = (name: string, ok: boolean, detail: unknown = '') => {
 }
 const ALL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 const him = (o: Partial<UserProfile> = {}): UserProfile => ({
-  age: 50, gender: 'male', height_cm: 178, weight_kg: 90, activity_level: 'lightly_active', fitness_goal: 'fat_loss', start_preference: 'train',
+  age: 50, gender: 'male', height_cm: 178, weight_kg: 90, activity_level: 'light', fitness_goal: 'fat_loss', start_preference: 'train',
   equipment_access: 'full_gym', training_days: ALL.map(d => ({ day: d, available: ['Monday', 'Wednesday', 'Friday'].includes(d) })),
   session_duration_preference: '45-60', training_style: 'hybrid', training_experience: 'intermediate', injuries: ['lower_back'],
   recovery_capacity: 'moderate', workout_split_preference: 'ai_recommendation', ...o,

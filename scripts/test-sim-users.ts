@@ -185,6 +185,12 @@ for (const [field, v] of [['activity_level', 'moderately_active'], ['conditionin
   const pr = profileProblems({ ...base0, [field]: v } as never)
   check(`1b-2. a planted ${field} '${v}' is caught`, pr.some(x => x.startsWith(field)), pr)
 }
+const { assertProfileHoldable } = await import('./sim-users/profile-check')
+let threw = ''
+try { assertProfileHoldable({ ...base0, activity_level: 'lightly_active' }, 'planted') } catch (e) { threw = String((e as Error).message) }
+check('1b-4. assertProfileHoldable throws on a bad field, naming it', /planted: .*activity_level/.test(threw), threw)
+check('1b-5. ...and hands a good profile straight back', assertProfileHoldable(base0, 'good') === base0)
+check('1b-6. targets: false lets a deliberately bodiless fixture through', profileProblems({ ...base0, weight_kg: undefined } as never, { targets: false }).length === 0)
 check('1b-3. targets that are not finite are caught (no weight)', profileProblems({ ...base0, weight_kg: undefined } as never).some(x => x.startsWith('targets')))
 
 // ---- 2. the database ------------------------------------------------------------------------------------------
