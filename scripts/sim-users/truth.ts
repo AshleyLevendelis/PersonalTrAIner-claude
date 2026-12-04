@@ -95,6 +95,8 @@ export class Lifter {
       let total = ratio * 80 * Math.pow(bw / 80, 0.67) * this.scale(e, typical) * (e.price_fraction ?? 1)
       // A landmine lifts one end of a bar: the load on the sleeve is about twice what the hands feel.
       if (/landmine/i.test(e.name)) total *= 2
+      // A calf raise holding a dumbbell: the body is most of the load, the dumbbell a small part of it.
+      if (/calf/i.test(e.name) && /dumbbell|kettlebell/i.test(e.equipment.join(','))) total *= 0.3
       const mode = loadingMode(e)
       // Into the card's unit.
       if (mode === 'dumbbell') total *= e.unilateral ? (cat === 'row' ? 0.55 : 0.5) : (BAR_NATIVE.has(cat) ? 0.42 : 0.5)

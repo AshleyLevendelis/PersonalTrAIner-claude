@@ -11,6 +11,7 @@
 export interface FakeRow { [k: string]: unknown }
 
 type Filter = (r: FakeRow) => boolean
+let idSeq = 0
 
 export class FakeDb {
   tables = new Map<string, FakeRow[]>()
@@ -49,13 +50,16 @@ class Query implements PromiseLike<{ data: unknown; error: null }> {
   private orders: { col: string; asc: boolean }[] = []
   private lim: number | null = null
   private singleMode: 'one' | 'maybe' | null = null
-  private write = false
+  private write: 'insert' | 'other' | null = null
+  private payload: FakeRow[] = []
   constructor(private db: FakeDb, private name: string) {}
   select(): this { return this }
-  insert(): this { this.write = true; return this }
-  upsert(): this { this.write = true; return this }
-  update(): this { this.write = true; return this }
-  delete(): this { this.write = true; return this }
+  // An insert or upsert is kept and answered with its rows (ids filled in), as PostgREST answers `.select()` after a
+  // write: the app's pending-action rail reads the new row's id. Upserts are not merged on a conflict key.
+  insert(rows: FakeRow | FakeRow[]): this { this.write = 'insert'; this.payload = (Array.isArray(rows) ? rows : [rows]).map(r => ({ id: `fake-${++idSeq}`, created_at: new Date().toISOString(), ...r })); return this }
+  upsert(rows: FakeRow | FakeRow[]): this { return this.insert(rows) }
+  update(): this { this.write = 'other'; return this }
+  delete(): this { this.write = 'other'; return this }
   eq(c: string, v: unknown): this { this.filters.push(r => r[c] === v); return this }
   neq(c: string, v: unknown): this { this.filters.push(r => r[c] !== v); return this }
   lt(c: string, v: unknown): this { this.filters.push(r => cmp(r[c], v) < 0); return this }
@@ -76,6 +80,11 @@ class Query implements PromiseLike<{ data: unknown; error: null }> {
   abortSignal(): this { return this }
   private run(): { data: unknown; error: null } {
     this.db.reads++
+    if (this.write === 'insert') {
+      if (this.name !== 'exercise_set_logs') this.db.table(this.name).push(...this.payload) // the simulator writes its own sets
+      const rows = this.payload.map(r => ({ ...r }))
+      return { data: this.singleMode ? rows[0] ?? null : rows, error: null }
+    }
     if (this.write) return { data: null, error: null }
     let rows = this.db.table(this.name).filter(r => this.filters.every(f => f(r)))
     for (const o of [...this.orders].reverse()) rows = [...rows].sort((a, b) => (o.asc ? 1 : -1) * cmp(a[o.col], b[o.col]))

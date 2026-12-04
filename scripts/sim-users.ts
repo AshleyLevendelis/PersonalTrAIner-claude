@@ -22,7 +22,9 @@ import { personFor } from './sim-users/people'
 import { simulate, type SimRecord } from './sim-users/sim'
 import { INVARIANTS, type Breach } from './sim-users/invariants'
 import { getExerciseEntry } from '../src/lib/exercise-db'
-import { prescribeLoad } from '../src/lib/load-prescription'
+import { prescribeLoad, categorize } from '../src/lib/load-prescription'
+import { createRequire } from 'node:module'
+const require = createRequire(import.meta.url)
 
 const arg = (name: string, d?: string) => { const i = process.argv.indexOf(`--${name}`); return i >= 0 ? process.argv[i + 1] : d }
 const N = Number(arg('n', process.env.SIM_N ?? '3000'))
@@ -34,16 +36,78 @@ const OUT_DIR = arg('out', 'scratch-sim-users')!
 /** 8 to 16 weeks, by person, so every length of plan is lived through. */
 export const weeksFor = (i: number) => 8 + (i % 9)
 
+export interface FirstWeight { cat: string; level: string; ratio: number; name: string; testing: boolean }
 export interface Row {
   i: number; group: string; persona: string; sessions: number; crash?: string
   applies: string[]; breaches: Record<string, Breach[]>; summary: string
+  /** Each loaded lift's first working weight over his true ten-rep weight (the lead's view, 4 Dec 2026). */
+  first?: FirstWeight[]
+}
+
+/** The first card of every loaded lift he did, as a share of his true weight for ten reps at that moment. */
+export function firstWeights(rec: SimRecord): FirstWeight[] {
+  const out: FirstWeight[] = []
+  const seen = new Set<string>()
+  const p = rec.person.profile
+  const level = rec.person.trueExperience !== p.training_experience ? `says ${p.training_experience}, is ${rec.person.trueExperience}` : String(p.training_experience)
+  for (const s of rec.sessions) for (const l of s.lifts) {
+    if (l.kind !== 'loaded' || l.cardKg == null || !l.true10Kg || seen.has(l.name)) continue
+    seen.add(l.name)
+    const e = getExerciseEntry(l.name)
+    if (!e) continue
+    out.push({ cat: categorize(e) ?? e.movement_pattern, level, ratio: Math.round((l.cardKg / l.true10Kg) * 1000) / 1000, name: l.name, testing: s.isCalib })
+  }
+  return out
+}
+
+function firstWeightLines(rows: Row[]): string[] {
+  type Cell = { r: number; name: string; i: number }
+  const groups = new Map<string, Cell[]>()
+  const add = (k: string, c: Cell) => { if (!groups.has(k)) groups.set(k, []); groups.get(k)!.push(c) }
+  for (const row of rows) for (const f of row.first ?? []) { add(`${f.cat} | ${f.level}`, { r: f.ratio, name: f.name, i: row.i }); add(`(all) | ${f.level}`, { r: f.ratio, name: f.name, i: row.i }) }
+  const q = (xs: number[], p: number) => xs[Math.min(xs.length - 1, Math.floor(p * (xs.length - 1)))]
+  const lines = ['---- FIRST WORKING WEIGHT ÷ HIS TRUE 10-REP WEIGHT, by category and level [leans on the strength model]',
+    '  1.00 = his true ten-rep weight; the testing week is meant to sit low (about 0.55-0.85). Groups of 5 or more.',
+    `  ${'category | level'.padEnd(52)} ${'n'.padStart(5)} median   p90   heaviest                                lightest`]
+  for (const [k, cs] of [...groups].sort((a, b) => a[0].localeCompare(b[0]))) {
+    if (cs.length < 5) continue
+    const xs = cs.map(c => c.r).sort((a, b) => a - b)
+    const hi = cs.reduce((m, c) => (c.r > m.r ? c : m)), lo = cs.reduce((m, c) => (c.r < m.r ? c : m))
+    lines.push(`  ${k.padEnd(52)} ${String(cs.length).padStart(5)}  ${q(xs, 0.5).toFixed(2)}  ${q(xs, 0.9).toFixed(2)}   ${`${hi.r.toFixed(2)} ${hi.name} #${hi.i}`.slice(0, 38).padEnd(38)}  ${lo.r.toFixed(2)} ${lo.name} #${lo.i}`)
+  }
+  return lines
+}
+
+/** One line: each rule's people against the last committed report (git HEAD), so a run says what moved. */
+export function deltaLine(rows: Row[], report: string): string {
+  let file = '', old = ''
+  try {
+    const cp = require('node:child_process') as typeof import('node:child_process')
+    const files = cp.execSync('git ls-files "reports/sim-users-*.txt"').toString().trim().split('\n').filter(Boolean).sort()
+    file = files[files.length - 1] ?? ''
+    if (file) old = cp.execSync(`git show HEAD:${file}`).toString()
+  } catch { /* not a checkout */ }
+  if (!old) return 'delta: no committed report to compare with'
+  const parse = (t: string) => new Map([...t.matchAll(/^(\S+)\s+(\d+) of\s+(\d+) people/gm)].map(m => [m[1], { hit: +m[2], of: +m[3] }]))
+  const was = parse(old), now = parse(report)
+  const pop = (t: string) => Number(t.match(/^(\d+) simulated people/m)?.[1] ?? 0)
+  const moved: string[] = []
+  for (const [id, n] of now) {
+    const o = was.get(id)
+    if (!o) { moved.push(`${id} new ${n.hit}/${n.of}`); continue }
+    const d = n.of && o.of ? 100 * (n.hit / n.of - o.hit / o.of) : 0
+    if (n.hit !== o.hit || n.of !== o.of) moved.push(`${id} ${o.hit}/${o.of}->${n.hit}/${n.of}${Math.abs(d) >= 0.05 ? ` (${d > 0 ? '+' : ''}${d.toFixed(1)}pp)` : ''}`)
+  }
+  for (const id of was.keys()) if (!now.has(id)) moved.push(`${id} gone`)
+  const popNote = pop(old) !== pop(report) ? ` [different population: ${pop(old)} -> ${pop(report)} people, rates only]` : ''
+  return `delta vs ${file} (committed): ${moved.length ? moved.join(', ') : 'no rule moved'}${popNote}`
 }
 
 export function describe(r: SimRecord): string {
   const p = r.person.profile
   return [`#${r.person.i}`, p.gender, `${p.age}y`, `${p.weight_kg}kg`, r.person.group, `says ${p.training_experience}${r.person.trueExperience !== p.training_experience ? ` (is ${r.person.trueExperience})` : ''}`,
     p.equipment_access, p.fitness_goal, p.training_style, `${(p.training_days ?? []).filter(d => d.available).length}d`, p.session_duration_preference,
-    (p.injuries ?? []).join('+') || '', (p.health_conditions ?? []).join('+') || '', `persona ${r.person.persona}`, `${r.weeks}w`].filter(Boolean).join(' · ')
+    (p.injuries ?? []).join('+') || '', (p.health_conditions ?? []).join('+') || '', `persona ${r.person.persona}`, r.person.habits.length ? `habits ${r.person.habits.join('+')}` : '', `${r.weeks}w`].filter(Boolean).join(' · ')
 }
 
 export async function runOne(i: number, db: FakeDb): Promise<{ row: Row; rec: SimRecord | null }> {
@@ -51,7 +115,7 @@ export async function runOne(i: number, db: FakeDb): Promise<{ row: Row; rec: Si
   db.reset()
   try {
     const rec = await simulate(person, db)
-    const row: Row = { i, group: person.group, persona: person.persona, sessions: rec.sessions.length, applies: [], breaches: {}, summary: describe(rec) }
+    const row: Row = { i, group: person.group, persona: person.persona, sessions: rec.sessions.length, applies: [], breaches: {}, summary: describe(rec), first: firstWeights(rec) }
     for (const inv of INVARIANTS) {
       if (!inv.applies(rec)) continue
       row.applies.push(inv.id)
@@ -98,6 +162,7 @@ export function report(rows: Row[], header: string): string {
     for (const r of x.hit) for (const b of r.breaches[x.inv.id]) if (b.lift) byLift.set(b.lift, (byLift.get(b.lift) ?? 0) + 1)
     if (byLift.size) lines.push(`  most often: ${[...byLift].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, n]) => `${k} (${n})`).join(', ')}`)
   }
+  lines.push('', ...firstWeightLines(rows))
   lines.push('', ...knownBugLines(rows))
   if (crashes.length) { lines.push('', '---- CRASHES'); for (const c of crashes.slice(0, 10)) lines.push(`  #${c.i}: ${c.crash}`) }
   return lines.join('\n')
@@ -140,6 +205,9 @@ async function main(): Promise<void> {
     }
     if (rec?.missed.length) console.log('missed:', rec.missed.join(', '))
     if (rec?.swaps.length) console.log('swaps:', JSON.stringify(rec.swaps))
+    if (rec?.moves.length) console.log('moves:', JSON.stringify(rec.moves))
+    if (rec?.own.length) console.log('own workouts:', JSON.stringify(rec.own))
+    if (rec?.offers.length) console.log('block offers:', JSON.stringify(rec.offers))
     for (const [id, b] of Object.entries(row.breaches)) { console.log(`\n${id}:`); for (const x of b) console.log(`  ${x.detail}`) }
     if (row.crash) console.log(row.crash)
     return
@@ -158,8 +226,10 @@ async function main(): Promise<void> {
   const text = report(rows, `sim:users ${date} at ${commit || 'unknown commit'}, people ${FIRST}-${FIRST + N - 1}, ${((Date.now() - t0) / 1000).toFixed(0)}s`)
   mkdirSync('reports', { recursive: true })
   const file = arg('report', `reports/sim-users-${date}.txt`)!
-  writeFileSync(file, text + '\n')
+  const delta = deltaLine(rows, text)
+  writeFileSync(file, text.replace('\n\n', `\n${delta}\n\n`) + '\n')
   console.log(text.split('\n').slice(0, 40).join('\n'))
+  console.log(`\n${delta}`)
   console.log(`\nfull report: ${file}`)
 }
 

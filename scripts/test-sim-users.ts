@@ -31,7 +31,8 @@ const check = (name: string, ok: boolean, detail: unknown = '') => {
 const lift = (name: string, o: Partial<LiftRec> = {}): LiftRec => ({
   name, slot: 0, kind: 'loaded', cardKg: 60, cardAdded: null, note: 'a note', didProgress: false, findWeight: false, readFromLog: true,
   repsLabel: '8-10', lo: 8, hi: 10, sets: 3, display: '~60kg', perSet: [60, 60, 60], rest: '120s', loggedKg: [60, 60, 60], loggedReps: [9, 9, 9],
-  loggedAdded: [null, null, null], effort: 'right', trueCapAtCard: 12, trueKgForLo: 70, typCapAtCard: 12, tested: false, swappedIn: false, ...o,
+  loggedAdded: [null, null, null], effort: 'right', trueCapAtCard: 12, trueKgForLo: 70, typCapAtCard: 12, tested: false, swappedIn: false,
+  true10Kg: 70, dropKg: null, afterFinish: false, ...o,
 })
 const session = (week: number, lifts: LiftRec[], o: Partial<SessionRec> = {}): SessionRec => ({
   date: `2027-01-${String(3 + week).padStart(2, '0')}`, week, block: 1, day: 'Monday', focus: 'Legs', isDeload: false, isCalib: false, layoff: 'none', lifts, ...o,
@@ -40,11 +41,11 @@ const ex = (name: string, o: Partial<Exercise> = {}): Exercise => ({ name, sets:
 const week = (n: number, days: { day: string; exercises: Exercise[] }[], o: Partial<MesocycleWeek> = {}): MesocycleWeek =>
   ({ week_number: n, block_number: 1, week_in_block: n, phase_label: 'Hypertrophy', is_deload: false, isCalibrationWeek: false, days: days.map(d => ({ focus: 'Day', ...d })), ...o } as MesocycleWeek)
 const base = personFor(0)
-const record = (o: { sessions?: SessionRec[]; plan?: MesocycleWeek[]; generated?: MesocycleWeek[]; profile?: object } = {}): SimRecord => {
+const record = (o: { sessions?: SessionRec[]; plan?: MesocycleWeek[]; generated?: MesocycleWeek[]; profile?: object; own?: SimRecord['own']; offers?: SimRecord['offers'] } = {}): SimRecord => {
   const plan = o.plan ?? [week(1, [{ day: 'Monday', exercises: [ex('Barbell Squats')] }])]
   return {
     person: { ...base, profile: { ...base.profile, equipment_access: 'full_gym', injuries: [], health_conditions: [], training_experience: 'intermediate', session_duration_preference: '45-60', fitness_goal: 'hypertrophy', ...(o.profile ?? {}) } as never },
-    plan, generated: o.generated ?? plan, sessions: o.sessions ?? [], missed: [], swaps: [], weeks: 16,
+    plan, generated: o.generated ?? plan, sessions: o.sessions ?? [], missed: [], swaps: [], moves: [], own: o.own ?? [], offers: o.offers ?? [], weeks: 16,
   }
 }
 const run = (id: string, r: SimRecord): Breach[] => INVARIANTS.find(i => i.id === id)!.check(r)
@@ -75,6 +76,29 @@ planted.P4 = {
 planted.P5 = {
   clean: record({ sessions: [session(2, [lift('Barbell Squats', { cardKg: 80, loggedKg: [80, 80, 80] })]), session(5, [lift('Barbell Squats', { cardKg: 72.5 })], { layoff: 'ease90' })] }),
   bad: record({ sessions: [session(2, [lift('Barbell Squats', { cardKg: 80, loggedKg: [80, 80, 80] })]), session(5, [lift('Barbell Squats', { cardKg: 85 })], { layoff: 'ease90' })] }),
+}
+// A drop at 60 after 80, then the next card: 80 is right, 60 is the drop read as the weight.
+const dropped = session(2, [lift('Barbell Squats', { cardKg: 80, loggedKg: [80, 80, 80], dropKg: 60 })])
+planted.P6 = {
+  clean: record({ sessions: [dropped, session(3, [lift('Barbell Squats', { cardKg: 80 })])] }),
+  bad: record({ sessions: [dropped, session(3, [lift('Barbell Squats', { cardKg: 60, note: 'Same 60kg next time' })])] }),
+}
+check('P6 quiet when a workout of his own came between (that one is P7)', run('P6', record({ sessions: [dropped, session(4, [lift('Barbell Squats', { cardKg: 60 })])], own: [{ date: '2027-01-06', week: 2, lift: 'Barbell Squats', kg: 60, reps: [12] }] })).length === 0)
+const own = [{ date: '2027-01-06', week: 2, lift: 'Barbell Squats', kg: 60, reps: [15, 15, 15] }]
+planted.P7 = {
+  clean: record({ sessions: [session(1, [lift('Barbell Squats', { cardKg: 80 })]), session(4, [lift('Barbell Squats', { cardKg: 82.5 })])], own }),
+  bad: record({ sessions: [session(1, [lift('Barbell Squats', { cardKg: 80 })]), session(4, [lift('Barbell Squats', { cardKg: 62.5 })])], own }),
+}
+check('P7 quiet when the plan session before it was hard', run('P7', record({ sessions: [session(1, [lift('Barbell Squats', { cardKg: 80, effort: 'hard' })]), session(4, [lift('Barbell Squats', { cardKg: 62.5 })])], own })).length === 0)
+const offers = [{ week: 5, lift: 'Barbell Squats', plannedKg: 80, liftedKg: 95, applied: true }]
+planted.P8 = {
+  clean: record({ sessions: [session(5, [lift('Barbell Squats', { cardKg: 95, trueCapAtCard: 9 })])], offers }),
+  bad: record({ sessions: [session(5, [lift('Barbell Squats', { cardKg: 95, trueCapAtCard: 3 })])], offers }),
+}
+const easyAfter = session(2, [lift('Barbell Squats', { cardKg: 80, loggedKg: [80, 80, 80, 80], effort: 'easy', afterFinish: true })])
+planted.P9 = {
+  clean: record({ sessions: [easyAfter, session(3, [lift('Barbell Squats', { cardKg: 87.5, findWeight: true })])] }),
+  bad: record({ sessions: [easyAfter, session(3, [lift('Barbell Squats', { cardKg: 80, note: 'Same 80kg next time' })])] }),
 }
 planted.L1 = { clean: record({ sessions: [session(1, [lift('Barbell Squats', { typCapAtCard: 12 })])] }), bad: record({ sessions: [session(1, [lift('Barbell Squats', { typCapAtCard: 3 })])] }) }
 planted.L1f = { clean: record({ sessions: [session(1, [lift('Barbell Squats', { cardKg: 20, trueCapAtCard: 12 })])] }), bad: record({ sessions: [session(1, [lift('Barbell Squats', { cardKg: 20, trueCapAtCard: 2 })])] }) }
@@ -140,18 +164,33 @@ console.log('\n3. A slice of the population trains end to end')
 const SLICE = Number(process.env.SIM_SLICE ?? 48)
 let crashed = 0, trained = 0, sessions = 0
 const hitIds = new Set<string>()
+const lived = { moves: 0, own: 0, drops: 0, afterFinish: 0, swaps: 0, deloads: 0, testing: 0 }
 for (let i = 0; i < SLICE; i++) {
-  const { row } = await runOne(i, db)
+  const { row, rec } = await runOne(i, db)
+  if (rec) {
+    lived.moves += rec.moves.length; lived.own += rec.own.length; lived.swaps += rec.swaps.length
+    for (const s of rec.sessions) { if (s.isDeload) lived.deloads++; if (s.isCalib) lived.testing++; for (const l of s.lifts) { if (l.dropKg != null) lived.drops++; if (l.afterFinish) lived.afterFinish++ } }
+  }
   if (row.crash) { crashed++; console.log(`    #${i} crashed: ${row.crash.slice(0, 200)}`) }
   if (row.sessions > 0) trained++
   sessions += row.sessions
   for (const id of Object.keys(row.breaches)) hitIds.add(id)
 }
+for (const [k, n] of Object.entries(lived)) check(`3f. the slice lived through ${k} (${n})`, n > 0, lived)
 check(`3a. ${SLICE} people, none crashed`, crashed === 0, crashed)
 check(`3b. every one of them trained (${sessions} sessions)`, trained === SLICE, trained)
 const a = await runOne(7, db), b = await runOne(7, db)
 check('3c. person 7 run twice gives the same record', JSON.stringify(a.row) === JSON.stringify(b.row))
 check('3d. the slice exercised the detectors (some finding came back)', hitIds.size > 0, [...hitIds])
+check('3e. the first-weight view has a row for each loaded lift he did', (a.row.first?.length ?? 0) > 0 && (a.row.first ?? []).every(f => f.ratio > 0 && !!f.cat && !!f.level), a.row.first)
+
+// ---- 4. the delta line ------------------------------------------------------------------------------------------
+console.log('\n4. The delta line reads the committed report')
+const { deltaLine } = await import('./sim-users')
+const fake = (p2: number) => `x\n\n3000 simulated people, 1 sessions trained, 0 crashed\n\nP2    ${p2} of  2886 people ( 1.0%), 1 breaches  text\n`
+const d1 = deltaLine([], fake(1965)), d2 = deltaLine([], fake(10))
+check('4a. a committed report is found and read', d1.startsWith('delta vs reports/sim-users-'), d1)
+check('4b. a rule that moved is named with its numbers', /P2 \d+\/\d+->10\/2886/.test(d2), d2)
 
 console.log(`\n${ran} checks ran, ${failures} failed`)
 if (failures > 0) process.exit(1)

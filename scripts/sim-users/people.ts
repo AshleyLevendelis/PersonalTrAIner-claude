@@ -29,6 +29,18 @@ export type Persona =
   | 'bodyweight_no_belt' // logs bodyweight lifts at bodyweight only, never takes an added-weight offer
   | 'overshoots'         // goes well past the top of the range when he can (a strong lifter on a cautious card)
 
+/**
+ * Extra habits, independent of the persona (added 4 Dec 2026, the lead's second round). Drawn from their own seed so
+ * adding them left every person's answers and persona as they were; a person can have none or several.
+ */
+export type Habit =
+  | 'drop_sets'          // a drop set after the last working set of a loaded lift
+  | 'logs_after_finish'  // adds one more set to the first lift, hours after the session (his 8 Nov "Add to it")
+  | 'moves_sessions'     // moves a session a day later most weeks (the day menu's Move)
+  | 'own_workouts'       // trains a workout of his own on a rest day, lighter, with lifts from his plan
+  | 'takes_offers'       // says yes to the new block's "start from what you lifted" offer
+export const HABITS: Habit[] = ['drop_sets', 'logs_after_finish', 'moves_sessions', 'own_workouts', 'takes_offers']
+
 const PERSONAS: Persona[] = ['follows', 'follows', 'follows', 'adds_set', 'skips_accessories', 'always_easy', 'misses_week', 'misses_days', 'swaps_machine', 'bodyweight_no_belt', 'overshoots', 'overshoots']
 
 export interface SimPerson {
@@ -38,6 +50,7 @@ export interface SimPerson {
   persona: Persona
   /** The experience he really has. Equals the profile's except for "says advanced". */
   trueExperience: 'beginner' | 'novice' | 'intermediate' | 'advanced'
+  habits: Habit[]
   /** A per-person strength multiplier on top of the population model (some people are simply stronger). */
   strengthScale: number
   group: string
@@ -109,7 +122,9 @@ export function personFor(i: number, opts: { weeks?: number } = {}): SimPerson {
   const trueExperience = saysAdvanced ? 'novice' : (p.training_experience as SimPerson['trueExperience'])
   // log-normal-ish: most people within ±20% of the model
   const strengthScale = Math.exp((r() + r() + r() - 1.5) * 0.25)
-  return { i, key, profile: p, persona, trueExperience, strengthScale, group: g.name, weeks: opts.weeks ?? 12 }
+  const h = seededRngFromKey(`${key}|habits`)
+  const habits = HABITS.filter(() => h() < 0.18)
+  return { i, key, profile: p, persona, habits, trueExperience, strengthScale, group: g.name, weeks: opts.weeks ?? 12 }
 }
 
 export { addDays }

@@ -150,6 +150,67 @@ export const INVARIANTS: Invariant[] = [
       }
       return out
     } },
+  { id: 'P6', kind: 'progression', text: 'a drop set never becomes the weight on the next card (a drop is the easier half of one effort, his 19 Sep ruling)',
+    applies: r => r.sessions.some(s => s.lifts.some(l => l.dropKg != null)),
+    check: r => {
+      const out: Breach[] = []
+      const pending = new Map<string, { kg: number; working: number; week: number; date: string }>()
+      for (const s of r.sessions) for (const l of s.lifts) {
+        if (l.kind !== 'loaded' || l.cardKg == null) continue
+        const p = pending.get(l.name)
+        // Not when something else explains the number: a workout of his own in between (P7's), or a card that says
+        // why it came down (a hard session, a break, a deload).
+        const ownBetween = !!p && r.own.some(o => o.lift === l.name && o.date > p.date && o.date < s.date)
+        const explained = /hard|short|eased|deload|break|away/i.test(l.note ?? '')
+        if (p && !s.isDeload && !ownBetween && !explained && l.cardKg === p.kg && p.kg < p.working) out.push({ week: s.week, lift: l.name, detail: `${l.name} w${s.week}: card ${l.cardKg}kg is the drop from w${p.week} (working ${p.working}kg) «${(l.note ?? 'no note').slice(0, 70)}»` })
+        if (l.loggedKg.length) pending.delete(l.name)
+        // Against the card he was shown: a nudge that raised the last set makes a drop that lands on the card itself, and
+        // the card coming back is then no evidence of the drop.
+        if (l.dropKg != null && l.loggedKg.length) pending.set(l.name, { kg: l.dropKg, working: l.cardKg, week: s.week, date: s.date })
+      }
+      return out
+    } },
+  { id: 'P7', kind: 'progression', text: 'a lighter workout of his own does not pull the plan\'s next weight for that lift down',
+    applies: r => r.own.length > 0,
+    check: r => {
+      const out: Breach[] = []
+      for (const o of r.own) {
+        const before = [...r.sessions].reverse().find(s => s.date < o.date && s.lifts.some(l => l.name === o.lift && l.loggedReps.length))
+        const after = r.sessions.find(s => s.date > o.date && s.lifts.some(l => l.name === o.lift && l.cardKg != null))
+        if (!before || !after || after.isDeload || before.isDeload || after.block !== before.block || after.layoff !== 'none') continue
+        const b = before.lifts.find(l => l.name === o.lift)!, a = after.lifts.find(l => l.name === o.lift)!
+        const struggled = b.effort === 'hard' || (b.lo != null && b.loggedReps.some(x => x < b.lo!))
+        if (b.cardKg != null && a.cardKg != null && a.cardKg < b.cardKg && !struggled) out.push({ week: after.week, lift: o.lift, detail: `${o.lift}: plan ${b.cardKg}kg w${before.week}, his own workout ${o.kg}kg x ${o.reps.join(',')} on ${o.date}, then the plan said ${a.cardKg}kg «${(a.note ?? 'no note').slice(0, 70)}»` })
+      }
+      return out
+    } },
+  { id: 'P8', kind: 'progression', modelDependent: true, text: 'a new block\'s "start from what you lifted" offer he took is a weight he can lift (75% of the bottom of the range, fresh)',
+    applies: r => r.offers.some(o => o.applied),
+    check: r => {
+      const out: Breach[] = []
+      for (const o of r.offers.filter(x => x.applied)) {
+        const s = r.sessions.find(x => x.week >= o.week && x.lifts.some(l => l.name === o.lift && l.trueCapAtCard != null))
+        const l = s?.lifts.find(x => x.name === o.lift)
+        if (s && l && l.lo != null && l.trueCapAtCard! < l.lo * 0.75) out.push({ week: s.week, lift: o.lift, detail: `${o.lift} w${s.week}: offer ${o.plannedKg} -> ${o.liftedKg}kg taken, card ${l.cardKg}kg x ${l.repsLabel}, he can do ${l.trueCapAtCard!.toFixed(1)}` })
+      }
+      return out
+    } },
+  { id: 'P9', kind: 'progression', text: 'a set added after Finish keeps his "Too easy" answer: the next session still moves up',
+    applies: r => r.sessions.some(s => s.lifts.some(l => l.afterFinish)),
+    check: r => {
+      const out: Breach[] = []
+      const ss = r.sessions
+      ss.forEach((s, i) => {
+        for (const l of s.lifts) {
+          if (!l.afterFinish || l.effort !== 'easy' || l.cardKg == null) continue
+          const next = ss.slice(i + 1).find(x => x.lifts.some(y => y.name === l.name && y.cardKg != null))
+          const n = next?.lifts.find(y => y.name === l.name)
+          if (!next || !n || next.isDeload || next.block !== s.block || next.layoff !== 'none') continue
+          if (!n.findWeight && n.cardKg! <= Math.max(...l.loggedKg)) out.push({ week: next.week, lift: l.name, detail: `${l.name}: "Too easy" at ${Math.max(...l.loggedKg)}kg w${s.week}, then a set after Finish; next card ${n.cardKg}kg «${(n.note ?? 'no note').slice(0, 70)}»` })
+        }
+      })
+      return out
+    } },
   // ---- LOAD --------------------------------------------------------------------------------------------------------
   { id: 'L1', kind: 'load', modelDependent: true, text: 'his first prescription of a lift is one a typical person with his answers can lift for the bottom of the range, fresh (75% of it at least)',
     applies: r => r.sessions.some(s => s.lifts.some(l => l.kind === 'loaded')),

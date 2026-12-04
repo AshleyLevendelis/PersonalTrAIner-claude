@@ -60,6 +60,10 @@ with one person run twice giving the same record. It does not fail on what the s
 | W4 | no exercise his injuries, pregnancy or late pregnancy exclude, swaps included | The hard stops. |
 | W5 | a main lift rests 90 s or more in a heavy block (60 in a light one), a second-tier compound over 30 s | His 18 Sep rest ruling and the house floors. |
 | W6 | the same exercises all block, and each day's main lift for the whole plan | His 16 Nov ruling. Read on the plan as generated, so a swap he made is not counted. |
+| P6 | a drop set never becomes the weight on the next card | His 19 Sep ruling: a drop is the easier half of one effort. Not counted when his own workout came between (P7) or the card says why it came down. |
+| P7 | a lighter workout of his own does not pull the plan's next weight down | His own workout is his choice of a lighter day; the plan's evidence for a lift is the plan's sessions (CSCS: a deliberately light session says nothing about his working weight). Not counted after a hard or short plan session. |
+| P8 | a block offer he took is a weight he can lift | The offer carries last block's best set into the new reps; it must still be liftable. Model-dependent. |
+| P9 | a set added after Finish keeps his "Too easy" answer | His 8 Nov "Add to it" adds to the finished day; it must not erase what he said about the lift. |
 | D1 | the card's weight, its label and its set boxes agree in one unit (a pair per hand, a bar in total) | What he loads must be what he logs. |
 | D2 | a timed hold is prescribed and logged in seconds, a rep lift in reps | The set row's unit follows the prescription type. |
 
@@ -91,12 +95,24 @@ reps, and are facts about the app.
   matches the population. Ashley's case is the bodyweight class, and the class is seen.
 - Every rule fires on a planted fault and stays quiet without it (`test:sim-users`); mutation round in BACKLOG.
 
+## Round 2 (the lead's, 4 Dec 2026)
+
+- **Habits**, drawn from their own seed so every person's answers and persona stayed as they were (each about 18%):
+  drop sets (a marked drop after the day's first loaded lift), one more set after Finish (hours later), moving a
+  session a day later (the app's `sessionForDate` decides what each date holds), a workout of his own on a free day
+  (two lifts from his plan at about 80% of his last), and saying yes to the new block's offer
+  (`checkForBeatTargetOffer`, then `patchBlockFromLiftedKg`, the function the confirm runs after its claim). The
+  database now answers an insert with its row, as the pending-action rail needs.
+- **First working weight ÷ his true ten-rep weight**, by price category and level (median, 90th percentile, heaviest and
+  lightest with the person's number), in every report. Model-dependent.
+- **A delta line** against the last committed report (`git show HEAD:reports/...`), in the report and on the console.
+  A different population size says so and compares rates only.
+- `test:sim-users` is registered in package.json, so it is in every sweep (the sweep runs every `test:` script).
+
 ## Not built (named, not omitted)
 
-- **Own workouts**: no simulated person starts one of his own yet.
-- **Extra sets and logging after Finish** beyond the "adds a set" persona; **drop sets**.
-- **The coach**: no chat, no tools (layer 2).
-- **Meals**: none of the nutrition path.
-- **Moves, rest days, "I did it, not in the app"**: missed days are simply skipped.
-- **The re-anchor offer at a new block** (an offer needs a yes; the simulated person never taps it).
+- **The coach**: no chat, no tools (layer 2). **Meals**: none of the nutrition path.
+- **"I did it, not in the app"**, rest-day and missed-day marks: a missed day is simply skipped.
+- **Bodyweight and timed-hold progression rules for B3's new behaviour** (a 3-second lowering, one more rep, the +2.5 kg
+  offer): B3's branch is not on main yet. P2 already reads B3's answer (its note); the finer rules follow when it lands.
 - The effort question on a bodyweight lift (main does not ask it; B3 adds it).
