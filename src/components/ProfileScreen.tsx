@@ -10,6 +10,7 @@
 // not retire — see that file's original doc comment for why).
 // ---------------------------------------------------------------------------
 
+import { TOUR_OPENS, useTourStage } from '@/lib/tour-stage'
 import { allergiesOf, allergyLine } from '@/lib/allergies'
 import { PAUSE_WORDS, planPausedSince, pausedForDueDateOf } from '@/lib/plan-pause'
 import { otherInjuryOutcome, PELVIC_PREGNANCY_LINE } from '@/lib/other-injury'
@@ -1268,6 +1269,15 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
     if (!open) { setSheet(null); return }
     setSheet(initialSection ? SHEET_FOR_SECTION[initialSection] : null)
   }, [open, initialSection])
+  // THE TOUR'S PROFILE STOPS OPEN WHAT THEY DESCRIBE (tidy-up, 4 Dec 2026): Reminders, and in the phone app the Watch
+  // app sheet (the website's Phone & watch is one "Needs the phone app" sheet, and its stop is not shown there).
+  const tourStage = useTourStage()
+  useEffect(() => {
+    if (!open || !tourStage) return
+    if (tourStage === TOUR_OPENS.reminders) setSheet('reminders')
+    else if (tourStage === TOUR_OPENS.phoneWatch) setSheet(healthPlatform ? 'watch' : 'phoneapp')
+    else if (tourStage === TOUR_OPENS.profile) setSheet(null)
+  }, [open, tourStage]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // To one decimal everywhere Profile prints it, as Home does (2 Nov 2026; whole-app test §4).
   const nowKg = latestWeightKg != null && latestWeightKg > 0 ? Number(latestWeightKg.toFixed(1)) : profile.weight_kg ?? null

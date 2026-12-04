@@ -1,3 +1,4 @@
+import { TOUR_OPENS, useTourStage } from '@/lib/tour-stage'
 import { Suspense, useEffect, useState } from 'react'
 import { ChevronRight, Pencil, Play, Plus } from 'lucide-react'
 import { lazyWithReload } from '@/lib/chunk-reload'
@@ -51,7 +52,10 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
   const [plans, setPlans] = useState<OwnPlan[]>([])
   const [sync, setSync] = useState<PlansSync | null>(null)
   const [open, setOpen] = useState<OwnWorkout | null>(null)
-  const [choosing, setChoosing] = useState(false)
+  const [choosingState, setChoosing] = useState(false)
+  // THE TOUR'S START-A-WORKOUT STOP opens the chooser, today only (tidy-up, 4 Dec 2026); nothing is started by it.
+  const tourStage = useTourStage()
+  const choosing = choosingState || (tourStage === TOUR_OPENS.startWorkout && date === today)
   const [editing, setEditing] = useState<{ plan: OwnPlan; isNew: boolean } | null>(null)
   // CARDIO: what he has picked on the chooser (a listed kind's name, or 'other' with what he typed). The workout
   // itself, once started, is drawn at the top of Exercise (ActiveCardio, below).
@@ -154,7 +158,7 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
       ))}
 
       {choosing ? (
-        <div className="rounded-2xl bg-[color:var(--surface-deep)] p-3" data-testid="own-chooser">
+        <div className="rounded-2xl bg-[color:var(--surface-deep)] p-3" data-testid="own-chooser" data-tour={tourStage === TOUR_OPENS.startWorkout ? 'ownchooser' : undefined}>
           <p className="ds-label-compact mb-2">{ahead ? 'Put one of your workouts on this day' : 'Which workout?'}</p>
           {/* CARDIO FIRST: pick one, press Start. Today only (a recording is now), and never over one already open. */}
           {isToday && !recording && (

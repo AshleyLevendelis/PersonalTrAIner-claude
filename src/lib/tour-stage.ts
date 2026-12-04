@@ -26,6 +26,11 @@ export const TOUR_OPENS = {
   whatHappened: 'whathappened',
   settingsMenu: 'settings',
   profile: 'profile',
+  // The tidy-up's stops (4 Dec 2026): each opens what it describes.
+  grocery: 'grocery',
+  startWorkout: 'startworkout',
+  reminders: 'reminders',
+  phoneWatch: 'phonewatch',
 } as const
 
 /** The About sheet's stops, and the tab each one shows. */
@@ -36,7 +41,7 @@ export const TOUR_ABOUT_TABS: Record<string, 'howto' | 'summary' | 'history'> = 
 }
 
 /** The Exercise stops that need a set on screen, so a day with none puts up the practice day for them. */
-export const TOUR_PRACTICE_STOPS = new Set(['exercise', 'set', 'effort', 'exmenu', 'about-howto', 'about-muscles', 'about-history', 'daymenu', 'whathappened'])
+export const TOUR_PRACTICE_STOPS = new Set(['exercise', 'set', 'effort', 'exmenu', 'about-howto', 'about-muscles', 'about-history', 'daymenu', 'whathappened', 'startworkout'])
 
 let stage: string | null = null
 let practiceDay: string | null = null

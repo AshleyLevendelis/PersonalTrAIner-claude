@@ -56,6 +56,7 @@ export function GroceryScreen({
   return (
     <div
       data-grocery-screen
+      data-tour="grocery"
       data-testid="grocery-screen"
       className="fixed inset-x-0 top-0 z-30 mx-auto flex max-w-6xl flex-col bg-background"
       style={{ bottom }}

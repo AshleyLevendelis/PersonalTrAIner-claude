@@ -211,7 +211,9 @@ function App() {
   // The shopping list, full screen (design handoff 2b ›). A sub-route of the
   // Nutrition tab, because that is what it is built from — it stopped being a
   // section of Tools on 12 Sep 2026.
-  const groceryFullScreen = route.kind === 'grocery'
+  // The tour's shopping-list stop opens the list itself (tidy-up, 4 Dec 2026).
+  const tourStage = useTourStage()
+  const groceryFullScreen = route.kind === 'grocery' || tourStage === TOUR_OPENS.grocery
   // Memory & goals (VISION-ARCHITECTURE.md §1) — active facts/goals for the
   // current profile, loaded once alongside it. fact-compiler.ts's pure
   // functions turn these into the exact arguments generateExercisePlan/
@@ -754,7 +756,6 @@ function App() {
   const [exerciseExclusions, setExerciseExclusions] = useState<string[]>(() => boot?.exclusions ?? [])
   const [profileInfoOpen, setProfileInfoOpen] = useState(false)
   // Where the app tour is: its gear and Profile stops open those (tour-stage.ts).
-  const tourStage = useTourStage()
   const [profileInfoSection, setProfileInfoSection] = useState<'goals' | 'facts' | 'context' | 'dietary' | 'myMeals' | 'health' | 'testing' | undefined>(undefined)
   // THE TESTER LOG FOLLOWS THE PROFILE (tester toolkit, 25 Nov 2026): on while they have agreed, off when they have not.
   // A profile read without the field (before its migration, or an old copy kept for a fast open) changes nothing, so
@@ -3963,7 +3964,7 @@ function App() {
           ban: handleBanExercise,
         }}
         // Open for the app tour's Profile stop too (22 Nov 2026, tour-stage.ts), and shut again when it moves on.
-        open={profileInfoOpen || tourStage === TOUR_OPENS.profile}
+        open={profileInfoOpen || tourStage === TOUR_OPENS.profile || tourStage === TOUR_OPENS.reminders || tourStage === TOUR_OPENS.phoneWatch}
         onOpenChange={setProfileInfoOpen}
         profile={profile}
         latestWeightKg={latestWeightKg}

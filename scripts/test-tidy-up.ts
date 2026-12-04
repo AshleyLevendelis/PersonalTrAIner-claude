@@ -9,6 +9,7 @@ import { watchSeenLine } from '../src/lib/watch-seen'
 import type { GroceryItemRow } from '../src/lib/grocery-store'
 import { weeksOnPlan } from '../src/lib/consistency'
 import { lastSevenDays, dayWord, isOfferedDay } from '../src/lib/past-day'
+import { TOUR_STEPS } from '../src/lib/app-tour-steps'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (f: string) => readFileSync(join(ROOT, f), 'utf8')
@@ -88,6 +89,18 @@ console.log('\n5. A weigh-in or steps for any of the last seven days (item 11)')
   check('the weigh-in saves to the day picked, not always today', /upsertDailyMetric\(\{ profile_id: profileId, date: day, weight_kg: kg \}\)/.test(card))
   check('...and the surprise question reads the day picked', /weighInQuestion\(kg, day,/.test(card))
   check('a wrong reading can be deleted, and Undo writes back what was there', /deleteDailyMetric\(profileId, date\)/.test(card) && /upsertDailyMetric\(\{ profile_id: profileId, date: undo\.date, weight_kg: undo\.previousKg \}\)/.test(card))
+}
+
+// ---------------------------------------------------------------------------
+console.log('\n6. The tour says what the app really does (item 2)')
+// ---------------------------------------------------------------------------
+{
+  const copy = (k: string) => TOUR_STEPS.find(t => t.key === k)?.copy ?? ''
+  check('the Exercise stop says today and the next six days, not "this week\'s days"', /today and the next six days/.test(copy('exercise')) && !/this week.s days/.test(copy('exercise')), copy('exercise'))
+  check('the plate stop says how adjustable dumbbells work: set the bar to the handle', /set the bar to your handle's weight/.test(copy('plates')) && !/works for adjustable dumbbells too/.test(copy('plates')), copy('plates'))
+  check('the new stops are in the order he approved', ['mealsheet', 'grocery', 'exercise'].every((k, i, a) => i === 0 || TOUR_STEPS.findIndex(t => t.key === a[i - 1]) < TOUR_STEPS.findIndex(t => t.key === k))
+    && ['whathappened', 'startworkout', 'tools', 'plates', 'toolsrows', 'settings', 'profile', 'reminders', 'phonewatch', 'chat'].every((k, i, a) => i === 0 || TOUR_STEPS.findIndex(t => t.key === a[i - 1]) < TOUR_STEPS.findIndex(t => t.key === k)), TOUR_STEPS.map(t => t.key))
+  check('the Reminders stop is true whether or not reminders are live', !/switch for each/.test(copy('reminders')) && /choose which messages/.test(copy('reminders')))
 }
 
 console.log(`\n${ran} checks ran.`)

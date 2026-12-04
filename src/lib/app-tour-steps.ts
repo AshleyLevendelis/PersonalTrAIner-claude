@@ -68,6 +68,8 @@ export interface TourStep {
   opener?: string
   title?: string
   last?: boolean
+  /** Shown only in the phone app (the Phone & watch stop: on the website those rows are one "Needs the phone app"). */
+  phoneOnly?: boolean
 }
 
 /**
@@ -162,6 +164,11 @@ export const TOUR_STEPS: TourStep[] = [
     copy: "Open a meal and you get this: what's in it and how to cook it, the heart for one you love so it comes round more often, Swap when there's another dish to have instead, and Eating out, which fits the rest of the day around a meal out.",
   },
   {
+    // THE SHOPPING LIST, OPENED (tidy-up, his "Build as recommended", 4 Dec 2026): the tour named it and never showed it.
+    key: 'grocery', tab: 'nutrition', target: 'grocery',
+    copy: "Your shopping list, opened: built from the meals ahead, by aisle. Tick things off as you shop, add your own, and pick 3, 7 or 14 days to shop for.",
+  },
+  {
     key: 'exercise', tab: 'exercise', target: 'extoday',
     nav: 'navExercise', tapHint: 'Tap Exercise', teaser: 'Now the training side.',
     // Steps MOVED here from Nutrition, and this is the one place the tour can
@@ -169,7 +176,8 @@ export const TOUR_STEPS: TourStep[] = [
     // looking for it on the tab it left.
     // EXERCISE WEEK (his handoff, 12 Nov 2026): no rings; the strip of days, "Week" for every day on one screen, and
     // "Program" for the whole plan and its phases.
-    copy: 'Your program lives here — a strip of this week’s days, my notes on the week (tap to read the whole thing), and today’s session right below. Tap Week to see every day’s session on one screen, and Program for the whole plan and the phase you’re in.',
+    // CHANGED 4 Dec 2026 (tidy-up): the strip is today and the next six days since his 15 Nov ruling, not "this week".
+    copy: 'Your program lives here — today and the next six days across the top (the arrows go back and forward), my notes on the week (tap to read the whole thing), and today’s session right below. Tap Week to see every day’s session on one screen, and Program for the whole plan and the phase you’re in.',
     // A DAY WITH NOTHING TO LOG (his request 22 Nov 2026: "Even if it's trying to show how to log a set on a day that
     // there is no sets to log it should still show the user").
     practiceCopy: "Your program lives here. There's nothing left to log today, so I've put up {day}'s session to practise on: nothing you do here counts, and it goes when we leave. Tap Week to see every day's session on one screen, and Program for the whole plan.",
@@ -215,6 +223,11 @@ export const TOUR_STEPS: TourStep[] = [
     copy: "What happened?, opened. What it offers depends on the day: move the session, make it a rest day, log something you did instead, say you did it without the app or missed it, or ask for a shorter or easier session when time or energy is short.",
   },
   {
+    // YOUR OWN WORKOUT AND CARDIO, OPENED (tidy-up, 4 Dec 2026): Start a workout was on no stop.
+    key: 'startworkout', tab: 'exercise', target: 'ownchooser',
+    copy: "Training off the plan? Start a workout of your own, on any day, or pick a cardio session and press Start: I time it, the phone app picks up your steps and heart rate when it can, and it lands in your log.",
+  },
+  {
     // CORRECTED 13 Sep 2026, TWICE OVER.
     //
     // The copy named the grocery list, and grocery LEFT this tab on 12 Sep —
@@ -241,7 +254,13 @@ export const TOUR_STEPS: TourStep[] = [
   },
   {
     key: 'plates', tab: 'tools', target: 'plates',
-    copy: "The plate calculator: set the weight and I'll show you what goes on each side of the bar. It works for adjustable dumbbells too.",
+    // MADE TRUE 4 Dec 2026 (tidy-up): it said "works for adjustable dumbbells" with no way to say so; the bar weight is the way.
+    copy: "The plate calculator: set the weight and I'll show you what goes on each side of the bar. For adjustable dumbbells, set the bar to your handle's weight.",
+  },
+  {
+    // THE TOOLS ROWS (tidy-up, 4 Dec 2026): the program, history and shopping list rows were on no stop.
+    key: 'toolsrows', tab: 'tools', target: 'toolsrows',
+    copy: 'Below the timers: your whole program, week by week, every session you have logged, and your shopping list. One tap each.',
   },
   {
     key: 'settings', tab: 'tools', target: 'settings-open', opener: 'settings',
@@ -254,7 +273,19 @@ export const TOUR_STEPS: TourStep[] = [
     // Profile opens itself for this stop (22 Nov 2026), over Tools; it closes again when the tour moves on.
     key: 'profile', tab: 'tools', target: 'profile',
     // ONLY THE TOP IS IN SIGHT under the card (verify:tour-real holds the rows named first), so the rest is said as further down.
-    copy: 'Profile: every answer you gave me, and all of it can be changed. Your goal and injuries are up here; further down, your days and the kit you own, allergies and the foods you like or avoid, reminders and how the app looks, and a pause for a holiday at the very bottom.',
+    // CHANGED 4 Dec 2026 (tidy-up): Profile's groups were renamed and regrouped.
+    copy: 'Profile: every answer you gave me, and all of it can be changed. Your body, goal and injuries; your days, kit and a pause for a holiday; your food and allergies; what I remember about you; and how the app looks.',
+  },
+  {
+    // REMINDERS, OPENED (tidy-up, 4 Dec 2026).
+    key: 'reminders', tab: 'tools', target: 'profile',
+    // True whether or not reminders are live on this phone yet (the sheet then says "Not live yet").
+    copy: 'Reminders, opened: this is where you choose which messages I send you first, and how often.',
+  },
+  {
+    // PHONE & WATCH, OPENED (tidy-up, 4 Dec 2026): in the phone app only; it opens the Watch app sheet, how to put it on.
+    key: 'phonewatch', tab: 'tools', target: 'profile', phoneOnly: true,
+    copy: 'Phone & watch: steps counted for you, heart rate from your watch or a strap, and the watch app. This is how to put it on your watch.',
   },
   {
     key: 'chat', tab: 'chat', target: null, last: true,
@@ -267,3 +298,8 @@ export const TOUR_STEPS: TourStep[] = [
 export const SET_STEP_KEY = 'set'
 /** The stop that can outrun its own content — see its pendingCopy above. */
 export const MEALS_STEP_KEY = 'meals'
+
+/** The tour for this device: the Phone & watch stop only in the phone app (tidy-up, 4 Dec 2026). */
+export function tourStepsFor(phoneApp: boolean): TourStep[] {
+  return TOUR_STEPS.filter(s => !s.phoneOnly || phoneApp)
+}

@@ -550,6 +550,8 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
         />
       </div>
 
+      {/* THE TOUR'S TOOLS-ROWS STOP points at these (tidy-up, 4 Dec 2026). */}
+      <div className="flex flex-col gap-5" data-tour="toolsrows">
       {(['Plan', 'Shop'] as const).map(group => (
         <div key={group}>
           <p className="px-1 text-[0.625rem] font-semibold uppercase tracking-[0.12em] text-text-tertiary">{group}</p>
@@ -580,6 +582,7 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
           </div>
         </div>
       ))}
+      </div>
 
       {/* THE TIMERS SHEET — the timer a tile opened, configured here.
           NO max-w OVERRIDE. The stopwatch dialog this replaces carried

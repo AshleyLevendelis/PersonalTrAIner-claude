@@ -26,7 +26,7 @@ import { readFileSync, readdirSync, statSync } from 'fs'
 import { join, dirname, extname, sep } from 'path'
 import { existsSync as fileExists } from 'fs'
 import { fileURLToPath } from 'url'
-import { TOUR_STEPS, SET_STEP_KEY, MEALS_STEP_KEY, type TourStep } from '../src/lib/app-tour-steps'
+import { TOUR_STEPS, SET_STEP_KEY, MEALS_STEP_KEY, tourStepsFor, type TourStep } from '../src/lib/app-tour-steps'
 import { TOUR_OPENS, TOUR_ABOUT_TABS, TOUR_PRACTICE_STOPS } from '../src/lib/tour-stage'
 import { nextTrainingDay } from '../src/lib/borrowed-day'
 import type { WorkoutDay } from '../src/lib/types'
@@ -452,8 +452,14 @@ console.log('\n6. Skip actually skips')
   // ONE array again since 22 Nov 2026 (his ruling, "one tour only"), and it is the one the tour reads.
   const stepArrays = (steps.match(/TourStep\[\] = \[/g) ?? []).length
   const tourSrc = readFileSync(join(ROOT, 'src/components/AppTour.tsx'), 'utf8')
+  // RE-ANCHORED 4 Dec 2026 (tidy-up): the tour reads it through tourStepsFor, which leaves out the phone-only stop on
+  // the website and is otherwise the array itself.
   check('there is exactly ONE step array, and it is the one the tour reads',
-    stepArrays === 1 && /const STEPS = TOUR_STEPS\b/.test(tourSrc), `${stepArrays} arrays`)
+    stepArrays === 1 && /const STEPS = tourStepsFor\(isPhoneApp\(\)\)/.test(tourSrc), `${stepArrays} arrays`)
+  check('...the website tour is every stop but the phone-only ones, the phone app\'s every stop',
+    tourStepsFor(true).length === TOUR_STEPS.length && tourStepsFor(false).length === TOUR_STEPS.length - TOUR_STEPS.filter(t => t.phoneOnly).length
+    && TOUR_STEPS.filter(t => t.phoneOnly).map(t => t.key).join() === 'phonewatch', TOUR_STEPS.filter(t => t.phoneOnly).map(t => t.key))
+  check('27 stops in the phone app, 26 on the website (his 4 Dec ruling)', tourStepsFor(true).length === 27 && tourStepsFor(false).length === 26, [tourStepsFor(true).length, tourStepsFor(false).length])
 }
 
 // ---------------------------------------------------------------------------
@@ -483,6 +489,12 @@ console.log('\n6b. ONE tour, and every stop shows what it describes (his ruling 
     ['src/App.tsx', /TOUR_OPENS\.settingsMenu\b/],
     ['src/App.tsx', /TOUR_OPENS\.profile\b/],
     ['src/components/exercise/ExerciseTab.tsx', /TOUR_ABOUT_TABS\[/],
+    // The tidy-up's stops (4 Dec 2026).
+    ['src/App.tsx', /TOUR_OPENS\.grocery\b/],
+    ['src/components/exercise/OwnWorkoutDay.tsx', /TOUR_OPENS\.startWorkout\b/],
+    ['src/App.tsx', /TOUR_OPENS\.reminders\b/],
+    ['src/components/ProfileScreen.tsx', /TOUR_OPENS\.reminders\) setSheet\('reminders'\)/],
+    ['src/components/ProfileScreen.tsx', /TOUR_OPENS\.phoneWatch\) setSheet\(healthPlatform \? 'watch' : 'phoneapp'\)/],
   ]
   for (const [file, re] of readers) check(`${file.split('/').pop()} opens its thing for its stop (${re.source.replace(/\\b/g, '')})`, re.test(strip(file)))
   const exerciseStops = TOUR_STEPS.filter(s => s.tab === 'exercise').map(s => s.key)
