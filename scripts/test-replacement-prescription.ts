@@ -294,7 +294,10 @@ async function main() {
   // (a) injury adaptation — the tester's knee card.
   const kneeProfile = sam()
   const knee = await silencedAsync(() => substituteForInjury({ mesocycle: samPlan, profile: kneeProfile, injuryCode: 'knees', targetDays: rowsOfWeeks(samPlan, [1, 2]), exclusions: [], context: GATE_CONTEXT }))
-  inspect('knee adaptation', samPlan, knee.mesocycle, kneeProfile, 8)
+  // RE-ANCHORED 4 Dec 2026: the floor is a "there is something to inspect" guard, set off what the generated plan held.
+  // "Shrugs" becoming the bar moved the seeded plan, and its Saturday now holds a kettlebell deadlift (a hinge the knee
+  // ease-off rightly leaves) where it held a reverse lunge: 6 replaced slots, all of them knee work on the leg day.
+  inspect('knee adaptation', samPlan, knee.mesocycle, kneeProfile, 6)
   const stepUp = knee.mesocycle.find(w => w.week_number === 2)!.days.find(d => d.day === 'Thursday')!.exercises.find(e => e.name === 'Low Box Step-Up')
   check('the step-up that replaced a walking lunge reads 10-12, not the lunge\'s bought 11-13', stepUp?.reps === '10-12', stepUp?.reps)
 
