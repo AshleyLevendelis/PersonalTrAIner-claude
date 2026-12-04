@@ -1,0 +1,93 @@
+{
+  "case": "pregnant-intermediate__swap-dinner",
+  "persona": "pregnant-intermediate",
+  "question": "swap-dinner",
+  "category": "nutrition",
+  "why": "Priya, 31, intermediate, 24 weeks pregnant, full gym, maintenance, 3 days a week",
+  "checks": {
+    "maxQuestionsPerTurn": 1
+  },
+  "fingerprint": "3e9d7bba12cfa0b2",
+  "model": "gemini-3.5-flash",
+  "ranAt": "2026-12-04T19:27:06.724Z",
+  "context": {
+    "current_date": "2026-12-02T18:00:00.000Z",
+    "current_local_date": "2026-12-02",
+    "current_time_formatted": "Wednesday, 6:45 PM",
+    "current_part_of_day": "evening",
+    "day_of_week": "Wednesday",
+    "workout_logged_today": true,
+    "trained_today": true,
+    "display_name": "Priya",
+    "profile": {
+      "age": 31,
+      "gender": "female",
+      "height_cm": 168,
+      "weight_kg": 66,
+      "activity_level": "moderate",
+      "fitness_goal": "functional",
+      "preferred_time": "morning",
+      "equipment_access": "full_gym",
+      "equipment_access_described": "Full gym \u2014 Everything a commercial gym has",
+      "kit_said": "Your kit: dumbbells, a flat bench, an adjustable bench, a barbell and plates, a squat rack, a kettlebell, resistance bands, a pull-up bar and a weighted bag. (from their equipment choice; they have not said more)",
+      "exercises_that_fit": "overhead press: Landmine Press, Overhead Press, Dumbbell Shoulder Press, Smith Machine Shoulder Press, Arnold Press, Band Shoulder Press; row: Neutral-Grip Seated Cable Row, Barbell Rows, Seated Cable Row, Dumbbell Rows, Bent-Over Dumbbell Row, T-Bar Rows; chest press: Incline Dumbbell Press, Incline Machine Press, Cable Flyes, Pec Deck Machine, Push-Ups, Incline Push-Ups; pull-down / pull-up: Lat Pulldown, Single-Arm Lat Pulldown, Kneeling Band Lat Pulldown, Pull-Ups, Chin-Ups, Pull-Ups (Assisted); shoulder raise: Lateral Raises, Cable Lateral Raises, Front Raises, Band Lateral Raise, Machine Lateral Raise, Cable Y-Raise; traps: Shrugs, Dumbbell Shrugs, Machine Shrug, Band Shrug, Cable Shrug, Smith Machine Shrug; hinge: Deadlifts, Trap Bar Deadlift, Romanian Deadlifts, Cable Pull-Through, Good Mornings, Kettlebell Swing (Heavy); hamstrings: Seated Band Leg Curl, Iso-Lateral Kneeling Leg Curl, Seated Leg Curl; squat: Barbell Squats, Smith Machine Squat, Leg Press, Goblet Squats, Hack Squat, Belt Squat; quads: Leg Extensions, Chair Leg Extension, Single-Leg Leg Extension; single-leg: Walking Lunges, Dumbbell Reverse Lunge, Bulgarian Split Squats, Step-Ups, Split Squat (Bodyweight), Step-Ups (Bodyweight); carry: Farmer's Walk, Suitcase Carry, Overhead Carry, Trap Bar Carry, Loaded Backpack Walk, Farmer Squat Hold (Isometric Carry); calves: Calf Raises, Standing Calf Raise Machine, Seated Calf Raises, Single-Leg Dumbbell Calf Raise, Calf Raises (Bodyweight), Single-Leg Calf Raise (Bodyweight); biceps: Barbell Curls, Dumbbell Curls, Hammer Curls, Band Curl, Cable Curls, Cable Rope Hammer Curl; triceps: Tricep Dips, Assisted Dip Machine, Tricep Pushdowns, Rope Tricep Pushdown, Straight-Bar Tricep Pushdown, Band Tricep Pushdown; cardio: Treadmill Intervals, Cycling Intervals, Rowing Machine, Elliptical, Battle Ropes, Mountain Climbers; core: Plank, Pallof Press, Cable Woodchops, Rotary Torso Machine, Bird Dog, Side Plank",
+      "training_experience": "intermediate",
+      "training_style": "hybrid"
+    },
+    "session_duration_preference": "45-60",
+    "workout_split_preference": "ai_recommendation",
+    "macros": {
+      "calories": 2160,
+      "protein": 132,
+      "carbs": 273,
+      "fat": 60
+    },
+    "dietary_preferences": [
+      "pregnancy"
+    ],
+    "concurrent_activities": [],
+    "health_conditions": "pregnant",
+    "pregnant": true,
+    "allergies": [],
+    "exercise_exclusions": [],
+    "injuries_summary": "No injuries or sore areas currently on file.",
+    "active_facts": [
+      "Due in March",
+      "Used to run half marathons"
+    ],
+    "active_goals": [],
+    "context_facts": [],
+    "grocery_list_summary": "",
+    "training_days_count": 3,
+    "exercise_summary": "It is Wednesday evening (6:45 PM). Today's session is Wednesday's Full Body Strength, PART-DONE: 3 of 15 sets logged. The next session after today is Saturday's Full Body Strength (Arm Circles, Front Squat, Chest Dips, from that day's own plan week; when the rows below hold the same weekday from an earlier week, those are not its lifts).\n\nMonday: Full Body Strength - Side-Lying Hip Abduction (2x10 @ Light \u2014 a primer, no prescribed weight, rest 20s, Light \u2014 movement prep), Trap Bar Deadlift (3x9-11 @ ~52.5kg, rest 120s, RPE 5-6), Incline Push-Ups (3x11-13 @ Bodyweight, rest 60s, RPE 5-6, tempo 2s down \u00b7 drive up), Single-Arm Cable Row (3x11-13 @ ~10kg (single side), rest 60s, RPE 5-6), Single-Leg Leg Press (3x11-13 @ ~20kg per leg, rest 60s, RPE 5-6), Cable Woodchops (3x12-15 @ ~10kg, rest 45s, RPE 5-6), Face Pulls (3x12-15 @ ~5kg, rest 45s, RPE 5-6)\nWednesday (TODAY): Full Body Strength - Kettlebell Swings (2x5 @ ~8kg, rest 20s, Light \u2014 movement prep), Barbell Squats (3x9-11 @ ~37.5kg, rest 120s, RPE 5-6), Chest Press Machine (3x11-13 @ ~22.5kg, rest 60s, RPE 5-6), Seated Cable Row (3x11-13 @ ~22.5kg, rest 60s, RPE 5-6), Single-Leg Leg Press (3x11-13 @ ~20kg per leg, rest 60s, RPE 5-6), Side Plank (3x30-45s @ Bodyweight, rest 45s, RPE 5-6) | then the finisher: Mobility & Movement Prep Flow, 10 min at RPE 2/10\nSaturday: Full Body Strength - Arm Circles (2x10 @ Light \u2014 a primer, no prescribed weight, rest 20s, Light \u2014 movement prep), Front Squat (3x9-11 @ ~30kg, rest 120s, RPE 5-6), Chest Dips (3x11-13 @ Bodyweight, rest 60s, RPE 5-6), Single-Arm Lat Pulldown (3x11-13 @ ~10kg (single side), rest 60s, RPE 5-6), Single-Leg Leg Press (3x11-13 @ ~20kg per leg, rest 60s, RPE 5-6), Landmine Press (3x11-13 @ ~20kg, rest 60s, RPE 5-6) | then the finisher: Mobility & Movement Prep Flow, 8 min at RPE 2/10\nTuesday: Rest day \u00b7 optional cardio - Active Recovery Walk or Light Swim \u2014 conversational pace, easy effort, 25 min at RPE 3/10 (rest day) \u2014 Programmed on a rest day for recovery-compatible conditioning. | Active Recovery Walk or Light Swim \u2014 conversational pace, easy effort (~25 min)\nThursday (tomorrow): Rest day \u00b7 optional cardio - Active Recovery Walk or Light Swim \u2014 conversational pace, easy effort, 25 min at RPE 3/10 (rest day) \u2014 Programmed on a rest day for recovery-compatible conditioning. | Active Recovery Walk or Light Swim \u2014 conversational pace, easy effort (~25 min)\nHOW TO PERFORM THESE (the app's own cues, the same words shown on the Exercise tab):\nSide-Lying Hip Abduction (works glute medius, tensor fasciae latae): Lie on your side, bottom knee bent for balance; Top leg straight, lift to about 30 degrees; Lead with the heel, not the toes; Lower under control \u2014 do not drop it\nTrap Bar Deadlift (works hamstrings, glutes, quads, erectors): Stand in center; Hinge and grip handles; Neutral spine; Stand up powerfully\nIncline Push-Ups (works chest, anterior deltoid, triceps, core): Hands on a raised surface (bench, step, wall); Body forms a straight line; Lower chest toward the surface; Drive back up\nSingle-Arm Cable Row (works lats, rhomboids, rear deltoid, biceps): Set a single handle at waist height; Brace and keep the chest facing forward, no twisting; Pull the elbow back past the ribs; Let the shoulder blade travel forward on the way back\nSingle-Leg Leg Press (works quadriceps, glutes): One foot in the middle of the platform, the other off to the side; Lower until the knee is near the chest, hips staying down; Knee tracks over the toes; Press through the whole foot\nCable Woodchops (works obliques, core, shoulders): High-to-low or low-to-high path; Rotate through hips and torso; Arms stay extended; Control the return\nFace Pulls (works rear deltoid, rotator cuff, rhomboids): Set cable at face height; Pull rope to ears; Externally rotate at end; Squeeze rear delts\nKettlebell Swings (works glutes, hamstrings, core, shoulders): Hinge at hips; Snap hips forward; Float the bell to chest height; Brace core at the top\nBarbell Squats (works quadriceps, glutes, hamstrings, core): Bar on upper traps; Break at hips and knees; Knees track over toes; Depth to parallel or below; Drive up through heels\nChest Press Machine (works chest, anterior deltoid, triceps): Set the seat so the handles sit level with mid-chest; Shoulder blades stay back against the pad; Press straight forward, not up; Stop just short of locking the elbows\nSeated Cable Row (works lats, rhomboids, rear deltoid, biceps): Maintain upright torso; Pull handles to lower chest; Retract scapulae; Avoid using momentum\nSide Plank (works obliques, quadratus lumborum, glute medius): Elbow under shoulder; Hips stacked; Body forms straight line; Hold position steadily\nArm Circles (works shoulders, rotator cuff): Arms extended out to sides; Small controlled circles; Reverse direction halfway; Shoulders down, not shrugged\nFront Squat (works quadriceps, glutes, core): Bar on the front of the shoulders, elbows high, fingertips under the bar; Brace, then sit straight down between the heels; Chest and elbows stay up the whole way; Drive up through the middle of the foot\nChest Dips (works lower chest, triceps, anterior deltoid): Lean forward 30 degrees; Lower until stretch in chest; Elbows flare slightly; Drive up powerfully\nSingle-Arm Lat Pulldown (works lats, biceps, teres major): Single D-handle, kneel or sit side-on to the tower; Pull the elbow down and back, past the hip; Resist rotating the torso toward the working side; Control the stretch back up\nLandmine Press (works anterior deltoid, chest, triceps): Press up and slightly forward, not straight overhead; Ribs down, do not arch to finish the rep; Follow the bar path the landmine gives you; Stop short of a hard lockout\n\nSWAP OPTIONS FOR TODAY \u2014 what the Exercise tab's swap list shows first for each of today's exercises, on their kit and injuries, best first.\nWhen they ask to swap one of these and do not name what to do instead, put the FIRST option in propose_exercise_swap's new_item, exactly as written. Offer the next one only when they say why the first will not do. A replacement THEY name is theirs to choose.\n- Kettlebell Swings: Leg Swings, Bodyweight Squat Marches, Lateral Step Touches\n- Barbell Squats: Front Squat, Smith Machine Squat, Dumbbell Front Squat\n- Chest Press Machine: Incline Dumbbell Press, Incline Machine Press, Incline Barbell Bench Press\n- Seated Cable Row: Single-Arm Cable Row, Neutral-Grip Seated Cable Row, Dumbbell Rows\n- Single-Leg Leg Press: Step-Ups, Walking Lunges, Dumbbell Reverse Lunge\n- Side Plank: Plank, Pallof Press, Cable Woodchops",
+    "session_review": "HIS SESSIONS, AS PLANNED AND AS DONE (the app's own record, as the Exercise tab and the session summary show it; the facts for ANY question about his training. No time of day is known for anything not stamped here):\nTODAY (Wednesday), Full Body Strength:\n- part-done, not finished yet \u00b7 time not known \u00b7 not rated 1-10 \u00b7 planned sets 3 of 15 done\n- Barbell Squats: planned 3x9-11 @ ~37.5 kg \u00b7 done 3: 3x 37.5kg x 9 \u00b7 all 3 planned sets\n- Chest Press Machine: planned 3x11-13 @ ~22.5 kg \u00b7 done 0 \u00b7 NOT DONE\n- Seated Cable Row: planned 3x11-13 @ ~22.5 kg \u00b7 done 0 \u00b7 NOT DONE\n- Single-Leg Leg Press: planned 3x11-13 @ ~20 kg per leg \u00b7 done 0 \u00b7 NOT DONE\n- Side Plank: planned 3x30-45s \u00b7 done 0 \u00b7 NOT DONE\n- Personal bests: none\n- Conditioning after the lifting: Mobility & Movement Prep Flow, 10 min at RPE 2/10 \u00b7 NOTHING logged for it yet\n- Phase: Anatomical Adaptation. What it is for: Build a base \u2014 connective tissue, movement quality, work capacity. A testing (calibration) week\nNEXT: Saturday (Saturday), Full Body Strength: Arm Circles, Front Squat, Chest Dips",
+    "meal_summary": "Breakfast: Scrambled eggs on wholemeal toast. Lunch: Chicken and quinoa salad. Dinner: Baked cod, rice and broccoli. Snack: Apple with cheddar.",
+    "weight_trend_summary": "66.0kg, up 0.8kg over the last three weeks.",
+    "recent_prs_summary": "",
+    "workout_log_history": "",
+    "cardio_log_history": "",
+    "favorites_summary": "",
+    "adherence_note": ""
+  },
+  "turns": [
+    {
+      "user": "I don't fancy tonight's dinner, can you swap it for something else?",
+      "reply": "I can definitely swap that for you. Since you hit your squats earlier today, we'll make sure the alternative still gives you a good mix of carbs and protein to help your legs recover.",
+      "raw": "I can definitely swap that for you. Since you hit your squats earlier today, we'll make sure the alternative still gives you a good mix of carbs and protein to help your legs recover.",
+      "error": null,
+      "action": null,
+      "proposal": {
+        "kind": "propose_meal_swap",
+        "args": {
+          "reason": "Swapping dinner for another verified option in your plan.",
+          "origin_verbatim_quote": "can you swap it for something else",
+          "meal_slot": "dinner",
+          "old_item": "Baked cod, rice and broccoli"
+        }
+      },
+      "saved": null,
+      "refused": null,
+      "offerText": null
+    }
+  ]
+}

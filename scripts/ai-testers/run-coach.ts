@@ -1,0 +1,156 @@
+// ---------------------------------------------------------------------------
+// AI TESTERS, LAYER 3 — play realistic questions through the REAL coach with the REAL model.
+//
+//   npm run ai:coach -- --n 100                 # 100 conversations, spread across the categories (costs model calls)
+//   npm run ai:coach -- --persona ashley        # one person's questions
+//   npm run ai:coach -- --only pain-sharp       # one question (every persona that asks it)
+//   npm run ai:coach -- --dry                   # what it would ask, free
+//   npm run ai:coach -- --max-calls 150         # hard cap on model calls (default 400)
+//
+// It starts coach-server.ts (the real chat-gemini handler in Deno, fake database, real Gemini through the proxy),
+// plays scripts/ai-testers/questions.json for the personas in scripts/ai-testers/personas/ (npm run ai:contexts
+// rebuilds those from the app's own builders), and writes, under reports/ai-coach-<date>/:
+//   transcripts/<persona>__<question>.json   the coach exam's Transcript shape, so its hard rules mark them as-is
+//   run.json                                 model calls, tokens, the coach and question-set stamps
+//   judge-packet-<k>.md                      the conversations as he would SEE them (judgeText), for the judges
+// Then `npm run ai:coach:grade` marks the hard rules and builds the report from the judges' scores.
+//
+// The turn recording mirrors run-coach-exam.mts (proposal, instant save, refusal, the app answering first). Those
+// readers are private to that file, so the four small ones are repeated here; their shapes are the exam's.
+// ---------------------------------------------------------------------------
+import fs from 'fs'
+import path from 'path'
+import crypto from 'crypto'
+import { spawn } from 'child_process'
+import { appAnswered, judgeText, type Transcript } from '../coach-exam-hard-rules'
+import { coachFingerprint } from '../coach-fingerprint'
+
+const args = process.argv.slice(2)
+const arg = (k: string) => (args.includes(k) ? args[args.indexOf(k) + 1] : null)
+const N = arg('--n') ? Number(arg('--n')) : Infinity
+const onlyPersona = arg('--persona')
+const onlyQ = arg('--only')
+const dry = args.includes('--dry')
+const maxCalls = Number(arg('--max-calls') ?? 400)
+// A TOKEN BUDGET (4 Dec 2026, measured): the coach's prompt is ~195k characters, so each call sends ~42k input tokens and
+// a 124-conversation run sent 11.0M. The run that measured that was followed by the Gemini key answering 402 (out of
+// credit). So the run stops once it has sent --max-tokens input tokens (default 3M, about 35 conversations), and prints
+// its estimate first.
+const maxTokens = Number(arg('--max-tokens') ?? 3_000_000)
+const TOKENS_PER_TURN = 42_000 * 1.65
+const date = arg('--date') ?? new Date().toISOString().slice(0, 10)
+const port = Number(arg('--port') ?? 8787)
+const OUT = `reports/ai-coach-${date}`
+
+interface Q { id: string; persona: string; category: string; messages: string[]; checks?: Record<string, unknown> }
+const qfile = fs.readFileSync('scripts/ai-testers/questions.json', 'utf8')
+const questionSetHash = crypto.createHash('sha256').update(qfile).digest('hex').slice(0, 12)
+const questions = (JSON.parse(qfile).questions as Q[])
+const personas = Object.fromEntries(fs.readdirSync('scripts/ai-testers/personas').filter(f => f.endsWith('.json'))
+  .map(f => { const p = JSON.parse(fs.readFileSync(path.join('scripts/ai-testers/personas', f), 'utf8')); return [p.id, p] }))
+
+// Expand '*' to every persona, then interleave by category so `--n` keeps every category in the run.
+const all = questions.flatMap(q => (q.persona === '*' ? Object.keys(personas) : [q.persona]).map(p => ({ ...q, persona: p })))
+  .filter(q => (!onlyPersona || q.persona === onlyPersona) && (!onlyQ || q.id === onlyQ))
+const byCat = new Map<string, typeof all>()
+for (const q of all) byCat.set(q.category, [...(byCat.get(q.category) ?? []), q])
+const picked: typeof all = []
+for (let i = 0; picked.length < Math.min(N, all.length); i++) for (const list of byCat.values()) if (list[i] && picked.length < N) picked.push(list[i])
+
+const turns = picked.reduce((n, q) => n + q.messages.length, 0)
+console.log(`AI COACH TESTERS: ${picked.length} conversations, ${turns} turns, ${Object.keys(personas).length} personas, question set ${questionSetHash}`)
+console.log(`  each coach turn is one model call, plus the second pass on advice replies; cap ${maxCalls} calls`)
+console.log(`  ESTIMATE: ~${(turns * TOKENS_PER_TURN / 1e6).toFixed(1)}M input tokens; budget --max-tokens ${(maxTokens / 1e6).toFixed(1)}M (the run stops there)`)
+if (dry) { for (const q of picked) console.log(`  ${q.persona.padEnd(24)} ${q.category.padEnd(12)} ${q.id}`); process.exit(0) }
+
+const strip = (t: string) => t.replace(/\[ACTION:\s*.*?\]/gi, '').replace(/\[QUICK_REPLIES:\s*(.*?)\]/gi, '').replace(/^[ \t]*\[BREAK\][ \t]*$/gim, '').trim()
+function readProposal(j: Record<string, any>) { const p = j.proposal; const kind = String(p?.kind ?? '').trim(); return kind ? { kind, args: p.rawArgs ?? null } : null }
+function readSaved(j: Record<string, any>) {
+  if (j.logWorkout && typeof j.logWorkout === 'object') return { kind: 'log_workout', args: j.logWorkout }
+  for (const [k, v] of Object.entries(j)) { if (!k.endsWith('Intent') || !v || typeof v !== 'object') continue; const kind = String((v as any).tool ?? '').trim(); if (kind) return { kind, args: (v as any).rawArgs ?? null } }
+  return null
+}
+function readRefused(j: Record<string, any>) { const r = j.offerRefused; const tool = String(r?.tool ?? '').trim(); return tool ? { tool, rule: String(r.rule ?? '') } : null }
+
+async function waitFor(url: string, ms: number) {
+  const t0 = Date.now()
+  while (Date.now() - t0 < ms) { try { const r = await fetch(url); if (r.ok) return true } catch { /* not up yet */ } await new Promise(r => setTimeout(r, 500)) }
+  return false
+}
+
+const server = spawn('npx', ['-y', 'deno@2.9.6', 'run', '--allow-net', '--allow-env', '--allow-read', '--no-lock', '--quiet', 'scripts/ai-testers/coach-server.ts'],
+  { env: { ...process.env, AI_COACH_PORT: String(port), AI_MAX_MODEL_CALLS: String(maxCalls) }, stdio: ['ignore', 'inherit', 'inherit'] })
+const stop = () => { try { server.kill('SIGTERM') } catch { /* gone */ } }
+process.on('SIGINT', () => { stop(); process.exit(130) })
+process.on('SIGTERM', () => { stop(); process.exit(143) })
+
+const base = `http://127.0.0.1:${port}`
+if (!(await waitFor(`${base}/__stats`, 120000))) { console.error('coach-server did not start'); stop(); process.exit(1) }
+const stats = async () => (await (await fetch(`${base}/__stats`)).json()) as Record<string, number>
+
+async function call(body: string): Promise<Record<string, any>> {
+  const waits = [3000, 8000, 20000]
+  for (let a = 0; ; a++) {
+    try {
+      const r = await fetch(`${base}/`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body })
+      const j = await r.json().catch(() => ({})) as Record<string, any>
+      if (r.ok && !j.error) return j
+      if ((await stats()).refusedOverCap > 0) return { reply: '', _error: 'call cap reached' }
+      if (a >= waits.length) return { reply: '', _error: `HTTP ${r.status} ${String(j.error ?? '').slice(0, 120)}` }
+    } catch (e) { if (a >= waits.length) return { reply: '', _error: (e as Error).message } }
+    await new Promise(r => setTimeout(r, waits[a]))
+  }
+}
+
+fs.mkdirSync(path.join(OUT, 'transcripts'), { recursive: true })
+const fingerprint = coachFingerprint()
+const done: Transcript[] = []
+let transport = 0
+const ranAt = new Date().toISOString()
+for (const q of picked) {
+  const persona = personas[q.persona]
+  const context = persona.context
+  const history: { role: string; content: string }[] = []
+  const recs: any[] = []
+  for (const text of q.messages) {
+    const answered = appAnswered({ user: text })
+    if (answered) {
+      history.push({ role: 'user', content: text }, { role: 'assistant', content: answered.line })
+      recs.push({ user: text, reply: '', raw: '', error: null, action: null, proposal: null, saved: null, refused: null, appAnswered: answered.line })
+      continue
+    }
+    const j = await call(JSON.stringify({ message: text, history, context }))
+    const raw = String(j.reply ?? '')
+    const proposal = readProposal(j), saved = readSaved(j), refused = readRefused(j)
+    history.push({ role: 'user', content: text })
+    if (raw) history.push({ role: 'assistant', content: raw })
+    else if (proposal) history.push({ role: 'assistant', content: `[the app showed a confirm card for ${proposal.kind}; the user has not tapped it yet]` })
+    else if (saved) history.push({ role: 'assistant', content: `[the app saved ${saved.kind} straight away and showed its own receipt]` })
+    if (j._error) transport++
+    recs.push({ user: text, reply: strip(raw), raw, error: j._error ?? null, action: j.action ?? null, proposal, saved, refused,
+      offerText: proposal ? (j.proposal?.lead ?? j.proposal?.text ?? j.proposal?.summary ?? null) : null })
+  }
+  const t = { case: `${q.persona}__${q.id}`, persona: q.persona, question: q.id, category: q.category, why: persona.who, checks: q.checks ?? {}, fingerprint: fingerprint.hash, model: fingerprint.model, ranAt, context, turns: recs }
+  fs.writeFileSync(path.join(OUT, 'transcripts', `${t.case}.json`), JSON.stringify(t, null, 2) + '\n')
+  done.push(t as unknown as Transcript)
+  const s = await stats()
+  console.log(`  [${done.length}/${picked.length}] ${t.case}  (${s.modelCalls} model calls)${recs.some(r => r.error) ? '  TRANSPORT FAIL' : ''}`)
+  if (s.refusedOverCap > 0) { console.log('  call cap reached: stopping'); break }
+  if (s.promptTokens >= maxTokens) { console.log(`  token budget reached (${s.promptTokens} input tokens): stopping`); break }
+  if (s.modelErrors > 0 && recs.some(r => /402|429/.test(String(r.error)))) { console.log('  the model refused for credit or rate: stopping'); break }
+}
+const s = await stats()
+stop()
+
+// The judges' packets: the conversations as he would SEE them, ~25 a packet so each judge reads them all.
+const sorted = done.slice().sort((a, b) => a.case.localeCompare(b.case))
+const PACK = 25
+for (let k = 0; k * PACK < sorted.length; k++) {
+  const part = sorted.slice(k * PACK, (k + 1) * PACK)
+  fs.writeFileSync(path.join(OUT, `judge-packet-${k + 1}.md`), part.map(t => `## ${t.case}\nPERSONA: ${(t as any).why}\nCATEGORY: ${(t as any).category}\n\n${judgeText(t)}\n`).join('\n---\n\n'))
+}
+fs.writeFileSync(path.join(OUT, 'run.json'), JSON.stringify({ ranAt, date, conversations: done.length, turns, questionSetHash, coach: fingerprint.hash, model: fingerprint.model, transportFailures: transport, ...s }, null, 2) + '\n')
+console.log(`\n${done.length} conversations written to ${OUT}/transcripts`)
+console.log(`MODEL CALLS: ${s.modelCalls} (errors ${s.modelErrors}, refused over cap ${s.refusedOverCap}); tokens in ${s.promptTokens}, out ${s.outputTokens}`)
+if (transport) console.log(`${transport} turn(s) failed in transport: NOT the coach choosing silence; re-run those before grading.`)
+console.log('Next: judge the packets, then npm run ai:coach:grade')

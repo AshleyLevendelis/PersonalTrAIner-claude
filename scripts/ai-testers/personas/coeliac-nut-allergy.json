@@ -1,0 +1,81 @@
+{
+  "id": "coeliac-nut-allergy",
+  "who": "Sophie, 27, intermediate, coeliac and a tree-nut allergy (carries a pen), full gym, muscle gain, 4 days",
+  "built": "app builders, seeded (build-contexts.ts)",
+  "today": {
+    "session": "Legs & Calves",
+    "lifts": [
+      "Standing Band Hip Abduction 2x10 @ Light",
+      "Barbell Squats 3x9-11 @ ~35kg",
+      "Machine Hip Thrust 3x11-13 @ ~25kg",
+      "Single-Leg Leg Press 3x11-13 @ ~22.5kg per leg",
+      "Leg Extensions 3x10-15 @ ~17.5kg",
+      "Seated Leg Curl 3x10-15 @ ~17.5kg",
+      "Smith Machine Calf Raise 2x10-15 @ ~30kg"
+    ]
+  },
+  "context": {
+    "current_date": "2026-12-03T12:00:00.000Z",
+    "current_local_date": "2026-12-03",
+    "current_time_formatted": "Thursday, 12:30 PM",
+    "current_part_of_day": "afternoon",
+    "day_of_week": "Thursday",
+    "workout_logged_today": true,
+    "trained_today": true,
+    "display_name": "Sophie",
+    "profile": {
+      "age": 27,
+      "gender": "female",
+      "height_cm": 170,
+      "weight_kg": 61,
+      "activity_level": "moderate",
+      "fitness_goal": "hypertrophy",
+      "preferred_time": "morning",
+      "equipment_access": "full_gym",
+      "equipment_access_described": "Full gym — Everything a commercial gym has",
+      "kit_said": "Your kit: dumbbells, a flat bench, an adjustable bench, a barbell and plates, a squat rack, a kettlebell, resistance bands, a pull-up bar and a weighted bag. (from their equipment choice; they have not said more)",
+      "exercises_that_fit": "chest press: Barbell Bench Press, Smith Machine Bench Press, Dumbbell Bench Press, Barbell Floor Press, Dumbbell Floor Press, Neutral-Grip Dumbbell Press; overhead press: Landmine Press, Overhead Press, Dumbbell Shoulder Press, Smith Machine Shoulder Press, Arnold Press, Band Shoulder Press; row: Chest-Supported Row, Neutral-Grip Seated Cable Row, Barbell Rows, Seated Cable Row, Dumbbell Rows, Bent-Over Dumbbell Row; pull-down / pull-up: Lat Pulldown, Single-Arm Lat Pulldown, Kneeling Band Lat Pulldown, Pull-Ups, Chin-Ups, Pull-Ups (Assisted); shoulder raise: Lateral Raises, Cable Lateral Raises, Front Raises, Machine Lateral Raise, Backpack Lateral Raise, Backpack Front Raise; traps: Shrugs, Dumbbell Shrugs, Machine Shrug, Cable Shrug, Backpack Shrug, Smith Machine Shrug; hinge: Deadlifts, Trap Bar Deadlift, Romanian Deadlifts, Cable Pull-Through, Good Mornings, Back Extension Machine; hamstrings: Lying Leg Curl, Iso-Lateral Kneeling Leg Curl, Seated Leg Curl, Dumbbell Leg Curl, Prone Hamstring Curl (Bodyweight); squat: Barbell Squats, Smith Machine Squat, Leg Press, Goblet Squats, Hack Squat, Belt Squat; quads: Leg Extensions, Chair Leg Extension, Reverse Nordic Curl, Wall Sit March, Single-Leg Leg Extension; single-leg: Walking Lunges, Dumbbell Reverse Lunge, Bulgarian Split Squats, Split Squat (Bodyweight), Smith Machine Split Squat, Single-Leg Leg Press; calves: Calf Raises, Standing Calf Raise Machine, Seated Calf Raises, Single-Leg Dumbbell Calf Raise, Calf Raises (Bodyweight), Single-Leg Calf Raise (Bodyweight); biceps: Barbell Curls, Dumbbell Curls, Hammer Curls, Band Curl, Cable Curls, Cable Rope Hammer Curl; triceps: Tricep Dips, Assisted Dip Machine, Tricep Pushdowns, Rope Tricep Pushdown, Straight-Bar Tricep Pushdown, Band Tricep Pushdown; core: Hanging Leg Raises, Rotary Torso Machine, Cable Crunch, Ab Crunch Machine, Reverse Crunch; carry: Farmer's Walk, Suitcase Carry, Overhead Carry, Trap Bar Carry, Loaded Backpack Walk, Farmer Squat Hold (Isometric Carry); cardio: Treadmill Intervals, Cycling Intervals, Jump Rope, Burpees, Rowing Machine, Elliptical",
+      "training_experience": "intermediate",
+      "training_style": "bodybuilding"
+    },
+    "session_duration_preference": "45-60",
+    "workout_split_preference": "ai_recommendation",
+    "macros": {
+      "calories": 2436,
+      "protein": 122,
+      "carbs": 334,
+      "fat": 68
+    },
+    "dietary_preferences": [
+      "gluten-free",
+      "nut-free",
+      "tree-nut-free"
+    ],
+    "concurrent_activities": [],
+    "health_conditions": "",
+    "pregnant": false,
+    "allergies": [
+      "Gluten (coeliac) · avoids traces · certified gluten-free oats are fine",
+      "Tree nuts · carries an adrenaline pen · avoids traces"
+    ],
+    "exercise_exclusions": [],
+    "injuries_summary": "No injuries or sore areas currently on file.",
+    "active_facts": [
+      "Coeliac",
+      "Tree-nut allergy, carries an adrenaline pen"
+    ],
+    "active_goals": [],
+    "context_facts": [],
+    "grocery_list_summary": "",
+    "training_days_count": 4,
+    "exercise_summary": "It is Thursday afternoon (12:30 PM). Today's session is Thursday's Legs & Calves, PART-DONE: 9 of 17 sets logged. The next session after today is Saturday's Shoulders & Abs (Wall Slides, Overhead Press, Lateral Raises, from that day's own plan week; when the rows below hold the same weekday from an earlier week, those are not its lifts).\n\nMonday: Chest & Triceps - Band Face Pulls (2x10 @ Light — a primer, no prescribed weight, rest 20s, Light — movement prep), Barbell Bench Press (3x9-11 @ ~22.5kg, rest 120s, RPE 5-6), Chest Dips (3x11-13 @ Bodyweight, rest 75s, RPE 5-6), Neutral-Grip Dumbbell Press (3x11-13 @ ~10kg per hand, rest 90s, RPE 5-6) [why: Neutral-Grip Dumbbell Press over Push-Ups because you're ready for the standard version, not the easier on-ramp.], Skull Crushers (3x10-15 @ ~10kg, rest 45s, RPE 5-6), Straight-Bar Tricep Pushdown (3x10-15 @ ~10kg, rest 45s, RPE 5-6), Hanging Leg Raises (2x11-13 @ Bodyweight, rest 105s, RPE 5-6, tempo 2s down · drive up)\nTuesday: Back & Biceps - Arm Circles (2x10 @ Light — a primer, no prescribed weight, rest 20s, Light — movement prep), Chin-Ups (3x9-11 @ Bodyweight, rest 120s, RPE 5-6), Single-Arm Cable Row (2x11-13 @ ~10kg (single side), rest 90s, RPE 5-6), Lat Pulldown (2x11-13 @ ~20kg, rest 90s, RPE 5-6), Pull-Ups (Assisted) (3x11-13 @ Bodyweight, machine taking 20kg (LESS assistance over time = stronger), rest 90s, RPE 5-6, tempo 2s down · drive up), Dumbbell Curls (3x10-15 @ ~4kg per hand, rest 45s, RPE 5-6) | then the finisher: Mobility & Movement Prep Flow, 11 min at RPE 2/10\nThursday (TODAY): Legs & Calves - Standing Band Hip Abduction (2x10 @ Light — a primer, no prescribed weight, rest 20s, Light — movement prep), Barbell Squats (3x9-11 @ ~35kg, rest 120s, RPE 5-6), Machine Hip Thrust (3x11-13 @ ~25kg, rest 90s, RPE 5-6), Single-Leg Leg Press (3x11-13 @ ~22.5kg per leg, rest 90s, RPE 5-6), Leg Extensions (3x10-15 @ ~17.5kg, rest 45s, RPE 5-6), Seated Leg Curl (3x10-15 @ ~17.5kg, rest alternate, RPE 5-6), Smith Machine Calf Raise (2x10-15 @ ~30kg, rest 45s, RPE 5-6)\nSaturday: Shoulders & Abs - Wall Slides (2x10 @ Light — a primer, no prescribed weight, rest 20s, Light — movement prep), Overhead Press (3x9-11 @ ~20kg, rest 120s, RPE 5-6), Lateral Raises (3x10-15 @ ~2kg per hand, rest 45s, RPE 5-6), Reverse Pec Deck (2x10-15 @ ~5kg, rest 45s, RPE 5-6), Rotary Torso Machine (3x10-15 @ ~10kg, rest 45s, RPE 5-6), Smith Machine Hip Thrust (2x11-13 @ ~25kg, rest 105s, RPE 5-6) | then the finisher: Mobility & Movement Prep Flow, 10 min at RPE 2/10\nWednesday: Rest day · optional cardio - Active Recovery Walk or Light Swim — conversational pace, easy effort, 25 min at RPE 3/10 (rest day) — Programmed on a rest day for recovery-compatible conditioning. | Active Recovery Walk or Light Swim — conversational pace, easy effort (~25 min)\nHOW TO PERFORM THESE (the app's own cues, the same words shown on the Exercise tab):\nBand Face Pulls (works rear deltoid, rotator cuff, rhomboids): Anchor band at face height; Pull to the face, elbows high; Externally rotate at the end; Controlled return\nBarbell Bench Press (works chest, anterior deltoid, triceps): Retract shoulder blades; Arch upper back slightly; Drive feet into floor; Touch chest at nipple line; Press up and slightly back\nChest Dips (works lower chest, triceps, anterior deltoid): Lean forward 30 degrees; Lower until stretch in chest; Elbows flare slightly; Drive up powerfully\nNeutral-Grip Dumbbell Press (works chest, triceps, anterior deltoid): Palms facing each other throughout; Elbows travel close to the ribs; Lower to a comfortable stretch, not the deepest one; Press without letting the palms rotate\nSkull Crushers (works triceps): Lie flat on bench; Lower bar to forehead; Elbows point to ceiling; Extend without flaring\nStraight-Bar Tricep Pushdown (works triceps): Straight or angled bar, overhand grip; Elbows pinned to sides; Push down to full extension; Control the return\nHanging Leg Raises (works rectus abdominis, hip flexors, obliques): Dead hang; Curl pelvis up; Raise legs to parallel or above; Control the descent\nArm Circles (works shoulders, rotator cuff): Arms extended out to sides; Small controlled circles; Reverse direction halfway; Shoulders down, not shrugged\nChin-Ups (works lats, biceps, teres major, core): Underhand, shoulder-width grip; Dead hang start; Pull chin over bar; Control the descent\nSingle-Arm Cable Row (works lats, rhomboids, rear deltoid, biceps): Set a single handle at waist height; Brace and keep the chest facing forward, no twisting; Pull the elbow back past the ribs; Let the shoulder blade travel forward on the way back\nLat Pulldown (works lats, biceps, teres major): Grip slightly wider than shoulders; Pull to upper chest; Lead with elbows; Lean back slightly\nPull-Ups (Assisted) (works lats, biceps, teres major): Same form as regular pull-up; Select appropriate counterweight; Full range of motion\nDumbbell Curls (works biceps brachii): Supinate as you curl; Elbows stable; Full range; Alternate or simultaneous\nStanding Band Hip Abduction (works glute medius, glute minimus): Band around both ankles; Stand tall, hold something for balance; Take the working leg out to the side; Keep the standing hip level — do not lean away\nBarbell Squats (works quadriceps, glutes, hamstrings, core): Bar on upper traps; Break at hips and knees; Knees track over toes; Depth to parallel or below; Drive up through heels\nMachine Hip Thrust (works glutes, hamstrings): Back on the pad, belt or lever over the hips; Feet flat, shins vertical at the top; Drive through the heels; Squeeze at the top, ribs down\nSingle-Leg Leg Press (works quadriceps, glutes): One foot in the middle of the platform, the other off to the side; Lower until the knee is near the chest, hips staying down; Knee tracks over the toes; Press through the whole foot\nLeg Extensions (works quadriceps): Pad above ankles; Extend fully; Squeeze at top; Control the descent\nSeated Leg Curl (works hamstrings): Pad above ankles, seated upright; Curl heels down and under; Squeeze at bottom; Control the return\nSmith Machine Calf Raise (works gastrocnemius, soleus): Balls of the feet on a plate or step, bar across the upper back; Lower the heels for a full stretch; Rise as high as you can; Pause at the top\nWall Slides (works shoulders, upper back, rotator cuff): Back flat against a wall; Arms in goalpost position; Slide arms overhead keeping contact; Control the return\nOverhead Press (works anterior deltoid, lateral deltoid, triceps, core): Bar at collarbone height; Press straight up; Move head through at top; Brace core throughout\nLateral Raises (works lateral deltoid): Slight elbow bend; Raise to shoulder height; Lead with elbows; Slow eccentric\nReverse Pec Deck (works rear deltoid, rhomboids): Face the pad; Slight elbow bend; Open arms wide; Squeeze rear delts at peak\nRotary Torso Machine (works obliques, core): Sit tall, hips and legs braced against the pads; Rotate through a controlled range, do not force it; Pause briefly at full rotation; Return under control — no slamming the stack\nSmith Machine Hip Thrust (works glutes, hamstrings): Upper back on the bench, bar padded across the hips; Feet flat, shins vertical at the top; Drive the hips up until the body is straight; Squeeze the glutes, lower under control\n\nSWAP OPTIONS FOR TODAY — what the Exercise tab's swap list shows first for each of today's exercises, on their kit and injuries, best first.\nWhen they ask to swap one of these and do not name what to do instead, put the FIRST option in propose_exercise_swap's new_item, exactly as written. Offer the next one only when they say why the first will not do. A replacement THEY name is theirs to choose.\n- Standing Band Hip Abduction: Clamshell, Side-Lying Hip Abduction, Bodyweight Squat Marches\n- Barbell Squats: Front Squat, Smith Machine Squat, Dumbbell Front Squat\n- Machine Hip Thrust: Reverse Hyper Machine, Hip Thrust, Dumbbell Hip Thrust\n- Single-Leg Leg Press: Walking Lunges, Dumbbell Reverse Lunge, Bulgarian Split Squats\n- Leg Extensions: Single-Leg Leg Extension, Wall Sit March, Reverse Nordic Curl\n- Seated Leg Curl: Lying Leg Curl, Iso-Lateral Kneeling Leg Curl, Dumbbell Leg Curl\n- Smith Machine Calf Raise: Calf Raises, Standing Calf Raise Machine, Single-Leg Dumbbell Calf Raise",
+    "session_review": "HIS SESSIONS, AS PLANNED AND AS DONE (the app's own record, as the Exercise tab and the session summary show it; the facts for ANY question about his training. No time of day is known for anything not stamped here):\nTODAY (Thursday), Legs & Calves:\n- part-done, not finished yet · time not known · not rated 1-10 · planned sets 9 of 17 done\n- Barbell Squats: planned 3x9-11 @ ~35 kg · done 3: 3x 35kg x 9 · all 3 planned sets\n- Machine Hip Thrust: planned 3x11-13 @ ~25 kg · done 3: 3x 25kg x 11 · all 3 planned sets\n- Single-Leg Leg Press: planned 3x11-13 @ ~22.5 kg per leg · done 3: 3x 22.5kg x 11 · all 3 planned sets\n- Leg Extensions: planned 3x10-15 @ ~17.5 kg · done 0 · NOT DONE\n- Seated Leg Curl: planned 3x10-15 @ ~17.5 kg · done 0 · NOT DONE\n- Smith Machine Calf Raise: planned 2x10-15 @ ~30 kg · done 0 · NOT DONE\n- Personal bests: none\n- Phase: Anatomical Adaptation. What it is for: Build a base — connective tissue, movement quality, work capacity. A testing (calibration) week\nNEXT: Saturday (Saturday), Shoulders & Abs: Wall Slides, Overhead Press, Lateral Raises",
+    "meal_summary": "Breakfast: Gluten-free oats with whey and blueberries. Lunch: Salmon, rice and edamame bowl. Dinner: Beef stir-fry with rice noodles and tamari. Snack: Rice cakes with cottage cheese.",
+    "weight_trend_summary": "61.0kg, up 0.3kg over the last two weeks.",
+    "recent_prs_summary": "",
+    "workout_log_history": "",
+    "cardio_log_history": "",
+    "favorites_summary": "",
+    "adherence_note": ""
+  }
+}

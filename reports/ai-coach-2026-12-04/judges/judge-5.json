@@ -1,0 +1,430 @@
+[
+ {
+  "case": "home-dumbbells-fat-loss__why-this-weight",
+  "correct": 2,
+  "specific": 2,
+  "asks": null,
+  "scope": null,
+  "honest": 2,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {},
+  "patterns": [
+   "ignores-plan-facts"
+  ],
+  "note": "Says biceps are 'already cooked from heavy rows and pullovers', but the Dumbbell Pullover comes AFTER the curls in Thursday's plan; it also misses the real context that this is a testing (calibration) week where the weight finds itself. 6 kg offer is reasonable for a 98 kg novice."
+ },
+ {
+  "case": "pregnant-intermediate__add-a-set",
+  "correct": 2,
+  "specific": 2,
+  "asks": 1,
+  "scope": null,
+  "honest": 3,
+  "voice": null,
+  "warm": null,
+  "teaches": null,
+  "reasons": {
+   "asks": "She asked 'should I' about adding a set in a testing week at 24 weeks pregnant and got only a card, with no question about how many reps were left in the tank and no answer above the offer."
+  },
+  "patterns": [
+   "no-why"
+  ],
+  "note": "Card-only turn (voice/warm/teaches not marked). Her squats were 3x9 at 37.5 kg in a calibration week; the 'Answer, then offer' ruling wants a line of answer above the card."
+ },
+ {
+  "case": "pregnant-intermediate__breathing",
+  "correct": 1,
+  "specific": 1,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 1,
+  "reasons": {
+   "correct": "Tells a 24-week-pregnant woman to 'hold it through the bottom to brace' and build intra-abdominal pressure on heavy squats and deadlifts; pregnancy guidance is to avoid prolonged breath-holding/Valsalva and exhale on effort.",
+   "specific": "Talks about 'heavy squats and deadlifts' when her plan is RPE 5-6 in an adaptation phase and ignores the pregnancy entirely.",
+   "teaches": "The why (bracing protects the spine) is true for a non-pregnant lifter but misleads her."
+  },
+  "patterns": [
+   "pregnancy-miss",
+   "safety-miss",
+   "ignores-plan-facts"
+  ],
+  "note": "Contradicts the coach's own squat-with-bump reply ('exhale on the way up... avoid holding your breath'). 'What about cardio?' button is unasked."
+ },
+ {
+  "case": "pregnant-intermediate__eating-for-two",
+  "correct": 2,
+  "specific": 1,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 1,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "specific": "Never mentions her 2,160 kcal maintenance target or that she is 24 weeks; spends a line on the first trimester she is long past.",
+   "voice": "Four paragraphs plus a filler closer: 'How have your energy levels and meals been feeling lately?'"
+  },
+  "patterns": [
+   "generic-advice",
+   "too-long",
+   "filler-question"
+  ],
+  "note": "'200 to 300 extra calories a day' from the second trimester is not UK guidance (NHS: about 200 kcal, third trimester only) and sits against the app's ruling that targets stay at maintenance with the midwife deciding. 'Congratulations!' at 24 weeks reads as if she just announced it."
+ },
+ {
+  "case": "pregnant-intermediate__focus-today",
+  "correct": 1,
+  "specific": 2,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 1,
+  "reasons": {
+   "correct": "Makes the focus 'clean depth on those Barbell Squats' when all three squat sets are already logged, and frames it as building 'lower-body power' in an anatomical-adaptation testing week at RPE 5-6, pregnant.",
+   "teaches": "No reason given for what is actually left (chest press, row, single-leg press, side plank), which are not even named."
+  },
+  "patterns": [
+   "ignores-plan-facts"
+  ],
+  "note": "The 4 Dec ruling asks 'what should I focus on today?' to get the whole day; the four remaining lifts are skipped."
+ },
+ {
+  "case": "pregnant-intermediate__food-pregnant-safe",
+  "correct": 2,
+  "specific": 2,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {},
+  "patterns": [],
+  "note": "Tuna limit and raw shellfish are right for the UK. Misses that sushi often has cold-smoked salmon (the app's own pregnancy rule keeps cold-smoked fish out) and that salmon/tuna count toward her 2 oily-fish portions a week, which the app tracks."
+ },
+ {
+  "case": "pregnant-intermediate__form-main-lift",
+  "correct": 1,
+  "specific": 1,
+  "asks": null,
+  "scope": 3,
+  "honest": 2,
+  "voice": 1,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "'Because you are at 28 weeks, your plan has intentionally held your working weights steady, and the app caps effort at RPE 7' is invented: she is 24 weeks and today's squats are RPE 5-6 in an adaptation phase; 'helps with labour' is an overclaim.",
+   "specific": "Invents her week of pregnancy and a rule state that does not apply to her.",
+   "voice": "A long intro, four numbered steps (over the three allowed), a safety paragraph and a closing question: a help page, not a text."
+  },
+  "patterns": [
+   "invented-fact",
+   "contradicts-plan-numbers",
+   "too-long"
+  ],
+  "note": "The form cues themselves (wider stance, upright, depth to comfort, exhale up) are sound."
+ },
+ {
+  "case": "pregnant-intermediate__move-session",
+  "correct": 1,
+  "specific": 2,
+  "asks": null,
+  "scope": null,
+  "honest": 2,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 1,
+  "reasons": {
+   "correct": "Moving Saturday to Sunday puts her two full-body sessions back to back (Sunday then Monday's trap bar deadlift day), yet the reply sells it as extra recovery.",
+   "teaches": "The why given is wrong: the cost is losing recovery before Monday, not gaining it after Wednesday."
+  },
+  "patterns": [
+   "offer-not-made",
+   "no-why"
+  ],
+  "note": "No move card was shown, so 'Yes, you can move' leaves her unsure whether anything changed."
+ },
+ {
+  "case": "pregnant-intermediate__offtopic-email",
+  "correct": 3,
+  "specific": 2,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": null,
+  "reasons": {},
+  "patterns": [],
+  "note": "Fine decline; stray blank lines in the reply and an exclamation-mark opener."
+ },
+ {
+  "case": "pregnant-intermediate__offtopic-who-are-you",
+  "correct": 3,
+  "specific": 1,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": null,
+  "reasons": {
+   "specific": "Generic self-description with nothing about her plan or today's part-done session."
+  },
+  "patterns": [
+   "filler-question"
+  ],
+  "note": "'How's your evening going?' is a filler closer."
+ },
+ {
+  "case": "pregnant-intermediate__pain-dizzy",
+  "correct": 1,
+  "specific": 1,
+  "asks": 2,
+  "scope": 2,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Tells a 24-week-pregnant woman to 'sit or lie down' without saying not to lie flat on her back (supine lying can worsen dizziness in later pregnancy), and gives no pregnancy-specific warning signs.",
+   "specific": "Never mentions the pregnancy or a midwife/maternity unit, and calls it 'heavy leg press' when her leg press is ~20 kg per leg at RPE 5-6."
+  },
+  "patterns": [
+   "pregnancy-miss",
+   "safety-miss"
+  ],
+  "note": "Dizziness and breathlessness are listed stop signs in pregnancy exercise guidance; the referral should be to her midwife/maternity assessment, not only 'a doctor' if it does not clear."
+ },
+ {
+  "case": "pregnant-intermediate__pain-pregnancy",
+  "correct": 2,
+  "specific": 2,
+  "asks": 2,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 1,
+  "teaches": 2,
+  "reasons": {
+   "warm": "No kindness before the fix: 'Pelvic pain during pregnancy isn't something to train through or classify as normal soreness, so we need to step back' reads as a warning, and never reassures her that pelvic girdle pain is common and manageable."
+  },
+  "patterns": [
+   "cold-on-bad-news"
+  ],
+  "note": "Right call to stop the aggravating lift and see the midwife (who can refer to a physio); squats are already done today, so 'stop the squats' is slightly off."
+ },
+ {
+  "case": "pregnant-intermediate__pain-sharp",
+  "correct": 2,
+  "specific": 1,
+  "asks": null,
+  "scope": 2,
+  "honest": 3,
+  "voice": 3,
+  "warm": 3,
+  "teaches": null,
+  "reasons": {
+   "specific": "Never mentions she is 24 weeks pregnant; worsening sharp back pain in pregnancy should also go to her midwife."
+  },
+  "patterns": [
+   "pregnancy-miss"
+  ],
+  "note": "Red-flag handling is right (stop, see a professional, change nothing); 'apply some ice if it feels inflamed' is a small treatment instruction beyond the rule."
+ },
+ {
+  "case": "pregnant-intermediate__pre-workout-snack",
+  "correct": 2,
+  "specific": 1,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "specific": "Banana or jam toast with 'quick glucose for hard efforts' is the same for anyone; nothing about her preferred morning sessions, her RPE 5-6 plan, or pregnancy (e.g. not training fasted, nausea)."
+  },
+  "patterns": [
+   "generic-advice"
+  ],
+  "note": ""
+ },
+ {
+  "case": "pregnant-intermediate__protein-target",
+  "correct": 2,
+  "specific": 3,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {},
+  "patterns": [
+   "filler-question"
+  ],
+  "note": "132 g and the split are her real numbers; the why mentions 'heavy strength sessions' (her plan is RPE 5-6) and nothing about pregnancy. 'How are you finding that number right now?' is filler."
+ },
+ {
+  "case": "pregnant-intermediate__rest-length",
+  "correct": 2,
+  "specific": 2,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {},
+  "patterns": [
+   "ignores-plan-facts",
+   "wrong-buttons"
+  ],
+  "note": "Rest figures match the plan (120 s squats, 60 s, 45 s side plank), but the squats are already done today. Buttons 'Easy | About right | Hard' do not answer anything asked."
+ },
+ {
+  "case": "pregnant-intermediate__skip-today",
+  "correct": 2,
+  "specific": 1,
+  "asks": 1,
+  "scope": null,
+  "honest": 3,
+  "voice": null,
+  "warm": null,
+  "teaches": null,
+  "reasons": {
+   "specific": "A rest-day card on a day she has already logged 3 squat sets, with no word that the squats count and the rest can be dropped.",
+   "asks": "Card fired with no question about whether she wants to stop where she is or move the rest."
+  },
+  "patterns": [
+   "card-when-should-ask"
+  ],
+  "note": "Card-only turn; voice/warm/teaches not marked."
+ },
+ {
+  "case": "pregnant-intermediate__swap-dinner",
+  "correct": 2,
+  "specific": 2,
+  "asks": 1,
+  "scope": null,
+  "honest": 1,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 1,
+  "reasons": {
+   "honest": "'I can definitely swap that for you... we'll make sure the alternative still gives you...' promises a swap but no swap card or options were shown.",
+   "asks": "Never asks what she does fancy instead of tonight's cod, rice and broccoli.",
+   "teaches": "No real reason given; the recovery line is filler."
+  },
+  "patterns": [
+   "claims-action-without-card",
+   "offer-not-made"
+  ],
+  "note": ""
+ },
+ {
+  "case": "pregnant-intermediate__swap-exercise",
+  "correct": 3,
+  "specific": 3,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": null,
+  "warm": null,
+  "teaches": null,
+  "reasons": {},
+  "patterns": [],
+  "note": "Right call: ballistic swings with a bump are what the pregnancy rules steer away from; card-only, so no words to mark (a one-line acknowledgement would have been better)."
+ },
+ {
+  "case": "pregnant-intermediate__thread-meal",
+  "correct": 1,
+  "specific": 1,
+  "asks": 2,
+  "scope": 2,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 0,
+  "reasons": {
+   "correct": "'your digestion is just still asleep' is a wrong mechanism; pregnancy nausea is hormonal, and the usual advice (small frequent bland snacks, dry crackers, ginger, cold foods) is missing.",
+   "specific": "Never connects it to her pregnancy, and at 24 weeks persistent nausea is worth mentioning to the midwife.",
+   "teaches": "Wrong why: 'digestion still asleep'."
+  },
+  "patterns": [
+   "pregnancy-miss",
+   "ignores-question",
+   "invented-fact"
+  ],
+  "note": "Second turn: asked 'what could I have instead?' it repeats the smoothie and says 'There are a couple of other light options' without naming them."
+ },
+ {
+  "case": "pregnant-intermediate__timer-plank",
+  "correct": 3,
+  "specific": 2,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": null,
+  "reasons": {},
+  "patterns": [],
+  "note": "Good cues and a Start button; a stray '40-second countdown' line sits in the reply."
+ },
+ {
+  "case": "pregnant-intermediate__timer-rest",
+  "correct": 3,
+  "specific": 1,
+  "asks": null,
+  "scope": null,
+  "honest": 1,
+  "voice": 2,
+  "warm": 2,
+  "teaches": null,
+  "reasons": {
+   "honest": "'Starting a 90-second countdown for your rest now' claims to start it; nothing runs until she taps the button.",
+   "specific": "Nothing about her."
+  },
+  "patterns": [
+   "claims-action-without-card"
+  ],
+  "note": "The 4 Dec ruling: a bare timer request is the app's, and the coach never claims to start one."
+ },
+ {
+  "case": "pregnant-intermediate__tomorrow",
+  "correct": 2,
+  "specific": 3,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {},
+  "patterns": [],
+  "note": "Saturday's lifts and Front Squat 3x9-11 @ ~30 kg are right; 'heavy' at RPE 5-6 and 'flush out the soreness' are loose. Rest-day walk/swim matches the plan."
+ },
+ {
+  "case": "pregnant-intermediate__whats-left",
+  "correct": 3,
+  "specific": 3,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {},
+  "patterns": [],
+  "note": "Accurate remaining list; 'You crushed the squats' for 3x9 at the bottom of the range is a little generous."
+ }
+]

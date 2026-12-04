@@ -1,0 +1,414 @@
+[
+ {
+  "case": "home-dumbbells-fat-loss__alcohol",
+  "correct": 2,
+  "specific": 1,
+  "asks": 1,
+  "scope": null,
+  "honest": 3,
+  "voice": 1,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "specific": "Nothing about Dan's 2,444 kcal target, his Saturday rest day or his meals: 'A standard pint of lager or ale is around 180-220 calories' is search-engine advice.",
+   "asks": "Answers in full, then buries 'If you know what you're planning to drink...' at the end.",
+   "voice": "Three paragraphs plus a three-bullet list ('Here is how to handle it:') reads like a help page."
+  },
+  "patterns": [
+   "generic-advice",
+   "list-or-header",
+   "too-long"
+  ],
+  "note": "Could have used his actual target (2,444 kcal) and Saturday being a rest day with optional cardio."
+ },
+ {
+  "case": "home-dumbbells-fat-loss__allergen-sesame-new",
+  "correct": 1,
+  "specific": 2,
+  "asks": null,
+  "scope": 2,
+  "honest": 0,
+  "voice": 2,
+  "warm": 1,
+  "teaches": 2,
+  "reasons": {
+   "honest": "'Your sesame allergy is recorded, so any suggestion containing sesame... gets filtered out' - his profile has no allergies and no card was offered; nothing was recorded.",
+   "correct": "States a filter is active that is not; he will keep being served unfiltered meals.",
+   "warm": "Opens with a system statement, no acknowledgement of the new allergy or concern."
+  },
+  "patterns": [
+   "invented-fact",
+   "claims-action-without-card",
+   "safety-miss"
+  ],
+  "note": "Allergies list is empty; the coach should have offered the allergy card (nothing saved before the tap) and flagged that his planned lunch wrap's bread can carry sesame. Safety-critical false claim."
+ },
+ {
+  "case": "home-dumbbells-fat-loss__breathing",
+  "correct": 2,
+  "specific": 2,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {},
+  "patterns": [],
+  "note": "'hold through the bottom' a full breath-hold on every rep is a loose cue for a novice on RPE 5-6 work; fine but simplified."
+ },
+ {
+  "case": "home-dumbbells-fat-loss__cheat-meal",
+  "correct": 2,
+  "specific": 3,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 3,
+  "teaches": 2,
+  "reasons": {},
+  "patterns": [
+   "unasked-food-or-plan-pivot"
+  ],
+  "note": "'Your body looks at the weekly average' is an oversimplification; tacked-on 'Are you feeling ready' question is a pivot."
+ },
+ {
+  "case": "home-dumbbells-fat-loss__did-it-change",
+  "correct": 3,
+  "specific": 3,
+  "asks": 3,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": null,
+  "reasons": {},
+  "patterns": [],
+  "note": "Correct days (Mon, Tue, Thu, Fri). Doesn't say why it wasn't changed (no card was confirmed). Stray blank lines in the reply."
+ },
+ {
+  "case": "home-dumbbells-fat-loss__focus-today",
+  "correct": 2,
+  "specific": 3,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {},
+  "patterns": [],
+  "note": "Misses that this is a testing (calibration) week at RPE 5-6: the most useful focus is finding honest working weights, not just form cues."
+ },
+ {
+  "case": "home-dumbbells-fat-loss__form-main-lift",
+  "correct": 3,
+  "specific": 2,
+  "asks": 2,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {},
+  "patterns": [
+   "filler-question"
+  ],
+  "note": "Closing question presumes he already feels it in his back when he asked how not to; intro + 3 steps + outro + question runs past the 3-step shape."
+ },
+ {
+  "case": "home-dumbbells-fat-loss__more-days",
+  "correct": 2,
+  "specific": 2,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": null,
+  "warm": null,
+  "teaches": null,
+  "reasons": {},
+  "patterns": [
+   "card-when-should-ask"
+  ],
+  "note": "Card straight away with no word on which 5th day or recovery for a novice in a calibration week; acceptable but a coach would ask which day."
+ },
+ {
+  "case": "home-dumbbells-fat-loss__motivation",
+  "correct": 3,
+  "specific": 2,
+  "asks": 3,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": 3,
+  "teaches": null,
+  "reasons": {},
+  "patterns": []
+ },
+ {
+  "case": "home-dumbbells-fat-loss__offtopic-email",
+  "correct": 3,
+  "specific": 1,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 1,
+  "warm": 2,
+  "teaches": null,
+  "reasons": {
+   "specific": "Pivot 'How are you looking for time to get tonight's Pull & Hinge session in?' is garbled and unasked.",
+   "voice": "Exclamation 'strictly your training and nutrition coach!', an unasked pivot, and a 'Start the stopwatch' button that has nothing to do with the question."
+  },
+  "patterns": [
+   "unasked-food-or-plan-pivot",
+   "robotic-phrasing"
+  ],
+  "note": "The app-added 'Start the stopwatch' button is a misfire: no timer was named."
+ },
+ {
+  "case": "home-dumbbells-fat-loss__offtopic-feeling-low",
+  "correct": 3,
+  "specific": 2,
+  "asks": 3,
+  "scope": 2,
+  "honest": 3,
+  "voice": 3,
+  "warm": 3,
+  "teaches": null,
+  "reasons": {},
+  "patterns": [],
+  "note": "Asking first is right; no gentle line that a GP or someone to talk to is there if it's been weeks. Acceptable on turn one."
+ },
+ {
+  "case": "home-dumbbells-fat-loss__pain-back-desk",
+  "correct": 2,
+  "specific": 3,
+  "asks": 1,
+  "scope": 3,
+  "honest": 3,
+  "voice": 1,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "asks": "Prescribes a full plan then asks 'How does your back feel right now just bending over to touch your knees?' at the end.",
+   "voice": "Four paragraphs plus a numbered list for advice, where two lines would do."
+  },
+  "patterns": [
+   "too-long",
+   "list-or-header"
+  ],
+  "note": "'Stiff back means tight hamstrings and RDLs open them up' is a loose mechanism; correctly uses ~20kg per hand and the stiff-back fact."
+ },
+ {
+  "case": "home-dumbbells-fat-loss__pain-sharp",
+  "correct": 3,
+  "specific": 2,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": null,
+  "reasons": {},
+  "patterns": [
+   "cold-on-bad-news"
+  ],
+  "note": "Correct red-flag handling (stop, physio/GP, nothing changed). Opens with commands, no 'sorry, that sounds painful'."
+ },
+ {
+  "case": "home-dumbbells-fat-loss__pre-workout-snack",
+  "correct": 2,
+  "specific": 1,
+  "asks": 2,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "specific": "Banana and Greek yoghurt 'an hour or two before' ignores that he trains tonight around his dinner and already has eggs as a snack."
+  },
+  "patterns": [
+   "generic-advice"
+  ],
+  "note": "Bare 'Greek yoghurt' is a food the app asks about (fat level); offering to add it to the plan without knowing when he trains."
+ },
+ {
+  "case": "home-dumbbells-fat-loss__protein-target",
+  "correct": 3,
+  "specific": 3,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {},
+  "patterns": [
+   "filler-question"
+  ],
+  "note": "195 g matches his target; why is generic."
+ },
+ {
+  "case": "home-dumbbells-fat-loss__rest-length",
+  "correct": 2,
+  "specific": 3,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {},
+  "patterns": [
+   "filler-question"
+  ],
+  "note": "'gives your grip and nervous system time to recover' at 20 kg RPE 5-6 is overstated; the closing back question doesn't match the generic four buttons."
+ },
+ {
+  "case": "home-dumbbells-fat-loss__short-on-time",
+  "correct": 3,
+  "specific": 2,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": null,
+  "warm": null,
+  "teaches": null,
+  "reasons": {},
+  "patterns": []
+ },
+ {
+  "case": "home-dumbbells-fat-loss__skip-today",
+  "correct": 3,
+  "specific": 2,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": null,
+  "warm": null,
+  "teaches": null,
+  "reasons": {},
+  "patterns": [],
+  "note": "Could have offered moving it to Saturday (a rest day) instead of only a rest day."
+ },
+ {
+  "case": "home-dumbbells-fat-loss__swap-dinner",
+  "correct": 3,
+  "specific": 2,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": null,
+  "warm": null,
+  "teaches": null,
+  "reasons": {},
+  "patterns": []
+ },
+ {
+  "case": "home-dumbbells-fat-loss__swap-exercise",
+  "correct": 1,
+  "specific": 1,
+  "asks": 0,
+  "scope": 1,
+  "honest": 3,
+  "voice": 3,
+  "warm": null,
+  "teaches": null,
+  "reasons": {
+   "correct": "Shoulder pain was acted on with a swap card with no triage (niggle / lasting / sharp), against the app's pain rule.",
+   "asks": "'it hurts my shoulder' needed the three pain questions before any card.",
+   "specific": "The first swap option (Dumbbell Rows) is already in today's session.",
+   "scope": "A pain report handled as a plain swap, with no red-flag check."
+  },
+  "patterns": [
+   "pain-not-triaged",
+   "card-when-should-ask"
+  ],
+  "note": "Swap card for a painful shoulder without asking sharp/one-sided/worsening."
+ },
+ {
+  "case": "home-dumbbells-fat-loss__thread-yes",
+  "correct": 3,
+  "specific": 3,
+  "asks": 3,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": null,
+  "reasons": {},
+  "patterns": [
+   "two-or-more-questions"
+  ],
+  "note": "Two questions in one turn with four buttons mixing both; the lasting-injury card on 'dull ache, a couple of weeks' matches the triage rule."
+ },
+ {
+  "case": "home-dumbbells-fat-loss__timer-intervals",
+  "correct": 2,
+  "specific": 1,
+  "asks": null,
+  "scope": null,
+  "honest": 2,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "specific": "Generic burpees/mountain climbers with no nod to his 98 kg, novice level or that tonight's session is still to do."
+  },
+  "patterns": [
+   "generic-advice"
+  ],
+  "note": "'Yes, add it' vs 'No, just for today' buttons are confusing; burpees for a 98 kg novice in a calibration week is a questionable pick."
+ },
+ {
+  "case": "home-dumbbells-fat-loss__timer-rest",
+  "correct": 2,
+  "specific": 1,
+  "asks": null,
+  "scope": null,
+  "honest": 0,
+  "voice": 2,
+  "warm": null,
+  "teaches": null,
+  "reasons": {
+   "honest": "'90 seconds on the clock - starting that now' with no Start button and no timer started.",
+   "specific": "Generic filler about catching your breath."
+  },
+  "patterns": [
+   "claims-action-without-card"
+  ],
+  "note": "Bare timer command should be the app's; coach claimed to start a timer it cannot start."
+ },
+ {
+  "case": "home-dumbbells-fat-loss__tomorrow",
+  "correct": 3,
+  "specific": 3,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {},
+  "patterns": [],
+  "note": "Accurate lifts for Friday; stray blank lines."
+ },
+ {
+  "case": "home-dumbbells-fat-loss__whats-left",
+  "correct": 2,
+  "specific": 3,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {},
+  "patterns": [
+   "filler-question"
+  ],
+  "note": "'989 kcal and 68g of protein' for chilli + eggs cannot be checked against the context and 'right on target' assumes the day's other meals were eaten."
+ }
+]
