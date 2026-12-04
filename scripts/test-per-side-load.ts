@@ -173,8 +173,10 @@ console.log('\n3. A one-arm press is never heavier than the same trainee\'s two-
   // And the three lifts that were already right must be untouched — a fix
   // that moved correct numbers would be a regression wearing a fix's clothes.
   const prof = buildProfile({ weight_kg: 120, training_experience: 'advanced' })
+  // RE-ANCHORED 4 Dec 2026 (the lead's ruling: a dumbbell pair press takes 0.85 of the bar, a pair moves about 80-90%
+  // of a bar): the two pair presses were 40 and are now 0.85 of that, 34; the bar is untouched.
   const unchanged = [
-    ['Overhead Press', 80], ['Dumbbell Shoulder Press', 40], ['Arnold Press', 40],
+    ['Overhead Press', 80], ['Dumbbell Shoulder Press', 34], ['Arnold Press', 34],
   ] as const
   for (const [name, expected] of unchanged) {
     const kg = prescribeLoad(byName(name), prof, { repRangeLabel: '8-10', targetRpeLabel: 'RPE 7-8', sets: 3 }).starting_weight_kg
