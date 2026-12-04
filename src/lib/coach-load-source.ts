@@ -137,7 +137,7 @@ export function buildCoachLiftDoses(input: {
         seen.add(ex.name)
         out.push({
           name: ex.name, day: d.day, sets: ex.sets, reps: String(ex.reps), rest_s: restSeconds(ex.rest), kg: null,
-          source: 'bodyweight', source_words: `bodyweight, so it moves on by reps and a harder version, never by the week. Next step today, from his last session: ${bwNext}`,
+          source: 'bodyweight', source_words: `bodyweight, so it moves on from his own log: more reps, and added weight only where this week of the plan would load it (a deload, testing week or first session back keeps the plan's own week). Next step today, from his last session: ${bwNext}`,
         })
         continue
       }

@@ -653,10 +653,19 @@ facts: re-measure before acting on one, correct it here when it is wrong.
   line saying why; no tap, the once-per-lift question stays. Not in a testing week, deload, first session back, or a
   ramped prescription. `test:set-nudge`, `verify:set-nudge`
 - **A bodyweight lift moves on from his log** (CSCS, the lead's, 4 Dec 2026, his "week 3 and pull ups haven't gone
-  up"): every set at the top (or "Too easy") earns a harder version: +2.5 kg OFFERED where he has something to hang
-  (never a beginner, never pregnant, no kit assumed), else a 3-second lowering, then one more rep; two sets under, or
-  "Too hard", hold; never in a deload, the testing week or a first session back. One reader for the card and the coach.
-  A week the saved plan lacks is said on the card. `test:bodyweight-progression`, `verify:bodyweight-next-step`
+  up"; revised on the lead's review the same day): every PRESCRIBED set at the top (or "Too easy") earns a harder
+  version: +2.5 kg OFFERED, and each later belt step offered too, only where the plan's own belt gates allow it this week
+  (`addedLoadAllowance`: loading phase, 10 reps or fewer, legs 15, past novice, no deload or testing week) and not a first
+  session back, pregnant or a rehab move for a flagged joint, under 0.35 of body weight and his heaviest implement, with a
+  hang that fits the movement; else beat the lowest set by one, up to 20. NOTHING SLOWS A LIFT THE PLAN DOES NOT (the
+  3-second lowering is gone). "Too hard" holds, twice running on a belt comes down 2.5 kg; two sets under hold; a deload
+  shows bodyweight; a last session from a deload, testing week or previous block is no history. "+15 kg" on Log set.
+  One reader for the card and the coach. `test:bodyweight-progression`, `verify:bodyweight-next-step`
+- **A warm-up suits the day's own lifts, on every route** (CSCS, the lead's, 4 Dec 2026, his Ankle Alphabet pull day):
+  one definition (`dayLiftPatterns` + `warmupSuitsDay`) for generation, rotation, swap and rebuild; a pulse raiser suits
+  any day; a warm-up slot never falls through to a lift or cross-training; a rehab drill swaps only for one for the same
+  joint. **`load_incoherent` and primer-fit counts before 4 Dec 2026 are not comparable** (pairs compared at their bar
+  figure; Ankle Alphabet rehab-only). `test:warmup-fits-day`, `measure:warmup-fit`, `test:pair-prices`
 - **The faint numbers in the boxes say whose they are** — `screen only`, since
   18 Sep 2026. Ashley, reading his own dumbbell rows: *"Last sets prescribed
   were sets of 11 reps. Is thay correct at the end of a exercise?"* Nothing had

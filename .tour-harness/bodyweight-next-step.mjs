@@ -40,17 +40,17 @@ const read = name => ev(`(() => {
     kind: line?.getAttribute('data-kind') ?? null,
     inView: !!r && r.top >= 0 && r.bottom <= innerHeight,
     button: btn ? { label: btn.textContent.trim(), h: Math.round(btn.getBoundingClientRect().height) } : null,
-    added: /\\+\\s?2\\.5\\s?kg added/i.test(card.innerText),
+    added: /\\+\\s?2\\.5\\s?kg\\s+added/i.test(card.innerText),
     boxes: boxes.map(i => i.value || i.placeholder),
     effort: eff ? { q: eff.querySelector('p')?.textContent ?? '', line: eff.querySelector('[data-testid="lift-effort-line"]')?.textContent ?? null } : null,
   }
 })()`)
 const NONE = { text: '', line: null, kind: null, inView: false, button: null, added: false, boxes: [], effort: null }
-const load = async kind => {
-  await go(`&tour=off&bwnext=${kind}`, '#/tab/exercise')
+const load = async (kind, extra = '') => {
+  await go(`&tour=off&bwnext=${kind}${extra}`, '#/tab/exercise')
   await wait(1200)
   await ev('localStorage.clear(); sessionStorage.clear()')
-  await go(`&tour=off&bwnext=${kind}`, '#/tab/exercise')
+  await go(`&tour=off&bwnext=${kind}${extra}`, '#/tab/exercise')
   await wait(4500)
   const t = (await ev('window.__bwNextTarget')) ?? { name: '', sets: 0, reps: [], lo: 0, hi: 0, liveWeek: 0, takesAdded: false }
   if (t.name) await openRow(t.name)
@@ -59,23 +59,35 @@ const load = async kind => {
   return { t, card: (t.name ? await read(t.name) : null) ?? card }
 }
 
-console.log('\n[1] Every set at the top last time: the next step, and an added weight OFFERED')
+console.log('\n[1] Every set at the top last time, in an adaptation week: one more rep, and no added weight')
 {
   const { t, card } = await load('top')
-  check('harness: a bodyweight lift that takes added weight is on today\'s card, past week 1, with last time at the top on every set',
-    !!t.name && t.takesAdded && t.liveWeek >= 2 && t.reps.length > 0 && t.reps.every(r => r === t.hi), t)
-  check('1a. the line is under the lift and says what he did', card.line != null && new RegExp(`^Hit ${t.hi} on every set last time`).test(card.line), card.line ?? card.text.slice(0, 200))
-  check('1b. ...offers +2.5 kg on something he has, and names the 3-second lowering', /try \+2\.5 kg on a dumbbell held between your feet, or a 3-second lowering/.test(card.line ?? ''), card.line)
+  check('harness: a bodyweight lift that takes added weight is on today\'s card, past week 1, last time at the top on every set, earlier the same plan week',
+    !!t.name && t.takesAdded && t.liveWeek >= 2 && t.reps.length > 0 && t.reps.every(r => r === t.hi) && /Adaptation/.test(t.phase ?? '') && t.daysAgo >= 1 && t.daysAgo <= 6, t)
+  check('1a. the line is under the lift, says what he did and the rep target: beat the lowest set by one', card.line != null && new RegExp(`^Hit ${t.hi} on every set last time: beat your lowest set by one, ${t.hi + 1} on every set today`).test(card.line), card.line ?? card.text.slice(0, 200))
+  check('1b. ...no added weight in a week the plan does not load it (no button, nothing slower, no tempo)', card.button === null && !/kg|second|tempo/i.test(card.line ?? ''), card)
   check('1c. ...on screen', card.inView === true)
-  check('1d. one button to take it, a full tap target', card.button?.label === 'Add 2.5 kg today' && (card.button?.h ?? 0) >= 44, card.button)
-  check('1e. nothing is added until he taps (no "+2.5 kg added", every box empty of a weight)', card.added === false && card.boxes.every(b => !(parseFloat(b) > 0)), { added: card.added, boxes: card.boxes })
+  await shoot('bodyweight-next-step-reps')
+}
+
+console.log('\n[1s] The same, on a plan saved before the belt rule: a muscle-building week, 7-9, no printed belt')
+{
+  const { t, card } = await load('top', '&bwstale=1')
+  check('harness: the live week reads Hypertrophy at 7-9 with no belt, last time 9 on every set', !!t.name && t.phase === 'Hypertrophy' && t.lo === 7 && t.hi === 9 && t.reps.every(r => r === 9), t)
+  check('1d. the line OFFERS +2.5 kg, a way to hang it that fits a pull or a dip', /^Hit 9 on every set last time: try \+2\.5 kg on (a dip belt|a dumbbell on a dip belt|your weighted vest)/.test(card.line ?? ''), card.line)
+  check('1e. one button to take it, a full tap target', card.button?.label === 'Add 2.5 kg today' && (card.button?.h ?? 0) >= 44, card.button)
+  check('1f. nothing is added until he taps (no "+2.5 kg added", every box empty of a weight)', card.added === false && card.boxes.every(b => !(parseFloat(b) > 0)), { added: card.added, boxes: card.boxes })
   await shoot('bodyweight-next-step-offer')
   await clickAt(`(${cardExpr(t.name)})?.querySelector('[data-testid="accept-added-offer"]')`)
   await wait(900)
   const taken = (t.name ? await read(t.name) : null) ?? NONE
-  check('1f. tapped: the row carries +2.5 kg added', taken.added === true, taken.text.slice(0, 240))
-  check('1g. ...the boxes offer 2.5 (the box on this lift means added weight)', taken.boxes.length > 0 && taken.boxes.every(b => parseFloat(b) === 2.5), taken.boxes)
-  check('1h. ...the line says it is for today and the button is gone', /added for today/.test(taken.line ?? '') && taken.button === null, taken)
+  check('1g. tapped: the row carries +2.5 kg added', taken.added === true, taken.text.slice(0, 240))
+  check('1h. ...the boxes offer 2.5 (the box on this lift means added weight)', taken.boxes.length > 0 && taken.boxes.every(b => parseFloat(b) === 2.5), taken.boxes)
+  check('1i. ...the line says it is for today and the button is gone', /\+2\.5 kg for today/.test(taken.line ?? '') && taken.button === null, taken)
+  // The Log set button is drawn once a session runs and says what the next tick would save (next-set-label.ts); the
+  // tick itself says so here, and test:bodyweight-progression 5c holds the words built from it.
+  const tick = await ev(`(() => { const t = (${cardExpr(t.name)})?.querySelector('[data-next-set]'); return t ? { weight: t.getAttribute('data-next-weight'), added: t.getAttribute('data-next-added') } : null })()`)
+  check('1j. the next tick says its 2.5 is ADDED weight, so the Log set button reads "+2.5 kg"', tick?.added === '1' && parseFloat(tick?.weight ?? '') === 2.5, tick)
   await shoot('bodyweight-next-step-taken')
 }
 
@@ -108,7 +120,7 @@ console.log('\n[4] Asked how it felt, once its sets are done, in a bodyweight li
   await clickAt(`(${cardExpr(t.name)})?.querySelector('[data-testid="lift-effort"] [data-effort="easy"]')`)
   await wait(700)
   const easy = (await read(t.name)) ?? NONE
-  check('4b. "Too easy" says the next time moves on to a harder version (never a weight)', easy.effort?.line === 'Next time moves you on to a harder version.', easy.effort)
+  check('4b. "Too easy", in a week with no added weight open, says what will really happen: one more rep', easy.effort?.line === 'Next time aims for one more rep on every set.', easy.effort)
   await shoot('bodyweight-next-step-effort')
 }
 

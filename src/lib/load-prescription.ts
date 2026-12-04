@@ -2731,16 +2731,18 @@ export interface AddedLoadPrescription {
  * four — so callers can call this unconditionally alongside prescribeLoad and
  * just check for null, exactly as they already do for prescribeAssistance.
  */
-export function prescribeAddedLoad(
+/**
+ * WHETHER ADDED WEIGHT BELONGS ON THIS LIFT THIS WEEK, AND THE MOST IT MAY BE: the gates generation prices a belt
+ * through, in one place, so today's card (bodyweight-progression.ts) can never offer what the plan would not give
+ * (the lead's review, 4 Dec 2026). Null when any gate says no: the lift takes no load, a deload, the testing week, a
+ * phase that does not load it, beginner or novice, a rep target past the belt's limit (10, legs 15). The ceiling is
+ * 0.35 of body weight, and a bodyweight-only kit's improvised ceiling.
+ */
+export function addedLoadAllowance(
   entry: ExerciseEntry,
   profile: UserProfile,
-  options: {
-    repRangeLabel?: string
-    phase: string
-    isDeload: boolean
-    isCalibrationWeek?: boolean
-  },
-): AddedLoadPrescription | null {
+  options: { repRangeLabel?: string; phase: string; isDeload: boolean; isCalibrationWeek?: boolean },
+): { maxKg: number } | null {
   if (!entry.accepts_added_load) return null
 
   // A deload exists to back off. Recovery comes from doing less, not from
@@ -2754,23 +2756,12 @@ export function prescribeAddedLoad(
   if (!ADDED_LOAD_PHASES.has(options.phase)) return null
 
   const experience = profile.training_experience || 'novice'
-  const fraction = ADDED_LOAD_BODYWEIGHT_FRACTION[experience] ?? 0
-  if (fraction <= 0) return null
+  if ((ADDED_LOAD_BODYWEIGHT_FRACTION[experience] ?? 0) <= 0) return null
 
   const midReps = parseRepsMidpoint(options.repRangeLabel)
   if (midReps == null || midReps > addedLoadMaxReps(entry)) return null
 
-  const body = resolveBodyBasis(profile)
-  // Per-movement, because a dip is not a pull-up. See added_load_scale's own
-  // comment in exercise-db.ts; absent means 1.0, so the three-line change
-  // that added dips could not silently alter pull-ups.
-  const movementScale = entry.added_load_scale ?? 1
-  const phaseScale = ADDED_LOAD_PHASE_SCALE[options.phase] ?? 1
-  let kg = Math.min(
-    body.weightKg * fraction * movementScale * phaseScale,
-    body.weightKg * ADDED_LOAD_MAX_BODYWEIGHT_FRACTION,
-  )
-
+  let maxKg = resolveBodyBasis(profile).weightKg * ADDED_LOAD_MAX_BODYWEIGHT_FRACTION
   // SAFETY, and currently defensive rather than live: with no gym the added
   // weight IS a loaded backpack — straps, no rigid frame, the exact failure
   // mode IMPROVISED_IMPLEMENT_CEILING_KG exists for. Unreachable today
@@ -2778,8 +2769,37 @@ export function prescribeAddedLoad(
   // bodyweight-tier plan never enters a phase this function loads. Kept so
   // that relaxing THAT restriction cannot hand someone a 25kg backpack.
   if (equipmentTierFor(profile) === 'bodyweight') {
-    kg = Math.min(kg, IMPROVISED_IMPLEMENT_CEILING_KG[experience] ?? IMPROVISED_IMPLEMENT_CEILING_KG.novice)
+    maxKg = Math.min(maxKg, IMPROVISED_IMPLEMENT_CEILING_KG[experience] ?? IMPROVISED_IMPLEMENT_CEILING_KG.novice)
   }
+  return { maxKg }
+}
+
+/** The heaviest stated implement of one kind (the dumbbell, kettlebell or bag he says he owns), or null if unstated. */
+export function statedImplementKg(profile: UserProfile, kind: 'dumbbell' | 'single_implement' | 'improvised'): number | null {
+  return statedKgForKind(profile, kind)
+}
+
+export function prescribeAddedLoad(
+  entry: ExerciseEntry,
+  profile: UserProfile,
+  options: {
+    repRangeLabel?: string
+    phase: string
+    isDeload: boolean
+    isCalibrationWeek?: boolean
+  },
+): AddedLoadPrescription | null {
+  const allowance = addedLoadAllowance(entry, profile, options)
+  if (!allowance) return null
+  const experience = profile.training_experience || 'novice'
+  const fraction = ADDED_LOAD_BODYWEIGHT_FRACTION[experience] ?? 0
+  const body = resolveBodyBasis(profile)
+  // Per-movement, because a dip is not a pull-up. See added_load_scale's own
+  // comment in exercise-db.ts; absent means 1.0, so the three-line change
+  // that added dips could not silently alter pull-ups.
+  const movementScale = entry.added_load_scale ?? 1
+  const phaseScale = ADDED_LOAD_PHASE_SCALE[options.phase] ?? 1
+  const kg = Math.min(body.weightKg * fraction * movementScale * phaseScale, allowance.maxKg)
 
   // Plate-rounded — a number nobody can actually load is worse than no
   // number. Below one plate pair, prescribe plain bodyweight instead.

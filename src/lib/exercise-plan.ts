@@ -5,7 +5,7 @@ import type {
   ConstraintTrace, ConstraintTraceEntry, PlanResult, TrainingExperience,
 } from './types'
 import { getAppNow, getLocalDateString } from './dev-clock'
-import { EXERCISE_DATABASE, INJURED_JOINTS, getMovementFamily, isGenuineDuplicate, getVolumeRole, muscleGroupsOf, meetsCapabilityRequirement, getExerciseId, contraindicatedJoints, isContraindicatedFor, isIndicatedFor, isRehabOnly, warmupSuitsDay, isBandEquipped, isBallisticMovement, jointListDisplay, NEAREST_PATTERN_FALLBACK, EXPLOSIVE_PREP_GROUPS, type ExerciseEntry, type MovementPattern, type AngleVector, type VolumeRole, type MuscleGroup, getExerciseEntry } from './exercise-db'
+import { EXERCISE_DATABASE, INJURED_JOINTS, getMovementFamily, isGenuineDuplicate, getVolumeRole, muscleGroupsOf, meetsCapabilityRequirement, getExerciseId, contraindicatedJoints, isContraindicatedFor, isIndicatedFor, isRehabOnly, warmupSuitsDay, dayLiftPatterns, isPulseRaiser, isBandEquipped, isBallisticMovement, jointListDisplay, NEAREST_PATTERN_FALLBACK, EXPLOSIVE_PREP_GROUPS, type ExerciseEntry, type MovementPattern, type AngleVector, type VolumeRole, type MuscleGroup, getExerciseEntry } from './exercise-db'
 import {
   getExperienceConfig, getSkillDemand, isSkillAppropriate, applyRepFloor,
   type ExperienceConfig,
@@ -3618,7 +3618,20 @@ function selectExercisesForTrack(
   // rather than a second one invented beside it.
   if (rehab) requiredNames.add(rehab.name)
 
-  return { primer, rehab, main: selected, requiredNames, uncoveredPatterns, selectionNotes }
+  // THE DAY'S OWN LIFTS DECIDE (the lead's review, 4 Dec 2026: one definition of "suits the day" for every route). The
+  // primer was picked from the track's planned patterns before the lifts existed; once they do, a drill that suits
+  // none of them is replaced by one that does, else a whole-body pulse raiser, never other work. A drill that is the
+  // day's rehab for a flagged joint stays (it is the rehab slot). Only shuffles when a replacement is needed, so a day
+  // that already fits draws nothing extra.
+  const liftPatterns = dayLiftPatterns(selected.map(e => e.name))
+  let dayPrimer = primer
+  if (liftPatterns.length > 0 && !primerIsRehab && (!dayPrimer || !warmupSuitsDay(dayPrimer, liftPatterns))) {
+    const fits = pool.filter(e => e.mechanics_tier === 'primer' && warmupSuitsDay(e, liftPatterns) && !usedGroups.has(getMovementFamily(e)))
+    const specific = fits.filter(e => !isPulseRaiser(e))
+    const from = specific.length > 0 ? specific : fits
+    if (from.length > 0) dayPrimer = shuffle(from.filter(e => !weeklyUsed.has(e.name)))[0] ?? shuffle(from)[0]
+  }
+  return { primer: dayPrimer, rehab, main: selected, requiredNames, uncoveredPatterns, selectionNotes }
 }
 
 // ---------------------------------------------------------------------------
@@ -8893,7 +8906,7 @@ export function generateMesocycle(
             // A WARM-UP ROTATES ONLY TO A WARM-UP THAT SUITS THIS DAY (4 Dec 2026): the 'conditioning' group holds Band
             // Pull-Aparts beside ankle, wrist and hip drills, so a pull day took Ankle Alphabet at the block change.
             if (base?.mechanics_tier === 'primer') {
-              const dayPatterns = day.exercises.map(o => findEntry(o.name)).filter((o): o is ExerciseEntry => !!o && o.mechanics_tier !== 'primer').map(o => o.movement_pattern)
+              const dayPatterns = dayLiftPatterns(day.exercises.map(o => o.name))
               return rotationPool.filter(e => e.mechanics_tier !== 'primer' || warmupSuitsDay(e, dayPatterns))
             }
             return rotationPool

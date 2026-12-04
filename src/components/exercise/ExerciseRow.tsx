@@ -22,7 +22,7 @@ import { AddedLoadChip } from './AddedLoadChip'
 import { CalibrationCue } from './CalibrationCue'
 import { SetGrid, type SetGridProps } from './SetGrid'
 import type { Exercise, ExerciseSetLog } from '@/lib/types'
-import type { AddedLoadSource } from '@/lib/bodyweight-progression'
+import type { BodyweightAllowance } from '@/lib/bodyweight-progression'
 
 // ---------------------------------------------------------------------------
 // The repeated unit for the today view's exercise list (LAYOUT-DESIGN.md
@@ -40,12 +40,12 @@ export interface ExerciseRowProps {
   dayName: string
   supersetLabel?: string
   loadSource: LoadSource | undefined
-  progressionNote?: { note: string; didProgress: boolean; bodyweight?: { kind: string; offerKg?: number } }
+  progressionNote?: { note: string; didProgress: boolean; bodyweight?: { kind: string; offerKg?: number; fromKg?: number } }
   /**
    * A BODYWEIGHT LIFT COUNTED IN REPS (bodyweight-progression.ts, 4 Dec 2026): what opens added weight to him, for the
    * effort words and the next-set line. Null or absent on every other row.
    */
-  bodyweightLift?: { addedLoad: AddedLoadSource | null } | null
+  bodyweightLift?: { allowance: BodyweightAllowance | null; belted: boolean } | null
   /** Takes the offered added weight for TODAY only: the row then carries it, and the box logs it as added weight. */
   onAcceptAddedOffer?: (kg: number) => void
   /** The offer was taken today: the line says so instead of offering again. */
@@ -376,7 +376,7 @@ export function ExerciseRow({
         {progressionNote && (progressionNote.bodyweight || ex.suggested_added_load_kg != null) && (
           <div className="flex flex-col gap-1" data-testid="bodyweight-next-step" data-kind={progressionNote.bodyweight?.kind ?? 'added'}>
             <span className={`text-[0.625rem] italic ${progressionNote.didProgress ? 'text-primary-text' : 'text-muted-foreground/80'}`}>
-              {addedOfferTaken ? `+${progressionNote.bodyweight?.offerKg ?? ''} kg added for today: log the reps you get, and the weight moves on from there.` : progressionNote.note}
+              {addedOfferTaken ? `+${progressionNote.bodyweight?.offerKg ?? ''} kg for today: log the reps you get, and the next step is offered from there.` : progressionNote.note}
             </span>
             {progressionNote.bodyweight?.kind === 'add_load' && progressionNote.bodyweight.offerKg != null && onAcceptAddedOffer && !addedOfferTaken && (
               <button
@@ -385,7 +385,7 @@ export function ExerciseRow({
                 onClick={() => onAcceptAddedOffer(progressionNote.bodyweight!.offerKg!)}
                 className="self-start min-h-11 rounded-full border border-primary px-3 text-[0.75rem] font-medium text-primary-text"
               >
-                Add {progressionNote.bodyweight.offerKg} kg today
+                Add {progressionNote.bodyweight.offerKg - (progressionNote.bodyweight.fromKg ?? 0)} kg today
               </button>
             )}
           </div>

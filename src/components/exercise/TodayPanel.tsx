@@ -17,7 +17,7 @@ import { exerciseCoachLine } from '@/lib/exercise-coach-line'
 import { carriedWeightFor } from '@/lib/set-row'
 import { isExternallyLoaded, splitLoadDisplay, plateStepKg, loadingMode } from '@/lib/load-prescription'
 import { getDoubleProgressionRecommendation, getAddedLoadProgression } from '@/lib/progression-engine'
-import { todaysCardWeights, liveRowExercise, parseRepsHigh, workingCtx, isBodyweightRepLift, addedLoadSourceOf, type CardNote } from '@/lib/todays-card-weights'
+import { todaysCardWeights, liveRowExercise, parseRepsHigh, workingCtx, isBodyweightRepLift, bodyweightAllowanceOf, type CardNote } from '@/lib/todays-card-weights'
 import { liveWeekPlanOf, baseWeekLine } from '@/lib/plan-week'
 import { groupExercises, isConditioningDay, mainLiftGroupIndex, resolveCalibrationAnchorIndex, computeSessionSummary, summaryAsItStands, normalizeWarmup, plannedSetProgress, type ExerciseGroup } from '@/lib/session-derive'
 import { supersetTurn, restAfterSupersetSet, type SupersetMember } from '@/lib/superset-turn'
@@ -2579,7 +2579,11 @@ function ExerciseList({
       // can mean something. Not a deload (light on purpose), not the calibration week (already a search).
       askEffort: asksEffort(ex, currentMesoWeekObj),
       // A BODYWEIGHT LIFT IN REPS (4 Dec 2026): its effort words, the next-set line and the added-load offer.
-      bodyweightLift: isBodyweightRepLift(ex) ? { addedLoad: addedLoadSourceOf(ex, profile, mesocycle) } : null,
+      // One allowance (the plan's own gates for a belt) for the offer, the next-set line and the effort words.
+      bodyweightLift: isBodyweightRepLift(ex) ? {
+        allowance: bodyweightAllowanceOf(ex, { profile, mesocycle, currentWeek: currentMesoWeekObj, layoff }),
+        belted: rowEx.suggested_added_load_kg != null,
+      } : null,
       onAcceptAddedOffer: onAcceptAddedOffer ? (kg: number) => onAcceptAddedOffer(ex.name, kg) : undefined,
       addedOfferTaken: takenOffers[ex.name] != null,
       onOpenPlateCalc,

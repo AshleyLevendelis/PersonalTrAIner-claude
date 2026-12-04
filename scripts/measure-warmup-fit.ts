@@ -18,7 +18,7 @@ const quiet = <T,>(fn: () => T): T => {
   console.debug = () => {}; console.warn = () => {}; console.log = () => {}
   try { return fn() } finally { console.debug = d; console.warn = w; console.log = l }
 }
-let plans = 0, days = 0, offDay = 0, offDayUninjured = 0, rehabSlots = 0, injuredDays = 0, rehabCovered = 0, generalDays = 0, injuryDrillDays = 0
+let plans = 0, days = 0, primerless = 0, offDay = 0, offDayUninjured = 0, rehabSlots = 0, injuredDays = 0, rehabCovered = 0, generalDays = 0, injuryDrillDays = 0
 const offExamples = new Map<string, number>()
 const rehabPrint = createHash('sha1')
 const combos = generateAllCombinations().filter((_, i) => i % 8 === 0)
@@ -33,6 +33,9 @@ for (const c of combos) {
     if (dayPatterns.size === 0) continue
     days++
     let off = false, general = false, injuryDrill = false
+    // A DAY WITH NO WARM-UP DRILL AT ALL (the lead's review): a fit-only rule must not buy fewer wrong drills with more
+    // days that have none.
+    if (!entries.some(x => x.en?.mechanics_tier === 'primer')) primerless++
     // THE INJURY ROUTE (his ruling, not touched here): every session of someone with a flagged joint carries a drill
     // indicated for it, a knee's on leg days only. Counted as covered days, whichever slot holds the drill.
     if (joints.size > 0) {
@@ -57,6 +60,7 @@ for (const c of combos) {
 console.log(`${plans} plans, ${days} training days (every week)`)
 console.log(`days with a warm-up drill that does not suit the day: ${offDay} (${(100 * offDay / days).toFixed(2)}%), ${offDayUninjured} of them with no injury`)
 console.log(`  of which an injury drill (no warm-up pattern at all, e.g. Ankle Alphabet) in the ordinary slot: ${injuryDrillDays}`)
+console.log(`days with no warm-up drill at all: ${primerless} (${(100 * primerless / days).toFixed(2)}%)`)
 console.log(`days on a general pulse-raiser (step touches, marches) that is not specific to the day: ${generalDays}`)
 console.log(`injured profiles' days carrying a drill indicated for a flagged joint: ${rehabCovered} of ${injuredDays}`)
 console.log(`injury rehab slots (a drill indicated for a flagged joint): ${rehabSlots}, fingerprint ${rehabPrint.digest('hex').slice(0, 12)}`)

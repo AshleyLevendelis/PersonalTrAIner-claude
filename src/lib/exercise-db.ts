@@ -6641,6 +6641,8 @@ export function getSmartReplacements(
    * squat instead of your bench press" is baffling unless the app says why.
    */
   restingJoints: string[] = [],
+  /** The day's lifts' patterns (dayLiftPatterns), when the caller knows the day: a warm-up is swapped for one that suits it. */
+  dayPatterns?: string[],
 ): { exercise: ExerciseEntry; note: string }[] {
   const current = EXERCISE_DATABASE.find(
     e => e.name.toLowerCase() === exerciseName.toLowerCase()
@@ -6678,13 +6680,18 @@ export function getSmartReplacements(
   // list was every drill and Ankle Alphabet won a tie by catalogue order. The outgoing drill's own patterns stand in for
   // the day's (it was chosen for them); an injury drill being swapped out offers general prep, and a rehab drill for a
   // joint he has flagged keeps the other drills indicated for it.
-  const restingSet = new Set(restingJoints)
-  const currentIsRehab = current.mechanics_tier === 'primer' && isIndicatedFor(current, restingSet)
+  // A REHAB DRILL FOR A FLAGGED JOINT IS SWAPPED FOR A DRILL FOR THE SAME JOINT, and only that (the lead's review, SHOULD
+  // 10): the slot exists for the joint, so a general warm-up in its place drops the rehab. Otherwise the day's lifts'
+  // patterns (dayLiftPatterns) when the caller knows the day, else the outgoing drill's own (it was chosen for them).
+  const currentIsPrimer = current.mechanics_tier === 'primer'
+  const rehabJoints = currentIsPrimer ? new Set(restingJoints.filter(j => isIndicatedFor(current, new Set([j])))) : new Set<string>()
   const warmupFits = (e: ExerciseEntry) => {
-    if (current.mechanics_tier !== 'primer' || e.mechanics_tier !== 'primer') return true
-    if (currentIsRehab && isIndicatedFor(e, restingSet)) return true
-    const own = current.primer_pattern_affinity ?? []
-    return own.length === 0 ? (e.primer_pattern_affinity ?? []).length > 0 : warmupSuitsDay(e, own)
+    if (!currentIsPrimer) return true
+    // A warm-up slot takes a warm-up drill: never a lift, never cross-training.
+    if (e.mechanics_tier !== 'primer') return false
+    if (rehabJoints.size > 0) return isIndicatedFor(e, rehabJoints)
+    const patterns = dayPatterns && dayPatterns.length > 0 ? dayPatterns : (current.primer_pattern_affinity ?? [])
+    return patterns.length === 0 ? (e.primer_pattern_affinity ?? []).length > 0 : warmupSuitsDay(e, patterns)
   }
   const eligible = (e: ExerciseEntry, patterns: MovementPattern[]) => {
     if (excludedSet.has(e.name.toLowerCase())) return false
@@ -6715,6 +6722,9 @@ export function getSmartReplacements(
   // no fallback at all, while plan-build has had NEAREST_PATTERN_FALLBACK for
   // exactly this since long before traps existed. Any thin pattern could hit
   // the same wall; traps are just the one that did.
+  // A WARM-UP NEVER FALLS THROUGH TO OTHER WORK (the lead's review, SHOULD 9): warmupFits refuses anything that is not
+  // a warm-up drill, so the two stages below can only ever add drills for one; a whole-body pulse raiser already suits
+  // any day (warmupSuitsDay), so it is in the first stage whenever the pool has one.
   if (candidates.length === 0) {
     const fallback = NEAREST_PATTERN_FALLBACK[current.movement_pattern] ?? []
     if (fallback.length > 0) candidates = pool.filter(e => eligible(e, fallback))
@@ -6900,6 +6910,25 @@ export function warmupSuitsDay(entry: ExerciseEntry, dayPatterns: Iterable<strin
   if (affinity.includes('cardio')) return true
   const day = new Set(dayPatterns)
   return affinity.some(p => day.has(p))
+}
+
+/**
+ * THE DAY'S PATTERNS, ONE DEFINITION for every route that picks a warm-up (the lead's review, 4 Dec 2026): the movement
+ * patterns of the day's own lifts, warm-up drills left out. Generation, block rotation, swap and rebuild all ask
+ * warmupSuitsDay against this.
+ */
+export function dayLiftPatterns(names: Iterable<string>): string[] {
+  const out = new Set<string>()
+  for (const n of names) {
+    const e = getExerciseEntry(n)
+    if (e && e.mechanics_tier !== 'primer') out.add(e.movement_pattern)
+  }
+  return [...out]
+}
+
+/** A whole-body pulse raiser (step touches, marches): general prep, suits any day. */
+export function isPulseRaiser(entry: ExerciseEntry): boolean {
+  return entry.mechanics_tier === 'primer' && (entry.primer_pattern_affinity ?? []).includes('cardio')
 }
 
 /**

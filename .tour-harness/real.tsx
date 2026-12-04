@@ -659,18 +659,34 @@ const bwprLift = (() => {
 // up"). The INPUT is one earlier session, three days ago, of the bodyweight rep lift on today's card (a vertical pull
 // where there is one): every set at the top of the range, the top on 2 of 3, or 2 sets under the bottom. What the
 // card says of it is the app's (bodyweight-progression.ts).
+// ...and &bwstale=1, A PLAN SAVED BEFORE THE BELT RULE (21 Nov 2026, his own plan is older): the live week is a
+// muscle-building week whose pull holds 7-9 reps and no printed belt. Chosen as INPUT (what the saved plan holds); what
+// the card offers of it is the app's. The earlier session is put on a day of the SAME plan week, so it is comparable
+// (a session in the testing week is, rightly, read as no history).
 const BWNEXT = new URLSearchParams(location.search).get('bwnext')
+const BWSTALE = new URLSearchParams(location.search).get('bwstale') === '1'
+let bwDaysAgo = 3
 const bwNextTarget = (() => {
   if (!BWNEXT) return null
   const liveWeekNo = getActiveMesocycleWeek(profile.created_at as string, anchorDate(), mesocycle.length)
-  const day = mesocycle.find(w => w.week_number === liveWeekNo)?.days.find(d => d.day === DAYS[todayIdx])
+  const liveWk = mesocycle.find(w => w.week_number === liveWeekNo)
+  const day = liveWk?.days.find(d => d.day === DAYS[todayIdx])
   const bw = (day?.exercises ?? []).filter(e => isBodyweightRepLift(e))
   const ex = bw.find(e => getExerciseEntry(e.name)?.movement_pattern === 'vertical_pull') ?? bw[0]
   if (!ex) return null
+  if (BWSTALE && liveWk) {
+    liveWk.phase_label = 'Hypertrophy'
+    for (const d of liveWk.days) for (const e of d.exercises) if (e.name === ex.name) { e.reps = '7-9'; delete e.suggested_added_load_kg }
+  }
+  for (let back = 1; back <= 6; back++) {
+    const at = new Date(anchorDate()); at.setDate(at.getDate() - back)
+    if (getActiveMesocycleWeek(profile.created_at as string, at, mesocycle.length) === liveWeekNo) { bwDaysAgo = back; break }
+  }
   const [lo, hi] = ((ex.reps.match(/\d+/g) ?? ['8', '10']).map(Number) as number[])
   const top = hi ?? lo
   const reps = BWNEXT === 'top' ? Array(ex.sets).fill(top) : BWNEXT === 'two' ? [top, top, top - 1, ...Array(Math.max(0, ex.sets - 3)).fill(top)].slice(0, ex.sets) : [lo - 2, lo - 1, lo, ...Array(Math.max(0, ex.sets - 3)).fill(lo)].slice(0, ex.sets)
-  return { kind: BWNEXT, name: ex.name, sets: ex.sets, reps, lo, hi: top, liveWeek: liveWeekNo, takesAdded: getExerciseEntry(ex.name)?.accepts_added_load === true }
+  const wk = mesocycle.find(w => w.week_number === liveWeekNo)
+  return { kind: BWNEXT, name: ex.name, sets: ex.sets, reps, lo, hi: top, liveWeek: liveWeekNo, takesAdded: getExerciseEntry(ex.name)?.accepts_added_load === true, phase: wk?.phase_label ?? null, daysAgo: bwDaysAgo }
 })()
 ;(window as unknown as { __bwNextTarget: unknown }).__bwNextTarget = bwNextTarget
 const awayTarget = (() => {
@@ -1097,7 +1113,7 @@ const db: Db = {
     // check that only ever sees reps would pass with that branch deleted.
     ...(bwNextTarget
       ? bwNextTarget.reps.map((r, i) => {
-          const at = daysAgo(3); at.setHours(10, i, 0, 0)
+          const at = daysAgo(bwDaysAgo); at.setHours(10, i, 0, 0)
           return {
             id: `bwn${i}`, user_id: PROFILE_ID, session_id: 'sess-bwnext',
             exercise_id: getExerciseId(bwNextTarget.name), exercise_name: bwNextTarget.name,
