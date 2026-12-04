@@ -8,7 +8,7 @@
 //      seconds", "rest timer 60s", "start the stopwatch") is answered by the APP before the coach, like "open the plate
 //      calculator" (open-request.ts): the countdown starts at that length on Tools, and the chat keeps a line with a
 //      button to open it again. A bare "start a timer" opens the timers.
-//   2. secondsNamed: the length a sentence names ("40s", "40-second", "2 minutes", "1:30", "a minute").
+//   2. countdownOffered: a coach sentence offering a timer of a length ("a 40-second timer"), for the reply's button.
 //   3. timerLineInReply: the app's own line read back after a reload, so its button comes back.
 // ---------------------------------------------------------------------------
 
@@ -21,39 +21,54 @@ export type TimerRequest =
 const MIN_S = 5
 const MAX_S = 3600
 
-/** The length a piece of text names, in seconds, or null: "40s", "40-second", "90 secs", "2 minutes", "1:30", "a minute and a half". */
-export function secondsNamed(text: string | null | undefined): number | null {
-  const t = (text ?? '').toLowerCase().replace(/[’]/g, "'")
+/**
+ * A LENGTH, in seconds: "40s", "40 sec", "40-second", "90 seconds", "2 min", "2 minutes", "1.5 minute" (90), "1 minute 30"
+ * (90), "1:30" (90). "m" alone is never minutes (a metre, a mark); a clock time is not a length (the reply reader skips a
+ * sentence with "at", am/pm or "tonight"). Null when none, or outside 5 seconds to an hour.
+ */
+const LENGTH = String.raw`(?:(\d{1,2}):([0-5]\d)|(\d{1,2}(?:\.\d+)?)\s*-?\s*(?:minutes?|mins?)(?:\s+(?:and\s+)?(\d{1,2})(?:\s*-?\s*(?:seconds?|secs?|s))?)?|(\d{1,4})\s*-?\s*(?:seconds?|secs?|s))`
+function secondsOf(m: RegExpExecArray, at: number): number | null {
   let s: number | null = null
-  const clock = /\b(\d{1,2}):([0-5]\d)\b/.exec(t)
-  const min = /\b(\d{1,2}(?:\.5)?)\s*-?\s*(?:m|mins?|minutes?)\b/.exec(t)
-  const sec = /\b(\d{1,4})\s*-?\s*(?:s|secs?|seconds?)\b/.exec(t)
-  if (clock) s = Number(clock[1]) * 60 + Number(clock[2])
-  else if (min) s = Math.round(Number(min[1]) * 60) + (sec && sec.index > min.index ? Number(sec[1]) : 0)
-  else if (sec) s = Number(sec[1])
-  else if (/\b(?:a|one) minute and a half\b|\bminute and a half\b/.test(t)) s = 90
-  else if (/\bhalf a minute\b/.test(t)) s = 30
-  else if (/\b(?:a|one) minute\b/.test(t)) s = 60
+  if (m[at] != null) s = Number(m[at]) * 60 + Number(m[at + 1])
+  else if (m[at + 2] != null) s = Math.round(Number(m[at + 2]) * 60) + (m[at + 3] != null ? Number(m[at + 3]) : 0)
+  else if (m[at + 4] != null) s = Number(m[at + 4])
   return s != null && s >= MIN_S && s <= MAX_S ? s : null
 }
 
-// The ask, at the start (after a "can you" or "please"), or the timer named first ("countdown 90 seconds", "rest timer 60s").
-const ASK = /^(?:(?:hey|ok|okay)[,!]?\s+)?(?:(?:can|could|would|will) you\s+|please\s+|can i\s+|let me\s+|i want to\s+|i'd like to\s+)?(?:start|set|run|begin|kick off|put on|give me|get me|time me|do)\b/
-const TIMER_FIRST = /^(?:a\s+)?(?:[\d:.]+\s*-?\s*(?:s|secs?|seconds?|m|mins?|minutes?)?\s+)?(?:rest\s+)?(?:timer|countdown|count down|stopwatch|stop watch|lap timer)\b/
+/** A countdown a coach sentence offers: the length ATTACHED to the timer ("a 40-second timer", "a countdown of 90 seconds"). */
+const ATTACHED = new RegExp(String.raw`\b${LENGTH}\s*-?\s*(?:rest\s+)?(?:timer|countdown)\b|\b(?:timer|countdown)\s+(?:of|for)\s+${LENGTH}`, 'i')
+export function countdownOffered(sentence: string): number | null {
+  const m = ATTACHED.exec(sentence)
+  if (!m) return null
+  return secondsOf(m, m[1] != null || m[3] != null || m[5] != null ? 1 : 6)
+}
 
-/** A plain ask to start a timer, or null. Only a short ask: "how long should my rest be?" is the coach's. */
+/**
+ * THE WHOLE MESSAGE IS A BARE COMMAND, OR IT IS THE COACH'S (the lead's second review, 4 Dec 2026: "do i stop the timer
+ * if i get chest pain" and "rest timer was 60s too short" were taken for asks). Trimmed, case-folded, with an optional
+ * please / thanks and emoji around it, the message must be exactly one of:
+ *   (start|set|run) [me] [a|an] <length> (timer|countdown)      "Start a 40s timer", "set a 2 minute timer"
+ *   countdown <length>                                          "countdown 90 seconds"
+ *   start [the] (stopwatch|lap timer)
+ *   start a timer | open the timer(s)                           opens the timers
+ * No question, no "do/can I", no second clause, no "?": anything else goes to the coach untouched.
+ */
+const POLITE = /^(?:(?:please|pls|plz|thanks|thank you|cheers|ta)[,!.\s]+)+|(?:[,!.\s]+(?:please|pls|plz|thanks|thank you|cheers|ta))+$/g
+const COUNTDOWN_CMD = new RegExp(String.raw`^(?:(?:start|set|run)(?: me)?(?: an?)? ${LENGTH}\s*-?\s*(?:timer|countdown)|countdown ${LENGTH})$`)
 export function parseTimerRequest(text: string): TimerRequest | null {
-  // "Can you start a 40s timer?" is an ask; a question ABOUT timers ("how long should my rest timer be?") never starts with
-  // the ask's verb, so it is the coach's.
-  const t = (text ?? '').trim().toLowerCase().replace(/[’]/g, "'").replace(/[.!?]+$/, '')
-  if (!t || t.length > 60) return null
-  if (!ASK.test(t) && !TIMER_FIRST.test(t)) return null
-  if (/\blap[- ]?timer\b/.test(t)) return { kind: 'lap' }
-  if (/\bstop ?watch\b/.test(t)) return { kind: 'stopwatch' }
-  if (!/\b(?:timer|countdown|count down)\b/.test(t) && !/^time me\b/.test(t)) return null
-  const seconds = secondsNamed(t)
-  if (seconds != null) return { kind: 'countdown', seconds }
-  return /^time me\b/.test(t) ? { kind: 'stopwatch' } : { kind: 'open' }
+  const t = (text ?? '').trim().toLowerCase().replace(/[’]/g, "'").replace(/\p{Extended_Pictographic}|\u{FE0F}/gu, '').trim()
+    .replace(POLITE, '').replace(/[.!]+$/, '').trim()
+  // No separate "?" rule: every pattern below is anchored to the whole message, so a "?" anywhere fails all of them.
+  if (!t) return null
+  const m = COUNTDOWN_CMD.exec(t)
+  if (m) {
+    const seconds = secondsOf(m, m[1] != null || m[3] != null || m[5] != null ? 1 : 6)
+    return seconds != null ? { kind: 'countdown', seconds } : null
+  }
+  if (/^start (?:the )?(?:stop ?watch)$/.test(t)) return { kind: 'stopwatch' }
+  if (/^start (?:the )?lap timer$/.test(t)) return { kind: 'lap' }
+  if (/^(?:start a timer|open (?:the )?timers?)$/.test(t)) return { kind: 'open' }
+  return null
 }
 
 /** "40s", "1 min 30s", "2 min": how a length is said on the line and the buttons. */
@@ -72,10 +87,14 @@ export function timerStartedLine(req: TimerRequest): string {
   return 'Opened the timers.'
 }
 
-/** A round is running: a countdown would wipe it, so the line says so and its button opens the round. */
-export const ROUND_RUNNING_LINE = 'A round is already running, so I left it going. Opened the timers.'
+/** SOMETHING IS ALREADY RUNNING: a countdown, stopwatch, lap timer or round is never replaced (the lead's second review:
+ * a timer ask wiped a running, tagged jog countdown). The app starts nothing and says so; its button opens it. */
+export type LiveTimer = 'countdown' | 'stopwatch' | 'lap timer' | 'round'
+export function timerRunningLine(live: LiveTimer): string {
+  return `A ${live} is running · Open it`
+}
 
 /** The line read back (after a reload), so its "Open the timer" button comes back with it. */
 export function timerLineInReply(content: string): boolean {
-  return /^(?:Started a (?:\d+ min(?: \d+s)?|\d+s) countdown|Started the stopwatch|Started the lap timer|Opened the timers|A round is already running, so I left it going\. Opened the timers)\.$/.test((content ?? '').trim())
+  return /^(?:(?:Started a (?:\d+ min(?: \d+s)?|\d+s) countdown|Started the stopwatch|Started the lap timer|Opened the timers)\.|A (?:countdown|stopwatch|lap timer|round) is running · Open it)$/.test((content ?? '').trim())
 }

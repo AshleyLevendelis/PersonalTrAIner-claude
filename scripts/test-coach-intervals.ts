@@ -59,9 +59,9 @@ check('a full round beats a timer word in the same reply (the numbers are the mo
 
 // §4 The chat draws the button from the coach's own words and starts that round (source; the driver taps it)
 const src = readFileSync('src/components/ChatAssistant.tsx', 'utf8').replace(/\/\/.*$/gm, '')
-check('a coach bubble is read with parseTimerSuggestion(, and only a coach bubble', /msg\.role === 'assistant' \? parseTimerSuggestion\(msg\.content\)/.test(src))
+check('a coach bubble is read with parseTimerSuggestion(, only a coach bubble, and only the last one', /msg\.role === 'assistant' && i === messages\.length - 1 \? parseTimerSuggestion\(msg\.content\)/.test(src))
 check('a stopwatch or lap timer starts in one step (startClock()', /timers\.startClock\(/.test(src))
-check('...and never over a live round (the round is opened instead)', /else if \(roundLive\)/.test(src))
+check('...and never over a live round or any running timer (it is opened instead)', /const liveTimer: LiveTimer \| null = roundLive \? 'round'/.test(src) && /if \(liveTimer\) \{ openTimers\(\); return \}/.test(src))
 const coach = readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8')
 check('...and that asked to start one, it CAN: no "cannot", no sending him to Tools', /WHEN HE ASKS YOU TO START A TIMER, YOU CAN/.test(coach) && /Never say you can't start it, never tell him to go to Tools or tap Timers/.test(coach))
 check('the coach is told to name the timer it suggests', /A TIMER YOU SUGGEST STARTS FROM YOUR MESSAGE/.test(coach) && /"the stopwatch"/.test(coach) && /"the lap timer"/.test(coach))

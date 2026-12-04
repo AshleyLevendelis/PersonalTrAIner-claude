@@ -2,7 +2,7 @@
 //   A. "Why is ankle alphabet a warm up on my upper pull & Core day?" with no reason about HIM: the APP answers (it
 //      cannot see why, and offers the swap), and the model is never asked, so it cannot invent a story.
 //   B. A reason about him (the main lift) goes to the model as the app's reason, in the prompt.
-//   C. A repeat "how's your energy?" after the hello asked, when he did not raise it, leaves the reply at the exit door.
+//   D. The coach is told the hello already asked (ALREADY ASKED TODAY); no code rewrites its reply (the lead's second review).
 // Run with: npm run verify:chat-hello-dec4
 const realFetch = globalThis.fetch;
 let script: string[] = [];
@@ -45,7 +45,7 @@ check("A1. his question gets the app's answer: it can't see why, and won't guess
 check("A2. ...with the swap offered on a button", /\[QUICK_REPLIES: "Swap Ankle Alphabet" \| "Keep it"\]/.test(a.body.reply ?? ""), a.body);
 check("A3. ...and the model was never asked, so no story", modelCalls === 0 && !/beating|blood|recovery/i.test(a.body.reply ?? ""), { modelCalls, reply: a.body.reply });
 
-const b = await turn("Why are chin-ups in my plan today?", ["The main lift of the day: the session is built around chin-ups."]);
+const b = await turn("Why are chin-ups in my plan today?", ["The main lift of the day: the session is built around chin-ups."], { day_of_week: "Friday" });
 check("B1. a reason about him goes to the coach", modelCalls > 0 && b.status === 200, { modelCalls, body: b.body });
 check("B2. ...as the app's own reason, in the prompt", /WHY CHIN-UPS IS IN HIS PLAN, the app's own reason/.test(lastPrompt) && /The main lift of the day/.test(lastPrompt));
 check("B3. ...with the rule against a story of its own", /NEVER A STORY OF YOUR OWN FOR WHY AN EXERCISE IS IN THEIR PLAN/.test(lastPrompt));
@@ -56,14 +56,12 @@ check("C1. a question about pain is never given the plan line: it reaches the co
 const REPEAT = "Today is about quality pulls: full hang on every Chin-Up. How's your energy feeling heading into this session?\n[QUICK_REPLIES: \"Feeling good\" | \"A bit tired\" | \"Short on time\"]";
 const asked = { feeling_asked_today: { question: "Feeling good for it?", clock: "5:49 AM", answer: null } };
 const d = await turn("What should I focus on today to get the most out of my workout?", [REPEAT], asked);
-check("D1. after the hello asked, the repeat question leaves the reply, its buttons with it", d.status === 200 && /full hang/.test(d.body.reply ?? "") && !/energy/i.test(d.body.reply ?? "") && !/QUICK_REPLIES/.test(d.body.reply ?? ""), d.body);
+check("D1. the coach's reply leaves the real door as written: the exit-door feeling guard was removed (the lead's second review)", d.status === 200 && /energy/i.test(d.body.reply ?? "") && /full hang/.test(d.body.reply ?? ""), d.body);
 check("D2. ...and the coach was told, in its CONTEXT", /ALREADY ASKED TODAY: at 5:49 AM today he was asked \\?"Feeling good for it\?/.test(lastPrompt));
-const e = await turn("What should I focus on today to get the most out of my workout?", [REPEAT]);
-check("D3. not asked today: the question stays", /energy/i.test(e.body.reply ?? ""), e.body);
 
 const TIMER = "Starting a 40-second timer for you now. The stopwatch will run for 40 seconds — use it for your rest between sets or to time your side planks. How are the rest of your pulling sets feeling this morning?";
 const f = await turn("can you time my rest between the chin up sets, 40 seconds", [TIMER], { feeling_asked_today: { question: "Feeling good for it?", clock: "5:49 AM", answer: "Feeling good" } });
-check("E1. his 07:27 reply through the real door: no claim, no feeling question, the app's one-tap line", f.status === 200 && f.body.reply === "A 40s countdown is one tap below.", f.body);
+check("E1. his 07:27 reply through the real door is not rewritten: the coach is told instead (the claim rewrite was removed)", f.status === 200 && /40-second timer/.test(f.body.reply ?? ""), f.body);
 check("E2. ...and the coach is told the app starts timers", /THE APP STARTS TIMERS, NEVER YOU/.test(lastPrompt));
 
 console.log(`\n${ran} checks ran, ${failures} failed.`);

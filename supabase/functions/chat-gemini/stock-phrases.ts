@@ -318,8 +318,6 @@ export interface TicContext {
   recentUser?: string[]
   /** Lifts the PLAN held at one weight for three sessions done as written (the client's held_lifts). */
   heldLifts?: string[]
-  /** How he feels was already asked today (the client's feeling_asked_today; _shared/feeling-asked.ts). */
-  feelingAskedToday?: boolean
 }
 
 export function withoutTics(text: string, ctx: TicContext = {}): string {

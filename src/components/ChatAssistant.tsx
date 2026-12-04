@@ -105,7 +105,7 @@ import { appAsksFirst } from '@/lib/app-asks-first'
 import { logDayFor, refusalToTakeOff, type PastLogDay } from '@/lib/chat-log-date'
 import { planStartDate } from '@/lib/program-calendar'
 import { feelingAskedToday } from '@/lib/feeling-asked'
-import { parseTimerRequest, timerStartedLine, timerLineInReply, lengthLabel, ROUND_RUNNING_LINE, type TimerRequest } from '@/lib/timer-request'
+import { parseTimerRequest, timerStartedLine, timerLineInReply, timerRunningLine, lengthLabel, type TimerRequest, type LiveTimer } from '@/lib/timer-request'
 import { whyInYourPlanFor } from '@/lib/why-in-plan'
 import { ask, whichOne, didNotSave, bestReadingOf, recordPhrase, weeksOnPlanSentence, turnedDownLine, whenSaid, NOT_LOADED_YET, WEEK_NOT_LOADED, RECEIPTS, RECEIPTS_UNDONE, SESSION_KIND_BLOCK_ADDED, sessionKindOtherDayDone, LOG_WORDS, OFFER_UNREACHABLE, SCOPE, MORE_MEALS, DAY_MOVE, REBALANCE, PLAN_RESTART, layoffCardLine, coachShortcutLabel, opensTodaysSession, READY_YES } from '@/lib/coach-voice'
 import { layoffStatus, NO_LAYOFF, easesWeights, type LayoffStatus } from '@/lib/layoff'
@@ -2559,7 +2559,11 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         // EVERY DAY'S OCCURRENCE, each with that day's own reason (the lead's review: the same drill can be on two days
         // for two reasons), read off the profile the pool is built from so an ease-off's rehab drill has its reason.
         const out: { name: string; day: string; focus: string; reason: string | null; specific: boolean }[] = []
-        for (const d of liveWeekDays) for (const e of d.exercises) {
+        // TODAY AND THE NEXT SIX DAYS FIRST (the lead's second review), so the cap never drops the days he asks about.
+        const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+        const todayAt = WEEKDAYS.indexOf(nowForToday.toLocaleDateString('en-US', { weekday: 'long' }))
+        const fromToday = (d: { day: string }) => (WEEKDAYS.indexOf(d.day) - todayAt + 7) % 7
+        for (const d of [...liveWeekDays].sort((a, b) => fromToday(a) - fromToday(b))) for (const e of d.exercises) {
           if (out.length >= 60) break
           const entry = getExerciseEntry(e.name)
           const why = entry ? whyInYourPlanFor(entry, e, poolProfile) : null
@@ -10552,11 +10556,21 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
   // lap timer starts at once and its sheet opens on Tools, the way the dock's timer chip opens it. A live round is
   // never wiped for one: the button then says the round is running and opens it.
   const roundLive = timers.mode === 'round' && !!timers.roundConfig && (timers.running || timers.isRoundComplete || timers.isActive)
+  // WHATEVER IS RUNNING IS NEVER REPLACED (the lead's second review, 4 Dec 2026: a timer ask wiped a running, tagged jog
+  // countdown). A countdown, stopwatch, lap timer or round in progress (paused counts) is opened, never restarted.
+  const liveTimer: LiveTimer | null = roundLive ? 'round'
+    : timers.mode !== 'round' && (timers.running || (timers.isActive && !timers.isCountdownDone))
+      ? (timers.mode === 'countdown' ? 'countdown' : timers.mode === 'lap' ? 'lap timer' : 'stopwatch')
+      : null
+  const openTimers = () => {
+    if (roundLive) timers.setRoundFullScreen(true)
+    else timers.requestScreenOpen()
+    window.location.hash = tabHash('tools')
+  }
   const startSuggestedTimer = (suggestion: TimerSuggestion) => {
+    if (liveTimer) { openTimers(); return }
     if (suggestion.kind === 'round') {
-      if (!roundLive) timers.startRound({ ...suggestion.config, leadInSeconds: intervalLeadIn })
-      timers.setRoundFullScreen(true)
-    } else if (roundLive) {
+      timers.startRound({ ...suggestion.config, leadInSeconds: intervalLeadIn })
       timers.setRoundFullScreen(true)
     } else if (suggestion.kind === 'countdown') {
       timers.startCountdown(suggestion.seconds * 1000)
@@ -10568,32 +10582,23 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     window.location.hash = tabHash('tools')
   }
   const timerButtonLabel = (suggestion: TimerSuggestion): string => {
+    if (liveTimer) return timerRunningLine(liveTimer)
     if (suggestion.kind === 'round') return `${blockShape(suggestion.config)} · ${startLabel(intervalLeadIn)}`
-    if (roundLive) return 'A round is running · Open it'
     if (suggestion.kind === 'countdown') return `Start a ${lengthLabel(suggestion.seconds)} countdown`
     return suggestion.kind === 'lap' ? 'Start the lap timer' : 'Start the stopwatch'
   }
   /**
-   * "START A 40S TIMER" (his live report, 4 Dec 2026): the app starts it, never the coach (timer-request.ts). A live
-   * round is never wiped: the line then says it is running, and its button opens it.
+   * "START A 40S TIMER" (his live report, 4 Dec 2026): a bare command is the app's (timer-request.ts). Whatever is
+   * already running is left going: the line says so, and its button opens it.
    */
   const startRequestedTimer = (req: TimerRequest): string => {
-    if (req.kind === 'open' || roundLive) {
-      if (roundLive) timers.setRoundFullScreen(true)
-      else timers.requestScreenOpen()
-      window.location.hash = tabHash('tools')
-      return roundLive ? ROUND_RUNNING_LINE : timerStartedLine(req)
-    }
+    if (liveTimer) { openTimers(); return timerRunningLine(liveTimer) }
+    if (req.kind === 'open') { openTimers(); return timerStartedLine(req) }
     if (req.kind === 'countdown') timers.startCountdown(req.seconds * 1000)
     else timers.startClock(req.kind)
     timers.requestScreenOpen()
     window.location.hash = tabHash('tools')
     return timerStartedLine(req)
-  }
-  const openTimers = () => {
-    if (roundLive) timers.setRoundFullScreen(true)
-    else timers.requestScreenOpen()
-    window.location.hash = tabHash('tools')
   }
 
   /** The video buttons for the coach message at `index`: only under a reply to his how-to or video ask (exercise-video.ts). */
@@ -10868,7 +10873,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
                               // "SHOW ME A VIDEO" (his live test, 14 Nov 2026): the link is the app's, built from the
                               // exercise he named, never a URL the coach typed.
                               const videos = videoForReply(i)
-                              const suggestion = msg.role === 'assistant' ? parseTimerSuggestion(msg.content) : null
+                              // Only in the LAST coach message (the lead's second review): an old reply's numbers are not today's ask.
+                              const suggestion = msg.role === 'assistant' && i === messages.length - 1 ? parseTimerSuggestion(msg.content) : null
                               const timerButton = suggestion && (
                                 <button
                                   type="button"

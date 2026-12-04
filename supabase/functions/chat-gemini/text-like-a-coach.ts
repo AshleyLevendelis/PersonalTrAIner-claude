@@ -30,10 +30,6 @@
 // ---------------------------------------------------------------------------
 import { readLiftDoses } from '../_shared/dose-claim.ts'
 import { withoutTics, type TicContext } from './stock-phrases.ts'
-import { withoutRepeatFeelingQuestion } from '../_shared/feeling-asked.ts'
-import { readFeelingAsked } from './feeling-asked-line.ts'
-import { withoutTimerClaims } from './timer-claims.ts'
-import { mustNotRewrite } from './voice-pass.ts'
 
 /** A markdown header line — "# X" to "###### X" — becomes "X". */
 const HEADER = /^[ \t]{0,3}#{1,6}[ \t]+(.+?)[ \t]*#*[ \t]*$/gm
@@ -67,26 +63,15 @@ export function textLikeACoach(text: string, ctx: TicContext = {}): string {
     .replace(BOLD_STARS, '$1')
     .replace(BOLD_UNDERSCORES, '$1$2')
     .replace(/\n{3,}/g, '\n\n')
-  // ONE CHECK-IN A DAY (his live report, 4 Dec 2026): a second "how are you feeling?" today, when he did not raise it,
-  // goes, and its buttons with it.
-  // NO TIMER STARTED BY THE COACH (his live report, 4 Dec 2026): it has no timer tool; the app starts timers.
-  const out = withoutTimerClaims(withoutTics(plain, ctx))
-  // ONE READINESS CHECK-IN A DAY (his live report, 4 Dec 2026), NEVER IN A CONVERSATION ABOUT PAIN OR A SYMPTOM (the
-  // lead's review): not when this reply, his message or his last two, or the coach's last few turns are safety wording
-  // (voice-pass's own reading), so a triage question or a check-in after a referral is never touched.
-  if (!ctx.feelingAskedToday) return out
-  const safety = mustNotRewrite(out, ctx.userMessage ?? '')
-    || (ctx.recentUser ?? []).some(u => mustNotRewrite('', u))
-    || (ctx.recentCoach ?? []).some(c => mustNotRewrite(c, ''))
-  if (safety) return out
-  const fixed = withoutRepeatFeelingQuestion(out, true, ctx.userMessage)
-  if (fixed !== out) console.log('feeling-repeat removed=1')
-  return fixed
+  // ONE CHECK-IN A DAY and NO TIMER CLAIMS (his live report, 4 Dec 2026) are the coach's to follow, told in its
+  // CONTEXT and rules and judged by the exam: the code guards that rewrote replies here were removed on the lead's
+  // second review, because each narrowing of their word lists leaked into a pain conversation or a referral.
+  return withoutTics(plain, ctx)
 }
 
 /** What the door needs to know about the conversation, read off the request the client sent. */
 export function ticContextOf(request: unknown): TicContext {
-  const r = (request && typeof request === 'object' ? request : {}) as { context?: { display_name?: unknown; lift_doses?: unknown; held_lifts?: unknown; feeling_asked_today?: unknown }; history?: unknown; message?: unknown }
+  const r = (request && typeof request === 'object' ? request : {}) as { context?: { display_name?: unknown; lift_doses?: unknown; held_lifts?: unknown; }; history?: unknown; message?: unknown }
   const name = typeof r.context?.display_name === 'string' ? r.context.display_name : null
   const recentCoach = Array.isArray(r.history)
     ? r.history
@@ -102,7 +87,7 @@ export function ticContextOf(request: unknown): TicContext {
     : []
   const held = r.context && r.context.held_lifts
   const heldLifts = Array.isArray(held) ? held.filter((x): x is string => typeof x === 'string' && !!x.trim()).slice(0, 10) : []
-  return { name, recentCoach, userMessage: typeof r.message === 'string' ? r.message : null, liftDoses: readLiftDoses(r.context?.lift_doses), recentUser, heldLifts, feelingAskedToday: !!readFeelingAsked(r.context?.feeling_asked_today) }
+  return { name, recentCoach, userMessage: typeof r.message === 'string' ? r.message : null, liftDoses: readLiftDoses(r.context?.lift_doses), recentUser, heldLifts }
 }
 
 /**

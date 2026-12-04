@@ -12,7 +12,7 @@ import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
 import { SESSION_READY_CHIPS, READY_YES, opensTodaysSession } from '../src/lib/coach-voice'
 import * as serverMoments from '../supabase/functions/_shared/coach-moments.ts'
-import { feelingAskedToday, withoutRepeatFeelingQuestion, isFeelingQuestion, raisesFeeling, READY_ANSWERS } from '../src/lib/feeling-asked'
+import { feelingAskedToday, isFeelingQuestion, READY_ANSWERS } from '../src/lib/feeling-asked'
 import { textLikeACoach, ticContextOf } from '../supabase/functions/chat-gemini/text-like-a-coach.ts'
 import { feelingAskedLine } from '../supabase/functions/chat-gemini/feeling-asked-line.ts'
 import { videosForMessage } from '../src/lib/exercise-video'
@@ -20,9 +20,8 @@ import { pickUnprompted } from '../src/lib/coach-nudge'
 import { whyInPlanReply, whyInPlanLines, asksWhyInPlan } from '../supabase/functions/chat-gemini/why-in-plan-answer.ts'
 import { whyInYourPlanFor } from '../src/lib/why-in-plan'
 import { getExerciseEntry } from '../src/lib/exercise-db'
-import { parseTimerRequest, timerStartedLine, timerLineInReply, ROUND_RUNNING_LINE, secondsNamed } from '../src/lib/timer-request'
+import { parseTimerRequest, timerStartedLine, timerLineInReply, timerRunningLine, countdownOffered } from '../src/lib/timer-request'
 import { parseTimerSuggestion } from '../src/lib/timer-engine'
-import { withoutTimerClaims, timerClaimIn, TIMER_CLAIM_FLOOR } from '../supabase/functions/chat-gemini/timer-claims.ts'
 import { appAnswered, buttonsUnder } from './coach-exam-hard-rules'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -97,20 +96,14 @@ console.log('\n3. One check-in a day')
   check('...yesterday\'s does not count today', feelingAskedToday([{ ...helloRow, created_at: '2026-12-03T05:49:00Z' }], '2026-12-04', day) === null)
   check('...a hello rewritten in the coach\'s words still counts by its buttons', !!feelingAskedToday([{ ...helloRow, content: 'Morning! Chin-ups and rows today.' }], '2026-12-04', day))
   check('...a message that asks nothing about how he feels does not', feelingAskedToday([{ role: 'assistant', content: 'Nice work on the rows.', created_at: '2026-12-04T05:49:00Z' }], '2026-12-04', day) === null)
-  // The real 6:34 reply, his report.
-  const real = 'Today is about quality pulls: make every Chin-Up a full hang to chin over, and pause the cable row at your stomach. How\'s your energy feeling heading into this session?\n[QUICK_REPLIES: "Feeling good" | "A bit tired" | "Short on time"]'
-  const fixed = withoutRepeatFeelingQuestion(real, true, 'What should I focus on today to get the most out of my workout?')
-  check('his 6:34 reply loses the second question and its buttons', !/energy/i.test(fixed) && !/QUICK_REPLIES/.test(fixed) && /full hang/.test(fixed) && /pause the cable row/.test(fixed), fixed)
-  check('...but not when it was not asked today', withoutRepeatFeelingQuestion(real, false, 'What should I focus on today?') === real)
-  check('...and not when HE raised it', withoutRepeatFeelingQuestion(real, true, "I'm knackered, what should I focus on?") === real && raisesFeeling('slept badly'))
-  check('...other buttons stay', /QUICK_REPLIES: "Go deeper"/.test(withoutRepeatFeelingQuestion('Keep it crisp. How are you feeling today?\n[QUICK_REPLIES: "Go deeper"]', true, 'what matters today?')))
-  check('...a reply that is only the question is left as written', withoutRepeatFeelingQuestion('How are you feeling today?', true, 'hi') === 'How are you feeling today?')
-  check('...a question about something else is untouched', withoutRepeatFeelingQuestion('Rows first. Want the full session?', true, 'what first?') === 'Rows first. Want the full session?')
   check('the detector reads the questions it must (and not a statement)', isFeelingQuestion("How's your energy feeling heading into this session?") && isFeelingQuestion('Feeling good for it?') && isFeelingQuestion('How are you feeling today?') && isFeelingQuestion("How's your energy today?") && !isFeelingQuestion('Feeling good is the goal.'))
-  // The door: the reply leaves through textLikeACoach with the request's own field.
+  // THE EXIT-DOOR GUARD IS GONE (the lead's second review): the coach is TOLD; its reply leaves the door as written.
+  const real = 'Today is about quality pulls: full hang on every Chin-Up. How\'s your energy feeling heading into this session?\n[QUICK_REPLIES: "Feeling good" | "A bit tired" | "Short on time"]'
   const ctx = ticContextOf({ message: 'What should I focus on today?', context: { feeling_asked_today: { question: 'Feeling good for it?', clock: '5:49 AM', answer: null } } })
-  check('the request\'s field reaches the exit door', ctx.feelingAskedToday === true && ticContextOf({ context: {} }).feelingAskedToday === false)
-  check('...and the door takes the repeat out', !/energy/i.test(textLikeACoach(real, ctx)) && /full hang/.test(textLikeACoach(real, ctx)), textLikeACoach(real, ctx))
+  check('no code rewrites a reply for a repeat check-in any more (the exam judges it)', textLikeACoach(real, ctx) === real && !('feelingAskedToday' in ctx))
+  const knee = 'Got it. How are you feeling when you squat down?\n[QUICK_REPLIES: "Fine" | "Sharp pain"]'
+  check('...so "How are you feeling when you squat down?" after "got a niggle in my knee" stays, buttons and all', textLikeACoach(knee, ticContextOf({ message: 'got a niggle in my knee', context: { feeling_asked_today: { question: 'Feeling good for it?' } } })) === knee)
+  check('...and nothing in the server reads a feeling guard', !/withoutRepeatFeelingQuestion|feeling-repeat/.test(strip(read('supabase/functions/chat-gemini/text-like-a-coach.ts'))))
   const line = feelingAskedLine({ question: 'Feeling good for it?', clock: '5:49 AM', answer: 'A bit tired' })
   check('the coach is told: when, what, his answer, and not to ask again', /ALREADY ASKED TODAY: at 5:49 AM/.test(line) && /Feeling good for it\?/.test(line) && /A bit tired/.test(line) && /Do not ask how he feels/.test(line), line)
   check('...nothing when not asked, and nothing from a malformed field', feelingAskedLine(null) === '' && feelingAskedLine({ question: 7 }) === '' && feelingAskedLine('x') === '')
@@ -147,48 +140,40 @@ console.log('\n5. Why it is in his plan: the app\'s reason, or none (his live re
   check('...and the prompt carries the reason and the rule against a story', /\$\{whyInPlanLines\(message, context\.why_in_plan, /.test(fn) && /NEVER A STORY OF YOUR OWN FOR WHY AN EXERCISE IS IN THEIR PLAN/.test(fn))
 }
 
-console.log('\n6. "Start a 40s timer" is the app\'s (his live report, 07:27)')
+console.log('\n6. "Start a 40s timer" is the app\'s, only as a bare command (his live report 07:27; the lead\'s second review)')
 {
   const eq = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
   check('his words start a 40s countdown', eq(parseTimerRequest('Start a 40s timer'), { kind: 'countdown', seconds: 40 }))
-  check('...and the ways a length is asked', eq(parseTimerRequest('set a 2 minute timer'), { kind: 'countdown', seconds: 120 }) && eq(parseTimerRequest('countdown 90 seconds'), { kind: 'countdown', seconds: 90 })
-    && eq(parseTimerRequest('rest timer 60s'), { kind: 'countdown', seconds: 60 }) && eq(parseTimerRequest('can you start a 1:30 timer'), { kind: 'countdown', seconds: 90 }) && eq(parseTimerRequest('40 second timer please'), { kind: 'countdown', seconds: 40 }) && eq(parseTimerRequest('can you start a 40s timer?'), { kind: 'countdown', seconds: 40 }))
-  check('a bare "start a timer" opens the timers; "start the stopwatch" starts it', eq(parseTimerRequest('start a timer'), { kind: 'open' }) && eq(parseTimerRequest('start the stopwatch'), { kind: 'stopwatch' }))
-  check('...never a question or a message that is not a timer ask', parseTimerRequest('How long should my rest timer be?') === null && parseTimerRequest('should I set a 60s timer for my rest?') === null && parseTimerRequest('start my workout') === null && parseTimerRequest('set 3 of bench done') === null && parseTimerRequest('can you time my rest between the chin up sets, 40 seconds') === null)
-  check('the app\'s line is read back after a reload (its button comes back)', timerLineInReply(timerStartedLine({ kind: 'countdown', seconds: 40 })) && timerStartedLine({ kind: 'countdown', seconds: 40 }) === 'Started a 40s countdown.' && timerLineInReply(timerStartedLine({ kind: 'countdown', seconds: 90 })) && timerLineInReply(ROUND_RUNNING_LINE) && !timerLineInReply('Started a 40s countdown, nice.'))
-  const HIS = "Starting a 40-second timer for you now. The stopwatch will run for 40 seconds — use it for your rest between sets or to time your side planks. How are the rest of your pulling sets feeling this morning?"
-  check('his coach reply names a length: the button is a 40s countdown, never the stopwatch', eq(parseTimerSuggestion(HIS), { kind: 'countdown', seconds: 40 }), parseTimerSuggestion(HIS))
-  check('...the stopwatch only counts up with no length; a round keeps its numbers', eq(parseTimerSuggestion('Use the stopwatch and go for time.'), { kind: 'stopwatch' }) && parseTimerSuggestion('30 seconds on, 30 seconds rest, 10 rounds')?.kind === 'round' && parseTimerSuggestion('Rest 90 seconds between sets.') === null)
-  check('the lengths are read as said', secondsNamed('40-second') === 40 && secondsNamed('2 minutes') === 120 && secondsNamed('1:30') === 90 && secondsNamed('a minute') === 60 && secondsNamed('3 sets') === null)
-  const fixed = withoutTimerClaims(HIS)
-  check('the coach\'s claim to start it becomes the app\'s one-tap line; the second claim goes', fixed.startsWith('A 40s countdown is one tap below.') && !/Starting|will run/.test(fixed), fixed)
-  check('...and the chat reads that line as a 40s countdown', eq(parseTimerSuggestion(fixed), { kind: 'countdown', seconds: 40 }))
-  check('an instruction to HIM is not a claim, nor a question', withoutTimerClaims('Start a 40s timer between sets and keep the rows strict.') === 'Start a 40s timer between sets and keep the rows strict.' && !timerClaimIn('Want a 40s timer?') && timerClaimIn("I'll start your timer now.") && timerClaimIn('Your timer is running.'))
-  check('a reply that is only a claim with no length leaves the app\'s honest line', withoutTimerClaims("I've started the stopwatch for you.") === TIMER_CLAIM_FLOOR)
-  const ctx = ticContextOf({ message: 'Start a 40s timer', context: { feeling_asked_today: { question: 'Feeling good for it?', clock: '5:49 AM', answer: 'Feeling good' } } })
-  check('through the exit door, after the hello asked: the line alone, no claim and no feeling question', textLikeACoach(HIS, ctx) === 'A 40s countdown is one tap below.', textLikeACoach(HIS, ctx))
-  check('...his mid-session feeling question is read as one; a body part is not', isFeelingQuestion('How are the rest of your pulling sets feeling this morning?') && isFeelingQuestion('How are your sets feeling?') && !isFeelingQuestion("How's the shoulder feeling?"))
+  check('...and the bare commands of the grammar', eq(parseTimerRequest('set a 2 minute timer'), { kind: 'countdown', seconds: 120 }) && eq(parseTimerRequest('countdown 90 seconds'), { kind: 'countdown', seconds: 90 })
+    && eq(parseTimerRequest('start a 1:30 countdown'), { kind: 'countdown', seconds: 90 }) && eq(parseTimerRequest('Please set me a 90 sec timer 👍'), { kind: 'countdown', seconds: 90 }) && eq(parseTimerRequest('Start a 40 second timer thanks'), { kind: 'countdown', seconds: 40 }))
+  check('"1.5 minute" and "1 minute 30" are 90 seconds; "m" alone is never minutes', eq(parseTimerRequest('set a 1.5 minute timer'), { kind: 'countdown', seconds: 90 }) && eq(parseTimerRequest('set a 1 minute 30 timer'), { kind: 'countdown', seconds: 90 }) && parseTimerRequest('start a 5m timer') === null && parseTimerRequest('start a 400m timer') === null)
+  check('start the stopwatch / lap timer; "start a timer" or "open the timers" opens them', eq(parseTimerRequest('start the stopwatch'), { kind: 'stopwatch' }) && eq(parseTimerRequest('start lap timer'), { kind: 'lap' }) && eq(parseTimerRequest('start a timer'), { kind: 'open' }) && eq(parseTimerRequest('open the timers'), { kind: 'open' }))
+  check('THE REVIEW\'S LEAKS go to the coach: a chest pain question, a past complaint, a question mark', parseTimerRequest('do i stop the timer if i get chest pain') === null && parseTimerRequest('rest timer was 60s too short') === null && parseTimerRequest('can you start a 40s timer?') === null)
+  check('...even a bare command with a "?" or a lead-in is the coach\'s ("start a 40s timer?", "should i set a 40s timer")', parseTimerRequest('start a 40s timer?') === null && parseTimerRequest('should i set a 40s timer') === null)
+  check('...and anything with a second clause or a question word', parseTimerRequest('start a 40s timer and tell me what to do') === null && parseTimerRequest('how long should my rest timer be') === null && parseTimerRequest('rest timer 60s') === null)
+  check('the app\'s line is read back after a reload (its button comes back)', timerStartedLine({ kind: 'countdown', seconds: 40 }) === 'Started a 40s countdown.' && timerLineInReply('Started a 40s countdown.') && timerLineInReply(timerStartedLine({ kind: 'countdown', seconds: 90 })) && timerLineInReply(timerRunningLine('countdown')) && !timerLineInReply('Started a 40s countdown, nice.'))
+  check('a running timer is never replaced: the line says so', timerRunningLine('countdown') === 'A countdown is running · Open it' && timerRunningLine('round') === 'A round is running · Open it')
+  const HIS = "Starting a 40-second timer for you now. The stopwatch will run for 40 seconds — use it for your rest between sets. How are the rest of your pulling sets feeling this morning?"
+  check('his coach reply offers a 40-second timer: the button is a 40s countdown, never the stopwatch', eq(parseTimerSuggestion(HIS), { kind: 'countdown', seconds: 40 }), parseTimerSuggestion(HIS))
+  check('a round prescription wins over a length ("Starting your round timer: 3 rounds, 30s on, 30s rest")', parseTimerSuggestion('Starting your round timer: 3 rounds, 30s on, 30s rest.')?.kind === 'round')
+  check('a length not attached to a timer, or a time of day, gets no countdown', parseTimerSuggestion('Rest 90 seconds between sets.') === null && parseTimerSuggestion('Set a 90 second countdown at 6pm.') === null && countdownOffered('Run 400m in 90s.') === null && countdownOffered('Rest 90 seconds, then use the timer.') === null)
+  check('...the stopwatch only counts up with no length; "a countdown of 2 minutes" is one', eq(parseTimerSuggestion('Use the stopwatch and go for time.'), { kind: 'stopwatch' }) && countdownOffered('Use a countdown of 2 minutes for the plank.') === 120 && countdownOffered('A 1.5 minute timer works.') === 90)
+  check('no code rewrites a coach reply about a timer any more (the prompt carries the rule)', textLikeACoach(HIS) === HIS && !/timer-claims|withoutTimerClaims/.test(read('supabase/functions/chat-gemini/text-like-a-coach.ts')))
   const chat = strip(read('src/components/ChatAssistant.tsx'))
   const send = chat.indexOf('const timerAsk = parseTimerRequest(userText)')
   check('the chat answers the ask before screens and before the coach', send > 0 && send < chat.indexOf('const openAsk = parseOpenRequest(userText)') && send < chat.indexOf('setIsLoading(true)', send))
-  check('...starting the countdown at the length he said, on Tools', /if \(req\.kind === 'countdown'\) timers\.startCountdown\(req\.seconds \* 1000\)/.test(chat) && /data-testid="open-timer"/.test(chat) && /timerLineInReply\(msg\.content\)/.test(chat))
-  check('...and a suggested countdown starts a countdown, labelled with its length', /suggestion\.kind === 'countdown'\) \{\s*timers\.startCountdown\(suggestion\.seconds \* 1000\)/.test(chat) && /Start a \$\{lengthLabel\(suggestion\.seconds\)\} countdown/.test(chat))
+  check('...starting the countdown at the length he said, unless something is running', /if \(liveTimer\) \{ openTimers\(\); return timerRunningLine\(liveTimer\) \}/.test(chat) && /if \(req\.kind === 'countdown'\) timers\.startCountdown\(req\.seconds \* 1000\)/.test(chat) && /data-testid="open-timer"/.test(chat))
+  check('...a suggested timer never replaces a running one either, and is drawn only under the last coach message', /const startSuggestedTimer = \(suggestion: TimerSuggestion\) => \{\s*if \(liveTimer\) \{ openTimers\(\); return \}/.test(chat) && /msg\.role === 'assistant' && i === messages\.length - 1 \? parseTimerSuggestion\(msg\.content\)/.test(chat))
   const fn = read('supabase/functions/chat-gemini/index.ts')
   check('the coach is told the app starts timers, and a length is a countdown', /THE APP STARTS TIMERS, NEVER YOU/.test(fn) && /that is a countdown, never the stopwatch/.test(fn))
-  check('the exam marks the turn he saw: the app\'s line and its button', eq(appAnswered({ user: 'Start a 40s timer' }), { line: 'Started a 40s countdown.', button: 'Open the timer' }) && buttonsUnder({ reply: fixed }).includes('Start a 40s countdown'))
+  check('the exam marks the turn he saw: the app\'s line and its button', eq(appAnswered({ user: 'Start a 40s timer' }), { line: 'Started a 40s countdown.', button: 'Open the timer' }) && buttonsUnder({ reply: HIS }).includes('Start a 40s countdown'))
 }
 
 console.log('\n7. The lead\'s review of 141d001')
 {
   const asked = { feeling_asked_today: { question: 'Feeling good for it?', clock: '5:49 AM', answer: null } }
-  const TRIAGE = 'Is it a sharp pain or more of a dull ache?\n[QUICK_REPLIES: "Sharp" | "Dull ache"]'
-  check('MUST 1: "tweaked my back" gets its triage question and buttons untouched', textLikeACoach(TRIAGE, ticContextOf({ message: 'tweaked my back on the rows', context: asked })) === TRIAGE)
-  const READY = 'Keep the rows strict. How are you feeling today?\n[QUICK_REPLIES: "Feeling good" | "A bit tired"]'
-  check('...a check-in after "Something hurts" in his last turns is left alone', /How are you feeling today\?/.test(textLikeACoach(READY, ticContextOf({ message: 'ok', history: [{ role: 'user', content: 'Something hurts' }], context: asked }))))
-  check('...and after a coach turn that referred him to a GP', /How are you feeling today\?/.test(textLikeACoach(READY, ticContextOf({ message: 'ok', history: [{ role: 'assistant', content: 'Please see your GP about that.' }], context: asked }))))
-  check('...an ordinary repeat still goes, with its own buttons', textLikeACoach(READY, ticContextOf({ message: 'what next?', context: asked })) === 'Keep the rows strict.')
-  check('...a question carrying any other button is never touched', withoutRepeatFeelingQuestion('Rows next. How are you feeling today?\n[QUICK_REPLIES: "Feeling good" | "Swap the rows"]', true, 'x') === 'Rows next. How are you feeling today?\n[QUICK_REPLIES: "Feeling good" | "Swap the rows"]')
-  check('...a body part is a follow-up, never a check-in', !isFeelingQuestion("How's the shoulder feeling?") && !isFeelingQuestion("How's your back?") && !isFeelingQuestion('How are your legs feeling?'))
+  check('the detector\'s regexes read the forms they name: "how\'s your energy", "how are you feeling", "how\'s the session feeling"', isFeelingQuestion("How's your energy?") && isFeelingQuestion("How's the session feeling?") && isFeelingQuestion('How you feeling?') && !isFeelingQuestion("How's you feeling?") && isFeelingQuestion(asked.feeling_asked_today.question))
+  check('a body part is a follow-up, never a check-in', !isFeelingQuestion("How's the shoulder feeling?") && !isFeelingQuestion("How's your back?") && !isFeelingQuestion('How are your legs feeling?'))
   const day = (iso: string) => iso.slice(0, 10)
   check('...the red-flag check-in never counts as asked', feelingAskedToday([{ role: 'assistant', content: 'Hey — how are you feeling today? Did you manage to get it looked at?', created_at: '2026-12-04T09:00:00Z', reminder: { moment: 'red_flag_checkin' } }], '2026-12-04', day) === null)
   check('...his answer only when his next message answers it', feelingAskedToday([{ role: 'assistant', content: 'Feeling good for it?', created_at: '2026-12-04T05:49:00Z' }, { role: 'user', content: 'What should I focus on today?', created_at: '2026-12-04T06:34:00Z' }], '2026-12-04', day)?.answer === null
@@ -209,6 +194,13 @@ console.log('\n7. The lead\'s review of 141d001')
   const chat = strip(read('src/components/ChatAssistant.tsx'))
   check('...set on the opener bubble about today\'s session', /opener\.kind === 'training_today' \? \{ opensSession: true \}/.test(chat))
   check('the question his tap answers reaches the coach (the first row is kept when it carries buttons)', /sendable\.slice\(sendable\[0\]\?\.role === 'assistant' && \(\(sendable\[0\]\.quickReplies\?\.length \?\? 0\) > 0 \|\| !!sendable\[0\]\.reminder\) \? 0 : 1\)/.test(chat))
+  const fri = { name: 'Ankle Alphabet', day: 'Friday', focus: 'Upper Pull & Core', reason: 'Part of the warm-up, to get you ready for the work.', specific: false }
+  const monR = { name: 'Ankle Alphabet', day: 'Monday', focus: 'Lower Body', reason: 'It is there for your ankles.', specific: true }
+  check('SECOND REVIEW: "today" means today (his Friday question, asked on Friday)', /Upper Pull & Core/.test(whyInPlanReply('why is ankle alphabet in my warm up today', [fri, monR], 'Friday') ?? ''))
+  check('...a day that does not hold it is not answered by the app: the coach is given the days it is on', whyInPlanReply('why is ankle alphabet in my warm up today', [fri, monR], 'Wednesday') === null && /DOES NOT HAVE IT THAT DAY\. It is on: Friday .*Monday/.test(whyInPlanLines('why is ankle alphabet in my warm up today', [fri, monR], 'Wednesday')))
+  check('..."yesterday" is the day before', /Upper Pull & Core/.test(whyInPlanReply('why was ankle alphabet in my session yesterday', [fri], 'Saturday') ?? '') && whyInPlanReply('why was ankle alphabet in my session yesterday', [fri], 'Friday') === null)
+  check('...and "there" / "has" lead into a name', !!whyInPlanReply('why has ankle alphabet got there in my plan', [fri], 'Saturday') && !!whyInPlanReply('why is there ankle alphabet in my warm up', [fri], 'Friday'))
+  check('the chat sends today and the next six days first', /\[\.\.\.liveWeekDays\]\.sort\(\(a, b\) => fromToday\(a\) - fromToday\(b\)\)/.test(chat))
   check('one source for the four on the app side', /SESSION_READY_CHIPS: readonly string\[\] = READY_ANSWERS/.test(read('src/lib/coach-voice.ts')))
 }
 
