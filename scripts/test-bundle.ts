@@ -953,6 +953,8 @@ console.log('\n3. Nothing has crept back up')
   // MERGED 3 Dec 2026 by the lead (round 12: beta prep + the watch follow-up): MEASURED 3796 together.
   // MOVED 4 Dec 2026 by the lead (round 14: the coach exam fixes + the watch round timer setup): 3800 -> 3810.
   // MEASURED 3801 together (E6 had trimmed its own word lists to fit 3800 alone; the watch setup's phone half added 1).
+  // BUILDER E7 (his 4 Dec hello report: the four answers, the video only under his ask, the "already asked today"
+  // reader, why-in-plan, the app's timer asks): MEASURED 3807 with main merged in (round 14); under the line, so it did not move.
   const TOTAL_BUDGET_KB = 3810
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.

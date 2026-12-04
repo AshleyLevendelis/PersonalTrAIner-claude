@@ -41,7 +41,7 @@ await ev(`(() => {
   window.__nextMorning('08:05')
   window.__fakeDb.chat_messages.push({ id: 'srv-8am', profile_id: '${PID}', role: 'assistant', status: 'complete',
     content: "Hey Sam, today's session is on, with your main lift first. Ready for it?",
-    action_data: { source: 'reminder', moment: 'workout_today', shortcut: 'exercise', chips: ["I'm short on time today", "I'm tired today", 'Something hurts today', "I can't train today"] },
+    action_data: { source: 'reminder', moment: 'workout_today', shortcut: 'exercise', chips: ['Feeling good', 'A bit tired', 'Something hurts', "Can't today"] },
     created_at: new Date('${next}T08:00:00').toISOString() })
   document.dispatchEvent(new Event('visibilitychange'))
   window.dispatchEvent(new Event('focus'))
@@ -56,13 +56,15 @@ check('B3. ...no second "feeling good for it?" about the same session', !morning
 await ev(`[...document.querySelectorAll('button')].find(b => (b.textContent || '').trim() === 'Not now')?.click()`)
 await wait(400)
 await ev(`location.hash = '#/tab/chat'`)
-await until(() => ev(`[...document.querySelectorAll('button')].some(b => /I'm short on time today/.test(b.textContent || ''))`), v => v === true, 80).catch(() => {})
+await until(() => ev(`[...document.querySelectorAll('button')].some(b => /A bit tired/.test(b.textContent || ''))`), v => v === true, 80).catch(() => {})
 await wait(600)
-const chips = await ev(`[...document.querySelectorAll('[data-testid="chat-quick-replies"] button, button')].map(b => (b.textContent || '').trim()).filter(t => /^(I'm short on time today|I'm tired today|Something hurts today|I can't train today)$/.test(t))`)
-check('B4. under it, the four answers, and "Open today\'s session" as the yes', Array.isArray(chips) && new Set(chips).size === 4 && (await ev(`[...document.querySelectorAll('button')].some(b => /Open today.s session/.test(b.textContent || ''))`)) === true, chips)
-const small = await ev(`[...document.querySelectorAll('button')].filter(b => /^(I'm short on time today|I'm tired today|Something hurts today|I can't train today)$/.test((b.textContent || '').trim()) && b.getBoundingClientRect().height < 40).length`)
-check('B5. each answer is a full-height pill, and they fit the phone', small === 0 && (await ev(`[...document.querySelectorAll('button')].filter(b => /^(I'm short|I'm tired|Something hurts|I can't train)/.test((b.textContent || '').trim())).every(b => b.getBoundingClientRect().right <= innerWidth)`)) === true, small)
-await ev(`(() => { const b = [...document.querySelectorAll('button')].find(b => /I can't train today/.test(b.textContent || '')); b && b.scrollIntoView({ block: 'end' }) })()`)
+const chips = await ev(`[...document.querySelectorAll('[data-testid="chat-quick-replies"] button, button')].map(b => (b.textContent || '').trim()).filter(t => /^(Feeling good|A bit tired|Something hurts|Can't today)$/.test(t))`)
+// His ruling 4 Dec 2026, "Four, balanced": "Feeling good" is the yes, so no separate "Open today's session" over them
+// (this morning's reminder only: an answered message, like the evening before's, gets its way in back).
+check('B4. under it, the four answers, "Feeling good" first, and no separate "Open today\'s session"', Array.isArray(chips) && new Set(chips).size === 4 && chips[0] === 'Feeling good' && (await ev(`[...document.querySelectorAll('[data-testid="chat-group"]')].filter(g => (g.innerText || '').includes("today's session is on, with your main lift first")).some(g => g.querySelector('[data-testid="chat-reminder-shortcut"]'))`)) === false, chips)
+const small = await ev(`[...document.querySelectorAll('button')].filter(b => /^(Feeling good|A bit tired|Something hurts|Can't today)$/.test((b.textContent || '').trim()) && b.getBoundingClientRect().height < 40).length`)
+check('B5. each answer is a full-height pill, and they fit the phone', small === 0 && (await ev(`[...document.querySelectorAll('button')].filter(b => /^(Feeling good|A bit tired|Something hurts|Can't today)$/.test((b.textContent || '').trim())).every(b => b.getBoundingClientRect().right <= innerWidth)`)) === true, small)
+await ev(`(() => { const b = [...document.querySelectorAll('button')].find(b => /Can't today/.test(b.textContent || '')); b && b.scrollIntoView({ block: 'end' }) })()`)
 await wait(400)
 await shoot('coach-reopen-1-answers')
 const tx = await ev(`document.body.innerText`)

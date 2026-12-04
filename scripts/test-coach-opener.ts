@@ -133,8 +133,9 @@ console.log('\n2. Ashley\'s ruling: no chips under the how-did-it-feel question'
   // ...and every other kind may.
   check('a missed day carries chips', pickOpener({ ...base, missedYesterday: { dayName: 'Monday', focus: 'Legs' } }).chips.length > 0)
   check('a rest day carries chips', pickOpener({ ...restDay, lastOrdinaryKind: 'noticed' }).chips.length > 0)
-  check('a training day ahead carries the trim chip',
-    pickOpener({ ...base, lastOrdinaryKind: 'noticed' }).chips.some(c => /short on time/i.test(c)))
+  // His ruling 4 Dec 2026, "Four, balanced": short on time is said by typing; tired is the lighter-session road.
+  check('a training day ahead carries the tired chip (the road to a lighter session)',
+    pickOpener({ ...base, lastOrdinaryKind: 'noticed' }).chips.some(c => /tired/i.test(c)))
   check('...but not mid-session — trimming a session you are in is a different conversation',
     pickOpener({ ...base, todayLogged: true, lastOrdinaryKind: 'noticed' }).chips.length === 0,
     pickOpener({ ...base, todayLogged: true, lastOrdinaryKind: 'noticed' }).chips)
@@ -620,8 +621,9 @@ console.log('\n11. A question never has just one button')
   check('no opener that ends on a question has exactly one button', lone.length === 0, lone)
   check('...and the detector fires on the old shape (a question over one button)', /\?\s*$/.test('Feeling good for it?') && ["I'm short on time today"].length === 1)
   const today = pickOpener({ ...base, lastOrdinaryKind: 'noticed' })
-  check('"Feeling good for it?" carries the four real answers: short on time, tired, something hurts, cannot train', JSON.stringify(today.chips) === JSON.stringify(SESSION_READY_CHIPS) && today.chips.length === 4, today.chips)
-  check('...each a whole sentence of his own (it is SENT as his message), three words at least', SESSION_READY_CHIPS.every(c => c.trim().split(/\s+/).length >= 3 && /^[A-Z]/.test(c)))
+  // HIS RULING 4 DEC 2026, "Four, balanced" (over "lead with a yes" and "two positives"): exactly these four.
+  check('"Feeling good for it?" carries his four: Feeling good · A bit tired · Something hurts · Can\'t today', JSON.stringify(today.chips) === JSON.stringify(['Feeling good', 'A bit tired', 'Something hurts', "Can't today"]) && JSON.stringify(today.chips) === JSON.stringify(SESSION_READY_CHIPS), today.chips)
+  check('...the yes first, and "Short on time" is no longer a button (said by typing)', today.chips[0] === 'Feeling good' && !today.chips.some(c => /short on time/i.test(c)))
   check('...all four different, and no more than the chat draws under one message (four)', new Set(SESSION_READY_CHIPS).size === 4)
   const happened = pickOpener({ ...base, hour: 20 })
   check('"did today\'s session happen?" has its three honest answers (it had none)', /happen\?$/.test(happened.text) && happened.chips.length === 3 && /trained/.test(happened.chips[0]) && /later/.test(happened.chips[1]) && /didn't happen/.test(happened.chips[2]), happened)

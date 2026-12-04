@@ -833,6 +833,8 @@ export interface ChatMessage {
    * with a shortcut"): which moment it was, and the small button under it.
    */
   reminder?: { moment: string; shortcut: 'exercise' | 'nutrition' | null }
+  /** The chat's opener bubble about today's session (never saved): its "Feeling good" opens the session (4 Dec 2026). */
+  opensSession?: boolean
   /**
    * THE MESSAGE THIS ONE REPLIES TO (his request 22 Nov 2026, "1, build it": swipe or hold to reply, WhatsApp's
    * way). A quote: who said it and its first words, kept with the reply. chat-reply.ts.

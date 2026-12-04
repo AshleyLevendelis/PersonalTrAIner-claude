@@ -142,12 +142,14 @@ await tapLastTimer(); await wait(700)
 const swOn = await readTimer()
 check('A20. ...and tapping it starts the stopwatch running and opens Tools', swOn.mode === 'stopwatch' && swOn.running === true && /tools/.test(swOn.hash), swOn)
 check('A21. "Track?" is sent', await say('Track?'))
+// WHATEVER IS RUNNING IS NEVER REPLACED, and a button sits only under the LAST coach message (the lead's second review,
+// 4 Dec 2026; it REPLACES "the lap timer starts in place of the stopwatch").
 const lp = await until(() => lastTimerButton(), v => !!v && v.kind === 'lap')
-check('A22. the reply carries "Start the lap timer"', !!lp && lp.text === 'Start the lap timer', lp)
+check('A22. with the stopwatch running, the lap timer reply says so: "A stopwatch is running · Open it"', !!lp && lp.text === 'A stopwatch is running · Open it', lp)
 await tapLastTimer(); await wait(700)
 const lpOn = await readTimer()
-check('A23. ...and tapping it starts the lap timer from zero, in place of the stopwatch', lpOn.mode === 'lap' && lpOn.running === true, lpOn)
-check('A24. no button under his own messages: one per coach reply that named a timer', (await lastTimerButton())?.count === 2, await lastTimerButton())
+check('A23. ...and tapping it leaves the stopwatch running (nothing replaced)', lpOn.mode === 'stopwatch' && lpOn.running === true, lpOn)
+check('A24. one button, under the last coach reply only', (await lastTimerButton())?.count === 1, await lastTimerButton())
 
 // "HOW MUCH SHOULD I HAVE?" IS ANSWERED BY THE APP (his ruling 16 Nov 2026, "App sizes it"): the coach's dish comes back
 // as the app's own portions and numbers, said as the answer, with the offer's buttons; nothing is added before a tap.
