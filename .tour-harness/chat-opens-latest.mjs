@@ -22,5 +22,16 @@ for (const n of [1, 2]) {
   check(`${n}c. it opens at the newest message, not the oldest`, !!w && w.max - w.top <= 24, w)
   await shoot(`chat-opens-latest-${n}`)
 }
+// THE TOUR FROM THE CHAT (the testers' report, 4 Dec 2026, parity: Profile's "Replay the tour" had no chat route). The
+// app answers before the coach, so the coach is never asked.
+const setText = text => ev(`(() => { const t = document.querySelector('[data-testid="chat-composer"] textarea'); if (!t) return false; const s = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; s.call(t, ${JSON.stringify(text)}); t.dispatchEvent(new Event('input', { bubbles: true })); return true })()`)
+const sendIt = () => ev(`(() => { const b = [...document.querySelectorAll('button')].find(x => /send/i.test(x.getAttribute('aria-label') || '')); if (!b || b.disabled) return false; b.click(); return true })()`)
+check('4a. harness: no tour is showing before he asks', (await ev(`!!document.querySelector('[aria-label="App tour"]')`)) === false)
+await setText('replay the tour'); await wait(150)
+check('4b. he asks the chat to replay the tour', await sendIt())
+const tourUp = await until(() => ev(`!!document.querySelector('[aria-label="App tour"]')`), v => v === true, 40)
+check('4c. the tour starts', tourUp === true)
+check('4d. ...and the chat keeps the app\'s line (behind the tour)', /Opened the app tour\./.test(await ev(`document.querySelector('[data-testid="chat-scroller"]')?.textContent ?? ''`)))
+await shoot('chat-opens-tour')
 check('3. no uncaught error on the page', (await ev('window.__err ?? null')) === null, await ev('window.__err ?? null'))
 await finish('verify:chat-opens-latest PASSED')

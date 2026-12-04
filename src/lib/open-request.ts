@@ -14,7 +14,7 @@
 
 import { groceryHash, programHash, tabHash, type Tab } from './app-route'
 
-export type OpenTarget = 'plate' | 'history' | 'grocery' | 'program' | 'profile' | 'home' | 'nutrition' | 'exercise' | 'tools'
+export type OpenTarget = 'plate' | 'history' | 'grocery' | 'program' | 'profile' | 'home' | 'nutrition' | 'exercise' | 'tools' | 'tour'
 
 /** What each screen is called, in the app's own words: the chat's line and its button both read these. */
 export const OPEN_TARGET_NAME: Record<OpenTarget, string> = {
@@ -27,6 +27,7 @@ export const OPEN_TARGET_NAME: Record<OpenTarget, string> = {
   nutrition: 'Nutrition',
   exercise: 'Exercise',
   tools: 'Tools',
+  tour: 'the app tour',
 }
 
 // Longest names first within each, so "session history" wins over a bare "history" and "shopping list" over "list".
@@ -43,6 +44,8 @@ const TARGET_WORDS: [OpenTarget, RegExp][] = [
   ['tools', /\btools(?:\s+(?:tab|screen|page))?\b/],
 ]
 
+const TOUR_ASK = /^(?:(?:hey|ok|okay)[,!]?\s+)?(?:(?:can|could|would|will) you\s+|please\s+|can i\s+|let me\s+|i want to\s+|i'd like to\s+)?(?:open|show(?: me)?|take me (?:through|on)|replay|restart|start|run|do|redo|give me|see)\s+(?:the |that |your |an? )?(?:app )?(?:tour|walk-?through)(?: again)?\s*(?:again)?[.!?]*$/
+
 // The ask, at the start of the message (after a "can you" or "please"), or a "where's ..." question.
 const OPEN_VERB = /^(?:(?:hey|ok|okay)[,!]?\s+)?(?:(?:can|could|would|will) you\s+|please\s+|can i\s+|let me\s+|i want to\s+|i'd like to\s+)?(?:open(?: up)?|show(?: me)?|take me to|go to|bring up|pull up|view|see|get me to)\b|^where(?:'s| is| are| can i find)\b/
 
@@ -50,6 +53,9 @@ const OPEN_VERB = /^(?:(?:hey|ok|okay)[,!]?\s+)?(?:(?:can|could|would|will) you\
 export function parseOpenRequest(text: string): { target: OpenTarget; kg: number | null } | null {
   const t = (text ?? '').trim().toLowerCase().replace(/[’]/g, "'")
   if (!t || t.length > 90) return null
+  // THE TOUR FROM THE CHAT (the testers' report, 4 Dec 2026, parity: Profile's "Replay the tour" had no chat route). Its
+  // own verbs too ("replay", "restart", "start", "run", "do"), since nobody "opens" a tour; the tour must be named.
+  if (TOUR_ASK.test(t)) return { target: 'tour', kg: null }
   if (!OPEN_VERB.test(t)) return null
   // "show me how to squat", "can you see my knee": the verb alone is not enough, a screen must be named.
   for (const [target, words] of TARGET_WORDS) {
@@ -110,12 +116,15 @@ export function screenNamedInReply(content: string): OpenTarget | null {
 // --- the channel -------------------------------------------------------------------------------------------------
 
 const OPEN_EVENT = 'app-open-request'
+/** The tour's own replay event: Profile's "Replay the tour" and the chat send the same one (AppTour listens). */
+export const TOUR_REPLAY_EVENT = 'fitplan:replay-tour'
 let pending: { target: OpenTarget; kg: number | null } | null = null
 
 const TAB_OF: Partial<Record<OpenTarget, Tab>> = { plate: 'tools', history: 'tools', home: 'dashboard', nutrition: 'nutrition', exercise: 'exercise', tools: 'tools' }
 
 /** Open a screen from anywhere: moves to its tab or route, and hands the screen its request. */
 export function requestOpen(target: OpenTarget, kg: number | null = null): void {
+  if (target === 'tour') { window.dispatchEvent(new CustomEvent(TOUR_REPLAY_EVENT)); return }
   if (target === 'grocery') { window.location.hash = groceryHash(); return }
   if (target === 'program') { window.location.hash = programHash(); return }
   pending = { target, kg }
