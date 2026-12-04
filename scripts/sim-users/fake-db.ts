@@ -1,0 +1,107 @@
+// ---------------------------------------------------------------------------
+// THE SIMULATOR'S DATABASE (sim:users, 4 Dec 2026). An in-memory stand-in for the Supabase client, installed through the
+// app's own test seam (setSupabaseClient), so the app's real readers (getLastSessionSets, getLastWorkingSessionDate,
+// the progression engine) run unchanged against the sets a simulated lifter logged.
+//
+// It filters as it is ASKED (CLAUDE.md, "a fake that ignores filters cannot see a missing filter"): eq / neq / lt / lte
+// / gt / gte / in / is, order, limit. A table it holds nothing for answers an empty list. Writes are accepted and
+// dropped: the simulator writes its sets straight into `rows`, the way a synced server would hold them.
+// ---------------------------------------------------------------------------
+
+export interface FakeRow { [k: string]: unknown }
+
+type Filter = (r: FakeRow) => boolean
+
+export class FakeDb {
+  tables = new Map<string, FakeRow[]>()
+  /** Every read: table and the filters asked, for a check that wants to know what was asked. */
+  reads = 0
+  table(name: string): FakeRow[] {
+    let t = this.tables.get(name)
+    if (!t) { t = []; this.tables.set(name, t) }
+    return t
+  }
+  reset(): void { this.tables.clear(); this.reads = 0 }
+  client(): unknown {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    const db = this
+    return {
+      from(name: string) { return new Query(db, name) },
+      rpc: async () => ({ data: null, error: null }),
+      auth: { getUser: async () => ({ data: { user: null }, error: null }), getSession: async () => ({ data: { session: null }, error: null }) },
+      functions: { invoke: async () => ({ data: null, error: { message: 'offline simulator' } }) },
+      channel: () => ({ on() { return this }, subscribe() { return this } }),
+      removeChannel: () => {},
+    }
+  }
+}
+
+const cmp = (a: unknown, b: unknown): number => {
+  if (a == null && b == null) return 0
+  if (a == null) return -1
+  if (b == null) return 1
+  if (typeof a === 'number' && typeof b === 'number') return a - b
+  return String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0
+}
+
+class Query implements PromiseLike<{ data: unknown; error: null }> {
+  private filters: Filter[] = []
+  private orders: { col: string; asc: boolean }[] = []
+  private lim: number | null = null
+  private singleMode: 'one' | 'maybe' | null = null
+  private write = false
+  constructor(private db: FakeDb, private name: string) {}
+  select(): this { return this }
+  insert(): this { this.write = true; return this }
+  upsert(): this { this.write = true; return this }
+  update(): this { this.write = true; return this }
+  delete(): this { this.write = true; return this }
+  eq(c: string, v: unknown): this { this.filters.push(r => r[c] === v); return this }
+  neq(c: string, v: unknown): this { this.filters.push(r => r[c] !== v); return this }
+  lt(c: string, v: unknown): this { this.filters.push(r => cmp(r[c], v) < 0); return this }
+  lte(c: string, v: unknown): this { this.filters.push(r => cmp(r[c], v) <= 0); return this }
+  gt(c: string, v: unknown): this { this.filters.push(r => cmp(r[c], v) > 0); return this }
+  gte(c: string, v: unknown): this { this.filters.push(r => cmp(r[c], v) >= 0); return this }
+  in(c: string, vs: unknown[]): this { this.filters.push(r => vs.includes(r[c])); return this }
+  is(c: string, v: unknown): this { this.filters.push(r => (r[c] ?? null) === v); return this }
+  not(): this { return this }
+  or(): this { return this }
+  filter(): this { return this }
+  match(o: Record<string, unknown>): this { for (const [k, v] of Object.entries(o)) this.eq(k, v); return this }
+  order(col: string, opts: { ascending?: boolean } = {}): this { this.orders.push({ col, asc: opts.ascending !== false }); return this }
+  limit(n: number): this { this.lim = n; return this }
+  range(a: number, b: number): this { this.lim = b - a + 1; return this }
+  maybeSingle(): this { this.singleMode = 'maybe'; return this }
+  single(): this { this.singleMode = 'one'; return this }
+  abortSignal(): this { return this }
+  private run(): { data: unknown; error: null } {
+    this.db.reads++
+    if (this.write) return { data: null, error: null }
+    let rows = this.db.table(this.name).filter(r => this.filters.every(f => f(r)))
+    for (const o of [...this.orders].reverse()) rows = [...rows].sort((a, b) => (o.asc ? 1 : -1) * cmp(a[o.col], b[o.col]))
+    if (this.lim != null) rows = rows.slice(0, this.lim)
+    if (this.singleMode) return { data: rows[0] ?? null, error: null }
+    return { data: rows.map(r => ({ ...r })), error: null }
+  }
+  then<T1 = { data: unknown; error: null }, T2 = never>(ok?: ((v: { data: unknown; error: null }) => T1 | PromiseLike<T1>) | null, bad?: ((e: unknown) => T2 | PromiseLike<T2>) | null): PromiseLike<T1 | T2> {
+    return Promise.resolve(this.run()).then(ok, bad)
+  }
+}
+
+/**
+ * A localStorage for plain Node, so the app's dev clock (getAppNow reads its override from localStorage) can stand on
+ * the simulated date: generation dates a plan from "now", and pregnancy weeks, layoffs and blocks are read from it.
+ */
+export function installMemoryStorage(): void {
+  const g = globalThis as unknown as { localStorage?: unknown }
+  if (g.localStorage) return
+  const m = new Map<string, string>()
+  g.localStorage = {
+    getItem: (k: string) => (m.has(k) ? m.get(k)! : null),
+    setItem: (k: string, v: string) => { m.set(k, String(v)) },
+    removeItem: (k: string) => { m.delete(k) },
+    clear: () => m.clear(),
+    key: (i: number) => [...m.keys()][i] ?? null,
+    get length() { return m.size },
+  }
+}

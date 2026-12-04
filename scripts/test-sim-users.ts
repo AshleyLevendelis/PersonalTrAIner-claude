@@ -1,0 +1,157 @@
+// ---------------------------------------------------------------------------
+// test:sim-users — THE SIMULATOR'S OWN GATE (4 Dec 2026). Seconds, for the sweep.
+//
+//   1. Every coaching detector fires on a planted fault and stays quiet on the same record without it. A detector
+//      nobody has seen fire is not a detector (CLAUDE.md). A new invariant with no planted case fails this gate.
+//   2. The in-memory database filters as it is asked (a fake that ignores filters cannot see a missing one).
+//   3. A small slice of the real population trains end to end: nobody crashes, everybody trains, and one person run
+//      twice gives the same record (a finding is reproducible by its number).
+//
+// It does NOT fail on what the simulation finds: those are findings for the lead, in reports/sim-users-<date>.txt.
+// A gate has exactly one exit, at the bottom.
+// ---------------------------------------------------------------------------
+process.env.TZ = 'UTC'
+import { setSupabaseClient } from '../src/lib/supabase'
+import { FakeDb } from './sim-users/fake-db'
+import { personFor } from './sim-users/people'
+import { INVARIANTS, pairCheck, type Breach } from './sim-users/invariants'
+import type { SimRecord, SessionRec, LiftRec } from './sim-users/sim'
+import type { MesocycleWeek, Exercise } from '../src/lib/types'
+import { runOne } from './sim-users'
+
+let failures = 0
+let ran = 0
+const check = (name: string, ok: boolean, detail: unknown = '') => {
+  ran++
+  if (ok) console.log(`  ok: ${name}`)
+  else { failures++; console.log(`  FAIL: ${name} — ${JSON.stringify(detail)?.slice(0, 400)}`) }
+}
+
+// ---- building blocks for a planted record ----------------------------------------------------------------------
+const lift = (name: string, o: Partial<LiftRec> = {}): LiftRec => ({
+  name, slot: 0, kind: 'loaded', cardKg: 60, cardAdded: null, note: 'a note', didProgress: false, findWeight: false, readFromLog: true,
+  repsLabel: '8-10', lo: 8, hi: 10, sets: 3, display: '~60kg', perSet: [60, 60, 60], rest: '120s', loggedKg: [60, 60, 60], loggedReps: [9, 9, 9],
+  loggedAdded: [null, null, null], effort: 'right', trueCapAtCard: 12, trueKgForLo: 70, typCapAtCard: 12, tested: false, swappedIn: false, ...o,
+})
+const session = (week: number, lifts: LiftRec[], o: Partial<SessionRec> = {}): SessionRec => ({
+  date: `2027-01-${String(3 + week).padStart(2, '0')}`, week, block: 1, day: 'Monday', focus: 'Legs', isDeload: false, isCalib: false, layoff: 'none', lifts, ...o,
+})
+const ex = (name: string, o: Partial<Exercise> = {}): Exercise => ({ name, sets: 3, reps: '8-10', rest: '120s', ...o } as Exercise)
+const week = (n: number, days: { day: string; exercises: Exercise[] }[], o: Partial<MesocycleWeek> = {}): MesocycleWeek =>
+  ({ week_number: n, block_number: 1, week_in_block: n, phase_label: 'Hypertrophy', is_deload: false, isCalibrationWeek: false, days: days.map(d => ({ focus: 'Day', ...d })), ...o } as MesocycleWeek)
+const base = personFor(0)
+const record = (o: { sessions?: SessionRec[]; plan?: MesocycleWeek[]; generated?: MesocycleWeek[]; profile?: object } = {}): SimRecord => {
+  const plan = o.plan ?? [week(1, [{ day: 'Monday', exercises: [ex('Barbell Squats')] }])]
+  return {
+    person: { ...base, profile: { ...base.profile, equipment_access: 'full_gym', injuries: [], health_conditions: [], training_experience: 'intermediate', session_duration_preference: '45-60', fitness_goal: 'hypertrophy', ...(o.profile ?? {}) } as never },
+    plan, generated: o.generated ?? plan, sessions: o.sessions ?? [], missed: [], swaps: [], weeks: 16,
+  }
+}
+const run = (id: string, r: SimRecord): Breach[] => INVARIANTS.find(i => i.id === id)!.check(r)
+
+// ---- 1. planted faults ------------------------------------------------------------------------------------------
+console.log('1. Every detector fires on a planted fault, and only then')
+const planted: Record<string, { clean: SimRecord; bad: SimRecord }> = {}
+const beat = (w: number, kg: number, o: Partial<LiftRec> = {}) => session(w, [lift('Barbell Squats', { cardKg: kg, loggedKg: [kg, kg, kg], loggedReps: [10, 11, 10], ...o })])
+planted.P1 = {
+  clean: record({ sessions: [beat(2, 60), beat(3, 60), session(4, [lift('Barbell Squats', { cardKg: 62.5, loggedKg: [62.5, 62.5, 62.5] })]), beat(5, 62.5)] }),
+  bad: record({ sessions: [beat(2, 60), beat(3, 60), beat(5, 60)] }),
+}
+const bw = (w: number, o: Partial<LiftRec> = {}) => session(w, [lift('Push-Ups', { kind: 'bodyweight', cardKg: null, display: 'Bodyweight', perSet: [], loggedKg: [0, 0, 0], loggedReps: [12, 12, 11], repsLabel: '8-10', readFromLog: false, note: null, ...o })])
+// A run broken by a new weight: 60, 60, then 62.5 beaten is not "three at one weight".
+check('P1 counts a run at ONE weight only', run('P1', record({ sessions: [beat(2, 60), beat(3, 60), beat(4, 62.5)] })).length === 0)
+planted.P2 = {
+  clean: record({ sessions: [bw(2), bw(3, { readFromLog: true, note: 'Slow the lowering' }), bw(5)] }),
+  bad: record({ sessions: [bw(2), bw(3), bw(5)] }),
+}
+planted.P3 = {
+  clean: record({ sessions: [session(2, [lift('Barbell Squats', { cardKg: 60 })]), session(3, [lift('Barbell Squats', { cardKg: 62.5, loggedKg: [62.5, 62.5, 62.5] })])] }),
+  bad: record({ sessions: [session(2, [lift('Barbell Squats', { cardKg: 60 })]), session(3, [lift('Barbell Squats', { cardKg: 75, note: 'no reason' })])] }),
+}
+planted.P4 = {
+  clean: record({ sessions: [session(3, [lift('Barbell Squats', { cardKg: 80 })]), session(4, [lift('Barbell Squats', { cardKg: 57.5 })], { isDeload: true })] }),
+  bad: record({ sessions: [session(3, [lift('Barbell Squats', { cardKg: 80 })]), session(4, [lift('Barbell Squats', { cardKg: 80 })], { isDeload: true })] }),
+}
+planted.P5 = {
+  clean: record({ sessions: [session(2, [lift('Barbell Squats', { cardKg: 80, loggedKg: [80, 80, 80] })]), session(5, [lift('Barbell Squats', { cardKg: 72.5 })], { layoff: 'ease90' })] }),
+  bad: record({ sessions: [session(2, [lift('Barbell Squats', { cardKg: 80, loggedKg: [80, 80, 80] })]), session(5, [lift('Barbell Squats', { cardKg: 85 })], { layoff: 'ease90' })] }),
+}
+planted.L1 = { clean: record({ sessions: [session(1, [lift('Barbell Squats', { typCapAtCard: 12 })])] }), bad: record({ sessions: [session(1, [lift('Barbell Squats', { typCapAtCard: 3 })])] }) }
+planted.L1f = { clean: record({ sessions: [session(1, [lift('Barbell Squats', { cardKg: 20, trueCapAtCard: 12 })])] }), bad: record({ sessions: [session(1, [lift('Barbell Squats', { cardKg: 20, trueCapAtCard: 2 })])] }) }
+planted.L1t = {
+  clean: record({ sessions: [session(1, [lift('Barbell Squats')], { isCalib: true }), session(2, [lift('Barbell Squats', { tested: true, trueCapAtCard: 11 })])] }),
+  bad: record({ sessions: [session(1, [lift('Barbell Squats')], { isCalib: true }), session(2, [lift('Barbell Squats', { tested: true, trueCapAtCard: 3 })])] }),
+}
+planted.L2 = { clean: record({ sessions: [session(1, [lift('Push-Ups', { kind: 'bodyweight', trueCapAtCard: 15 })])] }), bad: record({ sessions: [session(1, [lift('Push-Ups', { kind: 'bodyweight', trueCapAtCard: 2 })])] }) }
+planted.L4 = { clean: record({ sessions: [session(2, [lift('Leg Extensions', { cardKg: 60, loggedKg: [60] })])] }), bad: record({ sessions: [session(2, [lift('Leg Extensions', { cardKg: 60, loggedKg: [60, 150] })])] }) }
+const ankleDay = (drill: string) => session(2, [lift(drill, { kind: 'primer', cardKg: null, loggedReps: [] }), lift('Lat Pulldown'), lift('Seated Cable Row')], { focus: 'Upper Pull' })
+planted.W1 = { clean: record({ sessions: [ankleDay('Band Face Pulls')] }), bad: record({ sessions: [ankleDay('Ankle Alphabet')] }) }
+const fullWeek = [ex('Barbell Squats'), ex('Romanian Deadlifts'), ex('Barbell Bench Press'), ex('Barbell Rows')]
+planted.W2 = { clean: record({ plan: [week(2, [{ day: 'Monday', exercises: fullWeek }])] }), bad: record({ plan: [week(2, [{ day: 'Monday', exercises: [ex('Barbell Bench Press'), ex('Barbell Rows')] }])] }) }
+const many = Array.from({ length: 14 }, (_, i) => ex(['Barbell Squats', 'Barbell Bench Press', 'Barbell Rows', 'Romanian Deadlifts', 'Overhead Press', 'Lat Pulldown', 'Leg Extensions'][i % 7], { sets: 5, rest: '180s' }))
+planted.W3 = { clean: record({ plan: [week(2, [{ day: 'Monday', exercises: fullWeek }])], profile: { session_duration_preference: '60-90' } }), bad: record({ plan: [week(2, [{ day: 'Monday', exercises: many }])], profile: { session_duration_preference: '20-30' } }) }
+// Just over the cap (the boundary the rule is about), not three times over.
+{
+  const { estimateDaySeconds, getSessionMaximumSeconds } = await import('../src/lib/session-duration')
+  const day = { day: 'Monday', exercises: fullWeek }
+  const sec = estimateDaySeconds({ focus: 'Day', ...day } as never), cap = getSessionMaximumSeconds('20-30' as never)
+  check('W3 fixture binds: the day runs between a minute and double past a 20-30 cap', sec > cap + 60 && sec < cap * 2, { sec, cap })
+  check('W3 fires a few minutes over', run('W3', record({ plan: [week(2, [day])], profile: { session_duration_preference: '20-30' } })).length === 1)
+}
+planted.W4 = { clean: record({ sessions: [session(2, [lift('Barbell Bench Press')])], profile: { injuries: ['knees'] } }), bad: record({ sessions: [session(2, [lift('Nordic Hamstring Curl')])], profile: { injuries: ['knees'] } }) }
+planted.W5 = { clean: record({ plan: [week(2, [{ day: 'Monday', exercises: [ex('Barbell Squats', { rest: '150s' })] }])] }), bad: record({ plan: [week(2, [{ day: 'Monday', exercises: [ex('Barbell Squats', { rest: '45s' })] }])] }) }
+const w6 = (second: string) => [week(2, [{ day: 'Monday', exercises: [ex('Barbell Squats'), ex('Leg Extensions')] }]), week(3, [{ day: 'Monday', exercises: [ex('Barbell Squats'), ex(second)] }])]
+planted.W6 = { clean: record({ generated: w6('Leg Extensions') }), bad: record({ generated: w6('Leg Curls') }) }
+planted.D1 = { clean: record({ sessions: [session(2, [lift('Barbell Squats')])] }), bad: record({ sessions: [session(2, [lift('Barbell Squats', { display: '~65kg' })])] }) }
+planted.D2 = { clean: record({ sessions: [session(2, [lift('Wall Sit', { kind: 'timed', repsLabel: '30-45s' })])] }), bad: record({ sessions: [session(2, [lift('Wall Sit', { kind: 'timed', repsLabel: '40m' })])] }) }
+// L3 / L3c read the app's prices; the planted case hands them a price (pairCheck takes the price function).
+const pairPlan = (n: string) => [week(2, [{ day: 'Monday', exercises: [ex(n)] }])]
+const fakePrice = (pairKg: number, barKg: number) => (x: { name: string }) => (/^Dumbbell/.test(x.name) ? pairKg : barKg)
+for (const [id, name, compound] of [['L3', 'Dumbbell Curls', false], ['L3c', 'Dumbbell Bench Press', true]] as const) {
+  const r = record({ plan: pairPlan(name) })
+  check(`${id} applies to a plan holding ${name}`, INVARIANTS.find(i => i.id === id)!.applies(r))
+  check(`${id} quiet at a pair of 0.8 of the bar`, pairCheck(r, compound, fakePrice(16, 40) as never).length === 0)
+  check(`${id} fires at a pair carrying the whole bar`, pairCheck(r, compound, fakePrice(20, 40) as never).length === 1)
+  planted[id] = { clean: r, bad: r }
+}
+for (const inv of INVARIANTS) {
+  const c = planted[inv.id]
+  check(`${inv.id} has a planted case`, !!c, inv.id)
+  if (!c || inv.id.startsWith('L3')) continue
+  const clean = run(inv.id, c.clean), bad = run(inv.id, c.bad)
+  check(`${inv.id} quiet on the clean record`, clean.length === 0, clean)
+  check(`${inv.id} fires on the planted fault`, bad.length > 0)
+  check(`${inv.id} applies to its planted record`, inv.applies(c.bad))
+}
+
+// ---- 2. the database ------------------------------------------------------------------------------------------
+console.log('\n2. The in-memory database filters as it is asked')
+const db = new FakeDb()
+setSupabaseClient(db.client() as never)
+db.table('t').push({ a: 1, d: '2027-01-02T10:00:00Z' }, { a: 2, d: '2027-01-05T10:00:00Z' }, { a: 1, d: '2027-01-09T10:00:00Z' })
+const c = db.client() as { from: (t: string) => { select: () => { eq: (c: string, v: unknown) => { lt: (c: string, v: unknown) => { order: (c: string, o: object) => { limit: (n: number) => PromiseLike<{ data: { a: number; d: string }[] }> } } } } } }
+const got = await c.from('t').select().eq('a', 1).lt('d', '2027-01-06').order('d', { ascending: false }).limit(1)
+check('2a. eq, lt, order and limit applied together (the later row is cut by lt)', got.data.length === 1 && got.data[0].d.startsWith('2027-01-02'), got.data)
+const none = await c.from('t').select().eq('a', 3).lt('d', '2027-02-01').order('d', {}).limit(5)
+check('2b. a filter that matches nothing answers nothing', none.data.length === 0, none.data)
+
+// ---- 3. a slice of the real population ----------------------------------------------------------------------------
+console.log('\n3. A slice of the population trains end to end')
+const SLICE = Number(process.env.SIM_SLICE ?? 48)
+let crashed = 0, trained = 0, sessions = 0
+const hitIds = new Set<string>()
+for (let i = 0; i < SLICE; i++) {
+  const { row } = await runOne(i, db)
+  if (row.crash) { crashed++; console.log(`    #${i} crashed: ${row.crash.slice(0, 200)}`) }
+  if (row.sessions > 0) trained++
+  sessions += row.sessions
+  for (const id of Object.keys(row.breaches)) hitIds.add(id)
+}
+check(`3a. ${SLICE} people, none crashed`, crashed === 0, crashed)
+check(`3b. every one of them trained (${sessions} sessions)`, trained === SLICE, trained)
+const a = await runOne(7, db), b = await runOne(7, db)
+check('3c. person 7 run twice gives the same record', JSON.stringify(a.row) === JSON.stringify(b.row))
+check('3d. the slice exercised the detectors (some finding came back)', hitIds.size > 0, [...hitIds])
+
+console.log(`\n${ran} checks ran, ${failures} failed`)
+if (failures > 0) process.exit(1)

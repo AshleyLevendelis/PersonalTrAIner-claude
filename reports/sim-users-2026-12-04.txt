@@ -1,0 +1,852 @@
+sim:users 2026-12-04 at 2e7ca8f2, people 0-2999, 190s
+
+3000 simulated people, 130990 sessions trained, 0 crashed
+Reproduce one: npm run sim:users -- --only <number>   (the person's number is the seed)
+
+RANKED BY HOW MANY PEOPLE EACH ONE HITS
+
+P2    1965 of  2886 people ( 68.1%), 11432 breaches  a bodyweight lift he beats 3 sessions running is answered from his log (a harder step, more reps or added load)
+W1    1864 of  3000 people ( 62.1%), 17622 breaches  a warm-up drill suits the day: it shares a movement pattern with the day's lifts (a whole-body pulse raiser and an injury's rehab drill aside)
+L3c   1733 of  2259 people ( 76.7%), 4231 breaches  (reported, not ruled) the same for compound lifts: a dumbbell press, row or RDL pair against its bar
+L1    1337 of  2447 people ( 54.6%), 3758 breaches  [leans on the strength model] his first prescription of a lift is one a typical person with his answers can lift for the bottom of the range, fresh (75% of it at least)
+P3    1086 of  3000 people ( 36.2%), 2943 breaches  no prescribed jump over 15% session to session (weight carried to the bottom of the range), except a find-your-weight day or the testing week's rewrite, both of which say so
+L1t    787 of  2998 people ( 26.3%), 1535 breaches  [leans on the strength model] after the testing week, the first card of each lift tested fits HIM: he can do 75% of the bottom of the range, fresh (overstaters included)
+L2     746 of  2931 people ( 25.5%), 1051 breaches  [leans on the strength model] a bodyweight lift on his plan is one he can do at least half the bottom of the range of, fresh
+L3     736 of  1138 people ( 64.7%), 1454 breaches  a dumbbell pair is priced at no more than 0.95 of its bar or stack twin (2 x per hand vs bar), same person, same reps: isolation lifts
+P4     639 of  3000 people ( 21.3%), 1816 breaches  a deload is lighter than the loading session before it, lift by lift (the card he sees)
+L1f    571 of  2447 people ( 23.3%), 1242 breaches  [leans on the strength model] (information) a first prescription at the implement floor that is still too heavy for him: the app has nothing lighter to offer
+P1     306 of  2447 people ( 12.5%), 608 breaches  a loaded lift he beats (top of the range on every set) 3 sessions running at one weight moves up
+L4     140 of  3000 people (  4.7%), 397 breaches  no weight on the card or in a nudged set crosses the implement ceiling or a limit he stated
+P5       9 of   248 people (  3.6%), 12 breaches  the first session back after a break is no heavier than his last session of that lift
+W3       7 of  3000 people (  0.2%), 7 breaches  a session never runs more than a minute past the time he set aside
+W2       4 of  3000 people (  0.1%), 32 breaches  every loading week squats, hinges, pushes and pulls, where his kit and injuries allow one
+D2       4 of  3000 people (  0.1%), 4 breaches  a timed hold is prescribed and logged in seconds, a rep lift in reps
+W4       0 of   576 people (  0.0%), 0 breaches  no exercise his injuries, pregnancy or late pregnancy exclude (swaps included)
+W5       0 of  3000 people (  0.0%), 0 breaches  rest suits the exercise: a main lift 90 s or more in a heavy block (60 in a light one), a second-tier compound over 30 s
+W6       0 of  3000 people (  0.0%), 0 breaches  the same exercises all block (his 16 Nov ruling), and the main lift of each day for the whole plan
+D1       0 of  3000 people (  0.0%), 0 breaches  the card's weight, its printed label and its set boxes agree, in one unit (a pair per hand, a bar in total)
+
+---- P2: a bodyweight lift he beats 3 sessions running is answered from his log (a harder step, more reps or added load)
+  #1384 · male · 21y · 68kg · bodyweight only · says advanced · bodyweight · functional · functional · 5d · 45-60 · persona follows · 15w
+      Single-Leg Glute Bridge: w2 12-14 -> 16,16,16,16 | w2 12-14 -> 17,16,15,15 | w3 13-15 -> 16,17,17,16; card never read his log
+      Single-Leg Glute Bridge: w5 8-10 -> 12,12,12,12 | w5 8-10 -> 13,11,12,12 | w6 9-11 -> 12,13,13,14; card never read his log
+  #2678 · male · 19y · 55kg · light body 50-58 · says advanced · bodyweight · conditioning · bodybuilding · 5d · 60-90 · persona follows · 13w
+      Close-Grip Push-Ups: w5 14-16 -> 18,18 | w6 15-17 -> 19,19 | w7 16-18 -> 19,20; card never read his log
+      Close-Grip Push-Ups: w9 10-12 -> 14,13 | w9 10-12 -> 14,14 | w10 11-13 -> 14,15; card never read his log
+  #2689 · male · 24y · 106kg · says advanced (is novice) · says advanced (is novice) · bodyweight · fat_loss · hybrid · 3d · 60-90 · persona overshoots · 15w
+      Single-Leg Glute Bridge: w2 10-12 -> 17,17,18,16 | w2 10-12 -> 18,17,18,17 | w2 10-12 -> 18,18,16,17; card never read his log
+      Single-Leg Glute Bridge: w3 11-13 -> 19,19,19,18 | w3 11-13 -> 19,18,18,16 | w3 11-13 -> 20,18,17,17; card never read his log
+  #1996 · female · 42y · 67kg · bodyweight only · says advanced · bodyweight · fat_loss · hybrid · 6d · 45-60 · persona adds_set · 15w
+      Reverse Crunch: w2 16-19 -> 21,21,21,20 | w2 16-19 -> 22,21,21 | w2 16-19 -> 21,21,21,21; card never read his log
+      Reverse Crunch: w2 16-19 -> 22,20,21,20 | w3 17-20 -> 23,23,22,23 | w3 17-20 -> 23,22,23; card never read his log
+  #1339 · male · 37y · 74kg · bodyweight only · says intermediate · bodyweight · hypertrophy · functional · 3d · 60-90 · persona overshoots · 15w
+      Single-Leg Glute Bridge: w2 12-14 -> 23,22 | w2 12-14 -> 23,23 | w3 13-15 -> 24,24; card never read his log
+      Single-Leg Glute Bridge: w5 8-10 -> 17,19 | w5 8-10 -> 19,18 | w6 9-11 -> 18,18; card never read his log
+  #2420 · male · 40y · 94kg · bodyweight only · says beginner · bodyweight · fat_loss · bodybuilding · 6d · 30-45 · persona overshoots · 16w
+      Incline Push-Ups: w5 8-10 -> 19,18 | w5 8-10 -> 17,17 | w6 9-11 -> 20,19; card never read his log
+      Incline Push-Ups: w6 9-11 -> 19,19 | w7 10-12 -> 19,20 | w7 10-12 -> 20,19; card never read his log
+  #2023 · male · 31y · 77kg · anyone · says intermediate · bodyweight · functional · bodybuilding · 3d · 60-90 · persona overshoots · 15w
+      Chair Dips: w5 12-15 -> 24,22,22 | w6 13-16 -> 24,25,23 | w7 14-17 -> 26,24; card never read his log
+      Chair Dips: w9 16-19 -> 26,26,27 | w10 17-20 -> 27,28,26 | w11 18-21 -> 28,29; card never read his log
+  #1478 · female · 28y · 63kg · bodyweight only · says advanced · bodyweight · functional · bodybuilding · 6d · 60-90 · persona bodyweight_no_belt · 10w
+      Chair Dips: w5 12-15 -> 16,17,18 | w5 12-15 -> 17,17,17 | w6 13-16 -> 18,18,18; card never read his log
+      Chair Dips: w6 13-16 -> 19,18,18 | w7 14-17 -> 19,19,19 | w7 14-17 -> 19,20,18; card never read his log
+  #350 · male · 35y · 95kg · bodyweight only · says beginner · bodyweight · fat_loss · bodybuilding · 5d · 60-90 · persona follows · 16w
+      Push-Ups: w5 8-10 -> 12,13 | w5 8-10 -> 11,11 | w5 8-10 -> 12,13; card never read his log
+      Push-Ups: w6 9-11 -> 12,12 | w6 9-11 -> 13,13 | w6 9-11 -> 14,12; card never read his log
+  #962 · female · 43y · 53kg · bodyweight only · says advanced · bodyweight · fat_loss · hybrid · 4d · 45-60 · persona follows · 16w
+      Reverse Crunch: w2 16-19 -> 22,21 | w2 16-19 -> 20,21 | w2 16-19 -> 22,22; card never read his log
+      Reverse Crunch: w3 17-20 -> 22,23 | w3 17-20 -> 22,23 | w3 17-20 -> 22,21; card never read his log
+  #1979 · male · 32y · 94kg · anyone · says intermediate · bodyweight · functional · functional · 4d · 45-60 · persona always_easy · 16w
+      Single-Leg Glute Bridge: w2 12-14 -> 16,16 | w2 12-14 -> 15,17 | w3 13-15 -> 16,17; card never read his log
+      Single-Leg Glute Bridge: w5 8-10 -> 11,11 | w5 8-10 -> 11,12 | w6 9-11 -> 13,13; card never read his log
+  #2712 · female · 53y · 57kg · two injuries · says intermediate · bodyweight · functional · functional · 4d · 60-90 · shoulders+ankles · persona follows · 11w
+      Single-Leg Glute Bridge: w2 12-14 -> 17,16,16,15 | w2 12-14 -> 16,16,17 | w2 12-14 -> 15,17,15,15; card never read his log
+      Single-Leg Glute Bridge: w3 13-15 -> 17,17,16,16 | w3 13-15 -> 17,17,18 | w3 13-15 -> 17,18,18,18; card never read his log
+  #176 · male · 61y · 70kg · health condition · says advanced · bodyweight · functional · hybrid · 5d · 45-60 · high_blood_pressure · persona follows · 13w
+      Reverse Crunch: w2 16-19 -> 21,21,20 | w2 16-19 -> 21,21,22 | w2 16-19 -> 21,21,22; card never read his log
+      Reverse Crunch: w3 17-20 -> 22,21,23 | w3 17-20 -> 22,21,21 | w3 17-20 -> 21,21,23; card never read his log
+  #503 · male · 35y · 107kg · two injuries · says intermediate · bodyweight · functional · bodybuilding · 3d · 45-60 · ankles+hips · persona overshoots · 16w
+      Chair Dips: w5 12-15 -> 23,23,24 | w6 13-16 -> 25,23,25 | w7 14-17 -> 25,26,25; card never read his log
+      Chair Dips: w9 16-19 -> 27,26,26 | w10 17-20 -> 29,28,28 | w11 18-21 -> 30,29,29; card never read his log
+  #664 · male · 46y · 90kg · anyone · says novice · bodyweight · fat_loss · combat · 5d · 60-90 · persona always_easy · 15w
+      Box Squat (Bodyweight): w9 10-12 -> 14,14 | w10 11-13 -> 15,16 | w11 12-14 -> 15,16; card never read his log
+      Towel Row: w5 6-8 -> 10,9,9,11 | w6 7-9 -> 11,12,11,10 | w7 8-10 -> 12,12,13,11; card never read his log
+  #1903 · male · 27y · 102kg · bodyweight only · says novice · bodyweight · fat_loss · functional · 5d · 60-90 · persona adds_set · 12w
+      Tempo Air Squat: w5 6-8 -> 10,11,9,11,11 | w6 7-9 -> 11,10,11,10,10 | w7 8-10 -> 11,12,13,11,12; card never read his log
+      Split Squat (Bodyweight): w5 6-8 -> 9,11,10,10,10 | w5 6-8 -> 10,11,10,10,10 | w6 7-9 -> 12,10,12,10,12; card never read his log
+  #2176 · male · 52y · 89kg · beginner · says beginner · bodyweight · hypertrophy · hybrid · 5d · 60-90 · persona overshoots · 15w
+      Push-Ups: w5 8-10 -> 16,14,15,14 | w5 8-10 -> 16,14 | w6 9-11 -> 17,16,17,15; card never read his log
+      Push-Ups: w6 9-11 -> 17,16 | w7 10-12 -> 18,17,16,17 | w7 10-12 -> 18,17; card never read his log
+  #2578 · female · 42y · 60kg · plays a sport · says intermediate · bodyweight · fat_loss · functional · 6d · 30-45 · persona overshoots · 12w
+      Box Squat (Bodyweight): w5 6-8 -> 15,16,15 | w6 7-9 -> 17,16,16 | w7 8-10 -> 18,19,19; card never read his log
+      Box Squat (Bodyweight): w9 10-12 -> 20,19,21 | w10 11-13 -> 20,22,22 | w11 12-14 -> 22,21,22; card never read his log
+  #1578 · male · 38y · 106kg · kit list: kettlebell + bar · says advanced · minimalist · functional · hybrid · 6d · 60-90 · persona overshoots · 11w
+      Push-Ups: w5 8-10 -> 18,18,18,18 | w6 9-11 -> 20,19,20,20 | w7 10-12 -> 20,20,20,21; card never read his log
+      Push-Ups: w9 6-8 -> 16,16,16,16 | w10 7-9 -> 17,18,16,17 | w11 8-10 -> 18,18,18,18; card never read his log
+  #1362 · male · 46y · 52kg · light body 50-58 · says novice · bodyweight · conditioning · bodybuilding · 6d · 45-60 · persona adds_set · 11w
+      Incline Push-Ups: w5 14-16 -> 19,19,18,19 | w6 15-17 -> 19,19,19,19 | w7 16-18 -> 21,19,21,19; card never read his log
+      Incline Push-Ups: w9 10-12 -> 13,14,13 | w10 11-13 -> 15,16,15 | w11 12-14 -> 16,16,16; card never read his log
+  most often: Box Squat (Bodyweight) (941), Hanging Leg Raises (931), Push-Ups (896), Reverse Crunch (884), Single-Leg Glute Bridge (713), Bird Dog (694), Plank Shoulder Taps (658), Tempo Air Squat (469)
+
+---- W1: a warm-up drill suits the day: it shares a movement pattern with the day's lifts (a whole-body pulse raiser and an injury's rehab drill aside)
+  #2464 · female · 57y · 90kg · home dumbbells · says advanced · home_gym · conditioning · hybrid · 6d · 45-60 · persona overshoots · 15w
+      w5 Monday Push & Press: Medicine Ball Slams (hip_hinge/horizontal_pull) on a day of horizontal_push/vertical_push/isolation_tricep/isolation_shoulder/core
+      w5 Tuesday Pull & Hinge: Scapular Push-Ups (horizontal_push/vertical_push) on a day of hip_hinge/vertical_pull/horizontal_pull/isolation_hamstring/isolation_trap/isolation_bicep/core
+  #1655 · female · 54y · 91kg · says advanced (is novice) · says advanced (is novice) · full_gym · conditioning · bodybuilding · 4d · 20-30 · persona bodyweight_no_belt · 16w
+      w5 Monday Chest & Triceps: Clamshell (hip_hinge/knee_dominant/single_leg) on a day of horizontal_push/core
+      w5 Tuesday Back & Biceps: Scapular Push-Ups (horizontal_push/vertical_push) on a day of vertical_pull/horizontal_pull
+  #2266 · male · 34y · 101kg · says advanced (is novice) · says advanced (is novice) · full_gym · hypertrophy · bodybuilding · 6d · 60-90 · persona always_easy · 15w
+      w5 Tuesday Back & Biceps: Scapular Push-Ups (horizontal_push/vertical_push) on a day of vertical_pull/horizontal_pull/isolation_bicep
+      w5 Friday Chest & Triceps: Clamshell (hip_hinge/knee_dominant/single_leg) on a day of horizontal_push/isolation_tricep
+  #2303 · male · 26y · 75kg · anyone · says intermediate · minimalist · hypertrophy · hybrid · 4d · 45-60 · persona bodyweight_no_belt · 16w
+      w5 Monday Push & Press: Clamshell (hip_hinge/knee_dominant/single_leg) on a day of horizontal_push/vertical_push/isolation_shoulder/isolation_tricep/core
+      w5 Thursday Squat & Carry: Wrist Circles (no pattern) on a day of knee_dominant/carry/core/single_leg/isolation_quad/isolation_calf
+  #42 · male · 33y · 101kg · cardio days · says novice · full_gym · functional · hybrid · 6d · 45-60 · persona follows · 14w
+      w5 Monday Push & Press: Clamshell (hip_hinge/knee_dominant/single_leg) on a day of horizontal_push/vertical_push/isolation_shoulder/isolation_tricep/core
+      w5 Wednesday Squat & Carry: Wrist Circles (no pattern) on a day of knee_dominant/carry/core/single_leg/isolation_quad/isolation_calf
+  #529 · male · 23y · 73kg · beginner · says beginner · home_gym · conditioning · hybrid · 5d · 60-90 · persona follows · 15w
+      w5 Wednesday Squat & Carry: Wrist Circles (no pattern) on a day of knee_dominant/carry/single_leg/isolation_quad/isolation_calf/core
+      w5 Friday Upper Pull & Core: Clamshell (hip_hinge/knee_dominant/single_leg) on a day of vertical_pull/horizontal_pull/isolation_trap/isolation_bicep/isolation_shoulder/core
+  #2878 · female · 46y · 62kg · says advanced (is novice) · says advanced (is novice) · full_gym · fat_loss · bodybuilding · 6d · 45-60 · persona overshoots · 15w
+      w5 Tuesday Back & Biceps: Clamshell (hip_hinge/knee_dominant/single_leg) on a day of vertical_pull/horizontal_pull/isolation_bicep
+      w5 Wednesday Legs & Calves: Wrist Circles (no pattern) on a day of knee_dominant/hip_hinge/single_leg/isolation_quad/isolation_hamstring/isolation_calf
+  #98 · male · 39y · 90kg · anyone · says advanced · full_gym · hypertrophy · functional · 4d · 30-45 · persona skips_accessories · 16w
+      w1 Monday Full Body Strength: Medicine Ball Slams (hip_hinge/horizontal_pull) on a day of knee_dominant/horizontal_push/vertical_pull/core
+      w2 Monday Full Body Strength: Medicine Ball Slams (hip_hinge/horizontal_pull) on a day of knee_dominant/horizontal_push/vertical_pull/core
+  #422 · male · 45y · 54kg · light body 50-58 · says novice · full_gym · fat_loss · functional · 4d · 45-60 · persona overshoots · 16w
+      w1 Monday Full Body Strength: Medicine Ball Slams (hip_hinge/horizontal_pull) on a day of knee_dominant/horizontal_push/vertical_pull/single_leg/core
+      w2 Monday Full Body Strength: Medicine Ball Slams (hip_hinge/horizontal_pull) on a day of knee_dominant/horizontal_push/vertical_pull/single_leg/core
+  #791 · male · 28y · 97kg · plays a sport · says beginner · minimalist · conditioning · hybrid · 5d · 60-90 · persona swaps_machine · 16w
+      w5 Monday Conditioning & Core: Leg Swings (knee_dominant/hip_hinge) on a day of core/cardio
+      w5 Wednesday Pull & Hinge: Single-Leg Balance Hold (no pattern) on a day of hip_hinge/vertical_pull/horizontal_pull/isolation_hamstring/isolation_trap/isolation_bicep/core
+  #908 · female · 18y · 66kg · teen 16-18 · says intermediate · full_gym · hypertrophy · functional · 4d · 60-90 · persona bodyweight_no_belt · 16w
+      w5 Tuesday Push & Press: Clamshell (hip_hinge/knee_dominant/single_leg) on a day of horizontal_push/vertical_push/isolation_tricep/core/isolation_shoulder
+      w5 Thursday Pull & Hinge: Box Jumps (knee_dominant) on a day of hip_hinge/vertical_pull/horizontal_pull/isolation_hamstring/isolation_trap/isolation_bicep/core
+  #1223 · female · 37y · 71kg · anyone · says beginner · full_gym · functional · bodybuilding · 4d · 30-45 · persona swaps_machine · 16w
+      w5 Monday Chest & Triceps: Clamshell (hip_hinge/knee_dominant/single_leg) on a day of horizontal_push/isolation_tricep
+      w5 Thursday Legs & Calves: Wrist Circles (no pattern) on a day of knee_dominant/hip_hinge/single_leg/isolation_calf
+  #1466 · female · 42y · 81kg · anyone · says advanced · full_gym · fat_loss · functional · 6d · 30-45 · persona bodyweight_no_belt · 16w
+      w5 Tuesday Push & Press: Medicine Ball Slams (hip_hinge/horizontal_pull) on a day of horizontal_push/vertical_push/core
+      w5 Wednesday Pull & Hinge: Scapular Push-Ups (horizontal_push/vertical_push) on a day of hip_hinge/vertical_pull/horizontal_pull/isolation_hamstring
+  #1706 · female · 57y · 85kg · beginner · says beginner · home_gym · functional · hybrid · 4d · 45-60 · persona always_easy · 13w
+      w5 Monday Push & Press: Clamshell (hip_hinge/knee_dominant/single_leg) on a day of horizontal_push/vertical_push/isolation_shoulder/isolation_tricep/core
+      w5 Tuesday Pull & Hinge: Scapular Push-Ups (horizontal_push/vertical_push) on a day of hip_hinge/vertical_pull/horizontal_pull/isolation_hamstring/isolation_trap/isolation_bicep
+  #1763 · male · 22y · 79kg · kit list: dumbbells + bench · says intermediate · home_gym · conditioning · hybrid · 6d · 20-30 · persona skips_accessories · 16w
+      w5 Wednesday Squat & Carry: Single-Leg Balance Hold (no pattern) on a day of knee_dominant/carry/single_leg
+      w5 Friday Conditioning & Core: Leg Swings (knee_dominant/hip_hinge) on a day of core/cardio
+  #2213 · male · 40y · 94kg · anyone · says novice · full_gym · conditioning · bodybuilding · 6d · 45-60 · persona overshoots · 16w
+      w5 Tuesday Back & Biceps: Scapular Push-Ups (horizontal_push/vertical_push) on a day of vertical_pull/horizontal_pull/isolation_bicep
+      w5 Wednesday Legs & Calves: Wrist Circles (no pattern) on a day of knee_dominant/hip_hinge/single_leg/isolation_quad/isolation_hamstring/isolation_calf
+  #2933 · female · 32y · 67kg · home dumbbells · says advanced · home_gym · conditioning · bodybuilding · 6d · 30-45 · persona overshoots · 16w
+      w5 Monday Chest & Triceps: Clamshell (hip_hinge/knee_dominant/single_leg) on a day of horizontal_push/isolation_tricep
+      w5 Saturday Back & Biceps: Scapular Push-Ups (horizontal_push/vertical_push) on a day of vertical_pull/horizontal_pull/isolation_bicep/core
+  #195 · male · 36y · 110kg · anyone · says beginner · full_gym · conditioning · bodybuilding · 3d · 30-45 · persona swaps_machine · 14w
+      w5 Monday Chest & Triceps: Clamshell (hip_hinge/knee_dominant/single_leg) on a day of horizontal_push/vertical_push/isolation_tricep/core
+      w5 Wednesday Back & Biceps: Scapular Push-Ups (horizontal_push/vertical_push) on a day of vertical_pull/horizontal_pull/isolation_bicep/core
+  #906 · male · 58y · 88kg · beginner · says beginner · home_gym · functional · hybrid · 5d · 45-60 · persona adds_set · 14w
+      w5 Monday Push & Press: Clamshell (hip_hinge/knee_dominant/single_leg) on a day of horizontal_push/vertical_push/isolation_shoulder/isolation_tricep/core
+      w5 Friday Upper Pull & Core: Scapular Push-Ups (horizontal_push/vertical_push) on a day of vertical_pull/horizontal_pull/isolation_trap/isolation_bicep/isolation_shoulder/core
+  #1167 · male · 35y · 99kg · plays a sport · says novice · minimalist · functional · bodybuilding · 3d · 20-30 · persona follows · 14w
+      w5 Monday Chest & Triceps: Clamshell (hip_hinge/knee_dominant/single_leg) on a day of horizontal_push/core
+      w5 Wednesday Back & Biceps: Scapular Push-Ups (horizontal_push/vertical_push) on a day of vertical_pull/horizontal_pull/core
+  most often: Wrist Circles (3432), Single-Leg Balance Hold (3272), Scapular Push-Ups (2184), Ankle Alphabet (1798), Wall Slides (1380), Clamshell (1242), Side-Lying Hip Abduction (941), Leg Swings (853)
+
+---- L3c: (reported, not ruled) the same for compound lifts: a dumbbell press, row or RDL pair against its bar
+  #35 · male · 42y · 99kg · health condition · says intermediate · full_gym · hypertrophy · functional · 5d · 30-45 · heart_condition · persona follows · 16w
+      Dumbbell Bench Press 34kg a hand vs Barbell Floor Press 70kg: the pair carries 0.97 of the bar
+      Neutral-Grip Dumbbell Press 34kg a hand vs Barbell Floor Press 70kg: the pair carries 0.97 of the bar
+  #186 · male · 52y · 126kg · heavy body 110-140 · says novice · full_gym · conditioning · functional · 5d · 60-90 · persona misses_week · 14w
+      Dumbbell Shoulder Press 20kg a hand vs Push Press 40kg: the pair carries 1.00 of the bar
+      Neutral-Grip Dumbbell Press 30kg a hand vs Barbell Floor Press 60kg: the pair carries 1.00 of the bar
+  #1428 · male · 41y · 84kg · home dumbbells · says intermediate · home_gym · hypertrophy · functional · 5d · 30-45 · persona misses_week · 14w
+      Chest-Supported Row 30kg a hand vs Smith Machine Bent-Over Row 60kg: the pair carries 1.00 of the bar
+      Romanian Deadlifts 32kg a hand vs Smith Machine Romanian Deadlift 65kg: the pair carries 0.98 of the bar
+  #10 · male · 26y · 74kg · says advanced (is novice) · says advanced (is novice) · full_gym · fat_loss · combat · 5d · 60-90 · persona adds_set · 9w
+      Dumbbell Bench Press 40kg a hand vs Barbell Floor Press 77.5kg: the pair carries 1.03 of the bar
+      Dumbbell Shoulder Press 24kg a hand vs Push Press 47.5kg: the pair carries 1.01 of the bar
+  #222 · female · 44y · 87kg · health condition · says intermediate · full_gym · fat_loss · combat · 5d · 60-90 · high_blood_pressure · persona always_easy · 14w
+      Bent-Over Dumbbell Row 18kg a hand vs Smith Machine Bent-Over Row 35kg: the pair carries 1.03 of the bar
+      Neutral-Grip Dumbbell Press 18kg a hand vs Barbell Floor Press 35kg: the pair carries 1.03 of the bar
+  #394 · male · 20y · 65kg · home dumbbells · says novice · home_gym · fat_loss · functional · 5d · 45-60 · persona misses_days · 15w
+      Neutral-Grip Dumbbell Press 18kg a hand vs Barbell Floor Press 35kg: the pair carries 1.03 of the bar
+      Bent-Over Dumbbell Row 18kg a hand vs Smith Machine Bent-Over Row 35kg: the pair carries 1.03 of the bar
+  #395 · female · 35y · 82kg · home dumbbells · says intermediate · home_gym · conditioning · combat · 6d · 60-90 · persona misses_days · 16w
+      Dumbbell Bench Press 18kg a hand vs Barbell Floor Press 35kg: the pair carries 1.03 of the bar
+      Neutral-Grip Dumbbell Press 18kg a hand vs Barbell Floor Press 35kg: the pair carries 1.03 of the bar
+  #454 · male · 51y · 87kg · one injury · says intermediate · full_gym · fat_loss · hybrid · 6d · 60-90 · neck · persona follows · 12w
+      Neutral-Grip Dumbbell Press 28kg a hand vs Barbell Floor Press 57.5kg: the pair carries 0.97 of the bar
+      Bent-Over Dumbbell Row 28kg a hand vs Smith Machine Bent-Over Row 57.5kg: the pair carries 0.97 of the bar
+  #494 · male · 49y · 102kg · kit list: dumbbells + bench · says beginner · home_gym · functional · combat · 3d · 45-60 · persona overshoots · 16w
+      Neutral-Grip Dumbbell Press 16kg a hand vs Barbell Floor Press 32.5kg: the pair carries 0.98 of the bar
+      Bent-Over Dumbbell Row 16kg a hand vs Smith Machine Bent-Over Row 32.5kg: the pair carries 0.98 of the bar
+  #622 · male · 34y · 68kg · says advanced (is novice) · says advanced (is novice) · full_gym · fat_loss · functional · 5d · 45-60 · persona overshoots · 9w
+      Dumbbell Bench Press 36kg a hand vs Barbell Floor Press 72.5kg: the pair carries 0.99 of the bar
+      Dumbbell Shoulder Press 22kg a hand vs Push Press 42.5kg: the pair carries 1.04 of the bar
+  #718 · male · 48y · 96kg · beginner · says beginner · full_gym · fat_loss · combat · 6d · 60-90 · persona adds_set · 15w
+      Neutral-Grip Dumbbell Press 16kg a hand vs Barbell Floor Press 32.5kg: the pair carries 0.98 of the bar
+      Romanian Deadlifts 18kg a hand vs Smith Machine Romanian Deadlift 35kg: the pair carries 1.03 of the bar
+  #908 · female · 18y · 66kg · teen 16-18 · says intermediate · full_gym · hypertrophy · functional · 4d · 60-90 · persona bodyweight_no_belt · 16w
+      Dumbbell Bench Press 14kg a hand vs Barbell Floor Press 27.5kg: the pair carries 1.02 of the bar
+      Bent-Over Dumbbell Row 14kg a hand vs Smith Machine Bent-Over Row 27.5kg: the pair carries 1.02 of the bar
+  #960 · female · 49y · 94kg · home dumbbells · says advanced · home_gym · fat_loss · functional · 6d · 45-60 · persona follows · 14w
+      Bent-Over Dumbbell Row 24kg a hand vs Smith Machine Bent-Over Row 50kg: the pair carries 0.96 of the bar
+      Neutral-Grip Dumbbell Press 26kg a hand vs Barbell Floor Press 52.5kg: the pair carries 0.99 of the bar
+  #1184 · male · 56y · 103kg · anyone · says intermediate · home_gym · fat_loss · hybrid · 2d · 60-90 · persona always_easy · 13w
+      Dumbbell Bench Press 32kg a hand vs Barbell Floor Press 65kg: the pair carries 0.98 of the bar
+      Neutral-Grip Dumbbell Press 32kg a hand vs Barbell Floor Press 65kg: the pair carries 0.98 of the bar
+  #1285 · female · 75y · 83kg · older 60-75 · says intermediate · full_gym · conditioning · functional · 5d · 60-90 · persona follows · 15w
+      Neutral-Grip Dumbbell Press 14kg a hand vs Barbell Floor Press 27.5kg: the pair carries 1.02 of the bar
+      Chest-Supported Row 14kg a hand vs Smith Machine Bent-Over Row 27.5kg: the pair carries 1.02 of the bar
+  #1311 · male · 24y · 103kg · cardio days · says novice · home_gym · hypertrophy · hybrid · 2d · 45-60 · persona swaps_machine · 14w
+      Chest-Supported Row 28kg a hand vs Smith Machine Bent-Over Row 55kg: the pair carries 1.02 of the bar
+      Dumbbell Floor Press 28kg a hand vs Barbell Floor Press 55kg: the pair carries 1.02 of the bar
+  #1378 · female · 16y · 84kg · teen 16-18 · says advanced · full_gym · hypertrophy · functional · 6d · 45-60 · persona follows · 9w
+      Dumbbell Bench Press 26kg a hand vs Barbell Floor Press 50kg: the pair carries 1.04 of the bar
+      Bent-Over Dumbbell Row 24kg a hand vs Smith Machine Bent-Over Row 47.5kg: the pair carries 1.01 of the bar
+  #1643 · male · 23y · 131kg · heavy body 110-140 · says intermediate · full_gym · fat_loss · combat · 6d · 60-90 · persona bodyweight_no_belt · 13w
+      Dumbbell Bench Press 46kg a hand vs Barbell Floor Press 92.5kg: the pair carries 0.99 of the bar
+      Romanian Deadlifts 50kg a hand vs Smith Machine Romanian Deadlift 102.5kg: the pair carries 0.98 of the bar
+  #1880 · male · 28y · 68kg · anyone · says intermediate · full_gym · functional · combat · 6d · 60-90 · persona adds_set · 16w
+      Neutral-Grip Dumbbell Press 24kg a hand vs Barbell Floor Press 47.5kg: the pair carries 1.01 of the bar
+      Dumbbell Shoulder Press 16kg a hand vs Push Press 30kg: the pair carries 1.07 of the bar
+  #1969 · female · 56y · 77kg · cardio days · says advanced · full_gym · conditioning · hybrid · 6d · 60-90 · persona adds_set · 15w
+      Dumbbell Bench Press 20kg a hand vs Barbell Floor Press 40kg: the pair carries 1.00 of the bar
+      Dumbbell Floor Press 20kg a hand vs Barbell Floor Press 40kg: the pair carries 1.00 of the bar
+  most often: Neutral-Grip Dumbbell Press (906), Bent-Over Dumbbell Row (809), Dumbbell Floor Press (682), Romanian Deadlifts (544), Dumbbell Bench Press (469), Chest-Supported Row (413), Dumbbell Shoulder Press (408)
+
+---- L1: his first prescription of a lift is one a typical person with his answers can lift for the bottom of the range, fresh (75% of it at least)
+  #1707 · male · 17y · 99kg · teen 16-18 · says advanced · full_gym · fat_loss · hybrid · 6d · 60-90 · persona adds_set · 14w
+      Neutral-Grip Dumbbell Press w1 first: 44kg x 9-11, a typical person like him does 4.2 reps fresh (testing week)
+      Suitcase Deadlift w1 first: 44kg x 9-11, a typical person like him does 6.3 reps fresh (testing week)
+  #602 · female · 41y · 109kg · pregnant, by weeks · says advanced · full_gym · fat_loss · functional · 4d · 45-60 · pregnancy · persona follows · 16w
+      Front Squat w1 first: 77.5kg x 8-10, a typical person like him does 5.7 reps fresh (testing week)
+      Incline Dumbbell Press w1 first: 26kg x 9-11, a typical person like him does 3.7 reps fresh (testing week)
+  #2395 · female · 24y · 133kg · heavy body 110-140 · says advanced · full_gym · conditioning · hybrid · 4d · 60-90 · persona overshoots · 9w
+      Dumbbell Shoulder Press w1 first: 20kg x 13-15, a typical person like him does 4.1 reps fresh (testing week)
+      Seated Dip Machine w1 first: 27.5kg x 13-15, a typical person like him does 8.0 reps fresh (testing week)
+  #2528 · female · 26y · 108kg · pregnant, by weeks · says advanced · full_gym · conditioning · combat · 5d · 45-60 · pregnancy · persona follows · 16w
+      Barbell Squats w1 first: 97.5kg x 8-9, a typical person like him does 5.6 reps fresh (testing week)
+      Incline Dumbbell Press w1 first: 26kg x 11-13, a typical person like him does 3.7 reps fresh (testing week)
+  #273 · female · 31y · 106kg · pregnant, by weeks · says advanced · full_gym · functional · bodybuilding · 5d · 45-60 · pregnancy · persona follows · 11w
+      Dumbbell Tricep Kickback w1 first: 6kg x 12-15, a typical person like him does 3.6 reps fresh (testing week)
+      Straight-Bar Tricep Pushdown w1 first: 22.5kg x 12-15, a typical person like him does 5.9 reps fresh (testing week)
+  #1378 · female · 16y · 84kg · teen 16-18 · says advanced · full_gym · hypertrophy · functional · 6d · 45-60 · persona follows · 9w
+      Dumbbell Bench Press w1 first: 20kg x 11-13, a typical person like him does 7.1 reps fresh (testing week)
+      Close-Grip Lat Pulldown w1 first: 37.5kg x 11-13, a typical person like him does 6.8 reps fresh (testing week)
+  #1032 · female · 29y · 135kg · heavy body 110-140 · says advanced · full_gym · hypertrophy · functional · 4d · 45-60 · persona misses_week · 14w
+      Chest-Supported Row w1 first: 30kg x 11-13, a typical person like him does 2.8 reps fresh (testing week)
+      Half-Kneeling Single-Arm Dumbbell Press w1 first: 20kg x 11-13, a typical person like him does 6.9 reps fresh (testing week)
+  #2318 · male · 17y · 109kg · teen 16-18 · says intermediate · full_gym · fat_loss · functional · 6d · 45-60 · persona always_easy · 13w
+      Barbell Reverse Lunge w1 first: 37.5kg x 9-11, a typical person like him does 0.0 reps fresh (testing week)
+      Dumbbell Leg Curl w1 first: 16kg x 12-15, a typical person like him does 8.4 reps fresh (testing week)
+  #2445 · female · 49y · 92kg · anyone · says advanced · full_gym · fat_loss · hybrid · 3d · 30-45 · persona follows · 14w
+      Chest-Supported Row w1 first: 20kg x 9-11, a typical person like him does 5.3 reps fresh (testing week)
+      Lat Pulldown w5 first: 52.5kg x 6-8, a typical person like him does 0.0 reps fresh
+  #1305 · female · 22y · 100kg · pregnant, no due date · says advanced · full_gym · fat_loss · bodybuilding · 4d · 45-60 · pregnancy · persona overshoots · 8w
+      Straight-Bar Tricep Pushdown w1 first: 20kg x 12-15, a typical person like him does 8.8 reps fresh (testing week)
+      Machine Tricep Extension w1 first: 20kg x 12-15, a typical person like him does 8.8 reps fresh (testing week)
+  #1306 · female · 32y · 82kg · pregnant, by weeks · says advanced · full_gym · conditioning · combat · 4d · 60-90 · pregnancy · persona adds_set · 9w
+      Incline Dumbbell Press w1 first: 20kg x 11-13, a typical person like him does 6.5 reps fresh (testing week)
+      Iso-Lateral Pulldown w1 first: 37.5kg x 11-13, a typical person like him does 6.2 reps fresh (testing week)
+  #1925 · female · 50y · 133kg · heavy body 110-140 · says advanced · full_gym · hypertrophy · combat · 3d · 45-60 · persona swaps_machine · 16w
+      Single-Arm Lat Pulldown w1 first: 30kg x 9-11, a typical person like him does 5.2 reps fresh (testing week)
+      Lat Pulldown w1 first: 57.5kg x 9-11, a typical person like him does 3.4 reps fresh (testing week)
+  #960 · female · 49y · 94kg · home dumbbells · says advanced · home_gym · fat_loss · functional · 6d · 45-60 · persona follows · 14w
+      Bent-Over Dumbbell Row w1 first: 20kg x 9-11, a typical person like him does 5.8 reps fresh (testing week)
+      Barbell Reverse Lunge w1 first: 30kg x 9-11, a typical person like him does 0.0 reps fresh (testing week)
+  #1427 · female · 62y · 87kg · older 60-75 · says advanced · full_gym · hypertrophy · functional · 5d · 60-90 · persona follows · 13w
+      Neutral-Grip Seated Cable Row w5 first: 42.5kg x 8-10, a typical person like him does 3.8 reps fresh
+      Push Press w5 first: 30kg x 8-10, a typical person like him does 3.6 reps fresh
+  #2105 · female · 27y · 75kg · pregnant, by weeks · says advanced · full_gym · fat_loss · bodybuilding · 3d · 45-60 · pregnancy · persona misses_days · 16w
+      Iso-Lateral Pulldown w1 first: 35kg x 9-11, a typical person like him does 6.6 reps fresh (testing week)
+      Shoulder Press Machine w5 first: 30kg x 8-10, a typical person like him does 3.2 reps fresh
+  #2618 · female · 58y · 93kg · two injuries · says advanced · full_gym · functional · hybrid · 4d · 45-60 · neck+ankles · persona bodyweight_no_belt · 16w
+      Neutral-Grip Dumbbell Press w1 first: 20kg x 11-13, a typical person like him does 7.7 reps fresh (testing week)
+      Seated Dip Machine w5 first: 22.5kg x 8-10, a typical person like him does 1.2 reps fresh
+  #2978 · male · 66y · 108kg · older 60-75 · says advanced · full_gym · conditioning · bodybuilding · 4d · 60-90 · persona misses_week · 16w
+      Rotary Torso Machine w1 first: 35kg x 10-15, a typical person like him does 3.2 reps fresh (testing week)
+      Dumbbell Tricep Kickback w5 first: 10kg x 10-15, a typical person like him does 2.7 reps fresh
+  #92 · male · 20y · 138kg · heavy body 110-140 · says advanced · full_gym · conditioning · hybrid · 5d · 45-60 · persona misses_week · 10w
+      Chest-Supported Row w1 first: 46kg x 13-15, a typical person like him does 9.5 reps fresh (testing week)
+      Push Press w5 first: 80kg x 13-15, a typical person like him does 7.8 reps fresh
+  #186 · male · 52y · 126kg · heavy body 110-140 · says novice · full_gym · conditioning · functional · 5d · 60-90 · persona misses_week · 14w
+      Half-Kneeling Single-Arm Dumbbell Press w5 first: 18kg x 13-15, a typical person like him does 8.6 reps fresh
+      Romanian Deadlifts w5 first: 30kg x 13-15, a typical person like him does 7.1 reps fresh
+  #272 · female · 36y · 95kg · pregnant, by weeks · says advanced · full_gym · fat_loss · bodybuilding · 3d · 30-45 · pregnancy · persona swaps_machine · 10w
+      Straight-Bar Tricep Pushdown w1 first: 20kg x 12-15, a typical person like him does 7.5 reps fresh (testing week)
+      Bent-Over Dumbbell Row w1 first: 22kg x 9-11, a typical person like him does 1.8 reps fresh (testing week)
+  most often: Bent-Over Dumbbell Row (476), Single-Arm Kettlebell Press (293), Dumbbell Shoulder Press (276), Barbell Reverse Lunge (243), Lat Pulldown (204), Iso-Lateral Pulldown (177), Chest-Supported Row (156), Dumbbell Bench Press (119)
+
+---- P3: no prescribed jump over 15% session to session (weight carried to the bottom of the range), except a find-your-weight day or the testing week's rewrite, both of which say so
+  #2831 · male · 36y · 98kg · says advanced (is novice) · says advanced (is novice) · full_gym · fat_loss · functional · 4d · 60-90 · persona swaps_machine · 13w
+      Front Squat w5: 70kg x 8-10 -> 110kg x 6-8 (+49%) «no note»
+      Face Pulls w5: 10kg x 16-19 -> 25kg x 12-15 (+128%) «no note»
+  #2266 · male · 34y · 101kg · says advanced (is novice) · says advanced (is novice) · full_gym · hypertrophy · bodybuilding · 6d · 60-90 · persona always_easy · 15w
+      Barbell Bench Press w5: 70kg x 9-11 -> 105kg x 6-8 (+38%) «no note»
+      Neutral-Grip Dumbbell Press w5: 36kg x 11-13 -> 48kg x 8-10 (+24%) «no note»
+  #151 · male · 21y · 69kg · says advanced (is novice) · says advanced (is novice) · full_gym · conditioning · functional · 5d · 60-90 · persona always_easy · 15w
+      Barbell Squats w5: 65kg x 9-11 -> 95kg x 10-12 (+50%) «no note»
+      Lat Pulldown w5: 32.5kg x 17-19 -> 55kg x 13-15 (+55%) «no note»
+  #245 · female · 31y · 87kg · says advanced (is novice) · says advanced (is novice) · home_gym · conditioning · bodybuilding · 5d · 60-90 · persona bodyweight_no_belt · 10w
+      Barbell Bench Press w5: 25kg x 11-13 -> 50kg x 13-15 (+110%) «no note»
+      Neutral-Grip Dumbbell Press w5: 12kg x 17-19 -> 24kg x 13-15 (+83%) «no note»
+  #715 · female · 23y · 70kg · says advanced (is novice) · says advanced (is novice) · minimalist · hypertrophy · hybrid · 6d · 60-90 · persona misses_days · 12w
+      Front Raises w5: 2kg x 12-17 -> 6kg x 10-15 (+186%) «no note»
+      Bent-Over Dumbbell Row w5: 10kg x 13-15 -> 16kg x 8-10 (+41%) «Back from your deload: picking up from about where you were.»
+  #1969 · female · 56y · 77kg · cardio days · says advanced · full_gym · conditioning · hybrid · 6d · 60-90 · persona adds_set · 15w
+      Front Squat w5: 42.5kg x 11-13 -> 55kg x 13-15 (+36%) «no note»
+      Dumbbell Floor Press w5: 12kg x 17-19 -> 18kg x 13-15 (+37%) «no note»
+  #1983 · male · 24y · 107kg · anyone · says advanced · full_gym · conditioning · functional · 6d · 60-90 · persona misses_week · 11w
+      Front Squat w5: 85kg x 9-11 -> 115kg x 10-12 (+39%) «no note»
+      Single-Arm Lat Pulldown w5: 27.5kg x 17-19 -> 42.5kg x 13-15 (+41%) «no note»
+  #622 · male · 34y · 68kg · says advanced (is novice) · says advanced (is novice) · full_gym · fat_loss · functional · 5d · 45-60 · persona overshoots · 9w
+      Barbell Squats w5: 60kg x 8-10 -> 97.5kg x 6-8 (+54%) «no note»
+      Barbell Bench Press w5: 45kg x 8-10 -> 75kg x 6-8 (+58%) «no note»
+  #950 · female · 41y · 71kg · says advanced (is novice) · says advanced (is novice) · full_gym · fat_loss · bodybuilding · 6d · 45-60 · persona always_easy · 13w
+      Barbell Bench Press w5: 22.5kg x 8-10 -> 45kg x 6-8 (+89%) «no note»
+      Neutral-Grip Dumbbell Press w5: 10kg x 9-11 -> 14kg x 7-9 (+33%) «Back from your deload: picking up from about where you were.»
+  #1374 · female · 38y · 91kg · says advanced (is novice) · says advanced (is novice) · minimalist · hypertrophy · combat · 6d · 45-60 · persona follows · 14w
+      Dumbbell Floor Press w5: 14kg x 9-11 -> 28kg x 6-8 (+85%) «no note»
+      Dumbbell Shoulder Press w5: 8kg x 13-15 -> 16kg x 6-8 (+67%) «no note»
+  #1707 · male · 17y · 99kg · teen 16-18 · says advanced · full_gym · fat_loss · hybrid · 6d · 60-90 · persona adds_set · 14w
+      Seated Dip Machine w5: 25kg x 9-11 -> 50kg x 6-8 (+85%) «no note»
+      Neutral-Grip Dumbbell Press w5: 30kg x 9-11 -> 50kg x 6-8 (+54%) «no note»
+  #2032 · male · 27y · 68kg · says advanced (is novice) · says advanced (is novice) · full_gym · conditioning · functional · 4d · 60-90 · persona bodyweight_no_belt · 15w
+      Barbell Squats w5: 57.5kg x 9-11 -> 95kg x 10-12 (+69%) «no note»
+      Dumbbell Rows w5: 18kg x 17-19 -> 28kg x 13-15 (+42%) «no note»
+  #2643 · male · 30y · 103kg · says advanced (is novice) · says advanced (is novice) · minimalist · hypertrophy · bodybuilding · 4d · 60-90 · persona follows · 14w
+      Dumbbell Floor Press w5: 30kg x 11-13 -> 50kg x 8-10 (+54%) «no note»
+      Overhead Tricep Extension w5: 20kg x 10-15 -> 30kg x 10-15 (+50%) «no note»
+  #2878 · female · 46y · 62kg · says advanced (is novice) · says advanced (is novice) · full_gym · fat_loss · bodybuilding · 6d · 45-60 · persona overshoots · 15w
+      Barbell Bench Press w5: 22.5kg x 8-10 -> 37.5kg x 7-9 (+62%) «no note»
+      Neutral-Grip Dumbbell Press w5: 10kg x 13-15 -> 16kg x 6-8 (+34%) «no note»
+  #25 · female · 29y · 95kg · kit list: dumbbells + bench · says advanced · home_gym · hypertrophy · hybrid · 6d · 20-30 · persona swaps_machine · 15w
+      Single-Leg Dumbbell RDL w5: 18kg x 13-15 -> 24kg x 11-13 (+27%) «no note»
+      Dumbbell Front Squat w5: 10kg x 15-17 -> 14kg x 8-10 (+18%) «Back from your deload: picking up from about where you were.»
+  #998 · male · 21y · 71kg · says advanced (is novice) · says advanced (is novice) · full_gym · conditioning · functional · 3d · 60-90 · persona follows · 16w
+      Deadlifts w5: 75kg x 9-11 -> 120kg x 10-12 (+64%) «no note»
+      Lat Pulldown w5: 30kg x 17-19 -> 57.5kg x 13-15 (+75%) «no note»
+  #1185 · female · 50y · 56kg · says advanced (is novice) · says advanced (is novice) · full_gym · hypertrophy · bodybuilding · 4d · 60-90 · persona swaps_machine · 14w
+      Barbell Bench Press w5: 20kg x 10-12 -> 32.5kg x 6-8 (+46%) «no note»
+      Neutral-Grip Dumbbell Press w5: 8kg x 15-17 -> 14kg x 8-10 (+48%) «no note»
+  #1514 · male · 49y · 67kg · says advanced (is novice) · says advanced (is novice) · full_gym · conditioning · bodybuilding · 3d · 60-90 · persona always_easy · 10w
+      Barbell Bench Press w5: 40kg x 11-13 -> 62.5kg x 13-15 (+64%) «no note»
+      Neutral-Grip Dumbbell Press w5: 18kg x 17-19 -> 30kg x 13-15 (+52%) «no note»
+  #1958 · male · 32y · 76kg · one injury · says advanced · full_gym · hypertrophy · hybrid · 4d · 60-90 · neck · persona swaps_machine · 13w
+      Barbell Bench Press w5: 65kg x 9-11 -> 82.5kg x 6-8 (+17%) «no note»
+      Neutral-Grip Dumbbell Press w5: 24kg x 11-13 -> 38kg x 8-10 (+47%) «no note»
+  #2056 · male · 60y · 96kg · health condition · says novice · full_gym · functional · bodybuilding · 5d · 45-60 · heart_condition · persona overshoots · 12w
+      Barbell Bench Press w5: 32.5kg x 9-11 -> 45kg x 6-8 (+28%) «no note»
+      Neutral-Grip Dumbbell Press w5: 14kg x 15-17 -> 22kg x 8-10 (+33%) «no note»
+  most often: Barbell Squats (229), Neutral-Grip Dumbbell Press (192), Barbell Bench Press (171), Front Squat (159), Dumbbell Front Squat (156), Bent-Over Dumbbell Row (111), Dumbbell Floor Press (109), Single-Arm Lat Pulldown (100)
+
+---- L1t: after the testing week, the first card of each lift tested fits HIM: he can do 75% of the bottom of the range, fresh (overstaters included)
+  #434 · male · 53y · 104kg · says advanced (is novice) · says advanced (is novice) · full_gym · fat_loss · combat · 5d · 60-90 · persona overshoots · 10w
+      Barbell Squats w2: 85kg x 8-10 after his testing week, he can do 0.2 fresh «Set from your testing week — 85kg.»
+      Neutral-Grip Dumbbell Press w2: 32kg x 9-11 after his testing week, he can do 0.0 fresh «Set from your testing week — 32kg.»
+  #2266 · male · 34y · 101kg · says advanced (is novice) · says advanced (is novice) · full_gym · hypertrophy · bodybuilding · 6d · 60-90 · persona always_easy · 15w
+      Barbell Bench Press w2: 77.5kg x 9-11 after his testing week, he can do 4.2 fresh «Set from your testing week — 77.5kg.»
+      Neutral-Grip Dumbbell Press w2: 34kg x 11-13 after his testing week, he can do 0.0 fresh «Set from your testing week — 34kg.»
+  #950 · female · 41y · 71kg · says advanced (is novice) · says advanced (is novice) · full_gym · fat_loss · bodybuilding · 6d · 45-60 · persona always_easy · 13w
+      Barbell Bench Press w2: 30kg x 8-10 after his testing week, he can do 0.0 fresh «Set from your testing week — 30kg.»
+      Neutral-Grip Dumbbell Press w2: 16kg x 9-11 after his testing week, he can do 0.0 fresh «Set from your testing week — 16kg.»
+  #2643 · male · 30y · 103kg · says advanced (is novice) · says advanced (is novice) · minimalist · hypertrophy · bodybuilding · 4d · 60-90 · persona follows · 14w
+      Dumbbell Floor Press w2: 32kg x 11-13 after his testing week, he can do 0.0 fresh «Set from your testing week — 32kg.»
+      Dumbbell Shoulder Press w2: 18kg x 11-13 after his testing week, he can do 1.3 fresh «Set from your testing week — 18kg.»
+  #1609 · male · 53y · 110kg · says advanced (is novice) · says advanced (is novice) · full_gym · fat_loss · functional · 5d · 45-60 · persona overshoots · 15w
+      Barbell Squats w2: 92.5kg x 8-10 after his testing week, he can do 0.0 fresh «Set from your testing week — 92.5kg.»
+      Close-Grip Bench Press w2: 55kg x 9-11 after his testing week, he can do 5.3 fresh «Set from your testing week — 55kg.»
+  #2595 · male · 41y · 98kg · says advanced (is novice) · says advanced (is novice) · full_gym · functional · hybrid · 3d · 60-90 · persona overshoots · 11w
+      Single-Arm Dumbbell Bench Press w2: 28kg x 13-15 after his testing week, he can do 3.6 fresh «Set from your testing week — 28kg.»
+      Single-Arm Lat Pulldown w2: 22.5kg x 13-15 after his testing week, he can do 7.4 fresh «Set from your testing week — 22.5kg.»
+  #151 · male · 21y · 69kg · says advanced (is novice) · says advanced (is novice) · full_gym · conditioning · functional · 5d · 60-90 · persona always_easy · 15w
+      Dumbbell Floor Press w2: 20kg x 15-17 after his testing week, he can do 3.3 fresh «Set from your testing week — 20kg.»
+      Step-Ups w2: 12kg x 15-17 after his testing week, he can do 10.8 fresh «Set from your testing week — 12kg.»
+  #1985 · male · 53y · 71kg · says advanced (is novice) · says advanced (is novice) · full_gym · fat_loss · hybrid · 4d · 30-45 · persona always_easy · 13w
+      Barbell Bench Press w2: 50kg x 8-10 after his testing week, he can do 2.6 fresh «Set from your testing week — 50kg.»
+      Arnold Press w2: 16kg x 9-11 after his testing week, he can do 0.6 fresh «Set from your testing week — 16kg.»
+  #2172 · male · 48y · 91kg · says advanced (is novice) · says advanced (is novice) · full_gym · hypertrophy · hybrid · 4d · 30-45 · persona adds_set · 11w
+      Barbell Bench Press w2: 55kg x 9-11 after his testing week, he can do 2.8 fresh «Set from your testing week — 55kg.»
+      Push Press w2: 30kg x 11-13 after his testing week, he can do 7.3 fresh «Set from your testing week — 30kg.»
+  #527 · male · 55y · 97kg · says advanced (is novice) · says advanced (is novice) · full_gym · functional · hybrid · 4d · 30-45 · persona misses_week · 13w
+      Barbell Bench Press w2: 57.5kg x 9-11 after his testing week, he can do 0.0 fresh «Set from your testing week — 57.5kg.»
+      Neutral-Grip Dumbbell Press w2: 24kg x 13-15 after his testing week, he can do 2.8 fresh «Set from your testing week — 24kg.»
+  #575 · male · 23y · 105kg · says advanced (is novice) · says advanced (is novice) · home_gym · hypertrophy · hybrid · 3d · 45-60 · persona overshoots · 16w
+      Front Squat w2: 72.5kg x 9-11 after his testing week, he can do 3.0 fresh «Set from your testing week — 72.5kg.»
+      Dumbbell Squeeze Press w2: 18kg x 11-13 after his testing week, he can do 1.3 fresh «Set from your testing week — 18kg.»
+  #715 · female · 23y · 70kg · says advanced (is novice) · says advanced (is novice) · minimalist · hypertrophy · hybrid · 6d · 60-90 · persona misses_days · 12w
+      Lateral Raises w2: 4kg x 12-17 after his testing week, he can do 6.5 fresh «Held at 4kg — short of 12 reps on a set last time. Get the reps before»
+      Front Raises w2: 4kg x 12-17 after his testing week, he can do 7.1 fresh «Held at 4kg — short of 12 reps on a set last time. Get the reps before»
+  #716 · male · 36y · 103kg · says advanced (is novice) · says advanced (is novice) · minimalist · hypertrophy · hybrid · 3d · 45-60 · persona bodyweight_no_belt · 13w
+      Dumbbell Front Squat w2: 18kg x 11-13 after his testing week, he can do 0.0 fresh «Set from your testing week — 18kg.»
+      Dumbbell Floor Press w2: 32kg x 11-13 after his testing week, he can do 0.0 fresh «Set from your testing week — 32kg.»
+  #2173 · female · 39y · 95kg · says advanced (is novice) · says advanced (is novice) · full_gym · functional · bodybuilding · 3d · 60-90 · persona misses_week · 12w
+      Barbell Bench Press w2: 35kg x 9-11 after his testing week, he can do 3.7 fresh «Set from your testing week — 35kg.»
+      Neutral-Grip Dumbbell Press w2: 14kg x 13-15 after his testing week, he can do 3.2 fresh «Set from your testing week — 14kg.»
+  #198 · female · 53y · 72kg · says advanced (is novice) · says advanced (is novice) · full_gym · conditioning · functional · 4d · 45-60 · persona misses_week · 8w
+      Single-Arm Dumbbell Bench Press w2: 10kg x 15-17 after his testing week, he can do 9.7 fresh «Set from your testing week — 10kg.»
+      Half-Kneeling Single-Arm Dumbbell Press w2: 6kg x 15-17 after his testing week, he can do 5.4 fresh «Set from your testing week — 6kg.»
+  #593 · female · 43y · 75kg · one injury · says advanced · minimalist · functional · combat · 4d · 60-90 · neck · persona misses_days · 16w
+      Dumbbell Front Squat w3: 12kg x 13-15 after his testing week, he can do 3.0 fresh «Held at 12kg: you last did this one 2 weeks ago. No increase this sess»
+      Single-Arm Kettlebell Row w3: 18kg x 13-15 after his testing week, he can do 4.9 fresh «Held at 18kg: you last did this one 2 weeks ago. No increase this sess»
+  #1468 · male · 26y · 105kg · says advanced (is novice) · says advanced (is novice) · home_gym · functional · combat · 3d · 45-60 · persona follows · 9w
+      Barbell Squats w2: 95kg x 8-10 after his testing week, he can do 1.3 fresh «Set from your testing week — 95kg.»
+      Single-Arm Dumbbell Bench Press w2: 32kg x 11-13 after his testing week, he can do 0.0 fresh «Set from your testing week — 32kg.»
+  #1750 · female · 54y · 65kg · says advanced (is novice) · says advanced (is novice) · full_gym · functional · hybrid · 3d · 45-60 · persona overshoots · 12w
+      Front Squat w2: 30kg x 9-11 after his testing week, he can do 4.3 fresh «Set from your testing week — 30kg.»
+      Single-Arm Kettlebell Row w2: 10kg x 13-15 after his testing week, he can do 6.7 fresh «Set from your testing week — 10kg.»
+  #2877 · female · 39y · 84kg · says advanced (is novice) · says advanced (is novice) · home_gym · hypertrophy · hybrid · 6d · 45-60 · persona overshoots · 14w
+      Half-Kneeling Single-Arm Dumbbell Press w2: 8kg x 13-15 after his testing week, he can do 5.1 fresh «Set from your testing week — 8kg.»
+      Neutral-Grip Dumbbell Press w2: 14kg x 11-13 after his testing week, he can do 0.0 fresh «Set from your testing week — 14kg.»
+  #2925 · female · 47y · 86kg · says advanced (is novice) · says advanced (is novice) · home_gym · conditioning · functional · 6d · 45-60 · persona swaps_machine · 8w
+      Front Squat w2: 42.5kg x 9-11 after his testing week, he can do 5.6 fresh «Set from your testing week — 42.5kg.»
+      Dumbbell Floor Press w2: 12kg x 15-17 after his testing week, he can do 10.7 fresh «Set from your testing week — 12kg.»
+  most often: Dumbbell Tricep Kickback (259), Dumbbell Curls (82), Lateral Raises (69), Rear Delt Flyes (64), Hammer Curls (58), Dumbbell Shoulder Press (54), Front Raises (52), Dumbbell Front Squat (44)
+
+---- L2: a bodyweight lift on his plan is one he can do at least half the bottom of the range of, fresh
+  #2607 · female · 56y · 90kg · bodyweight only · says beginner · bodyweight · fat_loss · functional · 4d · 45-60 · persona misses_week · 14w
+      Towel Row 11-13: he can do 3.7 reps
+      Lateral Lunge (Bodyweight) 11-13: he can do 4.8 reps
+  #158 · female · 68y · 86kg · older 60-75 · says beginner · minimalist · conditioning · functional · 5d · 45-60 · persona misses_week · 13w
+      Low Box Step-Up 13-15: he can do 3.8 reps
+      Push-Ups 13-15: he can do 6.1 reps
+  #1705 · female · 35y · 55kg · beginner · says beginner · bodyweight · conditioning · functional · 5d · 45-60 · persona follows · 12w
+      Table Row 13-15: he can do 5.9 reps
+      Split Squat (Bodyweight) 13-15: he can do 6.1 reps
+  #750 · female · 23y · 118kg · heavy body 110-140 · says beginner · bodyweight · conditioning · bodybuilding · 3d · 20-30 · persona swaps_machine · 11w
+      Reverse Crunch 18-23: he can do 8.7 reps
+      Chair Dips 18-23: he can do 9.0 reps
+  #1236 · female · 53y · 81kg · beginner · says beginner · bodyweight · conditioning · hybrid · 4d · 60-90 · persona follows · 11w
+      Pike Push-Ups 13-15: he can do 2.6 reps
+      Bird Dog 18-23: he can do 9.0 reps
+  #1798 · female · 27y · 94kg · beginner · says beginner · bodyweight · conditioning · combat · 5d · 20-30 · persona follows · 15w
+      Table Row 11-13: he can do 5.0 reps
+      Pike Push-Ups 11-13: he can do 2.6 reps
+  #2654 · female · 53y · 89kg · bodyweight only · says beginner · bodyweight · fat_loss · hybrid · 5d · 30-45 · persona misses_days · 16w
+      Pike Push-Ups 11-13: he can do 2.0 reps
+      Towel Row 11-13: he can do 4.4 reps
+  #355 · female · 50y · 83kg · kit list: bar + rack · says beginner · home_gym · conditioning · bodybuilding · 6d · 45-60 · persona always_easy · 12w
+      Chair Dips 18-23: he can do 7.8 reps
+      Inverted Row 13-15: he can do 5.0 reps
+  #371 · female · 55y · 79kg · cardio days · says beginner · bodyweight · conditioning · bodybuilding · 4d · 45-60 · persona follows · 10w
+      Chair Dips 18-23: he can do 6.7 reps
+      Table Row 13-15: he can do 4.7 reps
+  #2136 · female · 38y · 77kg · bodyweight only · says beginner · bodyweight · conditioning · hybrid · 4d · 30-45 · persona adds_set · 11w
+      Pike Push-Ups 13-15: he can do 2.4 reps
+      Table Row 13-15: he can do 4.9 reps
+  #108 · female · 20y · 93kg · beginner · says beginner · bodyweight · conditioning · bodybuilding · 2d · 45-60 · persona always_easy · 8w
+      Chair Dips 18-23: he can do 7.6 reps
+      Towel Row 13-15: he can do 4.6 reps
+  #412 · female · 29y · 84kg · pregnant, no due date · says beginner · bodyweight · conditioning · functional · 3d · 30-45 · pregnancy · persona misses_days · 15w
+      Towel Row 13-15: he can do 4.6 reps
+      Step-Down (Eccentric) 13-15: he can do 5.8 reps
+  #1192 · male · 73y · 65kg · older 60-75 · says beginner · bodyweight · conditioning · bodybuilding · 3d · 30-45 · persona swaps_machine · 12w
+      Chair Dips 18-23: he can do 8.4 reps
+      Table Row 13-15: he can do 6.1 reps
+  #1753 · female · 41y · 57kg · beginner · says beginner · minimalist · conditioning · functional · 6d · 60-90 · persona adds_set · 15w
+      Inverted Row 13-15: he can do 4.6 reps
+      Calf Raises (Bodyweight) 18-23: he can do 8.7 reps
+  #2243 · female · 66y · 73kg · health condition · says beginner · home_gym · conditioning · functional · 4d · 30-45 · heart_condition · persona misses_week · 10w
+      Low Box Step-Up 13-15: he can do 4.4 reps
+      Plank Shoulder Taps 18-23: he can do 7.2 reps
+  #1091 · female · 37y · 95kg · says advanced (is novice) · says advanced (is novice) · bodyweight · hypertrophy · bodybuilding · 5d · 45-60 · persona always_easy · 10w
+      Archer Push-Ups 11-13: he can do 3.0 reps
+      Reverse Nordic Curl 18-23: he can do 8.9 reps
+  #1801 · female · 16y · 87kg · teen 16-18 · says novice · bodyweight · hypertrophy · bodybuilding · 6d · 30-45 · persona follows · 9w
+      Chair Dips 18-23: he can do 8.8 reps
+      Towel Row 11-13: he can do 5.2 reps
+  #1848 · female · 16y · 91kg · teen 16-18 · says beginner · bodyweight · conditioning · combat · 5d · 60-90 · persona swaps_machine · 11w
+      Towel Row 11-13: he can do 4.7 reps
+      Pike Push-Ups 11-13: he can do 2.9 reps
+  #2052 · female · 49y · 93kg · one injury · says beginner · bodyweight · hypertrophy · combat · 3d · 45-60 · wrists · persona misses_week · 8w
+      Table Row 11-13: he can do 3.6 reps
+      Step-Ups (Bodyweight) 11-13: he can do 4.8 reps
+  #2645 · female · 41y · 86kg · beginner · says beginner · bodyweight · functional · combat · 3d · 60-90 · persona follows · 16w
+      Towel Row 11-13: he can do 3.8 reps
+      Step-Down (Eccentric) 11-13: he can do 5.5 reps
+  most often: Pike Push-Ups (254), Pull-Ups (132), Pull-Up Negatives (117), Chin-Ups (101), Archer Push-Ups (97), Inverted Row (49), Towel Row (45), Table Row (36)
+
+---- L3: a dumbbell pair is priced at no more than 0.95 of its bar or stack twin (2 x per hand vs bar), same person, same reps: isolation lifts
+  #55 · male · 28y · 85kg · anyone · says intermediate · home_gym · fat_loss · combat · 5d · 60-90 · persona adds_set · 9w
+      Lying Dumbbell Tricep Extension 14kg a hand vs Skull Crushers 25kg: the pair carries 1.12 of the bar
+      Dumbbell Shrugs 34kg a hand vs Smith Machine Shrug 70kg: the pair carries 0.97 of the bar
+  #286 · male · 52y · 94kg · anyone · says intermediate · full_gym · conditioning · combat · 4d · 60-90 · persona always_easy · 15w
+      Dumbbell Shrugs 34kg a hand vs Smith Machine Shrug 70kg: the pair carries 0.97 of the bar
+      Dumbbell Curls 12kg a hand vs Barbell Curls 22.5kg: the pair carries 1.07 of the bar
+  #2802 · male · 56y · 84kg · one injury · says advanced · home_gym · functional · bodybuilding · 6d · 60-90 · lower_back · persona follows · 11w
+      Lying Dumbbell Tricep Extension 18kg a hand vs Skull Crushers 35kg: the pair carries 1.03 of the bar
+      Dumbbell Shrugs 38kg a hand vs Smith Machine Shrug 75kg: the pair carries 1.01 of the bar
+  #78 · male · 27y · 95kg · one injury · says intermediate · home_gym · hypertrophy · functional · 4d · 45-60 · shoulders · persona swaps_machine · 14w
+      Shrugs 38kg a hand vs Smith Machine Shrug 77.5kg: the pair carries 0.98 of the bar
+      Dumbbell Shrugs 38kg a hand vs Smith Machine Shrug 77.5kg: the pair carries 0.98 of the bar
+  #82 · male · 52y · 92kg · health condition · says intermediate · home_gym · conditioning · hybrid · 6d · 30-45 · diabetes · persona bodyweight_no_belt · 9w
+      Dumbbell Shrugs 34kg a hand vs Smith Machine Shrug 67.5kg: the pair carries 1.01 of the bar
+      Shrugs 34kg a hand vs Smith Machine Shrug 67.5kg: the pair carries 1.01 of the bar
+  #96 · male · 34y · 105kg · anyone · says intermediate · minimalist · hypertrophy · bodybuilding · 4d · 60-90 · persona adds_set · 14w
+      Shrugs 42kg a hand vs Smith Machine Shrug 85kg: the pair carries 0.99 of the bar
+      Dumbbell Shrugs 42kg a hand vs Smith Machine Shrug 85kg: the pair carries 0.99 of the bar
+  #109 · male · 16y · 92kg · teen 16-18 · says advanced · minimalist · fat_loss · functional · 4d · 45-60 · persona always_easy · 9w
+      Dumbbell Shrugs 46kg a hand vs Smith Machine Shrug 92.5kg: the pair carries 0.99 of the bar
+      Dumbbell Curls 18kg a hand vs Barbell Curls 37.5kg: the pair carries 0.96 of the bar
+  #143 · male · 50y · 88kg · anyone · says advanced · minimalist · hypertrophy · hybrid · 6d · 45-60 · persona follows · 16w
+      Shrugs 42kg a hand vs Smith Machine Shrug 82.5kg: the pair carries 1.02 of the bar
+      Hammer Curls 16kg a hand vs Barbell Curls 32.5kg: the pair carries 0.98 of the bar
+  #271 · female · 36y · 104kg · pregnant, no due date · says advanced · home_gym · conditioning · hybrid · 4d · 45-60 · pregnancy · persona follows · 9w
+      Shrugs 36kg a hand vs Smith Machine Shrug 72.5kg: the pair carries 0.99 of the bar
+      Dumbbell Curls 12kg a hand vs Barbell Curls 25kg: the pair carries 0.96 of the bar
+  #274 · male · 38y · 84kg · plays a sport · says intermediate · minimalist · hypertrophy · functional · 4d · 30-45 · persona bodyweight_no_belt · 12w
+      Dumbbell Shrugs 34kg a hand vs Smith Machine Shrug 67.5kg: the pair carries 1.01 of the bar
+      Hammer Curls 12kg a hand vs Barbell Curls 22.5kg: the pair carries 1.07 of the bar
+  #468 · male · 30y · 113kg · heavy body 110-140 · says intermediate · minimalist · fat_loss · hybrid · 4d · 60-90 · persona skips_accessories · 8w
+      Shrugs 46kg a hand vs Smith Machine Shrug 92.5kg: the pair carries 0.99 of the bar
+      Dumbbell Curls 16kg a hand vs Barbell Curls 30kg: the pair carries 1.07 of the bar
+  #568 · male · 20y · 95kg · anyone · says advanced · minimalist · functional · combat · 4d · 45-60 · persona bodyweight_no_belt · 9w
+      Dumbbell Shrugs 48kg a hand vs Smith Machine Shrug 95kg: the pair carries 1.01 of the bar
+      Dumbbell Curls 20kg a hand vs Barbell Curls 37.5kg: the pair carries 1.07 of the bar
+  #682 · male · 22y · 94kg · kit list: dumbbells + bench · says advanced · home_gym · conditioning · bodybuilding · 3d · 45-60 · persona follows · 15w
+      Dumbbell Shrugs 48kg a hand vs Smith Machine Shrug 95kg: the pair carries 1.01 of the bar
+      Dumbbell Curls 20kg a hand vs Barbell Curls 37.5kg: the pair carries 1.07 of the bar
+  #777 · male · 27y · 94kg · kit list: dumbbells + bench · says advanced · home_gym · functional · functional · 4d · 45-60 · persona skips_accessories · 11w
+      Shrugs 48kg a hand vs Smith Machine Shrug 95kg: the pair carries 1.01 of the bar
+      Dumbbell Curls 20kg a hand vs Barbell Curls 37.5kg: the pair carries 1.07 of the bar
+  #853 · male · 41y · 87kg · anyone · says intermediate · minimalist · functional · hybrid · 4d · 60-90 · persona adds_set · 15w
+      Shrugs 36kg a hand vs Smith Machine Shrug 70kg: the pair carries 1.03 of the bar
+      Hammer Curls 12kg a hand vs Barbell Curls 22.5kg: the pair carries 1.07 of the bar
+  #910 · male · 68y · 102kg · older 60-75 · says intermediate · home_gym · fat_loss · bodybuilding · 3d · 60-90 · persona skips_accessories · 9w
+      Shrugs 34kg a hand vs Smith Machine Shrug 67.5kg: the pair carries 1.01 of the bar
+      Dumbbell Curls 12kg a hand vs Barbell Curls 22.5kg: the pair carries 1.07 of the bar
+  #1019 · male · 26y · 83kg · two injuries · says intermediate · full_gym · fat_loss · hybrid · 5d · 45-60 · ankles+shoulders · persona follows · 10w
+      Shrugs 34kg a hand vs Smith Machine Shrug 67.5kg: the pair carries 1.01 of the bar
+      Dumbbell Shrugs 34kg a hand vs Smith Machine Shrug 67.5kg: the pair carries 1.01 of the bar
+  #1087 · male · 42y · 89kg · anyone · says intermediate · home_gym · functional · combat · 4d · 60-90 · persona follows · 15w
+      Shrugs 36kg a hand vs Smith Machine Shrug 70kg: the pair carries 1.03 of the bar
+      Dumbbell Shrugs 36kg a hand vs Smith Machine Shrug 70kg: the pair carries 1.03 of the bar
+  #1115 · male · 61y · 101kg · health condition · says intermediate · home_gym · fat_loss · functional · 4d · 45-60 · heart_condition · persona skips_accessories · 16w
+      Shrugs 34kg a hand vs Smith Machine Shrug 70kg: the pair carries 0.97 of the bar
+      Dumbbell Shrugs 34kg a hand vs Smith Machine Shrug 70kg: the pair carries 0.97 of the bar
+  #1139 · male · 48y · 91kg · says advanced (is novice) · says advanced (is novice) · home_gym · fat_loss · bodybuilding · 2d · 45-60 · persona follows · 13w
+      Shrugs 44kg a hand vs Smith Machine Shrug 87.5kg: the pair carries 1.01 of the bar
+      Dumbbell Curls 18kg a hand vs Barbell Curls 35kg: the pair carries 1.03 of the bar
+  most often: Shrugs (571), Dumbbell Shrugs (548), Lying Dumbbell Tricep Extension (128), Hammer Curls (105), Dumbbell Curls (102)
+
+---- P4: a deload is lighter than the loading session before it, lift by lift (the card he sees)
+  #2105 · female · 27y · 75kg · pregnant, by weeks · says advanced · full_gym · fat_loss · bodybuilding · 3d · 45-60 · pregnancy · persona misses_days · 16w
+      Incline Machine Press w8 deload 45kg, week before 45kg
+      Shoulder Press Machine w8 deload 30kg, week before 30kg
+  #161 · male · 31y · 88kg · home dumbbells · says novice · home_gym · hypertrophy · bodybuilding · 5d · 45-60 · persona misses_days · 16w
+      Barbell Squats w4 deload 57.5kg, week before 57.5kg
+      Single-Leg Dumbbell RDL w4 deload 20kg, week before 18kg
+  #330 · male · 49y · 105kg · anyone · says novice · full_gym · fat_loss · hybrid · 4d · 45-60 · persona misses_days · 14w
+      Barbell Bench Press w4 deload 42.5kg, week before 40kg
+      Landmine Press w4 deload 25kg, week before 25kg
+  #986 · male · 44y · 51kg · light body 50-58 · says novice · full_gym · functional · hybrid · 5d · 60-90 · persona overshoots · 13w
+      Neutral-Grip Dumbbell Press w4 deload 10kg, week before 10kg
+      Single-Arm Cable Row w4 deload 10kg, week before 10kg
+  #392 · male · 63y · 69kg · older 60-75 · says intermediate · full_gym · fat_loss · bodybuilding · 6d · 60-90 · persona overshoots · 13w
+      Machine Pullover w4 deload 12.5kg, week before 12.5kg
+      Dumbbell Lateral Lunge w4 deload 10kg, week before 10kg
+  #1895 · male · 16y · 76kg · teen 16-18 · says advanced · full_gym · conditioning · combat · 3d · 60-90 · persona misses_days · 13w
+      Trap Bar Deadlift w4 deload 127.5kg, week before 127.5kg
+      Incline Dumbbell Press w4 deload 32kg, week before 32kg
+  #2976 · female · 18y · 83kg · teen 16-18 · says intermediate · full_gym · hypertrophy · combat · 3d · 60-90 · persona misses_days · 14w
+      Barbell Squats w4 deload 57.5kg, week before 55kg
+      Dumbbell Bench Press w4 deload 16kg, week before 16kg
+  #667 · female · 53y · 75kg · anyone · says beginner · full_gym · fat_loss · hybrid · 4d · 30-45 · persona misses_days · 9w
+      Sumo Deadlift w4 deload 22.5kg, week before 22.5kg
+      Lat Pulldown w4 deload 10kg, week before 10kg
+  #647 · female · 23y · 79kg · pregnant, no due date · says novice · full_gym · functional · bodybuilding · 4d · 45-60 · pregnancy · persona overshoots · 16w
+      Cable Crossover w4 deload 10kg, week before 10kg
+      Single-Leg Leg Extension w4 deload 10kg, week before 10kg
+  #1835 · male · 37y · 67kg · anyone · says intermediate · home_gym · hypertrophy · functional · 3d · 45-60 · persona misses_days · 16w
+      Front Squat w8 deload 62.5kg, week before 62.5kg
+      Push Press w8 deload 37.5kg, week before 35kg
+  #458 · male · 43y · 74kg · health condition · says novice · full_gym · hypertrophy · bodybuilding · 3d · 60-90 · diabetes · persona overshoots · 16w
+      Skull Crushers w4 deload 12.5kg, week before 12.5kg
+      Pec Deck Machine w4 deload 15kg, week before 15kg
+  #1913 · female · 25y · 72kg · two injuries · says intermediate · full_gym · functional · combat · 5d · 60-90 · hips+elbows · persona misses_days · 13w
+      Rope Tricep Pushdown w4 deload 10kg, week before 10kg
+      Hack Squat w4 deload 102.5kg, week before 102.5kg
+  #2098 · male · 41y · 79kg · one injury · says advanced · full_gym · functional · hybrid · 4d · 45-60 · elbows · persona misses_days · 9w
+      Lat Pulldown w4 deload 47.5kg, week before 47.5kg
+      Single-Arm Kettlebell Row w4 deload 26kg, week before 26kg
+  #2322 · female · 47y · 92kg · home dumbbells · says advanced · home_gym · conditioning · functional · 4d · 60-90 · persona misses_days · 8w
+      Front Squat w4 deload 67.5kg, week before 67.5kg
+      Single-Arm Dumbbell Bench Press w4 deload 20kg, week before 20kg
+  #1590 · female · 31y · 62kg · plays a sport · says advanced · minimalist · conditioning · functional · 3d · 60-90 · persona misses_days · 14w
+      Kettlebell Swing (Heavy) w4 deload 16kg, week before 14kg
+      Dumbbell Floor Press w4 deload 14kg, week before 14kg
+  #2435 · female · 38y · 104kg · pregnant, by weeks · says intermediate · full_gym · fat_loss · bodybuilding · 5d · 45-60 · pregnancy · persona misses_days · 13w
+      Incline Dumbbell Press w4 deload 16kg, week before 16kg
+      Straight-Bar Tricep Pushdown w4 deload 12.5kg, week before 12.5kg
+  #189 · female · 38y · 70kg · anyone · says advanced · full_gym · functional · bodybuilding · 3d · 45-60 · persona misses_days · 8w
+      Barbell Bench Press w4 deload 32.5kg, week before 32.5kg
+      Neutral-Grip Dumbbell Press w4 deload 14kg, week before 14kg
+  #362 · male · 33y · 99kg · two injuries · says beginner · full_gym · fat_loss · bodybuilding · 5d · 45-60 · lower_back+knees · persona misses_days · 10w
+      Lat Pulldown w4 deload 20kg, week before 20kg
+      T-Bar Row Machine w4 deload 20kg, week before 20kg
+  #601 · female · 23y · 77kg · pregnant, by weeks · says beginner · home_gym · functional · functional · 4d · 45-60 · pregnancy · persona overshoots · 15w
+      Goblet Squats w4 deload 8kg, week before 6kg
+      Goblet Squats w4 deload 8kg, week before 6kg
+  #619 · male · 55y · 66kg · anyone · says intermediate · full_gym · fat_loss · bodybuilding · 4d · 45-60 · persona misses_days · 15w
+      Preacher Curl (EZ bar) w12 deload 15kg, week before 15kg
+      Front Squat w12 deload 50kg, week before 50kg
+  most often: Single-Arm Lat Pulldown (105), Russian Twist (95), Dumbbell Woodchop (73), Single-Leg Dumbbell Calf Raise (68), Lat Pulldown (47), Single-Arm Kettlebell Row (40), Barbell Squats (40), Single-Leg Leg Extension (40)
+
+---- L1f: (information) a first prescription at the implement floor that is still too heavy for him: the app has nothing lighter to offer
+  #534 · female · 74y · 50kg · older 60-75 · says novice · full_gym · hypertrophy · bodybuilding · 6d · 45-60 · persona follows · 11w
+      Barbell Bench Press 20kg (floor) x 9-11: he can do 0.0
+      Lying Dumbbell Tricep Extension 2kg (floor) x 10-15: he can do 3.5
+  #942 · female · 30y · 52kg · anyone · says beginner · full_gym · functional · bodybuilding · 4d · 60-90 · persona adds_set · 14w
+      Barbell Bench Press 20kg (floor) x 11-13: he can do 0.0
+      Dumbbell Tricep Kickback 2kg (floor) x 12-15: he can do 0.0
+  #145 · female · 48y · 69kg · anyone · says beginner · full_gym · functional · functional · 5d · 30-45 · persona follows · 9w
+      Barbell Bench Press 20kg (floor) x 11-13: he can do 0.0
+      Cable Lateral Raises 5kg (floor) x 12-15: he can do 0.0
+  #518 · female · 21y · 68kg · anyone · says beginner · full_gym · functional · combat · 4d · 45-60 · persona overshoots · 13w
+      Barbell Bench Press 20kg (floor) x 11-13: he can do 3.6
+      Landmine Press 20kg (floor) x 11-13: he can do 0.0
+  #905 · female · 21y · 63kg · beginner · says beginner · full_gym · functional · combat · 6d · 45-60 · persona adds_set · 13w
+      Barbell Bench Press 20kg (floor) x 11-13: he can do 0.0
+      Landmine Rotation 20kg (floor) x 12-15: he can do 0.0
+  #1376 · female · 40y · 55kg · beginner · says beginner · full_gym · functional · functional · 5d · 60-90 · persona swaps_machine · 16w
+      Barbell Bench Press 20kg (floor) x 11-13: he can do 1.7
+      Landmine Press 20kg (floor) x 11-13: he can do 0.0
+  #1896 · female · 62y · 57kg · older 60-75 · says novice · full_gym · functional · hybrid · 3d · 45-60 · persona misses_week · 14w
+      Face Pulls 5kg (floor) x 12-15: he can do 6.8
+      Close-Grip Bench Press 20kg (floor) x 11-13: he can do 0.0
+  #2680 · female · 52y · 76kg · anyone · says beginner · full_gym · hypertrophy · hybrid · 5d · 45-60 · persona swaps_machine · 15w
+      Barbell Bench Press 20kg (floor) x 11-13: he can do 7.2
+      Landmine Press 20kg (floor) x 11-13: he can do 0.0
+  #2987 · female · 42y · 63kg · kit list: bar + rack · says beginner · home_gym · functional · hybrid · 6d · 45-60 · persona follows · 16w
+      Barbell Bench Press 20kg (floor) x 11-13: he can do 1.3
+      Landmine Press 20kg (floor) x 11-13: he can do 0.0
+  #559 · female · 49y · 71kg · cardio days · says beginner · full_gym · conditioning · bodybuilding · 6d · 45-60 · persona follows · 9w
+      Barbell Bench Press 20kg (floor) x 11-13: he can do 0.0
+      Face Pulls 5kg (floor) x 10-15: he can do 0.0
+  #576 · female · 42y · 50kg · beginner · says beginner · full_gym · functional · bodybuilding · 3d · 60-90 · persona adds_set · 8w
+      Barbell Bench Press 20kg (floor) x 11-13: he can do 5.0
+      Landmine Press 20kg (floor) x 11-13: he can do 0.0
+  #731 · female · 52y · 58kg · kit list: bar + rack · says beginner · home_gym · hypertrophy · bodybuilding · 5d · 45-60 · persona bodyweight_no_belt · 10w
+      Barbell Bench Press 20kg (floor) x 11-13: he can do 0.0
+      Skull Crushers 10kg (floor) x 10-15: he can do 0.0
+  #1223 · female · 37y · 71kg · anyone · says beginner · full_gym · functional · bodybuilding · 4d · 30-45 · persona swaps_machine · 16w
+      Barbell Bench Press 20kg (floor) x 11-13: he can do 7.8
+      Bayesian Cable Curl 5kg (floor) x 12-15: he can do 8.1
+  #2037 · female · 65y · 59kg · older 60-75 · says beginner · full_gym · functional · bodybuilding · 2d · 30-45 · persona adds_set · 11w
+      Dumbbell Tricep Kickback 2kg (floor) x 12-15: he can do 0.0
+      Cable Crunch 5kg (floor) x 12-15: he can do 4.7
+  #2256 · female · 44y · 51kg · anyone · says beginner · full_gym · functional · functional · 5d · 45-60 · persona adds_set · 14w
+      Barbell Bench Press 20kg (floor) x 11-13: he can do 0.0
+      Cable Y-Raise 5kg (floor) x 12-15: he can do 0.0
+  #2833 · female · 35y · 71kg · beginner · says beginner · full_gym · fat_loss · functional · 6d · 45-60 · persona follows · 15w
+      Barbell Bench Press 20kg (floor) x 11-13: he can do 4.7
+      Cable Lateral Raises 5kg (floor) x 12-15: he can do 4.2
+  #703 · female · 22y · 120kg · heavy body 110-140 · says beginner · full_gym · functional · hybrid · 4d · 45-60 · persona misses_week · 9w
+      Landmine Press 20kg (floor) x 11-13: he can do 0.0
+      Cable Lateral Raises 5kg (floor) x 12-15: he can do 0.0
+  #764 · female · 34y · 57kg · beginner · says beginner · full_gym · fat_loss · hybrid · 5d · 30-45 · persona adds_set · 16w
+      Barbell Bench Press 20kg (floor) x 11-13: he can do 4.9
+      Landmine Press 20kg (floor) x 11-13: he can do 0.0
+  #1571 · female · 30y · 52kg · home dumbbells · says beginner · home_gym · conditioning · functional · 6d · 30-45 · persona adds_set · 13w
+      Barbell Floor Press 20kg (floor) x 13-15: he can do 0.8
+      Barbell Bench Press 20kg (floor) x 11-13: he can do 0.0
+  #1797 · female · 56y · 51kg · says advanced (is novice) · says advanced (is novice) · full_gym · fat_loss · hybrid · 4d · 30-45 · persona follows · 14w
+      Smith Machine Shoulder Press 20kg (floor) x 9-11: he can do 0.0
+      Cable Y-Raise 5kg (floor) x 12-15: he can do 0.0
+  most often: Landmine Press (208), Dumbbell Tricep Kickback (96), Barbell Bench Press (87), Barbell Reverse Lunge (82), T-Bar Rows (73), Barbell Curls (71), Overhead Press (69), Incline Barbell Bench Press (61)
+
+---- P1: a loaded lift he beats (top of the range on every set) 3 sessions running at one weight moves up
+  #941 · male · 34y · 63kg · anyone · says beginner · home_gym · functional · bodybuilding · 4d · 60-90 · persona overshoots · 13w
+      Neutral-Grip Dumbbell Press: w9 12kg 11-13 -> 21,22,16 | w10 12kg 12-14 -> 22,23,17 | w11 12kg 13-15 -> 23,24,18; still 12kg
+      Dumbbell Flyes: w5 6kg 12-15 -> 22,16 | w6 6kg 14-17 -> 25,18 | w7 6kg 14-17 -> 25,19; still 6kg
+  #2543 · male · 50y · 66kg · anyone · says beginner · full_gym · fat_loss · bodybuilding · 4d · 60-90 · persona overshoots · 13w
+      Neutral-Grip Dumbbell Press: w9 10kg 12-14 -> 22,22,22 | w10 10kg 14-16 -> 25,25,23 | w11 10kg 16-18 -> 27,26,26; still 10kg
+      Dumbbell Leg Curl: w5 4kg 12-15 -> 24,22 | w6 4kg 14-17 -> 26,24 | w7 4kg 16-19 -> 26,23; still 4kg
+  #1330 · female · 38y · 60kg · beginner · says beginner · home_gym · hypertrophy · hybrid · 3d · 45-60 · persona overshoots · 15w
+      Barbell Squats: w5 22.5kg 8-10 -> 19,17,13 | w5 22.5kg 8-10 -> 18,18,14 | w6 22.5kg 9-11 -> 19,19,14; still 22.5kg
+      Barbell Squats: w6 22.5kg 9-11 -> 18,19,15 | w7 22.5kg 10-12 -> 20,21,14 | w7 22.5kg 10-12 -> 21,19,14; still 22.5kg
+  #887 · female · 53y · 58kg · cardio days · says intermediate · full_gym · conditioning · bodybuilding · 6d · 60-90 · persona overshoots · 13w
+      Barbell Bench Press: w9 22.5kg 8-10 -> 18,15,12 | w10 22.5kg 9-11 -> 20,17,13 | w11 22.5kg 10-12 -> 20,18,13; still 22.5kg
+      Machine Pullover: w5 7.5kg 13-18 -> 26,26 | w6 7.5kg 14-19 -> 26,27 | w7 7.5kg 15-20 -> 27,28; still 7.5kg
+  #1348 · female · 42y · 89kg · two injuries · says beginner · full_gym · fat_loss · functional · 5d · 45-60 · hips+elbows · persona overshoots · 15w
+      Dumbbell Hip Thrust: w9 16kg 12-14 -> 22,23,22,21 | w9 16kg 12-14 -> 22,21,22 | w10 16kg 14-16 -> 24,24,25,23; still 16kg
+      Cable Rope Hammer Curl: w9 5kg 12-15 -> 22,23 | w10 5kg 16-19 -> 27,26 | w11 5kg 17-20 -> 28,29; still 5kg
+  #1645 · male · 58y · 98kg · anyone · says beginner · full_gym · fat_loss · functional · 6d · 45-60 · persona overshoots · 15w
+      Step-Ups: w9 6kg 12-14 -> 22,22,18 | w10 6kg 16-18 -> 26,27,20 | w11 6kg 17-19 -> 28,27,20; still 6kg
+      Step-Ups: w13 8kg 8-10 -> 19,17,13 | w14 8kg 10-12 -> 19,20,15 | w15 8kg 12-14 -> 21,22,15; still 8kg
+  #1727 · female · 44y · 61kg · health condition · says beginner · full_gym · functional · combat · 6d · 60-90 · diabetes · persona overshoots · 16w
+      Barbell Squats: w5 22.5kg 8-10 -> 19,18,16 | w6 22.5kg 9-11 -> 18,18,17 | w7 22.5kg 10-12 -> 20,21,16; still 22.5kg
+      Dumbbell Rows: w13 6kg 11-13 -> 21,20 | w14 6kg 12-14 -> 23,19 | w15 6kg 13-15 -> 23,21; still 6kg
+  #2725 · female · 21y · 50kg · light body 50-58 · says intermediate · full_gym · fat_loss · hybrid · 3d · 45-60 · persona overshoots · 15w
+      Front Squat: w5 30kg 7-9 -> 17,18,13,10 | w6 30kg 8-10 -> 19,17,13,10 | w7 30kg 9-11 -> 20,17,13,13; still 30kg
+      Front Squat: w13 30kg 6-8 -> 16,17,16,10 | w14 30kg 7-9 -> 17,17,15,12 | w15 30kg 8-10 -> 19,18,15,12; still 30kg
+  #2743 · female · 75y · 94kg · older 60-75 · says beginner · full_gym · fat_loss · combat · 3d · 20-30 · persona overshoots · 15w
+      Dumbbell Rows: w5 6kg 8-10 -> 19,17 | w6 6kg 10-12 -> 20,19 | w7 6kg 12-14 -> 21,19; still 6kg
+      Dumbbell Rows: w13 8kg 8-10 -> 18,16 | w14 8kg 10-12 -> 20,15 | w15 8kg 12-14 -> 22,18; still 8kg
+  #458 · male · 43y · 74kg · health condition · says novice · full_gym · hypertrophy · bodybuilding · 3d · 60-90 · diabetes · persona overshoots · 16w
+      Pec Deck Machine: w13 20kg 13-18 -> 26,27,26 | w14 20kg 14-19 -> 26,28,28 | w15 20kg 15-20 -> 28,28,27; still 20kg
+      Dumbbell Flyes: w5 8kg 10-15 -> 24,23,24 | w6 8kg 12-17 -> 25,24,24 | w7 8kg 14-19 -> 27,28,24; still 8kg
+  #542 · female · 24y · 58kg · kit list: dumbbells + bench · says beginner · home_gym · fat_loss · hybrid · 3d · 45-60 · persona overshoots · 10w
+      Dumbbell Rows: w5 6kg 8-10 -> 18,17 | w5 6kg 8-10 -> 19,17 | w5 6kg 8-10 -> 18,17; still 6kg
+      Dumbbell Rows: w6 6kg 10-12 -> 21,18 | w6 6kg 10-12 -> 19,17 | w6 6kg 10-12 -> 20,18; still 6kg
+  #877 · male · 38y · 63kg · one injury · says intermediate · full_gym · functional · bodybuilding · 4d · 45-60 · neck · persona overshoots · 12w
+      Neutral-Grip Dumbbell Press: w5 22kg 8-10 -> 17,18,19,18 | w6 22kg 10-12 -> 20,20,21,17 | w7 22kg 12-14 -> 22,21,23,17; still 22kg
+      Single-Arm Kettlebell Press: w5 14kg 8-10 -> 19,18,13 | w6 14kg 10-12 -> 19,20,13 | w7 14kg 12-14 -> 22,20,14; still 14kg
+  #1176 · female · 33y · 56kg · anyone · says beginner · full_gym · hypertrophy · bodybuilding · 6d · 20-30 · persona overshoots · 14w
+      Neutral-Grip Dumbbell Press: w9 6kg 8-10 -> 18,14 | w9 6kg 8-10 -> 18,13 | w10 6kg 10-12 -> 20,15; still 6kg
+      Neutral-Grip Dumbbell Press: w10 6kg 10-12 -> 20,16 | w11 6kg 10-12 -> 21,17 | w11 6kg 10-12 -> 21,16; still 6kg
+  #1403 · female · 56y · 85kg · plays a sport · says beginner · minimalist · hypertrophy · combat · 3d · 45-60 · persona overshoots · 16w
+      Dumbbell Floor Press: w9 8kg 8-10 -> 17,18,13 | w10 8kg 10-12 -> 20,21,13 | w11 8kg 10-12 -> 21,19,13; still 8kg
+      Dumbbell Lateral Lunge: w9 4kg 8-10 -> 18,19,12 | w10 4kg 12-14 -> 21,23,14 | w11 4kg 13-15 -> 23,22,15; still 4kg
+  #1704 · female · 20y · 69kg · beginner · says beginner · full_gym · hypertrophy · bodybuilding · 5d · 20-30 · persona overshoots · 11w
+      Neutral-Grip Dumbbell Press: w5 6kg 8-10 -> 17,12 | w5 6kg 8-10 -> 19,13 | w6 6kg 10-12 -> 20,12; still 6kg
+      Neutral-Grip Dumbbell Press: w6 6kg 10-12 -> 21,13 | w7 6kg 12-14 -> 23,14 | w7 6kg 12-14 -> 21,14; still 6kg
+  #1994 · male · 36y · 98kg · home dumbbells · says beginner · home_gym · fat_loss · hybrid · 6d · 30-45 · persona overshoots · 13w
+      Neutral-Grip Dumbbell Press: w5 10kg 8-10 -> 19,17,19 | w6 10kg 10-12 -> 21,21,21 | w7 10kg 12-14 -> 23,22,22; still 10kg
+      Neutral-Grip Dumbbell Press: w9 12kg 12-14 -> 22,22,18 | w10 12kg 14-16 -> 24,24,19 | w11 12kg 16-18 -> 26,26,20; still 12kg
+  #2006 · female · 49y · 59kg · two injuries · says intermediate · full_gym · fat_loss · combat · 6d · 60-90 · hips+neck · persona overshoots · 16w
+      Barbell Bench Press: w9 22.5kg 10-12 -> 19,20,19 | w10 22.5kg 11-13 -> 21,21,19 | w11 22.5kg 12-14 -> 21,22,19; still 22.5kg
+      Renegade Row: w5 6kg 6-8 -> 16,14 | w6 6kg 8-10 -> 18,17 | w7 6kg 10-12 -> 20,15; still 6kg
+  #2128 · female · 57y · 59kg · beginner · says beginner · full_gym · hypertrophy · functional · 4d · 30-45 · persona overshoots · 12w
+      Barbell Squats: w5 20kg 11-13 -> 21,20,17 | w5 20kg 11-13 -> 22,21,15 | w6 20kg 12-14 -> 21,22,18; still 20kg
+      Barbell Squats: w6 20kg 12-14 -> 21,22,17 | w7 20kg 13-15 -> 22,23,18 | w7 20kg 13-15 -> 22,23,19; still 20kg
+  #2160 · female · 31y · 124kg · heavy body 110-140 · says beginner · full_gym · fat_loss · functional · 6d · 45-60 · persona overshoots · 8w
+      Dumbbell Leg Curl: w5 6kg 12-15 -> 23,19 | w6 6kg 14-17 -> 25,20 | w7 6kg 16-19 -> 27,22; still 6kg
+      Incline Barbell Bench Press: w5 20kg 8-10 -> 18,18,17 | w6 20kg 10-12 -> 20,19,16 | w7 20kg 12-14 -> 21,23,19; still 20kg
+  #2496 · female · 48y · 78kg · anyone · says beginner · minimalist · conditioning · combat · 5d · 30-45 · persona overshoots · 11w
+      Dumbbell Floor Press: w5 6kg 12-14 -> 21,18 | w5 6kg 12-14 -> 22,17 | w6 6kg 14-16 -> 24,17; still 6kg
+      Dumbbell Floor Press: w6 6kg 14-16 -> 25,17 | w7 6kg 16-18 -> 26,18 | w7 6kg 16-18 -> 26,20; still 6kg
+  most often: Walking Lunges (35), Barbell Squats (33), Neutral-Grip Dumbbell Press (31), Dumbbell Reverse Lunge (26), Dumbbell Rows (25), Front Raises (24), Dumbbell Lateral Lunge (22), Goblet Squats (18)
+
+---- L4: no weight on the card or in a nudged set crosses the implement ceiling or a limit he stated
+  #2818 · male · 35y · 132kg · heavy body 110-140 · says advanced · home_gym · conditioning · bodybuilding · 6d · 60-90 · persona overshoots · 9w
+      Dumbbell Shrugs w2: 54kg after a set nudge, over the ceiling 50kg
+      Shrugs w2: 58kg after a set nudge, over the ceiling 50kg
+  #1873 · male · 46y · 101kg · plays a sport · says advanced · minimalist · hypertrophy · combat · 3d · 60-90 · persona overshoots · 9w
+      Single-Leg Dumbbell RDL w2: 54kg after a set nudge, over the ceiling 48kg
+      Single-Leg Dumbbell RDL w3: 54kg after a set nudge, over the ceiling 48kg
+  #92 · male · 20y · 138kg · heavy body 110-140 · says advanced · full_gym · conditioning · hybrid · 5d · 45-60 · persona misses_week · 10w
+      Neutral-Grip Dumbbell Press w2: 52kg after a set nudge, over the ceiling 50kg
+      Cable Shrug w3: 105kg after a set nudge, over the ceiling 100kg
+  #408 · male · 35y · 90kg · two injuries · says intermediate · full_gym · hypertrophy · functional · 5d · 60-90 · wrists+elbows · persona overshoots · 11w
+      Dumbbell Hip Thrust w2: 60kg after a set nudge, over the ceiling 48kg
+      Dumbbell Hip Thrust w3: 60kg after a set nudge, over the ceiling 48kg
+  #266 · male · 31y · 109kg · one injury · says intermediate · home_gym · conditioning · combat · 3d · 20-30 · hips · persona overshoots · 13w
+      Dumbbell Hip Thrust w2: 56kg after a set nudge, over the ceiling 48kg
+      Dumbbell Hip Thrust w3: 56kg after a set nudge, over the ceiling 48kg
+  #933 · male · 22y · 98kg · plays a sport · says intermediate · full_gym · hypertrophy · hybrid · 6d · 60-90 · persona overshoots · 14w
+      Cable Shrug w6: 120kg after a set nudge, over the ceiling 100kg
+      Machine Hip Thrust w6: 102.5kg after a set nudge, over the ceiling 100kg
+  #1271 · male · 52y · 105kg · anyone · says advanced · minimalist · functional · functional · 4d · 60-90 · persona follows · 10w
+      Russian Twist w2: 14kg after a set nudge, over the ceiling 12kg
+      Single-Leg Dumbbell RDL w3: 50kg after a set nudge, over the ceiling 48kg
+  #263 · male · 40y · 94kg · one injury · says advanced · full_gym · conditioning · combat · 5d · 60-90 · ankles · persona overshoots · 10w
+      Russian Twist w2: 13kg after a set nudge, over the ceiling 12kg
+      Russian Twist w3: 14kg after a set nudge, over the ceiling 12kg
+  #313 · male · 53y · 107kg · one injury · says advanced · home_gym · hypertrophy · functional · 3d · 45-60 · knees · persona overshoots · 15w
+      Dumbbell Hip Thrust w2: 60kg after a set nudge, over the ceiling 48kg
+      Dumbbell Hip Thrust w3: 60kg after a set nudge, over the ceiling 48kg
+  #1866 · male · 28y · 79kg · two injuries · says intermediate · minimalist · hypertrophy · combat · 5d · 60-90 · elbows+knees · persona overshoots · 11w
+      Russian Twist w3: 13kg after a set nudge, over the ceiling 12kg
+      Russian Twist w3: 13kg after a set nudge, over the ceiling 12kg
+  #2130 · male · 18y · 89kg · teen 16-18 · says intermediate · full_gym · hypertrophy · functional · 2d · 60-90 · persona overshoots · 14w
+      Dumbbell Hip Thrust w2: 56kg after a set nudge, over the ceiling 48kg
+      Dumbbell Hip Thrust w3: 56kg after a set nudge, over the ceiling 48kg
+  #2526 · male · 48y · 95kg · health condition · says intermediate · full_gym · hypertrophy · functional · 3d · 60-90 · diabetes · persona overshoots · 14w
+      Dumbbell Hip Thrust w2: 52kg after a set nudge, over the ceiling 48kg
+      Dumbbell Hip Thrust w3: 52kg after a set nudge, over the ceiling 48kg
+  #609 · male · 48y · 132kg · heavy body 110-140 · says intermediate · full_gym · hypertrophy · functional · 2d · 60-90 · persona adds_set · 14w
+      Dumbbell Hip Thrust w5: 50kg after a set nudge, over the ceiling 48kg
+      Dumbbell Hip Thrust w6: 52kg after a set nudge, over the ceiling 48kg
+  #840 · male · 54y · 107kg · cardio days · says novice · full_gym · fat_loss · hybrid · 3d · 60-90 · persona overshoots · 11w
+      Dumbbell Hip Thrust w5: 56kg after a set nudge, over the ceiling 48kg
+      Dumbbell Hip Thrust w6: 56kg after a set nudge, over the ceiling 48kg
+  #992 · male · 24y · 109kg · anyone · says advanced · full_gym · conditioning · combat · 6d · 60-90 · persona bodyweight_no_belt · 10w
+      Cable Shrug w2: 102.5kg after a set nudge, over the ceiling 100kg
+      Cable Shrug w3: 105kg after a set nudge, over the ceiling 100kg
+  #1361 · male · 39y · 133kg · heavy body 110-140 · says advanced · full_gym · fat_loss · combat · 4d · 60-90 · persona always_easy · 10w
+      Kettlebell Deadlift w3: 50kg after a set nudge, over the ceiling 48kg
+      Dumbbell Rows w5: 52kg after a set nudge, over the ceiling 50kg
+  #1904 · male · 25y · 106kg · kit list: dumbbells + bench · says intermediate · home_gym · conditioning · hybrid · 2d · 60-90 · persona follows · 13w
+      Dumbbell Hip Thrust w2: 52kg after a set nudge, over the ceiling 48kg
+      Dumbbell Hip Thrust w3: 50kg after a set nudge, over the ceiling 48kg
+  #306 · male · 20y · 91kg · kit list: dumbbells + bench · says intermediate · home_gym · fat_loss · hybrid · 3d · 45-60 · persona adds_set · 8w
+      Dumbbell Hip Thrust w2: 50kg after a set nudge, over the ceiling 48kg
+      Dumbbell Hip Thrust w3: 52kg after a set nudge, over the ceiling 48kg
+  #767 · male · 18y · 109kg · teen 16-18 · says advanced · minimalist · conditioning · bodybuilding · 3d · 45-60 · persona overshoots · 10w
+      Shrugs w2: 56kg after a set nudge, over the ceiling 50kg
+      Shrugs w3: 58kg after a set nudge, over the ceiling 50kg
+  #900 · male · 43y · 103kg · anyone · says advanced · full_gym · conditioning · combat · 4d · 60-90 · persona overshoots · 8w
+      Russian Twist w2: 14kg after a set nudge, over the ceiling 12kg
+      Russian Twist w3: 14kg after a set nudge, over the ceiling 12kg
+  most often: Dumbbell Hip Thrust (191), Russian Twist (94), Dumbbell Shrugs (22), Shrugs (20), Cable Shrug (14), Single-Leg Dumbbell RDL (10), Suitcase Deadlift (7), Dumbbell Rows (6)
+
+---- P5: the first session back after a break is no heavier than his last session of that lift
+  #497 · female · 40y · 69kg · kit list: kettlebell + bar · says intermediate · minimalist · fat_loss · combat · 2d · 45-60 · persona misses_days · 10w
+      Kettlebell Deadlift w6 after a break (hold): 12kg -> 20kg
+      Single-Arm Kettlebell Row w6 after a break (hold): 12kg -> 14kg
+  #2391 · male · 29y · 87kg · cardio days · says intermediate · full_gym · functional · functional · 4d · 60-90 · persona misses_days · 14w
+      Front Squat w6 after a break (hold): 47.5kg -> 82.5kg
+      Single-Leg Dumbbell Calf Raise w6 after a break (hold): 8kg -> 12kg
+  #748 · male · 41y · 94kg · short sessions · says intermediate · minimalist · hypertrophy · combat · 2d · 20-30 · persona misses_days · 9w
+      Dumbbell Floor Press w6 after a break (hold): 22kg -> 36kg
+  #810 · female · 22y · 90kg · says advanced (is novice) · says advanced (is novice) · full_gym · hypertrophy · combat · 2d · 45-60 · persona misses_days · 8w
+      Trap Bar Deadlift w6 after a break (hold): 72.5kg -> 115kg
+  #1664 · male · 55y · 87kg · home dumbbells · says advanced · home_gym · functional · functional · 3d · 20-30 · persona misses_days · 16w
+      Barbell Squats w14 after a break (hold): 95kg -> 130kg
+  #1863 · male · 41y · 85kg · one injury · says intermediate · full_gym · functional · hybrid · 2d · 60-90 · shoulders · persona misses_days · 8w
+      Deadlifts w5 after a break (hold): 110kg -> 115kg
+  #2067 · male · 46y · 58kg · light body 50-58 · says advanced · full_gym · fat_loss · combat · 3d · 45-60 · persona misses_days · 14w
+      Front Squat w5 after a break (hold): 57.5kg -> 67.5kg
+  #2828 · male · 25y · 88kg · anyone · says intermediate · home_gym · hypertrophy · hybrid · 2d · 30-45 · persona misses_days · 10w
+      Barbell Squats w10 after a break (hold): 67.5kg -> 107.5kg
+  #2879 · female · 48y · 94kg · beginner · says beginner · full_gym · conditioning · hybrid · 3d · 20-30 · persona misses_days · 16w
+      Deadlifts w6 after a break (hold): 22.5kg -> 30kg
+  most often: Barbell Squats (2), Deadlifts (2), Front Squat (2), Kettlebell Deadlift (1), Single-Arm Kettlebell Row (1), Single-Arm Kettlebell Press (1), Dumbbell Floor Press (1), Trap Bar Deadlift (1)
+
+---- W3: a session never runs more than a minute past the time he set aside
+  #126 · male · 57y · 63kg · two injuries · says novice · full_gym · conditioning · hybrid · 5d · 45-60 · neck+knees · persona swaps_machine · 8w
+      w3 Monday 62 min, cap 60
+  #157 · female · 70y · 88kg · older 60-75 · says intermediate · full_gym · conditioning · bodybuilding · 3d · 30-45 · persona swaps_machine · 12w
+      w3 Monday 46 min, cap 45
+  #781 · female · 48y · 83kg · one injury · says intermediate · full_gym · hypertrophy · combat · 4d · 20-30 · ankles · persona swaps_machine · 15w
+      w3 Thursday 31 min, cap 30
+  #2074 · male · 50y · 80kg · anyone · says beginner · full_gym · fat_loss · combat · 3d · 45-60 · persona swaps_machine · 12w
+      w3 Monday 62 min, cap 60
+  #2205 · female · 32y · 67kg · short sessions · says novice · full_gym · fat_loss · bodybuilding · 2d · 20-30 · persona swaps_machine · 8w
+      w3 Monday 31 min, cap 30
+  #2399 · female · 21y · 74kg · anyone · says intermediate · full_gym · hypertrophy · hybrid · 3d · 20-30 · persona swaps_machine · 13w
+      w2 Monday 31 min, cap 30
+  #2966 · male · 35y · 70kg · anyone · says beginner · full_gym · conditioning · functional · 2d · 45-60 · persona swaps_machine · 13w
+      w3 Monday 61 min, cap 60
+
+---- W2: every loading week squats, hinges, pushes and pulls, where his kit and injuries allow one
+  #2096 · male · 38y · 86kg · one injury · says intermediate · full_gym · conditioning · hybrid · 2d · 30-45 · lower_back · persona skips_accessories · 16w
+      w2 no squat
+      w3 no squat
+  #201 · male · 32y · 83kg · beginner · says beginner · full_gym · conditioning · combat · 2d · 45-60 · persona skips_accessories · 11w
+      w2 no squat
+      w3 no squat
+  #2297 · male · 27y · 74kg · cardio days · says intermediate · home_gym · conditioning · hybrid · 3d · 30-45 · persona follows · 10w
+      w2 no squat
+      w3 no squat
+  #2899 · female · 50y · 86kg · two injuries · says advanced · full_gym · conditioning · hybrid · 2d · 30-45 · knees+lower_back · persona overshoots · 9w
+      w2 no squat
+      w3 no squat
+
+---- D2: a timed hold is prescribed and logged in seconds, a rep lift in reps
+  #167 · female · 20y · 81kg · kit list: bar + rack · says beginner · home_gym · fat_loss · functional · 4d · 20-30 · persona follows · 13w
+      Farmer Squat Hold (Isometric Carry): a timed hold prescribed "40m" (logged as seconds)
+  #402 · female · 30y · 53kg · kit list: bar + rack · says novice · home_gym · functional · combat · 4d · 20-30 · persona follows · 14w
+      Farmer Squat Hold (Isometric Carry): a timed hold prescribed "40m" (logged as seconds)
+  #684 · female · 28y · 65kg · kit list: bar + rack · says beginner · home_gym · fat_loss · hybrid · 5d · 45-60 · persona swaps_machine · 8w
+      Farmer Squat Hold (Isometric Carry): a timed hold prescribed "40m" (logged as seconds)
+  #2987 · female · 42y · 63kg · kit list: bar + rack · says beginner · home_gym · functional · hybrid · 6d · 45-60 · persona follows · 16w
+      Farmer Squat Hold (Isometric Carry): a timed hold prescribed "40m" (logged as seconds)
+  most often: Farmer Squat Hold (Isometric Carry) (4)
+
+---- THE THREE KNOWN BUGS OF 4 DEC 2026 (does the simulator see them?)
+  (a) a bodyweight chin-up / pull-up beaten 3 sessions running and never answered from his log: 1 people (P2)
+  (b) a dumbbell shrug pair priced at the bar's figure: 615 people (L3); probe, advanced 85 kg man, 15-18 at RPE 6-7: 38 kg a hand
+  (c) an ankle drill as the warm-up on a day with no leg work: 25 people (W1)
