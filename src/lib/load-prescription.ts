@@ -326,7 +326,10 @@ const ISOLATION_FRACTION_OF_COMPOUND: Record<string, { parent: LiftFamily; fract
   isolation_tricep: { parent: 'bench', fraction: 0.32 }, // pushdowns/extensions — triceps are the smaller presser muscle but the movement is more mechanically efficient than a curl
   isolation_chest: { parent: 'bench', fraction: 0.38 }, // flyes/pec deck — a real working weight, not a curl-sized number
   isolation_shoulder: { parent: 'bench', fraction: 0.19 }, // lateral raises, per hand — small lever arm, genuinely light relative to pressing strength, but not a 2kg toy
-  shrug: { parent: 'deadlift', fraction: 0.42 }, // shrugs, per hand (DB) or total (barbell) — traps are strong but this is a short-ROM isolation move, not a hinge
+  // shrugs: the fraction is a BAR's total (a dumbbell pair is 0.8 of it, ISOLATION_PAIR_FROM_BAR; corrected 4 Dec 2026:
+  // this said "per hand (DB) or total (barbell)", and the per-side halving made a pair carry the whole bar figure) —
+  // traps are strong but this is a short-ROM isolation move, not a hinge
+  shrug: { parent: 'deadlift', fraction: 0.42 },
   isolation_quad: { parent: 'squat', fraction: 0.4 }, // leg extension — single-joint but quads are a large muscle group
   isolation_hamstring: { parent: 'deadlift', fraction: 0.3 }, // leg curl
   isolation_calf: { parent: 'squat', fraction: 0.65 }, // calves are strong relative to most isolation work
@@ -359,6 +362,19 @@ const ISOLATION_FRACTION_OF_COMPOUND: Record<string, { parent: LiftFamily; fract
   // still track pressing strength, not hinge strength.
   overhead_carry: { parent: 'overhead', fraction: 0.85 },
 }
+
+/**
+ * A DUMBBELL PAIR FROM A BAR'S FIGURE (4 Dec 2026; CSCS, the lead's: his advanced-profile shrugs printed ~38 kg per hand
+ * for 2 x 15-18 at RPE 6-7, too heavy). These categories' fractions are a BAR's or a stack's working weight (a barbell
+ * shrug, a barbell curl, a skull crusher or pushdown, a fly machine), and the per-side halving handed each hand half of
+ * it: a pair carried 100% of the bar figure. A pair of dumbbells is 80-90% of the barbell version (no shared bar to
+ * balance, each arm alone; at 15+ reps grip limits a shrug further), so the pair takes 0.8, the same number the app
+ * already uses to price a never-logged pair from a logged bar (related-lift-price.ts BARBELL_TO_DUMBBELL_PAIR).
+ * NOT here: lateral raises and rear-delt flyes (their fraction was set per dumbbell: 8-12 kg a hand for an 85 kg man),
+ * carries (a held load, grip-limited, set per hand), and compound lifts (measured and reported, not changed here).
+ */
+export const DUMBBELL_PAIR_OF_BAR = 0.8
+const ISOLATION_PAIR_FROM_BAR: ReadonlySet<string> = new Set(['shrug', 'isolation_bicep', 'isolation_tricep', 'isolation_chest'])
 
 /**
  * Isolation work whose load IS the trainee, sized against the trainee.
@@ -2268,6 +2284,10 @@ export function prescribeLoad(
     // was ruled on. The label is unaffected: labelModeForEntry still says
     // "(single side)", which is true.
     if (perSideLoad && !BODYWEIGHT_ANCHORED_PER_SIDE.has(category)) estimate = estimate / 2
+    // A PAIR IS NOT A BAR (4 Dec 2026, his shrugs: "~38 kg per hand, 2 x 15-18" in week 3 was too heavy). Halving a
+    // bar's total gives each hand half of it, so a pair carried 100% of what the barbell version would. Where the
+    // category's reference IS a bar or a stack (ISOLATION_PAIR_FROM_BAR), the pair takes the app's own pair rule.
+    if (mode === 'dumbbell' && ISOLATION_PAIR_FROM_BAR.has(category)) estimate = estimate * DUMBBELL_PAIR_OF_BAR
 
     if (options.unverifiedPreviousLoadingWeekKg != null && !fromKnownWeight) {
       // Every loading week after calibration, still no verified number for

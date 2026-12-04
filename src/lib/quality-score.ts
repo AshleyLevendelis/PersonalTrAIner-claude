@@ -1146,7 +1146,9 @@ function scoreSelection(profile: UserProfile, mesocycle: MesocycleWeek[], exclus
     const p = entry.movement_pattern
     if (p === 'isolation_bicep') return 'bicep'
     if (p === 'isolation_tricep') return 'tricep'
-    if (p === 'isolation_shoulder') return entry.substitution_group === 'shrug' ? 'shrug' : 'lateral_delt'
+    if (p === 'isolation_shoulder') return 'lateral_delt'
+    // Shrugs are 'isolation_trap' (4 Dec 2026: the 'shrug' substitution-group test above was dead), as in exercise-plan.ts.
+    if (p === 'isolation_trap') return 'shrug'
     if (p === 'isolation_quad') return 'quad_isolation'
     if (p === 'isolation_hamstring') return 'hamstring_isolation'
     // Mirrors exercise-plan.ts's coherenceGroup: a bodyweight-anchored

@@ -4223,7 +4223,11 @@ function coherenceGroup(entry: ExerciseEntry): string | null {
   switch (entry.movement_pattern) {
     case 'isolation_bicep': return 'bicep'
     case 'isolation_tricep': return 'tricep'
-    case 'isolation_shoulder': return entry.substitution_group === 'shrug' ? 'shrug' : 'lateral_delt'
+    case 'isolation_shoulder': return 'lateral_delt'
+    // SHRUGS ARE 'isolation_trap' NOW, and the branch that grouped them read 'isolation_shoulder' + substitution group
+    // 'shrug', which no shrug has any more: a barbell, dumbbell and machine shrug in one week were never compared
+    // (found 4 Dec 2026, his shrugs). Compared with their own family, by the load on the body like every bucket here.
+    case 'isolation_trap': return 'shrug'
     case 'isolation_quad': return 'quad_isolation'
     case 'isolation_hamstring': return 'hamstring_isolation'
     // Split the same way shrugs were split from laterals, and for the same
