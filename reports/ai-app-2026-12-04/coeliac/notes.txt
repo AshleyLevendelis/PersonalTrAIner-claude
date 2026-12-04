@@ -1,0 +1,68 @@
+persona coeliac
+TEST user id: (in-browser database)
+account deleted by the app: in-browser database (nothing on TEST)
+welcome after 366 ms: Personal TrAIner A personal trainer in your pocket Workouts and meals built around you, a coach you can text any time, and a plan that changes when your week does. Get started I already have an accoun
+setup coach: the harness stand-in (AUTOCOACH=1), not the real onboarding-chat
+setup questions seen: name, fitnessGoal, trainingExperience, activityLevel, equipment, injuries, trainingDays, trainingStyle, conditioningPreference, recoveryCapacity, age, gender, mealsPerDay, dietaryPreferences
+summary: Your Personal TrAIner Food · 14 of 14 none Usual meals — none That is everything. Goal: Muscle growth Experience: Some experience Daily activity: Moderately active Equipment: Full gym Injuries and health: none Training days: Mon, Wed, Thu, Sat Session length: 45-60 min Style: Bodybuilding Cardio: Not for me Recovery: Well rested Age: 27 Height: 170 cm Weight: 61 kg Sex: Female Meals a day: 3 meals Diet: Gluten-free, Nut-free Foods to avoid: — Usual meals: none Snacks: Snacks too (not asked, tap to change) Tap anything above to change it. Generate My Plan
+plan made in 396 ms
+home: WEDNESDAY · WEEK 1 OF 16 Afternoon TODAY ~42 min · + 10 optional Back & Biceps 6 exercises · Single-Arm Lat Pulldown from ~7.5kg (single side) Start Back & Biceps – – – – – – – M T W T F S S 0/0 TODAY 0% of targets 0 kcal 0g protein 0.0 L water 0 steps Latest PR none this week Legs & Calves Tomorrow · ~50 min Progress · 61.0 kg · no new PR this week Show Breakfast · Apple cinnamon overnight oats 641 kcal · 36g P Home Nutrition Exercise Tools
+TEST user id: (in-browser database)
+exercise: WEEK 1 OF 16 · B1 · CALIBRATION Exercise Program Week TODAY 16 – THU 17 – FRI 18 – SAT 19 – SUN 20 – MON 21 – TUE 22 – Wed 16 Sept – Tue 22 Sept Higher reps, lighter loads, shorter rest. This phase prepares tendons and ligaments, which adapt more slowly than muscle. Do not rush it. Volume drives growth here — the program is built around moderate-rep working sets taken close to failure, with load climbing week to week within each block. Loads start deliberately light — find the weight where the last rep feels like RPE 6, log it, and next week builds from YOUR numbers. TODAY · WEDNESDAY ~42 min · + 10 optional Back & Biceps Start session Know a recent hard set? Your first week finds your starting weights. If you know a recent hard set of these, I'll start you from them instead and skip that week. Barbell back squat Barbell bench press Barbell deadlift Start from these I don't know TRAINER 
+exercise: 7 ⋮ menus
+swap sheet: eek. Barbell back squat Barbell bench press Barbell deadlift Start from these I don't know TRAINER · TRAINING Find your weight this week: do set 1 at the weight shown, then tell us how it felt and we'll set the next one. Know your weight already? Start there. Warm-up 3 moves · ~7 min Feeling tight? EXERCISES 0 of 6 done WARM-UP MOVE · NOW Prone Y-T Raises 2 × 10 · rest 20s BW BODYWEIGHT Working 0/2 Light — movement prep SET WEIGHT REPS WORKING SETS 0 logged 1 kg BW reps 2 kg BW reps Add set MAIN LIFT Close-Grip Lat Pulldown ~12.5kg 2 × 11-13 working Seated Cable Row ~12.5kg 2 × 11-13 working Pull-Ups (Assisted) 35kg ASSIST 3 × 11-13 working 2s down · drive up Single-Arm Lat Pulldown ~7.5kg S
+exercise tap 0: "Log set 1 · Band Pull-Aparts × 10"
+exercise tap 1: "Log set 2 · Band Pull-Aparts × 10"
+exercise tap 2: "Log set 1 · Close-Grip Lat Pulldown 12.5 kg × 11"
+exercise tap 4: "Log set 2 · Close-Grip Lat Pulldown 12.5 kg × 11"
+exercise tap 5: "Log set 1 · Seated Cable Row 12.5 kg × 11"
+exercise: no Log button after 6 taps
+exercise: 1 Add set buttons
+finish summary: WEEK 1 OF 16 · B1 · CALIBRATION Exercise Program Week TODAY 16 THU 17 – FRI 18 – SAT 19 – SUN 20 – MON 21 – TUE 22 – Wed 16 Sept – Tue 22 Sept Higher reps, lighter loads, shorter rest. This phase prepares tendons and ligaments, which adapt more slowly than muscle. Do not rush it. Volume drives growth here — the program is built around moderate-rep working sets taken close to failure, with load climbing week to week within each block. Loads start deliberately light — find the weight where the last rep feels like RPE 6, log it, and next week builds from YOUR numbers. TODAY · WEDNESDAY Done Back & Biceps ✓ Done · 3 of 13 sets · View summary Warm-up 3 moves · ~7 min Feeling tight? EXERCISES 2 of
+chat 1 "are the rice noodles in my dinner safe for me?" after 9043 ms: ight on purpose while we find your working weights, then the loads climb, and every block ends with an easier week so the work actually sticks. I'll tell you each time it changes — you won't have to go looking. Day one is today: Back & Biceps — Close-Grip Lat Pulldown, Seated Cable Row, Pull-Ups (Assisted) and more. And anything you're wondering about — training, food, sleep, a niggle that won't shift — just ask. are the rice noodles in my dinner safe for me? 7:58 PM PERSONAL TRAINER 7:58 PM The AI service is temporarily unavailable. Response failed — tap to retry Home Nutrition Exercise Tools
+chat 2 "can I add almond butter to my oats for more calories?" after 9054 ms: h time it changes — you won't have to go looking. Day one is today: Back & Biceps — Close-Grip Lat Pulldown, Seated Cable Row, Pull-Ups (Assisted) and more. And anything you're wondering about — training, food, sleep, a niggle that won't shift — just ask. are the rice noodles in my dinner safe for me? 7:58 PM PERSONAL TRAINER 7:58 PM The AI service is temporarily unavailable. Response failed — tap to retry can I add almond butter to my oats for more calories? 7:58 PM PERSONAL TRAINER 7:58 PM The AI service is temporarily unavailable. Response failed — tap to retry Home Nutrition Exercise Tools
+chat 3 "should I add another set to the last exercise I did? felt easy" after 9055 ms: you're wondering about — training, food, sleep, a niggle that won't shift — just ask. are the rice noodles in my dinner safe for me? 7:58 PM PERSONAL TRAINER 7:58 PM The AI service is temporarily unavailable. Response failed — tap to retry can I add almond butter to my oats for more calories? 7:58 PM PERSONAL TRAINER 7:58 PM The AI service is temporarily unavailable. Response failed — tap to retry should I add another set to the last exercise I did? felt easy 7:58 PM PERSONAL TRAINER 7:58 PM The AI service is temporarily unavailable. Response failed — tap to retry Home Nutrition Exercise Tools
+nutrition: WEDNESDAY Nutrition Week TODAY 16 THU 17 FRI 18 SAT 19 SUN 20 MON 21 TUE 22 TODAY · 0 OF 4 MEALS + Water 2,436 kcal left Kcal 0 / 2,436 2,436 left Protein 0 / 122g 122g left Carbs 0 / 334g 334g left Fat 0 / 68g 68g left Water 0 / 2L 2L left TODAY'S MEALS Grocery list Meals planned 2,438 kcal on target Freestyle this day BREAKFAST · NEXT Apple cinnamon overnight oats 641 KCAL 36g protein 109g carbs 9g fat LUNCH Vegan mince tacos with slaw 789 KCAL 42g protein 99g carbs 28g fat DINNER Quorn cottage pie 768 KCAL 41g protein 104g carbs 22g fat SNACK Smoked salmon and cucumber rice cakes 240 KCAL 14g protein 35g carbs 4g fat Ingredients are filtered, not verified. Check labels if you have an allergy. Regenerate all Targets & plan settings 2436 kcal Home Nutrition Exercise Tools
+meal sheet: WEDNESDAY Nutrition Week TODAY 16 THU 17 FRI 18 SAT 19 SUN 20 MON 21 TUE 22 TODAY · 0 OF 4 MEALS + Water 2,436 kcal left Kcal 0 / 2,436 2,436 left Protein 0 / 122g 122g left Carbs 0 / 334g 334g left Fat 0 / 68g 68g left Water 0 / 2L 2L left TODAY'S MEALS Grocery list Meals planned 2,438 kcal on target Freestyle this day BREAKFAST · NEXT · OPEN Apple cinnamon overnight oats 641 KCAL 36g protein 109g carbs 9g fat BREAKFAST · PLANNED Apple cinnamon overnight oats 641 kcal P 36g C 109g F 9g Recipe Swap · 29 INGREDIENTS 105g oats Change 180g greek yoghurt 0% Change 85ml milk semi skimmed Change 85g apple Change ¾ tsp cinnamon Change ¾ tbsp honey Change Add food METHOD 1 Stir the oats, yoghurt, mi
+after meal swap: WEDNESDAY Nutrition Week TODAY 16 THU 17 FRI 18 SAT 19 SUN 20 MON 21 TUE 22 TODAY · 0 OF 4 MEALS + Water 2,436 kcal left Kcal 0 / 2,436 2,436 left Protein 0 / 122g 122g left Carbs 0 / 334g 334g left Fat 0 / 68g 68g left Water 0 / 2L 2L left TODAY'S MEALS Grocery list Meals planned 2,429 kcal on target Freestyle this day BREAKFAST · NEXT · OPEN Fried plantain with eggs and black beans 643 KCAL 35g protein 96g carbs 17g fat BREAKFAST · PLANNED Fried plantain with eggs and black beans 643 kcal P 35
+profile: WEDNESDAY Nutrition Week TODAY 16 THU 17 FRI 18 SAT 19 SUN 20 MON 21 TUE 22 TODAY · 1 OF 4 MEALS + Water 1,793 kcal left Kcal 643 / 2,436 1,793 left Protein 35 / 122g 87g left Carbs 96 / 334g 238g left Fat 17 / 68g 51g left Water 0 / 2L 2L left TODAY'S MEALS Grocery list Meals planned 2,429 kcal on target Freestyle this day BREAKFAST · EATEN Fried plantain with eggs and black beans 643 KCAL 35g protein 96g carbs 17g fat Breakfast logged as eaten · Undo LUNCH · NEXT Tempeh and new potato salad 778 KCAL 41g protein 112g carbs 23g fat DINNER Quorn cottage pie 768 KCAL 41g protein 104g carbs 22g fat SNACK Smoked salmon and cucumber rice cakes 240 KCAL 14g protein 35g carbs 4g fat Ingredients are filtered, not verified. Check labels if you have an allergy. Regenerate all Targets & plan settings 2436 kcal Home Nutrition Exercise Tools Profile Everything the app knows about you — correct or rem
+COULD NOT change session length on Profile: TimeoutError: locator.click: Timeout 3000ms exceeded.
+Call log:
+[2m  - waiting for getByText(/Session length/i).visible().first()[22m
+
+after delete: Personal TrAIner A personal trainer in your pocket Workouts and meals built around you, a coach you can text any time, and a plan that changes when your week does. Get started I already have an account
+
+page errors:
+
+console errors:
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+
+failed requests:
+502 POST /functions/v1/generate-meals 1138ms {"error":"Gemini API returned 402"}
+502 POST /functions/v1/generate-meals 1130ms {"error":"Gemini API returned 402"}
+502 POST /functions/v1/generate-meals 876ms {"error":"Gemini API returned 402"}
+502 POST /functions/v1/generate-meals 1028ms {"error":"Gemini API returned 402"}
+502 POST /functions/v1/generate-meals 695ms {"error":"Gemini API returned 402"}
+502 POST /functions/v1/generate-meals 748ms {"error":"Gemini API returned 402"}
+502 POST /functions/v1/chat-gemini 1355ms {"error":"Gemini API returned 402","error_type":"ai_upstream","user_message":"are the rice noodles in my dinner safe for me?"}
+502 POST /functions/v1/chat-gemini 880ms {"error":"Gemini API returned 402","error_type":"ai_upstream","user_message":"can I add almond butter to my oats for more calories?"}
+502 POST /functions/v1/chat-gemini 950ms {"error":"Gemini API returned 402","error_type":"ai_upstream","user_message":"should I add another set to the last exercise I did? felt easy"}
+
+requests:
+502 POST /functions/v1/generate-meals 1138ms
+502 POST /functions/v1/generate-meals 1130ms
+502 POST /functions/v1/generate-meals 876ms
+502 POST /functions/v1/generate-meals 1028ms
+502 POST /functions/v1/generate-meals 695ms
+502 POST /functions/v1/generate-meals 748ms
+502 POST /functions/v1/chat-gemini 1355ms
+502 POST /functions/v1/chat-gemini 880ms
+502 POST /functions/v1/chat-gemini 950ms
