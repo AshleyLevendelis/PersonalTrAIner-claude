@@ -4,6 +4,7 @@ import { dayAndDate, justDayLabel } from '@/lib/offer-text'
 import { dayArgInHisWords, liftMissingToday } from '@/lib/said-day'
 import { bestFor } from '@/lib/hold-best'
 import { sportToOffer, sportIsOtherTraining, alreadyNoted } from '@/lib/sport-offer'
+import { dueDateAsked } from '@/lib/due-date-ask'
 import { healthConditionsOf, healthConditionsInWords, mealRestrictionsOf, noteForProfile, isPregnant, saidPregnant, PREGNANCY_TICK_WORDS, pregnancyWeeksOn, isHealthCondition } from '@/lib/health-conditions'
 import { conditionsSaid, conditionOfferName, HEALTH_CONDITION_OFFER_WORDS } from '@/lib/condition-offer'
 import { plainTyped } from '@/lib/typed-text'
@@ -2667,6 +2668,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       // HER WEEK, ON ITS OWN LINE (AI testers, 4 Dec 2026: the coach said "because you are at 28 weeks" to a woman of about
       // 25). It also rides in setup_answers, whose 1,500-character cut can drop it; null with no due date.
       pregnancy_week: isPregnant(profile) ? pregnancyWeeksOn(profile.due_date ?? null, todayStr) : null,
+      // NO DUE DATE (his ruling 4 Dec 2026, "Assume later stage"): the plan assumes past 28 weeks; the coach may ask for
+      // the date once, and the app tells it whether it already has (due-date-ask.ts). Null when not pregnant.
+      due_date_known: isPregnant(profile) ? !!profile.due_date : null,
+      due_date_asked: isPregnant(profile) && !profile.due_date ? dueDateAsked(messages) : null,
       // The allergy card, in words (allergies.ts): what is recorded, the pen, traces.
       allergies: allergiesOf(profile).map(allergyLine),
       // A plan pause (his "Add a pause"): the coach never asks about a session while it holds.

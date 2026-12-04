@@ -62,6 +62,20 @@ const notPregnant = await prompt("any tips for my squats today?", { pregnant: fa
 check("C5. none of it for someone who is not pregnant", !/BREATHING WHILE PREGNANT|HER WEEK IS NOT KNOWN|SHE IS ABOUT WEEK/.test(notPregnant));
 const chatSrc = (await Deno.readTextFile("src/components/ChatAssistant.tsx")).replace(/\/\/[^\n]*/g, "");
 check("C6. the app sends her week from her due date, the Profile's own reading", /pregnancy_week: isPregnant\(profile\) \? pregnancyWeeksOn\(profile\.due_date \?\? null, todayStr\) : null/.test(chatSrc));
+// NO DUE DATE, HIS RULING 4 DEC 2026 ("Assume later stage"): ask for it once, never again, never as a gate; say why a move
+// is missing. The ask is the app's to count (due-date-ask.ts), never the model's memory.
+const askOnce = await prompt("any tips for my squats today?", { pregnant: true, pregnancy_week: null, due_date_known: false, due_date_asked: false });
+check("C7. no due date, not asked yet: may ask ONCE, after answering, never as a condition", /NO DUE DATE ON PROFILE: you may ask for her due date ONCE/.test(askOnce) && /never instead of an answer, never as a condition/.test(askOnce) && !/never ask again/.test(askOnce));
+const asked = await prompt("any tips for my squats today?", { pregnant: true, pregnancy_week: null, due_date_known: false, due_date_asked: true });
+check("C8. already asked: never again", /YOU HAVE ALREADY ASKED FOR IT in this conversation: never ask again/.test(asked) && !/you may ask for her due date ONCE/.test(asked));
+check("C9. either way, a missing move is explained: the plan assumes past 28 weeks until the date is on Profile", [askOnce, asked].every(t => /the plan assumes she is past 28 weeks until her due date is on Profile/.test(t)));
+const known = await prompt("any tips for my squats today?", { pregnant: true, pregnancy_week: 25, due_date_known: true, due_date_asked: null });
+check("C10. with the date known: no ask and no assumption line", !/NO DUE DATE ON PROFILE|assumes she is past 28 weeks/.test(known));
+check("C11. none of it for someone not pregnant, whatever the flags", !/NO DUE DATE ON PROFILE/.test(await prompt("any tips?", { pregnant: false, due_date_known: false, due_date_asked: false })));
+check("C12. the app sends whether the date is known, and whether the coach has asked, from the conversation", /due_date_known: isPregnant\(profile\) \? !!profile\.due_date : null/.test(chatSrc) && /due_date_asked: isPregnant\(profile\) && !profile\.due_date \? dueDateAsked\(messages\) : null/.test(chatSrc));
+const { dueDateAsked } = await import("../src/lib/due-date-ask.ts");
+const m = (role: string, content: string) => ({ role, content });
+check("C13. the conversation reader: a coach question about her due date counts; her own words or a statement do not", dueDateAsked([m("assistant", "Great question. When is your due date? It helps the plan match your stage.")]) && dueDateAsked([m("assistant", "When are you due?")]) && !dueDateAsked([m("user", "Everyone asks me when are you due? and I never know what to say.")]) && !dueDateAsked([m("assistant", "Adding your due date on Profile lets the plan match your stage.")]) && !dueDateAsked([]));
 
 console.log(`\n${ran} checks ran, ${failures} failed.`);
 if (failures > 0) { console.log("verify:chat-tester-rules FAILED"); Deno.exit(1); }

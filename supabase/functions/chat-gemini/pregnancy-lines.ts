@@ -16,3 +16,17 @@ export const PREGNANCY_SAFETY_LINES =
   'BREATHING WHILE PREGNANT: never cue a breath-hold or a held brace (no Valsalva) on any lift; she breathes out on the effort and in on the way down, and if she cannot, the weight is too heavy. ' +
   'DIZZY, FAINT OR LIGHT-HEADED: stop now, sit down or lie on her LEFT side, never flat on her back, sip some water, and tell her midwife; if it does not pass quickly, or comes with bleeding, pain, a bad headache or blurred vision, she calls her midwife or maternity unit straight away. ' +
   'Never explain a pregnancy symptom yourself (sickness, tiredness, dizziness): that is her midwife or GP.'
+
+/**
+ * NO DUE DATE (his ruling 4 Dec 2026, "Assume later stage"): while Pregnant is ticked with no due date the plan picks her
+ * exercises as if she is past 28 weeks, until she adds one. The coach may ask for the date ONCE, never as a gate on an
+ * answer; the app says whether it has asked already (`due_date_asked`, read from the conversation), so it never repeats.
+ * Empty when the date is known.
+ */
+export function dueDateAskLine(known: unknown, asked: unknown): string {
+  if (known !== false) return ''
+  const why = 'If she asks why a move is missing or her plan looks cautious, say the plan assumes she is past 28 weeks until her due date is on Profile, and adding it lets the plan match her stage.'
+  return asked === true
+    ? `NO DUE DATE ON PROFILE, AND YOU HAVE ALREADY ASKED FOR IT in this conversation: never ask again. ${why}`
+    : `NO DUE DATE ON PROFILE: you may ask for her due date ONCE in this conversation, at a natural moment (one short line, after you have answered what she asked; never instead of an answer, never as a condition). If she would rather not say, carry on as normal. ${why}`
+}
