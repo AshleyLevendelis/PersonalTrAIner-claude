@@ -3,7 +3,7 @@
 // the coach replied "Starting a 40-second timer for you now. The stopwatch will run for 40 seconds ..." with a button
 // "Start the stopwatch": it started nothing, claimed it had, and offered a stopwatch for a 40-second countdown.
 //
-// Three readers, zero imports (the coach's server reads replies with the same words):
+// Three readers; the one import is the round reader, itself zero-import (the coach's server reads replies with the same words):
 //   1. parseTimerRequest: a plain ask to start a timer ("start a 40s timer", "set a 2 minute timer", "countdown 90
 //      seconds", "rest timer 60s", "start the stopwatch") is answered by the APP before the coach, like "open the plate
 //      calculator" (open-request.ts): the countdown starts at that length on Tools, and the chat keeps a line with a
@@ -12,8 +12,11 @@
 //   3. timerLineInReply: the app's own line read back after a reload, so its button comes back.
 // ---------------------------------------------------------------------------
 
+import { readRoundSuggestion } from './round-reader'
+
 export type TimerRequest =
   | { kind: 'countdown'; seconds: number }
+  | { kind: 'round'; rounds: number; workSeconds: number; restSeconds: number }
   | { kind: 'stopwatch' }
   | { kind: 'lap' }
   | { kind: 'open' }
@@ -77,6 +80,14 @@ export function parseTimerRequest(text: string): TimerRequest | null {
     const seconds = secondsOfAny(m)
     return seconds != null ? { kind: 'countdown', seconds } : null
   }
+  // A ROUND TIMER ASKED FOR NOW (AI testers, 4 Dec 2026: "set up 5 rounds of 3 minutes with 1 minute rest for shadow
+  // boxing" became a 19-minute cardio session on the plan). A verb, then rounds, work and rest the round reader takes
+  // whole, then at most "for <one to three words>": nothing else, so a plan for a day or a clause still goes to the coach.
+  const r = t.includes('?') ? null : /^(?:set up|set me up|start|run|give me)(?: me)? (\d[^;]*?)(?: for [a-z'-]+(?: [a-z'-]+){0,2})?$/.exec(t)
+  if (r && !/\b(?:and|then|tomorrow|tonight|today|at|every|each|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/.test(r[1])) {
+    const c = readRoundSuggestion(r[1])
+    if (c) return { kind: 'round', rounds: c.rounds, workSeconds: c.workSeconds, restSeconds: c.restSeconds }
+  }
   if (/^start (?:the )?(?:stop ?watch)$/.test(t)) return { kind: 'stopwatch' }
   if (/^start (?:the )?lap timer$/.test(t)) return { kind: 'lap' }
   if (/^(?:start a timer|open (?:the )?timers?)$/.test(t)) return { kind: 'open' }
@@ -94,6 +105,7 @@ export function lengthLabel(seconds: number): string {
 /** The app's own line when it starts a timer from the chat. */
 export function timerStartedLine(req: TimerRequest): string {
   if (req.kind === 'countdown') return `Started a ${lengthLabel(req.seconds)} countdown.`
+  if (req.kind === 'round') return `Started ${req.rounds} rounds: ${lengthLabel(req.workSeconds)} work, ${lengthLabel(req.restSeconds)} rest.`
   if (req.kind === 'stopwatch') return 'Started the stopwatch.'
   if (req.kind === 'lap') return 'Started the lap timer.'
   return 'Opened the timers.'
@@ -108,5 +120,5 @@ export function timerRunningLine(live: LiveTimer): string {
 
 /** The line read back (after a reload), so its "Open the timer" button comes back with it. */
 export function timerLineInReply(content: string): boolean {
-  return /^(?:(?:Started a (?:\d+ min(?: \d+s)?|\d+s) countdown|Started the stopwatch|Started the lap timer|Opened the timers)\.|A (?:countdown|stopwatch|lap timer|round) is running · Open it)$/.test((content ?? '').trim())
+  return /^(?:(?:Started a (?:\d+ min(?: \d+s)?|\d+s) countdown|Started \d+ rounds: (?:\d+ min(?: \d+s)?|\d+s) work, (?:\d+ min(?: \d+s)?|\d+s) rest|Started the stopwatch|Started the lap timer|Opened the timers)\.|A (?:countdown|stopwatch|lap timer|round) is running · Open it)$/.test((content ?? '').trim())
 }

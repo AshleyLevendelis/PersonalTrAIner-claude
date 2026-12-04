@@ -10736,6 +10736,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     if (liveTimer) { openTimers(); return timerRunningLine(liveTimer) }
     if (req.kind === 'open') { openTimers(); return timerStartedLine(req) }
     if (req.kind === 'countdown') timers.startCountdown(req.seconds * 1000)
+    else if (req.kind === 'round') timers.startRound({ rounds: req.rounds, workSeconds: req.workSeconds, restSeconds: req.restSeconds, leadInSeconds: intervalLeadIn })
     else timers.startClock(req.kind)
     timers.requestScreenOpen()
     window.location.hash = tabHash('tools')
