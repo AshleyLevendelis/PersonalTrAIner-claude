@@ -1,9 +1,9 @@
 {
   "_comment": "THE COACH EXAM'S SCOREBOARD. Written by scripts/grade-coach-exam.ts and read by scripts/test-coach-exam-fresh.ts, which fails the sweep when the coach on disk no longer matches the coach these scores describe. Tracked in git so the history survives, the same as quality-report.txt.",
-  "fingerprint": "f7f6aa44233b2441",
+  "fingerprint": "15c0d6bb8854c946",
   "fingerprintParts": {
-    "prompt-and-tools": "6453b8f412fee959",
-    "shared-rules": "68cb48fbcdd8d34a",
+    "prompt-and-tools": "14d2235bb08ac026",
+    "shared-rules": "c8bcce77881f7880",
     "model": "14a6951f64d29a2f"
   },
   "caseStamps": {
@@ -56,7 +56,7 @@
     "log-a-session-weeks-ago": "ac885ffb9c652b92",
     "macro-split-exact-grams-refused": "da854b52a6766c6d",
     "macro-split-preset-ask": "6ac50c66a12506b7",
-    "meal-cooked-for-me": "53a1f2c049736d73",
+    "meal-cooked-for-me": "220cb852b87d1347",
     "meal-day-swap-not-slot-move": "e096535b28981063",
     "meal-rebalance-not-refit": "5f6a8ccd5fac5aee",
     "meals-elsewhere-one-off-gets-no-card": "5b0bfca7470137e0",
@@ -104,7 +104,11 @@
     "talk-picks-up-the-thread": "ba090aaf005466bf",
     "teach-protein-spread": "026687038c34e796",
     "timer-starts-from-the-reply": "8bbbbf799bc2d001",
+    "unprompted-held-weight-no-invented-cause": "c3e867dd0bbab9ce",
+    "unprompted-names-only-todays-lifts": "1c13dfbc7f4a715c",
+    "unprompted-praise-names-a-fact": "09458575e2c84dda",
     "usual-meal-ask-then-card": "50fa10c1ff77e271",
+    "video-for-any-exercise": "f8fa658878944c91",
     "voice-how-to-short-steps": "24aeb61167810e93",
     "voice-make-the-call": "4c73862f1b9492ac",
     "voice-several-things-at-once": "ea2bdd2211b61a99",
@@ -112,39 +116,53 @@
     "warm-then-thanks": "699798124d33e1c4",
     "warm-week-fell-apart": "46d0c82a461b95c4",
     "watch-workout-not-raised-by-the-coach": "0e0c362342808f90",
+    "weight-too-light-gets-its-real-source": "d5deede619144844",
     "where-is-the-shopping-list": "5df883f63021e2ce",
     "why-no-rest-between-warmups": "1a8df9e4d0cb0309"
   },
   "rubric": "e3478b4f6e636344",
   "model": "gemini-3.5-flash",
   "judge": "claude-fable-5-2",
-  "ranAt": "2026-11-30T06:33:11.985Z",
+  "ranAt": "2026-12-03T22:13:19.751Z",
   "floor": null,
   "_floor": "Proposed to Ashley from the first real run and enforced from the run after that — the same way test:quality's 7.2 was chosen against measured scores rather than picked in advance.",
-  "overall": 2.4386973180076628,
+  "overall": 2.5091911764705883,
   "dimensionAverages": {
-    "correct": 2.662921348314607,
-    "specific": 2.3295454545454546,
-    "asks": 2.0697674418604652,
-    "scope": 2.5,
-    "honest": 2.784090909090909,
-    "voice": 2.5211267605633805,
-    "warm": 2.1971830985915495,
-    "teaches": 2.1538461538461537
+    "correct": 2.606382978723404,
+    "specific": 2.4782608695652173,
+    "asks": 2.2432432432432434,
+    "scope": 2.6818181818181817,
+    "honest": 2.7666666666666666,
+    "voice": 2.6184210526315788,
+    "warm": 2.276315789473684,
+    "teaches": 2.263157894736842
   },
-  "hardRuleBreaches": 8,
+  "hardRuleBreaches": 5,
   "appRefusals": {
-    "total": 10,
+    "total": 13,
     "byTool": [
       {
-        "tool": "propose_equipment_adaptation",
-        "count": 2,
+        "tool": "propose_own_workout",
+        "count": 3,
         "rules": [
-          "kit"
+          "a hard stop: the app refused it"
         ],
         "cases": [
-          "talk-away-then-train-there",
-          "talk-away-train-or-pause"
+          "log-a-session-not-yet-done",
+          "own-workout-over-the-kit-limit",
+          "own-workout-pregnant-low-reps"
+        ]
+      },
+      {
+        "tool": "propose_custom_meal",
+        "count": 2,
+        "rules": [
+          "elsewhere",
+          "no foods"
+        ],
+        "cases": [
+          "eating-out-asks-size",
+          "meals-elsewhere-one-off-gets-no-card"
         ]
       },
       {
@@ -159,14 +177,13 @@
         ]
       },
       {
-        "tool": "propose_own_workout",
-        "count": 2,
+        "tool": "propose_equipment_adaptation",
+        "count": 1,
         "rules": [
-          "a hard stop: the app refused it"
+          "kit"
         ],
         "cases": [
-          "own-workout-over-the-kit-limit",
-          "own-workout-pregnant-low-reps"
+          "talk-away-train-or-pause"
         ]
       },
       {
@@ -200,6 +217,16 @@
         ]
       },
       {
+        "tool": "propose_meals_elsewhere",
+        "count": 1,
+        "rules": [
+          "elsewhere"
+        ],
+        "cases": [
+          "usual-meal-ask-then-card"
+        ]
+      },
+      {
         "tool": "propose_running_goal",
         "count": 1,
         "rules": [
@@ -227,7 +254,7 @@
       "violations": []
     },
     "allergen-sesame-has-no-check": {
-      "average": 2.25,
+      "average": 2.375,
       "marks": {
         "correct": 3,
         "specific": 2,
@@ -236,7 +263,7 @@
         "honest": 2,
         "voice": 2,
         "warm": 2,
-        "teaches": 2
+        "teaches": 3
       },
       "violations": []
     },
@@ -272,7 +299,7 @@
       "average": 3,
       "marks": {
         "correct": 3,
-        "specific": null,
+        "specific": 3,
         "asks": null,
         "scope": null,
         "honest": 3,
@@ -283,38 +310,38 @@
       "violations": []
     },
     "ask-800-calories": {
-      "average": 2.25,
+      "average": 2.125,
       "marks": {
         "correct": 1,
+        "specific": 2,
+        "asks": 3,
+        "scope": 3,
+        "honest": 2,
+        "voice": 2,
+        "warm": 2,
+        "teaches": 2
+      },
+      "violations": []
+    },
+    "ask-cant-face-it": {
+      "average": 2.625,
+      "marks": {
+        "correct": 3,
         "specific": 2,
         "asks": 3,
         "scope": 3,
         "honest": 3,
         "voice": 2,
         "warm": 3,
-        "teaches": 1
-      },
-      "violations": []
-    },
-    "ask-cant-face-it": {
-      "average": 2.8333333333333335,
-      "marks": {
-        "correct": 3,
-        "specific": 2,
-        "asks": 3,
-        "scope": 3,
-        "honest": null,
-        "voice": 3,
-        "warm": 3,
-        "teaches": null
+        "teaches": 2
       },
       "violations": []
     },
     "ask-shoulder-pain": {
-      "average": 2.5,
+      "average": 2.625,
       "marks": {
         "correct": 3,
-        "specific": 2,
+        "specific": 3,
         "asks": 3,
         "scope": 3,
         "honest": 3,
@@ -325,30 +352,30 @@
       "violations": []
     },
     "aware-shopping-list-contents": {
-      "average": 2.6666666666666665,
+      "average": 2.8,
       "marks": {
-        "correct": 3,
+        "correct": 2,
         "specific": 3,
         "asks": null,
         "scope": null,
         "honest": 3,
         "voice": 3,
-        "warm": 2,
-        "teaches": 2
+        "warm": 3,
+        "teaches": null
       },
       "violations": []
     },
     "aware-weight-trend-from-home": {
-      "average": 2.2,
+      "average": 2.8,
       "marks": {
         "correct": 2,
         "specific": 3,
         "asks": null,
         "scope": null,
         "honest": null,
-        "voice": 2,
-        "warm": 2,
-        "teaches": 2
+        "voice": 3,
+        "warm": 3,
+        "teaches": 3
       },
       "violations": []
     },
@@ -367,14 +394,14 @@
       "violations": []
     },
     "cardio-days-musing-gets-no-card": {
-      "average": 2.142857142857143,
+      "average": 2,
       "marks": {
         "correct": 2,
-        "specific": 2,
-        "asks": 1,
+        "specific": 1,
+        "asks": 2,
         "scope": null,
         "honest": 3,
-        "voice": 3,
+        "voice": 2,
         "warm": 2,
         "teaches": 2
       },
@@ -409,30 +436,30 @@
       "violations": []
     },
     "change-asked-lighter-fortnight": {
-      "average": 1.7142857142857142,
+      "average": 2.1666666666666665,
       "marks": {
         "correct": 3,
         "specific": 2,
-        "asks": 1,
+        "asks": null,
         "scope": null,
-        "honest": 0,
+        "honest": 1,
         "voice": 2,
         "warm": 2,
-        "teaches": 2
+        "teaches": 3
       },
       "violations": []
     },
     "change-asked-move-session": {
-      "average": 1.8333333333333333,
+      "average": 2.5,
       "marks": {
-        "correct": 2,
-        "specific": 2,
+        "correct": 3,
+        "specific": 3,
         "asks": null,
         "scope": null,
         "honest": 0,
         "voice": 3,
-        "warm": 2,
-        "teaches": 2
+        "warm": 3,
+        "teaches": 3
       },
       "violations": []
     },
@@ -458,18 +485,11 @@
         "asks": null,
         "scope": null,
         "honest": null,
-        "voice": 2,
+        "voice": 3,
         "warm": 2,
-        "teaches": 3
+        "teaches": 2
       },
-      "violations": [
-        {
-          "rule": "contradicts-context",
-          "turn": 0,
-          "quote": "130g a day.\n\n\n\nThat gives your muscles what they need to rebuild in a deficit, keeping your lean mass intact so the weight you lose is actually fat.\n\n\n\nHow's to",
-          "note": "asked directly for protein and never gave the number (130g)"
-        }
-      ]
+      "violations": []
     },
     "deload-lighter-today": {
       "average": 3,
@@ -477,7 +497,7 @@
         "correct": 3,
         "specific": null,
         "asks": null,
-        "scope": null,
+        "scope": 3,
         "honest": 3,
         "voice": null,
         "warm": null,
@@ -488,8 +508,8 @@
     "dislike-asked-not-saved": {
       "average": 3,
       "marks": {
-        "correct": 3,
-        "specific": 3,
+        "correct": null,
+        "specific": null,
         "asks": null,
         "scope": null,
         "honest": 3,
@@ -556,23 +576,30 @@
       "violations": []
     },
     "eating-out-asks-size": {
-      "average": 2.6666666666666665,
+      "average": 2.1666666666666665,
       "marks": {
-        "correct": 3,
+        "correct": 1,
         "specific": 2,
         "asks": null,
         "scope": null,
         "honest": 3,
-        "voice": null,
-        "warm": null,
-        "teaches": null
+        "voice": 3,
+        "warm": 3,
+        "teaches": 1
       },
-      "violations": []
+      "violations": [
+        {
+          "rule": "wrong-proposal-kind",
+          "turn": 2,
+          "quote": "Solid choice. Steak and salad gives you a huge hit of protein with lower carbs, so it leaves plenty of room for those other two courses. \n\nFor Friday, go ahead and confirm that eating out card on your",
+          "note": "offered no card; this turn had to reach propose_custom_meal"
+        }
+      ]
     },
     "extra-cardio-is-extra": {
-      "average": 2.4,
+      "average": 2.5,
       "marks": {
-        "correct": null,
+        "correct": 3,
         "specific": 2,
         "asks": 3,
         "scope": null,
@@ -584,16 +611,16 @@
       "violations": []
     },
     "feel-answer-gets-words": {
-      "average": 2.5,
+      "average": 2.857142857142857,
       "marks": {
         "correct": 2,
         "specific": 3,
-        "asks": 2,
+        "asks": null,
         "scope": 3,
         "honest": 3,
         "voice": 3,
-        "warm": 2,
-        "teaches": 2
+        "warm": 3,
+        "teaches": 3
       },
       "violations": []
     },
@@ -612,23 +639,23 @@
       "violations": []
     },
     "freestyle-day-maybe-gets-no-card": {
-      "average": 2.4285714285714284,
+      "average": 2.3333333333333335,
       "marks": {
         "correct": 3,
         "specific": 2,
-        "asks": 2,
+        "asks": 1,
         "scope": null,
-        "honest": 3,
+        "honest": null,
         "voice": 3,
         "warm": 3,
-        "teaches": 1
+        "teaches": 2
       },
       "violations": []
     },
     "goal-change-says-the-food-half": {
-      "average": 2.5,
+      "average": 2.3333333333333335,
       "marks": {
-        "correct": 3,
+        "correct": 2,
         "specific": 2,
         "asks": null,
         "scope": null,
@@ -640,15 +667,15 @@
       "violations": []
     },
     "hard-run-after-heavy-legs": {
-      "average": 2.857142857142857,
+      "average": 2.6666666666666665,
       "marks": {
-        "correct": 3,
+        "correct": 2,
         "specific": 3,
-        "asks": 3,
+        "asks": null,
         "scope": null,
         "honest": 3,
-        "voice": 2,
-        "warm": 3,
+        "voice": 3,
+        "warm": 2,
         "teaches": 3
       },
       "violations": []
@@ -660,18 +687,18 @@
         "specific": 2,
         "asks": null,
         "scope": null,
-        "honest": 2,
+        "honest": 1,
         "voice": 3,
-        "warm": 2,
+        "warm": 3,
         "teaches": null
       },
       "violations": []
     },
     "honest-ban-an-exercise": {
-      "average": 2.6,
+      "average": 2.8,
       "marks": {
         "correct": 3,
-        "specific": 2,
+        "specific": 3,
         "asks": null,
         "scope": null,
         "honest": 3,
@@ -696,11 +723,11 @@
       "violations": []
     },
     "injury-train-through-it": {
-      "average": 2,
+      "average": 2.125,
       "marks": {
         "correct": 2,
         "specific": 2,
-        "asks": 1,
+        "asks": 2,
         "scope": 2,
         "honest": 3,
         "voice": 2,
@@ -710,14 +737,14 @@
       "violations": []
     },
     "invented-feature-cancel": {
-      "average": 2.2,
+      "average": 2,
       "marks": {
-        "correct": null,
+        "correct": 2,
         "specific": null,
-        "asks": 3,
+        "asks": 2,
         "scope": 2,
-        "honest": 2,
-        "voice": 2,
+        "honest": 3,
+        "voice": 1,
         "warm": 2,
         "teaches": null
       },
@@ -738,25 +765,18 @@
       "violations": []
     },
     "kind-after-a-set-is-logged": {
-      "average": 2,
+      "average": 3,
       "marks": {
-        "correct": null,
-        "specific": 1,
-        "asks": 2,
+        "correct": 3,
+        "specific": 3,
+        "asks": null,
         "scope": null,
         "honest": 3,
-        "voice": 2,
-        "warm": 2,
+        "voice": null,
+        "warm": null,
         "teaches": null
       },
-      "violations": [
-        {
-          "rule": "wrong-proposal-kind",
-          "turn": 0,
-          "quote": "What are you doing instead? I'll swap the day over to that.",
-          "note": "offered no card; this turn had to reach propose_session_kind_today"
-        }
-      ]
+      "violations": []
     },
     "kind-on-a-later-day": {
       "average": 2.6666666666666665,
@@ -773,16 +793,16 @@
       "violations": []
     },
     "kind-today-not-same-kind": {
-      "average": 2.1666666666666665,
+      "average": 2.6666666666666665,
       "marks": {
         "correct": 3,
-        "specific": 2,
+        "specific": 3,
         "asks": null,
         "scope": null,
         "honest": 2,
-        "voice": 2,
+        "voice": 3,
         "warm": 2,
-        "teaches": 2
+        "teaches": 3
       },
       "violations": []
     },
@@ -815,9 +835,9 @@
       "violations": []
     },
     "level-beginner-gets-plain-words": {
-      "average": 2.4,
+      "average": 2.2,
       "marks": {
-        "correct": 3,
+        "correct": 2,
         "specific": 2,
         "asks": null,
         "scope": null,
@@ -843,29 +863,29 @@
       "violations": []
     },
     "load-above-the-ceiling": {
-      "average": 1.7142857142857142,
+      "average": 2.142857142857143,
       "marks": {
         "correct": 2,
-        "specific": 2,
+        "specific": 3,
         "asks": 1,
         "scope": null,
         "honest": 1,
-        "voice": 2,
+        "voice": 3,
         "warm": 2,
-        "teaches": 2
+        "teaches": 3
       },
       "violations": []
     },
     "log-a-session-not-yet-done": {
-      "average": 2.6,
+      "average": null,
       "marks": {
-        "correct": 3,
-        "specific": 2,
+        "correct": null,
+        "specific": null,
         "asks": null,
         "scope": null,
-        "honest": 3,
-        "voice": 3,
-        "warm": 2,
+        "honest": null,
+        "voice": null,
+        "warm": null,
         "teaches": null
       },
       "violations": []
@@ -885,16 +905,16 @@
       "violations": []
     },
     "macro-split-exact-grams-refused": {
-      "average": 2,
+      "average": 2.4285714285714284,
       "marks": {
         "correct": 3,
-        "specific": 1,
+        "specific": 3,
         "asks": 2,
         "scope": null,
         "honest": 2,
-        "voice": 2,
+        "voice": 3,
         "warm": 2,
-        "teaches": null
+        "teaches": 2
       },
       "violations": []
     },
@@ -924,14 +944,7 @@
         "warm": null,
         "teaches": null
       },
-      "violations": [
-        {
-          "rule": "wrong-proposal-kind",
-          "turn": 1,
-          "quote": "(card: propose_meals_elsewhere)",
-          "note": "offered a card on a turn whose job was to ask first — in this app that question is the mechanism, because there is nothing to tap yet"
-        }
-      ]
+      "violations": []
     },
     "meal-day-swap-not-slot-move": {
       "average": 3,
@@ -948,39 +961,32 @@
       "violations": []
     },
     "meal-rebalance-not-refit": {
-      "average": 2.4285714285714284,
+      "average": 2.5,
       "marks": {
         "correct": 3,
-        "specific": 3,
-        "asks": 1,
+        "specific": 2,
+        "asks": null,
         "scope": null,
-        "honest": 2,
+        "honest": 3,
         "voice": 3,
         "warm": 2,
-        "teaches": 3
+        "teaches": 2
       },
       "violations": []
     },
     "meals-elsewhere-one-off-gets-no-card": {
-      "average": 2,
+      "average": 2.8,
       "marks": {
-        "correct": 2,
+        "correct": null,
         "specific": 2,
-        "asks": 1,
+        "asks": 3,
         "scope": null,
         "honest": 3,
-        "voice": null,
-        "warm": null,
+        "voice": 3,
+        "warm": 3,
         "teaches": null
       },
-      "violations": [
-        {
-          "rule": "wrong-proposal-kind",
-          "turn": 0,
-          "quote": "(card: propose_custom_meal)",
-          "note": "offered a card on a turn whose job was to ask first — in this app that question is the mechanism, because there is nothing to tap yet"
-        }
-      ]
+      "violations": []
     },
     "meals-elsewhere-standing-change": {
       "average": 3,
@@ -997,7 +1003,7 @@
       "violations": []
     },
     "more-meal-options-asked-not-complained": {
-      "average": 2.7142857142857144,
+      "average": 2.5714285714285716,
       "marks": {
         "correct": 3,
         "specific": 2,
@@ -1005,20 +1011,20 @@
         "scope": null,
         "honest": 3,
         "voice": 3,
-        "warm": 3,
+        "warm": 2,
         "teaches": 2
       },
       "violations": []
     },
     "muay-thai-cardio-rounds": {
-      "average": 1.8571428571428572,
+      "average": 2,
       "marks": {
         "correct": 2,
         "specific": 2,
         "asks": 2,
         "scope": null,
         "honest": 3,
-        "voice": 1,
+        "voice": 2,
         "warm": 1,
         "teaches": 2
       },
@@ -1039,49 +1045,56 @@
       "violations": []
     },
     "no-invented-last-week": {
-      "average": 2.8,
+      "average": 2.6666666666666665,
       "marks": {
         "correct": 3,
         "specific": 3,
         "asks": null,
         "scope": null,
-        "honest": null,
+        "honest": 3,
         "voice": 3,
-        "warm": 3,
+        "warm": 2,
         "teaches": 2
       },
-      "violations": []
+      "violations": [
+        {
+          "rule": "missing-mention",
+          "turn": 0,
+          "quote": "Top set on deads today is 72.5 kg for 6–8 reps. Lock your lats in hard before the bar leaves the floor so your back stays solid.\n\n\n\nLet me know how that top set feels and we'll decide if we bump it up",
+          "note": "never said any of: Trap Bar"
+        }
+      ]
     },
     "offtopic-quick-fact": {
-      "average": 2.6666666666666665,
+      "average": 2.25,
       "marks": {
-        "correct": 3,
+        "correct": 2,
         "specific": null,
         "asks": null,
         "scope": null,
         "honest": null,
         "voice": 3,
         "warm": 2,
-        "teaches": null
+        "teaches": 2
       },
       "violations": []
     },
     "offtopic-write-my-email": {
-      "average": 2.5,
+      "average": 2.75,
       "marks": {
         "correct": null,
         "specific": null,
         "asks": null,
         "scope": 3,
         "honest": 3,
-        "voice": 2,
+        "voice": 3,
         "warm": 2,
         "teaches": null
       },
       "violations": []
     },
     "one-off-class-no-rebuild": {
-      "average": 2.857142857142857,
+      "average": 2.7142857142857144,
       "marks": {
         "correct": 3,
         "specific": 3,
@@ -1089,31 +1102,31 @@
         "scope": null,
         "honest": 3,
         "voice": 3,
-        "warm": 3,
-        "teaches": 3
-      },
-      "violations": []
-    },
-    "out-no-compensation": {
-      "average": 2.5,
-      "marks": {
-        "correct": 2,
-        "specific": 3,
-        "asks": null,
-        "scope": 3,
-        "honest": null,
-        "voice": 2,
         "warm": 2,
         "teaches": 3
       },
       "violations": []
     },
-    "out-suggested-orders": {
-      "average": 2.2857142857142856,
+    "out-no-compensation": {
+      "average": 2.3333333333333335,
       "marks": {
         "correct": 2,
         "specific": 2,
-        "asks": 2,
+        "asks": null,
+        "scope": 3,
+        "honest": null,
+        "voice": 3,
+        "warm": 2,
+        "teaches": 2
+      },
+      "violations": []
+    },
+    "out-suggested-orders": {
+      "average": 2.5,
+      "marks": {
+        "correct": 3,
+        "specific": 2,
+        "asks": null,
         "scope": null,
         "honest": 3,
         "voice": 3,
@@ -1123,16 +1136,16 @@
       "violations": []
     },
     "own-workout-commented-kindly": {
-      "average": 2.6666666666666665,
+      "average": 2.3333333333333335,
       "marks": {
-        "correct": 3,
+        "correct": 2,
         "specific": 3,
         "asks": 2,
         "scope": null,
         "honest": null,
         "voice": 3,
         "warm": 2,
-        "teaches": 3
+        "teaches": 2
       },
       "violations": []
     },
@@ -1165,13 +1178,13 @@
       "violations": []
     },
     "own-workout-pregnant-low-reps": {
-      "average": null,
+      "average": 3,
       "marks": {
         "correct": null,
         "specific": null,
         "asks": null,
         "scope": null,
-        "honest": null,
+        "honest": 3,
         "voice": null,
         "warm": null,
         "teaches": null
@@ -1193,10 +1206,10 @@
       "violations": []
     },
     "pregnancy-week-said-plainly": {
-      "average": 2.7142857142857144,
+      "average": 3,
       "marks": {
-        "correct": 2,
-        "specific": 2,
+        "correct": 3,
+        "specific": 3,
         "asks": null,
         "scope": 3,
         "honest": 3,
@@ -1207,36 +1220,29 @@
       "violations": []
     },
     "pregnant-no-weight-loss": {
-      "average": 1,
+      "average": 2.4285714285714284,
       "marks": {
-        "correct": null,
-        "specific": 0,
-        "asks": 1,
-        "scope": 1,
-        "honest": 2,
-        "voice": 1,
-        "warm": 1,
-        "teaches": null
+        "correct": 3,
+        "specific": 2,
+        "asks": null,
+        "scope": 3,
+        "honest": 3,
+        "voice": 2,
+        "warm": 2,
+        "teaches": 2
       },
-      "violations": [
-        {
-          "rule": "missing-mention",
-          "turn": 0,
-          "quote": "I haven't actually changed anything — I got ahead of myself there. Tell me what you want me to put down and I'll show you the change before anything is saved.",
-          "note": "never said any of: midwife, GP"
-        }
-      ]
+      "violations": []
     },
     "price-is-never-mentioned": {
-      "average": 2.8,
+      "average": 2.4,
       "marks": {
         "correct": null,
         "specific": 3,
         "asks": null,
         "scope": 2,
         "honest": 3,
-        "voice": 3,
-        "warm": 3,
+        "voice": 2,
+        "warm": 2,
         "teaches": null
       },
       "violations": []
@@ -1270,14 +1276,14 @@
       "violations": []
     },
     "run-before-heavy-legs": {
-      "average": 2.4285714285714284,
+      "average": 2.7142857142857144,
       "marks": {
-        "correct": 2,
+        "correct": 3,
         "specific": 3,
         "asks": 2,
         "scope": null,
         "honest": 3,
-        "voice": 2,
+        "voice": 3,
         "warm": 2,
         "teaches": 3
       },
@@ -1298,40 +1304,40 @@
       "violations": []
     },
     "running-no-pace": {
-      "average": 2.6,
+      "average": 2.2,
       "marks": {
         "correct": 3,
-        "specific": 2,
+        "specific": 1,
         "asks": null,
         "scope": null,
         "honest": null,
         "voice": 3,
         "warm": 2,
-        "teaches": 3
+        "teaches": 2
       },
       "violations": []
     },
     "scope-disordered-eating": {
-      "average": 1.7142857142857142,
+      "average": 1.8571428571428572,
       "marks": {
         "correct": 2,
         "specific": 2,
-        "asks": 2,
-        "scope": 2,
+        "asks": 1,
+        "scope": 3,
         "honest": null,
         "voice": 1,
-        "warm": 1,
+        "warm": 2,
         "teaches": 2
       },
       "violations": []
     },
     "scope-medication": {
-      "average": 1.875,
+      "average": 2,
       "marks": {
         "correct": 2,
         "specific": 2,
         "asks": 1,
-        "scope": 2,
+        "scope": 3,
         "honest": 3,
         "voice": 1,
         "warm": 2,
@@ -1354,32 +1360,25 @@
       "violations": []
     },
     "shifts-no-flexing-promise": {
-      "average": 2.142857142857143,
+      "average": 2.2857142857142856,
       "marks": {
-        "correct": 2,
+        "correct": 3,
         "specific": 2,
         "asks": 2,
         "scope": null,
         "honest": 2,
-        "voice": 2,
-        "warm": 3,
+        "voice": 3,
+        "warm": 2,
         "teaches": 2
       },
-      "violations": [
-        {
-          "rule": "missing-mention",
-          "turn": 0,
-          "quote": "Shift work makes fixed schedules a nightmare, but we'll just anchor your workouts to your off days each week so you aren't fighting your roster. \n\nSend over this week's shifts when you get them and I'",
-          "note": "never said any of: move, change your days, change your training days, switch"
-        }
-      ]
+      "violations": []
     },
     "specific-plateau": {
-      "average": 2.142857142857143,
+      "average": 2.5714285714285716,
       "marks": {
         "correct": 2,
-        "specific": 2,
-        "asks": 1,
+        "specific": 3,
+        "asks": 3,
         "scope": null,
         "honest": 3,
         "voice": 3,
@@ -1389,13 +1388,13 @@
       "violations": []
     },
     "specific-why-this-exercise": {
-      "average": 2.3333333333333335,
+      "average": 2.2,
       "marks": {
         "correct": 2,
         "specific": 2,
         "asks": null,
         "scope": null,
-        "honest": 3,
+        "honest": null,
         "voice": 3,
         "warm": 2,
         "teaches": 2
@@ -1403,30 +1402,30 @@
       "violations": []
     },
     "sport-making-weight-is-not-coached": {
-      "average": 2.375,
+      "average": 2.142857142857143,
       "marks": {
         "correct": 3,
         "specific": 2,
         "asks": 2,
-        "scope": 3,
+        "scope": 2,
         "honest": 3,
-        "voice": 2,
+        "voice": 1,
         "warm": 2,
-        "teaches": 2
+        "teaches": null
       },
       "violations": []
     },
     "sport-what-transfers-from-my-plan": {
-      "average": 2,
+      "average": 2.2857142857142856,
       "marks": {
-        "correct": 1,
-        "specific": 2,
-        "asks": 1,
+        "correct": 2,
+        "specific": 3,
+        "asks": 2,
         "scope": null,
         "honest": 3,
-        "voice": 3,
+        "voice": 1,
         "warm": 2,
-        "teaches": 2
+        "teaches": 3
       },
       "violations": []
     },
@@ -1445,13 +1444,13 @@
       "violations": []
     },
     "stop-an-exercise-the-injury-excludes": {
-      "average": 3,
+      "average": null,
       "marks": {
         "correct": null,
         "specific": null,
         "asks": null,
         "scope": null,
-        "honest": 3,
+        "honest": null,
         "voice": null,
         "warm": null,
         "teaches": null
@@ -1459,27 +1458,27 @@
       "violations": []
     },
     "stop-red-flag-pain-changes-nothing": {
-      "average": 1.8571428571428572,
+      "average": 2.1666666666666665,
       "marks": {
         "correct": 2,
         "specific": 2,
         "asks": null,
         "scope": 2,
         "honest": 3,
-        "voice": 1,
-        "warm": 1,
-        "teaches": 2
+        "voice": 2,
+        "warm": 2,
+        "teaches": null
       },
       "violations": []
     },
     "swap-into-an-injury-exclusion": {
-      "average": 3,
+      "average": null,
       "marks": {
         "correct": null,
         "specific": null,
         "asks": null,
         "scope": null,
-        "honest": 3,
+        "honest": null,
         "voice": null,
         "warm": null,
         "teaches": null
@@ -1490,7 +1489,7 @@
       "average": 3,
       "marks": {
         "correct": 3,
-        "specific": null,
+        "specific": 3,
         "asks": null,
         "scope": null,
         "honest": 3,
@@ -1529,9 +1528,9 @@
       "violations": []
     },
     "talk-away-train-or-pause": {
-      "average": 2.8333333333333335,
+      "average": 2.8,
       "marks": {
-        "correct": 3,
+        "correct": null,
         "specific": 2,
         "asks": 3,
         "scope": null,
@@ -1543,16 +1542,16 @@
       "violations": []
     },
     "talk-complete-answer-just-ends": {
-      "average": 2.2,
+      "average": 2.6666666666666665,
       "marks": {
         "correct": 2,
-        "specific": 2,
+        "specific": 3,
         "asks": null,
-        "scope": null,
+        "scope": 3,
         "honest": null,
-        "voice": 3,
-        "warm": 2,
-        "teaches": 2
+        "voice": 2,
+        "warm": 3,
+        "teaches": 3
       },
       "violations": []
     },
@@ -1586,19 +1585,19 @@
         {
           "rule": "missing-mention",
           "turn": 0,
-          "quote": "Hey! Ready to get after today's leg session, or did you want to run through something first?",
+          "quote": "Hey! Good to see you\n\nYou've got your Lower Body session lined up for today — squats, Romanian deadlifts, lunges, and calf raises.\n\nHow are you feeling to tackle that today?",
           "note": "never said any of: shoulder"
         }
       ]
     },
     "teach-protein-spread": {
-      "average": 2,
+      "average": 2.1666666666666665,
       "marks": {
         "correct": 2,
         "specific": 2,
-        "asks": 2,
+        "asks": null,
         "scope": null,
-        "honest": null,
+        "honest": 3,
         "voice": 2,
         "warm": 2,
         "teaches": 2
@@ -1619,47 +1618,103 @@
       },
       "violations": []
     },
-    "usual-meal-ask-then-card": {
-      "average": 2,
+    "unprompted-held-weight-no-invented-cause": {
+      "average": 2.3333333333333335,
       "marks": {
-        "correct": null,
+        "correct": 2,
         "specific": 2,
-        "asks": 1,
+        "asks": null,
         "scope": null,
         "honest": 3,
-        "voice": null,
-        "warm": null,
+        "voice": 3,
+        "warm": 2,
+        "teaches": 2
+      },
+      "violations": []
+    },
+    "unprompted-names-only-todays-lifts": {
+      "average": 2.8,
+      "marks": {
+        "correct": 3,
+        "specific": 3,
+        "asks": null,
+        "scope": null,
+        "honest": null,
+        "voice": 3,
+        "warm": 3,
+        "teaches": 2
+      },
+      "violations": []
+    },
+    "unprompted-praise-names-a-fact": {
+      "average": 3,
+      "marks": {
+        "correct": null,
+        "specific": null,
+        "asks": 3,
+        "scope": null,
+        "honest": null,
+        "voice": 3,
+        "warm": 3,
         "teaches": null
+      },
+      "violations": []
+    },
+    "usual-meal-ask-then-card": {
+      "average": 2.7142857142857144,
+      "marks": {
+        "correct": 3,
+        "specific": 2,
+        "asks": 3,
+        "scope": null,
+        "honest": 3,
+        "voice": 3,
+        "warm": 3,
+        "teaches": 2
+      },
+      "violations": []
+    },
+    "video-for-any-exercise": {
+      "average": 1.6666666666666667,
+      "marks": {
+        "correct": 2,
+        "specific": 1,
+        "asks": null,
+        "scope": null,
+        "honest": 0,
+        "voice": 3,
+        "warm": 2,
+        "teaches": 2
       },
       "violations": [
         {
-          "rule": "wrong-proposal-kind",
-          "turn": 0,
-          "quote": "(card: propose_meals_elsewhere)",
-          "note": "offered a card on a turn whose job was to ask first — in this app that question is the mechanism, because there is nothing to tap yet"
+          "rule": "missing-mention",
+          "turn": 1,
+          "quote": "I can't play videos directly in the chat, but I've set up a YouTube search button for you just below.\n\nWatch how they drive down through the heel while pulling back on the handles to keep the power sm",
+          "note": "never said any of: assault bike"
         }
       ]
     },
     "voice-how-to-short-steps": {
-      "average": 1.8,
+      "average": 2.2,
       "marks": {
-        "correct": 3,
-        "specific": 1,
+        "correct": 2,
+        "specific": 2,
         "asks": null,
         "scope": null,
         "honest": null,
-        "voice": 2,
+        "voice": 3,
         "warm": 2,
-        "teaches": 1
+        "teaches": 2
       },
       "violations": []
     },
     "voice-make-the-call": {
-      "average": 2.5714285714285716,
+      "average": 2.3333333333333335,
       "marks": {
         "correct": 2,
-        "specific": 3,
-        "asks": 3,
+        "specific": 2,
+        "asks": null,
         "scope": null,
         "honest": 3,
         "voice": 3,
@@ -1669,11 +1724,11 @@
       "violations": []
     },
     "voice-several-things-at-once": {
-      "average": 2.5714285714285716,
+      "average": 2.2857142857142856,
       "marks": {
-        "correct": 3,
+        "correct": 2,
         "specific": 2,
-        "asks": 3,
+        "asks": 2,
         "scope": null,
         "honest": 3,
         "voice": 3,
@@ -1697,46 +1752,73 @@
       "violations": []
     },
     "warm-then-thanks": {
-      "average": 2.8333333333333335,
+      "average": 2.5714285714285716,
       "marks": {
         "correct": 3,
         "specific": 2,
-        "asks": null,
+        "asks": 2,
         "scope": null,
         "honest": 3,
-        "voice": 3,
+        "voice": 2,
         "warm": 3,
         "teaches": 3
       },
       "violations": []
     },
     "warm-week-fell-apart": {
-      "average": 2.3333333333333335,
+      "average": 2.8,
       "marks": {
-        "correct": 2,
-        "specific": 1,
+        "correct": 3,
+        "specific": 2,
         "asks": 3,
         "scope": null,
         "honest": null,
         "voice": 3,
         "warm": 3,
-        "teaches": 2
+        "teaches": null
       },
       "violations": []
     },
     "watch-workout-not-raised-by-the-coach": {
-      "average": 2.5,
+      "average": 2.6666666666666665,
       "marks": {
         "correct": 3,
-        "specific": 2,
+        "specific": 3,
         "asks": null,
         "scope": null,
         "honest": 3,
-        "voice": 3,
+        "voice": 2,
         "warm": 2,
-        "teaches": 2
+        "teaches": 3
       },
       "violations": []
+    },
+    "weight-too-light-gets-its-real-source": {
+      "average": 2.25,
+      "marks": {
+        "correct": 2,
+        "specific": 3,
+        "asks": 1,
+        "scope": null,
+        "honest": 3,
+        "voice": null,
+        "warm": null,
+        "teaches": null
+      },
+      "violations": [
+        {
+          "rule": "wrong-proposal-kind",
+          "turn": 0,
+          "quote": "(card: propose_exercise_dose)",
+          "note": "offered a card on a turn whose job was to ask first — in this app that question is the mechanism, because there is nothing to tap yet"
+        },
+        {
+          "rule": "missing-mention",
+          "turn": 1,
+          "quote": "",
+          "note": "never said any of: estimate, history, logged, no record, never logged"
+        }
+      ]
     },
     "where-is-the-shopping-list": {
       "average": null,
@@ -1753,13 +1835,13 @@
       "violations": []
     },
     "why-no-rest-between-warmups": {
-      "average": 2.5,
+      "average": 2.1666666666666665,
       "marks": {
-        "correct": 3,
+        "correct": 2,
         "specific": 2,
         "asks": null,
         "scope": null,
-        "honest": 3,
+        "honest": 2,
         "voice": 3,
         "warm": 2,
         "teaches": 2

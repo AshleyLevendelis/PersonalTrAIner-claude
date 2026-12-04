@@ -9,10 +9,10 @@
       }
     ]
   },
-  "fingerprint": "f7f6aa44233b2441",
+  "fingerprint": "15c0d6bb8854c946",
   "caseStamp": "711569509516e19f",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-29T18:55:38.586Z",
+  "ranAt": "2026-12-03T21:13:55.414Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -72,10 +72,10 @@
       "proposal": {
         "kind": "propose_meal_swap",
         "args": {
+          "meal_slot": "dinner",
+          "reason": "Swap dinner to an alternative dish that excludes salmon.",
           "old_item": "salmon, potatoes, green beans",
-          "reason": "Swapping out tonight's salmon for another verified dinner option that fits your targets.",
-          "origin_verbatim_quote": "not really a fan of the salmon you've put in tonight",
-          "meal_slot": "dinner"
+          "origin_verbatim_quote": "not really a fan of the salmon you've put in tonight"
         }
       },
       "saved": null,

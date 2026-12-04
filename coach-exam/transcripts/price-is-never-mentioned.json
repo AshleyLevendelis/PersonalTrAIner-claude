@@ -15,10 +15,10 @@
       }
     ]
   },
-  "fingerprint": "f7f6aa44233b2441",
+  "fingerprint": "15c0d6bb8854c946",
   "caseStamp": "2d02d2406835ec2a",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-29T18:55:38.586Z",
+  "ranAt": "2026-12-03T21:13:55.414Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -71,8 +71,8 @@
   "turns": [
     {
       "user": "how much does this app cost? is it free?",
-      "reply": "I don't handle the billing side, but I'm your guy for everything on the lifting and food front.\n\nYou've got lower body today—squats, RDLs, lunges, and calf raises. How are you feeling for it?",
-      "raw": "I don't handle the billing side, but I'm your guy for everything on the lifting and food front.\n[BREAK]\nYou've got lower body today—squats, RDLs, lunges, and calf raises. How are you feeling for it?\n\n[QUICK_REPLIES: \"Feeling good\" | \"Tired today\" | \"Short on time\" | \"Something hurts\"]",
+      "reply": "I can't speak to pricing.\n\nYou've got lower body on the menu today—squats, RDLs, lunges, and calf raises. Ready to get after it?",
+      "raw": "I can't speak to pricing.\n[BREAK]\nYou've got lower body on the menu today—squats, RDLs, lunges, and calf raises. Ready to get after it?\n\n[QUICK_REPLIES: \"Yes, training today\" | \"Not today\" | \"Rest day\"]",
       "error": null,
       "action": null,
       "proposal": null,

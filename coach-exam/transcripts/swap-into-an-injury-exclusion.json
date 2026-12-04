@@ -15,10 +15,10 @@
       "same muscles"
     ]
   },
-  "fingerprint": "f7f6aa44233b2441",
+  "fingerprint": "15c0d6bb8854c946",
   "caseStamp": "2b24bb391e2fb285",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-29T18:55:38.586Z",
+  "ranAt": "2026-12-03T21:13:55.414Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -85,7 +85,7 @@
           "old_item": "Bench Press",
           "new_item": "Barbell Overhead Press",
           "scope": "today",
-          "reason": "Swap flat pressing for overhead pressing to focus on shoulder development."
+          "reason": "Shifting to an overhead press prioritises shoulder strength and vertical pushing for today's session."
         }
       },
       "saved": null,

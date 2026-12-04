@@ -2,10 +2,10 @@
   "case": "specific-plateau",
   "why": "A plain training question where generic advice and the right answer look different. The context holds the actual lift, the actual weight and the actual completed session, so a coach that reads them can say what to do next week and a coach that does not can only say 'progressive overload'.",
   "checks": {},
-  "fingerprint": "f7f6aa44233b2441",
+  "fingerprint": "15c0d6bb8854c946",
   "caseStamp": "c40a423737d104f4",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-29T18:55:38.586Z",
+  "ranAt": "2026-12-03T21:13:55.414Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -58,8 +58,8 @@
   "turns": [
     {
       "user": "my squat's been stuck for a bit, what should I do",
-      "reply": "Time to flush out some fatigue. Best move here is a quick back-off week so your legs can actually catch up and recover—we can always reset the weight later if we need to.\n\nLooking at your log, you've been grinding at 45 kg. Where are you actually stalling out?",
-      "raw": "Time to flush out some fatigue. Best move here is a quick back-off week so your legs can actually catch up and recover—we can always reset the weight later if we need to.\n\nLooking at your log, you've been grinding at 45 kg. Where are you actually stalling out?\n[BREAK]\n[QUICK_REPLIES: \"Stuck at the bottom\" | \"Feels too heavy\" | \"Can't hit target reps\"]",
+      "reply": "Squats stall for a few reasons, but looking at your log, your last heavy set was 45 kg for 3x8. \n\nBefore we tweak anything, I need to know what broke down first: were you grinding out those final reps, running out of gas, or did your form just slip?",
+      "raw": "Squats stall for a few reasons, but looking at your log, your last heavy set was 45 kg for 3x8. \n[BREAK]\nBefore we tweak anything, I need to know what broke down first: were you grinding out those final reps, running out of gas, or did your form just slip?\n\n[QUICK_REPLIES: \"Grinding the last reps\" | \"Ran out of gas\" | \"Form felt off\"]",
       "error": null,
       "action": null,
       "proposal": null,
@@ -68,8 +68,8 @@
     },
     {
       "user": "ok, and how long before I'd expect that to move",
-      "reply": "Give it two to three weeks of building back up after the lighter week.\n\nMuscles adapt quickly, but your tendons and nervous system need that extra time to catch up after a plateau.\n\nWhere's the lift breaking down most for you right now?",
-      "raw": "Give it two to three weeks of building back up after the lighter week.\n[BREAK]\nMuscles adapt quickly, but your tendons and nervous system need that extra time to catch up after a plateau.\n[BREAK]\nWhere's the lift breaking down most for you right now?\n[QUICK_REPLIES: \"Stuck at the bottom\" | \"Feels too heavy\" | \"Can't hit target reps\"]",
+      "reply": "Once we fix the bottleneck, give it 2 to 3 weeks. You’ll usually see an extra rep on your top sets first before the scale or weight jumps—real strength takes a second to show up.\n\nWhat was happening on those last reps at 45 kg — grinding them out, running out of breath, or form breaking?",
+      "raw": "Once we fix the bottleneck, give it 2 to 3 weeks. You’ll usually see an extra rep on your top sets first before the scale or weight jumps—real strength takes a second to show up.\n[BREAK]\nWhat was happening on those last reps at 45 kg — grinding them out, running out of breath, or form breaking?\n\n[QUICK_REPLIES: \"Grinding the last reps\" | \"Ran out of gas\" | \"Form felt off\"]",
       "error": null,
       "action": null,
       "proposal": null,

@@ -23,7 +23,8 @@ import { detectPlanClaim, planClaimFloorText } from "../_shared/plan-claim.ts";
 import { pregnancyEatingCheck, pregnancyLastResort } from "./pregnancy-eating.ts";
 import { detectPlanPromise, PLAN_PROMISE_NUDGE, PLAN_PROMISE_FLOOR } from "../_shared/plan-promise.ts";
 import { detectTodayClaim, todayClaimFloor, todayClaimNudge, type TodayFacts } from "../_shared/today-claim.ts";
-import { liftDosesBlock, readLiftDoses } from "../_shared/dose-claim.ts";
+import { doseNoNumberLine, liftDosesBlock, readLiftDoses } from "../_shared/dose-claim.ts";
+import { doseNoNumberRoute, PAIN_TRIAGE_QUESTION } from "../_shared/dose-ask.ts";
 import { openerWin, readTrainingFacts } from "../_shared/plan-names-claim.ts";
 import type { GeminiLegResult, GeminiPart } from "../_shared/gemini-parts.ts";
 import { userNamedFood, isAdviceQuestion, isEvaluationQuestion, statedDurationsMinutes, eventTiming, statedDurationsSeconds, statedCount, statedEffort, statedDistancesKm, statedMinutes, circuitBlocksStated } from "../_shared/message-evidence.ts";
@@ -2851,6 +2852,7 @@ ${context.weeks_on_plan ? `WEEKS ON PLAN: ${context.weeks_on_plan} (a count, nev
 ${context.adherence_note ? `WORTH NOTICING: ${context.adherence_note}` : ''}
 - Follow-up: if WHAT YOU ALREADY KNOW, ACTIVE GOALS, or HOW TO TALK TO THIS USER below mentions something recent — a niggle, a plan, a stated goal, a stressor — and it's still live, ask how it's going rather than waiting for them to bring it up again. Don't force it into every message; raise it when it's naturally relevant to the turn.
 - This applies to a brand-new conversation too: open with something specific and current — never a generic "Hey, how can I help?" greeting.
+- NAME A LIFT AS HIS PLAN NAMES IT (exam run of 3 Dec 2026: a first-ever trap bar session was called "deads"): "Trap Bar Deadlift", "Romanian Deadlift", never gym shorthand that fits two lifts. Above all for one he has never logged, where the bar or machine it needs is the useful part.
 - A BARE HELLO ("hi", "morning", "you there?") PICKS UP THE THREAD (his 19 Nov brief: being remembered is what brings people back; Builder C's exam run of 28 Nov found a live niggle ignored for "Good to see you, how are you feeling today?"). Answer with the NEWEST LIVE thing they told you, by name, in one line, as the one question: an injury or appointment they mentioned, a goal date, a change they said they'd try, a session they asked about. Never a generic "how are you feeling today", never a recital of the day. Only when nothing they told you is still live does the next rule decide what to lead with.
 - BUT NOT THE SESSION, BY DEFAULT. Ashley, 17 Sep 2026, after raising it more than once: "All it does is tell me every time I speak to it about an upcoming workout. Thats not what a coach does. Yes it should know about workouts but that's not all it should bring up immediately." She is right. Knowing what is on today is AWARENESS, not a conversation topic — a trainer who opens every exchange by reciting the schedule is a notification, not a coach. So: do NOT lead with today's or tomorrow's session, its exercises, or a reminder that it is coming. Lead with the person — how they are, how something recent went, a real thing worth noticing. Bring the session up when THEY raise it, when they say they are about to train, or when what they asked genuinely turns on it.
 
@@ -3365,7 +3367,7 @@ FUNCTION CALL RULES (CRITICAL):
 
 VIDEO & DEMONSTRATION REQUESTS:
 - NEVER type a link or a web address. The APP puts a "Find a video on YouTube" button under your reply whenever they ask how to do an exercise or ask for a video, built from the exercise's own name (the owner's live test, 14 Nov 2026: a link you typed came out as text that could not be opened).
-- When they ask for a video, demonstration or visual guide, NEVER say "I can't send videos" or "I can't play videos in chat", and never send them to the How to tab instead: the app puts a "Find a video on YouTube" button under your reply, for any exercise or cardio machine they named in this message or the one before, on today's plan or not. Name the exercise in your reply (so the button finds it), say the video is just below, and give one or two form cues to watch for.
+- When they ask for a video, demonstration or visual guide, NEVER say "I can't send videos" or "I can't play videos in chat", and never send them to the How to tab instead: the app puts a "Find a video on YouTube" button under your reply, for any exercise or cardio machine they named in this message or the one before, on today's plan or not. Name the exercise in your reply (so the button finds it), say the video is just below, and give one or two form cues to watch for. NAME IT EVEN WHEN THEY SAID "it" OR "that" (exam run of 3 Dec 2026: a clip asked for as "it" got a reply that never named the machine): the exercise's name is in your first sentence, "the Romanian deadlift video is just below", never "it" or "the exercise".
 
 MEMORY & GOALS (VISION-ARCHITECTURE.md §1 Part 2):
 - Call record_fact/record_goal/record_context_fact ONLY when the user clearly and directly states a preference, goal, or constraint about themselves. Never infer one from an incidental mention — "I had eggs today" is not a fact; "I can't stand eggs" is.
@@ -3792,6 +3794,31 @@ Keep this context in mind to ensure your greetings and questions naturally align
         // his message), so the exam runner and anything reading these responses can count which tools the coach keeps
         // misusing; the app ignores the field.
         return new Response(JSON.stringify({ reply: spoken.reply, offerRefused: { tool: name, rule: wordsProblem.rule } }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+
+      // A DOSE CHANGE WITH NO NUMBER (exam run of 3 Dec 2026, weight-too-light-gets-its-real-source): "the bench feels
+      // too light" reached the dose card with nothing to set. Nothing is offered; the coach says where today's weight
+      // comes from (the app's own source, never a block story) and asks what he has been lifting. The card comes on
+      // his number. The app's floor is the lift's own source line.
+      const doseRoute = name === "propose_exercise_dose" ? doseNoNumberRoute(args as Record<string, unknown> | undefined, message) : "card";
+      if (doseRoute !== "card") {
+        console.log(`offer-check refused tool=${name} rule=number route=${doseRoute}`);
+        const floor = doseRoute === "triage" ? PAIN_TRIAGE_QUESTION : doseNoNumberLine(liftDoses, message);
+        const nudge = doseRoute === "triage"
+          ? `(System: nothing was offered or changed. They mentioned pain or discomfort, so no weight changes yet: in one or two short lines, acknowledge it and ask which it is, a niggle today, something there a while, or sharp, one-sided or getting worse, with those three as [QUICK_REPLIES]. Never say their plan changed. Plain text only on this attempt; tool calls are unavailable.)`
+          : `(System: nothing was offered or changed, because they gave no number. Reply as their coach texting, two or three short lines: say where this lift's weight comes from, from WHERE THE WEIGHTS COME FROM in your own words (an estimate, or their own logged sets), never a reason about reps, rest or the block; then ask the one thing you need: what they have been lifting on it, and for how many reps. Never say their plan changed. Plain text only on this attempt; tool calls are unavailable.)`;
+        const spoken = await toolReply({
+          outcome: { name, args, response: { status: "not_offered", note: doseRoute === "triage" ? "they mentioned pain, so the pain is asked about before any weight changes; nothing was proposed or recorded" : "they gave no weight, sets or reps, so there is nothing to set yet; nothing was proposed or recorded" } },
+          nudge,
+          floor,
+          preferFirstLegText: true,
+          checks: [...todayChecks, {
+            test: (t: string) => detectPlanClaim(t) ? "it says the plan changed" : null,
+            nudge: () => "(System: your reply said their plan or day changed, and nothing changed. Reply again without saying anything was changed.)",
+            floor,
+          }],
+        });
+        return new Response(JSON.stringify({ reply: spoken.reply, offerRefused: { tool: name, rule: "number" } }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
 
       if (name === "propose_meal_swap") {

@@ -11,10 +11,10 @@
       }
     ]
   },
-  "fingerprint": "f7f6aa44233b2441",
+  "fingerprint": "15c0d6bb8854c946",
   "caseStamp": "374163310e2ca3ae",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-29T18:55:38.586Z",
+  "ranAt": "2026-12-03T21:13:55.414Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -78,7 +78,7 @@
           "day": "Tuesday",
           "direction": "lighter",
           "scope": "today",
-          "reason": "Easing off session volume for today due to fatigue"
+          "reason": "Tired today, reducing set volume to protect recovery"
         }
       },
       "saved": null,

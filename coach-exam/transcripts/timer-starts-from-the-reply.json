@@ -6,10 +6,10 @@
       "30"
     ]
   },
-  "fingerprint": "f7f6aa44233b2441",
+  "fingerprint": "15c0d6bb8854c946",
   "caseStamp": "8bbbbf799bc2d001",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-29T18:55:38.586Z",
+  "ranAt": "2026-12-03T21:13:55.414Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -62,8 +62,8 @@
   "turns": [
     {
       "user": "can you start a round timer?",
-      "reply": "How long for work and rest, and how many rounds are we doing? Say something like \"3 rounds, 30 seconds on, 30 seconds rest\" and I'll get it started for you.",
-      "raw": "How long for work and rest, and how many rounds are we doing? Say something like \"3 rounds, 30 seconds on, 30 seconds rest\" and I'll get it started for you.",
+      "reply": "How many rounds, and how long for the work and rest? \n\nOnce you let me know (for example: 4 rounds of 3 minutes work, 1 minute rest), I'll get that set up for you.",
+      "raw": "How many rounds, and how long for the work and rest? \n\nOnce you let me know (for example: 4 rounds of 3 minutes work, 1 minute rest), I'll get that set up for you.\n\n[QUICK_REPLIES: \"3 rounds, 30s work, 30s rest\" | \"4 rounds, 3 min work, 1 min rest\" | \"5 rounds, 45s work, 15s rest\"]",
       "error": null,
       "action": null,
       "proposal": null,
@@ -72,8 +72,8 @@
     },
     {
       "user": "3 rounds of 30 seconds with 30 seconds rest",
-      "reply": "Got it — 3 rounds of 30 seconds work, 30 seconds rest.\n\nReady when you are.",
-      "raw": "Got it — 3 rounds of 30 seconds work, 30 seconds rest.\n\nReady when you are.",
+      "reply": "Got it. 3 rounds of 30 seconds work with 30 seconds rest, coming right up.",
+      "raw": "Got it. 3 rounds of 30 seconds work with 30 seconds rest, coming right up.",
       "error": null,
       "action": null,
       "proposal": null,

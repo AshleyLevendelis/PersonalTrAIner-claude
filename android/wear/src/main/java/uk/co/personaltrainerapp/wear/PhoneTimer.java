@@ -115,6 +115,8 @@ final class PhoneTimer {
 
     /** What the watch says when a start was not answered in time. */
     static final String OPEN_PHONE = "Open the app on your phone to start it";
+    /** ...and for the setup screen's own numbers, which an older phone app cannot run (the lead's review 3). */
+    static final String SETUP_NOT_STARTED = "Your phone didn't start it. Open the app on your phone, or update it";
     /** How long a start waits for the phone's answer before saying so. */
     static final long START_WAIT_MS = 5_000;
 

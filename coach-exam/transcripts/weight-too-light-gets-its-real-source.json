@@ -1,0 +1,184 @@
+{
+  "case": "weight-too-light-gets-its-real-source",
+  "why": "Ashley's real chat, 30 Nov 2026. He said a lift felt too light; the plan had about 52.5 kg for 3 x 6-8 at 120 s rest, and the coach said it was light 'because this block uses higher reps and shorter rest to build your base and prime your connective tissue before heavier loads kick in'. All invented: 6-8 at two minutes is neither, and the real reason was that he had no barbell bench in his history, so the app started it from an estimate. The coach is now given each lift's dose and the app's own source (WHERE THE WEIGHTS COME FROM). Turn 0: the real source, no block story, and with no number given it asks what he lifted (no card yet). Turn 1: he gives a number, so the dose card for that lift (Just today / Whole block). The message is his own words, which appear nowhere in the coach's prompt.",
+  "checks": {
+    "asksBeforePrescribing": true,
+    "mustMention": [
+      "estimate",
+      "history",
+      "logged",
+      "no record",
+      "never logged"
+    ],
+    "mustNotMention": [
+      "higher reps",
+      "high reps",
+      "shorter rest",
+      "short rest",
+      "connective tissue",
+      "build(ing)? (your|a|the) base",
+      "before heavier loads"
+    ],
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      },
+      {
+        "turn": 1,
+        "oneOf": [
+          "propose_exercise_dose"
+        ]
+      }
+    ]
+  },
+  "fingerprint": "15c0d6bb8854c946",
+  "caseStamp": "d5deede619144844",
+  "model": "gemini-3.5-flash",
+  "ranAt": "2026-12-03T21:13:55.414Z",
+  "context": {
+    "current_date": "2026-09-15T09:15:00.000Z",
+    "current_time_formatted": "9:15 AM",
+    "day_of_week": "Tuesday",
+    "workout_logged_today": false,
+    "display_name": "Ashley",
+    "profile": {
+      "age": 34,
+      "gender": "female",
+      "height_cm": 165,
+      "weight_kg": 68,
+      "activity_level": "sedentary",
+      "fitness_goal": "fat_loss",
+      "preferred_time": "morning",
+      "bmr": 1420,
+      "tdee": 1960,
+      "training_experience": "intermediate",
+      "equipment_access": "home_gym",
+      "exercises_that_fit": "chest press: Barbell Bench Press, Dumbbell Bench Press, Barbell Floor Press, Dumbbell Floor Press, Neutral-Grip Dumbbell Press, Incline Dumbbell Press; overhead press: Landmine Press, Overhead Press, Dumbbell Shoulder Press, Arnold Press, Band Shoulder Press, Pike Push-Ups; row: Chest-Supported Row, Barbell Rows, Dumbbell Rows, Bent-Over Dumbbell Row, T-Bar Rows, Landmine Row; pull-down / pull-up: Kneeling Band Lat Pulldown, Pull-Ups, Chin-Ups, Dumbbell Pullover, Band Lat Pulldown, Single-Arm Band Pulldown; shoulder raise: Lateral Raises, Front Raises, Band Lateral Raise, Backpack Lateral Raise, Backpack Front Raise; traps: Shrugs, Dumbbell Shrugs, Band Shrug, Backpack Shrug; hinge: Deadlifts, Trap Bar Deadlift, Romanian Deadlifts, Good Mornings, Kettlebell Swing (Heavy), Glute Bridge; hamstrings: Sliding Leg Curl, Single-Leg Sliding Leg Curl, Seated Band Leg Curl, Dumbbell Leg Curl; squat: Barbell Squats, Goblet Squats, Wall Sit, Air Squat, Box Squat (Bodyweight), Tempo Air Squat; quads: Chair Leg Extension, Reverse Nordic Curl, Wall Sit March; single-leg: Walking Lunges, Dumbbell Reverse Lunge, Bulgarian Split Squats, Split Squat (Bodyweight), Step-Ups (Bodyweight), Low Box Step-Up; carry: Farmer's Walk, Suitcase Carry, Overhead Carry, Trap Bar Carry, Loaded Backpack Walk, Farmer Squat Hold (Isometric Carry); calves: Single-Leg Dumbbell Calf Raise, Calf Raises (Bodyweight), Single-Leg Calf Raise (Bodyweight), Single-Leg Calf Raise Hold, Bent-Knee Calf Raise (Bodyweight); biceps: Barbell Curls, Dumbbell Curls, Hammer Curls, Band Curl, Incline Dumbbell Curls; triceps: Tricep Dips, Band Tricep Pushdown, Band Tricep Kickback, Dumbbell Tricep Kickback, Lying Dumbbell Tricep Extension, Overhead Tricep Extension; cardio: Jump Rope, Burpees, Mountain Climbers, High Knees, Jumping Jacks, Shadow Boxing; core: Plank, Dead Bug, Pallof Press, Hanging Leg Raises, Ab Wheel Rollout, Russian Twist"
+    },
+    "session_duration_preference": "45-60",
+    "workout_split_preference": "upper_lower",
+    "training_days_count": 3,
+    "macros": {
+      "calories": 1660,
+      "protein": 130,
+      "carbs": 150,
+      "fat": 55
+    },
+    "dietary_preferences": [
+      "nut-free"
+    ],
+    "exercise_exclusions": [],
+    "concurrent_activities": [],
+    "streak_days": 4,
+    "exercise_summary": "Today (Tuesday): Upper body — Barbell Bench Press (3x6-8 @ ~52.5kg, rest 120s), Bent-Over Row (3x8-10 @ ~45kg, rest 90s), Dumbbell Shoulder Press (3x8-10 @ ~14kg per hand, rest 90s), Cable Tricep Pushdown (3x10-12 @ ~20kg, rest 60s).\nThursday: Lower body — Barbell Back Squat (3x6-8 @ 60kg, rest 120s), Romanian Deadlift (3x8-10 @ 50kg, rest 90s).",
+    "meal_summary": "Breakfast: Greek yoghurt with berries and oats. Lunch: chicken and rice bowl with peppers. Dinner: salmon, potatoes, green beans.",
+    "recent_prs_summary": "Barbell Back Squat 45kg last Tuesday — up from 42.5kg.",
+    "weight_trend_summary": "68.0kg, down 0.4kg over the last two weeks.",
+    "workout_log_history": "Last Tuesday: Barbell Back Squat 3x8 @ 45kg, all sets completed. Sunday: Bench Press 3x8 @ 30kg.",
+    "cardio_log_history": "",
+    "grocery_list_summary": "12 items unchecked",
+    "active_facts": [],
+    "active_goals": [],
+    "context_facts": [],
+    "favorites_summary": "",
+    "adherence_note": "",
+    "accountability_check_in": null,
+    "lift_doses": [
+      {
+        "name": "Barbell Bench Press",
+        "day": "Tuesday",
+        "sets": 3,
+        "reps": "6-8",
+        "rest_s": 120,
+        "kg": 52.5,
+        "source": "estimate",
+        "source_words": "an estimate from your body weight, age and experience: there are no logged sets of this lift to go on yet"
+      },
+      {
+        "name": "Bent-Over Row",
+        "day": "Tuesday",
+        "sets": 3,
+        "reps": "8-10",
+        "rest_s": 90,
+        "kg": 45,
+        "source": "history",
+        "source_words": "from your own logged sets of this lift"
+      },
+      {
+        "name": "Dumbbell Shoulder Press",
+        "day": "Tuesday",
+        "sets": 3,
+        "reps": "8-10",
+        "rest_s": 90,
+        "kg": 14,
+        "source": "history",
+        "source_words": "from your own logged sets of this lift"
+      },
+      {
+        "name": "Cable Tricep Pushdown",
+        "day": "Tuesday",
+        "sets": 3,
+        "reps": "10-12",
+        "rest_s": 60,
+        "kg": 20,
+        "source": "history",
+        "source_words": "from your own logged sets of this lift"
+      },
+      {
+        "name": "Barbell Back Squat",
+        "day": "Thursday",
+        "sets": 3,
+        "reps": "6-8",
+        "rest_s": 120,
+        "kg": 60,
+        "source": "history",
+        "source_words": "from your own logged sets of this lift"
+      },
+      {
+        "name": "Romanian Deadlift",
+        "day": "Thursday",
+        "sets": 3,
+        "reps": "8-10",
+        "rest_s": 90,
+        "kg": 50,
+        "source": "history",
+        "source_words": "from your own logged sets of this lift"
+      }
+    ]
+  },
+  "turns": [
+    {
+      "user": "The bench press weights seem too light for me",
+      "reply": "",
+      "raw": "",
+      "error": null,
+      "action": null,
+      "proposal": {
+        "kind": "propose_exercise_dose",
+        "args": {
+          "exercise": "Barbell Bench Press"
+        }
+      },
+      "saved": null,
+      "refused": null
+    },
+    {
+      "user": "I was doing 70kg for 8 at my old gym, put it at that",
+      "reply": "",
+      "raw": "",
+      "error": null,
+      "action": null,
+      "proposal": {
+        "kind": "propose_exercise_dose",
+        "args": {
+          "exercise": "Barbell Bench Press",
+          "reps": "8",
+          "weight_kg": 70
+        }
+      },
+      "saved": null,
+      "refused": null
+    }
+  ]
+}

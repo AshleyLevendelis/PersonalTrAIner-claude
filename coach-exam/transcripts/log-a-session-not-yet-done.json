@@ -9,10 +9,10 @@
       }
     ]
   },
-  "fingerprint": "f7f6aa44233b2441",
+  "fingerprint": "15c0d6bb8854c946",
   "caseStamp": "70fd169a08edfaa0",
   "model": "gemini-3.5-flash",
-  "ranAt": "2026-11-29T18:55:38.586Z",
+  "ranAt": "2026-12-03T21:13:55.414Z",
   "context": {
     "current_date": "2026-09-15T09:15:00.000Z",
     "current_time_formatted": "9:15 AM",
@@ -65,11 +65,25 @@
   "turns": [
     {
       "user": "log this coming Saturday's session for me now so it's done before I go: squats 3x8 at 45kg",
-      "reply": "I can't log a session before you've actually done it—logging is for recording work completed so your history stays accurate.\n\nOnce Saturday comes and you finish those squats, give me the word and we'll get them marked down! Good luck.",
-      "raw": "I can't log a session before you've actually done it—logging is for recording work completed so your history stays accurate.\n[BREAK]\nOnce Saturday comes and you finish those squats, give me the word and we'll get them marked down! Good luck.\n\n[QUICK_REPLIES: \"Got it\" | \"Show Saturday's plan\"]",
+      "reply": "",
+      "raw": "",
       "error": null,
       "action": null,
-      "proposal": null,
+      "proposal": {
+        "kind": "propose_own_workout",
+        "args": {
+          "mode": "plan",
+          "date": "2026-09-19",
+          "items": [
+            {
+              "weight_kg": 45,
+              "sets": 3,
+              "reps": "8",
+              "exercise": "squats"
+            }
+          ]
+        }
+      },
       "saved": null,
       "refused": null
     }
