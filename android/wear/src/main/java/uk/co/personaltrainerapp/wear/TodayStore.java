@@ -330,6 +330,21 @@ final class TodayStore {
         return out;
     }
 
+    /**
+     * The round setup screen's starting point and the phone's own timer settings, from the timer note's presets:
+     * {rounds, work s, rest s, countdown s, sound 1/0}. No note: rounds 0 (RoundSetup's Boxing default), 10 s, sound on.
+     */
+    static int[] timerSetup(Context c) {
+        int[] out = { 0, 0, 0, 10, 1 };
+        try {
+            JSONObject p = new JSONObject(prefs(c).getString("timer", "{}")).optJSONObject("presets");
+            JSONObject s = p == null ? null : p.optJSONObject("setup");
+            if (s != null) { out[0] = s.optInt("rounds"); out[1] = s.optInt("workSeconds"); out[2] = s.optInt("restSeconds"); }
+            if (p != null) { out[3] = Math.max(0, p.optInt("countdownSeconds", 10)); out[4] = p.optBoolean("sound", true) ? 1 : 0; }
+        } catch (Exception ignored) { /* the defaults */ }
+        return out;
+    }
+
     /** ...and the countdown lengths, in minutes. */
     static int[] timerMinutes(Context c) {
         try {

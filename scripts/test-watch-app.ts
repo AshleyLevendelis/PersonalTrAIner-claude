@@ -784,7 +784,7 @@ async function main() {
     const wt = strip(read('src/lib/watch-timer.ts'))
     const bridge = strip(read('src/lib/watch-bridge.ts'))
     check('every change to the phone\'s timer record is announced by its store, and the phone app\'s watch bridge (loaded only there) sends it as it stands',
-      (strip(read('src/lib/timer-store.ts')).match(/changed\(\)\n\}/g) ?? []).length === 2
+      (strip(read('src/lib/timer-store.ts')).match(/changed\(\)\n\}/g) ?? []).length === 3
       && /const sendTimer = \(said\?: string\) => \{[\s\S]{0,160}const rec = getTimerRecord\(ctx\.profileId\)[\s\S]{0,200}void publishTimer\(JSON\.stringify\(\{ \.\.\.watchTimerFrom\(rec, now\)/.test(bridge)
       && /const onChanged = \(\) => sendTimer\(\)/.test(bridge) && /globalThis\.addEventListener\?\.\(TIMER_CHANGED, onChanged\)[\s\S]{0,80}sendTimer\(\)/.test(bridge) && !/from '@\/lib\/watch-timer|from '\.\/watch-timer/.test(hook) && wt.length > 0)
     check('the phone app puts it on its own road, /pt/timer, and the watch listens there',
@@ -929,7 +929,7 @@ async function main() {
         && ctl.watchTimerPresets(null).rounds[0]?.key === 'tabata' && ctl.watchTimerPresets({ rounds: 8, workSeconds: 20, restSeconds: 10 }).rounds[0]?.key === 'tabata', pre)
       const bridgeT = strip(read('src/lib/watch-bridge.ts')), provT = strip(read('src/hooks/useTimers.tsx'))
       check('...sent with every timer note, and a watch command is handed to the phone\'s timer store, which runs it with its own functions (loaded only when one comes)',
-        /presets: watchTimerPresets\(rec\?\.customRoundConfig\)/.test(bridgeT) && /e\.type === 'timer-cmd'[\s\S]{0,200}watchTimerCommand\(e, Date\.now\(\)\)[\s\S]{0,120}new CustomEvent\(WATCH_TIMER_COMMAND, \{ detail: cmd \}\)/.test(bridgeT)
+        /presets: watchTimerPresets\(rec\?\.customRoundConfig, rec\?\.selectedRoundConfig, getTimerPrefs\(ctx\.profileId\)\)/.test(bridgeT) && /e\.type === 'timer-cmd'[\s\S]{0,200}watchTimerCommand\(e, Date\.now\(\)\)[\s\S]{0,120}new CustomEvent\(WATCH_TIMER_COMMAND, \{ detail: cmd \}\)/.test(bridgeT)
         && /addEventListener\?\.\(WATCH_TIMER_COMMAND, on\)/.test(provT) && /import\('@\/lib\/watch-timer-control'\)[\s\S]{0,200}applyWatchTimerCommand\(cmd, \{ \.\.\.v, record: recordRef\.current, leadInSeconds: v\.timerPrefs\.countdownSeconds, openLog \}\)/.test(provT)
         && /if \(out\.say\) globalThis\.dispatchEvent\?\.\(new CustomEvent\(WATCH_TIMER_SAID, \{ detail: out\.say \}\)\)/.test(provT))
       // W3: every action reads the record as last WRITTEN, so two commands in one batch act in order.
@@ -1032,6 +1032,37 @@ async function main() {
       jc('PHASE_READY') === tk('phase-ready') && jc('WARN') === tk('role-warn') && jc('RED') === tk('destructive') && !!tk('role-warn')
       && ['ready', 'work', 'rest', 'done'].every(ph => jc(`INK_${ph.toUpperCase()}`) === tk(`phase-${ph}-ink`) && !!tk(`phase-${ph}-ink`))
       && /case "ready": return PHASE_READY;\s*case "rest": return WARN;\s*case "done": return RED;\s*default: return MINT;/.test(style), { ready: [jc('PHASE_READY'), tk('phase-ready')], warn: [jc('WARN'), tk('role-warn')], red: [jc('RED'), tk('destructive')] })
+  }
+
+  console.log('\n12. The round timer setup screen (his chosen design, 4 Dec 2026)')
+  {
+    const rs = strip(read(`${W}RoundSetup.java`))
+    const rv = strip(read(`${W}RoundSetupView.java`))
+    const m12 = strip(read(`${W}MainActivity.java`))
+    const ts12 = strip(read(`${W}TodayStore.java`))
+    check('the setup rules and drawing are plain Java (no Android, no colour of their own), so test:watch-flow runs the very drawing the watch shows',
+      rs.length > 0 && !/import android|Color\.|0x[0-9A-Fa-f]{6,8}|#[0-9A-Fa-f]{6}/.test(rs) && /void draw\(Pen pen, Palette c, int leadIn, boolean sound\)/.test(rs))
+    const palette = /RoundSetup\.Palette p = palette;([\s\S]*?)setContentDescription/.exec(rv)?.[1] ?? ''
+    const fields = ['bg', 'card', 'border', 'fg', 'label', 'num', 'mint', 'mintDim', 'onMint', 'violet', 'warn', 'glow']
+    check('every colour on the screen is the app\'s, from WatchStyle (held to its tokens in section 5)',
+      fields.every(f => new RegExp(`p\\.${f} = WatchStyle\\.`).test(palette)) && !/parseColor|0x[0-9A-Fa-f]{6,8}|#[0-9A-Fa-f]{6}/.test(rv), palette.slice(0, 300))
+    check('its words in the app\'s fonts: Space Grotesk medium, semibold and bold',
+      /faces = new Typeface\[\] \{ WatchStyle\.medium\(c\), WatchStyle\.semibold\(c\), WatchStyle\.bold\(c\) \}/.test(rv) && /paint\.setTypeface\(faces\[/.test(rv))
+    check('a tap is judged with 48 dp touch boxes, in face units', /float min = 48 \* getResources\(\)\.getDisplayMetrics\(\)\.density \/ scale;\s*int t = RoundSetup\.hit\(x, y, min\);/.test(rv))
+    check('a tapped pill selects it, − and + step it, START hands the numbers on', /if \(t == RoundSetup\.START\) \{ listener\.onStart\(setup\); return true; \}/.test(rv)
+      && /if \(t == RoundSetup\.MINUS\) setup\.step\(-1\);\s*else if \(t == RoundSetup\.PLUS\) setup\.step\(1\);\s*else setup\.select\(t - RoundSetup\.PILL_0\);\s*invalidate\(\);/.test(rv))
+    check('it is first in the Timers list', /line\(28\)\.add\("TIMERS"[\s\S]{0,200}tile\("Round timer", "Set rounds, work and rest", false, v -> showRoundSetup\(\)\);\s*for \(String\[\] r : TodayStore\.timerRounds/.test(m12))
+    check('it opens on the phone\'s last round and shows the phone\'s own countdown and sound', /int\[\] last = TodayStore\.timerSetup\(this\);[\s\S]{0,300}RoundSetup\.of\(last\[0\], last\[1\], last\[2\]\), last\[3\], last\[4\] == 1,/.test(m12)
+      && /optJSONObject\("presets"\);\s*JSONObject s = p == null \? null : p\.optJSONObject\("setup"\);/.test(ts12) && /p\.optInt\("countdownSeconds", 10\)/.test(ts12) && /p\.optBoolean\("sound", true\)/.test(ts12))
+    check('START runs the same two-way path as every watch timer: a timer-cmd to the phone\'s round timer, with the numbers',
+      /s -> sendTimer\("start", "round", "setup", 0, null, new int\[\] \{ s\.rounds, s\.work, s\.rest \}\)\)/.test(m12)
+      && /if \(round != null\) \{ e\.put\("rounds", round\[0\]\); e\.put\("workSeconds", round\[1\]\); e\.put\("restSeconds", round\[2\]\); \}/.test(m12)
+      && /e\.put\("type", "timer-cmd"\);/.test(m12))
+    check('the bezel turns the selected value on this screen', /if \(screen == Screen\.SETUP && setupView != null\) \{ setupView\.turn\(dir\); return true; \}/.test(m12))
+    check('Back from it goes to the Timers list', /if \(screen == Screen\.SETUP\) \{ showTimers\(\); return; \}/.test(m12) && /case "SETUP": return "TIMERS";/.test(strip(read(`${W}LiftFlow.java`))))
+    const { existsSync } = await import('fs')
+    check('a preview drawn by RoundSetup sits beside his design, marked as a preview', existsSync('docs/design/watch/round-timer-setup-preview-2026-12-04.png') && existsSync('docs/design/watch/round-timer-setup-2026-12-04.png')
+      && /PREVIEW: drawn by RoundSetup\.java, not a watch screenshot/.test(read('scripts/test-watch-flow.ts')))
   }
 
   console.log(`\n${ran} checks ran`)

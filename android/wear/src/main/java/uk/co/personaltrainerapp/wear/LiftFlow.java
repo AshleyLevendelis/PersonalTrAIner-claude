@@ -253,6 +253,7 @@ final class LiftFlow {
             case "EFFORT": return "CARDIO_DONE";
             case "CARDIO_DONE": return "stay";
             case "TIMER": return hasLifting ? "LIFT" : "HOME";
+            case "SETUP": return "TIMERS";
             default: return "HOME";
         }
     }

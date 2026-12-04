@@ -1871,6 +1871,11 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
 - **Tester data is kept 90 days (activity) and 1 year (reports): his ruling 26 Nov 2026** (over 30 days and over a year for
   everything): a nightly clean-up only the database can run. `test:rls-local` §12. Needs migration 20261126120000
 ### His requests of 27 Nov 2026
+- **The watch's round timer setup is his chosen design: his words 4 Dec 2026, "this is better"**
+  (`docs/design/watch/round-timer-setup-2026-12-04.png`): three pills, the value large with − and +, the bezel arc, the
+  preview bar, one summary line, a curved START that runs the phone's own round timer; it opens on the phone's last round;
+  countdown and sound are the phone's settings, shown only. `test:watch-flow` §11, `test:watch-app` §12,
+  `verify:watch-sets` 10v-10y. Needs a phone and watch rebuild
 - **The watch's heart-rate zones are one short word: his rulings 29 Nov 2026** (one word, to fit the round screen's
   curved pill; then "go with Base · Tempo · Threshold · Peak" over Warm-Up / Fat Burn / Aerobic): Recovery, Base, Tempo,
   Threshold, Peak (zone 1 from the recommendation he took). The phone keeps its effort words. `test:watch-flow`,
