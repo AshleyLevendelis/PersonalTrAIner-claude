@@ -2123,7 +2123,9 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   session (planned against done per lift, swaps, extras and shorts, the summary's time, his 1-10, the phase, bests with
   units), what is still to do today, the last day he trained and the next, one line a lift, from the screens' readers; a
   rating is a score out of 10 with those reasons and the one adjustment; never a feeling question once he has rated it,
-  never a time of day the app was not given. `test:session-review`, four exam cases on one fixture. Needs the
+  never a time of day the app was not given. Only what the screens hold (the lead's review): today's planned weight only
+  from the rows the card has shown, none for a past day, today's session as the Exercise tab resolves it, his own workout
+  never counted as the plan's, a failed read said as "couldn't read". `test:session-review`, four exam cases on one fixture. Needs the
   `chat-gemini` deploy and an exam run
 - **The answers to "Feeling good for it?" are four, balanced: his ruling 4 Dec 2026, "Four, balanced"** (over "lead with
   a yes" and "two positives"; it narrows the 26 Nov line above): Feeling good · A bit tired · Something hurts · Can't
