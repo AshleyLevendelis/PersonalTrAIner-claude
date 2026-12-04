@@ -1,0 +1,82 @@
+{
+ "id": "af51e193-e6b8-4d94-b687-0f83c826f46f",
+ "created_at": "2026-09-16T00:00:00.000Z",
+ "owner_id": "00000000-0000-4000-8000-0000000000a1",
+ "age": 27,
+ "date_of_birth": "1999-03-14",
+ "gender": "female",
+ "height_cm": 170,
+ "weight_kg": 61,
+ "activity_level": "moderate",
+ "fitness_goal": "hypertrophy",
+ "training_days": [
+  {
+   "day": "Monday",
+   "available": true
+  },
+  {
+   "day": "Tuesday",
+   "available": true
+  },
+  {
+   "day": "Wednesday",
+   "available": false
+  },
+  {
+   "day": "Thursday",
+   "available": true
+  },
+  {
+   "day": "Friday",
+   "available": false
+  },
+  {
+   "day": "Saturday",
+   "available": true
+  },
+  {
+   "day": "Sunday",
+   "available": false
+  }
+ ],
+ "preferred_time": "morning",
+ "dietary_preferences": [],
+ "session_duration_preference": "45-60",
+ "workout_split_preference": "ai_recommendation",
+ "macro_calculation_mode": "STANDARD_STATIC",
+ "equipment_access": "full_gym",
+ "training_style": "bodybuilding",
+ "training_experience": "novice",
+ "coaching_persona": "supportive",
+ "recovery_capacity": "high",
+ "conditioning_preference": "avoid",
+ "start_preference": null,
+ "enjoyed_activities": [],
+ "health_conditions": [],
+ "running_goal": null,
+ "cardio_days_per_week": null,
+ "meals_per_day": 3,
+ "include_snacks": true,
+ "batch_cooking": true,
+ "cooking_time_preference": "moderate",
+ "injuries": [],
+ "exercise_exclusions": [],
+ "skip_calibration_week": false,
+ "known_squat_kg": null,
+ "known_bench_kg": null,
+ "known_deadlift_kg": null,
+ "concurrent_activities": [],
+ "max_dumbbell_kg": null,
+ "max_single_implement_kg": null,
+ "max_improvised_kg": null,
+ "favorite_cuisines": [],
+ "disliked_foods": [],
+ "breakfast_style": null,
+ "display_name": null,
+ "bmr": 1377,
+ "tdee": 2134,
+ "calorie_target": 2436,
+ "protein_g": 122,
+ "carbs_g": 334,
+ "fat_g": 68
+}

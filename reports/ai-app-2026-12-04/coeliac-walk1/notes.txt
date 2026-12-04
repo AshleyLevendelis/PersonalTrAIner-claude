@@ -1,0 +1,71 @@
+persona coeliac
+TEST user id: (in-browser database)
+account deleted by the app: false
+welcome after 372 ms: Personal TrAIner A personal trainer in your pocket Workouts and meals built around you, a coach you can text any time, and a plan that changes when your week does. Get started I already have an accoun
+setup coach: the harness stand-in (AUTOCOACH=1), not the real onboarding-chat
+setup questions seen: name, fitnessGoal, trainingExperience, activityLevel, equipment, injuries, trainingDays, trainingStyle, conditioningPreference, recoveryCapacity, age, gender, mealsPerDay, dietaryPreferences
+summary: Your Personal TrAIner Food · 14 of 14 none Usual meals — none That is everything. Goal: Muscle growth Experience: Some experience Daily activity: Moderately active Equipment: Full gym Injuries and health: none Training days: Mon, Tue, Thu, Sat Session length: 45-60 min Style: Bodybuilding Cardio: Not for me Recovery: Well rested Age: 27 Height: 170 cm Weight: 61 kg Sex: Female Meals a day: 3 meals Diet: none Foods to avoid: — Usual meals: none Snacks: Snacks too (not asked, tap to change) Tap anything above to change it. Generate My Plan
+plan made in 471 ms
+home: WEDNESDAY · WEEK 1 OF 16 Afternoon TODAY 0 of 0 sessions done Rest day Recovery is part of the program – – – – – – – M T W T F S S 0/0 TODAY 0% of targets 0 kcal 0g protein 0.0 L water 0 steps Latest PR none this week Legs & Calves Tomorrow · ~50 min Progress · 61.0 kg · no new PR this week Show Breakfast · Soft polenta with eggs and mushrooms 638 kcal · 36g P Home Nutrition Exercise Tools
+TEST user id: (in-browser database)
+exercise: WEEK 1 OF 16 · B1 · CALIBRATION Exercise Program Week TODAY 16 – THU 17 – FRI 18 – SAT 19 – SUN 20 – MON 21 – TUE 22 – Wed 16 Sept – Tue 22 Sept Higher reps, lighter loads, shorter rest. This phase prepares tendons and ligaments, which adapt more slowly than muscle. Do not rush it. Volume drives growth here — the program is built around moderate-rep working sets taken close to failure, with load climbing week to week within each block. Loads start deliberately light — find the weight where the last rep feels like RPE 6, log it, and next week builds from YOUR numbers. Rest day · Wednesday Recovery is where the adaptation happens. TOMORROW · THURSDAY Legs & Calves 7 exercises DID YOU MOVE TODAY? OPTIONAL · ONE TAP Walk 30 min Cycle 30 min Swim 30 min Other Minutes How hard Easy Steady Hard Distance Logs it for today. Your plan doesn't change. CHANGE THE PLAN Train anyway Borrow another day
+exercise: no Start button (rest day, or already started)
+exercise: 1 ⋮ menus
+COULD NOT open an exercise ⋮ menu: TimeoutError: locator.click: Timeout 3000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('menuitem', { name: /swap/i }).or(getByRole('b
+exercise: no Log button after 0 taps
+exercise: 0 Add set buttons
+COULD NOT add a set: TimeoutError: locator.click: Timeout 3000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('button', { name: /Add (a )?set/i }).visible()
+exercise: no Finish button
+chat 1 "are the rice noodles in my dinner safe for me?" after 9048 ms: ht on purpose while we find your working weights, then the loads climb, and every block ends with an easier week so the work actually sticks. I'll tell you each time it changes — you won't have to go looking. Day one is tomorrow: Legs & Calves — Barbell Squats, Reverse Hyper Machine, Dumbbell Lateral Lunge and more. And anything you're wondering about — training, food, sleep, a niggle that won't shift — just ask. are the rice noodles in my dinner safe for me? 7:52 PM PERSONAL TRAINER 7:52 PM The AI service is temporarily unavailable. Response failed — tap to retry Home Nutrition Exercise Tools
+chat 2 "can I add almond butter to my oats for more calories?" after 9050 ms: time it changes — you won't have to go looking. Day one is tomorrow: Legs & Calves — Barbell Squats, Reverse Hyper Machine, Dumbbell Lateral Lunge and more. And anything you're wondering about — training, food, sleep, a niggle that won't shift — just ask. are the rice noodles in my dinner safe for me? 7:52 PM PERSONAL TRAINER 7:52 PM The AI service is temporarily unavailable. Response failed — tap to retry can I add almond butter to my oats for more calories? 7:52 PM PERSONAL TRAINER 7:52 PM The AI service is temporarily unavailable. Response failed — tap to retry Home Nutrition Exercise Tools
+chat 3 "should I add another set to the last exercise I did? felt easy" after 9042 ms: you're wondering about — training, food, sleep, a niggle that won't shift — just ask. are the rice noodles in my dinner safe for me? 7:52 PM PERSONAL TRAINER 7:52 PM The AI service is temporarily unavailable. Response failed — tap to retry can I add almond butter to my oats for more calories? 7:52 PM PERSONAL TRAINER 7:52 PM The AI service is temporarily unavailable. Response failed — tap to retry should I add another set to the last exercise I did? felt easy 7:52 PM PERSONAL TRAINER 7:52 PM The AI service is temporarily unavailable. Response failed — tap to retry Home Nutrition Exercise Tools
+nutrition: WEDNESDAY Nutrition Week TODAY 16 THU 17 FRI 18 SAT 19 SUN 20 MON 21 TUE 22 TODAY · 0 OF 4 MEALS + Water 2,436 kcal left Kcal 0 / 2,436 2,436 left Protein 0 / 122g 122g left Carbs 0 / 334g 334g left Fat 0 / 68g 68g left Water 0 / 2L 2L left TODAY'S MEALS Grocery list Meals planned 2,402 kcal on target Freestyle this day BREAKFAST · NEXT Soft polenta with eggs and mushrooms 638 KCAL 36g protein 90g carbs 16g fat LUNCH Greek salad with eggs, chickpeas and pitta 752 KCAL 39g protein 99g carbs 23g fat DINNER Brazilian black bean stew with rice 760 KCAL 41g protein 104g carbs 21g fat SNACK Cottage cheese and crackers 252 KCAL 13g protein 31g carbs 8g fat Ingredients are filtered, not verified. Check labels if you have an allergy. Regenerate all Targets & plan settings 2436 kcal Home Nutrition Exercise Tools
+meal sheet: WEDNESDAY Nutrition Week TODAY 16 THU 17 FRI 18 SAT 19 SUN 20 MON 21 TUE 22 TODAY · 0 OF 4 MEALS + Water 2,436 kcal left Kcal 0 / 2,436 2,436 left Protein 0 / 122g 122g left Carbs 0 / 334g 334g left Fat 0 / 68g 68g left Water 0 / 2L 2L left TODAY'S MEALS Grocery list Meals planned 2,402 kcal on target Freestyle this day BREAKFAST · NEXT · OPEN Soft polenta with eggs and mushrooms 638 KCAL 36g protein 90g carbs 16g fat BREAKFAST · PLANNED Soft polenta with eggs and mushrooms 638 kcal P 36g C 90g F 16g Recipe Swap · 47 INGREDIENTS 465g polenta cooked Change 2 eggs Change 60g egg white Change 140g mushroom Change 6g parmesan Change Add food METHOD 1 Warm the polenta until soft and spoonable. 2 
+after meal swap: WEDNESDAY Nutrition Week TODAY 16 THU 17 FRI 18 SAT 19 SUN 20 MON 21 TUE 22 TODAY · 0 OF 4 MEALS + Water 2,436 kcal left Kcal 0 / 2,436 2,436 left Protein 0 / 122g 122g left Carbs 0 / 334g 334g left Fat 0 / 68g 68g left Water 0 / 2L 2L left TODAY'S MEALS Grocery list Meals planned 2,422 kcal on target Freestyle this day BREAKFAST · NEXT · OPEN Greek yoghurt with honey, walnuts and muesli 658 KCAL 36g protein 87g carbs 19g fat BREAKFAST · PLANNED Greek yoghurt with honey, walnuts and muesli 658 k
+profile: WEDNESDAY Nutrition Week TODAY 16 THU 17 FRI 18 SAT 19 SUN 20 MON 21 TUE 22 TODAY · 1 OF 4 MEALS + Water 1,778 kcal left Kcal 658 / 2,436 1,778 left Protein 36 / 122g 86g left Carbs 87 / 334g 247g left Fat 19 / 68g 50g left Water 0 / 2L 2L left TODAY'S MEALS Grocery list Meals planned 2,422 kcal on target Freestyle this day BREAKFAST · EATEN Greek yoghurt with honey, walnuts and muesli 658 KCAL 36g protein 87g carbs 19g fat Breakfast logged as eaten · Undo LUNCH · NEXT Greek salad with eggs, chickpeas and pitta 752 KCAL 39g protein 99g carbs 23g fat DINNER Brazilian black bean stew with rice 760 KCAL 41g protein 104g carbs 21g fat SNACK Cottage cheese and crackers 252 KCAL 13g protein 31g carbs 8g fat Ingredients are filtered, not verified. Check labels if you have an allergy. Regenerate all Targets & plan settings 2436 kcal Home Nutrition Exercise Tools Profile Replay the tour
+COULD NOT change session length on Profile: TimeoutError: locator.click: Timeout 3000ms exceeded.
+Call log:
+[2m  - waiting for getByText(/Session length/i).visible().first()[22m
+
+COULD NOT delete the account (Delete everything): TimeoutError: locator.click: Timeout 4000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('button', { name: /Delete everything|Delete (m
+
+page errors:
+
+console errors:
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+
+failed requests:
+502 POST /functions/v1/generate-meals 1169ms {"error":"Gemini API returned 402"}
+502 POST /functions/v1/generate-meals 1163ms {"error":"Gemini API returned 402"}
+502 POST /functions/v1/generate-meals 518ms {"error":"Gemini API returned 402"}
+502 POST /functions/v1/generate-meals 779ms {"error":"Gemini API returned 402"}
+502 POST /functions/v1/generate-meals 471ms {"error":"Gemini API returned 402"}
+502 POST /functions/v1/generate-meals 523ms {"error":"Gemini API returned 402"}
+502 POST /functions/v1/chat-gemini 832ms {"error":"Gemini API returned 402","error_type":"ai_upstream","user_message":"are the rice noodles in my dinner safe for me?"}
+502 POST /functions/v1/chat-gemini 764ms {"error":"Gemini API returned 402","error_type":"ai_upstream","user_message":"can I add almond butter to my oats for more calories?"}
+502 POST /functions/v1/chat-gemini 643ms {"error":"Gemini API returned 402","error_type":"ai_upstream","user_message":"should I add another set to the last exercise I did? felt easy"}
+
+requests:
+502 POST /functions/v1/generate-meals 1169ms
+502 POST /functions/v1/generate-meals 1163ms
+502 POST /functions/v1/generate-meals 518ms
+502 POST /functions/v1/generate-meals 779ms
+502 POST /functions/v1/generate-meals 471ms
+502 POST /functions/v1/generate-meals 523ms
+502 POST /functions/v1/chat-gemini 832ms
+502 POST /functions/v1/chat-gemini 764ms
+502 POST /functions/v1/chat-gemini 643ms

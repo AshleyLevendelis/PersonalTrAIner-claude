@@ -1,0 +1,74 @@
+persona beginner
+TEST user id: (in-browser database)
+account deleted by the app: false
+welcome after 314 ms: Personal TrAIner A personal trainer in your pocket Workouts and meals built around you, a coach you can text any time, and a plan that changes when your week does. Get started I already have an accoun
+setup coach: the harness stand-in (AUTOCOACH=1), not the real onboarding-chat
+setup questions seen: name, fitnessGoal, trainingExperience, activityLevel, equipment, startPreference, injuries, trainingDays, trainingStyle, conditioningPreference, recoveryCapacity, age, gender, mealsPerDay, dietaryPreferences
+summary: Your Personal TrAIner Food · 15 of 15 none Usual meals — none That is everything. Goal: Fat loss Experience: Beginner Daily activity: Sedentary Equipment: Full gym Starting point: Straight into training Injuries and health: none Training days: Mon, Wed, Fri Session length: 45-60 min Style: Hybrid Cardio: It's fine Recovery: Getting by Age: 33 Height: 178 cm Weight: 92 kg Sex: Male Meals a day: 3 meals Diet: none Foods to avoid: — Usual meals: none Snacks: Snacks too (not asked, tap to change) Tap anything above to change it. Quick note: if you have any health concerns, it's worth checking with a doctor before starting something new. Generate My Plan
+plan made in 327 ms
+home: WEDNESDAY · WEEK 1 OF 16 Afternoon TODAY ~54 min Full Body Strength 6 exercises · Squat from ~25kg Start Full Body Strength – – – – – – – M T W T F S S 0/0 TODAY 0% of targets 0 kcal 0g protein 0.0 L water 0 steps Latest PR none this week Rest day Tomorrow Progress · 92.0 kg · no new PR this week Show Breakfast · Ham and egg breakfast burrito 491 kcal · 40g P Home Nutrition Exercise Tools
+TEST user id: (in-browser database)
+exercise: WEEK 1 OF 16 · B1 · CALIBRATION Exercise Program Week TODAY 16 – THU 17 – FRI 18 – SAT 19 – SUN 20 – MON 21 – TUE 22 – Wed 16 Sept – Tue 22 Sept Higher reps, lighter loads, shorter rest. This phase prepares tendons and ligaments, which adapt more slowly than muscle. Do not rush it. Diet drives the fat loss here, not the workout — this program is built to protect the muscle you already have while you're in a deficit. Weights stay real weights and progression keeps climbing; conditioning is appended on top, never substituted for lifting. Loads start deliberately light — find the weight where the last rep feels like RPE 6, log it, and next week builds from YOUR numbers. TODAY · WEDNESDAY ~54 min Full Body Strength Start session TRAINER · TRAINING Find your weight this week: do set 1 at the weight shown, then tell us how it felt and we'll set the next one. Know your weight already? Start the
+exercise: 7 ⋮ menus
+swap sheet: set 1 at the weight shown, then tell us how it felt and we'll set the next one. Know your weight already? Start there. Warm-up 5 moves · ~10 min Feeling tight? EXERCISES 0 of 6 done WARM-UP MOVE · NOW Standing Band Hip Abduction 2 × 10 · rest 20s Band Working 0/2 Light — movement prep SET WEIGHT REPS WORKING SETS 0 logged 1 kg BW reps 2 kg BW reps Add set MAIN LIFT Barbell Squats ~25kg 1 warm-up 3 × 11-13 working Single-Arm Dumbbell Bench Press ~8kg SINGLE SIDE 3 × 11-13 working Lat Pulldown ~17.5kg 3 × 11-13 working Walking Lunges ~6kg PER HAND 3 × 11-13 working Hollow Body Hold BW BODYWEIGHT 3 × 30-45s working FINISH FINISHER Rowing Intervals · 10 min · Hard 6 rounds of 20s hard / 40s easy
+exercise tap 0: "Log set 1 · Clamshell × 10"
+exercise tap 1: "Log set 2 · Clamshell × 10"
+exercise tap 2: "Log warm-up 1 · Squat 20 kg × 10"
+exercise tap 3: "Log set 1 · Squat 25 kg × 11"
+exercise tap 5: "Log set 2 · Squat 25 kg × 11"
+exercise tap 7: "Log set 3 · Squat 25 kg × 11"
+exercise tap 8: "Log set 1 · Single-Arm Dumbbell Bench Press 8 kg (single side) × 11"
+exercise tap 10: "Log set 2 · Single-Arm Dumbbell Bench Press 8 kg (single side) × 11"
+exercise tap 12: "Log set 3 · Single-Arm Dumbbell Bench Press 8 kg (single side) × 11"
+exercise tap 13: "Log set 1 · Lat Pulldown 17.5 kg × 11"
+exercise: 1 Add set buttons
+finish summary: WEEK 1 OF 16 · B1 · CALIBRATION Exercise Program Week TODAY 16 THU 17 – FRI 18 – SAT 19 – SUN 20 – MON 21 – TUE 22 – Wed 16 Sept – Tue 22 Sept Higher reps, lighter loads, shorter rest. This phase prepares tendons and ligaments, which adapt more slowly than muscle. Do not rush it. Diet drives the fat loss here, not the workout — this program is built to protect the muscle you already have while you're in a deficit. Weights stay real weights and progression keeps climbing; conditioning is appended on top, never substituted for lifting. Loads start deliberately light — find the weight where the last rep feels like RPE 6, log it, and next week builds from YOUR numbers. TODAY · WEDNESDAY Done Ful
+chat 1 "what should I focus on today?" after 9054 ms: ou'll start light on purpose while we find your working weights, then the loads climb, and every block ends with an easier week so the work actually sticks. I'll tell you each time it changes — you won't have to go looking. Day one is today: Full Body Strength — Barbell Squats, Single-Arm Dumbbell Bench Press, Lat Pulldown and more. And anything you're wondering about — training, food, sleep, a niggle that won't shift — just ask. what should I focus on today? 7:55 PM PERSONAL TRAINER 7:55 PM The AI service is temporarily unavailable. Response failed — tap to retry Home Nutrition Exercise Tools
+chat 2 "how much protein should I be eating a day?" after 9040 ms: ticks. I'll tell you each time it changes — you won't have to go looking. Day one is today: Full Body Strength — Barbell Squats, Single-Arm Dumbbell Bench Press, Lat Pulldown and more. And anything you're wondering about — training, food, sleep, a niggle that won't shift — just ask. what should I focus on today? 7:55 PM PERSONAL TRAINER 7:55 PM The AI service is temporarily unavailable. Response failed — tap to retry how much protein should I be eating a day? 7:55 PM PERSONAL TRAINER 7:55 PM The AI service is temporarily unavailable. Response failed — tap to retry Home Nutrition Exercise Tools
+chat 3 "my knee aches a bit on the squats" after 9036 ms: umbbell Bench Press, Lat Pulldown and more. And anything you're wondering about — training, food, sleep, a niggle that won't shift — just ask. what should I focus on today? 7:55 PM PERSONAL TRAINER 7:55 PM The AI service is temporarily unavailable. Response failed — tap to retry how much protein should I be eating a day? 7:55 PM PERSONAL TRAINER 7:55 PM The AI service is temporarily unavailable. Response failed — tap to retry my knee aches a bit on the squats 7:55 PM PERSONAL TRAINER 7:55 PM The AI service is temporarily unavailable. Response failed — tap to retry Home Nutrition Exercise Tools
+nutrition: WEDNESDAY Nutrition Week TODAY 16 THU 17 FRI 18 SAT 19 SUN 20 MON 21 TUE 22 TODAY · 0 OF 4 MEALS + Water 1,799 kcal left Kcal 0 / 1,799 1,799 left Protein 0 / 147g 147g left Carbs 0 / 179g 179g left Fat 0 / 55g 55g left Water 0 / 2L 2L left TODAY'S MEALS Grocery list Meals planned 1,795 kcal fat 13 g over Freestyle this day BREAKFAST · NEXT Ham and egg breakfast burrito 491 KCAL 40g protein 34g carbs 21g fat LUNCH Paneer bhurji wrap 556 KCAL 47g protein 24g carbs 31g fat DINNER Oven-baked breaded cod with chips and peas 571 KCAL 52g protein 68g carbs 10g fat SNACK Jerky, grapes and cottage cheese box 177 KCAL 15g protein 17g carbs 6g fat Ingredients are filtered, not verified. Check labels if you have an allergy. Regenerate all Targets & plan settings 1799 kcal Home Nutrition Exercise Tools
+meal sheet: WEDNESDAY Nutrition Week TODAY 16 THU 17 FRI 18 SAT 19 SUN 20 MON 21 TUE 22 TODAY · 0 OF 4 MEALS + Water 1,799 kcal left Kcal 0 / 1,799 1,799 left Protein 0 / 147g 147g left Carbs 0 / 179g 179g left Fat 0 / 55g 55g left Water 0 / 2L 2L left TODAY'S MEALS Grocery list Meals planned 1,795 kcal fat 13 g over Freestyle this day BREAKFAST · NEXT · OPEN Ham and egg breakfast burrito 491 KCAL 40g protein 34g carbs 21g fat BREAKFAST · PLANNED Ham and egg breakfast burrito 491 kcal P 40g C 34g F 21g Recipe Swap · 45 INGREDIENTS 60g tortilla wrap (1 wrap) Change 1 egg Change 120g egg white Change 50g ham Change 25g cheddar cheese Change 30g salsa Change Add food METHOD 1 Scramble the eggs and whites, 
+after meal swap: WEDNESDAY Nutrition Week TODAY 16 THU 17 FRI 18 SAT 19 SUN 20 MON 21 TUE 22 TODAY · 0 OF 4 MEALS + Water 1,799 kcal left Kcal 0 / 1,799 1,799 left Protein 0 / 147g 147g left Carbs 0 / 179g 179g left Fat 0 / 55g 55g left Water 0 / 2L 2L left TODAY'S MEALS Grocery list Meals planned 1,785 kcal on target Freestyle this day BREAKFAST · NEXT · OPEN Poached haddock with egg and toast 476 KCAL 44g protein 43g carbs 14g fat BREAKFAST · PLANNED Poached haddock with egg and toast 476 kcal P 44g C 43g F 14
+profile: WEDNESDAY Nutrition Week TODAY 16 THU 17 FRI 18 SAT 19 SUN 20 MON 21 TUE 22 TODAY · 1 OF 4 MEALS + Water 1,323 kcal left Kcal 476 / 1,799 1,323 left Protein 44 / 147g 103g left Carbs 43 / 179g 136g left Fat 14 / 55g 41g left Water 0 / 2L 2L left TODAY'S MEALS Grocery list Meals planned 1,785 kcal on target Freestyle this day BREAKFAST · EATEN Poached haddock with egg and toast 476 KCAL 44g protein 43g carbs 14g fat Breakfast logged as eaten · Undo LUNCH · NEXT Ham and mozzarella toastie 561 KCAL 47g protein 48g carbs 19g fat DINNER Oven-baked breaded cod with chips and peas 571 KCAL 52g protein 68g carbs 10g fat SNACK Jerky, grapes and cottage cheese box 177 KCAL 15g protein 17g carbs 6g fat Ingredients are filtered, not verified. Check labels if you have an allergy. Regenerate all Targets & plan settings 1799 kcal Home Nutrition Exercise Tools Profile Replay the tour
+COULD NOT change session length on Profile: TimeoutError: locator.click: Timeout 3000ms exceeded.
+Call log:
+[2m  - waiting for getByText(/Session length/i).visible().first()[22m
+
+COULD NOT delete the account (Delete everything): TimeoutError: locator.click: Timeout 4000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('button', { name: /Delete everything|Delete (m
+
+page errors:
+
+console errors:
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)
+
+failed requests:
+502 POST /functions/v1/generate-meals 1291ms {"error":"Gemini API returned 402"}
+502 POST /functions/v1/generate-meals 1428ms {"error":"Gemini API returned 402"}
+502 POST /functions/v1/generate-meals 486ms {"error":"Gemini API returned 402"}
+502 POST /functions/v1/generate-meals 700ms {"error":"Gemini API returned 402"}
+502 POST /functions/v1/generate-meals 456ms {"error":"Gemini API returned 402"}
+502 POST /functions/v1/generate-meals 514ms {"error":"Gemini API returned 402"}
+502 POST /functions/v1/chat-gemini 1292ms {"error":"Gemini API returned 402","error_type":"ai_upstream","user_message":"what should I focus on today?"}
+502 POST /functions/v1/chat-gemini 806ms {"error":"Gemini API returned 402","error_type":"ai_upstream","user_message":"how much protein should I be eating a day?"}
+502 POST /functions/v1/chat-gemini 837ms {"error":"Gemini API returned 402","error_type":"ai_upstream","user_message":"my knee aches a bit on the squats"}
+
+requests:
+502 POST /functions/v1/generate-meals 1291ms
+502 POST /functions/v1/generate-meals 1428ms
+502 POST /functions/v1/generate-meals 486ms
+502 POST /functions/v1/generate-meals 700ms
+502 POST /functions/v1/generate-meals 456ms
+502 POST /functions/v1/generate-meals 514ms
+502 POST /functions/v1/chat-gemini 1292ms
+502 POST /functions/v1/chat-gemini 806ms
+502 POST /functions/v1/chat-gemini 837ms
