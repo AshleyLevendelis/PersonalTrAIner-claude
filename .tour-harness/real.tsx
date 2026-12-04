@@ -78,6 +78,7 @@ import { setDevClockOverride } from '@/lib/dev-clock'
 import { formatRampSets } from '@/lib/session-derive'
 import { getActiveMesocycleWeek } from '@/lib/calculations'
 import { getExerciseId, getExerciseEntry, EXERCISE_DATABASE, contraindicatedJoints, isIndicatedFor } from '@/lib/exercise-db'
+import { isBodyweightRepLift } from '@/lib/todays-card-weights'
 import { estimateDaySeconds, optionalFillerSeconds } from '@/lib/session-duration'
 import { prescribeLoad, isExternallyLoaded } from '@/lib/load-prescription'
 import { buildRestartedPlan } from '@/lib/plan-restart'
@@ -654,6 +655,24 @@ const bwprLift = (() => {
   return ex?.name ?? 'Pull-Ups'
 })()
 ;(window as unknown as { __bwprLift: unknown }).__bwprLift = bwprLift
+// ?bwnext=top|two|below — A BODYWEIGHT LIFT MOVES ON WHEN HE DOES (4 Dec 2026, his "week 3 and pull ups haven't gone
+// up"). The INPUT is one earlier session, three days ago, of the bodyweight rep lift on today's card (a vertical pull
+// where there is one): every set at the top of the range, the top on 2 of 3, or 2 sets under the bottom. What the
+// card says of it is the app's (bodyweight-progression.ts).
+const BWNEXT = new URLSearchParams(location.search).get('bwnext')
+const bwNextTarget = (() => {
+  if (!BWNEXT) return null
+  const liveWeekNo = getActiveMesocycleWeek(profile.created_at as string, anchorDate(), mesocycle.length)
+  const day = mesocycle.find(w => w.week_number === liveWeekNo)?.days.find(d => d.day === DAYS[todayIdx])
+  const bw = (day?.exercises ?? []).filter(e => isBodyweightRepLift(e))
+  const ex = bw.find(e => getExerciseEntry(e.name)?.movement_pattern === 'vertical_pull') ?? bw[0]
+  if (!ex) return null
+  const [lo, hi] = ((ex.reps.match(/\d+/g) ?? ['8', '10']).map(Number) as number[])
+  const top = hi ?? lo
+  const reps = BWNEXT === 'top' ? Array(ex.sets).fill(top) : BWNEXT === 'two' ? [top, top, top - 1, ...Array(Math.max(0, ex.sets - 3)).fill(top)].slice(0, ex.sets) : [lo - 2, lo - 1, lo, ...Array(Math.max(0, ex.sets - 3)).fill(lo)].slice(0, ex.sets)
+  return { kind: BWNEXT, name: ex.name, sets: ex.sets, reps, lo, hi: top, liveWeek: liveWeekNo, takesAdded: getExerciseEntry(ex.name)?.accepts_added_load === true }
+})()
+;(window as unknown as { __bwNextTarget: unknown }).__bwNextTarget = bwNextTarget
 const awayTarget = (() => {
   if (AWAY <= 0) return null
   const liveWeekNo = getActiveMesocycleWeek(profile.created_at as string, anchorDate(), mesocycle.length)
@@ -1076,6 +1095,18 @@ const db: Db = {
     // Plus one belt session on Dips, because "once a belt goes on, added
     // weight is the record" is a separate rendering (+kg, not reps) and a
     // check that only ever sees reps would pass with that branch deleted.
+    ...(bwNextTarget
+      ? bwNextTarget.reps.map((r, i) => {
+          const at = daysAgo(3); at.setHours(10, i, 0, 0)
+          return {
+            id: `bwn${i}`, user_id: PROFILE_ID, session_id: 'sess-bwnext',
+            exercise_id: getExerciseId(bwNextTarget.name), exercise_name: bwNextTarget.name,
+            set_number: i + 1, weight_kg: 0, reps_completed: r,
+            is_bodyweight: true, is_warmup: false, drop_index: 0,
+            completed_at: at.toISOString(), date: isoOf(at),
+          }
+        })
+      : []),
     ...(BWPR
       ? [
           ...[20, 13, 2].map((back, i) => ({

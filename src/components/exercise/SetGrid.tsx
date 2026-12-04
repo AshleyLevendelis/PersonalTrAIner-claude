@@ -24,6 +24,7 @@ import { prescriptionUnit } from '@/lib/set-log-store'
 import { computeSetRowNumbers, nextExtraSetNumber, filterWarmupSets, filterDropSets, rowKey, setLabel, setLabelLong, liveRamp, set1SaidKg, warmupRowNumbersOf, warmupTickRefused, type SetRef } from '@/lib/session-derive'
 import { lastTime, sameAsSet, setReading, loggedSetReading, loggedCountLabel, SET_WAITING_TO_SEND, SET_DID_NOT_SAVE, FIRST_LOG_NOTE, EFFORT_ASK, effortLabel, effortLine, setNudgeLine, warmupAtWorkingWeight } from '@/lib/coach-voice'
 import { repRange, setNudgeFor, type SetNudge } from '@/lib/set-nudge'
+import { bodyweightEffortLine, bodyweightSetNudge, type AddedLoadSource } from '@/lib/bodyweight-progression'
 import { checkForPR, getTopPRSet, toSessionSets, isFirstTimeLogged, type PRResult } from '@/lib/pr-engine'
 import { getExerciseEntry } from '@/lib/exercise-db'
 import { isExternallyLoaded, loadingMode, roundToPlate, plateStepKg, takesPlateCalculator, plateBarKg, probeNextKg, unloadedLoadLabel } from '@/lib/load-prescription'
@@ -139,6 +140,12 @@ export interface SetGridProps {
   /** No weight goes UP by itself today: from 28 weeks pregnant, or a lift eased for being away (set-nudge noUp). */
   noHeavierToday?: boolean
   /**
+   * A BODYWEIGHT LIFT COUNTED IN REPS (bodyweight-progression.ts, 4 Dec 2026): the effort answer speaks of a harder
+   * version, not a weight, and a set 3+ reps over the top makes the next set the harder option. `addedLoad` is what
+   * opens added weight to him (null: the slower lowering only).
+   */
+  bodyweightLift?: { addedLoad: AddedLoadSource | null } | null
+  /**
    * Needed only to judge a typed weight against what this trainee can
    * actually load — see set-plausibility.ts.
    *
@@ -198,6 +205,7 @@ export function SetGrid({
   askEffort = false,
   ignoreLastTime = false,
   noHeavierToday = false,
+  bodyweightLift = null,
   profile,
   onSetCompleted,
   onOpenPlateCalc,
@@ -1580,6 +1588,18 @@ export function SetGrid({
           {/* AND WHEN THE WEIGHT IS THE SET JUST DONE (H25): said only where it
               differs from today's plan, the one case a reader could mistake
               the faint number for a prescription. */}
+          {/* THE HARDER OPTION ON A BODYWEIGHT LIFT (4 Dec 2026): the set above beat the top by 3+ reps. A line, never a
+              number in the box; the same gate as the effort question, never on a first session back or a held day. */}
+          {!isSaved && !warm && !drop && bodyweightLift && (() => {
+            const line = bodyweightSetNudge({
+              setNumber: ref.setNumber,
+              logged: existingLogs,
+              repHigh: repRange(prescribedReps)?.[1] ?? null,
+              enabled: askEffort && !ignoreLastTime && !noHeavierToday,
+              addedLoad: bodyweightLift.addedLoad,
+            })
+            return line ? <p className="text-[0.625rem] text-primary-text px-1 -mt-0.5 text-right" data-testid="bodyweight-set-nudge">{line}</p> : null
+          })()}
           {!isSaved && !warm && !drop && !isBW && (() => {
             const blank = workingBlankFor(ref)
             const plan = perSetLoadKg?.[ref.setNumber - 1] ?? suggestedLoadKg ?? null
@@ -1632,7 +1652,7 @@ export function SetGrid({
               </button>
             ))}
           </div>
-          {felt && <p className="text-[0.75rem] text-muted-foreground" data-testid="lift-effort-line">{effortLine(felt)}</p>}
+          {felt && <p className="text-[0.75rem] text-muted-foreground" data-testid="lift-effort-line">{bodyweightLift ? bodyweightEffortLine(felt) : effortLine(felt)}</p>}
         </div>
       )}
       <button

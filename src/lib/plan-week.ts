@@ -85,3 +85,22 @@ export function snapPlanStart(createdAt: string, week1Days: readonly WorkoutDay[
   }
   return new Date(start.getFullYear(), start.getMonth(), start.getDate() + untilMonday, 12, 0, 0).toISOString()
 }
+
+/**
+ * TODAY'S WEEK OF THE PLAN, AND WHETHER IT IS REALLY THERE (4 Dec 2026, his "week 3 and pull ups haven't gone up").
+ * Today's card used to take `mesocycle.find(week)?.days || plan` with no word: a week the saved plan does not hold
+ * showed the base plan, whose reps never climb, and nothing said so. It still falls back (a card is better than none),
+ * and `missing` says it did, so the card can say so and the console can name the week.
+ */
+export function liveWeekPlanOf(mesocycle: MesocycleWeek[] | null | undefined, liveWeek: number, plan: WorkoutDay[]): { days: WorkoutDay[]; missing: boolean } {
+  if (!mesocycle || mesocycle.length === 0) return { days: plan, missing: false }
+  const days = mesocycle.find(w => w.week_number === liveWeek)?.days
+  if (days && days.length > 0) return { days, missing: false }
+  if (typeof console !== 'undefined') console.warn(`[plan-week] week ${liveWeek} is not in the saved plan (${mesocycle.length} weeks): today shows the base week`)
+  return { days: plan, missing: true }
+}
+
+/** The card's line when it did. */
+export function baseWeekLine(liveWeek: number): string {
+  return `Week ${liveWeek} isn't in your saved plan, so today shows your starting week. Its reps don't step up week to week; starting a new plan fixes it.`
+}

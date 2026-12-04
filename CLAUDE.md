@@ -652,6 +652,11 @@ facts: re-measure before acting on one, correct it here when it is wrong.
   leaving it): 3+ reps over the range's top moves the next set up one step, 2+ under its bottom down about 5%, with a
   line saying why; no tap, the once-per-lift question stays. Not in a testing week, deload, first session back, or a
   ramped prescription. `test:set-nudge`, `verify:set-nudge`
+- **A bodyweight lift moves on from his log** (CSCS, the lead's, 4 Dec 2026, his "week 3 and pull ups haven't gone
+  up"): every set at the top (or "Too easy") earns a harder version: +2.5 kg OFFERED where he has something to hang
+  (never a beginner, never pregnant, no kit assumed), else a 3-second lowering, then one more rep; two sets under, or
+  "Too hard", hold; never in a deload, the testing week or a first session back. One reader for the card and the coach.
+  A week the saved plan lacks is said on the card. `test:bodyweight-progression`, `verify:bodyweight-next-step`
 - **The faint numbers in the boxes say whose they are** — `screen only`, since
   18 Sep 2026. Ashley, reading his own dumbbell rows: *"Last sets prescribed
   were sets of 11 reps. Is thay correct at the end of a exercise?"* Nothing had
