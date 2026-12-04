@@ -99,6 +99,11 @@ console.log('\n6. The measured rate, across a real grid')
   const quiet = console.log
   let days = 0, hits = 0, inversions = 0
   const lost = new Map<string, number>()
+  // A 20-30 minute session keeps its main lift and two accessories (his 15 Nov 2026 short-session ruling), so a named
+  // isolation slot it leaves out is the design, not a loss: it is measured and printed, never held to the band.
+  // Decided 4 Dec 2026 by the lead (CSCS), after the grid's lengths became real values.
+  const EXEMPT = new Set(['20-30'])
+  const byLength = new Map<string, { days: number; hits: number }>()
   console.log = () => {}
   for (const workout_split_preference of ['ppl', 'upper_lower', 'bro_split']) {
     for (const equipment_access of ['full_gym', 'home_gym', 'minimalist']) {
@@ -108,11 +113,16 @@ console.log('\n6. The measured rate, across a real grid')
           let meso: MesocycleWeek[]
           try { meso = generateMesocycle(profile) } catch { continue }
           const wk = meso.find(w => w.week_number === 1)
+          const L = byLength.get(session_duration_preference) ?? { days: 0, hits: 0 }
+          byLength.set(session_duration_preference, L)
+          const exempt = EXEMPT.has(session_duration_preference)
           for (const d of wk?.days ?? []) {
             const t = d.focus ? (TRACKS as Record<string, { slots: { tier: string }[] }>)[d.focus] : undefined
-            if (t?.slots.some(s => s.tier === 'tier3_isolation')) days++
+            if (t?.slots.some(s => s.tier === 'tier3_isolation')) { L.days++; if (!exempt) days++ }
           }
           for (const h of daysMissingNamedIsolation(meso)) {
+            L.hits++
+            if (exempt) continue
             hits++; if (h.inversion) inversions++
             for (const l of h.lost) lost.set(l, (lost.get(l) ?? 0) + 1)
           }
@@ -122,9 +132,12 @@ console.log('\n6. The measured rate, across a real grid')
   }
   console.log = quiet
   const rate = days > 0 ? hits / days : 0
-  console.log(`  measured: ${hits} of ${days} days (${(rate * 100).toFixed(1)}%), ${inversions} of them priority inversions`)
+  for (const [len, L] of byLength) console.log(`  ${len}${EXEMPT.has(len) ? ' (exempt: by design)' : ''}: ${L.hits} of ${L.days} days (${(L.days ? L.hits / L.days * 100 : 0).toFixed(1)}%)`)
+  check('every session length produced days to measure, the exempt one included', ['20-30', '30-45', '45-60', '60-90'].every(k => (byLength.get(k)?.days ?? 0) > 50), Object.fromEntries(byLength))
+  console.log(`  measured (20-30 exempt): ${hits} of ${days} days (${(rate * 100).toFixed(1)}%), ${inversions} of them priority inversions`)
   console.log(`  lost: ${[...lost].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}=${v}`).join(' ')}`)
   check('the grid produced days to measure', days > 200, days)
+  // The band is held on 30-45, 45-60 and 60-90 only (20-30 exempt, above).
   // TWO NUMBERS, TWO DENOMINATORS, AND THEY ARE NOT INTERCHANGEABLE.
   //
   // The decision to measure rather than deduct was taken on a WIDE sweep —
