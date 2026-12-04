@@ -393,9 +393,11 @@ console.log('\n2b. The coach is not on the path to first paint')
   // (7 bytes under the rounding line) and 677.58 with it; the warm-up rows were kept off the first load by moving code.
   // MOVED 4 Dec 2026 by the lead: 680 -> 686, round 16 (bodyweight progression's card line and effort words) on top of
   // rounds 14-15. MEASURED 681 on the merged tree. Builder B3 is asked to move the next-step code off the first load.
-  headroom('first paint fetches', firstLoadGzip, 686, 'kB gzipped')
+  // MOVED 4 Dec 2026 by Builder N1 (batch 1 review: the queued removals live in the meal store every screen loads):
+  // MEASURED 685 on main (cb4489a), 686 with it, so 686 -> 688.
+  headroom('first paint fetches', firstLoadGzip, 688, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
-    firstLoadGzip < 686, { firstLoadGzip, files: firstLoad.map(c => c.name) })
+    firstLoadGzip < 688, { firstLoadGzip, files: firstLoad.map(c => c.name) })
   check('...and neither the coach nor the markdown renderer is among those files',
     !firstLoad.some(c => c.name.startsWith('ChatAssistant') || c.name.startsWith('vendor-markdown')),
     firstLoad.map(c => c.name))
@@ -571,7 +573,8 @@ console.log('\n3. Nothing has crept back up')
   // MOVED 4 Dec 2026 by Builder N1 (batch 1, logging food and water yourself): MEASURED 1794 on main (cb4489a) and 1798
   // with it (the extras under each meal and the one read-back line are on the first screen; the two sheets are lazy),
   // so 1795 -> 1800.
-  const APP_CHUNK_BUDGET_KB = 1800
+  // AND 1800 -> 1804 in the review round (MEASURED 1800 with the queued removals, the cold-open read and the hand-off).
+  const APP_CHUNK_BUDGET_KB = 1804
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
