@@ -41,7 +41,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Pencil, Trash2, Check, X, Plus, ChevronRight, Heart } from 'lucide-react'
 import { watchFavouriteNames, unmarkFavourite } from '@/lib/favourite-meals'
 import {
-  getAllFacts, getAllGoals, getAllContextFacts, createFact,
+  getAllFacts, getAllGoals, getAllContextFacts, createFact, createContextFact,
   deleteFactPermanently, deleteGoalPermanently, deleteContextFactPermanently,
   type UserFactRow, type UserGoalRow, type UserContextFactRow,
 } from '@/lib/memory-store'
@@ -224,6 +224,54 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
     >
       <span className="shrink-0 text-[0.875rem] text-muted-foreground">{label}</span>
       {children}
+    </div>
+  )
+}
+
+/**
+ * ADD A MEMORY BY HAND (tidy-up item 10, his ruling 4 Dec 2026, "Build as recommended"): only the coach could add one.
+ * Saved in his words as a note (the same kind the coach keeps: it shapes how the coach talks, never the plan), listed
+ * below with Edit and Delete. Something that belongs in a row the plan and meals follow (an allergy, a food to avoid)
+ * is pointed there, never refused: the note is still his to keep.
+ */
+export const MEMORY_ADD_PLACEHOLDER = 'Something your trainer should know'
+export function memoryRowHint(text: string): string | null {
+  if (/\b(allerg\w*|anaphyla\w*|epipen|coeliac|celiac)\b/i.test(text)) return 'An allergy also goes on Profile, Food, Allergies, so your meals follow it.'
+  if (/\b(intoleran\w*|don'?t eat|do not eat|never eat|can'?t eat)\b/i.test(text)) return 'A food you never eat also goes on Profile, Food, Foods to avoid, so your meals follow it.'
+  if (/\b(injur\w*|hurts?|pain|sore)\b/i.test(text)) return 'An injury also goes on Profile, Injuries & health, so your plan works around it.'
+  return null
+}
+function AddMemoryBox({ profileId, onSaved }: { profileId: string; onSaved: () => Promise<void> }) {
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
+  const save = async () => {
+    const t = text.trim()
+    if (!t || busy) return
+    setBusy(true)
+    try {
+      await createContextFact({ profileId, source: 'manual', rawPhrase: t, displayText: t })
+      setText('')
+      const hint = memoryRowHint(t)
+      setNote({ ok: true, text: hint ? `Saved. ${hint}` : 'Saved. Your Personal TrAIner reads it before every reply.' })
+      await onSaved()
+    } catch (err) {
+      console.error('[profile] adding a memory failed', err)
+      setNote({ ok: false, text: "That didn't save. Check your connection and try again." })
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="space-y-1.5" data-testid="memory-add">
+      <div className="flex gap-2">
+        <Input value={text} onChange={e => { setText(e.target.value); setNote(null) }} onKeyDown={e => { if (e.key === 'Enter') void save() }}
+          placeholder={MEMORY_ADD_PLACEHOLDER} aria-label={MEMORY_ADD_PLACEHOLDER} maxLength={300} className="h-11 min-w-0 flex-1 text-sm" data-testid="memory-add-input" />
+        <Button size="icon" className="size-11 shrink-0" disabled={!text.trim() || busy} onClick={() => void save()} aria-label="Remember this" data-testid="memory-add-save">
+          <Plus className="size-4" />
+        </Button>
+      </div>
+      {note && <p role="status" className={`text-xs ${note.ok ? 'text-muted-foreground' : 'text-destructive'}`} data-testid="memory-add-note">{note.text}</p>}
     </div>
   )
 }
@@ -2084,6 +2132,7 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
       )
       case 'remembers': return (
         <div className="space-y-4">
+        {profileId && <AddMemoryBox profileId={profileId} onSaved={async () => { await reload(); await onMemoryChanged() }} />}
         {loading && <p className="text-sm text-muted-foreground">Loading…</p>}
         {grouped.length > 0 && (
           <div ref={factsRef} className="space-y-4">
@@ -2154,7 +2203,7 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
           </div>
         )}
         {!loading && goals.length === 0 && grouped.length === 0 && contextFacts.length === 0 && (
-          <p className="text-sm text-muted-foreground">Nothing recorded yet — state a preference, goal, or constraint in chat and it'll show up here.</p>
+          <p className="text-sm text-muted-foreground">Nothing recorded yet — add something above, or say it in the chat and it'll show up here.</p>
         )}
         </div>
       )

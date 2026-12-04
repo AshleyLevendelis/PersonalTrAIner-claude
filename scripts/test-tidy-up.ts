@@ -8,6 +8,7 @@ import { shareListText } from '../src/lib/grocery-display'
 import { watchSeenLine } from '../src/lib/watch-seen'
 import type { GroceryItemRow } from '../src/lib/grocery-store'
 import { weeksOnPlan } from '../src/lib/consistency'
+import { lastSevenDays, dayWord, isOfferedDay } from '../src/lib/past-day'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (f: string) => readFileSync(join(ROOT, f), 'utf8')
@@ -72,6 +73,21 @@ console.log('\n4. The weeks-on-plan pill opens the weeks themselves (item 5)')
   const sheet = read('src/components/WeeksOnPlanSheet.tsx')
   check('the sheet draws them oldest first', /\[\.\.\.\(weeks\.weeks \?\? \[\]\)\]\.reverse\(\)/.test(sheet))
   check('...and never a run (his 13 Nov ruling)', !/in a row|streak/i.test(strip(sheet)))
+}
+
+// ---------------------------------------------------------------------------
+console.log('\n5. A weigh-in or steps for any of the last seven days (item 11)')
+// ---------------------------------------------------------------------------
+{
+  const days = lastSevenDays('2026-12-04')
+  check('seven days, today first, a week back', days.length === 7 && days[0].date === '2026-12-04' && days[6].date === '2026-11-28', days)
+  check('named Today, Yesterday, then the weekday', days[0].label === 'Today' && days[1].label === 'Yesterday' && days[2].label === 'Wed' && days[6].label === 'Sat', days.map(d => d.label))
+  check('across a month end', lastSevenDays('2026-12-02')[3].date === '2026-11-29' && dayWord('2026-11-30', '2026-12-01') === 'Yesterday')
+  check('eight days back is not offered', !isOfferedDay('2026-11-26', '2026-12-04') && isOfferedDay('2026-11-28', '2026-12-04'))
+  const card = strip(read('src/components/WeighInCard.tsx'))
+  check('the weigh-in saves to the day picked, not always today', /upsertDailyMetric\(\{ profile_id: profileId, date: day, weight_kg: kg \}\)/.test(card))
+  check('...and the surprise question reads the day picked', /weighInQuestion\(kg, day,/.test(card))
+  check('a wrong reading can be deleted, and Undo writes back what was there', /deleteDailyMetric\(profileId, date\)/.test(card) && /upsertDailyMetric\(\{ profile_id: profileId, date: undo\.date, weight_kg: undo\.previousKg \}\)/.test(card))
 }
 
 console.log(`\n${ran} checks ran.`)

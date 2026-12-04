@@ -314,12 +314,15 @@ async function main() {
       // In the card's save handler the question is asked first, and when there
       // is one the handler leaves before anything is written.
       const i = card.indexOf('const handleSave = async')
-      const body = card.slice(i, card.indexOf('const handleCorrect'))
+      const body = card.slice(i, Math.min(...['const handleCorrect', 'const remove = async'].map(k => card.indexOf(k)).filter(n => n > i)))
       const ask = body.indexOf('weighInQuestion(kg,')
       const leave = body.search(/if \(question\) \{[\s\S]{0,80}?return/)
       const write = body.search(/await save\(kg\)/)
       check('...and when there is a question it stops before the save', i >= 0 && ask >= 0 && leave > ask && write > leave, { ask, leave, write })
-      check('...the card writes a weigh-in in one place only, behind that', (card.match(/upsertDailyMetric\(/g) ?? []).length === 1 && !/upsertDailyMetric\(/.test(body))
+      // RE-ANCHORED 4 Dec 2026 (tidy-up item 11): the card's Undo also writes, putting back the reading that was there
+      // before; it never writes a figure that was not already saved. A NEW figure still goes through save() alone.
+      const writes = card.match(/upsertDailyMetric\(\{[^}]*\}\)/g) ?? []
+      check('...the card writes a new weigh-in in one place only, behind that; its Undo writes only the old reading', writes.length === 2 && writes.filter(w => /weight_kg: kg \}/.test(w)).length === 1 && writes.filter(w => /weight_kg: undo\.previousKg \}/.test(w)).length === 1 && !/upsertDailyMetric\(/.test(body), writes)
     }
     check('the Profile weight field calls the check', /checkWeighIn\(n,/.test(profileScreen), profileScreen.match(/checkWeighIn\([^)]*\)/)?.[0])
     {

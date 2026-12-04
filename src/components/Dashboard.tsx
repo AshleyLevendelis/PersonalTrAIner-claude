@@ -23,7 +23,8 @@ import { momentFactsFrom, sendFactsAhead } from '@/lib/moment-facts'
 import { keepPhoneLinked } from '@/lib/push-link'
 import { loadDashboardCache, saveDashboardCache } from '@/lib/dashboard-cache'
 import { stepsTargetFor } from '@/lib/steps-target'
-import { getStepsForDate, logStepsManual, isPlausibleStepCount, MAX_PLAUSIBLE_DAILY_STEPS, isPhoneApp, isHealthStepsConnected, stepsSourceLine, type DailyStepsRow } from '@/lib/steps-store'
+import { lastSevenDays, dayWord } from '@/lib/past-day'
+import { getStepsForDate, logStepsManual, restoreStepsForDate, isPlausibleStepCount, MAX_PLAUSIBLE_DAILY_STEPS, isPhoneApp, isHealthStepsConnected, stepsSourceLine, type DailyStepsRow } from '@/lib/steps-store'
 
 import { getLedgerSnapshot, subscribeMealStore, loggedEventsBySlot, type MealSlotName } from '@/lib/meal-store'
 import { Trophy, UtensilsCrossed, Activity, ChevronDown, Flame, Drumstick, Droplet, Footprints, CalendarDays, CalendarCheck, Play } from 'lucide-react'
@@ -346,6 +347,9 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
   // STEPS ARE LOGGED HERE, from the Steps row of the key (her 17 Oct ruling, "Tap the steps ring").
   // Water moved to Nutrition's water cell with the one-page layout; this screen reads it from `data`.
   const [stepsInput, setStepsInput] = useState('')
+  // STEPS FOR ANY DAY OF THE LAST WEEK, WITH AN UNDO (tidy-up item 11, his ruling 4 Dec 2026). Null = today.
+  const [stepsDay, setStepsDay] = useState<string | null>(null)
+  const [stepsUndo, setStepsUndo] = useState<{ text: string; date: string; previous: number | null } | null>(null)
   const [stepsOpen, setStepsOpen] = useState(false)
   // Home's tiles open what they show (tidy-up, 4 Dec 2026).
   const [prOpen, setPrOpen] = useState(false)
@@ -378,7 +382,13 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
       return
     }
     try {
-      setSteps(await logStepsManual(profile.id, activeSession.date, rounded))
+      const date = stepsDay ?? activeSession.date
+      // What was there before, so Undo puts back exactly that (a count, or nothing at all).
+      const before = await getStepsForDate(profile.id, date).catch(() => undefined)
+      const saved = await logStepsManual(profile.id, date, rounded)
+      if (date === activeSession.date) setSteps(saved)
+      if (before !== undefined) setStepsUndo({ text: `${dayWord(date, activeSession.date)}: ${rounded.toLocaleString()} steps saved.`, date, previous: before?.steps ?? null })
+      setStepsDay(null)
       setStepsInput('')
       setStepsOpen(false)
       setStepsError(null)
@@ -388,6 +398,18 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
       // The typed number is deliberately kept: making them retype it would be
       // the second small unkindness after losing it the first time.
       setStepsError("Couldn't save your steps — check your connection and tap Log again.")
+    }
+  }
+
+  const undoSteps = async () => {
+    if (!stepsUndo || !profile.id) return
+    try {
+      await restoreStepsForDate(profile.id, stepsUndo.date, stepsUndo.previous)
+      if (stepsUndo.date === activeSession.date) setSteps(await getStepsForDate(profile.id, stepsUndo.date))
+      setStepsUndo(null)
+      onStepsLogged?.()
+    } catch {
+      setStepsError("Couldn't undo it — check your connection and try again.")
     }
   }
 
@@ -746,6 +768,16 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
         )}
         {stepsOpen && (
           <div className="mt-3 flex flex-col gap-1.5" data-home-steps-entry>
+            <span className="flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="radiogroup" aria-label="Which day" data-testid="steps-days">
+              {lastSevenDays(activeSession.date).map(d => {
+                const on = (stepsDay ?? activeSession.date) === d.date
+                return (
+                  <button key={d.date} type="button" role="radio" aria-checked={on} data-day={d.date} onClick={() => setStepsDay(d.date === activeSession.date ? null : d.date)}
+                    className="hit-slop-44 shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-[0.75rem]"
+                    style={on ? { borderColor: 'var(--primary)', color: 'var(--primary-text)' } : { borderColor: 'var(--hairline)', color: 'var(--muted-foreground)' }}>{d.label}</button>
+                )
+              })}
+            </span>
             <span className="flex items-center gap-2">
               <input
                 type="number"
@@ -756,8 +788,8 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
                 onKeyDown={e => { if (e.key === 'Enter') void handleLogSteps() }}
                 // With nothing logged the box says what goes in it (it was blank: an empty box beside a button, the
                 // Home walk of 18 Nov 2026, N8). With a count logged it shows that count, as before.
-                placeholder={stepsToday ? String(stepsToday) : 'Steps today'}
-                aria-label="Steps today"
+                placeholder={stepsDay ? `Steps ${dayWord(stepsDay, activeSession.date) === 'Yesterday' ? 'yesterday' : `on ${dayWord(stepsDay, activeSession.date)}`}` : stepsToday ? String(stepsToday) : 'Steps today'}
+                aria-label={stepsDay ? `Steps for ${dayWord(stepsDay, activeSession.date)}` : 'Steps today'}
                 className="h-11 w-28 rounded-[10px] px-3 text-[0.875rem] tabular-mono"
                 style={{ background: 'var(--surface-sunken)' }}
               />
@@ -773,6 +805,12 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
               </span>
             )}
           </div>
+        )}
+        {stepsUndo && (
+          <span role="status" className="mt-1.5 flex items-center gap-2 text-[0.75rem]" data-testid="steps-undo-line">
+            <span className="min-w-0 flex-1 text-muted-foreground">{stepsUndo.text}</span>
+            <button type="button" className="hit-slop-44 shrink-0 font-semibold text-primary-text" onClick={() => void undoSteps()} data-testid="steps-undo">Undo</button>
+          </span>
         )}
         {stepsError && <span className="mt-1.5 block text-[0.6875rem] text-[color:var(--role-warn-text)]">{stepsError}</span>}
       </section>

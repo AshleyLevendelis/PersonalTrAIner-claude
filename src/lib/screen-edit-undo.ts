@@ -192,7 +192,7 @@ const lastListeners = new Set<() => void>()
 const emitLast = () => { for (const l of lastListeners) l() }
 
 /** Kept whenever a change is published, so the ⋮ can still find it after the line goes. */
-export function rememberScreenEdit(record: ScreenEditRecord): void { last = record; emitLast() }
+function rememberScreenEdit(record: ScreenEditRecord): void { last = record; emitLast() }
 /** After a successful Undo: nothing left to take back. */
 export function forgetScreenEdit(id: number): void { if (last?.id === id) { last = null; emitLast() } }
 export function lastScreenEdit(): ScreenEditRecord | null { return last }
@@ -204,6 +204,7 @@ export function useLastScreenEdit(): ScreenEditRecord | null {
   )
 }
 
+const MENU_UNDO_TOO_LATE = 'Too long ago to undo. Change it back from this menu.'
 /** What the ⋮ shows for the last change, at `now`: an Undo inside the window, a plain "too late" after it, else nothing. */
 export type MenuUndo = { kind: 'undo'; label: string } | { kind: 'too-late'; label: string } | null
 export function menuUndoFor(record: ScreenEditRecord | null, now: number): MenuUndo {
@@ -211,7 +212,6 @@ export function menuUndoFor(record: ScreenEditRecord | null, now: number): MenuU
   if (now - record.at > SCREEN_UNDO_WINDOW_MS) return { kind: 'too-late', label: MENU_UNDO_TOO_LATE }
   return { kind: 'undo', label: `Undo: ${record.text.replace(/[.!]+$/, '')}` }
 }
-export const MENU_UNDO_TOO_LATE = 'Too long ago to undo. Change it back from this menu.'
 
 /** The ⋮'s tap: one request, taken by exactly one mounted Undo line (two can be mounted: today's card and the program). */
 let pendingRequest: number | null = null

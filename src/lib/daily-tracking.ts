@@ -763,3 +763,13 @@ export function formatCardioLogsForAI(logs: CardioLog[]): string {
 }
 
 
+
+/**
+ * TAKE A WEIGH-IN OFF (tidy-up item 11, his ruling 4 Dec 2026, "Build as recommended"): a wrong reading could only be
+ * overwritten today and never removed. The row holds the weight and nothing else the app reads, so taking the
+ * weigh-in off is deleting the row; the card's Undo writes it back.
+ */
+export async function deleteDailyMetric(profileId: string, date: string): Promise<void> {
+  const { error } = await supabase.from('daily_metrics').delete().eq('profile_id', profileId).eq('date', date)
+  if (error) throw error
+}

@@ -1975,6 +1975,32 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   meal shows the circle ticked, and tapping it again takes the log off, with an Undo. The rest of the row still opens
   the meal. Today and past days only (a day ahead has no circle to tap); 44px reach. `verify:meal-tick`
 
+### His ruling of 4 Dec 2026, the tidy-up (`docs/design/tidy/proposal.md`), "Build as recommended"
+- **The watch app is explained on Profile, never on Home**: Profile, Phone & watch, Watch app: what it does, four install
+  steps (the watch's Play Store, "Apps on your phone", same Google account; open Exercise once a day), what it works
+  with, when this phone last heard from a watch; the tour's Phone & watch stop opens it (phone app only). No Home card
+  (his "less is more"; the app cannot know who owns a watch). The coach is told (E8). `verify:profile-tidy`, `test:tidy-up`
+- **Profile: every row is named as the sheet it opens, in seven groups**: Account · Body & goals (Daily activity,
+  Injuries & health) · Training (Pause my plan) · Food (Calories & macros) · Your Personal TrAIner (What it remembers,
+  Reminders, Chat replies) · Phone & watch (Steps, Heart rate & strap, Watch workouts & sleep, Watch app; on the website
+  one "Needs the phone app" row) · App (Appearance, Replay the tour, Help test the app). **Start a new plan is a plain
+  button with what it does said beside it; only Delete everything is red.** The birthday picker starts at 16.
+  `test:profile-groups` §4b, `verify:profile-tidy`
+- **Home's tiles open what they show**: a week cell opens that date on Exercise, the Tomorrow tile the day it names, the
+  Latest PR that lift's History, the weeks-on-plan pill what counts with the weeks as blocks. `verify:home-tiles`
+- **Share the list sends the unticked items by aisle; the own-workouts line says "Another phone won't show them yet."**
+  `test:tidy-up`
+- **Undo stays on the exercise ⋮ for its 10 minutes** after the line goes, then says "Too long ago to undo"; the line does
+  the put-back with all its rules. `verify:edit-undo` §4c
+- **A memory can be added by hand** (What it remembers), and **a weigh-in or steps can be logged for any of the last 7
+  days, and a weigh-in edited or deleted, each with an Undo**. `verify:memory-add`, `verify:past-day-log`
+- **Start and finish a session from the chat (the screen half)**: "Start it" starts and opens Exercise as Home's Start
+  does; "Finish session" opens Exercise's own finish check, never finishes silently. The coach half is E8's.
+  `test:chat-session-buttons`
+- **The tour, 27 stops (26 on the website)**: adds the shopping list, Start a workout (own or cardio), the Tools rows,
+  Reminders and Phone & watch, each opened; the Exercise stop says today and the next six days; the plate stop says to
+  set the bar to the handle's weight. `test:app-tour`, `verify:tour-real`
+
 ### His ruling of 1 Dec 2026
 - **Delete my account, sign-in included: his ruling 1 Dec 2026, "Yes, full delete"**: Profile's Delete everything, after
   the typed confirm, removes every row he owns AND the sign-in and email, in one database transaction (data first, the
