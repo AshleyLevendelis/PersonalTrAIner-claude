@@ -30,7 +30,7 @@ it is wrong.
 | `remove_from_grocery_list` | SCREEN | Swiping or deleting an item on the grocery list (and its Undo). |
 | `log_meal` | SCREEN | Nutrition → the meal's log control. |
 | `log_steps` | SCREEN | Home → Today so far. |
-| `log_water` | SCREEN | Home → Today so far. |
+| `log_water` | SCREEN | Nutrition → the rings card's "+ Water" (Home's water ring opens Nutrition; corrected 4 Dec 2026, the app inventory GAP-HOME-20). |
 | `log_weight` | SCREEN | Home → the weigh-in row. |
 | `log_workout` | SCREEN | Exercise → the set grid. |
 | `log_workout_session` | SCREEN | Exercise → finish session. |
