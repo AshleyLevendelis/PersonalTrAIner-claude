@@ -336,21 +336,46 @@ await clickAt(`[...document.querySelectorAll('[data-testid="watch-sets-home"] bu
 const saved7 = await until(() => ev(`JSON.parse(localStorage.getItem('fitplan_watch_sets') || '[]').length`), v => v === 0, 40)
 check('7b. "Save them" opens Exercise, which saves it: nothing is left waiting', saved7 === 0 && /#\/tab\/exercise/.test(await ev('location.hash')), { saved7, hash: await ev('location.hash') })
 
-console.log('\n  7c. ENDED ON THE WATCH, FINISHED ON THE PHONE (his live session 4 Dec 2026: "Session done" on the watch, "IN PROGRESS" on the phone)')
+console.log('\n  7c. ENDED ON THE WATCH, FINISHED BY THE PHONE\'S OWN FINISH (his live session 4 Dec 2026; the lead\'s review S4-S6)')
+// THE PHONE IN THE LOCKER: a set and the End arrive together while he is on Home; the app is then opened afresh
+// (a cold open, the End kept on the phone); "Finish it" opens Exercise, which saves the set and runs ITS Finish.
 const finishBtn = btn('/^Finish session$/')
+await ev(`location.hash = '#/tab/exercise'`); await wait(2000)
 if (!(await ev(`!!(${finishBtn})`))) { await clickAt(`document.querySelector('[data-testid="hero-start"]')`); await wait(1200) }
 const runningBefore = await ev(`!!(${finishBtn})`)
-const endedAt = now + 1_000 // a past moment: the run started minutes ago (now is read at section 2)
-await ev(`(() => { window.__watchInbox = [${JSON.stringify({ id: 'le1', type: 'lift-end', date: last7?.date, startedAt: now - 3_600_000, endedAt })}]; window.__watchWake && window.__watchWake() })()`)
+const sentL = await lastSent()
+const liftL = sentL?.exercises?.find(x => x.done < x.sets && x.id !== lift7?.id) ?? null
+await ev(`location.hash = '#/tab/dashboard'`); await wait(1500)
+const startedAt = now - 3_600_000
+const endedAt = now + 1_000 // a past moment: section 2 read the clock minutes ago
+await ev(`(() => { window.__watchInbox = [${JSON.stringify({ id: 'lk1', type: 'set', date: last7?.date, exerciseId: liftL?.id, name: liftL?.name, setNumber: (liftL?.done ?? 0) + 1, at: now + 50 })}, ${JSON.stringify({ id: 'le1', type: 'lift-end', date: last7?.date, startedAt, endedAt })}]; window.__watchWake && window.__watchWake() })()`)
+const homeLine1 = await until(() => ev(`document.querySelector('[data-testid="watch-sets-home"]')?.innerText ?? null`), v => /Your watch ended your workout/.test(v ?? ''), 30)
+check('7c. on Home: "Your watch ended your workout · 1 set to save", with "Finish it" (S6)', /Your watch ended your workout · 1 set to save/.test(homeLine1 ?? '') && /Finish it/.test(homeLine1 ?? ''), homeLine1)
+const stillRunning = await ev(`Object.keys(localStorage).filter(k => k.startsWith('fitplan_active_session_v1:')).flatMap(k => Object.values(JSON.parse(localStorage.getItem(k) || '{}'))).filter(r => r && r.date === ${JSON.stringify(last7?.date ?? '')}).map(r => r.status)`)
+check('7d. ...and nothing is finished while the watch\'s set is still to be saved', runningBefore === true && Array.isArray(stillRunning) && stillRunning.includes('running'), { runningBefore, stillRunning })
+// A COLD OPEN: the app starts afresh, the End kept on the phone.
+await go('&session-day=1&health=android')
+await until(() => ev(`!!document.querySelector('[data-testid="home-so-far"]')`), v => v === true, 120)
+await wait(1500)
+if (await ev(`!!(${btn('/^Not now$/')})`)) { await clickAt(btn('/^Not now$/')); await wait(500) }
+const homeLine2 = await until(() => ev(`document.querySelector('[data-testid="watch-sets-home"]')?.innerText ?? null`), v => /Your watch ended/.test(v ?? ''), 30)
+check('7e. after a cold open the End is still kept, and said', /Your watch ended your workout/.test(homeLine2 ?? ''), homeLine2)
+await clickAt(`[...document.querySelectorAll('[data-testid="watch-sets-home"] button')].find(b => /Finish it/.test(b.textContent))`)
+const finishAsked = await until(() => ev(`!!document.querySelector('[data-testid="finish-check"]')`), v => v === true, 60)
+const setSaved = await ev(`(window.__fakeDb?.exercise_set_logs ?? []).some(r => r.exercise_name === ${JSON.stringify(liftL?.name ?? '')} && r.set_number === ${(liftL?.done ?? 0) + 1} && !r.is_warmup)`)
+check('7f. "Finish it" opens Exercise, which saves the watch\'s set FIRST, then asks its own "sets left?" question (S5), never silent', finishAsked === true && setSaved === true, { finishAsked, setSaved, lift: liftL?.name })
+await shoot('watch-sets-finish-asks')
+await clickAt(`document.querySelector('[data-testid="finish-anyway"]')`)
 const doneHero = await until(() => ev(`document.querySelector('[data-testid="hero-status"]')?.textContent ?? null`), v => v === 'Done', 40)
-check('7c. End on the watch finishes the phone\'s session as its own Finish does: the day reads Done and Finish session is gone',
-  runningBefore === true && doneHero === 'Done' && !(await ev(`!!(${finishBtn})`)), { runningBefore, doneHero })
-// The record the phone's own Finish writes (the server close is the harness's to fake; this harness keeps none).
-const closed = await ev(`Object.keys(localStorage).filter(k => k.startsWith('fitplan_active_session_v1:')).flatMap(k => Object.values(JSON.parse(localStorage.getItem(k) || '{}'))).filter(r => r && r.date === ${JSON.stringify(last7?.date ?? '')}).map(r => [r.status, r.finishedAtIso])`)
-check('7d. ...finished at the watch\'s end time, not when the message arrived', Array.isArray(closed) && closed.some(([st, at]) => st === 'finished' && Math.abs(Date.parse(at) - endedAt) < 2000), { closed, endedAt: new Date(endedAt).toISOString() })
+const closedFin = await ev(`Object.keys(localStorage).filter(k => k.startsWith('fitplan_active_session_v1:')).flatMap(k => Object.values(JSON.parse(localStorage.getItem(k) || '{}'))).filter(r => r && r.date === ${JSON.stringify(last7?.date ?? '')}).map(r => [r.status, r.finishedAtIso])`)
+check('7g. its own Finish: the day reads Done, Finish session gone, finished at the WATCH\'s end time, not when the message came',
+  doneHero === 'Done' && !(await ev(`!!(${finishBtn})`)) && Array.isArray(closedFin) && closedFin.some(([st, at]) => st === 'finished' && Math.abs(Date.parse(at) - endedAt) < 2000), { doneHero, closedFin, endedAt: new Date(endedAt).toISOString() })
+// THE FINISH'S OWN SHEET. This harness keeps no session rows on its pretend server, so the phone's own Finish reads
+// "Nothing logged" here however it is started (a tap included); on a phone it is the summary with the 1-10 question.
+const sheet = await until(() => ev(`[...document.querySelectorAll('[role="dialog"]')].map(d => d.innerText).find(t => /Nothing logged|Planned sets/.test(t)) ?? null`), v => !!v, 20)
+check('7h. ...and the Finish\'s own result sheet opens, as after a tap on Finish (not the "sets left?" question)', !!sheet && !(await ev(`!!document.querySelector('[data-testid="finish-check"]')`)), (sheet ?? '').slice(0, 80))
 const finishedNote = await until(lastSent, v => v?.finished === true, 30)
-check('7e. ...and the phone tells the watch the session is finished (its workout ends there too)', finishedNote?.finished === true, finishedNote?.finished)
-check('7f. ...nothing is left waiting to finish', (await ev(`localStorage.getItem('fitplan_watch_finish')`)) === null)
+check('7i. the phone tells the watch the session is finished; nothing is left waiting to finish', finishedNote?.finished === true && (await ev(`localStorage.getItem('fitplan_watch_finish')`)) === null, finishedNote?.finished)
 await shoot('watch-sets-finished-from-watch')
 
 console.log('\n  8. A WALK\'S ROUTE (his request 28 Nov 2026, "map out your journey"; his ruling "Save the route")')

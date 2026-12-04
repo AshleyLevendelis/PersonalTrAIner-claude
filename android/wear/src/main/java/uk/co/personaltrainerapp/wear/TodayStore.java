@@ -115,7 +115,7 @@ final class TodayStore {
     static String nowId(Context c) { Session s = read(c); return s == null ? null : s.nowId; }
 
     /** The reps a set of this exercise is offered at: the phone's next set where it is on it, else the plan's first. */
-    static int plannedReps(Exercise x) { return x.nextReps > 0 && !x.planOnly ? x.nextReps : LiftFlow.plannedReps(x.reps); }
+    static int plannedReps(Exercise x) { return LiftFlow.nextReps(x); }
 
     /**
      * ...and the weight: the phone's next set's, else (no working set logged yet) Set 1 as he typed it on the phone,

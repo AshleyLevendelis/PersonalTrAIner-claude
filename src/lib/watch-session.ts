@@ -223,11 +223,12 @@ export function dropWatchSets(ids: readonly string[]): void {
 // ---------------------------------------------------------------------------
 // A WEIGHTS WORKOUT ENDED ON THE WATCH (his live session 4 Dec 2026: the watch said "Session done" while the phone
 // still read "IN PROGRESS · 14 of 14 sets"). Kept here until the phone's session for that day can be finished: after
-// the watch's sets for it are saved (the summary counts them), by the phone's own Finish (ActiveSessionProvider).
+// the watch's sets for it are saved (the summary counts them), by the Exercise tab's OWN Finish (TodayPanel's
+// requestFinish: the "sets left?" question, the summary, the 1-10 question, the testing week), never a second one.
 // ---------------------------------------------------------------------------
 const FINISH_KEY = 'fitplan_watch_finish'
 
-export interface WatchFinish { date: string; endedAt: number }
+export interface WatchFinish { date: string; endedAt: number; startedAt?: number }
 
 export function pendingWatchFinish(): WatchFinish | null {
   try {
@@ -253,8 +254,6 @@ export function watchFinishStep(f: WatchFinish | null, today: string, status: 'i
   return status === 'running' ? 'finish' : 'drop'
 }
 
-/** Fired once the phone has finished a session the watch ended, so the Exercise tab re-reads its week. */
-export const WATCH_FINISHED_EVENT = 'pt-watch-finished'
 
 export function subscribeWatchSets(l: () => void): () => void {
   listeners.add(l)

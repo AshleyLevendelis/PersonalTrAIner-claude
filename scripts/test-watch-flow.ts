@@ -36,7 +36,7 @@ copyFileSync(`android/wear/src/main/java/${PKG}/Protocol.java`, join(src, 'Proto
 // The watch's exercise record, fields only (the real TodayStore reads Android's storage, which a JDK does not have).
 writeFileSync(join(src, 'TodayStore.java'), `package uk.co.personaltrainerapp.wear;
 final class TodayStore {
-    static final class Exercise { String id; String name; int sets; String reps; String load; int restSeconds; boolean perSide; int[] warmReps = new int[0]; double[] warmKg = new double[0]; int[] warmN; boolean[] warmSaved; int warmRest; boolean byFeel; double kg = -1; }
+    static final class Exercise { String id; String name; int sets; String reps; String load; int restSeconds; boolean perSide; int nextReps = -1; boolean planOnly; int[] warmReps = new int[0]; double[] warmKg = new double[0]; int[] warmN; boolean[] warmSaved; int warmRest; boolean byFeel; double kg = -1; }
 }
 `)
 // Plays a session: Bench 3 x 10 @ 100 kg (rest 2:00), Row 3 x 10 @ 60 kg (rest 1:30), Curl 2 x 12, no rest.
@@ -104,7 +104,10 @@ public final class FlowCheck {
             out("hold.at", hb);
             TodayStore.Exercise sp = ex("sp", "Side Plank", 2, "40-55s", "", 45); sp.perSide = true;
             TodayStore.Exercise pl = ex("pl", "Plank", 3, "30-45 s", "", 45);
-            out("hold.words", LiftFlow.holdStart(LiftFlow.holdTarget(sp.reps), true) + "|" + LiftFlow.holdStart(LiftFlow.holdTarget(pl.reps), false) + "|" + LiftFlow.setsLine(sp)
+            // THE FUNCTION THE APP USES (the lead's review M2): the next set's count, the phone's when it sent one.
+            TodayStore.Exercise sp2 = ex("sp", "Side Plank", 2, "40-55s", "", 45); sp2.perSide = true; sp2.nextReps = 45;
+            out("hold.target", LiftFlow.nextReps(sp) + "," + LiftFlow.nextReps(sp2) + "," + LiftFlow.nextReps(pl));
+            out("hold.words", LiftFlow.holdStart(LiftFlow.nextReps(sp), true) + "|" + LiftFlow.holdStart(LiftFlow.nextReps(pl), false) + "|" + LiftFlow.setsLine(sp)
                 + "|" + LiftFlow.setsLine(pl) + "|" + LiftFlow.prescription(sp) + "|" + LiftFlow.repsLine(40, sp.reps) + "|" + LiftFlow.timed("40-55s"));
             out("hold.kicker", LiftFlow.holdKicker(LiftFlow.holdAt(1000, 40, true), true) + "|" + LiftFlow.holdKicker(LiftFlow.holdAt(7000, 40, true), true) + "|"
                 + LiftFlow.holdKicker(LiftFlow.holdAt(46000, 40, true), true) + "|" + LiftFlow.holdKicker(LiftFlow.holdAt(52000, 40, true), true) + "|" + LiftFlow.holdKicker(LiftFlow.holdAt(7000, 40, false), false));
@@ -112,6 +115,14 @@ public final class FlowCheck {
             for (long[] b : LiftFlow.holdBuzzes(40, true)) bz.append(b[0]).append(':').append(b[1]).append(' ');
             for (long[] b : LiftFlow.holdBuzzes(30, false)) bz.append(b[0]).append(':').append(b[1]).append(' ');
             out("hold.buzz", bz.toString().trim());
+            // STOP AT EVERY STATE (the lead's review M1): {log, one side} for 40 s each side.
+            StringBuilder st = new StringBuilder();
+            for (long ms : new long[] { 2000, 20500, 46000, 50500, 60500, 92000 }) { int[] r = LiftFlow.holdStop(ms, 40, true); st.append(r[0]).append('/').append(r[1]).append(' '); }
+            for (long ms : new long[] { 2000, 20500, 46000 }) { int[] r = LiftFlow.holdStop(ms, 40, false); st.append(r[0]).append('/').append(r[1]).append(' '); }
+            out("hold.stop", st.toString().trim());
+            // AN END AFTER MIDNIGHT (the lead's review S3): the day the workout started, in his zone.
+            java.util.TimeZone lon = java.util.TimeZone.getTimeZone("Europe/London");
+            out("hold.date", LiftFlow.workoutDate(1764891000000L, lon) + "," + LiftFlow.workoutDate(1764891000000L + 2L * 3600000L, lon));
         }
         {   // A SWAP ON THE PHONE (his live session 4 Dec 2026): an exercise is still on the day only by its id AND name.
             List<TodayStore.Exercise> day = new ArrayList<>(List.of(ex("b", "Bench Press", 3, "10", "100 kg", 120), ex("r", "Row", 3, "10", "60 kg", 90)));
@@ -851,6 +862,15 @@ check('Back from the timer goes to the lift, or Home', is('pt.back', 'LIFT/HOME'
 }
 check('a hold reads as seconds: "Start 40s each side", "Start 30s", "2 sets × 40-55 s each side", "3 sets × 30-45 s", "2 × 40-55 s", "× 40 s hold"',
   is('hold.words', 'Start 40s each side|Start 30s|2 sets × 40-55 s each side|3 sets × 30-45 s|2 × 40-55 s|× 40 s hold|true'), got['hold.words'])
+{
+  // STOP AT EVERY STATE, the phone's rule against the watch's (the lead's review M1).
+  const { holdStop: phoneStop } = await import('../src/lib/hold-countdown')
+  const phone = [...[2000, 20500, 46000, 50500, 60500, 92000].map(ms => phoneStop(ms, 40, true)), ...[2000, 20500, 46000].map(ms => phoneStop(ms, 40, false))].map(r => `${r.log}/${r.oneSide}`).join(' ')
+  check('Stop at every state of a two-sided 40 s hold: get-ready nothing; side 1 mid, the switch and side 2\'s first second ask "one side" (15 s, 40 s, 40 s); side 2 mid logs the shorter side (10 s in, so 10 s); done 40; one-sided: nothing, 15, 40',
+    is('hold.stop', '0/0 0/15 0/40 0/40 10/0 40/0 0/0 15/0 40/0') && got['hold.stop'] === phone, { watch: got['hold.stop'], phone })
+}
+check('the hold\'s seconds are the next set\'s count, the function the app uses: the plan\'s low end, or the phone\'s next set', is('hold.target', '40,45,30'), got['hold.target'])
+check('a workout started at 23:30 in London belongs to that day; 01:30 is the next (an End after midnight is dated by its start)', is('hold.date', '2025-12-04,2025-12-05'), got['hold.date'])
 check('...GET READY, SIDE 1 · HOLD, SWITCH SIDES, SIDE 2 · HOLD; HOLD alone for a two-sided one', is('hold.kicker', 'GET READY|SIDE 1 · HOLD|SWITCH SIDES|SIDE 2 · HOLD|HOLD'), got['hold.kicker'])
 check('...a buzz as each hold starts and as the last ends (from the workout service, so with the screen off)', is('hold.buzz', '5000:0 50000:0 90000:1 5000:0 35000:1'), got['hold.buzz'])
 check('a swap or removal on the phone: an exercise is still on the watch\'s day only by the same id and name', is('onDay', 'true,false,false,false,false'), got['onDay'])

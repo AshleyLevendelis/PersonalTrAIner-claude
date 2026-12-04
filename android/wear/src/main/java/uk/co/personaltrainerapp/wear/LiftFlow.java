@@ -55,8 +55,38 @@ final class LiftFlow {
     /** A hold's seconds as words: "40-55s" is "40-55 s", "30s" is "30 s". */
     static String holdRange(String reps) { return reps.trim().replaceAll("\\s*s(ec.*)?$", "").replaceAll("\\s*-\\s*", "-") + " s"; }
 
-    /** The seconds a hold aims at: the low end of "40-55s". */
-    static int holdTarget(String reps) { return Math.max(1, plannedReps(reps)); }
+    /**
+     * THE NEXT SET'S COUNT, the one rule the phone's box uses (the lead's review M2): the phone's next set when it sent
+     * one (and the carry setting is on), else the low end of the plan's range. A hold's seconds are this number.
+     */
+    static int nextReps(TodayStore.Exercise x) { return x.nextReps > 0 && !x.planOnly ? x.nextReps : plannedReps(x.reps); }
+
+    /**
+     * WHAT STOP LOGS (the lead's review M1), {seconds to log, seconds held on ONE side to offer}: a two-sided hold logs
+     * the shorter side, so a side never held is never logged as held. Stopped on side 1, during the switch, or in side
+     * 2's first second, only one side was held: {0, seconds} and the watch asks "Log 40 s (one side)" or "Discard".
+     * Before any hold, nothing.
+     */
+    static int[] holdStop(long ms, int target, boolean perSide) {
+        int[] h = holdAt(ms, target, perSide);
+        if (h[0] == HOLD_DONE) return new int[] { target, 0 };
+        if (!perSide) return new int[] { h[0] == HOLD_ON ? h[3] : 0, 0 };
+        if (h[1] == 1) return new int[] { 0, h[0] == HOLD_ON ? h[3] : 0 };
+        int second = h[0] == HOLD_ON ? h[3] : 0;
+        return second > 0 ? new int[] { Math.min(target, second), 0 } : new int[] { 0, target };
+    }
+
+    static final String ONE_SIDE_KICKER = "ONE SIDE ONLY";
+
+    /** The choice after Stop with one side held: "Log 40 s (one side)". */
+    static String oneSideLabel(int seconds) { return "Log " + seconds + " s (one side)"; }
+
+    /** The day a workout belongs to: the local date it STARTED (an End after midnight finishes that day's session). */
+    static String workoutDate(long startedAtWallMs, java.util.TimeZone zone) {
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US);
+        f.setTimeZone(zone);
+        return f.format(new java.util.Date(startedAtWallMs));
+    }
 
     /** {phase, side (1 or 2), seconds left in the phase, seconds held so far} at `ms` after Start. */
     static int[] holdAt(long ms, int target, boolean perSide) {

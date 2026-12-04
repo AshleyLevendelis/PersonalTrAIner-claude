@@ -197,7 +197,7 @@ export async function applyWatchEvents(events: readonly unknown[], ctx: WatchCon
         if (num(e.kcal) != null && num(e.kcal)! > 0) await (await import('./session-calories')).saveSessionCalories(ctx.profileId, e.date, e.kcal)
         // ...AND THE END ITSELF (his live session 4 Dec 2026): the phone's session for that day is finished by its own
         // Finish once the watch's sets are saved (ActiveSessionProvider), never left open while the watch reads done.
-        noteWatchFinish({ date: e.date, endedAt: num(e.endedAt) ?? Date.now() })
+        noteWatchFinish({ date: e.date, endedAt: num(e.endedAt) ?? Date.now(), ...(num(e.startedAt) != null ? { startedAt: num(e.startedAt)! } : {}) })
         out.logged++
       } else if (e.type === 'route') {
         // THE ROUTE OF A WALK, JOG OR RUN (his ruling 28 Nov 2026, "Save the route"): kept with the workout, his alone.

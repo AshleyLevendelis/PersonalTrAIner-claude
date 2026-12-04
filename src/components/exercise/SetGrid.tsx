@@ -14,7 +14,7 @@
 // ---------------------------------------------------------------------------
 
 import { useEffect, useRef, useState } from 'react'
-import { holdAt, holdLine, holdTarget } from '@/lib/hold-countdown'
+import { holdAt, holdLine, holdStop, holdTarget } from '@/lib/hold-countdown'
 import React from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -421,6 +421,8 @@ export function SetGrid({
   }, [holdTimer?.startedAt])
   const holdNow = holdTimer ? holdAt(holdTimer.ms, holdTimer.target, holdPerSide) : null
   const holdPhaseSeen = useRef<string | null>(null)
+  /** Stopped with one side held (the lead's review M1): the row asks "Log 40 s (one side)" or Discard. */
+  const [holdOneSide, setHoldOneSide] = useState<{ ref: SetRef; seconds: number } | null>(null)
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({})
   /** The testing week's answer for each row: how the set above it felt (his "Ask, then fill", 15 Nov 2026). */
   const [probeFeel, setProbeFeel] = useState<Record<string, 'easy' | 'right' | 'hard'>>({})
@@ -956,6 +958,12 @@ export function SetGrid({
 
   // THE HOLD'S END LOGS THE SET (his live session 4 Dec 2026): the seconds into the box, then the row's own save,
   // once the box has taken them (the save reads the inputs of the render after).
+  // ONE TARGET ON BOTH (the lead's review M2): the row's next value, the number its tick would save and the watch is
+  // sent (the box as typed, else the blank the row offers), else the plan's low end.
+  const holdSecondsFor = (ref: SetRef, typed: string | undefined): number => {
+    const n = Number(typed || blankRepsFor(ref))
+    return n > 0 ? Math.round(n) : holdTarget(prescribedReps)
+  }
   const saveSetRef = useRef(handleSaveSet)
   saveSetRef.current = handleSaveSet
   const finishHold = (ref: SetRef, held: number) => {
@@ -1582,13 +1590,25 @@ export function SetGrid({
           {/* THE HOLD TIMER (M42): a line under a timed set's row, so the
               row itself keeps its columns and its tap targets. */}
           {prescriptionType === 'time' && !warm && !drop && !isSaved && (
-            holdTimer && holdNow && rowKey(holdTimer.ref) === k ? (
+            holdOneSide && rowKey(holdOneSide.ref) === k ? (
+              <span className="flex items-center gap-3 px-1 -mt-0.5 text-[0.75rem] font-semibold">
+                <button type="button" data-testid="hold-one-side" className="hit-slop-44 text-primary-text" onClick={() => { const o = holdOneSide; setHoldOneSide(null); finishHold(o.ref, o.seconds) }}>
+                  Log {holdOneSide.seconds} s (one side)
+                </button>
+                <button type="button" data-testid="hold-discard" className="hit-slop-44 text-muted-foreground" onClick={() => setHoldOneSide(null)}>Discard</button>
+              </span>
+            ) : holdTimer && holdNow && rowKey(holdTimer.ref) === k ? (
               <button
                 type="button"
                 data-testid="hold-timer-stop"
                 data-hold-phase={holdNow.phase}
                 className="hit-slop-44 px-1 -mt-0.5 text-left text-[0.75rem] font-semibold text-primary-text tabular-mono"
-                onClick={() => finishHold(ref, holdNow.held)}
+                onClick={() => {
+                  // The shorter side's seconds; one side only, asked; nothing held yet, nothing logged (the watch's rule).
+                  const r = holdStop(holdTimer.ms, holdTimer.target, holdPerSide)
+                  if (r.log > 0) finishHold(ref, r.log)
+                  else { finishHold(ref, 0); if (r.oneSide > 0) setHoldOneSide({ ref, seconds: r.oneSide }) }
+                }}
               >
                 {holdLine(holdNow, holdPerSide)} · Stop
               </button>
@@ -1598,9 +1618,9 @@ export function SetGrid({
                 data-testid="hold-timer-start"
                 className="hit-slop-44 px-1 -mt-0.5 text-left text-[0.75rem] font-semibold text-primary-text disabled:opacity-40"
                 disabled={!!holdTimer}
-                onClick={() => { holdPhaseSeen.current = null; setHoldTimer({ ref, startedAt: Date.now(), target: Number(input.reps) > 0 ? Number(input.reps) : holdTarget(prescribedReps), ms: 0 }) }}
+                onClick={() => { holdPhaseSeen.current = null; setHoldOneSide(null); setHoldTimer({ ref, startedAt: Date.now(), target: holdSecondsFor(ref, input.reps), ms: 0 }) }}
               >
-                Start {Number(input.reps) > 0 ? Number(input.reps) : holdTarget(prescribedReps)}s{holdPerSide ? ' each side' : ''}
+                Start {holdSecondsFor(ref, input.reps)}s{holdPerSide ? ' each side' : ''}
               </button>
             )
           )}

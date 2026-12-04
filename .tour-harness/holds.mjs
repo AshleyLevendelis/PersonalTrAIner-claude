@@ -108,6 +108,8 @@ check('1b. ...and only on the timed exercise', await ev(`document.querySelectorA
   && await ev(`[...document.querySelectorAll('[data-testid="hold-timer-start"]')].every(b => b.closest('[data-exercise-name]')?.getAttribute('data-exercise-name') === ${JSON.stringify(HOLD)})`))
 const startText = await ev(`${q('[data-testid="hold-timer-start"]')}?.textContent?.trim() ?? null`)
 const planned = await ev(`(() => { const card = ${CARD}; return card?.querySelector('[data-testid="working-row"]')?.querySelectorAll('input')[1]?.placeholder ?? null })()`)
+const tickNext = await ev(`(() => { const card = ${CARD}; return card?.querySelector('[data-set-tick="open"]')?.dataset.nextReps ?? null })()`)
+check('1c00. the seconds it starts are the row\'s own next value, the number its tick would save and the watch is sent (the lead\'s review M2)', !!tickNext && Number((startText ?? '').match(/\d+/)?.[0]) === Number(tickNext), { startText, tickNext })
 check('1c0. it offers the hold\'s own seconds: "Start 40s" (his live session 4 Dec 2026), never a count-up', /^Start \d+s( each side)?$/.test(startText ?? ''), { startText, planned })
 await ev(`${q('[data-testid="hold-timer-start"]')}.click()`)
 await wait(1200)

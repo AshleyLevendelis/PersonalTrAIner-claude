@@ -101,6 +101,11 @@ public class WorkoutService extends Service {
     /** What the screens draw. Read on the main thread only. */
     static final class Live {
         boolean running;
+        /** A TIMED HOLD running (his live session 4 Dec 2026): its exercise, start (elapsedRealtime), seconds and sides. */
+        String holdId, holdName;
+        long holdStartedAt;
+        int holdTarget;
+        boolean holdPerSide;
         long lastActionAt; // elapsedRealtime of the last start, set or rest (a weights workout ends itself when idle)
         String kind = "";
         String activity = "";
@@ -215,7 +220,13 @@ public class WorkoutService extends Service {
      * A TIMED HOLD (his live session 4 Dec 2026): its buzzes (each hold starting, the last ending) scheduled here, so
      * they come with the screen off as the rest's do. seconds 0 cancels them (Stop, Back).
      */
-    static void hold(Context c, long fromElapsed, int seconds, boolean perSide) {
+    static void hold(Context c, long fromElapsed, int seconds, boolean perSide) { hold(c, fromElapsed, seconds, perSide, null, null); }
+
+    /** ...and the hold itself kept here, like the rest, so a screen-off or a recreated screen picks it up where it is. */
+    static void hold(Context c, long fromElapsed, int seconds, boolean perSide, String exerciseId, String name) {
+        LIVE.holdId = seconds > 0 ? exerciseId : null;
+        LIVE.holdName = name;
+        LIVE.holdStartedAt = fromElapsed; LIVE.holdTarget = seconds; LIVE.holdPerSide = perSide;
         c.startService(new Intent(c, WorkoutService.class).setAction(ACTION_HOLD).putExtra(EXTRA_HOLD_FROM, fromElapsed)
                 .putExtra(EXTRA_HOLD_SECONDS, seconds).putExtra(EXTRA_HOLD_EACH, perSide));
     }
@@ -239,6 +250,7 @@ public class WorkoutService extends Service {
     private boolean onFootPlanned;
     private final java.util.List<Runnable> programBuzzes = new java.util.ArrayList<>();
     private final java.util.List<Runnable> holdBuzzes = new java.util.ArrayList<>();
+    private PowerManager.WakeLock holdLock;
 
     /** Every buzz of a planned session, on time with the screen off (the CPU held for the session plus a minute). */
     private void scheduleProgram() {
@@ -336,12 +348,16 @@ public class WorkoutService extends Service {
                     last = Math.max(last, in);
                     main.postDelayed(r, in);
                 }
-                if (restLock == null) {
-                    restLock = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "pt:rest");
-                    restLock.setReferenceCounted(false);
+                // Its own wake lock, so a rest starting or ending never cuts the hold's buzzes short (the lead's review S9).
+                if (holdLock == null) {
+                    holdLock = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "pt:hold");
+                    holdLock.setReferenceCounted(false);
                 }
-                restLock.acquire(last + 15_000L);
-            } else if (!LIVE.running) stopSelf();
+                holdLock.acquire(last + 15_000L);
+            } else {
+                if (holdLock != null && holdLock.isHeld()) holdLock.release();
+                if (!LIVE.running) stopSelf();
+            }
         } else if (ACTION_REST.equals(action)) {
             if (LIVE.running) scheduleRest(intent.getLongExtra(EXTRA_REST_ENDS, 0), intent.getStringExtra(EXTRA_REST_NEXT));
             else stopSelf(); // no workout running: never leave a plain service behind
@@ -674,6 +690,11 @@ public class WorkoutService extends Service {
         l.restEndsAt = 0;
         for (Runnable r : programBuzzes) main.removeCallbacks(r);
         programBuzzes.clear();
+        // A hold running at End goes with the workout (the lead's review S9).
+        for (Runnable r : holdBuzzes) main.removeCallbacks(r);
+        holdBuzzes.clear();
+        l.holdId = null;
+        if (holdLock != null && holdLock.isHeld()) holdLock.release();
         l.pMinutes = 0; l.pRounds = 0;
         main.removeCallbacks(warnBuzz);
         main.removeCallbacks(endBuzz);
