@@ -5,8 +5,9 @@ import { domingCue } from '@/lib/pregnancy-rules'
 import { TOUR_OPENS, setTourExercise, useTourStage } from '@/lib/tour-stage'
 import { isMovementPrepRow } from '@/lib/session-duration'
 import { Button } from '@/components/ui/button'
+import { menuUndoFor, requestMenuUndo, useLastScreenEdit } from '@/lib/screen-edit-undo'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { ArrowDown, ArrowRightLeft, ArrowUp, Ban, BookOpen, History, Info, MoreVertical, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowRightLeft, ArrowUp, Ban, BookOpen, History, Info, MoreVertical, SlidersHorizontal, Trash2, Undo2 } from 'lucide-react'
 import { useActiveSession } from '@/hooks/useActiveSession'
 import { WrongExerciseSheet, type MoveUndo } from './WrongExerciseSheet'
 import { getExerciseEntry, getExerciseId } from '@/lib/exercise-db'
@@ -486,6 +487,7 @@ function ExerciseMenu({ ex, onOpenDetail, onOpenHistory, onSwap, onMove, canMove
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" data-tour={tourOpen ? 'exmenu-open' : undefined}>
+        <UndoLastChangeItem />
         {onOpenDetail && (
           <DropdownMenuItem onClick={() => onOpenDetail(ex.name)}>
             <BookOpen className="size-3.5" />
@@ -540,5 +542,28 @@ function ExerciseMenu({ ex, onOpenDetail, onOpenHistory, onSwap, onMove, canMove
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+  )
+}
+
+/**
+ * THE LAST CHANGE, ON THE ⋮ (tidy-up item 8, his ruling 4 Dec 2026, "Build as recommended"): the Undo line goes after 8
+ * seconds, but a change can be put back for 10 minutes, so the menu offers it for the rest of that time and says plainly
+ * when it is too late. Mounted with the menu's content, so the clock is read when the menu opens. The menu asks; the
+ * Undo line does it and says what happened (screen-edit-undo.ts).
+ */
+function UndoLastChangeItem() {
+  const last = useLastScreenEdit()
+  const item = menuUndoFor(last, Date.now())
+  if (!item) return null
+  return item.kind === 'undo' ? (
+    <DropdownMenuItem onClick={() => requestMenuUndo()} data-testid="menu-undo-last">
+      <Undo2 className="size-3.5" />
+      {item.label}
+    </DropdownMenuItem>
+  ) : (
+    <DropdownMenuItem disabled data-testid="menu-undo-too-late">
+      <Undo2 className="size-3.5" />
+      {item.label}
+    </DropdownMenuItem>
   )
 }

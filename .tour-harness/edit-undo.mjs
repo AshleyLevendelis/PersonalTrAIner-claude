@@ -179,6 +179,38 @@ check('4a. two changes in a row show one line, for the newer one', !!opened4b &&
 await wait(9000)
 check('4b. the line has gone after a few seconds', !(await has('[data-testid="screen-edit-undo-line"]')))
 
+// --- 4c. THE ⋮ KEEPS THE UNDO FOR ITS TEN MINUTES (tidy-up item 8, his ruling 4 Dec 2026) ------------------------------
+// The line went after 8 seconds and took the Undo with it, though the change could be put back for 10 minutes.
+console.log('\n4c. After the line has gone, the ⋮ still offers the Undo, and says when it is too late\n')
+const before4c = (await order()) ?? []
+const anyRow = before4c[before4c.length - 1]
+const menu4c = (await openRowMenu(anyRow)) === 'open'
+const item4c = await ev(`document.querySelector('[data-testid="menu-undo-last"]')?.textContent?.trim() ?? null`)
+check('4c1. any exercise\'s ⋮ offers "Undo: Moved <the newer one> later"', menu4c && item4c === `Undo: Moved ${start[2]} later`, item4c)
+await shoot('edit-undo-4c-menu')
+const tapped4c = await tap('[data-testid="menu-undo-last"]')
+const back4c = await untilOrder(o => !!o && o.join('|') !== before4c.join('|'))
+check('4c2. tapping it puts that change back, on screen and saved', tapped4c && back4c?.indexOf(start[2]) === before4c.indexOf(start[2]) - 1 && await savedAs(back4c ?? ['NONE']), { before4c, back4c })
+const t4c = await until(async () => { const x = await lineText(); return x && /taken back/.test(x) ? x : null }, 10)
+check('4c3. ...and the line says so, in the same words as its own Undo', t4c === `Moved ${start[2]} later was taken back. Everything is as it was before.`, await lineText())
+await escape()
+const menu4d = (await openRowMenu(anyRow)) === 'open'
+check('4c4. once taken back, the ⋮ offers nothing to undo', menu4d && !(await has('[data-testid="menu-undo-last"]')) && !(await has('[data-testid="menu-undo-too-late"]')))
+await escape()
+// A fresh change, then the clock moved past its ten minutes (the page's clock only; restored straight after).
+const before4e = (await order()) ?? []
+const opened4e = (await openRowMenu(before4e[0])) === 'open' && await tap('[data-testid="move-down"]')
+await untilOrder(o => !!o && o.join('|') !== before4e.join('|'))
+await ev(`window.__realNow = Date.now; Date.now = () => window.__realNow() + 11 * 60 * 1000`)
+const menu4e = opened4e && (await openRowMenu(anyRow)) === 'open'
+const late4e = await ev(`document.querySelector('[data-testid="menu-undo-too-late"]')?.textContent?.trim() ?? null`)
+check('4c5. after ten minutes the ⋮ says it is too late, and offers no Undo', menu4e && late4e === 'Too long ago to undo. Change it back from this menu.' && !(await has('[data-testid="menu-undo-last"]')), late4e)
+check('4c6. ...and the too-late line cannot be tapped', (await ev(`document.querySelector('[data-testid="menu-undo-too-late"]')?.getAttribute('data-disabled')`)) != null)
+await shoot('edit-undo-4c-too-late')
+await ev(`Date.now = window.__realNow`)
+await escape()
+await wait(9000) // that change's own line goes before section 5, which starts with no line on screen
+
 // --- 5. QA ROUND 2 (8 Nov 2026) ----------------------------------------------------
 console.log('\n5. The line stays gone, and a set logged since refuses the Undo\n')
 // The 8 seconds ran inside the component, so every return to the tab mounted a fresh line for the same change.
