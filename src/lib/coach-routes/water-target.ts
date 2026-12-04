@@ -9,8 +9,8 @@
 //     again rather than offered it. The screen's own box is left as it is.
 // ---------------------------------------------------------------------------
 
-export const WATER_TARGET_MIN_ML = 500
-export const WATER_TARGET_MAX_ML = 8000
+const WATER_TARGET_MIN_ML = 500
+const WATER_TARGET_MAX_ML = 8000
 
 export const WATER_TARGET_WORDS = {
   ask: 'How much water a day? Say it in litres or ml, like 2.5 litres.',
@@ -23,7 +23,7 @@ export const WATER_TARGET_WORDS = {
 }
 
 /** "3 litres", "2.5 l", "3L", "3000ml", "3,000 ml", "3 litres of water": the amount in ml, or null. */
-export function readWaterAmountMl(said: string | null | undefined): number | null {
+function readWaterAmountMl(said: string | null | undefined): number | null {
   const t = String(said ?? '').toLowerCase().replace(/,(?=\d{3}\b)/g, '')
   const ml = /(\d+(?:\.\d+)?)\s*(?:ml|millilit(?:re|er)s?)\b/.exec(t)
   if (ml) return Math.round(Number(ml[1]))

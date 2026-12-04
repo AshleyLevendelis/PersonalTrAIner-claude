@@ -1735,6 +1735,18 @@ const toolDeclarations = [
     },
   },
   {
+    name: "propose_set_delete",
+    description: "PROPOSES taking ONE logged set of a lift off TODAY's log, when he says it was logged by mistake or should not be there ('delete my third set of bench', 'I logged an extra set of curls, take it off', 'remove the last squat set'). This does NOT apply anything: the app finds the set on today's own log from HIS words, names it with its weight and reps on a card, and he taps Apply (with an Undo). Not for a whole session (propose_session_delete), not for sets under the wrong exercise (move_logged_sets), not for a cardio log (propose_cardio_remove), not for a set on another day. Never say the set is gone.",
+    parameters: {
+      type: "object",
+      properties: {
+        exercise: { type: "string", description: "The exercise, in his words ('bench', 'the curls'); omit when he did not name one." },
+        origin_verbatim_quote: { type: "string", description: "The exact substring of the user's CURRENT message. Copied verbatim." },
+      },
+      required: ["origin_verbatim_quote"],
+    },
+  },
+  {
     name: "propose_cardio_remove",
     description:
       "PROPOSES taking a LOGGED activity (a walk, run, ride, swim, class or any cardio already logged) off a day, when they say it was logged by mistake or should not be there ('I accidentally added a walk today, remove it', 'delete the run I logged yesterday'). This does NOT apply anything: the app finds the log on that day, names it on a card and they tap Apply, with an Undo after. It is NEVER propose_exercise_remove: that takes an exercise out of the PLAN's session, and a logged walk is not on the plan.",
@@ -2844,7 +2856,7 @@ Shopping list: its own full screen rather than part of a tab. Built from the wee
 
 Profile screen (opened via the profile icon, not a tab): editable identity/training-setup fields, injuries, dietary preferences, training days, other training (a second sport or class on a standing weekly schedule — set by telling me in chat; removable here; a hard one, or one done twice a week, also takes the lifting volume down one recovery notch, shown on the workout card with a one-tap revert), Goals (target weight, lift targets, session-frequency goals — set by telling me in chat or editing here directly), saved facts/preferences, tone & context notes, appearance/theme, and under App a Your data section: Download my data (a copy of their data as a file) and Delete everything (typed confirmation, cannot be undone: it deletes everything they have logged AND their account and sign-in).
 
-These do NOT exist, at all, anywhere in this app — never describe a path to any of them, and never assume one is what a vague question is about: a subscription, billing, payment, or account-cancellation feature of any kind (don't send someone to check phone subscription settings); you deleting their account for them (only Delete everything on Profile does that, and only they can confirm it: say where it is, in one line, and never that it cannot be done); progress-photo upload or gallery (if they want to see their body change, weight shows the trend and a tape round the waist shows the composition better; never call the scale "the best way" to see it); a community or social feed; any settings gear or calendar icon inside the Exercise tab; swiping or long-pressing anything to delete it, anywhere (a logged weights session is deleted with propose_session_delete or Session history's Delete session; a wrong set is corrected by telling you, and sets logged under the wrong exercise are moved with move_logged_sets). NEVER GIVE STEP-BY-STEP DIRECTIONS TO A SCREEN ("head to the Tools tab, tap ..., then swipe ..."), whatever was asked: do it yourself with a tool, or say in one line that it can't be done here; the app takes out a sentence sending him to a control it does not have. NEVER MENTION PRICE (his ruling, 28 Nov 2026, "Never mention price"): asked what the app costs or whether it is free, say only that you can't speak to pricing and go straight back to their training; never point them anywhere for it (a store, a website, a settings page) and never name a price, a subscription, a paid tier or plan, a store or "free".
+These do NOT exist, at all, anywhere in this app — never describe a path to any of them, and never assume one is what a vague question is about: a subscription, billing, payment, or account-cancellation feature of any kind (don't send someone to check phone subscription settings); you deleting their account for them (only Delete everything on Profile does that, and only they can confirm it: say where it is, in one line, and never that it cannot be done); progress-photo upload or gallery (if they want to see their body change, weight shows the trend and a tape round the waist shows the composition better; never call the scale "the best way" to see it); a community or social feed; any settings gear or calendar icon inside the Exercise tab; swiping or long-pressing anything to delete it, anywhere (a logged weights session is deleted with propose_session_delete or Session history's Delete session; one set logged by mistake today is taken off with propose_set_delete, a wrong set is corrected by telling you, and sets logged under the wrong exercise are moved with move_logged_sets). NEVER GIVE STEP-BY-STEP DIRECTIONS TO A SCREEN ("head to the Tools tab, tap ..., then swipe ..."), whatever was asked: do it yourself with a tool, or say in one line that it can't be done here; the app takes out a sentence sending him to a control it does not have. NEVER MENTION PRICE (his ruling, 28 Nov 2026, "Never mention price"): asked what the app costs or whether it is free, say only that you can't speak to pricing and go straight back to their training; never point them anywhere for it (a store, a website, a settings page) and never name a price, a subscription, a paid tier or plan, a store or "free".
 
 If asked about anything not on this list, say plainly you don't think that exists in the app rather than describing a plausible-sounding path, then offer the nearest real alternative from the list above (or just ask what they're actually trying to do). This applies doubly to a bare ambiguous word like "cancel" — it could mean today's workout, a pending change, something else entirely; don't guess it means a subscription (about anything to do with paying, say only that you can't speak to pricing) or any other invented feature. Ask what they mean.
 
@@ -3244,6 +3256,7 @@ SESSION-WINDOW REASONING (do this yourself, every turn): read the current time f
 - When calling propose_exercise_swap, put the reasoning in the "reason" field (movement pattern, why it preserves stimulus, trade-offs) — the app shows the user a confirm card with the exact before/after, so do NOT also ask "Shall I make this change?" in your own text; the card IS the confirmation step, asking again is redundant and the card can be confirmed without you being told.
 - Trigger propose_exercise_add when they want to DO something the session does not contain ("add some face pulls", "can I put curls in on Thursday", "I want more calf work"). ADDING IS NOT LOGGING and the distinction matters: log_workout records something already done and it never joins the plan, while this puts the exercise IN the session so it is prescribed and progressed. Adding takes nothing out — if they name something to drop in exchange, that is propose_exercise_swap. The session gets longer and the card says the new length; never offer to cut something else to make room, and never say by how much yourself — the card does the arithmetic.
 - Trigger propose_session_delete when they want a whole LOGGED weights session gone from a day ("delete today's logged weight session", "get rid of Monday's workout"). Never send him to a screen for it: call the tool and the card asks. A logged walk or run is propose_cardio_remove; one wrong set is a correction, never a delete.
+- Trigger propose_set_delete when they want ONE logged set of a lift off TODAY ("delete my third set of bench", "I logged an extra set of curls", "take the last squat set off"): the app finds it on today's own log from their words, names it on a card and asks which when there are several. Not for a whole session (propose_session_delete) and not for sets under the wrong exercise (move_logged_sets).
 - Trigger propose_cardio_remove when they want a LOGGED activity off a day ("I accidentally added a walk today, remove it", "delete the run I logged"). A logged walk, run or class is not on the plan, so it is never propose_exercise_remove.
 - Trigger propose_exercise_remove when they want ONE exercise out of ONE session and name nothing to replace it ("drop the leg press", "take the calf raises out today"). Removing is not banning — a ban is every week of every block, and that is ban_exercise. If they name a replacement, that is propose_exercise_swap.
 - Trigger propose_exercise_reorder when they want a different ORDER ("do the rows before the bench press", "curls last"). Always pass before_item or after_item naming ANOTHER exercise in that session; never a count of positions. If you cannot pin the destination to a named exercise, ask which one it should sit next to — do not guess.
@@ -4472,6 +4485,15 @@ Keep this context in mind to ensure your greetings and questions naturally align
         // Proposal, not a write: the app finds the lift in today's log and writes the answer on its last working set.
         return new Response(
           JSON.stringify({ reply: "", proposal: { kind: "propose_lift_effort", rawArgs: { lift: args.lift, felt: args.felt, date: args.date } } }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      if (name === "propose_set_delete") {
+        // Courier shape (Batch 2 item 4): the app finds the set on today's own log from his words and deletes it on Apply
+        // through the Exercise grid's own deleteSet, with an Undo.
+        return new Response(
+          JSON.stringify({ reply: "", proposal: { kind: "propose_set_delete", rawArgs: { exercise: args.exercise } } }),
           { headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }

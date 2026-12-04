@@ -120,6 +120,7 @@ export const COACH_ACTIONS: Record<string, CoachAction> = {
   // A WHOLE LOGGED SESSION DELETED (his ruling 29 Nov 2026, "Delete, with Undo"): a log already made, so a past day is
   // fine (deleting a log is not an edit of the plan); never off a maybe. The card names the day and its sets first.
   propose_session_delete: { family: 'logging', screen: 'screen', card: 'propose_session_delete', rule: { words: ['definite'] } },
+  propose_set_delete: { family: 'logging', screen: 'screen', card: 'propose_set_delete', rule: none('a log already made; the set is read from his words and today\'s log, and named on the card before Apply') },
   propose_cardio_remove: { family: 'logging', screen: 'screen', card: 'propose_cardio_remove', rule: none('a log already made; the card names the log before Apply') },
   propose_circuit_log: { family: 'logging', screen: 'screen', card: 'propose_circuit_log', rule: none('built only from rounds, times and effort in his words (message-evidence)') },
   propose_cardio_log: { family: 'logging', screen: 'screen', card: 'propose_cardio_log', rule: none('past-tense cardio in his words (message-evidence)') },

@@ -1,0 +1,27 @@
+// ONE SET OFF TODAY'S LOG FROM THE CHAT: which set his words mean, or what to ask (Batch 2 item 4, 4 Dec 2026).
+// The browser half is verify:chat-set-delete. Run with: npm run test:set-delete-chat
+import { decideSetDelete, setLine } from '../src/lib/set-delete-chat'
+import type { ExerciseSetLog } from '../src/lib/types'
+
+let ran = 0, failures = 0
+const check = (name: string, ok: boolean, detail?: unknown) => { ran++; if (ok) console.log(`  ok: ${name}`); else { failures++; console.error(`  FAIL: ${name}${detail !== undefined ? ` — ${JSON.stringify(detail).slice(0, 300)}` : ''}`) } }
+const row = (name: string, n: number, kg: number, reps: number, extra: Partial<ExerciseSetLog> = {}): ExerciseSetLog => ({ user_id: 'u', date: '2026-12-04', exercise_name: name, exercise_id: name.toLowerCase().replace(/ /g, '-'), set_number: n, weight_kg: kg, reps_completed: reps, is_bodyweight: false, ...extra })
+const LOGS = [row('Barbell Bench Press', 1, 80, 8), row('Barbell Bench Press', 2, 80, 8), row('Barbell Bench Press', 3, 80, 7), row('Barbell Bench Press', 1, 40, 8, { is_warmup: true }), row('Barbell Bench Press', 3, 60, 10, { drop_index: 1 }), row('Dumbbell Curls', 1, 12, 12)]
+const pick = (ex: string, said: string) => decideSetDelete({ exercisePhrase: ex, userSaid: said, todayLogs: LOGS })
+const at = (d: ReturnType<typeof pick>) => d.kind === 'delete' ? [d.row.exercise_name, d.row.set_number, !!d.row.is_warmup, d.row.drop_index ?? 0] : d.say
+
+check('"delete my third set of bench": set 3, never its drop', JSON.stringify(at(pick('bench', 'delete my third set of bench'))) === JSON.stringify(['Barbell Bench Press', 3, false, 0]), at(pick('bench', 'delete my third set of bench')))
+check('"set 2": set 2', JSON.stringify(at(pick('bench', 'take set 2 of bench off'))) === JSON.stringify(['Barbell Bench Press', 2, false, 0]))
+check('"the last set": the last one on the log (a drop is part of its set, so the drop is the last row)', (at(pick('bench', 'remove the last set of bench')) as unknown[])[1] === 3)
+check('"a set of bench": asked which, every set named with its numbers', /^Which set of Barbell Bench Press: Set 1 · 80 kg × 8, Set 2 · 80 kg × 8, Set 3 · 80 kg × 7 or Set 3 drop · 60 kg × 10\?$/.test(String(at(pick('bench', 'delete a set of bench')))), at(pick('bench', 'delete a set of bench')))
+check('"my bench warm-up": the warm-up row', JSON.stringify(at(pick('bench', 'delete my bench warm-up'))) === JSON.stringify(['Barbell Bench Press', 1, true, 0]))
+check('one set on the exercise: that set', JSON.stringify(at(pick('curls', 'take my curls set off'))) === JSON.stringify(['Dumbbell Curls', 1, false, 0]))
+check('no exercise named with two logged: asked which exercise', /^Which exercise is the set on: Barbell Bench Press or Dumbbell Curls\?$/.test(String(at(pick('', 'delete the extra set')))))
+check('an exercise not on today\'s log (the model\'s guess): asked, never a card', pick('squats', 'delete my squat set').kind === 'ask')
+check('a name he gave that is not on today\'s log is asked about, never read as the one exercise there is', /^I can't see squats on today's log\./.test(String((decideSetDelete({ exercisePhrase: 'squats', userSaid: 'delete my squat set', todayLogs: [row('Dumbbell Curls', 1, 12, 12)] }) as { say?: string }).say)))
+check('a set number that is not there: asked, naming what is', /^I can't see set 5 of Barbell Bench Press today\./.test(String(at(pick('bench', 'delete set 5 of bench')))))
+check('nothing logged today: says so and where another day is handled', /^I can't see any sets logged today\./.test(String((decideSetDelete({ exercisePhrase: 'bench', userSaid: 'delete my bench set', todayLogs: [] }) as { say: string }).say)))
+check('a bodyweight set and a hold read plainly', setLine(row('Pull-Ups', 1, 0, 8, { is_bodyweight: true })) === 'Set 1 · bodyweight × 8' && setLine(row('Plank', 2, 0, 40, { unit: 'seconds', is_bodyweight: true })) === 'Set 2 · 40 s')
+
+console.log(`\n${ran} checks ran, ${failures} failed.`)
+if (failures > 0) process.exit(1)

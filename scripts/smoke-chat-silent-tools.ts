@@ -111,6 +111,9 @@ for (const [said, call, answer] of [
 const wt = await turn("set my water target to 3 litres", [{ call: { name: "propose_water_target", args: { ml: 3000, origin_verbatim_quote: "set my water target to 3 litres" } } }], {}, [])
 check("BATCH2 the water target arrives as its card, the model's number only a hint", wt.status === 200 && wt.body.proposal?.kind === "propose_water_target" && wt.body.proposal?.rawArgs?.ml === 3000, wt.body)
 
+const sd = await turn("delete my last set of bench", [{ call: { name: "propose_set_delete", args: { exercise: "bench", origin_verbatim_quote: "delete my last set of bench" } } }], {}, [])
+check("BATCH2 a set delete arrives as its card, carrying only the exercise in his words", sd.status === 200 && sd.body.proposal?.kind === "propose_set_delete" && sd.body.proposal?.rawArgs?.exercise === "bench", sd.body)
+
 console.log(`\n${ran} checks ran.`);
 if (failures > 0) { console.log(`${failures} FAILED.`); Deno.exit(1); }
 console.log("All silent-tool checks passed.");

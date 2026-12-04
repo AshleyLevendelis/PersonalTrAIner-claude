@@ -8222,6 +8222,21 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         const sd = await buildSessionDeleteProposal(result.proposal.rawArgs)
         if (sd.ok) built = { scopeKey: sd.scopeKey, preconditions: sd.preconditions, payload: sd.payload as unknown as Record<string, unknown>, diff: sd.diff }
         else refusal = sd.reason
+      } else if (result.proposal.kind === 'propose_set_delete') {
+        // ONE SET OFF TODAY'S LOG (Batch 2 item 4): which set, from his words and today's own log, or what to ask.
+        const { decideSetDelete, SET_DELETE_WORDS } = await import('@/lib/set-delete-chat')
+        const d = decideSetDelete({ exercisePhrase: String(result.proposal.rawArgs?.exercise ?? ''), userSaid: userSaid ?? '', todayLogs: activeSession.logs })
+        if (d.kind === 'ask') refusal = d.say
+        else {
+          const r = d.row
+          const key = { exerciseId: r.exercise_id ?? '', setNumber: r.set_number, isWarmup: !!r.is_warmup, dropIndex: r.drop_index ?? 0 }
+          built = {
+            scopeKey: `${profile.id}:propose_set_delete:${activeSession.date}:${key.exerciseId}:${key.setNumber}:${key.isWarmup}:${key.dropIndex}`,
+            preconditions: {},
+            payload: { date: activeSession.date, key, line: d.line, row: r as unknown as Record<string, unknown> },
+            diff: { lead: SET_DELETE_WORDS.lead(d.line), rows: [], reversible: true },
+          }
+        }
       } else if (result.proposal.kind === 'propose_cardio_remove' && result.proposal.rawArgs) {
         const cr = await buildCardioRemoveProposal(result.proposal.rawArgs)
         if (cr.ok) built = { scopeKey: cr.scopeKey, preconditions: cr.preconditions, payload: cr.payload as unknown as Record<string, unknown>, diff: cr.diff }
@@ -10056,6 +10071,20 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       rows = r.ok ? [{ label: `${payload.title}'s session`, detail: `${r.deleted.working} set${r.deleted.working === 1 ? '' : 's'}` }] : []
       undoToken = r.ok || partial ? row.id : undefined
       if (r.ok || partial) onLogsUpdated?.()
+    } else if (row.kind === 'propose_set_delete') {
+      // THE GRID'S OWN DELETE (SetGrid's handleDeleteSet calls the same deleteSet with the row's own kind), then the same
+      // refresh, so every screen reading today's sets follows. Only while the set is still on today's log.
+      const { SET_DELETE_WORDS } = await import('@/lib/set-delete-chat')
+      const p = row.payload as { date: string; key: { exerciseId: string; setNumber: number; isWarmup: boolean; dropIndex: number }; line: string }
+      const still = p.date === activeSession.date && activeSession.logs.some(l => (l.exercise_id ?? '') === p.key.exerciseId && l.set_number === p.key.setNumber && !!l.is_warmup === p.key.isWarmup && (l.drop_index ?? 0) === p.key.dropIndex)
+      let ok = false
+      if (still && profile.id && p.key.exerciseId) {
+        try { activeSession.deleteSet({ userId: profile.id, date: p.date, ...p.key }); activeSession.refresh(); ok = true } catch (err) { console.error('chat: the set did not delete', err) }
+      }
+      receipt = ok ? { landed: [p.line], failed: [] } : { landed: [], failed: [{ op: 'propose_set_delete', error: SET_DELETE_WORDS.failed }] }
+      title = ok ? RECEIPTS['propose_set_delete'].done : RECEIPTS['propose_set_delete'].failed
+      rows = ok ? [{ label: SET_DELETE_WORDS.done(p.line), detail: '' }] : []
+      undoToken = ok ? row.id : undefined
     } else if (row.kind === 'propose_cardio_remove') {
       // THE ROW'S OWN REMOVE (CardioSetRow): one road for the screen and the coach.
       const payload = row.payload as unknown as CardioRemovePayload
@@ -10627,6 +10656,15 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         const back = await restoreLoggedSession(deleted as import('@/lib/session-delete').DeletedSession).catch(() => ({ ok: false as const, reason: "Couldn't put it back. Try again in a moment." }))
         onLogsUpdated?.()
         if (!back.ok) return { refused: back.reason, keep: true }
+      } else if (row.kind === 'propose_set_delete') {
+        // PUT BACK EXACTLY THE ROW THAT WENT, through the grid's own log path; refused when a set with that key is back.
+        const { SET_DELETE_WORDS } = await import('@/lib/set-delete-chat')
+        const p = row.payload as { date: string; key: { exerciseId: string; setNumber: number; isWarmup: boolean; dropIndex: number }; row: Record<string, unknown> }
+        const r = p.row as unknown as ExerciseSetLog
+        if (p.date !== activeSession.date) return { refused: SET_DELETE_WORDS.undoFailed, keep: false }
+        if (activeSession.logs.some(l => (l.exercise_id ?? '') === p.key.exerciseId && l.set_number === p.key.setNumber && !!l.is_warmup === p.key.isWarmup && (l.drop_index ?? 0) === p.key.dropIndex)) return { refused: SET_DELETE_WORDS.undoStale, keep: false }
+        const back = activeSession.logSet({ userId: profile.id, date: p.date, weekNumber: (r as { week_number?: number | null }).week_number ?? activeSession.liveWeek, day: (r as { day?: string | null }).day ?? activeSession.dayName, exerciseId: p.key.exerciseId, exerciseName: r.exercise_name, setNumber: r.set_number, weightKg: r.weight_kg, repsCompleted: r.reps_completed, rpe: r.rpe ?? null, unit: r.unit, isBodyweight: r.is_bodyweight, isWarmup: !!r.is_warmup, dropIndex: r.drop_index ?? 0, addedLoadKg: (r as { added_load_kg?: number | null }).added_load_kg ?? null })
+        if (!back) return { refused: SET_DELETE_WORDS.undoFailed, keep: true }
       } else if (row.kind === 'propose_cardio_remove') {
         // Puts the log back as it was. AN UNDO IS A WRITE: one that did not save says so and keeps its button.
         const back = restoreCardioLog((row.payload as unknown as CardioRemovePayload).log)
