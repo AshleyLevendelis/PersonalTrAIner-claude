@@ -712,18 +712,20 @@ const awayTarget = (() => {
 ;(window as unknown as { __awayTarget: unknown }).__awayTarget = awayTarget
 // ?seenloaded=1 — EVERY LOADED LIFT ON TODAY'S CARD HAS BEEN DONE BEFORE (4 Dec 2026, the simulator's F8): a lift with no
 // log at all now opens as a find-your-weight session, where a warm-up may pass Set 1 as in the testing week. A driver
-// about an ORDINARY session gives each loaded lift one earlier working session, 3 sets at its printed weight for the
-// bottom of its range, two days before today. INPUT only: what the card makes of it is the app's.
+// about an ORDINARY session gives each loaded lift in the plan one earlier working session, 3 sets at its first printed
+// weight for the bottom of its range, the day before the plan began. INPUT only: what the card makes of it is the app's.
 const SEEN_LOADED = new URLSearchParams(location.search).get('seenloaded') === '1'
 const seenLoadedSeed = (() => {
   if (!SEEN_LOADED) return []
-  const liveWeekNo = getActiveMesocycleWeek(profile.created_at as string, anchorDate(), mesocycle.length)
-  const day = mesocycle.find(w => w.week_number === liveWeekNo)?.days.find(d => d.day === DAYS[todayIdx])
-  const when = new Date(anchorNowMs() - 2 * 86400000)
-  return (day?.exercises ?? []).filter(e => (e.suggested_load_kg ?? 0) > 0).flatMap((e, k) => [1, 2, 3].map(n => ({
-    id: `seen${k}-${n}`, user_id: PROFILE_ID, session_id: 'seen-sess', exercise_id: getExerciseId(e.name), exercise_name: e.name, set_number: n,
-    weight_kg: e.suggested_load_kg as number, reps_completed: Number(String(e.reps).split('-')[0].replace(/[^0-9]/g, '')) || 8,
-    is_bodyweight: false, is_warmup: false, completed_at: when.toISOString(), date: isoOf(when),
+  // The day before the plan began: before every "today" a driver can pick (?today=), and outside every week's count.
+  const when = new Date(new Date(profile.created_at as string).getTime() - 86400000)
+  const firstLoad = new Map<string, { kg: number; reps: number }>()
+  for (const w of mesocycle) for (const d of w.days) for (const e of d.exercises) {
+    if ((e.suggested_load_kg ?? 0) > 0 && !firstLoad.has(e.name)) firstLoad.set(e.name, { kg: e.suggested_load_kg as number, reps: Number(String(e.reps).split('-')[0].replace(/[^0-9]/g, '')) || 8 })
+  }
+  return [...firstLoad].flatMap(([name, v], k) => [1, 2, 3].map(n => ({
+    id: `seen${k}-${n}`, user_id: PROFILE_ID, session_id: 'seen-sess', exercise_id: getExerciseId(name), exercise_name: name, set_number: n,
+    weight_kg: v.kg, reps_completed: v.reps, is_bodyweight: false, is_warmup: false, completed_at: `${isoOf(when)}T10:0${n}:00.000Z`, date: isoOf(when),
   })))
 })()
 // The fixture's latest weigh-in date, which verify:home-weight counts its days from.

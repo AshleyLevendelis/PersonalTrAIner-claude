@@ -29,7 +29,7 @@ await load('dock=1')
 await ready()
 const target = await ev('window.__rampTarget')
 check('X0. the fixture names a day with a ramped, loaded lift', !!target?.date && !!target?.exercise, target)
-await load(`dock=1&today=${target.date}`)
+await load(`dock=1&today=${target.date}&seenloaded=1`)
 await ready()
 
 const head = await ev(`(() => ({ program: document.querySelector('[data-testid="program-pill"]')?.textContent?.trim() ?? null, week: document.querySelector('[data-testid="week-pill"]')?.textContent?.trim() ?? null, weekOpen: document.querySelector('[data-testid="week-pill"]')?.getAttribute('aria-expanded') ?? null, strip: document.querySelectorAll('[data-exercise-strip] [data-strip-day]').length }))()`)
