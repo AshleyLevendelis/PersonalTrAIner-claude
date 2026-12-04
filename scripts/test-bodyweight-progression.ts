@@ -257,8 +257,10 @@ const kneeStep = { name: 'Low Box Step-Up', sets: 3, reps: '8-10', rest: '60s' }
 const kneeCard = (block: number) => card({ 'low-box-step-up': [sess(3, [10, 10, 10])] }, { profile: { ...male, injuries: ['knees'] }, currentWeek: { ...HYP, block_number: block }, workout: { ...workout, exercises: [kneeStep] } })
 const [kneeB1, kneeB2] = [await kneeCard(1), await kneeCard(2)]
 check('4r. a flagged knee\'s step-up: no offer in the first block, an offer from the second', kneeB1.notes['Low Box Step-Up']?.bodyweight?.offerKg == null && kneeB2.notes['Low Box Step-Up']?.bodyweight?.kind === 'add_load', { kneeB1: kneeB1.notes, kneeB2: kneeB2.notes })
-const week1 = await card({ 'chin-ups': [sess(3, [10, 10, 10])] }, { liveWeek: 1 })
-check('4o. plan week 1 reads nothing (the card\'s standing rule)', Object.keys(week1.notes).length === 0, week1)
+// RE-ANCHORED 4 Dec 2026 (F8): week 1 is read when it is NOT a testing week (a plan that skipped it); a testing week 1
+// still reads nothing.
+const week1 = await card({ 'chin-ups': [sess(3, [10, 10, 10])] }, { liveWeek: 1, currentWeek: { ...HYP, week_number: 1, isCalibrationWeek: true } })
+check('4s. plan week 1 as a testing week reads nothing (the card\'s standing rule)', Object.keys(week1.notes).length === 0, week1)
 
 console.log('\n5. The row carries a taken offer; the Log set label says it is added')
 const row = (ex: object, added: Record<string, number>) => liveRowExercise(ex as never, { progressedLoads: {}, progressedAddedLoads: added, layoff: NO_LAYOFF }).rowEx

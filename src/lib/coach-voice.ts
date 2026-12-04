@@ -893,9 +893,9 @@ export function sameAsSet(setNumber: number): string {
  * THE NEXT SET MOVED BY THE REPS JUST DONE (his ruling 23 Nov 2026, "1"; set-nudge.ts). Says what he did and what
  * the box now holds, so the changed number is never mistaken for the plan's.
  */
-export function setNudgeLine(n: { reps: number; fromSet: number; kg: number; direction: 'up' | 'down' }): string {
+export function setNudgeLine(n: { reps: number; fromSet: number; kg: number; direction: 'up' | 'down'; atCeiling?: boolean }): string {
   return n.direction === 'up'
-    ? `${n.reps} reps on set ${n.fromSet}, so up to ${n.kg} kg`
+    ? `${n.reps} reps on set ${n.fromSet}, so up to ${n.kg} kg${n.atCeiling ? ', as heavy as this goes' : ''}`
     : `${n.reps} reps on set ${n.fromSet}, so down to ${n.kg} kg`
 }
 

@@ -135,11 +135,58 @@ export interface WorkingSetContext {
    * thrown away by a heuristic that is no longer needed.
    */
   sessionDeclaresWarmups?: boolean
+  /**
+   * True for a date whose PLAN day does not hold this lift (his own workout on a free day). planSessionSets reads past
+   * such a session unless it is heavier and at the plan's reps. Absent: every session is the plan's (the old reading).
+   */
+  offPlan?: (date: string) => boolean
 }
+
+/**
+ * THE PLAN'S EVIDENCE FOR A LIFT (the lead, 4 Dec 2026, the simulator's F6: 375 of 458 people with the habit). A
+ * lighter workout of his own on a rest day became the lift's "last session" and the plan's next card followed it down
+ * (an RDL 6 -> 5 kg a hand, "Same 5kg next time"). CSCS (the lead's): a deliberately lighter day of his own says nothing
+ * about what the plan's sets can carry. So a session on a date whose plan day does not hold the lift is read past, back
+ * to the plan's own, unless it was AT LEAST AS HEAVY as the session before it and done at the plan's reps (then it is
+ * evidence, and counts). One rule, for every reader of "last time" on the plan's card: the loaded lift, the belt and
+ * the bodyweight lift. NAMED LIMIT: the plan day is the date's weekday, so a plan session he MOVED to another weekday
+ * reads as off the plan; it is read unless it was lighter than the session before it or short of the plan's reps.
+ */
+export async function planSessionSets(
+  read: (before: string) => Promise<ExerciseSetLog[]>,
+  before: string,
+  offPlan?: (date: string) => boolean,
+  repRangeLow?: number,
+): Promise<ExerciseSetLog[]> {
+  let sets = await read(before)
+  for (let i = 0; i < 8 && offPlan && sets.length > 0 && sets[0].date && offPlan(sets[0].date); i++) {
+    const earlier = await read(sets[0].date)
+    if (earlier.length === 0) break
+    // AT LEAST AS HEAVY, not only heavier: a plan session he MOVED to another weekday is done at the plan's weight, and
+    // a bodyweight lift weighs nothing either way; read past, both were lost (the simulator's P2, 69 people with moved
+    // sessions). A lighter session of his own (the habit F6 measured) is still read past.
+    const notLighter = maxWorkingWeight(sets) >= maxWorkingWeight(earlier)
+    const atPlanReps = repRangeLow == null || sets.every(x => x.reps_completed >= repRangeLow)
+    if (notLighter && atPlanReps) break
+    sets = earlier
+  }
+  return sets
+}
+
+/**
+ * THE DAY THE APP STARTED MARKING WARM-UP ROWS (his ruling 17 Sep 2026). Every row logged since says what it is: a
+ * build-up is marked and the last-session read drops it, so a row left is a working set.
+ */
+const WARMUP_ROWS_MARKED_FROM = '2026-09-17'
 
 export function workingSetsOf(sets: ExerciseSetLog[], ctx: WorkingSetContext = {}): ExerciseSetLog[] {
   // THE SESSION ALREADY SAID. Nothing below is an improvement on being told.
   if (ctx.sessionDeclaresWarmups) return sets
+  // A LOGGED WORKING SET IS NEVER RECLASSIFIED BY WEIGHT (the lead, 4 Dec 2026, the user simulator's F1: 306 of 3,000
+  // people). A session the set nudge raised (22.5, 25, 27.5 kg) read set 1 as build-up under the top's floor, counted
+  // 2 of 3 working sets, and the card fell back to the printed number for good: the lift stopped progressing. Since
+  // warm-up rows exist, the log says which rows are working; the inference below is for sessions from before them.
+  if (sets.length > 0 && sets.every(s => (s.date ?? '') >= WARMUP_ROWS_MARKED_FROM)) return sets
   const top = maxWorkingWeight(sets)
   if (top <= 0) return sets
 
@@ -290,8 +337,16 @@ export interface DoubleProgressionRecommendation {
 
 /** How the lift felt: the effort on its LAST working set, where the question is asked and where fatigue shows. */
 export function sessionEffort(working: ExerciseSetLog[]): LiftEffort | null {
-  const last = [...working].sort((a, b) => b.set_number - a.set_number)[0]
-  return last ? effortFromRpe(last.rpe) : null
+  // THE LIFT'S ANSWER, WHEREVER IT SITS (the lead, 4 Dec 2026, the simulator's F7: 326 of 449 people with the habit):
+  // a set added after Finish carries no answer and is the LAST set, so "Too easy" was read off the new set as nothing
+  // and no find-your-weight day followed. The answer is the last working set that CARRIES one, except the testing
+  // week's "How was set 1?" (stored on set 1 with later sets after it): that is a probe of one set, not the lift's answer.
+  const ordered = [...working].sort((a, b) => b.set_number - a.set_number)
+  const carrying = ordered.find(s => s.rpe != null)
+  if (!carrying) return null
+  const firstSet = Math.min(...working.map(s => s.set_number))
+  if (carrying.set_number === firstSet && ordered.length > 1) return null
+  return effortFromRpe(carrying.rpe)
 }
 
 /** One search step up from a weight that was too easy: 10%, and never less than one real step. */
@@ -405,7 +460,8 @@ export async function getDoubleProgressionRecommendation(
   ctx: WorkingSetContext = {},
 ): Promise<DoubleProgressionRecommendation | null> {
   const exerciseId = getExerciseId(exerciseName)
-  const sessionSets = await getLastSessionSets(profileId, exerciseId, sessionDate)
+  const read = (before: string) => getLastSessionSets(profileId, exerciseId, before)
+  const sessionSets = await planSessionSets(read, sessionDate, ctx.offPlan, ctx.repRangeLow)
   if (sessionSets.length === 0) return null
 
   // Build-up rows out before either question is asked — they are what froze
@@ -425,7 +481,7 @@ export async function getDoubleProgressionRecommendation(
     // before it was the "too easy" one, the heaviest set IS the answer that session went looking for.
     const searchDate = sessionSets[0]?.date
     if (sessionSets.length < ctx.prescribedSets || !searchDate) return null
-    const before = workingSetsOf(await getLastSessionSets(profileId, exerciseId, searchDate), ctx)
+    const before = workingSetsOf(await planSessionSets(read, searchDate, ctx.offPlan, ctx.repRangeLow), ctx)
     if (sessionEffort(before) !== 'easy') return null
     const found = maxWorkingWeight(sessionSets)
     const feltAfter = sessionEffort(sessionSets)
@@ -439,7 +495,11 @@ export async function getDoubleProgressionRecommendation(
   }
   const lastWeight = maxWorkingWeight(working)
   const lastDate = working[0]?.date
-  const fellShortOf = (sets: ExerciseSetLog[]) => ctx.repRangeLow != null && sets.some(s => s.reps_completed < ctx.repRangeLow!)
+  // THE PRESCRIBED SETS ARE THE EVIDENCE (4 Dec 2026, the simulator's P9 after F7): a set added after Finish counts as
+  // volume (his "Add to it"), but one done tired and short of the range must not turn his "Too easy" into a hold.
+  const prescribedOnly = (sets: ExerciseSetLog[]) => ctx.prescribedSets != null && sets.length > ctx.prescribedSets
+    ? [...sets].sort((a, b) => a.set_number - b.set_number).slice(0, ctx.prescribedSets) : sets
+  const fellShortOf = (sets: ExerciseSetLog[]) => ctx.repRangeLow != null && prescribedOnly(sets).some(s => s.reps_completed < ctx.repRangeLow!)
   const effort = sessionEffort(working)
   const fellShort = fellShortOf(working)
   const said = { effort, fellShort, lastDate }
@@ -449,7 +509,7 @@ export async function getDoubleProgressionRecommendation(
   /** The session before the last one, read only where a rule needs two running. */
   const sessionBefore = async (): Promise<ExerciseSetLog[]> => {
     if (!lastDate) return []
-    const before = workingSetsOf(await getLastSessionSets(profileId, exerciseId, lastDate), ctx)
+    const before = workingSetsOf(await planSessionSets(read, lastDate, ctx.offPlan, ctx.repRangeLow), ctx)
     return ctx.prescribedSets != null && before.length < ctx.prescribedSets ? [] : before
   }
 
@@ -478,7 +538,7 @@ export async function getDoubleProgressionRecommendation(
       note: `Too easy last time, so today starts at ${weightKg}kg. Go up again if it's still easy: your heaviest good set becomes your weight.` }
   }
 
-  const hitTopOnAllSets = working.every(s => s.reps_completed >= prescribedRepRangeHigh && !repsLookImpossible(s.reps_completed, prescribedRepRangeHigh))
+  const hitTopOnAllSets = prescribedOnly(working).every(s => s.reps_completed >= prescribedRepRangeHigh && !repsLookImpossible(s.reps_completed, prescribedRepRangeHigh))
   if (hitTopOnAllSets) {
     // CLEARLY OUTGROWN (18 Nov 2026, outgrown.ts): far past the top on every set moves more than one step.
     const big = ctx.repRangeLow != null ? outgrownWeightKg(lastWeight, working.map(s => s.reps_completed), ctx.repRangeLow, prescribedRepRangeHigh, increment) : null
@@ -637,9 +697,11 @@ export async function getAddedLoadProgression(
   exerciseName: string,
   sessionDate: string,
   prescribedRepRangeHigh: number,
-  opts: { allowance?: BodyweightAllowance | null; prescribedSets?: number; repRangeLow?: number; planAddedKg?: number | null } = {},
+  opts: { allowance?: BodyweightAllowance | null; prescribedSets?: number; repRangeLow?: number; planAddedKg?: number | null; offPlan?: (date: string) => boolean } = {},
 ): Promise<AddedLoadProgression | null> {
-  const rows = await getLastSessionSets(profileId, getExerciseId(exerciseName), sessionDate)
+  const exerciseId = getExerciseId(exerciseName)
+  // His own lighter workout is read past, as for a loaded lift (planSessionSets, F1).
+  const rows = await planSessionSets(before => getLastSessionSets(profileId, exerciseId, before), sessionDate, opts.offPlan)
   const belted = rows.filter(r => (r.added_load_kg ?? 0) > 0)
   if (belted.length === 0) return null
   const lastAddedKg = Math.max(...belted.map(r => r.added_load_kg ?? 0))

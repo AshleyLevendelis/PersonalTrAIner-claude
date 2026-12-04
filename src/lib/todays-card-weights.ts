@@ -6,10 +6,10 @@
 // liveRowExercise, which puts those numbers on the row (and eases a printed weight after a break).
 // ---------------------------------------------------------------------------
 
-import { getDoubleProgressionRecommendation, sessionEffort, withWorkingLoadKg, cardLoadFor, type DoubleProgressionRecommendation, type WorkingSetContext } from './progression-engine'
+import { getDoubleProgressionRecommendation, sessionEffort, planSessionSets, withWorkingLoadKg, cardLoadFor, type DoubleProgressionRecommendation, type WorkingSetContext } from './progression-engine'
 import { bodyweightNextStep, addedLoadSourceFor, hangPhrase, BODYWEIGHT_REP_CEILING, type BodyweightStep, type BodyweightStepKind, type AddedLoadSource, type BodyweightAllowance, type BodyweightSession } from './bodyweight-progression'
 import { kitItemsFor } from './kit-list'
-import { isExternallyLoaded, addedLoadAllowance, statedImplementKg } from './load-prescription'
+import { isExternallyLoaded, addedLoadAllowance, statedImplementKg, prescribeLoad } from './load-prescription'
 import { getFlaggedJoints } from './exercise-plan'
 import { PHASE_CONFIGS } from './periodization'
 import { repRange } from './set-nudge'
@@ -20,7 +20,7 @@ import { lateInPregnancy, PREGNANCY_HOLD_NOTE } from './health-conditions'
 import { prescribedRepsHigh } from './set-plausibility'
 import { getExerciseEntry, getExerciseId, isIndicatedFor, type ExerciseEntry } from './exercise-db'
 import { getLastSessionSets } from './set-log-store'
-import type { Exercise, MesocycleWeek, UserProfile, WorkoutDay } from './types'
+import type { Exercise, ExerciseSetLog, MesocycleWeek, UserProfile, WorkoutDay } from './types'
 import type { RelatedCardArgs, RelatedCardWeight } from './related-lift-price'
 
 /** `related`: the lift the number came from, when today's weight is a related lift's (related-lift-price.ts). */
@@ -79,10 +79,64 @@ export interface CardWeightsReads {
   lastSessionSets: typeof getLastSessionSets
   recommendation: typeof getDoubleProgressionRecommendation
 }
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const REAL_READS: CardWeightsReads = { lastSessionSets: getLastSessionSets, recommendation: getDoubleProgressionRecommendation }
 
 export async function todaysCardWeights({ profileId, today, liveWeek, workout, liveWeekPlan, mesocycle, planCreatedAt, currentWeek, profile, layoff }: CardWeightsInput, reads: CardWeightsReads = REAL_READS): Promise<CardWeights> {
-  if (!profileId || liveWeek <= 1 || !workout || workout.exercises.length === 0) return NONE
+  // WEEK 1 IS READ ONLY WHEN IT IS NOT A TESTING WEEK (4 Dec 2026, F8): a plan that skipped the testing week (he gave
+  // his lifts) prices week 1's other lifts from the table, and their first session must open as a search too.
+  if (!profileId || !workout || workout.exercises.length === 0) return NONE
+  if (liveWeek <= 1 && (!currentWeek || currentWeek.isCalibrationWeek)) return NONE
+  // THE FIRST SESSION AFTER A DELOAD STARTS FROM WHAT HE LIFTED (the lead, 4 Dec 2026, the simulator's F2: 1,086 of
+  // 3,000). A deload logs its own (fewer) sets, today's block prescribes more, so the "a whole session" rule found no
+  // complete session and returned nothing: the card fell to the plan's untested estimate, +30-50% with no word (a
+  // kettlebell deadlift 12 -> 20 kg). The deload session is complete against the DELOAD's own sets, and cardLoadFor's
+  // back-from-a-deload rule (the block's: about where he was before it, never above the plan) takes it from there.
+  // THE PLAN'S OWN SESSIONS ARE ITS EVIDENCE (planSessionSets, the simulator's F6): a date whose plan day does not hold
+  // the lift (his own workout on a free day) is read past unless it was heavier at the plan's reps.
+  const offPlanFor = (name: string) => (date: string): boolean => {
+    const then = planDaysForDate(date, today, liveWeekPlan, mesocycle ?? undefined, planCreatedAt ?? undefined)
+    // No plan to read is not evidence that a session was off it: unknown reads as the plan's (the old reading).
+    if (!then || then.days.length === 0) return false
+    const weekday = WEEKDAYS[new Date(`${date}T12:00:00Z`).getUTCDay()]
+    const day = then.days.find(d => d.day === weekday)
+    return !day?.exercises.some(e => e.name === name)
+  }
+  const ctxFor = (ex: Exercise): WorkingSetContext => ({ ...workingCtx(ex), offPlan: offPlanFor(ex.name) })
+  const planLast = (ex: Exercise, id: string, before: string) =>
+    planSessionSets(b => reads.lastSessionSets(profileId, id, b).catch(() => []), before, offPlanFor(ex.name), parseRepsLow(ex.reps))
+  // A LIFT'S FIRST SESSION IS A FIND-YOUR-WEIGHT SESSION (the lead, 4 Dec 2026, the simulator's F8: "says advanced, is
+  // really novice" started at a median 1.37 x his true 10-rep weight). CSCS (the lead's): a first exposure to a loaded lift
+  // with no log and no testing week must not exceed what a mis-rated lifter can do safely, so it opens at no more than
+  // the testing week's price for his level at today's reps and effort (the plan's own testing-week pricing), and the
+  // card says to find the weight: the build-up and "How was set 1?" catch an overclaimed level, and later weeks climb
+  // from his log. Never a weight he told the app, never in the testing week (it is already that price) or a deload.
+  const firstExposure = async (ex: Exercise): Promise<{ kg: number; note: string } | null> => {
+    const entry = getExerciseEntry(ex.name)
+    const printed = ex.suggested_load_kg
+    if (!entry || !profile || printed == null || !isExternallyLoaded(entry) || ex.load_source === 'known_weight') return null
+    // Not the first session back from a break either: its printed number is already eased, and labelled so.
+    if (currentWeek?.isCalibrationWeek || currentWeek?.is_deload || layoff.band !== 'none') return null
+    const id = ex.id ?? getExerciseId(ex.name)
+    // A FAILED READ IS NOT "NEVER LOGGED": the store answers a failure from the phone's queue alone unless asked to throw.
+    const ever = await reads.lastSessionSets(profileId, id, today, { throwOnFail: true }).catch(() => null)
+    if (ever == null || ever.length > 0) return null
+    const price = prescribeLoad(entry, profile, { targetRpeLabel: ex.intensity || '', isFirstBlock: true, isCalibrationWeek: true, sets: ex.sets, repRangeLabel: ex.reps }).starting_weight_kg
+    if (price == null || !(price < printed)) return null
+    return { kg: price, note: `First time on this lift: start at ${price}kg and find your weight. Go up if set 1 is easy; your best good set becomes your weight.` }
+  }
+  const afterDeloadRecommendation = async (ex: Exercise): Promise<DoubleProgressionRecommendation | null> => {
+    if (ex.suggested_load_kg == null) return null
+    const id = ex.id ?? getExerciseId(ex.name)
+    const last = await planLast(ex, id, today)
+    const lastDate = last[0]?.date
+    if (!lastDate) return null
+    const then = planDaysForDate(lastDate, today, liveWeekPlan, mesocycle ?? undefined, planCreatedAt ?? undefined)
+    const thenWeek = then?.week != null ? mesocycle?.find(w => w.week_number === then.week) : undefined
+    const thenSlot = then?.days.flatMap(d => d.exercises).find(e => e.name === ex.name)
+    if (!thenWeek?.is_deload || !thenSlot) return null
+    return reads.recommendation(profileId, ex.name, today, parseRepsHigh(ex.reps), { ...ctxFor(ex), prescribedSets: Math.min(ex.sets, thenSlot.sets) })
+  }
   const results = await Promise.all(
     // A pull-up's suggested_load_kg is null, so this filter meant the
     // progression engine was NEVER asked about the four lifts that take
@@ -97,16 +151,20 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
         // person, priced the same on every route (checkDoubleProgression already leaves primers out).
         && getExerciseEntry(ex.name)?.mechanics_tier !== 'primer')
       .map(async ex => {
-        if (isBodyweightRepLift(ex)) return bodyweightCard(reads, { profileId, ex, today, profile, mesocycle, currentWeek, layoff, liveWeekPlan, planCreatedAt })
+        if (isBodyweightRepLift(ex)) return bodyweightCard((id, before) => planLast(ex, id, before), { profileId, ex, today, profile, mesocycle, currentWeek, layoff, liveWeekPlan, planCreatedAt })
         // ONE RULE FOR A BELT (the lead's review, MUST 1): the plan-printed belt is read by the same card rule as one
         // he built himself (offers never applied, "Too hard" holds and twice comes down, the caps, every prescribed set).
-        if (ex.suggested_added_load_kg != null) return bodyweightCard(reads, { profileId, ex, today, profile, mesocycle, currentWeek, layoff, liveWeekPlan, planCreatedAt })
-        const rec = await reads.recommendation(profileId, ex.name, today, parseRepsHigh(ex.reps), workingCtx(ex))
+        if (ex.suggested_added_load_kg != null) return bodyweightCard((id, before) => planLast(ex, id, before), { profileId, ex, today, profile, mesocycle, currentWeek, layoff, liveWeekPlan, planCreatedAt })
+        const rec = await reads.recommendation(profileId, ex.name, today, parseRepsHigh(ex.reps), ctxFor(ex))
+          ?? await afterDeloadRecommendation(ex)
         if (rec || ex.suggested_load_kg == null) return [ex.name, rec, 'load'] as const
         // NEVER LOGGED: priced from the same lift on the other free-weight implement, if he has logged that
         // (related-lift-price.ts, 30 Nov 2026). Only an estimate is raised: a number he told us at setup stands.
-        const related = await relatedCardWeight(reads, { profileId, ex, today, profile, layoff, currentWeek })
-        return [ex.name, related, 'related'] as const
+        // ...and with no related lift, a first exposure (F8). Both under the one budget: a read that never answers
+        // keeps the printed number, which is the safe side.
+        const priced = await relatedCardWeight(reads, { profileId, ex, today, profile, layoff, currentWeek }, () => firstExposure(ex))
+        if (priced && 'fromName' in priced) return [ex.name, priced, 'related'] as const
+        return [ex.name, priced, 'first'] as const
       })
 )
     const nextLoads: Record<string, number> = {}
@@ -120,6 +178,12 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
         // The belt the row carries today (last time's, capped, or brought down a step): the row, the box and the
         // coach read it from here. A raise is never put here: it is offered.
         if (step.rowAddedKg != null) nextAdded[name] = step.rowAddedKg
+        continue
+      }
+      if (kind === 'first') {
+        const f = rec as { kg: number; note: string }
+        nextLoads[name] = f.kg
+        nextNotes[name] = { note: f.note, didProgress: false, findWeight: true }
         continue
       }
       if (kind === 'related') {
@@ -137,8 +201,10 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
       // easing bands the weight comes down from LAST time's weight.
       // ...AND THE SAME FOR ONE LIFT THAT HAS BEEN AWAY WHILE TRAINING WENT ON (18 Nov 2026, liftLayoff): the
       // stronger of the whole-training break and this lift's own gap. Its note says how long, never "your break".
+      // THE DELOAD ALWAYS WINS (the lead, 4 Dec 2026, the simulator's F3: 639 of 3,000): a lift last done two weeks
+      // ago took this lift's own "Held at X" BEFORE the deload's rule, so a deload week showed the full weight or more.
       const lay = liftLayoff(layoff, (rec as { lastDate?: string | null }).lastDate ?? null, today)
-      if (lay.band !== 'none') {
+      if (lay.band !== 'none' && !currentWeek?.is_deload) {
         const say = (from: number, to: number) => lay.perLift ? staleLiftNote(lay.daysAway, from, to, false) : layoffLiftNote(lay, from, to, false)
         const last = (rec as { lastWeightKg: number }).lastWeightKg
         const eased = layoffWeightFrom(last, lay, getExerciseEntry(name))
@@ -248,13 +314,13 @@ export function bodyweightAllowanceOf(ex: Exercise, ctx: { profile: UserProfile 
  * from a deload, a testing week or a different rep range is no history (the loaded path's lastWasDeload rule).
  */
 async function bodyweightCard(
-  reads: CardWeightsReads,
+  lastSessionSets: (exerciseId: string, before: string) => Promise<ExerciseSetLog[]>,
   { profileId, ex, today, profile, mesocycle, currentWeek, layoff, liveWeekPlan, planCreatedAt }: { profileId: string; ex: Exercise; today: string; profile: UserProfile | null | undefined; mesocycle: MesocycleWeek[] | null | undefined; currentWeek: MesocycleWeek | undefined; layoff: LayoffStatus; liveWeekPlan: CardWeightsInput['liveWeekPlan']; planCreatedAt: CardWeightsInput['planCreatedAt'] },
 ) {
   const range = repRange(ex.reps)
   if (!range || currentWeek?.is_deload || currentWeek?.isCalibrationWeek) return [ex.name, null, 'bodyweight'] as const
   const id = ex.id ?? getExerciseId(ex.name)
-  const last = await reads.lastSessionSets(profileId, id, today).catch(() => [])
+  const last = await lastSessionSets(id, today)
   if (last.length === 0) return [ex.name, null, 'bodyweight'] as const
   const lastDate = last[0]?.date ?? null
   if (liftLayoff(layoff, lastDate, today).band !== 'none') return [ex.name, null, 'bodyweight'] as const
@@ -278,12 +344,12 @@ async function bodyweightCard(
   let rows = last
   let kind = kindOf(lastDate)
   for (let i = 0; i < 6 && kind === 'paused' && rows.length > 0; i++) {
-    rows = await reads.lastSessionSets(profileId, id, rows[0].date).catch(() => [])
+    rows = await lastSessionSets(id, rows[0].date).catch(() => [])
     kind = rows.length > 0 ? kindOf(rows[0].date) : 'older'
   }
   const beltIn = (r: typeof last) => { const kg = r.map(x => x.added_load_kg ?? 0).filter(v => v > 0); return kg.length ? Math.max(...kg) : null }
   const lastSession = kind === 'same' ? session(rows) : null
-  const beforeRows = kind === 'same' && rows[0]?.date ? await reads.lastSessionSets(profileId, id, rows[0].date).catch(() => []) : []
+  const beforeRows = kind === 'same' && rows[0]?.date ? await lastSessionSets(id, rows[0].date).catch(() => []) : []
   const entry = getExerciseEntry(ex.name)
   const step = bodyweightNextStep({
     last: lastSession,
@@ -306,7 +372,7 @@ async function bodyweightCard(
  * relatedCardWeight), loaded on demand so they stay off the first paint. A chunk that cannot load (no signal) leaves the
  * printed number, which is the safe side; nothing else is caught.
  */
-async function relatedCardWeight(reads: CardWeightsReads, args: RelatedCardArgs): Promise<RelatedCardWeight | null> {
+async function relatedCardWeight<F>(reads: CardWeightsReads, args: RelatedCardArgs, orElse?: () => Promise<F | null>): Promise<RelatedCardWeight | F | null> {
   // A BUDGET, NOT A WAIT (30 Nov 2026, found by verify:moved-edit): every coach offer and today's card wait on this
   // function, and a slow read here held a coach offer back by seconds. Past the budget the printed number stands,
   // which is the safe side, and nothing else on the card waits longer than it did before.
@@ -315,7 +381,7 @@ async function relatedCardWeight(reads: CardWeightsReads, args: RelatedCardArgs)
   const work = (async () => {
     let mod: typeof import('./related-lift-price')
     try { mod = await import('./related-lift-price') } catch { return null }
-    return mod.relatedCardWeight(reads, args)
+    return (await mod.relatedCardWeight(reads, args)) ?? (orElse ? await orElse() : null)
   })()
   try { return await Promise.race([work, budget]) } finally { clearTimeout(timer) }
 }

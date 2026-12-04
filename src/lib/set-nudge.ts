@@ -14,7 +14,7 @@
 // a warm-up, a drop or a bodyweight set; and never past a stated kit limit.
 // ---------------------------------------------------------------------------
 
-import { nextSetRungsKg, probeNextKg, plateStepKg, statedCeilingKg, loadingMode } from './load-prescription'
+import { nextSetRungsKg, probeNextKg, plateStepKg, statedCeilingKg, loadingMode, effectiveLoadingCeilingKg, getLoadingCeilingKg, categorize } from './load-prescription'
 import { outgrownWeightKg } from './outgrown'
 import type { ExerciseEntry } from './exercise-db'
 import type { UserProfile } from './types'
@@ -35,6 +35,8 @@ export interface SetNudge {
   direction: 'up' | 'down'
   fromSet: number
   reps: number
+  /** The nudge stopped at the implement's ceiling (or his stated limit): the line says so. */
+  atCeiling?: boolean
 }
 
 /** "9-11" -> [9, 11], "8" -> [8, 8]; null for a timed or distance prescription ("30s", "40m") or none. */
@@ -77,8 +79,15 @@ export function setNudgeFor(input: {
   if (reps >= hi + NUDGE_UP_OVER_TOP) {
     if (input.noUp) return null
     const oneStep = nextSetRungsKg(carry.kg, input.entry, input.profile)[0]
-    const kg = followUpKg(carry.kg, reps, lo, hi, oneStep, input.entry, input.profile)
-    return kg != null && kg > carry.kg ? { kg, direction: 'up', fromSet: carry.fromSet, reps } : null
+    const wanted = followUpKg(carry.kg, reps, lo, hi, oneStep, input.entry, input.profile)
+    // NEVER PAST THE IMPLEMENT (the lead, 4 Dec 2026, the simulator's F4: 147 of 3,000, a dumbbell hip thrust nudged to
+    // 56-60 kg over a 48 kg dumbbell, a Russian twist to 14 over 12): the nudge checked his stated limit only. Every
+    // path clamps to the ceiling, and the line says it stopped there.
+    const ceiling = input.entry
+      ? (input.profile ? effectiveLoadingCeilingKg(input.entry, categorize(input.entry), input.profile) : getLoadingCeilingKg(input.entry, categorize(input.entry)))
+      : Infinity
+    const kg = wanted == null ? null : Math.min(wanted, ceiling)
+    return kg != null && kg > carry.kg ? { kg, direction: 'up', fromSet: carry.fromSet, reps, ...(kg < wanted! ? { atCeiling: true } : {}) } : null
   }
   if (reps <= lo - NUDGE_DOWN_UNDER_BOTTOM) {
     const kg = probeNextKg(carry.kg, 'hard', input.entry, input.profile)

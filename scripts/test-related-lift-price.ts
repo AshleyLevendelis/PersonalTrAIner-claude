@@ -111,7 +111,9 @@ const timedOut = await todaysCardWeights({ profileId: 'p1', today: TODAY, liveWe
 check('6f3. the lift\'s own read timing out leaves the printed number (a failed read is not "never logged")', timedOut.loads['Barbell Bench Press'] == null, timedOut)
 const preg = { ...(male as object), gender: 'female', health_conditions: ['pregnancy'], due_date: '2027-01-10' }
 const late = await card({ profile: preg })
-check('6g. M3: from 28 weeks pregnant no related price goes over the printed plan', late.loads['Barbell Bench Press'] == null, late)
+// RE-ANCHORED 4 Dec 2026 (F8): a lift never logged now opens at the testing week's price when no related price stands,
+// which can only be at or under the printed plan. The property held is the one named: never OVER the printed plan.
+check('6g. M3: from 28 weeks pregnant no related price goes over the printed plan', late.loads['Barbell Bench Press'] == null || (late.loads['Barbell Bench Press'] <= 52.5 && !late.notes['Barbell Bench Press']?.related), late)
 const capped = { ...(male as object), equipment_access: 'home_basic', dumbbell_max_kg: 22, max_dumbbell_kg: 22 }
 const dbRow = { name: 'Dumbbell Bench Press', sets: 3, reps: '8-10', rest: '90s', tier: 'tier_2_secondary', suggested_load_kg: 14, load_source: 'estimate' } as never
 const dbCard = await todaysCardWeights({ profileId: 'p1', today: TODAY, liveWeek: 3, workout: { day: 'Monday', focus: 'Push', exercises: [dbRow] }, liveWeekPlan: [], mesocycle: [], planCreatedAt: '2026-11-01', currentWeek: { week_number: 3, is_deload: false }, profile: capped, layoff: NO_LAYOFF } as never,

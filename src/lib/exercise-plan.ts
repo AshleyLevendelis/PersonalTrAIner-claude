@@ -4365,9 +4365,16 @@ function substituteFloorClampedIsolation(
     if (!sibling) continue
 
     const ex = exercises[i]
-    const load = prescribeLoad(sibling, profile, { targetRpeLabel: ex.intensity, isFirstBlock: true, sets: ex.sets })
+    // A DIFFERENT KIND OF PRESCRIPTION IS RE-DERIVED (the lead, 4 Dec 2026, the simulator's F5): a trap bar carry too
+    // heavy at the empty bar became a Farmer Squat Hold that kept the carry's "40m", and every week after read it on
+    // a timed hold. Where the sibling's prescription differs, its own sets, reps and rest are written (the shared
+    // fixedUnitPrescription, as a swap does).
+    const typeChanged = (sibling.prescription_type ?? 'reps') !== (entry.prescription_type ?? 'reps')
+    const fixed = typeChanged ? fixedUnitPrescription(sibling, profile.session_duration_preference) : null
+    const load = prescribeLoad(sibling, profile, { targetRpeLabel: ex.intensity, isFirstBlock: true, sets: fixed?.sets ?? ex.sets })
     exercises[i] = {
       ...ex,
+      ...(fixed ? { sets: fixed.sets, reps: fixed.reps, rest: fixed.rest } : {}),
       id: sibling.id,
       name: sibling.name,
       prescription_type: sibling.prescription_type,
