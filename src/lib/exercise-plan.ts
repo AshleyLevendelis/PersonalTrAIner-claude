@@ -5,7 +5,7 @@ import type {
   ConstraintTrace, ConstraintTraceEntry, PlanResult, TrainingExperience,
 } from './types'
 import { getAppNow, getLocalDateString } from './dev-clock'
-import { EXERCISE_DATABASE, INJURED_JOINTS, getMovementFamily, isGenuineDuplicate, getVolumeRole, muscleGroupsOf, meetsCapabilityRequirement, getExerciseId, contraindicatedJoints, isContraindicatedFor, isIndicatedFor, isRehabOnly, isBandEquipped, isBallisticMovement, jointListDisplay, NEAREST_PATTERN_FALLBACK, EXPLOSIVE_PREP_GROUPS, type ExerciseEntry, type MovementPattern, type AngleVector, type VolumeRole, type MuscleGroup, getExerciseEntry } from './exercise-db'
+import { EXERCISE_DATABASE, INJURED_JOINTS, getMovementFamily, isGenuineDuplicate, getVolumeRole, muscleGroupsOf, meetsCapabilityRequirement, getExerciseId, contraindicatedJoints, isContraindicatedFor, isIndicatedFor, isRehabOnly, warmupSuitsDay, isBandEquipped, isBallisticMovement, jointListDisplay, NEAREST_PATTERN_FALLBACK, EXPLOSIVE_PREP_GROUPS, type ExerciseEntry, type MovementPattern, type AngleVector, type VolumeRole, type MuscleGroup, getExerciseEntry } from './exercise-db'
 import {
   getExperienceConfig, getSkillDemand, isSkillAppropriate, applyRepFloor,
   type ExperienceConfig,
@@ -2890,8 +2890,12 @@ function selectExercisesForTrack(
   // which is exactly the right fallback for the one case where affinity
   // can't be honored).
   const affinityPrimerPool = getAffinityPrimerPool(pool, track.primer_patterns)
-  const anyPrimerPool = pool.filter(e => e.mechanics_tier === 'primer')
-  const primerPool = affinityPrimerPool.length > 0 ? affinityPrimerPool : anyPrimerPool
+  // NEVER AN INJURY DRILL, NEVER THE OTHER HALF OF THE BODY (4 Dec 2026, his Upper Pull & Core day opened with Ankle
+  // Alphabet): the fallback was every primer in the pool, wrist and ankle drills included. It is now general prep only,
+  // a whole-body pulse raiser (warmupSuitsDay), and with none of those the day has no warm-up drill rather than a wrong
+  // one; an injured joint's own drill still comes by the rehab slot below.
+  const generalPrimerPool = pool.filter(e => e.mechanics_tier === 'primer' && warmupSuitsDay(e, track.primer_patterns))
+  const primerPool = affinityPrimerPool.length > 0 ? affinityPrimerPool : generalPrimerPool
   const primer = primerPool.length > 0
     ? shuffle(primerPool.filter(p => !weeklyUsed.has(p.name)))[0] ?? shuffle(primerPool)[0]
     : null
@@ -8878,7 +8882,14 @@ export function generateMesocycle(
             const rotationPool = poolForRotation(pool, equipmentTierFor(profile))
             const joints = getFlaggedJoints(profile.injuries ?? [])
             const base = findEntry(ex.name)
-            return base && isIndicatedFor(base, joints) ? rotationPool.filter(e => isIndicatedFor(e, joints)) : rotationPool
+            if (base && isIndicatedFor(base, joints)) return rotationPool.filter(e => isIndicatedFor(e, joints))
+            // A WARM-UP ROTATES ONLY TO A WARM-UP THAT SUITS THIS DAY (4 Dec 2026): the 'conditioning' group holds Band
+            // Pull-Aparts beside ankle, wrist and hip drills, so a pull day took Ankle Alphabet at the block change.
+            if (base?.mechanics_tier === 'primer') {
+              const dayPatterns = day.exercises.map(o => findEntry(o.name)).filter((o): o is ExerciseEntry => !!o && o.mechanics_tier !== 'primer').map(o => o.movement_pattern)
+              return rotationPool.filter(e => e.mechanics_tier !== 'primer' || warmupSuitsDay(e, dayPatterns))
+            }
+            return rotationPool
           })(), experience, profile, usedNamesThisDay, avoidFamilies)
         // FROM 28 WEEKS PREGNANT (pregnancy-rules.ts PREGNANCY_LATE_EXCLUDED): the block's split-stance, single-leg and
         // face-down work becomes a supported, two-footed or side-on version, the first the person's pool allows.

@@ -221,6 +221,7 @@
     "test:lift-effort": "tsx scripts/test-lift-effort.ts",
     "test:set-nudge": "tsx scripts/test-set-nudge.ts",
     "test:bodyweight-progression": "tsx scripts/test-bodyweight-progression.ts",
+    "test:warmup-fits-day": "tsx scripts/test-warmup-fits-day.ts",
     "test:ramp-toward": "tsx scripts/test-ramp-toward.ts",
     "test:related-lift-price": "tsx scripts/test-related-lift-price.ts",
     "test:compound-order": "tsx scripts/test-compound-order.ts",
