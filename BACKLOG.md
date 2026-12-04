@@ -23670,6 +23670,13 @@ Newest first. One line each.
 
 
 
+
+## 4 Dec 2026 — Lead: round 17 merged (the coach knows his whole session)
+
+- **Merged:** claude/builder-e7b-review (0a74530, three review rounds): every coach turn carries "HIS SESSIONS, AS PLANNED AND AS DONE": today's session by the Exercise tab's own resolution (borrowed, moved, rested, swapped, paused days), each lift planned vs done with swaps, "more than planned", short, drops, added load and units; today's planned weight from the same card calls the screen makes (else "not read", and the coach never compares to the printed figure); his own workout on its own line; failed reads said as "couldn't read"; last session (incl. a Train-anyway borrowed day) and next; a whole-line length cap. His words 4 Dec: "any question relating to the user's session", not only ratings.
+- **Full sweep** on the merged tree: 786 ran, 781 passed; fails verify:rls, test:meal-quality, test:schema-parity (database), test:coach-exam-fresh (his exam run) and verify:app-boot (passed alone).
+- **Needs:** chat-gemini deploy + an exam run; frontend on merge.
+
 ## 4 Dec 2026 — Lead: round 16 merged (bodyweight progression, warm-ups that suit the day, dumbbell pair prices, the user simulator)
 
 - **Merged:** claude/builder-b3-bodyweight (4a53d10: bodyweight lifts progress from his log with the plan's own gates; warm-up drills suit the day on every route, Ankle Alphabet rehab-only; a dumbbell isolation pair priced at 0.8 of the bar, his shrugs 38 -> 30 kg/hand; two review rounds) and claude/builder-s1-sim (53d31c35: `npm run sim:users`, 3,000 simulated people training 8-16 weeks through the app's own logic, 21+ coaching rules; `test:sim-users` in the sweep).
