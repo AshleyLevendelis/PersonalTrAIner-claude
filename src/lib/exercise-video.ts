@@ -151,3 +151,30 @@ export function withoutCantPlayVideos(text: string): string {
   if (out === text) return text
   return out.trim() ? out.replace(/^\n+|\n+$/g, '') : 'The video search is just below.'
 }
+
+/**
+ * THE VIDEO BUTTONS FOR THE COACH MESSAGE AT `index` (his live report, 4 Dec 2026: the 5:49 hello, which he had asked
+ * nothing of, carried "Find a video on YouTube: Neutral-Grip Seated Cable Row", one of seven exercises it named). A
+ * video button answers HIS message, so it is drawn only under a reply to a message of his sitting directly before it
+ * that asked how to do something or for a video. Never on an unprompted message (a hello, a reminder, an event, the
+ * opener) and never because a reply merely names exercises: the old reading took "what he said" from the last message
+ * of his ANYWHERE above, so a how-to from the night before lit up the next morning's hello.
+ */
+export function videosForMessage(
+  messages: readonly { role: string; content: string; reminder?: unknown }[],
+  index: number,
+  todayExercises: readonly string[],
+): { exercise: string; url: string }[] {
+  const msg = messages[index]
+  if (!msg || msg.role !== 'assistant' || msg.reminder) return []
+  const asked = messages[index - 1]
+  if (!asked || asked.role !== 'user') return []
+  let earlier: string | undefined
+  for (let j = index - 2; j >= 0; j--) if (messages[j].role === 'user') { earlier = messages[j].content; break }
+  // ASKED FOR VIDEOS OF THE SESSION, NAMING NO EXERCISE: one button for each of today's, BEFORE the single-exercise
+  // reading (his 16 Nov 2026 screenshot, "Show me videos to todays workouts").
+  const many = sessionVideosFor(asked.content, todayExercises)
+  if (many.length > 0) return many
+  const one = formVideoFor(asked.content, msg.content, earlier)
+  return one ? [one] : []
+}

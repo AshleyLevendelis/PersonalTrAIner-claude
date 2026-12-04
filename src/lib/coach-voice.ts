@@ -1774,9 +1774,24 @@ export function effortLine(effort: 'easy' | 'right' | 'hard'): string {
  * above them on every message that asks. Four, the most the chat draws under one message. One list for the phone's
  * reminder, the chat's event and the opener.
  */
-export const SESSION_READY_CHIPS: readonly string[] = [
-  "I'm short on time today", "I'm tired today", 'Something hurts today', "I can't train today",
-]
+// FOUR, BALANCED (his ruling 4 Dec 2026, from three options, over "lead with a yes" and "two positives"): exactly these
+// four, the yes first. "Feeling good" OPENS TODAY'S SESSION (opensTodaysSession below), so the separate "Open today's
+// session" button no longer sits over them; the other three are sent as his answer and the coach takes each down the
+// road it already has (a lighter session, the pain questions, moving the day). Short on time is said by typing.
+export const SESSION_READY_CHIPS: readonly string[] = ['Feeling good', 'A bit tired', 'Something hurts', "Can't today"]
+
+/** The yes among the four. */
+export const READY_YES = 'Feeling good'
+
+/**
+ * "FEELING GOOD" DOES SOMETHING (his ruling 4 Dec 2026): tapped under an unprompted message about today's session (the
+ * hello, the session reminder), it opens today's session rather than starting a conversation. Anywhere else (a coach
+ * reply that happened to offer the same words) it is sent as words like any other button.
+ */
+export function opensTodaysSession(tap: string, msg: { role: string; quickReplies?: string[]; reminder?: { shortcut: string | null } | null } | null | undefined): boolean {
+  return !!msg && tap === READY_YES && msg.role === 'assistant' && !!msg.reminder && msg.reminder.shortcut === 'exercise'
+    && (msg.quickReplies ?? []).includes(READY_YES)
+}
 
 export function coachMessageChips(key: string, d: { pattern?: { kind: string } | null } = {}): string[] {
   switch (key) {

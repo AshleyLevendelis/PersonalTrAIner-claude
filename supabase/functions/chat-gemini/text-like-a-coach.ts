@@ -30,6 +30,8 @@
 // ---------------------------------------------------------------------------
 import { readLiftDoses } from '../_shared/dose-claim.ts'
 import { withoutTics, type TicContext } from './stock-phrases.ts'
+import { withoutRepeatFeelingQuestion } from '../_shared/feeling-asked.ts'
+import { readFeelingAsked } from './feeling-asked-line.ts'
 
 /** A markdown header line — "# X" to "###### X" — becomes "X". */
 const HEADER = /^[ \t]{0,3}#{1,6}[ \t]+(.+?)[ \t]*#*[ \t]*$/gm
@@ -63,12 +65,14 @@ export function textLikeACoach(text: string, ctx: TicContext = {}): string {
     .replace(BOLD_STARS, '$1')
     .replace(BOLD_UNDERSCORES, '$1$2')
     .replace(/\n{3,}/g, '\n\n')
-  return withoutTics(plain, ctx)
+  // ONE CHECK-IN A DAY (his live report, 4 Dec 2026): a second "how are you feeling?" today, when he did not raise it,
+  // goes, and its buttons with it.
+  return withoutRepeatFeelingQuestion(withoutTics(plain, ctx), !!ctx.feelingAskedToday, ctx.userMessage)
 }
 
 /** What the door needs to know about the conversation, read off the request the client sent. */
 export function ticContextOf(request: unknown): TicContext {
-  const r = (request && typeof request === 'object' ? request : {}) as { context?: { display_name?: unknown; lift_doses?: unknown; held_lifts?: unknown }; history?: unknown; message?: unknown }
+  const r = (request && typeof request === 'object' ? request : {}) as { context?: { display_name?: unknown; lift_doses?: unknown; held_lifts?: unknown; feeling_asked_today?: unknown }; history?: unknown; message?: unknown }
   const name = typeof r.context?.display_name === 'string' ? r.context.display_name : null
   const recentCoach = Array.isArray(r.history)
     ? r.history
@@ -84,7 +88,7 @@ export function ticContextOf(request: unknown): TicContext {
     : []
   const held = r.context && r.context.held_lifts
   const heldLifts = Array.isArray(held) ? held.filter((x): x is string => typeof x === 'string' && !!x.trim()).slice(0, 10) : []
-  return { name, recentCoach, userMessage: typeof r.message === 'string' ? r.message : null, liftDoses: readLiftDoses(r.context?.lift_doses), recentUser, heldLifts }
+  return { name, recentCoach, userMessage: typeof r.message === 'string' ? r.message : null, liftDoses: readLiftDoses(r.context?.lift_doses), recentUser, heldLifts, feelingAskedToday: !!readFeelingAsked(r.context?.feeling_asked_today) }
 }
 
 /**

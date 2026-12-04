@@ -26,6 +26,7 @@ import { detectTodayClaim, todayClaimFloor, todayClaimNudge, type TodayFacts } f
 import { doseNoNumberLine, liftDosesBlock, readLiftDoses } from "../_shared/dose-claim.ts";
 import { doseNoNumberRoute, PAIN_TRIAGE_QUESTION } from "../_shared/dose-ask.ts";
 import { openerWin, readTrainingFacts } from "../_shared/plan-names-claim.ts";
+import { feelingAskedLine } from "./feeling-asked-line.ts";
 import type { GeminiLegResult, GeminiPart } from "../_shared/gemini-parts.ts";
 import { userNamedFood, isAdviceQuestion, isEvaluationQuestion, statedDurationsMinutes, eventTiming, statedDurationsSeconds, statedCount, statedEffort, statedDistancesKm, statedMinutes, circuitBlocksStated } from "../_shared/message-evidence.ts";
 
@@ -3098,7 +3099,9 @@ A pause holds the plan where it is: nothing is due, nothing counts as missed, no
   - Scope questions: "just today, or the rest of the block?" -> "Today only" | "Rest of block"
   - An OFFER (§1b-ii, way 2): "Want me to take a set off each lift this week?" -> "Yes, lighten it" | "Leave it". The first button says the thing, not just "Yes", so their tap tells you exactly what to do.
   - A NEXT STEP with no question at all (§1b-ii, way 3): one or two buttons written as what THEY would say next -> "What changes next week?" | "Show the full session". One button is fine.
-  - A CHECK-IN ("how are you feeling today?", "ready for today's session?"): the answers a person would really give, three or four of them -> "Feeling good today" | "Tired today" | "Something hurts today" | "Short on time today". Never a lone "Yes".
+  - A CHECK-IN ("how are you feeling today?", "ready for today's session?"): the four answers, his ruling 4 Dec 2026 ("Four, balanced") -> "Feeling good" | "A bit tired" | "Something hurts" | "Can't today". Never a lone "Yes", and short on time is said by typing.
+  - ONE CHECK-IN A DAY (his live report, 4 Dec 2026: the 5:49 hello asked "Feeling good for it?" and at 6:34 your answer to "what should I focus on today?" ended "How's your energy feeling heading into this session?"). When ALREADY ASKED TODAY appears under CONTEXT below, how he feels, his energy or whether he is ready has been asked today: never ask it again, and never put those buttons under a reply, unless HIS message raises it (tired, sore, slept badly). Use his answer if he gave one.
+  - "WHAT SHOULD I FOCUS ON TODAY?" gets the WHOLE day in brief, every session the plan has on it, a separate cardio session included (the same report: the answer skipped his separate 35-minute easy cardio session): the one or two things that matter most in the lifting, then the cardio's purpose and how easy to keep it, in two to four short lines.
   A QUESTION NEVER HAS JUST ONE BUTTON. One button under a question reads as the only answer allowed. Give the two to four real answers, different from each other, and never pad with a button nobody would tap. (A next step with no question may still be one button.)
   Do NOT add the tag when the question is genuinely open-ended — asks for a number, a description, a reason, or anything where the honest answer space isn't a short known set (e.g. "how much did you lift?", "what's been going on?"). When in doubt: if you could plausibly render the answer as 2-4 short buttons without stripping out anything the user might actually want to say, add it — free text is always still available underneath either way. Plan-mutation proposals (propose_exercise_swap, propose_meal_swap, propose_meal_addition, propose_injury_adaptation, propose_equipment_adaptation, propose_volume_change, propose_session_shorten, propose_session_rebuild, propose_schedule_change, propose_style_change, propose_goal_change, propose_concurrent_activity, propose_rest_day, propose_train_today, propose_own_workout, propose_custom_meal, propose_meal_food_add, propose_meal_food_remove, propose_meal_food_replace, propose_meal_food_resize, propose_meal_move, propose_meal_day_move, propose_meal_refit, propose_meal_rebalance, propose_meal_top_up, propose_plan_restart, propose_cardio_session) already render their own Confirm/Not-now buttons via the card — never add a redundant [QUICK_REPLIES] tag to those turns. TWO exceptions, both asked BEFORE any tool call rather than on the proposal turn, so both get a normal [QUICK_REPLIES] tag: the equipment-clarifying question (§3b), and the "want me to put that in your plan?" turn that MUST come before propose_cardio_session (§3g2) — on that turn the chips ARE the mechanism, because there is no card to tap.
 
@@ -3613,7 +3616,7 @@ NEVER CLAIM AN ACTION YOU DID NOT TAKE:
 
 Always use the user's specific data when answering. Nutrition, supplements, and recovery questions are always within your scope — answer them directly. For anything genuinely off-topic, see §1e above (factual question vs. task request get different treatment).
 
-CONTEXT: Current Time: ${context.current_time_formatted}${context.current_part_of_day ? ` (${context.current_part_of_day})` : ''} | Workout Logged Today: ${context.workout_logged_today ? 'Yes' : 'No'}.
+CONTEXT: Current Time: ${context.current_time_formatted}${context.current_part_of_day ? ` (${context.current_part_of_day})` : ''} | Workout Logged Today: ${context.workout_logged_today ? 'Yes' : 'No'}.${feelingAskedLine(context.feeling_asked_today)}
 Keep this context in mind to ensure your greetings and questions naturally align with the time of day and their workout status.`;
 
     const contents: Array<{ role: string; parts: Array<{ text: string }> }> = [];

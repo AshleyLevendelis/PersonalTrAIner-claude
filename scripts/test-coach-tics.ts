@@ -157,7 +157,7 @@ async function main() {
   check('textLikeACoach runs the tics as well as the markup', textLikeACoach(`**Brace** first. ${answer} How does that sound?`) === `Brace first. ${answer}`, textLikeACoach(`**Brace** first. ${answer} How does that sound?`))
   const ctx = ticContextOf({ context: { display_name: 'Ashley' }, history: [{ role: 'user', content: 'hi' }, { role: 'assistant', content: 'Morning, Ashley.' }, { role: 'assistant', content: 42 }] })
   check('the conversation is read off the request: his name and the coach\'s own last messages only', ctx.name === 'Ashley' && JSON.stringify(ctx.recentCoach) === '["Morning, Ashley."]', ctx)
-  check('...and a request with neither is not an error', JSON.stringify(ticContextOf(null)) === '{"name":null,"recentCoach":[],"userMessage":null,"liftDoses":[],"recentUser":[],"heldLifts":[]}')
+  check('...and a request with neither is not an error', JSON.stringify(ticContextOf(null)) === '{"name":null,"recentCoach":[],"userMessage":null,"liftDoses":[],"recentUser":[],"heldLifts":[],"feelingAskedToday":false}')
   const json = (b: unknown) => new Response(JSON.stringify(b), { headers: { 'Content-Type': 'application/json' } })
   const out = await (await cleanCoachResponse(json({ reply: 'Not at all, Ashley! Use propose_plan_pause.', proposal: { kind: 'propose_plan_pause' } }), ctx)).json()
   check('a response is cleaned with that context, and the offer beside the words is untouched',
