@@ -94,13 +94,17 @@ console.log('\n1b. Movement prep is a warm-up, not a working set (whole-app QA w
     JSON.stringify(undone.prepNotLogged) === JSON.stringify(prepSized.map(p => p.name)) && undone.setsPrescribed === 10, undone.prepNotLogged)
   check('...and once its sets are ticked it is not named', computeSessionSummary(prepLogs, work, at, at, prepSized).prepNotLogged?.length === 0)
   check('Today hands the summary each prep row\'s sets, and the card draws the line',
-    /prep: workout\.exercises\.filter\(ex => isMovementPrepRow\(ex\)\)\.map\(ex => \(\{ id: ex\.id, name: ex\.name, sets: ex\.sets \}\)\)/.test(code('src/components/exercise/TodayPanel.tsx'))
+    /prep: workout\.exercises\.filter\(ex => isMovementPrepRow\(ex\)\)\.map\(ex => \(\{ id: ex\.id, name: ex\.name, sets: ex\.sets \}\)\)/.test(code('src/lib/session-review.ts'))
+    && /import \{ summaryRowsOf(?:, \w+)* \} from '@\/lib\/session-review'/.test(code('src/components/exercise/TodayPanel.tsx'))
     && /data-testid="summary-prep-not-logged"[\s\S]{0,120}Not logged: \{data\.summary\.prepNotLogged!\.join/.test(code('src/components/exercise/SessionSummaryDialog.tsx')))
   // RE-ANCHORED 19 Nov 2026: the rows now come from one helper (summaryRowsOf), because the summary is worked out in
   // two places (at Finish, and again as the sets stand after it). The property is unchanged: both are handed the
   // day's movement-prep rows, taken from the plan by the one prep test.
   const today = code('src/components/exercise/TodayPanel.tsx')
-  const rowsOf = today.slice(today.indexOf('function summaryRowsOf('), today.indexOf('export function TodayPanel('))
+  // MOVED 4 Dec 2026 (Builder E7b): summaryRowsOf lives in session-review.ts, so the coach's session facts count the rows
+  // the same way the summary does. The property is unchanged.
+  const review = code('src/lib/session-review.ts')
+  const rowsOf = review.slice(review.indexOf('export function summaryRowsOf('), review.indexOf('export function resolveTodaysWorkout'))
   check('Today hands the summary the day\'s prep rows', /const \{ planned: plannedExercises, prep: prepRows \} = summaryRowsOf\(workout\)/.test(today)
     && /computeSessionSummary\(logs, plannedExercises, result\.startedAtIso, result\.finishedAtIso, prepRows\)/.test(today)
     && /prep: workout\.exercises\.filter\(ex => isMovementPrepRow\(ex\)\)/.test(rowsOf) && /planned: workout\.exercises\.filter\(ex => !isMovementPrepRow\(ex\)\)/.test(rowsOf))

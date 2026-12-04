@@ -566,7 +566,9 @@ console.log('\n3. Nothing has crept back up')
   // MOVED 28 Nov 2026: 1760 -> 1775, the same merge (A's fc22a959 into the coach branch). MEASURED 1760 (on the line).
   // MOVED 29 Nov 2026: 1775 -> 1790, the coach's half of his "Delete, with Undo" (propose_session_delete, the turn
   // clock's client words, the rest-day swap). MEASURED 1775 on the branch head, exactly on the line.
-  const APP_CHUNK_BUDGET_KB = 1790
+  // MOVED 4 Dec 2026 by Builder E7b (main at aea8b56f + the sessions-as-done block): 1790 -> 1795. MEASURED 1786 on main
+  // alone, 1793 with it.
+  const APP_CHUNK_BUDGET_KB = 1795
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -959,6 +961,8 @@ console.log('\n3. Nothing has crept back up')
   // MEASURED 3801 together (E6 had trimmed its own word lists to fit 3800 alone; the watch setup's phone half added 1).
   // BUILDER E7 (his 4 Dec hello report: the four answers, the video only under his ask, the "already asked today"
   // reader, why-in-plan, the app's timer asks): MEASURED 3807 with main merged in (round 14); under the line, so it did not move.
+  // MOVED 4 Dec 2026 by Builder E7b: 3810 -> 3820, his "Rate todays completed workout" report (the sessions-as-done block
+  // the coach gets every turn, session-review.ts, and its reader in the chat). MEASURED 3814 with it, 3807 before (c14c5f0).
   // MOVED 4 Dec 2026 by the lead (round 15: the watch End/holds + the coach hello, timer and why-in-plan): 3810 -> 3820.
   // MEASURED 3812 together.
   // MOVED 4 Dec 2026 by Builder B3: 3800 -> 3810, a bodyweight lift moves on from his log (the next-step line and its
@@ -966,7 +970,8 @@ console.log('\n3. Nothing has crept back up')
   // 3805 with it.
   // MERGED 4 Dec 2026 by Builder B3 (round 14 + the bodyweight next step, warm-ups that suit the day, pair prices):
   // MEASURED 3809 together, so 3810 -> 3815.
-  const TOTAL_BUDGET_KB = 3830
+  // MERGED 4 Dec 2026 by Builder E7b (main at aea8b56f + the sessions-as-done block): MEASURED 3825 on main alone, 3834 with it, so 3830 -> 3840.
+  const TOTAL_BUDGET_KB = 3840
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)
