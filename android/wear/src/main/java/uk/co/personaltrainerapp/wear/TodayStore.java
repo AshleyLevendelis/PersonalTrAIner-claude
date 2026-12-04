@@ -41,6 +41,8 @@ final class TodayStore {
          * and it is sent only once he has set one. `feel` is the plan's own words for the announcement.
          */
         boolean byFeel;
+        /** A hold done each side (a side plank): the watch runs it side by side (his live session 4 Dec 2026). */
+        boolean perSide;
         String feel = "";
         /** The phone asks "How did that feel?" once this lift's sets are done (a loaded lift with a number, not a deload or testing week): W-C 6. */
         boolean askEffort;
@@ -113,7 +115,7 @@ final class TodayStore {
     static String nowId(Context c) { Session s = read(c); return s == null ? null : s.nowId; }
 
     /** The reps a set of this exercise is offered at: the phone's next set where it is on it, else the plan's first. */
-    static int plannedReps(Exercise x) { return x.nextReps > 0 && !x.planOnly ? x.nextReps : LiftFlow.plannedReps(x.reps); }
+    static int plannedReps(Exercise x) { return LiftFlow.nextReps(x); }
 
     /**
      * ...and the weight: the phone's next set's, else (no working set logged yet) Set 1 as he typed it on the phone,
@@ -196,6 +198,7 @@ final class TodayStore {
                 x.askEffort = e.optBoolean("askEffort", false);
                 x.felt = e.optString("felt", "");
                 if (x.kg < 0 && e.optBoolean("weighable", false)) { x.byFeel = true; x.feel = x.load; x.load = ""; x.kg = 0; }
+                x.perSide = e.optBoolean("perSide", false);
                 x.planOnly = prefs(c).getBoolean(planKey(x.id), false);
                 JSONArray wu = e.optJSONArray("warmups");
                 if (wu != null && wu.length() > 0) {

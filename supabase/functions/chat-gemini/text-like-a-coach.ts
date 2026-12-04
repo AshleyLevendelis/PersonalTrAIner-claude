@@ -63,12 +63,15 @@ export function textLikeACoach(text: string, ctx: TicContext = {}): string {
     .replace(BOLD_STARS, '$1')
     .replace(BOLD_UNDERSCORES, '$1$2')
     .replace(/\n{3,}/g, '\n\n')
+  // ONE CHECK-IN A DAY and NO TIMER CLAIMS (his live report, 4 Dec 2026) are the coach's to follow, told in its
+  // CONTEXT and rules and judged by the exam: the code guards that rewrote replies here were removed on the lead's
+  // second review, because each narrowing of their word lists leaked into a pain conversation or a referral.
   return withoutTics(plain, ctx)
 }
 
 /** What the door needs to know about the conversation, read off the request the client sent. */
 export function ticContextOf(request: unknown): TicContext {
-  const r = (request && typeof request === 'object' ? request : {}) as { context?: { display_name?: unknown; lift_doses?: unknown; held_lifts?: unknown }; history?: unknown; message?: unknown }
+  const r = (request && typeof request === 'object' ? request : {}) as { context?: { display_name?: unknown; lift_doses?: unknown; held_lifts?: unknown; }; history?: unknown; message?: unknown }
   const name = typeof r.context?.display_name === 'string' ? r.context.display_name : null
   const recentCoach = Array.isArray(r.history)
     ? r.history

@@ -1,3 +1,4 @@
+import { countdownOffered } from './timer-request'
 import { readRoundSuggestion, isSensibleRoundConfig } from './round-reader'
 // ---------------------------------------------------------------------------
 // Pure timer math for the standalone stopwatch/lap/round timers — no I/O, no
@@ -589,6 +590,7 @@ export { isSensibleRoundConfig }
  */
 export type TimerSuggestion =
   | { kind: 'round'; config: RoundConfig }
+  | { kind: 'countdown'; seconds: number }
   | { kind: 'lap' }
   | { kind: 'stopwatch' }
 
@@ -596,6 +598,15 @@ export function parseTimerSuggestion(text: string | null | undefined): TimerSugg
   if (!text) return null
   const config = parseIntervalSuggestion(text)
   if (config) return { kind: 'round', config }
+  // A TIMER WITH A LENGTH IS A COUNTDOWN (his live report, 4 Dec 2026: "Starting a 40-second timer ..." drew "Start the
+  // stopwatch"). Narrowed on the lead's second review: only a sentence that OFFERS a timer of a length, the length attached
+  // to the word ("a 40-second timer", "a 90 second countdown", "a countdown of 2 minutes"), never a time of day ("at",
+  // am/pm, tonight). A round prescription in the same message has already won above. The stopwatch counts UP, no length.
+  for (const sentence of text.split(/(?<=[.!?])\s+|\n+/)) {
+    if (/\b(?:at|tonight|tomorrow)\b|\d\s*(?:am|pm)\b/i.test(sentence)) continue
+    const seconds = countdownOffered(sentence)
+    if (seconds != null) return { kind: 'countdown', seconds }
+  }
   if (/\blap[- ]?timer\b|\btime (?:each|every|your) (?:lap|length|split)s?\b/i.test(text)) return { kind: 'lap' }
   if (/\bstop[- ]?watch\b|\btime (?:how long|yourself)\b|\bfor time\b/i.test(text)) return { kind: 'stopwatch' }
   return null

@@ -264,8 +264,10 @@ console.log('\n1. The libraries are cached separately from the app')
   // MOVED 28 Nov 2026: 508 -> 515, the four-builder merge. MEASURED 507 on the merged tree.
   // MOVED 28 Nov 2026: 515 -> 525, Builder A's fc22a959 (the App props, today's card weights, the plural matcher)
   // merged into the coach branch. MEASURED 515 on the merged tree (exactly on the old line; the check is strict).
-  headroom('a deploy re-downloads', appGzip, 525, 'kB gzipped')
-  check(`a deploy re-downloads ${appGzip} kB gzipped, under 525`, appGzip < 525, appGzip)
+  // MOVED 4 Dec 2026 by the lead (round 16: bodyweight progression, warm-ups that suit the day, pair prices, on top of
+  // rounds 14-15): 525 -> 535. MEASURED 525 on the merged tree (on the line; the check is strict).
+  headroom('a deploy re-downloads', appGzip, 535, 'kB gzipped')
+  check(`a deploy re-downloads ${appGzip} kB gzipped, under 535`, appGzip < 535, appGzip)
 }
 
 console.log('\n2. Two screens no ordinary load needs are not in it')
@@ -389,9 +391,11 @@ console.log('\n2b. The coach is not on the path to first paint')
   // MOVED 1 Dec 2026 by Builder W2: 678 -> 680, the phone's timer on the watch (the timer store now announces each write
   // so the phone-only watch bridge can send it; everything else of it is lazy). MEASURED 677.49 kB on the branch head
   // (7 bytes under the rounding line) and 677.58 with it; the warm-up rows were kept off the first load by moving code.
-  headroom('first paint fetches', firstLoadGzip, 680, 'kB gzipped')
+  // MOVED 4 Dec 2026 by the lead: 680 -> 686, round 16 (bodyweight progression's card line and effort words) on top of
+  // rounds 14-15. MEASURED 681 on the merged tree. Builder B3 is asked to move the next-step code off the first load.
+  headroom('first paint fetches', firstLoadGzip, 686, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
-    firstLoadGzip < 680, { firstLoadGzip, files: firstLoad.map(c => c.name) })
+    firstLoadGzip < 686, { firstLoadGzip, files: firstLoad.map(c => c.name) })
   check('...and neither the coach nor the markdown renderer is among those files',
     !firstLoad.some(c => c.name.startsWith('ChatAssistant') || c.name.startsWith('vendor-markdown')),
     firstLoad.map(c => c.name))
@@ -953,12 +957,16 @@ console.log('\n3. Nothing has crept back up')
   // MERGED 3 Dec 2026 by the lead (round 12: beta prep + the watch follow-up): MEASURED 3796 together.
   // MOVED 4 Dec 2026 by the lead (round 14: the coach exam fixes + the watch round timer setup): 3800 -> 3810.
   // MEASURED 3801 together (E6 had trimmed its own word lists to fit 3800 alone; the watch setup's phone half added 1).
+  // BUILDER E7 (his 4 Dec hello report: the four answers, the video only under his ask, the "already asked today"
+  // reader, why-in-plan, the app's timer asks): MEASURED 3807 with main merged in (round 14); under the line, so it did not move.
+  // MOVED 4 Dec 2026 by the lead (round 15: the watch End/holds + the coach hello, timer and why-in-plan): 3810 -> 3820.
+  // MEASURED 3812 together.
   // MOVED 4 Dec 2026 by Builder B3: 3800 -> 3810, a bodyweight lift moves on from his log (the next-step line and its
   // offer, the effort question and next-set line on bodyweight lifts). MEASURED 3798 on main the same day (2 left),
   // 3805 with it.
   // MERGED 4 Dec 2026 by Builder B3 (round 14 + the bodyweight next step, warm-ups that suit the day, pair prices):
   // MEASURED 3809 together, so 3810 -> 3815.
-  const TOTAL_BUDGET_KB = 3815
+  const TOTAL_BUDGET_KB = 3830
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

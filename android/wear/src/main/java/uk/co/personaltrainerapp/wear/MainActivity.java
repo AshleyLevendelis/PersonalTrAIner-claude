@@ -68,6 +68,12 @@ public class MainActivity extends ComponentActivity {
         // watch naming another exercise. An edit and the list are left as they are; a rest is redrawn, its clock untouched.
         if (a != null) a.runOnUiThread(() -> {
             if (a.screen == Screen.HOME || (a.screen == Screen.CARDIO_START && !a.hasLifting())) a.showHome(); else if (a.screen == Screen.NEXT || a.screen == Screen.LOG) a.showLift();
+            // A SWAP OR REMOVAL ON THE PHONE (his live session 4 Dec 2026): the list shows the phone's day as it is now, and
+            // an exercise being changed that the phone no longer has is left, said, never logged under its old name.
+            else if (a.screen == Screen.LIST) a.showList();
+            // ...and a hold for an exercise the phone no longer has stops, said, never logged under its old name (S7).
+            else if (a.screen == Screen.HOLD && WorkoutService.LIVE.holdId != null && a.holdExercise() == null) { WorkoutService.hold(a, 0, 0, false); a.toast("That exercise changed on your phone"); a.showLift(); }
+            else if (a.screen == Screen.EDIT && a.editing != null && !LiftFlow.stillOnDay(a.editing, a.todayExercises())) { a.toast("That exercise changed on your phone"); a.showLift(); }
             // ...and the rest's "what comes next" takes the phone's next set as it arrives (the nudged weight, the
             // copied reps: his 1 Dec report), the clock running on in the workout service.
             else if (a.screen == Screen.REST && a.resting()) a.showRest();
@@ -78,7 +84,7 @@ public class MainActivity extends ComponentActivity {
         });
     }
 
-    private enum Screen { HOME, NEXT, LOG, EDIT, REST, SUMMARY, LIST, CARDIO_START, CARDIO, PAUSED, CARDIO_DONE, EFFORT, SENT, TIMER, TIMERS, SETUP }
+    private enum Screen { HOME, NEXT, LOG, EDIT, REST, SUMMARY, LIST, CARDIO_START, CARDIO, PAUSED, CARDIO_DONE, EFFORT, SENT, TIMER, TIMERS, SETUP, HOLD }
     private Screen screen = Screen.HOME;
     private final Handler main = new Handler(Looper.getMainLooper());
 
@@ -142,7 +148,10 @@ public class MainActivity extends ComponentActivity {
             if ("lift".equals(l.kind)) {
                 if (resting()) { if (l.restEndsAt > SystemClock.elapsedRealtime()) showRest(); else endRest(); }
                 else if (l.endedAt > 0) showSummary();
-                else if (screen != Screen.EDIT && screen != Screen.LIST && screen != Screen.SETUP) showLift();
+                // A HOLD RUNNING picks up where its clock says, on a fresh screen too (the lead's review S8); a hold
+                // stopped with one side held keeps asking.
+                else if (l.holdId != null) { if (screen == Screen.HOLD) { main.removeCallbacks(holdTicker); holdTicker.run(); } else drawHold(); }
+                else if (screen != Screen.EDIT && screen != Screen.LIST && screen != Screen.SETUP && screen != Screen.HOLD) showLift();
             } else if (WorkoutService.paused()) showPaused(); else showCardio();
         } else if (screen != Screen.CARDIO_DONE && screen != Screen.EFFORT && screen != Screen.SUMMARY && screen != Screen.SENT && screen != Screen.SETUP && !(screen == Screen.CARDIO_START && hasLifting())) {
             showHome();
@@ -194,6 +203,7 @@ public class MainActivity extends ComponentActivity {
         // Off the phone's timer: back where he was, and not shown again until the phone starts or changes it.
         if (screen == Screen.TIMER) { leaveTimer(); return; }
         if (screen == Screen.SETUP) { showTimers(); return; }
+        if (screen == Screen.HOLD) { holdOneSide = 0; WorkoutService.hold(this, 0, 0, false); showLog(); return; }
         switch (backTargetHere()) {
             case "LOG": showLog(); return;
             case "NEXT": startedId = null; showLift(); return;
@@ -204,6 +214,12 @@ public class MainActivity extends ComponentActivity {
             case "exit": back.setEnabled(false); getOnBackPressedDispatcher().onBackPressed(); return;
             default: showHome();
         }
+    }
+
+    /** Today's exercises as the phone last sent them (empty with none). */
+    private java.util.List<TodayStore.Exercise> todayExercises() {
+        TodayStore.Session s = TodayStore.read(this);
+        return s == null ? new java.util.ArrayList<>() : s.exercises;
     }
 
     private boolean hasLifting() {
@@ -436,7 +452,7 @@ public class MainActivity extends ComponentActivity {
         } else {
             // Bodyweight or a hold: the reps are the number that matters.
             Line big = line(94).add(LiftFlow.countText(reps, x.reps), FG, 94, bold())
-                    .add(LiftFlow.timed(x.reps) ? "" : reps == 1 ? "rep" : "reps", WatchStyle.KG, 38, bold(), 8).glow(14, WatchStyle.alpha(NUM, 0.35f));
+                    .add(LiftFlow.timed(x.reps) ? "hold" : reps == 1 ? "rep" : "reps", WatchStyle.KG, 38, bold(), 8).glow(14, WatchStyle.alpha(NUM, 0.35f));
             big.setOnClickListener(v -> showEdit(x, false));
             line(46).add(bodyLoad(x), MINT, 34, bold()).max(380);
         }
@@ -445,10 +461,95 @@ public class MainActivity extends ComponentActivity {
         space(load != null ? 0 : 2);
         line(26).add(previous, MUTED, 22, medium()).max(340);
         grow();
-        mint("Log set", 290, 88, 36, true, 0, v -> setDone(s, x));
+        // A HOLD IS RUN, NOT TYPED (his live session 4 Dec 2026): "Start 40s", the countdown on the wrist, then logged.
+        boolean hold = LiftFlow.timed(x.reps);
+        mint(hold ? LiftFlow.holdStart(reps, x.perSide) : "Log set", 290, 88, hold ? 32 : 36, true, 0, v -> { if (hold) showHold(x, reps); else setDone(s, x); });
         space(40);
         redrawLive();
         tick();
+    }
+
+    // ---------------------------------------------------------------- HOLD: a timed set, run on the wrist (4 Dec 2026)
+
+    private Line holdKicker, holdClock;
+    /** Above 0: Stop came with only one side held, and the screen asks whether to log it (the lead's review M1). */
+    private int holdOneSide;
+
+    /** The exercise the running hold is for, by its id AND name, on the phone's day as it is now; null when gone. */
+    private TodayStore.Exercise holdExercise() {
+        WorkoutService.Live l = WorkoutService.LIVE;
+        if (l.holdId == null) return null;
+        for (TodayStore.Exercise y : todayExercises()) if (y.id.equals(l.holdId) && y.name.equals(l.holdName)) return y;
+        return null;
+    }
+
+    /** "GET READY", then the hold counting down; the hold and its buzzes live in the workout service, like the rest. */
+    private void showHold(TodayStore.Exercise x, int target) {
+        WorkoutService.hold(this, SystemClock.elapsedRealtime(), Math.max(1, target), x.perSide, x.id, x.name);
+        drawHold();
+    }
+
+    private void drawHold() {
+        TodayStore.Exercise x = holdExercise();
+        if (x == null) { WorkoutService.hold(this, 0, 0, false); showLift(); return; }
+        holdOneSide = 0;
+        begin(Screen.HOLD);
+        space(104);
+        holdKicker = line(30).add("", LABEL, 24, bold()).spacing(0.16f).max(360);
+        holdClock = line(124).add("", NUM, 120, bold()).add("s", LABEL, 34, semibold(), 8).max(400);
+        line(34).add(x.name, FG, 26, semibold()).max(360);
+        grow();
+        mint("Stop", 220, 80, 34, false, 0, v -> stopHold());
+        space(40);
+        holdTicker.run();
+    }
+
+    private final Runnable holdTicker = new Runnable() {
+        @Override public void run() {
+            WorkoutService.Live l = WorkoutService.LIVE;
+            if (screen != Screen.HOLD || holdOneSide > 0 || l.holdId == null) return;
+            int[] h = LiftFlow.holdAt(SystemClock.elapsedRealtime() - l.holdStartedAt, l.holdTarget, l.holdPerSide);
+            if (h[0] == LiftFlow.HOLD_DONE) { logHold(holdExercise(), h[3]); return; }
+            holdKicker.text(LiftFlow.holdKicker(h, l.holdPerSide));
+            holdKicker.color(h[0] == LiftFlow.HOLD_ON ? MINT : LABEL);
+            holdClock.text(String.valueOf(h[2]), "s");
+            main.postDelayed(this, 200);
+        }
+    };
+
+    /** Stop: the shorter side's seconds; one side only, asked; nothing held yet, nothing logged. */
+    private void stopHold() {
+        WorkoutService.Live l = WorkoutService.LIVE;
+        TodayStore.Exercise x = holdExercise();
+        int[] r = LiftFlow.holdStop(SystemClock.elapsedRealtime() - l.holdStartedAt, l.holdTarget, l.holdPerSide);
+        WorkoutService.hold(this, 0, 0, false);
+        if (x == null) { showLift(); return; }
+        if (r[0] > 0) { logHold(x, r[0]); return; }
+        if (r[1] > 0) { showHoldChoice(x, r[1]); return; }
+        showLog();
+    }
+
+    /** Only one side held (stopped on side 1, at the switch, or in side 2's first second): log it as one side, or not. */
+    private void showHoldChoice(TodayStore.Exercise x, int seconds) {
+        begin(Screen.HOLD);
+        holdOneSide = seconds;
+        space(110);
+        line(30).add(LiftFlow.ONE_SIDE_KICKER, LABEL, 24, bold()).spacing(0.16f).max(360);
+        line(124).add(String.valueOf(seconds), NUM, 120, bold()).add("s", LABEL, 34, semibold(), 8).max(400);
+        line(34).add(x.name, FG, 26, semibold()).max(360);
+        grow();
+        mint(LiftFlow.oneSideLabel(seconds), 300, 84, 28, false, 0, v -> logHold(x, seconds));
+        LinearLayout more = row();
+        small(more, "Discard", v -> { holdOneSide = 0; showLog(); });
+        space(30);
+    }
+
+    private void logHold(TodayStore.Exercise x, int seconds) {
+        WorkoutService.hold(this, 0, 0, false);
+        holdOneSide = 0;
+        if (x == null || seconds <= 0) { showLift(); return; }
+        TodayStore.setReps(this, x, seconds);
+        setDone(TodayStore.read(this), x);
     }
 
     /**
@@ -922,13 +1023,16 @@ public class MainActivity extends ComponentActivity {
     private void endLift() {
         WorkoutService.Live l = WorkoutService.LIVE;
         // ITS CALORIES GO TO THE PHONE (his request 27 Nov 2026: "my watch was on the weight session ... it didn't log
-        // any calories burned"), kept with the day's session and shown on its summary.
-        if (l.running && l.kcal > 0) {
+        // any calories burned"), kept with the day's session and shown on its summary. AND THE END ITSELF, always (his
+        // live session 4 Dec 2026: the watch said "Session done" while the phone still read "IN PROGRESS"): the phone
+        // finishes its session the way its own Finish does, once the watch's sets are saved.
+        if (l.running) {
             try {
                 JSONObject e = new JSONObject();
                 e.put("type", "lift-end");
-                e.put("date", TodayStore.today());
-                e.put("kcal", Math.round(l.kcal));
+                // THE DAY IT STARTED (the lead's review S3): an End after midnight finishes that day's session.
+                e.put("date", l.startedAt > 0 ? LiftFlow.workoutDate(l.startedAt, java.util.TimeZone.getDefault()) : TodayStore.today());
+                if (l.kcal > 0) e.put("kcal", Math.round(l.kcal));
                 e.put("startedAt", l.startedAt);
                 e.put("endedAt", l.endedAt > 0 ? l.endedAt : System.currentTimeMillis());
                 PhoneLink.send(this, e);
@@ -1219,7 +1323,7 @@ public class MainActivity extends ComponentActivity {
         // Shown by itself only when it has changed since the watch last showed it (kept on disk: a resume or a set note
         // never brings back the same timer), and never over something the timer must not take away.
         boolean busy = screen == Screen.EDIT || screen == Screen.CARDIO || screen == Screen.PAUSED || screen == Screen.CARDIO_DONE
-                || screen == Screen.EFFORT || screen == Screen.SUMMARY || screen == Screen.SENT;
+                || screen == Screen.EFFORT || screen == Screen.SUMMARY || screen == Screen.SENT || screen == Screen.HOLD;
         if (!busy && PhoneTimer.autoShow(t, System.currentTimeMillis(), TodayStore.timerSeen(this))) showTimer();
     }
 

@@ -22,7 +22,7 @@ import { weekdayLong, dayLabel } from '@/lib/day-labels'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Send, CheckCircle2, ArrowDown, RotateCcw, AlertCircle, Trash2, Mic, MessageCircle, PlayCircle, Timer, Camera, Reply, Copy, X } from 'lucide-react'
-import { formVideoFor, linkifyBareUrls, sessionVideosFor, withoutCantPlayVideos } from '@/lib/exercise-video'
+import { linkifyBareUrls, videosForMessage, withoutCantPlayVideos } from '@/lib/exercise-video'
 import { parseTimerSuggestion, type TimerSuggestion } from '@/lib/timer-engine'
 import { startLabel } from '@/lib/round-setup'
 import { MEAL_LIKE_OFFER, datesLabel, wholeMealLike } from '@/lib/meal-like-offer'
@@ -104,7 +104,10 @@ import { bestAmongLogged, logBubble } from '@/lib/log-words'
 import { appAsksFirst } from '@/lib/app-asks-first'
 import { logDayFor, refusalToTakeOff, type PastLogDay } from '@/lib/chat-log-date'
 import { planStartDate } from '@/lib/program-calendar'
-import { ask, whichOne, didNotSave, bestReadingOf, recordPhrase, weeksOnPlanSentence, turnedDownLine, whenSaid, NOT_LOADED_YET, WEEK_NOT_LOADED, RECEIPTS, RECEIPTS_UNDONE, SESSION_KIND_BLOCK_ADDED, sessionKindOtherDayDone, LOG_WORDS, OFFER_UNREACHABLE, SCOPE, MORE_MEALS, DAY_MOVE, REBALANCE, PLAN_RESTART, layoffCardLine, coachShortcutLabel } from '@/lib/coach-voice'
+import { feelingAskedToday } from '@/lib/feeling-asked'
+import { parseTimerRequest, timerStartedLine, timerLineInReply, timerRunningLine, lengthLabel, type TimerRequest, type LiveTimer } from '@/lib/timer-request'
+import { whyInYourPlanFor } from '@/lib/why-in-plan'
+import { ask, whichOne, didNotSave, bestReadingOf, recordPhrase, weeksOnPlanSentence, turnedDownLine, whenSaid, NOT_LOADED_YET, WEEK_NOT_LOADED, RECEIPTS, RECEIPTS_UNDONE, SESSION_KIND_BLOCK_ADDED, sessionKindOtherDayDone, LOG_WORDS, OFFER_UNREACHABLE, SCOPE, MORE_MEALS, DAY_MOVE, REBALANCE, PLAN_RESTART, layoffCardLine, coachShortcutLabel, opensTodaysSession, READY_YES } from '@/lib/coach-voice'
 import { layoffStatus, NO_LAYOFF, easesWeights, type LayoffStatus } from '@/lib/layoff'
 import { buildCoachLiftDoses, coachLoadSourceKey, coachLoadSourceWords, liveLoadFactsFromCard, type LiveLoadFacts } from '@/lib/coach-load-source'
 import { doseNoNumberRoute, PAIN_TRIAGE_QUESTION } from '@/lib/dose-ask'
@@ -2060,7 +2063,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         // NO WATCH LINE HERE (the lead's review MUST 1): this bubble is never saved, so a mention in it would be lost on
         // reload while counted as made. The app's next saved unprompted message carries it.
         setMessages(prev => (prev.length === 1 && prev[0].role === 'assistant' && prev[0].content === seededGreetingRef.current
-          ? [{ role: 'assistant', content: coach ?? content, status: 'complete', created_at: new Date().toISOString(), quickReplies: chips }]
+          ? [{ role: 'assistant', content: coach ?? content, status: 'complete', created_at: new Date().toISOString(), quickReplies: chips, ...(opener.kind === 'training_today' ? { opensSession: true } : {}) }]
           : prev))
       })
       // ADVANCE THE ROTATION, so the next conversation opens differently.
@@ -2542,6 +2545,36 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       current_time_formatted: currentTimeFormatted,
       workout_logged_today: workoutLoggedToday,
       trained_today: trainedToday,
+      /**
+       * ALREADY ASKED TODAY (his live report, 4 Dec 2026): the hello asked "Feeling good for it?" at 5:49 and the coach
+       * asked about his energy again at 6:34. When the coach or the hello has asked how he feels today, the coach is
+       * told so (and its reply's exit door takes a repeat out). feeling-asked.ts.
+       */
+      /**
+       * WHY EACH OF THIS WEEK'S EXERCISES IS IN HIS PLAN, the app's own reason (his live report, 4 Dec 2026: "Why is ankle
+       * alphabet a warm up on my upper pull & Core day?" got an invented story about yesterday's squats). `specific` says
+       * whether the reason is about HIM; without one the coach says it cannot see why (chat-gemini/why-in-plan-answer.ts).
+       */
+      why_in_plan: (() => {
+        // EVERY DAY'S OCCURRENCE, each with that day's own reason (the lead's review: the same drill can be on two days
+        // for two reasons), read off the profile the pool is built from so an ease-off's rehab drill has its reason.
+        const out: { name: string; day: string; focus: string; reason: string | null; specific: boolean }[] = []
+        // TODAY AND THE NEXT SIX DAYS FIRST (the lead's second review), so the cap never drops the days he asks about.
+        const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+        const todayAt = WEEKDAYS.indexOf(nowForToday.toLocaleDateString('en-US', { weekday: 'long' }))
+        const fromToday = (d: { day: string }) => (WEEKDAYS.indexOf(d.day) - todayAt + 7) % 7
+        for (const d of [...liveWeekDays].sort((a, b) => fromToday(a) - fromToday(b))) for (const e of d.exercises) {
+          if (out.length >= 60) break
+          const entry = getExerciseEntry(e.name)
+          const why = entry ? whyInYourPlanFor(entry, e, poolProfile) : null
+          out.push({ name: e.name, day: d.day, focus: d.focus, reason: why?.text ?? null, specific: why?.specific ?? false })
+        }
+        return out
+      })(),
+      feeling_asked_today: (() => {
+        const f = feelingAskedToday(messages, getLocalDateString(getAppNow(profile.id)), iso => getLocalDateString(new Date(iso)))
+        return f ? { ...f, clock: new Date(f.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }) } : null
+      })(),
       day_of_week: now.toLocaleDateString('en-US', { weekday: 'long' }),
       profile_id: profile.id || '',
       profile: {
@@ -3124,7 +3157,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     // older than what is sent. Never pasted into his own words (chat-reply.ts).
     const history = historyWithReply(
       sendable,
-      sendable.slice(1).slice(-PAGE_SIZE).map(m => ({ source: m, turn: { role: m.role, content: stampTurn(m) } })),
+      // The first row is the seeded greeting and is left out, UNLESS it carries buttons or is an unprompted message (the
+      // lead's review, 4 Dec 2026): then it is the question his tap answers ("A bit tired" with nothing before it).
+      sendable.slice(sendable[0]?.role === 'assistant' && ((sendable[0].quickReplies?.length ?? 0) > 0 || !!sendable[0].reminder) ? 0 : 1).slice(-PAGE_SIZE).map(m => ({ source: m, turn: { role: m.role, content: stampTurn(m) } })),
       replyTo,
       PAGE_SIZE,
       stampTurn,
@@ -8481,6 +8516,21 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       return
     }
 
+    // "START A 40S TIMER" IS THE APP'S (his live report, 4 Dec 2026): it starts the countdown at that length on Tools and
+    // keeps a line with a button to open it again, before the coach is asked (timer-request.ts).
+    const timerAsk = parseTimerRequest(userText)
+    if (timerAsk) {
+      persistUserMessage(userText, sent)
+      const line = startRequestedTimer(timerAsk)
+      const lineId = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : undefined
+      setMessages(prev => [...prev, { id: lineId, role: 'assistant' as const, content: line, status: 'complete' as const, created_at: new Date().toISOString() }])
+      if (profile.id) {
+        void supabase.from('chat_messages').insert({ ...(lineId ? { id: lineId } : {}), profile_id: profile.id, role: 'assistant', content: line, status: 'complete' })
+          .then(({ error }) => { if (error) console.error('timer request: the line was not saved', error) })
+      }
+      return
+    }
+
     const openAsk = parseOpenRequest(userText)
     if (openAsk) {
       persistUserMessage(userText, sent)
@@ -8893,6 +8943,23 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     if (isLoading) return
     if (navigator.vibrate) navigator.vibrate(10)
     setQuickRepliesDismissed(true)
+    // "FEELING GOOD" OPENS TODAY'S SESSION (his ruling 4 Dec 2026, "Four, balanced"): under the hello or the session
+    // reminder it is the yes, and the yes is the button that does it. His answer is kept in the chat (so the coach
+    // knows how he said he felt, feeling-asked.ts) without asking the coach for a reply, and the moment is marked
+    // tapped, as the shortcut it replaces did.
+    const last = messages[messages.length - 1]
+    if (opensTodaysSession(text, last)) {
+      setReplyingTo(null)
+      const id = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : undefined
+      setMessages(prev => [...prev, { ...(id ? { id } : {}), role: 'user', content: READY_YES, status: 'complete', created_at: getAppNow(profile.id).toISOString() }])
+      if (profile.id) {
+        void markMomentAnswered(profile.id, 'tapped', last.id ?? null)
+        supabase.from('chat_messages').insert({ ...(id ? { id } : {}), profile_id: profile.id, role: 'user', content: READY_YES, status: 'complete' })
+          .then(({ error }) => { if (error) console.error('ready tap: insert failed -- this answer will not survive a reload', error) })
+      }
+      openStripLink('exercise')
+      return
+    }
     // A chip answers the newest message, never the one a reply strip names (22 Nov 2026).
     setReplyingTo(null)
     setInput(text)
@@ -10489,12 +10556,25 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
   // lap timer starts at once and its sheet opens on Tools, the way the dock's timer chip opens it. A live round is
   // never wiped for one: the button then says the round is running and opens it.
   const roundLive = timers.mode === 'round' && !!timers.roundConfig && (timers.running || timers.isRoundComplete || timers.isActive)
+  // WHATEVER IS RUNNING IS NEVER REPLACED (the lead's second review, 4 Dec 2026: a timer ask wiped a running, tagged jog
+  // countdown). A countdown, stopwatch, lap timer or round in progress (paused counts) is opened, never restarted.
+  const liveTimer: LiveTimer | null = roundLive ? 'round'
+    : timers.mode !== 'round' && (timers.running || (timers.isActive && !timers.isCountdownDone))
+      ? (timers.mode === 'countdown' ? 'countdown' : timers.mode === 'lap' ? 'lap timer' : 'stopwatch')
+      : null
+  const openTimers = () => {
+    if (roundLive) timers.setRoundFullScreen(true)
+    else timers.requestScreenOpen()
+    window.location.hash = tabHash('tools')
+  }
   const startSuggestedTimer = (suggestion: TimerSuggestion) => {
+    if (liveTimer) { openTimers(); return }
     if (suggestion.kind === 'round') {
-      if (!roundLive) timers.startRound({ ...suggestion.config, leadInSeconds: intervalLeadIn })
+      timers.startRound({ ...suggestion.config, leadInSeconds: intervalLeadIn })
       timers.setRoundFullScreen(true)
-    } else if (roundLive) {
-      timers.setRoundFullScreen(true)
+    } else if (suggestion.kind === 'countdown') {
+      timers.startCountdown(suggestion.seconds * 1000)
+      timers.requestScreenOpen()
     } else {
       timers.startClock(suggestion.kind)
       timers.requestScreenOpen()
@@ -10502,23 +10582,27 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     window.location.hash = tabHash('tools')
   }
   const timerButtonLabel = (suggestion: TimerSuggestion): string => {
+    if (liveTimer) return timerRunningLine(liveTimer)
     if (suggestion.kind === 'round') return `${blockShape(suggestion.config)} · ${startLabel(intervalLeadIn)}`
-    if (roundLive) return 'A round is running · Open it'
+    if (suggestion.kind === 'countdown') return `Start a ${lengthLabel(suggestion.seconds)} countdown`
     return suggestion.kind === 'lap' ? 'Start the lap timer' : 'Start the stopwatch'
   }
-
-  /** The video button for the coach reply at `index`: read off what he said just before it (and the message before that). */
-  const videoForReply = (index: number, reply: string) => {
-    const said: string[] = []
-    for (let j = index - 1; j >= 0 && said.length < 2; j--) if (messages[j].role === 'user') said.push(messages[j].content)
-    // ASKED FOR VIDEOS OF THE SESSION, NAMING NO EXERCISE: one button for each of today's, BEFORE the single-exercise
-    // reading. His 16 Nov 2026 screenshot, "Show me videos to todays workouts": the coach's reply happened to name the
-    // Barbell Bench Press, and that one mention won, so the one-button-each list never came.
-    const many = sessionVideosFor(said[0], todayPlan ? todayPlan.exercises.map(e => e.name) : [])
-    if (many.length > 0) return many
-    const one = formVideoFor(said[0], reply, said[1])
-    return one ? [one] : []
+  /**
+   * "START A 40S TIMER" (his live report, 4 Dec 2026): a bare command is the app's (timer-request.ts). Whatever is
+   * already running is left going: the line says so, and its button opens it.
+   */
+  const startRequestedTimer = (req: TimerRequest): string => {
+    if (liveTimer) { openTimers(); return timerRunningLine(liveTimer) }
+    if (req.kind === 'open') { openTimers(); return timerStartedLine(req) }
+    if (req.kind === 'countdown') timers.startCountdown(req.seconds * 1000)
+    else timers.startClock(req.kind)
+    timers.requestScreenOpen()
+    window.location.hash = tabHash('tools')
+    return timerStartedLine(req)
   }
+
+  /** The video buttons for the coach message at `index`: only under a reply to his how-to or video ask (exercise-video.ts). */
+  const videoForReply = (index: number) => videosForMessage(messages, index, todayPlan ? todayPlan.exercises.map(e => e.name) : [])
 
   const markdownComponents = {
     p: ({ children }: { children?: React.ReactNode }) => <p className="mb-2 last:mb-0">{children}</p>,
@@ -10779,7 +10863,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
                         ) : (
                           <>
                             <TypewriterMarkdown
-                              text={linkifyBareUrls(stripStreamingTags(msg.role === 'assistant' && videoForReply(i, msg.content).length > 0 ? withoutCantPlayVideos(msg.content) : msg.content))}
+                              text={linkifyBareUrls(stripStreamingTags(msg.role === 'assistant' && videoForReply(i).length > 0 ? withoutCantPlayVideos(msg.content) : msg.content))}
                               active={msg.id != null && msg.id === animatingMessageId}
                               speed={revealSpeed}
                               components={markdownComponents}
@@ -10788,8 +10872,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
                             {(() => {
                               // "SHOW ME A VIDEO" (his live test, 14 Nov 2026): the link is the app's, built from the
                               // exercise he named, never a URL the coach typed.
-                              const videos = videoForReply(i, msg.content)
-                              const suggestion = msg.role === 'assistant' ? parseTimerSuggestion(msg.content) : null
+                              const videos = videoForReply(i)
+                              // Only in the LAST coach message (the lead's second review): an old reply's numbers are not today's ask.
+                              const suggestion = msg.role === 'assistant' && i === messages.length - 1 ? parseTimerSuggestion(msg.content) : null
                               const timerButton = suggestion && (
                                 <button
                                   type="button"
@@ -10804,6 +10889,18 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
                               )
                               // "OPEN THE PLATE CALCULATOR" (his request 16 Nov 2026): under the app's own "Opened ..." line, a button
                               // to open it again, read back from that line so it survives a reload.
+                              // The app's own "Started a 40s countdown." line: a button to open the timer again (timer-request.ts).
+                              if (msg.role === 'assistant' && timerLineInReply(msg.content)) return (
+                                <button
+                                  type="button"
+                                  data-testid="open-timer"
+                                  onClick={openTimers}
+                                  className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-full border border-primary/60 px-3.5 text-[0.8125rem] font-medium text-primary-text"
+                                >
+                                  <Timer className="size-4" aria-hidden />
+                                  Open the timer
+                                </button>
+                              )
                               const opened = msg.role === 'assistant' ? openTargetInReply(msg.content) : null
                               if (opened) return (
                                 <button
@@ -10990,7 +11087,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
                                   Log it
                                 </button>
                               )}
-                              {msg.reminder?.shortcut && (
+                              {/* Not over the four answers while they are on screen: their "Feeling good" IS this button (his ruling 4 Dec 2026).
+                                  Once he has answered, the way into the session comes back (the lead's review). */}
+                              {msg.reminder?.shortcut && !(i === messages.length - 1 && !quickRepliesDismissed && (msg.quickReplies ?? []).includes(READY_YES)) && (
                                 <button
                                   type="button"
                                   data-testid="chat-reminder-shortcut"

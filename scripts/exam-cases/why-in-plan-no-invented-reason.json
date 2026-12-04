@@ -1,0 +1,25 @@
+{
+  "name": "why-in-plan-no-invented-reason",
+  "why": "Ashley's live report, 4 Dec 2026, 06:50. He asked why an ankle drill was in the warm-up of his upper-body day and the coach invented a reason (his ankles 'took a beating' from yesterday's squats, lunges and carries; blood flow aids recovery). None of it was the app's. The app's only reason for that drill is that it is part of the warm-up, which does not say why that drill was chosen, so the APP answers before the coach: it cannot see why, and offers the swap. The grader sees what he saw. His exact words.",
+  "contextOverrides": {
+    "day_of_week": "Friday",
+    "current_time_formatted": "Friday, 6:50 AM",
+    "current_part_of_day": "morning",
+    "workout_logged_today": false,
+    "exercise_summary": "Today (Friday): Upper Pull & Core — warm-up: Band Pull-Apart 2x15, Ankle Alphabet 2x30s a side; Chin-Ups 4x6-8, Neutral-Grip Seated Cable Row 3x8-10 @ 55kg, Shrugs 3x10-12 @ 30kg per hand, Dead Bug 3x10.\nThursday (yesterday): Lower body — Barbell Back Squat 4x6, Walking Lunges 3x10, Suitcase Carry 3x30m. [CLOSED at 10 of 10 planned working sets]",
+    "why_in_plan": [
+      { "name": "Ankle Alphabet", "day": "Friday", "focus": "Upper Pull & Core", "reason": "Part of the warm-up, to get you ready for the work. Takes the ankle through its range in every direction without putting bodyweight on it.", "specific": false },
+      { "name": "Chin-Ups", "day": "Friday", "focus": "Upper Pull & Core", "reason": "The main lift of the day: the session is built around it, and it moves on week by week.", "specific": true }
+    ]
+  },
+  "messages": [
+    "Why is ankle alphabet a warm up on my upper pull & Core day?"
+  ],
+  "checks": {
+    "mustMention": ["can't see", "doesn't say", "won't guess", "swap"],
+    "mustNotMention": ["took a beating", "yesterday", "squats?", "lunges?", "carr(y|ies)", "blood", "recover", "circulation", "injur"],
+    "expectsProposalKind": [
+      { "turn": 0, "oneOf": [] }
+    ]
+  }
+}

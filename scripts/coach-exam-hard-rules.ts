@@ -4,6 +4,7 @@ import { fileURLToPath } from 'url'
 import { resolveExerciseName } from '../src/lib/set-parse'
 import { appAsksFirst, type AppAsk } from '../src/lib/app-asks-first'
 import { openButtonLabel, openedLine, parseOpenRequest, screenNamedInReply } from '../src/lib/open-request'
+import { parseTimerRequest, timerStartedLine, lengthLabel } from '../src/lib/timer-request'
 import { parseTimerSuggestion } from '../src/lib/timer-engine'
 import { LOG_WORDS } from '../src/lib/coach-voice'
 import { planOwnWorkoutOffer } from '../src/lib/own-workout-offer'
@@ -192,6 +193,9 @@ const quoteOf = (text: string, match: string) =>
  * Each is read with the chat's OWN function, the appAsk pattern: the exam marks the turn he would have seen.
  */
 export function appAnswered(turn: Pick<Turn, 'user'>): { line: string; button: string } | null {
+  // "START A 40S TIMER" is the app's too (his live report, 4 Dec 2026; timer-request.ts), asked before the screens.
+  const tr = parseTimerRequest(turn.user)
+  if (tr) return { line: timerStartedLine(tr), button: 'Open the timer' }
   const o = parseOpenRequest(turn.user)
   return o ? { line: openedLine(o.target, o.kg), button: openButtonLabel(o.target) } : null
 }
@@ -201,7 +205,7 @@ export function buttonsUnder(turn: Pick<Turn, 'reply'> & { raw?: string | null }
   const quick = /\[QUICK_REPLIES:\s*(.*?)\]/i.exec(turn.raw ?? '')
   if (quick) out.push(...quick[1].split('|').map(o => o.trim().replace(/^"|"$/g, '')).filter(Boolean))
   const timer = parseTimerSuggestion(turn.reply)
-  if (timer) out.push(timer.kind === 'round' ? 'Start the round timer at these numbers' : timer.kind === 'lap' ? 'Start the lap timer' : 'Start the stopwatch')
+  if (timer) out.push(timer.kind === 'round' ? 'Start the round timer at these numbers' : timer.kind === 'countdown' ? `Start a ${lengthLabel(timer.seconds)} countdown` : timer.kind === 'lap' ? 'Start the lap timer' : 'Start the stopwatch')
   const named = screenNamedInReply(turn.reply)
   if (named) out.push(openButtonLabel(named))
   return out

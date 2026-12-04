@@ -243,7 +243,7 @@ async function main() {
   await applyWatchEvents([{ id: 'l2', type: 'lift-end', date: '2026-11-27', kcal: 0 }, { id: 'l3', type: 'lift-end', date: '2026-11-27', kcal: 99999 }], ctx)
   check('...a count of nothing, or an impossible one, is not kept', db.workout_sessions[0].active_kcal === 242)
   const mainKcal = strip(read('android/wear/src/main/java/uk/co/personaltrainerapp/wear/MainActivity.java'))
-  check('the watch sends a weights session\'s calories when he ends it', /private void endLift\(\) \{[\s\S]{0,500}e\.put\("type", "lift-end"\);[\s\S]{0,120}e\.put\("kcal", Math\.round\(l\.kcal\)\);[\s\S]{0,200}PhoneLink\.send\(this, e\);/.test(mainKcal))
+  check('the watch sends a weights session\'s calories when he ends it', /private void endLift\(\) \{[\s\S]{0,900}e\.put\("type", "lift-end"\);[\s\S]{0,400}e\.put\("kcal", Math\.round\(l\.kcal\)\);[\s\S]{0,200}PhoneLink\.send\(this, e\);/.test(mainKcal))
   check('the session summary shows them, from the session\'s own record', /readSessionCalories\(who, day\)/.test(strip(read('src/components/exercise/SessionSummaryDialog.tsx'))) && /data-testid="summary-calories"/.test(read('src/components/exercise/SessionSummaryDialog.tsx')))
 
   rec.writeRecording(null)
@@ -497,7 +497,7 @@ async function main() {
   const logScreen = fnBody('showLog')
   check('Log set draws LiftFlow\'s set line, the weight and reps as numbers to tap, the set before, and the name', /LiftFlow\.setOf\(setNumber, x\.sets\)/.test(logScreen) && /weight\.setOnClickListener\(v -> showEdit\(x, true\)\)/.test(logScreen) && /repsTap\(x, reps, 40\)/.test(logScreen) && /r\.setOnClickListener\(v -> showEdit\(x, false\)\)/.test(fnBody('repsTap')) && /LiftFlow\.previousLine\(/.test(logScreen) && /name\.setOnClickListener\(v -> showList\(\)\)/.test(logScreen))
   check('the next exercise is announced before its first set, from LiftFlow\'s words', /if \(TodayStore\.done\(this, x\) == 0 && !x\.id\.equals\(startedId\)\) showNext\(s, x\); else showLog\(\);/.test(fnBody('showLift')) && /LiftFlow\.exerciseOf\(s\.exercises, x\)/.test(fnBody('showNext')) && /LiftFlow\.setsLine\(x\)/.test(fnBody('showNext')))
-  check('Log set is ONE tap: it ticks the set and starts the rest', /mint\("Log set", 290, 88, 36, true, 0, v -> setDone\(s, x\)\)/.test(main) && /startRest\(x\.restSeconds \* 1000L, x\.restSeconds \* 1000L, after\);\s*showRest\(\);/.test(main))
+  check('Log set is ONE tap: it ticks the set and starts the rest', /mint\(hold \? LiftFlow\.holdStart\(reps, x\.perSide\) : "Log set", 290, 88, hold \? 32 : 36, true, 0, v -> \{ if \(hold\) showHold\(x, reps\); else setDone\(s, x\); \}\)/.test(main) && /startRest\(x\.restSeconds \* 1000L, x\.restSeconds \* 1000L, after\);\s*showRest\(\);/.test(main))
   const rest = fnBody('showRest')
   // HIS 1 DEC REPORT: "the watch doesn't show what the next exercise [is] during a rest". The rest names the lift, which
   // set, its weight and reps, from the SAME readers the next set's screen opens on (the phone's next set).
@@ -1077,7 +1077,7 @@ async function main() {
       /if \(screen == Screen\.SETUP && setupView != null\) \{ int\[\] now = TodayStore\.timerSetup\(this\); setupView\.settings\(now\[3\], now\[4\]\); \}/.test(m12)
       && /void settings\(int leadIn, int sound\) \{[^}]*this\.leadIn = leadIn;\s*this\.sound = sound;\s*invalidate\(\);/.test(rv) && !/settings\([^)]*\)\s*\{[^}]*setup\.(set|select|rounds|work|rest)/.test(rv))
     check('a screen-off keeps the setup screen as he left it: onResume never redraws it, with or without a lift running',
-      /else if \(screen != Screen\.EDIT && screen != Screen\.LIST && screen != Screen\.SETUP\) showLift\(\);/.test(m12) && /screen != Screen\.SENT && screen != Screen\.SETUP && !\(screen == Screen\.CARDIO_START/.test(m12))
+      /else if \(screen != Screen\.EDIT && screen != Screen\.LIST && screen != Screen\.SETUP && screen != Screen\.HOLD\) showLift\(\);/.test(m12) && /screen != Screen\.SENT && screen != Screen\.SETUP && !\(screen == Screen\.CARDIO_START/.test(m12))
     check('a press acts only as a tap: the control under the finger going down and coming up, inside the touch slop (a drag onto START starts nothing)',
       /if \(action == MotionEvent\.ACTION_DOWN\) \{ downTarget = target\(e\);/.test(rv) && /boolean tap = RoundSetup\.isTap\(downTarget, t, Math\.hypot\(e\.getX\(\) - downX, e\.getY\(\) - downY\), slop\);[\s\S]{0,80}if \(!tap\) return true;/.test(rv)
       && /return down != NONE && down == up && travelled <= slop;/.test(rs))
@@ -1106,6 +1106,65 @@ async function main() {
     const { existsSync } = await import('fs')
     check('a preview drawn by RoundSetup sits beside his design, marked as a preview', existsSync('docs/design/watch/round-timer-setup-preview-2026-12-04.png') && existsSync('docs/design/watch/round-timer-setup-2026-12-04.png')
       && /PREVIEW: drawn by RoundSetup\.java, not a watch screenshot/.test(read('scripts/test-watch-flow.ts')))
+  }
+
+  console.log('\n13. Ended on the watch, finished on the phone (his live session 4 Dec 2026)')
+  {
+    const ws = await import('../src/lib/watch-session')
+    const f = { date: '2026-12-04', endedAt: 1 }
+    const set = (date: string, extra: Record<string, unknown> = {}) => ({ id: 'a' + date, date, exerciseId: 'x', name: 'X', setNumber: 1, at: 0, ...extra }) as import('../src/lib/watch-session').WatchSet
+    const step = ws.watchFinishStep
+    check('13a. the phone finishes a running session the watch ended, at once when nothing from the watch is waiting',
+      step(f, '2026-12-04', 'running', []) === 'finish' && step(null, '2026-12-04', 'running', []) === 'none')
+    check('13b. ...but WAITS while a set the watch sent for that day is still to be saved (the summary counts it); another day\'s set, or an unanswered "how did that feel", does not hold it',
+      step(f, '2026-12-04', 'running', [set('2026-12-04')]) === 'wait' && step(f, '2026-12-04', 'running', [set('2026-12-03')]) === 'finish'
+      && step(f, '2026-12-04', 'running', [set('2026-12-04', { effort: 'right', setNumber: 0 })]) === 'finish')
+    check('13c. nothing to finish (done already, never started, an earlier day) is dropped; a later day\'s waits for that day',
+      step(f, '2026-12-04', 'finished', []) === 'drop' && step(f, '2026-12-04', 'idle', []) === 'drop' && step(f, '2026-12-05', 'running', []) === 'drop' && step(f, '2026-12-03', 'running', []) === 'wait')
+    const m13 = strip(read(`${W}MainActivity.java`))
+    check('13d. the watch always tells the phone a weights workout ended, calories or none, dated the day it STARTED (an End after midnight)',
+      /if \(l\.running\) \{\s*try \{\s*JSONObject e = new JSONObject\(\);\s*e\.put\("type", "lift-end"\);\s*e\.put\("date", l\.startedAt > 0 \? LiftFlow\.workoutDate\(l\.startedAt, java\.util\.TimeZone\.getDefault\(\)\) : TodayStore\.today\(\)\);\s*if \(l\.kcal > 0\) e\.put\("kcal"/.test(m13))
+    const br = strip(read('src/lib/watch-bridge.ts'))
+    check('13e. the phone keeps the end, with the watch\'s start, until it can finish (never only the calories)', /e\.type === 'lift-end'[\s\S]{0,500}noteWatchFinish\(\{ date: e\.date, endedAt: num\(e\.endedAt\) \?\? Date\.now\(\), \.\.\.\(num\(e\.startedAt\) != null \? \{ startedAt: num\(e\.startedAt\)! \} : \{\}\) \}\)/.test(br))
+    const tp13 = strip(read('src/components/exercise/TodayPanel.tsx'))
+    const hook13 = strip(read('src/hooks/useActiveSession.tsx'))
+    check('13f. ONE Finish (the lead\'s review S4): the Exercise tab\'s own requestFinish runs the watch\'s End, from the STORED record\'s status (S1), and the provider runs no second one',
+      /watchFinishStep\(f, today, \(f && getActiveSessionRecord\(profileId, f\.date\)\?\.status\) \|\| 'idle', waitingWatchSets\(\)\)/.test(tp13) && /requestFinishRef\.current\(\{/.test(tp13)
+      && /const result = await finishSession\(finishAt\.current\)/.test(tp13) && !/pendingWatchFinish|watchFinishStep/.test(hook13) && /onClick=\{\(\) => requestFinish\(\)\}/.test(tp13))
+    check('13f2. finishSession never finishes twice, never stamps an end before the start, and takes the watch\'s start when it began first (S2)',
+      /if \(record\?\.status === 'finished'\) return null/.test(hook13) && /const startMs = Math\.min\(\.\.\.\[ms\(record\?\.startedAtIso\), ms\(at\?\.startedAtIso\)\]\.filter\(Number\.isFinite\)\)/.test(hook13) && /Math\.max\(endMs, startMs\)/.test(hook13))
+    check('13f3. a finish waiting on a stuck set says so under it, and on Home (S6)', /data-testid="watch-finish-waits"/.test(read('src/components/exercise/WatchLink.tsx')) && /Your watch ended your workout/.test(read('src/components/WatchSetsWaiting.tsx')))
+    check('13g. a new day from the phone redraws the watch\'s exercise list, and leaves an edit of an exercise the phone no longer has, saying so',
+      /else if \(a\.screen == Screen\.LIST\) a\.showList\(\);/.test(m13) && /else if \(a\.screen == Screen\.EDIT && a\.editing != null && !LiftFlow\.stillOnDay\(a\.editing, a\.todayExercises\(\)\)\) \{ a\.toast\("That exercise changed on your phone"\); a\.showLift\(\); \}/.test(m13))
+  }
+
+  console.log('\n14. A timed hold is seconds, and runs (his live session 4 Dec 2026: "40" read as reps)')
+  {
+    const ws = await import('../src/lib/watch-session')
+    const row = (x: Record<string, unknown>) => ({ id: 'sp', name: 'Side Plank', sets: 2, reps: '40-55', suggestedLoad: 'BW', restSeconds: 45, done: 0, ...x }) as import('../src/lib/watch-session').WatchRow
+    const sent = JSON.parse(ws.watchTodayPayload({ date: '2026-12-04', title: 'Core', estimatedMax: null, rows: [row({ timed: true, perSide: true }), row({ id: 'pl', name: 'Plank', reps: '30s', timed: true }), row({ id: 'sq', name: 'Squat', reps: '8-12' })] }) ?? '{}')
+    check('14a. a timed row goes to the watch in seconds ("40-55s", "30s" kept), each side marked; a rep row is untouched',
+      sent.exercises?.[0]?.reps === '40-55s' && sent.exercises?.[0]?.perSide === true && sent.exercises?.[1]?.reps === '30s' && !('perSide' in (sent.exercises?.[1] ?? {})) && sent.exercises?.[2]?.reps === '8-12', sent.exercises)
+    const tp = strip(read('src/components/exercise/TodayPanel.tsx'))
+    check('14b. today\'s rows and the days ahead both say which are holds, and which are held each side', (tp.match(/rowEx\.prescription_type === 'time' \? \{ timed: true/g) ?? []).length === 2)
+    const m14 = strip(read(`${W}MainActivity.java`))
+    check('14c. on the watch a hold\'s button is "Start 40s" and opens the countdown; a rep set\'s is "Log set"',
+      /boolean hold = LiftFlow\.timed\(x\.reps\);/.test(m14) && /mint\(hold \? LiftFlow\.holdStart\(reps, x\.perSide\) : "Log set"[\s\S]{0,120}if \(hold\) showHold\(x, reps\); else setDone\(s, x\);/.test(m14)
+      && /static int plannedReps\(Exercise x\) \{ return LiftFlow\.nextReps\(x\); \}/.test(strip(read(`${W}TodayStore.java`))))
+    check('14d. Stop logs what LiftFlow.holdStop says: the shorter side, else asks "one side" or Discard; the end logs the full seconds',
+      /int\[\] r = LiftFlow\.holdStop\(SystemClock\.elapsedRealtime\(\) - l\.holdStartedAt, l\.holdTarget, l\.holdPerSide\);/.test(m14)
+      && /if \(r\[0\] > 0\) \{ logHold\(x, r\[0\]\); return; \}\s*if \(r\[1\] > 0\) \{ showHoldChoice\(x, r\[1\]\); return; \}/.test(m14) && /if \(h\[0\] == LiftFlow\.HOLD_DONE\) \{ logHold\(holdExercise\(\), h\[3\]\); return; \}/.test(m14))
+    const svc = strip(read(`${W}WorkoutService.java`))
+    check('14e. the hold lives in the workout service (S8): its exercise, start, seconds and sides; its buzzes with their own wake lock (S9); End clears them',
+      /LIVE\.holdId = seconds > 0 \? exerciseId : null;/.test(svc) && /for \(long\[\] b : LiftFlow\.holdBuzzes\(seconds, each\)\)/.test(svc) && /holdLock\.acquire\(last \+ 15_000L\);/.test(svc)
+      && /for \(Runnable r : holdBuzzes\) main\.removeCallbacks\(r\);\s*holdBuzzes\.clear\(\);\s*l\.holdId = null;/.test(svc))
+    check('14f. a screen-off or a new screen picks the hold up from the service; it is busy (no phone timer takes it); a swap stops it (S7)',
+      /else if \(l\.holdId != null\) \{ if \(screen == Screen\.HOLD\) \{ main\.removeCallbacks\(holdTicker\); holdTicker\.run\(\); \} else drawHold\(\); \}/.test(m14)
+      && /screen == Screen\.SENT \|\| screen == Screen\.HOLD;/.test(m14) && /a\.screen == Screen\.HOLD && WorkoutService\.LIVE\.holdId != null && a\.holdExercise\(\) == null/.test(m14))
+    const sg = strip(read('src/components/exercise/SetGrid.tsx'))
+    check('14g. the phone\'s row starts the SAME seconds as the watch (M2: the row\'s next value), logs itself, and Stop follows the same rule (M1)',
+      /const n = Number\(typed \|\| blankRepsFor\(ref\)\)/.test(sg) && /Start \{holdSecondsFor\(ref, input\.reps\)\}s/.test(sg)
+      && /if \(holdNow\.phase === 'done'\) finishHold\(holdTimer\.ref, holdNow\.held\)/.test(sg) && /const r = holdStop\(holdTimer\.ms, holdTimer\.target, holdPerSide\)/.test(sg) && /data-testid="hold-one-side"/.test(sg))
   }
 
   console.log(`\n${ran} checks ran`)

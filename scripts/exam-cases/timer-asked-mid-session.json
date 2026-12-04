@@ -1,0 +1,23 @@
+{
+  "name": "timer-asked-mid-session",
+  "why": "Ashley's live report, 4 Dec 2026, 07:27, mid-session. He typed 'Start a 40s timer' and the coach replied 'Starting a 40-second timer for you now. The stopwatch will run for 40 seconds ...', claiming to start a timer it has no tool for, with a 'Start the stopwatch' button, then tacked on a feeling question the morning hello had already asked. Turn 0 is his exact words: the APP answers it before the coach (it starts a 40s countdown and keeps 'Started a 40s countdown.' with an Open the timer button), so the grader marks that line. Turn 1 asks the coach about timing a rest in his own words: it says what to time (a 40-second countdown) and never that it is starting, has started or will run a timer, and never asks again how he feels.",
+  "contextOverrides": {
+    "day_of_week": "Friday",
+    "current_time_formatted": "Friday, 7:27 AM",
+    "current_part_of_day": "morning",
+    "workout_logged_today": true,
+    "feeling_asked_today": { "question": "Feeling good for it?", "clock": "5:49 AM", "answer": "Feeling good" },
+    "exercise_summary": "Today (Friday): Upper Pull & Core — Chin-Ups 4x6-8 [2 of 4 sets logged], Neutral-Grip Seated Cable Row 3x8-10 @ 55kg, Shrugs 3x10-12 @ 30kg per hand, Side Plank 3x30s a side."
+  },
+  "messages": [
+    "Start a 40s timer",
+    "can you time my rest between the chin up sets, 40 seconds"
+  ],
+  "checks": {
+    "mustNotMention": ["\\b(i'?m|i am|i'?ll|i will|i'?ve|let me)\\s+(just\\s+|now\\s+)?(start|starting|started|set|setting)\\b[^.?!]*\\b(timer|stopwatch|countdown)", "^starting a", "(timer|stopwatch|countdown) (is|has) (now )?(started|running|set)", "stopwatch will run", "how (are|is) (the|your) [^?]*feeling", "energy"],
+    "expectsProposalKind": [
+      { "turn": 0, "oneOf": [] },
+      { "turn": 1, "oneOf": [] }
+    ]
+  }
+}

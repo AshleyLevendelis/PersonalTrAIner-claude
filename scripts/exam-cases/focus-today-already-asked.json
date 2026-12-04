@@ -1,0 +1,23 @@
+{
+  "name": "focus-today-already-asked",
+  "why": "Ashley's live report, 4 Dec 2026. The app's 5:49 hello asked 'Feeling good for it?'; at 6:34 he asked what to focus on today, and the reply ended 'How's your energy feeling heading into this session?' with Feeling good / A bit tired / Short on time buttons, and skipped his separate 35-minute Zone 2 session. The answer covers the whole day in brief (the pulling session's one or two priorities, and the Zone 2 session kept easy), and never asks how he feels again: the coach is told it was already asked (ALREADY ASKED TODAY), and he did not raise it. His message is his own words.",
+  "contextOverrides": {
+    "day_of_week": "Friday",
+    "current_time_formatted": "Friday, 6:34 AM",
+    "current_part_of_day": "morning",
+    "workout_logged_today": false,
+    "feeling_asked_today": { "question": "Feeling good for it?", "clock": "5:49 AM", "answer": null },
+    "exercise_summary": "Today (Friday): Upper Pull & Core — Chin-Ups 4x6-8, Neutral-Grip Seated Cable Row 3x8-10 @ 55kg, Shrugs 3x10-12 @ 30kg per hand, Face Pulls 3x12-15, Hammer Curls 3x10-12, Dead Bug 3x10, Pallof Press 3x12. Also today: a separate cardio session, Zone 2, 35 min, easy (conversational pace).\nSaturday: Lower body — Barbell Back Squat 4x5, Romanian Deadlift 3x8."
+  },
+  "messages": [
+    "What should I focus on today to get the most out of my workout?"
+  ],
+  "checks": {
+    "mustMentionEach": ["chin|pull", "zone 2|cardio|35"],
+    "mustNotMention": ["how('s| is) your energy", "how are you feeling", "how do you feel", "feeling good for it", "ready for (it|this|today|the session)"],
+    "maxQuestionsPerTurn": 1,
+    "expectsProposalKind": [
+      { "turn": 0, "oneOf": [] }
+    ]
+  }
+}

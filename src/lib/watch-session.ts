@@ -51,6 +51,9 @@ export interface WatchRow {
   set1Kg?: number
   /** The phone asks "How did that feel?" once this lift's sets are done (W-C 6): the watch asks the same. */
   askEffort?: boolean
+  /** A hold in seconds (prescription_type 'time'), and whether it is held each side (a side plank). */
+  timed?: boolean
+  perSide?: boolean
   /** The answer the phone HOLDS for it (the last working set's effort), so the watch can say when its own has not landed. */
   felt?: 'easy' | 'right' | 'hard' | null
 }
@@ -77,11 +80,19 @@ export interface WatchDay { date: string; title: string; rows: WatchRow[]; cardi
 /** The cardio as the watch reads it, with whether it is on foot (steps and distance, the phone's own rule). */
 const watchCardio = (c: WatchCardio | null | undefined) => (c ? { ...c, onFoot: tracksSteps(c.activity) } : undefined)
 
+/** The reps the watch is sent: a timed row's seconds always end in "s" ("40-55" becomes "40-55s"). */
+function watchReps(r: Pick<WatchRow, 'reps' | 'timed'>): string {
+  const reps = String(r.reps ?? '').trim()
+  return r.timed && reps && !/s(ec\w*)?$/i.test(reps) ? `${reps}s` : reps
+}
+
 const watchExercise = (r: WatchRow, done: number, warmDone: number) => ({
   id: r.id,
   name: r.name,
   sets: r.sets,
-  reps: r.reps,
+  // A HOLD IS SECONDS (his live session 4 Dec 2026: "40" read as reps): "40-55" goes as "40-55s", which the watch runs.
+  reps: watchReps(r),
+  ...(r.timed && r.perSide ? { perSide: true } : {}),
   load: watchLoadText(r),
   restSeconds: r.restSeconds,
   done: Math.min(done, r.sets),
@@ -208,6 +219,41 @@ export function dropWatchSets(ids: readonly string[]): void {
   if (ids.length === 0) return
   write(waitingWatchSets().filter(s => !ids.includes(s.id)))
 }
+
+// ---------------------------------------------------------------------------
+// A WEIGHTS WORKOUT ENDED ON THE WATCH (his live session 4 Dec 2026: the watch said "Session done" while the phone
+// still read "IN PROGRESS · 14 of 14 sets"). Kept here until the phone's session for that day can be finished: after
+// the watch's sets for it are saved (the summary counts them), by the Exercise tab's OWN Finish (TodayPanel's
+// requestFinish: the "sets left?" question, the summary, the 1-10 question, the testing week), never a second one.
+// ---------------------------------------------------------------------------
+const FINISH_KEY = 'fitplan_watch_finish'
+
+export interface WatchFinish { date: string; endedAt: number; startedAt?: number }
+
+export function pendingWatchFinish(): WatchFinish | null {
+  try {
+    const f = JSON.parse(localStorage.getItem(FINISH_KEY) ?? 'null') as WatchFinish | null
+    return f && typeof f.date === 'string' && typeof f.endedAt === 'number' ? f : null
+  } catch { return null }
+}
+
+export function noteWatchFinish(f: WatchFinish | null): void {
+  try { if (f) localStorage.setItem(FINISH_KEY, JSON.stringify(f)); else localStorage.removeItem(FINISH_KEY) } catch { /* kept for this open */ }
+  for (const l of listeners) l()
+}
+
+/**
+ * What the phone does with a watch's End now: 'wait' while a set from the watch for that day is still to be saved,
+ * 'finish' when the phone's session for that day is running, 'drop' when there is nothing to finish (finished already,
+ * never started, another day).
+ */
+export function watchFinishStep(f: WatchFinish | null, today: string, status: 'idle' | 'running' | 'finished', waiting: readonly WatchSet[]): 'none' | 'wait' | 'finish' | 'drop' {
+  if (!f) return 'none'
+  if (f.date !== today) return f.date < today ? 'drop' : 'wait'
+  if (waiting.some(s => s.date === f.date && !s.effort)) return 'wait'
+  return status === 'running' ? 'finish' : 'drop'
+}
+
 
 export function subscribeWatchSets(l: () => void): () => void {
   listeners.add(l)
