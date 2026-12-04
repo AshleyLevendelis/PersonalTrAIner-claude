@@ -224,6 +224,7 @@
     "test:ramp-toward": "tsx scripts/test-ramp-toward.ts",
     "test:related-lift-price": "tsx scripts/test-related-lift-price.ts",
     "test:compound-order": "tsx scripts/test-compound-order.ts",
+    "measure:warmup-fit": "tsx scripts/measure-warmup-fit.ts",
     "measure:compound-order": "tsx scripts/measure-compound-order.ts",
     "test:compound-repair": "tsx scripts/test-compound-repair.ts",
     "test:trunk-start": "tsx scripts/test-trunk-start.ts",
