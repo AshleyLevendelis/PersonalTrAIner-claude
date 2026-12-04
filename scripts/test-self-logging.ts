@@ -27,19 +27,43 @@ Object.defineProperty(globalThis, 'navigator', { value: { onLine: true }, config
 type Row = Record<string, unknown>
 const serverRows: Row[] = []
 const waterRows: Row[] = []
+// THE SERVER'S ORDER, and a hand on it (batch 1 review): a write can be held mid-flight and a network can be down, so
+// the races the lead found are reached, not reasoned about. `sent` records what reached the server, in order.
+const sent: string[] = []
+let insertHold: Promise<void> | null = null
+let upsertHold: Promise<void> | null = null
+let netDown = false
+const DOWN = { error: { message: 'TypeError: Failed to fetch' } }
 function makeFake() {
   const builder = (table: string) => {
     const api: Record<string, unknown> = {}
     const chain = () => api
     Object.assign(api, {
       select: chain, eq: chain, is: chain, order: chain, limit: chain, in: chain, gte: chain, lte: chain,
-      insert: (row: Row) => { if (table === 'meal_events') serverRows.push({ ...row }); return Promise.resolve({ error: null }) },
-      upsert: (row: Row) => {
-        if (table === 'water_logs') { const i = waterRows.findIndex(r => r.id === row.id); if (i >= 0) waterRows[i] = { ...row }; else waterRows.push({ ...row }) }
-        return Promise.resolve({ error: null })
+      insert: async (row: Row) => {
+        if (netDown) return DOWN
+        if (insertHold) await insertHold
+        if (table === 'meal_events') { serverRows.push({ ...row }); sent.push(`insert:${row.client_id}`) }
+        return { error: null }
       },
-      update: (patch: Row) => ({ eq: (col: string, val: unknown) => { for (const r of serverRows) if (r[col] === val) Object.assign(r, patch); return Promise.resolve({ error: null }) } }),
-      delete: () => ({ eq: (_c: string, val: unknown) => { const i = waterRows.findIndex(r => r.id === val); if (i >= 0) waterRows.splice(i, 1); return Promise.resolve({ error: null }) } }),
+      upsert: async (row: Row) => {
+        if (netDown) return DOWN
+        if (upsertHold) await upsertHold
+        if (table === 'water_logs') { const i = waterRows.findIndex(r => r.id === row.id); if (i >= 0) waterRows[i] = { ...row }; else waterRows.push({ ...row }); sent.push(`upsert:${row.id}`) }
+        return { error: null }
+      },
+      update: (patch: Row) => ({ eq: async (col: string, val: unknown) => {
+        if (netDown) return DOWN
+        for (const r of serverRows) if (r[col] === val) Object.assign(r, patch)
+        sent.push(`void:${val}`)
+        return { error: null }
+      } }),
+      delete: () => ({ eq: async (_c: string, val: unknown) => {
+        if (netDown) return DOWN
+        const i = waterRows.findIndex(r => r.id === val); if (i >= 0) waterRows.splice(i, 1)
+        sent.push(`delete:${val}`)
+        return { error: null }
+      } }),
       then: (resolve: (v: unknown) => void) => Promise.resolve().then(() => resolve({ data: table === 'water_logs' ? waterRows : serverRows.filter(r => r.voided_at == null), error: null })),
     })
     return api
@@ -160,6 +184,102 @@ async function main() {
   await flush()
   const back = await WS.getLogsForDate(PROFILE, DATE)
   check('restoreLog puts all three back with their own ids and times', waterRows.length === 3 && back.map(b => b.id).sort().join() === rows.map(r => r.id).sort().join() && back.every(b => rows.some(r => r.id === b.id && r.created_at === b.created_at)), back)
+
+  const FL = await import('../src/lib/food-log-line')
+  const H = await import('../src/lib/food-log-handoff')
+  const WA = await import('../src/lib/weekly-average')
+  const { readFileSync } = await import('fs')
+  const T2 = { calories: 2000, protein: 150, carbs: 200, fat: 60 } as never
+  const D2 = '2026-12-05'
+  const live = async () => (await M.getTodayLedger(PROFILE, D2, T2)).events.map(e => e.mealName)
+
+  console.log('\n9. A removal racing its own log, and a removal offline (the lead\'s review, a and b)')
+  {
+    let release!: () => void
+    insertHold = new Promise<void>(r => { release = r })
+    const rec2 = M.logExtraFood(PROFILE, D2, 'lunch', 'Banana · 1 banana', { kcal: 105, protein: 1, carbs: 27, fat: 0 })
+    await new Promise(r => setTimeout(r, 5)) // the insert is now in flight, held
+    M.queueVoidMealEvent(rec2.clientId)
+    check('removed while its log is still sending: gone from the day at once', !(await live()).includes('Banana · 1 banana'))
+    release(); insertHold = null
+    await M.flushPending(); await flush(); await M.flushPending()
+    const row = serverRows.find(r => r.client_id === rec2.clientId)
+    check('...and on the server the void comes AFTER the insert, so it lands voided (never counted twice)',
+      sent.indexOf(`insert:${rec2.clientId}`) >= 0 && sent.indexOf(`void:${rec2.clientId}`) > sent.indexOf(`insert:${rec2.clientId}`) && !!row?.voided_at, { sent: sent.slice(-4), row })
+    check('...and stays gone once its void has landed (the remembered server rows drop it too)', !(M.getLedgerSnapshot(PROFILE, D2)?.events ?? []).some(e => e.clientId === rec2.clientId) && !(await live()).includes('Banana · 1 banana'))
+    const rec3 = M.logExtraFood(PROFILE, D2, 'snack', 'Apple · 1 apple', { kcal: 95, protein: 0, carbs: 25, fat: 0 })
+    await M.flushPending(); await flush()
+    netDown = true
+    M.queueVoidMealEvent(rec3.clientId)
+    check('removed offline: never refused, gone from the day at once', !(await live()).includes('Apple · 1 apple'))
+    const byDay = await M.getEatenByDate(PROFILE, [D2])
+    check('...and from the eaten-by-day read the coach and the week use', byDay?.[D2]?.kcal === 0, byDay?.[D2])
+    check('...and kept on the phone until it is sent', (localStorage.getItem('fitplan_mealevent_voids_v1') ?? '').includes(rec3.clientId))
+    netDown = false
+    await M.flushPending(); await flush()
+    check('...and sent when the signal is back', !!serverRows.find(r => r.client_id === rec3.clientId)?.voided_at && !(localStorage.getItem('fitplan_mealevent_voids_v1') ?? '').includes(rec3.clientId))
+  }
+
+  console.log('\n10. An extra is never a meal eaten (e)')
+  {
+    const D3 = '2026-12-06'
+    M.logExtraFood(PROFILE, D3, 'breakfast', 'Black coffee · 1 cup', { kcal: 2, protein: 0, carbs: 0, fat: 0 })
+    await M.flushPending(); await flush()
+    const day = (await M.getEatenByDate(PROFILE, [D3]))?.[D3]
+    check('a day with only a coffee extra has its calories, and no meal', day?.kcal === 2 && day?.meals === 0, day)
+    check('...so the week\'s average does not count it as a day logged', WA.weeklyAverage({ [D3]: day! }, '2026-12-07', T2) === null)
+    const dash = readFileSync('src/lib/dashboard-data.ts', 'utf8')
+    const reach = readFileSync('supabase/functions/coach-reach-out/index.ts', 'utf8')
+    check('Home\'s and the phone\'s "meals accounted for" leave an extra out', /mealsAccountedToday: ledger\.events\.filter\(e => \['confirmed', 'swapped_in', 'skipped'\]\.includes/.test(dash) && /\(EATEN\.has\(r\.event_type\) && r\.event_type !== "extra"\) \|\| r\.event_type === "skipped"\) mealsAccountedToday\+\+/.test(reach))
+  }
+
+  console.log('\n11. An Undo runs once (d)')
+  {
+    let runs = 0
+    const undo = FL.onceUndo(() => { runs++ })
+    const both = await Promise.all([undo(), undo()])
+    await undo()
+    check('three taps, one put-back', runs === 1 && both.every(Boolean))
+    let tries = 0
+    const flaky = FL.onceUndo(() => { tries++; if (tries === 1) throw new Error('storage') })
+    check('one that threw says so, and can be tried again', (await flaky()) === false && (await flaky()) === true && (await flaky()) === true && tries === 2)
+  }
+
+  console.log('\n12. The size survives an edit (f)')
+  for (const [food, amount, unit] of [['egg', 2, 'large'], ['egg', 1, 'small'], ['egg', 3, 'medium'], ['milkshake', 1, 'large'], ['milkshake', 1, 'small'], ['cappuccino', 1, 'small'], ['cappuccino', 1, 'medium'], ['cappuccino', 2, 'cup'], ['sausage roll', 1, 'whole'], ['sausage roll', 3, 'mini']] as [string, number, string][]) {
+    const name = F.extraName(food, amount, unit)
+    const back = F.readExtraName(name)
+    check(`"${name}" comes back as ${amount} ${unit}`, back?.food === food && back.amount === amount && back.unit === unit, back)
+  }
+  check('"2 large egg" names the size; a bare egg is medium', F.extraName('egg', 2, 'large') === 'Egg · 2 large egg' && F.extraName('egg', 1, 'medium') === 'Egg · 1 egg')
+
+  console.log('\n13. Water: a removal queued while its write is sending is kept (g)')
+  {
+    let release!: () => void
+    upsertHold = new Promise<void>(r => { release = r })
+    const w = WS.logWater({ profileId: PROFILE, date: D2, amountMl: 500, source: 'manual' })
+    await new Promise(r => setTimeout(r, 5))
+    WS.deleteLog(w)
+    release(); upsertHold = null
+    await WS.flushPending(); await flush(); await WS.flushPending(); await flush()
+    check('the write lands, then the removal: the entry is gone from the table', !waterRows.some(r => r.id === w.id) && sent.indexOf(`delete:${w.id}`) > sent.indexOf(`upsert:${w.id}`), sent.slice(-3))
+    check('...and nothing is left waiting', (localStorage.getItem('fitplan_water_pending_v1') ?? '[]') === '[]')
+  }
+
+  console.log('\n14. The coach\'s estimate from the + sheet lands as an extra under the picked meal (i)')
+  {
+    const store = new Map<string, string>()
+    Object.defineProperty(globalThis, 'sessionStorage', { value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v) }, removeItem: (k: string) => { store.delete(k) } }, configurable: true })
+    H.setFoodLogHandoff({ profileId: PROFILE, date: D2, slot: 'lunch' }, 1_000_000)
+    check('the hand-off is read back for this person and day', H.readFoodLogHandoff(PROFILE, D2, 1_000_000 + 60_000)?.slot === 'lunch')
+    check('...not for another day, and not after an hour', H.readFoodLogHandoff(PROFILE, '2026-12-09', 1_000_000) === null && H.readFoodLogHandoff(PROFILE, D2, 1_000_000 + 61 * 60_000) === null)
+    check('the ask names the meal', F.estimateAsk('a flat white', 'Lunch') === 'Can you estimate a flat white and log it as an extra with my lunch?')
+    const chat = readFileSync('src/components/ChatAssistant.tsx', 'utf8')
+    check('the chat\'s card files it under the hand-off\'s meal, as an extra, and clears it once applied',
+      /const handoff = readFoodLogHandoff\(profile\.id, getSessionDateContext\(profile\.id\)\.date\)[\s\S]{0,200}rawArgs: handoff \? \{ \.\.\.result\.proposal\.rawArgs, meal_slot: handoff\.slot \}/.test(chat)
+      && /handoff \? \{ \.\.\.logged\.payload, asExtra: true \}/.test(chat)
+      && /eventType: payload\.asExtra \? 'extra' : 'confirmed'/.test(chat) && /if \(payload\.asExtra\) clearFoodLogHandoff\(\)/.test(chat))
+  }
 
   console.log(`\n${ran} checks ran.`)
   if (failures > 0) { console.error(`${failures} check(s) FAILED.`); process.exit(1) }

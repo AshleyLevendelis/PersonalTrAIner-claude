@@ -124,6 +124,10 @@ await tapExpr(q('[data-testid="food-log-ask-coach"]'))
 await wait(400)
 check('27. "Ask the coach to estimate it" goes to the chat with the ask ready (his 15 Nov "estimate when asked")',
   await ev(`/chat/.test(location.hash)`) && await ev(`Object.values(sessionStorage).concat(Object.values(localStorage)).some(v => String(v).includes('estimate a slice of birthday cake'))`), await ev('location.hash'))
+// THE HAND-OFF (the lead's review, i): the ask names the meal picked, and the chat is told to file the estimate there as an
+// extra (food-log-handoff.ts; the chat's card half is held by test:self-logging §14, App.tsx is not booted here).
+const handoff = await ev(`JSON.parse(sessionStorage.getItem('fitplan_food_log_handoff_v1') ?? 'null')`)
+check('27a. ...naming the meal he picked, with the hand-off recorded for the chat', !!handoff?.slot && await ev(`Object.values(sessionStorage).some(v => /as an extra with my (breakfast|lunch|dinner|snack)/.test(String(v)))`), handoff)
 
 console.log('\nD. Offline, as the rest of logging')
 await load('', { tab: 'nutrition' })
@@ -198,5 +202,42 @@ await wait(500)
 check('46. a target that does not save says so and is put back', /Couldn't save that target/.test(await ev(`${q('[data-testid="water-target-error"]')}?.innerText ?? ''`)) && (await ev(`${q('[data-testid="water-target"]')}?.innerText`)) === t1, await ev(`${q('[data-testid="water-target"]')}?.innerText`))
 await ev(`window.__failWrite = undefined`)
 await shoot('self-logging-water')
+
+console.log('\nG. The lead\'s review: opened straight on Nutrition, removed offline, Undo tapped twice, two quick target saves')
+await ev(`document.querySelector('[data-testid="water-sheet"] [data-slot="dialog-close"]')?.click()`)
+// A FRESH OPEN STRAIGHT ON NUTRITION with a banana extra already on the server (the lead's MUST): the snapshot is empty
+// until the day is read, and the extra must still be drawn. Seeded as INPUT, a row as the database holds it.
+await d.beforeLoad(`window.__seedDb = (t, ctx) => { t.meal_events = [...(t.meal_events ?? []), { id: 'seed-x1', profile_id: ctx.profileId, date: ctx.today, slot: 'dinner', event_type: 'extra', meal_name: 'Banana · 1 banana', macros: { kcal: 105, protein: 1.3, carbs: 27.1, fat: 0.4 }, source: 'manual', client_id: 'me_seed_banana', created_at: new Date(Date.parse(ctx.today + 'T09:00:00Z')).toISOString(), voided_at: null }] }`)
+await load('', { tab: 'nutrition' })
+await until(`!!document.querySelector('[data-meal-row]')`, 30000)
+check('47. opened straight on Nutrition, the extra is still drawn under its meal', !!(await until(`[...document.querySelectorAll('[data-extra-row]')].some(r => r.innerText.includes("+ Banana"))`, 8000)))
+await ev(`(() => { Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false }); window.dispatchEvent(new Event('offline')) })()`)
+const kOff = await kcalEaten()
+await tapExpr(`[...document.querySelectorAll('[data-extra-row]')].find(r => r.innerText.includes("+ Banana"))?.querySelector('[data-extra-edit]')`)
+await until(`!!document.querySelector('[data-testid="food-log-remove"]')`)
+await tapExpr(q('[data-testid="food-log-remove"]'))
+await wait(600)
+const offLine = await ev(`${q('[data-testid="food-log-line"]')}?.innerText ?? ''`)
+check('48. removed offline: not refused, the row and its calories go at once, and the line says removed', /removed/.test(offLine) && !/still logged/i.test(offLine) && !(await ev(`[...document.querySelectorAll('[data-extra-row]')].some(r => r.innerText.includes("+ Banana"))`)) && kOff - (await kcalEaten()) === 105, { offLine, delta: kOff - (await kcalEaten()) })
+check('49. ...the table still has it un-voided while offline (the void waits on the phone)', (await ev(`(window.__fakeDb.meal_events ?? []).filter(e => e.meal_name === 'Banana · 1 banana' && !e.voided_at).length`)) === 1)
+await ev(`(() => { Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true }); window.dispatchEvent(new Event('online')) })()`)
+await wait(1500)
+check('50. ...and voided in the table when the signal is back', (await ev(`(window.__fakeDb.meal_events ?? []).filter(e => e.meal_name === 'Banana · 1 banana' && !e.voided_at).length`)) === 0)
+// UNDO TAPPED TWICE (d): two clicks in one tick.
+await ev(`(() => { const b = document.querySelector('[data-testid="food-log-undo"]'); b?.click(); b?.click() })()`)
+await wait(900)
+check('51. Undo tapped twice puts the banana back once', (await ev(`(window.__fakeDb.meal_events ?? []).filter(e => e.meal_name === 'Banana · 1 banana' && !e.voided_at).length`)) === 1 && (await kcalEaten()) === kOff, { kcal: await kcalEaten(), kOff })
+// TWO QUICK TARGET SAVES, the first failing late (h): the screen ends on the second, with no error.
+await tapExpr(q('[data-water-add]'))
+await until(`!!document.querySelector('[data-testid="water-sheet"]')`)
+const tStart = await ev(`${q('[data-testid="water-target"]')}?.innerText ?? ''`)
+await ev(`(() => { let n = 0; window.__slowTables = { fitness_profiles: 700 }; window.__failWrite = (t, o) => t === 'fitness_profiles' && o === 'update' && ++n === 1 })()`)
+await ev(`(() => { const up = document.querySelector('[data-water-target="up"]'); up?.click(); setTimeout(() => up?.click(), 60) })()`)
+await wait(2200)
+const tEnd = await ev(`${q('[data-testid="water-target"]')}?.innerText ?? ''`)
+const litresOf = t => Number((String(t).match(/^([\d.]+) L/) ?? [])[1])
+check('52. two quick saves, the first failing late: the screen keeps the second, saved, with no error',
+  Math.abs(litresOf(tEnd) - litresOf(tStart) - 0.5) < 0.001 && !(await ev(`!!document.querySelector('[data-testid="water-target-error"]')`)) && Number(await ev(`window.__fakeDb.fitness_profiles?.[0]?.water_target_ml`)) === Math.round(litresOf(tEnd) * 1000), { tStart, tEnd, stored: await ev(`window.__fakeDb.fitness_profiles?.[0]?.water_target_ml`) })
+await ev(`(() => { window.__failWrite = undefined; window.__slowTables = undefined })()`)
 
 finish()

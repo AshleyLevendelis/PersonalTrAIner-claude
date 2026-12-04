@@ -249,6 +249,7 @@ export function NutritionDisplay({
   const [foodOpen, setFoodOpen] = useState(false)
   const [foodDone, setFoodDone] = useState(getFoodLogLine)
   const [foodUndoFailed, setFoodUndoFailed] = useState(false)
+  const [foodUndoBusy, setFoodUndoBusy] = useState(false)
   useEffect(() => subscribeFoodLogLine(() => { setFoodUndoFailed(false); setFoodDone(getFoodLogLine()) }), [])
 
   /**
@@ -310,15 +311,26 @@ export function NutritionDisplay({
   // The day's water, from the logs read for `date` above plus anything logged here since.
   const todayWaterMl = waterLogs.reduce((s, l) => s + l.amount_ml, 0)
   // ONE SAVE FOR BOTH EDITORS: the water sheet's −/+ (batch 1) and the box in Targets & plan settings.
+  // THE LATEST SAVE WINS (batch 1 review, 4 Dec 2026): two quick taps send two saves; a late failure of the first put
+  // the old value back over the second. Only the latest save's failure puts anything back, and what it puts back is the
+  // last value the server took.
+  const waterSaveSeq = useRef(0)
+  const waterTargetSaved = useRef(waterTarget)
+  const waterSavedSeq = useRef(0)
+  useEffect(() => { waterTargetSaved.current = profile.water_target_ml ?? 2000 }, [profile.water_target_ml])
   const saveWaterTarget = async (n: number): Promise<boolean> => {
     if (!profileId || !Number.isFinite(n) || n <= 0) return false
-    const previous = waterTarget
+    const mine = ++waterSaveSeq.current
     setWaterTarget(n)
     try {
       await setWaterTargetMl(profileId, n)
-      setEntryError(null)
+      // An earlier save landing after a later one is not what the server ended on from the screen's point of view.
+      if (mine > waterSavedSeq.current) { waterTargetSaved.current = n; waterSavedSeq.current = mine }
+      if (mine === waterSaveSeq.current) setEntryError(null)
       return true
     } catch (err) {
+      if (mine !== waterSaveSeq.current) { console.error('An earlier water target save failed:', err); return true }
+      const previous = waterTargetSaved.current
       // Optimistic on screen, but put back and said out loud when the write
       // doesn't land, rather than leaving a target that looks set and is
       // gone on the next load. (This used to say "same shape as the steps
@@ -653,8 +665,13 @@ export function NutritionDisplay({
         <p className="-mt-2 flex min-h-[48px] items-center gap-2 rounded-2xl px-3 text-[0.8125rem]" role="status" data-testid="food-log-line"
           style={{ background: 'rgba(var(--glow-rgb), .10)', border: '1px solid rgba(var(--glow-rgb), .35)' }}>
           <span className="min-w-0 flex-1">{foodUndoFailed ? "Couldn't undo that: we couldn't reach the server. Try again in a moment." : foodDone.line}</span>
-          <button type="button" className="hit-slop-44 shrink-0 font-semibold text-primary-text underline" data-testid="food-log-undo"
-            onClick={async () => { const ok = await foodDone.undo(); setFoodUndoFailed(!ok); if (ok) setFoodLogLine(null) }}>Undo</button>
+          <button type="button" className="hit-slop-44 shrink-0 font-semibold text-primary-text underline disabled:opacity-50" data-testid="food-log-undo" disabled={foodUndoBusy}
+            onClick={async () => {
+              // One tap at a time (batch 1 review: a double tap logged the entry twice); the Undo itself also runs once.
+              if (foodUndoBusy) return
+              setFoodUndoBusy(true)
+              try { const ok = await foodDone.undo(); setFoodUndoFailed(!ok); if (ok) setFoodLogLine(null) } finally { setFoodUndoBusy(false) }
+            }}>Undo</button>
         </p>
       )}
       {foodOpen && profileId && date && (

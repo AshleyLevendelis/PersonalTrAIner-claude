@@ -14,15 +14,16 @@ import {
   QUICK_FOODS, searchFoods, amountUnits, defaultAmount, amountStep, costFood, amountLabel, extraName, ownExtraName,
   readOwnNumbers, readRecent, rememberRecent, estimateAsk, findFood, defaultSlotFor, readExtraName, type RecentItem,
 } from '@/lib/food-quick-log'
-import { logExtraFood, voidMealEvent, type MealEventRecord, type MealMacros, type MealSlotName } from '@/lib/meal-store'
+import { logExtraFood, queueVoidMealEvent, type MealEventRecord, type MealMacros, type MealSlotName } from '@/lib/meal-store'
 import { SLOT_ORDER, SLOT_LABEL } from '@/components/MealPlan'
 import { RING_COLOR } from '@/components/nutrition/NutritionRings'
 import { setChatPrefill } from '@/lib/chat-prefill-store'
+import { setFoodLogHandoff } from '@/lib/food-log-handoff'
 import { tabHash } from '@/lib/app-route'
 
 const cap = (s: string) => s.replace(/^./, c => c.toUpperCase())
 
-import type { FoodLogDone } from '@/lib/food-log-line'
+import { onceUndo, type FoodLogDone } from '@/lib/food-log-line'
 
 type Step = { kind: 'search' } | { kind: 'amount'; food: string } | { kind: 'own' }
 
@@ -63,51 +64,60 @@ export function FoodLogSheet({ open, onOpenChange, profileId, date, slots, minut
     setAmount(d.amount); setUnit(d.unit); setError(null); setStep({ kind: 'amount', food })
   }
 
-  /** The one write. Edit = the old entry off, the new one on; both, or the old one is put back. */
-  const write = async (name: string, macros: MealMacros, recentItem: RecentItem) => {
+  /**
+   * The one write (batch 1 review, 4 Dec 2026). The new entry goes on FIRST and the old one's removal is queued after
+   * it, so an edit that fails part way never loses what he had logged: if anything throws, the new entry comes off and
+   * the old one stays. Both are local-first, so nothing here waits on the signal; the offline badge carries what has
+   * not been sent. The Undo it hands back runs once, however many times it is tapped.
+   */
+  const write = (name: string, macros: MealMacros, recentItem: RecentItem) => {
     setBusy(true); setError(null)
+    let rec: MealEventRecord | null = null
     try {
-      if (editing) {
-        const off = await voidMealEvent(editing.event.clientId)
-        if (!off) { setError("That didn't change: we couldn't reach the server to take the old entry off. Try again in a moment."); return }
-      }
-      const rec = logExtraFood(profileId, date, slot, name, macros)
+      rec = logExtraFood(profileId, date, slot, name, macros)
+      if (editing) queueVoidMealEvent(editing.event.clientId)
       rememberRecent(recentItem)
       const line = editing ? `${name.replace(' · ', ', ')} · ${macros.kcal} kcal, now under ${SLOT_LABEL[slot]}` : `${name} · ${macros.kcal} kcal logged to ${SLOT_LABEL[slot]}`
       const prev = editing?.event
+      const added = rec
       onDone({
         line,
-        undo: async () => {
-          const gone = await voidMealEvent(rec.clientId)
-          if (gone && prev) logExtraFood(profileId, prev.date, prev.slot ?? slot, prev.mealName, prev.macros)
-          return gone
-        },
+        undo: onceUndo(() => {
+          queueVoidMealEvent(added.clientId)
+          if (prev) logExtraFood(profileId, prev.date, prev.slot ?? slot, prev.mealName, prev.macros)
+        }),
       })
       onOpenChange(false)
     } catch (err) {
       console.error('Logging a food failed:', err)
-      setError("That didn't save on this phone. Try again.")
+      if (rec) { try { queueVoidMealEvent(rec.clientId) } catch { /* nothing more to take back */ } }
+      setError(editing ? "That didn't change on this phone. Your entry is as it was. Try again." : "That didn't save on this phone. Try again.")
     } finally {
       setBusy(false)
     }
   }
 
-  const remove = async () => {
+  const remove = () => {
     if (!editing) return
-    setBusy(true); setError(null)
+    setError(null)
     const ev = editing.event
-    const gone = await voidMealEvent(ev.clientId)
-    setBusy(false)
-    if (!gone) { setError("It's still logged: we couldn't reach the server. Try again in a moment."); return }
+    try {
+      queueVoidMealEvent(ev.clientId)
+    } catch (err) {
+      console.error('Removing a food failed:', err)
+      setError("It's still logged: that didn't save on this phone. Try again.")
+      return
+    }
     onDone({
       line: `${ev.mealName.replace(' · ', ', ')} removed`,
-      undo: async () => { logExtraFood(profileId, ev.date, ev.slot ?? slot, ev.mealName, ev.macros); return true },
+      undo: onceUndo(() => { logExtraFood(profileId, ev.date, ev.slot ?? slot, ev.mealName, ev.macros) }),
     })
     onOpenChange(false)
   }
 
   const askCoach = (what: string) => {
-    setChatPrefill(estimateAsk(what))
+    setFoodLogHandoff({ profileId, date, slot })
+    setChatPrefill(estimateAsk(what, SLOT_LABEL[slot]))
     onOpenChange(false)
     window.location.hash = tabHash('chat')
   }
@@ -235,10 +245,10 @@ export function FoodLogSheet({ open, onOpenChange, profileId, date, slots, minut
         <p className="mt-2 text-[0.71875rem] text-text-tertiary">Counted as extra. Your planned meals stay as they are.</p>
         {errorLine}
         <button type="button" disabled={!c || busy} className={primary} data-testid="food-log-confirm"
-          onClick={() => c && void write(extraName(food, amount, unit), c.macros, { kind: 'food', food, amount, unit })}>
+          onClick={() => c && write(extraName(food, amount, unit), c.macros, { kind: 'food', food, amount, unit })}>
           {c ? `${editing ? 'Save' : 'Log'} ${amountLabel(food, amount, unit)} · ${c.macros.kcal} kcal` : 'Type an amount'}
         </button>
-        {editing && <button type="button" onClick={() => void remove()} disabled={busy} className="mt-2 flex h-11 w-full items-center justify-center text-[0.875rem] font-semibold text-[color:var(--role-warn-text)]" data-testid="food-log-remove">Remove it</button>}
+        {editing && <button type="button" onClick={remove} disabled={busy} className="mt-2 flex h-11 w-full items-center justify-center text-[0.875rem] font-semibold text-[color:var(--role-warn-text)]" data-testid="food-log-remove">Remove it</button>}
         {!editing && <button type="button" onClick={() => setStep({ kind: 'search' })} className="mt-1 flex h-11 w-full items-center justify-center text-[0.8125rem] text-text-tertiary">Back to search</button>}
       </>
     )
@@ -277,10 +287,10 @@ export function FoodLogSheet({ open, onOpenChange, profileId, date, slots, minut
         {slotChips}
         {(error || (!read.ok && own.kcal.trim() !== '')) && <p role="alert" className="mt-3 text-[0.8125rem] text-[color:var(--role-warn-text)]" data-testid="food-log-error">{error ?? (!read.ok ? read.reason : '')}</p>}
         <button type="button" disabled={!read.ok || busy} className={primary} data-testid="food-log-own-confirm"
-          onClick={() => read.ok && void write(ownExtraName(read.name), read.macros, { kind: 'own', name: read.name, macros: read.macros })}>
+          onClick={() => read.ok && write(ownExtraName(read.name), read.macros, { kind: 'own', name: read.name, macros: read.macros })}>
           {read.ok ? `${editing ? 'Save' : 'Log it'} · ${read.macros.kcal} kcal` : 'Add a name and calories'}
         </button>
-        {editing && <button type="button" onClick={() => void remove()} disabled={busy} className="mt-2 flex h-11 w-full items-center justify-center text-[0.875rem] font-semibold text-[color:var(--role-warn-text)]" data-testid="food-log-remove">Remove it</button>}
+        {editing && <button type="button" onClick={remove} disabled={busy} className="mt-2 flex h-11 w-full items-center justify-center text-[0.875rem] font-semibold text-[color:var(--role-warn-text)]" data-testid="food-log-remove">Remove it</button>}
         {!editing && <button type="button" onClick={() => setStep({ kind: 'search' })} className="mt-1 flex h-11 w-full items-center justify-center text-[0.8125rem] text-text-tertiary">Back to search</button>}
       </>
     )

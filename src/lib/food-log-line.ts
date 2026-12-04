@@ -25,3 +25,16 @@ export function subscribeFoodLogLine(fn: () => void): () => void {
   listeners.push(fn)
   return () => { listeners = listeners.filter(l => l !== fn) }
 }
+
+/**
+ * AN UNDO THAT RUNS ONCE (batch 1 review, 4 Dec 2026: a double tap on Undo logged the entry twice). The first call runs
+ * `put`; once it has worked, every later call answers true without running it again. One that threw may be tried again.
+ */
+export function onceUndo(put: () => void): () => Promise<boolean> {
+  let done = false
+  return async () => {
+    if (done) return true
+    try { put(); done = true } catch (err) { console.error('Undo failed:', err) }
+    return done
+  }
+}

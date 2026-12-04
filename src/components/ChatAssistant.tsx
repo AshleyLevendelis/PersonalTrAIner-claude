@@ -79,6 +79,7 @@ import { isVolumeAdjustable } from '@/lib/volume-adjust'
 import { buildMealAdditionProposal, type MealAdditionPayload } from '@/lib/meal-addition'
 import { mealOnDay as mealOnDayFor } from '@/lib/meal-on-day'
 import { buildMealLogProposal, type MealLogPayload, type MealLogComputed } from '@/lib/meal-log-proposal'
+import { readFoodLogHandoff, clearFoodLogHandoff } from '@/lib/food-log-handoff'
 import { buildCustomMealProposal } from '@/lib/custom-meal'
 import { buildMealFoodAddProposal, withKnockOn } from '@/lib/meal-food-add'
 import type { MealKnockOnFn, MealKnockOn } from '@/lib/meal-knock-on'
@@ -7733,14 +7734,17 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         // slot, real numbers, and the same coverage floor every generated meal
         // has to pass — and refuses rather than logging a number too low to
         // trust.
+        // THE + SHEET'S HAND-OFF (batch 1 review, 4 Dec 2026): an estimate he asked for from "It's not listed" is filed
+        // under the meal he picked there, as an extra, the same as the screen's own log.
+        const handoff = readFoodLogHandoff(profile.id, getSessionDateContext(profile.id).date)
         const logged = buildMealLogProposal({
-          rawArgs: result.proposal.rawArgs,
+          rawArgs: handoff ? { ...result.proposal.rawArgs, meal_slot: handoff.slot } : result.proposal.rawArgs,
           computed: (result.proposal as { computed?: MealLogComputed }).computed ?? { kcal: NaN, protein: NaN, carbs: NaN, fat: NaN },
           assumptions: (result.proposal as { assumptions?: string[] }).assumptions ?? [],
           profileId: profile.id,
           todayDate: getSessionDateContext(profile.id).date,
         })
-        if (logged.ok) built = { scopeKey: logged.scopeKey, preconditions: logged.preconditions, payload: logged.payload as unknown as Record<string, unknown>, diff: logged.diff }
+        if (logged.ok) built = { scopeKey: logged.scopeKey, preconditions: logged.preconditions, payload: (handoff ? { ...logged.payload, asExtra: true } : logged.payload) as unknown as Record<string, unknown>, diff: logged.diff }
         else refusal = logged.reason
       } else if (result.proposal.kind === 'propose_meal_food_add' && result.proposal.rawArgs) {
         // A food JOINING a meal already on the plan. Ashley, 3 Sep 2026:
@@ -9281,11 +9285,13 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         profileId: payload.profileId,
         date: payload.date,
         slot: payload.slot,
-        eventType: 'confirmed',
+        // An extra under its meal when it came from the + sheet's hand-off, never that meal eaten (batch 1 review).
+        eventType: payload.asExtra ? 'extra' : 'confirmed',
         mealName: payload.mealName,
         macros: payload.macros,
         source: 'chat',
       })
+      if (payload.asExtra) clearFoodLogHandoff()
       receipt = { landed: [`${payload.slot}: ${payload.mealName} — ${payload.macros.kcal} kcal`], failed: [] }
       title = 'Logged'
       rows = [{ label: payload.slot, detail: `${payload.mealName} · ${payload.macros.kcal} kcal` }]

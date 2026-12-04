@@ -34,7 +34,13 @@ export const QUICK_FOODS: readonly { label: string; food: string; unit: string }
   { label: 'Protein bar', food: 'protein bar generic', unit: 'whole' },
 ]
 
-const SIZE_WORDS = new Set(['small', 'medium', 'large', 'whole'])
+const SIZE_WORDS = new Set(['small', 'medium', 'large', 'whole', 'mini'])
+
+/** The piece a bare food name means ("1 banana", "1 sausage roll"): medium, else whole, else its first size. */
+function defaultPiece(foodName: string): string | null {
+  const keys = Object.keys(findFood(foodName)?.units ?? {})
+  return keys.includes('medium') ? 'medium' : keys.includes('whole') ? 'whole' : keys.find(k => SIZE_WORDS.has(k)) ?? null
+}
 
 export function findFood(name: string) {
   const n = name.trim().toLowerCase()
@@ -104,7 +110,9 @@ const amountWord = (n: number) => (Number.isInteger(n) ? String(n) : n === 0.5 ?
 export function amountLabel(foodName: string, amount: number, unit: string): string {
   if (unit === 'g') return `${Math.round(amount)} g`
   const f = findFood(foodName)
-  const piece = SIZE_WORDS.has(unit) ? (f?.name ?? unit) : unit
+  // THE SIZE IS SAID unless it is the one a bare name means (batch 1 review: "2 large eggs" came back from an edit as
+  // medium): "1 banana", "2 large egg", "1 small cappuccino", "1 mini sausage roll", "2 cup".
+  const piece = SIZE_WORDS.has(unit) && f ? (unit === defaultPiece(f.name) ? f.name : `${unit} ${f.name}`) : unit
   return `${amountWord(amount)} ${piece}`
 }
 
@@ -135,7 +143,10 @@ export function readExtraName(mealName: string): { food: string; amount: number;
   const amount = m[1] === '½' ? 0.5 : Number(m[1])
   const word = m[2]
   const units = amountUnits(food.name).filter(u => u.key !== 'g')
-  const unit = units.find(u => u.key === word) ?? (word === food.name ? units.find(u => SIZE_WORDS.has(u.key)) : undefined)
+  const bare = defaultPiece(food.name)
+  const unit = units.find(u => u.key === word)
+    ?? units.find(u => SIZE_WORDS.has(u.key) && word === `${u.key} ${food.name}`)
+    ?? (word === food.name && bare ? units.find(u => u.key === bare) : undefined)
   return unit ? { food: food.name, amount, unit: unit.key } : null
 }
 
@@ -190,7 +201,8 @@ export function rememberRecent(item: RecentItem): void {
   } catch { /* a recent list is a convenience */ }
 }
 
-/** The line the chat opens with for "Ask the coach to estimate it" (his 15 Nov 2026 "estimate when asked"). */
-export function estimateAsk(what: string): string {
-  return `Can you estimate ${what.trim() || 'what I ate'} and log it?`
+/** The line the chat opens with for "Ask the coach to estimate it" (his 15 Nov 2026 "estimate when asked"), naming the
+ *  meal he picked so the coach's card files it there (food-log-handoff.ts makes it an extra). */
+export function estimateAsk(what: string, mealLabel?: string): string {
+  return `Can you estimate ${what.trim() || 'what I ate'} and log it${mealLabel ? ` as an extra with my ${mealLabel.toLowerCase()}` : ''}?`
 }

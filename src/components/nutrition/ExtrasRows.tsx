@@ -7,10 +7,12 @@
 import { Suspense, useEffect, useState } from 'react'
 import { Pencil } from 'lucide-react'
 import { lazyWithReload } from '@/lib/chunk-reload'
-import { extrasBySlot, getLedgerSnapshot, subscribeMealStore, type MealEventRecord, type MealSlotName } from '@/lib/meal-store'
+import type { MacroTargets } from '@/lib/types'
+import { extrasBySlot, getLedgerSnapshot, getTodayLedger, subscribeMealStore, type MealEventRecord, type MealSlotName } from '@/lib/meal-store'
 import { RING_COLOR } from '@/components/nutrition/NutritionRings'
 import { setFoodLogLine } from '@/lib/food-log-line'
 
+const NO_TARGETS: MacroTargets = { calories: 0, protein: 0, carbs: 0, fat: 0 }
 const FoodLogSheet = lazyWithReload(() => import('./FoodLogSheet').then(m => ({ default: m.FoodLogSheet })))
 
 /** The day's extras by meal, kept current from the store's snapshot. */
@@ -22,7 +24,17 @@ export function useExtras(profileId: string | undefined, date: string | undefine
   const [extras, setExtras] = useState(read)
   useEffect(() => {
     setExtras(read())
-    return subscribeMealStore(() => setExtras(read()))
+    // OPENED STRAIGHT ON NUTRITION (batch 1 review, the lead's MUST): the snapshot is empty until the day has been read,
+    // and the read fills it without a notification, so the extras read the day themselves once on open. The targets
+    // only feed the "remaining" sum, which nothing here uses.
+    let live = true
+    if (profileId && date) {
+      void getTodayLedger(profileId, date, NO_TARGETS)
+        .then(l => { if (live) setExtras(extrasBySlot(l.events)) })
+        .catch(() => { /* offline: the snapshot above and the next notification are what there is */ })
+    }
+    const off = subscribeMealStore(() => setExtras(read()))
+    return () => { live = false; off() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileId, date])
   return extras
