@@ -144,7 +144,7 @@ await send('Page.navigate', { url: `${d.origin}/.tour-harness/app-boot.html?load
 await until(() => ev(`!!document.querySelector('[data-testid="home-so-far"]')`), v => v === true, 120)
 const problem = () => ev(`(() => { const el = document.querySelector('[data-home-steps-read-problem]'); return el ? { kind: el.getAttribute('data-home-steps-read-problem'), text: el.textContent } : null })()`)
 await until(problem, v => v != null, 40)
-check('8a. Home says Health Connect stopped sharing steps, and where to allow them again', (await problem())?.kind === 'denied' && /Health Connect stopped sharing your steps/.test((await problem())?.text ?? '') && /Profile, Steps from your phone/.test((await problem())?.text ?? ''), await problem())
+check('8a. Home says Health Connect stopped sharing steps, and where to allow them again', (await problem())?.kind === 'denied' && /Health Connect stopped sharing your steps/.test((await problem())?.text ?? '') && /Profile, Phone & watch, Steps\./.test((await problem())?.text ?? ''), await problem())
 const inView = await ev(`(() => { const r = document.querySelector('[data-home-steps-read-problem]')?.getBoundingClientRect(); return !!r && r.width > 0 && r.top >= 0 })()`)
 check('8b. ...drawn under the rings, on screen', inView === true, inView)
 check('8c. ...and remembered on the phone', (await ev(`localStorage.getItem('fitplan_health_steps_refused')`)) === '1')

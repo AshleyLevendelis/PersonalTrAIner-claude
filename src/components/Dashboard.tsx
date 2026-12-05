@@ -793,7 +793,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
         {stepsReadProblem && (
           <span role="status" className="mt-1.5 block text-[0.6875rem] leading-[1.35] text-[color:var(--role-warn-text)]" data-home-steps-read-problem={stepsReadProblem}>
             {stepsReadProblem === 'denied'
-              ? `${phonePlatform() === 'ios' ? 'Apple Health' : 'Health Connect'} stopped sharing your steps with the app. Allow them again in Profile, Steps from your phone.`
+              ? `${phonePlatform() === 'ios' ? 'Apple Health' : 'Health Connect'} stopped sharing your steps with the app. Allow them again in Profile, Phone & watch, Steps.`
               : `Couldn’t read your steps from ${phonePlatform() === 'ios' ? 'Apple Health' : 'Health Connect'} just now. It tries again when you next open the app.`}
           </span>
         )}

@@ -319,10 +319,12 @@ async function main() {
       const leave = body.search(/if \(question\) \{[\s\S]{0,80}?return/)
       const write = body.search(/await save\(kg\b/)
       check('...and when there is a question it stops before the save', i >= 0 && ask >= 0 && leave > ask && write > leave, { ask, leave, write })
-      // RE-ANCHORED 4 Dec 2026 (tidy-up item 11): the card's Undo also writes, putting back the reading that was there
-      // before; it never writes a figure that was not already saved. A NEW figure still goes through save() alone.
+      // RE-ANCHORED 4 Dec 2026 (tidy-up item 11, merged with main's Undo line): the card's Undo and a delete write through
+      // restoreWeighIn, putting back the reading that was there (or none); never a figure that was not already saved. A
+      // NEW figure still goes through save() alone.
       const writes = card.match(/upsertDailyMetric\(\{[^}]*\}\)/g) ?? []
-      check('...the card writes a new weigh-in in one place only, behind that; its Undo writes only the old reading', writes.length === 2 && writes.filter(w => /weight_kg: kg \}/.test(w)).length === 1 && writes.filter(w => /weight_kg: undo\.previousKg \}/.test(w)).length === 1 && !/upsertDailyMetric\(/.test(body), writes)
+      const restores = card.match(/restoreWeighIn\([^)]*\)/g) ?? []
+      check('...the card writes a new weigh-in in one place only, behind that; its Undo writes only the old reading', writes.length === 1 && /weight_kg: kg \}/.test(writes[0]) && restores.length >= 1 && restores.every(r => /, (undo\.previousKg|null)\)$/.test(r)), { writes, restores })
     }
     check('the Profile weight field calls the check', /checkWeighIn\(n,/.test(profileScreen), profileScreen.match(/checkWeighIn\([^)]*\)/)?.[0])
     {

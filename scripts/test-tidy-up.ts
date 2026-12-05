@@ -86,10 +86,13 @@ console.log('\n5. A weigh-in or steps for any of the last seven days (item 11)')
   check('across a month end', lastSevenDays('2026-12-02')[3].date === '2026-11-29' && dayWord('2026-11-30', '2026-12-01') === 'Yesterday')
   check('eight days back is not offered', !isOfferedDay('2026-11-26', '2026-12-04') && isOfferedDay('2026-11-28', '2026-12-04'))
   const card = strip(read('src/components/WeighInCard.tsx'))
-  check('the weigh-in saves to the day picked, not always today', /upsertDailyMetric\(\{ profile_id: profileId, date: day, weight_kg: kg \}\)/.test(card))
+  check('the weigh-in saves to the day picked, not always today', /const date = day\n/.test(card) && /upsertDailyMetric\(\{ profile_id: profileId, date, weight_kg: kg \}\)/.test(card))
   check('...and the surprise question reads the day picked', /weighInQuestion\(kg, day,/.test(card))
   check('a wrong reading can be deleted, and Undo writes back what was there', /restoreWeighIn\(profileId, date, null\)/.test(card) && /restoreWeighIn\(profileId, undo\.date, undo\.previousKg\)/.test(card))
   check('an Undo is offered only after a read that worked (the lead\'s rule, kept for every day)', /const known = !!read && read\.today === today/.test(card) && /setUndo\(known \?/.test(card))
+  const dash = strip(read('src/components/Dashboard.tsx'))
+  check('steps for an earlier day: the count before is READ first, and a failed read offers no Undo', /const before = await getStepsForDate\(profile\.id, date\)\.then\(r => \(\{ ok: true, r \}\), \(\) => \(\{ ok: false, r: null \}\)\)/.test(dash) && /known = before\.ok/.test(dash) && /setStepsUndo\(known \?/.test(dash))
+  check('...and an Undo of an earlier day leaves today\'s count on screen alone', /if \(was\.date === activeSession\.date\) setSteps\(/.test(dash))
 }
 
 // ---------------------------------------------------------------------------
