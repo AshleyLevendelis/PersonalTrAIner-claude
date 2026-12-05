@@ -204,6 +204,14 @@ console.log('\nA condition said in the chat is offered (his ruling 4 Dec 2026, "
     ['I need a diabetes friendly meal', []],
     ['My nurse said I have diabetes', ['diabetes']],
     ["I'm on blood thinners", ['blood_thinners']],
+    // Recall widened (the lead's follow-up).
+    ["I've had high blood pressure for years", ['high_blood_pressure']],
+    ['I have had diabetes since I was 20', ['diabetes']],
+    ['I also have type 2 diabetes', ['diabetes']],
+    ['I live with atrial fibrillation', ['heart_condition']],
+    ['I’m diabetic', ['diabetes']],
+    ['I need diabetes-friendly snacks', []],
+    ['I have a diabetes-friendly cookbook', []],
   ]
   for (const [t, want] of cases) check(`"${t}" -> ${want.join(', ') || 'nothing'}`, JSON.stringify(conditionsSaid(t)) === JSON.stringify(want), conditionsSaid(t))
   check('the offer is the sentence he approved', HEALTH_CONDITION_OFFER_WORDS.offer(conditionOfferName('high_blood_pressure')) === "Shall I add high blood pressure to 'What a doctor has said to watch' on your profile? Your sets stay at a comfortable effort (RPE 8 at most) and cardio at 7, and anything new about it goes to your GP.")

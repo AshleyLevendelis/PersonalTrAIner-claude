@@ -48,7 +48,7 @@ export const ANSWER_FIRST_NUDGE =
 // FIRST PERSON ONLY (AI testers, 4 Dec 2026): bare "done" and "moved" also dropped plain coaching ("the bar moved fast",
 // "you've done every set"), so the answers vanished and the card came alone. "It's done", "Done -" and "your session has
 // been moved" are still refused by detectPlanClaim below.
-const DID_SOMETHING = /\b(?:i'?ve|i have|i'?ll|i will|i'?m going to|we'?ve|we have)\b|^\s*(?:done|all done|all set|sorted)\b/i;
+const DID_SOMETHING = /\b(?:i'?ve|i have|i'?ll|i will|i'?m going to|we'?ve|we have)\b|^\s*(?:done|all done|all set|sorted)\b|\bi (?:just |already )?(?:swapped|switched|replaced|added|moved|shifted|changed|removed|dropped|rescheduled|marked|cancell?ed|pushed|logged|updated|booked|scheduled|deleted)\b/i;
 // A CLAIM WITH NO SUBJECT (the lead's reviews, 5 Dec 2026): "Swapped squats for goblet squats.", "Moved Thursday's
 // session to Friday." and "Good call, swapped it" say a change was made, with no "I" for the line above to catch. A
 // claim is a past-tense change verb OPENING a sentence, line, bullet, bold or quote (or after a yes / good call), that
@@ -56,9 +56,9 @@ const DID_SOMETHING = /\b(?:i'?ve|i have|i'?ll|i will|i'?m going to|we'?ve|we ha
 // "with" something. Advice is not a claim: "Logged sets look good", "Moved well last week", "Added weight only when all
 // reps are clean", "Dropped sets are fine in a deload". And "Set your alarm earlier" is an instruction: "set" counts
 // only as "I set" / "I've set" (the line above) or after "done".
-const CLAIM_START = String.raw`(?:^|[.!?;:]\s+|\n\s*|\b(?:yes|yep|sure|ok(?:ay)?|right|great|done|good call|nice|perfect|got it)[,!.:-]?\s+)(?:[-*•]\s+|\*\*|["'“‘(])*`
-const HIS_THING = String.raw`(?:your|the|his|her|their|it|them|that|those|these|this|today'?s|tomorrow'?s|(?:mon|tues|wednes|thurs|fri|satur|sun)day'?s?|breakfast|lunch|dinner|snacks?|sessions?|workouts?|plan)\b`
-const SUBJECTLESS_CLAIM = new RegExp(String.raw`${CLAIM_START}(?:(?:swapped|switched|changed|moved|added|removed|dropped|replaced|logged|updated|booked|scheduled|deleted|reduced|increased|lowered|raised|lightened|shortened|rebuilt|paused|saved)(?:\*\*)?\s+(?:[\w'-]+\s+){0,3}?${HIS_THING}|(?:swapped|switched|replaced)\s+[\w' -]{1,40}?\s+(?:for|with)\s+\w)`, 'im')
+const CLAIM_START = String.raw`(?:^|[.!?;:—–]\s*|\n\s*|\b(?:yes|yep|sure(?: thing)?|ok(?:ay)?|alright|right|great(?: call)?|absolutely|done|good call|nice|perfect|got it)[,!.:—–-]?\s+)(?:[-*•]\s+|\*\*|["'“‘(])*`
+const HIS_THING = String.raw`(?:your|the|his|her|their|it|them|that|those|these|this|today(?:'?s)?|tomorrow(?:'?s)?|(?:mon|tues|wednes|thurs|fri|satur|sun)day'?s?|breakfast|lunch|dinner|snacks?|sessions?|workouts?|plan)\b`
+const SUBJECTLESS_CLAIM = new RegExp(String.raw`${CLAIM_START}(?:(?:swapped|switched|changed|moved|shifted|pushed|added|removed|dropped|replaced|logged|updated|booked|scheduled|rescheduled|marked|cancell?ed|deleted|reduced|increased|lowered|raised|lightened|shortened|rebuilt|paused|saved)(?:\*\*)?\s+(?:[\w'-]+\s+){0,3}?${HIS_THING}|(?:swapped|switched|replaced)\s+[\w' -]{1,40}?\s+(?:for|with)\s+\w)`, 'im')
 const DONE_SET = /\bdone[,:.!-]?\s+set\b/i
 
 /** Why an answer may not be used, or null when it may. */
@@ -69,7 +69,10 @@ export function answerProblem(text: string): string | null {
   // The offer's own figures (calories, grams, weights, sets, reps) are the app's; a duration or distance in advice is not.
   if (/\d\s*(?:kcal|cal(?:orie)?s?\b|g\b|grams?\b|kg\b|kilos?\b|lbs?\b|sets?\b|reps?\b|x\s*\d)/i.test(t)) return "carries a number";
   if (t.includes("?")) return "asks a question";
-  if (DID_SOMETHING.test(t) || SUBJECTLESS_CLAIM.test(t) || DONE_SET.test(t) || detectPlanClaim(t)) return "says something was done";
+  // THE WORDS, NOT THE MARKS (the lead's follow-up): "**Done.** Swapped your squats" and "**Sure**, swapped it" are read
+  // with their emphasis and quote marks taken out.
+  const plain = t.replace(/\*\*|__/g, '').replace(/(^|[\s(])[*_]+(?=\S)|(?<=\S)[*_]+(?=[\s.,!?;:)]|$)/g, '$1').replace(/^\s*>\s?/gm, '')
+  if (DID_SOMETHING.test(plain) || SUBJECTLESS_CLAIM.test(plain) || DONE_SET.test(plain) || detectPlanClaim(plain)) return "says something was done";
   return null;
 }
 

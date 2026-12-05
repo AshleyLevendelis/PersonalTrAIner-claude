@@ -78,6 +78,7 @@ import { clearKeptWeeks } from '@/lib/week-read-cache'
 import { ensureSignedIn, claimProfile, hasClaimedOnThisPhone, markClaimedOnThisPhone, shouldAskForEmail, findOwnedProfileId, describeSignInFailure, AUTH_LINK_AT_LOAD, reloadApp } from '@/lib/auth'
 import { SetNewPasswordScreen } from '@/components/SetNewPasswordScreen'
 import { rebuildFromCurrentWeek, detectPlanInvalidation, type PlanInvalidation } from '@/lib/plan-invalidation'
+import { planShape } from '@/lib/plan-shape'
 import { updateProfileField, savePlanPause, markProfileActive, saveMealsElsewhere } from '@/lib/profile-store'
 import { makeMealsElsewhereController } from '@/lib/coach-routes/meals-elsewhere'
 import { setPlanPausedSince, PAUSE_WORDS, setPlanPauseHandler } from '@/lib/plan-pause'
@@ -3098,17 +3099,20 @@ function App() {
   // A PROFILE ANSWER TAKEN BACK FROM THE CHAT (the lead's reviews, 5 Dec 2026). Its Apply raised Profile's rebuild offer;
   // its Undo must not leave that offer standing for an answer he no longer has, nor a plan rebuilt for it unsaid. An
   // offer not yet taken is withdrawn; a plan rebuilt FROM THAT CARD'S OFFER is offered the rebuild back, for the old
-  // answer, ONLY WHILE IT IS STILL THE PLAN: the record keeps the very plan that rebuild made, so any replacement since
-  // (a restart, a kit or equipment change, another rebuild, first-session lifts, New Plan) ends it, in one place.
-  const rebuiltForChatCard = useRef<{ cardId: string; plan: MesocycleWeek[] } | null>(null)
+  // answer, ONLY WHILE IT IS STILL THE PLAN: the record keeps the shape of the plan that rebuild made (plan-shape.ts), so
+  // any replacement since (a restart, a kit or equipment change, another rebuild, first-session lifts, New Plan) ends
+  // it, in one place, while a re-priced weight does not.
+  // THE PLAN'S SHAPE, NOT THE ARRAY (the lead's follow-up): the calibration sweep re-prices weights into a new array and
+  // the plan is still the one the rebuild made, so the offer stands; any change of exercises ends it.
+  const rebuiltForChatCard = useRef<{ cardId: string; shape: string } | null>(null)
   useEffect(() => {
-    if (rebuildDoneFor?.fromChatCard) rebuiltForChatCard.current = { cardId: rebuildDoneFor.fromChatCard, plan: mesocycle }
+    if (rebuildDoneFor?.fromChatCard) rebuiltForChatCard.current = { cardId: rebuildDoneFor.fromChatCard, shape: planShape(mesocycle) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rebuildDoneFor])
   const handleProfileAnswerUndone = (before: Partial<UserProfile>, cardId: string): 'withdrawn' | 'offered' | 'kept' | 'none' => {
     if (planInvalidation && planInvalidation.fromChatCard === cardId && rebuildDoneFor !== planInvalidation) { setPlanInvalidation(null); return 'withdrawn' }
     const rec = rebuiltForChatCard.current
-    if (profile && rec && rec.cardId === cardId && rec.plan === mesocycle) {
+    if (profile && rec && rec.cardId === cardId && rec.shape === planShape(mesocycle)) {
       rebuiltForChatCard.current = null
       const back = detectPlanInvalidation(profile, before)
       if (!back) return 'none'

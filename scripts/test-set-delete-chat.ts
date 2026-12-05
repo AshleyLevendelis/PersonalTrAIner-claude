@@ -41,5 +41,9 @@ check('"delete my squt set" (a typo), only bench logged: asked, never a bench se
 check('"delete the last farmer\'s walk I logged" (a catalogue phrase, no "set" beside it), only bench logged: "I can\'t see", never bench', (() => { const d = decideSetDelete({ exercisePhrase: '', userSaid: "delete the last farmer's walk I logged", todayLogs: ONE }); return d.kind === 'ask' && /I can't see/.test(d.say) })(), decideSetDelete({ exercisePhrase: '', userSaid: "delete the last farmer's walk I logged", todayLogs: ONE }))
 check('"delete my last squt set" (a word where an exercise goes), only bench logged: "I can\'t see", never bench', (() => { const d = decideSetDelete({ exercisePhrase: '', userSaid: 'delete my last squt set', todayLogs: ONE }); return d.kind === 'ask' && /I can't see/.test(d.say) })(), decideSetDelete({ exercisePhrase: '', userSaid: 'delete my last squt set', todayLogs: ONE }))
 
+// Words about the set, never an exercise (the lead's follow-up), each where an exercise could go ("the X set").
+for (const w of ['wrong', 'extra', 'first', 'second', 'duplicate', 'warm', 'working', 'last', 'this', 'that'])
+  check(`"delete the ${w} set", one exercise logged: never "I can't see ${w}"`, !/I can't see/.test(String((decideSetDelete({ exercisePhrase: '', userSaid: `delete the ${w} set`, todayLogs: ONE }) as { say?: string }).say ?? '')), decideSetDelete({ exercisePhrase: '', userSaid: `delete the ${w} set`, todayLogs: ONE }))
+
 console.log(`\n${ran} checks ran, ${failures} failed.`)
 if (failures > 0) process.exit(1)
