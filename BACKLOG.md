@@ -2,6 +2,44 @@
 
 Newest first. One line each.
 
+- [ ] **A SPORT-CONDITIONING QUESTION IS ANSWERED WITH THE APP'S CONDITIONING WEEK, 5 DEC 2026 (Builder E10; the
+  ruling is THE LEAD'S, CSCS delegation).** His live report on the deployed coach: "What exercises are best to improve
+  cardio for muay thai?" and "What would you add to my training to improve my muay thai cardio and on which days?" got
+  4-5 hard Assault Bike rounds the day after sparring, "flush fatigue", "grappling scrambles", "flex to steady Zone 2",
+  no easy base, no single round count (so no Start button) and no offer; a prompt rule for this (E5, 3 Dec) had already
+  failed once. **The lead's ruling:** the APP computes the week and the coach explains it. His hard sport sessions by
+  day (never invented; unknown days: "your classes", asked once); EASY BASE sessions, the count from the cardio-days
+  bands, 30-45 min at talk-test pace, on days that are not the day before a class or heavy legs, preferring after
+  upper-body lifting or rest, modality from his kit; AT MOST ONE HARD session, only with 0-1 hard classes (80/20), one
+  round count, never the day before a class or heavy legs, never a third hard day in a row, a health condition at
+  effort 7 in words; each session's reason. Buttons: "Add these to my plan", "Show me the full week", "Not now". No zone,
+  no "flush fatigue", Muay Thai is "clinch", not grappling. **Mine (CSCS), on top:** the easy base takes the best free
+  days FIRST and the hard session only a day that is left (a week with one free day gives it to the base, never the
+  rounds); no hard session for a beginner or low recovery (cardio-days.ts already gives them at most one interval day);
+  sessions go on FREE days only, because the plan's session route puts a session on a day with no lifting; a combat
+  sport's rounds are 5 x 3 min hard / 1 min easy (a fight round), any other sport's 6 x 2 min / 1 min; effort 8 (7 with
+  a health condition, "never all-out"); a full gym gets the bike or rower, anyone else a jog or brisk walk (the hard
+  rounds on the bag or shadowboxing for a combat sport).
+  **Built:** `src/lib/conditioning-week.ts` (pure: `weekShapeFrom` the live plan week, `conditioningWeekFor`, the turn,
+  the full week, the coach's line); `src/lib/sport-conditioning-ask.ts` (the question, synced to the coach's server).
+  The phone sends the turn and the line with every message; the coach's server returns the turn AS WRITTEN for a
+  sport-conditioning question, before any model call (a fat-loss line in front when he said fat loss; never with a
+  symptom in the message, never a "why is it in my plan"). "Add these to my plan" is the app's: one card naming every
+  session (the cardio-session road gained `also`, written all or nothing, one Apply, one Undo); "Show me the full week"
+  is the app's line, day by day, with the guardrail and the offer. The coach's prompt: clinch, never grappling, never
+  flush, never a zone; its profile carries the week. **Gates:** `test:conditioning-week` 48 checks, 26 mutations, all
+  caught (five only after cases where the rule binds were added: a week with a rest day before a class and before legs,
+  a roomy week for the easy count and the spread, a third-hard-day week); `verify:conditioning-week` (14 checks, 4 of 4,
+  screenshots read: the card first named no day, now each row says its day); `verify:chat-conditioning-week` (the real
+  coach function in Deno: 8 checks, 4 of 4); exam cases `sport-conditioning-week-best-exercises-tue-thu`,
+  `-what-to-add-tue-thu` (his two messages verbatim), `-one-class` (the Start button's round count) and
+  `-health-condition`. `test:app-decisions` +1 entry. `test:quality` and `test:audit` green on the plan-writer change of
+  the first commit (steady-only cardio with a sport): rules moved against the committed report (frozen_week 4568 -> 4602,
+  push_pull_imbalance 54 -> 47, recovery_volume_not_reduced 726 -> 727, fat_loss_structure_reduced 16 -> 15) cannot come
+  from it, because neither grid sets a sport or cardio days (`run-quality-score.ts`, `run-constraint-audit.ts` never
+  name them); they are other merges since that report (3 Dec). `test:bundle` total 3985 -> 4000 kB, MEASURED 3994.
+  **Needs** the `chat-gemini` deploy (the server's turn, the prompt) and the frontend; without the deploy the coach
+  answers as before. NOT proven live.
 - [ ] **A QUESTION IS NEVER ANSWERED WITH A BARE QUESTION, FOR EVERY COACH TOOL, 5 DEC 2026 (Builder E10; the lead, on
   Ashley's "fix the principle, not only my example"; the recommendations are MINE, CSCS delegation).** The cardio-days
   trace (below) was general: on ANY tool, when the chat's own-words guard or a builder refused the coach's call, the app's

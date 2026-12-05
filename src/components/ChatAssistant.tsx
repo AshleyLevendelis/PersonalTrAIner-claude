@@ -239,6 +239,11 @@ import { lessonDue, lessonBrief, lessonTaughtIn, taughtFromRows, actionDataWithL
 import { pausedForDueDateOf } from '@/lib/plan-pause'
 import { cardioDaysContextLine, cardioDaysTurn, readCardioDaysChip } from '@/lib/cardio-days-advice'
 import { recommendationsContextLine, refusalTurn } from '@/lib/refusal-turn'
+import { conditioningContextLine, conditioningFullWeek, conditioningTurn, conditioningWeekFor, weekShapeFrom } from '@/lib/conditioning-week'
+import { CONDITIONING_BUTTONS } from '@/lib/sport-conditioning-ask'
+
+/** The app's own kind for "Add these to my plan" under its conditioning answer; built as a cardio-session card. */
+const CONDITIONING_WEEK_KIND = 'app_conditioning_week'
 import { asksWhatToday, todayAnswer, safetyAnswerWhenDown, COACH_DOWN_LINE, COACH_ERROR_LINE, COACH_OFFLINE_LINE } from '@/lib/coach-down-answer'
 import { pickOpener, sessionMovements, missedYesterdayFrom, readLastOrdinaryKind, rememberOrdinaryKind, PLAN_UNKNOWN_TEXT, type Opener } from '@/lib/coach-opener'
 import { cleanReplyText, applyMessageBreaks, ACTION_TAG_RE, QUICK_REPLIES_RE } from '@/lib/reply-text'
@@ -2709,6 +2714,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       cardio_days_line: cardioDaysContextLine(profile),
       // THE APP'S OTHER RECOMMENDATIONS (refusal-turn.ts): session length, training days, water, steps, meals a day.
       recommendations_line: recommendationsContextLine(profile),
+      // THE APP'S CONDITIONING WEEK (the lead's CSCS ruling, 5 Dec 2026): a sport-conditioning question is answered with
+      // this turn as written (the server returns it), and the coach's other replies use its days and numbers.
+      conditioning_turn: conditioningTurn(profile, weekShapeFrom(mesocycle.find(w => w.week_number === activeSession.liveWeek))),
+      conditioning_line: conditioningContextLine(profile, weekShapeFrom(mesocycle.find(w => w.week_number === activeSession.liveWeek))),
       running_goal: isRunningGoal(profile.running_goal)
         ? `${runningGoalLabel(profile.running_goal)}${profile.running_race_date ? `, race day ${raceDateWords(profile.running_race_date)}` : ''}${profile.running_base_minutes ? `; they said they run ${profile.running_base_minutes} minutes non-stop now` : ''}`
         : '',
@@ -5238,6 +5247,42 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
           ...(wasRest ? [] : [{ severity: 'warn' as const, text: `This replaces the ${day.focus.toLowerCase()} that was on ${day.day}.` }]),
         ],
         rationale: reason,
+        reversible: true,
+      },
+    }
+  }
+
+  /**
+   * THE APP'S CONDITIONING WEEK AS ONE CARD (the lead's CSCS ruling, 5 Dec 2026; conditioning-week.ts): "Add these to my
+   * plan" puts every session the answer named on its day, for the rest of the block, through the cardio-session road
+   * (one Apply, one Undo). Built from the same function the answer was, so the card cannot name other days.
+   */
+  const buildConditioningWeekProposal = (): {
+    scopeKey: string
+    preconditions: Record<string, unknown>
+    payload: CardioSessionPayload
+    preImage: MesocycleWeek[]
+    diff: import('@/lib/pending-actions-store').ProposalDiff
+  } | { refusal: string } => {
+    const week = mesocycle.find(w => w.week_number === activeSession.liveWeek)
+    if (!week) return { refusal: "I can't see this week of your plan just now, so nothing has changed." }
+    const sessions = conditioningWeekFor(profile, weekShapeFrom(week)).sessions
+    if (sessions.length === 0) return { refusal: 'There is no free day in your week to add it to without replacing a session. Tell me if you want that.' }
+    const asPayload = (s: typeof sessions[number]) => ({ dayName: s.day, activity: s.activity, minutes: s.minutes, targetRpe: s.targetRpe, reason: s.reason, rounds: s.rounds })
+    const [first, ...rest] = sessions
+    return {
+      scopeKey: `${profile.id}:propose_cardio_session:conditioning:${sessions.map(s => s.day).join(',')}:${week.week_number}`,
+      preconditions: { days: sessions.map(s => s.day) },
+      payload: { weekNumber: week.week_number, scope: 'permanent', ...asPayload(first), also: rest.map(asPayload) },
+      preImage: mesocycle,
+      diff: {
+        lead: ask(sessions.length === 1 ? 'add this session to your plan' : `add these ${sessions.length} sessions to your plan`),
+        rows: sessions.map(s => ({ field: s.day, before: `${s.day}: rest`, after: `${s.day}: ${s.kind === 'hard' ? 'hard rounds' : 'easy'}, ${s.line}` })),
+        unchanged: ['Every other day of your week'],
+        implications: [
+          { severity: 'info', text: SCOPE.restOfBlock },
+          ...(sessions.some(s => s.rounds) ? [{ severity: 'info' as const, text: PLANNED_ROUNDS_WORDS.onTheCard }] : []),
+        ],
         reversible: true,
       },
     }
@@ -8064,6 +8109,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         if (kindCard && 'refusal' in kindCard) refusal = kindCard.refusal
         else if (kindCard) built = { scopeKey: kindCard.scopeKey, preconditions: kindCard.preconditions, payload: kindCard.payload as unknown as Record<string, unknown>, preImage: kindCard.preImage, diff: kindCard.diff }
         else refusal = "I can't see today's session just now, so nothing has changed."
+      } else if (result.proposal.kind === CONDITIONING_WEEK_KIND) {
+        const cw = buildConditioningWeekProposal()
+        if ('refusal' in cw) refusal = cw.refusal
+        else { built = { scopeKey: cw.scopeKey, preconditions: cw.preconditions, payload: cw.payload as unknown as Record<string, unknown>, preImage: cw.preImage, diff: cw.diff }; kindOverride = 'propose_cardio_session' }
       } else if (result.proposal.kind === 'propose_cardio_session' && result.proposal.rawArgs) {
         // userSaid, not the tool's quote: see buildCardioSessionProposal.
         const cardio = buildCardioSessionProposal(result.proposal.rawArgs, userSaid)
@@ -8836,6 +8885,22 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       return
     }
 
+    // "SHOW ME THE FULL WEEK" UNDER THE APP'S CONDITIONING ANSWER is answered by the app from the same facts, never the coach.
+    const lastShown = [...messages].reverse().find(m => m.role === 'assistant')
+    if (userText === CONDITIONING_BUTTONS.week && lastShown && [...(lastShown.quickReplies ?? []), ...extractQuickReplies(lastShown.content)].includes(userText)) {
+      persistUserMessage(userText, sent)
+      const line = conditioningFullWeek(profile, weekShapeFrom(mesocycle.find(w => w.week_number === activeSession.liveWeek)))
+      const lineId = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : undefined
+      setMessages(prev => [...prev, { id: lineId, role: 'assistant' as const, content: stripTags(line), quickReplies: extractQuickReplies(line), status: 'complete' as const, created_at: new Date().toISOString() }])
+      // Its own buttons show: a tap on the last turn's button had put the chips away.
+      setQuickRepliesDismissed(false)
+      if (profile.id) {
+        void supabase.from('chat_messages').insert({ ...(lineId ? { id: lineId } : {}), profile_id: profile.id, role: 'assistant', content: line, status: 'complete' })
+          .then(({ error }) => { if (error) console.error('conditioning week: the line was not saved', error) })
+      }
+      return
+    }
+
     const openAsk = parseOpenRequest(userText)
     if (openAsk) {
       persistUserMessage(userText, sent)
@@ -8886,9 +8951,13 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     const lastCoach = [...messages].reverse().find(m => m.role === 'assistant')
     const cardioChip = lastCoach && [...(lastCoach.quickReplies ?? []), ...extractQuickReplies(lastCoach.content)].includes(userText)
       ? readCardioDaysChip(userText) : null
+    // THE CONDITIONING WEEK'S BUTTONS ARE THE APP'S (5 Dec 2026, conditioning-week.ts): "Add these to my plan" builds
+    // the card from the same function the answer came from; only a button the last coach turn showed.
+    const conditioningAdd = !!lastCoach && userText === CONDITIONING_BUTTONS.add && [...(lastCoach.quickReplies ?? []), ...extractQuickReplies(lastCoach.content)].includes(userText)
     try {
       const result: ChatApiResponse = cardioChip !== null
         ? { reply: '', proposal: { kind: 'propose_cardio_days', rawArgs: { days: cardioChip } } } as ChatApiResponse
+        : conditioningAdd ? { reply: '', proposal: { kind: CONDITIONING_WEEK_KIND, rawArgs: {} } } as ChatApiResponse
         : await callGemini(userText, placeholderId, turnFacts, reply)
       // Either road the coach took with a food dislike (an outright save, or a record_fact proposal the turn above turns
       // into the question) means the turn has dealt with it: the backstop below must not ask a second time.

@@ -1016,8 +1016,8 @@ console.log('\n3. Nothing has crept back up')
   // MERGED 5 Dec 2026 by Builder E8 (main 8c8c07af, U2's tidy-up, into Batch 2 and its three reviews): MEASURED 3959 merged,
   // Batch 2's lazy readers about 45 kB raw over main's line as on the branch alone, so 3916 -> 3965. First paint 686 of 692.
   // MOVED 5 Dec 2026 by the lead (round 21, strength batch + simulated users on the chat batch): 3965 -> 3975, MEASURED 3969.
-  // MOVED 5 Dec 2026 by Builder E10 (cardio days answered then offered, a new 7 kB module on Profile and the chat): 3975 -> 3985, MEASURED 3978 (the base commit measured 3973).
-  const TOTAL_BUDGET_KB = 3985
+  // MOVED 5 Dec 2026 by Builder E10 (cardio days answered then offered, a new 7 kB module on Profile and the chat): 3975 -> 3985, MEASURED 3978 (the base commit measured 3973); then 3985 -> 4000 for the refusal path and the conditioning week, MEASURED 3994.
+  const TOTAL_BUDGET_KB = 4000
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

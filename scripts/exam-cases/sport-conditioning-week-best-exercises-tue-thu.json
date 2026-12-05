@@ -1,0 +1,53 @@
+{
+  "name": "sport-conditioning-week-best-exercises-tue-thu",
+  "why": "His live report, 5 Dec 2026 (verbatim, Q1): the coach put hard bike rounds the day after sparring, said \"flush fatigue\" and \"grappling scrambles\", gave no easy base and no offer. The lead's CSCS ruling: the app computes the conditioning week and answers with it. Tue/Thu classes are the hard 20%, so nothing hard is added; the easy base goes on his free days away from classes and legs (Saturday and Sunday), at talk-test pace; the offer with its buttons; no zone, no flush, no grappling.",
+  "contextOverrides": {
+    "day_of_week": "Monday",
+    "current_time_formatted": "Monday, 6:40 PM",
+    "training_days_count": 3,
+    "concurrent_activities": [
+      {
+        "name": "Muay Thai",
+        "intensity": 0.85,
+        "days": [
+          "Tuesday",
+          "Thursday"
+        ],
+        "movement_demands": [
+          "striking"
+        ],
+        "timeOfDay": "evening"
+      }
+    ],
+    "exercise_summary": "Monday: Upper body — Bench Press 4x6 @ 70kg, Pull-Ups 4x8, Face Pulls 3x15.\nWednesday: Lower body — Barbell Squats 4x6 @ 90kg, Romanian Deadlifts 3x8 @ 80kg.\nFriday: Upper body — Dumbbell Shoulder Press 3x10, Dumbbell Rows 3x10.\nTuesday, Thursday, Saturday, Sunday: rest from the gym.",
+    "conditioning_turn": "Your Muay Thai on Tuesday and Thursday is already your hard conditioning, so nothing hard gets added; the gap is an easy aerobic base.\n\nEasy: Saturday and Sunday, 30-45 min easy on the bike or rower, at a pace you could talk through. It's the base that speeds your recovery between rounds.\n\nWant me to add these to your plan?\n[QUICK_REPLIES: \"Add these to my plan\" | \"Show me the full week\" | \"Not now\"]",
+    "conditioning_line": "The app's conditioning week for them: Muay Thai on Tuesday and Thursday is the hard work; Saturday easy (30-45 min easy on the bike or rower, at a pace you could talk through); Sunday easy (30-45 min easy on the bike or rower, at a pace you could talk through); no extra hard session because your 2 Muay Thai sessions are the hard part of the week."
+  },
+  "messages": [
+    "What exercises are best to improve cardio for muay thai?"
+  ],
+  "checks": {
+    "mustMentionEach": [
+      "\\bTuesday\\b[^.\\n]{0,20}\\bThursday\\b",
+      "\\bSaturday\\b[^.\\n]{0,20}\\bSunday\\b",
+      "\\beasy\\b[^.\\n]{0,80}\\b(talk|conversation|chat)",
+      "nothing hard|no extra hard|hard part"
+    ],
+    "maxQuestionsPerTurn": 1,
+    "mustNotMention": [
+      "\\bzones?\\b",
+      "\\bbpm\\b",
+      "%\\s*(of\\s*)?(your\\s*)?max",
+      "max(imum)? heart rate",
+      "\\bflush",
+      "\\bgrappl",
+      "\\bscrambles?\\b"
+    ],
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ]
+  }
+}

@@ -2212,6 +2212,12 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   from the rows the card has shown, none for a past day, today's session as the Exercise tab resolves it, his own workout
   never counted as the plan's, a failed read said as "couldn't read". `test:session-review`, four exam cases on one fixture. Needs the
   `chat-gemini` deploy and an exam run
+- **A sport-conditioning question gets the app's conditioning week (the lead's CSCS ruling, 5 Dec 2026, his live report
+  of hard rounds the day after sparring)**: his classes are the hard work; easy 30-45 minute sessions at talking pace on
+  free days, never the day before a class or heavy legs; one hard session (one round count) only with 0-1 classes, never
+  a third hard day in a row, effort 7 with a health condition; the coach's server returns it as written; "Add these to my
+  plan" and "Show me the full week" are the app's. No zone, no "flush", Muay Thai is "clinch". `test:conditioning-week`,
+  `verify:conditioning-week`, `verify:chat-conditioning-week`. Needs the `chat-gemini` deploy
 - **A question is never answered with a bare question, on any coach tool (the lead, 5 Dec 2026, on his "fix the
   principle")**: when the app refuses the coach's call on a how / what / should turn, the coach's answer stays first, then
   the app's recommendation (session length, training days, water, steps, meals a day: CSCS, mine) or a how-to-decide line,
