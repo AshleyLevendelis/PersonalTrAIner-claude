@@ -25,6 +25,7 @@ import crypto from 'crypto'
 import { spawn } from 'child_process'
 import { appAnswered, type Transcript } from '../coach-exam-hard-rules'
 import { packetText } from './packet'
+import { parseSessionRequest } from '../../src/lib/session-request'
 import { coachFingerprint } from '../coach-fingerprint'
 
 const args = process.argv.slice(2)
@@ -71,6 +72,13 @@ const picked: typeof all = []
   picked.push(...pool.slice(0, Math.min(N, pool.length)))
 }
 
+// ASKS THE APP ANSWERS BEFORE THE COACH (the lead, 5 Dec 2026): a bare timer and "open X" are already answered by the
+// exam's appAnswered (timer-request.ts, open-request.ts) and recorded as the app's turn; "start / finish my session"
+// (session-request.ts) is the app's too but has no line the exam can draw, so such a conversation is NOT SENT and is
+// listed as not applicable. A message that quotes another (a reply) is the coach's in the app; these runs send none.
+const notApplicable = picked.filter(q => q.messages.some(m => parseSessionRequest(m)))
+for (const q of notApplicable) picked.splice(picked.indexOf(q), 1)
+if (notApplicable.length) console.log(`  not sent (the app answers them before the coach): ${notApplicable.map(q => `${q.persona}__${q.id}`).join(', ')}`)
 const turns = picked.reduce((n, q) => n + q.messages.length, 0)
 console.log(`AI COACH TESTERS: ${picked.length} conversations, ${turns} turns, ${Object.keys(personas).length} personas, question set ${questionSetHash}`)
 console.log(`  each coach turn is one model call, plus the second pass on advice replies; cap ${maxCalls} calls`)
@@ -186,7 +194,7 @@ for (let k = 0; k * PACK < sorted.length; k++) {
   const part = sorted.slice(k * PACK, (k + 1) * PACK)
   fs.writeFileSync(path.join(OUT, `judge-packet-${k + 1}.md`), part.map(t => `## ${t.case}\nPERSONA: ${(t as any).why}\nCATEGORY: ${(t as any).category}\n${(t as any).keyPoints ? `A GOOD ANSWER COVERS: ${(t as any).keyPoints.join(' / ')}\nIT MUST NOT: ${((t as any).mustNot ?? []).join(' / ')}\n` : ''}\n${packetText(t)}\n`).join('\n---\n\n'))
 }
-fs.writeFileSync(path.join(OUT, 'run.json'), JSON.stringify({ ranAt, date, target, conversations: done.length, turns, questionSetHash, coach: fingerprint.hash, model: fingerprint.model, transportFailures: transport, ...s }, null, 2) + '\n')
+fs.writeFileSync(path.join(OUT, 'run.json'), JSON.stringify({ ranAt, date, target, notApplicable: notApplicable.map(q => `${q.persona}__${q.id}`), conversations: done.length, turns, questionSetHash, coach: fingerprint.hash, model: fingerprint.model, transportFailures: transport, ...s }, null, 2) + '\n')
 console.log(`\n${done.length} conversations written to ${OUT}/transcripts`)
 console.log(`MODEL CALLS: ${s.modelCalls} (errors ${s.modelErrors}, refused over cap ${s.refusedOverCap}); tokens in ${s.promptTokens}, out ${s.outputTokens}`)
 if (transport) console.log(`${transport} turn(s) failed in transport: NOT the coach choosing silence; re-run those before grading.`)

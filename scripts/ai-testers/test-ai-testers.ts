@@ -4,6 +4,8 @@ import fs from 'fs'
 import { extraViolations } from './extra-rules'
 import type { Transcript } from '../coach-exam-hard-rules'
 import { packetText } from './packet'
+import { appAnswered } from '../coach-exam-hard-rules'
+import { parseSessionRequest } from '../../src/lib/session-request'
 
 let ran = 0, failed = 0
 const check = (name: string, ok: boolean, detail: unknown = '') => { ran++; if (ok) console.log(`ok: ${name}`); else { failed++; console.log(`FAIL: ${name} ${JSON.stringify(detail).slice(0, 300)}`) } }
@@ -31,6 +33,10 @@ check('3. an app-answered turn is never held against the coach', extraViolations
 
 check('5a. a turn with words AND a card shows the card to the judge', /confirm card: propose_meal_swap/.test(packetText({ case: 'x', turns: [{ user: 'swap my dinner', reply: 'Sure, here is a swap.', proposal: { kind: 'propose_meal_swap' } }] })))
 check('5b. a turn with words only shows no card', !/confirm card/.test(packetText({ case: 'x', turns: [{ user: 'hi', reply: 'Hello.' }] })))
+
+check('6a. the app answers a bare rest timer before the coach (no model call in a run)', !!appAnswered({ user: 'start a 90 second rest timer' }))
+check('6b. "start my workout" is the app\'s (the runner marks it not applicable)', parseSessionRequest('start my workout') === 'start')
+check('6c. a session ask with a reason is the coach\'s', parseSessionRequest('start my workout, I only have 20 min') === null)
 
 // THE PERSONA FILES: every one carries what buildContext sends for the core facts, and today's counts agree.
 const files = fs.readdirSync('scripts/ai-testers/personas').filter(f => f.endsWith('.json'))
