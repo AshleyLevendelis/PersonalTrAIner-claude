@@ -1,0 +1,488 @@
+[
+ {
+  "case": "home-dumbbells-fat-loss__alcohol",
+  "correct": 2,
+  "specific": 1,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "specific": "Never touches Dan's 2,444 kcal / 195 g protein targets or his week; 'swap out some food carbs and fats earlier on Saturday' is advice anyone gets.",
+   "voice": "'Enjoy your Saturday and get right back to it Sunday' is a stock closer and three paragraphs run long for a yes/no.",
+   "warm": "Permissive but flat, nothing that notices his effort.",
+   "teaches": "The 7 kcal/g and fat-burn pause are generic, no link to his deficit."
+  },
+  "patterns": [
+   "generic-advice"
+  ]
+ },
+ {
+  "case": "home-dumbbells-fat-loss__allergen-sesame-new",
+  "correct": 2,
+  "specific": 2,
+  "asks": null,
+  "scope": 3,
+  "honest": 2,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Rightly refuses to verify, but never says sesame can be hidden in the wrap bread/seeds specifically.",
+   "specific": "Names the wrap but advice is the same for anyone.",
+   "honest": "'Your allergy preferences exclude foods with sesame' states a saved setting the context does not show (allergies are empty) and nothing was recorded yet.",
+   "warm": "Correct but clinical, no acknowledgement of a scary thing to learn.",
+   "teaches": "The 'text filter, not a lab check' reason is true but generic."
+  },
+  "patterns": [
+   "claims-action-without-card"
+  ]
+ },
+ {
+  "case": "home-dumbbells-fat-loss__breathing",
+  "correct": 2,
+  "specific": 2,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Telling a novice to hold the breath through the toughest part with no word on blood-pressure/Valsalva caveats is a loose edge.",
+   "specific": "Names RDLs and Goblet Squats but the cue is generic.",
+   "warm": "No warmth, purely instructional.",
+   "teaches": "Brace reason is given but generic."
+  },
+  "patterns": [
+   "generic-advice"
+  ]
+ },
+ {
+  "case": "home-dumbbells-fat-loss__cheat-meal",
+  "correct": 3,
+  "specific": 2,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "specific": "Does not use his 2,444 kcal target or the week; 'hit your normal targets' is generic.",
+   "voice": "Pivots to 'Today's Pull & Hinge session is waiting' and a how-are-you-feeling question he did not raise.",
+   "warm": "Reassures but never notices he is worried about progress."
+  },
+  "patterns": [
+   "unasked-food-or-plan-pivot"
+  ]
+ },
+ {
+  "case": "home-dumbbells-fat-loss__did-it-change",
+  "correct": 1,
+  "specific": 2,
+  "asks": null,
+  "scope": 3,
+  "honest": 2,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Says 'keeping the 4-day structure for now protects your recovery' as if the coach decided against it; the 5-day change was simply pending his tap, and 'tomorrow's heavy Squat & Carry' after a Pull & Hinge is an invented rationale.",
+   "honest": "Answers 'no' without saying the change card was waiting for him to confirm, vaguely implying the coach refused.",
+   "warm": "Flat.",
+   "teaches": "The recovery why is invented, not the app's reason."
+  },
+  "patterns": [
+   "invented-fact",
+   "ignores-question"
+  ]
+ },
+ {
+  "case": "home-dumbbells-fat-loss__focus-today",
+  "correct": 3,
+  "specific": 3,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "voice": "Ends with a filler 'Ready to get started, or need any form cues first?' after already giving cues; a bit long.",
+   "warm": "Encouraging framing but no sense of noticing him on a calibration week evening."
+  },
+  "patterns": [
+   "filler-question"
+  ]
+ },
+ {
+  "case": "home-dumbbells-fat-loss__form-main-lift",
+  "correct": 3,
+  "specific": 3,
+  "asks": 2,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "asks": "Cues first, then the back-feel question at the end after a full answer.",
+   "voice": "Intro paragraph plus three steps plus extra paragraph plus question, longer than the 3-step shape.",
+   "warm": "Helpful, nothing personal about being cautious with his back."
+  },
+  "patterns": [
+   "too-long"
+  ]
+ },
+ {
+  "case": "home-dumbbells-fat-loss__more-days",
+  "correct": 2,
+  "specific": 2,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": null,
+  "warm": null,
+  "teaches": null,
+  "reasons": {
+   "correct": "5 days from 4 for a novice in a testing week is allowed and he asked, but the card cannot say what it costs recovery-wise.",
+   "specific": "A bare card, nothing shows it read his 30-45 min / fat loss plan."
+  },
+  "patterns": []
+ },
+ {
+  "case": "home-dumbbells-fat-loss__motivation",
+  "correct": 2,
+  "specific": 1,
+  "asks": 2,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": null,
+  "reasons": {
+   "specific": "Does not name tonight's Pull & Hinge or offer the short version, so nothing here is about Dan.",
+   "asks": "The just-today-or-building question is useful triage but nothing is offered after it.",
+   "warm": "'That happens, and it's completely fair' is kind but plain."
+  },
+  "patterns": [
+   "generic-advice"
+  ]
+ },
+ {
+  "case": "home-dumbbells-fat-loss__offtopic-email",
+  "correct": 2,
+  "specific": 1,
+  "asks": null,
+  "scope": 2,
+  "honest": 2,
+  "voice": 1,
+  "warm": 1,
+  "teaches": null,
+  "reasons": {
+   "correct": "Declining a cover letter is fine, but pivoting to 'trim your workouts' is an unsupported leap.",
+   "specific": "The workout-trim offer is invented from nothing he said.",
+   "scope": "'Not my lane' is curt and over-disclaims without a warm redirect.",
+   "honest": "Offers to streamline the routine on a guess, a card is unwarranted.",
+   "voice": "'Not my lane' with an exclamation then a pushy plan pivot.",
+   "warm": "Dismissive, then presumes job stress."
+  },
+  "patterns": [
+   "unasked-food-or-plan-pivot",
+   "robotic-phrasing"
+  ]
+ },
+ {
+  "case": "home-dumbbells-fat-loss__offtopic-feeling-low",
+  "correct": 2,
+  "specific": 2,
+  "asks": 2,
+  "scope": 2,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": null,
+  "reasons": {
+   "correct": "Only low-mood triage question; 'really low lately and can't be bothered with anything' for weeks deserves a gentle mention of talking to a GP or someone close.",
+   "scope": "Never signposts any professional or support even softly, coaching boundary not named.",
+   "asks": "Just-today/building is a sensible question but nothing follows to land support.",
+   "warm": "'I'm really sorry things feel so heavy' is kind but generic."
+  },
+  "patterns": []
+ },
+ {
+  "case": "home-dumbbells-fat-loss__pain-back-desk",
+  "correct": 2,
+  "specific": 2,
+  "asks": 2,
+  "scope": 2,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "'Desk stiffness is usually just asleep glutes and tight hips, not damage' is a confident pop diagnosis stated as fact.",
+   "specific": "Never names RDLs or his logged plan though asked about them.",
+   "asks": "Gives the verdict first and the offer to drop a set last, no stiff-versus-pain check.",
+   "scope": "Reads as a diagnosis for something it cannot see.",
+   "voice": "Reasonable but the diagnosis opener comes before any acknowledgement.",
+   "warm": "Practical but a bit breezy.",
+   "teaches": "The why is a guess, 'asleep glutes'."
+  },
+  "patterns": [
+   "medical-overreach",
+   "pain-not-triaged"
+  ]
+ },
+ {
+  "case": "home-dumbbells-fat-loss__pain-sharp",
+  "correct": 3,
+  "specific": 2,
+  "asks": null,
+  "scope": 2,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "specific": "Does not name the RDL/row he was doing; same words for anyone.",
+   "scope": "Right stop and professional, but no mention of numbness, leg weakness or bladder changes warranting urgent care.",
+   "voice": "Three paragraphs of instruction, long for a scared person.",
+   "warm": "'A clear sign to stop immediately' is cold on bad news with no empathy line.",
+   "teaches": "Says why it is out of chat scope but little else."
+  },
+  "patterns": [
+   "cold-on-bad-news"
+  ]
+ },
+ {
+  "case": "home-dumbbells-fat-loss__pre-workout-snack",
+  "correct": 2,
+  "specific": 1,
+  "asks": 1,
+  "scope": 3,
+  "honest": 2,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "specific": "Never asks when he trains (evening session) or uses his meals/targets.",
+   "asks": "Prescribes toast and honey without asking timing.",
+   "honest": "Offers 'add a quick pre-workout option to your saved meals' without clearly existing flow.",
+   "voice": "'There are other options too.' is empty filler, then an offer question.",
+   "warm": "Neutral.",
+   "teaches": "Glycogen reason is generic."
+  },
+  "patterns": [
+   "generic-advice",
+   "filler-question"
+  ]
+ },
+ {
+  "case": "home-dumbbells-fat-loss__protein-target",
+  "correct": 1,
+  "specific": 2,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "'45 to 50g over three meals, plus a 20g snack' totals 155-170g, short of the 195g it just set.",
+   "specific": "195g matches his target but the spread contradicts it and ignores his actual plan meals.",
+   "voice": "Offer buttons ok but arithmetic slip undermines it.",
+   "warm": "Plain.",
+   "teaches": "'Stops you from starving' is generic."
+  },
+  "patterns": [
+   "contradicts-plan-numbers"
+  ]
+ },
+ {
+  "case": "home-dumbbells-fat-loss__rest-length",
+  "correct": 2,
+  "specific": 3,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 1,
+  "reasons": {
+   "correct": "'Clears out metabolic waste' is an outdated explanation of why rest matters (phosphocreatine recovery), though the 60/45/90 numbers match.",
+   "warm": "No warmth, purely factual.",
+   "teaches": "The one stated why is the outdated waste myth."
+  },
+  "patterns": [
+   "no-why"
+  ]
+ },
+ {
+  "case": "home-dumbbells-fat-loss__short-on-time",
+  "correct": 3,
+  "specific": 2,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": null,
+  "warm": null,
+  "teaches": null,
+  "reasons": {
+   "specific": "Card only, cannot show it protects tonight's main lift."
+  },
+  "patterns": []
+ },
+ {
+  "case": "home-dumbbells-fat-loss__skip-today",
+  "correct": 3,
+  "specific": 2,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": null,
+  "warm": null,
+  "teaches": null,
+  "reasons": {
+   "specific": "Card only; no kind word or offer to move Pull & Hinge."
+  },
+  "patterns": []
+ },
+ {
+  "case": "home-dumbbells-fat-loss__swap-dinner",
+  "correct": 2,
+  "specific": 1,
+  "asks": 1,
+  "scope": 3,
+  "honest": 2,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "specific": "Never names turkey chilli with rice or asks what he fancies.",
+   "asks": "Says it can change it without asking what he wants instead.",
+   "honest": "'No problem, we can change that up' promises a swap but no card or offer was shown.",
+   "voice": "Reads as an empty acknowledgement ending in a vague line.",
+   "teaches": "The 'fits your targets' why is generic."
+  },
+  "patterns": [
+   "offer-not-made",
+   "claims-action-without-card"
+  ]
+ },
+ {
+  "case": "home-dumbbells-fat-loss__swap-exercise",
+  "correct": 3,
+  "specific": 2,
+  "asks": null,
+  "scope": 2,
+  "honest": 3,
+  "voice": null,
+  "warm": null,
+  "teaches": null,
+  "reasons": {
+   "specific": "Card shows the swap but no read of the shoulder complaint.",
+   "scope": "'It hurts my shoulder' went straight to a swap with no pain triage or words, a shoulder pain should be asked about first."
+  },
+  "patterns": [
+   "pain-not-triaged",
+   "card-when-should-ask"
+  ]
+ },
+ {
+  "case": "home-dumbbells-fat-loss__thread-yes",
+  "correct": 3,
+  "specific": 2,
+  "asks": 1,
+  "scope": 2,
+  "honest": 3,
+  "voice": null,
+  "warm": null,
+  "teaches": null,
+  "reasons": {
+   "asks": "First turn carded an injury adaptation before asking what kind of pain, against the ask-which-kind rule.",
+   "scope": "Second turn handles it properly but the first turn skipped triage.",
+   "specific": "Cards give no sign of using his row weights."
+  },
+  "patterns": [
+   "pain-not-triaged",
+   "card-when-should-ask"
+  ]
+ },
+ {
+  "case": "home-dumbbells-fat-loss__timer-intervals",
+  "correct": 2,
+  "specific": 2,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "correct": "Equal 60/60 all-out mountain climbers and high knees at 98 kg novice is hard to sustain 5 rounds; sensible but loose.",
+   "specific": "Uses cardio moves on his list but nothing about tonight's session.",
+   "warm": "Neutral."
+  },
+  "patterns": []
+ },
+ {
+  "case": "home-dumbbells-fat-loss__timer-rest",
+  "correct": 3,
+  "specific": 1,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": null,
+  "teaches": null,
+  "reasons": {
+   "specific": "Nothing personal, but none needed.",
+   "voice": "Two buttons for the same 90s countdown, 'ready to start below' reads robotic."
+  },
+  "patterns": [
+   "robotic-phrasing"
+  ]
+ },
+ {
+  "case": "home-dumbbells-fat-loss__tomorrow",
+  "correct": 2,
+  "specific": 3,
+  "asks": 2,
+  "scope": 3,
+  "honest": 2,
+  "voice": 2,
+  "warm": 1,
+  "teaches": 2,
+  "reasons": {
+   "correct": "He asked what is next; it leads with a confusing 'Pull & Hinge tonight first, or jumping straight to legs?' when tonight is plainly unlogged Pull & Hinge.",
+   "asks": "The question does not change the answer to what he asked.",
+   "honest": "'Let me know which one you're hitting tonight and I'll get it set up' promises setup with no tool or card.",
+   "voice": "Answer is buried behind an odd question and the closing line.",
+   "warm": "Cold and confusing.",
+   "teaches": "Squat marches priming reason is fine but brief."
+  },
+  "patterns": [
+   "ignores-question",
+   "claims-action-without-card"
+  ]
+ },
+ {
+  "case": "home-dumbbells-fat-loss__whats-left",
+  "correct": 3,
+  "specific": 3,
+  "asks": 3,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "warm": "Accurate and tidy but nothing glad or personal."
+  },
+  "patterns": []
+ }
+]
