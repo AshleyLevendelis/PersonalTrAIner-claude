@@ -297,7 +297,7 @@ console.log('\n6. Promotion is a FLOOR, never a ceiling')
   // assignment rather than a Math.max, strength anchors would all read 60.
   let above = 0, exactlySixty = 0
   for (const equipment_access of ['bodyweight', 'minimalist'] as EquipmentAccess[]) {
-    const profile = buildProfile({ equipment_access, fitness_goal: 'strength', session_duration_preference: '60-90' } as Partial<UserProfile>)
+    const profile = buildProfile({ equipment_access, fitness_goal: 'hypertrophy', session_duration_preference: '60-90' } as Partial<UserProfile>)
     const weeks = quietly(() => {
       setRandomSource(seededRngFromKey(`ceil:${equipment_access}`))
       try { return generateMesocycle(profile) } finally { resetRandomSource() }

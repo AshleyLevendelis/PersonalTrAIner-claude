@@ -25,11 +25,13 @@ export interface SwapListInput {
   profile: UserProfile
   exclusions: string[]
   soft?: { liked: string[]; disliked: string[] }
+  /** The day's lifts' patterns (dayLiftPatterns): a warm-up is swapped for one that suits the day, as the screen does. */
+  dayPatterns?: string[]
 }
 
 /** The swap list for one exercise, best first, as the Exercise tab's swap sheet orders it. */
-export function swapListFor(exerciseName: string, { profile, exclusions, soft }: SwapListInput): string[] {
-  return getReplacementCandidates(exerciseName, profile, exclusions, soft)
+export function swapListFor(exerciseName: string, { profile, exclusions, soft, dayPatterns }: SwapListInput): string[] {
+  return getReplacementCandidates(exerciseName, profile, exclusions, soft, dayPatterns)
     .map(c => c.exercise.name)
     .filter(n => n.toLowerCase() !== exerciseName.toLowerCase())
 }

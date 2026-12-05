@@ -661,7 +661,7 @@ console.log('\n[16] one exercise\'s numbers (propose_exercise_dose), and every c
     for (const h of (prof.health_conditions as unknown[] | undefined) ?? []) if (!isHealthCondition(h)) out.push(`health condition ${h}`)
     return out
   }
-  if (wrongValues({ profile: { equipment_access: 'home_dumbbells', injuries: ['shoulder'] } }).length === 2 && wrongValues({ profile: { equipment_access: 'minimalist', injuries: ['shoulders'], health_conditions: ['pregnancy'] } }).length === 0)
+  if (wrongValues({ profile: { equipment_access: 'home_dumbbells', injuries: ['shoulder'] } }).length === 2 && wrongValues({ profile: { equipment_access: 'minimalist', injuries: ['shoulders'], health_conditions: ['pregnancy'] } }).length === 0) // impossible on purpose: proves the value check catches a wrong word
     pass('the value check catches "home_dumbbells" and "shoulder", and passes the app\'s own words')
   else fail('the value check misread its own probes', null)
   const dir = join(ROOT, 'scripts/exam-cases')

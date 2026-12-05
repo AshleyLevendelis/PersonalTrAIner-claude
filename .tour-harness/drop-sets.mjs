@@ -180,7 +180,7 @@ console.log('\nA DROP HANGS OFF THE SET ABOVE IT\n')
 // fixture's anchored today is an UPPER day whose heaviest row is a
 // chest-supported row, so the first run of this driver could not find a squat
 // at all. Same flag verify:warmup-rows uses, for the same reason.
-await send('Page.navigate', { url: `http://127.0.0.1:${port}/?tour=off&legcurl=1#/tab/exercise` })
+await send('Page.navigate', { url: `http://127.0.0.1:${port}/?tour=off&legcurl=1&seenloaded=1#/tab/exercise` })
 await wait(5000)
 
 const present = await ev(`[...document.querySelectorAll('[data-exercise-name]')].map(r => r.getAttribute('data-exercise-name'))`)

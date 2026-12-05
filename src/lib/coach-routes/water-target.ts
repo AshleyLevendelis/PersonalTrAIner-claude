@@ -13,6 +13,7 @@ import { waterTargetInRange, WATER_TARGET_RANGE_LINE } from '@/lib/water-store'
 
 export const WATER_TARGET_WORDS = {
   ask: 'How much water a day? Say it in litres or ml, like 2.5 litres.',
+  which: (amounts: string[]) => `Which should your daily water target be: ${amounts.slice(0, -1).join(', ')} or ${amounts[amounts.length - 1]}?`,
   range: WATER_TARGET_RANGE_LINE,
   same: (amount: string) => `Your water target is already ${amount}.`,
   lead: (after: string, before: string) => `Set your water target to ${after} a day? It's ${before} now.`,
@@ -22,11 +23,11 @@ export const WATER_TARGET_WORDS = {
 }
 
 /** "3 litres", "2.5 l", "3L", "3000ml", "3,000 ml", "3 litres of water": the amount in ml, or null. */
-function readWaterAmountMl(said: string | null | undefined): number | null {
+function readWaterAmounts(said: string | null | undefined): { picked: number | null; all: number[] } {
   const t = String(said ?? '').toLowerCase().replace(/,(?=\d{3}\b)/g, '')
   const found: { at: number; ml: number }[] = []
   for (const m of t.matchAll(/(\d+(?:\.\d+)?)\s*(ml|millilit(?:re|er)s?|l|lit(?:re|er)s?|ltrs?)\b/g)) found.push({ at: m.index!, ml: Math.round(Number(m[1]) * (/^m/.test(m[2]) ? 1 : 1000)) })
-  return pickTheTarget(t, found)?.ml ?? null
+  return { picked: pickTheTarget(t, found)?.ml ?? null, all: found.map(f => f.ml) }
 }
 
 /**
@@ -55,7 +56,10 @@ export type WaterTargetPlan =
 /** The card the chat offers, from his words and the target as it is now (the screen's default is 2000 ml). */
 export function planWaterTarget(currentMl: number | null | undefined, said: string | null | undefined): WaterTargetPlan {
   const before = currentMl && currentMl > 0 ? currentMl : 2000
-  const ml = readWaterAmountMl(said)
+  const read = readWaterAmounts(said)
+  const ml = read.picked
+  // SEVERAL AMOUNTS, NONE CLEARLY THE TARGET: asked which, by name (the lead's follow-up), never "how much?" as if none.
+  if (ml == null && read.all.length > 1) return { ok: false, reason: WATER_TARGET_WORDS.which(read.all.map(waterAmountWords)) }
   if (ml == null) return { ok: false, reason: WATER_TARGET_WORDS.ask }
   if (!waterTargetInRange(ml)) return { ok: false, reason: WATER_TARGET_WORDS.range }
   if (ml === before) return { ok: false, reason: WATER_TARGET_WORDS.same(waterAmountWords(ml)) }

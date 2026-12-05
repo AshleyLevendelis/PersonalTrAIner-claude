@@ -2,6 +2,7 @@ import { equipmentTierFor, ownsKitItem, type KitItem } from './kit-list'
 import type { TrainingExperience, UserProfile } from './types'
 import { getExerciseEntry, INJURED_JOINTS, type ExerciseEntry } from './exercise-db'
 import { KNOWN_WEIGHT_REFERENCE_REPS, KNOWN_WEIGHT_REFERENCE_RPE, percentOf1RM } from './working-weight'
+import { isPregnant } from './health-conditions'
 
 // ---------------------------------------------------------------------------
 // LOAD PRESCRIPTION
@@ -371,10 +372,36 @@ const ISOLATION_FRACTION_OF_COMPOUND: Record<string, { parent: LiftFamily; fract
  * balance, each arm alone; at 15+ reps grip limits a shrug further), so the pair takes 0.8, the same number the app
  * already uses to price a never-logged pair from a logged bar (related-lift-price.ts BARBELL_TO_DUMBBELL_PAIR).
  * NOT here: lateral raises and rear-delt flyes (their fraction was set per dumbbell: 8-12 kg a hand for an 85 kg man),
- * carries (a held load, grip-limited, set per hand), and compound lifts (measured and reported, not changed here).
+ * carries (a held load, grip-limited, set per hand), and rows (below).
  */
 export const DUMBBELL_PAIR_OF_BAR = 0.8
 const ISOLATION_PAIR_FROM_BAR: ReadonlySet<string> = new Set(['shrug', 'isolation_bicep', 'isolation_tricep', 'isolation_chest'])
+/**
+ * A PAIR PRESS IS NOT A BAR PRESS EITHER (4 Dec 2026, the lead's CSCS ruling): a dumbbell bench or overhead press moves
+ * about 80-90% of the bar (each arm stabilises alone, longer range), so a pair takes 0.85 of the bar figure. An advanced
+ * 85 kg man had a 42 kg-a-hand dumbbell bench beside a 90 kg bar. Rows keep the bar's share: a one-arm row lets each hand
+ * carry close to it. A ONE-ARM press (a dumbbell or kettlebell in one hand) takes the same share: one hand moves no more
+ * than each hand of a pair (test:machine-pack and test:exercise-library: a one-arm press had priced over its pair model).
+ */
+export const DUMBBELL_PAIR_PRESS_OF_BAR = 0.85
+const PRESS_PAIR_FROM_BAR: ReadonlySet<string> = new Set(['bench', 'overhead'])
+
+/**
+ * What share of its bar figure this lift is priced at: 0.8 for an isolation pair, 0.85 for a pressing pair, else 1. A
+ * pass that carries or compares a weight across implements reads it through this, so a pair is set against the bar it
+ * was priced from rather than read as a lighter lift (a block change from a dumbbell to a barbell floor press carried
+ * 2 x 34 kg = 68 onto the bar where the bar figure is 80).
+ */
+export function pairPriceFactor(entry: ExerciseEntry): number {
+  const mode = loadingMode(entry)
+  const category = categorize(entry)
+  // A one-arm press is priced at the pair-press share too (see DUMBBELL_PAIR_PRESS_OF_BAR), so it is read through it.
+  if (mode === 'single_implement' && isPerSideLoad(entry) && category && PRESS_PAIR_FROM_BAR.has(category)) return DUMBBELL_PAIR_PRESS_OF_BAR
+  if (mode !== 'dumbbell') return 1
+  if (category && ISOLATION_PAIR_FROM_BAR.has(category)) return DUMBBELL_PAIR_OF_BAR
+  if (category && PRESS_PAIR_FROM_BAR.has(category)) return DUMBBELL_PAIR_PRESS_OF_BAR
+  return 1
+}
 
 /**
  * Isolation work whose load IS the trainee, sized against the trainee.
@@ -2288,6 +2315,7 @@ export function prescribeLoad(
     // bar's total gives each hand half of it, so a pair carried 100% of what the barbell version would. Where the
     // category's reference IS a bar or a stack (ISOLATION_PAIR_FROM_BAR), the pair takes the app's own pair rule.
     if (mode === 'dumbbell' && ISOLATION_PAIR_FROM_BAR.has(category)) estimate = estimate * DUMBBELL_PAIR_OF_BAR
+    if ((mode === 'dumbbell' || (mode === 'single_implement' && perSideLoad)) && PRESS_PAIR_FROM_BAR.has(category)) estimate = estimate * DUMBBELL_PAIR_PRESS_OF_BAR
 
     if (options.unverifiedPreviousLoadingWeekKg != null && !fromKnownWeight) {
       // Every loading week after calibration, still no verified number for
@@ -2511,7 +2539,9 @@ export function estimateEffectiveTotalKg(entry: ExerciseEntry, profile: UserProf
   // would read as half its real demand here and the rotation guard would
   // start firing on it. Unilateral single-implement carries were already
   // wrong for the same reason, just never surfaced.
-  return isPerSideLoad(entry) ? load.starting_weight_kg * 2 : load.starting_weight_kg
+  // ...AND THROUGH THE PAIR RULE (the lead's review of e6b989f, S9): a pair is priced at 0.8 or 0.85 of its bar figure,
+  // so its demand is compared at that bar figure, as the carry and the coherence pass already compare it.
+  return (isPerSideLoad(entry) ? load.starting_weight_kg * 2 : load.starting_weight_kg) / pairPriceFactor(entry)
 }
 
 /**
@@ -2744,6 +2774,10 @@ export function addedLoadAllowance(
   options: { repRangeLabel?: string; phase: string; isDeload: boolean; isCalibrationWeek?: boolean },
 ): { maxKg: number } | null {
   if (!entry.accepts_added_load) return null
+  // NO ADDED WEIGHT WHILE PREGNANT, in the plan and on the card alike (the lead's review of 4a53d10, SHOULD 1; CSCS,
+  // the lead's): a belt or a weighted vest loads the trunk and the pelvic floor, and her rules already hold the effort
+  // and the reps (pregnancy-rules.ts). One gate, here, read by generation (prescribeAddedLoad) and the card.
+  if (isPregnant(profile)) return null
 
   // A deload exists to back off. Recovery comes from doing less, not from
   // carrying the same belt for fewer reps — the same reason tempo skips it.

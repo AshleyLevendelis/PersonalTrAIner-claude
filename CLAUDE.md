@@ -661,6 +661,13 @@ facts: re-measure before acting on one, correct it here when it is wrong.
   3-second lowering is gone). "Too hard" holds, twice running on a belt comes down 2.5 kg; two sets under hold; a deload
   shows bodyweight; a last session from a deload, testing week or previous block is no history. "+15 kg" on Log set.
   One reader for the card and the coach. `test:bodyweight-progression`, `verify:bodyweight-next-step`
+- **The user simulator's engine findings (CSCS, the lead's, 4 Dec 2026)**: a logged working set is never reclassified by
+  weight (since warm-up rows, 17 Sep 2026); the first session after a deload starts from what he lifted; a deload beats a
+  lift's own "held at"; the set nudge stops at the implement's ceiling; a swap to another prescription type re-derives
+  its reps; a lighter workout of his own never drives the plan's next weight (`planSessionSets`); the effort answer is
+  the last set that carries one, and the next weight is judged on the PRESCRIBED sets; a never-logged lift's first
+  session opens at no more than the testing week's price, as a find-your-weight session. Dumbbell pair presses take 0.85
+  of the bar; "Shrugs" is the barbell lift. Measured on `sim:users` (S1). `test:sim-findings`, `test:pair-prices`
 - **A warm-up suits the day's own lifts, on every route** (CSCS, the lead's, 4 Dec 2026, his Ankle Alphabet pull day):
   one definition (`dayLiftPatterns` + `warmupSuitsDay`) for generation, rotation, swap and rebuild; a pulse raiser suits
   any day; a warm-up slot never falls through to a lift or cross-training; a rehab drill swaps only for one for the same

@@ -26,10 +26,10 @@ export const PERSONAS: { key: string; who: string; profile: UserProfile }[] = [
   { key: 'p50-desk', who: '50, desk job',
     profile: base({ age: 50, gender: 'male', weight_kg: 88, equipment_access: 'full_gym' }) },
   { key: 'p45-runner', who: '45, returning runner',
-    profile: base({ age: 45, gender: 'male', weight_kg: 78, training_experience: 'intermediate', activity_level: 'lightly_active',
+    profile: base({ age: 45, gender: 'male', weight_kg: 78, training_experience: 'intermediate', activity_level: 'light',
       fitness_goal: 'conditioning', start_preference: undefined, equipment_access: 'full_gym', session_duration_preference: '45-60' }) },
   { key: 'p68-lifter', who: '68, lifting three times a week',
-    profile: base({ age: 68, gender: 'male', weight_kg: 80, training_experience: 'intermediate', activity_level: 'moderately_active',
+    profile: base({ age: 68, gender: 'male', weight_kg: 80, training_experience: 'intermediate', activity_level: 'moderate',
       fitness_goal: 'hypertrophy', start_preference: undefined, equipment_access: 'full_gym', training_style: 'hybrid',
       session_duration_preference: '45-60' }) },
 ]

@@ -46,7 +46,7 @@ export interface ExerciseRowProps {
    * A BODYWEIGHT LIFT COUNTED IN REPS (bodyweight-progression.ts, 4 Dec 2026): what opens added weight to him, for the
    * effort words and the next-set line. Null or absent on every other row.
    */
-  bodyweightLift?: { allowance: BodyweightAllowance | null; belted: boolean } | null
+  bodyweightLift?: { allowance: BodyweightAllowance | null; belted: boolean; addedKg?: number | null } | null
   /** Takes the offered added weight for TODAY only: the row then carries it, and the box logs it as added weight. */
   onAcceptAddedOffer?: (kg: number) => void
   /** The offer was taken today: the line says so instead of offering again. */

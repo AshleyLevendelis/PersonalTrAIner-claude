@@ -71,9 +71,9 @@ async function main() {
   console.log('\n2. The hard stops, at confirm (run, not read)')
   setRandomSource(seededRngFromKey('swap-for-anything'))
   const hurt = {
-    age: 30, gender: 'male', height_cm: 178, weight_kg: 80, activity_level: 'moderate', fitness_goal: 'build_muscle',
+    age: 30, gender: 'male', height_cm: 178, weight_kg: 80, activity_level: 'moderate', fitness_goal: 'hypertrophy',
     bmr: 1800, tdee: 2500, equipment_access: 'full_gym', injuries: ['shoulders'], training_style: 'bodybuilding',
-    training_experience: 'intermediate', session_duration_preference: '60', workout_split_preference: 'ai_recommendation',
+    training_experience: 'intermediate', session_duration_preference: '45-60', workout_split_preference: 'ai_recommendation',
     training_days: ['Monday', 'Tuesday', 'Thursday', 'Friday'].map(day => ({ day, available: true })),
     weekly_schedule: {}, dietary_preferences: [], concurrent_activities: [], exercise_exclusions: [],
     recovery_capacity: 'moderate', conditioning_preference: 'tolerate',

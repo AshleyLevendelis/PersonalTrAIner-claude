@@ -39,7 +39,9 @@ check('2c. it names what it came from', p?.fromName === 'Neutral-Grip Dumbbell P
 check('2d. the ratios are the published low ends', DUMBBELL_PAIR_TO_BARBELL === 1.1 && BARBELL_TO_DUMBBELL_PAIR === 0.8)
 
 // 3. where it must stay out
-check('3a. a related lift that reads LIGHTER changes nothing', priceFromRelatedLift(BB, '6-8', 52.5, [{ entry: NG, daysAgo: 7, sets: [s(14, 10)] }]) === null)
+// RE-ANCHORED 4 Dec 2026 (the lead's review of e6b989f, S1): real evidence wins, at or below the printed number too.
+const lighter = priceFromRelatedLift(BB, '6-8', 52.5, [{ entry: NG, daysAgo: 7, sets: [s(14, 10)] }])
+check('3a. a related lift that reads LIGHTER is used, priced under the printed number', lighter != null && lighter.kg < 52.5, lighter)
 check('3b. a log older than 8 weeks says nothing', priceFromRelatedLift(BB, '6-8', 52.5, [{ entry: NG, daysAgo: 60, sets: [s(25, 10)] }]) === null
   && priceFromRelatedLift(BB, '6-8', 52.5, [{ entry: NG, daysAgo: 55, sets: [s(25, 10)] }]) != null)
 check('3c. warm-ups, bodyweight and 16+ rep sets are not evidence', priceFromRelatedLift(BB, '6-8', 52.5, [{ entry: NG, daysAgo: 7, sets: [s(30, 10, { is_warmup: true }), s(30, 16), s(0, 10, { is_bodyweight: true })] }]) === null)
@@ -55,6 +57,9 @@ check('4. barbell -> dumbbells is per hand and lighter than half the bar', toDb 
 const CG = E('Close-Grip Bench Press')
 const cg = priceFromRelatedLift(CG, '6-8', 20, his)
 check('4b. a lighter variant keeps its own discount (close-grip under flat bench)', !!CG && cg != null && p != null && cg.kg < p.kg, { cg, p })
+// NEVER UNDER THE BAR (the simulator's D1, 5 Dec 2026): 8 kg a hand x 14 priced a close-grip bench at 15 kg.
+const tiny = priceFromRelatedLift(CG, '8-10', 20, [{ entry: NG, daysAgo: 7, sets: [s(8, 14)] }])
+check('4c. a related price under the empty bar opens at the bar (20 kg), never under it', tiny != null && tiny.kg === 20, tiny)
 
 // 5. the words
 check('5a. the note names the lift, the set and per hand', relatedLiftNote({ kg: 55, fromName: 'Neutral-Grip Dumbbell Press', fromKg: 25, fromReps: 9, fromPerHand: true })
@@ -111,8 +116,10 @@ const timedOut = await todaysCardWeights({ profileId: 'p1', today: TODAY, liveWe
 check('6f3. the lift\'s own read timing out leaves the printed number (a failed read is not "never logged")', timedOut.loads['Barbell Bench Press'] == null, timedOut)
 const preg = { ...(male as object), gender: 'female', health_conditions: ['pregnancy'], due_date: '2027-01-10' }
 const late = await card({ profile: preg })
-check('6g. M3: from 28 weeks pregnant no related price goes over the printed plan', late.loads['Barbell Bench Press'] == null, late)
-const capped = { ...(male as object), equipment_access: 'home_basic', dumbbell_max_kg: 22, max_dumbbell_kg: 22 }
+// RE-ANCHORED 4 Dec 2026 (F8): a lift never logged now opens at the testing week's price when no related price stands,
+// which can only be at or under the printed plan. The property held is the one named: never OVER the printed plan.
+check('6g. M3: from 28 weeks pregnant no related price goes over the printed plan', late.loads['Barbell Bench Press'] == null || (late.loads['Barbell Bench Press'] <= 52.5 && !late.notes['Barbell Bench Press']?.related), late)
+const capped = { ...(male as object), equipment_access: 'minimalist', dumbbell_max_kg: 22, max_dumbbell_kg: 22 }
 const dbRow = { name: 'Dumbbell Bench Press', sets: 3, reps: '8-10', rest: '90s', tier: 'tier_2_secondary', suggested_load_kg: 14, load_source: 'estimate' } as never
 const dbCard = await todaysCardWeights({ profileId: 'p1', today: TODAY, liveWeek: 3, workout: { day: 'Monday', focus: 'Push', exercises: [dbRow] }, liveWeekPlan: [], mesocycle: [], planCreatedAt: '2026-11-01', currentWeek: { week_number: 3, is_deload: false }, profile: capped, layoff: NO_LAYOFF } as never,
   logsOf({ 'barbell-bench-press': [{ set_number: 1, weight_kg: 100, reps_completed: 8, is_bodyweight: false, date: daysBefore(5) }] }) as never)

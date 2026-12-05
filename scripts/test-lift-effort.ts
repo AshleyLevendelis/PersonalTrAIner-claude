@@ -101,7 +101,10 @@ check('1d. the answer is read off the LAST working set', sessionEffort(session('
 {
   const early = session('2026-09-20', ticked(40))
   early[0].rpe = 5
-  check('1e. ...so an effort on an earlier set only is not the lift\'s answer', sessionEffort(early as never) === null)
+  check('1e. ...so an effort on SET 1 only (the testing week\'s "How was set 1?") is not the lift\'s answer', sessionEffort(early as never) === null)
+  // A SET ADDED AFTER FINISH (the simulator's F7): the answer sits on set 3 and set 4 carries none. The answer stands.
+  const afterFinish = [...session('2026-09-20', ticked(40), 'easy'), { ...session('2026-09-20', ticked(40))[0], set_number: 4, rpe: null }]
+  check('1e2. a set added after Finish does not erase "Too easy" on the set before it', sessionEffort(afterFinish as never) === 'easy', afterFinish.map(s => [s.set_number, s.rpe]))
 }
 check('1f. the three buttons are his words', effortLabel('easy') === 'Too easy' && effortLabel('right') === 'About right' && effortLabel('hard') === 'Too hard')
 
@@ -163,8 +166,12 @@ console.log('\n[6] A find-your-weight session\'s result sticks')
   const climb: [number, number][] = [[45, 8], [55, 8], [65, 8]]
   const found = await ask(session('2026-09-16', ticked(40), 'easy'), session('2026-09-23', climb))
   check('6a. after a search that climbed 45, 55, 65 the weight is 65, not the plan\'s old number', found?.weightKg === 65 && !found.findWeight, found)
-  const notASearch = await ask(session('2026-09-16', ticked(40)), session('2026-09-23', climb))
-  check('6b. ...while the same climb with no "too easy" before it is still not judged (the old guard holds)', notASearch === null, notASearch)
+  // RE-ANCHORED 4 Dec 2026 (the lead's rule: a logged working set is never reclassified by weight). The build-up guess
+  // runs only on sessions from before 17 Sep 2026, when no warm-up row could be marked; there the guard still holds.
+  const notASearch = await ask(session('2026-09-03', ticked(40)), session('2026-09-10', climb))
+  check('6b. ...while the same climb from before warm-up rows, with no "too easy" before it, is still not judged (the old guard holds)', notASearch === null, notASearch)
+  const sinceMarked = await ask(session('2026-09-16', ticked(40)), session('2026-09-23', climb))
+  check('6b2. ...and since warm-up rows are marked, every logged working set counts, light or heavy (judged at 65)', sinceMarked?.lastWeightKg === 65, sinceMarked)
   const stillEasy = await ask(session('2026-09-16', ticked(40), 'easy'), session('2026-09-23', climb, 'easy'))
   check('6c. still too easy at the top: search again, from the top', stillEasy?.findWeight === true && (stillEasy?.weightKg ?? 0) > 65, stillEasy)
 }

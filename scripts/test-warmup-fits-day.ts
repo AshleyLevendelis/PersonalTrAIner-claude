@@ -65,6 +65,30 @@ check('3f. told the day (a leg day), a warm-up swap offers drills for THAT day, 
 const thinPool = [e('Band Pull-Aparts'), e('Lateral Step Touches'), e('Barbell Squats'), e('Push-Ups'), e('Plank')].filter(Boolean)
 const thin = getSmartReplacements('Band Pull-Aparts', thinPool as never, 'intermediate', [], [], ['knee_dominant']).map(r => r.exercise)
 check('3g. nothing suits the day: a whole-body pulse raiser, never a lift or cross-training', thin.length > 0 && thin.every(x => isPulseRaiser(x)), thin.map(x => x.name))
+// EVERY SWAP ROUTE IS TOLD THE DAY (the lead's re-review, SHOULD 2): the coach's list, its pick, the name fallback, the
+// automatic pick, a ban. Each asked on a leg day for Band Pull-Aparts' replacement: a drill for THAT day.
+{
+  const { swapListFor, coachSwapPick } = await import('../src/lib/coach-swap-pick')
+  const { swapNameFallback } = await import('../src/lib/swap-name-fallback')
+  const { pickAutomaticReplacement, banExerciseFromMesocycle } = await import('../src/lib/mesocycle-edit')
+  const legDrills = (names: string[]) => names.map(n => getExerciseEntry(n)).filter(x => x?.mechanics_tier === 'primer')
+  const fitsLegs = (names: string[]) => { const d = legDrills(names); return d.length > 0 && d.every(x => warmupSuitsDay(x!, legDay)) }
+  const coachList = swapListFor('Band Pull-Aparts', { profile: base, exclusions: [], dayPatterns: legDay })
+  check('3i. the coach\'s swap list on a leg day: drills for the leg day', fitsLegs(coachList), coachList)
+  const coachPick = coachSwapPick({ picked: 'Ankle Alphabet', outgoing: 'Band Pull-Aparts', userSaid: 'swap the pull aparts', profile: base, exclusions: [], dayPatterns: legDay })
+  check('3j. the coach\'s pick, nothing named, on a leg day: a drill for the leg day', fitsLegs([coachPick.name]), coachPick)
+  const fb = swapNameFallback({ typed: 'zzz', oldExercise: 'Band Pull-Aparts', resolution: { resolution: 'unknown' } as never, profile: base, exclusions: [], dayPatterns: legDay })
+  check('3k. the name fallback\'s alternatives on a leg day: drills for the leg day', fitsLegs(fb.offered), fb.offered)
+  const auto = pickAutomaticReplacement('Band Pull-Aparts', base, [], new Set(['Barbell Squats', 'Romanian Deadlifts']), new Set(), legDay)
+  check('3l. the automatic pick on a leg day: a drill for the leg day', !!auto && fitsLegs([auto.exercise.name]), auto?.exercise.name)
+  const legWeek = [{ week_number: 1, phase_label: 'Hypertrophy', is_deload: false, days: [{ day: 'Monday', focus: 'Lower Body', exercises: [
+    { name: 'Band Pull-Aparts', sets: 2, reps: '10', rest: '30s', tier: 'tier_0_primer' },
+    { name: 'Barbell Squats', sets: 4, reps: '6-8', rest: '150s', tier: 'tier_1_primary', suggested_load_kg: 80 },
+    { name: 'Romanian Deadlifts', sets: 3, reps: '8-10', rest: '120s', tier: 'tier_2_secondary', suggested_load_kg: 70 }] }] }]
+  const banned = quiet(() => banExerciseFromMesocycle({ mesocycle: legWeek as never, profile: base, bannedName: 'Band Pull-Aparts', exclusions: ['Band Pull-Aparts'], isProtected: null }))
+  const bannedNames = (await banned)[0].days[0].exercises.map((x: { name: string }) => x.name)
+  check('3m. a ban of Band Pull-Aparts on a leg day: its replacement is a drill for the leg day', !bannedNames.includes('Band Pull-Aparts') && fitsLegs(bannedNames), bannedNames)
+}
 const none = getSmartReplacements('Band Pull-Aparts', [e('Band Pull-Aparts'), e('Barbell Squats'), e('Push-Ups')] as never, 'intermediate', [], [], ['knee_dominant']).map(r => r.exercise)
 check('3h. ...and with no pulse raiser either, an empty list rather than other work', none.length === 0, none.map(x => x.name))
 
@@ -177,6 +201,26 @@ console.log('\n6. A THIN POOL: bodyweight kit and a knee (the lead\'s fixture): 
     if (prim.some(p => !isIndicatedFor(p, knee) && !warmupSuitsDay(p, pats))) tOff++
   }
   check(`6a. ${thinCombo ? comboKey(thinCombo) : 'missing'}: ${tDays} days, each with a warm-up drill, each suiting the day or the knee`, !!thinCombo && tDays > 20 && tBare === 0 && tOff === 0, { tDays, tBare, tOff })
+}
+
+console.log('\n7. Never two drills doing one job (the lead\'s re-review of 4a53d10, SHOULD 7)')
+{
+  // Measured: with a shoulder flagged, the ordinary warm-up slot rotated at the block change to another shoulder drill
+  // beside the day's rehab slot (Band Pull-Aparts + Band Face Pulls), 236 days in the every-8th grid, all in these
+  // full-gym functional and hybrid profiles. Every week of every one, seeded.
+  const keys = generateAllCombinations().filter((_, i) => i % 8 === 0).filter(c => /^full_gym\|shoulders\|(30-45|45-60|60-90)\|(functional|hybrid)/.test(comboKey(c)))
+  let covered = 0, doubled = 0
+  for (const c of keys) {
+    const profile = buildProfile(c)
+    const joints = getFlaggedJoints(profile.injuries ?? [])
+    const plan = quiet(() => { setRandomSource(seededRngFromKey(comboKey(c))); try { return generateMesocycle(profile) } finally { resetRandomSource() } })
+    for (const w of plan) for (const d of w.days) for (const j of joints) {
+      const n = d.exercises.filter(e => { const en = getExerciseEntry(e.name); return en?.mechanics_tier === 'primer' && isIndicatedFor(en, new Set([j])) }).length
+      if (n >= 1) covered++
+      if (n >= 2) doubled++
+    }
+  }
+  check(`7a. ${keys.length} shoulder profiles, every week: ${covered} days carry a drill for the shoulder, ${doubled} carry two`, keys.length === 12 && covered > 500 && doubled === 0, { covered, doubled })
 }
 
 console.log(`\n${ran} checks ran, ${failures} failed`)

@@ -73,9 +73,11 @@ export function swapNameFallback(input: {
   resolution: ExerciseResolution
   profile: UserProfile
   exclusions: string[]
+  /** The day's lifts' patterns (dayLiftPatterns), as the screen's swap list is given them. */
+  dayPatterns?: string[]
 }): SwapNameFallback {
-  const { typed, oldExercise, resolution, profile, exclusions } = input
-  const allowed = getReplacementCandidates(oldExercise, profile, exclusions).map(c => c.exercise.name)
+  const { typed, oldExercise, resolution, profile, exclusions, dayPatterns } = input
+  const allowed = getReplacementCandidates(oldExercise, profile, exclusions, undefined, dayPatterns).map(c => c.exercise.name)
   const allowedSet = new Set(allowed.map(n => n.toLowerCase()))
 
   // Lookalike names: the resolver's own candidates, then the words search with the implement words dropped.

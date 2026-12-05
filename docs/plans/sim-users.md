@@ -64,6 +64,11 @@ with one person run twice giving the same record. It does not fail on what the s
 | P7 | a lighter workout of his own does not pull the plan's next weight down | His own workout is his choice of a lighter day; the plan's evidence for a lift is the plan's sessions (CSCS: a deliberately light session says nothing about his working weight). Not counted after a hard or short plan session. |
 | P8 | a block offer he took is a weight he can lift | The offer carries last block's best set into the new reps; it must still be liftable. Model-dependent. |
 | P9 | a set added after Finish keeps his "Too easy" answer | His 8 Nov "Add to it" adds to the finished day; it must not erase what he said about the lift. |
+| B1 | added weight on a bodyweight lift is never offered to a beginner or while pregnant | B3's gates (CSCS: a beginner owns the movement first; pregnancy holds load). |
+| B2 | a bodyweight lift is never chased past 20 reps | The rep ceiling, 18 Nov 2026. |
+| B3 | a belt he took moves up when he beats the top 3 sessions running at it | Double progression on the belt (getAddedLoadProgression). The offer only opens in strength and power blocks on six lifts, so few simulated people reach it. |
+| B4 | after a bodyweight session he struggled with (two sets under the range, or "Too hard"), the next card does not step up | B3's hold rule. |
+| T1 | a timed hold he beats by 10 s or more 3 sessions running, over two weeks or more, moves on | Overload for a hold is time or a harder variation; the plan moves holds by the week. |
 | D1 | the card's weight, its label and its set boxes agree in one unit (a pair per hand, a bar in total) | What he loads must be what he logs. |
 | D2 | a timed hold is prescribed and logged in seconds, a rep lift in reps | The set row's unit follows the prescription type. |
 
@@ -109,10 +114,15 @@ reps, and are facts about the app.
   A different population size says so and compares rates only.
 - `test:sim-users` is registered in package.json, so it is in every sweep (the sweep runs every `test:` script).
 
+## Round 3 (4 Dec 2026, after B3 reached main)
+
+- The simulated person takes the app's added-weight offer on a bodyweight lift (one tap) unless his persona never wears
+  the belt; the effort question is asked on bodyweight rep lifts too (B3); timed holds are logged in seconds.
+- Rules B1-B4 and T1. The baseline on main at aea8b56f is `reports/sim-users-2026-12-04.txt`.
+
 ## Not built (named, not omitted)
 
 - **The coach**: no chat, no tools (layer 2). **Meals**: none of the nutrition path.
 - **"I did it, not in the app"**, rest-day and missed-day marks: a missed day is simply skipped.
-- **Bodyweight and timed-hold progression rules for B3's new behaviour** (a 3-second lowering, one more rep, the +2.5 kg
-  offer): B3's branch is not on main yet. P2 already reads B3's answer (its note); the finer rules follow when it lands.
-- The effort question on a bodyweight lift (main does not ask it; B3 adds it).
+- A timed hold's own progression from the log: the app moves holds by the plan's week only, so T1 asks only that the
+  week moves it.

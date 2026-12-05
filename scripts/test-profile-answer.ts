@@ -82,6 +82,7 @@ for (const [said, now, want] of [
   ["I don't like Italian and Thai", ['italian', 'Thai', 'Indian'], ['Indian']],
   ['remove Thai, Indian and Italian', ['italian', 'Thai', 'Indian', 'Mexican'], ['Mexican']],
   ['drop Italian and add Thai', ['italian', 'Indian'], ['Indian', 'Thai']],
+  ['drop Italian but keep Thai', ['italian', 'Thai', 'Indian'], ['Thai', 'Indian']],
 ] as [string, string[], string[]][]) {
   const r = planProfileAnswer({ ...P, favorite_cuisines: now }, 'cuisines', '', said)
   check(`"${said}": a removal carries to the rest of the list -> ${want.join(', ')}`, r.ok && JSON.stringify(r.patch.favorite_cuisines) === JSON.stringify(want), r)
@@ -96,6 +97,14 @@ for (const [said, now, want] of [
   check('two numbers and no lead ("my steps are 6000 or 8000 a day"): asked, never a guess', !plan('step_target', 'my steps are 6000 or 9500 a day').ok, patchOf(plan('step_target', 'my steps are 6000 or 9500 a day')))
   const w2 = planWaterTarget(2000, 'I had 2 litres yesterday and 3 litres today, change my water')
   check('...and water with two amounts and no lead: asked', !w2.ok, w2)
+}
+
+{
+  const { planWaterTarget } = await import('../src/lib/coach-routes/water-target')
+  const w = planWaterTarget(2000, 'I had 2 litres yesterday and 3 litres today, change my water')
+  check('several amounts, none led: asked WHICH, naming them, never "how much"', !w.ok && /^Which should your daily water target be: 2 litres or 3 litres\?$/.test((w as { reason: string }).reason), w)
+  const st = plan('step_target', 'my steps are 6000 or 9500 a day')
+  check('...the same for steps', !st.ok && /^Which should your daily step target be: 6000 or 9500\?$/.test((st as { reason: string }).reason), st)
 }
 
 console.log(`\n${ran} checks ran, ${failures} failed.`)

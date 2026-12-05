@@ -68,14 +68,14 @@ export function profileFor(i: number): { p: UserProfile; group: string; key: str
   const base: UserProfile = {
     age: pick(r, [19, 25, 32, 40, 48, 55]), gender, height_cm: gender === 'male' ? pick(r, [170, 178, 186]) : pick(r, [158, 165, 172]),
     weight_kg: gender === 'male' ? pick(r, [68, 82, 95, 118]) : pick(r, [55, 66, 78, 98]),
-    activity_level: pick(r, ['sedentary', 'lightly_active', 'moderately_active', 'very_active']), start_preference: 'train',
+    activity_level: pick(r, ['sedentary', 'light', 'moderate', 'very_active'] as const), start_preference: 'train',
     fitness_goal: pick(r, ['fat_loss', 'hypertrophy', 'functional', 'conditioning'] as const),
     equipment_access: pick(r, ['full_gym', 'full_gym', 'home_gym', 'minimalist', 'bodyweight'] as const),
     training_style: pick(r, ['functional', 'bodybuilding', 'combat', 'hybrid'] as const),
     training_experience: pick(r, ['beginner', 'novice', 'intermediate', 'advanced'] as const),
     session_duration_preference: pick(r, ['20-30', '30-45', '45-60', '45-60', '60-90'] as const),
     recovery_capacity: pick(r, ['low', 'moderate', 'moderate', 'high'] as const),
-    conditioning_preference: pick(r, ['avoid', 'tolerate', 'enjoy', 'love'] as const),
+    conditioning_preference: pick(r, ['avoid', 'tolerate', 'love', 'love'] as const),
     workout_split_preference: 'ai_recommendation', injuries: [], health_conditions: [], dietary_preferences: [],
     training_days: [],
   } as unknown as UserProfile

@@ -2,6 +2,7 @@ import { repsLookImpossible } from './set-plausibility'
 import { supabase } from './supabase'
 import { sessionDeclaresWarmups } from './session-derive'
 import { getExerciseEntry, getExerciseId } from './exercise-db'
+import type { BodyweightAllowance } from './bodyweight-progression'
 import { categorize, getLoadIncrementKg, isExternallyLoaded, getLoadingCeilingKg, loadingMode, roundToPlate, labelModeForEntry, formatLoad, effectiveLoadingCeilingKg, getEquipmentFloorKg, DELOAD_LOAD_FRACTION } from './load-prescription'
 import { getLastSessionSets, getSetsForDate, isMalformedZeroWeight } from './set-log-store'
 import type { ExerciseTier, ExerciseSetLog, Exercise, UserProfile } from './types'
@@ -134,11 +135,59 @@ export interface WorkingSetContext {
    * thrown away by a heuristic that is no longer needed.
    */
   sessionDeclaresWarmups?: boolean
+  /**
+   * True for a date whose PLAN day does not hold this lift (his own workout on a free day). planSessionSets reads past
+   * such a session only when it is lighter. Absent: every session is the plan's (the old reading).
+   */
+  offPlan?: (date: string) => boolean
 }
+
+/**
+ * THE PLAN'S EVIDENCE FOR A LIFT (the lead, 4 Dec 2026, the simulator's F6: 375 of 458 people with the habit). A
+ * lighter workout of his own on a rest day became the lift's "last session" and the plan's next card followed it down
+ * (an RDL 6 -> 5 kg a hand, "Same 5kg next time"). CSCS (the lead's): a deliberately lighter day of his own says nothing
+ * about what the plan's sets can carry. So a session on a date whose plan day does not hold the lift is read past, back
+ * to the plan's own, when it was LIGHTER than the session before it. At least as heavy, it is evidence and counts, short
+ * of the plan's reps or not (the lead's review of e6b989f, MUST 2: a failed session is never read past). One rule, for
+ * every reader of "last time" on the plan's card: the loaded lift, the belt and the bodyweight lift. NAMED LIMIT: the
+ * plan day is the date's weekday, so a plan session he MOVED to another weekday reads as off the plan.
+ */
+export async function planSessionSets(
+  read: (before: string) => Promise<ExerciseSetLog[]>,
+  before: string,
+  offPlan?: (date: string) => boolean,
+  repRangeLow?: number,
+): Promise<ExerciseSetLog[]> {
+  let sets = await read(before)
+  for (let i = 0; i < 8 && offPlan && sets.length > 0 && sets[0].date && offPlan(sets[0].date); i++) {
+    const earlier = await read(sets[0].date)
+    if (earlier.length === 0) break
+    // AT LEAST AS HEAVY, not only heavier: a plan session he MOVED to another weekday is done at the plan's weight, and
+    // a bodyweight lift weighs nothing either way; read past, both were lost (the simulator's P2, 69 people with moved
+    // sessions). A lighter session of his own (the habit F6 measured) is still read past.
+    // A SESSION SHORT OF THE PLAN'S REPS IS EVIDENCE (the lead's review of e6b989f, MUST 2): on a moved, "Train anyway"
+    // or swapped day it was read past, back to an older good session, so a failed session ("1, 0, 0") never held the
+    // lift. Only a LIGHTER session of his own is read past; at the plan's weight or heavier it counts, short or not.
+    if (maxWorkingWeight(sets) >= maxWorkingWeight(earlier)) break
+    sets = earlier
+  }
+  return sets
+}
+
+/**
+ * THE DAY THE APP STARTED MARKING WARM-UP ROWS (his ruling 17 Sep 2026). Every row logged since says what it is: a
+ * build-up is marked and the last-session read drops it, so a row left is a working set.
+ */
+const WARMUP_ROWS_MARKED_FROM = '2026-09-17'
 
 export function workingSetsOf(sets: ExerciseSetLog[], ctx: WorkingSetContext = {}): ExerciseSetLog[] {
   // THE SESSION ALREADY SAID. Nothing below is an improvement on being told.
   if (ctx.sessionDeclaresWarmups) return sets
+  // A LOGGED WORKING SET IS NEVER RECLASSIFIED BY WEIGHT (the lead, 4 Dec 2026, the user simulator's F1: 306 of 3,000
+  // people). A session the set nudge raised (22.5, 25, 27.5 kg) read set 1 as build-up under the top's floor, counted
+  // 2 of 3 working sets, and the card fell back to the printed number for good: the lift stopped progressing. Since
+  // warm-up rows exist, the log says which rows are working; the inference below is for sessions from before them.
+  if (sets.length > 0 && sets.every(s => (s.date ?? '') >= WARMUP_ROWS_MARKED_FROM)) return sets
   const top = maxWorkingWeight(sets)
   if (top <= 0) return sets
 
@@ -289,8 +338,16 @@ export interface DoubleProgressionRecommendation {
 
 /** How the lift felt: the effort on its LAST working set, where the question is asked and where fatigue shows. */
 export function sessionEffort(working: ExerciseSetLog[]): LiftEffort | null {
-  const last = [...working].sort((a, b) => b.set_number - a.set_number)[0]
-  return last ? effortFromRpe(last.rpe) : null
+  // THE LIFT'S ANSWER, WHEREVER IT SITS (the lead, 4 Dec 2026, the simulator's F7: 326 of 449 people with the habit):
+  // a set added after Finish carries no answer and is the LAST set, so "Too easy" was read off the new set as nothing
+  // and no find-your-weight day followed. The answer is the last working set that CARRIES one, except the testing
+  // week's "How was set 1?" (stored on set 1 with later sets after it): that is a probe of one set, not the lift's answer.
+  const ordered = [...working].sort((a, b) => b.set_number - a.set_number)
+  const carrying = ordered.find(s => s.rpe != null)
+  if (!carrying) return null
+  const firstSet = Math.min(...working.map(s => s.set_number))
+  if (carrying.set_number === firstSet && ordered.length > 1) return null
+  return effortFromRpe(carrying.rpe)
 }
 
 /** One search step up from a weight that was too easy: 10%, and never less than one real step. */
@@ -404,7 +461,8 @@ export async function getDoubleProgressionRecommendation(
   ctx: WorkingSetContext = {},
 ): Promise<DoubleProgressionRecommendation | null> {
   const exerciseId = getExerciseId(exerciseName)
-  const sessionSets = await getLastSessionSets(profileId, exerciseId, sessionDate)
+  const read = (before: string) => getLastSessionSets(profileId, exerciseId, before)
+  const sessionSets = await planSessionSets(read, sessionDate, ctx.offPlan, ctx.repRangeLow)
   if (sessionSets.length === 0) return null
 
   // Build-up rows out before either question is asked — they are what froze
@@ -424,7 +482,7 @@ export async function getDoubleProgressionRecommendation(
     // before it was the "too easy" one, the heaviest set IS the answer that session went looking for.
     const searchDate = sessionSets[0]?.date
     if (sessionSets.length < ctx.prescribedSets || !searchDate) return null
-    const before = workingSetsOf(await getLastSessionSets(profileId, exerciseId, searchDate), ctx)
+    const before = workingSetsOf(await planSessionSets(read, searchDate, ctx.offPlan, ctx.repRangeLow), ctx)
     if (sessionEffort(before) !== 'easy') return null
     const found = maxWorkingWeight(sessionSets)
     const feltAfter = sessionEffort(sessionSets)
@@ -438,7 +496,11 @@ export async function getDoubleProgressionRecommendation(
   }
   const lastWeight = maxWorkingWeight(working)
   const lastDate = working[0]?.date
-  const fellShortOf = (sets: ExerciseSetLog[]) => ctx.repRangeLow != null && sets.some(s => s.reps_completed < ctx.repRangeLow!)
+  // THE PRESCRIBED SETS ARE THE EVIDENCE (4 Dec 2026, the simulator's P9 after F7): a set added after Finish counts as
+  // volume (his "Add to it"), but one done tired and short of the range must not turn his "Too easy" into a hold.
+  const prescribedOnly = (sets: ExerciseSetLog[]) => ctx.prescribedSets != null && sets.length > ctx.prescribedSets
+    ? [...sets].sort((a, b) => a.set_number - b.set_number).slice(0, ctx.prescribedSets) : sets
+  const fellShortOf = (sets: ExerciseSetLog[]) => ctx.repRangeLow != null && prescribedOnly(sets).some(s => s.reps_completed < ctx.repRangeLow!)
   const effort = sessionEffort(working)
   const fellShort = fellShortOf(working)
   const said = { effort, fellShort, lastDate }
@@ -448,7 +510,7 @@ export async function getDoubleProgressionRecommendation(
   /** The session before the last one, read only where a rule needs two running. */
   const sessionBefore = async (): Promise<ExerciseSetLog[]> => {
     if (!lastDate) return []
-    const before = workingSetsOf(await getLastSessionSets(profileId, exerciseId, lastDate), ctx)
+    const before = workingSetsOf(await planSessionSets(read, lastDate, ctx.offPlan, ctx.repRangeLow), ctx)
     return ctx.prescribedSets != null && before.length < ctx.prescribedSets ? [] : before
   }
 
@@ -477,7 +539,7 @@ export async function getDoubleProgressionRecommendation(
       note: `Too easy last time, so today starts at ${weightKg}kg. Go up again if it's still easy: your heaviest good set becomes your weight.` }
   }
 
-  const hitTopOnAllSets = working.every(s => s.reps_completed >= prescribedRepRangeHigh && !repsLookImpossible(s.reps_completed, prescribedRepRangeHigh))
+  const hitTopOnAllSets = prescribedOnly(working).every(s => s.reps_completed >= prescribedRepRangeHigh && !repsLookImpossible(s.reps_completed, prescribedRepRangeHigh))
   if (hitTopOnAllSets) {
     // CLEARLY OUTGROWN (18 Nov 2026, outgrown.ts): far past the top on every set moves more than one step.
     const big = ctx.repRangeLow != null ? outgrownWeightKg(lastWeight, working.map(s => s.reps_completed), ctx.repRangeLow, prescribedRepRangeHigh, increment) : null
@@ -624,53 +686,47 @@ export interface AddedLoadProgression {
   note: string
 }
 
+/**
+ * A BELT'S NEXT STEP, ONE RULE (the lead's review of 4a53d10, MUST 1): the summary's "next session" list asks the
+ * same function today's card does (bodyweight-progression.ts bodyweightNextStep): every PRESCRIBED set at the top
+ * earns an OFFER, never an applied step; "Too hard" holds and twice running comes down; capped at the allowance
+ * (0.35 of body weight, his kit). Null when the session carried no belt or no belt is open (the allowance is the
+ * caller's, todays-card-weights.ts bodyweightAllowanceOf). The added weight returned is the one the row carries.
+ */
 export async function getAddedLoadProgression(
   profileId: string,
   exerciseName: string,
   sessionDate: string,
   prescribedRepRangeHigh: number,
+  opts: { allowance?: BodyweightAllowance | null; prescribedSets?: number; repRangeLow?: number; planAddedKg?: number | null; offPlan?: (date: string) => boolean; pregnant?: boolean } = {},
 ): Promise<AddedLoadProgression | null> {
   const exerciseId = getExerciseId(exerciseName)
-  const sessionSets = await getLastSessionSets(profileId, exerciseId, sessionDate)
-  return addedLoadProgressionFrom(sessionSets, prescribedRepRangeHigh)
-}
-
-/**
- * The same rule on rows already read (todaysCardWeights reads a bodyweight lift's last session once and, when it
- * carried a belt, asks this rather than reading again; bodyweight-progression.ts, 4 Dec 2026).
- */
-function addedLoadProgressionFrom(sessionSets: ExerciseSetLog[], prescribedRepRangeHigh: number): AddedLoadProgression | null {
-  if (sessionSets.length === 0) return null
-
-  // A session where nothing carried added weight tells us nothing about it —
-  // returning 0 would read as "you used no belt last time, add 2.5kg", which
-  // is a claim about a session we have no such record of.
-  // THE TWIN, and it had a bug of its own: `every` ran over EVERY row,
-  // including ones carrying no added weight at all — so a single unweighted
-  // warm-up pull-up froze the belt weight exactly as a 5-rep build-up froze
-  // the deadlift. The question is about the sets that carried the belt.
-  const withAdded = sessionSets.filter(s => s.added_load_kg != null)
-  if (withAdded.length === 0) return null
-
-  const lastAdded = withAdded.reduce((max, s) => Math.max(max, s.added_load_kg ?? 0), 0)
-  const topAdded = withAdded.filter(s => (s.added_load_kg ?? 0) >= lastAdded)
-  const hitTopOnAllSets = topAdded.every(s => s.reps_completed >= prescribedRepRangeHigh && !repsLookImpossible(s.reps_completed, prescribedRepRangeHigh))
-
-  if (!hitTopOnAllSets) {
-    return {
-      addedKg: lastAdded,
-      lastAddedKg: lastAdded,
-      didProgress: false,
-      note: `Holding at +${lastAdded}kg — didn't hit ${prescribedRepRangeHigh} reps on every set last time. Chase the reps before adding more.`,
-    }
-  }
-  const addedKg = lastAdded + ADDED_LOAD_PROGRESSION_STEP_KG
-  return {
-    addedKg,
-    lastAddedKg: lastAdded,
-    didProgress: true,
-    note: `Hit ${prescribedRepRangeHigh} reps on every set last time — up to +${addedKg}kg. Reps reset toward the bottom of the range.`,
-  }
+  // His own lighter workout is read past, as for a loaded lift (planSessionSets, F1).
+  const rows = await planSessionSets(before => getLastSessionSets(profileId, exerciseId, before), sessionDate, opts.offPlan)
+  const belted = rows.filter(r => (r.added_load_kg ?? 0) > 0)
+  if (belted.length === 0) return null
+  const lastAddedKg = Math.max(...belted.map(r => r.added_load_kg ?? 0))
+  // Loaded on demand (the lead's re-review: the bodyweight rule stays off the first load).
+  const [{ bodyweightNextStep }, { BODYWEIGHT_REP_CEILING }] = await Promise.all([import('./bodyweight-next-step'), import('./bodyweight-progression')])
+  // A count nobody did (three times the top, set-plausibility's rule) never reaches the top: dropped, so it reads as a
+  // prescribed set not done (under), the card's own reading.
+  const session = (r: ExerciseSetLog[]) => ({ sets: [...r].sort((a, b) => a.set_number - b.set_number).filter(x => !repsLookImpossible(x.reps_completed, prescribedRepRangeHigh)).map(x => ({ reps: Number(x.reps_completed), addedKg: x.added_load_kg ?? null })), effort: sessionEffort(r) })
+  // THE SAME INPUTS AS THE CARD (the lead's review of e6b989f, S8): the session before (a second "Too hard" brings the
+  // belt down), the off-plan reading and pregnancy, so the summary never says "+X again" while the card comes down.
+  const beforeRows = rows[0]?.date ? await planSessionSets(b => getLastSessionSets(profileId, exerciseId, b), rows[0].date, opts.offPlan) : []
+  const step = bodyweightNextStep({
+    last: session(rows),
+    before: beforeRows.length > 0 ? session(beforeRows) : null,
+    pregnant: opts.pregnant,
+    prescribedSets: opts.prescribedSets ?? belted.length,
+    repLow: opts.repRangeLow ?? prescribedRepRangeHigh,
+    repHigh: prescribedRepRangeHigh,
+    allowance: opts.allowance ?? null,
+    planAddedKg: opts.planAddedKg ?? null,
+    repCeiling: BODYWEIGHT_REP_CEILING,
+  })
+  if (!step || step.rowAddedKg == null) return null
+  return { addedKg: step.rowAddedKg, lastAddedKg, didProgress: step.kind === 'add_load', note: step.note }
 }
 
 /** Most recent logged working set for an exercise (optionally scoped to a mesocycle week). */

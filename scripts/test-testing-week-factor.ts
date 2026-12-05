@@ -49,7 +49,7 @@ for (const exp of ['intermediate', 'advanced']) {
   // THROUGH THE GENERATOR, SEEDED (B2, 3 Dec 2026): the lead's case, an experienced 85 kg man's testing-week dumbbell
   // row, had been about 18 kg a hand. The plan's own week 1 now prices it near a real working weight.
   const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-  const him = { age: 35, gender: 'male', height_cm: 180, weight_kg: 85, activity_level: 'moderately_active', fitness_goal: 'hypertrophy',
+  const him = { age: 35, gender: 'male', height_cm: 180, weight_kg: 85, activity_level: 'moderate', fitness_goal: 'hypertrophy',
     start_preference: 'train', equipment_access: 'full_gym', training_days: days.map(d => ({ day: d, available: ['Monday', 'Tuesday', 'Thursday', 'Friday'].includes(d) })),
     session_duration_preference: '60-90', training_style: 'hybrid', training_experience: 'intermediate', injuries: [], recovery_capacity: 'moderate',
     workout_split_preference: 'ai_recommendation' } as unknown as UserProfile

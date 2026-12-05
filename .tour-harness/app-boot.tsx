@@ -207,6 +207,30 @@ const weekDoneSets = weekDoneDay ? [1, 2].map(n => ({
   set_number: n, weight_kg: 20, reps_completed: 8, is_bodyweight: false, is_warmup: false, drop_index: 0, unit: 'kg', rpe: null,
   completed_at: `${weekDoneDay.date}T10:0${n}:00.000Z`, date: weekDoneDay.date,
 })) : []
+// ?seen-loaded — EVERY LOADED LIFT IN THE PLAN HAS BEEN DONE BEFORE (4 Dec 2026, the simulator's F8): a lift with no
+// log now opens as a find-your-weight session (Set 2 his to choose). A driver about an ORDINARY session gives each loaded
+// lift one earlier session, a week before today inside the plan (no break in training), 3 sets at its printed weight for
+// the bottom of its range. INPUT only.
+const SEEN_LOADED = new URLSearchParams(location.search).has('seen-loaded')
+const seenLoadedSets = (() => {
+  if (!SEEN_LOADED) return []
+  // A WEEK BEFORE TODAY, INSIDE THE PLAN (the lead's review of e6b989f, S5): the day before the plan began sat 10 days
+  // back, inside a break's 'hold' band, which now changes a never-logged lift's card. The same weekday last week (or
+  // the plan's first day when the plan is younger), never today: a session done, no break in training.
+  const todayMs = Date.parse(`${isoOf(new Date(anchorNowMs()))}T12:00:00Z`)
+  const startMs = Date.parse(`${(created).slice(0, 10)}T12:00:00Z`)
+  const whenMs = Math.max(todayMs - 7 * 86400000, startMs)
+  const when = new Date(whenMs >= todayMs ? todayMs - 86400000 : whenMs)
+  const firstLoad = new Map<string, { kg: number; reps: number }>()
+  for (const w of weeks) for (const d of w.days) for (const e of d.exercises) {
+    if ((e.suggested_load_kg ?? 0) > 0 && !firstLoad.has(e.name)) firstLoad.set(e.name, { kg: e.suggested_load_kg as number, reps: Number(String(e.reps).split('-')[0].replace(/[^0-9]/g, '')) || 8 })
+  }
+  return [...firstLoad].flatMap(([name, v], k) => [1, 2, 3].map(n => ({
+    id: `seen${k}-${n}`, user_id: PROFILE_ID, session_id: 'ws-seen', exercise_id: getExerciseId(name), exercise_name: name,
+    set_number: n, weight_kg: v.kg, reps_completed: v.reps, is_bodyweight: false, is_warmup: false, drop_index: 0, unit: 'kg', rpe: null,
+    completed_at: `${isoOf(when)}T10:0${n}:00.000Z`, date: isoOf(when),
+  })))
+})()
 const testingSets = UNFINISHED_TESTING && testingLift ? [1, 2, 3].map(n => ({
   id: `tw${n}`, user_id: PROFILE_ID, session_id: 'ws-testing', exercise_id: getExerciseId(testingLift.name), exercise_name: testingLift.name,
   set_number: n, weight_kg: testingLift.printedKg + 20, reps_completed: testingLift.reps, is_bodyweight: false, is_warmup: false, drop_index: 0, unit: 'kg', rpe: null,
@@ -238,7 +262,7 @@ const db: Db = {
     { id: 'm1', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs() - 86400000)), weight_kg: WEIGH },
     { id: 'm2', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs() - 5 * 86400000)), weight_kg: 80.4 },
   ],
-  daily_steps: [], water_logs: [], exercise_set_logs: [...testingSets, ...weekDoneSets],
+  daily_steps: [], water_logs: [], exercise_set_logs: [...seenLoadedSets, ...testingSets, ...weekDoneSets],
   workout_sessions: [
     // ?today-missed / ?today-rest: today already marked missed, or made a rest day, as the day menu writes it (an INPUT;
     // verify:chat-session-buttons asks the chat to start it and expects Home's answer, never a started session).

@@ -18,7 +18,7 @@ import { exerciseCoachLine } from '@/lib/exercise-coach-line'
 import { carriedWeightFor } from '@/lib/set-row'
 import { isExternallyLoaded, splitLoadDisplay, plateStepKg, loadingMode } from '@/lib/load-prescription'
 import { getDoubleProgressionRecommendation, getAddedLoadProgression } from '@/lib/progression-engine'
-import { todaysCardWeights, liveRowExercise, parseRepsHigh, workingCtx, isBodyweightRepLift, bodyweightAllowanceOf, addedOfferKey, type CardNote } from '@/lib/todays-card-weights'
+import { todaysCardWeights, liveRowExercise, parseRepsHigh, workingCtx, isBodyweightRepLift, bodyweightAllowanceOf, addedOfferKey, offPlanReader, type CardNote } from '@/lib/todays-card-weights'
 import { liveWeekPlanOf, baseWeekLine } from '@/lib/plan-week'
 import { summaryRowsOf, resolveTodaysWorkout } from '@/lib/session-review'
 import { groupExercises, isConditioningDay, mainLiftGroupIndex, resolveCalibrationAnchorIndex, computeSessionSummary, summaryAsItStands, normalizeWarmup, plannedSetProgress, type ExerciseGroup } from '@/lib/session-derive'
@@ -430,7 +430,12 @@ export function TodayPanel({
           && getExerciseEntry(ex.name)?.mechanics_tier !== 'primer')
         .map(async ex => {
           const rec = ex.suggested_added_load_kg != null
-            ? await getAddedLoadProgression(profileId!, ex.name, dayAfterStr, parseRepsHigh(ex.reps))
+            ? await getAddedLoadProgression(profileId!, ex.name, dayAfterStr, parseRepsHigh(ex.reps), {
+                allowance: bodyweightAllowanceOf(ex, { profile, mesocycle, currentWeek: currentMesoWeekObj, layoff }),
+                prescribedSets: ex.sets, repRangeLow: workingCtx(ex).repRangeLow, planAddedKg: ex.suggested_added_load_kg,
+                // The card's own inputs (the lead's review of e6b989f, S8): the off-plan reading and pregnancy.
+                offPlan: offPlanReader({ today, liveWeekPlan, mesocycle, planCreatedAt })(ex.name), pregnant: isPregnant(profile),
+              })
             : await getDoubleProgressionRecommendation(profileId!, ex.name, dayAfterStr, parseRepsHigh(ex.reps), workingCtx(ex))
           return [ex.name, rec] as const
         })
@@ -2634,6 +2639,7 @@ function ExerciseList({
       bodyweightLift: isBodyweightRepLift(ex) ? {
         allowance: bodyweightAllowanceOf(ex, { profile, mesocycle, currentWeek: currentMesoWeekObj, layoff }),
         belted: rowEx.suggested_added_load_kg != null,
+        addedKg: rowEx.suggested_added_load_kg ?? null,
       } : null,
       onAcceptAddedOffer: onAcceptAddedOffer ? (kg: number) => onAcceptAddedOffer(ex.name, kg) : undefined,
       addedOfferTaken: takenOffers[ex.name] != null,

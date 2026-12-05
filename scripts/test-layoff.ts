@@ -288,7 +288,9 @@ console.log('\n[one lift away while training went on] (18 Nov 2026; docs/plans/w
   check('added weight keeps its plus', /Eased to \+5kg from \+10kg/.test(staleLiftNote(60, 10, 5, true)))
   const panel = (readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8') + readFileSync('src/lib/todays-card-weights.ts', 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
   check('today\'s card asks it of each lift\'s own last date, before the plan-week raise', /const lay = liftLayoff\(layoff, \(rec as \{ lastDate\?: string \| null \}\)\.lastDate \?\? null, today\)/.test(panel) && panel.indexOf('const lay = liftLayoff(') < panel.indexOf('const card = cardLoadFor('))
-  check('...and the per-lift case uses its own sentence', /lay\.perLift \? staleLiftNote\(lay\.daysAway, from, to, added\) : layoffLiftNote\(lay, from, to, added\)/.test(panel))
+  // RE-ANCHORED 4 Dec 2026: the belt no longer takes this route (the one bodyweight rule holds through a break), so the
+// added flag here is a constant false where it was a parameter.
+check('...and the per-lift case uses its own sentence', /lay\.perLift \? staleLiftNote\(lay\.daysAway, from, to, (added|false)\) : layoffLiftNote\(lay, from, to, (added|false)\)/.test(panel))
 }
 
 console.log(`\n${ran} checks ran`)

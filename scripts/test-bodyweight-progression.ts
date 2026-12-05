@@ -26,7 +26,8 @@ const check = (name: string, ok: boolean, detail: unknown = '') => {
   else { failures++; console.log(`  FAIL: ${name} — ${JSON.stringify(detail)?.slice(0, 400)}`) }
 }
 
-const { bodyweightNextStep, bodyweightSetNudge, addedLoadSourceFor, bodyweightEffortLine, hangPhrase, BODYWEIGHT_ADDED_OFFER_KG, BODYWEIGHT_REP_CEILING } = await import('../src/lib/bodyweight-progression')
+const { bodyweightNextStep } = await import('../src/lib/bodyweight-next-step')
+const { bodyweightSetNudge, addedLoadSourceFor, bodyweightEffortLine, hangPhrase, BODYWEIGHT_ADDED_OFFER_KG, BODYWEIGHT_REP_CEILING } = await import('../src/lib/bodyweight-progression')
 
 console.log('1. The rule, where it binds')
 type L = 'easy' | 'right' | 'hard' | null
@@ -40,9 +41,12 @@ check('1a. every set at 10 of 8-10, no added weight open: beat the lowest set by
 check('1b. ...and nothing anywhere asks for a slower lowering or a tempo', !/second|lower for|tempo/i.test(JSON.stringify([allTop, step(s([10, 10, 10]), { allowance: OPEN }), step(s([10, 10, 10], null, 5), { allowance: OPEN })])))
 const climbing = step(s([12, 11, 13]))
 check('1c. it climbs from his LOWEST set (11 -> 12), never back to the range top', climbing?.kind === 'add_rep' && climbing.targetReps === 12, climbing)
-const ceiling = bodyweightNextStep({ last: s([19, 20, 20]), prescribedSets: 3, repLow: 15, repHigh: 20, allowance: null })
-const atCeiling = bodyweightNextStep({ last: s([20, 20, 20]), prescribedSets: 3, repLow: 15, repHigh: 20, allowance: null })
-check(`1d. the rep target stops at ${BODYWEIGHT_REP_CEILING}: 19 -> 20, and 20 on every set holds there`, BODYWEIGHT_REP_CEILING === 20 && ceiling?.kind === 'chase' && atCeiling?.kind === 'hold' && /20 on every set is as far as reps go/.test(atCeiling.note), { ceiling, atCeiling })
+// The ceiling is for a lift whose resistance can be raised (the caller passes it); bodyweight alone climbs on.
+const ceiling = bodyweightNextStep({ last: s([19, 20, 20]), prescribedSets: 3, repLow: 15, repHigh: 20, allowance: null, repCeiling: BODYWEIGHT_REP_CEILING })
+const atCeiling = bodyweightNextStep({ last: s([20, 20, 20]), prescribedSets: 3, repLow: 15, repHigh: 20, allowance: null, repCeiling: BODYWEIGHT_REP_CEILING })
+check(`1d. a lift that takes added weight stops at ${BODYWEIGHT_REP_CEILING}: 19 -> 20, and 20 on every set holds there, said plainly`, BODYWEIGHT_REP_CEILING === 20 && ceiling?.kind === 'chase' && atCeiling?.kind === 'hold' && /20 on every set is the most reps this lift is taken to/.test(atCeiling.note) && !/as far as reps go/.test(atCeiling.note), { ceiling, atCeiling })
+const noCeiling = bodyweightNextStep({ last: s([20, 20, 20]), prescribedSets: 3, repLow: 15, repHigh: 20, allowance: null })
+check('1d2. bodyweight alone (no ceiling passed, a push-up): 20 on every set climbs to 21', noCeiling?.kind === 'add_rep' && noCeiling.targetReps === 21, noCeiling)
 const twoLogged = step(s([10, 10]))
 check('1e. the top on the 2 sets he logged of 3 prescribed is not "every set": chase', twoLogged?.kind === 'chase', twoLogged)
 const twoOfThree = step(s([10, 10, 9]))
@@ -56,6 +60,12 @@ check('1i. "Too hard" holds even at the top', hard?.kind === 'hold' && /Too hard
 const preg = step(s([10, 10, 10]))
 check('1j. from 28 weeks pregnant: no step up, said', step(s([10, 10, 10]), { holdForPregnancy: true })?.kind === 'hold' && preg?.kind === 'add_rep')
 check('1k. no session: nothing', step(null) === null)
+const aboveTop = step(s([13, 12, 10]))
+check('1k2. at the top, the target is never under the range top + 1 (lowest 10 -> 11)', aboveTop?.kind === 'add_rep' && aboveTop.targetReps === 11, aboveTop)
+const oneUnder = step(s([6, 9, 9], 'easy'))
+check('1k3. "Too easy" under the top: the target is never under the range bottom (lowest 6 -> 8, not 7)', oneUnder?.kind === 'add_rep' && oneUnder.targetReps === 8, oneUnder)
+const extraTired = step(s([12, 12, 12, 5]))
+check('1k4. a tired extra set past the plan does not set "lowest": 12, 12, 12 then 5 aims for 13', extraTired?.kind === 'add_rep' && extraTired.targetReps === 13, extraTired)
 const topOpen = step(s([10, 10, 10]), { allowance: OPEN })
 check('1l. at the top with added weight open: +2.5 kg OFFERED, the hang phrase named, one more rep the other choice', topOpen?.kind === 'add_load' && topOpen.offerKg === BODYWEIGHT_ADDED_OFFER_KG && BODYWEIGHT_ADDED_OFFER_KG === 2.5
   && topOpen.rowAddedKg == null && /^Hit 10 on every set last time: try \+2\.5 kg on a dip belt or a weighted vest, or aim for one more rep/.test(topOpen.note), topOpen)
@@ -80,6 +90,27 @@ check('1t. a set done without the belt is not at the top: holding at +15', beltM
 const beltShut = step(s([10, 10, 10], null, 15), { allowance: null })
 check('1u. a belt last time and today shut (deload-like week, over 10 reps, pregnant): bodyweight today, said, no belt on the row', beltShut?.kind === 'hold' && beltShut.rowAddedKg == null && /Bodyweight today/.test(beltShut.note), beltShut)
 
+// F9 (the simulator on main): a failed session, "1, 0, 0" with "Too easy", had stepped up to "2 on every set today".
+const failedEasy = bodyweightNextStep({ last: s([1, 0, 0], 'easy'), prescribedSets: 3, repLow: 3, repHigh: 5, allowance: null })
+check('1aa. F9: "1, 0, 0" of 3-5 marked Too easy: HOLDS (a set at 0 is a set under the range), never a step up', failedEasy?.kind === 'hold' && /3 of 3 sets came in under 3/.test(failedEasy.note), failedEasy)
+const oneOfThree = bodyweightNextStep({ last: s([5], 'easy'), prescribedSets: 3, repLow: 3, repHigh: 5, allowance: OPEN })
+check('1ab. ...and one set logged of 3 prescribed, Too easy: the two not done count as under, it holds', oneOfThree?.kind === 'hold', oneOfThree)
+const beltFailed = step(s([10, 0, 0], 'easy', 5), { allowance: OPEN })
+check('1ac. ...and on a belt: +5 held, no offer', beltFailed?.kind === 'hold' && beltFailed.rowAddedKg === 5 && beltFailed.offerKg == null, beltFailed)
+
+console.log('\n   The plan\'s own belt and a belt carried over')
+const planNoHistory = step(s([10, 10, 10]), { allowance: OPEN, planAddedKg: 10 })
+check('1v. the plan prints +10 and he has no belt history: the plan\'s number stands (no rule of the card over it)', planNoHistory === null, planNoHistory)
+const planBelt = step(s([10, 10, 10], null, 7.5), { allowance: OPEN, planAddedKg: 12.5 })
+check('1w. the plan prints +12.5, he did +7.5 at the top: OFFERED the plan\'s +12.5 (never applied), the row keeps +7.5', planBelt?.kind === 'add_load' && planBelt.offerKg === 12.5 && planBelt.rowAddedKg === 7.5, planBelt)
+const planHard = step(s([10, 10, 10], 'hard', 7.5), { allowance: OPEN, planAddedKg: 10 })
+check('1x. ...and "Too hard" holds at +7.5 there too (one rule for a belt, wherever it was printed)', planHard?.kind === 'hold' && planHard.rowAddedKg === 7.5, planHard)
+const planCapped = step(s([10, 10, 10], null, 15), { allowance: { ...OPEN, maxKg: 15 }, planAddedKg: 20 })
+check('1y. ...and the cap holds the plan\'s figure too: +20 printed, 15 the most, held at 15, no offer', planCapped?.kind === 'hold' && planCapped.rowAddedKg === 15 && planCapped.offerKg == null, planCapped)
+const carried = step(null, { allowance: OPEN, carriedBeltKg: 12.5 })
+check('1z. a new block or after a deload, no session in it yet: the belt he earned is carried (+12.5)', carried?.kind === 'hold' && carried.rowAddedKg === 12.5 && /from before/.test(carried.note), carried)
+check('1z2. ...under today\'s cap (30 earned, 25 the most: 25), and never where added weight is shut', step(null, { allowance: OPEN, carriedBeltKg: 30 })?.rowAddedKg === 25 && step(null, { allowance: null, carriedBeltKg: 12.5 }) === null)
+
 console.log('\n2. What opens added load')
 const open = (o: Record<string, unknown>) => addedLoadSourceFor({ acceptsAddedLoad: true, beginner: false, pregnant: false, planLoadsIt: false, kit: [], ...o } as never)
 check('2a. nothing to hang: no source (no kit is assumed)', open({}) === null)
@@ -87,8 +118,8 @@ check('2b. a beginner or pregnant: no source, kit or not', open({ beginner: true
 check('2c. the plan already loads it: open, and a thing he owns is named first', open({ planLoadsIt: true }) === 'plan' && open({ planLoadsIt: true, kit: ['dumbbells'] }) === 'dumbbells')
 const { getExerciseEntry } = await import('../src/lib/exercise-db')
 const ent = (n: string) => getExerciseEntry(n)!
-check('2d. the hang phrase fits the movement: a belt or vest on a pull-up and a dip, a dumbbell held on a step-up',
-  /dip belt/.test(hangPhrase(ent('Chin-Ups'), 'plan') ?? '') && /dip belt/.test(hangPhrase(ent('Tricep Dips'), 'kettlebell') ?? '')
+check('2d. the hang phrase fits the movement: a belt or vest on a pull-up and a dip (a kettlebell between the feet, no belt assumed), a dumbbell held on a step-up',
+  /dip belt/.test(hangPhrase(ent('Chin-Ups'), 'plan') ?? '') && /kettlebell held between your feet/.test(hangPhrase(ent('Tricep Dips'), 'kettlebell') ?? '') && !/dip belt/.test(hangPhrase(ent('Chin-Ups'), 'kettlebell') ?? '')
   && /held at your side/.test(hangPhrase(ent('Low Box Step-Up'), 'dumbbells') ?? '') && !/between your feet/.test(hangPhrase(ent('Low Box Step-Up'), 'dumbbells') ?? ''))
 check('2e. ...and no phrase (so no offer) where nothing he has fits: a push-up with only dumbbells', hangPhrase({ name: 'Push-Ups', movement_pattern: 'horizontal_push' }, 'dumbbells') === null)
 check('2f. the effort words say what will happen: one more rep without a belt, 2.5 kg more with one open, a belt comes down when twice too hard',
@@ -112,9 +143,13 @@ check('2l. a NOVICE: shut (the plan belts past novice only)', allow(chin, { prof
 check('2m. pregnant: shut', allow(chin, { profile: { ...male, gender: 'female', health_conditions: ['pregnancy'] } }) === null)
 check('2n. the first session back after a break: shut', bodyweightAllowanceOf(chin as never, { profile: male as never, mesocycle: [], currentWeek: HYP as never, layoff: layoffStatus('2026-10-20', '2026-12-04') }) === null)
 const stepUp = { name: 'Low Box Step-Up', sets: 3, reps: '8-10', rest: '60s' }
-check('2o. a step-up with a flagged KNEE (a rehab move for that joint): shut, kit or not', allow(stepUp, { profile: { ...male, injuries: ['knees'] } }) === null && allow(stepUp) != null, { knee: allow(stepUp, { profile: { ...male, injuries: ['knees'] } }), none: allow(stepUp) })
-check('2p. his heaviest dumbbell bounds it: 10 kg stated, at most 10', allow(chin, { profile: { ...male, equipment_access: 'home_gym', kit_items: ['dumbbells'], max_dumbbell_kg: 10 } })?.maxKg === 10
-  || allow(chin, { profile: { ...male, equipment_access: 'home_gym', max_dumbbell_kg: 10 } })?.maxKg === 10, [allow(chin, { profile: { ...male, equipment_access: 'home_gym', max_dumbbell_kg: 10 } })])
+check('2o. a step-up with a flagged KNEE in its first block: shut', allow(stepUp, { profile: { ...male, injuries: ['knees'] } }) === null && allow(stepUp) != null, { knee: allow(stepUp, { profile: { ...male, injuries: ['knees'] } }), none: allow(stepUp) })
+check('2o2. ...and from the second block it may carry dumbbells', allow(stepUp, { profile: { ...male, injuries: ['knees'] }, week: { ...HYP, block_number: 2 } }) != null)
+const { addedLoadAllowance } = await import('../src/lib/load-prescription')
+check('2m2. pregnant: the PLAN\'s belt gate is shut too (one gate for the generator and the card)', addedLoadAllowance(ent('Chin-Ups'), { ...male, gender: 'female', health_conditions: ['pregnancy'] } as never, { repRangeLabel: '8-10', phase: 'hypertrophy', isDeload: false }) === null
+  && addedLoadAllowance(ent('Chin-Ups'), { ...male, gender: 'female' } as never, { repRangeLabel: '8-10', phase: 'hypertrophy', isDeload: false }) != null)
+const tenKg = allow(chin, { profile: { ...male, equipment_access: 'home_gym', max_dumbbell_kg: 10 } })
+check('2p. his heaviest dumbbell bounds it: 10 kg stated, at most 10', tenKg?.maxKg === 10, tenKg)
 
 console.log('\n3. The next set')
 const nudge = (logged: { set_number: number; reps_completed: number }[], setNumber = 2, over: Record<string, unknown> = {}) =>
@@ -125,6 +160,9 @@ check('3c. only the set just above: set 3 with set 2 not done says nothing', nud
 check('3d. an impossible count (31) says nothing', nudge([{ set_number: 1, reps_completed: 31 }]) === null)
 check('3e. off (testing week, a first session back, a held day): nothing', nudge([{ set_number: 1, reps_completed: 15 }], 2, { enabled: false }) === null)
 check('3f. with NO added weight open: nothing at all (nothing slows a lift the plan does not)', nudge([{ set_number: 1, reps_completed: 15 }], 2, { allowance: null }) === null)
+const { bodyweightOfferOpen } = await import('../src/lib/bodyweight-progression')
+check('3g. a row already at the cap (+25 of 25): no next-set line, and the effort words do not promise more', nudge([{ set_number: 1, reps_completed: 15 }], 2, { currentAddedKg: 25 }) === null
+  && /add 2\.5 kg/.test(nudge([{ set_number: 1, reps_completed: 15 }], 2, { currentAddedKg: 22.5 }) ?? '') && !bodyweightOfferOpen(OPEN, 25) && bodyweightOfferOpen(OPEN, 22.5))
 
 console.log('\n4. Today\'s card, driven')
 const { todaysCardWeights, liveRowExercise, isBodyweightRepLift } = await import('../src/lib/todays-card-weights')
@@ -204,8 +242,58 @@ const lastRamp = await card({ 'chin-ups': [sess(3, [9, 9, 9])] }, {
 })
 check('4n2. last session in the PREVIOUS BLOCK (10-12, today 8-10): no history, no offer', !lastRange.notes['Chin-Ups'], lastRange)
 check('4n3. last week in the SAME block, the plan having ramped 7-9 to 8-10: read against today (9, 9, 9 chases 10)', lastRamp.notes['Chin-Ups']?.bodyweight?.kind === 'chase', lastRamp.notes)
-const week1 = await card({ 'chin-ups': [sess(3, [10, 10, 10])] }, { liveWeek: 1 })
-check('4o. plan week 1 reads nothing (the card\'s standing rule)', Object.keys(week1.notes).length === 0, week1)
+// ONE RULE FOR A BELT, WHEREVER IT WAS PRINTED (the lead's re-review of 4a53d10, MUST 1): the plan's own belt on the row
+// goes through the card's rule, never a second one that applied a step on its own.
+const planChin = { ...chin, suggested_added_load_kg: 10 }
+const planWeeks = (w2: object = HYP) => ({ mesocycle: [{ ...HYP, week_number: 1, block_number: 1, days: [{ day: 'Tuesday', exercises: [planChin] }] }, { ...w2, week_number: 2, block_number: 1, days: [{ day: 'Tuesday', exercises: [planChin] }] }, { ...HYP, week_number: 3, block_number: 1, days: [{ ...workout, exercises: [planChin, push] }] }],
+  planCreatedAt: '2026-11-19', liveWeekPlan: [{ ...workout, exercises: [planChin, push] }], workout: { ...workout, exercises: [planChin, push] } })
+const planHardCard = await card({ 'chin-ups': [sess(3, [10, 10, 10], { added_load_kg: 7.5 }).map((r, i) => i === 2 ? { ...r, rpe: 9.5 } : r)] }, planWeeks())
+check('4o. the PLAN prints +10, he did +7.5 at the top and said "Too hard": held at +7.5, no step applied', planHardCard.added['Chin-Ups'] === 7.5 && planHardCard.notes['Chin-Ups']?.bodyweight?.kind === 'hold', planHardCard)
+const planTopCard = await card({ 'chin-ups': [sess(3, [10, 10, 10], { added_load_kg: 7.5 })] }, planWeeks())
+check('4o2. ...at the top, not too hard: +10 OFFERED, the row keeps +7.5 until he taps', planTopCard.added['Chin-Ups'] === 7.5 && planTopCard.notes['Chin-Ups']?.bodyweight?.offerKg === 10, planTopCard)
+const planShortCard = await card({ 'chin-ups': [sess(3, [10, 10], { added_load_kg: 7.5 })] }, planWeeks())
+check('4o3. ...2 of the 3 prescribed sets at the top is not every set: no offer', planShortCard.notes['Chin-Ups']?.bodyweight?.offerKg == null, planShortCard)
+// A BELT CARRIES OVER A DELOAD AND INTO THE NEXT BLOCK (SHOULD 3): earned, kept.
+const overDeload = await card({ 'chin-ups': [sess(10, [10, 10, 10], { added_load_kg: 15 }), sess(3, [10, 10, 10])] }, planWeeks({ ...HYP, is_deload: true }))
+check('4p. +15 earned in week 1, a deload in week 2 at bodyweight: week 3 opens at +15 again', overDeload.added['Chin-Ups'] === 15, overDeload)
+const nextBlock = await card({ 'chin-ups': [sess(3, [12, 12, 12], { added_load_kg: 12.5 })] }, {
+  currentWeek: { ...HYP, block_number: 2 },
+  mesocycle: [{ ...HYP, week_number: 1, block_number: 1, days: [{ day: 'Tuesday', exercises: [chin] }] }, { ...HYP, week_number: 2, block_number: 1, days: [{ day: 'Tuesday', exercises: [{ ...chin, reps: '10-12' }] }] }, { ...HYP, week_number: 3, block_number: 2, days: [workout] }],
+  planCreatedAt: '2026-11-19', liveWeekPlan: [workout],
+})
+check('4q. +12.5 in the last block: the new block opens at +12.5, said as carried', nextBlock.added['Chin-Ups'] === 12.5 && /from before/.test(nextBlock.notes['Chin-Ups']?.note ?? ''), nextBlock)
+const kneeStep = { name: 'Low Box Step-Up', sets: 3, reps: '8-10', rest: '60s' }
+const kneeCard = (block: number) => card({ 'low-box-step-up': [sess(3, [10, 10, 10])] }, { profile: { ...male, injuries: ['knees'] }, currentWeek: { ...HYP, block_number: block }, workout: { ...workout, exercises: [kneeStep] } })
+const [kneeB1, kneeB2] = [await kneeCard(1), await kneeCard(2)]
+check('4r. a flagged knee\'s step-up: no offer in the first block, an offer from the second', kneeB1.notes['Low Box Step-Up']?.bodyweight?.offerKg == null && kneeB2.notes['Low Box Step-Up']?.bodyweight?.kind === 'add_load', { kneeB1: kneeB1.notes, kneeB2: kneeB2.notes })
+// RE-ANCHORED 4 Dec 2026 (F8): week 1 is read when it is NOT a testing week (a plan that skipped it); a testing week 1
+// still reads nothing.
+const week1 = await card({ 'chin-ups': [sess(3, [10, 10, 10])] }, { liveWeek: 1, currentWeek: { ...HYP, week_number: 1, isCalibrationWeek: true } })
+// THE LEAD'S REVIEW OF e6b989f.
+// MUST 2: a failed session on a day off the plan (a moved, "Train anyway" or swapped day) is evidence, never read past.
+const offPlanFail = await card({ 'chin-ups': [sess(3, [10, 10, 10]), sess(2, [1, 0, 0]).map((r, i) => i === 2 ? { ...r, rpe: 6 } : r)] }, planWeeks())
+check('4v. 10, 10, 10 on the plan\'s Tuesday, then 1, 0, 0 "Too easy" on Wednesday (off the plan): holds, never steps up', offPlanFail.notes['Chin-Ups']?.bodyweight?.kind === 'hold', offPlanFail.notes)
+// S4: the sets a session is judged against are that day's own prescription when it was smaller (a 2-set day, 2 of 2).
+const twoSetDay = { ...planWeeks(), mesocycle: [{ ...HYP, week_number: 1, block_number: 1, days: [{ day: 'Tuesday', exercises: [chin] }] }, { ...HYP, week_number: 2, block_number: 1, days: [{ day: 'Tuesday', exercises: [{ ...chin, sets: 2 }] }] }, { ...HYP, week_number: 3, block_number: 1, days: [workout] }],
+  liveWeekPlan: [workout], workout }
+const twoOfTwo = await card({ 'chin-ups': [sess(3, [10, 10])] }, twoSetDay)
+check('4w. a 2-set day done 10, 10 is every set at the top (2 of 2), not "2 of 3": it moves on', twoOfTwo.notes['Chin-Ups']?.bodyweight?.kind === 'add_load', twoOfTwo.notes)
+// S7: a belt the plan PRINTS is taken off while pregnant, said as pregnancy; and a failed bodyweight session holds there.
+const pregnantProfile = { ...male, gender: 'female', health_conditions: ['pregnancy'] }
+const pregBelt = await card({ 'chin-ups': [sess(3, [10, 10, 10])] }, { ...planWeeks(), profile: pregnantProfile })
+check('4x. pregnant, the plan prints +10: the row is bodyweight (0), and the line says pregnancy', pregBelt.added['Chin-Ups'] === 0 && /pregnant/.test(pregBelt.notes['Chin-Ups']?.note ?? ''), pregBelt)
+const planBeltFailed = await card({ 'chin-ups': [sess(3, [1, 0, 0])] }, planWeeks())
+check('4y. the plan prints +10, he managed 1, 0, 0 at bodyweight: bodyweight today (0), never the plan\'s belt', planBeltFailed.added['Chin-Ups'] === 0 && planBeltFailed.notes['Chin-Ups']?.bodyweight?.kind === 'hold', planBeltFailed)
+const row0 = liveRowExercise(planChin as never, { progressedLoads: {}, progressedAddedLoads: { 'Chin-Ups': 0 }, layoff: NO_LAYOFF }).rowEx
+const row5 = liveRowExercise(planChin as never, { progressedLoads: {}, progressedAddedLoads: { 'Chin-Ups': 5 }, layoff: NO_LAYOFF }).rowEx
+check('4z. a belt of 0 takes the printed belt off the row (never "+0"); a real one is shown', row0.suggested_added_load_kg == null && row5.suggested_added_load_kg === 5, { row0: row0.suggested_added_load_kg, row5: row5.suggested_added_load_kg })
+const negatives = { name: 'Pull-Up Negatives', sets: 3, reps: '3-5', rest: '120s' }
+// "Too easy" is kept on the LAST set, as the tap records it (an answer on set 1 is the testing week's probe, never read).
+const failedCard = await card({ 'pull-up-negatives': [sess(3, [1, 0, 0]).map((r, i) => i === 2 ? { ...r, rpe: 6 } : r)] }, { workout: { ...workout, exercises: [negatives] } })
+check('4t. F9 on the card: Pull-Up Negatives "1, 0, 0" marked Too easy holds, never "2 on every set today"', failedCard.notes['Pull-Up Negatives']?.bodyweight?.kind === 'hold' && !/2 on every set/.test(failedCard.notes['Pull-Up Negatives']?.note ?? ''), failedCard.notes)
+const zeroMid = await card({ 'pull-up-negatives': [sess(3, [5, 0, 5, 5])] }, { workout: { ...workout, exercises: [negatives] } })
+check('4u. ...and a 0 in the middle is a set (5, 0, 5 then an extra 5): not every prescribed set at the top, no step', zeroMid.notes['Pull-Up Negatives']?.bodyweight?.kind === 'chase', zeroMid.notes)
+check('4s. plan week 1 as a testing week reads nothing (the card\'s standing rule)', Object.keys(week1.notes).length === 0, week1)
 
 console.log('\n5. The row carries a taken offer; the Log set label says it is added')
 const row = (ex: object, added: Record<string, number>) => liveRowExercise(ex as never, { progressedLoads: {}, progressedAddedLoads: added, layoff: NO_LAYOFF }).rowEx

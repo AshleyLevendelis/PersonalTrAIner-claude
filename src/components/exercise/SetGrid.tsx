@@ -25,7 +25,7 @@ import { prescriptionUnit } from '@/lib/set-log-store'
 import { computeSetRowNumbers, nextExtraSetNumber, filterWarmupSets, filterDropSets, rowKey, setLabel, setLabelLong, liveRamp, set1SaidKg, warmupRowNumbersOf, warmupTickRefused, type SetRef } from '@/lib/session-derive'
 import { lastTime, sameAsSet, setReading, loggedSetReading, loggedCountLabel, SET_WAITING_TO_SEND, SET_DID_NOT_SAVE, FIRST_LOG_NOTE, EFFORT_ASK, effortLabel, effortLine, setNudgeLine, warmupAtWorkingWeight } from '@/lib/coach-voice'
 import { repRange, setNudgeFor, type SetNudge } from '@/lib/set-nudge'
-import { bodyweightEffortLine, bodyweightSetNudge, type BodyweightAllowance } from '@/lib/bodyweight-progression'
+import { bodyweightEffortLine, bodyweightSetNudge, bodyweightOfferOpen, type BodyweightAllowance } from '@/lib/bodyweight-progression'
 import { checkForPR, getTopPRSet, toSessionSets, isFirstTimeLogged, type PRResult } from '@/lib/pr-engine'
 import { getExerciseEntry } from '@/lib/exercise-db'
 import { isExternallyLoaded, loadingMode, roundToPlate, plateStepKg, takesPlateCalculator, plateBarKg, probeNextKg, unloadedLoadLabel } from '@/lib/load-prescription'
@@ -145,7 +145,7 @@ export interface SetGridProps {
    * version, not a weight, and a set 3+ reps over the top makes the next set the harder option. `addedLoad` is what
    * opens added weight to him (null: the slower lowering only).
    */
-  bodyweightLift?: { allowance: BodyweightAllowance | null; belted: boolean } | null
+  bodyweightLift?: { allowance: BodyweightAllowance | null; belted: boolean; addedKg?: number | null } | null
   /**
    * Needed only to judge a typed weight against what this trainee can
    * actually load — see set-plausibility.ts.
@@ -1646,6 +1646,7 @@ export function SetGrid({
               repHigh: repRange(prescribedReps)?.[1] ?? null,
               enabled: askEffort && !ignoreLastTime && !noHeavierToday,
               allowance: bodyweightLift.allowance,
+              currentAddedKg: bodyweightLift.addedKg ?? null,
             })
             return line ? <p className="text-[0.625rem] text-primary-text px-1 -mt-0.5 text-right" data-testid="bodyweight-set-nudge">{line}</p> : null
           })()}
@@ -1701,7 +1702,7 @@ export function SetGrid({
               </button>
             ))}
           </div>
-          {felt && <p className="text-[0.75rem] text-muted-foreground" data-testid="lift-effort-line">{bodyweightLift ? bodyweightEffortLine(felt, { belted: bodyweightLift.belted, offerOpen: !!bodyweightLift.allowance }) : effortLine(felt)}</p>}
+          {felt && <p className="text-[0.75rem] text-muted-foreground" data-testid="lift-effort-line">{bodyweightLift ? bodyweightEffortLine(felt, { belted: bodyweightLift.belted, offerOpen: bodyweightOfferOpen(bodyweightLift.allowance, bodyweightLift.addedKg) }) : effortLine(felt)}</p>}
         </div>
       )}
       <button

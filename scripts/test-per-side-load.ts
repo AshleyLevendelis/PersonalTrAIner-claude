@@ -30,7 +30,7 @@
 // runs the same invariant on a handful of profiles in seconds.
 // ---------------------------------------------------------------------------
 
-import {
+import { pairPriceFactor,
   isPerSideLoad, labelModeForEntry, prescribeLoad, estimateEffectiveTotalKg,
   isExternallyLoaded, loadingMode, categorize, unverifiedRampStepKg,
 } from '../src/lib/load-prescription'
@@ -173,8 +173,10 @@ console.log('\n3. A one-arm press is never heavier than the same trainee\'s two-
   // And the three lifts that were already right must be untouched — a fix
   // that moved correct numbers would be a regression wearing a fix's clothes.
   const prof = buildProfile({ weight_kg: 120, training_experience: 'advanced' })
+  // RE-ANCHORED 4 Dec 2026 (the lead's ruling: a dumbbell pair press takes 0.85 of the bar, a pair moves about 80-90%
+  // of a bar): the two pair presses were 40 and are now 0.85 of that, 34; the bar is untouched.
   const unchanged = [
-    ['Overhead Press', 80], ['Dumbbell Shoulder Press', 40], ['Arnold Press', 40],
+    ['Overhead Press', 80], ['Dumbbell Shoulder Press', 34], ['Arnold Press', 34],
   ] as const
   for (const [name, expected] of unchanged) {
     const kg = prescribeLoad(byName(name), prof, { repRangeLabel: '8-10', targetRpeLabel: 'RPE 7-8', sets: 3 }).starting_weight_kg
@@ -208,7 +210,8 @@ console.log('\n4. Every consumer agrees with the rule, for every exercise')
       targetRpeLabel: 'RPE 7', repRangeLabel: '10', sets: 1,
     }).starting_weight_kg
     if (total == null || displayed == null) continue
-    const expected = isPerSideLoad(entry) ? displayed * 2 : displayed
+    // ...and through the pair rule since 4 Dec 2026 (the lead's review of e6b989f, S9): compared at the bar figure.
+    const expected = (isPerSideLoad(entry) ? displayed * 2 : displayed) / pairPriceFactor(entry)
     if (Math.abs(total - expected) > 0.01) totalDisagreements.push(`${entry.name} ${total} vs ${expected}`)
   }
   check('the rotation comparison doubles exactly the per-side lifts back to total',

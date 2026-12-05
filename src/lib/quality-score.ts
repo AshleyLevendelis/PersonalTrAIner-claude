@@ -6,7 +6,7 @@ import { EXPERIENCE_RPE_CEILING } from './periodization'
 import { setRandomSource, resetRandomSource } from './exercise-plan'
 import { seededRngFromKey } from './seeded-random'
 import { DURATION_BUDGET_SECONDS, getSessionMinimumSeconds, getSessionMaximumSeconds, estimateDaySeconds, estimateSlotsSeconds, parseRestSeconds } from './session-duration'
-import { getEquipmentFloorKg, labelModeForEntry, isExternallyLoaded, categorize } from './load-prescription'
+import { getEquipmentFloorKg, labelModeForEntry, isExternallyLoaded, categorize, pairPriceFactor } from './load-prescription'
 import { effectiveRecoveryCapacity } from './concurrent-activity'
 import { equipmentTierFor } from './kit-list'
 
@@ -1166,7 +1166,7 @@ function scoreSelection(profile: UserProfile, mesocycle: MesocycleWeek[], exclus
       if (!group) continue
       if (!coherenceGroups.has(group)) coherenceGroups.set(group, [])
       // At the parent's price too (4 Dec 2026, as exercise-plan.ts's coherence pass): a kickback is half an extension.
-      const normalizedKg = (labelModeForEntry(entry) !== 'total' ? ex.suggested_load_kg * 2 : ex.suggested_load_kg) / (entry.price_fraction ?? 1)
+      const normalizedKg = (labelModeForEntry(entry) !== 'total' ? ex.suggested_load_kg * 2 : ex.suggested_load_kg) / (entry.price_fraction ?? 1) / pairPriceFactor(entry)
       coherenceGroups.get(group)!.push({ name: ex.name, kg: ex.suggested_load_kg, normalizedKg })
     }
   }

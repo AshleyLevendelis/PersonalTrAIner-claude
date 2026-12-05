@@ -20,7 +20,7 @@
 //       role floors and ceilings, and never a main lift
 //   §4  it actually moved the number it was built to move
 // ---------------------------------------------------------------------------
-import { generateMesocycle, setRandomSource, resetRandomSource } from '../src/lib/exercise-plan'
+import { generateMesocycle, setRandomSource, resetRandomSource, settleWeekBalance } from '../src/lib/exercise-plan'
 import { seededRngFromKey } from '../src/lib/seeded-random'
 import {
   EXERCISE_DATABASE, muscleGroupsOf, getVolumeRole, MUSCLE_GROUPS,
@@ -208,6 +208,24 @@ console.log('\n2 & 3. It cooperates with the push:pull pass, and only nudges wha
   check('back:chest is below 1.72 across the sweep (1.85 with the pass inert)', ratio < 1.72, ratio.toFixed(3))
   console.log(`     weeks worse than 1.5x: ${chestBackOver}`)
   check('fewer than 390 weeks are worse than 1.5x (426 with the pass inert)', chestBackOver < 390, chestBackOver)
+}
+
+console.log('\n5. A warm-up drill is not a back set to the pass either')
+{
+  // 4 Dec 2026, the lead's ruling: the plan's own chest:back pass counted every exercise, so a pull day's face pulls
+  // read as back volume. Here working chest is 5 sets and back 6 (inside 1.25); the warm-up face pulls would make back
+  // 10 if counted, and the pass would bump the flyes or trim a row for them.
+  const ex = (name: string, sets: number) => ({ name, sets, reps: '10-12', rest: '90s' })
+  const week = { week_number: 2, is_deload: false, days: [
+    { day: 'Monday', focus: 'Chest', exercises: [ex('Barbell Bench Press', 3), ex('Dumbbell Flyes', 2)] },
+    { day: 'Thursday', focus: 'Back', exercises: [ex('Band Face Pulls', 4), ex('Barbell Rows', 3), ex('Lat Pulldown', 3)] },
+  ] }
+  const realLog = console.log, realDebug = console.debug
+  console.log = () => {}; console.debug = () => {}
+  let settled
+  try { settled = settleWeekBalance(week as never, profile('hypertrophy', 'intermediate', '60-90', 'bodybuilding', 'full_gym')) }
+  finally { console.log = realLog; console.debug = realDebug }
+  check('a week whose WORKING chest:back is in band is left alone, whatever its warm-up drills', settled.changes.length === 0, settled.changes)
 }
 
 if (failures > 0) { console.error(`\n${failures} check(s) failed\n`); process.exit(1) }

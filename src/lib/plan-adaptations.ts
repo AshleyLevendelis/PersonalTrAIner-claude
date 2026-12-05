@@ -11,7 +11,7 @@
 
 import { runningStartWeek } from './running'
 import type { MesocycleWeek, Exercise, UserProfile, EquipmentAccess, WorkoutDay } from './types'
-import { getExerciseEntry, isContraindicatedFor } from './exercise-db'
+import { getExerciseEntry, isContraindicatedFor, dayLiftPatterns } from './exercise-db'
 import { getFlaggedJoints, isEquipmentAllowed, isLegPattern, isLegDay, withCompoundPlaced } from './exercise-plan'
 import {
   pickAutomaticReplacement,
@@ -195,7 +195,7 @@ async function substituteSlots(
         // leg day still gets a knee-friendly leg move through the ordinary pick below.
         const pick = (isLegPattern(entry.movement_pattern) && !isLegDay(day.focus)
           ? pickDaysOwnWork(day.focus, entry, candidateProfile, exclusions, onDay, usedThisWeek)
-          : pickAutomaticReplacement(slot.name, candidateProfile, exclusions, onDay, usedThisWeek))
+          : pickAutomaticReplacement(slot.name, candidateProfile, exclusions, onDay, usedThisWeek, dayLiftPatterns(day.exercises.map(e => e.name))))
         if (!pick) {
           // Dropping is the honest outcome — a session listing the same lift
           // twice, or a squat where a kickback was, is not an extra exercise.
@@ -719,7 +719,7 @@ async function carryHerChoices(
       const slot = current.exercises[exIndex]
       const herChoice = swaps.get(lower(slot.name))
       if (herChoice && !banned.has(lower(herChoice)) && !current.exercises.some(e => lower(e.name) === lower(herChoice))) {
-        const allowed = getReplacementCandidates(slot.name, profile, exclusions).find(c => lower(c.exercise.name) === lower(herChoice))
+        const allowed = getReplacementCandidates(slot.name, profile, exclusions, undefined, dayLiftPatterns(current.exercises.map(e => e.name))).find(c => lower(c.exercise.name) === lower(herChoice))
         if (allowed) {
           const replaced: Exercise = { ...(await buildReplacementSlot(slot, allowed.exercise, profile, week, isMainLiftSlot(slot), planCalibrates)), swapped_for: slot.name }
           // Placed by the one rule (withCompoundPlaced), so a rebuild replaying his swap keeps the press with the

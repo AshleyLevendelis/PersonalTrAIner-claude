@@ -172,7 +172,7 @@ console.log('\n13. ALL AGES: a bodyweight week still squats (the main lower lift
 // Measured offenders from the 2,048-plan audit (seeded with its own key): three full-body days, each built on a hinge.
 for (const [age, style, goal, nd] of [[24, 'hybrid', 'functional', 3], [24, 'combat', 'hypertrophy', 4], [68, 'combat', 'functional', 3]] as const) {
   const gender = (age + nd) % 2 ? 'female' : 'male'
-  const p = her({ age, gender, weight_kg: gender === 'female' ? 68 : 84, height_cm: gender === 'female' ? 165 : 178, activity_level: 'lightly_active',
+  const p = her({ age, gender, weight_kg: gender === 'female' ? 68 : 84, height_cm: gender === 'female' ? 165 : 178, activity_level: 'light',
     fitness_goal: goal, equipment_access: 'bodyweight', training_style: style, session_duration_preference: '45-60',
     training_days: ALL.map((d, i) => ({ day: d, available: [0, 2, 4, 5].slice(0, nd).includes(i) })) })
   setRandomSource(seededRngFromKey(`${age}beginnerbodyweight${style}${goal}${nd}`))
@@ -188,7 +188,7 @@ check('the cap is 18', BEGINNER_MAX_WORKING_SETS === 18)
 // The audit's measured offender: 8 exercises x 3 = 24 sets on a combat Pull & Hinge day.
 const combat = (exp: UserProfile['training_experience']) => {
   setRandomSource(seededRngFromKey(`24${exp}full_gymcombatfat_loss4`))
-  return generateMesocycle(her({ age: 24, gender: 'male', weight_kg: 84, height_cm: 178, activity_level: 'lightly_active', training_experience: exp,
+  return generateMesocycle(her({ age: 24, gender: 'male', weight_kg: 84, height_cm: 178, activity_level: 'light', training_experience: exp,
     training_style: 'combat', session_duration_preference: '45-60', training_days: ALL.map((d, i) => ({ day: d, available: [0, 2, 4, 5].includes(i) })) }))
 }
 const maxSets = (p: MesocycleWeek[]) => Math.max(...lifting(p).map(beginnerWorkingSets))

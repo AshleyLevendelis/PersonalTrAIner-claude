@@ -25,7 +25,7 @@ for (const dur of ['20-30', '30-45'] as SessionDuration[]) {
   for (const goal of ['fat_loss', 'hypertrophy'] as const) for (const exp of ['beginner', 'intermediate', 'advanced'] as const)
     for (const eq of ['full_gym', 'home_gym'] as const) for (const inj of [[], ['knees']] as string[][]) {
       const p = shortProfile({ fitness_goal: goal, training_experience: exp, equipment_access: eq, training_style: 'bodybuilding',
-        workout_split_preference: 'body_part' as never, injuries: inj as never, session_duration_preference: dur, training_days: daysFor(3) })
+        workout_split_preference: 'bro_split' as never, injuries: inj as never, session_duration_preference: dur, training_days: daysFor(3) })
       for (const w of planFor(p, `calf:${dur}:${goal}:${exp}:${eq}:${inj.length}`)) {
         if (w.is_deload) continue
         for (const d of w.days) { if (!/Calves/.test(d.focus)) continue; days++; if (!d.exercises.some(e => isCalf(e.name))) missing++ }
