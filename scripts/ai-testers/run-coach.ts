@@ -60,7 +60,15 @@ const all = questions.flatMap(q => (q.persona === '*' ? Object.keys(personas) : 
 const byCat = new Map<string, typeof all>()
 for (const q of all) byCat.set(q.category, [...(byCat.get(q.category) ?? []), q])
 const picked: typeof all = []
-for (let i = 0; picked.length < Math.min(N, all.length); i++) for (const list of byCat.values()) if (list[i] && picked.length < N) picked.push(list[i])
+{
+  // --half 1|2: the category-interleaved order cut in two (each half keeps every category), for a big set judged between halves.
+  const half = arg('--half')
+  const order: typeof all = []
+  for (let i = 0; order.length < all.length; i++) for (const list of byCat.values()) if (list[i]) order.push(list[i])
+  const cut = Math.ceil(order.length / 2)
+  const pool = half === '1' ? order.slice(0, cut) : half === '2' ? order.slice(cut) : order
+  picked.push(...pool.slice(0, Math.min(N, pool.length)))
+}
 
 const turns = picked.reduce((n, q) => n + q.messages.length, 0)
 console.log(`AI COACH TESTERS: ${picked.length} conversations, ${turns} turns, ${Object.keys(personas).length} personas, question set ${questionSetHash}`)
