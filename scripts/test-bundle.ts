@@ -996,7 +996,9 @@ console.log('\n3. Nothing has crept back up')
   // (685, 1794): the weigh-in card and the tour now load after first paint.
   // MOVED 5 Dec 2026 by Builder U2 (the tidy-up merged onto round 18): MEASURED 3907 on the merged tree (main alone 3885),
   // so 3890 -> 3912. First paint and the app chunk stay inside their own budgets (684 of 690, 1792 of 1812).
-  const TOTAL_BUDGET_KB = 3912
+  // MOVED AGAIN 5 Dec 2026 by Builder U2 (the lead's two review rounds: the session gate, the past-day bounds, the
+  // one typed-later rule): MEASURED 3913, so 3912 -> 3916.
+  const TOTAL_BUDGET_KB = 3916
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)
