@@ -1901,6 +1901,10 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   curved pill; then "go with Base · Tempo · Threshold · Peak" over Warm-Up / Fat Burn / Aerobic): Recovery, Base, Tempo,
   Threshold, Peak (zone 1 from the recommendation he took). The phone keeps its effort words. `test:watch-flow`,
   `test:watch-app`. Needs a watch rebuild
+- **The watch screen stays on while it is used, and only then: his report 4 Dec 2026, "keep it awake"** (and "make sure it
+  doesn't drain the battery"): a rest, a hold and a running timer to their end; a set or live cardio 2 minutes after the
+  last touch (mine), then ambient; never Home or a list. Portrait, never rotated. `test:watch-flow`, `test:watch-app` §15.
+  Needs a watch rebuild
 - **Planned cardio runs on the watch** (his "plans integrate well", UX mine): today's and the week ahead's planned cardio
   are sent to the watch; Start runs the rounds (WORK / REST, the round, buzzes at each change, 3-2-1 before work, screen
   off) or the minutes, and End logs it under the plan's name so the day reads done. `IntervalFlow.java`,
@@ -1963,6 +1967,21 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   marked final and saved at once; heart rate waiting for the phone folds into the last waiting message; a running
   workout is an ongoing activity. `test:watch-app`. Needs a watch rebuild (wear-ongoing's first compile is his)
 
+### His rulings of 4 Dec 2026, logging it yourself (batch 1; design `docs/design/logging/`)
+- **Food and drink are logged on Nutrition without the chat: his words "It may just want to go into the app and add it
+  itself", and his approval "Build as shown"**: the round + opens "Log food or a drink" (search the food list, quick
+  chips, Recent on this phone), an amount in the food's own units, **the meal he picks** (the extra goes under it), the
+  numbers before the tap, one read-back line with Undo; the pencil on an extra changes, moves or removes it. **An unlisted
+  food may be logged with his own numbers, calories required, the rest optional**; "Ask the coach to estimate it" is his
+  15 Nov "estimate when asked". An extra is an `extra` meal event: it counts in the day and NEVER marks the planned meal
+  eaten. `test:self-logging`, `verify:self-logging`
+- **Water in any amount: his questions "a cup ... less than 250 ml ... undo all 3 ... change their water target?"**:
+  "+ Water" opens a sheet with 150 / 250 / 330 / 500 ml chips and any amount in ml, cups, glasses or fl oz; **a glass is
+  250 ml, the same as a cup; fl oz is the UK size (28 ml), said on screen** (his rulings); today's list with a remove on
+  each, an Undo that steps back the last few (removals in a row come back together); the daily target there in litres
+  and cups. Screen only for the target (the coach logs water, has no target tool). `test:self-logging`,
+  `verify:self-logging`
+
 ### His rulings of 29 Nov 2026, from his real-device test (`docs/audits/device-test-2026-11-29.md`)
 - **A recording that has stopped moving asks: his ruling 29 Nov 2026, "Ask after 2 hours"** (W8: a walk recorded 10.5
   hours overnight with no prompt): once a recording has run 2 hours with no movement, the recording card asks "Still
@@ -1981,6 +2000,13 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   test, W12): one tap on the circle logs that meal as eaten, with "Lunch logged as eaten · Undo" under the row; a logged
   meal shows the circle ticked, and tapping it again takes the log off, with an Undo. The rest of the row still opens
   the meal. Today and past days only (a day ahead has no circle to tap); 44px reach. `verify:meal-tick`
+
+### His ruling of 4 Dec 2026, the coach-down safety words
+- **When the coach can't be reached and he describes chest pain, breathlessness, fainting, palpitations, a vision change,
+  bleeding or a swollen calf, the app says, as written: "Stop exercising now and rest. If it's severe, or comes with
+  breathlessness, sweating or feeling faint, call 999. Otherwise call NHS 111 or your GP today, before you train again."**
+  (pregnant: her midwife or maternity unit) — his ruling 4 Dec 2026, "Use as written". Any other pain gets the red-flag
+  line; nothing in the plan changes. `test:coach-down-answer`, `verify:chat-errors` §6
 
 ### His ruling of 1 Dec 2026
 - **Delete my account, sign-in included: his ruling 1 Dec 2026, "Yes, full delete"**: Profile's Delete everything, after
@@ -2270,6 +2296,12 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   front while "Pregnant" is ticked, each replaced by one of the same group (never a wider swap: it brought kettlebell swings);
   the coach is told; calories and food untouched. No due date is stored, so every pregnancy is treated as past week 16
   (mine, CSCS, the safe side). `test:pregnancy-rules`, `docs/plans/pregnancy-exercise-rules.md`
+- **No due date: "Assume later stage" — his ruling 4 Dec 2026, as relayed by the lead session** (from three options,
+  over "assume earlier stage" and "ask before planning"): with Pregnant ticked and no due date, exercise choice treats
+  her as past 28 weeks until a due date is added (the 28-week swaps; the weight hold and the lower effort stay keyed on a
+  known date), and the app asks for the due date on Profile, never blocking the plan. It WIDENS A HARD STOP by his
+  decision (late-pregnancy moves are refused as swaps without a date) and REPLACES "every pregnancy is treated as past
+  week 16" above for exercise choice. `test:pregnancy-rules` §13
 - **Pregnancy is ONE SWITCH: his rulings 15 Nov 2026 (browser test), "Maintenance + midwife", "NHS list, auto-on", "Ask
   due date"** — they REPLACE the "calories and food untouched" half above. While Pregnant is ticked: calories and
   macros are maintenance (fat loss and muscle gain count as maintenance; the goal is kept), Nutrition says "check with

@@ -1,8 +1,10 @@
+import { mealHasOats, OATS_LABEL_LINE } from '@/lib/allergies'
 import { useShowNumbers } from '@/lib/show-numbers'
 import { TesterReportFlag } from '@/components/TesterButtons'
 import { dayLineFor, isFreestyle, isFreestyleDay, FREESTYLE_WORDS, type FreestyleController } from '@/lib/freestyle'
 import { ELSEWHERE_WORDS, elsewhereState, isCookedElsewhere } from '@/lib/meals-elsewhere'
-import { useEffect, useRef, useState, Suspense, useMemo } from 'react'
+import { useEffect, useRef, useState, Suspense, useMemo, Fragment } from 'react'
+import { ExtrasRows, useExtras } from '@/components/nutrition/ExtrasRows'
 import { createPortal } from 'react-dom'
 import type { ReactNode } from 'react'
 import { lazyWithReload } from '@/lib/chunk-reload'
@@ -242,6 +244,10 @@ export function MealPlan({
     const option = chosen[slot]
     if (option) restrictionBySlot[slot] = checkMealAgainstRestrictions(option.name, option.ingredients, dietaryPreferences, avoidFoods)
   }
+  // OATS ON A GLUTEN-FREE DIET ARE SAID, NEVER SILENT (the testers' report, 4 Dec 2026, S2 #18; allergies.ts): the
+  // allergy card's own line, under the meals, when the day's meals hold oats. "No oats" on the card keeps them out.
+  const oatsLine = dietaryPreferences.includes('gluten-free') && !dietaryPreferences.includes('oat-free')
+    && SLOT_ORDER.some(slot => { const o = chosen[slot]; return !!o && mealHasOats(o.ingredients.map(i => i.name)) })
   // FAVOURITES LIVE ON THE PARENT so every row shows the same answer and one
   // read serves the whole card. The set is the NAMES, because that is how the
   // favourites table, the meal picks and the pool all identify a meal.
@@ -287,6 +293,7 @@ export function MealPlan({
   // only void the copy it could see. loggedEventsBySlot owns the grouping now
   // and keeps all of them; see its comment.
   const [loggedBySlot, setLoggedBySlot] = useState<Partial<Record<MealSlotName, MealEventRecord[]>>>({})
+  const extras = useExtras(profileId, date)
   // THE MEALS DRAWN, and the ones drawn as empty: the meals the profile serves (meal-sections.ts, mealRowsFor).
   const { listed: activeSlots, empty: emptySlots } = mealRowsFor({
     order: SLOT_ORDER, pools, serves: expectedSlots, snacksUnset: includeSnacks == null,
@@ -750,7 +757,17 @@ export function MealPlan({
             old list showed is gone: every row opens the recipe sheet (3b) with every control it had. "Log something
             else" is the round + on the "Today's meals" row above (NutritionDisplay). An upcoming day is one plain
             list. */}
-        {activeSlots.map(slot => rowFor(slot, eatenSlots.includes(slot) ? 'eaten' : slot === upNextSlot ? 'upnext' : 'later'))}
+        {activeSlots.map(slot => (
+          <Fragment key={slot}>
+            {rowFor(slot, eatenSlots.includes(slot) ? 'eaten' : slot === upNextSlot ? 'upnext' : 'later')}
+            {/* WHAT HE LOGGED HIMSELF UNDER THIS MEAL (batch 1, 4 Dec 2026): extras from the + on "Today's meals". */}
+            {!upcoming && profileId && date && <ExtrasRows profileId={profileId} date={date} slot={slot} slots={activeSlots} events={extras[slot] ?? []} />}
+          </Fragment>
+        ))}
+        {/* An extra under a meal this day does not serve (snacks switched off since) is still drawn, never lost. */}
+        {!upcoming && profileId && date && (Object.keys(extras) as MealSlotName[]).filter(sl => !activeSlots.includes(sl)).map(sl => (
+          <ExtrasRows key={`x-${sl}`} profileId={profileId} date={date} slot={sl} slots={activeSlots} events={extras[sl] ?? []} />
+        ))}
         {/* Surfacing round — a per-slot Retry is a dead end while a
             restriction is unrecognised (every retry fails identically), and
             showing four of them would restate the false promise the top
@@ -770,6 +787,7 @@ export function MealPlan({
             the tab in every theme. The secondary text colour is 9:1 or better on every theme's page. */}
         <p className="text-xs text-text-tertiary" data-testid="allergen-limit">
           Ingredients are filtered, not verified. Check labels if you have an allergy.
+          {oatsLine && <span className="block" data-testid="oats-label-line">{OATS_LABEL_LINE}</span>}
         </p>
         {!upcoming && !confirmRegenerateAll && (
           <button

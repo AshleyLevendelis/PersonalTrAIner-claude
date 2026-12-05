@@ -355,7 +355,11 @@ const homeLine1 = await until(() => ev(`document.querySelector('[data-testid="wa
 check('7c. on Home: "Your watch ended your workout · 1 set to save", with "Finish it" (S6)', /Your watch ended your workout · 1 set to save/.test(homeLine1 ?? '') && /Finish it/.test(homeLine1 ?? ''), homeLine1)
 const stillRunning = await ev(`Object.keys(localStorage).filter(k => k.startsWith('fitplan_active_session_v1:')).flatMap(k => Object.values(JSON.parse(localStorage.getItem(k) || '{}'))).filter(r => r && r.date === ${JSON.stringify(last7?.date ?? '')}).map(r => r.status)`)
 check('7d. ...and nothing is finished while the watch\'s set is still to be saved', runningBefore === true && Array.isArray(stillRunning) && stillRunning.includes('running'), { runningBefore, stillRunning })
-// A COLD OPEN: the app starts afresh, the End kept on the phone.
+// A COLD OPEN: the app starts afresh, the End kept on the phone. THE PRETEND SERVER IS REBUILT BY A FRESH LOAD, where a
+// real one keeps the day's session row: the phone's remembered id for that row is forgotten with it, so the set saved
+// after the open lands on a row the server holds and Finish reads the sets as a phone does (the round-18 trial merge,
+// 5 Dec 2026: Finish with "nothing logged" now leaves the day open, so a set on a vanished row read as no workout).
+await ev(`localStorage.removeItem('fitplan_setlog_sessions_v1')`)
 await go('&session-day=1&health=android&seen-loaded=1')
 await until(() => ev(`!!document.querySelector('[data-testid="home-so-far"]')`), v => v === true, 120)
 await wait(1500)
@@ -372,10 +376,10 @@ const doneHero = await until(() => ev(`document.querySelector('[data-testid="her
 const closedFin = await ev(`Object.keys(localStorage).filter(k => k.startsWith('fitplan_active_session_v1:')).flatMap(k => Object.values(JSON.parse(localStorage.getItem(k) || '{}'))).filter(r => r && r.date === ${JSON.stringify(last7?.date ?? '')}).map(r => [r.status, r.finishedAtIso])`)
 check('7g. its own Finish: the day reads Done, Finish session gone, finished at the WATCH\'s end time, not when the message came',
   doneHero === 'Done' && !(await ev(`!!(${finishBtn})`)) && Array.isArray(closedFin) && closedFin.some(([st, at]) => st === 'finished' && Math.abs(Date.parse(at) - endedAt) < 2000), { doneHero, closedFin, endedAt: new Date(endedAt).toISOString() })
-// THE FINISH'S OWN SHEET. This harness keeps no session rows on its pretend server, so the phone's own Finish reads
-// "Nothing logged" here however it is started (a tap included); on a phone it is the summary with the 1-10 question.
-const sheet = await until(() => ev(`[...document.querySelectorAll('[role="dialog"]')].map(d => d.innerText).find(t => /Nothing logged|Planned sets/.test(t)) ?? null`), v => !!v, 20)
-check('7h. ...and the Finish\'s own result sheet opens, as after a tap on Finish (not the "sets left?" question)', !!sheet && !(await ev(`!!document.querySelector('[data-testid="finish-check"]')`)), (sheet ?? '').slice(0, 80))
+// THE FINISH'S OWN SHEET: the session's summary, as after a tap on Finish (the set saved after the cold open is read
+// back, see above), never "Nothing logged".
+const sheet = await until(() => ev(`[...document.querySelectorAll('[role="dialog"]')].map(d => d.innerText).find(t => /Session complete|Session saved|Nothing logged/.test(t)) ?? null`), v => !!v, 20)
+check('7h. ...and the Finish\'s own result sheet opens, as after a tap on Finish: the session\'s summary (not "Nothing logged", not the "sets left?" question)', !!sheet && !/Nothing logged/.test(sheet) && !(await ev(`!!document.querySelector('[data-testid="finish-check"]')`)), (sheet ?? '').slice(0, 80))
 const finishedNote = await until(lastSent, v => v?.finished === true, 30)
 check('7i. the phone tells the watch the session is finished; nothing is left waiting to finish', finishedNote?.finished === true && (await ev(`localStorage.getItem('fitplan_watch_finish')`)) === null, finishedNote?.finished)
 await shoot('watch-sets-finished-from-watch')

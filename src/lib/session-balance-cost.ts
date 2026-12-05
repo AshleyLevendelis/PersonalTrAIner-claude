@@ -21,6 +21,7 @@
 // ---------------------------------------------------------------------------
 import type { MesocycleWeek, MesocycleMovementPattern } from './types'
 import { getExerciseEntry, muscleGroupsOf, type MuscleGroup } from './exercise-db'
+import { isMovementPrepRow } from './session-duration'
 
 // THE PLANNED exercise's vocabulary, not the catalogue's. `Exercise
 // .movement_pattern` is a MesocycleMovementPattern — the coarse 'push' /
@@ -76,6 +77,9 @@ function muscleSetTotal(week: MesocycleWeek | undefined, group: MuscleGroup): nu
   let total = 0
   for (const day of week?.days ?? []) {
     for (const ex of day.exercises) {
+      // A WARM-UP DRILL IS NOT A CHEST OR BACK SET (the testers' report, 4 Dec 2026, S2 #5): swapping Arm Circles for
+      // Wall Slides read "12 chest sets to 19 back". The sentence counts working sets, as every volume figure does.
+      if (isMovementPrepRow(ex)) continue
       const entry = getExerciseEntry(ex.name)
       if (entry && muscleGroupsOf(entry).includes(group)) total += ex.sets
     }
@@ -100,6 +104,7 @@ export function weekBalance(week: MesocycleWeek | undefined): WeekBalance {
   let pullSets = 0
   for (const day of week?.days ?? []) {
     for (const ex of day.exercises) {
+      if (isMovementPrepRow(ex)) continue
       if (ex.movement_pattern && PUSH.has(ex.movement_pattern)) pushSets += ex.sets
       if (ex.movement_pattern && PULL.has(ex.movement_pattern)) pullSets += ex.sets
     }

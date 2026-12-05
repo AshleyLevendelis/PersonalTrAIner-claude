@@ -325,6 +325,8 @@ public class WorkoutService extends Service {
             if (exercise != null) Futures.addCallback(exercise.pauseExerciseAsync(), logFailure("pause"), ContextCompat.getMainExecutor(this));
             for (Runnable r : programBuzzes) main.removeCallbacks(r);
             programBuzzes.clear();
+            // Paused, no buzz is due: the CPU is let go (Resume schedules again and takes it again).
+            releaseRestLock();
             notify(LIVE.activity, "Paused", 0);
             changed();
         } else if (ACTION_RESUME.equals(action)) {
@@ -724,6 +726,20 @@ public class WorkoutService extends Service {
     private void changed() {
         Runnable r = onChange;
         if (r != null) main.post(r);
+    }
+
+    /**
+     * EVERY EXIT LETS THE CPU GO (the battery audit, 4 Dec 2026): stopped, killed or crashed out, no buzz is left queued
+     * and neither wake lock is held. Each lock also carries a timeout, so even a path that never reaches here cannot hold
+     * it past its own countdown.
+     */
+    @Override public void onDestroy() {
+        main.removeCallbacksAndMessages(null);
+        programBuzzes.clear();
+        holdBuzzes.clear();
+        releaseRestLock();
+        if (holdLock != null && holdLock.isHeld()) holdLock.release();
+        super.onDestroy();
     }
 
     @Override public IBinder onBind(Intent intent) { return null; }

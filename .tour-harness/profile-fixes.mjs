@@ -257,6 +257,15 @@ const hOffer = await until(() => text('[data-testid="plan-invalidation-detail"]'
 check('10f. ...and the rebuild is offered, nothing changed until yes', /stops short of all-out/.test(hOffer ?? ''), hOffer)
 check('10g. the joints are untouched by it', !((hRow?.injuries ?? []).includes('diabetes')), hRow?.injuries)
 await shoot('profile-fixes-10-health')
+// NO DUE DATE: ASKED, NEVER REQUIRED (his ruling 4 Dec 2026, "Assume later stage", relayed by the lead).
+await pointAt(`document.querySelector('[data-testid="profile-health-conditions"] button[data-health="pregnancy"]')`)
+const askLine = await until(() => text('[data-testid="profile-due-date-ask"]'))
+check('10h. Pregnant ticked with no due date: Profile asks for it, saying the plan assumes past 28 weeks', /as if you're past 28 weeks/.test(askLine ?? '') && /Add it/.test(askLine ?? ''), askLine)
+await ev(`(() => { const i = document.querySelector('[data-testid="profile-due-date"] input'); if (!i) return false; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, '2027-03-01'); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); return true })()`)
+const dated = await until(async () => { const r = await profileRow(); return r?.due_date === '2027-03-01' ? r : null })
+await wait(400)
+check('10i. ...a due date saved, the ask goes', !!dated && (await ev(`!!document.querySelector('[data-testid="profile-due-date-ask"]')`)) === false, { due: (await profileRow())?.due_date })
+await shoot('profile-fixes-10-due-date')
 
 // --- 11. Hips & pelvis, and Other (describe) ------------------------------------------------------
 // His ruling 15 Nov 2026, "Hips & pelvis + Other": the hip chip reads "Hips & pelvis"; Other asks what hurts and the

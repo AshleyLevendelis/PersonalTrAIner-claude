@@ -23,7 +23,7 @@ import { momentFactsFrom, sendFactsAhead } from '@/lib/moment-facts'
 import { keepPhoneLinked } from '@/lib/push-link'
 import { loadDashboardCache, saveDashboardCache } from '@/lib/dashboard-cache'
 import { stepsTargetFor } from '@/lib/steps-target'
-import { getStepsForDate, logStepsManual, isPlausibleStepCount, MAX_PLAUSIBLE_DAILY_STEPS, isPhoneApp, isHealthStepsConnected, stepsSourceLine, type DailyStepsRow } from '@/lib/steps-store'
+import { getStepsForDate, logStepsManual, restoreStepsForDate, isPlausibleStepCount, MAX_PLAUSIBLE_DAILY_STEPS, isPhoneApp, phonePlatform, isHealthStepsConnected, stepsSourceLine, type DailyStepsRow } from '@/lib/steps-store'
 
 import { getLedgerSnapshot, subscribeMealStore, loggedEventsBySlot, type MealSlotName } from '@/lib/meal-store'
 import { Trophy, UtensilsCrossed, Activity, ChevronDown, Flame, Drumstick, Droplet, Footprints, CalendarDays, CalendarCheck, Play } from 'lucide-react'
@@ -201,6 +201,8 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
   dayKeyRef.current = `${profile.id}|${activeSession.date}`
 
   const [steps, setSteps] = useState<DailyStepsRow | null>(null)
+  // A READ OF THE PHONE'S STEPS THAT FAILED (his report 4 Dec 2026): said under the ring, never silent.
+  const [stepsReadProblem, setStepsReadProblem] = useState<'denied' | 'error' | null>(null)
 
   // Home's copy of the week — the RECORD. Exercise's strip is the navigator
   // and owns tap-to-peek; the two share only the glyph vocabulary.
@@ -345,6 +347,24 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
   const [stepsInput, setStepsInput] = useState('')
   const [stepsOpen, setStepsOpen] = useState(false)
   const [stepsError, setStepsError] = useState<string | null>(null)
+  // The day whose count was actually READ (the lead's review): an Undo after a failed read would take the day's row away.
+  const [stepsReadFor, setStepsReadFor] = useState<string | null>(null)
+  const [stepsUndo, setStepsUndo] = useState<{ date: string; logged: number; previous: number | null } | null>(null)
+  const [stepsUndoLine, setStepsUndoLine] = useState<string | null>(null)
+  const handleUndoSteps = async () => {
+    if (!stepsUndo || !profile.id) return
+    const was = stepsUndo
+    try {
+      await restoreStepsForDate(profile.id, was.date, was.previous)
+      setStepsUndo(null)
+      setSteps(await getStepsForDate(profile.id, was.date).catch(() => null))
+      setStepsUndoLine(was.previous == null ? `${was.logged.toLocaleString()} steps taken off today.` : `Back to ${was.previous.toLocaleString()} steps for today.`)
+      onStepsLogged?.()
+    } catch (err) {
+      console.error('Undoing the steps failed:', err)
+      setStepsUndoLine("Couldn't undo that — check your connection and tap Undo again.")
+    }
+  }
   const [weighInOpen, setWeighInOpen] = useState(false)
   const [progressOpenState, setProgressOpen] = useState(false)
   // OPEN WHILE THE TOUR IS ON ITS PROGRESS STOP (22 Nov 2026, tour-stage.ts), and back as it was after.
@@ -372,7 +392,14 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
       return
     }
     try {
+      const known = stepsReadFor === activeSession.date
+      const previous = steps && steps.date === activeSession.date ? steps.steps : null
       setSteps(await logStepsManual(profile.id, activeSession.date, rounded))
+      setStepsReadFor(activeSession.date)
+      // THE UNDO LINE (the testers' report, 4 Dec 2026): the day's count back as it was, by the chat's own restore. Only
+      // when the count before was READ: after a failed read the earlier figure is unknown, and an Undo would delete it.
+      setStepsUndo(known ? { date: activeSession.date, logged: rounded, previous } : null)
+      setStepsUndoLine(null)
       setStepsInput('')
       setStepsOpen(false)
       setStepsError(null)
@@ -392,7 +419,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
 
   useEffect(() => {
     if (!profile.id) return
-    void getStepsForDate(profile.id, activeSession.date || '').then(setSteps).catch(() => setSteps(null))
+    void getStepsForDate(profile.id, activeSession.date || '').then(r => { setSteps(r); setStepsReadFor(activeSession.date || '') }).catch(() => { setSteps(null); setStepsReadFor(null) })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile.id, activeSession.date, stepsVersion])
 
@@ -405,7 +432,11 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
     const pull = () => {
       void import('@/lib/health-steps')
         .then(m => m.syncStepsFromHealth(id, date))
-        .then(r => { if (live && r.status === 'saved') setSteps(r.row) })
+        .then(r => {
+          if (!live) return
+          if (r.status === 'saved') setSteps(r.row)
+          setStepsReadProblem(r.status === 'failed' ? r.reason : null)
+        })
         .catch(() => { /* the ring keeps what it had */ })
     }
     pull()
@@ -735,6 +766,13 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
         {stepsSourceLine(steps) && (
           <span className="mt-1.5 block text-right text-[0.6875rem] text-muted-foreground" data-home-steps-source>{stepsSourceLine(steps)}</span>
         )}
+        {stepsReadProblem && (
+          <span role="status" className="mt-1.5 block text-[0.6875rem] leading-[1.35] text-[color:var(--role-warn-text)]" data-home-steps-read-problem={stepsReadProblem}>
+            {stepsReadProblem === 'denied'
+              ? `${phonePlatform() === 'ios' ? 'Apple Health' : 'Health Connect'} stopped sharing your steps with the app. Allow them again in Profile, Steps from your phone.`
+              : `Couldn’t read your steps from ${phonePlatform() === 'ios' ? 'Apple Health' : 'Health Connect'} just now. It tries again when you next open the app.`}
+          </span>
+        )}
         {stepsOpen && (
           <div className="mt-3 flex flex-col gap-1.5" data-home-steps-entry>
             <span className="flex items-center gap-2">
@@ -766,6 +804,13 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
           </div>
         )}
         {stepsError && <span className="mt-1.5 block text-[0.6875rem] text-[color:var(--role-warn-text)]">{stepsError}</span>}
+        {stepsUndo && (
+          <span className="mt-1.5 flex min-h-11 items-center justify-between gap-3 text-[0.75rem]" data-testid="steps-saved" role="status">
+            <span>{`${stepsUndo.logged.toLocaleString()} steps saved for today.`}</span>
+            <button type="button" className="hit-slop-44 shrink-0 font-semibold text-primary-text" data-testid="steps-undo" onClick={() => void handleUndoSteps()}>Undo</button>
+          </span>
+        )}
+        {stepsUndoLine && <span className="mt-1.5 block text-[0.75rem]" data-testid="steps-undone" role="status">{stepsUndoLine}</span>}
       </section>
 
       {/* 5. ONE CARD, TWO HALVES: the latest PR and tomorrow. Under them, one tap away, the rest of progress:

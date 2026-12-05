@@ -106,7 +106,8 @@ check('the sheet is a modal dialog over a dimmed page that does not scroll under
 console.log('\n3. The rows')
 // ---------------------------------------------------------------------------
 check('one list in the day\'s order, each row\'s state from the same mealSections call',
-  /activeSlots\.map\(slot => rowFor\(slot, eatenSlots\.includes\(slot\) \? 'eaten' : slot === upNextSlot \? 'upnext' : 'later'\)\)/.test(meals)
+  // RE-ANCHORED 4 Dec 2026 (batch 1): each row is followed by the extras logged under it, so the map wraps both.
+  /activeSlots\.map\(slot => \([\s\S]{0,60}rowFor\(slot, eatenSlots\.includes\(slot\) \? 'eaten' : slot === upNextSlot \? 'upnext' : 'later'\)/.test(meals)
   && /mealSections\(\{/.test(meals))
 {
   const status = meals.slice(meals.indexOf('function MealStatus'), meals.indexOf('function MacroLine'))
@@ -150,8 +151,10 @@ console.log('\n4. "Today\'s meals": the grocery pill and the +')
   const at = nut.indexOf('data-meals-header')
   const row = at < 0 ? '' : nut.slice(at, nut.indexOf('{upcomingDay ? (', at))
   check('the row carries the grocery list pill (the Nutrition door to the list)', /onClick=\{\(\) => \{ window\.location\.hash = groceryHash\(\) \}\}[\s\S]{0,400}data-grocery-pill/.test(row))
-  check('...and the round + that starts "I also ate " in the coach (her M51 rule)', /setChatPrefill\('I also ate '\); window\.location\.hash = tabHash\('chat'\)[\s\S]{0,400}aria-label="Log something else"/.test(row))
-  check('...which is today\'s only: an upcoming day has nothing to log', /\{!upcomingDay && \(\s*<button[\s\S]{0,400}setChatPrefill\('I also ate '\)/.test(row))
+  // RE-ANCHORED 4 Dec 2026 (batch 1, his "Build as shown"): the + opens "Log food or a drink" on the screen; the coach
+  // is reached from its "It's not listed" (verify:self-logging). Her M51 rule is the coach's log_meal, unchanged.
+  check('...and the round + that opens "Log food or a drink"', /onClick=\{\(\) => \{ setFoodLogLine\(null\); setFoodOpen\(true\) \}\}[\s\S]{0,400}aria-label="Log food or a drink"/.test(row))
+  check('...which is today\'s only: an upcoming day has nothing to log', /\{!upcomingDay && \(\s*<button[\s\S]{0,400}setFoodOpen\(true\)/.test(row))
   check('it moved there: the meal list has no second "Log something else"', !/setChatPrefill|Log something else|data-log-something-else/.test(meals))
 }
 
@@ -166,7 +169,8 @@ console.log('\n5. The top card keeps her rulings')
 check('the rings are on Nutrition now (11 Nov 2026, 3d): one circle, five rings', /<NestedRings\s+size=\{TODAY_RING_SIZE\}\s+rings=\{TODAY_RINGS\}/.test(nut))
 check('the rows are calories, protein, carbs, fat, water, in that order (the rings outside in, water last)',
   /<RingRow k="calories"[\s\S]{0,300}<RingRow k="protein"[\s\S]{0,300}<RingRow k="carbs"[\s\S]{0,300}<RingRow k="fat"[\s\S]{0,300}<RingRow k="water"/.test(nut))
-check('water is still logged here (her 17 Oct ruling): "+ Water" opens the quick-add', /onClick=\{\(\) => setWaterOpen\(o => !o\)\}[\s\S]{0,800}\+ Water/.test(nut) && /data-water-quick-add/.test(nut))
+// RE-ANCHORED 4 Dec 2026 (batch 1): the quick-add is the water sheet's, opened from here.
+check('water is still logged here (her 17 Oct ruling): "+ Water" opens the water sheet', /onClick=\{\(\) => setWaterOpen\(o => !o\)\}[\s\S]{0,800}\+ Water/.test(nut) && /<WaterSheet open/.test(nut) && /data-water-quick-add/.test(read('src/components/nutrition/WaterSheet.tsx')))
 check('the calories left (or over) come from the phrasebook', /leftOrOverLabel\(macros\.calories, eaten\.kcal\)/.test(nut) && /data-testid="kcal-left">kcal \{kcalLeft!\.word\}/.test(nut))
 
 console.log(`\n${ran} checks ran`)
