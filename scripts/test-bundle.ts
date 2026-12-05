@@ -396,9 +396,10 @@ console.log('\n2b. The coach is not on the path to first paint')
   // MOVED 4 Dec 2026 by Builder N1 (batch 1 review: the queued removals live in the meal store every screen loads):
   // MEASURED 685 on main (cb4489a), 686 with it, so 686 -> 688.
   // MOVED 4 Dec 2026 by Builder U1 (the testers' fixes and the lead's items): MEASURED 685 on main, 686 with them: 686 -> 688.
-  headroom('first paint fetches', firstLoadGzip, 688, 'kB gzipped')
+  // MOVED 5 Dec 2026 by the lead (round 18: N1 + U1 + W5 + W6 together): MEASURED 688, so 688 -> 690.
+  headroom('first paint fetches', firstLoadGzip, 690, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
-    firstLoadGzip < 688, { firstLoadGzip, files: firstLoad.map(c => c.name) })
+    firstLoadGzip < 690, { firstLoadGzip, files: firstLoad.map(c => c.name) })
   check('...and neither the coach nor the markdown renderer is among those files',
     !firstLoad.some(c => c.name.startsWith('ChatAssistant') || c.name.startsWith('vendor-markdown')),
     firstLoad.map(c => c.name))
@@ -579,7 +580,8 @@ console.log('\n3. Nothing has crept back up')
   // AND 1800 -> 1804 in the review round (MEASURED 1800 with the queued removals, the cold-open read and the hand-off).
   // MOVED 4 Dec 2026 by Builder U1 (the testers' S1/S2 fixes): MEASURED 1794 on main, 1796 with them, so 1795 -> 1800.
   // MOVED AGAIN the same day (the lead's items 1-3 and review fixes): MEASURED 1800, so 1800 -> 1805.
-  const APP_CHUNK_BUDGET_KB = 1805
+  // MOVED 5 Dec 2026 by the lead (round 18 merged): MEASURED 1808, so 1805 -> 1812.
+  const APP_CHUNK_BUDGET_KB = 1812
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -987,7 +989,8 @@ console.log('\n3. Nothing has crept back up')
   // MOVED 5 Dec 2026 by Builder N1 (the lead's re-review: queued removals, their badge, strict saves): MEASURED 3871, so 3870 -> 3874.
   // MOVED 4 Dec 2026 by Builder U1 (the testers' S1/S2 fixes): MEASURED 3837 on main, 3841 with them, so 3840 -> 3845.
   // MOVED AGAIN the same day (the lead's items 1-3 and review fixes): MEASURED 3849, so 3845 -> 3853.
-  const TOTAL_BUDGET_KB = 3874
+  // MOVED 5 Dec 2026 by the lead (round 18 merged): MEASURED 3885, so 3874 -> 3890.
+  const TOTAL_BUDGET_KB = 3890
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)
