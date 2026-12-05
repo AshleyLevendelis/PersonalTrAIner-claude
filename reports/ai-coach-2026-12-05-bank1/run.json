@@ -1,0 +1,17 @@
+{
+  "ranAt": "2026-12-05T22:39:23.802Z",
+  "date": "2026-12-05-bank1",
+  "target": "test",
+  "conversations": 134,
+  "turns": 134,
+  "questionSetHash": "d19076c1e3fc",
+  "coach": "3e9d7bba12cfa0b2",
+  "model": "gemini-3.5-flash",
+  "transportFailures": 0,
+  "modelCalls": 134,
+  "modelErrors": 0,
+  "refusedOverCap": 0,
+  "promptTokens": 11658000,
+  "outputTokens": 0,
+  "requests": 134
+}
