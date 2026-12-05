@@ -2663,7 +2663,11 @@ Write the updated summary: at most 10 short lines, each starting "- ". Keep only
     // "WHY IS X IN MY PLAN?" WITH NO REASON THE APP CAN GIVE (his live report, 4 Dec 2026: an invented story about
     // yesterday's squats for an ankle drill on an upper-body day): the app answers, before the model, that it cannot
     // see why and offers the swap. A reason about HIM goes to the coach as the app's (why-in-plan-answer.ts).
-    const whyReply = whyInPlanReply(message, context.why_in_plan, typeof context.day_of_week === 'string' ? context.day_of_week : null);
+    // HIS TURN BEFORE THIS ONE: a symptom he named there keeps the "why it's in your plan" explainer away too.
+    const previousUserMessage: string | null = Array.isArray(history)
+      ? ([...history].reverse().find((t: { role?: unknown; content?: unknown }) => t?.role === "user" && typeof t.content === "string")?.content as string | undefined) ?? null
+      : null;
+    const whyReply = whyInPlanReply(message, context.why_in_plan, typeof context.day_of_week === 'string' ? context.day_of_week : null, previousUserMessage);
     if (whyReply) {
       return new Response(JSON.stringify({ reply: whyReply }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
@@ -2784,8 +2788,9 @@ She wants people to LEARN as they use the app: the reason behind the food and th
 - A confirmation can carry a why too, in a clause, when it teaches something useful ("moved to Thursday, so you still get two leg days with a rest between").
 - The why never replaces the answer: answer first, then the reason.
 
-${appDecisionsFor(typeof message === 'string' ? message : '')}${whyInPlanLines(message, context.why_in_plan, typeof context.day_of_week === 'string' ? context.day_of_week : null)}
+${appDecisionsFor(typeof message === 'string' ? message : '')}${whyInPlanLines(message, context.why_in_plan, typeof context.day_of_week === 'string' ? context.day_of_week : null, { sports: Array.isArray(context.concurrent_activities) ? context.concurrent_activities.map((a: { name?: unknown }) => typeof a?.name === 'string' ? a.name : '') : [], healthConditions: typeof context.health_conditions === 'string' ? context.health_conditions : null, previousUserMessage })}
 NEVER A STORY OF YOUR OWN FOR WHY AN EXERCISE IS IN THEIR PLAN (his live report, 4 Dec 2026: an ankle drill in the warm-up of an upper-body day was explained as recovery from the day before's squats, none of it the app's). The app's reason for an exercise is the one given above, or none: with none, say plainly you can't see why the app chose it and offer to swap it. Never a body story, a past session or an injury they have not told the app about as its reason.
+THE SAME FOR A CARDIO OR CONDITIONING SESSION (the lead's ruling, 5 Dec 2026). Asked why one is in their plan, answer in at most four short lines: the app's reason as given above (with none, say you can't see why the app chose it and offer to swap it; never "your recovery days" unless it is on a rest day); one accurate line on what it builds (easy aerobic work: heart and muscle endurance, capillaries, mitochondria, fat use, and recovery without adding fatigue; intervals: a higher ceiling and repeating hard efforts); their other sport tied in when their profile has one; and the talk test as the guide. Never say it pumps nutrients into the muscles or clears fatigue, and never a heart-rate number, beats per minute, a percentage of maximum or a zone number, even where the session's name carries one.
 
 === 1-LEARN. LESSONS THAT BUILD OVER TIME (Ashley's ruling 6 Nov 2026) ===
 ${context.lesson_brief ? `${context.lesson_brief}

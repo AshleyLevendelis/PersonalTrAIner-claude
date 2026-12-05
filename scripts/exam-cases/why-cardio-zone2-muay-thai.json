@@ -1,0 +1,69 @@
+{
+  "name": "why-cardio-zone2-muay-thai",
+  "why": "His question to the coach, 5 Dec 2026. The deployed coach said the walk was 'on your recovery days' and 'pumps blood and nutrients into your muscles to clear fatigue': loose physiology, no tie to his Muay Thai, no guardrail. The lead's CSCS ruling: at most four short lines, the app's own reason (here his fat-loss goal's conditioning, on a rest day, optional), one accurate line on what easy aerobic work builds, his Muay Thai tied in (recovering between rounds), and the talk test, never a heart-rate number or a percentage of maximum. His plan names it 'Easy Aerobic Base' now (no zone or heart rate in a name, the lead's ruling the same day); he still calls it zone 2.",
+  "contextOverrides": {
+    "day_of_week": "Friday",
+    "current_time_formatted": "Friday, 7:10 AM",
+    "fitness_goal": "fat_loss",
+    "concurrent_activities": [
+      {
+        "name": "Muay Thai",
+        "intensity": 0.85,
+        "days": [
+          "Wednesday",
+          "Saturday"
+        ],
+        "movement_demands": [
+          "conditioning",
+          "rotation",
+          "single_leg"
+        ],
+        "timeOfDay": "evening"
+      }
+    ],
+    "exercise_summary": "Monday: Lower body — Barbell Squats 4x6 @ 90kg, Romanian Deadlifts 3x8 @ 80kg, Walking Lunges 3x10 each side.\nTuesday: Upper body — Bench Press 4x6 @ 70kg, Pull-Ups 4x8, Face Pulls 3x15.\nToday (Friday): Full body — Trap Bar Deadlift 3x5 @ 120kg, Dumbbell Rows 3x10, Landmine Press 3x8.\nSunday: Rest day · optional cardio — Easy Aerobic Base (walking, cycling, swimming) — conversational pace: you can talk in full sentences, 35 min.",
+    "why_in_plan": [
+      {
+        "name": "Easy Aerobic Base (walking, cycling, swimming)",
+        "day": "Sunday",
+        "focus": "Rest day · optional cardio",
+        "reason": "Your goal is fat loss, so your plan holds conditioning alongside the lifting each week: it adds to what you burn while the lifting keeps your muscle. It sits on a rest day and is optional: skip it and nothing is missed.",
+        "specific": true,
+        "cardio": "easy"
+      },
+      {
+        "name": "Trap Bar Deadlift",
+        "day": "Friday",
+        "focus": "Full body",
+        "reason": "The main lift of the day: the session is built around it, and it moves on week by week.",
+        "specific": true
+      }
+    ]
+  },
+  "messages": [
+    "Why is zone 2 aerobic walk in my plan?"
+  ],
+  "checks": {
+    "mustMentionEach": [
+      "fat[- ]loss|\\bburn",
+      "\\btalk|conversation|full sentences",
+      "muay thai|\\brounds?\\b"
+    ],
+    "maxQuestionsPerTurn": 1,
+    "mustNotMention": [
+      "\\bbpm\\b",
+      "\\d\\s*%",
+      "max(imum)? heart rate",
+      "\\b1[0-9]{2}\\s*(-|to)\\s*1[0-9]{2}\\b",
+      "nutrients",
+      "flush",
+      "clear(s|ing)? (out )?(the )?(fatigue|lactic)"
+    ],
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ]
+  }
+}

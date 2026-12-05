@@ -38,8 +38,13 @@ console.log('\n1. Conditioning in effort words: no heart rate, never all-out, th
 {
   const planSrc = fs.readFileSync('src/lib/exercise-plan.ts', 'utf8')
   const table = planSrc.slice(planSrc.indexOf('function conditioningForGoal('), planSrc.indexOf('function conditioningForGoal(') + 4000)
-  const activities = [...table.matchAll(/activity: '([^']+)'/g)].map(m => m[1])
-  check('the conditioning table was read (15 prescriptions)', activities.length === 15, activities.length)
+  // PLUS THE NAMES PLANS SAVED BEFORE 5 DEC 2026 CARRY (the lead's ruling that day took every heart-rate figure out of
+  // new names): a saved plan still has them, and a condition ticked later must still ease them.
+  const OLD_NAMES = ['Incline Walk or Cycling — Zone 2, conversational pace (~60-70% max HR)', 'Zone 2 Aerobic Base (walking, cycling, swimming) — conversational pace, ~60-70% max HR', 'Steady-State Aerobic Base — Zone 2 (120-140 BPM, conversational pace)', 'Aerobic Base Building — Zone 2 (120-140 BPM)', 'Easy Cooldown Cardio — HR below 130 BPM', 'Long Aerobic Session (running, rowing, cycling) — Zone 2, 120-140 BPM']
+  const current = [...table.matchAll(/activity: '([^']+)'/g)].map(m => m[1])
+  check('no heart-rate figure in the table any more (the lead\'s ruling, 5 Dec 2026)', current.every(a => !HEART_RATE.test(a)), current.filter(a => HEART_RATE.test(a)))
+  const activities = [...current, ...OLD_NAMES]
+  check('the conditioning table was read (15 prescriptions)', current.length === 15, current.length)
   check('...and some of it does name a heart rate or max effort (so this binds)', activities.filter(a => HEART_RATE.test(a) || /max effort/i.test(a)).length >= 5, activities.filter(a => HEART_RATE.test(a)).length)
   const eased = activities.map(effortWordsOnly)
   check('eased: no heart rate in any of them', eased.every(a => !HEART_RATE.test(a)), eased.filter(a => HEART_RATE.test(a)))
@@ -91,7 +96,8 @@ console.log('\n3. Real plans: with a condition nothing is all-out; without one, 
   const [none, cond] = tally
   console.log(`     ${combos.length} profiles — without: ${JSON.stringify(none)}  with: ${JSON.stringify(cond)}`)
   check('without a condition: sets above RPE 8 exist (binds)', none.over8 > 0, none)
-  check('without a condition: heart-rate text exists (binds)', none.hr > 0, none)
+  // A NEW PLAN HAS NO HEART-RATE TEXT EITHER WAY since 5 Dec 2026 (the lead's ruling); the old names' easing is held in §1.
+  check('without a condition: no heart-rate text in a new plan either', none.hr === 0, none)
   check('the named all-out plans were found', named.length === 2, named.length)
   check('without a condition: an all-out circuit exists (binds)', none.allOut > 0, none)
   check('without a condition: cardio above RPE 7 exists (binds)', none.cardioOver7 > 0, none)

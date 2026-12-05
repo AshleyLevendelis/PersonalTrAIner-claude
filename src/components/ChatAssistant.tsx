@@ -65,7 +65,7 @@ import { swapPoolMeal, setMealPick, getMealPicksForDate, clearMealPick, recordMe
 import { buildCoachEatenSummary, eatenWindow } from '@/lib/coach-eaten'
 import { buildCoachWeekReview, weekReviewDates } from '@/lib/coach-week-review'
 import { changeSinceStart } from '@/lib/weight-trend'
-import { getExerciseEntry, getExerciseId, dayLiftPatterns } from '@/lib/exercise-db'
+import { getExerciseEntry, getExerciseId, dayLiftPatterns, getVolumeRole } from '@/lib/exercise-db'
 import { createPendingAction, claimPendingAction, declinePendingAction, markExecuting, resolvePendingAction, getPendingAction, expireOldPendingActions, isWithinUndoWindow, undoWindowEndsAt, pendingWindowPassed, offerSurvivesFailedSave, type PendingActionReceipt } from '@/lib/pending-actions-store'
 import { APPEND_PROPOSAL_KINDS, INTENT_PROPOSAL_VERB, buildIntentProposal } from '@/lib/intent-proposal'
 import { buildWeighInProposal, executeWeighIn, WEIGH_IN_RECEIPT_HOLD_DETAIL, weighInCorrectionReceiptDetail, type WeighInPayload } from '@/lib/weigh-in-proposal'
@@ -116,6 +116,8 @@ import { planStartDate } from '@/lib/program-calendar'
 import { feelingAskedToday } from '@/lib/feeling-asked'
 import { parseTimerRequest, timerStartedLine, timerLineInReply, timerRunningLine, lengthLabel, type TimerRequest, type LiveTimer } from '@/lib/timer-request'
 import { whyInYourPlanFor } from '@/lib/why-in-plan'
+import { whyCardioInPlan, whyConditioningExercise } from '@/lib/why-cardio'
+import { isStartingOut } from '@/lib/starting-out'
 import { ask, whichOne, didNotSave, bestReadingOf, recordPhrase, weeksOnPlanSentence, turnedDownLine, whenSaid, NOT_LOADED_YET, WEEK_NOT_LOADED, RECEIPTS, RECEIPTS_UNDONE, SESSION_KIND_BLOCK_ADDED, sessionKindOtherDayDone, LOG_WORDS, OFFER_UNREACHABLE, SCOPE, MORE_MEALS, DAY_MOVE, REBALANCE, PLAN_RESTART, layoffCardLine, coachShortcutLabel, opensTodaysSession, READY_YES } from '@/lib/coach-voice'
 import { layoffStatus, NO_LAYOFF, easesWeights, type LayoffStatus } from '@/lib/layoff'
 import { buildCoachLiftDoses, coachLoadSourceKey, coachLoadSourceWords, liveLoadFactsFromCard, type LiveLoadFacts } from '@/lib/coach-load-source'
@@ -2596,16 +2598,24 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       why_in_plan: (() => {
         // EVERY DAY'S OCCURRENCE, each with that day's own reason (the lead's review: the same drill can be on two days
         // for two reasons), read off the profile the pool is built from so an ease-off's rehab drill has its reason.
-        const out: { name: string; day: string; focus: string; reason: string | null; specific: boolean }[] = []
+        const out: { name: string; day: string; focus: string; reason: string | null; specific: boolean; cardio?: 'easy' | 'hard' }[] = []
+        // AND EVERY CARDIO SESSION (the lead's CSCS ruling, 5 Dec 2026: "why is zone 2 walk in my plan?" got a reason the
+        // app never gave): the plan's own reason for it, and whether it is easy aerobic work or hard (why-cardio.ts).
+        const who = { ...poolProfile, starting_out: isStartingOut(poolProfile) }
         // TODAY AND THE NEXT SIX DAYS FIRST (the lead's second review), so the cap never drops the days he asks about.
         const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
         const todayAt = WEEKDAYS.indexOf(nowForToday.toLocaleDateString('en-US', { weekday: 'long' }))
         const fromToday = (d: { day: string }) => (WEEKDAYS.indexOf(d.day) - todayAt + 7) % 7
-        for (const d of [...liveWeekDays].sort((a, b) => fromToday(a) - fromToday(b))) for (const e of d.exercises) {
-          if (out.length >= 60) break
-          const entry = getExerciseEntry(e.name)
-          const why = entry ? whyInYourPlanFor(entry, e, poolProfile) : null
-          out.push({ name: e.name, day: d.day, focus: d.focus, reason: why?.text ?? null, specific: why?.specific ?? false })
+        for (const d of [...liveWeekDays].sort((a, b) => fromToday(a) - fromToday(b))) {
+          for (const c of whyCardioInPlan(d, who, liveWeekDays)) if (out.length < 60) out.push({ ...c, day: d.day, focus: d.focus })
+          for (const e of d.exercises) {
+            if (out.length >= 60) break
+            const entry = getExerciseEntry(e.name)
+            const why = entry ? whyInYourPlanFor(entry, e, poolProfile) : null
+            // A conditioning exercise with no reason about HIM (not his swap, not for a joint on his list) takes the goal's.
+            if (entry && getVolumeRole(entry) === 'conditioning' && !why?.specific) { out.push({ ...whyConditioningExercise(e, d, who), day: d.day, focus: d.focus }); continue }
+            out.push({ name: e.name, day: d.day, focus: d.focus, reason: why?.text ?? null, specific: why?.specific ?? false })
+          }
         }
         return out
       })(),

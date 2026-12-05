@@ -2,6 +2,67 @@
 
 Newest first. One line each.
 
+- [ ] **THE CARDIO WHY ANSWER, THE LEAD'S REVIEW OF 81fc974, 5 DEC 2026 (Builder E9; rulings the lead's, CSCS delegation).**
+  MUST: (1) the symptom gate was a reply-rewrite list, so "my chest gets tight on it" or "out of breath" still got the
+  explainer. Now ONE definition of "why is it there?" for the app's answer and the coach's lines (`asksWhyItsThere`): the
+  why-it's-there question (dose, feel and effort questions excluded) and nothing about his body in this message or the
+  one before it: the red-flag reader's symptom list, now written once (`src/lib/symptom-words.ts`, synced to the coach's
+  server), plus pain, tight, out of breath, sick, wrecked. The day-not-on-it block is gated too. (2) With a health
+  condition, the hard parts are "breathing hard but could still say a short sentence, never all-out" (about effort 7, the
+  plan's cap), never "a word or two" (8-9). SHOULD: (3) the effort target decides easy or hard; a name never overrides
+  an effort of 6 or under (the Light Conditioning Circuit is 5). (4) The cardio-days reason is true to the week: "the N
+  you asked for" only when the week holds N, else "the N cardio days in your plan"; asked for none (a rebuild not taken),
+  only the plan's own note; the note (its dose, "never all-out") always goes with it. (5) A lift is never read as cardio:
+  a lift of the week named loosely or a strength word beside the cardio word ("cable row", "dumbbell walking lunge",
+  "farmers walk") rules cardio out; two sessions his words fit equally, the app asks which (a named day settles it);
+  "cycle" meets "cycling", stems under 3 letters ignored. (6) The finished-workout zones line no longer answers "zone 2"
+  (its `also`), probed with his own question. (7) Fixtures use the new names; an old saved name is still found. NITS: the
+  fat-loss reason no longer contradicts a conditioning day; the heart-rate FITNESS trend groups "Zone 2 Cardio" with
+  "Aerobic Base Cardio" and a plan session's old and new names (one map, the trend only; the easy-ran-hard match and its
+  message key are unchanged). `test:why-cardio` 59 checks, 18 of 18 new mutations caught; `test:app-decisions` probe 1 of 1.
+- [ ] **NO HEART-RATE NUMBER OR ZONE IN A CARDIO SESSION'S NAME, 5 DEC 2026 (Builder E9; the lead's CSCS ruling, CSCS
+  delegation).** The plan's conditioning names printed "~60-70% max HR", "120-140 BPM", "HR below 130 BPM" and "Zone 2", on
+  screen, on the watch's planned list and in the coach's plan summary, against the standing "never a target or zone" rule.
+  **The lead's ruling:** the prescription text uses effort words; an easy session carries the talk test ("conversational
+  pace: you can talk in full sentences"). **Basis (the lead's):** an age-estimated maximum is often 10-20 beats out, and a
+  number misleads anyone with a heart condition or on a beta-blocker; the talk test corrects itself. **Built:** every
+  `conditioningForGoal` name, the older beginner's walk and the generic light sessions; "Zone 2 Aerobic Base" is "Easy Aerobic
+  Base"; the quick-pick "Zone 2" is "Aerobic base" (logged "Aerobic Base Cardio", still Steady, RPE 5, so not called easy).
+  Intervals and every RPE, minute and round are unchanged. **Old plans and logs:** saved plans keep their names; nothing keys
+  on the old strings (grepped src, functions, watch, drivers): a planned session is logged under its own name, so an old plan
+  still matches its own logs; `effortWordsOnly` still strips the old figures for a health condition. NOT changed: the heart-rate
+  zones that describe a FINISHED workout (his 26 Nov ruling) and the watch's live zone. `test:why-cardio` gains six checks (34 now; 3 of 3 mutations caught, two only after the source-table check was added: plan samples never reached the conditioning goal's after-lifting session or the older beginner's walk)
+  (no number or zone in any name or note of a new plan, or in any name the table can print, across four goals with and without a health condition, the detector
+  proven on the old names; an easy session carries the talk test); `test:cardio-presets` and `verify:cardio-presets` follow the
+  new label; `test:health-conditions` re-anchors its two "binds" checks on the old saved names (2 of 2 mutations caught). Sweep: 163 derived gates, `test:quality` and `test:audit` green. CSCS review: (1) the dose is unchanged, only the anchor moves from a number to the talk test; (2) takes nothing
+  away; (3) fundamentals untouched; (4) no floor or ceiling moved: RPE targets as before; (5) in scope.
+- [ ] **"WHY IS THIS CARDIO IN MY PLAN?" GETS THE APP'S REASON, WHAT IT BUILDS, HIS SPORT AND THE TALK TEST, 5 DEC 2026
+  (Builder E9; the lead's CSCS ruling, CSCS delegation).** He asked "Why is zone 2 aerobic walk in my plan?" and the deployed
+  coach said it was "on your recovery days" and "pumps blood and nutrients into your muscles to clear fatigue": not the app's
+  reason, loose physiology, no tie to his Muay Thai, no guardrail. The 4 Dec why-in-plan route covered exercises only; no
+  cardio session reached it. **The lead's ruling:** at most four short lines: (1) the plan's REAL reason from the app's facts
+  (a run on a running plan, a cardio day he asked for, the starter walking plan, an older beginner's optional walk, else the
+  goal's weekly conditioning and where it sits: rest day and optional, after the lifting, its own session, the day's whole
+  purpose); with none, the app says it can't see why and offers the swap; (2) one accurate line on what it builds (easy:
+  capillaries, mitochondria, fat use, recovery without added fatigue; intervals: a higher ceiling and repeating hard
+  efforts), never "pumps nutrients / clears fatigue"; (3) his other sport tied in when the profile has one (recovering
+  between rounds); (4) the talk test, never a heart-rate number, bpm, % of max or zone number, even where the session's name
+  carries one; a health condition keeps effort words and "hard but never all-out". **Basis:** easy aerobic work's adaptations
+  are peripheral (capillary and mitochondrial density) and central (stroke volume), at low recovery cost; recovery between
+  repeated hard efforts in a combat sport leans on the aerobic system; the talk test tracks the first ventilatory threshold
+  without an age-estimated maximum that can be about ten beats out, and the app gives no heart-rate target anywhere.
+  **Built:** `src/lib/why-cardio.ts` reads each day's cardio (planned activity and recommended cardio, never a mobility
+  filler) and a conditioning exercise's reason, with easy or hard; the chat sends them in `why_in_plan`; the coach's server
+  finds a session by his words ("zone 2 walk"), not only its full name, gives the four-line rule only on a why question and
+  never with a symptom, and an exercise he names still wins; a standing prompt line covers the same rule; a why-sheet line
+  (`goalConditioningReason`). Three exam cases (`why-cardio-zone2-muay-thai`, `why-cardio-walk-no-sport`,
+  `why-cardio-intervals`). `test:why-cardio` (29 checks, 21 of 21 mutations caught, one only after its wiring check was
+  tightened), `test:app-decisions` probe (1 of 1). **CSCS review:** (1) nothing prescribed changes, only what the coach says
+  about it; (2) takes nothing away; (3) fundamentals untouched; (4) no floor or ceiling moved; (5) in scope, no rehab or
+  clinical advice. **NOT done, named:** the plan's own cardio names still carry "~60-70% max HR" and "120-140 BPM"
+  (`conditioningForGoal`), visible on screen and in the coach's plan summary; the coach is told never to quote them, but
+  removing them from the plan is a prescription-text change for the lead. Needs the `chat-gemini` deploy and an exam run;
+  the three new cases make the exam scores stale until then.
 - [ ] **A THIN DAY NEVER BORROWS A WORSE-KIT COPY, 5 DEC 2026 (Builder B3; the lead's bisect request, CSCS mine).**
   `test:quality`'s `worse_implement_than_available` went 5 -> 93 plans. Bisected: 0 of 192 minimalist bodybuilding plans on
   main (4c5bed0 and 8c8c07a) and on efc8efa, 33 of 192 from MY 4cb9dd3 ("Shrugs is the bar"). The old "Shrugs" took a bar or
