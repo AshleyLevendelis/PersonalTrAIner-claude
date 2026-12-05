@@ -105,5 +105,22 @@ const curls = day([{ name: 'Barbell Curls', kg: 42.5 }, { name: 'Dumbbell Curls'
 quiet(() => enforceLoadCoherence(curls as never))
 check('7c. a 42.5 kg barbell curl beside a 10 kg-a-hand pair (25 at its bar figure) is not pulled down', (curls[0].exercises[0] as { suggested_load_kg: number }).suggested_load_kg === 42.5, curls[0].exercises)
 
+// 8. "SHRUGS" IS THE BAR, SO A MINIMALIST WEEK MUST NOT BORROW A WORSE COPY (5 Dec 2026, the lead's bisect of
+// worse_implement_than_available 5 -> 93): with the dual-implement Shrugs gone, a week that had borrowed Dumbbell Shrugs
+// twice borrowed a Backpack Shrug for its third thin day. Every 12th minimalist bodybuilding plan, week 1 to 16.
+const { EXERCISE_DATABASE } = await import('../src/lib/exercise-db')
+const mini = generateAllCombinations().filter(c => c.equipment === 'minimalist' && c.style === 'bodybuilding').filter((_, i) => i % 12 === 0)
+let worse = 0, minis = 0
+const worseSeen: string[] = []
+for (const c of mini) {
+  const plan = quiet(() => { setRandomSource(seededRngFromKey(comboKey(c))); try { return generateMesocycle(buildProfile(c)) } finally { resetRandomSource() } })
+  minis++
+  for (const w of plan) for (const d of w.days) for (const x of d.exercises) {
+    const e = getExerciseEntry(x.name)
+    if (e?.equipment.includes('weighted backpack') && e.substitution_group === 'shrug' && EXERCISE_DATABASE.some(o => o.name === 'Dumbbell Shrugs')) { worse++; if (worseSeen.length < 3) worseSeen.push(`${comboKey(c)} wk${w.week_number} ${d.day}`) }
+  }
+}
+check(`8a. ${minis} minimalist bodybuilding plans: no Backpack Shrug while Dumbbell Shrugs is in the kit`, minis >= 12 && worse === 0, { worse, worseSeen })
+
 console.log(`\n${ran} checks ran, ${failures} failed`)
 if (failures > 0) process.exit(1)

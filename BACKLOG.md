@@ -2,6 +2,16 @@
 
 Newest first. One line each.
 
+- [ ] **A THIN DAY NEVER BORROWS A WORSE-KIT COPY, 5 DEC 2026 (Builder B3; the lead's bisect request, CSCS mine).**
+  `test:quality`'s `worse_implement_than_available` went 5 -> 93 plans. Bisected: 0 of 192 minimalist bodybuilding plans on
+  main (4c5bed0 and 8c8c07a) and on efc8efa, 33 of 192 from MY 4cb9dd3 ("Shrugs is the bar"). The old "Shrugs" took a bar or
+  dumbbells, so a minimalist week had two good shrugs to borrow; with it a barbell lift, the thin-day borrow pass took Dumbbell
+  Shrugs for two days (the weekly cap) and a Backpack Shrug for the third. Judged as a coach: dumbbells are in the kit, so the
+  backpack is the worse choice and the SELECTOR was wrong, not the scorer. The borrow pass now refuses a worse-kit copy of a
+  lift the kit loads properly (`worseKitOnSession`, the scorer's own predicate) and tries its next source (the Friday borrows
+  hammer curls instead). 33 -> 0 of 192. `test:pair-prices` 8a over 48 plans (1 mutation caught: 128 backpack shrugs without
+  it). CSCS review: (1) borrowed support work stays loadable; (2) it takes a third weekly shrug day off a week that already
+  holds two; (3) fundamentals untouched (borrowing is filler, never a pattern's only carrier); (4) no floor changed; (5) in scope.
 - [ ] **F11, 5 DEC 2026: A LIFT ON TWO DAYS WITH DIFFERENT SET COUNTS IS JUDGED AGAINST THE DAY IT WAS DONE (Builder B3; the
   lead's go-ahead, CSCS mine).** The card asked whether the last session was complete against TODAY's set count, so the bench
   done 2 of 2 on a 2-set Monday read as unfinished on a 3-set Thursday and the card fell back to the plan's printed number: the
