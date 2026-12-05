@@ -6,15 +6,14 @@
 //     a set's weight is. No amount in his words: he is asked, nothing is offered.
 //   - THE SCREEN'S OWN SAVE: Apply writes through water-store's setWaterTargetMl, the one Nutrition's Edit calls.
 //   - A SANE RANGE ONLY (half a litre to 8 litres): outside it is almost always a slip ("30 litres"), so he is asked
-//     again rather than offered it. The screen's own box is left as it is.
+//     again rather than offered it. ONE RANGE (water-store's): Nutrition's own box refuses the same amounts in the same words.
 // ---------------------------------------------------------------------------
 
-const WATER_TARGET_MIN_ML = 500
-const WATER_TARGET_MAX_ML = 8000
+import { waterTargetInRange, WATER_TARGET_RANGE_LINE } from '@/lib/water-store'
 
 export const WATER_TARGET_WORDS = {
   ask: 'How much water a day? Say it in litres or ml, like 2.5 litres.',
-  range: 'Water targets are set between 0.5 and 8 litres a day here. Tell me an amount in that range.',
+  range: WATER_TARGET_RANGE_LINE,
   same: (amount: string) => `Your water target is already ${amount}.`,
   lead: (after: string, before: string) => `Set your water target to ${after} a day? It's ${before} now.`,
   done: (after: string) => `Your water target is ${after} a day.`,
@@ -48,7 +47,7 @@ export function planWaterTarget(currentMl: number | null | undefined, said: stri
   const before = currentMl && currentMl > 0 ? currentMl : 2000
   const ml = readWaterAmountMl(said)
   if (ml == null) return { ok: false, reason: WATER_TARGET_WORDS.ask }
-  if (ml < WATER_TARGET_MIN_ML || ml > WATER_TARGET_MAX_ML) return { ok: false, reason: WATER_TARGET_WORDS.range }
+  if (!waterTargetInRange(ml)) return { ok: false, reason: WATER_TARGET_WORDS.range }
   if (ml === before) return { ok: false, reason: WATER_TARGET_WORDS.same(waterAmountWords(ml)) }
   return {
     ok: true, ml, before,

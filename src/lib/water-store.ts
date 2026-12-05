@@ -304,6 +304,15 @@ if (typeof window !== 'undefined') {
 // "plain async, not local-first" call memory-store.ts makes for facts).
 // ---------------------------------------------------------------------------
 
+// ONE RANGE for the water target, Nutrition's box and the coach's card alike (the lead's review, 5 Dec 2026: the screen
+// took anything over 0 and the coach half a litre to 8). Outside it is almost always a slip ("30 litres").
+const WATER_TARGET_MIN_ML = 500
+const WATER_TARGET_MAX_ML = 8000
+export function waterTargetInRange(ml: number): boolean {
+  return Number.isFinite(ml) && ml >= WATER_TARGET_MIN_ML && ml <= WATER_TARGET_MAX_ML
+}
+export const WATER_TARGET_RANGE_LINE = 'The app sets water targets between 0.5 and 8 litres a day (500 to 8000 ml).'
+
 export async function setWaterTargetMl(profileId: string, targetMl: number): Promise<void> {
   const { error } = await supabase.from('fitness_profiles').update({ water_target_ml: targetMl }).eq('id', profileId)
   if (error) throw error

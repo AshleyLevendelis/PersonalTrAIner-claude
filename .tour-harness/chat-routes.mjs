@@ -168,13 +168,8 @@ await shoot('chat-routes-water')
 check('6g. Undo', await tap('Undo'))
 const w2 = await until(water, v => v !== 3000, 40)
 check('6h. Undo puts the target back', w2 === (w0 ?? 2000) || (w0 == null && w2 === 2000), { w0, w2 })
-check('6j. again, and Apply', (await say('ok set my water target to 3 litres again')) && (await until(lastCard, v => !!v && /water target to 3 litres/i.test(v), 60)) !== null && await tap('Apply'))
-await until(() => after('3 litres again'), t => /Your water target is 3 litres a day/.test(t), 60)
-await ev(`window.__setRoutePatch(x => ({ ...x, water_target_ml: 2500 }))`)
-await wait(400)
-check('6k. changed on Nutrition since, then Undo', await tap('Undo'))
-const t6k = await until(() => after('3 litres again'), t => /has changed since/.test(t), 40)
-check('6l. ...refused in words, and the target left as Nutrition set it', /Your water target has changed since, so I left it as it is\./.test(t6k), t6k.slice(-200))
+// 6j-6l (a change on Nutrition since, then Undo) moved to verify:chat-water-live, which changes the target through
+// Nutrition's REAL save in the whole app: a patch here skipped the very save that had never told the app (the lead's review).
 const t6i = await turn('make my water 30 litres a day', r => /between 0\.5 and 8 litres/.test(r))
 check('6i. a slip ("30 litres") is asked again, no card', t6i.added === 0, t6i)
 

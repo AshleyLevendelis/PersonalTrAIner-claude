@@ -16,7 +16,7 @@ import { useActiveSession } from '@/hooks/useActiveSession'
 import { getTodayLedger, getLedgerSnapshot, subscribeMealStore, loggedEventsBySlot, getEatenByDate } from '@/lib/meal-store'
 import { weeklyAverage, finishedDaysThisWeek, weeklyAverageLine, weeklyLoggedLine, type WeeklyAverage } from '@/lib/weekly-average'
 import { useShowNumbers, starterDayLine, holdsNutritionFigure, MEALS_DRIFTED_PLAIN } from '@/lib/show-numbers'
-import { getLogsForDate as getWaterLogsForDate, setWaterTargetMl, logWater, undoLog, type WaterLogRow } from '@/lib/water-store'
+import { getLogsForDate as getWaterLogsForDate, setWaterTargetMl, logWater, undoLog, waterTargetInRange, WATER_TARGET_RANGE_LINE, type WaterLogRow } from '@/lib/water-store'
 import { TODAY_RINGS, TODAY_RING_SIZE, ringShares, leftOrOverLabel, litres, weekRangeLabel, type RingKey } from '@/lib/nutrition-week'
 import { NestedRings, RING_COLOR, RING_LABEL } from '@/components/nutrition/NutritionRings'
 import { NutritionWeekView, PlannedDayCard, type WeekViewDay } from '@/components/nutrition/NutritionWeek'
@@ -77,6 +77,11 @@ export interface NutritionDisplayProps {
   targetWeightKg?: number | null
   /** Macro-accuracy round, Part 2 — fired on any macro-split edit (preset tap or a Custom-mode slider). */
   onMacroSplitChange?: (patch: Partial<UserProfile>) => void
+  /**
+   * A profile field this screen saved itself (the water target). App's profile follows, so every other reader of it
+   * (the coach's water-target card and its Undo) sees the target as saved, never the one from when the app opened.
+   */
+  onProfileChanged?: (patch: Partial<UserProfile>) => void
   // Turn 12 ("one owner per fact") — meals moved here from the retired
   // Meals tab: Nutrition answers "what am I eating and where do my numbers
   // come from", so the meal list belongs beside its own targets, not on a
@@ -177,7 +182,7 @@ export interface MealRefitOffer {
 }
 
 export function NutritionDisplay({
-  profile, macros, latestWeightKg, targetWeightKg, onMacroSplitChange,
+  profile, macros, latestWeightKg, targetWeightKg, onMacroSplitChange, onProfileChanged,
   profileId, date, planCreatedAt, pools, chosen, mealTotals, isGeneratingMeals, mealsRegeneratingAll = false, mealRegenerateError, onDismissRegenerateError, avoidFoods = [], onMealPickApplied,
   unrecognisedDietaryRestrictions, onFixDietaryRestrictions, onOpenMyMeals,
   onSwapMealSlot, onUndoMealSwap, onRegenerateMealSlot, onMakeOneNewMeal, onFindMoreOptions, onRegenerateAllMeals,
@@ -212,6 +217,8 @@ export function NutritionDisplay({
   const [waterLogs, setWaterLogs] = useState<WaterLogRow[]>([])
   const [waterTarget, setWaterTarget] = useState(profile.water_target_ml ?? 2000)
   const [editingWaterTarget, setEditingWaterTarget] = useState(false)
+  /** A target outside the app's range, said beside the box he typed it in (the sheet covers the page's own error line). */
+  const [waterTargetRangeError, setWaterTargetRangeError] = useState<string | null>(null)
   const [howItsSetOpen, setHowItsSetOpen] = useState(false)
   const [waterTargetInput, setWaterTargetInput] = useState(String(profile.water_target_ml ?? 2000))
   /**
@@ -320,11 +327,15 @@ export function NutritionDisplay({
   const handleSaveWaterTarget = async () => {
     const n = Number(waterTargetInput)
     if (!profileId || !Number.isFinite(n) || n <= 0) { setEditingWaterTarget(false); return }
+    // ONE RANGE, the coach's too (water-store): outside it is said, never saved.
+    if (!waterTargetInRange(n)) { setWaterTargetRangeError(WATER_TARGET_RANGE_LINE); return }
+    setWaterTargetRangeError(null)
     const previous = waterTarget
     setWaterTarget(n)
     setEditingWaterTarget(false)
     try {
       await setWaterTargetMl(profileId, n)
+      onProfileChanged?.({ water_target_ml: n })
       setEntryError(null)
     } catch (err) {
       // Optimistic on screen, but put back and said out loud when the write
@@ -840,7 +851,7 @@ export function NutritionDisplay({
                     type="number"
                     inputMode="numeric"
                     value={waterTargetInput}
-                    onChange={e => setWaterTargetInput(e.target.value)}
+                    onChange={e => { setWaterTargetInput(e.target.value); setWaterTargetRangeError(null) }}
                     className="h-11 w-24 rounded-xl border border-border bg-[color:var(--surface-deep)] px-2 text-right tabular-mono text-[0.875rem]"
                     aria-label="Daily water target in millilitres"
                   />
@@ -856,6 +867,9 @@ export function NutritionDisplay({
                 </button>
               )}
             </div>
+            {waterTargetRangeError && (
+              <p role="alert" ref={el => el?.scrollIntoView({ block: 'nearest' })} className="mt-2 text-[0.8125rem] text-text-secondary" data-testid="water-target-range">{waterTargetRangeError}</p>
+            )}
           </section>
         </DialogContent>
       </Dialog>

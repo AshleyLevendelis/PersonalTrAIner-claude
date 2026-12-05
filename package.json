@@ -856,6 +856,7 @@
     "test:testing-week-factor": "tsx scripts/test-testing-week-factor.ts",
     "test:move-logged-sets": "tsx scripts/test-move-logged-sets.ts",
     "test:primer-dose": "tsx scripts/test-primer-dose.ts",
+    "verify:chat-water-live": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/chat-water-live.mjs",
     "verify:chat-set-delete": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/chat-set-delete.mjs",
     "verify:wrong-exercise": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/wrong-exercise.mjs",
     "measure:meal-protein-spread": "tsx scripts/measure-meal-protein-spread.ts",

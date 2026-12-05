@@ -3768,6 +3768,7 @@ function App() {
               latestWeightKg={latestWeightKg}
               targetWeightKg={targetWeightAnchorKg ?? profile?.weight_kg ?? null}
               onMacroSplitChange={handleMacroSplitChange}
+              onProfileChanged={handleProfilePatched}
               profileId={profile.id}
               date={getSessionDateContext(profile.id).date}
               planCreatedAt={mesocycleCreatedAt ?? profile.created_at}
