@@ -92,7 +92,7 @@ async function main() {
 
   console.log('\n4. Wired: the chat answers first, and each screen listens')
   const chat = read('src/components/ChatAssistant.tsx')
-  const ask = chat.indexOf('const openAsk = parseOpenRequest(userText)')
+  const ask = chat.indexOf("const openAsk = appAsk?.kind === 'open' ? appAsk.open : null")
   const coachCall = chat.indexOf('const result = await callGemini(userText, placeholderId')
   check('the chat reads an open request before it asks the coach', ask > 0 && coachCall > 0 && ask < coachCall, { ask, coachCall })
   const openBranch = ask > 0 ? chat.slice(ask, ask + 1600) : ''
