@@ -14,6 +14,7 @@ import {
   COOKING_TIME_OPTIONS, FAVORITE_CUISINE_OPTIONS, BREAKFAST_STYLE_OPTIONS,
 } from '../onboarding-slots'
 import type { UserProfile } from '../types'
+import { STEP_TARGET_MIN, STEP_TARGET_MAX } from '../steps-target'
 
 const PROFILE_ANSWER_FIELDS = ['experience', 'recovery', 'conditioning', 'activity_level', 'step_target', 'meals_per_day', 'snacks', 'cooking_time', 'cuisines', 'breakfast_style'] as const
 type ProfileAnswerField = typeof PROFILE_ANSWER_FIELDS[number]
@@ -32,7 +33,7 @@ const SYNONYMS: Record<string, string[]> = {
   intermediate: ['experienced', 'intermediate', 'a few years', 'couple of years'],
   advanced: ['advanced', 'many years', 'years of training'],
   low: ['stretched thin', 'low', 'not sleeping', 'not sleeping well', 'not recovering', 'poor sleep', 'sleeping badly', 'stressed', 'exhausted', 'run down'],
-  moderate: ['getting by', 'moderate', 'okay', 'ok', 'average'],
+  moderate: ['getting by', 'moderate', 'average'],
   high: ['well rested', 'high', 'sleeping well', 'recovering well'],
   love: ['love it', 'love cardio', 'more cardio', 'enjoy cardio', 'like cardio'],
   tolerate: ["it's fine", 'fine with cardio', "don't mind cardio", 'tolerate'],
@@ -61,10 +62,36 @@ function optionsFor(field: ProfileAnswerField): Opt[] {
 }
 
 const has = (t: string, phrase: string) => new RegExp(`(?:^|[^a-z])${phrase.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:$|[^a-z])`).test(t)
+/**
+ * SAID AND MEANT (the lead's review, 5 Dec 2026): a phrase backs an option only where he says it, not where he denies
+ * it. "I'm not new to this", "not a beginner any more", "never been advanced": each occurrence with a no, not, never or
+ * n't in the three words before it, or "any more" / "anymore" / "no longer" after it, is not a backing.
+ */
+function says(t: string, phrase: string): boolean {
+  const re = new RegExp(`(?:^|[^a-z])(${phrase.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})(?=$|[^a-z])`, 'g')
+  for (const m of t.matchAll(re)) {
+    const before = t.slice(0, m.index! + m[0].length - m[1].length)
+    const after = t.slice(m.index! + m[0].length)
+    const negatedBefore = /\b(?:not|no|never|isn't|aren't|wasn't|ain't|nothing)\s+(?:(?:a|an|the|really|very|that|so|quite|too|exactly|at all)\s+){0,2}$|n't\s+(?:(?:a|an|the|really|very|that|so|quite|too)\s+){0,2}$/.test(before)
+    const negatedAfter = /^\s*(?:any ?more|no longer)\b/.test(after)
+    if (!negatedBefore && !negatedAfter) return true
+  }
+  return false
+}
 const listOf = (xs: string[]) => xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}`
 
+/** A cuisines change as HE said it (add these / take these off), so Apply works it out from the list as it is THEN. */
+export interface CuisineChange { removing: boolean; named: string[] }
+
+/** The favourite cuisines after his change, from the list as it is now (case-insensitive, no repeats). */
+export function applyCuisineChange(now: readonly string[] | null | undefined, c: CuisineChange): string[] {
+  const list = [...(now ?? [])]
+  const lower = c.named.map(x => x.toLowerCase())
+  return c.removing ? list.filter(x => !lower.includes(x.toLowerCase())) : [...list, ...c.named.filter(x => !list.some(y => y.toLowerCase() === x.toLowerCase()))]
+}
+
 export type ProfileAnswerPlan =
-  | { ok: true; field: ProfileAnswerField; patch: Partial<UserProfile>; before: Partial<UserProfile>; lead: string; rows: { field: string; before: string; after: string }[] }
+  | { ok: true; field: ProfileAnswerField; patch: Partial<UserProfile>; before: Partial<UserProfile>; lead: string; rows: { field: string; before: string; after: string }[]; cuisines?: CuisineChange }
   | { ok: false; reason: string }
 
 function currentWords(field: ProfileAnswerField, p: Partial<UserProfile>): string {
@@ -78,7 +105,8 @@ function currentWords(field: ProfileAnswerField, p: Partial<UserProfile>): strin
     case 'snacks': return p.include_snacks ? 'Yes' : 'No'
     case 'cooking_time': return COOKING_TIME_OPTIONS.find(o => o.value === (p.cooking_time_preference ?? 'moderate'))?.label ?? 'Moderate'
     case 'cuisines': return (p.favorite_cuisines ?? []).join(', ') || 'none'
-    case 'breakfast_style': return BREAKFAST_STYLE_OPTIONS.find(o => o.value === (p.breakfast_style ?? 'cooked'))?.label ?? 'Cooked'
+    // Unset is said as unset (the lead's review): Profile's box SHOWS "Cooked" for an unset answer, nothing reads it as one.
+    case 'breakfast_style': return BREAKFAST_STYLE_OPTIONS.find(o => o.value === p.breakfast_style)?.label ?? 'not set'
   }
 }
 
@@ -93,17 +121,18 @@ export function planProfileAnswer(profile: Partial<UserProfile>, fieldRaw: unkno
   const field = PROFILE_ANSWER_FIELDS.find(f => f === fieldRaw)
   if (!field) return { ok: false, reason: 'Which setting do you want changed?' }
   const t = ` ${String(said ?? '').toLowerCase().replace(/[’]/g, "'")} `
-  const hint = String(valueHint ?? '').toLowerCase()
+  void valueHint // the model's value is never read: his words decide (kept in the signature for the tool's shape)
   const column = COLUMN[field]
   let next: unknown
   let nextWords = ''
+  let cuisineChange: CuisineChange | undefined
 
   if (field === 'step_target') {
     const m = /(\d{1,2}(?:[,.]\d{3})+|\d{3,6}|\d{1,2}(?:\.\d)?\s*k)\s*(?:steps?)?/.exec(t.replace(/(\d),(\d{3})/g, '$1$2'))
     if (!m || !/steps?|target|goal/.test(t)) return { ok: false, reason: 'How many steps a day? Say a number, like 8,000.' }
     const raw = m[1].replace(/[,\s]/g, '')
     const n = /k$/.test(raw) ? Math.round(Number(raw.slice(0, -1)) * 1000) : Number(raw)
-    if (!Number.isFinite(n) || n < 1000 || n > 40000) return { ok: false, reason: 'Step targets are set between 1,000 and 40,000 a day here. Tell me a number in that range.' }
+    if (!Number.isFinite(n) || n < STEP_TARGET_MIN || n > STEP_TARGET_MAX) return { ok: false, reason: `The app sets step targets between ${STEP_TARGET_MIN.toLocaleString('en-GB')} and ${STEP_TARGET_MAX.toLocaleString('en-GB')} a day.` }
     next = n; nextWords = `${n.toLocaleString('en-GB')} steps`
   } else if (field === 'meals_per_day') {
     const m = /\b([234]|two|three|four)\s+meals?\b/.exec(t)
@@ -115,22 +144,24 @@ export function planProfileAnswer(profile: Partial<UserProfile>, fieldRaw: unkno
     if (!no && !yes) return { ok: false, reason: 'Snacks on or off?' }
     next = yes; nextWords = yes ? 'Yes' : 'No'
   } else if (field === 'cuisines') {
-    const named = FAVORITE_CUISINE_OPTIONS.filter(o => has(t, o.value.split(' /')[0].toLowerCase()) || has(t, o.label.split(' /')[0].toLowerCase())).map(o => o.value)
+    const named = FAVORITE_CUISINE_OPTIONS.filter(o => says(t, o.value.split(' /')[0].toLowerCase()) || says(t, o.label.split(' /')[0].toLowerCase())).map(o => o.value)
     if (named.length === 0) return { ok: false, reason: `Which cuisines: ${listOf(FAVORITE_CUISINE_OPTIONS.map(o => o.label))}?` }
     const now = profile.favorite_cuisines ?? []
-    const removing = /\b(?:remove|drop|no more|take off|not|don't like|stop)\b/.test(t)
-    const lower = named.map(c => c.toLowerCase())
-    const list = removing ? now.filter(c => !lower.includes(c.toLowerCase())) : [...now, ...named.filter(c => !now.some(x => x.toLowerCase() === c.toLowerCase()))]
+    // Taking one off needs a removal word: "add Thai, I'm not fussy" adds Thai (a bare "not" had taken it off).
+    const removing = /\b(?:remove|drop|no more|take off|take out|delete|don't like|do not like|stop|get rid of)\b/.test(t)
+    cuisineChange = { removing, named }
+    const list = applyCuisineChange(now, cuisineChange)
     next = list; nextWords = list.join(', ') || 'none'
   } else {
     const opts = optionsFor(field)
     // Each option by the LONGEST of its words he said; an option backed only by words inside another option's longer
     // phrase is not backed ("not sleeping well" is low recovery, never also "sleeping well").
-    const hits = opts.map(o => ({ o, w: [o.label.toLowerCase(), ...(SYNONYMS[String(o.value)] ?? [])].filter(w => has(t, w)).sort((a, b) => b.length - a.length)[0] }))
+    const hits = opts.map(o => ({ o, w: [o.label.toLowerCase(), ...(SYNONYMS[String(o.value)] ?? [])].filter(w => says(t, w)).sort((a, b) => b.length - a.length)[0] }))
       .filter((h): h is { o: Opt; w: string } => !!h.w)
     const backed = hits.filter(h => !hits.some(x => x !== h && x.w.length > h.w.length && x.w.includes(h.w))).map(h => h.o)
-    // The coach's choice wins among options his words back; never an option they do not.
-    const pick = backed.find(o => String(o.value) === hint) ?? (backed.length === 1 ? backed[0] : undefined)
+    // ONE OPTION HIS WORDS BACK, or he is asked (the lead's review, 5 Dec 2026: the model's choice never picks between
+    // two he backed, and never stands in for one he did not).
+    const pick = backed.length === 1 ? backed[0] : undefined
     if (!pick) return { ok: false, reason: `Which ${LABEL[field]}: ${listOf(opts.map(o => o.label))}?` }
     next = pick.value; nextWords = pick.label
   }
@@ -146,8 +177,8 @@ export function planProfileAnswer(profile: Partial<UserProfile>, fieldRaw: unkno
   const q = (w: string) => (optionsFor(field).length > 0 ? `"${w}"` : w)
   if (JSON.stringify(profile[column] ?? null) === JSON.stringify(next)) return { ok: false, reason: `Your ${LABEL[field]} is already ${q(nextWords)}.` }
   return {
-    ok: true, field, patch: { [column]: next } as Partial<UserProfile>, before,
-    lead: `Change your ${LABEL[field]} to ${q(nextWords)}? It's ${q(was)} now.`,
+    ok: true, field, patch: { [column]: next } as Partial<UserProfile>, before, ...(cuisineChange ? { cuisines: cuisineChange } : {}),
+    lead: `Change your ${LABEL[field]} to ${q(nextWords)}? It's ${was === 'not set' ? 'not set' : q(was)} now.`,
     rows: [{ field: LABEL[field].charAt(0).toUpperCase() + LABEL[field].slice(1), before: was, after: nextWords }],
   }
 }
@@ -156,4 +187,12 @@ export const PROFILE_ANSWER_WORDS = {
   done: (lead: string) => /^Turn snacks/.test(lead) ? lead.replace(/^Turn snacks (on|off)\?.*$/, 'Snacks are $1.') : lead.replace(/^Change your (.+?) to (.+?)\? It's .+ now\.$/, 'Your $1 is $2.'),
   failed: "That didn't save, so your profile is as it was.",
   undoStale: 'That setting has changed since, so I left it as it is.',
+  /** Taken back, and what that did to Profile's rebuild offer (the lead's review, 5 Dec 2026). */
+  undone: (lead: string, rebuild: 'withdrawn' | 'offered') => {
+    const m = /^Change your (.+?) to .+?\? It's (.+) now\.$/.exec(lead)
+    const back = m ? `Your ${m[1]} is back to ${m[2] === 'not set' ? 'not set' : m[2]}.` : 'That change was taken back.'
+    return rebuild === 'withdrawn'
+      ? `${back} The offer to rebuild your plan for the new answer is withdrawn.`
+      : `${back} Your plan was rebuilt for the new answer, so I've offered to rebuild it again for this one.`
+  },
 }

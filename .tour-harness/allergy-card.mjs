@@ -210,6 +210,16 @@ await say("I'm allergic to sesame by the way, is my chicken wrap ok?")
 all = await bubbles()
 check('8b. the app offers to record the sesame allergy', all.some(x => /^Shall I record your sesame allergy on your profile\?/i.test(x.text)), all.slice(-2))
 
+console.log('\n9. Having it, not fearing it; and an explicit pause comes first (the lead\'s review, 5 Dec 2026)\n')
+check('9a. a fresh chat (the plan pause wired, as the app wires it)', await open('daymove=1&pause=1'))
+await say("I'm worried about getting diabetes, what should I eat?")
+all = await bubbles()
+check('9b. a worry about a condition gets no condition card', !all.some(x => /^Shall I add .* to 'What a doctor has said to watch'/.test(x.text)), all.slice(-2))
+await say('I have high blood pressure, pause my plan')
+all = await bubbles()
+check('9c. "I have high blood pressure, pause my plan": the pause he asked for is offered, as one question', all.some(x => /^Pause your plan from today\? Nothing will be due or count as missed, and no workout reminders until you resume\./.test(x.text)) && !all.some(x => /Want me to Pause/.test(x.text)), all.slice(-2))
+await shoot('allergy-card-pause-first')
+
 console.log(`\n${ran} checks ran.`)
 ws.close(); chrome.kill(); server.close()
 if (failures > 0) { console.error(`${failures} check(s) failed.`); process.exit(1) }

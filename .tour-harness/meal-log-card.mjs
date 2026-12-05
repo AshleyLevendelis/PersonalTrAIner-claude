@@ -296,6 +296,23 @@ await ev(`(() => { const b = [...document.querySelectorAll('button')].reverse().
 await wait(2500)
 check('7c. Apply takes that entry off, the 250 stays', JSON.stringify(await waters()) === JSON.stringify([250]), await waters())
 
+// LOGGED AGAIN SINCE (the lead's review, 5 Dec 2026): the 500 is logged again, then the card's Undo is tapped. It must
+// refuse in words and leave one 500, never put a second one back.
+await ev(`window.__fakeDb.water_logs.push({ id: 'w-500b', profile_id: ${JSON.stringify(pid)}, date: ${JSON.stringify(day)}, amount_ml: 500, source: 'manual', client_id: null, created_at: '2026-12-04T13:00:00' })`)
+await ev(`(() => { const b = [...document.querySelectorAll('button')].reverse().find(x => /^Undo$/i.test((x.textContent || '').trim()) && !x.disabled); b && b.click() })()`)
+await wait(2000)
+check('7d. Undo after the 500 was logged again: refused in words', /That's been logged again since, so I left it as it is\./.test(await text()), (await text()).slice(-300))
+check('7e. ...and one 500 stays, never two', JSON.stringify(await waters()) === JSON.stringify([250, 500]), await waters())
+
+// CHECKED AT THE TAP: a card for an entry taken off elsewhere since turns stale, never "takes off" something gone.
+check('7f. "take the 250 ml water off": the card', (await say('take the 250 ml water off')) && (await wait(2500), /Take 250 ml of water at 09:00 off today's log\?/.test(await text())))
+await ev(`window.__fakeDb.water_logs = window.__fakeDb.water_logs.filter(r => r.id !== 'w-250')`)
+await ev(`(() => { const b = [...document.querySelectorAll('button')].reverse().find(x => (x.textContent || '').trim() === 'Apply' && !x.disabled); b && b.click() })()`)
+await wait(2500)
+const t7g = await text()
+check('7g. Apply on a card whose entry is already gone: it turns stale, never a "Taken off" receipt', !/Taken off: 250 ml of water/.test(t7g) && /This changed since I proposed it/.test(t7g.slice(-400)), t7g.slice(-300))
+await shoot('meal-log-card-water-stale')
+
 console.log(`\n${ran} checks ran.`)
 clearTimeout(watchdog)
 finishing = true

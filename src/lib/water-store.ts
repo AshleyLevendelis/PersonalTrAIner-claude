@@ -172,12 +172,20 @@ function mergePendingForProfile(profileId: string, serverRows: WaterLogRow[], da
  * a day for a year would re-download 1,400 rows to draw one ring.
  */
 export async function getLogsForDate(profileId: string, date: string): Promise<WaterLogRow[]> {
+  return (await readLogsForDate(profileId, date)).rows
+}
+
+/**
+ * The same read, saying whether the database answered (the lead's review, 5 Dec 2026): a failed read reads as "no
+ * water logged" through getLogsForDate, which is right for a ring and wrong for the chat deciding what to take off.
+ */
+export async function readLogsForDate(profileId: string, date: string): Promise<{ rows: WaterLogRow[]; readFailed: boolean }> {
   try {
     const { data, error } = await supabase.from('water_logs').select('*').eq('profile_id', profileId).eq('date', date)
     if (error) throw error
-    return mergePendingForProfile(profileId, (data ?? []) as WaterLogRow[], date)
+    return { rows: mergePendingForProfile(profileId, (data ?? []) as WaterLogRow[], date), readFailed: false }
   } catch {
-    return mergePendingForProfile(profileId, [], date)
+    return { rows: mergePendingForProfile(profileId, [], date), readFailed: true }
   }
 }
 

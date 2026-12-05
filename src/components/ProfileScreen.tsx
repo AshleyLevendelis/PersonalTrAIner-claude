@@ -53,7 +53,7 @@ import { checkFactConflict } from '@/lib/memory-reconcile'
 import { supabase } from '@/lib/supabase'
 import { computeGoalProgress } from '@/lib/goal-progress'
 import { GoalWeightSetter } from '@/components/GoalWeightSetter'
-import { derivedStepsTargetFor } from '@/lib/steps-target'
+import { derivedStepsTargetFor, STEP_TARGET_MIN, STEP_TARGET_MAX } from '@/lib/steps-target'
 import { TesterSection } from '@/components/profile/TesterSection'
 import { updateProfileField, saveMealsElsewhere } from '@/lib/profile-store'
 import { useAppearance } from '@/hooks/useAppearance'
@@ -1760,8 +1760,8 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
               <EditableTextField
                 value={profile.daily_step_target ?? undefined}
                 unit="steps"
-                min={1000}
-                max={50000}
+                min={STEP_TARGET_MIN}
+                max={STEP_TARGET_MAX}
                 placeholder={`${derivedStepsTargetFor(profile.activity_level).toLocaleString()} (from activity level)`}
                 onSave={n => savePatch({ daily_step_target: n })}
               />

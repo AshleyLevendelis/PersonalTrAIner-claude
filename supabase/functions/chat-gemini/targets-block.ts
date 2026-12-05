@@ -67,3 +67,20 @@ export function nutritionTargetsLines(macros: unknown, profile: unknown): string
   if (!daily) return `${energy}\n- Daily targets: NOT SET (no weight, height or sex given). See the line above about having no targets.`
   return `${energy}\n- Daily Calories: ${daily.calories} kcal\n- Protein: ${daily.protein}g | Carbs: ${daily.carbs}g | Fat: ${daily.fat}g`
 }
+
+/**
+ * A FACT THE APP SENT, or not (the lead's review, 5 Dec 2026): an empty context printed "Age: undefined years",
+ * "Originally undefined days/week" and "chose \"undefined\" split", and a missing session length became an invented
+ * 45-60. A fact that is missing is left out of the prompt, never printed as a word.
+ */
+export function knownFact(v: unknown): boolean {
+  if (v === null || v === undefined) return false
+  if (typeof v === 'number') return Number.isFinite(v)
+  if (typeof v === 'string') return v.trim() !== '' && !/^(?:undefined|null|nan)$/i.test(v.trim())
+  return true
+}
+
+/** One "- Label: value" line per fact the app sent; nothing for one it did not. */
+export function knownFactLines(facts: [string, unknown, string?][]): string {
+  return facts.filter(([, v]) => knownFact(v)).map(([label, v, suffix]) => `- ${label}: ${v}${suffix ?? ''}\n`).join('')
+}

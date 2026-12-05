@@ -44,6 +44,10 @@ const STEP_TARGETS: Record<ActivityLevel, number> = {
 }
 
 /** The band for a stated activity level. Exported for the settings UI, which shows what the default WOULD be beside the override box. */
+/** THE APP'S ONE STEP-TARGET RANGE, Profile's box and the coach's card alike (the lead's review, 5 Dec 2026: 50,000 there, 40,000 here). */
+export const STEP_TARGET_MIN = 1000
+export const STEP_TARGET_MAX = 50000
+
 export function derivedStepsTargetFor(activityLevel: ActivityLevel | undefined | null): number {
   return (activityLevel && STEP_TARGETS[activityLevel]) || STEP_TARGETS.moderate
 }

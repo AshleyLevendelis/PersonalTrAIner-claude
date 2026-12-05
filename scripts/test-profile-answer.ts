@@ -44,8 +44,26 @@ check('a step target change offers no rebuild', inv(plan('step_target', 'set my 
 // the offer only once the write landed.
 const chat = readFileSync('src/components/ChatAssistant.tsx', 'utf8').replace(/\/\/.*$/gm, '')
 const ex = chat.slice(chat.indexOf("row.kind === 'propose_profile_answer'"), chat.indexOf("row.kind === 'propose_water_target'", chat.indexOf("row.kind === 'propose_profile_answer'")))
-const iInv = ex.indexOf('detectPlanInvalidation(profile, p.patch)'), iW = ex.indexOf('updateProfileField(profile.id, p.patch)'), iOff = ex.indexOf('onPlanInvalidated?.(invalidation)')
+const iInv = ex.indexOf('detectPlanInvalidation(profile, patch)'), iW = ex.indexOf('updateProfileField(profile.id, patch)'), iOff = ex.indexOf('onPlanInvalidated?.(invalidation)')
 check('Apply: invalidation read before the write, offer after it, and only when it saved', iInv > 0 && iW > iInv && iOff > iW && /if \(ok\) \{[^}]*onPlanInvalidated\?\.\(invalidation\)/.test(ex), { iInv, iW, iOff })
+
+// SAID AND MEANT, AND HIS WORDS ALONE (the lead's review, 5 Dec 2026).
+check('"I\'m not new to this, put me as intermediate": intermediate, never beginner', JSON.stringify(patchOf(plan('experience', "I'm not new to this, put me as intermediate"))) === '{"training_experience":"intermediate"}')
+check('"not a beginner any more": asked, never beginner', !plan('experience', 'I am not a beginner any more').ok)
+check('"ok, change my cooking to quick": quick (the "ok" is filler)', JSON.stringify(patchOf(plan('cooking_time', 'ok, change my cooking to quick'))) === '{"cooking_time_preference":"quick"}')
+check('"ok, change my recovery to high": high, never also moderate', JSON.stringify(patchOf(plan('recovery', 'ok, change my recovery to high'))) === '{"recovery_capacity":"high"}')
+check('"add Thai, I\'m not fussy": Thai ADDED, never taken off', (() => { const r = planProfileAnswer({ ...P, favorite_cuisines: ['Thai'] }, 'cuisines', '', "add Thai, I'm not fussy"); const r2 = plan('cuisines', "add Thai, I'm not fussy"); return !r.ok && /already/.test((r as { reason: string }).reason) && r2.ok && JSON.stringify(r2.patch).includes('Thai') })())
+check('two options his words back ("low or moderate"): asked, whatever the model picks', !plan('recovery', 'somewhere between low and moderate', 'low').ok)
+check('the model\'s hint never stands in for his words ("change my recovery", hint high): asked', !plan('recovery', 'change my recovery', 'high').ok)
+check('an unset breakfast is said as unset, never "It\'s Cooked now"', (() => { const r = planProfileAnswer({ ...P, breakfast_style: undefined }, 'breakfast_style', '', 'I usually skip breakfast'); return r.ok && /It's not set now\.$/.test(r.lead) && !/Cooked/.test(r.lead) })(), planProfileAnswer({ ...P, breakfast_style: undefined }, 'breakfast_style', '', 'I usually skip breakfast'))
+
+// THE CUISINES ARE WORKED OUT AT THE TAP, from the list as it is then (the lead's review, 5 Dec 2026).
+{
+  const { applyCuisineChange } = await import('../src/lib/coach-routes/profile-answer')
+  check('a cuisine added on Profile since the card is kept when the card adds Thai', JSON.stringify(applyCuisineChange(['Italian', 'Indian'], { removing: false, named: ['Thai'] })) === '["Italian","Indian","Thai"]')
+  check('...and taking one off leaves the rest of the live list alone', JSON.stringify(applyCuisineChange(['Italian', 'Indian', 'Thai'], { removing: true, named: ['thai'] })) === '["Italian","Indian"]')
+  check('Apply patches cuisines from the LIVE list, never the card\'s copy', /if \(p\.cuisines\)[\s\S]{0,200}patch = \{ favorite_cuisines: applyCuisineChange\(profile\.favorite_cuisines, p\.cuisines\) \}/.test(ex))
+}
 
 console.log(`\n${ran} checks ran, ${failures} failed.`)
 if (failures > 0) process.exit(1)

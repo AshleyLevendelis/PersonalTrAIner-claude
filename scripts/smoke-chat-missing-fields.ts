@@ -16,10 +16,12 @@ function computeSlotBudgets(m: unknown, mealsPerDay: number, snacks: boolean, sk
 
 const realFetch = globalThis.fetch;
 let lastPrompt = "";
+let lastSystem = "";
 globalThis.fetch = async (input: any, init?: any) => {
   const url = typeof input === "string" ? input : input.url;
   if (url.includes("generativelanguage")) {
     lastPrompt += typeof init?.body === "string" ? init.body : "";
+    try { const b = JSON.parse(init.body); const sys = (b.systemInstruction?.parts ?? b.system_instruction?.parts ?? []).map((p: any) => p.text ?? "").join("\n"); if (sys) lastSystem = sys; } catch { /* not JSON */ }
     return new Response(JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: "Let's get your session done." }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1, totalTokenCount: 2 } }), { headers: { "Content-Type": "application/json" } });
   }
   if (url.startsWith("http://fake-supabase")) return new Response("[]", { headers: { "Content-Type": "application/json" } });
@@ -37,6 +39,7 @@ const check = (name: string, ok: boolean, detail: unknown = "") => { ran++; if (
 let caller = 0;
 async function turn(message: string, context: unknown) {
   lastPrompt = "";
+  lastSystem = "";
   caller++;
   const res = await handler!(new Request("http://x/", { method: "POST", headers: { "Content-Type": "application/json", "x-forwarded-for": `10.0.0.${caller}` }, body: JSON.stringify({ message, profile_id: "00000000-0000-0000-0000-000000000001", history: [], context }) }));
   return { status: res.status, body: await res.json().catch(() => ({})) as Record<string, any> };
@@ -52,6 +55,18 @@ for (const [label, ctx] of SHAPES) {
     check(`A. ${label}: "${m}" is answered, never a 500`, r.status === 200 && typeof r.body.reply === "string" && !r.body.error, r);
   }
 }
+// NOTHING PRINTED AS A WORD THE APP NEVER SENT (the lead's review, 5 Dec 2026): an empty context had printed "Age:
+// undefined years", "Originally undefined days/week", "chose \"undefined\" split", four bare "undefined" lines and an
+// invented 45-60 minute session. Every shape: no undefined, NaN or a printed null in the coach's instructions.
+const PRINTED_NOTHING = /\bundefined\b|\bNaN\b|: null\b|"null"|\bnull (?:years|cm|kg|days|minutes|kcal)\b/;
+for (const [label, ctx] of SHAPES) {
+  await turn("what should I do today?", ctx);
+  const bad = lastSystem.split("\n").filter(l => PRINTED_NOTHING.test(l)).map(l => l.slice(0, 120));
+  check(`A. ${label}: the instructions print no undefined, NaN or null`, lastSystem.length > 1000 && bad.length === 0, bad);
+  check(`A. ${label}: ...and never invent a session length`, lastSystem.length > 1000 && !/has 45-60 minutes per session|session duration is "45-60 minutes"|Session Duration: 45-60/.test(lastSystem));
+}
+// The detector proven on what it must catch, so it cannot go vacuous.
+check("A. the detector catches the old lines", ["- Age: undefined years | Gender: undefined", 'The user explicitly chose "undefined" split.', "undefined", "- Weight: null kg"].every(l => PRINTED_NOTHING.test(l)));
 await turn("how much protein should I eat?", { ...NO_BODY, macros: { calories: null, protein: 120 } });
 check("A. a half-filled targets object counts as none: never 'undefined kcal' or 'null kcal'", /HAVE NO CALORIE OR MACRO TARGETS YET/.test(lastPrompt) && !/(?:undefined|null|NaN) kcal|(?:undefined|null)g (?:protein|carbs|fat)/.test(lastPrompt));
 await turn("how much protein should I eat?", NO_BODY);

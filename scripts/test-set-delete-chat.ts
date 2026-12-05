@@ -23,5 +23,12 @@ check('a set number that is not there: asked, naming what is', /^I can't see set
 check('nothing logged today: says so and where another day is handled', /^I can't see any sets logged today\./.test(String((decideSetDelete({ exercisePhrase: 'bench', userSaid: 'delete my bench set', todayLogs: [] }) as { say: string }).say)))
 check('a bodyweight set and a hold read plainly', setLine(row('Pull-Ups', 1, 0, 8, { is_bodyweight: true })) === 'Set 1 · bodyweight × 8' && setLine(row('Plank', 2, 0, 40, { unit: 'seconds', is_bodyweight: true })) === 'Set 2 · 40 s')
 
+// HIS WORDS NAME THE EXERCISE (the lead's review, 5 Dec 2026): the model's name only breaks a tie.
+check('"delete my last set of bench" with the model naming curls: bench, from his words', (at(pick('curls', 'delete my last set of bench')) as unknown[])[0] === 'Barbell Bench Press', at(pick('curls', 'delete my last set of bench')))
+check('"delete my squat set", only curls logged, the model saying curls: asked, never a curls set', decideSetDelete({ exercisePhrase: 'curls', userSaid: 'delete my squat set', todayLogs: [row('Dumbbell Curls', 1, 12, 12)] }).kind === 'ask')
+check('"delete the last set", one exercise logged: that exercise\'s last set (no name needed)', (decideSetDelete({ exercisePhrase: '', userSaid: 'delete the last set', todayLogs: [row('Dumbbell Curls', 1, 12, 12), row('Dumbbell Curls', 2, 12, 10)] }) as { row?: ExerciseSetLog }).row?.set_number === 2)
+check('two presses logged, "my last press set", the model says bench: the tie broken to bench', (() => { const L = [...LOGS, row('Overhead Press', 1, 40, 8)]; const d = decideSetDelete({ exercisePhrase: 'bench', userSaid: 'delete my last press set', todayLogs: L }); return d.kind === 'delete' && d.row.exercise_name === 'Barbell Bench Press' })())
+check('...and with no model name, asked which of the two presses', /^Which exercise is the set on: Barbell Bench Press or Overhead Press\?$/.test(String((decideSetDelete({ exercisePhrase: '', userSaid: 'delete my last press set', todayLogs: [...LOGS, row('Overhead Press', 1, 40, 8)] }) as { say?: string }).say)))
+
 console.log(`\n${ran} checks ran, ${failures} failed.`)
 if (failures > 0) process.exit(1)

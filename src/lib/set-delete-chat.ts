@@ -37,24 +37,45 @@ function setFromWords(said: string): { n?: number; last?: boolean; warmup?: bool
   return { warmup }
 }
 
+// Words of a request that never name an exercise (so "delete my last set" names none, "delete my squat set" names squat).
+const NOT_AN_EXERCISE = new Set(['delete', 'remove', 'take', 'off', 'set', 'sets', 'last', 'final', 'latest', 'extra', 'most', 'recent', 'my', 'the', 'that', 'this', 'one', 'a', 'an', 'of', 'on', 'from', 'today', 'todays', 'please', 'logged', 'log', 'wrong', 'mistake', 'by', 'accidentally', 'it', 'i', 'did', 'didn', 't', 'do', 'not', 'just', 'warm', 'up', 'warmup', 'warmups', 'ups', 'number', 'can', 'you', 'could', 'undo', 'scrap', 'drop', 'get', 'rid', 'was', 'and', 'for', 'to', 'in', 'again', 'twice', 'double', 'thanks', 'cheers', 'oops', 'actually', 'is', 'there', 'second', 'third', 'fourth', 'fifth', 'sixth', 'first', 'st', 'nd', 'rd', 'th', 'kg', 'reps', 'rep', 'x'])
+const stem = (w: string) => w.replace(/(?:es|s)$/, '')
+const contentWords = (said: string) => said.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(w => w.length > 1 && !NOT_AN_EXERCISE.has(w) && !/^\d+$/.test(w)).map(stem)
+// Generic words a name shares with many others: never enough on their own to say which.
+const GENERIC = new Set(['barbell', 'dumbbell', 'cable', 'machine', 'smith', 'with', 'seated', 'standing', 'single', 'arm', 'leg', 'one', 'kettlebell', 'band', 'weighted', 'assisted'])
+
+/**
+ * Which exercise on today's log HIS WORDS name (the lead's review, 5 Dec 2026, the 15 Sep rule): every logged name
+ * scored by its distinctive words that he said. The model's phrase only breaks a tie between names his words back.
+ */
+function namesHeSaid(said: string, names: string[]): { matched: string[]; namedSomething: boolean } {
+  const his = new Set(contentWords(said))
+  const scored = names.map(n => ({ n, score: n.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(w => w.length > 2 && !GENERIC.has(w)).map(stem).filter(w => his.has(w)).length }))
+  const best = Math.max(0, ...scored.map(x => x.score))
+  return { matched: best > 0 ? scored.filter(x => x.score === best).map(x => x.n) : [], namedSomething: his.size > 0 }
+}
+
 export function decideSetDelete(input: { exercisePhrase: string; userSaid: string; todayLogs: readonly ExerciseSetLog[] }): SetDeleteDecision {
   const logs = input.todayLogs.filter(l => !!l.exercise_name)
   const names = [...new Set(logs.map(l => l.exercise_name))]
   const list = (xs: string[]) => xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}`
   if (names.length === 0) return { kind: 'ask', say: "I can't see any sets logged today. Sets from another day are taken off in Session history, where the whole session can be deleted." }
-  let name: string | null = null
+  const { matched, namedSomething } = namesHeSaid(input.userSaid, names)
+  let name: string | null = matched.length === 1 ? matched[0] : null
   const phrase = (input.exercisePhrase || '').trim()
-  if (phrase) {
-    const res = resolveExerciseName(phrase, names)
+  // A TIE HIS WORDS LEAVE: the model's phrase may settle it among the names he backed (or among all, when he named none).
+  if (!name && phrase && (matched.length > 1 || !namedSomething)) {
+    const pool = matched.length > 1 ? matched : names
+    const res = resolveExerciseName(phrase, pool)
     const cands = res.resolution === 'resolved' ? [res.exerciseName] : res.resolution === 'ambiguous' ? res.candidates.map(c => c.name) : []
-    const onLog = [...new Set(cands.filter(n => names.includes(n)))]
+    const onLog = [...new Set(cands.filter(n => pool.includes(n)))]
     if (onLog.length === 1) name = onLog[0]
   }
   // A NAME HE GAVE THAT IS NOT ON TODAY'S LOG IS ASKED ABOUT, never read as the one exercise that is ("delete my squat
-  // set" with only curls logged must not take a curls set off).
-  if (!name && phrase) return { kind: 'ask', say: `I can't see ${phrase} on today's log. Which exercise is the set on: ${list(names)}?` }
-  if (!name && names.length === 1) name = names[0]
-  if (!name) return { kind: 'ask', say: `Which exercise is the set on: ${list(names)}?` }
+  // set" with only curls logged must not take a curls set off, whatever the model names).
+  if (!name && namedSomething && matched.length === 0) return { kind: 'ask', say: `I can't see ${phrase || 'that'} on today's log. Which exercise is the set on: ${list(names)}?` }
+  if (!name && !namedSomething && names.length === 1) name = names[0]
+  if (!name) return { kind: 'ask', say: `Which exercise is the set on: ${list(matched.length > 1 ? matched : names)}?` }
   const want = setFromWords(input.userSaid)
   const mine = logs.filter(l => l.exercise_name === name && (want.warmup ? !!l.is_warmup : !l.is_warmup))
   const ordered = [...mine].sort((a, b) => a.set_number - b.set_number || (a.drop_index ?? 0) - (b.drop_index ?? 0))

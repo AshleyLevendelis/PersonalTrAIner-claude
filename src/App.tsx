@@ -3084,6 +3084,21 @@ function App() {
     }
   }
   const closeRebuildDialog = () => setPlanInvalidation(null)
+  // A PROFILE ANSWER TAKEN BACK FROM THE CHAT (the lead's review, 5 Dec 2026). Its Apply raised Profile's rebuild offer;
+  // its Undo must not leave that offer standing for an answer he no longer has, nor a plan rebuilt for it unsaid. An
+  // offer not yet taken is withdrawn; a plan already rebuilt for that answer is offered the rebuild back, for the old one.
+  const lastRebuiltField = useRef<string | null>(null)
+  useEffect(() => { if (rebuildDoneFor) lastRebuiltField.current = rebuildDoneFor.field }, [rebuildDoneFor])
+  const handleProfileAnswerUndone = (before: Partial<UserProfile>): 'withdrawn' | 'offered' | 'none' => {
+    const field = Object.keys(before)[0]
+    if (planInvalidation && planInvalidation.field === field && rebuildDoneFor !== planInvalidation) { setPlanInvalidation(null); return 'withdrawn' }
+    if (profile && lastRebuiltField.current === field) {
+      const back = detectPlanInvalidation(profile, before)
+      lastRebuiltField.current = null
+      if (back) { setRebuildDoneFor(null); setPlanInvalidation(back); return 'offered' }
+    }
+    return 'none'
+  }
   // "LEAVE IT AS IT IS" LEAVES IT (his ruling 14 Nov 2026, "Undo the goal change"): a goal is saved before this question
   // and moves the calorie targets at once (1,810 to 1,448 kcal measured), so declining puts the old goal back and the
   // targets follow it through the same effect. Every other field's "leave it" keeps the saved answer, as before.
@@ -3866,6 +3881,7 @@ function App() {
               onAdaptationsChanged={refreshAdaptations}
               onEndAdaptation={handleEndAdaptation}
               onPlanInvalidated={setPlanInvalidation}
+              onProfileAnswerUndone={handleProfileAnswerUndone}
               kitController={kitController}
               macros={macros}
               exercisePlan={exercisePlan}

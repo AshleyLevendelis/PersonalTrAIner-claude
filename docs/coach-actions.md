@@ -44,7 +44,7 @@ screen counterpart are in `docs/coach-screen-parity.md`.
 | `propose_cardio_session` | yes | a card (`propose_cardio_session`) | never off a maybe |
 | `propose_missed_session` | yes | a card (`propose_missed_session`) | (no words rule: a past day only; offer-still-holds refuses a trained day) |
 | `propose_own_workout` | yes | a card (`propose_own_workout`) | (no words rule: only exercises he named or agreed to (the prompt); the card lists every one, and the day, before Apply) |
-| `propose_rest_day` | yes | a card (`propose_rest_day`) | never when asked "from now on";  |
+| `propose_rest_day` | yes | a card (`propose_rest_day`) | never when asked "from now on"; never once working sets are logged today |
 | `propose_session_activity_swap` | yes | a card (`propose_session_activity_swap`) | never when asked "from now on"; never off a maybe |
 | `propose_session_kind_today` | yes | a card (`propose_session_kind_today`) | never when asked "from now on" |
 | `propose_session_length` | yes | a card (`propose_session_length`) | never off one occasion |
@@ -61,8 +61,8 @@ screen counterpart are in `docs/coach-screen-parity.md`.
 | `propose_concurrent_activity` | yes | a card (`propose_concurrent_activity`) | never off one occasion; never off a maybe |
 | `propose_equipment_adaptation` | yes | a card (`propose_equipment_adaptation`) | never when asked to hold or pause |
 | `propose_goal_change` | yes | a card (`propose_goal_change`) | (no words rule: a goal is lasting by nature; "instead" is not an occasion) |
-| `propose_injury_adaptation` | yes | a card (`propose_injury_adaptation`) |  |
-| `propose_injury_as_lasting` | yes | a card (`propose_injury_as_lasting`) | never off one occasion;  |
+| `propose_injury_adaptation` | yes | a card (`propose_injury_adaptation`) | say which kind of pain it is, never sharp, one-sided or getting worse |
+| `propose_injury_as_lasting` | yes | a card (`propose_injury_as_lasting`) | never off one occasion; say which kind of pain it is, never sharp, one-sided or getting worse |
 | `propose_injury_recovered` | yes | a card (`propose_injury_recovered`) | (no words rule: ends a change he has; nothing new is added) |
 | `propose_kit_change` | yes | a card (`propose_kit_change`) | never off one occasion |
 | `propose_plan_pause` | yes | a card (`propose_plan_pause`) | (no words rule: a pause asked for or offered after a red flag; resume is one tap) |

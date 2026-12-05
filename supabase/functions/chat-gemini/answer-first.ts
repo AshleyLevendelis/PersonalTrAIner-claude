@@ -28,8 +28,11 @@ export function askedAQuestion(message: string): boolean {
   if (last.endsWith("?") || QUESTION_LEAD.test(last)) return true;
   // A QUESTION WITH A SHORT REMARK AFTER IT (AI testers, 4 Dec 2026: "should I add another set to the last exercise I
   // did? felt easy" went to the card with no answer): still a question, unless the remark is itself a request.
+  // ...and a POLITE REQUEST with a remark after it is still a request (the lead's review, 5 Dec 2026: "can you swap my
+  // squats? thanks" and "Could you move it to Friday? I'm busy" had become questions with an answer above the card).
   const prev = sentences.pop();
-  return !!prev && prev.trim().endsWith("?") && last.trim().split(/\s+/).length <= 6 && !/^\s*(?:do|add|swap|change|make|put|give|set|move|log)\b/i.test(last);
+  if (!prev || !prev.trim().endsWith("?") || POLITE_REQUEST.test(prev)) return false;
+  return last.trim().split(/\s+/).length <= 6 && !/^\s*(?:do|add|swap|change|make|put|give|set|move|log)\b/i.test(last);
 }
 
 export const ANSWER_FIRST_NUDGE =
@@ -46,6 +49,10 @@ export const ANSWER_FIRST_NUDGE =
 // "you've done every set"), so the answers vanished and the card came alone. "It's done", "Done -" and "your session has
 // been moved" are still refused by detectPlanClaim below.
 const DID_SOMETHING = /\b(?:i'?ve|i have|i'?ll|i will|i'?m going to|we'?ve|we have)\b|^\s*(?:done|all done|all set|sorted)\b/i;
+// A CLAIM WITH NO SUBJECT (the lead's review, 5 Dec 2026): "Swapped your squats for goblet squats." and "Yes, added a
+// set to your bench." say a change was made, with no "I" for the line above to catch. A past-tense change verb that
+// OPENS a sentence (or follows a yes) and acts on something is a claim; "the bar moved fast" never opens one.
+const SUBJECTLESS_CLAIM = /(?:^|[.!;:]\s+|\b(?:yes|yep|sure|ok(?:ay)?|right|great|done)[,!.:-]?\s+)(?:swapped|switched|changed|moved|added|removed|dropped|replaced|logged|updated|booked|scheduled|deleted|cut|reduced|increased|lowered|raised|lightened|shortened|rebuilt|paused|saved|set up|put)\s+(?:your|the|it|that|them|this|these|those|you|in|a|an|one|two|three|some|every|all|today|tomorrow)\b/i;
 
 /** Why an answer may not be used, or null when it may. */
 export function answerProblem(text: string): string | null {
@@ -55,7 +62,7 @@ export function answerProblem(text: string): string | null {
   // The offer's own figures (calories, grams, weights, sets, reps) are the app's; a duration or distance in advice is not.
   if (/\d\s*(?:kcal|cal(?:orie)?s?\b|g\b|grams?\b|kg\b|kilos?\b|lbs?\b|sets?\b|reps?\b|x\s*\d)/i.test(t)) return "carries a number";
   if (t.includes("?")) return "asks a question";
-  if (DID_SOMETHING.test(t) || detectPlanClaim(t)) return "says something was done";
+  if (DID_SOMETHING.test(t) || SUBJECTLESS_CLAIM.test(t) || detectPlanClaim(t)) return "says something was done";
   return null;
 }
 

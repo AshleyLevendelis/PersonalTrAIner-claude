@@ -26,5 +26,15 @@ check('water with no amount and several logged: asked which, each with its time'
 check('water by an amount not logged: asked, naming what is', /^I can't see 750 ml logged today\./.test(String(ids(water('750 ml', 'take the 750 ml off')))))
 check('nothing logged: said plainly', /^I can't see any meals logged today\.$/.test(String(ids(meal('lunch', 'take my lunch off', [])))))
 
+// HIS WORDS DECIDE, the model's item only breaks a tie (the lead's review, 5 Dec 2026).
+check('"take my dinner off" with the model\'s item "lunch": dinner, never lunch', JSON.stringify(ids(meal('lunch', 'take my dinner off', [...EVENTS, ev('dinner', 'Steak and chips', 700, 'f')]))) === '["f"]')
+check('"lunch leftovers for dinner, take dinner off": the slot he named to take off', JSON.stringify(ids(meal('lunch', 'I had lunch leftovers for dinner, take dinner off', [...EVENTS, ev('dinner', 'Steak and chips', 700, 'f')]))) === '["f"]')
+check('water: his 500 over the model\'s 250', JSON.stringify(ids(water('250 ml', 'take the 500 ml water off'))) === '["w2"]')
+check('a food he named that is not logged, with one meal logged: asked, never that meal', /^I can't see that on today's log\./.test(String(ids(meal('pizza', 'remove the pizza', [ev('lunch', 'Chicken wrap', 520, 'b')])))))
+check('the model\'s item breaks a tie his words leave ("my snack", the model says "banana")', JSON.stringify(ids(meal('banana', 'delete my snack'))) === '["d"]')
+check('...but never names a dish he did not ("remove the pizza", the model says "banana"): asked', /^I can't see that on today's log\./.test(String(ids(meal('banana', 'remove the pizza')))))
+
+check('"remove my dinner, it was lunch leftovers": the slot after the removal word, never the first slot named', JSON.stringify(ids(meal('', 'remove my dinner, it was lunch leftovers', [...EVENTS, ev('dinner', 'Steak and chips', 700, 'f')]))) === '["f"]')
+
 console.log(`\n${ran} checks ran, ${failures} failed.`)
 if (failures > 0) process.exit(1)

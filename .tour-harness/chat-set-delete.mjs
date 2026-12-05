@@ -64,4 +64,29 @@ await wait(2000)
 check('8. Undo puts set 2 back with the same weight and reps', JSON.stringify(await rows(from)) === JSON.stringify(before), await rows(from))
 await shoot('chat-set-delete-undone')
 
+// 9. AS THE GRID'S DELETE DOES, THE REST UNDER THAT SET GOES (the lead's review, 5 Dec 2026). A set ticked on the grid's
+// own row starts the rest that waits for the next set (the session record, the one engine); the chat takes that set off
+// and the rest must go with it.
+const record = () => ev(`(() => { try { const k = Object.keys(localStorage).find(k => k.startsWith('fitplan_active_session_v1:')); const m = k ? JSON.parse(localStorage.getItem(k)) : {}; return Object.values(m).sort((a, b) => String(b.lastActivityIso).localeCompare(String(a.lastActivityIso)))[0] ?? null } catch (e) { return null } })()`)
+await ev(`location.hash = '#/tab/exercise'`); await wait(1800)
+// An exercise with three or more working rows and nothing logged on it yet.
+const fresh = await ev(`(() => { const logged = new Set((window.__fakeDb?.exercise_set_logs ?? []).filter(r => !r.deleted_at).map(r => r.exercise_name)); const c = [...document.querySelectorAll('[data-exercise-name]')].find(x => !logged.has(x.getAttribute('data-exercise-name')) && x.querySelectorAll('[data-testid="working-row"]').length >= 3); return c ? c.getAttribute('data-exercise-name') : null })()`)
+const cardOf = `[...document.querySelectorAll('[data-exercise-name]')].find(x => x.getAttribute('data-exercise-name') === ${JSON.stringify(fresh)})`
+if (fresh) {
+  const needs = await ev(`${cardOf}.querySelectorAll('[data-testid="working-row"]')[0].getAttribute('data-needs-weight') === 'true'`)
+  if (needs) await ev(`(() => { const i = ${cardOf}.querySelectorAll('[data-testid="working-row"]')[0].querySelector('input'); const s = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; s.call(i, '10'); i.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  await clickAt(`[...${cardOf}.querySelectorAll('[data-testid="working-row"]')[0].querySelectorAll('button')].find(b => /^save set/i.test(b.getAttribute('aria-label') || ''))`)
+  await wait(1200)
+}
+const rest9 = await record()
+check('9a. set 1 ticked on the grid\'s own row: its rest is running, waiting for set 2', !!fresh && !!rest9?.restEndsAt && rest9.restLabel === fresh && rest9.restTargetSetNumber === 2, { fresh, rest: rest9 && { label: rest9.restLabel, next: rest9.restTargetSetNumber } })
+await ev(`window.__setDeleteExercise = ${JSON.stringify(fresh)}`)
+await ev(`location.hash = '#/tab/chat'`); await wait(1500)
+await say(`delete my first set of ${fresh}`)
+await until(() => ev(`(() => { const c = [...document.querySelectorAll('[data-testid="proposal-card"]')].pop(); return c ? c.innerText : null })()`), v => !!v && v.includes(`Take ${fresh}: Set 1`), 40)
+await ev(`(() => { const b = [...document.querySelectorAll('button')].filter(x => /^Apply$/i.test(x.textContent.trim())).pop(); b && b.click() })()`)
+await wait(2000)
+const rest9b = await record()
+check('9b. the chat takes set 1 off, and the rest that waited on it is cancelled, as the grid\'s own delete does', (await ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.exercise_name === ${JSON.stringify(fresh)} && !r.deleted_at).length`)) === 0 && !rest9b?.restEndsAt, rest9b && { ends: rest9b.restEndsAt })
+
 await finish('One set comes off today\'s log from the chat, named first, with an Undo.')

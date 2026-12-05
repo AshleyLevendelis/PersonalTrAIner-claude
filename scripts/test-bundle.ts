@@ -978,7 +978,10 @@ console.log('\n3. Nothing has crept back up')
   // MOVED 4 Dec 2026 by Builder E8: 3850 -> 3875, Batch 2 (the chat takes a meal, water or a set back off, sets the water
   // target and ten Profile answers; each its own lazily loaded reader). MEASURED 3869 with them. First paint unchanged
   // (685 of 686: the timer engine's one helper moved out of the chat's timer reader to keep it so).
-  const TOTAL_BUDGET_KB = 3875
+  // MOVED 5 Dec 2026 by Builder E8: 3875 -> 3890, the lead's review of Batch 2 (the cards re-checked at the tap, his words
+  // deciding, the profile Undo's rebuild offer, a whole-app range for water and steps). MEASURED 3879 that day; the tap
+  // checks were split into their own chunk first, so first paint stays 685 of 686.
+  const TOTAL_BUDGET_KB = 3890
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

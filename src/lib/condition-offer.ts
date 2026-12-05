@@ -20,10 +20,27 @@ const ABOUT_HIM = /\b(?:i've|i have|i had|i'm|i am|i was|i got|i take|i started|
 const DENIED = /\b(?:don't|do not|no longer|never|isn't|not|without)\s+(?:have\s+|got\s+|on\s+|take\s+|a\s+)?(?:\w+\s+)?(?:high blood pressure|hypertension|diabet\w*|pre-?diabet\w*|heart|blood thinners?|warfarin)|\bmy (?:dad|mum|mom|mother|father|wife|husband|partner|son|daughter|brother|sister|nan|gran|grandma|grandad|friend)\b/
 
 /** The Profile conditions (never pregnancy) his message says he has, in the options' order; [] when none or denied. */
+// HAVING IT, NOT FEARING IT (the lead's review, 5 Dec 2026): "worried about getting diabetes", "trying to prevent
+// diabetes", "not sure if I have diabetes" and "diabetes runs in my family" say nothing he has. A worry, a risk, a doubt
+// or a family history in the same sentence before the condition (or "runs in" after it) is not a statement of having it.
+const HEDGE_BEFORE = /(?:worr(?:ied|y|ying)|scared|afraid|concerned|nervous|anxious|prevent(?:ing)?|avoid(?:ing)?|risk|chance|not sure|unsure|don't know|do not know|wonder(?:ing)?|might|may|could|whether|in case|family history|getting|developing|heading (?:for|towards)|borderline\?|test(?:ed)? for|check(?:ed)? for)\b[^.?!]*$/
+const HEDGE_AFTER = /^[^.?!]{0,30}\b(?:runs in|in (?:the|my) family|risk)\b/
+
+function saysHeHas(t: string, re: RegExp): boolean {
+  const g = new RegExp(re.source, 'g')
+  for (const m of t.matchAll(g)) {
+    const sentenceStart = Math.max(t.lastIndexOf('.', m.index!), t.lastIndexOf('?', m.index!), t.lastIndexOf('!', m.index!)) + 1
+    const before = t.slice(sentenceStart, m.index!)
+    const after = t.slice(m.index! + m[0].length)
+    if (!HEDGE_BEFORE.test(before) && !HEDGE_AFTER.test(after)) return true
+  }
+  return false
+}
+
 export function conditionsSaid(text: string): string[] {
   const t = (text ?? '').toLowerCase().replace(/[’]/g, "'")
   if (!ABOUT_HIM.test(t) || DENIED.test(t)) return []
-  return SAID_CONDITION.filter(([, re]) => re.test(t)).map(([code]) => code)
+  return SAID_CONDITION.filter(([, re]) => saysHeHas(t, re)).map(([code]) => code)
 }
 
 /** The chat's offer to add a condition (his ruling 4 Dec 2026, "Offer it", in the words he approved), and after. */

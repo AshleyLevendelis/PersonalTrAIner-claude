@@ -839,6 +839,9 @@ const KINDTODAY = new URLSearchParams(location.search).get('kindtoday') === '1'
 // ITEM 1's four coach routes (28 Nov 2026): the real controllers and App-shaped saves, recorded on window so the driver
 // can read what Apply and Undo actually wrote. INPUT only: the cards are the planners' own.
 const ROUTES = new URLSearchParams(location.search).get('routes') === '1'
+// ?pause=1: the plan pause is wired as App wires it (handlePlanPause), recorded rather than saved, so the chat's pause
+// card can be offered (without it the card refuses "not switched on yet").
+const PAUSE = new URLSearchParams(location.search).get('pause') === '1'
 type RouteRec = { macroSplit: Record<string, unknown>[]; elsewhere: unknown }
 const routeRec = (): RouteRec => { const w = window as unknown as { __routes?: RouteRec }; return (w.__routes ??= { macroSplit: [], elsewhere: null }) }
 let elsewhereLive: unknown = null
@@ -983,6 +986,7 @@ function Harness() {
           <div className="space-y-6">
             <Suspense fallback={<div>Loading the coach…</div>}>
             <ChatAssistant
+              onPlanPause={PAUSE ? async (pause: boolean) => { const w = window as unknown as { __planPause?: boolean[] }; w.__planPause = [...(w.__planPause ?? []), pause]; return null } : undefined}
               profile={kitProfile}
               activeAdaptations={KNEE_EASE ? [kneeEaseRow(PROFILE_ID) as never] : []}
               kitController={kitController}
