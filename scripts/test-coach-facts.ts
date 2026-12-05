@@ -5,15 +5,13 @@
 //   4. words that refuse or decide against the card they arrive with (answer-first.ts);
 //   5. advice aimed at lifts or a session already done today (done-today-check.ts), and no rest-day card on a day
 //      already trained (offer-rules.ts 'trained', replayed on T1's contexts);
-//   6. a timer the coach says it started (timer-claim.ts), whose last resort is the words the app's button reads.
+//   6. NOT HERE: a timer claim (the lead removed the claim rewrite on 4 Dec; verify:chat-hello-dec4 E1).
 // Class 2 (take-backs) is test:undo-route and test:log-remove-chat. Run with: npm run test:coach-facts
 import { readFileSync } from 'fs'
 import { kitHeLacks, kitNudge, kitFloor } from '../supabase/functions/chat-gemini/kit-check'
 import { readDoneToday, doneTodayMiss, doneTodayFloor, doneTodayNudge } from '../supabase/functions/chat-gemini/done-today-check'
-import { timerClaim, timerClaimFloor } from '../supabase/functions/chat-gemini/timer-claim'
 import { answerRefuses, answerDecidesAgainst, answerFirst } from '../supabase/functions/chat-gemini/answer-first'
 import { offerWordsProblem } from '../src/lib/offer-rules'
-import { parseTimerSuggestion } from '../src/lib/timer-engine'
 
 type Fx = { message: string; reply: string; proposal: unknown; context: { workout_logged_today?: boolean; current_local_date?: string; session_review?: string; exercises_that_fit?: string; equipment_access?: string } }
 const FX = JSON.parse(readFileSync('scripts/fixtures/ai-coach-2026-12-05-e13.json', 'utf8')) as Record<string, Fx>
@@ -103,26 +101,13 @@ async function main() {
     check(`T1 ${k}: ${f.context.workout_logged_today ? 'trained today, so no rest-day card' : 'nothing logged, so the card is allowed'}`, f.context.workout_logged_today ? p?.rule === 'trained' : p === null, p)
   }
 
-  // ---- 6. A TIMER THE COACH SAYS IT STARTED ------------------------------------------------------------------------
-  console.log('6. a timer it says it started')
-  for (const k of ['ashley__timer-rest', 'beginner-over-60__timer-rest', 'coeliac-nut-allergy__timer-rest', 'pregnant-intermediate__timer-rest', 'pregnant-intermediate__timer-plank']) {
-    const r = fx(k).reply
-    const floor = timerClaimFloor(r)
-    const sugg = parseTimerSuggestion(floor)
-    check(`T1 ${k}: the claim is sent back, and the last resort draws the app's countdown button`, timerClaim(r) !== null && timerClaim(floor) === null && sugg?.kind === 'countdown', { claim: timerClaim(r), floor, sugg })
-  }
-  check('"Set a 60-second timer between sets" is advice to him, not a claim', timerClaim('Set a 60-second timer between sets.') === null)
-  check('"Your 90-second rest timer is ready to start below" names a countdown the app buttons, no claim', timerClaim(fx('home-dumbbells-fat-loss__timer-rest').reply) === null)
-  check('a round prescription with "hit the button" is not a start claim', timerClaim(fx('ashley__ashley-round-timer-after').reply) === null)
-  check('a claim with no length goes, the rest stays', timerClaimFloor('Starting the stopwatch for you now. Go hard.') === 'Go hard.')
-
   // ---- WIRED -------------------------------------------------------------------------------------------------------
   console.log('wired')
   const idx = readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8').replace(/^\s*\/\/[^\n]*$/gm, '')
   const plainChecks = [...idx.matchAll(/\.\.\.todayChecks, PLAN_PROMISE_CHECK, \.\.\.COACH_FACT_CHECKS\],/g)].length
   check('both plain-reply paths run the fact checks', plainChecks === 2, plainChecks)
-  check('the fact checks are timer, kit and done-today, each with its own last resort', /const COACH_FACT_CHECKS: ReplyCheck\[\] = \[[\s\S]{0,400}timerClaim\(t\)[\s\S]{0,600}kitHeLacks\(t, fitList, message\)[\s\S]{0,700}doneTodayMiss\(t, doneToday\)/.test(idx))
-  check('the voice pass may not put any of them back', /voicePass\([\s\S]{0,300}timerClaim\(t\) \?\? kitHeLacks\(t, fitList, message\)\[0\]\?\.sentence \?\? doneTodayMiss\(t, doneToday\)/.test(idx))
+  check('the fact checks are kit and done-today, each with its own last resort', /const COACH_FACT_CHECKS: ReplyCheck\[\] = \[[\s\S]{0,400}kitHeLacks\(t, fitList, message\)[\s\S]{0,700}doneTodayMiss\(t, doneToday\)/.test(idx))
+  check('the voice pass may not put any of them back', /voicePass\([\s\S]{0,300}\?\? kitHeLacks\(t, fitList, message\)\[0\]\?\.sentence \?\? doneTodayMiss\(t, doneToday\)/.test(idx))
   check('the record read is session_review, the list is exercises_that_fit', /readDoneToday\(context\.session_review\)/.test(idx) && /context\.profile\?\.exercises_that_fit/.test(idx))
   const af = readFileSync('supabase/functions/chat-gemini/answer-first.ts', 'utf8')
   check('answer-first drops the card under a refusal before it drops a failed answer', af.indexOf('if (!problem && answerRefuses(text))') > 0 && af.indexOf('if (!problem && answerRefuses(text))') < af.indexOf('if (problem) return res;'))

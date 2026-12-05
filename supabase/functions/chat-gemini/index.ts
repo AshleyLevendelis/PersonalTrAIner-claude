@@ -23,7 +23,6 @@ import { detectPlanClaim, planClaimFloorText } from "../_shared/plan-claim.ts";
 import { routeTakeBack } from "./undo-route.ts";
 import { kitHeLacks, kitNudge, kitFloor, type KitMiss } from "./kit-check.ts";
 import { readDoneToday, doneTodayMiss, doneTodayNudge, doneTodayFloor } from "./done-today-check.ts";
-import { timerClaim, timerClaimFloor, TIMER_CLAIM_NUDGE } from "./timer-claim.ts";
 import { pregnancyEatingCheck, pregnancyLastResort } from "./pregnancy-eating.ts";
 import { detectPlanPromise, PLAN_PROMISE_NUDGE, PLAN_PROMISE_FLOOR } from "../_shared/plan-promise.ts";
 import { detectTodayClaim, todayClaimFloor, todayClaimNudge, type TodayFacts } from "../_shared/today-claim.ts";
@@ -3801,19 +3800,15 @@ Keep this context in mind to ensure your greetings and questions naturally align
       floor: PLAN_PROMISE_FLOOR,
     };
 
-    // THE REPLY AGAINST THE APP'S OWN FACTS (AI testers, 5 Dec 2026, Builder E13): a timer it says it started, kit he has
-    // not got, and lifts or a session already done today aimed at today. Each is sent back once with the fact, and its
+    // THE REPLY AGAINST THE APP'S OWN FACTS (AI testers, 5 Dec 2026, Builder E13): kit he has not got, and lifts or a
+    // session already done today aimed at today. (A timer claim is NOT checked here: the lead removed the timer-claim
+    // rewrite on 4 Dec, c14c5f0c, and verify:chat-hello-dec4 E1 holds that the coach is told instead.) Each is sent back once with the fact, and its
     // last resort is built from the reply that failed (the getter reads it), never a stock line.
     const fitList = typeof context.profile?.exercises_that_fit === "string" ? context.profile.exercises_that_fit : null;
     const doneToday = readDoneToday(context.session_review);
-    let timerFloorText = "", kitFloorText = "", doneFloorText = "";
+    let kitFloorText = "", doneFloorText = "";
     let kitMisses: KitMiss[] = [];
     const COACH_FACT_CHECKS: ReplyCheck[] = [
-      {
-        test: (t: string) => { const c = timerClaim(t); if (c) timerFloorText = timerClaimFloor(t); return c; },
-        nudge: (why: string) => TIMER_CLAIM_NUDGE(why),
-        get floor() { return timerFloorText; },
-      },
       {
         test: (t: string) => { kitMisses = kitHeLacks(t, fitList, message); if (kitMisses.length > 0) kitFloorText = kitFloor(t, kitMisses); return kitMisses.length > 0 ? kitMisses.map(m => m.kit).join(", ") : null; },
         nudge: () => kitNudge(kitMisses, fitList ?? ""),
@@ -6297,7 +6292,7 @@ Keep this context in mind to ensure your greetings and questions naturally align
         plain.reply,
         message,
         (prompt) => coachShortLine(prompt, 6000, { maxTokens: 500, temperature: 0.6 }),
-        (t) => detectPlanClaim(t) ?? detectTodayClaim(t, todayFacts)?.sentence ?? timerClaim(t) ?? kitHeLacks(t, fitList, message)[0]?.sentence ?? doneTodayMiss(t, doneToday) ?? null,
+        (t) => detectPlanClaim(t) ?? detectTodayClaim(t, todayFacts)?.sentence ?? kitHeLacks(t, fitList, message)[0]?.sentence ?? doneTodayMiss(t, doneToday) ?? null,
       );
       if (voiced.source !== "kept") console.log(`voice-pass source=${voiced.source}${voiced.why ? ` why=${voiced.why}` : ""}`);
       // The edit may not take the midwife out of a reply that had her in it.

@@ -27,14 +27,15 @@ Newest first. One line each.
   the Leg Press today", "120 seconds after your Barbell Squats") or a finished session as still to come ("you can
   definitely still train today") is sent back once; the last resort says what is done. A part-done lift is still to come.
   The rest-day card on a trained day: the 'trained' rule (on main since 4 Dec) refuses T1's four contexts when replayed;
-  T1's run was most likely TEST's deploy predating it. NOT CHANGED, held by a replay check. (6) **Timer claims:**
-  `timer-claim.ts` catches "Starting a 90-second rest timer for you now", "Rest timer set for 90 seconds", "90 seconds on
-  the clock"; the last resort turns each into "A 90-second countdown.", the words the app already puts its Start button
-  under (checked with the app's own `parseTimerSuggestion`). A bare "start a 90s timer" never reaches the coach in the app
-  (the testers call the function directly). The three checks also run on the voice pass. `test:coach-facts` (55 checks),
-  `test:undo-route` (22), `test:log-remove-chat` (26, 8 new); 35 of 35 mutations caught (4 first MISSED, each a branch no
+  T1's run was most likely TEST's deploy predating it. NOT CHANGED, held by a replay check. (6) **Timer claims: BUILT, THEN TAKEN OUT, FOR THE LEAD.** A
+  retry-and-rewrite of "Starting a 90-second rest timer for you now" / "90 seconds on the clock" re-created the
+  timer-claim rewrite the lead DELETED on 4 Dec (c14c5f0c: it turned a round prescription into a countdown and dropped a
+  physio referral), and `verify:chat-hello-dec4` E1 holds "the coach is told instead". The brief's "attach the button or
+  drop the claim" collides with that review, so it is the lead's to order. In the app a bare "start a 90 second rest
+  timer" never reaches the coach (timer-request.ts); T1's harness calls the function directly. Both checks also run on the voice pass. `test:coach-facts` (46 checks),
+  `test:undo-route` (22), `test:log-remove-chat` (26, 8 new); 32 of 32 mutations caught on what shipped (3 more on the removed timer check) (4 first MISSED, each a branch no
   case reached; cases added). `test:coach-tics` re-anchored (it pinned PLAN_PROMISE_CHECK as LAST in the list; the property
-  is that it is IN it, mutation-checked). 8 exam cases added (watch x2, take-back x3, kit, done-today, timer). NOT DONE:
+  is that it is IN it, mutation-checked). 7 exam cases added (watch x2, take-back x3, kit, done-today). `test:pregnancy-eating` and `test:voice-pass` re-anchored the same way (both pinned the list's last item). NOT DONE:
   the multi-water Apply and Undo in the chat screen have no browser driver (logic and offer-still-holds by source only);
   whether the model obeys is the exam's. Needs the `chat-gemini` deploy and an exam run.
 - [ ] **THE CARDIO WHY ANSWER, THE LEAD'S REVIEW OF 81fc974, 5 DEC 2026 (Builder E9; rulings the lead's, CSCS delegation).**
