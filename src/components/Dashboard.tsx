@@ -32,7 +32,7 @@ import type { UserProfile, MacroTargets, WorkoutDay, MesocycleWeek } from '@/lib
 import { useTrainingWeek } from '@/hooks/useTrainingWeek'
 import { HomeWeekStrip, HomeWeekBoundaryNote, sessionOrdinal } from '@/components/HomeWeekStrip'
 import { PageRow, PRIMARY_CTA_STYLE } from '@/components/OnePage'
-import { ringShare, todaySoFarPercent, compactCount, homeOffersStart } from '@/lib/one-page'
+import { ringShare, todaySoFarPercent, compactCount, homeOffersStart, todayStartBlockedBy } from '@/lib/one-page'
 import { dayAsShown, eatenMacrosBySlot, aroundEatenKeptKey, readAroundEatenKept } from '@/lib/day-as-shown'
 import { mealSections } from '@/lib/meal-sections'
 import { SLOT_ORDER, SLOT_LABEL } from '@/components/MealPlan'
@@ -660,7 +660,8 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
   const swappedFor = todayCell?.state === 'swapped' ? (todayCell.swappedForActivity || todayCell.swappedLine || 'something else') : null
   // ...AND A DAY SHE SAID SHE MISSED, OR MADE A REST DAY (QA walk, 10 Nov 2026): Exercise said so with "Train it
   // anyway" while Home still showed the full session and its Start button. Said here too, and Start is not offered.
-  const declaredToday = todayCell?.state === 'missed' || todayCell?.state === 'rest_chosen' || todayCell?.state === 'paused' ? todayCell.state : null
+  const blockedBy = todayStartBlockedBy(todayCell)
+  const declaredToday = blockedBy === 'swapped' ? null : blockedBy
   const showCta = homeOffersStart(status, swappedFor) && !declaredToday
 
   const recentCount = data.recentPRs.length

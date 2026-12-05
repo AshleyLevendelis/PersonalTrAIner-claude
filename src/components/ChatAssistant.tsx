@@ -33,6 +33,7 @@ import { sessionSetCount } from '@/lib/session-count'
 import { todayScreenCell, screenEatenKcal, coachTodayCalories } from '@/lib/coach-screen-numbers'
 import { tabHash } from '@/lib/app-route'
 import { parseSessionRequest, sessionLineFor, sessionButtonFor } from '@/lib/session-request'
+import { todayStartBlockedBy } from '@/lib/one-page'
 import { requestSessionFinish } from '@/lib/session-finish-channel'
 import { plannedSetProgress } from '@/lib/session-derive'
 import { isMovementPrepRow } from '@/lib/session-duration'
@@ -8691,11 +8692,26 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       persistUserMessage(userText, sent)
       const working = (todayPlan?.exercises ?? []).filter(ex => !isMovementPrepRow(ex)).map(ex => ({ id: ex.id, name: ex.name, sets: ex.sets }))
       const progress = plannedSetProgress(activeSession.logs, working)
-      const line = sessionLineFor(sessionAsk, { status: activeSession.status, focus: todayPlan?.focus ?? null, done: progress.done, planned: progress.planned })
+      // HOME'S OWN READING OF TODAY (the lead's review, 5 Dec 2026): the same cell, the same block, a planned walk or cardio
+      // counted as a session (dayHasSession), a moved session named.
+      const todayCell = trainingWeek.days.find(d => d.date === activeSession.date)
+      const sessionDay = !todayMovedTo && dayHasSession(todayResolved.day) ? todayResolved.day : undefined
+      const line = sessionLineFor(sessionAsk, {
+        status: activeSession.status,
+        focus: sessionDay?.focus ?? null,
+        activityOnly: !!sessionDay && !todayPlan,
+        done: progress.done, planned: progress.planned,
+        blockedBy: todayStartBlockedBy(todayCell),
+        swappedFor: todayCell?.swappedForActivity || todayCell?.swappedLine || null,
+        dueDatePauseLine: pausedForDueDateOf(profile.id) ? PAUSE_WORDS.dueDateLine : null,
+        movedTo: todayMovedTo?.dayName ?? null,
+      })
       const lineId = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : undefined
-      setMessages(prev => [...prev, { id: lineId, role: 'assistant' as const, content: line, status: 'complete' as const, created_at: new Date().toISOString() }])
+      // Stamped on the APP's clock, so the line's date is the day it answered (its button works on that day only).
+      const lineAt = getAppNow(profile.id).toISOString()
+      setMessages(prev => [...prev, { id: lineId, role: 'assistant' as const, content: line, status: 'complete' as const, created_at: lineAt }])
       if (profile.id) {
-        void supabase.from('chat_messages').insert({ ...(lineId ? { id: lineId } : {}), profile_id: profile.id, role: 'assistant', content: line, status: 'complete' })
+        void supabase.from('chat_messages').insert({ ...(lineId ? { id: lineId } : {}), profile_id: profile.id, role: 'assistant', content: line, status: 'complete', created_at: lineAt })
           .then(({ error }) => { if (error) console.error('session request: the line was not saved', error) })
       }
       return
@@ -11077,21 +11093,29 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
                                 </button>
                               )
                               // START / FINISH, FROM THE APP'S OWN LINE (tidy-up item 13): the same Start as Home's, and Exercise's own Finish.
-                              const sessionBtn = msg.role === 'assistant' ? sessionButtonFor(msg.content) : null
+                              // TIED TO ITS DAY (the lead's review, 5 Dec 2026): a line from an earlier day carries no button, so
+                              // yesterday's "Today's session" can never start today's.
+                              const sessionBtn = msg.role === 'assistant' && msg.created_at && getLocalDateString(new Date(msg.created_at)) === activeSession.date
+                                ? sessionButtonFor(msg.content) : null
+                              // And Start re-reads Home's gate at the tap: a day marked missed, rested, swapped or paused since
+                              // the line was said opens Exercise and starts nothing.
+                              const canStartNow = sessionBtn === 'start' && activeSession.status === 'idle' && !!todayPlan
+                                && !todayStartBlockedBy(trainingWeek.days.find(d => d.date === activeSession.date))
                               if (sessionBtn) return (
                                 <button
                                   type="button"
                                   data-testid="chat-session-button"
                                   data-session-button={sessionBtn}
                                   onClick={() => {
-                                    if (sessionBtn === 'start' && activeSession.status === 'idle') activeSession.startSession()
+                                    if (canStartNow) activeSession.startSession()
                                     if (sessionBtn === 'finish') requestSessionFinish()
                                     window.location.hash = tabHash('exercise')
                                   }}
                                   className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-full border border-primary/60 px-3.5 text-[0.8125rem] font-medium text-primary-text"
                                 >
-                                  {sessionBtn === 'start' ? (activeSession.status === 'idle' ? <><Play className="size-4" aria-hidden />Start it</> : 'Open it')
-                                    : sessionBtn === 'open' ? 'Open it' : <><Flag className="size-4" aria-hidden />Finish session</>}
+                                  {canStartNow ? <><Play className="size-4" aria-hidden />Start it</>
+                                    : sessionBtn === 'finish' ? <><Flag className="size-4" aria-hidden />Finish session</>
+                                    : sessionBtn === 'exercise' ? 'Open Exercise' : 'Open it'}
                                 </button>
                               )
                               const opened = msg.role === 'assistant' ? openTargetInReply(msg.content) : null
