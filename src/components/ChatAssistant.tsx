@@ -8290,10 +8290,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
             : "I couldn't tell which days that's on — which evenings is it? Then I'll rebuild the week around it."
         }
       } else if (result.proposal.kind === 'propose_rest_day' && result.proposal.rawArgs) {
-        // A REST DAY ON THE PLAN HOLDING A SESSION HE ADDED (5 Dec 2026): "make today a rest day" recorded a rest he
-        // chose over a day the plan already rests. It is already one; the card offers to take his session off instead.
         const addedOn = addedSessionOnDate(result.proposal.rawArgs)
         const rest = addedOn ? null : buildRestDayProposal(result.proposal.rawArgs)
+        // A REST DAY ON THE PLAN HOLDING A SESSION HE ADDED (5 Dec 2026): "make today a rest day" recorded a rest he
+        // chose over a day the plan already rests. It is already one; the card offers to take his session off instead.
         if (addedOn) {
           const rm = buildAddedSessionRemoveProposal(addedOn)
           if (rm.ok) { built = { scopeKey: rm.scopeKey, preconditions: rm.preconditions, payload: rm.payload as unknown as Record<string, unknown>, preImage: rm.preImage, diff: { ...rm.diff, lead: `${rm.payload.sayDay ?? addedOn} is already a rest day on your plan. ${rm.diff.lead}` } }; advice = rm.advice; kindOverride = 'propose_exercise_remove' }

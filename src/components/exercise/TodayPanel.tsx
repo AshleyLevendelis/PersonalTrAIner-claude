@@ -1407,7 +1407,8 @@ export function TodayPanel({
     setAddedRemoveLine(null)
     if (!peekEditRef && borrowedDayName && !isAddedSession(planRowOf(removeRef)) && workingOn(today) === 0) {
       const was = borrowedDayName
-      setBorrowedDayName(null)
+      // Forgotten through the store, whose listener moves the screen (the same road a borrow the coach makes takes).
+      writeBorrowedDay(profileId, today, null)
       setAddedRemoveLine({ text: `Took ${was}'s session off today. Today is a rest day again.`, undo: () => { setBorrowedDayName(was); setAddedRemoveLine(null) } })
       return
     }

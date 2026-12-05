@@ -266,8 +266,10 @@ console.log('\n1. The libraries are cached separately from the app')
   // merged into the coach branch. MEASURED 515 on the merged tree (exactly on the old line; the check is strict).
   // MOVED 4 Dec 2026 by the lead (round 16: bodyweight progression, warm-ups that suit the day, pair prices, on top of
   // rounds 14-15): 525 -> 535. MEASURED 525 on the merged tree (on the line; the check is strict).
-  headroom('a deploy re-downloads', appGzip, 535, 'kB gzipped')
-  check(`a deploy re-downloads ${appGzip} kB gzipped, under 535`, appGzip < 535, appGzip)
+  // MOVED 5 Dec 2026 by Builder U3 (an added session deleted from the day, Home's card and the chat; one-tap water in his
+  // unit): 535 -> 540. MEASURED 532 on main 6e2837a the same day (3 left), 535 with it.
+  headroom('a deploy re-downloads', appGzip, 540, 'kB gzipped')
+  check(`a deploy re-downloads ${appGzip} kB gzipped, under 540`, appGzip < 540, appGzip)
 }
 
 console.log('\n2. Two screens no ordinary load needs are not in it')
@@ -1016,7 +1018,8 @@ console.log('\n3. Nothing has crept back up')
   // MERGED 5 Dec 2026 by Builder E8 (main 8c8c07af, U2's tidy-up, into Batch 2 and its three reviews): MEASURED 3959 merged,
   // Batch 2's lazy readers about 45 kB raw over main's line as on the branch alone, so 3916 -> 3965. First paint 686 of 692.
   // MOVED 5 Dec 2026 by the lead (round 21, strength batch + simulated users on the chat batch): 3965 -> 3975, MEASURED 3969.
-  const TOTAL_BUDGET_KB = 3975
+  // MOVED 5 Dec 2026 by Builder U3 (the same change): MEASURED 3973 on main 6e2837a (2 left), 3991 with it, so 3975 -> 3995.
+  const TOTAL_BUDGET_KB = 3995
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)
