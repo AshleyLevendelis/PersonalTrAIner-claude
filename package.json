@@ -246,6 +246,7 @@
     "test:trunk-start": "tsx scripts/test-trunk-start.ts",
     "test:why-in-plan": "tsx scripts/test-why-in-plan.ts",
     "test:why-cardio": "tsx scripts/test-why-cardio.ts",
+    "test:why-answer": "tsx scripts/test-why-answer.ts",
     "test:double-progression-print": "tsx scripts/test-double-progression-print.ts",
     "test:usual-meals": "tsx scripts/test-usual-meals.ts",
     "test:meals-elsewhere": "tsx scripts/test-meals-elsewhere.ts",

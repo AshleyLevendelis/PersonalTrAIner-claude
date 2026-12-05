@@ -460,9 +460,12 @@ export const APP_DECISIONS: AppDecision[] = [
     why: 'A strength coach does not assess a medical condition.' },
 
   // ---- Nutrition ----------------------------------------------------------------------------------------------------
-  { area: 'Nutrition', anchor: { file: 'src/lib/macro-calculator.ts', token: 'applyGoalAdjustment' }, also: ['calories', 'deficit', 'fat loss', 'surplus', 'muscle gain'],
+  { area: 'Nutrition', anchor: { file: 'src/lib/macro-calculator.ts', token: 'applyGoalAdjustment' }, also: ['calories', 'deficit', 'fat loss', 'surplus', 'muscle gain', 'calorie target', 'my calories', 'so many calories', 'so few calories'],
     rule: 'Fat loss sets calories 20% below maintenance but never more than 500 kcal below, and never under 1,500 for men or 1,200 for women; muscle gain adds 300 kcal.',
     why: 'A flat 500 is a much bigger cut for a light person; 20% is the middle of the usual sustainable range.' },
+  { area: 'Nutrition', anchor: { file: 'src/lib/macro-calculator.ts', token: 'MACRO_SPLIT_PRESET_VALUES' }, also: ['protein so high', 'so much protein', 'protein target', 'grams of protein', 'high protein', 'protein high'],
+    rule: 'Protein is set per kilo of body weight by the macro split on Profile: 2.0 g per kg on Balanced (the default) and Lower carb, 2.4 on Higher protein, 1.8 on Higher carb; fat is a share of calories and carbs fill the rest.',
+    why: 'Someone who lifts needs roughly 1.6 to 2.4 g of protein per kg to repair and build muscle; 2.0 sits in the middle, and the top of that range helps keep muscle while eating less.' },
   { area: 'Nutrition', anchor: { file: 'src/lib/macro-calculator.ts', token: 'nutritionReferenceWeightKg' }, also: ['protein', 'bmi', 'heavy'],
     rule: 'Above a BMI of 30, protein, minimum fat and training-day carbs count only a quarter of the weight over that line; calories still use real weight.',
     why: 'Protein needs follow lean mass, not total mass.' },
