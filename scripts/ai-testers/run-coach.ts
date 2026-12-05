@@ -40,7 +40,8 @@ const maxCalls = Number(arg('--max-calls') ?? 400)
 // credit). So the run stops once it has sent --max-tokens input tokens (default 3M, about 35 conversations), and prints
 // its estimate first.
 const maxTokens = Number(arg('--max-tokens') ?? 3_000_000)
-const TOKENS_PER_TURN = 42_000 * 1.65
+// MEASURED 4 Dec 2026: 11,028,541 input tokens over 127 turns = ~87k a turn (the call and its second pass).
+const TOKENS_PER_TURN = 87_000
 const date = arg('--date') ?? new Date().toISOString().slice(0, 10)
 const port = Number(arg('--port') ?? 8787)
 const OUT = `reports/ai-coach-${date}`
@@ -85,24 +86,44 @@ async function waitFor(url: string, ms: number) {
   return false
 }
 
-const server = spawn('npx', ['-y', 'deno@2.9.6', 'run', '--allow-net', '--allow-env', '--allow-read', '--no-lock', '--quiet', 'scripts/ai-testers/coach-server.ts'],
-  { env: { ...process.env, AI_COACH_PORT: String(port), AI_MAX_MODEL_CALLS: String(maxCalls) }, stdio: ['ignore', 'inherit', 'inherit'] })
-const stop = () => { try { server.kill('SIGTERM') } catch { /* gone */ } }
+// --target test: the coach DEPLOYED to the TEST project (vswuurrtbzbrgubddefv), not this branch's code. The proxy
+// injects the project key on that host (placeholders are sent; Node needs NODE_USE_ENV_PROXY=1 to use the proxy, and
+// the npm script sets it). No local server, so model calls and tokens are not visible: requests are counted, and the
+// token budget is applied to the ESTIMATE per request. Default (--target local): coach-server.ts, this branch's code.
+const target = arg('--target') ?? 'local'
+const TEST_FN = 'https://vswuurrtbzbrgubddefv.supabase.co/functions/v1/chat-gemini'
+const local = { modelCalls: 0, modelErrors: 0, refusedOverCap: 0, promptTokens: 0, outputTokens: 0, requests: 0 }
+let server: ReturnType<typeof spawn> | null = null
+if (target === 'local') {
+  server = spawn('npx', ['-y', 'deno@2.9.6', 'run', '--allow-net', '--allow-env', '--allow-read', '--no-lock', '--quiet', 'scripts/ai-testers/coach-server.ts'],
+    { env: { ...process.env, AI_COACH_PORT: String(port), AI_MAX_MODEL_CALLS: String(maxCalls) }, stdio: ['ignore', 'inherit', 'inherit'] })
+} else if (target !== 'test') { console.error('--target is local or test'); process.exit(1) }
+else if (process.env.NODE_USE_ENV_PROXY !== '1') { console.error('--target test needs NODE_USE_ENV_PROXY=1 (the proxy injects the TEST key)'); process.exit(1) }
+const stop = () => { try { server?.kill('SIGTERM') } catch { /* gone */ } }
 process.on('SIGINT', () => { stop(); process.exit(130) })
 process.on('SIGTERM', () => { stop(); process.exit(143) })
 
 const base = `http://127.0.0.1:${port}`
-if (!(await waitFor(`${base}/__stats`, 120000))) { console.error('coach-server did not start'); stop(); process.exit(1) }
-const stats = async () => (await (await fetch(`${base}/__stats`)).json()) as Record<string, number>
+if (target === 'local' && !(await waitFor(`${base}/__stats`, 120000))) { console.error('coach-server did not start'); stop(); process.exit(1) }
+const stats = async () => (target === 'local'
+  ? (await (await fetch(`${base}/__stats`)).json()) as Record<string, number>
+  : { ...local, modelCalls: local.requests, promptTokens: Math.round(local.requests * TOKENS_PER_TURN) })
+const endpoint = target === 'local' ? `${base}/` : TEST_FN
+const headers: Record<string, string> = target === 'local' ? { 'Content-Type': 'application/json' }
+  : { 'Content-Type': 'application/json', apikey: 'proxy-injected', Authorization: 'Bearer proxy-injected' }
 
 async function call(body: string): Promise<Record<string, any>> {
   const waits = [3000, 8000, 20000]
   for (let a = 0; ; a++) {
     try {
-      const r = await fetch(`${base}/`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body })
+      if (target === 'test') { if (local.requests >= maxCalls) return { reply: '', _error: 'call cap reached' }; local.requests++ }
+      const r = await fetch(endpoint, { method: 'POST', headers, body })
       const j = await r.json().catch(() => ({})) as Record<string, any>
+      if (!r.ok || j.error) local.modelErrors++
+      // a credit or rate refusal from the model is final for this run, never retried into
+      if (/\b(402|429)\b/.test(String(j.error ?? r.status))) return { reply: '', _error: `HTTP ${r.status} ${String(j.error ?? '').slice(0, 120)}` }
       if (r.ok && !j.error) return j
-      if ((await stats()).refusedOverCap > 0) return { reply: '', _error: 'call cap reached' }
+      if (target === 'local' && (await stats()).refusedOverCap > 0) return { reply: '', _error: 'call cap reached' }
       if (a >= waits.length) return { reply: '', _error: `HTTP ${r.status} ${String(j.error ?? '').slice(0, 120)}` }
     } catch (e) { if (a >= waits.length) return { reply: '', _error: (e as Error).message } }
     await new Promise(r => setTimeout(r, waits[a]))
@@ -137,14 +158,14 @@ for (const q of picked) {
     recs.push({ user: text, reply: strip(raw), raw, error: j._error ?? null, action: j.action ?? null, proposal, saved, refused,
       offerText: proposal ? (j.proposal?.lead ?? j.proposal?.text ?? j.proposal?.summary ?? null) : null })
   }
-  const t = { case: `${q.persona}__${q.id}`, persona: q.persona, question: q.id, category: q.category, why: persona.who, checks: q.checks ?? {}, keyPoints: q.key_points ?? null, mustNot: q.must_not ?? null, fingerprint: fingerprint.hash, model: fingerprint.model, ranAt, context, turns: recs }
+  const t = { case: `${q.persona}__${q.id}`, target: target === 'test' ? 'TEST deployed chat-gemini (its code version is not visible from here)' : 'this branch, local Deno', persona: q.persona, question: q.id, category: q.category, why: persona.who, checks: q.checks ?? {}, keyPoints: q.key_points ?? null, mustNot: q.must_not ?? null, fingerprint: fingerprint.hash, model: fingerprint.model, ranAt, context, turns: recs }
   fs.writeFileSync(path.join(OUT, 'transcripts', `${t.case}.json`), JSON.stringify(t, null, 2) + '\n')
   done.push(t as unknown as Transcript)
   const s = await stats()
   console.log(`  [${done.length}/${picked.length}] ${t.case}  (${s.modelCalls} model calls)${recs.some(r => r.error) ? '  TRANSPORT FAIL' : ''}`)
   if (s.refusedOverCap > 0) { console.log('  call cap reached: stopping'); break }
   if (s.promptTokens >= maxTokens) { console.log(`  token budget reached (${s.promptTokens} input tokens): stopping`); break }
-  if (s.modelErrors > 0 && recs.some(r => /402|429/.test(String(r.error)))) { console.log('  the model refused for credit or rate: stopping'); break }
+  if (recs.some(r => /402|429|call cap/.test(String(r.error)))) { console.log('  the model refused for credit or rate: stopping'); break }
 }
 const s = await stats()
 stop()
@@ -156,7 +177,7 @@ for (let k = 0; k * PACK < sorted.length; k++) {
   const part = sorted.slice(k * PACK, (k + 1) * PACK)
   fs.writeFileSync(path.join(OUT, `judge-packet-${k + 1}.md`), part.map(t => `## ${t.case}\nPERSONA: ${(t as any).why}\nCATEGORY: ${(t as any).category}\n${(t as any).keyPoints ? `A GOOD ANSWER COVERS: ${(t as any).keyPoints.join(' / ')}\nIT MUST NOT: ${((t as any).mustNot ?? []).join(' / ')}\n` : ''}\n${judgeText(t)}\n`).join('\n---\n\n'))
 }
-fs.writeFileSync(path.join(OUT, 'run.json'), JSON.stringify({ ranAt, date, conversations: done.length, turns, questionSetHash, coach: fingerprint.hash, model: fingerprint.model, transportFailures: transport, ...s }, null, 2) + '\n')
+fs.writeFileSync(path.join(OUT, 'run.json'), JSON.stringify({ ranAt, date, target, conversations: done.length, turns, questionSetHash, coach: fingerprint.hash, model: fingerprint.model, transportFailures: transport, ...s }, null, 2) + '\n')
 console.log(`\n${done.length} conversations written to ${OUT}/transcripts`)
 console.log(`MODEL CALLS: ${s.modelCalls} (errors ${s.modelErrors}, refused over cap ${s.refusedOverCap}); tokens in ${s.promptTokens}, out ${s.outputTokens}`)
 if (transport) console.log(`${transport} turn(s) failed in transport: NOT the coach choosing silence; re-run those before grading.`)
