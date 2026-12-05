@@ -116,8 +116,9 @@ export function FoodLogSheet({ open, onOpenChange, profileId, date, slots, minut
   }
 
   const askCoach = (what: string) => {
-    setFoodLogHandoff({ profileId, date, slot })
-    setChatPrefill(estimateAsk(what, SLOT_LABEL[slot]))
+    const ask = estimateAsk(what, SLOT_LABEL[slot])
+    setFoodLogHandoff({ profileId, date, slot, ask })
+    setChatPrefill(ask)
     onOpenChange(false)
     window.location.hash = tabHash('chat')
   }

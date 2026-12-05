@@ -79,7 +79,7 @@ import { isVolumeAdjustable } from '@/lib/volume-adjust'
 import { buildMealAdditionProposal, type MealAdditionPayload } from '@/lib/meal-addition'
 import { mealOnDay as mealOnDayFor } from '@/lib/meal-on-day'
 import { buildMealLogProposal, type MealLogPayload, type MealLogComputed } from '@/lib/meal-log-proposal'
-import { readFoodLogHandoff, clearFoodLogHandoff } from '@/lib/food-log-handoff'
+import { takeFoodLogHandoff, armFoodLogHandoff, handoffCardLine } from '@/lib/food-log-handoff'
 import { buildCustomMealProposal } from '@/lib/custom-meal'
 import { buildMealFoodAddProposal, withKnockOn } from '@/lib/meal-food-add'
 import type { MealKnockOnFn, MealKnockOn } from '@/lib/meal-knock-on'
@@ -7734,9 +7734,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         // slot, real numbers, and the same coverage floor every generated meal
         // has to pass — and refuses rather than logging a number too low to
         // trust.
-        // THE + SHEET'S HAND-OFF (batch 1 review, 4 Dec 2026): an estimate he asked for from "It's not listed" is filed
-        // under the meal he picked there, as an extra, the same as the screen's own log.
-        const handoff = readFoodLogHandoff(profile.id, getSessionDateContext(profile.id).date)
+        // THE + SHEET'S HAND-OFF (batch 1 review, 4 Dec 2026; narrowed 3B): an estimate he asked for from "It's not listed"
+        // is filed under the meal and day he picked there, as an extra, the same as the screen's own log. TAKEN by this
+        // card, whatever then happens to it, so it never reaches a later log.
+        const handoff = takeFoodLogHandoff(profile.id)
         const logged = buildMealLogProposal({
           rawArgs: handoff ? { ...result.proposal.rawArgs, meal_slot: handoff.slot } : result.proposal.rawArgs,
           computed: (result.proposal as { computed?: MealLogComputed }).computed ?? { kcal: NaN, protein: NaN, carbs: NaN, fat: NaN },
@@ -7744,7 +7745,11 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
           profileId: profile.id,
           todayDate: getSessionDateContext(profile.id).date,
         })
-        if (logged.ok) built = { scopeKey: logged.scopeKey, preconditions: logged.preconditions, payload: (handoff ? { ...logged.payload, asExtra: true } : logged.payload) as unknown as Record<string, unknown>, diff: logged.diff }
+        if (logged.ok) built = {
+          scopeKey: logged.scopeKey, preconditions: logged.preconditions,
+          payload: (handoff ? { ...logged.payload, date: handoff.date, asExtra: true } : logged.payload) as unknown as Record<string, unknown>,
+          diff: handoff ? { ...logged.diff, implications: [...(logged.diff.implications ?? []), { severity: 'info' as const, text: handoffCardLine(handoff.slot) }] } : logged.diff,
+        }
         else refusal = logged.reason
       } else if (result.proposal.kind === 'propose_meal_food_add' && result.proposal.rawArgs) {
         // A food JOINING a meal already on the plan. Ashley, 3 Sep 2026:
@@ -8592,6 +8597,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     sendingPhotoRef.current = photo
     setPhoto(null)
     const userText = photo ? photoMessageText(plainTyped(input.trim())) : plainTyped(input.trim())
+    // The + sheet's "Ask the coach to estimate it": armed only by its own ask, as it stands (food-log-handoff.ts, 3B).
+    armFoodLogHandoff(userText)
     const now = new Date().toISOString()
     // A REPLY TO ONE MESSAGE (22 Nov 2026, chat-reply.ts): the quote goes with this message and the strip closes.
     const reply = replyingTo
@@ -9291,7 +9298,6 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         macros: payload.macros,
         source: 'chat',
       })
-      if (payload.asExtra) clearFoodLogHandoff()
       receipt = { landed: [`${payload.slot}: ${payload.mealName} — ${payload.macros.kcal} kcal`], failed: [] }
       title = 'Logged'
       rows = [{ label: payload.slot, detail: `${payload.mealName} · ${payload.macros.kcal} kcal` }]

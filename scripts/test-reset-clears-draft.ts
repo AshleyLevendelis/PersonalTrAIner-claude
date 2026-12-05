@@ -80,6 +80,7 @@ const KEYS: Record<string, { clear: boolean; why: string }> = {
   fitplan_grocery_deadletter_v1: { clear: false, why: 'grocery writes that already failed' },
   fitplan_mealevent_pending_v1: { clear: false, why: 'offline meal-event queue' },
   fitplan_mealevent_voids_v1: { clear: false, why: 'offline meal-event removals (batch 1): still owed to the server, as the queue above is' },
+  fitplan_mealevent_voids_dead_v1: { clear: false, why: 'removals the server refused (batch 1 re-review, 1C): still owed to it and shown on the badge until retried or discarded' },
   fitplan_recent_foods_v1: { clear: true, why: "the last person's recent foods on Nutrition's + sheet (batch 1)" },
   fitplan_mealevent_deadletter_v1: { clear: false, why: 'meal writes that already failed' },
 

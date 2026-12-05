@@ -82,6 +82,16 @@ function saveDeadLetter(items: DeadLetterItem[]): void {
   localStorage.setItem(DEAD_LETTER_KEY, JSON.stringify(items))
 }
 function moveToDeadLetter(op: PendingOp, error: unknown, reason: DeadLetterItem['reason']): void {
+  // AN ENTRY HE HAS SINCE REMOVED is never put on the badge (the lead's re-review, 1B): a Retry would bring it back. Its
+  // removal, queued after it, still runs (a delete matching nothing is fine), so whatever the server holds goes.
+  if (op.kind === 'upsert') {
+    const ops = loadPending()
+    const at = ops.findIndex(o => sameOp(o, op))
+    if (ops.some((o, i) => i > at && o.kind === 'delete' && opId(o) === opId(op))) {
+      savePending(ops.filter(o => !sameOp(o, op)))
+      return
+    }
+  }
   const errorMessage = (error as { message?: string } | null)?.message ?? String(error)
   saveDeadLetter([...loadDeadLetter(), { op, reason, errorMessage, failedAt: new Date().toISOString() }])
   savePending(loadPending().filter(o => !sameOp(o, op)))

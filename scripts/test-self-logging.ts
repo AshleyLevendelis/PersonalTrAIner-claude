@@ -34,6 +34,12 @@ let insertHold: Promise<void> | null = null
 let upsertHold: Promise<void> | null = null
 let netDown = false
 let failNextInsert = false
+// The lead's re-review: a write that LANDS but whose reply is lost; a write refused for good; a read held mid-flight.
+let storeButFailInsert = false
+let insertError: { code: string; message: string } | null = null
+let voidError: { code: string; message: string } | null = null
+let upsertError: { code: string; message: string } | null = null
+let selectHold: Promise<void> | null = null
 const DOWN = { error: { message: 'TypeError: Failed to fetch' } }
 function makeFake() {
   const builder = (table: string) => {
@@ -45,17 +51,22 @@ function makeFake() {
         if (netDown) return DOWN
         if (insertHold) await insertHold
         if (failNextInsert) { failNextInsert = false; return DOWN }
+        if (insertError) return { error: insertError }
+        if (table === 'meal_events' && serverRows.some(r => r.client_id === row.client_id)) return { error: { code: '23505', message: 'duplicate key' } }
+        if (storeButFailInsert && table === 'meal_events') { storeButFailInsert = false; serverRows.push({ ...row }); sent.push(`insert:${row.client_id}`); return DOWN }
         if (table === 'meal_events') { serverRows.push({ ...row }); sent.push(`insert:${row.client_id}`) }
         return { error: null }
       },
       upsert: async (row: Row) => {
         if (netDown) return DOWN
         if (upsertHold) await upsertHold
+        if (upsertError) return { error: upsertError }
         if (table === 'water_logs') { const i = waterRows.findIndex(r => r.id === row.id); if (i >= 0) waterRows[i] = { ...row }; else waterRows.push({ ...row }); sent.push(`upsert:${row.id}`) }
         return { error: null }
       },
       update: (patch: Row) => ({ eq: async (col: string, val: unknown) => {
         if (netDown) return DOWN
+        if (voidError) return { error: voidError }
         for (const r of serverRows) if (r[col] === val) Object.assign(r, patch)
         sent.push(`void:${val}`)
         return { error: null }
@@ -66,7 +77,11 @@ function makeFake() {
         sent.push(`delete:${val}`)
         return { error: null }
       } }),
-      then: (resolve: (v: unknown) => void) => Promise.resolve().then(() => resolve({ data: table === 'water_logs' ? waterRows : serverRows.filter(r => r.voided_at == null), error: null })),
+      then: (resolve: (v: unknown) => void) => {
+        // The rows as they stand when the read LEFT, answered when it is let go (a read racing a removal, 1F).
+        const rows = table === 'water_logs' ? [...waterRows] : serverRows.filter(r => r.voided_at == null).map(r => ({ ...r }))
+        return (selectHold ?? Promise.resolve()).then(() => resolve({ data: rows, error: null }))
+      },
     })
     return api
   }
@@ -284,19 +299,129 @@ async function main() {
     check('...and nothing is left waiting', (localStorage.getItem('fitplan_water_pending_v1') ?? '[]') === '[]')
   }
 
-  console.log('\n14. The coach\'s estimate from the + sheet lands as an extra under the picked meal (i)')
+  console.log('\n14. The coach\'s estimate from the + sheet: an extra under the picked meal, on ONE card only (i, 3B)')
   {
     const store = new Map<string, string>()
     Object.defineProperty(globalThis, 'sessionStorage', { value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v) }, removeItem: (k: string) => { store.delete(k) } }, configurable: true })
-    H.setFoodLogHandoff({ profileId: PROFILE, date: D2, slot: 'lunch' }, 1_000_000)
-    check('the hand-off is read back for this person and day', H.readFoodLogHandoff(PROFILE, D2, 1_000_000 + 60_000)?.slot === 'lunch')
-    check('...not for another day, and not after an hour', H.readFoodLogHandoff(PROFILE, '2026-12-09', 1_000_000) === null && H.readFoodLogHandoff(PROFILE, D2, 1_000_000 + 61 * 60_000) === null)
-    check('the ask names the meal', F.estimateAsk('a flat white', 'Lunch') === 'Can you estimate a flat white and log it as an extra with my lunch?')
+    const ask = F.estimateAsk('a flat white', 'Lunch')
+    check('the ask names the meal', ask === 'Can you estimate a flat white and log it as an extra with my lunch?')
+    H.setFoodLogHandoff({ profileId: PROFILE, date: D2, slot: 'lunch', ask }, 1_000_000)
+    check('not armed until he sends the ask: no card takes it', H.takeFoodLogHandoff(PROFILE, 1_000_000) === null)
+    H.armFoodLogHandoff('actually I had a muffin')
+    H.armFoodLogHandoff(ask)
+    check('something else sent first clears it, so the ask sent later arms nothing', H.takeFoodLogHandoff(PROFILE, 1_000_000) === null)
+    H.setFoodLogHandoff({ profileId: PROFILE, date: D2, slot: 'lunch', ask }, 1_000_000)
+    H.armFoodLogHandoff(ask)
+    const taken = H.takeFoodLogHandoff(PROFILE, 1_000_000 + 60_000)
+    check('the ask sent as it stands arms it; the first card takes it, with its own day and meal', taken?.slot === 'lunch' && taken.date === D2)
+    check('...and only that card: the next one gets nothing', H.takeFoodLogHandoff(PROFILE, 1_000_000 + 60_000) === null)
+    H.setFoodLogHandoff({ profileId: PROFILE, date: D2, slot: 'lunch', ask }, 1_000_000)
+    H.armFoodLogHandoff(ask)
+    check('not for another person, and not after an hour', H.takeFoodLogHandoff('someone-else', 1_000_000) === null && H.takeFoodLogHandoff(PROFILE, 1_000_000 + 61 * 60_000) === null)
+    check('the card says where it goes', H.handoffCardLine('snack') === 'As an extra with your snack. Your planned snack stays as it is.')
     const chat = readFileSync('src/components/ChatAssistant.tsx', 'utf8')
-    check('the chat\'s card files it under the hand-off\'s meal, as an extra, and clears it once applied',
-      /const handoff = readFoodLogHandoff\(profile\.id, getSessionDateContext\(profile\.id\)\.date\)[\s\S]{0,200}rawArgs: handoff \? \{ \.\.\.result\.proposal\.rawArgs, meal_slot: handoff\.slot \}/.test(chat)
-      && /handoff \? \{ \.\.\.logged\.payload, asExtra: true \}/.test(chat)
-      && /eventType: payload\.asExtra \? 'extra' : 'confirmed'/.test(chat) && /if \(payload\.asExtra\) clearFoodLogHandoff\(\)/.test(chat))
+    const send = chat.slice(chat.indexOf('const sendMessage = async () => {'), chat.indexOf('const sendMessage = async () => {') + 1500)
+    check('every message he sends goes past the hand-off first', /armFoodLogHandoff\(userText\)/.test(send))
+    check('the meal-log card TAKES it, files it under its meal and day as an extra, and says so on the card',
+      /const handoff = takeFoodLogHandoff\(profile\.id\)[\s\S]{0,200}rawArgs: handoff \? \{ \.\.\.result\.proposal\.rawArgs, meal_slot: handoff\.slot \}/.test(chat)
+      && /handoff \? \{ \.\.\.logged\.payload, date: handoff\.date, asExtra: true \}/.test(chat)
+      && /text: handoffCardLine\(handoff\.slot\)/.test(chat)
+      && /eventType: payload\.asExtra \? 'extra' : 'confirmed'/.test(chat))
+  }
+
+  console.log('\n15. The lead\'s re-review: a log that may have landed, a log refused for good, a removal refused, a full phone, a slow read')
+  {
+    const D4 = '2026-12-08'
+    // 1A: the row LANDS, the reply is lost. The log stays queued (sent once); a removal now must be SENT, not dropped.
+    storeButFailInsert = true
+    const lost = M.logExtraFood(PROFILE, D4, 'lunch', 'Orange · 1 orange', { kcal: 62, protein: 1, carbs: 15, fat: 0 })
+    await M.flushPending(); await flush()
+    check('1A: the row landed though no reply came; the log is still waiting on the phone, marked as sent', serverRows.some(r => r.client_id === lost.clientId) && (localStorage.getItem('fitplan_mealevent_pending_v1') ?? '').includes('"sent":true'))
+    M.queueVoidMealEvent(lost.clientId)
+    check('1A: removing it queues a removal instead of dropping it silently', (localStorage.getItem('fitplan_mealevent_voids_v1') ?? '').includes(lost.clientId))
+    await M.flushPending(); await flush(); await M.flushPending(); await flush()
+    check('1A: ...so the row the server already had is voided, and stays gone on the next read', !!serverRows.find(r => r.client_id === lost.clientId)?.voided_at && !(await M.getTodayLedger(PROFILE, D4, T2)).events.some(e => e.clientId === lost.clientId))
+    // 1A, a reload with both queues: a log sent once (as a reload leaves it: nothing in flight) and its removal.
+    storeButFailInsert = true
+    const reloaded = M.logExtraFood(PROFILE, D4, 'dinner', 'Kiwi · 1 kiwi', { kcal: 42, protein: 1, carbs: 10, fat: 0 })
+    await M.flushPending(); await flush()
+    const pendingNow = JSON.parse(localStorage.getItem('fitplan_mealevent_pending_v1') ?? '[]').map((e: Row) => (e.clientId === reloaded.clientId ? { ...e, attempts: 0 } : e))
+    localStorage.setItem('fitplan_mealevent_pending_v1', JSON.stringify(pendingNow))
+    M.queueVoidMealEvent(reloaded.clientId)
+    await M.flushPending(); await flush(); await M.flushPending(); await flush()
+    check('1A: after a reload (both queues, nothing in flight) the landed row is still voided', !!serverRows.find(r => r.client_id === reloaded.clientId)?.voided_at)
+    // A log that has never left the phone is dropped with its removal, and nothing reaches the server.
+    // Offline for real (no signal, so nothing is ever attempted): a send that was attempted may have landed (1A above).
+    ;(globalThis.navigator as { onLine: boolean }).onLine = false
+    const never = M.logExtraFood(PROFILE, D4, 'snack', 'Plum · 1 plum', { kcal: 30, protein: 0, carbs: 8, fat: 0 })
+    M.queueVoidMealEvent(never.clientId)
+    ;(globalThis.navigator as { onLine: boolean }).onLine = true
+    await M.flushPending(); await flush()
+    check('a log that never left the phone goes with its removal, and nothing is sent', !sent.some(x => x.endsWith(never.clientId)) && !(localStorage.getItem('fitplan_mealevent_voids_v1') ?? '').includes(never.clientId))
+
+    // 1B: a log refused for good, with its removal waiting: never on the badge (Retry would bring it back).
+    let releaseB!: () => void
+    insertHold = new Promise<void>(r => { releaseB = r })
+    const refused = M.logExtraFood(PROFILE, D4, 'lunch', 'Fig · 1 fig', { kcal: 35, protein: 0, carbs: 9, fat: 0 })
+    await new Promise(r => setTimeout(r, 5))
+    // A reload now would forget what is in flight; the phone must already say it went, or the removal would drop it.
+    check('1A: the "sent" mark is on the phone BEFORE the reply comes back (a reload mid-send keeps it)',
+      JSON.parse(localStorage.getItem('fitplan_mealevent_pending_v1') ?? '[]').some((e: Row) => e.clientId === refused.clientId && e.sent === true))
+    M.queueVoidMealEvent(refused.clientId)
+    insertError = { code: '23514', message: 'check violation' }
+    releaseB(); insertHold = null
+    await M.flushPending(); await flush(); insertError = null; await M.flushPending(); await flush()
+    check('1B: a log refused for good after he removed it is not on the badge, and nothing is left waiting',
+      !M.getDeadLetterItems().some(i => i.clientId === refused.clientId) && !(localStorage.getItem('fitplan_mealevent_pending_v1') ?? '').includes(refused.clientId) && !(localStorage.getItem('fitplan_mealevent_voids_v1') ?? '').includes(refused.clientId))
+
+    // 1C: a removal refused for a sign-in reason is retried; one refused for good is on the badge, and Retry sends it.
+    const kept = M.logExtraFood(PROFILE, D4, 'lunch', 'Date · 1 date', { kcal: 20, protein: 0, carbs: 5, fat: 0 })
+    await M.flushPending(); await flush()
+    voidError = { code: 'PGRST301', message: 'JWT expired' }
+    M.queueVoidMealEvent(kept.clientId)
+    await M.flushPending(); await flush()
+    check('1C: a sign-in refusal keeps the removal waiting (not thrown away, not on the badge)', (localStorage.getItem('fitplan_mealevent_voids_v1') ?? '').includes(kept.clientId) && !M.getDeadLetterItems().some(i => i.clientId === `void:${kept.clientId}`))
+    voidError = { code: '22023', message: 'invalid parameter' }
+    await M.flushPending(); await flush()
+    const badge = M.getDeadLetterItems().find(i => i.clientId === `void:${kept.clientId}`)
+    check('1C: a removal refused for good is on the badge, named, and the food is back on screen', !!badge && /Taking off Date · 1 date/.test(badge.label) && (await M.getTodayLedger(PROFILE, D4, T2)).events.some(e => e.clientId === kept.clientId), badge)
+    voidError = null
+    M.retryDeadLetterItem(`void:${kept.clientId}`)
+    await M.flushPending(); await flush()
+    check('1C: ...and Retry sends it', !!serverRows.find(r => r.client_id === kept.clientId)?.voided_at && !M.getDeadLetterItems().some(i => i.clientId === `void:${kept.clientId}`))
+
+    // 1D: a phone that cannot store the write says so (it throws), never "kept in memory".
+    const realSet = (globalThis.localStorage as Storage).setItem
+    ;(globalThis.localStorage as unknown as { setItem: (k: string, v: string) => void }).setItem = (k: string) => { if (k.startsWith('fitplan_mealevent')) throw new Error('QuotaExceededError') }
+    let threwLog = false, threwVoid = false
+    try { M.logExtraFood(PROFILE, D4, 'lunch', 'Grape · 10 g', { kcal: 7, protein: 0, carbs: 2, fat: 0 }) } catch { threwLog = true }
+    try { M.queueVoidMealEvent(kept.clientId) } catch { threwVoid = true }
+    ;(globalThis.localStorage as unknown as { setItem: typeof realSet }).setItem = realSet
+    check('1D: a log and a removal the phone cannot store both throw, so the screen says it did not save', threwLog && threwVoid)
+
+    // 1F: a day read that left BEFORE a removal landed must not bring the food back when it answers.
+    const slow = M.logExtraFood(PROFILE, D4, 'snack', 'Lime · 1 lime', { kcal: 20, protein: 0, carbs: 7, fat: 0 })
+    await M.flushPending(); await flush()
+    let releaseRead!: () => void
+    selectHold = new Promise<void>(r => { releaseRead = r })
+    const readP = M.getTodayLedger(PROFILE, D4, T2)
+    selectHold = null
+    M.queueVoidMealEvent(slow.clientId)
+    await M.flushPending(); await flush()
+    releaseRead()
+    const late = await readP
+    check('1F: a read that left before the removal landed does not bring it back', !late.events.some(e => e.clientId === slow.clientId) && !(M.getLedgerSnapshot(PROFILE, D4)?.events ?? []).some(e => e.clientId === slow.clientId))
+
+    // 1B, water: an entry refused for good after he removed it is not on the badge.
+    let releaseW!: () => void
+    upsertHold = new Promise<void>(r => { releaseW = r })
+    const wr = WS.logWater({ profileId: PROFILE, date: D4, amountMl: 250, source: 'manual' })
+    await new Promise(r => setTimeout(r, 5))
+    WS.deleteLog(wr)
+    upsertError = { code: '23514', message: 'check violation' }
+    releaseW(); upsertHold = null
+    await WS.flushPending(); await flush(); upsertError = null; await WS.flushPending(); await flush()
+    check('1B (water): an entry refused for good after he removed it is not on the badge', !WS.getDeadLetterItems().some(i => i.clientId === wr.id) && !waterRows.some(r => r.id === wr.id))
   }
 
   console.log(`\n${ran} checks ran.`)

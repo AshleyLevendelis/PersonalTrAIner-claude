@@ -311,35 +311,45 @@ export function NutritionDisplay({
   // The day's water, from the logs read for `date` above plus anything logged here since.
   const todayWaterMl = waterLogs.reduce((s, l) => s + l.amount_ml, 0)
   // ONE SAVE FOR BOTH EDITORS: the water sheet's −/+ (batch 1) and the box in Targets & plan settings.
-  // THE LATEST SAVE WINS (batch 1 review, 4 Dec 2026): two quick taps send two saves; a late failure of the first put
-  // the old value back over the second. Only the latest save's failure puts anything back, and what it puts back is the
-  // last value the server took.
-  const waterSaveSeq = useRef(0)
+  // ONE SAVE AT A TIME, ALWAYS THE LATEST VALUE (the lead's re-review, 1E): two quick taps used to send two saves that
+  // raced at the server. Now each tap sets the value wanted and queues behind the save in flight; when its turn comes it
+  // sends whatever is wanted THEN (or nothing, when that is already saved), so the server ends on the value the screen
+  // shows. A tap is answered by the send that carried its value or a later one: "saved" only when that send landed. A
+  // failure puts back the last value the server took, and says so, only when nothing newer is still to be sent.
+  const waterSaveChain = useRef<Promise<unknown>>(Promise.resolve())
+  const waterTargetWanted = useRef(waterTarget)
   const waterTargetSaved = useRef(waterTarget)
-  const waterSavedSeq = useRef(0)
   useEffect(() => { waterTargetSaved.current = profile.water_target_ml ?? 2000 }, [profile.water_target_ml])
-  const saveWaterTarget = async (n: number): Promise<boolean> => {
-    if (!profileId || !Number.isFinite(n) || n <= 0) return false
-    const mine = ++waterSaveSeq.current
+  const saveWaterTarget = (n: number): Promise<boolean> => {
+    if (!profileId || !Number.isFinite(n) || n <= 0) return Promise.resolve(false)
+    waterTargetWanted.current = n
     setWaterTarget(n)
-    try {
-      await setWaterTargetMl(profileId, n)
-      // An earlier save landing after a later one is not what the server ended on from the screen's point of view.
-      if (mine > waterSavedSeq.current) { waterTargetSaved.current = n; waterSavedSeq.current = mine }
-      if (mine === waterSaveSeq.current) setEntryError(null)
-      return true
-    } catch (err) {
-      if (mine !== waterSaveSeq.current) { console.error('An earlier water target save failed:', err); return true }
-      const previous = waterTargetSaved.current
-      // Optimistic on screen, but put back and said out loud when the write
-      // doesn't land, rather than leaving a target that looks set and is
-      // gone on the next load. (This used to say "same shape as the steps
-      // entry above"; the steps entry moved to the Exercise tab.)
-      console.error('Saving the water target failed:', err)
-      setWaterTarget(previous)
-      setEntryError("Couldn't save that target — check your connection and try again.")
-      return false
-    }
+    const mine = waterSaveChain.current.then(async (): Promise<boolean | null> => {
+      const want = waterTargetWanted.current
+      if (want === waterTargetSaved.current) return true
+      try {
+        await setWaterTargetMl(profileId, want)
+        waterTargetSaved.current = want
+        setEntryError(null)
+        return true
+      } catch (err) {
+        // Optimistic on screen, but put back and said out loud when the write doesn't land, rather than leaving a
+        // target that looks set and is gone on the next load.
+        console.error('Saving the water target failed:', err)
+        if (waterTargetWanted.current === want) {
+          const previous = waterTargetSaved.current
+          waterTargetWanted.current = previous
+          setWaterTarget(previous)
+          setEntryError("Couldn't save that target — check your connection and try again.")
+          return false
+        }
+        // A newer value is still to be sent: this tap is answered by how that one ends (below), never "saved" on its own.
+        return null
+      }
+    })
+    waterSaveChain.current = mine.catch(() => undefined)
+    // Waited for OUTSIDE the chain, after this send has finished, so a newer send queued behind it can run.
+    return mine.then(r => (r !== null ? r : waterSaveChain.current.then(() => waterTargetSaved.current === waterTargetWanted.current)))
   }
   const handleSaveWaterTarget = async () => {
     const n = Number(waterTargetInput)
