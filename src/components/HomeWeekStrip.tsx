@@ -76,6 +76,9 @@ export function HomeWeekStrip({ days, todayName, done, planned }: { days: Traini
               key={d.date}
               onClick={() => openExerciseOnDate(d.date)}
               aria-label={dayLabel(d)}
+              // The cell's own name for the drivers and gates that read Home's strip (it was role="img" before it opened
+              // anything; a button keeps its role).
+              data-home-day={d.date}
               data-look={look}
               data-today={isToday ? '' : undefined}
               data-week-boundary={i === boundary ? 'start' : undefined}
