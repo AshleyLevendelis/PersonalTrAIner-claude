@@ -114,7 +114,7 @@ console.log('\n7. It is actually wired up, end to end')
   const fn = stripComments(readFileSync(join(ROOT, 'supabase/functions/chat-gemini/index.ts'), 'utf8'))
   check('the client builds the brief', /buildCoachPhaseBrief\(/.test(ui))
   check('...and sends it in the context', /phase_brief:/.test(ui))
-  check('the prompt renders it', /\$\{context\.phase_brief\}/.test(fn))
+  check('the prompt renders it', /\$\{context\.phase_brief(?: \?\? '')?\}/.test(fn))
   check('...and tells the coach what SPEAK UP means', /SPEAK UP/.test(fn))
   check('...and forbids inventing a week when it is empty', /never guess a week number/.test(fn))
 }

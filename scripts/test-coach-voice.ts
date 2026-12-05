@@ -138,6 +138,7 @@ console.log('\n[3] One grammar, proved by running it\n')
 // appears and learn nothing about what a person sees. Ashley chose this grammar
 // on 15 Sep 2026 from three, with the card mocked up for each.
 check('ask() opens the same way every time', ask('take X out of Monday').startsWith('Want me to '), ask('x'))
+check('a whole question with more after it is said as written, never wrapped (the pause card read "Want me to Pause ...?")', ask('Pause your plan from today? Nothing will be due.') === 'Pause your plan from today? Nothing will be due.')
 check('...and always ends as a question', ask('do the thing').endsWith('?'), ask('do the thing'))
 check('...and cannot be half-applied — punctuation the caller left is normalised',
   ask('do the thing.') === ask('do the thing') && ask('do the thing?') === ask('do the thing'),

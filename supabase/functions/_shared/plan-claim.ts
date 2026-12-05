@@ -13,7 +13,7 @@
 
 /** Things the coach can claim to have done to a plan. */
 const AGENT_VERB =
-  'swapped|switched|replaced|moved|shifted|rescheduled|marked|logged|recorded|' +
+  'swapped|switched|replaced|moved|shifted|rescheduled|marked|logged|recorded|saved|' +
   'removed|added|updated|changed|cancelled|canceled|set|put|booked|scheduled|sorted'
 
 /** A determiner, so a bare noun in ordinary advice does not qualify. */
@@ -22,7 +22,10 @@ const DET = "your|the|that|those|these|today's|tomorrow's|yesterday's|this week'
 /** The things in this app that a change would be a change TO. */
 const NOUN =
   'session|sessions|workout|workouts|training|lift|lifting|weights|day|days|week|' +
-  'schedule|plan|programme|program|meal|meals|breakfast|lunch|dinner|diary|log'
+  'schedule|plan|programme|program|meal|meals|breakfast|lunch|dinner|diary|log|' +
+  // WHAT HIS PROFILE HOLDS (AI testers, 4 Dec 2026, on turns with no card): "Your profile has been updated to reflect
+  // that you're watching blood pressure", "Your sesame allergy is recorded" (nothing was saved).
+  'profile|allergy|allergies|condition|conditions'
 
 const DAY_WORD = 'today|tomorrow|yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday'
 
@@ -49,6 +52,15 @@ const IT_IS_DONE = new RegExp(
 /** "your schedule is updated", "the session has been moved". */
 const OBJECT_IS_DONE = new RegExp(
   `\\b(?:${DET})\\s+(?:\\w+\\s+){0,2}(?:${NOUN})\\s+(?:is|are|was|were|has been|have been)\\s+(?:now\\s+)?(?:${AGENT_VERB})\\b`,
+  'i',
+)
+
+/** A TIMER IT STARTED, OR A CARD IT SHOWED, THAT IS NOT THERE (AI testers, 4 Dec 2026): "90 seconds on the clock,
+ *  starting that now" (the app starts timers, never the coach) and "take a look at the option below" with no option. */
+const NOT_THERE = new RegExp(
+  `\\bstarting (?:that|it|(?:the|your|a)\\s+(?:[\\w-]+\\s+){0,2}?(?:timer|countdown|clock))\\s+now\\b` +
+  `|\\b(?:timer|countdown|clock)\\s+(?:is|'s)\\s+(?:now\\s+)?(?:running|started|ticking)\\b` +
+  `|\\b(?:the|an?)\\s+(?:option|options|card|button|buttons)\\s+below\\b`,
   'i',
 )
 
@@ -80,6 +92,8 @@ function sentences(text: string): string[] {
 export function detectPlanClaim(text: string): string | null {
   for (const s of sentences(text ?? '')) {
     if (s.endsWith('?')) continue
+    // A timer or a card that is not there is untrue however politely it is put ("I can swap that, see the option below").
+    if (NOT_THERE.test(s)) return s
     if (HEDGE.test(s)) continue
     const agentClaim = (I_DID.test(s) || IT_IS_DONE.test(s)) && PLAN_OBJECT.test(s)
     if (agentClaim || OBJECT_IS_DONE.test(s)) return s

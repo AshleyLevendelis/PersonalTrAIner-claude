@@ -120,7 +120,7 @@ console.log('\n3. The tool exists, is gated, and the server writes nothing')
 console.log('\n4. The rules reach the model, and the answer reaches the database')
 {
   const fn = readFileSync(join(ROOT, 'supabase/functions/chat-gemini/index.ts'), 'utf8')
-  check('the brief is interpolated into the prompt', /\$\{context\.feel_brief\}/.test(fn))
+  check('the brief is interpolated into the prompt', /\$\{context\.feel_brief(?: \?\? '')?\}/.test(fn))
   check('the prompt has its own section for this', /=== 1e\. HOW THE LAST SESSION FELT ===/.test(fn))
 
   const secStart = fn.indexOf('=== 1e. HOW THE LAST SESSION FELT ===')

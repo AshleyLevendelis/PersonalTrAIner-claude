@@ -125,6 +125,8 @@ const STOCK_OPENERS: RegExp[] = [
   /^i hear you(?:,\s*\p{Lu}[\p{L}'-]*)?\s*(?:[.!]+\s+|[—–-]\s*|,\s*(?:but|and)\s+)/iu,
   /^love that\s*[.!]+\s+/i,
   /^(?:awesome|amazing)\s*[,!.]+\s*/i,
+  // AI testers, 4 Dec 2026: "Crushing it —" / "Crushing it." opened replies about easy testing-week sets (2 of 124 replies).
+  /^(?:you(?:'re| are) )?crushing it\s*(?:[.!]+\s*|[—–-]\s*|,\s*)/i,
 ]
 /** "To answer your question directly:" wherever a sentence starts with it. */
 const META_LEAD = /(^|\n|[.!?]\s+)to answer your question(?: directly)?\s*[:,—–-]\s*(\p{L})/giu

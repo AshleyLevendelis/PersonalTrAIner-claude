@@ -49,6 +49,8 @@ export interface RecordMealEventInput {
   /** Zeros for 'skipped'. */
   macros: MealMacros
   source: MealEventSource
+  /** A put-back's ORIGINAL time (the lead's re-review: an Undo re-logs at the time it was first logged); else now. */
+  createdAt?: string
 }
 
 export interface MealEventRecord extends RecordMealEventInput {
@@ -223,7 +225,7 @@ export function recordMealEvent(input: RecordMealEventInput): MealEventRecord {
   const record: MealEventRecord = {
     ...input,
     clientId: generateClientId(),
-    createdAt: new Date().toISOString(),
+    createdAt: input.createdAt ?? new Date().toISOString(),
   }
   savePending([...loadPending(), { ...record, attempts: 0 }], true)
   // BEFORE the flush, not after: the flush is async and may not even start
@@ -570,6 +572,20 @@ export async function getTodayLedger(
   date: string,
   targets: MacroTargets,
 ): Promise<TodayLedger> {
+  return (await readTodayLedger(profileId, date, targets)).ledger
+}
+
+/**
+ * The same read, saying whether the SERVER answered (the lead's re-review, 5 Dec 2026). getTodayLedger falls back to
+ * the cache and the queue, which is right for a screen and wrong for the chat deciding what to take off or put back:
+ * a cold cache offline reads as "nothing logged", and an Undo off it would log a second copy.
+ */
+export async function readTodayLedger(
+  profileId: string,
+  date: string,
+  targets: MacroTargets,
+): Promise<{ ledger: TodayLedger; fromServer: boolean }> {
+  let fromServer = false
   let serverEvents: MealEventRecord[] = []
   try {
     const { data, error } = await supabase
@@ -597,6 +613,7 @@ export async function getTodayLedger(
     // void, since this answer already reflects the ones that landed and
     // correctly still carries the ones that did not.
     serverEventCache.set(cacheKey(profileId, date), serverEvents)
+    fromServer = true
     locallyVoided.clear()
     if (serverEventCache.size > MAX_CACHED_DAYS) {
       const oldest = serverEventCache.keys().next().value
@@ -619,7 +636,7 @@ export async function getTodayLedger(
     fat: targets.fat - eaten.fat,
   }
 
-  return { targets, eaten, remaining, events }
+  return { ledger: { targets, eaten, remaining, events }, fromServer }
 }
 
 /**

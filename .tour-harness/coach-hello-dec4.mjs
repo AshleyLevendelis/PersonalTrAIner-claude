@@ -128,6 +128,25 @@ check('E6. a second ask leaves the running 40s countdown going (still "of 0:40")
 await ev(`location.hash = '#/tab/chat'`)
 await wait(1200)
 check('E7. ...and the chat says so, with its way in', /A countdown is running · Open it/.test(await ev(`document.body.innerText`)) && (await ev(`document.querySelectorAll('[data-testid="open-timer"]').length`)) === 2)
+// F. A ROUND TIMER ASKED FOR NOW IS THE APP'S TOO (AI testers, 4 Dec 2026: "set up 5 rounds of 3 minutes with 1 minute
+// rest for shadow boxing" became a 19-minute cardio card). The running countdown is cleared first (a running timer is
+// never replaced, E6), then his words start the round timer and the coach is never asked.
+console.log('\n  F. A ROUND TIMER ASKED FOR NOW')
+await ev(`location.hash = '#/tab/tools'`)
+// The 40s countdown is let run out (a finished countdown is not running), rather than tapped away.
+await until(() => ev(`document.querySelector('[data-countdown]')?.getAttribute('data-countdown') ?? 'none'`), v => v === 'done' || v === 'setup', 240).catch(() => {})
+await ev(`location.hash = '#/tab/chat'`)
+await wait(1200)
+const askedF = await ev(`window.__coachBodies.length`)
+await typeAndSend('set up 5 rounds of 3 minutes with 1 minute rest for shadow boxing')
+await wait(2500)
+check('F1. the coach was not asked', (await ev(`window.__coachBodies.length`)) === askedF)
+const roundPhase = await ev(`document.querySelector('[data-round-phase]')?.getAttribute('data-round-phase') ?? null`)
+check('F2. the round timer is running (Tools open, a round card past idle)', /tools/.test(await ev(`location.hash`)) && !!roundPhase && roundPhase !== 'idle', { roundPhase, hash: await ev(`location.hash`) })
+await shoot('coach-hello-dec4-6-round')
+await ev(`location.hash = '#/tab/chat'`)
+await wait(1200)
+check('F3. the chat keeps the app\'s line with its way in, and it is saved', /Started 5 rounds: 3 min work, 1 min rest\./.test(await ev(`document.body.innerText`)) && (await ev(`window.__fakeDb.chat_messages.some(m => m.role === 'assistant' && m.content === 'Started 5 rounds: 3 min work, 1 min rest.')`)) === true)
 check('Z. nothing leaked onto the page', !/undefined|NaN|\[object Object\]/.test(await ev(`document.body.innerText`) ?? ''))
 
 await finish('verify:coach-hello-dec4 passed: four answers, no unasked video, "Feeling good" opens the session, and the coach knows it asked.')

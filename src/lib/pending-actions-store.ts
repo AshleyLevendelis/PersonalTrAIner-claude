@@ -96,6 +96,8 @@ export interface PendingActionReceipt {
   deletedSession?: unknown
   /** A meal marked as eating out: the dish it showed before, so Undo puts THAT back (eating-out.ts). */
   previousMeal?: string | null
+  /** A meal logged from the chat: the event it wrote, so its receipt's Undo voids exactly that one (Batch 2 item 1). */
+  mealEventId?: string
   /** A move between two meals of a day: each meal's pick before it (null: none, the day's own choice), for Undo. */
   previousPicks?: Record<string, string | null>
 }

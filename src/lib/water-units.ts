@@ -35,8 +35,11 @@ export function readWaterAmount(raw: string, unit: WaterUnit): { ok: true; ml: n
 
 /** The daily target moves in cups (250 ml), from 1 litre to 6. */
 const WATER_TARGET_STEP_ML = 250
-const WATER_TARGET_MIN_ML = 1000
-const WATER_TARGET_MAX_ML = 6000
+// THE APP'S ONE WATER-TARGET RANGE (the lead's review, 5 Dec 2026): the sheet's steps, Nutrition's box and the coach's
+// card all read these (water-store's waterTargetInRange). Here because this file is pure and loads nowhere it should not.
+export const WATER_TARGET_MIN_ML = 1000
+export const WATER_TARGET_MAX_ML = 6000
+
 export function stepTarget(currentMl: number, dir: 1 | -1): number {
   // An off-step target (2,100 ml typed before this) moves to the next whole cup in that direction.
   const onStep = currentMl % WATER_TARGET_STEP_ML === 0
