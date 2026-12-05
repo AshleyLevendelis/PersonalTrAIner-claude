@@ -2048,7 +2048,8 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   session HE ADDED (to a plan rest day) also comes off the day, and the day returns to exactly what the plan had (a
   plan rest day stays one, and a rest declared over it is cleared). "Make today a rest day" on a plan rest day holding
   his session says it already is one and offers the delete. A chat "remove it" goes to today's session when his words
-  name it, to a logged walk only when HIS words name the walk. NOT built: the delete on Home's card.
+  name it, to a logged walk only when HIS words name the walk. Home's session card has it on its own ⋮, which hands
+  the request to Exercise's one delete and dialog.
   `test:remove-added-session`, `verify:remove-added-session`
 - **Water is one tap again, in his unit (his live report, 5 Dec 2026: "choose your units of measurement but then it be
   a one-tap add like it was before with the +250ml +500ml")**: "+ Water" opens chips in the unit (ml +250/+500, a cup,

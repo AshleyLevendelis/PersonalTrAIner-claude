@@ -144,7 +144,8 @@ export function removeExerciseFromSession(params: RemoveExerciseParams): Session
 // a PLAN rest day as one he chose. The lead's ruling (advise, then allow; "a day may hold two sessions", 28 Nov 2026):
 // a session he added can be taken off whole, with Undo, putting the day back exactly as it was.
 // ---------------------------------------------------------------------------
-export const ADDED_SESSION_PREFIX = 'Extra session: '
+import { ADDED_SESSION_PREFIX } from './day-delete-request'
+export { ADDED_SESSION_PREFIX }
 
 /** The day before a rest-day addition grew it, without the parts the addition brought. */
 function priorOf(d: WorkoutDay): WorkoutDay {

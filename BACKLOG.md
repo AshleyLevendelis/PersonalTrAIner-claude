@@ -25,9 +25,10 @@ Newest first. One line each.
   (as before bbe256f) in his unit (ml +250/+500, +1 cup, +1 glass, +8/+16 fl oz), Undo for six seconds, "More" for the
   sheet. The unit is a phone setting (`water-unit-store.ts`, no migration): Profile → Food → Water, and the sheet's picker
   writes it; the chat's water reply and receipt say the amount in it. Parity list: the unit is `screen only`.
-  `test:remove-added-session` 60 checks, 19 of 19 mutations caught; `verify:remove-added-session` 44 checks, 13 of 13
-  caught. Recorded in CLAUDE.md under "His ruling of 5 Dec 2026". NOT done: the delete on Home's card (the lead listed it
-  "where it shows"); a PLAN session's logged sets deleted from the day menu is built but not browser-driven (the driver
+  `test:remove-added-session` 60 checks, 19 of 19 mutations caught; `verify:remove-added-session` 50 checks, 16 of 16
+  caught. Recorded in CLAUDE.md under "His ruling of 5 Dec 2026". Home's card (the lead's request): its own ⋮ "Delete this
+  session" hands the request to Exercise's one delete and dialog (`day-delete-request.ts`), 3 of 3 more mutations
+  caught. NOT done: a PLAN session's logged sets deleted from the day menu is built but not browser-driven (the driver
   drives his added session).
   NOT done: Undo of the removal does not put back a rest he had declared (the plan rest day is the wanted state); the coach
   has no tool to set the water unit; whether the deployed coach calls the right tool is model behaviour (needs the

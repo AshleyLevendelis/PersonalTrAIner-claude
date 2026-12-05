@@ -27,7 +27,9 @@ import { lastSevenDays, dayWord, isOfferedDay, PAST_DAY_TOO_FAR } from '@/lib/pa
 import { getStepsForDate, logStepsManual, restoreStepsForDate, isPlausibleStepCount, MAX_PLAUSIBLE_DAILY_STEPS, isPhoneApp, phonePlatform, isHealthStepsConnected, stepsSourceLine, type DailyStepsRow } from '@/lib/steps-store'
 
 import { getLedgerSnapshot, subscribeMealStore, loggedEventsBySlot, type MealSlotName } from '@/lib/meal-store'
-import { Trophy, UtensilsCrossed, Activity, ChevronDown, Flame, Drumstick, Droplet, Footprints, CalendarDays, CalendarCheck, Play } from 'lucide-react'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { requestDayDelete, ADDED_SESSION_PREFIX } from '@/lib/day-delete-request'
+import { Trophy, UtensilsCrossed, Activity, ChevronDown, Flame, Drumstick, Droplet, Footprints, CalendarDays, CalendarCheck, Play, MoreHorizontal, Trash2 } from 'lucide-react'
 import type { UserProfile, MacroTargets, WorkoutDay, MesocycleWeek } from '@/lib/types'
 import { useTrainingWeek } from '@/hooks/useTrainingWeek'
 import { HomeWeekStrip, HomeWeekBoundaryNote, sessionOrdinal } from '@/components/HomeWeekStrip'
@@ -720,6 +722,11 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
         pausedForDueDate={pausedForDueDateOf(profile.id)}
         nextUp={nextUp}
         todayLift={lift}
+        // DELETE THIS SESSION, WHERE IT IS SHOWN (his ruling 5 Dec 2026; the lead's request): today holding a session he
+        // added, or any logged sets. The same dialog and function as Exercise's: the request is handed to it.
+        onDelete={status !== 'unknown' && (setsLogged > 0 || (data.session.focus ?? '').startsWith(ADDED_SESSION_PREFIX))
+          ? () => { requestDayDelete(data.today); window.location.hash = tabHash('exercise') }
+          : undefined}
         topPr={prCount > 0 && topPr ? `${topPrLift ?? ''} ${topPr}`.trim() : null}
         onSummary={card ? () => setSummaryOpen(true) : undefined}
         cta={showCta && (
@@ -1087,7 +1094,7 @@ export function RingCell({ k, share, color, glow, icon, value, label, onClick, a
  * the week under a hairline. Every state the old row had is here: not yet planned, moved, rest, done (with its
  * time, PRs and the summary), and the session itself. data-tour and data-home-hero keep their names.
  */
-export function SessionHero({ status, data, week, sessionGlance, done, minutes, setsLogged, setsPlanned, prCount, topPr, onSummary, cta, footer, swappedFor = null, declaredToday = null, pausedForDueDate = false, nextUp = null, todayLift = null }: {
+export function SessionHero({ status, data, week, sessionGlance, done, minutes, setsLogged, setsPlanned, prCount, topPr, onSummary, cta, footer, swappedFor = null, declaredToday = null, pausedForDueDate = false, nextUp = null, todayLift = null, onDelete }: {
   status: DashboardData['session']['status']
   data: DashboardData
   week: ReturnType<typeof useTrainingWeek>
@@ -1111,6 +1118,8 @@ export function SessionHero({ status, data, week, sessionGlance, done, minutes, 
   nextUp?: NextSession | null
   /** What he lifted today ("Bench 22.5kg today"), kept on today's line when the card has moved on (L9). */
   todayLift?: string | null
+  /** The card's ⋮ "Delete this session" (5 Dec 2026). Absent, no ⋮ is drawn. */
+  onDelete?: () => void
 }) {
   const weekCount = `${week.sessionsDone} of ${week.sessionsPlanned} session${week.sessionsPlanned === 1 ? '' : 's'} done`
   const ordinal = sessionOrdinal(week.days, data.today)
@@ -1187,7 +1196,24 @@ export function SessionHero({ status, data, week, sessionGlance, done, minutes, 
             ? `${nextUp.when}${nextOrdinal ? ` · Session ${nextOrdinal.n} of ${nextOrdinal.of}` : ''}`
             : `Today${ordinal ? ` · Session ${ordinal.n} of ${ordinal.of}` : ''}`}
         </span>
-        {right && <span className="min-w-0 truncate text-[0.6875rem] text-text-tertiary">{right}</span>}
+        <span className="flex min-w-0 items-center gap-1">
+          {right && <span className="min-w-0 truncate text-[0.6875rem] text-text-tertiary">{right}</span>}
+          {onDelete && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button type="button" className="hit-slop-44 -my-1 flex size-7 shrink-0 items-center justify-center text-muted-foreground" aria-label="Today's session options" data-testid="home-session-menu">
+                  <MoreHorizontal className="size-4" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={onDelete} data-testid="home-delete-session">
+                  <Trash2 className="size-3.5" />
+                  Delete this session
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </span>
       </div>
       <button
         type="button"

@@ -12,6 +12,7 @@ import { ChevronRight, Clock, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { deleteSessionQuestion } from '@/lib/session-delete-words'
+import { takeDayDeleteRequest, subscribeDayDeleteRequest } from '@/lib/day-delete-request'
 import type { DeletedSession } from '@/lib/session-delete'
 import { useWakeLock } from '@/hooks/useWakeLock'
 import { useActiveSession, SESSION_CLOSE_SYNCED_EVENT } from '@/hooks/useActiveSession'
@@ -748,6 +749,16 @@ export function TodayPanel({
       },
     })
   }
+
+  // HOME'S ⋮ "Delete this session" (5 Dec 2026) hands its request here (day-delete-request.ts), so Home and Exercise
+  // run one delete and one dialog. Taken once the plan and today's sets are read, so the count it names is real.
+  const [deleteAsked, setDeleteAsked] = useState<string | null>(() => takeDayDeleteRequest())
+  useEffect(() => subscribeDayDeleteRequest(() => setDeleteAsked(takeDayDeleteRequest())), [])
+  useEffect(() => {
+    if (!deleteAsked || !mesocycle || !setsKnown || weekTrain.loading) return
+    setDeleteAsked(null)
+    if (deleteAsked === today) void deleteDaySession(todayRef)
+  }, [deleteAsked, mesocycle, setsKnown, weekTrain.loading]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /** The no-sets case, from "What happened?": a string back is a refusal for that sheet to show. */
   const removeAddedSessionAt = async (ref: SessionRef): Promise<string | null> => {
