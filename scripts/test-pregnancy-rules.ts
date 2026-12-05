@@ -365,7 +365,7 @@ console.log('\n13. No due date: the 28-week exercise swaps apply, the weight hol
   const today = getLocalDateString(getAppNow(undefined))
   const dueIn = (weeks: number) => getLocalDateString(new Date(Date.parse(`${today}T12:00:00Z`) + weeks * 7 * 86_400_000))
   const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-  const mum = (o: Record<string, unknown>) => ({ age: 31, gender: 'female', height_cm: 165, weight_kg: 64, activity_level: 'lightly_active', fitness_goal: 'functional',
+  const mum = (o: Record<string, unknown>) => ({ age: 31, gender: 'female', height_cm: 165, weight_kg: 64, activity_level: 'light', fitness_goal: 'functional',
     health_conditions: ['pregnancy'], due_date: null, start_preference: 'train', equipment_access: 'full_gym',
     training_days: DAYS.map(d => ({ day: d, available: ['Monday', 'Wednesday', 'Friday'].includes(d) })), session_duration_preference: '45-60',
     training_style: 'hybrid', training_experience: 'intermediate', injuries: [], recovery_capacity: 'moderate', workout_split_preference: 'ai_recommendation', ...o } as unknown as UserProfile)
