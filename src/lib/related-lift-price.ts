@@ -26,7 +26,7 @@ import { withWorkingLoadKg } from './progression-engine'
 import { layoffWeightFrom, liftLayoff, type LayoffStatus } from './layoff'
 import { lateInPregnancy } from './health-conditions'
 import type { Exercise, ExerciseSetLog, MesocycleWeek, UserProfile } from './types'
-import { categorize, isExternallyLoaded, loadingMode, plateStepKg, statedCeilingKg, variantPriceFraction } from './load-prescription'
+import { categorize, getEquipmentFloorKg, isExternallyLoaded, loadingMode, plateStepKg, statedCeilingKg, variantPriceFraction } from './load-prescription'
 import { percentOf1RM, LIFT_SET_MAX_REPS } from './working-weight'
 
 /** Dumbbells -> barbell: a pair moves at most 90% of the barbell, so the barbell is at least 1/0.9 of the pair. */
@@ -132,7 +132,9 @@ export function priceFromRelatedLift(
       const step = plateStepKg(tMode)
       const kitCapped = ceilingKg != null && raw > ceilingKg
       const capped = kitCapped ? ceilingKg : raw
-      const kg = Math.floor(capped / step + 1e-9) * step
+      // NEVER UNDER THE IMPLEMENT (the simulator's D1, 5 Dec 2026): an 8 kg dumbbell press priced a close-grip bench at
+      // 15 kg, under the empty bar, and the card said 15 over boxes of 20. The bar is where he starts.
+      const kg = Math.max(getEquipmentFloorKg(target), Math.floor(capped / step + 1e-9) * step)
       if (!best || kg > best.kg) best = { kg, fromName: s.entry.name, fromKg: w, fromReps: r, fromPerHand: mode === 'dumbbell', kitCapped }
     }
   }

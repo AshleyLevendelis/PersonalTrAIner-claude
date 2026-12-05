@@ -2,6 +2,14 @@
 
 Newest first. One line each.
 
+- [ ] **TWO REDS ON THE MERGED REVIEW HEAD (ca713b0), 5 DEC 2026 (Builder B3).** (1) The simulator's D1 went 0 -> 4 of 3,000: a
+  Close-Grip Bench card said 15 kg over set boxes of 20. S1 (a related lift's price is used at or below the printed number) let an
+  8 kg-a-hand dumbbell press price a barbell lift UNDER the empty bar. The related price now opens at the implement's floor (the
+  bar, the lightest pair). CSCS mine: the bar is where he starts, and set 1 is still the probe. A second floor on the first-session
+  card was tried and deleted: the break's easing already floors, so it bound nowhere (a MISSED-style check said so).
+  `test:related-lift-price` 4c (1 mutation, caught); persons 1262 and 536 replayed, no D1. (2) `verify:finish-check` ran 2 checks and
+  stopped: its "a pair logged per hand" probe matched "Log weight · per hand" and the column now reads "Weight · per hand" once
+  a lift has a log. Re-anchored on "weight · per hand" (either wording); 49 checks ran.
 - [ ] **THE LEAD'S REVIEW OF e6b989f, 4 DEC 2026: THE FIRST SESSION, THE FAILED SESSION, ONE INPUT FOR THE BELT (Builder B3, branch claude/builder-b3-bodyweight).** CSCS decisions the lead's unless marked mine.
   - MUST 1: a break switched the first-session price off, so a never-logged lift opened at the full printed weight after 12 days and at about 90% after 25 (testing price 57.5 vs 62.5 printed). It now takes the LOWER of the first-session price and the break's eased number, and the note says both ("First time on this lift, and back from your break").
   - MUST 2: an off-plan session (moved, "Train anyway", swapped day) short of the plan's reps was read past to an older good one, undoing F9 (1, 0, 0 then 6 a set). Only a LIGHTER session of his own is read past now; at the plan's weight or heavier it counts, short or not. Bodyweight and loaded alike.

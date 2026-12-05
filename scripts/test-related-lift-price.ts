@@ -57,6 +57,9 @@ check('4. barbell -> dumbbells is per hand and lighter than half the bar', toDb 
 const CG = E('Close-Grip Bench Press')
 const cg = priceFromRelatedLift(CG, '6-8', 20, his)
 check('4b. a lighter variant keeps its own discount (close-grip under flat bench)', !!CG && cg != null && p != null && cg.kg < p.kg, { cg, p })
+// NEVER UNDER THE BAR (the simulator's D1, 5 Dec 2026): 8 kg a hand x 14 priced a close-grip bench at 15 kg.
+const tiny = priceFromRelatedLift(CG, '8-10', 20, [{ entry: NG, daysAgo: 7, sets: [s(8, 14)] }])
+check('4c. a related price under the empty bar opens at the bar (20 kg), never under it', tiny != null && tiny.kg === 20, tiny)
 
 // 5. the words
 check('5a. the note names the lift, the set and per hand', relatedLiftNote({ kg: 55, fromName: 'Neutral-Grip Dumbbell Press', fromKg: 25, fromReps: 9, fromPerHand: true })
