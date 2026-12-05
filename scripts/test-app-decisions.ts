@@ -109,6 +109,7 @@ const probes: [string, string][] = [
   ['i have never done barbell bench, only dumbbell press, how did it get my bench weight', 'priceFromRelatedLift'],
   ['why did my next set jump so much heavier after I did 12 reps', 'followUpKg'],
   ['why cant I tick my warm-up at my working weight', 'rampToward'],
+  ['why do I have an easy aerobic walk in my plan', 'goalConditioningReason'],
 ]
 for (const [q, token] of probes) {
   const got = pickAppDecisions(q).map(d => d.anchor.token)

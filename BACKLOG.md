@@ -2,6 +2,33 @@
 
 Newest first. One line each.
 
+- [ ] **"WHY IS THIS CARDIO IN MY PLAN?" GETS THE APP'S REASON, WHAT IT BUILDS, HIS SPORT AND THE TALK TEST, 5 DEC 2026
+  (Builder E9; the lead's CSCS ruling, CSCS delegation).** He asked "Why is zone 2 aerobic walk in my plan?" and the deployed
+  coach said it was "on your recovery days" and "pumps blood and nutrients into your muscles to clear fatigue": not the app's
+  reason, loose physiology, no tie to his Muay Thai, no guardrail. The 4 Dec why-in-plan route covered exercises only; no
+  cardio session reached it. **The lead's ruling:** at most four short lines: (1) the plan's REAL reason from the app's facts
+  (a run on a running plan, a cardio day he asked for, the starter walking plan, an older beginner's optional walk, else the
+  goal's weekly conditioning and where it sits: rest day and optional, after the lifting, its own session, the day's whole
+  purpose); with none, the app says it can't see why and offers the swap; (2) one accurate line on what it builds (easy:
+  capillaries, mitochondria, fat use, recovery without added fatigue; intervals: a higher ceiling and repeating hard
+  efforts), never "pumps nutrients / clears fatigue"; (3) his other sport tied in when the profile has one (recovering
+  between rounds); (4) the talk test, never a heart-rate number, bpm, % of max or zone number, even where the session's name
+  carries one; a health condition keeps effort words and "hard but never all-out". **Basis:** easy aerobic work's adaptations
+  are peripheral (capillary and mitochondrial density) and central (stroke volume), at low recovery cost; recovery between
+  repeated hard efforts in a combat sport leans on the aerobic system; the talk test tracks the first ventilatory threshold
+  without an age-estimated maximum that can be about ten beats out, and the app gives no heart-rate target anywhere.
+  **Built:** `src/lib/why-cardio.ts` reads each day's cardio (planned activity and recommended cardio, never a mobility
+  filler) and a conditioning exercise's reason, with easy or hard; the chat sends them in `why_in_plan`; the coach's server
+  finds a session by his words ("zone 2 walk"), not only its full name, gives the four-line rule only on a why question and
+  never with a symptom, and an exercise he names still wins; a standing prompt line covers the same rule; a why-sheet line
+  (`goalConditioningReason`). Three exam cases (`why-cardio-zone2-muay-thai`, `why-cardio-walk-no-sport`,
+  `why-cardio-intervals`). `test:why-cardio` (29 checks, 21 of 21 mutations caught, one only after its wiring check was
+  tightened), `test:app-decisions` probe (1 of 1). **CSCS review:** (1) nothing prescribed changes, only what the coach says
+  about it; (2) takes nothing away; (3) fundamentals untouched; (4) no floor or ceiling moved; (5) in scope, no rehab or
+  clinical advice. **NOT done, named:** the plan's own cardio names still carry "~60-70% max HR" and "120-140 BPM"
+  (`conditioningForGoal`), visible on screen and in the coach's plan summary; the coach is told never to quote them, but
+  removing them from the plan is a prescription-text change for the lead. Needs the `chat-gemini` deploy and an exam run;
+  the three new cases make the exam scores stale until then.
 - [ ] **A THIN DAY NEVER BORROWS A WORSE-KIT COPY, 5 DEC 2026 (Builder B3; the lead's bisect request, CSCS mine).**
   `test:quality`'s `worse_implement_than_available` went 5 -> 93 plans. Bisected: 0 of 192 minimalist bodybuilding plans on
   main (4c5bed0 and 8c8c07a) and on efc8efa, 33 of 192 from MY 4cb9dd3 ("Shrugs is the bar"). The old "Shrugs" took a bar or

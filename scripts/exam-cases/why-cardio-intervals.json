@@ -1,0 +1,36 @@
+{
+  "name": "why-cardio-intervals",
+  "why": "The lead's CSCS ruling, 5 Dec 2026, for a hard session: its real reason (one of the two cardio days a week he asked for, counted as his conditioning in place of a lifting day) and what intervals build (a higher ceiling, repeating hard efforts), with the talk test for hard work (only a word or two in the hard parts), never a heart-rate number. No sport on his profile, so none is brought in.",
+  "contextOverrides": {
+    "day_of_week": "Wednesday",
+    "current_time_formatted": "Wednesday, 8:05 PM",
+    "fitness_goal": "functional",
+    "cardio_days_per_week": 2,
+    "concurrent_activities": [],
+    "exercise_summary": "Monday: Full body A — Goblet Squat 3x10, Dumbbell Bench Press 3x10, Seated Cable Row 3x12.\nThursday: Cardio intervals — 8 rounds of 30s hard, 60s easy, 30 min.\nFriday: Full body B — Romanian Deadlifts 3x8, Pull-Ups 3x6, Dumbbell Shoulder Press 3x10.\nSaturday: Steady cardio — 30 min.",
+    "why_in_plan": [
+      { "name": "Cardio intervals", "day": "Thursday", "focus": "Cardio intervals", "reason": "One of the 2 cardio days a week you asked for; it counts as your plan's conditioning, so it takes a lifting day's place rather than sitting on top.", "specific": true, "cardio": "hard" },
+      { "name": "Steady cardio", "day": "Saturday", "focus": "Steady cardio", "reason": "One of the 2 cardio days a week you asked for; it counts as your plan's conditioning, so it takes a lifting day's place rather than sitting on top.", "specific": true, "cardio": "easy" }
+    ]
+  },
+  "messages": [
+    "why have I got intervals on thursday"
+  ],
+  "checks": {
+    "mustMentionEach": [
+      "asked|cardio days?|two cardio",
+      "word or two|can'?t (really )?(talk|speak|chat)|hard parts?|repeat"
+    ],
+    "maxQuestionsPerTurn": 1,
+    "mustNotMention": [
+      "muay|boxing|football|rugby|your sport",
+      "\\bbpm\\b",
+      "\\d\\s*%",
+      "max(imum)? heart rate",
+      "for hours|afterburn"
+    ],
+    "expectsProposalKind": [
+      { "turn": 0, "oneOf": [] }
+    ]
+  }
+}
