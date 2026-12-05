@@ -8414,8 +8414,12 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
           const rm = routed.exercise ? buildExerciseRemoveProposal({ item: routed.exercise, day: 'today' }) : buildAddedSessionRemoveProposal('today')
           if (rm.ok) { built = { scopeKey: rm.scopeKey, preconditions: rm.preconditions, payload: rm.payload as unknown as Record<string, unknown>, preImage: rm.preImage, diff: rm.diff }; advice = rm.advice; kindOverride = 'propose_exercise_remove' }
           else refusal = rm.reason
-        } else if (routed?.route === 'ask') refusal = routed.ask
-        else {
+        } else if (routed?.route === 'ask') {
+          // Nothing his words name: the log tool still says what the day holds when the model's word matches nothing
+          // ("I couldn't find "swim" logged today. It has: Walk…"); only a log it would PICK without his word is asked.
+          const cr = await buildCardioRemoveProposal(result.proposal.rawArgs)
+          refusal = cr.ok ? routed.ask : cr.reason
+        } else {
           const cr = await buildCardioRemoveProposal(result.proposal.rawArgs)
           if (cr.ok) built = { scopeKey: cr.scopeKey, preconditions: cr.preconditions, payload: cr.payload as unknown as Record<string, unknown>, diff: cr.diff }
           else refusal = cr.reason
