@@ -1994,6 +1994,13 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   meal shows the circle ticked, and tapping it again takes the log off, with an Undo. The rest of the row still opens
   the meal. Today and past days only (a day ahead has no circle to tap); 44px reach. `verify:meal-tick`
 
+### His ruling of 4 Dec 2026, the coach-down safety words
+- **When the coach can't be reached and he describes chest pain, breathlessness, fainting, palpitations, a vision change,
+  bleeding or a swollen calf, the app says, as written: "Stop exercising now and rest. If it's severe, or comes with
+  breathlessness, sweating or feeling faint, call 999. Otherwise call NHS 111 or your GP today, before you train again."**
+  (pregnant: her midwife or maternity unit) — his ruling 4 Dec 2026, "Use as written". Any other pain gets the red-flag
+  line; nothing in the plan changes. `test:coach-down-answer`, `verify:chat-errors` §6
+
 ### His ruling of 1 Dec 2026
 - **Delete my account, sign-in included: his ruling 1 Dec 2026, "Yes, full delete"**: Profile's Delete everything, after
   the typed confirm, removes every row he owns AND the sign-in and email, in one database transaction (data first, the
