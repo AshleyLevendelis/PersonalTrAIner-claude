@@ -2,6 +2,16 @@
 
 Newest first. One line each.
 
+- [ ] **F11, 5 DEC 2026: A LIFT ON TWO DAYS WITH DIFFERENT SET COUNTS IS JUDGED AGAINST THE DAY IT WAS DONE (Builder B3; the
+  lead's go-ahead, CSCS mine).** The card asked whether the last session was complete against TODAY's set count, so the bench
+  done 2 of 2 on a 2-set Monday read as unfinished on a 3-set Thursday and the card fell back to the plan's printed number: the
+  lift stalled. The card now uses the smaller of today's sets and the sets the plan gave on the day it was logged (the plan's
+  own day for that date), as F9's S4 already did for bodyweight lifts. CSCS review: (1) progression resumes from real complete
+  sessions instead of resetting to the printed number; (2) it takes nothing away; (3) overload and specificity hold, each set
+  still has to reach the top of the range; (4) the "complete session" bar is not loosened: it is the day's own prescription,
+  and one set of a 2-set day is still short (F11b); (5) in scope. `test:sim-findings` F11a-b, 3 mutations caught (today's count,
+  the larger count, any one set); a why-sheet line in `app-decisions.ts`. Not driven in a browser: no screen changed, only the
+  number the card already shows.
 - [ ] **F10, 5 DEC 2026: A DAY NAMED FOR A MUSCLE KEEPS ITS NAMED WORK LONGEST WHEN TIME IS CUT (Builder B3; the lead's option
   (a), CSCS the lead's unless marked).** Every trimmer cut from the END of a list sorted for training order, so a 37-minute
   Pull & Hinge day lost its curl and kept its shrugs. Both whole-exercise trims (the day's time cap, `stageTimeCap` Phase 4, and

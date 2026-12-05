@@ -161,7 +161,12 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
           const last = await planLast(ex, ex.id ?? getExerciseId(ex.name), today)
           if (!last[0]?.date || last[0].date < planCreatedAt.slice(0, 10)) return [ex.name, null, 'load'] as const
         }
-        const rec = await reads.recommendation(profileId, ex.name, today, parseRepsHigh(ex.reps), ctxFor(ex))
+        // THE DAY IT WAS LOGGED ON SETS ITS OWN BAR (the simulator's F11, 5 Dec 2026; CSCS the lead's): a lift on a 2-set
+        // Monday and a 3-set Thursday was judged against today's 3, so a complete Monday read as unfinished and the card
+        // fell back to the plan's printed number. A session is complete against the sets ITS day prescribed (as F9's S4).
+        const lastOn = (await planLast(ex, ex.id ?? getExerciseId(ex.name), today))[0]?.date ?? null
+        const thenSets = lastOn ? planDaysForDate(lastOn, today, liveWeekPlan, mesocycle ?? undefined, planCreatedAt ?? undefined)?.days.flatMap(d => d.exercises).find(e => e.name === ex.name)?.sets ?? null : null
+        const rec = await reads.recommendation(profileId, ex.name, today, parseRepsHigh(ex.reps), { ...ctxFor(ex), prescribedSets: Math.min(ex.sets, thenSets ?? ex.sets) })
           ?? await afterDeloadRecommendation(ex)
         if (rec || ex.suggested_load_kg == null) return [ex.name, rec, 'load'] as const
         // NEVER LOGGED: priced from the same lift on the other free-weight implement, if he has logged that

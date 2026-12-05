@@ -143,6 +143,23 @@ console.log('\nF8. A lift\'s first session opens at no more than the testing wee
   check('F8c. nor in a deload week (the deload\'s own rule stands)', deload.loads[BENCH] == null, deload)
 }
 
+console.log('\nF11. A session is judged against the sets ITS day prescribed')
+{
+  // INPUT: the bench on a 2-set Monday and a 3-set Thursday, printed at 70 kg so the plan's number is told apart. He did
+  // Monday's two sets at the top of the range; Thursday's card must read them as a whole session, not a short one.
+  const thursdayOf = (wk: number) => new Date(Date.parse(mondayOf(wk) + 'T12:00:00Z') + 3 * 86_400_000).toISOString().slice(0, 10)
+  const two = [1, 2, 3].map(w => ({ ...week(w), days: [
+    { day: 'Monday', focus: 'Push', exercises: [bench(2, 70)] }, { day: 'Thursday', focus: 'Push', exercises: [bench(3, 70)] }] }))
+  const thu = (m: typeof two) => quiet(() => todaysCardWeights({ profileId: 'p1', today: thursdayOf(2), liveWeek: 2, workout: m[1].days[1], liveWeekPlan: m[1].days,
+    mesocycle: m, planCreatedAt: '2026-09-07T08:00:00Z', currentWeek: m[1], profile: male, layoff: NO_LAYOFF } as never))
+  rows = sess(mondayOf(2), [[60, 8], [60, 8]])
+  const c = await thu(two)
+  check('F11a. Monday 2 of 2 sets at 60 x 8: Thursday\'s 3-set card reads it as whole (from his 60, never the printed 70)', (c.loads[BENCH] ?? 0) >= 60 && (c.loads[BENCH] ?? 99) < 70, c)
+  rows = sess(mondayOf(2), [[60, 8]])
+  const short = await thu(two)
+  check('F11b. ...one set of Monday\'s two is still a short session (the printed number stands)', short.loads[BENCH] == null, short)
+}
+
 console.log('\nF4. The set nudge never crosses the implement\'s ceiling')
 {
   const ht = getExerciseEntry('Dumbbell Hip Thrust')!
