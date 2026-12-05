@@ -43,7 +43,7 @@ export function takeFoodLogHandoff(profileId: string, nowMs: number = Date.now()
   return nowMs - h.at >= 0 && nowMs - h.at <= WINDOW_MS ? h : null
 }
 
-export function clearFoodLogHandoff(): void {
+function clearFoodLogHandoff(): void {
   try { sessionStorage.removeItem(KEY) } catch { /* nothing to clear */ }
 }
 
