@@ -13,10 +13,10 @@ Newest first. One line each.
   Intervals and every RPE, minute and round are unchanged. **Old plans and logs:** saved plans keep their names; nothing keys
   on the old strings (grepped src, functions, watch, drivers): a planned session is logged under its own name, so an old plan
   still matches its own logs; `effortWordsOnly` still strips the old figures for a health condition. NOT changed: the heart-rate
-  zones that describe a FINISHED workout (his 26 Nov ruling) and the watch's live zone. `test:why-cardio` gains three checks
-  (no number or zone in any name or note of a new plan across four goals with and without a health condition, the detector
+  zones that describe a FINISHED workout (his 26 Nov ruling) and the watch's live zone. `test:why-cardio` gains six checks (34 now; 3 of 3 mutations caught, two only after the source-table check was added: plan samples never reached the conditioning goal's after-lifting session or the older beginner's walk)
+  (no number or zone in any name or note of a new plan, or in any name the table can print, across four goals with and without a health condition, the detector
   proven on the old names; an easy session carries the talk test); `test:cardio-presets` and `verify:cardio-presets` follow the
-  new label. CSCS review: (1) the dose is unchanged, only the anchor moves from a number to the talk test; (2) takes nothing
+  new label; `test:health-conditions` re-anchors its two "binds" checks on the old saved names (2 of 2 mutations caught). Sweep: 163 derived gates, `test:quality` and `test:audit` green. CSCS review: (1) the dose is unchanged, only the anchor moves from a number to the talk test; (2) takes nothing
   away; (3) fundamentals untouched; (4) no floor or ceiling moved: RPE targets as before; (5) in scope.
 - [ ] **"WHY IS THIS CARDIO IN MY PLAN?" GETS THE APP'S REASON, WHAT IT BUILDS, HIS SPORT AND THE TALK TEST, 5 DEC 2026
   (Builder E9; the lead's CSCS ruling, CSCS delegation).** He asked "Why is zone 2 aerobic walk in my plan?" and the deployed

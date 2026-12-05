@@ -63,6 +63,15 @@ console.log('\n1. The app\'s reason, off real plans')
   check(`no cardio name or note in a new plan carries a heart-rate number or a zone (${raw.length} read)`, raw.length > 50 && raw.every(x => !HR_NUMBER.test(x) && !ZONE.test(x)), [...new Set(raw.filter(x => HR_NUMBER.test(x) || ZONE.test(x)))].slice(0, 4))
   const easyNames = [...new Set(raw.filter(x => /conversational pace|easy effort/i.test(x)))]
   check(`...an easy one carries the talk test instead (${easyNames.length} names)`, easyNames.length >= 5 && easyNames.every(x => /you can talk in full sentences/.test(x)), easyNames.filter(x => !/talk in full sentences/.test(x)))
+  // EVERY NAME THE TABLE CAN PRINT, not only the ones a sample of plans happens to reach (two mutations, a zone in the
+  // conditioning goal's after-lifting session and the older beginner's walk, were MISSED by the plans above).
+  const src = readFileSync('src/lib/exercise-plan.ts', 'utf8')
+  const tableAt = src.indexOf('function conditioningForGoal(')
+  const table = [...src.slice(tableAt, tableAt + 4000).matchAll(/activity: '([^']+)', duration: \d+, targetRpe: (\d+)/g), ...src.matchAll(/const walk = \{ activity: '([^']+)', duration: \d+, targetRpe: (\d+)/g)].map(m => ({ name: m[1], rpe: +m[2] }))
+  check(`the source table was read (${table.length} names: 15 by goal and the older beginner's walk)`, table.length === 16, table.length)
+  check('...none carries a heart-rate number or a zone', table.every(x => !HR_NUMBER.test(x.name) && !ZONE.test(x.name)), table.filter(x => HR_NUMBER.test(x.name) || ZONE.test(x.name)).map(x => x.name))
+  const easyTable = table.filter(x => cardioKindOf(x.name, x.rpe) === 'easy')
+  check(`...every easy one (${easyTable.length}) carries the talk test`, easyTable.length >= 10 && easyTable.every(x => /you can talk in full sentences/.test(x.name)), easyTable.filter(x => !/talk in full sentences/.test(x.name)).map(x => x.name))
   const names = all.flatMap(d => whyCardioInPlan(d, { ...base, fitness_goal: 'conditioning' })).map(x => x.name)
   check(`no name sent to the coach carries one (${names.length} sessions)`, names.length > 0 && names.every(n => !HR_NUMBER.test(n) && !ZONE.test(n)), names.filter(n => HR_NUMBER.test(n)))
   check('a mobility filler is not cardio', whyCardioInPlan({ day: 'Monday', focus: 'Push', exercises: [], recommendedCardio: { activity: 'Mobility flow', duration: 10, targetRpe: 2, timing: 'post_session', reason: 'x', is_filler: true } }, base).length === 0)
