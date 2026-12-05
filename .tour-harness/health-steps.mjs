@@ -138,4 +138,33 @@ await until(() => ev(`!!document.querySelector('[data-testid="home-so-far"]')`),
 await wait(2500)
 check('7c. switched off: no heart rate read from the phone', !JSON.parse((await calls()) ?? '[]').some(c => c === 'resting' || (c && c.heart)), await calls())
 
+console.log('\n  8. A REFUSED READ IS SAID (his report 4 Dec 2026, "the steps aren\'t picking up from my watch again")')
+// The switch is on, and the phone has since taken the permission away (a reinstall, a Health Connect update).
+await send('Page.navigate', { url: `${d.origin}/.tour-harness/app-boot.html?load=h7&health=android&healthon=1&healthrefused=1&healthsteps=6400` })
+await until(() => ev(`!!document.querySelector('[data-testid="home-so-far"]')`), v => v === true, 120)
+const problem = () => ev(`(() => { const el = document.querySelector('[data-home-steps-read-problem]'); return el ? { kind: el.getAttribute('data-home-steps-read-problem'), text: el.textContent } : null })()`)
+await until(problem, v => v != null, 40)
+check('8a. Home says Health Connect stopped sharing steps, and where to allow them again', (await problem())?.kind === 'denied' && /Health Connect stopped sharing your steps/.test((await problem())?.text ?? '') && /Profile, Steps from your phone/.test((await problem())?.text ?? ''), await problem())
+const inView = await ev(`(() => { const r = document.querySelector('[data-home-steps-read-problem]')?.getBoundingClientRect(); return !!r && r.width > 0 && r.top >= 0 })()`)
+check('8b. ...drawn under the rings, on screen', inView === true, inView)
+check('8c. ...and remembered on the phone', (await ev(`localStorage.getItem('fitplan_health_steps_refused')`)) === '1')
+await shoot('health-steps-8-home-refused')
+await openProfile('&health=android')
+await openSheet()
+const refusedNote = () => ev(`document.querySelector('[data-health-refused]')?.textContent ?? null`)
+check('8d. Profile, still On, says it stopped sharing and offers "Allow steps again"', (await state()) === 'on' && /stopped sharing your steps/.test((await refusedNote()) ?? '') && /Allow steps again/.test((await refusedNote()) ?? ''), await refusedNote())
+check('8e. on Android it says where to look when the count stays at 0 (Samsung Health, Health Connect)', /Samsung Health/.test(await ev(`document.querySelector('[data-health-android-zero-hint]')?.textContent ?? ''`)))
+await shoot('health-steps-8-profile-refused')
+const before8 = JSON.parse((await calls()) ?? '[]').filter(c => c && c.request).length
+await tap('[data-health-reallow]')
+const after8 = JSON.parse((await calls()) ?? '[]').filter(c => c && c.request).slice(before8)
+check('8f. the tap asks the phone for steps again, and the note goes', after8.length === 1 && JSON.stringify(after8[0].request) === '["steps"]' && (await refusedNote()) === null && (await ev(`localStorage.getItem('fitplan_health_steps_refused')`)) === null, { after8, note: await refusedNote() })
+// Refused again on Home, then given back: the next read that works takes the line away.
+await send('Page.navigate', { url: `${d.origin}/.tour-harness/app-boot.html?load=h8&health=android&healthon=1&healthrefused=1&healthsteps=6400` })
+await until(() => ev(`!!document.querySelector('[data-testid="home-so-far"]')`), v => v === true, 120)
+await until(problem, v => v != null, 40)
+await ev(`window.__healthRefused = false; document.dispatchEvent(new Event('visibilitychange'))`)
+await until(problem, v => v == null, 30)
+check('8g. once the phone shares again, coming back to the app takes the line away and fills the ring', (await problem()) === null && (await ev(`localStorage.getItem('fitplan_health_steps_refused')`)) === null && /6[.,]?4/.test((await ringText()) ?? ''), { problem: await problem(), ring: await ringText() })
+
 await finish('verify:health-steps passed: the phone switch, the permission asked, and Home filling its steps ring from the phone.')

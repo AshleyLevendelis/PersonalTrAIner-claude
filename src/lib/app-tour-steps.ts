@@ -141,7 +141,8 @@ export const TOUR_STEPS: TourStep[] = [
     // Nutrition owns is the read-out and the targets behind it.
     // THE RINGS CARD (Nutrition Week, his 3d of 11 Nov 2026): one circle of rings with a row for each, and water logged
     // from its "+ Water" pill. Before that (17 Oct) there were no rings here and water was behind a water cell.
-    copy: "Everything you eat and drink lives here: what's left today, your macros, and your water — tap + Water to log a glass. The targets behind them are one tap down, in Targets & plan settings.",
+    // BATCH 1 (4 Dec 2026): "+ Water" opens the water sheet: any amount, today's list, and the daily target.
+    copy: "Everything you eat and drink lives here: what's left today, your macros, and your water — tap + Water to log any amount or change your daily target. The targets behind them are one tap down, in Targets & plan settings.",
   },
   {
     key: 'mealstrip', tab: 'nutrition', target: 'mealstrip',
@@ -149,7 +150,8 @@ export const TOUR_STEPS: TourStep[] = [
   },
   {
     key: 'meals', tab: 'nutrition', target: 'meals',
-    copy: 'Your meals for the day. Open one to log it, swap it, or regenerate it — every kcal here feeds the numbers above.',
+    // BATCH 1 (4 Dec 2026): the round + logs a food or a drink yourself, under the meal you pick.
+    copy: 'Your meals for the day. Open one to log it, swap it, or regenerate it. The round + logs anything else you ate or drank — every kcal here feeds the numbers above.',
     // Since 6 Sep 2026 the app hands over before the meals are built, so this
     // stop can be reached while they are still coming. `copy` promises three
     // things you can do to a meal; over an empty slot that is a promise the

@@ -140,8 +140,10 @@ for (const rel of ['src/components/exercise/WeekContextRow.tsx', 'src/components
 console.log('\n2b. Water is logged in exactly one place\n')
 // MOVED BACK 17 Oct 2026 (one-page Nutrition, her ruling): the water cell opens the quick-add. §1 asserts
 // Home no longer logs it; this is the half that says where it went.
-check('Nutrition logs water', /logWater\(/.test(nutrition))
-check('...and undoes a water log', /undoLog\(/.test(nutrition))
+// RE-ANCHORED 4 Dec 2026 (batch 1): through the water sheet Nutrition opens.
+const waterSheet = read('src/components/nutrition/WaterSheet.tsx')
+check('Nutrition logs water', /<WaterSheet open/.test(nutrition) && /logWater\(/.test(waterSheet))
+check('...and undoes a water log', /deleteLog\(last\.row\)/.test(waterSheet) && /restoreLog\(r\)/.test(waterSheet))
 // AND STILL OWNS THE TARGET. Home logs the day; Nutrition sets what the day
 // is measured against. Losing this would make the move a deletion.
 check('...but still sets the water target', /setWaterTargetMl/.test(nutrition))

@@ -8,7 +8,7 @@
 // 4. the watch app's settings: same app id, its own module, permissions asked on Start, the phone's seven health reads
 //    untouched; nothing typed on the watch (no weight sent from it).
 // The Exercise tab pressing its own tick is driven in verify:watch-sets. NOTHING HERE RUNS ON A WATCH.
-import { readFileSync } from 'fs'
+import { readdirSync, readFileSync } from 'fs'
 
 const store = new Map<string, string>()
 ;(globalThis as { localStorage?: unknown }).localStorage = {
@@ -625,7 +625,9 @@ async function main() {
   // HIS "the watch screen isn't showing steps" (29 Nov 2026): the redesign had dropped the count on foot.
   check('steps show while walking or running, paused, and on the done screen', /goal\.text\(LiftFlow\.stepsLine\(l\.steps\)\);/.test(mainB) && /distance\.text\(LiftFlow\.joined\(distanceWords\(\), LiftFlow\.stepsLine\(l\.steps\)\)\);/.test(mainB) && (mainB.match(/LiftFlow\.joined\(distanceWords\(\), LiftFlow\.stepsLine\(WorkoutService\.LIVE\.steps\)\)|line\(36\)\.add\(LiftFlow\.joined\(distanceWords\(\), LiftFlow\.stepsLine\(l\.steps\)\)/g) ?? []).length === 2)
   check('the watch app says when it is on screen', /super\.onResume\(\);\s*WorkoutService\.appVisible = true;/.test(mainB) && /super\.onPause\(\);\s*WorkoutService\.appVisible = false;/.test(mainB))
-  check('the screen is never held at full brightness: a workout dims to ambient, showing the time and when the rest ends', !/addFlags\(WindowManager\.LayoutParams\.FLAG_KEEP_SCREEN_ON\)/.test(mainB) && /boolean want = WorkoutService\.LIVE\.running \|\| \(screen == Screen\.TIMER && PhoneTimer\.live\(TodayStore\.readTimer\(this\)\)\);/.test(mainB) && /getLifecycle\(\)\.addObserver\(ambient\)/.test(mainB) && /"Rest ends "/.test(mainB))
+  // REPLACED 4 Dec 2026 by his report "The watch screen goes off too quickly ... keep it awake": the screen is kept on
+  // only while used (section 15), and a workout still dims to ambient when the wrist drops or that time is up.
+  check('a workout dims to ambient, showing the time and when the rest ends; the screen is kept on only through keepOn (15a)', /private void keepOn\(long ms\) \{[\s\S]{0,300}addFlags\(WindowManager\.LayoutParams\.FLAG_KEEP_SCREEN_ON\)/.test(mainB) && /boolean want = WorkoutService\.LIVE\.running \|\| \(screen == Screen\.TIMER && PhoneTimer\.live\(TodayStore\.readTimer\(this\)\)\);/.test(mainB) && /getLifecycle\(\)\.addObserver\(ambient\)/.test(mainB) && /"Rest ends "/.test(mainB))
   check('a weights workout with no set or rest for 90 minutes ends itself', msOf('LIFT_IDLE_END_MS') === 0 ? /LIFT_IDLE_END_MS = 90 \* 60 \* 1000;/.test(svcHr) && /long idle = SystemClock\.elapsedRealtime\(\) - LIVE\.lastActionAt;\s*if \("lift"\.equals\(LIVE\.kind\) && LIVE\.running && idle > LIFT_IDLE_END_MS\) \{[\s\S]{0,120}endAt\(WorkoutService\.this, System\.currentTimeMillis\(\) - idle\);/.test(svcHr) && /static void rest\([^)]*\) \{\s*LIVE\.lastActionAt = SystemClock\.elapsedRealtime\(\);/.test(svcHr) : false)
   const listenerSrc = strip(read('android/wear/src/main/java/uk/co/personaltrainerapp/wear/TodayListenerService.java'))
   check('a session finished on the phone ends the watch\'s weights workout', /if \(WorkoutService\.LIVE\.running && "lift"\.equals\(WorkoutService\.LIVE\.kind\) && TodayStore\.finishedToday\(json\)\) WorkoutService\.end\(this\);/.test(listenerSrc)
@@ -1165,6 +1167,49 @@ async function main() {
     check('14g. the phone\'s row starts the SAME seconds as the watch (M2: the row\'s next value), logs itself, and Stop follows the same rule (M1)',
       /const n = Number\(typed \|\| blankRepsFor\(ref\)\)/.test(sg) && /Start \{holdSecondsFor\(ref, input\.reps\)\}s/.test(sg)
       && /if \(holdNow\.phase === 'done'\) finishHold\(holdTimer\.ref, holdNow\.held\)/.test(sg) && /const r = holdStop\(holdTimer\.ms, holdTimer\.target, holdPerSide\)/.test(sg) && /data-testid="hold-one-side"/.test(sg))
+  }
+
+  console.log('\n15. Screen on only while used, never rotated, and the battery (his three watch reports, 4 Dec 2026)')
+  {
+    const WD = 'android/wear/src/main/java/uk/co/personaltrainerapp/wear/'
+    const act = strip(read(`${WD}MainActivity.java`))
+    const svc = strip(read(`${WD}WorkoutService.java`))
+    const tsvc = strip(read(`${WD}TimerService.java`))
+    const man = strip(read('android/wear/src/main/AndroidManifest.xml'))
+    const allJava = readdirSync(WD).filter(f => f.endsWith('.java')).map(f => strip(read(WD + f))).join('\n')
+    const fnBody = (src: string, sig: string) => { const i = src.indexOf(sig); if (i < 0) return ''; let d = 0; for (let j = src.indexOf('{', i); j < src.length; j++) { if (src[j] === '{') d++; else if (src[j] === '}' && --d === 0) return src.slice(i, j + 1) } return '' }
+    const keepOn = fnBody(act, 'private void keepOn(long ms)')
+    const apply = fnBody(act, 'private void applyKeepOn()')
+    check('15a the window flag is the one way the screen is kept on: added and cleared in keepOn only, never a screen wake lock',
+      (act.match(/FLAG_KEEP_SCREEN_ON/g) ?? []).length === 2 && /addFlags\(WindowManager\.LayoutParams\.FLAG_KEEP_SCREEN_ON\)/.test(keepOn) && /clearFlags\(WindowManager\.LayoutParams\.FLAG_KEEP_SCREEN_ON\)/.test(keepOn)
+      && !/setKeepScreenOn\(true\)|SCREEN_BRIGHT_WAKE_LOCK|FULL_WAKE_LOCK|SCREEN_DIM_WAKE_LOCK|ACQUIRE_CAUSES_WAKEUP/.test(allJava))
+    check('15b ...decided by LiftFlow.keepOnFor from the screen, the workout, the rest, the hold, the timer, pause, ambient and the time since use',
+      /LiftFlow\.keepOnFor\(screen\.name\(\), l\.running, resting\(\), [^;]*inAmbient,\s*SystemClock\.elapsedRealtime\(\) - lastActivityAt\)/.test(apply) && /keepOn\(ms\)/.test(apply))
+    check('15c ...asked again on every screen (begin, the list, the timers list), every live redraw, ambient in and out, and Resume',
+      /redrawLive\(\);\s*applyKeepOn\(\);\s*\}/.test(fnBody(act, 'private void begin(Screen next)')) && /screen = Screen\.LIST;\s*stopTimers\(\);\s*applyKeepOn\(\);/.test(act)
+      && /screen = Screen\.TIMERS;\s*stopTimers\(\);\s*applyKeepOn\(\);/.test(act) && /applyKeepOn\(\);/.test(fnBody(act, 'private void redrawLive()'))
+      && /applyKeepOn\(\);/.test(fnBody(act, 'private void ambient(boolean on)')) && /applyKeepOn\(\);\s*\}$/.test(fnBody(act, 'protected void onResume()')))
+    check('15d ...a touch, the bezel and a new screen count as use; a timed keep-on asks again when its time is up',
+      /ACTION_DOWN\) used\(\)/.test(fnBody(act, 'public boolean dispatchTouchEvent')) && /SOURCE_ROTARY_ENCODER\)\) \{\s*used\(\);/.test(act)
+      && /if \(screen != next\) \{[^}]*lastActivityAt = SystemClock\.elapsedRealtime\(\);/.test(act) && /if \(ms > 0\) keepOnTimeout\.postDelayed\(keepOnCheck, ms/.test(keepOn) && /keepOnTimeout\.removeCallbacks\(keepOnCheck\)/.test(keepOn))
+    check('15e leaving the app clears the flag and stops every screen ticker', /keepOn\(0\);\s*stopTimers\(\);/.test(fnBody(act, 'protected void onPause()')))
+    check('15f in ambient no ticker runs (each returns while inAmbient) and the heart rate goes every 10 s, not every second; back on, the screen\'s ticker starts again',
+      /screen != Screen\.TIMER \|\| inAmbient\) return;/.test(act) && /l\.holdId == null \|\| inAmbient\) return;/.test(act) && /if \(inAmbient\) return;/.test(fnBody(act, 'private final Runnable ticker'))
+      && /WorkoutService\.appVisible = !on;/.test(fnBody(act, 'private void ambient(boolean on)')) && /resumeTickers\(\);/.test(fnBody(act, 'private void ambient(boolean on)')))
+    const destroy = fnBody(svc, 'public void onDestroy()')
+    check('15g the workout service lets both wake locks and every queued buzz go on destroy, as well as at End',
+      /main\.removeCallbacksAndMessages\(null\)/.test(destroy) && /releaseRestLock\(\)/.test(destroy) && /holdLock\.release\(\)/.test(destroy)
+      && /releaseRestLock\(\);/.test(fnBody(svc, 'private void finish()')) && /holdLock\.release\(\)/.test(fnBody(svc, 'private void finish()')))
+    const pauseBranch = svc.slice(svc.indexOf('ACTION_PAUSE.equals(action)'), svc.indexOf('ACTION_RESUME.equals(action)'))
+    check('15h ...a paused planned session lets the CPU go (no buzz is due); a hold stopped lets its lock go',
+      /releaseRestLock\(\);/.test(pauseBranch) && /\} else \{\s*if \(holdLock != null && holdLock\.isHeld\(\)\) holdLock\.release\(\);/.test(svc))
+    check('15i every partial wake lock carries a timeout (acquire(ms)), so no path can hold one past its countdown',
+      (allJava.match(/\.acquire\(\)/g) ?? []).length === 0 && (allJava.match(/\.acquire\([^)]+\)/g) ?? []).length >= 4)
+    check('15j the phone-timer service lets its lock and buzzes go on finish and on destroy',
+      /lock\.release\(\)/.test(fnBody(tsvc, 'private void finish()')) && /lock\.release\(\)/.test(fnBody(tsvc, 'public void onDestroy()')) && /h\.removeCallbacksAndMessages\(null\)/.test(fnBody(tsvc, 'public void onDestroy()')))
+    check('15k the app is portrait, never sensor-driven, and never asks for or sets a rotation',
+      /android:name="\.MainActivity"[^>]*android:screenOrientation="portrait"/.test(man) && !/sensor|fullUser|unspecified/i.test((man.match(/screenOrientation="[^"]*"/g) ?? []).join(' '))
+      && !/setRequestedOrientation|Settings\.System|ACCELEROMETER_ROTATION|USER_ROTATION/.test(allJava) && !/WRITE_SETTINGS/.test(man))
   }
 
   console.log(`\n${ran} checks ran`)

@@ -187,6 +187,30 @@ async function main() {
   const gen = strip(readFileSync('src/lib/meal-generation.ts', 'utf8'))
   check('the builder says who eats meat and dairy from the diet, never a default', /eatsMeat: !params\.dietaryPreferences\.some\(p => p === 'vegetarian' \|\| p === 'vegan' \|\| p === 'pescatarian'\)/.test(gen) && /eatsDairy: !params\.dietaryPreferences\.some\(p => p === 'vegan' \|\| p === 'dairy-free' \|\| p === 'paleo'\)/.test(gen))
 
+  console.log('\n6. A meat-eater on a narrow diet (the testers\' report, 4 Dec 2026: gluten-free and nut-free, 3 of 4 meals stand-ins)')
+  db.meal_plan_slots = []
+  const gfPlan = await generateMealPools({ profileId: 'gf', targets: muscle, dietaryPreferences: ['gluten-free', 'nut-free'], mealsPerDay: 3, includeSnacks: true, skipBreakfast: false })
+  const gfSizes = SLOTS.map(s => (gfPlan.accepted[s] ?? []).length)
+  const gfSinks = SLOTS.map(s => standIns(gfPlan.accepted, s))
+  console.log(`     gluten-free + nut-free omnivore: sizes ${JSON.stringify(gfSizes)}, stand-ins ${JSON.stringify(gfSinks)}`)
+  const { menuForSlot, MENU_SIZE } = await import('../src/lib/meal-menu')
+  const sinksOpt = (o: { slot: string; name: string; ingredients: { name: string; quantity: number; unit: string }[] }) => lib.sinksAsStandIn({ slot: o.slot, name: o.name, ingredients: o.ingredients.map(i => `${i.quantity}${i.unit} ${i.name}`), prep: '', cuisine: '' }, { eatsMeat: true, eatsDairy: true })
+  check('harness: the narrow diet\'s pools do hold stand-in dishes (the case binds)', gfSinks.some(n => n > 0), gfSinks)
+  const served = SLOTS.flatMap(slot => [0, 1, 2, 3].flatMap(week => menuForSlot(gfPlan.accepted[slot] ?? [], week).filter(sinksOpt).map(o => `${slot} w${week} ${o.name}`)))
+  const realBySlot = SLOTS.map(slot => (gfPlan.accepted[slot] ?? []).filter(o => !sinksOpt(o)).length)
+  check(`no stand-in is on a weekly menu while a meal has ${MENU_SIZE} or more real dishes (4 weeks, every meal)`, realBySlot.every(n => n >= MENU_SIZE) && served.length === 0, { realBySlot, served: served.slice(0, 6) })
+  // A vegetarian's menus serve stand-ins in about their share of the pool (the window as it always was), never pushed
+  // to the back: at least half that share over four weeks.
+  const vegDinners = vegPlan.accepted.dinner ?? []
+  const vegShare = vegDinners.filter(sinksOpt).length / Math.max(1, vegDinners.length)
+  const vegServed = [0, 1, 2, 3].flatMap(week => menuForSlot(vegDinners, week).filter(sinksOpt))
+  check('...while a vegetarian\'s menus still serve tofu, tempeh and Quorn dinners in about their share', vegServed.length >= Math.floor(vegShare * 4 * MENU_SIZE * 0.5) && vegServed.length > 0, { vegServed: vegServed.length, vegShare, of: 4 * MENU_SIZE })
+  // A stand-in he likes is a real dish to him: the meal with the most stand-ins, liking the food one of them is built on.
+  const likeSlot = SLOTS.reduce((a, b) => standIns(gfPlan.accepted, b) > standIns(gfPlan.accepted, a) ? b : a)
+  const likedWord = (gfPlan.accepted[likeSlot] ?? []).filter(sinksOpt).map(o => o.ingredients.map(i => i.name).join(' ').match(/\b(quorn|tempeh|tofu|seitan)\b/i)?.[1]).find(Boolean) ?? 'tofu'
+  const gfLikesIt = [0, 1, 2, 3].flatMap(week => menuForSlot(gfPlan.accepted[likeSlot] ?? [], week, [likedWord]).filter(o => o.ingredients.some(i => new RegExp(`\\b${likedWord}\\b`, 'i').test(i.name))))
+  check(`...and a meat-eater who likes ${likedWord} is served it (${likeSlot})`, gfLikesIt.length > 0, { likeSlot, likedWord })
+
   console.log(`\n${ran} checks ran`)
   if (failures > 0) { console.log(`${failures} FAILED`); process.exitCode = 1; return }
   console.log('A plate is pieces and a weight somebody eats, and a meat-eater is fed meat.')

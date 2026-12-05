@@ -327,6 +327,31 @@ final class LiftFlow {
     }
 
     /**
+     * THE SCREEN STAYS ON WHILE IT IS BEING USED FOR A WORKOUT (his watch report, 4 Dec 2026: "The watch screen goes off
+     * too quickly when using it. We need to keep it awake"), and only then (his "make sure it doesn't drain the battery"):
+     * a countdown he is watching stays on until it ends (a rest, a hold, the phone's running timer: each ends on its own);
+     * a set being logged or edited and live cardio stay on for KEEP_ON_IDLE_MS after his last touch or the screen
+     * changing, then the watch's own timeout takes it to the ambient view, which still shows the workout. Home, lists,
+     * setup, summaries: the watch's normal timeout. Ambient itself never keeps the screen on.
+     */
+    static final long KEEP_ON_IDLE_MS = 2 * 60 * 1000;
+
+    /** How much longer the screen is kept on from now (ms), 0 for the watch's normal timeout, -1 for "until it ends". */
+    static long keepOnFor(String screen, boolean workoutRunning, boolean resting, boolean holdRunning, boolean timerLive,
+                          boolean cardioPaused, boolean ambient, long sinceActivityMs) {
+        if (ambient) return 0;
+        boolean countdown = ("REST".equals(screen) && workoutRunning && resting)
+                || ("HOLD".equals(screen) && workoutRunning && holdRunning)
+                || ("TIMER".equals(screen) && timerLive);
+        if (countdown) return -1;
+        boolean using = (("LOG".equals(screen) || "EDIT".equals(screen)) && workoutRunning)
+                || ("CARDIO".equals(screen) && workoutRunning && !cardioPaused);
+        if (!using) return 0;
+        long left = KEEP_ON_IDLE_MS - Math.max(0, sinceActivityMs);
+        return left > 0 ? left : 0;
+    }
+
+    /**
      * WHERE BACK GOES FROM EACH SCREEN (his watch report, 29 Nov 2026: Back did not step back). "exit" lets Wear OS close
      * the app (Home only, and the cardio start when there is no lifting, which is the home then); "stay" keeps the ended
      * cardio's screen, because leaving there loses the log. It never ends or discards a workout: a running one keeps

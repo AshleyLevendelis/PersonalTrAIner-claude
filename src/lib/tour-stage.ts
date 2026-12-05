@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { TOUR_REPLAY_EVENT } from './open-request'
 
 // ---------------------------------------------------------------------------
 // WHERE THE TOUR IS, FOR THE SCREENS IT SHOWS (his request 22 Nov 2026: "Make sure every step shows what it is
@@ -89,9 +90,9 @@ export function useTourPracticeDay(): string | null {
 /**
  * REPLAY THE TOUR (the gear's "Replay the tour", Profile's App row). Here, not in AppTour.tsx, since 4 Dec 2026: App
  * fetches the tour after first paint (the tidy-up's five stops put first paint over its budget), and the trigger must
- * not need the tour's code to be loaded. The tour listens for the event once it is.
+ * not need the tour's code to be loaded. The tour listens for the event once it is. The event is open-request's, the one
+ * the chat's "open the tour" sends too.
  */
-export const TOUR_REPLAY_EVENT = 'fitplan:replay-tour'
 export function replayAppTour(): void {
   window.dispatchEvent(new CustomEvent(TOUR_REPLAY_EVENT))
 }

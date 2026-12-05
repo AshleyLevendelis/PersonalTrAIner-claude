@@ -185,6 +185,7 @@
     "test:lift-plausibility": "tsx scripts/test-lift-plausibility.ts",
     "test:set-plausibility": "tsx scripts/test-set-plausibility.ts",
     "test:meal-ledger-snapshot": "tsx scripts/test-meal-ledger-snapshot.ts",
+    "test:self-logging": "tsx scripts/test-self-logging.ts",
     "test:custom-meal": "tsx scripts/test-custom-meal.ts",
     "test:meal-food-add": "tsx scripts/test-meal-food-add.ts",
     "test:one-day-one-look": "tsx scripts/test-one-day-one-look.ts",
@@ -594,6 +595,7 @@
     "verify:chat-top-up": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/chat-top-up.mjs",
     "test:kept-meal-restriction": "tsx scripts/test-kept-meal-restriction.ts",
     "verify:grocery": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/grocery.mjs",
+    "verify:self-logging": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/self-logging.mjs",
     "test:pace-clock": "tsx scripts/test-pace-clock.ts",
     "verify:pace-clock": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/pace-clock.mjs",
     "test:kitchen-amounts": "tsx scripts/test-kitchen-amounts.ts",
@@ -870,7 +872,11 @@
     "test:watch-flow": "tsx scripts/test-watch-flow.ts",
     "test:watch-app": "tsx scripts/test-watch-app.ts",
     "verify:watch-sets": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/watch-sets.mjs",
-    "preview:watch-setup": "node scripts/preview-watch-setup.mjs"
+    "preview:watch-setup": "node scripts/preview-watch-setup.mjs",
+    "verify:chat-opens-latest": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/chat-opens-latest.mjs",
+    "test:warmup-swap-balance": "tsx scripts/test-warmup-swap-balance.ts",
+    "test:add-sport": "tsx scripts/test-add-sport.ts",
+    "verify:add-sport": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/add-sport.mjs"
   },
   "dependencies": {
     "@capacitor-community/bluetooth-le": "8.3.0",

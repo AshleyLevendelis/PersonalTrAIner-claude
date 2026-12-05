@@ -86,7 +86,9 @@ await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', b
 await click('[data-water-add]')
 check('"+ Water" opens the quick-add', await ev(`!!document.querySelector('[data-water-quick-add]')`))
 const waterBefore = num(await ringShare('[data-testid="today-rings"]', 'water'))
-await click('[data-water-quick-add] button'); await click('[data-water-quick-add] button')
+// RE-ANCHORED 4 Dec 2026 (batch 1): the water sheet's chips start at 150 ml; two cups (250 ml) are the half litre.
+await click('[data-water-chip="250"]'); await click('[data-water-chip="250"]')
+await ev(`document.querySelector('[data-testid="water-sheet"] [data-slot="dialog-close"]')?.click()`); await wait(400)
 const rows = await ringRows()
 check('the water row reads the half litre logged, in litres', rows.water?.eaten === '0.5' && /L$/.test(rows.water?.target ?? ''), rows.water)
 check('...and the water ring moved with it', num(await ringShare('[data-testid="today-rings"]', 'water')) > (Number.isFinite(waterBefore) ? waterBefore : 0), [waterBefore, await ringShare('[data-testid="today-rings"]', 'water')])

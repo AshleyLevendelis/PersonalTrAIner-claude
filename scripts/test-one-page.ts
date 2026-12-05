@@ -124,7 +124,9 @@ async function main() {
   const waterAt = nut.indexOf('data-water-add')
   const waterCell = waterAt < 0 ? '' : nut.slice(Math.max(0, nut.lastIndexOf('<button', waterAt)), waterAt + 200)
   check('Nutrition\'s "+ Water" opens the quick-add', /onClick=\{\(\) => setWaterOpen\(/.test(waterCell) && /\+ Water/.test(waterCell), waterCell)
-  check('...whose buttons log water through the store, with an Undo', /onClick=\{\(\) => handleAddWater\(ml\)\}/.test(nut) && /logWater\(\{ profileId, date, amountMl, source: 'manual' \}\)/.test(nut) && /undoLog\(lastWaterLog\)/.test(nut))
+  // RE-ANCHORED 4 Dec 2026 (batch 1): "+ Water" opens the water sheet, which logs through the store and undoes.
+  const waterSheet = read('src/components/nutrition/WaterSheet.tsx')
+  check('...whose buttons log water through the store, with an Undo', /<WaterSheet open onOpenChange=\{setWaterOpen\}/.test(nut) && /logWater\(\{ profileId, date, amountMl: ml, source: 'manual' \}\)/.test(waterSheet) && /data-water-undo/.test(waterSheet))
   check('"Keep it on top": the day strip is still on Nutrition, above the calories', (() => {
     const a = nut.indexOf('<MealDayStrip'); const b = nut.indexOf('data-nutrition-hero')
     return a >= 0 && b >= 0 && a < b

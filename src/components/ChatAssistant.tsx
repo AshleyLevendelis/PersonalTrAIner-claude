@@ -83,6 +83,7 @@ import { isVolumeAdjustable } from '@/lib/volume-adjust'
 import { buildMealAdditionProposal, type MealAdditionPayload } from '@/lib/meal-addition'
 import { mealOnDay as mealOnDayFor } from '@/lib/meal-on-day'
 import { buildMealLogProposal, type MealLogPayload, type MealLogComputed } from '@/lib/meal-log-proposal'
+import { takeFoodLogHandoff, armFoodLogHandoff, handoffCardLine } from '@/lib/food-log-handoff'
 import { buildCustomMealProposal } from '@/lib/custom-meal'
 import { buildMealFoodAddProposal, withKnockOn } from '@/lib/meal-food-add'
 import type { MealKnockOnFn, MealKnockOn } from '@/lib/meal-knock-on'
@@ -230,7 +231,7 @@ import { loadFeelContext, buildFeelBrief, feelRun, recordSessionFeel, readSessio
 import { useTrainingWeek, readTrainingWeeks } from '@/hooks/useTrainingWeek'
 import { lessonDue, lessonBrief, lessonTaughtIn, taughtFromRows, actionDataWithLesson, type TaughtLesson } from '@/lib/coach-lessons'
 import { pausedForDueDateOf } from '@/lib/plan-pause'
-import { asksWhatToday, todayAnswer, COACH_DOWN_LINE, COACH_ERROR_LINE, COACH_OFFLINE_LINE } from '@/lib/coach-down-answer'
+import { asksWhatToday, todayAnswer, safetyAnswerWhenDown, COACH_DOWN_LINE, COACH_ERROR_LINE, COACH_OFFLINE_LINE } from '@/lib/coach-down-answer'
 import { pickOpener, sessionMovements, missedYesterdayFrom, readLastOrdinaryKind, rememberOrdinaryKind, PLAN_UNKNOWN_TEXT, type Opener } from '@/lib/coach-opener'
 import { cleanReplyText, applyMessageBreaks, ACTION_TAG_RE, QUICK_REPLIES_RE } from '@/lib/reply-text'
 import { rowToMessage, addServerMessages } from '@/lib/chat-history-merge'
@@ -1279,6 +1280,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     const content = contentRef.current
     if (!content) return
     const observer = new ResizeObserver(() => {
+      // NOT WHILE THE CHAT IS HIDDEN (the testers' report, 4 Dec 2026, S2 #12): the tab stays mounted behind the others,
+      // so a resize fired with the chat 0px tall, anchorLongReply read "taller than the window", scrolled to -8 and
+      // marked the chat as left by him. Opened, it never followed down: a long chat opened at its OLDEST message.
+      if (!scrollRef.current || scrollRef.current.clientHeight === 0) return
       // A LONG REPLY STARTS AT HIS MESSAGE, NOT AT ITS END (17 Nov 2026). Replies now appear all at once ("All at
       // once"), so following the bottom jumped straight past his question and the start of the answer. When the reply
       // to his message is taller than the window, the window stops at his message, the answer below it, and "Jump to
@@ -7737,14 +7742,22 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         // slot, real numbers, and the same coverage floor every generated meal
         // has to pass — and refuses rather than logging a number too low to
         // trust.
+        // THE + SHEET'S HAND-OFF (batch 1 review, 4 Dec 2026; narrowed 3B): an estimate he asked for from "It's not listed"
+        // is filed under the meal and day he picked there, as an extra, the same as the screen's own log. TAKEN by this
+        // card, whatever then happens to it, so it never reaches a later log.
+        const handoff = takeFoodLogHandoff(profile.id)
         const logged = buildMealLogProposal({
-          rawArgs: result.proposal.rawArgs,
+          rawArgs: handoff ? { ...result.proposal.rawArgs, meal_slot: handoff.slot } : result.proposal.rawArgs,
           computed: (result.proposal as { computed?: MealLogComputed }).computed ?? { kcal: NaN, protein: NaN, carbs: NaN, fat: NaN },
           assumptions: (result.proposal as { assumptions?: string[] }).assumptions ?? [],
           profileId: profile.id,
           todayDate: getSessionDateContext(profile.id).date,
         })
-        if (logged.ok) built = { scopeKey: logged.scopeKey, preconditions: logged.preconditions, payload: logged.payload as unknown as Record<string, unknown>, diff: logged.diff }
+        if (logged.ok) built = {
+          scopeKey: logged.scopeKey, preconditions: logged.preconditions,
+          payload: (handoff ? { ...logged.payload, date: handoff.date, asExtra: true } : logged.payload) as unknown as Record<string, unknown>,
+          diff: handoff ? { ...logged.diff, implications: [...(logged.diff.implications ?? []), { severity: 'info' as const, text: handoffCardLine(handoff.slot) }] } : logged.diff,
+        }
         else refusal = logged.reason
       } else if (result.proposal.kind === 'propose_meal_food_add' && result.proposal.rawArgs) {
         // A food JOINING a meal already on the plan. Ashley, 3 Sep 2026:
@@ -8592,6 +8605,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     sendingPhotoRef.current = photo
     setPhoto(null)
     const userText = photo ? photoMessageText(plainTyped(input.trim())) : plainTyped(input.trim())
+    // The + sheet's "Ask the coach to estimate it": armed only by its own ask, as it stands (food-log-handoff.ts, 3B).
+    armFoodLogHandoff(userText)
     const now = new Date().toISOString()
     // A REPLY TO ONE MESSAGE (22 Nov 2026, chat-reply.ts): the quote goes with this message and the strip closes.
     const reply = replyingTo
@@ -8791,9 +8806,13 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         const homeToday = trainingWeek.days.find(d => d.date === activeSession.date)
         responseText = `${todayAnswer(homeToday!.session ?? null, homeToday!.movedTo?.dayName ?? null, { state: homeToday!.state, swappedFor: homeToday!.swappedForActivity ?? homeToday!.swappedLine ?? null, pausedForDueDate: pausedForDueDateOf(profile.id) })}\n\n_${COACH_DOWN_LINE}_`
       } else {
-        responseText = isTimeout
+        const errorLine = isTimeout
           ? `_That took too long to answer. ${COACH_ERROR_LINE.replace(/^Your coach can't answer right now\. /, '')}_`
           : `_${displayMessage}_`
+        // A RED FLAG IS NEVER ONLY AN ERROR (the testers' report, 4 Dec 2026, S1): the app says the safety part itself,
+        // above the error line. The retry stays armed so the coach's own triage still gets the message.
+        const safety = safetyAnswerWhenDown(userText, { pregnant: isPregnant(profile) })
+        responseText = safety ? `${safety}\n\n${errorLine}` : errorLine
         setLastFailedInput(userText)
       }
     }
@@ -9301,7 +9320,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         profileId: payload.profileId,
         date: payload.date,
         slot: payload.slot,
-        eventType: 'confirmed',
+        // An extra under its meal when it came from the + sheet's hand-off, never that meal eaten (batch 1 review).
+        eventType: payload.asExtra ? 'extra' : 'confirmed',
         mealName: payload.mealName,
         macros: payload.macros,
         source: 'chat',

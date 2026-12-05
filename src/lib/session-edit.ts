@@ -475,6 +475,13 @@ export function reorderWithSupersets(exercises: Exercise[], fromIndex: number, t
   // front (<=); moving UP it does not (<). Getting this backwards lands a
   // downward move one short — the off-by-one the gate caught.
   const down = toIndex > fromIndex
+  // ONE STEP FOR THE PAIR, NOT ONE STEP INSIDE IT (the testers' report, 4 Dec 2026, S2 #11): "Move later" on A1 aimed at
+  // A2, its own partner, so the pair landed where it stood and nothing happened, with no word. A step that lands inside
+  // its own block is a step past the block's far edge; with nothing there, there is nowhere to go.
+  if (blockSet.has(toIndex) && toIndex !== fromIndex) {
+    toIndex = down ? Math.max(...blockIdx) + 1 : Math.min(...blockIdx) - 1
+    if (toIndex < 0 || toIndex >= exercises.length) return null
+  }
   // A SUPERSET IN THE WAY IS STEPPED OVER WHOLE (QA round 2, 8 Nov 2026): "Move later" on the exercise in front of a
   // pair landed it BETWEEN A1 and A2 in the saved plan, while the card, which draws a pair together, looked right.
   // The destination is widened to the far edge of the block it falls in, so a move passes the pair, never splits it.

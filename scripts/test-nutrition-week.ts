@@ -103,7 +103,7 @@ async function main() {
   check('today\'s card draws the five rings, water included, from eaten over target',
     /<NestedRings\s+size=\{TODAY_RING_SIZE\}\s+rings=\{TODAY_RINGS\}/.test(card) && /ringShares\(\{ calories: eaten\.kcal, protein: eaten\.protein, carbs: eaten\.carbs, fat: eaten\.fat \}, macros, \{ ml: todayWaterMl, targetMl: waterTarget \}\)/.test(card), card.slice(0, 300))
   check('...one named row per ring, five, water last', (card.match(/<RingRow k="(\w+)"/g) ?? []).join(',') === '<RingRow k="calories",<RingRow k="protein",<RingRow k="carbs",<RingRow k="fat",<RingRow k="water"', card.match(/<RingRow k="(\w+)"/g))
-  check('"+ Water" opens the same quick-add (his 17 Oct "water from Nutrition")', /onClick=\{\(\) => setWaterOpen\(o => !o\)\}[\s\S]{0,800}\+ Water/.test(nutrition) && /handleAddWater\(ml\)/.test(nutrition))
+  check('"+ Water" opens the same quick-add (his 17 Oct "water from Nutrition")', /onClick=\{\(\) => setWaterOpen\(o => !o\)\}[\s\S]{0,800}\+ Water/.test(nutrition) && /<WaterSheet open/.test(nutrition)) // RE-ANCHORED 4 Dec 2026 (batch 1): the water sheet
   const planned = read('src/components/nutrition/NutritionWeek.tsx')
   const plannedCard = planned.slice(planned.indexOf('export function PlannedDayCard'), planned.indexOf('export interface WeekViewDay'))
   check('W1: the planned card\'s rings are planned over target, with no water', /rings=\{plannedRings\(150\)\}/.test(plannedCard) && /ringShares\(totals, targets\)/.test(plannedCard) && !/water/i.test(plannedCard.replace(/water is logged, never planned/gi, '')))

@@ -317,7 +317,7 @@ async function main() {
       const body = card.slice(i, Math.min(...['const handleCorrect', 'const remove = async'].map(k => card.indexOf(k)).filter(n => n > i)))
       const ask = body.indexOf('weighInQuestion(kg,')
       const leave = body.search(/if \(question\) \{[\s\S]{0,80}?return/)
-      const write = body.search(/await save\(kg\)/)
+      const write = body.search(/await save\(kg\b/)
       check('...and when there is a question it stops before the save', i >= 0 && ask >= 0 && leave > ask && write > leave, { ask, leave, write })
       // RE-ANCHORED 4 Dec 2026 (tidy-up item 11): the card's Undo also writes, putting back the reading that was there
       // before; it never writes a figure that was not already saved. A NEW figure still goes through save() alone.

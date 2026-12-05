@@ -103,6 +103,9 @@ const SETUP_TYPO = new URLSearchParams(location.search).has('setup-typo')
 // ?clear-storage: a phone with nothing kept from an earlier visit, wiped HERE, before anything of the app's runs, so a
 // page the driver just left cannot write into it afterwards.
 if (new URLSearchParams(location.search).has('clear-storage')) { try { localStorage.clear() } catch { /* none */ } }
+// ?drop-boot: the copy of the app kept on the phone is gone, removed HERE before the app runs (an INPUT). Removed from the
+// page before instead, the page still open could write it back on its way out (verify:app-boot, 3 runs in 14, 4 Dec 2026).
+if (new URLSearchParams(location.search).has('drop-boot')) { try { localStorage.removeItem('fitplan_boot_v1') } catch { /* none */ } }
 setDevClockOverride(PROFILE_ID, ANCHOR_ISO)
 // THE PAGE OWNS THE CLOCK (test:harness-clock): a driver that must see the NEXT MORNING without a reload (the app
 // re-opened, verify:coach-reopen) asks the page to move it, and reads the day it stands on from the page.

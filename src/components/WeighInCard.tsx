@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Scale } from 'lucide-react'
 import { getWeighInPicture, targetsToday, type WeighInPicture } from '@/lib/nutrition-targets'
-import { upsertDailyMetric, deleteDailyMetric } from '@/lib/daily-tracking'
+import { upsertDailyMetric, restoreWeighIn } from '@/lib/daily-tracking'
 import { lastSevenDays, dayWord } from '@/lib/past-day'
 import { computeWeightTrend, weighInAverageLine } from '@/lib/weight-trend'
 import { weighInQuestion, weighInQuestionText, weighInYesLabel, weighInHeldNote, WEIGH_IN_NO_LABEL, type WeighInQuestion } from '@/lib/weigh-in-check'
@@ -25,6 +25,14 @@ import { shortDate } from '@/lib/day-labels'
  * Dashboard only mirrored it read-only.
  */
 export function WeighInCard({ profileId, onWeightLogged }: { profileId: string; onWeightLogged?: () => void | Promise<void> }) {
+  // THE UNDO LINE (the testers' report, 4 Dec 2026; his "Undo line" rulings of 8 Nov): after a save, one line says it with
+  // an Undo that puts the day back as it was, and the targets re-derive. A sign-up-day weigh-in that corrected the setup
+  // weight needs nothing more: the day's own weigh-in comes back, and the same-day rule sets the setup weight from it
+  // (verify:setup-weight-correction; an explicit second road was built and measured inert by mutation, so removed).
+  // ONE Undo for a save on any of the last seven days and for a delete (tidy-up item 11): `text` is the line, `kg` the
+  // reading written (null for a delete), `previousKg` what Undo puts back (null: no row).
+  const [undo, setUndo] = useState<{ text: string; date: string; kg: number | null; previousKg: number | null } | null>(null)
+  const [undoLine, setUndoLine] = useState<string | null>(null)
   const [input, setInput] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -48,7 +56,8 @@ export function WeighInCard({ profileId, onWeightLogged }: { profileId: string; 
   const today = targetsToday(profileId)
   const [day, setDay] = useState(today)
   const [editing, setEditing] = useState<string | null>(null)
-  const [undo, setUndo] = useState<{ text: string; date: string; previousKg: number | null } | null>(null)
+  /** "today" / "yesterday" / "Mon", inside a sentence. */
+  const dayIn = (d: string) => { const w = dayWord(d, today); return w === 'Today' || w === 'Yesterday' ? w.toLowerCase() : w }
 
   // A READ THAT FAILS KEEPS WHAT WAS SHOWN AND SAYS SO (QA round 2, 8 Nov 2026): the past weigh-ins vanished offline,
   // which read as never having weighed in.
@@ -69,14 +78,20 @@ export function WeighInCard({ profileId, onWeightLogged }: { profileId: string; 
 
   const history = (picture?.recent ?? []).slice(0, 7)
 
-  const save = async (kg: number) => {
+  const save = async (kg: number, read: WeighInPicture | null = readFailed ? null : picture) => {
     setSaving(true)
     try {
       // Local calendar date on the app's clock, not UTC — the same "today" the
       // targets read (targetsToday), so the row and the 7-day window agree. A chip moves it to an earlier day.
-      const previousKg = (picture?.recent ?? []).find(w => w.date === day)?.weight_kg ?? null
-      await upsertDailyMetric({ profile_id: profileId, date: day, weight_kg: kg })
-      setUndo({ text: previousKg != null ? `${dayWord(day, today)}: ${previousKg} kg changed to ${kg} kg.` : `${dayWord(day, today)}: ${kg} kg saved.`, date: day, previousKg })
+      const date = day
+      // KNOWN ONLY FROM A READ THAT WORKED (the lead's review): after a failed read the earlier weight is unknown, and an
+      // Undo would delete the day's row, so none is offered.
+      const known = !!read && read.today === today
+      const previousKg = read?.recent.find(w => w.date === date)?.weight_kg ?? null
+      await upsertDailyMetric({ profile_id: profileId, date, weight_kg: kg })
+      const text = date === today ? `Saved ${kg} kg for today.`
+        : editing === date && previousKg != null ? `${dayWord(date, today)}: ${previousKg} kg changed to ${kg} kg.`
+        : `Saved ${kg} kg for ${dayIn(date)}.`
       setInput('')
       setAsking(null)
       setEditing(null)
@@ -84,8 +99,29 @@ export function WeighInCard({ profileId, onWeightLogged }: { profileId: string; 
       // Saved: a re-read that fails afterwards is said by the card's own line, never as a failed save.
       await refresh().catch(() => {})
       await onWeightLogged?.()
+      setUndo(known ? { text, date, kg, previousKg } : null)
+      setUndoLine(null)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Save failed — try again')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleUndo = async () => {
+    if (!undo) return
+    setSaving(true)
+    try {
+      await restoreWeighIn(profileId, undo.date, undo.previousKg)
+      const was = undo
+      setUndo(null)
+      await refresh().catch(() => {})
+      await onWeightLogged?.()
+      setUndoLine(was.kg == null ? `${dayWord(was.date, today)}'s ${was.previousKg} kg is back.`
+        : was.previousKg == null ? `${was.kg} kg taken off ${dayIn(was.date)}.` : `Back to ${was.previousKg} kg for ${dayIn(was.date)}.`)
+    } catch (err) {
+      console.error('Undoing the weigh-in failed:', err)
+      setUndoLine("Couldn't undo that — check your connection and tap Undo again.")
     } finally {
       setSaving(false)
     }
@@ -110,37 +146,23 @@ export function WeighInCard({ profileId, onWeightLogged }: { profileId: string; 
     const question = weighInQuestion(kg, day, current.recent.filter(w => day === current.today || w.date !== day).map(w => ({ date: w.date, kg: w.weight_kg })), current.anchors)
     setLastVerdict(question ? 'surprising' : 'ok')
     if (question) { setAsking({ kg, question }); return }
-    await save(kg)
+    await save(kg, current)
   }
 
   /** Take a reading off; Undo writes it back. */
   const remove = async (date: string, kg: number) => {
     setSaving(true)
     try {
-      await deleteDailyMetric(profileId, date)
+      await restoreWeighIn(profileId, date, null)
       setEditing(null)
       setInput('')
       setDay(today)
-      setUndo({ text: `${dayWord(date, today)}'s weigh-in of ${kg} kg deleted.`, date, previousKg: kg })
+      setUndo({ text: `${dayWord(date, today)}'s weigh-in of ${kg} kg deleted.`, date, kg: null, previousKg: kg })
+      setUndoLine(null)
       await refresh().catch(() => {})
       await onWeightLogged?.()
     } catch {
       setError("Couldn't delete it — check your connection and try again.")
-    } finally {
-      setSaving(false)
-    }
-  }
-  const runUndo = async () => {
-    if (!undo) return
-    setSaving(true)
-    try {
-      if (undo.previousKg == null) await deleteDailyMetric(profileId, undo.date)
-      else await upsertDailyMetric({ profile_id: profileId, date: undo.date, weight_kg: undo.previousKg })
-      setUndo(null)
-      await refresh().catch(() => {})
-      await onWeightLogged?.()
-    } catch {
-      setError("Couldn't undo it — check your connection and try again.")
     } finally {
       setSaving(false)
     }
@@ -219,12 +241,6 @@ export function WeighInCard({ profileId, onWeightLogged }: { profileId: string; 
           <button type="button" className="hit-slop-44 text-muted-foreground" onClick={() => { setEditing(null); setInput(''); setDay(today) }}>Cancel</button>
         </div>
       )}
-      {undo && (
-        <div role="status" className="flex items-center gap-2 text-[0.75rem]" data-testid="weigh-in-undo-line">
-          <span className="min-w-0 flex-1 text-muted-foreground">{undo.text}</span>
-          <button type="button" className="hit-slop-44 shrink-0 font-semibold text-primary-text" disabled={saving} onClick={() => void runUndo()} data-testid="weigh-in-undo">Undo</button>
-        </div>
-      )}
       {error && <p className="text-xs text-destructive">{error}</p>}
       {asking && (
         <div role="group" aria-label="Check this weigh-in" data-testid="weigh-in-question" className="space-y-2.5 rounded-xl border border-border bg-[color:var(--surface-raised)] px-3.5 py-3">
@@ -242,6 +258,13 @@ export function WeighInCard({ profileId, onWeightLogged }: { profileId: string; 
       {held && !asking && (
         <p className="text-[0.75rem] leading-snug text-foreground/90" data-testid="weigh-in-held">{weighInHeldNote(held.kg)}</p>
       )}
+      {undo && (
+        <p className="flex min-h-11 items-center justify-between gap-3 text-[0.75rem]" data-testid="weigh-in-saved" role="status">
+          <span>{undo.text}</span>
+          <button type="button" className="hit-slop-44 shrink-0 font-semibold text-primary-text" data-testid="weigh-in-undo" disabled={saving} onClick={() => void handleUndo()}>Undo</button>
+        </p>
+      )}
+      {undoLine && <p className="text-[0.75rem]" data-testid="weigh-in-undone" role="status">{undoLine}</p>}
       {readFailed && <p className="text-[0.6875rem] text-[color:var(--role-warn-text)]" data-testid="weigh-in-read-failed">{history.length > 0 ? 'Couldn\u2019t load your weigh-ins just now — the ones below are from earlier.' : 'Couldn\u2019t load your weigh-ins just now.'}</p>}
       <p className="text-[0.6875rem] text-muted-foreground/85" data-testid="weigh-in-average">{averageLine}</p>
       {history.length > 0 && (

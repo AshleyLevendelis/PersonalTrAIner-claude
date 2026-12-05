@@ -104,6 +104,19 @@ export async function restoreStepsForDate(
 // ---------------------------------------------------------------------------
 export const HEALTH_STEPS_CONNECTED_KEY = 'fitplan_health_steps_connected'
 
+/**
+ * THE PHONE STOPPED SHARING STEPS (his report 4 Dec 2026, "the steps aren't picking up from my watch again"). Set when
+ * a read of today's steps is refused by the phone's health store (its permission taken away: a reinstall, a Health
+ * Connect update, or by hand), cleared by the next read that works or by switching it on again. Kept on the phone so
+ * Profile can say so without loading the phone-reading code. Before this, a refused read was silent: the switch still
+ * said On and Home's ring simply stayed empty.
+ */
+export const HEALTH_STEPS_REFUSED_KEY = 'fitplan_health_steps_refused'
+
+export function isHealthStepsRefused(): boolean {
+  try { return localStorage.getItem(HEALTH_STEPS_REFUSED_KEY) === '1' } catch { return false }
+}
+
 /** He switched "Steps from your phone" on, on this phone. */
 export function isHealthStepsConnected(): boolean {
   try { return localStorage.getItem(HEALTH_STEPS_CONNECTED_KEY) === '1' } catch { return false }

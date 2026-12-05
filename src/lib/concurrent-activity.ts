@@ -139,6 +139,32 @@ export function reorderTracksForClassDays<T extends string>(
   return { tracks: result.map((t, i) => t ?? weekTracks[i]), unavoidable }
 }
 
+// ---------------------------------------------------------------------------
+// ANOTHER SPORT, ADDED ON PROFILE (the AI testers' report, 4 Dec 2026, a parity gap the lead approved: "Other training:
+// None yet - tell your Personal TrAIner in chat" had no screen route, so with the coach down there was no way at all).
+// The same ConcurrentActivity the coach's card writes, saved through Profile's save, so the rebuild offer that already
+// follows removing a sport follows adding one. How hard is three words, not the coach's number (CSCS, mine): Easy 0.4,
+// Steady 0.6, Hard 0.8, so Hard on its own counts as load (HARD_ACTIVITY_INTENSITY) and two sessions a week always do.
+// What the sport asks of the body is the coach's to estimate; left empty here, as a reader treats unknown.
+// ---------------------------------------------------------------------------
+export type SportEffort = 'easy' | 'steady' | 'hard'
+export const SPORT_EFFORT_INTENSITY: Record<SportEffort, number> = { easy: 0.4, steady: 0.6, hard: 0.8 }
+
+/** The activity a Profile form describes, or why it cannot be saved yet. Replaces one of the same name. */
+export function activityFromForm(form: { name: string; days: readonly string[]; effort: SportEffort; timeOfDay?: TimeOfDay | null }): { activity: ConcurrentActivity } | { error: string } {
+  const name = form.name.trim().replace(/\s+/g, ' ')
+  if (!name) return { error: 'Give it a name, like "Muay Thai" or "five-a-side".' }
+  if (name.length > 40) return { error: 'Keep the name under 40 characters.' }
+  const days = [...new Set(form.days.map(d => canonicalDay(d)).filter((d): d is string => !!d))].sort((a, b) => DAY_ORDER.indexOf(a) - DAY_ORDER.indexOf(b))
+  if (days.length === 0) return { error: 'Pick the days you do it.' }
+  return { activity: { name, days, intensity: SPORT_EFFORT_INTENSITY[form.effort], movement_demands: [], ...(form.timeOfDay ? { timeOfDay: form.timeOfDay } : {}) } }
+}
+
+/** The list with this activity added, replacing any of the same name (case-blind), the coach's own rule. */
+export function withActivity(list: readonly ConcurrentActivity[] | undefined, activity: ConcurrentActivity): ConcurrentActivity[] {
+  return [...(list ?? []).filter(a => a.name.toLowerCase() !== activity.name.toLowerCase()), activity]
+}
+
 /**
  * The one sentence a card or the coach needs about a stored activity.
  * "Muay Thai · Tuesday & Thursday evenings". Never invents a time of day.

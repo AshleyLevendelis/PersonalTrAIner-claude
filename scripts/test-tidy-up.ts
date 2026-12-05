@@ -88,7 +88,8 @@ console.log('\n5. A weigh-in or steps for any of the last seven days (item 11)')
   const card = strip(read('src/components/WeighInCard.tsx'))
   check('the weigh-in saves to the day picked, not always today', /upsertDailyMetric\(\{ profile_id: profileId, date: day, weight_kg: kg \}\)/.test(card))
   check('...and the surprise question reads the day picked', /weighInQuestion\(kg, day,/.test(card))
-  check('a wrong reading can be deleted, and Undo writes back what was there', /deleteDailyMetric\(profileId, date\)/.test(card) && /upsertDailyMetric\(\{ profile_id: profileId, date: undo\.date, weight_kg: undo\.previousKg \}\)/.test(card))
+  check('a wrong reading can be deleted, and Undo writes back what was there', /restoreWeighIn\(profileId, date, null\)/.test(card) && /restoreWeighIn\(profileId, undo\.date, undo\.previousKg\)/.test(card))
+  check('an Undo is offered only after a read that worked (the lead\'s rule, kept for every day)', /const known = !!read && read\.today === today/.test(card) && /setUndo\(known \?/.test(card))
 }
 
 // ---------------------------------------------------------------------------

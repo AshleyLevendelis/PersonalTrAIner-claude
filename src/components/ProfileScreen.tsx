@@ -16,7 +16,7 @@ import { PAUSE_WORDS, planPausedSince, pausedForDueDateOf } from '@/lib/plan-pau
 import { otherInjuryOutcome, PELVIC_PREGNANCY_LINE } from '@/lib/other-injury'
 import { likeClash, likeRefusal as likeRefusalWords } from '@/lib/named-food-clash'
 import { HURT_KINDS, type HurtKind } from '@/lib/edit-reason'
-import { HEALTH_CONDITION_OPTIONS, healthConditionsOf, hasHealthCondition, healthConditionLine, mealRestrictionsOf, isPregnant, pregnancyWeeksOn } from '@/lib/health-conditions'
+import { HEALTH_CONDITION_OPTIONS, healthConditionsOf, hasHealthCondition, healthConditionLine, mealRestrictionsOf, isPregnant, pregnancyWeeksOn, DUE_DATE_ASK } from '@/lib/health-conditions'
 import { ENJOYED_ACTIVITY_OPTIONS } from '@/lib/pathway'
 import { RUNNING_GOAL_OPTIONS, isRunningGoal, raceDateWords } from '@/lib/running'
 import { MEAL_VARIETY_OPTIONS } from '@/lib/freestyle'
@@ -78,7 +78,7 @@ import { getShopDay, setShopDay, defaultShopDay, DAY_NAMES, type DayName } from 
 import type { BanOutcome } from '@/lib/screen-ban'
 import type { DayGuard } from '@/lib/plan-guard'
 import type { MesocycleWeek, UserProfile, TrainingDay, TrainingExperience, EquipmentAccess, TrainingStyle, WorkoutDay, StartPreference, FitnessGoal } from '@/lib/types'
-import { describeActivity } from '@/lib/concurrent-activity'
+import { describeActivity, activityFromForm, withActivity, type SportEffort, type TimeOfDay } from '@/lib/concurrent-activity'
 import { resolveExerciseName } from '@/lib/set-parse'
 import { resolveExerciseDislike } from '@/lib/fact-compiler'
 import { buildDataExport, downloadExport, summariseExport, deleteMyAccount, ACCOUNT_DELETE_NOT_READY } from '@/lib/user-data'
@@ -802,6 +802,8 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
    * actually stored, not what was attempted. Then it rethrows, which is what
    * keeps the typed word in the box for a retry.
    */
+  /** "Peanut butter", "Peanut butter and almonds": the foods named in a line, the first capitalised. */
+  const listInWords = (xs: string[]) => { const t = xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`; return t.charAt(0).toUpperCase() + t.slice(1) }
   const saveDislikedFoods = async (next: string[]) => {
     if (!profileId) return
     const added = next.filter(v => !hardFoodDislikeValues.includes(v))
@@ -827,9 +829,23 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
       throw err
     }
     setSaveError(null)
+    // A FOOD IS NEVER BOTH LIKED AND AVOIDED (the testers' report, 4 Dec 2026, S2 #13): "peanut butter" added to Foods to
+    // avoid stayed in Foods you like. An avoid always saves (it is the safer instruction, and may be an allergy he has
+    // not ticked); a like it catches could never be served, so it comes off, matched by the avoid filter's own matcher
+    // (the like side's refusal uses it too), and a line under the box says so. Never silent.
+    const caught = added.length > 0 ? foodLikes.filter(f => added.some(a => a.trim() && containsPhrase('', [f.resolved_refs?.[0] ?? f.display_text], a))) : []
+    let off: string[] = []
+    if (caught.length > 0) {
+      const settled = await Promise.allSettled(caught.map(f => deleteFactPermanently(f.id)))
+      off = caught.filter((_, i) => settled[i].status === 'fulfilled').map(f => f.resolved_refs?.[0] ?? f.display_text)
+    }
+    setAvoidTookLike(caught.length === 0 ? null : off.length === caught.length
+      ? `${listInWords(off)} ${off.length === 1 ? 'is' : 'are'} off your foods you like now: ${off.length === 1 ? 'it is' : 'they are'} on your foods to avoid.`
+      : `${listInWords(caught.map(f => f.resolved_refs?.[0] ?? f.display_text))} couldn't be taken off your foods you like. Check your connection: your meals still leave ${caught.length === 1 ? 'it' : 'them'} out.`)
     await reload()
     await onMemoryChanged()
   }
+  const [avoidTookLike, setAvoidTookLike] = useState<string | null>(null)
 
   /**
    * EXERCISES SHE NEVER WANTS TO SEE — added 14 Sep 2026, closing the half of
@@ -1668,6 +1684,8 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
                 aria-label="Due date"
               />
               {(() => { const w = pregnancyWeeksOn(profile.due_date ?? null, getLocalDateString(getAppNow(profileId))); return w != null ? <span data-testid="profile-pregnancy-weeks">About {w} weeks</span> : null })()}
+              {/* ASKED, NEVER REQUIRED (his ruling 4 Dec 2026, "Assume later stage"): with no date, exercise choice assumes past 28 weeks. */}
+              {!profile.due_date && <span className="text-foreground/90" data-testid="profile-due-date-ask">{DUE_DATE_ASK}</span>}
             </label>
           )}
           {hasHealthCondition(profile) && (
@@ -1695,7 +1713,7 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
             <div className="space-y-1">
               <span className="text-muted-foreground">Other training</span>
               {(profile.concurrent_activities ?? []).length === 0 ? (
-                <p className="text-[0.6875rem] leading-snug text-muted-foreground">None yet — tell your Personal TrAIner in chat ("I also do Muay Thai on Tuesday and Thursday evenings") and the plan is rebuilt around it.</p>
+                <p className="text-[0.6875rem] leading-snug text-muted-foreground">None yet. Add one below, or tell your Personal TrAIner in chat ("I also do Muay Thai on Tuesday and Thursday evenings").</p>
               ) : (
                 <div className="flex flex-wrap gap-x-2.5 gap-y-2.5">
                   {(profile.concurrent_activities ?? []).map(a => {
@@ -1717,6 +1735,10 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
                 </div>
               )}
             </div>
+            {/* ADD ANOTHER SPORT ON THE SCREEN (the testers' report, 4 Dec 2026, a parity gap: it was chat-only, so with the
+                coach down there was no way). The coach's own shape (concurrent-activity.ts activityFromForm), saved through
+                savePatch like the removal above, so the same rebuild offer follows. */}
+            <AddSportForm onSave={activity => savePatch({ concurrent_activities: withActivity(profile.concurrent_activities, activity) })} />
             <Row label="Session length"><EditableSelectField value={profile.session_duration_preference} options={DURATION_OPTIONS} onSave={v => savePatch({ session_duration_preference: v })} /></Row>
         </div>
       )
@@ -2019,6 +2041,7 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
               <span className="text-muted-foreground">Foods to avoid</span>
               <p className="text-[0.6875rem] leading-snug text-muted-foreground">Anything else you'd rather not see. Matched by name.</p>
               <EditableTagList values={hardFoodDislikeValues} onSave={saveDislikedFoods} placeholder="e.g. mushrooms" foodSide="avoid" inputTestId="food-avoid-input" />
+              {avoidTookLike && <p role="status" data-testid="profile-avoid-took-like" className="text-[0.6875rem] leading-snug text-muted-foreground">{avoidTookLike}</p>}
             </div>
             {/* Honesty-copy round — applies to BOTH fields above (the
                 canonical picker's tag-based checks AND the free-text
@@ -2520,6 +2543,81 @@ function OtherInjury({ pregnant, onTick, onSave }: { pregnant: boolean; onTick: 
       </div>
       {message && <p className="text-[0.75rem] leading-snug" role="status" data-testid="injury-other-message">{message}</p>}
       <button type="button" className="h-11 text-[0.6875rem] text-muted-foreground underline" onClick={() => { setOpen(false); setText(''); setMessage(null) }}>Close</button>
+    </div>
+  )
+}
+
+const SPORT_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+const SPORT_EFFORTS: { value: SportEffort; label: string }[] = [{ value: 'easy', label: 'Easy' }, { value: 'steady', label: 'Steady' }, { value: 'hard', label: 'Hard' }]
+const SPORT_TIMES: { value: TimeOfDay; label: string }[] = [{ value: 'morning', label: 'Morning' }, { value: 'afternoon', label: 'Afternoon' }, { value: 'evening', label: 'Evening' }]
+
+/** "Add another sport": a name, its days, how hard, and (optionally) when. Nothing is saved until Save. */
+function AddSportForm({ onSave }: { onSave: (activity: import('@/lib/types').ConcurrentActivity) => Promise<unknown> | unknown }) {
+  const [open, setOpen] = useState(false)
+  const [name, setName] = useState('')
+  const [days, setDays] = useState<string[]>([])
+  const [effort, setEffort] = useState<SportEffort>('steady')
+  const [time, setTime] = useState<TimeOfDay | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const chip = (on: boolean) => `min-h-11 rounded-full border px-3 text-[0.75rem] ${on ? 'border-primary bg-primary/15 text-primary-text font-semibold' : 'border-border text-muted-foreground'}`
+  if (!open) {
+    return (
+      <Button type="button" variant="outline" className="min-h-11 w-full" data-testid="add-sport-open" onClick={() => setOpen(true)}>
+        Add another sport
+      </Button>
+    )
+  }
+  const save = async () => {
+    const built = activityFromForm({ name, days, effort, timeOfDay: time })
+    if ('error' in built) { setError(built.error); return }
+    setError(null)
+    setSaving(true)
+    try {
+      await onSave(built.activity)
+      setOpen(false); setName(''); setDays([]); setEffort('steady'); setTime(null)
+    } catch {
+      setError("That wasn't saved. Check your connection and try again.")
+    } finally {
+      setSaving(false)
+    }
+  }
+  return (
+    <div className="space-y-2.5 rounded-xl border border-border px-3.5 py-3" data-testid="add-sport-form">
+      <label className="block space-y-1">
+        <span className="text-[0.75rem] text-muted-foreground">What is it?</span>
+        <Input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Muay Thai" className="h-11" data-testid="add-sport-name" />
+      </label>
+      <div className="space-y-1">
+        <span className="text-[0.75rem] text-muted-foreground">Which days?</span>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Which days?">
+          {SPORT_DAYS.map(d => (
+            <button key={d} type="button" aria-pressed={days.includes(d)} aria-label={d} data-sport-day={d} className={chip(days.includes(d))}
+              onClick={() => { setError(null); setDays(prev => (prev.includes(d) ? prev.filter(x => x !== d) : [...prev, d])) }}>{d.slice(0, 3)}</button>
+          ))}
+        </div>
+      </div>
+      <div className="space-y-1">
+        <span className="text-[0.75rem] text-muted-foreground">How hard is it?</span>
+        <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="How hard is it?">
+          {SPORT_EFFORTS.map(o => (
+            <button key={o.value} type="button" role="radio" aria-checked={effort === o.value} data-sport-effort={o.value} className={chip(effort === o.value)} onClick={() => setEffort(o.value)}>{o.label}</button>
+          ))}
+        </div>
+      </div>
+      <div className="space-y-1">
+        <span className="text-[0.75rem] text-muted-foreground">When in the day? (optional)</span>
+        <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="When in the day?">
+          {SPORT_TIMES.map(o => (
+            <button key={o.value} type="button" role="radio" aria-checked={time === o.value} data-sport-time={o.value} className={chip(time === o.value)} onClick={() => setTime(prev => (prev === o.value ? null : o.value))}>{o.label}</button>
+          ))}
+        </div>
+      </div>
+      {error && <p role="alert" className="text-[0.6875rem] text-[color:var(--role-warn-text)]" data-testid="add-sport-error">{error}</p>}
+      <div className="flex gap-2">
+        <Button type="button" variant="outline" className="min-h-11 flex-1" onClick={() => { setOpen(false); setError(null) }}>Cancel</Button>
+        <Button type="button" className="min-h-11 flex-1" disabled={saving} data-testid="add-sport-save" onClick={() => void save()}>Save</Button>
+      </div>
     </div>
   )
 }
