@@ -52,7 +52,7 @@ console.log('\n2. A plan that already agrees costs nothing; supersets and today\
 console.log('\n2b. HIS OWN ORDER STANDS (the lead\'s sweep of 3 Dec 2026): a compound he moves after the isolation work stays')
 {
   const profile = { age: 30, gender: 'male', weight_kg: 80, equipment_access: 'full_gym', injuries: [], training_style: 'bodybuilding',
-    training_experience: 'intermediate', session_duration_preference: '60', training_days: [], concurrent_activities: [], exercise_exclusions: [] } as unknown as UserProfile
+    training_experience: 'intermediate', session_duration_preference: '45-60', training_days: [], concurrent_activities: [], exercise_exclusions: [] } as unknown as UserProfile
   // A plan the repair has already put right: the press sits with the compounds, in a future week (week 4; week 3 is live).
   const fixed = placeSavedCompounds([week(3, [pushDay('Monday')]), week(4, [pushDay('Monday')])], 3).next
   const order = names(fixed[1])

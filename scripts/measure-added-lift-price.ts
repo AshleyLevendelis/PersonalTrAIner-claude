@@ -15,9 +15,9 @@ import type { UserProfile } from '../src/lib/types'
 
 const days = (on: string[]) => ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].map(d => ({ day: d, available: on.includes(d) }))
 const base = {
-  age: 30, gender: 'male', height_cm: 178, weight_kg: 80, activity_level: 'moderate', fitness_goal: 'build_muscle',
+  age: 30, gender: 'male', height_cm: 178, weight_kg: 80, activity_level: 'moderate', fitness_goal: 'hypertrophy',
   preferred_time: 'morning', bmr: 1800, tdee: 2500, equipment_access: 'full_gym', injuries: [], training_style: 'bodybuilding',
-  training_experience: 'intermediate', session_duration_preference: '60', workout_split_preference: 'ai_recommendation',
+  training_experience: 'intermediate', session_duration_preference: '45-60', workout_split_preference: 'ai_recommendation',
   training_days: days(['Monday','Tuesday','Thursday','Friday']), weekly_schedule: {}, dietary_preferences: [], concurrent_activities: [],
   exercise_exclusions: [], macro_calculation_mode: 'STANDARD_STATIC', coaching_persona: 'supportive', recovery_capacity: 'moderate', conditioning_preference: 'tolerate',
 } as unknown as UserProfile

@@ -57,3 +57,5 @@ scripts/tmp-*
 
 # sim:users shard output
 scratch-sim-users/
+# measure:personas shard output
+scratch-audit-personas/

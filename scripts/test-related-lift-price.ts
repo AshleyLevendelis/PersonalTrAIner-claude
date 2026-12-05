@@ -119,7 +119,7 @@ const late = await card({ profile: preg })
 // RE-ANCHORED 4 Dec 2026 (F8): a lift never logged now opens at the testing week's price when no related price stands,
 // which can only be at or under the printed plan. The property held is the one named: never OVER the printed plan.
 check('6g. M3: from 28 weeks pregnant no related price goes over the printed plan', late.loads['Barbell Bench Press'] == null || (late.loads['Barbell Bench Press'] <= 52.5 && !late.notes['Barbell Bench Press']?.related), late)
-const capped = { ...(male as object), equipment_access: 'home_basic', dumbbell_max_kg: 22, max_dumbbell_kg: 22 }
+const capped = { ...(male as object), equipment_access: 'minimalist', dumbbell_max_kg: 22, max_dumbbell_kg: 22 }
 const dbRow = { name: 'Dumbbell Bench Press', sets: 3, reps: '8-10', rest: '90s', tier: 'tier_2_secondary', suggested_load_kg: 14, load_source: 'estimate' } as never
 const dbCard = await todaysCardWeights({ profileId: 'p1', today: TODAY, liveWeek: 3, workout: { day: 'Monday', focus: 'Push', exercises: [dbRow] }, liveWeekPlan: [], mesocycle: [], planCreatedAt: '2026-11-01', currentWeek: { week_number: 3, is_deload: false }, profile: capped, layoff: NO_LAYOFF } as never,
   logsOf({ 'barbell-bench-press': [{ set_number: 1, weight_kg: 100, reps_completed: 8, is_bodyweight: false, date: daysBefore(5) }] }) as never)

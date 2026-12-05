@@ -20,6 +20,7 @@ import { setSupabaseClient } from '../src/lib/supabase'
 import { FakeDb } from './sim-users/fake-db'
 import { personFor } from './sim-users/people'
 import { simulate, type SimRecord } from './sim-users/sim'
+import { profileProblems } from './sim-users/profile-check'
 import { INVARIANTS, type Breach } from './sim-users/invariants'
 import { getExerciseEntry } from '../src/lib/exercise-db'
 import { prescribeLoad, categorize } from '../src/lib/load-prescription'
@@ -42,6 +43,8 @@ export interface Row {
   applies: string[]; breaches: Record<string, Breach[]>; summary: string
   /** Each loaded lift's first working weight over his true ten-rep weight (the lead's view, 4 Dec 2026). */
   first?: FirstWeight[]
+  /** Fields the app's own types would not accept, or targets that are not finite (profile-check.ts). */
+  invalid?: string[]
 }
 
 /** The first card of every loaded lift he did, as a share of his true weight for ten reps at that moment. */
@@ -113,9 +116,10 @@ export function describe(r: SimRecord): string {
 export async function runOne(i: number, db: FakeDb): Promise<{ row: Row; rec: SimRecord | null }> {
   const person = personFor(i, { weeks: weeksFor(i) })
   db.reset()
+  const invalid = profileProblems(person.profile as never)
   try {
     const rec = await simulate(person, db)
-    const row: Row = { i, group: person.group, persona: person.persona, sessions: rec.sessions.length, applies: [], breaches: {}, summary: describe(rec), first: firstWeights(rec) }
+    const row: Row = { i, group: person.group, persona: person.persona, sessions: rec.sessions.length, applies: [], breaches: {}, summary: describe(rec), first: firstWeights(rec), ...(invalid.length ? { invalid } : {}) }
     for (const inv of INVARIANTS) {
       if (!inv.applies(rec)) continue
       row.applies.push(inv.id)
@@ -139,7 +143,9 @@ async function shard(k: number, of: number): Promise<void> {
 export function report(rows: Row[], header: string): string {
   const lines: string[] = [header, '']
   const crashes = rows.filter(r => r.crash)
-  lines.push(`${rows.length} simulated people, ${rows.reduce((n, r) => n + r.sessions, 0)} sessions trained, ${crashes.length} crashed`)
+  const invalid = rows.filter(r => r.invalid?.length)
+  lines.push(`${rows.length} simulated people, ${rows.reduce((n, r) => n + r.sessions, 0)} sessions trained, ${crashes.length} crashed, ${invalid.length} with a profile the app would not hold`)
+  for (const r of invalid.slice(0, 5)) lines.push(`  INVALID #${r.i}: ${r.invalid!.slice(0, 3).join('; ')}`)
   lines.push(`Reproduce one: npm run sim:users -- --only <number>   (the person's number is the seed)`, '')
   lines.push('RANKED BY HOW MANY PEOPLE EACH ONE HITS', '')
   const ranked = INVARIANTS.map(inv => {

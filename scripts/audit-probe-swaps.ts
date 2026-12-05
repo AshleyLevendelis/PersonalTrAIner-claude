@@ -7,8 +7,8 @@ import type { UserProfile } from '../src/lib/types'
 const base = {
   id: 'p1', age: 32, gender: 'male', height_cm: 178, weight_kg: 80,
   goal: 'build_muscle', activity_level: 'moderate', training_experience: 'intermediate',
-  equipment_access: 'full_gym', training_days: [], session_duration_preference: 'standard',
-  training_style: 'hybrid', recovery_capacity: 'normal', conditioning_preference: 'some',
+  equipment_access: 'full_gym', training_days: [], session_duration_preference: '45-60',
+  training_style: 'hybrid', recovery_capacity: 'moderate', conditioning_preference: 'tolerate',
   injuries: [], dietary_preferences: [], meals_per_day: 3, include_snacks: true,
 } as unknown as UserProfile
 

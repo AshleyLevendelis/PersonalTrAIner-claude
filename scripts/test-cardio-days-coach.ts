@@ -47,7 +47,7 @@ const profile = {
   session_duration_preference: '60-90', workout_split_preference: 'upper_lower',
   training_days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((day, i) => ({ day, available: i < 5 })),
   weekly_schedule: {}, dietary_preferences: [], concurrent_activities: [], exercise_exclusions: [],
-  coaching_persona: 'supportive', recovery_capacity: 'moderate', conditioning_preference: 'enjoy', cardio_days_per_week: 0,
+  coaching_persona: 'supportive', recovery_capacity: 'moderate', conditioning_preference: 'love', cardio_days_per_week: 0,
 } as unknown as UserProfile
 setRandomSource(seededRngFromKey('cardio-days-coach'))
 const meso = generateMesocycle(profile, generateExercisePlan(profile).plan)

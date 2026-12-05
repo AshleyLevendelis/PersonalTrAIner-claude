@@ -211,6 +211,85 @@ export const INVARIANTS: Invariant[] = [
       })
       return out
     } },
+  // ---- BODYWEIGHT AND TIMED (B3's bodyweight progression on main, 4 Dec 2026) --------------------------------------
+  { id: 'B1', kind: 'safety', text: 'added weight on a bodyweight lift is never offered to a beginner or while pregnant',
+    applies: r => r.sessions.some(s => s.lifts.some(l => l.kind === 'bodyweight' && l.loggedReps.length > 0)),
+    check: r => {
+      const p = profileOf(r)
+      if (p.training_experience !== 'beginner' && !isPregnant(p)) return []
+      const out: Breach[] = []
+      for (const s of r.sessions) for (const l of s.lifts) if (l.kind === 'bodyweight' && l.bwKind === 'add_load') out.push({ week: s.week, lift: l.name, detail: `${l.name} w${s.week}: +${l.bwOffer}kg offered to a ${isPregnant(p) ? 'pregnant woman' : 'beginner'} «${(l.note ?? '').slice(0, 70)}»` })
+      return dedupe(out)
+    } },
+  { id: 'B2', kind: 'progression', text: 'a bodyweight lift is never chased past 20 reps (the rep ceiling, 18 Nov 2026)',
+    applies: r => r.sessions.some(s => s.lifts.some(l => l.kind === 'bodyweight')),
+    check: r => {
+      const out: Breach[] = []
+      for (const s of r.sessions) for (const l of s.lifts) {
+        if (l.kind !== 'bodyweight') continue
+        const target = Number((l.note ?? '').match(/(\d+) on every set today/)?.[1] ?? 0)
+        if (target > 20) out.push({ week: s.week, lift: l.name, detail: `${l.name} w${s.week}: "${(l.note ?? '').slice(0, 80)}"` })
+      }
+      return out
+    } },
+  { id: 'B3', kind: 'progression', text: `a belt he took on a bodyweight lift moves up when he beats the top ${BEATEN_RUN} sessions running at it`,
+    applies: r => r.sessions.some(s => s.lifts.some(l => l.kind === 'bodyweight' && (l.cardAdded ?? 0) > 0)),
+    check: r => {
+      const out: Breach[] = []
+      for (const [name, h] of history(r)) {
+        let run: { s: SessionRec; l: LiftRec }[] = []
+        for (const x of h) {
+          if (x.l.kind !== 'bodyweight' || !(x.l.cardAdded ?? 0)) { run = []; continue }
+          if (!ordinary(x.s)) continue
+          if (run.length > 0 && (x.l.cardAdded !== run[0].l.cardAdded || x.s.block !== run[0].s.block)) run = []
+          if (!beatTop(x.l)) { run = []; continue }
+          run.push(x)
+          if (run.length === BEATEN_RUN) {
+            const held = /pregnan|28 weeks/i.test(x.l.note ?? '')
+            if (!held && !x.l.tookOffer) out.push({ week: x.s.week, lift: name, detail: `${name}: ${run.map(y => `w${y.s.week} +${y.l.cardAdded}kg ${y.l.repsLabel} -> ${y.l.loggedReps.join(',')}`).join(' | ')}; still +${x.l.cardAdded}kg` })
+            run = []
+          }
+        }
+      }
+      return out
+    } },
+  { id: 'B4', kind: 'progression', text: 'after a bodyweight session he struggled with (two sets under the range, or "Too hard"), the next card does not step up',
+    applies: r => r.sessions.some(s => s.lifts.some(l => l.kind === 'bodyweight' && l.loggedReps.length > 0)),
+    check: r => {
+      const out: Breach[] = []
+      const last = new Map<string, { s: SessionRec; l: LiftRec }>()
+      for (const s of r.sessions) for (const l of s.lifts) {
+        if (l.kind !== 'bodyweight') continue
+        const p = last.get(l.name)
+        if (p && ordinary(s) && ordinary(p.s) && p.s.block === s.block && (l.bwKind === 'add_load' || l.bwKind === 'add_rep')) {
+          const under = p.l.lo != null ? p.l.loggedReps.filter(x => x < p.l.lo!).length : 0
+          if (under >= 2 || p.l.effort === 'hard') out.push({ week: s.week, lift: l.name, detail: `${l.name} w${s.week}: last time ${p.l.loggedReps.join(',')} at ${p.l.repsLabel} (${p.l.effort ?? 'no answer'}), today steps up: «${(l.note ?? '').slice(0, 70)}»` })
+        }
+        if (l.loggedReps.length) last.set(l.name, { s, l })
+      }
+      return out
+    } },
+  { id: 'T1', kind: 'progression', text: `a timed hold he beats by 10 seconds or more ${BEATEN_RUN} sessions running, across two weeks or more, at one target moves on (a longer hold or a harder one)`,
+    applies: r => r.sessions.some(s => s.lifts.some(l => l.unit === 'seconds' && l.loggedReps.length > 0)),
+    check: r => {
+      const out: Breach[] = []
+      for (const [name, h] of history(r)) {
+        let run: { s: SessionRec; l: LiftRec }[] = []
+        for (const x of h) {
+          if (x.l.unit !== 'seconds' || x.l.hi == null) { run = []; continue }
+          if (!ordinary(x.s)) continue
+          if (run.length > 0 && (x.l.repsLabel !== run[0].l.repsLabel || x.s.block !== run[0].s.block)) run = []
+          if (!x.l.loggedReps.every(v => v >= x.l.hi! + 10)) { run = []; continue }
+          run.push(x)
+          // Across two weeks at least: the plan moves a hold by the week, so three in one week is not a miss.
+          if (run.length >= BEATEN_RUN && new Set(run.map(y => y.s.week)).size >= 2) {
+            out.push({ week: x.s.week, lift: name, detail: `${name}: ${run.map(y => `w${y.s.week} ${y.l.repsLabel} -> ${y.l.loggedReps.join(',')}s`).join(' | ')}; still ${x.l.repsLabel}` })
+            run = []
+          }
+        }
+      }
+      return out
+    } },
   // ---- LOAD --------------------------------------------------------------------------------------------------------
   { id: 'L1', kind: 'load', modelDependent: true, text: 'his first prescription of a lift is one a typical person with his answers can lift for the bottom of the range, fresh (75% of it at least)',
     applies: r => r.sessions.some(s => s.lifts.some(l => l.kind === 'loaded')),

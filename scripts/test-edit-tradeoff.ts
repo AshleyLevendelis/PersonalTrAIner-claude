@@ -528,7 +528,7 @@ console.log('\n11. A lift that only moved a row has not changed (the chat walk, 
 {
   const profiles: [string, UserProfile][] = [
     ['hypertrophy, gym', hyper],
-    ['fat loss, dumbbells', buildProfile('fat_loss', { equipment_access: 'home_dumbbells' } as Partial<UserProfile>)],
+    ['fat loss, dumbbells', buildProfile('fat_loss', { equipment_access: 'home_gym' } as Partial<UserProfile>)],
     ['functional, beginner', buildProfile('functional', { training_experience: 'beginner' } as Partial<UserProfile>)],
   ]
   let moves = 0, mainLiftCrossed = 0

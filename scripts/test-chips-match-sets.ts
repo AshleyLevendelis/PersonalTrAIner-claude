@@ -67,14 +67,14 @@ const PROFILES: Array<[string, Partial<UserProfile>]> = [
   ['A hypertrophy/intermediate/full-gym/60-90', {}],
   ['B fat_loss/beginner/home-basic/30-45', {
     fitness_goal: 'fat_loss', training_experience: 'beginner',
-    equipment_access: 'home_basic', session_duration_preference: '30-45',
+    equipment_access: 'minimalist', session_duration_preference: '30-45',
   }],
   ['C functional/advanced/full-gym/low-recovery', {
-    fitness_goal: 'functional_fitness', training_experience: 'advanced',
+    fitness_goal: 'functional', training_experience: 'advanced',
     recovery_capacity: 'low',
   }],
   ['D endurance/intermediate/dumbbells/45-60', {
-    fitness_goal: 'endurance', equipment_access: 'dumbbells_only',
+    fitness_goal: 'conditioning', equipment_access: 'home_gym',
     session_duration_preference: '45-60',
   }],
 ]
