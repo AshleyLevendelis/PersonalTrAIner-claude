@@ -2212,6 +2212,13 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   from the rows the card has shown, none for a past day, today's session as the Exercise tab resolves it, his own workout
   never counted as the plan's, a failed read said as "couldn't read". `test:session-review`, four exam cases on one fixture. Needs the
   `chat-gemini` deploy and an exam run
+- **"How many cardio days should I do?" is answered, then offered (the lead's CSCS ruling, 5 Dec 2026, his report of a
+  bare "How many cardio days a week?")**: fat loss is the calorie target and the lifting stays; his sport is the hard
+  conditioning, so the gap is an easy base; the app's count for his week (two with up to three sport sessions, one with
+  four or more, lifting keeps two days; with a sport every cardio day is steady); the talk test; then the offer, the
+  recommended count first. A tapped count builds the card; Profile's picker marks the same number.
+  `test:cardio-days-advice`, `verify:chat-routes` 4q-4t, `verify:cardio-days` D1b. Needs the `chat-gemini` deploy and an
+  exam run
 - **The answers to "Feeling good for it?" are four, balanced: his ruling 4 Dec 2026, "Four, balanced"** (over "lead with
   a yes" and "two positives"; it narrows the 26 Nov line above): Feeling good · A bit tired · Something hurts · Can't
   today, on the hello, the chat's event and the phone's reminder; "Feeling good" opens today's session (no separate

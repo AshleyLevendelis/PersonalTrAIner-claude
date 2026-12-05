@@ -149,12 +149,13 @@ export function cardioDaysTurn(profile: AdviceProfile, said: string): string {
   const already = a.current > 0
   if (asksHowOrWhat(said)) {
     const answer = cardioDaysAnswerLines(profile, said)
-    if (a.runningGoal || a.recommended === 0) return answer.join('\n')
-    if (already && a.current === a.recommended) return [...answer, `You already have ${days(a.current)} a week, which is what I'd recommend.`].join('\n')
+    if (a.runningGoal || a.recommended === 0) return answer.join('\n\n')
+    if (already && a.current === a.recommended) return [...answer, `You already have ${days(a.current)} a week, which is what I'd recommend.`].join('\n\n')
     const offer = already
       ? `You have ${days(a.current)} a week now. Want me to change it to ${n2w(a.recommended)}?`
-      : `Want me to add ${n2w(a.recommended)} easy cardio day${a.recommended === 1 ? '' : 's'} to your week?`
-    return `${answer.join('\n')}\n\n${offer}${quick(chips)}`
+      : `Want me to add ${n2w(a.recommended)} ${a.intervalsAllowed && a.recommended >= 2 ? '' : 'easy '}cardio day${a.recommended === 1 ? '' : 's'} to your week?`
+    // One short paragraph a line: the chat draws a single line break as a space, so the four lines ran into one block.
+    return `${answer.join('\n\n')}\n\n${offer}${quick(chips)}`
   }
   if (a.runningGoal) return 'Your running goal already plans your runs, so cardio days stay set aside while it is on. Want to take the running goal off first?'
   if (a.recommended === 0) return `You train ${a.trainingDays} day${a.trainingDays === 1 ? '' : 's'} a week and lifting keeps at least two, so there's no day to give to cardio yet. Want to add a training day?`

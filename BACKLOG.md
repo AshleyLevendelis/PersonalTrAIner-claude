@@ -2,6 +2,50 @@
 
 Newest first. One line each.
 
+- [ ] **"HOW CAN I BEST LOSE FAT AND IMPROVE MY CARDIO FOR MUAY THAI?" IS ANSWERED, THEN OFFERED, 5 DEC 2026 (Builder E10;
+  the CSCS ruling is THE LEAD'S, CSCS delegation; the shape is his 16 Nov "Answer, then offer").** His report on the
+  deployed coach: the whole reply to that question was "How many cardio days a week: none, one, two or three?".
+  **Traced:** the coach called `propose_cardio_days` with a number of its own (he said none); the chat's own-words guard
+  (the lead's 28 Nov MUST 2, "his number, never the model's") rightly refused it, and the refusal WAS the bare slot
+  question (`CARDIO_DAYS_REFUSALS.count`), replacing the turn; the server's answer-first text, if any, was dropped with it.
+  The sport-conditioning path (E5, prompt 1h) was never reached because the model went for the tool.
+  **The lead's ruling:** (1) answer first in at most four lines: fat loss is the calorie target, cardio cannot out-train
+  it, keep the lifting (muscle in a deficit); his sport sessions are already the hard conditioning, so the gap is an EASY
+  aerobic base (steady jog, bike or row) that recovers him between rounds; a recommended number from HIS week; the talk
+  test, never a heart rate or zone, a health condition keeping its caps. (2) Then the offer, the recommended count first
+  and marked. (3) A bare request with no number is asked, with the recommendation marked. (4) An existing count is said;
+  a change offered only when the recommendation differs. **Bands (the lead's):** 0-1 sport sessions two days (one may be
+  intervals only with no sport), 2-3 two easy, 4+ one easy; never past the cardio-days limit (lifting keeps two training
+  days); 30-45 minutes. **Interpretation, mine:** "training + sport + cardio at most 6" holds by construction, because a
+  cardio day comes OUT of a training day (cardio-days.ts) and so never adds a day; "sport sessions" are the days of every
+  activity the app already counts as training load (2+ a week, combat, or hard). **One plan change, to match the
+  answer:** with any such sport, every cardio day the plan builds is steady (it built one intervals day at 1-2 days).
+  **Built:** `src/lib/cardio-days-advice.ts` (pure: `recommendCardioDays`, the answer, the turn, the buttons, the coach's
+  line, Profile's options); the chat's cardio-days branch answers any number that is not his with that turn (never the
+  bare question); a tapped button ("2 cardio days (recommended)") is his number and builds the card with no coach call,
+  only a button the last coach turn showed; the coach gets "Cardio days: ... the app recommends N" in its profile and a
+  prompt line to answer first from that number and never call the tool with a number he did not say (tool description
+  too); Profile's Cardio days picker marks the same number "(recommended)"; a why-sheet line (`cardioDaysForSport`).
+  **Gates:** `test:cardio-days-advice` (53 checks, 24 of 24 mutations caught, three only after the checks were tightened:
+  the context line's number had to be read where the lifting floor binds, the no-room turn had to be checked for an
+  offer, the prompt line by its condition); `test:app-decisions` (+1 probe); exam cases `cardio-days-fat-loss-muay-thai`
+  (his exact words, three classes, two recommended), `-no-sport`, `-five-classes` (one recommended): answers first
+  (calorie, easy, talk test, lifting, the number), no heart-rate number or zone, one question at most, no card that turn,
+  never the bare slot question. `verify:chat-routes` 4q-4t (his question answered with the buttons, the tapped button
+  builds the card without a coach call; 3 of 3 mutations caught) and `verify:cardio-days` D1b (Profile marks the
+  recommended count; 2 of 2). The first screenshot caught two things no check had: the four lines ran into one block (the
+  chat draws one line break as a space; now a paragraph each) and the offer called an intervals day "easy"; both fixed
+  and checked. Two source gates (`test:open-from-chat`, `test:meal-like-offer`) pinned the coach call's exact line and
+  were re-anchored on the call itself; `test:bundle`'s total budget 3975 -> 3985 kB, MEASURED 3978 (base 3973).
+  **Sweep:** all 529 `test:` gates (quality and the two database gates excepted): 525 green, the 4 red were the three
+  above (fixed, re-run green) and `test:coach-exam-fresh` (red on the base commit too: the exam has not run since the
+  coach changed). The four chat-gemini deno smokes green.
+  **CSCS review:** (1) training effect: an easy base beside a hard sport, steady rather than intervals, adds aerobic
+  capacity without stacking hard days; (2) takes away one interval day for people with a load-bearing sport and cardio
+  days set; (3) lifting keeps two days, pattern coverage untouched; (4) no floor or ceiling moved (the 0-3 setting and
+  the two-lifting-day floor stand); (5) in scope (a health condition keeps its existing caps, said).
+  **Needs:** the `chat-gemini` deploy (prompt, context line, tool text) and the frontend; an exam run before the coach's
+  half is known. NOT proven live.
 - [ ] **THE CARDIO WHY ANSWER, THE LEAD'S REVIEW OF 81fc974, 5 DEC 2026 (Builder E9; rulings the lead's, CSCS delegation).**
   MUST: (1) the symptom gate was a reply-rewrite list, so "my chest gets tight on it" or "out of breath" still got the
   explainer. Now ONE definition of "why is it there?" for the app's answer and the coach's lines (`asksWhyItsThere`): the
