@@ -96,3 +96,13 @@ export function useTourPracticeDay(): string | null {
 export function replayAppTour(): void {
   window.dispatchEvent(new CustomEvent(TOUR_REPLAY_EVENT))
 }
+
+/**
+ * A REPLAY ASKED FOR BEFORE THE TOUR HAS LOADED IS KEPT (the lead's review, 5 Dec 2026): the tour arrives after first
+ * paint, so a tap on Replay (or the chat's "show me the tour") in that gap would be lost. This module is loaded with App,
+ * so it hears every replay event, from any sender, and the tour takes the one waiting when it mounts.
+ */
+let replayWaiting = false
+if (typeof window !== 'undefined') window.addEventListener(TOUR_REPLAY_EVENT, () => { replayWaiting = true })
+/** The tour, on mounting and on each event: true once for a replay that is waiting. */
+export function takeWaitingReplay(): boolean { const w = replayWaiting; replayWaiting = false; return w }

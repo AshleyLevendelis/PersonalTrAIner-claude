@@ -4,7 +4,7 @@ import { MessageCircle } from 'lucide-react'
 import { useAppRoute, tabHash, type Tab } from '@/lib/app-route'
 import { tourStepsFor, SET_STEP_KEY, MEALS_STEP_KEY } from '@/lib/app-tour-steps'
 import { isPhoneApp } from '@/lib/steps-store'
-import { setTourStage, useTourPracticeDay } from '@/lib/tour-stage'
+import { setTourStage, useTourPracticeDay, takeWaitingReplay } from '@/lib/tour-stage'
 import { TAB_BAR_HEIGHT_PX } from '@/components/BottomTabBar'
 import { useBottomDockHeight } from '@/hooks/useBottomDockHeight'
 import { useViewportInset } from '@/hooks/useViewportInset'
@@ -334,9 +334,12 @@ export function AppTour({ profileId, armed, mealsPending = false, onRunningChang
   useEffect(() => {
     const onReplay = () => {
       if (!profileId) return
+      takeWaitingReplay()
       setSetStepSkipped(false)
       enterStep(0)
     }
+    // One asked for before this component loaded (tour-stage.ts holds it).
+    if (profileId && takeWaitingReplay()) onReplay()
     window.addEventListener(TOUR_REPLAY_EVENT, onReplay)
     return () => window.removeEventListener(TOUR_REPLAY_EVENT, onReplay)
   }, [profileId, enterStep])

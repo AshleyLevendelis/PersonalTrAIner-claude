@@ -1,5 +1,6 @@
 import { likeClash } from '@/lib/named-food-clash'
 import { TOUR_OPENS, useTourStage, replayAppTour } from '@/lib/tour-stage'
+import { forgetAllScreenEdits } from '@/lib/screen-edit-undo'
 import { emptyMealsOf } from '@/lib/empty-meal'
 import { ShowNumbersContext } from '@/lib/show-numbers'
 import { couldNot, targetsMoved, mealsDrifted, type TargetMoveCause } from '@/lib/coach-voice'
@@ -247,6 +248,12 @@ function App() {
     () => (storedProfile ? profileWithKit(storedProfile, compileKitStatements(memoryFacts)) : null),
     [storedProfile, memoryFacts],
   )
+  // A NEW PLAN OR ANOTHER PROFILE: no Undo left over from the last one (the ⋮ menu's newest change is kept module-wide).
+  const undoOwner = useRef<string | null | undefined>(undefined)
+  useEffect(() => {
+    if (undoOwner.current !== undefined && undoOwner.current !== (storedProfile?.id ?? null)) forgetAllScreenEdits()
+    undoOwner.current = storedProfile?.id ?? null
+  }, [storedProfile?.id])
   // WARM THE GROCERY CHUNK once there is a profile to shop for, while the
   // browser is idle, so the service worker has it before the shop (see
   // loadGroceryScreen). A failure here is harmless: opening the list fetches

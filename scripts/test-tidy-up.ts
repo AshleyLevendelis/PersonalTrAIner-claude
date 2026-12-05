@@ -11,6 +11,7 @@ import { weeksOnPlan } from '../src/lib/consistency'
 import { lastSevenDays, dayWord, isOfferedDay } from '../src/lib/past-day'
 import { TOUR_STEPS } from '../src/lib/app-tour-steps'
 import { weighInStanding, enteredLater } from '../src/lib/weigh-in-check'
+import { publishScreenEdit, lastScreenEdit, forgetAllScreenEdits } from '../src/lib/screen-edit-undo'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (f: string) => readFileSync(join(ROOT, f), 'utf8')
@@ -148,6 +149,26 @@ console.log('\n6. The tour says what the app really does (item 2)')
   check('the new stops are in the order he approved', ['mealsheet', 'grocery', 'exercise'].every((k, i, a) => i === 0 || TOUR_STEPS.findIndex(t => t.key === a[i - 1]) < TOUR_STEPS.findIndex(t => t.key === k))
     && ['whathappened', 'startworkout', 'tools', 'plates', 'toolsrows', 'settings', 'profile', 'reminders', 'phonewatch', 'chat'].every((k, i, a) => i === 0 || TOUR_STEPS.findIndex(t => t.key === a[i - 1]) < TOUR_STEPS.findIndex(t => t.key === k)), TOUR_STEPS.map(t => t.key))
   check('the Reminders stop is true whether or not reminders are live', !/switch for each/.test(copy('reminders')) && /choose which messages/.test(copy('reminders')))
+}
+
+// ---------------------------------------------------------------------------
+console.log('\n7. The review\'s small ones (the lead, 5 Dec 2026)')
+// ---------------------------------------------------------------------------
+{
+  const line = strip(read('src/components/exercise/ScreenEditUndoLine.tsx'))
+  check('the Undo line speaks when the plan is not loaded yet, never a silent tap', /if \(!profileId \|\| !mesocycle\) \{ setNote\(\{ text: UNDO_NOT_READY, undo: false \}\); arm\(\); return \}/.test(line))
+  check('...and when the menu\'s change is gone', /if \(!target \|\| target\.id !== id\) \{ setNote\(\{ text: UNDO_GONE, undo: false \}\); arm\(\); return \}/.test(line))
+  publishScreenEdit({ id: 991, at: 1, text: 'Swapped A for B.', note: null } as never)
+  const had = lastScreenEdit()?.id === 991
+  forgetAllScreenEdits()
+  check('a new plan or profile leaves nothing to undo', had && lastScreenEdit() === null)
+  check('...App clears it whenever the profile changes', /if \(undoOwner\.current !== undefined && undoOwner\.current !== \(storedProfile\?\.id \?\? null\)\) forgetAllScreenEdits\(\)/.test(strip(read('src/App.tsx'))))
+  const stage = strip(read('src/lib/tour-stage.ts'))
+  check('a replay asked before the tour loads is kept, from any sender', /window\.addEventListener\(TOUR_REPLAY_EVENT, \(\) => \{ replayWaiting = true \}\)/.test(stage))
+  check('...and the tour takes it when it mounts', /if \(profileId && takeWaitingReplay\(\)\) onReplay\(\)/.test(strip(read('src/components/AppTour.tsx'))))
+  const own = strip(read('src/components/exercise/OwnWorkoutDay.tsx'))
+  check('the tour\'s Start a workout stop shows the chooser and nothing in it starts', /onClickCapture=\{tourShows \? e => \{ e\.preventDefault\(\); e\.stopPropagation\(\) \} : undefined\}/.test(own) && /style=\{tourShows \? \{ pointerEvents: 'none' \} : undefined\}/.test(own))
+  check('an iPhone\'s Watch app row says the watch report is there', /'Not on iPhone yet · watch report'/.test(read('src/components/ProfileScreen.tsx')) && !/: 'Android only'/.test(read('src/components/ProfileScreen.tsx')))
 }
 
 console.log(`\n${ran} checks ran.`)

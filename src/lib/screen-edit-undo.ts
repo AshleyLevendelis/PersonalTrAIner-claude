@@ -196,6 +196,15 @@ function rememberScreenEdit(record: ScreenEditRecord): void { last = record; emi
 /** After a successful Undo: nothing left to take back. */
 export function forgetScreenEdit(id: number): void { if (last?.id === id) { last = null; emitLast() } }
 export function lastScreenEdit(): ScreenEditRecord | null { return last }
+/**
+ * A NEW PLAN OR ANOTHER PROFILE STARTS WITH NOTHING TO UNDO (the lead's review, 5 Dec 2026): the newest change is kept
+ * module-wide for the ⋮ menu, so App clears it whenever the profile it belongs to changes (New Plan makes a new one).
+ */
+export function forgetAllScreenEdits(): void {
+  current = null; last = null; pendingRequest = null
+  for (const l of listeners) l()
+  emitLast()
+}
 export function useLastScreenEdit(): ScreenEditRecord | null {
   return useSyncExternalStore(
     cb => { lastListeners.add(cb); return () => { lastListeners.delete(cb) } },

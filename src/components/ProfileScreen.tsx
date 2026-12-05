@@ -2437,7 +2437,9 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
                 <SheetRow label="Steps" value={healthOn ? `On · ${healthPlatform === 'ios' ? 'Apple Health' : 'Health Connect'}` : 'Off'} onOpen={() => setSheet('health')} />
                 <SheetRow label="Heart rate & strap" value="" onOpen={() => setSheet('heart')} />
                 <SheetRow label="Watch workouts & sleep" value="" onOpen={() => setSheet('watchdata')} />
-                <SheetRow label="Watch app" value={healthPlatform === 'android' ? 'How to get it' : 'Android only'} onOpen={() => setSheet('watch')} />
+                {/* On an iPhone the app is not there yet, but the report of what the watch shares is: the row says so (the lead's
+                    review, 5 Dec 2026: "Android only" hid it). */}
+                <SheetRow label="Watch app" value={healthPlatform === 'android' ? 'How to get it' : 'Not on iPhone yet · watch report'} onOpen={() => setSheet('watch')} />
               </>) : (
                 <SheetRow label="Phone & watch" value="Needs the phone app" onOpen={() => setSheet('phoneapp')} />
               )}

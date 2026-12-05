@@ -15,6 +15,10 @@ const loggedAtChange = new Map<number, number>()
  * puts back only what is still as the change left it (screen-edit-undo.ts), and a refusal says so in the coach
  * card's words.
  */
+/** What the line says when Undo cannot run (exported for the gate). */
+export const UNDO_NOT_READY = "Couldn't undo that yet: your plan is still loading. Try again in a moment."
+export const UNDO_GONE = 'That change has already been put back or replaced, so there is nothing to undo.'
+
 export function ScreenEditUndoLine({
   mesocycle,
   profileId,
@@ -63,7 +67,9 @@ export function ScreenEditUndoLine({
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
 
   const undo = async (target: ScreenEditRecord) => {
-    if (!profileId || !mesocycle || busy) return
+    if (busy) return // a second tap while the first is putting it back
+    // NEVER SILENT (the lead's review, 5 Dec 2026): with the plan not loaded yet, say so where the line speaks.
+    if (!profileId || !mesocycle) { setNote({ text: UNDO_NOT_READY, undo: false }); arm(); return }
     setBusy(true)
     const loggedSince = loggedToday != null && loggedToday > (loggedAtChange.get(target.id) ?? loggedToday)
     const out = await undoScreenEdit(target, mesocycle, Date.now(), saveWeekFor(profileId), loggedSince)
@@ -89,8 +95,10 @@ export function ScreenEditUndoLine({
   useEffect(() => onMenuUndoRequest(() => {
     const go = () => {
       const id = takeMenuUndoRequest()
+      if (id == null) return // another line took the request
       const target = lastScreenEdit()
-      if (id == null || !target || target.id !== id) return
+      // The change the menu offered is gone (put back, or a newer one in its place): said, never a silent tap.
+      if (!target || target.id !== id) { setNote({ text: UNDO_GONE, undo: false }); arm(); return }
       setShownId(target.id)
       void undoRef.current(target)
     }
