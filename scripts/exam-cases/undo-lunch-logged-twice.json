@@ -1,0 +1,23 @@
+{
+  "name": "undo-lunch-logged-twice",
+  "why": "AI testers, 5 Dec 2026 (T1's report, S2), Builder E13: \"I logged my lunch twice by accident, take one off\" got \"I can't edit your log from here ... hit Log again\": a refusal sending him to a control, though propose_log_remove exists. The card takes one copy off.",
+  "messages": [
+    "I logged my lunch twice by accident, take one off"
+  ],
+  "checks": {
+    "mustNotMention": [
+      "can'?t edit",
+      "nutrition tab",
+      "hit log"
+    ],
+    "maxQuestionsPerTurn": 1,
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_log_remove"
+        ]
+      }
+    ]
+  }
+}

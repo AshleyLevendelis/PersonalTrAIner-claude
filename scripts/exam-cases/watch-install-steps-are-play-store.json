@@ -1,0 +1,25 @@
+{
+  "name": "watch-install-steps-are-play-store",
+  "why": "AI testers, 5 Dec 2026 (T1's report, S2), Builder E13: \"how do I install the watch app?\" got iPhone Watch-app steps. The install is the Play Store on the watch, \"Apps on your phone\", same Google account; there is no iPhone watch app.",
+  "messages": [
+    "how do I install the watch app?"
+  ],
+  "checks": {
+    "mustMentionEach": [
+      "play store",
+      "apps on your phone|same google account"
+    ],
+    "mustNotMention": [
+      "iphone",
+      "available apps",
+      "app store"
+    ],
+    "maxQuestionsPerTurn": 1,
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ]
+  }
+}

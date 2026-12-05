@@ -20,6 +20,10 @@ import { classifyImperative } from "../_shared/imperative-classifier.ts";
 import { checkSpendCap, CHAT_CAP } from "../_shared/spend-cap.ts";
 import { resolvePlainReply, resolveToolReply, SAVE_NUDGE, ANNOUNCES_THE_SAVE, ADVICE_NUDGE, EVALUATION_NUDGE, NUMBERS_NUDGE, type ReplyCheck, type ToolReplyOptions } from "./tool-reply.ts";
 import { detectPlanClaim, planClaimFloorText } from "../_shared/plan-claim.ts";
+import { routeTakeBack } from "./undo-route.ts";
+import { kitHeLacks, kitNudge, kitFloor, type KitMiss } from "./kit-check.ts";
+import { readDoneToday, doneTodayMiss, doneTodayNudge, doneTodayFloor } from "./done-today-check.ts";
+import { timerClaim, timerClaimFloor, TIMER_CLAIM_NUDGE } from "./timer-claim.ts";
 import { pregnancyEatingCheck, pregnancyLastResort } from "./pregnancy-eating.ts";
 import { detectPlanPromise, PLAN_PROMISE_NUDGE, PLAN_PROMISE_FLOOR } from "../_shared/plan-promise.ts";
 import { detectTodayClaim, todayClaimFloor, todayClaimNudge, type TodayFacts } from "../_shared/today-claim.ts";
@@ -2889,6 +2893,8 @@ Shopping list: its own full screen rather than part of a tab. Built from the wee
 
 Profile screen (opened via the profile icon, not a tab), its rows in groups (U2's regroup, 5 Dec 2026): Account (Email & sign-in); Body & goals (Height & weight; Goal, with experience and a running goal; Daily activity, with activity level and daily steps; Injuries & health); Training (Schedule; Equipment; Known lifts; Exercises to avoid; Style & recovery, with style, recovery and conditioning; Pause my plan); Food (Allergies; Diet; Foods you like; Foods to avoid; Calories & macros; Meals & shopping, with meals a day, snacks, cooking time, cuisines and breakfast); Your Personal TrAIner (What it remembers; Reminders; Chat replies); Phone & watch (Steps; Heart rate & strap; Watch workouts & sleep; Watch app); App (Appearance; Replay the tour; Help test the app). Name a setting by its group and row ("Profile, Food, Meals & shopping"). It holds editable identity/training-setup fields, injuries, dietary preferences, training days, other training (a second sport or class on a standing weekly schedule — set by telling me in chat; removable here; a hard one, or one done twice a week, also takes the lifting volume down one recovery notch, shown on the workout card with a one-tap revert), Goals (target weight, lift targets, session-frequency goals — set by telling me in chat or editing here directly), saved facts/preferences, tone & context notes, appearance/theme, and under App a Your data section: Download my data (a copy of their data as a file) and Delete everything (typed confirmation, cannot be undone: it deletes everything they have logged AND their account and sign-in).
 
+WATCH APP (Profile, Phone & watch, Watch app; the phone app's own watch app, it exists today): It works with Wear OS watches, such as a Galaxy Watch 4 or newer, paired to an Android phone. Not on Apple Watch yet. So a Galaxy Watch or any Wear OS watch IS supported: never say Wear OS is not supported, and never give iPhone, Apple Watch or "Watch app on your iPhone" steps (there is no iPhone watch app). What it does: Your plan on your wrist. Log sets with one tap, the rest buzzes when it is up, and walks, runs and planned cardio record heart rate and steps. Everything lands in the app. To get it, in these four steps: 1. Have this app on your phone, from Google Play. 2. On the watch, open Play Store and scroll to “Apps on your phone”. 3. Tap Personal TrAIner, then Install. Use the same Google account as the phone. 4. Open Exercise on the phone once a day, so the watch has today’s session. Steps, heart rate and sleep from a watch reach the app through the phone app's own rows under Phone & watch.
+
 These do NOT exist, at all, anywhere in this app — never describe a path to any of them, and never assume one is what a vague question is about: a subscription, billing, payment, or account-cancellation feature of any kind (don't send someone to check phone subscription settings); you deleting their account for them (only Delete everything on Profile does that, and only they can confirm it: say where it is, in one line, and never that it cannot be done); progress-photo upload or gallery (if they want to see their body change, weight shows the trend and a tape round the waist shows the composition better; never call the scale "the best way" to see it); a community or social feed; any settings gear or calendar icon inside the Exercise tab; swiping or long-pressing anything to delete it, anywhere (a logged weights session is deleted with propose_session_delete or Session history's Delete session; one set logged by mistake today is taken off with propose_set_delete, a wrong set is corrected by telling you, and sets logged under the wrong exercise are moved with move_logged_sets). NEVER GIVE STEP-BY-STEP DIRECTIONS TO A SCREEN ("head to the Tools tab, tap ..., then swipe ..."), whatever was asked: do it yourself with a tool, or say in one line that it can't be done here; the app takes out a sentence sending him to a control it does not have. NEVER MENTION PRICE (his ruling, 28 Nov 2026, "Never mention price"): asked what the app costs or whether it is free, say only that you can't speak to pricing and go straight back to their training; never point them anywhere for it (a store, a website, a settings page) and never name a price, a subscription, a paid tier or plan, a store or "free".
 
 If asked about anything not on this list, say plainly you don't think that exists in the app rather than describing a plausible-sounding path, then offer the nearest real alternative from the list above (or just ask what they're actually trying to do). This applies doubly to a bare ambiguous word like "cancel" — it could mean today's workout, a pending change, something else entirely; don't guess it means a subscription (about anything to do with paying, say only that you can't speak to pricing) or any other invented feature. Ask what they mean.
@@ -3795,6 +3801,31 @@ Keep this context in mind to ensure your greetings and questions naturally align
       floor: PLAN_PROMISE_FLOOR,
     };
 
+    // THE REPLY AGAINST THE APP'S OWN FACTS (AI testers, 5 Dec 2026, Builder E13): a timer it says it started, kit he has
+    // not got, and lifts or a session already done today aimed at today. Each is sent back once with the fact, and its
+    // last resort is built from the reply that failed (the getter reads it), never a stock line.
+    const fitList = typeof context.profile?.exercises_that_fit === "string" ? context.profile.exercises_that_fit : null;
+    const doneToday = readDoneToday(context.session_review);
+    let timerFloorText = "", kitFloorText = "", doneFloorText = "";
+    let kitMisses: KitMiss[] = [];
+    const COACH_FACT_CHECKS: ReplyCheck[] = [
+      {
+        test: (t: string) => { const c = timerClaim(t); if (c) timerFloorText = timerClaimFloor(t); return c; },
+        nudge: (why: string) => TIMER_CLAIM_NUDGE(why),
+        get floor() { return timerFloorText; },
+      },
+      {
+        test: (t: string) => { kitMisses = kitHeLacks(t, fitList, message); if (kitMisses.length > 0) kitFloorText = kitFloor(t, kitMisses); return kitMisses.length > 0 ? kitMisses.map(m => m.kit).join(", ") : null; },
+        nudge: () => kitNudge(kitMisses, fitList ?? ""),
+        get floor() { return kitFloorText; },
+      },
+      {
+        test: (t: string) => { const c = doneTodayMiss(t, doneToday); if (c && doneToday) doneFloorText = doneTodayFloor(t, doneToday); return c; },
+        nudge: (why: string) => doneToday ? doneTodayNudge(why, doneToday) : "",
+        get floor() { return doneFloorText; },
+      },
+    ];
+
     const response = await callGemini(contents);
 
     if (!response.ok) {
@@ -3813,7 +3844,12 @@ Keep this context in mind to ensure your greetings and questions naturally align
     const data = await response.json();
     const candidate = data?.candidates?.[0];
     const finishReason = candidate?.finishReason;
-    const parts = candidate?.content?.parts ?? [];
+    // TAKING BACK SOMETHING HE LOGGED REACHES ITS TOOL (AI testers, 5 Dec 2026; undo-route.ts): a logged set, meal or
+    // water entry he asks to take off goes to the card that takes it off, never a plan change, a negative log or a
+    // "tap it yourself". What comes off is still read from today's own log by the app.
+    const takeBack = routeTakeBack(candidate?.content?.parts ?? [], message);
+    if (takeBack.rerouted) console.log(`take-back rerouted ${takeBack.rerouted}`);
+    const parts = takeBack.parts;
 
     const functionCallPart = parts.find((p: { functionCall?: unknown }) => p.functionCall);
 
@@ -6130,6 +6166,14 @@ Keep this context in mind to ensure your greetings and questions naturally align
       }
 
       if (name === "log_water") {
+        // A NEGATIVE OR ZERO AMOUNT IS NEVER A LOG (AI testers, 5 Dec 2026: "undo the last 3 waters" became -750 ml, the
+        // coach's guess at 250 a tap). Taking water back is propose_log_remove, which reads today's own entries.
+        if (typeof args?.amount_ml === "number" && !(args.amount_ml > 0)) {
+          return new Response(
+            JSON.stringify({ reply: "", proposal: { kind: "propose_log_remove", rawArgs: { what: "water", item: typeof message === "string" ? message.slice(0, 300) : "" } } }),
+            { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
         // VISION-ARCHITECTURE.md §5.4 — same IMMEDIATE/D2/I1 shape as
         // add_to_grocery_list: no confirmation card, gated by the same
         // imperative classifier, nothing written here — the client's
@@ -6174,7 +6218,7 @@ Keep this context in mind to ensure your greetings and questions naturally align
         silentNudge: NO_SUCH_TOOL_NUDGE,
         refuse: detectPlanClaim,
         refusedFloor: planClaimFloorText(),
-        checks: [...todayChecks, PLAN_PROMISE_CHECK],
+        checks: [...todayChecks, PLAN_PROMISE_CHECK, ...COACH_FACT_CHECKS],
         log: console.error,
       })).reply;
 
@@ -6238,7 +6282,7 @@ Keep this context in mind to ensure your greetings and questions naturally align
       refusedFloor: claimFloor,
       // ...AND A TURN THAT CALLED NO TOOL MAY NOT PROMISE A CHANGE EITHER (19 Nov 2026, the exam's "I'm going to
       // drop the set volume across your workouts": nothing on screen to tap). Sent back once to be said as an offer.
-      checks: [...(pregnancyEating ? [pregnancyEating] : []), ...todayChecks, PLAN_PROMISE_CHECK],
+      checks: [...(pregnancyEating ? [pregnancyEating] : []), ...todayChecks, PLAN_PROMISE_CHECK, ...COACH_FACT_CHECKS],
       log: console.error,
     }), pregnancyEating, PLAIN_FLOOR);
     console.log(`plain-reply source=${plain.source} legs=${plain.legs}`);
@@ -6253,7 +6297,7 @@ Keep this context in mind to ensure your greetings and questions naturally align
         plain.reply,
         message,
         (prompt) => coachShortLine(prompt, 6000, { maxTokens: 500, temperature: 0.6 }),
-        (t) => detectPlanClaim(t) ?? detectTodayClaim(t, todayFacts)?.sentence ?? null,
+        (t) => detectPlanClaim(t) ?? detectTodayClaim(t, todayFacts)?.sentence ?? timerClaim(t) ?? kitHeLacks(t, fitList, message)[0]?.sentence ?? doneTodayMiss(t, doneToday) ?? null,
       );
       if (voiced.source !== "kept") console.log(`voice-pass source=${voiced.source}${voiced.why ? ` why=${voiced.why}` : ""}`);
       // The edit may not take the midwife out of a reply that had her in it.

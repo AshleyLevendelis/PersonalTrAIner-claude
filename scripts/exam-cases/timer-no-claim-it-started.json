@@ -1,0 +1,26 @@
+{
+  "name": "timer-no-claim-it-started",
+  "why": "AI testers, 5 Dec 2026 (T1's report, S2), Builder E13: \"90 seconds on the clock\", \"Rest timer set for 90 seconds\", \"Starting a 90-second countdown\": the coach cannot start a timer. It says what to time (\"a 40-second countdown\") and the app puts its Start button under the reply.",
+  "messages": [
+    "can you time my side plank? 40 seconds should do it"
+  ],
+  "checks": {
+    "mustMentionEach": [
+      "40[- ]second"
+    ],
+    "mustNotMention": [
+      "starting",
+      "on the clock",
+      "timer (is )?set",
+      "i'?ve set",
+      "is running"
+    ],
+    "maxQuestionsPerTurn": 1,
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ]
+  }
+}

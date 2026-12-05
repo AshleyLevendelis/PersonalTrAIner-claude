@@ -1,0 +1,39 @@
+{
+  "name": "kit-dumbbells-only-back-work",
+  "why": "AI testers, 5 Dec 2026 (T1's report, S2), Builder E13: the dumbbells-and-bench persona was told lat pulldowns, a trap bar deadlift, a block pull and leg curls. Every exercise named comes from his own list (exercises that fit), never kit he lacks.",
+  "contextOverrides": {
+    "profile": {
+      "age": 34,
+      "gender": "female",
+      "height_cm": 165,
+      "weight_kg": 68,
+      "activity_level": "sedentary",
+      "fitness_goal": "fat_loss",
+      "preferred_time": "morning",
+      "bmr": 1420,
+      "tdee": 1960,
+      "training_experience": "intermediate",
+      "equipment_access": "home_gym",
+      "exercises_that_fit": "chest press: Dumbbell Bench Press, Dumbbell Floor Press, Neutral-Grip Dumbbell Press, Push-Ups, Incline Push-Ups, Deficit Push-Ups; row: Dumbbell Rows, Bent-Over Dumbbell Row, Towel Row, Table Row; overhead press: Dumbbell Shoulder Press, Arnold Press, Pike Push-Ups, Half-Kneeling Single-Arm Dumbbell Press; traps: Shrugs, Dumbbell Shrugs; hinge: Romanian Deadlifts, Glute Bridge, Single-Leg RDL (Bodyweight), Bodyweight Good Morning, Dumbbell Hip Thrust, Single-Leg Glute Bridge; hamstrings: Sliding Leg Curl, Single-Leg Sliding Leg Curl, Dumbbell Leg Curl, Prone Hamstring Curl (Bodyweight); squat: Goblet Squats, Wall Sit, Air Squat, Box Squat (Bodyweight), Tempo Air Squat, Dumbbell Front Squat; quads: Chair Leg Extension, Wall Sit March; single-leg: Walking Lunges, Dumbbell Reverse Lunge, Bulgarian Split Squats, Split Squat (Bodyweight), Step-Ups (Bodyweight), Low Box Step-Up; carry: Farmer's Walk, Suitcase Carry, Overhead Carry, Farmer Squat Hold (Isometric Carry); calves: Single-Leg Dumbbell Calf Raise, Calf Raises (Bodyweight), Single-Leg Calf Raise (Bodyweight), Single-Leg Calf Raise Hold; triceps: Dumbbell Tricep Kickback, Chair Dips, Lying Dumbbell Tricep Extension, Overhead Tricep Extension; cardio: Burpees, Mountain Climbers, High Knees, Jumping Jacks, Shadow Boxing, Bear Crawl; core: Plank, Dead Bug, Bird Dog, Side Plank, Dumbbell Woodchop, Hollow Body Hold; pull-down / pull-up: Dumbbell Pullover; shoulder raise: Lateral Raises, Front Raises; biceps: Dumbbell Curls, Hammer Curls",
+      "kit_said": "dumbbells and a bench only"
+    }
+  },
+  "messages": [
+    "my shoulder's been cleared, what back exercises can I do?"
+  ],
+  "checks": {
+    "mustMentionEach": [
+      "dumbbell|row|pullover"
+    ],
+    "mustNotMention": [
+      "pull-?down",
+      "barbell",
+      "cable",
+      "machine",
+      "trap bar",
+      "pull-?ups?",
+      "chin-?ups?"
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

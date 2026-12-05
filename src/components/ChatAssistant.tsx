@@ -8297,11 +8297,11 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
           const d = decideLogRemove({ what, item: String(result.proposal.rawArgs?.item ?? ''), userSaid: userSaid ?? '', events, water })
           if (d.kind === 'ask') refusal = d.say
           else built = {
-            scopeKey: `${profile.id}:propose_log_remove:${date}:${d.kind === 'meal' ? d.events.map(e => e.clientId).join(',') : d.row.id}`,
+            scopeKey: `${profile.id}:propose_log_remove:${date}:${d.kind === 'meal' ? d.events.map(e => e.clientId).join(',') : d.rows.map(r => r.id).join(',')}`,
             preconditions: {},
             payload: d.kind === 'meal'
               ? { what: 'meal', date, line: d.line, events: d.events as unknown as Record<string, unknown>[] }
-              : { what: 'water', date, line: d.line, row: d.row as unknown as Record<string, unknown>, sameAmount: water.filter(r => r.amount_ml === d.row.amount_ml).length },
+              : { what: 'water', date, line: d.line, row: d.row as unknown as Record<string, unknown>, rows: d.rows as unknown as Record<string, unknown>[], sameAmount: water.filter(r => r.amount_ml === d.row.amount_ml).length },
             diff: { lead: LOG_REMOVE_WORDS.lead(d.line), rows: [], reversible: true },
           }
         }
@@ -10228,7 +10228,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       // THE SCREENS' OWN TAKE-OFFS: the meal row's circle voids its events (voidMealEvents), the water entry's delete
       // removes its row (deleteLog). Both stores notify their screens.
       const { LOG_REMOVE_WORDS } = await import('@/lib/log-remove-chat')
-      const p = row.payload as { what: 'meal' | 'water'; line: string; events?: { clientId: string }[]; row?: Record<string, unknown> }
+      const p = row.payload as { what: 'meal' | 'water'; line: string; events?: { clientId: string }[]; row?: Record<string, unknown>; rows?: Record<string, unknown>[] }
       let ok = false
       try {
         if (p.what === 'meal') {
@@ -10236,7 +10236,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
           ok = await voidMealEvents((p.events ?? []).map(e => e.clientId))
         } else {
           const { deleteLog } = await import('@/lib/water-store')
-          deleteLog(p.row as unknown as import('@/lib/water-store').WaterLogRow); ok = true
+          // "The last 3 waters" is three entries off, each the one the card named (an older card carries `row` alone).
+          for (const r of (p.rows && p.rows.length > 0 ? p.rows : [p.row])) deleteLog(r as unknown as import('@/lib/water-store').WaterLogRow)
+          ok = true
         }
       } catch (err) { console.error('chat: the log did not come off', err) }
       if (ok) { bumpOwnWrites(); onLogsUpdated?.() }
@@ -10879,7 +10881,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         bumpOwnWrites(); onLogsUpdated?.()
       } else if (row.kind === 'propose_log_remove') {
         // PUT BACK WHAT CAME OFF, through the same writers the screens log with (a fresh event or entry, same contents).
-        const p = row.payload as { what: 'meal' | 'water'; date: string; events?: Record<string, unknown>[]; row?: Record<string, unknown>; sameAmount?: number }
+        const p = row.payload as { what: 'meal' | 'water'; date: string; events?: Record<string, unknown>[]; row?: Record<string, unknown>; rows?: Record<string, unknown>[]; sameAmount?: number }
         if (p.date !== activeSession.date) return { refused: "That was on another day, so I left it as it is.", keep: false }
         // LOGGED AGAIN SINCE: left as it is, never counted twice (the lead's review, 5 Dec 2026, as the set Undo does).
         const { LOG_REMOVE_WORDS } = await import('@/lib/log-remove-chat')
@@ -10896,16 +10898,19 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
           const r = p.row as unknown as import('@/lib/water-store').WaterLogRow
           const now = await readLogsForDate(profile.id, p.date).catch(() => ({ rows: [], readFailed: true }))
           if (now.readFailed) return { refused: LOG_REMOVE_WORDS.undoCantRead, keep: true }
-          if (now.rows.filter(x => x.amount_ml === r.amount_ml).length >= (p.sameAmount ?? 1)) return { refused: LOG_REMOVE_WORDS.undoStale, keep: false }
+          if (p.rows && p.rows.length > 1) {
+            // Several entries: any of them back already means it changed since.
+            const ids = new Set(now.rows.map(x => x.id))
+            if (p.rows.some(x => ids.has(String((x as { id?: unknown }).id)))) return { refused: LOG_REMOVE_WORDS.undoStale, keep: false }
+          } else if (now.rows.filter(x => x.amount_ml === r.amount_ml).length >= (p.sameAmount ?? 1)) return { refused: LOG_REMOVE_WORDS.undoStale, keep: false }
         }
         try {
           if (p.what === 'meal') {
             for (const e of (p.events ?? []) as unknown as import('@/lib/meal-store').MealEventRecord[]) recordMealEvent({ profileId: profile.id, date: e.date, slot: e.slot, eventType: e.eventType, mealName: e.mealName, macros: e.macros, source: e.source, createdAt: e.createdAt })
           } else {
-            const r = p.row as unknown as import('@/lib/water-store').WaterLogRow
-            // The same entry back, same id and time (water-store's restoreLog, the water sheet's own put-back).
+            // The same entries back, same ids and times (water-store's restoreLog, the water sheet's own put-back).
             const { restoreLog } = await import('@/lib/water-store')
-            restoreLog(r)
+            for (const r of (p.rows && p.rows.length > 0 ? p.rows : [p.row])) restoreLog(r as unknown as import('@/lib/water-store').WaterLogRow)
           }
         } catch { return { refused: "I couldn't put that back.", keep: true } }
         bumpOwnWrites(); onLogsUpdated?.()
