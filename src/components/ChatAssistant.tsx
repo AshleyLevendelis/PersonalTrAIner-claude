@@ -414,9 +414,7 @@ interface ChatAssistantProps {
   /** The rebuild offer — App asks, and only a yes rebuilds. Same road as Profile's. */
   onPlanInvalidated?: (invalidation: PlanInvalidation) => void
   /** A profile answer the chat set was taken back: App withdraws its rebuild offer, or offers the rebuild back when the plan was rebuilt for it. */
-  onProfileAnswerUndone?: (before: Partial<UserProfile>, cardId: string) => 'withdrawn' | 'offered' | 'none'
-  /** A plan rebuild the chat applied (not a Profile answer's): App forgets any answer card's rebuild it was keeping. */
-  onPlanRebuiltElsewhere?: () => void
+  onProfileAnswerUndone?: (before: Partial<UserProfile>, cardId: string) => 'withdrawn' | 'offered' | 'kept' | 'none'
   /**
    * The kit list's one controller (kit-change.ts) — the SAME object Profile's
    * ticks are handed, so a "no bands" said here and one ticked there are
@@ -660,7 +658,7 @@ const FOOD_OFFER_KINDS = new Set(['propose_meal_swap', 'propose_meal_addition', 
 /** How long a cleared chat can be put back (the app's other Undo lines use ten seconds or more). */
 const CLEAR_UNDO_MS = 10_000
 
-export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAdaptations = [], onAdaptationsChanged, onEndAdaptation, onPlanInvalidated, onProfileAnswerUndone, onPlanRebuiltElsewhere, kitController = null, macros, exercisePlan, mesocycle, planCreatedAt, mealPlan, exerciseExclusions, latestWeightKg, targetWeightKg, onPlanUpdate, onLogsUpdated, onWeightLogged, onMesocycleUpdated, onProfileChanged, onGoalMealsNeedRebuild, mealRefit = null, onMealRefitConfirm, mealTopUp = null, emptyMeals = [], onMealTopUpStart, onMealTopUpConfirm, onRestartPlan, onPlanPause, onMealDayMovePlan, onMealDayMoveConfirm, onMealDayMoveUndo, onMealRebalance, onEatingOut, onMealKnockOn, onMealKnockOnMove, onMealSwapApplied, upcomingMeals, onUpcomingMealPickApplied, onMealOptionsChanged, onAddMealDayToGrocery, onRemoveMealDayFromGrocery, onFindMoreMealOptions, memoryFacts, memoryGoals, memoryContextFacts, onMemoryChanged, onOpenProfile, groceryItems, onGroceryChanged, onOpenGrocery, onWaterChanged, onStepsChanged, onOpenExercise, onOpenDashboard, dataVersion = 0, onAttentionChange, chatVisible = false, revealSpeed = DEFAULT_REVEAL_SPEED, pendingLoadSuggestions, headerAction, mealsElsewhere, freestyle, onMacroSplitChange, chosenMeals }: ChatAssistantProps) {
+export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAdaptations = [], onAdaptationsChanged, onEndAdaptation, onPlanInvalidated, onProfileAnswerUndone, kitController = null, macros, exercisePlan, mesocycle, planCreatedAt, mealPlan, exerciseExclusions, latestWeightKg, targetWeightKg, onPlanUpdate, onLogsUpdated, onWeightLogged, onMesocycleUpdated, onProfileChanged, onGoalMealsNeedRebuild, mealRefit = null, onMealRefitConfirm, mealTopUp = null, emptyMeals = [], onMealTopUpStart, onMealTopUpConfirm, onRestartPlan, onPlanPause, onMealDayMovePlan, onMealDayMoveConfirm, onMealDayMoveUndo, onMealRebalance, onEatingOut, onMealKnockOn, onMealKnockOnMove, onMealSwapApplied, upcomingMeals, onUpcomingMealPickApplied, onMealOptionsChanged, onAddMealDayToGrocery, onRemoveMealDayFromGrocery, onFindMoreMealOptions, memoryFacts, memoryGoals, memoryContextFacts, onMemoryChanged, onOpenProfile, groceryItems, onGroceryChanged, onOpenGrocery, onWaterChanged, onStepsChanged, onOpenExercise, onOpenDashboard, dataVersion = 0, onAttentionChange, chatVisible = false, revealSpeed = DEFAULT_REVEAL_SPEED, pendingLoadSuggestions, headerAction, mealsElsewhere, freestyle, onMacroSplitChange, chosenMeals }: ChatAssistantProps) {
   // "Show numbers" off (slice 4b): no calorie figure in the chat's own pills or cards (QA, 14 Nov 2026).
   const showNumbers = useShowNumbers()
   // NL logging (§3) writes through the SAME frozen session identity +
@@ -10359,8 +10357,6 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     }
     receipt = { ...receipt, ...(appliedScope ? { scope: appliedScope } : {}), ...(planAfter ? { planAfter } : {}) }
     await resolvePendingAction(row.id, status, receipt)
-    // A REBUILD FROM THE CHAT IS A LATER REBUILD to any Profile answer Undo waiting to offer one back (the lead's re-review).
-    if (status !== 'failed' && REBUILD_CARD_KINDS.has(row.kind)) onPlanRebuiltElsewhere?.()
 
     // A SAVE THAT DID NOT GO THROUGH LEAVES THE OFFER ON THE TABLE (chat walk C4, 19 Nov 2026). The tap was answered
     // with "Nothing was applied" and the offer's buttons were gone, so the only way back was to ask the coach all over
@@ -10855,14 +10851,20 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         // THE CHAT'S MEAL LOG TAKEN BACK (Batch 2 item 1): exactly the event the tap wrote, voided as the meal circle does.
         const id = row.result?.mealEventId
         if (!id) return { refused: "I couldn't find that log to take back.", keep: false }
-        const { voidMealEvents, readTodayLedger } = await import('@/lib/meal-store')
+        const { voidMealEvents, readTodayLedger, isEatenEvent } = await import('@/lib/meal-store')
         // ONLY WHILE IT IS STILL AS THE CARD LEFT IT (the lead's re-review, 5 Dec 2026): that event still live and still
         // counting. Unticked and ticked again on Nutrition, or taken off and put back, it is a different event now, and
         // voiding the old id would say "taken back" over a meal that is still logged.
-        const mealDate = (row.payload as { date?: string } | null)?.date ?? activeSession.date
+        // THE DAY IS THE CARD'S (the lead's fourth review): a card with no date is refused, never read against today.
+        const mealDate = (row.payload as { date?: string } | null)?.date
+        if (!mealDate) return { refused: "I couldn't tell which day that was logged on, so I left it as it is.", keep: false }
         const read = await readTodayLedger(profile.id, mealDate, macros ?? { calories: 0, protein: 0, carbs: 0, fat: 0 }).catch(() => null)
         if (!read?.fromServer) return { refused: "I couldn't read today's log just now, so nothing was changed. Try Undo again in a moment.", keep: true }
-        if (!read.ledger.events.some(e => e.clientId === id && (e.eventType === 'confirmed' || e.eventType === 'extra'))) return { refused: "That meal has changed since, so I left it as it is.", keep: false }
+        if (!read.ledger.events.some(e => e.clientId === id && isEatenEvent(e))) {
+          // Unticked on Nutrition with nothing in its place: already off. Logged again (another event of that meal): changed.
+          const again = read.ledger.events.some(e => isEatenEvent(e) && e.slot === (row.payload as { slot?: string }).slot && e.mealName === (row.payload as { mealName?: string }).mealName)
+          return { refused: again ? "That meal has changed since, so I left it as it is." : "That meal is already off your log.", keep: false }
+        }
         if (!(await voidMealEvents([id]))) return { refused: "That meal is still logged: I couldn't reach the server. Try again in a moment.", keep: true }
         bumpOwnWrites(); onLogsUpdated?.()
       } else if (row.kind === 'propose_log_remove') {
@@ -10873,12 +10875,12 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         const { LOG_REMOVE_WORDS } = await import('@/lib/log-remove-chat')
         if (p.what === 'meal') {
           const ev = ((p.events ?? []) as unknown as import('@/lib/meal-store').MealEventRecord[])[0]
-          const { readTodayLedger } = await import('@/lib/meal-store')
+          const { readTodayLedger, isEatenEvent: isEatenEventStrict } = await import('@/lib/meal-store')
           const read = await readTodayLedger(profile.id, p.date, macros ?? { calories: 0, protein: 0, carbs: 0, fat: 0 }).catch(() => null)
           // Offline or a cold cache: refused, never a second copy logged off a read that never happened.
           if (!read?.fromServer) return { refused: LOG_REMOVE_WORDS.undoCantRead, keep: true }
           const ledger = read.ledger
-          if (ev && ledger.events.some(e => (e.eventType === 'confirmed' || e.eventType === 'extra') && e.slot === ev.slot && e.mealName === ev.mealName)) return { refused: LOG_REMOVE_WORDS.undoStale, keep: false }
+          if (ev && ledger.events.some(e => isEatenEventStrict(e) && e.slot === ev.slot && e.mealName === ev.mealName)) return { refused: LOG_REMOVE_WORDS.undoStale, keep: false }
         } else {
           const { readLogsForDate } = await import('@/lib/water-store')
           const r = p.row as unknown as import('@/lib/water-store').WaterLogRow

@@ -1,4 +1,5 @@
 import type { OfferCheckContext } from './offer-still-holds'
+import { isEatenEvent } from './meal-store'
 
 // THE BATCH 2 CARDS, CHECKED AT THE TAP (the lead's review, 5 Dec 2026): the water target, a Profile answer, a set and a
 // log taken off each describe a value or a log as it was when the card was made; one that has changed since turns stale
@@ -30,7 +31,7 @@ export async function batch2OfferStillHolds(kind: string, payload: Record<string
         const ids = ((payload.events ?? []) as { clientId?: string }[]).map(e => e.clientId)
         const events = ctx.mealEventsToday ? await ctx.mealEventsToday().catch(() => null) : null
         if (!events) return true
-        const eaten = new Set(events.filter(e => e.eventType === 'confirmed' || e.eventType === 'extra').map(e => e.clientId))
+        const eaten = new Set(events.filter(isEatenEvent).map(e => e.clientId))
         return ids.length > 0 && ids.every(id => !!id && eaten.has(id))
       }
       const rows = ctx.waterRowsToday ? await ctx.waterRowsToday().catch(() => null) : null

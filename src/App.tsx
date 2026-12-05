@@ -2717,8 +2717,7 @@ function App() {
         return
       }
       setMesocycle(rebuilt)
-      forgetChatCardRebuild()
-      setAdaptationMessages(prev => [
+        setAdaptationMessages(prev => [
         ...prev.filter(m => m.weightBasisOfferId !== id),
         // A receipt, not a celebration — the same plain statement of what
         // changed that every other write in this app produces.
@@ -3022,7 +3021,6 @@ function App() {
     if (!result.ok || !result.mesocycle) return result.error ?? `${couldNot('rebuild your plan just now')} Nothing has changed.`
     const previous = mesocycle
     setMesocycle(result.mesocycle)
-    forgetChatCardRebuild()
     try {
       // Same reasoning as the ban path: this is an EDIT of the live plan,
       // so the original creation time has to survive or live-week
@@ -3097,19 +3095,26 @@ function App() {
     }
   }
   const closeRebuildDialog = () => setPlanInvalidation(null)
-  // A PROFILE ANSWER TAKEN BACK FROM THE CHAT (the lead's review, 5 Dec 2026). Its Apply raised Profile's rebuild offer;
+  // A PROFILE ANSWER TAKEN BACK FROM THE CHAT (the lead's reviews, 5 Dec 2026). Its Apply raised Profile's rebuild offer;
   // its Undo must not leave that offer standing for an answer he no longer has, nor a plan rebuilt for it unsaid. An
-  // offer not yet taken is withdrawn; a plan rebuilt FROM THAT CARD'S OFFER, with no rebuild or new plan since (the
-  // lead's re-review: any rebuild had counted), is offered the rebuild back, for the old answer.
-  const rebuiltForChatCard = useRef<string | null>(null)
-  useEffect(() => { if (rebuildDoneFor) rebuiltForChatCard.current = rebuildDoneFor.fromChatCard ?? null }, [rebuildDoneFor])
-  const forgetChatCardRebuild = () => { rebuiltForChatCard.current = null }
-  const handleProfileAnswerUndone = (before: Partial<UserProfile>, cardId: string): 'withdrawn' | 'offered' | 'none' => {
+  // offer not yet taken is withdrawn; a plan rebuilt FROM THAT CARD'S OFFER is offered the rebuild back, for the old
+  // answer, ONLY WHILE IT IS STILL THE PLAN: the record keeps the very plan that rebuild made, so any replacement since
+  // (a restart, a kit or equipment change, another rebuild, first-session lifts, New Plan) ends it, in one place.
+  const rebuiltForChatCard = useRef<{ cardId: string; plan: MesocycleWeek[] } | null>(null)
+  useEffect(() => {
+    if (rebuildDoneFor?.fromChatCard) rebuiltForChatCard.current = { cardId: rebuildDoneFor.fromChatCard, plan: mesocycle }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rebuildDoneFor])
+  const handleProfileAnswerUndone = (before: Partial<UserProfile>, cardId: string): 'withdrawn' | 'offered' | 'kept' | 'none' => {
     if (planInvalidation && planInvalidation.fromChatCard === cardId && rebuildDoneFor !== planInvalidation) { setPlanInvalidation(null); return 'withdrawn' }
-    if (profile && rebuiltForChatCard.current === cardId) {
-      const back = detectPlanInvalidation(profile, before)
+    const rec = rebuiltForChatCard.current
+    if (profile && rec && rec.cardId === cardId && rec.plan === mesocycle) {
       rebuiltForChatCard.current = null
-      if (back) { setRebuildDoneFor(null); setPlanInvalidation(back); return 'offered' }
+      const back = detectPlanInvalidation(profile, before)
+      if (!back) return 'none'
+      // ANOTHER OFFER STILL OPEN (card C's, say) is never written over: it stays, and this Undo says its rebuild was not offered.
+      if (planInvalidation && rebuildDoneFor !== planInvalidation) return 'kept'
+      setRebuildDoneFor(null); setPlanInvalidation(back); return 'offered'
     }
     return 'none'
   }
@@ -3262,8 +3267,7 @@ function App() {
       setLatestWeightKg(null)
       setExercisePlan([])
       setMesocycle([])
-      forgetChatCardRebuild()
-      setMealPools({})
+        setMealPools({})
       setManualMealPicks({})
       setExerciseExclusions([])
       // The remembered facts belong to the profile being left. The profile
@@ -3899,7 +3903,6 @@ function App() {
               onEndAdaptation={handleEndAdaptation}
               onPlanInvalidated={setPlanInvalidation}
               onProfileAnswerUndone={handleProfileAnswerUndone}
-              onPlanRebuiltElsewhere={forgetChatCardRebuild}
               kitController={kitController}
               macros={macros}
               exercisePlan={exercisePlan}

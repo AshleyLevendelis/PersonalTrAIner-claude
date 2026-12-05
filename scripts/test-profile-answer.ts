@@ -77,5 +77,26 @@ check('"from 3 meals to 4 meals": 4', JSON.stringify(patchOf(plan('meals_per_day
   check('...and with no "to", the number after "make it" ("make it 2.5 litres, not 4 litres")', w2.ok && w2.ml === 2500, w2)
 }
 
+for (const [said, now, want] of [
+  ['drop Italian and Thai', ['italian', 'Thai', 'Indian'], ['Indian']],
+  ["I don't like Italian and Thai", ['italian', 'Thai', 'Indian'], ['Indian']],
+  ['remove Thai, Indian and Italian', ['italian', 'Thai', 'Indian', 'Mexican'], ['Mexican']],
+  ['drop Italian and add Thai', ['italian', 'Indian'], ['Indian', 'Thai']],
+] as [string, string[], string[]][]) {
+  const r = planProfileAnswer({ ...P, favorite_cuisines: now }, 'cuisines', '', said)
+  check(`"${said}": a removal carries to the rest of the list -> ${want.join(', ')}`, r.ok && JSON.stringify(r.patch.favorite_cuisines) === JSON.stringify(want), r)
+}
+
+{
+  const { planWaterTarget } = await import('../src/lib/coach-routes/water-target')
+  check('"set my step target to 9500, I\'m at 6000 now": 9500 ("at" is where he is, never a lead)', JSON.stringify(patchOf(plan('step_target', "set my step target to 9500, I'm at 6000 now"))) === '{"daily_step_target":9500}', patchOf(plan('step_target', "set my step target to 9500, I'm at 6000 now")))
+  const w = planWaterTarget(2000, "set my water target to 3 litres, I'm at 500 ml so far")
+  check('"...3 litres, I\'m at 500 ml so far": 3 litres', w.ok && w.ml === 3000, w)
+  check('"I want 9500 steps a day, I averaged 6000 last week": 9500 (led by "want")', JSON.stringify(patchOf(plan('step_target', 'I want 9500 steps a day, I averaged 6000 last week'))) === '{"daily_step_target":9500}', patchOf(plan('step_target', 'I want 9500 steps a day, I averaged 6000 last week')))
+  check('two numbers and no lead ("my steps are 6000 or 8000 a day"): asked, never a guess', !plan('step_target', 'my steps are 6000 or 9500 a day').ok, patchOf(plan('step_target', 'my steps are 6000 or 9500 a day')))
+  const w2 = planWaterTarget(2000, 'I had 2 litres yesterday and 3 litres today, change my water')
+  check('...and water with two amounts and no lead: asked', !w2.ok, w2)
+}
+
 console.log(`\n${ran} checks ran, ${failures} failed.`)
 if (failures > 0) process.exit(1)

@@ -14,6 +14,8 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
   window.fetch = async (url, init) => {
     if (String(url).includes('chat-gemini')) {
       const said = String(JSON.parse((init && init.body) || '{}').message || '')
+      if (/session/.test(said)) return new Response(JSON.stringify({ reply: '', proposal: { kind: 'propose_session_length', rawArgs: { minutes: '30-45', origin_verbatim_quote: said } } }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      if (/experience|advanced/.test(said)) return new Response(JSON.stringify({ reply: '', proposal: { kind: 'propose_profile_answer', rawArgs: { field: 'experience', value: 'advanced', origin_verbatim_quote: said } } }), { status: 200, headers: { 'Content-Type': 'application/json' } })
       return new Response(JSON.stringify({ reply: '', proposal: { kind: 'propose_profile_answer', rawArgs: { field: 'recovery', value: /low/.test(said) ? 'low' : 'high', origin_verbatim_quote: said } } }), { status: 200, headers: { 'Content-Type': 'application/json' } })
     }
     return realFetch(url, init)
@@ -88,5 +90,48 @@ await clickAt(`document.querySelector('[data-testid="rebuild-leave"]')`); await 
 await tapLast('/^Undo$/'); await wait(2000)
 check('C4. Undo on card C puts low back', (await stored()) === 'low', await stored())
 check('C5. ...and offers no rebuild: B\'s rebuild is not C\'s', !(await dialog()) && !/back to "Stretched thin"\. Your plan was rebuilt/.test((await text()).slice(-600)), { dialog: await dialog(), tail: (await text()).slice(-300) })
+
+// D. THE PLAN REPLACED SINCE (the lead's fourth review): card D sets recovery low and he rebuilds; then a different change
+// rebuilds the plan (his sessions to 30-45 minutes, from now on); Undo on card D puts the answer back and offers no
+// rebuild, because the plan is no longer the one D's rebuild made.
+await say('change my recovery to high, sleeping well again')
+await until(lastCard, v => !!v && /recovery/i.test(v), 40); await tapLast('/^Apply$/'); await wait(1500)
+if (await dialog()) { await clickAt(`document.querySelector('[data-testid="rebuild-leave"]')`); await wait(600) }
+await say('change my recovery to low, I am stressed and sleeping badly')
+await until(lastCard, v => !!v && /recovery/i.test(v) && /Stretched|low/i.test(v), 40)
+await tapLast('/^Apply$/'); await wait(1800)
+check('D1. card D: low, and he rebuilds for it', (await stored()) === 'low' && !!(await until(dialog, v => !!v && /recovery/.test(v), 30)) && await tapLast('/^Rebuild my plan$/'))
+check('D2. ...rebuilt', (await until(() => ev(`!!document.querySelector('[data-testid="rebuild-done"]')`), v => v === true, 120)) === true)
+await clickAt(`document.querySelector('[data-testid="rebuild-done-close"]')`); await wait(800)
+const dUndo = await ev(`[...document.querySelectorAll('button')].filter(x => /^Undo$/i.test(x.textContent.trim()) && !x.disabled).length`)
+await say('make my sessions 30-45 minutes from now on')
+const sCard = await until(lastCard, v => !!v && /30-45|45 min|session/i.test(v), 40)
+check('D3. a session-length card (a rebuild of its own)', !!sCard, sCard)
+await tapLast('/^Apply$/'); await wait(3000)
+if (await dialog()) { await clickAt(`document.querySelector('[data-testid="rebuild-leave"]')`); await wait(600) }
+// Card D's Undo is the one before the session-length receipt's.
+await ev(`(() => { const bs = [...document.querySelectorAll('button')].filter(x => /^Undo$/i.test(x.textContent.trim()) && !x.disabled); bs[bs.length - 2]?.click() })()`)
+await wait(2000)
+check('D4. Undo on card D puts high back', (await stored()) === 'high', { stored: await stored(), undos: dUndo })
+check('D5. ...and offers no rebuild: the plan was replaced since D\'s rebuild', !(await dialog()) && !/Your plan was rebuilt for the new answer, so I've offered/.test((await text()).slice(-500)), { dialog: await dialog() })
+
+// E. ANOTHER OFFER STILL OPEN: card E1 sets recovery low and he rebuilds; card E2 sets experience and he leaves its offer
+// open; Undo on E1 says its rebuild was not offered and leaves E2's offer standing.
+await say('change my recovery to low, I am stressed and sleeping badly')
+await until(lastCard, v => !!v && /recovery/i.test(v) && /Stretched|low/i.test(v), 40)
+await tapLast('/^Apply$/'); await wait(1800)
+check('E1. card E1: low, and he rebuilds', (await stored()) === 'low' && !!(await until(dialog, v => !!v && /recovery/.test(v), 30)) && await tapLast('/^Rebuild my plan$/'))
+check('E2. ...rebuilt', (await until(() => ev(`!!document.querySelector('[data-testid="rebuild-done"]')`), v => v === true, 120)) === true)
+await clickAt(`document.querySelector('[data-testid="rebuild-done-close"]')`); await wait(800)
+await say('change my experience to advanced, I have trained for many years')
+await until(lastCard, v => !!v && /experience/i.test(v), 40)
+await tapLast('/^Apply$/'); await wait(1800)
+const e2 = await until(dialog, v => !!v && /experience level/.test(v), 30)
+check('E3. card E2: its experience offer is open', !!e2, e2)
+await ev(`(() => { const bs = [...document.querySelectorAll('button')].filter(x => /^Undo$/i.test(x.textContent.trim()) && !x.disabled); bs[bs.length - 2]?.click() })()`)
+await wait(2000)
+check('E4. Undo on E1 puts the recovery back, says its rebuild was not offered', (await stored()) === 'high' && /another rebuild offer is open, so this one was put back without offering a rebuild\./.test(await text()), { stored: await stored() })
+check('E5. ...and E2\'s experience offer is still the one open', /experience level/.test((await dialog()) ?? ''), await dialog())
+await shoot('chat-profile-undo-kept')
 
 await finish('A profile answer taken back from the chat says what it did to the plan, and offers the rebuild back.')

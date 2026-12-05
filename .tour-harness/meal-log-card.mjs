@@ -334,6 +334,16 @@ await ev(`(() => { const b = [...document.querySelectorAll('button')].reverse().
 await wait(2000)
 check('8d. read again: "changed since", and the meal he ticked again is left counting', /That meal has changed since, so I left it as it is\./.test(await text()) && JSON.stringify(await eggsLive()) === '["retick-eggs"]', await eggsLive())
 
+// UNTICKED WITH NOTHING IN ITS PLACE (the lead's fourth review): the receipt's Undo says it is already off.
+check('8e. the eggs once more: the card', (await say(TURNS.eggs.said)) && /Log this to your breakfast\?/.test(await text()))
+await ev(`(() => { const b = [...document.querySelectorAll('button')].reverse().find(x => (x.textContent || '').trim() === 'Apply' && !x.disabled); b && b.click() })()`)
+await wait(2000)
+const once = (await eggsLive()).filter(id => id !== 'retick-eggs')
+await ev(`(() => { for (const r of window.__fakeDb.meal_events) if (${JSON.stringify(once)}.includes(r.client_id) || r.client_id === 'retick-eggs') r.voided_at = new Date(${JSON.stringify(day + 'T14:00:00.000Z')}).toISOString() })()`)
+await ev(`(() => { const b = [...document.querySelectorAll('button')].reverse().find(x => /^Undo$/i.test((x.textContent || '').trim()) && !x.disabled); b && b.click() })()`)
+await wait(2000)
+check('8f. unticked on Nutrition, nothing in its place: "already off your log"', /That meal is already off your log\./.test((await text()).slice(-400)), (await text()).slice(-300))
+
 // A FAILED MEAL READ IS NOT "NOTHING LOGGED" (the lead's re-review): offline, "take my lunch off" says it couldn't read.
 await ev(`window.__failRead = t => t === 'meal_events'`)
 const apply9 = await applyButtons()

@@ -28,14 +28,15 @@ const HEDGE_AFTER = /^[^.?!]{0,30}\b(?:runs in|in (?:the|my) family|risk)\b/
 
 // A DIAGNOSIS, NOT A TOPIC (the lead's re-review, 5 Dec 2026): "I have a question about diabetes", "I'm reading about
 // hypertension", "I'm a diabetes nurse" and "a charity run for diabetes" named a condition without saying he has it.
-// The condition must come straight after a statement of having it ("I have", "I've got", "I'm", "I'm on", "I take",
-// "I've just started", "diagnosed with", "my doctor said ..."), with at most three words between (type 2, high, my), or
-// straight after another condition he has just said he has ("diabetes and high blood pressure").
-const HAS_IT = /(?:\bi(?:'ve| have| had|'m| am| was)?(?:\s+(?:got|been|just))?(?:\s+(?:on|taking|started|diagnosed with|told i have))?|\bi (?:take|started|just started)|\bdiagnosed with|\bmy (?:doctor|gp|nurse|consultant)\b[^.?!]{0,40}\b(?:says?|said|told me|thinks?|wants me to)(?:\s+i(?:'ve| have| need to| should)?)?)(?:\s+[a-z0-9'-]+){0,3}\s*$/
+// The condition must come DIRECTLY after a statement of having it ("I have", "I've got", "I'm", "I'm on", "I take",
+// "I've just started", "diagnosed with", "my doctor / GP / nurse said I have"), only "a", "an", "type 1/2" or "mild"
+// between (the lead's fourth review: "I've got a friend with diabetes", "I'm planning meals for diabetes" and "I'm doing
+// a diabetes course" had offered), or straight after another condition he has just said he has.
+const HAS_IT = /(?:\bi(?:'ve| have| had|'m| am| was)(?:\s+(?:got|been|also|now|just))?(?:\s+(?:on|taking|started|diagnosed with))?|\bi (?:take|started|just started|got)|\bdiagnosed with|\bmy (?:doctor|gp|nurse|consultant)\s+(?:says?|said|told me|thinks?)(?:\s+that)?\s+i(?:'ve| have|'m| am| need to| should)?(?:\s+got)?)(?:\s+(?:a|an|type [12]|mild))?\s*$/
 const AND_ANOTHER = /^\s*(?:,|and|&|plus|as well as)\s*(?:[a-z0-9'-]+\s+){0,2}$/
 // A topic, a job or a cause in the words before or after it is not having it.
-const TOPIC_BEFORE = /\b(?:question|questions|ask(?:ing)? about|read(?:ing)?|learn(?:ing)?|article|podcast|research|study(?:ing)?|course|nurse|doctor at|work(?:ing)? (?:with|in|on)|charity|fundrais\w*|raising money|run for|walk for|ride for|sponsored)\b/
-const TOPIC_AFTER = /^\s*(?:nurse|nurses|specialist|clinic|ward|charity|research|awareness|team|educator|patients?|fundraiser|run|walk|ride|association|uk)\b/
+const TOPIC_BEFORE = /\b(?:question|questions|ask(?:ing)? about|read(?:ing)?|learn(?:ing)?|article|podcast|research|study(?:ing)?|course|doctor at|(?:a|my|his|her) (?:friend|dad|mum|mom|partner|wife|husband|client|patient|son|daughter|brother|sister) with|someone with|people with|work(?:ing)? (?:with|in|on)|charity|fundrais\w*|raising money|run for|walk for|ride for|sponsored)\b/
+const TOPIC_AFTER = /^\s*(?:nurse|nurses|specialist|clinic|ward|charity|research|awareness|team|educator|patients?|fundraiser|run|walk|ride|association|uk|friendly|course|diet plan|meals?)\b/
 
 function saysHeHas(t: string, re: RegExp, earlierEnds: number[]): { yes: boolean; end: number } {
   const g = new RegExp(re.source, 'g')

@@ -196,6 +196,14 @@ console.log('\nA condition said in the chat is offered (his ruling 4 Dec 2026, "
     // Only the diagnosis shape stops these (no topic word, no hedge): the condition is not his.
     ["I'm cooking dinner for a friend who has diabetes", []],
     ["I'm going to a talk on diabetes tonight", []],
+    // The condition directly after the verb (the lead's fourth review, 5 Dec 2026).
+    ["I've got a friend with diabetes", []],
+    ['I have a dad with hypertension', []],
+    ["I'm planning meals for diabetes", []],
+    ["I'm doing a diabetes course", []],
+    ['I need a diabetes friendly meal', []],
+    ['My nurse said I have diabetes', ['diabetes']],
+    ["I'm on blood thinners", ['blood_thinners']],
   ]
   for (const [t, want] of cases) check(`"${t}" -> ${want.join(', ') || 'nothing'}`, JSON.stringify(conditionsSaid(t)) === JSON.stringify(want), conditionsSaid(t))
   check('the offer is the sentence he approved', HEALTH_CONDITION_OFFER_WORDS.offer(conditionOfferName('high_blood_pressure')) === "Shall I add high blood pressure to 'What a doctor has said to watch' on your profile? Your sets stay at a comfortable effort (RPE 8 at most) and cardio at 7, and anything new about it goes to your GP.")

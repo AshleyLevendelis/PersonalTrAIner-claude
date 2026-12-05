@@ -1,4 +1,4 @@
-import type { MealEventRecord, MealSlotName } from './meal-store'
+import { isEatenEvent, type MealEventRecord, type MealSlotName } from './meal-store'
 import type { WaterLogRow } from './water-store'
 
 // ---------------------------------------------------------------------------
@@ -22,7 +22,8 @@ const SLOTS: MealSlotName[] = ['breakfast', 'lunch', 'dinner', 'snack']
 const SLOT_WORD: Record<MealSlotName, string> = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack' }
 const STOP = new Set(['the', 'a', 'an', 'my', 'of', 'that', 'this', 'i', 'it', 'off', 'take', 'remove', 'delete', 'log', 'logged', 'unlog', 'had', 'ate', 'eaten', 'meal', 'food', 'entry', 'today', 'please', 'by', 'mistake', 'accidentally', 'didn', 't', 'did', 'not', 'from', 'out', 'undo', 'and', 'for', 'to', 'was', 'wrong', 'one', 'last', 'just', 'eat', 'thing', 'thanks', 'can', 'you', 'could', 'meals', 'snacks', 'leftovers'])
 
-const eatenOnly = (e: MealEventRecord) => e.eventType === 'confirmed' || e.eventType === 'extra'
+// The meal store's own reading of "eaten" (a swapped-in meal counts too, the lead's fourth review).
+const eatenOnly = (e: MealEventRecord) => isEatenEvent(e)
 
 function mealLine(e: MealEventRecord): string {
   return `${e.slot ? `${SLOT_WORD[e.slot]}: ` : ''}${e.mealName} · ${Math.round(e.macros?.kcal ?? 0)} kcal`

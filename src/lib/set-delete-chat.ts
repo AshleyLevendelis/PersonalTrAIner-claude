@@ -53,19 +53,34 @@ function namesHeSaid(said: string, names: string[]): { matched: string[]; namedS
   const his = new Set(contentWords(said))
   const scored = names.map(n => ({ n, score: n.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(w => w.length > 2 && !GENERIC.has(w)).map(stem).filter(w => his.has(w)).length }))
   const best = Math.max(0, ...scored.map(x => x.score))
-  // NAMING SOMETHING is a word of an exercise: a logged one, or any in the catalogue (the lead's re-review, 5 Dec 2026:
-  // "I typed the weight wrong" had cancelled the one-exercise default on "typed" and "weight").
-  return { matched: best > 0 ? scored.filter(x => x.score === best).map(x => x.n) : [], namedSomething: [...his].some(w => catalogueWords().has(w)) }
+  // NAMING SOMETHING (the lead's re-reviews, 5 Dec 2026): a logged exercise his words back, a catalogue exercise named
+  // as a PHRASE ("farmer's walk", "back squat"; a single generic word such as "back", "leg" or "row" is not one), or a
+  // word he put where an exercise goes ("my squt set", "a set of squt"). "I typed the weight wrong" and "my back gave
+  // out" name nothing, so the one exercise logged is still the default.
+  // Read the way catalogue names are read (words of three letters or more, stemmed), so "farmer's walk" meets "Farmer's Walk".
+  const t = ` ${said.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(w => w.length > 2).map(stem).join(' ')} `
+  const phrase = cataloguePhrases().some(p => t.includes(` ${p} `))
+  const slot = /\b([a-z]{3,})\s+sets?\b|\bsets?\s+of\s+(?:the\s+|my\s+)?([a-z]{3,})\b/.exec(said.toLowerCase().replace(/[^a-z0-9 ]+/g, ' '))
+  const inSlot = slot ? (slot[1] ?? slot[2]) : null
+  const slotted = !!inSlot && !NOT_AN_EXERCISE.has(inSlot) && !/^\d/.test(inSlot)
+  return { matched: best > 0 ? scored.filter(x => x.score === best).map(x => x.n) : [], namedSomething: best > 0 || phrase || slotted }
 }
 
-let CATALOGUE_WORDS: Set<string> | null = null
-/** The distinctive words of every exercise name in the catalogue (stemmed, generic kit words left out). */
-function catalogueWords(): Set<string> {
-  if (!CATALOGUE_WORDS) {
-    CATALOGUE_WORDS = new Set()
-    for (const e of EXERCISE_DATABASE) for (const w of e.name.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/)) if (w.length > 2 && !GENERIC.has(w)) CATALOGUE_WORDS.add(stem(w))
+// Words that alone name no one exercise: a body part, a kit word, a generic movement.
+const TOO_GENERIC_ALONE = new Set(['back', 'leg', 'row', 'press', 'curl', 'raise', 'fly', 'push', 'pull', 'chest', 'arm', 'shoulder', 'hip', 'calf', 'core', 'up', 'down', 'over', 'front', 'side', 'lateral', 'incline', 'decline', 'reverse', 'close', 'wide', 'grip', 'high', 'low', 'walk', 'hold', 'bridge', 'step', 'jump', 'extension'])
+let CATALOGUE_PHRASES: string[] | null = null
+/** Every catalogue exercise as a stemmed phrase without its kit words; one-word names only when not generic alone. */
+function cataloguePhrases(): string[] {
+  if (!CATALOGUE_PHRASES) {
+    const out = new Set<string>()
+    for (const e of EXERCISE_DATABASE) {
+      const words = e.name.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(w => w.length > 2 && !GENERIC.has(w)).map(stem)
+      if (words.length >= 2) out.add(words.join(' '))
+      if (words.length === 1 && !TOO_GENERIC_ALONE.has(words[0])) out.add(words[0])
+    }
+    CATALOGUE_PHRASES = [...out]
   }
-  return CATALOGUE_WORDS
+  return CATALOGUE_PHRASES
 }
 
 export function decideSetDelete(input: { exercisePhrase: string; userSaid: string; todayLogs: readonly ExerciseSetLog[] }): SetDeleteDecision {

@@ -30,13 +30,15 @@ function readWaterAmountMl(said: string | null | undefined): number | null {
 }
 
 /**
- * THE NUMBER HE MEANT AS THE TARGET (the lead's re-review: the first number had won, so "I drank 500 ml, set my target
- * to 3 litres" read 500): the one right after "to", "target", "at" or "make it", else the LAST number he said.
+ * THE NUMBER HE MEANT AS THE TARGET (the lead's reviews, 5 Dec 2026): the first number had won, so "I drank 500 ml, set
+ * my target to 3 litres" read 500. The one number he said; else the ONE right after "to", "target", "make it", "goal",
+ * "want" or "aim for" ("set it to 8000, I'm at 6000 now" is 8000; "at" is never a lead: "I'm at 6000" is where he is).
+ * Two led numbers, or several with none led: null, and the caller ASKS, never guesses.
  */
 export function pickTheTarget<T extends { at: number }>(t: string, found: T[]): T | null {
-  if (found.length === 0) return null
-  const lead = found.filter(f => /(?:\bto|\btarget(?:\s+(?:of|is|at))?|\bat|\bmake it|\bgoal(?:\s+of)?)\s*$/.test(t.slice(Math.max(0, f.at - 16), f.at)))
-  return (lead.length > 0 ? lead[lead.length - 1] : found[found.length - 1])
+  if (found.length <= 1) return found[0] ?? null
+  const lead = found.filter(f => /(?:\bto|\btarget(?:\s+(?:of|is))?|\bmake it|\bgoal(?:\s+(?:of|is))?|\bwant(?:\s+to\s+(?:do|hit|get|drink|walk))?|\baim(?:\s+for)?)\s*$/.test(t.slice(Math.max(0, f.at - 22), f.at)))
+  return lead.length === 1 ? lead[0] : null
 }
 
 /** "2 litres", "2.5 litres", "1 litre", "750 ml". */

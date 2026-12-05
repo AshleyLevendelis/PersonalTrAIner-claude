@@ -32,5 +32,14 @@ check('...and with no model name, asked which of the two presses', /^Which exerc
 
 check('"I typed the weight wrong, delete the last set", one exercise logged: that exercise\'s last set, never "I can\'t see"', (() => { const d = decideSetDelete({ exercisePhrase: '', userSaid: 'I typed the weight wrong, delete the last set', todayLogs: [row('Dumbbell Curls', 1, 12, 12), row('Dumbbell Curls', 2, 12, 10)] }); return d.kind === 'delete' && d.row.set_number === 2 })(), decideSetDelete({ exercisePhrase: '', userSaid: 'I typed the weight wrong, delete the last set', todayLogs: [row('Dumbbell Curls', 1, 12, 12), row('Dumbbell Curls', 2, 12, 10)] }))
 
+const ONE = [row('Barbell Bench Press', 1, 80, 8), row('Barbell Bench Press', 2, 80, 8)]
+check('"my back gave out, delete the last set", only bench logged: the default (bench\'s last set)', (() => { const d = decideSetDelete({ exercisePhrase: '', userSaid: 'my back gave out, delete the last set', todayLogs: ONE }); return d.kind === 'delete' && d.row.set_number === 2 })())
+check('"delete my farmer\'s walk set", only bench logged: asked, never a bench set', decideSetDelete({ exercisePhrase: '', userSaid: "delete my farmer's walk set", todayLogs: ONE }).kind === 'ask')
+check('"delete my squt set" (a typo), only bench logged: asked, never a bench set', decideSetDelete({ exercisePhrase: '', userSaid: 'delete my squt set', todayLogs: ONE }).kind === 'ask')
+
+// Each check on its own (a MISSED mutation each: the cases above ask for a set number anyway).
+check('"delete the last farmer\'s walk I logged" (a catalogue phrase, no "set" beside it), only bench logged: "I can\'t see", never bench', (() => { const d = decideSetDelete({ exercisePhrase: '', userSaid: "delete the last farmer's walk I logged", todayLogs: ONE }); return d.kind === 'ask' && /I can't see/.test(d.say) })(), decideSetDelete({ exercisePhrase: '', userSaid: "delete the last farmer's walk I logged", todayLogs: ONE }))
+check('"delete my last squt set" (a word where an exercise goes), only bench logged: "I can\'t see", never bench', (() => { const d = decideSetDelete({ exercisePhrase: '', userSaid: 'delete my last squt set', todayLogs: ONE }); return d.kind === 'ask' && /I can't see/.test(d.say) })(), decideSetDelete({ exercisePhrase: '', userSaid: 'delete my last squt set', todayLogs: ONE }))
+
 console.log(`\n${ran} checks ran, ${failures} failed.`)
 if (failures > 0) process.exit(1)

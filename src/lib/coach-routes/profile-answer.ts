@@ -157,9 +157,16 @@ export function planProfileAnswer(profile: Partial<UserProfile>, fieldRaw: unkno
     const now = profile.favorite_cuisines ?? []
     // Taking one off needs a removal word: "add Thai, I'm not fussy" adds Thai (a bare "not" had taken it off).
     const REMOVAL = /\b(?:remove|drop|no more|take off|take out|delete|don't like|do not like|stop|get rid of)\b/
+    // A REMOVAL CARRIES FORWARD (the lead's fourth review): "drop Italian and Thai", "I don't like Italian and Thai" and
+    // "remove Thai, Indian and Italian" take every listed one off; an add word ("add", "I like", "want", "also") turns
+    // the following items back into adds ("add Thai and drop Italian", "drop Italian and add Thai").
+    const ADDING = /\b(?:add|i like|i love|i'd like|want|also|include|put|with)\b/
     const add: string[] = [], remove: string[] = []
+    let removing = false
     for (const clause of t.split(/,|;|\band\b|\bbut\b|\bthen\b|\bplus\b/)) {
-      for (const c of cuisinesIn(` ${clause} `)) (REMOVAL.test(clause) ? remove : add).push(c)
+      if (REMOVAL.test(clause)) removing = true
+      else if (ADDING.test(clause)) removing = false
+      for (const c of cuisinesIn(` ${clause} `)) (removing ? remove : add).push(c)
     }
     cuisineChange = { add: [...new Set(add.filter(c => !remove.includes(c)))], remove: [...new Set(remove)] }
     const list = applyCuisineChange(now, cuisineChange)
@@ -200,11 +207,11 @@ export const PROFILE_ANSWER_WORDS = {
   failed: "That didn't save, so your profile is as it was.",
   undoStale: 'That setting has changed since, so I left it as it is.',
   /** Taken back, and what that did to Profile's rebuild offer (the lead's review, 5 Dec 2026). */
-  undone: (lead: string, rebuild: 'withdrawn' | 'offered') => {
+  undone: (lead: string, rebuild: 'withdrawn' | 'offered' | 'kept') => {
     const m = /^Change your (.+?) to .+?\? It's (.+) now\.$/.exec(lead)
     const back = m ? `Your ${m[1]} is back to ${m[2] === 'not set' ? 'not set' : m[2]}.` : 'That change was taken back.'
-    return rebuild === 'withdrawn'
-      ? `${back} The offer to rebuild your plan for the new answer is withdrawn.`
-      : `${back} Your plan was rebuilt for the new answer, so I've offered to rebuild it again for this one.`
+    if (rebuild === 'withdrawn') return `${back} The offer to rebuild your plan for the new answer is withdrawn.`
+    if (rebuild === 'kept') return `${back} Your plan was rebuilt for the new answer; another rebuild offer is open, so this one was put back without offering a rebuild.`
+    return `${back} Your plan was rebuilt for the new answer, so I've offered to rebuild it again for this one.`
   },
 }
