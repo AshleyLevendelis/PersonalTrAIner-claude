@@ -54,14 +54,14 @@ export function buildWeighInProposal(profileId: string, rawArgs: Record<string, 
   // The same range every other weigh-in is held to.
   if (weightKg == null || weightKg < 25 || weightKg > 350) return null
   const date = typeof rawArgs.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawArgs.date) ? rawArgs.date : picture.today
-  const readings = picture.recent.map(w => ({ date: w.date, kg: w.weight_kg }))
+  const readings = picture.recent.map(w => ({ date: w.date, kg: w.weight_kg, backfilled: w.backfilled }))
 
   const fromServer: WeighInQuestion | null =
     num(rawArgs.difference_kg) != null && num(rawArgs.against_kg) != null
       ? { differenceKg: num(rawArgs.difference_kg)!, againstKg: num(rawArgs.against_kg)!, daysSince: Math.max(0, num(rawArgs.days_since) ?? 0) }
       : null
-  const question = weighInQuestion(weightKg, date, readings, picture.anchors) ?? fromServer
-  const after = weighInStanding([...readings.filter(r => r.date !== date), { date, kg: weightKg }], picture.anchors)
+  const question = weighInQuestion(weightKg, date, readings, picture.anchors, { backfilled: date < picture.today }) ?? fromServer
+  const after = weighInStanding([...readings.filter(r => r.date !== date), { date, kg: weightKg, backfilled: date < picture.today }], picture.anchors)
   // A same-day correction of the setup figure is not held: it replaces it (his "Correct it now", 14 Nov 2026).
   const correction = startingWeightCorrection({
     today: picture.today,

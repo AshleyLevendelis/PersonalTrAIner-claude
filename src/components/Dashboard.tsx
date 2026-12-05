@@ -23,7 +23,7 @@ import { momentFactsFrom, sendFactsAhead } from '@/lib/moment-facts'
 import { keepPhoneLinked } from '@/lib/push-link'
 import { loadDashboardCache, saveDashboardCache } from '@/lib/dashboard-cache'
 import { stepsTargetFor } from '@/lib/steps-target'
-import { lastSevenDays, dayWord } from '@/lib/past-day'
+import { lastSevenDays, dayWord, isOfferedDay, PAST_DAY_TOO_FAR } from '@/lib/past-day'
 import { getStepsForDate, logStepsManual, restoreStepsForDate, isPlausibleStepCount, MAX_PLAUSIBLE_DAILY_STEPS, isPhoneApp, phonePlatform, isHealthStepsConnected, stepsSourceLine, type DailyStepsRow } from '@/lib/steps-store'
 
 import { getLedgerSnapshot, subscribeMealStore, loggedEventsBySlot, type MealSlotName } from '@/lib/meal-store'
@@ -406,6 +406,9 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
     try {
       // A chip moves the count to an earlier day (tidy-up item 11, his ruling 4 Dec 2026).
       const date = stepsDay ?? activeSession.date
+      // THE WEEK'S BOUND, AT THE SAVE (the lead's review, 5 Dec 2026): a day picked before midnight can be eight back by
+      // now. One function with the weigh-in (past-day.ts).
+      if (!isOfferedDay(date, activeSession.date)) { setStepsError(PAST_DAY_TOO_FAR); return }
       // THE UNDO LINE (the testers' report, 4 Dec 2026): the day's count back as it was, by the chat's own restore. Only
       // when the count before was READ: after a failed read the earlier figure is unknown, and an Undo would delete it.
       // Today's count is the one on screen; an earlier day's is read now.

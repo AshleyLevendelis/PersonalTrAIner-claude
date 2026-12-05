@@ -28,3 +28,6 @@ export function dayWord(date: string, today: string): string {
 export function isOfferedDay(date: string, today: string): boolean {
   return lastSevenDays(today).some(d => d.date === date)
 }
+
+/** What a save says when its day is further back than the chips offer (the lead's review, 5 Dec 2026). */
+export const PAST_DAY_TOO_FAR = "That day is more than a week back, so it can't be changed here."

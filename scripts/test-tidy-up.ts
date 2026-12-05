@@ -10,6 +10,7 @@ import type { GroceryItemRow } from '../src/lib/grocery-store'
 import { weeksOnPlan } from '../src/lib/consistency'
 import { lastSevenDays, dayWord, isOfferedDay } from '../src/lib/past-day'
 import { TOUR_STEPS } from '../src/lib/app-tour-steps'
+import { weighInStanding, enteredLater } from '../src/lib/weigh-in-check'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (f: string) => readFileSync(join(ROOT, f), 'utf8')
@@ -93,6 +94,48 @@ console.log('\n5. A weigh-in or steps for any of the last seven days (item 11)')
   const dash = strip(read('src/components/Dashboard.tsx'))
   check('steps for an earlier day: the count before is READ first, and a failed read offers no Undo', /const before = await getStepsForDate\(profile\.id, date\)\.then\(r => \(\{ ok: true, r \}\), \(\) => \(\{ ok: false, r: null \}\)\)/.test(dash) && /known = before\.ok/.test(dash) && /setStepsUndo\(known \?/.test(dash))
   check('...and an Undo of an earlier day leaves today\'s count on screen alone', /if \(was\.date === activeSession\.date\) setSteps\(/.test(dash))
+}
+
+// ---------------------------------------------------------------------------
+console.log('\n5b. The week\'s bound is enforced AT THE SAVE, on both (the lead\'s review, 5 Dec 2026)')
+// ---------------------------------------------------------------------------
+{
+  const card = strip(read('src/components/WeighInCard.tsx'))
+  const save = card.slice(card.indexOf('const save = async'), card.indexOf('const handleUndo'))
+  const remove = card.slice(card.indexOf('const remove = async'), card.indexOf('const startEdit'))
+  const handle = card.slice(card.indexOf('const handleSave = async'), card.indexOf('const remove = async'))
+  const bound = /if \(!isOfferedDay\(date, targetsToday\(profileId\)\)\) \{ setError\(PAST_DAY_TOO_FAR\); return \}/
+  check('the weigh-in save refuses a day past the week, read on today\'s clock at the save', bound.test(save) && save.search(bound) < save.indexOf('upsertDailyMetric('))
+  check('...and the delete does too, before it deletes', bound.test(remove) && remove.search(bound) < remove.indexOf('restoreWeighIn('))
+  check('...and the typed save checks it before asking or saving', /if \(!isOfferedDay\(day, current\.today\)\) \{ setError\(PAST_DAY_TOO_FAR\); return \}/.test(handle))
+  check('a row older than the week has no Edit', /\{isOfferedDay\(h\.date, today\) && <button/.test(card))
+  check('a card left open over midnight saves to the new today (no stored "today")', /const day = pickedDay \?\? today/.test(card))
+  const dash = strip(read('src/components/Dashboard.tsx'))
+  const steps = dash.slice(dash.indexOf('const date = stepsDay ?? activeSession.date'), dash.indexOf('const saved = await logStepsManual('))
+  check('steps refuse a day past the week at the save, before writing', /if \(!isOfferedDay\(date, activeSession\.date\)\) \{ setStepsError\(PAST_DAY_TOO_FAR\); return \}/.test(steps))
+  const del = remove
+  check('a delete reads the row fresh and Undo restores THAT row', /fresh = await refresh\(\)/.test(del) && /const row = fresh\.recent\.find\(w => w\.date === date\)/.test(del) && /previousKg: row\.weight_kg/.test(del))
+}
+
+// ---------------------------------------------------------------------------
+console.log('\n5c. A weigh-in typed for a past day never releases a held one (the lead\'s ruling, 5 Dec 2026)')
+// ---------------------------------------------------------------------------
+{
+  const dates = (xs: { date: string }[]) => xs.map(x => x.date).sort().join(',')
+  // 80 on the 1st, a surprising 85 on the 2nd (held), then 85.2 typed LATER for the 3rd.
+  const real = weighInStanding([{ date: '2026-12-01', kg: 80 }, { date: '2026-12-02', kg: 85 }, { date: '2026-12-03', kg: 85.2 }])
+  const back = weighInStanding([{ date: '2026-12-01', kg: 80 }, { date: '2026-12-02', kg: 85 }, { date: '2026-12-03', kg: 85.2, backfilled: true }])
+  check('the fixture binds: typed on its own day, the 3rd agrees and releases the 2nd', dates(real.trusted) === '2026-12-01,2026-12-02,2026-12-03', real)
+  check('typed later, the 3rd does not release the 2nd, nor count as agreeing', dates(back.trusted) === '2026-12-01' && back.held.some(h => h.date === '2026-12-02'), back)
+  const ok = weighInStanding([{ date: '2026-12-01', kg: 80 }, { date: '2026-12-02', kg: 80.2, backfilled: true }])
+  check('a backfilled reading that fits is trusted: it counts toward the readings in the window', dates(ok.trusted) === '2026-12-01,2026-12-02', ok)
+  const between = weighInStanding([{ date: '2026-12-01', kg: 80 }, { date: '2026-12-02', kg: 85 }, { date: '2026-12-03', kg: 80.1, backfilled: true }, { date: '2026-12-04', kg: 85.1 }])
+  check('...and it never ends a held one\'s wait: the next REAL reading that agrees still releases it', between.trusted.some(t => t.date === '2026-12-02') && between.trusted.some(t => t.date === '2026-12-04'), between)
+  check('"typed later" is read off the row\'s own write stamp', enteredLater('2026-12-03', '2026-12-04') && !enteredLater('2026-12-03', '2026-12-03') && !enteredLater('2026-12-03', null))
+  const nt = strip(read('src/lib/nutrition-targets.ts'))
+  check('both weigh-in reads take the write stamp and mark the reading', (nt.match(/\.select\('date, weight_kg, updated_at'\)/g) ?? []).length === 2 && (nt.match(/backfilled: writtenLater\(/g) ?? []).length === 2)
+  check('a weigh-in is stamped on the app\'s clock when written', /updated_at: getAppNow\(metric\.profile_id\)\.toISOString\(\)/.test(strip(read('src/lib/daily-tracking.ts'))))
+  check('the card\'s question and the coach\'s card treat a past day as typed later', /current\.anchors, \{ backfilled: day < current\.today \}\)/.test(strip(read('src/components/WeighInCard.tsx'))) && /backfilled: date < picture\.today/.test(strip(read('src/lib/weigh-in-proposal.ts'))))
 }
 
 // ---------------------------------------------------------------------------

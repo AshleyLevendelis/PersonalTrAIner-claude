@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Scale } from 'lucide-react'
 import { getWeighInPicture, targetsToday, type WeighInPicture } from '@/lib/nutrition-targets'
 import { upsertDailyMetric, restoreWeighIn } from '@/lib/daily-tracking'
-import { lastSevenDays, dayWord } from '@/lib/past-day'
+import { lastSevenDays, dayWord, isOfferedDay, PAST_DAY_TOO_FAR } from '@/lib/past-day'
 import { computeWeightTrend, weighInAverageLine } from '@/lib/weight-trend'
 import { weighInQuestion, weighInQuestionText, weighInYesLabel, weighInHeldNote, WEIGH_IN_NO_LABEL, type WeighInQuestion } from '@/lib/weigh-in-check'
 import { shortDate } from '@/lib/day-labels'
@@ -54,7 +54,10 @@ export function WeighInCard({ profileId, onWeightLogged }: { profileId: string; 
   // ANY DAY OF THE LAST WEEK, AND A WRONG ONE PUT RIGHT (tidy-up item 11, his ruling 4 Dec 2026): the day the box saves
   // to (today unless a chip says otherwise), the reading being edited, and the Undo for the last save or delete.
   const today = targetsToday(profileId)
-  const [day, setDay] = useState(today)
+  // The day PICKED on a chip, or null for today, so a card left open over midnight saves to the new today, not the old.
+  const [pickedDay, setPickedDay] = useState<string | null>(null)
+  const day = pickedDay ?? today
+  const setDay = (d: string) => setPickedDay(d === today ? null : d)
   const [editing, setEditing] = useState<string | null>(null)
   /** "today" / "yesterday" / "Mon", inside a sentence. */
   const dayIn = (d: string) => { const w = dayWord(d, today); return w === 'Today' || w === 'Yesterday' ? w.toLowerCase() : w }
@@ -84,6 +87,9 @@ export function WeighInCard({ profileId, onWeightLogged }: { profileId: string; 
       // Local calendar date on the app's clock, not UTC — the same "today" the
       // targets read (targetsToday), so the row and the 7-day window agree. A chip moves it to an earlier day.
       const date = day
+      // THE WEEK'S BOUND, AT THE SAVE (the lead's review, 5 Dec 2026): never further back than the chips offer, read on
+      // today's clock now, whatever was picked before midnight or opened from an older row.
+      if (!isOfferedDay(date, targetsToday(profileId))) { setError(PAST_DAY_TOO_FAR); return }
       // KNOWN ONLY FROM A READ THAT WORKED (the lead's review): after a failed read the earlier weight is unknown, and an
       // Undo would delete the day's row, so none is offered.
       const known = !!read && read.today === today
@@ -143,21 +149,34 @@ export function WeighInCard({ profileId, onWeightLogged }: { profileId: string; 
       return
     } finally { setSaving(false) }
     // The check reads the day being saved against the reading before it (its own old figure left out when correcting it).
-    const question = weighInQuestion(kg, day, current.recent.filter(w => day === current.today || w.date !== day).map(w => ({ date: w.date, kg: w.weight_kg })), current.anchors)
+    if (!isOfferedDay(day, current.today)) { setError(PAST_DAY_TOO_FAR); return }
+    const question = weighInQuestion(kg, day, current.recent.filter(w => day === current.today || w.date !== day).map(w => ({ date: w.date, kg: w.weight_kg, backfilled: w.backfilled })), current.anchors, { backfilled: day < current.today })
     setLastVerdict(question ? 'surprising' : 'ok')
     if (question) { setAsking({ kg, question }); return }
     await save(kg, current)
   }
 
-  /** Take a reading off; Undo writes it back. */
-  const remove = async (date: string, kg: number) => {
+  /**
+   * Take a reading off; Undo writes back EXACTLY the row that was deleted (the lead's review, 5 Dec 2026: the card's
+   * last-loaded figure was put back, wrong when the coach had logged a new one since). The row is read fresh first;
+   * with no good read nothing is deleted, because what Undo would restore is unknown. Never past the week's bound.
+   */
+  const remove = async (date: string) => {
+    if (!isOfferedDay(date, targetsToday(profileId))) { setError(PAST_DAY_TOO_FAR); return }
     setSaving(true)
     try {
+      let fresh: WeighInPicture
+      try { fresh = await refresh() } catch {
+        setError("Couldn't check that weigh-in, so nothing was deleted. Check your connection and try again.")
+        return
+      }
+      const row = fresh.recent.find(w => w.date === date)
+      if (!row) { setEditing(null); setInput(''); setPickedDay(null); return }
       await restoreWeighIn(profileId, date, null)
       setEditing(null)
       setInput('')
-      setDay(today)
-      setUndo({ text: `${dayWord(date, today)}'s weigh-in of ${kg} kg deleted.`, date, kg: null, previousKg: kg })
+      setPickedDay(null)
+      setUndo({ text: `${dayWord(date, today)}'s weigh-in of ${row.weight_kg} kg deleted.`, date, kg: null, previousKg: row.weight_kg })
       setUndoLine(null)
       await refresh().catch(() => {})
       await onWeightLogged?.()
@@ -237,7 +256,7 @@ export function WeighInCard({ profileId, onWeightLogged }: { profileId: string; 
         <div className="flex items-center gap-3 text-[0.75rem]" data-testid="weigh-in-editing">
           <span className="text-muted-foreground">Changing {dayWord(editing, today) === 'Today' ? "today's" : `${dayWord(editing, today)}'s`} weigh-in.</span>
           <button type="button" className="hit-slop-44 font-semibold text-destructive" data-testid="weigh-in-delete" disabled={saving}
-            onClick={() => { const kg = (picture?.recent ?? []).find(w => w.date === editing)?.weight_kg; if (kg != null) void remove(editing, kg) }}>Delete</button>
+            onClick={() => void remove(editing)}>Delete</button>
           <button type="button" className="hit-slop-44 text-muted-foreground" onClick={() => { setEditing(null); setInput(''); setDay(today) }}>Cancel</button>
         </div>
       )}
@@ -273,7 +292,7 @@ export function WeighInCard({ profileId, onWeightLogged }: { profileId: string; 
             <div key={h.date} className="flex items-center justify-between gap-3 rounded-md px-0.5 text-[0.8125rem]" data-weigh-in-row={h.date}>
               <span className="text-muted-foreground">{shortDate(h.date, picture?.today)}</span>
               <span className="ml-auto font-medium">{h.weight_kg} kg</span>
-              <button type="button" className="hit-slop-44 text-[0.75rem] font-semibold text-primary-text" onClick={() => startEdit(h.date, h.weight_kg)} aria-label={`Change or delete the weigh-in of ${shortDate(h.date, picture?.today)}`} data-testid="weigh-in-edit">Edit</button>
+              {isOfferedDay(h.date, today) && <button type="button" className="hit-slop-44 text-[0.75rem] font-semibold text-primary-text" onClick={() => startEdit(h.date, h.weight_kg)} aria-label={`Change or delete the weigh-in of ${shortDate(h.date, picture?.today)}`} data-testid="weigh-in-edit">Edit</button>}
             </div>
           ))}
         </div>

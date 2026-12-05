@@ -44,4 +44,40 @@ check('2a. still saved as his note (never refused)', ((await notes()) ?? []).inc
 check('2b. ...and told it also goes on Allergies, so meals follow it', /An allergy also goes on Profile, Food, Allergies, so your meals follow it\./.test((await note()) ?? ''), await note())
 await shoot('memory-add-2-allergy')
 
+console.log('\n  3. A NOTE ABOUT PAIN IS TRIAGED FIRST (the lead\'s review, 5 Dec 2026; his 15 Sep ruling)')
+const n3 = ((await notes()) ?? []).length
+await type('sharp pain in my knee when I squat')
+await wait(150)
+await save()
+const asked = await until(() => ev(`[...document.querySelectorAll('[data-testid="memory-hurt"] [data-hurt-kind]')].map(b => b.getAttribute('data-hurt-kind')).join()`), v => v === 'niggle,lasting,red_flag', 20)
+check('3a. the app\'s three answers are asked, and nothing is saved yet', asked === 'niggle,lasting,red_flag' && ((await notes()) ?? []).length === n3, { asked })
+await ev(`document.querySelector('[data-testid="memory-hurt"] [data-hurt-kind="red_flag"]')?.click()`)
+await until(note, v => /physio/.test(v ?? ''), 20)
+await wait(300)
+check('3b. sharp, one-sided or worse: the red-flag advice, and NOTHING saved', /worth getting looked at/.test((await note()) ?? '') && ((await notes()) ?? []).length === n3, { note: await note(), n: ((await notes()) ?? []).length })
+await shoot('memory-add-3-red-flag')
+await type('my lower back has been sore for months')
+await wait(150)
+await save()
+await until(() => ev(`!!document.querySelector('[data-testid="memory-hurt"]')`), v => v === true, 20)
+await ev(`document.querySelector('[data-testid="memory-hurt"] [data-hurt-kind="lasting"]')?.click()`)
+await until(note, v => /^Saved\./.test(v ?? ''), 20)
+check('3c. been there a while: saved, and pointed to Injuries & health', ((await notes()) ?? []).includes('my lower back has been sore for months|manual') && /Injuries & health/.test((await note()) ?? ''), await note())
+
+console.log('\n  4. A SAVE THAT WORKED IS NEVER CALLED A FAILURE WHEN ONLY THE LIST FAILS TO REFRESH')
+const n4 = ((await notes()) ?? []).length
+await ev(`window.__memoryReloadFailed = false; window.__failRead = t => { if (t === 'user_context_facts') { window.__memoryReloadFailed = true; return true } return false }`)
+await type('I prefer training before work')
+await wait(150)
+await save()
+await until(note, v => !!v, 20)
+// The list's re-read runs after the save; give it time to fail before the failure is lifted (verify the fixture
+// binds: the old code then said "That didn't save").
+await until(() => ev(`!!window.__memoryReloadFailed`), v => v === true, 20)
+await wait(300)
+await ev(`window.__failRead = undefined`)
+check('4-. the fixture binds: the list\'s re-read did fail', !!(await ev(`window.__memoryReloadFailed`)))
+check('4a. it is saved once, and the line says Saved (the list will show it later)', ((await notes()) ?? []).filter(x => x === 'I prefer training before work|manual').length === 1 && /^Saved\./.test((await note()) ?? '') && !/didn't save/.test((await note()) ?? ''), { note: await note(), n4, now: ((await notes()) ?? []).length })
+check('4b. the box is empty, so a second tap cannot save it twice', (await ev(`document.querySelector('[data-testid="memory-add-input"]')?.value`)) === '' && (await save()) === false)
+
 await finish('verify:memory-add passed: a memory added by hand, kept in his words, and an allergy pointed to its row.')

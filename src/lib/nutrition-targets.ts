@@ -27,7 +27,7 @@ import { getDailyMetrics, upsertNutritionTarget, getNutritionTargets, upsertDail
 import { computeWeightTrend } from './weight-trend'
 import { supabase } from './supabase'
 import { getAppNow, getLocalDateString } from './dev-clock'
-import { weighInStanding, heldWeighInOn, startingWeightCorrection, type WeighInStanding, type WeighInReading, type HeldWeighIn } from './weigh-in-check'
+import { weighInStanding, enteredLater, heldWeighInOn, startingWeightCorrection, type WeighInStanding, type WeighInReading, type HeldWeighIn } from './weigh-in-check'
 
 export interface ComputeTargetsOptions {
   /** Latest daily_metrics weigh-in, if any — overrides profile.weight_kg. */
@@ -98,10 +98,10 @@ export async function getEarliestWeightKg(profileId: string): Promise<number | n
 }
 
 /** Recent weigh-ins for the Nutrition tab's history list (newest first). */
-async function getRecentWeighIns(profileId: string, limit = 7, strict = false): Promise<{ date: string; weight_kg: number }[]> {
+async function getRecentWeighIns(profileId: string, limit = 7, strict = false): Promise<{ date: string; weight_kg: number; backfilled?: boolean }[]> {
   const { data, error } = await supabase
     .from('daily_metrics')
-    .select('date, weight_kg')
+    .select('date, weight_kg, updated_at')
     .eq('profile_id', profileId)
     .order('date', { ascending: false })
     .limit(limit)
@@ -110,7 +110,12 @@ async function getRecentWeighIns(profileId: string, limit = 7, strict = false): 
   // when the connection dropped). The other callers keep the old answer until they are traced one by one.
   if (error && strict) throw error
   if (error || !data) return []
-  return data.map(row => ({ date: row.date, weight_kg: Number(row.weight_kg) }))
+  return data.map(row => ({ date: row.date, weight_kg: Number(row.weight_kg), backfilled: writtenLater(row) }))
+}
+
+/** A row typed on a later day than its own (weigh-in-check.ts, `backfilled`), from its own write stamp. */
+function writtenLater(row: { date: string; updated_at?: string | null }): boolean {
+  return enteredLater(row.date, row.updated_at ? getLocalDateString(new Date(row.updated_at)) : null)
 }
 
 /**
@@ -191,7 +196,7 @@ export interface EffectiveTargetWeight {
 export interface WeighInPicture {
   today: string
   /** Newest first, as stored — what the weigh-in card lists. */
-  recent: { date: string; weight_kg: number }[]
+  recent: { date: string; weight_kg: number; backfilled?: boolean }[]
   /** The weights targets have been set from, oldest first. */
   anchors: WeighInReading[]
   /** The weight the STANDING target was set from (the newest target row's), or null when that row carries none. */
@@ -211,7 +216,7 @@ export async function getWeighInPicture(profileId: string, opts: { strict?: bool
     .filter(r => r.calculated_weight_kg != null && Number(r.calculated_weight_kg) > 0)
     .map(r => ({ date: r.date, kg: Number(r.calculated_weight_kg) }))
   const lastAnchorKg = targetRows.length > 0 ? targetRows[targetRows.length - 1].calculated_weight_kg ?? null : null
-  const standing = weighInStanding(recent.map(w => ({ date: w.date, kg: w.weight_kg })), anchors)
+  const standing = weighInStanding(recent.map(w => ({ date: w.date, kg: w.weight_kg, backfilled: w.backfilled })), anchors)
   return { today, recent, anchors, lastAnchorKg, standing, heldLatest: recent.length > 0 ? heldWeighInOn(standing, recent[0].date) : null }
 }
 
@@ -225,7 +230,7 @@ export async function getWeighInHistory(profileId: string, from: string): Promis
   const targetRowsP = getNutritionTargets(profileId, '1970-01-01', today).catch(() => [])
   const { data, error } = await supabase
     .from('daily_metrics')
-    .select('date, weight_kg')
+    .select('date, weight_kg, updated_at')
     .eq('profile_id', profileId)
     .gte('date', from)
     .lte('date', today)
@@ -234,7 +239,7 @@ export async function getWeighInHistory(profileId: string, from: string): Promis
   const anchors = (await targetRowsP)
     .filter(r => r.calculated_weight_kg != null && Number(r.calculated_weight_kg) > 0)
     .map(r => ({ date: r.date, kg: Number(r.calculated_weight_kg) }))
-  const readings = (data ?? []).map(r => ({ date: r.date as string, kg: Number(r.weight_kg) }))
+  const readings = (data ?? []).map(r => ({ date: r.date as string, kg: Number(r.weight_kg), backfilled: writtenLater(r as { date: string; updated_at?: string | null }) }))
   return weighInStanding(readings, anchors).trusted
 }
 

@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { getAppNow } from './dev-clock'
 import { addDays, type SessionMove } from './session-move'
 import { readCardioLogs } from './cardio-log-store'
 import type { DailyMetric, DailyNutritionTarget, WorkoutSession, WorkoutExerciseRow, ExerciseSetLog, CardioLog } from './types'
@@ -9,7 +10,9 @@ export async function upsertDailyMetric(metric: Omit<DailyMetric, 'id' | 'create
   const { data, error } = await supabase
     .from('daily_metrics')
     .upsert(
-      { ...metric, updated_at: new Date().toISOString() },
+      // On the APP's clock: the stamp says which day the figure was TYPED, which tells a weigh-in typed for an earlier
+      // day from that day's own (weigh-in-check.ts, `backfilled`).
+      { ...metric, updated_at: getAppNow(metric.profile_id).toISOString() },
       { onConflict: 'profile_id,date' }
     )
     .select()

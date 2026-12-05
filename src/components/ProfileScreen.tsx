@@ -15,7 +15,7 @@ import { allergiesOf, allergyLine } from '@/lib/allergies'
 import { PAUSE_WORDS, planPausedSince, pausedForDueDateOf } from '@/lib/plan-pause'
 import { otherInjuryOutcome, PELVIC_PREGNANCY_LINE } from '@/lib/other-injury'
 import { likeClash, likeRefusal as likeRefusalWords } from '@/lib/named-food-clash'
-import { HURT_KINDS, type HurtKind } from '@/lib/edit-reason'
+import { HURT_KINDS, RED_FLAG_ADVICE, type HurtKind } from '@/lib/edit-reason'
 import { HEALTH_CONDITION_OPTIONS, healthConditionsOf, hasHealthCondition, healthConditionLine, mealRestrictionsOf, isPregnant, pregnancyWeeksOn, DUE_DATE_ASK } from '@/lib/health-conditions'
 import { ENJOYED_ACTIVITY_OPTIONS } from '@/lib/pathway'
 import { RUNNING_GOAL_OPTIONS, isRunningGoal, raceDateWords } from '@/lib/running'
@@ -239,26 +239,44 @@ export const MEMORY_ADD_PLACEHOLDER = 'Something your trainer should know'
 export function memoryRowHint(text: string): string | null {
   if (/\b(allerg\w*|anaphyla\w*|epipen|coeliac|celiac)\b/i.test(text)) return 'An allergy also goes on Profile, Food, Allergies, so your meals follow it.'
   if (/\b(intoleran\w*|don'?t eat|do not eat|never eat|can'?t eat)\b/i.test(text)) return 'A food you never eat also goes on Profile, Food, Foods to avoid, so your meals follow it.'
-  if (/\b(injur\w*|hurts?|pain|sore)\b/i.test(text)) return 'An injury also goes on Profile, Injuries & health, so your plan works around it.'
+  if (MEMORY_PAIN.test(text)) return 'An injury also goes on Profile, Injuries & health, so your plan works around it.'
   return null
 }
+/**
+ * A NOTE ABOUT PAIN IS TRIAGED FIRST (the lead's review, 5 Dec 2026; his 15 Sep ruling, "pain is triaged before it is
+ * acted on, everywhere it is reported"): the app's three answers (HURT_KINDS). Sharp, one-sided or getting worse gets
+ * RED_FLAG_ADVICE and NOTHING is saved; the other two save the note with where each goes next.
+ */
+const MEMORY_PAIN = /\b(injur\w*|hurts?|hurting|pain\w*|sore|ache\w*|aching|tweak\w*|strain\w*|sprain\w*|niggle\w*)\b/i
+export const MEMORY_NIGGLE_LINE = 'For a few easier days on that area, tell the chat which part it is.'
 function AddMemoryBox({ profileId, onSaved }: { profileId: string; onSaved: () => Promise<void> }) {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
-  const save = async () => {
+  const [askingHurt, setAskingHurt] = useState(false)
+  const save = async (hurt: HurtKind | null = null) => {
     const t = text.trim()
     if (!t || busy) return
+    if (!hurt && MEMORY_PAIN.test(t)) { setAskingHurt(true); setNote(null); return }
+    setAskingHurt(false)
+    if (hurt === 'red_flag') { setNote({ ok: true, text: RED_FLAG_ADVICE }); return }
     setBusy(true)
+    let saved = false
     try {
       await createContextFact({ profileId, source: 'manual', rawPhrase: t, displayText: t })
+      saved = true
       setText('')
-      const hint = memoryRowHint(t)
+      const hint = hurt === 'niggle' ? MEMORY_NIGGLE_LINE : memoryRowHint(t)
       setNote({ ok: true, text: hint ? `Saved. ${hint}` : 'Saved. Your Personal TrAIner reads it before every reply.' })
-      await onSaved()
+      // THE SAVE AND THE LIST ARE TWO THINGS (the lead's review): a list that fails to refresh never reads as a failed
+      // save, and the box is already empty, so a retry cannot save it twice.
+      await onSaved().catch(err => {
+        console.error('[profile] the memory list did not refresh', err)
+        setNote({ ok: true, text: "Saved. The list didn't refresh, so it shows next time you open this." })
+      })
     } catch (err) {
       console.error('[profile] adding a memory failed', err)
-      setNote({ ok: false, text: "That didn't save. Check your connection and try again." })
+      if (!saved) setNote({ ok: false, text: "That didn't save. Check your connection and try again." })
     } finally {
       setBusy(false)
     }
@@ -266,12 +284,20 @@ function AddMemoryBox({ profileId, onSaved }: { profileId: string; onSaved: () =
   return (
     <div className="space-y-1.5" data-testid="memory-add">
       <div className="flex gap-2">
-        <Input value={text} onChange={e => { setText(e.target.value); setNote(null) }} onKeyDown={e => { if (e.key === 'Enter') void save() }}
+        <Input value={text} onChange={e => { setText(e.target.value); setNote(null); setAskingHurt(false) }} onKeyDown={e => { if (e.key === 'Enter') void save() }}
           placeholder={MEMORY_ADD_PLACEHOLDER} aria-label={MEMORY_ADD_PLACEHOLDER} maxLength={300} className="h-11 min-w-0 flex-1 text-sm" data-testid="memory-add-input" />
         <Button size="icon" className="size-11 shrink-0" disabled={!text.trim() || busy} onClick={() => void save()} aria-label="Remember this" data-testid="memory-add-save">
           <Plus className="size-4" />
         </Button>
       </div>
+      {askingHurt && (
+        <div role="group" aria-label="What kind of pain is it?" className="space-y-1.5" data-testid="memory-hurt">
+          <p className="text-xs text-muted-foreground">What kind is it?</p>
+          {HURT_KINDS.map(h => (
+            <Button key={h.kind} variant="outline" className="h-11 w-full justify-start text-[0.8125rem]" disabled={busy} data-hurt-kind={h.kind} onClick={() => void save(h.kind)}>{h.label}</Button>
+          ))}
+        </div>
+      )}
       {note && <p role="status" className={`text-xs ${note.ok ? 'text-muted-foreground' : 'text-destructive'}`} data-testid="memory-add-note">{note.text}</p>}
     </div>
   )
