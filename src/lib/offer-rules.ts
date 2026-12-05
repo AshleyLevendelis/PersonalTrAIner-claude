@@ -315,20 +315,69 @@ const ELSEWHERE_SAY = 'Happy to add that. How much of each do you usually have? 
 // PAIN TRIAGE, IN HIS WORDS (edit-reason.ts HURT_KINDS, his 15 Sep 2026 ruling). Narrow on purpose: an injury card
 // waits for the answer, which costs one question; a wrong card costs a plan change he never chose.
 const HURT_NIGGLE = /\b(?:niggles?|niggly|comes\s+and\s+goes|a\s+twinge|twinges?|just\s+a\s+bit\s+(?:sore|stiff|tight|achy))\b/i
-const HURT_LASTING = /\b(?:been\s+there\s+a\s+while|for\s+(?:a\s+while|ages|weeks|months|years|a\s+long\s+time)|old\s+injury|chronic|long[- ]standing|on\s+and\s+off|(?:had|have\s+had)\s+(?:it|this|a\s+bad\s+\w+)\s+(?:for|since)|always\s+(?:been|had))\b/i
+// "been there a couple of weeks" (AI testers, 5 Dec 2026: the answer to the coach's question, read as untriaged).
+const SPAN = String.raw`(?:a\s+(?:couple|few)\s+(?:of\s+)?|\d+\s+|two\s+|three\s+|four\s+|several\s+)?(?:days|weeks|months|years)`
+const HURT_LASTING = new RegExp(String.raw`\b(?:been\s+there\s+a\s+while|for\s+(?:a\s+while|ages|a\s+long\s+time)|(?:been\s+(?:there|going\s+on|like\s+(?:this|that)|bothering\s+me|hurting|sore|aching)\s+(?:for\s+)?|for\s+(?:the\s+(?:last|past)\s+)?)${SPAN}|old\s+injury|chronic|long[- ]standing|on\s+and\s+off|(?:had|have\s+had)\s+(?:it|this|a\s+bad\s+\w+)\s+(?:for|since)|always\s+(?:been|had))\b`, 'i')
 const HURT_RED_FLAG = /\b(?:sharp|stabbing|shooting|one[- ]sided|getting\s+worse|worsening|worse\s+(?:every|each|and\s+worse)|swollen|swelling|numb(?:ness)?|tingl\w*|gave\s+way|giv(?:es|ing)\s+way|popped|locks?\s+up|locking)\b/i
 // The coach asked the three-way question last turn (its chips name the niggle and the sharp one).
 const ASKED_TRIAGE = /\bniggle\b[\s\S]*\b(?:sharp|getting\s+worse)\b|\b(?:sharp|getting\s+worse)\b[\s\S]*\bniggle\b/i
 const TRIAGE_ASK = "Sorry it's sore. Which is it most like?\n[QUICK_REPLIES: \"A niggle, comes and goes\" | \"It's been there a while\" | \"Sharp, or getting worse\"]"
+const RED_FLAG_WHY = 'they described sharp, one-sided or worsening pain, or a symptom: name a physio or GP and change NOTHING (no card, no plan change)'
+const TRIAGE_WHY = 'pain is triaged before anything changes: ask which kind it is, with the three buttons ("A niggle, comes and goes" | "It\'s been there a while" | "Sharp, or getting worse"), and offer the card on the answer'
+// A SYMPTOM (dizzy, breathless, chest pain...): his ruled words for the coach-down case (4 Dec 2026, "Use as written"),
+// held equal to coach-down-answer.ts by test:offer-rules. The coach answers in its own words first; this is the floor.
+export const SYMPTOM_SAY = "Stop exercising now and rest. If it's severe, or comes with breathlessness, sweating or feeling faint, call 999. Otherwise call NHS 111 or your GP today, before you train again."
 const RED_FLAG_SAY = "Sharp, one-sided or getting-worse pain is worth getting looked at by a physio or GP before you train it. I haven't changed your plan; once they've seen it, tell me what they said and I'll adjust around it."
 
-/** Has this pain report been triaged, and is it one the plan may change for? 'red_flag' refuses any injury card. */
-export function painTriage(message: string | null | undefined, priorCoach?: string | null, recentUser: readonly (string | null | undefined)[] = []): 'triaged' | 'untriaged' | 'red_flag' {
+/** Has this pain report been triaged, and is it one the plan may change for? 'red_flag' refuses any card. `symptom` is
+ *  the caller's reading of symptom-words.ts (SYMPTOM_WORDS; this file has no imports): a symptom goes straight to the
+ *  red-flag path. A triage answer in his earlier turns of this exchange counts, so the card can come a turn later. */
+export function painTriage(message: string | null | undefined, priorCoach?: string | null, recentUser: readonly (string | null | undefined)[] = [], symptom = false): 'triaged' | 'untriaged' | 'red_flag' {
   const said = String(message ?? '')
-  if (HURT_RED_FLAG.test(said) || recentUser.some(u => HURT_RED_FLAG.test(String(u ?? '')))) return 'red_flag'
+  if (symptom || HURT_RED_FLAG.test(said) || recentUser.some(u => HURT_RED_FLAG.test(String(u ?? '')))) return 'red_flag'
   if (HURT_NIGGLE.test(said) || HURT_LASTING.test(said)) return 'triaged'
   if (ASKED_TRIAGE.test(priorCoach ?? '') && said.trim().length > 0) return 'triaged'
+  if (recentUser.some(u => HURT_NIGGLE.test(String(u ?? '')) || HURT_LASTING.test(String(u ?? '')))) return 'triaged'
   return 'untriaged'
+}
+
+// ---------------------------------------------------------------------------
+// NO CARD ON AN UNTRIAGED PAIN REPORT, WHATEVER THE TOOL (AI testers, 5 Dec 2026: "swap the dumbbell pullover, it hurts
+// my shoulder" got a swap card, "my knee is aching on the step downs" an ease-off card, "the dumbbell rows hurt my lower
+// back" an ease-off card). His 15 Sep 2026 ruling is about the APP, not one card: wherever he says something hurts,
+// the three kinds are asked first, and sharp, one-sided or worsening names a professional and changes NOTHING. So every
+// change to his training (the plan, a day, an exercise) is gated here, in the one checkpoint both surfaces run, and a
+// tool added to those families is gated without a line of its own. Meals, logging, memory and shopping change no
+// training and are not gated (a pain word there is about food or a log, and the coach still asks in words).
+// ---------------------------------------------------------------------------
+
+/** A training change waits for the triage. Two are exempt, each with its reason. */
+export const PAIN_EXEMPT: Record<string, string> = {
+  propose_plan_pause: 'a pause changes nothing in the plan and is what the red-flag path itself offers ("Park it, go quiet")',
+  propose_injury_recovered: 'ends an ease-off he has; said when it stops hurting, and adds nothing',
+}
+const PAIN_FAMILIES: readonly ActionFamily[] = ['plan', 'exercise', 'day']
+
+/** Is this tool (or card name) held until a pain report is triaged? */
+export function painGated(toolOrCard: string): boolean {
+  const tool = COACH_ACTIONS[toolOrCard] ? toolOrCard : CARD_KIND_TOOL[toolOrCard]
+  const a = tool ? COACH_ACTIONS[tool] : undefined
+  return !!a && PAIN_FAMILIES.includes(a.family) && !(tool in PAIN_EXEMPT)
+}
+
+const PAIN_WORDS = /\b(?:hurts?|hurting|pain(?:s|ful)?|sore(?:ness)?|aches?|aching|achy|niggl\w*|twinges?|tweak(?:ed)?|strain(?:ed)?|sprain(?:ed)?|pulled|injur(?:y|ed|ies)|twinged|jarred|flared?\s+up)\b/i
+// "doesn't hurt any more", "no pain", "pain-free", "the ache has gone": not a report of pain.
+const NO_PAIN = /\b(?:doesn'?t|does\s+not|don'?t|didn'?t|no\s+longer|isn'?t|is\s+not|not|never|stopped)\s+(?:\w+\s+){0,2}(?:hurt\w*|sore|aching|ache|painful)\b|\bno\s+(?:more\s+)?(?:pain|ache|soreness)\b|\bpain[- ]free\b|\b(?:pain|ache|soreness|niggle)\s+(?:is|has|'s)\s+(?:gone|cleared|settled)\b/i
+// Training soreness (DOMS) said as such, with no word of hurt or injury: a coach does not triage that.
+const DOMS = /\bDOMS\b|\b(?:sore|stiff|achy|aching)\b[^.?!]{0,30}\b(?:from|after)\s+(?:yesterday|last\s+night|the\s+(?:session|workout|gym|class)|my\s+(?:session|workout|training)|leg\s+day|training|the\s+\w+\s+session)\b/i
+const HURT_OR_INJURY = /\b(?:hurts?|hurting|pain(?:s|ful)?|injur\w*|tweak\w*|strain\w*|sprain\w*|pulled|twinge\w*)\b/i
+
+/** Does this message report pain (not its absence, and not plain training soreness)? */
+export function mentionsPain(message: string | null | undefined): boolean {
+  const t = String(message ?? '')
+  if (!PAIN_WORDS.test(t) || NO_PAIN.test(t)) return false
+  if (DOMS.test(t) && !HURT_OR_INJURY.test(t)) return false
+  return true
 }
 
 export interface WordsProblem {
@@ -351,12 +400,19 @@ export const CARD_KIND_TOOL: Record<string, string> = Object.fromEntries(
 /** `scope` is the tool's own scope argument: a change the coach made for ONE DAY ('today', the volume change's
  *  "I'm knackered today") is not a lasting change, so "only one occasion" cannot be a reason to refuse it (28 Nov
  *  2026: "make it lighter today" was refused by the rule meant for "make it lighter from now on"). */
-export function offerWordsProblem(tool: string, message: string | null | undefined, opts: { hedged: boolean; scope?: unknown; priorCoach?: string | null; recentUser?: readonly (string | null | undefined)[]; cookedForMe?: unknown; liftedToday?: boolean; today?: string | null; date?: unknown }): WordsProblem | null {
+export function offerWordsProblem(tool: string, message: string | null | undefined, opts: { hedged: boolean; scope?: unknown; priorCoach?: string | null; recentUser?: readonly (string | null | undefined)[]; cookedForMe?: unknown; liftedToday?: boolean; today?: string | null; date?: unknown; symptom?: boolean }): WordsProblem | null {
   // HIS DESCRIBED MEAL MARKED AS COOKED FOR HIM (the lead's review of e1874c2a): the flag makes it an estimate for one
   // day, off his own meals and off his list, so it needs the same "somebody else cooks it" in his words as the weekly
   // card. Without it, it is his meal and his amounts are asked for.
   if (tool === 'propose_custom_meal' && (opts.cookedForMe === true || opts.cookedForMe === 'true') && !namesAnotherCook(message, opts.priorCoach, opts.recentUser ?? []) && !namesEatingOut(message)) {
     return { rule: 'elsewhere', why: MEAL_OUT_WHY, say: MEAL_OUT_SAY }
+  }
+  // PAIN FIRST, FOR EVERY TRAINING CHANGE (painGated, above): a pain report in this message or this exchange, or a
+  // symptom, holds the card until the triage answer is known; red flag changes nothing.
+  if (painGated(tool) && (opts.symptom === true || mentionsPain(message) || (opts.recentUser ?? []).some(mentionsPain))) {
+    const t = painTriage(message, opts.priorCoach, opts.recentUser ?? [], opts.symptom === true)
+    if (t === 'red_flag') return { rule: 'triaged', why: RED_FLAG_WHY, say: opts.symptom === true ? SYMPTOM_SAY : RED_FLAG_SAY }
+    if (t === 'untriaged') return { rule: 'triaged', why: TRIAGE_WHY, say: TRIAGE_ASK }
   }
   const rule = OFFER_RULES[tool] ?? OFFER_RULES[CARD_KIND_TOOL[tool] ?? '']
   if (!rule || !('words' in rule)) return null
@@ -391,9 +447,9 @@ export function offerWordsProblem(tool: string, message: string | null | undefin
       }
     }
     if (w === 'triaged') {
-      const t = painTriage(message, opts.priorCoach, opts.recentUser ?? [])
-      if (t === 'red_flag') return { rule: w, why: 'they described sharp, one-sided or worsening pain: name a physio or GP and change NOTHING (no card, no plan change)', say: RED_FLAG_SAY }
-      if (t === 'untriaged') return { rule: w, why: 'pain is triaged before anything changes: ask which kind it is, with the three buttons ("A niggle, comes and goes" | "It\'s been there a while" | "Sharp, or getting worse"), and offer the card on the answer', say: TRIAGE_ASK }
+      const t = painTriage(message, opts.priorCoach, opts.recentUser ?? [], opts.symptom === true)
+      if (t === 'red_flag') return { rule: w, why: RED_FLAG_WHY, say: opts.symptom === true ? SYMPTOM_SAY : RED_FLAG_SAY }
+      if (t === 'untriaged') return { rule: w, why: TRIAGE_WHY, say: TRIAGE_ASK }
     }
     if (w === 'definite' && opts.hedged) {
       return { rule: w, why: 'they only said they might, so nothing goes on their plan until they decide',

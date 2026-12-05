@@ -333,7 +333,15 @@ export function coachLine(turn: Turn): string {
   }
   if (turn.reply.trim()) {
     const buttons = buttonsUnder(turn)
-    return buttons.length ? `${turn.reply}\n[buttons under it: ${buttons.map(b => `"${b}"`).join(' | ')}]` : turn.reply
+    const words = buttons.length ? `${turn.reply}\n[buttons under it: ${buttons.map(b => `"${b}"`).join(' | ')}]` : turn.reply
+    // WORDS AND A CARD ON ONE TURN (his 16 Nov 2026 "Answer, then offer"; found by the AI testers, 5 Dec 2026): the
+    // card is named under the words, or the judge never sees the offer and marks "no offer made" / "claims an action".
+    // The same shape as scripts/ai-testers/packet.ts, now the exam's own.
+    const asked = turn.proposal?.kind ? appAsk(turn) : null
+    if (asked) return `${words}\n(and under it the app asked this itself, in place of the offer the coach reached for (${turn.proposal!.kind}): "${asked.text}")`
+    if (turn.proposal?.kind) return `${words}\n(and under it the app showed a confirm card: ${turn.proposal.kind}, waiting to be tapped)`
+    if (turn.saved?.kind) return `${words}\n(and the app saved it straight away: ${turn.saved.kind}, with its own receipt)`
+    return words
   }
   // What he SAW on a turn the app asked instead (19 Nov 2026): the app's own question, said as the app's.
   const asked = appAsk(turn)

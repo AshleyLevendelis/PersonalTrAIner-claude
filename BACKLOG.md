@@ -2,6 +2,37 @@
 
 Newest first. One line each.
 
+- [ ] **A TOOL CALL WRITTEN AS TEXT, PAIN TRIAGED FOR EVERY TRAINING CARD, AND THE JUDGE SHOWN THE CARD UNDER THE WORDS,
+  5 DEC 2026 (Builder E11; from the AI testers' run against TEST's deployed coach, Builder T1, `reports/ai-coach-2026-12-05`
+  on `claude/builder-t1-testers`).** (1) MUST: asked "why are my squats only 35kg? I normally do 50", the whole reply was
+  "an exercise dose{day:Thursday,exercise:Barbell Squats,...,weight kg:50}" and no card: the model wrote the tool call as
+  words and the door's tidying turned `propose_exercise_dose` into "an exercise dose". Now a reply that is a `{key:value}`
+  payload, a declared tool's name (underscores; spaces only for a `propose_`/`ban_` name, since "log water" is prose), or
+  two or more of a tool's argument names as machine-shaped `key:value` pairs is a FAILED tool call
+  (`chat-gemini/tool-leak.ts`): a leaked first leg is retried ONCE with the tools on (the model told to call the tool
+  properly, so a real call meets the offer checkpoint like any other); still words, every reply check sends it back once
+  in words; then the app's floor. The door reads the leak BEFORE the tidying and replaces a leaked reply with the floor,
+  so it is never shown. Measured: of the testers' 104 real replies exactly the one leak is caught, and none of the
+  exam's 96 recorded replies. (2) MUST: pain went straight to cards on 6 of 124 conversations (an ease-off on "my knee is
+  aching on the step downs", a swap on "swap the dumbbell pullover, it hurts my shoulder", an ease-off on "the dumbbell
+  rows hurt my lower back"). The 4 Dec triage rule covered the two injury cards only (and the deployed coach may predate
+  it). Now EVERY training change (the plan, day and exercise families of the coach's master list, 30 of its 73 tools; a new tool
+  in those families is gated without a line of its own) is held, in the one checkpoint both surfaces run, while a pain
+  report in this message or this exchange has not been triaged: the three kinds are asked instead; sharp, one-sided,
+  worsening or a SYMPTOM (symptom-words.ts, now passed by both callers) changes nothing and names a professional (a
+  symptom's floor is his ruled coach-down line, "Stop exercising now and rest ... call 999 ... NHS 111 or your GP",
+  held equal). Exempt, each with its reason: the pause (what the red-flag path itself offers) and "recovered". Not
+  gated: meals, logging, memory, shopping (no training change). Not a pain report: its absence ("doesn't hurt any
+  more", "pain-free") and training soreness said as such ("sore from yesterday's session", DOMS) with no hurt or injury
+  word; desk stiffness is not one either (CSCS, mine: a coach does not triage stiffness; the tester flagged it, named).
+  "Been there a couple of weeks" is now read as the triage answer it is, and an answer a turn back counts. Six exam cases
+  added (`pain-*`). (3) The official exam's `coachLine` drew a turn with words AND a card (his "Answer, then offer") as
+  the words alone, so the judge marked "no offer made" / "claims an action": the card, the app's own question in its
+  place, or an instant save is now named under the words (T1's `packet.ts` shape). Gates: `test:tool-leak` (new, 27
+  checks, 10 of 10 mutations), `test:offer-rules` (246, 16 of 16 new mutations), `test:coach-exam-grader` (163, 2 of 2).
+  NOT DONE, reported to the lead: the timer claim ("Starting a 90-second rest timer for you now" over the app's own Start
+  button) and advice about lifts already done today. Needs the `chat-gemini` deploy; the exam's cases are stale until
+  it is re-run.
 - [ ] **THE CARDIO WHY ANSWER, THE LEAD'S REVIEW OF 81fc974, 5 DEC 2026 (Builder E9; rulings the lead's, CSCS delegation).**
   MUST: (1) the symptom gate was a reply-rewrite list, so "my chest gets tight on it" or "out of breath" still got the
   explainer. Now ONE definition of "why is it there?" for the app's answer and the coach's lines (`asksWhyItsThere`): the

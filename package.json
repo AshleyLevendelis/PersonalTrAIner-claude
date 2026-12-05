@@ -305,6 +305,7 @@
     "test:coach-parity": "tsx scripts/test-coach-parity.ts",
     "test:coach-texting": "tsx scripts/test-coach-texting.ts",
     "test:coach-tics": "tsx scripts/test-coach-tics.ts",
+    "test:tool-leak": "tsx scripts/test-tool-leak.ts",
     "test:session-review": "tsx scripts/test-session-review.ts",
     "test:coach-hello-dec4": "tsx scripts/test-coach-hello-dec4.ts",
     "test:pregnancy-eating": "tsx scripts/test-pregnancy-eating.ts",

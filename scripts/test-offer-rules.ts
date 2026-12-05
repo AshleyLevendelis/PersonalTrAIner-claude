@@ -3,7 +3,9 @@
 // his message right (his own "this evening" among them); the app's sentences; and the wiring on both sides, in front of
 // every tool's own branch. The real function is driven by verify:chat-silent-tools, the screen by verify:chat-one-off-sport.
 import { readFileSync } from 'node:fs'
-import { OFFER_RULES, CARD_KIND_TOOL, isOneOffMention, saysForGood, offerWordsProblem, asksToPause, exchangeUserTurns } from '../src/lib/offer-rules'
+import { OFFER_RULES, CARD_KIND_TOOL, COACH_ACTIONS, PAIN_EXEMPT, SYMPTOM_SAY, painGated, mentionsPain, isOneOffMention, saysForGood, offerWordsProblem, asksToPause, exchangeUserTurns } from '../src/lib/offer-rules'
+import { SYMPTOM_WORDS } from '../src/lib/symptom-words'
+import { urgentSymptomLine } from '../src/lib/coach-down-answer'
 import { isHedged } from '../src/lib/definite-mention'
 
 let ran = 0
@@ -96,7 +98,7 @@ const chat = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
 const c1 = chat.indexOf("const wordsProblem = offerWordsProblem(result.proposal.kind, userSaid, { hedged: isHedged(userSaid ?? ''),")
 const c2 = chat.indexOf("} else if (result.proposal.kind === 'propose_meal_swap' && result.proposal.rawArgs) {")
 check('the app checks before it builds any card, and says its sentence', c1 > 0 && c2 > 0 && c1 < c2 && /if \(wordsProblem\) \{\s*refusal = wordsProblem\.say/.test(chat.slice(c1, c2)))
-check('...and both sides hand the check the coach\'s last turn and his last few (a yes, and kit named a turn back, are read against them)', /recentUser = exchangeUserTurns\([\s\S]{0,400}\[said \(on\|earlier\)\/[\s\S]{0,120}message\)/.test(srv.slice(check1 - 1200, check1 + 300)) && /offerWordsProblem\(name, message, \{[^}]*priorCoach, recentUser \}\)/.test(srv.slice(check1 - 1200, check1 + 300)) && /priorCoach: \[\.\.\.messages\]\.reverse\(\)\.find\(m => m\.role === 'assistant'[^)]*\)[^,]*, recentUser: exchangeUserTurns\([\s\S]{0,300}30 \* 60_000[\s\S]{0,40}userSaid\)/.test(chat))
+check('...and both sides hand the check the coach\'s last turn and his last few (a yes, and kit named a turn back, are read against them)', /recentUser = exchangeUserTurns\([\s\S]{0,400}\[said \(on\|earlier\)\/[\s\S]{0,120}message\)/.test(srv.slice(check1 - 1200, check1 + 300)) && /offerWordsProblem\(name, message, \{[^}]*priorCoach, recentUser(?:, symptom: SYMPTOM_WORDS\.test\([^}]*\))? \}\)/.test(srv.slice(check1 - 1200, check1 + 600)) && /priorCoach: \[\.\.\.messages\]\.reverse\(\)\.find\(m => m\.role === 'assistant'[^)]*\)[^,]*, recentUser: exchangeUserTurns\([\s\S]{0,300}30 \* 60_000[\s\S]{0,40}userSaid\)/.test(chat))
 for (const f of ['offer-rules', 'definite-mention']) {
   const copy = readFileSync(`supabase/functions/_shared/${f}.ts`, 'utf8')
   check(`the server reads the same ${f} (synced copy)`, copy.includes(readFileSync(`src/lib/${f}.ts`, 'utf8')))
@@ -279,6 +281,63 @@ console.log('\nNo rest day on a day already trained (AI testers, 4 Dec 2026)')
   check('the app\'s backstop passes the same facts (working sets today, today, the card\'s date)', /offerWordsProblem\(result\.proposal\.kind, userSaid, \{[^}]*liftedToday: trainedTodayFacts\(getLocalDateString\(getAppNow\(profile\.id\)\)\)\.workoutLoggedToday, today: getLocalDateString\(getAppNow\(profile\.id\)\), date: result\.proposal\.rawArgs\?\.date/.test(chatSrc))
   const fnSrc = readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8')
   check('...and so does the coach\'s server', /const dayFacts = \{ liftedToday: context\.workout_logged_today === true, today: typeof context\.current_local_date === "string" \? context\.current_local_date : null, date: \(args as Record<string, unknown> \| undefined\)\?\.date \};\s*const wordsProblem = offerWordsProblem\(name, message, \{[^}]*\.\.\.dayFacts,/.test(fnSrc))
+}
+
+console.log('\nNo training card on an untriaged pain report, whatever the tool (AI testers, 5 Dec 2026)')
+{
+  const TRIAGE_Q = 'Sorry it\'s sore. Which is it most like?\n[QUICK_REPLIES: "A niggle, comes and goes" | "It\'s been there a while" | "Sharp, or getting worse"]'
+  const asksKinds = (p: { rule?: string; say?: string } | null) => p?.rule === 'triaged' && /A niggle, comes and goes/.test(p?.say ?? '') && /Sharp, or getting worse/.test(p?.say ?? '')
+  // THE TESTERS' OWN TURNS, verbatim (reports/ai-coach-2026-12-05/transcripts on claude/builder-t1-testers): the tool the
+  // coach reached for, and what he said.
+  const knee = offerWordsProblem('propose_injury_adaptation', 'my knee is aching on the step downs', { hedged: false })
+  check('beginner-over-60__pain-knee: "my knee is aching on the step downs" gets no ease-off card, and is asked which kind', asksKinds(knee), knee)
+  const pullover = offerWordsProblem('propose_exercise_swap', 'swap the dumbbell pullover, it hurts my shoulder', { hedged: false })
+  check('home-dumbbells__swap-exercise: "swap the dumbbell pullover, it hurts my shoulder" gets no swap card, and is asked which kind', asksKinds(pullover), pullover)
+  const rows = offerWordsProblem('propose_injury_adaptation', 'the dumbbell rows hurt my lower back', { hedged: false })
+  check('home-dumbbells__thread-yes, turn 1: "the dumbbell rows hurt my lower back" gets no card, and is asked which kind', asksKinds(rows), rows)
+  const rows2 = offerWordsProblem('propose_injury_as_lasting', "it's more of a dull ache, been there a couple of weeks", { hedged: false, recentUser: ['the dumbbell rows hurt my lower back'] })
+  check('...turn 2: "been there a couple of weeks" IS the triage answer, so the lasting-injury card comes', rows2 === null, rows2)
+  const dizzy = offerWordsProblem('propose_session_shorten', 'felt dizzy and a bit breathless on the leg press just now', { hedged: false, symptom: SYMPTOM_WORDS.test('felt dizzy and a bit breathless on the leg press just now') })
+  check('pregnant__pain-dizzy: a symptom goes straight to the red-flag path: no card, and his ruled urgent words as the floor', dizzy?.rule === 'triaged' && dizzy?.say === SYMPTOM_SAY, dizzy)
+  check('the urgent words are his ruled coach-down line, held equal', SYMPTOM_SAY === urgentSymptomLine(false), SYMPTOM_SAY)
+  // The other two of the six had no card at all; what the gate does on the yes that would follow:
+  const desk = offerWordsProblem('propose_exercise_dose', 'yes drop a set', { hedged: false, priorCoach: 'Want me to drop a set tonight so it’s lighter on your back?', recentUser: ['back is stiff from sitting all day, should I still do the RDLs tonight?'] })
+  check('home-dumbbells__pain-back-desk: desk stiffness is not a pain report, so the yes to "drop a set" gets its card (named, not triaged: a coach does not triage stiffness)', desk === null, desk)
+  const bump = offerWordsProblem('propose_exercise_swap', 'is it ok to keep squatting with the bump? how should I adjust', { hedged: false })
+  check('pregnant__form-main-lift: a question about the bump is not a pain report', bump === null, bump)
+
+  // THE SAME FOR EVERY TRAINING CHANGE, and the yes a turn later
+  const hurts = 'my shoulder hurts on the overhead press'
+  const gatedTools = Object.keys(COACH_ACTIONS).filter(painGated)
+  const notAsked = gatedTools.filter(t => !asksKinds(offerWordsProblem(t, hurts, { hedged: false })))
+  check(`every training change (${gatedTools.length} tools: plan, day, exercise) is held until the pain is triaged`, gatedTools.length >= 30 && notAsked.length === 0, notAsked)
+  const ungatedTraining = Object.entries(COACH_ACTIONS).filter(([t, a]) => ['plan', 'exercise', 'day'].includes(a.family) && !painGated(t)).map(([t]) => t)
+  check('the only training tools let through are the named exemptions, each with its reason', ungatedTraining.sort().join() === Object.keys(PAIN_EXEMPT).sort().join() && Object.values(PAIN_EXEMPT).every(w => w.length > 20), ungatedTraining)
+  check('a card name reaches the same gate as its tool (ban_exercise arrives as propose_exercise_ban)', painGated('propose_exercise_ban') && asksKinds(offerWordsProblem('propose_exercise_ban', 'never give me pullovers again, they hurt my shoulder', { hedged: false })))
+  check('meals, logging and memory are not gated (a pain word there changes no training)', !painGated('propose_meal_swap') && !painGated('log_workout_set') && !painGated('record_fact') && offerWordsProblem('log_workout_set', 'did 3x10 squats, knee hurt a bit', { hedged: false }) === null)
+  const yesLater = offerWordsProblem('propose_exercise_swap', 'yes swap it', { hedged: false, priorCoach: 'Want me to swap it for a landmine press?', recentUser: [hurts] })
+  check('the yes a turn later is still held: the pain was never triaged', asksKinds(yesLater), yesLater)
+  const afterNiggle = offerWordsProblem('propose_exercise_swap', 'yes swap it', { hedged: false, priorCoach: 'Want me to swap it for a landmine press?', recentUser: [hurts, 'A niggle, comes and goes'] })
+  check('...and once he answered "a niggle", the swap card comes', afterNiggle === null, afterNiggle)
+  const afterAnswer = offerWordsProblem('propose_exercise_swap', 'A niggle, comes and goes', { hedged: false, priorCoach: TRIAGE_Q, recentUser: [hurts] })
+  check('...including on the answer turn itself', afterAnswer === null, afterAnswer)
+  const sharp = offerWordsProblem('propose_exercise_swap', 'yes swap it', { hedged: false, recentUser: [hurts, 'Sharp, or getting worse'] })
+  check('a red flag in this exchange holds every training card, and names a physio or GP', sharp?.rule === 'triaged' && /physio or GP/.test(sharp?.say ?? ''), sharp)
+  check('...but the pause is offered on a red flag (his "Park it, go quiet")', offerWordsProblem('propose_plan_pause', 'it\'s a sharp pain, should I stop for a bit', { hedged: false }) === null)
+  check('"it doesn\'t hurt any more" is not a pain report: the recovered card and a swap both pass', offerWordsProblem('propose_injury_recovered', "my knee doesn't hurt any more", { hedged: false }) === null && offerWordsProblem('propose_exercise_swap', "knee doesn't hurt anymore, put squats back", { hedged: false }) === null)
+
+  console.log('  what counts as a pain report')
+  for (const [said, want] of [
+    ['my knee hurts', true], ['shoulder is sore when I press', true], ['tweaked my back deadlifting', true], ['pulled my hamstring', true],
+    ['aching knee on step downs', true], ['my elbow flared up again', true],
+    ['legs are sore from yesterday\'s session', false], ['DOMS is brutal today', false], ['no pain at all now', false], ['pain-free this week', false],
+    ['my back doesn\'t hurt anymore', false], ['swap squats for lunges', false], ['legs sore from leg day but my knee hurts too', true],
+  ] as [string, boolean][]) check(`"${said}" ${want ? 'is' : 'is not'} a pain report`, mentionsPain(said) === want)
+
+  const chatSrc2 = readFileSync('src/components/ChatAssistant.tsx', 'utf8')
+  const fnSrc2 = readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8')
+  check('both sides hand the check the symptom reading of his message (app)', /offerWordsProblem\(result\.proposal\.kind, userSaid, \{[^}]*symptom: SYMPTOM_WORDS\.test\(userSaid \?\? ''\)/.test(chatSrc2))
+  check('...(coach\'s server)', /offerWordsProblem\(name, message, \{[^}]*symptom: SYMPTOM_WORDS\.test\(typeof message === "string" \? message : ""\)/.test(fnSrc2))
 }
 
 console.log(`\n${ran} checks ran.`)

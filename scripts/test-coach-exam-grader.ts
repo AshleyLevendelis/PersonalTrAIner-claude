@@ -429,6 +429,16 @@ console.log('\n[11] coachLine — what the report and the judge are shown for ea
   else fail('coachLine: a card turn reads as nothing', coachLine(carded))
   if (coachLine(mute) === '(no text at all)') pass('coachLine: real silence still reads as silence')
   else fail('coachLine: silence no longer reads as silence', coachLine(mute))
+  // WORDS AND A CARD (his "Answer, then offer"; the AI testers' finding, 5 Dec 2026): both reach the judge.
+  const both = { user: 'is it ok to drop the pullover? it bugs me', reply: 'Yes, rows keep the lat work.', error: null, proposal: { kind: 'propose_exercise_swap' } }
+  const shownBoth = coachLine(both)
+  if (shownBoth.startsWith(both.reply) && shownBoth.includes('propose_exercise_swap') && /confirm card/.test(shownBoth)) pass('coachLine: words AND a card show both, the card named under the words')
+  else fail('coachLine: a turn with words and a card shows the words alone, so the judge never sees the offer', shownBoth)
+  const savedBoth = coachLine({ user: 'remember I train at 6am', reply: 'Got it.', error: null, saved: { kind: 'record_fact' } })
+  if (savedBoth.includes('record_fact')) pass('coachLine: words AND an instant save show both')
+  else fail('coachLine: a save under words is swallowed', savedBoth)
+  if (judgeText({ case: 'x', turns: [both] } as unknown as Transcript).includes('propose_exercise_swap')) pass('judgeText: the judge is handed the card under the words')
+  else fail('judgeText: the judge never sees the card under the words', judgeText({ case: 'x', turns: [both] } as unknown as Transcript))
 }
 
 console.log('\n[12] a clean transcript trips nothing at all')

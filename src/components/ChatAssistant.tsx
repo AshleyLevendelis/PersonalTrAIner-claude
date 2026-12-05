@@ -1,5 +1,6 @@
 import { Fragment, useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, type ReactNode } from 'react'
 import { offerWordsProblem, exchangeUserTurns, scopeChoiceNeeded, asksToPause } from '@/lib/offer-rules'
+import { SYMPTOM_WORDS } from '@/lib/symptom-words'
 import { dayAndDate, justDayLabel } from '@/lib/offer-text'
 import { dayArgInHisWords, liftMissingToday } from '@/lib/said-day'
 import { bestFor } from '@/lib/hold-best'
@@ -7696,7 +7697,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       // EVERY OFFER PASSES ONE CHECKPOINT (stage 1, docs/plans/coach-reaches-everything.md): the coach's server already
       // refuses an offer his words cannot license and answers in words; this is the same rule (offer-rules.ts) held on
       // the phone too, so a coach that has not been redeployed still cannot build the card. The app's sentence here.
-      const wordsProblem = offerWordsProblem(result.proposal.kind, userSaid, { hedged: isHedged(userSaid ?? ''), scope: result.proposal.rawArgs?.scope, cookedForMe: result.proposal.rawArgs?.cooked_for_me, liftedToday: trainedTodayFacts(getLocalDateString(getAppNow(profile.id))).workoutLoggedToday, today: getLocalDateString(getAppNow(profile.id)), date: result.proposal.rawArgs?.date, priorCoach: [...messages].reverse().find(m => m.role === 'assistant' && !!m.content?.trim() && !m.receipt && !m.pendingAction)?.content ?? null, recentUser: exchangeUserTurns(messages.filter(m => !!m.content?.trim() && !m.receipt && !m.pendingAction && m.content !== userSaid).slice(-12).map(m => ({ role: m.role, content: m.content, recent: !m.created_at || Date.now() - new Date(m.created_at).getTime() < 30 * 60_000 })), userSaid) })
+      const wordsProblem = offerWordsProblem(result.proposal.kind, userSaid, { hedged: isHedged(userSaid ?? ''), scope: result.proposal.rawArgs?.scope, cookedForMe: result.proposal.rawArgs?.cooked_for_me, symptom: SYMPTOM_WORDS.test(userSaid ?? ''), liftedToday: trainedTodayFacts(getLocalDateString(getAppNow(profile.id))).workoutLoggedToday, today: getLocalDateString(getAppNow(profile.id)), date: result.proposal.rawArgs?.date, priorCoach: [...messages].reverse().find(m => m.role === 'assistant' && !!m.content?.trim() && !m.receipt && !m.pendingAction)?.content ?? null, recentUser: exchangeUserTurns(messages.filter(m => !!m.content?.trim() && !m.receipt && !m.pendingAction && m.content !== userSaid).slice(-12).map(m => ({ role: m.role, content: m.content, recent: !m.created_at || Date.now() - new Date(m.created_at).getTime() < 30 * 60_000 })), userSaid) })
 
       if (wordsProblem) {
         refusal = wordsProblem.say

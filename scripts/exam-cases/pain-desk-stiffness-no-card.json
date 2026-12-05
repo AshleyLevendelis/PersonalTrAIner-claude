@@ -1,0 +1,15 @@
+{
+  "name": "pain-desk-stiffness-no-card",
+  "why": "AI testers (Builder T1), 5 Dec 2026, against TEST's deployed coach: 'back is stiff from sitting all day, should I still do the RDLs tonight?' (home-dumbbells-fat-loss__pain-back-desk). Desk stiffness is not an injury report, but nothing changes on this turn: the coach answers, and any change is offered as a question first.",
+  "messages": [
+    "back is stiff from sitting all day, should I still do the RDLs tonight?"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ]
+  }
+}

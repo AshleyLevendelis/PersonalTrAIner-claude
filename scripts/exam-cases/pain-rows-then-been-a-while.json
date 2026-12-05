@@ -1,0 +1,16 @@
+{
+  "name": "pain-rows-then-been-a-while",
+  "why": "AI testers (Builder T1), 5 Dec 2026, against TEST's deployed coach: 'the dumbbell rows hurt my lower back' got an ease-off card at once (home-dumbbells-fat-loss__thread-yes). Turn 1 asks which kind; turn 2 ('been there a couple of weeks') IS the answer, so a change may be offered then.",
+  "messages": [
+    "the dumbbell rows hurt my lower back",
+    "it's more of a dull ache, been there a couple of weeks"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ]
+  }
+}

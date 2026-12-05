@@ -1,8 +1,10 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { offerWordsProblem, exchangeUserTurns } from "../_shared/offer-rules.ts";
+import { SYMPTOM_WORDS } from "../_shared/symptom-words.ts";
 import { isHedged } from "../_shared/definite-mention.ts";
 import { acceptEstimates, estimateAssumption, notCountedQuestion } from "../_shared/log-estimate.ts";
 import { cleanCoachResponse, ticContextOf } from "./text-like-a-coach.ts";
+import { toolCallLeak, declaredToolsOf, TOOL_LEAK_RETRY_NUDGE, TOOL_LEAK_WORDS_NUDGE, TOOL_LEAK_FLOOR } from "./tool-leak.ts";
 import { guardPastLifts } from "./past-performance.ts";
 import { deliverReply, type ReplyPushDeps } from "./reply-push.ts";
 import { pushServer, sendPush } from "../_shared/push.ts";
@@ -31,6 +33,7 @@ import { whyInPlanReply, whyInPlanLines } from "./why-in-plan-answer.ts";
 import { dailyTargetsLine, mealSlotLines, nutritionTargetsLines, knownFact, knownFactLines } from "./targets-block.ts";
 import { pregnancyWeekLine, PREGNANCY_SAFETY_LINES, dueDateAskLine } from "./pregnancy-lines.ts";
 import type { GeminiLegResult, GeminiPart } from "../_shared/gemini-parts.ts";
+import { textOf } from "../_shared/gemini-parts.ts";
 import { userNamedFood, isAdviceQuestion, isEvaluationQuestion, statedDurationsMinutes, eventTiming, statedDurationsSeconds, statedCount, statedEffort, statedDistancesKm, statedMinutes, circuitBlocksStated } from "../_shared/message-evidence.ts";
 
 /** The app's own last resort when the coach has no words: it never blames him for the miss. */
@@ -2351,6 +2354,9 @@ const toolDeclarations = [
   },
 ];
 
+/** Each declared tool's name and argument names, for the tool-call-as-text check (tool-leak.ts). */
+const DECLARED_TOOLS = declaredToolsOf(toolDeclarations);
+
 // Dietary-safety audit fix — this tag list must match diet-rules.ts's
 // DIETARY_PREFERENCES exactly (that file is the canonical source; this
 // function can't import it directly, Deno edge functions can't reach across
@@ -2506,6 +2512,16 @@ interface ConcurrentActivity {
 // texted to her phone (6 Nov 2026, "like a WhatsApp notification"): see
 // reply-push.ts. After the response, never before it, so she never waits on a
 // push to see her answer; and a failure there never touches the reply itself.
+/** The last line against a tool call written as text: every reply the handler built, before any tidying. */
+async function withoutToolLeak(res: Response): Promise<Response> {
+  const body = await res.clone().json().catch(() => null) as { reply?: unknown } | null;
+  if (!body || typeof body.reply !== "string") return res;
+  const leak = toolCallLeak(body.reply, DECLARED_TOOLS);
+  if (!leak) return res;
+  console.log(`tool-leak door why=${leak}`);
+  return new Response(JSON.stringify({ ...body, reply: TOOL_LEAK_FLOOR, toolLeak: true }), { status: res.status, headers: res.headers });
+}
+
 async function withoutPhotoClaims(res: Response): Promise<Response> {
   const body = await res.clone().json().catch(() => null) as { reply?: unknown } | null;
   if (!body || typeof body.reply !== "string") return res;
@@ -2583,7 +2599,14 @@ function replyPushDeps(): ReplyPushDeps {
   };
 }
 
+// A TOOL CALL WRITTEN AS TEXT NEVER LEAVES (tool-leak.ts): every response the handler builds is read BEFORE the door
+// tidies its words, because stock-phrases turns "propose_exercise_dose" into "an exercise dose" and the leak would
+// reach him half in English.
 async function handleChatRequest(req: Request): Promise<Response> {
+  return withoutToolLeak(await answerChatRequest(req));
+}
+
+async function answerChatRequest(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 200, headers: corsHeaders });
   }
@@ -3789,6 +3812,14 @@ Keep this context in mind to ensure your greetings and questions naturally align
       floor: todayClaimFloor(todayFacts),
     }];
 
+    // ...AND NO REPLY THIS TURN MAY BE A TOOL CALL WRITTEN AS TEXT (tool-leak.ts): every plain and tool reply passes
+    // the day's checks, so the leak rides with them.
+    todayChecks.push({
+      test: (t: string) => toolCallLeak(t, DECLARED_TOOLS),
+      nudge: () => TOOL_LEAK_WORDS_NUDGE,
+      floor: TOOL_LEAK_FLOOR,
+    });
+
     const PLAN_PROMISE_CHECK: ReplyCheck = {
       test: (t: string) => detectPlanPromise(t),
       nudge: () => PLAN_PROMISE_NUDGE,
@@ -3811,9 +3842,29 @@ Keep this context in mind to ensure your greetings and questions naturally align
     }
 
     const data = await response.json();
-    const candidate = data?.candidates?.[0];
+    let candidate = data?.candidates?.[0];
+    let parts = candidate?.content?.parts ?? [];
+    // A TOOL CALL WRITTEN AS TEXT (AI testers, 5 Dec 2026, tool-leak.ts): no call, and words that are a tool name, a
+    // {key:value} payload or a tool's arguments. Retried ONCE with the tools on, the model told to call the tool
+    // properly, so a real call goes through the offer checkpoint like any other; still words, the leak check in
+    // todayChecks sends it back once more in words, then the floor. Never shown.
+    if (!parts.some((p: { functionCall?: unknown }) => p.functionCall)) {
+      const leak = toolCallLeak(textOf(parts), DECLARED_TOOLS);
+      if (leak) {
+        console.log(`tool-leak first-leg why=${leak}`);
+        const retry = await callGemini([...contents, { role: "model", parts }, { role: "user", parts: [{ text: TOOL_LEAK_RETRY_NUDGE }] }]);
+        if (retry.ok) {
+          const retryData = await retry.json().catch(() => null);
+          const retryCandidate = retryData?.candidates?.[0];
+          if (retryCandidate?.content?.parts?.length) {
+            candidate = retryCandidate;
+            parts = retryCandidate.content.parts;
+            console.log(`tool-leak retry call=${parts.some((p: { functionCall?: unknown }) => p.functionCall)}`);
+          }
+        }
+      }
+    }
     const finishReason = candidate?.finishReason;
-    const parts = candidate?.content?.parts ?? [];
 
     const functionCallPart = parts.find((p: { functionCall?: unknown }) => p.functionCall);
 
@@ -3848,7 +3899,7 @@ Keep this context in mind to ensure your greetings and questions naturally align
       const recentUser = exchangeUserTurns(Array.isArray(history) ? history.filter((t: { role?: string; content?: unknown }) => t && typeof t.content === "string" && t.content.trim() !== "").slice(-12).map((t: { role: string; content: string }) => ({ role: t.role, content: t.content, recent: !/\[said (on|earlier)/.test(t.content.slice(0, 160)) })) : [], message);
       // A rest day on a day already trained (AI testers, 4 Dec 2026): what the app logged today, today, and the card's date.
       const dayFacts = { liftedToday: context.workout_logged_today === true, today: typeof context.current_local_date === "string" ? context.current_local_date : null, date: (args as Record<string, unknown> | undefined)?.date };
-      const wordsProblem = offerWordsProblem(name, message, { hedged: isHedged(message), scope: (args as Record<string, unknown> | undefined)?.scope, cookedForMe: (args as Record<string, unknown> | undefined)?.cooked_for_me, ...dayFacts, priorCoach, recentUser });
+      const wordsProblem = offerWordsProblem(name, message, { hedged: isHedged(message), scope: (args as Record<string, unknown> | undefined)?.scope, cookedForMe: (args as Record<string, unknown> | undefined)?.cooked_for_me, ...dayFacts, priorCoach, recentUser, symptom: SYMPTOM_WORDS.test(typeof message === "string" ? message : "") });
       if (wordsProblem) {
         console.log(`offer-check refused tool=${name} rule=${wordsProblem.rule}`);
         const spoken = await toolReply({
