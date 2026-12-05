@@ -308,6 +308,8 @@
     "test:session-review": "tsx scripts/test-session-review.ts",
     "test:coach-hello-dec4": "tsx scripts/test-coach-hello-dec4.ts",
     "test:pregnancy-eating": "tsx scripts/test-pregnancy-eating.ts",
+    "test:medical-scope": "tsx scripts/test-medical-scope.ts",
+    "test:allergen-suggestions": "tsx scripts/test-allergen-suggestions.ts",
     "test:price-words": "tsx scripts/test-price-words.ts",
     "test:invented-controls": "tsx scripts/test-invented-controls.ts",
     "test:chat-log-words": "tsx scripts/test-chat-log-words.ts",
