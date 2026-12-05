@@ -1,3 +1,4 @@
+import { ALLERGEN_FOOD_PATTERNS } from './allergen-words'
 // ---------------------------------------------------------------------------
 // THE ALLERGY CARD (his ruling 15 Nov 2026, "Allergy card, peanuts split"; docs/plans/allergy-card.md).
 // An allergy is its own record, not a diet tick: which allergen, whether he carries an adrenaline pen, whether traces
@@ -89,12 +90,33 @@ export function allergyName(a: AllergyRecord): string {
   return `${ALLERGY_ADJECTIVE[a.allergen]} allergy`
 }
 
+/** The allergy card's oats line. */
+export const OATS_LABEL_LINE = 'Buy oats marked certified gluten-free.'
+
+/**
+ * ON A GLUTEN-FREE DIET, OATS ARE NEVER SERVED WITHOUT A WORD (the testers' report, 4 Dec 2026, S2 #18: a gluten-free
+ * diet ticked with no allergy card got 105 g of regular oats). Whether oats belong on a gluten-free diet at all is his
+ * open question, not decided here: oats stay as the filter has them, and the allergy card's own line goes beside them.
+ * Off when he has said "no oats" on the card (the filter keeps them out) and when the gluten-free rule is not on.
+ */
+export function oatsLabelApplies(allergies: readonly AllergyRecord[], dietaryPreferences: readonly string[]): boolean {
+  const g = allergies.find(a => a.allergen === 'gluten')
+  if (g?.oats === 'avoid') return false
+  return g?.oats === 'certified' || dietaryPreferences.includes('gluten-free') || !!g
+}
+
+/** True when a meal's lines name oats, by the allergen word list's own oats (allergen-words.ts 'oat-free'): oatcakes,
+ *  flapjacks, granola and oat milk included, one definition for the filter, the step check and this line. */
+export function mealHasOats(ingredientNames: readonly string[]): boolean {
+  return ingredientNames.some(n => ALLERGEN_FOOD_PATTERNS['oat-free']!.test(n))
+}
+
 /** What the shopping list and meals add for things the app cannot see. Empty when nothing recorded asks for it. */
-export function labelLines(allergies: readonly AllergyRecord[]): string[] {
+export function labelLines(allergies: readonly AllergyRecord[], dietaryPreferences: readonly string[] = []): string[] {
   const out: string[] = []
   const g = allergies.find(a => a.allergen === 'gluten')
   if (g?.coeliac) out.push('Check the label for a certified gluten-free mark on stock, sauces, cereals, bars and baked goods.')
-  if (g && g.oats === 'certified') out.push('Buy oats marked certified gluten-free.')
+  if (oatsLabelApplies(allergies, dietaryPreferences)) out.push(OATS_LABEL_LINE)
   if (allergies.some(a => a.traces === 'avoid')) out.push('Check for "may contain" warnings on stock, sauces, cereals, bars, protein powder and baked goods.')
   return out
 }

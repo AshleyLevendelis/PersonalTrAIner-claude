@@ -317,7 +317,7 @@ async function main() {
       const body = card.slice(i, card.indexOf('const handleCorrect'))
       const ask = body.indexOf('weighInQuestion(kg,')
       const leave = body.search(/if \(question\) \{[\s\S]{0,80}?return/)
-      const write = body.search(/await save\(kg\)/)
+      const write = body.search(/await save\(kg\b/)
       check('...and when there is a question it stops before the save', i >= 0 && ask >= 0 && leave > ask && write > leave, { ask, leave, write })
       check('...the card writes a weigh-in in one place only, behind that', (card.match(/upsertDailyMetric\(/g) ?? []).length === 1 && !/upsertDailyMetric\(/.test(body))
     }

@@ -143,6 +143,26 @@ async function main() {
     check('...and it is drawn in both shapes of the row (with and without a video link)', (chatSrc.match(/\{namedButton\}/g) ?? []).length === 2, (chatSrc.match(/\{namedButton\}/g) ?? []).length)
   }
 
+  console.log('\n7. The tour from the chat (the testers\' report, 4 Dec 2026: Profile\'s "Replay the tour" had no chat route)')
+  {
+    for (const said of ['show me the tour', 'Replay the tour', 'can you start the app tour again?', 'take me through the tour', 'I want to redo the walkthrough']) {
+      check(`"${said}" opens the tour`, m.parseOpenRequest(said)?.target === 'tour', m.parseOpenRequest(said))
+    }
+    for (const said of ['what does the tour cover?', 'do the tour sets count toward my week?', 'tour', 'start a timer', 'start today\'s workout please, I am ready to go']) {
+      check(`"${said}" is not a tour request`, m.parseOpenRequest(said)?.target !== 'tour', m.parseOpenRequest(said))
+    }
+    let replayed = 0
+    const listen = () => { replayed++ }
+    fakeWindow.addEventListener(m.TOUR_REPLAY_EVENT, listen)
+    fakeWindow.location.hash = '#/unchanged'
+    m.requestOpen('tour')
+    fakeWindow.removeEventListener(m.TOUR_REPLAY_EVENT, listen)
+    check('opening it sends the tour\'s own replay event, once, and moves no tab', replayed === 1 && fakeWindow.location.hash === '#/unchanged', { replayed, hash: fakeWindow.location.hash })
+    check('the app\'s line and its button name it', m.openedLine('tour') === 'Opened the app tour.' && m.openButtonLabel('tour') === 'Open the app tour' && m.openTargetInReply('Opened the app tour.')?.target === 'tour')
+    const tour = read('src/components/AppTour.tsx')
+    check('the tour listens to that same event (one constant, imported), as Profile\'s Replay row sends it', /import \{ TOUR_REPLAY_EVENT \} from '@\/lib\/open-request'/.test(tour) && /addEventListener\(TOUR_REPLAY_EVENT/.test(tour) && !/const TOUR_REPLAY_EVENT\s*=/.test(tour))
+  }
+
   console.log(`\n${ran} checks ran.`)
   if (failures > 0) { console.log(`${failures} FAILED.`); process.exit(1) }
   console.log('All open-from-chat checks passed.')

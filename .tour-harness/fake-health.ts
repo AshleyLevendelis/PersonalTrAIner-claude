@@ -13,11 +13,18 @@ if (platform === 'ios' || platform === 'android') {
   ;(window as unknown as { __healthCalls: unknown[] }).__healthCalls = calls
   const w = window as unknown as { __healthSteps?: number }
   w.__healthSteps = Number(q.get('healthsteps') ?? '6400')
+  ;(window as unknown as { __healthRefused?: boolean }).__healthRefused = q.get('healthrefused') === '1'
   const adapter: HealthAdapter = {
     platform,
     isAvailable: async () => { calls.push('isAvailable'); return q.get('healthmissing') === '1' ? { available: false, reason: 'not installed' } : { available: true } },
     requestStepsAccess: async () => { calls.push({ request: ['steps'] }); return q.get('healthdenied') !== '1' },
-    stepsBetween: async (start, end) => { calls.push({ steps: [start.toISOString(), end.toISOString()] }); return w.__healthSteps ?? 0 },
+    // &healthrefused=1: the step read is refused, as the Android plugin refuses it once the permission is gone (code
+    // 'permission-denied'). window.__healthRefused = false gives it back.
+    stepsBetween: async (start, end) => {
+      calls.push({ steps: [start.toISOString(), end.toISOString()] })
+      if ((window as unknown as { __healthRefused?: boolean }).__healthRefused) throw Object.assign(new Error('Missing permission android.permission.health.READ_STEPS'), { code: 'permission-denied' })
+      return w.__healthSteps ?? 0
+    },
     // HEART RATE (24 Nov 2026, health-heart.ts): a working session's readings across any window asked (about 150, peaking
     // at 172), and a resting figure each night for 14 nights: 58 this week, 60 the week before.
     requestHeartAccess: async () => { calls.push({ request: ['heartRate', 'restingHeartRate'] }); return q.get('healthdenied') !== '1' },

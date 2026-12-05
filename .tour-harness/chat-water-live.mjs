@@ -73,7 +73,7 @@ check('8. ...and leaves Nutrition\'s 2800 ml, never the card\'s 2500 back over i
 
 await setOnNutrition(30000, { keepOpen: true })
 const rangeMsg = await ev(`(() => { const p = document.querySelector('[data-testid="water-target-range"]'); if (!p) return null; const r = p.getBoundingClientRect(); const box = (p.closest('[role="dialog"]') || document.documentElement).getBoundingClientRect(); return { text: p.innerText, inView: r.width > 0 && r.top >= Math.max(0, box.top) && r.bottom <= Math.min(innerHeight, box.bottom) } })()`)
-check('9. one range: Nutrition refuses 30 litres in the app\'s words, beside the box, in sight, and saves nothing', (await stored()) === 2800 && !!rangeMsg && rangeMsg.inView && /The app sets water targets between 0\.5 and 8 litres a day/.test(rangeMsg.text), { stored: await stored(), rangeMsg })
+check('9. one range: Nutrition refuses 30 litres in the app\'s words, beside the box, in sight, and saves nothing', (await stored()) === 2800 && !!rangeMsg && rangeMsg.inView && /The app sets water targets between 1 and 6 litres a day/.test(rangeMsg.text), { stored: await stored(), rangeMsg })
 await shoot('chat-water-live-range')
 
 await finish('The coach reads the water target as Nutrition saved it, and its Undo never writes over a newer one.')

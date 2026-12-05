@@ -2159,7 +2159,9 @@ function App() {
       setLatestWeightKg(enrichedProfile.weight_kg ?? null)
       setExercisePlan(workout)
       setMesocycle(mesocycleData)
-      setMesocycleCreatedAt(snapPlanStart(new Date().toISOString(), mesocycleData[0]?.days))
+      // BORN ON THE APP'S TODAY, as saved below (the testers' report, 4 Dec 2026, S2 #3): the phone's own date put week 1
+      // in the future wherever the app's clock differs, so Home read "0 of 0 sessions" and every day "before your plan started".
+      setMesocycleCreatedAt(snapPlanStart(getAppNow(enrichedProfile.id).toISOString(), mesocycleData[0]?.days))
     }
 
     // Kept even when the save failed: the profile in hand began today either way.
@@ -2374,7 +2376,7 @@ function App() {
         // Full-fidelity save — every week, with loads/phase/warmup intact.
         // Passing mesocycleData directly (not the `mesocycle` state) matters:
         // setMesocycle() below hasn't run yet, so the state is still empty.
-        await saveMesocycle(data.id, mesocycleData)
+        await saveMesocycle(data.id, mesocycleData, getAppNow(data.id).toISOString())
       } catch (err) {
         console.error('Persisting mesocycle failed:', err)
       }
@@ -3239,6 +3241,8 @@ function App() {
       localStorage.removeItem('fitplan_watch_sets')
       // A watch End waiting for the OLD plan's session: never finishes the new plan's.
       localStorage.removeItem('fitplan_watch_finish')
+      // The OLD person's recent foods on Nutrition's + sheet (batch 1): never offered to the next one.
+      localStorage.removeItem('fitplan_recent_foods_v1')
       setProfile(null)
       setMacros(null)
       // Per-profile derived state — leaving this set leaked the previous
@@ -3765,7 +3769,7 @@ function App() {
               <Suspense fallback={<ScreenLoading />}>
               <GroceryScreen
                 profileId={profile.id}
-                labelLines={allergyLabelLines(allergiesOf(profile))}
+                labelLines={allergyLabelLines(allergiesOf(profile), mealRestrictionsOf(profile))}
                 mealPools={mealPools}
                 targets={macros}
                 softLikedFoods={compiledSoftFoodPreferences}

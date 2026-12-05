@@ -101,8 +101,9 @@ async function main() {
       // MOVED BACK 17 Oct 2026, Home -> Nutrition: the one-page layout puts the quick-adds behind
       // Nutrition's water cell (her ruling that day, "Tap the steps ring"; water on Nutrition).
       {
+        // The writer is the water sheet "+ Water" opens on Nutrition (batch 1, 4 Dec 2026).
         label: 'water logging', claim: /water logging/i, writer: /logWater\b/,
-        file: 'src/components/NutritionDisplay.tsx', tab: 'Nutrition',
+        file: 'src/components/nutrition/WaterSheet.tsx', tab: 'Nutrition',
       },
     ]
     for (const c of CAPABILITIES) {

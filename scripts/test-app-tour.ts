@@ -567,7 +567,8 @@ console.log('\n7. The copy still describes the app it is pointing at')
   // AND BACK, 17 Oct 2026 (one-page Nutrition, her ruling): the water cell on Nutrition opens the quick-add
   // and Home no longer logs water. The property is unchanged — the step on the tab that logs water says so,
   // and the other one does not promise it.
-  const nutriLogsWater = /logWater\b/.test(nutri)
+  // RE-ANCHORED 4 Dec 2026 (batch 1): the "+ Water" pill opens the water sheet NutritionDisplay loads, which is the writer.
+  const nutriLogsWater = /logWater\b/.test(nutri) || (/import\('@\/components\/nutrition\/WaterSheet'\)/.test(nutri) && /logWater\b/.test(readFileSync(join(ROOT, 'src/components/nutrition/WaterSheet.tsx'), 'utf8')))
   check('Nutrition owns water logging (the fact the copy depends on)', nutriLogsWater && !/logWater\b/.test(dash))
   check('...so the Nutrition step says water is logged there',
     !nutriLogsWater || /water/i.test(copyOf('nutrition')) && /log/i.test(copyOf('nutrition')), copyOf('nutrition'))
@@ -731,7 +732,9 @@ console.log('\n9. No stop claims a feature that is not on the tab it is pointing
   const directComponentImports = (file: string): string[] => {
     const src = readFileSync(file, 'utf8')
     const out: string[] = []
-    for (const m of src.matchAll(/from ['"]([^'"]+)['"]/g)) {
+    // AND A LAZY ONE (4 Dec 2026, batch 1): a sheet the tab loads on first tap (lazyWithReload(() => import(...))) is
+    // on that tab as much as one it imports at the top; the water sheet moved water logging into one.
+    for (const m of src.matchAll(/(?:from|import\()\s*['"]([^'"]+)['"]/g)) {
       const spec = m[1]
       let p: string
       if (spec.startsWith('@/')) p = join(SRC_DIR, spec.slice(2))

@@ -7,6 +7,7 @@
  * check compared against the constant that drives it can only agree with
  * itself.
  */
+import { coverageShortOfHorizon } from '../src/lib/grocery-display'
 import {
   formatShoppingQuantity, stepperReadout, exactLabel, stepQuantity, purposeLine, mealRefLines, slotLabel, gramStep, coverageSentence,
 } from '../src/lib/grocery-display'
@@ -132,6 +133,15 @@ check('no dated rows: no sentence, so the screen falls back to its memo', covera
   check('the exact figure stays', formatShoppingQuantity(row('olive oil', 10)).exact === '10ml', formatShoppingQuantity(row('olive oil', 10)).exact)
 }
 
+// THE LIST COVERS FEWER DAYS THAN THE PILL (the testers' report, 4 Dec 2026, S2 #8): said in the hero only then.
+{
+  const week = ['2026-09-16', '2026-09-17', '2026-09-18', '2026-09-19', '2026-09-20', '2026-09-21', '2026-09-22']
+  check('one day under a 7-day pill is short', coverageShortOfHorizon(['2026-09-17', '2026-09-17'], 7))
+  check('seven days under a 7-day pill is not', !coverageShortOfHorizon(week, 7))
+  check('...nor fourteen lines over seven days, nor 3 days under a 3-day pill', !coverageShortOfHorizon([...week, ...week], 7) && !coverageShortOfHorizon(week.slice(0, 3), 3))
+  check('no dated lines says nothing', !coverageShortOfHorizon([], 7))
+  check('days, not lines: three meals on one day under a 3-day pill is short', coverageShortOfHorizon(['2026-09-17', '2026-09-17', '2026-09-17'], 3))
+}
 console.log(`\n${ran} checks ran`)
 if (failed > 0) { console.error(`${failed} check(s) failed`); process.exit(1) }
 console.log('grocery display: all checks passed')

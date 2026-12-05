@@ -5,7 +5,7 @@
 //   - THE AMOUNT IS HIS: read from his own words ("3 litres", "2.5l", "3000 ml"), never from the model's number, the way
 //     a set's weight is. No amount in his words: he is asked, nothing is offered.
 //   - THE SCREEN'S OWN SAVE: Apply writes through water-store's setWaterTargetMl, the one Nutrition's Edit calls.
-//   - A SANE RANGE ONLY (half a litre to 8 litres): outside it is almost always a slip ("30 litres"), so he is asked
+//   - A SANE RANGE ONLY (the app's 1 to 6 litres): outside it is almost always a slip ("30 litres"), so he is asked
 //     again rather than offered it. ONE RANGE (water-store's): Nutrition's own box refuses the same amounts in the same words.
 // ---------------------------------------------------------------------------
 

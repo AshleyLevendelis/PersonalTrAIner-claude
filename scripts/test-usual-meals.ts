@@ -258,8 +258,10 @@ function main() {
     // eggs on toast at 3,100 kcal; that one now lands sized). A meal written into a check is a fixture, so the case is
     // FOUND by its property among a few real plans and a few ordinary meals, and the check that one exists is kept.
     {
-      const plans: MacroTargets[] = [{ calories: 3100, protein: 180, fat: 96, carbs: 379 }, { calories: 3040, protein: 160, fat: 95, carbs: 387 }, { calories: 2700, protein: 170, fat: 84, carbs: 316 }]
-      const ordinary: [string, string[]][] = [['Eggs on toast', ['3 eggs', '2 slices wholemeal bread']], ['Cheese omelette', ['3 eggs', '40g cheddar cheese', '1 tsp butter']], ['Bacon and eggs', ['3 rashers bacon', '2 eggs', '1 slice wholemeal bread']]]
+      // WIDENED 4 Dec 2026: the menu now serves a meat-eater real dishes before stand-ins (meal-menu.ts), which moved the
+      // three plans' days, and none of the first three meals landed the case. More plans and meals to search, same property.
+      const plans: MacroTargets[] = [{ calories: 3100, protein: 180, fat: 96, carbs: 379 }, { calories: 3040, protein: 160, fat: 95, carbs: 387 }, { calories: 2700, protein: 170, fat: 84, carbs: 316 }, { calories: 3400, protein: 190, fat: 105, carbs: 430 }, { calories: 2400, protein: 160, fat: 75, carbs: 270 }]
+      const ordinary: [string, string[]][] = [['Eggs on toast', ['3 eggs', '2 slices wholemeal bread']], ['Cheese omelette', ['3 eggs', '40g cheddar cheese', '1 tsp butter']], ['Bacon and eggs', ['3 rashers bacon', '2 eggs', '1 slice wholemeal bread']], ['Porridge with banana', ['60g oats', '300ml semi skimmed milk', '1 banana']], ['Beans on toast', ['200g baked beans', '2 slices wholemeal bread']], ['Yoghurt and granola', ['200g greek yoghurt 0%', '50g granola', '100g blueberries']]]
       let found: { big: MacroTargets; real: Pools; name: string; lines: string[] } | null = null
       const sizes: number[][] = []
       for (const big of plans) {

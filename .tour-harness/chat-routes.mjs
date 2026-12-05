@@ -170,7 +170,7 @@ const w2 = await until(water, v => v !== 3000, 40)
 check('6h. Undo puts the target back', w2 === (w0 ?? 2000) || (w0 == null && w2 === 2000), { w0, w2 })
 // 6j-6l (a change on Nutrition since, then Undo) moved to verify:chat-water-live, which changes the target through
 // Nutrition's REAL save in the whole app: a patch here skipped the very save that had never told the app (the lead's review).
-const t6i = await turn('make my water 30 litres a day', r => /between 0\.5 and 8 litres/.test(r))
+const t6i = await turn('make my water 30 litres a day', r => /between 1 and 6 litres/.test(r))
 check('6i. a slip ("30 litres") is asked again, no card', t6i.added === 0, t6i)
 
 

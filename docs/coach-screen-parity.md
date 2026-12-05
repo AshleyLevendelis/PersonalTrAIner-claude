@@ -28,9 +28,9 @@ it is wrong.
 | `ban_exercise` | SCREEN | The exercise row's menu. Wired to chat 14 Sep 2026; it was the last screen-only capability. |
 | `check_off_grocery_item` | SCREEN | Tapping an item on the grocery list. |
 | `remove_from_grocery_list` | SCREEN | Swiping or deleting an item on the grocery list (and its Undo). |
-| `log_meal` | SCREEN | Nutrition → the meal's log control. |
+| `log_meal` | SCREEN | Nutrition → the meal's log control, and since 4 Dec 2026 (batch 1) the round + on "Today's meals" → "Log food or a drink": search the food list, an amount in the food's own units, the meal it goes under, or "It's not listed" with his own numbers. Same meal ledger (an extra under the meal he picks); the pencil on an extra changes or removes it, with Undo. |
 | `log_steps` | SCREEN | Home → Today so far. |
-| `log_water` | SCREEN | Nutrition → the rings card's "+ Water" (Home's water ring opens Nutrition; corrected 4 Dec 2026, the app inventory GAP-HOME-20). |
+| `log_water` | SCREEN | Nutrition → "+ Water" → the water sheet (since 4 Dec 2026, batch 1; Home has logged no water since 17 Oct 2026): any amount in ml, cups, glasses or UK fl oz, today's list with a remove on each and an Undo for the last few, and the daily target. The target is the coach's too, `propose_water_target` (below). |
 | `log_weight` | SCREEN | Home → the weigh-in row. |
 | `log_workout` | SCREEN | Exercise → the set grid. |
 | `log_workout_session` | SCREEN | Exercise → finish session. |
@@ -46,7 +46,7 @@ it is wrong.
 | `propose_freestyle_day` | SCREEN | Nutrition's "Freestyle this day" / "Back to the plan". The coach's card runs Builder D's `planFreestyle` over the same `FreestyleController` the screen uses; Undo is its opposite call. |
 | `propose_cardio_days` | SCREEN | Profile → Goal → "Cardio days". The card leads with `detectPlanInvalidation`'s own words for the same change and lists `describeRebuild` off a seeded trial, as Profile's rebuild offer does; Apply confirms that seed (`executeCardioDays`, the running goal's road: rebuild first, write second), and Undo puts the weeks and the count back. |
 | `propose_macro_split` | SCREEN | Nutrition → "How your targets are set" presets. Builder D's `planMacroSplit`; Apply and Undo are App's `handleMacroSplitChange`, the card's own save; Undo only while his split is still the one the card set. Presets only; exact grams stay on the screen's slider. |
-| `propose_water_target` | SCREEN | Nutrition → "Targets & plan settings" → Water target, Edit. The amount is read from his words (`planWaterTarget`); Apply is water-store's `setWaterTargetMl`, the screen's own save; Undo only while the target is still the one the card set. |
+| `propose_water_target` | SCREEN | Nutrition → "Targets & plan settings" → Water target, Edit, and the water sheet's target −/+ ("+ Water", N1's batch 1); one range, 1-6 litres, for all three. The amount is read from his words (`planWaterTarget`); Apply is water-store's `setWaterTargetMl`, the screen's own save; Undo only while the target is still the one the card set. |
 | `propose_profile_answer` | SCREEN | Profile → the row for that answer (Training: experience, recovery, conditioning; You: activity level, step target; Meals & shopping: meals a day, snacks, cooking time, cuisines, breakfast). The value is read from his words against Profile's own options (`planProfileAnswer`); Apply is Profile's save (`updateProfileField`) with the same rebuild offer Profile gives for experience, recovery and conditioning; Undo only while the answer is still the one the card set. |
 | `propose_exercise_remove` | SCREEN | The exercise row's menu. Both surfaces ask why first since 15 Sep 2026, with the same four answers. |
 | `propose_train_today` | SCREEN | The rest day card's "Train anyway" (borrow another day's session, today only). Both surfaces since 28 Nov 2026, his ruling "the app should be able to do whatever I ask it but give reasons or advise around it": the coach's card borrows through the same store and carries the advice the screen does not. |
@@ -102,7 +102,10 @@ it is wrong.
 
 ## Things the screen can do that the coach cannot
 
-**Twelve screen-only, as of 28 Nov 2026** (saying how a lift felt left that day, the coach's `propose_lift_effort`; "Train anyway" left that day, the coach's `propose_train_today`; deleting a walk's route joined that day; picking up a workout the watch
+**Sixteen screen-only, as of 4 Dec 2026**, re-derived from the bullets that day: the water target joined (batch 1),
+and two bullets added since 28 Nov (changing one exercise's sets, reps or weight; the bodyweight added-weight offer)
+had not moved the count, the failure named below, a fourth time. The three switches of the freestyle bullet count as
+three. Before that: **Twelve screen-only, as of 28 Nov 2026** (saying how a lift felt left that day, the coach's `propose_lift_effort`; "Train anyway" left that day, the coach's `propose_train_today`; deleting a walk's route joined that day; picking up a workout the watch
 recorded on 26 Nov; the macro MODE
 was taken out on 25 Nov, his "Take it out": one method, the split's choices kept) — the pre-session tightness check,
 macro split, logging a build-up set, logging a drop set,

@@ -38,6 +38,9 @@ export interface MealLogPayload {
   unmatched: string[]
   /** Portion sizes and variants the model had to assume. Shown on the card so she can correct them before tapping. */
   assumptions: string[]
+  /** Logged as an EXTRA under its meal, never as the meal eaten: the + sheet's "Ask the coach to estimate it" hand-off
+   *  (food-log-handoff.ts, batch 1 review). */
+  asExtra?: boolean
 }
 
 export interface MealLogComputed {

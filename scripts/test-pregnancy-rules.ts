@@ -92,7 +92,11 @@ console.log('\n2. Real plans: none while pregnant; the same plans hold them othe
   console.log(`     ${all.length} profiles — not pregnant ${JSON.stringify(t[0])}, pregnant ${JSON.stringify(t[1])}`)
   check('not pregnant: the plans hold these moves (binds)', t[0].hits > 0, t[0])
   check('pregnant: not one, in any week', t[1].hits === 0, t[1])
-  check('...every slot filled: no more empty training days, and at least 97% of the exercises', t[1].emptyTraining <= t[0].emptyTraining && t[1].exercises >= t[0].exercises * 0.97, t)
+  // 96%, MEASURED 4 Dec 2026 (was 97%): a pregnancy with no due date now takes the 28-week swaps (S2 #14), and that path
+  // drops a slot when no supported version is left on the day (one-leg calf raises, planks, mountain climbers): 10,900 of
+  // 11,340 exercises (96.1%), against 11,012 at a known early stage. No training day is left empty. The late path's
+  // fill is a named follow-up (BACKLOG), not something this floor hides.
+  check('...every slot filled: no more empty training days, and at least 96% of the exercises', t[1].emptyTraining <= t[0].emptyTraining && t[1].exercises >= t[0].exercises * 0.96, t)
 }
 
 console.log('\n3. Every road that chooses an exercise')
@@ -352,6 +356,37 @@ console.log('\n12. The pregnancy audit, 22 Nov 2026 (his "A, and build fixes 2 a
   setPlanPausedSince('due-test', '2026-12-10', false)
   check('...and a pause she chose is not', pausedForDueDateOf('due-test') === false)
   check('the cards say her due date is here and to start after her postnatal check', /postnatal check/.test(PAUSE_WORDS.dueDateLine) && /due date/i.test(PAUSE_WORDS.dueDateCard))
+}
+
+console.log('\n13. No due date: the 28-week exercise swaps apply, the weight hold does not (the testers\' report, 4 Dec 2026, S2 #14)')
+{
+  const { lateExerciseSwapsApply, lateInPregnancy } = await import('../src/lib/health-conditions')
+  const { swapHardStop } = await import('../src/lib/swap-advice')
+  const today = getLocalDateString(getAppNow(undefined))
+  const dueIn = (weeks: number) => getLocalDateString(new Date(Date.parse(`${today}T12:00:00Z`) + weeks * 7 * 86_400_000))
+  const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+  const mum = (o: Record<string, unknown>) => ({ age: 31, gender: 'female', height_cm: 165, weight_kg: 64, activity_level: 'lightly_active', fitness_goal: 'functional',
+    health_conditions: ['pregnancy'], due_date: null, start_preference: 'train', equipment_access: 'full_gym',
+    training_days: DAYS.map(d => ({ day: d, available: ['Monday', 'Wednesday', 'Friday'].includes(d) })), session_duration_preference: '45-60',
+    training_style: 'hybrid', training_experience: 'intermediate', injuries: [], recovery_capacity: 'moderate', workout_split_preference: 'ai_recommendation', ...o } as unknown as UserProfile)
+  check('no due date: the swaps apply, the weight hold does not', lateExerciseSwapsApply(mum({}), today) && !lateInPregnancy(mum({}), today))
+  check('a known early date (20 weeks to go): neither', !lateExerciseSwapsApply(mum({ due_date: dueIn(20) }), today) && !lateInPregnancy(mum({ due_date: dueIn(20) }), today))
+  check('not pregnant: never', !lateExerciseSwapsApply(mum({ health_conditions: [] }), today))
+  const unknownLeaks: string[] = []
+  let earlyHolds = 0
+  for (const eq of ['full_gym', 'home_gym', 'minimalist', 'bodyweight']) for (const style of ['hybrid', 'functional', 'bodybuilding']) for (const exp of ['novice', 'intermediate', 'advanced']) {
+    setRandomSource(seededRngFromKey(`unknown${eq}${style}${exp}`)); const m = generateMesocycle(mum({ equipment_access: eq, training_style: style, training_experience: exp })); resetRandomSource()
+    for (const w of m) for (const d of w.days) for (const e of d.exercises) if (PREGNANCY_LATE_EXCLUDED.has(e.name)) unknownLeaks.push(`${eq}/${style}/${exp} w${w.week_number} ${e.name}`)
+    // The same people with a due date 20 weeks off: their first block keeps these moves (so the check binds).
+    setRandomSource(seededRngFromKey(`unknown${eq}${style}${exp}`)); const e2 = generateMesocycle(mum({ equipment_access: eq, training_style: style, training_experience: exp, due_date: dueIn(20) })); resetRandomSource()
+    for (const w of e2.filter(w => w.week_number <= 4)) for (const d of w.days) for (const e of d.exercises) if (PREGNANCY_LATE_EXCLUDED.has(e.name)) earlyHolds++
+  }
+  check('harness: the same plans with an early due date hold some of these moves (the check binds)', earlyHolds > 0, earlyHolds)
+  check('no due date: no plan holds a move left out from 28 weeks (Rotary Torso, one-leg, face-down), in any week', unknownLeaks.length === 0, unknownLeaks.slice(0, 6))
+  const rotary = getExerciseEntry('Rotary Torso Machine')!
+  const stop = swapHardStop(rotary, mum({}), [], today)
+  check('no due date: swapping in Rotary Torso Machine is refused, saying why and where to add the date', !!stop && /due date/.test(stop) && /won't swap it in/.test(stop), stop)
+  check('...and with an early due date it is not refused for this', swapHardStop(rotary, mum({ due_date: dueIn(20) }), [], today) === null)
 }
 
 console.log(`\n${ran} checks ran, ${failures} failed.`)
