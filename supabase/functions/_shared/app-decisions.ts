@@ -362,7 +362,7 @@ export const APP_DECISIONS: AppDecision[] = [
     rule: 'Calories on a recorded walk or run are your watch\'s own figure; with only a heart rate strap they are an estimate from your heart rate (none under an average of 90), always marked as one, and calories burned never change your food target.',
     why: 'Your target already counts how active you are, and watch figures run high, so adding them would count the same exercise twice.' },
   { area: 'Training', anchor: { file: 'src/lib/cardio-presets.ts', token: 'cardioPresetsFor' }, also: ['cardio options', 'presets'],
-    rule: 'Quick cardio picks follow your kit: a full gym gets incline walk, heavy bag, HIIT bike and Zone 2; everyone else brisk walk, run, bodyweight circuit and Zone 2.',
+    rule: 'Quick cardio picks follow your kit: a full gym gets incline walk, heavy bag, HIIT bike and aerobic base; everyone else brisk walk, run, bodyweight circuit and aerobic base.',
     why: 'A suggestion you cannot do is not a suggestion.' },
   { area: 'Weekly structure', anchor: { file: 'src/lib/why-cardio.ts', token: 'goalConditioningReason' }, also: ['why cardio', 'zone 2', 'aerobic', 'walk in my plan', 'talk test', 'conditioning session'],
     rule: 'Every plan holds some conditioning each week, sized by the goal: the backbone of a conditioning goal, on top of the lifting for fat loss, about one session a week for muscle. Cardio days you ask for and a running plan count as it, cardio on a rest day is optional, and easy sessions are done at a pace you can talk in full sentences at.',

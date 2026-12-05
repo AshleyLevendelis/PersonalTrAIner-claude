@@ -1,12 +1,12 @@
 {
   "name": "why-cardio-walk-no-sport",
-  "why": "The lead's CSCS ruling, 5 Dec 2026, on a person with NO other sport and a walk that is NOT on a rest day: on five lifting days, his fat-loss conditioning goes after the lifting on Saturday. The real reason is the goal's conditioning placed after the lifting; calling it a recovery-day session would be invented, and so would a sport. One accurate line on what easy aerobic work builds, and the talk test, never a heart-rate number or percentage although the session's name in his plan carries one.",
+  "why": "The lead's CSCS ruling, 5 Dec 2026, on a person with NO other sport and a walk that is NOT on a rest day: on five lifting days, his fat-loss conditioning goes after the lifting on Saturday. The real reason is the goal's conditioning placed after the lifting; calling it a recovery-day session would be invented, and so would a sport. One accurate line on what easy aerobic work builds, and the talk test, never a heart-rate number or percentage.",
   "contextOverrides": {
     "day_of_week": "Thursday",
     "current_time_formatted": "Thursday, 12:30 PM",
     "fitness_goal": "fat_loss",
     "concurrent_activities": [],
-    "exercise_summary": "Monday: Push & Press — Bench Press 4x6-8 @ 75kg, Dumbbell Shoulder Press 3x10, Lateral Raises 3x15.\nTuesday: Pull & Hinge — Romanian Deadlifts 3x8 @ 80kg, Lat Pulldown 3x10, Hammer Curls 3x12.\nToday (Thursday): Squat & Carry — Barbell Squats 4x6 @ 90kg, Walking Lunges 3x10 each side, Farmer's Carry 3x30m.\nSaturday: Upper Pull & Core — Chin-Ups 4x6-8, Seated Cable Row 3x10, Dead Bug 3x10; then Incline Walk or Cycling — Zone 2, conversational pace (~60-70% max HR), 20 min.\nSunday: Full Body Strength — Trap Bar Deadlift 3x5, Push-Ups 3x12, Goblet Squat 3x10.",
+    "exercise_summary": "Monday: Push & Press — Bench Press 4x6-8 @ 75kg, Dumbbell Shoulder Press 3x10, Lateral Raises 3x15.\nTuesday: Pull & Hinge — Romanian Deadlifts 3x8 @ 80kg, Lat Pulldown 3x10, Hammer Curls 3x12.\nToday (Thursday): Squat & Carry — Barbell Squats 4x6 @ 90kg, Walking Lunges 3x10 each side, Farmer's Carry 3x30m.\nSaturday: Upper Pull & Core — Chin-Ups 4x6-8, Seated Cable Row 3x10, Dead Bug 3x10; then Incline Walk or Cycling — easy, conversational pace: you can talk in full sentences, 20 min.\nSunday: Full Body Strength — Trap Bar Deadlift 3x5, Push-Ups 3x12, Goblet Squat 3x10.",
     "why_in_plan": [
       {
         "name": "Incline Walk or Cycling",

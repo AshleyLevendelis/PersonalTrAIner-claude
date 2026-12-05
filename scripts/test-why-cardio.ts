@@ -35,7 +35,7 @@ console.log('\n1. The app\'s reason, off real plans')
   check('a fat-loss plan holds a rest-day cardio session to ask about', !!rest, days.map(d => d.focus))
   const w = rest ? whyCardioInPlan(rest, p)[0] : undefined
   check(`its reason is the goal's conditioning, on a rest day and optional: "${w?.reason}"`, !!w && /fat loss/.test(w.reason ?? '') && /rest day and is optional/.test(w.reason ?? '') && w.specific)
-  check(`...it is easy aerobic work, and its name carries no heart-rate figure: "${w?.name}"`, w?.cardio === 'easy' && !!w && !HR_NUMBER.test(w.name) && /Zone 2/.test(w.name), w)
+  check(`...it is easy aerobic work, and its name carries no heart-rate figure: "${w?.name}"`, w?.cardio === 'easy' && !!w && !HR_NUMBER.test(w.name) && /Aerobic Base/.test(w.name), w)
   // FIVE LIFTING DAYS ON FAT LOSS: one session goes after the lifting; it never says "rest day" (found by property).
   const h: UserProfile = { ...base, fitness_goal: 'fat_loss', recovery_capacity: 'high', training_days: RUNNERS[0].profile.training_days }
   const hDays = plan(h, 'p')
@@ -52,12 +52,19 @@ console.log('\n1. The app\'s reason, off real plans')
   const r: UserProfile = { ...RUNNERS[1].profile }
   const runs = plan(r, 'why-cardio-run').filter(d => isRunDay(d)).flatMap(d => whyCardioInPlan(d, r))
   check(`a run on a running plan names the goal: "${runs[0]?.reason}"`, runs.length > 0 && runs.every(x => /running plan/.test(x.reason ?? '')))
-  // NO HEART-RATE FIGURE IN ANY NAME, ACROSS EVERY GOAL'S PLAN, and the detector proven on the raw plan names.
-  const all = (['fat_loss', 'conditioning', 'hypertrophy', 'functional'] as const).flatMap(g => plan({ ...base, fitness_goal: g }, `why-cardio-${g}`))
-  const raw = all.flatMap(d => [d.plannedActivity?.activity, d.recommendedCardio?.activity]).filter((x): x is string => !!x)
-  check(`the raw plan names DO carry heart-rate figures (${raw.filter(x => HR_NUMBER.test(x)).length}), so the check below can fail`, raw.some(x => HR_NUMBER.test(x)))
+  // NO HEART-RATE FIGURE IN ANY PLAN NAME (the lead's second ruling, 5 Dec 2026: the prescription text loses every
+  // heart-rate number and zone; an easy session carries the talk test instead). Every goal, with and without a health
+  // condition; the detector is proven on the old names, which plans saved before still carry.
+  const OLD = ['Zone 2 Aerobic Base (walking, cycling, swimming) — conversational pace, ~60-70% max HR', 'Steady-State Aerobic Base — Zone 2 (120-140 BPM, conversational pace)', 'Easy Cooldown Cardio — HR below 130 BPM']
+  const ZONE = /\bzone ?\d/i
+  check('the detector catches every old name', OLD.every(x => HR_NUMBER.test(x) || ZONE.test(x)))
+  const all = (['fat_loss', 'conditioning', 'hypertrophy', 'functional'] as const).flatMap(g => [false, true].flatMap(sick => plan({ ...base, fitness_goal: g, recovery_capacity: 'high', health_conditions: sick ? ['high_blood_pressure'] : [] } as UserProfile, `why-cardio-${g}-${sick}`)))
+  const raw = all.flatMap(d => [d.plannedActivity?.activity, d.recommendedCardio?.activity, d.conditioning_note]).filter((x): x is string => !!x)
+  check(`no cardio name or note in a new plan carries a heart-rate number or a zone (${raw.length} read)`, raw.length > 50 && raw.every(x => !HR_NUMBER.test(x) && !ZONE.test(x)), [...new Set(raw.filter(x => HR_NUMBER.test(x) || ZONE.test(x)))].slice(0, 4))
+  const easyNames = [...new Set(raw.filter(x => /conversational pace|easy effort/i.test(x)))]
+  check(`...an easy one carries the talk test instead (${easyNames.length} names)`, easyNames.length >= 5 && easyNames.every(x => /you can talk in full sentences/.test(x)), easyNames.filter(x => !/talk in full sentences/.test(x)))
   const names = all.flatMap(d => whyCardioInPlan(d, { ...base, fitness_goal: 'conditioning' })).map(x => x.name)
-  check(`no name sent to the coach carries one (${names.length} sessions)`, names.length > 0 && names.every(n => !HR_NUMBER.test(n)), names.filter(n => HR_NUMBER.test(n)))
+  check(`no name sent to the coach carries one (${names.length} sessions)`, names.length > 0 && names.every(n => !HR_NUMBER.test(n) && !ZONE.test(n)), names.filter(n => HR_NUMBER.test(n)))
   check('a mobility filler is not cardio', whyCardioInPlan({ day: 'Monday', focus: 'Push', exercises: [], recommendedCardio: { activity: 'Mobility flow', duration: 10, targetRpe: 2, timing: 'post_session', reason: 'x', is_filler: true } }, base).length === 0)
   check('the label keeps the words and drops a bracket with a number', cardioLabel('Steady-State Aerobic Base — Zone 2 (120-140 BPM, conversational pace)') === 'Steady-State Aerobic Base' && cardioLabel('Incline Walk (~60-70% max HR)') === 'Incline Walk')
   check('rounds or an interval word make a session hard; an easy effort is easy', cardioKindOf('Bike', 5, { rounds: 6 }) === 'hard' && cardioKindOf('HIIT Metabolic Circuit', 8) === 'hard' && cardioKindOf('Brisk Walk', 4) === 'easy')

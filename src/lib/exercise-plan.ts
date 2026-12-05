@@ -6221,8 +6221,11 @@ interface ConditioningProfile {
   restDay: Omit<RecommendedCardio, 'timing' | 'reason'>
 }
 
+// NO HEART-RATE NUMBER IN ANY OF THEM (the lead's CSCS ruling, 5 Dec 2026): an age-estimated maximum is often 10-20
+// beats out and misleads anyone on a heart medicine, so an easy session is anchored by the talk test ("you can talk in
+// full sentences"), never "~60-70% max HR", "120-140 BPM" or "Zone 2". Plans saved before keep their old names.
 // Every activity string below carries its own structure — modality,
-// work:rest/rounds where relevant, and an HR/RPE intensity anchor — because
+// work:rest/rounds where relevant, and an effort anchor — because
 // "Zone 2" or "HIIT" alone is a label, not a prescription. A review flagged
 // this directly: rest-day "Long Aerobic Session" entries with "no duration,
 // no HR target, no frequency minimum... that's not a prescription, that's a
@@ -6248,27 +6251,27 @@ function conditioningForGoal(goal: FitnessGoal): ConditioningProfile {
   if (goal === 'fat_loss') {
     return {
       dedicatedDay: { activity: 'HIIT Metabolic Circuit — 8 rounds of 30s max effort / 30s rest', duration: 25, targetRpe: 8 },
-      postSession: { activity: 'Incline Walk or Cycling — Zone 2, conversational pace (~60-70% max HR)', duration: 20, targetRpe: 4 },
+      postSession: { activity: 'Incline Walk or Cycling — easy, conversational pace: you can talk in full sentences', duration: 20, targetRpe: 4 },
       heavyDayBrief: { activity: 'Rowing Intervals — 6 rounds of 20s hard / 40s easy', duration: 10, targetRpe: 7 },
-      independentBlock: { activity: 'Brisk Walk or Light Cycling — Zone 2, conversational pace', duration: 30, targetRpe: 4 },
-      restDay: { activity: 'Zone 2 Aerobic Base (walking, cycling, swimming) — conversational pace, ~60-70% max HR', duration: 35, targetRpe: 4 },
+      independentBlock: { activity: 'Brisk Walk or Light Cycling — easy, conversational pace: you can talk in full sentences', duration: 30, targetRpe: 4 },
+      restDay: { activity: 'Easy Aerobic Base (walking, cycling, swimming) — conversational pace: you can talk in full sentences', duration: 35, targetRpe: 4 },
     }
   }
   if (goal === 'conditioning') {
     return {
-      dedicatedDay: { activity: 'Steady-State Aerobic Base — Zone 2 (120-140 BPM, conversational pace)', duration: 40, targetRpe: 5 },
-      postSession: { activity: 'Aerobic Base Building — Zone 2 (120-140 BPM)', duration: 25, targetRpe: 5 },
-      heavyDayBrief: { activity: 'Easy Cooldown Cardio — HR below 130 BPM', duration: 12, targetRpe: 3 },
-      independentBlock: { activity: 'Steady-State Run or Cycle — Zone 2 (120-140 BPM)', duration: 35, targetRpe: 5 },
-      restDay: { activity: 'Long Aerobic Session (running, rowing, cycling) — Zone 2, 120-140 BPM', duration: 45, targetRpe: 5 },
+      dedicatedDay: { activity: 'Steady-State Aerobic Base — conversational pace: you can talk in full sentences', duration: 40, targetRpe: 5 },
+      postSession: { activity: 'Aerobic Base Building — conversational pace: you can talk in full sentences', duration: 25, targetRpe: 5 },
+      heavyDayBrief: { activity: 'Easy Cooldown Cardio — easy effort: you can talk in full sentences', duration: 12, targetRpe: 3 },
+      independentBlock: { activity: 'Steady-State Run or Cycle — conversational pace: you can talk in full sentences', duration: 35, targetRpe: 5 },
+      restDay: { activity: 'Long Aerobic Session (running, rowing, cycling) — conversational pace: you can talk in full sentences', duration: 45, targetRpe: 5 },
     }
   }
   return {
     dedicatedDay: { activity: 'Light Conditioning Circuit — 5 rounds of 30s work / 45s rest', duration: 20, targetRpe: 5 },
-    postSession: { activity: 'Light LISS (incline walk) — conversational pace', duration: 15, targetRpe: 3 },
-    heavyDayBrief: { activity: 'Easy Cooldown Walk — conversational pace', duration: 8, targetRpe: 2 },
-    independentBlock: { activity: 'Light Walk or Mobility Flow — conversational pace', duration: 20, targetRpe: 3 },
-    restDay: { activity: 'Active Recovery Walk or Light Swim — conversational pace, easy effort', duration: 25, targetRpe: 3 },
+    postSession: { activity: 'Light LISS (incline walk) — conversational pace: you can talk in full sentences', duration: 15, targetRpe: 3 },
+    heavyDayBrief: { activity: 'Easy Cooldown Walk — conversational pace: you can talk in full sentences', duration: 8, targetRpe: 2 },
+    independentBlock: { activity: 'Light Walk or Mobility Flow — conversational pace: you can talk in full sentences', duration: 20, targetRpe: 3 },
+    restDay: { activity: 'Active Recovery Walk or Light Swim — easy, conversational pace: you can talk in full sentences', duration: 25, targetRpe: 3 },
   }
 }
 
@@ -6374,7 +6377,7 @@ function assignConditioningNotes(days: WorkoutDay[], profile: UserProfile, polic
   // And a pregnant beginner (22 Nov 2026, his "yes fix all four"): ACOG asks about 150 minutes a week of moderate
   // aerobic activity in pregnancy, and an easy walk is its gentlest form; the same two, the same optional words.
   if (noRestDayActivity && needsBeginnerSafeguards(profile) && recovery !== 'low') {
-    const walk = { activity: 'Easy walk — conversational pace', duration: 20, targetRpe: 3 }
+    const walk = { activity: 'Easy walk — conversational pace: you can talk in full sentences', duration: 20, targetRpe: 3 }
     const picked: string[] = []
     for (const d of restDayNames) {
       if (picked.length >= 2) break

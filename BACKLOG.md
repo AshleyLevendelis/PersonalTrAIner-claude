@@ -2,6 +2,22 @@
 
 Newest first. One line each.
 
+- [ ] **NO HEART-RATE NUMBER OR ZONE IN A CARDIO SESSION'S NAME, 5 DEC 2026 (Builder E9; the lead's CSCS ruling, CSCS
+  delegation).** The plan's conditioning names printed "~60-70% max HR", "120-140 BPM", "HR below 130 BPM" and "Zone 2", on
+  screen, on the watch's planned list and in the coach's plan summary, against the standing "never a target or zone" rule.
+  **The lead's ruling:** the prescription text uses effort words; an easy session carries the talk test ("conversational
+  pace: you can talk in full sentences"). **Basis (the lead's):** an age-estimated maximum is often 10-20 beats out, and a
+  number misleads anyone with a heart condition or on a beta-blocker; the talk test corrects itself. **Built:** every
+  `conditioningForGoal` name, the older beginner's walk and the generic light sessions; "Zone 2 Aerobic Base" is "Easy Aerobic
+  Base"; the quick-pick "Zone 2" is "Aerobic base" (logged "Aerobic Base Cardio", still Steady, RPE 5, so not called easy).
+  Intervals and every RPE, minute and round are unchanged. **Old plans and logs:** saved plans keep their names; nothing keys
+  on the old strings (grepped src, functions, watch, drivers): a planned session is logged under its own name, so an old plan
+  still matches its own logs; `effortWordsOnly` still strips the old figures for a health condition. NOT changed: the heart-rate
+  zones that describe a FINISHED workout (his 26 Nov ruling) and the watch's live zone. `test:why-cardio` gains three checks
+  (no number or zone in any name or note of a new plan across four goals with and without a health condition, the detector
+  proven on the old names; an easy session carries the talk test); `test:cardio-presets` and `verify:cardio-presets` follow the
+  new label. CSCS review: (1) the dose is unchanged, only the anchor moves from a number to the talk test; (2) takes nothing
+  away; (3) fundamentals untouched; (4) no floor or ceiling moved: RPE targets as before; (5) in scope.
 - [ ] **"WHY IS THIS CARDIO IN MY PLAN?" GETS THE APP'S REASON, WHAT IT BUILDS, HIS SPORT AND THE TALK TEST, 5 DEC 2026
   (Builder E9; the lead's CSCS ruling, CSCS delegation).** He asked "Why is zone 2 aerobic walk in my plan?" and the deployed
   coach said it was "on your recovery days" and "pumps blood and nutrients into your muscles to clear fatigue": not the app's
