@@ -86,7 +86,7 @@ const open = async (query, tab) => {
 /** The seven Home cells, in order: their spoken labels, which one carries the boundary, and the note under them. */
 const readHome = () => ev(`(() => {
   const names = ${JSON.stringify(DAY_NAMES)}
-  const cells = [...document.querySelectorAll('[role="img"][aria-label]')]
+  const cells = [...document.querySelectorAll('[data-home-day][aria-label]')]
     .filter(n => names.some(d => (n.getAttribute('aria-label') || '').startsWith(d + ':')))
   return {
     labels: cells.map(n => n.getAttribute('aria-label')),

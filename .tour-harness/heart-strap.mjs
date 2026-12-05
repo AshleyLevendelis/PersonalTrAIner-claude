@@ -22,7 +22,7 @@ const openSheet = async query => {
   await until(() => ev(`!!document.querySelector('[data-testid="open-profile"]')`), v => v === true, 120)
   await ev(`document.querySelector('[data-testid="open-profile"]')?.click()`)
   await until(() => ev(`!!document.querySelector('[data-profile-row="Schedule"]')`), v => v === true, 60)
-  await ev(`document.querySelector('[data-profile-row="Steps from your phone"]')?.click()`)
+  await ev(`document.querySelector('[data-profile-row="Heart rate & strap"]')?.click()`)
   await until(() => ev(`!!document.querySelector('[data-heart-strap]')`), v => v === true, 40)
   await wait(300)
 }
@@ -32,7 +32,7 @@ await go('&strap=1')
 await until(() => ev(`!!document.querySelector('[data-testid="open-profile"]')`), v => v === true, 120)
 await ev(`document.querySelector('[data-testid="open-profile"]')?.click()`)
 await until(() => ev(`!!document.querySelector('[data-profile-row="Schedule"]')`), v => v === true, 60)
-check('A1. outside the phone app, nothing offers a strap', (await ev(`!!document.querySelector('[data-heart-strap]') || !!document.querySelector('[data-profile-row="Steps from your phone"]')`)) === false)
+check('A1. outside the phone app, nothing offers a strap', (await ev(`!!document.querySelector('[data-heart-strap]') || !!document.querySelector('[data-profile-row="Heart rate & strap"]')`)) === false)
 
 console.log('\n  B. PAIRING ON THE PHONE')
 await ev(`localStorage.removeItem('fitplan_heart_strap')`)

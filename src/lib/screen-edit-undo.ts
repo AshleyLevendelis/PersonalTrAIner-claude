@@ -167,6 +167,7 @@ const emit = () => { for (const l of listeners) l() }
 
 export function publishScreenEdit(record: ScreenEditRecord | null): void {
   current = record
+  if (record) rememberScreenEdit(record)
   emit()
 }
 
@@ -180,3 +181,55 @@ export function useScreenEdit(): ScreenEditRecord | null {
     () => null,
   )
 }
+
+// --- THE LAST CHANGE, KEPT FOR THE ⋮ MENU (tidy-up item 8, his ruling 4 Dec 2026, "Build as recommended"). The line
+// goes after 8 seconds and used to take the record with it, so a change could not be put back a minute later though
+// Undo is good for ten. The newest change stays here until it is undone or replaced; the exercise ⋮ offers "Undo"
+// while it is inside its ten minutes, and says it is too late after that. The menu asks; the Undo LINE does the work,
+// with every rule it already has (a set logged since, a newer change, both weeks or neither), and says the outcome.
+let last: ScreenEditRecord | null = null
+const lastListeners = new Set<() => void>()
+const emitLast = () => { for (const l of lastListeners) l() }
+
+/** Kept whenever a change is published, so the ⋮ can still find it after the line goes. */
+function rememberScreenEdit(record: ScreenEditRecord): void { last = record; emitLast() }
+/** After a successful Undo: nothing left to take back. */
+export function forgetScreenEdit(id: number): void { if (last?.id === id) { last = null; emitLast() } }
+export function lastScreenEdit(): ScreenEditRecord | null { return last }
+/**
+ * A NEW PLAN OR ANOTHER PROFILE STARTS WITH NOTHING TO UNDO (the lead's review, 5 Dec 2026): the newest change is kept
+ * module-wide for the ⋮ menu, so App clears it whenever the profile it belongs to changes (New Plan makes a new one).
+ */
+export function forgetAllScreenEdits(): void {
+  current = null; last = null; pendingRequest = null
+  for (const l of listeners) l()
+  emitLast()
+}
+export function useLastScreenEdit(): ScreenEditRecord | null {
+  return useSyncExternalStore(
+    cb => { lastListeners.add(cb); return () => { lastListeners.delete(cb) } },
+    () => last,
+    () => null,
+  )
+}
+
+const MENU_UNDO_TOO_LATE = 'Too long ago to undo. Change it back from this menu.'
+/** What the ⋮ shows for the last change, at `now`: an Undo inside the window, a plain "too late" after it, else nothing. */
+export type MenuUndo = { kind: 'undo'; label: string } | { kind: 'too-late'; label: string } | null
+export function menuUndoFor(record: ScreenEditRecord | null, now: number): MenuUndo {
+  if (!record) return null
+  if (now - record.at > SCREEN_UNDO_WINDOW_MS) return { kind: 'too-late', label: MENU_UNDO_TOO_LATE }
+  return { kind: 'undo', label: `Undo: ${record.text.replace(/[.!]+$/, '')}` }
+}
+
+/** The ⋮'s tap: one request, taken by exactly one mounted Undo line (two can be mounted: today's card and the program). */
+let pendingRequest: number | null = null
+const requestListeners = new Set<() => void>()
+export function requestMenuUndo(): void {
+  if (!last) return
+  pendingRequest = last.id
+  for (const l of requestListeners) l()
+}
+/** A line takes the request (once): the id of the change to undo, or null when another line already took it. */
+export function takeMenuUndoRequest(): number | null { const id = pendingRequest; pendingRequest = null; return id }
+export function onMenuUndoRequest(fn: () => void): () => void { requestListeners.add(fn); return () => { requestListeners.delete(fn) } }

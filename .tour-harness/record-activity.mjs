@@ -73,7 +73,7 @@ check('A9. the first Start asked the phone for steps, distance, calories and hea
 const what = () => ev(`document.querySelector('[data-record-what]')?.textContent ?? ''`)
 // HIS PHONE TEST, 27 Nov 2026: "While the exercise is running I should be able to see my heart rate and the zone and
 // steps if applicable." No strap is paired here, so heart rate cannot be live, and the card says how it can be.
-check('A10. no strap: it says how to get live heart rate, and that the watch\'s fills in when it syncs', /Pair your strap for live heart rate: Profile, Steps from your phone, Heart rate strap\. Your watch’s heart rate fills in when it syncs\./.test((await what()) ?? ''), await what())
+check('A10. no strap: it says how to get live heart rate, and that the watch\'s fills in when it syncs', /Pair your strap for live heart rate: Profile, Phone & watch, Heart rate & strap\. Your watch’s heart rate fills in when it syncs\./.test((await what()) ?? ''), await what())
 check('A10b. ...the live heart tile shows a dash, never a number it does not have', (await ev(`document.querySelector('[data-record-live-heart]')?.textContent.trim() ?? null`)) === '–')
 check('A10c. steps count live while the phone is on him (the phone\'s own counter was started)', /Steps count live while the phone is on you\./.test((await what()) ?? '') && /"stepCounter":"start"/.test((await calls()) ?? ''), await what())
 await ev(`window.__stepsSend(250)`); await wait(200); await ev(`window.__stepsSend(187)`); await wait(400)

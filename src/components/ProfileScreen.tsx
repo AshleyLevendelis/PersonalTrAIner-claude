@@ -10,11 +10,13 @@
 // not retire — see that file's original doc comment for why).
 // ---------------------------------------------------------------------------
 
+import { TOUR_OPENS, useTourStage } from '@/lib/tour-stage'
 import { allergiesOf, allergyLine } from '@/lib/allergies'
 import { PAUSE_WORDS, planPausedSince, pausedForDueDateOf } from '@/lib/plan-pause'
 import { otherInjuryOutcome, PELVIC_PREGNANCY_LINE } from '@/lib/other-injury'
 import { likeClash, likeRefusal as likeRefusalWords } from '@/lib/named-food-clash'
-import { HURT_KINDS, type HurtKind } from '@/lib/edit-reason'
+import { HURT_KINDS, RED_FLAG_ADVICE, type HurtKind } from '@/lib/edit-reason'
+import { mentionsSymptom } from '@/lib/red-flag'
 import { HEALTH_CONDITION_OPTIONS, healthConditionsOf, hasHealthCondition, healthConditionLine, mealRestrictionsOf, isPregnant, pregnancyWeeksOn, DUE_DATE_ASK } from '@/lib/health-conditions'
 import { ENJOYED_ACTIVITY_OPTIONS } from '@/lib/pathway'
 import { RUNNING_GOAL_OPTIONS, isRunningGoal, raceDateWords } from '@/lib/running'
@@ -33,6 +35,7 @@ import { Badge } from '@/components/ui/badge'
 import { factText, factSourceLine, wontText, timingRuleEffect, APPLIES_AT_NEXT_REBUILD } from '@/lib/fact-display'
 import { Input } from '@/components/ui/input'
 import { ageOn, birthDateBounds, todayLocal } from '@/lib/body-units'
+import { MINIMUM_AGE } from '@/lib/minimum-age'
 import { Separator } from '@/components/ui/separator'
 import { InsightBanner } from '@/components/ui/insight-banner'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -40,7 +43,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Pencil, Trash2, Check, X, Plus, ChevronRight, Heart } from 'lucide-react'
 import { watchFavouriteNames, unmarkFavourite } from '@/lib/favourite-meals'
 import {
-  getAllFacts, getAllGoals, getAllContextFacts, createFact,
+  getAllFacts, getAllGoals, getAllContextFacts, createFact, createContextFact,
   deleteFactPermanently, deleteGoalPermanently, deleteContextFactPermanently,
   type UserFactRow, type UserGoalRow, type UserContextFactRow,
 } from '@/lib/memory-store'
@@ -102,6 +105,8 @@ const HealthWorkoutsSection = lazyWithReload(() => import('@/components/HealthSt
 const HealthSleepSection = lazyWithReload(() => import('@/components/HealthStepsSection').then(m => ({ default: m.HealthSleepSection })))
 const HeartStrapSection = lazyWithReload(() => import('@/components/HealthStepsSection').then(m => ({ default: m.HeartStrapSection })))
 const HealthReportSection = lazyWithReload(() => import('@/components/HealthStepsSection').then(m => ({ default: m.HealthReportSection })))
+const WatchAppSection = lazyWithReload(() => import('@/components/WatchAppSection').then(m => ({ default: m.WatchAppSection })))
+const PhoneAppNeededSection = lazyWithReload(() => import('@/components/WatchAppSection').then(m => ({ default: m.PhoneAppNeededSection })))
 const RemindersSection = lazyWithReload(() => import('@/components/RemindersSection').then(m => ({ default: m.RemindersSection })))
 
 const GENDER_OPTIONS = [{ value: 'male', label: 'Male' }, { value: 'female', label: 'Female' }]
@@ -189,6 +194,8 @@ interface ProfileScreenProps {
   onRevealSpeedChange: (speed: RevealSpeed) => void
   /** Opens App.tsx's existing New Plan confirm dialog — the footer's only job. */
   onNewPlan: () => void
+  /** App > Replay the tour (4 Dec 2026): Profile's App group offers it beside the gear's. */
+  onReplayTour?: () => void
   /** Pause or resume the plan (his ruling 14 Nov 2026, "Add a pause"); null when done, else the sentence to show. */
   onPlanPause?: (pause: boolean) => Promise<string | null>
   /**
@@ -224,6 +231,87 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 /**
+ * ADD A MEMORY BY HAND (tidy-up item 10, his ruling 4 Dec 2026, "Build as recommended"): only the coach could add one.
+ * Saved in his words as a note (the same kind the coach keeps: it shapes how the coach talks, never the plan), listed
+ * below with Edit and Delete. Something that belongs in a row the plan and meals follow (an allergy, a food to avoid)
+ * is pointed there, never refused: the note is still his to keep.
+ */
+export const MEMORY_ADD_PLACEHOLDER = 'Something your trainer should know'
+export function memoryRowHint(text: string): string | null {
+  if (/\b(allerg\w*|anaphyla\w*|epipen|coeliac|celiac)\b/i.test(text)) return 'An allergy also goes on Profile, Food, Allergies, so your meals follow it.'
+  if (/\b(intoleran\w*|don'?t eat|do not eat|never eat|can'?t eat)\b/i.test(text)) return 'A food you never eat also goes on Profile, Food, Foods to avoid, so your meals follow it.'
+  if (MEMORY_PAIN.test(text)) return 'An injury also goes on Profile, Injuries & health, so your plan works around it.'
+  return null
+}
+/**
+ * A NOTE ABOUT PAIN IS TRIAGED FIRST (the lead's review, 5 Dec 2026; his 15 Sep ruling, "pain is triaged before it is
+ * acted on, everywhere it is reported"): the app's three answers (HURT_KINDS). Sharp, one-sided or getting worse gets
+ * RED_FLAG_ADVICE and NOTHING is saved; the other two save the note with where each goes next.
+ */
+// THE APP'S OWN WORDS FOR IT (the lead's second review): a symptom (red-flag.ts, mentionsSymptom: chest tightness, dizzy,
+// numb, short of breath, a swollen calf, bleeding...) goes to RED_FLAG_ADVICE at once, as the chat does; other pain
+// words get the three-way question.
+const MEMORY_PAIN = /\b(injur\w*|hurts?|hurting|pain\w*|sore|ache\w*|aching|tweak\w*|strain\w*|sprain\w*|niggle\w*|twinge\w*|throbb\w*|burning|stiff\w*|torn|tear|pulled)\b/i
+export const MEMORY_NIGGLE_LINE = 'For a few easier days on that area, tell the chat which part it is.'
+function AddMemoryBox({ profileId, onSaved }: { profileId: string; onSaved: () => Promise<void> }) {
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
+  const [askingHurt, setAskingHurt] = useState(false)
+  const save = async (hurt: HurtKind | null = null) => {
+    const t = text.trim()
+    if (!t || busy) return
+    if (!hurt && mentionsSymptom(t)) { setAskingHurt(false); setNote({ ok: true, text: RED_FLAG_ADVICE }); return }
+    if (!hurt && MEMORY_PAIN.test(t)) { setAskingHurt(true); setNote(null); return }
+    setAskingHurt(false)
+    if (hurt === 'red_flag') { setNote({ ok: true, text: RED_FLAG_ADVICE }); return }
+    setBusy(true)
+    let saved = false
+    try {
+      await createContextFact({ profileId, source: 'manual', rawPhrase: t, displayText: t })
+      saved = true
+      setText('')
+      const hint = hurt === 'niggle' ? MEMORY_NIGGLE_LINE : memoryRowHint(t)
+      setNote({ ok: true, text: hint ? `Saved. ${hint}` : 'Saved. Your Personal TrAIner reads it before every reply.' })
+      // THE SAVE AND THE LIST ARE TWO THINGS (the lead's review): a list that fails to refresh never reads as a failed
+      // save, and the box is already empty, so a retry cannot save it twice.
+      await onSaved().catch(err => {
+        console.error('[profile] the memory list did not refresh', err)
+        setNote({ ok: true, text: "Saved. The list didn't refresh, so it shows next time you open this." })
+      })
+    } catch (err) {
+      console.error('[profile] adding a memory failed', err)
+      if (!saved) setNote({ ok: false, text: "That didn't save. Check your connection and try again." })
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="space-y-1.5" data-testid="memory-add">
+      <div className="flex gap-2">
+        <Input value={text} onChange={e => { setText(e.target.value); setNote(null); setAskingHurt(false) }} onKeyDown={e => { if (e.key === 'Enter') void save() }}
+          placeholder={MEMORY_ADD_PLACEHOLDER} aria-label={MEMORY_ADD_PLACEHOLDER} maxLength={300} className="h-11 min-w-0 flex-1 text-sm" data-testid="memory-add-input" />
+        <Button size="icon" className="size-11 shrink-0" disabled={!text.trim() || busy} onClick={() => void save()} aria-label="Remember this" data-testid="memory-add-save">
+          <Plus className="size-4" />
+        </Button>
+      </div>
+      {askingHurt && (
+        <div role="group" aria-label="What kind of pain is it?" className="space-y-1.5" data-testid="memory-hurt">
+          <p className="text-xs text-muted-foreground">What kind is it?</p>
+          {HURT_KINDS.map(h => (
+            <Button key={h.kind} variant="outline" className="h-11 w-full justify-start text-[0.8125rem]" disabled={busy} data-hurt-kind={h.kind} onClick={() => void save(h.kind)}>{h.label}</Button>
+          ))}
+        </div>
+      )}
+      {note && <p role="status" className={`text-xs ${note.ok ? 'text-muted-foreground' : 'text-destructive'}`} data-testid="memory-add-note">{note.text}</p>}
+    </div>
+  )
+}
+
+/** What Start a new plan does, said beside it (4 Dec 2026). True to App's confirm: nothing is deleted. */
+export const NEW_PLAN_LINE = "Answers setup again and builds a fresh plan. Your current plan and history stay saved but can't be opened from here."
+
+/**
  * ONE OF FOUR — design handoff 2d (10 Oct 2026). Profile was four collapsible
  * groups with every editor inside; it is now four titled lists of rows, each
  * row showing the current answer and opening the editors it names on a page
@@ -252,7 +340,9 @@ function SheetRow({ label, value, onOpen }: { label: string; value: string; onOp
       data-profile-row={label}
     >
       <span className="shrink-0 text-[0.875rem]">{label}</span>
-      <span className="ml-auto min-w-0 truncate whitespace-nowrap text-[0.8125rem] text-muted-foreground">{value}</span>
+      {/* TWO LINES, NOT ONE (4 Dec 2026): "Injuries & health" is a longer label, and a running ease-off ("Easing off
+          your knees until 22 Sep") must stay readable beside it, not be cut off (verify:profile-temporary 2c). */}
+      <span className="ml-auto line-clamp-2 min-w-0 break-words py-1.5 text-right text-[0.8125rem] leading-snug text-muted-foreground">{value}</span>
       <ChevronRight className="size-4 shrink-0 text-[color:var(--text-dim)]" aria-hidden />
     </button>
   )
@@ -266,12 +356,14 @@ type ProfileSheet =
   | 'schedule' | 'equipment' | 'lifts' | 'style' | 'exavoid'
   | 'allergies' | 'diet' | 'likes' | 'avoid' | 'meals'
   | 'tone' | 'remembers' | 'appearance' | 'reminders' | 'account' | 'health' | 'testing'
+  | 'activity' | 'numbers' | 'pause' | 'heart' | 'watchdata' | 'watch' | 'phoneapp'
 
 const SHEET_TITLE: Record<ProfileSheet, string> = {
-  body: 'Height & weight', goal: 'Goal', injuries: 'Injuries',
+  body: 'Height & weight', goal: 'Goal', injuries: 'Injuries & health',
   schedule: 'Schedule', equipment: 'Equipment', lifts: 'Known lifts', style: 'Style & recovery', exavoid: 'Exercises to avoid',
+  activity: 'Daily activity', numbers: 'Calories & macros', pause: 'Pause my plan', heart: 'Heart rate & strap', watchdata: 'Watch workouts & sleep', watch: 'Watch app', phoneapp: 'Phone & watch',
   allergies: 'Allergies', diet: 'Diet', likes: 'Foods you like', avoid: 'Foods to avoid', meals: 'Meals & shopping',
-  tone: 'Reply speed', remembers: 'What your Personal TrAIner remembers', appearance: 'Appearance', reminders: 'Reminders', account: 'Account', health: 'Steps from your phone', testing: 'Help test the app',
+  tone: 'Chat replies', remembers: 'What it remembers', appearance: 'Appearance', reminders: 'Reminders', account: 'Account', health: 'Steps', testing: 'Help test the app',
 }
 
 /** A deep link names a section; this is the sheet that holds it, so its scroll still lands. */
@@ -280,7 +372,7 @@ const SHEET_FOR_SECTION: Record<NonNullable<ProfileScreenProps['initialSection']
   // Nutrition's swap list links here: "Add a meal you already eat" (11 Nov 2026).
   myMeals: 'likes',
   // The corner heart (25 Nov 2026) opens the strap's row, in the phone's health sheet.
-  health: 'health',
+  health: 'heart',
   // The tester invite link (?tester=1) and the bug button's way back (tester toolkit, 25 Nov 2026).
   testing: 'testing',
 }
@@ -298,7 +390,8 @@ const SHEET_FOR_SECTION: Record<NonNullable<ProfileScreenProps['initialSection']
  */
 function DateOfBirthField({ dateOfBirth, age, onSave }: { dateOfBirth?: string | null; age?: number; onSave: (dateOfBirth: string, age: number) => void }) {
   const today = todayLocal()
-  const { min, max } = birthDateBounds(today, 13, 100)
+  // FROM 16, AS SETUP STOPS (his 26 Nov "16+" ruling, applied to Profile 4 Dec 2026): it allowed 13-15 here.
+  const { min, max } = birthDateBounds(today, MINIMUM_AGE, 100)
   const [input, setInput] = useState(dateOfBirth ?? '')
   const [refused, setRefused] = useState(false)
   useEffect(() => { setInput(dateOfBirth ?? '') }, [dateOfBirth])
@@ -306,7 +399,7 @@ function DateOfBirthField({ dateOfBirth, age, onSave }: { dateOfBirth?: string |
   const commit = (v: string) => {
     setInput(v)
     const a = v ? ageOn(v, today) : null
-    const ok = a != null && a >= 13 && a <= 100
+    const ok = a != null && a >= MINIMUM_AGE && a <= 100
     setRefused(v !== '' && !ok)
     if (ok && v !== dateOfBirth) onSave(v, a!)
   }
@@ -315,7 +408,7 @@ function DateOfBirthField({ dateOfBirth, age, onSave }: { dateOfBirth?: string |
       <Input id="profile-dob" type="date" min={min} max={max} value={input} aria-label="Date of birth"
         onChange={e => commit(e.target.value)} className="h-11 w-44 text-sm" />
       <span className="text-xs text-muted-foreground" data-testid="profile-dob-age">
-        {refused ? 'Pick a date that makes you between 13 and 100.'
+        {refused ? (picked != null && picked < MINIMUM_AGE ? `This app is for ${MINIMUM_AGE} and over.` : `Pick a date that makes you between ${MINIMUM_AGE} and 100.`)
           : picked != null ? `${picked} years`
           : age != null ? `${age} years. Pick your date of birth to keep it up to date.` : 'Not set'}
       </span>
@@ -593,7 +686,7 @@ function factEffect(fact: UserFactRow): string {
   return APPLIES_AT_NEXT_REBUILD
 }
 
-export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onProfileChanged, onPlanInvalidated, activeAdaptations, endingAdaptationId, onEndAdaptation, onCeilingsCorrected, onMemoryChanged, initialSection, revealSpeed, onRevealSpeedChange, onNewPlan, onPlanPause, exercisePlan, planBan, backLabel = 'Back', calorieTarget, kit, myMeals, onEquipmentChoiceChanged }: ProfileScreenProps) {
+export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onProfileChanged, onPlanInvalidated, activeAdaptations, endingAdaptationId, onEndAdaptation, onCeilingsCorrected, onMemoryChanged, initialSection, revealSpeed, onRevealSpeedChange, onNewPlan, onReplayTour, onPlanPause, exercisePlan, planBan, backLabel = 'Back', calorieTarget, kit, myMeals, onEquipmentChoiceChanged }: ProfileScreenProps) {
   const [pauseBusy, setPauseBusy] = useState(false)
   const [pauseNote, setPauseNote] = useState<string | null>(null)
   // Read once on mount: the store is the owner, this is the control's echo of
@@ -1225,6 +1318,15 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
     if (!open) { setSheet(null); return }
     setSheet(initialSection ? SHEET_FOR_SECTION[initialSection] : null)
   }, [open, initialSection])
+  // THE TOUR'S PROFILE STOPS OPEN WHAT THEY DESCRIBE (tidy-up, 4 Dec 2026): Reminders, and in the phone app the Watch
+  // app sheet (the website's Phone & watch is one "Needs the phone app" sheet, and its stop is not shown there).
+  const tourStage = useTourStage()
+  useEffect(() => {
+    if (!open || !tourStage) return
+    if (tourStage === TOUR_OPENS.reminders) setSheet('reminders')
+    else if (tourStage === TOUR_OPENS.phoneWatch) setSheet(healthPlatform ? 'watch' : 'phoneapp')
+    else if (tourStage === TOUR_OPENS.profile) setSheet(null)
+  }, [open, tourStage]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // To one decimal everywhere Profile prints it, as Home does (2 Nov 2026; whole-app test §4).
   const nowKg = latestWeightKg != null && latestWeightKg > 0 ? Number(latestWeightKg.toFixed(1)) : profile.weight_kg ?? null
@@ -1243,6 +1345,31 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
 
   // WHAT EACH SHEET HOLDS. Every editor the old four collapsible groups held
   // is in exactly one of these; test:profile-groups holds that list.
+  // PAUSE MY PLAN, its own sheet in Training (4 Dec 2026): it sat in a footer beside Start a new plan.
+  const pauseBlock = (): React.ReactNode => {
+    if (!onPlanPause) return null
+
+            // The pause as every screen reads it, so a due-date pause (his ruling 22 Nov 2026, "A") shows here too.
+            const pausedSince = planPausedSince(profileId) ?? profile.plan_paused_since ?? null
+            const forDueDate = pausedForDueDateOf(profileId)
+            return (
+            <div className="space-y-1" data-testid="plan-pause-row">
+              <Button
+                variant="outline"
+                className="hit-slop-44 h-11 w-full"
+                disabled={pauseBusy}
+                data-testid={pausedSince ? 'plan-resume-profile' : 'plan-pause-profile'}
+                onClick={async () => { setPauseBusy(true); setPauseNote(await onPlanPause(!pausedSince)); setPauseBusy(false) }}
+              >
+                {pauseBusy ? 'Saving…' : pausedSince ? (forDueDate ? PAUSE_WORDS.dueDateResume : PAUSE_WORDS.resume) : PAUSE_WORDS.pause}
+              </Button>
+              <p className="text-xs text-muted-foreground" data-testid="plan-pause-note">
+                {pauseNote ?? (pausedSince ? (forDueDate ? PAUSE_WORDS.dueDateLine : PAUSE_WORDS.paused(pausedSince)) : 'Nothing is due or counted as missed while paused, and meals carry on.')}
+              </p>
+            </div>
+            )
+  }
+
   const sheetBody = (s: ProfileSheet): React.ReactNode => {
     switch (s) {
       case 'body': return (
@@ -1772,6 +1899,14 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
       case 'style': return (
         <div className="space-y-3 text-sm">
             <Row label="Style"><EditableSelectField value={profile.training_style ?? ''} options={styleOptionsFor(profile.training_style)} onSave={v => savePatch({ training_style: v as TrainingStyle })} /></Row>
+            <Row label="Recovery capacity"><EditableSelectField value={profile.recovery_capacity} options={RECOVERY_OPTIONS} onSave={v => savePatch({ recovery_capacity: v })} /></Row>
+            <Row label="Conditioning"><EditableSelectField value={profile.conditioning_preference} options={CONDITIONING_PREF_OPTIONS} onSave={v => savePatch({ conditioning_preference: v })} /></Row>
+        </div>
+      )
+      // DAILY ACTIVITY (4 Dec 2026, his "Build as recommended"): activity level and the steps goal set calories and
+      // Home's steps ring, not training, so they left "Style & recovery" for a row of their own under Body & goals.
+      case 'activity': return (
+        <div className="space-y-3 text-sm">
             <Row label="Activity level"><EditableSelectField value={profile.activity_level} options={ACTIVITY_OPTIONS} onSave={v => savePatch({ activity_level: v })} /></Row>
             {/* Directly under Activity level, because that is what it
                 overrides. The placeholder shows the band that activity level
@@ -1788,8 +1923,6 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
                 onSave={n => savePatch({ daily_step_target: n })}
               />
             </Row>
-            <Row label="Recovery capacity"><EditableSelectField value={profile.recovery_capacity} options={RECOVERY_OPTIONS} onSave={v => savePatch({ recovery_capacity: v })} /></Row>
-            <Row label="Conditioning"><EditableSelectField value={profile.conditioning_preference} options={CONDITIONING_PREF_OPTIONS} onSave={v => savePatch({ conditioning_preference: v })} /></Row>
         </div>
       )
       case 'exavoid': return (
@@ -1982,13 +2115,6 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
             {/* HOW MUCH HE IS HAPPY TO REPEAT (his 13 Nov 2026 strategy, slice 4e). Read by the day search's variety
                 keys only, never past the day's targets. */}
             <Row label="Meal variety"><EditableSelectField value={profile.meal_variety ?? 'variety'} options={MEAL_VARIETY_OPTIONS} onSave={v => savePatch({ meal_variety: v as 'variety' | 'some' | 'same' })} /></Row>
-            {/* THE STARTER TIER (slice 4b): off hides calories and macros on Nutrition and Home. */}
-            <Row label="Show numbers">
-              <Button size="sm" variant={profile.show_numbers !== false ? 'default' : 'outline'} className="h-11 text-xs" data-testid="profile-show-numbers"
-                onClick={() => savePatch({ show_numbers: profile.show_numbers === false })}>
-                {profile.show_numbers !== false ? 'Yes' : 'No'}
-              </Button>
-            </Row>
             {/* MEALS COOKED FOR HIM ELSEWHERE (Ashley, 11 Nov 2026). Saved before it is believed, on its own road:
                 a tap that did not save is put back and says so (saveMealsElsewhere), never the quiet savePatch. */}
             <MealsElsewhereSection
@@ -2020,6 +2146,20 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
             <Row label="Breakfast style"><EditableSelectField value={profile.breakfast_style ?? 'cooked'} options={BREAKFAST_STYLE_OPTIONS} onSave={v => savePatch({ breakfast_style: v })} /></Row>
         </div>
       )
+      // CALORIES & MACROS (4 Dec 2026): the "Show numbers" switch was inside Meals & shopping, where nobody looking
+      // for it would look. Its own row in Food, its state on the row.
+      case 'numbers': return (
+        <div className="space-y-3 text-sm">
+            {/* THE STARTER TIER (slice 4b): off hides calories and macros on Nutrition and Home. */}
+            <Row label="Show numbers">
+              <Button size="sm" variant={profile.show_numbers !== false ? 'default' : 'outline'} className="h-11 text-xs" data-testid="profile-show-numbers"
+                onClick={() => savePatch({ show_numbers: profile.show_numbers === false })}>
+                {profile.show_numbers !== false ? 'Yes' : 'No'}
+              </Button>
+            </Row>
+            <p className="text-xs text-muted-foreground">Off hides calories, macros and their rings on Nutrition and Home. Your plan is still built to them.</p>
+        </div>
+      )
       case 'tone': return (
         <>
         {/* REPLY SPEED IS NOT A REMEMBERED FACT. It lived inside the
@@ -2028,7 +2168,6 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
             control that appeared only once something unrelated existed.
             Hoisted out; the notes keep their own conditional block. */}
         <div className="space-y-2">
-          <h3 className="ds-label">Tone</h3>
           <div>
             <p className="text-sm font-medium">Chat reveal speed</p>
             <p className="mt-0.5 text-xs text-muted-foreground">How fast your Personal TrAIner's replies type out — Off shows them instantly</p>
@@ -2059,6 +2198,7 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
       )
       case 'remembers': return (
         <div className="space-y-4">
+        {profileId && <AddMemoryBox profileId={profileId} onSaved={async () => { await reload(); await onMemoryChanged() }} />}
         {loading && <p className="text-sm text-muted-foreground">Loading…</p>}
         {grouped.length > 0 && (
           <div ref={factsRef} className="space-y-4">
@@ -2129,7 +2269,7 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
           </div>
         )}
         {!loading && goals.length === 0 && grouped.length === 0 && contextFacts.length === 0 && (
-          <p className="text-sm text-muted-foreground">Nothing recorded yet — state a preference, goal, or constraint in chat and it'll show up here.</p>
+          <p className="text-sm text-muted-foreground">Nothing recorded yet — add something above, or say it in the chat and it'll show up here.</p>
         )}
         </div>
       )
@@ -2139,7 +2279,24 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
         </>
       )
       case 'health': return (
-        <>{healthPlatform && <Suspense fallback={null}><HealthStepsSection platform={healthPlatform} onChanged={setHealthOn} /><HealthHeartSection platform={healthPlatform} /><HealthWorkoutsSection platform={healthPlatform} /><HealthSleepSection platform={healthPlatform} /><HeartStrapSection /><HealthReportSection /></Suspense>}</>
+        <>{healthPlatform && <Suspense fallback={null}><HealthStepsSection platform={healthPlatform} onChanged={setHealthOn} /></Suspense>}</>
+      )
+      // PHONE & WATCH (4 Dec 2026, his "Build as recommended"): the one "Steps from your phone" row hid heart rate, the
+      // strap, watch workouts, sleep and the watch report. One row each now, the same sections, moved.
+      case 'heart': return (
+        <>{healthPlatform && <Suspense fallback={null}><HealthHeartSection platform={healthPlatform} /><HeartStrapSection /></Suspense>}</>
+      )
+      case 'watchdata': return (
+        <>{healthPlatform && <Suspense fallback={null}><HealthWorkoutsSection platform={healthPlatform} /><HealthSleepSection platform={healthPlatform} /></Suspense>}</>
+      )
+      case 'watch': return (
+        <>{healthPlatform && <Suspense fallback={null}><WatchAppSection platform={healthPlatform} /><HealthReportSection /></Suspense>}</>
+      )
+      case 'phoneapp': return (
+        <Suspense fallback={null}><PhoneAppNeededSection /></Suspense>
+      )
+      case 'pause': return (
+        <>{pauseBlock()}</>
       )
       case 'testing': return (
         <>{profile.id && <TesterSection profileId={profile.id} since={profile.tester_since} onChanged={since => onProfileChanged({ tester_since: since })} />}</>
@@ -2243,7 +2400,8 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
             <ProfileGroup label="Body & goals">
               <SheetRow label="Height & weight" value={[profile.height_cm ? `${profile.height_cm} cm` : null, nowKg != null ? `${nowKg} kg` : null].filter(Boolean).join(' · ') || 'Not set'} onOpen={() => setSheet('body')} />
               <SheetRow label="Goal" value={[GOAL_OPTIONS.find(o => o.value === profile.fitness_goal)?.label, goalKg != null ? `${goalKg} kg` : null].filter(Boolean).join(' → ') || 'Not set'} onOpen={() => setSheet('goal')} />
-              <SheetRow label="Injuries" value={listOrNone([...activeChangeLines(activeAdaptations ?? [], 'injury', getAppNow(profileId)), ...injuryCodes.map(code => INJURY_OPTIONS.find(o => o.value === code)?.label ?? code), ...unrecognisedInjuries, ...HEALTH_CONDITION_OPTIONS.filter(o => healthConditionsOf(profile).includes(o.value)).map(o => o.label)], 'None')} onOpen={() => setSheet('injuries')} />
+              <SheetRow label="Daily activity" value={[ACTIVITY_OPTIONS.find(o => o.value === profile.activity_level)?.label, `${(profile.daily_step_target ?? derivedStepsTargetFor(profile.activity_level)).toLocaleString()} steps`].filter(Boolean).join(' · ')} onOpen={() => setSheet('activity')} />
+              <SheetRow label="Injuries & health" value={listOrNone([...activeChangeLines(activeAdaptations ?? [], 'injury', getAppNow(profileId)), ...injuryCodes.map(code => INJURY_OPTIONS.find(o => o.value === code)?.label ?? code), ...unrecognisedInjuries, ...HEALTH_CONDITION_OPTIONS.filter(o => healthConditionsOf(profile).includes(o.value)).map(o => o.label)], 'None')} onOpen={() => setSheet('injuries')} />
             </ProfileGroup>
 
             <ProfileGroup label="Training">
@@ -2258,6 +2416,7 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
                   has to guess the location of. */}
               <SheetRow label="Exercises to avoid" value={listOrNone(exerciseDislikeValues, 'None')} onOpen={() => setSheet('exavoid')} />
               <SheetRow label="Style & recovery" value={styleOptionsFor(profile.training_style).find(o => o.value === profile.training_style)?.label ?? 'Not set'} onOpen={() => setSheet('style')} />
+              {onPlanPause && <SheetRow label="Pause my plan" value={(planPausedSince(profileId) ?? profile.plan_paused_since) ? 'Paused' : 'Off'} onOpen={() => setSheet('pause')} />}
             </ProfileGroup>
 
             <ProfileGroup label="Food">
@@ -2266,16 +2425,35 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
               <SheetRow label="Diet" value={listOrNone((profile.dietary_preferences ?? []).map(v => DIETARY_OPTIONS.find(o => o.value === v)?.label ?? v), 'No restrictions')} onOpen={() => setSheet('diet')} />
               <SheetRow label="Foods you like" value={listOrNone(foodLikeValues, 'None yet')} onOpen={() => setSheet('likes')} />
               <SheetRow label="Foods to avoid" value={listOrNone(hardFoodDislikeValues, 'None')} onOpen={() => setSheet('avoid')} />
+              <SheetRow label="Calories & macros" value={profile.show_numbers !== false ? 'Shown' : 'Hidden'} onOpen={() => setSheet('numbers')} />
               <SheetRow label="Meals & shopping" value={`Shop ${shopDayChoice === 'auto' ? defaultShopDay(exercisePlan) : shopDayChoice}`} onOpen={() => setSheet('meals')} />
             </ProfileGroup>
 
-            <ProfileGroup label="Personal TrAIner & app">
-              <SheetRow label="Reply speed" value={revealSpeed[0].toUpperCase() + revealSpeed.slice(1)} onOpen={() => setSheet('tone')} />
-              <SheetRow label="Remembers" value={loading ? '…' : `${rememberedCount} thing${rememberedCount === 1 ? '' : 's'}`} onOpen={() => setSheet('remembers')} />
-              <SheetRow label="Appearance" value={THEME_PREVIEWS[appearance.theme]?.label ?? ''} onOpen={() => setSheet('appearance')} />
+            {/* REGROUPED 4 Dec 2026 (his "Build as recommended"): every row is named as the sheet it opens, the coach's
+                three together, the phone and watch's five as rows of their own, and the app's own settings last. */}
+            <ProfileGroup label="Your Personal TrAIner">
+              <SheetRow label="What it remembers" value={loading ? '…' : `${rememberedCount} thing${rememberedCount === 1 ? '' : 's'}`} onOpen={() => setSheet('remembers')} />
               {profile.id && <SheetRow label="Reminders" value={remindersValue ?? ''} onOpen={() => setSheet('reminders')} />}
+              <SheetRow label="Chat replies" value={revealSpeed === 'off' ? 'Instant' : `Type out · ${revealSpeed[0].toUpperCase() + revealSpeed.slice(1)}`} onOpen={() => setSheet('tone')} />
+            </ProfileGroup>
+
+            <ProfileGroup label="Phone & watch">
+              {healthPlatform ? (<>
+                <SheetRow label="Steps" value={healthOn ? `On · ${healthPlatform === 'ios' ? 'Apple Health' : 'Health Connect'}` : 'Off'} onOpen={() => setSheet('health')} />
+                <SheetRow label="Heart rate & strap" value="" onOpen={() => setSheet('heart')} />
+                <SheetRow label="Watch workouts & sleep" value="" onOpen={() => setSheet('watchdata')} />
+                {/* On an iPhone the app is not there yet, but the report of what the watch shares is: the row says so (the lead's
+                    review, 5 Dec 2026: "Android only" hid it). */}
+                <SheetRow label="Watch app" value={healthPlatform === 'android' ? 'How to get it' : 'Not on iPhone yet · watch report'} onOpen={() => setSheet('watch')} />
+              </>) : (
+                <SheetRow label="Phone & watch" value="Needs the phone app" onOpen={() => setSheet('phoneapp')} />
+              )}
+            </ProfileGroup>
+
+            <ProfileGroup label="App">
+              <SheetRow label="Appearance" value={THEME_PREVIEWS[appearance.theme]?.label ?? ''} onOpen={() => setSheet('appearance')} />
+              {onReplayTour && <SheetRow label="Replay the tour" value="" onOpen={() => { onOpenChange(false); onReplayTour() }} />}
               {profile.id && <SheetRow label="Help test the app" value={profile.tester_since ? 'On' : 'Off'} onOpen={() => setSheet('testing')} />}
-              {healthPlatform && <SheetRow label="Steps from your phone" value={healthOn ? `On · ${healthPlatform === 'ios' ? 'Apple Health' : 'Health Connect'}` : 'Off'} onOpen={() => setSheet('health')} />}
             </ProfileGroup>
 
         {/* Audit §1.4 — there was neither of these. "New Plan" cleared the
@@ -2295,6 +2473,16 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
                 {dataBusy === 'export' ? 'Gathering…' : 'Download my data'}
               </Button>
               {exportNote && <p className="text-[0.6875rem] leading-snug text-muted-foreground">{exportNote}</p>}
+            </div>
+
+            {/* START A NEW PLAN (4 Dec 2026, his "Build as recommended"): it was drawn as red as Delete everything, in a
+                footer of its own. It deletes nothing, so it is a plain button here, with what it really does said
+                beside it; its confirm (App) still names what is left behind. Only Delete everything stays red. */}
+            <div className="space-y-1.5 pt-3" style={{ borderTop: '1px solid var(--hairline)' }}>
+              <Button variant="outline" className="hit-slop-44 h-11 w-full" data-testid="profile-new-plan" onClick={() => { onOpenChange(false); onNewPlan() }}>
+                Start a new plan…
+              </Button>
+              <p className="text-[0.6875rem] leading-snug text-muted-foreground">{NEW_PLAN_LINE}</p>
             </div>
 
             <div className="space-y-1.5 pt-3" style={{ borderTop: '1px solid var(--hairline)' }}>
@@ -2344,46 +2532,6 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
           </div>
         </div>
 
-        {/* THE FOOTER. "New Plan" moved here from the gear menu — it is the
-            most consequential thing a person can do from a settings surface
-            (a brand-new profile row; the old plan, its adaptations and its
-            history are left behind), and it sat in a dropdown between
-            "Profile" and "Replay the tour" as if it were the same weight of
-            action. Moved, not copied: the menu no longer offers it. The
-            confirm dialog it opens is unchanged, and still names what is
-            lost. */}
-        <div className="pt-1 space-y-2" style={{ borderTop: '1px solid var(--hairline)' }}>
-          {/* A PLAN PAUSE (his ruling 14 Nov 2026, "Add a pause"): nothing due, nothing missed, no workout reminders;
-              meals carry on. One function with today's card and the coach (App's handlePlanPause). */}
-          {onPlanPause && (() => {
-            // The pause as every screen reads it, so a due-date pause (his ruling 22 Nov 2026, "A") shows here too.
-            const pausedSince = planPausedSince(profileId) ?? profile.plan_paused_since ?? null
-            const forDueDate = pausedForDueDateOf(profileId)
-            return (
-            <div className="space-y-1" data-testid="plan-pause-row">
-              <Button
-                variant="outline"
-                className="hit-slop-44 h-11 w-full"
-                disabled={pauseBusy}
-                data-testid={pausedSince ? 'plan-resume-profile' : 'plan-pause-profile'}
-                onClick={async () => { setPauseBusy(true); setPauseNote(await onPlanPause(!pausedSince)); setPauseBusy(false) }}
-              >
-                {pauseBusy ? 'Saving…' : pausedSince ? (forDueDate ? PAUSE_WORDS.dueDateResume : PAUSE_WORDS.resume) : PAUSE_WORDS.pause}
-              </Button>
-              <p className="text-xs text-muted-foreground" data-testid="plan-pause-note">
-                {pauseNote ?? (pausedSince ? (forDueDate ? PAUSE_WORDS.dueDateLine : PAUSE_WORDS.paused(pausedSince)) : 'Nothing is due or counted as missed while paused, and meals carry on.')}
-              </p>
-            </div>
-            )
-          })()}
-          <Button
-            variant="outline"
-            className="hit-slop-44 h-11 w-full border-destructive/40 text-destructive"
-            onClick={() => { onOpenChange(false); onNewPlan() }}
-          >
-            Start a new plan…
-          </Button>
-        </div>
           </>
         )}
       </DialogContent>

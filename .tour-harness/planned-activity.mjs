@@ -146,7 +146,7 @@ await ev(`location.hash = '#/tab/dashboard'`); await wait(3500)
 const homeBefore = await homeSession()
 check('H1. Home names today\'s walk as today\'s session, not a rest day', !!homeBefore && homeBefore.includes(want.activity) && homeBefore.includes(`${want.duration} min`) && !/Rest day/.test(homeBefore), homeBefore)
 check('H2. ...and counts the walking days as sessions (not "0 of 0")', !!homeBefore && !/0 of 0/.test(homeBefore), homeBefore)
-const homeCell = await ev(`(() => { const n = [...document.querySelectorAll('[role="img"][aria-label]')].find(x => (x.getAttribute('aria-label') || '').startsWith(${JSON.stringify(want.day + ':')})); return n ? n.getAttribute('aria-label') : null })()`)
+const homeCell = await ev(`(() => { const n = [...document.querySelectorAll('[data-home-day][aria-label]')].find(x => (x.getAttribute('aria-label') || '').startsWith(${JSON.stringify(want.day + ':')})); return n ? n.getAttribute('aria-label') : null })()`)
 check('H2b. ...and the strip shows the walk day as a session due, not active recovery', homeCell === `${want.day}: due`, homeCell)
 await ev(`location.hash = '#/tab/exercise'`); await wait(3000)
 

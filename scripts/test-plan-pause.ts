@@ -15,6 +15,7 @@ import type { WorkoutDay } from '../src/lib/types'
 
 let failures = 0
 let ran = 0
+import { todayStartBlockedBy } from '../src/lib/one-page'
 const check = (name: string, ok: boolean, detail?: unknown) => {
   ran++
   if (ok) console.log(`  ok: ${name}`)
@@ -84,7 +85,8 @@ console.log('\n3. One function pauses and resumes, from every surface')
   const today = read('src/components/exercise/TodayPanel.tsx')
   check('today\'s card stops offering the session and offers Resume', /const pausedToday = todayCell\?\.state === 'paused'/.test(today) && /const notThisSession = !!swappedToday \|\| !!setAsideToday \|\| pausedToday/.test(today) && /setResumeError\(await onPlanPause\(false\)\)/.test(today))
   const home = read('src/components/Dashboard.tsx')
-  check('Home says "Plan paused" and offers nothing to start', /todayCell\?\.state === 'paused' \? todayCell\.state : null/.test(home) && /declaredToday === 'paused' && !done\) \{\s*title = (?:pausedForDueDate \? PAUSE_WORDS\.dueDateCard : )?PAUSE_WORDS\.card\b/.test(home))
+  // RE-ANCHORED 5 Dec 2026: Home's reading of the day is one shared function the chat's Start also reads (one-page.ts).
+  check('Home says "Plan paused" and offers nothing to start', todayStartBlockedBy({ state: 'paused' }) === 'paused' && /const blockedBy = todayStartBlockedBy\(todayCell\)/.test(home) && /const declaredToday = blockedBy === 'swapped' \? null : blockedBy/.test(home) && /declaredToday === 'paused' && !done\) \{\s*title = (?:pausedForDueDate \? PAUSE_WORDS\.dueDateCard : )?PAUSE_WORDS\.card\b/.test(home))
   const prof = read('src/components/ProfileScreen.tsx')
   check('Profile pauses and resumes', /setPauseNote\(await onPlanPause\(!(?:profile\.plan_paused_since|pausedSince)\)\)/.test(prof) && (!/onPlanPause\(!pausedSince\)/.test(prof) || /const pausedSince = planPausedSince\(profileId\) \?\? profile\.plan_paused_since/.test(prof)))
 }

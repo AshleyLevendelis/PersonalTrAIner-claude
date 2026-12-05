@@ -88,6 +88,8 @@ export interface TrainingWeekResult {
   /** Training days still ahead this week: today's unfinished session and the ones after it. Missed days are not counted. */
   sessionsLeft: number
   loading: boolean
+  /** Read from the server this time, nothing in flight: safe to act on (the chat's Start). Absent on a built week. */
+  readOk?: boolean
   refresh: () => void
 }
 
@@ -405,6 +407,9 @@ export function useTrainingWeek(
   // the day loop below can ask one resolver about both ends at once.
   const [moves, setMoves] = useState<SessionMove[]>([])
   const [loading, setLoading] = useState(false)
+  // THE WINDOW THE SERVER LAST ANSWERED FOR (the lead's second review, 5 Dec 2026): a kept copy or an older answer is
+  // fine to draw a strip from, not to act on. The chat's Start acts only on a week read this time.
+  const [readFor, setReadFor] = useState<string | null>(null)
 
   const refresh = useCallback(() => {
     if (!profileId || !sessionDate) return
@@ -429,9 +434,9 @@ export function useTrainingWeek(
       // WITH THIS PHONE'S OWN WORK ON TOP (week-local-work.ts): sets still waiting to send and a session finished
       // offline are part of the week the moment they are logged. A read that FAILS no longer leaves the week as it
       // was before the workout: the phone's own copy is laid over what the screen held.
-      .then(([week, wk]) => { keepWeek(profileId, from, to, week); setDashboard(weekWithLocalWork(profileId, week, from, to, true)); setMoves(wk); knownRef.current = key; setKnownFor(key) })
+      .then(([week, wk]) => { keepWeek(profileId, from, to, week); setDashboard(weekWithLocalWork(profileId, week, from, to, true)); setMoves(wk); knownRef.current = key; setKnownFor(key); setReadFor(key) })
       // A failed read keeps what the screen holds: the kept copy drawn above, else the last answer.
-      .catch(err => { console.error(err); setDashboard(prev => weekWithLocalWork(profileId, prev, from, to, false)) })
+      .catch(err => { console.error(err); setReadFor(null); setDashboard(prev => weekWithLocalWork(profileId, prev, from, to, false)) })
       .finally(() => setLoading(false))
     // refreshToken is intentionally a dependency and intentionally unused
     // in the body — it exists to force this callback (and the effect below
@@ -467,7 +472,9 @@ export function useTrainingWeek(
   const days = buildTrainingWeekDays({ monday, today: sessionDate, plan, mesocycle, planCreatedAt, dashboard, moves, loading: loading && knownFor !== windowKey, pausedSince: planPausedSince(profileId) })
 
   const { sessionsDone, sessionsPlanned, sessionsLeft } = tallyWeek(days, sessionDate)
-  return { days, sessionsDone, sessionsPlanned, sessionsLeft, loading, refresh, moves }
+  /** True when this week was read from the server this time and nothing is in flight: safe to act on. */
+  const readOk = !loading && readFor === windowKey
+  return { days, sessionsDone, sessionsPlanned, sessionsLeft, loading, refresh, moves, readOk }
 }
 
 /** The week's "N of M done · K to go", from its days. One function, so no screen counts a second way. */

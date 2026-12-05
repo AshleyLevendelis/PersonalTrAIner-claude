@@ -162,7 +162,7 @@ check('4b. ...that says the plan leaves out what you can now do, not "equipment 
 
 // --- 5. Tap sizes ----------------------------------------------------------------------------
 console.log('\n  5. Chips and the Add button are 44px')
-await openRow('Injuries')
+await openRow('Injuries & health')
 const chipH = await ev(`Math.min(...[...document.querySelectorAll('${sheet} [data-slot="toggle-group-item"]')].filter(n => n.offsetParent !== null).map(n => n.getBoundingClientRect().height))`)
 check('5a. the injury chips are 44px tall', chipH >= 44, chipH)
 await openRow('Diet')
@@ -218,10 +218,10 @@ const setDate = v => ev(`(() => { const el = document.querySelector('#profile-do
 const dobKind = await ev(`document.querySelector('#profile-dob')?.type ?? null`)
 check('9a. the age row is a date picker', dobKind === 'date', dobKind)
 const before9 = await profileRow()
-await setDate('2020-01-01')
+await setDate('2012-06-01') // 14: inside the 13-15 band the old picker accepted, so the check binds
 await wait(500)
 const young9 = await text('[data-testid="profile-dob-age"]')
-check('9b. a date making them under 13 says the limits, and nothing is saved', /between 13 and 100/.test(young9 ?? '') && (await profileRow())?.age === before9?.age && !(await profileRow())?.date_of_birth, { young9, row: await profileRow() })
+check('9b. a date making them under 16 says the app is for 16 and over (setup\'s rule, 4 Dec 2026), and nothing is saved', /This app is for 16 and over/.test(young9 ?? '') && (await profileRow())?.age === before9?.age && !(await profileRow())?.date_of_birth, { young9, row: await profileRow() })
 await setDate('1990-06-15')
 const said9 = await until(() => text('[data-testid="profile-dob-age"]').then(t => /^\d+ years$/.test(t ?? '') ? t : null))
 const age9 = Number((said9 ?? '').match(/^(\d+)/)?.[1] ?? NaN)
@@ -241,7 +241,7 @@ check('7a. the row names the squat, bench and deadlift the fixture knows', /Squa
 // His ruling 14 Nov 2026, "Fold into injuries": the injuries sheet carries the five taps; a tap saves, shows the GP line,
 // and offers the rebuild.
 console.log('\n  10. What a doctor has said to watch')
-await openRow('Injuries')
+await openRow('Injuries & health')
 const hTaps = await ev(`[...document.querySelectorAll('[data-testid="profile-health-conditions"] button[data-health]')].map(b => b.textContent.trim())`)
 check('10a. the injuries sheet offers the five conditions', Array.isArray(hTaps) && hTaps.length === 5 && hTaps.some(t => /High blood pressure/.test(t)) && hTaps.some(t => /Pregnant/.test(t)), hTaps)
 const hBtn = `document.querySelector('[data-testid="profile-health-conditions"] button[data-health="diabetes"]')`

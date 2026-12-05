@@ -30,7 +30,7 @@ import {
 } from '@/lib/grocery-store'
 import {
   GROCERY_AISLE_LABEL, trolleyToast, clearedToast, removedToast, REBUILT_TOAST, REBUILD_OFFLINE_TOAST, buildListLabel,
-  MAX_GROCERY_QUANTITY, formatShoppingQuantity, stepperReadout, exactLabel, stepQuantity, purposeLine, mealRefLines,
+  MAX_GROCERY_QUANTITY, formatShoppingQuantity, shareListText, stepperReadout, exactLabel, stepQuantity, purposeLine, mealRefLines,
   coverageSentence, coverageShortOfHorizon, readGroceryBuildMemo, writeGroceryBuildMemo, typedGroceryAmount, type GroceryBuildMemo,
 } from '@/lib/grocery-display'
 import { parseIngredientLine } from '@/lib/portion-scaler'
@@ -61,7 +61,7 @@ interface GroceryListProps {
    * are left and whether the hero has scrolled away, because the compact
    * title ("Grocery · 11 left") only appears once the big one is gone.
    */
-  header?: (state: { left: number; compact: boolean }) => ReactNode
+  header?: (state: { left: number; compact: boolean; shareText: string | null }) => ReactNode
 }
 
 const CATEGORY_ORDER: GroceryCategory[] = ['produce', 'meat_fish', 'dairy', 'dry_goods', 'frozen', 'other']
@@ -401,7 +401,7 @@ export function GroceryList({ profileId, mealPools, targets, softLikedFoods, tod
 
   return (
     <>
-      {header?.({ left, compact: heroHidden })}
+      {header?.({ left, compact: heroHidden, shareText: shareListText(items) })}
 
       <div
         ref={scrollerRef}

@@ -196,7 +196,7 @@ export function RecordActivityCard({ profileId, date, body, noHeartBands, onLogg
             ? (liveHeartSource() === 'watch' ? 'Heart rate live from your watch.' : 'Heart rate live from your strap.')
             : pairedStrap()
             ? 'Your strap isn’t sending yet: check it’s on and the pads are damp. Your watch’s heart rate fills in when it syncs.'
-            : 'Pair your strap for live heart rate: Profile, Steps from your phone, Heart rate strap. Your watch’s heart rate fills in when it syncs.'}
+            : 'Pair your strap for live heart rate: Profile, Phone & watch, Heart rate & strap. Your watch’s heart rate fills in when it syncs.'}
           {phone && onFoot && (watchSteps != null
             ? ' Steps live from your watch.'
             : stepsState === 'denied'

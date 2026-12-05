@@ -72,7 +72,8 @@ await shoot('heart-uses-3-corner')
 await clickAt(`document.querySelector('[data-live-heart-corner]')`)
 await until(() => ev(`!!document.querySelector('[data-heart-strap]')`), v => v === true, 40)
 await shoot('heart-uses-4-after-corner-tap')
-check('C3. a tap opens the strap\'s row on Profile', (await ev(`!!document.querySelector('[data-profile-sheet="health"] [data-heart-strap="paired"]')`)) === true)
+// Since 4 Dec 2026 (tidy-up) the strap has its own sheet, "Heart rate & strap", which the corner heart opens.
+check('C3. a tap opens the strap\'s row on Profile', (await ev(`!!document.querySelector('[data-profile-sheet="heart"] [data-heart-strap="paired"]')`)) === true)
 await wait(6000)
 check('C4. no reading for over 5 seconds: the corner heart goes', (await ev(`!!document.querySelector('[data-live-heart-corner]')`)) === false)
 

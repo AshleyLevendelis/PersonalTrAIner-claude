@@ -16,10 +16,10 @@ const d = await startDriver({ port: 9671, page: 'profile.html', name: 'profile-t
 const { ev, check, until, wait, go, shoot, finish } = d
 
 const row = label => ev(`(() => { const b = document.querySelector('[data-profile-row=${JSON.stringify(label)}]'); if (!b) return null; const v = b.querySelector('span.ml-auto'); return { text: (v?.textContent ?? '').trim(), fits: !!v && v.scrollWidth <= v.clientWidth + 1 } })()`)
-const load = async q => { await go(q); await until(() => ev(`!!document.querySelector('[data-profile-row="Injuries"]')`), v => v, 60); await wait(300) }
+const load = async q => { await go(q); await until(() => ev(`!!document.querySelector('[data-profile-row="Injuries & health"]')`), v => v, 60); await wait(300) }
 
 await load('')
-const plain = await row('Injuries')
+const plain = await row('Injuries & health')
 check('1. with nothing running and nothing on file, Injuries reads None (the baseline the fix must keep)', plain?.text === 'None', plain)
 const plainKit = await row('Equipment')
 check('1b. ...and Equipment reads the choice alone', plainKit?.text === 'Home gym', plainKit)
@@ -31,11 +31,11 @@ const w0 = await pageWidth()
 await shoot('profile-temporary-none')
 
 await load('&ease=1')
-const inj = await row('Injuries')
+const inj = await row('Injuries & health')
 check('2. a running knee ease-off is NAMED FIRST on the Injuries row, in the sheet\'s own words, then the lasting one', /^Easing off your knees until \d{1,2} [A-Z][a-z]{2}, Lower back$/.test(inj?.text ?? ''), inj)
 check('2b. ...and the shoulder ease-off that already ENDED is not', !/shoulder/i.test(inj?.text ?? ''), inj)
 // A row this long may end in an ellipsis; what must be on screen is the running change, which is why it goes first.
-check('2c. ...and the running change is inside the row\'s visible width', await ev(`(() => { const v = document.querySelector('[data-profile-row="Injuries"] span.ml-auto'); if (!v) return false; const r = document.createRange(); r.selectNodeContents(v.firstChild ?? v); const t = v.textContent; const i = t.indexOf(' Sep') >= 0 ? t.indexOf(' Sep') + 4 : t.indexOf(' Oct') + 4; r.setEnd(v.firstChild, i); return r.getBoundingClientRect().right <= v.getBoundingClientRect().right + 1 })()`), inj)
+check('2c. ...and the running change is inside the row\'s visible width', await ev(`(() => { const v = document.querySelector('[data-profile-row="Injuries & health"] span.ml-auto'); if (!v) return false; const r = document.createRange(); r.selectNodeContents(v.firstChild ?? v); const t = v.textContent; const i = t.indexOf(' Sep') >= 0 ? t.indexOf(' Sep') + 4 : t.indexOf(' Oct') + 4; r.setEnd(v.firstChild, i); return r.getBoundingClientRect().right <= v.getBoundingClientRect().right + 1 })()`), inj)
 const kit = await row('Equipment')
 check('3. a running kit change is what the Equipment row says while it runs (the sheet keeps the lasting choice)', /^Bodyweight only until \d{1,2} [A-Z][a-z]{2}$/.test(kit?.text ?? ''), kit)
 check('3b. ...and fits on the row too', kit?.fits === true, kit)
