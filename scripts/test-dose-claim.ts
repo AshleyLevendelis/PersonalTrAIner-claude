@@ -141,7 +141,7 @@ const turnFacts = client.slice(client.indexOf('const readTurnFacts = async'), cl
 check('a message never waits on the card read: the turn takes what the background read left', turnFacts.length > 200 && /liveLoads: liveLoadsRef\.current/.test(turnFacts) && !/readLiveLoads\(/.test(turnFacts), turnFacts.length)
 check('the background read runs when the chat opens or today changes, and again on every message', /useEffect\(\(\) => \{\s*liveLoadsRef\.current = null\s*refreshLiveLoads\(\)/.test(client) && /await \(facts \?\? readTurnFacts\(\)\)\n[^\n]*\n\s*refreshLiveLoads\(\)/.test(client))
 check('the server reads them', /const liftDoses = readLiftDoses\(context\.lift_doses\)/.test(chat))
-check('the prompt carries them beside the plan', /\$\{context\.exercise_summary\}\n\$\{liftDosesBlock\(liftDoses\)\}/.test(chat))
+check('the prompt carries them beside the plan', /\$\{context\.exercise_summary(?: \?\? '')?\}\n\$\{liftDosesBlock\(liftDoses\)\}/.test(chat))
 const tics = strip(readFileSync('supabase/functions/chat-gemini/stock-phrases.ts', 'utf8'))
 check('the reply door runs it only on a reply that is not safety wording, read off HIS message too', /if \(!mustNotRewrite\(out, ctx\.userMessage \?\? ''\)\) out = withoutFalseDoseReason\(out, ctx\.liftDoses/.test(tics))
 check('no retry and no tool floor replaces a whole reply any more', !/detectDoseClaim|doseClaimFloor/.test(chat))

@@ -12,6 +12,7 @@
 // ---------------------------------------------------------------------------
 
 import { supabase } from './supabase'
+import { WATER_TARGET_MIN_ML, WATER_TARGET_MAX_ML } from './water-units'
 
 export interface WaterLogRow {
   id: string
@@ -193,12 +194,20 @@ function mergePendingForProfile(profileId: string, serverRows: WaterLogRow[], da
  * a day for a year would re-download 1,400 rows to draw one ring.
  */
 export async function getLogsForDate(profileId: string, date: string): Promise<WaterLogRow[]> {
+  return (await readLogsForDate(profileId, date)).rows
+}
+
+/**
+ * The same read, saying whether the database answered (the lead's review, 5 Dec 2026): a failed read reads as "no
+ * water logged" through getLogsForDate, which is right for a ring and wrong for the chat deciding what to take off.
+ */
+export async function readLogsForDate(profileId: string, date: string): Promise<{ rows: WaterLogRow[]; readFailed: boolean }> {
   try {
     const { data, error } = await supabase.from('water_logs').select('*').eq('profile_id', profileId).eq('date', date)
     if (error) throw error
-    return mergePendingForProfile(profileId, (data ?? []) as WaterLogRow[], date)
+    return { rows: mergePendingForProfile(profileId, (data ?? []) as WaterLogRow[], date), readFailed: false }
   } catch {
-    return mergePendingForProfile(profileId, [], date)
+    return { rows: mergePendingForProfile(profileId, [], date), readFailed: true }
   }
 }
 
@@ -341,6 +350,15 @@ if (typeof window !== 'undefined') {
 // queued: it's an occasional settings edit, not a logging burst — same
 // "plain async, not local-first" call memory-store.ts makes for facts).
 // ---------------------------------------------------------------------------
+
+// ONE RANGE for the water target: the water sheet's steps, Nutrition's box and the coach's card alike (the lead's
+// review, 5 Dec 2026: the box took anything over 0, the coach half a litre to 8, the sheet 1 to 6). The sheet's 1-6
+// litres is the app's, held in water-units. Outside it is almost always a slip ("30 litres").
+export function waterTargetInRange(ml: number): boolean {
+  return Number.isFinite(ml) && ml >= WATER_TARGET_MIN_ML && ml <= WATER_TARGET_MAX_ML
+}
+export const WATER_TARGET_TYPE_LINE = 'Type the target in ml, like 2500.'
+export const WATER_TARGET_RANGE_LINE = 'The app sets water targets between 1 and 6 litres a day (1000 to 6000 ml).'
 
 export async function setWaterTargetMl(profileId: string, targetMl: number): Promise<void> {
   const { error } = await supabase.from('fitness_profiles').update({ water_target_ml: targetMl }).eq('id', profileId)

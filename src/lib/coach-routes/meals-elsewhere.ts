@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // MEALS COOKED FOR HIM, FROM THE CHAT: the shared planner (28 Nov 2026, docs/audits/coach-awareness-2026-11-28.md (b) 4).
 //
-// Profile → Meals & shopping → "Meals cooked for me" sets which meals somebody else cooks for him on which weekdays
+// Profile → Food → Meals & shopping → "Meals cooked for me" sets which meals somebody else cooks for him on which weekdays
 // (his ruling 11 Nov 2026, "Set days + optional menu"). The coach could not ("I get lunch at work Monday to Friday" had
 // no route), and docs/plans/meals-cooked-elsewhere.md names the coach card on the kit card's shape. This is that shape:
 // ONE planner and ONE controller, handed by App to the Profile grid and to the coach, so the two cannot drift

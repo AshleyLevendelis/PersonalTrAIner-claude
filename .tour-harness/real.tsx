@@ -299,6 +299,9 @@ const DYNAMIC_MACROS = new URLSearchParams(location.search).get('macromode') ===
 // setup (verify:sport-fuel, 7 Nov 2026). Input only: the plan and the targets
 // work out what it means.
 const MUAY = new URLSearchParams(location.search).get('muay') === '1'
+// ?unsaved=1: setup's save was refused (AI testers, 4 Dec 2026), so the plan is in memory with NO profile id, as App
+// passes it (profile.id undefined). The INPUT only; the app decides what the screen shows.
+const UNSAVED = new URLSearchParams(location.search).get('unsaved') === '1'
 // ?walker=1 — THE BEGINNER'S WALKING PLAN, the only plan the app generates
 // whose days hold a prescribed ACTIVITY instead of exercises.
 //
@@ -2037,7 +2040,7 @@ function Harness() {
   return (
     <AppearanceProvider>
     <ActiveSessionProvider
-      profileId={PROFILE_ID}
+      profileId={UNSAVED ? undefined : PROFILE_ID}
       planCreatedAt={planBornAt}
       totalWeeks={mesocycle.length}
       refreshToken={0}
@@ -2105,7 +2108,7 @@ function Harness() {
         )}
         {activeTab === 'exercise' && (
           <ExerciseTab plan={planBornAt === profile.created_at ? exercisePlan : editedMeso[0]?.days ?? exercisePlan} mesocycle={editedMeso} exclusions={[]}
-            profile={kitProfile} profileId={PROFILE_ID} planCreatedAt={planBornAt}
+            profile={kitProfile} profileId={UNSAVED ? undefined as unknown as string : PROFILE_ID} planCreatedAt={planBornAt}
             storedProfile={KIT ? kitProfile : undefined} kitController={kitController}
             onRestartPlan={restartPlan} onPlanPause={planPause}
             // What App passes saves the numbers and rebuilds the plan (test:first-session-lifts holds that half). Here

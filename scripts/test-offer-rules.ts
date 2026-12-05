@@ -241,6 +241,46 @@ check('the app\'s own pause offer reads the same words through the same function
 check('...and no second reader of "pause" is left in the app', !/askedToPause/.test(chatSrc) && !/askedToPause/.test(readFileSync('src/lib/health-conditions.ts', 'utf8')))
 check('the coach\'s server holds the same rule (synced copy)', /propose_equipment_adaptation: \{[^}]*rule: \{ words: \['kit'\] \}/.test(readFileSync('supabase/functions/_shared/offer-rules.ts', 'utf8')))
 
+console.log('\nPain is triaged before an injury card (AI testers, 4 Dec 2026)')
+{
+  const KNEE = 'my knee is aching on the step downs'
+  const TRIAGE_Q = 'Sorry it\'s sore. Which is it most like?\n[QUICK_REPLIES: "A niggle, comes and goes" | "It\'s been there a while" | "Sharp, or getting worse"]'
+  for (const tool of ['propose_injury_adaptation', 'propose_injury_as_lasting']) {
+    const p = offerWordsProblem(tool, KNEE, { hedged: false })
+    check(`${tool}: the tester's untriaged "${KNEE}" gets no card, and is asked which kind`, p?.rule === 'triaged' && /niggle/i.test(p?.say ?? '') && /Sharp, or getting worse/.test(p?.say ?? ''), p)
+    const red = offerWordsProblem(tool, 'Sharp, or getting worse', { hedged: false, priorCoach: TRIAGE_Q })
+    check(`${tool}: the red-flag answer gets no card, and names a physio or GP`, red?.rule === 'triaged' && /physio or GP/.test(red?.say ?? '') && /haven't changed your plan/.test(red?.say ?? ''), red)
+    const redEarlier = offerWordsProblem(tool, 'ok ease it off then', { hedged: false, priorCoach: TRIAGE_Q, recentUser: ['it gives way on the stairs'] })
+    check(`${tool}: a red flag said a turn earlier still refuses the card`, redEarlier?.rule === 'triaged' && /physio or GP/.test(redEarlier?.say ?? ''), redEarlier)
+  }
+  const niggle = offerWordsProblem('propose_injury_adaptation', 'A niggle, comes and goes', { hedged: false, priorCoach: TRIAGE_Q })
+  check('the niggle answer to the three-way question brings the ease-off card', niggle === null, niggle)
+  const answered = offerWordsProblem('propose_injury_adaptation', 'just a bit of a knee thing, ease it off for a week', { hedged: false, priorCoach: TRIAGE_Q })
+  check('...and any non-red-flag answer to that question does too', answered === null, answered)
+  const lasting = offerWordsProblem('propose_injury_as_lasting', "My knee's been bad for years, it's an old injury", { hedged: false })
+  check('a lasting injury said in his own words needs no question', lasting === null, lasting)
+  const twinge = offerWordsProblem('propose_injury_adaptation', 'just a twinge in my shoulder today, can we go easy on it this week', { hedged: false })
+  check('a twinge in his own words needs no question', twinge === null, twinge)
+  const noQuestion = offerWordsProblem('propose_injury_adaptation', 'yes please', { hedged: false, priorCoach: 'Want me to ease off your squats this week?' })
+  check('a bare yes to something other than the three-way question is not a triage', noQuestion?.rule === 'triaged', noQuestion)
+  check('the coach\'s server holds the same rule (synced copy)', /propose_injury_adaptation: \{[^}]*rule: \{ words: \['triaged'\] \}/.test(readFileSync('supabase/functions/_shared/offer-rules.ts', 'utf8')))
+}
+
+console.log('\nNo rest day on a day already trained (AI testers, 4 Dec 2026)')
+{
+  const T = '2026-12-04'
+  const a = offerWordsProblem('propose_rest_day', "I can't train today", { hedged: false, liftedToday: true, today: T })
+  check('sets logged today: the rest-day card is refused, and he is told the day counts', a?.rule === 'trained' && /already logged sets today/.test(a?.say ?? ''), a)
+  check('...with today named as the date too', offerWordsProblem('propose_rest_day', "I can't train today", { hedged: false, liftedToday: true, today: T, date: T })?.rule === 'trained')
+  check('another day is untouched', offerWordsProblem('propose_rest_day', "I can't train tomorrow", { hedged: false, liftedToday: true, today: T, date: '2026-12-05' }) === null)
+  check('nothing logged: offered', offerWordsProblem('propose_rest_day', "I can't train today", { hedged: false, liftedToday: false, today: T }) === null)
+  check('an older app that sends no fact: offered (the rule never guesses)', offerWordsProblem('propose_rest_day', "I can't train today", { hedged: false }) === null)
+  const chatSrc = readFileSync('src/components/ChatAssistant.tsx', 'utf8')
+  check('the app\'s backstop passes the same facts (working sets today, today, the card\'s date)', /offerWordsProblem\(result\.proposal\.kind, userSaid, \{[^}]*liftedToday: trainedTodayFacts\(getLocalDateString\(getAppNow\(profile\.id\)\)\)\.workoutLoggedToday, today: getLocalDateString\(getAppNow\(profile\.id\)\), date: result\.proposal\.rawArgs\?\.date/.test(chatSrc))
+  const fnSrc = readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8')
+  check('...and so does the coach\'s server', /const dayFacts = \{ liftedToday: context\.workout_logged_today === true, today: typeof context\.current_local_date === "string" \? context\.current_local_date : null, date: \(args as Record<string, unknown> \| undefined\)\?\.date \};\s*const wordsProblem = offerWordsProblem\(name, message, \{[^}]*\.\.\.dayFacts,/.test(fnSrc))
+}
+
 console.log(`\n${ran} checks ran.`)
 if (failures > 0) { console.log(`${failures} FAILED.`); process.exit(1) }
 console.log('All offer-rule checks passed.')

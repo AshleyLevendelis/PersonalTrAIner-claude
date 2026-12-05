@@ -397,9 +397,12 @@ console.log('\n2b. The coach is not on the path to first paint')
   // MEASURED 685 on main (cb4489a), 686 with it, so 686 -> 688.
   // MOVED 4 Dec 2026 by Builder U1 (the testers' fixes and the lead's items): MEASURED 685 on main, 686 with them: 686 -> 688.
   // MOVED 5 Dec 2026 by the lead (round 18: N1 + U1 + W5 + W6 together): MEASURED 688, so 688 -> 690.
-  headroom('first paint fetches', firstLoadGzip, 690, 'kB gzipped')
+  // MOVED 5 Dec 2026 by Builder E8 (main 4c5bed06 merged into Batch 2 and its review): MEASURED 688 on main, 690 merged
+  // (the tap checks are already their own chunk; what is left is Nutrition's one save telling the app, the shared water
+  // and step ranges, App's rebuild-offer hand-back and the chat's receipt words), so 690 -> 692.
+  headroom('first paint fetches', firstLoadGzip, 692, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
-    firstLoadGzip < 690, { firstLoadGzip, files: firstLoad.map(c => c.name) })
+    firstLoadGzip < 692, { firstLoadGzip, files: firstLoad.map(c => c.name) })
   check('...and neither the coach nor the markdown renderer is among those files',
     !firstLoad.some(c => c.name.startsWith('ChatAssistant') || c.name.startsWith('vendor-markdown')),
     firstLoad.map(c => c.name))
@@ -572,6 +575,8 @@ console.log('\n3. Nothing has crept back up')
   // clock's client words, the rest-day swap). MEASURED 1775 on the branch head, exactly on the line.
   // MOVED 4 Dec 2026 by Builder E7b (main at aea8b56f + the sessions-as-done block): 1790 -> 1795. MEASURED 1786 on main
   // alone, 1793 with it.
+  // MOVED 4 Dec 2026 by Builder E8: 1795 -> 1800, the AI testers' fixes (the unsaved-plan notice on Exercise, the
+  // chat's per-meal budgets for the coach, the coeliac and triage rules). MEASURED 1795 with them, exactly on the line.
   // MOVED 4 Dec 2026 by W6 (a refused steps read said on Home and Profile, his "steps aren't picking up"): 1795 -> 1800.
   // MEASURED 1794.38 on main alone (0.6 kB left), 1795.01 with it.
   // MOVED 4 Dec 2026 by Builder N1 (batch 1, logging food and water yourself): MEASURED 1794 on main (cb4489a) and 1798
@@ -984,12 +989,22 @@ console.log('\n3. Nothing has crept back up')
   // MERGED 4 Dec 2026 by Builder B3 (round 14 + the bodyweight next step, warm-ups that suit the day, pair prices):
   // MEASURED 3809 together, so 3810 -> 3815.
   // MERGED 4 Dec 2026 by Builder E7b (main at aea8b56f + the sessions-as-done block): MEASURED 3825 on main alone, 3834 with it, so 3830 -> 3840.
+  // MOVED 4 Dec 2026 by Builder E8: 3840 -> 3850, the AI testers' fixes (unsaved-plan notice, round and rest timer asks,
+  // the rest-day and triage offer rules, the wider false-claim check). MEASURED 3841 with them.
+  // MOVED 4 Dec 2026 by Builder E8: 3850 -> 3875, Batch 2 (the chat takes a meal, water or a set back off, sets the water
+  // target and ten Profile answers; each its own lazily loaded reader). MEASURED 3869 with them. First paint unchanged
+  // (685 of 686: the timer engine's one helper moved out of the chat's timer reader to keep it so).
+  // MOVED 5 Dec 2026 by Builder E8: 3875 -> 3890, the lead's review of Batch 2 (the cards re-checked at the tap, his words
+  // deciding, the profile Undo's rebuild offer, a whole-app range for water and steps). MEASURED 3879 that day; the tap
+  // checks were split into their own chunk first, so first paint stays 685 of 686.
   // MOVED 4 Dec 2026 by Builder N1 (batch 1): MEASURED 3837 on main (cb4489a), 3866 with it (the food sheet 17.7 kB and
   // the water sheet 8.4 kB, both loaded on first tap), so 3840 -> 3870.
   // MOVED 5 Dec 2026 by Builder N1 (the lead's re-review: queued removals, their badge, strict saves): MEASURED 3871, so 3870 -> 3874.
   // MOVED 4 Dec 2026 by Builder U1 (the testers' S1/S2 fixes): MEASURED 3837 on main, 3841 with them, so 3840 -> 3845.
   // MOVED AGAIN the same day (the lead's items 1-3 and review fixes): MEASURED 3849, so 3845 -> 3853.
   // MOVED 5 Dec 2026 by the lead (round 18 merged): MEASURED 3885, so 3874 -> 3890.
+  // MERGED 5 Dec 2026 by Builder E8 (main 4c5bed06, round 18, into Batch 2 and its review): MEASURED 3885 on main, 3928
+  // merged (Batch 2's readers, each lazy, about 43 kB raw as on the branch alone), so 3890 -> 3935.
   // MOVED 4 Dec 2026 by Builder U2 (measured on its own branch): 3840 -> 3870, the tidy-up (his "Build as recommended": the watch app sheet, the
   // regrouped Profile, the weeks sheet, the day chips, the ⋮ Undo, start/finish from the chat, five tour stops). MEASURED
   // 3837 on main the same day, 3860 with it. Its first paint (680 kB gz) and app chunk (1781 kB) are SMALLER than main's
@@ -998,7 +1013,9 @@ console.log('\n3. Nothing has crept back up')
   // so 3890 -> 3912. First paint and the app chunk stay inside their own budgets (684 of 690, 1792 of 1812).
   // MOVED AGAIN 5 Dec 2026 by Builder U2 (the lead's two review rounds: the session gate, the past-day bounds, the
   // one typed-later rule): MEASURED 3913, so 3912 -> 3916.
-  const TOTAL_BUDGET_KB = 3916
+  // MERGED 5 Dec 2026 by Builder E8 (main 8c8c07af, U2's tidy-up, into Batch 2 and its three reviews): MEASURED 3959 merged,
+  // Batch 2's lazy readers about 45 kB raw over main's line as on the branch alone, so 3916 -> 3965. First paint 686 of 692.
+  const TOTAL_BUDGET_KB = 3965
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

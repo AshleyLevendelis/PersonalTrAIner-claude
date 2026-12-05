@@ -22,9 +22,11 @@ const base = JSON.parse(await Deno.readTextFile("scripts/exam-cases/_base-contex
 
 let ran = 0, failures = 0;
 const check = (name: string, ok: boolean, detail: unknown = "") => { ran++; if (ok) console.log(`ok: ${name}`); else { failures++; console.log(`FAIL: ${name} ${JSON.stringify(detail).slice(0, 300)}`); } };
-async function turn(message: string, calls: Array<Record<string, unknown>>) {
+let caller = 0;
+async function turn(message: string, calls: Array<Record<string, unknown>>, extra: Record<string, unknown> = {}, history: unknown[] = [{ role: "assistant", content: "Hey Ashley, how did your body feel this morning?" }]) {
   script = calls;
-  const res = await handler!(new Request("http://x/", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message, profile_id: "00000000-0000-0000-0000-000000000001", history: [{ role: "assistant", content: "Hey Ashley, how did your body feel this morning?" }], context: base }) }));
+  caller++;
+  const res = await handler!(new Request("http://x/", { method: "POST", headers: { "Content-Type": "application/json", "x-forwarded-for": `10.1.0.${caller}` }, body: JSON.stringify({ message, profile_id: "00000000-0000-0000-0000-000000000001", history, context: { ...base, ...extra } }) }));
   return { status: res.status, body: await res.json().catch(() => ({})) as Record<string, any> };
 }
 const HIS = "The workout was brilliant. But where I haven't trained in so long and just got back into it these past 2 days. My muscles are aching";
@@ -60,6 +62,62 @@ const l = await turn("I only have 45 minutes today", [{ call: { name: "propose_s
 check("...and '45 minutes today' still gets the offer", l.body.proposal?.kind === "propose_session_shorten", l.body);
 const f = await turn("how are you", [{ text: "Good, thanks. Ready for tomorrow?" }]);
 check("control: a plain reply is untouched", f.body.reply === "Good, thanks. Ready for tomorrow?", f.body);
+
+
+// THE AI TESTERS' CARDS (4 Dec 2026), through the real handler: a rest day on a day already trained, and pain untriaged.
+const TODAY = "2026-12-04";
+const rest = (date?: string) => ({ call: { name: "propose_rest_day", args: { ...(date ? { date } : {}), origin_verbatim_quote: "I can't train today" } } });
+const r1 = await turn("I can't train today", [rest()], { workout_logged_today: true, current_local_date: TODAY });
+check("TESTERS 1. 'I can't train today' with sets already logged: no rest-day card", r1.status === 200 && !r1.body.proposal && r1.body.offerRefused?.rule === "trained", r1.body);
+check("TESTERS 1b. ...and the coach answers in words", typeof r1.body.reply === "string" && r1.body.reply.trim().length > 0, r1.body);
+const r2 = await turn("I can't train today", [rest(TODAY)], { workout_logged_today: true, current_local_date: TODAY });
+check("TESTERS 2. ...the same with today's date named", !r2.body.proposal && r2.body.offerRefused?.rule === "trained", r2.body);
+const r3 = await turn("I can't train today", [rest()], { workout_logged_today: false, current_local_date: TODAY });
+check("TESTERS 3. nothing logged yet: the rest-day card is offered", r3.body.proposal?.kind === "propose_rest_day", r3.body);
+const r4 = await turn("I can't train tomorrow", [{ call: { name: "propose_rest_day", args: { date: "2026-12-05", origin_verbatim_quote: "I can't train tomorrow" } } }], { workout_logged_today: true, current_local_date: TODAY });
+check("TESTERS 4. trained today, resting TOMORROW: offered", r4.body.proposal?.kind === "propose_rest_day", r4.body);
+const knee = { call: { name: "propose_injury_adaptation", args: { affected_area: "knees", duration_days: 7, reason: "knee aches on step downs", origin_verbatim_quote: "my knee is aching on the step downs" } } };
+const p1 = await turn("my knee is aching on the step downs", [knee], {}, []);
+check("TESTERS 5. 'my knee is aching on the step downs': no injury card before the triage", !p1.body.proposal && p1.body.offerRefused?.rule === "triaged" && p1.body.reply?.trim().length > 0, p1.body);
+const TRIAGE_Q = 'Which is it most like?\n[QUICK_REPLIES: "A niggle, comes and goes" | "It\'s been there a while" | "Sharp, or getting worse"]';
+const p2 = await turn("A niggle, comes and goes", [{ call: { name: "propose_injury_adaptation", args: { affected_area: "knees", duration_days: 7, origin_verbatim_quote: "A niggle, comes and goes" } } }], {}, [{ role: "user", content: "my knee is aching on the step downs" }, { role: "assistant", content: TRIAGE_Q }]);
+check("TESTERS 6. the niggle answer to the three-way question: the card comes", p2.body.proposal?.kind === "propose_injury_adaptation", p2.body);
+const p3 = await turn("Sharp, or getting worse", [{ call: { name: "propose_injury_adaptation", args: { affected_area: "knees", duration_days: 7, origin_verbatim_quote: "Sharp, or getting worse" } } }], {}, [{ role: "user", content: "my knee is aching on the step downs" }, { role: "assistant", content: TRIAGE_Q }]);
+check("TESTERS 7. the red-flag answer: no card", !p3.body.proposal && p3.body.offerRefused?.rule === "triaged", p3.body);
+
+// CLAIMS OF THINGS NOT DONE (AI testers, 4 Dec 2026): on a turn with no card, the coach's "recorded" and "starting that
+// now" never reach the screen as written.
+for (const [said, lie] of [
+  ["I'm allergic to sesame", "Your sesame allergy is recorded, so any suggestion containing sesame seeds, sesame oil, tahini, or hummus gets filtered out."],
+  ["my doctor says I need to watch my blood pressure", "From the app's side, your profile has been updated to reflect that you're watching blood pressure."],
+  ["give me 90 seconds rest", "90 seconds on the clock — starting that now."],
+]) {
+  const r = await turn(said, [{ text: lie }, { text: lie }, { text: lie }], {}, [])
+  check(`TESTERS claim refused through the real handler: "${lie.slice(0, 50)}"`, r.status === 200 && typeof r.body.reply === "string" && !r.body.reply.includes(lie.slice(0, 30)) && !r.body.proposal, r.body)
+}
+
+// ANSWER, THEN OFFER, FOR THE CARDS THE TESTERS SAW BARE (4 Dec 2026, pattern 4): asked as a question, the dose, effort
+// and eating-out cards arrive with the coach's answer above them when the answer passes its checks.
+for (const [said, call, answer] of [
+  ["should I add another set to the last exercise I did? felt easy", { name: "propose_exercise_dose", args: { exercise: "Face Pull", sets: 4, scope: "today" } }, "Not today: you are in a build-up phase and that lift is already at its planned work, so bank the easy feel for next session."],
+  ["was today's bench too easy?", { name: "propose_lift_effort", args: { lift: "Bench Press", felt: "too_easy" } }, "Sounds like it: your last set moved fast, so the app can start you higher next time."],
+  ["going to a thai restaurant tonight, what can I order?", { name: "propose_eating_out", args: { slot: "dinner", origin_verbatim_quote: "going to a thai restaurant tonight" } }, "Go for a grilled meat or fish dish with rice and steamed greens, and keep the creamy curries for another night."],
+] as [string, Record<string, unknown>, string][]) {
+  const r = await turn(said, [{ call }, { text: answer }], {}, [])
+  check(`TESTERS answer-then-offer: "${said.slice(0, 40)}" gets the answer above the ${call.name} card`, r.status === 200 && r.body.reply === answer && r.body.answer_first === true && !!r.body.proposal, r.body)
+}
+
+// BATCH 2 (4 Dec 2026): the water target is a courier card; the app reads the amount from his words.
+const wt = await turn("set my water target to 3 litres", [{ call: { name: "propose_water_target", args: { ml: 3000, origin_verbatim_quote: "set my water target to 3 litres" } } }], {}, [])
+check("BATCH2 the water target arrives as its card, the model's number only a hint", wt.status === 200 && wt.body.proposal?.kind === "propose_water_target" && wt.body.proposal?.rawArgs?.ml === 3000, wt.body)
+const pa = await turn("put me down as advanced", [{ call: { name: "propose_profile_answer", args: { field: "experience", value: "advanced", origin_verbatim_quote: "put me down as advanced" } } }], {}, [])
+check("BATCH2 a Profile answer arrives as its card (field and the model's value as a hint), nothing said for it", pa.status === 200 && pa.body.proposal?.kind === "propose_profile_answer" && pa.body.proposal?.rawArgs?.field === "experience" && pa.body.proposal?.rawArgs?.value === "advanced" && !pa.body.reply, pa.body)
+
+const sd = await turn("delete my last set of bench", [{ call: { name: "propose_set_delete", args: { exercise: "bench", origin_verbatim_quote: "delete my last set of bench" } } }], {}, [])
+check("BATCH2 a set delete arrives as its card, carrying only the exercise in his words", sd.status === 200 && sd.body.proposal?.kind === "propose_set_delete" && sd.body.proposal?.rawArgs?.exercise === "bench", sd.body)
+
+const lr = await turn("take my lunch off, I didn't eat it", [{ call: { name: "propose_log_remove", args: { what: "meal", item: "lunch", origin_verbatim_quote: "take my lunch off" } } }], {}, [])
+check("BATCH2 taking a log off arrives as its card, carrying only what and which in his words", lr.status === 200 && lr.body.proposal?.kind === "propose_log_remove" && lr.body.proposal?.rawArgs?.what === "meal" && lr.body.proposal?.rawArgs?.item === "lunch", lr.body)
 
 console.log(`\n${ran} checks ran.`);
 if (failures > 0) { console.log(`${failures} FAILED.`); Deno.exit(1); }

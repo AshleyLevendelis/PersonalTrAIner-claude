@@ -127,6 +127,13 @@ export interface OfferCheckContext {
   mesocycle: MesocycleWeek[]
   /** Today's meals logged as eaten; null when the day cannot be read (which answers "holds", as below). */
   loggedMealSlotsToday?: () => Promise<string[] | null>
+  /** The profile as the app holds it NOW (the water target and Profile answers the chat's cards change). */
+  liveProfile?: Record<string, unknown>
+  /** Today's logged sets as the session holds them now. */
+  setLogsToday?: readonly { exercise_id?: string | null; set_number: number; is_warmup?: boolean | null; drop_index?: number | null }[]
+  /** Today's meal events and water entries as stored now; null when they cannot be read. */
+  mealEventsToday?: () => Promise<{ clientId: string; eventType: string }[] | null>
+  waterRowsToday?: () => Promise<{ id: string }[] | null>
 }
 
 /**
@@ -162,6 +169,13 @@ export async function offerStillHolds(kind: string, payload: Record<string, unkn
       if (error) return true
       return workingSetCount((data ?? []) as Record<string, unknown>[]) === Number(payload.working)
     }
+    // THE BATCH 2 CARDS, CHECKED AT THE TAP (the lead's review, 5 Dec 2026), in their own file so the first screen
+    // never downloads them (test:bundle): loaded only when one of these cards is tapped.
+    case 'propose_water_target':
+    case 'propose_profile_answer':
+    case 'propose_set_delete':
+    case 'propose_log_remove':
+      return (await import('./offer-still-holds-batch2')).batch2OfferStillHolds(kind, payload, ctx)
     case 'propose_rest_day':
     case 'propose_missed_session':
     case 'propose_session_activity_swap':
