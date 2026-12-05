@@ -6438,8 +6438,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       preconditions: { paused: pausedNow },
       payload: { pause },
       diff: {
-        // Already a question in the app's words: never wrapped in "Want me to ...?" (it read "Want me to Pause your plan ... resume?").
-        lead: pause ? PAUSE_WORDS.offerPause : PAUSE_WORDS.offerResume,
+        // Already a question in the app's words: ask() says it as written (it read "Want me to Pause your plan ... resume?").
+        lead: ask(pause ? PAUSE_WORDS.offerPause : PAUSE_WORDS.offerResume),
         rows: [{ field: 'Plan', before: pause ? 'Running' : 'Paused', after: pause ? 'Paused from today' : 'Running from today' }],
         unchanged: [PAUSE_WORDS.unchanged],
         rationale: typeof rawArgs.origin_verbatim_quote === 'string' ? rawArgs.origin_verbatim_quote : undefined,
