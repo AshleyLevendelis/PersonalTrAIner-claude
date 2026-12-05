@@ -64,6 +64,9 @@ export function ScreenEditUndoLine({
     arm(left)
   }, [record]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // A CHANGE TAKEN OFF THE STORE BY SOMETHING ELSE (a deleted day, 5 Dec 2026) takes its line with it: an "Added Face
+  // Pulls · Undo" left under a day that no longer holds it would describe a change that is gone.
+  useEffect(() => { if (!record && note?.undo) { setNote(null); setShownId(null); if (timer.current) clearTimeout(timer.current) } }, [record]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
 
   const undo = async (target: ScreenEditRecord) => {

@@ -2039,6 +2039,22 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   Reminders and Phone & watch, each opened; the Exercise stop says today and the next six days; the plate stop says to
   set the bar to the handle's weight. `test:app-tour`, `verify:tour-real`
 
+### His ruling of 5 Dec 2026, deleting a session from the day
+- **"You should be able to delete. Even if it has been logged. Rather than undo." (his words, 5 Dec 2026, relayed by the
+  lead)**: "Delete this session" is on the day itself (Exercise's day menu, and the ⋮ on the last exercise of a session
+  he added) and in the chat, logged or not. With sets logged it asks ONCE, naming the count ("Delete Saturday's Face
+  Pulls session, 2 sets logged?"), then deletes the sets through Session history's own delete (his 29 Nov ruling);
+  an Undo line follows as a safety net, never as the way to get rid of it, and he is never steered to a rest day. A
+  session HE ADDED (to a plan rest day) also comes off the day, and the day returns to exactly what the plan had (a
+  plan rest day stays one, and a rest declared over it is cleared). "Make today a rest day" on a plan rest day holding
+  his session says it already is one and offers the delete. A chat "remove it" goes to today's session when his words
+  name it, to a logged walk only when HIS words name the walk. NOT built: the delete on Home's card.
+  `test:remove-added-session`, `verify:remove-added-session`
+- **Water is one tap again, in his unit (his live report, 5 Dec 2026: "choose your units of measurement but then it be
+  a one-tap add like it was before with the +250ml +500ml")**: "+ Water" opens chips in the unit (ml +250/+500, a cup,
+  a glass, 8/16 UK fl oz), one tap logs with Undo, "More" opens the sheet; the unit is a phone setting on Profile →
+  Food → Water and in the sheet, and the chat's water receipt says the amount in it. `verify:remove-added-session` D
+
 ### His ruling of 4 Dec 2026, the coach-down safety words
 - **When the coach can't be reached and he describes chest pain, breathlessness, fainting, palpitations, a vision change,
   bleeding or a swollen calf, the app says, as written: "Stop exercising now and rest. If it's severe, or comes with

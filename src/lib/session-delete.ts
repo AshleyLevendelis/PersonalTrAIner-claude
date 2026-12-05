@@ -122,3 +122,22 @@ export async function restoreLoggedSession(d: DeletedSession): Promise<{ ok: tru
   if (ok) sessionRowsChanged(d.userId, d.date, 'restore', d.sets)
   return ok ? { ok: true } : { ok: false, reason: "Only part of it went back. Tap Undo again to finish." }
 }
+
+/**
+ * THE WEIGHTS SESSION LOGGED ON A DATE: the first session row with working sets in it (a row without is a day note:
+ * missed, rested, moved, swapped, never a session). The one reader for the chat's delete card and the day's own
+ * "Delete this session" (his ruling 5 Dec 2026, "You should be able to delete. Even if it has been logged"). Null when
+ * nothing is logged; 'unreadable' when the server could not be asked, which is never read as "nothing".
+ */
+export async function findLoggedSessionOn(userId: string, date: string): Promise<{ id: string; working: number } | null | 'unreadable'> {
+  const { data: sessions, error } = await supabase.from('workout_sessions').select('*').eq('profile_id', userId).eq('date', date)
+  if (error) return 'unreadable'
+  for (const row of (sessions ?? []) as { id?: string }[]) {
+    if (!row.id) continue
+    const { data: sets, error: setsError } = await supabase.from('exercise_set_logs').select('*').eq('session_id', row.id)
+    if (setsError) return 'unreadable'
+    const n = workingSetCount((sets ?? []) as Row[])
+    if (n > 0) return { id: row.id, working: n }
+  }
+  return null
+}

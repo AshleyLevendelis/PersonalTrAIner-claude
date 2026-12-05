@@ -84,7 +84,7 @@ export interface ExerciseRowProps {
   onOpenDetail?: (exerciseName: string) => void
   /** Take this one out of the session — opens the drop-or-swap sheet (Ashley's ruling, 11 Sep 2026). */
   onRemove?: () => void
-  /** The remove item's words: "Remove this session" on the last exercise of a session he added (5 Dec 2026). */
+  /** The remove item's words: "Delete this session" on the last exercise of a session he added (5 Dec 2026). */
   removeLabel?: string
   /** Change its sets or reps, today or for the block (advise, then allow, item 12). */
   onChangeDose?: () => void

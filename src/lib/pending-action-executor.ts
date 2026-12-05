@@ -175,7 +175,7 @@ export interface ExerciseRemovePayload {
    * THE WHOLE SESSION HE ADDED goes (his live report, 5 Dec 2026): the day back as the plan had it, and a rest he
    * declared over it cleared, since the plan never asked for anything that day. Absent for an ordinary removal.
    */
-  wholeAddedSession?: { date: string; restChosen: boolean }
+  wholeAddedSession?: { date: string; restChosen: boolean; working?: number }
 }
 
 export interface ExerciseAddPayload {

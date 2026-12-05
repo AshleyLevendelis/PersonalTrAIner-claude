@@ -455,7 +455,7 @@ export function WhatHappenedSheet({
             {verbs.includes('rest') && (onRemoveAdded ? (
               <>
                 <p className="text-sm text-muted-foreground" data-testid="already-rest-day">This is already a rest day on your plan. The session on it is one you added.</p>
-                <Button variant="outline" className="w-full justify-start" disabled={busy} onClick={() => { void runEdit(onRemoveAdded) }} data-verb="remove-added">Remove the session I added</Button>
+                <Button variant="outline" className="w-full justify-start" disabled={busy} onClick={() => { void runEdit(onRemoveAdded) }} data-verb="remove-added">Delete the session I added</Button>
               </>
             ) : (
               <Button variant="outline" className="w-full justify-start" disabled={busy} onClick={markRest} data-verb="rest">Make it a rest day</Button>

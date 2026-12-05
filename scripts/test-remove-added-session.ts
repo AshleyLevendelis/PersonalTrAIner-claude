@@ -28,7 +28,7 @@ import { fileURLToPath } from 'url'
 import { generateMesocycle } from '../src/lib/exercise-plan'
 import {
   addExerciseToSession, removeExerciseFromSession, removeAddedSession, isAddedSession, removeVerbFor, restoredFromAdded,
-  addedSessionLoggedRefusal, ADDED_SESSION_PREFIX,
+  deleteAddedSessionQuestion, ADDED_SESSION_PREFIX,
 } from '../src/lib/session-edit'
 import { removeRoute } from '../src/lib/remove-route'
 import { asksHowOrVideo, formVideoFor } from '../src/lib/exercise-video'
@@ -91,7 +91,7 @@ async function main() {
     const added = addExerciseToSession({ mesocycle: MESO, profile: PROFILE, weekNumber: WEEK, dayName: day, entry: FACE, load: null, scope: 'today' })
     const grown = dayIn(added.mesocycle, day)
     check(`${day}: the addition is a session he added`, added.changed && isAddedSession(grown) && grown!.focus === `${ADDED_SESSION_PREFIX}Face Pulls`, grown?.focus)
-    check(`${day}: the ⋮ on its only exercise says "Remove this session"`, removeVerbFor(grown, 0) === 'Remove this session')
+    check(`${day}: the ⋮ on its only exercise says "Delete this session"`, removeVerbFor(grown, 0) === 'Delete this session')
     // The exercise ⋮ route: the last exercise of an added session is NOT refused (it was, 5 Dec 2026).
     const viaExercise = removeExerciseFromSession({ mesocycle: added.mesocycle, profile: PROFILE, weekNumber: WEEK, dayName: day, exIndex: 0, scope: 'today' })
     check(`${day}: removing its last exercise is not refused`, viaExercise.changed && !viaExercise.refusal, viaExercise.refusal)
@@ -142,7 +142,13 @@ async function main() {
   const lone = MESO.map(w => w.week_number !== WEEK ? w : { ...w, days: w.days.map(d => d.day === planDay.day ? { ...d, exercises: d.exercises.slice(0, 1) } : d) })
   const refused = removeExerciseFromSession({ mesocycle: lone, profile: PROFILE, weekNumber: WEEK, dayName: planDay.day, exIndex: 0, scope: 'today' })
   check("...and its last exercise is still refused (the plan's session: rest the day instead)", !refused.changed && /last exercise/.test(refused.refusal ?? ''))
-  check('logged sets are said, naming Delete session in Session history', /Session history/.test(addedSessionLoggedRefusal('Saturday')) && /Delete session/.test(addedSessionLoggedRefusal('Saturday')))
+  // HIS RULING 5 DEC 2026: "You should be able to delete. Even if it has been logged." Asked once, naming the count.
+  check('with sets logged it asks once, naming the count', deleteAddedSessionQuestion('Saturday', 'Face Pulls', 2) === "Delete Saturday's Face Pulls session, 2 sets logged?" && /1 set logged\?$/.test(deleteAddedSessionQuestion('Saturday', 'Face Pulls', 1)))
+  const chat0 = strip(read('src/components/ChatAssistant.tsx'))
+  const applyBranch = chat0.slice(chat0.indexOf("const whole = isRemove ?"), chat0.indexOf("const whole = isRemove ?") + 1600)
+  check("the chat's Apply deletes the logged sets through Session history's delete, before the plan edit", /deleteLoggedSession\(profile\.id, found\.id\)/.test(applyBranch) && applyBranch.indexOf('deleteLoggedSession(') < applyBranch.indexOf('executeExerciseRemove('))
+  const undoBranch = chat0.slice(chat0.indexOf("row.kind === 'propose_exercise_add' || row.kind === 'propose_exercise_remove' || row.kind === 'propose_exercise_reorder'"), chat0.indexOf("row.kind === 'propose_session_delete'", chat0.indexOf("row.kind === 'propose_exercise_add' || row.kind === 'propose_exercise_remove' || row.kind === 'propose_exercise_reorder'")))
+  check("...and its Undo puts the sets back as well as the session", /restoreLoggedSession\(deletedLogs/.test(undoBranch))
 
   // ---------------------------------------------------------------------------
   console.log('\n2. The chat: "remove it" goes to the session he added, never to a log he did not name')

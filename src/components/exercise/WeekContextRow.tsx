@@ -260,7 +260,7 @@ export function WeekContextRow({
                 {onRemoveAddedSession && (
                   <DropdownMenuItem onClick={onRemoveAddedSession} data-testid="remove-added-session">
                     <Trash2 className="size-3.5" />
-                    Remove this session
+                    Delete this session
                   </DropdownMenuItem>
                 )}
                 {onOpenSessionHistory && (

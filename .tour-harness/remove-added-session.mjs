@@ -1,9 +1,9 @@
 // ---------------------------------------------------------------------------
 // verify:remove-added-session — HIS LIVE REPORT OF 5 DEC 2026, on the real screens at 390x844.
 //
-// A. A session he ADDED to a plan rest day comes off whole from the exercise ⋮ ("Remove this session"), with the Undo
+// A. A session he ADDED to a plan rest day comes off whole from the exercise ⋮ ("Delete this session"), with the Undo
 //    line, and the day is a plain plan rest day again (the rest day card, nothing saved for the day).
-// B. His own state: the added session AND a rest he declared over it. The day menu's "Remove this session" takes it
+// B. His own state: the added session AND a rest he declared over it. The day menu's "Delete this session" takes it
 //    off and clears the declared rest, so the day reads as the plan's rest day, not "a rest day you chose".
 // C. "What happened?" on such a day does not offer "Make it a rest day": it says the plan already rests and offers to
 //    take his session off.
@@ -50,6 +50,8 @@ const escape = async () => { for (const type of ['keyDown', 'keyUp']) await send
 const until = async (fn, tries = 24) => { let v = await fn(); for (let i = 0; i < tries && !v; i++) { await wait(300); v = await fn() } return v }
 const tripTab = async () => { await ev(`location.hash = '#/tab/home'`); await wait(1500); await ev(`location.hash = '#/tab/exercise'`); await wait(2500) }
 const PROFILE_ID = '00000000-0000-4000-8000-000000000001'
+// Working sets saved for a date: a set row names its session, and the session row holds the date.
+const setsOn = date => ev(`(() => { const db = window.__fakeDb; const ids = new Set((db.workout_sessions ?? []).filter(r => r.date === ${JSON.stringify(date)}).map(r => r.id)); return (db.exercise_set_logs ?? []).filter(r => ids.has(r.session_id) && !r.is_warmup).length })()`)
 
 const BASE = `http://127.0.0.1:${port}/?tour=off`
 let loads = 0
@@ -93,17 +95,13 @@ const savedA = await savedRow(restDay?.day)
 check('A1b. ...saved as a session he added', savedA.some(r => r.added && /^Extra session: Face Pulls$/.test(r.focus)), savedA)
 const menuA = await openRowMenu('Face Pulls')
 const labelA = await text('[data-testid="remove-exercise"]')
-check('A2. the ⋮ says "Remove this session", not the refusal\'s "Take out of this session"', menuA && labelA === 'Remove this session', labelA)
+check('A2. the ⋮ says "Delete this session", not the refusal\'s "Take out of this session"', menuA && labelA === 'Delete this session', labelA)
 await shoot('remove-added-session-A-menu')
 await tap('[data-testid="remove-exercise"]'); await wait(700)
-await clickSel('[data-testid="reason-skip"]'); await wait(400)
-await clickSel('[data-verb="drop"]'); await wait(400)
-const costA = await ev(`document.querySelector('[role="dialog"]')?.innerText ?? ''`)
-check('A3. before the tap, the sheet says the day goes back to the plan\'s rest day', /back to the rest day your plan had/.test(costA), costA.slice(0, 300))
-await clickSel('[data-scope="today"]')
+check('A3. nothing logged: it goes at once, with no sheet of reasons in front of it', !(await has('[role="dialog"]')))
 const goneA = await until(async () => (await has('[data-testid="rest-add-exercise"]')) && !((await order()) ?? []).includes('Face Pulls'))
-const errA = await ev(`[...document.querySelectorAll('[role="dialog"] [role="alert"], [role="dialog"] .text-destructive')].map(n => n.textContent).join(' | ')`)
-check('A4. it is not refused: the session is gone and the rest day card is back', !!goneA && !/last exercise/.test(errA), { errA, order: await order() })
+const errA = await ev('document.body.innerText')
+check('A4. it is not refused: the session is gone and the rest day card is back', !!goneA && !/last exercise/.test(errA), { order: await order() })
 const savedA2 = await savedRow(restDay?.day)
 check('A5. ...and SAVED as the plan had it: no row for the day (or a plain rest row), nothing he added', savedA2.every(r => !r.added && r.n === 0), savedA2)
 const lineA = await until(() => ev(`document.querySelector('[data-testid="screen-edit-undo-text"]')?.textContent?.trim() ?? null`), 10)
@@ -121,7 +119,7 @@ const chosen = await until(async () => /You made today a rest day/.test(await ev
 check('B1. the screen shows his state: "You made today a rest day", the session still there', !!chosen)
 await shoot('remove-added-session-B-his-state')
 const dayMenuB = await openDayMenu()
-check('B2. the day menu offers "Remove this session"', dayMenuB && (await text('[data-testid="remove-added-session"]')) === 'Remove this session')
+check('B2. the day menu offers "Delete this session"', dayMenuB && (await text('[data-testid="remove-added-session"]')) === 'Delete this session')
 await tap('[data-testid="remove-added-session"]')
 const goneB = await until(async () => (await has('[data-testid="rest-add-exercise"]')) && !((await order()) ?? []).includes('Face Pulls'))
 check('B3. the session is gone and the plain rest day card is back', !!goneB, await order())
@@ -145,6 +143,32 @@ const goneC = await until(async () => (await has('[data-testid="rest-add-exercis
 check('C3. its button takes the session off, back to the plan rest day', !!goneC)
 const restRowC = await ev(`(window.__fakeDb?.workout_sessions ?? []).find(r => r.date === ${JSON.stringify(restDay?.date)})?.deliberate_rest ?? null`)
 check('C4. ...and records no chosen rest', restRowC !== true, restRowC)
+
+// --- E. logged: delete anyway, asked once ---------------------------------------------------------------------------------
+console.log('\nE. With a set logged: asked once, naming the count, then deleted (his ruling 5 Dec 2026)\n')
+check('E0. Face Pulls goes back on (the case binds)', await addFacePulls(), await order())
+await tap('[data-exercise-name="Face Pulls"] button[aria-label="Save set 1"]')
+const loggedE = await until(async () => ((await setsOn(restDay?.date)) ?? 0) > 0 ? true : null)
+check('E1. a set is logged on it, and saved', !!loggedE)
+await wait(1500)
+await openDayMenu()
+check('E2. the day menu still offers "Delete this session"', (await text('[data-testid="remove-added-session"]')) === 'Delete this session')
+await tap('[data-testid="remove-added-session"]'); await wait(600)
+const askE = await text('[data-testid="day-delete-ask"]')
+check('E3. it asks once, naming the session and the count', new RegExp(`^Delete ${restDay?.day}'s Face Pulls session, 1 set logged\\?`).test(askE), askE)
+check('E3b. ...its Delete button is on screen and nothing covers it', await ev(`(() => { const b = document.querySelector('[data-testid="day-delete-confirm"]'); if (!b) return false; const r = b.getBoundingClientRect(); const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.bottom <= innerHeight && r.top >= 0 && (top === b || b.contains(top)) })()`))
+check('E4. ...and points at no Undo or rest day to get rid of it', !/rest day|undo|session history/i.test(askE))
+await shoot('remove-added-session-E-ask')
+await tap('[data-testid="day-delete-confirm"]')
+const goneE = await until(async () => (await has('[data-testid="rest-add-exercise"]')) && !((await order()) ?? []).includes('Face Pulls'))
+const setsLeft = await setsOn(restDay?.date)
+check('E5. Delete: the session is off the day and its set is deleted', !!goneE && setsLeft === 0, { order: await order(), setsLeft, line: await text('[data-testid="added-session-line"]') })
+const lineE = await text('[data-testid="added-session-line"]')
+check('E6. one line says so, with an Undo as the safety net, and the stale "Added Face Pulls" line is gone', !(await has('[data-testid="screen-edit-undo-line"]')) && /^Deleted \w+'s Face Pulls session, 1 set\./.test(lineE) && await has('[data-testid="added-session-undo"]'), lineE)
+await shoot('remove-added-session-E-deleted')
+await tap('[data-testid="added-session-undo"]')
+const backE = await until(async () => ((await order()) ?? []).includes('Face Pulls') && ((await setsOn(restDay?.date)) ?? 0) === 1)
+check('E7. Undo puts back the session and its set', !!backE, { order: await order() })
 
 // --- D. water ----------------------------------------------------------------------------------------------------------------
 console.log('\nD. Water: one tap, in his unit\n')

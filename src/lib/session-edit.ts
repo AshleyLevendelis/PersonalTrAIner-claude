@@ -164,12 +164,15 @@ export function isAddedSession(day: WorkoutDay | undefined | null): boolean {
 
 /** What an exercise menu's remove item says: the last exercise of a session he added takes the session off. */
 export function removeVerbFor(day: WorkoutDay | undefined | null, exIndex: number): string {
-  return isAddedSession(day) && day!.exercises.length === 1 && exIndex === 0 ? 'Remove this session' : 'Take out of this session'
+  return isAddedSession(day) && day!.exercises.length === 1 && exIndex === 0 ? 'Delete this session' : 'Take out of this session'
 }
 
-/** Said when a session he added already holds logged sets: removing it would lose them, so Delete session does it. */
-export function addedSessionLoggedRefusal(dayName: string): string {
-  return `You've logged sets in ${dayName}'s session, so it isn't just taken off. To remove it with what you logged, open Session history and use Delete session.`
+/**
+ * THE QUESTION BEFORE A LOGGED SESSION HE ADDED IS DELETED (his ruling 5 Dec 2026, "You should be able to delete. Even
+ * if it has been logged. Rather than undo."): asked once, naming the count, the lead's words.
+ */
+export function deleteAddedSessionQuestion(dayName: string, name: string, working: number): string {
+  return `Delete ${dayName}'s ${name} session, ${working} set${working === 1 ? '' : 's'} logged?`
 }
 
 /** The day put back as it was before the addition: its saved self, else a plain plan rest day. */

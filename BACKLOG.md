@@ -6,12 +6,17 @@ Newest first. One line each.
   rulings).** (1) Face Pulls added to a plan rest Saturday could not be removed: the ⋮ refused ("the last exercise on
   Saturday…"), the chat offered his logged WALK, "How can I remove it" carried a YouTube button, and "make today a rest day"
   marked a PLAN rest day as one he chose. **Lead's ruling** (his 28 Nov "advise, then allow"): a session he added comes off
-  whole, with Undo, on both surfaces, the day back EXACTLY as the plan had it. **Built:** a rest-day addition keeps the day
+  whole, with Undo, on both surfaces, the day back EXACTLY as the plan had it. **AMENDED by his own words the same day:
+  "You should be able to delete. Even if it has been logged. Rather than undo."** So the screen's label is "Delete this
+  session" (day menu, and the ⋮ on an added session's last exercise, which no longer goes through the reason sheet);
+  with sets logged (his session or the plan's) it asks once in a dialog naming the count, then deletes them through
+  Session history's own delete and, for his session, takes it off the day; one line with Undo puts back both. The chat's
+  card does the same (`wholeAddedSession.working`; Apply deletes the sets first, Undo restores them). The earlier
+  "logged: point at Session history" refusal is gone. A stale "Added Face Pulls · Undo" line is cleared with the day. **Built:** a rest-day addition keeps the day
   it grew from (`added_session.prior`; a row saved before today is recognised by its "Extra session:" name and comes back a
   plain "Rest" row); the ⋮ on its last exercise reads "Remove this session" and is never refused; the day menu has "Remove
   this session" (also clears a borrowed "Train anyway" day, with its own Undo); a rest he declared over the session is
-  cleared, so it reads as the plan's rest day (his own Saturday state); with sets logged it says so and offers Session
-  history's Delete session. "What happened?" on such a day says it is already a rest day and offers the removal, never
+  cleared, so it reads as the plan's rest day (his own Saturday state). "What happened?" on such a day says it is already a rest day and offers the removal, never
   "Make it a rest day". Chat: the exercise-remove card carries the whole session (`wholeAddedSession`, same Undo); a
   "remove it" goes to today's session when his words name its exercise or "the session I added", to a log ONLY when HIS
   words name it, else asks (`remove-route.ts`, both remove tools); the rest-day tool on such a day becomes the removal card.
@@ -20,7 +25,10 @@ Newest first. One line each.
   (as before bbe256f) in his unit (ml +250/+500, +1 cup, +1 glass, +8/+16 fl oz), Undo for six seconds, "More" for the
   sheet. The unit is a phone setting (`water-unit-store.ts`, no migration): Profile → Food → Water, and the sheet's picker
   writes it; the chat's water reply and receipt say the amount in it. Parity list: the unit is `screen only`.
-  `test:remove-added-session` 58 checks, 16 of 16 mutations caught; `verify:remove-added-session` 33 checks, 7 of 7 caught.
+  `test:remove-added-session` 60 checks, 19 of 19 mutations caught; `verify:remove-added-session` 44 checks, 13 of 13
+  caught. Recorded in CLAUDE.md under "His ruling of 5 Dec 2026". NOT done: the delete on Home's card (the lead listed it
+  "where it shows"); a PLAN session's logged sets deleted from the day menu is built but not browser-driven (the driver
+  drives his added session).
   NOT done: Undo of the removal does not put back a rest he had declared (the plan rest day is the wanted state); the coach
   has no tool to set the water unit; whether the deployed coach calls the right tool is model behaviour (needs the
   `chat-gemini` deploy for its prompt lines; the routing that guards it is client-side and ships with the frontend).
