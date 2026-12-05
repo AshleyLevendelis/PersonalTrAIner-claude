@@ -54,6 +54,9 @@ async function main() {
     check(`advice is used, never read as a claim: "${advice}"`, answerProblem(advice) === null, answerProblem(advice))
   for (const claim of ['- Swapped your squats for goblet squats.', '**Moved** your session to Friday.', '"Swapped it for the leg press."', 'Good call, swapped it.', 'Done, set your rest to 90 seconds.'])
     check(`...while a claim in a bullet, bold, quote or after "good call" is refused: "${claim}"`, answerProblem(claim) === 'says something was done', answerProblem(claim))
+  // The lead's follow-up: emphasis and quote marks are read through, more lead-ins and verbs, a bare "I swapped it".
+  for (const claim of ['**Done.** Swapped your squats for goblet squats.', '**Sure**, swapped it.', '> Moved your session to Friday.', 'Sure thing — rescheduled your Thursday session.', 'Alright, marked today as a rest day.', 'Absolutely, cancelled your session tomorrow.', 'Okay, pushed your workout to Saturday.', 'Great call. Shifted the session to Friday.', 'Yes, I swapped it for the leg press.', 'I added it to your plan.'])
+    check(`a claim through emphasis, a wider lead-in or a bare "I ..." is refused: "${claim}"`, answerProblem(claim) === 'says something was done', answerProblem(claim))
   for (const fine of ['Not today: the squats moved well last week, so keep them in.', 'Yes: goblet squats suit a sore back because the load sits in front of you.', 'Keep it as it is: the weight moved fast, which means the plan is about right.'])
     check(`...while coaching with a past tense in it is used: "${fine.slice(0, 40)}"`, answerProblem(fine) === null, answerProblem(fine))
   for (const req of ['can you swap my squats? thanks', "Could you move it to Friday? I'm busy", 'would you mind lowering my bench? cheers'])

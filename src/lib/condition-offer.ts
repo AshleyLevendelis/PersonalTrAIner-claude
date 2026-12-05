@@ -15,7 +15,7 @@ const SAID_CONDITION: [string, RegExp][] = [
   ['blood_thinners', /\b(?:blood thinners?|warfarin|apixaban|rivaroxaban|edoxaban|dabigatran|anticoagulants?)\b/],
 ]
 // About himself: a first-person claim, his doctor or GP, a diagnosis, or a medicine he takes or started.
-const ABOUT_HIM = /\b(?:i've|i have|i had|i'm|i am|i was|i got|i take|i started|i just started|my (?:doctor|gp|nurse|consultant)|diagnosed|been told)\b|\bmy (?:blood pressure|heart|diabetes)\b/
+const ABOUT_HIM = /\b(?:i've|i have|i had|i'm|i am|i was|i got|i take|i started|i just started|i (?:also|do|currently|still) have|i live with|my (?:doctor|gp|nurse|consultant)|diagnosed|been told)\b|\bmy (?:blood pressure|heart|diabetes)\b/
 // Denied, or someone else's: "I don't have diabetes", "I'm not diabetic", "my dad has diabetes".
 const DENIED = /\b(?:don't|do not|no longer|never|isn't|not|without)\s+(?:have\s+|got\s+|on\s+|take\s+|a\s+)?(?:\w+\s+)?(?:high blood pressure|hypertension|diabet\w*|pre-?diabet\w*|heart|blood thinners?|warfarin)|\bmy (?:dad|mum|mom|mother|father|wife|husband|partner|son|daughter|brother|sister|nan|gran|grandma|grandad|friend)\b/
 
@@ -32,11 +32,11 @@ const HEDGE_AFTER = /^[^.?!]{0,30}\b(?:runs in|in (?:the|my) family|risk)\b/
 // "I've just started", "diagnosed with", "my doctor / GP / nurse said I have"), only "a", "an", "type 1/2" or "mild"
 // between (the lead's fourth review: "I've got a friend with diabetes", "I'm planning meals for diabetes" and "I'm doing
 // a diabetes course" had offered), or straight after another condition he has just said he has.
-const HAS_IT = /(?:\bi(?:'ve| have| had|'m| am| was)(?:\s+(?:got|been|also|now|just))?(?:\s+(?:on|taking|started|diagnosed with))?|\bi (?:take|started|just started|got)|\bdiagnosed with|\bmy (?:doctor|gp|nurse|consultant)\s+(?:says?|said|told me|thinks?)(?:\s+that)?\s+i(?:'ve| have|'m| am| need to| should)?(?:\s+got)?)(?:\s+(?:a|an|type [12]|mild))?\s*$/
+const HAS_IT = /(?:\bi(?:'ve| have| had|'m| am| was)(?:\s+(?:got|been|also|now|just|had))?(?:\s+(?:on|taking|started|diagnosed with))?|\bi (?:also|do|currently|still) have|\bi live with|\bi (?:take|started|just started|got)|\bdiagnosed with|\bmy (?:doctor|gp|nurse|consultant)\s+(?:says?|said|told me|thinks?)(?:\s+that)?\s+i(?:'ve| have|'m| am| need to| should)?(?:\s+got)?)(?:\s+(?:a|an|type [12]|mild))?\s*$/
 const AND_ANOTHER = /^\s*(?:,|and|&|plus|as well as)\s*(?:[a-z0-9'-]+\s+){0,2}$/
 // A topic, a job or a cause in the words before or after it is not having it.
 const TOPIC_BEFORE = /\b(?:question|questions|ask(?:ing)? about|read(?:ing)?|learn(?:ing)?|article|podcast|research|study(?:ing)?|course|doctor at|(?:a|my|his|her) (?:friend|dad|mum|mom|partner|wife|husband|client|patient|son|daughter|brother|sister) with|someone with|people with|work(?:ing)? (?:with|in|on)|charity|fundrais\w*|raising money|run for|walk for|ride for|sponsored)\b/
-const TOPIC_AFTER = /^\s*(?:nurse|nurses|specialist|clinic|ward|charity|research|awareness|team|educator|patients?|fundraiser|run|walk|ride|association|uk|friendly|course|diet plan|meals?)\b/
+const TOPIC_AFTER = /^\s*-?\s*(?:nurse|nurses|specialist|clinic|ward|charity|research|awareness|team|educator|patients?|fundraiser|run|walk|ride|association|uk|friendly|course|diet plan|meals?)\b/
 
 function saysHeHas(t: string, re: RegExp, earlierEnds: number[]): { yes: boolean; end: number } {
   const g = new RegExp(re.source, 'g')

@@ -133,6 +133,7 @@ export function planProfileAnswer(profile: Partial<UserProfile>, fieldRaw: unkno
     const tt = t.replace(/(\d),(\d{3})/g, '$1$2')
     const all = [...tt.matchAll(/(\d{1,2}(?:[,.]\d{3})+|\d{3,6}|\d{1,2}(?:\.\d)?\s*k)\s*(?:steps?)?/g)].map(x => ({ at: x.index!, v: x[1] }))
     const m = pickTheTarget(tt, all)
+    if (!m && all.length > 1 && /steps?|target|goal/.test(t)) return { ok: false, reason: `Which should your daily step target be: ${listOf(all.map(a => a.v))}?` }
     if (!m || !/steps?|target|goal/.test(t)) return { ok: false, reason: 'How many steps a day? Say a number, like 8,000.' }
     const raw = m.v.replace(/[,\s]/g, '')
     const n = /k$/.test(raw) ? Math.round(Number(raw.slice(0, -1)) * 1000) : Number(raw)
@@ -141,6 +142,7 @@ export function planProfileAnswer(profile: Partial<UserProfile>, fieldRaw: unkno
   } else if (field === 'meals_per_day') {
     const all = [...t.matchAll(/\b([234]|two|three|four)\s+meals?\b/g)].map(x => ({ at: x.index!, v: x[1] }))
     const m = pickTheTarget(t, all)
+    if (!m && all.length > 1) return { ok: false, reason: `Which should it be: ${listOf(all.map(a => `${a.v} meals`))}?` }
     if (!m) return { ok: false, reason: `How many meals a day: ${listOf(MEALS_PER_DAY_OPTIONS.map(o => o.label))}?` }
     next = ({ two: 2, three: 3, four: 4 } as Record<string, number>)[m.v] ?? Number(m.v); nextWords = `${next} meals`
   } else if (field === 'snacks') {
@@ -160,10 +162,11 @@ export function planProfileAnswer(profile: Partial<UserProfile>, fieldRaw: unkno
     // A REMOVAL CARRIES FORWARD (the lead's fourth review): "drop Italian and Thai", "I don't like Italian and Thai" and
     // "remove Thai, Indian and Italian" take every listed one off; an add word ("add", "I like", "want", "also") turns
     // the following items back into adds ("add Thai and drop Italian", "drop Italian and add Thai").
-    const ADDING = /\b(?:add|i like|i love|i'd like|want|also|include|put|with)\b/
+    // "keep", "still like", "is fine" and "but not" end a removal too (the lead's follow-up): "drop Italian but keep Thai".
+    const ADDING = /\b(?:add|i like|i love|i'd like|want|also|include|put|with|keep|still like|is fine|are fine|but not)\b/
     const add: string[] = [], remove: string[] = []
     let removing = false
-    for (const clause of t.split(/,|;|\band\b|\bbut\b|\bthen\b|\bplus\b/)) {
+    for (const clause of t.split(/,|;|\band\b|\bbut(?! not)\b|\bthen\b|\bplus\b/)) {
       if (REMOVAL.test(clause)) removing = true
       else if (ADDING.test(clause)) removing = false
       for (const c of cuisinesIn(` ${clause} `)) (removing ? remove : add).push(c)

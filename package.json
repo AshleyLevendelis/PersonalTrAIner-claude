@@ -96,6 +96,7 @@
     "test:reach-out": "tsx scripts/test-reach-out.ts",
     "test:push-link": "tsx scripts/test-push-link.ts",
     "test:batch2-stale": "tsx scripts/test-batch2-stale.ts",
+    "test:plan-shape": "tsx scripts/test-plan-shape.ts",
     "test:set-delete-chat": "tsx scripts/test-set-delete-chat.ts",
     "test:profile-answer": "tsx scripts/test-profile-answer.ts",
     "test:log-remove-chat": "tsx scripts/test-log-remove-chat.ts",
