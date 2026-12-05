@@ -23,6 +23,8 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
       if (/protein/i.test(said)) return p('propose_macro_split', { split: 'higher protein' })
       if (/% fat/i.test(said)) return p('propose_macro_split', { split: 'lower carb' })
       // His 5 Dec 2026 question: the model reaches for the card with a number of its own (he said none).
+      // A how question on any setting (5 Dec 2026, refusal-turn.ts): the coach's answer-first text comes with the card it reached for.
+      if (/how much water should i drink/i.test(said)) return json({ reply: 'It depends on your size and how much you sweat.', answer_first: true, proposal: { kind: 'propose_water_target', rawArgs: { ml: 9999, origin_verbatim_quote: said } } })
       if (/how can i best/i.test(said)) return p('propose_cardio_days', { days: 2 })
       if (/^no, more cardio/i.test(said)) return p('propose_cardio_days', { days: 0 })
       if (/two or three cardio/i.test(said)) return p('propose_cardio_days', { days: 2 })
@@ -171,6 +173,10 @@ const water = () => ev(`(window.__fakeDb.fitness_profiles || [])[0]?.water_targe
 const w0 = await water()
 const t6a = await turn('set my water target to more', r => /How much water a day/.test(r))
 check('6a. no amount in his words: he is asked, no card', t6a.added === 0 && /How much water a day\? Say it in litres or ml/.test(t6a.reply), t6a)
+const t6q = await turn('How much water should I drink?', r => /How much water a day/.test(r))
+check('6q. his how question keeps the coach\'s answer first, then the app\'s number for him, then its question; no card', t6q.added === 0 && t6q.reply.indexOf('It depends on your size and how much you sweat.') >= 0 && t6q.reply.indexOf('It depends on your size') < t6q.reply.indexOf('aim for about') && /For your weight I'd aim for about [\d.]+ litres a day/.test(t6q.reply) && t6q.reply.indexOf('aim for about') < t6q.reply.indexOf('How much water a day'), t6q.reply.slice(0, 400))
+check('6r. ...with the recommended amount as a button', await ev(`[...document.querySelectorAll('button')].some(b => /^[\\d.]+ litres \\(recommended\\)$/.test((b.textContent || '').trim()))`))
+await shoot('chat-routes-water-how')
 check('6b. he gives one', await say('set my water target to 3 litres'))
 const c6 = await until(lastCard, v => !!v && /water target/i.test(v), 60)
 check('6c. the card is HIS 3 litres (never the model\'s 9999 ml) against the target now', !!c6 && /Set your water target to 3 litres a day\?/.test(c6) && !/9999|9\.99/.test(c6), c6)

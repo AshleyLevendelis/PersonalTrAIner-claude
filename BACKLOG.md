@@ -2,6 +2,38 @@
 
 Newest first. One line each.
 
+- [ ] **A QUESTION IS NEVER ANSWERED WITH A BARE QUESTION, FOR EVERY COACH TOOL, 5 DEC 2026 (Builder E10; the lead, on
+  Ashley's "fix the principle, not only my example"; the recommendations are MINE, CSCS delegation).** The cardio-days
+  trace (below) was general: on ANY tool, when the chat's own-words guard or a builder refused the coach's call, the app's
+  refusal text replaced the whole turn, dropping the coach's answer-first text; where that refusal was a question ("How
+  much water a day?", "How many meals a day: 2, 3 or 4?", "Which cuisines...?") a how question got a bare question back.
+  **Built, in ONE place** (`src/lib/refusal-turn.ts`, called by the chat's `if (!built)` refusal path and by the
+  app-asks-first path): on a turn where he asked (how / what / should; a polite "can you" is a request), the coach's
+  answer stays first, then the app's recommendation or how-to-decide line, then its own question, with buttons (the
+  recommended first and marked) where a refusal has none; a request is unchanged. Every action in COACH_ACTIONS has an
+  entry: a recommendation (session length, training days, water, steps, meals a day), a how-to-decide line (the other
+  plan settings, macro split, a race date, the Profile fields), the builder's own answer (cardio days), or a written
+  reason its refusals never ask him to decide anything (logging, memory, shopping, exercise, meal and day families by
+  default; injuries: pain has its own triage, no advice line added). A plan-family action has NO default, so a new one
+  fails `test:refusal-turn` until it gets an entry. The coach gets "The app's recommendations for them" in its profile
+  and a prompt line to answer a how question about a setting from it first. The answer text is read in one helper the
+  offer and the refusal path share (`answerFirstText`).
+  **The recommendations (CSCS, mine), with the basis:** SESSION LENGTH: 30-45 minutes for a beginner (working sets are
+  capped at 18 and a short warm-up does) or a conditioning goal (hard work kept short); otherwise 45-60 (the working sets
+  every muscle needs, with recovery; for fat loss the calorie target does the work, so no longer is needed). TRAINING
+  DAYS: 4 for most (each muscle twice a week with rest between); 3 for a beginner (full-body, recover and progress), low
+  recovery, or two or more sport sessions (they are hard days too; a full rest day kept); 5 only with high recovery and
+  no sport. WATER: about 35 ml of drinks per kilo a day (EFSA's adequate intakes put most adults at 2.0-2.5 L from drinks),
+  +300 ml pregnant (EFSA), in whole cups inside the app's 1-6 L range. STEPS: the app's own band for the activity level,
+  at least 8,000 for fat loss (walking is energy that costs no recovery). MEALS: 3, or 4 above 2,800 kcal (smaller plates
+  are easier to eat and spread the protein).
+  **Gates:** `test:refusal-turn` 25 checks, 18 of 19 mutations caught; the one missed is an equivalent mutant (a plan
+  default added while every plan action already has its own entry, so nothing can see it). `test:answer-first`
+  re-anchored on the shared helper. `test:app-decisions` +1 entry and probe. `verify:chat-routes` 6q-6r drives the water
+  how-question (the coach's answer, then "about 2.75 litres a day", then the app's question and a "(recommended)"
+  button, no card; 2 of 2 mutations caught; screenshot read). Exam cases `how-question-session-length-fat-loss`,
+  `how-question-training-days-with-muay-thai` and `how-question-water`. **Needs** the `chat-gemini` deploy and an exam
+  run; the app's half works without the deploy whenever the coach reaches for a tool. NOT proven live.
 - [ ] **"HOW CAN I BEST LOSE FAT AND IMPROVE MY CARDIO FOR MUAY THAI?" IS ANSWERED, THEN OFFERED, 5 DEC 2026 (Builder E10;
   the CSCS ruling is THE LEAD'S, CSCS delegation; the shape is his 16 Nov "Answer, then offer").** His report on the
   deployed coach: the whole reply to that question was "How many cardio days a week: none, one, two or three?".

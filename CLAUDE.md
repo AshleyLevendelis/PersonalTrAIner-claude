@@ -2212,6 +2212,11 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   from the rows the card has shown, none for a past day, today's session as the Exercise tab resolves it, his own workout
   never counted as the plan's, a failed read said as "couldn't read". `test:session-review`, four exam cases on one fixture. Needs the
   `chat-gemini` deploy and an exam run
+- **A question is never answered with a bare question, on any coach tool (the lead, 5 Dec 2026, on his "fix the
+  principle")**: when the app refuses the coach's call on a how / what / should turn, the coach's answer stays first, then
+  the app's recommendation (session length, training days, water, steps, meals a day: CSCS, mine) or a how-to-decide line,
+  then its question, the recommended button first. One place (`refusalTurn`); every coach action needs an entry, a new
+  plan-family one fails `test:refusal-turn` until it has one. `verify:chat-routes` 6q-6r. Needs the `chat-gemini` deploy
 - **"How many cardio days should I do?" is answered, then offered (the lead's CSCS ruling, 5 Dec 2026, his report of a
   bare "How many cardio days a week?")**: fat loss is the calorie target and the lifting stays; his sport is the hard
   conditioning, so the gap is an easy base; the app's count for his week (two with up to three sport sessions, one with

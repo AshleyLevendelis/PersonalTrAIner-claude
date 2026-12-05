@@ -238,6 +238,7 @@ import { useTrainingWeek, readTrainingWeeks } from '@/hooks/useTrainingWeek'
 import { lessonDue, lessonBrief, lessonTaughtIn, taughtFromRows, actionDataWithLesson, type TaughtLesson } from '@/lib/coach-lessons'
 import { pausedForDueDateOf } from '@/lib/plan-pause'
 import { cardioDaysContextLine, cardioDaysTurn, readCardioDaysChip } from '@/lib/cardio-days-advice'
+import { recommendationsContextLine, refusalTurn } from '@/lib/refusal-turn'
 import { asksWhatToday, todayAnswer, safetyAnswerWhenDown, COACH_DOWN_LINE, COACH_ERROR_LINE, COACH_OFFLINE_LINE } from '@/lib/coach-down-answer'
 import { pickOpener, sessionMovements, missedYesterdayFrom, readLastOrdinaryKind, rememberOrdinaryKind, PLAN_UNKNOWN_TEXT, type Opener } from '@/lib/coach-opener'
 import { cleanReplyText, applyMessageBreaks, ACTION_TAG_RE, QUICK_REPLIES_RE } from '@/lib/reply-text'
@@ -2706,6 +2707,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       // CARDIO DAYS AND THE APP'S RECOMMENDATION FOR HIS WEEK (5 Dec 2026, cardio-days-advice.ts): a prose answer uses
       // the app's number, never one of its own.
       cardio_days_line: cardioDaysContextLine(profile),
+      // THE APP'S OTHER RECOMMENDATIONS (refusal-turn.ts): session length, training days, water, steps, meals a day.
+      recommendations_line: recommendationsContextLine(profile),
       running_goal: isRunningGoal(profile.running_goal)
         ? `${runningGoalLabel(profile.running_goal)}${profile.running_race_date ? `, race day ${raceDateWords(profile.running_race_date)}` : ''}${profile.running_base_minutes ? `; they said they run ${profile.running_base_minutes} minutes non-stop now` : ''}`
         : '',
@@ -7624,6 +7627,11 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     return asked ? `${asked.content} ${said}` : said
   }
 
+  /** The coach's answer-first text (his "Answer, then offer"): only when the server sent one, and never one claiming a change. */
+  const answerFirstText = (result: ChatApiResponse): string => {
+    const answer = result.answer_first && typeof result.reply === 'string' ? result.reply.trim() : ''
+    return answer && !detectPlanClaim(answer) ? answer : ''
+  }
   const processResponse = async (result: ChatApiResponse, userSaid = ''): ReturnType<typeof processResponseInner> => {
     const out = await processResponseChecked(result, userSaid)
     // WITH AN ALLERGEN RULE ON, THE COACH'S WORDS NEVER PROMISE WHAT THE APP CANNOT CHECK (allergies.ts). The app's own
@@ -7681,7 +7689,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     // 2026 (app-asks-first.ts), so the coach exam marks the turn he would actually see. The race date is the third,
     // asked where the running offer is built below.
     const asksFirst = result.proposal ? appAsksFirst(result.proposal.kind, result.proposal.rawArgs, userSaid) : null
-    if (asksFirst && asksFirst.why !== 'race_date') return { text: asksFirst.text, outcome: 'refused' }
+    if (asksFirst && asksFirst.why !== 'race_date') return { text: refusalTurn({ kind: result.proposal!.kind, args: result.proposal!.rawArgs, said: userSaid, answer: answerFirstText(result), refusal: asksFirst.text, profile }), outcome: 'refused' }
     if (result.proposal && profile.id) {
       // I1: the client is the ONLY writer of pending_actions — this INSERT
       // is what actually creates the row the edge function only described.
@@ -8399,7 +8407,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       }
 
       if (!built) {
-        return { text: refusal ?? UNKNOWN_PROPOSAL_REFUSAL, outcome: 'refused' }
+        // A QUESTION IS NEVER ANSWERED WITH A BARE QUESTION (5 Dec 2026, refusal-turn.ts): on a turn where he asked, the
+        // coach's answer stays first and the app adds its recommendation or how-to-decide line before its own question.
+        return { text: refusalTurn({ kind: result.proposal.kind, args: result.proposal.rawArgs, said: userSaid, answer: answerFirstText(result), refusal: refusal ?? UNKNOWN_PROPOSAL_REFUSAL, profile }), outcome: 'refused' }
       }
 
       // A DAY HE MARKED (rested, missed, swapped, moved) IS EDITED WITH A WORD ABOUT THE MARK (28 Nov 2026, his "we just
@@ -8515,9 +8525,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       }
       // A QUESTION GETS ITS ANSWER FIRST (his ruling 16 Nov 2026, "Answer, then offer"): the server sends the coach's
       // short answer only when he asked and it passed its checks; this side refuses one claiming a change all the same.
-      const answer = result.answer_first && typeof result.reply === 'string' ? result.reply.trim() : ''
+      const answer = answerFirstText(result)
       const offerWords = describeProposalClientSide(pendingAction)
-      return { text: answer && !detectPlanClaim(answer) ? `${answer}\n\n${offerWords}` : offerWords, pendingAction }
+      return { text: answer ? `${answer}\n\n${offerWords}` : offerWords, pendingAction }
     }
     if (result.receipt) {
       return { text: result.receipt.title, receipt: result.receipt }

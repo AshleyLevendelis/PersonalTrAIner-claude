@@ -91,6 +91,7 @@ console.log('\n5. Real questions reach the right entry')
 const probes: [string, string][] = [
   ['why dont i get a rest timer after my warm up sets', 'restAfterWarmupSeconds'],
   ['how many cardio days should I do for fat loss and my muay thai?', 'cardioDaysForSport'],
+  ['how long should my workouts be, and how many days a week?', 'recommendedTrainingDays'],
   ['why is this week so much lighter, is it a deload?', 'cardLoadFor'],
   ['why does the app never give me more than 20 reps', 'LOADED_REP_CEILING'],
   ['why is my protein target lower, I am a beginner', 'BEGINNER_PROTEIN_OFFSET'],
