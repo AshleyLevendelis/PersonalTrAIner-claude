@@ -2,6 +2,33 @@
 
 Newest first. One line each.
 
+- [ ] **F10, 5 DEC 2026: A DAY NAMED FOR A MUSCLE KEEPS ITS NAMED WORK LONGEST WHEN TIME IS CUT (Builder B3; the lead's option
+  (a), CSCS the lead's unless marked).** Every trimmer cut from the END of a list sorted for training order, so a 37-minute
+  Pull & Hinge day lost its curl and kept its shrugs. Both whole-exercise trims (the day's time cap, `stageTimeCap` Phase 4, and
+  the block's real-rest budget, `sizeBlockToRestBudget` Phase B) now remove work the day's track does not name first, then named
+  slots from the last-named up (`trimVictimIndex`, `namedSlotOrder`). Basis (the lead's): a 30-45 minute session at his rest
+  floors cannot hold a 6-7 slot track, so the lowest-priority slot going is the trim working; the requirement is the ORDER.
+  Measured on the seeded grid (135 days a length): real inversions at 30-45 in week 1 23-24 -> 0 (three seeds); week 9's heavy
+  block, 30-45 and 45-60, raw inversions 117 -> 73. The 30-45 named-slot loss stays about 48% and is printed as information.
+  `test:day-coverage` was UNSEEDED (generation draws from a random source), so its counts flipped run to run; it is now seeded
+  (`SEED_SALT` re-rolls it). 30-45 is held on inversions = 0, with three kept-later cases printed as counts: core kept by the
+  week's trunk floor, a required slot (Legs & Calves' calf), and (CSCS mine, agreed by the lead 5 Dec 2026) a leg curl kept over
+  a leg extension by the WEEKLY thigh balance: while the week's quad sets are over 2.5x its hamstring sets, knee-flexion
+  hamstring work beats a second quad move; read off the generator's own swap record from the same seed, never reconstructed.
+  Week 9 held at raw inversions <= 95. **Two things built and taken out, both found by `test:audit`:** (1) "a set comes off
+  before the named exercise" (the lead's): its whole effect (48% -> 32%) came from cutting COMPOUND sets (an RDL and a one-leg
+  press to two sets to keep a leg extension), and the day then ran 6 minutes over once its trunk work was added: 13 audit
+  duration failures. Limited to isolation givers it bound nowhere. CSCS mine: compound volume is not traded for an isolation
+  slot, so it is gone, with the 40% ceiling the lead had agreed. (2) Ranking by the track alone cut combat's loaded carry first
+  (no track names it): 19 combat weeks held none. A pattern the STYLE requires now ranks first (core excepted: the trunk floor
+  owns it). Audit 17,427 of 17,427. Mutations: 5 of 5 caught (position order, Phase B blind, time cap blind, order reversed by
+  the gate; style ranking dropped by the audit, 18 failures). CSCS review: (1) the cut moves toward what the day is named for;
+  (2) it takes un-named accessory work first, never the main lift, required slots, conditioning, a style requirement or the
+  last carrier of a pattern (their guards run first); (3) pattern coverage, the main lift and the trunk floor are untouched;
+  (4) no floor redefined: the 3-exercise floor and required-slot protection are as they were; (5) in scope. NOT DONE: the 73
+  week-9 raw inversions are unclassified (core / required / thigh balance not separated there); Phase B has no style, so it can
+  still cut a carry in a heavy block (the audit reads base plans only, and the simulator saw no style breach).
+
 - [ ] **TWO REDS ON THE MERGED REVIEW HEAD (ca713b0), 5 DEC 2026 (Builder B3).** (1) The simulator's D1 went 0 -> 4 of 3,000: a
   Close-Grip Bench card said 15 kg over set boxes of 20. S1 (a related lift's price is used at or below the printed number) let an
   8 kg-a-hand dumbbell press price a barbell lift UNDER the empty bar. The related price now opens at the implement's floor (the

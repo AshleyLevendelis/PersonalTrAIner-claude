@@ -1882,6 +1882,37 @@ export function unbudgetedRestSeconds(
   return Math.max(0, base + phaseShiftSeconds)
 }
 
+/**
+ * THE DAY'S NAMED WORK, IN ITS TRACK'S PRIORITY ORDER (F10, 4 Dec 2026, the simulator's day-coverage finding). A track
+ * lists its slots most important first: the compounds, then the isolation the day is named for. The time trimmers read
+ * this, never the order the exercises are written in, which is a training order (big muscles first, core last).
+ */
+function namedSlotOrder(focus: string | undefined, style?: TrainingStyle): string[] {
+  const track = focus ? (TRACKS as Record<string, { slots: { patterns: string[] }[] }>)[focus] : undefined
+  // A PATTERN THE STYLE REQUIRES COMES FIRST (5 Dec 2026, the audit on F10): combat's loaded carry is named by no track,
+  // so ranking by track alone cut it first and 19 combat weeks held none. Core stays with the week's trunk floor.
+  const styled = style ? (STYLE_CONFIGS[style]?.requiresPatterns ?? []).filter(p => p !== 'core') : []
+  return [...styled, ...(track ? track.slots.flatMap(sl => sl.patterns) : [])]
+}
+
+/**
+ * WHICH REMOVABLE EXERCISE GOES FIRST WHEN TIME RUNS OUT (F10; CSCS, the lead's): work the day's track does not name
+ * goes before named work, and named work goes from the last-named slot up, so a day named for a muscle keeps that
+ * muscle's exercise longest. Among equals the later one goes (the old end-of-list rule). -1 when nothing may go.
+ * Measured before (test:day-coverage, 30-45 minutes): 64 of 135 days lost a named slot, the trimmers having cut from
+ * the end of a list sorted for training order, so a Pull & Hinge day lost its curl and kept its shrugs.
+ */
+function trimVictimIndex(entries: readonly (ExerciseEntry | undefined)[], removable: (i: number) => boolean, named: readonly string[]): number {
+  let best = -1, bestRank = -Infinity
+  for (let i = entries.length - 1; i >= 0; i--) {
+    if (!removable(i)) continue
+    const k = entries[i] ? named.indexOf(entries[i]!.movement_pattern) : -1
+    const rank = k < 0 ? Number.MAX_SAFE_INTEGER : k
+    if (rank > bestRank) { best = i; bestRank = rank }
+  }
+  return best
+}
+
 function stageTimeCap(
   dayExercises: { entry: ExerciseEntry; sets: number; reps: string; rest: string; restSeconds: number }[],
   budgetSeconds: number,
@@ -1896,6 +1927,8 @@ function stageTimeCap(
    * just not disappear entirely.
    */
   protectedNames: Set<string> = new Set(),
+  /** The day's named slot patterns, most important first (namedSlotOrder): what Phase 4 keeps longest. */
+  namedPatterns: readonly string[] = [],
 ): { entry: ExerciseEntry; sets: number; reps: string; rest: string; restSeconds: number }[] {
   let estimated = estimateSessionDuration(dayExercises.map(e => ({ entry: e.entry, sets: e.sets, reps: e.reps, restSeconds: e.restSeconds })))
 
@@ -2016,14 +2049,10 @@ function stageTimeCap(
     // Re-derived each pass: the array shrinks below, so "last carrier of this
     // pattern" is a question about the CURRENT day, not the one we started on.
     const entriesNow = dayExercises.map(e => e.entry)
-    let removeIdx = dayExercises.length - 1
-    while (
-      removeIdx >= 0 && (
-        dayExercises[removeIdx].entry.mechanics_tier === 'cardio' ||
-        protectedNames.has(dayExercises[removeIdx].entry.name) ||
-        isStructuralSlot(entriesNow, removeIdx)
-      )
-    ) removeIdx--
+    const removeIdx = trimVictimIndex(entriesNow, i =>
+      dayExercises[i].entry.mechanics_tier !== 'cardio' &&
+      !protectedNames.has(dayExercises[i].entry.name) &&
+      !isStructuralSlot(entriesNow, i), namedPatterns)
     if (removeIdx < 0 || trainingSlotCount(entriesNow) <= 3) break
     const removed = dayExercises.splice(removeIdx, 1)[0]
     trace.time_cap_adjusted.push({
@@ -6772,7 +6801,7 @@ export function generateExercisePlan(profile: UserProfile, exclusions: string[] 
 
     // STAGE 5: Time-cap optimization per day
     const preTimeCapNames = new Set(daySlots.map(s => s.entry.name))
-    const optimized = stageTimeCap(daySlots, budgetSeconds, trainingStyle, policy, trace, requiredNames)
+    const optimized = stageTimeCap(daySlots, budgetSeconds, trainingStyle, policy, trace, requiredNames, namedSlotOrder(trackFocus, trainingStyle))
     // stageTimeCap's Phase 4 can drop an exercise outright under duration
     // pressure — that name was already added to weeklyUsed/allSelectedNames
     // above, on the assumption it was staying. Left uncleared, it becomes a
@@ -7942,17 +7971,14 @@ export function sizeBlockToRestBudget(
       // an advanced lifter's Pull-Ups, the day's anchor for eleven weeks. A day that cannot fit without it stays over
       // and says so, which is the honest outcome.
       const tiersNow = classifyRotationTiers(exercises)
-      let removeIdx = exercises.length - 1
-      while (removeIdx >= 0) {
-        const entry = entriesNow[removeIdx]
-        if (
-          entry && entry.mechanics_tier !== 'cardio' &&
-          tiersNow[removeIdx] !== 'main' &&
-          !protectedNames.has(exercises[removeIdx].name) &&
-          !isStructuralSlot(entriesNow, removeIdx, day.focus)
-        ) break
-        removeIdx--
-      }
+      // By the track's priority, never by position (F10): the day keeps the work it is named for longest.
+      const removeIdx = trimVictimIndex(entriesNow, i => {
+        const entry = entriesNow[i]
+        return !!entry && entry.mechanics_tier !== 'cardio' &&
+          tiersNow[i] !== 'main' &&
+          !protectedNames.has(exercises[i].name) &&
+          !isStructuralSlot(entriesNow, i, day.focus)
+      }, namedSlotOrder(day.focus))
       if (removeIdx < 0) break
       const removed = exercises[removeIdx]
       exercises = exercises.filter((_, i) => i !== removeIdx)
