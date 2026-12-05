@@ -1,3 +1,4 @@
+import { TOUR_OPENS, useTourStage } from '@/lib/tour-stage'
 import { Suspense, useEffect, useState } from 'react'
 import { ChevronRight, Pencil, Play, Plus } from 'lucide-react'
 import { lazyWithReload } from '@/lib/chunk-reload'
@@ -51,7 +52,12 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
   const [plans, setPlans] = useState<OwnPlan[]>([])
   const [sync, setSync] = useState<PlansSync | null>(null)
   const [open, setOpen] = useState<OwnWorkout | null>(null)
-  const [choosing, setChoosing] = useState(false)
+  const [choosingState, setChoosing] = useState(false)
+  // THE TOUR'S START-A-WORKOUT STOP opens the chooser, today only (tidy-up, 4 Dec 2026); nothing is started by it.
+  const tourStage = useTourStage()
+  // Opened by the tour's Start a workout stop only when he has not opened it himself.
+  const tourShows = !choosingState && tourStage === TOUR_OPENS.startWorkout && date === today
+  const choosing = choosingState || tourShows
   const [editing, setEditing] = useState<{ plan: OwnPlan; isNew: boolean } | null>(null)
   // CARDIO: what he has picked on the chooser (a listed kind's name, or 'other' with what he typed). The workout
   // itself, once started, is drawn at the top of Exercise (ActiveCardio, below).
@@ -154,7 +160,11 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
       ))}
 
       {choosing ? (
-        <div className="rounded-2xl bg-[color:var(--surface-deep)] p-3" data-testid="own-chooser">
+        <div className="rounded-2xl bg-[color:var(--surface-deep)] p-3" data-testid="own-chooser" data-tour={tourShows ? 'ownchooser' : undefined}
+          // OPENED BY THE TOUR, IT IS A PICTURE (the lead's review, 5 Dec 2026): a tap or a key on it starts nothing.
+          aria-disabled={tourShows || undefined} style={tourShows ? { pointerEvents: 'none' } : undefined}
+          onClickCapture={tourShows ? e => { e.preventDefault(); e.stopPropagation() } : undefined}
+          onKeyDownCapture={tourShows ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation() } } : undefined}>
           <p className="ds-label-compact mb-2">{ahead ? 'Put one of your workouts on this day' : 'Which workout?'}</p>
           {/* CARDIO FIRST: pick one, press Start. Today only (a recording is now), and never over one already open. */}
           {isToday && !recording && (
@@ -210,7 +220,7 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
             </button>
           </div>
           {sync === 'phone' && plans.length > 0 && (
-            <p className="mt-2 text-[0.75rem] text-muted-foreground" data-testid="own-sync-phone">Saved on this phone. They reach your other phones once the update is switched on.</p>
+            <p className="mt-2 text-[0.75rem] text-muted-foreground" data-testid="own-sync-phone">Saved on this phone. Another phone won't show them yet.</p>
           )}
           <button type="button" className="mt-1 min-h-11 text-[0.8125rem] text-muted-foreground" data-testid="own-chooser-cancel" onClick={() => setChoosing(false)}>Cancel</button>
         </div>

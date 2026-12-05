@@ -179,7 +179,9 @@ const before8 = await ev(DB)
 check('8a. the twenty-days-back line offers Undo', await ev(`[...document.querySelectorAll('button')].some(b => (b.textContent || '').trim() === 'Undo')`) === true)
 check('8a2. ...and the day was closed by that log', before8.sessions.some(r => r[0] === twentyBack && r[1] === true), before8.sessions)
 await ev(`(() => { const b = [...document.querySelectorAll('button')].filter(b => (b.textContent || '').trim() === 'Undo').pop(); if (b) b.click() })()`)
-const after8 = await until(() => ev(DB), v => !v.sets.some(r => r[3] === twentyBack), 60)
+// The sets go first; the empty session row goes after the phone's queue has sent (undoPastDayLog awaits it). Wait for
+// both, so the check reads the day once the Undo has finished, never mid-way (a row that never goes still fails 8d).
+const after8 = await until(() => ev(DB), v => !v.sets.some(r => r[3] === twentyBack) && !v.sessions.some(r => r[0] === twentyBack), 60)
 await wait(800)
 await shoot('chat-log-words-8-undo')
 const card8 = await ev(`(() => { const c = [...document.querySelectorAll('[data-testid="chat-receipt"]')].find(c => c.innerText.includes('Put back') && c.innerText.includes(${JSON.stringify(twentyLabel)})); return c ? c.innerText : document.body.innerText.slice(-600) })()`)

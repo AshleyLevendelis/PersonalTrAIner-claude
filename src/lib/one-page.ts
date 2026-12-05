@@ -116,3 +116,15 @@ export function weekSetCount(days: TrainingWeekDay[]): { logged: number; planned
 export function homeOffersStart(status: string, swappedFor: string | null | undefined): boolean {
   return !swappedFor && (status === 'not_started' || status === 'in_progress')
 }
+
+/**
+ * WHAT HE HAS SAID ABOUT TODAY THAT TAKES START AWAY (QA walks 7 and 10 Nov 2026, his pause of 14 Nov): a day marked
+ * missed, made a rest day, swapped for something else, or inside a plan pause (the postnatal pause included). ONE
+ * reading for Home's card and the chat's Start (the lead's review of the tidy-up, 5 Dec 2026: the chat started a session
+ * on a paused plan). Swapped comes first: Home names the activity there.
+ */
+export type TodayBlock = 'swapped' | 'paused' | 'missed' | 'rest_chosen'
+export function todayStartBlockedBy(cell: { state?: string } | null | undefined): TodayBlock | null {
+  const s = cell?.state
+  return s === 'swapped' || s === 'paused' || s === 'missed' || s === 'rest_chosen' ? s : null
+}

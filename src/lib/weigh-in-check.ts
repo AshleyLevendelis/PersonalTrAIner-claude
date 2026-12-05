@@ -93,6 +93,31 @@ export interface WeighInReading {
   /** YYYY-MM-DD */
   date: string
   kg: number
+  /**
+   * TYPED ON A LATER DAY THAN ITS OWN (the tidy-up's past-day weigh-in; the lead's ruling, 5 Dec 2026, mechanical
+   * safety): a real reading of its day, so it counts toward "3 readings in 7 days", but never the "second day that
+   * agrees" that releases a held surprising weigh-in, and never ends one's wait. Otherwise a figure typed today for
+   * yesterday could confirm a held reading after the fact.
+   */
+  backfilled?: boolean
+}
+
+/**
+ * THE ONE DEFINITION OF "TYPED LATER" (the lead's second review, 5 Dec 2026): the app and the coach's server both
+ * read it from here. A row's write stamp, moved by the person's offset from UTC (minutes east), is the LOCAL day it was
+ * typed; later than the row's own date means it was typed for an earlier day. The app passes its own offset at that
+ * instant; the server passes the one the app sent. With no stamp or no offset the answer is `unknown`: the server
+ * says true (it fails toward holding a weigh-in), the app false (a row with no stamp is one it did not write).
+ */
+export function writtenOnDate(updatedAt: string | null | undefined, utcOffsetMinutes: number | null | undefined): string | null {
+  if (!updatedAt || utcOffsetMinutes == null || !Number.isFinite(utcOffsetMinutes)) return null
+  const t = Date.parse(updatedAt)
+  if (!Number.isFinite(t)) return null
+  return new Date(t + utcOffsetMinutes * 60_000).toISOString().slice(0, 10)
+}
+export function isBackfilled(date: string, updatedAt: string | null | undefined, utcOffsetMinutes: number | null | undefined, unknown: boolean): boolean {
+  const written = writtenOnDate(updatedAt, utcOffsetMinutes)
+  return written == null ? unknown : written > date
 }
 
 /**
@@ -140,9 +165,9 @@ export interface WeighInStanding {
  * one), any order.
  */
 export function weighInStanding(readings: readonly WeighInReading[], anchors?: readonly WeighInReading[] | null): WeighInStanding {
-  const byDate = new Map<string, number>()
-  for (const r of readings) if (Number.isFinite(r.kg) && r.kg > 0) byDate.set(r.date, r.kg)
-  const sorted = [...byDate.entries()].map(([date, kg]) => ({ date, kg })).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+  const byDate = new Map<string, WeighInReading>()
+  for (const r of readings) if (Number.isFinite(r.kg) && r.kg > 0) byDate.set(r.date, r)
+  const sorted = [...byDate.values()].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
   const trusted: WeighInReading[] = []
   const held: HeldWeighIn[] = []
   if (sorted.length === 0) return { trusted, held }
@@ -154,7 +179,15 @@ export function weighInStanding(readings: readonly WeighInReading[], anchors?: r
   }
 
   let waiting: HeldWeighIn | null = null
-  for (const r of sorted) {
+  for (const r0 of sorted) {
+    const r: WeighInReading = { date: r0.date, kg: r0.kg }
+    // A BACKFILLED READING (typed on a later day) stands on its own: trusted when it fits the last trusted one, held
+    // when it does not, and it never agrees with, releases or ends the wait of a held one.
+    if (r0.backfilled && reference != null) {
+      const v = checkWeighIn(r.kg, reference.kg, calendarDaysBetween(reference.date, r.date))
+      if (v.verdict === 'ok') { trusted.push(r); reference = r } else held.push({ date: r.date, kg: r.kg, against: reference, differenceKg: v.differenceKg })
+      continue
+    }
     // `r` is always a LATER day than the one waiting: there is one reading per
     // date and they are walked in order, so a second figure typed the same day
     // replaces the waiting one rather than agreeing with it.
@@ -230,7 +263,7 @@ export interface WeighInQuestion {
  * `readings` are the weigh-ins already saved, today's included if there is
  * one. Same `anchors` as weighInStanding.
  */
-export function weighInQuestion(newKg: number, today: string, readings: readonly WeighInReading[], anchors?: readonly WeighInReading[] | null): WeighInQuestion | null {
+export function weighInQuestion(newKg: number, today: string, readings: readonly WeighInReading[], anchors?: readonly WeighInReading[] | null, opts: { backfilled?: boolean } = {}): WeighInQuestion | null {
   if (!Number.isFinite(newKg)) return null
   const upToToday = readings.filter(r => Number.isFinite(r.kg) && r.kg > 0 && r.date <= today)
   let last: WeighInReading | null = null
@@ -240,7 +273,7 @@ export function weighInQuestion(newKg: number, today: string, readings: readonly
     const verdict = checkWeighIn(newKg, last.kg, days)
     if (verdict.verdict === 'surprising') return { differenceKg: verdict.differenceKg, againstKg: last.kg, daysSince: days }
   }
-  const after = weighInStanding([...upToToday.filter(r => r.date !== today), { date: today, kg: newKg }], anchors)
+  const after = weighInStanding([...upToToday.filter(r => r.date !== today), { date: today, kg: newKg, backfilled: opts.backfilled }], anchors)
   const waiting = heldWeighInOn(after, today)
   if (!waiting) return null
   return { differenceKg: waiting.differenceKg, againstKg: waiting.against.kg, daysSince: Math.max(0, calendarDaysBetween(waiting.against.date, today)) }

@@ -298,9 +298,9 @@ await ev(`${q('[data-testid="peek-swapped"]')}?.scrollIntoView({ block: 'start' 
 await shoot('cardio-shows-swapped-day')
 
 await ev(`window.location.hash = '#/tab/home'`)
-await until(`!!document.querySelector('[role="img"][aria-label^="${swapped.dayName}:"]')`, 8000)
-await until(`document.querySelector('[role="img"][aria-label^="${swapped.dayName}:"]')?.getAttribute('aria-label')?.includes('Football')`, 8000)
-check('8g. Home\'s strip says the same sentence', (await ev(`document.querySelector('[role="img"][aria-label^="${swapped.dayName}:"]')?.getAttribute('aria-label')`)) === `${swapped.dayName}: swapped for ${FOOTBALL}`)
+await until(`!!document.querySelector('[data-home-day][aria-label^="${swapped.dayName}:"]')`, 8000)
+await until(`document.querySelector('[data-home-day][aria-label^="${swapped.dayName}:"]')?.getAttribute('aria-label')?.includes('Football')`, 8000)
+check('8g. Home\'s strip says the same sentence', (await ev(`document.querySelector('[data-home-day][aria-label^="${swapped.dayName}:"]')?.getAttribute('aria-label')`)) === `${swapped.dayName}: swapped for ${FOOTBALL}`)
 
 await ev(`window.location.hash = '#/tab/exercise'`)
 // The Program row left Exercise on 30 Oct 2026 ("less is more"); "Week N of M" at the top opens the same route.

@@ -12,7 +12,7 @@ import { startDriver } from './driver-kit.mjs'
 const d = await startDriver({ port: 9989, page: 'profile.html', name: 'watch-report', timeoutMs: 300_000 })
 const { send, ev, check, wait, go, until, shoot, clickAt, finish } = d
 
-const ROW = 'Steps from your phone'
+const ROW = 'Watch app'
 const section = () => ev(`document.querySelector('[data-watch-report-section]')?.getAttribute('data-watch-report-section') ?? null`)
 const report = () => ev(`document.querySelector('[data-watch-report]')?.textContent ?? null`)
 const records = () => ev(`JSON.stringify((window.__healthCalls ?? []).filter(c => c && c.records).map(c => c.records))`)
@@ -48,7 +48,8 @@ check('1a. no phone health row, and no report section, when the app is not the p
 
 console.log('\n  2. IN THE PHONE APP: OFFERED, AND NOTHING READ UNTIL HE TAPS')
 await openSheet('&health=android&healthon=1&hearton=1&workoutson=1')
-check('2a. the section is in the phone health sheet, under the others', (await section()) === 'none' && (await ev(`(() => { const s = document.querySelector('[data-profile-sheet="health"]'); const r = s?.querySelector('[data-watch-report-section]'); const strap = s?.querySelector('[data-heart-strap]'); return !!(r && strap && (strap.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING)) })()`)) === true)
+// Since 4 Dec 2026 the report lives in "Watch app", under the install steps (Phone & watch split into four rows).
+check('2a. the section is in the Watch app sheet, under the install steps', (await section()) === 'none' && (await ev(`(() => { const s = document.querySelector('[data-profile-sheet="watch"]'); const r = s?.querySelector('[data-watch-report-section]'); const steps = s?.querySelector('[data-testid="watch-install-steps"]'); return !!(r && steps && (steps.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING)) })()`)) === true)
 const words = await ev(`document.querySelector('[data-watch-report-section]')?.innerText ?? ''`)
 check('2b. it says what it is, that no readings are in it, and that nothing is saved or sent', /Check what your watch shares/.test(words) && /No step counts, heart rates or sleep times are in it\. Nothing is saved or sent\./.test(words), words)
 check('2c. opening the sheet read no records from the phone', (await records()) === '[]', await records())
@@ -120,6 +121,6 @@ await make()
 const coarse = (await report()) ?? ''
 check('6d. a watch sharing an hour at a time: "each about 1 h long", and under one distance record a minute in the workout', /DISTANCE, last 24 hours\n records: 2[34] · each about 1 h long · about 1 h apart/.test(coarse) && /  distance records inside it: 0 \(0\.0 a minute\)/.test(coarse), [coarse.match(/DISTANCE[^\n]*\n[^\n]*/)?.[0], coarse.match(/distance records inside[^\n]*/)?.[0]])
 check('6e. sleep on: sessions, stages by name, and the nights the app counts', /SLEEP, last 16 nights\n sessions: 1[56] · with stages: 1[56] \(awake, deep, light, rem\)\n nights the app counts: 1[56] · newest ended /.test(coarse), coarse.slice(coarse.indexOf('SLEEP')))
-check('6f. nothing leaked onto the page', !/undefined|NaN|\[object Object\]/.test((await ev(`document.querySelector('[data-profile-sheet="health"]')?.innerText ?? ''`)) ?? ''))
+check('6f. nothing leaked onto the page', !/undefined|NaN|\[object Object\]/.test((await ev(`document.querySelector('[data-profile-sheet="watch"]')?.innerText ?? ''`)) ?? ''))
 
 await finish()

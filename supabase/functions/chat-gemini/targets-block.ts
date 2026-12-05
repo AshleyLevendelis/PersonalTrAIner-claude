@@ -29,7 +29,7 @@ export function dailyTargetsOf(macros: unknown): MacroLike | null {
 
 /** One sentence the coach is given when there are no targets, so it neither invents numbers nor stops coaching. */
 export const NO_TARGETS_LINE =
-  "THEY HAVE NO CALORIE OR MACRO TARGETS YET: the app works them out from weight, height and sex, and those were not given in setup. Never state, estimate or imply a calorie, protein, carb or fat target for them, and never size a meal to one. Coach their training as normal. If food comes up, say plainly that their targets aren't set because the app doesn't have their body details yet, and that adding weight, height and sex on Profile (under You) sets them. Food advice without numbers (protein at each meal, plants, regular meals) is fine."
+  "THEY HAVE NO CALORIE OR MACRO TARGETS YET: the app works them out from weight, height and sex, and those were not given in setup. Never state, estimate or imply a calorie, protein, carb or fat target for them, and never size a meal to one. Coach their training as normal. If food comes up, say plainly that their targets aren't set because the app doesn't have their body details yet, and that adding weight, height and sex on Profile, under Body & goals, Height & weight sets them. Food advice without numbers (protein at each meal, plants, regular meals) is fine."
 
 /** The daily targets line of MEAL SLOT BUDGETS, or the no-targets line. */
 export function dailyTargetsLine(macros: unknown): string {

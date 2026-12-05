@@ -23,7 +23,7 @@ import type { AddGroceryDaysResult } from '@/lib/grocery-store'
 import { weekdayLong, dayLabel } from '@/lib/day-labels'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
-import { Send, CheckCircle2, ArrowDown, RotateCcw, AlertCircle, Trash2, Mic, MessageCircle, PlayCircle, Timer, Camera, Reply, Copy, X } from 'lucide-react'
+import { Send, CheckCircle2, ArrowDown, RotateCcw, AlertCircle, Trash2, Mic, MessageCircle, PlayCircle, Timer, Camera, Reply, Copy, X, Play, Flag } from 'lucide-react'
 import { linkifyBareUrls, videosForMessage, withoutCantPlayVideos } from '@/lib/exercise-video'
 import { parseTimerSuggestion, type TimerSuggestion } from '@/lib/timer-engine'
 import { startLabel } from '@/lib/round-setup'
@@ -34,6 +34,12 @@ import { useShowNumbers } from '@/lib/show-numbers'
 import { sessionSetCount } from '@/lib/session-count'
 import { todayScreenCell, screenEatenKcal, coachTodayCalories } from '@/lib/coach-screen-numbers'
 import { tabHash } from '@/lib/app-route'
+import { parseSessionRequest, sessionLineFor, sessionButtonFor } from '@/lib/session-request'
+import { pastDayRefusal } from '@/lib/past-day'
+import { todayStartBlockedBy } from '@/lib/one-page'
+import { requestSessionFinish } from '@/lib/session-finish-channel'
+import { plannedSetProgress } from '@/lib/session-derive'
+import { isMovementPrepRow } from '@/lib/session-duration'
 import { readAloud } from '@/lib/read-aloud'
 import { ReportReplyButton } from '@/components/chat/ReportReplyButton'
 import { ListenButton } from '@/components/chat/ListenButton'
@@ -2574,6 +2580,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
        * this one creates a misdated one.
        */
       current_local_date: todayStr,
+      // His offset from UTC, minutes east, so the server can tell a weigh-in typed for an earlier day (weigh-in-check.ts).
+      utc_offset_minutes: -getAppNow(profile.id).getTimezoneOffset(),
       current_time_formatted: currentTimeFormatted,
       workout_logged_today: workoutLoggedToday,
       trained_today: trainedToday,
@@ -7181,6 +7189,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     const date = typeof args.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(args.date)
       ? args.date
       : activeSession.date
+    // THE WEEK'S BOUND, AT THE CONFIRM (the lead's second review): never a day ahead or more than a week back.
+    const refusal = pastDayRefusal(date, activeSession.date)
+    if (refusal) return { text: refusal }
 
     try {
       // THE PRE-IMAGE, read before the write. Undo has to put back what was
@@ -8762,6 +8773,40 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       if (profile.id) {
         void supabase.from('chat_messages').insert({ ...(lineId ? { id: lineId } : {}), profile_id: profile.id, role: 'assistant', content: line, status: 'complete' })
           .then(({ error }) => { if (error) console.error('timer request: the line was not saved', error) })
+      }
+      return
+    }
+
+    // START OR FINISH TODAY'S SESSION (tidy-up item 13, his ruling 4 Dec 2026): answered by the app, with a button.
+    // A REPLY TO ONE MESSAGE IS THE COACH'S (the lead's second review, nit 14): "finish my session" quoting a message
+    // is about that message, so the app does not answer it itself.
+    const sessionAsk = reply ? null : parseSessionRequest(userText)
+    if (sessionAsk) {
+      persistUserMessage(userText, sent)
+      const working = (todayPlan?.exercises ?? []).filter(ex => !isMovementPrepRow(ex)).map(ex => ({ id: ex.id, name: ex.name, sets: ex.sets }))
+      const progress = plannedSetProgress(activeSession.logs, working)
+      // HOME'S OWN READING OF TODAY (the lead's review, 5 Dec 2026): the same cell, the same block, a planned walk or cardio
+      // counted as a session (dayHasSession), a moved session named.
+      const todayCell = trainingWeek.days.find(d => d.date === activeSession.date)
+      const sessionDay = !todayMovedTo && dayHasSession(todayResolved.day) ? todayResolved.day : undefined
+      const line = sessionLineFor(sessionAsk, {
+        status: activeSession.status,
+        focus: sessionDay?.focus ?? null,
+        activityOnly: !!sessionDay && !todayPlan,
+        done: progress.done, planned: progress.planned,
+        blockedBy: todayStartBlockedBy(todayCell),
+        swappedFor: todayCell?.swappedForActivity || todayCell?.swappedLine || null,
+        dueDatePauseLine: pausedForDueDateOf(profile.id) ? PAUSE_WORDS.dueDateLine : null,
+        movedTo: todayMovedTo?.dayName ?? null,
+        unknown: !trainingWeek.readOk,
+      })
+      const lineId = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : undefined
+      // Stamped on the APP's clock, so the line's date is the day it answered (its button works on that day only).
+      const lineAt = getAppNow(profile.id).toISOString()
+      setMessages(prev => [...prev, { id: lineId, role: 'assistant' as const, content: line, status: 'complete' as const, created_at: lineAt }])
+      if (profile.id) {
+        void supabase.from('chat_messages').insert({ ...(lineId ? { id: lineId } : {}), profile_id: profile.id, role: 'assistant', content: line, status: 'complete', created_at: lineAt })
+          .then(({ error }) => { if (error) console.error('session request: the line was not saved', error) })
       }
       return
     }
@@ -11352,6 +11397,32 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
                                 >
                                   <Timer className="size-4" aria-hidden />
                                   Open the timer
+                                </button>
+                              )
+                              // START / FINISH, FROM THE APP'S OWN LINE (tidy-up item 13): the same Start as Home's, and Exercise's own Finish.
+                              // TIED TO ITS DAY (the lead's review, 5 Dec 2026): a line from an earlier day carries no button, so
+                              // yesterday's "Today's session" can never start today's.
+                              const sessionBtn = msg.role === 'assistant' && msg.created_at && getLocalDateString(new Date(msg.created_at)) === activeSession.date
+                                ? sessionButtonFor(msg.content) : null
+                              // And Start re-reads Home's gate at the tap: a day marked missed, rested, swapped or paused since
+                              // the line was said opens Exercise and starts nothing.
+                              const canStartNow = sessionBtn === 'start' && activeSession.status === 'idle' && !!todayPlan && !!trainingWeek.readOk
+                                && !todayStartBlockedBy(trainingWeek.days.find(d => d.date === activeSession.date))
+                              if (sessionBtn) return (
+                                <button
+                                  type="button"
+                                  data-testid="chat-session-button"
+                                  data-session-button={sessionBtn}
+                                  onClick={() => {
+                                    if (canStartNow) activeSession.startSession()
+                                    if (sessionBtn === 'finish') requestSessionFinish()
+                                    window.location.hash = tabHash('exercise')
+                                  }}
+                                  className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-full border border-primary/60 px-3.5 text-[0.8125rem] font-medium text-primary-text"
+                                >
+                                  {canStartNow ? <><Play className="size-4" aria-hidden />Start it</>
+                                    : sessionBtn === 'finish' ? <><Flag className="size-4" aria-hidden />Finish session</>
+                                    : sessionBtn === 'exercise' ? 'Open Exercise' : 'Open it'}
                                 </button>
                               )
                               const opened = msg.role === 'assistant' ? openTargetInReply(msg.content) : null

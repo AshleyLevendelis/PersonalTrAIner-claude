@@ -110,6 +110,8 @@ const KEYS: Record<string, { clear: boolean; why: string }> = {
   // STEPS FROM THE PHONE (20 Nov 2026, the phone app): whether this PHONE has been allowed to read steps. A fact about
   // the phone's own Health permission, which a New Plan does not take away, so the switch stays as the phone has it.
   fitplan_health_steps_connected: { clear: false, why: "this phone's Health permission switch — the phone's, not the plan's" },
+  // THE WATCH APP SHEET (tidy-up, 4 Dec 2026): when this phone last heard from a watch, a fact about the phone and watch.
+  watch_last_seen_v1: { clear: false, why: "when this phone last heard from the watch app — the phone's and the watch's, not the plan's" },
   fitplan_health_steps_refused: { clear: false, why: "the phone's health store refused the last steps read — a fact about this phone's permission, not the plan" },
 
   // HEART RATE (24-25 Nov 2026, the phone app). The watch switch is this phone's Health permission, as steps are; the

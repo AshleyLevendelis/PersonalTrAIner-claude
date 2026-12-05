@@ -1005,7 +1005,17 @@ console.log('\n3. Nothing has crept back up')
   // MOVED 5 Dec 2026 by the lead (round 18 merged): MEASURED 3885, so 3874 -> 3890.
   // MERGED 5 Dec 2026 by Builder E8 (main 4c5bed06, round 18, into Batch 2 and its review): MEASURED 3885 on main, 3928
   // merged (Batch 2's readers, each lazy, about 43 kB raw as on the branch alone), so 3890 -> 3935.
-  const TOTAL_BUDGET_KB = 3935
+  // MOVED 4 Dec 2026 by Builder U2 (measured on its own branch): 3840 -> 3870, the tidy-up (his "Build as recommended": the watch app sheet, the
+  // regrouped Profile, the weeks sheet, the day chips, the ⋮ Undo, start/finish from the chat, five tour stops). MEASURED
+  // 3837 on main the same day, 3860 with it. Its first paint (680 kB gz) and app chunk (1781 kB) are SMALLER than main's
+  // (685, 1794): the weigh-in card and the tour now load after first paint.
+  // MOVED 5 Dec 2026 by Builder U2 (the tidy-up merged onto round 18): MEASURED 3907 on the merged tree (main alone 3885),
+  // so 3890 -> 3912. First paint and the app chunk stay inside their own budgets (684 of 690, 1792 of 1812).
+  // MOVED AGAIN 5 Dec 2026 by Builder U2 (the lead's two review rounds: the session gate, the past-day bounds, the
+  // one typed-later rule): MEASURED 3913, so 3912 -> 3916.
+  // MERGED 5 Dec 2026 by Builder E8 (main 8c8c07af, U2's tidy-up, into Batch 2 and its three reviews): MEASURED 3959 merged,
+  // Batch 2's lazy readers about 45 kB raw over main's line as on the branch alone, so 3916 -> 3965. First paint 686 of 692.
+  const TOTAL_BUDGET_KB = 3965
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

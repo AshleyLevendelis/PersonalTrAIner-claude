@@ -33,8 +33,8 @@ await ev(`[...document.querySelectorAll('button')].find(x => /^Cancel$/.test((x.
 await wait(300)
 
 console.log('\n  2. A REMEMBERED NOTE, IN PLAIN WORDS')
-await ev(`document.querySelector('[data-profile-row="Remembers"]')?.scrollIntoView({ block: 'center' })`)
-await ev(`document.querySelector('[data-profile-row="Remembers"]')?.click()`)
+await ev(`document.querySelector('[data-profile-row="What it remembers"]')?.scrollIntoView({ block: 'center' })`)
+await ev(`document.querySelector('[data-profile-row="What it remembers"]')?.click()`)
 await until(() => ev(`document.querySelectorAll('[data-profile-sheet] [data-testid="fact-text"]').length`), v => v >= 2, 40)
 await wait(400)
 const notes = await ev(`[...document.querySelectorAll('[data-profile-sheet] [data-testid="fact-text"]')].map(t => { const card = t.closest('.rounded-md'); const r = t.getBoundingClientRect(); return { text: t.textContent.trim(), source: card?.querySelector('[data-testid="fact-source"]')?.textContent.trim() ?? null, all: (card?.innerText || '').replace(/\\s+/g, ' ').trim(), onScreen: r.top >= 0 && r.bottom <= innerHeight } })`)
