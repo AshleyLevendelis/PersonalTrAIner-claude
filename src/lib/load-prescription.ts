@@ -2539,7 +2539,9 @@ export function estimateEffectiveTotalKg(entry: ExerciseEntry, profile: UserProf
   // would read as half its real demand here and the rotation guard would
   // start firing on it. Unilateral single-implement carries were already
   // wrong for the same reason, just never surfaced.
-  return isPerSideLoad(entry) ? load.starting_weight_kg * 2 : load.starting_weight_kg
+  // ...AND THROUGH THE PAIR RULE (the lead's review of e6b989f, S9): a pair is priced at 0.8 or 0.85 of its bar figure,
+  // so its demand is compared at that bar figure, as the carry and the coherence pass already compare it.
+  return (isPerSideLoad(entry) ? load.starting_weight_kg * 2 : load.starting_weight_kg) / pairPriceFactor(entry)
 }
 
 /**

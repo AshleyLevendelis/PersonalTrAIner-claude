@@ -13,7 +13,8 @@
   work keeps 0.8, because the stability cost is larger relative to such a small load.
 - **Left alone.**
   - Rows: a one-arm row lets each hand carry close to a bar's share.
-  - Single-implement presses.
+  - Single-implement presses: CHANGED in the sweep the same day. A one-arm dumbbell or kettlebell press takes 0.85 too
+    (it had priced over the pair it is modelled on, 40 beside 32 a hand).
   - The never-logged related-lift path: a pair priced from a logged bar takes 0.8 (his 30 Nov push day). That is a
     second, separate rule, and it is reported here rather than changed.
 - **Measure.** `measure:pair-prices`, per category and level, before and after.

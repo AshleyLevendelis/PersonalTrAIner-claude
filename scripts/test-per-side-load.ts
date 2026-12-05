@@ -30,7 +30,7 @@
 // runs the same invariant on a handful of profiles in seconds.
 // ---------------------------------------------------------------------------
 
-import {
+import { pairPriceFactor,
   isPerSideLoad, labelModeForEntry, prescribeLoad, estimateEffectiveTotalKg,
   isExternallyLoaded, loadingMode, categorize, unverifiedRampStepKg,
 } from '../src/lib/load-prescription'
@@ -210,7 +210,8 @@ console.log('\n4. Every consumer agrees with the rule, for every exercise')
       targetRpeLabel: 'RPE 7', repRangeLabel: '10', sets: 1,
     }).starting_weight_kg
     if (total == null || displayed == null) continue
-    const expected = isPerSideLoad(entry) ? displayed * 2 : displayed
+    // ...and through the pair rule since 4 Dec 2026 (the lead's review of e6b989f, S9): compared at the bar figure.
+    const expected = (isPerSideLoad(entry) ? displayed * 2 : displayed) / pairPriceFactor(entry)
     if (Math.abs(total - expected) > 0.01) totalDisagreements.push(`${entry.name} ${total} vs ${expected}`)
   }
   check('the rotation comparison doubles exactly the per-side lifts back to total',
