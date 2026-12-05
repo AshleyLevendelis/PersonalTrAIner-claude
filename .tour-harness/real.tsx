@@ -64,7 +64,8 @@ import { BottomTabBar } from '@/components/BottomTabBar'
 import { ProfileMenu } from '@/components/ProfileMenu'
 import { OfflineStatusIndicator } from '@/components/OfflineStatusIndicator'
 import { AppTour } from '@/components/AppTour'
-import { TOUR_STEPS } from '@/lib/app-tour-steps'
+import { tourStepsFor } from '@/lib/app-tour-steps'
+import { isPhoneApp } from '@/lib/steps-store'
 // The app's own provider tree. Not decoration: useActiveSession throws
 // outside its provider, and the tour's exercise stops render inside
 // components that call it. A harness missing a provider is a harness whose
@@ -2194,7 +2195,7 @@ function Harness() {
 // is 'chatfab', and the driver reported a missing target that was never
 // missing. A harness that restates what it is testing will eventually
 // disagree with it, and the disagreement looks like a bug in the app.
-;(window as unknown as { __TOUR_STEPS__: unknown }).__TOUR_STEPS__ = TOUR_STEPS
+;(window as unknown as { __TOUR_STEPS__: unknown }).__TOUR_STEPS__ = tourStepsFor(isPhoneApp())
 // A REST DAY FOR THE TOUR'S PRACTICE DAY (22 Nov 2026, verify:tour-real): the nearest date whose weekday holds no session
 // in the plan week of that date. The driver opens it with ?today=, the input; the app decides what Exercise shows.
 ;(window as unknown as { __tourRestDay: unknown }).__tourRestDay = (() => {

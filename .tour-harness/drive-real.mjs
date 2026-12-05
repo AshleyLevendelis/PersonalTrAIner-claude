@@ -135,6 +135,11 @@ const SHOWS = {
   // the tour page draws its own copy of the gear, and checking a copy proves nothing about the app.
   settings: { app: true, words: ['Profile', 'Replay the tour'], why: 'the gear menu is open' },
   profile: { app: true, words: ['Goal', 'Injuries'], why: 'Profile is open, the rows it names first in sight' },
+  // THE TIDY-UP'S STOPS (4 Dec 2026). The shopping list and Reminders are App.tsx's own, held on the whole-app walk.
+  grocery: { app: true, words: ['Grocery', 'left'], why: 'the shopping list itself is open' },
+  reminders: { app: true, words: ['Reminders'], why: 'Profile is open on its Reminders sheet' },
+  startworkout: { words: ['Which workout?', 'Cardio'], why: 'Start a workout is open, with its cardio' },
+  toolsrows: { words: ['Your program', 'Session history', 'Grocery list'], why: 'the three rows are in sight' },
 }
 // WHAT IT SHOWS, AND THAT IT CAN BE SEEN: each thing a stop names must be on the screen and NOT under the tour's own
 // card (found 22 Nov 2026: the How to stop's card sat on the very video button it named, and the gear's menu opened

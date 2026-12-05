@@ -1,5 +1,6 @@
 import { likeClash } from '@/lib/named-food-clash'
-import { TOUR_OPENS, useTourStage } from '@/lib/tour-stage'
+import { TOUR_OPENS, useTourStage, replayAppTour } from '@/lib/tour-stage'
+import { forgetAllScreenEdits } from '@/lib/screen-edit-undo'
 import { emptyMealsOf } from '@/lib/empty-meal'
 import { ShowNumbersContext } from '@/lib/show-numbers'
 import { couldNot, targetsMoved, mealsDrifted, type TargetMoveCause } from '@/lib/coach-voice'
@@ -24,7 +25,8 @@ import { TimersProvider } from '@/hooks/useTimers'
 import { isPregnant, mealRestrictionsOf, dueDatePauseSince } from '@/lib/health-conditions'
 import { allergiesOf, labelLines as allergyLabelLines } from '@/lib/allergies'
 import { BottomDockHeightProvider, useBottomDockHeight } from '@/hooks/useBottomDockHeight'
-import { AppTour, replayAppTour } from '@/components/AppTour'
+// THE TOUR, AFTER FIRST PAINT (4 Dec 2026): it runs once, or on a replay, and its 27 stops' words weighed on first paint.
+const AppTour = lazyWithReload(() => import('@/components/AppTour').then(m => ({ default: m.AppTour })))
 import { isDevAccount, getSessionDateContext, getAppNow, getLocalDateString } from '@/lib/dev-clock'
 import { useKeptPlanSender } from '@/hooks/useKeptPlanSender'
 import { useAppRoute, tabHash, groceryHash, isTab, isKnownTabHash, type Tab } from '@/lib/app-route'
@@ -211,7 +213,9 @@ function App() {
   // The shopping list, full screen (design handoff 2b ›). A sub-route of the
   // Nutrition tab, because that is what it is built from — it stopped being a
   // section of Tools on 12 Sep 2026.
-  const groceryFullScreen = route.kind === 'grocery'
+  // The tour's shopping-list stop opens the list itself (tidy-up, 4 Dec 2026).
+  const tourStage = useTourStage()
+  const groceryFullScreen = route.kind === 'grocery' || tourStage === TOUR_OPENS.grocery
   // Memory & goals (VISION-ARCHITECTURE.md §1) — active facts/goals for the
   // current profile, loaded once alongside it. fact-compiler.ts's pure
   // functions turn these into the exact arguments generateExercisePlan/
@@ -244,6 +248,12 @@ function App() {
     () => (storedProfile ? profileWithKit(storedProfile, compileKitStatements(memoryFacts)) : null),
     [storedProfile, memoryFacts],
   )
+  // A NEW PLAN OR ANOTHER PROFILE: no Undo left over from the last one (the ⋮ menu's newest change is kept module-wide).
+  const undoOwner = useRef<string | null | undefined>(undefined)
+  useEffect(() => {
+    if (undoOwner.current !== undefined && undoOwner.current !== (storedProfile?.id ?? null)) forgetAllScreenEdits()
+    undoOwner.current = storedProfile?.id ?? null
+  }, [storedProfile?.id])
   // WARM THE GROCERY CHUNK once there is a profile to shop for, while the
   // browser is idle, so the service worker has it before the shop (see
   // loadGroceryScreen). A failure here is harmless: opening the list fetches
@@ -754,7 +764,6 @@ function App() {
   const [exerciseExclusions, setExerciseExclusions] = useState<string[]>(() => boot?.exclusions ?? [])
   const [profileInfoOpen, setProfileInfoOpen] = useState(false)
   // Where the app tour is: its gear and Profile stops open those (tour-stage.ts).
-  const tourStage = useTourStage()
   const [profileInfoSection, setProfileInfoSection] = useState<'goals' | 'facts' | 'context' | 'dietary' | 'myMeals' | 'health' | 'testing' | undefined>(undefined)
   // THE TESTER LOG FOLLOWS THE PROFILE (tester toolkit, 25 Nov 2026): on while they have agreed, off when they have not.
   // A profile read without the field (before its migration, or an old copy kept for a fast open) changes nothing, so
@@ -3946,7 +3955,7 @@ function App() {
       {/* Sibling of <main>, like BottomDock, so it overlays every tab AND the
           tab bar — the tour's nav stops spotlight the real tab buttons, which
           it could not reach from inside a tab's own subtree. */}
-      <AppTour
+      <Suspense fallback={null}><AppTour
         profileId={profile.id}
         armed={tourArmed}
         // Pending means a build is running AND there is nothing to show yet.
@@ -3955,7 +3964,7 @@ function App() {
         // kind of build started it.
         mealsPending={(isGeneratingMeals || initialMealBuild) && Object.keys(mealPools).length === 0}
         onRunningChange={setTourRunning}
-      />
+      /></Suspense>
       {/* THE TESTER'S REPORT SHEET (tester toolkit, 25 Nov 2026): one for the whole app, opened from anywhere. */}
       {testerOn && <Suspense fallback={null}><TesterReportHost profileId={profile?.id} /></Suspense>}
       <Suspense fallback={null}>
@@ -3967,7 +3976,7 @@ function App() {
           ban: handleBanExercise,
         }}
         // Open for the app tour's Profile stop too (22 Nov 2026, tour-stage.ts), and shut again when it moves on.
-        open={profileInfoOpen || tourStage === TOUR_OPENS.profile}
+        open={profileInfoOpen || tourStage === TOUR_OPENS.profile || tourStage === TOUR_OPENS.reminders || tourStage === TOUR_OPENS.phoneWatch}
         onOpenChange={setProfileInfoOpen}
         profile={profile}
         latestWeightKg={latestWeightKg}
@@ -3988,6 +3997,7 @@ function App() {
         backLabel={activeTab === 'chat' ? 'Chat' : activeTab === 'dashboard' ? 'Home' : activeTab[0].toUpperCase() + activeTab.slice(1)}
         calorieTarget={macros?.calories ?? null}
         onPlanPause={handlePlanPause}
+        onReplayTour={replayAppTour}
         onNewPlan={() => {
           setActiveAdaptationsForReset([])
           if (profile?.id) getActiveAdaptations(profile.id).then(setActiveAdaptationsForReset).catch(console.error)

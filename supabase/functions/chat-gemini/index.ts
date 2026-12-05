@@ -15,7 +15,7 @@ import { voicePass } from "./voice-pass.ts";
 import { answerFirst } from "./answer-first.ts";
 import { assumedLine, computeMealMacros, doubtAboutLoggedMeal, type MealIngredientLine } from "../_shared/food-db.ts";
 import { readIngredientText, splitCompoundFoodLine } from "../_shared/ingredient-units.ts";
-import { weighInQuestion } from "../_shared/weigh-in-check.ts";
+import { weighInQuestion, isBackfilled } from "../_shared/weigh-in-check.ts";
 import { classifyImperative } from "../_shared/imperative-classifier.ts";
 import { checkSpendCap, CHAT_CAP } from "../_shared/spend-cap.ts";
 import { resolvePlainReply, resolveToolReply, SAVE_NUDGE, ANNOUNCES_THE_SAVE, ADVICE_NUDGE, EVALUATION_NUDGE, NUMBERS_NUDGE, type ReplyCheck, type ToolReplyOptions } from "./tool-reply.ts";
@@ -4694,7 +4694,13 @@ Keep this context in mind to ensure your greetings and questions naturally align
           if (typeof today !== "string") weighInUnchecked = true;
           const readings = (Array.isArray(metricRows) ? metricRows : [])
             .filter((r: { date?: unknown; weight_kg?: unknown }) => typeof r.date === "string" && Number(r.weight_kg) > 0)
-            .map((r: { date: string; weight_kg: unknown }) => ({ date: r.date, kg: Number(r.weight_kg) }));
+            // TYPED LATER, BY THE ONE DEFINITION (_shared/weigh-in-check.ts, the lead's second review, 5 Dec 2026): a
+            // figure typed for an earlier day never agrees with or releases a held weigh-in. The app sends its offset
+            // from UTC; with none (or no stamp) the server cannot tell, and counts it as typed later: toward holding.
+            .map((r: { date: string; weight_kg: unknown; updated_at?: string | null }) => ({
+              date: r.date, kg: Number(r.weight_kg),
+              backfilled: isBackfilled(r.date, r.updated_at ?? null, typeof context.utc_offset_minutes === "number" ? context.utc_offset_minutes : null, true),
+            }));
           const anchors = (Array.isArray(targetRows) ? targetRows : [])
             .filter((r: { date?: unknown; calculated_weight_kg?: unknown }) => typeof r.date === "string" && Number(r.calculated_weight_kg) > 0)
             .map((r: { date: string; calculated_weight_kg: unknown }) => ({ date: r.date, kg: Number(r.calculated_weight_kg) }));

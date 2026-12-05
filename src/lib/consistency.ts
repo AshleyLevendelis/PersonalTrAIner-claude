@@ -27,6 +27,8 @@ export interface WeeksOnPlan {
   onPlan: number
   /** Finished weeks that had something planned, up to 12. 0 means nothing to show yet. */
   of: number
+  /** Each of those weeks, newest first: on plan or not. What Home's pill opens draws (tidy-up, 4 Dec 2026). */
+  weeks?: boolean[]
 }
 
 /**
@@ -35,5 +37,6 @@ export interface WeeksOnPlan {
  */
 export function weeksOnPlan(finishedWeeks: { sessionsDone: number; sessionsPlanned: number }[]): WeeksOnPlan {
   const counted = finishedWeeks.filter(w => w.sessionsPlanned > 0).slice(0, WEEKS_LOOKED_BACK)
-  return { onPlan: counted.filter(w => weekIsOnPlan(w.sessionsDone, w.sessionsPlanned)).length, of: counted.length }
+  const weeks = counted.map(w => weekIsOnPlan(w.sessionsDone, w.sessionsPlanned))
+  return { onPlan: weeks.filter(Boolean).length, of: counted.length, weeks }
 }

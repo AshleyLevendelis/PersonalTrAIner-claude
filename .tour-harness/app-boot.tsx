@@ -264,6 +264,10 @@ const db: Db = {
   ],
   daily_steps: [], water_logs: [], exercise_set_logs: [...seenLoadedSets, ...testingSets, ...weekDoneSets],
   workout_sessions: [
+    // ?today-missed / ?today-rest: today already marked missed, or made a rest day, as the day menu writes it (an INPUT;
+    // verify:chat-session-buttons asks the chat to start it and expects Home's answer, never a started session).
+    ...(new URLSearchParams(location.search).has('today-missed') ? [{ id: 'ws-today-missed', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs())), is_completed: false, felt: null, marked_missed: true }] : []),
+    ...(new URLSearchParams(location.search).has('today-rest') ? [{ id: 'ws-today-rest', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs())), is_completed: false, felt: null, deliberate_rest: true }] : []),
     ...(testingSets.length ? [{ id: 'ws-testing', profile_id: PROFILE_ID, date: testingThursday, is_completed: false, felt: null }] : []),
     ...(weekDoneDay ? [{ id: 'ws-weekdone', profile_id: PROFILE_ID, date: weekDoneDay.date, is_completed: true, felt: null, split_type: 'training', duration_minutes: 40 }] : []),
   ],
@@ -291,7 +295,11 @@ const db: Db = {
   // ?chat-yesterday: a RETURNING conversation (an INPUT), one exchange yesterday, as every account past its first day
   // has. The coach's daily hello is for exactly this account (verify:coach-hello mounts the chat alone; this boots it
   // through App.tsx's own start).
-  chat_messages: STALE_OFFER ? staleChat : new URLSearchParams(location.search).has('chat-yesterday') ? [
+  // ?chat-session-yesterday: the app's own "Today's session" line said YESTERDAY (an INPUT; its button must be gone today).
+  chat_messages: new URLSearchParams(location.search).has('chat-session-yesterday') ? [
+    { id: 'csy1', profile_id: PROFILE_ID, role: 'user', content: 'start my workout', status: 'complete', created_at: new Date(anchorNowMs() - 86400000).toISOString() },
+    { id: 'csy2', profile_id: PROFILE_ID, role: 'assistant', content: "Today's session: Yesterday's Legs.", status: 'complete', created_at: new Date(anchorNowMs() - 86400000 + 1000).toISOString() },
+  ] : STALE_OFFER ? staleChat : new URLSearchParams(location.search).has('chat-yesterday') ? [
     { id: 'c1', profile_id: PROFILE_ID, role: 'user', content: 'How much protein should I eat?', status: 'complete', action_data: null, created_at: new Date(anchorNowMs() - 26 * 3600000).toISOString() },
     { id: 'c2', profile_id: PROFILE_ID, role: 'assistant', content: 'About 160g a day for you.', status: 'complete', action_data: null, created_at: new Date(anchorNowMs() - 26 * 3600000 + 5000).toISOString() },
     // &reminder-today: a row the reminders' SERVER wrote this morning (an INPUT, as the phone notification's echo), so a

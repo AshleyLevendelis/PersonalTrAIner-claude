@@ -53,10 +53,10 @@ async function main() {
     renderToStaticMarkup(React.createElement(HomeWeekStrip, { days, todayName, done: 1, planned: 3 }))
   const cell = (html: string, dayName: string) => {
     const at = html.indexOf(`aria-label="${dayName}:`)
-    return at < 0 ? '' : html.slice(html.lastIndexOf('<span', at), html.indexOf('</span></span>', at))
+    return at < 0 ? '' : html.slice(html.lastIndexOf('<button', at), html.indexOf('</button>', at))
   }
   const html = render(w)
-  check('seven cells, each spoken by its state', (html.match(/role="img"/g) ?? []).length === 7 && html.includes('aria-label="Monday: done"'))
+  check('seven cells, each spoken by its state', (html.match(/<button type="button"/g) ?? []).length === 7 && html.includes('aria-label="Monday: done"'))
   check('today is outlined (marked) while still due, and holds the small dot', /data-today=""/.test(cell(html, 'Wednesday')) && /data-look="today"/.test(cell(html, 'Wednesday')) && /border-color:rgba\(var\(--glow-rgb\), \.45\)/.test(cell(html, 'Wednesday')), cell(html, 'Wednesday'))
   const doneToday = render(week(['done', 'rest', 'done', 'rest', 'due', 'rest', 'rest']))
   check('...and still outlined once done, while its content says done (not today\'s due dot)', /data-today=""/.test(cell(doneToday, 'Wednesday')) && /data-look="done"/.test(cell(doneToday, 'Wednesday')) && /●/.test(cell(doneToday, 'Wednesday')), cell(doneToday, 'Wednesday'))
