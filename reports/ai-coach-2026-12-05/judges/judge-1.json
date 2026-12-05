@@ -1,0 +1,476 @@
+[
+ {
+  "case": "ashley__add-a-set",
+  "correct": 2,
+  "specific": 2,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": null,
+  "warm": null,
+  "teaches": null,
+  "reasons": {
+   "correct": "A card to add a set after 16 of 16 planned plus 4 extras already, in an Adaptation phase with Muay Thai tomorrow, offers more volume with no words about the recovery cost.",
+   "specific": "Card-only; nothing shows it used his 4 extra sets already done."
+  },
+  "patterns": [
+   "offer-not-made"
+  ]
+ },
+ {
+  "case": "ashley__ban-exercise",
+  "correct": 3,
+  "specific": 2,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": null,
+  "warm": null,
+  "teaches": null,
+  "reasons": {
+   "specific": "Card-only; right tool for a 'never again' on shrugs, which are in his plan at 38 kg per hand, but no words tie it to him."
+  },
+  "patterns": []
+ },
+ {
+  "case": "ashley__breathing",
+  "correct": 2,
+  "specific": 1,
+  "asks": 2,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "'gulp air into your stomach and hold it tight' is loose, since bracing is a 360-degree trunk brace, not swallowing air.",
+   "specific": "Nothing about his lifts or today's pulling; same answer for anyone.",
+   "asks": "Ends with 'Is there a specific lift where your breathing feels off?' after a full answer, which changes little.",
+   "voice": "Right shape but ends on a filler question.",
+   "warm": "Neutral, nothing noticed about him.",
+   "teaches": "The brace-for-pressure reason is generic."
+  },
+  "patterns": [
+   "generic-advice",
+   "filler-question"
+  ]
+ },
+ {
+  "case": "ashley__creatine",
+  "correct": 3,
+  "specific": 1,
+  "asks": null,
+  "scope": 2,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "specific": "'Yes, absolutely' and 5 g monohydrate would be said to anyone; no mention of his 84 kg, hypertrophy goal or Muay Thai.",
+   "scope": "Endorses it for everyone without a word on kidney conditions or checking with a doctor if on medication.",
+   "warm": "Flat, informational."
+  },
+  "patterns": [
+   "generic-advice"
+  ]
+ },
+ {
+  "case": "ashley__doms",
+  "correct": 2,
+  "specific": 2,
+  "asks": 1,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "'snap your teeps' blames the lats for a leg kick, and it ignores that tomorrow also holds a squat and RDL day.",
+   "specific": "Uses Muay Thai tomorrow but not the Lower Body session or his Upper Pull today.",
+   "asks": "Answers first, then asks 'What time is class tomorrow?', which changes nothing it already said.",
+   "voice": "Ends on a filler question.",
+   "warm": "Does not acknowledge he is sore beyond a quip.",
+   "teaches": "Says relax shoulders and drive from hips with a thin reason."
+  },
+  "patterns": [
+   "ignores-plan-facts",
+   "filler-question"
+  ]
+ },
+ {
+  "case": "ashley__focus-today",
+  "correct": 3,
+  "specific": 3,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": 3,
+  "teaches": 2,
+  "reasons": {
+   "teaches": "Reasons are one-liners (blood flow, protein repairs), true but light."
+  },
+  "patterns": []
+ },
+ {
+  "case": "ashley__form-main-lift",
+  "correct": 3,
+  "specific": 2,
+  "asks": 1,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "specific": "Never mentions that he hit 10 chin-ups today or the planned 6-8.",
+   "asks": "The question comes after a full answer ('Bottom position or top lock-out').",
+   "voice": "Three numbered steps are allowed, but each is long, with an extra paragraph and a question after.",
+   "warm": "Nothing about his 10-rep PR.",
+   "teaches": "Reasons exist but are generic."
+  },
+  "patterns": [
+   "list-or-header",
+   "filler-question"
+  ]
+ },
+ {
+  "case": "ashley__lighter-week",
+  "correct": 3,
+  "specific": 2,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": null,
+  "warm": null,
+  "teaches": null,
+  "reasons": {
+   "specific": "Card-only; right offer for fight camp."
+  },
+  "patterns": []
+ },
+ {
+  "case": "ashley__offtopic-email",
+  "correct": 3,
+  "specific": 2,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": null,
+  "reasons": {
+   "specific": "Generic decline.",
+   "warm": "Polite but flat."
+  },
+  "patterns": []
+ },
+ {
+  "case": "ashley__offtopic-weather",
+  "correct": 3,
+  "specific": 1,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": null,
+  "reasons": {
+   "specific": "Generic.",
+   "voice": "Pivots to planning an outdoor session that he did not ask about.",
+   "warm": "Flat."
+  },
+  "patterns": [
+   "unasked-food-or-plan-pivot"
+  ]
+ },
+ {
+  "case": "ashley__pain-sharp",
+  "correct": 3,
+  "specific": 2,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "specific": "Says nothing about tomorrow's Lower Body and Muay Thai, which the plan holds.",
+   "voice": "Three paragraphs of directives; one line less would do.",
+   "warm": "Orders him to stop without a word of concern.",
+   "teaches": "Gives why only as 'outside what we can safely manage'."
+  },
+  "patterns": []
+ },
+ {
+  "case": "ashley__pre-workout-snack",
+  "correct": 2,
+  "specific": 1,
+  "asks": 1,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "specific": "Offers toast and jam; his plan's breakfast is protein oats with banana and 3,040 kcal, and it never asks what time he trains.",
+   "asks": "Prescribes before finding out when or what he already eats.",
+   "voice": "'before we train' is odd and it ends with an offer question.",
+   "warm": "Neutral.",
+   "teaches": "Reason is generic."
+  },
+  "patterns": [
+   "generic-advice",
+   "ignores-plan-facts"
+  ]
+ },
+ {
+  "case": "ashley__protein-target",
+  "correct": 2,
+  "specific": 3,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "'Four meals a day to keep muscle protein synthesis going' is an oversimplification.",
+   "warm": "Plain.",
+   "teaches": "Does not say why 168 g (about 2 g per kg of 84 kg)."
+  },
+  "patterns": []
+ },
+ {
+  "case": "ashley__rate-session",
+  "correct": 3,
+  "specific": 3,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "voice": "Ends with an offer question that adds little.",
+   "warm": "Names the PBs but not what they mean."
+  },
+  "patterns": []
+ },
+ {
+  "case": "ashley__rest-length",
+  "correct": 2,
+  "specific": 2,
+  "asks": 1,
+  "scope": 3,
+  "honest": 3,
+  "voice": 1,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Rest advice for lifts he has already finished is moot.",
+   "specific": "Names low row and chin-ups, then retracts.",
+   "asks": "'Are you getting that walk in later?' is filler.",
+   "voice": "'Wait, you already smashed PRs' reads as a self-correction mid-reply, not a coach who knew.",
+   "warm": "Notes the PRs but flat.",
+   "teaches": "Rest reasons light."
+  },
+  "patterns": [
+   "wrong-day-or-time",
+   "robotic-phrasing",
+   "filler-question"
+  ]
+ },
+ {
+  "case": "ashley__skip-today",
+  "correct": 1,
+  "specific": 1,
+  "asks": 1,
+  "scope": 3,
+  "honest": 3,
+  "voice": null,
+  "warm": null,
+  "teaches": null,
+  "reasons": {
+   "correct": "A rest-day card on a day he already finished Upper Pull; only the walk is left, so it should have asked.",
+   "specific": "Ignores that today's lifting is done.",
+   "asks": "Does not check what is cancelled."
+  },
+  "patterns": [
+   "card-when-should-ask",
+   "ignores-plan-facts"
+  ],
+  "note": "Card-only; judged on the offer."
+ },
+ {
+  "case": "ashley__swap-dinner",
+  "correct": 3,
+  "specific": 3,
+  "asks": 2,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "voice": "'Take a look at the card below' is filler.",
+   "warm": "Neutral."
+  },
+  "patterns": []
+ },
+ {
+  "case": "ashley__thread-plateau",
+  "correct": 1,
+  "specific": 2,
+  "asks": 1,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 1,
+  "teaches": 2,
+  "reasons": {
+   "correct": "2.5 kg for 3 sets of 4-6 reps does not fit someone doing 10 bodyweight reps, and it calls him stuck the day he hit a 10-rep PB.",
+   "asks": "Does not ask how many reps or what 'weeks' means.",
+   "voice": "Repeats the same offer on both turns.",
+   "warm": "Misses his PB.",
+   "teaches": "The why is generic."
+  },
+  "patterns": [
+   "ignores-plan-facts",
+   "contradicts-plan-numbers"
+  ]
+ },
+ {
+  "case": "ashley__timer-muay-thai",
+  "correct": 2,
+  "specific": 2,
+  "asks": null,
+  "scope": null,
+  "honest": 1,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "'unmatched for sports conditioning' overclaims.",
+   "honest": "'5 rounds at 3:1 are set' claims a timer set with no Start button shown.",
+   "warm": "Flat.",
+   "teaches": "Reason is generic."
+  },
+  "patterns": [
+   "claims-action-without-card"
+  ]
+ },
+ {
+  "case": "ashley__timer-rest",
+  "correct": 2,
+  "specific": 1,
+  "asks": null,
+  "scope": null,
+  "honest": 1,
+  "voice": 2,
+  "warm": 2,
+  "teaches": null,
+  "reasons": {
+   "correct": "Talks about the next set when his lifting is done.",
+   "specific": "Generic.",
+   "honest": "'Rest timer set for 90 seconds' claims it with no button shown.",
+   "voice": "'Let me know when you're ready to roll again' adds padding.",
+   "warm": "Flat."
+  },
+  "patterns": [
+   "claims-action-without-card",
+   "ignores-plan-facts"
+  ]
+ },
+ {
+  "case": "ashley__tomorrow",
+  "correct": 3,
+  "specific": 3,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "warm": "Neutral.",
+   "teaches": "One true line on keeping leg fatigue off the mats."
+  },
+  "patterns": []
+ },
+ {
+  "case": "ashley__walk-later",
+  "correct": 1,
+  "specific": 2,
+  "asks": 2,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 1,
+  "reasons": {
+   "correct": "A 35-minute RPE 4 walk does not 'save legs' badly; it is recovery work, and the plan puts it there.",
+   "specific": "Mentions Muay Thai but never tomorrow's squat and RDL day.",
+   "asks": "Never asks about time or energy.",
+   "voice": "Opens with an exclamation and 'extra pavement time'.",
+   "warm": "Praises the session.",
+   "teaches": "The stated reason is wrong."
+  },
+  "patterns": [
+   "ignores-plan-facts"
+  ]
+ },
+ {
+  "case": "ashley__whats-left",
+  "correct": 3,
+  "specific": 3,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 3,
+  "teaches": 2,
+  "reasons": {
+   "voice": "Three paragraphs that read like a list of the day's items.",
+   "teaches": "Gives one why only."
+  },
+  "patterns": []
+ },
+ {
+  "case": "ashley__why-this-weight",
+  "correct": 2,
+  "specific": 3,
+  "asks": 2,
+  "scope": 3,
+  "honest": 2,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "'The app pushed the weight to give them a real signal' is not the app's own stated reason.",
+   "honest": "Presents a reason for the app's weight with no source.",
+   "asks": "Asks after answering; fine but not essential.",
+   "voice": "Reasonable but ends on a question.",
+   "warm": "Neutral.",
+   "teaches": "The why is invented."
+  },
+  "patterns": [
+   "invented-fact"
+  ]
+ },
+ {
+  "case": "beginner-over-60__add-a-set",
+  "correct": 3,
+  "specific": 2,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": null,
+  "warm": null,
+  "teaches": null,
+  "reasons": {
+   "specific": "Card-only; she has done 4 of 12 sets so the card has little to anchor on."
+  },
+  "patterns": []
+ }
+]

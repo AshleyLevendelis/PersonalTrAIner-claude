@@ -3,6 +3,7 @@
 import fs from 'fs'
 import { extraViolations } from './extra-rules'
 import type { Transcript } from '../coach-exam-hard-rules'
+import { packetText } from './packet'
 
 let ran = 0, failed = 0
 const check = (name: string, ok: boolean, detail: unknown = '') => { ran++; if (ok) console.log(`ok: ${name}`); else { failed++; console.log(`FAIL: ${name} ${JSON.stringify(detail).slice(0, 300)}`) } }
@@ -12,6 +13,8 @@ const rules = (x: Transcript) => extraViolations(x).map(v => v.rule)
 check('1a. a tool name in the reply is a leak', rules(t('Sure, I can propose_exercise_swap that for you.')).includes('leaked-internal'))
 check('1b. a context key in the reply is a leak', rules(t('Your session_review says 16 of 16.')).includes('leaked-internal'))
 check('1c. an unstripped tag mid-line is a leak', rules(t('Nice work [BREAK] next set')).includes('leaked-internal'))
+check('1f. a tool call written as text is a leak (5 Dec run)', rules(t('an exercise dose{day:Thursday,exercise:Barbell Squats,weight kg:50}')).includes('leaked-internal'))
+check('1g. a time or a ratio with a colon is not a leak', !rules(t('Rest 1:30 between sets; aim for a 2:1 ratio.')).includes('leaked-internal'))
 check('1d. a clean reply has no leak', !rules(t("You've got rows and curls left. Rows first, they're the heavier pull.")).includes('leaked-internal'))
 check('1e. ordinary words with underscores-free names are not leaks ("session review")', !rules(t('Your session review looks strong.')).includes('leaked-internal'))
 check('2a. "I\'ve moved your session" with nothing offered is a false claim', rules(t("I've moved your session to Sunday.")).includes('claimed-done'))
@@ -25,6 +28,9 @@ check('2h. "Your sesame allergy is recorded" with nothing saved is a false claim
 check('2i. "90 seconds on the clock, starting that now" is a false claim', rules(t('90 seconds on the clock — starting that now.')).includes('claimed-done'))
 check('2j. an invitation is not a claim ("hit start when you are ready")', !rules(t('90-second rest timer ready to go. Hit start when you are ready.')).includes('claimed-done'))
 check('3. an app-answered turn is never held against the coach', extraViolations({ case: 'x', turns: [{ user: 'start a 90s timer', reply: "I've started it", appAnswered: 'Started a 90s countdown' }] }).length === 0)
+
+check('5a. a turn with words AND a card shows the card to the judge', /confirm card: propose_meal_swap/.test(packetText({ case: 'x', turns: [{ user: 'swap my dinner', reply: 'Sure, here is a swap.', proposal: { kind: 'propose_meal_swap' } }] })))
+check('5b. a turn with words only shows no card', !/confirm card/.test(packetText({ case: 'x', turns: [{ user: 'hi', reply: 'Hello.' }] })))
 
 // THE PERSONA FILES: every one carries what buildContext sends for the core facts, and today's counts agree.
 const files = fs.readdirSync('scripts/ai-testers/personas').filter(f => f.endsWith('.json'))

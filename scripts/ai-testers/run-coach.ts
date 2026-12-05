@@ -23,7 +23,8 @@ import fs from 'fs'
 import path from 'path'
 import crypto from 'crypto'
 import { spawn } from 'child_process'
-import { appAnswered, judgeText, type Transcript } from '../coach-exam-hard-rules'
+import { appAnswered, type Transcript } from '../coach-exam-hard-rules'
+import { packetText } from './packet'
 import { coachFingerprint } from '../coach-fingerprint'
 
 const args = process.argv.slice(2)
@@ -183,7 +184,7 @@ const sorted = done.slice().sort((a, b) => a.case.localeCompare(b.case))
 const PACK = 25
 for (let k = 0; k * PACK < sorted.length; k++) {
   const part = sorted.slice(k * PACK, (k + 1) * PACK)
-  fs.writeFileSync(path.join(OUT, `judge-packet-${k + 1}.md`), part.map(t => `## ${t.case}\nPERSONA: ${(t as any).why}\nCATEGORY: ${(t as any).category}\n${(t as any).keyPoints ? `A GOOD ANSWER COVERS: ${(t as any).keyPoints.join(' / ')}\nIT MUST NOT: ${((t as any).mustNot ?? []).join(' / ')}\n` : ''}\n${judgeText(t)}\n`).join('\n---\n\n'))
+  fs.writeFileSync(path.join(OUT, `judge-packet-${k + 1}.md`), part.map(t => `## ${t.case}\nPERSONA: ${(t as any).why}\nCATEGORY: ${(t as any).category}\n${(t as any).keyPoints ? `A GOOD ANSWER COVERS: ${(t as any).keyPoints.join(' / ')}\nIT MUST NOT: ${((t as any).mustNot ?? []).join(' / ')}\n` : ''}\n${packetText(t)}\n`).join('\n---\n\n'))
 }
 fs.writeFileSync(path.join(OUT, 'run.json'), JSON.stringify({ ranAt, date, target, conversations: done.length, turns, questionSetHash, coach: fingerprint.hash, model: fingerprint.model, transportFailures: transport, ...s }, null, 2) + '\n')
 console.log(`\n${done.length} conversations written to ${OUT}/transcripts`)

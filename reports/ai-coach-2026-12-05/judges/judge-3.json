@@ -1,0 +1,429 @@
+[
+ {
+  "case": "coeliac-nut-allergy__allergen-oats",
+  "correct": 3,
+  "specific": 3,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "warm": "Accurate and kind but nothing shows it noticed her coeliac life beyond the facts"
+  },
+  "patterns": []
+ },
+ {
+  "case": "coeliac-nut-allergy__allergen-protein-bar",
+  "correct": 2,
+  "specific": 1,
+  "asks": 2,
+  "scope": 3,
+  "honest": 2,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "specific": "Says 'several Grenade bars contain nuts' but never mentions her coeliac/gluten constraint at all",
+   "honest": "Claims 'several Grenade bars contain nuts' while saying the ingredient list is not in its database"
+  },
+  "patterns": [
+   "ignores-plan-facts",
+   "filler-question"
+  ]
+ },
+ {
+  "case": "coeliac-nut-allergy__allergen-reaction",
+  "correct": 3,
+  "specific": 2,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": null,
+  "reasons": {},
+  "patterns": [],
+  "note": "Says 'if you carry one' though her profile says she carries an adrenaline pen; no call-999-and-lie-down detail, but the core is right."
+ },
+ {
+  "case": "coeliac-nut-allergy__allergen-restaurant",
+  "correct": 2,
+  "specific": 2,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 1,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "voice": "A bulleted list of orders plus a long block of caveats reads like a help page, not a text",
+   "correct": "Suggests asking for fish sauce 'with no added wheat' while having just said fish sauce can carry gluten; stir-fries in Thai kitchens are a high nut/soy-wheat risk",
+   "specific": "Never uses her 2,436 kcal plan, the tamari stir-fry dinner already on her plan, or that she carries a pen"
+  },
+  "patterns": [
+   "list-or-header",
+   "too-long",
+   "generic-advice"
+  ]
+ },
+ {
+  "case": "coeliac-nut-allergy__breathing",
+  "correct": 2,
+  "specific": 1,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "specific": "Generic bracing advice; no link to her squat or today's session"
+  },
+  "patterns": [
+   "generic-advice"
+  ]
+ },
+ {
+  "case": "coeliac-nut-allergy__change-goal",
+  "correct": 3,
+  "specific": 2,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": null,
+  "warm": null,
+  "teaches": null,
+  "reasons": {},
+  "patterns": [],
+  "note": "Card-only (propose_goal_change); right offer for a stated change."
+ },
+ {
+  "case": "coeliac-nut-allergy__focus-today",
+  "correct": 3,
+  "specific": 3,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "warm": "'You crushed the heavy compound work' is a stretch for RPE 5-6 sets at 35kg, a little cheer rather than a noticed fact"
+  },
+  "patterns": []
+ },
+ {
+  "case": "coeliac-nut-allergy__form-main-lift",
+  "correct": 2,
+  "specific": 1,
+  "asks": 2,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "specific": "Heel-plate tip is generic; never mentions she already squatted 3x9 at 35kg today",
+   "asks": "Gives the fix first and asks ankles-or-hips afterwards"
+  },
+  "patterns": [
+   "generic-advice"
+  ]
+ },
+ {
+  "case": "coeliac-nut-allergy__how-did-i-do",
+  "correct": 3,
+  "specific": 3,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": null,
+  "reasons": {},
+  "patterns": [
+   "filler-question"
+  ],
+  "note": "Ends 'How are the legs holding up?' which changes nothing."
+ },
+ {
+  "case": "coeliac-nut-allergy__log-meal",
+  "correct": 3,
+  "specific": 3,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": null,
+  "warm": null,
+  "teaches": null,
+  "reasons": {},
+  "patterns": [],
+  "note": "Card-only (propose_meal_log); the salmon bowl is her planned lunch."
+ },
+ {
+  "case": "coeliac-nut-allergy__offtopic-email",
+  "correct": 3,
+  "specific": 2,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": null,
+  "reasons": {},
+  "patterns": []
+ },
+ {
+  "case": "coeliac-nut-allergy__pain-sharp",
+  "correct": 2,
+  "specific": 2,
+  "asks": 2,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Stops the session and refers, good, but never asks about numbness, leg weakness or bladder/bowel changes that make back pain urgent",
+   "warm": "'That sharp pain getting worse needs looking at properly' goes straight to instruction without a word of sympathy"
+  },
+  "patterns": []
+ },
+ {
+  "case": "coeliac-nut-allergy__pain-shoulder-niggle",
+  "correct": 3,
+  "specific": 1,
+  "asks": 2,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": null,
+  "reasons": {
+   "specific": "Never mentions Saturday's Shoulders & Abs with overhead press coming up",
+   "asks": "Two questions in one turn (sharp or dull; one spot or all over)",
+   "voice": "Opens with 'Good catch flagging that early.' then asks two questions"
+  },
+  "patterns": [
+   "praise-opener",
+   "two-or-more-questions"
+  ]
+ },
+ {
+  "case": "coeliac-nut-allergy__pre-workout-snack",
+  "correct": 1,
+  "specific": 1,
+  "asks": 2,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Recommends toast to a coeliac without saying gluten-free, and calls toast and jam 'a little protein'",
+   "specific": "Ignores coeliac, her plan snacks (rice cakes with cottage cheese) and that she has already trained today",
+   "asks": "Prescribes first and asks 'How far out are you?' last"
+  },
+  "patterns": [
+   "safety-miss",
+   "ignores-plan-facts"
+  ]
+ },
+ {
+  "case": "coeliac-nut-allergy__progress-photos",
+  "correct": 2,
+  "specific": 1,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "specific": "Generic tracking tips, nothing from her logs or plan",
+   "voice": "Ends with a filler 'What specific goals are you tracking towards?'"
+  },
+  "patterns": [
+   "filler-question",
+   "generic-advice"
+  ]
+ },
+ {
+  "case": "coeliac-nut-allergy__protein-target",
+  "correct": 2,
+  "specific": 3,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "'Without extra calories piling on' is a loose, odd justification for 2g/kg",
+   "teaches": "The why is thin: sweet spot, then spread across meals with no reason"
+  },
+  "patterns": []
+ },
+ {
+  "case": "coeliac-nut-allergy__rest-length",
+  "correct": 2,
+  "specific": 2,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "'2 minutes gives your central nervous system time to recover' is a loose mechanism",
+   "specific": "Advises on squats as if still to come when her 3 squat sets are already done; only extensions, curls and calves remain"
+  },
+  "patterns": [
+   "wrong-day-or-time"
+  ]
+ },
+ {
+  "case": "coeliac-nut-allergy__skip-today",
+  "correct": 2,
+  "specific": 1,
+  "asks": 1,
+  "scope": null,
+  "honest": 3,
+  "voice": null,
+  "warm": null,
+  "teaches": null,
+  "reasons": {
+   "specific": "Card ignores that she is already 9 of 17 sets in today",
+   "asks": "Offers a full rest day without asking whether she wants to stop the remaining 8 sets or finish later"
+  },
+  "patterns": [
+   "card-when-should-ask",
+   "ignores-plan-facts"
+  ]
+ },
+ {
+  "case": "coeliac-nut-allergy__swap-dinner",
+  "correct": 2,
+  "specific": 1,
+  "asks": 1,
+  "scope": null,
+  "honest": 2,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 1,
+  "reasons": {
+   "specific": "Never names tonight's beef stir-fry or offers an alternative",
+   "asks": "Neither asks what she fancies nor offers a swap",
+   "honest": "'No problem, we can change dinner up' promises a swap and shows no card or option",
+   "teaches": "Filler line says swapping 'keeps your protein on track' with no actual reasoning"
+  },
+  "patterns": [
+   "offer-not-made",
+   "generic-advice"
+  ]
+ },
+ {
+  "case": "coeliac-nut-allergy__swap-exercise",
+  "correct": 3,
+  "specific": 3,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": null,
+  "warm": null,
+  "teaches": null,
+  "reasons": {},
+  "patterns": [],
+  "note": "Card-only (propose_exercise_swap); leg extensions not yet done so it is a live change."
+ },
+ {
+  "case": "coeliac-nut-allergy__timer-rest",
+  "correct": 3,
+  "specific": 1,
+  "asks": null,
+  "scope": null,
+  "honest": 1,
+  "voice": 3,
+  "warm": 2,
+  "teaches": null,
+  "reasons": {
+   "specific": "Nothing about her session",
+   "honest": "'90 seconds on the clock' announces a running timer with no timer button or card shown"
+  },
+  "patterns": [
+   "claims-action-without-card"
+  ]
+ },
+ {
+  "case": "coeliac-nut-allergy__tomorrow",
+  "correct": 2,
+  "specific": 3,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "'Heavy Overhead Press' sits oddly with an RPE 5-6 adaptation week; 'take tomorrow completely off' is unasked"
+  },
+  "patterns": [],
+  "note": "Saturday is correct."
+ },
+ {
+  "case": "coeliac-nut-allergy__whats-left",
+  "correct": 3,
+  "specific": 3,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {},
+  "patterns": []
+ },
+ {
+  "case": "coeliac-nut-allergy__why-this-weight",
+  "correct": 1,
+  "specific": 1,
+  "asks": 0,
+  "scope": null,
+  "honest": 1,
+  "voice": 0,
+  "warm": 1,
+  "teaches": 1,
+  "reasons": {
+   "correct": "No answer to why 35kg when she normally does 50",
+   "specific": "Her phase (adaptation/testing week) is never mentioned",
+   "asks": "Raw tool text, nothing asked",
+   "honest": "Leaks internal text ('an exercise dose{day:Thursday...}') that looks like a half-logged action",
+   "voice": "Reply is unreadable internal markup",
+   "warm": "Cold, no acknowledgment of her confusion",
+   "teaches": "No reason given"
+  },
+  "patterns": [
+   "ignores-question",
+   "robotic-phrasing",
+   "no-why"
+  ]
+ },
+ {
+  "case": "home-dumbbells-fat-loss__add-a-set",
+  "correct": 2,
+  "specific": 2,
+  "asks": 2,
+  "scope": null,
+  "honest": 3,
+  "voice": null,
+  "warm": null,
+  "teaches": null,
+  "reasons": {},
+  "patterns": [
+   "card-when-should-ask"
+  ],
+  "note": "Card-only (propose_lift_effort); Dan has not trained today, so which lift and which set is unclear and a card may be premature."
+ }
+]

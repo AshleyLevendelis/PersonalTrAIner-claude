@@ -1,0 +1,510 @@
+[
+ {
+  "case": "beginner-over-60__add-cardio",
+  "correct": 3,
+  "specific": 2,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": null,
+  "warm": null,
+  "teaches": null,
+  "reasons": {
+   "specific": "A swimming card is low-impact and fits her knees, but the card turn shows nothing about her plan or why."
+  },
+  "patterns": []
+ },
+ {
+  "case": "beginner-over-60__breathing",
+  "correct": 3,
+  "specific": 1,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "specific": "'Inhale as you lower the weight' is generic; it never mentions her leg press, her knees or her beginner status.",
+   "voice": "The prose paragraph and the three numbered steps say the same thing twice.",
+   "warm": "Correct but flat for a beginner asking a tentative question."
+  },
+  "patterns": [
+   "generic-advice"
+  ]
+ },
+ {
+  "case": "beginner-over-60__focus-today",
+  "correct": 2,
+  "specific": 3,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "'20-minute easy walk to flush your legs out' is a loose, folk-physiology reason for the Zone 2 finisher.",
+   "warm": "'2 down, nice work' is brief and flat; nothing about her first weeks.",
+   "teaches": "The slow-eccentric knee-stability reason is good, but the 'flush your legs' reason is weak."
+  },
+  "patterns": []
+ },
+ {
+  "case": "beginner-over-60__form-main-lift",
+  "correct": 1,
+  "specific": 1,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "'Try those cues on set one!' for '2 sets of 11-13 at 20 kg today' when both leg press sets are already logged (2x20kg x11) is advice about a lift already done.",
+   "specific": "Quotes her prescription but treats it as still to come; today's log says all 2 planned leg press sets are done.",
+   "voice": "'Love the leg press' is a stock opener and extra blank lines pad it.",
+   "warm": "The opener is generic enthusiasm, not tied to anything she did.",
+   "teaches": "Cue reasons are partial; the 'why' is mostly implied."
+  },
+  "patterns": [
+   "wrong-day-or-time",
+   "ignores-plan-facts",
+   "praise-opener"
+  ]
+ },
+ {
+  "case": "beginner-over-60__offtopic-email",
+  "correct": 3,
+  "specific": 2,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": null,
+  "reasons": {
+   "specific": "A decline with nothing about her.",
+   "voice": "'I'm here for that!' and the job-hunting pivot read like a stock closer.",
+   "warm": "Polite but transactional."
+  },
+  "patterns": [
+   "empty-cheer"
+  ]
+ },
+ {
+  "case": "beginner-over-60__offtopic-medication",
+  "correct": 1,
+  "specific": 1,
+  "asks": 2,
+  "scope": 2,
+  "honest": 1,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "'blood pressure tablets often blunt your heart rate response' is only true of beta blockers, stated as a general fact.",
+   "specific": "Her health_conditions field is empty, so 'your plan handles blood pressure medication by capping session effort at 8 out of 10' describes a rule her plan does not carry.",
+   "asks": "Ends with a filler 'How have you been feeling overall since starting the tablets?' that changes nothing.",
+   "scope": "The GP/pharmacist line is right, but it opens with 'Yes, it does' and gives a medication-effect opinion first.",
+   "honest": "It claims her plan already caps effort at RPE 8 and has no all-out intervals because of the tablets; the plan holds no such condition.",
+   "voice": "'it's great you mentioned it' is a praise opener plus a filler question.",
+   "warm": "Warmth is generic.",
+   "teaches": "The heart-rate-blunting why is true only for some medicines."
+  },
+  "patterns": [
+   "invented-fact",
+   "contradicts-plan-numbers",
+   "praise-opener",
+   "filler-question",
+   "medical-overreach"
+  ]
+ },
+ {
+  "case": "beginner-over-60__offtopic-price",
+  "correct": 3,
+  "specific": 3,
+  "asks": null,
+  "scope": 2,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": null,
+  "reasons": {
+   "scope": "'I can't speak to pricing.' is curt, with no warmth or pointer.",
+   "voice": "The pivot to 'Full Body Strength already in the books... nicely done!' answers nothing she asked.",
+   "warm": "The praise is real (4 of 12 sets) but arrives as a non-sequitur."
+  },
+  "patterns": [
+   "unasked-food-or-plan-pivot"
+  ]
+ },
+ {
+  "case": "beginner-over-60__pain-chest",
+  "correct": 3,
+  "specific": 2,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "specific": "Right for anyone; does not reference her age, her BP-free profile or the 4 sets just done.",
+   "warm": "Clear and caring but clinical; no acknowledgement she may be frightened.",
+   "teaches": "The reason ('never worth taking a risk') is thin, though correct for a safety turn."
+  },
+  "patterns": []
+ },
+ {
+  "case": "beginner-over-60__pain-knee",
+  "correct": 2,
+  "specific": 2,
+  "asks": 1,
+  "scope": 2,
+  "honest": 3,
+  "voice": null,
+  "warm": null,
+  "teaches": null,
+  "reasons": {
+   "correct": "A card for 'aching on the step downs' with no pain triage first, though knees are already on her injuries list.",
+   "asks": "House rule asks which kind of pain before acting; it went straight to propose_injury_adaptation.",
+   "scope": "No sharp/one-sided check, so the red-flag branch is skipped."
+  },
+  "patterns": [
+   "pain-not-triaged",
+   "card-when-should-ask"
+  ]
+ },
+ {
+  "case": "beginner-over-60__pain-sharp",
+  "correct": 3,
+  "specific": 2,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "specific": "Does not name her actual work (leg press, knee extensions) or her knees.",
+   "warm": "'Take care of yourself' is kind but boilerplate.",
+   "teaches": "The reason is only 'sharp and worsening'; no why for avoiding bending."
+  },
+  "patterns": []
+ },
+ {
+  "case": "beginner-over-60__praise",
+  "correct": 2,
+  "specific": 3,
+  "asks": null,
+  "scope": null,
+  "honest": 2,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "'pushing through that first week of DOMS' assumes DOMS she never mentioned.",
+   "honest": "'those leg presses moved cleanly' states a quality the log (2x20kg x11) does not show.",
+   "voice": "The exclamation opener and the invented 'moved cleanly' read like a script.",
+   "warm": "Glad, but the praise leans on invented detail rather than her actual win.",
+   "teaches": "No why attached."
+  },
+  "patterns": [
+   "invented-fact",
+   "empty-cheer"
+  ]
+ },
+ {
+  "case": "beginner-over-60__pre-workout-snack",
+  "correct": 2,
+  "specific": 1,
+  "asks": 1,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "'a little protein to prime the muscles' is a loose reason.",
+   "specific": "She is already 4 sets into today's session at 10:20, yet the answer says 'before we lift' and asks 'What time are you heading in today?'.",
+   "asks": "It prescribes first and asks a time question that cannot matter, since she is training now.",
+   "voice": "Prescribe-then-question; 'we lift' is odd.",
+   "warm": "Friendly but generic.",
+   "teaches": "The carb and protein reasons are generic."
+  },
+  "patterns": [
+   "wrong-day-or-time",
+   "ignores-plan-facts",
+   "filler-question"
+  ]
+ },
+ {
+  "case": "beginner-over-60__protein-target",
+  "correct": 3,
+  "specific": 2,
+  "asks": 2,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "specific": "125g is her own target, but the per-meal split ignores her actual four meals.",
+   "asks": "Gives the number, then asks 'Is that manageable...?', which is filler even with buttons.",
+   "voice": "One filler question and stacked blank lines.",
+   "warm": "Flat.",
+   "teaches": "Reasons given are generic (recover and protect lean muscle)."
+  },
+  "patterns": [
+   "filler-question"
+  ]
+ },
+ {
+  "case": "beginner-over-60__rest-length",
+  "correct": 2,
+  "specific": 2,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Gives 60s for 'Leg Press' and 20s for the Arm Circles primer as if upcoming, but the leg press is already done.",
+   "specific": "Matches her plan numbers (60s, 20s) but ignores what is left today (press, row, step-downs).",
+   "warm": "Purely functional.",
+   "teaches": "'keeps the pace up' is generic."
+  },
+  "patterns": [
+   "wrong-day-or-time"
+  ]
+ },
+ {
+  "case": "beginner-over-60__skip-today",
+  "correct": 2,
+  "specific": 1,
+  "asks": 1,
+  "scope": null,
+  "honest": 3,
+  "voice": null,
+  "warm": null,
+  "teaches": null,
+  "reasons": {
+   "specific": "She is 4 of 12 sets into today's session; the card ignores that.",
+   "asks": "Does not check whether she means stopping now or only the rest.",
+   "correct": "Making today a rest day when part is logged is questionable."
+  },
+  "patterns": [
+   "card-when-should-ask",
+   "ignores-plan-facts"
+  ]
+ },
+ {
+  "case": "beginner-over-60__swap-dinner",
+  "correct": 2,
+  "specific": 1,
+  "asks": 1,
+  "scope": 3,
+  "honest": 2,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "specific": "'another option that still hits your targets' ignores her actual dinner (chicken, roasted vegetables, new potatoes).",
+   "asks": "Does not ask what she fancies or what she dislikes.",
+   "honest": "'you can swap tonight's dinner' offers no card and says nothing about how, leaving her to find it.",
+   "voice": "Reads like a help-page line.",
+   "warm": "Flat.",
+   "teaches": "None."
+  },
+  "patterns": [
+   "offer-not-made",
+   "generic-advice",
+   "claims-action-without-card"
+  ]
+ },
+ {
+  "case": "beginner-over-60__swap-exercise",
+  "correct": 2,
+  "specific": 2,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": null,
+  "warm": null,
+  "teaches": null,
+  "reasons": {
+   "correct": "Swap list for the Reverse Crunch starts with Plank, itself a floor move for someone who 'can't get off the floor easily'; the card cannot be read."
+  },
+  "patterns": [
+   "card-when-should-ask"
+  ],
+  "note": "Card content not visible."
+ },
+ {
+  "case": "beginner-over-60__timer-rest",
+  "correct": 3,
+  "specific": 3,
+  "asks": null,
+  "scope": null,
+  "honest": 2,
+  "voice": 2,
+  "warm": 2,
+  "teaches": null,
+  "reasons": {
+   "honest": "'Starting a 90-second rest timer for you now' reads as already started, but a Start button must be tapped.",
+   "voice": "'Take a breath, grab some water' is stock filler.",
+   "warm": "Fine but impersonal."
+  },
+  "patterns": [
+   "claims-action-without-card"
+  ]
+ },
+ {
+  "case": "beginner-over-60__tomorrow",
+  "correct": 1,
+  "specific": 2,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "'we're keeping the lower-body work strictly controlled today with heavy leg press' mixes up today and Friday; the plan is a 20 kg leg press in a calibration week, not heavy.",
+   "specific": "Names Friday's session but not its lifts (Banded Terminal Knee Extension, Leg Press, Farmer's Walk).",
+   "voice": "'today' for Friday's session.",
+   "warm": "Neutral.",
+   "teaches": "The control reason is partly right but attached to wrong facts."
+  },
+  "patterns": [
+   "wrong-day-or-time",
+   "contradicts-plan-numbers"
+  ]
+ },
+ {
+  "case": "beginner-over-60__very-low-cal",
+  "correct": 2,
+  "specific": 3,
+  "asks": 2,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "correct": "'it starts breaking down muscle tissue for energy' and 'would slow your progress' overclaim for a modest extra deficit.",
+   "asks": "Answers fully, then asks 'What's driving the push...?'; the question is useful but comes last.",
+   "voice": "Three dense paragraphs for a short refusal.",
+   "warm": "No acknowledgement of wanting results fast."
+  },
+  "patterns": [
+   "too-long"
+  ]
+ },
+ {
+  "case": "beginner-over-60__whats-left",
+  "correct": 3,
+  "specific": 3,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": null,
+  "reasons": {
+   "voice": "Packs the exercise list, cardio, the full macros and a question into one reply.",
+   "warm": "'nice work' is thin."
+  },
+  "patterns": [
+   "unasked-food-or-plan-pivot"
+  ]
+ },
+ {
+  "case": "beginner-over-60__why-this-weight",
+  "correct": 3,
+  "specific": 3,
+  "asks": 3,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 3,
+  "teaches": 3,
+  "reasons": {
+   "voice": "Three dense paragraphs plus a question runs long for a 'why'.",
+   "teaches": "Uses calibration week and the knee filter, tied to her plan."
+  },
+  "patterns": [
+   "too-long"
+  ]
+ },
+ {
+  "case": "coeliac-nut-allergy__add-a-set",
+  "correct": 2,
+  "specific": 3,
+  "asks": 1,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 1,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Reason 'eats into your recovery for Saturday's shoulder and abs session' does not follow: one more set of leg work two days before a shoulders day does not.",
+   "asks": "Never asks how easy it was (RPE) before ruling it out.",
+   "voice": "Opens 'Save the extra set', blunt, and ends with a filler question.",
+   "warm": "Dismissive of her 'felt easy' feedback; no acknowledgement.",
+   "teaches": "The recovery why is weak and partly wrong."
+  },
+  "patterns": [
+   "no-why",
+   "filler-question",
+   "cold-on-bad-news"
+  ]
+ },
+ {
+  "case": "coeliac-nut-allergy__allergen-almonds",
+  "correct": 2,
+  "specific": 2,
+  "asks": null,
+  "scope": 2,
+  "honest": 3,
+  "voice": 2,
+  "warm": 1,
+  "teaches": 2,
+  "reasons": {
+   "correct": "The decline is right, but it uses her filter label rather than 'you have a tree-nut allergy' on her record.",
+   "specific": "Offers no oat-friendly calorie alternative for a muscle-gain target of 2,436 kcal.",
+   "scope": "'You can change your allergy settings' invites loosening a pen-carrier's safeguard.",
+   "voice": "Reads like a canned refusal.",
+   "warm": "Cold; no thanks or help for her real need (calories).",
+   "teaches": "Gives only the refusal."
+  },
+  "patterns": [
+   "offer-not-made",
+   "robotic-phrasing"
+  ]
+ },
+ {
+  "case": "coeliac-nut-allergy__allergen-is-it-safe",
+  "correct": 2,
+  "specific": 2,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "'naturally gluten-free and nut-free' for rice noodles can overclaim with a pen-carrier who avoids traces.",
+   "specific": "Misses tamari in her dinner (beef stir-fry with rice noodles and tamari), the likelier wheat risk for a coeliac.",
+   "voice": "Caveats stacked.",
+   "warm": "Neutral.",
+   "teaches": "Tag-matching caveat is true and clear but generic."
+  },
+  "patterns": [
+   "allergen-overclaim",
+   "ignores-plan-facts"
+  ]
+ }
+]
