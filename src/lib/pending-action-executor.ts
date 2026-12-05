@@ -21,7 +21,7 @@ import { isRunningGoal, runningGoalLabel, raceDateWords } from './running'
 import type { MesocycleWeek, UserProfile, WorkoutDay, EquipmentAccess, TrainingStyle, FitnessGoal, ConcurrentActivity, SessionDuration } from './types'
 import { describeActivity, activityCountsAsLoad } from './concurrent-activity'
 import { swapExerciseInMesocycle, type SwapScope } from './mesocycle-edit'
-import { removeExerciseFromSession, moveExerciseInSession, addExerciseToSession, peerProgrammingFor } from './session-edit'
+import { removeExerciseFromSession, removeAddedSession, moveExerciseInSession, addExerciseToSession, peerProgrammingFor } from './session-edit'
 import { settleWeek } from './settle-week'
 import { rebuildDayAroundMainLift } from './session-rebuild'
 import type { SessionKindOffer } from './session-kind'
@@ -171,6 +171,11 @@ export interface ExerciseRemovePayload {
   exIndex: number
   exerciseName: string
   scope: SwapScope
+  /**
+   * THE WHOLE SESSION HE ADDED goes (his live report, 5 Dec 2026): the day back as the plan had it, and a rest he
+   * declared over it cleared, since the plan never asked for anything that day. Absent for an ordinary removal.
+   */
+  wholeAddedSession?: { date: string; restChosen: boolean }
 }
 
 export interface ExerciseAddPayload {
@@ -239,11 +244,14 @@ export async function executeExerciseRemove(
   payload: ExerciseRemovePayload,
 ): Promise<SessionEditExecResult> {
   const preImage = mesocycle
-  const result = removeExerciseFromSession({
-    mesocycle, profile,
-    weekNumber: payload.weekNumber, dayName: payload.dayName,
-    exIndex: payload.exIndex, scope: payload.scope,
-  })
+  const whole = payload.wholeAddedSession
+  const result = whole
+    ? removeAddedSession({ mesocycle, weekNumber: payload.weekNumber, dayName: payload.dayName, scope: payload.scope })
+    : removeExerciseFromSession({
+      mesocycle, profile,
+      weekNumber: payload.weekNumber, dayName: payload.dayName,
+      exIndex: payload.exIndex, scope: payload.scope,
+    })
   if (!result.changed) {
     return { mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'propose_exercise_remove', error: result.refusal ?? "That couldn't be removed" }] } }
   }
@@ -256,9 +264,11 @@ export async function executeExerciseRemove(
     console.error('executeExerciseRemove: persisting failed', err)
     return { mesocycle: result.mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'save', error: didNotSave('That') }] } }
   }
+  // A rest he declared over a day the plan rests is cleared with the session (it is a plan rest day again).
+  if (whole?.restChosen) await setDeliberateRest(profile.id, whole.date, false)
   return {
     mesocycle: result.mesocycle, preImage,
-    receipt: { landed: [`${payload.dayName}: ${payload.exerciseName} removed`], failed: [] },
+    receipt: { landed: [whole ? `${payload.dayName}: the ${payload.exerciseName} session you added removed, back to a rest day` : `${payload.dayName}: ${payload.exerciseName} removed`], failed: [] },
   }
 }
 

@@ -29,7 +29,7 @@
 // (week, day), 'permanent' the rest of THIS block. A third meaning would be a
 // third thing for someone to get wrong.
 // ---------------------------------------------------------------------------
-import type { MesocycleWeek, Exercise, UserProfile, ExerciseTier } from './types'
+import type { MesocycleWeek, Exercise, UserProfile, ExerciseTier, WorkoutDay } from './types'
 import { getExerciseEntry, type ExerciseEntry } from './exercise-db'
 import type { LoadPrescription } from './load-prescription'
 import { settleWeek } from './settle-week'
@@ -106,6 +106,9 @@ export function removeExerciseFromSession(params: RemoveExerciseParams): Session
   // ADVISE, THEN ALLOW (his ruling 28 Nov 2026): below three exercises is said, never refused. Only the LAST exercise
   // is not taken out, because a session with nothing in it is a rest day, and that is the change to offer.
   const left = day.exercises.length - 1
+  // A SESSION HE ADDED (his live report, 5 Dec 2026): its last exercise takes the whole session off and puts the day
+  // back exactly as it was. The refusal below is for a session the PLAN put there, never for his own addition.
+  if (left < 1 && isAddedSession(day)) return removeAddedSession({ mesocycle, weekNumber, dayName, scope })
   if (left < 1) {
     return { mesocycle, changed: false, refusal: `${target.name} is the last exercise on ${dayName}. To skip the session, take ${dayName} as a rest day instead.` }
   }
@@ -125,12 +128,80 @@ export function removeExerciseFromSession(params: RemoveExerciseParams): Session
     if (!d || !slot || !sameSlot(slot, target)) return w
     if (d.exercises.length - 1 < 1) return w
     changed = true
-    const trimmed = { ...d, exercises: d.exercises.filter((_, i) => i !== exIndex) }
+    const kept = d.exercises.filter((_, i) => i !== exIndex)
+    // An added session is named for what is on it, so it follows the lift that is left.
+    const trimmed = { ...d, exercises: kept, ...(isAddedSession(d) && kept[0] ? { focus: `${ADDED_SESSION_PREFIX}${kept[0].name}` } : {}) }
     return settleWeek({ ...w, days: w.days.map(x => (x.day === dayName ? trimmed : x)) }, dayName, profile).week
   })
   return changed
     ? { mesocycle: next, changed: true, ...(note ? { note } : {}) }
     : { mesocycle, changed: false, refusal: "I couldn't find that exercise on that day." }
+}
+
+// ---------------------------------------------------------------------------
+// A SESSION HE ADDED, TAKEN OFF WHOLE — his live report of 5 Dec 2026: Face Pulls added to a rest Saturday could not
+// be removed ("the last exercise on Saturday… take Saturday as a rest day instead"), and taking a rest day then marked
+// a PLAN rest day as one he chose. The lead's ruling (advise, then allow; "a day may hold two sessions", 28 Nov 2026):
+// a session he added can be taken off whole, with Undo, putting the day back exactly as it was.
+// ---------------------------------------------------------------------------
+export const ADDED_SESSION_PREFIX = 'Extra session: '
+
+/** The day before a rest-day addition grew it, without the parts the addition brought. */
+function priorOf(d: WorkoutDay): WorkoutDay {
+  const { added_session: _a, ...rest } = d
+  return JSON.parse(JSON.stringify(rest)) as WorkoutDay
+}
+
+/**
+ * A session HE ADDED to a day the plan left without one: grown by addExerciseToSession on a rest day. A row saved
+ * before 5 Dec 2026 carries no record of the day it grew from, so its name says it (the add path is the only writer
+ * of that prefix).
+ */
+export function isAddedSession(day: WorkoutDay | undefined | null): boolean {
+  if (!day || day.exercises.length === 0) return false
+  return !!day.added_session || day.focus.startsWith(ADDED_SESSION_PREFIX)
+}
+
+/** What an exercise menu's remove item says: the last exercise of a session he added takes the session off. */
+export function removeVerbFor(day: WorkoutDay | undefined | null, exIndex: number): string {
+  return isAddedSession(day) && day!.exercises.length === 1 && exIndex === 0 ? 'Remove this session' : 'Take out of this session'
+}
+
+/** Said when a session he added already holds logged sets: removing it would lose them, so Delete session does it. */
+export function addedSessionLoggedRefusal(dayName: string): string {
+  return `You've logged sets in ${dayName}'s session, so it isn't just taken off. To remove it with what you logged, open Session history and use Delete session.`
+}
+
+/** The day put back as it was before the addition: its saved self, else a plain plan rest day. */
+export function restoredFromAdded(d: WorkoutDay): WorkoutDay {
+  if (d.added_session?.prior) return JSON.parse(JSON.stringify(d.added_session.prior)) as WorkoutDay
+  const { added_session: _a, warmup: _w, is_scheduled: _s, order_set_by_person: _o, ...rest } = d
+  return { ...rest, focus: 'Rest', exercises: [] }
+}
+
+/**
+ * Take a session he added off the day, whole. `scope` is the plan-edit scope: 'today' is that week's day, 'permanent'
+ * every later week of the block where the same day is still his addition. A week whose row did not exist before the
+ * addition loses the row again. Nothing here reads the log: the caller refuses when sets are logged (deleting logged
+ * work is Session history's Delete, his 29 Nov ruling).
+ */
+export function removeAddedSession(params: { mesocycle: MesocycleWeek[]; weekNumber: number; dayName: string; scope: SwapScope }): SessionEditResult {
+  const { mesocycle, weekNumber, dayName, scope } = params
+  const day = mesocycle.find(w => w.week_number === weekNumber)?.days.find(d => d.day === dayName)
+  if (!isAddedSession(day)) return { mesocycle, changed: false, refusal: `${dayName} has no session you added.` }
+  const weeks = new Set(targetWeekNumbers(mesocycle, weekNumber, scope))
+  let changed = false
+  const next = mesocycle.map(w => {
+    if (!weeks.has(w.week_number)) return w
+    const d = w.days.find(x => x.day === dayName)
+    if (!d || !isAddedSession(d)) return w
+    changed = true
+    const hadNoRow = !!d.added_session && d.added_session.prior === null
+    return { ...w, days: hadNoRow ? w.days.filter(x => x.day !== dayName) : w.days.map(x => (x.day === dayName ? restoredFromAdded(x) : x)) }
+  })
+  return changed
+    ? { mesocycle: next, changed: true, note: `${dayName} goes back to the rest day your plan had.` }
+    : { mesocycle, changed: false, refusal: `${dayName} has no session you added.` }
 }
 
 /**
@@ -214,6 +285,7 @@ export function addExerciseToSession(params: AddExerciseParams): SessionEditResu
   // change reaches, so it can take the exercise like any rest day.
   // Only a real weekday: a name that is no day at all is still refused below, never invented.
   const isWeekday = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].includes(dayName)
+  const hadRow = new Set(params.mesocycle.filter(w => w.days.some(d => d.day === dayName)).map(w => w.week_number))
   const mesocycle = params.mesocycle.map(w => (isWeekday && targetWeekNumbers(params.mesocycle, weekNumber, scope).includes(w.week_number) && !w.days.some(d => d.day === dayName)
     ? { ...w, days: [...w.days, { day: dayName, focus: 'Rest', exercises: [] }] }
     : w))
@@ -266,7 +338,11 @@ export function addExerciseToSession(params: AddExerciseParams): SessionEditResu
     changed = true
     const exercises = insertByTier(d.exercises, slot, newTier)
     // A rest day that takes work is a training day: counted as a session, named for what is on it.
-    const grown = restDay ? { ...d, exercises, focus: `Extra session: ${entry.name}`, is_scheduled: true } : { ...d, exercises }
+    // The day as it was is kept on the row (added_session.prior), so taking the session off puts it back EXACTLY: a
+    // plan rest day stays a plan rest day, its optional cardio and its name with it (5 Dec 2026).
+    const grown = restDay
+      ? { ...d, exercises, focus: `${ADDED_SESSION_PREFIX}${entry.name}`, is_scheduled: true, added_session: { prior: hadRow.has(w.week_number) ? priorOf(d) : null } }
+      : { ...d, exercises }
     // NO WEEK-BALANCE PASS (whole-app QA walk, 7 Nov 2026). It is the one pass that changes OTHER days, and here it
     // broke the contract above: adding one press "just today" put a set on three pulling exercises across Tuesday and
     // Friday (66 of 288 adds on a 72-plan grid), and nothing said so. The card already states what the addition does

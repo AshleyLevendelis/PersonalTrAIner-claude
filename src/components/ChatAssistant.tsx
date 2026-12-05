@@ -159,7 +159,10 @@ import { parseWorkoutEntries, resolveExerciseName, type ParsedSetGroup, type Wor
 import { resolveExerciseOnSession } from '@/lib/swap-target'
 import { banBlastRadius, banConfirmLines } from '@/lib/screen-ban'
 import { sessionRefForDayArg, sessionRefFromCell, editTarget, sayDayIn, type SessionRef } from '@/lib/session-ref'
-import { removeExerciseFromSession, moveExerciseInSession, addExerciseToSession } from '@/lib/session-edit'
+import { removeExerciseFromSession, moveExerciseInSession, addExerciseToSession, isAddedSession, removeAddedSession, addedSessionLoggedRefusal, ADDED_SESSION_PREFIX } from '@/lib/session-edit'
+import { removeRoute } from '@/lib/remove-route'
+import { waterAmountIn } from '@/lib/water-units'
+import { readWaterUnit } from '@/lib/water-unit-store'
 import { describeEditImpact } from '@/lib/session-balance-cost'
 import {
   assessEdit, applyTradeoff, askText, askKey, shouldAsk, askIsAllowed, downgradeToCard,
@@ -4225,6 +4228,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     if (!target.ok) return { ok: false, reason: target.message }
 
     const scope: SwapScope = rawArgs.scope === 'permanent' ? 'permanent' : 'today'
+    // THE LAST EXERCISE OF A SESSION HE ADDED takes the session off whole (5 Dec 2026): its own card says so.
+    if (isAddedSession(day) && day.exercises.length === 1) return buildAddedSessionRemoveProposal(String(rawArgs.day ?? ''))
     const trial = removeExerciseFromSession({ mesocycle, profile, weekNumber: on.weekNumber, dayName: day.day, exIndex: target.exIndex, scope })
     // THE FLOOR'S REFUSAL NAMES THE DAY ON SCREEN. A moved session of three
     // exercises is refused here — "That would leave Friday with fewer than 3
@@ -4266,6 +4271,79 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         ],
         rationale: typeof rawArgs.reason === 'string' ? rawArgs.reason : undefined,
         editable: [{ field: 'scope', options: ['today', 'permanent'] }],
+        reversible: true,
+      },
+    }
+  }
+
+  /**
+   * WHERE "REMOVE IT" GOES TODAY (remove-route.ts): today's session, or a log his words name, or a question. `exercise`
+   * is the session's exercise his words name, when they name one.
+   */
+  const removeRouteToday = async (item: string, said: string): Promise<{ route: 'session'; exercise: string | null } | { route: 'log' } | { route: 'ask'; ask: string }> => {
+    const week = mesocycle.find(w => w.week_number === activeSession.liveWeek)
+    const on = week ? editDayFor('today', week) : null
+    const day = on && on.ok && on.day.exercises.length > 0 ? on.day : null
+    let logs: CardioLogView[] = []
+    try { if (profile.id) logs = await getCardioLogsForDateMerged(profile.id, activeSession.date) } catch { /* nothing logged to offer */ }
+    const route = removeRoute({ said, item, session: day ? { names: day.exercises.map(e => e.name), added: isAddedSession(day) } : null, logged: logs.map(l => l.activity_name ?? '') })
+    if (route === 'session') {
+      const exercise = day!.exercises.find(e => removeRoute({ said, item, session: { names: [e.name], added: false }, logged: [] }) === 'session')?.name ?? null
+      return { route, exercise: exercise ?? (isAddedSession(day) ? null : day!.exercises[0].name) }
+    }
+    if (route === 'log') return { route }
+    const options = [
+      ...(day ? [isAddedSession(day) ? `the ${day.focus.replace(ADDED_SESSION_PREFIX, '')} session you added` : `something from today's ${day.focus}`] : []),
+      ...logs.map(l => cardioReadback({ activity: l.activity_name ?? 'Activity', minutes: l.duration_minutes, rpe: l.intensity_rpe, distanceKm: l.distance_km == null ? null : Number(l.distance_km) })),
+    ]
+    return { route, ask: options.length > 0 ? `Which one should come off today: ${options.join(', or ')}?` : "I can't see anything on today to take off." }
+  }
+
+  /** The day a rest-day request names, when its plan row is a session he added; null otherwise. */
+  const addedSessionOnDate = (rawArgs: Record<string, unknown>): string | null => {
+    const raw = typeof rawArgs.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawArgs.date) ? rawArgs.date : activeSession.date
+    const day = sessionForDate({ date: raw, plan: planForDate(raw), moves: movesAround }).day
+    if (!isAddedSession(day)) return null
+    return raw === activeSession.date ? 'today' : new Date(`${raw}T00:00:00`).toLocaleDateString('en-US', { weekday: 'long' })
+  }
+
+  /**
+   * A SESSION HE ADDED, TAKEN OFF WHOLE — his live report, 5 Dec 2026 ("There's no way to delete a workout off a day
+   * without chat", and the chat could not either). The exercise-remove card and its Undo, carrying the whole session:
+   * the day goes back to the rest day the plan had, and a rest he declared over it is cleared. With sets logged it is
+   * refused in words naming Session history's Delete session (his 29 Nov ruling), never deleted here.
+   */
+  const buildAddedSessionRemoveProposal = (dayArg: string): ReturnType<typeof buildExerciseRemoveProposal> => {
+    if (mesocycle.length === 0) return { ok: false, reason: NOT_LOADED_YET }
+    const week = mesocycle.find(w => w.week_number === activeSession.liveWeek)
+    if (!week) return { ok: false, reason: WEEK_NOT_LOADED }
+    const on = editDayFor(dayArg, week)
+    if (!on.ok) return on
+    const day = on.day
+    if (!isAddedSession(day)) return { ok: false, reason: `${on.sayDay} has no session you added.` }
+    const date = on.ref.date
+    const logged = date === activeSession.date ? activeSession.logs.length : (dayCells.find(c => c.date === date)?.workingLogs?.length ?? 0)
+    if (logged > 0) return { ok: false, reason: addedSessionLoggedRefusal(on.sayDay) }
+    const trial = removeAddedSession({ mesocycle, weekNumber: on.weekNumber, dayName: day.day, scope: 'today' })
+    if (!trial.changed) return { ok: false, reason: on.say(trial.refusal ?? "I couldn't take that session off.") }
+    const name = day.focus.startsWith(ADDED_SESSION_PREFIX) ? day.focus.slice(ADDED_SESSION_PREFIX.length) : day.exercises.map(e => e.name).join(', ')
+    const advice = adviseEdit({
+      profile, before: mesocycle, after: trial.mesocycle, weekNumber: on.weekNumber,
+      dayName: day.day, kind: 'remove', scope: 'today', exerciseName: name,
+      exclusions: exerciseExclusions,
+    }, { kind: 'remove', exerciseName: name, reasonGiven: true })
+    return {
+      ok: true,
+      advice,
+      scopeKey: `${profile.id}:propose_exercise_remove:${day.day}:added:${on.weekNumber}`,
+      preconditions: { day: day.day, exIndex: 0, currentExerciseName: day.exercises[0]?.name ?? name },
+      payload: { weekNumber: on.weekNumber, dayName: day.day, sayDay: on.sayDay, exIndex: 0, exerciseName: name, scope: 'today', wholeAddedSession: { date, restChosen: on.ref.kind === 'rest_chosen' } },
+      preImage: mesocycle,
+      diff: {
+        lead: ask(`take the **${name}** session you added off ${on.sayDay}`),
+        rows: [{ field: on.sayDay, before: day.focus, after: 'Rest day, as your plan had it' }],
+        unchanged: ['Your plan for every other day'],
+        implications: [{ severity: 'info', text: on.say(trial.note ?? `${on.sayDay} goes back to the rest day your plan had.`) }],
         reversible: true,
       },
     }
@@ -7143,11 +7221,12 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     bumpOwnWrites()
 
     return {
-      text: `Logged ${amountMl}ml of water.`,
+      // In HIS unit, the setting Nutrition's chips use (5 Dec 2026): "1 cup (250 ml)", never a unit he did not choose.
+      text: `Logged ${waterAmountIn(amountMl, readWaterUnit())} of water.`,
       receipt: {
         kind: 'water_logged',
         title: 'Water logged',
-        rows: [{ label: `${amountMl}ml`, detail: 'added to today' }],
+        rows: [{ label: waterAmountIn(amountMl, readWaterUnit()), detail: 'added to today' }],
         status: 'done',
         undoToken: row.id,
         resolvedAt: new Date().toISOString(),
@@ -8212,8 +8291,15 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
             : "I couldn't tell which days that's on — which evenings is it? Then I'll rebuild the week around it."
         }
       } else if (result.proposal.kind === 'propose_rest_day' && result.proposal.rawArgs) {
-        const rest = buildRestDayProposal(result.proposal.rawArgs)
-        if (rest) built = { scopeKey: rest.scopeKey, preconditions: rest.preconditions, payload: rest.payload as unknown as Record<string, unknown>, diff: rest.diff }
+        // A REST DAY ON THE PLAN HOLDING A SESSION HE ADDED (5 Dec 2026): "make today a rest day" recorded a rest he
+        // chose over a day the plan already rests. It is already one; the card offers to take his session off instead.
+        const addedOn = addedSessionOnDate(result.proposal.rawArgs)
+        const rest = addedOn ? null : buildRestDayProposal(result.proposal.rawArgs)
+        if (addedOn) {
+          const rm = buildAddedSessionRemoveProposal(addedOn)
+          if (rm.ok) { built = { scopeKey: rm.scopeKey, preconditions: rm.preconditions, payload: rm.payload as unknown as Record<string, unknown>, preImage: rm.preImage, diff: { ...rm.diff, lead: `${rm.payload.sayDay ?? addedOn} is already a rest day on your plan. ${rm.diff.lead}` } }; advice = rm.advice; kindOverride = 'propose_exercise_remove' }
+          else refusal = `${rm.reason} It's already a rest day on your plan.`
+        } else if (rest) built = { scopeKey: rest.scopeKey, preconditions: rest.preconditions, payload: rest.payload as unknown as Record<string, unknown>, diff: rest.diff }
         else refusal = "There's no session on that day to rest from — it's already a rest day on your plan."
       } else if (result.proposal.kind === 'propose_weigh_in' && result.proposal.rawArgs) {
         // A weight told to the coach that is far from the last one: asked
@@ -8321,9 +8407,20 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
           }
         }
       } else if (result.proposal.kind === 'propose_cardio_remove' && result.proposal.rawArgs) {
-        const cr = await buildCardioRemoveProposal(result.proposal.rawArgs)
-        if (cr.ok) built = { scopeKey: cr.scopeKey, preconditions: cr.preconditions, payload: cr.payload as unknown as Record<string, unknown>, diff: cr.diff }
-        else refusal = cr.reason
+        // TODAY'S SESSION BEFORE THE LOG (5 Dec 2026): "remove the face pull session I just added" offered his walk. A
+        // request naming today's session goes to the session; the log only when HIS words name what is logged.
+        const when = chatLogDay(result.proposal.rawArgs.date)
+        const routed = when.kind === 'today' ? await removeRouteToday(String(result.proposal.rawArgs.activity ?? ''), userSaid ?? '') : null
+        if (routed?.route === 'session') {
+          const rm = routed.exercise ? buildExerciseRemoveProposal({ item: routed.exercise, day: 'today' }) : buildAddedSessionRemoveProposal('today')
+          if (rm.ok) { built = { scopeKey: rm.scopeKey, preconditions: rm.preconditions, payload: rm.payload as unknown as Record<string, unknown>, preImage: rm.preImage, diff: rm.diff }; advice = rm.advice; kindOverride = 'propose_exercise_remove' }
+          else refusal = rm.reason
+        } else if (routed?.route === 'ask') refusal = routed.ask
+        else {
+          const cr = await buildCardioRemoveProposal(result.proposal.rawArgs)
+          if (cr.ok) built = { scopeKey: cr.scopeKey, preconditions: cr.preconditions, payload: cr.payload as unknown as Record<string, unknown>, diff: cr.diff }
+          else refusal = cr.reason
+        }
       } else if (result.proposal.kind === 'propose_exercise_remove' && result.proposal.rawArgs) {
         const rm = buildExerciseRemoveProposal(result.proposal.rawArgs)
         if (rm.ok) { built = { scopeKey: rm.scopeKey, preconditions: rm.preconditions, payload: rm.payload as unknown as Record<string, unknown>, preImage: rm.preImage, diff: rm.diff }; advice = rm.advice }
@@ -8334,7 +8431,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
           const rawDay = String(result.proposal.rawArgs.day ?? '').trim().toLowerCase()
           const today = !rawDay || rawDay === 'today' || rawDay === new Date(`${activeSession.date}T00:00:00`).toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase()
           const logged = today ? await buildCardioRemoveProposal({ date: activeSession.date, activity: result.proposal.rawArgs.item }) : null
-          if (logged?.ok) {
+          // Only a log HIS words name (5 Dec 2026): the model's item alone never picks one.
+          if (logged?.ok && removeRoute({ said: userSaid ?? '', session: null, logged: [logged.payload.log.activity_name ?? ''] }) === 'log') {
             built = { scopeKey: logged.scopeKey, preconditions: logged.preconditions, payload: logged.payload as unknown as Record<string, unknown>, diff: logged.diff }
             kindOverride = 'propose_cardio_remove'
           } else refusal = rm.reason

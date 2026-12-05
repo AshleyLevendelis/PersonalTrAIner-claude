@@ -88,7 +88,7 @@ import type { ReasonAnswer } from './EditReasonStep'
 // for the coach's side of the same two operations, so the bundler keeps it in
 // the main chunk either way, and the dynamic form only added an await between
 // the tap and the sheet's cost line. The 13 kB is recorded in test:bundle.
-import { warmUpNowAfterWork, removeExerciseFromSession, moveExerciseInSession, addExerciseToSession, peerProgrammingFor, restDayAdditionNote, type SessionEditResult } from '@/lib/session-edit'
+import { warmUpNowAfterWork, removeExerciseFromSession, removeVerbFor, isAddedSession, removeAddedSession, addedSessionLoggedRefusal, moveExerciseInSession, addExerciseToSession, peerProgrammingFor, restDayAdditionNote, type SessionEditResult } from '@/lib/session-edit'
 import { describeEditImpact } from '@/lib/session-balance-cost'
 import { shortenOrFloor, mapTier, daysDroppedForRecovery } from '@/lib/exercise-plan'
 import { rebuildDayAroundMainLift } from '@/lib/session-rebuild'
@@ -674,11 +674,41 @@ export function TodayPanel({
   const [editRefOverride, setEditRefOverride] = useState<SessionRef | null>(null)
   const eref: SessionRef = editRefOverride ?? todayRef
 
+  /** The plan row an edit reference points at, in its own plan week. */
+  const planRowOf = (ref: SessionRef): WorkoutDay | undefined =>
+    mesocycle?.find(w => w.week_number === ref.weekNumber)?.days.find(d => d.day === ref.planDayName)
+  /** Sets logged on a date, warm-ups included: anything logged means the session is not "nothing yet" (5 Dec 2026). */
+  const setsLoggedOn = (date: string): number => (date === today ? logs.length : (weekTrain.days.find(d => d.date === date)?.workingLogs?.length ?? 0))
+
+  /**
+   * A SESSION HE ADDED, TAKEN OFF WHOLE (his live report, 5 Dec 2026): the day goes back exactly as the plan had it, a
+   * plan rest day a plan rest day, so a rest he declared over it is cleared too (the plan never asked for anything that
+   * day, so there is nothing to have rested from). Logged sets are never deleted here: Session history's Delete does
+   * that (his 29 Nov ruling). The Undo line is every screen edit's (QA walk T7).
+   */
+  const removeAddedSessionAt = async (ref: SessionRef): Promise<string | null> => {
+    if (!profile || !mesocycle || !profileId) return 'No plan to edit.'
+    const row = planRowOf(ref)
+    if (!isAddedSession(row)) return null
+    if (setsLoggedOn(ref.date) > 0) return say(addedSessionLoggedRefusal(ref.planDayName))
+    const result = removeAddedSession({ mesocycle, weekNumber: ref.weekNumber, dayName: ref.planDayName, scope: 'today' })
+    const failed = await applySessionEdit(result, 'today', `Took off the ${row!.focus.replace(/^Extra session: /, '')} session you added.`, say(result.note ?? null), ref.weekNumber)
+    if (failed) return failed
+    if (ref.kind === 'rest_chosen') { await setDeliberateRest(profileId, ref.date, false); refreshWeeks(); onLogsUpdated?.() }
+    return null
+  }
+
   const dropExercise = async (exIndex: number, scope: SwapScope): Promise<string | null> => {
     if (!profile || !mesocycle) return 'No plan to edit.'
     const target = editTarget(eref)
     if (!target.ok) return target.refusal
     const name = planExerciseName(target.planDayName, exIndex, eref.weekNumber)
+    // The last exercise of a session he added takes the session off: with nothing logged, whole; with sets logged, said.
+    const row = planRowOf(eref)
+    if (isAddedSession(row) && row!.exercises.length === 1) {
+      if (setsLoggedOn(eref.date) > 0) return say(addedSessionLoggedRefusal(eref.planDayName))
+      if (scope === 'today') return removeAddedSessionAt(eref)
+    }
     return applySessionEdit(
       removeExerciseFromSession({ mesocycle, profile, weekNumber: eref.weekNumber, dayName: target.planDayName, exIndex, scope }),
       scope,
@@ -1302,6 +1332,25 @@ export function TodayPanel({
   // EDITS ON A PEEKED DAY NEED ITS OWN PLAN WEEK (the review, 28 Nov 2026; kindRefFor's rule): a day whose week is not
   // known is never edited as if it were this week's. Display still falls back; changes do not.
   const peekEditRef: SessionRef | null = peekCell?.planWeek != null ? peekRef : null
+  // THE DAY MENU'S "Remove this session": the day on screen (a peeked day, else today) when it holds a session he added,
+  // or today when it borrowed another day's session ("Train anyway" / the coach's train-today). A borrow is taken off by
+  // forgetting it, with its own Undo; it never touched the plan.
+  const [addedRemoveLine, setAddedRemoveLine] = useState<{ text: string; undo?: () => void; error?: boolean; history?: boolean } | null>(null)
+  const removeRef: SessionRef = peekEditRef ?? todayRef
+  const removableHere = !!profileId && !!mesocycle && (isAddedSession(planRowOf(removeRef)) || (!peekEditRef && !!borrowedDayName))
+  const removeHere = async () => {
+    setAddedRemoveLine(null)
+    if (!peekEditRef && borrowedDayName && !isAddedSession(planRowOf(removeRef))) {
+      if (logs.length > 0) { setAddedRemoveLine({ text: addedSessionLoggedRefusal(todayName), error: true, history: true }); return }
+      const was = borrowedDayName
+      setBorrowedDayName(null)
+      setAddedRemoveLine({ text: `Took ${was}'s session off today. Today is a rest day again.`, undo: () => { setBorrowedDayName(was); setAddedRemoveLine(null) } })
+      return
+    }
+    const failed = await removeAddedSessionAt(removeRef)
+    if (failed) setAddedRemoveLine({ text: failed, error: true, history: setsLoggedOn(removeRef.date) > 0 })
+  }
+
   // The working sets logged on the peeked day (the week hook already holds
   // them) — "What you did" leads when there are any (run 5, M47).
   const peekDidLogs = peekCell?.workingLogs ?? []
@@ -1698,6 +1747,7 @@ export function TodayPanel({
         onOpenProgram={onOpenProgram}
         onOpenSessionHistory={onOpenSessionHistory}
         onOpenWhatHappened={profileId ? openWhatHappened : undefined}
+        onRemoveAddedSession={removableHere ? () => { void removeHere() } : undefined}
         coachNoteShownBelow={lineIsWeekNote}
         expanded={weekNotesOpen}
         onToggleExpanded={setWeekNotesOpen}
@@ -1742,6 +1792,11 @@ export function TodayPanel({
         kindOptions={profile ? sessionKindsFor(profile) : []}
         onKindPlan={kindPlan}
         onKindConfirm={kindConfirm}
+        onRemoveAdded={(() => {
+          const d = (whatHappened ?? tourWhatHappened)?.date
+          const ref = d === today ? todayRef : peekEditRef && peekEditRef.date === d ? peekEditRef : null
+          return ref && isAddedSession(planRowOf(ref)) ? () => removeAddedSessionAt(ref) : undefined
+        })()}
       />
       </Suspense>
       <Suspense fallback={null}>
@@ -1828,6 +1883,15 @@ export function TodayPanel({
       />
       </Suspense>
 
+      {/* THE DAY MENU'S "Remove this session" (5 Dec 2026): what it did, with Undo for a borrow (a plan edit's Undo is
+          the shared screen-edit line), or why not, with the way to Delete session when sets are logged. */}
+      {addedRemoveLine && (
+        <div role={addedRemoveLine.error ? 'alert' : 'status'} data-testid="added-session-line" className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-xs ${addedRemoveLine.error ? 'text-destructive' : 'text-muted-foreground'}`}>
+          <span>{addedRemoveLine.text}</span>
+          {addedRemoveLine.undo && <button type="button" className="hit-slop-44 font-semibold text-primary-text" onClick={addedRemoveLine.undo}>Undo</button>}
+          {addedRemoveLine.history && onOpenSessionHistory && <button type="button" className="hit-slop-44 font-semibold text-primary-text" onClick={onOpenSessionHistory}>Open Session history</button>}
+        </div>
+      )}
       {/* A MOVE ON A PEEKED DAY THAT DID NOT SAVE IS SAID WHERE THAT DAY IS SHOWN (fix 10). */}
       {moveError && peekDay && !weekOpen && <p className="px-1 text-xs text-destructive" role="alert" data-testid="peek-edit-error">{moveError}</p>}
       {weekOpen ? (
@@ -2650,6 +2714,7 @@ function ExerciseList({
       onSwap: () => onOpenSwap(dayName, exIndex, ex.name, sayDay),
       onBan: () => onBan(ex.name),
       onRemove: onRemove ? () => onRemove(exIndex, ex.name) : undefined,
+      removeLabel: removeVerbFor(workout, exIndex),
       onChangeDose: onChangeDose ? () => onChangeDose(exIndex) : undefined,
       onMove: onMove ? (direction: -1 | 1) => onMove(exIndex, direction) : undefined,
       canMoveUp: exIndex > 0,

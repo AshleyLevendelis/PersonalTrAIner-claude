@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { removeVerbFor } from '@/lib/session-edit'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { TesterReportMenuItem } from '@/components/TesterButtons'
@@ -183,7 +184,7 @@ export function ReadOnlyDayList({
                 {onRemove && (
                   <DropdownMenuItem onClick={() => onRemove(exIndex, ex.name)} data-testid="peek-remove">
                     <MinusCircle className="size-3.5" />
-                    Take out of this session
+                    {removeVerbFor(workout, exIndex)}
                   </DropdownMenuItem>
                 )}
                 {/* Testers only (tester toolkit, 25 Nov 2026): every exercise menu, the week view's too. */}

@@ -1,7 +1,7 @@
 import type * as React from 'react'
 import { TOUR_OPENS, useTourStage } from '@/lib/tour-stage'
 import { useRef } from 'react'
-import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, MoreHorizontal, History, CalendarDays } from 'lucide-react'
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, MoreHorizontal, History, CalendarDays, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import type { TrainingWeekDay } from '@/hooks/useTrainingWeek'
@@ -85,6 +85,7 @@ export function WeekContextRow({
   onOpenProgram,
   onOpenSessionHistory,
   onOpenWhatHappened,
+  onRemoveAddedSession,
   coachNoteShownBelow,
   expanded,
   onToggleExpanded,
@@ -119,6 +120,8 @@ export function WeekContextRow({
   onOpenSessionHistory?: () => void
   /** Opens the "What happened?" sheet for the day on screen — the five day-level verbs, on the screen too (10 Sep 2026). */
   onOpenWhatHappened?: () => void
+  /** A session HE ADDED is on the day on screen (5 Dec 2026): the day menu takes it off whole. Absent, no item. */
+  onRemoveAddedSession?: () => void
   /** The TrAIner nudge below is already showing `coachNote`, so this row must not repeat it. */
   coachNoteShownBelow?: boolean
   /**
@@ -237,7 +240,7 @@ export function WeekContextRow({
           )}
           {/* "Add unplanned work" LEFT THIS MENU on 6 Sep 2026: it is the "I also
               did…" line at the foot of the list. Moved, not copied. */}
-          {(onOpenSessionHistory || onOpenWhatHappened) && (
+          {(onOpenSessionHistory || onOpenWhatHappened || onRemoveAddedSession) && (
             // Held open while the app tour's day-menu stop is on screen (22 Nov 2026, tour-stage.ts).
             <DropdownMenu open={tourStage === TOUR_OPENS.dayMenu ? true : undefined}>
               <DropdownMenuTrigger asChild>
@@ -252,6 +255,12 @@ export function WeekContextRow({
                   <DropdownMenuItem onClick={onOpenWhatHappened} data-testid="what-happened-item">
                     <CalendarDays className="size-3.5" />
                     What happened?
+                  </DropdownMenuItem>
+                )}
+                {onRemoveAddedSession && (
+                  <DropdownMenuItem onClick={onRemoveAddedSession} data-testid="remove-added-session">
+                    <Trash2 className="size-3.5" />
+                    Remove this session
                   </DropdownMenuItem>
                 )}
                 {onOpenSessionHistory && (

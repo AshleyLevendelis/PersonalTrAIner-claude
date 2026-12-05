@@ -2,6 +2,28 @@
 
 Newest first. One line each.
 
+- [ ] **AN ADDED SESSION COMES OFF WHOLE; WATER IS ONE TAP AGAIN, 5 DEC 2026 (Builder U3; his live report, the lead's
+  rulings).** (1) Face Pulls added to a plan rest Saturday could not be removed: the ⋮ refused ("the last exercise on
+  Saturday…"), the chat offered his logged WALK, "How can I remove it" carried a YouTube button, and "make today a rest day"
+  marked a PLAN rest day as one he chose. **Lead's ruling** (his 28 Nov "advise, then allow"): a session he added comes off
+  whole, with Undo, on both surfaces, the day back EXACTLY as the plan had it. **Built:** a rest-day addition keeps the day
+  it grew from (`added_session.prior`; a row saved before today is recognised by its "Extra session:" name and comes back a
+  plain "Rest" row); the ⋮ on its last exercise reads "Remove this session" and is never refused; the day menu has "Remove
+  this session" (also clears a borrowed "Train anyway" day, with its own Undo); a rest he declared over the session is
+  cleared, so it reads as the plan's rest day (his own Saturday state); with sets logged it says so and offers Session
+  history's Delete session. "What happened?" on such a day says it is already a rest day and offers the removal, never
+  "Make it a rest day". Chat: the exercise-remove card carries the whole session (`wholeAddedSession`, same Undo); a
+  "remove it" goes to today's session when his words name its exercise or "the session I added", to a log ONLY when HIS
+  words name it, else asks (`remove-route.ts`, both remove tools); the rest-day tool on such a day becomes the removal card.
+  The video button's cause: "how can I" matched the how-to rule; a "how do/can I" + an app verb (remove, swap, undo, log…)
+  is now an app question with no video unless he asks for one or about form. (2) Water: "+ Water" opens one-tap chips again
+  (as before bbe256f) in his unit (ml +250/+500, +1 cup, +1 glass, +8/+16 fl oz), Undo for six seconds, "More" for the
+  sheet. The unit is a phone setting (`water-unit-store.ts`, no migration): Profile → Food → Water, and the sheet's picker
+  writes it; the chat's water reply and receipt say the amount in it. Parity list: the unit is `screen only`.
+  `test:remove-added-session` 58 checks, 16 of 16 mutations caught; `verify:remove-added-session` 33 checks, 7 of 7 caught.
+  NOT done: Undo of the removal does not put back a rest he had declared (the plan rest day is the wanted state); the coach
+  has no tool to set the water unit; whether the deployed coach calls the right tool is model behaviour (needs the
+  `chat-gemini` deploy for its prompt lines; the routing that guards it is client-side and ships with the frontend).
 - [ ] **THE CARDIO WHY ANSWER, THE LEAD'S REVIEW OF 81fc974, 5 DEC 2026 (Builder E9; rulings the lead's, CSCS delegation).**
   MUST: (1) the symptom gate was a reply-rewrite list, so "my chest gets tight on it" or "out of breath" still got the
   explainer. Now ONE definition of "why is it there?" for the app's answer and the coach's lines (`asksWhyItsThere`): the
