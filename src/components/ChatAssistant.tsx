@@ -237,6 +237,7 @@ import { loadFeelContext, buildFeelBrief, feelRun, recordSessionFeel, readSessio
 import { useTrainingWeek, readTrainingWeeks } from '@/hooks/useTrainingWeek'
 import { lessonDue, lessonBrief, lessonTaughtIn, taughtFromRows, actionDataWithLesson, type TaughtLesson } from '@/lib/coach-lessons'
 import { pausedForDueDateOf } from '@/lib/plan-pause'
+import { cardioDaysContextLine, cardioDaysTurn, readCardioDaysChip } from '@/lib/cardio-days-advice'
 import { asksWhatToday, todayAnswer, safetyAnswerWhenDown, COACH_DOWN_LINE, COACH_ERROR_LINE, COACH_OFFLINE_LINE } from '@/lib/coach-down-answer'
 import { pickOpener, sessionMovements, missedYesterdayFrom, readLastOrdinaryKind, rememberOrdinaryKind, PLAN_UNKNOWN_TEXT, type Opener } from '@/lib/coach-opener'
 import { cleanReplyText, applyMessageBreaks, ACTION_TAG_RE, QUICK_REPLIES_RE } from '@/lib/reply-text'
@@ -2702,6 +2703,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       // A plan pause (his "Add a pause"): the coach never asks about a session while it holds.
       plan_paused_since: profile.plan_paused_since ?? null,
       // THE RUNNING GOAL (running.ts), in the app's own words: the coach quotes this, never a pace (his 13 Nov ruling).
+      // CARDIO DAYS AND THE APP'S RECOMMENDATION FOR HIS WEEK (5 Dec 2026, cardio-days-advice.ts): a prose answer uses
+      // the app's number, never one of its own.
+      cardio_days_line: cardioDaysContextLine(profile),
       running_goal: isRunningGoal(profile.running_goal)
         ? `${runningGoalLabel(profile.running_goal)}${profile.running_race_date ? `, race day ${raceDateWords(profile.running_race_date)}` : ''}${profile.running_base_minutes ? `; they said they run ${profile.running_base_minutes} minutes non-stop now` : ''}`
         : '',
@@ -3909,9 +3913,12 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       // his words ("two or three") are asked about, never read as the one the coach picked (the re-review, NICE).
       const heSaidIt = asked === null ? false : asked === 0 ? /\b(none|zero)\b|\bno (more )?cardio\b|\b0\b/i.test(userSaid) : numberInHisWords(asked, userSaid)
       const counts = [1, 2, 3, 4, 5, 6, 7].filter(n => numberInHisWords(n, userSaid))
-      if (asked !== null && (!heSaidIt || counts.length > 1)) return { refusal: CARDIO_DAYS_REFUSALS.count }
+      // A NUMBER THAT IS NOT HIS IS ANSWERED, NEVER MET WITH A BARE QUESTION (his report 5 Dec 2026, "I want to lose fat
+      // and also improve my cardio for muay thai. How can I best do that?" got only "How many cardio days a week?"): the
+      // app answers from his week and offers its recommended count first (cardio-days-advice.ts, the lead's CSCS ruling).
+      if (asked === null || !heSaidIt || counts.length > 1) return { refusal: cardioDaysTurn(profile, userSaid) }
       const plan = planCardioDays(profile, said)
-      if (!plan.ok) return { refusal: plan.reason }
+      if (!plan.ok) return { refusal: plan.reason === CARDIO_DAYS_REFUSALS.count ? cardioDaysTurn(profile, userSaid) : plan.reason }
       // A RUNNING GOAL PLANS HIS RUNS, so cardio days change nothing while it is on (MUST 3): said, never a rebuild that
       // the card calls "set aside" while Apply rebuilds anyway.
       if (profile.running_goal) return { refusal: "While your running goal is on, it plans your runs and cardio days don't change your plan. Want to take the running goal off first?" }
@@ -8864,8 +8871,15 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     let failed = false
 
     let coachSavedAFoodDislike = false
+    // A TAPPED CARDIO-DAYS BUTTON IS HIS NUMBER, SO THE APP BUILDS THE CARD ITSELF (5 Dec 2026, cardio-days-advice.ts):
+    // only a button the app's own offer just showed, read as the count it names; nothing changes before Apply.
+    const lastCoach = [...messages].reverse().find(m => m.role === 'assistant')
+    const cardioChip = lastCoach && [...(lastCoach.quickReplies ?? []), ...extractQuickReplies(lastCoach.content)].includes(userText)
+      ? readCardioDaysChip(userText) : null
     try {
-      const result = await callGemini(userText, placeholderId, turnFacts, reply)
+      const result: ChatApiResponse = cardioChip !== null
+        ? { reply: '', proposal: { kind: 'propose_cardio_days', rawArgs: { days: cardioChip } } } as ChatApiResponse
+        : await callGemini(userText, placeholderId, turnFacts, reply)
       // Either road the coach took with a food dislike (an outright save, or a record_fact proposal the turn above turns
       // into the question) means the turn has dealt with it: the backstop below must not ask a second time.
       const dislikeFact = (kind: unknown, a: Record<string, unknown> | undefined) => kind === 'record_fact' && a?.kind === 'food_preference' && a?.polarity !== 'like'

@@ -98,6 +98,7 @@ const BanExerciseSheet = lazyWithReload(() => import('@/components/exercise/BanE
 import { AccountSection } from '@/components/AccountSection'
 import { isHealthStepsConnected, phonePlatform } from '@/lib/steps-store'
 import { accountRowValue, readAccountStatus, type AccountStatus } from '@/lib/auth'
+import { cardioDaysPickerOptions, recommendCardioDays } from '@/lib/cardio-days-advice'
 // Only the phone app draws it, so it is not in the website's first download.
 const HealthStepsSection = lazyWithReload(() => import('@/components/HealthStepsSection').then(m => ({ default: m.HealthStepsSection })))
 const HealthHeartSection = lazyWithReload(() => import('@/components/HealthStepsSection').then(m => ({ default: m.HealthHeartSection })))
@@ -1488,7 +1489,7 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
               ? <span className="text-[0.875rem] text-muted-foreground">Your runs</span>
               : <EditableSelectField
                   value={String(profile.cardio_days_per_week ?? 0)}
-                  options={[{ value: '0', label: 'None' }, { value: '1', label: '1 a week' }, { value: '2', label: '2 a week' }, { value: '3', label: '3 a week' }]}
+                  options={cardioDaysPickerOptions(recommendCardioDays(profile).recommended)}
                   onSave={v => savePatch({ cardio_days_per_week: Number(v) })}
                 />}</div></Row>
             {isRunningGoal(profile.running_goal) && profile.running_race_date && (
