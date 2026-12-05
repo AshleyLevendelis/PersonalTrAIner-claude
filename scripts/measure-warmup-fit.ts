@@ -18,6 +18,8 @@ const quiet = <T,>(fn: () => T): T => {
   console.debug = () => {}; console.warn = () => {}; console.log = () => {}
   try { return fn() } finally { console.debug = d; console.warn = w; console.log = l }
 }
+let doubled = 0
+const planPrint = createHash('sha1')
 let plans = 0, days = 0, primerless = 0, offDay = 0, offDayUninjured = 0, rehabSlots = 0, injuredDays = 0, rehabCovered = 0, generalDays = 0, injuryDrillDays = 0
 const offExamples = new Map<string, number>()
 const rehabPrint = createHash('sha1')
@@ -38,6 +40,9 @@ for (const c of combos) {
     if (!entries.some(x => x.en?.mechanics_tier === 'primer')) primerless++
     // THE INJURY ROUTE (his ruling, not touched here): every session of someone with a flagged joint carries a drill
     // indicated for it, a knee's on leg days only. Counted as covered days, whichever slot holds the drill.
+    planPrint.update(`${comboKey(c)}|${w.week_number}|${d.day}|${d.exercises.map(e => `${e.name}:${e.sets}:${e.reps}:${e.suggested_load_kg ?? ''}`).join(',')};`)
+    // TWO DRILLS DOING ONE JOB (the lead's re-review, SHOULD 7): a day carrying two drills for the same flagged joint.
+    if ([...joints].some(j => entries.filter(x => x.en?.mechanics_tier === 'primer' && isIndicatedFor(x.en, new Set([j]))).length >= 2)) doubled++
     if (joints.size > 0) {
       injuredDays++
       if (entries.some(x => x.en && isIndicatedFor(x.en, joints))) rehabCovered++
@@ -64,4 +69,6 @@ console.log(`days with no warm-up drill at all: ${primerless} (${(100 * primerle
 console.log(`days on a general pulse-raiser (step touches, marches) that is not specific to the day: ${generalDays}`)
 console.log(`injured profiles' days carrying a drill indicated for a flagged joint: ${rehabCovered} of ${injuredDays}`)
 console.log(`injury rehab slots (a drill indicated for a flagged joint): ${rehabSlots}, fingerprint ${rehabPrint.digest('hex').slice(0, 12)}`)
+console.log(`days with two warm-up drills for the same flagged joint: ${doubled}`)
+console.log(`whole-plan fingerprint (names, sets, reps, loads): ${planPrint.digest('hex').slice(0, 12)}`)
 for (const [k, n] of [...offExamples].sort((a, b) => b[1] - a[1]).slice(0, 10)) console.log(`  ${n} x ${k}`)

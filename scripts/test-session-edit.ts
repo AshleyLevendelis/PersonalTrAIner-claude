@@ -50,9 +50,9 @@ function check(label: string, ok: boolean, extra?: unknown) {
 
 const profile = {
   age: 30, gender: 'male', height_cm: 178, weight_kg: 80, activity_level: 'moderate',
-  fitness_goal: 'build_muscle', preferred_time: 'morning', bmr: 1800, tdee: 2500,
+  fitness_goal: 'hypertrophy', preferred_time: 'morning', bmr: 1800, tdee: 2500,
   equipment_access: 'full_gym', injuries: [], training_style: 'bodybuilding',
-  training_experience: 'intermediate', session_duration_preference: '60',
+  training_experience: 'intermediate', session_duration_preference: '45-60',
   workout_split_preference: 'ai_recommendation',
   training_days: [
     { day: 'Monday', available: true }, { day: 'Tuesday', available: true },
@@ -360,6 +360,15 @@ console.log('\n4. Moving reorders, and a superset travels as one')
   const earlier = reorderWithSupersets(withPair, 3, 2)
   check('...and moving one earlier past it does the same',
     earlier?.map(e => e.name).join("|") === "Squat|Curl|Bench|Row", earlier?.map(e => e.name))
+  // ONE STEP FOR THE PAIR (the testers' report, 4 Dec 2026, S2 #11): "Move later" on A1 and "Move earlier" on A2 aimed at
+  // the partner and did nothing. A step inside its own pair is a step past the pair's far edge.
+  const a1Later = reorderWithSupersets(withPair, 1, 2)
+  check('"Move later" on A1 moves the pair one place later', a1Later?.map(e => e.name).join('|') === 'Squat|Curl|Bench|Row', a1Later?.map(e => e.name))
+  const a2Earlier = reorderWithSupersets(withPair, 2, 1)
+  check('"Move earlier" on A2 moves the pair one place earlier', a2Earlier?.map(e => e.name).join('|') === 'Bench|Row|Squat|Curl', a2Earlier?.map(e => e.name))
+  check('...and a pair already last has nowhere later to go (null, so the screen says so)', reorderWithSupersets([ex('Squat'), ex('Bench', 'A1'), ex('Row', 'A2')], 1, 2) === null)
+  const viaSession = moveExerciseInSession({ mesocycle: [{ ...MESO.find(w => w.week_number === WEEK)!, days: MESO.find(w => w.week_number === WEEK)!.days.map(d => d.day === DAY ? { ...d, exercises: withPair } : d) }], profile, weekNumber: WEEK, dayName: DAY, fromIndex: 1, toIndex: 2, scope: 'today' })
+  check('...and through the session edit the screen calls, the move happens', viaSession.changed && viaSession.mesocycle[0].days.find(d => d.day === DAY)!.exercises.map(e => e.name).join('|').startsWith('Squat|Curl|Bench|Row'), viaSession.refusal ?? viaSession.mesocycle[0].days.find(d => d.day === DAY)!.exercises.map(e => e.name))
 
   // A MOVE CHANGES NO SET COUNT, ANYWHERE IN THE WEEK (1 Nov 2026, whole-app test #4). Order carries no volume, and
   // the week-balance pass in the shared tail used to rebalance any week it found outside its band: measured, 420 of

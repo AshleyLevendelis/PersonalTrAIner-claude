@@ -170,7 +170,7 @@ console.log('\n2. And nothing else does')
   for (const [field, from, to, words] of [
     ['training_experience', 'intermediate', 'beginner', /exercises, how many sets and the starting weights/],
     ['recovery_capacity', 'moderate', 'low', /how much work each week holds/],
-    ['conditioning_preference', 'tolerate', 'enjoy', /how much cardio each week holds/],
+    ['conditioning_preference', 'tolerate', 'love', /how much cardio each week holds/],
   ] as const) {
     const offer = detectPlanInvalidation(base({ [field]: from }), { [field]: to } as Partial<UserProfile>)
     check(`changing ${field} offers a rebuild, saying what it shapes`, offer?.field === field && words.test(offer.detail), offer)

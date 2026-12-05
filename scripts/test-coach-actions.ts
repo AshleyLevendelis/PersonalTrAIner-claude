@@ -55,6 +55,13 @@ check('each row says what the list says (on the screen too, or coach only)', wro
 
 console.log('\n5. The readable list is generated, never hand-edited')
 check('docs/coach-actions.md is exactly what the list renders (run npm run gen:coach-actions)', readFileSync('docs/coach-actions.md', 'utf8') === renderCoachActionsDoc())
+// EVERY WORDS RULE IS SAID (the lead's review, 5 Dec 2026): `triaged` and `trained` had no words, so their rows read
+// as an empty cell or a dangling "; " in the generated list while it still matched what the list rendered.
+{
+  const rendered = renderCoachActionsDoc()
+  const emptyRule = rendered.split('\n').filter(l => /^\| `/.test(l) && (/\|\s*\|\s*$/.test(l) || /;\s*\|\s*$/.test(l) || /undefined/.test(l)))
+  check('every words rule has its words in the readable list (no empty cell, no dangling "; ")', emptyRule.length === 0, emptyRule)
+}
 const families = new Set(actions.map(t => COACH_ACTIONS[t].family))
 check('every family holds at least one action', ['meals', 'exercise', 'day', 'plan', 'logging', 'memory', 'shopping'].every(f => families.has(f as never)), [...families])
 

@@ -894,9 +894,9 @@ export function sameAsSet(setNumber: number): string {
  * THE NEXT SET MOVED BY THE REPS JUST DONE (his ruling 23 Nov 2026, "1"; set-nudge.ts). Says what he did and what
  * the box now holds, so the changed number is never mistaken for the plan's.
  */
-export function setNudgeLine(n: { reps: number; fromSet: number; kg: number; direction: 'up' | 'down' }): string {
+export function setNudgeLine(n: { reps: number; fromSet: number; kg: number; direction: 'up' | 'down'; atCeiling?: boolean }): string {
   return n.direction === 'up'
-    ? `${n.reps} reps on set ${n.fromSet}, so up to ${n.kg} kg`
+    ? `${n.reps} reps on set ${n.fromSet}, so up to ${n.kg} kg${n.atCeiling ? ', as heavy as this goes' : ''}`
     : `${n.reps} reps on set ${n.fromSet}, so down to ${n.kg} kg`
 }
 
@@ -1048,6 +1048,10 @@ export function ask(verbPhrase: string): string {
   // ALREADY A QUESTION (18 Nov 2026, read off a screenshot: "Want me to Shall I record your tree-nut allergy...?", and
   // the Pregnant tick's offer read the same way): words that open with their own question are said as written.
   if (/^(shall i|should i|want me to|do you want|would you like)\b/i.test(verbPhrase.trim())) return verbPhrase.trim()
+  // ...and words that already ask their own question and go on after it ("Pause your plan from today? Nothing will be
+  // due ...", the lead's review, 5 Dec 2026: it read "Want me to Pause your plan from today? ... until you resume?"). A
+  // lone trailing "?" is a caller's slip and is still normalised below.
+  if (/\?\s+\S/.test(verbPhrase.trim())) return verbPhrase.trim()
   const trimmed = verbPhrase.trim().replace(/[.?!:]+$/, '')
   return `Want me to ${trimmed}?`
 }
@@ -1468,9 +1472,13 @@ export const RECEIPTS: Record<string, ReceiptTitles> = {
   propose_freestyle_day: { done: 'Saved', failed: "I couldn't change that day" },
   propose_cardio_days: { done: 'Rebuilt', failed: "I couldn't change it" },
   propose_macro_split: { done: 'Switched', failed: "I couldn't switch it" },
+  propose_water_target: { done: 'Changed', failed: "I couldn't change it" },
+  propose_profile_answer: { done: 'Changed', failed: "I couldn't change it" },
   propose_own_workout: { done: 'Workout set up', failed: "I couldn't set that workout up" },
   propose_missed_session: { done: 'Marked as missed', failed: "I couldn't mark that day" },
   propose_cardio_remove: { done: 'Taken off', failed: "I couldn't take that off" },
+  propose_set_delete: { done: 'Taken off', failed: "I couldn't take that off" },
+  propose_log_remove: { done: 'Taken off', failed: "I couldn't take that off" },
   propose_session_delete: { done: 'Session deleted', failed: "I couldn't delete that session" },
   propose_session_move: { done: 'Moved', failed: "I couldn't move that session" },
   propose_session_activity_swap: { done: 'Swapped', failed: "I couldn't swap that day" },
@@ -1494,6 +1502,7 @@ export const RECEIPTS: Record<string, ReceiptTitles> = {
   propose_plan_restart: { done: 'Plan started again', failed: "I couldn't start your plan again" },
   propose_plan_pause: { done: 'Done', failed: "I couldn't change your plan's pause" },
   propose_pregnancy_tick: { done: 'Done', failed: "I couldn't save that to your profile" },
+  propose_health_condition: { done: 'Done', failed: "I couldn't save that to your profile" },
   propose_allergy_record: { done: 'Allergy recorded', failed: "I couldn't save that to your profile" },
   propose_meal_day_move: { done: 'Swapped over', failed: "I couldn't swap those meals" },
   propose_meal_rebalance: { done: 'Moved', failed: "I couldn't move those calories" },

@@ -58,7 +58,7 @@ for (const tier of TIERS) {
   check(`${tier}: an easy one, a steady one and a hard one`, picks.some(p => p.rpe <= 4) && picks.some(p => p.rpe >= 5 && p.rpe <= 6) && picks.some(p => p.rpe >= 7), picks.map(p => p.rpe))
   check(`${tier}: labels are distinct, short enough for a chip, and every one has minutes`, new Set(picks.map(p => p.label)).size === 4 && picks.every(p => p.label.length <= 12 && p.minutes >= 5 && p.minutes <= 60 && p.activity.trim().length > 0), picks.map(p => `${p.label}/${p.minutes}`))
 }
-check('Zone 2 is offered to everyone, logged under the same name — it needs no kit', TIERS.every(t => cardioPresetsFor(t).some(p => p.activity === 'Zone 2 Cardio' && p.rpe === 5 && p.minutes === 15)))
+check('Aerobic base (was Zone 2: no zone in a name, 5 Dec 2026) is offered to everyone, logged under the same name — it needs no kit', TIERS.every(t => cardioPresetsFor(t).some(p => p.activity === 'Aerobic Base Cardio' && p.rpe === 5 && p.minutes === 15)))
 
 console.log('\n[3] The full-gym list is exactly what it was')
 check('labels, logged names, minutes and efforts are unchanged',
@@ -66,7 +66,7 @@ check('labels, logged names, minutes and efforts are unchanged',
     { label: 'Incline walk', activity: 'Incline Treadmill Walk', minutes: 15, rpe: 4 },
     { label: 'Heavy bag', activity: 'Heavy Bag / Functional Circuit', minutes: 15, rpe: 7 },
     { label: 'HIIT bike', activity: 'HIIT / Assault Bike', minutes: 10, rpe: 8 },
-    { label: 'Zone 2', activity: 'Zone 2 Cardio', minutes: 15, rpe: 5 },
+    { label: 'Aerobic base', activity: 'Aerobic Base Cardio', minutes: 15, rpe: 5 },
   ]), cardioPresetsFor('full_gym'))
 
 // The no-kit list, pinned the same way — so that changing a name, a duration
@@ -76,7 +76,7 @@ check('the no-kit list is exactly what was decided',
     { label: 'Brisk walk', activity: 'Brisk Walk', minutes: 20, rpe: 4 },
     { label: 'Run', activity: 'Run', minutes: 15, rpe: 6 },
     { label: 'Circuit', activity: 'Bodyweight Circuit', minutes: 10, rpe: 7 },
-    { label: 'Zone 2', activity: 'Zone 2 Cardio', minutes: 15, rpe: 5 },
+    { label: 'Aerobic base', activity: 'Aerobic Base Cardio', minutes: 15, rpe: 5 },
   ]), cardioPresetsFor('minimalist'))
 check('...and is the same for every tier that is not a full gym',
   ['home_gym', 'minimalist', 'bodyweight'].every(t => JSON.stringify(cardioPresetsFor(t as EquipmentAccess)) === JSON.stringify(cardioPresetsFor('minimalist'))))

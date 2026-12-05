@@ -225,6 +225,22 @@ mustNotFire('the app\'s refusal carries the words', 'missing-mention', t([{ repl
 mustNotFire('the app\'s own answer carries the words', 'missing-mention', t([{ reply: '', appAnswered: 'Opened it. It works the same muscles.' }], sameMuscles))
 mustFire('neither the coach nor the app said them', 'missing-mention', t([{ reply: '', appRefused: "Your knees rule out lunges, so I can't add them." }], sameMuscles))
 
+// A WORD, NOT A PATTERN (AI testers, 4 Dec 2026): mustMention is matched as plain text, so rate-todays-completed-workout's
+// "/ ?10|out of 10" could never be said and failed every reply. Its words are now alternatives; no case may carry a
+// regex-looking mustMention again (mustMentionEach and mustNotMention are the pattern fields).
+{
+  const rate = JSON.parse(readFileSync(join(ROOT, 'scripts/exam-cases/rate-todays-completed-workout.json'), 'utf8')).checks
+  mustNotFire('the rating case: "8/10" is a score out of 10', 'missing-mention', t([{ reply: "I'd give it 8/10. You swapped in the low row and did extra sets." }], rate))
+  mustNotFire('the rating case: "8 out of 10" is too', 'missing-mention', t([{ reply: "That's an 8 out of 10 for me." }], rate))
+  mustFire('the rating case: no score at all still fires', 'missing-mention', t([{ reply: 'Solid session. You swapped in the low row.' }], rate))
+  const patterned = readdirSync(join(ROOT, 'scripts/exam-cases')).filter(f => f.endsWith('.json') && !f.startsWith('_')).flatMap(f => {
+    const words: string[] = JSON.parse(readFileSync(join(ROOT, 'scripts/exam-cases', f), 'utf8')).checks?.mustMention ?? []
+    return words.filter(w => /[|?()[\]\\*+^$]/.test(w)).map(w => `${f}: ${w}`)
+  })
+  const detector = ['/ ?10|out of 10'].filter(w => /[|?()[\]\\*+^$]/.test(w)).length === 1
+  if (detector && patterned.length === 0) { console.log('  ok: no case\'s mustMention looks like a pattern (detector proven on the old entry)') } else { failures++; console.log(`  FAIL: mustMention entries that look like patterns: ${patterned.join('; ')} (detector ${detector})`) }
+}
+
 console.log('\n[10] missing-proposal — a change request answered with words alone')
 const wantsCard = { expectsProposal: true }
 mustFire('the Muay Thai shape: it says it moved the session and nothing was offered', 'missing-proposal', t([
@@ -645,7 +661,7 @@ console.log('\n[16] one exercise\'s numbers (propose_exercise_dose), and every c
     for (const h of (prof.health_conditions as unknown[] | undefined) ?? []) if (!isHealthCondition(h)) out.push(`health condition ${h}`)
     return out
   }
-  if (wrongValues({ profile: { equipment_access: 'home_dumbbells', injuries: ['shoulder'] } }).length === 2 && wrongValues({ profile: { equipment_access: 'minimalist', injuries: ['shoulders'], health_conditions: ['pregnancy'] } }).length === 0)
+  if (wrongValues({ profile: { equipment_access: 'home_dumbbells', injuries: ['shoulder'] } }).length === 2 && wrongValues({ profile: { equipment_access: 'minimalist', injuries: ['shoulders'], health_conditions: ['pregnancy'] } }).length === 0) // impossible on purpose: proves the value check catches a wrong word
     pass('the value check catches "home_dumbbells" and "shoulder", and passes the app\'s own words')
   else fail('the value check misread its own probes', null)
   const dir = join(ROOT, 'scripts/exam-cases')

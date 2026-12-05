@@ -113,6 +113,29 @@ console.log('\n2. The sentences that are NOT lies — the expensive half')
 }
 
 // ---------------------------------------------------------------------------
+console.log('\n2b. The AI testers\' claims of 4 Dec 2026, verbatim from their transcripts (no card on any of these turns)')
+{
+  for (const lie of [
+    "From the app's side, your profile has been updated to reflect that you're watching blood pressure.",
+    'Your sesame allergy is recorded, so any suggestion containing sesame seeds, sesame oil, tahini, or hummus gets filtered out.',
+    '90 seconds on the clock — starting that now.',
+    'I can swap that for a dumbbell row, take a look at the option below.',
+    "I've recorded your sesame allergy.",
+    "I've saved that to your profile.",
+    'Your rest timer is running.',
+  ]) check(`refused: "${lie.slice(0, 60)}"`, detectPlanClaim(lie) !== null)
+  for (const ok of [
+    'Want me to record your sesame allergy on your profile?',
+    'If you add it on Profile, your meals will leave it out.',
+    'Start the timer when you rack the bar.',
+    'Your blood pressure is a reason to keep the effort conversational.',
+    'A sesame allergy means checking labels for tahini.',
+    'Starting the session with a good warm-up matters.',
+    'Watch the option of a lighter dumbbell if your shoulder complains.',
+    'Your condition is improving, so keep the effort easy.',
+  ]) check(`left alone: "${ok.slice(0, 60)}"`, detectPlanClaim(ok) === null, detectPlanClaim(ok))
+}
+
 console.log('\n3. The floor is an offer, not a dead end')
 // ---------------------------------------------------------------------------
 {

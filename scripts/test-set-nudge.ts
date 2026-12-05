@@ -47,7 +47,7 @@ check('3b. a timed set', ask({ prescribedReps: '30-45s', loggedWorkingSets: [set
 check('3c. a pyramid: the plan steps the load', ask({ perSetLoadKg: [80, 90], loggedWorkingSets: [set(1, 80, 14)] }) === null)
 check('3d. a bodyweight set above', ask({ loggedWorkingSets: [{ ...set(1, 0, 20), is_bodyweight: true }] }) === null)
 check('3e. set 1 never moves', ask({ setNumber: 1, loggedWorkingSets: [] }) === null)
-const capped = { dumbbell_max_kg: 20, max_dumbbell_kg: 20, equipment_access: 'home_basic' } as unknown as UserProfile
+const capped = { dumbbell_max_kg: 20, max_dumbbell_kg: 20, equipment_access: 'minimalist' } as unknown as UserProfile
 const dbUp = ask({ entry: DB, profile: capped, loggedWorkingSets: [set(1, 20, 15)] })
 const dbUpFree = ask({ entry: DB, profile: null, loggedWorkingSets: [set(1, 20, 15)] })
 check('3f. never past a stated kit limit (and the same set with no limit does go up)', (dbUp === null || dbUp.kg <= 20) && (dbUpFree?.kg ?? 0) > 20, { dbUp, dbUpFree })

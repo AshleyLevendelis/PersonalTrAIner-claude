@@ -13,7 +13,7 @@
 // ---------------------------------------------------------------------------
 import { effortFromRpe } from '@/lib/lift-effort'
 import { useEffect, useRef, useState } from 'react'
-import { watchTodayPayload, watchNowFrom, waitingWatchSets, subscribeWatchSets, dropWatchSets, pendingWatchFinish, type WatchRow, type WatchSet, type WatchDay } from '@/lib/watch-session'
+import { watchKg, watchTodayPayload, watchNowFrom, waitingWatchSets, subscribeWatchSets, dropWatchSets, pendingWatchFinish, type WatchRow, type WatchSet, type WatchDay } from '@/lib/watch-session'
 import { tickForWatchSet, watchSetNeedsFill, deleteForWatchUndo } from '@/lib/watch-ticks'
 import { estimatedMaxHeartRate } from '@/lib/heart-series'
 import { readNextSet } from '@/lib/next-set-label'
@@ -158,7 +158,14 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
         }
         // A set logged again after an undo waits until the undo has taken the old one off.
         if (todays.some(u => u.undo && u.at <= w.at && sameAs(u))) continue
-        const found = tickForWatchSet(listEl, w)
+        // A ROW WHOSE WEIGHT IS STILL HIS TO FILL (a first session, F8: set 2 on) takes the weight the watch SHOWED for
+        // it when he sent none, so a tick on the watch is never a silent no-op (the lead's review of e6b989f, S6). He saw
+        // that number and left it; − / + on the watch sends his own.
+        const probe = tickForWatchSet(listEl, w)
+        const shownRow = rows.find(r => (w.exerciseId ? r.id === w.exerciseId : r.name === w.name))
+        const shownKg = shownRow ? watchKg(shownRow) : null
+        const ws = 'state' in probe && probe.state === 'typed' && w.kg == null && shownKg != null && !w.warmup ? { ...w, kg: shownKg } : w
+        const found = ws === w ? probe : tickForWatchSet(listEl, ws)
         if ('state' in found) {
           if (found.state === 'saved') done.push(w.id)
           else waiting.push({ set: w, why: found.state })
@@ -174,7 +181,7 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
         }
         if (pressed.current.has(w.id)) { waiting.push({ set: w, why: 'refused' }); continue }
         // His numbers into the row's boxes first; pressed only once the tick reads them back.
-        const need = watchSetNeedsFill(found.tick, w)
+        const need = watchSetNeedsFill(found.tick, ws)
         if (need) {
           if (filled.current.has(w.id)) { waiting.push({ set: w, why: 'refused' }); continue }
           if (!acted) {

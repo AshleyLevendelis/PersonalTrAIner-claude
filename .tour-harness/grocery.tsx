@@ -56,8 +56,11 @@ const profile = {
 const targets: MacroTargets | null = computeTargets(profile)
 
 const created = (i: number) => new Date(anchorNowMs() - (100 - i) * 60_000).toISOString()
-type Ref = { day: number; slot: string; mealName: string }
-const refs = (slot: string, meals: string[], days: number[]): Ref[] => days.map((day, i) => ({ day, slot, mealName: meals[i % meals.length] }))
+type Ref = { day: number; slot: string; mealName: string; date?: string }
+// ?oneday=1: every meal line is dated today (an INPUT: a list rebuilt from one day, as "Update list" on a day does), under
+// the remembered 7-day pill (verify:grocery [13], the testers' S2 #8).
+const ONE_DAY = params.get('oneday') === '1'
+const refs = (slot: string, meals: string[], days: number[]): Ref[] => days.map((day, i) => ({ day, slot, mealName: meals[i % meals.length], ...(ONE_DAY ? { date: ANCHOR_ISO.slice(0, 10) } : {}) }))
 const row = (i: number, name: string, category: string, quantity: number, unit: string, mealRefs: Ref[], extra: Record<string, unknown> = {}) => ({
   id: `g-${i}`, profile_id: PROFILE_ID, canonical_key: name.toLowerCase(), display_name: name, quantity, unit, category,
   source: 'generated', meal_refs: mealRefs, checked: false, needs_review: false, client_id: `g-${i}`,

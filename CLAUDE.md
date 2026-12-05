@@ -661,6 +661,13 @@ facts: re-measure before acting on one, correct it here when it is wrong.
   3-second lowering is gone). "Too hard" holds, twice running on a belt comes down 2.5 kg; two sets under hold; a deload
   shows bodyweight; a last session from a deload, testing week or previous block is no history. "+15 kg" on Log set.
   One reader for the card and the coach. `test:bodyweight-progression`, `verify:bodyweight-next-step`
+- **The user simulator's engine findings (CSCS, the lead's, 4 Dec 2026)**: a logged working set is never reclassified by
+  weight (since warm-up rows, 17 Sep 2026); the first session after a deload starts from what he lifted; a deload beats a
+  lift's own "held at"; the set nudge stops at the implement's ceiling; a swap to another prescription type re-derives
+  its reps; a lighter workout of his own never drives the plan's next weight (`planSessionSets`); the effort answer is
+  the last set that carries one, and the next weight is judged on the PRESCRIBED sets; a never-logged lift's first
+  session opens at no more than the testing week's price, as a find-your-weight session. Dumbbell pair presses take 0.85
+  of the bar; "Shrugs" is the barbell lift. Measured on `sim:users` (S1). `test:sim-findings`, `test:pair-prices`
 - **A warm-up suits the day's own lifts, on every route** (CSCS, the lead's, 4 Dec 2026, his Ankle Alphabet pull day):
   one definition (`dayLiftPatterns` + `warmupSuitsDay`) for generation, rotation, swap and rebuild; a pulse raiser suits
   any day; a warm-up slot never falls through to a lift or cross-training; a rehab drill swaps only for one for the same
@@ -1894,6 +1901,10 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   curved pill; then "go with Base · Tempo · Threshold · Peak" over Warm-Up / Fat Burn / Aerobic): Recovery, Base, Tempo,
   Threshold, Peak (zone 1 from the recommendation he took). The phone keeps its effort words. `test:watch-flow`,
   `test:watch-app`. Needs a watch rebuild
+- **The watch screen stays on while it is used, and only then: his report 4 Dec 2026, "keep it awake"** (and "make sure it
+  doesn't drain the battery"): a rest, a hold and a running timer to their end; a set or live cardio 2 minutes after the
+  last touch (mine), then ambient; never Home or a list. Portrait, never rotated. `test:watch-flow`, `test:watch-app` §15.
+  Needs a watch rebuild
 - **Planned cardio runs on the watch** (his "plans integrate well", UX mine): today's and the week ahead's planned cardio
   are sent to the watch; Start runs the rounds (WORK / REST, the round, buzzes at each change, 3-2-1 before work, screen
   off) or the minutes, and End logs it under the plan's name so the day reads done. `IntervalFlow.java`,
@@ -1956,6 +1967,21 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   marked final and saved at once; heart rate waiting for the phone folds into the last waiting message; a running
   workout is an ongoing activity. `test:watch-app`. Needs a watch rebuild (wear-ongoing's first compile is his)
 
+### His rulings of 4 Dec 2026, logging it yourself (batch 1; design `docs/design/logging/`)
+- **Food and drink are logged on Nutrition without the chat: his words "It may just want to go into the app and add it
+  itself", and his approval "Build as shown"**: the round + opens "Log food or a drink" (search the food list, quick
+  chips, Recent on this phone), an amount in the food's own units, **the meal he picks** (the extra goes under it), the
+  numbers before the tap, one read-back line with Undo; the pencil on an extra changes, moves or removes it. **An unlisted
+  food may be logged with his own numbers, calories required, the rest optional**; "Ask the coach to estimate it" is his
+  15 Nov "estimate when asked". An extra is an `extra` meal event: it counts in the day and NEVER marks the planned meal
+  eaten. `test:self-logging`, `verify:self-logging`
+- **Water in any amount: his questions "a cup ... less than 250 ml ... undo all 3 ... change their water target?"**:
+  "+ Water" opens a sheet with 150 / 250 / 330 / 500 ml chips and any amount in ml, cups, glasses or fl oz; **a glass is
+  250 ml, the same as a cup; fl oz is the UK size (28 ml), said on screen** (his rulings); today's list with a remove on
+  each, an Undo that steps back the last few (removals in a row come back together); the daily target there in litres
+  and cups. Screen only for the target (the coach logs water, has no target tool). `test:self-logging`,
+  `verify:self-logging`
+
 ### His rulings of 29 Nov 2026, from his real-device test (`docs/audits/device-test-2026-11-29.md`)
 - **A recording that has stopped moving asks: his ruling 29 Nov 2026, "Ask after 2 hours"** (W8: a walk recorded 10.5
   hours overnight with no prompt): once a recording has run 2 hours with no movement, the recording card asks "Still
@@ -1974,6 +2000,51 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   test, W12): one tap on the circle logs that meal as eaten, with "Lunch logged as eaten · Undo" under the row; a logged
   meal shows the circle ticked, and tapping it again takes the log off, with an Undo. The rest of the row still opens
   the meal. Today and past days only (a day ahead has no circle to tap); 44px reach. `verify:meal-tick`
+
+### His rulings of 4 Dec 2026, the AI testers' findings (Builder E8, `reports/ai-coach-2026-12-04.md` on the testers' branch)
+- **A condition said in the chat is offered: his ruling 4 Dec 2026, "Offer it"** (after the coach told a tester "your
+  profile has been updated to reflect that you're watching blood pressure" with nothing saved): the app raises a card
+  like the pregnancy tick, only for the conditions on Profile's list, said about himself and not denied, in his approved
+  words ("Shall I add high blood pressure to 'What a doctor has said to watch' on your profile? Your sets stay at a
+  comfortable effort (RPE 8 at most) and cardio at 7, and anything new about it goes to your GP."), Apply / Not now,
+  nothing saved before the tap. The allergy offer (his 15 Nov ruling) fires on the testers' sesame sentence.
+  `test:health-conditions`, `verify:allergy-card` §7-8
+- **No rest-day card for today once sets are logged: his ruling 4 Dec 2026, "Explain + ask"**: the app's words are
+  "You've already logged sets today, so today counts as trained. You can stop where you are; the rest of today's session
+  just goes undone. Did you mean another day?" (the coach answers in its own words first; this is the fallback).
+  `test:offer-rules`, `verify:chat-silent-tools`. Needs the `chat-gemini` deploy
+### His ruling of 4 Dec 2026, the tidy-up (`docs/design/tidy/proposal.md`), "Build as recommended"
+- **The watch app is explained on Profile, never on Home**: Profile, Phone & watch, Watch app: what it does, four install
+  steps (the watch's Play Store, "Apps on your phone", same Google account; open Exercise once a day), what it works
+  with, when this phone last heard from a watch; the tour's Phone & watch stop opens it (phone app only). No Home card
+  (his "less is more"; the app cannot know who owns a watch). The coach is told (E8). `verify:profile-tidy`, `test:tidy-up`
+- **Profile: every row is named as the sheet it opens, in seven groups**: Account · Body & goals (Daily activity,
+  Injuries & health) · Training (Pause my plan) · Food (Calories & macros) · Your Personal TrAIner (What it remembers,
+  Reminders, Chat replies) · Phone & watch (Steps, Heart rate & strap, Watch workouts & sleep, Watch app; on the website
+  one "Needs the phone app" row) · App (Appearance, Replay the tour, Help test the app). **Start a new plan is a plain
+  button with what it does said beside it; only Delete everything is red.** The birthday picker starts at 16.
+  `test:profile-groups` §4b, `verify:profile-tidy`
+- **Home's tiles open what they show**: a week cell opens that date on Exercise, the Tomorrow tile the day it names, the
+  Latest PR that lift's History, the weeks-on-plan pill what counts with the weeks as blocks. `verify:home-tiles`
+- **Share the list sends the unticked items by aisle; the own-workouts line says "Another phone won't show them yet."**
+  `test:tidy-up`
+- **Undo stays on the exercise ⋮ for its 10 minutes** after the line goes, then says "Too long ago to undo"; the line does
+  the put-back with all its rules. `verify:edit-undo` §4c
+- **A memory can be added by hand** (What it remembers), and **a weigh-in or steps can be logged for any of the last 7
+  days, and a weigh-in edited or deleted, each with an Undo**. `verify:memory-add`, `verify:past-day-log`
+- **Start and finish a session from the chat (the screen half)**: "Start it" starts and opens Exercise as Home's Start
+  does; "Finish session" opens Exercise's own finish check, never finishes silently. The coach half is E8's.
+  `test:chat-session-buttons`
+- **The tour, 27 stops (26 on the website)**: adds the shopping list, Start a workout (own or cardio), the Tools rows,
+  Reminders and Phone & watch, each opened; the Exercise stop says today and the next six days; the plate stop says to
+  set the bar to the handle's weight. `test:app-tour`, `verify:tour-real`
+
+### His ruling of 4 Dec 2026, the coach-down safety words
+- **When the coach can't be reached and he describes chest pain, breathlessness, fainting, palpitations, a vision change,
+  bleeding or a swollen calf, the app says, as written: "Stop exercising now and rest. If it's severe, or comes with
+  breathlessness, sweating or feeling faint, call 999. Otherwise call NHS 111 or your GP today, before you train again."**
+  (pregnant: her midwife or maternity unit) — his ruling 4 Dec 2026, "Use as written". Any other pain gets the red-flag
+  line; nothing in the plan changes. `test:coach-down-answer`, `verify:chat-errors` §6
 
 ### His ruling of 1 Dec 2026
 - **Delete my account, sign-in included: his ruling 1 Dec 2026, "Yes, full delete"**: Profile's Delete everything, after
@@ -2263,6 +2334,12 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   front while "Pregnant" is ticked, each replaced by one of the same group (never a wider swap: it brought kettlebell swings);
   the coach is told; calories and food untouched. No due date is stored, so every pregnancy is treated as past week 16
   (mine, CSCS, the safe side). `test:pregnancy-rules`, `docs/plans/pregnancy-exercise-rules.md`
+- **No due date: "Assume later stage" — his ruling 4 Dec 2026, as relayed by the lead session** (from three options,
+  over "assume earlier stage" and "ask before planning"): with Pregnant ticked and no due date, exercise choice treats
+  her as past 28 weeks until a due date is added (the 28-week swaps; the weight hold and the lower effort stay keyed on a
+  known date), and the app asks for the due date on Profile, never blocking the plan. It WIDENS A HARD STOP by his
+  decision (late-pregnancy moves are refused as swaps without a date) and REPLACES "every pregnancy is treated as past
+  week 16" above for exercise choice. `test:pregnancy-rules` §13
 - **Pregnancy is ONE SWITCH: his rulings 15 Nov 2026 (browser test), "Maintenance + midwife", "NHS list, auto-on", "Ask
   due date"** — they REPLACE the "calories and food untouched" half above. While Pregnant is ticked: calories and
   macros are maintenance (fat loss and muscle gain count as maintenance; the goal is kept), Nutrition says "check with

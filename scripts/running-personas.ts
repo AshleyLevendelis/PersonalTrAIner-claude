@@ -8,7 +8,7 @@ const days = (chosen: string[]) => ALL_DAYS.map(d => ({ day: d, available: chose
 function base(over: Partial<UserProfile>): UserProfile {
   return {
     age: 40, gender: 'male', height_cm: 178, weight_kg: 80,
-    activity_level: 'lightly_active', fitness_goal: 'conditioning',
+    activity_level: 'light', fitness_goal: 'conditioning',
     training_days: days(['Monday', 'Wednesday', 'Friday', 'Saturday']),
     preferred_time: 'morning', dietary_preferences: [],
     session_duration_preference: '45-60', workout_split_preference: 'ai_recommendation',

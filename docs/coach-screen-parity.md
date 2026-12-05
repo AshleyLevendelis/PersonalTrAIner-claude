@@ -28,9 +28,9 @@ it is wrong.
 | `ban_exercise` | SCREEN | The exercise row's menu. Wired to chat 14 Sep 2026; it was the last screen-only capability. |
 | `check_off_grocery_item` | SCREEN | Tapping an item on the grocery list. |
 | `remove_from_grocery_list` | SCREEN | Swiping or deleting an item on the grocery list (and its Undo). |
-| `log_meal` | SCREEN | Nutrition → the meal's log control. |
+| `log_meal` | SCREEN | Nutrition → the meal's log control, and since 4 Dec 2026 (batch 1) the round + on "Today's meals" → "Log food or a drink": search the food list, an amount in the food's own units, the meal it goes under, or "It's not listed" with his own numbers. Same meal ledger (an extra under the meal he picks); the pencil on an extra changes or removes it, with Undo. |
 | `log_steps` | SCREEN | Home → Today so far. |
-| `log_water` | SCREEN | Home → Today so far. |
+| `log_water` | SCREEN | Nutrition → "+ Water" → the water sheet (since 4 Dec 2026, batch 1; Home has logged no water since 17 Oct 2026): any amount in ml, cups, glasses or UK fl oz, today's list with a remove on each and an Undo for the last few, and the daily target. The target is the coach's too, `propose_water_target` (below). |
 | `log_weight` | SCREEN | Home → the weigh-in row. |
 | `log_workout` | SCREEN | Exercise → the set grid. |
 | `log_workout_session` | SCREEN | Exercise → finish session. |
@@ -42,15 +42,19 @@ it is wrong.
 | `propose_kit_change` | SCREEN | Profile → Equipment → "What you have", the ticks, since 11 Oct 2026 (Ashley's 9 Oct ruling, "Remember what they say"). **By construction, the `meal-refit` pattern**: App builds one kit controller (kit-change.ts `plan` / `apply`) and hands the same object to the ticks and to the coach, so the same change is priced against the same plan and saved by one function on both. Both show what changes on the plan before anything is saved. The coach's card is refused before it is built when the kit is not in her own words (`kitStatementInUserWords`). Distinct from `propose_equipment_adaptation`, which is a trip and reverts on its own; this is the kit she owns. |
 | `propose_exercise_add` | SCREEN | The session's "Add an exercise" row. Both surfaces since 13 Sep 2026. |
 | `propose_exercise_dose` | SCREEN | The exercise row's ⋮ → change sets, reps or weight (Builder A, advise-then-allow item 12). The coach's card (28 Nov 2026, Builder E) runs the screen's own `changeExerciseDose` / `changeExerciseWeight`: the same advice, the same hard stops (the load ceilings, the pregnancy rules), Just today or Whole block. |
-| `propose_meals_elsewhere` | SCREEN | Profile → Meals & shopping → "Meals cooked for me". The coach's card (28 Nov 2026, Builder E, advise-then-allow item 1) is planned and applied through `makeMealsElsewhereController` over App's save, which calls the same `saveMealsElsewhere` Profile's section calls directly (Profile does not use the controller); Undo only while the days are as the card left them. |
+| `propose_meals_elsewhere` | SCREEN | Profile → Food → Meals & shopping → "Meals cooked for me". The coach's card (28 Nov 2026, Builder E, advise-then-allow item 1) is planned and applied through `makeMealsElsewhereController` over App's save, which calls the same `saveMealsElsewhere` Profile's section calls directly (Profile does not use the controller); Undo only while the days are as the card left them. |
 | `propose_freestyle_day` | SCREEN | Nutrition's "Freestyle this day" / "Back to the plan". The coach's card runs Builder D's `planFreestyle` over the same `FreestyleController` the screen uses; Undo is its opposite call. |
 | `propose_cardio_days` | SCREEN | Profile → Goal → "Cardio days". The card leads with `detectPlanInvalidation`'s own words for the same change and lists `describeRebuild` off a seeded trial, as Profile's rebuild offer does; Apply confirms that seed (`executeCardioDays`, the running goal's road: rebuild first, write second), and Undo puts the weeks and the count back. |
 | `propose_macro_split` | SCREEN | Nutrition → "How your targets are set" presets. Builder D's `planMacroSplit`; Apply and Undo are App's `handleMacroSplitChange`, the card's own save; Undo only while his split is still the one the card set. Presets only; exact grams stay on the screen's slider. |
+| `propose_water_target` | SCREEN | Nutrition → "Targets & plan settings" → Water target, Edit, and the water sheet's target −/+ ("+ Water", N1's batch 1); one range, 1-6 litres, for all three. The amount is read from his words (`planWaterTarget`); Apply is water-store's `setWaterTargetMl`, the screen's own save; Undo only while the target is still the one the card set. |
+| `propose_profile_answer` | SCREEN | Profile → the row for that answer (Body & goals → Goal: experience; Body & goals → Daily activity: activity level, step target; Training → Style & recovery: recovery, conditioning; Food → Meals & shopping: meals a day, snacks, cooking time, cuisines, breakfast). The value is read from his words against Profile's own options (`planProfileAnswer`); Apply is Profile's save (`updateProfileField`) with the same rebuild offer Profile gives for experience, recovery and conditioning; Undo only while the answer is still the one the card set. |
 | `propose_exercise_remove` | SCREEN | The exercise row's menu. Both surfaces ask why first since 15 Sep 2026, with the same four answers. |
 | `propose_train_today` | SCREEN | The rest day card's "Train anyway" (borrow another day's session, today only). Both surfaces since 28 Nov 2026, his ruling "the app should be able to do whatever I ask it but give reasons or advise around it": the coach's card borrows through the same store and carries the advice the screen does not. |
 | `propose_lift_effort` | SCREEN | Exercise → a lift, once its sets are in → Too easy / About right / Too hard (his 11 Nov 2026 "One tap per lift"). The coach's card (Builder D's route, wired 28 Nov 2026) writes the same answer on the same set (the lift's last working set, as logged) through the same facade, so the next weight hears it either way. Today only, as the screen asks it. |
 | `propose_own_workout` | SCREEN | Exercise → a day → "Start a workout" (Empty or one of "My workouts") and "Plan a workout" for a day ahead (his 25 Nov 2026 own-workout requests, "Both"). The coach's card (advise-then-allow fix 13, 28 Nov 2026) writes through the same store functions (`saveOwnWorkout`, `saveOwnPlan`, `workoutFromPlan`), so Exercise shows what the chat made; it starts one now or saves one for a day. Logging one AFTER the fact as its own workout is screen-only for now (the screen's save lives in its sheet); the coach logs what he did on that day with `log_workout`. |
 | `propose_session_delete` | SCREEN | Session history's ⋮, Delete session (it asks first, then an Undo line), the same delete and Undo (`session-delete.ts`). Since 29 Nov 2026, his ruling "Delete, with Undo". |
+| `propose_log_remove` | SCREEN | Nutrition → a meal row's circle (a tap on a ticked circle takes the log off, with an Undo) and the water entry's Undo. What comes off is read from his words and today's own log (`decideLogRemove`); Apply is the circle's own `voidMealEvents` or water-store's `deleteLog`; Undo logs the same contents again. Today only. |
+| `propose_set_delete` | SCREEN | Exercise → a logged set's delete on today's grid (two taps). The set is read from his words and today's own log (`decideSetDelete`), one set or he is asked which; Apply is the grid's own `deleteSet`; Undo writes the same row back while no set has taken its place. Today only, as the screen. |
 | `propose_cardio_remove` | SCREEN | A logged activity's row (Remove, then an Undo line), on Exercise's Additional work and the rest day card. Since 27 Nov 2026. |
 | `propose_exercise_reorder` | SCREEN | The exercise row's menu. |
 | `propose_exercise_swap` | SCREEN | "Swap exercise" on the row. Both surfaces ask why first since 15 Sep 2026 — a different four, because a swap and a removal have different reasons. |
@@ -98,7 +102,10 @@ it is wrong.
 
 ## Things the screen can do that the coach cannot
 
-**Twelve screen-only, as of 28 Nov 2026** (saying how a lift felt left that day, the coach's `propose_lift_effort`; "Train anyway" left that day, the coach's `propose_train_today`; deleting a walk's route joined that day; picking up a workout the watch
+**Sixteen screen-only, as of 4 Dec 2026**, re-derived from the bullets that day: the water target joined (batch 1),
+and two bullets added since 28 Nov (changing one exercise's sets, reps or weight; the bodyweight added-weight offer)
+had not moved the count, the failure named below, a fourth time. The three switches of the freestyle bullet count as
+three. Before that: **Twelve screen-only, as of 28 Nov 2026** (saying how a lift felt left that day, the coach's `propose_lift_effort`; "Train anyway" left that day, the coach's `propose_train_today`; deleting a walk's route joined that day; picking up a workout the watch
 recorded on 26 Nov; the macro MODE
 was taken out on 25 Nov, his "Take it out": one method, the split's choices kept) — the pre-session tightness check,
 macro split, logging a build-up set, logging a drop set,
@@ -150,7 +157,7 @@ header alone. Count what is below before trusting what is here.
   so it has nothing to name the route by. Deleting the walk itself is both surfaces (`propose_cardio_remove`).
 - **Freestyle a day, and the starter tier's "Show numbers" and "Meal variety" switches.** `screen only`, added
   13 Nov 2026 with the strategy's slice 4 (`docs/plans/flexible-nutrition.md`): Nutrition's "Freestyle this day",
-  and two rows on Profile → Meals & shopping. The coach logs what he ate on a freestyle day with its existing food
+  and two rows on Profile → Food → Meals & shopping. The coach logs what he ate on a freestyle day with its existing food
   logging, is told when numbers are off, and sees the week's average. NOT BUILT rather than decided against: a coach
   card for each.
 
@@ -162,7 +169,7 @@ header alone. Count what is below before trusting what is here.
 
 - **Which meals are cooked for him, on which days.** `screen only`, added
   11 Nov 2026 with the feature (his ruling, "Set days + optional menu"):
-  Profile → Meals & shopping → "Meals cooked for me", a button a weekday. The
+  Profile → Food → Meals & shopping → "Meals cooked for me", a button a weekday. The
   coach cannot set it and is told to say so plainly and name where it is,
   never to claim it recorded it. NOT BUILT rather than decided against: the
   plan (`docs/plans/meals-cooked-elsewhere.md`) has a coach card for it, and

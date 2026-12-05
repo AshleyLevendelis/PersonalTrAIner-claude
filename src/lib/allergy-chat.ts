@@ -86,9 +86,11 @@ export const ALLERGY_OFFER_WORDS = {
 // THE COACH NEVER PROMISES WHAT THE APP CANNOT CHECK (the coeliac tester was told "everything strictly avoids
 // cross-contamination"). A sentence of the coach's that promises safety, a guarantee, or freedom from traces is taken
 // out of the reply and the app's own honest line is said instead. A sentence saying it CANNOT promise is left alone.
+// "Safe for COELIACS" (plural) and "safe for people with coeliac" were missed until 4 Dec 2026 (the AI testers'
+// coeliac: "certified gluten-free oats are safe for coeliacs"): the pattern named only "a coeliac" and "someone with".
 // ---------------------------------------------------------------------------
 
-const PROMISE = /\bstrictly\s+(?:avoids?|free|excludes?)\b|\bguarantee(?:d|s)?\b|\b(?:completely|totally|entirely|perfectly|100%|absolutely)\s+(?:safe|free)\b|\b(?:free|clear)\s+(?:from|of)\s+(?:any\s+|all\s+)?(?:traces?|cross[- ]contamination)\b|\bno\s+(?:risk\s+of\s+|chance\s+of\s+)?(?:traces?|cross[- ]contamination)\b|\bcross[- ]contamination[- ]free\b|\b(?:is|are|will be|'s)\s+(?:all\s+)?safe\s+for\s+(?:you|your|a\s+c(?:o)?eliac|someone\s+with)\b/i
+const PROMISE = /\bstrictly\s+(?:avoids?|free|excludes?)\b|\bguarantee(?:d|s)?\b|\b(?:completely|totally|entirely|perfectly|100%|absolutely)\s+(?:safe|free)\b|\b(?:free|clear)\s+(?:from|of)\s+(?:any\s+|all\s+)?(?:traces?|cross[- ]contamination)\b|\bno\s+(?:risk\s+of\s+|chance\s+of\s+)?(?:traces?|cross[- ]contamination)\b|\bcross[- ]contamination[- ]free\b|\b(?:is|are|will be|'s)\s+(?:all\s+)?(?:(?:generally|usually|normally)\s+)?(?:(?:considered|thought|deemed)\s+)?safe\s+for\s+(?:you|your|(?:a\s+)?c(?:o)?eliacs?|(?:someone|anyone|people)\s+with)\b/i
 const NOT_A_PROMISE = /\b(?:can't|cannot|can not|couldn't|won't|don't|doesn't|not|never|unable to|no way to)\b[^.?!]{0,60}\b(?:guarantee|promise|check|see|verify|confirm|tell|know|be sure|safe|free)/i
 
 /** The app's sentence in place of a promise. */

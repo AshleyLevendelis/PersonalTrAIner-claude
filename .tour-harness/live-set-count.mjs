@@ -16,7 +16,8 @@ const btn = re => `[...document.querySelectorAll('button')].find(b => ${re}.test
 const meter = () => ev(`(() => { const c = [...document.querySelectorAll('[data-exercise-strip] [data-strip-day]')].find(b => /^Today/i.test(b.innerText.trim())); const m = document.querySelector('[data-testid="hero-sets"]')?.textContent?.match(/(\\d+) of (\\d+) sets/); return c && m ? { mark: c.getAttribute('data-dot'), logged: +m[1], planned: +m[2] } : null })()`)
 const saved = () => ev(`(() => { const m = document.querySelector('[data-testid="hero-sets"]')?.textContent?.match(/^(\\d+) of/); return m ? +m[1] : null })()`)
 
-await go('&session-day=1')
+// seen-loaded: the loaded lifts were done before, so a blank tick logs (F8, 4 Dec 2026: a first session's next box is his to fill).
+await go('&session-day=1&seen-loaded=1')
 check('1. the app is up', (await until(() => ev(`!!document.querySelector('[data-testid="home-so-far"]')`), v => v === true, 120)) === true)
 await wait(1500)
 if (await ev(`!!(${btn('/^Not now$/')})`)) { await clickAt(btn('/^Not now$/')); await wait(500) }

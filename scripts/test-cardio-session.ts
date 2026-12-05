@@ -188,9 +188,9 @@ console.log('\n3b. A rest day the plan keeps no row for (a real generated plan)'
 {
   const days = (on: string[]) => DAYS.map(d => ({ day: d, available: on.includes(d) }))
   const real = {
-    id: profile.id, age: 30, gender: 'male', height_cm: 178, weight_kg: 80, activity_level: 'moderate', fitness_goal: 'build_muscle',
+    id: profile.id, age: 30, gender: 'male', height_cm: 178, weight_kg: 80, activity_level: 'moderate', fitness_goal: 'hypertrophy',
     equipment_access: 'full_gym', injuries: [], training_style: 'bodybuilding', training_experience: 'intermediate',
-    session_duration_preference: '60', workout_split_preference: 'ai_recommendation', training_days: days(['Monday', 'Tuesday', 'Thursday', 'Friday']),
+    session_duration_preference: '45-60', workout_split_preference: 'ai_recommendation', training_days: days(['Monday', 'Tuesday', 'Thursday', 'Friday']),
     weekly_schedule: {}, dietary_preferences: [], concurrent_activities: [], exercise_exclusions: [], recovery_capacity: 'moderate', conditioning_preference: 'tolerate',
   } as unknown as UserProfile
   setRandomSource(seededRngFromKey('cardio-on-a-rest-day'))

@@ -17,6 +17,7 @@
 // The phone sends the watch today's session (publishToday, from the Exercise tab). The plugin exists only in the
 // Android phone app; anywhere else every call is a quiet no-op.
 // ---------------------------------------------------------------------------
+import { noteWatchSeen } from '@/lib/watch-seen'
 import type { BodyForEstimate } from './activity-figures'
 import type { EffortKey } from './cardio-effort'
 import { isPhoneApp } from './steps-store'
@@ -399,7 +400,7 @@ export function startWatchBridge(context: () => WatchContext | null): () => void
         if (!a || !ctx) return
         await tellWatchSignedIn(ctx.profileId)
         const events = forThisAccount(await a.drain(), ctx.profileId)
-        if (events.length) await applyWatchEvents(events, ctx)
+        if (events.length) { noteWatchSeen(); await applyWatchEvents(events, ctx) }
         await retryWaitingFills(ctx)
       } while (again && !stopped)
     } catch { /* tried again on the next signal */ } finally { running = false }

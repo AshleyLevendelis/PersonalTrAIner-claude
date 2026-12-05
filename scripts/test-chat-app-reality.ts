@@ -101,8 +101,9 @@ async function main() {
       // MOVED BACK 17 Oct 2026, Home -> Nutrition: the one-page layout puts the quick-adds behind
       // Nutrition's water cell (her ruling that day, "Tap the steps ring"; water on Nutrition).
       {
+        // The writer is the water sheet "+ Water" opens on Nutrition (batch 1, 4 Dec 2026).
         label: 'water logging', claim: /water logging/i, writer: /logWater\b/,
-        file: 'src/components/NutritionDisplay.tsx', tab: 'Nutrition',
+        file: 'src/components/nutrition/WaterSheet.tsx', tab: 'Nutrition',
       },
     ]
     for (const c of CAPABILITIES) {
@@ -196,6 +197,14 @@ async function main() {
   check('Profile really has "Download my data" (the fact the next two read)', profileHasDownload)
   check('...so the "does NOT exist" list does not deny exporting data', !/data export|export/i.test(doesNotExistBlock))
   check('...and the app map names it, by its own label', appRealityBlock.includes('Download my data'))
+
+  // THE APP MAP, REFRESHED 4 Dec 2026 (Builder E8, the app inventory GAP-CHT-15): three claims had gone stale and
+  // nothing noticed. Each is held by what the app does now.
+  check('the map names no Dynamic method picker (one calorie method since 25 Nov)', !/Standard\/Dynamic method picker/.test(chatGeminiSrc))
+  check('the Exercise strip starts today and pages, not "this week\'s days" (his 15 Nov ruling)', /a strip of seven days starting TODAY/.test(chatGeminiSrc) && !/a strip of this week's days/.test(chatGeminiSrc))
+  check('account deletion is Profile\'s Delete everything, never "nothing in the app does it" (his 1 Dec ruling)', /Delete everything \(typed confirmation, cannot be undone: it deletes everything they have logged AND their account and sign-in\)/.test(chatGeminiSrc) && !/nothing in the app does it/.test(chatGeminiSrc))
+  check('the exercise sheet is "About this exercise", How to | Muscles | History (20 Nov)', /"About this exercise" from the row's menu with three tabs — How to/.test(chatGeminiSrc) && !/three tabs — Summary/.test(chatGeminiSrc))
+  check('a meal row\'s circle is "I ate this", with an Undo (his 29 Nov ruling)', /the circle on a meal's row means "I ate this"/.test(chatGeminiSrc) && !/open a meal and tap Log; tap again to unlog/.test(chatGeminiSrc))
 
   if (failures > 0) {
     console.error(`\n${failures} chat-app-reality check(s) FAILED.`)

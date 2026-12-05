@@ -35,7 +35,7 @@ const check = (name: string, ok: boolean, detail?: unknown) => {
 const stripComments = (s: string) =>
   s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
 
-const profile = { session_duration_preference: '60-75' } as unknown as UserProfile
+const profile = { session_duration_preference: '60-90' } as unknown as UserProfile
 
 const day = (exercises: { name: string; sets: number }[]): WorkoutDay => ({
   day: 'Tuesday',

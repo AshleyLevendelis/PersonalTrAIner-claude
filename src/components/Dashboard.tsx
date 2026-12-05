@@ -23,16 +23,16 @@ import { momentFactsFrom, sendFactsAhead } from '@/lib/moment-facts'
 import { keepPhoneLinked } from '@/lib/push-link'
 import { loadDashboardCache, saveDashboardCache } from '@/lib/dashboard-cache'
 import { stepsTargetFor } from '@/lib/steps-target'
-import { getStepsForDate, logStepsManual, isPlausibleStepCount, MAX_PLAUSIBLE_DAILY_STEPS, isPhoneApp, isHealthStepsConnected, stepsSourceLine, type DailyStepsRow } from '@/lib/steps-store'
+import { lastSevenDays, dayWord, isOfferedDay, PAST_DAY_TOO_FAR } from '@/lib/past-day'
+import { getStepsForDate, logStepsManual, restoreStepsForDate, isPlausibleStepCount, MAX_PLAUSIBLE_DAILY_STEPS, isPhoneApp, phonePlatform, isHealthStepsConnected, stepsSourceLine, type DailyStepsRow } from '@/lib/steps-store'
 
 import { getLedgerSnapshot, subscribeMealStore, loggedEventsBySlot, type MealSlotName } from '@/lib/meal-store'
 import { Trophy, UtensilsCrossed, Activity, ChevronDown, Flame, Drumstick, Droplet, Footprints, CalendarDays, CalendarCheck, Play } from 'lucide-react'
-import { WeighInCard } from '@/components/WeighInCard'
 import type { UserProfile, MacroTargets, WorkoutDay, MesocycleWeek } from '@/lib/types'
 import { useTrainingWeek } from '@/hooks/useTrainingWeek'
 import { HomeWeekStrip, HomeWeekBoundaryNote, sessionOrdinal } from '@/components/HomeWeekStrip'
 import { PageRow, PRIMARY_CTA_STYLE } from '@/components/OnePage'
-import { ringShare, todaySoFarPercent, compactCount, homeOffersStart } from '@/lib/one-page'
+import { ringShare, todaySoFarPercent, compactCount, homeOffersStart, todayStartBlockedBy } from '@/lib/one-page'
 import { dayAsShown, eatenMacrosBySlot, aroundEatenKeptKey, readAroundEatenKept } from '@/lib/day-as-shown'
 import { mealSections } from '@/lib/meal-sections'
 import { SLOT_ORDER, SLOT_LABEL } from '@/components/MealPlan'
@@ -47,6 +47,11 @@ const SessionSummaryDialog = lazyWithReload(() => import('@/components/exercise/
 // meals now, and is up one day a week; first paint does not wait for it.
 // AMBIENT: it appears on its own day, nobody taps to open it, so with its file missing Home draws nothing in its place.
 const WeightHistory = lazyWithReload(() => import('@/components/WeightHistory').then(m => ({ default: m.WeightHistory })))
+// Fetched when the Weight row opens (4 Dec 2026: the day chips, Edit and Undo put first paint over its budget).
+const WeighInCard = lazyWithReload(() => import('@/components/WeighInCard').then(m => ({ default: m.WeighInCard })))
+// HOME'S TILES OPEN WHAT THEY SHOW (tidy-up, his "Build as recommended", 4 Dec 2026): the PR tile opens that lift's History.
+const ExerciseDetailDialog = lazyWithReload(() => import('@/components/exercise/ExerciseDetailDialog').then(m => ({ default: m.ExerciseDetailDialog })))
+const WeeksOnPlanSheet = lazyWithReload(() => import('@/components/WeeksOnPlanSheet').then(m => ({ default: m.WeeksOnPlanSheet })))
 const WatchSetsWaiting = lazyWithReload(() => import('@/components/WatchSetsWaiting'), { ambient: true })
 const WatchWorkoutsCard = lazyWithReload(() => import('@/components/WatchWorkoutsCard').then(m => ({ default: m.WatchWorkoutsCard })))
 const SleepRow = lazyWithReload(() => import('@/components/SleepRow').then(m => ({ default: m.SleepRow })), { ambient: true })
@@ -201,6 +206,8 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
   dayKeyRef.current = `${profile.id}|${activeSession.date}`
 
   const [steps, setSteps] = useState<DailyStepsRow | null>(null)
+  // A READ OF THE PHONE'S STEPS THAT FAILED (his report 4 Dec 2026): said under the ring, never silent.
+  const [stepsReadProblem, setStepsReadProblem] = useState<'denied' | 'error' | null>(null)
 
   // Home's copy of the week — the RECORD. Exercise's strip is the navigator
   // and owns tap-to-peek; the two share only the glyph vocabulary.
@@ -343,8 +350,33 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
   // STEPS ARE LOGGED HERE, from the Steps row of the key (her 17 Oct ruling, "Tap the steps ring").
   // Water moved to Nutrition's water cell with the one-page layout; this screen reads it from `data`.
   const [stepsInput, setStepsInput] = useState('')
+  // STEPS FOR ANY DAY OF THE LAST WEEK, WITH AN UNDO (tidy-up item 11, his ruling 4 Dec 2026). Null = today.
+  const [stepsDay, setStepsDay] = useState<string | null>(null)
+  /** "today" / "yesterday" / "Mon", inside a sentence. */
+  const stepsDayIn = (d: string) => { const w = dayWord(d, activeSession.date); return w === 'Today' || w === 'Yesterday' ? w.toLowerCase() : w }
   const [stepsOpen, setStepsOpen] = useState(false)
+  // Home's tiles open what they show (tidy-up, 4 Dec 2026).
+  const [prOpen, setPrOpen] = useState(false)
+  const [weeksOpen, setWeeksOpen] = useState(false)
   const [stepsError, setStepsError] = useState<string | null>(null)
+  // The day whose count was actually READ (the lead's review): an Undo after a failed read would take the day's row away.
+  const [stepsReadFor, setStepsReadFor] = useState<string | null>(null)
+  const [stepsUndo, setStepsUndo] = useState<{ date: string; logged: number; previous: number | null } | null>(null)
+  const [stepsUndoLine, setStepsUndoLine] = useState<string | null>(null)
+  const handleUndoSteps = async () => {
+    if (!stepsUndo || !profile.id) return
+    const was = stepsUndo
+    try {
+      await restoreStepsForDate(profile.id, was.date, was.previous)
+      setStepsUndo(null)
+      if (was.date === activeSession.date) setSteps(await getStepsForDate(profile.id, was.date).catch(() => null))
+      setStepsUndoLine(was.previous == null ? `${was.logged.toLocaleString()} steps taken off ${stepsDayIn(was.date)}.` : `Back to ${was.previous.toLocaleString()} steps for ${stepsDayIn(was.date)}.`)
+      onStepsLogged?.()
+    } catch (err) {
+      console.error('Undoing the steps failed:', err)
+      setStepsUndoLine("Couldn't undo that — check your connection and tap Undo again.")
+    }
+  }
   const [weighInOpen, setWeighInOpen] = useState(false)
   const [progressOpenState, setProgressOpen] = useState(false)
   // OPEN WHILE THE TOUR IS ON ITS PROGRESS STOP (22 Nov 2026, tour-stage.ts), and back as it was after.
@@ -372,7 +404,26 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
       return
     }
     try {
-      setSteps(await logStepsManual(profile.id, activeSession.date, rounded))
+      // A chip moves the count to an earlier day (tidy-up item 11, his ruling 4 Dec 2026).
+      const date = stepsDay ?? activeSession.date
+      // THE WEEK'S BOUND, AT THE SAVE (the lead's review, 5 Dec 2026): a day picked before midnight can be eight back by
+      // now. One function with the weigh-in (past-day.ts).
+      if (!isOfferedDay(date, activeSession.date)) { setStepsError(PAST_DAY_TOO_FAR); return }
+      // THE UNDO LINE (the testers' report, 4 Dec 2026): the day's count back as it was, by the chat's own restore. Only
+      // when the count before was READ: after a failed read the earlier figure is unknown, and an Undo would delete it.
+      // Today's count is the one on screen; an earlier day's is read now.
+      let known = stepsReadFor === date
+      let previous = steps && steps.date === date ? steps.steps : null
+      if (date !== activeSession.date) {
+        const before = await getStepsForDate(profile.id, date).then(r => ({ ok: true, r }), () => ({ ok: false, r: null }))
+        known = before.ok
+        previous = before.r?.steps ?? null
+      }
+      const saved = await logStepsManual(profile.id, date, rounded)
+      if (date === activeSession.date) { setSteps(saved); setStepsReadFor(date) }
+      setStepsUndo(known ? { date, logged: rounded, previous } : null)
+      setStepsUndoLine(null)
+      setStepsDay(null)
       setStepsInput('')
       setStepsOpen(false)
       setStepsError(null)
@@ -392,7 +443,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
 
   useEffect(() => {
     if (!profile.id) return
-    void getStepsForDate(profile.id, activeSession.date || '').then(setSteps).catch(() => setSteps(null))
+    void getStepsForDate(profile.id, activeSession.date || '').then(r => { setSteps(r); setStepsReadFor(activeSession.date || '') }).catch(() => { setSteps(null); setStepsReadFor(null) })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile.id, activeSession.date, stepsVersion])
 
@@ -405,7 +456,11 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
     const pull = () => {
       void import('@/lib/health-steps')
         .then(m => m.syncStepsFromHealth(id, date))
-        .then(r => { if (live && r.status === 'saved') setSteps(r.row) })
+        .then(r => {
+          if (!live) return
+          if (r.status === 'saved') setSteps(r.row)
+          setStepsReadProblem(r.status === 'failed' ? r.reason : null)
+        })
         .catch(() => { /* the ring keeps what it had */ })
     }
     pull()
@@ -608,7 +663,8 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
   const swappedFor = todayCell?.state === 'swapped' ? (todayCell.swappedForActivity || todayCell.swappedLine || 'something else') : null
   // ...AND A DAY SHE SAID SHE MISSED, OR MADE A REST DAY (QA walk, 10 Nov 2026): Exercise said so with "Train it
   // anyway" while Home still showed the full session and its Start button. Said here too, and Start is not offered.
-  const declaredToday = todayCell?.state === 'missed' || todayCell?.state === 'rest_chosen' || todayCell?.state === 'paused' ? todayCell.state : null
+  const blockedBy = todayStartBlockedBy(todayCell)
+  const declaredToday = blockedBy === 'swapped' ? null : blockedBy
   const showCta = homeOffersStart(status, swappedFor) && !declaredToday
 
   const recentCount = data.recentPRs.length
@@ -617,6 +673,8 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
   const nextAfter = nextUp?.when === 'Tomorrow' && nextUp.date ? nextSessionAfter(week.days, nextUp.date, '', null) : null
   const tileTitle = nextUp?.when === 'Tomorrow' ? (nextAfter ? nextAfter.focus : 'Nothing else this week') : (tomorrow ? (tomorrow.rest ? 'Rest day' : tomorrow.focus) : '—')
   const tileSub = nextUp?.when === 'Tomorrow' ? (nextAfter ? `Then ${nextAfter.when}` : 'After tomorrow') : tomorrowSub
+  // The date the tile names, so a tap opens THAT day on Exercise (tidy-up, 4 Dec 2026). None when it names nothing.
+  const tileDate = nextUp?.when === 'Tomorrow' ? (nextAfter?.date ?? null) : (tomorrow ? addDays(data.today, 1) : null)
 
   return (
     // TAB POLISH, DESIGN 2c (31 Oct 2026, her "build, keep my rulings"): two boxes only, the session card and the
@@ -630,18 +688,19 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
         </div>
         {/* WEEKS ON PLAN, his 13 Nov 2026 ruling, in place of the "12 in a row" streak: "9 of 12 weeks", never a run. */}
         {weeksOnPlanPill(data.weeksOnPlan) && (
-          <span
-            className="mb-0.5 inline-flex h-[30px] shrink-0 items-center gap-[5px] rounded-full border px-[11px]"
+          <button
+            type="button"
+            onClick={() => setWeeksOpen(true)}
+            className="hit-slop-44 mb-0.5 inline-flex h-[30px] shrink-0 items-center gap-[5px] rounded-full border px-[11px]"
             style={data.weeksOnPlan && data.weeksOnPlan.onPlan > 0
               ? { background: 'rgba(var(--glow-rgb), .12)', borderColor: 'rgba(var(--glow-rgb), .3)', color: 'var(--primary-text)' }
               : { background: 'var(--surface-raised)', borderColor: 'transparent', color: 'var(--muted-foreground)' }}
             data-testid="home-consistency"
-            role="img"
             aria-label={weeksOnPlanSentence(data.weeksOnPlan) ?? ''}
           >
             <CalendarCheck aria-hidden className="size-[13px]" />
             <span className="tabular-mono text-[0.75rem] font-semibold" data-testid="home-consistency-label">{weeksOnPlanPill(data.weeksOnPlan)}</span>
-          </span>
+          </button>
         )}
       </div>
 
@@ -735,8 +794,25 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
         {stepsSourceLine(steps) && (
           <span className="mt-1.5 block text-right text-[0.6875rem] text-muted-foreground" data-home-steps-source>{stepsSourceLine(steps)}</span>
         )}
+        {stepsReadProblem && (
+          <span role="status" className="mt-1.5 block text-[0.6875rem] leading-[1.35] text-[color:var(--role-warn-text)]" data-home-steps-read-problem={stepsReadProblem}>
+            {stepsReadProblem === 'denied'
+              ? `${phonePlatform() === 'ios' ? 'Apple Health' : 'Health Connect'} stopped sharing your steps with the app. Allow them again in Profile, Phone & watch, Steps.`
+              : `Couldn’t read your steps from ${phonePlatform() === 'ios' ? 'Apple Health' : 'Health Connect'} just now. It tries again when you next open the app.`}
+          </span>
+        )}
         {stepsOpen && (
           <div className="mt-3 flex flex-col gap-1.5" data-home-steps-entry>
+            <span className="flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="radiogroup" aria-label="Which day" data-testid="steps-days">
+              {lastSevenDays(activeSession.date).map(d => {
+                const on = (stepsDay ?? activeSession.date) === d.date
+                return (
+                  <button key={d.date} type="button" role="radio" aria-checked={on} data-day={d.date} onClick={() => setStepsDay(d.date === activeSession.date ? null : d.date)}
+                    className="hit-slop-44 shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-[0.75rem]"
+                    style={on ? { borderColor: 'var(--primary)', color: 'var(--primary-text)' } : { borderColor: 'var(--hairline)', color: 'var(--muted-foreground)' }}>{d.label}</button>
+                )
+              })}
+            </span>
             <span className="flex items-center gap-2">
               <input
                 type="number"
@@ -747,8 +823,8 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
                 onKeyDown={e => { if (e.key === 'Enter') void handleLogSteps() }}
                 // With nothing logged the box says what goes in it (it was blank: an empty box beside a button, the
                 // Home walk of 18 Nov 2026, N8). With a count logged it shows that count, as before.
-                placeholder={stepsToday ? String(stepsToday) : 'Steps today'}
-                aria-label="Steps today"
+                placeholder={stepsDay ? `Steps ${dayWord(stepsDay, activeSession.date) === 'Yesterday' ? 'yesterday' : `on ${dayWord(stepsDay, activeSession.date)}`}` : stepsToday ? String(stepsToday) : 'Steps today'}
+                aria-label={stepsDay ? `Steps for ${dayWord(stepsDay, activeSession.date)}` : 'Steps today'}
                 className="h-11 w-28 rounded-[10px] px-3 text-[0.875rem] tabular-mono"
                 style={{ background: 'var(--surface-sunken)' }}
               />
@@ -766,13 +842,20 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
           </div>
         )}
         {stepsError && <span className="mt-1.5 block text-[0.6875rem] text-[color:var(--role-warn-text)]">{stepsError}</span>}
+        {stepsUndo && (
+          <span className="mt-1.5 flex min-h-11 items-center justify-between gap-3 text-[0.75rem]" data-testid="steps-saved" role="status">
+            <span>{`${stepsUndo.logged.toLocaleString()} steps saved for ${stepsDayIn(stepsUndo.date)}.`}</span>
+            <button type="button" className="hit-slop-44 shrink-0 font-semibold text-primary-text" data-testid="steps-undo" onClick={() => void handleUndoSteps()}>Undo</button>
+          </span>
+        )}
+        {stepsUndoLine && <span className="mt-1.5 block text-[0.75rem]" data-testid="steps-undone" role="status">{stepsUndoLine}</span>}
       </section>
 
       {/* 5. ONE CARD, TWO HALVES: the latest PR and tomorrow. Under them, one tap away, the rest of progress:
           recent PRs, the weight (its header is the door to the weigh-in) and the training volume. */}
       <section className="overflow-hidden rounded-[20px]" style={{ background: 'var(--surface-raised)' }} data-home-highlights>
         <div className="grid grid-cols-2">
-          <div className="flex min-w-0 items-center gap-2.5 border-r border-[color:var(--hairline)] px-3.5 py-4" data-home-latest-pr>
+          <button type="button" disabled={!latestPr} onClick={() => setPrOpen(true)} aria-label={latestPr ? `Latest PR: ${latestPr.exerciseName}. Open its history` : 'Latest PR: none this week'} className="flex min-w-0 items-center gap-2.5 border-r border-[color:var(--hairline)] px-3.5 py-4 text-left disabled:cursor-default" data-home-latest-pr>
             <span aria-hidden className="flex size-[34px] shrink-0 items-center justify-center rounded-[11px]" style={latestPr ? { background: 'rgba(var(--glow-rgb), .14)', color: 'var(--primary-text)' } : { background: 'var(--surface-raised)', color: 'var(--muted-foreground)' }}>
               <Trophy className="size-4" />
             </span>
@@ -788,8 +871,8 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
                 <span className="mt-1 line-clamp-2 text-[0.6875rem] text-muted-foreground">none this week</span>
               </span>
             )}
-          </div>
-          <div className="flex min-w-0 items-center gap-2.5 px-3.5 py-4" data-home-tomorrow>
+          </button>
+          <button type="button" disabled={!tileDate} onClick={() => { if (tileDate) openExerciseOnDate(tileDate) }} aria-label={`${tileTitle}, ${tileSub}. Open it on Exercise`} className="flex min-w-0 items-center gap-2.5 px-3.5 py-4 text-left disabled:cursor-default" data-home-tomorrow>
             <span aria-hidden className="flex size-[34px] shrink-0 items-center justify-center rounded-[11px]" style={{ background: 'color-mix(in srgb, var(--chart-2) 16%, transparent)', color: 'var(--role-ai-label, var(--chart-2))' }}>
               <CalendarDays className="size-4" />
             </span>
@@ -797,7 +880,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
               <span className="line-clamp-2 text-[0.9375rem] font-bold leading-[1.1]">{tileTitle}</span>
               <span className="mt-1 line-clamp-2 text-[0.6875rem] leading-[1.3] text-muted-foreground">{tileSub}</span>
             </span>
-          </div>
+          </button>
         </div>
         {/* SLEEP (his pick "A", 26 Nov 2026: "show it on Home against his usual"): its own row, in sight without a tap,
             and only for someone who switched it on, so Home is no longer for anyone else. */}
@@ -869,7 +952,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
               <Suspense fallback={<p className="mt-3 text-xs text-muted-foreground">Loading your weigh-ins…</p>}>
                 <WeightHistory profileId={profile.id} today={data.today} goalKg={data.weightGoalKg} refreshKey={data.weightSeries.length + (lastWeighIn ? lastWeighIn.kg : 0)} />
               </Suspense>
-              <WeighInCard profileId={profile.id} onWeightLogged={handleWeighInChanged} />
+              <Suspense fallback={null}><WeighInCard profileId={profile.id} onWeightLogged={handleWeighInChanged} /></Suspense>
             </div>
           )}
         </div>
@@ -932,6 +1015,16 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
       {card && (
         <Suspense fallback={null}>
           <SessionSummaryDialog open={summaryOpen} onOpenChange={setSummaryOpen} data={card} effortFor={profile.id ? { profileId: profile.id, date: data.today } : undefined} />
+        </Suspense>
+      )}
+      {prOpen && latestPr && (
+        <Suspense fallback={null}>
+          <ExerciseDetailDialog open={prOpen} onOpenChange={setPrOpen} exerciseName={latestPr.exerciseName} profileId={profile.id} initialTab="history" />
+        </Suspense>
+      )}
+      {weeksOpen && data.weeksOnPlan && (
+        <Suspense fallback={null}>
+          <WeeksOnPlanSheet open={weeksOpen} onOpenChange={setWeeksOpen} weeks={data.weeksOnPlan} />
         </Suspense>
       )}
     </div>

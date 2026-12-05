@@ -1,8 +1,10 @@
+import { TOUR_REPLAY_EVENT } from '@/lib/open-request'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MessageCircle } from 'lucide-react'
 import { useAppRoute, tabHash, type Tab } from '@/lib/app-route'
-import { TOUR_STEPS, SET_STEP_KEY, MEALS_STEP_KEY } from '@/lib/app-tour-steps'
-import { setTourStage, useTourPracticeDay } from '@/lib/tour-stage'
+import { tourStepsFor, SET_STEP_KEY, MEALS_STEP_KEY } from '@/lib/app-tour-steps'
+import { isPhoneApp } from '@/lib/steps-store'
+import { setTourStage, useTourPracticeDay, takeWaitingReplay } from '@/lib/tour-stage'
 import { TAB_BAR_HEIGHT_PX } from '@/components/BottomTabBar'
 import { useBottomDockHeight } from '@/hooks/useBottomDockHeight'
 import { useViewportInset } from '@/hooks/useViewportInset'
@@ -36,7 +38,8 @@ import { useActiveSession } from '@/hooks/useActiveSession'
 // ONE TOUR (his ruling 22 Nov 2026, "it should be one tour only, not a tour and a full tour"; it REVERSES his
 // "Short tour, then offer more" of the same morning). Every stop shows what it describes: a stop about something
 // behind a tap has its screen open it while the tour is there (tour-stage.ts), and the set stop always has a set.
-const STEPS = TOUR_STEPS
+// The Phone & watch stop is the phone app's only (tidy-up, 4 Dec 2026).
+const STEPS = tourStepsFor(isPhoneApp())
 const SET_STEP_INDEX = STEPS.findIndex(s => s.key === SET_STEP_KEY)
 const MEALS_STEP_INDEX = STEPS.findIndex(s => s.key === MEALS_STEP_KEY)
 /**
@@ -78,11 +81,8 @@ interface Rect { top: number; left: number; width: number; height: number }
  * the app could restart a tour once it was over, so "gone for good" would
  * have meant one mistaken tap lost it forever.
  */
-export function replayAppTour(): void {
-  window.dispatchEvent(new CustomEvent(TOUR_REPLAY_EVENT))
-}
-
-const TOUR_REPLAY_EVENT = 'fitplan:replay-tour'
+// The replay trigger lives in tour-stage.ts (4 Dec 2026), so App can fetch this component after first paint.
+export { replayAppTour } from '@/lib/tour-stage'
 
 function storageKey(profileId: string): string {
   return `fitplan_tour_v1:${profileId}`
@@ -334,9 +334,12 @@ export function AppTour({ profileId, armed, mealsPending = false, onRunningChang
   useEffect(() => {
     const onReplay = () => {
       if (!profileId) return
+      takeWaitingReplay()
       setSetStepSkipped(false)
       enterStep(0)
     }
+    // One asked for before this component loaded (tour-stage.ts holds it).
+    if (profileId && takeWaitingReplay()) onReplay()
     window.addEventListener(TOUR_REPLAY_EVENT, onReplay)
     return () => window.removeEventListener(TOUR_REPLAY_EVENT, onReplay)
   }, [profileId, enterStep])

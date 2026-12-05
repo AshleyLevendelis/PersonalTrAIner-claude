@@ -44,8 +44,10 @@ check('7. the pill opens the grocery list', await ev(`/grocery/.test(location.ha
 await load('', { tab: 'nutrition' })
 await until(`!!document.querySelector('[data-log-something-else]')`, 30000)
 await tapExpr(q('[data-log-something-else]'))
-check('8. the + goes to the coach with "I also ate " ready to finish (her M51 rule: off-plan food goes through the coach)',
-  await ev(`/chat/.test(location.hash)`) && await ev(`(() => { try { return Object.values(sessionStorage).concat(Object.values(localStorage)).some(v => String(v).includes('I also ate')) || document.body.innerText.includes('I also ate') } catch { return document.body.innerText.includes('I also ate') } })()`),
+// RE-ANCHORED 4 Dec 2026 (batch 1, his "Build as shown"): the + opens "Log food or a drink" on this screen; the coach is
+// one tap further, under "It's not listed" (verify:self-logging drives every path of it).
+check('8. the + opens "Log food or a drink" on the screen',
+  !!(await until(`!!document.querySelector('[data-testid="food-log-sheet"]')`)) && !(await ev(`/chat/.test(location.hash)`)),
   await ev('location.hash'))
 
 console.log('\nC. The meal rows')

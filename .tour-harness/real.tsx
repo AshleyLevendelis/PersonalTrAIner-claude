@@ -64,7 +64,8 @@ import { BottomTabBar } from '@/components/BottomTabBar'
 import { ProfileMenu } from '@/components/ProfileMenu'
 import { OfflineStatusIndicator } from '@/components/OfflineStatusIndicator'
 import { AppTour } from '@/components/AppTour'
-import { TOUR_STEPS } from '@/lib/app-tour-steps'
+import { tourStepsFor } from '@/lib/app-tour-steps'
+import { isPhoneApp } from '@/lib/steps-store'
 // The app's own provider tree. Not decoration: useActiveSession throws
 // outside its provider, and the tour's exercise stops render inside
 // components that call it. A harness missing a provider is a harness whose
@@ -298,6 +299,9 @@ const DYNAMIC_MACROS = new URLSearchParams(location.search).get('macromode') ===
 // setup (verify:sport-fuel, 7 Nov 2026). Input only: the plan and the targets
 // work out what it means.
 const MUAY = new URLSearchParams(location.search).get('muay') === '1'
+// ?unsaved=1: setup's save was refused (AI testers, 4 Dec 2026), so the plan is in memory with NO profile id, as App
+// passes it (profile.id undefined). The INPUT only; the app decides what the screen shows.
+const UNSAVED = new URLSearchParams(location.search).get('unsaved') === '1'
 // ?walker=1 — THE BEGINNER'S WALKING PLAN, the only plan the app generates
 // whose days hold a prescribed ACTIVITY instead of exercises.
 //
@@ -710,6 +714,30 @@ const awayTarget = (() => {
   }
 })()
 ;(window as unknown as { __awayTarget: unknown }).__awayTarget = awayTarget
+// ?seenloaded=1 — EVERY LOADED LIFT ON TODAY'S CARD HAS BEEN DONE BEFORE (4 Dec 2026, the simulator's F8): a lift with no
+// log at all now opens as a find-your-weight session, where a warm-up may pass Set 1 as in the testing week. A driver
+// about an ORDINARY session gives each loaded lift in the plan one earlier working session, 3 sets at its first printed
+// weight for the bottom of its range, a week before today inside the plan. INPUT only: what the card makes of it is the app's.
+const SEEN_LOADED = new URLSearchParams(location.search).get('seenloaded') === '1'
+const seenLoadedSeed = (() => {
+  if (!SEEN_LOADED) return []
+  // The day before the plan began: before every "today" a driver can pick (?today=), and outside every week's count.
+  // A WEEK BEFORE TODAY, INSIDE THE PLAN (the lead's review of e6b989f, S5): the day before the plan began sat 10 days
+  // back, inside a break's 'hold' band, which now changes a never-logged lift's card. The same weekday last week (or
+  // the plan's first day when the plan is younger), never today: a session done, no break in training.
+  const todayMs = Date.parse(`${TODAY_ISO}T12:00:00Z`)
+  const startMs = Date.parse(`${(profile.created_at as string).slice(0, 10)}T12:00:00Z`)
+  const whenMs = Math.max(todayMs - 7 * 86400000, startMs)
+  const when = new Date(whenMs >= todayMs ? todayMs - 86400000 : whenMs)
+  const firstLoad = new Map<string, { kg: number; reps: number }>()
+  for (const w of mesocycle) for (const d of w.days) for (const e of d.exercises) {
+    if ((e.suggested_load_kg ?? 0) > 0 && !firstLoad.has(e.name)) firstLoad.set(e.name, { kg: e.suggested_load_kg as number, reps: Number(String(e.reps).split('-')[0].replace(/[^0-9]/g, '')) || 8 })
+  }
+  return [...firstLoad].flatMap(([name, v], k) => [1, 2, 3].map(n => ({
+    id: `seen${k}-${n}`, user_id: PROFILE_ID, session_id: 'seen-sess', exercise_id: getExerciseId(name), exercise_name: name, set_number: n,
+    weight_kg: v.kg, reps_completed: v.reps, is_bodyweight: false, is_warmup: false, completed_at: `${isoOf(when)}T10:0${n}:00.000Z`, date: isoOf(when),
+  })))
+})()
 // The fixture's latest weigh-in date, which verify:home-weight counts its days from.
 ;(window as unknown as { __weighInTarget: unknown }).__weighInTarget = { date: isoOf(anchorDate()) }
 
@@ -1083,6 +1111,7 @@ const db: Db = {
   // CURRENT plan week, and it falls on one of the four available weekdays.
   // (1 and 3 days back are neither, which is why the first fixture read 0/1.)
   exercise_set_logs: [
+    ...seenLoadedSeed,
     ...(AWAY > 0 && TRAINED ? [1, 2, 3].map(n => ({
       id: `tr${n}`, user_id: PROFILE_ID, session_id: 'trained-sess', exercise_id: getExerciseId('Hip Thrust'), exercise_name: 'Hip Thrust', set_number: n,
       weight_kg: 60, reps_completed: 8, is_bodyweight: false, is_warmup: false,
@@ -2036,7 +2065,7 @@ function Harness() {
   return (
     <AppearanceProvider>
     <ActiveSessionProvider
-      profileId={PROFILE_ID}
+      profileId={UNSAVED ? undefined : PROFILE_ID}
       planCreatedAt={planBornAt}
       totalWeeks={mesocycle.length}
       refreshToken={0}
@@ -2104,7 +2133,7 @@ function Harness() {
         )}
         {activeTab === 'exercise' && (
           <ExerciseTab plan={planBornAt === profile.created_at ? exercisePlan : editedMeso[0]?.days ?? exercisePlan} mesocycle={editedMeso} exclusions={[]}
-            profile={kitProfile} profileId={PROFILE_ID} planCreatedAt={planBornAt}
+            profile={kitProfile} profileId={UNSAVED ? undefined as unknown as string : PROFILE_ID} planCreatedAt={planBornAt}
             storedProfile={KIT ? kitProfile : undefined} kitController={kitController}
             onRestartPlan={restartPlan} onPlanPause={planPause}
             // What App passes saves the numbers and rebuilds the plan (test:first-session-lifts holds that half). Here
@@ -2169,7 +2198,7 @@ function Harness() {
 // is 'chatfab', and the driver reported a missing target that was never
 // missing. A harness that restates what it is testing will eventually
 // disagree with it, and the disagreement looks like a bug in the app.
-;(window as unknown as { __TOUR_STEPS__: unknown }).__TOUR_STEPS__ = TOUR_STEPS
+;(window as unknown as { __TOUR_STEPS__: unknown }).__TOUR_STEPS__ = tourStepsFor(isPhoneApp())
 // A REST DAY FOR THE TOUR'S PRACTICE DAY (22 Nov 2026, verify:tour-real): the nearest date whose weekday holds no session
 // in the plan week of that date. The driver opens it with ?today=, the input; the app decides what Exercise shows.
 ;(window as unknown as { __tourRestDay: unknown }).__tourRestDay = (() => {

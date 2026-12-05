@@ -12,6 +12,7 @@
 // aria-label from dayLabel(d) — the one sentence the Exercise strip and the
 // coach also use — so nothing the old glyphs said is lost to a screen reader.
 // ---------------------------------------------------------------------------
+import { openExerciseOnDate } from '@/lib/app-route'
 import { dayCountsTowardWeek, type TrainingWeekDay } from '@/hooks/useTrainingWeek'
 import { dayLabel, SHORT_DAY, weekBoundaryIndex, weekBoundaryNote } from '@/lib/week-glyphs'
 
@@ -68,15 +69,20 @@ export function HomeWeekStrip({ days, todayName, done, planned }: { days: Traini
           const look = weekCircleLook(d, isToday)
           const mark = CELL_MARK[look]
           return (
-            <span
+            // A DAY OPENS ON EXERCISE (tidy-up, his "Build as recommended", 4 Dec 2026): the cells looked tappable and did
+            // nothing. A tap opens that date on Exercise, as the strip there does; the reach is 44px though the cell is 26.
+            <button
+              type="button"
               key={d.date}
-              // A LIST, not a row of controls: role="img" with a spoken label.
-              role="img"
+              onClick={() => openExerciseOnDate(d.date)}
               aria-label={dayLabel(d)}
+              // The cell's own name for the drivers and gates that read Home's strip (it was role="img" before it opened
+              // anything; a button keeps its role).
+              data-home-day={d.date}
               data-look={look}
               data-today={isToday ? '' : undefined}
               data-week-boundary={i === boundary ? 'start' : undefined}
-              className="relative flex h-[26px] items-center justify-center rounded-[8px] border text-[0.6875rem] leading-none"
+              className="hit-slop-44 relative flex h-[26px] items-center justify-center rounded-[8px] border text-[0.6875rem] leading-none"
               style={isToday
                 ? { borderColor: 'rgba(var(--glow-rgb), .45)', background: 'rgba(var(--glow-rgb), .10)', color: mark.color }
                 : { borderColor: 'transparent', color: mark.color }}
@@ -85,7 +91,7 @@ export function HomeWeekStrip({ days, todayName, done, planned }: { days: Traini
               {look === 'today'
                 ? <span aria-hidden className="glow-mint-box size-1.5 rounded-full" style={{ background: 'var(--primary)' }} />
                 : <span aria-hidden className={look === 'done' ? 'glow-mint' : undefined}>{mark.glyph}</span>}
-            </span>
+            </button>
           )
         })}
       </div>

@@ -56,7 +56,7 @@ PROFILES.push({
     training_days: days(['Monday', 'Tuesday', 'Thursday', 'Saturday']) } as unknown as UserProfile,
 })
 for (const equipment_access of ['bodyweight', 'minimalist', 'full_gym'])
-  for (const fitness_goal of ['hypertrophy', 'strength', 'conditioning', 'functional'])
+  for (const fitness_goal of ['hypertrophy', 'fat_loss', 'conditioning', 'functional'])
     for (const training_experience of ['beginner', 'advanced'])
       PROFILES.push({
         label: `${equipment_access}/${fitness_goal}/${training_experience}`,

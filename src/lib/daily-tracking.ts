@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { getAppNow } from './dev-clock'
 import { addDays, type SessionMove } from './session-move'
 import { readCardioLogs } from './cardio-log-store'
 import type { DailyMetric, DailyNutritionTarget, WorkoutSession, WorkoutExerciseRow, ExerciseSetLog, CardioLog } from './types'
@@ -9,7 +10,9 @@ export async function upsertDailyMetric(metric: Omit<DailyMetric, 'id' | 'create
   const { data, error } = await supabase
     .from('daily_metrics')
     .upsert(
-      { ...metric, updated_at: new Date().toISOString() },
+      // On the APP's clock: the stamp says which day the figure was TYPED, which tells a weigh-in typed for an earlier
+      // day from that day's own (weigh-in-check.ts, `backfilled`).
+      { ...metric, updated_at: getAppNow(metric.profile_id).toISOString() },
       { onConflict: 'profile_id,date' }
     )
     .select()
@@ -17,6 +20,27 @@ export async function upsertDailyMetric(metric: Omit<DailyMetric, 'id' | 'create
 
   if (error) throw error
   return data
+}
+
+/**
+ * PUT A DAY'S WEIGH-IN BACK (the testers' report, 4 Dec 2026: no Undo for a weigh-in on Home). The write above REPLACES
+ * the day's row, so the undo writes the earlier weight back, or, when there was none, removes the row: a weight of 0
+ * would be a reading, and "nothing weighed today" is a different fact.
+ */
+export async function restoreWeighIn(profileId: string, date: string, previousKg: number | null, previousUpdatedAt?: string | null): Promise<void> {
+  if (previousKg == null) {
+    const { error } = await supabase.from('daily_metrics').delete().eq('profile_id', profileId).eq('date', date)
+    if (error) throw error
+    return
+  }
+  // EXACTLY THE ROW THAT WAS THERE (the lead's second review, 5 Dec 2026): its own write stamp goes back with it, so
+  // putting back a reading never makes it look typed later (weigh-in-check.ts, isBackfilled). With no stamp known, noon
+  // on its own day: never later than the day it is for.
+  const { error } = await supabase.from('daily_metrics').upsert(
+    { profile_id: profileId, date, weight_kg: previousKg, updated_at: previousUpdatedAt ?? new Date(`${date}T12:00:00`).toISOString() },
+    { onConflict: 'profile_id,date' },
+  )
+  if (error) throw error
 }
 
 export async function getDailyMetrics(profileId: string, startDate: string, endDate: string) {
@@ -761,5 +785,3 @@ export function formatCardioLogsForAI(logs: CardioLog[]): string {
 
   return lines.join('\n')
 }
-
-

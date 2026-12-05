@@ -13,12 +13,12 @@ import {
 import { PREGNANCY_LATE_EXCLUDED, PREGNANCY_LATE_REPLACEMENTS, lateReplacementKind, PELVIC_FLOOR_WARMUP_ITEM, pregnancyExclusion as pregnancyExclusionLate } from './pregnancy-rules'
 import { isOlderBeginner, needsBeginnerSafeguards, beginnerSafeguardExclusion, olderAdultExclusion, OLDER_BEGINNER_REASON_TEXT, OLDER_BEGINNER_FOUNDATIONS } from './older-beginner'
 import { buildWarmup, getWarmupReserveSeconds, rebuildWarmup, resolveLoadFields, shortenRampsToFit, withBalanceWork, PRIMER_INTENSITY } from './warmup'
-import { ESTIMATE_CEILING_BASIS, prescribeLoad, prescribeAddedLoad, categorize, getLoadIncrementKg, isExternallyLoaded, getEquipmentFloorKg, loadingMode, roundToPlate, formatLoad, labelModeForEntry, isPerSideLoad, hasKnownWorkingWeight, unverifiedRampStepKg, isolationTargetBelowFloor, resizePerSetLoads, resolveBodyBasis, prescribeAssistance, assistanceGuidance, isImprovisedLoadImplement, IMPROVISED_IMPLEMENT_CEILING_KG, type KnownWorkingWeights, DELOAD_LOAD_FRACTION } from './load-prescription'
+import { ESTIMATE_CEILING_BASIS, prescribeLoad, prescribeAddedLoad, categorize, getLoadIncrementKg, isExternallyLoaded, getEquipmentFloorKg, loadingMode, roundToPlate, formatLoad, labelModeForEntry, isPerSideLoad, hasKnownWorkingWeight, unverifiedRampStepKg, isolationTargetBelowFloor, resizePerSetLoads, resolveBodyBasis, prescribeAssistance, assistanceGuidance, isImprovisedLoadImplement, IMPROVISED_IMPLEMENT_CEILING_KG, type KnownWorkingWeights, DELOAD_LOAD_FRACTION, pairPriceFactor } from './load-prescription'
 import {
   getPhaseSequence, getPhaseConfig, rotateVariation, resolveTargetRpe,
   shiftReps, repFloorFor, adjustRest, dedupeAdjacentPhases, isRegressionFor, stepIntervalSeconds, stepHoldSeconds, getPhaseTempo, formatTempo, PHASE_CONFIGS, type PhaseConfig, type TrainingPhase,
 } from './periodization'
-import { hasHealthCondition, isPregnant, noteForProfile, lateInPregnancy, LATE_PREGNANCY_SET_RPE_CEILING, effortWordsOnly, HEALTH_SET_RPE_CEILING, HEALTH_CONDITIONING_RPE_CEILING } from './health-conditions'
+import { hasHealthCondition, isPregnant, noteForProfile, lateInPregnancy, lateExerciseSwapsApply, LATE_PREGNANCY_SET_RPE_CEILING, effortWordsOnly, HEALTH_SET_RPE_CEILING, HEALTH_CONDITIONING_RPE_CEILING } from './health-conditions'
 import { pregnancyExclusion, pregnancyWarning } from './pregnancy-rules'
 import { getGoalPolicy, restrictPhaseSequence, resolveConditioningFrequency, RECOVERY_SET_MULTIPLIER, MAIN_LIFT_REST_FLOOR_SECONDS, type GoalPolicy } from './goal-policies'
 import { HEAVY_TRACKS, activityDays, reorderTracksForClassDays, effectiveRecoveryCapacity } from './concurrent-activity'
@@ -1882,6 +1882,37 @@ export function unbudgetedRestSeconds(
   return Math.max(0, base + phaseShiftSeconds)
 }
 
+/**
+ * THE DAY'S NAMED WORK, IN ITS TRACK'S PRIORITY ORDER (F10, 4 Dec 2026, the simulator's day-coverage finding). A track
+ * lists its slots most important first: the compounds, then the isolation the day is named for. The time trimmers read
+ * this, never the order the exercises are written in, which is a training order (big muscles first, core last).
+ */
+function namedSlotOrder(focus: string | undefined, style?: TrainingStyle): string[] {
+  const track = focus ? (TRACKS as Record<string, { slots: { patterns: string[] }[] }>)[focus] : undefined
+  // A PATTERN THE STYLE REQUIRES COMES FIRST (5 Dec 2026, the audit on F10): combat's loaded carry is named by no track,
+  // so ranking by track alone cut it first and 19 combat weeks held none. Core stays with the week's trunk floor.
+  const styled = style ? (STYLE_CONFIGS[style]?.requiresPatterns ?? []).filter(p => p !== 'core') : []
+  return [...styled, ...(track ? track.slots.flatMap(sl => sl.patterns) : [])]
+}
+
+/**
+ * WHICH REMOVABLE EXERCISE GOES FIRST WHEN TIME RUNS OUT (F10; CSCS, the lead's): work the day's track does not name
+ * goes before named work, and named work goes from the last-named slot up, so a day named for a muscle keeps that
+ * muscle's exercise longest. Among equals the later one goes (the old end-of-list rule). -1 when nothing may go.
+ * Measured before (test:day-coverage, 30-45 minutes): 64 of 135 days lost a named slot, the trimmers having cut from
+ * the end of a list sorted for training order, so a Pull & Hinge day lost its curl and kept its shrugs.
+ */
+function trimVictimIndex(entries: readonly (ExerciseEntry | undefined)[], removable: (i: number) => boolean, named: readonly string[]): number {
+  let best = -1, bestRank = -Infinity
+  for (let i = entries.length - 1; i >= 0; i--) {
+    if (!removable(i)) continue
+    const k = entries[i] ? named.indexOf(entries[i]!.movement_pattern) : -1
+    const rank = k < 0 ? Number.MAX_SAFE_INTEGER : k
+    if (rank > bestRank) { best = i; bestRank = rank }
+  }
+  return best
+}
+
 function stageTimeCap(
   dayExercises: { entry: ExerciseEntry; sets: number; reps: string; rest: string; restSeconds: number }[],
   budgetSeconds: number,
@@ -1896,6 +1927,8 @@ function stageTimeCap(
    * just not disappear entirely.
    */
   protectedNames: Set<string> = new Set(),
+  /** The day's named slot patterns, most important first (namedSlotOrder): what Phase 4 keeps longest. */
+  namedPatterns: readonly string[] = [],
 ): { entry: ExerciseEntry; sets: number; reps: string; rest: string; restSeconds: number }[] {
   let estimated = estimateSessionDuration(dayExercises.map(e => ({ entry: e.entry, sets: e.sets, reps: e.reps, restSeconds: e.restSeconds })))
 
@@ -2016,14 +2049,10 @@ function stageTimeCap(
     // Re-derived each pass: the array shrinks below, so "last carrier of this
     // pattern" is a question about the CURRENT day, not the one we started on.
     const entriesNow = dayExercises.map(e => e.entry)
-    let removeIdx = dayExercises.length - 1
-    while (
-      removeIdx >= 0 && (
-        dayExercises[removeIdx].entry.mechanics_tier === 'cardio' ||
-        protectedNames.has(dayExercises[removeIdx].entry.name) ||
-        isStructuralSlot(entriesNow, removeIdx)
-      )
-    ) removeIdx--
+    const removeIdx = trimVictimIndex(entriesNow, i =>
+      dayExercises[i].entry.mechanics_tier !== 'cardio' &&
+      !protectedNames.has(dayExercises[i].entry.name) &&
+      !isStructuralSlot(entriesNow, i), namedPatterns)
     if (removeIdx < 0 || trainingSlotCount(entriesNow) <= 3) break
     const removed = dayExercises.splice(removeIdx, 1)[0]
     trace.time_cap_adjusted.push({
@@ -3024,7 +3053,11 @@ function selectExercisesForTrack(
           e.mechanics_tier !== 'primer' && e.mechanics_tier !== 'cardio' && e.mechanics_tier !== 'tier1_compound' &&
           !selected.some(sel => sel.name === e.name) &&
           !usedGroups.has(getMovementFamily(e)) &&
-          (weeklyAppearanceCount?.get(e.name) ?? 0) < WEEKLY_APPEARANCE_CAP
+          (weeklyAppearanceCount?.get(e.name) ?? 0) < WEEKLY_APPEARANCE_CAP &&
+          // NEVER A WORSE-KIT COPY (5 Dec 2026, CSCS mine; the lead's "fix it in the selector"): a minimalist week that had
+          // borrowed Dumbbell Shrugs twice borrowed a Backpack Shrug for the third day. Support work borrowed to fill a
+          // thin day is not worth a worse implement of a lift the kit loads properly; the next source is tried instead.
+          !worseKitOnSession(e, pool, selected.map(sel => sel.name))
         ),
         policy,
         rawExperience,
@@ -3626,7 +3659,10 @@ function selectExercisesForTrack(
   const liftPatterns = dayLiftPatterns(selected.map(e => e.name))
   let dayPrimer = primer
   if (liftPatterns.length > 0 && !primerIsRehab && (!dayPrimer || !warmupSuitsDay(dayPrimer, liftPatterns))) {
-    const fits = pool.filter(e => e.mechanics_tier === 'primer' && warmupSuitsDay(e, liftPatterns) && !usedGroups.has(getMovementFamily(e)))
+    // Never two drills doing one job (the lead's re-review, SHOULD 7): with a rehab drill already on the day, a
+    // replacement warm-up is never another drill for that joint (nor the rehab drill itself).
+    const fits = pool.filter(e => e.mechanics_tier === 'primer' && warmupSuitsDay(e, liftPatterns) && !usedGroups.has(getMovementFamily(e))
+      && !(rehab && (e.name === rehab.name || isIndicatedFor(e, rehabJoints))))
     const specific = fits.filter(e => !isPulseRaiser(e))
     const from = specific.length > 0 ? specific : fits
     if (from.length > 0) dayPrimer = shuffle(from.filter(e => !weeklyUsed.has(e.name)))[0] ?? shuffle(from)[0]
@@ -4362,9 +4398,16 @@ function substituteFloorClampedIsolation(
     if (!sibling) continue
 
     const ex = exercises[i]
-    const load = prescribeLoad(sibling, profile, { targetRpeLabel: ex.intensity, isFirstBlock: true, sets: ex.sets })
+    // A DIFFERENT KIND OF PRESCRIPTION IS RE-DERIVED (the lead, 4 Dec 2026, the simulator's F5): a trap bar carry too
+    // heavy at the empty bar became a Farmer Squat Hold that kept the carry's "40m", and every week after read it on
+    // a timed hold. Where the sibling's prescription differs, its own sets, reps and rest are written (the shared
+    // fixedUnitPrescription, as a swap does).
+    const typeChanged = (sibling.prescription_type ?? 'reps') !== (entry.prescription_type ?? 'reps')
+    const fixed = typeChanged ? fixedUnitPrescription(sibling, profile.session_duration_preference) : null
+    const load = prescribeLoad(sibling, profile, { targetRpeLabel: ex.intensity, isFirstBlock: true, sets: fixed?.sets ?? ex.sets })
     exercises[i] = {
       ...ex,
+      ...(fixed ? { sets: fixed.sets, reps: fixed.reps, rest: fixed.rest } : {}),
       id: sibling.id,
       name: sibling.name,
       prescription_type: sibling.prescription_type,
@@ -4517,7 +4560,9 @@ export function enforceLoadCoherence(days: WorkoutDay[]): void {
   // ...AND AT ITS PARENT'S PRICE (4 Dec 2026): a lighter variant is priced at a FRACTION of its parent on purpose
   // (price_fraction: a kickback is half an extension), so it is compared as the parent it stands for. Read raw, a 4 kg
   // kickback held an intermediate's pushdown at 15 kg once dumbbell pairs stopped carrying the bar's whole figure.
-  const onBody = (kg: number, entry: ExerciseEntry) => (labelModeForEntry(entry) !== 'total' ? kg * 2 : kg) / (entry.price_fraction ?? 1)
+  // ...AND A PAIR AT THE BAR FIGURE IT WAS PRICED FROM (4 Dec 2026): a dumbbell pair takes 0.8 (isolation) or 0.85
+  // (presses) of the bar, so read raw it would hold the bar version under its own price.
+  const onBody = (kg: number, entry: ExerciseEntry) => (labelModeForEntry(entry) !== 'total' ? kg * 2 : kg) / (entry.price_fraction ?? 1) / pairPriceFactor(entry)
   for (const items of groups.values()) {
     if (items.length < 2) continue
     const min = Math.min(...items.map(i => onBody(i.ex.suggested_load_kg!, i.entry)))
@@ -5498,10 +5543,14 @@ function enforceWeeklyPatternBalance(
     days.flatMap(d => d.exercises.map(ex => ex.swapped_for?.toLowerCase()).filter((n): n is string => !!n)),
   )
 
+  // A WARM-UP DRILL IS NOT A WORKING SET (the testers' S2 #5 and the lead's review, 4 Dec 2026): both counts leave the
+  // drills out, as the edit's balance sentence does (session-balance-cost.ts), so the two can never disagree.
+  const isDrill = (ex: { name: string; tier?: string | null }) => ex.tier === 'tier_0_primer' || findEntry(ex.name)?.mechanics_tier === 'primer'
   function patternSetTotal(pattern: 'push' | 'pull'): number {
     let total = 0
     for (const day of trainingDays) {
       for (const ex of day.exercises) {
+        if (isDrill(ex)) continue
         const entry = findEntry(ex.name)
         if (entry && classifyForBalance(entry.movement_pattern) === pattern) total += ex.sets
       }
@@ -5605,8 +5654,11 @@ function enforceWeeklyPatternBalance(
     let total = 0
     for (const day of trainingDays) {
       for (const ex of day.exercises) {
+        if (isDrill(ex)) continue
         const entry = findEntry(ex.name)
-        if (entry && muscleGroupsOf(entry).includes(group)) total += ex.sets
+        // WORKING SETS ONLY (4 Dec 2026, the lead's CSCS ruling): a warm-up drill is not training volume. Counted, a
+        // pull day's face pulls and pull-aparts read as back sets and the pass trimmed real chest-day work for them.
+        if (entry && entry.mechanics_tier !== 'primer' && muscleGroupsOf(entry).includes(group)) total += ex.sets
       }
     }
     return total
@@ -6169,8 +6221,11 @@ interface ConditioningProfile {
   restDay: Omit<RecommendedCardio, 'timing' | 'reason'>
 }
 
+// NO HEART-RATE NUMBER IN ANY OF THEM (the lead's CSCS ruling, 5 Dec 2026): an age-estimated maximum is often 10-20
+// beats out and misleads anyone on a heart medicine, so an easy session is anchored by the talk test ("you can talk in
+// full sentences"), never "~60-70% max HR", "120-140 BPM" or "Zone 2". Plans saved before keep their old names.
 // Every activity string below carries its own structure — modality,
-// work:rest/rounds where relevant, and an HR/RPE intensity anchor — because
+// work:rest/rounds where relevant, and an effort anchor — because
 // "Zone 2" or "HIIT" alone is a label, not a prescription. A review flagged
 // this directly: rest-day "Long Aerobic Session" entries with "no duration,
 // no HR target, no frequency minimum... that's not a prescription, that's a
@@ -6196,27 +6251,27 @@ function conditioningForGoal(goal: FitnessGoal): ConditioningProfile {
   if (goal === 'fat_loss') {
     return {
       dedicatedDay: { activity: 'HIIT Metabolic Circuit — 8 rounds of 30s max effort / 30s rest', duration: 25, targetRpe: 8 },
-      postSession: { activity: 'Incline Walk or Cycling — Zone 2, conversational pace (~60-70% max HR)', duration: 20, targetRpe: 4 },
+      postSession: { activity: 'Incline Walk or Cycling — easy, conversational pace: you can talk in full sentences', duration: 20, targetRpe: 4 },
       heavyDayBrief: { activity: 'Rowing Intervals — 6 rounds of 20s hard / 40s easy', duration: 10, targetRpe: 7 },
-      independentBlock: { activity: 'Brisk Walk or Light Cycling — Zone 2, conversational pace', duration: 30, targetRpe: 4 },
-      restDay: { activity: 'Zone 2 Aerobic Base (walking, cycling, swimming) — conversational pace, ~60-70% max HR', duration: 35, targetRpe: 4 },
+      independentBlock: { activity: 'Brisk Walk or Light Cycling — easy, conversational pace: you can talk in full sentences', duration: 30, targetRpe: 4 },
+      restDay: { activity: 'Easy Aerobic Base (walking, cycling, swimming) — conversational pace: you can talk in full sentences', duration: 35, targetRpe: 4 },
     }
   }
   if (goal === 'conditioning') {
     return {
-      dedicatedDay: { activity: 'Steady-State Aerobic Base — Zone 2 (120-140 BPM, conversational pace)', duration: 40, targetRpe: 5 },
-      postSession: { activity: 'Aerobic Base Building — Zone 2 (120-140 BPM)', duration: 25, targetRpe: 5 },
-      heavyDayBrief: { activity: 'Easy Cooldown Cardio — HR below 130 BPM', duration: 12, targetRpe: 3 },
-      independentBlock: { activity: 'Steady-State Run or Cycle — Zone 2 (120-140 BPM)', duration: 35, targetRpe: 5 },
-      restDay: { activity: 'Long Aerobic Session (running, rowing, cycling) — Zone 2, 120-140 BPM', duration: 45, targetRpe: 5 },
+      dedicatedDay: { activity: 'Steady-State Aerobic Base — conversational pace: you can talk in full sentences', duration: 40, targetRpe: 5 },
+      postSession: { activity: 'Aerobic Base Building — conversational pace: you can talk in full sentences', duration: 25, targetRpe: 5 },
+      heavyDayBrief: { activity: 'Easy Cooldown Cardio — easy effort: you can talk in full sentences', duration: 12, targetRpe: 3 },
+      independentBlock: { activity: 'Steady-State Run or Cycle — conversational pace: you can talk in full sentences', duration: 35, targetRpe: 5 },
+      restDay: { activity: 'Long Aerobic Session (running, rowing, cycling) — conversational pace: you can talk in full sentences', duration: 45, targetRpe: 5 },
     }
   }
   return {
     dedicatedDay: { activity: 'Light Conditioning Circuit — 5 rounds of 30s work / 45s rest', duration: 20, targetRpe: 5 },
-    postSession: { activity: 'Light LISS (incline walk) — conversational pace', duration: 15, targetRpe: 3 },
-    heavyDayBrief: { activity: 'Easy Cooldown Walk — conversational pace', duration: 8, targetRpe: 2 },
-    independentBlock: { activity: 'Light Walk or Mobility Flow — conversational pace', duration: 20, targetRpe: 3 },
-    restDay: { activity: 'Active Recovery Walk or Light Swim — conversational pace, easy effort', duration: 25, targetRpe: 3 },
+    postSession: { activity: 'Light LISS (incline walk) — conversational pace: you can talk in full sentences', duration: 15, targetRpe: 3 },
+    heavyDayBrief: { activity: 'Easy Cooldown Walk — conversational pace: you can talk in full sentences', duration: 8, targetRpe: 2 },
+    independentBlock: { activity: 'Light Walk or Mobility Flow — conversational pace: you can talk in full sentences', duration: 20, targetRpe: 3 },
+    restDay: { activity: 'Active Recovery Walk or Light Swim — easy, conversational pace: you can talk in full sentences', duration: 25, targetRpe: 3 },
   }
 }
 
@@ -6322,7 +6377,7 @@ function assignConditioningNotes(days: WorkoutDay[], profile: UserProfile, polic
   // And a pregnant beginner (22 Nov 2026, his "yes fix all four"): ACOG asks about 150 minutes a week of moderate
   // aerobic activity in pregnancy, and an easy walk is its gentlest form; the same two, the same optional words.
   if (noRestDayActivity && needsBeginnerSafeguards(profile) && recovery !== 'low') {
-    const walk = { activity: 'Easy walk — conversational pace', duration: 20, targetRpe: 3 }
+    const walk = { activity: 'Easy walk — conversational pace: you can talk in full sentences', duration: 20, targetRpe: 3 }
     const picked: string[] = []
     for (const d of restDayNames) {
       if (picked.length >= 2) break
@@ -6753,7 +6808,7 @@ export function generateExercisePlan(profile: UserProfile, exclusions: string[] 
 
     // STAGE 5: Time-cap optimization per day
     const preTimeCapNames = new Set(daySlots.map(s => s.entry.name))
-    const optimized = stageTimeCap(daySlots, budgetSeconds, trainingStyle, policy, trace, requiredNames)
+    const optimized = stageTimeCap(daySlots, budgetSeconds, trainingStyle, policy, trace, requiredNames, namedSlotOrder(trackFocus, trainingStyle))
     // stageTimeCap's Phase 4 can drop an exercise outright under duration
     // pressure — that name was already added to weeklyUsed/allSelectedNames
     // above, on the assumption it was staying. Left uncleared, it becomes a
@@ -7923,17 +7978,14 @@ export function sizeBlockToRestBudget(
       // an advanced lifter's Pull-Ups, the day's anchor for eleven weeks. A day that cannot fit without it stays over
       // and says so, which is the honest outcome.
       const tiersNow = classifyRotationTiers(exercises)
-      let removeIdx = exercises.length - 1
-      while (removeIdx >= 0) {
-        const entry = entriesNow[removeIdx]
-        if (
-          entry && entry.mechanics_tier !== 'cardio' &&
-          tiersNow[removeIdx] !== 'main' &&
-          !protectedNames.has(exercises[removeIdx].name) &&
-          !isStructuralSlot(entriesNow, removeIdx, day.focus)
-        ) break
-        removeIdx--
-      }
+      // By the track's priority, never by position (F10): the day keeps the work it is named for longest.
+      const removeIdx = trimVictimIndex(entriesNow, i => {
+        const entry = entriesNow[i]
+        return !!entry && entry.mechanics_tier !== 'cardio' &&
+          tiersNow[i] !== 'main' &&
+          !protectedNames.has(exercises[i].name) &&
+          !isStructuralSlot(entriesNow, i, day.focus)
+      }, namedSlotOrder(day.focus))
       if (removeIdx < 0) break
       const removed = exercises[removeIdx]
       exercises = exercises.filter((_, i) => i !== removeIdx)
@@ -8862,7 +8914,8 @@ export function generateMesocycle(
     const lateDrops = new Set<string>()
     // Does this block reach 28 weeks pregnant? Read at its LAST week's date (weekCounter is the weeks before it): the
     // whole block takes the late versions, a little early rather than a little late.
-    const blockLate = isPregnant(profile) && lateInPregnancy(profile, getLocalDateString(new Date(getAppNow(profile.id).getTime() + (weekCounter + 3) * 7 * 86_400_000)))
+    // A STAGE NOT KNOWN TAKES THE SWAPS TOO (no due date: health-conditions.ts lateExerciseSwapsApply, the testers' S2 #14).
+    const blockLate = isPregnant(profile) && lateExerciseSwapsApply(profile, getLocalDateString(new Date(getAppNow(profile.id).getTime() + (weekCounter + 3) * 7 * 86_400_000)))
     const rotatedBlockDays = baseWeek.map((day, dayIdx) => {
       // Per-day dedup: a block rotation is computed independently per
       // exercise, with no visibility into what its day-mates just resolved
@@ -8905,9 +8958,12 @@ export function generateMesocycle(
             if (base && isIndicatedFor(base, joints)) return rotationPool.filter(e => isIndicatedFor(e, joints))
             // A WARM-UP ROTATES ONLY TO A WARM-UP THAT SUITS THIS DAY (4 Dec 2026): the 'conditioning' group holds Band
             // Pull-Aparts beside ankle, wrist and hip drills, so a pull day took Ankle Alphabet at the block change.
+            // ...and never a second drill for a flagged joint the day's rehab slot already covers (the lead's re-review,
+            // SHOULD 7: Band Pull-Aparts beside Band Face Pulls on a shoulder day from block 2, 236 days measured).
             if (base?.mechanics_tier === 'primer') {
               const dayPatterns = dayLiftPatterns(day.exercises.map(o => o.name))
-              return rotationPool.filter(e => e.mechanics_tier !== 'primer' || warmupSuitsDay(e, dayPatterns))
+              const rehabOnDay = day.exercises.some((o, i) => i !== exIdx && (() => { const e = findEntry(o.name); return !!e && isIndicatedFor(e, joints) })())
+              return rotationPool.filter(e => e.mechanics_tier !== 'primer' || (warmupSuitsDay(e, dayPatterns) && !(rehabOnDay && isIndicatedFor(e, joints))))
             }
             return rotationPool
           })(), experience, profile, usedNamesThisDay, avoidFamilies)
@@ -9607,9 +9663,11 @@ export function generateMesocycle(
               // Total <-> per side: one arm or leg carries half of what both did.
               const slotPerSide = slotEntry ? isPerSideLoad(slotEntry) : null
               const thisPerSide = dbEntry ? isPerSideLoad(dbEntry) : null
-              const inheritedInSlot = previousInSlot == null || slotPerSide == null || thisPerSide == null || slotPerSide === thisPerSide
+              // ...and through the bar figure (4 Dec 2026): a pair is priced at 0.8 or 0.85 of the bar, so a dumbbell floor
+              // press carried onto the barbell one is 2 x per hand / 0.85, never just 2 x per hand.
+              const inheritedInSlot = previousInSlot == null || slotPerSide == null || thisPerSide == null || !slotEntry || !dbEntry
                 ? previousInSlot
-                : thisPerSide ? previousInSlot / 2 : previousInSlot * 2
+                : previousInSlot * (slotPerSide ? 2 : 1) / pairPriceFactor(slotEntry) * pairPriceFactor(dbEntry) / (thisPerSide ? 2 : 1)
               const previous = previousForThisLift ?? inheritedInSlot
               if (previous != null) unverifiedPreviousLoadingWeekKg = previous
             }

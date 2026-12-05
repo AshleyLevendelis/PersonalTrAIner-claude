@@ -45,7 +45,8 @@ console.log('\n1. Five groups of rows, and every editor still behind one of them
 // titled lists of rows, each row opening the editors it names on a page of
 // their own. The disappearance this gate exists for is the same one.
 // Account added 20 Nov 2026 (his "Build the account row"): one row, "Email & sign-in", first on the page.
-const GROUPS = ['Account', 'Body & goals', 'Training', 'Food', 'Personal TrAIner & app']
+// Regrouped 4 Dec 2026 (his "Build as recommended"): the coach's three, the phone and watch, and the app's own.
+const GROUPS = ['Account', 'Body & goals', 'Training', 'Food', 'Your Personal TrAIner', 'Phone & watch', 'App']
 for (const g of GROUPS) {
   check(`a "${g}" group exists`, profileCode.includes(`<ProfileGroup label="${g}"`))
 }
@@ -144,8 +145,15 @@ console.log('\n3. A preference does not depend on an unrelated record existing')
 // ---------------------------------------------------------------------------
 console.log('\n4. Start a new plan moved; it was not copied')
 // ---------------------------------------------------------------------------
-check('Profile carries the destructive footer', /Start a new plan…/.test(profileCode))
-check('...at 44px', /h-11 w-full border-destructive\/40 text-destructive/.test(profileCode))
+check('Profile carries Start a new plan', /Start a new plan…/.test(profileCode))
+// NOT RED (4 Dec 2026): it deletes nothing, so it is a plain outline at 44px, with what it does said beside it.
+{
+  const at = profileCode.indexOf('data-testid="profile-new-plan"')
+  const btn = at > 0 ? profileCode.slice(profileCode.lastIndexOf('<Button', at), profileCode.indexOf('</Button>', at)) : ''
+  check('...a plain outline at 44px, not drawn red', /variant="outline"/.test(btn) && /h-11 w-full/.test(btn) && !/destructive/.test(btn), btn)
+  check('...with its honest line beside it', /\{NEW_PLAN_LINE\}/.test(page) && /stay saved but can't be opened/.test(profileCode))
+  check('...and only Delete everything is red', (page.match(/text-destructive/g) ?? []).length >= 1 && /Delete everything/.test(page.slice(page.indexOf('text-destructive') - 400, page.indexOf('text-destructive') + 400)))
+}
 check('...wired to the existing confirm dialog, not a new one',
   /onNewPlan\(\) \}\}/.test(profileCode) && /setNewPlanConfirmOpen\(true\)/.test(app))
 check('...and closing Profile first, so the confirm is not behind it',
@@ -158,6 +166,28 @@ check('App.tsx stopped passing a handler the menu no longer takes',
   !/onNewPlan=\{\(\) => \{[\s\S]{0,200}\}\}\s*\/>\s*<\/div>\s*<div\s+className="fixed left-3/.test(app))
 
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+console.log('\n4b. Every row is named as the sheet it opens (4 Dec 2026)')
+// ---------------------------------------------------------------------------
+// "Reply speed" opened "Tone", "Remembers" opened "What your Personal TrAIner remembers": a row and its page must agree.
+{
+  const titleBlock = /const SHEET_TITLE[^=]*= \{([\s\S]*?)\n\}/.exec(profileCode)?.[1] ?? ''
+  const titles = Object.fromEntries([...titleBlock.matchAll(/\b([a-z]+): '([^']+)'/g)].filter(m => keys.includes(m[1])).map(m => [m[1], m[2]]))
+  const rows = [...page.matchAll(/<SheetRow label="([^"]+)"[^>]*?onOpen=\{\(\) => setSheet\('([a-z]+)'\)\}/g)].map(m => [m[1], m[2]] as const)
+  const mismatched = rows.filter(([label, key]) => titles[key] !== label && !(key === 'account'))
+  check('rows read back', rows.length >= 20, rows.length)
+  check('...each row\'s label is its sheet\'s title', mismatched.length === 0, mismatched)
+  check('no "Tone" heading inside Chat replies', !/<h3 className="ds-label">Tone<\/h3>/.test(profileCode))
+  check('Daily activity holds the steps goal, out of Style & recovery', (() => {
+    const body = (k: string) => { const a = bodies.indexOf(`case '${k}': return (`); return a < 0 ? '' : bodies.slice(a, bodies.indexOf('\n      case ', a + 10)) }
+    return /daily_step_target: n/.test(body('activity')) && !/daily_step_target/.test(body('style')) && /show_numbers/.test(body('numbers')) && !/show_numbers/.test(body('meals'))
+  })())
+  check('the phone app gets four Phone & watch rows', ['Steps', 'Heart rate & strap', 'Watch workouts & sleep', 'Watch app'].every(l => page.includes(`<SheetRow label="${l}"`)))
+  check('...and the website one row saying it needs the phone app', /<SheetRow label="Phone & watch" value="Needs the phone app"/.test(page))
+  check('the corner heart\'s deep link opens the strap\'s sheet', /health: 'heart'/.test(profileCode))
+  check('the birthday picker starts at the app\'s minimum age, not 13', /birthDateBounds\(today, MINIMUM_AGE, 100\)/.test(profileCode) && !/birthDateBounds\(today, 13,/.test(profileCode) && /a >= MINIMUM_AGE/.test(profileCode))
+}
+
 console.log('\n5. The identity line is read, never stored')
 // ---------------------------------------------------------------------------
 check('a summary line is derived from the profile', /const identitySummary = \[/.test(profileCode))

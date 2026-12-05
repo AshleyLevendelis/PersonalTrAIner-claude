@@ -79,6 +79,9 @@ const KEYS: Record<string, { clear: boolean; why: string }> = {
   fitplan_grocery_pending_v1: { clear: false, why: 'offline grocery queue' },
   fitplan_grocery_deadletter_v1: { clear: false, why: 'grocery writes that already failed' },
   fitplan_mealevent_pending_v1: { clear: false, why: 'offline meal-event queue' },
+  fitplan_mealevent_voids_v1: { clear: false, why: 'offline meal-event removals (batch 1): still owed to the server, as the queue above is' },
+  fitplan_mealevent_voids_dead_v1: { clear: false, why: 'removals the server refused (batch 1 re-review, 1C): still owed to it and shown on the badge until retried or discarded' },
+  fitplan_recent_foods_v1: { clear: true, why: "the last person's recent foods on Nutrition's + sheet (batch 1)" },
   fitplan_mealevent_deadletter_v1: { clear: false, why: 'meal writes that already failed' },
 
   // WHAT HOME LAST SENT THE COACH'S REMINDER SERVICE (24 Sep 2026), so an
@@ -107,6 +110,9 @@ const KEYS: Record<string, { clear: boolean; why: string }> = {
   // STEPS FROM THE PHONE (20 Nov 2026, the phone app): whether this PHONE has been allowed to read steps. A fact about
   // the phone's own Health permission, which a New Plan does not take away, so the switch stays as the phone has it.
   fitplan_health_steps_connected: { clear: false, why: "this phone's Health permission switch — the phone's, not the plan's" },
+  // THE WATCH APP SHEET (tidy-up, 4 Dec 2026): when this phone last heard from a watch, a fact about the phone and watch.
+  watch_last_seen_v1: { clear: false, why: "when this phone last heard from the watch app — the phone's and the watch's, not the plan's" },
+  fitplan_health_steps_refused: { clear: false, why: "the phone's health store refused the last steps read — a fact about this phone's permission, not the plan" },
 
   // HEART RATE (24-25 Nov 2026, the phone app). The watch switch is this phone's Health permission, as steps are; the
   // strap is this phone's paired Bluetooth device. The strap's raw readings stay on the phone for four hours and are

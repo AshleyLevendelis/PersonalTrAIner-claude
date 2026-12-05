@@ -56,10 +56,10 @@ const saveSet = async (name, n) => {
 }
 const loggedKg = (name, n) => ev(`(() => { const t = (${cardExpr(name)})?.innerText ?? ''; const m = new RegExp('Set ${n}: \\\\d+ reps @ ([\\\\d.]+)kg').exec(t); return m ? Number(m[1]) : null })()`)
 const load = async () => {
-  await go('&tour=off&effort=ask', '#/tab/exercise')
+  await go('&tour=off&effort=ask&seenloaded=1', '#/tab/exercise')
   await wait(1200)
   await ev('localStorage.clear(); sessionStorage.clear()')
-  await go('&tour=off&effort=ask', '#/tab/exercise')
+  await go('&tour=off&effort=ask&seenloaded=1', '#/tab/exercise')
   await wait(4500)
   const t = (await ev('window.__effortTarget')) ?? { name: '', sets: 0 }
   if (t.name) await openRow(t.name)

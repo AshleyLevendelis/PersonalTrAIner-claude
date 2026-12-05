@@ -1,4 +1,4 @@
-import { countdownOffered } from './timer-request'
+import { countdownOffered } from './timer-length'
 import { readRoundSuggestion, isSensibleRoundConfig } from './round-reader'
 // ---------------------------------------------------------------------------
 // Pure timer math for the standalone stopwatch/lap/round timers — no I/O, no

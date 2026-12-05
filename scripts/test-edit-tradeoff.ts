@@ -528,7 +528,7 @@ console.log('\n11. A lift that only moved a row has not changed (the chat walk, 
 {
   const profiles: [string, UserProfile][] = [
     ['hypertrophy, gym', hyper],
-    ['fat loss, dumbbells', buildProfile('fat_loss', { equipment_access: 'home_dumbbells' } as Partial<UserProfile>)],
+    ['fat loss, dumbbells', buildProfile('fat_loss', { equipment_access: 'home_gym' } as Partial<UserProfile>)],
     ['functional, beginner', buildProfile('functional', { training_experience: 'beginner' } as Partial<UserProfile>)],
   ]
   let moves = 0, mainLiftCrossed = 0
@@ -617,7 +617,8 @@ console.log('\n12. A move that leaves the warm-up move behind the work says so, 
   }
   const line = stripComments(readFileSync(join(ROOT, 'src/components/exercise/ScreenEditUndoLine.tsx'), 'utf8'))
   check('the screen\'s line shows the cost after what was moved', /record\.note \? `\$\{record\.text\} \$\{record\.note\}` : record\.text/.test(line))
-  check('...and "was taken back" names the move only, not the cost', /RECEIPTS_UNDONE\.detail\(record\.text\)/.test(line))
+  // RE-ANCHORED 4 Dec 2026 (the ⋮ Undo): the put-back takes the change as \`target\`, from the line or the menu.
+  check('...and "was taken back" names the move only, not the cost', /RECEIPTS_UNDONE\.detail\((record|target)\.text\)/.test(line) && !/RECEIPTS_UNDONE\.detail\([^)]*\.note/.test(line))
   const panel = stripComments(readFileSync(join(ROOT, 'src/components/exercise/TodayPanel.tsx'), 'utf8'))
   check('the screen\'s move hands the sentence to the line', /const late = moved\.changed \? warmUpNowAfterWork\(dayIn\(mesocycle\), dayIn\(moved\.mesocycle\)\) : null/.test(panel) && /applySessionEdit\(moved, 'today', screenEditText\('reorder'[^\n]*, late(, [\w.]+)?\)/.test(panel))
 }

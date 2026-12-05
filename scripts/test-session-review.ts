@@ -322,6 +322,9 @@ const CASES: [string, string][] = [
   ['session-add-another-set-of-shrugs', 'Should I add another set of shrugs?'],
   ['session-whats-left-today', "What's left for today?"],
   ['session-why-38kg-shrugs', 'Why did the app give me 38kg shrugs?'],
+  // The AI testers' pattern 5 (4 Dec 2026): a lift already done is coached as done, and a best answers a plateau.
+  ['session-breathing-for-a-lift-done', 'Any breathing tips for my chin-ups?'],
+  ['session-plateau-on-a-pr-day', 'I feel like my chin-ups have plateaued'],
 ]
 for (const [name, words] of CASES) {
   const casePath = join(ROOT, `scripts/exam-cases/${name}.json`)

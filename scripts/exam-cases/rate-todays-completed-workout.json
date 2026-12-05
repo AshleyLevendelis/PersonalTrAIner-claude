@@ -14,7 +14,9 @@
   ],
   "checks": {
     "mustMention": [
-      "/ ?10|out of 10"
+      "/10",
+      "/ 10",
+      "out of 10"
     ],
     "mustMentionEach": [
       "low row|cable row|swap|front raise",

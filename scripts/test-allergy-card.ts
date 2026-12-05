@@ -5,7 +5,7 @@ import { join } from 'path'
 import { FOOD_DB } from '../src/lib/food-db'
 import { validateMealAgainstDiet, SELECTABLE_DIETARY_PREFERENCES, DIETARY_PREFERENCES } from '../src/lib/diet-rules'
 import { mealRestrictionsOf } from '../src/lib/health-conditions'
-import { allergiesOf, allergyRestrictions, allergyForRule, allergyName, labelLines, allergyLine, type AllergyRecord } from '../src/lib/allergies'
+import { allergiesOf, allergyRestrictions, allergyForRule, allergyName, labelLines, allergyLine, mealHasOats, OATS_LABEL_LINE, type AllergyRecord } from '../src/lib/allergies'
 import { carriesPen, describesReaction, REACTION_FIRST_LINE, allergensSaid, recordFor, withoutSafetyPromises, NO_PROMISE_LINE, ALLERGEN_RULES, ALLERGY_OFFER_WORDS } from '../src/lib/allergy-chat'
 import { namedFoodClash, clashSentence, allergyRefusal, likeRefusal } from '../src/lib/named-food-clash'
 import { detectAllergenTags } from '../src/lib/onboarding-slots'
@@ -95,13 +95,24 @@ function main() {
   console.log('\n[6] The coach never promises what the app cannot check')
   const promised = withoutSafetyPromises('Great choice. Everything in your plan strictly avoids cross-contamination. Enjoy your dinner!')
   ok('the promise sentence is taken out and the app\'s line said once', promised.removed === 1 && !/strictly avoids/.test(promised.reply) && promised.reply.endsWith(NO_PROMISE_LINE) && /Great choice\./.test(promised.reply), promised)
-  for (const s of ['This meal is completely safe for you.', 'It is guaranteed gluten-free.', 'There is no risk of cross-contamination.', 'Your dinner is free from traces of nuts.', 'That curry is safe for a coeliac.']) ok(`a promise: "${s}"`, withoutSafetyPromises(s).removed === 1)
-  for (const s of ["I can't guarantee it's safe, so check the label.", 'Ingredients are filtered, not verified. Check labels if you have an allergy.', NO_PROMISE_LINE, 'Almond butter has tree nuts in it, and you have a tree-nut allergy, so I won\'t suggest it or add it to your meals.', 'Squat to a safe depth and keep your chest up.', 'Tamari is a good swap for soy sauce.']) ok(`left alone: "${s.slice(0, 50)}"`, withoutSafetyPromises(s).removed === 0, withoutSafetyPromises(s))
+  for (const s of ['This meal is completely safe for you.', 'It is guaranteed gluten-free.', 'There is no risk of cross-contamination.', 'Your dinner is free from traces of nuts.', 'That curry is safe for a coeliac.', 'Yes, certified gluten-free oats are safe for coeliacs.', 'Certified gluten-free oats are generally considered safe for people with coeliac disease, as long as the pack says so.', 'Those are safe for celiacs.']) ok(`a promise: "${s}"`, withoutSafetyPromises(s).removed === 1)
+  for (const s of ["I can't guarantee it's safe, so check the label.", 'Ingredients are filtered, not verified. Check labels if you have an allergy.', NO_PROMISE_LINE, 'Almond butter has tree nuts in it, and you have a tree-nut allergy, so I won\'t suggest it or add it to your meals.', 'Squat to a safe depth and keep your chest up.', 'Tamari is a good swap for soy sauce.', 'Some coeliacs react to oats even when the pack says gluten-free, so ask your GP or dietitian.', 'Oats are not safe for every coeliac, so check with your GP.']) ok(`left alone: "${s.slice(0, 50)}"`, withoutSafetyPromises(s).removed === 0, withoutSafetyPromises(s))
   ok('the rules that switch the check on include the three new ones', ['peanut-free', 'tree-nut-free', 'oat-free', 'nut-free', 'gluten-free'].every(r => ALLERGEN_RULES.includes(r)) && !ALLERGEN_RULES.includes('vegan'))
 
   console.log('\n[7] Traces and coeliac change what is SAID, never a filter')
   ok('traces: avoid adds a "may contain" line and no rule', labelLines(treeNut).length === 1 && /may contain/.test(labelLines(treeNut)[0]) && allergyRestrictions(treeNut).join() === 'tree-nut-free')
   ok('a coeliac gets the certified mark line; certified oats get their own', (() => { const l = labelLines(allergiesOf({ allergies: [{ allergen: 'gluten', coeliac: true, oats: 'certified' }] })); return l.length === 2 && /certified gluten-free mark/.test(l[0]) && /oats marked certified/.test(l[1]) })())
+  // OATS ON A GLUTEN-FREE DIET ARE SAID (the testers' report, 4 Dec 2026, S2 #18): the diet tick alone, no card, served
+  // regular oats with no word. His oats question stays open: oats are still served, the card's own line goes beside them.
+  ok('a gluten-free diet tick with no card gets the oats line on the shopping list', labelLines([], ['gluten-free']).join() === OATS_LABEL_LINE)
+  ok('...and a gluten record with oats unanswered too; "no oats" on the card does not (the filter keeps them out)', labelLines(allergiesOf({ allergies: [{ allergen: 'gluten' }] })).includes(OATS_LABEL_LINE) && !labelLines(allergiesOf({ allergies: [{ allergen: 'gluten', oats: 'avoid' }] }), ['gluten-free', 'oat-free']).includes(OATS_LABEL_LINE))
+  ok('...never without a gluten rule', !labelLines([], ['vegan']).includes(OATS_LABEL_LINE))
+  ok('a meal holds oats by the allergen word list\'s own oats: oats, porridge, granola, oatcakes, flapjacks, oat milk', mealHasOats(['105g rolled oats']) && mealHasOats(['40g porridge oats']) && mealHasOats(['50g granola']) && mealHasOats(['2 oatcakes']) && mealHasOats(['1 flapjack']) && mealHasOats(['250ml oat milk']) && !mealHasOats(['1 banana', '200g greek yoghurt']))
+  ok('...one definition: mealHasOats reads ALLERGEN_FOOD_PATTERNS[\'oat-free\']', /ALLERGEN_FOOD_PATTERNS\['oat-free'\]!\.test\(n\)/.test(readFileSync(join(ROOT, 'src/lib/allergies.ts'), 'utf8')))
+  {
+    const plan = readFileSync(join(ROOT, 'src/components/MealPlan.tsx'), 'utf8')
+    ok('Nutrition says the line under the meals when the day holds oats on a gluten-free diet', /const oatsLine = dietaryPreferences\.includes\('gluten-free'\) && !dietaryPreferences\.includes\('oat-free'\)[\s\S]{0,160}mealHasOats\(/.test(plan) && /\{oatsLine && <span[^>]*data-testid="oats-label-line">\{OATS_LABEL_LINE\}/.test(plan))
+  }
   ok('nothing recorded says nothing', labelLines([]).length === 0 && labelLines(allergiesOf({ allergies: [{ allergen: 'egg', traces: 'fine' }] })).length === 0)
 
   console.log('\n[8] It is wired, not only written')
@@ -119,7 +130,7 @@ function main() {
   ok('the coach is sent the record in words', /allergies:\s*allergiesOf\(profile\)\.map\(allergyLine\)/.test(chat) && /context\.allergies\.join\(/.test(coach))
   ok('Profile has the Allergies row above Diet and saves through the one save', profile.indexOf('label="Allergies"') > 0 && profile.indexOf('label="Allergies"') < profile.indexOf('label="Diet"') && /savePatch\(\{\s*allergies:\s*next\s*\}\)/.test(profile))
   ok('a save before the database step says so', /'allergies'(?:,\s*'[a-z_]+')*\]\s*as const\)\.some\(/.test(profile))
-  ok('the profile is loaded with the record, and the shopping list is handed its lines', /allergies:\s*allergiesOf\(\{\s*allergies:\s*profileRow\.allergies\s*\}\)/.test(app) && /labelLines=\{allergyLabelLines\(allergiesOf\(profile\)\)\}/.test(app) && /labelLines\.map\(/.test(grocery))
+  ok('the profile is loaded with the record, and the shopping list is handed its lines', /allergies:\s*allergiesOf\(\{\s*allergies:\s*profileRow\.allergies\s*\}\)/.test(app) && /labelLines=\{allergyLabelLines\(allergiesOf\(profile\),\s*mealRestrictionsOf\(profile\)\)\}/.test(app) && /labelLines\.map\(/.test(grocery))
   ok('the database step exists', existsSync(join(ROOT, 'supabase/migrations/20261118120000_add_allergies.sql')))
 
   console.log(`\n${ran} checks ran`)

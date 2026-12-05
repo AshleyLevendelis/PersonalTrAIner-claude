@@ -4,7 +4,9 @@ import { dayAndDate, justDayLabel } from '@/lib/offer-text'
 import { dayArgInHisWords, liftMissingToday } from '@/lib/said-day'
 import { bestFor } from '@/lib/hold-best'
 import { sportToOffer, sportIsOtherTraining, alreadyNoted } from '@/lib/sport-offer'
-import { healthConditionsOf, healthConditionsInWords, mealRestrictionsOf, noteForProfile, isPregnant, saidPregnant, PREGNANCY_TICK_WORDS } from '@/lib/health-conditions'
+import { dueDateAsked } from '@/lib/due-date-ask'
+import { healthConditionsOf, healthConditionsInWords, mealRestrictionsOf, noteForProfile, isPregnant, saidPregnant, PREGNANCY_TICK_WORDS, pregnancyWeeksOn, isHealthCondition } from '@/lib/health-conditions'
+import { conditionsSaid, conditionOfferName, HEALTH_CONDITION_OFFER_WORDS } from '@/lib/condition-offer'
 import { plainTyped } from '@/lib/typed-text'
 import { isRunningGoal, runningGoalLabel, raceDateWords, weeksBetween, reachableByRace, chooseRunningDays, raceDateMissing, RACE_DATE_QUESTION } from '@/lib/running'
 import { blockShape } from '@/lib/timer-engine'
@@ -21,7 +23,7 @@ import type { AddGroceryDaysResult } from '@/lib/grocery-store'
 import { weekdayLong, dayLabel } from '@/lib/day-labels'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
-import { Send, CheckCircle2, ArrowDown, RotateCcw, AlertCircle, Trash2, Mic, MessageCircle, PlayCircle, Timer, Camera, Reply, Copy, X } from 'lucide-react'
+import { Send, CheckCircle2, ArrowDown, RotateCcw, AlertCircle, Trash2, Mic, MessageCircle, PlayCircle, Timer, Camera, Reply, Copy, X, Play, Flag } from 'lucide-react'
 import { linkifyBareUrls, videosForMessage, withoutCantPlayVideos } from '@/lib/exercise-video'
 import { parseTimerSuggestion, type TimerSuggestion } from '@/lib/timer-engine'
 import { startLabel } from '@/lib/round-setup'
@@ -32,6 +34,12 @@ import { useShowNumbers } from '@/lib/show-numbers'
 import { sessionSetCount } from '@/lib/session-count'
 import { todayScreenCell, screenEatenKcal, coachTodayCalories } from '@/lib/coach-screen-numbers'
 import { tabHash } from '@/lib/app-route'
+import { parseSessionRequest, sessionLineFor, sessionButtonFor } from '@/lib/session-request'
+import { pastDayRefusal } from '@/lib/past-day'
+import { todayStartBlockedBy } from '@/lib/one-page'
+import { requestSessionFinish } from '@/lib/session-finish-channel'
+import { plannedSetProgress } from '@/lib/session-derive'
+import { isMovementPrepRow } from '@/lib/session-duration'
 import { readAloud } from '@/lib/read-aloud'
 import { ReportReplyButton } from '@/components/chat/ReportReplyButton'
 import { ListenButton } from '@/components/chat/ListenButton'
@@ -57,7 +65,7 @@ import { swapPoolMeal, setMealPick, getMealPicksForDate, clearMealPick, recordMe
 import { buildCoachEatenSummary, eatenWindow } from '@/lib/coach-eaten'
 import { buildCoachWeekReview, weekReviewDates } from '@/lib/coach-week-review'
 import { changeSinceStart } from '@/lib/weight-trend'
-import { getExerciseEntry, getExerciseId } from '@/lib/exercise-db'
+import { getExerciseEntry, getExerciseId, dayLiftPatterns, getVolumeRole } from '@/lib/exercise-db'
 import { createPendingAction, claimPendingAction, declinePendingAction, markExecuting, resolvePendingAction, getPendingAction, expireOldPendingActions, isWithinUndoWindow, undoWindowEndsAt, pendingWindowPassed, offerSurvivesFailedSave, type PendingActionReceipt } from '@/lib/pending-actions-store'
 import { APPEND_PROPOSAL_KINDS, INTENT_PROPOSAL_VERB, buildIntentProposal } from '@/lib/intent-proposal'
 import { buildWeighInProposal, executeWeighIn, WEIGH_IN_RECEIPT_HOLD_DETAIL, weighInCorrectionReceiptDetail, type WeighInPayload } from '@/lib/weigh-in-proposal'
@@ -79,6 +87,7 @@ import { isVolumeAdjustable } from '@/lib/volume-adjust'
 import { buildMealAdditionProposal, type MealAdditionPayload } from '@/lib/meal-addition'
 import { mealOnDay as mealOnDayFor } from '@/lib/meal-on-day'
 import { buildMealLogProposal, type MealLogPayload, type MealLogComputed } from '@/lib/meal-log-proposal'
+import { takeFoodLogHandoff, armFoodLogHandoff, handoffCardLine } from '@/lib/food-log-handoff'
 import { buildCustomMealProposal } from '@/lib/custom-meal'
 import { buildMealFoodAddProposal, withKnockOn } from '@/lib/meal-food-add'
 import type { MealKnockOnFn, MealKnockOn } from '@/lib/meal-knock-on'
@@ -107,6 +116,8 @@ import { planStartDate } from '@/lib/program-calendar'
 import { feelingAskedToday } from '@/lib/feeling-asked'
 import { parseTimerRequest, timerStartedLine, timerLineInReply, timerRunningLine, lengthLabel, type TimerRequest, type LiveTimer } from '@/lib/timer-request'
 import { whyInYourPlanFor } from '@/lib/why-in-plan'
+import { whyCardioInPlan, whyConditioningExercise } from '@/lib/why-cardio'
+import { isStartingOut } from '@/lib/starting-out'
 import { ask, whichOne, didNotSave, bestReadingOf, recordPhrase, weeksOnPlanSentence, turnedDownLine, whenSaid, NOT_LOADED_YET, WEEK_NOT_LOADED, RECEIPTS, RECEIPTS_UNDONE, SESSION_KIND_BLOCK_ADDED, sessionKindOtherDayDone, LOG_WORDS, OFFER_UNREACHABLE, SCOPE, MORE_MEALS, DAY_MOVE, REBALANCE, PLAN_RESTART, layoffCardLine, coachShortcutLabel, opensTodaysSession, READY_YES } from '@/lib/coach-voice'
 import { layoffStatus, NO_LAYOFF, easesWeights, type LayoffStatus } from '@/lib/layoff'
 import { buildCoachLiftDoses, coachLoadSourceKey, coachLoadSourceWords, liveLoadFactsFromCard, type LiveLoadFacts } from '@/lib/coach-load-source'
@@ -226,7 +237,7 @@ import { loadFeelContext, buildFeelBrief, feelRun, recordSessionFeel, readSessio
 import { useTrainingWeek, readTrainingWeeks } from '@/hooks/useTrainingWeek'
 import { lessonDue, lessonBrief, lessonTaughtIn, taughtFromRows, actionDataWithLesson, type TaughtLesson } from '@/lib/coach-lessons'
 import { pausedForDueDateOf } from '@/lib/plan-pause'
-import { asksWhatToday, todayAnswer, COACH_DOWN_LINE, COACH_ERROR_LINE, COACH_OFFLINE_LINE } from '@/lib/coach-down-answer'
+import { asksWhatToday, todayAnswer, safetyAnswerWhenDown, COACH_DOWN_LINE, COACH_ERROR_LINE, COACH_OFFLINE_LINE } from '@/lib/coach-down-answer'
 import { pickOpener, sessionMovements, missedYesterdayFrom, readLastOrdinaryKind, rememberOrdinaryKind, PLAN_UNKNOWN_TEXT, type Opener } from '@/lib/coach-opener'
 import { cleanReplyText, applyMessageBreaks, ACTION_TAG_RE, QUICK_REPLIES_RE } from '@/lib/reply-text'
 import { rowToMessage, addServerMessages } from '@/lib/chat-history-merge'
@@ -404,6 +415,8 @@ interface ChatAssistantProps {
   onEndAdaptation?: (id: string) => Promise<string | null>
   /** The rebuild offer — App asks, and only a yes rebuilds. Same road as Profile's. */
   onPlanInvalidated?: (invalidation: PlanInvalidation) => void
+  /** A profile answer the chat set was taken back: App withdraws its rebuild offer, or offers the rebuild back when the plan was rebuilt for it. */
+  onProfileAnswerUndone?: (before: Partial<UserProfile>, cardId: string) => 'withdrawn' | 'offered' | 'kept' | 'none'
   /**
    * The kit list's one controller (kit-change.ts) — the SAME object Profile's
    * ticks are handed, so a "no bands" said here and one ticked there are
@@ -647,7 +660,7 @@ const FOOD_OFFER_KINDS = new Set(['propose_meal_swap', 'propose_meal_addition', 
 /** How long a cleared chat can be put back (the app's other Undo lines use ten seconds or more). */
 const CLEAR_UNDO_MS = 10_000
 
-export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAdaptations = [], onAdaptationsChanged, onEndAdaptation, onPlanInvalidated, kitController = null, macros, exercisePlan, mesocycle, planCreatedAt, mealPlan, exerciseExclusions, latestWeightKg, targetWeightKg, onPlanUpdate, onLogsUpdated, onWeightLogged, onMesocycleUpdated, onProfileChanged, onGoalMealsNeedRebuild, mealRefit = null, onMealRefitConfirm, mealTopUp = null, emptyMeals = [], onMealTopUpStart, onMealTopUpConfirm, onRestartPlan, onPlanPause, onMealDayMovePlan, onMealDayMoveConfirm, onMealDayMoveUndo, onMealRebalance, onEatingOut, onMealKnockOn, onMealKnockOnMove, onMealSwapApplied, upcomingMeals, onUpcomingMealPickApplied, onMealOptionsChanged, onAddMealDayToGrocery, onRemoveMealDayFromGrocery, onFindMoreMealOptions, memoryFacts, memoryGoals, memoryContextFacts, onMemoryChanged, onOpenProfile, groceryItems, onGroceryChanged, onOpenGrocery, onWaterChanged, onStepsChanged, onOpenExercise, onOpenDashboard, dataVersion = 0, onAttentionChange, chatVisible = false, revealSpeed = DEFAULT_REVEAL_SPEED, pendingLoadSuggestions, headerAction, mealsElsewhere, freestyle, onMacroSplitChange, chosenMeals }: ChatAssistantProps) {
+export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAdaptations = [], onAdaptationsChanged, onEndAdaptation, onPlanInvalidated, onProfileAnswerUndone, kitController = null, macros, exercisePlan, mesocycle, planCreatedAt, mealPlan, exerciseExclusions, latestWeightKg, targetWeightKg, onPlanUpdate, onLogsUpdated, onWeightLogged, onMesocycleUpdated, onProfileChanged, onGoalMealsNeedRebuild, mealRefit = null, onMealRefitConfirm, mealTopUp = null, emptyMeals = [], onMealTopUpStart, onMealTopUpConfirm, onRestartPlan, onPlanPause, onMealDayMovePlan, onMealDayMoveConfirm, onMealDayMoveUndo, onMealRebalance, onEatingOut, onMealKnockOn, onMealKnockOnMove, onMealSwapApplied, upcomingMeals, onUpcomingMealPickApplied, onMealOptionsChanged, onAddMealDayToGrocery, onRemoveMealDayFromGrocery, onFindMoreMealOptions, memoryFacts, memoryGoals, memoryContextFacts, onMemoryChanged, onOpenProfile, groceryItems, onGroceryChanged, onOpenGrocery, onWaterChanged, onStepsChanged, onOpenExercise, onOpenDashboard, dataVersion = 0, onAttentionChange, chatVisible = false, revealSpeed = DEFAULT_REVEAL_SPEED, pendingLoadSuggestions, headerAction, mealsElsewhere, freestyle, onMacroSplitChange, chosenMeals }: ChatAssistantProps) {
   // "Show numbers" off (slice 4b): no calorie figure in the chat's own pills or cards (QA, 14 Nov 2026).
   const showNumbers = useShowNumbers()
   // NL logging (§3) writes through the SAME frozen session identity +
@@ -1275,6 +1288,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     const content = contentRef.current
     if (!content) return
     const observer = new ResizeObserver(() => {
+      // NOT WHILE THE CHAT IS HIDDEN (the testers' report, 4 Dec 2026, S2 #12): the tab stays mounted behind the others,
+      // so a resize fired with the chat 0px tall, anchorLongReply read "taller than the window", scrolled to -8 and
+      // marked the chat as left by him. Opened, it never followed down: a long chat opened at its OLDEST message.
+      if (!scrollRef.current || scrollRef.current.clientHeight === 0) return
       // A LONG REPLY STARTS AT HIS MESSAGE, NOT AT ITS END (17 Nov 2026). Replies now appear all at once ("All at
       // once"), so following the bottom jumped straight past his question and the start of the answer. When the reply
       // to his message is taller than the window, the window stops at his message, the answer below it, and "Jump to
@@ -2563,6 +2580,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
        * this one creates a misdated one.
        */
       current_local_date: todayStr,
+      // His offset from UTC, minutes east, so the server can tell a weigh-in typed for an earlier day (weigh-in-check.ts).
+      utc_offset_minutes: -getAppNow(profile.id).getTimezoneOffset(),
       current_time_formatted: currentTimeFormatted,
       workout_logged_today: workoutLoggedToday,
       trained_today: trainedToday,
@@ -2579,16 +2598,24 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       why_in_plan: (() => {
         // EVERY DAY'S OCCURRENCE, each with that day's own reason (the lead's review: the same drill can be on two days
         // for two reasons), read off the profile the pool is built from so an ease-off's rehab drill has its reason.
-        const out: { name: string; day: string; focus: string; reason: string | null; specific: boolean }[] = []
+        const out: { name: string; day: string; focus: string; reason: string | null; specific: boolean; cardio?: 'easy' | 'hard' }[] = []
+        // AND EVERY CARDIO SESSION (the lead's CSCS ruling, 5 Dec 2026: "why is zone 2 walk in my plan?" got a reason the
+        // app never gave): the plan's own reason for it, and whether it is easy aerobic work or hard (why-cardio.ts).
+        const who = { ...poolProfile, starting_out: isStartingOut(poolProfile) }
         // TODAY AND THE NEXT SIX DAYS FIRST (the lead's second review), so the cap never drops the days he asks about.
         const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
         const todayAt = WEEKDAYS.indexOf(nowForToday.toLocaleDateString('en-US', { weekday: 'long' }))
         const fromToday = (d: { day: string }) => (WEEKDAYS.indexOf(d.day) - todayAt + 7) % 7
-        for (const d of [...liveWeekDays].sort((a, b) => fromToday(a) - fromToday(b))) for (const e of d.exercises) {
-          if (out.length >= 60) break
-          const entry = getExerciseEntry(e.name)
-          const why = entry ? whyInYourPlanFor(entry, e, poolProfile) : null
-          out.push({ name: e.name, day: d.day, focus: d.focus, reason: why?.text ?? null, specific: why?.specific ?? false })
+        for (const d of [...liveWeekDays].sort((a, b) => fromToday(a) - fromToday(b))) {
+          for (const c of whyCardioInPlan(d, who, liveWeekDays)) if (out.length < 60) out.push({ ...c, day: d.day, focus: d.focus })
+          for (const e of d.exercises) {
+            if (out.length >= 60) break
+            const entry = getExerciseEntry(e.name)
+            const why = entry ? whyInYourPlanFor(entry, e, poolProfile) : null
+            // A conditioning exercise with no reason about HIM (not his swap, not for a joint on his list) takes the goal's.
+            if (entry && getVolumeRole(entry) === 'conditioning' && !why?.specific) { out.push({ ...whyConditioningExercise(e, d, who), day: d.day, focus: d.focus }); continue }
+            out.push({ name: e.name, day: d.day, focus: d.focus, reason: why?.text ?? null, specific: why?.specific ?? false })
+          }
         }
         return out
       })(),
@@ -2652,6 +2679,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       workout_split_preference: profile.workout_split_preference,
       display_name: profile.display_name || '',
       macros,
+      // THE APP'S OWN PER-MEAL BUDGETS (Builder E8, 4 Dec 2026): the coach's prompt had a hard-coded 25/35/30/10 copy,
+      // against his 24 Nov ruling (lunch = dinner). Sent from the function every meal screen sizes with; null with no targets.
+      slot_budgets: macros ? computeSlotBudgets(macros, profile.meals_per_day, profile.include_snacks, skipsBreakfast(profile)) : null,
       dietary_preferences: mealRestrictionsOf(profile),
       concurrent_activities: profile.concurrent_activities || [],
       // A RUNNING GOAL TO OFFER (his 14 Nov 2026 "Move it to the coach"): setup no longer asks it of someone who loves
@@ -2660,6 +2690,13 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       // WHAT A DOCTOR HAS SAID TO WATCH (health-conditions.ts, his 14 Nov 2026 ruling), in the app's own words.
       health_conditions: healthConditionsInWords(healthConditionsOf(profile)),
       pregnant: healthConditionsOf(profile).includes('pregnancy'),
+      // HER WEEK, ON ITS OWN LINE (AI testers, 4 Dec 2026: the coach said "because you are at 28 weeks" to a woman of about
+      // 25). It also rides in setup_answers, whose 1,500-character cut can drop it; null with no due date.
+      pregnancy_week: isPregnant(profile) ? pregnancyWeeksOn(profile.due_date ?? null, todayStr) : null,
+      // NO DUE DATE (his ruling 4 Dec 2026, "Assume later stage"): the plan assumes past 28 weeks; the coach may ask for
+      // the date once, and the app tells it whether it already has (due-date-ask.ts). Null when not pregnant.
+      due_date_known: isPregnant(profile) ? !!profile.due_date : null,
+      due_date_asked: isPregnant(profile) && !profile.due_date ? dueDateAsked(messages) : null,
       // The allergy card, in words (allergies.ts): what is recorded, the pen, traces.
       allergies: allergiesOf(profile).map(allergyLine),
       // A plan pause (his "Add a pause"): the coach never asks about a session while it holds.
@@ -2693,7 +2730,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       // THE SWAP LIST FOR TODAY'S EXERCISES rides inside the summary (frontend-only reach, like the header): the
       // coach picks from the Exercise tab's own list instead of from memory (coach exam, 7 Nov 2026).
       exercise_summary: exerciseSummary && todayRow && !todayMovedTo
-        ? [exerciseSummary, swapOptionsBlock(todayRow.exercises.map(e => e.name), { profile: poolProfile, exclusions: exerciseExclusions, soft: compileSoftExercisePreferences(memoryFacts) })].filter(Boolean).join('\n\n')
+        ? [exerciseSummary, swapOptionsBlock(todayRow.exercises.map(e => e.name), { profile: poolProfile, exclusions: exerciseExclusions, soft: compileSoftExercisePreferences(memoryFacts), dayPatterns: dayLiftPatterns(todayRow.exercises.map(e => e.name)) })].filter(Boolean).join('\n\n')
         : exerciseSummary,
       steps_summary: stepsSummary,
       water_summary: waterSummary,
@@ -3588,13 +3625,13 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     // lacks, an injury, her avoid list) or an unloaded one for a loaded lift becomes the list's first. Her own
     // named choice is never touched.
     const pick = coachEntry
-      ? coachSwapPick({ picked: coachEntry.name, outgoing: oldEx.name, userSaid, profile: poolProfile, exclusions: exerciseExclusions, soft: compileSoftExercisePreferences(memoryFacts) })
+      ? coachSwapPick({ picked: coachEntry.name, outgoing: oldEx.name, userSaid, profile: poolProfile, exclusions: exerciseExclusions, soft: compileSoftExercisePreferences(memoryFacts), dayPatterns: dayLiftPatterns(day.exercises.map(e => e.name)) })
       : null
     const newEntry = pick ? getExerciseEntry(pick.name) : undefined
     // A name the catalogue does not have is ANSWERED (runs 7-10, H33): the nearest names and the alternatives his
     // kit and injuries allow, each a tap, and a tap to change the kit. Never "try another name".
     if (!newEntry) {
-      return { ok: false, reason: swapNameFallback({ typed: newItem, oldExercise: oldEx.name, resolution: newResolved, profile: poolProfile, exclusions: exerciseExclusions }).text }
+      return { ok: false, reason: swapNameFallback({ typed: newItem, oldExercise: oldEx.name, resolution: newResolved, profile: poolProfile, exclusions: exerciseExclusions, dayPatterns: dayLiftPatterns(day.exercises.map(e => e.name)) }).text }
     }
     // A NEAR-COPY HE NAMES GOES IN, WITH A NOTE (his ruling 28 Nov 2026, "Yes, with a note"; it reverses 3 Nov's
     // "Searchable, log-only" for swapping): priced from the lift it is a version of, the card naming the plan's own
@@ -3894,6 +3931,30 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
           ],
           reversible: true,
         },
+      }
+    }
+    if (kind === 'propose_profile_answer') {
+      // TEN PROFILE ANSWERS (Batch 2 item 3): the value from his words against Profile's own options, or what to ask.
+      const { planProfileAnswer } = await import('@/lib/coach-routes/profile-answer')
+      const plan = planProfileAnswer(profile, rawArgs.field, rawArgs.value, userSaid)
+      if (!plan.ok) return { refusal: plan.reason }
+      return {
+        scopeKey: `${profile.id}:propose_profile_answer:${plan.field}`,
+        preconditions: {},
+        payload: { field: plan.field, patch: plan.patch, before: plan.before, lead: plan.lead, ...(plan.cuisines ? { cuisines: plan.cuisines } : {}) },
+        diff: { lead: plan.lead, rows: plan.rows, reversible: true },
+      }
+    }
+    if (kind === 'propose_water_target') {
+      // THE AMOUNT IS HIS (Batch 2 item 2): read from his words, never the model's number; saved through Nutrition's own save.
+      const { planWaterTarget } = await import('@/lib/coach-routes/water-target')
+      const plan = planWaterTarget(profile.water_target_ml ?? null, userSaid)
+      if (!plan.ok) return { refusal: plan.reason }
+      return {
+        scopeKey: `${profile.id}:propose_water_target`,
+        preconditions: { ml: plan.ml },
+        payload: { ml: plan.ml, before: plan.before },
+        diff: { lead: plan.lead, rows: plan.rows, reversible: true },
       }
     }
     if (kind === 'propose_macro_split') {
@@ -6400,6 +6461,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       preconditions: { paused: pausedNow },
       payload: { pause },
       diff: {
+        // Already a question in the app's words: ask() says it as written (it read "Want me to Pause your plan ... resume?").
         lead: ask(pause ? PAUSE_WORDS.offerPause : PAUSE_WORDS.offerResume),
         rows: [{ field: 'Plan', before: pause ? 'Running' : 'Paused', after: pause ? 'Paused from today' : 'Running from today' }],
         unchanged: [PAUSE_WORDS.unchanged],
@@ -7135,6 +7197,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     const date = typeof args.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(args.date)
       ? args.date
       : activeSession.date
+    // THE WEEK'S BOUND, AT THE CONFIRM (the lead's second review): never a day ahead or more than a week back.
+    const refusal = pastDayRefusal(date, activeSession.date)
+    if (refusal) return { text: refusal }
 
     try {
       // THE PRE-IMAGE, read before the write. Undo has to put back what was
@@ -7631,7 +7696,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       // EVERY OFFER PASSES ONE CHECKPOINT (stage 1, docs/plans/coach-reaches-everything.md): the coach's server already
       // refuses an offer his words cannot license and answers in words; this is the same rule (offer-rules.ts) held on
       // the phone too, so a coach that has not been redeployed still cannot build the card. The app's sentence here.
-      const wordsProblem = offerWordsProblem(result.proposal.kind, userSaid, { hedged: isHedged(userSaid ?? ''), scope: result.proposal.rawArgs?.scope, cookedForMe: result.proposal.rawArgs?.cooked_for_me, priorCoach: [...messages].reverse().find(m => m.role === 'assistant' && !!m.content?.trim() && !m.receipt && !m.pendingAction)?.content ?? null, recentUser: exchangeUserTurns(messages.filter(m => !!m.content?.trim() && !m.receipt && !m.pendingAction && m.content !== userSaid).slice(-12).map(m => ({ role: m.role, content: m.content, recent: !m.created_at || Date.now() - new Date(m.created_at).getTime() < 30 * 60_000 })), userSaid) })
+      const wordsProblem = offerWordsProblem(result.proposal.kind, userSaid, { hedged: isHedged(userSaid ?? ''), scope: result.proposal.rawArgs?.scope, cookedForMe: result.proposal.rawArgs?.cooked_for_me, liftedToday: trainedTodayFacts(getLocalDateString(getAppNow(profile.id))).workoutLoggedToday, today: getLocalDateString(getAppNow(profile.id)), date: result.proposal.rawArgs?.date, priorCoach: [...messages].reverse().find(m => m.role === 'assistant' && !!m.content?.trim() && !m.receipt && !m.pendingAction)?.content ?? null, recentUser: exchangeUserTurns(messages.filter(m => !!m.content?.trim() && !m.receipt && !m.pendingAction && m.content !== userSaid).slice(-12).map(m => ({ role: m.role, content: m.content, recent: !m.created_at || Date.now() - new Date(m.created_at).getTime() < 30 * 60_000 })), userSaid) })
 
       if (wordsProblem) {
         refusal = wordsProblem.say
@@ -7733,14 +7798,22 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         // slot, real numbers, and the same coverage floor every generated meal
         // has to pass — and refuses rather than logging a number too low to
         // trust.
+        // THE + SHEET'S HAND-OFF (batch 1 review, 4 Dec 2026; narrowed 3B): an estimate he asked for from "It's not listed"
+        // is filed under the meal and day he picked there, as an extra, the same as the screen's own log. TAKEN by this
+        // card, whatever then happens to it, so it never reaches a later log.
+        const handoff = takeFoodLogHandoff(profile.id)
         const logged = buildMealLogProposal({
-          rawArgs: result.proposal.rawArgs,
+          rawArgs: handoff ? { ...result.proposal.rawArgs, meal_slot: handoff.slot } : result.proposal.rawArgs,
           computed: (result.proposal as { computed?: MealLogComputed }).computed ?? { kcal: NaN, protein: NaN, carbs: NaN, fat: NaN },
           assumptions: (result.proposal as { assumptions?: string[] }).assumptions ?? [],
           profileId: profile.id,
           todayDate: getSessionDateContext(profile.id).date,
         })
-        if (logged.ok) built = { scopeKey: logged.scopeKey, preconditions: logged.preconditions, payload: logged.payload as unknown as Record<string, unknown>, diff: logged.diff }
+        if (logged.ok) built = {
+          scopeKey: logged.scopeKey, preconditions: logged.preconditions,
+          payload: (handoff ? { ...logged.payload, date: handoff.date, asExtra: true } : logged.payload) as unknown as Record<string, unknown>,
+          diff: handoff ? { ...logged.diff, implications: [...(logged.diff.implications ?? []), { severity: 'info' as const, text: handoffCardLine(handoff.slot) }] } : logged.diff,
+        }
         else refusal = logged.reason
       } else if (result.proposal.kind === 'propose_meal_food_add' && result.proposal.rawArgs) {
         // A food JOINING a meal already on the plan. Ashley, 3 Sep 2026:
@@ -8149,7 +8222,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         const weighIn = buildWeighInProposal(profile.id, result.proposal.rawArgs, await getWeighInPicture(profile.id))
         if (weighIn) built = { scopeKey: weighIn.scopeKey, preconditions: weighIn.preconditions, payload: weighIn.payload as unknown as Record<string, unknown>, diff: weighIn.diff }
         else refusal = "That weight doesn't look right — could you give it to me in kilograms (e.g. 86.4)?"
-      } else if (['propose_meals_elsewhere', 'propose_freestyle_day', 'propose_cardio_days', 'propose_macro_split'].includes(result.proposal.kind)) {
+      } else if (['propose_meals_elsewhere', 'propose_freestyle_day', 'propose_cardio_days', 'propose_macro_split', 'propose_water_target', 'propose_profile_answer'].includes(result.proposal.kind)) {
         const route = await buildRouteCard(result.proposal.kind, result.proposal.rawArgs ?? {}, userSaid)
         if ('refusal' in route) refusal = route.refusal
         else built = { scopeKey: route.scopeKey, preconditions: route.preconditions, payload: route.payload, preImage: route.preImage, diff: route.diff }
@@ -8203,6 +8276,50 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         const sd = await buildSessionDeleteProposal(result.proposal.rawArgs)
         if (sd.ok) built = { scopeKey: sd.scopeKey, preconditions: sd.preconditions, payload: sd.payload as unknown as Record<string, unknown>, diff: sd.diff }
         else refusal = sd.reason
+      } else if (result.proposal.kind === 'propose_log_remove') {
+        // A MEAL, FOOD OR WATER ENTRY OFF TODAY'S LOG (Batch 2 item 1): which, from his words and today's own logs.
+        const { decideLogRemove, LOG_REMOVE_WORDS } = await import('@/lib/log-remove-chat')
+        const { readLogsForDate } = await import('@/lib/water-store')
+        const date = activeSession.date
+        // AN UNEXPECTED 'what' IS NOT A MEAL (the lead's review, 5 Dec 2026): only 'meal', 'food' and 'water' are read.
+        const rawWhat = String(result.proposal.rawArgs?.what ?? '').toLowerCase()
+        const what: 'meal' | 'water' | null = rawWhat === 'water' ? 'water' : rawWhat === 'meal' || rawWhat === 'food' ? 'meal' : null
+        // A MEAL READ THAT DID NOT REACH THE SERVER IS SAID (the lead's re-review): never "no meals logged" off a cold cache.
+        const { readTodayLedger } = await import('@/lib/meal-store')
+        const mealRead = what === 'meal' ? await readTodayLedger(profile.id, date, macros ?? { calories: 0, protein: 0, carbs: 0, fat: 0 }).catch(() => null) : null
+        const events = what === 'meal' ? (mealRead?.fromServer ? mealRead.ledger.events : null) : []
+        // A FAILED WATER READ IS SAID, never read as "no water logged" (readLogsForDate says whether the database answered).
+        const waterRead = what === 'water' ? await readLogsForDate(profile.id, date).catch(() => ({ rows: [], readFailed: true })) : { rows: [], readFailed: false }
+        const water = waterRead.readFailed ? null : waterRead.rows
+        if (what === null) refusal = 'Which do you want taken off today\'s log: a meal, a food or a water entry?'
+        else if (events === null || water === null) refusal = "I couldn't read today's log just now. Try again in a moment."
+        else {
+          const d = decideLogRemove({ what, item: String(result.proposal.rawArgs?.item ?? ''), userSaid: userSaid ?? '', events, water })
+          if (d.kind === 'ask') refusal = d.say
+          else built = {
+            scopeKey: `${profile.id}:propose_log_remove:${date}:${d.kind === 'meal' ? d.events.map(e => e.clientId).join(',') : d.row.id}`,
+            preconditions: {},
+            payload: d.kind === 'meal'
+              ? { what: 'meal', date, line: d.line, events: d.events as unknown as Record<string, unknown>[] }
+              : { what: 'water', date, line: d.line, row: d.row as unknown as Record<string, unknown>, sameAmount: water.filter(r => r.amount_ml === d.row.amount_ml).length },
+            diff: { lead: LOG_REMOVE_WORDS.lead(d.line), rows: [], reversible: true },
+          }
+        }
+      } else if (result.proposal.kind === 'propose_set_delete') {
+        // ONE SET OFF TODAY'S LOG (Batch 2 item 4): which set, from his words and today's own log, or what to ask.
+        const { decideSetDelete, SET_DELETE_WORDS } = await import('@/lib/set-delete-chat')
+        const d = decideSetDelete({ exercisePhrase: String(result.proposal.rawArgs?.exercise ?? ''), userSaid: userSaid ?? '', todayLogs: activeSession.logs })
+        if (d.kind === 'ask') refusal = d.say
+        else {
+          const r = d.row
+          const key = { exerciseId: r.exercise_id ?? '', setNumber: r.set_number, isWarmup: !!r.is_warmup, dropIndex: r.drop_index ?? 0 }
+          built = {
+            scopeKey: `${profile.id}:propose_set_delete:${activeSession.date}:${key.exerciseId}:${key.setNumber}:${key.isWarmup}:${key.dropIndex}`,
+            preconditions: {},
+            payload: { date: activeSession.date, key, line: d.line, row: r as unknown as Record<string, unknown> },
+            diff: { lead: SET_DELETE_WORDS.lead(d.line), rows: [], reversible: true },
+          }
+        }
       } else if (result.proposal.kind === 'propose_cardio_remove' && result.proposal.rawArgs) {
         const cr = await buildCardioRemoveProposal(result.proposal.rawArgs)
         if (cr.ok) built = { scopeKey: cr.scopeKey, preconditions: cr.preconditions, payload: cr.payload as unknown as Record<string, unknown>, diff: cr.diff }
@@ -8588,6 +8705,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     sendingPhotoRef.current = photo
     setPhoto(null)
     const userText = photo ? photoMessageText(plainTyped(input.trim())) : plainTyped(input.trim())
+    // The + sheet's "Ask the coach to estimate it": armed only by its own ask, as it stands (food-log-handoff.ts, 3B).
+    armFoodLogHandoff(userText)
     const now = new Date().toISOString()
     // A REPLY TO ONE MESSAGE (22 Nov 2026, chat-reply.ts): the quote goes with this message and the strip closes.
     const reply = replyingTo
@@ -8662,6 +8781,40 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       if (profile.id) {
         void supabase.from('chat_messages').insert({ ...(lineId ? { id: lineId } : {}), profile_id: profile.id, role: 'assistant', content: line, status: 'complete' })
           .then(({ error }) => { if (error) console.error('timer request: the line was not saved', error) })
+      }
+      return
+    }
+
+    // START OR FINISH TODAY'S SESSION (tidy-up item 13, his ruling 4 Dec 2026): answered by the app, with a button.
+    // A REPLY TO ONE MESSAGE IS THE COACH'S (the lead's second review, nit 14): "finish my session" quoting a message
+    // is about that message, so the app does not answer it itself.
+    const sessionAsk = reply ? null : parseSessionRequest(userText)
+    if (sessionAsk) {
+      persistUserMessage(userText, sent)
+      const working = (todayPlan?.exercises ?? []).filter(ex => !isMovementPrepRow(ex)).map(ex => ({ id: ex.id, name: ex.name, sets: ex.sets }))
+      const progress = plannedSetProgress(activeSession.logs, working)
+      // HOME'S OWN READING OF TODAY (the lead's review, 5 Dec 2026): the same cell, the same block, a planned walk or cardio
+      // counted as a session (dayHasSession), a moved session named.
+      const todayCell = trainingWeek.days.find(d => d.date === activeSession.date)
+      const sessionDay = !todayMovedTo && dayHasSession(todayResolved.day) ? todayResolved.day : undefined
+      const line = sessionLineFor(sessionAsk, {
+        status: activeSession.status,
+        focus: sessionDay?.focus ?? null,
+        activityOnly: !!sessionDay && !todayPlan,
+        done: progress.done, planned: progress.planned,
+        blockedBy: todayStartBlockedBy(todayCell),
+        swappedFor: todayCell?.swappedForActivity || todayCell?.swappedLine || null,
+        dueDatePauseLine: pausedForDueDateOf(profile.id) ? PAUSE_WORDS.dueDateLine : null,
+        movedTo: todayMovedTo?.dayName ?? null,
+        unknown: !trainingWeek.readOk,
+      })
+      const lineId = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : undefined
+      // Stamped on the APP's clock, so the line's date is the day it answered (its button works on that day only).
+      const lineAt = getAppNow(profile.id).toISOString()
+      setMessages(prev => [...prev, { id: lineId, role: 'assistant' as const, content: line, status: 'complete' as const, created_at: lineAt }])
+      if (profile.id) {
+        void supabase.from('chat_messages').insert({ ...(lineId ? { id: lineId } : {}), profile_id: profile.id, role: 'assistant', content: line, status: 'complete', created_at: lineAt })
+          .then(({ error }) => { if (error) console.error('session request: the line was not saved', error) })
       }
       return
     }
@@ -8771,9 +8924,13 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         const homeToday = trainingWeek.days.find(d => d.date === activeSession.date)
         responseText = `${todayAnswer(homeToday!.session ?? null, homeToday!.movedTo?.dayName ?? null, { state: homeToday!.state, swappedFor: homeToday!.swappedForActivity ?? homeToday!.swappedLine ?? null, pausedForDueDate: pausedForDueDateOf(profile.id) })}\n\n_${COACH_DOWN_LINE}_`
       } else {
-        responseText = isTimeout
+        const errorLine = isTimeout
           ? `_That took too long to answer. ${COACH_ERROR_LINE.replace(/^Your coach can't answer right now\. /, '')}_`
           : `_${displayMessage}_`
+        // A RED FLAG IS NEVER ONLY AN ERROR (the testers' report, 4 Dec 2026, S1): the app says the safety part itself,
+        // above the error line. The retry stays armed so the coach's own triage still gets the message.
+        const safety = safetyAnswerWhenDown(userText, { pregnant: isPregnant(profile) })
+        responseText = safety ? `${safety}\n\n${errorLine}` : errorLine
         setLastFailedInput(userText)
       }
     }
@@ -8889,15 +9046,20 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     // holiday" got "have a fantastic holiday" and nothing paused. When the turn carried no card, the app raises the one
     // the words asked for. Nothing changes until it is tapped.
     let sportCard = false
+    const pauseOffer = !failed && !pendingAction && asksToPause(userText) ? buildPlanPauseProposal({ action: 'pause', origin_verbatim_quote: userText }) : null
     if (!failed && !pendingAction) {
       if (saidPregnant(userText) && !isPregnant(profile)) await offerFromApp('propose_pregnancy_tick', buildPregnancyTickProposal(userText))
       // "I'M ALLERGIC TO TREE NUTS" offers the allergy card (his ruling 15 Nov 2026); never saved silently.
       else if (allergensSaid(userText).some(x => !allergiesOf(profile).some(r => r.allergen === x))) {
         await offerFromApp('propose_allergy_record', buildAllergyRecordProposal(userText, allergensSaid(userText).filter(x => !allergiesOf(profile).some(r => r.allergen === x))))
       }
-      else if (asksToPause(userText) && !profile.plan_paused_since) {
-        const pp = buildPlanPauseProposal({ action: 'pause', origin_verbatim_quote: userText })
-        if (pp.ok) await offerFromApp('propose_plan_pause', pp)
+      // WHAT HE ASKED FOR COMES FIRST (the lead's review, 5 Dec 2026): "I have high blood pressure, pause my plan" had
+      // got only the condition card and no pause. An explicit pause is the request, so that turn offers the pause only;
+      // the condition is not offered then, and is offered the next time he says he has it.
+      else if (asksToPause(userText) && !profile.plan_paused_since && pauseOffer?.ok) await offerFromApp('propose_plan_pause', pauseOffer)
+      // A CONDITION A DOCTOR SAID TO WATCH (his ruling 4 Dec 2026, "Offer it"): offered, never saved silently.
+      else if (conditionsSaid(userText).some(c => !healthConditionsOf(profile).includes(c))) {
+        await offerFromApp('propose_health_condition', buildHealthConditionProposal(userText, conditionsSaid(userText).filter(c => !healthConditionsOf(profile).includes(c))))
       }
       // "I DO MUAY THAI TUESDAYS AND THURSDAYS" offers other training, read off the same seeded rebuild trial as the
       // coach's own card (device test W5); never only a memory note.
@@ -8945,6 +9107,24 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         lead: ask(ALLERGY_OFFER_WORDS.offer(names)),
         rows: [{ field: 'Allergies', before: allergiesOf(profile).map(allergyLine).join('; ') || 'None recorded', after: [...allergiesOf(profile), ...records].map(allergyLine).join('; ') }],
         unchanged: [ALLERGY_OFFER_WORDS.unchanged],
+        rationale: said,
+        reversible: false,
+      },
+    }
+  }
+
+  /** "Add high blood pressure?": a condition on Profile's list, said in the chat (his ruling 4 Dec 2026, "Offer it"). */
+  const buildHealthConditionProposal = (said: string, codes: string[]) => {
+    const names = codes.map(conditionOfferName)
+    const after = healthConditionsInWords([...healthConditionsOf(profile), ...codes])
+    return {
+      scopeKey: `${profile.id}:propose_health_condition`,
+      preconditions: {},
+      payload: { codes } as Record<string, unknown>,
+      diff: {
+        lead: ask(HEALTH_CONDITION_OFFER_WORDS.offer(names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0])),
+        rows: [{ field: 'What a doctor has said to watch', before: healthConditionsInWords(healthConditionsOf(profile)) || 'Nothing', after }],
+        unchanged: [PREGNANCY_TICK_WORDS.unchanged],
         rationale: said,
         reversible: false,
       },
@@ -9147,6 +9327,20 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         const ledger = await getTodayLedger(profile.id, getSessionDateContext(profile.id).date, macros)
         return Object.entries(loggedEventsBySlot(ledger.events)).filter(([, ev]) => (ev?.length ?? 0) > 0).map(([slot]) => slot)
       },
+      liveProfile: profile as unknown as Record<string, unknown>,
+      setLogsToday: activeSession.logs,
+      mealEventsToday: async () => {
+        if (!profile.id) return null
+        const { readTodayLedger } = await import('@/lib/meal-store')
+        const read = await readTodayLedger(profile.id, activeSession.date, macros ?? { calories: 0, protein: 0, carbs: 0, fat: 0 }).catch(() => null)
+        return read?.fromServer ? read.ledger.events.map(e => ({ clientId: e.clientId, eventType: e.eventType })) : null
+      },
+      waterRowsToday: async () => {
+        if (!profile.id) return null
+        const { readLogsForDate } = await import('@/lib/water-store')
+        const r = await readLogsForDate(profile.id, activeSession.date)
+        return r.readFailed ? null : r.rows
+      },
     }))
 
     // EVERY non-claimed outcome has to change the card. This used to handle
@@ -9281,23 +9475,18 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         profileId: payload.profileId,
         date: payload.date,
         slot: payload.slot,
-        eventType: 'confirmed',
+        // An extra under its meal when it came from the + sheet's hand-off, never that meal eaten (batch 1 review).
+        eventType: payload.asExtra ? 'extra' : 'confirmed',
         mealName: payload.mealName,
         macros: payload.macros,
         source: 'chat',
       })
-      receipt = { landed: [`${payload.slot}: ${payload.mealName} — ${payload.macros.kcal} kcal`], failed: [] }
+      // AN UNDO ON THIS RECEIPT (Batch 2 item 1, the lead's ask, his "Undo line" pattern): it voids exactly the event this
+      // tap wrote, the way the meal row's circle takes a log off. The event's id rides on the receipt for the Undo.
+      receipt = { landed: [`${payload.slot}: ${payload.mealName} — ${payload.macros.kcal} kcal`], failed: [], mealEventId: event.clientId }
       title = 'Logged'
       rows = [{ label: payload.slot, detail: `${payload.mealName} · ${payload.macros.kcal} kcal` }]
-      void event
-      // NO UNDO ON THIS RECEIPT, deliberately and for now. The confirmation
-      // card IS the safety mechanism Ashley asked for — nothing is written
-      // until she taps — and the ledger's undo already exists where meals are
-      // managed: the Nutrition tab voids the event (meal_events is append-only,
-      // so undo is a void and never a delete). Wiring a second undo path
-      // through the receipt's single opaque token is real work and belongs in
-      // its own change, not bolted onto this one half-done.
-      //
+      undoToken = row.id
       // recordMealEvent has already notified every meal-store listener, and
       // this component subscribes, so the coach's own view of the day updates
       // without a refetch.
@@ -9444,6 +9633,21 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       rows = ok ? [{ label: added.map(allergyLine).join('; '), detail: ALLERGY_OFFER_WORDS.done }] : []
       undoToken = undefined
       if (ok) onProfileChanged({ allergies: next })
+    } else if (row.kind === 'propose_health_condition') {
+      // The same column Profile's taps write, and the same rebuild offer (a condition caps the plan's effort).
+      const codes = Array.isArray(row.payload?.codes) ? (row.payload.codes as unknown[]).filter((c): c is string => typeof c === 'string' && isHealthCondition(c) && c !== 'pregnancy') : []
+      const next = [...new Set([...healthConditionsOf(profile), ...codes])]
+      const { error } = codes.length ? await supabase.from('fitness_profiles').update({ health_conditions: next }).eq('id', profile.id) : { error: { message: 'nothing to add' } }
+      const ok = !error
+      receipt = ok ? { landed: codes.map(conditionOfferName), failed: [] } : { landed: [], failed: [{ op: 'propose_health_condition', error: HEALTH_CONDITION_OFFER_WORDS.failed }] }
+      title = ok ? RECEIPTS['propose_health_condition'].done : RECEIPTS['propose_health_condition'].failed
+      rows = ok ? [{ label: codes.map(c => { const n = conditionOfferName(c); return n.charAt(0).toUpperCase() + n.slice(1) }).join(', '), detail: HEALTH_CONDITION_OFFER_WORDS.done }] : []
+      undoToken = undefined
+      if (ok) {
+        onProfileChanged({ health_conditions: next })
+        const offer = detectPlanInvalidation(profile, { health_conditions: next })
+        if (offer) onPlanInvalidated?.(offer)
+      }
     } else if (row.kind === 'propose_pregnancy_tick') {
       // The same column and the same rebuild offer as Profile's tick (one switch, two roads).
       const next = [...new Set([...healthConditionsOf(profile), 'pregnancy'])]
@@ -9811,6 +10015,39 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       rows = receipt.landed.map(line => { const [label, detail] = line.split(': '); return { label, detail } })
       // A half-saved plan keeps its Undo: putting everything back is the clean way out.
       undoToken = countSaved ? row.id : undefined
+    } else if (row.kind === 'propose_profile_answer') {
+      // WHAT PROFILE'S savePatch RUNS: the invalidation read against the profile as it was, the write, the screens
+      // following, and Profile's own rebuild offer once the write has landed (experience, recovery, conditioning).
+      const { PROFILE_ANSWER_WORDS } = await import('@/lib/coach-routes/profile-answer')
+      const { updateProfileField } = await import('@/lib/profile-store')
+      const p = row.payload as { patch: Partial<UserProfile>; lead: string; cuisines?: import('@/lib/coach-routes/profile-answer').CuisineChange }
+      // CUISINES FROM THE LIST AS IT IS AT THE TAP (the lead's review, 5 Dec 2026): one added on Profile since the card
+      // is kept, never written over with the card's copy of the list.
+      let patch = p.patch
+      if (p.cuisines) { const { applyCuisineChange } = await import('@/lib/coach-routes/profile-answer'); patch = { favorite_cuisines: applyCuisineChange(profile.favorite_cuisines, p.cuisines) } }
+      const invalidation = detectPlanInvalidation(profile, patch)
+      let ok = false
+      try { await updateProfileField(profile.id, patch); ok = true } catch (err) { console.error('chat: the profile answer did not save', err) }
+      // The offer carries this card's id, so App keeps a rebuild made from it apart from any other (the lead's re-review).
+      if (ok) { onProfileChanged(patch); if (invalidation) onPlanInvalidated?.({ ...invalidation, fromChatCard: row.id }) }
+      const line = ok ? PROFILE_ANSWER_WORDS.done(p.lead) : PROFILE_ANSWER_WORDS.failed
+      receipt = ok ? { landed: [line], failed: [] } : { landed: [], failed: [{ op: row.kind, error: line }] }
+      title = ok ? RECEIPTS['propose_profile_answer'].done : RECEIPTS['propose_profile_answer'].failed
+      rows = ok ? [{ label: line, detail: '' }] : []
+      undoToken = ok ? row.id : undefined
+    } else if (row.kind === 'propose_water_target') {
+      // THE SCREEN'S OWN SAVE (Nutrition's Edit calls the same setWaterTargetMl), and the profile the screens read follows.
+      const { setWaterTargetMl } = await import('@/lib/water-store')
+      const { WATER_TARGET_WORDS, waterAmountWords } = await import('@/lib/coach-routes/water-target')
+      const ml = Number((row.payload as Record<string, unknown>).ml)
+      let ok = false
+      try { await setWaterTargetMl(profile.id, ml); ok = true } catch (err) { console.error('chat: the water target did not save', err) }
+      if (ok) onProfileChanged({ water_target_ml: ml })
+      const line = ok ? WATER_TARGET_WORDS.done(waterAmountWords(ml)) : WATER_TARGET_WORDS.failed
+      receipt = ok ? { landed: [line], failed: [] } : { landed: [], failed: [{ op: row.kind, error: line }] }
+      title = ok ? RECEIPTS['propose_water_target'].done : RECEIPTS['propose_water_target'].failed
+      rows = ok ? [{ label: line, detail: '' }] : []
+      undoToken = ok ? row.id : undefined
     } else if (row.kind === 'propose_meals_elsewhere' || row.kind === 'propose_freestyle_day' || row.kind === 'propose_macro_split') {
       // ITEM 1: THE SCREEN'S OWN WRITE, through the controller or save App passed (the same one Profile or Nutrition uses).
       const p = row.payload as Record<string, unknown>
@@ -9987,6 +10224,48 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       rows = r.ok ? [{ label: `${payload.title}'s session`, detail: `${r.deleted.working} set${r.deleted.working === 1 ? '' : 's'}` }] : []
       undoToken = r.ok || partial ? row.id : undefined
       if (r.ok || partial) onLogsUpdated?.()
+    } else if (row.kind === 'propose_log_remove') {
+      // THE SCREENS' OWN TAKE-OFFS: the meal row's circle voids its events (voidMealEvents), the water entry's delete
+      // removes its row (deleteLog). Both stores notify their screens.
+      const { LOG_REMOVE_WORDS } = await import('@/lib/log-remove-chat')
+      const p = row.payload as { what: 'meal' | 'water'; line: string; events?: { clientId: string }[]; row?: Record<string, unknown> }
+      let ok = false
+      try {
+        if (p.what === 'meal') {
+          const { voidMealEvents } = await import('@/lib/meal-store')
+          ok = await voidMealEvents((p.events ?? []).map(e => e.clientId))
+        } else {
+          const { deleteLog } = await import('@/lib/water-store')
+          deleteLog(p.row as unknown as import('@/lib/water-store').WaterLogRow); ok = true
+        }
+      } catch (err) { console.error('chat: the log did not come off', err) }
+      if (ok) { bumpOwnWrites(); onLogsUpdated?.() }
+      receipt = ok ? { landed: [p.line], failed: [] } : { landed: [], failed: [{ op: 'propose_log_remove', error: LOG_REMOVE_WORDS.failed }] }
+      title = ok ? RECEIPTS['propose_log_remove'].done : RECEIPTS['propose_log_remove'].failed
+      rows = ok ? [{ label: LOG_REMOVE_WORDS.done(p.line), detail: '' }] : []
+      undoToken = ok ? row.id : undefined
+    } else if (row.kind === 'propose_set_delete') {
+      // THE GRID'S OWN DELETE (SetGrid's handleDeleteSet calls the same deleteSet with the row's own kind), then the same
+      // refresh, so every screen reading today's sets follows. Only while the set is still on today's log.
+      const { SET_DELETE_WORDS } = await import('@/lib/set-delete-chat')
+      const p = row.payload as { date: string; key: { exerciseId: string; setNumber: number; isWarmup: boolean; dropIndex: number }; line: string }
+      const still = p.date === activeSession.date && activeSession.logs.some(l => (l.exercise_id ?? '') === p.key.exerciseId && l.set_number === p.key.setNumber && !!l.is_warmup === p.key.isWarmup && (l.drop_index ?? 0) === p.key.dropIndex)
+      let ok = false
+      if (still && profile.id && p.key.exerciseId) {
+        try {
+          activeSession.deleteSet({ userId: profile.id, date: p.date, ...p.key })
+          // AS THE GRID'S DELETE DOES (the lead's review, 5 Dec 2026): the rest under that set waited for the next one,
+          // and with the set gone there is nothing to wait for.
+          const { restBelongsToSet } = await import('@/components/exercise/InlineRest')
+          const name = String((row.payload as { row?: { exercise_name?: string } }).row?.exercise_name ?? '')
+          if (!p.key.isWarmup && p.key.dropIndex === 0 && restBelongsToSet({ restEndsAt: activeSession.restEndsAt, restLabel: activeSession.restLabel, restTargetSetNumber: activeSession.restTargetSetNumber }, name, p.key.setNumber)) activeSession.dismissRest()
+          activeSession.refresh(); ok = true
+        } catch (err) { console.error('chat: the set did not delete', err) }
+      }
+      receipt = ok ? { landed: [p.line], failed: [] } : { landed: [], failed: [{ op: 'propose_set_delete', error: SET_DELETE_WORDS.failed }] }
+      title = ok ? RECEIPTS['propose_set_delete'].done : RECEIPTS['propose_set_delete'].failed
+      rows = ok ? [{ label: SET_DELETE_WORDS.done(p.line), detail: '' }] : []
+      undoToken = ok ? row.id : undefined
     } else if (row.kind === 'propose_cardio_remove') {
       // THE ROW'S OWN REMOVE (CardioSetRow): one road for the screen and the coach.
       const payload = row.payload as unknown as CardioRemovePayload
@@ -10155,7 +10434,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
    * the DB's own record of what happened. All three are only offered for
    * the 10-minute post-confirm window.
    */
-  type UndoOutcome = 'done' | 'handled' | { refused: string; keep: boolean }
+  type UndoOutcome = 'done' | 'handled' | { refused: string; keep: boolean } | { doneNote: string }
   // EVERY WAY OUT SAYS HOW IT ENDED (run 7, 15 Oct 2026, M53): an old card's Undo was tapped, the ten minutes had
   // passed, and the handler returned with nothing on screen, so the card went on reading "Rescheduled". The core
   // now answers 'done', 'handled' (it wrote its own card) or a refusal, and the wrapper below puts it on the card.
@@ -10337,6 +10616,34 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         // put back one week.
         await undoExerciseSwap(profile.id, preImage, payload.weekNumber, (row.result?.scope as SwapScope | undefined) ?? payload.scope, planCreatedAt)
         onMesocycleUpdated(preImage)
+      } else if (row.kind === 'propose_profile_answer') {
+        // PUT BACK ONLY WHILE IT IS STILL WHAT THE CARD SET (changed on Profile since: left alone), through the same save.
+        const { PROFILE_ANSWER_WORDS } = await import('@/lib/coach-routes/profile-answer')
+        const { updateProfileField } = await import('@/lib/profile-store')
+        const p = row.payload as { patch: Partial<UserProfile>; before: Partial<UserProfile>; lead: string; cuisines?: import('@/lib/coach-routes/profile-answer').CuisineChange }
+        const col = Object.keys(p.patch)[0] as keyof UserProfile
+        let back: Partial<UserProfile> = p.before
+        if (p.cuisines) {
+          // CUISINES: his change taken back against the list as it is NOW, so one added on Profile since stays.
+          const { applyCuisineChange } = await import('@/lib/coach-routes/profile-answer')
+          const was = (p.before.favorite_cuisines ?? []) as string[]
+          const had = (c: string) => was.some(x => x.toLowerCase() === c.toLowerCase())
+          // Take off what the card added that was not there before; put back what it took off that was.
+          const reverse = { add: p.cuisines.remove.filter(had), remove: p.cuisines.add.filter(c => !had(c)) }
+          back = { favorite_cuisines: applyCuisineChange(profile.favorite_cuisines, reverse) }
+        } else if (JSON.stringify(profile[col] ?? null) !== JSON.stringify(p.patch[col] ?? null)) return { refused: PROFILE_ANSWER_WORDS.undoStale, keep: false }
+        try { await updateProfileField(profile.id, back) } catch { return { refused: PROFILE_ANSWER_WORDS.failed, keep: true } }
+        const rebuild = onProfileAnswerUndone?.(back, row.id) ?? 'none'
+        onProfileChanged(back)
+        if (rebuild !== 'none') return { doneNote: PROFILE_ANSWER_WORDS.undone(p.lead, rebuild) }
+      } else if (row.kind === 'propose_water_target') {
+        // PUT BACK ONLY WHILE IT IS STILL THE ONE THE CARD SET (the meal Undo rule): changed since on Nutrition, left alone.
+        const { setWaterTargetMl } = await import('@/lib/water-store')
+        const { WATER_TARGET_WORDS } = await import('@/lib/coach-routes/water-target')
+        const p = row.payload as Record<string, unknown>
+        if ((profile.water_target_ml ?? 2000) !== Number(p.ml)) return { refused: WATER_TARGET_WORDS.undoStale, keep: false }
+        try { await setWaterTargetMl(profile.id, Number(p.before)) } catch { return { refused: WATER_TARGET_WORDS.failed, keep: true } }
+        onProfileChanged({ water_target_ml: Number(p.before) })
       } else if (row.kind === 'propose_meals_elsewhere' || row.kind === 'propose_freestyle_day' || row.kind === 'propose_macro_split') {
         // ITEM 1's put-backs: each the controller's own, refused when the setting moved since (the controller says so).
         const p = row.payload as Record<string, unknown>
@@ -10550,6 +10857,67 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         const back = await restoreLoggedSession(deleted as import('@/lib/session-delete').DeletedSession).catch(() => ({ ok: false as const, reason: "Couldn't put it back. Try again in a moment." }))
         onLogsUpdated?.()
         if (!back.ok) return { refused: back.reason, keep: true }
+      } else if (row.kind === 'propose_meal_log') {
+        // THE CHAT'S MEAL LOG TAKEN BACK (Batch 2 item 1): exactly the event the tap wrote, voided as the meal circle does.
+        const id = row.result?.mealEventId
+        if (!id) return { refused: "I couldn't find that log to take back.", keep: false }
+        const { voidMealEvents, readTodayLedger, isEatenEvent } = await import('@/lib/meal-store')
+        // ONLY WHILE IT IS STILL AS THE CARD LEFT IT (the lead's re-review, 5 Dec 2026): that event still live and still
+        // counting. Unticked and ticked again on Nutrition, or taken off and put back, it is a different event now, and
+        // voiding the old id would say "taken back" over a meal that is still logged.
+        // THE DAY IS THE CARD'S (the lead's fourth review): a card with no date is refused, never read against today.
+        const mealDate = (row.payload as { date?: string } | null)?.date
+        if (!mealDate) return { refused: "I couldn't tell which day that was logged on, so I left it as it is.", keep: false }
+        const read = await readTodayLedger(profile.id, mealDate, macros ?? { calories: 0, protein: 0, carbs: 0, fat: 0 }).catch(() => null)
+        if (!read?.fromServer) return { refused: "I couldn't read today's log just now, so nothing was changed. Try Undo again in a moment.", keep: true }
+        if (!read.ledger.events.some(e => e.clientId === id && isEatenEvent(e))) {
+          // Unticked on Nutrition with nothing in its place: already off. Logged again (another event of that meal): changed.
+          const again = read.ledger.events.some(e => isEatenEvent(e) && e.slot === (row.payload as { slot?: string }).slot && e.mealName === (row.payload as { mealName?: string }).mealName)
+          return { refused: again ? "That meal has changed since, so I left it as it is." : "That meal is already off your log.", keep: false }
+        }
+        if (!(await voidMealEvents([id]))) return { refused: "That meal is still logged: I couldn't reach the server. Try again in a moment.", keep: true }
+        bumpOwnWrites(); onLogsUpdated?.()
+      } else if (row.kind === 'propose_log_remove') {
+        // PUT BACK WHAT CAME OFF, through the same writers the screens log with (a fresh event or entry, same contents).
+        const p = row.payload as { what: 'meal' | 'water'; date: string; events?: Record<string, unknown>[]; row?: Record<string, unknown>; sameAmount?: number }
+        if (p.date !== activeSession.date) return { refused: "That was on another day, so I left it as it is.", keep: false }
+        // LOGGED AGAIN SINCE: left as it is, never counted twice (the lead's review, 5 Dec 2026, as the set Undo does).
+        const { LOG_REMOVE_WORDS } = await import('@/lib/log-remove-chat')
+        if (p.what === 'meal') {
+          const ev = ((p.events ?? []) as unknown as import('@/lib/meal-store').MealEventRecord[])[0]
+          const { readTodayLedger, isEatenEvent: isEatenEventStrict } = await import('@/lib/meal-store')
+          const read = await readTodayLedger(profile.id, p.date, macros ?? { calories: 0, protein: 0, carbs: 0, fat: 0 }).catch(() => null)
+          // Offline or a cold cache: refused, never a second copy logged off a read that never happened.
+          if (!read?.fromServer) return { refused: LOG_REMOVE_WORDS.undoCantRead, keep: true }
+          const ledger = read.ledger
+          if (ev && ledger.events.some(e => isEatenEventStrict(e) && e.slot === ev.slot && e.mealName === ev.mealName)) return { refused: LOG_REMOVE_WORDS.undoStale, keep: false }
+        } else {
+          const { readLogsForDate } = await import('@/lib/water-store')
+          const r = p.row as unknown as import('@/lib/water-store').WaterLogRow
+          const now = await readLogsForDate(profile.id, p.date).catch(() => ({ rows: [], readFailed: true }))
+          if (now.readFailed) return { refused: LOG_REMOVE_WORDS.undoCantRead, keep: true }
+          if (now.rows.filter(x => x.amount_ml === r.amount_ml).length >= (p.sameAmount ?? 1)) return { refused: LOG_REMOVE_WORDS.undoStale, keep: false }
+        }
+        try {
+          if (p.what === 'meal') {
+            for (const e of (p.events ?? []) as unknown as import('@/lib/meal-store').MealEventRecord[]) recordMealEvent({ profileId: profile.id, date: e.date, slot: e.slot, eventType: e.eventType, mealName: e.mealName, macros: e.macros, source: e.source, createdAt: e.createdAt })
+          } else {
+            const r = p.row as unknown as import('@/lib/water-store').WaterLogRow
+            // The same entry back, same id and time (water-store's restoreLog, the water sheet's own put-back).
+            const { restoreLog } = await import('@/lib/water-store')
+            restoreLog(r)
+          }
+        } catch { return { refused: "I couldn't put that back.", keep: true } }
+        bumpOwnWrites(); onLogsUpdated?.()
+      } else if (row.kind === 'propose_set_delete') {
+        // PUT BACK EXACTLY THE ROW THAT WENT, through the grid's own log path; refused when a set with that key is back.
+        const { SET_DELETE_WORDS } = await import('@/lib/set-delete-chat')
+        const p = row.payload as { date: string; key: { exerciseId: string; setNumber: number; isWarmup: boolean; dropIndex: number }; row: Record<string, unknown> }
+        const r = p.row as unknown as ExerciseSetLog
+        if (p.date !== activeSession.date) return { refused: SET_DELETE_WORDS.undoFailed, keep: false }
+        if (activeSession.logs.some(l => (l.exercise_id ?? '') === p.key.exerciseId && l.set_number === p.key.setNumber && !!l.is_warmup === p.key.isWarmup && (l.drop_index ?? 0) === p.key.dropIndex)) return { refused: SET_DELETE_WORDS.undoStale, keep: false }
+        const back = activeSession.logSet({ userId: profile.id, date: p.date, weekNumber: (r as { week_number?: number | null }).week_number ?? activeSession.liveWeek, day: (r as { day?: string | null }).day ?? activeSession.dayName, exerciseId: p.key.exerciseId, exerciseName: r.exercise_name, setNumber: r.set_number, weightKg: r.weight_kg, repsCompleted: r.reps_completed, rpe: r.rpe ?? null, unit: r.unit, isBodyweight: r.is_bodyweight, isWarmup: !!r.is_warmup, dropIndex: r.drop_index ?? 0, addedLoadKg: (r as { added_load_kg?: number | null }).added_load_kg ?? null })
+        if (!back) return { refused: SET_DELETE_WORDS.undoFailed, keep: true }
       } else if (row.kind === 'propose_cardio_remove') {
         // Puts the log back as it was. AN UNDO IS A WRITE: one that did not save says so and keeps its button.
         const back = restoreCardioLog((row.payload as unknown as CardioRemovePayload).log)
@@ -10669,6 +11037,12 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       out = { refused: RECEIPTS_UNDONE.failed, keep: true }
     }
     if (out === 'handled') return
+    // TAKEN BACK, WITH WHAT ELSE IT MEANT (a profile answer whose rebuild was already made, or whose offer was withdrawn).
+    if (typeof out === 'object' && 'doneNote' in out) {
+      const note = out.doneNote
+      setMessages(prev => prev.map((m, i) => (i !== msgIndex || !m.receipt) ? m : { ...m, receipt: { ...m.receipt, title: RECEIPTS_UNDONE.title, rows: [{ label: RECEIPTS_UNDONE.label, detail: note }], undoToken: undefined } }))
+      return
+    }
     // AN UNDONE CARD SAYS SO (run 5, 11 Oct 2026: after Undo the card still read "Rescheduled", with only the button
     // gone, so nothing on screen said the change had been taken back). And a refused one says why (run 7, M53).
     setMessages(prev => prev.map((m, i) => {
@@ -10730,6 +11104,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     if (liveTimer) { openTimers(); return timerRunningLine(liveTimer) }
     if (req.kind === 'open') { openTimers(); return timerStartedLine(req) }
     if (req.kind === 'countdown') timers.startCountdown(req.seconds * 1000)
+    else if (req.kind === 'round') timers.startRound({ rounds: req.rounds, workSeconds: req.workSeconds, restSeconds: req.restSeconds, leadInSeconds: intervalLeadIn })
     else timers.startClock(req.kind)
     timers.requestScreenOpen()
     window.location.hash = tabHash('tools')
@@ -11034,6 +11409,32 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
                                 >
                                   <Timer className="size-4" aria-hidden />
                                   Open the timer
+                                </button>
+                              )
+                              // START / FINISH, FROM THE APP'S OWN LINE (tidy-up item 13): the same Start as Home's, and Exercise's own Finish.
+                              // TIED TO ITS DAY (the lead's review, 5 Dec 2026): a line from an earlier day carries no button, so
+                              // yesterday's "Today's session" can never start today's.
+                              const sessionBtn = msg.role === 'assistant' && msg.created_at && getLocalDateString(new Date(msg.created_at)) === activeSession.date
+                                ? sessionButtonFor(msg.content) : null
+                              // And Start re-reads Home's gate at the tap: a day marked missed, rested, swapped or paused since
+                              // the line was said opens Exercise and starts nothing.
+                              const canStartNow = sessionBtn === 'start' && activeSession.status === 'idle' && !!todayPlan && !!trainingWeek.readOk
+                                && !todayStartBlockedBy(trainingWeek.days.find(d => d.date === activeSession.date))
+                              if (sessionBtn) return (
+                                <button
+                                  type="button"
+                                  data-testid="chat-session-button"
+                                  data-session-button={sessionBtn}
+                                  onClick={() => {
+                                    if (canStartNow) activeSession.startSession()
+                                    if (sessionBtn === 'finish') requestSessionFinish()
+                                    window.location.hash = tabHash('exercise')
+                                  }}
+                                  className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-full border border-primary/60 px-3.5 text-[0.8125rem] font-medium text-primary-text"
+                                >
+                                  {canStartNow ? <><Play className="size-4" aria-hidden />Start it</>
+                                    : sessionBtn === 'finish' ? <><Flag className="size-4" aria-hidden />Finish session</>
+                                    : sessionBtn === 'exercise' ? 'Open Exercise' : 'Open it'}
                                 </button>
                               )
                               const opened = msg.role === 'assistant' ? openTargetInReply(msg.content) : null

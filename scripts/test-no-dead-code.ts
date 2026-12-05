@@ -52,7 +52,6 @@ const KEPT_ON_PURPOSE: Record<string, string> = {
   reactivateGoal: 'no undo for deleting a goal',
   unretireContextFact: 'no undo for deleting a remembered detail',
   updateSet: 'a logged set can be deleted but not edited',
-  deleteLog: 'a water log cannot be removed once added',
   __resetForTests: 'a test seam, called only by gates',
 }
 

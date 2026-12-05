@@ -15,6 +15,7 @@ import {
   HEALTH_CONDITION_OPTIONS, effortWordsOnly, healthConditionLine, healthConditionsOf, hasHealthCondition,
   HEALTH_SET_RPE_CEILING, HEALTH_CONDITIONING_RPE_CEILING,
 } from '../src/lib/health-conditions'
+import { conditionsSaid, conditionOfferName, HEALTH_CONDITION_OFFER_WORDS } from '../src/lib/condition-offer'
 import { resolveTargetRpe } from '../src/lib/periodization'
 import { generateMesocycle, setRandomSource, resetRandomSource } from '../src/lib/exercise-plan'
 import { seededRngFromKey } from '../src/lib/seeded-random'
@@ -37,8 +38,13 @@ console.log('\n1. Conditioning in effort words: no heart rate, never all-out, th
 {
   const planSrc = fs.readFileSync('src/lib/exercise-plan.ts', 'utf8')
   const table = planSrc.slice(planSrc.indexOf('function conditioningForGoal('), planSrc.indexOf('function conditioningForGoal(') + 4000)
-  const activities = [...table.matchAll(/activity: '([^']+)'/g)].map(m => m[1])
-  check('the conditioning table was read (15 prescriptions)', activities.length === 15, activities.length)
+  // PLUS THE NAMES PLANS SAVED BEFORE 5 DEC 2026 CARRY (the lead's ruling that day took every heart-rate figure out of
+  // new names): a saved plan still has them, and a condition ticked later must still ease them.
+  const OLD_NAMES = ['Incline Walk or Cycling — Zone 2, conversational pace (~60-70% max HR)', 'Zone 2 Aerobic Base (walking, cycling, swimming) — conversational pace, ~60-70% max HR', 'Steady-State Aerobic Base — Zone 2 (120-140 BPM, conversational pace)', 'Aerobic Base Building — Zone 2 (120-140 BPM)', 'Easy Cooldown Cardio — HR below 130 BPM', 'Long Aerobic Session (running, rowing, cycling) — Zone 2, 120-140 BPM']
+  const current = [...table.matchAll(/activity: '([^']+)'/g)].map(m => m[1])
+  check('no heart-rate figure in the table any more (the lead\'s ruling, 5 Dec 2026)', current.every(a => !HEART_RATE.test(a)), current.filter(a => HEART_RATE.test(a)))
+  const activities = [...current, ...OLD_NAMES]
+  check('the conditioning table was read (15 prescriptions)', current.length === 15, current.length)
   check('...and some of it does name a heart rate or max effort (so this binds)', activities.filter(a => HEART_RATE.test(a) || /max effort/i.test(a)).length >= 5, activities.filter(a => HEART_RATE.test(a)).length)
   const eased = activities.map(effortWordsOnly)
   check('eased: no heart rate in any of them', eased.every(a => !HEART_RATE.test(a)), eased.filter(a => HEART_RATE.test(a)))
@@ -90,7 +96,8 @@ console.log('\n3. Real plans: with a condition nothing is all-out; without one, 
   const [none, cond] = tally
   console.log(`     ${combos.length} profiles — without: ${JSON.stringify(none)}  with: ${JSON.stringify(cond)}`)
   check('without a condition: sets above RPE 8 exist (binds)', none.over8 > 0, none)
-  check('without a condition: heart-rate text exists (binds)', none.hr > 0, none)
+  // A NEW PLAN HAS NO HEART-RATE TEXT EITHER WAY since 5 Dec 2026 (the lead's ruling); the old names' easing is held in §1.
+  check('without a condition: no heart-rate text in a new plan either', none.hr === 0, none)
   check('the named all-out plans were found', named.length === 2, named.length)
   check('without a condition: an all-out circuit exists (binds)', none.allOut > 0, none)
   check('without a condition: cardio above RPE 7 exists (binds)', none.cardioOver7 > 0, none)
@@ -157,6 +164,66 @@ console.log('\n6. Food reads the conditions only through the pregnancy switch (h
   const readers = foodFiles.filter(f => fs.existsSync(f) && /health_conditions|health-conditions/.test(fs.readFileSync(f, 'utf8')))
   const calc = fs.readFileSync('src/lib/macro-calculator.ts', 'utf8')
   check('the one food file that reads them is the calculator, through nutritionGoalOf only', JSON.stringify(readers) === '["src/lib/macro-calculator.ts"]' && /import \{ nutritionGoalOf \} from '\.\/health-conditions'/.test(calc) && !/health_conditions/.test(calc), readers)
+}
+
+console.log('\nA condition said in the chat is offered (his ruling 4 Dec 2026, "Offer it")')
+{
+  const cases: [string, string[]][] = [
+    ["I've just started blood pressure tablets, does that change anything?", ['high_blood_pressure']],
+    ['my doctor says I need to watch my blood pressure', ['high_blood_pressure']],
+    ["I'm diabetic", ['diabetes']],
+    ['I have type 2 diabetes and high blood pressure', ['high_blood_pressure', 'diabetes']],
+    ["I'm on warfarin", ['blood_thinners']],
+    ['I had a heart attack last year', ['heart_condition']],
+    ["I don't have diabetes", []],
+    ['my dad has diabetes', []],
+    ["what's a good blood pressure for training?", []],
+    ['is diabetes a risk with keto?', []],
+    ["I'm not diabetic but my mum is", []],
+    ["I'm 20 weeks pregnant", []],
+    // Having it, not fearing it (the lead's review, 5 Dec 2026).
+    ["I'm worried about getting diabetes", []],
+    ["I'm trying to prevent diabetes", []],
+    ["I'm not sure if I have diabetes", []],
+    ['diabetes runs in my family so I want to eat better', []],
+    ["I have diabetes and I'm worried about my sugar after training", ['diabetes']],
+    ['I have high blood pressure, pause my plan', ['high_blood_pressure']],
+    // A diagnosis, not a topic (the lead's re-review, 5 Dec 2026).
+    ['I have a question about diabetes', []],
+    ["I'm reading about hypertension", []],
+    ["I'm a diabetes nurse", []],
+    ["I'm doing a charity run for diabetes", []],
+    ['I work with diabetic patients', []],
+    ["I've got type 1 diabetes", ['diabetes']],
+    ['I was diagnosed with hypertension last year', ['high_blood_pressure']],
+    ['I have high blood pressure and diabetes', ['high_blood_pressure', 'diabetes']],
+    ['my GP said I have pre-diabetes', ['diabetes']],
+    ["I'm borderline diabetic", []],
+    // Only the diagnosis shape stops these (no topic word, no hedge): the condition is not his.
+    ["I'm cooking dinner for a friend who has diabetes", []],
+    ["I'm going to a talk on diabetes tonight", []],
+    // The condition directly after the verb (the lead's fourth review, 5 Dec 2026).
+    ["I've got a friend with diabetes", []],
+    ['I have a dad with hypertension', []],
+    ["I'm planning meals for diabetes", []],
+    ["I'm doing a diabetes course", []],
+    ['I need a diabetes friendly meal', []],
+    ['My nurse said I have diabetes', ['diabetes']],
+    ["I'm on blood thinners", ['blood_thinners']],
+    // Recall widened (the lead's follow-up).
+    ["I've had high blood pressure for years", ['high_blood_pressure']],
+    ['I have had diabetes since I was 20', ['diabetes']],
+    ['I also have type 2 diabetes', ['diabetes']],
+    ['I live with atrial fibrillation', ['heart_condition']],
+    ['I’m diabetic', ['diabetes']],
+    ['I need diabetes-friendly snacks', []],
+    ['I have a diabetes-friendly cookbook', []],
+  ]
+  for (const [t, want] of cases) check(`"${t}" -> ${want.join(', ') || 'nothing'}`, JSON.stringify(conditionsSaid(t)) === JSON.stringify(want), conditionsSaid(t))
+  check('the offer is the sentence he approved', HEALTH_CONDITION_OFFER_WORDS.offer(conditionOfferName('high_blood_pressure')) === "Shall I add high blood pressure to 'What a doctor has said to watch' on your profile? Your sets stay at a comfortable effort (RPE 8 at most) and cardio at 7, and anything new about it goes to your GP.")
+  const chat = fs.readFileSync('src/components/ChatAssistant.tsx', 'utf8')
+  check('the app raises it only for a condition not already ticked, and Apply writes the Profile column with the rebuild offer',
+    /conditionsSaid\(userText\)\.some\(c => !healthConditionsOf\(profile\)\.includes\(c\)\)/.test(chat) && /row\.kind === 'propose_health_condition'[\s\S]{0,900}update\(\{ health_conditions: next \}\)[\s\S]{0,700}detectPlanInvalidation\(profile, \{ health_conditions: next \}\)/.test(chat))
 }
 
 console.log(`\n${ran} checks ran, ${failures} failed.`)

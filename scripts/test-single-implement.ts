@@ -31,7 +31,7 @@
 import { EXERCISE_DATABASE, getExerciseEntry, type ExerciseEntry } from '../src/lib/exercise-db'
 import {
   prescribeLoad, loadingMode, isPerSideLoad, labelModeForEntry, statedCeilingKg,
-  isExternallyLoaded, isLowerBodyMovement, DUMBBELL_PAIR_OF_BAR,
+  isExternallyLoaded, isLowerBodyMovement, DUMBBELL_PAIR_OF_BAR, DUMBBELL_PAIR_PRESS_OF_BAR,
 } from '../src/lib/load-prescription'
 import { getReplacementCandidates } from '../src/lib/mesocycle-edit'
 import type { UserProfile } from '../src/lib/types'
@@ -180,14 +180,14 @@ for (const name of ['Dumbbell Bench Press', 'Dumbbell Rows', 'Lateral Raises', '
 // Stated as a ratio rather than a constant: the same movement, priced as one
 // implement instead of a pair, must come out ROUGHLY DOUBLE. Not exactly —
 // both ends round to the nearest real plate, so a 14 pairs with a 30.
-// A curl is priced from a bar's figure, and since 4 Dec 2026 a pair takes 0.8 of it (his shrugs), so its per-hand
-// number is 0.4 of one implement: the same band, the pair factor taken out first.
-for (const [name, pair] of [['Dumbbell Bench Press', 1], ['Lateral Raises', 1], ['Dumbbell Curls', DUMBBELL_PAIR_OF_BAR]] as const) {
+// A curl or a press is priced from a bar's figure, and since 4 Dec 2026 a pair takes 0.8 (isolation) or 0.85 (presses)
+// of it, so its per-hand number is that share of half: the same band, the pair factor taken out first.
+for (const [name, pair] of [['Dumbbell Bench Press', DUMBBELL_PAIR_PRESS_OF_BAR], ['Lateral Raises', 1], ['Dumbbell Curls', DUMBBELL_PAIR_OF_BAR]] as const) {
   const e = byName(name)
   const perHand = kg(e)
   const asOne = kg({ ...e, equipment: ['dumbbell'] } as ExerciseEntry)
   const one = asOne === null ? null : asOne * pair
-  check(`${name}'s per-hand number really is half the one-implement number${pair < 1 ? ', after the pair\'s 0.8' : ''}`,
+  check(`${name}'s per-hand number really is half the one-implement number${pair < 1 ? `, after the pair's ${pair}` : ''}`,
     perHand !== null && one !== null && one >= perHand * 1.7 - 1e-9 && one <= perHand * 2.4 + 1e-9,
     { perHand, asOne })
 }
@@ -237,7 +237,7 @@ const GYM = {
   id: 'x', age: 30, gender: 'female', height_cm: 168, weight_kg: 70,
   training_experience: 'intermediate', fitness_goal: 'hypertrophy',
   equipment_access: 'full_gym', injuries: [], training_style: 'hybrid',
-  workout_split_preference: 'push_pull_legs', session_duration_preference: '45-60',
+  workout_split_preference: 'ppl', session_duration_preference: '45-60',
   recovery_capacity: 'moderate', conditioning_preference: 'tolerate',
 } as unknown as UserProfile
 

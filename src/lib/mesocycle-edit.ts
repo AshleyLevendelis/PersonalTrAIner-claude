@@ -1,7 +1,7 @@
 import { blockSwapWeeks } from './block-swap-until'
 import type { MesocycleWeek, Exercise, UserProfile } from './types'
 import type { DayGuard } from './plan-guard'
-import { getSmartReplacements, NEAREST_PATTERN_FALLBACK, type ExerciseEntry, getExerciseEntry} from './exercise-db'
+import { getSmartReplacements, NEAREST_PATTERN_FALLBACK, type ExerciseEntry, getExerciseEntry, dayLiftPatterns } from './exercise-db'
 import { getConstrainedPool, getFlaggedJoints, daysOwnPatterns, mapMovementPattern, mapTier, deriveFatigueCost, fixedUnitPrescription, isTempoEligible, repRangeForIncomingExercise, knownWorkingWeightsFor, EQUIPMENT_QUALITY_TIERS, hasBetterLoadingPeer, POOL_WIDE_IMPLEMENT_TIERS, withCompoundPlaced } from './exercise-plan'
 import { prescribeLoad, type LoadPrescription, isExternallyLoaded, DELOAD_LOAD_FRACTION } from './load-prescription'
 import { getGoalPolicy } from './goal-policies'
@@ -250,10 +250,12 @@ export function pickAutomaticReplacement(
   onDay: ReadonlySet<string>,
   /** Already brought in elsewhere this week by the same change — avoided where possible. */
   usedThisWeek: ReadonlySet<string> = new Set(),
+  /** The day's lifts' patterns (dayLiftPatterns): a warm-up is swapped for one that suits the day. */
+  dayPatterns?: string[],
 ): AutomaticPick | null {
   const outgoing = getExerciseEntry(outgoingName)
   if (!outgoing) return null
-  const all = getReplacementCandidates(outgoingName, poolProfile, exclusions)
+  const all = getReplacementCandidates(outgoingName, poolProfile, exclusions, undefined, dayPatterns)
     .filter(c => !onDay.has(c.exercise.name))
   if (all.length === 0) return null
 
@@ -894,7 +896,7 @@ export async function banExerciseFromMesocycle(params: BanExerciseParams): Promi
 
       const oldSlot = day.exercises[idx]
       const alreadyUsedInDay = new Set(day.exercises.filter((_, i) => i !== idx).map(e => e.name))
-      const candidates = getReplacementCandidates(bannedName, profile, exclusions)
+      const candidates = getReplacementCandidates(bannedName, profile, exclusions, undefined, dayLiftPatterns(day.exercises.map(e => e.name)))
         .filter(c => !alreadyUsedInDay.has(c.exercise.name))
 
       if (candidates.length === 0) {

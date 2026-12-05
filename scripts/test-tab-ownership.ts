@@ -97,8 +97,10 @@ check('the vocabulary has its own module', /export const GLYPH/.test(glyphs))
 check('Home imports it rather than copying', /from '@\/lib\/week-glyphs'/.test(homeStrip) && !/const GLYPH\s*[:=]/.test(homeStrip))
 check('Exercise imports it too', /from '@\/lib\/week-glyphs'/.test(exStrip) && !/const GLYPH\s*[:=]/.test(exStrip))
 // The distinction is the whole point: same marks, different affordance.
-check("Home's strip is not interactive — no handler", !/onClick/.test(homeStrip))
-check('...and not a button', !/<button/.test(homeStrip))
+// RE-ANCHORED 4 Dec 2026 (tidy-up, his "Build as recommended"): Home's cells looked tappable and did nothing. Each now
+// OPENS that date on Exercise and does nothing else: Home still logs nothing and holds no selected day.
+check("Home's strip cell opens that date on Exercise, and only that", /onClick=\{\(\) => openExerciseOnDate\(d\.date\)\}/.test(homeStrip) && (homeStrip.match(/onClick/g) ?? []).length === 1)
+check('...and keeps no selected day of its own', !/useState/.test(homeStrip))
 check("Exercise's strip IS interactive", /onClick/.test(exStrip) && /<button/.test(exStrip))
 // RE-ANCHORED 10 Oct 2026 (design handoff 2a): Home's cells are 26px CIRCLES
 // now (size-[26px]); the point is unchanged — the record is small, the
@@ -138,8 +140,10 @@ for (const rel of ['src/components/exercise/WeekContextRow.tsx', 'src/components
 console.log('\n2b. Water is logged in exactly one place\n')
 // MOVED BACK 17 Oct 2026 (one-page Nutrition, her ruling): the water cell opens the quick-add. §1 asserts
 // Home no longer logs it; this is the half that says where it went.
-check('Nutrition logs water', /logWater\(/.test(nutrition))
-check('...and undoes a water log', /undoLog\(/.test(nutrition))
+// RE-ANCHORED 4 Dec 2026 (batch 1): through the water sheet Nutrition opens.
+const waterSheet = read('src/components/nutrition/WaterSheet.tsx')
+check('Nutrition logs water', /<WaterSheet open/.test(nutrition) && /logWater\(/.test(waterSheet))
+check('...and undoes a water log', /deleteLog\(last\.row\)/.test(waterSheet) && /restoreLog\(r\)/.test(waterSheet))
 // AND STILL OWNS THE TARGET. Home logs the day; Nutrition sets what the day
 // is measured against. Losing this would make the move a deletion.
 check('...but still sets the water target', /setWaterTargetMl/.test(nutrition))

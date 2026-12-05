@@ -141,7 +141,10 @@ check('S3b. the label over the weight says it was eased, never "from your last s
 const otherS = ts?.others?.[0] ?? null
 if (otherS) { await openLift(otherS.name); await wait(1500) }
 const os = otherS ? await readLift(otherS.name) : { found: false, headline: [] }
-check('S4. a lift with no history on the same card keeps the plan\'s number (nothing else is eased)', !otherS || (os.found && os.headline.length > 0 && os.headline.every(kg => kg === otherS.planKg)), { headline: os.headline, plan: otherS?.planKg })
+// RE-ANCHORED 4 Dec 2026 (the simulator's F8): a never-logged lift's first session opens at no more than the testing
+// week's price and says to find the weight. The point here is unchanged: the stale lift's easing does not spread, so the
+// other lift is never "eased", never above the plan's number, and carries its own first-session words.
+check('S4. a lift with no history on the same card is not eased (its first session: at most the plan\'s number, find your weight)', !otherS || (os.found && os.headline.length > 0 && os.headline.every(kg => kg <= otherS.planKg) && !/Eased to|eased: not done lately/i.test(os.text ?? '') && (os.headline.every(kg => kg === otherS.planKg) || /find your weight/i.test(os.text ?? ''))), { headline: os.headline, plan: otherS?.planKg, text: (os.text ?? '').slice(0, 300) })
 await shootLift(ts?.name ?? '@@', 'layoff-one-lift-stale')
 
 // --- A2. Home says the card's weight, not the plan's from before the break (QA walk, 10 Nov 2026) --------------

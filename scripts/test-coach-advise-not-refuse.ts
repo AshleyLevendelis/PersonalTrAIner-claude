@@ -42,7 +42,10 @@ check('a started session is still not redrawn (data safety, kept)', /a session t
 
 console.log('\n4. His rulings and the reviewers\' wording (28 Nov 2026)')
 check('never mention price: no "this app is free", and he is told the coach cannot speak to pricing', !/this app is free/i.test(fn) && /NEVER MENTION PRICE \(his ruling, 28 Nov 2026[^\n]*say only that you can't speak to pricing[^\n]*never name a price, a subscription, a paid tier or plan, a store or "free"/.test(fn))
-check('deleting an account is on the does-not-exist list', /deleting their account \(nothing in the app does it on request\)/.test(fn))
+// RE-ANCHORED 4 Dec 2026 (Builder E8, the app map refresh): this check had pinned "nothing in the app does it", which was
+// false from 1 Dec (Profile's Delete everything removes the account and sign-in). The property kept: the coach never
+// deletes an account itself and never says it cannot be done; it names where.
+check('deleting an account: never by the coach, and never "can\'t be done": Profile\'s Delete everything', /you deleting their account for them \(only Delete everything on Profile does that, and only they can confirm it: say where it is, in one line, and never that it cannot be done\)/.test(fn) && /Delete everything \(typed confirmation, cannot be undone: it deletes everything they have logged AND their account and sign-in\)/.test(fn) && !/nothing in the app does it on request/.test(fn))
 check('body composition: the tape, never "the scale is the best way"', /a tape round the waist shows the composition better; never call the scale "the best way"/.test(fn))
 check('a safety or medical reply is still a text, two to four lines', /A SAFETY OR MEDICAL REPLY IS STILL A TEXT\./.test(fn) && /Two to four short lines: what you can say, the professional named once, the next step\./.test(fn))
 check('pain is asked which kind before any ease-off card (his 15 Sep three)', /Never on the first mention of pain: \\"it hurts when I press\\" is asked which kind first/.test(fn))

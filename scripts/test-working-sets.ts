@@ -165,7 +165,7 @@ console.log('\n[5] The engine asks its questions of the working sets only')
   // A FUNCTION, NOT A BARE NAME — an import is not a use.
   check('the double-progression rule filters first', /const working = workingSetsOf\(sessionSets, ctx\)/.test(src))
   check('...and asks BOTH its questions of the filtered list',
-    /maxWorkingWeight\(working\)/.test(src) && /working\.every\(s => s\.reps_completed >= prescribedRepRangeHigh(\)| && !repsLookImpossible)/.test(src))  // re-anchored 14 Nov 2026: an impossible count never reaches the top
+    /maxWorkingWeight\(working\)/.test(src) && /(?:prescribedOnly\()?working\)?\.every\(s => s\.reps_completed >= prescribedRepRangeHigh(\)| && !repsLookImpossible)/.test(src))  // and 4 Dec 2026: of its PRESCRIBED sets  // re-anchored 14 Nov 2026: an impossible count never reaches the top
 
   // ORDER IS THE PROPERTY, not the line. checkDoubleProgression takes the
   // first `prescribedSets` rows BY ORDER; Ashley's first three rows were her
@@ -194,8 +194,10 @@ console.log('\n[5] The engine asks its questions of the working sets only')
     && /if \(sessionEffort\(before\) !== 'easy'\) return null/.test(guard)
     && guard.indexOf("!== 'easy') return null") < guard.indexOf('const found ='), guard.slice(0, 200))
   check('...and the screen tells it how many were prescribed', /prescribedSets: ex\.sets/.test(readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8') + readFileSync('src/lib/todays-card-weights.ts', 'utf8')))
-  check('the added-load rule judges only the sets that carried the belt',
-    /const topAdded = withAdded\.filter\(/.test(src) && /topAdded\.every\(s => s\.reps_completed >= prescribedRepRangeHigh(\)| && !repsLookImpossible)/.test(src))
+  // RE-ANCHORED 4 Dec 2026 (the lead's re-review, MUST 1): the belt is judged by the one bodyweight rule, which reads
+  // the prescribed sets and calls a set without the belt "not at the top" (test:bodyweight-progression 1t, 1k4).
+  check('the added-load rule is the one bodyweight rule, judging the session\'s belted sets',
+    /const belted = rows\.filter\(r => \(r\.added_load_kg \?\? 0\) > 0\)/.test(src) && /bodyweightNextStep\(\{/.test(src.slice(src.indexOf('export async function getAddedLoadProgression'))))
 
   const panel = readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8') + readFileSync('src/lib/todays-card-weights.ts', 'utf8')
   // EVERY call site, not "somewhere in the file". MEASURED: a mutation that
@@ -205,7 +207,9 @@ console.log('\n[5] The engine asks its questions of the working sets only')
   const calls = [...panel.matchAll(/(?:getDoubleProgressionRecommendation|reads\.recommendation)\(/g)].map(m => panel.slice(m.index ?? 0, (m.index ?? 0) + 170).split('\n')[0])
   check('there are calls to check, so this is not vacuous', calls.length >= 2, calls.length)
   check('EVERY call hands the engine the exercise\'s OWN prescription',
-    calls.every(c => c.includes('workingCtx(ex)')), calls.filter(c => !c.includes('workingCtx(ex)')))
+    // ctxFor(ex) is workingCtx(ex) plus the plan's own sessions (planSessionSets, 4 Dec 2026); it must spread it.
+    calls.every(c => c.includes('workingCtx(ex)') || c.includes('ctxFor(ex)')) && /const ctxFor = \(ex: Exercise\)[^\n]*\{ \.\.\.workingCtx\(ex\)/.test(panel),
+    calls.filter(c => !c.includes('workingCtx(ex)') && !c.includes('ctxFor(ex)')))
   check('...built from the rep range and the per-set weights, not a constant',
     /repRangeLow: parseRepsLow\(ex\.reps\), perSetLoadKg: ex\.per_set_load\?\.map\(/.test(panel))
 }

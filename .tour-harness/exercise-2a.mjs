@@ -69,7 +69,7 @@ check('A12. "Program ›" opens the programme', (await tapExpr(q('[data-testid="
 
 // ---- B. A session on a ramped lift -------------------------------------------
 console.log('\n  B. A SESSION ON A RAMPED LIFT')
-await load(`dock=1&today=${target.date}`)
+await load(`dock=1&today=${target.date}&seenloaded=1`)
 await ready()
 const X = target.exercise
 check('B0. today holds the ramped lift', !!(await ev(`!!${card(X)}`)), await b.exerciseNames())

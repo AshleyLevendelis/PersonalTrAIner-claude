@@ -43,7 +43,7 @@ for (const flags of ['', 'legcurl=1', 'offstyle=1', 'mobility=1']) {
   const found = []
   for (const name of names) {
     await ensureOpen(name)
-    found.push({ name, sets: await ev(`${rowsExpr(name)}.length`), perHand: await ev(`/Log weight · per hand/i.test(${cardExpr(name)}?.innerText ?? '')`), bodyweightOnly: await ev(`${rowsExpr(name)}[0]?.querySelectorAll('input')[0]?.disabled === true`), prep: await ev(`(window.__primerNames ?? []).includes(${JSON.stringify(name)})`) })
+    found.push({ name, sets: await ev(`${rowsExpr(name)}.length`), perHand: await ev(`/weight · per hand/i.test(${cardExpr(name)}?.innerText ?? '')`), bodyweightOnly: await ev(`${rowsExpr(name)}[0]?.querySelectorAll('input')[0]?.disabled === true`), prep: await ev(`(window.__primerNames ?? []).includes(${JSON.stringify(name)})`) })
   }
   const pair = found.find(p => p.perHand && p.sets >= 2) ?? null
   if (pair || plan.length === 0) { FLAGS = flags; plan = found; H = pair }
@@ -240,5 +240,13 @@ check('4d. no question is asked — there is no set to leave behind', (await she
 check('4e. THE CARD SAYS WHAT IS SAVED: "No sets logged — your skipping rope is saved."', c4?.title === 'No sets logged' && /No sets logged — your skipping rope is saved\./.test(c4?.text ?? ''), c4)
 check('4f. ...and still that the day stays open', /the day stays open/i.test(c4?.text ?? ''), c4?.text)
 await shoot('finish-check-cardio-only')
+await escape()
+// THE DAY STAYS OPEN, AS THE CARD SAYS (the testers' report, 4 Dec 2026, S2 #7): a Finish with no set left the day
+// "Done · 0 of 17 sets" and took Start away, so today's session could not be started again.
+await wait(800)
+const afterEmpty = await ev(`document.querySelector('main, #root')?.innerText || ''`)
+check('4g. Start session is back, so today can still be trained', await ev(`!!${byText('Start session')}`), afterEmpty.slice(0, 300))
+check('4h. ...and nothing says the day is done', !/Done · 0 of \d+/.test(afterEmpty) && !/\bDone\b[^\n]{0,12}0 of/.test(afterEmpty), (afterEmpty.match(/[^\n]*Done[^\n]*/) || [''])[0])
+await shoot('finish-check-empty-reopens')
 
 finish()

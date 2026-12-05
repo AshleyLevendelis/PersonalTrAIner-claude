@@ -102,7 +102,9 @@ console.log('\n3. What the tap writes, and where\n')
   check('the confirm executor was located (sanity check on this check)', executor.length > 200, executor.length)
   check('confirm writes through recordMealEvent', /recordMealEvent\(\{/.test(executor))
   check('...marking the event as coming from chat', /source: 'chat'/.test(executor))
-  check('...as an eaten event, not a skip', /eventType: 'confirmed'/.test(executor))
+  // RE-ANCHORED 4 Dec 2026 (batch 1 review): an estimate handed over from Nutrition's + is an 'extra' under its meal;
+  // every other chat log is the meal eaten. Either is eaten, never a skip.
+  check('...as an eaten event, not a skip', /eventType: payload\.asExtra \? 'extra' : 'confirmed'/.test(executor) && !/eventType: 'skipped'/.test(executor))
   check('...and never by reaching for the table directly',
     !/from\('meal_events'\)/.test(executor), executor.slice(0, 200))
   // The receipt reports the write, and the framework exists because one once

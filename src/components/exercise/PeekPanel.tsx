@@ -208,7 +208,7 @@ export function PlannedActivityPeek({ dayName, focus, planned, onExit, optional 
               </span>
             )}
           </span>
-          {/* HOW TO DO IT, when the name carries it ("conversational pace, ~60-70% max HR"): a steady session's protocol
+          {/* HOW TO DO IT, when the name carries it ("conversational pace: you can talk in full sentences"): a steady session's protocol
               is the instruction, and the row above shows only the name. Intervals already show it as their shape. */}
           {row.label === 'Cardio' && splitActivity(planned.activity).protocol && (
             <p className="mt-2 text-[0.8125rem] leading-[1.45] text-foreground" data-testid="peek-planned-how">{splitActivity(planned.activity).protocol}</p>

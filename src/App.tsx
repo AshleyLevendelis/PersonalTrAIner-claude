@@ -1,5 +1,6 @@
 import { likeClash } from '@/lib/named-food-clash'
-import { TOUR_OPENS, useTourStage } from '@/lib/tour-stage'
+import { TOUR_OPENS, useTourStage, replayAppTour } from '@/lib/tour-stage'
+import { forgetAllScreenEdits } from '@/lib/screen-edit-undo'
 import { emptyMealsOf } from '@/lib/empty-meal'
 import { ShowNumbersContext } from '@/lib/show-numbers'
 import { couldNot, targetsMoved, mealsDrifted, type TargetMoveCause } from '@/lib/coach-voice'
@@ -24,7 +25,8 @@ import { TimersProvider } from '@/hooks/useTimers'
 import { isPregnant, mealRestrictionsOf, dueDatePauseSince } from '@/lib/health-conditions'
 import { allergiesOf, labelLines as allergyLabelLines } from '@/lib/allergies'
 import { BottomDockHeightProvider, useBottomDockHeight } from '@/hooks/useBottomDockHeight'
-import { AppTour, replayAppTour } from '@/components/AppTour'
+// THE TOUR, AFTER FIRST PAINT (4 Dec 2026): it runs once, or on a replay, and its 27 stops' words weighed on first paint.
+const AppTour = lazyWithReload(() => import('@/components/AppTour').then(m => ({ default: m.AppTour })))
 import { isDevAccount, getSessionDateContext, getAppNow, getLocalDateString } from '@/lib/dev-clock'
 import { useKeptPlanSender } from '@/hooks/useKeptPlanSender'
 import { useAppRoute, tabHash, groceryHash, isTab, isKnownTabHash, type Tab } from '@/lib/app-route'
@@ -76,6 +78,7 @@ import { clearKeptWeeks } from '@/lib/week-read-cache'
 import { ensureSignedIn, claimProfile, hasClaimedOnThisPhone, markClaimedOnThisPhone, shouldAskForEmail, findOwnedProfileId, describeSignInFailure, AUTH_LINK_AT_LOAD, reloadApp } from '@/lib/auth'
 import { SetNewPasswordScreen } from '@/components/SetNewPasswordScreen'
 import { rebuildFromCurrentWeek, detectPlanInvalidation, type PlanInvalidation } from '@/lib/plan-invalidation'
+import { planShape } from '@/lib/plan-shape'
 import { updateProfileField, savePlanPause, markProfileActive, saveMealsElsewhere } from '@/lib/profile-store'
 import { makeMealsElsewhereController } from '@/lib/coach-routes/meals-elsewhere'
 import { setPlanPausedSince, PAUSE_WORDS, setPlanPauseHandler } from '@/lib/plan-pause'
@@ -202,6 +205,11 @@ const START_UNREACHABLE = "I couldn't reach your plan just now. Nothing is lost.
 const LAST_TAB_KEY = 'fitplan_last_tab'
 
 
+/** The banner when setup's save is refused: never the database's own words (those go to the log). */
+/** The setup screen when building the plan throws: never the error's own message (that goes to the log). */
+const SETUP_FAILED_LINE = "Something went wrong while building your plan. Check your connection and try again."
+const PROFILE_NOT_SAVED_BANNER = "Couldn't save your profile. Check your connection and try again. You can keep using your plan now, but it won't be here if you reload."
+
 function App() {
   const { hash, route } = useAppRoute()
   // `program`/`train` are sub-routes of the exercise tab (LAYOUT-DESIGN.md
@@ -211,7 +219,9 @@ function App() {
   // The shopping list, full screen (design handoff 2b ›). A sub-route of the
   // Nutrition tab, because that is what it is built from — it stopped being a
   // section of Tools on 12 Sep 2026.
-  const groceryFullScreen = route.kind === 'grocery'
+  // The tour's shopping-list stop opens the list itself (tidy-up, 4 Dec 2026).
+  const tourStage = useTourStage()
+  const groceryFullScreen = route.kind === 'grocery' || tourStage === TOUR_OPENS.grocery
   // Memory & goals (VISION-ARCHITECTURE.md §1) — active facts/goals for the
   // current profile, loaded once alongside it. fact-compiler.ts's pure
   // functions turn these into the exact arguments generateExercisePlan/
@@ -244,6 +254,12 @@ function App() {
     () => (storedProfile ? profileWithKit(storedProfile, compileKitStatements(memoryFacts)) : null),
     [storedProfile, memoryFacts],
   )
+  // A NEW PLAN OR ANOTHER PROFILE: no Undo left over from the last one (the ⋮ menu's newest change is kept module-wide).
+  const undoOwner = useRef<string | null | undefined>(undefined)
+  useEffect(() => {
+    if (undoOwner.current !== undefined && undoOwner.current !== (storedProfile?.id ?? null)) forgetAllScreenEdits()
+    undoOwner.current = storedProfile?.id ?? null
+  }, [storedProfile?.id])
   // WARM THE GROCERY CHUNK once there is a profile to shop for, while the
   // browser is idle, so the service worker has it before the shop (see
   // loadGroceryScreen). A failure here is harmless: opening the list fetches
@@ -754,7 +770,6 @@ function App() {
   const [exerciseExclusions, setExerciseExclusions] = useState<string[]>(() => boot?.exclusions ?? [])
   const [profileInfoOpen, setProfileInfoOpen] = useState(false)
   // Where the app tour is: its gear and Profile stops open those (tour-stage.ts).
-  const tourStage = useTourStage()
   const [profileInfoSection, setProfileInfoSection] = useState<'goals' | 'facts' | 'context' | 'dietary' | 'myMeals' | 'health' | 'testing' | undefined>(undefined)
   // THE TESTER LOG FOLLOWS THE PROFILE (tester toolkit, 25 Nov 2026): on while they have agreed, off when they have not.
   // A profile read without the field (before its migration, or an old copy kept for a fast open) changes nothing, so
@@ -2005,9 +2020,11 @@ function App() {
     if (signIn.error || !signIn.userId) {
       // setupError, not authError: this is the onboarding screen's own error
       // surface, which is where the person actually is when it happens.
+      // Plain words only; the detail goes to the log (the lead's ask, 4 Dec 2026, after the save banner showed RLS text).
+      console.error('Setup sign-in failed:', signIn.error ?? 'no session')
       setSetupError(
         `${couldNot('start your account')} There was nowhere to save your plan. ` +
-        `Check your connection and try again — nothing was lost. (${signIn.error ?? 'no session'})`,
+        `Check your connection and try again — nothing was lost.`,
       )
       return
     }
@@ -2119,11 +2136,10 @@ function App() {
       // Surface this rather than swallowing it. The most likely cause after a
       // schema change is a column the database does not have yet — silently
       // continuing would leave the user with a plan that vanishes on reload.
+      // The detail goes to the log; the person reads plain words (AI testers, 4 Dec 2026: the banner showed "new row
+      // violates row-level security policy for table fitness_profiles").
       console.error('Saving profile failed:', insertError)
-      setUnsavedProfileWarning(
-        `Your plan was built, but we couldn't save it: ${insertError.message}. ` +
-        `You can keep using it now, but it won't be here if you reload.`
-      )
+      setUnsavedProfileWarning(PROFILE_NOT_SAVED_BANNER)
     }
 
     // The seven commits that make the app appear, as a function so both paths
@@ -2153,7 +2169,9 @@ function App() {
       setLatestWeightKg(enrichedProfile.weight_kg ?? null)
       setExercisePlan(workout)
       setMesocycle(mesocycleData)
-      setMesocycleCreatedAt(snapPlanStart(new Date().toISOString(), mesocycleData[0]?.days))
+      // BORN ON THE APP'S TODAY, as saved below (the testers' report, 4 Dec 2026, S2 #3): the phone's own date put week 1
+      // in the future wherever the app's clock differs, so Home read "0 of 0 sessions" and every day "before your plan started".
+      setMesocycleCreatedAt(snapPlanStart(getAppNow(enrichedProfile.id).toISOString(), mesocycleData[0]?.days))
     }
 
     // Kept even when the save failed: the profile in hand began today either way.
@@ -2368,7 +2386,7 @@ function App() {
         // Full-fidelity save — every week, with loads/phase/warmup intact.
         // Passing mesocycleData directly (not the `mesocycle` state) matters:
         // setMesocycle() below hasn't run yet, so the state is still empty.
-        await saveMesocycle(data.id, mesocycleData)
+        await saveMesocycle(data.id, mesocycleData, getAppNow(data.id).toISOString())
       } catch (err) {
         console.error('Persisting mesocycle failed:', err)
       }
@@ -2396,9 +2414,7 @@ function App() {
     if (!data) commitPlan()
     } catch (err) {
       console.error('Onboarding failed:', err)
-      setSetupError(
-        err instanceof Error ? err.message : 'Something went wrong while building your plan.'
-      )
+      setSetupError(SETUP_FAILED_LINE)
     } finally {
       // Always runs — the user is never left stranded on the loading screen.
       setIsGenerating(false)
@@ -2702,7 +2718,7 @@ function App() {
         return
       }
       setMesocycle(rebuilt)
-      setAdaptationMessages(prev => [
+        setAdaptationMessages(prev => [
         ...prev.filter(m => m.weightBasisOfferId !== id),
         // A receipt, not a celebration — the same plain statement of what
         // changed that every other write in this app produces.
@@ -3080,6 +3096,32 @@ function App() {
     }
   }
   const closeRebuildDialog = () => setPlanInvalidation(null)
+  // A PROFILE ANSWER TAKEN BACK FROM THE CHAT (the lead's reviews, 5 Dec 2026). Its Apply raised Profile's rebuild offer;
+  // its Undo must not leave that offer standing for an answer he no longer has, nor a plan rebuilt for it unsaid. An
+  // offer not yet taken is withdrawn; a plan rebuilt FROM THAT CARD'S OFFER is offered the rebuild back, for the old
+  // answer, ONLY WHILE IT IS STILL THE PLAN: the record keeps the shape of the plan that rebuild made (plan-shape.ts), so
+  // any replacement since (a restart, a kit or equipment change, another rebuild, first-session lifts, New Plan) ends
+  // it, in one place, while a re-priced weight does not.
+  // THE PLAN'S SHAPE, NOT THE ARRAY (the lead's follow-up): the calibration sweep re-prices weights into a new array and
+  // the plan is still the one the rebuild made, so the offer stands; any change of exercises ends it.
+  const rebuiltForChatCard = useRef<{ cardId: string; shape: string } | null>(null)
+  useEffect(() => {
+    if (rebuildDoneFor?.fromChatCard) rebuiltForChatCard.current = { cardId: rebuildDoneFor.fromChatCard, shape: planShape(mesocycle) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rebuildDoneFor])
+  const handleProfileAnswerUndone = (before: Partial<UserProfile>, cardId: string): 'withdrawn' | 'offered' | 'kept' | 'none' => {
+    if (planInvalidation && planInvalidation.fromChatCard === cardId && rebuildDoneFor !== planInvalidation) { setPlanInvalidation(null); return 'withdrawn' }
+    const rec = rebuiltForChatCard.current
+    if (profile && rec && rec.cardId === cardId && rec.shape === planShape(mesocycle)) {
+      rebuiltForChatCard.current = null
+      const back = detectPlanInvalidation(profile, before)
+      if (!back) return 'none'
+      // ANOTHER OFFER STILL OPEN (card C's, say) is never written over: it stays, and this Undo says its rebuild was not offered.
+      if (planInvalidation && rebuildDoneFor !== planInvalidation) return 'kept'
+      setRebuildDoneFor(null); setPlanInvalidation(back); return 'offered'
+    }
+    return 'none'
+  }
   // "LEAVE IT AS IT IS" LEAVES IT (his ruling 14 Nov 2026, "Undo the goal change"): a goal is saved before this question
   // and moves the calorie targets at once (1,810 to 1,448 kcal measured), so declining puts the old goal back and the
   // targets follow it through the same effect. Every other field's "leave it" keeps the saved answer, as before.
@@ -3220,6 +3262,8 @@ function App() {
       localStorage.removeItem('fitplan_watch_sets')
       // A watch End waiting for the OLD plan's session: never finishes the new plan's.
       localStorage.removeItem('fitplan_watch_finish')
+      // The OLD person's recent foods on Nutrition's + sheet (batch 1): never offered to the next one.
+      localStorage.removeItem('fitplan_recent_foods_v1')
       setProfile(null)
       setMacros(null)
       // Per-profile derived state — leaving this set leaked the previous
@@ -3227,7 +3271,7 @@ function App() {
       setLatestWeightKg(null)
       setExercisePlan([])
       setMesocycle([])
-      setMealPools({})
+        setMealPools({})
       setManualMealPicks({})
       setExerciseExclusions([])
       // The remembered facts belong to the profile being left. The profile
@@ -3746,7 +3790,7 @@ function App() {
               <Suspense fallback={<ScreenLoading />}>
               <GroceryScreen
                 profileId={profile.id}
-                labelLines={allergyLabelLines(allergiesOf(profile))}
+                labelLines={allergyLabelLines(allergiesOf(profile), mealRestrictionsOf(profile))}
                 mealPools={mealPools}
                 targets={macros}
                 softLikedFoods={compiledSoftFoodPreferences}
@@ -3764,6 +3808,7 @@ function App() {
               latestWeightKg={latestWeightKg}
               targetWeightKg={targetWeightAnchorKg ?? profile?.weight_kg ?? null}
               onMacroSplitChange={handleMacroSplitChange}
+              onProfileChanged={handleProfilePatched}
               profileId={profile.id}
               date={getSessionDateContext(profile.id).date}
               planCreatedAt={mesocycleCreatedAt ?? profile.created_at}
@@ -3861,6 +3906,7 @@ function App() {
               onAdaptationsChanged={refreshAdaptations}
               onEndAdaptation={handleEndAdaptation}
               onPlanInvalidated={setPlanInvalidation}
+              onProfileAnswerUndone={handleProfileAnswerUndone}
               kitController={kitController}
               macros={macros}
               exercisePlan={exercisePlan}
@@ -3942,7 +3988,7 @@ function App() {
       {/* Sibling of <main>, like BottomDock, so it overlays every tab AND the
           tab bar — the tour's nav stops spotlight the real tab buttons, which
           it could not reach from inside a tab's own subtree. */}
-      <AppTour
+      <Suspense fallback={null}><AppTour
         profileId={profile.id}
         armed={tourArmed}
         // Pending means a build is running AND there is nothing to show yet.
@@ -3951,7 +3997,7 @@ function App() {
         // kind of build started it.
         mealsPending={(isGeneratingMeals || initialMealBuild) && Object.keys(mealPools).length === 0}
         onRunningChange={setTourRunning}
-      />
+      /></Suspense>
       {/* THE TESTER'S REPORT SHEET (tester toolkit, 25 Nov 2026): one for the whole app, opened from anywhere. */}
       {testerOn && <Suspense fallback={null}><TesterReportHost profileId={profile?.id} /></Suspense>}
       <Suspense fallback={null}>
@@ -3963,7 +4009,7 @@ function App() {
           ban: handleBanExercise,
         }}
         // Open for the app tour's Profile stop too (22 Nov 2026, tour-stage.ts), and shut again when it moves on.
-        open={profileInfoOpen || tourStage === TOUR_OPENS.profile}
+        open={profileInfoOpen || tourStage === TOUR_OPENS.profile || tourStage === TOUR_OPENS.reminders || tourStage === TOUR_OPENS.phoneWatch}
         onOpenChange={setProfileInfoOpen}
         profile={profile}
         latestWeightKg={latestWeightKg}
@@ -3984,6 +4030,7 @@ function App() {
         backLabel={activeTab === 'chat' ? 'Chat' : activeTab === 'dashboard' ? 'Home' : activeTab[0].toUpperCase() + activeTab.slice(1)}
         calorieTarget={macros?.calories ?? null}
         onPlanPause={handlePlanPause}
+        onReplayTour={replayAppTour}
         onNewPlan={() => {
           setActiveAdaptationsForReset([])
           if (profile?.id) getActiveAdaptations(profile.id).then(setActiveAdaptationsForReset).catch(console.error)

@@ -65,6 +65,12 @@ export interface LiftRec {
   /** The drop he did after the last set, and whether a set was added after Finish. */
   dropKg: number | null
   afterFinish: boolean
+  /** A bodyweight lift's step from his log (B3): its kind, the added weight offered, whether he took it. */
+  bwKind: string | null
+  bwOffer: number | null
+  tookOffer: boolean
+  /** What his numbers count: reps, or seconds for a timed hold. */
+  unit: 'reps' | 'seconds'
 }
 
 export interface SessionRec {
@@ -101,6 +107,16 @@ export const quiet = async <T,>(fn: () => Promise<T> | T): Promise<T> => {
   const d = console.debug, w = console.warn, l = console.log, i = console.info, e = console.error
   console.debug = () => {}; console.warn = () => {}; console.log = () => {}; console.info = () => {}; console.error = () => {}
   try { return await fn() } finally { console.debug = d; console.warn = w; console.log = l; console.info = i; console.error = e }
+}
+
+/** "30-45s" -> [30, 45]; "60s" -> [60, 60]; "1 min" -> [60, 60]; null for anything else. */
+export function secondsRange(label: string | null | undefined): [number, number] | null {
+  const t = (label ?? '').trim().toLowerCase()
+  const m = /^(\d+)(?:\s*[-–]\s*(\d+))?\s*(s|sec|secs|seconds|min|mins)\b/.exec(t)
+  if (!m) return null
+  const f = m[3].startsWith('min') ? 60 : 1
+  const lo = Number(m[1]) * f, hi = (m[2] != null ? Number(m[2]) : Number(m[1])) * f
+  return lo > 0 && hi >= lo ? [lo, hi] : null
 }
 
 export function liftKind(ex: Exercise, entry: ExerciseEntry | undefined): LiftKind {
@@ -222,14 +238,34 @@ export async function simulate(person: SimPerson, db: FakeDb): Promise<SimRecord
           loggedKg: [], loggedReps: [], loggedAdded: [], effort: null, trueCapAtCard: null, trueKgForLo: null, typCapAtCard: null, true10Kg: null,
           tested: rec.sessions.some(x => x.isCalib && x.lifts.some(y => y.name === ex.name && y.loggedReps.length > 0)),
           swappedIn: rec.swaps.some(s => s.to === ex.name), dropKg: null, afterFinish: false,
+          bwKind: note?.bodyweight?.kind ?? null, bwOffer: note?.bodyweight?.offerKg ?? null, tookOffer: false, unit: 'reps',
         }
         session.lifts.push(lr)
+        // A TIMED HOLD, logged in seconds as the set row logs it (prescriptionUnit): he holds what he can, up to a little
+        // past the top of the range, and the plan's own weeks move the target.
+        const secs = kind === 'timed' && entry ? secondsRange(rowEx.reps) : null
+        if (secs && entry && !(person.persona === 'skips_accessories' && liftsDone >= 2)) {
+          liftsDone++
+          lr.unit = 'seconds'; lr.lo = secs[0]; lr.hi = secs[1]
+          for (let s = 0; s < (rowEx.sets ?? 2); s++) {
+            const cap = Math.max(5, Math.min(240, 3 * lifter.capacity(entry, null, null, s)))
+            const held = Math.max(1, Math.round(Math.min(cap - 3, secs[1] + 10)))
+            const row = { ...setRow(ex.name, date, s + 1, null, held, null, `${date}T18:${nextMinute()}:00Z`), unit: 'seconds' } as ExerciseSetLog
+            lr.loggedKg.push(0); lr.loggedReps.push(held); lr.loggedAdded.push(null)
+            pushRow(sessionId, w, day.day, row)
+          }
+          continue
+        }
         if (!entry || !range || !['loaded', 'bodyweight', 'added', 'assisted'].includes(kind)) continue
         if (person.persona === 'skips_accessories' && liftsDone >= 2) continue
         liftsDone++
         const lo = range[0], hi = range[1]
         // A bodyweight lift he logs without the belt the card offers: the persona's whole point.
-        const added = person.persona === 'bodyweight_no_belt' && kind !== 'added' ? null : (rowEx.suggested_added_load_kg ?? null)
+        // He takes the app's added-weight offer on a bodyweight lift (one tap), unless he never wears the belt.
+        const takes = kind === 'bodyweight' && lr.bwKind === 'add_load' && lr.bwOffer != null && person.persona !== 'bodyweight_no_belt'
+        if (takes) lr.tookOffer = true
+        const added = person.persona === 'bodyweight_no_belt' && kind !== 'added' ? null : takes ? lr.bwOffer : (rowEx.suggested_added_load_kg ?? null)
+        if (takes) lr.cardAdded = lr.bwOffer
         lr.trueCapAtCard = lifter.capacity(entry, lr.cardKg, added, 0)
         lr.trueKgForLo = lifter.loadFor(entry, lo)
         lr.typCapAtCard = lifter.capacity(entry, lr.cardKg, added, 0, true)
@@ -256,7 +292,8 @@ export async function simulate(person: SimPerson, db: FakeDb): Promise<SimRecord
         const honest: LiftEffort = last.reps_completed < lo || left <= 0.5 ? 'hard' : left >= 4 ? 'easy' : 'right'
         const effort: LiftEffort = person.persona === 'always_easy' ? 'easy' : honest
         if (session.isCalib) { logged[0].rpe = PROBE_RPE[effort]; lr.effort = effort }
-        else if (!session.isDeload && kind === 'loaded') { last.rpe = EFFORT_RPE[effort]; lr.effort = effort }
+        // The effort question: every loaded lift, and every bodyweight rep lift since 4 Dec 2026 (B3).
+        else if (!session.isDeload && (kind === 'loaded' || kind === 'bodyweight')) { last.rpe = EFFORT_RPE[effort]; lr.effort = effort }
         const extra: ExerciseSetLog[] = []
         const firstLoaded = !session.lifts.slice(0, -1).some(x => x.kind === 'loaded' && x.loggedReps.length > 0)
         // A DROP SET (his 19 Sep ruling: a marked drop, never a working set) after the last set of the day's first loaded lift.
@@ -305,8 +342,8 @@ export async function simulate(person: SimPerson, db: FakeDb): Promise<SimRecord
   }
   function pushRow(sessionId: string, w: number, dayName: string, l: ExerciseSetLog): void {
     rows.push({ session_id: sessionId, user_id: pid, exercise_id: l.exercise_id, exercise_name: l.exercise_name, week_number: w, day: dayName,
-      set_number: l.set_number, weight_kg: l.weight_kg, reps_completed: l.reps_completed, rpe: l.rpe ?? null, unit: 'reps', is_bodyweight: l.is_bodyweight,
-      is_warmup: false, drop_index: l.drop_index ?? 0, added_load_kg: l.added_load_kg ?? null, completed_at: l.completed_at })
+      set_number: l.set_number, weight_kg: l.weight_kg, reps_completed: l.reps_completed, rpe: l.rpe ?? null, is_bodyweight: l.is_bodyweight,
+      is_warmup: false, drop_index: l.drop_index ?? 0, added_load_kg: l.added_load_kg ?? null, completed_at: l.completed_at, unit: l.unit ?? 'reps' })
   }
   async function ownWorkout(date: string, w: number): Promise<boolean> {
     // Two loaded lifts he has done on the plan, at about 80% of the heaviest he last lifted, three sets of what he can.

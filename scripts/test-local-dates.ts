@@ -107,6 +107,8 @@ console.log('\n3. No calendar date is derived from a UTC slice, except where it 
       'getExerciseHistory derives a session date the same way, from completed_at, for the same reason. Moving it alone would put the history chart on local dates while block ranges stayed UTC.',
     'src/lib/block-review.ts':
       'getBlockDateRange is UTC deliberately, to match the two above. All three move together or none do, because load-suggestions and block-consistency compare one against the other.',
+    'src/lib/weigh-in-check.ts':
+      'writtenOnDate SHIFTS the instant by the person\'s own offset first, then reads the UTC day: that is the local day, by construction. It is shared with the coach\'s server (synced copy), which has no local clock of his, so the offset is the only route there; test:tidy-up 5c holds the conversion both sides of midnight (the lead\'s second review, 5 Dec 2026).',
   }
 
   const files: string[] = []

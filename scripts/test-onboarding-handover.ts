@@ -90,6 +90,18 @@ console.log('\n2. A profile that failed to save still gets the app')
   // that warning has somewhere to render. Moving them inside — the obvious way
   // to write this change — drops that user back into onboarding instead.
   check('the insert failure still sets a warning', /setUnsavedProfileWarning\(/.test(handler))
+  // PLAIN WORDS, NEVER THE DATABASE'S (AI testers, 4 Dec 2026: "new row violates row-level security policy for table
+  // fitness_profiles" on the banner). Every call that sets the banner hands it the app's own sentence, and that sentence
+  // names no table, policy or error code.
+  const warnCalls = [...handler.matchAll(/setUnsavedProfileWarning\(([\s\S]*?)\)\n/g)].map(m => m[1])
+  const banner = /const PROFILE_NOT_SAVED_BANNER = "([^"]+)"/.exec(code)?.[1] ?? ''
+  check('the banner is the app\'s own sentence, never an error\'s message', warnCalls.length > 0 && warnCalls.every(a => a.trim() === 'PROFILE_NOT_SAVED_BANNER') && !/\.message/.test(warnCalls.join(' ')), warnCalls)
+  check('...which says it plainly, and that the plan goes on a reload', /^Couldn't save your profile\. Check your connection and try again\./.test(banner) && /won't be here if you reload/.test(banner) && !/row-level|policy|table|violates|42501|fitness_profiles/i.test(banner), banner)
+  check('...and the detail still goes to the log', /console\.error\('Saving profile failed:', insertError\)/.test(handler))
+  // ...and the setup screen's own error the same way (the lead's ask, 4 Dec 2026).
+  const setupCalls = [...handler.matchAll(/setSetupError\(([\s\S]*?)\)\s*\n/g)].map(m => m[1]).filter(a => a.trim() !== 'null')
+  check('the setup screen never shows an error\'s own words (a sign-in failure or a thrown build)', setupCalls.length >= 2 && !/\.message|signIn\.error|\$\{err/.test(setupCalls.join(' ')), setupCalls)
+  check('...a thrown build says it plainly, and both details go to the log', /const SETUP_FAILED_LINE = "Something went wrong while building your plan\. Check your connection and try again\."/.test(code) && /console\.error\('Onboarding failed:', err\)/.test(handler) && /console\.error\('Setup sign-in failed:'/.test(handler))
   check('...and the app is still committed when there is no saved row', /if \(!data\) commitPlan\(\)/.test(handler))
   // Ordering: the id has to be on the profile before it is committed, or the
   // tour renders nothing and the tabs key off undefined. enrichedProfile is

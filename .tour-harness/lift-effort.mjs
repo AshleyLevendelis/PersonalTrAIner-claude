@@ -79,11 +79,15 @@ const tapEffort = async (name, effort) => {
 // phone's own storage survives it, so a second load believes in a session the server no longer has, and each new
 // set then replaces the last on screen (measured: sets 1, 2, 3 saved one after another left only set 3). No real
 // server forgets a session on a reload; here the two halves must be reset together or the driver tests the gap.
+// 'ask' had no earlier session at all; since F8 (4 Dec 2026) a never-logged lift's card is a find-your-weight session,
+// which asks "How was set 1?" and not "How did that feel?" (as the testing week does). seenloaded=1 gives today's loaded
+// lifts one earlier session two days ago, so the card under test is an ordinary one. INPUT only.
+const extra = kind => kind === 'ask' ? '&seenloaded=1' : ''
 const load = async kind => {
-  await go(`&tour=off&effort=${kind}`, '#/tab/exercise')
+  await go(`&tour=off&effort=${kind}${extra(kind)}`, '#/tab/exercise')
   await wait(1200)
   await ev('localStorage.clear(); sessionStorage.clear()')
-  await go(`&tour=off&effort=${kind}`, '#/tab/exercise')
+  await go(`&tour=off&effort=${kind}${extra(kind)}`, '#/tab/exercise')
   await wait(4500)
   const t = (await ev(`window.__effortTarget`)) ?? null
   if (t) await openRow(t.name)

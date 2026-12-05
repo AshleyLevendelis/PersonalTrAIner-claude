@@ -12,6 +12,8 @@
 // the ones that need nothing: a brisk walk (easy), a run (steady), a
 // bodyweight circuit (hard) and Zone 2 — the same easy / steady / hard spread
 // the gym set covers, so the choice is the same choice with different kit.
+// "Zone 2" IS NOW "Aerobic base" (the lead's CSCS ruling, 5 Dec 2026: no zone or heart-rate number in a session's
+// name). Steady (RPE 5), so not called "easy"; logs saved as "Zone 2 Cardio" keep their name.
 // "Other" is unchanged and still takes anything.
 //
 // WHY ONLY TWO LISTS, when there are four tiers. Home gym, Minimalist and
@@ -46,14 +48,14 @@ const GYM_PRESETS: readonly CardioPreset[] = [
   { label: 'Incline walk', activity: 'Incline Treadmill Walk', minutes: 15, rpe: 4 },
   { label: 'Heavy bag', activity: 'Heavy Bag / Functional Circuit', minutes: 15, rpe: 7 },
   { label: 'HIIT bike', activity: 'HIIT / Assault Bike', minutes: 10, rpe: 8 },
-  { label: 'Zone 2', activity: 'Zone 2 Cardio', minutes: 15, rpe: 5 },
+  { label: 'Aerobic base', activity: 'Aerobic Base Cardio', minutes: 15, rpe: 5 },
 ]
 
 const NO_KIT_PRESETS: readonly CardioPreset[] = [
   { label: 'Brisk walk', activity: 'Brisk Walk', minutes: 20, rpe: 4 },
   { label: 'Run', activity: 'Run', minutes: 15, rpe: 6 },
   { label: 'Circuit', activity: 'Bodyweight Circuit', minutes: 10, rpe: 7 },
-  { label: 'Zone 2', activity: 'Zone 2 Cardio', minutes: 15, rpe: 5 },
+  { label: 'Aerobic base', activity: 'Aerobic Base Cardio', minutes: 15, rpe: 5 },
 ]
 
 /** The four quick picks for this kit tier. Always four: the row is laid out for four plus "Other". */

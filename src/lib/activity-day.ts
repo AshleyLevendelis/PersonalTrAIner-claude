@@ -98,7 +98,7 @@ export function optionalCardioMode(date: string, today: string): 'log' | 'ahead'
 
 /**
  * THE OPTIONAL CARDIO'S NAME AS A TITLE (his 25 Nov 2026 screenshot: rest-day cardio drawn like today's session). A
- * plan line reads "Zone 2 Aerobic Base (walking, cycling, swimming) — conversational pace, ~60-70% max HR": the title is
+ * plan line reads "Easy Aerobic Base (walking, cycling, swimming) — conversational pace: you can talk in full sentences": the title is
  * the name alone, and the choices and the protocol go on the line under it, in that order.
  */
 export function optionalCardioTitle(activity: string): { title: string; detail: string | null } {

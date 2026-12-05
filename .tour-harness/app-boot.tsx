@@ -103,6 +103,9 @@ const SETUP_TYPO = new URLSearchParams(location.search).has('setup-typo')
 // ?clear-storage: a phone with nothing kept from an earlier visit, wiped HERE, before anything of the app's runs, so a
 // page the driver just left cannot write into it afterwards.
 if (new URLSearchParams(location.search).has('clear-storage')) { try { localStorage.clear() } catch { /* none */ } }
+// ?drop-boot: the copy of the app kept on the phone is gone, removed HERE before the app runs (an INPUT). Removed from the
+// page before instead, the page still open could write it back on its way out (verify:app-boot, 3 runs in 14, 4 Dec 2026).
+if (new URLSearchParams(location.search).has('drop-boot')) { try { localStorage.removeItem('fitplan_boot_v1') } catch { /* none */ } }
 setDevClockOverride(PROFILE_ID, ANCHOR_ISO)
 // THE PAGE OWNS THE CLOCK (test:harness-clock): a driver that must see the NEXT MORNING without a reload (the app
 // re-opened, verify:coach-reopen) asks the page to move it, and reads the day it stands on from the page.
@@ -204,6 +207,30 @@ const weekDoneSets = weekDoneDay ? [1, 2].map(n => ({
   set_number: n, weight_kg: 20, reps_completed: 8, is_bodyweight: false, is_warmup: false, drop_index: 0, unit: 'kg', rpe: null,
   completed_at: `${weekDoneDay.date}T10:0${n}:00.000Z`, date: weekDoneDay.date,
 })) : []
+// ?seen-loaded — EVERY LOADED LIFT IN THE PLAN HAS BEEN DONE BEFORE (4 Dec 2026, the simulator's F8): a lift with no
+// log now opens as a find-your-weight session (Set 2 his to choose). A driver about an ORDINARY session gives each loaded
+// lift one earlier session, a week before today inside the plan (no break in training), 3 sets at its printed weight for
+// the bottom of its range. INPUT only.
+const SEEN_LOADED = new URLSearchParams(location.search).has('seen-loaded')
+const seenLoadedSets = (() => {
+  if (!SEEN_LOADED) return []
+  // A WEEK BEFORE TODAY, INSIDE THE PLAN (the lead's review of e6b989f, S5): the day before the plan began sat 10 days
+  // back, inside a break's 'hold' band, which now changes a never-logged lift's card. The same weekday last week (or
+  // the plan's first day when the plan is younger), never today: a session done, no break in training.
+  const todayMs = Date.parse(`${isoOf(new Date(anchorNowMs()))}T12:00:00Z`)
+  const startMs = Date.parse(`${(created).slice(0, 10)}T12:00:00Z`)
+  const whenMs = Math.max(todayMs - 7 * 86400000, startMs)
+  const when = new Date(whenMs >= todayMs ? todayMs - 86400000 : whenMs)
+  const firstLoad = new Map<string, { kg: number; reps: number }>()
+  for (const w of weeks) for (const d of w.days) for (const e of d.exercises) {
+    if ((e.suggested_load_kg ?? 0) > 0 && !firstLoad.has(e.name)) firstLoad.set(e.name, { kg: e.suggested_load_kg as number, reps: Number(String(e.reps).split('-')[0].replace(/[^0-9]/g, '')) || 8 })
+  }
+  return [...firstLoad].flatMap(([name, v], k) => [1, 2, 3].map(n => ({
+    id: `seen${k}-${n}`, user_id: PROFILE_ID, session_id: 'ws-seen', exercise_id: getExerciseId(name), exercise_name: name,
+    set_number: n, weight_kg: v.kg, reps_completed: v.reps, is_bodyweight: false, is_warmup: false, drop_index: 0, unit: 'kg', rpe: null,
+    completed_at: `${isoOf(when)}T10:0${n}:00.000Z`, date: isoOf(when),
+  })))
+})()
 const testingSets = UNFINISHED_TESTING && testingLift ? [1, 2, 3].map(n => ({
   id: `tw${n}`, user_id: PROFILE_ID, session_id: 'ws-testing', exercise_id: getExerciseId(testingLift.name), exercise_name: testingLift.name,
   set_number: n, weight_kg: testingLift.printedKg + 20, reps_completed: testingLift.reps, is_bodyweight: false, is_warmup: false, drop_index: 0, unit: 'kg', rpe: null,
@@ -235,8 +262,12 @@ const db: Db = {
     { id: 'm1', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs() - 86400000)), weight_kg: WEIGH },
     { id: 'm2', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs() - 5 * 86400000)), weight_kg: 80.4 },
   ],
-  daily_steps: [], water_logs: [], exercise_set_logs: [...testingSets, ...weekDoneSets],
+  daily_steps: [], water_logs: [], exercise_set_logs: [...seenLoadedSets, ...testingSets, ...weekDoneSets],
   workout_sessions: [
+    // ?today-missed / ?today-rest: today already marked missed, or made a rest day, as the day menu writes it (an INPUT;
+    // verify:chat-session-buttons asks the chat to start it and expects Home's answer, never a started session).
+    ...(new URLSearchParams(location.search).has('today-missed') ? [{ id: 'ws-today-missed', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs())), is_completed: false, felt: null, marked_missed: true }] : []),
+    ...(new URLSearchParams(location.search).has('today-rest') ? [{ id: 'ws-today-rest', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs())), is_completed: false, felt: null, deliberate_rest: true }] : []),
     ...(testingSets.length ? [{ id: 'ws-testing', profile_id: PROFILE_ID, date: testingThursday, is_completed: false, felt: null }] : []),
     ...(weekDoneDay ? [{ id: 'ws-weekdone', profile_id: PROFILE_ID, date: weekDoneDay.date, is_completed: true, felt: null, split_type: 'training', duration_minutes: 40 }] : []),
   ],
@@ -264,7 +295,11 @@ const db: Db = {
   // ?chat-yesterday: a RETURNING conversation (an INPUT), one exchange yesterday, as every account past its first day
   // has. The coach's daily hello is for exactly this account (verify:coach-hello mounts the chat alone; this boots it
   // through App.tsx's own start).
-  chat_messages: STALE_OFFER ? staleChat : new URLSearchParams(location.search).has('chat-yesterday') ? [
+  // ?chat-session-yesterday: the app's own "Today's session" line said YESTERDAY (an INPUT; its button must be gone today).
+  chat_messages: new URLSearchParams(location.search).has('chat-session-yesterday') ? [
+    { id: 'csy1', profile_id: PROFILE_ID, role: 'user', content: 'start my workout', status: 'complete', created_at: new Date(anchorNowMs() - 86400000).toISOString() },
+    { id: 'csy2', profile_id: PROFILE_ID, role: 'assistant', content: "Today's session: Yesterday's Legs.", status: 'complete', created_at: new Date(anchorNowMs() - 86400000 + 1000).toISOString() },
+  ] : STALE_OFFER ? staleChat : new URLSearchParams(location.search).has('chat-yesterday') ? [
     { id: 'c1', profile_id: PROFILE_ID, role: 'user', content: 'How much protein should I eat?', status: 'complete', action_data: null, created_at: new Date(anchorNowMs() - 26 * 3600000).toISOString() },
     { id: 'c2', profile_id: PROFILE_ID, role: 'assistant', content: 'About 160g a day for you.', status: 'complete', action_data: null, created_at: new Date(anchorNowMs() - 26 * 3600000 + 5000).toISOString() },
     // &reminder-today: a row the reminders' SERVER wrote this morning (an INPUT, as the phone notification's echo), so a

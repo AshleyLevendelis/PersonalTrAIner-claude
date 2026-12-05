@@ -97,7 +97,8 @@ check('...and what he told the app his dumbbells go up to (20 kg): 24 refused, 2
 const p6 = offer({ mode: 'start', items: [{ exercise: 'Hammer Curls', reps: '6' }] }, pregnant)
 check('pregnant: a set under 8 reps is refused with the reason and an offer of 8', !p6.ok && p6.reason === "While you're pregnant your plan keeps every set at 8 reps or more, so I won't put Hammer Curls in at 6. Want it at 8?", p6)
 check('...a range that starts under 8 (6-10) is refused too: its first sets would be under the floor', (() => { const o = offer({ mode: 'start', items: [{ exercise: 'Hammer Curls', reps: '6-10' }] }, pregnant); return !o.ok && /at 6-10\. Want it at 8\?/.test(o.reason) })())
-check('...8-10, AMRAP and a time are kept', offer({ mode: 'start', items: [{ exercise: 'Hammer Curls', reps: '8-10' }, { exercise: 'Hammer Curls', reps: 'AMRAP' }, { exercise: 'Plank', reps: '45s' }] }, pregnant).ok)
+// Side Plank, not Plank: with no due date the 28-week moves are out (S2 #14, 4 Dec 2026); this check is about reps.
+check('...8-10, AMRAP and a time are kept', offer({ mode: 'start', items: [{ exercise: 'Hammer Curls', reps: '8-10' }, { exercise: 'Hammer Curls', reps: 'AMRAP' }, { exercise: 'Side Plank', reps: '45s' }] }, pregnant).ok)
 check('...and not pregnant, 6 reps is his to choose', offer({ mode: 'start', items: [{ exercise: 'Hammer Curls', reps: '6' }] }).ok)
 const fine = offer({ mode: 'start', items: [{ exercise: 'Hammer Curls', weight_kg: 24 }] })
 check('AT APPLY TOO: carded at 24 kg, refused once his dumbbells are said to stop at 20', fine.ok && ownWorkoutStopAtApply(fine.payload, profile, [], TODAY) === null && /over the 20 kg your plan allows/.test(ownWorkoutStopAtApply(fine.payload, dbHome, [], TODAY) ?? ''))

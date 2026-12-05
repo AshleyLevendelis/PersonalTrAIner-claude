@@ -4,7 +4,7 @@ GENERATED from the master list in `src/lib/offer-rules.ts` (`COACH_ACTIONS`) by 
 Do not edit by hand: `test:coach-actions` fails when this file and the list differ. The reasons behind each
 screen counterpart are in `docs/coach-screen-parity.md`.
 
-## Meals (16)
+## Meals (17)
 
 | Action | On the screen too | Arrives as | His words must... |
 |---|---|---|---|
@@ -24,6 +24,7 @@ screen counterpart are in `docs/coach-screen-parity.md`.
 | `propose_meal_swap` | yes | a card (`propose_meal_swap`) | (no words rule: one meal on one day; the card names the day) |
 | `propose_meal_top_up` | yes | a card (`propose_meal_top_up`) | (no words rule: offered off the app's own short-pool verdict) |
 | `propose_meals_elsewhere` | yes | a card (`propose_meals_elsewhere`) | never off one occasion; never off a maybe; never unless somebody else cooks it |
+| `propose_water_target` | yes | a card (`propose_water_target`) | never off a maybe |
 
 ## One exercise (6)
 
@@ -43,7 +44,7 @@ screen counterpart are in `docs/coach-screen-parity.md`.
 | `propose_cardio_session` | yes | a card (`propose_cardio_session`) | never off a maybe |
 | `propose_missed_session` | yes | a card (`propose_missed_session`) | (no words rule: a past day only; offer-still-holds refuses a trained day) |
 | `propose_own_workout` | yes | a card (`propose_own_workout`) | (no words rule: only exercises he named or agreed to (the prompt); the card lists every one, and the day, before Apply) |
-| `propose_rest_day` | yes | a card (`propose_rest_day`) | never when asked "from now on" |
+| `propose_rest_day` | yes | a card (`propose_rest_day`) | never when asked "from now on"; never once working sets are logged today |
 | `propose_session_activity_swap` | yes | a card (`propose_session_activity_swap`) | never when asked "from now on"; never off a maybe |
 | `propose_session_kind_today` | yes | a card (`propose_session_kind_today`) | never when asked "from now on" |
 | `propose_session_length` | yes | a card (`propose_session_length`) | never off one occasion |
@@ -52,7 +53,7 @@ screen counterpart are in `docs/coach-screen-parity.md`.
 | `propose_session_shorten` | yes | a card (`propose_session_shorten`) | never when asked "from now on" |
 | `propose_train_today` | yes | a card (`propose_train_today`) | never when asked "from now on" |
 
-## The whole plan (14)
+## The whole plan (15)
 
 | Action | On the screen too | Arrives as | His words must... |
 |---|---|---|---|
@@ -60,18 +61,19 @@ screen counterpart are in `docs/coach-screen-parity.md`.
 | `propose_concurrent_activity` | yes | a card (`propose_concurrent_activity`) | never off one occasion; never off a maybe |
 | `propose_equipment_adaptation` | yes | a card (`propose_equipment_adaptation`) | never when asked to hold or pause |
 | `propose_goal_change` | yes | a card (`propose_goal_change`) | (no words rule: a goal is lasting by nature; "instead" is not an occasion) |
-| `propose_injury_adaptation` | yes | a card (`propose_injury_adaptation`) | (no words rule: pain is triaged first (edit-reason); a sharp one changes nothing) |
-| `propose_injury_as_lasting` | yes | a card (`propose_injury_as_lasting`) | never off one occasion |
+| `propose_injury_adaptation` | yes | a card (`propose_injury_adaptation`) | say which kind of pain it is, never sharp, one-sided or getting worse |
+| `propose_injury_as_lasting` | yes | a card (`propose_injury_as_lasting`) | never off one occasion; say which kind of pain it is, never sharp, one-sided or getting worse |
 | `propose_injury_recovered` | yes | a card (`propose_injury_recovered`) | (no words rule: ends a change he has; nothing new is added) |
 | `propose_kit_change` | yes | a card (`propose_kit_change`) | never off one occasion |
 | `propose_plan_pause` | yes | a card (`propose_plan_pause`) | (no words rule: a pause asked for or offered after a red flag; resume is one tap) |
 | `propose_plan_restart` | yes | a card (`propose_plan_restart`) | (no words rule: offered only after a long break the app measured) |
+| `propose_profile_answer` | yes | a card (`propose_profile_answer`) | never off one occasion |
 | `propose_running_goal` | yes | a card (`propose_running_goal`) | never off one occasion |
 | `propose_schedule_change` | yes | a card (`propose_schedule_change`) | never off one occasion |
 | `propose_style_change` | yes | a card (`propose_style_change`) | never off one occasion |
 | `propose_volume_change` | yes | a card (`propose_volume_change`) | never off one occasion |
 
-## Logging what was done (13)
+## Logging what was done (15)
 
 | Action | On the screen too | Arrives as | His words must... |
 |---|---|---|---|
@@ -87,7 +89,9 @@ screen counterpart are in `docs/coach-screen-parity.md`.
 | `propose_cardio_remove` | yes | a card (`propose_cardio_remove`) | (no words rule: a log already made; the card names the log before Apply) |
 | `propose_circuit_log` | yes | a card (`propose_circuit_log`) | (no words rule: built only from rounds, times and effort in his words (message-evidence)) |
 | `propose_lift_effort` | yes | a card (`propose_lift_effort`) | never off a maybe |
+| `propose_log_remove` | yes | a card (`propose_log_remove`) | (no words rule: a log already made; what comes off is read from his words and today's log, and named on the card before Apply) |
 | `propose_session_delete` | yes | a card (`propose_session_delete`) | never off a maybe |
+| `propose_set_delete` | yes | a card (`propose_set_delete`) | (no words rule: a log already made; the set is read from his words and today's log, and named on the card before Apply) |
 
 ## What the coach remembers (5)
 

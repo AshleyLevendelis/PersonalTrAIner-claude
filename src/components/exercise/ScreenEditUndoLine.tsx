@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { CheckCircle2 } from 'lucide-react'
 import type { MesocycleWeek } from '@/lib/types'
 import { RECEIPTS_UNDONE } from '@/lib/coach-voice'
-import { currentScreenEditId, publishScreenEdit, saveWeekFor, undoScreenEdit, useScreenEdit } from '@/lib/screen-edit-undo'
+import { currentScreenEditId, forgetScreenEdit, lastScreenEdit, onMenuUndoRequest, publishScreenEdit, saveWeekFor, takeMenuUndoRequest, undoScreenEdit, useScreenEdit, type ScreenEditRecord } from '@/lib/screen-edit-undo'
 
 /** How long the line stays: long enough to read an exercise name or two, short enough not to sit over the session. */
 const SCREEN_UNDO_LINE_MS = 8000
@@ -15,6 +15,10 @@ const loggedAtChange = new Map<number, number>()
  * puts back only what is still as the change left it (screen-edit-undo.ts), and a refusal says so in the coach
  * card's words.
  */
+/** What the line says when Undo cannot run (exported for the gate). */
+export const UNDO_NOT_READY = "Couldn't undo that yet: your plan is still loading. Try again in a moment."
+export const UNDO_GONE = 'That change has already been put back or replaced, so there is nothing to undo.'
+
 export function ScreenEditUndoLine({
   mesocycle,
   profileId,
@@ -62,24 +66,46 @@ export function ScreenEditUndoLine({
 
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
 
-  if (!note) return null
-
-  const runUndo = async () => {
-    if (!record || !profileId || !mesocycle || busy) return
+  const undo = async (target: ScreenEditRecord) => {
+    if (busy) return // a second tap while the first is putting it back
+    // NEVER SILENT (the lead's review, 5 Dec 2026): with the plan not loaded yet, say so where the line speaks.
+    if (!profileId || !mesocycle) { setNote({ text: UNDO_NOT_READY, undo: false }); arm(); return }
     setBusy(true)
-    const loggedSince = loggedToday != null && loggedToday > (loggedAtChange.get(record.id) ?? loggedToday)
-    const out = await undoScreenEdit(record, mesocycle, Date.now(), saveWeekFor(profileId), loggedSince)
+    const loggedSince = loggedToday != null && loggedToday > (loggedAtChange.get(target.id) ?? loggedToday)
+    const out = await undoScreenEdit(target, mesocycle, Date.now(), saveWeekFor(profileId), loggedSince)
     setBusy(false)
     if (out.ok) {
       onMesocycleUpdated?.(out.mesocycle)
       publishScreenEdit(null)
+      forgetScreenEdit(target.id)
       onPutBack?.()
-      setNote({ text: RECEIPTS_UNDONE.detail(record.text), undo: false })
+      setNote({ text: RECEIPTS_UNDONE.detail(target.text), undo: false })
     } else {
       setNote({ text: out.refusal, undo: out.keep })
     }
     arm()
   }
+  const runUndo = async () => { const target = record ?? lastScreenEdit(); if (target) await undo(target) }
+
+  // THE ⋮ MENU'S UNDO (tidy-up item 8, 4 Dec 2026): the menu asks, this line does it, with the same rules, and says
+  // the outcome where the line always speaks. Today's card's line (which knows the sets logged since) answers first;
+  // a line without that count answers only if nobody else has.
+  const undoRef = useRef(undo)
+  undoRef.current = undo
+  useEffect(() => onMenuUndoRequest(() => {
+    const go = () => {
+      const id = takeMenuUndoRequest()
+      if (id == null) return // another line took the request
+      const target = lastScreenEdit()
+      // The change the menu offered is gone (put back, or a newer one in its place): said, never a silent tap.
+      if (!target || target.id !== id) { setNote({ text: UNDO_GONE, undo: false }); arm(); return }
+      setShownId(target.id)
+      void undoRef.current(target)
+    }
+    if (loggedToday != null) go(); else setTimeout(go, 0)
+  }), [loggedToday != null]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!note) return null
 
   return (
     <div

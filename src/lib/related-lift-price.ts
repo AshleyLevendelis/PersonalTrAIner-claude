@@ -26,7 +26,7 @@ import { withWorkingLoadKg } from './progression-engine'
 import { layoffWeightFrom, liftLayoff, type LayoffStatus } from './layoff'
 import { lateInPregnancy } from './health-conditions'
 import type { Exercise, ExerciseSetLog, MesocycleWeek, UserProfile } from './types'
-import { categorize, isExternallyLoaded, loadingMode, plateStepKg, statedCeilingKg, variantPriceFraction } from './load-prescription'
+import { categorize, getEquipmentFloorKg, isExternallyLoaded, loadingMode, plateStepKg, statedCeilingKg, variantPriceFraction } from './load-prescription'
 import { percentOf1RM, LIFT_SET_MAX_REPS } from './working-weight'
 
 /** Dumbbells -> barbell: a pair moves at most 90% of the barbell, so the barbell is at least 1/0.9 of the pair. */
@@ -132,15 +132,24 @@ export function priceFromRelatedLift(
       const step = plateStepKg(tMode)
       const kitCapped = ceilingKg != null && raw > ceilingKg
       const capped = kitCapped ? ceilingKg : raw
-      const kg = Math.floor(capped / step + 1e-9) * step
+      // NEVER UNDER THE IMPLEMENT (the simulator's D1, 5 Dec 2026): an 8 kg dumbbell press priced a close-grip bench at
+      // 15 kg, under the empty bar, and the card said 15 over boxes of 20. The bar is where he starts.
+      const kg = Math.max(getEquipmentFloorKg(target), Math.floor(capped / step + 1e-9) * step)
       if (!best || kg > best.kg) best = { kg, fromName: s.entry.name, fromKg: w, fromReps: r, fromPerHand: mode === 'dumbbell', kitCapped }
     }
   }
-  return best && best.kg > printedKg ? best : null
+  // At or below the printed number too (the lead's review of e6b989f, S1): his log is evidence either way.
+  return best ?? null
 }
 
 /** `staleEased`: the related log was old enough to be eased, so today's set nudge never moves it up (set-nudge noUp). */
 export interface RelatedCardWeight { kg: number; note: string; fromName: string; staleEased: boolean }
+/**
+ * HIS RELATED LOG EXISTS, AND TODAY HOLDS IT BACK (a deload, the first session back from a break, late pregnancy): the
+ * printed number stands, eased and labelled as those rules say. Not "no evidence", so never a first-session card (the
+ * lead's review of e6b989f, S1).
+ */
+const RELATED_HELD = { held: true } as const
 export interface RelatedCardArgs { profileId: string; ex: Exercise; today: string; profile: UserProfile | null | undefined; layoff: LayoffStatus; currentWeek: MesocycleWeek | undefined }
 
 /**
@@ -152,16 +161,16 @@ export interface RelatedCardArgs { profileId: string; ex: Exercise; today: strin
  *    the label says so), or from 28 weeks pregnant (no new heavier weights: the printed plan stands);
  *  - a related log 10+ days old is eased by the per-lift stale rule (liftLayoff), and the note says so;
  *  - the number is the one the row will SHOW: put through withWorkingLoadKg's clamp, and the note says when a kit or
- *    plan ceiling held it; a result no heavier than the printed number is dropped.
+ *    plan ceiling held it. A result at or below the printed number is used too (the lead's review of e6b989f, S1).
  */
 export async function relatedCardWeight(
   reads: { lastSessionSets: (profileId: string, exerciseId: string, beforeDate: string, opts?: { throwOnFail?: boolean }) => Promise<ExerciseSetLog[]> },
   { profileId, ex, today, profile, layoff, currentWeek }: RelatedCardArgs,
-): Promise<RelatedCardWeight | null> {
+): Promise<RelatedCardWeight | typeof RELATED_HELD | null> {
   const printed = ex.suggested_load_kg
   const entry = getExerciseEntry(ex.name)
   if (!entry || printed == null || ex.load_source === 'known_weight') return null
-  if (currentWeek?.is_deload || layoff.band !== 'none' || lateInPregnancy(profile, today)) return null
+  const held = !!currentWeek?.is_deload || layoff.band !== 'none' || lateInPregnancy(profile, today)
   // A READ THAT FAILED IS NOT "NEVER LOGGED" (the lead's follow-up, 30 Nov 2026): the shared reader answers [] when it
   // times out after 4 s, so a lift he HAS logged could be priced from another. This read asks to be told, and a failed
   // one leaves the printed number.
@@ -176,12 +185,14 @@ export async function relatedCardWeight(
     const daysAgo = date ? Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / 86_400_000) : -1
     return { entry: r, sets, daysAgo, date }
   }))
+  if (held) return sessions.some(s => s.sets.some(x => !x.is_warmup)) ? RELATED_HELD : null
   const price = priceFromRelatedLift(entry, ex.reps, printed, sessions, profile ? statedCeilingKg(entry, profile) : null)
   if (!price) return null
   const lay = liftLayoff(layoff, sessions.find(s => s.entry.name === price.fromName)?.date ?? null, today)
   const eased = layoffWeightFrom(price.kg, lay, entry)
   const shown = withWorkingLoadKg(ex, eased, profile ?? undefined).suggested_load_kg ?? eased
-  if (!(shown > printed)) return null
+  // REAL EVIDENCE WINS (the lead's review of e6b989f, S1): a related lift that prices at or below the printed number is
+  // still his log, and is used; only NO related log falls through to the first-session price.
   // "Held at your kit limit" only when the limit is what the row shows: an old log eased BELOW the limit was not held
   // by it (the lead's follow-up). The easing is said on its own ("N weeks ago, so eased").
   const staleEased = eased < price.kg

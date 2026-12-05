@@ -18,7 +18,7 @@ const ALL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday',
 const profileOf = (o: Partial<UserProfile> & { nd?: number }): UserProfile => {
   const nd = o.nd ?? 3
   return {
-    age: 40, gender: 'female', height_cm: 167, weight_kg: 68, activity_level: 'lightly_active', fitness_goal: 'fat_loss',
+    age: 40, gender: 'female', height_cm: 167, weight_kg: 68, activity_level: 'light', fitness_goal: 'fat_loss',
     start_preference: 'train', equipment_access: 'full_gym', session_duration_preference: '45-60', training_style: 'hybrid',
     training_experience: 'intermediate', injuries: [], recovery_capacity: 'moderate', workout_split_preference: 'ai_recommendation',
     conditioning_preference: 'tolerate', ...o,

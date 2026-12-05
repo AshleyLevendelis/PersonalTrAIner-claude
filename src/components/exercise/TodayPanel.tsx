@@ -1,3 +1,4 @@
+import { onSessionFinishRequest, takeSessionFinishRequest } from '@/lib/session-finish-channel'
 import { PAUSE_WORDS, isPausedOn, planPausedSince, pausedForDueDateOf } from '@/lib/plan-pause'
 import { noteForProfile, isPregnant, lateInPregnancy } from '@/lib/health-conditions'
 import { LiveHeart } from '@/components/LiveHeart'
@@ -17,7 +18,7 @@ import { exerciseCoachLine } from '@/lib/exercise-coach-line'
 import { carriedWeightFor } from '@/lib/set-row'
 import { isExternallyLoaded, splitLoadDisplay, plateStepKg, loadingMode } from '@/lib/load-prescription'
 import { getDoubleProgressionRecommendation, getAddedLoadProgression } from '@/lib/progression-engine'
-import { todaysCardWeights, liveRowExercise, parseRepsHigh, workingCtx, isBodyweightRepLift, bodyweightAllowanceOf, addedOfferKey, type CardNote } from '@/lib/todays-card-weights'
+import { todaysCardWeights, liveRowExercise, parseRepsHigh, workingCtx, isBodyweightRepLift, bodyweightAllowanceOf, addedOfferKey, offPlanReader, type CardNote } from '@/lib/todays-card-weights'
 import { liveWeekPlanOf, baseWeekLine } from '@/lib/plan-week'
 import { summaryRowsOf, resolveTodaysWorkout } from '@/lib/session-review'
 import { groupExercises, isConditioningDay, mainLiftGroupIndex, resolveCalibrationAnchorIndex, computeSessionSummary, summaryAsItStands, normalizeWarmup, plannedSetProgress, type ExerciseGroup } from '@/lib/session-derive'
@@ -151,6 +152,9 @@ type DayEdit = { kind: 'shorten' | 'rebuild'; note: string | null; record: Scree
  * the way back. For this visit to the app only: the put-back lasts ten minutes, so there is nothing worth storing.
  */
 const dayEditKept = new Map<string, DayEdit>()
+
+/** What the Exercise tab says when the plan was built but never saved (no profile row to keep a set or a week against). */
+const PLAN_NOT_SAVED_LINE = "It was built, but it couldn't be saved, so this screen can't track your week or keep your sets. Set up again when you're back online and it will save."
 
 export function TodayPanel({
   plan,
@@ -367,6 +371,15 @@ export function TodayPanel({
     return subscribeWatchSets(step)
   }, [profileId, today, status, logs.length])
 
+  // FINISH, ASKED FROM THE CHAT (tidy-up item 13, his ruling 4 Dec 2026): the chat's finish button opens this tab
+  // and asks THIS Finish, the one the button runs ("sets left?" first when some remain), never a silent finish.
+  useEffect(() => {
+    // Taken whatever the status, so an ask left over can never finish a LATER session.
+    const step = () => { if (takeSessionFinishRequest() && status === 'running') requestFinishRef.current() }
+    step()
+    return onSessionFinishRequest(step)
+  }, [status])
+
   const handleFinish = async () => {
     const result = await finishSession(finishAt.current)
     finishAt.current = undefined
@@ -417,7 +430,12 @@ export function TodayPanel({
           && getExerciseEntry(ex.name)?.mechanics_tier !== 'primer')
         .map(async ex => {
           const rec = ex.suggested_added_load_kg != null
-            ? await getAddedLoadProgression(profileId!, ex.name, dayAfterStr, parseRepsHigh(ex.reps))
+            ? await getAddedLoadProgression(profileId!, ex.name, dayAfterStr, parseRepsHigh(ex.reps), {
+                allowance: bodyweightAllowanceOf(ex, { profile, mesocycle, currentWeek: currentMesoWeekObj, layoff }),
+                prescribedSets: ex.sets, repRangeLow: workingCtx(ex).repRangeLow, planAddedKg: ex.suggested_added_load_kg,
+                // The card's own inputs (the lead's review of e6b989f, S8): the off-plan reading and pregnancy.
+                offPlan: offPlanReader({ today, liveWeekPlan, mesocycle, planCreatedAt })(ex.name), pregnant: isPregnant(profile),
+              })
             : await getDoubleProgressionRecommendation(profileId!, ex.name, dayAfterStr, parseRepsHigh(ex.reps), workingCtx(ex))
           return [ex.name, rec] as const
         })
@@ -1640,6 +1658,22 @@ export function TodayPanel({
   const lineIsWeekNote = coachLine?.source === 'fallback' && todayNudge?.source === 'week-note'
   const weekPhase = weekPhaseLine(currentMesoWeekObj?.block_number, currentMesoWeekObj?.phase_label, { isDeload: currentMesoWeekObj?.is_deload, isCalibrationWeek: currentMesoWeekObj?.isCalibrationWeek })
 
+  // A PLAN THAT WAS NEVER SAVED HAS NO DAY TO TRACK (AI testers, 4 Dec 2026): when setup's save is refused the plan lives
+  // in memory with no profile id, the session's date is empty, and the strip drew "NaN" days, "Invalid Date – Invalid
+  // Date" and a rest-day card on a training day. With nowhere to keep a set or a week, the screen says so, and the plan
+  // itself is still one tap away. After every hook above, so the hook order never changes.
+  if (!today) {
+    return (
+      <div className="space-y-3 rounded-2xl border border-border bg-card p-4" role="status" data-testid="plan-not-saved">
+        <p className="text-[0.9375rem] font-semibold">Your plan isn't saved yet</p>
+        <p className="text-[0.8125rem] text-muted-foreground">{PLAN_NOT_SAVED_LINE}</p>
+        {onOpenProgram && (
+          <Button variant="outline" className="min-h-11" onClick={onOpenProgram} data-testid="plan-not-saved-program">See the plan<ChevronRight className="size-4" aria-hidden /></Button>
+        )}
+      </div>
+    )
+  }
+
   return (
     <div className="space-y-3">
       {liveWeekResolved.missing && (
@@ -2605,6 +2639,7 @@ function ExerciseList({
       bodyweightLift: isBodyweightRepLift(ex) ? {
         allowance: bodyweightAllowanceOf(ex, { profile, mesocycle, currentWeek: currentMesoWeekObj, layoff }),
         belted: rowEx.suggested_added_load_kg != null,
+        addedKg: rowEx.suggested_added_load_kg ?? null,
       } : null,
       onAcceptAddedOffer: onAcceptAddedOffer ? (kg: number) => onAcceptAddedOffer(ex.name, kg) : undefined,
       addedOfferTaken: takenOffers[ex.name] != null,

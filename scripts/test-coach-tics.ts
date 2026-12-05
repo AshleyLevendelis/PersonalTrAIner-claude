@@ -113,6 +113,9 @@ async function main() {
 
   console.log('\n5. A stock opener')
   check('"Great question!" goes', dropStockOpener('Great question! Protein after training helps, but the day\'s total matters more.') === "Protein after training helps, but the day's total matters more.")
+  // AI testers, 4 Dec 2026 (pattern 9): their two praise openers, verbatim shape.
+  check('"Crushing it —" goes (the testers\' praise opener on easy testing-week sets)', dropStockOpener('Crushing it — your squats moved well and the testing week is doing its job.') === 'Your squats moved well and the testing week is doing its job.')
+  check('"You\'re crushing it," goes too; "Crushing it!" alone stays (nothing left to say)', dropStockOpener("You're crushing it, keep the effort honest next session too.") === 'Keep the effort honest next session too.' && dropStockOpener('Crushing it!') === 'Crushing it!')
   check('"Good question —" goes and what follows is capitalised', dropStockOpener('Good question — it depends on your week.') === 'It depends on your week.')
   check('"I hear you, but" goes', dropStockOpener("I hear you, but the plan has a lighter week coming.") === 'The plan has a lighter week coming.')
   check('"Love that." goes', dropStockOpener('Love that. How much of each do you usually have?') === 'How much of each do you usually have?')
