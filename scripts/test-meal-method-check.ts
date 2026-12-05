@@ -116,6 +116,18 @@ console.log('\n5. Every library dish passes, and what each answer to her questio
   console.log(`     library methods hidden by the strict rule: ${hidden.length} of ${MEAL_LIBRARY.length}`)
 }
 
+console.log('\n5b. A food KIND the dish lacks (the testers\' report, 4 Dec 2026, S2 #15: a ham-and-egg burrito\'s steps rolled up "the beans")')
+{
+  const burrito = ['tortilla wrap', 'egg', 'egg white', 'ham', 'cheddar cheese', 'salsa']
+  const said = checkMethod('Scramble the eggs and whites, warm the tortilla, and roll up the eggs with the beans, cheese and salsa.', burrito)
+  check('"the beans" on a dish with no beans hides the method', said.text === '' && said.hidden?.reason === 'unlisted' && /bean/.test(said.hidden.food), said.hidden)
+  check('...while the same step naming the ham it has is shown', shown('Scramble the eggs and whites, warm the tortilla, and roll up the eggs with the ham, cheese and salsa.', burrito))
+  check('"the beans" on a dish with black beans is shown (a listed food of that kind)', shown('Warm the beans and fold them in.', ['black beans canned', 'egg']))
+  check('"the cheese" on a dish with mozzarella is shown (one of its other names says cheese)', shown('Top with the tomato and cheese and grill.', ['mozzarella', 'tomato', 'sourdough bread']))
+  check('"the lentils" and "the yoghurt" with none listed are hidden', !shown('Stir in the lentils.', ['white rice cooked', 'onion']) && !shown('Serve with the yoghurt.', ['chicken breast', 'white rice cooked']))
+  check('kitchen words are never read as a missing food ("roll", "mix", "sauce", "dressing")', shown('Mix the chicken and rice, roll in the wrap and add the sauce and dressing.', ['chicken breast', 'white rice cooked', 'tortilla wrap']))
+}
+
 console.log('\n6. The check is wired where the method is written and where it is drawn')
 {
   const gen = code('src/lib/meal-generation.ts')

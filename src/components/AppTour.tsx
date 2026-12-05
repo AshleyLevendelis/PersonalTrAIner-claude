@@ -1,3 +1,4 @@
+import { TOUR_REPLAY_EVENT } from '@/lib/open-request'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MessageCircle } from 'lucide-react'
 import { useAppRoute, tabHash, type Tab } from '@/lib/app-route'
@@ -82,7 +83,6 @@ export function replayAppTour(): void {
   window.dispatchEvent(new CustomEvent(TOUR_REPLAY_EVENT))
 }
 
-const TOUR_REPLAY_EVENT = 'fitplan:replay-tour'
 
 function storageKey(profileId: string): string {
   return `fitplan_tour_v1:${profileId}`

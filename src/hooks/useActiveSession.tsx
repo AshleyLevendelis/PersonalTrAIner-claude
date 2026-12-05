@@ -671,8 +671,12 @@ export function ActiveSessionProvider({
       ? getPRBaseline(identity.profileId, identity.date)
       : record?.prSnapshotAtStart ?? {}
     if (workingSets.length === 0) {
-      patchRecord({ status: 'finished', finishedAtIso, ...noRest })
-      setStatus('finished')
+      // AND THE DAY STAYS OPEN, AS THE CARD SAYS (the testers' report, 4 Dec 2026, S2 #7): a local "finished" here drew
+      // the day "Done · 0 of 17 sets" and took Start away. The session goes back to not started, as a tour's practice
+      // set leaves it: nothing was trained, so today can still be.
+      patchRecord({ status: 'idle', startedAtIso: undefined, finishedAtIso: undefined, prSnapshotAtStart: undefined, ...noRest })
+      setStatus('idle')
+      setStartedAtIso(null)
       return { startedAtIso: startedAt, finishedAtIso, prBaseline, nothingLogged: true }
     }
     let serverCloseFailed = false

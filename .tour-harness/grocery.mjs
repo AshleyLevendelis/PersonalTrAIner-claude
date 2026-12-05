@@ -591,6 +591,15 @@ check('14b. ...the open row shows the rounded-up amount with the exact figure be
 check('14c. ...and plus moves the number he is looking at by one step: 300 to 350', UP.after === 350, UP)
 await shoot('grocery-rounded-up')
 
+console.log('\n[13] A list built from fewer days than the pill says it there (the testers\' report, 4 Dec 2026, S2 #8)')
+await open('')
+const HD0 = await page(`return q('[data-testid="grocery-coverage-short"]')?.textContent.trim() ?? null`)
+check('13a. a list whose lines carry no dates says nothing extra in the hero (the note under the list speaks for it)', HD0 === null, HD0)
+await open('?oneday=1')
+const HD = await page(`const n = q('[data-testid="grocery-coverage-short"]'); const p = q('[data-testid="grocery-horizon"]'); if (!n) return { text: null }; const b = n.getBoundingClientRect(); return { text: n.textContent.trim(), pill: p?.textContent.trim() ?? null, top: Math.round(b.top), bottom: Math.round(b.bottom), h: innerHeight }`)
+check('13b. a list built from today alone under a "7 days" pill says so beside the pill, in sight', HD.text === "Built from today's meals. Rebuild to shop all 7 days." && HD.pill === '7 days' && HD.top >= 0 && HD.bottom <= HD.h, HD)
+await shoot('grocery-one-day')
+
 const errs = await call(() => window.__errs ?? [])
 check('nothing on the page threw', errs.length === 0, errs)
 
