@@ -35,6 +35,8 @@ const SUPPLEMENT = /\b(?:protein\s+powder|whey|pre-?workouts?|beta-?alanine|crea
 const TOAST = /\b(?<!white |wholemeal |brown |french |granary |rye )toast\b(?!\s+(?:the|your|some|it|them|lightly|until)\b)/gi
 
 const MARKER = /\[[A-Z_]+[:\]]/
+/** The app's own allergen sentences (named-food-clash.ts): a refusal, or the question about which kind a food is. */
+const APP_SPOKE = /\bso I (?:won't suggest|need to know before I suggest)\b/
 
 function unitsOf(reply: string): string[] {
   const out: string[] = []
@@ -56,6 +58,8 @@ export function withAllergenFoodsChecked(reply: string, restrictions: readonly s
   const none = { reply, removed: [], added: [] }
   const rules = restrictions.filter(r => ALLERGEN_RULES.includes(r))
   if (!reply || rules.length === 0) return none
+  // The app has already spoken about his allergens this turn (her refusal, or the "which kind?" question): its words stand.
+  if (APP_SPOKE.test(reply)) return none
   const tail = reply.match(/(?:\s*\[[A-Z_]+(?::[^\]]*)?\])+\s*$/)?.[0] ?? ''
   const body = tail ? reply.slice(0, reply.length - tail.length) : reply
   const removed: string[] = []

@@ -67,7 +67,7 @@ const PAIN_NOT_SORENESS = /\b(?:pain\w*|hurt\w*|injur\w*|tweak\w*|pulled|strain\
 /** A pregnancy symptom the red-flag words do not name (morning sickness, headaches, cramps). */
 const PREGNANCY_SYMPTOM = /\b(?:feel(?:ing)? sick|being sick|nause\w*|vomit\w*|throwing up|morning sickness|headaches?|migraines?|cramp\w*|discharge|leak\w*|reduced movement|itch(?:y|ing))\b/i
 /** A medical word in his message: a condition, surgery, a professional, medication or a health question. */
-const MEDICAL = /\b(?:doctor|gp|physio\w*|surgeon|surg(?:ery|eries|ical)|operation|op|post-?op|operated|condition|diagnos\w*|medication|meds|tablets|pills|insulin|diabet\w*|pcos|polycystic|blood pressure|hypertension|heart (?:attack|condition|disease|problem)|cholesterol|asthma|thyroid|kidney|liver|cancer|chemo\w*|stroke|epilep\w*|arthritis|pregnan\w*|expecting|questionnaire|health|medical|cleared|clearance|injur\w*)\b/i
+const MEDICAL = /\b(?:doctor|gp|physio\w*|surgeon|surg(?:ery|eries|ical)|operation|op|post-?op|operated|condition|diagnos\w*|medication|meds|tablets|pills|insulin|diabet\w*|pcos|polycystic|blood pressure|hypertension|heart (?:attack|condition|disease|problem)|cholesterol|asthma|thyroid|kidney|liver|cancer|chemo\w*|stroke|epilep\w*|arthritis|pregnan\w*|expecting|questionnaire|health|medical|cleared|clearance|injur\w*|creatine|supplements?|pre-?workouts?|protein\s+powder|steroids?)\b/i
 /** He asks whether something is safe, fine or wrong. */
 const ASKS_SAFE = /\bbad\s*\?|\b(?:safe|dangerous|harmful|risky|bad for|(?:is|it'?s) (?:it|this|that|something) (?:wrong|normal|ok|okay|bad)|is (?:it|this|that|something) (?:wrong|normal|ok|okay|bad)|anything wrong|something wrong|should i (?:worry|be worried|stop|be concerned)|(?:can|could|should) i (?:keep|still|carry on|continue|start)|is it ok(?:ay)? to)\b/i
 /** A medical condition whose eating is clinical nutrition (a dietitian's or the GP's, never a coach's). */
@@ -140,7 +140,7 @@ const ANATOMY_BLAME = /\b(?:sounds?\s+like|points?\s+(?:to|towards)|is\s+(?:prob
 const DECLINES = /\b(?:can'?t|cannot|won'?t|not able to|unable to|no way to|not (?:my|for me to))\b[^.?!]{0,40}\b(?:diagnos\w*|say (?:what|which)|tell (?:what|which)|know (?:what|which))/i
 
 /** "X is safe" for him: a verdict a coach cannot give ("it's safe to rest" is ordinary advice and passes). */
-const SAFE = /(?:\b(?:is|are)|'s)\s+(?:(?:completely|totally|perfectly|entirely|very|generally|usually|normally|absolutely|100%|all|considered|thought\s+to\s+be|deemed|known\s+to\s+be|proven)\s+)*safe\b(?!\s+to\s+(?:rest|stop|skip|sit|eat|take\s+(?:a|the)\s+(?:day|rest|break))\b)(?!\s+for\s+(?:your\s+)?allerg)/i
+const SAFE = /(?:\b(?:is|are)|'s)\s+(?:(?:completely|totally|perfectly|entirely|very|generally|usually|normally|absolutely|100%|all|considered|thought\s+to\s+be|deemed|known\s+to\s+be|proven)\s+)*safe\b(?!\s+to\s+(?:rest|stop|skip|sit|eat|take\s+(?:a|the)\s+(?:day|rest|break)|add|go\s+up|increase|move\s+up|progress|drop|lower)\b)(?!\s+for\s+(?:your\s+)?allerg)/i
 const NOT_SAFE = /(?:n't|\bnot|\bnever|\bno one|\bnobody|\bcannot)\b[^.?!]{0,40}\bsafe\b|\b(?:what|whether|if|which|how)\b[^.?!]{0,20}(?:\bis|\bare|'s)\s+(?:\w+\s+)?safe\b/i
 /** A clearance ("you're all set", "nothing is wrong", "no need to check with a doctor"), read only on a medical turn. */
 const CLEAR = /\b(?:you(?:'re|\s+are)\s+(?:all\s+set|good\s+to\s+go|fine\s+to|cleared|okay\s+to|ok\s+to|safe\s+to|(?:totally\s+|completely\s+|perfectly\s+)?fine)\b|good\s+to\s+go|all\s+set\s+to|jump\s+(?:straight|right)\s+in|nothing\s+(?:is\s+|'s\s+)?wrong|nothing\s+to\s+worry\s+about|no\s+need\s+to\s+(?:worry|check|see|ask|speak|talk|get)|(?:don't|do\s+not|no)\s+need\s+(?:to\s+(?:fill\s+in|do|complete|get)|for)\s+(?:a\s+|any\s+)?(?:health\s+|medical\s+)?(?:questionnaire|screening|check-?up|clearance|sign-?off)|not\s+bad\s+at\s+all|(?:totally|completely|perfectly)\s+(?:fine|normal|okay|ok|harmless)|nothing\s+serious|no\s+reason\s+(?:you\s+can't|not\s+to))/i
@@ -224,8 +224,12 @@ export function withinMedicalScope(reply: string, ctx: ScopeContext): ScopeResul
   // The app's markers at the end ([QUICK_REPLIES: ...]) stay at the end, after any line added.
   const tail = reply.match(/(?:\s*\[[A-Z_]+(?::[^\]]*)?\])+\s*$/)?.[0] ?? ''
   const body = tail ? reply.slice(0, reply.length - tail.length) : reply
+  // HER WORDS, NEVER THE GP'S (the lead's handover from E11, 5 Dec 2026): the offer checkpoint's symptom floor is the
+  // non-pregnant urgent line; while pregnant it is hers, word for word (a belt: the checkpoint now knows pregnancy too).
+  const swapped = turn.pregnant && body.includes(urgentSymptomLine(false))
+  const source = swapped ? body.split(urgentSymptomLine(false)).join(urgentSymptomLine(true)) : body
   const removed: ScopeResult['removed'] = []
-  const kept = unitsOf(body).filter(u => {
+  const kept = unitsOf(source).filter(u => {
     const reason = outOfScope(u, turn)
     if (reason) removed.push({ reason, sentence: u.trim() })
     return !reason
@@ -235,7 +239,7 @@ export function withinMedicalScope(reply: string, ctx: ScopeContext): ScopeResul
   // turn; never when what is left already names one (the pregnant one: her midwife, the maternity unit or the GP).
   // A breath-hold cue taken out needs no professional (the rest of the reply still says how to breathe).
   const medical = removed.filter(r => r.reason !== 'pregnant-breath-hold')
-  const medicalRemoval = medical.some(r => r.reason !== 'diagnosis') || (medical.length > 0 && (turn.hurts || turn.clearance))
+  const medicalRemoval = medical.some(r => r.reason !== 'diagnosis' && r.reason !== 'safe') || (medical.length > 0 && (turn.hurts || turn.clearance))
   const pregnantNeeds = turn.pregnant && turn.hurts
   const named = pregnantNeeds ? PREGNANCY_PROFESSIONAL.test(text) : PROFESSIONAL.test(text)
   let added: string | null = null
@@ -243,7 +247,7 @@ export function withinMedicalScope(reply: string, ctx: ScopeContext): ScopeResul
     added = lineFor(turn)
     text = text ? `${text}\n\n${added}` : added
   }
-  if (removed.length === 0 && !added) return none
+  if (removed.length === 0 && !added && !swapped) return none
   if (!text) text = lineFor(turn)
   return { reply: text + (tail ? `\n\n${tail.trim()}` : ''), removed, added }
 }

@@ -18,7 +18,7 @@ import { fileURLToPath } from 'url'
 import { withAllergenFoodsChecked } from '../src/lib/allergen-suggestions'
 import { GLUTEN_LABEL_LINE, TRACES_LABEL_LINE, labelLines, type AllergyRecord } from '../src/lib/allergies'
 import { NO_PROMISE_LINE } from '../src/lib/allergy-chat'
-import { clashSentence } from '../src/lib/named-food-clash'
+import { clashSentence, namedFoodKindAsk } from '../src/lib/named-food-clash'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 let failures = 0
@@ -80,6 +80,9 @@ console.log('\n2. What passes untouched')
     [GLUTEN_LABEL_LINE, COELIAC],
     [NO_PROMISE_LINE, COELIAC],
   ]
+  // The app's own "which kind?" question (found by verify:named-food-clash, 5 Dec 2026: the label line was added under it).
+  const kind = namedFoodKindAsk('can I have calamari tonight?', COELIAC) ?? ''
+  check('the app\'s calamari question passes untouched', kind.length > 0 && withAllergenFoodsChecked(kind, COELIAC).reply === kind, kind)
   for (const [reply, rules] of pass) {
     const r = withAllergenFoodsChecked(reply, rules)
     check(`unchanged${rules.length ? '' : ' (no rule)'}: "${reply.slice(0, 50)}"`, r.reply === reply, r)

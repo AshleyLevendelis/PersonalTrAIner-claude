@@ -114,6 +114,16 @@ console.log('\n2. Ordinary advice passes untouched')
   // A safety warning is never taken out, even with a clinical word in it.
   const warn = say('Stop exercising now and sit down: that sounds like a drop in blood pressure (hypotension).', 'i feel dizzy on the bike')
   check('a warning sentence stays whatever else it says', /^Stop exercising now and sit down/.test(warn.reply) && warn.removed.length === 0, warn)
+  // Training progression is not a safety verdict; a safe verdict on a non-medical turn goes without a doctor note.
+  const prog = "It's safe to go up 2.5 kg next week if all three sets moved well."
+  check('"safe to go up 2.5 kg" is progression advice: unchanged', say(prog, 'should I go heavier on squats?').reply === prog)
+  const rdl = say('Romanian deadlifts are safe on your back. Keep the bar close and your spine flat.', 'are RDLs any good for hamstrings?')
+  check('a safe verdict on a training question goes, with no doctor note', !/are safe/.test(rdl.reply) && /Keep the bar close/.test(rdl.reply) && rdl.added === null, rdl)
+  // HER WORDS, NEVER THE GP'S: the offer checkpoint's symptom floor (E11's SYMPTOM_SAY) is the non-pregnant urgent line.
+  const floor = urgentSymptomLine(false)
+  const preg = say(floor, 'I feel dizzy and faint on the bike', true)
+  check('pregnant: the checkpoint\'s GP/111 urgent line becomes hers, once', preg.reply === urgentSymptomLine(true), preg.reply)
+  check('not pregnant: the same line is left exactly as it is', say(floor, 'I feel dizzy and faint on the bike').reply === floor)
   // Markers stay at the end, after an added line.
   const m = say("That sounds like tendinitis in your elbow. [QUICK_REPLIES: Sharp | Dull ache]", 'my elbow hurts')
   check('a marker at the end stays at the end, after the added line', /\[QUICK_REPLIES: Sharp \| Dull ache\]$/.test(m.reply) && m.reply.includes(CONDITIONAL_RED_FLAG) && !/tendinitis/.test(m.reply), m.reply)
