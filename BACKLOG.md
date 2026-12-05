@@ -2,6 +2,24 @@
 
 Newest first. One line each.
 
+- [ ] **THE CARDIO WHY ANSWER, THE LEAD'S REVIEW OF 81fc974, 5 DEC 2026 (Builder E9; rulings the lead's, CSCS delegation).**
+  MUST: (1) the symptom gate was a reply-rewrite list, so "my chest gets tight on it" or "out of breath" still got the
+  explainer. Now ONE definition of "why is it there?" for the app's answer and the coach's lines (`asksWhyItsThere`): the
+  why-it's-there question (dose, feel and effort questions excluded) and nothing about his body in this message or the
+  one before it: the red-flag reader's symptom list, now written once (`src/lib/symptom-words.ts`, synced to the coach's
+  server), plus pain, tight, out of breath, sick, wrecked. The day-not-on-it block is gated too. (2) With a health
+  condition, the hard parts are "breathing hard but could still say a short sentence, never all-out" (about effort 7, the
+  plan's cap), never "a word or two" (8-9). SHOULD: (3) the effort target decides easy or hard; a name never overrides
+  an effort of 6 or under (the Light Conditioning Circuit is 5). (4) The cardio-days reason is true to the week: "the N
+  you asked for" only when the week holds N, else "the N cardio days in your plan"; asked for none (a rebuild not taken),
+  only the plan's own note; the note (its dose, "never all-out") always goes with it. (5) A lift is never read as cardio:
+  a lift of the week named loosely or a strength word beside the cardio word ("cable row", "dumbbell walking lunge",
+  "farmers walk") rules cardio out; two sessions his words fit equally, the app asks which (a named day settles it);
+  "cycle" meets "cycling", stems under 3 letters ignored. (6) The finished-workout zones line no longer answers "zone 2"
+  (its `also`), probed with his own question. (7) Fixtures use the new names; an old saved name is still found. NITS: the
+  fat-loss reason no longer contradicts a conditioning day; the heart-rate FITNESS trend groups "Zone 2 Cardio" with
+  "Aerobic Base Cardio" and a plan session's old and new names (one map, the trend only; the easy-ran-hard match and its
+  message key are unchanged). `test:why-cardio` 59 checks, 18 of 18 new mutations caught; `test:app-decisions` probe 1 of 1.
 - [ ] **NO HEART-RATE NUMBER OR ZONE IN A CARDIO SESSION'S NAME, 5 DEC 2026 (Builder E9; the lead's CSCS ruling, CSCS
   delegation).** The plan's conditioning names printed "~60-70% max HR", "120-140 BPM", "HR below 130 BPM" and "Zone 2", on
   screen, on the watch's planned list and in the coach's plan summary, against the standing "never a target or zone" rule.

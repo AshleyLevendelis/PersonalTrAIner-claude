@@ -268,7 +268,7 @@ export const APP_DECISIONS: AppDecision[] = [
   { area: 'Recovery', anchor: { file: 'src/lib/sleep-nights.ts', token: 'isShortNight' }, also: ['sleep', 'slept badly', 'tired', 'short night', 'lighter session', 'bad night'],
     rule: 'A short night is an hour or more under your usual and under seven hours. One short night changes nothing; after two in a row the coach offers the shortest version of today\'s session, with the main lift kept.',
     why: 'One bad night costs very little strength; two or more in a row is where heavy lifting and how hard it feels start to suffer, so that is when easing off is worth offering.' },
-  { area: 'Recovery', anchor: { file: 'src/lib/heart-series.ts', token: 'heartZones' }, also: ['heart rate zones', 'zone 2', 'zones', 'time in zones', 'how hard was my run'],
+  { area: 'Recovery', anchor: { file: 'src/lib/heart-series.ts', token: 'heartZones' }, also: ['heart rate zones', 'zones', 'time in zones', 'how hard was my run'],
     rule: 'A workout\'s heart rate is sorted into five zones, each a tenth of your estimated maximum (zone 2 is 60 to 70%, zone 4 is 80 to 90%), after the fact. Zones 1 and 2 are easy, 3 is steady, 4 and 5 are hard. They are never a target, never shown for strength training, and never shown with a health condition or pregnancy ticked.',
     why: 'The estimate of a maximum is rough (about ten beats either way) and medication can hold a heart rate down, so zones describe a session and effort is still prescribed in words.' },
   { area: 'Training', anchor: { file: 'src/lib/cardio-kinds.ts', token: 'tracksSteps' }, also: ['steps on bike', 'no steps', 'distance missing', 'why no distance', 'rower steps'],

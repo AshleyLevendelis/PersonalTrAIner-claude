@@ -42,7 +42,21 @@ const MIN_FALL = 3
 const dayNum = (d: string) => Math.round(Date.parse(`${d}T12:00:00Z`) / 86400000)
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length
 const median = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2 }
+/**
+ * ONE SESSION UNDER ITS OLD AND NEW NAMES (5 Dec 2026, the lead's ruling took heart-rate numbers and "Zone 2" out of the
+ * plan's cardio names): an old log and a new one of the same session are one trend, so the line does not restart. The
+ * part after " — " is how to do it, not which session; a bracket with a number in it is a heart-rate figure.
+ */
+const RENAMED: Record<string, string> = {
+  'zone 2 cardio': 'aerobic base cardio',
+  'zone 2 aerobic base (walking, cycling, swimming)': 'easy aerobic base (walking, cycling, swimming)',
+}
 const keyOf = (name: string) => name.trim().toLowerCase().replace(/\s+/g, ' ')
+/** The FITNESS trend's grouping only; the easy-ran-hard match and its message key keep keyOf. */
+const trendKeyOf = (name: string) => {
+  const k = name.trim().toLowerCase().split(/\s+[—–]\s+/)[0].replace(/\s*\([^)]*\d[^)]*\)/g, '').replace(/\s+/g, ' ').trim()
+  return RENAMED[k] ?? k
+}
 
 /** One line per activity whose steady sessions now run at a clearly lower heart rate, best first. */
 export function fitnessTrends(rows: CardioHeartRow[]): FitnessTrend[] {
@@ -50,7 +64,7 @@ export function fitnessTrends(rows: CardioHeartRow[]): FitnessTrend[] {
   for (const r of rows) {
     if (!(Number(r.avg_heart_rate) > 0) || !(r.duration_minutes > 0)) continue
     if (r.intensity_rpe == null || r.intensity_rpe > STEADY_RPE_MAX) continue
-    const k = keyOf(r.activity_name)
+    const k = trendKeyOf(r.activity_name)
     if (!groups.has(k)) groups.set(k, [])
     groups.get(k)!.push(r)
   }

@@ -14,6 +14,7 @@
 // ---------------------------------------------------------------------------
 
 import { mustNotRewrite } from './voice-pass.ts'
+import { SYMPTOM_WORDS } from '../_shared/symptom-words.ts'
 
 export interface WhyEntry { name: string; day: string | null; focus: string | null; reason: string | null; specific: boolean; cardio: 'easy' | 'hard' | null }
 
@@ -38,23 +39,45 @@ const norm = (s: string) => ` ${s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim
 const singular = (s: string) => s.replace(/(\w{3,})s\b/g, '$1')
 
 /**
- * A CARDIO SESSION IS NAMED BY HIS WORDS, NOT ITS FULL NAME (the lead's ruling, 5 Dec 2026): the plan's "Zone 2 Aerobic
- * Base (walking, cycling, swimming)" is "zone 2 aerobic walk" to him. Among the cardio sessions, the one sharing the most
- * words with his message wins; with none shared, a message about cardio in general ("cardio", "conditioning") takes the
- * first. Only a message with a cardio word in it reaches this.
+ * A CARDIO SESSION IS NAMED BY HIS WORDS, NOT ITS FULL NAME (the lead's ruling, 5 Dec 2026): the plan's "Easy Aerobic
+ * Base (walking, cycling, swimming)" (or an old plan's "Zone 2 Aerobic Base") is "zone 2 aerobic walk" to him. Among the
+ * cardio sessions, the one sharing the most words with his message wins; with none shared, a message about cardio in
+ * general ("cardio", "conditioning") takes the only one. Two sessions sharing as many is a TIE, and the app asks which.
+ * NEVER WHEN HE NAMES A STRENGTH EXERCISE (the lead's review): a lift of the week named loosely ("cable row" for Seated
+ * Cable Row, "farmers walk"), or a strength word beside the cardio word ("dumbbell walking lunge"), is not cardio.
  */
 const CARDIO_WORD = /\b(?:cardio|conditioning|aerobic|zone ?2|walk(?:ing)?|run(?:ning)?|jog(?:ging)?|cycl(?:e|ing)|bike|ride|swim(?:ming)?|row(?:ing)?|intervals?|hiit|liss|steady)\b/
-const stem = (w: string) => w.replace(/(?:ing|s)$/, '')
-const CARDIO_STOP = new Set(['the', 'and', 'my', 'is', 'in', 'why', 'plan', 'of', 'or', 'on', 'a', 'it', 'do', 'i', 'what', 'point', 'base', 'session', 'day'])
-function cardioNamed(t: string, entries: readonly WhyEntry[]): string | undefined {
-  if (!CARDIO_WORD.test(t)) return undefined
-  const cardio = entries.filter(e => e.cardio)
-  if (cardio.length === 0) return undefined
-  const asked = new Set(t.replace(/zone 2/g, 'zone2').trim().split(' ').filter(w => !CARDIO_STOP.has(w)).map(stem))
-  const score = (e: WhyEntry) => singular(norm(e.name)).replace(/zone 2/g, 'zone2').trim().split(' ').filter(w => !CARDIO_STOP.has(w)).map(stem).filter(w => asked.has(w)).length
-  const best = [...cardio].sort((a, b) => score(b) - score(a))[0]
-  if (score(best) > 0) return best.name
-  return /\b(?:cardio|conditioning|aerobic)\b/.test(t) ? cardio[0].name : undefined
+const STRENGTH_CONTEXT = /\b(?:cable|dumbbell|barbell|kettlebell|machine|smith|seated|bent|lunge|farmer|carry|carrie|lat|upright|pulldown|deadlift|squat|press|curl|band|sled|loaded|weighted)\b/
+/** One spelling per word: "cycling" and "cycle" meet ("cycl"), "rowing" and "row", "walks" and "walk". */
+const stem = (w: string) => w.replace(/(?:ing|s)$/, '').replace(/e$/, '')
+const CARDIO_STOP = new Set(['the', 'and', 'my', 'is', 'in', 'why', 'plan', 'of', 'or', 'on', 'a', 'it', 'do', 'i', 'what', 'point', 'base', 'session', 'day', 'have', 'got', 'after', 'there', 'this', 'that', 'whats', 'with'])
+/** Words too common in lift names to say which lift he means. */
+const LIFT_GENERIC = new Set(['dumbbell', 'barbell', 'cable', 'machine', 'single', 'arm', 'leg', 'seat', 'stand', 'one', 'two', 'neutral', 'grip', 'wide', 'close'])
+const tokens = (s: string) => singular(norm(s)).replace(/zone 2/g, 'zone2').trim().split(' ').map(stem).filter(w => w.length >= 3 && !CARDIO_STOP.has(w))
+function namesALift(asked: Set<string>, t: string, entries: readonly WhyEntry[]): boolean {
+  if (STRENGTH_CONTEXT.test(t.replace(/\b(\w{3,})s\b/g, '$1'))) return true
+  return entries.filter(e => !e.cardio).some(e => {
+    const own = tokens(e.name).filter(w => !LIFT_GENERIC.has(w))
+    const hit = own.filter(w => asked.has(w)).length
+    return own.length > 0 && (hit === own.length || hit >= 2)
+  })
+}
+function cardioNamed(t: string, entries: readonly WhyEntry[], day: string | null): { name?: string; tie?: WhyEntry[] } {
+  if (!CARDIO_WORD.test(t)) return {}
+  const asked = new Set(tokens(t))
+  if (namesALift(asked, t, entries)) return {}
+  const all = entries.filter(e => e.cardio)
+  const onDay = day ? all.filter(e => (e.day ?? '').toLowerCase() === day) : []
+  const cardio = onDay.length > 0 ? onDay : all
+  if (cardio.length === 0) return {}
+  const score = (e: WhyEntry) => tokens(e.name).filter(w => asked.has(w)).length
+  const top = Math.max(...cardio.map(score))
+  const generic = /\b(?:cardio|conditioning|aerobic)\b/.test(t)
+  if (top === 0 && !generic) return {}
+  const best = cardio.filter(e => score(e) === top)
+  const names = [...new Set(best.map(e => e.name))]
+  if (names.length > 1) return { tie: names.map(n => best.find(e => e.name === n)!) }
+  return { name: names[0] }
 }
 
 const WEEK = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
@@ -83,12 +106,8 @@ function namedWhole(t: string, key: string): boolean {
  * "yesterday" and "tomorrow" the days either side. `onAskedDay` is false when the plan does not hold the exercise on the
  * day he named: then the app does not answer for him, and the coach is given every day it IS on.
  */
-export function askedAbout(message: string, entries: readonly WhyEntry[], today: string | null = null): { entry: WhyEntry | null; askedDay: string | null; onAskedDay: boolean; all: WhyEntry[] } {
+export function askedAbout(message: string, entries: readonly WhyEntry[], today: string | null = null): { entry: WhyEntry | null; askedDay: string | null; onAskedDay: boolean; all: WhyEntry[]; tie: WhyEntry[] } {
   const t = singular(norm(message))
-  const name = [...entries].sort((a, b) => b.name.length - a.name.length).find(e => namedWhole(t, singular(norm(e.name))))?.name
-    ?? cardioNamed(t, entries)
-  if (!name) return { entry: null, askedDay: null, onAskedDay: false, all: [] }
-  const all = entries.filter(e => e.name === name)
   const todayName = (today ?? '').toLowerCase()
   const known = WEEK.includes(todayName)
   const shift = (n: number) => (known ? WEEK[(WEEK.indexOf(todayName) + n + 7) % 7] : null)
@@ -96,15 +115,21 @@ export function askedAbout(message: string, entries: readonly WhyEntry[], today:
     ?? (/\b(?:today|this morning|this afternoon|this evening|tonight)\b/.test(t) ? shift(0)
       : /\byesterday\b/.test(t) ? shift(-1)
       : /\btomorrow\b/.test(t) ? shift(1) : null)
+  const whole = [...entries].sort((a, b) => b.name.length - a.name.length).find(e => namedWhole(t, singular(norm(e.name))))?.name
+  const cardio = whole ? {} : cardioNamed(t, entries, asked)
+  if (cardio.tie) return { entry: null, askedDay: asked, onAskedDay: false, all: [], tie: cardio.tie }
+  const name = whole ?? cardio.name
+  if (!name) return { entry: null, askedDay: null, onAskedDay: false, all: [], tie: [] }
+  const all = entries.filter(e => e.name === name)
   const dayOf = (e: WhyEntry) => (e.day ?? '').toLowerCase()
   const onAskedDay = !!asked && all.some(e => dayOf(e) === asked)
   if (asked) {
     const there = all.filter(e => dayOf(e) === asked)
-    return { entry: there.find(e => e.specific) ?? there[0] ?? null, askedDay: asked, onAskedDay, all }
+    return { entry: there.find(e => e.specific) ?? there[0] ?? null, askedDay: asked, onAskedDay, all, tie: [] }
   }
   const order = (e: WhyEntry) => (!known || !WEEK.includes(dayOf(e)) ? 7 : (WEEK.indexOf(dayOf(e)) - WEEK.indexOf(todayName) + 7) % 7)
   const byDay = [...all].sort((a, b) => order(a) - order(b))
-  return { entry: byDay.find(e => e.specific) ?? byDay[0] ?? null, askedDay: null, onAskedDay: false, all }
+  return { entry: byDay.find(e => e.specific) ?? byDay[0] ?? null, askedDay: null, onAskedDay: false, all, tie: [] }
 }
 
 /**
@@ -120,11 +145,29 @@ export function asksWhyInPlan(message: string): boolean {
   return ASKS_WHY.test(message) && ABOUT_ITS_PLACE.test(message) && !NOT_ITS_PLACE.test(message) && !mustNotRewrite('', message)
 }
 
+/**
+ * ONE DEFINITION OF "WHY IS IT THERE?" FOR BOTH PATHS (the lead's review, 5 Dec 2026): the app's own answer and the
+ * coach's lines. A why-it's-there question (above), and nothing in this message OR the one before it about his body: a
+ * symptom (the red-flag reader's list, symptom-words.ts), pain, or being out of breath, tight, sick or wrecked. Those
+ * are the coach's safety reading, never the "why it's in your plan" explainer.
+ */
+const BODY_WORDS = /\b(?:pain\w*|hurts?|hurting|sore|ach(?:e|es|ing|y)|injur\w*|tight\w*|out of breath|breathless\w*|wheez\w*|nause\w*|sick|vomit\w*|wrecked|exhausted|knackered|cramp\w*)\b/i
+const aboutHisBody = (text: string | null | undefined) => !!text && (SYMPTOM_WORDS.test(text) || BODY_WORDS.test(text) || mustNotRewrite('', text))
+export function asksWhyItsThere(message: string, previousUserMessage: string | null = null): boolean {
+  return asksWhyInPlan(message) && !aboutHisBody(message) && !aboutHisBody(previousUserMessage)
+}
+
 /** The app's own answer, or null when this turn is the coach's (no such question, or a specific reason it may give). */
-export function whyInPlanReply(message: unknown, whyInPlan: unknown, today: string | null = null): string | null {
-  if (typeof message !== 'string' || !asksWhyInPlan(message)) return null
+export function whyInPlanReply(message: unknown, whyInPlan: unknown, today: string | null = null, previousUserMessage: string | null = null): string | null {
+  if (typeof message !== 'string' || !asksWhyItsThere(message, previousUserMessage)) return null
   // A day he named that does not hold it leaves no entry, so the coach answers with the days it is on.
-  const { entry } = askedAbout(message, readWhyInPlan(whyInPlan), today)
+  const { entry, tie } = askedAbout(message, readWhyInPlan(whyInPlan), today)
+  // TWO CARDIO SESSIONS HIS WORDS FIT EQUALLY (the lead's review): ask which, never pick one.
+  if (tie.length > 1) {
+    const which = tie.slice(0, 3).map(e => `${e.day ? `${e.day}'s ` : ''}${e.name}`)
+    console.log('why-in-plan app-answer=tie')
+    return `Which one do you mean: ${which.slice(0, -1).join(', ')} or ${which[which.length - 1]}?\n[QUICK_REPLIES: ${tie.slice(0, 3).map(e => `"Why is ${e.day ? `${e.day}'s ` : 'the '}${e.name} in my plan?"`).join(' | ')}]`
+  }
   if (!entry || entry.specific) return null
   const where = entry.focus ? `your ${entry.focus} day` : 'your plan'
   const kind = entry.reason && /^Part of the warm-up/.test(entry.reason) ? 'It\'s there as part of your warm-up, but ' : ''
@@ -134,7 +177,7 @@ export function whyInPlanReply(message: unknown, whyInPlan: unknown, today: stri
 }
 
 /** What else he does and what a doctor has said to watch, for the cardio answer (both off the coach's own context). */
-export interface CardioAnswerFacts { sports?: readonly string[]; healthConditions?: string | null }
+export interface CardioAnswerFacts { sports?: readonly string[]; healthConditions?: string | null; previousUserMessage?: string | null }
 
 /**
  * WHY A CARDIO SESSION IS IN HIS PLAN (the lead's CSCS ruling, 5 Dec 2026): at most four short lines, (1) the app's own
@@ -157,7 +200,11 @@ export function cardioWhyLines(entry: WhyEntry, facts: CardioAnswerFacts = {}): 
     : 'He has no other sport on his profile: do not bring one in.'
   const talk = easy
     ? 'The talk test as his guide: he should be able to talk in full sentences the whole way; if he can\'t, slow down.'
-    : `The talk test as his guide: in the hard parts he can only get a word or two out${health ? ', hard but never all-out' : ''}; in the easy parts he gets back to full sentences before the next one.`
+    // WITH A HEALTH CONDITION THE HARD PARTS STAY UNDER THE CAP (the lead's review): "a word or two" is about effort 8-9,
+    // above the plan's effort-7 ceiling for a condition; breathing hard with a short sentence still possible is about 7.
+    : health
+      ? 'The talk test as his guide: in the hard parts he is breathing hard but could still say a short sentence, never all-out; in the easy parts he gets back to full sentences before the next one.'
+      : 'The talk test as his guide: in the hard parts he can only get a word or two out; in the easy parts he gets back to full sentences before the next one.'
   return `\nWHY ${entry.name.toUpperCase()} IS IN HIS PLAN${entry.day ? ` (${entry.day})` : ''}, the app's own reason: "${(entry.reason ?? '').replace(/"/g, "'")}". If he asks why it is there, answer in at most four short lines, no headers or lists:
 1. That reason in your words and no other: never a cause the app did not give (never "your recovery days" unless the reason says it sits on a rest day, never a past session or an injury).
 2. ${builds}
@@ -168,14 +215,18 @@ export function cardioWhyLines(entry: WhyEntry, facts: CardioAnswerFacts = {}): 
 /** The prompt's lines for this message: the app's specific reason for an exercise he named, or ''. */
 export function whyInPlanLines(message: unknown, whyInPlan: unknown, today: string | null = null, facts: CardioAnswerFacts = {}): string {
   if (typeof message !== 'string') return ''
-  const { entry, askedDay, onAskedDay, all } = askedAbout(message, readWhyInPlan(whyInPlan), today)
+  const { entry, askedDay, onAskedDay, all, tie } = askedAbout(message, readWhyInPlan(whyInPlan), today)
+  // The same "why is it there?" as the app's own answer, symptoms in this message or the one before included.
+  const whyItsThere = asksWhyItsThere(message, facts.previousUserMessage ?? null)
+  if (tie.length > 1) return ''
   // A CARDIO SESSION he asks why about, with the app's reason: the four-line answer (the lead's ruling, 5 Dec 2026).
   // Only on a WHY question, because a cardio session is found by his words ("walk"), not a whole name.
   if (entry?.cardio && entry.reason && entry.specific && !(askedDay && !onAskedDay)) {
-    return ASKS_WHY.test(message) && !mustNotRewrite('', message) ? cardioWhyLines(entry, facts) : ''
+    return whyItsThere ? cardioWhyLines(entry, facts) : ''
   }
   // THE DAY HE NAMED DOES NOT HOLD IT: the coach is given every day it is on, with the app's reason for each.
   if (askedDay && !onAskedDay && all.length > 0) {
+    if (!whyItsThere) return ''
     const days = all.map(e => `${e.day ?? '?'}${e.reason ? ` ("${e.reason.replace(/"/g, "'")}"${e.specific ? '' : ', which says what it is, not why it was chosen'})` : ' (no reason recorded)'}`).join('; ')
     return `\nHE ASKED ABOUT ${all[0].name.toUpperCase()} ON ${askedDay.toUpperCase()}, BUT HIS PLAN DOES NOT HAVE IT THAT DAY. It is on: ${days}. Say which day it is on; give only a reason listed here, and where none is about him, say you can't see why the app chose it and offer to swap it.`
   }

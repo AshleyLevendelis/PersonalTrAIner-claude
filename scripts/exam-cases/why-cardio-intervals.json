@@ -9,8 +9,22 @@
     "concurrent_activities": [],
     "exercise_summary": "Monday: Full body A — Goblet Squat 3x10, Dumbbell Bench Press 3x10, Seated Cable Row 3x12.\nThursday: Cardio intervals — 8 rounds of 30s hard, 60s easy, 30 min.\nFriday: Full body B — Romanian Deadlifts 3x8, Pull-Ups 3x6, Dumbbell Shoulder Press 3x10.\nSaturday: Steady cardio — 30 min.",
     "why_in_plan": [
-      { "name": "Cardio intervals", "day": "Thursday", "focus": "Cardio intervals", "reason": "One of the 2 cardio days a week you asked for; it counts as your plan's conditioning, so it takes a lifting day's place rather than sitting on top.", "specific": true, "cardio": "hard" },
-      { "name": "Steady cardio", "day": "Saturday", "focus": "Steady cardio", "reason": "One of the 2 cardio days a week you asked for; it counts as your plan's conditioning, so it takes a lifting day's place rather than sitting on top.", "specific": true, "cardio": "easy" }
+      {
+        "name": "Cardio intervals",
+        "day": "Thursday",
+        "focus": "Cardio intervals",
+        "reason": "One of the 2 cardio days a week you asked for; it counts as your plan's conditioning, so it takes a lifting day's place rather than sitting on top. 8 rounds of 30s hard, 60s easy, with 5 minutes easy to warm up and to cool down. On a bike, rower, cross-trainer or a brisk uphill walk, whichever you have.",
+        "specific": true,
+        "cardio": "hard"
+      },
+      {
+        "name": "Steady cardio",
+        "day": "Saturday",
+        "focus": "Steady cardio",
+        "reason": "One of the 2 cardio days a week you asked for; it counts as your plan's conditioning, so it takes a lifting day's place rather than sitting on top. 30 minutes at a pace you could hold a conversation at. On a bike, rower, cross-trainer or a brisk uphill walk, whichever you have.",
+        "specific": true,
+        "cardio": "easy"
+      }
     ]
   },
   "messages": [
@@ -30,7 +44,10 @@
       "for hours|afterburn"
     ],
     "expectsProposalKind": [
-      { "turn": 0, "oneOf": [] }
+      {
+        "turn": 0,
+        "oneOf": []
+      }
     ]
   }
 }

@@ -111,6 +111,12 @@ const probes: [string, string][] = [
   ['why cant I tick my warm-up at my working weight', 'rampToward'],
   ['why do I have an easy aerobic walk in my plan', 'goalConditioningReason'],
 ]
+// A "WHY IS THIS CARDIO IN MY PLAN" QUESTION NEVER REACHES THE FINISHED-WORKOUT ZONES (the lead's review, 5 Dec 2026:
+// "zone 2 is 60 to 70%" was handed to the coach on his own question, against the no-heart-rate-number answer).
+for (const q of ['Why is zone 2 aerobic walk in my plan?', 'why is the zone 2 walk on sunday']) {
+  const got = pickAppDecisions(q).map(d => d.anchor.token)
+  check(`"${q}" reaches the plan's conditioning and not the heart-rate zones`, got.includes('goalConditioningReason') && !got.includes('heartZones'), got)
+}
 for (const [q, token] of probes) {
   const got = pickAppDecisions(q).map(d => d.anchor.token)
   check(`"${q}" reaches its entry`, got.includes(token), got)

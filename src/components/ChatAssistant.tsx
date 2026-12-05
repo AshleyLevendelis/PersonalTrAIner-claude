@@ -2607,7 +2607,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         const todayAt = WEEKDAYS.indexOf(nowForToday.toLocaleDateString('en-US', { weekday: 'long' }))
         const fromToday = (d: { day: string }) => (WEEKDAYS.indexOf(d.day) - todayAt + 7) % 7
         for (const d of [...liveWeekDays].sort((a, b) => fromToday(a) - fromToday(b))) {
-          for (const c of whyCardioInPlan(d, who)) if (out.length < 60) out.push({ ...c, day: d.day, focus: d.focus })
+          for (const c of whyCardioInPlan(d, who, liveWeekDays)) if (out.length < 60) out.push({ ...c, day: d.day, focus: d.focus })
           for (const e of d.exercises) {
             if (out.length >= 60) break
             const entry = getExerciseEntry(e.name)

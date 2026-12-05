@@ -23,11 +23,16 @@ export interface CardioWhy { name: string; reason: string | null; specific: bool
 
 type Who = Pick<UserProfile, 'fitness_goal' | 'running_goal' | 'cardio_days_per_week'> & { starting_out?: boolean }
 
-/** Intervals, rounds, sprints or a hard effort target are HARD; everything else is easy aerobic work. */
+/**
+ * HARD OR EASY, BY THE EFFORT THE PLAN SETS (the lead's review, 5 Dec 2026): an effort of 7 or more is hard, 6 or under
+ * easy, whatever the name says (the functional "Light Conditioning Circuit" has rounds and is effort 5). Only with no
+ * effort target do rounds or an interval word decide.
+ */
 export function cardioKindOf(activity: string, targetRpe?: number | null, rounds?: unknown): CardioKind {
+  if (typeof targetRpe === 'number' && Number.isFinite(targetRpe)) return targetRpe >= 7 ? 'hard' : 'easy'
   if (rounds) return 'hard'
   if (/\b(?:intervals?|hiit|rounds?|sprints?|max effort|all[- ]out|tempo|circuit|tabata)\b/i.test(activity)) return 'hard'
-  return (targetRpe ?? 0) >= 7 ? 'hard' : 'easy'
+  return 'easy'
 }
 
 /**
@@ -43,7 +48,7 @@ export function cardioLabel(activity: string): string {
 /** Why the goal holds conditioning at all, in his terms. Numbers: the goal policies' weekly conditioning. */
 export function goalConditioningReason(goal: UserProfile['fitness_goal'] | null | undefined): string {
   switch (goal) {
-    case 'fat_loss': return 'Your goal is fat loss, so your plan adds conditioning on top of the lifting each week: it adds to what you burn without taking any lifting away.'
+    case 'fat_loss': return 'Your goal is fat loss, so your plan holds conditioning alongside the lifting each week: it adds to what you burn while the lifting keeps your muscle.'
     case 'conditioning': return 'Your goal is conditioning, so aerobic work is the backbone of your plan.'
     case 'hypertrophy': return 'Your goal is muscle, so your plan keeps conditioning to about one session a week, for heart and fitness, without eating into recovery.'
     case 'functional': return 'Your goal is all-round fitness, so your plan keeps some conditioning in the week alongside the strength work.'
@@ -63,7 +68,7 @@ function placeOf(day: Pick<WorkoutDay, 'focus'>, timing: string | null): string 
 const OWN_REASON_WALK = /^An easy walk on a rest day: optional/
 
 /** Every cardio session on this day with the app's reason for it. A mobility filler is not cardio and is left out. */
-export function whyCardioInPlan(day: WorkoutDay, profile: Who | null | undefined): CardioWhy[] {
+export function whyCardioInPlan(day: WorkoutDay, profile: Who | null | undefined, week?: readonly WorkoutDay[]): CardioWhy[] {
   const out: CardioWhy[] = []
   const goal = runningGoalOf(profile as Pick<UserProfile, 'running_goal'>)
   const pa = day.plannedActivity
@@ -73,9 +78,16 @@ export function whyCardioInPlan(day: WorkoutDay, profile: Who | null | undefined
     if (goal && isRunDay(day)) {
       out.push({ name, cardio, specific: true, reason: `Part of your running plan, building you towards ${runningGoalLabel(goal)}.` })
     } else if (isCardioDay(day)) {
+      // TRUE TO THE WEEK HE HAS (the lead's review): "the N you asked for" only when he asked for N and the week holds N;
+      // a week holding a different number says how many it holds; asked for none (a rebuild not taken), only the plan's
+      // own note for the session, else no reason at all. The plan's note (its dose, "never all-out") goes with it.
       const n = cardioDaysRequested(profile as Pick<UserProfile, 'cardio_days_per_week'>)
-      const asked = n > 0 ? `One of the ${n} cardio day${n === 1 ? '' : 's'} a week you asked for` : 'One of the cardio days a week you asked for'
-      out.push({ name, cardio, specific: true, reason: `${asked}; it counts as your plan's conditioning, so it takes a lifting day's place rather than sitting on top.` })
+      const held = (week ?? [day]).filter(d => isCardioDay(d)).length
+      const note = pa.reason ? ` ${pa.reason}` : ''
+      const plural = (k: number) => `${k} cardio day${k === 1 ? '' : 's'}`
+      if (n > 0 && n === held) out.push({ name, cardio, specific: true, reason: `One of the ${plural(n)} a week you asked for; it counts as your plan's conditioning, so it takes a lifting day's place rather than sitting on top.${note}` })
+      else if (n > 0) out.push({ name, cardio, specific: true, reason: `One of the ${plural(held)} in your plan; it counts as your plan's conditioning, so it takes a lifting day's place rather than sitting on top.${note}` })
+      else out.push({ name, cardio, specific: !!pa.reason, reason: pa.reason ?? null })
     } else if (profile?.starting_out) {
       out.push({ name, cardio, specific: true, reason: `Your plan starts you with walking before anything else.${pa.reason ? ` ${pa.reason}` : ''}` })
     } else {

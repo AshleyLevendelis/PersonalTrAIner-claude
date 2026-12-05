@@ -12,6 +12,7 @@
 // ---------------------------------------------------------------------------
 
 import { PAUSE_WORDS } from './plan-pause'
+import { SYMPTOM_WORDS } from './symptom-words'
 
 /** How long the coach stays quiet after a red flag. */
 const RED_FLAG_QUIET_HOURS = 48
@@ -19,21 +20,8 @@ const RED_FLAG_QUIET_HOURS = 48
 /** The check-in waits for a later open, never straight under the coach's own referral. */
 const RED_FLAG_CHECKIN_AFTER_HOURS = 4
 
-/** A symptom in his own words: a red flag in the coach's §1c sense, or something no coach should train through. */
-const SYMPTOM = new RegExp([
-  String.raw`\bchest (?:pain|pains|tight\w*|pressure)\b`,
-  String.raw`\b(?:can'?t|cannot|couldn'?t|struggling to|hard to) (?:breathe|catch my breath)\b`,
-  String.raw`\bshort(?:ness)? of breath\b`,
-  String.raw`\b(?:dizzy|dizziness|light-?headed|faint(?:ed|ing)?|passed out|black(?:ed)? out)\b`,
-  String.raw`\b(?:numb|numbness|tingling|pins and needles)\b`,
-  String.raw`\b(?:palpitations?|heart (?:racing|pounding|fluttering))\b`,
-  String.raw`\b(?:sharp|stabbing|shooting|severe|searing) (?:\w+ )?pain\b`,
-  String.raw`\bpain (?:that|which|and it)?\s*(?:is|'s)? ?(?:getting worse|worse and worse|won'?t go away)\b`,
-  String.raw`\b(?:bleeding|spotting)\b`,
-  String.raw`\b(?:blurred|blurry|double) vision\b`,
-  String.raw`\b(?:pelvic|abdominal|stomach|groin) pain\b`,
-  String.raw`\b(?:swollen|swelling) (?:calf|leg|ankle|knee|joint)\b`,
-].join('|'), 'i')
+/** A symptom in his own words: the shared list (symptom-words.ts), read by the coach's server too. */
+const SYMPTOM = SYMPTOM_WORDS
 
 /** The coach sending him to someone qualified. */
 const REFERRAL = /\b(?:doctor|GP|physio(?:therapist)?|midwife|NHS 111|111|999|A&E|emergency services|urgent care|medical (?:help|attention|advice)|(?:a )?(?:health ?care|health|medical) professional)\b/i
