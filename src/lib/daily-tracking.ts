@@ -19,6 +19,20 @@ export async function upsertDailyMetric(metric: Omit<DailyMetric, 'id' | 'create
   return data
 }
 
+/**
+ * PUT A DAY'S WEIGH-IN BACK (the testers' report, 4 Dec 2026: no Undo for a weigh-in on Home). The write above REPLACES
+ * the day's row, so the undo writes the earlier weight back, or, when there was none, removes the row: a weight of 0
+ * would be a reading, and "nothing weighed today" is a different fact.
+ */
+export async function restoreWeighIn(profileId: string, date: string, previousKg: number | null): Promise<void> {
+  if (previousKg == null) {
+    const { error } = await supabase.from('daily_metrics').delete().eq('profile_id', profileId).eq('date', date)
+    if (error) throw error
+    return
+  }
+  await upsertDailyMetric({ profile_id: profileId, date, weight_kg: previousKg })
+}
+
 export async function getDailyMetrics(profileId: string, startDate: string, endDate: string) {
   const { data, error } = await supabase
     .from('daily_metrics')

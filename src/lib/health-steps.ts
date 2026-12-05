@@ -9,16 +9,16 @@
 // READ ONLY, STEPS ONLY. The app asks for one thing, steps, and writes nothing to Health. Asking for less is what
 // Apple and Google review hardest, and it is all this feature needs.
 //
-// WHICH NUMBER WINS (mine, 20 Nov 2026): Health's count replaces an earlier Health count for the day, and NEVER
-// lowers a number he typed himself. A phone left on the bench undercounts; a typed number is his statement about
+// WHICH NUMBER WINS (mine, 20 Nov 2026): Health's count replaces an earlier Health count for the day when it is
+// higher (never lower, 4 Dec 2026: steps only accumulate), and NEVER lowers a number he typed himself. A phone left on the bench undercounts; a typed number is his statement about
 // his day, so it stands until the phone's count passes it. The day's ring then shows the larger.
 //
 // THE PLUGIN IS LOADED ONLY INSIDE THE PHONE APP, by a dynamic import, so the website's download does not grow and
 // the plugin's own web stub (which throws) is never reached. Tests and the browser harness hand in a fake adapter.
 // ---------------------------------------------------------------------------
 
-import { getStepsForDate, isPlausibleStepCount, isHealthStepsConnected, isPhoneApp, HEALTH_STEPS_CONNECTED_KEY, type DailyStepsRow } from './steps-store'
-export { isHealthStepsConnected, stepsSourceLine } from './steps-store'
+import { getStepsForDate, isPlausibleStepCount, isHealthStepsConnected, isPhoneApp, HEALTH_STEPS_CONNECTED_KEY, HEALTH_STEPS_REFUSED_KEY, type DailyStepsRow } from './steps-store'
+export { isHealthStepsConnected, isHealthStepsRefused, stepsSourceLine } from './steps-store'
 import { supabase } from './supabase'
 
 export type HealthPlatform = 'ios' | 'android'
@@ -210,8 +210,10 @@ export function stepsToKeep(stored: Pick<DailyStepsRow, 'steps' | 'source'> | nu
   const phone = Math.round(fromPhone)
   if (!isPlausibleStepCount(phone)) return null
   if (!stored) return phone > 0 ? phone : null
-  if (stored.source === 'manual') return phone > stored.steps ? phone : null
-  return phone !== stored.steps ? phone : null
+  // A DAY'S STEPS ONLY GO UP (4 Dec 2026): a phone count below the one already saved is never real walking. It is the
+  // store losing a source (Samsung Health's sharing switched off, Health Connect's priority list changed) or data
+  // deleted, and writing it wiped the morning's count to a smaller one, often 0, still labelled "From Health Connect".
+  return phone > stored.steps ? phone : null
 }
 
 export type ConnectResult =
@@ -231,6 +233,7 @@ export async function connectHealthSteps(): Promise<ConnectResult> {
     // iPhone a completed sheet counts as connected, and Home says where to look when the count stays at 0.
     if (!granted && adapter.platform === 'android') return { ok: false, reason: 'denied', store }
     setConnected(true)
+    setRefused(false)
     return { ok: true, store }
   } catch (err) {
     return { ok: false, reason: 'error', store, detail: err instanceof Error ? err.message : String(err) }
@@ -239,13 +242,30 @@ export async function connectHealthSteps(): Promise<ConnectResult> {
 
 export function disconnectHealthSteps(): void {
   setConnected(false)
+  setRefused(false)
+}
+
+function setRefused(on: boolean): void {
+  try { if (on) localStorage.setItem(HEALTH_STEPS_REFUSED_KEY, '1'); else localStorage.removeItem(HEALTH_STEPS_REFUSED_KEY) } catch { /* said again next read */ }
+}
+
+/**
+ * Was this read refused for want of permission? The Android plugin rejects with the code 'permission-denied' (its
+ * SecurityException catch, HealthPlugin.kt); its message carries "permission" or "SecurityException" on the paths that
+ * reject without a code. Anything else (no signal, Health Connect busy) is an ordinary failure.
+ */
+export function isPermissionRefusal(err: unknown): boolean {
+  const e = err as { code?: unknown; message?: unknown } | null
+  if (e && e.code === 'permission-denied') return true
+  const msg = e && typeof e.message === 'string' ? e.message : String(err ?? '')
+  return /SecurityException|permission/i.test(msg)
 }
 
 export type SyncResult =
   | { status: 'off' }
   | { status: 'unchanged'; row: DailyStepsRow | null; fromPhone: number }
   | { status: 'saved'; row: DailyStepsRow; fromPhone: number }
-  | { status: 'failed'; detail: string }
+  | { status: 'failed'; reason: 'denied' | 'error'; detail: string }
 
 /**
  * Read today's steps from the phone and save them, by the rule in `stepsToKeep`. Called when Home opens and when
@@ -257,7 +277,15 @@ export async function syncStepsFromHealth(profileId: string, date: string, now: 
   if (!adapter) return { status: 'off' }
   try {
     const { start, end } = dayBounds(date, now)
-    const fromPhone = await adapter.stepsBetween(start, end)
+    let fromPhone: number
+    try {
+      fromPhone = await adapter.stepsBetween(start, end)
+    } catch (err) {
+      const denied = isPermissionRefusal(err)
+      if (denied) setRefused(true)
+      return { status: 'failed', reason: denied ? 'denied' : 'error', detail: err instanceof Error ? err.message : String(err) }
+    }
+    setRefused(false)
     const stored = await getStepsForDate(profileId, date)
     const keep = stepsToKeep(stored, fromPhone)
     if (keep == null) return { status: 'unchanged', row: stored, fromPhone }
@@ -269,6 +297,6 @@ export async function syncStepsFromHealth(profileId: string, date: string, now: 
     if (error) throw error
     return { status: 'saved', row: data as DailyStepsRow, fromPhone }
   } catch (err) {
-    return { status: 'failed', detail: err instanceof Error ? err.message : String(err) }
+    return { status: 'failed', reason: 'error', detail: err instanceof Error ? err.message : String(err) }
   }
 }

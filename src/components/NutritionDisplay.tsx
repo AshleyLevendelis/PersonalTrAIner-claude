@@ -1,12 +1,11 @@
 import type { FreestyleController } from '@/lib/freestyle'
 import { mealRestrictionsOf, isPregnant, PREGNANCY_CALORIE_LINE } from '@/lib/health-conditions'
 import { pregnancyFishLines } from '@/lib/pregnancy-food'
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import type { HeldAround } from '@/lib/meal-generation'
 import { Button } from '@/components/ui/button'
 import { ShoppingCart, SlidersHorizontal, ChevronRight, ChevronDown, ChevronUp, Plus } from 'lucide-react'
-import { groceryHash, openGroceryForDays, tabHash } from '@/lib/app-route'
-import { setChatPrefill } from '@/lib/chat-prefill-store'
+import { groceryHash, openGroceryForDays } from '@/lib/app-route'
 import { MealPlan, SLOT_ORDER, SLOT_LABEL, type UpcomingMealDay } from '@/components/MealPlan'
 import { MealDayStrip } from '@/components/nutrition/MealDayStrip'
 import { MacroSplitCard } from '@/components/MacroSplitCard'
@@ -16,7 +15,9 @@ import { useActiveSession } from '@/hooks/useActiveSession'
 import { getTodayLedger, getLedgerSnapshot, subscribeMealStore, loggedEventsBySlot, getEatenByDate } from '@/lib/meal-store'
 import { weeklyAverage, finishedDaysThisWeek, weeklyAverageLine, weeklyLoggedLine, type WeeklyAverage } from '@/lib/weekly-average'
 import { useShowNumbers, starterDayLine, holdsNutritionFigure, MEALS_DRIFTED_PLAIN } from '@/lib/show-numbers'
-import { getLogsForDate as getWaterLogsForDate, setWaterTargetMl, logWater, undoLog, type WaterLogRow } from '@/lib/water-store'
+import { getLogsForDate as getWaterLogsForDate, setWaterTargetMl, subscribeWaterStore, type WaterLogRow } from '@/lib/water-store'
+import { lazyWithReload } from '@/lib/chunk-reload'
+import { getFoodLogLine, setFoodLogLine, subscribeFoodLogLine } from '@/lib/food-log-line'
 import { TODAY_RINGS, TODAY_RING_SIZE, ringShares, leftOrOverLabel, litres, weekRangeLabel, type RingKey } from '@/lib/nutrition-week'
 import { NestedRings, RING_COLOR, RING_LABEL } from '@/components/nutrition/NutritionRings'
 import { NutritionWeekView, PlannedDayCard, type WeekViewDay } from '@/components/nutrition/NutritionWeek'
@@ -33,6 +34,9 @@ import { getAppNow } from '@/lib/dev-clock'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { MissingBodyMetricsNotice } from '@/components/MissingBodyMetricsNotice'
 import { InsightBanner } from '@/components/ui/insight-banner'
+// LOGGING IT YOURSELF (batch 1, 4 Dec 2026): the food sheet and the water sheet load when first opened.
+const FoodLogSheet = lazyWithReload(() => import('@/components/nutrition/FoodLogSheet').then(m => ({ default: m.FoodLogSheet })))
+const WaterSheet = lazyWithReload(() => import('@/components/nutrition/WaterSheet').then(m => ({ default: m.WaterSheet })))
 
 // ---------------------------------------------------------------------------
 // Water-target sparkle
@@ -240,26 +244,13 @@ export function NutritionDisplay({
     })
     return () => { live = false }
   }, [weekOpen, profileId, date, macros])
-  const [lastWaterLog, setLastWaterLog] = useState<WaterLogRow | null>(null)
-  const handleAddWater = (amountMl: number) => {
-    if (!profileId || !date) return
-    try {
-      const row = logWater({ profileId, date, amountMl, source: 'manual' })
-      setWaterLogs(logs => [...logs, row])
-      setLastWaterLog(row)
-      setEntryError(null)
-      window.setTimeout(() => setLastWaterLog(cur => (cur === row ? null : cur)), 6000)
-    } catch (err) {
-      console.error('Logging water failed:', err)
-      setEntryError("That didn't save — check your connection and tap again.")
-    }
-  }
-  const handleUndoWater = () => {
-    if (!lastWaterLog) return
-    undoLog(lastWaterLog)
-    setWaterLogs(logs => logs.filter(l => l !== lastWaterLog))
-    setLastWaterLog(null)
-  }
+  // THE + ON "TODAY'S MEALS" LOGS FOOD HERE (batch 1, 4 Dec 2026, his "Build as shown"): it opened the chat with
+  // "I also ate " ready; now it opens the food sheet, and the sheet's "It's not listed" is where the coach comes in.
+  const [foodOpen, setFoodOpen] = useState(false)
+  const [foodDone, setFoodDone] = useState(getFoodLogLine)
+  const [foodUndoFailed, setFoodUndoFailed] = useState(false)
+  const [foodUndoBusy, setFoodUndoBusy] = useState(false)
+  useEffect(() => subscribeFoodLogLine(() => { setFoodUndoFailed(false); setFoodDone(getFoodLogLine()) }), [])
 
   /**
    * THE RINGS FOLLOW THE MEAL LIST BELOW THEM.
@@ -310,6 +301,8 @@ export function NutritionDisplay({
   useEffect(() => {
     if (!profileId) return
     void getWaterLogsForDate(profileId, date).then(setWaterLogs)
+    // A LOG FROM ANYWHERE MOVES THE RING (batch 1): the coach's log_water and its receipt Undo write the same store.
+    return subscribeWaterStore(() => { void getWaterLogsForDate(profileId, date).then(setWaterLogs) })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileId, date])
 
@@ -317,24 +310,52 @@ export function NutritionDisplay({
 
   // The day's water, from the logs read for `date` above plus anything logged here since.
   const todayWaterMl = waterLogs.reduce((s, l) => s + l.amount_ml, 0)
+  // ONE SAVE FOR BOTH EDITORS: the water sheet's −/+ (batch 1) and the box in Targets & plan settings.
+  // ONE SAVE AT A TIME, ALWAYS THE LATEST VALUE (the lead's re-review, 1E): two quick taps used to send two saves that
+  // raced at the server. Now each tap sets the value wanted and queues behind the save in flight; when its turn comes it
+  // sends whatever is wanted THEN (or nothing, when that is already saved), so the server ends on the value the screen
+  // shows. A tap is answered by the send that carried its value or a later one: "saved" only when that send landed. A
+  // failure puts back the last value the server took, and says so, only when nothing newer is still to be sent.
+  const waterSaveChain = useRef<Promise<unknown>>(Promise.resolve())
+  const waterTargetWanted = useRef(waterTarget)
+  const waterTargetSaved = useRef(waterTarget)
+  useEffect(() => { waterTargetSaved.current = profile.water_target_ml ?? 2000 }, [profile.water_target_ml])
+  const saveWaterTarget = (n: number): Promise<boolean> => {
+    if (!profileId || !Number.isFinite(n) || n <= 0) return Promise.resolve(false)
+    waterTargetWanted.current = n
+    setWaterTarget(n)
+    const mine = waterSaveChain.current.then(async (): Promise<boolean | null> => {
+      const want = waterTargetWanted.current
+      if (want === waterTargetSaved.current) return true
+      try {
+        await setWaterTargetMl(profileId, want)
+        waterTargetSaved.current = want
+        setEntryError(null)
+        return true
+      } catch (err) {
+        // Optimistic on screen, but put back and said out loud when the write doesn't land, rather than leaving a
+        // target that looks set and is gone on the next load.
+        console.error('Saving the water target failed:', err)
+        if (waterTargetWanted.current === want) {
+          const previous = waterTargetSaved.current
+          waterTargetWanted.current = previous
+          setWaterTarget(previous)
+          setEntryError("Couldn't save that target — check your connection and try again.")
+          return false
+        }
+        // A newer value is still to be sent: this tap is answered by how that one ends (below), never "saved" on its own.
+        return null
+      }
+    })
+    waterSaveChain.current = mine.catch(() => undefined)
+    // Waited for OUTSIDE the chain, after this send has finished, so a newer send queued behind it can run.
+    return mine.then(r => (r !== null ? r : waterSaveChain.current.then(() => waterTargetSaved.current === waterTargetWanted.current)))
+  }
   const handleSaveWaterTarget = async () => {
     const n = Number(waterTargetInput)
-    if (!profileId || !Number.isFinite(n) || n <= 0) { setEditingWaterTarget(false); return }
-    const previous = waterTarget
-    setWaterTarget(n)
     setEditingWaterTarget(false)
-    try {
-      await setWaterTargetMl(profileId, n)
-      setEntryError(null)
-    } catch (err) {
-      // Optimistic on screen, but put back and said out loud when the write
-      // doesn't land, rather than leaving a target that looks set and is
-      // gone on the next load. (This used to say "same shape as the steps
-      // entry above"; the steps entry moved to the Exercise tab.)
-      console.error('Saving the water target failed:', err)
-      setWaterTarget(previous)
-      setEntryError("Couldn't save that target — check your connection and try again.")
-    }
+    if (!Number.isFinite(n) || n <= 0) return
+    await saveWaterTarget(n)
   }
 
   // Fires on the CROSSING, not on the state. `wasComplete` starts as null and
@@ -476,25 +497,13 @@ export function NutritionDisplay({
               + Water
             </button>
           </div>
-          {waterOpen && (
-            <div className="mt-3 flex flex-wrap items-center gap-2" data-water-quick-add>
-              {[250, 500].map(ml => (
-                <button
-                  key={ml}
-                  type="button"
-                  onClick={() => handleAddWater(ml)}
-                  className="inline-flex h-11 items-center rounded-full px-4 text-[0.8125rem] font-semibold"
-                  style={{ background: 'color-mix(in oklab, var(--chart-3) 15%, transparent)', color: 'var(--chart-3)' }}
-                >
-                  +{ml} ml
-                </button>
-              ))}
-              {lastWaterLog && (
-                <button type="button" onClick={handleUndoWater} className="inline-flex h-11 items-center rounded-full px-3 text-[0.8125rem] text-muted-foreground" data-water-undo>
-                  Undo
-                </button>
-              )}
-            </div>
+          {/* THE WATER SHEET (batch 1, 4 Dec 2026): any amount and unit, today's list with a remove on each, an Undo
+              for the last few, and the daily target. It replaces the +250 / +500 row. */}
+          {waterOpen && profileId && date && (
+            <Suspense fallback={null}>
+              <WaterSheet open onOpenChange={setWaterOpen} profileId={profileId} date={date} logs={waterLogs} onLogsChange={setWaterLogs}
+                targetMl={waterTarget} onSaveTarget={saveWaterTarget} />
+            </Suspense>
           )}
           {showNumbers ? (<div className="mt-4 flex justify-center">
             <NestedRings
@@ -649,10 +658,10 @@ export function NutritionDisplay({
           {!upcomingDay && (
             <button
               type="button"
-              onClick={() => { setChatPrefill('I also ate '); window.location.hash = tabHash('chat') }}
+              onClick={() => { setFoodLogLine(null); setFoodOpen(true) }}
               className="hit-slop-44 flex size-9 items-center justify-center rounded-full"
               style={{ background: 'rgba(var(--glow-rgb), .12)', border: '1px solid rgba(var(--glow-rgb), .30)', color: 'var(--primary-text)' }}
-              aria-label="Log something else"
+              aria-label="Log food or a drink"
               data-log-something-else
             >
               <Plus className="size-[18px]" aria-hidden />
@@ -660,6 +669,29 @@ export function NutritionDisplay({
           )}
         </span>
       </div>
+
+      {/* LOG FOOD OR A DRINK (batch 1, 4 Dec 2026). The read-back line says what went where, with an Undo. */}
+      {foodDone && !upcomingDay && (
+        <p className="-mt-2 flex min-h-[48px] items-center gap-2 rounded-2xl px-3 text-[0.8125rem]" role="status" data-testid="food-log-line"
+          style={{ background: 'rgba(var(--glow-rgb), .10)', border: '1px solid rgba(var(--glow-rgb), .35)' }}>
+          <span className="min-w-0 flex-1">{foodUndoFailed ? "Couldn't undo that: we couldn't reach the server. Try again in a moment." : foodDone.line}</span>
+          <button type="button" className="hit-slop-44 shrink-0 font-semibold text-primary-text underline disabled:opacity-50" data-testid="food-log-undo" disabled={foodUndoBusy}
+            onClick={async () => {
+              // One tap at a time (batch 1 review: a double tap logged the entry twice); the Undo itself also runs once.
+              if (foodUndoBusy) return
+              setFoodUndoBusy(true)
+              try { const ok = await foodDone.undo(); setFoodUndoFailed(!ok); if (ok) setFoodLogLine(null) } finally { setFoodUndoBusy(false) }
+            }}>Undo</button>
+        </p>
+      )}
+      {foodOpen && profileId && date && (
+        <Suspense fallback={null}>
+          <FoodLogSheet open onOpenChange={setFoodOpen} profileId={profileId} date={date}
+            slots={plannedSlots.length > 0 ? plannedSlots : SLOT_ORDER}
+            minutesIntoDay={(() => { const now = getAppNow(profile.id); return now.getHours() * 60 + now.getMinutes() })()}
+            onDone={d => { setFoodUndoFailed(false); setFoodLogLine(d) }} />
+        </Suspense>
+      )}
 
       {upcomingDay ? (
         <MealPlan

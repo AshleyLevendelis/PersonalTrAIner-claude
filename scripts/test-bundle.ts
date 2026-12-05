@@ -393,9 +393,13 @@ console.log('\n2b. The coach is not on the path to first paint')
   // (7 bytes under the rounding line) and 677.58 with it; the warm-up rows were kept off the first load by moving code.
   // MOVED 4 Dec 2026 by the lead: 680 -> 686, round 16 (bodyweight progression's card line and effort words) on top of
   // rounds 14-15. MEASURED 681 on the merged tree. Builder B3 is asked to move the next-step code off the first load.
-  headroom('first paint fetches', firstLoadGzip, 686, 'kB gzipped')
+  // MOVED 4 Dec 2026 by Builder N1 (batch 1 review: the queued removals live in the meal store every screen loads):
+  // MEASURED 685 on main (cb4489a), 686 with it, so 686 -> 688.
+  // MOVED 4 Dec 2026 by Builder U1 (the testers' fixes and the lead's items): MEASURED 685 on main, 686 with them: 686 -> 688.
+  // MOVED 5 Dec 2026 by the lead (round 18: N1 + U1 + W5 + W6 together): MEASURED 688, so 688 -> 690.
+  headroom('first paint fetches', firstLoadGzip, 690, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
-    firstLoadGzip < 686, { firstLoadGzip, files: firstLoad.map(c => c.name) })
+    firstLoadGzip < 690, { firstLoadGzip, files: firstLoad.map(c => c.name) })
   check('...and neither the coach nor the markdown renderer is among those files',
     !firstLoad.some(c => c.name.startsWith('ChatAssistant') || c.name.startsWith('vendor-markdown')),
     firstLoad.map(c => c.name))
@@ -568,7 +572,16 @@ console.log('\n3. Nothing has crept back up')
   // clock's client words, the rest-day swap). MEASURED 1775 on the branch head, exactly on the line.
   // MOVED 4 Dec 2026 by Builder E7b (main at aea8b56f + the sessions-as-done block): 1790 -> 1795. MEASURED 1786 on main
   // alone, 1793 with it.
-  const APP_CHUNK_BUDGET_KB = 1795
+  // MOVED 4 Dec 2026 by W6 (a refused steps read said on Home and Profile, his "steps aren't picking up"): 1795 -> 1800.
+  // MEASURED 1794.38 on main alone (0.6 kB left), 1795.01 with it.
+  // MOVED 4 Dec 2026 by Builder N1 (batch 1, logging food and water yourself): MEASURED 1794 on main (cb4489a) and 1798
+  // with it (the extras under each meal and the one read-back line are on the first screen; the two sheets are lazy),
+  // so 1795 -> 1800.
+  // AND 1800 -> 1804 in the review round (MEASURED 1800 with the queued removals, the cold-open read and the hand-off).
+  // MOVED 4 Dec 2026 by Builder U1 (the testers' S1/S2 fixes): MEASURED 1794 on main, 1796 with them, so 1795 -> 1800.
+  // MOVED AGAIN the same day (the lead's items 1-3 and review fixes): MEASURED 1800, so 1800 -> 1805.
+  // MOVED 5 Dec 2026 by the lead (round 18 merged): MEASURED 1808, so 1805 -> 1812.
+  const APP_CHUNK_BUDGET_KB = 1812
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -971,7 +984,13 @@ console.log('\n3. Nothing has crept back up')
   // MERGED 4 Dec 2026 by Builder B3 (round 14 + the bodyweight next step, warm-ups that suit the day, pair prices):
   // MEASURED 3809 together, so 3810 -> 3815.
   // MERGED 4 Dec 2026 by Builder E7b (main at aea8b56f + the sessions-as-done block): MEASURED 3825 on main alone, 3834 with it, so 3830 -> 3840.
-  const TOTAL_BUDGET_KB = 3840
+  // MOVED 4 Dec 2026 by Builder N1 (batch 1): MEASURED 3837 on main (cb4489a), 3866 with it (the food sheet 17.7 kB and
+  // the water sheet 8.4 kB, both loaded on first tap), so 3840 -> 3870.
+  // MOVED 5 Dec 2026 by Builder N1 (the lead's re-review: queued removals, their badge, strict saves): MEASURED 3871, so 3870 -> 3874.
+  // MOVED 4 Dec 2026 by Builder U1 (the testers' S1/S2 fixes): MEASURED 3837 on main, 3841 with them, so 3840 -> 3845.
+  // MOVED AGAIN the same day (the lead's items 1-3 and review fixes): MEASURED 3849, so 3845 -> 3853.
+  // MOVED 5 Dec 2026 by the lead (round 18 merged): MEASURED 3885, so 3874 -> 3890.
+  const TOTAL_BUDGET_KB = 3890
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

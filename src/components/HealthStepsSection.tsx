@@ -5,7 +5,7 @@ import { connectWatchWorkouts, disconnectWatchWorkouts, isWatchWorkoutsConnected
 import { connectHealthSleep, disconnectHealthSleep, isHealthSleepConnected } from '@/lib/health-sleep'
 import { connectPairedStrap, forgetStrap, pairStrap, pairedStrap, useLiveHeartRate, useStrapState, type PairedStrap } from '@/lib/strap-live'
 import {
-  connectHealthSteps, disconnectHealthSteps, healthStoreName, isHealthStepsConnected,
+  connectHealthSteps, disconnectHealthSteps, healthStoreName, isHealthStepsConnected, isHealthStepsRefused,
   type HealthPlatform,
 } from '@/lib/health-steps'
 
@@ -19,13 +19,15 @@ export function HealthStepsSection({ platform, onChanged }: { platform: HealthPl
   const [connected, setConnected] = useState(isHealthStepsConnected())
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<string | null>(null)
+  // On, but the last read was refused (his report 4 Dec 2026): the permission went, the switch did not.
+  const [refused, setRefused] = useState(isHealthStepsRefused())
 
   const connect = async () => {
     setBusy(true)
     setNote(null)
     const r = await connectHealthSteps()
     setBusy(false)
-    if (r.ok) { setConnected(true); onChanged(true); return }
+    if (r.ok) { setConnected(true); setRefused(false); onChanged(true); return }
     if (r.reason === 'unavailable') {
       setNote(platform === 'android'
         ? 'Health Connect isn’t on this phone. Install “Health Connect by Android” from the Play Store, then tap again.'
@@ -40,6 +42,7 @@ export function HealthStepsSection({ platform, onChanged }: { platform: HealthPl
   const turnOff = () => {
     disconnectHealthSteps()
     setConnected(false)
+    setRefused(false)
     onChanged(false)
   }
 
@@ -55,6 +58,22 @@ export function HealthStepsSection({ platform, onChanged }: { platform: HealthPl
           If your steps stay at 0, Apple may not be sharing them: open the Settings app, then Health, Data Access &amp;
           Devices, and allow Steps for this app.
         </p>
+      )}
+      {connected && platform === 'android' && (
+        <p className="text-[0.75rem] leading-[1.4] text-muted-foreground" data-health-android-zero-hint>
+          If your steps stay at 0, your watch’s app may not be sending them to Health Connect: in Samsung Health, open
+          Settings, then Health Connect, and check steps are shared.
+        </p>
+      )}
+      {connected && refused && (
+        <div className="space-y-2" data-health-refused>
+          <p role="alert" className="text-[0.75rem] leading-[1.4] text-[color:var(--role-warn-text)]">
+            {store} stopped sharing your steps with the app, so Home can’t fill your steps ring.
+          </p>
+          <Button className="min-h-[44px]" onClick={() => void connect()} disabled={busy} data-health-reallow>
+            {busy ? 'Asking your phone…' : 'Allow steps again'}
+          </Button>
+        </div>
       )}
       {connected ? (
         <Button variant="outline" className="min-h-[44px]" onClick={turnOff} data-health-off>Stop reading steps</Button>

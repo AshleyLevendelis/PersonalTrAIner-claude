@@ -41,7 +41,12 @@ interface PendingDelete {
   profileId: string
   attempts: number
 }
-type PendingOp = { kind: 'upsert'; log: PendingLog } | { kind: 'delete'; del: PendingDelete }
+/**
+ * `seq` names ONE queued op (batch 1 review, 4 Dec 2026). A delete or put-back queued for an entry whose write is being
+ * sent right now used to be dropped when that write landed, because the flush cleared every op for the id. Now only
+ * the op that was sent comes off, and the newer one runs after it. Ops stored before this have no seq.
+ */
+type PendingOp = ({ kind: 'upsert'; log: PendingLog } | { kind: 'delete'; del: PendingDelete }) & { seq?: string }
 
 function hasStorage(): boolean {
   return typeof localStorage !== 'undefined'
@@ -53,6 +58,12 @@ function generateId(): string {
 function opId(op: PendingOp): string {
   return op.kind === 'upsert' ? op.log.id : op.del.id
 }
+/** The one op, not its entry: its seq, or the entry id for an op stored before seqs. */
+function sameOp(a: PendingOp, b: PendingOp): boolean {
+  return a.seq !== undefined || b.seq !== undefined ? a.seq === b.seq : opId(a) === opId(b)
+}
+/** The entry whose op is being sent right now. Its op is never replaced while in flight. */
+let inFlight: PendingOp | null = null
 function loadPending(): PendingOp[] {
   if (!hasStorage()) return []
   try { return JSON.parse(localStorage.getItem(PENDING_KEY) || '[]') } catch { return [] }
@@ -71,9 +82,19 @@ function saveDeadLetter(items: DeadLetterItem[]): void {
   localStorage.setItem(DEAD_LETTER_KEY, JSON.stringify(items))
 }
 function moveToDeadLetter(op: PendingOp, error: unknown, reason: DeadLetterItem['reason']): void {
+  // AN ENTRY HE HAS SINCE REMOVED is never put on the badge (the lead's re-review, 1B): a Retry would bring it back. Its
+  // removal, queued after it, still runs (a delete matching nothing is fine), so whatever the server holds goes.
+  if (op.kind === 'upsert') {
+    const ops = loadPending()
+    const at = ops.findIndex(o => sameOp(o, op))
+    if (ops.some((o, i) => i > at && o.kind === 'delete' && opId(o) === opId(op))) {
+      savePending(ops.filter(o => !sameOp(o, op)))
+      return
+    }
+  }
   const errorMessage = (error as { message?: string } | null)?.message ?? String(error)
   saveDeadLetter([...loadDeadLetter(), { op, reason, errorMessage, failedAt: new Date().toISOString() }])
-  savePending(loadPending().filter(o => opId(o) !== opId(op)))
+  savePending(loadPending().filter(o => !sameOp(o, op)))
 }
 function classifyError(error: unknown): 'network' | 'permanent' {
   return (error as { code?: string } | null)?.code ? 'permanent' : 'network'
@@ -188,15 +209,15 @@ export async function getTotalForDate(profileId: string, date: string): Promise<
 }
 
 function enqueueUpsert(log: PendingLog): void {
-  const ops = loadPending().filter(op => opId(op) !== log.id)
-  ops.push({ kind: 'upsert', log })
+  const ops = loadPending().filter(op => opId(op) !== log.id || (inFlight !== null && sameOp(op, inFlight)))
+  ops.push({ kind: 'upsert', log, seq: generateId() })
   savePending(ops)
   notifyListeners()
   void flushPending()
 }
 function enqueueDelete(id: string, profileId: string): void {
-  const ops = loadPending().filter(op => opId(op) !== id)
-  ops.push({ kind: 'delete', del: { id, profileId, attempts: 0 } })
+  const ops = loadPending().filter(op => opId(op) !== id || (inFlight !== null && sameOp(op, inFlight)))
+  ops.push({ kind: 'delete', del: { id, profileId, attempts: 0 }, seq: generateId() })
   savePending(ops)
   notifyListeners()
   void flushPending()
@@ -216,6 +237,15 @@ export function undoLog(row: WaterLogRow): void {
 
 export function deleteLog(row: WaterLogRow): void {
   enqueueDelete(row.id, row.profile_id)
+}
+
+/**
+ * PUTS A REMOVED LOG BACK, exactly: the same id, amount, day and time (batch 1, 4 Dec 2026: "if they accidentally log
+ * 3 500 ml cups ... can they undo all 3?"). An upsert on its own id, so a delete that already synced is undone and
+ * one still queued is simply replaced.
+ */
+export function restoreLog(row: WaterLogRow): void {
+  enqueueUpsert({ id: row.id, profileId: row.profile_id, date: row.date, amountMl: row.amount_ml, source: row.source, createdAt: row.created_at, attempts: 0 })
 }
 
 // ---------------------------------------------------------------------------
@@ -243,6 +273,9 @@ export function flushPending(): Promise<void> {
 async function syncUpsert(log: PendingLog): Promise<void> {
   const { error } = await supabase.from('water_logs').upsert({
     id: log.id, profile_id: log.profileId, date: log.date, amount_ml: log.amountMl, source: log.source, client_id: log.id,
+    // ITS OWN TIME, sent (batch 1, 4 Dec 2026): the column defaults to the moment the row lands, so an entry put back
+    // by Undo (restoreLog) came back stamped with the Undo's time, out of order in today's list.
+    created_at: log.createdAt,
   }, { onConflict: 'id' })
   if (error) throw error
 }
@@ -259,9 +292,14 @@ async function doFlush(): Promise<void> {
       if (!op) break
       const id = opId(op)
       try {
-        if (op.kind === 'upsert') await syncUpsert(op.log)
-        else await syncDelete(op.del)
-        savePending(loadPending().filter(o => opId(o) !== id))
+        inFlight = op
+        try {
+          if (op.kind === 'upsert') await syncUpsert(op.log)
+          else await syncDelete(op.del)
+        } finally {
+          inFlight = null
+        }
+        savePending(loadPending().filter(o => !sameOp(o, op)))
         consecutiveFailures = 0
         notifyListeners()
       } catch (err) {
@@ -271,7 +309,7 @@ async function doFlush(): Promise<void> {
           continue
         }
         const persisted = loadPending()
-        const target = persisted.find(o => opId(o) === id)
+        const target = persisted.find(o => sameOp(o, op))
         if (target) {
           const attempts = (target.kind === 'upsert' ? target.log.attempts : target.del.attempts) + 1
           if (target.kind === 'upsert') target.log.attempts = attempts

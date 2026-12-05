@@ -897,6 +897,8 @@ export interface GenerateGroceryListResult {
   removed: number
   /** Meals on the listed days that are cooked for him elsewhere, and so were left off (meals-elsewhere.ts). */
   cookedElsewhere?: number
+  /** Days of the build with nothing to shop for (freestyle, eating out, cooked elsewhere): covered, with no lines. */
+  nothingToShop?: string[]
 }
 
 /**
@@ -1062,7 +1064,11 @@ async function reconcileGenerated(
 
   // What the list AS BUILT left out, kept beside it so the screen can say so (and so an Undo can put it back).
   writeGroceryElsewhereCount(profileId, cookedElsewhere)
-  return { added, updated, removed, cookedElsewhere }
+  // DAYS WITH NOTHING TO SHOP ARE STILL COVERED (the lead's review, 4 Dec 2026): a freestyle, eating-out or cooked-for-
+  // him day gives the list no line, so its dates alone would read as a list short of its days for ever.
+  const shopped = new Set([...aggregate.values()].flatMap(r => r.mealRefs.map(m => m.date)))
+  const nothingToShop = planned.map(p => p.date).filter(d => !shopped.has(d))
+  return { added, updated, removed, cookedElsewhere, nothingToShop }
 }
 
 /**

@@ -21,7 +21,7 @@
 import { INJURED_JOINTS, isContraindicatedFor, contraindicatedJoints, type ExerciseEntry, type MovementPattern } from './exercise-db'
 import { getExerciseEntry } from './exercise-db'
 import { getExerciseCompatibilityWarnings } from './exercise-plan'
-import { isPregnant, lateInPregnancy } from './health-conditions'
+import { isPregnant, lateInPregnancy, lateExerciseSwapsApply } from './health-conditions'
 import { pregnancyExclusion, PREGNANCY_LATE_EXCLUDED } from './pregnancy-rules'
 import type { UserProfile } from './types'
 
@@ -73,8 +73,10 @@ export function swapHardStop(entry: ExerciseEntry, profile: UserProfile, exclusi
     const kind = pregnancyExclusion(entry)
     const why = kind === 'impact' ? 'a jumping move' : kind === 'lying' ? 'a move lying flat' : kind === 'abdominal' ? 'a hard ab move' : null
     if (why) return `${entry.name} is ${why}, which your plan leaves out while you're pregnant, so I won't swap it in. I can find one that works the same muscles.`
-    if (lateInPregnancy(profile, latestDate) && [entry.name, entry.parent ?? ''].some(n => PREGNANCY_LATE_EXCLUDED.has(n))) {
-      return `${entry.name} is one your plan leaves out from 28 weeks pregnant (one-leg balance or face-down work), so I won't swap it in. I can find a supported version.`
+    if (lateExerciseSwapsApply(profile, latestDate) && [entry.name, entry.parent ?? ''].some(n => PREGNANCY_LATE_EXCLUDED.has(n))) {
+      return lateInPregnancy(profile, latestDate)
+        ? `${entry.name} is one your plan leaves out from 28 weeks pregnant (one-leg balance or face-down work), so I won't swap it in. I can find a supported version.`
+        : `${entry.name} is one your plan leaves out late in pregnancy (one-leg balance, face-down or twisting under load), and without your due date I can't tell how far on you are, so I won't swap it in. I can find a supported version, or add your due date on Profile.`
     }
   }
   return null

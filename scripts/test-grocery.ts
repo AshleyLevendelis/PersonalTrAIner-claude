@@ -380,6 +380,19 @@ async function main() {
     await flushPending()
   }
 
+  // ---- A day with nothing to shop is reported (the lead's review, 4 Dec 2026) ------------------------------------
+  console.log('\n[n] a freestyle day gives no line, and the build says it was covered with nothing to shop')
+  {
+    const { freestyleOption } = await import('../src/lib/freestyle')
+    const freeProfileId = crypto.randomUUID()
+    const pools = { lunch: [{ slot: 'lunch' as const, name: 'Chicken Salad', macros: targets, tags: [], ingredients: [{ name: 'chicken breast', quantity: 150, unit: 'g' }] }] }
+    const r = await generateGroceryList({ profileId: freeProfileId, mealPools: pools, targets, startDate: '2026-09-28', days: 2, pinsByDate: { '2026-09-29': { lunch: freestyleOption('lunch', '2026-09-29') } } })
+    check('the freestyle day is reported as nothing to shop; the other day is not', JSON.stringify(r.nothingToShop) === JSON.stringify(['2026-09-29']), r)
+    const { coverageShortOfHorizon } = await import('../src/lib/grocery-display')
+    check('...so a 2-day list with one shopped day is not "short" of its 2 days', !coverageShortOfHorizon(['2026-09-28'], 2, r.nothingToShop ?? []) && coverageShortOfHorizon(['2026-09-28'], 2, []))
+    await flushPending()
+  }
+
   // ---- Summary -------------------------------------------------------------
   if (failures > 0) {
     console.error(`\n${failures} grocery check(s) FAILED.`)
