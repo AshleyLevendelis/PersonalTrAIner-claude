@@ -3053,7 +3053,11 @@ function selectExercisesForTrack(
           e.mechanics_tier !== 'primer' && e.mechanics_tier !== 'cardio' && e.mechanics_tier !== 'tier1_compound' &&
           !selected.some(sel => sel.name === e.name) &&
           !usedGroups.has(getMovementFamily(e)) &&
-          (weeklyAppearanceCount?.get(e.name) ?? 0) < WEEKLY_APPEARANCE_CAP
+          (weeklyAppearanceCount?.get(e.name) ?? 0) < WEEKLY_APPEARANCE_CAP &&
+          // NEVER A WORSE-KIT COPY (5 Dec 2026, CSCS mine; the lead's "fix it in the selector"): a minimalist week that had
+          // borrowed Dumbbell Shrugs twice borrowed a Backpack Shrug for the third day. Support work borrowed to fill a
+          // thin day is not worth a worse implement of a lift the kit loads properly; the next source is tried instead.
+          !worseKitOnSession(e, pool, selected.map(sel => sel.name))
         ),
         policy,
         rawExperience,
