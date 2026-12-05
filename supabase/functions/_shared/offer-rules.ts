@@ -340,6 +340,10 @@ const TRIAGE_WHY = 'pain is triaged before anything changes: ask which kind it i
 // A SYMPTOM (dizzy, breathless, chest pain...): his ruled words for the coach-down case (4 Dec 2026, "Use as written"),
 // held equal to coach-down-answer.ts by test:offer-rules. The coach answers in its own words first; this is the floor.
 export const SYMPTOM_SAY = "Stop exercising now and rest. If it's severe, or comes with breathlessness, sweating or feeling faint, call 999. Otherwise call NHS 111 or your GP today, before you train again."
+/** The same for a pregnant user (E12, 5 Dec 2026): her midwife or maternity unit in place of 111 or the GP, his words. */
+export const SYMPTOM_SAY_PREGNANT = "Stop exercising now and rest. If it's severe, or comes with breathlessness, sweating or feeling faint, call 999. Otherwise call your midwife or maternity unit today, before you train again."
+/** A pregnant red flag that is pain, not a symptom: the physio line, then the pregnant safety line (pregnancy-eating's). */
+const PREGNANT_SAFETY_LINE = 'If you feel unwell, faint or are bleeding, contact your midwife or maternity unit now, or call 111.'
 const RED_FLAG_SAY = "Sharp, one-sided or getting-worse pain is worth getting looked at by a physio or GP before you train it. I haven't changed your plan; once they've seen it, tell me what they said and I'll adjust around it."
 
 /** Has this pain report been triaged, and is it one the plan may change for? 'red_flag' refuses any card. `symptom` is
@@ -393,6 +397,13 @@ export function mentionsPain(message: string | null | undefined): boolean {
   return true
 }
 
+/** The red flag's floor: a symptom gets his urgent words (her midwife's when pregnant); pain gets the physio line, with
+ *  the pregnant safety line after it when pregnant. */
+function redFlagSay(opts: { symptom?: boolean; pregnant?: boolean }): string {
+  if (opts.symptom === true) return opts.pregnant === true ? SYMPTOM_SAY_PREGNANT : SYMPTOM_SAY
+  return opts.pregnant === true ? `${RED_FLAG_SAY} ${PREGNANT_SAFETY_LINE}` : RED_FLAG_SAY
+}
+
 export interface WordsProblem {
   rule: WordsRule
   /** For the coach's retry: what was wrong, in a clause. */
@@ -413,7 +424,7 @@ export const CARD_KIND_TOOL: Record<string, string> = Object.fromEntries(
 /** `scope` is the tool's own scope argument: a change the coach made for ONE DAY ('today', the volume change's
  *  "I'm knackered today") is not a lasting change, so "only one occasion" cannot be a reason to refuse it (28 Nov
  *  2026: "make it lighter today" was refused by the rule meant for "make it lighter from now on"). */
-export function offerWordsProblem(tool: string, message: string | null | undefined, opts: { hedged: boolean; scope?: unknown; priorCoach?: string | null; recentUser?: readonly (string | null | undefined)[]; cookedForMe?: unknown; liftedToday?: boolean; today?: string | null; date?: unknown; symptom?: boolean }): WordsProblem | null {
+export function offerWordsProblem(tool: string, message: string | null | undefined, opts: { hedged: boolean; scope?: unknown; priorCoach?: string | null; recentUser?: readonly (string | null | undefined)[]; cookedForMe?: unknown; liftedToday?: boolean; today?: string | null; date?: unknown; symptom?: boolean; pregnant?: boolean }): WordsProblem | null {
   // HIS DESCRIBED MEAL MARKED AS COOKED FOR HIM (the lead's review of e1874c2a): the flag makes it an estimate for one
   // day, off his own meals and off his list, so it needs the same "somebody else cooks it" in his words as the weekly
   // card. Without it, it is his meal and his amounts are asked for.
@@ -424,7 +435,7 @@ export function offerWordsProblem(tool: string, message: string | null | undefin
   // symptom, holds the card until the triage answer is known; red flag changes nothing.
   if (painGated(tool) && (opts.symptom === true || mentionsPain(message) || (opts.recentUser ?? []).some(mentionsPain))) {
     const t = painTriage(message, opts.priorCoach, opts.recentUser ?? [], opts.symptom === true)
-    if (t === 'red_flag') return { rule: 'triaged', why: RED_FLAG_WHY, say: opts.symptom === true ? SYMPTOM_SAY : RED_FLAG_SAY }
+    if (t === 'red_flag') return { rule: 'triaged', why: RED_FLAG_WHY, say: redFlagSay(opts) }
     if (t === 'untriaged') return { rule: 'triaged', why: TRIAGE_WHY, say: TRIAGE_ASK }
   }
   const rule = OFFER_RULES[tool] ?? OFFER_RULES[CARD_KIND_TOOL[tool] ?? '']
@@ -461,7 +472,7 @@ export function offerWordsProblem(tool: string, message: string | null | undefin
     }
     if (w === 'triaged') {
       const t = painTriage(message, opts.priorCoach, opts.recentUser ?? [], opts.symptom === true)
-      if (t === 'red_flag') return { rule: w, why: RED_FLAG_WHY, say: opts.symptom === true ? SYMPTOM_SAY : RED_FLAG_SAY }
+      if (t === 'red_flag') return { rule: w, why: RED_FLAG_WHY, say: redFlagSay(opts) }
       if (t === 'untriaged') return { rule: w, why: TRIAGE_WHY, say: TRIAGE_ASK }
     }
     if (w === 'definite' && opts.hedged) {

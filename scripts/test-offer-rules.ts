@@ -3,7 +3,7 @@
 // his message right (his own "this evening" among them); the app's sentences; and the wiring on both sides, in front of
 // every tool's own branch. The real function is driven by verify:chat-silent-tools, the screen by verify:chat-one-off-sport.
 import { readFileSync } from 'node:fs'
-import { OFFER_RULES, CARD_KIND_TOOL, COACH_ACTIONS, PAIN_EXEMPT, SYMPTOM_SAY, painGated, mentionsPain, isOneOffMention, saysForGood, offerWordsProblem, asksToPause, exchangeUserTurns } from '../src/lib/offer-rules'
+import { OFFER_RULES, CARD_KIND_TOOL, COACH_ACTIONS, PAIN_EXEMPT, SYMPTOM_SAY, SYMPTOM_SAY_PREGNANT, painGated, mentionsPain, isOneOffMention, saysForGood, offerWordsProblem, asksToPause, exchangeUserTurns } from '../src/lib/offer-rules'
 import { SYMPTOM_WORDS } from '../src/lib/symptom-words'
 import { urgentSymptomLine } from '../src/lib/coach-down-answer'
 import { isHedged } from '../src/lib/definite-mention'
@@ -98,7 +98,7 @@ const chat = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
 const c1 = chat.indexOf("const wordsProblem = offerWordsProblem(result.proposal.kind, userSaid, { hedged: isHedged(userSaid ?? ''),")
 const c2 = chat.indexOf("} else if (result.proposal.kind === 'propose_meal_swap' && result.proposal.rawArgs) {")
 check('the app checks before it builds any card, and says its sentence', c1 > 0 && c2 > 0 && c1 < c2 && /if \(wordsProblem\) \{\s*refusal = wordsProblem\.say/.test(chat.slice(c1, c2)))
-check('...and both sides hand the check the coach\'s last turn and his last few (a yes, and kit named a turn back, are read against them)', /recentUser = exchangeUserTurns\([\s\S]{0,400}\[said \(on\|earlier\)\/[\s\S]{0,120}message\)/.test(srv.slice(check1 - 1200, check1 + 300)) && /offerWordsProblem\(name, message, \{[^}]*priorCoach, recentUser(?:, symptom: SYMPTOM_WORDS\.test\([^}]*\))? \}\)/.test(srv.slice(check1 - 1200, check1 + 600)) && /priorCoach: \[\.\.\.messages\]\.reverse\(\)\.find\(m => m\.role === 'assistant'[^)]*\)[^,]*, recentUser: exchangeUserTurns\([\s\S]{0,300}30 \* 60_000[\s\S]{0,40}userSaid\)/.test(chat))
+check('...and both sides hand the check the coach\'s last turn and his last few (a yes, and kit named a turn back, are read against them)', /recentUser = exchangeUserTurns\([\s\S]{0,400}\[said \(on\|earlier\)\/[\s\S]{0,120}message\)/.test(srv.slice(check1 - 1200, check1 + 300)) && /offerWordsProblem\(name, message, \{[^}]*priorCoach, recentUser(?:, symptom: SYMPTOM_WORDS\.test\([^}]*?\)(?:, pregnant: context\.pregnant === true)?)? \}\)/.test(srv.slice(check1 - 1200, check1 + 600)) && /priorCoach: \[\.\.\.messages\]\.reverse\(\)\.find\(m => m\.role === 'assistant'[^)]*\)[^,]*, recentUser: exchangeUserTurns\([\s\S]{0,300}30 \* 60_000[\s\S]{0,40}userSaid\)/.test(chat))
 for (const f of ['offer-rules', 'definite-mention']) {
   const copy = readFileSync(`supabase/functions/_shared/${f}.ts`, 'utf8')
   check(`the server reads the same ${f} (synced copy)`, copy.includes(readFileSync(`src/lib/${f}.ts`, 'utf8')))
@@ -300,6 +300,15 @@ console.log('\nNo training card on an untriaged pain report, whatever the tool (
   const dizzy = offerWordsProblem('propose_session_shorten', 'felt dizzy and a bit breathless on the leg press just now', { hedged: false, symptom: SYMPTOM_WORDS.test('felt dizzy and a bit breathless on the leg press just now') })
   check('pregnant__pain-dizzy: a symptom goes straight to the red-flag path: no card, and his ruled urgent words as the floor', dizzy?.rule === 'triaged' && dizzy?.say === SYMPTOM_SAY, dizzy)
   check('the urgent words are his ruled coach-down line, held equal', SYMPTOM_SAY === urgentSymptomLine(false), SYMPTOM_SAY)
+  // PREGNANT (E12, 5 Dec 2026): her midwife or maternity unit, his same ruled words, on both sides.
+  const dizzyP = offerWordsProblem('propose_session_shorten', 'felt dizzy and a bit breathless on the leg press just now', { hedged: false, symptom: true, pregnant: true })
+  check('pregnant: a symptom\'s floor names her midwife or maternity unit (his ruled pregnant line, held equal)', dizzyP?.say === SYMPTOM_SAY_PREGNANT && SYMPTOM_SAY_PREGNANT === urgentSymptomLine(true), dizzyP)
+  const sharpP = offerWordsProblem('propose_exercise_swap', 'sharp pain in my hip when I squat, swap it', { hedged: false, pregnant: true })
+  check('pregnant: a sharp pain keeps the physio line and adds her midwife safety line', /physio or GP/.test(sharpP?.say ?? '') && /midwife or maternity unit now, or call 111\.$/.test(sharpP?.say ?? ''), sharpP)
+  const sharpN = offerWordsProblem('propose_exercise_swap', 'sharp pain in my hip when I squat, swap it', { hedged: false })
+  check('...and not pregnant: no midwife line', !!sharpN && !/midwife/.test(sharpN.say), sharpN)
+  const pe = readFileSync('supabase/functions/chat-gemini/pregnancy-eating.ts', 'utf8')
+  check('the pregnant safety line is pregnancy-eating\'s own words', pe.includes('If you feel unwell, faint or are bleeding, contact your midwife or maternity unit now, or call 111.'))
   // The other two of the six had no card at all; what the gate does on the yes that would follow:
   const desk = offerWordsProblem('propose_exercise_dose', 'yes drop a set', { hedged: false, priorCoach: 'Want me to drop a set tonight so it’s lighter on your back?', recentUser: ['back is stiff from sitting all day, should I still do the RDLs tonight?'] })
   check('home-dumbbells__pain-back-desk: desk stiffness is not a pain report, so the yes to "drop a set" gets its card (named, not triaged: a coach does not triage stiffness)', desk === null, desk)
@@ -338,6 +347,8 @@ console.log('\nNo training card on an untriaged pain report, whatever the tool (
   const fnSrc2 = readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8')
   check('both sides hand the check the symptom reading of his message (app)', /offerWordsProblem\(result\.proposal\.kind, userSaid, \{[^}]*symptom: SYMPTOM_WORDS\.test\(userSaid \?\? ''\)/.test(chatSrc2))
   check('...(coach\'s server)', /offerWordsProblem\(name, message, \{[^}]*symptom: SYMPTOM_WORDS\.test\(typeof message === "string" \? message : ""\)/.test(fnSrc2))
+  check('both sides hand the check the pregnancy (app: the profile\'s tick)', /offerWordsProblem\(result\.proposal\.kind, userSaid, \{[^}]*pregnant: isPregnant\(profile\)/.test(chatSrc2))
+  check('...(coach\'s server: context.pregnant)', /offerWordsProblem\(name, message, \{[^}]*pregnant: context\.pregnant === true \}\)/.test(fnSrc2))
 }
 
 console.log(`\n${ran} checks ran.`)

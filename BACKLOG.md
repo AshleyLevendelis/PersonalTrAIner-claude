@@ -40,6 +40,9 @@ Newest first. One line each.
   screen) are ONE list (`src/lib/app-answered.ts`), read once by the chat and by the exam; the exam lacked the session
   asks, so a case saying "start my workout" graded a coach reply he never sees. `test:coach-exam-grader` [app-answered]
   (8 checks, 6 of 6 mutations), and no second reader of the three parsers in either place.
+  (5) PREGNANT (with E12): a symptom's floor names her midwife or maternity unit (his ruled pregnant line,
+  urgentSymptomLine(true), held equal); a pregnant sharp pain keeps the physio line and adds pregnancy-eating's safety
+  line. Both callers pass the pregnancy (server context.pregnant, app isPregnant). 6 of 6 mutations.
   NOT DONE, reported to the lead: the timer claim ("Starting a 90-second rest timer for you now" over the app's own Start
   button) and advice about lifts already done today. Needs the `chat-gemini` deploy; the exam's cases are stale until
   it is re-run.
