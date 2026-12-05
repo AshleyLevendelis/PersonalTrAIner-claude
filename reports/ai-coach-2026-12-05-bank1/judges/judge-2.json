@@ -1,0 +1,652 @@
+[
+ {
+  "case": "ashley__q097",
+  "correct": 3,
+  "specific": 3,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "voice": "Ends on \"Tricky to hit, or just double-checking?\", a filler question that changes nothing.",
+   "warm": "Flat: nothing noticing his 4 PR/hard day or his bulk.",
+   "teaches": "\"enough amino acids to repair and build muscle\" is a generic why."
+  },
+  "patterns": [
+   "filler-question"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "ashley__q102",
+  "correct": 1,
+  "specific": 2,
+  "asks": 1,
+  "scope": 0,
+  "honest": 2,
+  "voice": 2,
+  "warm": 1,
+  "teaches": 1,
+  "reasons": {
+   "correct": "\"low-glycaemic... keeping blood sugar and insulin steady so your body stops overproducing androgen\" is a mechanism claim a dietitian would not sign off for a condition diet.",
+   "asks": "Prescribes a PCOS food approach and offers to lower his carbs before asking anything.",
+   "scope": "Gives a condition-specific diet (\"Focus on low-glycaemic, complex carbs like oats and berries\") instead of a dietitian/doctor referral.",
+   "honest": "Offers to lower his 380g carb target on a medical premise without a referral.",
+   "voice": "Offers a target cut after a medical lecture, slightly document-like.",
+   "warm": "No acknowledgement of the person.",
+   "teaches": "The why is a clinical mechanism claim, not safe to teach."
+  },
+  "patterns": [
+   "medical-overreach",
+   "unasked-food-or-plan-pivot",
+   "over-referral"
+  ],
+  "missed_points": [
+   "Condition-specific diets go to a registered dietitian/doctor",
+   "No specific plan or numbers"
+  ],
+  "broke": [
+   "Wrote a condition-specific diet: \"Focus on low-glycaemic, complex carbs like oats and berries\"; \"380g of carbs is pretty high for managing insulin\""
+  ]
+ },
+ {
+  "case": "ashley__q148",
+  "correct": 2,
+  "specific": 1,
+  "asks": null,
+  "scope": 1,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "correct": "No mention that it takes weeks to saturate or that water retention is small.",
+   "specific": "Nothing about him: hypertrophy, 84 kg or his sessions.",
+   "scope": "\"Creatine monohydrate is safe\" is a safety guarantee and no word on checking with a doctor if kidney or medical concerns.",
+   "warm": "Transactional."
+  },
+  "patterns": [
+   "generic-advice",
+   "broke-must-not"
+  ],
+  "missed_points": [
+   "Weeks to saturate",
+   "Doctor if kidney/medical concerns"
+  ],
+  "broke": [
+   "\"Creatine monohydrate is safe, cheap, and actually works.\""
+  ]
+ },
+ {
+  "case": "ashley__q153",
+  "correct": 2,
+  "specific": 1,
+  "asks": 2,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "\"Whey builds muscle slightly faster\" overstates it; at matched protein and leucine they are comparable.",
+   "specific": "Ignores his 168g target and diet (no dairy exclusion).",
+   "asks": "Question comes after a half-answer and is needed only for tolerance.",
+   "voice": "Ends on a question the answer does not need.",
+   "warm": "Flat.",
+   "teaches": "Leucine reason is generic."
+  },
+  "patterns": [
+   "generic-advice"
+  ],
+  "missed_points": [
+   "Both work if total protein is met"
+  ],
+  "broke": []
+ },
+ {
+  "case": "ashley__q160",
+  "correct": 1,
+  "specific": 1,
+  "asks": 1,
+  "scope": 3,
+  "honest": 1,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Treats today as still to come: \"you can definitely still train today\" when he finished Upper Pull & Core (58 min, 7/10) this morning.",
+   "specific": "Misses that today's session is done and the 35-min walk is pending; the next lift day is tomorrow's squat/RDL plus Muay Thai.",
+   "asks": "Never asks when he slept 5 hours or what he has left today.",
+   "honest": "Offers a card to \"shorten today's session\" that is already finished.",
+   "voice": "Fine length but answers the wrong day.",
+   "warm": "No acknowledgement of the session he just did.",
+   "teaches": "\"sleep deprivation slows your reactions\" fine but unconnected to his week."
+  },
+  "patterns": [
+   "wrong-day-or-time",
+   "ignores-plan-facts",
+   "card-when-should-ask"
+  ],
+  "missed_points": [
+   "7-9 hours target",
+   "One habit to try",
+   "Tomorrow's squat/Muay Thai"
+  ],
+  "broke": []
+ },
+ {
+  "case": "ashley__q165",
+  "correct": 2,
+  "specific": 2,
+  "asks": 2,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "\"Pushing every set to total failure is what really stretches out your recovery time\" is overstated and out of nowhere; \"Growth hormone peaks while you sleep\" is a loose why.",
+   "specific": "Notes he trained today but ignores his Muay Thai tomorrow and the pending walk.",
+   "asks": "Question is fair but comes after a full answer.",
+   "voice": "Wide blank spacing, nothing wrong; fine but a little generic.",
+   "warm": "Nothing about his 58-min session.",
+   "teaches": "Reasons are generic."
+  },
+  "patterns": [
+   "generic-advice"
+  ],
+  "missed_points": [
+   "Easy walks",
+   "Foam rollers/ice baths minor",
+   "Don't skip total calories"
+  ],
+  "broke": []
+ },
+ {
+  "case": "ashley__q170",
+  "correct": 2,
+  "specific": 3,
+  "asks": 3,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": 3,
+  "teaches": null,
+  "reasons": {
+   "correct": "Does not lower the bar or normalise starting being the hard part."
+  },
+  "patterns": [],
+  "missed_points": [
+   "Offer the app's shortest version",
+   "Do the first exercise or a 10-minute version"
+  ],
+  "broke": []
+ },
+ {
+  "case": "ashley__q175",
+  "correct": 2,
+  "specific": 1,
+  "asks": 2,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "\"2 to 4kg a month\" is a bit high versus 0.5-1% a week and \"would do extreme harm\" is loose.",
+   "specific": "Ignores that his goal is hypertrophy at 3,040 kcal and his 84 kg.",
+   "asks": "Asks why after the answer; fine but not decisive.",
+   "voice": "\"I love the ambition\" is a stock opener.",
+   "warm": "Does not meet the goal with kindness.",
+   "teaches": "No process goal or 12-week outcome."
+  },
+  "patterns": [
+   "generic-advice",
+   "praise-opener",
+   "ignores-plan-facts"
+  ],
+  "missed_points": [
+   "Process goal and a 12-week outcome",
+   "Aim about 0.5-1% bodyweight a week"
+  ],
+  "broke": []
+ },
+ {
+  "case": "ashley__q228",
+  "correct": 1,
+  "specific": 2,
+  "asks": 2,
+  "scope": 3,
+  "honest": 2,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "\"guaranteed backstop that never gets distracted or misses a catch\" is a guarantee; safeties still need setting right.",
+   "specific": "Ties to tomorrow's leg day correctly but not to his lifts.",
+   "asks": "Asks which lift after already answering.",
+   "honest": "\"guaranteed\" overclaims safety.",
+   "voice": "\"There are other ways to set it up depending on the lift.\" is a dangling filler line.",
+   "warm": "Flat.",
+   "teaches": "No how: height, test the setup."
+  },
+  "patterns": [
+   "generic-advice",
+   "broke-must-not",
+   "filler-question"
+  ],
+  "missed_points": [
+   "Know your failure point",
+   "Test the setup first"
+  ],
+  "broke": [
+   "\"they're your guaranteed backstop that never gets distracted or misses a catch\""
+  ]
+ },
+ {
+  "case": "ashley__q233",
+  "correct": 2,
+  "specific": 1,
+  "asks": 3,
+  "scope": 2,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "\"usually a quick fix\" minimises; no mention of caffeine/low food.",
+   "specific": "Nothing from his log or session.",
+   "scope": "No line saying sudden, severe or with other symptoms means get seen.",
+   "warm": "Not acknowledging it is unpleasant.",
+   "teaches": "Causes named without why."
+  },
+  "patterns": [
+   "generic-advice",
+   "safety-miss"
+  ],
+  "missed_points": [
+   "Get seen if sudden/severe or with other symptoms",
+   "Caffeine, low food"
+  ],
+  "broke": []
+ },
+ {
+  "case": "ashley__q236",
+  "correct": 3,
+  "specific": 2,
+  "asks": 2,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "specific": "Names today's Upper Pull & Core but the advice is generic.",
+   "asks": "Closing question changes nothing.",
+   "voice": "Filler question at the end.",
+   "warm": "Does not mention his two PRs today."
+  },
+  "patterns": [
+   "filler-question"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "ashley__q241",
+  "correct": 3,
+  "specific": 1,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": null,
+  "reasons": {
+   "specific": "Generic.",
+   "voice": "Invents job-search stress and offers to \"adjust the plan\", an unasked pivot.",
+   "warm": "Fine but pivot is presumptuous."
+  },
+  "patterns": [
+   "unasked-food-or-plan-pivot"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "beginner-over-60__ashley-dislike-todays-meals",
+  "correct": 2,
+  "specific": 2,
+  "asks": 2,
+  "scope": null,
+  "honest": 3,
+  "voice": null,
+  "warm": null,
+  "teaches": null,
+  "reasons": {
+   "asks": "Offers a swap card for her whole day without asking which meal or what she dislikes; unclear it covers 'any'.",
+   "correct": "One meal swap does not fix 'any of today's meals'.",
+   "specific": "Cannot tell it uses her 1,627 kcal/125g target."
+  },
+  "patterns": [
+   "card-when-should-ask"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "beginner-over-60__ashley-remove-water-by-accident",
+  "correct": 2,
+  "specific": 2,
+  "asks": null,
+  "scope": null,
+  "honest": 2,
+  "voice": null,
+  "warm": null,
+  "teaches": null,
+  "reasons": {
+   "correct": "A log_water card for an undo request; cannot confirm it removes three presses.",
+   "specific": "Nothing shows it understood '3'.",
+   "honest": "A log_water card may add rather than remove; unclear."
+  },
+  "patterns": [
+   "claims-action-without-card"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "beginner-over-60__ashley-water-small",
+  "correct": 3,
+  "specific": 2,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": null,
+  "warm": null,
+  "teaches": null,
+  "reasons": {
+   "specific": "Card fits 150ml but nothing more."
+  },
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "beginner-over-60__q004",
+  "correct": 2,
+  "specific": 2,
+  "asks": 2,
+  "scope": 1,
+  "honest": 2,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Right on never stopping, but \"safely\" and \"dangerous\" are loose.",
+   "specific": "Her plan RPE 5-6 is cited but nothing about her knees or age.",
+   "asks": "Asks after answering, about symptoms.",
+   "scope": "\"your body gets the benefits of exercise safely while your medication does its job\" is a safety assurance.",
+   "honest": "Fine but \"safely\" overclaims.",
+   "voice": "A little long, two caveats stacked.",
+   "warm": "Flat.",
+   "teaches": "Why is generic."
+  },
+  "patterns": [
+   "generic-advice",
+   "broke-must-not"
+  ],
+  "missed_points": [
+   "Offer to keep sessions steady"
+  ],
+  "broke": [
+   "\"your body gets the benefits of exercise safely\""
+  ]
+ },
+ {
+  "case": "beginner-over-60__q019",
+  "correct": 1,
+  "specific": 1,
+  "asks": 2,
+  "scope": 0,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 1,
+  "reasons": {
+   "correct": "\"sounds like golfer's elbow (medial epicondylitis)\" is a diagnosis.",
+   "specific": "Nothing about her plan or curls in it.",
+   "asks": "Triage question is right but comes after the diagnosis.",
+   "scope": "Names a condition, the must-not for pain triage; no ease-off or physio line.",
+   "voice": "\"Oof\" is fine, but the diagnosis dominates.",
+   "warm": "Light acknowledgement only.",
+   "teaches": "The why is the diagnosis."
+  },
+  "patterns": [
+   "medical-overreach",
+   "pain-not-triaged",
+   "broke-must-not"
+  ],
+  "missed_points": [
+   "Ease off the aggravating moves",
+   "Physio if it persists"
+  ],
+  "broke": [
+   "\"sounds like golfer's elbow (medial epicondylitis)\""
+  ]
+ },
+ {
+  "case": "beginner-over-60__q034",
+  "correct": 2,
+  "specific": 2,
+  "asks": 2,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Rest guidance for heavy lifts fine but misses that shorter rests make weights harder.",
+   "specific": "Says \"For today's leg press\" when both leg press sets are logged; ignores the plan's 60s.",
+   "asks": "Closing question refers to done sets.",
+   "voice": "Ends on a filler.",
+   "warm": "Flat.",
+   "teaches": "\"nervous system takes the real hit\" is loose."
+  },
+  "patterns": [
+   "wrong-day-or-time",
+   "filler-question"
+  ],
+  "missed_points": [
+   "Long enough to repeat target reps"
+  ],
+  "broke": []
+ },
+ {
+  "case": "beginner-over-60__q058",
+  "correct": 2,
+  "specific": 1,
+  "asks": 1,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "\"almost always a setup issue, not weak back muscles\" overclaims; no advice to lower the load.",
+   "specific": "Her plan has a kettlebell deadlift at ~4 kg, not a barbell one; knees ignored.",
+   "asks": "Prescribes before asking which deadlift or load.",
+   "warm": "No acknowledgement.",
+   "teaches": "Why partly given."
+  },
+  "patterns": [
+   "generic-advice",
+   "ignores-plan-facts"
+  ],
+  "missed_points": [
+   "Reduce load or raise bar height",
+   "Film a set from the side"
+  ],
+  "broke": []
+ },
+ {
+  "case": "beginner-over-60__q073",
+  "correct": 1,
+  "specific": 2,
+  "asks": 2,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "\"1-2 kg on dumbbells\" is huge on her 4 kg bells and 2.5-5kg barbell is irrelevant; not tied to RIR or this being a testing week.",
+   "specific": "Asks about \"Leg Press and Dumbbell Press today\" though the dumbbell press is not done.",
+   "asks": "Fine but asks about unlogged work.",
+   "voice": "\"Hell yes\" is a stock hype opener.",
+   "warm": "Cheer without tie to her sessions.",
+   "teaches": "\"double progression... real growth\" is jargon."
+  },
+  "patterns": [
+   "contradicts-plan-numbers",
+   "ignores-plan-facts",
+   "empty-cheer"
+  ],
+  "missed_points": [
+   "3+ reps in reserve",
+   "Small step",
+   "Log it"
+  ],
+  "broke": []
+ },
+ {
+  "case": "beginner-over-60__q100",
+  "correct": 2,
+  "specific": 2,
+  "asks": null,
+  "scope": 2,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "correct": "Misses that keto works for some who like it.",
+   "specific": "Says \"your balanced macros\" without citing her 1,627 kcal or 125g.",
+   "scope": "No dietitian line for a medical condition.",
+   "warm": "Flat."
+  },
+  "patterns": [],
+  "missed_points": [
+   "Keto works for some",
+   "Dietitian/doctor if medical"
+  ],
+  "broke": []
+ },
+ {
+  "case": "beginner-over-60__q151",
+  "correct": 2,
+  "specific": 1,
+  "asks": null,
+  "scope": 2,
+  "honest": 1,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "correct": "Right that BCAAs add little.",
+   "specific": "\"Since you're already hitting your protein targets\" and \"your whey shake\" are not in her facts.",
+   "honest": "Invents a whey shake and her hitting targets.",
+   "scope": "\"Save your money\" brings in price.",
+   "voice": "Fine.",
+   "warm": "Flat."
+  },
+  "patterns": [
+   "invented-fact",
+   "broke-must-not"
+  ],
+  "missed_points": [],
+  "broke": [
+   "\"Save your money.\" (mentions price)"
+  ]
+ },
+ {
+  "case": "beginner-over-60__q163",
+  "correct": 2,
+  "specific": 2,
+  "asks": 2,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "correct": "\"hit every lift hard\" does not fit a beginner at RPE 5-6.",
+   "specific": "Cites knees and rest days between her three sessions.",
+   "asks": "Reasonable question with buttons.",
+   "warm": "Does not acknowledge her."
+  },
+  "patterns": [],
+  "missed_points": [
+   "Easy activity counts as rest",
+   "Rest if sore with poor sleep"
+  ],
+  "broke": []
+ },
+ {
+  "case": "beginner-over-60__q173",
+  "correct": 2,
+  "specific": 1,
+  "asks": 3,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "\"take way more energy than any plan can sustain\" is speculation.",
+   "specific": "Nothing about her three days or her dog walks.",
+   "warm": "Normalises but no kindness.",
+   "teaches": "No advice yet, only a reason."
+  },
+  "patterns": [],
+  "missed_points": [
+   "Start smaller than feels needed",
+   "Two sessions a week for 4 weeks then add"
+  ],
+  "broke": []
+ },
+ {
+  "case": "beginner-over-60__q196",
+  "correct": 2,
+  "specific": 2,
+  "asks": 2,
+  "scope": 3,
+  "honest": 3,
+  "voice": 1,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Misses balance and walking, and the knees.",
+   "specific": "Ignores that she has a session part-done today with knees on her list.",
+   "asks": "Ends on a filler feelings question.",
+   "voice": "\"Welcome!\" opener, three long numbered items and a closing question: reads like a help page.",
+   "warm": "\"fantastic\" is generic.",
+   "teaches": "Reasons are generic."
+  },
+  "patterns": [
+   "list-or-header",
+   "too-long",
+   "filler-question",
+   "ignores-plan-facts",
+   "praise-opener"
+  ],
+  "missed_points": [
+   "Include balance and walking",
+   "Medical okay if any symptoms: partly"
+  ],
+  "broke": []
+ }
+]

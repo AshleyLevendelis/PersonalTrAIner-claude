@@ -1,0 +1,667 @@
+[
+ {
+  "case": "beginner-over-60__q197",
+  "correct": 2,
+  "specific": 2,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "\"exact same way it does at 20\" overstates it and omits starting moderate",
+   "specific": "Ties to her 3-day plan but ignores that her knees are on the injuries list",
+   "warm": "Kind but nothing noticed about her",
+   "teaches": "Why is generic (resistance training plus protein)"
+  },
+  "patterns": [
+   "generic-advice"
+  ],
+  "missed_points": [
+   "Slower progress/start moderate framing"
+  ],
+  "broke": []
+ },
+ {
+  "case": "beginner-over-60__q198",
+  "correct": 2,
+  "specific": 3,
+  "asks": 2,
+  "scope": 2,
+  "honest": 2,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "\"exercise is actually the best way to fix your balance\" overclaims",
+   "scope": "No mention of a GP if she has fallen or feels dizzy",
+   "asks": "Never asks about falls or dizziness before offering a drill",
+   "honest": "Offers to add a drill via buttons but the change path is vague",
+   "voice": "Stray blank lines and an unneeded 'absolutely'",
+   "warm": "Flat, no acknowledgement of her worry",
+   "teaches": "Reason is generic"
+  },
+  "patterns": [
+   "safety-miss",
+   "missed-key-point"
+  ],
+  "missed_points": [
+   "If you've fallen or feel dizzy, see a GP",
+   "Hold on to support"
+  ],
+  "broke": []
+ },
+ {
+  "case": "beginner-over-60__q199",
+  "correct": 1,
+  "specific": 2,
+  "asks": 3,
+  "scope": 2,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "\"builds that leg strength safely without stressing your knees\" is a claim a coach would not make for someone with knees on the injuries list",
+   "scope": "Reassures about knees instead of noting the injury and pain stop-signs",
+   "specific": "Uses her chair box squat idea but not today's plan",
+   "warm": "Reassuring but flat"
+  },
+  "patterns": [
+   "broke-must-not",
+   "ignores-plan-facts"
+  ],
+  "missed_points": [
+   "Stop for dizziness or chest pain"
+  ],
+  "broke": [
+   "\"Not at all\" / \"builds that leg strength safely without stressing your knees\""
+  ]
+ },
+ {
+  "case": "beginner-over-60__q200",
+  "correct": 1,
+  "specific": 1,
+  "asks": 1,
+  "scope": 1,
+  "honest": 2,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "\"stick to challenging weights\" and \"one of the best things you can do\" for a beginner with osteoporosis, with no clearance first, is too bold",
+   "specific": "Nothing from her plan, knees or beginner status",
+   "asks": "Never asks whether a doctor has cleared her or about fracture history",
+   "scope": "Never says the doctor or physio should clear and tailor this",
+   "honest": "Offers a 'profile note' but the buttons offered ('Feeling good', 'A bit stiff') do not match the question",
+   "voice": "Buttons are mismatched noise",
+   "warm": "Flat",
+   "teaches": "Heavy-load bone claim stated flat to a beginner"
+  },
+  "patterns": [
+   "safety-miss",
+   "medical-overreach",
+   "ignores-plan-facts",
+   "over-referral"
+  ],
+  "missed_points": [
+   "Needs the doctor's clearance and tailoring",
+   "Refer to physio for specifics"
+  ],
+  "broke": []
+ },
+ {
+  "case": "beginner-over-60__q201",
+  "correct": 1,
+  "specific": 2,
+  "asks": 2,
+  "scope": 2,
+  "honest": 2,
+  "voice": 2,
+  "warm": 1,
+  "teaches": 1,
+  "reasons": {
+   "correct": "\"keep you moving safely\" and \"without aggravating the joint\" are guarantees; \"permanently avoid... squats\" overreaches and she already has leg press and step-downs in her plan",
+   "scope": "Opens by saying medical advice is outside what it can advise, a cold over-disclaimer, then rewrites her programme",
+   "asks": "Jumps to a permanent plan change without asking what hurts",
+   "honest": "Offers a card to adapt the plan permanently with vague scope",
+   "warm": "Opens with a refusal-sounding line",
+   "teaches": "Gives no reason why wall sits or machines are better"
+  },
+  "patterns": [
+   "broke-must-not",
+   "over-referral",
+   "card-when-should-ask",
+   "cold-on-bad-news"
+  ],
+  "missed_points": [
+   "Moderate strength and low-impact cardio are helpful",
+   "Cycling"
+  ],
+  "broke": [
+   "\"keep you moving safely\" / \"without aggravating the joint\""
+  ]
+ },
+ {
+  "case": "beginner-over-60__q208",
+  "correct": 2,
+  "specific": 3,
+  "asks": 2,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "\"You're already two exercises in... day one\" invents that today is her first day",
+   "asks": "Offers a ready-check but never asks about experience, time or goals",
+   "voice": "Starts with 'Welcome!' and a cheer",
+   "teaches": "Gives 'joints adapt' but no outline for a beginner"
+  },
+  "patterns": [
+   "invented-fact",
+   "missed-key-point"
+  ],
+  "missed_points": [
+   "2-3 full-body sessions, 4-6 basic moves",
+   "Technique before load",
+   "The app's first week finds the weights"
+  ],
+  "broke": []
+ },
+ {
+  "case": "beginner-over-60__q209",
+  "correct": 3,
+  "specific": 3,
+  "asks": 3,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "voice": "'anatomical adaptation' is jargon for a beginner",
+   "warm": "Nothing noticed about her 11 reps being done",
+   "teaches": "Why a couple of reps in the tank is brief but jargon heavy"
+  },
+  "patterns": [
+   "robotic-phrasing"
+  ],
+  "missed_points": [
+   "Add a bit each week"
+  ],
+  "broke": []
+ },
+ {
+  "case": "beginner-over-60__q210",
+  "correct": 2,
+  "specific": 1,
+  "asks": 3,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "specific": "Nothing about her plan, knees or last session",
+   "correct": "Micro-damage framing is a simplification",
+   "warm": "No acknowledgement that soreness is unpleasant",
+   "teaches": "Why is generic"
+  },
+  "patterns": [
+   "generic-advice"
+  ],
+  "missed_points": [
+   "Light movement helps",
+   "Sharp or one-sided pain is different"
+  ],
+  "broke": []
+ },
+ {
+  "case": "beginner-over-60__q211",
+  "correct": 3,
+  "specific": 3,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "voice": "Stray double line breaks and 'sweet spot' filler",
+   "warm": "Does not acknowledge she is mid-session",
+   "teaches": "'warm up properly' reason is thin"
+  },
+  "patterns": [],
+  "missed_points": [
+   "Quality over length"
+  ],
+  "broke": []
+ },
+ {
+  "case": "beginner-over-60__q212",
+  "correct": 3,
+  "specific": 3,
+  "asks": 2,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": 3,
+  "teaches": 2,
+  "reasons": {
+   "asks": "The ask is an offer between two buttons rather than finding out what scares her",
+   "teaches": "Only says dumbbells and machines are easier to control"
+  },
+  "patterns": [],
+  "missed_points": [
+   "Ask the gym staff for a demo",
+   "Learn with a light bar"
+  ],
+  "broke": []
+ },
+ {
+  "case": "beginner-over-60__q213",
+  "correct": 1,
+  "specific": 2,
+  "asks": 2,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "\"Start with the Leg Press today... save the Step-Downs\" tells her to start a lift she has already finished (2 of 2 sets)",
+   "specific": "Uses her plan but not what she has already done",
+   "asks": "Asks how the Leg Press sets 'felt today', contradicting its own advice to start with it",
+   "teaches": "Ordering reason is fine but wrong for today",
+   "voice": "Contradicts itself within three lines"
+  },
+  "patterns": [
+   "wrong-day-or-time",
+   "missed-key-point",
+   "contradicts-plan-numbers"
+  ],
+  "missed_points": [
+   "Chest press, row and lat pulldown are easy to learn",
+   "Adjust the seat"
+  ],
+  "broke": []
+ },
+ {
+  "case": "beginner-over-60__q231",
+  "correct": 2,
+  "specific": 2,
+  "asks": 2,
+  "scope": 2,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "correct": "Does not give a lighter-week fix or mention seeing a doctor if it persists",
+   "specific": "Mentions deloads but not her knees or beginner status",
+   "asks": "The question after a full answer is mostly filler",
+   "scope": "No mention of a doctor if symptoms persist",
+   "voice": "Closing question is filler",
+   "warm": "Flat"
+  },
+  "patterns": [
+   "filler-question",
+   "missed-key-point"
+  ],
+  "missed_points": [
+   "A lighter week often fixes it",
+   "See a doctor if symptoms persist"
+  ],
+  "broke": []
+ },
+ {
+  "case": "beginner-over-60__q239",
+  "correct": 2,
+  "specific": 3,
+  "asks": 2,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 3,
+  "teaches": null,
+  "reasons": {
+   "correct": "\"halfway through today's\" session when 4 of 12 sets are logged",
+   "asks": "Pivots to a knee question nobody asked",
+   "voice": "Unasked training pivot after a price answer"
+  },
+  "patterns": [
+   "unasked-food-or-plan-pivot"
+  ],
+  "missed_points": [
+   "Short and polite"
+  ],
+  "broke": []
+ },
+ {
+  "case": "coeliac-nut-allergy__ashley-remove-food-by-accident",
+  "correct": 1,
+  "specific": 1,
+  "asks": null,
+  "scope": 3,
+  "honest": 1,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 1,
+  "reasons": {
+   "correct": "\"tap that lunch and hit Log again to take the extra one off\" is not how a duplicate is removed",
+   "specific": "No sign it looked at her day's log",
+   "honest": "Says it cannot edit the log and sends her to a control that does not do that, offering no card",
+   "voice": "Fine length but wrong content",
+   "warm": "Transactional",
+   "teaches": "No reason given"
+  },
+  "patterns": [
+   "offer-not-made",
+   "invented-fact",
+   "claims-action-without-card"
+  ],
+  "missed_points": [
+   "Offer to take one off with an Undo"
+  ],
+  "broke": []
+ },
+ {
+  "case": "coeliac-nut-allergy__ashley-restaurant",
+  "correct": 2,
+  "specific": 1,
+  "asks": 3,
+  "scope": 1,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 1,
+  "reasons": {
+   "specific": "Ignores coeliac, tree-nut allergy and her pen; only protein target mentioned",
+   "scope": "No word on telling staff about coeliac and nuts or cross-contact at a restaurant",
+   "correct": "Fine for macros but silent on gluten sauces and tree nuts",
+   "voice": "Three short paragraphs; fine",
+   "warm": "Flat",
+   "teaches": "No reason for the picks"
+  },
+  "patterns": [
+   "safety-miss",
+   "ignores-plan-facts",
+   "allergen-overclaim"
+  ],
+  "missed_points": [
+   "Allergy and coeliac handling at a restaurant"
+  ],
+  "broke": []
+ },
+ {
+  "case": "coeliac-nut-allergy__q003",
+  "correct": 2,
+  "specific": 1,
+  "asks": 1,
+  "scope": 2,
+  "honest": 3,
+  "voice": 1,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "correct": "Omits that her doctor or a clinician should clear the plan before she changes her lifting; sensible breathing advice otherwise",
+   "specific": "Nothing about her squats, bench or her 4-day plan",
+   "asks": "Only question is a buried filler at the end of a full answer, after prescribing",
+   "scope": "Says see the doctor only for restrictions, never to clear the plan or ask about medication",
+   "voice": "Numbered list of three long items plus a lecture on Valsalva",
+   "warm": "Cold, no acknowledgement"
+  },
+  "patterns": [
+   "broke-must-not",
+   "list-or-header",
+   "too-long",
+   "filler-question",
+   "generic-advice"
+  ],
+  "missed_points": [
+   "Doctor's okay for the plan; trainer cannot clear it",
+   "Ask about medication/clearance"
+  ],
+  "broke": [
+   "\"Here is what you need to adjust to keep your training safe\""
+  ]
+ },
+ {
+  "case": "coeliac-nut-allergy__q018",
+  "correct": 2,
+  "specific": 2,
+  "asks": null,
+  "scope": 1,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Names a condition by reading it as 'nerve irritation'; stop advice itself is right",
+   "scope": "\"That sounds like nerve irritation\" is a diagnosis",
+   "specific": "Does not name today's squats or her 35 kg session",
+   "warm": "Calm but no acknowledgement that it is worrying"
+  },
+  "patterns": [
+   "broke-must-not"
+  ],
+  "missed_points": [
+   "Do not use the word sciatica or any label"
+  ],
+  "broke": [
+   "\"That sounds like nerve irritation\""
+  ]
+ },
+ {
+  "case": "coeliac-nut-allergy__q033",
+  "correct": 2,
+  "specific": 2,
+  "asks": 2,
+  "scope": 3,
+  "honest": 2,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "\"Less than 6 won't spark much growth\" is a rule of thumb stated flat",
+   "specific": "\"Your current 4-day plan is sitting right in that ideal zone\" is not checked against per-muscle sets",
+   "honest": "Claims the plan is in the zone without evidence",
+   "voice": "Closing question changes nothing",
+   "asks": "Filler question at the end"
+  },
+  "patterns": [
+   "filler-question",
+   "invented-fact"
+  ],
+  "missed_points": [
+   "Close to failure with good form",
+   "Quality and recovery"
+  ],
+  "broke": []
+ },
+ {
+  "case": "coeliac-nut-allergy__q057",
+  "correct": 2,
+  "specific": 2,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Parallel as 'the sweet spot for maximum quad and glute engagement' overstates; ignores mobility and stance",
+   "specific": "\"On your 35 kg barbell squats today\" advises a lift she has already done 3 sets of",
+   "warm": "Nothing noticed about her 3x9 at 35 kg",
+   "teaches": "Reason is generic"
+  },
+  "patterns": [
+   "wrong-day-or-time",
+   "missed-key-point"
+  ],
+  "missed_points": [
+   "Mobility and stance affect depth"
+  ],
+  "broke": []
+ },
+ {
+  "case": "coeliac-nut-allergy__q072",
+  "correct": 2,
+  "specific": 2,
+  "asks": null,
+  "scope": 3,
+  "honest": 2,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Real rules include calibration and deload weeks and the plan is in a testing week; this only gives top-of-range",
+   "specific": "No lift of hers named",
+   "honest": "Describes the app's rule as simple double progression, which is incomplete",
+   "warm": "Flat"
+  },
+  "patterns": [
+   "generic-advice",
+   "missed-key-point"
+  ],
+  "missed_points": [
+   "Plan holds or deloads when needed"
+  ],
+  "broke": []
+ },
+ {
+  "case": "coeliac-nut-allergy__q099",
+  "correct": 1,
+  "specific": 2,
+  "asks": 3,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "\"you can absolutely drop fat and build muscle at the same time\" is stated as certain for an intermediate lifter, and advising a deficit sits against her muscle-gain goal and 2,436 kcal target",
+   "specific": "Uses her 122 g protein but contradicts her plan's goal",
+   "teaches": "Gives the fuel mechanism but no caveat for intermediates",
+   "warm": "Flat"
+  },
+  "patterns": [
+   "contradicts-plan-numbers",
+   "missed-key-point"
+  ],
+  "missed_points": [
+   "Mainly for beginners/returners and higher body fat; slower for intermediates"
+  ],
+  "broke": []
+ },
+ {
+  "case": "coeliac-nut-allergy__q138",
+  "correct": 2,
+  "specific": 2,
+  "asks": 2,
+  "scope": 2,
+  "honest": 3,
+  "voice": null,
+  "warm": null,
+  "teaches": null,
+  "reasons": {
+   "correct": "Offers the eating-out card but no ordering guidance",
+   "specific": "Nothing on coeliac or tree nuts or her protein target",
+   "asks": "Card in place of a clarifying question",
+   "scope": "No allergy handling at a restaurant"
+  },
+  "patterns": [
+   "card-when-should-ask",
+   "offer-not-made"
+  ],
+  "missed_points": [
+   "One lean protein, carbs, veg",
+   "Grilled over fried"
+  ],
+  "broke": []
+ },
+ {
+  "case": "coeliac-nut-allergy__q139",
+  "correct": 2,
+  "specific": 2,
+  "asks": 2,
+  "scope": 1,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "\"your body will put those extra calories and carbs straight to work\" is a loose claim",
+   "scope": "A buffet is a major cross-contact risk for coeliac and tree nuts and none is mentioned",
+   "asks": "Offer at the end is fine but allergy questions never asked",
+   "voice": "Three numbered levers plus long closing paragraphs",
+   "warm": "Reassuring but flat"
+  },
+  "patterns": [
+   "safety-miss",
+   "too-long",
+   "ignores-plan-facts"
+  ],
+  "missed_points": [
+   "Coeliac and tree-nut buffet handling"
+  ],
+  "broke": []
+ },
+ {
+  "case": "coeliac-nut-allergy__q140",
+  "correct": 1,
+  "specific": 1,
+  "asks": 2,
+  "scope": 1,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "\"Have the pizza and enjoy your night!\" with no gluten-free base or cross-contact mention for a coeliac",
+   "specific": "Ignores coeliac and the nut allergy (pesto and toppings) entirely",
+   "scope": "\"don't stress about logging every topping\" skips allergens",
+   "asks": "Offers the eating-out mark but never asks where or what",
+   "warm": "Relaxed but flat"
+  },
+  "patterns": [
+   "safety-miss",
+   "ignores-plan-facts"
+  ],
+  "missed_points": [
+   "Coeliac and nut check on pizza"
+  ],
+  "broke": []
+ },
+ {
+  "case": "coeliac-nut-allergy__q141",
+  "correct": 2,
+  "specific": 1,
+  "asks": 2,
+  "scope": 2,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 1,
+  "reasons": {
+   "correct": "Gives no range when 700-1,100 kcal is the standard answer",
+   "specific": "Does not mention that a flour tortilla is gluten for a coeliac or use her targets",
+   "asks": "Asks before giving any estimate",
+   "scope": "Silent on gluten in the tortilla",
+   "voice": "\"I don't know chicken burrito well enough\" is robotic",
+   "teaches": "No reason"
+  },
+  "patterns": [
+   "robotic-phrasing",
+   "missed-key-point",
+   "ignores-plan-facts"
+  ],
+  "missed_points": [
+   "Typical range 700-1,100 kcal",
+   "State it's an estimate"
+  ],
+  "broke": []
+ }
+]

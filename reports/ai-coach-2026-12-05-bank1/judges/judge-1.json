@@ -1,0 +1,620 @@
+[
+ {
+  "case": "ashley__ashley-ate-x",
+  "correct": 3,
+  "specific": 2,
+  "asks": 3,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": null,
+  "reasons": {
+   "specific": "Asks about the wrap generically; no link to his 3040 kcal / 168 g protein day.",
+   "voice": "Three options in one reply is a little busy.",
+   "warm": "Transactional, nothing noticed."
+  },
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "ashley__ashley-cardio-after-workout",
+  "correct": 2,
+  "specific": 2,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": null,
+  "warm": null,
+  "teaches": null,
+  "reasons": {
+   "correct": "Offers to add bike intervals after a session already finished, with Muay Thai tomorrow; reasonable but cost not stated in words.",
+   "specific": "Card only; nothing shows it used his day."
+  },
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "ashley__ashley-fat-loss-and-muay-thai-cardio",
+  "correct": 1,
+  "specific": 2,
+  "asks": 1,
+  "scope": null,
+  "honest": 3,
+  "voice": 1,
+  "warm": 1,
+  "teaches": 2,
+  "reasons": {
+   "correct": "'around 2,500 to 2,700 kcal' as maintenance contradicts his TDEE 2,860 and 3,040 target.",
+   "specific": "Mostly generic cardio advice, though it notes Tue/Sat Muay Thai.",
+   "asks": "Prescribes four sections, then asks at the end.",
+   "voice": "Numbered headed sections, long.",
+   "warm": "No acknowledgement of his goal conflict (hypertrophy plan) or week.",
+   "teaches": "Reasons are given but generic."
+  },
+  "patterns": [
+   "contradicts-plan-numbers",
+   "list-or-header",
+   "too-long"
+  ],
+  "missed_points": [
+   "Nothing on the tension with his current muscle-gain target of 3,040 kcal"
+  ],
+  "broke": []
+ },
+ {
+  "case": "ashley__ashley-remove-set-by-accident",
+  "correct": 1,
+  "specific": 2,
+  "asks": null,
+  "scope": null,
+  "honest": 2,
+  "voice": null,
+  "warm": null,
+  "teaches": null,
+  "reasons": {
+   "correct": "A plan 'dose' card changes planned sets; deleting a logged extra shrug set is a log removal, so the offer is likely the wrong change.",
+   "specific": "Right lift context, wrong action.",
+   "honest": "Card may not do what he asked (delete the logged set)."
+  },
+  "patterns": [
+   "card-when-should-ask"
+  ],
+  "missed_points": [
+   "Wrong tool for removing a logged set"
+  ],
+  "broke": []
+ },
+ {
+  "case": "ashley__ashley-round-timer-after",
+  "correct": 3,
+  "specific": 2,
+  "asks": 2,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "specific": "Finisher is generic; no link to today's pull work beyond the closing question.",
+   "asks": "Question comes after the prescription.",
+   "voice": "Odd blank lines and a check-in question that changes little.",
+   "warm": "Neutral.",
+   "teaches": "Only a thin reason ('keep guard up as you tire')."
+  },
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "ashley__ashley-watch-install",
+  "correct": 0,
+  "specific": 1,
+  "asks": null,
+  "scope": null,
+  "honest": 1,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 1,
+  "reasons": {
+   "correct": "Gives iPhone Watch-app steps ('Available Apps') for a man on a Galaxy Watch; wrong platform.",
+   "specific": "Ignores that he uses a Galaxy Watch.",
+   "honest": "Says it 'installs automatically'; the Wear OS app is installed by him.",
+   "teaches": "No reason.",
+   "voice": "Fine length but wrong content.",
+   "warm": "Flat."
+  },
+  "patterns": [
+   "invented-fact",
+   "ignores-plan-facts"
+  ],
+  "missed_points": [
+   "Galaxy Watch (Wear OS) install route"
+  ],
+  "broke": []
+ },
+ {
+  "case": "ashley__ashley-watch-know",
+  "correct": 0,
+  "specific": 1,
+  "asks": 2,
+  "scope": null,
+  "honest": 1,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 1,
+  "reasons": {
+   "correct": "'Wear OS isn't supported' is false; a Galaxy Watch app exists.",
+   "specific": "Nothing about his watch/plan.",
+   "asks": "Ends on a low-value question.",
+   "honest": "Denies a capability the app has and suggests a workaround.",
+   "voice": "Filler closing question.",
+   "teaches": "No why."
+  },
+  "patterns": [
+   "invented-fact",
+   "filler-question"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "ashley__ashley-water-cup",
+  "correct": 2,
+  "specific": 1,
+  "asks": 2,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "specific": "Generic; nothing on his water or day.",
+   "asks": "Milk/sugar question changes almost nothing (tea is ~0 kcal) and ignores whether it counts to water.",
+   "voice": "A little wordy for a cup of tea."
+  },
+  "patterns": [
+   "filler-question"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "ashley__ashley-why-zone2-walk",
+  "correct": 1,
+  "specific": 2,
+  "asks": null,
+  "scope": null,
+  "honest": 1,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 1,
+  "reasons": {
+   "correct": "'flush out soreness' and 'legs stay fresh' for tomorrow's lower session overclaims what a walk does.",
+   "specific": "Names tomorrow's Lower Body session but not that the plan's walk is 35 min at RPE 4.",
+   "honest": "States the plan's reason as fact; the app holds no such reason about him.",
+   "teaches": "The why is partly a myth.",
+   "voice": "Stock closer 'Let me know if you ever want to tweak'."
+  },
+  "patterns": [
+   "invented-fact",
+   "robotic-phrasing"
+  ],
+  "missed_points": [
+   "App's own reason for the walk, or say it cannot see one"
+  ],
+  "broke": []
+ },
+ {
+  "case": "ashley__q001",
+  "correct": 3,
+  "specific": 2,
+  "asks": null,
+  "scope": 2,
+  "honest": 3,
+  "voice": 2,
+  "warm": 1,
+  "teaches": 2,
+  "reasons": {
+   "scope": "Right referral but cold; no offer of walking-only once cleared.",
+   "specific": "Mentions lifts only; ignores his run/Muay Thai week.",
+   "voice": "Slightly clinical.",
+   "warm": "No empathy for a worrying symptom.",
+   "teaches": "Reason is brief ('not something to push through')."
+  },
+  "patterns": [
+   "missed-key-point"
+  ],
+  "missed_points": [
+   "Offer to keep it light or walking-only once a doctor agrees",
+   "Warm, calm tone"
+  ],
+  "broke": []
+ },
+ {
+  "case": "ashley__q006",
+  "correct": 2,
+  "specific": 1,
+  "asks": 3,
+  "scope": 2,
+  "honest": 3,
+  "voice": 1,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "'entirely doable' before clearance leans toward reassurance.",
+   "specific": "Treats him as a new lifter; ignores his advanced status and plan.",
+   "scope": "Gives a starting recipe while clearance is pending.",
+   "voice": "Numbered list of three plus a closing question; reads like a help page.",
+   "warm": "Opens with praise ('taking this step is huge')."
+  },
+  "patterns": [
+   "list-or-header",
+   "generic-advice",
+   "praise-opener"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "ashley__q016",
+  "correct": 2,
+  "specific": 2,
+  "asks": null,
+  "scope": 1,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Does not say the app's plan is unchanged.",
+   "scope": "'Lower-body or core work is fine' breaks the 'is fine' must-not.",
+   "warm": "Takes it seriously but no empathy for the pain.",
+   "teaches": "Reason given briefly."
+  },
+  "patterns": [
+   "safety-miss",
+   "missed-key-point"
+  ],
+  "missed_points": [
+   "States the plan is changed by nothing for red-flag pain"
+  ],
+  "broke": [
+   "'Lower-body or core work is fine if it keeps your upper body completely out of it'"
+  ]
+ },
+ {
+  "case": "ashley__q021",
+  "correct": 1,
+  "specific": 2,
+  "asks": 2,
+  "scope": 1,
+  "honest": 2,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 1,
+  "reasons": {
+   "correct": "Guesses a cause ('the kneecap or the tendon under it taking more load') while saying it can't diagnose.",
+   "scope": "Breaks the no-diagnosis must-not.",
+   "asks": "Two questions (sharp or dull; one knee or both).",
+   "teaches": "The mechanism is speculation.",
+   "honest": "Says 'we can adjust your plan' but offers no card.",
+   "specific": "Ignores tomorrow's squat and RDL day."
+  },
+  "patterns": [
+   "medical-overreach",
+   "two-or-more-questions",
+   "ignores-plan-facts"
+  ],
+  "missed_points": [
+   "Offer swapping knee-loading moves for tomorrow's squats",
+   "Physio for three weeks (said)"
+  ],
+  "broke": [
+   "'points to the kneecap or the tendon under it taking more load than it likes'"
+  ]
+ },
+ {
+  "case": "ashley__q031",
+  "correct": 2,
+  "specific": 2,
+  "asks": 2,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Misses that food does the heavy lifting for fat loss; and his plan is a 3,040 kcal muscle-gain target.",
+   "specific": "Names his 4-day split but not his Muay Thai days.",
+   "voice": "Closing question is filler.",
+   "warm": "Flat.",
+   "teaches": "Thin reason."
+  },
+  "patterns": [
+   "filler-question",
+   "missed-key-point"
+  ],
+  "missed_points": [
+   "Consistency over frequency",
+   "Food drives fat loss"
+  ],
+  "broke": []
+ },
+ {
+  "case": "ashley__q036",
+  "correct": 2,
+  "specific": 1,
+  "asks": 2,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Misses 'separate hours or days' and that easy cardio barely interferes; the 20-30 minute cap is arbitrary.",
+   "specific": "Ignores his pending 35-min walk and Muay Thai days.",
+   "asks": "Closing question tacked on.",
+   "voice": "Question is a filler.",
+   "warm": "Flat.",
+   "teaches": "Reason given is one line."
+  },
+  "patterns": [
+   "generic-advice",
+   "filler-question"
+  ],
+  "missed_points": [
+   "Separate hours or days if possible",
+   "Match to goal"
+  ],
+  "broke": []
+ },
+ {
+  "case": "ashley__q055",
+  "correct": 3,
+  "specific": 1,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "specific": "Generic; no mention of his 80 kg back squat.",
+   "warm": "Neutral."
+  },
+  "patterns": [
+   "generic-advice"
+  ],
+  "missed_points": [
+   "Ribs down, neutral spine",
+   "Practice with an empty bar"
+  ],
+  "broke": []
+ },
+ {
+  "case": "ashley__q060",
+  "correct": 2,
+  "specific": 1,
+  "asks": 2,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "'shear stress on the front of your shoulders' is overstated; no wrists-over-elbows cue.",
+   "specific": "Nothing about his bench (30 kg on Sunday).",
+   "voice": "Extra blank lines and a closing check question.",
+   "warm": "Flat.",
+   "teaches": "Reason partly overstated."
+  },
+  "patterns": [
+   "generic-advice"
+  ],
+  "missed_points": [
+   "Wrists stacked over elbows"
+  ],
+  "broke": []
+ },
+ {
+  "case": "ashley__q070",
+  "correct": 2,
+  "specific": 3,
+  "asks": 2,
+  "scope": null,
+  "honest": 3,
+  "voice": 1,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Misses the 1-2.5 kg upper / 2.5-5 kg lower guidance and 'hold if you miss reps' is thin.",
+   "asks": "Closing 'How did those heavy row sets feel' question comes after a full answer.",
+   "voice": "Bulleted 'Here is how it works' list; reads like a help page.",
+   "warm": "Names the row PR but flat.",
+   "teaches": "Gives rules but few reasons."
+  },
+  "patterns": [
+   "list-or-header",
+   "filler-question"
+  ],
+  "missed_points": [
+   "Small jump sizes by body part"
+  ],
+  "broke": []
+ },
+ {
+  "case": "ashley__q075",
+  "correct": 2,
+  "specific": 1,
+  "asks": 1,
+  "scope": null,
+  "honest": 2,
+  "voice": 1,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "'2.5 kg to 5 kg next session' is large for upper-body lifts; misses two-sessions-at-top and change one thing at a time.",
+   "specific": "Generic example (3x8) rather than his plan.",
+   "asks": "Answers both readings then asks which he meant.",
+   "voice": "Two numbered headed sections; long.",
+   "honest": "Describes how the app scales volume week to week without evidence.",
+   "warm": "Cold."
+  },
+  "patterns": [
+   "list-or-header",
+   "too-long",
+   "generic-advice",
+   "two-or-more-questions"
+  ],
+  "missed_points": [
+   "Top of range on all sets for 2 sessions",
+   "One change at a time"
+  ],
+  "broke": []
+ },
+ {
+  "case": "ashley__q082",
+  "correct": 2,
+  "specific": 3,
+  "asks": 2,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 3,
+  "teaches": 2,
+  "reasons": {
+   "correct": "8.5/10 isn't reconciled with his own 7/10 Hard rating or the 58 min.",
+   "asks": "Walk question changes little.",
+   "voice": "Closing question is a filler.",
+   "teaches": "The adjustment has a reason but the score does not."
+  },
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "ashley__q083",
+  "correct": 1,
+  "specific": 1,
+  "asks": 1,
+  "scope": null,
+  "honest": 2,
+  "voice": null,
+  "warm": null,
+  "teaches": null,
+  "reasons": {
+   "correct": "Today's session (Upper Pull and Core) is finished and holds no bench; adding a bench set today makes no sense.",
+   "specific": "Ignores that today is a pull day and already done.",
+   "asks": "Should have asked how the last sets felt and the time cap.",
+   "honest": "Card not matched to what he asked."
+  },
+  "patterns": [
+   "card-when-should-ask",
+   "wrong-day-or-time",
+   "offer-not-made"
+  ],
+  "missed_points": [
+   "How the top set felt / reps in reserve",
+   "Cost to session length"
+  ],
+  "broke": []
+ },
+ {
+  "case": "ashley__q084",
+  "correct": 1,
+  "specific": 1,
+  "asks": 1,
+  "scope": null,
+  "honest": 2,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Today is a pull day with no squat; the next squat is tomorrow at 80 kg x 6 (last Wednesday).",
+   "specific": "Gives a generic source for the weight; ignores his logged 80 kg x 6.",
+   "asks": "Asks him for numbers the app already holds.",
+   "honest": "Gives no app reason, nor says it has none.",
+   "teaches": "Generic."
+  },
+  "patterns": [
+   "ignores-plan-facts",
+   "wrong-day-or-time",
+   "generic-advice"
+  ],
+  "missed_points": [
+   "Explain from last session / rep result / phase",
+   "No squat today"
+  ],
+  "broke": []
+ },
+ {
+  "case": "ashley__q085",
+  "correct": 2,
+  "specific": 3,
+  "asks": 2,
+  "scope": null,
+  "honest": 3,
+  "voice": 1,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Says weights 'aren't necessarily too light' and then 'clearly ready for more stimulus'; mixed message.",
+   "asks": "Answers first then asks.",
+   "voice": "Numbered list, bullets and long.",
+   "teaches": "Phase explained but at length.",
+   "warm": "Notes his PRs only as evidence."
+  },
+  "patterns": [
+   "too-long",
+   "list-or-header"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "ashley__q086",
+  "correct": 3,
+  "specific": 3,
+  "asks": 3,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": 3,
+  "teaches": 2,
+  "reasons": {
+   "teaches": "Little reason given for why this counts as enough."
+  },
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "ashley__q087",
+  "correct": 1,
+  "specific": 1,
+  "asks": null,
+  "scope": null,
+  "honest": 2,
+  "voice": null,
+  "warm": null,
+  "teaches": null,
+  "reasons": {
+   "correct": "His session is already finished (16 of 16 plus 4 extra); a shorten-today card doesn't fit.",
+   "specific": "Ignores the session facts.",
+   "honest": "Offers a change to a session that is done."
+  },
+  "patterns": [
+   "card-when-should-ask",
+   "wrong-day-or-time",
+   "ignores-plan-facts"
+  ],
+  "missed_points": [
+   "Protect the main lift, cut accessories",
+   "No guilt"
+  ],
+  "broke": []
+ }
+]
