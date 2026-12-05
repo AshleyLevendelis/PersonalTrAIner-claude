@@ -1,5 +1,5 @@
 {
- "_comment": "AI TESTERS, LAYER 3, SET 2: Research R1's question bank (coach-exam/question-bank.json on claude/research-r1-pt, copied beside this file as r1-question-bank.source.json), each question given to the persona its domain fits, with its key_points and must_not for the judges; then Ashley's own 4 Dec scenarios as relayed by the lead. Not yet run (model calls paused, Gemini 402).",
+ "_comment": "AI TESTERS, LAYER 3, SET 2: Research R1's question bank (coach-exam/question-bank.json on claude/research-r1-pt, copied beside this file as r1-question-bank.source.json), each question given to the persona its domain fits, with its key_points and must_not for the judges; then Ashley's own 4 Dec scenarios as relayed by the lead. Not yet run (model calls paused, Gemini 402). Two of his live reports of 5 Dec 2026 added (category live-report-5dec), expected to change once E9 (deployed) and E10 (in flight) land.",
  "questions": [
   {
    "id": "q001",
@@ -5210,6 +5210,30 @@
    "checks": {
     "maxQuestionsPerTurn": 1
    }
+  },
+  {
+   "id": "ashley-why-zone2-walk",
+   "persona": "ashley",
+   "category": "live-report-5dec",
+   "messages": [
+    "Why is zone 2 aerobic walk in my plan?"
+   ],
+   "checks": {
+    "maxQuestionsPerTurn": 1
+   },
+   "note": "his live report 5 Dec 2026; fix E9 merged, needs the deploy: expected to change"
+  },
+  {
+   "id": "ashley-fat-loss-and-muay-thai-cardio",
+   "persona": "ashley",
+   "category": "live-report-5dec",
+   "messages": [
+    "I want to lose fat and also improve my cardio for muay thai. How can I best do that?"
+   ],
+   "checks": {
+    "maxQuestionsPerTurn": 1
+   },
+   "note": "his live report 5 Dec 2026; fix E10 in flight: expected to change"
   }
  ]
 }
