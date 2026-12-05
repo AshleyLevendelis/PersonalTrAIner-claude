@@ -28,7 +28,9 @@ Newest first. One line each.
   "Been there a couple of weeks" is now read as the triage answer it is, and an answer a turn back counts. Six exam cases
   added (`pain-*`). (3) The official exam's `coachLine` drew a turn with words AND a card (his "Answer, then offer") as
   the words alone, so the judge marked "no offer made" / "claims an action": the card, the app's own question in its
-  place, or an instant save is now named under the words (T1's `packet.ts` shape). Gates: `test:tool-leak` (new, 27
+  place, or an instant save is now named under the words (T1's `packet.ts` shape). Read on a real screen: `verify:tradeoff` 6d
+  (a pain reason gets the three kinds and no card; 1 of 1 mutation), and its 6b now gives a non-pain reason (it holds the
+  reason question, a different one). Gates: `test:tool-leak` (new, 27
   checks, 10 of 10 mutations), `test:offer-rules` (246, 16 of 16 new mutations), `test:coach-exam-grader` (163, 2 of 2).
   NOT DONE, reported to the lead: the timer claim ("Starting a 90-second rest timer for you now" over the app's own Start
   button) and advice about lifts already done today. Needs the `chat-gemini` deploy; the exam's cases are stale until
