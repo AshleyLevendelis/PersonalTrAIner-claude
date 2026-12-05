@@ -285,6 +285,8 @@ check('6d. Apply voids it, the meal row\'s own way', (await lunches()).length ==
 await ev(`(() => { const b = [...document.querySelectorAll('button')].reverse().find(x => /^Undo$/i.test((x.textContent || '').trim()) && !x.disabled); b && b.click() })()`)
 await wait(1500)
 check('6e. Undo puts the lunch back (it counts again)', (await lunches()).some(l => !l.voided), await lunches())
+const backAt = await ev(`(window.__fakeDb?.meal_events ?? []).filter(r => r.slot === 'lunch' && r.meal_name === 'Chicken wrap' && !r.voided_at).map(r => r.created_at)`)
+check('6f. ...at the time it was first logged, never the time of the Undo (the lead\'s re-review)', backAt.length === 1 && new Date(backAt[0]).toISOString() === new Date(day + 'T12:30:00.000Z').toISOString(), backAt)
 
 console.log('\n7. A water entry off: two logged, the vague ask is asked which, the named one comes off\n')
 await ev(`(window.__fakeDb.water_logs = window.__fakeDb.water_logs || []).push({ id: 'w-250', profile_id: ${JSON.stringify(pid)}, date: ${JSON.stringify(day)}, amount_ml: 250, source: 'manual', client_id: null, created_at: '2026-12-04T09:00:00' }, { id: 'w-500', profile_id: ${JSON.stringify(pid)}, date: ${JSON.stringify(day)}, amount_ml: 500, source: 'manual', client_id: null, created_at: '2026-12-04T12:00:00' })`)
@@ -312,6 +314,31 @@ await wait(2500)
 const t7g = await text()
 check('7g. Apply on a card whose entry is already gone: it turns stale, never a "Taken off" receipt', !/Taken off: 250 ml of water/.test(t7g) && /This changed since I proposed it/.test(t7g.slice(-400)), t7g.slice(-300))
 await shoot('meal-log-card-water-stale')
+
+console.log('\n8. The meal receipt\'s Undo only while the log is as the card left it (the lead\'s re-review, 5 Dec 2026)\n')
+const eggsLive = () => ev(`(window.__fakeDb?.meal_events ?? []).filter(r => /Scrambled eggs/.test(r.meal_name) && !r.voided_at).map(r => r.client_id)`)
+check('8a. the eggs again: the card', (await say(TURNS.eggs.said)) && /Log this to your breakfast\?/.test(await text()))
+await ev(`(() => { const b = [...document.querySelectorAll('button')].reverse().find(x => (x.textContent || '').trim() === 'Apply' && !x.disabled); b && b.click() })()`)
+await wait(2000)
+const first = await eggsLive()
+check('8b. Apply logs them', first.length === 1, first)
+// He unticks the meal on Nutrition and ticks it again: the circle voids that event and writes a new one.
+await ev(`(() => { const r = window.__fakeDb.meal_events.find(x => x.client_id === ${JSON.stringify(first[0])}); r.voided_at = new Date(${JSON.stringify(day + 'T13:00:00.000Z')}).toISOString(); window.__fakeDb.meal_events.push({ ...r, client_id: 'retick-eggs', voided_at: null, created_at: ${JSON.stringify(day + 'T13:05:00.000Z')} }) })()`)
+// A read that fails first: refused in words, and nothing voided or re-logged.
+await ev(`window.__failRead = t => t === 'meal_events'`)
+await ev(`(() => { const b = [...document.querySelectorAll('button')].reverse().find(x => /^Undo$/i.test((x.textContent || '').trim()) && !x.disabled); b && b.click() })()`)
+await wait(2000)
+check('8c. the read fails: refused, "couldn\'t read", and the re-ticked meal still counts', /I couldn't read today's log just now, so nothing was changed\./.test(await text()) && JSON.stringify(await eggsLive()) === '["retick-eggs"]', await eggsLive())
+await ev(`window.__failRead = undefined`)
+await ev(`(() => { const b = [...document.querySelectorAll('button')].reverse().find(x => /^Undo$/i.test((x.textContent || '').trim()) && !x.disabled); b && b.click() })()`)
+await wait(2000)
+check('8d. read again: "changed since", and the meal he ticked again is left counting', /That meal has changed since, so I left it as it is\./.test(await text()) && JSON.stringify(await eggsLive()) === '["retick-eggs"]', await eggsLive())
+
+// A FAILED MEAL READ IS NOT "NOTHING LOGGED" (the lead's re-review): offline, "take my lunch off" says it couldn't read.
+await ev(`window.__failRead = t => t === 'meal_events'`)
+const apply9 = await applyButtons()
+check('9a. a meal read that fails: "couldn\'t read today\'s log", never "no meals logged", and no card', (await say("take my lunch off, I didn't eat it")) && (await wait(2500), /I couldn't read today's log just now\./.test((await text()).slice(-300)) && !/I can't see any meals logged today/.test((await text()).slice(-300))) && (await applyButtons()) === apply9, (await text()).slice(-300))
+await ev(`window.__failRead = undefined`)
 
 console.log(`\n${ran} checks ran.`)
 clearTimeout(watchdog)

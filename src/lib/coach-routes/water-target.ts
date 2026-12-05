@@ -24,11 +24,19 @@ export const WATER_TARGET_WORDS = {
 /** "3 litres", "2.5 l", "3L", "3000ml", "3,000 ml", "3 litres of water": the amount in ml, or null. */
 function readWaterAmountMl(said: string | null | undefined): number | null {
   const t = String(said ?? '').toLowerCase().replace(/,(?=\d{3}\b)/g, '')
-  const ml = /(\d+(?:\.\d+)?)\s*(?:ml|millilit(?:re|er)s?)\b/.exec(t)
-  if (ml) return Math.round(Number(ml[1]))
-  const l = /(\d+(?:\.\d+)?)\s*(?:l|lit(?:re|er)s?|ltrs?)\b/.exec(t)
-  if (l) return Math.round(Number(l[1]) * 1000)
-  return null
+  const found: { at: number; ml: number }[] = []
+  for (const m of t.matchAll(/(\d+(?:\.\d+)?)\s*(ml|millilit(?:re|er)s?|l|lit(?:re|er)s?|ltrs?)\b/g)) found.push({ at: m.index!, ml: Math.round(Number(m[1]) * (/^m/.test(m[2]) ? 1 : 1000)) })
+  return pickTheTarget(t, found)?.ml ?? null
+}
+
+/**
+ * THE NUMBER HE MEANT AS THE TARGET (the lead's re-review: the first number had won, so "I drank 500 ml, set my target
+ * to 3 litres" read 500): the one right after "to", "target", "at" or "make it", else the LAST number he said.
+ */
+export function pickTheTarget<T extends { at: number }>(t: string, found: T[]): T | null {
+  if (found.length === 0) return null
+  const lead = found.filter(f => /(?:\bto|\btarget(?:\s+(?:of|is|at))?|\bat|\bmake it|\bgoal(?:\s+of)?)\s*$/.test(t.slice(Math.max(0, f.at - 16), f.at)))
+  return (lead.length > 0 ? lead[lead.length - 1] : found[found.length - 1])
 }
 
 /** "2 litres", "2.5 litres", "1 litre", "750 ml". */

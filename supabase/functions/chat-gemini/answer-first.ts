@@ -52,7 +52,7 @@ const DID_SOMETHING = /\b(?:i'?ve|i have|i'?ll|i will|i'?m going to|we'?ve|we ha
 // A CLAIM WITH NO SUBJECT (the lead's review, 5 Dec 2026): "Swapped your squats for goblet squats." and "Yes, added a
 // set to your bench." say a change was made, with no "I" for the line above to catch. A past-tense change verb that
 // OPENS a sentence (or follows a yes) and acts on something is a claim; "the bar moved fast" never opens one.
-const SUBJECTLESS_CLAIM = /(?:^|[.!;:]\s+|\b(?:yes|yep|sure|ok(?:ay)?|right|great|done)[,!.:-]?\s+)(?:swapped|switched|changed|moved|added|removed|dropped|replaced|logged|updated|booked|scheduled|deleted|cut|reduced|increased|lowered|raised|lightened|shortened|rebuilt|paused|saved|set up|put)\s+(?:your|the|it|that|them|this|these|those|you|in|a|an|one|two|three|some|every|all|today|tomorrow)\b/i;
+const SUBJECTLESS_CLAIM = /(?:^|[.!?;:]\s+|\n\s*|\b(?:yes|yep|sure|ok(?:ay)?|right|great|done)[,!.:-]?\s+)(?:swapped|switched|changed|moved|added|removed|dropped|replaced|logged|updated|booked|scheduled|deleted|reduced|increased|lowered|raised|lightened|shortened|rebuilt|paused|saved|set)\b/im;
 
 /** Why an answer may not be used, or null when it may. */
 export function answerProblem(text: string): string | null {

@@ -112,6 +112,8 @@ export interface PlanInvalidation {
    * goal change"), because the goal is saved before the question and moves calories at once.
    */
   previousGoal?: UserProfile['fitness_goal']
+  /** Raised by the chat's Profile-answer card with this id: a rebuild made from it is that card's (its Undo offers it back). */
+  fromChatCard?: string
 }
 
 /**

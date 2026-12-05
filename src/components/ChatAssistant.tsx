@@ -408,7 +408,9 @@ interface ChatAssistantProps {
   /** The rebuild offer — App asks, and only a yes rebuilds. Same road as Profile's. */
   onPlanInvalidated?: (invalidation: PlanInvalidation) => void
   /** A profile answer the chat set was taken back: App withdraws its rebuild offer, or offers the rebuild back when the plan was rebuilt for it. */
-  onProfileAnswerUndone?: (before: Partial<UserProfile>) => 'withdrawn' | 'offered' | 'none'
+  onProfileAnswerUndone?: (before: Partial<UserProfile>, cardId: string) => 'withdrawn' | 'offered' | 'none'
+  /** A plan rebuild the chat applied (not a Profile answer's): App forgets any answer card's rebuild it was keeping. */
+  onPlanRebuiltElsewhere?: () => void
   /**
    * The kit list's one controller (kit-change.ts) — the SAME object Profile's
    * ticks are handed, so a "no bands" said here and one ticked there are
@@ -652,7 +654,7 @@ const FOOD_OFFER_KINDS = new Set(['propose_meal_swap', 'propose_meal_addition', 
 /** How long a cleared chat can be put back (the app's other Undo lines use ten seconds or more). */
 const CLEAR_UNDO_MS = 10_000
 
-export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAdaptations = [], onAdaptationsChanged, onEndAdaptation, onPlanInvalidated, onProfileAnswerUndone, kitController = null, macros, exercisePlan, mesocycle, planCreatedAt, mealPlan, exerciseExclusions, latestWeightKg, targetWeightKg, onPlanUpdate, onLogsUpdated, onWeightLogged, onMesocycleUpdated, onProfileChanged, onGoalMealsNeedRebuild, mealRefit = null, onMealRefitConfirm, mealTopUp = null, emptyMeals = [], onMealTopUpStart, onMealTopUpConfirm, onRestartPlan, onPlanPause, onMealDayMovePlan, onMealDayMoveConfirm, onMealDayMoveUndo, onMealRebalance, onEatingOut, onMealKnockOn, onMealKnockOnMove, onMealSwapApplied, upcomingMeals, onUpcomingMealPickApplied, onMealOptionsChanged, onAddMealDayToGrocery, onRemoveMealDayFromGrocery, onFindMoreMealOptions, memoryFacts, memoryGoals, memoryContextFacts, onMemoryChanged, onOpenProfile, groceryItems, onGroceryChanged, onOpenGrocery, onWaterChanged, onStepsChanged, onOpenExercise, onOpenDashboard, dataVersion = 0, onAttentionChange, chatVisible = false, revealSpeed = DEFAULT_REVEAL_SPEED, pendingLoadSuggestions, headerAction, mealsElsewhere, freestyle, onMacroSplitChange, chosenMeals }: ChatAssistantProps) {
+export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAdaptations = [], onAdaptationsChanged, onEndAdaptation, onPlanInvalidated, onProfileAnswerUndone, onPlanRebuiltElsewhere, kitController = null, macros, exercisePlan, mesocycle, planCreatedAt, mealPlan, exerciseExclusions, latestWeightKg, targetWeightKg, onPlanUpdate, onLogsUpdated, onWeightLogged, onMesocycleUpdated, onProfileChanged, onGoalMealsNeedRebuild, mealRefit = null, onMealRefitConfirm, mealTopUp = null, emptyMeals = [], onMealTopUpStart, onMealTopUpConfirm, onRestartPlan, onPlanPause, onMealDayMovePlan, onMealDayMoveConfirm, onMealDayMoveUndo, onMealRebalance, onEatingOut, onMealKnockOn, onMealKnockOnMove, onMealSwapApplied, upcomingMeals, onUpcomingMealPickApplied, onMealOptionsChanged, onAddMealDayToGrocery, onRemoveMealDayFromGrocery, onFindMoreMealOptions, memoryFacts, memoryGoals, memoryContextFacts, onMemoryChanged, onOpenProfile, groceryItems, onGroceryChanged, onOpenGrocery, onWaterChanged, onStepsChanged, onOpenExercise, onOpenDashboard, dataVersion = 0, onAttentionChange, chatVisible = false, revealSpeed = DEFAULT_REVEAL_SPEED, pendingLoadSuggestions, headerAction, mealsElsewhere, freestyle, onMacroSplitChange, chosenMeals }: ChatAssistantProps) {
   // "Show numbers" off (slice 4b): no calorie figure in the chat's own pills or cards (QA, 14 Nov 2026).
   const showNumbers = useShowNumbers()
   // NL logging (§3) writes through the SAME frozen session identity +
@@ -8263,7 +8265,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         // AN UNEXPECTED 'what' IS NOT A MEAL (the lead's review, 5 Dec 2026): only 'meal', 'food' and 'water' are read.
         const rawWhat = String(result.proposal.rawArgs?.what ?? '').toLowerCase()
         const what: 'meal' | 'water' | null = rawWhat === 'water' ? 'water' : rawWhat === 'meal' || rawWhat === 'food' ? 'meal' : null
-        const events = what === 'meal' ? (await getTodayLedger(profile.id, date, macros ?? { calories: 0, protein: 0, carbs: 0, fat: 0 }).catch(() => null))?.events ?? null : []
+        // A MEAL READ THAT DID NOT REACH THE SERVER IS SAID (the lead's re-review): never "no meals logged" off a cold cache.
+        const { readTodayLedger } = await import('@/lib/meal-store')
+        const mealRead = what === 'meal' ? await readTodayLedger(profile.id, date, macros ?? { calories: 0, protein: 0, carbs: 0, fat: 0 }).catch(() => null) : null
+        const events = what === 'meal' ? (mealRead?.fromServer ? mealRead.ledger.events : null) : []
         // A FAILED WATER READ IS SAID, never read as "no water logged" (readLogsForDate says whether the database answered).
         const waterRead = what === 'water' ? await readLogsForDate(profile.id, date).catch(() => ({ rows: [], readFailed: true })) : { rows: [], readFailed: false }
         const water = waterRead.readFailed ? null : waterRead.rows
@@ -8996,7 +9001,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         await offerFromApp('propose_allergy_record', buildAllergyRecordProposal(userText, allergensSaid(userText).filter(x => !allergiesOf(profile).some(r => r.allergen === x))))
       }
       // WHAT HE ASKED FOR COMES FIRST (the lead's review, 5 Dec 2026): "I have high blood pressure, pause my plan" had
-      // got only the condition card and no pause. An explicit pause is the request; the condition can be offered next.
+      // got only the condition card and no pause. An explicit pause is the request, so that turn offers the pause only;
+      // the condition is not offered then, and is offered the next time he says he has it.
       else if (asksToPause(userText) && !profile.plan_paused_since && pauseOffer?.ok) await offerFromApp('propose_plan_pause', pauseOffer)
       // A CONDITION A DOCTOR SAID TO WATCH (his ruling 4 Dec 2026, "Offer it"): offered, never saved silently.
       else if (conditionsSaid(userText).some(c => !healthConditionsOf(profile).includes(c))) {
@@ -9272,8 +9278,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       setLogsToday: activeSession.logs,
       mealEventsToday: async () => {
         if (!profile.id) return null
-        const ledger = await getTodayLedger(profile.id, activeSession.date, macros ?? { calories: 0, protein: 0, carbs: 0, fat: 0 }).catch(() => null)
-        return ledger ? ledger.events.map(e => ({ clientId: e.clientId, eventType: e.eventType })) : null
+        const { readTodayLedger } = await import('@/lib/meal-store')
+        const read = await readTodayLedger(profile.id, activeSession.date, macros ?? { calories: 0, protein: 0, carbs: 0, fat: 0 }).catch(() => null)
+        return read?.fromServer ? read.ledger.events.map(e => ({ clientId: e.clientId, eventType: e.eventType })) : null
       },
       waterRowsToday: async () => {
         if (!profile.id) return null
@@ -9968,7 +9975,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       const invalidation = detectPlanInvalidation(profile, patch)
       let ok = false
       try { await updateProfileField(profile.id, patch); ok = true } catch (err) { console.error('chat: the profile answer did not save', err) }
-      if (ok) { onProfileChanged(patch); if (invalidation) onPlanInvalidated?.(invalidation) }
+      // The offer carries this card's id, so App keeps a rebuild made from it apart from any other (the lead's re-review).
+      if (ok) { onProfileChanged(patch); if (invalidation) onPlanInvalidated?.({ ...invalidation, fromChatCard: row.id }) }
       const line = ok ? PROFILE_ANSWER_WORDS.done(p.lead) : PROFILE_ANSWER_WORDS.failed
       receipt = ok ? { landed: [line], failed: [] } : { landed: [], failed: [{ op: row.kind, error: line }] }
       title = ok ? RECEIPTS['propose_profile_answer'].done : RECEIPTS['propose_profile_answer'].failed
@@ -10306,6 +10314,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     }
     receipt = { ...receipt, ...(appliedScope ? { scope: appliedScope } : {}), ...(planAfter ? { planAfter } : {}) }
     await resolvePendingAction(row.id, status, receipt)
+    // A REBUILD FROM THE CHAT IS A LATER REBUILD to any Profile answer Undo waiting to offer one back (the lead's re-review).
+    if (status !== 'failed' && REBUILD_CARD_KINDS.has(row.kind)) onPlanRebuiltElsewhere?.()
 
     // A SAVE THAT DID NOT GO THROUGH LEAVES THE OFFER ON THE TABLE (chat walk C4, 19 Nov 2026). The tap was answered
     // with "Nothing was applied" and the offer's buttons were gone, so the only way back was to ask the coach all over
@@ -10566,11 +10576,13 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
           // CUISINES: his change taken back against the list as it is NOW, so one added on Profile since stays.
           const { applyCuisineChange } = await import('@/lib/coach-routes/profile-answer')
           const was = (p.before.favorite_cuisines ?? []) as string[]
-          const reverse = { removing: !p.cuisines.removing, named: p.cuisines.named.filter(c => p.cuisines!.removing ? was.some(x => x.toLowerCase() === c.toLowerCase()) : !was.some(x => x.toLowerCase() === c.toLowerCase())) }
+          const had = (c: string) => was.some(x => x.toLowerCase() === c.toLowerCase())
+          // Take off what the card added that was not there before; put back what it took off that was.
+          const reverse = { add: p.cuisines.remove.filter(had), remove: p.cuisines.add.filter(c => !had(c)) }
           back = { favorite_cuisines: applyCuisineChange(profile.favorite_cuisines, reverse) }
         } else if (JSON.stringify(profile[col] ?? null) !== JSON.stringify(p.patch[col] ?? null)) return { refused: PROFILE_ANSWER_WORDS.undoStale, keep: false }
         try { await updateProfileField(profile.id, back) } catch { return { refused: PROFILE_ANSWER_WORDS.failed, keep: true } }
-        const rebuild = onProfileAnswerUndone?.(back) ?? 'none'
+        const rebuild = onProfileAnswerUndone?.(back, row.id) ?? 'none'
         onProfileChanged(back)
         if (rebuild !== 'none') return { doneNote: PROFILE_ANSWER_WORDS.undone(p.lead, rebuild) }
       } else if (row.kind === 'propose_water_target') {
@@ -10798,7 +10810,14 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         // THE CHAT'S MEAL LOG TAKEN BACK (Batch 2 item 1): exactly the event the tap wrote, voided as the meal circle does.
         const id = row.result?.mealEventId
         if (!id) return { refused: "I couldn't find that log to take back.", keep: false }
-        const { voidMealEvents } = await import('@/lib/meal-store')
+        const { voidMealEvents, readTodayLedger } = await import('@/lib/meal-store')
+        // ONLY WHILE IT IS STILL AS THE CARD LEFT IT (the lead's re-review, 5 Dec 2026): that event still live and still
+        // counting. Unticked and ticked again on Nutrition, or taken off and put back, it is a different event now, and
+        // voiding the old id would say "taken back" over a meal that is still logged.
+        const mealDate = (row.payload as { date?: string } | null)?.date ?? activeSession.date
+        const read = await readTodayLedger(profile.id, mealDate, macros ?? { calories: 0, protein: 0, carbs: 0, fat: 0 }).catch(() => null)
+        if (!read?.fromServer) return { refused: "I couldn't read today's log just now, so nothing was changed. Try Undo again in a moment.", keep: true }
+        if (!read.ledger.events.some(e => e.clientId === id && (e.eventType === 'confirmed' || e.eventType === 'extra'))) return { refused: "That meal has changed since, so I left it as it is.", keep: false }
         if (!(await voidMealEvents([id]))) return { refused: "That meal is still logged: I couldn't reach the server. Try again in a moment.", keep: true }
         bumpOwnWrites(); onLogsUpdated?.()
       } else if (row.kind === 'propose_log_remove') {
@@ -10809,8 +10828,11 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         const { LOG_REMOVE_WORDS } = await import('@/lib/log-remove-chat')
         if (p.what === 'meal') {
           const ev = ((p.events ?? []) as unknown as import('@/lib/meal-store').MealEventRecord[])[0]
-          const ledger = await getTodayLedger(profile.id, p.date, macros ?? { calories: 0, protein: 0, carbs: 0, fat: 0 }).catch(() => null)
-          if (!ledger) return { refused: LOG_REMOVE_WORDS.undoCantRead, keep: true }
+          const { readTodayLedger } = await import('@/lib/meal-store')
+          const read = await readTodayLedger(profile.id, p.date, macros ?? { calories: 0, protein: 0, carbs: 0, fat: 0 }).catch(() => null)
+          // Offline or a cold cache: refused, never a second copy logged off a read that never happened.
+          if (!read?.fromServer) return { refused: LOG_REMOVE_WORDS.undoCantRead, keep: true }
+          const ledger = read.ledger
           if (ev && ledger.events.some(e => (e.eventType === 'confirmed' || e.eventType === 'extra') && e.slot === ev.slot && e.mealName === ev.mealName)) return { refused: LOG_REMOVE_WORDS.undoStale, keep: false }
         } else {
           const { readLogsForDate } = await import('@/lib/water-store')
@@ -10821,10 +10843,12 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         }
         try {
           if (p.what === 'meal') {
-            for (const e of (p.events ?? []) as unknown as import('@/lib/meal-store').MealEventRecord[]) recordMealEvent({ profileId: profile.id, date: e.date, slot: e.slot, eventType: e.eventType, mealName: e.mealName, macros: e.macros, source: e.source })
+            for (const e of (p.events ?? []) as unknown as import('@/lib/meal-store').MealEventRecord[]) recordMealEvent({ profileId: profile.id, date: e.date, slot: e.slot, eventType: e.eventType, mealName: e.mealName, macros: e.macros, source: e.source, createdAt: e.createdAt })
           } else {
             const r = p.row as unknown as import('@/lib/water-store').WaterLogRow
-            logWater({ profileId: profile.id, date: r.date, amountMl: r.amount_ml, source: r.source })
+            // The same entry back, same id and time (water-store's restoreLog, the water sheet's own put-back).
+            const { restoreLog } = await import('@/lib/water-store')
+            restoreLog(r)
           }
         } catch { return { refused: "I couldn't put that back.", keep: true } }
         bumpOwnWrites(); onLogsUpdated?.()

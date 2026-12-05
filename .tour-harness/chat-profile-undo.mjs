@@ -14,7 +14,7 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
   window.fetch = async (url, init) => {
     if (String(url).includes('chat-gemini')) {
       const said = String(JSON.parse((init && init.body) || '{}').message || '')
-      return new Response(JSON.stringify({ reply: '', proposal: { kind: 'propose_profile_answer', rawArgs: { field: 'recovery', value: 'high', origin_verbatim_quote: said } } }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      return new Response(JSON.stringify({ reply: '', proposal: { kind: 'propose_profile_answer', rawArgs: { field: 'recovery', value: /low/.test(said) ? 'low' : 'high', origin_verbatim_quote: said } } }), { status: 200, headers: { 'Content-Type': 'application/json' } })
     }
     return realFetch(url, init)
   }
@@ -69,5 +69,24 @@ check('B5. ...and says the plan was rebuilt for the new answer and is offered ba
 const offerB = await until(dialog, v => !!v && /Rebuild your plan around this recovery\?/.test(v), 30)
 check('B6. ...and the rebuild IS offered, for the answer he has now', !!offerB, offerB)
 await shoot('chat-profile-undo-rebuilt')
+
+// C. ANOTHER CARD'S REBUILD IS NOT THIS CARD'S (the lead's re-review, 5 Dec 2026): card B sets recovery low and he
+// rebuilds; card C sets it high and he leaves it; Undo on C puts low back and offers nothing, because the plan was
+// never rebuilt for C's answer (the old ref remembered ANY rebuild of that field and offered it back).
+if (await dialog()) { await clickAt(`document.querySelector('[data-testid="rebuild-leave"]')`); await wait(600) }
+await say('change my recovery to low, I am stressed and sleeping badly')
+await until(lastCard, v => !!v && /recovery/i.test(v) && /low|Stretched/i.test(v), 40)
+await tapLast('/^Apply$/'); await wait(1800)
+check('C1. card B: recovery low, and he rebuilds for it', (await stored()) === 'low' && !!(await until(dialog, v => !!v && /Rebuild your plan around this recovery\?/.test(v), 30)) && await tapLast('/^Rebuild my plan$/'))
+check('C2. ...rebuilt', (await until(() => ev(`!!document.querySelector('[data-testid="rebuild-done"]')`), v => v === true, 120)) === true)
+await clickAt(`document.querySelector('[data-testid="rebuild-done-close"]')`); await wait(800)
+await say('now change my recovery to high, sleeping well again')
+await until(lastCard, v => !!v && /recovery/i.test(v) && /rested|high/i.test(v), 40)
+await tapLast('/^Apply$/'); await wait(1800)
+check('C3. card C: recovery high, and he leaves the plan as it is', (await stored()) === 'high' && !!(await until(dialog, v => !!v, 30)))
+await clickAt(`document.querySelector('[data-testid="rebuild-leave"]')`); await wait(800)
+await tapLast('/^Undo$/'); await wait(2000)
+check('C4. Undo on card C puts low back', (await stored()) === 'low', await stored())
+check('C5. ...and offers no rebuild: B\'s rebuild is not C\'s', !(await dialog()) && !/back to "Stretched thin"\. Your plan was rebuilt/.test((await text()).slice(-600)), { dialog: await dialog(), tail: (await text()).slice(-300) })
 
 await finish('A profile answer taken back from the chat says what it did to the plan, and offers the rebuild back.')

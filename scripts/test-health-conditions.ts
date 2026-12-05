@@ -182,6 +182,20 @@ console.log('\nA condition said in the chat is offered (his ruling 4 Dec 2026, "
     ['diabetes runs in my family so I want to eat better', []],
     ["I have diabetes and I'm worried about my sugar after training", ['diabetes']],
     ['I have high blood pressure, pause my plan', ['high_blood_pressure']],
+    // A diagnosis, not a topic (the lead's re-review, 5 Dec 2026).
+    ['I have a question about diabetes', []],
+    ["I'm reading about hypertension", []],
+    ["I'm a diabetes nurse", []],
+    ["I'm doing a charity run for diabetes", []],
+    ['I work with diabetic patients', []],
+    ["I've got type 1 diabetes", ['diabetes']],
+    ['I was diagnosed with hypertension last year', ['high_blood_pressure']],
+    ['I have high blood pressure and diabetes', ['high_blood_pressure', 'diabetes']],
+    ['my GP said I have pre-diabetes', ['diabetes']],
+    ["I'm borderline diabetic", []],
+    // Only the diagnosis shape stops these (no topic word, no hedge): the condition is not his.
+    ["I'm cooking dinner for a friend who has diabetes", []],
+    ["I'm going to a talk on diabetes tonight", []],
   ]
   for (const [t, want] of cases) check(`"${t}" -> ${want.join(', ') || 'nothing'}`, JSON.stringify(conditionsSaid(t)) === JSON.stringify(want), conditionsSaid(t))
   check('the offer is the sentence he approved', HEALTH_CONDITION_OFFER_WORDS.offer(conditionOfferName('high_blood_pressure')) === "Shall I add high blood pressure to 'What a doctor has said to watch' on your profile? Your sets stay at a comfortable effort (RPE 8 at most) and cardio at 7, and anything new about it goes to your GP.")

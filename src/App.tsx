@@ -2708,6 +2708,7 @@ function App() {
         return
       }
       setMesocycle(rebuilt)
+      forgetChatCardRebuild()
       setAdaptationMessages(prev => [
         ...prev.filter(m => m.weightBasisOfferId !== id),
         // A receipt, not a celebration — the same plain statement of what
@@ -3012,6 +3013,7 @@ function App() {
     if (!result.ok || !result.mesocycle) return result.error ?? `${couldNot('rebuild your plan just now')} Nothing has changed.`
     const previous = mesocycle
     setMesocycle(result.mesocycle)
+    forgetChatCardRebuild()
     try {
       // Same reasoning as the ban path: this is an EDIT of the live plan,
       // so the original creation time has to survive or live-week
@@ -3088,15 +3090,16 @@ function App() {
   const closeRebuildDialog = () => setPlanInvalidation(null)
   // A PROFILE ANSWER TAKEN BACK FROM THE CHAT (the lead's review, 5 Dec 2026). Its Apply raised Profile's rebuild offer;
   // its Undo must not leave that offer standing for an answer he no longer has, nor a plan rebuilt for it unsaid. An
-  // offer not yet taken is withdrawn; a plan already rebuilt for that answer is offered the rebuild back, for the old one.
-  const lastRebuiltField = useRef<string | null>(null)
-  useEffect(() => { if (rebuildDoneFor) lastRebuiltField.current = rebuildDoneFor.field }, [rebuildDoneFor])
-  const handleProfileAnswerUndone = (before: Partial<UserProfile>): 'withdrawn' | 'offered' | 'none' => {
-    const field = Object.keys(before)[0]
-    if (planInvalidation && planInvalidation.field === field && rebuildDoneFor !== planInvalidation) { setPlanInvalidation(null); return 'withdrawn' }
-    if (profile && lastRebuiltField.current === field) {
+  // offer not yet taken is withdrawn; a plan rebuilt FROM THAT CARD'S OFFER, with no rebuild or new plan since (the
+  // lead's re-review: any rebuild had counted), is offered the rebuild back, for the old answer.
+  const rebuiltForChatCard = useRef<string | null>(null)
+  useEffect(() => { if (rebuildDoneFor) rebuiltForChatCard.current = rebuildDoneFor.fromChatCard ?? null }, [rebuildDoneFor])
+  const forgetChatCardRebuild = () => { rebuiltForChatCard.current = null }
+  const handleProfileAnswerUndone = (before: Partial<UserProfile>, cardId: string): 'withdrawn' | 'offered' | 'none' => {
+    if (planInvalidation && planInvalidation.fromChatCard === cardId && rebuildDoneFor !== planInvalidation) { setPlanInvalidation(null); return 'withdrawn' }
+    if (profile && rebuiltForChatCard.current === cardId) {
       const back = detectPlanInvalidation(profile, before)
-      lastRebuiltField.current = null
+      rebuiltForChatCard.current = null
       if (back) { setRebuildDoneFor(null); setPlanInvalidation(back); return 'offered' }
     }
     return 'none'
@@ -3250,6 +3253,7 @@ function App() {
       setLatestWeightKg(null)
       setExercisePlan([])
       setMesocycle([])
+      forgetChatCardRebuild()
       setMealPools({})
       setManualMealPicks({})
       setExerciseExclusions([])
@@ -3886,6 +3890,7 @@ function App() {
               onEndAdaptation={handleEndAdaptation}
               onPlanInvalidated={setPlanInvalidation}
               onProfileAnswerUndone={handleProfileAnswerUndone}
+              onPlanRebuiltElsewhere={forgetChatCardRebuild}
               kitController={kitController}
               macros={macros}
               exercisePlan={exercisePlan}

@@ -29,7 +29,7 @@ async function main() {
   // A Profile answer: only while the column is still what the card read; cuisines are worked out at the tap.
   check('profile answer: holds while recovery is still "moderate"', await offerStillHolds('propose_profile_answer', { before: { recovery_capacity: 'moderate' }, patch: { recovery_capacity: 'high' } }, ctx({ liveProfile: { recovery_capacity: 'moderate' } })) === true)
   check('...and is stale once Profile changed it', await offerStillHolds('propose_profile_answer', { before: { recovery_capacity: 'moderate' }, patch: { recovery_capacity: 'high' } }, ctx({ liveProfile: { recovery_capacity: 'low' } })) === false)
-  check('...a cuisines card still holds when the list moved (Apply works it out from the live list)', await offerStillHolds('propose_profile_answer', { before: { favorite_cuisines: ['Italian'] }, patch: { favorite_cuisines: ['Italian', 'Thai'] }, cuisines: { removing: false, named: ['Thai'] } }, ctx({ liveProfile: { favorite_cuisines: ['Italian', 'Indian'] } })) === true)
+  check('...a cuisines card still holds when the list moved (Apply works it out from the live list)', await offerStillHolds('propose_profile_answer', { before: { favorite_cuisines: ['Italian'] }, patch: { favorite_cuisines: ['Italian', 'Thai'] }, cuisines: { add: ['Thai'], remove: [] } }, ctx({ liveProfile: { favorite_cuisines: ['Italian', 'Indian'] } })) === true)
 
   // A set: only while that exact row is on today's log.
   const key = { exerciseId: 'bench', setNumber: 2, isWarmup: false, dropIndex: 0 }
@@ -40,7 +40,9 @@ async function main() {
 
   // A meal or water entry: only while it is still logged.
   check('log remove (meal): holds while every event is still eaten', await offerStillHolds('propose_log_remove', { what: 'meal', date: TODAY, events: [{ clientId: 'a' }] }, ctx({ mealEventsToday: async () => [{ clientId: 'a', eventType: 'confirmed' }] })) === true)
-  check('...stale once its circle took it off (voided)', await offerStillHolds('propose_log_remove', { what: 'meal', date: TODAY, events: [{ clientId: 'a' }] }, ctx({ mealEventsToday: async () => [{ clientId: 'a', eventType: 'voided' }] })) === false)
+  // A voided event is not in the ledger at all (getTodayLedger reads voided_at is null), so it is simply absent.
+  check('...stale once its circle took it off (gone from the ledger)', await offerStillHolds('propose_log_remove', { what: 'meal', date: TODAY, events: [{ clientId: 'a' }] }, ctx({ mealEventsToday: async () => [{ clientId: 'b', eventType: 'confirmed' }] })) === false)
+  check('...and stale when it is only skipped now (a skip does not count as eaten)', await offerStillHolds('propose_log_remove', { what: 'meal', date: TODAY, events: [{ clientId: 'a' }] }, ctx({ mealEventsToday: async () => [{ clientId: 'a', eventType: 'skipped' }] })) === false)
   check('log remove (water): holds while the entry is there', await offerStillHolds('propose_log_remove', { what: 'water', date: TODAY, row: { id: 'w2' } }, ctx({ waterRowsToday: async () => [{ id: 'w1' }, { id: 'w2' }] })) === true)
   check('...stale once it is gone', await offerStillHolds('propose_log_remove', { what: 'water', date: TODAY, row: { id: 'w2' } }, ctx({ waterRowsToday: async () => [{ id: 'w1' }] })) === false)
   check('...a read that fails answers "holds" (the write fails honestly on the same connection)', await offerStillHolds('propose_log_remove', { what: 'water', date: TODAY, row: { id: 'w2' } }, ctx({ waterRowsToday: async () => null })) === true)

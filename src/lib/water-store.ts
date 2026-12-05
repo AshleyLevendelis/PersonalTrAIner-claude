@@ -357,6 +357,7 @@ if (typeof window !== 'undefined') {
 export function waterTargetInRange(ml: number): boolean {
   return Number.isFinite(ml) && ml >= WATER_TARGET_MIN_ML && ml <= WATER_TARGET_MAX_ML
 }
+export const WATER_TARGET_TYPE_LINE = 'Type the target in ml, like 2500.'
 export const WATER_TARGET_RANGE_LINE = 'The app sets water targets between 1 and 6 litres a day (1000 to 6000 ml).'
 
 export async function setWaterTargetMl(profileId: string, targetMl: number): Promise<void> {

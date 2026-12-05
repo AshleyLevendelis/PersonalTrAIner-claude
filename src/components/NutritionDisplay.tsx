@@ -15,7 +15,7 @@ import { useActiveSession } from '@/hooks/useActiveSession'
 import { getTodayLedger, getLedgerSnapshot, subscribeMealStore, loggedEventsBySlot, getEatenByDate } from '@/lib/meal-store'
 import { weeklyAverage, finishedDaysThisWeek, weeklyAverageLine, weeklyLoggedLine, type WeeklyAverage } from '@/lib/weekly-average'
 import { useShowNumbers, starterDayLine, holdsNutritionFigure, MEALS_DRIFTED_PLAIN } from '@/lib/show-numbers'
-import { getLogsForDate as getWaterLogsForDate, setWaterTargetMl, subscribeWaterStore, waterTargetInRange, WATER_TARGET_RANGE_LINE, type WaterLogRow } from '@/lib/water-store'
+import { getLogsForDate as getWaterLogsForDate, setWaterTargetMl, subscribeWaterStore, waterTargetInRange, WATER_TARGET_RANGE_LINE, WATER_TARGET_TYPE_LINE, type WaterLogRow } from '@/lib/water-store'
 import { lazyWithReload } from '@/lib/chunk-reload'
 import { getFoodLogLine, setFoodLogLine, subscribeFoodLogLine } from '@/lib/food-log-line'
 import { TODAY_RINGS, TODAY_RING_SIZE, ringShares, leftOrOverLabel, litres, weekRangeLabel, type RingKey } from '@/lib/nutrition-week'
@@ -362,7 +362,8 @@ export function NutritionDisplay({
   }
   const handleSaveWaterTarget = async () => {
     const n = Number(waterTargetInput)
-    if (!Number.isFinite(n) || n <= 0) { setEditingWaterTarget(false); return }
+    // NEVER A SILENT CLOSE (the lead's re-review): an empty or unreadable box says what it wants, and stays open.
+    if (!waterTargetInput.trim() || !Number.isFinite(n) || n <= 0) { setWaterTargetRangeError(WATER_TARGET_TYPE_LINE); return }
     // ONE RANGE, the coach's too (water-store): outside it is said beside the box, never saved.
     if (!waterTargetInRange(n)) { setWaterTargetRangeError(WATER_TARGET_RANGE_LINE); return }
     setWaterTargetRangeError(null)

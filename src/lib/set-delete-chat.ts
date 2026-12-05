@@ -1,4 +1,5 @@
 import { resolveExerciseName } from './set-parse'
+import { EXERCISE_DATABASE } from './exercise-db'
 import type { ExerciseSetLog } from './types'
 
 // ---------------------------------------------------------------------------
@@ -52,7 +53,19 @@ function namesHeSaid(said: string, names: string[]): { matched: string[]; namedS
   const his = new Set(contentWords(said))
   const scored = names.map(n => ({ n, score: n.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(w => w.length > 2 && !GENERIC.has(w)).map(stem).filter(w => his.has(w)).length }))
   const best = Math.max(0, ...scored.map(x => x.score))
-  return { matched: best > 0 ? scored.filter(x => x.score === best).map(x => x.n) : [], namedSomething: his.size > 0 }
+  // NAMING SOMETHING is a word of an exercise: a logged one, or any in the catalogue (the lead's re-review, 5 Dec 2026:
+  // "I typed the weight wrong" had cancelled the one-exercise default on "typed" and "weight").
+  return { matched: best > 0 ? scored.filter(x => x.score === best).map(x => x.n) : [], namedSomething: [...his].some(w => catalogueWords().has(w)) }
+}
+
+let CATALOGUE_WORDS: Set<string> | null = null
+/** The distinctive words of every exercise name in the catalogue (stemmed, generic kit words left out). */
+function catalogueWords(): Set<string> {
+  if (!CATALOGUE_WORDS) {
+    CATALOGUE_WORDS = new Set()
+    for (const e of EXERCISE_DATABASE) for (const w of e.name.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/)) if (w.length > 2 && !GENERIC.has(w)) CATALOGUE_WORDS.add(stem(w))
+  }
+  return CATALOGUE_WORDS
 }
 
 export function decideSetDelete(input: { exercisePhrase: string; userSaid: string; todayLogs: readonly ExerciseSetLog[] }): SetDeleteDecision {

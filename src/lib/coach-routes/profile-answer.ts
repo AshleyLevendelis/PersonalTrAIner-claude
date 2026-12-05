@@ -15,6 +15,7 @@ import {
 } from '../onboarding-slots'
 import type { UserProfile } from '../types'
 import { STEP_TARGET_MIN, STEP_TARGET_MAX } from '../steps-target'
+import { pickTheTarget } from './water-target'
 
 const PROFILE_ANSWER_FIELDS = ['experience', 'recovery', 'conditioning', 'activity_level', 'step_target', 'meals_per_day', 'snacks', 'cooking_time', 'cuisines', 'breakfast_style'] as const
 type ProfileAnswerField = typeof PROFILE_ANSWER_FIELDS[number]
@@ -81,13 +82,14 @@ function says(t: string, phrase: string): boolean {
 const listOf = (xs: string[]) => xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}`
 
 /** A cuisines change as HE said it (add these / take these off), so Apply works it out from the list as it is THEN. */
-export interface CuisineChange { removing: boolean; named: string[] }
+export interface CuisineChange { add: string[]; remove: string[] }
 
 /** The favourite cuisines after his change, from the list as it is now (case-insensitive, no repeats). */
 export function applyCuisineChange(now: readonly string[] | null | undefined, c: CuisineChange): string[] {
   const list = [...(now ?? [])]
-  const lower = c.named.map(x => x.toLowerCase())
-  return c.removing ? list.filter(x => !lower.includes(x.toLowerCase())) : [...list, ...c.named.filter(x => !list.some(y => y.toLowerCase() === x.toLowerCase()))]
+  const off = c.remove.map(x => x.toLowerCase())
+  const kept = list.filter(x => !off.includes(x.toLowerCase()))
+  return [...kept, ...c.add.filter(x => !kept.some(y => y.toLowerCase() === x.toLowerCase()))]
 }
 
 export type ProfileAnswerPlan =
@@ -128,28 +130,38 @@ export function planProfileAnswer(profile: Partial<UserProfile>, fieldRaw: unkno
   let cuisineChange: CuisineChange | undefined
 
   if (field === 'step_target') {
-    const m = /(\d{1,2}(?:[,.]\d{3})+|\d{3,6}|\d{1,2}(?:\.\d)?\s*k)\s*(?:steps?)?/.exec(t.replace(/(\d),(\d{3})/g, '$1$2'))
+    const tt = t.replace(/(\d),(\d{3})/g, '$1$2')
+    const all = [...tt.matchAll(/(\d{1,2}(?:[,.]\d{3})+|\d{3,6}|\d{1,2}(?:\.\d)?\s*k)\s*(?:steps?)?/g)].map(x => ({ at: x.index!, v: x[1] }))
+    const m = pickTheTarget(tt, all)
     if (!m || !/steps?|target|goal/.test(t)) return { ok: false, reason: 'How many steps a day? Say a number, like 8,000.' }
-    const raw = m[1].replace(/[,\s]/g, '')
+    const raw = m.v.replace(/[,\s]/g, '')
     const n = /k$/.test(raw) ? Math.round(Number(raw.slice(0, -1)) * 1000) : Number(raw)
     if (!Number.isFinite(n) || n < STEP_TARGET_MIN || n > STEP_TARGET_MAX) return { ok: false, reason: `The app sets step targets between ${STEP_TARGET_MIN.toLocaleString('en-GB')} and ${STEP_TARGET_MAX.toLocaleString('en-GB')} a day.` }
     next = n; nextWords = `${n.toLocaleString('en-GB')} steps`
   } else if (field === 'meals_per_day') {
-    const m = /\b([234]|two|three|four)\s+meals?\b/.exec(t)
+    const all = [...t.matchAll(/\b([234]|two|three|four)\s+meals?\b/g)].map(x => ({ at: x.index!, v: x[1] }))
+    const m = pickTheTarget(t, all)
     if (!m) return { ok: false, reason: `How many meals a day: ${listOf(MEALS_PER_DAY_OPTIONS.map(o => o.label))}?` }
-    next = ({ two: 2, three: 3, four: 4 } as Record<string, number>)[m[1]] ?? Number(m[1]); nextWords = `${next} meals`
+    next = ({ two: 2, three: 3, four: 4 } as Record<string, number>)[m.v] ?? Number(m.v); nextWords = `${next} meals`
   } else if (field === 'snacks') {
     const no = /\b(?:no|without|drop|stop|remove|cut out|don't want|turn off)\b[^.]{0,20}\bsnacks?\b|\bsnacks?\s+off\b/.test(t)
     const yes = !no && /\b(?:add|with|include|want|turn on|have)\b[^.]{0,20}\bsnacks?\b|\bsnacks?\s+on\b/.test(t)
     if (!no && !yes) return { ok: false, reason: 'Snacks on or off?' }
     next = yes; nextWords = yes ? 'Yes' : 'No'
   } else if (field === 'cuisines') {
-    const named = FAVORITE_CUISINE_OPTIONS.filter(o => says(t, o.value.split(' /')[0].toLowerCase()) || says(t, o.label.split(' /')[0].toLowerCase())).map(o => o.value)
+    // EACH CLAUSE ON ITS OWN (the lead's re-review: "add Thai and drop Italian" adds Thai and drops Italian). A cuisine
+    // is taken off when its own clause has a removal word; else it is added.
+    const cuisinesIn = (x: string) => FAVORITE_CUISINE_OPTIONS.filter(o => says(x, o.value.split(' /')[0].toLowerCase()) || says(x, o.label.split(' /')[0].toLowerCase())).map(o => o.value)
+    const named = cuisinesIn(t)
     if (named.length === 0) return { ok: false, reason: `Which cuisines: ${listOf(FAVORITE_CUISINE_OPTIONS.map(o => o.label))}?` }
     const now = profile.favorite_cuisines ?? []
     // Taking one off needs a removal word: "add Thai, I'm not fussy" adds Thai (a bare "not" had taken it off).
-    const removing = /\b(?:remove|drop|no more|take off|take out|delete|don't like|do not like|stop|get rid of)\b/.test(t)
-    cuisineChange = { removing, named }
+    const REMOVAL = /\b(?:remove|drop|no more|take off|take out|delete|don't like|do not like|stop|get rid of)\b/
+    const add: string[] = [], remove: string[] = []
+    for (const clause of t.split(/,|;|\band\b|\bbut\b|\bthen\b|\bplus\b/)) {
+      for (const c of cuisinesIn(` ${clause} `)) (REMOVAL.test(clause) ? remove : add).push(c)
+    }
+    cuisineChange = { add: [...new Set(add.filter(c => !remove.includes(c)))], remove: [...new Set(remove)] }
     const list = applyCuisineChange(now, cuisineChange)
     next = list; nextWords = list.join(', ') || 'none'
   } else {

@@ -47,7 +47,7 @@ async function main() {
   check('"you\'ve done every set" is a fact, not a claim', answerProblem("Not today: you've done every set on the plan and this is a build-up week, so bank the easy feel.") === null)
   check('...while "I\'ve added it" and "your session has been moved" are still refused', answerProblem("Yes, I've added it for you.") === 'says something was done' && answerProblem('Yes, your session has been moved to Thursday.') === 'says something was done')
   // The lead's review, 5 Dec 2026: a claim with no "I" ("Swapped your squats ...") had passed above an unapplied card.
-  for (const claim of ['Swapped your squats for goblet squats.', 'Yes, added a set to your bench so it matches your rows.', 'Sure. Moved your session to Thursday so your legs are fresh.', 'Done: lowered the weight on your press for today.'])
+  for (const claim of ['Swapped squats for goblet squats.', "Moved Thursday's session to Friday.", 'Good call.\nSwapped your squats for goblet squats.', 'Set your rest to 90 seconds for today.', 'Swapped your squats for goblet squats.', 'Yes, added a set to your bench so it matches your rows.', 'Sure. Moved your session to Thursday so your legs are fresh.', 'Done: lowered the weight on your press for today.'])
     check(`a claim with no subject is refused: "${claim}"`, answerProblem(claim) === 'says something was done', answerProblem(claim))
   for (const fine of ['Not today: the squats moved well last week, so keep them in.', 'Yes: goblet squats suit a sore back because the load sits in front of you.', 'Keep it as it is: the weight moved fast, which means the plan is about right.'])
     check(`...while coaching with a past tense in it is used: "${fine.slice(0, 40)}"`, answerProblem(fine) === null, answerProblem(fine))

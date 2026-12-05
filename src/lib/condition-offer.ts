@@ -23,24 +23,50 @@ const DENIED = /\b(?:don't|do not|no longer|never|isn't|not|without)\s+(?:have\s
 // HAVING IT, NOT FEARING IT (the lead's review, 5 Dec 2026): "worried about getting diabetes", "trying to prevent
 // diabetes", "not sure if I have diabetes" and "diabetes runs in my family" say nothing he has. A worry, a risk, a doubt
 // or a family history in the same sentence before the condition (or "runs in" after it) is not a statement of having it.
-const HEDGE_BEFORE = /(?:worr(?:ied|y|ying)|scared|afraid|concerned|nervous|anxious|prevent(?:ing)?|avoid(?:ing)?|risk|chance|not sure|unsure|don't know|do not know|wonder(?:ing)?|might|may|could|whether|in case|family history|getting|developing|heading (?:for|towards)|borderline\?|test(?:ed)? for|check(?:ed)? for)\b[^.?!]*$/
+const HEDGE_BEFORE = /(?:worr(?:ied|y|ying)|scared|afraid|concerned|nervous|anxious|prevent(?:ing)?|avoid(?:ing)?|risk|chance|not sure|unsure|don't know|do not know|wonder(?:ing)?|might|may|could|whether|in case|family history|getting|developing|heading (?:for|towards)|borderline|test(?:ed)? for|check(?:ed)? for)\b[^.?!]*$/
 const HEDGE_AFTER = /^[^.?!]{0,30}\b(?:runs in|in (?:the|my) family|risk)\b/
 
-function saysHeHas(t: string, re: RegExp): boolean {
+// A DIAGNOSIS, NOT A TOPIC (the lead's re-review, 5 Dec 2026): "I have a question about diabetes", "I'm reading about
+// hypertension", "I'm a diabetes nurse" and "a charity run for diabetes" named a condition without saying he has it.
+// The condition must come straight after a statement of having it ("I have", "I've got", "I'm", "I'm on", "I take",
+// "I've just started", "diagnosed with", "my doctor said ..."), with at most three words between (type 2, high, my), or
+// straight after another condition he has just said he has ("diabetes and high blood pressure").
+const HAS_IT = /(?:\bi(?:'ve| have| had|'m| am| was)?(?:\s+(?:got|been|just))?(?:\s+(?:on|taking|started|diagnosed with|told i have))?|\bi (?:take|started|just started)|\bdiagnosed with|\bmy (?:doctor|gp|nurse|consultant)\b[^.?!]{0,40}\b(?:says?|said|told me|thinks?|wants me to)(?:\s+i(?:'ve| have| need to| should)?)?)(?:\s+[a-z0-9'-]+){0,3}\s*$/
+const AND_ANOTHER = /^\s*(?:,|and|&|plus|as well as)\s*(?:[a-z0-9'-]+\s+){0,2}$/
+// A topic, a job or a cause in the words before or after it is not having it.
+const TOPIC_BEFORE = /\b(?:question|questions|ask(?:ing)? about|read(?:ing)?|learn(?:ing)?|article|podcast|research|study(?:ing)?|course|nurse|doctor at|work(?:ing)? (?:with|in|on)|charity|fundrais\w*|raising money|run for|walk for|ride for|sponsored)\b/
+const TOPIC_AFTER = /^\s*(?:nurse|nurses|specialist|clinic|ward|charity|research|awareness|team|educator|patients?|fundraiser|run|walk|ride|association|uk)\b/
+
+function saysHeHas(t: string, re: RegExp, earlierEnds: number[]): { yes: boolean; end: number } {
   const g = new RegExp(re.source, 'g')
   for (const m of t.matchAll(g)) {
-    const sentenceStart = Math.max(t.lastIndexOf('.', m.index!), t.lastIndexOf('?', m.index!), t.lastIndexOf('!', m.index!)) + 1
+    const sentenceStart = Math.max(t.lastIndexOf('.', m.index!), t.lastIndexOf('?', m.index!), t.lastIndexOf('!', m.index!), t.lastIndexOf('\n', m.index!)) + 1
     const before = t.slice(sentenceStart, m.index!)
     const after = t.slice(m.index! + m[0].length)
-    if (!HEDGE_BEFORE.test(before) && !HEDGE_AFTER.test(after)) return true
+    if (HEDGE_BEFORE.test(before) || HEDGE_AFTER.test(after) || TOPIC_BEFORE.test(before) || TOPIC_AFTER.test(after)) continue
+    // The medicine and blood-pressure phrases that carry their own "my" or verb ("my blood pressure is high", "had a
+    // heart attack") read as said when they follow "I" or the start of the sentence.
+    const selfSaid = /^(?:my |had |watch|keep|lower)/.test(m[0]) && /(?:^|\bi)\s*$/.test(before.trim() === '' ? '' : before)
+    const chained = earlierEnds.some(e => e >= sentenceStart && e <= m.index! && AND_ANOTHER.test(t.slice(e, m.index!)))
+    if (HAS_IT.test(before) || selfSaid || chained) return { yes: true, end: m.index! + m[0].length }
   }
-  return false
+  return { yes: false, end: -1 }
 }
 
 export function conditionsSaid(text: string): string[] {
   const t = (text ?? '').toLowerCase().replace(/[’]/g, "'")
   if (!ABOUT_HIM.test(t) || DENIED.test(t)) return []
-  return SAID_CONDITION.filter(([, re]) => saysHeHas(t, re)).map(([code]) => code)
+  const found: string[] = []
+  const ends: number[] = []
+  // Twice over, so a condition said after another ("high blood pressure and diabetes") is read either way round.
+  for (let pass = 0; pass < 2; pass++) {
+    for (const [code, re] of SAID_CONDITION) {
+      if (found.includes(code)) continue
+      const r = saysHeHas(t, re, ends)
+      if (r.yes) { found.push(code); ends.push(r.end) }
+    }
+  }
+  return SAID_CONDITION.map(([code]) => code).filter(c => found.includes(c))
 }
 
 /** The chat's offer to add a condition (his ruling 4 Dec 2026, "Offer it", in the words he approved), and after. */

@@ -75,5 +75,10 @@ await setOnNutrition(30000, { keepOpen: true })
 const rangeMsg = await ev(`(() => { const p = document.querySelector('[data-testid="water-target-range"]'); if (!p) return null; const r = p.getBoundingClientRect(); const box = (p.closest('[role="dialog"]') || document.documentElement).getBoundingClientRect(); return { text: p.innerText, inView: r.width > 0 && r.top >= Math.max(0, box.top) && r.bottom <= Math.min(innerHeight, box.bottom) } })()`)
 check('9. one range: Nutrition refuses 30 litres in the app\'s words, beside the box, in sight, and saves nothing', (await stored()) === 2800 && !!rangeMsg && rangeMsg.inView && /The app sets water targets between 1 and 6 litres a day/.test(rangeMsg.text), { stored: await stored(), rangeMsg })
 await shoot('chat-water-live-range')
+// NEVER A SILENT CLOSE (the lead's re-review): an empty box says what it wants and stays open.
+await ev(`(() => { const x = document.querySelector('input[aria-label="Daily water target in millilitres"]'); const s = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; s.call(x, ''); x.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+await clickAt(btn('/^Save$/')); await wait(600)
+const typeMsg = await ev(`document.querySelector('[data-testid="water-target-range"]')?.innerText ?? null`)
+check('10. an empty box says "Type the target in ml" and stays open, nothing saved', /Type the target in ml, like 2500\./.test(typeMsg ?? '') && (await ev(`!!document.querySelector('input[aria-label="Daily water target in millilitres"]')`)) === true && (await stored()) === 2800, { typeMsg, stored: await stored() })
 
 await finish('The coach reads the water target as Nutrition saved it, and its Undo never writes over a newer one.')

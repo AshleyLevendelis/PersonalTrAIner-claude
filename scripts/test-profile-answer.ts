@@ -44,8 +44,8 @@ check('a step target change offers no rebuild', inv(plan('step_target', 'set my 
 // the offer only once the write landed.
 const chat = readFileSync('src/components/ChatAssistant.tsx', 'utf8').replace(/\/\/.*$/gm, '')
 const ex = chat.slice(chat.indexOf("row.kind === 'propose_profile_answer'"), chat.indexOf("row.kind === 'propose_water_target'", chat.indexOf("row.kind === 'propose_profile_answer'")))
-const iInv = ex.indexOf('detectPlanInvalidation(profile, patch)'), iW = ex.indexOf('updateProfileField(profile.id, patch)'), iOff = ex.indexOf('onPlanInvalidated?.(invalidation)')
-check('Apply: invalidation read before the write, offer after it, and only when it saved', iInv > 0 && iW > iInv && iOff > iW && /if \(ok\) \{[^}]*onPlanInvalidated\?\.\(invalidation\)/.test(ex), { iInv, iW, iOff })
+const iInv = ex.indexOf('detectPlanInvalidation(profile, patch)'), iW = ex.indexOf('updateProfileField(profile.id, patch)'), iOff = ex.indexOf('onPlanInvalidated?.({ ...invalidation, fromChatCard: row.id })')
+check('Apply: invalidation read before the write, offer after it, and only when it saved', iInv > 0 && iW > iInv && iOff > iW && /if \(ok\) \{[^}]*onPlanInvalidated\?\.\(\{ \.\.\.invalidation, fromChatCard: row\.id \}\)/.test(ex), { iInv, iW, iOff })
 
 // SAID AND MEANT, AND HIS WORDS ALONE (the lead's review, 5 Dec 2026).
 check('"I\'m not new to this, put me as intermediate": intermediate, never beginner', JSON.stringify(patchOf(plan('experience', "I'm not new to this, put me as intermediate"))) === '{"training_experience":"intermediate"}')
@@ -60,9 +60,21 @@ check('an unset breakfast is said as unset, never "It\'s Cooked now"', (() => { 
 // THE CUISINES ARE WORKED OUT AT THE TAP, from the list as it is then (the lead's review, 5 Dec 2026).
 {
   const { applyCuisineChange } = await import('../src/lib/coach-routes/profile-answer')
-  check('a cuisine added on Profile since the card is kept when the card adds Thai', JSON.stringify(applyCuisineChange(['Italian', 'Indian'], { removing: false, named: ['Thai'] })) === '["Italian","Indian","Thai"]')
-  check('...and taking one off leaves the rest of the live list alone', JSON.stringify(applyCuisineChange(['Italian', 'Indian', 'Thai'], { removing: true, named: ['thai'] })) === '["Italian","Indian"]')
+  check('a cuisine added on Profile since the card is kept when the card adds Thai', JSON.stringify(applyCuisineChange(['Italian', 'Indian'], { add: ['Thai'], remove: [] })) === '["Italian","Indian","Thai"]')
+  check('...and taking one off leaves the rest of the live list alone', JSON.stringify(applyCuisineChange(['Italian', 'Indian', 'Thai'], { add: [], remove: ['thai'] })) === '["Italian","Indian"]')
   check('Apply patches cuisines from the LIVE list, never the card\'s copy', /if \(p\.cuisines\)[\s\S]{0,200}patch = \{ favorite_cuisines: applyCuisineChange\(profile\.favorite_cuisines, p\.cuisines\) \}/.test(ex))
+}
+
+check('"add Thai and drop Italian": Thai added AND Italian taken off, each clause on its own', (() => { const r = planProfileAnswer({ ...P, favorite_cuisines: ['italian', 'Indian'] }, 'cuisines', '', 'add Thai and drop Italian'); return r.ok && JSON.stringify(r.patch.favorite_cuisines) === JSON.stringify(['Indian', 'Thai']) })(), planProfileAnswer({ ...P, favorite_cuisines: ['italian', 'Indian'] }, 'cuisines', '', 'add Thai and drop Italian'))
+
+check('"I walked 12,000 today, set my step target to 9,000": 9,000, never the first number', JSON.stringify(patchOf(plan('step_target', 'I walked 12,000 today, set my step target to 9,000'))) === '{"daily_step_target":9000}', patchOf(plan('step_target', 'I walked 12,000 today, set my step target to 9,000')))
+check('"from 3 meals to 4 meals": 4', JSON.stringify(patchOf(plan('meals_per_day', 'change me from 3 meals to 4 meals'))) === '{"meals_per_day":4}', patchOf(plan('meals_per_day', 'change me from 3 meals to 4 meals')))
+{
+  const { planWaterTarget } = await import('../src/lib/coach-routes/water-target')
+  const w = planWaterTarget(2000, 'I drank 500ml so far, set my water target to 3 litres')
+  check('"I drank 500ml so far, set my water target to 3 litres": 3 litres, never the 500', w.ok && w.ml === 3000, w)
+  const w2 = planWaterTarget(2000, 'make it 2.5 litres, not 4 litres')
+  check('...and with no "to", the number after "make it" ("make it 2.5 litres, not 4 litres")', w2.ok && w2.ml === 2500, w2)
 }
 
 console.log(`\n${ran} checks ran, ${failures} failed.`)

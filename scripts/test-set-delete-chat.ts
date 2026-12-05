@@ -12,7 +12,7 @@ const at = (d: ReturnType<typeof pick>) => d.kind === 'delete' ? [d.row.exercise
 
 check('"delete my third set of bench": set 3, never its drop', JSON.stringify(at(pick('bench', 'delete my third set of bench'))) === JSON.stringify(['Barbell Bench Press', 3, false, 0]), at(pick('bench', 'delete my third set of bench')))
 check('"set 2": set 2', JSON.stringify(at(pick('bench', 'take set 2 of bench off'))) === JSON.stringify(['Barbell Bench Press', 2, false, 0]))
-check('"the last set": the last one on the log (a drop is part of its set, so the drop is the last row)', (at(pick('bench', 'remove the last set of bench')) as unknown[])[1] === 3)
+check('"the last set": the last one on the log (a drop is part of its set, so the drop is the last row)', JSON.stringify(at(pick('bench', 'remove the last set of bench'))) === JSON.stringify(['Barbell Bench Press', 3, false, 1]), at(pick('bench', 'remove the last set of bench')))
 check('"a set of bench": asked which, every set named with its numbers', /^Which set of Barbell Bench Press: Set 1 · 80 kg × 8, Set 2 · 80 kg × 8, Set 3 · 80 kg × 7 or Set 3 drop · 60 kg × 10\?$/.test(String(at(pick('bench', 'delete a set of bench')))), at(pick('bench', 'delete a set of bench')))
 check('"my bench warm-up": the warm-up row', JSON.stringify(at(pick('bench', 'delete my bench warm-up'))) === JSON.stringify(['Barbell Bench Press', 1, true, 0]))
 check('one set on the exercise: that set', JSON.stringify(at(pick('curls', 'take my curls set off'))) === JSON.stringify(['Dumbbell Curls', 1, false, 0]))
@@ -29,6 +29,8 @@ check('"delete my squat set", only curls logged, the model saying curls: asked, 
 check('"delete the last set", one exercise logged: that exercise\'s last set (no name needed)', (decideSetDelete({ exercisePhrase: '', userSaid: 'delete the last set', todayLogs: [row('Dumbbell Curls', 1, 12, 12), row('Dumbbell Curls', 2, 12, 10)] }) as { row?: ExerciseSetLog }).row?.set_number === 2)
 check('two presses logged, "my last press set", the model says bench: the tie broken to bench', (() => { const L = [...LOGS, row('Overhead Press', 1, 40, 8)]; const d = decideSetDelete({ exercisePhrase: 'bench', userSaid: 'delete my last press set', todayLogs: L }); return d.kind === 'delete' && d.row.exercise_name === 'Barbell Bench Press' })())
 check('...and with no model name, asked which of the two presses', /^Which exercise is the set on: Barbell Bench Press or Overhead Press\?$/.test(String((decideSetDelete({ exercisePhrase: '', userSaid: 'delete my last press set', todayLogs: [...LOGS, row('Overhead Press', 1, 40, 8)] }) as { say?: string }).say)))
+
+check('"I typed the weight wrong, delete the last set", one exercise logged: that exercise\'s last set, never "I can\'t see"', (() => { const d = decideSetDelete({ exercisePhrase: '', userSaid: 'I typed the weight wrong, delete the last set', todayLogs: [row('Dumbbell Curls', 1, 12, 12), row('Dumbbell Curls', 2, 12, 10)] }); return d.kind === 'delete' && d.row.set_number === 2 })(), decideSetDelete({ exercisePhrase: '', userSaid: 'I typed the weight wrong, delete the last set', todayLogs: [row('Dumbbell Curls', 1, 12, 12), row('Dumbbell Curls', 2, 12, 10)] }))
 
 console.log(`\n${ran} checks ran, ${failures} failed.`)
 if (failures > 0) process.exit(1)
