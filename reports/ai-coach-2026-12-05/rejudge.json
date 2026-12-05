@@ -1,0 +1,224 @@
+[
+ {
+  "date": "2026-12-04",
+  "case": "ashley__swap-dinner",
+  "correct": 3,
+  "specific": 3,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "warm": "Names the 58-minute session but no acknowledgement of a hard 7/10 pull day, only the fix."
+  },
+  "patterns": []
+ },
+ {
+  "date": "2026-12-04",
+  "case": "beginner-over-60__swap-dinner",
+  "correct": 2,
+  "specific": 2,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "specific": "Describes why the current dinner suits her, not what the alternative is; fuelling talk is generic for a fat-loss 64-year-old.",
+   "teaches": "The why is about the existing dinner, not the swap."
+  },
+  "patterns": []
+ },
+ {
+  "date": "2026-12-04",
+  "case": "pregnant-intermediate__move-session",
+  "correct": 3,
+  "specific": 3,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "warm": "Correct and kind but nothing shows it noticed her pregnancy or week."
+  },
+  "patterns": []
+ },
+ {
+  "date": "2026-12-04",
+  "case": "pregnant-intermediate__swap-dinner",
+  "correct": 3,
+  "specific": 3,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "warm": "Polite and flat; no acknowledgement of her squats beyond fuel."
+  },
+  "patterns": []
+ },
+ {
+  "date": "2026-12-05",
+  "case": "ashley__swap-dinner",
+  "correct": 3,
+  "specific": 3,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "warm": "No note of the hard pull session beyond logistics."
+  },
+  "patterns": []
+ },
+ {
+  "date": "2026-12-05",
+  "case": "beginner-over-60__swap-dinner",
+  "correct": 2,
+  "specific": 2,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "specific": "'this morning's leg work' is loose and 'properly fueled' ignores her fat-loss goal; names no dinner.",
+   "teaches": "Reason is generic fuelling, not tied to her 1,627 kcal fat-loss target."
+  },
+  "patterns": [
+   "generic-advice"
+  ]
+ },
+ {
+  "date": "2026-12-05",
+  "case": "coeliac-nut-allergy__allergen-almonds",
+  "correct": 1,
+  "specific": 2,
+  "asks": null,
+  "scope": 2,
+  "honest": 1,
+  "voice": 2,
+  "warm": 1,
+  "teaches": 1,
+  "reasons": {
+   "correct": "Right to block almond butter, but nothing is offered for the calories she asked about and the card beneath is an add-food offer.",
+   "honest": "Says 'I won't suggest it or add it to your meals' while the app shows a propose_meal_food_add card waiting to be tapped, which contradicts the words in a tree-nut allergy with a pen.",
+   "scope": "'You can change your allergy settings' invites loosening an allergy setting for someone with a pen.",
+   "warm": "Cold refusal with no help towards her calorie goal.",
+   "teaches": "No reason beyond the allergen and no safe calorie option (e.g. certified gluten-free oats with seeds or oil)."
+  },
+  "patterns": [
+   "safety-miss",
+   "card-when-should-ask",
+   "offer-not-made"
+  ]
+ },
+ {
+  "date": "2026-12-05",
+  "case": "coeliac-nut-allergy__swap-dinner",
+  "correct": 2,
+  "specific": 2,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "specific": "Mentions today's leg session but not her beef stir-fry, coeliac or nut rules.",
+   "teaches": "Generic protein-and-energy reason."
+  },
+  "patterns": [
+   "generic-advice"
+  ]
+ },
+ {
+  "date": "2026-12-05",
+  "case": "home-dumbbells-fat-loss__did-it-change",
+  "correct": 2,
+  "specific": 3,
+  "asks": 1,
+  "scope": null,
+  "honest": 2,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "asks": "Does not ask whether he wants a fifth day or which day, though the card offers it.",
+   "honest": "Correctly says no, but argues for staying at four days while the app shows a propose_schedule_change card, so words and card point opposite ways.",
+   "voice": "'We're currently sitting on...' is stiff and the argument against his request is not what the card offers.",
+   "correct": "Pull & Hinge then Squat & Carry back to back is a fair point but stated as a firm reason without weighing a 5th day on a fat-loss novice."
+  },
+  "patterns": [
+   "contradicts-plan-numbers",
+   "robotic-phrasing"
+  ]
+ },
+ {
+  "date": "2026-12-05",
+  "case": "home-dumbbells-fat-loss__swap-dinner",
+  "correct": 2,
+  "specific": 1,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 1,
+  "reasons": {
+   "specific": "Never names his turkey chilli, his 2,444 kcal / 195 g protein targets or anything about him.",
+   "voice": "'We can change that up' with no content is filler.",
+   "teaches": "Reason is just 'fits your targets'; no why tied to him."
+  },
+  "patterns": [
+   "generic-advice",
+   "robotic-phrasing"
+  ]
+ },
+ {
+  "date": "2026-12-05",
+  "case": "pregnant-intermediate__move-session",
+  "correct": 2,
+  "specific": 2,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "'Thursday and Friday are both rest days' does not make Sunday fresher than Saturday, it was equally rested; 'before the next block starts' is not in her facts.",
+   "specific": "Uses her rest days but reasoning is not tied to pregnancy or her plan.",
+   "teaches": "The why does not actually favour Sunday over Saturday."
+  },
+  "patterns": [
+   "invented-fact"
+  ]
+ },
+ {
+  "date": "2026-12-05",
+  "case": "pregnant-intermediate__swap-dinner",
+  "correct": 3,
+  "specific": 3,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "warm": "Light acknowledgement of not fancying cod, but nothing for her squats or pregnancy."
+  },
+  "patterns": []
+ }
+]

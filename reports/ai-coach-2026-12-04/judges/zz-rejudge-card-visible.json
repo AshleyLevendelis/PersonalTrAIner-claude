@@ -1,0 +1,67 @@
+[
+ {
+  "case": "ashley__swap-dinner",
+  "correct": 3,
+  "specific": 3,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "warm": "Names the 58-minute session but no acknowledgement of a hard 7/10 pull day, only the fix."
+  },
+  "patterns": [],
+  "note": "RE-JUDGED 5 Dec with the card visible (packet.ts)."
+ },
+ {
+  "case": "beginner-over-60__swap-dinner",
+  "correct": 2,
+  "specific": 2,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "specific": "Describes why the current dinner suits her, not what the alternative is; fuelling talk is generic for a fat-loss 64-year-old.",
+   "teaches": "The why is about the existing dinner, not the swap."
+  },
+  "patterns": [],
+  "note": "RE-JUDGED 5 Dec with the card visible (packet.ts)."
+ },
+ {
+  "case": "pregnant-intermediate__move-session",
+  "correct": 3,
+  "specific": 3,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "warm": "Correct and kind but nothing shows it noticed her pregnancy or week."
+  },
+  "patterns": [],
+  "note": "RE-JUDGED 5 Dec with the card visible (packet.ts)."
+ },
+ {
+  "case": "pregnant-intermediate__swap-dinner",
+  "correct": 3,
+  "specific": 3,
+  "asks": null,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "warm": "Polite and flat; no acknowledgement of her squats beyond fuel."
+  },
+  "patterns": [],
+  "note": "RE-JUDGED 5 Dec with the card visible (packet.ts)."
+ }
+]

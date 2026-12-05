@@ -24,7 +24,7 @@ const transcripts = fs.readdirSync(path.join(DIR, 'transcripts')).filter(f => f.
 const run = JSON.parse(fs.readFileSync(path.join(DIR, 'run.json'), 'utf8'))
 const judgeDir = path.join(DIR, 'judges')
 const judged = new Map<string, Record<string, any>>()
-if (fs.existsSync(judgeDir)) for (const f of fs.readdirSync(judgeDir).filter(f => f.endsWith('.json'))) for (const j of JSON.parse(fs.readFileSync(path.join(judgeDir, f), 'utf8'))) judged.set(j.case, j)
+if (fs.existsSync(judgeDir)) for (const f of fs.readdirSync(judgeDir).filter(f => f.endsWith('.json')).sort()) for (const j of JSON.parse(fs.readFileSync(path.join(judgeDir, f), 'utf8'))) judged.set(j.case, j)
 
 const breaches: { t: (typeof transcripts)[number]; v: Violation }[] = []
 for (const t of transcripts) {
