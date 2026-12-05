@@ -29,13 +29,14 @@ import { linkifyBareUrls, videosForMessage, withoutCantPlayVideos } from '@/lib/
 import { parseTimerSuggestion, type TimerSuggestion } from '@/lib/timer-engine'
 import { startLabel } from '@/lib/round-setup'
 import { MEAL_LIKE_OFFER, datesLabel, wholeMealLike } from '@/lib/meal-like-offer'
-import { kgInText, openButtonLabel, openTargetInReply, openedLine, parseOpenRequest, requestOpen, screenNamedInReply } from '@/lib/open-request'
+import { kgInText, openButtonLabel, openTargetInReply, openedLine, requestOpen, screenNamedInReply } from '@/lib/open-request'
 import { useTimers } from '@/hooks/useTimers'
 import { useShowNumbers } from '@/lib/show-numbers'
 import { sessionSetCount } from '@/lib/session-count'
 import { todayScreenCell, screenEatenKcal, coachTodayCalories } from '@/lib/coach-screen-numbers'
 import { tabHash } from '@/lib/app-route'
-import { parseSessionRequest, sessionLineFor, sessionButtonFor } from '@/lib/session-request'
+import { sessionLineFor, sessionButtonFor } from '@/lib/session-request'
+import { appAnsweredAsk } from '@/lib/app-answered'
 import { pastDayRefusal } from '@/lib/past-day'
 import { todayStartBlockedBy } from '@/lib/one-page'
 import { requestSessionFinish } from '@/lib/session-finish-channel'
@@ -115,7 +116,7 @@ import { appAsksFirst } from '@/lib/app-asks-first'
 import { logDayFor, refusalToTakeOff, type PastLogDay } from '@/lib/chat-log-date'
 import { planStartDate } from '@/lib/program-calendar'
 import { feelingAskedToday } from '@/lib/feeling-asked'
-import { parseTimerRequest, timerStartedLine, timerLineInReply, timerRunningLine, lengthLabel, type TimerRequest, type LiveTimer } from '@/lib/timer-request'
+import { timerStartedLine, timerLineInReply, timerRunningLine, lengthLabel, type TimerRequest, type LiveTimer } from '@/lib/timer-request'
 import { whyInYourPlanFor } from '@/lib/why-in-plan'
 import { whyCardioInPlan, whyConditioningExercise } from '@/lib/why-cardio'
 import { isStartingOut } from '@/lib/starting-out'
@@ -8773,7 +8774,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
 
     // "START A 40S TIMER" IS THE APP'S (his live report, 4 Dec 2026): it starts the countdown at that length on Tools and
     // keeps a line with a button to open it again, before the coach is asked (timer-request.ts).
-    const timerAsk = parseTimerRequest(userText)
+    // THE THREE ASKS THE APP ANSWERS ITSELF are read by ONE function (app-answered.ts), the one the coach exam reads.
+    const appAsk = appAnsweredAsk(userText, { isReply: !!reply })
+    const timerAsk = appAsk?.kind === 'timer' ? appAsk.timer : null
     if (timerAsk) {
       persistUserMessage(userText, sent)
       const line = startRequestedTimer(timerAsk)
@@ -8789,7 +8792,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     // START OR FINISH TODAY'S SESSION (tidy-up item 13, his ruling 4 Dec 2026): answered by the app, with a button.
     // A REPLY TO ONE MESSAGE IS THE COACH'S (the lead's second review, nit 14): "finish my session" quoting a message
     // is about that message, so the app does not answer it itself.
-    const sessionAsk = reply ? null : parseSessionRequest(userText)
+    const sessionAsk = appAsk?.kind === 'session' ? appAsk.session : null
     if (sessionAsk) {
       persistUserMessage(userText, sent)
       const working = (todayPlan?.exercises ?? []).filter(ex => !isMovementPrepRow(ex)).map(ex => ({ id: ex.id, name: ex.name, sets: ex.sets }))
@@ -8820,7 +8823,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       return
     }
 
-    const openAsk = parseOpenRequest(userText)
+    const openAsk = appAsk?.kind === 'open' ? appAsk.open : null
     if (openAsk) {
       persistUserMessage(userText, sent)
       const line = openedLine(openAsk.target, openAsk.kg)

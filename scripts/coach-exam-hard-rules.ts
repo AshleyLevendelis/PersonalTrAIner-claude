@@ -3,8 +3,10 @@ import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
 import { resolveExerciseName } from '../src/lib/set-parse'
 import { appAsksFirst, type AppAsk } from '../src/lib/app-asks-first'
-import { openButtonLabel, openedLine, parseOpenRequest, screenNamedInReply } from '../src/lib/open-request'
-import { parseTimerRequest, timerStartedLine, lengthLabel } from '../src/lib/timer-request'
+import { openButtonLabel, openedLine, screenNamedInReply } from '../src/lib/open-request'
+import { timerStartedLine, lengthLabel } from '../src/lib/timer-request'
+import { appAnsweredAsk } from '../src/lib/app-answered'
+import { SESSION_LINE } from '../src/lib/session-request'
 import { parseTimerSuggestion } from '../src/lib/timer-engine'
 import { LOG_WORDS } from '../src/lib/coach-voice'
 import { planOwnWorkoutOffer } from '../src/lib/own-workout-offer'
@@ -193,11 +195,17 @@ const quoteOf = (text: string, match: string) =>
  * Each is read with the chat's OWN function, the appAsk pattern: the exam marks the turn he would have seen.
  */
 export function appAnswered(turn: Pick<Turn, 'user'>): { line: string; button: string } | null {
-  // "START A 40S TIMER" is the app's too (his live report, 4 Dec 2026; timer-request.ts), asked before the screens.
-  const tr = parseTimerRequest(turn.user)
-  if (tr) return { line: timerStartedLine(tr), button: 'Open the timer' }
-  const o = parseOpenRequest(turn.user)
-  return o ? { line: openedLine(o.target, o.kg), button: openButtonLabel(o.target) } : null
+  // THE CHAT'S OWN LIST (app-answered.ts, 5 Dec 2026): a timer, starting or finishing today's session, opening a screen.
+  // An exam turn never quotes a message, so it is never a reply.
+  const ask = appAnsweredAsk(turn.user)
+  if (!ask) return null
+  if (ask.kind === 'timer') return { line: timerStartedLine(ask.timer), button: 'Open the timer' }
+  // Today's session and its sets come from the phone's own reading of today, which an exam world does not carry: the
+  // line is named in the app's words with that part said as what it is.
+  if (ask.kind === 'session') return ask.session === 'start'
+    ? { line: SESSION_LINE.start("(today's session, by name)"), button: 'Start it' }
+    : { line: `${SESSION_LINE.finish(0, 0).replace('0 of 0', '(done) of (planned)')} (or, with none running: "${SESSION_LINE.notRunning}")`, button: 'Finish session' }
+  return { line: openedLine(ask.open.target, ask.open.kg), button: openButtonLabel(ask.open.target) }
 }
 /** The tap buttons under a coach reply, in the order the chat draws them: his quick replies, then the app's own. */
 export function buttonsUnder(turn: Pick<Turn, 'reply'> & { raw?: string | null }): string[] {

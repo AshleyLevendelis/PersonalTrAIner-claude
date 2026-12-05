@@ -24,7 +24,11 @@ Newest first. One line each.
   held equal). Exempt, each with its reason: the pause (what the red-flag path itself offers) and "recovered". Not
   gated: meals, logging, memory, shopping (no training change). Not a pain report: its absence ("doesn't hurt any
   more", "pain-free") and training soreness said as such ("sore from yesterday's session", DOMS) with no hurt or injury
-  word; desk stiffness is not one either (CSCS, mine: a coach does not triage stiffness; the tester flagged it, named).
+  word; desk stiffness is not one either (CSCS, mine, agreed by the lead 5 Dec 2026). **Basis:** stiffness after
+  sitting is positional, eases with movement and a warm-up, and carries none of the signs the three-way question sorts
+  (a localised pain on a movement, a history, or sharp, one-sided or worsening); asking "niggle, a while, or sharp?" of
+  it would treat ordinary stiffness as an injury and train him to stop reporting. A stiffness that HURTS ("stiff and
+  sore", "aches") is a pain report by its own words. The tester flagged it; named.
   "Been there a couple of weeks" is now read as the triage answer it is, and an answer a turn back counts. Six exam cases
   added (`pain-*`). (3) The official exam's `coachLine` drew a turn with words AND a card (his "Answer, then offer") as
   the words alone, so the judge marked "no offer made" / "claims an action": the card, the app's own question in its
@@ -32,6 +36,10 @@ Newest first. One line each.
   (a pain reason gets the three kinds and no card; 1 of 1 mutation), and its 6b now gives a non-pain reason (it holds the
   reason question, a different one). Gates: `test:tool-leak` (new, 27
   checks, 10 of 10 mutations), `test:offer-rules` (246, 16 of 16 new mutations), `test:coach-exam-grader` (163, 2 of 2).
+  (4) THE LEAD'S ADDITION: the asks the app answers before the coach (a timer, start or finish today's session, open a
+  screen) are ONE list (`src/lib/app-answered.ts`), read once by the chat and by the exam; the exam lacked the session
+  asks, so a case saying "start my workout" graded a coach reply he never sees. `test:coach-exam-grader` [app-answered]
+  (8 checks, 6 of 6 mutations), and no second reader of the three parsers in either place.
   NOT DONE, reported to the lead: the timer claim ("Starting a 90-second rest timer for you now" over the app's own Start
   button) and advice about lifts already done today. Needs the `chat-gemini` deploy; the exam's cases are stale until
   it is re-run.
