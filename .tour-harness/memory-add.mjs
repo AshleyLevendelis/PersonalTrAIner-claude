@@ -46,7 +46,7 @@ await shoot('memory-add-2-allergy')
 
 console.log('\n  3. A NOTE ABOUT PAIN IS TRIAGED FIRST (the lead\'s review, 5 Dec 2026; his 15 Sep ruling)')
 const n3 = ((await notes()) ?? []).length
-await type('sharp pain in my knee when I squat')
+await type('my knee hurts when I squat')
 await wait(150)
 await save()
 const asked = await until(() => ev(`[...document.querySelectorAll('[data-testid="memory-hurt"] [data-hurt-kind]')].map(b => b.getAttribute('data-hurt-kind')).join()`), v => v === 'niggle,lasting,red_flag', 20)
@@ -55,6 +55,12 @@ await ev(`document.querySelector('[data-testid="memory-hurt"] [data-hurt-kind="r
 await until(note, v => /physio/.test(v ?? ''), 20)
 await wait(300)
 check('3b. sharp, one-sided or worse: the red-flag advice, and NOTHING saved', /worth getting looked at/.test((await note()) ?? '') && ((await notes()) ?? []).length === n3, { note: await note(), n: ((await notes()) ?? []).length })
+const n3b = ((await notes()) ?? []).length
+await type('I get chest tightness when I run')
+await wait(150)
+await save()
+await until(note, v => /physio|looked at/.test(v ?? ''), 20)
+check('3b2. a symptom the chat knows (red-flag.ts) gets the advice at once, no question, nothing saved', /worth getting looked at/.test((await note()) ?? '') && !(await ev(`!!document.querySelector('[data-testid="memory-hurt"]')`)) && ((await notes()) ?? []).length === n3b, await note())
 await shoot('memory-add-3-red-flag')
 await type('my lower back has been sore for months')
 await wait(150)

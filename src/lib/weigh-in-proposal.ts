@@ -16,7 +16,8 @@
 // ---------------------------------------------------------------------------
 
 import { upsertDailyMetric } from './daily-tracking'
-import type { WeighInPicture } from './nutrition-targets'
+import { targetsToday, type WeighInPicture } from './nutrition-targets'
+import { pastDayRefusal } from './past-day'
 import type { ProposalDiff, PendingActionReceipt } from './pending-actions-store'
 import { weighInQuestion, weighInQuestionText, weighInStanding, heldWeighInOn, startingWeightCorrection, type WeighInQuestion } from './weigh-in-check'
 
@@ -104,6 +105,9 @@ export function buildWeighInProposal(profileId: string, rawArgs: Record<string, 
 
 /** Her yes: the weigh-in is written, by the same one function the weigh-in box uses. */
 export async function executeWeighIn(profileId: string, payload: WeighInPayload): Promise<{ receipt: PendingActionReceipt }> {
+  // THE WEEK'S BOUND, AT THE CONFIRM (the lead's second review): a card tapped days later never writes an old date.
+  const refusal = pastDayRefusal(payload.date, targetsToday(profileId))
+  if (refusal) return { receipt: { landed: [], failed: [{ op: 'propose_weigh_in', error: refusal }] } }
   try {
     await upsertDailyMetric({ profile_id: profileId, date: payload.date, weight_kg: payload.weightKg })
     return { receipt: { landed: [`Weigh-in: ${payload.weightKg} kg`], failed: [] } }

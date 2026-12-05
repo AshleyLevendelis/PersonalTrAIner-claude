@@ -16,6 +16,7 @@ import { PAUSE_WORDS, planPausedSince, pausedForDueDateOf } from '@/lib/plan-pau
 import { otherInjuryOutcome, PELVIC_PREGNANCY_LINE } from '@/lib/other-injury'
 import { likeClash, likeRefusal as likeRefusalWords } from '@/lib/named-food-clash'
 import { HURT_KINDS, RED_FLAG_ADVICE, type HurtKind } from '@/lib/edit-reason'
+import { mentionsSymptom } from '@/lib/red-flag'
 import { HEALTH_CONDITION_OPTIONS, healthConditionsOf, hasHealthCondition, healthConditionLine, mealRestrictionsOf, isPregnant, pregnancyWeeksOn, DUE_DATE_ASK } from '@/lib/health-conditions'
 import { ENJOYED_ACTIVITY_OPTIONS } from '@/lib/pathway'
 import { RUNNING_GOAL_OPTIONS, isRunningGoal, raceDateWords } from '@/lib/running'
@@ -247,7 +248,10 @@ export function memoryRowHint(text: string): string | null {
  * acted on, everywhere it is reported"): the app's three answers (HURT_KINDS). Sharp, one-sided or getting worse gets
  * RED_FLAG_ADVICE and NOTHING is saved; the other two save the note with where each goes next.
  */
-const MEMORY_PAIN = /\b(injur\w*|hurts?|hurting|pain\w*|sore|ache\w*|aching|tweak\w*|strain\w*|sprain\w*|niggle\w*)\b/i
+// THE APP'S OWN WORDS FOR IT (the lead's second review): a symptom (red-flag.ts, mentionsSymptom: chest tightness, dizzy,
+// numb, short of breath, a swollen calf, bleeding...) goes to RED_FLAG_ADVICE at once, as the chat does; other pain
+// words get the three-way question.
+const MEMORY_PAIN = /\b(injur\w*|hurts?|hurting|pain\w*|sore|ache\w*|aching|tweak\w*|strain\w*|sprain\w*|niggle\w*|twinge\w*|throbb\w*|burning|stiff\w*|torn|tear|pulled)\b/i
 export const MEMORY_NIGGLE_LINE = 'For a few easier days on that area, tell the chat which part it is.'
 function AddMemoryBox({ profileId, onSaved }: { profileId: string; onSaved: () => Promise<void> }) {
   const [text, setText] = useState('')
@@ -257,6 +261,7 @@ function AddMemoryBox({ profileId, onSaved }: { profileId: string; onSaved: () =
   const save = async (hurt: HurtKind | null = null) => {
     const t = text.trim()
     if (!t || busy) return
+    if (!hurt && mentionsSymptom(t)) { setAskingHurt(false); setNote({ ok: true, text: RED_FLAG_ADVICE }); return }
     if (!hurt && MEMORY_PAIN.test(t)) { setAskingHurt(true); setNote(null); return }
     setAskingHurt(false)
     if (hurt === 'red_flag') { setNote({ ok: true, text: RED_FLAG_ADVICE }); return }

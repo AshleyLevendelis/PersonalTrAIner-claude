@@ -324,7 +324,7 @@ async function main() {
       // NEW figure still goes through save() alone.
       const writes = card.match(/upsertDailyMetric\(\{[^}]*\}\)/g) ?? []
       const restores = card.match(/restoreWeighIn\([^)]*\)/g) ?? []
-      check('...the card writes a new weigh-in in one place only, behind that; its Undo writes only the old reading', writes.length === 1 && /weight_kg: kg \}/.test(writes[0]) && restores.length >= 1 && restores.every(r => /, (undo\.previousKg|null)\)$/.test(r)), { writes, restores })
+      check('...the card writes a new weigh-in in one place only, behind that; its Undo writes only the old reading', writes.length === 1 && /weight_kg: kg \}/.test(writes[0]) && restores.length >= 1 && restores.every(r => /, (undo\.previousKg(?:, undo\.previousUpdatedAt)?|null)\)$/.test(r)), { writes, restores })
     }
     check('the Profile weight field calls the check', /checkWeighIn\(n,/.test(profileScreen), profileScreen.match(/checkWeighIn\([^)]*\)/)?.[0])
     {

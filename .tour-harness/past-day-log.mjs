@@ -108,6 +108,8 @@ check('4a. yesterday now reads 80.1 (the fixture binds: it held 79.5)', (await m
 await click('[data-testid="weigh-in-undo"]')
 await until(() => metrics(), v => v.includes(`${yday}:79.5`), 20)
 check('4b. Undo puts 79.5 back on yesterday (a restore, not a delete)', (await metrics()).includes(`${yday}:79.5`), await metrics())
+const stampDay = await ev(`(() => { const r = window.__fakeDb.daily_metrics.find(x => x.date === ${JSON.stringify(yday)}); if (!r || !r.updated_at) return null; const d = new Date(r.updated_at); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') })()`)
+check('4c. ...and the put-back row is not stamped later than its own day (it never turns into a "typed later" reading)', stampDay != null && stampDay <= yday, { stampDay, yday })
 
 console.log('\n  5. DELETE RESTORES THE ROW IT DELETED, NOT THE CARD\'S OLD FIGURE')
 await click(`[data-weigh-in-row="${yday}"] [data-testid="weigh-in-edit"]`)
@@ -157,5 +159,32 @@ await wait(600)
 check('7c. with the earlier count unread, the save works and no Undo is offered (it could delete 6,000)', (await stepsRows()).includes(`${yday}:7200`) && (await ev(`!!document.querySelector('[data-testid="steps-undo"]')`)) === false, { rows: await stepsRows() })
 await ev(`window.__failRead = undefined`)
 await shoot('past-day-7-steps-unread')
+
+console.log('\n  8. A FIGURE TYPED FOR AN EARLIER DAY NEVER RELEASES A HELD WEIGH-IN (the lead\'s ruling, 5 Dec 2026)')
+const dayBack = n => ev(`(() => { const d = new Date(${JSON.stringify(today)} + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - ${n}); return d.toISOString().slice(0, 10) })()`)
+const b5 = await dayBack(5), b3 = await dayBack(3), b2 = await dayBack(2)
+const noon = d => new Date(`${d}T12:00:00`).toISOString()
+await ev(`(() => { const pid = ${JSON.stringify(pid)}; window.__fakeDb.daily_metrics = [
+  { profile_id: pid, date: ${JSON.stringify(b5)}, weight_kg: 80.4, updated_at: ${JSON.stringify(noon(b5))} },
+  { profile_id: pid, date: ${JSON.stringify(b3)}, weight_kg: 80.5, updated_at: ${JSON.stringify(noon(b3))} },
+  { profile_id: pid, date: ${JSON.stringify(b2)}, weight_kg: 86, updated_at: ${JSON.stringify(noon(b2))} },
+] })()`)
+await ev(`document.querySelector('[data-home-weight] > button[aria-expanded]')?.click()`); await wait(300)
+await ev(`document.querySelector('[data-home-weight] > button[aria-expanded]')?.click()`)
+const heldBefore = await until(() => ev(`document.querySelector('[data-testid="weigh-in-card"]')?.getAttribute('data-weigh-in-held') ?? null`), v => v === '86', 30)
+check('8a. the fixture binds: 86 kg, typed on its own day, is held', heldBefore === '86', heldBefore)
+await click(`[data-testid="weigh-in-days"] [data-day="${yday}"]`)
+await wait(200)
+await setInput('[data-testid="weigh-in-card"] input', 86.1)
+await wait(200)
+await saveWeight()
+await wait(900)
+if (await ev(`!!document.querySelector('[data-testid="weigh-in-yes"]')`)) { await click('[data-testid="weigh-in-yes"]'); await wait(900) }
+check('8b. 86.1 is saved for yesterday, typed today', (await metrics()).includes(`${yday}:86.1`), await metrics())
+await ev(`document.querySelector('[data-home-weight] > button[aria-expanded]')?.click()`); await wait(300)
+await ev(`document.querySelector('[data-home-weight] > button[aria-expanded]')?.click()`)
+const heldAfter = await until(() => ev(`document.querySelector('[data-testid="weigh-in-card"]')?.getAttribute('data-weigh-in-held') ?? null`), v => v != null, 30)
+check('8c. it agrees with 86 yet releases nothing: the newest reading is still held (typed later never confirms)', heldAfter === '86.1', heldAfter)
+await shoot('past-day-8-backfill-held')
 
 await finish('verify:past-day-log passed: a weigh-in and steps for an earlier day, and a wrong weigh-in changed or deleted, each with an Undo.')

@@ -33,6 +33,7 @@ import { sessionSetCount } from '@/lib/session-count'
 import { todayScreenCell, screenEatenKcal, coachTodayCalories } from '@/lib/coach-screen-numbers'
 import { tabHash } from '@/lib/app-route'
 import { parseSessionRequest, sessionLineFor, sessionButtonFor } from '@/lib/session-request'
+import { pastDayRefusal } from '@/lib/past-day'
 import { todayStartBlockedBy } from '@/lib/one-page'
 import { requestSessionFinish } from '@/lib/session-finish-channel'
 import { plannedSetProgress } from '@/lib/session-derive'
@@ -2573,6 +2574,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
        * this one creates a misdated one.
        */
       current_local_date: todayStr,
+      // His offset from UTC, minutes east, so the server can tell a weigh-in typed for an earlier day (weigh-in-check.ts).
+      utc_offset_minutes: -getAppNow(profile.id).getTimezoneOffset(),
       current_time_formatted: currentTimeFormatted,
       workout_logged_today: workoutLoggedToday,
       trained_today: trainedToday,
@@ -7145,6 +7148,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     const date = typeof args.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(args.date)
       ? args.date
       : activeSession.date
+    // THE WEEK'S BOUND, AT THE CONFIRM (the lead's second review): never a day ahead or more than a week back.
+    const refusal = pastDayRefusal(date, activeSession.date)
+    if (refusal) return { text: refusal }
 
     try {
       // THE PRE-IMAGE, read before the write. Undo has to put back what was
@@ -8687,7 +8693,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     }
 
     // START OR FINISH TODAY'S SESSION (tidy-up item 13, his ruling 4 Dec 2026): answered by the app, with a button.
-    const sessionAsk = parseSessionRequest(userText)
+    // A REPLY TO ONE MESSAGE IS THE COACH'S (the lead's second review, nit 14): "finish my session" quoting a message
+    // is about that message, so the app does not answer it itself.
+    const sessionAsk = reply ? null : parseSessionRequest(userText)
     if (sessionAsk) {
       persistUserMessage(userText, sent)
       const working = (todayPlan?.exercises ?? []).filter(ex => !isMovementPrepRow(ex)).map(ex => ({ id: ex.id, name: ex.name, sets: ex.sets }))
@@ -8705,6 +8713,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         swappedFor: todayCell?.swappedForActivity || todayCell?.swappedLine || null,
         dueDatePauseLine: pausedForDueDateOf(profile.id) ? PAUSE_WORDS.dueDateLine : null,
         movedTo: todayMovedTo?.dayName ?? null,
+        unknown: !trainingWeek.readOk,
       })
       const lineId = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : undefined
       // Stamped on the APP's clock, so the line's date is the day it answered (its button works on that day only).
@@ -11099,7 +11108,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
                                 ? sessionButtonFor(msg.content) : null
                               // And Start re-reads Home's gate at the tap: a day marked missed, rested, swapped or paused since
                               // the line was said opens Exercise and starts nothing.
-                              const canStartNow = sessionBtn === 'start' && activeSession.status === 'idle' && !!todayPlan
+                              const canStartNow = sessionBtn === 'start' && activeSession.status === 'idle' && !!todayPlan && !!trainingWeek.readOk
                                 && !todayStartBlockedBy(trainingWeek.days.find(d => d.date === activeSession.date))
                               if (sessionBtn) return (
                                 <button

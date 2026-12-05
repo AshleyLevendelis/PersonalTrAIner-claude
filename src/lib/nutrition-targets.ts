@@ -27,7 +27,7 @@ import { getDailyMetrics, upsertNutritionTarget, getNutritionTargets, upsertDail
 import { computeWeightTrend } from './weight-trend'
 import { supabase } from './supabase'
 import { getAppNow, getLocalDateString } from './dev-clock'
-import { weighInStanding, enteredLater, heldWeighInOn, startingWeightCorrection, type WeighInStanding, type WeighInReading, type HeldWeighIn } from './weigh-in-check'
+import { weighInStanding, isBackfilled, heldWeighInOn, startingWeightCorrection, type WeighInStanding, type WeighInReading, type HeldWeighIn } from './weigh-in-check'
 
 export interface ComputeTargetsOptions {
   /** Latest daily_metrics weigh-in, if any — overrides profile.weight_kg. */
@@ -98,7 +98,7 @@ export async function getEarliestWeightKg(profileId: string): Promise<number | n
 }
 
 /** Recent weigh-ins for the Nutrition tab's history list (newest first). */
-async function getRecentWeighIns(profileId: string, limit = 7, strict = false): Promise<{ date: string; weight_kg: number; backfilled?: boolean }[]> {
+async function getRecentWeighIns(profileId: string, limit = 7, strict = false): Promise<{ date: string; weight_kg: number; backfilled?: boolean; updated_at?: string | null }[]> {
   const { data, error } = await supabase
     .from('daily_metrics')
     .select('date, weight_kg, updated_at')
@@ -110,12 +110,16 @@ async function getRecentWeighIns(profileId: string, limit = 7, strict = false): 
   // when the connection dropped). The other callers keep the old answer until they are traced one by one.
   if (error && strict) throw error
   if (error || !data) return []
-  return data.map(row => ({ date: row.date, weight_kg: Number(row.weight_kg), backfilled: writtenLater(row) }))
+  return data.map(row => ({ date: row.date, weight_kg: Number(row.weight_kg), backfilled: writtenLater(row), updated_at: row.updated_at ?? null }))
 }
 
-/** A row typed on a later day than its own (weigh-in-check.ts, `backfilled`), from its own write stamp. */
-function writtenLater(row: { date: string; updated_at?: string | null }): boolean {
-  return enteredLater(row.date, row.updated_at ? getLocalDateString(new Date(row.updated_at)) : null)
+/**
+ * A row typed on a later day than its own (weigh-in-check.ts, `isBackfilled`), from its own write stamp and this
+ * phone's offset from UTC at that instant. Exported so the gate can hold the conversion.
+ */
+export function writtenLater(row: { date: string; updated_at?: string | null }): boolean {
+  const offset = row.updated_at ? -new Date(row.updated_at).getTimezoneOffset() : null
+  return isBackfilled(row.date, row.updated_at, offset, false)
 }
 
 /**
@@ -196,7 +200,7 @@ export interface EffectiveTargetWeight {
 export interface WeighInPicture {
   today: string
   /** Newest first, as stored — what the weigh-in card lists. */
-  recent: { date: string; weight_kg: number; backfilled?: boolean }[]
+  recent: { date: string; weight_kg: number; backfilled?: boolean; updated_at?: string | null }[]
   /** The weights targets have been set from, oldest first. */
   anchors: WeighInReading[]
   /** The weight the STANDING target was set from (the newest target row's), or null when that row carries none. */

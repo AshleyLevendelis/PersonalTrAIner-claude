@@ -99,7 +99,10 @@ for (const [flag, words] of [['today-missed', /^Today is marked missed\. .+ is s
   await page.waitForFunction(() => /Today|Home/.test(document.body.innerText), null, { timeout: 60000 }).catch(() => {})
   await wait(2500)
   await dismissEmail()
-  const homeStart = await page.evaluate(() => !!document.querySelector('[data-home-cta]'))
+  // POSITIVE CONTROL FIRST (the lead's second review): Home has drawn the decided day's own card before its Start is
+  // read, so "no Start" is never just "not drawn yet".
+  const homeCard = await until(() => page.evaluate(() => /Marked missed|Rest day, your choice/.test(document.body.innerText)), v => v === true, 60)
+  const homeStart = homeCard === true ? await page.evaluate(() => !!document.querySelector('[data-home-cta]')) : null
   await page.evaluate(() => { location.hash = '#/tab/chat' })
   await until(() => page.evaluate(() => !!document.querySelector('textarea')), v => v === true, 60)
   await dismissEmail()
@@ -107,7 +110,7 @@ for (const [flag, words] of [['today-missed', /^Today is marked missed\. .+ is s
   await say('start my workout')
   const l = await until(lastLine, v => v?.kind === 'exercise')
   const lineText = await page.evaluate(() => { const b = [...document.querySelectorAll('[data-testid="chat-session-button"]')].pop(); return b?.parentElement?.innerText ?? '' })
-  check(`4a. ${flag}: Home offers no Start either (the fixture binds)`, homeStart === false)
+  check(`4a. ${flag}: Home shows the decided day's card and offers no Start (the fixture binds)`, homeCard === true && homeStart === false, { homeCard, homeStart })
   check(`4b. ${flag}: the app answers in Home's words, with Open Exercise, not Start it`, l?.kind === 'exercise' && l.button === 'Open Exercise' && words.test(lineText.trim()), { kind: l?.kind, button: l?.button, lineText: lineText.slice(0, 160) })
   check(`4c. ${flag}: without asking the coach`, (await coachCalls()) === c0)
   await page.click('[data-testid="chat-session-button"][data-session-button="exercise"]', { timeout: 5000 }).catch(() => {})
@@ -142,6 +145,31 @@ const l6 = await until(lastLine, v => v?.kind === 'exercise')
 const t6 = await page.evaluate(() => { const b = [...document.querySelectorAll('[data-testid="chat-session-button"]')].pop(); return b?.parentElement?.innerText ?? '' })
 check('6a. never "no session today": the planned cardio is named, with Open Exercise', l6?.kind === 'exercise' && /^Today's session: .+\. Its Start is on Exercise\./.test(t6.trim()) && !/no session on your plan/.test(t6), { kind: l6?.kind, t6: t6.slice(0, 140) })
 await shot('6-cardio-day')
+
+console.log('\n  7. The week could not be read: the chat says so and starts nothing (the lead\'s second review)')
+{
+  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true })
+  const p2 = await ctx2.newPage()
+  await p2.addInitScript(() => {
+    window.__failRead = t => t === 'workout_sessions'
+    const realFetch = window.fetch
+    window.fetch = async (url, init) => String(url).includes('chat-gemini') ? new Response(JSON.stringify({ reply: 'Good question.' }), { status: 200, headers: { 'Content-Type': 'application/json' } }) : realFetch(url, init)
+  })
+  await p2.goto(`${origin}/.tour-harness/app-boot.html?clear-storage&session-day&n=unread`)
+  await p2.waitForFunction(() => /Today|Home/.test(document.body.innerText), null, { timeout: 60000 }).catch(() => {})
+  await wait(2500)
+  const nn = p2.getByRole('button', { name: /Not now/ }); if (await nn.count()) { await nn.first().click({ timeout: 3000 }).catch(() => {}); await wait(400) }
+  await p2.evaluate(() => { location.hash = '#/tab/chat' })
+  await until(() => p2.evaluate(() => !!document.querySelector('textarea')), v => v === true, 60)
+  await p2.evaluate(t => { const a = document.querySelector('textarea'); const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; set.call(a, t); a.dispatchEvent(new Event('input', { bubbles: true })) }, 'start my workout')
+  await wait(300)
+  await p2.evaluate(() => { const b = [...document.querySelectorAll('button')].find(x => /send/i.test(x.getAttribute('aria-label') || '')); b?.click() })
+  const said = await until(() => p2.evaluate(() => document.body.innerText.includes("I can't check today's plan just now, so I haven't started anything.")), v => v === true, 40)
+  const buttons = await p2.evaluate(() => document.querySelectorAll('[data-testid="chat-session-button"]').length)
+  const started = await p2.evaluate(() => { try { return Object.keys(localStorage).some(k => /active.?session/i.test(k) && /"status":"running"/.test(localStorage.getItem(k) || '')) } catch { return true } })
+  check('7a. with the week unread, the app says it cannot check, with no button, and nothing runs', said === true && buttons === 0 && started === false, { said, buttons, started })
+  await ctx2.close()
+}
 
 console.log(`\n${ran} checks ran.`)
 await browser.close(); server.close()

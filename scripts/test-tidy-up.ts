@@ -10,7 +10,9 @@ import type { GroceryItemRow } from '../src/lib/grocery-store'
 import { weeksOnPlan } from '../src/lib/consistency'
 import { lastSevenDays, dayWord, isOfferedDay } from '../src/lib/past-day'
 import { TOUR_STEPS } from '../src/lib/app-tour-steps'
-import { weighInStanding, enteredLater } from '../src/lib/weigh-in-check'
+import { weighInStanding, writtenOnDate, isBackfilled } from '../src/lib/weigh-in-check'
+import { writtenLater } from '../src/lib/nutrition-targets'
+import { pastDayRefusal, PAST_DAY_TOO_FAR } from '../src/lib/past-day'
 import { publishScreenEdit, lastScreenEdit, forgetAllScreenEdits } from '../src/lib/screen-edit-undo'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -90,7 +92,7 @@ console.log('\n5. A weigh-in or steps for any of the last seven days (item 11)')
   const card = strip(read('src/components/WeighInCard.tsx'))
   check('the weigh-in saves to the day picked, not always today', /const date = day\n/.test(card) && /upsertDailyMetric\(\{ profile_id: profileId, date, weight_kg: kg \}\)/.test(card))
   check('...and the surprise question reads the day picked', /weighInQuestion\(kg, day,/.test(card))
-  check('a wrong reading can be deleted, and Undo writes back what was there', /restoreWeighIn\(profileId, date, null\)/.test(card) && /restoreWeighIn\(profileId, undo\.date, undo\.previousKg\)/.test(card))
+  check('a wrong reading can be deleted, and Undo writes back what was there', /restoreWeighIn\(profileId, date, null\)/.test(card) && /restoreWeighIn\(profileId, undo\.date, undo\.previousKg, undo\.previousUpdatedAt\)/.test(card))
   check('an Undo is offered only after a read that worked (the lead\'s rule, kept for every day)', /const known = !!read && read\.today === today/.test(card) && /setUndo\(known \?/.test(card))
   const dash = strip(read('src/components/Dashboard.tsx'))
   check('steps for an earlier day: the count before is READ first, and a failed read offers no Undo', /const before = await getStepsForDate\(profile\.id, date\)\.then\(r => \(\{ ok: true, r \}\), \(\) => \(\{ ok: false, r: null \}\)\)/.test(dash) && /known = before\.ok/.test(dash) && /setStepsUndo\(known \?/.test(dash))
@@ -132,10 +134,24 @@ console.log('\n5c. A weigh-in typed for a past day never releases a held one (th
   check('a backfilled reading that fits is trusted: it counts toward the readings in the window', dates(ok.trusted) === '2026-12-01,2026-12-02', ok)
   const between = weighInStanding([{ date: '2026-12-01', kg: 80 }, { date: '2026-12-02', kg: 85 }, { date: '2026-12-03', kg: 80.1, backfilled: true }, { date: '2026-12-04', kg: 85.1 }])
   check('...and it never ends a held one\'s wait: the next REAL reading that agrees still releases it', between.trusted.some(t => t.date === '2026-12-02') && between.trusted.some(t => t.date === '2026-12-04'), between)
-  check('"typed later" is read off the row\'s own write stamp', enteredLater('2026-12-03', '2026-12-04') && !enteredLater('2026-12-03', '2026-12-03') && !enteredLater('2026-12-03', null))
+  check('"typed later" is the local day of the write stamp, by the person\'s offset (one definition)', writtenOnDate('2026-12-03T23:30:00Z', 60) === '2026-12-04' && writtenOnDate('2026-12-03T23:30:00Z', 0) === '2026-12-03' && writtenOnDate('2026-12-04T00:30:00Z', -300) === '2026-12-03')
+  check('...later than the row\'s own date is typed later; same day is not', isBackfilled('2026-12-03', '2026-12-04T09:00:00Z', 0, false) && !isBackfilled('2026-12-03', '2026-12-03T20:00:00Z', 0, false))
+  check('...and when it cannot tell, the caller says which way: the server holds (true), the app trusts its own rows (false)', isBackfilled('2026-12-03', null, 0, true) && isBackfilled('2026-12-03', '2026-12-04T09:00:00Z', null, true) && !isBackfilled('2026-12-03', null, 0, false))
+  {
+    // The app's conversion: this machine's own offset at the write's instant (the gate runs where the browser would).
+    const at = new Date(2026, 11, 4, 9, 0).toISOString() // 4 Dec, 09:00 LOCAL
+    check('the app reads a row typed on the 4th for the 3rd as typed later, and one typed on its day as not', writtenLater({ date: '2026-12-03', updated_at: at }) === true && writtenLater({ date: '2026-12-04', updated_at: at }) === false && writtenLater({ date: '2026-12-03', updated_at: null }) === false)
+  }
   const nt = strip(read('src/lib/nutrition-targets.ts'))
   check('both weigh-in reads take the write stamp and mark the reading', (nt.match(/\.select\('date, weight_kg, updated_at'\)/g) ?? []).length === 2 && (nt.match(/backfilled: writtenLater\(/g) ?? []).length === 2)
   check('a weigh-in is stamped on the app\'s clock when written', /updated_at: getAppNow\(metric\.profile_id\)\.toISOString\(\)/.test(strip(read('src/lib/daily-tracking.ts'))))
+  const restore = strip(read('src/lib/daily-tracking.ts'))
+  check('Undo puts a reading back with ITS OWN write stamp (else noon of its day), never stamped now', /updated_at: previousUpdatedAt \?\? new Date\(`\$\{date\}T12:00:00`\)\.toISOString\(\)/.test(restore))
+  const cardU = strip(read('src/components/WeighInCard.tsx'))
+  check('...and the card hands it that stamp, for an edit and for a delete', /restoreWeighIn\(profileId, undo\.date, undo\.previousKg, undo\.previousUpdatedAt\)/.test(cardU) && /previousUpdatedAt: previousRow\?\.updated_at \?\? null/.test(cardU) && /previousUpdatedAt: row\.updated_at \?\? null/.test(cardU))
+  const server = read('supabase/functions/chat-gemini/index.ts')
+  check('the coach\'s server marks a typed-later reading by the same function, holding when it cannot tell', /backfilled: isBackfilled\(r\.date, r\.updated_at \?\? null, typeof context\.utc_offset_minutes === "number" \? context\.utc_offset_minutes : null, true\)/.test(server))
+  check('...and the app sends its offset', /utc_offset_minutes: -getAppNow\(profile\.id\)\.getTimezoneOffset\(\)/.test(strip(read('src/components/ChatAssistant.tsx'))))
   check('the card\'s question and the coach\'s card treat a past day as typed later', /current\.anchors, \{ backfilled: day < current\.today \}\)/.test(strip(read('src/components/WeighInCard.tsx'))) && /backfilled: date < picture\.today/.test(strip(read('src/lib/weigh-in-proposal.ts'))))
 }
 
@@ -169,6 +185,24 @@ console.log('\n7. The review\'s small ones (the lead, 5 Dec 2026)')
   const own = strip(read('src/components/exercise/OwnWorkoutDay.tsx'))
   check('the tour\'s Start a workout stop shows the chooser and nothing in it starts', /onClickCapture=\{tourShows \? e => \{ e\.preventDefault\(\); e\.stopPropagation\(\) \} : undefined\}/.test(own) && /style=\{tourShows \? \{ pointerEvents: 'none' \} : undefined\}/.test(own))
   check('an iPhone\'s Watch app row says the watch report is there', /'Not on iPhone yet · watch report'/.test(read('src/components/ProfileScreen.tsx')) && !/: 'Android only'/.test(read('src/components/ProfileScreen.tsx')))
+}
+
+// ---------------------------------------------------------------------------
+console.log('\n8. The review\'s second round (the lead, 5 Dec 2026)')
+// ---------------------------------------------------------------------------
+{
+  check('the coach\'s cards keep the week\'s bound: a day ahead and one more than a week back are refused in words', pastDayRefusal('2026-12-06', '2026-12-05') === "That day hasn't happened yet, so there's nothing to log for it." && pastDayRefusal('2026-11-27', '2026-12-05') === PAST_DAY_TOO_FAR && pastDayRefusal('2026-11-29', '2026-12-05') === null)
+  const chat = strip(read('src/components/ChatAssistant.tsx'))
+  const steps = chat.slice(chat.indexOf('const resolveAndSaveSteps = async'), chat.indexOf('await logStepsManual(profileId, date, raw)'))
+  check('the chat\'s steps refuse at the confirm, before writing', /const refusal = pastDayRefusal\(date, activeSession\.date\)\s*if \(refusal\) return \{ text: refusal \}/.test(steps))
+  const prop = strip(read('src/lib/weigh-in-proposal.ts'))
+  const exec = prop.slice(prop.indexOf('export async function executeWeighIn'))
+  check('the coach\'s weigh-in card refuses at the confirm, before writing', /const refusal = pastDayRefusal\(payload\.date, targetsToday\(profileId\)\)\s*if \(refusal\) return/.test(exec) && exec.indexOf('pastDayRefusal(') < exec.indexOf('upsertDailyMetric('))
+  const ps = strip(read('src/components/ProfileScreen.tsx'))
+  check('the memory box reads the chat\'s symptom list first: a symptom gets the advice at once', /if \(!hurt && mentionsSymptom\(t\)\) \{ setAskingHurt\(false\); setNote\(\{ ok: true, text: RED_FLAG_ADVICE \}\); return \}/.test(ps) && ps.indexOf('mentionsSymptom(t)') < ps.indexOf('MEMORY_PAIN.test(t)) { setAskingHurt(true)'))
+  check('...and the three-way question hears twinge, throbbing, burning, stiff, torn and pulled', ['twinge', 'throbb', 'burning', 'stiff', 'torn', 'pulled'].every(w => ps.includes(w)))
+  const card = strip(read('src/components/WeighInCard.tsx'))
+  check('a delete with nothing there says so', /setUndoLine\(`Nothing to delete for \$\{dayIn\(date\)\}\.`\)/.test(card))
 }
 
 console.log(`\n${ran} checks ran.`)

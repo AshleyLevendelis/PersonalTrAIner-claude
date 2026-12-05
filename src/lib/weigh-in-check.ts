@@ -102,9 +102,22 @@ export interface WeighInReading {
   backfilled?: boolean
 }
 
-/** True when a row was written on a later day than the day it is for (its own write stamp, on the app's clock). */
-export function enteredLater(date: string, writtenOn: string | null | undefined): boolean {
-  return !!writtenOn && writtenOn > date
+/**
+ * THE ONE DEFINITION OF "TYPED LATER" (the lead's second review, 5 Dec 2026): the app and the coach's server both
+ * read it from here. A row's write stamp, moved by the person's offset from UTC (minutes east), is the LOCAL day it was
+ * typed; later than the row's own date means it was typed for an earlier day. The app passes its own offset at that
+ * instant; the server passes the one the app sent. With no stamp or no offset the answer is `unknown`: the server
+ * says true (it fails toward holding a weigh-in), the app false (a row with no stamp is one it did not write).
+ */
+export function writtenOnDate(updatedAt: string | null | undefined, utcOffsetMinutes: number | null | undefined): string | null {
+  if (!updatedAt || utcOffsetMinutes == null || !Number.isFinite(utcOffsetMinutes)) return null
+  const t = Date.parse(updatedAt)
+  if (!Number.isFinite(t)) return null
+  return new Date(t + utcOffsetMinutes * 60_000).toISOString().slice(0, 10)
+}
+export function isBackfilled(date: string, updatedAt: string | null | undefined, utcOffsetMinutes: number | null | undefined, unknown: boolean): boolean {
+  const written = writtenOnDate(updatedAt, utcOffsetMinutes)
+  return written == null ? unknown : written > date
 }
 
 /**

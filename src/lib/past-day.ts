@@ -31,3 +31,12 @@ export function isOfferedDay(date: string, today: string): boolean {
 
 /** What a save says when its day is further back than the chips offer (the lead's review, 5 Dec 2026). */
 export const PAST_DAY_TOO_FAR = "That day is more than a week back, so it can't be changed here."
+
+/**
+ * THE SAME BOUND FOR THE COACH'S CARDS (the lead's second review, 5 Dec 2026): a weigh-in or steps card confirmed days
+ * later, or naming a day ahead, is refused at the confirm in plain words. Null when the day is one the chips offer.
+ */
+export function pastDayRefusal(date: string, today: string): string | null {
+  if (isOfferedDay(date, today)) return null
+  return date > today ? "That day hasn't happened yet, so there's nothing to log for it." : PAST_DAY_TOO_FAR
+}

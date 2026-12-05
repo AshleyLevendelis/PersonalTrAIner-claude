@@ -50,6 +50,9 @@ export const SESSION_LINE = {
   restChosen: (focus: string) => `Today is a rest day, your choice. ${focus} is still on Exercise if you want it.`,
   swapped: (activity: string, focus: string) => `Today is swapped for ${activity}. ${focus} stays on the plan if you still want it.`,
   moved: (dayName: string) => `Today's session is moved to ${dayName}.`,
+  // THE WEEK IS NOT READ YET, OR ITS READ FAILED (the lead's second review): a missed or rest day would read as due, so
+  // the app says it cannot tell and starts nothing. No button.
+  unknown: "I can't check today's plan just now, so I haven't started anything. Open Exercise to see it.",
   finish: (done: number, planned: number) => `Finish today's session? ${done} of ${planned} sets logged.`,
   notRunning: "There's no session running to finish.",
 } as const
@@ -65,12 +68,12 @@ export const SESSION_LINE = {
  */
 export function sessionButtonFor(content: string): 'start' | 'open' | 'exercise' | 'finish' | null {
   const c = (content ?? '').trim()
-  if (/^Today's session: [^.]{1,80}\. Its Start is on Exercise\.$/.test(c)) return 'exercise'
-  if (/^Today's session: [^.]{1,80}\.$/.test(c)) return 'start'
-  if (/^[^.]{1,80} is already running\.$/.test(c)) return 'open'
+  if (/^Today's session: .{1,80}?\. Its Start is on Exercise\.$/.test(c)) return 'exercise'
+  if (/^Today's session: .{1,80}\.$/.test(c)) return 'start'
+  if (/^[^\n]{1,80} is already running\.$/.test(c) && !/[.!?] /.test(c)) return 'open'
   if (/^Finish today's session\? \d+ of \d+ sets logged\.$/.test(c)) return 'finish'
-  if (/^Today is (?:marked missed|a rest day, your choice)\. [^.]{1,80} is still on Exercise if you want it\.$/.test(c)) return 'exercise'
-  if (/^Today is swapped for [^.]{1,80}\. [^.]{1,80} stays on the plan if you still want it\.$/.test(c)) return 'exercise'
+  if (/^Today is (?:marked missed|a rest day, your choice)\. .{1,80} is still on Exercise if you want it\.$/.test(c)) return 'exercise'
+  if (/^Today is swapped for .{1,80}?\. .{1,80} stays on the plan if you still want it\.$/.test(c)) return 'exercise'
   return null
 }
 
@@ -90,6 +93,8 @@ export interface SessionNow {
   dueDatePauseLine?: string | null
   /** Today's session was moved to another day. */
   movedTo?: string | null
+  /** The week has not been read from the server this time (loading, or its read failed): nothing is started. */
+  unknown?: boolean
 }
 
 /** The line for an ask, from what the session is doing now. */
@@ -97,6 +102,7 @@ export function sessionLineFor(ask: SessionAsk, now: SessionNow): string {
   if (ask === 'finish') return now.status === 'running' ? SESSION_LINE.finish(now.done, now.planned) : SESSION_LINE.notRunning
   if (now.status === 'finished') return SESSION_LINE.done
   if (now.status === 'running' && now.focus) return SESSION_LINE.running(now.focus)
+  if (now.unknown) return SESSION_LINE.unknown
   const focus = now.focus ?? "Today's session"
   switch (now.blockedBy ?? null) {
     case 'paused': return now.dueDatePauseLine || SESSION_LINE.paused
