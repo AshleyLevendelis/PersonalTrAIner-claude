@@ -130,10 +130,20 @@ console.log('\n3. Steps and the water target')
   check('...and the steps error is rendered on the tab that logs them',
     /\{stepsError && </.test(stepsHost))
 
-  const water = handlerBody(nutrition, 'const handleSaveWaterTarget')
+  // RE-ANCHORED 4 Dec 2026 (batch 1): one save for the Targets box and the water sheet's −/+.
+  const water = handlerBody(nutrition, 'const saveWaterTarget')
   check('saving the water target is guarded', /try \{/.test(water) && /catch/.test(water))
   check('...and puts the old target back on failure', /setWaterTarget\(previous\)/.test(water))
   check('the error is actually rendered somewhere', /\{entryError && \(/.test(nutrition))
+  // THE WATER SHEET AND THE FOOD SHEET (batch 1, 4 Dec 2026): each write is guarded and its failure is drawn.
+  const waterSheet = stripComments(readFileSync(join(ROOT, 'src/components/nutrition/WaterSheet.tsx'), 'utf8'))
+  check('the water sheet says when the target did not save', /if \(!\(await onSaveTarget\(next\)\)\) setTargetError\(/.test(waterSheet) && /\{targetError && </.test(waterSheet))
+  check('...and when a log, a removal or an Undo did not', (waterSheet.match(/catch \(err\) \{[\s\S]{0,120}setError\(/g) ?? []).length === 3 && /\{error && </.test(waterSheet))
+  const foodSheet = stripComments(readFileSync(join(ROOT, 'src/components/nutrition/FoodLogSheet.tsx'), 'utf8'))
+  // RE-ANCHORED (batch 1 review): log, change and removal are local-first now, so what can fail is the phone's own
+  // save; both catches say so, and the error is drawn.
+  check('the food sheet says when a log, a change or a removal did not save', (foodSheet.match(/catch \(err\) \{[\s\S]{0,240}setError\(/g) ?? []).length === 2 && /\{errorLine\}/.test(foodSheet))
+  check('...and an Undo that did not reach the server says so', /setFoodUndoFailed\(!ok\)/.test(nutrition))
 }
 
 console.log('\n3b. Logging steps from chat')

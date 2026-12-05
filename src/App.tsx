@@ -3220,6 +3220,8 @@ function App() {
       localStorage.removeItem('fitplan_watch_sets')
       // A watch End waiting for the OLD plan's session: never finishes the new plan's.
       localStorage.removeItem('fitplan_watch_finish')
+      // The OLD person's recent foods on Nutrition's + sheet (batch 1): never offered to the next one.
+      localStorage.removeItem('fitplan_recent_foods_v1')
       setProfile(null)
       setMacros(null)
       // Per-profile derived state — leaving this set leaked the previous

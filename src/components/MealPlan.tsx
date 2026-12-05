@@ -2,7 +2,8 @@ import { useShowNumbers } from '@/lib/show-numbers'
 import { TesterReportFlag } from '@/components/TesterButtons'
 import { dayLineFor, isFreestyle, isFreestyleDay, FREESTYLE_WORDS, type FreestyleController } from '@/lib/freestyle'
 import { ELSEWHERE_WORDS, elsewhereState, isCookedElsewhere } from '@/lib/meals-elsewhere'
-import { useEffect, useRef, useState, Suspense, useMemo } from 'react'
+import { useEffect, useRef, useState, Suspense, useMemo, Fragment } from 'react'
+import { ExtrasRows, useExtras } from '@/components/nutrition/ExtrasRows'
 import { createPortal } from 'react-dom'
 import type { ReactNode } from 'react'
 import { lazyWithReload } from '@/lib/chunk-reload'
@@ -287,6 +288,7 @@ export function MealPlan({
   // only void the copy it could see. loggedEventsBySlot owns the grouping now
   // and keeps all of them; see its comment.
   const [loggedBySlot, setLoggedBySlot] = useState<Partial<Record<MealSlotName, MealEventRecord[]>>>({})
+  const extras = useExtras(profileId, date)
   // THE MEALS DRAWN, and the ones drawn as empty: the meals the profile serves (meal-sections.ts, mealRowsFor).
   const { listed: activeSlots, empty: emptySlots } = mealRowsFor({
     order: SLOT_ORDER, pools, serves: expectedSlots, snacksUnset: includeSnacks == null,
@@ -750,7 +752,17 @@ export function MealPlan({
             old list showed is gone: every row opens the recipe sheet (3b) with every control it had. "Log something
             else" is the round + on the "Today's meals" row above (NutritionDisplay). An upcoming day is one plain
             list. */}
-        {activeSlots.map(slot => rowFor(slot, eatenSlots.includes(slot) ? 'eaten' : slot === upNextSlot ? 'upnext' : 'later'))}
+        {activeSlots.map(slot => (
+          <Fragment key={slot}>
+            {rowFor(slot, eatenSlots.includes(slot) ? 'eaten' : slot === upNextSlot ? 'upnext' : 'later')}
+            {/* WHAT HE LOGGED HIMSELF UNDER THIS MEAL (batch 1, 4 Dec 2026): extras from the + on "Today's meals". */}
+            {!upcoming && profileId && date && <ExtrasRows profileId={profileId} date={date} slot={slot} slots={activeSlots} events={extras[slot] ?? []} />}
+          </Fragment>
+        ))}
+        {/* An extra under a meal this day does not serve (snacks switched off since) is still drawn, never lost. */}
+        {!upcoming && profileId && date && (Object.keys(extras) as MealSlotName[]).filter(sl => !activeSlots.includes(sl)).map(sl => (
+          <ExtrasRows key={`x-${sl}`} profileId={profileId} date={date} slot={sl} slots={activeSlots} events={extras[sl] ?? []} />
+        ))}
         {/* Surfacing round — a per-slot Retry is a dead end while a
             restriction is unrecognised (every retry fails identically), and
             showing four of them would restate the false promise the top

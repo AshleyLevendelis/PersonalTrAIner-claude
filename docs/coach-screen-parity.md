@@ -28,9 +28,9 @@ it is wrong.
 | `ban_exercise` | SCREEN | The exercise row's menu. Wired to chat 14 Sep 2026; it was the last screen-only capability. |
 | `check_off_grocery_item` | SCREEN | Tapping an item on the grocery list. |
 | `remove_from_grocery_list` | SCREEN | Swiping or deleting an item on the grocery list (and its Undo). |
-| `log_meal` | SCREEN | Nutrition → the meal's log control. |
+| `log_meal` | SCREEN | Nutrition → the meal's log control, and since 4 Dec 2026 (batch 1) the round + on "Today's meals" → "Log food or a drink": search the food list, an amount in the food's own units, the meal it goes under, or "It's not listed" with his own numbers. Same meal ledger (an extra under the meal he picks); the pencil on an extra changes or removes it, with Undo. |
 | `log_steps` | SCREEN | Home → Today so far. |
-| `log_water` | SCREEN | Home → Today so far. |
+| `log_water` | SCREEN | Nutrition → "+ Water" → the water sheet (since 4 Dec 2026, batch 1; Home has logged no water since 17 Oct 2026): any amount in ml, cups, glasses or UK fl oz, today's list with a remove on each and an Undo for the last few, and the daily target. The coach has no tool for the target: SCREEN ONLY. |
 | `log_weight` | SCREEN | Home → the weigh-in row. |
 | `log_workout` | SCREEN | Exercise → the set grid. |
 | `log_workout_session` | SCREEN | Exercise → finish session. |
@@ -98,7 +98,10 @@ it is wrong.
 
 ## Things the screen can do that the coach cannot
 
-**Twelve screen-only, as of 28 Nov 2026** (saying how a lift felt left that day, the coach's `propose_lift_effort`; "Train anyway" left that day, the coach's `propose_train_today`; deleting a walk's route joined that day; picking up a workout the watch
+**Sixteen screen-only, as of 4 Dec 2026**, re-derived from the bullets that day: the water target joined (batch 1),
+and two bullets added since 28 Nov (changing one exercise's sets, reps or weight; the bodyweight added-weight offer)
+had not moved the count, the failure named below, a fourth time. The three switches of the freestyle bullet count as
+three. Before that: **Twelve screen-only, as of 28 Nov 2026** (saying how a lift felt left that day, the coach's `propose_lift_effort`; "Train anyway" left that day, the coach's `propose_train_today`; deleting a walk's route joined that day; picking up a workout the watch
 recorded on 26 Nov; the macro MODE
 was taken out on 25 Nov, his "Take it out": one method, the split's choices kept) — the pre-session tightness check,
 macro split, logging a build-up set, logging a drop set,
@@ -123,6 +126,9 @@ been wrong twice — "None" while tightness shipped, then "One" while three more
 sat listed underneath it. Both times somebody edited a bullet and left the
 header alone. Count what is below before trusting what is here.
 
+- **The daily water target.** `screen only`, since the water target existed (Targets & plan settings); since 4 Dec 2026
+  (batch 1, his "Can they change their water target?") also on the water sheet "+ Water" opens, in litres and cups.
+  The coach logs water (`log_water`) and has no tool to set the target; its app map says where the control is.
 - **Picking up a workout the watch recorded.** `screen only`, added 26 Nov 2026 with the feature (his brief that day;
   `src/lib/watch-workouts.ts`): Home → "From your watch", in the phone app with Profile's switch on. The offer is made
   from the phone's own health store, which the coach's server cannot read, so the coach cannot make it; what it CAN do

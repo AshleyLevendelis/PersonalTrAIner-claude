@@ -76,7 +76,8 @@ function foodFacts(rows: { date: string; event_type: string; macros: { protein?:
   let mealLoggedRecently = false;
   for (const r of rows) {
     if (r.date === today) {
-      if (EATEN.has(r.event_type) || r.event_type === "skipped") mealsAccountedToday++;
+      // An extra (a coffee logged from Nutrition's +) counts in the day's protein, never as a meal accounted for.
+      if ((EATEN.has(r.event_type) && r.event_type !== "extra") || r.event_type === "skipped") mealsAccountedToday++;
       if (EATEN.has(r.event_type)) proteinEatenToday += Number(r.macros?.protein ?? 0) || 0;
     } else if (r.date < today) {
       mealLoggedRecently = true;

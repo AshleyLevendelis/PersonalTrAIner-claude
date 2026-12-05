@@ -67,9 +67,19 @@ export interface TodayLedger {
 
 interface PendingEvent extends MealEventRecord {
   attempts: number
+  /** Set (and kept on the phone) the moment its insert is first sent. A log that has left the phone may be on the
+   *  server even when no reply came back, so its removal is always sent (the lead's re-review, 1A). */
+  sent?: boolean
 }
 
 const PENDING_KEY = 'fitplan_mealevent_pending_v1'
+/**
+ * QUEUED VOIDS (batch 1 review, 4 Dec 2026): a removal is local-first like a log. The event leaves every reader at
+ * once, the void is kept on the phone until the server takes it, and it is sent only after the event's own insert has
+ * landed, so a removal tapped while the log is still sending can never be overtaken by it (the in-flight race), and a
+ * removal offline is not refused. Used by the extras' remove, edit and Undo.
+ */
+const VOID_KEY = 'fitplan_mealevent_voids_v1'
 const DEAD_LETTER_KEY = 'fitplan_mealevent_deadletter_v1'
 const MAX_ATTEMPTS = 8
 
@@ -86,12 +96,47 @@ function loadPending(): PendingEvent[] {
   }
 }
 
-function savePending(items: PendingEvent[]): void {
+/**
+ * `strict` for a write he made (a log, a removal): a phone that cannot store it THROWS, so the screen says it did not
+ * save (the lead's re-review, 1D: this used to claim an in-memory copy that never existed). The flush's own
+ * bookkeeping is not strict: losing it means a retry, never a lost entry.
+ */
+function savePending(items: PendingEvent[], strict = false): void {
   try {
     localStorage.setItem(PENDING_KEY, JSON.stringify(items))
-  } catch {
-    // localStorage unavailable — the event still lives in memory this session.
+  } catch (err) {
+    if (strict) throw err
   }
+}
+
+interface PendingVoid { clientId: string; attempts: number; profileId?: string; label?: string }
+const VOID_DEAD_KEY = 'fitplan_mealevent_voids_dead_v1'
+function loadVoidDead(): PendingVoid[] {
+  try { return JSON.parse(localStorage.getItem(VOID_DEAD_KEY) ?? '[]') } catch { return [] }
+}
+function saveVoidDead(items: PendingVoid[]): void {
+  try { localStorage.setItem(VOID_DEAD_KEY, JSON.stringify(items)) } catch { /* shown again on the next failure */ }
+}
+/** Removals that have landed this session: a day read that left before one landed must not bring it back (1F). */
+const landedVoids = new Set<string>()
+function loadVoids(): PendingVoid[] {
+  try {
+    const raw = localStorage.getItem(VOID_KEY)
+    return raw ? JSON.parse(raw) : []
+  } catch {
+    return []
+  }
+}
+function saveVoids(items: PendingVoid[], strict = false): void {
+  try {
+    localStorage.setItem(VOID_KEY, JSON.stringify(items))
+  } catch (err) {
+    if (strict) throw err
+  }
+}
+/** Hidden from every reader: removals waiting to be sent, and those that have landed this session. */
+function queuedVoidIds(): Set<string> {
+  return new Set([...loadVoids().map(v => v.clientId), ...landedVoids])
 }
 
 function loadDeadLetter(): PendingEvent[] {
@@ -180,7 +225,7 @@ export function recordMealEvent(input: RecordMealEventInput): MealEventRecord {
     clientId: generateClientId(),
     createdAt: new Date().toISOString(),
   }
-  savePending([...loadPending(), { ...record, attempts: 0 }])
+  savePending([...loadPending(), { ...record, attempts: 0 }], true)
   // BEFORE the flush, not after: the flush is async and may not even start
   // (offline, or one already in flight), and the thing the screen needs to
   // know — this meal counts now — is already true.
@@ -192,7 +237,7 @@ export function recordMealEvent(input: RecordMealEventInput): MealEventRecord {
 export function flushPending(): Promise<void> {
   if (flushPromise) return flushPromise
   if (typeof navigator !== 'undefined' && !navigator.onLine) return Promise.resolve()
-  if (loadPending().length === 0) return Promise.resolve()
+  if (loadPending().length === 0 && loadVoids().length === 0) return Promise.resolve()
   flushPromise = doFlush().finally(() => { flushPromise = null })
   return flushPromise
 }
@@ -201,11 +246,75 @@ async function doFlush(): Promise<void> {
   try {
     await syncPass()
   } finally {
-    if (loadPending().length > 0) scheduleRetry()
+    if (loadPending().length > 0 || loadVoids().length > 0) scheduleRetry()
   }
 }
 
+/** The insert being sent right now, so a void of it waits for it to land (voidMealEvent). */
+let inFlightId: string | null = null
+
 async function syncPass(): Promise<void> {
+  await syncInserts()
+  await syncVoids()
+}
+
+/** A void the server refused for good. A sign-in error (PGRST3xx) is not: it is retried after the session refreshes. */
+function voidIsPermanent(err: { code?: string } | null): boolean {
+  const code = err?.code ?? ''
+  if (code.startsWith('PGRST3')) return false
+  return isPermanentError(err)
+}
+
+/** Queued voids, each only once its event's own insert has left the queue (landed, dead-lettered, or never sent). */
+async function syncVoids(): Promise<void> {
+  for (const v of loadVoids()) {
+    if (loadPending().some(e => e.clientId === v.clientId)) continue
+    const { error } = await supabase.from('meal_events').update({ voided_at: new Date().toISOString() }).eq('client_id', v.clientId)
+    if (!error) {
+      // The remembered server half still holds the event as it was read; once the void has landed it would come back
+      // the moment it left the queue (found by verify:self-logging). Take it out of every remembered day.
+      for (const [k, evs] of serverEventCache) if (evs.some(e => e.clientId === v.clientId)) serverEventCache.set(k, evs.filter(e => e.clientId !== v.clientId))
+      landedVoids.add(v.clientId)
+      saveVoids(loadVoids().filter(x => x.clientId !== v.clientId))
+      consecutiveFailures = 0
+      notifyListeners()
+      continue
+    }
+    const bumped = { ...v, attempts: v.attempts + 1 }
+    if (voidIsPermanent(error) || bumped.attempts >= MAX_ATTEMPTS) {
+      // ON THE BADGE, never thrown away (1C): the food comes back on screen, because the server still has it.
+      console.error(`meal_events void not taken (${error.code ?? 'network'})`, error.message)
+      saveVoidDead([...loadVoidDead().filter(x => x.clientId !== v.clientId), bumped])
+      saveVoids(loadVoids().filter(x => x.clientId !== v.clientId))
+      notifyListeners()
+    } else {
+      saveVoids(loadVoids().map(x => (x.clientId === v.clientId ? bumped : x)))
+      consecutiveFailures += 1
+    }
+  }
+}
+
+/**
+ * Takes a logged event off, local-first (batch 1 review). It leaves the ledger, the snapshot and the eaten-by-day
+ * reads at once and the void is sent when it can be: never refused offline, never before its own insert lands. Only a
+ * log that has NEVER left the phone is dropped with its insert; one that has been sent even once may be on the server
+ * whatever reply came back (a lost reply, a reload mid-send), so its removal is always sent (the lead's re-review, 1A).
+ * Throws when the phone cannot store it, so the screen can say so (1D).
+ */
+export function queueVoidMealEvent(clientId: string): void {
+  const pending = loadPending()
+  const own = pending.find(e => e.clientId === clientId)
+  if (own && !own.sent && inFlightId !== clientId) {
+    savePending(pending.filter(e => e.clientId !== clientId), true)
+  } else if (!loadVoids().some(v => v.clientId === clientId)) {
+    const known = own ?? [...serverEventCache.values()].flat().find(e => e.clientId === clientId)
+    saveVoids([...loadVoids(), { clientId, attempts: 0, profileId: known?.profileId, label: known?.mealName }], true)
+  }
+  notifyListeners()
+  void flushPending()
+}
+
+async function syncInserts(): Promise<void> {
   // Reload fresh each iteration so events queued mid-flush still drain, and
   // skip transient failures for the rest of the pass — no op ever blocks
   // the ones behind it (the set-log store's poison-pill lesson).
@@ -215,6 +324,8 @@ async function syncPass(): Promise<void> {
     const next = queue[0]
     if (!next) return
 
+    inFlightId = next.clientId
+    if (!next.sent) savePending(loadPending().map(e => (e.clientId === next.clientId ? { ...e, sent: true } : e)))
     const { error } = await supabase.from('meal_events').insert({
       profile_id: next.profileId,
       date: next.date,
@@ -226,6 +337,7 @@ async function syncPass(): Promise<void> {
       client_id: next.clientId,
       created_at: next.createdAt,
     })
+    inFlightId = null
 
     if (!error || error.code === '23505') {
       // Synced — or already synced by an earlier retry (unique client_id
@@ -235,11 +347,19 @@ async function syncPass(): Promise<void> {
       // the snapshot on this very notification dropped the meal it had just logged ("Next" under a meal eaten).
       const cached = serverEventCache.get(cacheKey(next.profileId, next.date))
       if (cached && !cached.some(e => e.clientId === next.clientId)) {
-        const { attempts: _attempts, ...synced } = next
+        const { attempts: _attempts, sent: _sent, ...synced } = next
         serverEventCache.set(cacheKey(next.profileId, next.date), [...cached, synced])
       }
       savePending(loadPending().filter(e => e.clientId !== next.clientId))
       consecutiveFailures = 0
+      notifyListeners()
+      continue
+    }
+
+    // A LOG HE HAS ALREADY REMOVED is never dead-lettered (the lead's re-review, 1B): a Retry on the badge would bring
+    // back food he took off. It leaves the queue, and its void (now free to go) is sent whatever happened to it.
+    if ((isPermanentError(error) || next.attempts + 1 >= MAX_ATTEMPTS) && loadVoids().some(v => v.clientId === next.clientId)) {
+      savePending(loadPending().filter(e => e.clientId !== next.clientId))
       notifyListeners()
       continue
     }
@@ -253,7 +373,8 @@ async function syncPass(): Promise<void> {
     }
 
     // Transient: bump attempts (dead-letter past the cap) and move on.
-    const bumped = { ...next, attempts: next.attempts + 1 }
+    // `sent` kept: `next` was read before it was marked, and a lost reply is exactly the case it exists for (1A).
+    const bumped = { ...next, sent: true, attempts: next.attempts + 1 }
     if (bumped.attempts >= MAX_ATTEMPTS) {
       saveDeadLetter([...loadDeadLetter(), bumped])
       savePending(loadPending().filter(e => e.clientId !== next.clientId))
@@ -267,7 +388,7 @@ async function syncPass(): Promise<void> {
 }
 
 export function getDeadLetterCount(): number {
-  return loadDeadLetter().length
+  return loadDeadLetter().length + loadVoidDead().length
 }
 
 // ---------------------------------------------------------------------------
@@ -286,7 +407,15 @@ export interface MealDeadLetterSummary {
 }
 
 export function getDeadLetterItems(): MealDeadLetterSummary[] {
-  return loadDeadLetter().map(e => ({
+  // A removal the server would not take is on the badge too (1C), its id marked so Retry and Discard know it.
+  const voids = loadVoidDead().map(v => ({
+    clientId: `void:${v.clientId}`,
+    label: `Taking off ${v.label ?? 'a logged food'}`,
+    date: '',
+    errorMessage: "Wouldn't sync",
+    failedAt: new Date(0).toISOString(),
+  }))
+  return [...voids, ...loadDeadLetter().map(e => ({
     clientId: e.clientId,
     label: e.mealName || e.slot || 'Meal',
     date: e.date,
@@ -295,10 +424,20 @@ export function getDeadLetterItems(): MealDeadLetterSummary[] {
     // honest; inventing a cause would not be.
     errorMessage: "Wouldn't sync",
     failedAt: e.createdAt,
-  }))
+  }))]
 }
 
 export function retryDeadLetterItem(clientId: string): void {
+  if (clientId.startsWith('void:')) {
+    const id = clientId.slice(5)
+    const v = loadVoidDead().find(x => x.clientId === id)
+    if (!v) return
+    saveVoidDead(loadVoidDead().filter(x => x.clientId !== id))
+    saveVoids([...loadVoids().filter(x => x.clientId !== id), { ...v, attempts: 0 }])
+    notifyListeners()
+    void flushPending()
+    return
+  }
   const items = loadDeadLetter()
   const item = items.find(e => e.clientId === clientId)
   if (!item) return
@@ -309,6 +448,7 @@ export function retryDeadLetterItem(clientId: string): void {
 }
 
 export function discardDeadLetterItem(clientId: string): void {
+  if (clientId.startsWith('void:')) saveVoidDead(loadVoidDead().filter(x => x.clientId !== clientId.slice(5)))
   saveDeadLetter(loadDeadLetter().filter(e => e.clientId !== clientId))
   notifyListeners()
 }
@@ -376,8 +516,9 @@ function cacheKey(profileId: string, date: string): string {
 function mergeEvents(serverEvents: MealEventRecord[], profileId: string, date: string): MealEventRecord[] {
   const seen = new Set(serverEvents.map(e => e.clientId))
   const localOnly = loadPending().filter(e => e.profileId === profileId && e.date === date && !seen.has(e.clientId))
+  const voids = queuedVoidIds()
   return [...serverEvents, ...localOnly]
-    .filter(e => !locallyVoided.has(e.clientId))
+    .filter(e => !locallyVoided.has(e.clientId) && !voids.has(e.clientId))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
 }
 
@@ -441,7 +582,7 @@ export async function getTodayLedger(
     // A FAILED READ IS NOT "NOTHING EATEN" (8 Nov 2026, QA round 3): the error came back as data null, was read as no
     // events and CACHED, so offline a logged breakfast dropped out of the day ("1 of 4 meals") and showed as Next.
     if (error) throw error
-    serverEvents = (data ?? []).map(row => ({
+    serverEvents = (data ?? []).filter(row => !landedVoids.has(row.client_id)).map(row => ({
       profileId,
       date: row.date,
       slot: row.slot,
@@ -511,7 +652,7 @@ export async function getEatenProteinByDate(
   return Object.fromEntries(Object.entries(byDay).map(([d, v]) => [d, v.protein]))
 }
 
-/** What was logged as eaten on one day: the four numbers and how many entries made them. */
+/** What was logged as eaten on one day: the four numbers, and how many MEALS (an extra counts in the numbers, never as a meal). */
 export interface EatenDay { kcal: number; protein: number; carbs: number; fat: number; meals: number }
 
 /**
@@ -556,14 +697,16 @@ export async function getEatenByDate(
 
   const byDate: Record<string, EatenDay> = {}
   for (const date of dates) byDate[date] = { kcal: 0, protein: 0, carbs: 0, fat: 0, meals: 0 }
+  const voids = queuedVoidIds()
   for (const e of [...serverEvents, ...localOnly]) {
-    if (!isEatenEvent(e)) continue
+    if (!isEatenEvent(e) || voids.has(e.clientId)) continue
     const d = byDate[e.date] ?? (byDate[e.date] = { kcal: 0, protein: 0, carbs: 0, fat: 0, meals: 0 })
     d.kcal += e.macros?.kcal ?? 0
     d.protein += e.macros?.protein ?? 0
     d.carbs += e.macros?.carbs ?? 0
     d.fat += e.macros?.fat ?? 0
-    d.meals += 1
+    // AN EXTRA IS NEVER A MEAL EATEN (batch 1 review): it counts in the day's numbers, not in its meals.
+    if (e.eventType !== 'extra') d.meals += 1
   }
   return byDate
 }
@@ -773,6 +916,9 @@ export async function voidMealEvent(clientId: string): Promise<boolean> {
   // (or failing outright, offline) changes nothing. An event that is not in
   // the queue has synced, and then the server's answer is the only thing that
   // decides whether the meal is really unlogged.
+  // A VOID OF AN INSERT BEING SENT RIGHT NOW waits for it to land (batch 1 review): otherwise the UPDATE could reach the
+  // server first, match nothing, and the insert land afterwards still counting.
+  if (inFlightId === clientId && flushPromise) await flushPromise.catch(() => undefined)
   const pending = loadPending()
   const wasPendingOnly = pending.some(e => e.clientId === clientId)
   savePending(pending.filter(e => e.clientId !== clientId))
@@ -847,12 +993,33 @@ export function loggedEventsBySlot(events: MealEventRecord[]): Partial<Record<Me
   const bySlot: Partial<Record<MealSlotName, MealEventRecord[]>> = {}
   for (const e of events) {
     if (!e.slot) continue
-    if (e.eventType !== 'confirmed' && e.eventType !== 'extra') continue
+    // AN EXTRA IS NOT THE MEAL (batch 1, 4 Dec 2026): a banana logged under Snack from Nutrition's + counts in the
+    // day's totals (isEatenEvent) and never marks the planned snack eaten. extrasBySlot below draws it.
+    if (e.eventType !== 'confirmed') continue
     const bucket = bySlot[e.slot]
     if (bucket) bucket.push(e)
     else bySlot[e.slot] = [e]
   }
   return bySlot
+}
+
+/** The extras logged under each meal (Nutrition's "Log food or a drink"), oldest first. */
+export function extrasBySlot(events: MealEventRecord[]): Partial<Record<MealSlotName, MealEventRecord[]>> {
+  const bySlot: Partial<Record<MealSlotName, MealEventRecord[]>> = {}
+  for (const e of events) {
+    if (!e.slot || e.eventType !== 'extra') continue
+    ;(bySlot[e.slot] ??= []).push(e)
+  }
+  return bySlot
+}
+
+/**
+ * A FOOD OR DRINK HE LOGS HIMSELF (batch 1, 4 Dec 2026, his "Build as shown"): an 'extra' event under the meal he
+ * picked, on the same local-first queue the chat's log_meal writes through, so the rings, Home and the coach's day
+ * totals move at once, offline included. voidMealEvent is its remove and its Undo.
+ */
+export function logExtraFood(profileId: string, date: string, slot: MealSlotName, mealName: string, macros: MealMacros): MealEventRecord {
+  return recordMealEvent({ profileId, date, slot, eventType: 'extra', mealName, macros, source: 'manual' })
 }
 
 /**
