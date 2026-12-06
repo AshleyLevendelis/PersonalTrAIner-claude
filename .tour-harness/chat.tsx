@@ -193,6 +193,17 @@ if (SWAP_LIVE) {
   }
   ;(window as unknown as Record<string, unknown>).__week1First = mesocycle[0].days.map(d => d.exercises.find(e => !isMovementPrepRow(e))?.name ?? null)
 }
+// ?cardioOn=Saturday — A CARDIO SESSION ALREADY ON A DAY (6 Dec 2026, his live chat: Wednesday held assault bike rounds
+// and the coach carded the same again). INPUT only: the session on the day; what the chat does with a card for it is the app's.
+const CARDIO_ON = new URLSearchParams(location.search).get('cardioOn')
+if (CARDIO_ON) {
+  for (const w of mesocycle) {
+    const row = w.days.find(d => d.day === CARDIO_ON)
+    const planned = { activity: 'Assault Bike Rounds', duration: 16, targetRpe: 8 }
+    if (row) { row.exercises = []; row.focus = 'Assault Bike Rounds'; row.plannedActivity = planned }
+    else w.days.push({ day: CARDIO_ON, focus: 'Assault Bike Rounds', exercises: [], plannedActivity: planned } as never)
+  }
+}
 resetRandomSource()
 const macros: MacroTargets | null = computeTargets(profile)
 

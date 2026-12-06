@@ -851,6 +851,12 @@ export interface ChatMessage {
    * coach is sent (chat-plan-context.ts, stampTurnOutcome).
    */
   outcome?: import('./chat-plan-context').TurnOutcome
+  /**
+   * WHAT THE BUBBLE SHOWS once its card was applied (6 Dec 2026, his live chat: "Want me to put...?" stayed on screen
+   * above its own "Scheduled" receipt, a question still asking after the answer). The offer's question is left out;
+   * `content` keeps it for the coach's history, stamped with the outcome. Absent: the bubble shows `content`.
+   */
+  shownContent?: string
 }
 
 // ReplaceFoodAction/ReplaceExerciseAction are gone — categorically

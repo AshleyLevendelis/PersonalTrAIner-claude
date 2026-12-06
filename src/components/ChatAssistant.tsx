@@ -1,7 +1,7 @@
 import { Fragment, useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, type ReactNode } from 'react'
 import { offerWordsProblem, exchangeUserTurns, scopeChoiceNeeded, asksToPause } from '@/lib/offer-rules'
 import { SYMPTOM_WORDS } from '@/lib/symptom-words'
-import { dayAndDate, justDayLabel } from '@/lib/offer-text'
+import { dayAndDate, justDayLabel, withoutOfferWords } from '@/lib/offer-text'
 import { dayArgInHisWords, liftMissingToday } from '@/lib/said-day'
 import { bestFor } from '@/lib/hold-best'
 import { sportToOffer, sportIsOtherTraining, alreadyNoted } from '@/lib/sport-offer'
@@ -246,7 +246,8 @@ import { pausedForDueDateOf } from '@/lib/plan-pause'
 import { cardioDaysContextLine, cardioDaysTurn, readCardioDaysChip } from '@/lib/cardio-days-advice'
 import { recommendationsContextLine, refusalTurn } from '@/lib/refusal-turn'
 import { conditioningContextLine, conditioningFullWeek, conditioningTurn, conditioningWeekFor, weekShapeFrom } from '@/lib/conditioning-week'
-import { CONDITIONING_BUTTONS } from '@/lib/sport-conditioning-ask'
+import { alreadyPlannedLine, hardNextToClass, sameSessionOnDay } from '@/lib/cardio-card-checks'
+import { CONDITIONING_BUTTONS, asksSportConditioning } from '@/lib/sport-conditioning-ask'
 
 /** The app's own kind for "Add these to my plan" under its conditioning answer; built as a cardio-session card. */
 const CONDITIONING_WEEK_KIND = 'app_conditioning_week'
@@ -5294,6 +5295,15 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       return { refusal: `${on.sayDay} already has a session on it — do you want this instead of that one, or on a different day?` }
     }
 
+    // THE SAME SESSION ON THE SAME DAY IS NEVER OFFERED (6 Dec 2026, his live chat: "Assault Bike Rounds on Wednesday"
+    // replacing the assault bike rounds already on Wednesday). It is already there; when he has a sport, the app's
+    // conditioning week is offered instead. A different dose he asked for is a change, and the card says so.
+    const same = sameSessionOnDay(day.plannedActivity, activity, userSaid)
+    if (same.same && !same.change) {
+      const there = alreadyPlannedLine(on.sayDay, prescriptionLine(day.plannedActivity!))
+      const hasSport = (profile.concurrent_activities ?? []).some(activityCountsAsLoad)
+      return { refusal: hasSport ? `${there}\n\n${conditioningTurn(profile, weekShapeFrom(week))}` : there }
+    }
     const reason = typeof rawArgs.reason === 'string' && rawArgs.reason.trim() ? rawArgs.reason.trim() : undefined
     const wasRest = !day.plannedActivity
     // THE ROUNDS HE SAID YES TO (23 Nov 2026): the coach's own three numbers, else the intervals its last reply
@@ -5329,12 +5339,20 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         implications: [
           { severity: 'info', text: SCOPE.restOfBlock },
           ...(rounds ? [{ severity: 'info' as const, text: PLANNED_ROUNDS_WORDS.onTheCard }] : []),
-          ...(wasRest ? [] : [{ severity: 'warn' as const, text: `This replaces the ${day.focus.toLowerCase()} that was on ${day.day}.` }]),
+          ...(wasRest ? [] : [{ severity: 'warn' as const, text: same.same ? `This changes the ${day.focus.toLowerCase()} already on ${day.day}.` : `This replaces the ${day.focus.toLowerCase()} that was on ${day.day}.` }]),
+          // A HARD SESSION NEXT TO ONE OF HIS CLASSES SAYS SO (cardio-card-checks.ts): advise, then allow.
+          ...(() => { const near = hardNextToClass(day.day, targetRpe, profile.concurrent_activities); return near ? [{ severity: 'warn' as const, text: near }] : [] })(),
         ],
         rationale: reason,
         reversible: true,
       },
     }
+  }
+
+  /** His words ask for more conditioning for his sport (sport-conditioning-ask.ts), read against his own sports. */
+  const sportConditioningAsk = (said: string | null | undefined): boolean => {
+    const sports = profile.concurrent_activities ?? []
+    return asksSportConditioning(said ?? '', sports.map(a => a.name ?? '').filter(Boolean), sports.some(a => (a.days ?? []).length > 0))
   }
 
   /**
@@ -8197,6 +8215,11 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         const cw = buildConditioningWeekProposal()
         if ('refusal' in cw) refusal = cw.refusal
         else { built = { scopeKey: cw.scopeKey, preconditions: cw.preconditions, payload: cw.payload as unknown as Record<string, unknown>, preImage: cw.preImage, diff: cw.diff }; kindOverride = 'propose_cardio_session' }
+      } else if (result.proposal.kind === 'propose_cardio_session' && result.proposal.rawArgs && sportConditioningAsk(userSaid)) {
+        // A SPORT-CONDITIONING ASK IS ANSWERED WITH THE APP'S CONDITIONING WEEK, NEVER ONE CARDED SESSION (6 Dec 2026, his
+        // "I want to fit some cardio in to improve my mauy thai cardio" got one card for the day that already held it).
+        // The coach's server answers it before the model once deployed; this holds the same rule on the phone.
+        refusal = conditioningTurn(profile, weekShapeFrom(mesocycle.find(w => w.week_number === activeSession.liveWeek)))
       } else if (result.proposal.kind === 'propose_cardio_session' && result.proposal.rawArgs) {
         // userSaid, not the tool's quote: see buildCardioSessionProposal.
         const cardio = buildCardioSessionProposal(result.proposal.rawArgs, userSaid)
@@ -8672,6 +8695,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         diff: built.diff,
       })
       const pendingAction: ChatPendingActionView = { id: row.id, kind: row.kind, status: row.status, diff: row.diff, expiresAt: row.expires_at }
+      // ONE OFFER, ONE CARD (6 Dec 2026, his live chat: the coach re-sent the same offer, the store handed back the open
+      // row, and two cards shared it; Apply on one left the other asking "Want me to put...?" beside its receipt). The
+      // newest turn carries the card; the older message loses its buttons and its question (the coach's history keeps both).
+      setMessages(prev => prev.map(m => m.pendingAction?.id === row.id ? { ...m, pendingAction: undefined, shownContent: withoutOfferWords(m.content, describeProposalClientSide(m.pendingAction)) } : m))
       // THE OFFER THIS ONE REPLACED goes grey now, not at its next tap (QA walk N1): one live offer per thing on screen.
       if (row.supersededId) {
         const old = row.supersededId
@@ -8912,9 +8939,16 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     // could escape by accident, since declining needs no tool call at all).
     // AS A REPLY, ONLY THE OFFER IT REPLIES TO (22 Nov 2026): a "yes" to an older message is the coach's to read,
     // never a tap on whichever offer is newest.
-    const openPendingIdx = offerAnsweredBy(messages, reply)
+    const answeredIdx = offerAnsweredBy(messages, reply)
+    // A NEWER OFFER OF THE APP'S OWN, MADE IN WORDS WITH BUTTONS (the conditioning week's "Add these to my plan"), is the
+    // one a bare yes answers, never an older card further up (6 Dec 2026).
+    const lastAssistantIdx = messages.map(m => m.role).lastIndexOf('assistant')
+    const newerWordOffer = !reply && lastAssistantIdx > answeredIdx && [...(messages[lastAssistantIdx]?.quickReplies ?? []), ...extractQuickReplies(messages[lastAssistantIdx]?.content ?? '')].includes(CONDITIONING_BUTTONS.add)
+    const openPendingIdx = newerWordOffer ? -1 : answeredIdx
     if (openPendingIdx !== -1) {
-      const verdict = classifyConfirmationReply(userText)
+      // A yes that restates the card ("Yes, add it to Wednesday") is read against that card's own words.
+      const open = messages[openPendingIdx]
+      const verdict = classifyConfirmationReply(userText, open.pendingAction ? `${open.content}\n${describeProposalClientSide(open.pendingAction)}\n${(open.pendingAction.diff?.rows ?? []).map(r => `${r.field} ${r.after}`).join('\n')}` : open.content)
       if (verdict !== 'ambiguous') {
         persistUserMessage(userText, sent)
         setIsLoading(true)
@@ -9062,7 +9096,11 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       ? readCardioDaysChip(userText) : null
     // THE CONDITIONING WEEK'S BUTTONS ARE THE APP'S (5 Dec 2026, conditioning-week.ts): "Add these to my plan" builds
     // the card from the same function the answer came from; only a button the last coach turn showed.
-    const conditioningAdd = !!lastCoach && userText === CONDITIONING_BUTTONS.add && [...(lastCoach.quickReplies ?? []), ...extractQuickReplies(lastCoach.content)].includes(userText)
+    // A TYPED YES TO THAT OFFER IS THE SAME TAP (6 Dec 2026): "yes" or "yes, add them" under the app's conditioning answer
+    // builds its card; it had gone to the coach, which carded one session for one day.
+    const lastChips = lastCoach ? [...(lastCoach.quickReplies ?? []), ...extractQuickReplies(lastCoach.content)] : []
+    const conditioningAdd = !!lastCoach && lastChips.includes(CONDITIONING_BUTTONS.add)
+      && (userText === CONDITIONING_BUTTONS.add || (!reply && classifyConfirmationReply(userText, lastCoach.content) === 'confirm'))
     try {
       const result: ChatApiResponse = cardioChip !== null
         ? { reply: '', proposal: { kind: 'propose_cardio_days', rawArgs: { days: cardioChip } } } as ChatApiResponse
@@ -10619,7 +10657,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       // text is still "Want me to …?"; without this the history sent to the
       // coach showed an applied change as a question nobody had answered
       // (found by verify:moved-edit §10, not by reading).
-      ? { ...m, pendingAction: undefined, outcome: outcomeOfCard(status, false), receipt: richReceipt ?? { kind: row.kind as ChatReceiptView['kind'], title, rows, status, result: receipt, undoToken, resolvedAt: new Date().toISOString() } }
+      // ...AND THE QUESTION STOPS ASKING (6 Dec 2026): an applied card's bubble no longer shows "Want me to...?" above its
+      // receipt; any answer written above the offer stays. Only an applied change: a failed one keeps its words.
+      ? { ...m, pendingAction: undefined, outcome: outcomeOfCard(status, false), receipt: richReceipt ?? { kind: row.kind as ChatReceiptView['kind'], title, rows, status, result: receipt, undoToken, resolvedAt: new Date().toISOString() },
+          ...(status !== 'failed' && m.pendingAction ? { shownContent: withoutOfferWords(m.content, describeProposalClientSide(m.pendingAction)) } : {}) }
       : m
     ))
     if (followUp) {
@@ -11516,13 +11557,16 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
                 )
               }
               const isUserGroup = row.role === 'user'
+              // A COACH TURN WITH NOTHING LEFT TO SHOW (6 Dec 2026): an offer re-sent on a later turn takes its card there,
+              // and the earlier turn, only its question, is not drawn at all, never an empty header.
+              if (!isUserGroup && row.items.every(({ message: m }) => m.shownContent === '' && !m.pendingAction && !m.receipt && !m.clarification && !m.action)) return null
               // A turn that is only a card (a receipt, a question card) draws
               // no bubble, so it does not count when corners are tucked. An
               // OFFER always does: it is said in the coach's own bubble (her
               // ruling of 20 Oct 2026, "text + small buttons always").
               const offerOf = (m: ChatMessage) => (m.pendingAction && m.status !== 'failed' ? m.pendingAction : null)
               const drawsBubble = (m: ChatMessage) =>
-                m.role === 'user' || !!m.content || isInterrupted(m) || !!offerOf(m)
+                m.role === 'user' || !!(m.shownContent ?? m.content) || isInterrupted(m) || !!offerOf(m)
               const positions = bubblePositions(row.items.map(({ message }) => drawsBubble(message)))
               const stamp = groupTimestamp(row.items)
               const tail = row.items[row.items.length - 1]
@@ -11606,7 +11650,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
                         ) : (
                           <>
                             <TypewriterMarkdown
-                              text={linkifyBareUrls(stripStreamingTags(msg.role === 'assistant' && videoForReply(i).length > 0 ? withoutCantPlayVideos(msg.content) : msg.content))}
+                              text={linkifyBareUrls(stripStreamingTags(msg.role === 'assistant' && videoForReply(i).length > 0 ? withoutCantPlayVideos(msg.shownContent ?? msg.content) : (msg.shownContent ?? msg.content)))}
                               active={msg.id != null && msg.id === animatingMessageId}
                               speed={revealSpeed}
                               components={markdownComponents}
