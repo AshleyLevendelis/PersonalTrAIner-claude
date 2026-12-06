@@ -863,7 +863,7 @@ console.log('\nThe coach speaks after a tool runs, and the server reads the mess
   // RE-ANCHORED 6 Dec 2026 (Builder E14, his ruling (A)): the tool list now goes on every call so the cached prefix
   // holds, and a leg that must not call a tool says mode NONE instead of leaving the list out (coach-request.ts).
   const req = readFileSync(join(ROOT, 'supabase/functions/chat-gemini/coach-request.ts'), 'utf8')
-  check('the Gemini call is one function, with tools optional', /const callGemini = async \(turns: unknown\[\], withTools = true/.test(code) && /coachRequestBody\(\{ rules: COACH_RULES, tools: toolDeclarations, turns, withTools/.test(code))
+  check('the Gemini call is one function, with tools optional', /const callGemini = async \(turns: unknown\[\], withTools = true/.test(code) && /coachRequestBody\(\{ rules: COACH_RULES, safety: safetyFacts, tools: toolDeclarations, turns, withTools/.test(code))
   check('...a leg with tools off may not call one (mode NONE)', /\.\.\.\(o\.withTools \? \{\} : \{ toolConfig: \{ functionCallingConfig: \{ mode: "NONE" \} \} \}\)/.test(req))
   check('...and the second pass is capped short', /maxOutputTokens: o\.withTools \? SHORT_MAX_TOKENS_TOOLS : SHORT_MAX_TOKENS_PLAIN/.test(req) && /SHORT_MAX_TOKENS_TOOLS = 4096/.test(req) && /SHORT_MAX_TOKENS_PLAIN = 512/.test(req))
   // Anchored on WHAT is imported, not on which name happens to come first:
