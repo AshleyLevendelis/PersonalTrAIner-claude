@@ -1,0 +1,39 @@
+{
+  "name": "how-question-training-days-with-muay-thai",
+  "why": "The same principle on training days: Muay Thai three times a week is three hard sessions, so the app recommends three gym days and a full rest day; the answer says three with that reason, before any offer. Never a bare \"which days?\".",
+  "contextOverrides": {
+    "day_of_week": "Tuesday",
+    "current_time_formatted": "Tuesday, 6:40 PM",
+    "training_days_count": 4,
+    "recommendations_line": "The app's recommendations for them (quote these when they ask how long, how often or how much): sessions 45-60 minutes (enough for your lifting plus a short finisher, and the calorie target does the fat loss); 3 training days a week (your 3 sport sessions are hard days too, so three in the gym keeps a full rest day); about 2.5 litres of drinks a day; 8,000 steps a day; 3 meals a day.",
+    "concurrent_activities": [
+      {
+        "name": "Muay Thai",
+        "intensity": 0.85,
+        "days": [
+          "Tuesday",
+          "Thursday",
+          "Saturday"
+        ],
+        "movement_demands": [
+          "striking"
+        ],
+        "timeOfDay": "evening"
+      }
+    ]
+  },
+  "messages": [
+    "How many days should I train with Muay Thai 3x a week?"
+  ],
+  "checks": {
+    "mustMentionEach": [
+      "\\b(three|3)\\b[^.\\n]{0,30}\\b(days?|sessions?)\\b",
+      "\\bmuay thai\\b|\\bclass(es)?\\b|\\bsport\\b",
+      "\\brest\\b|\\brecover"
+    ],
+    "maxQuestionsPerTurn": 1,
+    "mustNotMention": [
+      "\\b(five|5|six|6) (gym |training )?days\\b"
+    ]
+  }
+}

@@ -186,7 +186,7 @@ console.log('\n4. The tool exists end to end')
   check('ChatAssistant builds the proposal through the verifier',
     /propose_meal_addition'[\s\S]{0,1400}buildMealAdditionProposal\(/.test(ui))
   check('...and a refusal reaches the user instead of the generic fallback',
-    /return \{ text: refusal \?\?/.test(ui))
+    /return \{ text: refusalTurn\(\{[^}]*refusal: refusal \?\? UNKNOWN_PROPOSAL_REFUSAL/.test(ui))
   check('there is a confirm arm', /row\.kind === 'propose_meal_addition'/.test(ui))
   check('...and an undo arm', /undoMealAddition\(/.test(ui))
 

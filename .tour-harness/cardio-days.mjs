@@ -112,6 +112,10 @@ await ev(`document.querySelector('[data-profile-row="Goal"]')?.click()`); await 
 const rowText = await textOf('[data-testid="profile-cardio-days"]')
 check('D1. Profile has a Cardio days row, reading None for someone never asked', rowText === 'None', rowText)
 await tap('[data-testid="profile-cardio-days"] [role="combobox"]'); await wait(600)
+// THE SAME RECOMMENDATION AS THE CHAT (5 Dec 2026, cardio-days-advice.ts): four training days, no sport, so two.
+const optionLabels = await ev(`[...document.querySelectorAll('[role="option"]')].map(o => (o.textContent || '').trim())`)
+check('D1b. the picker marks the recommended count, and only it (four training days, no sport: 2)', (optionLabels ?? []).filter(l => /recommended/.test(l)).join() === '2 a week (recommended)' && (optionLabels ?? []).length === 4, optionLabels)
+await shoot('cardio-days-picker')
 const picked = await ev(`(() => { const o = [...document.querySelectorAll('[role="option"]')].find(x => /^2 a week/.test((x.textContent || '').trim())); if (!o) return false; const r = o.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()`)
 if (picked) { await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: picked.x, y: picked.y, button: 'left', clickCount: 1 }); await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: picked.x, y: picked.y, button: 'left', clickCount: 1 }) }
 await wait(1500)

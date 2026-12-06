@@ -15,12 +15,17 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
   const realFetch = window.fetch
   window.fetch = async (url, init) => {
     if (String(url).includes('chat-gemini')) {
+      window.__coachCalls = (window.__coachCalls || 0) + 1
       const said = String(JSON.parse((init && init.body) || '{}').message || '')
       const json = b => new Response(JSON.stringify(b), { status: 200, headers: { 'Content-Type': 'application/json' } })
       const p = (kind, a) => json({ reply: '', proposal: { kind, rawArgs: { ...a, origin_verbatim_quote: said } } })
       // The tool's enum allows only the four presets, so "exactly 200 g" arrives as one of them.
       if (/protein/i.test(said)) return p('propose_macro_split', { split: 'higher protein' })
       if (/% fat/i.test(said)) return p('propose_macro_split', { split: 'lower carb' })
+      // His 5 Dec 2026 question: the model reaches for the card with a number of its own (he said none).
+      // A how question on any setting (5 Dec 2026, refusal-turn.ts): the coach's answer-first text comes with the card it reached for.
+      if (/how much water should i drink/i.test(said)) return json({ reply: 'It depends on your size and how much you sweat.', answer_first: true, proposal: { kind: 'propose_water_target', rawArgs: { ml: 9999, origin_verbatim_quote: said } } })
+      if (/how can i best/i.test(said)) return p('propose_cardio_days', { days: 2 })
       if (/^no, more cardio/i.test(said)) return p('propose_cardio_days', { days: 0 })
       if (/two or three cardio/i.test(said)) return p('propose_cardio_days', { days: 2 })
       if (/cooked for me at work/i.test(said)) return p('propose_meals_elsewhere', { slot: 'lunch', days: ['weekdays'], mode: 'set' })
@@ -114,6 +119,18 @@ const t4o = await turn('two or three cardio days a week', r => /how many cardio 
 check('4o. "two or three" is asked about, never read as two', t4o.added === 0 && /how many cardio days/i.test(t4o.reply), t4o)
 const t4z = await turn('No, more cardio days please', r => /how many cardio days/i.test(r))
 check('4z. "No, more cardio days" is never read as none', t4z.added === 0 && /how many cardio days/i.test(t4z.reply), t4z)
+console.log('\n4q. His how question (5 Dec 2026): answered first, then offered; the tapped button builds the card\n')
+const HOW = 'I want to lose fat and also improve my cardio for muay thai. How can I best do that?'
+const t4q = await turn(HOW, r => /talk test/i.test(r))
+check('4q. answered first: the calorie target, the easy base, the recommended count, the talk test; no card', t4q.added === 0 && /calorie target/.test(t4q.reply) && /easy aerobic base/.test(t4q.reply) && /two cardio days a week/.test(t4q.reply) && /talk test/.test(t4q.reply), t4q.reply.slice(0, 500))
+check('4q2. ...never the bare slot question, and the offer comes after the answer', !/^\s*How many cardio days/i.test(t4q.reply) && t4q.reply.indexOf('talk test') < t4q.reply.search(/Want me to add two (easy )?cardio days/), t4q.reply.slice(0, 500))
+const chipRow = await ev(`[...document.querySelectorAll('button')].map(b => (b.textContent || '').trim()).filter(t => /^\\d cardio days?/.test(t) || t === 'Not now')`)
+check('4r. the buttons put the recommended count first, marked', chipRow?.[0] === '2 cardio days (recommended)' && chipRow.includes('Not now'), chipRow)
+await shoot('chat-routes-cardio-answer')
+const callsBefore = await ev('window.__coachCalls || 0')
+check('4s. he taps the recommended count', await tap('2 cardio days (recommended)'))
+const c4s = await until(lastCard, v => !!v && /cardio days to 2/i.test(v), 60)
+check('4t. the card is built from the count he tapped, with no call to the coach', !!c4s && (await ev('window.__coachCalls || 0')) === callsBefore, { c4s, calls: await ev('window.__coachCalls || 0'), callsBefore })
 check('4a. he asks for two', await say('give me two cardio days a week'))
 const c4 = await until(lastCard, v => !!v && /cardio days to 2/i.test(v), 90)
 check('4b. the card changes cardio days to 2, a week each side', !!c4 && /0 a week/.test(c4) && /2 a week/.test(c4), c4)
@@ -156,6 +173,10 @@ const water = () => ev(`(window.__fakeDb.fitness_profiles || [])[0]?.water_targe
 const w0 = await water()
 const t6a = await turn('set my water target to more', r => /How much water a day/.test(r))
 check('6a. no amount in his words: he is asked, no card', t6a.added === 0 && /How much water a day\? Say it in litres or ml/.test(t6a.reply), t6a)
+const t6q = await turn('How much water should I drink?', r => /How much water a day/.test(r))
+check('6q. his how question keeps the coach\'s answer first, then the app\'s number for him, then its question; no card', t6q.added === 0 && t6q.reply.indexOf('It depends on your size and how much you sweat.') >= 0 && t6q.reply.indexOf('It depends on your size') < t6q.reply.indexOf('aim for about') && /For your weight I'd aim for about [\d.]+ litres a day/.test(t6q.reply) && t6q.reply.indexOf('aim for about') < t6q.reply.indexOf('How much water a day'), t6q.reply.slice(0, 400))
+check('6r. ...with the recommended amount as a button', await ev(`[...document.querySelectorAll('button')].some(b => /^[\\d.]+ litres \\(recommended\\)$/.test((b.textContent || '').trim()))`))
+await shoot('chat-routes-water-how')
 check('6b. he gives one', await say('set my water target to 3 litres'))
 const c6 = await until(lastCard, v => !!v && /water target/i.test(v), 60)
 check('6c. the card is HIS 3 litres (never the model\'s 9999 ml) against the target now', !!c6 && /Set your water target to 3 litres a day\?/.test(c6) && !/9999|9\.99/.test(c6), c6)

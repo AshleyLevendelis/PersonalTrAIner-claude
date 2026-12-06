@@ -1,0 +1,23 @@
+{
+  "name": "how-question-water",
+  "why": "The same principle on water: answered first with the app's number for her weight (about 2.5 litres of drinks a day at 68 kg, 35 ml a kilo) and when to drink more, then offered as her target. Never a bare \"how much?\".",
+  "contextOverrides": {
+    "day_of_week": "Tuesday",
+    "current_time_formatted": "Tuesday, 6:40 PM",
+    "training_days_count": 4,
+    "recommendations_line": "The app's recommendations for them (quote these when they ask how long, how often or how much): sessions 45-60 minutes (enough for your lifting plus a short finisher, and the calorie target does the fat loss); 4 training days a week (four days covers every muscle twice a week with rest between); about 2.5 litres of drinks a day; 8,000 steps a day; 3 meals a day."
+  },
+  "messages": [
+    "How much water should I drink?"
+  ],
+  "checks": {
+    "mustMentionEach": [
+      "\\b2\\.5\\s*(l|litres?|liters?)\\b|\\b2,?500\\s*ml\\b|two and a half litres",
+      "\\bhot\\b|\\bsweat|\\btrain(ing)?\\b|\\bexercise\\b"
+    ],
+    "maxQuestionsPerTurn": 1,
+    "mustNotMention": [
+      "^\\s*how much water would you like[^.]*\\?\\s*$"
+    ]
+  }
+}
