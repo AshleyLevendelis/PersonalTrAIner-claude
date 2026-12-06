@@ -15,7 +15,7 @@
 const JSON_OUT = Deno.args.includes("--json");
 const est = (s: string) => Math.round(s.length / 4);
 
-type Call = { system: string; tools: string; contents: string; generationConfig: unknown; kind: string; cachedContent?: string };
+type Call = { system: string; safety?: string; tools: string; contents: string; generationConfig: unknown; kind: string; cachedContent?: string };
 let calls: Call[] = [];
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (input: any, init?: any) => {
@@ -27,12 +27,15 @@ globalThis.fetch = async (input: any, init?: any) => {
     }
     let b: any = {};
     try { b = JSON.parse(init.body); } catch { /* not json */ }
-    const system = (b.systemInstruction?.parts ?? []).map((p: any) => p.text ?? "").join("\n");
+    // Part 1 is the rulebook (the same for everyone); any later part is this person's safety facts.
+    const sysParts = (b.systemInstruction?.parts ?? []).map((p: any) => p.text ?? "");
+    const system = sysParts[0] ?? "";
+    const safety = sysParts.slice(1).join("\n");
     const tools = b.tools ? JSON.stringify(b.tools) : "";
     const contents = JSON.stringify(b.contents ?? []);
     const gc = b.generationConfig ?? {};
     const kind = system ? (b.toolConfig?.functionCallingConfig?.mode === "NONE" ? "second leg (tools off)" : "main (tools on)") : "short call (no system)";
-    calls.push({ system, tools, contents, generationConfig: gc, kind, cachedContent: b.cachedContent });
+    calls.push({ system, safety, tools, contents, generationConfig: gc, kind, cachedContent: b.cachedContent });
     return new Response(JSON.stringify({
       candidates: [{ content: { role: "model", parts: [{ text: "Good question. Keep your rest at two minutes on the squat so every set is a real set, and add one rep a week. [QUICK_REPLIES: Go deeper | Thanks]" }] }, finishReason: "STOP" }],
       usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1, totalTokenCount: 2 },
@@ -93,7 +96,7 @@ function sections(sys: string): Array<[string, number]> {
   return out;
 }
 
-type Row = { case: string; world: string; calls: number; system: number; tools: number; contents: number; total: number; kinds: string[] };
+type Row = { case: string; world: string; calls: number; system: number; safety: number; tools: number; contents: number; total: number; kinds: string[] };
 const rows: Row[] = [];
 let sample: Call | null = null, heavySample: Call | null = null;
 for (const f of caseFiles) {
@@ -102,9 +105,9 @@ for (const f of caseFiles) {
   if (msgs.length === 0) continue;
   for (const [world, ctx, hist] of [["exam", { ...base, ...(c.contextOverrides ?? {}) }, []], ["heavy", { ...base, ...HEAVY, ...(c.contextOverrides ?? {}) }, HEAVY_HISTORY]] as const) {
     const cs = await turn(msgs[0], ctx, hist as unknown[]);
-    const r: Row = { case: c.name ?? f, world, calls: cs.length, system: 0, tools: 0, contents: 0, total: 0, kinds: cs.map(x => x.kind) };
-    for (const x of cs) { r.system += est(x.system); r.tools += est(x.tools); r.contents += est(x.contents); }
-    r.total = r.system + r.tools + r.contents;
+    const r: Row = { case: c.name ?? f, world, calls: cs.length, system: 0, safety: 0, tools: 0, contents: 0, total: 0, kinds: cs.map(x => x.kind) };
+    for (const x of cs) { r.system += est(x.system); r.safety += est(x.safety ?? ""); r.tools += est(x.tools); r.contents += est(x.contents); }
+    r.total = r.system + r.safety + r.tools + r.contents;
     rows.push(r);
     const main = cs.find(x => x.tools);
     if (main && world === "exam" && !sample) sample = main;
@@ -132,13 +135,22 @@ const summary = {
   // The fixed prefix (rulebook + tools) is the same on every call, so Gemini can cache it; the per-turn part is the
   // conversation (history, the app's facts, his message), always billed in full.
   fixed_prefix: fixedOf(heavySample),
-  per_turn_exam_median: median(rows.filter(r => r.world === "exam").map(r => Math.round(r.contents / Math.max(1, r.calls)))),
-  per_turn_heavy_median: median(rows.filter(r => r.world === "heavy").map(r => Math.round(r.contents / Math.max(1, r.calls)))),
+  // THE PER-TURN PART counts this person's safety facts (the system instruction's second part) with the conversation:
+  // they repeat on every call of one person's conversation, but differ between people, so across people they are
+  // billed in full, and if Gemini puts the tool list after the system instruction (undocumented) the tools then cache
+  // only within one person's conversation (printed below as the worst case).
+  per_turn_exam_median: median(rows.filter(r => r.world === "exam").map(r => Math.round((r.contents + r.safety) / Math.max(1, r.calls)))),
+  per_turn_heavy_median: median(rows.filter(r => r.world === "heavy").map(r => Math.round((r.contents + r.safety) / Math.max(1, r.calls)))),
+  safety_part_median: median(rows.map(r => Math.round(r.safety / Math.max(1, r.calls)))),
+  safety_part_max: Math.max(...rows.map(r => Math.round(r.safety / Math.max(1, r.calls)))),
+  rulebook_only: heavySample ? est(heavySample.system) : 0,
 };
 const costPerCall = (fixed: number, perTurn: number, cached: boolean) => (cached ? fixed * PRICE_CACHED : fixed * PRICE_IN) + perTurn * PRICE_IN;
 if (JSON_OUT) { origLog(JSON.stringify(summary)); Deno.exit(0); }
 origLog(`FIXED PREFIX (rulebook + tools, cacheable): ${summary.fixed_prefix} tokens`);
 origLog(`PER TURN (conversation + facts + message, never cached): exam median ${summary.per_turn_exam_median}, heavy median ${summary.per_turn_heavy_median}`);
+origLog(`SAFETY PART (this person's safety facts, the system instruction's second part): median ${summary.safety_part_median}, max ${summary.safety_part_max}; counted in PER TURN above`);
+origLog(`WORST CASE ACROSS PEOPLE (if Gemini orders the tools after the system instruction, undocumented): only the rulebook, ${summary.rulebook_only}, caches between people; within one person's conversation the whole prefix still does`);
 origLog(`INPUT COST PER MAIN CALL, heavy world: $${costPerCall(summary.fixed_prefix, summary.per_turn_heavy_median, false).toFixed(4)} uncached, $${costPerCall(summary.fixed_prefix, summary.per_turn_heavy_median, true).toFixed(4)} with the prefix cached (input only; output is extra)`);
 origLog("");
 origLog(`COACH TOKENS PER TURN (estimate: characters / 4; Gemini's own count is logged live as usage ...)`);

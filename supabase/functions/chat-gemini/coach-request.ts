@@ -19,8 +19,13 @@
 // Every call logs its usage line (prompt, cached, output and thinking tokens), so a live run proves the hits.
 // ---------------------------------------------------------------------------
 
+import { touchesMedicalBand } from "./medical-scope.ts";
+
 export type CoachCallOptions = {
   rules: string;
+  /** This person's safety facts (allergy card, pregnancy, conditions, diet, exclusions): the system instruction's
+   *  SECOND part, after the rulebook, so the rulebook's prefix is still the same for everyone. */
+  safety?: string;
   tools: unknown[];
   turns: unknown[];
   withTools: boolean;
@@ -32,26 +37,34 @@ export type CoachCallOptions = {
 /** The short reply: no thinking (it eats the output cap, generate-meals' finding), the caps as before. */
 export const SHORT_MAX_TOKENS_TOOLS = 4096;
 export const SHORT_MAX_TOKENS_PLAIN = 512;
-/** The detailed reply: a thinking budget, and an output cap that leaves ~1,200 tokens of answer after the thinking
- *  (thinking tokens count against maxOutputTokens on this model). */
-export const DETAIL_THINKING_BUDGET = 1536;
-export const DETAIL_ANSWER_TOKENS = 1200;
+/** The detailed reply: a thinking budget, and an output cap that leaves ~1,600 tokens of answer after the thinking
+ *  (thinking tokens count against maxOutputTokens on this model). Raised from 1,536 + 1,200 on the lead's safety
+ *  review (a cut-off detailed answer is never sent, so the cap must rarely bind): at most about $0.033 of output. */
+export const DETAIL_THINKING_BUDGET = 2048;
+export const DETAIL_ANSWER_TOKENS = 1600;
 
 export function coachRequestBody(o: CoachCallOptions): Record<string, unknown> {
   const generationConfig = o.detail
     ? { temperature: 0.7, maxOutputTokens: DETAIL_THINKING_BUDGET + DETAIL_ANSWER_TOKENS, thinkingConfig: { thinkingBudget: DETAIL_THINKING_BUDGET } }
     : { temperature: 0.7, maxOutputTokens: o.withTools ? SHORT_MAX_TOKENS_TOOLS : SHORT_MAX_TOKENS_PLAIN, thinkingConfig: { thinkingBudget: 0 } };
   if (o.cachedContent && o.withTools && !o.detail) {
-    // The cache holds the rulebook and the tools; the request may not set them again.
-    return { cachedContent: o.cachedContent, contents: o.turns, generationConfig };
+    // The cache holds the rulebook and the tools; the request may not set them again, so the safety facts lead his
+    // last turn instead (explicit caching is off by default; this keeps them in the request when it is on).
+    return { cachedContent: o.cachedContent, contents: withSafetyInLastTurn(o.turns, o.safety), generationConfig };
   }
   return {
-    systemInstruction: { parts: [{ text: o.rules }] },
+    systemInstruction: { parts: [{ text: o.rules }, ...(o.safety && o.safety.trim() ? [{ text: o.safety }] : [])] },
     tools: [{ functionDeclarations: o.tools }],
     ...(o.withTools ? {} : { toolConfig: { functionCallingConfig: { mode: "NONE" } } }),
     contents: o.turns,
     generationConfig,
   };
+}
+
+function withSafetyInLastTurn(turns: unknown[], safety: string | undefined): unknown[] {
+  if (!safety || !safety.trim() || turns.length === 0) return turns;
+  const last = turns[turns.length - 1] as { role: string; parts: unknown[] };
+  return [...turns.slice(0, -1), { ...last, parts: [{ text: safety }, ...last.parts] }];
 }
 
 /** The usage line for one call: what the live run reads to prove the cache hits. */
@@ -118,6 +131,16 @@ export function forgetExplicitCache(): void {
 /** The conversation window: the last six messages whole, older ones cut short (the running summary holds the rest). */
 export const HISTORY_FULL_TURNS = 6;
 export const HISTORY_OLD_CHARS = 600;
+const ALLERGY_WORDS = /\b(?:allerg\w*|anaphyla\w*|epi-?pen|adrenaline pen|intoleran\w*|coeliac|celiac|nut-free|gluten-free)\b/i;
+
+/** One message of the history as the coach sees it: an older one is cut to its first 600 characters, EXCEPT one that
+ *  touches an allergy, pain, a symptom, pregnancy or anything medical, which is always kept whole (the lead's safety
+ *  review, 6 Dec 2026: the cut must never drop the sentence that made a later answer safe). */
+export function historyText(content: string, old: boolean): string {
+  if (!old || content.length <= HISTORY_OLD_CHARS) return content;
+  if (ALLERGY_WORDS.test(content) || touchesMedicalBand({ message: content })) return content;
+  return `${content.slice(0, HISTORY_OLD_CHARS)} [...]`;
+}
 
 const TRAINING_WORDS = /\b(?:sets?|reps?|squats?|bench|deadlifts?|lifts?|lifting|exercises?|workouts?|sessions?|train(?:ing)?|warm[- ]?ups?|form|tempo|rest|run(?:ning)?|cardio|gym|press|rows?|pull[- ]?ups?|push[- ]?ups?|curls?|lunges?|plank|stretch\w*|mobility|deload|block|weights?|kg|rpe|intervals?|rounds?)\b/i;
 const FOOD_WORDS = /\b(?:eat\w*|ate|food|meals?|protein|carbs?|calories?|kcal|breakfast|lunch|dinner|tea|snacks?|shop\w*|grocer\w*|list|diet|hungry|drinks?|water|fuel|supplements?|creatine|fat|macros?|cook\w*|recipe|fasted|coffee|caffeine|hydrat\w*|weight loss|lose weight)\b/i;

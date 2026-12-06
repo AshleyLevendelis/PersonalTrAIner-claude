@@ -2,6 +2,31 @@
 
 Newest first. One line each.
 
+- [ ] **"MORE DETAIL" AFTER THE LEAD'S SAFETY REVIEW, 6 DEC 2026 (Builder E14; the lead's independent review of
+  0adc2f15: the trim faithful, two MUSTs on the More detail path).** WHAT WAS WRONG: on a "more detail" turn every check
+  keyed on his message read the button's words ("More detail"), so medical scope saw no symptom, no condition and no
+  surgery, the pregnancy eating check saw no question, and the kit and today checks read nothing; a pregnant "cramping
+  after squats, should I keep going?" then "More detail" could get the cramp's cause explained with no midwife line.
+  And the button was decided before the outer passes, on a reply he might not see. WHAT CHANGED: (a) one helper
+  (`checkMessage` / `checkMessageOf`) gives every check his question before plus the ask, inside the handler and in
+  the passes after it; (b) the detailed route and the button both refuse anything in the medical band, ONE definition
+  (`touchesMedicalBand`, medical-scope's `readTurn` plus pregnancy, surgery, condition and supplement words, a
+  condition on his profile, a pregnant food question) and any answer carrying a safety line (`carriesSafetyLine`);
+  (c) the button is added LAST, after medical scope, past lifts and the photo pass, only when none changed a word (a
+  candidate flag that never leaves the server). SHOULDs: his safety facts (allergy card, pregnancy, conditions, diet,
+  exclusions) are the system instruction's SECOND part, after the cached rulebook (with the explicit cache on, they
+  lead his last turn); a detailed answer cut off at its cap is never sent (the app's existing "too long" sentence),
+  and the cap rose to 2,048 thinking + 1,600 answer; the rulebook no longer mentions the button and says never to refer
+  to one. NITs: an older chat message about pain, an allergy, pregnancy or anything medical is never cut to 600
+  characters; the enum examples ("lighter", "heavier", "ongoing") are back in the rule (a code ban was not cheap:
+  they are ordinary English words, and stripping them would break real replies). E12 merged in first (no code
+  conflict; BACKLOG kept both entries). CACHE, NOT CONFIRMED: Google's docs say the system instruction is part of the
+  cached prefix but not where the tool list sits; if after it, a second person's call caches only the rulebook
+  (45.5k of 79.5k) while one person's conversation still caches all of it. Safety part: median 520, max 1,081
+  tokens. Live usage lines (T1) settle it. VERIFIED: `verify:chat-more-detail` S1-S14 (the lead's verbatim
+  scenarios, fake model saying the bad thing), 59 checks; 20 mutations, 19 caught, the 20th equivalent (the plain
+  path's own leak check fires before the door can). Not verified: any live model run.
+
 - [ ] **THE COACH'S COST AND DEPTH: THE RULEBOOK CACHED AND TRIMMED, AND "MORE DETAIL", 6 DEC 2026 (Builder E14, his
   rulings (A) "trim the rulebook and make sure it's cached" and (B) "switch thinking on for advice but maybe not
   immediately, how about a short answer and a longer answer if the user asks for more detail").** WHY: Ashley found our
