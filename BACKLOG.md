@@ -39,7 +39,12 @@ Newest first. One line each.
   from it, because neither grid sets a sport or cardio days (`run-quality-score.ts`, `run-constraint-audit.ts` never
   name them); they are other merges since that report (3 Dec). `test:bundle` total 3985 -> 4000 kB, MEASURED 3994.
   **Needs** the `chat-gemini` deploy (the server's turn, the prompt) and the frontend; without the deploy the coach
-  answers as before. NOT proven live.
+  answers as before. NOT proven live. **Sweep** (all 530 `test:` gates bar quality, audit and the two database gates, on
+  the settled tree): 526 green; `test:coach-exam-fresh` red as on the base commit (the exam has not run); three source
+  gates (`test:offer-fixes`, `test:meal-addition`, `test:rebuild-honours`) pinned the old bare refusal lines and were
+  re-anchored on the one refusal path (each fails when the path is put back to the bare refusal). Drivers green:
+  `verify:chat-routes`, `verify:conditioning-week`, `verify:cardio-days`, `verify:cardio-session` and the five chat-gemini
+  Deno smokes.
 - [ ] **A QUESTION IS NEVER ANSWERED WITH A BARE QUESTION, FOR EVERY COACH TOOL, 5 DEC 2026 (Builder E10; the lead, on
   Ashley's "fix the principle, not only my example"; the recommendations are MINE, CSCS delegation).** The cardio-days
   trace (below) was general: on ANY tool, when the chat's own-words guard or a builder refused the coach's call, the app's
