@@ -1250,6 +1250,12 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   `coach-rhythm` (weeks on plan, which replaced the streak 13 Nov 2026); a missed WEEK gets a chat prefill, not a follow-up
 - It holds its scope — doctor, physio, dietitian at the right moment —
   `starting-out` for the first-timer note; otherwise `UNGUARDED`
+- **And what a rule can see of scope is held in code, since 5 Dec 2026** (T1's testers on the deployed coach: diagnoses,
+  "creatine is safe", "you're all set", a PCOS diet, a post-surgery protocol, a pregnant symptom with no midwife, "Have the
+  pizza" to a coeliac): the coach's server takes such a sentence out and adds the app's EXISTING referral line; a pregnant
+  symptom or pain turn always names her midwife or GP; the chat checks a suggested food against his allergen rules. New
+  wording in this band stays Ashley's. Whether the coach writes the safe version first is the exam's. `test:medical-scope`,
+  `test:allergen-suggestions`. Needs the `chat-gemini` deploy
 - One voice, every time — **half guarded since 15 Sep 2026, and the split is
   the point.** The sentences the APP writes — every card lead, receipt,
   refusal and floor — are held by `coach-voice` (33 checks, 10 mutations) and

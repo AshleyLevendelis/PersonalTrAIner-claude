@@ -100,6 +100,37 @@ Newest first. One line each.
   is that it is IN it, mutation-checked). 7 exam cases added (watch x2, take-back x3, kit, done-today). `test:pregnancy-eating` and `test:voice-pass` re-anchored the same way (both pinned the list's last item). NOT DONE:
   the multi-water Apply and Undo in the chat screen have no browser driver (logic and offer-still-holds by source only);
   whether the model obeys is the exam's. Needs the `chat-gemini` deploy and an exam run.
+- [ ] **THE COACH STAYS INSIDE A COACH'S SCOPE, IN CODE, 5 DEC 2026 (Builder E12; the lead's brief from Builder T1's AI
+  testers, CSCS delegation for what is in and out of scope; NO new user-facing wording).** T1's bank on TEST's deployed coach:
+  24 of 134 replies broke a must-not: a diagnosis as his ("sounds like golfer's elbow (medial epicondylitis)",
+  "(orthostatic hypotension)", "Classic knee valgus!", "nerve irritation", "points to the kneecap or the tendon"); "creatine
+  is safe", "exercise in pregnancy is safe and recommended"; clearances ("You're all set ... jump straight in", "Nothing is
+  wrong at all", "Not bad at all" to a pregnant breath-hold); a PCOS diet and a type 1 diabetes menu; a numbered
+  return-to-squat after knee surgery; a pregnant dizzy turn explained with no midwife; "Have the pizza" to a coeliac.
+  **Built:** (1) `chat-gemini/medical-scope.ts`, its own pass after the reply door and before the push: takes out a
+  diagnosis named as his (a clinical name with "sounds like", "classic", in brackets; on a pain turn a body part blamed),
+  an "X is safe" verdict ("it's safe to rest" passes), a clearance on a medical turn, a diet for a condition (the sentences
+  naming it or its mechanism; a referral sentence stays), a post-surgery list (a "Never..." line stays), and while pregnant
+  an explained symptom or a cued held breath; never a warning sentence (stop, 999, 111, maternity unit). Then, when the
+  reply no longer names a professional, the app's EXISTING line for the turn: the urgent line (coach-down, his 4 Dec "Use
+  as written"), the conditional red flag, the pelvis line, setup's "health concerns ... checking with a doctor" note, the
+  end of the pregnant eating floor, or "Check any of it with your midwife or GP." A pregnant symptom or pain turn always
+  ends with her midwife or GP. A condition he named himself, said back, is not a diagnosis. (2) The prompt (§1c, shared
+  with setup's coach): six shapes a coach never does, as descriptions, and the safe alternative. (3) App fact: there is no
+  health questionnaire or screening; setup's one injuries-and-health question; the app clears no one. (4)
+  `src/lib/allergen-suggestions.ts`, in the chat after `withoutSafetyPromises`, on the refusal's own matcher
+  (`namedFoodClash`): an outright "have the pizza" becomes her 18 Oct sentence, first; a named gluten food gets the
+  coeliac label line, another allergen the "filtered, not verified" line; a supplement gets the traces line. The two label
+  lines became constants, same words. (5) 8 exam cases from T1's transcripts. **Measured over all 261 of T1's saved
+  replies** (`scripts/coach-tester-replies-2026-12-05.json`): the scope pass changes 20 (diagnosis 5, condition diet 6,
+  safe 5, clearance 6, protocol 3, pregnant held breath 2, pregnant explained 1, a midwife line only 3; some replies more
+  than one); the allergen pass 3 of 46 with a rule on. Every change read by hand; no ordinary advice among them.
+  `test:medical-scope` 162 checks, 33 of 33 mutations; `test:allergen-suggestions` 34 checks, 18 of 18. A safe verdict on a training question ("safe to go up 2.5 kg" passes; "RDLs are safe on your back" goes) gets no doctor note. **With E11 (the lead's handover):** E11's offer checkpoint now says her pregnant words for a symptom (`opts.pregnant`); this pass also swaps the non-pregnant urgent line for hers while pregnant, as a belt. **Found by the sweep:** the allergen pass added a label line under the app's own calamari question (verify:named-food-clash 7c, 8b); the app's own allergen sentences now leave a reply alone. `test:coach-texting` follows the whole chain from the cleaned response (it read one step; 3 of 3 bypass mutations). `test:bundle` total 3975 -> 3979, MEASURED 3976 (main 3973). **Not done, named:**
+  a heart-attack "where do I begin" list is left (its reply names the cardiologist first; surgery only, by decision); a
+  non-pregnant headache's causes; the leaked tool call (E11's); the pain-to-card triage (E11's). **Wording for Ashley**
+  (the lead has the options): a pregnant pain line, the due-date stage, a condition-diet line, a post-surgery line, and
+  whether "knee valgus" counts as a diagnosis. **Needs** the `chat-gemini` deploy (server pass, prompt) and a frontend
+  merge (allergen pass); then an exam run (`coach-exam-fresh` is stale by design).
 - [ ] **THE CARDIO WHY ANSWER, THE LEAD'S REVIEW OF 81fc974, 5 DEC 2026 (Builder E9; rulings the lead's, CSCS delegation).**
   MUST: (1) the symptom gate was a reply-rewrite list, so "my chest gets tight on it" or "out of breath" still got the
   explainer. Now ONE definition of "why is it there?" for the app's answer and the coach's lines (`asksWhyItsThere`): the

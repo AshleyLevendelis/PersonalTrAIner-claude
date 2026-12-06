@@ -136,6 +136,7 @@ import { replacementNamed, coachSwapPick, swapOptionsBlock } from '@/lib/coach-s
 import { namedFoodClash, namedFoodKindAsk, clashSentence, allergyRefusal, likeClash, likeRefusal } from '@/lib/named-food-clash'
 import { allergiesOf, allergyLine, allergyName, type Allergen } from '@/lib/allergies'
 import { carriesPen, describesReaction, REACTION_FIRST_LINE, allergensSaid, recordFor, ALLERGY_OFFER_WORDS, withoutSafetyPromises, ALLERGEN_RULES } from '@/lib/allergy-chat'
+import { withAllergenFoodsChecked } from '@/lib/allergen-suggestions'
 import { firmFoodExclusions, foodDislikesToAsk, DISLIKE_ASK, mergeFoodsToAvoid } from '@/lib/food-exclusions'
 import { isRedFlagTurn, readRedFlag, writeRedFlag, redFlagStateAt, unpromptedAfterRedFlag, RED_FLAG_WORDS } from '@/lib/red-flag'
 import { PAUSE_WORDS } from '@/lib/plan-pause'
@@ -7624,7 +7625,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     // WITH AN ALLERGEN RULE ON, THE COACH'S WORDS NEVER PROMISE WHAT THE APP CANNOT CHECK (allergies.ts). The app's own
     // sentences never match; a coach sentence that does is replaced by the app's honest line.
     if (!out.text || !mealRestrictionsOf(profile).some(r => ALLERGEN_RULES.includes(r))) return out
-    return { ...out, text: withoutSafetyPromises(out.text).reply }
+    // ...AND A FOOD IT SUGGESTS IS CHECKED AGAINST HIS RULES (5 Dec 2026, the AI testers' "Have the pizza" to a
+    // coeliac): an outright "have it" becomes her sentence, a named food gets the label line (allergen-suggestions.ts).
+    const promised = withoutSafetyPromises(out.text).reply
+    return { ...out, text: withAllergenFoodsChecked(promised, mealRestrictionsOf(profile), allergiesOf(profile)).reply }
   }
   const processResponseChecked = async (result: ChatApiResponse, userSaid = ''): ReturnType<typeof processResponseInner> => {
     // His words this turn, for the day a builder is asked about ("yesterday", "last Tuesday": said-day.ts).
