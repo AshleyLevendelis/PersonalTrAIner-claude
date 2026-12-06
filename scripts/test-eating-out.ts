@@ -213,8 +213,8 @@ function main() {
     check('the coach\'s tool has no size to fill in', declAt > 0 && !/\bsize:\s*\{/.test(decl) && /meal_slot/.test(decl))
     const handler = fn.slice(fn.indexOf('if (name === "propose_eating_out")'), fn.indexOf('if (name === "propose_meal_rebalance")'))
     check('...and its handler only forwards the day and the meal', /kind: "propose_eating_out"/.test(handler) && !/size/.test(strip(handler)))
-    check('the coach is told the app asks the size and never to guess one', /EATING OUT \(Ashley, 12 Nov 2026\)[^\n]*The APP asks how big a night it is[^\n]*never guess a size/.test(fn))
-    check('...and never to call a meal out safe for an allergy', /EATING OUT \(Ashley, 12 Nov 2026\)[^\n]*an allergy or restriction on their profile still stands/.test(fn))
+    check('the coach is told the app asks the size and never to guess one', /EATING OUT\.[^\n]*The APP asks how big a night it is[^\n]*never guess a size/.test(fn))
+    check('...and never to call a meal out safe for an allergy', /EATING OUT\.[^\n]*an allergy or restriction on their profile still stands/.test(fn))
     check('the parity list names it on both surfaces', /\| `propose_eating_out` \| SCREEN \|/.test(readFileSync('docs/coach-screen-parity.md', 'utf8')))
   }
 

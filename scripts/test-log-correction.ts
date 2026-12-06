@@ -114,7 +114,7 @@ console.log('\n4. The model is told all four rules')
 {
   const fn = fnSrc
   check('reps may never be invented', /NEVER INVENT REPS OR SETS EITHER/.test(fn))
-  check('...with the case that proved it', /the plan said 3x8, she answered "3"/.test(fn))
+  check('...with the case that proved it: a bare "3" is a set count, the reps still missing', /If the user says "3" when asked for sets and reps, that is a SET COUNT and the rep count is still missing/.test(fn))
   check('...and the schema says it too, on both tools',
     (fn.match(/NEVER fill this from (what the plan PRESCRIBED|the prescription)/g) ?? []).length === 2)
   check('a correction replaces', /A CORRECTION REPLACES; IT NEVER ADDS/.test(fn))

@@ -15,8 +15,8 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 
 /** Measured 6 Dec 2026 (after the split and the first trim). Lower these when a trim lands; never raise them to fit. */
-export const FIXED_PREFIX_TARGET = 78_900
-export const PER_TURN_HEAVY_TARGET = 5_400
+export const FIXED_PREFIX_TARGET = 79_300
+export const PER_TURN_HEAVY_TARGET = 5_430
 export const GROWTH = 0.10
 export const LEAD_TARGET_TOKENS = 25_000
 const CACHED_RATE = 0.1

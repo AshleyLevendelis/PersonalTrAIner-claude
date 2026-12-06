@@ -41,7 +41,7 @@ check('pain red flags still never reach an injury tool', /Never call either inju
 check('a started session is still not redrawn (data safety, kept)', /a session they have started is not redrawn/.test(fn))
 
 console.log('\n4. His rulings and the reviewers\' wording (28 Nov 2026)')
-check('never mention price: no "this app is free", and he is told the coach cannot speak to pricing', !/this app is free/i.test(fn) && /NEVER MENTION PRICE \(his ruling, 28 Nov 2026[^\n]*say only that you can't speak to pricing[^\n]*never name a price, a subscription, a paid tier or plan, a store or "free"/.test(fn))
+check('never mention price: no "this app is free", and he is told the coach cannot speak to pricing', !/this app is free/i.test(fn) && /NEVER MENTION PRICE[^\n]*say only that you can't speak to pricing[^\n]*never name a price, a subscription, a paid tier or plan, a store or "free"/.test(fn))
 // RE-ANCHORED 4 Dec 2026 (Builder E8, the app map refresh): this check had pinned "nothing in the app does it", which was
 // false from 1 Dec (Profile's Delete everything removes the account and sign-in). The property kept: the coach never
 // deletes an account itself and never says it cannot be done; it names where.

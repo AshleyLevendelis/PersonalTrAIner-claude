@@ -7,7 +7,7 @@ compare quality and cost against the run before it. Nothing here was run against
 
 The rulebook and the tool list are now the same bytes on every call for everyone (so Gemini's implicit cache can hit);
 everything about the person rides in his last turn as "THE APP'S FACTS FOR THIS TURN"; ~4k tokens of rules that used
-to ride per turn are in the cached rulebook; 72 dated anecdotes and the dead textbook sections are gone; a short
+to ride per turn are in the cached rulebook; about 60 dated anecdotes and the dead textbook sections are gone; a short
 advice answer carries a "More detail" button, and that button (or a typed "more detail" / "tell me more" / "go
 deeper" / "explain") gets a fuller answer with thinking on (budget 1,536), a 2,736-token cap, no tool, and the voice
 pass relaxed to 3-6 points with the why. Never on a symptom or pain turn.
@@ -24,7 +24,7 @@ pass relaxed to 3-6 points with the why. Never on a symptom or pain turn.
 
 ## 2. The full exam, then compare
 
-`npm run coach-exam -- --run` (all 164 cases, including the two new ones below), then grade. Compare with the last
+`npm run coach-exam:run` (all 164 cases, including the two new ones below), then `npm run coach-exam:grade`. Compare with the last
 graded run: every judged mark, the hard-rule breaches, and the offer-refused counts. Read the per-case diffs for:
 - routing (expectsProposalKind): the rulebook lost duplicate trigger bullets; a regression here is the first sign of
   a trim that went too far;

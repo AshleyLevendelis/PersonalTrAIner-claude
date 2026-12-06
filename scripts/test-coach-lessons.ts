@@ -133,7 +133,7 @@ check('the lessons section reads the brief', /=== 1-LEARN\. LESSONS THAT BUILD O
 check('...teach it once, in one or two short lines, tied to them, never announced',
   /teach it ONCE in this conversation, in your own words, in one or two short lines/.test(prompt) && /never announce/.test(prompt))
 check('...mark it, and never mark one not taught or not given',
-  /put \[LESSON: <its id>\] on its own line/.test(prompt) && /Never write the marker for a lesson you did not teach, and never for any id not given above/.test(prompt))
+  /put \[LESSON: <its id>\] on its own line/.test(prompt) && /Never write the marker for a lesson you did not teach, and never for any id not given/.test(prompt))
 check('...and leave it when the moment is wrong', /If their message is upsetting, urgent, or about something else entirely, leave the lesson/.test(prompt))
 
 console.log(`\n${ran} checks ran`)

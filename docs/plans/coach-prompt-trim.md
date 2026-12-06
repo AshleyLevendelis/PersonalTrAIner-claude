@@ -11,7 +11,7 @@ exam cases with a fake model.
 
 | | Before (main, 6 Dec) | After (this branch) |
 |---|---|---|
-| Rulebook (system instruction) | 49,600 (with ~3,700 of per-person data mixed in) | 45,000, the same text for everyone, every call |
+| Rulebook (system instruction) | 49,600 (with ~3,700 of per-person data mixed in) | 45,400, the same text for everyone, every call |
 | Tool list | 33,900 | 33,900 (unchanged this pass) |
 | Per-turn part (history + facts + message), exam world | 34 + facts inside the rulebook | 2,500 |
 | Per-turn part, heavy world (a real week's blocks, 20-turn history) | ~5,000 inside the rulebook | 5,400 |
@@ -54,10 +54,10 @@ later ruling. Moved = kept verbatim, from the per-turn facts into the cached rul
 | Recorded allergies (pen, traces, gluten list, reaction now = pen and 999) | Kept, per-turn, only when he has one |
 | Pregnancy (no impact or flat-lying moves, maintenance calories, NHS foods, tuna and oily fish, midwife or GP, the 28-week rules, the safety lines) | Kept, per-turn, only while pregnant |
 | What a doctor has said to watch (RPE 8, effort words, never advise on the condition) | Kept, per-turn |
-| §1c SCOPE: red flags, medication deferral, extreme numbers, the six things a coach never does, first-timer note, no blanket safety assurance, the pregnancy week | Kept (dated provenance only removed) |
+| §1c SCOPE: red flags, medication deferral, extreme numbers, the six things a coach never does (verbatim: it is shared with setup's coach, test:coach-rules-sync), first-timer note, no blanket safety assurance, the pregnancy week | Kept; provenance removed only outside the shared text |
 | Pain triage (§3, §3a: niggle / a while / sharp, one-sided or worsening = professional, nothing changes) | Kept |
 | §1h THEIR SPORT, incl. never a zone or heart-rate target, never a water cut, clinch not grappling | Kept |
-| APP REALITY (screens that exist, the watch app, no health questionnaire, the do-not-exist list, never directions to a screen, NEVER MENTION PRICE) | Kept |
+| APP REALITY (screens that exist, the watch app, no health questionnaire, the do-not-exist list, never directions to a screen, NEVER MENTION PRICE) | Kept verbatim (shared with setup's coach, test:coach-rules-sync) |
 | Never claim an action not taken; never announce a change; never offer what no tool does; intentions are not appointments | Kept |
 | Every `propose_*` routing section (§3a-§3h, the meal "Nth thing" list, session kinds, the hedged-cardio two-turn rule, goal musing is not a request) | Kept |
 | Logging: never invent an exercise, reps or sets; a correction replaces; warm-up and drop sets; wrong exercise is a move | Kept (anecdotes removed) |
@@ -87,7 +87,7 @@ weeks on plan (no streak); upcoming meals (names only); patterns (at most one); 
 their own workouts; today's session as planned and done (the whole 4 Dec rule); earlier in your chats; calories left
 today; what they logged as eaten; their week (Monday to Sunday, read only these lines); workout history (the labels,
 what you may say about a log, working-set coaching); heart rate (never a target or zone, GP); sleep (no score, GP);
-cardio history (calories never change the food target); the lesson to teach. **Kept on the per-turn side on purpose:**
+cardio history (calories never change the food target); the lesson to teach. **One behaviour change, for the lead to weigh:** the 4 Dec "today's session as planned and done" rule used to appear only on a turn whose facts carried that session; it is now always in the rulebook, scoped "(when the facts carry it)". `verify:chat-tester-rules` A3 was re-pointed to that scoping. **Kept on the per-turn side on purpose:**
 everything safety-adjacent (allergies, pregnancy, health conditions, the dietary safety block, the photo block), the
 protein reference-weight line, and the running-goal offer flag.
 
@@ -108,7 +108,7 @@ protein reference-weight line, and the running-goal offer flag.
 
 ### Removed as provenance (the rule stays; its history lives in CLAUDE.md and BACKLOG)
 
-72 dated parentheses and anecdotes: "(Ashley's ruling 6 Nov 2026)", "(exam run of 3 Dec 2026: ...)", "Measured live, 31
+About 60 dated parentheses and anecdotes (the ones inside APP REALITY and the shared SCOPE text were put back, because setup's coach uses the same words and the two must match): "(Ashley's ruling 6 Nov 2026)", "(exam run of 3 Dec 2026: ...)", "Measured live, 31
 Aug 2026: ...", "Ashley's words on the turn this rule comes from ...", and the like. Two reasons beyond tokens: the
 rulebook is now shown to every user's coach, so it names no one (the budget gate fails on "Ashley"), and an
 anecdote quoting a banned sentence ("Starting a 40-second timer for you now") put that sentence in front of the model.

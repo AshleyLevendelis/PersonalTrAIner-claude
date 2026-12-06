@@ -17,7 +17,7 @@ Newest first. One line each.
   and OFF (`COACH_EXPLICIT_CACHE=on`; storage is billed hourly), any failure falls back. (2) Trimmed: the textbook
   periodisation and mesocycle (wrong about this app), "mentally sum the macros" (contradicted "never calculate" and his
   16 Nov "App sizes it"), the engine's taxonomy, generic cardio-by-goal (contradicted the cardio-days recommendation), a
-  few-shot that contradicted "a bare hello picks up the thread", stale field names, 72 dated anecdotes and every "Ashley"
+  few-shot that contradicted "a bare hello picks up the thread", stale field names, about 60 dated anecdotes and every "Ashley"
   (the rulebook is every user's now); merged duplicates (tool names, rest/missed triggers, session length, the
   accountability rules); compressed §1b-i, §1b, §4. Safety, allergen, pregnancy, scope, pain triage, app reality, price
   and all routing sections untouched. Table: `docs/plans/coach-prompt-trim.md`. (3) Context: history stays 20 (the
@@ -39,6 +39,16 @@ Newest first. One line each.
   reads the coach (see the report), `test:functions-parse`. NOT VERIFIED: any live call (no key here): whether the
   implicit cache actually hits on gemini-3.5-flash, the cached count, and whether the coach's answers held or improved;
   T1's run list is `docs/plans/coach-cost-depth-t1-runlist.md`. Needs the `chat-gemini` deploy and an exam run.
+  **MY OWN CHECKING WAS WRONG FOR AN HOUR, AND THE SHAPE IS WORTH KEEPING:** to run gates while I kept editing, I
+  copied the tree into a second worktree with `rsync`, which is not installed here; the copy failed silently inside a
+  script that did not check its exit code, so three "all green" runs (165 of 166) measured the untouched old code. Found
+  only because a gate I had just written was "missing" from that copy's package.json. On the real tree 28 gates were
+  red: most pinned a dated label, a location or the old request code (re-pointed to the same rule, each re-pointed check
+  mutation-tested, 30 of 30 caught), and the rest were rule wording I had changed (put back: the 15k example, the two
+  banned "no prescribed weights" sentences, the card-tool list, three exact sentences, and APP REALITY and the shared
+  SCOPE text verbatim, because setup's coach uses the same words). **A copy step is a write: check it happened (a file
+  you know changed must differ) before believing anything measured on the copy.** Final: 168 of 169 coach gates pass
+  on the real tree; the one red is `test:coach-exam-fresh`, red before this change too (the exam must be re-run live).
 
 - [ ] **A TOOL CALL WRITTEN AS TEXT, PAIN TRIAGED FOR EVERY TRAINING CARD, AND THE JUDGE SHOWN THE CARD UNDER THE WORDS,
   5 DEC 2026 (Builder E11; from the AI testers' run against TEST's deployed coach, Builder T1, `reports/ai-coach-2026-12-05`

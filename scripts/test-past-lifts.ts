@@ -53,7 +53,7 @@ async function main() {
   // the guard wraps the CLEANED response of the handler, with the logged sets the app sent.
   /guardPastLifts\(await cleanCoachResponse\(await handleChatRequest\(req\)(?:, [\w.]+\(request\))?\), \(request as [^)]*\)\?\.context\?\.workout_log_history\)/.test(server))
   check('the prompt\'s copyable past-lift examples are gone', !/Last session you hit 70kg x 8/.test(server) && !/You got 140kg x 4 on deadlifts last time/.test(server))
-  check('...and the coach is told a lift with no line has no last performance', /A lift with no line above has NO last performance/.test(server))
+  check('...and the coach is told a lift with no line has no last performance', /A lift with no line (?:above )?has NO last performance/.test(server))
 
   console.log(`\n${ran} checks ran.`)
   if (failures > 0) { console.log(`${failures} FAILED.`); process.exit(1) }

@@ -340,7 +340,7 @@ check('...and the prompt says the same in words', /WHEN ONE SENTENCE SAYS BOTH/.
 check('the prompt distinguishes it from a rest and from a swap',
   /IS A MOVE, NOT A REST AND NOT A SWAP/.test(fn))
 check('...and the old "there is no tool for it" rule is corrected rather than left standing',
-  /THE EXCEPTION, added 8 Sep 2026/.test(fn))
+  /THE EXCEPTION: moving a prescribed session to another DAY is now real/.test(fn))
 
 const chat = strip(src('src/components/ChatAssistant.tsx'))
 check('the card is built against the LIVE plan, not the model\'s args',

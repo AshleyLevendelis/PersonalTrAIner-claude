@@ -696,7 +696,7 @@ async function main() {
     check('Home\'s trend is NOT "up" off the held weigh-in (it said up 1.3kg/week)', (g.weightTrend?.ratePerWeekKg ?? 0) <= 0.05, g.weightTrend)
     check('...and no tip or coach line says trending up', !/trending up/i.test(g.coachTip ?? '') && !(g.coachTips ?? []).some(t => /trending up/i.test(t.text)), { tip: g.coachTip })
     check('...while the latest weigh-in is still shown as weighed: 84.2', g.weightSeries[g.weightSeries.length - 1]?.kg === 84.2, g.weightSeries.slice(-2))
-    check('...and told to say exactly that for any overall loss or gain, the trend being a rate', /WEIGHT SINCE THEY STARTED: \$\{context\.weight_change_since_start\}/.test(fnSrc) && /say exactly this one\. The trend above is a rate per week, never a total\./.test(fnSrc))
+    check('...and told to say exactly that for any overall loss or gain, the trend being a rate', /WEIGHT SINCE THEY STARTED: \$\{context\.weight_change_since_start\}/.test(fnSrc) && /say exactly that one\. The WEIGHT TREND is a rate per week, never a total\./.test(fnSrc))
   }
 
   // ---- 9. HOME'S TWO PACE LINES READ A CLOCK, AND IT IS THE APP'S ----------
