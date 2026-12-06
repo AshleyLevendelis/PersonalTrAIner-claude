@@ -6,6 +6,8 @@ import { appAsksFirst, type AppAsk } from '../src/lib/app-asks-first'
 import { openButtonLabel, openedLine, screenNamedInReply } from '../src/lib/open-request'
 import { timerStartedLine, lengthLabel } from '../src/lib/timer-request'
 import { appAnsweredAsk } from '../src/lib/app-answered'
+import { classifyConfirmationReply } from '../src/lib/confirmation-reply'
+import { CONDITIONING_BUTTONS } from '../src/lib/sport-conditioning-ask'
 import { SESSION_LINE } from '../src/lib/session-request'
 import { parseTimerSuggestion } from '../src/lib/timer-engine'
 import { LOG_WORDS } from '../src/lib/coach-voice'
@@ -312,10 +314,28 @@ export function appRefusal(turn: Turn, world: ExamWorld | undefined): string | n
   return null
 }
 /** The transcript as he would have seen it: the app's own answers and refusals in place. The judge and the rules both read this. */
+/**
+ * A TYPED YES UNDER AN OFFER IS THE APP'S TAP, AND THE COACH IS NEVER ASKED (6 Dec 2026, his live chat: "Yes, add it to
+ * Wednesday" under a Wednesday card). Read with the chat's own function (classifyConfirmationReply) against the offer he
+ * saw: a card the turn before, or the app's conditioning answer with its "Add these to my plan" button.
+ */
+export function yesTapsOffer(turn: Pick<Turn, 'user'>, before: Turn | null): string | null {
+  if (!before || before.error) return null
+  const card = offerShown(before)
+  const conditioning = buttonsUnder(before).includes(CONDITIONING_BUTTONS.add)
+  if (!card && !conditioning) return null
+  if (classifyConfirmationReply(turn.user, `${before.reply}\n${card ? JSON.stringify(before.proposal?.args ?? {}) : ''}`) !== 'confirm') return null
+  return card
+    ? `(he typed a yes to the card above, so the app applied that card and showed its receipt; the coach was not asked)`
+    : `(he typed a yes to the app's conditioning week above, so the app showed its card for those sessions, with Apply; the coach was not asked)`
+}
+
 export function seenTranscript(transcript: Transcript): Transcript {
-  return { ...transcript, turns: transcript.turns.map(x => {
+  return { ...transcript, turns: transcript.turns.map((x, i) => {
     const a = appAnswered(x)
     if (a) return { ...x, reply: a.line, proposal: null, saved: null }
+    const tapped = yesTapsOffer(x, i > 0 ? transcript.turns[i - 1] : null)
+    if (tapped) return { ...x, reply: tapped, proposal: null, saved: null }
     const refused = appRefusal(x, transcript.context as ExamWorld | undefined)
     return refused ? { ...x, appRefused: refused } : x
   }) }

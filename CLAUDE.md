@@ -2262,6 +2262,13 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   a third hard day in a row, effort 7 with a health condition; the coach's server returns it as written; "Add these to my
   plan" and "Show me the full week" are the app's. No zone, no "flush", Muay Thai is "clinch". `test:conditioning-week`,
   `verify:conditioning-week`, `verify:chat-conditioning-week`. Needs the `chat-gemini` deploy
+- **A sport-conditioning ask is read by MEANING, and a yes applies the card it answers (6 Dec 2026, his live "I want to fit
+  some cardio in to improve my mauy thai cardio")**: a statement or a question, his own sport's name within two letters,
+  "add some cardio" when his sport's days are known; never a why, pain, a log, "how many days" or one session with its day
+  and kind. A card never puts the session a day already holds on it ("already on your plan", then the week); a hard one
+  next to a class says so. A yes that only restates the card ("Yes, add it to Wednesday") is its Apply; one offer is one
+  card; an applied card stops asking. `test:sport-conditioning-intent`, `test:cardio-card-checks`,
+  `verify:conditioning-week` 4-7, `verify:chat-conditioning-week` A3-A7, F1. Needs the `chat-gemini` deploy and an exam run
 - **A question is never answered with a bare question, on any coach tool (the lead, 5 Dec 2026, on his "fix the
   principle")**: when the app refuses the coach's call on a how / what / should turn, the coach's answer stays first, then
   the app's recommendation (session length, training days, water, steps, meals a day: CSCS, mine) or a how-to-decide line,

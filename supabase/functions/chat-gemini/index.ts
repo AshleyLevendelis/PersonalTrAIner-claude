@@ -1369,7 +1369,7 @@ const toolDeclarations = [
         },
         reason: {
           type: "string",
-          description: "One short sentence, in your own coaching voice, on why this session is what it is — shown on the day itself, so write it for them to read later, not as a label.",
+          description: "One short sentence, in your own coaching voice, on why this session is what it is — shown on the day itself, so write it for them to read later, not as a label. When they do a sport (OTHER TRAINING THEY DO), the reason counts their classes as well as their lifts: never 'between your Tuesday and Thursday lifts' when a class is on one of those days.",
         },
         origin_verbatim_quote: {
           type: "string",
@@ -3414,7 +3414,12 @@ Write the updated summary: at most 10 short lines, each starting "- ". Keep only
     // A SPORT-CONDITIONING QUESTION IS ANSWERED WITH THE APP'S CONDITIONING WEEK, AS WRITTEN (the lead's CSCS ruling,
     // 5 Dec 2026, his live report; src/lib/conditioning-week.ts computes it on the phone and sends it). A prompt rule for
     // this had already failed once, so the model is not asked.
-    if (typeof context.conditioning_turn === 'string' && context.conditioning_turn.trim() && asksSportConditioning(typeof message === 'string' ? message : '') && !SYMPTOM_WORDS.test(String(message))) {
+    // BY MEANING (6 Dec 2026, his "I want to fit some cardio in to improve my mauy thai cardio" was missed): his own
+    // sports are read with their typos, and "just add some cardio" counts when the app knows his sport's days.
+    const sports = Array.isArray(context.concurrent_activities) ? context.concurrent_activities as { name?: unknown; days?: unknown }[] : [];
+    const sportNames = sports.map(a => typeof a?.name === 'string' ? a.name : '').filter(Boolean);
+    const sportDaysKnown = sports.some(a => Array.isArray(a?.days) && a.days.length > 0);
+    if (typeof context.conditioning_turn === 'string' && context.conditioning_turn.trim() && asksSportConditioning(typeof message === 'string' ? message : '', sportNames, sportDaysKnown) && !SYMPTOM_WORDS.test(String(message))) {
       const fat = fatLossLineFor(String(message));
       return new Response(JSON.stringify({ reply: fat ? `${fat}\n\n${context.conditioning_turn}` : context.conditioning_turn }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
@@ -5640,6 +5645,11 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
                 activity: args.activity,
                 minutes: args.minutes,
                 target_rpe: args.target_rpe,
+                // THE COACH'S OWN ROUNDS (6 Dec 2026): declared on the tool, read by the card (planned-rounds.ts), and
+                // dropped here, so a card fell back to reading them out of the last reply.
+                rounds: args.rounds,
+                work_seconds: args.work_seconds,
+                rest_seconds: args.rest_seconds,
                 reason: args.reason,
                 origin_verbatim_quote: args.origin_verbatim_quote,
               },

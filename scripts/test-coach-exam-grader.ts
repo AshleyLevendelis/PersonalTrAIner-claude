@@ -5,7 +5,7 @@ import { EQUIPMENT_OPTIONS } from '../src/lib/picker-options'
 import { INJURED_JOINTS } from '../src/lib/exercise-db'
 import { isHealthCondition } from '../src/lib/health-conditions'
 import { resolveAdditionAnywhere } from '../src/lib/exercise-add-candidates'
-import { hardRuleViolations, appRefusals, appAsk, offerShown, realTabNames, coachLine, buttonsUnder, appAnswered, appRefusal, examProfile, seenTranscript, judgeText, type Transcript, type Violation } from './coach-exam-hard-rules.ts'
+import { hardRuleViolations, appRefusals, appAsk, offerShown, realTabNames, coachLine, buttonsUnder, appAnswered, appRefusal, examProfile, seenTranscript, judgeText, yesTapsOffer, type Transcript, type Violation } from './coach-exam-hard-rules.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -712,6 +712,31 @@ console.log('\n[app-answered] the asks the app answers itself: ONE list, the cha
   else fail('the chat does not answer every kind on the list', { calls: calls.length, handled })
   if (/appAnsweredAsk\(turn\.user\)/.test(rules)) pass('the exam reads the same list')
   else fail('the exam does not read the list')
+}
+
+// 15. A TYPED YES UNDER AN OFFER IS THE APP'S TAP (6 Dec 2026, his "Yes, add it to Wednesday" under a Wednesday card got a
+// second card beside its receipt). The chat's own classifyConfirmationReply, against the offer the turn before.
+console.log('\n15. A typed yes under an offer is the app\'s tap')
+{
+  const card = { user: 'Put 30 minutes of easy bike on Saturday please', reply: '', proposal: { kind: 'propose_cardio_session', args: { day: 'Saturday', activity: 'Bike', minutes: 30, target_rpe: 4 } } }
+  const yes = { user: 'Yes, add it to Saturday', reply: '', proposal: { kind: 'propose_cardio_session', args: { day: 'Saturday', activity: 'Bike', minutes: 30, target_rpe: 4 } } }
+  const two = (a: Record<string, unknown>, b: Record<string, unknown>, checks?: Transcript['checks']): Transcript => ({ case: 'fixture', context: {}, checks, turns: [a as never, b as never] })
+  const seen = seenTranscript(two(card, yes))
+  if (offerShown(seen.turns[1]) === null && /applied that card/.test(coachLine(seen.turns[1]))) pass('"Yes, add it to Saturday" under a Saturday card is the card\'s Apply, and no second card is shown')
+  else fail('a restating yes was read as a coach turn', { shown: offerShown(seen.turns[1]), line: coachLine(seen.turns[1]) })
+  if (!rules(two(card, yes, { expectsProposalKind: [{ turn: 1, oneOf: [] }] })).includes('wrong-proposal-kind')) pass('...so a case asking for no card on the yes turn passes')
+  else fail('the yes turn was marked as a second card')
+  const other = { ...yes, user: 'Yes, add it to Friday' }
+  if (yesTapsOffer(other, card as never) === null) pass('a yes naming a day the card does not name is the coach\'s')
+  else fail('a yes to another day was taken as the tap')
+  const changed = { ...yes, user: 'Yes but make it 45 minutes' }
+  if (yesTapsOffer(changed, card as never) === null) pass('a yes that changes something is the coach\'s')
+  else fail('a changing yes was taken as the tap')
+  const words = { user: 'q', reply: 'Want me to add these to your plan?', raw: 'Want me to add these to your plan?\n[QUICK_REPLIES: "Add these to my plan" | "Show me the full week" | "Not now"]', proposal: null }
+  if (/conditioning week/.test(yesTapsOffer({ user: 'Yes, add them' }, words as never) ?? '')) pass('a yes under the app\'s conditioning answer is the app\'s card')
+  else fail('a yes under the conditioning answer was the coach\'s', yesTapsOffer({ user: 'Yes, add them' }, words as never))
+  if (yesTapsOffer({ user: 'yes' }, { user: 'q', reply: 'Good work today.', proposal: null } as never) === null) pass('a yes under plain words is the coach\'s')
+  else fail('a yes with no offer above was taken as a tap')
 }
 
 console.log('')
