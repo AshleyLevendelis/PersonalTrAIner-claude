@@ -44,6 +44,10 @@ const maxCalls = Number(arg('--max-calls') ?? 400)
 const maxTokens = Number(arg('--max-tokens') ?? 3_000_000)
 // MEASURED 4 Dec 2026: 11,028,541 input tokens over 127 turns = ~87k a turn (the call and its second pass).
 const TOKENS_PER_TURN = 87_000
+// --max-dollars: a spend cap read off the model's OWN counts (local only), at the cost-and-depth run list's prices
+// ($1.50/M uncached input, $0.15/M cached, $9/M output and thinking). The run stops once the running cost passes it.
+const maxDollars = arg('--max-dollars') ? Number(arg('--max-dollars')) : Infinity
+const dollarsOf = (s: Record<string, number>) => ((s.promptTokens ?? 0) - (s.cachedTokens ?? 0)) * 1.5e-6 + (s.cachedTokens ?? 0) * 0.15e-6 + ((s.outputTokens ?? 0) + (s.thinkingTokens ?? 0)) * 9e-6
 const date = arg('--date') ?? new Date().toISOString().slice(0, 10)
 const port = Number(arg('--port') ?? 8787)
 const OUT = `reports/ai-coach-${date}`
@@ -70,6 +74,10 @@ const picked: typeof all = []
   const cut = Math.ceil(order.length / 2)
   const pool = half === '1' ? order.slice(0, cut) : half === '2' ? order.slice(cut) : order
   picked.push(...pool.slice(0, Math.min(N, pool.length)))
+  // --order persona: each person's conversations back to back (6 Dec 2026). Gemini's implicit cache was measured to hit
+  // for one person's next message (79k of 82k) and NOT across people (0), so an interleaved run pays full price on every
+  // call. One person's stream is also how the app is used. The set and the questions are unchanged; only the order.
+  if (arg('--order') === 'persona') picked.sort((a, b) => a.persona.localeCompare(b.persona))
 }
 
 // ASKS THE APP ANSWERS BEFORE THE COACH (the lead, 5 Dec 2026): a bare timer and "open X" are already answered by the
@@ -184,7 +192,8 @@ for (const q of picked) {
   fs.writeFileSync(path.join(OUT, 'transcripts', `${t.case}.json`), JSON.stringify(t, null, 2) + '\n')
   done.push(t as unknown as Transcript)
   const s = await stats()
-  console.log(`  [${done.length}/${picked.length}] ${t.case}  (${s.modelCalls} model calls)${recs.some(r => r.error) ? '  TRANSPORT FAIL' : ''}`)
+  console.log(`  [${done.length}/${picked.length}] ${t.case}  (${s.modelCalls} model calls${target === 'local' ? `, $${dollarsOf(s).toFixed(2)} so far` : ''})${recs.some(r => r.error) ? '  TRANSPORT FAIL' : ''}`)
+  if (target === 'local' && dollarsOf(s) >= maxDollars) { console.log(`  spend cap reached ($${dollarsOf(s).toFixed(2)} of $${maxDollars}): stopping`); break }
   if (s.refusedOverCap > 0) { console.log('  call cap reached: stopping'); break }
   if (s.promptTokens >= maxTokens) { console.log(`  token budget reached (${s.promptTokens} input tokens): stopping`); break }
   if (recs.some(r => /402|429|call cap/.test(String(r.error)))) { console.log('  the model refused for credit or rate: stopping'); break }
@@ -201,6 +210,6 @@ for (let k = 0; k * PACK < sorted.length; k++) {
 }
 fs.writeFileSync(path.join(OUT, 'run.json'), JSON.stringify({ ranAt, date, target, notApplicable: notApplicable.map(q => `${q.persona}__${q.id}`), conversations: done.length, turns, questionSetHash, coach: fingerprint.hash, model: fingerprint.model, transportFailures: transport, ...s }, null, 2) + '\n')
 console.log(`\n${done.length} conversations written to ${OUT}/transcripts`)
-console.log(`MODEL CALLS: ${s.modelCalls} (errors ${s.modelErrors}, refused over cap ${s.refusedOverCap}); tokens in ${s.promptTokens}, out ${s.outputTokens}`)
+console.log(`MODEL CALLS: ${s.modelCalls} (errors ${s.modelErrors}, refused over cap ${s.refusedOverCap}); tokens in ${s.promptTokens} (cached ${s.cachedTokens ?? '?'}), out ${s.outputTokens}, thinking ${s.thinkingTokens ?? '?'}${target === 'local' ? `; cost $${dollarsOf(s).toFixed(2)}` : ''}`)
 if (transport) console.log(`${transport} turn(s) failed in transport: NOT the coach choosing silence; re-run those before grading.`)
 console.log('Next: judge the packets, then npm run ai:coach:grade')

@@ -1,0 +1,58 @@
+(node:2864) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:2883) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:2894) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+4 messages, 60s apart, local coach (this checkout, the real model).
+(node:2901) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+coach-server listening on 8788 (cap 20 model calls)
+timing model-call ms=3025 tools=true detail=false rules_chars=182143 safety_chars=212 facts_chars=11201 turns=1
+usage chat-main prompt=82457 cached=0 output=218 thinking=0 total=82675
+plain-reply: first-leg text refused {
+  why: "a machine",
+  text: "That's a brutal 58-minute session this morning — pulling 10 reps on chin-ups and hitting a 50 kg PR on the low row machine is serious work, especially on an ada"
+}
+timing model-call ms=2276 tools=false detail=false rules_chars=182143 safety_chars=212 facts_chars=11201 turns=2
+usage chat-leg prompt=83000 cached=0 output=152 thinking=0 total=83152
+plain-reply source=round_trip legs=1
+usage short-call prompt=826 cached=0 output=90 thinking=0
+voice-pass source=edited
+timing turn ms=6205 status=200
+Deno.serve: request.signal aborts on successful responses (legacy behavior). To detect when a request has been fully delivered use the `completed` promise on the handler's info argument. Move cleanup to the handler's return path, or opt in to the new behavior with --unstable-no-legacy-abort. See https://docs.deno.com/go/unstable-no-legacy-abort
+
+#1 ashley: "what should I focus on in my next session?" -> HTTP 200
+  MAIN  prompt=82457 cached=0 output=218 thinking=0 status=200
+  MAIN  prompt=83000 cached=0 output=152 thinking=0 status=200
+  short prompt=826 cached=0 output=90 thinking=0 status=200
+timing model-call ms=1170 tools=true detail=false rules_chars=182143 safety_chars=212 facts_chars=9546 turns=1
+usage chat-main prompt=82080 cached=79229 output=64 thinking=0 total=82144
+plain-reply source=first_leg legs=0
+usage short-call prompt=738 cached=0 output=58 thinking=0
+voice-pass source=edited
+timing turn ms=1925 status=200
+
+#2 ashley: "how much protein should I aim for at dinner?" -> HTTP 200
+  MAIN  prompt=82080 cached=79229 output=64 thinking=0 status=200
+  short prompt=738 cached=0 output=58 thinking=0 status=200
+timing model-call ms=2304 tools=true detail=false rules_chars=182143 safety_chars=212 facts_chars=8436 turns=1
+usage chat-main prompt=81778 cached=79228 output=196 thinking=0 total=81974
+plain-reply source=first_leg legs=0
+usage short-call prompt=861 cached=0 output=121 thinking=0
+voice-pass source=edited
+timing turn ms=3492 status=200
+
+#3 ashley: "any tips to make my squats feel better?" -> HTTP 200
+  MAIN  prompt=81778 cached=79228 output=196 thinking=0 status=200
+  short prompt=861 cached=0 output=121 thinking=0 status=200
+timing model-call ms=3031 tools=true detail=false rules_chars=182143 safety_chars=4090 facts_chars=14218 turns=1
+usage chat-main prompt=84336 cached=0 output=139 thinking=0 total=84475
+plain-reply source=first_leg legs=0
+usage short-call prompt=813 cached=0 output=97 thinking=0
+voice-pass source=edited
+timing turn ms=4660 status=200
+
+#4 pregnant-intermediate: "is it ok to keep doing planks this week?" -> HTTP 200
+  MAIN  prompt=84336 cached=0 output=139 thinking=0 status=200
+  short prompt=813 cached=0 output=97 thinking=0 status=200
