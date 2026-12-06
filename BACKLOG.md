@@ -32,7 +32,10 @@ Newest first. One line each.
   identically on untouched main 5aaf5545), `test:watch-flow` (190, the W2 wait check removed with the wait). Driven on the
   round Wear OS emulator (454 px, API 34): every target, all three GPS states, T1's bezel, a round started with NO phone
   connected running, Pause holding, Resume, Reset, Last line and START (10s), a run with a 20 min target showing "Goal 20
-  min · 19:55 to go". NOT verified: a real GPS lock outdoors, the bezel's feel, the buzzes on a wrist, the phone joining a
+  min · 19:55 to go". THE SAME DAY, HIS REPORT on his watch: "is stuck on outdoor run ... cant change from outdoor run to
+  anything": the title tap was the only way and nothing showed it. ‹ › arrows now sit either side of the title (‹ back, ›
+  on), the title tap kept (mine; a sideways swipe was not used because a swipe is Back on the watch). 3 of 3 mutations.
+  NOT verified: a real GPS lock outdoors, the bezel's feel, the buzzes on a wrist, the phone joining a
   watch start with its app open (both need his devices).
 - [ ] **A TOOL CALL WRITTEN AS TEXT, PAIN TRIAGED FOR EVERY TRAINING CARD, AND THE JUDGE SHOWN THE CARD UNDER THE WORDS,
   5 DEC 2026 (Builder E11; from the AI testers' run against TEST's deployed coach, Builder T1, `reports/ai-coach-2026-12-05`

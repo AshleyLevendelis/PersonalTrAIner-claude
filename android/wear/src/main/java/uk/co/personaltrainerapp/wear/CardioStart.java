@@ -6,24 +6,27 @@ package uk.co.personaltrainerapp.wear;
  * (white over mint), the goal pill (road icon, the target, the GPS state, "Turn bezel for a target"), a Timers chip
  * and the mint Start button following the bottom of the circle.
  *
- * The bezel or a tap on the pill walks the targets (CardioGoal); a tap on the title switches the activity (his "B, your
- * recommendation"); Timers opens T1. Every control's touch box is at least 64 face units each way.
+ * The bezel or a tap on the pill walks the targets (CardioGoal); the ‹ › arrows beside the title (or a tap on the
+ * title) switch the activity (his "B, your recommendation", and his report the same day that nothing showed how to leave
+ * Outdoor Run: the arrows say it); Timers opens T1. Every control's touch box is at least 64 face units each way.
  *
  * PLAIN JAVA, NO ANDROID: the layout and its drawing, issued to a WatchPen. test:watch-screens runs it with the JDK and
  * draws the same calls into SVG.
  */
 final class CardioStart implements DrawnScreen {
-    static final int TITLE = 0, PILL = 1, TIMERS = 2, START = 3;
+    static final int TITLE = 0, PILL = 1, TIMERS = 2, START = 3, PREV = 4, NEXT = 5;
     /** GPS on the pill: none shown (a bike, a rower), looking, locked, or not allowed / switched off. */
     static final int GPS_NONE = 0, GPS_FINDING = 1, GPS_READY = 2, GPS_OFF = 3;
 
-    interface Actions { void title(); void pill(); void timers(); void start(); }
+    interface Actions { void title(); void pill(); void timers(); void start(); void prev(); }
 
     String kicker = "CARDIO";
     String top = "Outdoor", bottom = "Run";
     /** The pill's two lines, and the button's verb. */
     String line1 = "Open run", line2 = "Turn bezel for a target", button = "Start run";
     int gps = GPS_FINDING;
+    /** Whether there is another activity to switch to (the arrows show it). */
+    boolean arrows = true;
     final Colors c;
     Actions actions;
 
@@ -46,9 +49,14 @@ final class CardioStart implements DrawnScreen {
     static final float MIN_TOUCH = 64;
 
     /** A control's visible box {l, t, r, b}. */
+    /** The ‹ › arrows' centres, beside the title. */
+    static final float ARROW_Y = 132, ARROW_L = 62, ARROW_R = 418;
+
     static float[] box(int target) {
         switch (target) {
-            case TITLE: return new float[] { 70, 60, 410, 172 };
+            case PREV: return new float[] { ARROW_L - 20, ARROW_Y - 22, ARROW_L + 20, ARROW_Y + 22 };
+            case NEXT: return new float[] { ARROW_R - 20, ARROW_Y - 22, ARROW_R + 20, ARROW_Y + 22 };
+            case TITLE: return new float[] { 96, 60, 384, 172 };
             case PILL: return new float[] { PILL_L, PILL_T, PILL_R, PILL_B };
             case TIMERS: return new float[] { CHIP_L, CHIP_T, CHIP_R, CHIP_B };
             default: return new float[] { START_L, START_T, START_R, CY + START_EDGE_R };
@@ -63,11 +71,11 @@ final class CardioStart implements DrawnScreen {
         return new float[] { cx - hw, cy - hh, cx + hw, cy + hh };
     }
 
-    static final int[] TARGETS = { TITLE, PILL, TIMERS, START };
+    static final int[] TARGETS = { TITLE, PILL, TIMERS, START, PREV, NEXT };
 
     @Override public int hit(float x, float y) {
         // The chip sits between the pill and Start: its grown box wins there (it is checked first), the rest by box.
-        for (int t : new int[] { TIMERS, PILL, START, TITLE }) {
+        for (int t : new int[] { TIMERS, PILL, START, PREV, NEXT, TITLE }) {
             float[] b = touch(t);
             if (x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]) return t;
         }
@@ -80,6 +88,8 @@ final class CardioStart implements DrawnScreen {
         else if (target == PILL) actions.pill();
         else if (target == TIMERS) actions.timers();
         else if (target == START) actions.start();
+        else if (target == NEXT) actions.title();
+        else if (target == PREV) actions.prev();
     }
 
     /** The Start button's outline: rounded top corners, straight sides, then the face's own curve below. */
@@ -111,6 +121,14 @@ final class CardioStart implements DrawnScreen {
         } else {
             pen.text(new String[] { top }, new int[] { c.fg }, new int[] { 2 }, CX, TOP_Y, TITLE_SIZE, -0.01f, 0);
             pen.text(new String[] { bottom }, new int[] { c.mint }, new int[] { 2 }, CX, BOTTOM_Y, TITLE_SIZE, -0.01f, 0);
+        }
+
+        // ‹ › beside the title: the activity can be changed.
+        if (arrows) {
+            pen.line(ARROW_L + 6, ARROW_Y - 13, ARROW_L - 6, ARROW_Y, 4, c.label);
+            pen.line(ARROW_L - 6, ARROW_Y, ARROW_L + 6, ARROW_Y + 13, 4, c.label);
+            pen.line(ARROW_R - 6, ARROW_Y - 13, ARROW_R + 6, ARROW_Y, 4, c.label);
+            pen.line(ARROW_R + 6, ARROW_Y, ARROW_R - 6, ARROW_Y + 13, 4, c.label);
         }
 
         // The goal pill: road icon, the target and the GPS state, then what the bezel does.

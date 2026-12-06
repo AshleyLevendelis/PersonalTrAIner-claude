@@ -1253,6 +1253,7 @@ public class MainActivity extends ComponentActivity {
             @Override public void pill() { if (plannedShown()) switchCardio(1); else stepGoal(1); }
             @Override public void timers() { timersFrom = Screen.CARDIO_START; showTimers(); }
             @Override public void start() { startShown(); }
+            @Override public void prev() { switchCardio(-1); }
         };
         cardioView = new DrawnView(this, cardioStart, "Cardio start");
         content.addView(cardioView, match());

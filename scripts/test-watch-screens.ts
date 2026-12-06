@@ -159,10 +159,13 @@ public final class ScreensCheck {
         CardioStart act = new CardioStart(cc());
         act.actions = new CardioStart.Actions() {
             public void title() { tapped[0] += "title,"; } public void pill() { tapped[0] += "pill,"; }
-            public void timers() { tapped[0] += "timers,"; } public void start() { tapped[0] += "start,"; } };
+            public void timers() { tapped[0] += "timers,"; } public void start() { tapped[0] += "start,"; } public void prev() { tapped[0] += "prev,"; } };
         for (int t : CardioStart.TARGETS) act.tap(t);
         act.tap(-1);
         out("cs.taps", tapped[0]);
+        CardioStart ah = new CardioStart(cc());
+        out("cs.arrowHits", ah.hit(CardioStart.ARROW_L, CardioStart.ARROW_Y) == CardioStart.PREV && ah.hit(CardioStart.ARROW_R, CardioStart.ARROW_Y) == CardioStart.NEXT
+            && ah.hit(240, CardioStart.ARROW_Y) == CardioStart.TITLE && CardioStart.ARROW_L - 20 > 240 - Math.sqrt(240 * 240 - (CardioStart.ARROW_Y - 240) * (CardioStart.ARROW_Y - 240)));
 
         // ---- TimersMenu
         boolean inside = true; String clip = "";
@@ -277,7 +280,11 @@ check('it draws CARDIO, Outdoor (white) / Run (mint), Open run, Turn bezel for a
 check('GPS: mint "GPS ready" with a lock, grey "Finding GPS…" before one, grey "GPS off" without permission or location',
   /GPS ready@#5BE9C2/.test(ready) && /Finding GPS…@#9A93C9/.test(finding) && !/GPS ready/.test(finding) && /GPS off@#9A93C9/.test(gpsOff), { ready, finding, gpsOff })
 check('a bike shows no GPS state, one title line, and its own verb', !/GPS/.test(got['cs.draw.cycle'] ?? '') && /Cycle@#5BE9C2/.test(got['cs.draw.cycle'] ?? '') && /Start ride@/.test(got['cs.draw.cycle'] ?? ''), got['cs.draw.cycle'])
-check('each control runs its own action, and a miss runs none', is('cs.taps', 'title,pill,timers,start,'), got['cs.taps'])
+check('each control runs its own action, ‹ steps the activity back and › forward (as the title does), and a miss runs none', is('cs.taps', 'title,pill,timers,start,prev,title,'), got['cs.taps'])
+const csSrc = strip(readFileSync(`${W}CardioStart.java`, 'utf8'))
+const csDrawSrc = csSrc.slice(csSrc.indexOf('public void draw(WatchPen pen)'))
+check('the ‹ › arrows are drawn beside the title whenever there is another activity (his report: nothing showed how to leave Outdoor Run)',
+  /if \(arrows\) \{\s*pen\.line\(ARROW_L[\s\S]{0,300}pen\.line\(ARROW_R[\s\S]{0,120}pen\.line\(ARROW_R/.test(csDrawSrc) && /boolean arrows = true;/.test(csSrc) && is('cs.arrowHits', 'true'), got['cs.arrowHits'])
 
 console.log('T1 layout and drawing (TimersMenu):')
 check('all four tiles sit inside the round screen, no corner clipped', (got['t1.inside'] ?? '').startsWith('true'), got['t1.inside'])
