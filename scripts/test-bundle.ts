@@ -1028,7 +1028,10 @@ console.log('\n3. Nothing has crept back up')
   // MOVED 5 Dec 2026 by Builder E10 (cardio days answered then offered, a new 7 kB module on Profile and the chat): 3975 -> 3985, MEASURED 3978 (the base commit measured 3973); then 3985 -> 4000 for the refusal path and the conditioning week, MEASURED 3994.
   // MOVED 5 Dec 2026 by Builder U3 (the same change): MEASURED 3973 on main 6e2837a (2 left), 3991 with it, so 3975 -> 3995.
   // MOVED 6 Dec 2026 by the integrator (round 23: E11, E13, E12, E10, U3 merged): MEASURED 4019, so 4000 -> 4024.
-  const TOTAL_BUDGET_KB = 4024
+  // MOVED 6 Dec 2026 by Builder E12 (his live "mauy thai cardio" chat: the meaning-based conditioning reader and the
+  // cardio card checks, all in the deferred chat chunk; first paint and the app chunk unchanged): main 5aaf5545 MEASURED
+  // 4019 in a separate worktree the same day, 4026 with it, so 4024 -> 4031.
+  const TOTAL_BUDGET_KB = 4031
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)
