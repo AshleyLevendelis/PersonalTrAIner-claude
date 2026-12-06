@@ -26,7 +26,7 @@ import { hasHealthCondition } from '@/lib/health-conditions'
 import { equipmentTierFor } from '@/lib/kit-list'
 import { CONDITIONING_BUTTONS } from '@/lib/sport-conditioning-ask'
 
-export const WEEK_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const
+const WEEK_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const
 export type DayKind = 'legs' | 'upper' | 'rest' | 'cardio'
 export interface WeekDayShape { day: string; kind: DayKind }
 

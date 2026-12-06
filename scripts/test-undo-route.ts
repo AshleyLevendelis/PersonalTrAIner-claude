@@ -47,7 +47,9 @@ check('a turn whose words take nothing back is untouched', plain.rerouted === nu
 const src = readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8').replace(/\/\/[^\n]*/g, '')
 const routedAt = src.indexOf('routeTakeBack(')
 const firstFind = src.indexOf('const functionCallPart = parts.find(')
-check('the server routes the parts before it reads the tool call', routedAt > 0 && firstFind > routedAt && /const parts = takeBack\.parts;/.test(src))
+// The routed parts REPLACE the model's between the routing and the read (round 23's merge reassigns a `let parts`, which
+// E11's retry needs; the property is the order and the replacement, not the keyword).
+check('the server routes the parts before it reads the tool call', routedAt > 0 && firstFind > routedAt && /\bparts = takeBack\.parts;/.test(src.slice(routedAt, firstFind)))
 check('log_water never writes a zero or negative amount', /name === "log_water"\) \{\s*if \(typeof args\?\.amount_ml === "number" && !\(args\.amount_ml > 0\)\)[\s\S]{0,300}propose_log_remove/.test(src))
 
 console.log(`\n${ran} checks ran, ${failures} failed.`)

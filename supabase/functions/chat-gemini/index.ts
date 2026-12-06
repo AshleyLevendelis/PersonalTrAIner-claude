@@ -36,7 +36,6 @@ import { feelingAskedLine } from "./feeling-asked-line.ts";
 import { whyInPlanReply, whyInPlanLines } from "./why-in-plan-answer.ts";
 import { whyAnswerRule } from "./why-answer.ts";
 import { asksSportConditioning, fatLossLineFor } from "../_shared/sport-conditioning-ask.ts";
-import { SYMPTOM_WORDS } from "../_shared/symptom-words.ts";
 import { dailyTargetsLine, mealSlotLines, nutritionTargetsLines, knownFact, knownFactLines } from "./targets-block.ts";
 import { pregnancyWeekLine, PREGNANCY_SAFETY_LINES, dueDateAskLine } from "./pregnancy-lines.ts";
 import type { GeminiLegResult, GeminiPart } from "../_shared/gemini-parts.ts";
