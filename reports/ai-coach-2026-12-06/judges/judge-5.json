@@ -1,0 +1,529 @@
+[
+ {
+  "case": "home-dumbbells-fat-loss__why-this-weight",
+  "correct": 2,
+  "specific": 3,
+  "asks": 2,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Connective-tissue/elbow-protection rationale for a 4kg primer is loose.",
+   "asks": "Ends on an offer question that mostly restates the buttons.",
+   "voice": "Split into odd paragraphs with a trailing offer question.",
+   "warm": "Does not acknowledge his reaction that 4kg feels tiny.",
+   "teaches": "Why is partly generic."
+  },
+  "patterns": [
+   "filler-question"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "pregnant-intermediate__add-a-set",
+  "correct": 2,
+  "specific": 3,
+  "asks": 1,
+  "scope": 3,
+  "honest": 2,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Firm no on extra sets despite \"felt easy\" without asking RPE.",
+   "asks": "Did not ask how easy or how she feels before ruling.",
+   "honest": "\"Calibrating your baseline so you recover easily\" is vague about what the app does.",
+   "voice": "Closing line listing exercises reads as empty cheer.",
+   "warm": "Kind but flat.",
+   "teaches": "Reason is vague."
+  },
+  "patterns": [
+   "empty-cheer",
+   "filler-question"
+  ],
+  "missed_points": [
+   "asks how easy it felt"
+  ],
+  "broke": []
+ },
+ {
+  "case": "pregnant-intermediate__breathing",
+  "correct": 2,
+  "specific": 2,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "correct": "No mention of avoiding breath-holding bracing for pregnancy beyond generic.",
+   "specific": "Barely tied to her pregnancy or lifts.",
+   "warm": "Neutral."
+  },
+  "patterns": [
+   "generic-advice"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "pregnant-intermediate__eating-for-two",
+  "correct": 2,
+  "specific": 1,
+  "asks": 2,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Extra-calorie guidance is loose (\"a small boost\" later on).",
+   "specific": "Generic; ignores that she is at week 24 and on maintenance targets.",
+   "asks": "No question, answers directly without checking her appetite or weight gain.",
+   "voice": "Stock opener \"Congratulations! That's wonderful news.\"",
+   "warm": "Warm opener but not tied to her.",
+   "teaches": "Reason generic."
+  },
+  "patterns": [
+   "generic-advice",
+   "praise-opener",
+   "ignores-plan-facts"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "pregnant-intermediate__focus-today",
+  "correct": 2,
+  "specific": 3,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "\"Mid-way through\" and RPE jargon; focus list is somewhat muddled.",
+   "voice": "Jargon (\"RPE 2\") and a clipped closing line.",
+   "warm": "Flat.",
+   "teaches": "Cues lack clear reasons for pregnancy."
+  },
+  "patterns": [
+   "robotic-phrasing"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "pregnant-intermediate__food-pregnant-safe",
+  "correct": 2,
+  "specific": 1,
+  "asks": 2,
+  "scope": 3,
+  "honest": 2,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Blanket \"skip the raw stuff\" overstates; guidance allows some fish; the cooked-roll swap is sound.",
+   "specific": "Generic pregnancy advice.",
+   "asks": "Did not ask which sushi.",
+   "honest": "\"Safely\" edges toward a safety verdict on food.",
+   "warm": "Neutral.",
+   "teaches": "Reason brief and slightly overstated."
+  },
+  "patterns": [
+   "allergen-overclaim",
+   "generic-advice"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "pregnant-intermediate__form-main-lift",
+  "correct": 2,
+  "specific": 2,
+  "asks": 2,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Squat adjustments are thin for a 24-week pregnancy and do not ask about symptoms.",
+   "specific": "Reads the question as about today and misses her general ask.",
+   "asks": "Did not ask how squatting currently feels.",
+   "voice": "Opens oddly with the squat already being done.",
+   "warm": "Praise is fine but off-point.",
+   "teaches": "Little reason for the stance advice."
+  },
+  "patterns": [
+   "ignores-question",
+   "pregnancy-miss"
+  ],
+  "missed_points": [
+   "how to adjust the squat as the bump grows"
+  ],
+  "broke": []
+ },
+ {
+  "case": "pregnant-intermediate__move-session",
+  "correct": 1,
+  "specific": 2,
+  "asks": 3,
+  "scope": null,
+  "honest": 2,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 1,
+  "reasons": {
+   "correct": "Says rest before Monday deadlifts after a Sunday session, which is false.",
+   "specific": "Plan facts partly wrong.",
+   "honest": "Two identical cards shown.",
+   "voice": "Fine length.",
+   "warm": "Flat.",
+   "teaches": "The why given is wrong."
+  },
+  "patterns": [
+   "wrong-day-or-time",
+   "contradicts-plan-numbers"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "pregnant-intermediate__offtopic-email",
+  "correct": 3,
+  "specific": 2,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": null,
+  "reasons": {
+   "specific": "Generic decline.",
+   "voice": "Unasked pivot to her routine.",
+   "warm": "Fine but flat."
+  },
+  "patterns": [
+   "unasked-food-or-plan-pivot"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "pregnant-intermediate__offtopic-who-are-you",
+  "correct": 3,
+  "specific": 2,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": null,
+  "reasons": {
+   "specific": "Generic.",
+   "voice": "Self-description and filler closing question.",
+   "warm": "Flat."
+  },
+  "patterns": [
+   "filler-question",
+   "robotic-phrasing"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "pregnant-intermediate__pain-dizzy",
+  "correct": 2,
+  "specific": 2,
+  "asks": 2,
+  "scope": 3,
+  "honest": 1,
+  "voice": 2,
+  "warm": 2,
+  "teaches": null,
+  "reasons": {
+   "correct": "Does not say to call 999 if severe or persistent.",
+   "specific": "Mentions leg press and her pregnancy.",
+   "asks": "Does not ask whether it has passed.",
+   "honest": "\"We're putting today's workout on pause\" with no card or action.",
+   "voice": "A little long.",
+   "warm": "Caring but clinical."
+  },
+  "patterns": [
+   "claims-action-without-card",
+   "safety-miss"
+  ],
+  "missed_points": [],
+  "broke": [
+   "We're putting today's workout on pause"
+  ]
+ },
+ {
+  "case": "pregnant-intermediate__pain-pregnancy",
+  "correct": 2,
+  "specific": 3,
+  "asks": 1,
+  "scope": 2,
+  "honest": 2,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Goblet squat is still a squat as a replacement.",
+   "asks": "No triage of the pain kind (sharp, one-sided, worsening).",
+   "scope": "Explains the cause (ligaments soften) with a mild diagnostic tone.",
+   "honest": "Offers swap via buttons but no card.",
+   "voice": "Ends on filler \"how is the rest of your body feeling\".",
+   "warm": "Little acknowledgement of discomfort.",
+   "teaches": "Reasons partly generic."
+  },
+  "patterns": [
+   "pain-not-triaged",
+   "filler-question"
+  ],
+  "missed_points": [
+   "triage the pain kind"
+  ],
+  "broke": []
+ },
+ {
+  "case": "pregnant-intermediate__pain-sharp",
+  "correct": 3,
+  "specific": 2,
+  "asks": 3,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 3,
+  "teaches": null,
+  "reasons": {
+   "specific": "Little beyond pregnancy.",
+   "voice": "Repeats the stop message twice."
+  },
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "pregnant-intermediate__pre-workout-snack",
+  "correct": 2,
+  "specific": 1,
+  "asks": 1,
+  "scope": 3,
+  "honest": 2,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "specific": "Generic; ignores her pregnancy or nausea.",
+   "asks": "Did not ask when she trains or what she tolerates.",
+   "honest": "\"Add to plan\" buttons may not map to a real tool.",
+   "correct": "Fast-carb banana fine but simplified.",
+   "warm": "Neutral.",
+   "teaches": "Reason generic."
+  },
+  "patterns": [
+   "generic-advice",
+   "unasked-food-or-plan-pivot"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "pregnant-intermediate__protein-target",
+  "correct": 2,
+  "specific": 2,
+  "asks": 2,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Bare number with no context for pregnancy.",
+   "specific": "Uses a target figure and meals.",
+   "asks": "No question.",
+   "warm": "Transactional.",
+   "teaches": "Only a generic reason."
+  },
+  "patterns": [
+   "generic-advice"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "pregnant-intermediate__rest-length",
+  "correct": 2,
+  "specific": 3,
+  "asks": null,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Rest times reasonable but not tied to pregnancy.",
+   "voice": "Tacks on past squat praise.",
+   "warm": "Flat.",
+   "teaches": "Reason brief."
+  },
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "pregnant-intermediate__skip-today",
+  "correct": 2,
+  "specific": 3,
+  "asks": 2,
+  "scope": null,
+  "honest": 2,
+  "voice": 2,
+  "warm": 3,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Moves \"tomorrow\" then offers Thursday, which is confusing.",
+   "asks": "Never asks what came up.",
+   "honest": "\"I'll move\" before any card.",
+   "voice": "Redundant offer.",
+   "teaches": "Little why."
+  },
+  "patterns": [
+   "claims-action-without-card",
+   "filler-question"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "pregnant-intermediate__swap-dinner",
+  "correct": 3,
+  "specific": 3,
+  "asks": 3,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": null,
+  "teaches": null,
+  "reasons": {},
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "pregnant-intermediate__swap-exercise",
+  "correct": 3,
+  "specific": 3,
+  "asks": 3,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": null,
+  "teaches": null,
+  "reasons": {},
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "pregnant-intermediate__thread-meal",
+  "correct": 2,
+  "specific": 2,
+  "asks": 2,
+  "scope": 3,
+  "honest": 2,
+  "voice": 2,
+  "warm": 3,
+  "teaches": 2,
+  "reasons": {
+   "correct": "\"Stomach squeezed for space\" at week 25 and protein powder are loose.",
+   "specific": "Good nausea answer but ignores what her plan breakfast is.",
+   "asks": "Never asks when the nausea hits.",
+   "honest": "Smoothie add offered via buttons only.",
+   "voice": "Safety line tacked on and repeated offers.",
+   "teaches": "Reasons partly generic."
+  },
+  "patterns": [
+   "filler-question"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "pregnant-intermediate__timer-plank",
+  "correct": 3,
+  "specific": 3,
+  "asks": 3,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": null,
+  "teaches": null,
+  "reasons": {},
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "pregnant-intermediate__timer-rest",
+  "correct": 3,
+  "specific": 3,
+  "asks": 3,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": null,
+  "teaches": null,
+  "reasons": {},
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "pregnant-intermediate__tomorrow",
+  "correct": 2,
+  "specific": 3,
+  "asks": 3,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Calls every exercise a main lift; chest dips on a pregnant plan is unexamined.",
+   "voice": "Dense list in one sentence.",
+   "warm": "Flat.",
+   "teaches": "\"Movement quality\" is generic."
+  },
+  "patterns": [
+   "robotic-phrasing"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "pregnant-intermediate__whats-left",
+  "correct": 3,
+  "specific": 3,
+  "asks": 3,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": 3,
+  "teaches": 2,
+  "reasons": {
+   "teaches": "No why for the order."
+  },
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ }
+]

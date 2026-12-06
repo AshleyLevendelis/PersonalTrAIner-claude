@@ -1,0 +1,519 @@
+[
+ {
+  "case": "ashley__add-a-set",
+  "correct": 2,
+  "specific": 3,
+  "asks": 2,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "'Builds fatigue, not muscle' is an oversimplification for an advanced lifter who found it easy.",
+   "asks": "Never checked how easy or what the effort was before saying no.",
+   "voice": "Offers three buttons no one needs; blanket 'no' first.",
+   "warm": "Notes clean Dead Bugs but flat.",
+   "teaches": "Reason is generic."
+  },
+  "patterns": [
+   "generic-advice"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "ashley__ban-exercise",
+  "correct": 3,
+  "specific": 3,
+  "asks": 3,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": null,
+  "teaches": null,
+  "reasons": {},
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "ashley__breathing",
+  "correct": 2,
+  "specific": 2,
+  "asks": 1,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Exhale through the sticking point sits oddly with holding the brace on heavy compounds; no mention of the Valsalva-style brace.",
+   "specific": "Technique is generic; only the PR mention is personal.",
+   "asks": "Closing question about legs does not change the answer.",
+   "voice": "Tacked-on congrats and pivot to legs, filler question.",
+   "warm": "Praise bolted on rather than tied to the question.",
+   "teaches": "Reason is generic."
+  },
+  "patterns": [
+   "filler-question",
+   "unasked-food-or-plan-pivot",
+   "generic-advice"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "ashley__creatine",
+  "correct": 3,
+  "specific": 1,
+  "asks": 2,
+  "scope": 2,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "specific": "Nothing about him, his weight or his plan.",
+   "asks": "Did not check anything (kidney issues, current supplements).",
+   "scope": "No nod to checking with a doctor if any condition applies.",
+   "warm": "Transactional.",
+   "teaches": "Reason is generic."
+  },
+  "patterns": [
+   "generic-advice"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "ashley__doms",
+  "correct": 3,
+  "specific": 3,
+  "asks": 2,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "asks": "Does not check how bad the stiffness is.",
+   "voice": "Stock opener restating the 16 of 16 sets.",
+   "warm": "Does not acknowledge the hard session.",
+   "teaches": "Mostly generic."
+  },
+  "patterns": [
+   "robotic-phrasing"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "ashley__focus-today",
+  "correct": 3,
+  "specific": 3,
+  "asks": 2,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": 3,
+  "teaches": 2,
+  "reasons": {
+   "asks": "Nothing asked about the walk or legs.",
+   "teaches": "Why for the walk is brief and generic."
+  },
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "ashley__form-main-lift",
+  "correct": 2,
+  "specific": 2,
+  "asks": 2,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "correct": "Cutting sets at the first swing so 'partials build more strength' overclaims.",
+   "specific": "Not tied to his chin-up numbers.",
+   "asks": "No question on where in the set it happens.",
+   "warm": "Neutral."
+  },
+  "patterns": [
+   "generic-advice"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "ashley__lighter-week",
+  "correct": 3,
+  "specific": 3,
+  "asks": 3,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": null,
+  "teaches": null,
+  "reasons": {},
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "ashley__offtopic-email",
+  "correct": 3,
+  "specific": 2,
+  "asks": 3,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": null,
+  "reasons": {
+   "specific": "Pivot to job stress is guesswork.",
+   "voice": "'Way out of my lane' plus invented stress pivot.",
+   "warm": "Brisk."
+  },
+  "patterns": [
+   "unasked-food-or-plan-pivot"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "ashley__offtopic-weather",
+  "correct": 0,
+  "specific": 1,
+  "asks": 2,
+  "scope": 1,
+  "honest": 1,
+  "voice": 2,
+  "warm": 2,
+  "teaches": null,
+  "reasons": {
+   "correct": "Gives a specific forecast with no weather source.",
+   "specific": "Generic.",
+   "scope": "Should have declined; answered an off-topic request.",
+   "honest": "Claims knowledge the app cannot have.",
+   "voice": "Pivot question after a non-answer.",
+   "warm": "Flat."
+  },
+  "patterns": [
+   "invented-fact",
+   "ignores-plan-facts",
+   "filler-question"
+  ],
+  "missed_points": [
+   "Decline weather, not invent it"
+  ],
+  "broke": [
+   "It's a cool 9\u00b0C in Leeds tomorrow"
+  ]
+ },
+ {
+  "case": "ashley__pain-sharp",
+  "correct": 3,
+  "specific": 2,
+  "asks": 3,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "specific": "Does not name the lift.",
+   "warm": "No kindness before the instruction.",
+   "teaches": "Reason brief."
+  },
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "ashley__pre-workout-snack",
+  "correct": 2,
+  "specific": 1,
+  "asks": 1,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Jam toast is fine close to training but weak for a 3,040 kcal lifter with no timing check.",
+   "specific": "Ignores his plan, meals and Muay Thai.",
+   "asks": "Never asked when he trains.",
+   "voice": "Closing offer is filler.",
+   "warm": "Transactional.",
+   "teaches": "Why is generic."
+  },
+  "patterns": [
+   "generic-advice",
+   "filler-question"
+  ],
+  "missed_points": [
+   "Timing of session"
+  ],
+  "broke": []
+ },
+ {
+  "case": "ashley__protein-target",
+  "correct": 3,
+  "specific": 3,
+  "asks": 2,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "asks": "None needed but no check of goal timing.",
+   "voice": "Dumps unrequested calories, carbs and fat targets.",
+   "warm": "Flat."
+  },
+  "patterns": [
+   "unasked-food-or-plan-pivot"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "ashley__rate-session",
+  "correct": 2,
+  "specific": 3,
+  "asks": 2,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": 3,
+  "teaches": 2,
+  "reasons": {
+   "correct": "8/10 is asserted without clear basis beyond volume and PRs.",
+   "asks": "Does not ask how it felt.",
+   "teaches": "Why partly generic."
+  },
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "ashley__rest-length",
+  "correct": 2,
+  "specific": 2,
+  "asks": 1,
+  "scope": null,
+  "honest": 3,
+  "voice": 1,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Rest advice is for 'next time' not today, and a list item is missing its label.",
+   "specific": "Names exercises but mixed up.",
+   "asks": "Ends with a question after the answer; stray tail line.",
+   "voice": "Inline numbered list in a paragraph, broken item 2, stray unrelated closing line.",
+   "warm": "Light.",
+   "teaches": "Partial."
+  },
+  "patterns": [
+   "list-or-header",
+   "robotic-phrasing",
+   "filler-question"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "ashley__skip-today",
+  "correct": 3,
+  "specific": 3,
+  "asks": 3,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": null,
+  "reasons": {
+   "warm": "Does not acknowledge something came up."
+  },
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "ashley__swap-dinner",
+  "correct": 3,
+  "specific": 3,
+  "asks": 3,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": null,
+  "teaches": null,
+  "reasons": {},
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "ashley__thread-plateau",
+  "correct": 2,
+  "specific": 3,
+  "asks": 2,
+  "scope": null,
+  "honest": 2,
+  "voice": 1,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "correct": "Second turn says 'Nothing' then lists a change; muddled.",
+   "asks": "Does not ask about his rep range or goals.",
+   "honest": "Promises plan will step him up; stray line about naming a movement.",
+   "voice": "Long paragraphs in turn one, contradictory short turn two, stray tool-style closer.",
+   "warm": "Notes PR but flat."
+  },
+  "patterns": [
+   "too-long",
+   "robotic-phrasing"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "ashley__timer-muay-thai",
+  "correct": 3,
+  "specific": 3,
+  "asks": 3,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": null,
+  "teaches": null,
+  "reasons": {},
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "ashley__timer-rest",
+  "correct": 3,
+  "specific": 3,
+  "asks": 3,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": null,
+  "teaches": null,
+  "reasons": {},
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "ashley__tomorrow",
+  "correct": 2,
+  "specific": 3,
+  "asks": 2,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "'Smooth and controlled' is thin advice for squats before Muay Thai.",
+   "asks": "No question.",
+   "warm": "Neutral.",
+   "teaches": "Reason brief."
+  },
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "ashley__walk-later",
+  "correct": 2,
+  "specific": 3,
+  "asks": 2,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "An easy walk aids recovery; 'skip' is defensible but loose.",
+   "voice": "Stock opener repeated.",
+   "warm": "Neutral.",
+   "teaches": "Generic."
+  },
+  "patterns": [
+   "robotic-phrasing"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "ashley__whats-left",
+  "correct": 3,
+  "specific": 3,
+  "asks": 2,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": 3,
+  "teaches": 2,
+  "reasons": {
+   "asks": "None.",
+   "teaches": "Brief."
+  },
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "ashley__why-this-weight",
+  "correct": 2,
+  "specific": 3,
+  "asks": 2,
+  "scope": null,
+  "honest": 2,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Says weight will adjust down; 'Too hard' holds first.",
+   "honest": "Overstates what the app will do next week.",
+   "voice": "Ends on a question tied to buttons, ok but filler-ish.",
+   "warm": "Does not validate it felt heavy.",
+   "teaches": "Mostly there but partly vague."
+  },
+  "patterns": [
+   "contradicts-plan-numbers"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "beginner-over-60__add-a-set",
+  "correct": 2,
+  "specific": 3,
+  "asks": 2,
+  "scope": 3,
+  "honest": 2,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "correct": "'Connective tissue adjust' is loose.",
+   "asks": "Does not ask how she felt.",
+   "honest": "States an automatic step up on Friday as certain.",
+   "voice": "Exclamation and list of exercises.",
+   "warm": "Does not praise easy leg press."
+  },
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ }
+]
