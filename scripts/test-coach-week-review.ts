@@ -91,12 +91,13 @@ async function main() {
   console.log('\n4. The coach is shown it and told how to use it')
   const prompt = strip(readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8'))
   const at = prompt.indexOf('THEIR WEEK, AS THE APP COUNTS IT')
-  const section = at < 0 ? '' : prompt.slice(at, prompt.indexOf('${buildDietarySafetyBlock', at))
+  // RE-ANCHORED 6 Dec 2026 (Builder E14): the rule is in the cached rulebook and the lines in this turn's facts.
+  const section = at < 0 ? '' : prompt.slice(at)
   check('the block is rendered when it was read', /context\.week_review_read === true && typeof context\.week_review === 'string' \? `\nTHEIR WEEK, AS THE APP COUNTS IT/.test(prompt) && /\$\{context\.week_review\}/.test(section))
   check('...and "could not be read" when it was not, never assembled from history', /context\.week_review_read === false \? `\nTHEIR WEEK — could not be read this turn/.test(prompt) && /never assemble one from the workout history/.test(section))
   check('a week is Monday to Sunday in what the coach says', /A WEEK IS MONDAY TO SUNDAY/.test(section))
   check('a week question is answered from these lines alone: trained only if done or started', /READ IT FROM THESE LINES AND NOTHING ELSE/.test(section) && /A day is trained only if it says done or started/.test(section))
-  check('...and a logged meal is never denied', /never say they logged no meals when a line here shows a logged entry/.test(section))
+  check('...and a logged meal is never denied', /never say they logged no meals when a line (?:here|there) shows a logged entry/.test(section))
   check('a review is short: three short lines at most, no headers or paragraph per day', /three short lines at most/.test(section) && /No headers, no bullet list, no paragraph per day/.test(section))
 
   console.log(`\n${ran} checks ran`)

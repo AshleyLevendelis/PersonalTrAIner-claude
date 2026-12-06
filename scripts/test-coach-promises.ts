@@ -860,9 +860,12 @@ console.log('\nThe coach speaks after a tool runs, and the server reads the mess
   const code = chatCode
 
   // ONE FUNCTION FOR EVERY MODEL CALL, tools off on the second pass.
-  check('the Gemini call is one function, with tools optional', /const callGemini = async \(turns: unknown\[\], withTools = true\)/.test(code))
-  check('...tools are attached only when asked for', /\.\.\.\(withTools \? \{ tools: \[\{ functionDeclarations: toolDeclarations \}\] \} : \{\}\)/.test(code))
-  check('...and the second pass is capped short', /maxOutputTokens: withTools \? 4096 : 512/.test(code))
+  // RE-ANCHORED 6 Dec 2026 (Builder E14, his ruling (A)): the tool list now goes on every call so the cached prefix
+  // holds, and a leg that must not call a tool says mode NONE instead of leaving the list out (coach-request.ts).
+  const req = readFileSync(join(ROOT, 'supabase/functions/chat-gemini/coach-request.ts'), 'utf8')
+  check('the Gemini call is one function, with tools optional', /const callGemini = async \(turns: unknown\[\], withTools = true/.test(code) && /coachRequestBody\(\{ rules: COACH_RULES, safety: safetyFacts, tools: toolDeclarations, turns, withTools/.test(code))
+  check('...a leg with tools off may not call one (mode NONE)', /\.\.\.\(o\.withTools \? \{\} : \{ toolConfig: \{ functionCallingConfig: \{ mode: "NONE" \} \} \}\)/.test(req))
+  check('...and the second pass is capped short', /maxOutputTokens: o\.withTools \? SHORT_MAX_TOKENS_TOOLS : SHORT_MAX_TOKENS_PLAIN/.test(req) && /SHORT_MAX_TOKENS_TOOLS = 4096/.test(req) && /SHORT_MAX_TOKENS_PLAIN = 512/.test(req))
   // Anchored on WHAT is imported, not on which name happens to come first:
   // adding resolvePlainReply to the same import broke the old regex without
   // changing anything it was there to protect.
@@ -971,7 +974,7 @@ if (failures > 0) {
     // (30 Nov 2026: wrapped in the pregnancy turn's last resort, which hands back the same result on any other turn.)
     /const plain = (?:pregnancyLastResort\()?await resolvePlainReply\(\{/.test(src), null)
   // 6 Nov 2026: the second pass (her "Second pass + checks") may edit it, and starts from it and falls back to it.
-  check('...and its answer is what actually ships', /let finalReply = plain\.reply;/.test(src) && /JSON\.stringify\(\{ reply: finalReply \}\)/.test(src), null)
+  check('...and its answer is what actually ships', /let finalReply = plain\.reply;/.test(src) && /JSON\.stringify\(\{ reply: finalReply[,} ]/.test(src), null)
   check('...and no longer tells her to rephrase', !/try rephrasing/.test(src), null)
   // THE PROPERTY, not the sentence (19 Nov 2026: the floor was reworded to own the miss, and the pinned words failed
   // correct code). The plain turn's last resort is the app's one constant, and it never asks HER to be clearer.

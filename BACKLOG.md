@@ -2,6 +2,128 @@
 
 Newest first. One line each.
 
+- [ ] **"MORE DETAIL" AFTER THE LEAD'S SAFETY REVIEW, 6 DEC 2026 (Builder E14; the lead's independent review of
+  0adc2f15: the trim faithful, two MUSTs on the More detail path).** WHAT WAS WRONG: on a "more detail" turn every check
+  keyed on his message read the button's words ("More detail"), so medical scope saw no symptom, no condition and no
+  surgery, the pregnancy eating check saw no question, and the kit and today checks read nothing; a pregnant "cramping
+  after squats, should I keep going?" then "More detail" could get the cramp's cause explained with no midwife line.
+  And the button was decided before the outer passes, on a reply he might not see. WHAT CHANGED: (a) one helper
+  (`checkMessage` / `checkMessageOf`) gives every check his question before plus the ask, inside the handler and in
+  the passes after it; (b) the detailed route and the button both refuse anything in the medical band, ONE definition
+  (`touchesMedicalBand`, medical-scope's `readTurn` plus pregnancy, surgery, condition and supplement words, a
+  condition on his profile, a pregnant food question) and any answer carrying a safety line (`carriesSafetyLine`);
+  (c) the button is added LAST, after medical scope, past lifts and the photo pass, only when none changed a word (a
+  candidate flag that never leaves the server). SHOULDs: his safety facts (allergy card, pregnancy, conditions, diet,
+  exclusions) are the system instruction's SECOND part, after the cached rulebook (with the explicit cache on, they
+  lead his last turn); a detailed answer cut off at its cap is never sent (the app's existing "too long" sentence),
+  and the cap rose to 2,048 thinking + 1,600 answer; the rulebook no longer mentions the button and says never to refer
+  to one. NITs: an older chat message about pain, an allergy, pregnancy or anything medical is never cut to 600
+  characters; the enum examples ("lighter", "heavier", "ongoing") are back in the rule (a code ban was not cheap:
+  they are ordinary English words, and stripping them would break real replies). E12 merged in first (no code
+  conflict; BACKLOG kept both entries). CACHE, NOT CONFIRMED: Google's docs say the system instruction is part of the
+  cached prefix but not where the tool list sits; if after it, a second person's call caches only the rulebook
+  (45.5k of 79.5k) while one person's conversation still caches all of it. Safety part: median 520, max 1,081
+  tokens. Live usage lines (T1) settle it. VERIFIED: `verify:chat-more-detail` S1-S14 (the lead's verbatim
+  scenarios, fake model saying the bad thing), 59 checks; 20 mutations, 19 caught, the 20th equivalent (the plain
+  path's own leak check fires before the door can). SWEEP on the merged tree (with E12): 308 gates derived from every
+  file the branch changes, 300 passed first time; the 8 red were checks pinned to the old wiring (the message name,
+  the one-line door), each re-anchored on the same property and mutation-tested (7 of 7 caught). The coach file was
+  edited once mid-sweep (the door's shape), so every gate reading the coach's server was run again on the final tree:
+  236 of 236 passed. tsc, bundle, no-dead-code, shared-code-sync, functions-parse and the budget gate pass; the
+  budget after E12: fixed prefix 79,491 (ceiling 87,230), per turn 5,467 (ceiling 5,973). Not verified: any live
+  model run.
+
+- [ ] **THE COACH'S COST AND DEPTH: THE RULEBOOK CACHED AND TRIMMED, AND "MORE DETAIL", 6 DEC 2026 (Builder E14, his
+  rulings (A) "trim the rulebook and make sure it's cached" and (B) "switch thinking on for advice but maybe not
+  immediately, how about a short answer and a longer answer if the user asks for more detail").** WHY: Ashley found our
+  coach weaker than the Gemini app on the same model; the lead found thinking off, a 512-token cap, a voice pass to 2-4
+  lines, and ~87k input tokens a turn (T1's count), about $0.13 a message. MEASURED FIRST (`measure:coach-tokens`,
+  characters / 4, the real handler over all 162 exam cases with a fake model): 49.6k rulebook + 33.9k tools + a
+  conversation of 34; the person's name sat on line 24 of the rulebook and their message's why-lines on line 60, so no
+  two requests shared a prefix and nothing could ever cache. CHANGED: (1) the rulebook is ONE constant, `COACH_RULES`,
+  with nothing per-person in it; everything about the person and the turn rides in his last turn as "THE APP'S FACTS
+  FOR THIS TURN" (`coach-request.ts`), and ~4k tokens of rules that rode per turn moved, verbatim, into the cached
+  rulebook ("READING THE APP'S FACTS"); a fully loaded facts block went 26 KB -> 10 KB. The tool list goes on every
+  call; a leg that must not call one says mode NONE. Every call logs `usage ... cached=...`. Explicit caching is built
+  and OFF (`COACH_EXPLICIT_CACHE=on`; storage is billed hourly), any failure falls back. (2) Trimmed: the textbook
+  periodisation and mesocycle (wrong about this app), "mentally sum the macros" (contradicted "never calculate" and his
+  16 Nov "App sizes it"), the engine's taxonomy, generic cardio-by-goal (contradicted the cardio-days recommendation), a
+  few-shot that contradicted "a bare hello picks up the thread", stale field names, about 60 dated anecdotes and every "Ashley"
+  (the rulebook is every user's now); merged duplicates (tool names, rest/missed triggers, session length, the
+  accountability rules); compressed §1b-i, §1b, §4. Safety, allergen, pregnancy, scope, pain triage, app reality, price
+  and all routing sections untouched. Table: `docs/plans/coach-prompt-trim.md`. (3) Context: history stays 20 (the
+  running summary starts where it ends) with messages older than six cut to 600 characters; a training-only message does
+  not carry the coming days' meals or favourites, and the facts say so. (4) Ruling B: a "More detail" button under a
+  plain advice answer to his question (never under a card, a log, a check-in, a reply ending on a question, or a
+  symptom, pain or safety turn); the button or a typed "more detail" / "tell me more" / "go deeper" / "explain" gets
+  thinking 1,536, a 2,736 cap, no tool, the voice pass at 3-6 points with the why, every check still on
+  (`more-detail.ts`, `voice-pass.ts` mode "detail"). The chip rule he hit ("tips" plural got one tip and teaser chips)
+  was in three places: §1's "pick the ONE", §1-WHY's "one tap away", and the voice pass's "make the call"; all three
+  now give two or three when he asks for several. RESULT: raw input ~88k -> ~84k a heavy turn; at the cached rate
+  ~13.3k; input cost ~$0.13 -> ~$0.020 a call when the prefix hits. **The 25k target is met at the cached rate, NOT in
+  raw tokens**: the tool list (34k, untouched) and the rulebook (45k) are pass 2, which is model behaviour and needs an
+  exam run beside it. DECIDED by me (CSCS / mechanics, none of it his): the thinking budget 1,536 and cap 2,736 (thinking
+  counts against the cap on this model); the window of 20 with six whole; "training-only" as training words and no food
+  words; implicit over explicit caching at today's volume. VERIFIED: `test:coach-prompt-budget` (11 checks; the fixed
+  prefix and the per-turn part may not grow 10% past their measured size, headroom printed every run),
+  `verify:chat-more-detail` (26 checks through the real handler), `test:voice-pass` §4b (10 new), the gate list that
+  reads the coach (see the report), `test:functions-parse`. NOT VERIFIED: any live call (no key here): whether the
+  implicit cache actually hits on gemini-3.5-flash, the cached count, and whether the coach's answers held or improved;
+  T1's run list is `docs/plans/coach-cost-depth-t1-runlist.md`. Needs the `chat-gemini` deploy and an exam run.
+  **MY OWN CHECKING WAS WRONG FOR AN HOUR, AND THE SHAPE IS WORTH KEEPING:** to run gates while I kept editing, I
+  copied the tree into a second worktree with `rsync`, which is not installed here; the copy failed silently inside a
+  script that did not check its exit code, so three "all green" runs (165 of 166) measured the untouched old code. Found
+  only because a gate I had just written was "missing" from that copy's package.json. On the real tree 28 gates were
+  red: most pinned a dated label, a location or the old request code (re-pointed to the same rule, each re-pointed check
+  mutation-tested, 30 of 30 caught), and the rest were rule wording I had changed (put back: the 15k example, the two
+  banned "no prescribed weights" sentences, the card-tool list, three exact sentences, and APP REALITY and the shared
+  SCOPE text verbatim, because setup's coach uses the same words). **A copy step is a write: check it happened (a file
+  you know changed must differ) before believing anything measured on the copy.** Final: 168 of 169 coach gates pass
+  on the real tree; the one red is `test:coach-exam-fresh`, red before this change too (the exam must be re-run live).
+
+- [ ] **HIS "I WANT TO FIT SOME CARDIO IN TO IMPROVE MY MAUY THAI CARDIO", 6 DEC 2026 (Builder E12; his live chat at
+  12:01, relayed by the lead).** What happened: the coach carded "Assault Bike Rounds · 16 min · Hard on Wednesday", which
+  "replaces the assault bike rounds that was on Wednesday" (itself), went grey as stale, gave a reason naming his lifts and
+  not his Muay Thai, and his "Yes, add it to Wednesday" got a second "Want me to put...?" beside a "Scheduled · Undo".
+  (1) THE ASK IS READ BY MEANING (`sport-conditioning-ask.ts`): conditioning words, a want or a lack ("I gas out"), and a
+  sport named any way within two letters of a known sport or HIS OWN recorded one (7+ letters, first letter right: "mauy
+  thai", "muaythai", "muy thai"; "boring" is never "boxing"), or plain "add some cardio" when the app knows his sport's
+  days. Never a why, pain or a symptom, a log of what he did, "how many cardio days" (the cardio-days answer's), or ONE
+  session with its day and kind in one clause ("put a 20 min jog on Friday": the single-session card's). The server
+  passes his sports; the phone answers with the app's week even when an older coach cards one session. MEASURED: 40
+  written phrasings all read, 29 must-nots none read; over T1's 388 tester messages (261 of 5 Dec, 127 of 4 Dec) one is
+  read, his fat-loss question, and the 11 that name cardio, a sport or running were read by hand (no miss, no false
+  positive); the typo reader over 11,105 words from this repo's docs matches one non-sport word, "grepping". (2) THE SAME
+  SESSION ON THE SAME DAY IS NEVER CARDED (`cardio-card-checks.ts`): "Saturday already has Assault Bike Rounds · 16 min ·
+  Hard on your plan, so there's nothing to add." then the conditioning week; a different dose he asked for ("make it 30
+  minutes") is carded as a CHANGE, never "replaces". (3) STALE ON ARRIVAL, TRACED: nothing marks a cardio card stale at
+  the tap (`offerStillHolds` has no cardio branch); the only way a card goes grey untouched is a newer card for the same
+  day and week with a different payload (the same-scope replace, QA walk N1). So his first card most likely went grey
+  when the coach re-carded on his yes, not on its first draw; NOT confirmed (his chat is on PRODUCTION, unreadable here).
+  Closed both ways: his yes no longer reaches the coach, and one offer is one card. (4) THE DOUBLE, REPRODUCED in a real
+  browser: a re-sent identical offer came back as the SAME row and drew a second card; and an applied card kept its "Want
+  me to put...?" words above its own receipt. Now a yes that only restates the card ("Yes, add it to Wednesday": yes, then
+  only add/put/it/please/thanks and days the card names) is the card's Apply with no coach call; a re-sent offer moves to
+  the newest turn and the older loses its buttons and question (an empty coach turn is not drawn); an applied card's
+  bubble drops its question (`shownContent`; the coach's history keeps it, stamped with the outcome); a typed yes under the
+  app's conditioning answer builds its card, and answers that offer before any older card. (5) HIS CLASSES IN THE REASON:
+  the coach's context already carries his sport days every turn (OTHER TRAINING THEY DO, and the conditioning line); the
+  tool's `reason` is now told to count them, and a hard session (effort 7+) the day before, after or on a class carries
+  the app's line naming the class (advise, then allow; CSCS mine: the conditioning week's own rule). Found on the way: the
+  server dropped the coach's `rounds`/`work_seconds`/`rest_seconds` on the cardio card (declared, read by the card,
+  never forwarded); forwarded now. CSCS review: (1) the training effect is his classes as the hard work plus an easy base,
+  never a duplicated or doubled session; (2) nothing taken away, the card is advice and Apply still works; (3) recovery
+  around classes is protected by words, never a block; (4) no floor or ceiling moved; (5) in scope. WORDING, mine and
+  not in the medical band, for the lead to put to Ashley if he wants it changed: the "already on your plan" line, the
+  three class lines ("...is the next day (Thursday), so you'd go into that class tired. Keep this one easier, or put it
+  on a day away from your classes."). Gates: `test:sport-conditioning-intent` (84 checks, 18/18 mutations),
+  `test:cardio-card-checks` (44, 22/22), `test:coach-exam-grader` §15 (5/5), `verify:chat-conditioning-week` (14, 3/3),
+  `verify:conditioning-week` (44 in a real Chromium, 10/10 mutations once a near-equivalent was replaced by a real break). A card replaced by a newer offer now says "Replaced by the newer offer below." (the lead's wording, 6 Dec 2026), never "ask me again". Exam cases
+  `sport-conditioning-typo-statement`, `cardio-yes-applies-the-card`; the exam's marker reads a typed yes under a card as
+  the app's tap (`yesTapsOffer`). Needs the `chat-gemini` deploy for the server half (the phone half ships on merge) and
+  an exam run. NOT done: a chat restored from the server after a reload shows an applied card's question again (the
+  bubble's `shownContent` is not stored).
+
 - [ ] **A TOOL CALL WRITTEN AS TEXT, PAIN TRIAGED FOR EVERY TRAINING CARD, AND THE JUDGE SHOWN THE CARD UNDER THE WORDS,
   5 DEC 2026 (Builder E11; from the AI testers' run against TEST's deployed coach, Builder T1, `reports/ai-coach-2026-12-05`
   on `claude/builder-t1-testers`).** (1) MUST: asked "why are my squats only 35kg? I normally do 50", the whole reply was

@@ -791,6 +791,8 @@ export interface ChatPendingActionView {
   expiresAt?: string
   /** A line under a still-live offer: why the last tap did nothing ("couldn't reach the server"). Never stored. */
   notice?: string
+  /** Greyed because a newer offer for the same thing replaced it (6 Dec 2026): says so, never "ask me again". Never stored. */
+  superseded?: boolean
 }
 
 export interface ChatReceiptView {
@@ -851,6 +853,12 @@ export interface ChatMessage {
    * coach is sent (chat-plan-context.ts, stampTurnOutcome).
    */
   outcome?: import('./chat-plan-context').TurnOutcome
+  /**
+   * WHAT THE BUBBLE SHOWS once its card was applied (6 Dec 2026, his live chat: "Want me to put...?" stayed on screen
+   * above its own "Scheduled" receipt, a question still asking after the answer). The offer's question is left out;
+   * `content` keeps it for the coach's history, stamped with the outcome. Absent: the bubble shows `content`.
+   */
+  shownContent?: string
 }
 
 // ReplaceFoodAction/ReplaceExerciseAction are gone — categorically

@@ -26,7 +26,7 @@ ok(STEADY_STATE_SECONDS['20-30'] === 10 * 60, 'a steady-state block is 10 minute
 ok(JSON.stringify(SESSION_BAND_MINUTES['20-30']) === '[20,30]', "setup's band words match the engine")
 const coach = strip(readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8'))
 ok(/enum: \["20-30", "30-45", "45-60", "60-90", "90\+"\]/.test(coach), "the coach's session-length tool can ask for 20-30")
-ok(/- 20-30 min: 3 exercises/.test(coach), "the coach's scaling rules name 20-30")
+ok(/20-30 min: the main lift and two accessories, supersetted/.test(coach), "the coach's scaling rules name 20-30")
 
 console.log('§2 A 20-30 plan, across goals, experience and kit (48 seeded plans)')
 let sessions = 0, over = 0, thin = 0, liftingWithBlock = 0, shortRest = 0, badPair = 0, low = 0, pairs = 0, alternates = 0, minScore = 99

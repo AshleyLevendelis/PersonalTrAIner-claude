@@ -161,7 +161,9 @@ async function main() {
   // (30 Nov 2026: a turn's own check may come first, the pregnancy referral.)
   const plainCalls = fn.split('resolvePlainReply({').slice(1).map(seg => seg.slice(0, seg.indexOf('})')))
   check('...and to the plain reply', plainCalls.length >= 1 && plainCalls.every(c => /checks: (?:todayChecks|\[[^\n]*?\.\.\.todayChecks\b)/.test(c)), plainCalls.map(c => c.slice(-90)))
-  check('...built from the clock, the client\'s trained_today and her own message', /partOfDay: typeof context\.current_part_of_day/.test(fn) && /context\.trained_today/.test(fn) && /userMessage: typeof message === "string"/.test(fn))
+  // 6 Dec 2026 (the lead's safety review): her message as every check reads it, the question being expanded on a
+  // "more detail" turn (guardMessage), never the button's words.
+  check('...built from the clock, the client\'s trained_today and her own message', /partOfDay: typeof context\.current_part_of_day/.test(fn) && /context\.trained_today/.test(fn) && /userMessage: guardMessage,/.test(fn) && /const guardMessage = checkMessage\(message, previousUserMessage/.test(fn))
   check('the example that set the scene in the evening no longer does', !/fit your evening nicely/.test(fn))
   check('...and the examples are labelled as voice only, never a source for the day', /never take the time of day, a session, or whether they have trained from an example/.test(fn))
   const chat = strip(read('../src/components/ChatAssistant.tsx'))

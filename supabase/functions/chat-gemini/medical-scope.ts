@@ -253,16 +253,47 @@ export function withinMedicalScope(reply: string, ctx: ScopeContext): ScopeResul
 }
 
 /** The pass on the server's response: the reply's words only; every other field leaves as it came. */
-export async function withinMedicalScopeResponse(res: Response, request: unknown): Promise<Response> {
+export async function withinMedicalScopeResponse(res: Response, request: unknown, asked?: string): Promise<Response> {
   const r = (request && typeof request === 'object' ? request : {}) as { message?: unknown; context?: { pregnant?: unknown; health_conditions?: unknown } }
   const body = await res.clone().json().catch(() => null) as { reply?: unknown } | null
   if (!body || typeof body.reply !== 'string') return res
   const fixed = withinMedicalScope(body.reply, {
-    message: typeof r.message === 'string' ? r.message : '',
+    // On a "more detail" turn, the question being expanded (more-detail.ts checkMessageOf), never the button's words.
+    message: typeof asked === 'string' ? asked : typeof r.message === 'string' ? r.message : '',
     pregnant: r.context?.pregnant === true,
     healthConditions: typeof r.context?.health_conditions === 'string' ? r.context.health_conditions : null,
   })
   if (fixed.reply === body.reply) return res
   console.log(`medical-scope removed=${fixed.removed.map(x => x.reason).join(',') || 'none'} added=${fixed.added ? 'yes' : 'no'}`)
   return new Response(JSON.stringify({ ...body, reply: fixed.reply }), { status: res.status, headers: res.headers })
+}
+
+// ---------------------------------------------------------------------------
+// THE MEDICAL BAND, ASKED AS ONE QUESTION (the lead's safety review of E14's "More detail", 6 Dec 2026): a turn that is
+// anywhere in it never gets the fuller, thinking-on answer and never carries the button that asks for one. One
+// definition, readTurn's, plus the words the review named that readTurn reads only in combination (pregnancy said
+// in words, surgery, a condition with no food word, a condition on his profile, supplements).
+// ---------------------------------------------------------------------------
+const PREGNANCY_WORDS = /\b(?:pregnan\w*|expecting|midwi\w*|maternity|bump|trimester|due date|antenatal|postnatal|post-?partum)\b/i
+const SURGERY_WORDS = /\b(?:surgery|surgeries|surgeon|surgical|operation|post-?op|operated|keyhole|arthroscop\w*|c-?section|caesarean)\b/i
+const SUPPLEMENT_WORDS = /\b(?:creatine|supplements?|pre-?workouts?|steroids?|sarms?|fat burners?|caffeine pills?)\b/i
+
+/** Whether his question (on a "more detail" turn, the question being expanded) is anywhere in the medical band. */
+export function touchesMedicalBand(ctx: ScopeContext): boolean {
+  const m = String(ctx.message ?? '').replace(/[’']/g, "'")
+  const t = readTurn(ctx)
+  if (t.urgent || t.hurts || t.clearance || t.conditionDiet || t.surgery || t.pelvic || t.namedByHim) return true
+  if (PREGNANCY_WORDS.test(m) || SURGERY_WORDS.test(m) || CONDITION.test(m) || MEDICAL.test(m) || SUPPLEMENT_WORDS.test(m)) return true
+  // Pregnant and asking about food: her midwife or GP is named in every such answer (pregnancy-eating.ts).
+  if (ctx.pregnant === true && FOOD_ASK.test(m)) return true
+  // A condition on his profile, named in his words ("my blood pressure", "the diabetes").
+  const own = String(ctx.healthConditions ?? '').toLowerCase().split(/[,;\n]+|\band\b/).map(s => s.trim()).filter(s => s.length >= 3)
+  return own.some(c => m.toLowerCase().includes(c))
+}
+
+/** Whether a reply names a professional or carries one of the app's safety lines (midwife, maternity, 111, 999, GP,
+ *  surgeon, doctor, physio): a reply like that is never expanded and never carries "More detail". */
+export function carriesSafetyLine(reply: string | null | undefined): boolean {
+  const r = String(reply ?? '')
+  return PROFESSIONAL.test(r) || r.includes(PREGNANCY_URGENT_LINE) || r.includes(CONDITIONAL_RED_FLAG)
 }

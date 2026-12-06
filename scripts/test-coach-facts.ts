@@ -106,8 +106,8 @@ async function main() {
   const idx = readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8').replace(/^\s*\/\/[^\n]*$/gm, '')
   const plainChecks = [...idx.matchAll(/\.\.\.todayChecks, PLAN_PROMISE_CHECK, \.\.\.COACH_FACT_CHECKS\],/g)].length
   check('both plain-reply paths run the fact checks', plainChecks === 2, plainChecks)
-  check('the fact checks are kit and done-today, each with its own last resort', /const COACH_FACT_CHECKS: ReplyCheck\[\] = \[[\s\S]{0,400}kitHeLacks\(t, fitList, message\)[\s\S]{0,700}doneTodayMiss\(t, doneToday\)/.test(idx))
-  check('the voice pass may not put any of them back', /voicePass\([\s\S]{0,300}\?\? kitHeLacks\(t, fitList, message\)\[0\]\?\.sentence \?\? doneTodayMiss\(t, doneToday\)/.test(idx))
+  check('the fact checks are kit and done-today, each with its own last resort', /const COACH_FACT_CHECKS: ReplyCheck\[\] = \[[\s\S]{0,400}kitHeLacks\(t, fitList, guardMessage\)[\s\S]{0,700}doneTodayMiss\(t, doneToday\)/.test(idx))
+  check('the voice pass may not put any of them back', /voicePass\([\s\S]{0,300}\?\? kitHeLacks\(t, fitList, guardMessage\)\[0\]\?\.sentence \?\? doneTodayMiss\(t, doneToday\)/.test(idx))
   check('the record read is session_review, the list is exercises_that_fit', /readDoneToday\(context\.session_review\)/.test(idx) && /context\.profile\?\.exercises_that_fit/.test(idx))
   const af = readFileSync('supabase/functions/chat-gemini/answer-first.ts', 'utf8')
   check('answer-first drops the card under a refusal before it drops a failed answer', af.indexOf('if (!problem && answerRefuses(text))') > 0 && af.indexOf('if (!problem && answerRefuses(text))') < af.indexOf('if (problem) return res;'))

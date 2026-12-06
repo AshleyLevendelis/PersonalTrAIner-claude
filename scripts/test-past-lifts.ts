@@ -51,9 +51,12 @@ async function main() {
   const server = readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8')
   check('the one door applies it, with the logged sets the app sent', // 19 Nov 2026: the cleaning step is also handed the conversation (a second argument). The property is unchanged:
   // the guard wraps the CLEANED response of the handler, with the logged sets the app sent.
-  /guardPastLifts\(await cleanCoachResponse\(await handleChatRequest\(req\)(?:, [\w.]+\(request\))?\), \(request as [^)]*\)\?\.context\?\.workout_log_history\)/.test(server))
+  // 6 Dec 2026 (Builder E14): the cleaned response is held in a variable first (the "More detail" button compares the
+  // reply before and after the guards), so either shape: inline, or a variable made from cleanCoachResponse(handler).
+  (/guardPastLifts\(await cleanCoachResponse\(await handleChatRequest\(req\)(?:, [\w.]+\(request\))?\), \(request as [^)]*\)\?\.context\?\.workout_log_history\)/.test(server)
+    || (() => { const v = /const (\w+) = await cleanCoachResponse\(await handleChatRequest\(req\)(?:, [\w.]+\(request\))?\);/.exec(server)?.[1]; return !!v && new RegExp(`guardPastLifts\\(${v}, \\(request as [^)]*\\)\\?\\.context\\?\\.workout_log_history\\)`).test(server) })()))
   check('the prompt\'s copyable past-lift examples are gone', !/Last session you hit 70kg x 8/.test(server) && !/You got 140kg x 4 on deadlifts last time/.test(server))
-  check('...and the coach is told a lift with no line has no last performance', /A lift with no line above has NO last performance/.test(server))
+  check('...and the coach is told a lift with no line has no last performance', /A lift with no line (?:above )?has NO last performance/.test(server))
 
   console.log(`\n${ran} checks ran.`)
   if (failures > 0) { console.log(`${failures} FAILED.`); process.exit(1) }

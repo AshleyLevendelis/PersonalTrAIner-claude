@@ -130,7 +130,9 @@ console.log('\n[2] The coach is told her local time, in words')
 
   // The UTC instant may still be there for arithmetic, but it must not be the
   // app's ANSWER to "what time is it" — that was the whole defect.
-  const temporal = PROMPT.slice(PROMPT.indexOf('=== TEMPORAL AWARENESS ==='), PROMPT.indexOf('=== EXERCISE COACHING INTELLIGENCE ==='))
+    // RE-ANCHORED 6 Dec 2026 (Builder E14, his ruling (A)): the rulebook is one cached constant and the per-turn data rides
+  // with his message, so a rule and its data are no longer side by side in one template. The property is kept.
+  const temporal = PROMPT.slice(PROMPT.indexOf('=== TEMPORAL AWARENESS ==='), PROMPT.indexOf('CONTEXT: Current Time', PROMPT.indexOf('=== TEMPORAL AWARENESS ===')))
   check('the TEMPORAL AWARENESS section exists and was found', temporal.length > 200 && temporal.includes('TEMPORAL AWARENESS'), temporal.length)
   check('...and it leads with her own clock, not a UTC instant',
     temporal.indexOf('context.current_time_formatted') > -1 &&

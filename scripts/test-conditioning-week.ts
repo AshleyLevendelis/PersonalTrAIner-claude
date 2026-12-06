@@ -100,7 +100,7 @@ const Q2 = 'What would you add to my training to improve my muay thai cardio and
 check('his two questions are recognised', asksSportConditioning(Q1) && asksSportConditioning(Q2))
 check('...and his fat-loss one', asksSportConditioning('I want to lose fat and also improve my cardio for muay thai. How can I best do that?'))
 check('never a "why is it in my plan", a symptom, or a question with no sport', !asksSportConditioning('Why is cardio in my plan for muay thai?') && !asksSportConditioning('my chest gets tight doing cardio for muay thai, what should I do?') && !asksSportConditioning('How many cardio days should I do?') && !asksSportConditioning('what should I eat before muay thai?'))
-check('a statement is not a question', !asksSportConditioning('I did muay thai cardio today'))
+check('a log of what he did is not an ask (a statement of what he WANTS now is: test:sport-conditioning-intent)', !asksSportConditioning('I did muay thai cardio today'))
 check('the fat-loss line only with fat-loss words', /calorie target/.test(fatLossLineFor('I want to lose fat for muay thai') ?? '') && fatLossLineFor(Q2) === null)
 
 console.log('\n6. One tap writes every session, or none')
@@ -119,7 +119,7 @@ check('a day that trains stops the whole tap, nothing written, and says which da
 console.log('\n7. Wiring (source)')
 const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
 const coach = strip(readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8'))
-const intercept = coach.indexOf("asksSportConditioning(typeof message === 'string' ? message : '')")
+const intercept = coach.indexOf("asksSportConditioning(typeof message === 'string' ? message : '', sportNames, sportDaysKnown)")
 const firstModel = coach.indexOf('const geminiKey = Deno.env.get')
 check('the coach\'s server answers a sport-conditioning question with the app\'s turn, before any model call', intercept > 0 && firstModel > intercept && /reply: fat \? `\$\{fat\}\\n\\n\$\{context\.conditioning_turn\}` : context\.conditioning_turn/.test(coach))
 check('...never with a symptom in the message', /&& !SYMPTOM_WORDS\.test\(String\(message\)\)\) \{/.test(coach))
@@ -128,7 +128,7 @@ check('the coach is given the conditioning week line', /context\.conditioning_li
 check('no exam question in the prompt', ![Q1, Q2].some(q => coach.toLowerCase().includes(q.toLowerCase())))
 const chat = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
 check('the phone sends the turn and the line, from the live week', /conditioning_turn: conditioningTurn\(profile, weekShapeFrom\(mesocycle\.find\(w => w\.week_number === activeSession\.liveWeek\)\)\)/.test(chat) && /conditioning_line: conditioningContextLine\(profile, weekShapeFrom/.test(chat))
-check('"Add these to my plan" builds the card from the same function, only under the app\'s own offer', /const conditioningAdd = !!lastCoach && userText === CONDITIONING_BUTTONS\.add && \[\.\.\.\(lastCoach\.quickReplies \?\? \[\]\), \.\.\.extractQuickReplies\(lastCoach\.content\)\]\.includes\(userText\)/.test(chat) && /const sessions = conditioningWeekFor\(profile, weekShapeFrom\(week\)\)\.sessions/.test(chat) && /kindOverride = 'propose_cardio_session'/.test(chat))
+check('"Add these to my plan" builds the card from the same function, only under the app\'s own offer', /const lastChips = lastCoach \? \[\.\.\.\(lastCoach\.quickReplies \?\? \[\]\), \.\.\.extractQuickReplies\(lastCoach\.content\)\] : \[\]/.test(chat) && /const conditioningAdd = !!lastCoach && lastChips\.includes\(CONDITIONING_BUTTONS\.add\)/.test(chat) && /const sessions = conditioningWeekFor\(profile, weekShapeFrom\(week\)\)\.sessions/.test(chat) && /kindOverride = 'propose_cardio_session'/.test(chat))
 check('"Show me the full week" is the app\'s, never the coach\'s', /if \(userText === CONDITIONING_BUTTONS\.week && lastShown && [\s\S]{0,140}\.includes\(userText\)\) \{[\s\S]{0,200}conditioningFullWeek\(profile, weekShapeFrom/.test(chat))
 
 console.log(`\n${ran} checks ran, ${failures} failed`)
