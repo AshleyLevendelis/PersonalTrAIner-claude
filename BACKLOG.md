@@ -35,6 +35,9 @@ Newest first. One line each.
   min · 19:55 to go". THE SAME DAY, HIS REPORT on his watch: "is stuck on outdoor run ... cant change from outdoor run to
   anything": the title tap was the only way and nothing showed it. ‹ › arrows now sit either side of the title (‹ back, ›
   on), the title tap kept (mine; a sideways swipe was not used because a swipe is Back on the watch). 3 of 3 mutations.
+  Then, on his watch, "Open walk" was cut to "Open w…" beside "Finding GPS…" (the check's text measure was narrower
+  than the watch's font): the line now shrinks a little first, then the GPS words take a short form ("GPS…"), and is
+  never cut; the check measures from widths read off his watch and reads the drawn words whole (2 of 2 mutations).
   NOT verified: a real GPS lock outdoors, the bezel's feel, the buzzes on a wrist, the phone joining a
   watch start with its app open (both need his devices).
 - [ ] **A TOOL CALL WRITTEN AS TEXT, PAIN TRIAGED FOR EVERY TRAINING CARD, AND THE JUDGE SHOWN THE CARD UNDER THE WORDS,

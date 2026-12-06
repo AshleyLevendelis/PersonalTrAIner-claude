@@ -134,10 +134,17 @@ final class CardioStart implements DrawnScreen {
         // The goal pill: road icon, the target and the GPS state, then what the bezel does.
         pen.roundRect(PILL_L, PILL_T, PILL_R, PILL_B, (PILL_B - PILL_T) / 2, c.pill, c.pillBorder, 2);
         road(pen, 78, 228);
-        String l1 = fit(pen, line1, 2, 30, PILL_R - 30 - TEXT_X - (gps == GPS_NONE ? 0 : gpsWidth(pen) + 14));
-        pen.text(new String[] { l1 }, new int[] { c.fg }, new int[] { 2 }, TEXT_X, LINE1_Y, 30, 0f, -1);
+        // NEVER CUT (his watch, 6 Dec 2026: "Open w…" beside "Finding GPS…"): the target's line shrinks a little first,
+        // then the GPS words take their short form, and only then is anything cut.
+        float room = PILL_R - 30 - TEXT_X;
+        float size = 30;
+        shortGps = false;
+        while (size > 25 && pen.measure(line1, 2, size, 0f) + (gps == GPS_NONE ? 0 : gpsWidth(pen) + 14) > room) size -= 1;
+        if (gps != GPS_NONE && pen.measure(line1, 2, size, 0f) + gpsWidth(pen) + 14 > room) shortGps = true;
+        String l1 = fit(pen, line1, 2, size, room - (gps == GPS_NONE ? 0 : gpsWidth(pen) + 14));
+        pen.text(new String[] { l1 }, new int[] { c.fg }, new int[] { 2 }, TEXT_X, LINE1_Y, size, 0f, -1);
         if (gps != GPS_NONE) {
-            float x = TEXT_X + pen.measure(l1, 2, 30, 0f) + 14;
+            float x = TEXT_X + pen.measure(l1, 2, size, 0f) + 14;
             boolean ready = gps == GPS_READY;
             int dot = ready ? c.mint : c.grey;
             if (ready) pen.circle(x + 5, LINE1_Y - 7, 10, c.mintGlow, 0, 0);
@@ -159,7 +166,10 @@ final class CardioStart implements DrawnScreen {
         pen.text(new String[] { button }, new int[] { c.onMint }, new int[] { 2 }, CX, 410, 40, 0f, 0);
     }
 
-    String gpsWords() { return gps == GPS_READY ? "GPS ready" : gps == GPS_OFF ? "GPS off" : "Finding GPS\u2026"; }
+    /** Set while drawing when the line is tight: the GPS words' short form ("GPS\u2026" while finding). */
+    private boolean shortGps;
+
+    String gpsWords() { return gps == GPS_READY ? "GPS ready" : gps == GPS_OFF ? "GPS off" : shortGps ? "GPS\u2026" : "Finding GPS\u2026"; }
 
     private float gpsWidth(WatchPen pen) { return 17 + pen.measure(gpsWords(), 1, 19, 0f); }
 

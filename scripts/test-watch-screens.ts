@@ -38,7 +38,8 @@ mkdirSync(src, { recursive: true })
 mkdirSync(svgDir, { recursive: true })
 for (const f of ['WatchPen', 'DrawnScreen', 'CardioGoal', 'CardioStart', 'TimersMenu', 'RoundSetup', 'PhoneTimer', 'IntervalFlow', 'WatchClock']) copyFileSync(`${W}${f}.java`, join(src, `${f}.java`))
 
-// An SVG pen that also measures text (Space Grotesk's widths, near enough: bold 0.60 em, semibold 0.57, medium 0.54)
+// An SVG pen that also measures text, a little WIDER than Space Grotesk measured on his watch (6 Dec 2026: "Open run" at
+// 30 bold ~0.54 em, "Finding GPS…" at 19 semibold ~0.51), so a line whole here is whole on the watch
 // and records every run of text with its colour, so the checks read what was drawn.
 writeFileSync(join(src, 'ScreensCheck.java'), `package uk.co.personaltrainerapp.wear;
 import java.util.*;
@@ -70,7 +71,7 @@ public final class ScreensCheck {
                 at += measure(runs[i], weights[i], size, sp);
             }
         }
-        public float measure(String t, int w, float size, float sp) { return t.length() * size * ((w == 2 ? 0.60f : w == 1 ? 0.57f : 0.54f) + sp); }
+        public float measure(String t, int w, float size, float sp) { return t.length() * size * ((w == 2 ? 0.57f : w == 1 ? 0.54f : 0.50f) + sp); }
         String done() { return b.append("</svg>").toString(); }
     }
     static void out(String k, Object v) { System.out.println(k + "=" + v); }
@@ -141,9 +142,18 @@ public final class ScreensCheck {
             Svg s = new Svg(); cs.draw(s);
             for (String tx : s.texts) { String[] p = tx.split("@"); String[] xs = p[2].split("-");
                 if (p[0].equals(cs.line1) || p[0].equals(cs.gpsWords()) || p[0].equals(cs.line2)) if (Integer.parseInt(xs[1]) > CardioStart.PILL_R - 24) { fits = false; worst = tx; } }
-            if (cs.line1.contains("\\u2026")) { fits = false; worst = "cut " + cs.line1; }
+            // The target's words drawn WHOLE (his watch cut "Open walk" to "Open w…"), never with an ellipsis.
+            boolean whole = false;
+            for (String tx : s.texts) if (tx.split("@")[0].equals(cs.line1)) whole = true;
+            if (!whole) { fits = false; worst = "cut " + cs.line1 + " gps " + gps; }
         }
         out("cs.fits", fits + " " + worst);
+        // The order: shrink first (Open walk keeps the whole "Finding GPS…"), then the short words ("GPS…"), never cut.
+        CardioStart wk = new CardioStart(cc()); wk.line1 = "Open walk"; wk.gps = CardioStart.GPS_FINDING;
+        Svg wks = new Svg(); wk.draw(wks);
+        CardioStart lg = new CardioStart(cc()); lg.line1 = "Open walking"; lg.gps = CardioStart.GPS_FINDING;
+        Svg lgs = new Svg(); lg.draw(lgs);
+        out("cs.order", String.join("|", wks.texts).replaceAll("@[^|]*", "") + " / " + String.join("|", lgs.texts).replaceAll("@[^|]*", ""));
         // The drawing, in each GPS state and with a target.
         String[] gpsNames = { "none", "finding", "ready", "off" };
         for (int gps = 1; gps <= 3; gps++) {
@@ -274,6 +284,8 @@ check('the Timers chip\'s grown box stops above the Start button', is('cs.chipVs
 check('Start follows the bottom of the circle and never leaves the face', is('cs.startInside', 'yes'), got['cs.startInside'])
 check('the goal pill sits inside the edge ring', is('cs.pillInsideRing', 'yes'), got['cs.pillInsideRing'])
 check('every target, on every activity and in every GPS state, fits the pill uncut', (got['cs.fits'] ?? '').startsWith('true'), got['cs.fits'])
+check('a tight line shrinks first ("Open walk" keeps the whole "Finding GPS…"), then takes the short "GPS…", and is never cut',
+  /\|Open walk\|Finding GPS…\|/.test(got['cs.order'] ?? '') && /\|Open walking\|GPS…\|/.test(got['cs.order'] ?? ''), got['cs.order'])
 const ready = got['cs.draw.ready'] ?? '', finding = got['cs.draw.finding'] ?? '', gpsOff = got['cs.draw.off'] ?? ''
 check('it draws CARDIO, Outdoor (white) / Run (mint), Open run, Turn bezel for a target, Timers and Start run',
   /CARDIO@#B3ADDB/.test(ready) && /Outdoor@#F5F3FF/.test(ready) && /\|Run@#5BE9C2/.test(ready) && /Open run@#F5F3FF/.test(ready) && /Turn bezel for a target@#B3ADDB/.test(ready) && /Timers@/.test(ready) && /Start run@#08281F/.test(ready), ready)
