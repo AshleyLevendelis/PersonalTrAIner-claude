@@ -21,7 +21,7 @@ import { isRunningGoal, runningGoalLabel, raceDateWords } from './running'
 import type { MesocycleWeek, UserProfile, WorkoutDay, EquipmentAccess, TrainingStyle, FitnessGoal, ConcurrentActivity, SessionDuration } from './types'
 import { describeActivity, activityCountsAsLoad } from './concurrent-activity'
 import { swapExerciseInMesocycle, type SwapScope } from './mesocycle-edit'
-import { removeExerciseFromSession, moveExerciseInSession, addExerciseToSession, peerProgrammingFor } from './session-edit'
+import { removeExerciseFromSession, removeAddedSession, moveExerciseInSession, addExerciseToSession, peerProgrammingFor } from './session-edit'
 import { settleWeek } from './settle-week'
 import { rebuildDayAroundMainLift } from './session-rebuild'
 import type { SessionKindOffer } from './session-kind'
@@ -171,6 +171,11 @@ export interface ExerciseRemovePayload {
   exIndex: number
   exerciseName: string
   scope: SwapScope
+  /**
+   * THE WHOLE SESSION HE ADDED goes (his live report, 5 Dec 2026): the day back as the plan had it, and a rest he
+   * declared over it cleared, since the plan never asked for anything that day. Absent for an ordinary removal.
+   */
+  wholeAddedSession?: { date: string; restChosen: boolean; working?: number }
 }
 
 export interface ExerciseAddPayload {
@@ -239,11 +244,14 @@ export async function executeExerciseRemove(
   payload: ExerciseRemovePayload,
 ): Promise<SessionEditExecResult> {
   const preImage = mesocycle
-  const result = removeExerciseFromSession({
-    mesocycle, profile,
-    weekNumber: payload.weekNumber, dayName: payload.dayName,
-    exIndex: payload.exIndex, scope: payload.scope,
-  })
+  const whole = payload.wholeAddedSession
+  const result = whole
+    ? removeAddedSession({ mesocycle, weekNumber: payload.weekNumber, dayName: payload.dayName, scope: payload.scope })
+    : removeExerciseFromSession({
+      mesocycle, profile,
+      weekNumber: payload.weekNumber, dayName: payload.dayName,
+      exIndex: payload.exIndex, scope: payload.scope,
+    })
   if (!result.changed) {
     return { mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'propose_exercise_remove', error: result.refusal ?? "That couldn't be removed" }] } }
   }
@@ -256,9 +264,11 @@ export async function executeExerciseRemove(
     console.error('executeExerciseRemove: persisting failed', err)
     return { mesocycle: result.mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'save', error: didNotSave('That') }] } }
   }
+  // A rest he declared over a day the plan rests is cleared with the session (it is a plan rest day again).
+  if (whole?.restChosen) await setDeliberateRest(profile.id, whole.date, false)
   return {
     mesocycle: result.mesocycle, preImage,
-    receipt: { landed: [`${payload.dayName}: ${payload.exerciseName} removed`], failed: [] },
+    receipt: { landed: [whole ? `${payload.dayName}: the ${payload.exerciseName} session you added removed, back to a rest day` : `${payload.dayName}: ${payload.exerciseName} removed`], failed: [] },
   }
 }
 
@@ -1583,6 +1593,8 @@ export interface CardioSessionPayload {
   rounds?: { rounds: number; workSeconds: number; restSeconds: number } | null
   /** 'today' writes the live week only; 'permanent' carries it to the rest of the block. */
   scope: 'today' | 'permanent'
+  /** More sessions on other free days, written with this one in one tap (the app's conditioning week, 5 Dec 2026). */
+  also?: Array<Pick<CardioSessionPayload, 'dayName' | 'activity' | 'minutes' | 'targetRpe' | 'reason' | 'rounds'>>
 }
 
 /**
@@ -1628,54 +1640,54 @@ export async function executeCardioSession(
   if (!week) {
     return { mesocycle, preImage, receipt: { landed, failed: [{ op: 'add', error: "I can't see that week on your plan just now." }] } }
   }
-  // A REST DAY USUALLY HAS NO ROW (see emptyRestRow): the row is made here, in each week this writes. Only for a real
-  // weekday: a name that is not one is still refused rather than invented.
-  const known = week.days.find(d => d.day === payload.dayName)
-  if (!known && !WEEKDAY_NAMES.includes(payload.dayName)) {
-    return { mesocycle, preImage, receipt: { landed, failed: [{ op: 'add', error: `I couldn't find ${payload.dayName} on your plan.` }] } }
-  }
-  const day = known ?? emptyRestRow(payload.dayName)
-  if (day.exercises.length > 0) {
-    return {
-      mesocycle,
-      preImage,
-      receipt: { landed, failed: [{ op: 'add', error: `${payload.dayName} already has a session on it.` }] },
-    }
-  }
-
-  const withActivity = (w: MesocycleWeek): MesocycleWeek => ({
-    ...w,
-    // A LATER WEEK WHERE THIS DAY TRAINS IS LEFT ALONE: the activity is the whole day, and writing it over a session
-    // there would hide the lifting behind it, the thing this refuses for the week he asked about.
-    days: (w.days.some(d => d.day === payload.dayName) ? w.days : [...w.days, emptyRestRow(payload.dayName)]).map(d => d.day !== payload.dayName || d.exercises.length > 0 ? d : {
-      ...d,
-      focus: payload.activity,
-      is_scheduled: true,
-      // THE SUGGESTION GOES WHEN THE PRESCRIPTION ARRIVES. recommendedCardio
-      // is an add-on the generator offers for an empty day; once the day HAS a
-      // session, leaving it would be two prescriptions on one day and no way
-      // to tell which is which.
-      recommendedCardio: undefined,
-      mobilityFiller: undefined,
-      plannedActivity: {
-        activity: payload.activity,
-        duration: payload.minutes,
-        targetRpe: payload.targetRpe,
-        ...(payload.reason ? { reason: payload.reason } : {}),
-        ...(payload.rounds ? { rounds: { rounds: payload.rounds.rounds, workSeconds: payload.rounds.workSeconds, restSeconds: payload.rounds.restSeconds } } : {}),
-      },
-    }),
-  })
-
-  // THE SAME ANSWER THE SAVER USES, asked rather than re-derived. This had its
-  // own copy of the scope branch until test:silent-writes §6 — written earlier
-  // the same day, after the swap path was found with THREE copies of it — went
-  // red on this file. A caller that changes a run of weeks and a saver that
-  // writes a run of weeks must not disagree about which run.
+  // EVERY SESSION OF THE TAP (one, or the conditioning week's several), each on its own free day.
+  const all = [payload, ...(payload.also ?? []).map(a => ({ ...payload, ...a, also: undefined }))]
+  // THE SAME ANSWER THE SAVER USES, asked rather than re-derived (test:silent-writes §6).
   const touched = new Set(weeksTouchedByScope(mesocycle, payload.weekNumber, payload.scope).map(w => w.week_number))
-  const next = mesocycle.map(w => (touched.has(w.week_number) ? withActivity(w) : w))
+  let next = mesocycle
+  for (const one of all) {
+    // A REST DAY USUALLY HAS NO ROW (see emptyRestRow): the row is made here, in each week this writes. Only for a real
+    // weekday: a name that is not one is still refused rather than invented.
+    const known = week.days.find(d => d.day === one.dayName)
+    if (!known && !WEEKDAY_NAMES.includes(one.dayName)) {
+      return { mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'add', error: `I couldn't find ${one.dayName} on your plan.` }] } }
+    }
+    const day = known ?? emptyRestRow(one.dayName)
+    if (day.exercises.length > 0) {
+      return {
+        mesocycle,
+        preImage,
+        // ALL OR NOTHING: a day that cannot take its session leaves the whole tap unwritten, and says which day.
+        receipt: { landed: [], failed: [{ op: 'add', error: `${one.dayName} already has a session on it.` }] },
+      }
+    }
 
-  landed.push(`${payload.dayName}: ${payload.activity}, ${payload.minutes} min at RPE ${payload.targetRpe}${payload.rounds ? `, ${blockShape({ ...payload.rounds })}` : ''}`)
+    const withActivity = (w: MesocycleWeek): MesocycleWeek => ({
+      ...w,
+      // A LATER WEEK WHERE THIS DAY TRAINS IS LEFT ALONE: the activity is the whole day, and writing it over a session
+      // there would hide the lifting behind it, the thing this refuses for the week he asked about.
+      days: (w.days.some(d => d.day === one.dayName) ? w.days : [...w.days, emptyRestRow(one.dayName)]).map(d => d.day !== one.dayName || d.exercises.length > 0 ? d : {
+        ...d,
+        focus: one.activity,
+        is_scheduled: true,
+        // THE SUGGESTION GOES WHEN THE PRESCRIPTION ARRIVES. recommendedCardio
+        // is an add-on the generator offers for an empty day; once the day HAS a
+        // session, leaving it would be two prescriptions on one day and no way
+        // to tell which is which.
+        recommendedCardio: undefined,
+        mobilityFiller: undefined,
+        plannedActivity: {
+          activity: one.activity,
+          duration: one.minutes,
+          targetRpe: one.targetRpe,
+          ...(one.reason ? { reason: one.reason } : {}),
+          ...(one.rounds ? { rounds: { rounds: one.rounds.rounds, workSeconds: one.rounds.workSeconds, restSeconds: one.rounds.restSeconds } } : {}),
+        },
+      }),
+    })
+    next = next.map(w => (touched.has(w.week_number) ? withActivity(w) : w))
+    landed.push(`${one.dayName}: ${one.activity}, ${one.minutes} min at RPE ${one.targetRpe}${one.rounds ? `, ${blockShape({ ...one.rounds })}` : ''}`)
+  }
 
   if (!profile.id) {
     return { mesocycle: next, preImage, receipt: { landed: [], failed: [{ op: 'save', error: 'No profile to save against' }] } }

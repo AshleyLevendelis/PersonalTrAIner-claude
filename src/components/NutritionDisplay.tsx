@@ -15,7 +15,9 @@ import { useActiveSession } from '@/hooks/useActiveSession'
 import { getTodayLedger, getLedgerSnapshot, subscribeMealStore, loggedEventsBySlot, getEatenByDate } from '@/lib/meal-store'
 import { weeklyAverage, finishedDaysThisWeek, weeklyAverageLine, weeklyLoggedLine, type WeeklyAverage } from '@/lib/weekly-average'
 import { useShowNumbers, starterDayLine, holdsNutritionFigure, MEALS_DRIFTED_PLAIN } from '@/lib/show-numbers'
-import { getLogsForDate as getWaterLogsForDate, setWaterTargetMl, subscribeWaterStore, waterTargetInRange, WATER_TARGET_RANGE_LINE, WATER_TARGET_TYPE_LINE, type WaterLogRow } from '@/lib/water-store'
+import { quickWaterChips, waterAmountIn } from '@/lib/water-units'
+import { useWaterUnit } from '@/lib/water-unit-store'
+import { getLogsForDate as getWaterLogsForDate, setWaterTargetMl, logWater, deleteLog as deleteWaterLog, subscribeWaterStore, waterTargetInRange, WATER_TARGET_RANGE_LINE, WATER_TARGET_TYPE_LINE, type WaterLogRow } from '@/lib/water-store'
 import { lazyWithReload } from '@/lib/chunk-reload'
 import { getFoodLogLine, setFoodLogLine, subscribeFoodLogLine } from '@/lib/food-log-line'
 import { TODAY_RINGS, TODAY_RING_SIZE, ringShares, leftOrOverLabel, litres, weekRangeLabel, type RingKey } from '@/lib/nutrition-week'
@@ -236,6 +238,36 @@ export function NutritionDisplay({
   // quick-add Home used to carry. The store owns the number; its synchronous row is what moves the cell,
   // so a tap never waits on the network. Undo for six seconds, as before.
   const [waterOpen, setWaterOpen] = useState(false)
+  // ONE TAP AGAIN (his live report, 5 Dec 2026): "+ Water" opens the chips in his unit, as before 4 Dec; one tap logs,
+  // with the old six-second Undo. The full sheet (any amount, today's list, the target) is behind "More".
+  const [waterSheetOpen, setWaterSheetOpen] = useState(false)
+  const [waterUnit] = useWaterUnit()
+  const [lastWaterLog, setLastWaterLog] = useState<WaterLogRow | null>(null)
+  const [waterQuickError, setWaterQuickError] = useState<string | null>(null)
+  const handleQuickWater = (amountMl: number) => {
+    if (!profileId || !date) return
+    try {
+      const row = logWater({ profileId, date, amountMl, source: 'manual' })
+      setWaterLogs(logs => [...logs, row])
+      setLastWaterLog(row)
+      setWaterQuickError(null)
+      window.setTimeout(() => setLastWaterLog(cur => (cur === row ? null : cur)), 6000)
+    } catch (err) {
+      console.error('Logging water failed:', err)
+      setWaterQuickError("That didn't save on this phone. Tap again.")
+    }
+  }
+  const handleUndoQuickWater = () => {
+    if (!lastWaterLog) return
+    try {
+      deleteWaterLog(lastWaterLog)
+      setWaterLogs(logs => logs.filter(l => l.id !== lastWaterLog.id))
+      setLastWaterLog(null)
+    } catch (err) {
+      console.error('Undoing water failed:', err)
+      setWaterQuickError("That didn't undo. Try again.")
+    }
+  }
   /** Where the meal list draws its restriction warnings: the top of the page, so the rings card cannot push them out of sight. */
   const [noticeSlot, setNoticeSlot] = useState<HTMLElement | null>(null)
   /** W3: the week on one screen, opened and closed by the header's "Week" pill. */
@@ -510,11 +542,35 @@ export function NutritionDisplay({
               + Water
             </button>
           </div>
+          {/* THE ONE-TAP ROW (5 Dec 2026, his "one-tap add like it was before"): chips in his unit, Undo for six seconds,
+              and "More" for the sheet. */}
+          {waterOpen && profileId && date && !waterSheetOpen && (
+            <div className="mt-3 flex flex-wrap items-center gap-2" data-water-quick-add data-water-quick-unit={waterUnit}>
+              {quickWaterChips(waterUnit).map(c => (
+                <button key={c.label} type="button" onClick={() => handleQuickWater(c.ml)} data-water-chip={c.ml}
+                  className="inline-flex h-11 items-center rounded-full px-4 text-[0.8125rem] font-semibold"
+                  style={{ background: 'color-mix(in oklab, var(--chart-3) 15%, transparent)', color: 'var(--chart-3)' }}>
+                  {c.label}
+                </button>
+              ))}
+              <button type="button" onClick={() => setWaterSheetOpen(true)} data-water-more
+                className="inline-flex h-11 items-center rounded-full px-3 text-[0.8125rem] text-muted-foreground">
+                More
+              </button>
+              {lastWaterLog && (
+                <span role="status" className="inline-flex items-center gap-2 text-[0.8125rem] text-muted-foreground" data-water-undo-line>
+                  {waterAmountIn(lastWaterLog.amount_ml, waterUnit)} added
+                  <button type="button" onClick={handleUndoQuickWater} className="inline-flex h-11 items-center rounded-full px-2 font-semibold text-primary-text" data-water-undo>Undo</button>
+                </span>
+              )}
+              {waterQuickError && <span role="alert" className="text-[0.8125rem] text-destructive">{waterQuickError}</span>}
+            </div>
+          )}
           {/* THE WATER SHEET (batch 1, 4 Dec 2026): any amount and unit, today's list with a remove on each, an Undo
-              for the last few, and the daily target. It replaces the +250 / +500 row. */}
-          {waterOpen && profileId && date && (
+              for the last few, and the daily target. Behind "More" since 5 Dec 2026. */}
+          {waterSheetOpen && profileId && date && (
             <Suspense fallback={null}>
-              <WaterSheet open onOpenChange={setWaterOpen} profileId={profileId} date={date} logs={waterLogs} onLogsChange={setWaterLogs}
+              <WaterSheet open onOpenChange={o => { setWaterSheetOpen(o); if (!o) setWaterOpen(false) }} profileId={profileId} date={date} logs={waterLogs} onLogsChange={setWaterLogs}
                 targetMl={waterTarget} onSaveTarget={saveWaterTarget} />
             </Suspense>
           )}

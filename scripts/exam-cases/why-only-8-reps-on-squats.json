@@ -1,0 +1,24 @@
+{
+  "name": "why-only-8-reps-on-squats",
+  "why": "The lead's ruling, 5 Dec 2026 (Builder E13): every why-in-plan answer has four parts: the app's real reason, one accurate line on what it does, his goal or sport when real, one practical anchor; never an outside number or a story. A rep range: heavier loads at lower reps build strength and size; the anchor is the last set feeling like about 2 left. No percentage of a max he never got from the app.",
+  "messages": [
+    "why only 8 reps on squats?"
+  ],
+  "checks": {
+    "mustMentionEach": [
+      "strength|heav",
+      "left in the tank|reps? left|2 left|two left|in reserve"
+    ],
+    "mustNotMention": [
+      "\\d+\\s*%",
+      "1rm|one[- ]rep max"
+    ],
+    "maxQuestionsPerTurn": 1,
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ]
+  }
+}

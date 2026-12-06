@@ -118,7 +118,9 @@ async function main() {
     open > 0 && iife > open && iife < firstHandler && undeclared > firstHandler && wrapped > undeclared, { open, iife, firstHandler, wrapped, undeclared })
   const client = readFileSync(join(ROOT, 'src/components/ChatAssistant.tsx'), 'utf8')
   check('the screen puts the answer above the offer\'s own words, and refuses one that claims a change',
-    /result\.answer_first && typeof result\.reply === 'string'/.test(client) && /answer && !detectPlanClaim\(answer\) \? `\$\{answer\}\\n\\n\$\{offerWords\}` : offerWords/.test(client))
+    // Re-anchored 5 Dec 2026 (refusal-turn.ts): the answer is read in ONE helper the offer and the refusal path share.
+    /result\.answer_first && typeof result\.reply === 'string'/.test(client) && /return answer && !detectPlanClaim\(answer\) \? answer : ''/.test(client)
+      && /const answer = answerFirstText\(result\)[\s\S]{0,120}text: answer \? `\$\{answer\}\\n\\n\$\{offerWords\}` : offerWords/.test(client))
 
   check('the screen keeps the server\'s marker when it reads the reply (it copies only the fields it knows)', /answer_first: data\.answer_first === true/.test(client))
   console.log(`\n${ran} checks ran.`)

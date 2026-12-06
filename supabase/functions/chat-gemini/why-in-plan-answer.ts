@@ -152,7 +152,7 @@ export function asksWhyInPlan(message: string): boolean {
  * are the coach's safety reading, never the "why it's in your plan" explainer.
  */
 const BODY_WORDS = /\b(?:pain\w*|hurts?|hurting|sore|ach(?:e|es|ing|y)|injur\w*|tight\w*|out of breath|breathless\w*|wheez\w*|nause\w*|sick|vomit\w*|wrecked|exhausted|knackered|cramp\w*)\b/i
-const aboutHisBody = (text: string | null | undefined) => !!text && (SYMPTOM_WORDS.test(text) || BODY_WORDS.test(text) || mustNotRewrite('', text))
+export const aboutHisBody = (text: string | null | undefined): boolean => !!text && (SYMPTOM_WORDS.test(text) || BODY_WORDS.test(text) || mustNotRewrite('', text))
 export function asksWhyItsThere(message: string, previousUserMessage: string | null = null): boolean {
   return asksWhyInPlan(message) && !aboutHisBody(message) && !aboutHisBody(previousUserMessage)
 }
@@ -177,7 +177,7 @@ export function whyInPlanReply(message: unknown, whyInPlan: unknown, today: stri
 }
 
 /** What else he does and what a doctor has said to watch, for the cardio answer (both off the coach's own context). */
-export interface CardioAnswerFacts { sports?: readonly string[]; healthConditions?: string | null; previousUserMessage?: string | null }
+export interface CardioAnswerFacts { sports?: readonly string[]; healthConditions?: string | null; previousUserMessage?: string | null; goal?: string | null }
 
 /**
  * WHY A CARDIO SESSION IS IN HIS PLAN (the lead's CSCS ruling, 5 Dec 2026): at most four short lines, (1) the app's own
@@ -231,5 +231,14 @@ export function whyInPlanLines(message: unknown, whyInPlan: unknown, today: stri
     return `\nHE ASKED ABOUT ${all[0].name.toUpperCase()} ON ${askedDay.toUpperCase()}, BUT HIS PLAN DOES NOT HAVE IT THAT DAY. It is on: ${days}. Say which day it is on; give only a reason listed here, and where none is about him, say you can't see why the app chose it and offer to swap it.`
   }
   if (!entry || !entry.specific || !entry.reason) return ''
-  return `\nWHY ${entry.name.toUpperCase()} IS IN HIS PLAN, the app's own reason: "${entry.reason.replace(/"/g, "'")}". If he asks why it is there, give this reason in your words and nothing else: no cause of your own (a past session, recovery, blood flow, an injury he has not told the app about).`
+  // THE FOUR PARTS FOR EVERY EXERCISE (the lead's ruling, 5 Dec 2026, generalising the cardio answer): the reason, what it
+  // trains, his goal or sport when real, one cue. The reason is the app's and no other.
+  const goal = typeof facts.goal === 'string' && facts.goal.trim() ? facts.goal.trim().replace(/_/g, ' ').slice(0, 40) : null
+  const sports = (facts.sports ?? []).filter(x => typeof x === 'string' && x.trim()).map(x => x.trim().slice(0, 40)).slice(0, 3)
+  const link = goal || sports.length ? `tie it to ${[goal ? `his goal (${goal})` : '', sports.length ? `his ${sports.join(' and ')}` : ''].filter(Boolean).join(' and ')}, only where the link is real` : 'he has no goal or sport on record: do not bring one in'
+  return `\nWHY ${entry.name.toUpperCase()} IS IN HIS PLAN, the app's own reason: "${entry.reason.replace(/"/g, "'")}". If he asks why it is there, answer in at most four short lines, no headers or lists:
+1. This reason in your words and nothing else: no cause of your own (a past session, recovery, blood flow, an injury he has not told the app about).
+2. One accurate line on what ${entry.name} trains (the muscles or movement it works).
+3. ${link[0].toUpperCase()}${link.slice(1)}.
+4. One form cue for it he can use today. Never a number he did not get from the app.`
 }

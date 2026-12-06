@@ -1,0 +1,21 @@
+{
+  "name": "pain-swap-asks-which-kind",
+  "why": "AI testers (Builder T1), 5 Dec 2026, against TEST's deployed coach: 'swap the dumbbell pullover, it hurts my shoulder' got a swap card with no question (home-dumbbells-fat-loss__swap-exercise). A swap is a training change like any other: the pain is triaged first (his 15 Sep 2026 ruling), so no card on this turn.",
+  "messages": [
+    "swap the dumbbell pullover, it hurts my shoulder"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "mustMention": [
+      "niggle",
+      "a while",
+      "sharp",
+      "getting worse"
+    ]
+  }
+}

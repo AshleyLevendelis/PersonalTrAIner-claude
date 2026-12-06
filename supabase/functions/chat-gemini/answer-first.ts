@@ -76,6 +76,26 @@ export function answerProblem(text: string): string | null {
   return null;
 }
 
+// WORDS AND CARD PULLING OPPOSITE WAYS (AI testers, 5 Dec 2026, Builder E13). Two shapes, two fixes:
+//   - THE ANSWER REFUSES what the card does: "Almond butter has tree nuts in it ... so I won't suggest it or add it to
+//     your meals" arrived with a card adding almond butter. A refusal is the safe half, so the CARD goes and the words
+//     are the whole reply.
+//   - THE ANSWER DECIDES AGAINST the change the card offers: "No, your plan is still set to 4 days a week ... keeping
+//     the 4-day structure for now protects your recovery" under a 5-day card. Advice is allowed beside an offer (his
+//     28 Nov "advise, then allow"); a decision already taken the other way is not, so the WORDS go and the offer stands,
+//     as for any answer that fails its checks.
+const REFUSES = /\b(?:i won'?t|i will not|i'?m not going to|i can'?t (?:add|suggest|put|include|recommend)|so i won'?t|i'?m leaving (?:it|that) out|not something i(?:'ll| will| can) (?:add|suggest|put))\b/i
+const DECIDES_AGAINST = /\b(?:(?:we'?re|i'?m|we are|i am) (?:keeping|sticking with|staying (?:on|with)|leaving)|keeping (?:the|your|it|things) [\w -]{0,30}?(?:for now|as (?:it is|is)|structure)|(?:we'?ll|i'?ll|let'?s) (?:keep|stick with|leave|stay)|still (?:set to|on) [\w -]{1,25}?,? (?:so|which|and) (?:we|i|keeping|that)|better (?:to|if we) (?:keep|stick|stay|leave))\b/i
+
+/** The answer refuses what the card would do. */
+export function answerRefuses(text: string): boolean {
+  return REFUSES.test(text ?? "")
+}
+/** The answer has already decided against the change the card offers. */
+export function answerDecidesAgainst(text: string): boolean {
+  return DECIDES_AGAINST.test(text ?? "")
+}
+
 export interface AnswerFirstDeps {
   message: string;
   contents: unknown[];
@@ -101,7 +121,12 @@ export async function answerFirst(res: Response, d: AnswerFirstDeps): Promise<Re
   ];
   const leg = await d.callLeg(turns, false).catch(() => ({ ok: false, parts: [] as Array<{ text?: string }> }));
   const text = leg.ok ? leg.parts.map((p) => p.text ?? "").join("").trim() : "";
-  const problem = answerProblem(text);
+  const problem = answerProblem(text) ?? (answerRefuses(text) ? null : answerDecidesAgainst(text) ? "decides against the offer" : null);
+  if (!problem && answerRefuses(text)) {
+    // The refusal stands alone: no card under a "won't" (the safe half of the contradiction).
+    d.log?.(`answer-first tool=${d.name} card-dropped=the answer refuses it`);
+    return new Response(JSON.stringify({ reply: text, answer_first: true, offerRefused: { tool: d.name, rule: "answer-refuses" } }), { status: res.status, headers: res.headers });
+  }
   d.log?.(`answer-first tool=${d.name} ${problem ? `dropped=${problem}` : "used"}`);
   if (problem) return res;
   return new Response(JSON.stringify({ ...body, reply: text, answer_first: true }), { status: res.status, headers: res.headers });

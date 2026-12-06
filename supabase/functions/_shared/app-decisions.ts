@@ -368,8 +368,17 @@ export const APP_DECISIONS: AppDecision[] = [
     rule: 'Every plan holds some conditioning each week, sized by the goal: the backbone of a conditioning goal, on top of the lifting for fat loss, about one session a week for muscle. Cardio days you ask for and a running plan count as it, cardio on a rest day is optional, and easy sessions are done at a pace you can talk in full sentences at.',
     why: 'Easy aerobic work builds heart and muscle endurance (more capillaries and mitochondria in the working muscles, better use of fat) and helps recovery between hard sessions without adding fatigue of its own; the talk test keeps it easy without a heart-rate number, which can be ten beats out.' },
   { area: 'Weekly structure', anchor: { file: 'src/lib/cardio-days.ts', token: 'cardioSplitFor' }, also: ['cardio days', 'hiit', 'intervals', 'steady cardio', 'conditioning'],
-    rule: 'Cardio days you ask for (up to three) take the place of lifting days but never leave fewer than two; with three, two are intervals and one steady, a beginner or low recovery gets one interval day at most, and a running goal comes first.',
+    rule: 'Cardio days you ask for (up to three) take the place of lifting days but never leave fewer than two; with three, two are intervals and one steady, a beginner or low recovery gets one interval day at most, with a sport that counts as training every cardio day is steady, and a running goal comes first.',
     why: 'Cardio replaces lifting rather than stacking on top so you can recover, and hard intervals are kept off the day before a lift.' },
+  { area: 'Weekly structure', anchor: { file: 'src/lib/conditioning-week.ts', token: 'conditioningWeekFor' }, also: ['cardio for muay thai', 'cardio for my sport', 'what would you add', 'which days', 'gas tank', 'conditioning for my sport', 'best exercises for cardio'],
+    rule: 'For your sport\'s cardio the app plans the week: your classes are the hard work; easy 30-45 minute sessions at talking pace on free days, never the day before a class or heavy legs; one hard session (5 rounds of 3 minutes) only with one class a week or none.',
+    why: 'Most work should be easy (about 80/20): the easy base speeds recovery between rounds, and two or more classes already are the hard part.' },
+  { area: 'Coaching', anchor: { file: 'src/lib/refusal-turn.ts', token: 'recommendedTrainingDays' }, also: ['how long should my sessions be', 'how many days should i train', 'how much water', 'how many steps', 'how many meals', 'recommend', 'session length', 'training days'],
+    rule: 'Asked how long or how often, the app answers first: 30-45 minute sessions for a beginner or a conditioning goal, else 45-60; 4 training days for most, 3 for a beginner, low recovery or 2+ sport sessions, 5 only with high recovery and no sport; about 35 ml of drinks per kilo a day; 8,000+ steps for fat loss; 4 meals above 2,800 kcal, else 3.',
+    why: 'A beginner gets everything they can use from a short session; past that a 45-60 minute session fits the working sets every muscle needs and still lets you recover; sport sessions are hard days too, so fewer gym days keep a full rest day; walking is extra energy that costs no recovery; smaller plates make high calories easier to eat.' },
+  { area: 'Weekly structure', anchor: { file: 'src/lib/cardio-days-advice.ts', token: 'cardioDaysForSport' }, also: ['how many cardio days', 'how much cardio', 'cardio for my sport', 'lose fat', 'fat loss', 'muay thai', 'recommended', 'aerobic base', 'improve my cardio'],
+    rule: 'The app recommends cardio days from your week: two easy 30-45 minute ones with up to three sport sessions, one with four or more, never past what lifting can spare (two training days); they replace training days, so the week gets no longer.',
+    why: 'Your sport is already the hard conditioning, so the gap is an easy base that speeds recovery; for fat loss the calorie target does the work and lifting keeps muscle.' },
 
   // ---- Weekly structure ---------------------------------------------------------------------------------------------
   { area: 'Weekly structure', anchor: { file: 'src/lib/exercise-plan.ts', token: 'lowerMainToPrefer' }, also: ['squat', 'deadlift', 'full body'],
@@ -460,9 +469,12 @@ export const APP_DECISIONS: AppDecision[] = [
     why: 'A strength coach does not assess a medical condition.' },
 
   // ---- Nutrition ----------------------------------------------------------------------------------------------------
-  { area: 'Nutrition', anchor: { file: 'src/lib/macro-calculator.ts', token: 'applyGoalAdjustment' }, also: ['calories', 'deficit', 'fat loss', 'surplus', 'muscle gain'],
+  { area: 'Nutrition', anchor: { file: 'src/lib/macro-calculator.ts', token: 'applyGoalAdjustment' }, also: ['calories', 'deficit', 'fat loss', 'surplus', 'muscle gain', 'calorie target', 'my calories', 'so many calories', 'so few calories'],
     rule: 'Fat loss sets calories 20% below maintenance but never more than 500 kcal below, and never under 1,500 for men or 1,200 for women; muscle gain adds 300 kcal.',
     why: 'A flat 500 is a much bigger cut for a light person; 20% is the middle of the usual sustainable range.' },
+  { area: 'Nutrition', anchor: { file: 'src/lib/macro-calculator.ts', token: 'MACRO_SPLIT_PRESET_VALUES' }, also: ['protein so high', 'so much protein', 'protein target', 'grams of protein', 'high protein', 'protein high'],
+    rule: 'Protein is set per kilo of body weight by the macro split on Profile: 2.0 g per kg on Balanced (the default) and Lower carb, 2.4 on Higher protein, 1.8 on Higher carb; fat is a share of calories and carbs fill the rest.',
+    why: 'Someone who lifts needs roughly 1.6 to 2.4 g of protein per kg to repair and build muscle; 2.0 sits in the middle, and the top of that range helps keep muscle while eating less.' },
   { area: 'Nutrition', anchor: { file: 'src/lib/macro-calculator.ts', token: 'nutritionReferenceWeightKg' }, also: ['protein', 'bmi', 'heavy'],
     rule: 'Above a BMI of 30, protein, minimum fat and training-day carbs count only a quarter of the weight over that line; calories still use real weight.',
     why: 'Protein needs follow lean mass, not total mass.' },

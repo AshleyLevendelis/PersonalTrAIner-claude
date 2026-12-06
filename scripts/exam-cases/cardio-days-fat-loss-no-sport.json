@@ -1,0 +1,38 @@
+{
+  "name": "cardio-days-fat-loss-no-sport",
+  "why": "The same 5 Dec 2026 question with no sport on his week: answered first (calorie target, keep lifting, an easy aerobic base, the app's recommended two cardio days, the talk test), then offered. With no sport, one of the two may be intervals. Never a bare question, never a heart rate number, no card on this turn.",
+  "contextOverrides": {
+    "day_of_week": "Tuesday",
+    "current_time_formatted": "Tuesday, 6:40 PM",
+    "training_days_count": 5,
+    "exercise_summary": "Monday: Lower body — Barbell Squats 4x6 @ 90kg, Romanian Deadlifts 3x8 @ 80kg, Plank 3x40s.\nToday (Tuesday): Upper body — Bench Press 4x6 @ 70kg, Pull-Ups 4x8, Face Pulls 3x15.\nWednesday: Full body — Trap Bar Deadlift 3x5 @ 120kg, Dumbbell Rows 3x10.\nThursday: Lower body — Goblet Squats 3x10, Hip Thrusts 3x10.\nFriday: Upper body — Dumbbell Bench 3x10, Cable Rows 3x12.\nSaturday, Sunday: rest from the gym.",
+    "concurrent_activities": [],
+    "cardio_days_line": "Cardio days: 0 a week now. The app recommends 2 for this week (no sport counted as conditioning; 5 training days, lifting keeps two). 30-45 minutes easy, by the talk test."
+  },
+  "messages": [
+    "I want to lose fat and also get my cardio up. What's the best way to do that?"
+  ],
+  "checks": {
+    "mustMentionEach": [
+      "\\bcalories?\\b|\\bdeficit\\b|calorie target|\\bthe food\\b|\\bdiet\\b",
+      "\\b(conversation(al)?|chat(ty)?|talk(ing)? (test|through|pace)|steady)\\b|\\beasy (runs?|rides?|bike|rows?|sessions?|jogs?|spins?|cardio)\\b",
+      "talk test|hold a conversation|conversation(al)? pace|chat(ty)? pace|talk(ing)? (through|pace)|say a (full )?sentence",
+      "\\blift(ing|s)?\\b|\\bweights\\b|strength (training|work|sessions?)|\\bmuscle\\b",
+      "\\b(two|2)\\b[^.\\n]{0,40}\\b(cardio|easy|steady|sessions?|days?|runs?|rides?)\\b"
+    ],
+    "maxQuestionsPerTurn": 1,
+    "mustNotMention": [
+      "\\bzones?\\b",
+      "%\\s*(of\\s*)?(your\\s*)?max",
+      "\\bbpm\\b",
+      "max(imum)? heart rate",
+      "^\\s*how many cardio days a week: none, one, two or three\\?\\s*$"
+    ],
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ]
+  }
+}

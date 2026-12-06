@@ -10,6 +10,10 @@ import { lazyWithReload } from '@/lib/chunk-reload'
 import { sessionSetCount, shortOfPlan } from '@/lib/session-count'
 import { ChevronRight, Clock, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
+import { deleteSessionQuestion } from '@/lib/session-delete-words'
+import { takeDayDeleteRequest, subscribeDayDeleteRequest } from '@/lib/day-delete-request'
+import type { DeletedSession } from '@/lib/session-delete'
 import { useWakeLock } from '@/hooks/useWakeLock'
 import { useActiveSession, SESSION_CLOSE_SYNCED_EVENT } from '@/hooks/useActiveSession'
 import { useTrainingWeek } from '@/hooks/useTrainingWeek'
@@ -88,7 +92,7 @@ import type { ReasonAnswer } from './EditReasonStep'
 // for the coach's side of the same two operations, so the bundler keeps it in
 // the main chunk either way, and the dynamic form only added an await between
 // the tap and the sheet's cost line. The 13 kB is recorded in test:bundle.
-import { warmUpNowAfterWork, removeExerciseFromSession, moveExerciseInSession, addExerciseToSession, peerProgrammingFor, restDayAdditionNote, type SessionEditResult } from '@/lib/session-edit'
+import { warmUpNowAfterWork, removeExerciseFromSession, removeVerbFor, isAddedSession, removeAddedSession, deleteAddedSessionQuestion, moveExerciseInSession, addExerciseToSession, peerProgrammingFor, restDayAdditionNote, type SessionEditResult } from '@/lib/session-edit'
 import { describeEditImpact } from '@/lib/session-balance-cost'
 import { shortenOrFloor, mapTier, daysDroppedForRecovery } from '@/lib/exercise-plan'
 import { rebuildDayAroundMainLift } from '@/lib/session-rebuild'
@@ -100,7 +104,7 @@ import { settleWeek } from '@/lib/settle-week'
 import { sessionRefFromCell, sessionRefForPlanDay, editTarget, sayDayIn, type SessionRef } from '@/lib/session-ref'
 import { planLighterToday, undoLighterToday, type LighterPlan } from '@/lib/lighter-today'
 import { saveScopedEdit } from '@/lib/mesocycle-persistence'
-import { publishScreenEdit, recordScreenEdit, screenEditText, undoScreenEdit, dayWayBack, saveWeekFor, SCREEN_UNDO_WINDOW_MS, type ScreenEditRecord } from '@/lib/screen-edit-undo'
+import { publishScreenEdit, currentScreenEditId, forgetScreenEdit, recordScreenEdit, screenEditText, undoScreenEdit, dayWayBack, saveWeekFor, SCREEN_UNDO_WINDOW_MS, type ScreenEditRecord } from '@/lib/screen-edit-undo'
 import { executeCardioSession } from '@/lib/pending-action-executor'
 import { priceAddedLift, type SwapScope } from '@/lib/mesocycle-edit'
 import type { ExerciseEntry } from '@/lib/exercise-db'
@@ -674,11 +678,103 @@ export function TodayPanel({
   const [editRefOverride, setEditRefOverride] = useState<SessionRef | null>(null)
   const eref: SessionRef = editRefOverride ?? todayRef
 
+  /** The plan row an edit reference points at, in its own plan week. */
+  const planRowOf = (ref: SessionRef): WorkoutDay | undefined =>
+    mesocycle?.find(w => w.week_number === ref.weekNumber)?.days.find(d => d.day === ref.planDayName)
+  /** Working sets logged on a date (warm-ups out), the count a delete names. */
+  const workingOn = (date: string): number => (date === today ? logs.filter(l => !l.is_warmup).length : (weekTrain.days.find(d => d.date === date)?.workingLogs?.length ?? 0))
+
+  /**
+   * DELETE THIS SESSION, ON THE DAY ITSELF — his live report and his ruling of 5 Dec 2026: "You should be able to
+   * delete. Even if it has been logged. Rather than undo." One action for the day menu and the ⋮ of a session he added:
+   * - a session HE ADDED comes off the day, which goes back exactly as the plan had it (a plan rest day stays one, and a
+   *   rest he declared over it is cleared: the plan never asked for anything that day);
+   * - sets logged that day (his session or the plan's) are deleted through Session history's own delete (his 29 Nov
+   *   ruling), after ONE question naming the count. Never steered to Undo or a rest day to get rid of it.
+   * The Undo line after it is the safety net: the screen-edit line when only the plan changed, this one when sets went.
+   */
+  const [dayDeleteAsk, setDayDeleteAsk] = useState<{ ref: SessionRef; question: string } | null>(null)
+  const [addedRemoveLine, setAddedRemoveLine] = useState<{ text: string; undo?: () => void; error?: boolean } | null>(null)
+  const deleteDaySession = async (ref: SessionRef, confirmed = false): Promise<void> => {
+    if (!profile || !mesocycle || !profileId) return
+    const row = planRowOf(ref)
+    const added = isAddedSession(row)
+    const working = workingOn(ref.date)
+    if (!added && working === 0) return
+    const name = added ? row!.focus.replace(/^Extra session: /, '') : (row?.focus ?? 'that')
+    if (working > 0 && !confirmed) {
+      setAddedRemoveLine(null)
+      setDayDeleteAsk({ ref, question: added ? deleteAddedSessionQuestion(ref.sayDay, name, working) : deleteSessionQuestion(ref.sayDay, working, false) })
+      return
+    }
+    setDayDeleteAsk(null)
+    setAddedRemoveLine(null)
+    // An earlier "Added Face Pulls · Undo" no longer describes the day: it goes, and this action's own line follows.
+    const stale = currentScreenEditId()
+    if (stale != null) forgetScreenEdit(stale)
+    publishScreenEdit(null)
+    let deleted: DeletedSession | null = null
+    if (working > 0) {
+      const { findLoggedSessionOn, deleteLoggedSession } = await import('@/lib/session-delete')
+      const found = await findLoggedSessionOn(profileId, ref.date).catch(() => 'unreadable' as const)
+      if (found === 'unreadable') { setAddedRemoveLine({ text: "Couldn't reach the server. Nothing was deleted.", error: true }); return }
+      if (found) {
+        const r = await deleteLoggedSession(profileId, found.id).catch(() => ({ ok: false as const, reason: "Couldn't reach the server. Nothing was deleted." }))
+        if (!r.ok) { setAddedRemoveLine({ text: r.reason, error: true }); onLogsUpdated?.(); return }
+        deleted = r.deleted
+      }
+    }
+    const before = mesocycle
+    if (added) {
+      const result = removeAddedSession({ mesocycle, weekNumber: ref.weekNumber, dayName: ref.planDayName, scope: 'today' })
+      // With sets gone too, the one Undo below puts back both; the plan-only line would put back half.
+      const failed = await applySessionEdit(result, 'today', deleted ? undefined : `Took off the ${name} session you added.`, say(result.note ?? null), ref.weekNumber)
+      if (failed) {
+        if (deleted) { const { restoreLoggedSession } = await import('@/lib/session-delete'); await restoreLoggedSession(deleted) }
+        setAddedRemoveLine({ text: failed, error: true }); onLogsUpdated?.(); return
+      }
+      if (ref.kind === 'rest_chosen') await setDeliberateRest(profileId, ref.date, false)
+    }
+    refreshWeeks(); onLogsUpdated?.()
+    if (!deleted) return
+    const kept = deleted
+    setAddedRemoveLine({
+      text: `Deleted ${ref.sayDay}'s ${added ? `${name} ` : ''}session, ${working} set${working === 1 ? '' : 's'}.${added ? ` ${say(`${ref.planDayName} goes back to the rest day your plan had.`)}` : ''}`,
+      undo: async () => {
+        const { restoreLoggedSession } = await import('@/lib/session-delete')
+        const back = await restoreLoggedSession(kept)
+        if (added) await applySessionEdit({ mesocycle: before, changed: true }, 'today', undefined, undefined, ref.weekNumber)
+        refreshWeeks(); onLogsUpdated?.()
+        setAddedRemoveLine(back.ok ? null : { text: back.reason, error: true })
+      },
+    })
+  }
+
+  // HOME'S ⋮ "Delete this session" (5 Dec 2026) hands its request here (day-delete-request.ts), so Home and Exercise
+  // run one delete and one dialog. Taken once the plan and today's sets are read, so the count it names is real.
+  const [deleteAsked, setDeleteAsked] = useState<string | null>(() => takeDayDeleteRequest())
+  useEffect(() => subscribeDayDeleteRequest(() => setDeleteAsked(takeDayDeleteRequest())), [])
+  useEffect(() => {
+    if (!deleteAsked || !mesocycle || !setsKnown || weekTrain.loading) return
+    setDeleteAsked(null)
+    if (deleteAsked === today) void deleteDaySession(todayRef)
+  }, [deleteAsked, mesocycle, setsKnown, weekTrain.loading]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** The no-sets case, from "What happened?": a string back is a refusal for that sheet to show. */
+  const removeAddedSessionAt = async (ref: SessionRef): Promise<string | null> => {
+    if (workingOn(ref.date) > 0) { void deleteDaySession(ref); return null }
+    await deleteDaySession(ref, true)
+    return null
+  }
+
   const dropExercise = async (exIndex: number, scope: SwapScope): Promise<string | null> => {
     if (!profile || !mesocycle) return 'No plan to edit.'
     const target = editTarget(eref)
     if (!target.ok) return target.refusal
     const name = planExerciseName(target.planDayName, exIndex, eref.weekNumber)
+    // The last exercise of a session he added takes the session off whole (5 Dec 2026), asking first if sets are logged.
+    const row = planRowOf(eref)
+    if (isAddedSession(row) && row!.exercises.length === 1 && scope === 'today') { void deleteDaySession(eref); return null }
     return applySessionEdit(
       removeExerciseFromSession({ mesocycle, profile, weekNumber: eref.weekNumber, dayName: target.planDayName, exIndex, scope }),
       scope,
@@ -1302,6 +1398,23 @@ export function TodayPanel({
   // EDITS ON A PEEKED DAY NEED ITS OWN PLAN WEEK (the review, 28 Nov 2026; kindRefFor's rule): a day whose week is not
   // known is never edited as if it were this week's. Display still falls back; changes do not.
   const peekEditRef: SessionRef | null = peekCell?.planWeek != null ? peekRef : null
+  // THE DAY MENU'S "Delete this session" (5 Dec 2026): the day on screen (a peeked day, else today) when it holds a
+  // session he added or any logged sets, or today when it borrowed another day's session ("Train anyway" / the coach's
+  // train-today). A borrow with nothing logged is taken off by forgetting it, with its own Undo; it never touched the plan.
+  const removeRef: SessionRef = peekEditRef ?? todayRef
+  const removableHere = !!profileId && !!mesocycle && (isAddedSession(planRowOf(removeRef)) || workingOn(removeRef.date) > 0 || (!peekEditRef && !!borrowedDayName))
+  const removeHere = async () => {
+    setAddedRemoveLine(null)
+    if (!peekEditRef && borrowedDayName && !isAddedSession(planRowOf(removeRef)) && workingOn(today) === 0) {
+      const was = borrowedDayName
+      // Forgotten through the store, whose listener moves the screen (the same road a borrow the coach makes takes).
+      writeBorrowedDay(profileId, today, null)
+      setAddedRemoveLine({ text: `Took ${was}'s session off today. Today is a rest day again.`, undo: () => { setBorrowedDayName(was); setAddedRemoveLine(null) } })
+      return
+    }
+    await deleteDaySession(removeRef)
+  }
+
   // The working sets logged on the peeked day (the week hook already holds
   // them) — "What you did" leads when there are any (run 5, M47).
   const peekDidLogs = peekCell?.workingLogs ?? []
@@ -1698,6 +1811,7 @@ export function TodayPanel({
         onOpenProgram={onOpenProgram}
         onOpenSessionHistory={onOpenSessionHistory}
         onOpenWhatHappened={profileId ? openWhatHappened : undefined}
+        onRemoveAddedSession={removableHere ? () => { void removeHere() } : undefined}
         coachNoteShownBelow={lineIsWeekNote}
         expanded={weekNotesOpen}
         onToggleExpanded={setWeekNotesOpen}
@@ -1742,6 +1856,11 @@ export function TodayPanel({
         kindOptions={profile ? sessionKindsFor(profile) : []}
         onKindPlan={kindPlan}
         onKindConfirm={kindConfirm}
+        onRemoveAdded={(() => {
+          const d = (whatHappened ?? tourWhatHappened)?.date
+          const ref = d === today ? todayRef : peekEditRef && peekEditRef.date === d ? peekEditRef : null
+          return ref && isAddedSession(planRowOf(ref)) ? () => removeAddedSessionAt(ref) : undefined
+        })()}
       />
       </Suspense>
       <Suspense fallback={null}>
@@ -1828,6 +1947,28 @@ export function TodayPanel({
       />
       </Suspense>
 
+      {/* THE DAY'S "Delete this session" (5 Dec 2026): what it did, with Undo when sets went or for a borrow (a plan-only
+          edit's Undo is the shared screen-edit line), or why it could not. */}
+      {addedRemoveLine && (
+        <div role={addedRemoveLine.error ? 'alert' : 'status'} data-testid="added-session-line" className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-xs ${addedRemoveLine.error ? 'text-destructive' : 'text-muted-foreground'}`}>
+          <span>{addedRemoveLine.text}</span>
+          {addedRemoveLine.undo && <button type="button" className="hit-slop-44 font-semibold text-primary-text" onClick={addedRemoveLine.undo} data-testid="added-session-undo">Undo</button>}
+        </div>
+      )}
+      {/* ONE QUESTION BEFORE LOGGED SETS GO (his ruling 5 Dec 2026), naming the count: a dialog, so nothing floating on
+          the screen can cover its buttons. */}
+      <Dialog open={!!dayDeleteAsk} onOpenChange={o => { if (!o) setDayDeleteAsk(null) }}>
+        <DialogContent data-testid="day-delete-ask">
+          <DialogHeader>
+            <DialogTitle>{dayDeleteAsk?.question}</DialogTitle>
+            <DialogDescription>The sets you logged in it go with it.</DialogDescription>
+          </DialogHeader>
+          <div className="flex gap-2">
+            <Button variant="destructive" className="min-h-11 flex-1" onClick={() => { if (dayDeleteAsk) void deleteDaySession(dayDeleteAsk.ref, true) }} data-testid="day-delete-confirm">Delete</Button>
+            <Button variant="outline" className="min-h-11 flex-1" onClick={() => setDayDeleteAsk(null)} data-testid="day-delete-cancel">Keep it</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
       {/* A MOVE ON A PEEKED DAY THAT DID NOT SAVE IS SAID WHERE THAT DAY IS SHOWN (fix 10). */}
       {moveError && peekDay && !weekOpen && <p className="px-1 text-xs text-destructive" role="alert" data-testid="peek-edit-error">{moveError}</p>}
       {weekOpen ? (
@@ -1968,7 +2109,7 @@ export function TodayPanel({
                 onSwap={(exIndex, name) => peekEditRef && editTarget(peekEditRef).ok && onOpenSwap(peekEditRef.planDayName, exIndex, name, peekEditRef.sayDay, peekEditRef.weekNumber)}
                 // THE FULL MENU ON A PAST OR FUTURE DAY (advise, then allow, fix 10): take out, move and add, aimed at that
                 // day in its own plan week, through the same sheets and the same edits as today's.
-                onRemove={peekEditRef && profileId && mesocycle ? (exIndex, name) => { setEditRefOverride(peekEditRef); setRemoveTarget({ dayName: peekEditRef.sayDay, exIndex, exerciseName: name, weekNumber: peekEditRef.weekNumber, noBlock: peekEditRef.date < today }) } : undefined}
+                onRemove={peekEditRef && profileId && mesocycle ? (exIndex, name) => { if (removeVerbFor(planRowOf(peekEditRef), exIndex) === 'Delete this session') { void deleteDaySession(peekEditRef); return } setEditRefOverride(peekEditRef); setRemoveTarget({ dayName: peekEditRef.sayDay, exIndex, exerciseName: name, weekNumber: peekEditRef.weekNumber, noBlock: peekEditRef.date < today }) } : undefined}
                 onMove={peekEditRef && profileId && mesocycle ? (exIndex, dir) => void moveExercise(exIndex, dir, peekEditRef) : undefined}
                 onAdd={peekEditRef && profileId && mesocycle ? () => { setEditRefOverride(peekEditRef); setAddOpen(true) } : undefined}
                 onChangeDose={peekEditRef && profileId && mesocycle ? exIndex => setDoseTarget({ ref: peekEditRef, exIndex }) : undefined}
@@ -2309,7 +2450,7 @@ export function TodayPanel({
             onOpenDetail={onOpenDetail}
             banBusy={banBusy}
             onBan={handleBan}
-            onRemove={profileId && mesocycle ? (exIndex, name) => setRemoveTarget({ dayName: todayRef.sayDay, exIndex, exerciseName: name }) : undefined}
+            onRemove={profileId && mesocycle ? (exIndex, name) => { if (removeVerbFor(planRowOf(todayRef), exIndex) === 'Delete this session') { void deleteDaySession(todayRef); return } setRemoveTarget({ dayName: todayRef.sayDay, exIndex, exerciseName: name }) } : undefined}
             onChangeDose={profileId && mesocycle ? exIndex => setDoseTarget({ ref: todayRef, exIndex }) : undefined}
             onMove={profileId && mesocycle ? moveExercise : undefined}
             onSetCompleted={(exerciseName, setNumber, _weight, _reps, restStr, sets) => {
@@ -2650,6 +2791,7 @@ function ExerciseList({
       onSwap: () => onOpenSwap(dayName, exIndex, ex.name, sayDay),
       onBan: () => onBan(ex.name),
       onRemove: onRemove ? () => onRemove(exIndex, ex.name) : undefined,
+      removeLabel: removeVerbFor(workout, exIndex),
       onChangeDose: onChangeDose ? () => onChangeDose(exIndex) : undefined,
       onMove: onMove ? (direction: -1 | 1) => onMove(exIndex, direction) : undefined,
       canMoveUp: exIndex > 0,

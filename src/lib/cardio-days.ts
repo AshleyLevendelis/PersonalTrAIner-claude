@@ -1,6 +1,6 @@
 import type { UserProfile, WorkoutDay, PlannedActivity } from '@/lib/types'
 import { hasHealthCondition } from '@/lib/health-conditions'
-import { effectiveRecoveryCapacity } from '@/lib/concurrent-activity'
+import { effectiveRecoveryCapacity, activityCountsAsLoad, activityDays } from '@/lib/concurrent-activity'
 import { roundsMinutes } from '@/lib/planned-rounds'
 
 // ---------------------------------------------------------------------------
@@ -103,7 +103,19 @@ export function cardioSplitFor(profile: Pick<UserProfile, 'cardio_days_per_week'
   const count = cardioDaysFrom(cardioDaysRequested(profile), available.length)
   if (count === 0) return null
   const cautious = profile.training_experience === 'beginner' || effectiveRecoveryCapacity(profile) === 'low'
-  return chooseCardioDays(available, count, intervalDaysFor(count, cautious))
+  // HIS SPORT IS ALREADY THE HARD WORK (the lead's CSCS ruling, 5 Dec 2026, his Muay Thai question): with any sport that
+  // counts as training load, the gap is an EASY aerobic base, so every cardio day is steady, never intervals.
+  const intervals = sportSessionsAWeek(profile) > 0 ? 0 : intervalDaysFor(count, cautious)
+  return chooseCardioDays(available, count, intervals)
+}
+
+/**
+ * HIS SPORT SESSIONS A WEEK that count as conditioning: the days of every activity the app already counts as training
+ * load (concurrent-activity.ts: two sessions a week, a combat sport, or a hard effort). An easy once-a-week class is not
+ * conditioning and counts nothing.
+ */
+export function sportSessionsAWeek(profile: Pick<UserProfile, 'concurrent_activities'>): number {
+  return (profile.concurrent_activities ?? []).filter(activityCountsAsLoad).reduce((n, a) => n + activityDays([a]).size, 0)
 }
 
 // ---------------------------------------------------------------------------

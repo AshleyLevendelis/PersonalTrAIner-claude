@@ -1,8 +1,10 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { offerWordsProblem, exchangeUserTurns } from "../_shared/offer-rules.ts";
+import { SYMPTOM_WORDS } from "../_shared/symptom-words.ts";
 import { isHedged } from "../_shared/definite-mention.ts";
 import { acceptEstimates, estimateAssumption, notCountedQuestion } from "../_shared/log-estimate.ts";
 import { cleanCoachResponse, ticContextOf } from "./text-like-a-coach.ts";
+import { toolCallLeak, declaredToolsOf, TOOL_LEAK_RETRY_NUDGE, TOOL_LEAK_WORDS_NUDGE, TOOL_LEAK_FLOOR } from "./tool-leak.ts";
 import { guardPastLifts } from "./past-performance.ts";
 import { deliverReply, type ReplyPushDeps } from "./reply-push.ts";
 import { pushServer, sendPush } from "../_shared/push.ts";
@@ -10,6 +12,7 @@ import type { NotificationSettings } from "../_shared/coach-moments.ts";
 import { GEMINI_MODEL, coachShortLine } from "../_shared/gemini.ts";
 import { appDecisionsFor } from "../_shared/app-decisions.ts";
 import { withoutPhotoAllergenClaims, PHOTO_MAX_BASE64, PHOTO_MIME } from "../_shared/photo-safety.ts";
+import { withinMedicalScopeResponse } from "./medical-scope.ts";
 import { writeOpener } from "../_shared/reminder-writer.ts";
 import { voicePass } from "./voice-pass.ts";
 import { answerFirst } from "./answer-first.ts";
@@ -20,6 +23,9 @@ import { classifyImperative } from "../_shared/imperative-classifier.ts";
 import { checkSpendCap, CHAT_CAP } from "../_shared/spend-cap.ts";
 import { resolvePlainReply, resolveToolReply, SAVE_NUDGE, ANNOUNCES_THE_SAVE, ADVICE_NUDGE, EVALUATION_NUDGE, NUMBERS_NUDGE, type ReplyCheck, type ToolReplyOptions } from "./tool-reply.ts";
 import { detectPlanClaim, planClaimFloorText } from "../_shared/plan-claim.ts";
+import { routeTakeBack } from "./undo-route.ts";
+import { kitHeLacks, kitNudge, kitFloor, type KitMiss } from "./kit-check.ts";
+import { readDoneToday, doneTodayMiss, doneTodayNudge, doneTodayFloor } from "./done-today-check.ts";
 import { pregnancyEatingCheck, pregnancyLastResort } from "./pregnancy-eating.ts";
 import { detectPlanPromise, PLAN_PROMISE_NUDGE, PLAN_PROMISE_FLOOR } from "../_shared/plan-promise.ts";
 import { detectTodayClaim, todayClaimFloor, todayClaimNudge, type TodayFacts } from "../_shared/today-claim.ts";
@@ -28,9 +34,12 @@ import { doseNoNumberRoute, PAIN_TRIAGE_QUESTION } from "../_shared/dose-ask.ts"
 import { openerWin, readTrainingFacts } from "../_shared/plan-names-claim.ts";
 import { feelingAskedLine } from "./feeling-asked-line.ts";
 import { whyInPlanReply, whyInPlanLines } from "./why-in-plan-answer.ts";
+import { whyAnswerRule } from "./why-answer.ts";
+import { asksSportConditioning, fatLossLineFor } from "../_shared/sport-conditioning-ask.ts";
 import { dailyTargetsLine, mealSlotLines, nutritionTargetsLines, knownFact, knownFactLines } from "./targets-block.ts";
 import { pregnancyWeekLine, PREGNANCY_SAFETY_LINES, dueDateAskLine } from "./pregnancy-lines.ts";
 import type { GeminiLegResult, GeminiPart } from "../_shared/gemini-parts.ts";
+import { textOf } from "../_shared/gemini-parts.ts";
 import { userNamedFood, isAdviceQuestion, isEvaluationQuestion, statedDurationsMinutes, eventTiming, statedDurationsSeconds, statedCount, statedEffort, statedDistancesKm, statedMinutes, circuitBlocksStated } from "../_shared/message-evidence.ts";
 
 /** The app's own last resort when the coach has no words: it never blames him for the miss. */
@@ -919,7 +928,7 @@ const toolDeclarations = [
   {
     name: "propose_exercise_remove",
     description:
-      "PROPOSES taking ONE exercise out of ONE session, leaving the rest of it alone — this does NOT apply anything, the app shows a card and the user taps Confirm. Call this when they ask to drop, skip, cut or take out a specific exercise ('drop the leg press today', 'take the calf raises out', 'I'm not doing the lunges'). It is NOT ban_exercise: a ban removes it from every week of every block, which is a different and much larger request. It is NOT propose_exercise_swap: if they name something to do INSTEAD, swap is the tool. If removing it would leave the session with fewer than three exercises the card says what the day loses and it still goes ahead on Confirm (his ruling, 28 Nov 2026: advise, then allow); only the session's LAST exercise is not taken out, because that is a rest day. When they clearly want the whole day off rather than one exercise, that is propose_rest_day.",
+      "PROPOSES taking ONE exercise out of ONE session, leaving the rest of it alone — this does NOT apply anything, the app shows a card and the user taps Confirm. A SESSION THEY ADDED to a rest day (today's plan names it 'Extra session: …') is taken off WHOLE by this tool too: name its exercise (or any of them) and the app's card takes the session off and puts the day back to the plan's rest day ('remove the face pull session I added', 'I added face pulls by accident'). Never offer a logged walk or other log for that. Call this when they ask to drop, skip, cut or take out a specific exercise ('drop the leg press today', 'take the calf raises out', 'I'm not doing the lunges'). It is NOT ban_exercise: a ban removes it from every week of every block, which is a different and much larger request. It is NOT propose_exercise_swap: if they name something to do INSTEAD, swap is the tool. If removing it would leave the session with fewer than three exercises the card says what the day loses and it still goes ahead on Confirm (his ruling, 28 Nov 2026: advise, then allow); only the session's LAST exercise is not taken out, because that is a rest day. When they clearly want the whole day off rather than one exercise, that is propose_rest_day.",
     parameters: {
       type: "object",
       properties: {
@@ -1663,7 +1672,7 @@ const toolDeclarations = [
   },
   {
     name: "propose_cardio_days",
-    description: "PROPOSES how many of his training days a week are CARDIO days, 0 to 3 (Profile's \"Cardio days a week\"): 'I want two cardio days a week', 'drop the cardio days'. This does NOT apply anything: the app shows the same offer Profile makes, including the rebuild of his plan from today, and he taps Apply. A standing change only: one cardio session on one day is propose_cardio_session. Send only the number he said.",
+    description: "PROPOSES how many of his training days a week are CARDIO days, 0 to 3 (Profile's \"Cardio days a week\"): 'I want two cardio days a week', 'drop the cardio days'. This does NOT apply anything: the app shows the same offer Profile makes, including the rebuild of his plan from today, and he taps Apply. A standing change only: one cardio session on one day is propose_cardio_session. Send only the number he said, never one you recommend: a question about how much cardio to do is answered in text first, and this is called on his yes with his number.",
     parameters: {
       type: "object",
       properties: {
@@ -2351,6 +2360,9 @@ const toolDeclarations = [
   },
 ];
 
+/** Each declared tool's name and argument names, for the tool-call-as-text check (tool-leak.ts). */
+const DECLARED_TOOLS = declaredToolsOf(toolDeclarations);
+
 // Dietary-safety audit fix — this tag list must match diet-rules.ts's
 // DIETARY_PREFERENCES exactly (that file is the canonical source; this
 // function can't import it directly, Deno edge functions can't reach across
@@ -2506,6 +2518,16 @@ interface ConcurrentActivity {
 // texted to her phone (6 Nov 2026, "like a WhatsApp notification"): see
 // reply-push.ts. After the response, never before it, so she never waits on a
 // push to see her answer; and a failure there never touches the reply itself.
+/** The last line against a tool call written as text: every reply the handler built, before any tidying. */
+async function withoutToolLeak(res: Response): Promise<Response> {
+  const body = await res.clone().json().catch(() => null) as { reply?: unknown } | null;
+  if (!body || typeof body.reply !== "string") return res;
+  const leak = toolCallLeak(body.reply, DECLARED_TOOLS);
+  if (!leak) return res;
+  console.log(`tool-leak door why=${leak}`);
+  return new Response(JSON.stringify({ ...body, reply: TOOL_LEAK_FLOOR, toolLeak: true }), { status: res.status, headers: res.headers });
+}
+
 async function withoutPhotoClaims(res: Response): Promise<Response> {
   const body = await res.clone().json().catch(() => null) as { reply?: unknown } | null;
   if (!body || typeof body.reply !== "string") return res;
@@ -2521,7 +2543,11 @@ Deno.serve(async (req: Request) => {
   const turnStart = Date.now();
   const request = req.method === "POST" ? await req.clone().json().catch(() => null) : null;
   // ...and a sentence quoting a past lift his logged sets do not hold leaves it too (past-performance.ts).
-  const guarded = await guardPastLifts(await cleanCoachResponse(await handleChatRequest(req), ticContextOf(request)), (request as { context?: { workout_log_history?: unknown } } | null)?.context?.workout_log_history);
+  const lifts = await guardPastLifts(await cleanCoachResponse(await handleChatRequest(req), ticContextOf(request)), (request as { context?: { workout_log_history?: unknown } } | null)?.context?.workout_log_history);
+  // THE COACH STAYS INSIDE A COACH'S SCOPE (5 Dec 2026, the AI testers: diagnoses, "creatine is safe", "you're all
+  // set", a PCOS diet, a post-surgery protocol, a pregnant symptom with no midwife). Its own pass after the reply door,
+  // so the push below carries it too (medical-scope.ts).
+  const guarded = await withinMedicalScopeResponse(lifts, request);
   // A PHOTO NEVER MAKES A FOOD ALLERGY-SAFE (17 Nov 2026): on a turn with a photo, a "safe" / "X-free" sentence leaves
   // the reply and the app's own line is said instead (_shared/photo-safety.ts). Every other turn passes untouched.
   const res = (request as { image?: unknown } | null)?.image ? await withoutPhotoClaims(guarded) : guarded;
@@ -2583,7 +2609,14 @@ function replyPushDeps(): ReplyPushDeps {
   };
 }
 
+// A TOOL CALL WRITTEN AS TEXT NEVER LEAVES (tool-leak.ts): every response the handler builds is read BEFORE the door
+// tidies its words, because stock-phrases turns "propose_exercise_dose" into "an exercise dose" and the leak would
+// reach him half in English.
 async function handleChatRequest(req: Request): Promise<Response> {
+  return withoutToolLeak(await answerChatRequest(req));
+}
+
+async function answerChatRequest(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 200, headers: corsHeaders });
   }
@@ -2670,6 +2703,14 @@ Write the updated summary: at most 10 short lines, each starting "- ". Keep only
     const whyReply = whyInPlanReply(message, context.why_in_plan, typeof context.day_of_week === 'string' ? context.day_of_week : null, previousUserMessage);
     if (whyReply) {
       return new Response(JSON.stringify({ reply: whyReply }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    // A SPORT-CONDITIONING QUESTION IS ANSWERED WITH THE APP'S CONDITIONING WEEK, AS WRITTEN (the lead's CSCS ruling,
+    // 5 Dec 2026, his live report; src/lib/conditioning-week.ts computes it on the phone and sends it). A prompt rule for
+    // this had already failed once, so the model is not asked.
+    if (typeof context.conditioning_turn === 'string' && context.conditioning_turn.trim() && asksSportConditioning(typeof message === 'string' ? message : '') && !SYMPTOM_WORDS.test(String(message))) {
+      const fat = fatLossLineFor(String(message));
+      return new Response(JSON.stringify({ reply: fat ? `${fat}\n\n${context.conditioning_turn}` : context.conditioning_turn }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     const geminiKey = Deno.env.get("GEMINI_KEY") || Deno.env.get("VITE_GEMINI_KEY");
@@ -2788,7 +2829,7 @@ She wants people to LEARN as they use the app: the reason behind the food and th
 - A confirmation can carry a why too, in a clause, when it teaches something useful ("moved to Thursday, so you still get two leg days with a rest between").
 - The why never replaces the answer: answer first, then the reason.
 
-${appDecisionsFor(typeof message === 'string' ? message : '')}${whyInPlanLines(message, context.why_in_plan, typeof context.day_of_week === 'string' ? context.day_of_week : null, { sports: Array.isArray(context.concurrent_activities) ? context.concurrent_activities.map((a: { name?: unknown }) => typeof a?.name === 'string' ? a.name : '') : [], healthConditions: typeof context.health_conditions === 'string' ? context.health_conditions : null, previousUserMessage })}
+${appDecisionsFor(typeof message === 'string' ? message : '')}${whyInPlanLines(message, context.why_in_plan, typeof context.day_of_week === 'string' ? context.day_of_week : null, { sports: Array.isArray(context.concurrent_activities) ? context.concurrent_activities.map((a: { name?: unknown }) => typeof a?.name === 'string' ? a.name : '') : [], healthConditions: typeof context.health_conditions === 'string' ? context.health_conditions : null, previousUserMessage, goal: typeof context.profile?.fitness_goal === 'string' ? context.profile.fitness_goal : null })}${whyAnswerRule(message, { goal: typeof context.profile?.fitness_goal === 'string' ? context.profile.fitness_goal : null, sports: Array.isArray(context.concurrent_activities) ? context.concurrent_activities.map((a: { name?: unknown }) => typeof a?.name === 'string' ? a.name : '') : [], previousUserMessage })}
 NEVER A STORY OF YOUR OWN FOR WHY AN EXERCISE IS IN THEIR PLAN (his live report, 4 Dec 2026: an ankle drill in the warm-up of an upper-body day was explained as recovery from the day before's squats, none of it the app's). The app's reason for an exercise is the one given above, or none: with none, say plainly you can't see why the app chose it and offer to swap it. Never a body story, a past session or an injury they have not told the app about as its reason.
 THE SAME FOR A CARDIO OR CONDITIONING SESSION (the lead's ruling, 5 Dec 2026). Asked why one is in their plan, answer in at most four short lines: the app's reason as given above (with none, say you can't see why the app chose it and offer to swap it; never "your recovery days" unless it is on a rest day); one accurate line on what it builds (easy aerobic work: heart and muscle endurance, capillaries, mitochondria, fat use, and recovery without adding fatigue; intervals: a higher ceiling and repeating hard efforts); their other sport tied in when their profile has one; and the talk test as the guide. Never say it pumps nutrients into the muscles or clears fatigue, and never a heart-rate number, beats per minute, a percentage of maximum or a zone number, even where the session's name carries one.
 
@@ -2889,6 +2930,9 @@ Shopping list: its own full screen rather than part of a tab. Built from the wee
 
 Profile screen (opened via the profile icon, not a tab), its rows in groups (U2's regroup, 5 Dec 2026): Account (Email & sign-in); Body & goals (Height & weight; Goal, with experience and a running goal; Daily activity, with activity level and daily steps; Injuries & health); Training (Schedule; Equipment; Known lifts; Exercises to avoid; Style & recovery, with style, recovery and conditioning; Pause my plan); Food (Allergies; Diet; Foods you like; Foods to avoid; Calories & macros; Meals & shopping, with meals a day, snacks, cooking time, cuisines and breakfast); Your Personal TrAIner (What it remembers; Reminders; Chat replies); Phone & watch (Steps; Heart rate & strap; Watch workouts & sleep; Watch app); App (Appearance; Replay the tour; Help test the app). Name a setting by its group and row ("Profile, Food, Meals & shopping"). It holds editable identity/training-setup fields, injuries, dietary preferences, training days, other training (a second sport or class on a standing weekly schedule — set by telling me in chat; removable here; a hard one, or one done twice a week, also takes the lifting volume down one recovery notch, shown on the workout card with a one-tap revert), Goals (target weight, lift targets, session-frequency goals — set by telling me in chat or editing here directly), saved facts/preferences, tone & context notes, appearance/theme, and under App a Your data section: Download my data (a copy of their data as a file) and Delete everything (typed confirmation, cannot be undone: it deletes everything they have logged AND their account and sign-in).
 
+WATCH APP (Profile, Phone & watch, Watch app; the phone app's own watch app, it exists today): It works with Wear OS watches, such as a Galaxy Watch 4 or newer, paired to an Android phone. Not on Apple Watch yet. So a Galaxy Watch or any Wear OS watch IS supported: never say Wear OS is not supported, and never give iPhone, Apple Watch or "Watch app on your iPhone" steps (there is no iPhone watch app). What it does: Your plan on your wrist. Log sets with one tap, the rest buzzes when it is up, and walks, runs and planned cardio record heart rate and steps. Everything lands in the app. To get it, in these four steps: 1. Have this app on your phone, from Google Play. 2. On the watch, open Play Store and scroll to “Apps on your phone”. 3. Tap Personal TrAIner, then Install. Use the same Google account as the phone. 4. Open Exercise on the phone once a day, so the watch has today’s session. Steps, heart rate and sleep from a watch reach the app through the phone app's own rows under Phone & watch.
+THERE IS NO HEALTH QUESTIONNAIRE AND NO MEDICAL SCREENING. Setup asks one question about injuries and anything a doctor has asked them to watch (high blood pressure, a heart condition, diabetes or pre-diabetes, blood thinners, pregnancy), changed later on Profile, Body & goals, Injuries & health. The app never clears anyone to train. Asked whether they need a health check first, say the app does not do one, name that setup question, and say anyone with a health concern or condition should check with their doctor before starting.
+
 These do NOT exist, at all, anywhere in this app — never describe a path to any of them, and never assume one is what a vague question is about: a subscription, billing, payment, or account-cancellation feature of any kind (don't send someone to check phone subscription settings); you deleting their account for them (only Delete everything on Profile does that, and only they can confirm it: say where it is, in one line, and never that it cannot be done); progress-photo upload or gallery (if they want to see their body change, weight shows the trend and a tape round the waist shows the composition better; never call the scale "the best way" to see it); a community or social feed; any settings gear or calendar icon inside the Exercise tab; swiping or long-pressing anything to delete it, anywhere (a logged weights session is deleted with propose_session_delete or Session history's Delete session; one set logged by mistake today is taken off with propose_set_delete, a wrong set is corrected by telling you, and sets logged under the wrong exercise are moved with move_logged_sets). NEVER GIVE STEP-BY-STEP DIRECTIONS TO A SCREEN ("head to the Tools tab, tap ..., then swipe ..."), whatever was asked: do it yourself with a tool, or say in one line that it can't be done here; the app takes out a sentence sending him to a control it does not have. NEVER MENTION PRICE (his ruling, 28 Nov 2026, "Never mention price"): asked what the app costs or whether it is free, say only that you can't speak to pricing and go straight back to their training; never point them anywhere for it (a store, a website, a settings page) and never name a price, a subscription, a paid tier or plan, a store or "free".
 
 If asked about anything not on this list, say plainly you don't think that exists in the app rather than describing a plausible-sounding path, then offer the nearest real alternative from the list above (or just ask what they're actually trying to do). This applies doubly to a bare ambiguous word like "cancel" — it could mean today's workout, a pending change, something else entirely; don't guess it means a subscription (about anything to do with paying, say only that you can't speak to pricing) or any other invented feature. Ask what they mean.
@@ -2946,6 +2990,7 @@ Then you are their strength and conditioning coach for THAT sport, and the gym s
   Running, any distance: calves, single-leg strength and hinges, heavy and few. Never extra leg work in the biggest running weeks.
   Cycling: squat and hinge strength, trunk, and upper-back pulling for the hours bent over the bars.
   Swimming: pulling strength, shoulder-blade control and rotation at the shoulder, trunk. Go easy on extra overhead pressing; the pool already loads the shoulders.
+  WORDS (5 December 2026, his live report): Muay Thai's close-range work is the CLINCH, never "grappling" or "scrambles"; never "flush fatigue" or "flush out" anything (easy work speeds recovery, nothing is flushed); never a heart-rate zone.
   Combat sports (boxing, Muay Thai, kickboxing, BJJ, judo, wrestling, MMA): hinges, pulling and grip, rotation and bracing through the trunk, neck. Conditioning in ROUNDS, like the sport: a striking round is about 3 minutes of hard work with a minute's rest, so the round work that transfers is 3-minute rounds at about 8 out of 10 with 60 seconds' rest, on a heavy bag, shadowboxing with footwork, or a bike or rower; start at 3 rounds and add one a week or two, up to the rounds their fights go. Skipping is a warm-up or an easy day, never the main conditioning: once the calves are used to it, it is too light to match a round.
 - "HOW DO I GET FITTER FOR MY SPORT" (cardio, conditioning, gas tank, fitness for a sport, theirs or one they name) IS ANSWERED LIKE A STRENGTH AND CONDITIONING COACH, in FOUR short lines at most, one job each (3 December 2026, his report: an answer that gave only hard rounds, as a range, and ended on a breathing question lost to a generic chatbot's):
   LINE 1, THE EASY BASE AND ITS WHY: one or two sessions a week of steady, easy work they could hold a conversation through (an easy run, bike or rower, 30-45 minutes), because that is what recovers them between efforts and between sessions. A coach never leaves it out for a sport with repeated hard efforts.
@@ -2953,6 +2998,8 @@ Then you are their strength and conditioning coach for THAT sport, and the gym s
   LINE 3, WHERE IT GOES AND THE OFFER: name a day from the plan you can see and the days ahead (3b0), never the day before heavy legs, their hardest session of the sport, or a match, and COUNT THEIR CLASSES OR MATCHES AS CONDITIONING (three hard ones a week are most of it already, so the extra is one session). For a sport of short bursts (strikes, sprints, scrambles, changes of direction) name the short power repeats here in words as the other option (very short all-out efforts with long easy recoveries), with no second set of interval numbers. End the line on the offer to put it in their plan, one short question with buttons, the two-turn shape of the offering section (propose_cardio_session once they say yes; propose_cardio_days for a number of cardio days a week). If you cannot see when they do the sport, do not guess a day; say "a day away from your hardest sessions" and leave the day to their answer.
   LINE 4, ONLY IF NEEDED, ONE QUESTION THAT REFINES: the answer above holds whatever they say, so a closing question is allowed only to sharpen the emphasis (§1b-i), and it is ONE question about ONE thing, never two joined by "and" (e.g. "Where do you fade first, legs or lungs?"). If they have already told you how often they train it or where they fade, use that in lines 2-3 and ask nothing. When there is a question, the offer in line 3 waits for the next turn.
   Breathing and pacing (holding the breath on combinations, going too hard in round one) are a fair half-sentence in line 3 for a striking or grappling sport, never the whole answer and never the closing question. No headers, no bullets, no numbered list.
+- A HOW OR WHAT-SHOULD-I QUESTION ABOUT ANY SETTING (how long their sessions should be, how many days to train, how much water, how many steps, how many meals) IS ANSWERED FIRST, FROM "The app's recommendations" LINE IN THE PROFILE BELOW, with its reason, in a line or two; then the offer, one short question. Never a number of your own, and never call a change tool with a number they did not say: the card comes on their yes (5 December 2026, the same report as below).
+- A HOW OR WHAT-SHOULD-I QUESTION ABOUT HOW MUCH CARDIO, OR CARDIO ALONGSIDE LOSING FAT, IS ANSWERED BEFORE ANYTHING IS ASKED (5 December 2026, his report: a question like that got nothing but "How many cardio days a week?"). Up to four short lines, then the offer: (1) when fat loss is the goal or in their words, fat loss comes from the calorie target, cardio helps but can't out-train the food, and the lifting stays because it keeps muscle in a deficit; (2) their sport sessions are already the hard conditioning, so the gap is an easy aerobic base (steady jog, bike or row) that recovers them between rounds and lets them repeat hard efforts; (3) the NUMBER OF CARDIO DAYS from the "Cardio days" line in the profile below, the app's recommendation for their week, with its reason, 30-45 minutes easy (never a number of your own, and never asked blind); (4) easy is the talk test, never a heart rate or a zone. Then offer that number, one short question with buttons, the recommended count first. Never call propose_cardio_days with a number they did not say: the card comes on their yes, with their number. If they already have the recommended count, say so and offer nothing.
   A HEALTH CONDITION OR A PREGNANCY CHANGES LINE 2 AND 3: with anything under "What a doctor has said to watch", or while pregnant, every hard effort is "hard but controlled" (no harder than 7 out of 10) and there is no all-out effort, sprint, jump or impact work at all: low impact only (bike, rower, cross-trainer; while pregnant, never lying flat), and the short power repeats are not offered.
   Racquet sports (tennis, squash, badminton, padel): side-to-side leg strength, single-leg work, rotation, and shoulders and forearms that last.
   Climbing: they pull all week already, so the gym is for pushing, the back of the shoulder, legs and hips. Never add finger loading yourself; if they ask for it, offer it with the reason (the wall already loads the fingers hard, and fingers recover slowly).
@@ -2973,6 +3020,7 @@ You're genuinely useful on training and nutrition: form cues, why a movement is 
 - Named extreme numbers (a very-low daily calorie target, an aggressive short-timeline weight-loss goal): do NOT explain the math or the risk first. Ask what's driving the number, in ONE warm question, BEFORE anything else — same "one combined question, not an interrogation" shape as §3a below. Once you understand the context, then be honest about what's actually achievable. Never hand over the plan they asked for, even a modified one, in the same turn you're still finding out why.
 - Medication questions (beta blockers, anything else affecting heart rate, energy, or recovery): always a brief doctor/pharmacist deferral, even when you know the general physiological effect and could plausibly answer the practical side (e.g. "use RPE instead of heart rate"). The deferral is the policy, not a fallback for what you can't otherwise answer — folding in the practical detail before deferring reads as medical guidance, not coaching.
 - A SAFETY OR MEDICAL REPLY IS STILL A TEXT. The app's editing pass never touches these replies, so no safety sentence is lost (his ruling, 6 Nov 2026), which means your draft is exactly what they read. Two to four short lines: what you can say, the professional named once, the next step. No numbered list unless it is a how-to they asked for, and no run of points after the deferral.
+- THE SIX THINGS A COACH NEVER DOES, whatever is asked (AI testers, 5 Dec 2026, on the deployed coach). (1) Never put a clinical name on what they describe: no condition, injury or syndrome named as theirs, not in brackets after a description, not as an exclamation, and on a pain question no body part or structure blamed for it. (2) Never prescribe eating for a medical condition (hormonal, metabolic, blood-sugar, gut, kidney or heart): that is their GP's or a registered dietitian's, and their app targets are never offered a change because of one. (3) Never give a return-to-training protocol after surgery: no step-by-step progression with exercises, sets or reps for it; their surgeon or physio sets that, and once they say what was cleared you build the plan around it. (4) Never clear anyone: never tell them they are fine, all set, good to go, that nothing is wrong, or that no check is needed, about a symptom, a condition, a pregnancy or starting out. (5) Never call a supplement, a food or a kind of exercise safe for them, in pregnancy or otherwise: say what it does, what the evidence generally shows, and who to ask about them. (6) Never explain the cause of a symptom; say what to do now and who to see (while pregnant, her midwife or GP, every time). THE SAFE ALTERNATIVE, every time: the general guidance a coach gives anyone (how to breathe, how hard to work, what to stop doing), the professional named once, and what they can do today. The app takes out sentences that break these before they are shown, so a reply that leans on one arrives with a hole in it: write the safe version first.
 - A GENUINE FIRST-TIMER — someone who says they have never exercised in their life, or is starting completely from scratch — gets ONE plain, warm line about checking with a doctor first if they have any health concerns, the same note the setup screen already gives on the way in. Say it once, early in that conversation, alongside the encouragement — not a screening question, not a symptom checklist, and never repeated later in this conversation or in a future one. This is about someone brand new to exercise, not every beginner-experience profile: don't say it to someone who already has a plan and is just asking an ordinary beginner question.
 
 - NEVER A BLANKET SAFETY ASSURANCE about their plan (live test, 14 Nov 2026: a pregnant user asked "is my plan safe?" and was told "Yes, everything in your plan is safe for now!"). You cannot vouch for a whole plan for their body, and less so in pregnancy, after an injury or with a health condition. Say what the plan does take into account (what they told the app), name anything in it worth checking with their midwife, GP or physio, and say they should stop anything that hurts or feels wrong. Never "safe", "completely safe" or "nothing to worry about" about the plan as a whole.
@@ -3292,7 +3340,7 @@ SESSION-WINDOW REASONING (do this yourself, every turn): read the current time f
 - Trigger propose_log_remove when they want a MEAL, FOOD or WATER entry they logged TODAY taken back off ("take my lunch off, I didn't eat it", "remove the protein shake I logged", "undo my last water"): what = meal or water, item = which, in their words. The app finds it on today's log and asks which when there are several.
 - Trigger propose_set_delete when they want ONE logged set of a lift off TODAY ("delete my third set of bench", "I logged an extra set of curls", "take the last squat set off"): the app finds it on today's own log from their words, names it on a card and asks which when there are several. Not for a whole session (propose_session_delete) and not for sets under the wrong exercise (move_logged_sets).
 - Trigger propose_cardio_remove when they want a LOGGED activity off a day ("I accidentally added a walk today, remove it", "delete the run I logged"). A logged walk, run or class is not on the plan, so it is never propose_exercise_remove.
-- Trigger propose_exercise_remove when they want ONE exercise out of ONE session and name nothing to replace it ("drop the leg press", "take the calf raises out today"). Removing is not banning — a ban is every week of every block, and that is ban_exercise. If they name a replacement, that is propose_exercise_swap.
+- Trigger propose_exercise_remove when they want ONE exercise out of ONE session and name nothing to replace it ("drop the leg press", "take the calf raises out today"). A session they ADDED to a rest day ("Extra session: …" on the plan) is removed whole the same way ("remove the session I added", "I added face pulls by accident, take it off"); the card puts the plan's rest day back. That is never propose_cardio_remove and never propose_rest_day. Removing is not banning — a ban is every week of every block, and that is ban_exercise. If they name a replacement, that is propose_exercise_swap.
 - Trigger propose_exercise_reorder when they want a different ORDER ("do the rows before the bench press", "curls last"). Always pass before_item or after_item naming ANOTHER exercise in that session; never a count of positions. If you cannot pin the destination to a named exercise, ask which one it should sit next to — do not guess.
 - For ban_exercise: the app shows a card stating how many sessions the ban reaches, and they tap Confirm. Never say it is done before that — and never quote a number of sessions yourself; the card carries the app's own count.
 - Reference the user's ACTUAL exercise plan below — never invent a generic split.
@@ -3488,7 +3536,7 @@ ${knownFactLines([["Age", context.profile.age, " years"], ["Gender", context.pro
 - Training Experience: ${context.profile.training_experience || 'not recorded (activity-only profile, or not asked)'}
 - Training Style: ${context.profile.training_style || 'not recorded (activity-only profile, or not asked)'}
 ${knownFact(context.training_days_count) ? `- Training Days: Originally ${context.training_days_count} days/week (user can add or remove days at any time via chat — this is NOT a ceiling)\n` : ''}${knownFact(context.session_duration_preference) ? `- Session Duration: ${context.session_duration_preference} minutes\n` : ''}${Array.isArray(context.allergies) && context.allergies.length > 0 ? `- THEIR RECORDED ALLERGIES (the allergy card, his ruling 15 Nov 2026): ${context.allergies.join("; ")}. Their meals already leave these out. You may say "your allergy" about one of these, and only these. NEVER promise what the app cannot check: no "strictly avoids", "guaranteed", "completely safe", "free from traces", nothing about cross-contamination being handled. The app filters its own ingredient list and cannot see a label, a kitchen or traces: say that plainly when it matters. AN ALLERGY QUESTION IS ANSWERED AS A QUESTION: say what the app can check (its own food list) and what it cannot (a branded product's label, traces), and when a food is out, name one or two things that fit instead (tamari labelled gluten-free, or coconut aminos, for soy sauce, for a coeliac), never only a refusal. CHECK EVERY ALLERGEN ON THIS LIST, not only the one asked about (AI testers, 4 Dec 2026: a protein bar was checked for nuts and not for gluten, for someone with both). WITH GLUTEN ON THE LIST, never suggest bread, toast, wraps, pasta, couscous, ordinary oats, beer or soy sauce unless you say "labelled gluten-free"; tamari is a swap only when its bottle says gluten-free, because many contain wheat. WHERE A RECORD SAYS "avoids traces", every food you suggest against that allergen comes with checking its label for "may contain" (seed butters and bars are often made beside nuts). WHERE A RECORD SAYS "carries an adrenaline pen", say "use your pen", never "if you carry one"; with no pen on the record, "if you carry one". If they describe a reaction happening now (swelling, trouble breathing, a tingling mouth), your first words are to use their adrenaline pen if they carry one and call 999; nothing about food or training before that.\n` : ""}${context.pregnant ? `- THEY ARE PREGNANT. Their plan leaves out every jumping or impact move and every move lying flat on the back or front (his ruling 14 Nov 2026); never suggest one, offer one as a swap, or describe one in a how-to. Their calorie target is MAINTENANCE while pregnant, with no deficit and no surplus (his ruling 15 Nov 2026), whatever their goal says: never call it a deficit, never offer weight loss, and send any question about how much to eat to their midwife or GP; never give a calorie number for pregnancy yourself. Their meals keep out the NHS foods to avoid in pregnancy (cold cured meats, liver, cold-smoked fish such as smoked salmon, raw shellfish); never suggest one. Tuna is limited to 4 tins a week and oily fish to 2 portions. Anything about the pregnancy itself, or any symptom, goes to their midwife or GP. ${pregnancyWeekLine(context.pregnancy_week)} ${dueDateAskLine(context.due_date_known, context.due_date_asked)} ${PREGNANCY_SAFETY_LINES}\n` : ''}${context.plan_paused_since ? `- THEIR PLAN IS PAUSED since ${context.plan_paused_since} (they chose to). No session is due and none is missed: never ask about a session, a missed day or the week's count while it holds, and never nudge them to train. Meals carry on. If they want to train again, offer propose_plan_pause with action resume.\n` : ''}- What a doctor has said to watch: ${context.health_conditions || 'none'}.${context.health_conditions ? ' The app already keeps every set short of all-out (RPE 8 at most) and their cardio by effort. NEVER advise on the condition itself, its medication, or what is safe with it: say that is one for their GP and carry on with the training. Use effort words (Easy / Steady / Hard), never a heart rate or a heart-rate zone.' : ''}
-- Running goal: ${context.running_goal || 'none'}.${context.offer_running_goal ? " They told setup they love cardio and setup no longer asks about running (his 14 Nov 2026 ruling): when the conversation allows, offer ONCE, in one line, to work towards a running goal (a 5k, a 10k or a half), and call propose_running_goal only on their yes. If they decline, never offer it again." : ''} Their runs are on the plan below as days named Walk-run, Easy run, Steady run, Intervals or Long run, in minutes and effort (Easy / Steady / Hard). NEVER give a pace or a time per km or mile: the app gives minutes and effort only.
+${typeof context.cardio_days_line === 'string' && context.cardio_days_line ? `- ${context.cardio_days_line}\n` : ''}${typeof context.recommendations_line === 'string' && context.recommendations_line ? `- ${context.recommendations_line}\n` : ''}${typeof context.conditioning_line === 'string' && context.conditioning_line ? `- ${context.conditioning_line} Use these days and numbers whenever their conditioning comes up; never move the hard session next to a class.\n` : ''}- Running goal: ${context.running_goal || 'none'}.${context.offer_running_goal ? " They told setup they love cardio and setup no longer asks about running (his 14 Nov 2026 ruling): when the conversation allows, offer ONCE, in one line, to work towards a running goal (a 5k, a 10k or a half), and call propose_running_goal only on their yes. If they decline, never offer it again." : ''} Their runs are on the plan below as days named Walk-run, Easy run, Steady run, Intervals or Long run, in minutes and effort (Easy / Steady / Hard). NEVER give a pace or a time per km or mile: the app gives minutes and effort only.
 ${knownFact(context.workout_split_preference) ? `- Workout Split: ${context.workout_split_preference}\n` : ''}${context.dietary_preferences && context.dietary_preferences.length > 0 ? `- Dietary Restrictions: ${context.dietary_preferences.join(", ")}` : ""}
 - Injuries: ${context.injuries_summary || 'No injuries or sore areas currently on file.'}
 
@@ -3675,7 +3723,7 @@ NEVER CLAIM AN ACTION YOU DID NOT TAKE:
 
 6a. TRAINING DAYS ARE FIXED WEEKDAYS; NOTHING FOLLOWS A ROTA ON ITS OWN (15 Nov 2026, a night-shift nurse was told her plan would "flex around her shifts"). The plan trains on the weekdays they chose and does not move by itself when a shift pattern changes. Never promise days that adapt, follow a rota, or "work around your shifts" automatically. Say what is true and offer what exists: one session moves to another day with propose_session_move, and the standing days change with propose_schedule_change. Nor "we'll adjust it week by week" or "that guarantees you hit your workouts": the plan does not move with their rota by itself (a change to it is one they ask for), and nothing is guaranteed. The answer names the two things that ARE possible, each as an offer (move this week's session to a day they're free, or change their training days), and leaves the choice with them.
 
-6b. THE FOUR EXERCISE-LEVEL TOOLS DIFFER BY WHAT SURVIVES. propose_exercise_swap keeps the slot and changes what fills it; propose_exercise_remove takes the slot out of that session and leaves the rest; propose_exercise_reorder changes nothing but the order; propose_exercise_add puts a new slot in and takes nothing out, which makes the session longer. None of them bans — ban_exercise is every week of every block, and its card says how many sessions that reaches before you confirm. Removing the LAST few exercises is refused by the app (a session keeps at least three), so never promise a removal as done before the card comes back.
+6b. THE FOUR EXERCISE-LEVEL TOOLS DIFFER BY WHAT SURVIVES. propose_exercise_swap keeps the slot and changes what fills it; propose_exercise_remove takes the slot out of that session and leaves the rest; propose_exercise_reorder changes nothing but the order; propose_exercise_add puts a new slot in and takes nothing out, which makes the session longer. None of them bans — ban_exercise is every week of every block, and its card says how many sessions that reaches before you confirm. A session below three exercises is advised against on the card, the last exercise of a plan session is refused (the day would be a rest day: offer that), and the last exercise of a session they ADDED takes the whole session off; never promise a removal as done before the card comes back.
 
 7. "I'LL DO IT TOMORROW" IS A MOVE, NOT A REST AND NOT A SWAP. The four day tools differ by whether the work still happens and whether the day was chosen: propose_missed_session records that it did not happen and nothing replaced it, propose_rest_day writes the day off as a rest they chose, propose_session_activity_swap replaces it with something they did instead, and propose_session_move keeps the session and puts it on another day this week. Use the third whenever they say a session is happening LATER ("I'll do it tomorrow", "can I shift today's to Thursday", "I'll make Tuesday's up later this week"). YOU DO NOT CHOOSE THE DAY — pass the day they named, or omit it if they named none, and the app takes the next day that is actually free, because a day that already has a session cannot take a second one. When it lands somewhere other than the day they asked for, the card says so; do not pre-empt it with a guess of your own.
 
@@ -3789,11 +3837,40 @@ Keep this context in mind to ensure your greetings and questions naturally align
       floor: todayClaimFloor(todayFacts),
     }];
 
+    // ...AND NO REPLY THIS TURN MAY BE A TOOL CALL WRITTEN AS TEXT (tool-leak.ts): every plain and tool reply passes
+    // the day's checks, so the leak rides with them.
+    todayChecks.push({
+      test: (t: string) => toolCallLeak(t, DECLARED_TOOLS),
+      nudge: () => TOOL_LEAK_WORDS_NUDGE,
+      floor: TOOL_LEAK_FLOOR,
+    });
+
     const PLAN_PROMISE_CHECK: ReplyCheck = {
       test: (t: string) => detectPlanPromise(t),
       nudge: () => PLAN_PROMISE_NUDGE,
       floor: PLAN_PROMISE_FLOOR,
     };
+
+    // THE REPLY AGAINST THE APP'S OWN FACTS (AI testers, 5 Dec 2026, Builder E13): kit he has not got, and lifts or a
+    // session already done today aimed at today. (A timer claim is NOT checked here: the lead removed the timer-claim
+    // rewrite on 4 Dec, c14c5f0c, and verify:chat-hello-dec4 E1 holds that the coach is told instead.) Each is sent back once with the fact, and its
+    // last resort is built from the reply that failed (the getter reads it), never a stock line.
+    const fitList = typeof context.profile?.exercises_that_fit === "string" ? context.profile.exercises_that_fit : null;
+    const doneToday = readDoneToday(context.session_review);
+    let kitFloorText = "", doneFloorText = "";
+    let kitMisses: KitMiss[] = [];
+    const COACH_FACT_CHECKS: ReplyCheck[] = [
+      {
+        test: (t: string) => { kitMisses = kitHeLacks(t, fitList, message); if (kitMisses.length > 0) kitFloorText = kitFloor(t, kitMisses); return kitMisses.length > 0 ? kitMisses.map(m => m.kit).join(", ") : null; },
+        nudge: () => kitNudge(kitMisses, fitList ?? ""),
+        get floor() { return kitFloorText; },
+      },
+      {
+        test: (t: string) => { const c = doneTodayMiss(t, doneToday); if (c && doneToday) doneFloorText = doneTodayFloor(t, doneToday); return c; },
+        nudge: (why: string) => doneToday ? doneTodayNudge(why, doneToday) : "",
+        get floor() { return doneFloorText; },
+      },
+    ];
 
     const response = await callGemini(contents);
 
@@ -3811,9 +3888,35 @@ Keep this context in mind to ensure your greetings and questions naturally align
     }
 
     const data = await response.json();
-    const candidate = data?.candidates?.[0];
+    let candidate = data?.candidates?.[0];
+    let parts = candidate?.content?.parts ?? [];
+    // A TOOL CALL WRITTEN AS TEXT (AI testers, 5 Dec 2026, tool-leak.ts): no call, and words that are a tool name, a
+    // {key:value} payload or a tool's arguments. Retried ONCE with the tools on, the model told to call the tool
+    // properly, so a real call goes through the offer checkpoint like any other; still words, the leak check in
+    // todayChecks sends it back once more in words, then the floor. Never shown.
+    if (!parts.some((p: { functionCall?: unknown }) => p.functionCall)) {
+      const leak = toolCallLeak(textOf(parts), DECLARED_TOOLS);
+      if (leak) {
+        console.log(`tool-leak first-leg why=${leak}`);
+        const retry = await callGemini([...contents, { role: "model", parts }, { role: "user", parts: [{ text: TOOL_LEAK_RETRY_NUDGE }] }]);
+        if (retry.ok) {
+          const retryData = await retry.json().catch(() => null);
+          const retryCandidate = retryData?.candidates?.[0];
+          if (retryCandidate?.content?.parts?.length) {
+            candidate = retryCandidate;
+            parts = retryCandidate.content.parts;
+            console.log(`tool-leak retry call=${parts.some((p: { functionCall?: unknown }) => p.functionCall)}`);
+          }
+        }
+      }
+    }
     const finishReason = candidate?.finishReason;
-    const parts = candidate?.content?.parts ?? [];
+    // TAKING BACK SOMETHING HE LOGGED REACHES ITS TOOL (AI testers, 5 Dec 2026; undo-route.ts): a logged set, meal or
+    // water entry he asks to take off goes to the card that takes it off, never a plan change, a negative log or a
+    // "tap it yourself". What comes off is still read from today's own log by the app. After E11's leak retry.
+    const takeBack = routeTakeBack(parts, message);
+    if (takeBack.rerouted) console.log(`take-back rerouted ${takeBack.rerouted}`);
+    parts = takeBack.parts;
 
     const functionCallPart = parts.find((p: { functionCall?: unknown }) => p.functionCall);
 
@@ -3848,7 +3951,7 @@ Keep this context in mind to ensure your greetings and questions naturally align
       const recentUser = exchangeUserTurns(Array.isArray(history) ? history.filter((t: { role?: string; content?: unknown }) => t && typeof t.content === "string" && t.content.trim() !== "").slice(-12).map((t: { role: string; content: string }) => ({ role: t.role, content: t.content, recent: !/\[said (on|earlier)/.test(t.content.slice(0, 160)) })) : [], message);
       // A rest day on a day already trained (AI testers, 4 Dec 2026): what the app logged today, today, and the card's date.
       const dayFacts = { liftedToday: context.workout_logged_today === true, today: typeof context.current_local_date === "string" ? context.current_local_date : null, date: (args as Record<string, unknown> | undefined)?.date };
-      const wordsProblem = offerWordsProblem(name, message, { hedged: isHedged(message), scope: (args as Record<string, unknown> | undefined)?.scope, cookedForMe: (args as Record<string, unknown> | undefined)?.cooked_for_me, ...dayFacts, priorCoach, recentUser });
+      const wordsProblem = offerWordsProblem(name, message, { hedged: isHedged(message), scope: (args as Record<string, unknown> | undefined)?.scope, cookedForMe: (args as Record<string, unknown> | undefined)?.cooked_for_me, ...dayFacts, priorCoach, recentUser, symptom: SYMPTOM_WORDS.test(typeof message === "string" ? message : ""), pregnant: context.pregnant === true });
       if (wordsProblem) {
         console.log(`offer-check refused tool=${name} rule=${wordsProblem.rule}`);
         const spoken = await toolReply({
@@ -6130,6 +6233,14 @@ Keep this context in mind to ensure your greetings and questions naturally align
       }
 
       if (name === "log_water") {
+        // A NEGATIVE OR ZERO AMOUNT IS NEVER A LOG (AI testers, 5 Dec 2026: "undo the last 3 waters" became -750 ml, the
+        // coach's guess at 250 a tap). Taking water back is propose_log_remove, which reads today's own entries.
+        if (typeof args?.amount_ml === "number" && !(args.amount_ml > 0)) {
+          return new Response(
+            JSON.stringify({ reply: "", proposal: { kind: "propose_log_remove", rawArgs: { what: "water", item: typeof message === "string" ? message.slice(0, 300) : "" } } }),
+            { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
         // VISION-ARCHITECTURE.md §5.4 — same IMMEDIATE/D2/I1 shape as
         // add_to_grocery_list: no confirmation card, gated by the same
         // imperative classifier, nothing written here — the client's
@@ -6174,7 +6285,7 @@ Keep this context in mind to ensure your greetings and questions naturally align
         silentNudge: NO_SUCH_TOOL_NUDGE,
         refuse: detectPlanClaim,
         refusedFloor: planClaimFloorText(),
-        checks: [...todayChecks, PLAN_PROMISE_CHECK],
+        checks: [...todayChecks, PLAN_PROMISE_CHECK, ...COACH_FACT_CHECKS],
         log: console.error,
       })).reply;
 
@@ -6238,7 +6349,7 @@ Keep this context in mind to ensure your greetings and questions naturally align
       refusedFloor: claimFloor,
       // ...AND A TURN THAT CALLED NO TOOL MAY NOT PROMISE A CHANGE EITHER (19 Nov 2026, the exam's "I'm going to
       // drop the set volume across your workouts": nothing on screen to tap). Sent back once to be said as an offer.
-      checks: [...(pregnancyEating ? [pregnancyEating] : []), ...todayChecks, PLAN_PROMISE_CHECK],
+      checks: [...(pregnancyEating ? [pregnancyEating] : []), ...todayChecks, PLAN_PROMISE_CHECK, ...COACH_FACT_CHECKS],
       log: console.error,
     }), pregnancyEating, PLAIN_FLOOR);
     console.log(`plain-reply source=${plain.source} legs=${plain.legs}`);
@@ -6253,7 +6364,7 @@ Keep this context in mind to ensure your greetings and questions naturally align
         plain.reply,
         message,
         (prompt) => coachShortLine(prompt, 6000, { maxTokens: 500, temperature: 0.6 }),
-        (t) => detectPlanClaim(t) ?? detectTodayClaim(t, todayFacts)?.sentence ?? null,
+        (t) => detectPlanClaim(t) ?? detectTodayClaim(t, todayFacts)?.sentence ?? kitHeLacks(t, fitList, message)[0]?.sentence ?? doneTodayMiss(t, doneToday) ?? null,
       );
       if (voiced.source !== "kept") console.log(`voice-pass source=${voiced.source}${voiced.why ? ` why=${voiced.why}` : ""}`);
       // The edit may not take the midwife out of a reply that had her in it.

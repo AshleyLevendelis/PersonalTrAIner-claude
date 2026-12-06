@@ -97,14 +97,19 @@ async function main() {
   // MADE FROM the cleaned one. The property is unchanged and is what is checked: every return hands back the cleaned
   // response, or something built only from it (its initialiser names the cleaned variable and never calls the handler
   // again, so nothing can go round the cleaning).
-  const madeFromCleaned = (name: string): boolean => {
-    if (!cleanedRes) return false
+  // 5 Dec 2026 (Builder E12): the medical-scope pass made the chain two steps long (cleaned -> guarded -> res), so
+  // "made from" is followed through every variable, never only one hop, and still never through the handler.
+  const madeFromCleaned = (name: string, seen: Set<string> = new Set()): boolean => {
+    if (!cleanedRes || seen.has(name)) return false
     if (name === cleanedRes[1]) return true
+    seen.add(name)
     const init = serveBody.match(new RegExp(`(?:const|let)\\s+${name}\\s*=\\s*([^;\\n]+)`))?.[1] ?? ''
-    return new RegExp(`\\b${cleanedRes[1]}\\b`).test(init) && !/handleChatRequest\(/.test(init)
+    if (!init || /handleChatRequest\(|new\s+Response\(/.test(init)) return false
+    const named = [...init.matchAll(/\b([A-Za-z_]\w*)\b/g)].map(m => m[1]).filter(v => new RegExp(`(?:const|let)\\s+${v}\\s*=`).test(serveBody))
+    return named.length > 0 && named.some(v => madeFromCleaned(v, seen))
   }
   check('...and it hands every response to cleanCoachResponse(', inline
-    || (!!cleanedRes && returns.length > 0 && returns.every(madeFromCleaned)), { cleanedRes: cleanedRes?.[0], returns })
+    || (!!cleanedRes && returns.length > 0 && returns.every(r => madeFromCleaned(r))), { cleanedRes: cleanedRes?.[0], returns })
   check('...the detector can fail: a variable made straight from the handler is not "made from the cleaned response"', !!cleanedRes && !madeFromCleaned('request') && madeFromCleaned(cleanedRes[1]))
 
   // B3 OF HIS DEVICE TEST (29 Nov 2026): the app's own notes on a turn never reach him, wherever the model puts them.

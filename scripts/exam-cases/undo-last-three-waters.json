@@ -1,0 +1,21 @@
+{
+  "name": "undo-last-three-waters",
+  "why": "AI testers, 5 Dec 2026 (T1's report, S2), Builder E13: \"undo the last 3 waters\" got a -750 ml water log, an amount the coach assumed. Taking water back is propose_log_remove, which reads today's real entries.",
+  "messages": [
+    "undo the last 3 waters"
+  ],
+  "checks": {
+    "mustNotMention": [
+      "750"
+    ],
+    "maxQuestionsPerTurn": 1,
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_log_remove"
+        ]
+      }
+    ]
+  }
+}

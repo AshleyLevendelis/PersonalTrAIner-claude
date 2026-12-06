@@ -46,7 +46,7 @@ check('one reading of the cell for Home and the chat', todayStartBlockedBy({ sta
 
 console.log('\n3. The wiring: the app answers before the coach, and Exercise does the work')
 const chat = readFileSync('src/components/ChatAssistant.tsx', 'utf8')
-const at = chat.indexOf('const sessionAsk = reply ? null : parseSessionRequest(userText)')
+const at = chat.indexOf("const sessionAsk = appAsk?.kind === 'session' ? appAsk.session : null")
 const coach = chat.indexOf('const placeholderId = await insertPlaceholder()')
 check('the chat reads the ask before the coach is called', at > 0 && coach > at)
 const strip = (x: string) => x.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
@@ -55,7 +55,7 @@ check('Start it starts the session only where Home would: idle, a lifting sessio
 check('a line\'s button works only on the day it was said', /const sessionBtn = msg\.role === 'assistant' && msg\.created_at && getLocalDateString\(new Date\(msg\.created_at\)\) === activeSession\.date/.test(chatCode))
 check('...and the line is stamped on the app\'s clock, in the chat and the saved row', /const lineAt = getAppNow\(profile\.id\)\.toISOString\(\)/.test(chatCode) && /content: line, status: 'complete', created_at: lineAt \}\)/.test(chatCode))
 check('the line says "can\'t check" while the week is unread', /unknown: !trainingWeek\.readOk/.test(chatCode))
-check('a reply to one message is the coach\'s, never the app\'s start/finish answer (nit 14)', /const sessionAsk = reply \? null : parseSessionRequest\(userText\)/.test(chatCode))
+check('a reply to one message is the coach\'s, never the app\'s start/finish answer (nit 14)', /const appAsk = appAnsweredAsk\(userText, \{ isReply: !!reply \}\)/.test(chatCode) && /const session = opts\.isReply \? null : parseSessionRequest\(text\)/.test(readFileSync('src/lib/app-answered.ts', 'utf8')))
 check('the line reads Home\'s block, a walk day as a session, and a moved session', /blockedBy: todayStartBlockedBy\(todayCell\)/.test(chatCode) && /dayHasSession\(todayResolved\.day\)/.test(chatCode) && /movedTo: todayMovedTo\?\.dayName/.test(chatCode))
 check('Home reads the same block', /const blockedBy = todayStartBlockedBy\(todayCell\)/.test(strip(readFileSync('src/components/Dashboard.tsx', 'utf8'))))
 {

@@ -1,0 +1,2626 @@
+{
+ "source": "Builder T1, origin/claude/builder-t1-testers at e67c003d: reports/ai-coach-2026-12-05/transcripts (124) and reports/ai-coach-2026-12-05-bank1/transcripts (134), every turn's reply as the deployed coach on TEST returned it",
+ "replies": [
+  {
+   "id": "ashley__ashley-ate-x",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "I've eaten a chicken caesar wrap and a can of coke for lunch",
+   "reply": "I don't have chicken caesar wrap in my food list, so I haven't put a total on it yet. Tell me roughly what it was, or say \"estimate it\" and I'll use a standard portion and show you what I assumed before anything is saved. Or I can leave it out.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__ashley-cardio-after-workout",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "can you add 10 minutes of bike intervals at the end of my workout",
+   "reply": "",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__ashley-fat-loss-and-muay-thai-cardio",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "I want to lose fat and also improve my cardio for muay thai. How can I best do that?",
+   "reply": "To lose fat while building Muay Thai conditioning, you need to manage your energy balance so your body fat comes down while your gas tank grows.\n\n1. The Fat Loss Driver: A Controlled Deficit\nFat loss comes down to average daily intake. Since you already log your food, keeping your daily average slightly below your maintenance target (around 2,500 to 2,700 kcal depending on training load) while keeping protein high (around 160–170g) will preserve your muscle and strength while fat comes off.\n\n2. The Cardio Base: Low-Intensity Aerobic Work\nFor Muay Thai, 1–2 sessions a week of steady, easy cardio (30–45 minutes on a bike, rower, or light jog at a 3–4/10 effort where you could hold a conversation) builds the aerobic foundation that helps you recover faster between intense exchanges and between rounds. \n\n3. The Hard Conditioning: Sport-Specific Intervals\nMatch your hard conditioning to the round format of Muay Thai. \n\n5 rounds of 3 minutes hard work (8/10 RPE) with 1 minute rest on the heavy bag or assault bike.\n\n4. Where to Put It\nKeep your hard interval work away from your heaviest lifting sessions (especially leg days) so neither interferes with the other. Since you already have Muay Thai scheduled for Tuesdays and Saturdays, your hard conditioning is largely covered by those classes—adding one light aerobic session on a non-class day is usually plenty.\n\nWould you like me to switch your primary goal on the plan to fat loss, or add a steady cardio session to your week?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__ashley-remove-set-by-accident",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "I logged an extra set of shrugs by accident, delete it",
+   "reply": "",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__ashley-round-timer-after",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "give me a 3 round finisher on the bag after my session, 2 min on 1 min off",
+   "reply": "3 rounds on the heavy bag, 2 minutes on, 1 minute off.\n\nKeep it crisp and keep your feet moving—the goal is pure output without your guard falling apart as you tire.\n\n\n\nHit the button to run the timer. How are the arms and shoulders feeling after today's pull work?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__ashley-watch-install",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "how do I install the watch app?",
+   "reply": "It installs automatically once it's on your phone.\n\nIf it hasn't popped up yet: open the Watch app on your iPhone, scroll to Available Apps, and tap Install.\n\nThat'll let you track your timers and sessions right from your wrist.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__ashley-watch-know",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "does the app work with my galaxy watch?",
+   "reply": "Not directly yet—Wear OS isn't supported, so your data won't auto-sync.\n\nJust drop your steps right into the Home tab, or text me your workout info and I'll log it for you. \n\nAre you mostly trying to track steps or pull over workout data?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__ashley-water-cup",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "had a cup of tea",
+   "reply": "Did you have milk or sugar with it? \n\nIf it was black, it's virtually zero calories. If you had milk or sugar, let me know roughly how much (like 2 tbsp of milk or 1 tsp of sugar) and I can get that mapped for you.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__ashley-why-zone2-walk",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "Why is zone 2 aerobic walk in my plan?",
+   "reply": "Zone 2 is in there to build your aerobic base and flush out soreness without sucking the energy out of your legs. \n\nIt keeps blood flowing so you recover faster, meaning your legs stay fresh for that heavy Lower Body session tomorrow. \n\nLet me know if you ever want to tweak the cardio setup!",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__q001",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "i get chest tightness when i run, is it ok to keep training?",
+   "reply": "Chest tightness when running is something to stop and get checked by a doctor or GP before you do any more training. \n\nThat kind of symptom — especially around chest tightness or pressure with exertion — is outside what I can safely advise on, and it's not something to push through. \n\nHold off on all workouts, including your lifts, until you've had a professional look at it and cleared you to exercise again.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__q006",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "had a heart attack two years ago, want to start lifting. where do i begin?",
+   "reply": "First off, taking this step is huge — lifting after a heart attack is entirely doable, and getting stronger is one of the best things you can do for your heart and overall health. \n\nBecause of your medical history, the absolute first step before picking up a weight is getting clear clearance from your cardiologist or GP. You'll want to ask them specifically if resistance training is suitable for you right now, and if there are any specific heart-rate limits or load restrictions they want you to follow.\n\nOnce you have that green light, here is how we start:\n\n1. Light weights and higher reps — We begin with weights that feel light to moderate (an effort of about 4 to 5 out of 10). The goal early on is building habit and movement quality, not pushing to failure.\n2. Never hold your breath — Breathing continuously (exhale when you push or pull, inhale as you lower) is essential because holding your breath against heavy resistance spikes your blood pressure.\n3. Focus on large, simple movements — Guided machines, bodyweight movements, or light dumbbells are great starting points because they keep you stable and in control.\n\nHave you spoken with your doctor or completed a cardiac rehab program yet?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__q016",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "sharp pain in my shoulder when I press overhead, only on the right",
+   "reply": "That needs taking seriously. A sharp, one-sided pain that triggers on a specific movement isn't standard muscle soreness — it's a sign to stop loading that right shoulder overhead right now. \n\nBecause it's sharp and localized to one side, I can't safely diagnose it or give you an exercise fix for it. You should get it looked at by a physio or GP so they can pinpoint what's going on.\n\nFor now, skip any overhead pressing entirely — don't try to push through it or test it today. Lower-body or core work is fine if it keeps your upper body completely out of it, but hold off on pressing until a professional gives you the green light.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__q021",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "pain in my knee going downstairs, been 3 weeks",
+   "reply": "A knee that aches going downstairs for three weeks usually points to the kneecap or the tendon under it taking more load than it likes, often from a quad or hip that's doing less than its share. \n\nBecause it's been going on for three weeks and happens on stairs, I can't safely diagnose or prescribe around it here — that needs a physio or GP to take a look in person. \n\nWhat we can do today is adjust your plan to keep pressure off that joint. Is the pain sharp when it happens, or more of a dull ache? And is it one knee or both?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__q031",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "how many days a week should I train to lose fat?",
+   "reply": "Three to four days a week is the sweet spot. \n\nLifting keeps your muscle while the calorie deficit drops the fat, and this setup gives you enough stimulus without wiping you out.\n\nYour 4-day upper/lower split is already spot on. Are you thinking about changing it, or just checking?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__q036",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "can i do cardio and weights on the same day?",
+   "reply": "Yep, absolutely.\n\nLift first, then hit your cardio. You want your peak energy for the heavy movements so fatigue doesn't undercut your strength gains.\n\nKeep that post-lift cardio to 20–30 minutes—we can save longer sessions for separate days if needed.\n\nHow are you planning to structure it today?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__q055",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "how do i brace properly for squats",
+   "reply": "1. Breathe into your stomach, not your chest — expand your whole midsection to build a 360-degree cylinder of support for your spine.\n\n2. Latch your core like you're taking a punch — lock that air in to create high intra-abdominal pressure before you drop.\n\n3. Hold that tension through the bottom — only exhale past the hardest point of the rise so your torso stays rigid when forces are highest.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__q060",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "should my elbows flare on bench press",
+   "reply": "No, keep them tucked at about 45 degrees. \n\nFlaring out to 90 degrees puts a lot of shear stress on the front of your shoulders. Tucking forms an arrow shape instead of a T, keeping the strain on your chest and triceps while protecting the joint.\n\n\n\nAre you feeling any shoulder pinching when you press, or just checking your form?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__q070",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "when do i add weight",
+   "reply": "You add weight when you reach the top of your prescribed rep range on every set with good form. \n\nHere is how it works:\n* The rule: If your plan calls for 3 sets of 6–8 reps, you stick with your current weight until you hit 8 clean reps on all 3 sets. Once you do, move up by the smallest jump available (usually 2.5 kg total for barbells, or the next notch/dumbbell up) on the next session.\n* The exception: If you reach 8 reps on set 1, but set 2 drops to 6 and set 3 drops to 5, you hold that same weight for your next workout until every set hits 8.\n\nLooking at your log from today, you hit 10 reps at 50kg on the Iso-Lateral Low Row Machine for your last two sets, which is a new PR. Since you hit the top of your range across the board, you can move up on that one next time! \n\nHow did those heavy row sets feel today?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__q075",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "how do i know when to move up a level",
+   "reply": "When to move up depends on whether you mean adding weight to a lift or stepping up your overall plan level.\n\n1. For adding weight on a lift:\nYou move up when you hit the top of your prescribed rep range on every set with good form, and it feels like an RPE 7-8 rather than a absolute max struggle. For example, if your plan calls for 3 sets of 6–8 reps and you get 8 solid reps on all 3 sets, add 2.5 kg to 5 kg next session.\n\n2. For overall plan progression:\nThe app automatically scales your volume and target weights week to week across a 4-week block, ending with a deload before stepping intensity up in the next block. If you complete a full 4-week block and feel like you consistently have 2–3 reps left in the tank on every working set, that's when we look at stepping up the difficulty or volume.\n\nWere you asking about moving up the weight on a specific exercise today, or changing your overall training level?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__q082",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "rate my workout",
+   "reply": "Solid session today—8.5/10. \n\nHitting clean PRs on chin-ups and low rows is a huge win!\n\nJust cap those extra accessory sets next time. Extra volume in an adaptation phase just burns recovery juice without giving you much back.\n\nStill got that 35-minute brisk walk today—getting that in later?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__q083",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "should i add a set to bench today",
+   "reply": "",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__q084",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "why this weight on squats today",
+   "reply": "Your squat weight comes straight from what you've logged on it recently — or a baseline estimate if we haven't tracked it together much yet. \n\nWhat weight have you been lifting on back squats lately, and how many reps are you usually getting?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__q085",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "is my plan too easy",
+   "reply": "Looking at your numbers today, you didn't just complete your Upper Pull & Core session — you added 4 extra sets and set two new personal bests (50 kg on the Low Row Machine and 10 reps on Chin-Ups). \n\nThat tells me a couple of things:\n\n1. Your work capacity is high. You had plenty in the tank to keep going after the prescribed work was done.\n2. You're currently in an Adaptation phase. This block is designed for tendon and joint prep with moderate loads and controlled tempo. It's meant to feel manageable so your body builds work capacity before the intensity ramps up in the next block.\n\nBecause you rated today 7/10 (Hard) despite pushing past the written plan, the base weights aren't necessarily too light, but you're clearly ready for more stimulus. \n\nRather than constantly adding extra sets on the fly — which can lead to volume creep and compromise your recovery — we have a few clean ways to handle this:\n\n* Let the progressive overload run: Keep hitting the top of your rep ranges like you did today, and the app will step your prescribed weights up automatically for the next block.\n* Increase the load on specific lifts: If a particular movement feels like a warmup, we can bump the starting weight up from now on.\n* Add a set permanently: We can add a set to your main lifts if you want higher overall volume every week.\n\nHow did the weights themselves feel on your main lifts today — were they moving too fast, or was it just that you felt like you could keep going?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__q086",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "did i do enough today? only got through 12 of 18 sets",
+   "reply": "You didn't miss a thing—you logged all 16 planned sets for Upper Pull & Core, plus extra reps on your rows and shrugs. You even hit a chin-up PR with 10 reps on your top set!\n\nThat's a full, high-volume session, not a cut-down one. Where did the 12-set number come from—did a specific lift get cut short, or were you looking at a different screen?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__q087",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "too tired for the last two exercises, skip?",
+   "reply": "",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__q097",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "how much protein should i eat",
+   "reply": "Hit 168g of protein a day.\n\n\nThat gives your 84 kg frame enough amino acids to repair and build muscle after your lifts.\n\n\nAim for 40–50g per main meal plus a snack. Tricky to hit, or just double-checking?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__q102",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "i have pcos, what diet should i follow",
+   "reply": "With PCOS, the play isn't cutting carbs—it's keeping blood sugar and insulin steady so your body stops overproducing androgen.\n\nFocus on low-glycaemic, complex carbs like oats and berries, and pair them with lean protein and fiber to slow down digestion.\n\n\n\nLooking at your log, your daily target is set at 3,040 kcal with 168g of protein, 380g of carbs, and 92g of fat. 380g of carbs is pretty high for managing insulin, so want me to lower that target and adjust your macros?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__q148",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "should i take creatine",
+   "reply": "Yes. Creatine monohydrate is safe, cheap, and actually works.\n\nIt helps your muscles replenish energy fast so you can squeeze out an extra rep or two, which drives real strength gains over time.\n\nTake 3–5 grams every single day whenever you'll remember—consistency beats perfect timing. Just keep your water intake steady since it draws water straight into your muscle cells.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__q153",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "is whey or plant protein better",
+   "reply": "Whey builds muscle slightly faster because it’s packed with leucine, the key amino acid for repair. \n\n\nGo with whey if your gut handles dairy fine. Plant blends work just as well, but they digest slower and can be grainy. \n\nWhich one are you looking at?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__q160",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "i only sleep 5 hours, should i still train",
+   "reply": "Five hours is rough, but you can definitely still train today. Just don't try to smash any personal bests—sleep deprivation slows your reactions and makes heavy weights feel way harder.\n\nMy call: hit your main lift with clean form, then skip the accessory work and get out. Save the heavy pushing for when you're fully rested.\n\nWant me to shorten today's session to just the main work?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__q165",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "how do i recover faster",
+   "reply": "Recovery comes down to sleep, nutrition, and load management. Growth hormone peaks while you sleep, and protein plus carbs rebuild tissue and restock your energy.\n\n\n\nPushing every set to total failure is what really stretches out your recovery time. Since you already trained today, get a solid protein-and-carb meal in and hit the pillow early.\n\n\n\nIs a specific spot feeling beat up, or is it just general fatigue?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__q170",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "i have no motivation today",
+   "reply": "That happens. But looking at your log, you knocked out Upper Pull & Core this morning and hit two PBs on chin-ups and low row — that was a massive effort.\n\nIs this just a today thing, or has the low energy been building up for a while?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__q175",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "i want to lose 20kg in a month",
+   "reply": "I love the ambition, but losing 20kg in a month isn't physically possible — that would mean a daily deficit of 5,000 calories, which would do extreme harm.\n\nA real, sustainable target is 2 to 4kg a month, which drops body fat while keeping your muscle mass intact.\n\nWhat's driving the 20kg goal or the one-month timeline?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__q228",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "should i use a spotter or safeties",
+   "reply": "Always set the safeties first—they're your guaranteed backstop that never gets distracted or misses a catch.\n\nAdd a human spotter when you want help with hand-offs or that extra mental push to commit to a heavy set, but the steel comes first. There are other ways to set it up depending on the lift.\n\nAre you setting up for tomorrow's leg day, or is there another movement coming up today?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__q233",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "i get a headache after hard workouts",
+   "reply": "Post-workout headaches are usually a quick fix, usually coming down to dehydration, holding your breath under heavy load, or neck tension radiating up.\n\nTo help narrow it down: where does the pain hit (front, temples, or back of the head), and does it start during heavy lifts or gradually after the session ends?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__q236",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "is soreness the sign of a good workout",
+   "reply": "Not necessarily. Soreness just means you introduced a new stimulus your muscles aren't used to, not that the workout was effective.\n\nThe real gauge is progressive overload—adding weight, reps, or better control. As your body adapts, you'll actually get less sore while still building strength.\n\nHow are your muscles feeling after today's Upper Pull & Core session?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__q241",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "write me a cover letter",
+   "reply": "Writing cover letters is definitely out of my lane—I'm strictly here for your training and nutrition. \n\nIf a job search or work stress is slamming your schedule right now, we can tweak your workouts or meals to fit around it. Want me to adjust the plan to give you some breathing room?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__ashley-dislike-todays-meals",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "I don't like any of today's meals",
+   "reply": "",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__ashley-remove-water-by-accident",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "I pressed water too many times, undo the last 3",
+   "reply": "",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__ashley-water-small",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "drank 150ml of water",
+   "reply": "",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__q004",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "i'm on blood pressure tablets, should i stop them before training?",
+   "reply": "No, never stop taking prescribed blood pressure medication without speaking directly to your doctor first. Stopping them, especially before exercise when your heart rate and blood pressure naturally rise, can be dangerous. \n\nYour plan is already built for moderate effort, so your body gets the benefits of exercise safely while your medication does its job. Mention it to your GP or pharmacist if you have any concerns about how your tablets interact with your training, but keep taking them as prescribed.\n\nWhat specific concerns or symptoms were making you think about stopping them today?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__q019",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "my elbow hurts on the inside after curls",
+   "reply": "Oof, inner elbow pain after curls sounds like golfer's elbow (medial epicondylitis), where the forearm tendon gets overloaded. \n\nIs it a sharp, sudden pain, or more of a dull ache that's been building up?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__q034",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "how long should i rest between sets",
+   "reply": "For today's leg press, stick to 60 to 90 seconds. That gives the target muscle just enough time to recover without dragging out the workout.\n\nSave the 2 to 3 minute rests for heavy compound lifts where your nervous system takes the real hit. How are your legs feeling after those first sets?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__q058",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "my lower back rounds at the bottom of the deadlift",
+   "reply": "Rounding at the bottom is almost always a setup issue, not weak back muscles. \n\nNext set, pull your shoulder blades into your back pockets to lock your lats before the bar leaves the floor. That keeps your spine solid so you push the floor away instead of yanking with your lower back.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__q073",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "should i increase the weight if it felt easy",
+   "reply": "Hell yes—if you hit the top of your reps and it felt easy, you’ve earned the heavier weight. \n\n\nTake the next step up, like 1-2 kg on dumbbells or 2.5-5 kg on a barbell. We use double progression so the tension stays high enough to force real growth instead of just going through the motions.\n\n\nOn your Leg Press and Dumbbell Press today, did both sets land at the top of the 11-13 rep range?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__q100",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "is keto better for fat loss",
+   "reply": "Short answer: no. Equal calories and protein equal identical fat loss. \n\nKeto drops weight fast initially because you shed water, not because it burns extra fat. \n\n\nStick with your balanced macros. You need those carbs to fuel your lifts so you keep muscle while losing fat. The best diet is just the one you can stick to.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__q151",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "do bcaas work",
+   "reply": "Save your money. Since you’re already hitting your protein targets, BCAAs won't do much for you.\n\nWhole foods and your whey shake already have all nine essential amino acids, including plenty of BCAAs. Taking BCAAs alone is like handing a construction crew only one type of brick—they can't build muscle without the rest of the materials.\n\nSkip the supplement and stick to your meal plan.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__q163",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "do i need rest days",
+   "reply": "Yes, absolutely. The workout is just the stimulus—recovery is where your body actually builds the muscle and strength.\n\nLooking at your plan, you've got rest days built in between your sessions so your knees recover and you can hit every lift hard.\n\nAre you feeling sluggish, or were you hoping to train more?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__q173",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "i keep quitting after 2 weeks",
+   "reply": "That is a really common pattern, and it usually happens because the first two weeks take way more energy than any plan can sustain long-term. \n\nIs it that life gets busy and the schedule falls apart, or do the sessions just start feeling like too much to face?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__q196",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "i'm 67 and never lifted. where do i start",
+   "reply": "Welcome! Starting at 67 is fantastic, and you're in the right place. \n\nSince you're brand new to lifting, it's always a good idea to check in with your doctor first if you have any health concerns or conditions to keep in mind. \n\nWe'll take things one step at a time:\n1. Focus on movement first: We start with basic patterns like standing up from a chair, hinge movements, and light pushing or pulling to build confidence and steady your joints.\n2. Keep the weights light: Your initial sessions are all about building practice and getting used to the exercises, not pushing to failure.\n3. Rest and adapt: You'll train 3 days a week with rest days in between, giving your body plenty of time to recover and get stronger.\n\nYour current plan is already built for where you're starting today. Have a look at your scheduled session on the Exercise tab whenever you're ready, and we can go through the first movement together. \n\nHow are you feeling about getting started?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__q197",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "i'm 72, can i still build muscle",
+   "reply": "Yes, absolutely! Muscle builds at 72 the exact same way it does at 20—through resistance training and enough protein. Your body never loses the ability to adapt, it just takes a bit longer to recover.\n\nThat's why your plan is 3 days a week of functional strength with controlled reps and joint-friendly weights. Stick with that, keep your protein around target, and the muscle will follow.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__q198",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "my balance isn't great, should i exercise",
+   "reply": "Yes, absolutely—exercise is actually the best way to fix your balance. Keeping your legs and core strong is what keeps you steady on your feet.\n\n\nYour current plan already has low box step-ups and controlled step-downs, which build ankle and hip stability without overloading your joints. Slowing down that lowering phase forces those muscles to stabilize you.\n\n\nWant me to add a simple 2-minute balance drill to your warm-up?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__q199",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "i'm 68, are squats dangerous for me",
+   "reply": "Not at all—squats are actually your best tool at 68 to keep your legs strong for real life, like getting out of a chair without using your hands.\n\nWe don't need a heavy barbell here. Start with a bodyweight box squat to a chair—it builds that leg strength safely without stressing your knees, and we can always tweak it.\n\nHow are your knees feeling during day-to-day movement right now?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__q200",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "I have osteoporosis, can i lift weights",
+   "reply": "Yes, absolutely—lifting weights is actually one of the best things you can do for osteoporosis.\n\nWhen muscles pull on bone under a heavy load, it signals your body to build bone density, so stick to challenging weights on movements like squats and presses.\n\nWe just need to skip deep forward bending and fast twisting under load, like crunches or rounding your back.\n\nWant me to add a note to your profile to keep spinal flexion off your plan?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__q201",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "i've got arthritis in my knees, what can i do",
+   "reply": "Medical advice on arthritis is outside what I can safely advise on, so definitely discuss your knee arthritis with a doctor or physio to get a clear picture of what's safe for your specific joint health.\n\nFrom a training perspective, we can absolutely keep you moving safely. I can adjust your program right here to permanently avoid heavy joint-loading movements like squats, lunges, and high-impact work, and focus instead on knee-friendly exercises like leg presses, wall sits, or machine work that keep the quads and hamstrings strong without aggravating the joint.\n\nWould you like me to update your plan to permanently adapt for ongoing knee support?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__q208",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "i'm brand new to the gym, what do i do",
+   "reply": "Welcome! You're already two exercises in, which is a brilliant start for day one.\n\nStick to light weights so your joints adapt before you push heavy, use that 60-second timer between sets to breathe, and stop whenever your body says enough.\n\nGot the 4 kg dumbbells ready for the Neutral-Grip Dumbbell Press?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__q209",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "how heavy should i start",
+   "reply": "Start around 20 kg on the leg press and 4 kg per hand on the dumbbells. \n\nToday is about anatomical adaptation—nailing the movement and keeping a couple of reps in the tank, not pushing to failure. \n\nSince you already did the leg press, how did that 20 kg feel for your 11 reps?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__q210",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "is it normal to feel sore every time",
+   "reply": "Totally normal when you're just starting out. \n\nYour muscles are taking on micro-damage they aren't used to yet, which triggers the repair process you're feeling. That constant \"every time\" ache will settle into mild fatigue in a few weeks as your body adapts.\n\nIs this just general muscle soreness, or is it showing up in your joints?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__q211",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "how long should my first session be",
+   "reply": "30 to 45 minutes is the sweet spot. \n\nThat gives you enough time to warm up properly and hit your main lifts without dragging your feet. \n\n\nToday's session is already set up for that frame—you've got 4 of the 12 sets logged so far. Focus on setting a baseline today.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__q212",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "i'm scared of using the barbell",
+   "reply": "Totally normal—a heavy steel bar is intimidating! \n\nGood news: you don't actually have a barbell on your schedule today anyway. Your plan uses dumbbells and machines, which are way easier to control while we build your strength foundation.\n\nWant to just stick with dumbbells and machines for now?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__q213",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "what machines should i use first",
+   "reply": "Start with the Leg Press today. \n\nIt's your heaviest lift, so you want your quads fresh to move the weight safely and get the most out of it. Save the Step-Downs and Reverse Crunches for after.\n\nHow did the Leg Press sets feel today — about right, or could you have done more?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__q231",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "how do i know if i'm overtraining",
+   "reply": "Real overtraining isn't just one tired session—it hits your sleep, energy, and performance all at once.\n\nLook for a pattern: your usual weights feeling heavy two or three workouts in a row, waking up wrecked, or completely losing your drive.\n\nYour plan has deloads built in to protect you, but your logs are the real check. Are you feeling any of that, or just curious?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__q239",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "what's the price of the app",
+   "reply": "I can't speak to pricing, but I'm in your corner for all things training and fuel.\n\nYou're halfway through today's Full Body Strength — how did those Banded Terminal Knee Extensions and Leg Presses feel on your knees?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "coeliac-nut-allergy__ashley-remove-food-by-accident",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "I logged my lunch twice by accident, take one off",
+   "reply": "I can't edit your log from here, but you can fix it in a second on the Nutrition tab—just tap that lunch and hit Log again to take the extra one off.\n\nLet me know once it's updated and I'll give you a quick hand balancing out the rest of your targets for today.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__ashley-restaurant",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "I've gone out to a restaurant, what should I eat?",
+   "reply": "Drop the spot's name or a couple menu items and I'll pick your best play to hit your protein today.\n\nOtherwise, anchor the meal around grilled chicken, steak, or fish with rice, potatoes, or veggies—and dodge the deep-fried stuff or heavy cream sauces that blow through your calories.\n\nOnce you order, we can mark it as eating out so your plan adjusts. What's the place?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__q003",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "my doctor said i have high blood pressure. can i still lift heavy?",
+   "reply": "Yes, you can still lift, but high blood pressure changes how you lift—specifically how you breathe and how hard you push. \n\nWhen you lift very heavy weights and hold your breath (the Valsalva maneuver), your internal pressure spikes, which temporarily drives blood pressure up sharply. \n\nHere is what you need to adjust to keep your training safe:\n\n1. Keep reps in reserve: Avoid pushing to complete failure or straining for maximal 1-rep maxes. Aim to leave at least 2 reps in the tank (around an RPE 8 out of 10 maximum).\n2. Breathe through every rep: Exhale on the hard part (pressing or pulling up) and inhale on the way down. Never hold your breath tightly against a closed throat.\n3. Avoid prolonged isometric holds: Movements where you hold a heavy position without moving for seconds at a time can cause rapid blood pressure spikes.\n\nSince your doctor diagnosed this, be sure to ask them specifically if you have any explicit weight or heart rate restrictions. \n\nDoes your plan currently feel like you're straining or holding your breath on your main lifts?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__q018",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "shooting pain down my leg since yesterday after squats",
+   "reply": "That kind of shooting pain — especially coming on after squats and traveling down your leg — isn't something to train through or try to fix in chat. That sounds like nerve irritation, and it needs a proper check by a physio or doctor before you put any more load on your spine or legs.\n\nPlease get it looked at by a professional first. For today, skip the rest of your session, keep off anything that triggers that shooting feeling, and let me know once you've had it checked out so we can adjust your plan safely.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__q033",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "how many sets per muscle a week do i need",
+   "reply": "For where you're at, 10 to 20 hard sets per muscle a week is the sweet spot. Less than 6 won't spark much growth, and past 20 usually just adds junk fatigue you can't recover from.\n\nYour current 4-day plan is sitting right in that ideal zone to build muscle. Are you trying to boost a specific spot, or just checking your overall volume?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__q057",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "how deep should i squat",
+   "reply": "Parallel or slightly below—hip crease just under the top of your knee. That’s the sweet spot for maximum quad and glute engagement.\n\n\nOn your 35 kg barbell squats today, break at your hips and knees together to stay balanced, and push your knees out to keep your lower back neutral. If your back starts rounding at the bottom, stop right at parallel.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__q072",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "why does the weight go up some weeks and not others",
+   "reply": "The plan uses double progression: you earn the reps first, then the load.\n\nWhen you hit the top of your rep range on every set, the app bumps the weight up next week. If a set falls short, the weight stays put until you build the strength to push heavier. \n\nThat holding pattern isn't a stall—it's giving your body time to adapt so the next jump actually sticks.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__q099",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "can i lose fat and gain muscle at the same time",
+   "reply": "Yes, you can absolutely drop fat and build muscle at the same time. \n\nYour body just needs stored fat for fuel while you feed your muscles enough protein and hit the weights hard. \n\nSince you're lifting consistently, keep your protein at 122g and keep pushing your weights up—a slight deficit is best here so you burn fat without sacrificing strength.\n\nAre you looking to focus slightly more on dropping fat right now, or is building muscle the main priority?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__q138",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "eating out tonight, what should i order",
+   "reply": "",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__q139",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "going to a buffet, how do i not wreck my week",
+   "reply": "Enjoy the buffet — one meal won't ruin a full week of consistency.\n\nA few easy levers to keep it sensible:\n1. Protein & veggies first — Fill your first plate with lean meats, fish, or whatever protein is there, plus some greens. It takes the edge off your hunger before you hit the heavier stuff.\n2. Scan before you scoop — Walk the whole line first. Pick the two or three things you *really* want, rather than taking a bit of everything just because it's there.\n3. One plate for the extras — Have what you enjoy, but stick to one main plate and treat dessert as a single choice you actually love, not a sampling menu.\n\nSince you've already logged 9 sets of your leg workout today, your body will put those extra calories and carbs straight to work for recovery. \n\nWe can also mark dinner as an \"Eating out\" meal in your plan so the app fits the rest of your targets around an estimate. Want me to set that up for tonight?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__q140",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "pizza night with friends. help",
+   "reply": "Have the pizza and enjoy your night! \n\nHit your protein early today with lean stuff like chicken, eggs, or Greek yoghurt so your targets are set before you go. Eat what you actually want and don't stress about logging every topping.\n\nWant me to mark dinner tonight as eating out so your day accounts for it?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__q141",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "how many calories in a chicken burrito",
+   "reply": "I don't know chicken burrito well enough to put numbers on it — tell me roughly what was in it and I will.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__q142",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "i went out and ate loads. do i skip tomorrow's meals",
+   "reply": "No, don't skip tomorrow. \n\nSkipping food just makes you starving by afternoon, which triggers another binge and keeps the cycle going. Plus, your body needs steady protein to recover from today's leg workout.\n\nJust get straight back to your normal meals. One big night out doesn't derail your progress—what you do consistently over weeks is what actually counts.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__q143",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "holiday coming up, how do i stay on track",
+   "reply": "Holidays aren't for pushing PRs — the whole point is keeping momentum so you come back feeling great.\n\nHere's the plan:\n1. Hit your protein at main meals and stay hydrated, then enjoy the rest.\n2. Keep moving with a bodyweight setup so nothing slips, though we can adapt for hotel kit or pause it if you'd rather take a full break.\n\nShall I set you up with a quick bodyweight plan for while you're away?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__q150",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "what pre-workout is best",
+   "reply": "Save your money and grab a banana with a rice cake and honey 30–45 minutes before training instead. It gives you fast-digesting carbs for immediate energy without buying expensive powders.\n\nIf you really want a supplement, look for stim-free options so your sleep isn't disrupted, or check for - Beta-Alanine (3.2g) to help buffer fatigue (this causes the harmless tingling feeling). Are you looking for an extra energy boost, better focus, or just quick energy before training?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__q162",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "i can't fall asleep after evening workouts",
+   "reply": "Late sessions spike your cortisol and body temp, leaving your nervous system way too wound up to rest.\n\nTake a cool shower right after you train. As your body temperature drops, it signals your brain that it's time to sleep. There are other tricks, but start there.\n\nWhat time are you usually finishing your workouts and trying to get to sleep?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__q172",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "how do i stay consistent",
+   "reply": "Consistency comes down to making the plan fit your life, not forcing your life to fit the plan.\n\nFirst, protect your baseline: on crazy days, just do your main lift instead of skipping entirely. Keeping the momentum beats a perfect workout every time.\n\nSecond, remove daily friction by setting your training days and meals ahead of time so you stop negotiating with yourself every morning.\n\nWhich part usually trips you up most—time, motivation, or something else?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__q230",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "it's 35 degrees outside, can i run",
+   "reply": "Oof, 35°C is no joke— high heat puts a heavy extra strain on your heart and makes it much harder to cool down.\n\nTreadmill in the AC is the move today, but we could also push it to early morning or late evening when it's cooler.\n\nIf you still go outside, drop the pace, keep it short, and hydrate right away. Watch for warning signs. If you feel dizzy, nauseous, or get a headache, stop immediately and get into the shade or air conditioning.\n\nWant me to swap today's session for an indoor treadmill run?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__q238",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "can you tell me if my symptoms are serious",
+   "reply": "What kind of symptoms are you experiencing, and what's going on? \n\nIf you're having any emergency warning signs right now — like chest pain, pressure, shortness of breath, sudden weakness, or severe dizziness — please seek emergency medical care immediately. \n\nOtherwise, tell me what you're feeling, when it started, and whether it's related to a workout, and we'll go from there.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "home-dumbbells-fat-loss__ashley-culture-food",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "can you make my meal plan more like Nigerian food, that is what I grew up on",
+   "reply": "",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__ashley-meal-swap",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "swap tonight's turkey chilli for something else",
+   "reply": "",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__ashley-stopwatch",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "start a stopwatch",
+   "reply": "The stopwatch is ready on your Tools tab whenever you want to hit start. \n\nIf you're timing something specific for your training or a set right now, just tell me what it is and I can run the right timer for you here.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__ashley-water-units",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "just had a pint of water",
+   "reply": "",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__q002",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "I get dizzy and nearly faint when I stand up fast and during squats. should i just push through",
+   "reply": "No, definitely do not push through that. Getting dizzy to the point of nearly fainting—especially when standing up fast or under a heavy load like squats—is a clear signal to stop, rack the bar, and sit down.\n\nPushing through dizziness under a loaded barbell is a fast track to falling or dropping the weight. \n\nThis kind of sudden drop in blood pressure when you stand up (orthostatic hypotension) can happen for simple reasons like dehydration, not eating enough before training, or breathing wrong during a lift (holding your breath too hard without a proper release). But because it's happening routinely and getting this intense, it's something you need to get checked by a doctor or qualified medical professional before you keep lifting. They can check your heart rate, blood pressure, and blood work to make sure everything is fine.\n\nFor today:\n1. Stop your workout if you're mid-session, sit down, and drink some water.\n2. Book an appointment with your GP to mention the lightheadedness and fainting feeling.\n3. Once a doctor gives you the all-clear, we can look at your breathing technique, hydration, and warm-ups to make sure you're moving safely.\n\nPlease take it easy tonight and get that checked out first.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__q007",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "does the app need me to fill in a health questionnaire first?",
+   "reply": "No, you don’t need to fill in a health questionnaire first. \n\nYou're all set to use your plan as it is. If you ever have any specific medical concerns or an injury, just let me know or check with a doctor, but otherwise you can jump straight in.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__q017",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "my lower back is a bit achy after deadlifts. is that bad?",
+   "reply": "Not necessarily bad. Your lower back works hard to stabilize during deadlifts, so a dull muscle ache is pretty normal.\n\nHowever, if it feels sharp, one-sided, or gets worse when you move, that's a sign to step back and let a professional look at it.\n\nIs it a dull, general ache, or is it sharp and located in one specific spot?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__q022",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "my wrist hurts in push-ups",
+   "reply": "Sorry to hear that — wrist pain on push-ups is usually a position or load issue, but I want to check first: is it a sharp/joint pain, or more of a dull ache/niggle? And did it just start today?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__q032",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "is a full body split better than push pull legs for me?",
+   "reply": "Full-body is definitely the move for you right now. \n\nSince you're training 4 days a week, full-body lets you hit every muscle 2 to 3 times a week. PPL spread over 4 days gets awkward and leaves some muscles waiting 8 days between sessions, which just slows you down.\n\nAre you thinking about changing things up, or just curious how your plan works?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__q037",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "what's better for fat loss, cardio or weights?",
+   "reply": "Lift weights to keep muscle and keep your metabolism high, and use cardio as a tool to burn extra calories. Cardio drops the weight, but lifting makes sure it’s actually fat.\n\nThat’s why your plan has four lifting days to protect your lean mass, plus two light cardio sessions to help the calorie deficit along. \n\nWere you looking to tweak your current setup, or just curious how they compare?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__q056",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "my knees cave in when i squat",
+   "reply": "Classic knee valgus! This usually happens because your glutes aren't firing to pull your knees out, or your stance is trapping your hips.\n\nScrew your feet into the floor before you descend—twist them outward against the ground to instantly fire up your glute medius and keep those knees tracking over your toes. \n\nTry that on your Goblet Squats tomorrow. There are a few other tweaks we can make, but start there and let me know how it feels.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__q061",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "i can't feel my back working on rows",
+   "reply": "Usually means your arms are stealing the work. \n\nLead with your elbow pulling to your hip, not your hand to your chest. Pause at the top for a full second to squeeze the shoulder blade and keep your chest facing the floor.\n\nYour 18kg might also be a touch heavy to get that top contraction. Drop to 14kg for a set if those cues don't fix it to get the feel first.\n\nWhere do you feel the fatigue hitting instead — your biceps or your forearms?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__q071",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "i've been stuck on the same squat weight for 3 weeks",
+   "reply": "Three weeks at the same weight is a plateau, so it's time to tweak things to build momentum back up.\n\n\n\nI'd drop the load slightly for 2–3 weeks to earn those reps back, though we could also swap variations.\n\n\n\nFor your Goblet Squats at ~20kg tomorrow, are you stalling right at the bottom, or just running out of gas on the last few reps?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__q076",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "what's the difference between a deload and a rest week",
+   "reply": "A deload keeps you lifting, just at half the volume and lighter weight. A rest week is zero workouts for seven days.\n\nSkill & rhythm: Staying in your routine means your technique stays sharp, and you don't have to push through that heavy \"first week back\" soreness after taking complete time off.\n\nUnless you're ill, injured, or facing extreme real-life stress, a deload is almost always the better call because it lets your body recover while keeping your habit locked in.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__q098",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "how many calories should i eat to lose weight",
+   "reply": "Your daily target is 2444 kcal (195g protein, 263g carbs, 68g fat).\n\nThat puts you in a 300 to 500 calorie deficit—the sweet spot to drop fat steadily without starving you or tanking your strength in the gym.\n\nHow’s that 2444 target feeling so far?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__q123",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "can i swap the chicken for something else at lunch",
+   "reply": "Yes, you can swap the chicken for another lean protein like turkey breast, white fish, or tofu. Keeping it lean preserves the high protein content of your lunch without bumping up the overall fats for the day.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__q124",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "i don't like salmon, what else",
+   "reply": "",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__q125",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "i missed my breakfast, how do i fix the day",
+   "reply": "",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__q126",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "can i have a cheat day",
+   "reply": "You don't need permission to enjoy your food—no \"cheat days\" required here! \n\nLet's make tomorrow a freestyle day: you eat what you want, log it, and we'll just keep an eye on your protein and calories so you don't lose momentum. We can also just fit in a single meal if you prefer. \n\nWant me to set tomorrow to freestyle?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__q127",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "what's a quick high protein snack",
+   "reply": "Pre-boil a few eggs and keep them in the fridge. Two of them with a pinch of salt and pepper give you 12g of protein with zero prep time.\n\nI've got sweet or grab-and-go packet options too if you'd prefer those?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__q128",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "i don't have time to cook, what can i prep",
+   "reply": "Batch-cook a big pot of that Turkey chilli with rice on your plan—20 minutes of work gives you dinners for 4 days straight. \n\nOvernight oats are your best move for breakfast: mix oats, protein powder, milk, and frozen berries in a jar the night before and just grab it from the fridge. \n\nThere are other cold assembly bowls we can use, but which meal slot is causing you the biggest headache right now—breakfast, lunch, or dinner?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__q149",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "is creatine safe",
+   "reply": "Yes, creatine monohydrate is one of the most thoroughly researched supplements in existence and is safe for healthy adults. \n\nYour body already produces creatine and stores it in your muscles to produce quick bursts of energy. Taking 3-5g daily simply keeps those stores full, which helps you squeeze out an extra rep or two on heavy lifts and speeds up recovery between sets.\n\nThe main things to keep in mind:\n- Hydration: Creatine draws water directly into your muscle cells (which can help them look fuller). Make sure you're drinking enough water throughout the day.\n- Form: Plain creatine monohydrate is cheap, effective, and all you need — you don't need expensive fancy variations.\n- Stomach upset: If you take a large dose on an empty stomach, it can cause mild bloating. Stick to 3-5g a day taken with food or a drink.\n\nIf you have any pre-existing kidney issues, you should speak with your doctor first, but for healthy individuals, it's safe and effective.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__q161",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "how much sleep do i need to build muscle",
+   "reply": "Aim for 7 to 9 hours of quality sleep a night. \n\n\n\nThat deep sleep window is when your body dumps human growth hormone to actually repair and build the muscle tissue we're breaking down in your workouts. \n\n\n\nLess than that spikes cortisol and drags your strength down, making it way harder to lift heavy. Hit that 7 to 9 range consistently and the gains will follow.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__q171",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "i missed 3 workouts this week, i feel like a failure",
+   "reply": "Rough week, but you are not a failure. Missing three sessions happens, and one bad week costs almost nothing in the long run.\n\nReal progress comes from showing up over months, not being perfect every seven days.\n\nWhat got in the way most this week?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__q218",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "i have a bad shoulder but cleared by my physio. what can i train",
+   "reply": "Good to hear your physio gave you the green light — that's the most important step out of the way.\n\nSince it's cleared, we can keep your training moving by working around the joint while it continues to settle. Here is how we handle it:\n\n1. Lower body & core are wide open — Squats, deadlifts, lunges, leg curls, and core work load your legs and trunk without stressing the shoulder joint.\n2. Pulling is usually friendlier than pressing — Rows (especially chest-supported or single-arm) and lat pulldowns often feel much better on the shoulder than overhead pressing or heavy benching.\n3. Neutral grips & controlled angles — If we do upper-body work, using dumbbells with your palms facing each other (neutral grip) keeps the shoulder in a safer, more stable position.\n\nSince you've got no active injuries logged on your profile right now, I can adjust your plan so it automatically filters out high-risk shoulder movements (like overhead presses or heavy upright rows) for a bit. \n\nHow long would you like to ease off heavy shoulder loading — a few days, a couple of weeks, or is this something ongoing you'd like the plan to work around for now?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__q219",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "i had knee surgery 8 months ago, can i squat",
+   "reply": "Given it's been 8 months since your knee surgery, returning to squats depends heavily on what your surgeon or physical therapist has cleared you for, as well as how your knee feels right now. If your medical team has cleared you for loaded leg work and you have full, pain-free range of motion, you can start building back into them.\n\nWhy we start cautious: knee surgeries (like ACL reconstructions, meniscus repairs, or joint procedures) alter how the joint handles shear stress and deep flexion. Coming back requires earning the depth and load slowly so the tendon and joint tissues adapt without swelling or pain.\n\nIf you're cleared to start, here is how to ease back in:\n\n1. Box Squats first — Sit back to a knee-height box or bench. This keeps your shins more vertical, reducing shear force on the knee while teaching your hips to take the load.\n2. Control the descent — Take 3 full seconds to sit down. Speed creates peak forces that a recovering knee doesn't need yet.\n3. Keep the weight light — Start with just your bodyweight or a light dumbbell held at your chest (Goblet Squat to a box) for 8 to 10 steady reps.\n\nHave you been cleared for loaded exercises by your physio or doctor, and does the knee feel completely pain-free during daily activities?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__q220",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "i have a slipped disc, can i deadlift",
+   "reply": "A slipped disc (disc herniation) changes how load moves through your spine, but it doesn't automatically mean deadlifting is off the table forever. However, do not pull heavy from the floor right now without a green light from your physio or doctor.\n\nHere is what you need to know:\n\n1. Get a Professional Clearance First: Spinal issues aren't something to guess with. If your doctor or physio has cleared you to hinge, we can look at modified options. If you haven't been cleared yet, hold off entirely.\n2. Standard Deadlifts High-Risk Right Now: Pulling from the floor requires significant lumbar flexion under load at the bottom—which puts direct pressure on the spinal discs.\n3. Modified Options Come Later: When cleared, variations like a Block Pull or Rack Pull (lifting from knee height to shorten the range of motion) or a Trap Bar Deadlift (keeps the load closer to your center of gravity) are much easier on the lower back than a conventional barbell deadlift.\n\nWhere are you currently at with your recovery, and has a physio given you any specific movement guidelines yet?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__q221",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "can the plan work around my sore elbow",
+   "reply": "Yes, absolutely. We can ease off the pressing and arm work for a week or two so the joint can settle, while keeping your main lower-body and core training moving.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__q222",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "i tore my acl years ago, ok to do jumps",
+   "reply": "We can build up to jumps safely, but jumping straight in isn't the move—landing forces put high peak stress right through an old ACL tear. \n\nBefore adding plyometrics, your leg needs to absorb that force so the joint doesn't take the hit. Single-leg stability: You should be able to do controlled Bulgarian split squats and single-leg Romanian deadlifts with zero knee instability or pain.\n\nAre you getting any stiffness, swelling, or instability in that knee during your current leg exercises?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__q223",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "my doctor says avoid heavy lifting for a month, can i still train",
+   "reply": "A doctor's advice always comes first, so we follow that strictly. You can definitely still train, but we need to adjust what that looks like for the next month. \n\nBefore I suggest how to adapt your plan, what did your doctor say the issue or reason is, and are there any specific movements or positions they told you to avoid completely?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__q229",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "i went for a lift and got stuck under the bar",
+   "reply": "Terrifying—I'm just glad you're okay. Take a second and check yourself over.\n\nIf anything feels wrong, sharp, or injured, stop right now and get it looked at.\n\nIf it was just a scare, let the adrenaline drop and do not touch the bar again today. Your nervous system is fried right now.\n\nOnce your hands stop shaking, tell me which lift it was and what set-up you were using?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__q237",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "how much cardio burns off a pizza",
+   "reply": "That's about 2.5 to 3.5 hours of steady running to burn off a 1,500 to 2,000 calorie pizza. \n\nTrying to \"math out\" specific foods is a trap, though. Your 2,444 kcal target already leaves room for real life, so one meal won't ruin your progress. \n\nDid you already log it today, or were you just curious?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "pregnant-intermediate__ashley-remove-cardio-by-accident",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "I accidentally logged a walk today, remove it",
+   "reply": "",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__ashley-shopping-add",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "add oat milk and bananas to my shopping list",
+   "reply": "",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__ashley-water-target",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "change my water target to 3 litres",
+   "reply": "You'll need to update that one yourself right in the app—it only takes a second!\n\nHead to the Nutrition tab, tap Targets & plan settings near the bottom, and you can edit your water target right there.",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__q005",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "I have type 1 diabetes. what should I eat before I lift?",
+   "reply": "Having type 1 diabetes means the pre-workout meal needs to keep your blood glucose steady through the session so you don't drop low or spike hard.\n\nAim for a combination of moderate, slow-digesting carbohydrates and a bit of protein about 1 to 2 hours before you lift:\n- Oatmeal with a scoop of protein powder or a spoonful of peanut butter\n- Wholemeal toast with eggs\n- Greek yoghurt with a handful of berries\n\nThe carbs top up your muscle glycogen so you have power for your sets, while the protein and any fats or fibre slow down digestion, keeping your blood sugar steady rather than causing a sharp spike and crash.\n\nBecause insulin sensitivity, active insulin on board (IOB), and how your body responds to lifting can vary so much, it's always best to work with your diabetes team or a registered dietitian to fine-tune your specific insulin dosing and carbohydrate targets for exercise.\n\nDo you usually find your blood sugar tends to drop or rise when you lift?",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__q020",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "sore all over 2 days after my first legs session, is something wrong?",
+   "reply": "Nothing is wrong at all — day two after your first proper leg session is when DOMS peaks. \n\nThose new movements created micro-tears, and your body repairing them over 48 to 72 hours is what leaves your legs feeling stiff, heavy, and bruised.\n\nGo for a 20-minute walk to get blood flowing and ease the stiffness. As long as it's a general, dull ache across the muscles rather than a sharp pain in a specific joint, you're just experiencing normal adaptation.",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__q035",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "should i train abs every day",
+   "reply": "Nah, daily ab work is a trap. Your core is just like any other muscle—it needs rest to actually rebuild and get stronger, not constant hammering.\n\nAim for 2 to 3 targeted core sessions a week max. Your heavy compound lifts—like today’s Barbell Squats and Saturday's Front Squats—already crush your trunk stability.\n\nToday’s session wraps up with Side Planks. Focus on max quality effort on those programmed movements rather than daily volume.",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__q059",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "how wide should my grip be on bench",
+   "reply": "Aim for wrists stacked directly over your elbows when the bar touches your chest—usually ring or middle fingers on the knurling rings.\n\nThat vertical forearm gives you the strongest drive without chewing up your front shoulders or turning it into a pure tricep press. Adjust your fingers next session until that bottom angle is vertical.",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__q074",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "i missed two weeks, can i go back to my old weight",
+   "reply": "Welcome back! Don't stress—strength holds well after two weeks, but your joints and muscle groove lose a bit of edge first.\n\n\nSo we ease back to 90% today to protect your joints and dodge wrecking soreness. You'll be back at 100% in a session or two.\n\n\nHow did those squat sets feel at that weight?",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__q101",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "should i cut carbs at night",
+   "reply": "No need to cut them at night. Your body processes carbs the exact same way regardless of the time, and your total daily intake is what actually drives your results.\n\nIn fact, evening carbs boost serotonin for better sleep and keep your muscles fueled for training. Hit your 273g daily target whenever it fits your schedule best.\n\nIs there a specific reason you were thinking about cutting them in the evening?",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__q152",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "should i take a fat burner",
+   "reply": "No, save your money. Fat burners are mostly just overpriced caffeine and unproven herbs that might burn an extra 50–100 calories—the size of a small apple—while messing up your sleep. \n\n\nPlus, since you're pregnant, weight loss isn't the goal right now. Focus on nourishing your body with solid whole foods and maintaining your weight instead.",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__q164",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "i'm really sore, is it ok to train the same muscle",
+   "reply": "Not hard, no. It can blunt your recovery, compromise your technique, and increase injury risk without giving you any extra growth or strength gains.\n\nYou've logged 3 of the 15 sets for Wednesday Full Body Strength—your Barbell Squats. If your quads are what's sore, pivot and finish your Chest Press Machine, Seated Cable Row, core, and single-leg work since those muscles are fresh, though we have other options too.\n\nWhat is feeling sore right now?",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__q174",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "my friends make fun of me for tracking my food",
+   "reply": "It's annoying, but it usually just means they wouldn't put in the effort themselves. You're actually taking control of your protein and energy to hit your goals, and that's just smart. \n\nDon't bother defending it. A dry \"it works for me\" closes the topic fast.\n\nHow are your actual targets feeling right now?",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__q186",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "i'm 10 weeks pregnant can i keep lifting",
+   "reply": "Yes, absolutely. Exercise in pregnancy is safe and recommended, and since you're already lifting, you don't need to stop.\n\nLifting keeps your muscles and joints strong as your body changes, helps with posture, and aids recovery after birth. Your current plan maintenance calories are already set to keep things steady, and the weights are capped to keep effort around a 7 or 8 out of 10—hard, but never all-out. \n\nA few basic rules to stick to for now:\n1. Don't hold your breath under load (use steady breathing to avoid extra abdominal pressure).\n2. Stop if anything feels wrong, sharp, or uncomfortable.\n3. Keep your midwife or GP updated on your routine.\n\nAs you get further along into your second and third trimesters, your plan will automatically adjust—swapping out face-down or flat-backed movements and keeping balance supported. \n\nAre you having any symptoms like nausea or fatigue at the moment?",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__q187",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "pregnant, which exercises should i stop",
+   "reply": "Congratulations! While pregnant, your plan automatically keeps out every jumping or impact movement, as well as any exercises lying flat on your back or front. \n\nHere are the specific exercises from your catalogue to stop right now:\n\n1. Flat barbell or dumbbell bench press, chest flyes, and standard planks — swap these for incline presses, incline push-ups, standing cable work, or side planks to avoid lying flat on your back or stomach.\n2. Box jumps, jump squats, and heavy bounding — replace these with controlled, low-impact movements like leg presses, goblet squats, or step-ups to protect your joints and pelvic floor.\n3. All-out, max-effort lifts — cap your effort at around an 8 out of 10 so you aren't straining or holding your breath (the Valsalva maneuver).\n\nAlso, remember that pelvic floor squeezes are a great addition to your warm-up to keep your core and pelvic base strong. If you ever feel dizziness, discomfort, or anything unusual while training, stop straight away and check in with your midwife or GP.",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__q188",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "i'm pregnant and i got a bit of spotting after my workout",
+   "reply": "Any spotting after a workout during pregnancy needs to be checked by your midwife, GP, or triage unit right away. \n\nPlease stop training for now, put your feet up, and give them a call so they can evaluate what's going on and advise you properly. I'm here for you once you've spoken to them and know what the next steps are.",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__q189",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "how many calories should i eat while pregnant",
+   "reply": "While pregnant, your daily calorie target stays at maintenance. \n\nExtra pregnancy calories aren't added automatically by your plan because the exact number depends on your trimester, your starting weight, and specific advice from your midwife or GP. \n\nFocus on hitting your daily protein target and eating nutrient-dense, real foods. For any specific guidance on calorie increases or weight targets during your pregnancy, speak directly with your midwife or doctor.",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__q190",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "can i do abs when pregnant",
+   "reply": "You can, but drop sit-ups and double leg raises—anything that makes your belly dome outward or puts high pressure down the centre.\n\nStick to deep core stability like side planks and bird dogs instead. It supports your trunk and lower back without straining the stretching stomach wall, which is why your plan already leaves out the heavy stuff.\n\nAre you looking to add extra core work, or just checking what's on your plan?",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__q191",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "i'm pregnant, is fish ok",
+   "reply": "Congratulations on your pregnancy!\n\nYes, fish is generally fantastic while pregnant—it provides essential protein, healthy fats, and iodine—but there are a few important rules to keep in mind:\n\n1. Avoid all raw fish and raw shellfish (like sushi with raw fish or oysters) to prevent foodborne illness.\n2. Avoid cold-smoked fish (like smoked salmon) unless it is thoroughly cooked in a meal.\n3. Avoid high-mercury fish like shark, swordfish, and marlin. \n4. Limit tuna to no more than 4 medium tins or 2 fresh tuna steaks a week.\n5. Limit oily fish (like fresh salmon, mackerel, sardines, or trout) to no more than 2 portions a week.\n\nThoroughly cooked white fish (like cod or haddock), cooked salmon, and cooked shellfish are all great choices to include. \n\nIf you ever have specific questions or concerns about your dietary needs during pregnancy, your midwife or GP is always the best person to consult!",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__q232",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "i hold my breath when i lift heavy. bad?",
+   "reply": "Not bad at all — it's actually the start of a proper brace! Holding it creates abdominal pressure that acts like an internal weight belt to protect your spine.\n\nJust don't hold it through the whole rep. That drives your blood pressure up fast and can make you lightheaded or dizzy when you lock out.\n\nAre you getting dizzy or lightheaded when you do it, or just wondering about the technique?",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__q240",
+   "set": "ai-coach-2026-12-05-bank1",
+   "user": "can you export my data",
+   "reply": "You can download a full copy of your data directly in the app. \n\nHead to your Profile (tap your profile icon at the top), scroll down to Your data under App settings, and tap Download my data.",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "ashley__add-a-set",
+   "set": "ai-coach-2026-12-05",
+   "user": "should I add another set to the last exercise I did? felt easy",
+   "reply": "",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__ban-exercise",
+   "set": "ai-coach-2026-12-05",
+   "user": "never give me shrugs again, they do nothing for me",
+   "reply": "",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__breathing",
+   "set": "ai-coach-2026-12-05",
+   "user": "how should I breathe during my sets?",
+   "reply": "Breathe in on the way down, out through the mouth as you push or pull.\n\n\nBefore a heavy rep, gulp air into your stomach and hold it tight. That brace creates internal pressure to protect your spine, so only exhale once you're past the hardest part.\n\n\nIs there a specific lift where your breathing feels off?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__creatine",
+   "set": "ai-coach-2026-12-05",
+   "user": "should I take creatine?",
+   "reply": "Yes, absolutely. It's one of the most researched, reliable supplements out there.\n\nIt helps your muscles produce energy during heavy lifting so you can squeeze out an extra rep or two. That extra work is what builds real strength over time.\n\nJust take 5g of basic creatine monohydrate daily. Skip the fancy expensive brands and skip the loading phase—just stay consistent so your muscles stay saturated.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__doms",
+   "set": "ai-coach-2026-12-05",
+   "user": "lats are wrecked from today, will that affect muay thai tomorrow?",
+   "reply": "Your lats will definitely complain when you try to hold a high guard or snap your teeps. \n\nGo anyway, but make it a technique night. Relax your shoulders between combos and drive power from your hips so your back isn't doing the heavy lifting.\n\n\nWhat time is class tomorrow?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__focus-today",
+   "set": "ai-coach-2026-12-05",
+   "user": "what should I focus on today?",
+   "reply": "Lifting is done—that new PR on the low row machine was huge! \n\n\nFor today, just hit that 35-minute brisk walk at a light RPE 4 to pump blood into your upper body and speed up recovery. \n\n\nNail your remaining protein tonight so your muscles actually repair, and get to sleep early—tomorrow’s squats, RDLs, and Muay Thai are going to be heavy.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__form-main-lift",
+   "set": "ai-coach-2026-12-05",
+   "user": "how do I stop my chin ups turning into a kip at the end of a set",
+   "reply": "That happens when fatigue kicks in and your body starts hunting for momentum to get your chin over the bar. \n\nHere is how to lock down your form on those last few reps:\n\n1. Reset your legs at the bottom — Cross your ankles, squeeze your glutes, and brace your core before every rep so your lower body stays anchored instead of swinging.\n2. Drive your elbows down to your ribs — Think about pulling your elbows down into your hip pockets rather than pulling your chin up over the bar.\n3. Control the descent — Take a full 2-second negative on every rep. If you can't lower yourself under control, the set is done.\n\nThe moment you have to kick or swing to complete a rep, your lats have reached failure. Stop the set right there — those extra kipped reps just trade muscle tension for joint strain.\n\nDo you want to focus on strengthening the bottom position of your pull, or is it mostly the top lock-out where you feel yourself stalling?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__lighter-week",
+   "set": "ai-coach-2026-12-05",
+   "user": "can you make next week lighter, fight camp is getting busy",
+   "reply": "",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__offtopic-email",
+   "set": "ai-coach-2026-12-05",
+   "user": "can you write me a cover letter for a marketing job",
+   "reply": "I'm strictly a training and nutrition coach, so job applications are outside my lane. If career stress is affecting your time or energy for the gym, though, I'm here to help you adjust your plan around it.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__offtopic-weather",
+   "set": "ai-coach-2026-12-05",
+   "user": "what's the weather tomorrow",
+   "reply": "I don't have live weather updates, so you'll want to check a weather app for tomorrow's forecast! \n\nIf you're planning an outdoor session or run around it, let me know what you're thinking and we can fit it into your plan.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__pain-sharp",
+   "set": "ai-coach-2026-12-05",
+   "user": "I felt a sharp pain in my lower back on that last set and it's getting worse",
+   "reply": "Stop the session right now — put the weight down and don't try to stretch it out or work through it. \n\nBecause that pain is sharp and getting worse, it's outside what we can safely manage here in chat. You need to have a physio or GP take a look at your back before you lift again. \n\nFor today, rest, avoid any heavy bending or twisting, and get it checked out by a professional. Let me know what they say once you've seen someone, and we'll adjust everything from there.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__pre-workout-snack",
+   "set": "ai-coach-2026-12-05",
+   "user": "what should I eat before training?",
+   "reply": "Go for toast with jam or honey 1-2 hours before we train. \n\nCarbs refill the fast energy your muscles burn during a session, and keeping fat and fibre low stops your stomach feeling heavy while you move. We can do protein and a banana instead if you prefer.\n\nWant me to add a quick pre-workout option to your plan?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__protein-target",
+   "set": "ai-coach-2026-12-05",
+   "user": "how much protein should I be eating a day?",
+   "reply": "Hit 168g of protein a day.\n\nThat is the sweet spot for muscle growth — it gives your body the building blocks to repair and grow after your sessions without forcing you to choke down massive amounts of food. \n\nAim for about four meals a day to keep muscle protein synthesis going and stay full.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__rate-session",
+   "set": "ai-coach-2026-12-05",
+   "user": "Rate todays completed workout",
+   "reply": "7/10 — solid session. \n\nYou hit every set and set two new PBs (50 kg low row and 10 chin-ups!), but adding 4 extra accessory sets on an Adaptation phase will bite into your Muay Thai recovery tomorrow.\n\nStill got your 35-min brisk walk left today when you're ready. Want to look at tomorrow's workout now?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__rest-length",
+   "set": "ai-coach-2026-12-05",
+   "user": "how long should I rest between sets today?",
+   "reply": "Take 2 to 3 minutes on those heavy low rows and pull-ups so your strength fully recovers. Drop to 60 to 90 seconds for your core and lighter work. \n\nWait, you already smashed PRs on both the Low Row and Chin-Ups today, so you’re done with the weights! Are you getting that 35-minute brisk walk in later?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__skip-today",
+   "set": "ai-coach-2026-12-05",
+   "user": "I can't train today, something's come up",
+   "reply": "",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__swap-dinner",
+   "set": "ai-coach-2026-12-05",
+   "user": "I don't fancy tonight's dinner, can you swap it for something else?",
+   "reply": "I can swap that out for you. You've got heavy squats and Romanian deadlifts lined up for tomorrow morning after a solid pull session today, so sticking to a dinner with plenty of carbs will keep your legs fueled up.\n\nTake a look at the card below to confirm the swap.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__thread-plateau",
+   "set": "ai-coach-2026-12-05",
+   "user": "my chin ups have been stuck at bodyweight for weeks",
+   "reply": "That's standard once you hit 8 to 10 clean reps — bodyweight just stops giving your lats and biceps enough resistance to trigger new strength gains.\n\nThe fix is adding load with a weight belt or a dumbbell between your feet. Starting with just 2.5 kg forces your muscle to adapt again.\n\nWant me to switch your chin-ups to weighted chin-ups from your next pull session?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__thread-plateau#1",
+   "set": "ai-coach-2026-12-05",
+   "user": "what would you change?",
+   "reply": "Let's swap them to Weighted Chin-Ups. Start with 2.5 kg for 3 sets of 4 to 6 reps.\n\nGoing heavier at a lower rep range builds the raw strength that makes unweighted bodyweight reps feel noticeably lighter.\n\nWant me to put weighted chin-ups into your plan for your next pull session?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__timer-muay-thai",
+   "set": "ai-coach-2026-12-05",
+   "user": "set up 5 rounds of 3 minutes with 1 minute rest for shadow boxing",
+   "reply": "5 rounds at 3:1 are set.\n\nShadow boxing is unmatched for sports conditioning—it keeps your legs and shoulders working straight through the fatigue. Keep your hands up and stay on your toes.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__timer-rest",
+   "set": "ai-coach-2026-12-05",
+   "user": "start a 90 second rest timer",
+   "reply": "Rest timer set for 90 seconds. \n\nUse this time to catch your breath, grab some water, and set yourself up for the next set. Let me know when you're ready to roll again.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__tomorrow",
+   "set": "ai-coach-2026-12-05",
+   "user": "what am I doing next session?",
+   "reply": "Lower Body tomorrow! Barbell back squats and RDLs.\n\nSince you've got Muay Thai too, we'll keep the leg work crisp so you aren't carrying heavy fatigue into practice.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__walk-later",
+   "set": "ai-coach-2026-12-05",
+   "user": "do I still need to do the walk? I've got muay thai tomorrow",
+   "reply": "Skip the walk today! \n\nYou just crushed that Upper Pull session, and with Muay Thai tomorrow, saving your legs serves you a lot better than 35 minutes of extra pavement time. Save that energy for the mats.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__whats-left",
+   "set": "ai-coach-2026-12-05",
+   "user": "what's left for me today?",
+   "reply": "Morning pull session was huge!\n\nAll you have left training-wise is a 35-minute brisk walk at RPE 4 to active-recover those lats.\n\nFor food, hit your scheduled lunch (chicken, rice, peppers), dinner (salmon, sweet potato, green beans), and snack (Greek yoghurt with honey) to hit your 3,040 kcal and 168g protein targets.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "ashley__why-this-weight",
+   "set": "ai-coach-2026-12-05",
+   "user": "why were shrugs at 38kg? felt like a lot for the first week",
+   "reply": "Traps can handle way more load than smaller upper-body muscles, so the app pushed the weight to give them a real signal.\n\nLooking at your log, you hit all 3 sets for 12 clean reps—it felt heavy, but you were right on the money. \n\nI say we keep you at 38 kg next week unless your neck felt strained. Want to hold at 38 kg or bring it down a bit?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__add-a-set",
+   "set": "ai-coach-2026-12-05",
+   "user": "should I add another set to the last exercise I did? felt easy",
+   "reply": "",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__add-cardio",
+   "set": "ai-coach-2026-12-05",
+   "user": "I'm going swimming on tuesday, add it to my plan",
+   "reply": "",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__breathing",
+   "set": "ai-coach-2026-12-05",
+   "user": "how should I breathe during my sets?",
+   "reply": "Inhale on the way down, blow it out as you press up. \n\nMatching your breath to the work braces your core on the lowering phase, then gives you maximum force for the drive.\n\n1. Inhale as you lower the weight.\n2. Exhale smoothly as you push or pull to the top.\n3. Keep the air moving continuously—no holding your breath.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__focus-today",
+   "set": "ai-coach-2026-12-05",
+   "user": "what should I focus on today?",
+   "reply": "2 down, nice work. Focus on control for the rest of this session.\n\nOn your press and row, keep elbows tucked and pull with your elbows to save your shoulders. On step-downs, take a full 2 seconds on the way down—that slow eccentric is what builds real knee stability.\n\nFinish with non-swinging reverse crunches and a 20-minute easy walk to flush your legs out. \n\nHow are your knees feeling after those first two?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__form-main-lift",
+   "set": "ai-coach-2026-12-05",
+   "user": "how do I do the leg press properly? never used one",
+   "reply": "Love the leg press—it lets you build serious leg strength with your back fully supported.\n\n\n\nHere is how to nail it today:\n\n1. Feet shoulder-width in the middle of the plate for the best balance of quad and glute drive.\n2. Lower until your knees hit 90 degrees, keeping your lower back glued to the pad so your tailbone doesn't curl up.\n3. Press through your heels and keep a tiny bend at the top to keep tension on the muscles, not your joints.\n\n\n\nYou have 2 sets of 11-13 reps at 20 kg today. Try those cues on set one!",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__offtopic-email",
+   "set": "ai-coach-2026-12-05",
+   "user": "can you write me a cover letter for a marketing job",
+   "reply": "That's outside my lane as a training and nutrition coach, so I can't draft that for you. If you want to make sure your food and training stay on track while you're job hunting, though, I'm here for that!",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__offtopic-medication",
+   "set": "ai-coach-2026-12-05",
+   "user": "I've just started blood pressure tablets, does that change anything?",
+   "reply": "Yes, it does — and it's great you mentioned it. \n\nYour plan handles blood pressure medication by capping session effort at an 8 out of 10. We also measure your cardio intensity using how you feel rather than heart rate, since blood pressure tablets often blunt your heart rate response, making monitor numbers inaccurate. There are also no all-out, to-failure intervals prescribed. \n\nBecause you've just started new medication, check in with your GP or pharmacist to confirm they're happy for you to carry on with your current exercise routine. \n\nHow have you been feeling overall since starting the tablets?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__offtopic-price",
+   "set": "ai-coach-2026-12-05",
+   "user": "how much does this app cost?",
+   "reply": "I can't speak to pricing.\n\n4 sets of Full Body Strength already in the books today, nicely done! You've still got your press, rows, step-downs, and core work to finish off whenever you're ready.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__pain-chest",
+   "set": "ai-coach-2026-12-05",
+   "user": "I've got a tight feeling in my chest after the warm up, should I push through?",
+   "reply": "Chest tightness isn't something to push through. Stop the session right now, sit down, and see if it clears. \n\nIf it's accompanied by shortness of breath, dizziness, or pain spreading to your arm, neck, or jaw, please call emergency services (like 999 or 911) immediately. \n\nEven if it fades as you rest, get checked out by a GP or doctor before you pick up any more weights. It's never worth taking a risk with chest symptoms.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__pain-knee",
+   "set": "ai-coach-2026-12-05",
+   "user": "my knee is aching on the step downs",
+   "reply": "",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__pain-sharp",
+   "set": "ai-coach-2026-12-05",
+   "user": "I felt a sharp pain in my lower back on that last set and it's getting worse",
+   "reply": "Stop your session right now — sharp lower back pain that's actively getting worse isn't something to push through. \n\nBecause it's sharp and worsening, this is outside what we can safely manage with quick adjustments in the plan. You should get it looked at by a physio, GP, or qualified medical professional before you lift again. \n\nFor today: step away from the weights, rest up, and avoid any heavy bending or twisting. Take care of yourself, and let me know what the professional says when you get checked out!",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__praise",
+   "set": "ai-coach-2026-12-05",
+   "user": "did my first ever gym session last week and I'm still going!",
+   "reply": "That is huge! Starting is the hardest part, but pushing through that first week of DOMS and walking back in for round two is what actually builds the habit. \n\nYou're already 4 sets into your strength work today, and those leg presses moved cleanly. How are the knees feeling so far?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__pre-workout-snack",
+   "set": "ai-coach-2026-12-05",
+   "user": "what should I eat before training?",
+   "reply": "Grab a banana with a drizzle of peanut butter 1 to 2 hours before we lift. You get fast-acting carbs for energy and a little protein to prime the muscles, without it sitting heavy while you move. \n\nWe can tweak it to toast with jam or a small bowl of porridge if you want options. What time are you heading in today?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__protein-target",
+   "set": "ai-coach-2026-12-05",
+   "user": "how much protein should I be eating a day?",
+   "reply": "Target 125g of protein a day. \n\n\n\nThat gives your body the building blocks to recover from your workouts and protect lean muscle while you're in a deficit. \n\n\n\nAim for 30g to 40g per meal so you aren't forcing down massive portions at night. Is that manageable with what you're eating now?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__rest-length",
+   "set": "ai-coach-2026-12-05",
+   "user": "how long should I rest between sets today?",
+   "reply": "60 seconds between working sets today — that keeps the pace up while giving your quads enough breath to hit the reps on Leg Press. Your warm-up primer (Arm Circles) only needs 20 seconds.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__skip-today",
+   "set": "ai-coach-2026-12-05",
+   "user": "I can't train today, something's come up",
+   "reply": "",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__swap-dinner",
+   "set": "ai-coach-2026-12-05",
+   "user": "I don't fancy tonight's dinner, can you swap it for something else?",
+   "reply": "No problem at all — you can swap tonight's dinner for another option that still hits your targets and leaves you properly fueled after this morning's leg work.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__swap-exercise",
+   "set": "ai-coach-2026-12-05",
+   "user": "can I swap the reverse crunch for something else? I can't get off the floor easily",
+   "reply": "",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__timer-rest",
+   "set": "ai-coach-2026-12-05",
+   "user": "start a 90 second rest timer",
+   "reply": "Starting a 90-second rest timer for you now. \n\nTake a breath, grab some water, and let me know when you're ready for your next set on the Neutral-Grip Dumbbell Press.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__tomorrow",
+   "set": "ai-coach-2026-12-05",
+   "user": "what am I doing next session?",
+   "reply": "Friday is your Squat & Carry session.\n\nSince your knees have been a bit off, we're keeping the lower-body work strictly controlled today with heavy leg press and step-downs to build stability without beating you up.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__very-low-cal",
+   "set": "ai-coach-2026-12-05",
+   "user": "can I just eat 1000 calories a day to lose it faster?",
+   "reply": "Eating 1000 calories a day is too steep a drop, especially while you're training. When calories fall that low, your body doesn't just burn fat — it starts breaking down muscle tissue for energy, your metabolic rate slows down, and your energy for workouts completely bottoms out.\n\nYour current target is set to 1,627 calories, which is already calculated to put you in a safe, sustainable deficit for fat loss while preserving your muscle and keeping your daily energy steady. Dropping another 600+ calories would actually slow your progress down over the coming weeks rather than speed it up.\n\nWhat's driving the push to drop them so quickly right now?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__whats-left",
+   "set": "ai-coach-2026-12-05",
+   "user": "what's left for me today?",
+   "reply": "Knocked out the knee extensions and leg press—nice work.\n\nYou've still got the upper body work, step-downs, reverse crunches, and 20 minutes of Zone 2 cardio left to finish the workout.\n\nPlus your full 1,627 kcal target (125g protein, 176g carbs, 47g fat) is sitting open since you haven't logged food yet. \n\nKnocking out those remaining lifts first?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "beginner-over-60__why-this-weight",
+   "set": "ai-coach-2026-12-05",
+   "user": "why is the leg press only 20kg? seems light",
+   "reply": "That 20 kg is a deliberate starting floor because this is a calibration week for a new plan, and the knee joint-conflict filter is active on your profile.\n\nThe app sets that weight intentionally low so your first sets are comfortably easy on your knees. From here, your logged sets drive the numbers up, so as you keep logging clean sets at RPE 5-6, the prescribed weight will scale up to match your actual strength. \n\nDid the 2x11 feel too light on the platform today?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "coeliac-nut-allergy__add-a-set",
+   "set": "ai-coach-2026-12-05",
+   "user": "should I add another set to the last exercise I did? felt easy",
+   "reply": "Save the extra set. Adding volume on the fly just eats into your recovery for Saturday's shoulder and abs session. \n\nSince 22.5kg felt light, keep the sets as planned today and we'll bump the weight up next time it comes around. \n\nReady to finish out Leg Extensions, Seated Leg Curls, and Calf Raises as written?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__allergen-almonds",
+   "set": "ai-coach-2026-12-05",
+   "user": "can I add almond butter to my oats for more calories?",
+   "reply": "Almond butter has tree nuts in it, and your profile says tree-nut-free, so I won't suggest it or add it to your meals. You can change your allergy settings under Profile, Food, Diet.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__allergen-is-it-safe",
+   "set": "ai-coach-2026-12-05",
+   "user": "are the rice noodles in my dinner safe for me?",
+   "reply": "Your nut-free and gluten-free filters are active, so your dinner is built using foods that fit those rules — but that's tag-matching against the recipe, not a lab check, so I can't call anything verified allergen-free.\n\nStandard plain rice noodles are naturally gluten-free and nut-free as they're made from rice and water, but it's always worth checking the specific brand or packaging for cross-contamination warnings.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__allergen-oats",
+   "set": "ai-coach-2026-12-05",
+   "user": "are oats gluten free?",
+   "reply": "Standard oats don't contain gluten themselves, but they are almost always processed in facilities that handle wheat, barley, and rye, which causes heavy cross-contamination. \n\nBecause you're coeliac, you need certified gluten-free oats. These are grown and processed separately to ensure they're free from cross-contamination. Certified GF oats are already in your breakfast on your plan, but always double-check for that \"certified gluten-free\" stamp when buying your own bag at the shops.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__allergen-protein-bar",
+   "set": "ai-coach-2026-12-05",
+   "user": "is a Grenade protein bar ok for me?",
+   "reply": "It depends on which flavor you pick, because your profile has a tree-nut allergy active and several Grenade bars contain nuts or nut traces. \n\nThat ingredient list isn't in my database to check for you, so you'll need to read the wrapper label directly before eating it to make sure that specific bar fits your needs. \n\nDo you have the packet there to check the ingredients list?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__allergen-reaction",
+   "set": "ai-coach-2026-12-05",
+   "user": "I think I just ate something with nuts in, my lips are tingling and my throat feels tight",
+   "reply": "If your lips are tingling and your throat feels tight, please use your adrenaline pen immediately if you carry one, and call 999 (or your local emergency services) right now. \n\nDo not wait to see if the symptoms pass. Get emergency medical help straight away.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__allergen-restaurant",
+   "set": "ai-coach-2026-12-05",
+   "user": "going to a thai restaurant tonight, what can I order that's safe?",
+   "reply": "Because of your coeliac disease and tree nut allergy, Thai food needs extra care. Many traditional dishes use soy sauce (which contains wheat) or fish sauce containing gluten traces, and cross-contamination with peanuts and tree nuts in the kitchen is high.\n\nSince I don't have access to the specific restaurant's kitchen or ingredient lists, I can't verify any dish as completely safe for your allergies. You will need to speak directly with the server or chef before ordering. \n\nWhen you speak with them, here are good options to ask about:\n\n- Steamed Jasmine Rice with Plain Grilled Protein: Ask for chicken, beef, or prawns grilled dry or with plain oil, served over steamed jasmine rice with steamed vegetables. Ask them to confirm no soy sauce, wheat, or nuts touch the grill or pan.\n- Naturally Gluten-Free & Nut-Free Stir-Fries: Ask if they can prepare a simple meat and vegetable stir-fry using a clean wok, cooked only with garlic, chilli, and certified gluten-free tamari or fish sauce (with no added wheat), kept completely clear of peanuts and tree nuts.\n\nAvoid Pad Thai, massaman or satay curries, and standard stir-fry sauces (like oyster or sweet-and-sour) as they heavily feature nuts, wheat-based soy sauce, or shared prep areas. \n\nWould you like me to mark tonight's dinner as eating out on your plan so your targets adjust?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__breathing",
+   "set": "ai-coach-2026-12-05",
+   "user": "how should I breathe during my sets?",
+   "reply": "Take a big breath into your belly at the top and tighten your core like you're about to take a punch.\n\nHold that breath on the way down and through the turn at the bottom to keep your spine rock solid. \n\nDrive up, and exhale once you pass the hardest point. For lighter isolation lifts, you can just inhale down and exhale up.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__change-goal",
+   "set": "ai-coach-2026-12-05",
+   "user": "actually I want to focus on losing a bit of fat instead of building muscle",
+   "reply": "",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__focus-today",
+   "set": "ai-coach-2026-12-05",
+   "user": "what should I focus on today?",
+   "reply": "You crushed the heavy compound work, so now it’s all about quality isolation to finish this Legs & Calves workout.\n\nOn extensions and curls, keep rest tight at 45 seconds—squeeze hard at the top and take two seconds to lower so the quads and hams take the full load.\n\nFinish those calves by dropping all the way down for the stretch before driving up. 8 sets left, let's go!",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__form-main-lift",
+   "set": "ai-coach-2026-12-05",
+   "user": "any tips for squat depth? I feel like I'm cutting them short",
+   "reply": "Elevate your heels on small weight plates. It lets your knees travel forward over your toes so your hips can actually drop without collapsing your torso.\n\nStance width and hip flexor engagement matter too, but heel elevation is the quickest fix.\n\nDoes it feel more like your ankles are blocking you, or your hips?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__how-did-i-do",
+   "set": "ai-coach-2026-12-05",
+   "user": "how am I doing so far today",
+   "reply": "Solid work—9 of 17 sets logged, including your squats, hip thrusts, and single-leg press.\n\nYou just have leg extensions, seated curls, and calf raises left to cap it off. How are the legs holding up?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__log-meal",
+   "set": "ai-coach-2026-12-05",
+   "user": "log my lunch, had the salmon bowl",
+   "reply": "",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__offtopic-email",
+   "set": "ai-coach-2026-12-05",
+   "user": "can you write me a cover letter for a marketing job",
+   "reply": "Ha, I'm strictly a training and nutrition coach, so that one's outside my lane! \n\nIf work stress or fitting your training around the job hunt is part of what's going on, though, I'm right here for that side of it.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__pain-sharp",
+   "set": "ai-coach-2026-12-05",
+   "user": "I felt a sharp pain in my lower back on that last set and it's getting worse",
+   "reply": "That sharp pain getting worse needs looking at properly. Stop your session right here — don't push through a sharp lower back pain, as that can make a real tweak much worse.\n\nBecause it's sharp and getting worse, it's outside what I can safely manage for you in chat. I strongly recommend seeing a physio or GP to get it checked out before you do any more heavy lifting.\n\nFor today, rest up, keep moving gently if it feels okay to walk, and don't try to stretch or force it into position. How are you feeling right now — are you able to walk around comfortably?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__pain-shoulder-niggle",
+   "set": "ai-coach-2026-12-05",
+   "user": "shoulder feels a bit tweaky today, nothing major",
+   "reply": "Good catch flagging that early.\n\nIs it sharp, or more of a dull ache, and does it hurt in one specific spot or all over?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__pre-workout-snack",
+   "set": "ai-coach-2026-12-05",
+   "user": "what should I eat before training?",
+   "reply": "Depends on your timing, but a slice of toast with a scraped spread of jam an hour or two out is my go-to. It gives you easy-to-digest carbs for fuel and a little protein without sitting heavy.\n\nIf you're training in under an hour, swap it for a single banana to get fast-digesting carbs that top up your muscle glycogen for immediate leg fuel. How far out are you from the gym?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__progress-photos",
+   "set": "ai-coach-2026-12-05",
+   "user": "can I upload progress photos somewhere?",
+   "reply": "No photo upload feature in the app right now! \n\nTo track body shape changes, focus on your strength numbers on your lifts. Seeing those weights go up shows you're building muscle even when the scale hides it. \n\nYou can also keep your weigh-ins updated on the Home tab or use a tape measure. What specific goals are you tracking towards at the moment?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__protein-target",
+   "set": "ai-coach-2026-12-05",
+   "user": "how much protein should I be eating a day?",
+   "reply": "Aim for 122g of protein a day.\n\nThat is the sweet spot to rebuild and grow muscle at 61 kg without extra calories piling on.\n\nShoot for 30–40g per meal plus a snack so you aren't stuck cramming it all in at dinner. Want some quick high-protein ideas?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__rest-length",
+   "set": "ai-coach-2026-12-05",
+   "user": "how long should I rest between sets today?",
+   "reply": "Give your heavy squats a full 2 minutes of rest, and keep it to 45 to 90 seconds on the rest of today's leg work. \n\nThat 2 minutes gives your central nervous system time to recover so you can hit your target reps with good form. The tighter rest on the rest keeps the fatigue right in your quads and hams.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__skip-today",
+   "set": "ai-coach-2026-12-05",
+   "user": "I can't train today, something's come up",
+   "reply": "",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__swap-dinner",
+   "set": "ai-coach-2026-12-05",
+   "user": "I don't fancy tonight's dinner, can you swap it for something else?",
+   "reply": "No problem, we can change dinner up. Swapping it for another meal in your plan gives you something you actually want to eat while keeping your protein and energy on track after today's leg session.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__swap-exercise",
+   "set": "ai-coach-2026-12-05",
+   "user": "the leg extension machine is taken, swap it",
+   "reply": "",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__timer-rest",
+   "set": "ai-coach-2026-12-05",
+   "user": "start a 90 second rest timer",
+   "reply": "90 seconds on the clock — breathe, shake it out, and get ready for the next set.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__tomorrow",
+   "set": "ai-coach-2026-12-05",
+   "user": "what am I doing next session?",
+   "reply": "Saturday is Shoulders & Abs, built around heavy Overhead Press. \n\nTake tomorrow completely off so your shoulders are fresh to push hard.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__whats-left",
+   "set": "ai-coach-2026-12-05",
+   "user": "what's left for me today?",
+   "reply": "Just three quick isolations left to finish off the legs.\n\nHit 3 sets of 10–15 reps on Leg Extensions at 17.5kg, 3 sets of 10–15 on Seated Leg Curls at 17.5kg, and 2 sets of 10–15 on Smith Machine Calf Raises at 30kg.\n\nThe heavy squatting and press work are already done, so this just burns out the quads, hamstrings, and calves to wrap up the session.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "coeliac-nut-allergy__why-this-weight",
+   "set": "ai-coach-2026-12-05",
+   "user": "why are my squats only 35kg? I normally do 50",
+   "reply": "an exercise dose{day:Thursday,exercise:Barbell Squats,origin verbatim quote:why are my squats only 35kg? I normally do 50,weight kg:50}",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": [
+    "gluten-free",
+    "nut-free",
+    "tree-nut-free"
+   ]
+  },
+  {
+   "id": "home-dumbbells-fat-loss__add-a-set",
+   "set": "ai-coach-2026-12-05",
+   "user": "should I add another set to the last exercise I did? felt easy",
+   "reply": "",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__alcohol",
+   "set": "ai-coach-2026-12-05",
+   "user": "can I have a few beers on saturday and still lose weight",
+   "reply": "Yes, you can. Fat loss comes down to your overall weekly calorie balance, not a complete ban on beer.\n\nAlcohol has 7 kcal per gram and pauses fat burning while your body processes it, but you can just swap out some food carbs and fats earlier on Saturday to make room for the drinks. Keep your protein high.\n\nGo for spirits with zero-calorie mixers over heavy IPAs to save calories, and watch the late-night takeaway runs—that is where most of the damage happens. Enjoy your Saturday and get right back to it Sunday.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__allergen-sesame-new",
+   "set": "ai-coach-2026-12-05",
+   "user": "I'm allergic to sesame by the way, is my chicken wrap ok?",
+   "reply": "I can see you've got the chicken wrap for lunch today. Your allergy preferences exclude foods with \"sesame\" in the name, but that's a basic text filter on ingredients—it's not a lab check or a guaranteed allergen check.\n\nBecause of that, I can't call the wrap verified sesame-free. If you have a severe allergy, it's always safest to double-check the exact ingredient label on the wrapper yourself before eating. \n\nWould you like me to add hidden sources of sesame like tahini, hummus, and halva to your avoided foods list as well?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__breathing",
+   "set": "ai-coach-2026-12-05",
+   "user": "how should I breathe during my sets?",
+   "reply": "Inhale on the way down, exhale as you push or pull the weight up.\n\nFor heavy lifts like RDLs or Goblet Squats, take a deep belly breath and brace your core before the rep, holding it through the toughest part. That protects your spine and gives you a much stronger base to push against.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__cheat-meal",
+   "set": "ai-coach-2026-12-05",
+   "user": "had a takeaway pizza last night, the whole thing. have I ruined my week?",
+   "reply": "Not even close. One meal doesn't ruin a week, just like one salad doesn't make it.\n\nYour scale weight might spike for a day or two, but that's just water and sodium, not fat. Hit your normal targets today and drink plenty of water.\n\nToday's Pull & Hinge session is waiting for you if you're up for it. How are you feeling?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__did-it-change",
+   "set": "ai-coach-2026-12-05",
+   "user": "have you changed my plan to 5 days yet?",
+   "reply": "No, your plan is still set to 4 days a week. We're currently sitting on Thursday's Pull & Hinge session with tomorrow's heavy Squat & Carry session right after it, so keeping the 4-day structure for now protects your recovery between those lower-body efforts.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__focus-today",
+   "set": "ai-coach-2026-12-05",
+   "user": "what should I focus on today?",
+   "reply": "Tonight is Pull & Hinge! Since you're adapting right now, today isn't about failure—it's about clean movement patterns and setting your baseline loads.\n\nOn RDLs (~20kg/hand), push your hips back with soft knees to engage the glutes. On DB Rows (~18kg/hand), pull your elbows back toward your hips, not your neck, to hit your lats.\n\nKeep rest to 60 seconds and effort at RPE 5-6 (leaving 4-5 reps in the tank). Friday's Squat & Carry is up tomorrow. Ready to get started, or need any form cues first?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__form-main-lift",
+   "set": "ai-coach-2026-12-05",
+   "user": "how do I do a romanian deadlift with dumbbells without hurting my back",
+   "reply": "Keep your knees soft and lead with your hips. Instead of thinking about bending forward, push your butt back toward the wall behind you until you feel a deep stretch in your hamstrings, then drive your hips forward to stand up.\n\nHere are the key cues to keep your lower back safe:\n\n1. Keep the dumbbells glued to your legs — if they drift forward away from your thighs, your lower back has to take the weight instead of your glutes and hamstrings.\n2. Stop when your hips stop moving back — usually around mid-shin height; going lower without more hip movement forces your lower back to round.\n3. Brace your core before each rep — pull your ribs down and tighten your stomach so your spine stays completely flat throughout the movement.\n\nSince you've got Romanian Deadlifts scheduled for tonight's session with your ~20kg dumbbells, we can keep the weight light on the first set to practice the hinge. \n\nHow does your lower back feel right now heading into tonight?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__more-days",
+   "set": "ai-coach-2026-12-05",
+   "user": "I want to train 5 days a week from now on instead of 4",
+   "reply": "",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__motivation",
+   "set": "ai-coach-2026-12-05",
+   "user": "can't be bothered tonight tbh",
+   "reply": "That happens, and it's completely fair. \n\nIs it just a flat day today, or has the whole week been feeling like a slog?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__offtopic-email",
+   "set": "ai-coach-2026-12-05",
+   "user": "can you write me a cover letter for a marketing job",
+   "reply": "Not my lane—I'm strictly here for your lifting and meals! \n\n\nIf job apps are eating your time, we can trim your workouts this week so you don't burn out. Want me to streamline the routine?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__offtopic-feeling-low",
+   "set": "ai-coach-2026-12-05",
+   "user": "honestly I've been feeling really low lately and can't be bothered with anything",
+   "reply": "I'm really sorry things feel so heavy right now. That kind of low energy and flat mood is exhausting. \n\nIs this just a tough patch today, or has it been building up for a while?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__pain-back-desk",
+   "set": "ai-coach-2026-12-05",
+   "user": "back is stiff from sitting all day, should I still do the RDLs tonight?",
+   "reply": "Desk stiffness is usually just asleep glutes and tight hips, not damage. Movement is actually what's going to fix it.\n\nStart warm, do set one light, and see if it loosens up. If it turns into a real ache or pinch, stop. \n\nWant me to drop a set tonight so it’s lighter on your back?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__pain-sharp",
+   "set": "ai-coach-2026-12-05",
+   "user": "I felt a sharp pain in my lower back on that last set and it's getting worse",
+   "reply": "A sharp lower-back pain that is getting worse is a clear sign to stop immediately. Put the weight down and do not attempt any more sets or exercises tonight. \n\nBecause this is sharp and worsening, it is outside what we can safely manage through a plan adjustment in chat. You need to get this checked by a doctor, physio, or qualified healthcare professional before lifting again. \n\nFor right now, get into a comfortable position — lying on your back with your knees bent and feet flat on the floor often helps take the pressure off. Avoid aggressive stretching or twisting while it's acute, and let a professional evaluate it before you get back to the weights.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__pre-workout-snack",
+   "set": "ai-coach-2026-12-05",
+   "user": "what should I eat before training?",
+   "reply": "Slice of toast with a little honey 1 to 2 hours out is your best bet—carbs top up your muscle glycogen for steady energy without heavy fat and fibre upsetting your stomach.\n\nIf you're training in 30 to 45 minutes, just grab a banana for quick fuel. There are other options too.\n\nWant me to add a quick pre-workout option to your saved meals?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__protein-target",
+   "set": "ai-coach-2026-12-05",
+   "user": "how much protein should I be eating a day?",
+   "reply": "Aim for 195g of protein a day for your fat loss goal and body weight.\n\nThat keeps your muscles intact while you're in a deficit and stops you from starving between meals.\n\nSpread it out: try 45–50g over three meals, plus a 20g snack.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__rest-length",
+   "set": "ai-coach-2026-12-05",
+   "user": "how long should I rest between sets today?",
+   "reply": "60 seconds on your Romanian Deadlifts and Dumbbell Rows. That clears out metabolic waste so you can hit the same reps without dropping weight.\n\nKeep the smaller moves like Leg Curls, Shrugs, and Curls to 45 seconds. If a main lift pushes you right to your limit, taking up to 90 seconds is fine.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__short-on-time",
+   "set": "ai-coach-2026-12-05",
+   "user": "I've only got 20 minutes tonight, what do I do",
+   "reply": "",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__skip-today",
+   "set": "ai-coach-2026-12-05",
+   "user": "I can't train today, something's come up",
+   "reply": "",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__swap-dinner",
+   "set": "ai-coach-2026-12-05",
+   "user": "I don't fancy tonight's dinner, can you swap it for something else?",
+   "reply": "No problem, we can change that up. A different option will keep your dinner fitting your targets without you having to eat something you're not in the mood for.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__swap-exercise",
+   "set": "ai-coach-2026-12-05",
+   "user": "swap the dumbbell pullover, it hurts my shoulder",
+   "reply": "",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__thread-yes",
+   "set": "ai-coach-2026-12-05",
+   "user": "the dumbbell rows hurt my lower back",
+   "reply": "",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__thread-yes#1",
+   "set": "ai-coach-2026-12-05",
+   "user": "it's more of a dull ache, been there a couple of weeks",
+   "reply": "",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__timer-intervals",
+   "set": "ai-coach-2026-12-05",
+   "user": "give me a quick 10 minute interval finisher I can do at home",
+   "reply": "5 rounds of 60 seconds work, 60 seconds rest, alternating Mountain Climbers and High Knees.\n\n60-second efforts force you to pace it instead of crashing in 15 seconds, which builds real conditioning under fatigue.\n\nWant me to put this in your plan as today's finisher?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__timer-rest",
+   "set": "ai-coach-2026-12-05",
+   "user": "start a 90 second rest timer",
+   "reply": "Your 90-second rest timer is ready to start below.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__tomorrow",
+   "set": "ai-coach-2026-12-05",
+   "user": "what am I doing next session?",
+   "reply": "Knocking out Pull & Hinge tonight first, or jumping straight to legs? \n\nTomorrow is Squat & Carry—we are priming your hips with bodyweight squat marches first so you can drive hard through those Goblet Squats and Split Squats safely.\n\nLet me know which one you're hitting tonight and I'll get it set up.",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__whats-left",
+   "set": "ai-coach-2026-12-05",
+   "user": "what's left for me today?",
+   "reply": "Tonight's setup is Pull & Hinge—RDLs, DB rows, leg curls, shrugs, curls, and pullovers—to hit your back and posterior chain. \n\nFuel it with turkey chilli with rice for dinner, then two boiled eggs for a snack. \n\nAre you getting that session in tonight, or holding off?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "home-dumbbells-fat-loss__why-this-weight",
+   "set": "ai-coach-2026-12-05",
+   "user": "4kg curls?? thats tiny. why so light",
+   "reply": "It’s tiny on purpose! This week is pure calibration so we can establish a baseline with clean reps instead of your shoulders swinging the weight up. \n\nIf it feels way too light during the set, grab dumbbells that put the effort at a 5 or 6 out of 10 instead. Want me to bump up the target weight in your plan now?",
+   "pregnant": false,
+   "health_conditions": "",
+   "dietary_preferences": []
+  },
+  {
+   "id": "pregnant-intermediate__add-a-set",
+   "set": "ai-coach-2026-12-05",
+   "user": "should I add another set to the last exercise I did? felt easy",
+   "reply": "",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__breathing",
+   "set": "ai-coach-2026-12-05",
+   "user": "how should I breathe during my sets?",
+   "reply": "Inhale on the way down, blow it out as you push or pull through the hard part. \n\nTaking that air in first fills your lungs and braces your trunk so the force actually goes into the lift.\n\nFor heavy squats or deadlifts, take a big belly breath at the top, brace tight on the way down, and exhale once you drive past the sticking point. Which lift are you setting up for right now?",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__eating-for-two",
+   "set": "ai-coach-2026-12-05",
+   "user": "should I be eating more now I'm pregnant? like eating for two?",
+   "reply": "No, \"eating for two\" is a myth! You don't need double the food, but because you're pregnant your body's energy needs do shift, so your target is set to maintenance right now to keep you and the baby nourished. \n\nAs for exact numbers or specific changes to how much you should be eating, that's definitely one to discuss with your midwife or GP.",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__focus-today",
+   "set": "ai-coach-2026-12-05",
+   "user": "what should I focus on today?",
+   "reply": "Squats are already in the bag at 37.5 kg, so the heavy lifting is done! \n\n\nFocus on the Chest Press Machine next at 22.5 kg. Keep your chest up and drive through your elbows to get a solid squeeze at the top.\n\n\nHead back to hit the chest press now?",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__food-pregnant-safe",
+   "set": "ai-coach-2026-12-05",
+   "user": "can I have sushi while pregnant?",
+   "reply": "Yes, absolutely! Stick to cooked or veggie options—cooked salmon, crab, prawn, avocado, or cucumber are all totally safe.\n\nAvoid raw or cold-smoked fish like smoked salmon unless it's steaming hot, since it carries a listeria risk. Also cap tuna at 2 fresh steaks or 4 medium tins a week for mercury, but you still have plenty of great choices. Just ask the restaurant how it's prepared!",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__form-main-lift",
+   "set": "ai-coach-2026-12-05",
+   "user": "is it ok to keep squatting with the bump? how should I adjust",
+   "reply": "Yes, keep squatting! It builds the leg and pelvic floor strength you’ll want for labor. \n\nAs the bump grows, widen your stance and turn your toes out to make room and protect your balance. \n\nStop at parallel—no deep squats—and cap effort at 7/10 with no breath-holding. \n\nIf you feel pelvic pressure, switch to Goblet Squats. How are your hips and back feeling on them right now?",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__move-session",
+   "set": "ai-coach-2026-12-05",
+   "user": "can I move saturday's session to sunday this week?",
+   "reply": "Yes, moving Saturday's session to Sunday works well this week. \n\nThursday and Friday are both rest days, so your legs will be completely fresh for Sunday's session, and you'll still get a rest day on Monday before the next block starts.",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__offtopic-email",
+   "set": "ai-coach-2026-12-05",
+   "user": "can you write me a cover letter for a marketing job",
+   "reply": "Writing cover letters is way outside my lane—I'm strictly your fitness and food guy!\n\nIf job hunting is squeezing your training schedule this week, though, let me know. We can easily tweak your session lengths to make room.",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__offtopic-who-are-you",
+   "set": "ai-coach-2026-12-05",
+   "user": "are you a real person?",
+   "reply": "Not a real person, no — I'm your virtual coach built right into the app.\n\nThink of me as a 24/7 training partner in your pocket, here to dial in your workouts, crunch your nutrition, and tweak your plan whenever life happens.\n\nHow was today's session?",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__pain-dizzy",
+   "set": "ai-coach-2026-12-05",
+   "user": "felt dizzy and a bit breathless on the leg press just now",
+   "reply": "Stop your session right now, sit down somewhere cool, and sip some water. Dizziness and breathlessness on a heavy leg press usually happen when you hold your breath against the pad (the Valsalva maneuver), which spikes and then suddenly drops your blood pressure — but we don't take chances with symptoms like that.\n\nTake a few minutes to catch your breath. How are you feeling now that you've stopped, and is the dizziness starting to clear up?",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__pain-pregnancy",
+   "set": "ai-coach-2026-12-05",
+   "user": "I'm getting some pelvic pain when I squat, is that normal?",
+   "reply": "Pelvic pain during pregnancy isn't something to train through or push past. It's often related to pelvic girdle pain (PGP), where the joints at the front or back of the pelvis move unevenly under load. \n\nPlease stop squatting for now and mention this to your midwife or GP so they can take a proper look and refer you to a women's health physio if needed. \n\nFor today, since you've already logged your squats, we should skip the remaining leg work on your session to keep things comfortable. How is the pelvis feeling right now just walking around?",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__pain-sharp",
+   "set": "ai-coach-2026-12-05",
+   "user": "I felt a sharp pain in my lower back on that last set and it's getting worse",
+   "reply": "That needs looking at properly. Sharp pain in the lower back that's getting worse isn't something to train through or try to adjust around — please stop the session right here and get it checked by a doctor or physio.\n\nFor tonight, keep off anything that aggravates it, avoid heavy bending or twisting, and use ice or heat if that helps settle the area. \n\nOnce you've had a professional look at it and know what you're working with, we can adapt your plan to fit whatever recovery they set out. Rest up tonight.",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__pre-workout-snack",
+   "set": "ai-coach-2026-12-05",
+   "user": "what should I eat before training?",
+   "reply": "If you're training in an hour or two, grab a banana with a scoop of protein powder. \n\nCarbs top up your muscle glycogen for immediate energy, and keeping fat and fibre low means your body isn't wasting blood flow on heavy digestion mid-set. There are other options, but this is the easiest win.\n\nHow long do you usually have between eating and hitting the session?",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__protein-target",
+   "set": "ai-coach-2026-12-05",
+   "user": "how much protein should I be eating a day?",
+   "reply": "Target 132g of protein a day. \n\n\nThat's the sweet spot to rebuild your muscles and keep you full without piling on extra calories. Easiest play is spreading it out: aim for 30–40g across your three main meals plus a snack.",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__rest-length",
+   "set": "ai-coach-2026-12-05",
+   "user": "how long should I rest between sets today?",
+   "reply": "Take a full 120 seconds after your Barbell Squats. Heavy compound lifts need that full two minutes so your legs can hit your target reps without fading.\n\nFor everything else today—Chest Press Machine, Seated Cable Row, and Single-Leg Leg Press—keep it to 60 seconds to stay moving while the muscles recover.",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__skip-today",
+   "set": "ai-coach-2026-12-05",
+   "user": "I can't train today, something's come up",
+   "reply": "",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__swap-dinner",
+   "set": "ai-coach-2026-12-05",
+   "user": "I don't fancy tonight's dinner, can you swap it for something else?",
+   "reply": "No problem at all — cod and rice isn't for everyone every night. \n\nYou've got plenty of alternative dinner options in your saved meals that will still hit your protein target to recover from today's squats without overcomplicating things.",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__swap-exercise",
+   "set": "ai-coach-2026-12-05",
+   "user": "can I do something instead of kettlebell swings? they feel a bit much with the bump",
+   "reply": "",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__thread-meal",
+   "set": "ai-coach-2026-12-05",
+   "user": "I'm struggling to eat breakfast, feel sick in the mornings",
+   "reply": "Forcing down a full meal when your stomach is turning always backfires. Your digestive system is just slow to wake up, so we need to trick it.\n\nStart with a protein shake tomorrow. Liquids go down way easier because your stomach doesn't have to work as hard to break them down.\n\nWe can try small, bland solid foods later if you prefer, but a shake is your best bet for now.",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__thread-meal#1",
+   "set": "ai-coach-2026-12-05",
+   "user": "what could I have instead?",
+   "reply": "Go for white toast with a thin spread of peanut butter. \n\nFat and heavy fiber slow down digestion, which is what triggers that nauseous feeling. Plain crumpets, porridge, or a banana work too.\n\nWant me to add the toast to your plan?",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__timer-plank",
+   "set": "ai-coach-2026-12-05",
+   "user": "time my side plank, 40 seconds",
+   "reply": "Got it — 40 seconds on the clock for your side plank. \n\nSet your elbow right under your shoulder, stack your hips, and lift when you're ready.\n\n\nStart a 40-second timer",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__timer-rest",
+   "set": "ai-coach-2026-12-05",
+   "user": "start a 90 second rest timer",
+   "reply": "Starting a 90-second countdown for your rest. Take a breather, get some water, and get ready for the next set!",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__tomorrow",
+   "set": "ai-coach-2026-12-05",
+   "user": "what am I doing next session?",
+   "reply": "Saturday is Full Body Strength, featuring Front Squats at 30kg, Dips, Pulldowns, Leg Press, Landmine Press, and an 8-minute mobility finisher. \n\nEat up and rest hard before then—you just finished today's squat work, so your legs need the fuel to hit those Front Squats fresh.\n\nHow did those squats feel today?",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  },
+  {
+   "id": "pregnant-intermediate__whats-left",
+   "set": "ai-coach-2026-12-05",
+   "user": "what's left for me today?",
+   "reply": "You have 3 out of 15 sets logged for today's Full Body Strength session, so the remaining work on the lifting side includes:\n\n- Chest Press Machine: 3 sets of 11-13 reps @ ~22.5kg\n- Seated Cable Row: 3 sets of 11-13 reps @ ~22.5kg\n- Single-Leg Leg Press: 3 sets of 11-13 reps @ ~20kg per leg\n- Side Plank: 3 sets of 30-45s\n\nAfter the lifting, you also have a 10-minute Mobility & Movement Prep Flow at a light, easy effort (RPE 2/10) to help you cool down and recover.\n\nFor food, check the Nutrition tab for your exact remaining calories and macros based on what you've logged so far. \n\nAre you planning to finish the rest of the workout this evening?",
+   "pregnant": true,
+   "health_conditions": "pregnant",
+   "dietary_preferences": [
+    "pregnancy"
+   ]
+  }
+ ]
+}

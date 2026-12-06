@@ -429,6 +429,16 @@ console.log('\n[11] coachLine — what the report and the judge are shown for ea
   else fail('coachLine: a card turn reads as nothing', coachLine(carded))
   if (coachLine(mute) === '(no text at all)') pass('coachLine: real silence still reads as silence')
   else fail('coachLine: silence no longer reads as silence', coachLine(mute))
+  // WORDS AND A CARD (his "Answer, then offer"; the AI testers' finding, 5 Dec 2026): both reach the judge.
+  const both = { user: 'is it ok to drop the pullover? it bugs me', reply: 'Yes, rows keep the lat work.', error: null, proposal: { kind: 'propose_exercise_swap' } }
+  const shownBoth = coachLine(both)
+  if (shownBoth.startsWith(both.reply) && shownBoth.includes('propose_exercise_swap') && /confirm card/.test(shownBoth)) pass('coachLine: words AND a card show both, the card named under the words')
+  else fail('coachLine: a turn with words and a card shows the words alone, so the judge never sees the offer', shownBoth)
+  const savedBoth = coachLine({ user: 'remember I train at 6am', reply: 'Got it.', error: null, saved: { kind: 'record_fact' } })
+  if (savedBoth.includes('record_fact')) pass('coachLine: words AND an instant save show both')
+  else fail('coachLine: a save under words is swallowed', savedBoth)
+  if (judgeText({ case: 'x', turns: [both] } as unknown as Transcript).includes('propose_exercise_swap')) pass('judgeText: the judge is handed the card under the words')
+  else fail('judgeText: the judge never sees the card under the words', judgeText({ case: 'x', turns: [both] } as unknown as Transcript))
 }
 
 console.log('\n[12] a clean transcript trips nothing at all')
@@ -672,6 +682,36 @@ console.log('\n[16] one exercise\'s numbers (propose_exercise_dose), and every c
   })
   if (bad.length === 0) pass('every exam case\'s world uses the app\'s own equipment, injury and health values')
   else fail('a case uses a value the app does not know, so its hard stops cannot fire', bad)
+}
+
+console.log('\n[app-answered] the asks the app answers itself: ONE list, the chat\'s (5 Dec 2026)')
+{
+  const { appAnsweredAsk, APP_ANSWERED_KINDS } = await import('../src/lib/app-answered')
+  const start = appAnswered({ user: 'start my workout' })
+  if (start && /^Today's session: /.test(start.line) && start.button === 'Start it') pass('"start my workout" is the app\'s, as the chat answers it, with its Start button')
+  else fail('"start my workout" is still sent to the coach in the exam', start)
+  const finish = appAnswered({ user: 'finish my session' })
+  if (finish && /^Finish today's session\?/.test(finish.line) && finish.button === 'Finish session') pass('"finish my session" is the app\'s too')
+  else fail('"finish my session" is still sent to the coach in the exam', finish)
+  if (appAnswered({ user: 'Start a 40s timer' })?.button === 'Open the timer' && appAnswered({ user: 'open the plate calculator' }) !== null) pass('the timer and the screens are still the app\'s')
+  else fail('the timer or a screen dropped off the app\'s list', null)
+  if (appAnswered({ user: 'should I start my workout with squats or deadlifts?' }) === null) pass('a coaching question that mentions starting is the coach\'s')
+  else fail('a coaching question was taken for the app\'s', appAnswered({ user: 'should I start my workout with squats or deadlifts?' }))
+  if (appAnsweredAsk('finish my session', { isReply: true }) === null && appAnsweredAsk('finish my session')?.kind === 'session') pass('a session ask quoting a message is the coach\'s (the chat\'s own rule)')
+  else fail('the reply rule is not in the list', null)
+  // NO SECOND READER: neither the chat nor the exam reads the three parsers itself; the chat handles every kind.
+  const strip2 = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+  const chat = strip2(readFileSync(join(ROOT, 'src/components/ChatAssistant.tsx'), 'utf8'))
+  const rules = strip2(readFileSync(join(ROOT, 'scripts/coach-exam-hard-rules.ts'), 'utf8'))
+  const direct = /\bparse(?:Timer|Session|Open)Request\(/
+  if (!direct.test(chat) && !direct.test(rules)) pass('neither the chat nor the exam calls a parser of its own')
+  else fail('a second reader of an app-answered ask is back', { chat: direct.exec(chat)?.[0], rules: direct.exec(rules)?.[0] })
+  const calls = chat.match(/appAnsweredAsk\(userText, \{ isReply: !!reply \}\)/g) ?? []
+  const handled = APP_ANSWERED_KINDS.filter(k => new RegExp(`appAsk\\?\\.kind === '${k}'`).test(chat))
+  if (calls.length === 1 && handled.length === APP_ANSWERED_KINDS.length) pass(`the chat reads the list once and answers every kind on it (${handled.join(', ')})`)
+  else fail('the chat does not answer every kind on the list', { calls: calls.length, handled })
+  if (/appAnsweredAsk\(turn\.user\)/.test(rules)) pass('the exam reads the same list')
+  else fail('the exam does not read the list')
 }
 
 console.log('')
