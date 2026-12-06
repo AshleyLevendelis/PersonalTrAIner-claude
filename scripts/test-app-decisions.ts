@@ -90,6 +90,9 @@ check('every number in a rule is held by its own file', wrongNumbers.length === 
 console.log('\n5. Real questions reach the right entry')
 const probes: [string, string][] = [
   ['why dont i get a rest timer after my warm up sets', 'restAfterWarmupSeconds'],
+  ['how many cardio days should I do for fat loss and my muay thai?', 'cardioDaysForSport'],
+  ['how long should my workouts be, and how many days a week?', 'recommendedTrainingDays'],
+  ['what should I add to my training for my muay thai gas tank, and which days?', 'conditioningWeekFor'],
   ['why is this week so much lighter, is it a deload?', 'cardLoadFor'],
   ['why does the app never give me more than 20 reps', 'LOADED_REP_CEILING'],
   ['why is my protein target lower, I am a beginner', 'BEGINNER_PROTEIN_OFFSET'],
@@ -137,8 +140,11 @@ check('the block stays small: never more than 5,000 characters', biggest <= 5000
 console.log('\n6. The coach is given it')
 const chat = stripComments(read('supabase/functions/chat-gemini/index.ts'))
 check('the coach imports the sheet', /import \{ appDecisionsFor \} from "\.\.\/_shared\/app-decisions\.ts"/.test(chat))
-const prompt = chat.slice(chat.indexOf('const systemPrompt = `'), chat.indexOf('const systemPrompt = `') + 60000)
-check('the prompt carries it for THIS message, after the why-on-every-answer section', /=== 1-WHY\. A WHY ON EVERY ANSWER[\s\S]{0,3000}\$\{appDecisionsFor\(typeof message === 'string' \? message : ''\)\}/.test(prompt))
+// RE-ANCHORED 6 Dec 2026 (Builder E14, his ruling (A)): the rulebook is one cached constant and the per-turn data rides
+// with his message, so a rule and its data are no longer side by side in one template. The property is kept.
+const rules = chat.slice(chat.indexOf('export const COACH_RULES = `'), chat.indexOf('`;', chat.indexOf('export const COACH_RULES = `')))
+const facts = chat.slice(chat.indexOf('const turnFacts = `'), chat.indexOf('`;\n', chat.indexOf('const turnFacts = `')))
+check('the prompt carries it for THIS message: the why-on-every-answer rule in the rulebook, the sheet in this turn\'s facts', /=== 1-WHY\. A WHY ON EVERY ANSWER/.test(rules) && /\$\{appDecisionsFor\(typeof message === 'string' \? message : ''\)\}/.test(facts))
 const block = appDecisionsFor('why dont i get a rest timer after my warm up sets')
 check('the block tells the coach to use the app\'s reason and never invent one', /answer with the app's OWN reason/.test(block) && /do not invent it/.test(block))
 check('...and says so when nothing matches', /No entry of the app's own reasons matches/.test(appDecisionsFor('hello')))

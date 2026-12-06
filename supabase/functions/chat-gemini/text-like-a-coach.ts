@@ -30,6 +30,7 @@
 // ---------------------------------------------------------------------------
 import { readLiftDoses } from '../_shared/dose-claim.ts'
 import { withoutTics, type TicContext } from './stock-phrases.ts'
+import { checkMessageOf } from './more-detail.ts'
 
 /** A markdown header line — "# X" to "###### X" — becomes "X". */
 const HEADER = /^[ \t]{0,3}#{1,6}[ \t]+(.+?)[ \t]*#*[ \t]*$/gm
@@ -87,7 +88,8 @@ export function ticContextOf(request: unknown): TicContext {
     : []
   const held = r.context && r.context.held_lifts
   const heldLifts = Array.isArray(held) ? held.filter((x): x is string => typeof x === 'string' && !!x.trim()).slice(0, 10) : []
-  return { name, recentCoach, userMessage: typeof r.message === 'string' ? r.message : null, liftDoses: readLiftDoses(r.context?.lift_doses), recentUser, heldLifts }
+  // On a "more detail" turn, the question being expanded, never the button's words (the lead's safety review, 6 Dec 2026).
+  return { name, recentCoach, userMessage: typeof r.message === 'string' ? checkMessageOf(request) : null, liftDoses: readLiftDoses(r.context?.lift_doses), recentUser, heldLifts }
 }
 
 /**

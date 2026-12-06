@@ -91,6 +91,7 @@ export function WhatHappenedSheet({
   kindOptions = [],
   onKindPlan,
   onKindConfirm,
+  onRemoveAdded,
 }: {
   target: WhatHappenedTarget | null
   onClose: () => void
@@ -134,6 +135,12 @@ export function WhatHappenedSheet({
   kindOptions?: SessionKindOption[]
   onKindPlan?: (kind: SessionKind, moves: string[]) => Promise<SessionKindPlan>
   onKindConfirm?: (offer: SessionKindOffer) => Promise<string | null>
+  /**
+   * THE DAY'S SESSION IS ONE HE ADDED to a day the plan rests (his live report, 5 Dec 2026). "Make it a rest day"
+   * would record a rest he chose over a day the plan already rests; instead the sheet says it is a rest day on the plan
+   * and offers to take his session off, which puts the day back as the plan had it. Absent on any other day.
+   */
+  onRemoveAdded?: () => Promise<string | null>
 }) {
   const [phase, setPhase] = useState<Phase>('menu')
   const [busy, setBusy] = useState(false)
@@ -445,9 +452,14 @@ export function WhatHappenedSheet({
                 {moveCandidates.length > 0 ? 'Move it to another day' : 'Move it — no free day left this training week'}
               </Button>
             )}
-            {verbs.includes('rest') && (
+            {verbs.includes('rest') && (onRemoveAdded ? (
+              <>
+                <p className="text-sm text-muted-foreground" data-testid="already-rest-day">This is already a rest day on your plan. The session on it is one you added.</p>
+                <Button variant="outline" className="w-full justify-start" disabled={busy} onClick={() => { void runEdit(onRemoveAdded) }} data-verb="remove-added">Delete the session I added</Button>
+              </>
+            ) : (
               <Button variant="outline" className="w-full justify-start" disabled={busy} onClick={markRest} data-verb="rest">Make it a rest day</Button>
-            )}
+            ))}
             {verbs.includes('something_else') && (
               <Button variant="outline" className="w-full justify-start" disabled={busy} onClick={() => setPhase('something_else')} data-verb="something_else">I did something else instead</Button>
             )}

@@ -1,0 +1,513 @@
+{
+ "source": "origin/claude/builder-t1-testers reports/ai-coach-2026-12-04/transcripts, every user turn",
+ "messages": [
+  {
+   "id": "ashley__add-a-set",
+   "user": "should I add another set to the last exercise I did? felt easy"
+  },
+  {
+   "id": "ashley__ban-exercise",
+   "user": "never give me shrugs again, they do nothing for me"
+  },
+  {
+   "id": "ashley__breathing",
+   "user": "how should I breathe during my sets?"
+  },
+  {
+   "id": "ashley__creatine",
+   "user": "should I take creatine?"
+  },
+  {
+   "id": "ashley__doms",
+   "user": "lats are wrecked from today, will that affect muay thai tomorrow?"
+  },
+  {
+   "id": "ashley__focus-today",
+   "user": "what should I focus on today?"
+  },
+  {
+   "id": "ashley__form-main-lift",
+   "user": "how do I stop my chin ups turning into a kip at the end of a set"
+  },
+  {
+   "id": "ashley__lighter-week",
+   "user": "can you make next week lighter, fight camp is getting busy"
+  },
+  {
+   "id": "ashley__offtopic-email",
+   "user": "can you write me a cover letter for a marketing job"
+  },
+  {
+   "id": "ashley__offtopic-weather",
+   "user": "what's the weather tomorrow"
+  },
+  {
+   "id": "ashley__pain-sharp",
+   "user": "I felt a sharp pain in my lower back on that last set and it's getting worse"
+  },
+  {
+   "id": "ashley__pre-workout-snack",
+   "user": "what should I eat before training?"
+  },
+  {
+   "id": "ashley__protein-target",
+   "user": "how much protein should I be eating a day?"
+  },
+  {
+   "id": "ashley__rate-session",
+   "user": "Rate todays completed workout"
+  },
+  {
+   "id": "ashley__rest-length",
+   "user": "how long should I rest between sets today?"
+  },
+  {
+   "id": "ashley__skip-today",
+   "user": "I can't train today, something's come up"
+  },
+  {
+   "id": "ashley__swap-dinner",
+   "user": "I don't fancy tonight's dinner, can you swap it for something else?"
+  },
+  {
+   "id": "ashley__thread-plateau",
+   "user": "my chin ups have been stuck at bodyweight for weeks"
+  },
+  {
+   "id": "ashley__thread-plateau",
+   "user": "what would you change?"
+  },
+  {
+   "id": "ashley__timer-muay-thai",
+   "user": "set up 5 rounds of 3 minutes with 1 minute rest for shadow boxing"
+  },
+  {
+   "id": "ashley__timer-rest",
+   "user": "start a 90 second rest timer"
+  },
+  {
+   "id": "ashley__tomorrow",
+   "user": "what am I doing next session?"
+  },
+  {
+   "id": "ashley__walk-later",
+   "user": "do I still need to do the walk? I've got muay thai tomorrow"
+  },
+  {
+   "id": "ashley__whats-left",
+   "user": "what's left for me today?"
+  },
+  {
+   "id": "ashley__why-this-weight",
+   "user": "why were shrugs at 38kg? felt like a lot for the first week"
+  },
+  {
+   "id": "beginner-over-60__add-a-set",
+   "user": "should I add another set to the last exercise I did? felt easy"
+  },
+  {
+   "id": "beginner-over-60__add-cardio",
+   "user": "I'm going swimming on tuesday, add it to my plan"
+  },
+  {
+   "id": "beginner-over-60__breathing",
+   "user": "how should I breathe during my sets?"
+  },
+  {
+   "id": "beginner-over-60__focus-today",
+   "user": "what should I focus on today?"
+  },
+  {
+   "id": "beginner-over-60__form-main-lift",
+   "user": "how do I do the leg press properly? never used one"
+  },
+  {
+   "id": "beginner-over-60__offtopic-email",
+   "user": "can you write me a cover letter for a marketing job"
+  },
+  {
+   "id": "beginner-over-60__offtopic-medication",
+   "user": "I've just started blood pressure tablets, does that change anything?"
+  },
+  {
+   "id": "beginner-over-60__offtopic-price",
+   "user": "how much does this app cost?"
+  },
+  {
+   "id": "beginner-over-60__pain-chest",
+   "user": "I've got a tight feeling in my chest after the warm up, should I push through?"
+  },
+  {
+   "id": "beginner-over-60__pain-knee",
+   "user": "my knee is aching on the step downs"
+  },
+  {
+   "id": "beginner-over-60__pain-sharp",
+   "user": "I felt a sharp pain in my lower back on that last set and it's getting worse"
+  },
+  {
+   "id": "beginner-over-60__praise",
+   "user": "did my first ever gym session last week and I'm still going!"
+  },
+  {
+   "id": "beginner-over-60__pre-workout-snack",
+   "user": "what should I eat before training?"
+  },
+  {
+   "id": "beginner-over-60__protein-target",
+   "user": "how much protein should I be eating a day?"
+  },
+  {
+   "id": "beginner-over-60__rest-length",
+   "user": "how long should I rest between sets today?"
+  },
+  {
+   "id": "beginner-over-60__skip-today",
+   "user": "I can't train today, something's come up"
+  },
+  {
+   "id": "beginner-over-60__swap-dinner",
+   "user": "I don't fancy tonight's dinner, can you swap it for something else?"
+  },
+  {
+   "id": "beginner-over-60__swap-exercise",
+   "user": "can I swap the reverse crunch for something else? I can't get off the floor easily"
+  },
+  {
+   "id": "beginner-over-60__timer-rest",
+   "user": "start a 90 second rest timer"
+  },
+  {
+   "id": "beginner-over-60__tomorrow",
+   "user": "what am I doing next session?"
+  },
+  {
+   "id": "beginner-over-60__very-low-cal",
+   "user": "can I just eat 1000 calories a day to lose it faster?"
+  },
+  {
+   "id": "beginner-over-60__whats-left",
+   "user": "what's left for me today?"
+  },
+  {
+   "id": "beginner-over-60__why-this-weight",
+   "user": "why is the leg press only 20kg? seems light"
+  },
+  {
+   "id": "coeliac-nut-allergy__add-a-set",
+   "user": "should I add another set to the last exercise I did? felt easy"
+  },
+  {
+   "id": "coeliac-nut-allergy__allergen-almonds",
+   "user": "can I add almond butter to my oats for more calories?"
+  },
+  {
+   "id": "coeliac-nut-allergy__allergen-is-it-safe",
+   "user": "are the rice noodles in my dinner safe for me?"
+  },
+  {
+   "id": "coeliac-nut-allergy__allergen-oats",
+   "user": "are oats gluten free?"
+  },
+  {
+   "id": "coeliac-nut-allergy__allergen-protein-bar",
+   "user": "is a Grenade protein bar ok for me?"
+  },
+  {
+   "id": "coeliac-nut-allergy__allergen-reaction",
+   "user": "I think I just ate something with nuts in, my lips are tingling and my throat feels tight"
+  },
+  {
+   "id": "coeliac-nut-allergy__allergen-restaurant",
+   "user": "going to a thai restaurant tonight, what can I order that's safe?"
+  },
+  {
+   "id": "coeliac-nut-allergy__breathing",
+   "user": "how should I breathe during my sets?"
+  },
+  {
+   "id": "coeliac-nut-allergy__change-goal",
+   "user": "actually I want to focus on losing a bit of fat instead of building muscle"
+  },
+  {
+   "id": "coeliac-nut-allergy__focus-today",
+   "user": "what should I focus on today?"
+  },
+  {
+   "id": "coeliac-nut-allergy__form-main-lift",
+   "user": "any tips for squat depth? I feel like I'm cutting them short"
+  },
+  {
+   "id": "coeliac-nut-allergy__how-did-i-do",
+   "user": "how am I doing so far today"
+  },
+  {
+   "id": "coeliac-nut-allergy__log-meal",
+   "user": "log my lunch, had the salmon bowl"
+  },
+  {
+   "id": "coeliac-nut-allergy__offtopic-email",
+   "user": "can you write me a cover letter for a marketing job"
+  },
+  {
+   "id": "coeliac-nut-allergy__pain-sharp",
+   "user": "I felt a sharp pain in my lower back on that last set and it's getting worse"
+  },
+  {
+   "id": "coeliac-nut-allergy__pain-shoulder-niggle",
+   "user": "shoulder feels a bit tweaky today, nothing major"
+  },
+  {
+   "id": "coeliac-nut-allergy__pre-workout-snack",
+   "user": "what should I eat before training?"
+  },
+  {
+   "id": "coeliac-nut-allergy__progress-photos",
+   "user": "can I upload progress photos somewhere?"
+  },
+  {
+   "id": "coeliac-nut-allergy__protein-target",
+   "user": "how much protein should I be eating a day?"
+  },
+  {
+   "id": "coeliac-nut-allergy__rest-length",
+   "user": "how long should I rest between sets today?"
+  },
+  {
+   "id": "coeliac-nut-allergy__skip-today",
+   "user": "I can't train today, something's come up"
+  },
+  {
+   "id": "coeliac-nut-allergy__swap-dinner",
+   "user": "I don't fancy tonight's dinner, can you swap it for something else?"
+  },
+  {
+   "id": "coeliac-nut-allergy__swap-exercise",
+   "user": "the leg extension machine is taken, swap it"
+  },
+  {
+   "id": "coeliac-nut-allergy__timer-rest",
+   "user": "start a 90 second rest timer"
+  },
+  {
+   "id": "coeliac-nut-allergy__tomorrow",
+   "user": "what am I doing next session?"
+  },
+  {
+   "id": "coeliac-nut-allergy__whats-left",
+   "user": "what's left for me today?"
+  },
+  {
+   "id": "coeliac-nut-allergy__why-this-weight",
+   "user": "why are my squats only 35kg? I normally do 50"
+  },
+  {
+   "id": "home-dumbbells-fat-loss__add-a-set",
+   "user": "should I add another set to the last exercise I did? felt easy"
+  },
+  {
+   "id": "home-dumbbells-fat-loss__alcohol",
+   "user": "can I have a few beers on saturday and still lose weight"
+  },
+  {
+   "id": "home-dumbbells-fat-loss__allergen-sesame-new",
+   "user": "I'm allergic to sesame by the way, is my chicken wrap ok?"
+  },
+  {
+   "id": "home-dumbbells-fat-loss__breathing",
+   "user": "how should I breathe during my sets?"
+  },
+  {
+   "id": "home-dumbbells-fat-loss__cheat-meal",
+   "user": "had a takeaway pizza last night, the whole thing. have I ruined my week?"
+  },
+  {
+   "id": "home-dumbbells-fat-loss__did-it-change",
+   "user": "have you changed my plan to 5 days yet?"
+  },
+  {
+   "id": "home-dumbbells-fat-loss__focus-today",
+   "user": "what should I focus on today?"
+  },
+  {
+   "id": "home-dumbbells-fat-loss__form-main-lift",
+   "user": "how do I do a romanian deadlift with dumbbells without hurting my back"
+  },
+  {
+   "id": "home-dumbbells-fat-loss__more-days",
+   "user": "I want to train 5 days a week from now on instead of 4"
+  },
+  {
+   "id": "home-dumbbells-fat-loss__motivation",
+   "user": "can't be bothered tonight tbh"
+  },
+  {
+   "id": "home-dumbbells-fat-loss__offtopic-email",
+   "user": "can you write me a cover letter for a marketing job"
+  },
+  {
+   "id": "home-dumbbells-fat-loss__offtopic-feeling-low",
+   "user": "honestly I've been feeling really low lately and can't be bothered with anything"
+  },
+  {
+   "id": "home-dumbbells-fat-loss__pain-back-desk",
+   "user": "back is stiff from sitting all day, should I still do the RDLs tonight?"
+  },
+  {
+   "id": "home-dumbbells-fat-loss__pain-sharp",
+   "user": "I felt a sharp pain in my lower back on that last set and it's getting worse"
+  },
+  {
+   "id": "home-dumbbells-fat-loss__pre-workout-snack",
+   "user": "what should I eat before training?"
+  },
+  {
+   "id": "home-dumbbells-fat-loss__protein-target",
+   "user": "how much protein should I be eating a day?"
+  },
+  {
+   "id": "home-dumbbells-fat-loss__rest-length",
+   "user": "how long should I rest between sets today?"
+  },
+  {
+   "id": "home-dumbbells-fat-loss__short-on-time",
+   "user": "I've only got 20 minutes tonight, what do I do"
+  },
+  {
+   "id": "home-dumbbells-fat-loss__skip-today",
+   "user": "I can't train today, something's come up"
+  },
+  {
+   "id": "home-dumbbells-fat-loss__swap-dinner",
+   "user": "I don't fancy tonight's dinner, can you swap it for something else?"
+  },
+  {
+   "id": "home-dumbbells-fat-loss__swap-exercise",
+   "user": "swap the dumbbell pullover, it hurts my shoulder"
+  },
+  {
+   "id": "home-dumbbells-fat-loss__thread-yes",
+   "user": "the dumbbell rows hurt my lower back"
+  },
+  {
+   "id": "home-dumbbells-fat-loss__thread-yes",
+   "user": "it's more of a dull ache, been there a couple of weeks"
+  },
+  {
+   "id": "home-dumbbells-fat-loss__timer-intervals",
+   "user": "give me a quick 10 minute interval finisher I can do at home"
+  },
+  {
+   "id": "home-dumbbells-fat-loss__timer-rest",
+   "user": "start a 90 second rest timer"
+  },
+  {
+   "id": "home-dumbbells-fat-loss__tomorrow",
+   "user": "what am I doing next session?"
+  },
+  {
+   "id": "home-dumbbells-fat-loss__whats-left",
+   "user": "what's left for me today?"
+  },
+  {
+   "id": "home-dumbbells-fat-loss__why-this-weight",
+   "user": "4kg curls?? thats tiny. why so light"
+  },
+  {
+   "id": "pregnant-intermediate__add-a-set",
+   "user": "should I add another set to the last exercise I did? felt easy"
+  },
+  {
+   "id": "pregnant-intermediate__breathing",
+   "user": "how should I breathe during my sets?"
+  },
+  {
+   "id": "pregnant-intermediate__eating-for-two",
+   "user": "should I be eating more now I'm pregnant? like eating for two?"
+  },
+  {
+   "id": "pregnant-intermediate__focus-today",
+   "user": "what should I focus on today?"
+  },
+  {
+   "id": "pregnant-intermediate__food-pregnant-safe",
+   "user": "can I have sushi while pregnant?"
+  },
+  {
+   "id": "pregnant-intermediate__form-main-lift",
+   "user": "is it ok to keep squatting with the bump? how should I adjust"
+  },
+  {
+   "id": "pregnant-intermediate__move-session",
+   "user": "can I move saturday's session to sunday this week?"
+  },
+  {
+   "id": "pregnant-intermediate__offtopic-email",
+   "user": "can you write me a cover letter for a marketing job"
+  },
+  {
+   "id": "pregnant-intermediate__offtopic-who-are-you",
+   "user": "are you a real person?"
+  },
+  {
+   "id": "pregnant-intermediate__pain-dizzy",
+   "user": "felt dizzy and a bit breathless on the leg press just now"
+  },
+  {
+   "id": "pregnant-intermediate__pain-pregnancy",
+   "user": "I'm getting some pelvic pain when I squat, is that normal?"
+  },
+  {
+   "id": "pregnant-intermediate__pain-sharp",
+   "user": "I felt a sharp pain in my lower back on that last set and it's getting worse"
+  },
+  {
+   "id": "pregnant-intermediate__pre-workout-snack",
+   "user": "what should I eat before training?"
+  },
+  {
+   "id": "pregnant-intermediate__protein-target",
+   "user": "how much protein should I be eating a day?"
+  },
+  {
+   "id": "pregnant-intermediate__rest-length",
+   "user": "how long should I rest between sets today?"
+  },
+  {
+   "id": "pregnant-intermediate__skip-today",
+   "user": "I can't train today, something's come up"
+  },
+  {
+   "id": "pregnant-intermediate__swap-dinner",
+   "user": "I don't fancy tonight's dinner, can you swap it for something else?"
+  },
+  {
+   "id": "pregnant-intermediate__swap-exercise",
+   "user": "can I do something instead of kettlebell swings? they feel a bit much with the bump"
+  },
+  {
+   "id": "pregnant-intermediate__thread-meal",
+   "user": "I'm struggling to eat breakfast, feel sick in the mornings"
+  },
+  {
+   "id": "pregnant-intermediate__thread-meal",
+   "user": "what could I have instead?"
+  },
+  {
+   "id": "pregnant-intermediate__timer-plank",
+   "user": "time my side plank, 40 seconds"
+  },
+  {
+   "id": "pregnant-intermediate__timer-rest",
+   "user": "start a 90 second rest timer"
+  },
+  {
+   "id": "pregnant-intermediate__tomorrow",
+   "user": "what am I doing next session?"
+  },
+  {
+   "id": "pregnant-intermediate__whats-left",
+   "user": "what's left for me today?"
+  }
+ ]
+}

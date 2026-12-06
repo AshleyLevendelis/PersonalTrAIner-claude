@@ -40,7 +40,9 @@ const done = await prompt("Any breathing tips for my chin-ups?", exam.contextOve
 check("A1. with today's facts: a lift already done is finished, and a tip aims at its next session", /A LIFT ALREADY DONE TODAY IS FINISHED/.test(done) && /aim any tip at its NEXT session/.test(done));
 check("A2. ...'focus on' names only work still to do, a best answers a plateau, and no invented supersets", /"Focus on" names only work still to do today/.test(done) && /A best logged this week answers a plateau worry/.test(done) && /Never describe supersets, circuits or anything the facts do not list/.test(done));
 const noFacts = await prompt("Any breathing tips for my squats?", {});
-check("A3. with no session facts the rule is not printed (it reads only beside them)", !/A LIFT ALREADY DONE TODAY IS FINISHED/.test(noFacts));
+// RE-ANCHORED 6 Dec 2026 (Builder E14, his ruling (A)): the rule is in the cached rulebook now, scoped to when the facts
+// carry today's session; with none sent, the facts carry no session block for it to read.
+check("A3. with no session facts the rule is scoped to when the facts carry them, and none are sent", /TODAY'S SESSION AS PLANNED AND AS DONE \(when the facts carry it\)/.test(noFacts) && !/Squat 4x6 planned/.test(noFacts));
 
 // B. ALLERGIES -------------------------------------------------------------------------------------------------------
 const coeliac = await prompt("is this protein bar ok for me?", { allergies: ["Gluten (coeliac) · no oats", "Tree nuts · carries an adrenaline pen · avoids traces"], dietary_preferences: ["gluten-free", "tree-nut-free"] });

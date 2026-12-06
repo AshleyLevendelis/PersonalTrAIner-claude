@@ -12,7 +12,7 @@ const W = (id: string, ml: number, at: string): WaterLogRow => ({ id, profile_id
 const WATER = [W('w1', 250, '09:00'), W('w2', 500, '12:00'), W('w3', 250, '15:00')]
 const meal = (item: string, said: string, events = EVENTS) => decideLogRemove({ what: 'meal', item, userSaid: said, events, water: [] })
 const water = (item: string, said: string) => decideLogRemove({ what: 'water', item, userSaid: said, events: [], water: WATER })
-const ids = (d: ReturnType<typeof meal>) => d.kind === 'meal' ? d.events.map(e => e.clientId) : d.kind === 'water' ? [d.row.id] : d.say
+const ids = (d: ReturnType<typeof meal>) => d.kind === 'meal' ? d.events.map(e => e.clientId) : d.kind === 'water' ? d.rows.map(r => r.id) : d.say
 
 check('"take my lunch off": the lunch', JSON.stringify(ids(meal('lunch', "take my lunch off, I didn't eat it"))) === '["b"]')
 check('"the protein shake": by its name', JSON.stringify(ids(meal('protein shake', 'remove the protein shake I logged'))) === '["c"]')
@@ -35,6 +35,19 @@ check('the model\'s item breaks a tie his words leave ("my snack", the model say
 check('...but never names a dish he did not ("remove the pizza", the model says "banana"): asked', /^I can't see that on today's log\./.test(String(ids(meal('banana', 'remove the pizza')))))
 
 check('"remove my dinner, it was lunch leftovers": the slot after the removal word, never the first slot named', JSON.stringify(ids(meal('', 'remove my dinner, it was lunch leftovers', [...EVENTS, ev('dinner', 'Steak and chips', 700, 'f')]))) === '["f"]')
+
+// THE AI TESTERS' TAKE-BACKS (5 Dec 2026, Builder E13).
+const TWICE = [...EVENTS, ev('lunch', 'Chicken wrap', 520, 'b2')]
+check('"logged my lunch twice by accident, take one off": ONE copy (the latest) comes off, the other stays', JSON.stringify(ids(meal('lunch', 'I logged my lunch twice by accident, take one off', TWICE))) === '["b2"]')
+const twiceLine = meal('lunch', 'I logged my lunch twice by accident, take one off', TWICE)
+check('...and the card says the other stays', twiceLine.kind === 'meal' && /one of the 2 logged; the other stays/.test(twiceLine.line), twiceLine)
+check('"remove the duplicate lunch": one copy', JSON.stringify(ids(meal('lunch', 'remove the duplicate lunch', TWICE))) === '["b2"]')
+check('"undo the last 3 waters": the last three entries as logged, never an assumed amount', JSON.stringify(ids(water('', 'undo the last 3 waters'))) === '["w1","w2","w3"]')
+const three = water('', 'undo the last 3 waters')
+check('...the card names each amount and the real total (1000 ml, not 750)', three.kind === 'water' && /250 ml \+ 500 ml \+ 250 ml = 1000 ml/.test(three.line), three)
+check('"take my last two waters off": the last two', JSON.stringify(ids(water('', 'take my last two waters off'))) === '["w2","w3"]')
+check('"undo the last 5 waters" with three logged: asked, naming what is there', /^I can only see 3 water entries today: /.test(String(ids(water('', 'undo the last 5 waters')))))
+check('"the 500 ml" is an amount, never a count', JSON.stringify(ids(water('', 'take the 500 ml off'))) === '["w2"]')
 
 console.log(`\n${ran} checks ran, ${failures} failed.`)
 if (failures > 0) process.exit(1)

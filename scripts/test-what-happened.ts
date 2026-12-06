@@ -196,7 +196,7 @@ check('...its handler PROPOSES and writes nothing', /proposal:[\s\S]{0,120}kind:
 const rule = chat.slice(chat.indexOf('NEVER CLAIM AN ACTION'), chat.indexOf('NEVER CLAIM AN ACTION') + 4000)
 check('the honesty rule names it, and says a miss is not a rest', /propose_missed_session/.test(rule) && /A miss is not a rest/.test(rule))
 check('the day tools are four, not three', /The four day tools differ/.test(chat) && !/The three day tools differ/.test(chat))
-check('the trigger rule exists', /Trigger propose_missed_session when they tell you a session did NOT happen/.test(chat))
+check('the trigger rule exists', /When they say a session did NOT happen and name nothing in its place and do not call it a rest[^\n]*call propose_missed_session/.test(chat))
 const ui = strip(read('src/components/ChatAssistant.tsx'))
 check('the client builds its card', /buildMissedSessionProposal/.test(ui) && /kind === 'propose_missed_session'[\s\S]{0,200}buildMissedSessionProposal/.test(ui))
 // RE-ANCHORED 15 Sep 2026, when the voice work moved this sentence out of the

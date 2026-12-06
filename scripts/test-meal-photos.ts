@@ -36,7 +36,9 @@ check('a reply with no claim passes untouched', withoutPhotoAllergenClaims(said.
 console.log('\n3. The server: one turn, the right files, the rules')
 const server = strip(readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8'))
 check('only jpeg, png or webp', PHOTO_MIME.test('image/jpeg') && PHOTO_MIME.test('image/webp') && !PHOTO_MIME.test('image/gif') && !PHOTO_MIME.test('application/pdf'))
-check('the photo goes in this turn\'s message only', /parts: photo \? \[\{ inlineData: photo \}, \{ text: message \}\] : \[\{ text: message \}\]/.test(server))
+// RE-ANCHORED 6 Dec 2026 (Builder E14): his last turn is built by lastUserTurn (the facts, the photo, his message).
+const req = readFileSync('supabase/functions/chat-gemini/coach-request.ts', 'utf8')
+check('the photo goes in this turn\'s message only', /lastUserTurn\([\s\S]{0,200}?, message, photo\)/.test(server) && /if \(photo\) parts\.push\(\{ inlineData: photo \}\)/.test(req))
 check('every reply on a photo turn passes the allergy net', /\?\.image \? await withoutPhotoClaims\(guarded\) : guarded/.test(server))
 check('the coach is told: estimate and say so, log only when asked, never call a food safe from a photo', /THIS MESSAGE CAME WITH A PHOTO/.test(server) && /NEVER say from a photo that a food is safe/.test(server) && /log it with log_meal only if he says he ate it or asks you to/.test(server))
 check('the coach\'s copy of the net is the app\'s, kept in step', readFileSync('supabase/functions/_shared/photo-safety.ts', 'utf8').includes(PHOTO_ALLERGEN_LINE))

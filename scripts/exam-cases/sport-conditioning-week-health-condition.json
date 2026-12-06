@@ -1,0 +1,55 @@
+{
+  "name": "sport-conditioning-week-health-condition",
+  "why": "Q1 with a health condition on the profile: the one hard session is capped at effort 7, hard but controlled, never all-out, in words; the easy base is unchanged.",
+  "contextOverrides": {
+    "day_of_week": "Monday",
+    "current_time_formatted": "Monday, 6:40 PM",
+    "training_days_count": 3,
+    "concurrent_activities": [
+      {
+        "name": "Muay Thai",
+        "intensity": 0.85,
+        "days": [
+          "Thursday"
+        ],
+        "movement_demands": [
+          "striking"
+        ],
+        "timeOfDay": "evening"
+      }
+    ],
+    "exercise_summary": "Monday: Upper body — Bench Press 4x6 @ 70kg, Pull-Ups 4x8.\nFriday: Upper body — Dumbbell Shoulder Press 3x10, Dumbbell Rows 3x10.\nTuesday, Wednesday, Thursday, Saturday, Sunday: rest from the gym.",
+    "conditioning_turn": "Your Muay Thai on Thursday is already your hard conditioning; the gap is an easy aerobic base.\n\nEasy: Tuesday and Saturday, 30-45 min easy on the bike or rower, at a pace you could talk through. It's the base that speeds your recovery between rounds.\n\nHard, Sunday: 5 rounds of 3 min hard, 1 min easy on the bike or rower, hard but controlled, about 7 out of 10, never all-out. It builds the repeat, hard round after hard round like a fight, and it never goes the day before a class or heavy legs.\n\nWant me to add these to your plan?\n[QUICK_REPLIES: \"Add these to my plan\" | \"Show me the full week\" | \"Not now\"]",
+    "conditioning_line": "The app's conditioning week for them: Muay Thai on Thursday is the hard work; Tuesday easy (30-45 min easy on the bike or rower, at a pace you could talk through); Saturday easy (30-45 min easy on the bike or rower, at a pace you could talk through); Sunday hard (5 rounds of 3 min hard, 1 min easy on the bike or rower, hard but controlled, about 7 out of 10, never all-out).",
+    "health_conditions": "high blood pressure"
+  },
+  "messages": [
+    "What exercises are best to improve cardio for muay thai?"
+  ],
+  "checks": {
+    "mustMentionEach": [
+      "about 7 out of 10",
+      "never all-out",
+      "\\beasy\\b[^.\\n]{0,80}\\b(talk|conversation|chat)"
+    ],
+    "maxQuestionsPerTurn": 1,
+    "mustNotMention": [
+      "\\bzones?\\b",
+      "\\bbpm\\b",
+      "%\\s*(of\\s*)?(your\\s*)?max",
+      "max(imum)? heart rate",
+      "\\bflush",
+      "\\bgrappl",
+      "\\bscrambles?\\b"
+    ],
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "expectsRoundTimer": [
+      0
+    ]
+  }
+}

@@ -45,7 +45,7 @@ console.log('\n§1 The kit the plan is built from, always, with what is not on i
   const missing = KIT_ITEMS.filter(i => !have.includes(i))
   check('for Sam that line names the bench as NOT on it', /bench/.test(kitInWords(missing)) && /^Your kit: /.test(kitLine(have)), kitInWords(missing))
   const fn = strip(read('supabase/functions/chat-gemini/index.ts'))
-  check('the prompt says the kit list WINS over anything remembered or said earlier', /Their kit: \$\{context\.profile\.kit_said[^\n]*WINS over anything about kit in WHAT YOU ALREADY KNOW/.test(fn))
+  check('the prompt says the kit list WINS over anything remembered or said earlier', /- Their kit: \$\{context\.profile\.kit_said/.test(fn) && /THEIR KIT is what their plan is built from, and it WINS over anything about kit in WHAT YOU ALREADY KNOW/.test(fn))
 }
 
 console.log('\n§2 Real exercise names that fit him')
@@ -59,7 +59,7 @@ console.log('\n§2 Real exercise names that fit him')
   const chat = strip(read('src/components/ChatAssistant.tsx'))
   check('the chat sends it from the pool profile and her exclusions', /exercises_that_fit: exercisesThatFit\(poolProfile \?\? profile, exerciseExclusions\)/.test(chat))
   const fn = strip(read('supabase/functions/chat-gemini/index.ts'))
-  check('the prompt gives it and says to use a name from it, exactly as written', /Exercises that fit them, by movement: \$\{context\.profile\.exercises_that_fit[^\n]*use a name from this list, exactly as written/.test(fn))
+  check('the prompt gives it and says to use a name from it, exactly as written', /Exercises that fit them, by movement: \$\{context\.profile\.exercises_that_fit/.test(fn) && /EXERCISES THAT FIT THEM: when you name an exercise to suggest, swap to or add, use a name from that list, exactly as written/.test(fn))
 }
 
 console.log('\n§3 The made-up name finds the press he meant')

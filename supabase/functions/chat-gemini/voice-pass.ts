@@ -53,6 +53,13 @@ export const MAX_LINES = 4
 export const MAX_SENTENCES_PER_LINE = 2
 export const MAX_CHARS = 520
 
+/** "More detail" (his ruling (B), 6 Dec 2026): the fuller answer he asked for is three to six short points, each with
+ *  its why. The same edit and every one of its checks; only the room is bigger. */
+export const DETAIL_MIN_POINTS = 3
+export const DETAIL_MAX_POINTS = 6
+export const DETAIL_MAX_CHARS = 1500
+export type VoiceMode = 'short' | 'detail'
+
 const MARKER_RE = /\[(?:QUICK_REPLIES|BREAK|LESSON|ACTION):?[^\]]*\]/g
 
 /** The app's markers that carry meaning (buttons, a lesson, an action), in order, exactly as written. [BREAK] is
@@ -77,24 +84,39 @@ export function asksDirectQuestion(userMessage: string): boolean {
   return /\?\s*$/.test(userMessage.trim()) || /^\s*(?:how|what|why|when|where|which|who|whose|should|shall|can|could|is|are|am|do|does|did|will|would|was|were|have|has)\b/i.test(userMessage)
 }
 
+/** He asked for SEVERAL things ("give me some tips", "a few ideas", "what are some ways"): the short answer gives two
+ *  or three, one line each, never one plus a button for the rest (his live report, 6 Dec 2026, "tips" plural). */
+export function asksForSeveral(userMessage: string): boolean {
+  return /\b(?:tips|ideas|ways|options|suggestions|pointers|examples|things (?:i|to)|some (?:exercises|meals|snacks|foods|stretches|drills))\b/i.test(userMessage)
+}
+
 /** She asked HOW to do something, or for the full guide: up to three numbered steps are hers (24 Sep "short steps"). */
 export function isHowTo(userMessage: string): boolean {
   return /\bhow (?:do|to|should|can) i\b|\bform\b|\btechnique\b|\bcues?\b|\bset ?up\b|full form guide/i.test(userMessage)
 }
 
 /** Why this reply is the wrong shape for a text from a coach, or null. */
-export function shapeProblem(text: string, userMessage: string): string | null {
+export function shapeProblem(text: string, userMessage: string, mode: VoiceMode = 'short'): string | null {
   const lines = visibleLines(text)
   const numbered = lines.filter(l => /^\d+[.)]\s/.test(l)).length
   const bullets = lines.filter(l => /^[-•*]\s/.test(l)).length
   if (bullets > 0) return 'a bulleted list'
-  if (numbered > 0 && !isHowTo(userMessage)) return 'a list of options'
-  if (numbered > 3) return 'more than three steps'
-  const prose = lines.filter(l => !/^\d+[.)]\s/.test(l))
-  // A how-to's lead-in and its steps are counted apart: the steps are one shape, not four lines of prose.
-  if (prose.length > MAX_LINES) return 'too many lines'
-  if (prose.some(l => sentences(l) > MAX_SENTENCES_PER_LINE + 1)) return 'a paragraph'
-  if (lines.join(' ').length > MAX_CHARS) return 'too long'
+  if (mode === 'detail') {
+    // The fuller answer: three to six numbered points, a lead-in and at most one closing line around them.
+    if (numbered < DETAIL_MIN_POINTS) return 'fewer than three points'
+    if (numbered > DETAIL_MAX_POINTS) return 'more than six points'
+    if (lines.length - numbered > 2) return 'too many lines around the points'
+    if (lines.some(l => sentences(l.replace(/^\d+[.)]\s+/, '')) > MAX_SENTENCES_PER_LINE + 1)) return 'a paragraph'
+    if (lines.join(' ').length > DETAIL_MAX_CHARS) return 'too long'
+  } else {
+    if (numbered > 0 && !isHowTo(userMessage) && !asksForSeveral(userMessage)) return 'a list of options'
+    if (numbered > 3) return 'more than three steps'
+    const prose = lines.filter(l => !/^\d+[.)]\s/.test(l))
+    // A how-to's lead-in and its steps are counted apart: the steps are one shape, not four lines of prose.
+    if (prose.length > MAX_LINES) return 'too many lines'
+    if (prose.some(l => sentences(l) > MAX_SENTENCES_PER_LINE + 1)) return 'a paragraph'
+    if (lines.join(' ').length > MAX_CHARS) return 'too long'
+  }
   const questions = lines.join(' ').split(/(?<=[.!?])\s+/).filter(s => s.trim().endsWith('?')).length
   if (questions > 1) return 'more than one question'
   return null
@@ -122,7 +144,7 @@ export function safetySentencesOf(draft: string): string[] {
     .filter(s => s && SAFETY_SENTENCE.test(s))
 }
 
-export function voicePrompt(draft: string, userMessage: string, why: string | null): string {
+export function voicePrompt(draft: string, userMessage: string, why: string | null, mode: VoiceMode = 'short'): string {
   return [
     "You edit messages for a fitness and nutrition coach who texts their client. The coach is a sharp, upbeat, grounded training partner: it knows its stuff, has a clear point of view, sounds pleased about real wins, talks like a person, and teaches the reason behind its advice.",
     "YOUR JOB IS TO SHORTEN, NEVER TO FLATTEN. Keep the coach's personality: its reaction to what they said, its opinion (\"do X, not Y\"), its energy about a real win, its turn of phrase. A shorter version that sounds like a form letter is worse than the draft.",
@@ -130,10 +152,17 @@ export function voicePrompt(draft: string, userMessage: string, why: string | nu
     `The coach's draft reply:\n"""\n${draft}\n"""`,
     why ? `Your last version was ${why}. Fix that.` : '',
     'Rewrite the draft as the coach texting. Rules:',
-    '- Two to four short lines, one or two sentences each. Never a block of text. Split into separate texts with a line containing only [BREAK] where it reads better.',
-    '- Keep the answer (or a short reaction to what they said, then the answer), then ONE short reason (the why). Drop repetition, caveats that say the same thing twice, and padding; keep anything that sounds like the coach.',
-    '- If the draft offers several options, make the call: pick the one that suits them best, say why, and mention there are other options. No list of options.',
-    isHowTo(userMessage) ? '- A how-to may stay as up to three short numbered steps.' : '- No lists, no numbered lines, no bullets.',
+    ...(mode === 'detail' ? [
+      '- They asked for MORE DETAIL on the coach\'s last answer, so this is the fuller version: one short lead-in line, then three to six numbered points ("1." to "6."), each one or two sentences with its WHY, then at most one closing line. No bullets, no headers.',
+      '- Keep every point the draft makes that is useful; drop only repetition and padding. Nothing may contradict what the coach already said.',
+    ] : [
+      '- Two to four short lines, one or two sentences each. Never a block of text. Split into separate texts with a line containing only [BREAK] where it reads better.',
+      '- Keep the answer (or a short reaction to what they said, then the answer), then ONE short reason (the why). Drop repetition, caveats that say the same thing twice, and padding; keep anything that sounds like the coach.',
+      asksForSeveral(userMessage)
+        ? '- They asked for several (tips, ideas, ways): keep two or three, one short numbered line each with its why. Never cut them to one and leave the rest behind a button.'
+        : '- If the draft offers several options, make the call: pick the one that suits them best, say why, and mention there are other options. No list of options.',
+      isHowTo(userMessage) ? '- A how-to may stay as up to three short numbered steps.' : asksForSeveral(userMessage) ? '' : '- No lists, no numbered lines, no bullets.',
+    ]),
     '- Start with the answer, or with a reaction to one specific thing they said. Never a stock opener ("Great question", "I hear you", "Awesome"). One exclamation mark is fine on a real win; never stack them.',
     '- At most one question, and only if their answer changes what happens next. Otherwise end on the answer. Never a stock closer ("How does that sound?", "Does that make sense?", "What do you think?"). A suggestion they must agree to ends as one short question naming the thing ("Want me to move it to Thursday?").',
     // THE EXAM RUN OF 3 DEC 2026 (asks 2.24 and warm 2.28, the lowest marks): a fix first, then the question that
@@ -160,7 +189,7 @@ const foodsOf = (t: string) => new Set([...t.replace(MARKER_RE, '').matchAll(new
 export type VoiceCheck = { ok: true; text: string } | { ok: false; why: string }
 
 /** Is the rewrite safe to send in place of the draft? */
-export function checkRewrite(raw: string | null | undefined, draft: string, userMessage: string, refuse?: (t: string) => string | null): VoiceCheck {
+export function checkRewrite(raw: string | null | undefined, draft: string, userMessage: string, refuse?: (t: string) => string | null, mode: VoiceMode = 'short'): VoiceCheck {
   const text = (raw ?? '').replace(/^["“]+|["”]+$/g, '').replace(/^"""\s*|\s*"""$/g, '').trim()
   if (!text) return { ok: false, why: 'empty' }
   if (JSON.stringify(markersOf(text)) !== JSON.stringify(markersOf(draft))) return { ok: false, why: 'changed the app markers' }
@@ -179,7 +208,7 @@ export function checkRewrite(raw: string | null | undefined, draft: string, user
   if (round && JSON.stringify(readRoundSuggestion(visibleLines(text).join('\n'))) !== JSON.stringify(round)) return { ok: false, why: 'lost the round timer' }
   const claim = refuse ? refuse(text) : null
   if (claim) return { ok: false, why: `a claim the checks refuse (${claim.slice(0, 60)})` }
-  const shape = shapeProblem(text, userMessage)
+  const shape = shapeProblem(text, userMessage, mode)
   if (shape) return { ok: false, why: shape }
   return { ok: true, text }
 }
@@ -201,18 +230,19 @@ export async function voicePass(
   userMessage: string,
   call: ((prompt: string) => Promise<string | null>) | null,
   refuse?: (t: string) => string | null,
+  mode: VoiceMode = 'short',
 ): Promise<VoicePassResult> {
   const visible = visibleLines(draft).join(' ')
-  const problem = shapeProblem(draft, userMessage)
-  if (!problem && visible.length <= EDIT_OVER_CHARS) return { reply: draft, source: 'kept' }
+  const problem = shapeProblem(draft, userMessage, mode)
+  if (!problem && (mode === 'detail' || visible.length <= EDIT_OVER_CHARS)) return { reply: draft, source: 'kept' }
   if (mustNotRewrite(draft, userMessage)) return { reply: draft, source: 'skipped', why: 'safety wording' }
   if (/^full form guide$/i.test(userMessage.trim())) return { reply: draft, source: 'skipped', why: 'the full guide was asked for' }
   if (!call) return { reply: draft, source: 'draft', why: 'no editor' }
   let why: string | null = null
   for (let attempt = 0; attempt < 2; attempt++) {
     let raw: string | null = null
-    try { raw = await call(voicePrompt(draft, userMessage, why)) } catch { raw = null }
-    const checked = checkRewrite(raw, draft, userMessage, refuse)
+    try { raw = await call(voicePrompt(draft, userMessage, why, mode)) } catch { raw = null }
+    const checked = checkRewrite(raw, draft, userMessage, refuse, mode)
     if (checked.ok) return { reply: checked.text, source: 'edited' }
     why = checked.why
   }

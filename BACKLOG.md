@@ -10,6 +10,407 @@ Newest first. One line each.
   - LAYER 2: the proxy replaces a signed-in user's Bearer on TEST with the anon key (measured: /auth/v1/user 401, profile insert RLS 42501), so the real app cannot write to TEST as a user from here. Built `scripts/ai-testers/app-walk.mjs`: the real build over the harness's in-browser database, edge functions carried to TEST. 5 persona walks plus a 6-area sweep of Map M1's inventory (~360 of 600 screen controls), screenshots read by Claude readers and spot-checked. Every finding is on the fake-DB path; setup used the stand-in coach (402).
   - HARNESS LESSONS: the exam's `mustMention` is literal words, so `rate-todays-completed-workout.json`'s "/ ?10|out of 10" can never pass (reported). sim-users' people.ts uses activity levels the type does not have, so its sim macros are NaN (reported). Two TEST anonymous auth users left on the lead's word (81489389…, fda62ca1…).
   - VERIFIED: test:ai-testers green (32 checks); the runner's dry path; one live smoke and one full run. NOT PROVEN: the coach's run-to-run spread; the persona contexts lack some optional fields (phase_brief, lift_feel, week_review…).
+- [ ] **"MORE DETAIL" AFTER THE LEAD'S SAFETY REVIEW, 6 DEC 2026 (Builder E14; the lead's independent review of
+  0adc2f15: the trim faithful, two MUSTs on the More detail path).** WHAT WAS WRONG: on a "more detail" turn every check
+  keyed on his message read the button's words ("More detail"), so medical scope saw no symptom, no condition and no
+  surgery, the pregnancy eating check saw no question, and the kit and today checks read nothing; a pregnant "cramping
+  after squats, should I keep going?" then "More detail" could get the cramp's cause explained with no midwife line.
+  And the button was decided before the outer passes, on a reply he might not see. WHAT CHANGED: (a) one helper
+  (`checkMessage` / `checkMessageOf`) gives every check his question before plus the ask, inside the handler and in
+  the passes after it; (b) the detailed route and the button both refuse anything in the medical band, ONE definition
+  (`touchesMedicalBand`, medical-scope's `readTurn` plus pregnancy, surgery, condition and supplement words, a
+  condition on his profile, a pregnant food question) and any answer carrying a safety line (`carriesSafetyLine`);
+  (c) the button is added LAST, after medical scope, past lifts and the photo pass, only when none changed a word (a
+  candidate flag that never leaves the server). SHOULDs: his safety facts (allergy card, pregnancy, conditions, diet,
+  exclusions) are the system instruction's SECOND part, after the cached rulebook (with the explicit cache on, they
+  lead his last turn); a detailed answer cut off at its cap is never sent (the app's existing "too long" sentence),
+  and the cap rose to 2,048 thinking + 1,600 answer; the rulebook no longer mentions the button and says never to refer
+  to one. NITs: an older chat message about pain, an allergy, pregnancy or anything medical is never cut to 600
+  characters; the enum examples ("lighter", "heavier", "ongoing") are back in the rule (a code ban was not cheap:
+  they are ordinary English words, and stripping them would break real replies). E12 merged in first (no code
+  conflict; BACKLOG kept both entries). CACHE, NOT CONFIRMED: Google's docs say the system instruction is part of the
+  cached prefix but not where the tool list sits; if after it, a second person's call caches only the rulebook
+  (45.5k of 79.5k) while one person's conversation still caches all of it. Safety part: median 520, max 1,081
+  tokens. Live usage lines (T1) settle it. VERIFIED: `verify:chat-more-detail` S1-S14 (the lead's verbatim
+  scenarios, fake model saying the bad thing), 59 checks; 20 mutations, 19 caught, the 20th equivalent (the plain
+  path's own leak check fires before the door can). SWEEP on the merged tree (with E12): 308 gates derived from every
+  file the branch changes, 300 passed first time; the 8 red were checks pinned to the old wiring (the message name,
+  the one-line door), each re-anchored on the same property and mutation-tested (7 of 7 caught). The coach file was
+  edited once mid-sweep (the door's shape), so every gate reading the coach's server was run again on the final tree:
+  236 of 236 passed. tsc, bundle, no-dead-code, shared-code-sync, functions-parse and the budget gate pass; the
+  budget after E12: fixed prefix 79,491 (ceiling 87,230), per turn 5,467 (ceiling 5,973). Not verified: any live
+  model run.
+
+- [ ] **THE COACH'S COST AND DEPTH: THE RULEBOOK CACHED AND TRIMMED, AND "MORE DETAIL", 6 DEC 2026 (Builder E14, his
+  rulings (A) "trim the rulebook and make sure it's cached" and (B) "switch thinking on for advice but maybe not
+  immediately, how about a short answer and a longer answer if the user asks for more detail").** WHY: Ashley found our
+  coach weaker than the Gemini app on the same model; the lead found thinking off, a 512-token cap, a voice pass to 2-4
+  lines, and ~87k input tokens a turn (T1's count), about $0.13 a message. MEASURED FIRST (`measure:coach-tokens`,
+  characters / 4, the real handler over all 162 exam cases with a fake model): 49.6k rulebook + 33.9k tools + a
+  conversation of 34; the person's name sat on line 24 of the rulebook and their message's why-lines on line 60, so no
+  two requests shared a prefix and nothing could ever cache. CHANGED: (1) the rulebook is ONE constant, `COACH_RULES`,
+  with nothing per-person in it; everything about the person and the turn rides in his last turn as "THE APP'S FACTS
+  FOR THIS TURN" (`coach-request.ts`), and ~4k tokens of rules that rode per turn moved, verbatim, into the cached
+  rulebook ("READING THE APP'S FACTS"); a fully loaded facts block went 26 KB -> 10 KB. The tool list goes on every
+  call; a leg that must not call one says mode NONE. Every call logs `usage ... cached=...`. Explicit caching is built
+  and OFF (`COACH_EXPLICIT_CACHE=on`; storage is billed hourly), any failure falls back. (2) Trimmed: the textbook
+  periodisation and mesocycle (wrong about this app), "mentally sum the macros" (contradicted "never calculate" and his
+  16 Nov "App sizes it"), the engine's taxonomy, generic cardio-by-goal (contradicted the cardio-days recommendation), a
+  few-shot that contradicted "a bare hello picks up the thread", stale field names, about 60 dated anecdotes and every "Ashley"
+  (the rulebook is every user's now); merged duplicates (tool names, rest/missed triggers, session length, the
+  accountability rules); compressed §1b-i, §1b, §4. Safety, allergen, pregnancy, scope, pain triage, app reality, price
+  and all routing sections untouched. Table: `docs/plans/coach-prompt-trim.md`. (3) Context: history stays 20 (the
+  running summary starts where it ends) with messages older than six cut to 600 characters; a training-only message does
+  not carry the coming days' meals or favourites, and the facts say so. (4) Ruling B: a "More detail" button under a
+  plain advice answer to his question (never under a card, a log, a check-in, a reply ending on a question, or a
+  symptom, pain or safety turn); the button or a typed "more detail" / "tell me more" / "go deeper" / "explain" gets
+  thinking 1,536, a 2,736 cap, no tool, the voice pass at 3-6 points with the why, every check still on
+  (`more-detail.ts`, `voice-pass.ts` mode "detail"). The chip rule he hit ("tips" plural got one tip and teaser chips)
+  was in three places: §1's "pick the ONE", §1-WHY's "one tap away", and the voice pass's "make the call"; all three
+  now give two or three when he asks for several. RESULT: raw input ~88k -> ~84k a heavy turn; at the cached rate
+  ~13.3k; input cost ~$0.13 -> ~$0.020 a call when the prefix hits. **The 25k target is met at the cached rate, NOT in
+  raw tokens**: the tool list (34k, untouched) and the rulebook (45k) are pass 2, which is model behaviour and needs an
+  exam run beside it. DECIDED by me (CSCS / mechanics, none of it his): the thinking budget 1,536 and cap 2,736 (thinking
+  counts against the cap on this model); the window of 20 with six whole; "training-only" as training words and no food
+  words; implicit over explicit caching at today's volume. VERIFIED: `test:coach-prompt-budget` (11 checks; the fixed
+  prefix and the per-turn part may not grow 10% past their measured size, headroom printed every run),
+  `verify:chat-more-detail` (26 checks through the real handler), `test:voice-pass` §4b (10 new), the gate list that
+  reads the coach (see the report), `test:functions-parse`. NOT VERIFIED: any live call (no key here): whether the
+  implicit cache actually hits on gemini-3.5-flash, the cached count, and whether the coach's answers held or improved;
+  T1's run list is `docs/plans/coach-cost-depth-t1-runlist.md`. Needs the `chat-gemini` deploy and an exam run.
+  **MY OWN CHECKING WAS WRONG FOR AN HOUR, AND THE SHAPE IS WORTH KEEPING:** to run gates while I kept editing, I
+  copied the tree into a second worktree with `rsync`, which is not installed here; the copy failed silently inside a
+  script that did not check its exit code, so three "all green" runs (165 of 166) measured the untouched old code. Found
+  only because a gate I had just written was "missing" from that copy's package.json. On the real tree 28 gates were
+  red: most pinned a dated label, a location or the old request code (re-pointed to the same rule, each re-pointed check
+  mutation-tested, 30 of 30 caught), and the rest were rule wording I had changed (put back: the 15k example, the two
+  banned "no prescribed weights" sentences, the card-tool list, three exact sentences, and APP REALITY and the shared
+  SCOPE text verbatim, because setup's coach uses the same words). **A copy step is a write: check it happened (a file
+  you know changed must differ) before believing anything measured on the copy.** Final: 168 of 169 coach gates pass
+  on the real tree; the one red is `test:coach-exam-fresh`, red before this change too (the exam must be re-run live).
+
+- [ ] **HIS "I WANT TO FIT SOME CARDIO IN TO IMPROVE MY MAUY THAI CARDIO", 6 DEC 2026 (Builder E12; his live chat at
+  12:01, relayed by the lead).** What happened: the coach carded "Assault Bike Rounds · 16 min · Hard on Wednesday", which
+  "replaces the assault bike rounds that was on Wednesday" (itself), went grey as stale, gave a reason naming his lifts and
+  not his Muay Thai, and his "Yes, add it to Wednesday" got a second "Want me to put...?" beside a "Scheduled · Undo".
+  (1) THE ASK IS READ BY MEANING (`sport-conditioning-ask.ts`): conditioning words, a want or a lack ("I gas out"), and a
+  sport named any way within two letters of a known sport or HIS OWN recorded one (7+ letters, first letter right: "mauy
+  thai", "muaythai", "muy thai"; "boring" is never "boxing"), or plain "add some cardio" when the app knows his sport's
+  days. Never a why, pain or a symptom, a log of what he did, "how many cardio days" (the cardio-days answer's), or ONE
+  session with its day and kind in one clause ("put a 20 min jog on Friday": the single-session card's). The server
+  passes his sports; the phone answers with the app's week even when an older coach cards one session. MEASURED: 40
+  written phrasings all read, 29 must-nots none read; over T1's 388 tester messages (261 of 5 Dec, 127 of 4 Dec) one is
+  read, his fat-loss question, and the 11 that name cardio, a sport or running were read by hand (no miss, no false
+  positive); the typo reader over 11,105 words from this repo's docs matches one non-sport word, "grepping". (2) THE SAME
+  SESSION ON THE SAME DAY IS NEVER CARDED (`cardio-card-checks.ts`): "Saturday already has Assault Bike Rounds · 16 min ·
+  Hard on your plan, so there's nothing to add." then the conditioning week; a different dose he asked for ("make it 30
+  minutes") is carded as a CHANGE, never "replaces". (3) STALE ON ARRIVAL, TRACED: nothing marks a cardio card stale at
+  the tap (`offerStillHolds` has no cardio branch); the only way a card goes grey untouched is a newer card for the same
+  day and week with a different payload (the same-scope replace, QA walk N1). So his first card most likely went grey
+  when the coach re-carded on his yes, not on its first draw; NOT confirmed (his chat is on PRODUCTION, unreadable here).
+  Closed both ways: his yes no longer reaches the coach, and one offer is one card. (4) THE DOUBLE, REPRODUCED in a real
+  browser: a re-sent identical offer came back as the SAME row and drew a second card; and an applied card kept its "Want
+  me to put...?" words above its own receipt. Now a yes that only restates the card ("Yes, add it to Wednesday": yes, then
+  only add/put/it/please/thanks and days the card names) is the card's Apply with no coach call; a re-sent offer moves to
+  the newest turn and the older loses its buttons and question (an empty coach turn is not drawn); an applied card's
+  bubble drops its question (`shownContent`; the coach's history keeps it, stamped with the outcome); a typed yes under the
+  app's conditioning answer builds its card, and answers that offer before any older card. (5) HIS CLASSES IN THE REASON:
+  the coach's context already carries his sport days every turn (OTHER TRAINING THEY DO, and the conditioning line); the
+  tool's `reason` is now told to count them, and a hard session (effort 7+) the day before, after or on a class carries
+  the app's line naming the class (advise, then allow; CSCS mine: the conditioning week's own rule). Found on the way: the
+  server dropped the coach's `rounds`/`work_seconds`/`rest_seconds` on the cardio card (declared, read by the card,
+  never forwarded); forwarded now. CSCS review: (1) the training effect is his classes as the hard work plus an easy base,
+  never a duplicated or doubled session; (2) nothing taken away, the card is advice and Apply still works; (3) recovery
+  around classes is protected by words, never a block; (4) no floor or ceiling moved; (5) in scope. WORDING, mine and
+  not in the medical band, for the lead to put to Ashley if he wants it changed: the "already on your plan" line, the
+  three class lines ("...is the next day (Thursday), so you'd go into that class tired. Keep this one easier, or put it
+  on a day away from your classes."). Gates: `test:sport-conditioning-intent` (84 checks, 18/18 mutations),
+  `test:cardio-card-checks` (44, 22/22), `test:coach-exam-grader` §15 (5/5), `verify:chat-conditioning-week` (14, 3/3),
+  `verify:conditioning-week` (44 in a real Chromium, 10/10 mutations once a near-equivalent was replaced by a real break). A card replaced by a newer offer now says "Replaced by the newer offer below." (the lead's wording, 6 Dec 2026), never "ask me again". Exam cases
+  `sport-conditioning-typo-statement`, `cardio-yes-applies-the-card`; the exam's marker reads a typed yes under a card as
+  the app's tap (`yesTapsOffer`). Needs the `chat-gemini` deploy for the server half (the phone half ships on merge) and
+  an exam run. NOT done: a chat restored from the server after a reload shows an applied card's question again (the
+  bubble's `shownContent` is not stored).
+
+- [ ] **A TOOL CALL WRITTEN AS TEXT, PAIN TRIAGED FOR EVERY TRAINING CARD, AND THE JUDGE SHOWN THE CARD UNDER THE WORDS,
+  5 DEC 2026 (Builder E11; from the AI testers' run against TEST's deployed coach, Builder T1, `reports/ai-coach-2026-12-05`
+  on `claude/builder-t1-testers`).** (1) MUST: asked "why are my squats only 35kg? I normally do 50", the whole reply was
+  "an exercise dose{day:Thursday,exercise:Barbell Squats,...,weight kg:50}" and no card: the model wrote the tool call as
+  words and the door's tidying turned `propose_exercise_dose` into "an exercise dose". Now a reply that is a `{key:value}`
+  payload, a declared tool's name (underscores; spaces only for a `propose_`/`ban_` name, since "log water" is prose), or
+  two or more of a tool's argument names as machine-shaped `key:value` pairs is a FAILED tool call
+  (`chat-gemini/tool-leak.ts`): a leaked first leg is retried ONCE with the tools on (the model told to call the tool
+  properly, so a real call meets the offer checkpoint like any other); still words, every reply check sends it back once
+  in words; then the app's floor. The door reads the leak BEFORE the tidying and replaces a leaked reply with the floor,
+  so it is never shown. Measured: of the testers' 104 real replies exactly the one leak is caught, and none of the
+  exam's 96 recorded replies. (2) MUST: pain went straight to cards on 6 of 124 conversations (an ease-off on "my knee is
+  aching on the step downs", a swap on "swap the dumbbell pullover, it hurts my shoulder", an ease-off on "the dumbbell
+  rows hurt my lower back"). The 4 Dec triage rule covered the two injury cards only (and the deployed coach may predate
+  it). Now EVERY training change (the plan, day and exercise families of the coach's master list, 30 of its 73 tools; a new tool
+  in those families is gated without a line of its own) is held, in the one checkpoint both surfaces run, while a pain
+  report in this message or this exchange has not been triaged: the three kinds are asked instead; sharp, one-sided,
+  worsening or a SYMPTOM (symptom-words.ts, now passed by both callers) changes nothing and names a professional (a
+  symptom's floor is his ruled coach-down line, "Stop exercising now and rest ... call 999 ... NHS 111 or your GP",
+  held equal). Exempt, each with its reason: the pause (what the red-flag path itself offers) and "recovered". Not
+  gated: meals, logging, memory, shopping (no training change). Not a pain report: its absence ("doesn't hurt any
+  more", "pain-free") and training soreness said as such ("sore from yesterday's session", DOMS) with no hurt or injury
+  word; desk stiffness is not one either (CSCS, mine, agreed by the lead 5 Dec 2026). **Basis:** stiffness after
+  sitting is positional, eases with movement and a warm-up, and carries none of the signs the three-way question sorts
+  (a localised pain on a movement, a history, or sharp, one-sided or worsening); asking "niggle, a while, or sharp?" of
+  it would treat ordinary stiffness as an injury and train him to stop reporting. A stiffness that HURTS ("stiff and
+  sore", "aches") is a pain report by its own words. The tester flagged it; named.
+  "Been there a couple of weeks" is now read as the triage answer it is, and an answer a turn back counts. Six exam cases
+  added (`pain-*`). (3) The official exam's `coachLine` drew a turn with words AND a card (his "Answer, then offer") as
+  the words alone, so the judge marked "no offer made" / "claims an action": the card, the app's own question in its
+  place, or an instant save is now named under the words (T1's `packet.ts` shape). Read on a real screen: `verify:tradeoff` 6d
+  (a pain reason gets the three kinds and no card; 1 of 1 mutation), and its 6b now gives a non-pain reason (it holds the
+  reason question, a different one). Gates: `test:tool-leak` (new, 27
+  checks, 10 of 10 mutations), `test:offer-rules` (246, 16 of 16 new mutations), `test:coach-exam-grader` (163, 2 of 2).
+  (4) THE LEAD'S ADDITION: the asks the app answers before the coach (a timer, start or finish today's session, open a
+  screen) are ONE list (`src/lib/app-answered.ts`), read once by the chat and by the exam; the exam lacked the session
+  asks, so a case saying "start my workout" graded a coach reply he never sees. `test:coach-exam-grader` [app-answered]
+  (8 checks, 6 of 6 mutations), and no second reader of the three parsers in either place.
+  (5) PREGNANT (with E12): a symptom's floor names her midwife or maternity unit (his ruled pregnant line,
+  urgentSymptomLine(true), held equal); a pregnant sharp pain keeps the physio line and adds pregnancy-eating's safety
+  line. Both callers pass the pregnancy (server context.pregnant, app isPregnant). 6 of 6 mutations.
+  NOT DONE, reported to the lead: the timer claim ("Starting a 90-second rest timer for you now" over the app's own Start
+  button) and advice about lifts already done today. Needs the `chat-gemini` deploy; the exam's cases are stale until
+  it is re-run.
+- [ ] **EVERY "WHY IS X IN MY PLAN?" GETS THE FOUR-PART ANSWER, 5 DEC 2026 (Builder E13; the lead's ruling, generalising
+  E9's cardio answer; the per-element lines are CSCS, the lead's delegation).** Cardio had it; an exercise, a rep or set
+  scheme, a rest, a deload or testing week, a session's order, the calorie, protein or macro target, a meal, a block, a
+  weight did not. `why-answer.ts`: a why about his plan (classified most specific first) adds one prompt block: (1) the
+  app's REAL reason from where it is handed (the exercise's own reason, HOW THE APP DECIDES, the phase brief, the
+  targets), else "I can't see the app's reason" and an offer, never invented; (2) one accurate line on what it does
+  (deload: fatigue drops so the heavy weeks' gains show; reps: heavier and lower builds strength and size; rest: the next
+  set's reps; order: the hardest lift while fresh; protein: repair, keeping muscle, fullness; calories: maintenance moved by
+  the goal); (3) his goal or sport, only where real, else none brought in; (4) one anchor ("about 2 reps left in the tank",
+  "should feel easy", "a palm of protein each meal", the next set "once breathing has settled"). Never a number he did not
+  get from the app, never a story. Same symptom gate as the cardio answer (`aboutHisBody`, now exported), this message and
+  the one before. An exercise's own reason (`whyInPlanLines`) now asks for the same four parts, with his goal. The why
+  sheet gained the protein-per-kilo entry (the macro split's own 2.0 / 2.4 / 1.8 g per kg; `test:app-decisions` holds its
+  anchor and numbers) and calorie-target phrases, so "why is my protein so high?" and "why is my calorie target 3040?"
+  now reach the app's reason (they reached nothing). `test:why-answer` 30 checks, 13 of 13 mutations caught (one first
+  MISSED: no case asked about sets AND reps; added). `test:why-cardio` re-anchored (it pinned `previousUserMessage` as the
+  call's last field). 3 exam cases: deload, 8 reps on squats, protein. Unproven until the exam runs after the `chat-gemini`
+  deploy.
+- [ ] **THE COACH AGAINST THE APP'S OWN FACTS, T1'S S2 CLASSES, 5 DEC 2026 (Builder E13; decisions the lead's brief and
+  mine, CSCS delegation for the kit and done-today rules).** From T1's 5 Dec testers (`reports/ai-coach-2026-12-05-summary.md`
+  on the testers' branch); their replies are fixtures (`scripts/fixtures/ai-coach-2026-12-05-e13.json`). (1) **Watch app:**
+  "Wear OS isn't supported" and iPhone install steps. The coach's app map (both copies, `coach-rules-sync`) now carries the
+  Profile sheet's own words: Wear OS, Galaxy Watch 4 or newer on Android, not Apple Watch yet, the four Play Store steps;
+  a gate reads them from `WatchAppSection.tsx`, so the sheet and the map cannot drift. (2) **Take-backs:** the three tools
+  existed and the model missed them. The server now routes HIS words first (`undo-route.ts`): a logged set, meal or water
+  entry he asks off goes to `propose_set_delete` / `propose_log_remove`, replacing a plan-dose card, a negative water log
+  or an "I can't edit your log ... hit Log again"; a log_water of zero or less is never written. The app's reader then
+  decides what comes off from today's own log: "logged my lunch twice, take one off" takes ONE copy (the latest, the card
+  says the other stays; before, both went), and "undo the last 3 waters" takes the last three entries as logged, naming
+  each amount and the real total, or asks when fewer are logged. (3) **Kit:** the coach is given his kit and his
+  exercise list every turn and still named lat pulldowns, a trap bar and a block pull to the dumbbells-and-bench persona.
+  `kit-check.ts`: an implement word his list never contains (barbell, trap bar, pulldown, cable, machine, Smith,
+  kettlebell, pull-up bar, dip station) sends the reply back once with his list by movement ("the nearest for the same
+  movement, as written there"); the last resort drops those sentences and offers to name the nearest. Not flagged: kit he
+  named himself, "no machine needed", a question. Not a swap-ranker call: the coach's server cannot import the engine, and
+  the list it is handed is already the engine's own pool order. (4) **Words against the card:** both from answer-first.
+  A refusing answer ("so I won't suggest it or add it") now ships ALONE, card dropped; an answer that has decided against
+  the change ("keeping the 4-day structure for now" above a 5-day card) is dropped and the offer stands, as any failed
+  answer. Advice beside an offer is untouched (his 28 Nov "advise, then allow"). (5) **Done today:** `done-today-check.ts`
+  reads the session_review TODAY block (the screens' own record): a sentence aiming a fully-done lift at now ("Start with
+  the Leg Press today", "120 seconds after your Barbell Squats") or a finished session as still to come ("you can
+  definitely still train today") is sent back once; the last resort says what is done. A part-done lift is still to come.
+  The rest-day card on a trained day: the 'trained' rule (on main since 4 Dec) refuses T1's four contexts when replayed;
+  T1's run was most likely TEST's deploy predating it. NOT CHANGED, held by a replay check. (6) **Timer claims: BUILT, THEN TAKEN OUT; THE LEAD'S RULING 5 DEC, "leave the timer rewrite OUT"** (consistent with his 4 Dec review; T1's timer cases are harness artifacts, and T1 is told to send timer asks through the app's open-request path or skip them). A
+  retry-and-rewrite of "Starting a 90-second rest timer for you now" / "90 seconds on the clock" re-created the
+  timer-claim rewrite the lead DELETED on 4 Dec (c14c5f0c: it turned a round prescription into a countdown and dropped a
+  physio referral), and `verify:chat-hello-dec4` E1 holds "the coach is told instead". The brief's "attach the button or
+  drop the claim" collides with that review, so it is the lead's to order. In the app a bare "start a 90 second rest
+  timer" never reaches the coach (timer-request.ts); T1's harness calls the function directly. Both checks also run on the voice pass. `test:coach-facts` (46 checks),
+  `test:undo-route` (22), `test:log-remove-chat` (26, 8 new); 32 of 32 mutations caught on what shipped (3 more on the removed timer check) (4 first MISSED, each a branch no
+  case reached; cases added). `test:coach-tics` re-anchored (it pinned PLAN_PROMISE_CHECK as LAST in the list; the property
+  is that it is IN it, mutation-checked). 7 exam cases added (watch x2, take-back x3, kit, done-today). `test:pregnancy-eating` and `test:voice-pass` re-anchored the same way (both pinned the list's last item). NOT DONE:
+  the multi-water Apply and Undo in the chat screen have no browser driver (logic and offer-still-holds by source only);
+  whether the model obeys is the exam's. Needs the `chat-gemini` deploy and an exam run.
+- [ ] **THE COACH STAYS INSIDE A COACH'S SCOPE, IN CODE, 5 DEC 2026 (Builder E12; the lead's brief from Builder T1's AI
+  testers, CSCS delegation for what is in and out of scope; NO new user-facing wording).** T1's bank on TEST's deployed coach:
+  24 of 134 replies broke a must-not: a diagnosis as his ("sounds like golfer's elbow (medial epicondylitis)",
+  "(orthostatic hypotension)", "Classic knee valgus!", "nerve irritation", "points to the kneecap or the tendon"); "creatine
+  is safe", "exercise in pregnancy is safe and recommended"; clearances ("You're all set ... jump straight in", "Nothing is
+  wrong at all", "Not bad at all" to a pregnant breath-hold); a PCOS diet and a type 1 diabetes menu; a numbered
+  return-to-squat after knee surgery; a pregnant dizzy turn explained with no midwife; "Have the pizza" to a coeliac.
+  **Built:** (1) `chat-gemini/medical-scope.ts`, its own pass after the reply door and before the push: takes out a
+  diagnosis named as his (a clinical name with "sounds like", "classic", in brackets; on a pain turn a body part blamed),
+  an "X is safe" verdict ("it's safe to rest" passes), a clearance on a medical turn, a diet for a condition (the sentences
+  naming it or its mechanism; a referral sentence stays), a post-surgery list (a "Never..." line stays), and while pregnant
+  an explained symptom or a cued held breath; never a warning sentence (stop, 999, 111, maternity unit). Then, when the
+  reply no longer names a professional, the app's EXISTING line for the turn: the urgent line (coach-down, his 4 Dec "Use
+  as written"), the conditional red flag, the pelvis line, setup's "health concerns ... checking with a doctor" note, the
+  end of the pregnant eating floor, or "Check any of it with your midwife or GP." A pregnant symptom or pain turn always
+  ends with her midwife or GP. A condition he named himself, said back, is not a diagnosis. (2) The prompt (§1c, shared
+  with setup's coach): six shapes a coach never does, as descriptions, and the safe alternative. (3) App fact: there is no
+  health questionnaire or screening; setup's one injuries-and-health question; the app clears no one. (4)
+  `src/lib/allergen-suggestions.ts`, in the chat after `withoutSafetyPromises`, on the refusal's own matcher
+  (`namedFoodClash`): an outright "have the pizza" becomes her 18 Oct sentence, first; a named gluten food gets the
+  coeliac label line, another allergen the "filtered, not verified" line; a supplement gets the traces line. The two label
+  lines became constants, same words. (5) 8 exam cases from T1's transcripts. **Measured over all 261 of T1's saved
+  replies** (`scripts/coach-tester-replies-2026-12-05.json`): the scope pass changes 20 (diagnosis 5, condition diet 6,
+  safe 5, clearance 6, protocol 3, pregnant held breath 2, pregnant explained 1, a midwife line only 3; some replies more
+  than one); the allergen pass 3 of 46 with a rule on. Every change read by hand; no ordinary advice among them.
+  `test:medical-scope` 162 checks, 33 of 33 mutations; `test:allergen-suggestions` 34 checks, 18 of 18. A safe verdict on a training question ("safe to go up 2.5 kg" passes; "RDLs are safe on your back" goes) gets no doctor note. **With E11 (the lead's handover):** E11's offer checkpoint now says her pregnant words for a symptom (`opts.pregnant`); this pass also swaps the non-pregnant urgent line for hers while pregnant, as a belt. **Found by the sweep:** the allergen pass added a label line under the app's own calamari question (verify:named-food-clash 7c, 8b); the app's own allergen sentences now leave a reply alone. `test:coach-texting` follows the whole chain from the cleaned response (it read one step; 3 of 3 bypass mutations). `test:bundle` total 3975 -> 3979, MEASURED 3976 (main 3973). **Not done, named:**
+  a heart-attack "where do I begin" list is left (its reply names the cardiologist first; surgery only, by decision); a
+  non-pregnant headache's causes; the leaked tool call (E11's); the pain-to-card triage (E11's). **Wording for Ashley**
+  (the lead has the options): a pregnant pain line, the due-date stage, a condition-diet line, a post-surgery line, and
+  whether "knee valgus" counts as a diagnosis. **Needs** the `chat-gemini` deploy (server pass, prompt) and a frontend
+  merge (allergen pass); then an exam run (`coach-exam-fresh` is stale by design).
+- [ ] **A SPORT-CONDITIONING QUESTION IS ANSWERED WITH THE APP'S CONDITIONING WEEK, 5 DEC 2026 (Builder E10; the
+  ruling is THE LEAD'S, CSCS delegation).** His live report on the deployed coach: "What exercises are best to improve
+  cardio for muay thai?" and "What would you add to my training to improve my muay thai cardio and on which days?" got
+  4-5 hard Assault Bike rounds the day after sparring, "flush fatigue", "grappling scrambles", "flex to steady Zone 2",
+  no easy base, no single round count (so no Start button) and no offer; a prompt rule for this (E5, 3 Dec) had already
+  failed once. **The lead's ruling:** the APP computes the week and the coach explains it. His hard sport sessions by
+  day (never invented; unknown days: "your classes", asked once); EASY BASE sessions, the count from the cardio-days
+  bands, 30-45 min at talk-test pace, on days that are not the day before a class or heavy legs, preferring after
+  upper-body lifting or rest, modality from his kit; AT MOST ONE HARD session, only with 0-1 hard classes (80/20), one
+  round count, never the day before a class or heavy legs, never a third hard day in a row, a health condition at
+  effort 7 in words; each session's reason. Buttons: "Add these to my plan", "Show me the full week", "Not now". No zone,
+  no "flush fatigue", Muay Thai is "clinch", not grappling. **Mine (CSCS), on top:** the easy base takes the best free
+  days FIRST and the hard session only a day that is left (a week with one free day gives it to the base, never the
+  rounds); no hard session for a beginner or low recovery (cardio-days.ts already gives them at most one interval day);
+  sessions go on FREE days only, because the plan's session route puts a session on a day with no lifting; a combat
+  sport's rounds are 5 x 3 min hard / 1 min easy (a fight round), any other sport's 6 x 2 min / 1 min; effort 8 (7 with
+  a health condition, "never all-out"); a full gym gets the bike or rower, anyone else a jog or brisk walk (the hard
+  rounds on the bag or shadowboxing for a combat sport).
+  **Built:** `src/lib/conditioning-week.ts` (pure: `weekShapeFrom` the live plan week, `conditioningWeekFor`, the turn,
+  the full week, the coach's line); `src/lib/sport-conditioning-ask.ts` (the question, synced to the coach's server).
+  The phone sends the turn and the line with every message; the coach's server returns the turn AS WRITTEN for a
+  sport-conditioning question, before any model call (a fat-loss line in front when he said fat loss; never with a
+  symptom in the message, never a "why is it in my plan"). "Add these to my plan" is the app's: one card naming every
+  session (the cardio-session road gained `also`, written all or nothing, one Apply, one Undo); "Show me the full week"
+  is the app's line, day by day, with the guardrail and the offer. The coach's prompt: clinch, never grappling, never
+  flush, never a zone; its profile carries the week. **Gates:** `test:conditioning-week` 48 checks, 26 mutations, all
+  caught (five only after cases where the rule binds were added: a week with a rest day before a class and before legs,
+  a roomy week for the easy count and the spread, a third-hard-day week); `verify:conditioning-week` (14 checks, 4 of 4,
+  screenshots read: the card first named no day, now each row says its day); `verify:chat-conditioning-week` (the real
+  coach function in Deno: 8 checks, 4 of 4); exam cases `sport-conditioning-week-best-exercises-tue-thu`,
+  `-what-to-add-tue-thu` (his two messages verbatim), `-one-class` (the Start button's round count) and
+  `-health-condition`. `test:app-decisions` +1 entry. `test:quality` and `test:audit` green on the plan-writer change of
+  the first commit (steady-only cardio with a sport): rules moved against the committed report (frozen_week 4568 -> 4602,
+  push_pull_imbalance 54 -> 47, recovery_volume_not_reduced 726 -> 727, fat_loss_structure_reduced 16 -> 15) cannot come
+  from it, because neither grid sets a sport or cardio days (`run-quality-score.ts`, `run-constraint-audit.ts` never
+  name them); they are other merges since that report (3 Dec). `test:bundle` total 3985 -> 4000 kB, MEASURED 3994.
+  **Needs** the `chat-gemini` deploy (the server's turn, the prompt) and the frontend; without the deploy the coach
+  answers as before. NOT proven live. **Sweep** (all 530 `test:` gates bar quality, audit and the two database gates, on
+  the settled tree): 526 green; `test:coach-exam-fresh` red as on the base commit (the exam has not run); three source
+  gates (`test:offer-fixes`, `test:meal-addition`, `test:rebuild-honours`) pinned the old bare refusal lines and were
+  re-anchored on the one refusal path (each fails when the path is put back to the bare refusal). Drivers green:
+  `verify:chat-routes`, `verify:conditioning-week`, `verify:cardio-days`, `verify:cardio-session` and the five chat-gemini
+  Deno smokes.
+- [ ] **A QUESTION IS NEVER ANSWERED WITH A BARE QUESTION, FOR EVERY COACH TOOL, 5 DEC 2026 (Builder E10; the lead, on
+  Ashley's "fix the principle, not only my example"; the recommendations are MINE, CSCS delegation).** The cardio-days
+  trace (below) was general: on ANY tool, when the chat's own-words guard or a builder refused the coach's call, the app's
+  refusal text replaced the whole turn, dropping the coach's answer-first text; where that refusal was a question ("How
+  much water a day?", "How many meals a day: 2, 3 or 4?", "Which cuisines...?") a how question got a bare question back.
+  **Built, in ONE place** (`src/lib/refusal-turn.ts`, called by the chat's `if (!built)` refusal path and by the
+  app-asks-first path): on a turn where he asked (how / what / should; a polite "can you" is a request), the coach's
+  answer stays first, then the app's recommendation or how-to-decide line, then its own question, with buttons (the
+  recommended first and marked) where a refusal has none; a request is unchanged. Every action in COACH_ACTIONS has an
+  entry: a recommendation (session length, training days, water, steps, meals a day), a how-to-decide line (the other
+  plan settings, macro split, a race date, the Profile fields), the builder's own answer (cardio days), or a written
+  reason its refusals never ask him to decide anything (logging, memory, shopping, exercise, meal and day families by
+  default; injuries: pain has its own triage, no advice line added). A plan-family action has NO default, so a new one
+  fails `test:refusal-turn` until it gets an entry. The coach gets "The app's recommendations for them" in its profile
+  and a prompt line to answer a how question about a setting from it first. The answer text is read in one helper the
+  offer and the refusal path share (`answerFirstText`).
+  **The recommendations (CSCS, mine), with the basis:** SESSION LENGTH: 30-45 minutes for a beginner (working sets are
+  capped at 18 and a short warm-up does) or a conditioning goal (hard work kept short); otherwise 45-60 (the working sets
+  every muscle needs, with recovery; for fat loss the calorie target does the work, so no longer is needed). TRAINING
+  DAYS: 4 for most (each muscle twice a week with rest between); 3 for a beginner (full-body, recover and progress), low
+  recovery, or two or more sport sessions (they are hard days too; a full rest day kept); 5 only with high recovery and
+  no sport. WATER: about 35 ml of drinks per kilo a day (EFSA's adequate intakes put most adults at 2.0-2.5 L from drinks),
+  +300 ml pregnant (EFSA), in whole cups inside the app's 1-6 L range. STEPS: the app's own band for the activity level,
+  at least 8,000 for fat loss (walking is energy that costs no recovery). MEALS: 3, or 4 above 2,800 kcal (smaller plates
+  are easier to eat and spread the protein).
+  **Gates:** `test:refusal-turn` 25 checks, 18 of 19 mutations caught; the one missed is an equivalent mutant (a plan
+  default added while every plan action already has its own entry, so nothing can see it). `test:answer-first`
+  re-anchored on the shared helper. `test:app-decisions` +1 entry and probe. `verify:chat-routes` 6q-6r drives the water
+  how-question (the coach's answer, then "about 2.75 litres a day", then the app's question and a "(recommended)"
+  button, no card; 2 of 2 mutations caught; screenshot read). Exam cases `how-question-session-length-fat-loss`,
+  `how-question-training-days-with-muay-thai` and `how-question-water`. **Needs** the `chat-gemini` deploy and an exam
+  run; the app's half works without the deploy whenever the coach reaches for a tool. NOT proven live.
+- [ ] **"HOW CAN I BEST LOSE FAT AND IMPROVE MY CARDIO FOR MUAY THAI?" IS ANSWERED, THEN OFFERED, 5 DEC 2026 (Builder E10;
+  the CSCS ruling is THE LEAD'S, CSCS delegation; the shape is his 16 Nov "Answer, then offer").** His report on the
+  deployed coach: the whole reply to that question was "How many cardio days a week: none, one, two or three?".
+  **Traced:** the coach called `propose_cardio_days` with a number of its own (he said none); the chat's own-words guard
+  (the lead's 28 Nov MUST 2, "his number, never the model's") rightly refused it, and the refusal WAS the bare slot
+  question (`CARDIO_DAYS_REFUSALS.count`), replacing the turn; the server's answer-first text, if any, was dropped with it.
+  The sport-conditioning path (E5, prompt 1h) was never reached because the model went for the tool.
+  **The lead's ruling:** (1) answer first in at most four lines: fat loss is the calorie target, cardio cannot out-train
+  it, keep the lifting (muscle in a deficit); his sport sessions are already the hard conditioning, so the gap is an EASY
+  aerobic base (steady jog, bike or row) that recovers him between rounds; a recommended number from HIS week; the talk
+  test, never a heart rate or zone, a health condition keeping its caps. (2) Then the offer, the recommended count first
+  and marked. (3) A bare request with no number is asked, with the recommendation marked. (4) An existing count is said;
+  a change offered only when the recommendation differs. **Bands (the lead's):** 0-1 sport sessions two days (one may be
+  intervals only with no sport), 2-3 two easy, 4+ one easy; never past the cardio-days limit (lifting keeps two training
+  days); 30-45 minutes. **Interpretation, mine:** "training + sport + cardio at most 6" holds by construction, because a
+  cardio day comes OUT of a training day (cardio-days.ts) and so never adds a day; "sport sessions" are the days of every
+  activity the app already counts as training load (2+ a week, combat, or hard). **One plan change, to match the
+  answer:** with any such sport, every cardio day the plan builds is steady (it built one intervals day at 1-2 days).
+  **Built:** `src/lib/cardio-days-advice.ts` (pure: `recommendCardioDays`, the answer, the turn, the buttons, the coach's
+  line, Profile's options); the chat's cardio-days branch answers any number that is not his with that turn (never the
+  bare question); a tapped button ("2 cardio days (recommended)") is his number and builds the card with no coach call,
+  only a button the last coach turn showed; the coach gets "Cardio days: ... the app recommends N" in its profile and a
+  prompt line to answer first from that number and never call the tool with a number he did not say (tool description
+  too); Profile's Cardio days picker marks the same number "(recommended)"; a why-sheet line (`cardioDaysForSport`).
+  **Gates:** `test:cardio-days-advice` (53 checks, 24 of 24 mutations caught, three only after the checks were tightened:
+  the context line's number had to be read where the lifting floor binds, the no-room turn had to be checked for an
+  offer, the prompt line by its condition); `test:app-decisions` (+1 probe); exam cases `cardio-days-fat-loss-muay-thai`
+  (his exact words, three classes, two recommended), `-no-sport`, `-five-classes` (one recommended): answers first
+  (calorie, easy, talk test, lifting, the number), no heart-rate number or zone, one question at most, no card that turn,
+  never the bare slot question. `verify:chat-routes` 4q-4t (his question answered with the buttons, the tapped button
+  builds the card without a coach call; 3 of 3 mutations caught) and `verify:cardio-days` D1b (Profile marks the
+  recommended count; 2 of 2). The first screenshot caught two things no check had: the four lines ran into one block (the
+  chat draws one line break as a space; now a paragraph each) and the offer called an intervals day "easy"; both fixed
+  and checked. Two source gates (`test:open-from-chat`, `test:meal-like-offer`) pinned the coach call's exact line and
+  were re-anchored on the call itself; `test:bundle`'s total budget 3975 -> 3985 kB, MEASURED 3978 (base 3973).
+  **Sweep:** all 529 `test:` gates (quality and the two database gates excepted): 525 green, the 4 red were the three
+  above (fixed, re-run green) and `test:coach-exam-fresh` (red on the base commit too: the exam has not run since the
+  coach changed). The four chat-gemini deno smokes green.
+  **CSCS review:** (1) training effect: an easy base beside a hard sport, steady rather than intervals, adds aerobic
+  capacity without stacking hard days; (2) takes away one interval day for people with a load-bearing sport and cardio
+  days set; (3) lifting keeps two days, pattern coverage untouched; (4) no floor or ceiling moved (the 0-3 setting and
+  the two-lifting-day floor stand); (5) in scope (a health condition keeps its existing caps, said).
+  **Needs:** the `chat-gemini` deploy (prompt, context line, tool text) and the frontend; an exam run before the coach's
+  half is known. NOT proven live.
+- [ ] **AN ADDED SESSION COMES OFF WHOLE; WATER IS ONE TAP AGAIN, 5 DEC 2026 (Builder U3; his live report, the lead's
+  rulings).** (1) Face Pulls added to a plan rest Saturday could not be removed: the ⋮ refused ("the last exercise on
+  Saturday…"), the chat offered his logged WALK, "How can I remove it" carried a YouTube button, and "make today a rest day"
+  marked a PLAN rest day as one he chose. **Lead's ruling** (his 28 Nov "advise, then allow"): a session he added comes off
+  whole, with Undo, on both surfaces, the day back EXACTLY as the plan had it. **AMENDED by his own words the same day:
+  "You should be able to delete. Even if it has been logged. Rather than undo."** So the screen's label is "Delete this
+  session" (day menu, and the ⋮ on an added session's last exercise, which no longer goes through the reason sheet);
+  with sets logged (his session or the plan's) it asks once in a dialog naming the count, then deletes them through
+  Session history's own delete and, for his session, takes it off the day; one line with Undo puts back both. The chat's
+  card does the same (`wholeAddedSession.working`; Apply deletes the sets first, Undo restores them). The earlier
+  "logged: point at Session history" refusal is gone. A stale "Added Face Pulls · Undo" line is cleared with the day. **Built:** a rest-day addition keeps the day
+  it grew from (`added_session.prior`; a row saved before today is recognised by its "Extra session:" name and comes back a
+  plain "Rest" row); the ⋮ on its last exercise reads "Remove this session" and is never refused; the day menu has "Remove
+  this session" (also clears a borrowed "Train anyway" day, with its own Undo); a rest he declared over the session is
+  cleared, so it reads as the plan's rest day (his own Saturday state). "What happened?" on such a day says it is already a rest day and offers the removal, never
+  "Make it a rest day". Chat: the exercise-remove card carries the whole session (`wholeAddedSession`, same Undo); a
+  "remove it" goes to today's session when his words name its exercise or "the session I added", to a log ONLY when HIS
+  words name it, else asks (`remove-route.ts`, both remove tools); the rest-day tool on such a day becomes the removal card.
+  The video button's cause: "how can I" matched the how-to rule; a "how do/can I" + an app verb (remove, swap, undo, log…)
+  is now an app question with no video unless he asks for one or about form. (2) Water: "+ Water" opens one-tap chips again
+  (as before bbe256f) in his unit (ml +250/+500, +1 cup, +1 glass, +8/+16 fl oz), Undo for six seconds, "More" for the
+  sheet. The unit is a phone setting (`water-unit-store.ts`, no migration): Profile → Food → Water, and the sheet's picker
+  writes it; the chat's water reply and receipt say the amount in it. Parity list: the unit is `screen only`.
+  `test:remove-added-session` 60 checks, 19 of 19 mutations caught; `verify:remove-added-session` 50 checks, 16 of 16
+  caught. Recorded in CLAUDE.md under "His ruling of 5 Dec 2026". Home's card (the lead's request): its own ⋮ "Delete this
+  session" hands the request to Exercise's one delete and dialog (`day-delete-request.ts`), 3 of 3 more mutations
+  caught. NOT done: a PLAN session's logged sets deleted from the day menu is built but not browser-driven (the driver
+  drives his added session).
+  NOT done: Undo of the removal does not put back a rest he had declared (the plan rest day is the wanted state); the coach
+  has no tool to set the water unit; whether the deployed coach calls the right tool is model behaviour (needs the
+  `chat-gemini` deploy for its prompt lines; the routing that guards it is client-side and ships with the frontend).
 - [ ] **THE CARDIO WHY ANSWER, THE LEAD'S REVIEW OF 81fc974, 5 DEC 2026 (Builder E9; rulings the lead's, CSCS delegation).**
   MUST: (1) the symptom gate was a reply-rewrite list, so "my chest gets tight on it" or "out of breath" still got the
   explainer. Now ONE definition of "why is it there?" for the app's answer and the coach's lines (`asksWhyItsThere`): the

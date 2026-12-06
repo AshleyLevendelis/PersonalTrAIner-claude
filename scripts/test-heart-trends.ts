@@ -128,9 +128,10 @@ async function main() {
   const chat = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
   check('the chat sends the picture as heart_rate_context, hands the flag to the events and the opener, and waits for it before speaking', /heart_rate_context:\s*heartContext/.test(chat) && /recovery:\s*heartRecovery,/.test(chat) && /recovery:\s*heartRecovery && !skip\.recovery/.test(chat) && /setHeartContext\(m\.heartContextForCoach\(picture\)\)/.test(chat) && /!planKnown \|\| !heartLoaded\) return/.test(chat))
   const fn = readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8')
-  const sec = fn.slice(fn.indexOf('HEART RATE (from their watch'), fn.indexOf('HEART RATE (from their watch') + 1400)
+  // RE-ANCHORED 6 Dec 2026 (Builder E14): the facts ride with his message and the rule is in the cached rulebook.
+  const sec = fn.slice(fn.indexOf('- HEART RATE: use it'), fn.indexOf('- HEART RATE: use it') + 1600)
   check('the coach\'s instructions show the facts and say: never a target or zone, never a cause, GP if worried, offer never change',
-    /context\.heart_rate_context/.test(sec) && /NEVER give a heart rate target, zone/.test(sec) && /never name a cause/.test(sec) && /GP/.test(sec) && /OFFER a lighter day/.test(sec), sec.slice(0, 200))
+    /HEART RATE \(from their watch[^\n]*\n\$\{context\.heart_rate_context\}/.test(fn) && /NEVER give a heart rate target, zone/.test(sec) && /never name a cause/.test(sec) && /GP/.test(sec) && /OFFER a lighter day/.test(sec), sec.slice(0, 200))
 
   console.log('\n5. Home and the corner draw them')
   const dash = strip(readFileSync('src/components/Dashboard.tsx', 'utf8'))

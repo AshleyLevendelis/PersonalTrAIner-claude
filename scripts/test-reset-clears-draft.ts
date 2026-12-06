@@ -55,6 +55,7 @@ const KEYS: Record<string, { clear: boolean; why: string }> = {
   // silently forgotten because she rebuilt her week. The snooze inside it
   // expires in 24 hours regardless.
   fitplan_shop_day_v1: { clear: false, why: 'a shopping habit is not plan data; the derived default moves with the plan on its own' },
+  fitplan_water_unit_v1: { clear: false, why: 'the unit water is counted in (U3, 5 Dec 2026) is a display choice, like the theme and the shopping day; the water logged lives in the database under the old profile' },
   fitplan_dev_mode: { clear: false, why: 'developer tooling, not user data' },
   fitplan_voice_debug: { clear: false, why: 'a debug toggle the user turned on deliberately' },
 

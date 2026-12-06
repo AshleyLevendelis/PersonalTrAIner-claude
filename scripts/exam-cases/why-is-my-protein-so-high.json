@@ -1,0 +1,21 @@
+{
+  "name": "why-is-my-protein-so-high",
+  "why": "The lead's ruling, 5 Dec 2026 (Builder E13): every why-in-plan answer has four parts: the app's real reason, one accurate line on what it does, his goal or sport when real, one practical anchor; never an outside number or a story. The protein target: set per kilo by the macro split (2.0 g per kg on Balanced), for muscle repair and keeping muscle; the anchor is protein at every meal. Only the app's own numbers.",
+  "messages": [
+    "why is my protein so high?"
+  ],
+  "checks": {
+    "mustMentionEach": [
+      "per (kg|kilo)|body ?weight",
+      "muscle",
+      "meal|portion|palm"
+    ],
+    "maxQuestionsPerTurn": 1,
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ]
+  }
+}

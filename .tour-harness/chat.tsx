@@ -136,6 +136,7 @@ const iso = (offsetDays: number) => {
 
 // ?diet=nut-free (comma-separated): the person's dietary restrictions, for verify:named-food-clash (runs 7-10, H41).
 // INPUT only: what the profile says she cannot eat; what the app does with it is the app's.
+const SPORT_DAYS = (new URLSearchParams(location.search).get('sport') ?? '').split(',').map(s => s.trim()).filter(Boolean)
 const DIET = (new URLSearchParams(location.search).get('diet') ?? '').split(',').map(s => s.trim()).filter(Boolean)
 // THE ALLERGY CARD (18 Nov 2026): ?allergies=tree nuts:pen:avoid,gluten:coeliac — INPUT only, the app reads it.
 const ALLERGIES = (new URLSearchParams(location.search).get('allergies') ?? '').split(',').map(s => s.trim()).filter(Boolean).map(s => {
@@ -151,7 +152,9 @@ const profile: UserProfile = {
   training_experience: 'intermediate', session_duration_preference: '45-60',
   workout_split_preference: 'upper_lower',
   training_days: DAYS.map((day, i) => ({ day, available: availableIdx.has(i) })),
-  weekly_schedule: {}, dietary_preferences: DIET, concurrent_activities: [],
+  weekly_schedule: {}, dietary_preferences: DIET,
+  // ?sport=Tuesday,Thursday: Muay Thai on those days (the conditioning week, 5 Dec 2026).
+  concurrent_activities: SPORT_DAYS.length > 0 ? [{ name: 'Muay Thai', intensity: 0.85, days: SPORT_DAYS, movement_demands: ['striking'] }] : [],
   allergies: ALLERGIES as never,
   exercise_exclusions: [] as unknown as never, macro_calculation_mode: 'STANDARD_STATIC',
   coaching_persona: 'supportive', recovery_capacity: 'moderate', conditioning_preference: 'tolerate',
@@ -189,6 +192,17 @@ if (SWAP_LIVE) {
     if (i >= 0) d.exercises[i] = { ...d.exercises[i], name: 'Seated Leg Curl' }
   }
   ;(window as unknown as Record<string, unknown>).__week1First = mesocycle[0].days.map(d => d.exercises.find(e => !isMovementPrepRow(e))?.name ?? null)
+}
+// ?cardioOn=Saturday — A CARDIO SESSION ALREADY ON A DAY (6 Dec 2026, his live chat: Wednesday held assault bike rounds
+// and the coach carded the same again). INPUT only: the session on the day; what the chat does with a card for it is the app's.
+const CARDIO_ON = new URLSearchParams(location.search).get('cardioOn')
+if (CARDIO_ON) {
+  for (const w of mesocycle) {
+    const row = w.days.find(d => d.day === CARDIO_ON)
+    const planned = { activity: 'Assault Bike Rounds', duration: 16, targetRpe: 8 }
+    if (row) { row.exercises = []; row.focus = 'Assault Bike Rounds'; row.plannedActivity = planned }
+    else w.days.push({ day: CARDIO_ON, focus: 'Assault Bike Rounds', exercises: [], plannedActivity: planned } as never)
+  }
 }
 resetRandomSource()
 const macros: MacroTargets | null = computeTargets(profile)

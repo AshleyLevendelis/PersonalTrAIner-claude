@@ -99,7 +99,9 @@ check('...and so is "not a big fan of tuna"', JSON.stringify(foodDislikesToAsk('
 // the chat's source can show, that it is called before any offer is built.
 const asksAt = chat.indexOf('appAsksFirst(result.proposal.kind, result.proposal.rawArgs, userSaid)')
 check('the chat asks that function before it builds any offer', asksAt > 0 && asksAt < chat.indexOf("    if (result.proposal && profile.id) {")
-  && /if \(asksFirst && asksFirst\.why !== 'race_date'\) return \{ text: asksFirst\.text, outcome: 'refused' \}/.test(chat.slice(asksAt, asksAt + 300)), asksAt)
+  // Re-anchored 5 Dec 2026: the app's question now goes out through the one refusal path (refusal-turn.ts), which keeps it
+  // whole on a request and puts the coach's answer before it on a question.
+  && /if \(asksFirst && asksFirst\.why !== 'race_date'\) return \{ text: refusalTurn\(\{[^}]*refusal: asksFirst\.text, profile \}\), outcome: 'refused' \}/.test(chat.slice(asksAt, asksAt + 400)), asksAt)
 check('a bare dislike becomes the question before any meal-change card', appAsksFirst('propose_meal_swap', {}, "not really a fan of the salmon you've put in tonight")?.why === 'dislike')
 check('...unless he asked for the change ("swap it")', appAsksFirst('propose_meal_swap', {}, "not a fan of the salmon tonight, swap it for something else") === null)
 check('...and only for an offer that changes a meal', appAsksFirst('propose_exercise_swap', {}, "not really a fan of the salmon you've put in tonight") === null)

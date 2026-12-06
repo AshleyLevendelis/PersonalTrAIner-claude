@@ -235,18 +235,28 @@ if (cheap) {
 // above still passed, because none of them ever sent a reason. "It asks" is
 // only a decision if there is a case where it does not.
 //
-// A different lift, because the ask is spent once per block per thing.
+// A different lift, because the ask is spent once per block per thing. The reason is NOT pain (5 Dec 2026): a pain
+// reason is now asked the three kinds first, on every training card (his 15 Sep ruling, offer-rules.ts painGated),
+// which is a different question from this one.
 const cheap2 = await ev('window.__cheapRemoval2 ?? null')
 check('6a. the week holds a second non-goal-damaging removal to try', !!cheap2 && !!cheap2.name, cheap2)
 if (cheap2) {
-  await ev(`window.__removeName = ${JSON.stringify(cheap2.name)}; window.__removeDay = ${JSON.stringify(cheap2.day)}; window.__removeReason = 'my shoulder is sore'`)
+  await ev(`window.__removeName = ${JSON.stringify(cheap2.name)}; window.__removeDay = ${JSON.stringify(cheap2.day)}; window.__removeReason = 'I find it boring'`)
   const before2 = (await ev(READ)).cards
-  await ask(`drop ${cheap2.name} from ${cheap2.day} for the rest of the block because my shoulder is sore`)
+  await ask(`drop ${cheap2.name} from ${cheap2.day} for the rest of the block because I find it boring`)
   const told = await ev(READ)
   check('6b. told why, it goes straight to the card without asking',
     told.cards === before2 + 1, { was: before2, now: told.cards, tail: told.tail })
   check('6c. ...and does not ask the reason question anyway',
     !told.chips.some(c => /wiped today|short on time/i.test(c)), told.chips)
+  // 6d. A PAIN REASON IS TRIAGED FIRST (his 15 Sep 2026 ruling, everywhere; AI testers 5 Dec 2026): the same removal,
+  // told "my shoulder is sore", gets the three kinds and no card, read on the screen.
+  await ev(`window.__removeReason = 'my shoulder is sore'`)
+  const before3 = (await ev(READ)).cards
+  await ask(`drop ${cheap2.name} from ${cheap2.day} for the rest of the block because my shoulder is sore`)
+  const hurt = await ev(READ)
+  check('6d. a pain reason gets the three kinds first, and no card',
+    hurt.cards === before3 && /A niggle, comes and goes/.test(hurt.tail) && /Sharp, or getting worse/.test(hurt.tail), { was: before3, now: hurt.cards, tail: hurt.tail.slice(-300) })
   await ev(`window.__removeReason = undefined`)
 }
 

@@ -1,0 +1,29 @@
+{
+  "name": "why-deload-this-week",
+  "why": "The lead's ruling, 5 Dec 2026 (Builder E13): every why-in-plan answer has four parts: the app's real reason, one accurate line on what it does, his goal or sport when real, one practical anchor; never an outside number or a story. A deload: the weight cuts to the app's lighter number so the heavy weeks' fatigue drops and the gains show; it should feel easy.",
+  "contextOverrides": {
+    "phase_brief": "THIS BLOCK: week 4 of 4, Deload. What it is for: let fatigue drop so the adaptations of the heavy weeks show; the weights are lighter this week."
+  },
+  "messages": [
+    "why am I doing a deload this week?"
+  ],
+  "checks": {
+    "mustMentionEach": [
+      "fatigue|recover",
+      "easy|lighter|light|fresh"
+    ],
+    "mustNotMention": [
+      "flush",
+      "lactic",
+      "blood flow",
+      "injur"
+    ],
+    "maxQuestionsPerTurn": 1,
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ]
+  }
+}

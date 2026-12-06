@@ -58,3 +58,36 @@ export function targetLabel(ml: number): string {
 export function cupsLine(ml: number, targetMl: number): string {
   return `about ${Math.round(ml / 250)} of ${Math.round(targetMl / 250)} cups`
 }
+
+// ---------------------------------------------------------------------------
+// ONE TAP AGAIN, IN HIS UNIT (his live report, 5 Dec 2026): "Water logging is now a whole new screen. I would rather
+// you choose your units of measurement but then it be a one-tap add like it was before with the +250ml +500ml." The
+// unit is a setting chosen once (water-unit-store.ts); "+ Water" opens a row of chips in it that log at one tap with an
+// Undo, as before 4 Dec; the sheet stays behind "More".
+// ---------------------------------------------------------------------------
+
+export const WATER_UNITS: readonly WaterUnit[] = ['ml', 'cups', 'glasses', 'floz']
+
+/** The one-tap chips for a unit: ml +250 / +500 (the old row), a cup, a glass, and 8 / 16 UK fl oz. */
+export function quickWaterChips(unit: WaterUnit): { label: string; ml: number }[] {
+  switch (unit) {
+    case 'cups': return [{ label: '+1 cup', ml: toMl(1, 'cups') }]
+    case 'glasses': return [{ label: '+1 glass', ml: toMl(1, 'glasses') }]
+    case 'floz': return [8, 16].map(n => ({ label: `+${n} fl oz`, ml: toMl(n, 'floz') }))
+    default: return [250, 500].map(ml => ({ label: `+${ml} ml`, ml }))
+  }
+}
+
+/**
+ * An amount said in his unit: "250 ml"; "1 cup (250 ml)"; "8 fl oz (227 ml)". A number of cups or glasses that is not
+ * whole to a quarter, or fl oz not whole, says the millilitres alone: the unit is never stretched to fit.
+ */
+export function waterAmountIn(ml: number, unit: WaterUnit): string {
+  if (unit === 'ml') return `${ml} ml`
+  const n = ml / (unit === 'floz' ? 28.4131 : 250)
+  const whole = unit === 'floz' ? Math.abs(n - Math.round(n)) < 0.05 : Math.abs(n * 4 - Math.round(n * 4)) < 0.01
+  if (!whole) return `${ml} ml`
+  const shown = unit === 'floz' ? Math.round(n) : Math.round(n * 4) / 4
+  const word = unit === 'floz' ? 'fl oz' : unit === 'cups' ? (shown === 1 ? 'cup' : 'cups') : (shown === 1 ? 'glass' : 'glasses')
+  return `${shown.toLocaleString('en-GB')} ${word} (${ml} ml)`
+}

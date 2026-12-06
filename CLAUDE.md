@@ -1250,6 +1250,12 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   `coach-rhythm` (weeks on plan, which replaced the streak 13 Nov 2026); a missed WEEK gets a chat prefill, not a follow-up
 - It holds its scope — doctor, physio, dietitian at the right moment —
   `starting-out` for the first-timer note; otherwise `UNGUARDED`
+- **And what a rule can see of scope is held in code, since 5 Dec 2026** (T1's testers on the deployed coach: diagnoses,
+  "creatine is safe", "you're all set", a PCOS diet, a post-surgery protocol, a pregnant symptom with no midwife, "Have the
+  pizza" to a coeliac): the coach's server takes such a sentence out and adds the app's EXISTING referral line; a pregnant
+  symptom or pain turn always names her midwife or GP; the chat checks a suggested food against his allergen rules. New
+  wording in this band stays Ashley's. Whether the coach writes the safe version first is the exam's. `test:medical-scope`,
+  `test:allergen-suggestions`. Needs the `chat-gemini` deploy
 - One voice, every time — **half guarded since 15 Sep 2026, and the split is
   the point.** The sentences the APP writes — every card lead, receipt,
   refusal and floor — are held by `coach-voice` (33 checks, 10 mutations) and
@@ -1700,6 +1706,35 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   `test:running-ladder`, `verify:running-day`, `measure:running-personas`, `docs/plans/running.md`. Needs the
   `running_goal` migration, the `chat-gemini` deploy and an exam run
 
+### His rulings of 6 Dec 2026, the coach's cost and depth (Builder E14; `docs/plans/coach-prompt-trim.md`)
+- **(A) "trim the rulebook and make sure it's cached."** The coach's rulebook (`COACH_RULES`) and its tool list are the
+  same bytes on every call for everyone, so Gemini's implicit cache can hit; nothing per-person or per-turn is ever
+  interpolated into the rulebook (the budget gate fails on it, and on the owner's name). His SAFETY FACTS (allergy card,
+  pregnancy, conditions, diet, exclusions) are the system instruction's second part, after the rulebook, so a message
+  never outranks them (the lead's review); everything else about him rides in his last turn as "THE APP'S FACTS FOR
+  THIS TURN", data only, its reading rules in the rulebook; an older chat message about pain, an allergy, pregnancy
+  or anything medical is never cut short; a leg that
+  must not call a tool keeps the tool list and says mode NONE. Every call logs its usage with the cached count.
+  Measured (characters / 4, the real handler): ~88k raw input a heavy turn before, ~84k after, ~13k at the cached rate;
+  about $0.13 a call before, $0.020 when the prefix hits. **A new rule costs every call: the fixed prefix and the
+  per-turn part may not grow past their measured size plus 10%.** Explicit caching is built and off
+  (`COACH_EXPLICIT_CACHE=on`). `test:coach-prompt-budget`, `verify:chat-more-detail` A, E, F, `measure:coach-tokens`.
+  Needs the `chat-gemini` deploy and a live exam run (T1, `docs/plans/coach-cost-depth-t1-runlist.md`)
+- **(B) "switch thinking on for advice but maybe not immediately, how about a short answer and a longer answer if the
+  user asks for more detail."** The default reply is unchanged (no thinking, the short voice pass). A plain advice
+  answer to a question he asked carries a "More detail" button (never under a card, a log, a check-in, a reply ending
+  on a question, or a symptom, pain or safety turn); the button or a typed "more detail" / "tell me more" / "go deeper"
+  / "explain" gets thinking on (2,048), a 3,648-token cap, no tool, and the voice pass at 3-6 points with the why,
+  building on the short answer. Every check still runs, and **reads the question being expanded, never the button's
+  words** (one helper, `checkMessage`); **nothing in the medical band gets the detailed route or the button** (symptoms,
+  pain, pregnancy, surgery, a condition, supplements, a clearance, or a safety line in the answer; medical-scope's own
+  reader); the button is added LAST, after the medical-scope, past-lifts and photo passes, only when none changed a
+  word; a detailed answer cut off at its cap is never sent; the rulebook never mentions the button (the lead's safety
+  review, 6 Dec 2026, `verify:chat-more-detail` S1-S14). **Asked for several ("some tips"), the short answer gives two
+  or three, never one plus a teaser button** (his live example; buttons are what he would say next).
+  `verify:chat-more-detail` B-D, `test:voice-pass`, exam cases `talk-tips-then-more-detail`,
+  `talk-advice-short-then-why-deeper`. Needs the `chat-gemini` deploy and an exam run
+
 ### His rulings of 14 Nov 2026, Sal and Margaret's setups (`docs/audits/onboarding-live-test-2026-11-14.md`)
 - **Setup should get SHORTER, not longer** (his words). **His pick, 14 Nov: "Light trim"** (`docs/plans/shorter-setup.md`
   option 1), with three of his own: **usual meals STAY in setup** (his 11 Nov ruling won over the trim), **the name
@@ -2039,6 +2074,23 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   Reminders and Phone & watch, each opened; the Exercise stop says today and the next six days; the plate stop says to
   set the bar to the handle's weight. `test:app-tour`, `verify:tour-real`
 
+### His ruling of 5 Dec 2026, deleting a session from the day
+- **"You should be able to delete. Even if it has been logged. Rather than undo." (his words, 5 Dec 2026, relayed by the
+  lead)**: "Delete this session" is on the day itself (Exercise's day menu, and the ⋮ on the last exercise of a session
+  he added) and in the chat, logged or not. With sets logged it asks ONCE, naming the count ("Delete Saturday's Face
+  Pulls session, 2 sets logged?"), then deletes the sets through Session history's own delete (his 29 Nov ruling);
+  an Undo line follows as a safety net, never as the way to get rid of it, and he is never steered to a rest day. A
+  session HE ADDED (to a plan rest day) also comes off the day, and the day returns to exactly what the plan had (a
+  plan rest day stays one, and a rest declared over it is cleared). "Make today a rest day" on a plan rest day holding
+  his session says it already is one and offers the delete. A chat "remove it" goes to today's session when his words
+  name it, to a logged walk only when HIS words name the walk. Home's session card has it on its own ⋮, which hands
+  the request to Exercise's one delete and dialog.
+  `test:remove-added-session`, `verify:remove-added-session`
+- **Water is one tap again, in his unit (his live report, 5 Dec 2026: "choose your units of measurement but then it be
+  a one-tap add like it was before with the +250ml +500ml")**: "+ Water" opens chips in the unit (ml +250/+500, a cup,
+  a glass, 8/16 UK fl oz), one tap logs with Undo, "More" opens the sheet; the unit is a phone setting on Profile →
+  Food → Water and in the sheet, and the chat's water receipt says the amount in it. `verify:remove-added-session` D
+
 ### His ruling of 4 Dec 2026, the coach-down safety words
 - **When the coach can't be reached and he describes chest pain, breathlessness, fainting, palpitations, a vision change,
   bleeding or a swollen calf, the app says, as written: "Stop exercising now and rest. If it's severe, or comes with
@@ -2212,6 +2264,31 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   from the rows the card has shown, none for a past day, today's session as the Exercise tab resolves it, his own workout
   never counted as the plan's, a failed read said as "couldn't read". `test:session-review`, four exam cases on one fixture. Needs the
   `chat-gemini` deploy and an exam run
+- **A sport-conditioning question gets the app's conditioning week (the lead's CSCS ruling, 5 Dec 2026, his live report
+  of hard rounds the day after sparring)**: his classes are the hard work; easy 30-45 minute sessions at talking pace on
+  free days, never the day before a class or heavy legs; one hard session (one round count) only with 0-1 classes, never
+  a third hard day in a row, effort 7 with a health condition; the coach's server returns it as written; "Add these to my
+  plan" and "Show me the full week" are the app's. No zone, no "flush", Muay Thai is "clinch". `test:conditioning-week`,
+  `verify:conditioning-week`, `verify:chat-conditioning-week`. Needs the `chat-gemini` deploy
+- **A sport-conditioning ask is read by MEANING, and a yes applies the card it answers (6 Dec 2026, his live "I want to fit
+  some cardio in to improve my mauy thai cardio")**: a statement or a question, his own sport's name within two letters,
+  "add some cardio" when his sport's days are known; never a why, pain, a log, "how many days" or one session with its day
+  and kind. A card never puts the session a day already holds on it ("already on your plan", then the week); a hard one
+  next to a class says so. A yes that only restates the card ("Yes, add it to Wednesday") is its Apply; one offer is one
+  card; an applied card stops asking. `test:sport-conditioning-intent`, `test:cardio-card-checks`,
+  `verify:conditioning-week` 4-7, `verify:chat-conditioning-week` A3-A7, F1. Needs the `chat-gemini` deploy and an exam run
+- **A question is never answered with a bare question, on any coach tool (the lead, 5 Dec 2026, on his "fix the
+  principle")**: when the app refuses the coach's call on a how / what / should turn, the coach's answer stays first, then
+  the app's recommendation (session length, training days, water, steps, meals a day: CSCS, mine) or a how-to-decide line,
+  then its question, the recommended button first. One place (`refusalTurn`); every coach action needs an entry, a new
+  plan-family one fails `test:refusal-turn` until it has one. `verify:chat-routes` 6q-6r. Needs the `chat-gemini` deploy
+- **"How many cardio days should I do?" is answered, then offered (the lead's CSCS ruling, 5 Dec 2026, his report of a
+  bare "How many cardio days a week?")**: fat loss is the calorie target and the lifting stays; his sport is the hard
+  conditioning, so the gap is an easy base; the app's count for his week (two with up to three sport sessions, one with
+  four or more, lifting keeps two days; with a sport every cardio day is steady); the talk test; then the offer, the
+  recommended count first. A tapped count builds the card; Profile's picker marks the same number.
+  `test:cardio-days-advice`, `verify:chat-routes` 4q-4t, `verify:cardio-days` D1b. Needs the `chat-gemini` deploy and an
+  exam run
 - **The answers to "Feeling good for it?" are four, balanced: his ruling 4 Dec 2026, "Four, balanced"** (over "lead with
   a yes" and "two positives"; it narrows the 26 Nov line above): Feeling good · A bit tired · Something hurts · Can't
   today, on the hello, the chat's event and the phone's reminder; "Feeling good" opens today's session (no separate
@@ -3843,8 +3920,9 @@ same six files. Sizes are why it matters: these are not files to read whole.
   its user-facing wording, plus `assembleProfile`, the ONE place answers become
   a profile.
 - `supabase/functions/chat-gemini/index.ts` (~3.4k) — the coach: tool
-  declarations, one handler per tool, and the entire system prompt as one
-  template literal in the middle. `_shared/` holds what the four functions
+  declarations, one handler per tool, the rulebook (`COACH_RULES`, one constant, nothing per-person in it, so it
+  caches) and, in the handler, `turnFacts` (the app's facts for the turn, sent with his message). Request shape and the
+  cache: `coach-request.ts`; "More detail": `more-detail.ts`. `_shared/` holds what the four functions
   agree on; `tool-reply.ts` is the second pass that gives the coach its voice.
 - `src/components/ChatAssistant.tsx` (~4.6k) — the client half of the coach:
   proposal cards, confirm and undo.

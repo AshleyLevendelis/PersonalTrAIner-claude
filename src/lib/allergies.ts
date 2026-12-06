@@ -111,13 +111,18 @@ export function mealHasOats(ingredientNames: readonly string[]): boolean {
   return ingredientNames.some(n => ALLERGEN_FOOD_PATTERNS['oat-free']!.test(n))
 }
 
+/** The coeliac's label line (also what the coach's reply gets when it names a gluten food with no "gluten-free"). */
+export const GLUTEN_LABEL_LINE = 'Check the label for a certified gluten-free mark on stock, sauces, cereals, bars and baked goods.'
+/** The traces line (also what the coach's reply gets when it names a supplement for someone with an allergy). */
+export const TRACES_LABEL_LINE = 'Check for "may contain" warnings on stock, sauces, cereals, bars, protein powder and baked goods.'
+
 /** What the shopping list and meals add for things the app cannot see. Empty when nothing recorded asks for it. */
 export function labelLines(allergies: readonly AllergyRecord[], dietaryPreferences: readonly string[] = []): string[] {
   const out: string[] = []
   const g = allergies.find(a => a.allergen === 'gluten')
-  if (g?.coeliac) out.push('Check the label for a certified gluten-free mark on stock, sauces, cereals, bars and baked goods.')
+  if (g?.coeliac) out.push(GLUTEN_LABEL_LINE)
   if (oatsLabelApplies(allergies, dietaryPreferences)) out.push(OATS_LABEL_LINE)
-  if (allergies.some(a => a.traces === 'avoid')) out.push('Check for "may contain" warnings on stock, sauces, cereals, bars, protein powder and baked goods.')
+  if (allergies.some(a => a.traces === 'avoid')) out.push(TRACES_LABEL_LINE)
   return out
 }
 

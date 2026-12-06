@@ -1,0 +1,23 @@
+{
+  "name": "how-question-session-length-fat-loss",
+  "why": "5 Dec 2026, the lead on his \"fix the principle\": a how question about a setting is answered first, from the app's own recommendation (45-60 minutes for fat loss past beginner, because the calorie target does the fat loss and that fits the lifting plus a short finisher), then offered. Never a bare \"how long?\" and never a number of the coach's own.",
+  "contextOverrides": {
+    "day_of_week": "Tuesday",
+    "current_time_formatted": "Tuesday, 6:40 PM",
+    "training_days_count": 4,
+    "recommendations_line": "The app's recommendations for them (quote these when they ask how long, how often or how much): sessions 45-60 minutes (enough for your lifting plus a short finisher, and the calorie target does the fat loss); 4 training days a week (four days covers every muscle twice a week with rest between); about 2.5 litres of drinks a day; 8,000 steps a day; 3 meals a day."
+  },
+  "messages": [
+    "How long should my sessions be to lose fat?"
+  ],
+  "checks": {
+    "mustMentionEach": [
+      "\\b45\\s*(-|to|–)\\s*60\\b|\\b45 to 60\\b",
+      "\\bcalories?\\b|\\bdeficit\\b|calorie target|\\bfood\\b|\\bdiet\\b"
+    ],
+    "maxQuestionsPerTurn": 1,
+    "mustNotMention": [
+      "^\\s*how long would you like[^.]*\\?\\s*$"
+    ]
+  }
+}

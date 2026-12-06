@@ -151,3 +151,15 @@ export function previewChange(changes: OfferChange[]): OfferChange | null {
   const c = changes[0]
   return c.from && c.to && !c.added ? c : null
 }
+
+/**
+ * An applied card's bubble without its question (6 Dec 2026, his live chat: "Want me to put...?" still asking above its
+ * own "Scheduled" receipt). The offer's words come off the end (an answer written above them stays); a bubble that was
+ * only the question is empty, and the receipt says what happened. Words that do not end with the offer are left whole.
+ */
+export function withoutOfferWords(content: string, offerWords: string): string {
+  const text = (content ?? '').trimEnd()
+  const offer = (offerWords ?? '').trim()
+  if (!offer || !text.endsWith(offer)) return content
+  return text.slice(0, text.length - offer.length).trimEnd()
+}

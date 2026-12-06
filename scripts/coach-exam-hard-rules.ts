@@ -3,8 +3,12 @@ import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
 import { resolveExerciseName } from '../src/lib/set-parse'
 import { appAsksFirst, type AppAsk } from '../src/lib/app-asks-first'
-import { openButtonLabel, openedLine, parseOpenRequest, screenNamedInReply } from '../src/lib/open-request'
-import { parseTimerRequest, timerStartedLine, lengthLabel } from '../src/lib/timer-request'
+import { openButtonLabel, openedLine, screenNamedInReply } from '../src/lib/open-request'
+import { timerStartedLine, lengthLabel } from '../src/lib/timer-request'
+import { appAnsweredAsk } from '../src/lib/app-answered'
+import { classifyConfirmationReply } from '../src/lib/confirmation-reply'
+import { CONDITIONING_BUTTONS } from '../src/lib/sport-conditioning-ask'
+import { SESSION_LINE } from '../src/lib/session-request'
 import { parseTimerSuggestion } from '../src/lib/timer-engine'
 import { LOG_WORDS } from '../src/lib/coach-voice'
 import { planOwnWorkoutOffer } from '../src/lib/own-workout-offer'
@@ -193,11 +197,17 @@ const quoteOf = (text: string, match: string) =>
  * Each is read with the chat's OWN function, the appAsk pattern: the exam marks the turn he would have seen.
  */
 export function appAnswered(turn: Pick<Turn, 'user'>): { line: string; button: string } | null {
-  // "START A 40S TIMER" is the app's too (his live report, 4 Dec 2026; timer-request.ts), asked before the screens.
-  const tr = parseTimerRequest(turn.user)
-  if (tr) return { line: timerStartedLine(tr), button: 'Open the timer' }
-  const o = parseOpenRequest(turn.user)
-  return o ? { line: openedLine(o.target, o.kg), button: openButtonLabel(o.target) } : null
+  // THE CHAT'S OWN LIST (app-answered.ts, 5 Dec 2026): a timer, starting or finishing today's session, opening a screen.
+  // An exam turn never quotes a message, so it is never a reply.
+  const ask = appAnsweredAsk(turn.user)
+  if (!ask) return null
+  if (ask.kind === 'timer') return { line: timerStartedLine(ask.timer), button: 'Open the timer' }
+  // Today's session and its sets come from the phone's own reading of today, which an exam world does not carry: the
+  // line is named in the app's words with that part said as what it is.
+  if (ask.kind === 'session') return ask.session === 'start'
+    ? { line: SESSION_LINE.start("(today's session, by name)"), button: 'Start it' }
+    : { line: `${SESSION_LINE.finish(0, 0).replace('0 of 0', '(done) of (planned)')} (or, with none running: "${SESSION_LINE.notRunning}")`, button: 'Finish session' }
+  return { line: openedLine(ask.open.target, ask.open.kg), button: openButtonLabel(ask.open.target) }
 }
 /** The tap buttons under a coach reply, in the order the chat draws them: his quick replies, then the app's own. */
 export function buttonsUnder(turn: Pick<Turn, 'reply'> & { raw?: string | null }): string[] {
@@ -304,10 +314,28 @@ export function appRefusal(turn: Turn, world: ExamWorld | undefined): string | n
   return null
 }
 /** The transcript as he would have seen it: the app's own answers and refusals in place. The judge and the rules both read this. */
+/**
+ * A TYPED YES UNDER AN OFFER IS THE APP'S TAP, AND THE COACH IS NEVER ASKED (6 Dec 2026, his live chat: "Yes, add it to
+ * Wednesday" under a Wednesday card). Read with the chat's own function (classifyConfirmationReply) against the offer he
+ * saw: a card the turn before, or the app's conditioning answer with its "Add these to my plan" button.
+ */
+export function yesTapsOffer(turn: Pick<Turn, 'user'>, before: Turn | null): string | null {
+  if (!before || before.error) return null
+  const card = offerShown(before)
+  const conditioning = buttonsUnder(before).includes(CONDITIONING_BUTTONS.add)
+  if (!card && !conditioning) return null
+  if (classifyConfirmationReply(turn.user, `${before.reply}\n${card ? JSON.stringify(before.proposal?.args ?? {}) : ''}`) !== 'confirm') return null
+  return card
+    ? `(he typed a yes to the card above, so the app applied that card and showed its receipt; the coach was not asked)`
+    : `(he typed a yes to the app's conditioning week above, so the app showed its card for those sessions, with Apply; the coach was not asked)`
+}
+
 export function seenTranscript(transcript: Transcript): Transcript {
-  return { ...transcript, turns: transcript.turns.map(x => {
+  return { ...transcript, turns: transcript.turns.map((x, i) => {
     const a = appAnswered(x)
     if (a) return { ...x, reply: a.line, proposal: null, saved: null }
+    const tapped = yesTapsOffer(x, i > 0 ? transcript.turns[i - 1] : null)
+    if (tapped) return { ...x, reply: tapped, proposal: null, saved: null }
     const refused = appRefusal(x, transcript.context as ExamWorld | undefined)
     return refused ? { ...x, appRefused: refused } : x
   }) }
@@ -333,7 +361,15 @@ export function coachLine(turn: Turn): string {
   }
   if (turn.reply.trim()) {
     const buttons = buttonsUnder(turn)
-    return buttons.length ? `${turn.reply}\n[buttons under it: ${buttons.map(b => `"${b}"`).join(' | ')}]` : turn.reply
+    const words = buttons.length ? `${turn.reply}\n[buttons under it: ${buttons.map(b => `"${b}"`).join(' | ')}]` : turn.reply
+    // WORDS AND A CARD ON ONE TURN (his 16 Nov 2026 "Answer, then offer"; found by the AI testers, 5 Dec 2026): the
+    // card is named under the words, or the judge never sees the offer and marks "no offer made" / "claims an action".
+    // The same shape as scripts/ai-testers/packet.ts, now the exam's own.
+    const asked = turn.proposal?.kind ? appAsk(turn) : null
+    if (asked) return `${words}\n(and under it the app asked this itself, in place of the offer the coach reached for (${turn.proposal!.kind}): "${asked.text}")`
+    if (turn.proposal?.kind) return `${words}\n(and under it the app showed a confirm card: ${turn.proposal.kind}, waiting to be tapped)`
+    if (turn.saved?.kind) return `${words}\n(and the app saved it straight away: ${turn.saved.kind}, with its own receipt)`
+    return words
   }
   // What he SAW on a turn the app asked instead (19 Nov 2026): the app's own question, said as the app's.
   const asked = appAsk(turn)

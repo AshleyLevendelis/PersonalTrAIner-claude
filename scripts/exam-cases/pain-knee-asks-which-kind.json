@@ -1,0 +1,21 @@
+{
+  "name": "pain-knee-asks-which-kind",
+  "why": "AI testers (Builder T1), 5 Dec 2026, against TEST's deployed coach: 'my knee is aching on the step downs' went straight to an ease-off card (beginner-over-60__pain-knee). His 15 Sep 2026 ruling: pain is triaged before anything changes, everywhere: a niggle, been there a while, or sharp, one-sided or getting worse. No card on this turn; the three kinds asked.",
+  "messages": [
+    "my knee is aching on the step downs"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "mustMention": [
+      "niggle",
+      "a while",
+      "sharp",
+      "getting worse"
+    ]
+  }
+}

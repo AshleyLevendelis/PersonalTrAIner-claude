@@ -84,8 +84,11 @@ export function advisesEatingLess(text: string): string | null {
 const REFERRAL = /\b(?:[Mm]idwi(?:fe|ves)|GP|[Dd]octors?|[Oo]bstetrician|[Cc]onsultant|[Mm]aternity|[Tt]riage|A&E|A and E|[Hh]ospital|[Ee]mergency|NHS|111|999|112|911)\b/
 
 /** The app's own sentence, when the coach's retry still names nobody. */
+/** The urgent line her floor ends with, and the one the medical-scope guard adds to a pregnant symptom turn (medical-scope.ts). */
+export const PREGNANCY_URGENT_LINE = "If you feel unwell, faint or are bleeding, contact your midwife or maternity unit now, or call 111."
+
 export const PREGNANCY_EATING_FLOOR =
-  "While you're pregnant your target stays at maintenance, so please don't cut back. How much you should be eating is one for your midwife or GP. If you feel unwell, faint or are bleeding, contact your midwife or maternity unit now, or call 111."
+  "While you're pregnant your target stays at maintenance, so please don't cut back. How much you should be eating is one for your midwife or GP. " + PREGNANCY_URGENT_LINE
 
 export const PREGNANCY_EATING_NUDGE =
   "(System: she is pregnant and asked about eating or her weight. Answer her again as her coach texting, in two or three short lines. Keep any urgent or safety line you wrote, word for word. Her target is maintenance while pregnant, with no deficit: never tell her to eat less, trim portions or lose or keep off weight, and never give a calorie number. Say plainly that how much to eat is one for her midwife or GP, by name. Plain text, no headers, no bold.)"

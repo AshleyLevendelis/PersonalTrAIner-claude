@@ -93,7 +93,7 @@ const panel = strip(readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8
 check('Exercise re-reads the borrow when the coach makes one', /subscribeBorrowedDay\(\(\) => setBorrowedDayState\(readBorrowedDay\(profileId, today\)\)\)/.test(panel))
 const fn = readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8')
 check('the coach has the tool and a handler that returns its card', /name: "propose_train_today"/.test(fn) && /if \(name === "propose_train_today"\)[\s\S]{0,400}kind: "propose_train_today"/.test(fn))
-check('the coach is told his ruling: offer with the reason, never "I can\'t" alone', /whatever I ask it but give reasons or advise around it/.test(fn) && /"I can't" and "there's nothing to change" are never the whole reply/.test(fn))
+check('the coach is told his ruling: offer with the reason, never "I can\'t" alone', /ASKED FOR SOMETHING THE PLAN ADVISES AGAINST, OFFER IT WITH THE REASON/.test(fn) && /"I can't" and "there's nothing to change" are never the whole reply/.test(fn))
 
 console.log('\n5. The screen\'s "Train anyway": every session, a done one as a repeat, with the reason')
 {
