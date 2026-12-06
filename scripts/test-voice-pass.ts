@@ -173,7 +173,7 @@ async function main() {
 
   console.log('\n5. The coach\'s server uses it')
   const idx = strip(readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8'))
-  check('every non-floor plain reply goes through the pass', /if \(plain\.source !== "floor"\) \{\s*const voiced = await voicePass\(\s*plain\.reply,\s*detailTurn \? \(previousUserMessage \?\? message\) : message,/.test(idx))
+  check('every non-floor plain reply goes through the pass', /if \(plain\.source !== "floor"\) \{\s*const voiced = await voicePass\(\s*plain\.reply,\s*guardMessage,/.test(idx) && /const guardMessage = checkMessage\(message, previousUserMessage/.test(idx))
   check('...with the same claim checks the draft passed', /\(t\) => detectPlanClaim\(t\) \?\? detectTodayClaim\(t, todayFacts\)\?\.sentence \?\? [^\n]*null,/.test(idx))
   // (30 Nov 2026: except a pregnancy eating turn whose edit lost the midwife or GP, which keeps the draft.)
   check('...and what she gets is the pass\'s reply', /finalReply = (?:pregnancyEating && pregnancyEating\.test\(voiced\.reply\) \? plain\.reply : )?voiced\.reply;/.test(idx) && /JSON\.stringify\(\{ reply: finalReply[,} ]/.test(idx))

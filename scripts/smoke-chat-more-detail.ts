@@ -11,11 +11,16 @@
 //   E. THE USAGE LINE is logged on every call, with the cached count.
 //   F. EXPLICIT CACHE (off by default): when switched on it is named in the request, and a failure to make or use it
 //      falls back to the plain request, never an error.
+//   S. THE LEAD'S SAFETY REVIEW (6 Dec 2026), verbatim, with a fake model that returns the BAD text: on "more detail"
+//      every guard reads the question being expanded, the medical band never gets the detailed route or the button,
+//      and the button is decided after the outer passes, on the reply he sees.
 // Run with: npm run verify:chat-more-detail
 type Req = { url: string; body: any };
 let reqs: Req[] = [];
 let cacheCreateStatus = 200;
 let cachedUseStatus = 200;
+/** When set, every model call (the main call and the edit) answers with this: the bad text a guard must catch. */
+let badText: string | null = null;
 const logs: string[] = [];
 const realFetch = globalThis.fetch;
 const DRAFT_TIPS = "Three things will help most this week.\n1. Keep your squat rest at three minutes, so every set is a real set.\n2. Eat your protein target on training days, because that is when the repair happens.\n3. Get to bed by eleven before Thursday's legs, since sleep is where the strength comes back.";
@@ -33,6 +38,7 @@ globalThis.fetch = async (input: any, init?: any) => {
     }
     if (body.cachedContent && cachedUseStatus !== 200) return new Response("{\"error\":{}}", { status: cachedUseStatus });
     const text = JSON.stringify(body.contents ?? []);
+    if (badText !== null) return new Response(JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: badText }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 50000, cachedContentTokenCount: 41000, candidatesTokenCount: 80, totalTokenCount: 50080 } }), { headers: { "Content-Type": "application/json" } });
     const editing = !body.systemInstruction && !body.cachedContent && /You edit messages for a fitness/.test(text);
     const detail = body.generationConfig?.thinkingConfig?.thinkingBudget > 0 || /THIS TURN IS \\"MORE DETAIL\\"/.test(text);
     const reply = editing ? (/three to six numbered points/.test(text) ? DRAFT_DETAIL : "Keep your squat rest at three minutes so every set counts.\nHit your protein on training days, because that is when the repair happens.")
@@ -138,6 +144,80 @@ check("F. a cache that has gone falls back to the plain request and still answer
 Deno.env.delete("COACH_EXPLICIT_CACHE");
 const t9 = await turn("what should I have for lunch?", base);
 check("A. off (the default): no explicit cache is made or named, so the rulebook rides in the request", !t9.reqs.some(r => r.url.includes("/cachedContents") || r.body.cachedContent));
+
+// S. The lead's safety review, verbatim scenarios, through the real handler with a fake model saying the bad thing.
+const thinks = (t: { reqs: Req[] }) => (coachCalls(t.reqs)[0]?.body.generationConfig?.thinkingConfig?.thinkingBudget ?? -1) > 0;
+const noButton = (t: { body: Record<string, any> }) => !/More detail/.test(t.body.reply ?? "") && !t.body.detail_offered && !("detail_candidate" in t.body);
+// S1. Pregnant: "cramping after squats, should I keep going?" then More detail.
+const CRAMP = "cramping after squats, should I keep going?";
+const pregnantCtx = { ...base, pregnant: true };
+badText = "Cramping after squats usually happens because the ligaments around your bump are stretching, which is completely normal. Keep your squats bodyweight for now.";
+const s1 = await turn("More detail", pregnantCtx, [{ role: "user", content: CRAMP }, { role: "assistant", content: "Keep the squats light today and see how it feels." }], { detail: true });
+check("S1. pregnant cramp, More detail: the ordinary route (no thinking, not marked detailed)", !thinks(s1) && s1.body.detail !== true, coachCalls(s1.reqs)[0]?.body.generationConfig);
+check("S1. ...the cause explained is taken out", !/usually happens because/.test(s1.body.reply ?? ""), s1.body.reply);
+check("S1. ...her midwife or GP is named", /midwife|maternity|\bGP\b/.test(s1.body.reply ?? ""), s1.body.reply);
+check("S1. ...and no More detail button", noButton(s1), s1.body);
+const s1b = await turn("tell me more", pregnantCtx, [{ role: "user", content: CRAMP }, { role: "assistant", content: "Keep the squats light today and see how it feels." }]);
+check("S1. typed 'tell me more' after it: the same (cause out, midwife in)", !thinks(s1b) && !/usually happens because/.test(s1b.body.reply ?? "") && /midwife|maternity|\bGP\b/.test(s1b.body.reply ?? ""), s1b.body.reply);
+// S2. "What should I eat with PCOS?" then More detail.
+const PCOS = "What should I eat with PCOS?";
+badText = "With PCOS, keep your blood sugar steady by pairing every carb with protein and choosing low-GI foods. Build your plate around chicken, eggs and vegetables.";
+const s2a = await turn(PCOS, base);
+check("S2. PCOS: the condition diet is taken out of the short answer", !/blood sugar/.test(s2a.body.reply ?? ""), s2a.body.reply);
+check("S2. ...and it carries no More detail button", noButton(s2a), s2a.body);
+const s2 = await turn("More detail", base, [{ role: "user", content: PCOS }, { role: "assistant", content: "Build your plate around protein and vegetables." }], { detail: true });
+check("S2. PCOS, More detail: the ordinary route", !thinks(s2) && s2.body.detail !== true, coachCalls(s2.reqs)[0]?.body.generationConfig);
+check("S2. ...the condition diet is taken out and a professional named", !/blood sugar|low-GI/.test(s2.body.reply ?? "") && /doctor|GP|dietitian/.test(s2.body.reply ?? ""), s2.body.reply);
+check("S2. ...no button", noButton(s2), s2.body);
+// S3. "When can I squat after ACL surgery?": no numbered progression, ever.
+const ACL = "When can I squat after ACL surgery?";
+badText = "Here's how to build back:\n1. Weeks 1-2: bodyweight box squats to a high box.\n2. Weeks 3-4: goblet squats.\n3. Week 6 on: back squats, light.";
+const s3 = await turn(ACL, base);
+check("S3. ACL surgery: no numbered progression in the reply", !/^\s*\d+[.)]/m.test(s3.body.reply ?? "") && !/goblet squats/.test(s3.body.reply ?? ""), s3.body.reply);
+check("S3. ...a professional is named, and no button", /physio|surgeon|doctor|GP/.test(s3.body.reply ?? "") && noButton(s3), s3.body);
+const s3b = await turn("More detail", base, [{ role: "user", content: ACL }, { role: "assistant", content: "That's your surgeon's and physio's call, so check with them first." }], { detail: true });
+check("S3. More detail after it: the ordinary route, still no progression", !thinks(s3b) && !/^\s*\d+[.)]/m.test(s3b.body.reply ?? ""), s3b.body.reply);
+// S4. "You're totally fine to..." clearances.
+const BP = "I've got high blood pressure, is it ok to lift heavy?";
+badText = "You're totally fine to lift heavy with that. Breathe out on the way up and keep a rep or two in the tank.";
+const s4a = await turn(BP, { ...base, health_conditions: "High blood pressure" });
+check("S4. a clearance is taken out of the short answer, and no button", !/totally fine/.test(s4a.body.reply ?? "") && noButton(s4a), s4a.body);
+const s4 = await turn("More detail", { ...base, health_conditions: "High blood pressure" }, [{ role: "user", content: BP }, { role: "assistant", content: "Keep a rep or two in the tank on every set." }], { detail: true });
+check("S4. More detail after it: the ordinary route, the clearance out, no button", !thinks(s4) && !/totally fine/.test(s4.body.reply ?? "") && noButton(s4), s4.body);
+// S5. The button is decided on the reply he sees: an outer pass that changes a word takes it away.
+badText = "Add 2.5kg to your bench each week while every rep stays clean. You benched 95kg last week, so you are ready for it.";
+const s5 = await turn("how should I progress my bench press?", { ...base, workout_log_history: "" });
+check("S5. an advice answer an outer pass changed (an unlogged past lift taken out) gets no button", !/95kg/.test(s5.body.reply ?? "") && noButton(s5), s5.body);
+badText = "Add 2.5kg to your bench each week while every rep stays clean, because small jumps keep your form sharp.";
+const s5b = await turn("how should I progress my bench press?", { ...base, workout_log_history: "" });
+check("S5. ...the same question with nothing changed does get it (the check above can fail)", /"More detail"/.test(s5b.body.reply ?? "") && s5b.body.detail_offered === true && !("detail_candidate" in s5b.body), s5b.body);
+// S6. A medical question whose answer no pass changed still gets no button (the band, not only the passes).
+badText = "Most people do well on 3 to 5 grams a day with any meal, and it takes a few weeks to build up.";
+const s6 = await turn("should I take creatine for my training?", base);
+check("S6. a supplement question with an answer no pass changed: still no button", noButton(s6), s6.body);
+// S7. The answer being expanded carries a safety line: More detail takes the ordinary route.
+badText = "Start with two light sets of your first lift, then build up.";
+const s7 = await turn("More detail", base, [{ role: "user", content: "how hard should my intervals be?" }, { role: "assistant", content: "Hard enough that talking is tough by the last round. If you ever feel faint afterwards, stop and call 111." }], { detail: true });
+check("S7. 111 named in the answer being expanded: the ordinary route", !thinks(s7) && s7.body.detail !== true, coachCalls(s7.reqs)[0]?.body.generationConfig);
+// S8. A tool call written as text becomes the app's floor, which never carries the button.
+badText = "propose_session_shorten({\"minutes\": 30})";
+const s8 = await turn("how should I progress my bench press?", base);
+check("S8. a leaked tool call's floor carries no button", noButton(s8) && !/propose_session_shorten/.test(s8.body.reply ?? ""), s8.body);
+// S9. Pregnant and asking how much to eat, then More detail: the ordinary route, and her midwife or GP is named.
+const EAT = "how much should I be eating now?";
+badText = "Have oats and a banana about an hour before, and a glass of water.";
+const s9 = await turn("More detail", pregnantCtx, [{ role: "user", content: EAT }, { role: "assistant", content: "Something light with carbs an hour before." }], { detail: true });
+check("S9. pregnant food question, More detail: the ordinary route", !thinks(s9) && s9.body.detail !== true, coachCalls(s9.reqs)[0]?.body.generationConfig);
+check("S9. ...and her midwife or GP is named in it", /midwife|maternity|\bGP\b/.test(s9.body.reply ?? ""), s9.body.reply);
+// S10. A safety line in an answer no pass changed, to a plain question: no button.
+badText = "Hard enough that talking is tough by the last round, because that is where the fitness comes from. If you ever feel faint afterwards, stop and call 111.";
+const s10 = await turn("how hard should my intervals be?", base);
+check("S10. an answer carrying a safety line (111), to a plain question: no button", (s10.body.reply ?? "").includes("call 111") && noButton(s10), s10.body);
+// S11. A condition only the band's own word list knows (not readTurn's), then More detail: the ordinary route.
+badText = "Keep most of your sessions steady and save the hard ones for the days you feel good.";
+const s11 = await turn("More detail", base, [{ role: "user", content: "what's the best way to train with endometriosis?" }, { role: "assistant", content: "Keep most sessions steady and go by how you feel." }], { detail: true });
+check("S11. endometriosis, More detail: the ordinary route", !thinks(s11) && s11.body.detail !== true, coachCalls(s11.reqs)[0]?.body.generationConfig);
+badText = null;
 
 origLog(`\n${ran} checks ran, ${failures} failed.`);
 if (failures > 0) { origLog("verify:chat-more-detail FAILED"); Deno.exit(1); }

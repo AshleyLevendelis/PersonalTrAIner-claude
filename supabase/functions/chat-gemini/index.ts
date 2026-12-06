@@ -41,7 +41,7 @@ import { pregnancyWeekLine, PREGNANCY_SAFETY_LINES, dueDateAskLine } from "./pre
 import type { GeminiLegResult, GeminiPart } from "../_shared/gemini-parts.ts";
 import { textOf } from "../_shared/gemini-parts.ts";
 import { coachRequestBody, usageLine, lastUserTurn, explicitCacheFor, forgetExplicitCache, HISTORY_FULL_TURNS, HISTORY_OLD_CHARS, factsForTurn } from "./coach-request.ts";
-import { isMoreDetailAsk, detailAllowed, detailBrief, wantsDetailButton, withDetailButton } from "./more-detail.ts";
+import { isMoreDetailAsk, detailAllowed, detailBrief, checkMessage, checkMessageOf, finishDetailButton, replyOf, DETAIL_CANDIDATE } from "./more-detail.ts";
 import { userNamedFood, isAdviceQuestion, isEvaluationQuestion, statedDurationsMinutes, eventTiming, statedDurationsSeconds, statedCount, statedEffort, statedDistancesKm, statedMinutes, circuitBlocksStated } from "../_shared/message-evidence.ts";
 
 /** The app's own last resort when the coach has no words: it never blames him for the miss. */
@@ -2527,7 +2527,8 @@ async function withoutToolLeak(res: Response): Promise<Response> {
   const leak = toolCallLeak(body.reply, DECLARED_TOOLS);
   if (!leak) return res;
   console.log(`tool-leak door why=${leak}`);
-  return new Response(JSON.stringify({ ...body, reply: TOOL_LEAK_FLOOR, toolLeak: true }), { status: res.status, headers: res.headers });
+  const { [DETAIL_CANDIDATE]: _dropped, ...rest } = body as Record<string, unknown>;
+  return new Response(JSON.stringify({ ...rest, reply: TOOL_LEAK_FLOOR, toolLeak: true }), { status: res.status, headers: res.headers });
 }
 
 async function withoutPhotoClaims(res: Response): Promise<Response> {
@@ -3249,14 +3250,21 @@ Deno.serve(async (req: Request) => {
   const turnStart = Date.now();
   const request = req.method === "POST" ? await req.clone().json().catch(() => null) : null;
   // ...and a sentence quoting a past lift his logged sets do not hold leaves it too (past-performance.ts).
-  const lifts = await guardPastLifts(await cleanCoachResponse(await handleChatRequest(req), ticContextOf(request)), (request as { context?: { workout_log_history?: unknown } } | null)?.context?.workout_log_history);
+  // Every pass outside the handler reads the question being expanded on a "more detail" turn (checkMessageOf).
+  const asked = checkMessageOf(request);
+  const door = await cleanCoachResponse(await handleChatRequest(req), { ...ticContextOf(request), userMessage: asked });
+  const beforeGuards = await replyOf(door);
+  const lifts = await guardPastLifts(door, (request as { context?: { workout_log_history?: unknown } } | null)?.context?.workout_log_history);
   // THE COACH STAYS INSIDE A COACH'S SCOPE (5 Dec 2026, the AI testers: diagnoses, "creatine is safe", "you're all
   // set", a PCOS diet, a post-surgery protocol, a pregnant symptom with no midwife). Its own pass after the reply door,
   // so the push below carries it too (medical-scope.ts).
-  const guarded = await withinMedicalScopeResponse(lifts, request);
+  const guarded = await withinMedicalScopeResponse(lifts, request, asked);
   // A PHOTO NEVER MAKES A FOOD ALLERGY-SAFE (17 Nov 2026): on a turn with a photo, a "safe" / "X-free" sentence leaves
   // the reply and the app's own line is said instead (_shared/photo-safety.ts). Every other turn passes untouched.
-  const res = (request as { image?: unknown } | null)?.image ? await withoutPhotoClaims(guarded) : guarded;
+  const photoChecked = (request as { image?: unknown } | null)?.image ? await withoutPhotoClaims(guarded) : guarded;
+  // "MORE DETAIL" IS OFFERED LAST (the lead's safety review, 6 Dec 2026): only when no pass above changed a word of the
+  // reply, and only on a question outside the medical band (more-detail.ts).
+  const res = await finishDetailButton(photoChecked, beforeGuards, request);
   if (request && (request as { placeholder_id?: unknown }).placeholder_id) {
     const job = (async () => {
       const body = await res.clone().json().catch(() => null);
@@ -3406,6 +3414,9 @@ Write the updated summary: at most 10 short lines, each starting "- ". Keep only
     const previousUserMessage: string | null = Array.isArray(history)
       ? ([...history].reverse().find((t: { role?: unknown; content?: unknown }) => t?.role === "user" && typeof t.content === "string")?.content as string | undefined) ?? null
       : null;
+    // THE QUESTION EVERY CHECK READS (the lead's safety review of "More detail", 6 Dec 2026): on a "more detail" turn
+    // his message is the button's words, so every check keyed on what he said reads the question being expanded.
+    const guardMessage = checkMessage(message, previousUserMessage, body?.detail === true);
     const whyReply = whyInPlanReply(message, context.why_in_plan, typeof context.day_of_week === 'string' ? context.day_of_week : null, previousUserMessage);
     if (whyReply) {
       return new Response(JSON.stringify({ reply: whyReply }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -3568,7 +3579,7 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
     // detail", gets the fuller answer: thinking on, a bigger output cap, no tool, the voice pass at three to six points.
     // Never on a symptom or safety turn: that one gets the ordinary reply.
     const priorCoachReply: string | null = Array.isArray(history) ? ([...history].reverse().find((t: { role?: string; content?: unknown }) => t && t.role === "assistant" && typeof t.content === "string" && t.content.trim() !== "")?.content as string | undefined) ?? null : null;
-    const detailTurn = isMoreDetailAsk(message, body?.detail === true) && detailAllowed(message, previousUserMessage, priorCoachReply);
+    const detailTurn = isMoreDetailAsk(message, body?.detail === true) && detailAllowed(message, previousUserMessage, priorCoachReply, { pregnant: context.pregnant === true, healthConditions: typeof context.health_conditions === "string" ? context.health_conditions : null });
     if (detailTurn) console.log("more-detail turn");
     const contents: Array<{ role: string; parts: Array<{ text: string }> }> = [];
 
@@ -3656,7 +3667,7 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
         : typeof context.workout_logged_today === "boolean" ? (context.workout_logged_today || cardioToday) : null,
       dayName: typeof context.day_of_week === "string" ? context.day_of_week : null,
       clock: typeof context.current_time_formatted === "string" ? (/\d{1,2}:\d{2}\s*[AP]M/i.exec(context.current_time_formatted)?.[0] ?? null) : null,
-      userMessage: typeof message === "string" ? message : null,
+      userMessage: guardMessage,
     };
     // The refusal reason carries the claim ("part_of_day:evening: <sentence>"), so the retry can name
     // exactly what was wrong without any state shared between the test and the nudge.
@@ -3701,7 +3712,7 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
     let kitMisses: KitMiss[] = [];
     const COACH_FACT_CHECKS: ReplyCheck[] = [
       {
-        test: (t: string) => { kitMisses = kitHeLacks(t, fitList, message); if (kitMisses.length > 0) kitFloorText = kitFloor(t, kitMisses); return kitMisses.length > 0 ? kitMisses.map(m => m.kit).join(", ") : null; },
+        test: (t: string) => { kitMisses = kitHeLacks(t, fitList, guardMessage); if (kitMisses.length > 0) kitFloorText = kitFloor(t, kitMisses); return kitMisses.length > 0 ? kitMisses.map(m => m.kit).join(", ") : null; },
         nudge: () => kitNudge(kitMisses, fitList ?? ""),
         get floor() { return kitFloorText; },
       },
@@ -6184,7 +6195,7 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
     // A PREGNANT USER'S EATING QUESTION NAMES HER MIDWIFE OR GP (his 15 Nov 2026 "Maintenance + midwife"; the exam run of
     // 30 Nov 2026 sent the generic "I got ahead of myself" line instead). Checked first, never on a turn where she
     // describes a symptom, and its sentence replaces any refusal's last resort on that turn (pregnancyLastResort).
-    const pregnancyEating = pregnancyEatingCheck(context.pregnant, message);
+    const pregnancyEating = pregnancyEatingCheck(context.pregnant, guardMessage);
     const plain = pregnancyLastResort(await resolvePlainReply({
       contents,
       firstParts: parts,
@@ -6207,9 +6218,9 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
     if (plain.source !== "floor") {
       const voiced = await voicePass(
         plain.reply,
-        detailTurn ? (previousUserMessage ?? message) : message,
+        guardMessage,
         (prompt) => coachShortLine(prompt, detailTurn ? 9000 : 6000, { maxTokens: detailTurn ? 1000 : 500, temperature: 0.6 }),
-        (t) => detectPlanClaim(t) ?? detectTodayClaim(t, todayFacts)?.sentence ?? kitHeLacks(t, fitList, message)[0]?.sentence ?? doneTodayMiss(t, doneToday) ?? null,
+        (t) => detectPlanClaim(t) ?? detectTodayClaim(t, todayFacts)?.sentence ?? kitHeLacks(t, fitList, guardMessage)[0]?.sentence ?? doneTodayMiss(t, doneToday) ?? null,
         detailTurn ? "detail" : "short",
       );
       if (voiced.source !== "kept") console.log(`voice-pass source=${voiced.source}${voiced.why ? ` why=${voiced.why}` : ""}`);
@@ -6217,11 +6228,11 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
       finalReply = pregnancyEating && pregnancyEating.test(voiced.reply) ? plain.reply : voiced.reply;
     }
 
-    // THE "MORE DETAIL" BUTTON goes under a short advice answer (more-detail.ts decides which), never under a floor.
-    const offerDetail = !detailTurn && plain.source !== "floor" && wantsDetailButton(finalReply, message, previousUserMessage);
-    if (offerDetail) finalReply = withDetailButton(finalReply);
+    // THE "MORE DETAIL" BUTTON may go under a short answer, never under a floor or a detailed one. Whether it does is
+    // decided LAST, on the reply he sees, after the medical-scope and the other outer passes (finishDetailButton).
+    const detailCandidate = !detailTurn && plain.source !== "floor";
     return new Response(
-      JSON.stringify({ reply: finalReply, ...(detailTurn ? { detail: true } : {}), ...(offerDetail ? { detail_offered: true } : {}) }),
+      JSON.stringify({ reply: finalReply, ...(detailTurn ? { detail: true } : {}), ...(detailCandidate ? { [DETAIL_CANDIDATE]: true } : {}) }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (err) {
