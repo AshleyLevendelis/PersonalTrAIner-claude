@@ -2,6 +2,14 @@
 
 Newest first. One line each.
 
+- [ ] **THE CONDITIONING WEEK'S ADD BUTTON MATCHES ITS QUESTION, 6 DEC 2026 (Builder E12; Builder T1's finding, relayed
+  by the lead).** With one session the turn asked "Want me to add it to your plan?" over a button "Add these to my plan".
+  Now the button says "Add it to my plan" for one session and "Add these to my plan" for more, in the answer and the full
+  week; the chat, a typed yes and the exam's marker accept either. The harness's own Tue/Thu week is one session, so the
+  driver now reads the label off the question. `test:conditioning-week` (54 checks, 6/6 mutations),
+  `verify:conditioning-week` §1, §9 (49 checks, 3/3), `test:coach-exam-grader` §15 (1/1). Needs no deploy for the button
+  (phone side); the coach's server copy is synced but unused for buttons.
+
 - [ ] **"MORE DETAIL" AFTER THE LEAD'S SAFETY REVIEW, 6 DEC 2026 (Builder E14; the lead's independent review of
   0adc2f15: the trim faithful, two MUSTs on the More detail path).** WHAT WAS WRONG: on a "more detail" turn every check
   keyed on his message read the button's words ("More detail"), so medical scope saw no symptom, no condition and no

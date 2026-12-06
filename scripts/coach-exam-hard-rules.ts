@@ -7,7 +7,7 @@ import { openButtonLabel, openedLine, screenNamedInReply } from '../src/lib/open
 import { timerStartedLine, lengthLabel } from '../src/lib/timer-request'
 import { appAnsweredAsk } from '../src/lib/app-answered'
 import { classifyConfirmationReply } from '../src/lib/confirmation-reply'
-import { CONDITIONING_BUTTONS } from '../src/lib/sport-conditioning-ask'
+import { isConditioningAdd } from '../src/lib/sport-conditioning-ask'
 import { SESSION_LINE } from '../src/lib/session-request'
 import { parseTimerSuggestion } from '../src/lib/timer-engine'
 import { LOG_WORDS } from '../src/lib/coach-voice'
@@ -322,7 +322,7 @@ export function appRefusal(turn: Turn, world: ExamWorld | undefined): string | n
 export function yesTapsOffer(turn: Pick<Turn, 'user'>, before: Turn | null): string | null {
   if (!before || before.error) return null
   const card = offerShown(before)
-  const conditioning = buttonsUnder(before).includes(CONDITIONING_BUTTONS.add)
+  const conditioning = buttonsUnder(before).some(isConditioningAdd)
   if (!card && !conditioning) return null
   if (classifyConfirmationReply(turn.user, `${before.reply}\n${card ? JSON.stringify(before.proposal?.args ?? {}) : ''}`) !== 'confirm') return null
   return card

@@ -247,7 +247,7 @@ import { cardioDaysContextLine, cardioDaysTurn, readCardioDaysChip } from '@/lib
 import { recommendationsContextLine, refusalTurn } from '@/lib/refusal-turn'
 import { conditioningContextLine, conditioningFullWeek, conditioningTurn, conditioningWeekFor, weekShapeFrom } from '@/lib/conditioning-week'
 import { alreadyPlannedLine, hardNextToClass, sameSessionOnDay } from '@/lib/cardio-card-checks'
-import { CONDITIONING_BUTTONS, asksSportConditioning } from '@/lib/sport-conditioning-ask'
+import { CONDITIONING_BUTTONS, asksSportConditioning, isConditioningAdd } from '@/lib/sport-conditioning-ask'
 
 /** The app's own kind for "Add these to my plan" under its conditioning answer; built as a cardio-session card. */
 const CONDITIONING_WEEK_KIND = 'app_conditioning_week'
@@ -8943,7 +8943,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     // A NEWER OFFER OF THE APP'S OWN, MADE IN WORDS WITH BUTTONS (the conditioning week's "Add these to my plan"), is the
     // one a bare yes answers, never an older card further up (6 Dec 2026).
     const lastAssistantIdx = messages.map(m => m.role).lastIndexOf('assistant')
-    const newerWordOffer = !reply && lastAssistantIdx > answeredIdx && [...(messages[lastAssistantIdx]?.quickReplies ?? []), ...extractQuickReplies(messages[lastAssistantIdx]?.content ?? '')].includes(CONDITIONING_BUTTONS.add)
+    const newerWordOffer = !reply && lastAssistantIdx > answeredIdx && [...(messages[lastAssistantIdx]?.quickReplies ?? []), ...extractQuickReplies(messages[lastAssistantIdx]?.content ?? '')].some(isConditioningAdd)
     const openPendingIdx = newerWordOffer ? -1 : answeredIdx
     if (openPendingIdx !== -1) {
       // A yes that restates the card ("Yes, add it to Wednesday") is read against that card's own words.
@@ -9099,8 +9099,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     // A TYPED YES TO THAT OFFER IS THE SAME TAP (6 Dec 2026): "yes" or "yes, add them" under the app's conditioning answer
     // builds its card; it had gone to the coach, which carded one session for one day.
     const lastChips = lastCoach ? [...(lastCoach.quickReplies ?? []), ...extractQuickReplies(lastCoach.content)] : []
-    const conditioningAdd = !!lastCoach && lastChips.includes(CONDITIONING_BUTTONS.add)
-      && (userText === CONDITIONING_BUTTONS.add || (!reply && classifyConfirmationReply(userText, lastCoach.content) === 'confirm'))
+    const conditioningAdd = !!lastCoach && lastChips.some(isConditioningAdd)
+      && ((isConditioningAdd(userText) && lastChips.includes(userText)) || (!reply && classifyConfirmationReply(userText, lastCoach.content) === 'confirm'))
     try {
       const result: ChatApiResponse = cardioChip !== null
         ? { reply: '', proposal: { kind: 'propose_cardio_days', rawArgs: { days: cardioChip } } } as ChatApiResponse

@@ -735,6 +735,9 @@ console.log('\n15. A typed yes under an offer is the app\'s tap')
   const words = { user: 'q', reply: 'Want me to add these to your plan?', raw: 'Want me to add these to your plan?\n[QUICK_REPLIES: "Add these to my plan" | "Show me the full week" | "Not now"]', proposal: null }
   if (/conditioning week/.test(yesTapsOffer({ user: 'Yes, add them' }, words as never) ?? '')) pass('a yes under the app\'s conditioning answer is the app\'s card')
   else fail('a yes under the conditioning answer was the coach\'s', yesTapsOffer({ user: 'Yes, add them' }, words as never))
+  const one = { ...words, reply: 'Want me to add it to your plan?', raw: 'Want me to add it to your plan?\n[QUICK_REPLIES: "Add it to my plan" | "Show me the full week" | "Not now"]' }
+  if (/conditioning week/.test(yesTapsOffer({ user: 'Yes, add it' }, one as never) ?? '')) pass('...and under its one-session answer ("Add it to my plan")')
+  else fail('a yes under the one-session conditioning answer was the coach\'s', yesTapsOffer({ user: 'Yes, add it' }, one as never))
   if (yesTapsOffer({ user: 'yes' }, { user: 'q', reply: 'Good work today.', proposal: null } as never) === null) pass('a yes under plain words is the coach\'s')
   else fail('a yes with no offer above was taken as a tap')
 }
