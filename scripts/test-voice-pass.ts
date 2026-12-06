@@ -16,7 +16,7 @@
  *   5. The coach's server uses it on every non-floor plain reply.
  */
 import { readFileSync } from 'node:fs'
-import { asksDirectQuestion, shapeProblem, voicePass, checkRewrite, voicePrompt, markersOf, mustNotRewrite, safetySentencesOf, EDIT_OVER_CHARS } from '../supabase/functions/chat-gemini/voice-pass'
+import { asksDirectQuestion, shapeProblem, voicePass, checkRewrite, voicePrompt, markersOf, mustNotRewrite, safetySentencesOf, EDIT_OVER_CHARS, asksForSeveral } from '../supabase/functions/chat-gemini/voice-pass'
 
 let ran = 0, failures = 0
 const check = (label: string, ok: boolean, extra?: unknown) => {
@@ -152,12 +152,31 @@ async function main() {
   check('...one that merges it into prose is refused: the Start button would go', (checkRewrite(merged, sportDraft, 'q') as { why?: string }).why === 'lost the round timer', checkRewrite(merged, sportDraft, 'q'))
   check('...and the editor is told to keep it on its own line', /stays on its own line, its numbers unchanged/.test(voicePrompt(sportDraft, 'q', null)))
 
+  console.log('\n4b. "More detail" and "some tips" (his rulings of 6 Dec 2026)')
+  {
+    const TIPS = 'give me some tips to get the most out of my training this week'
+    const three = 'Three that will help.\n1. Rest three minutes on squats, so every set is a real set.\n2. Eat your protein on training days, because that is when repair happens.\n3. Sleep before legs, since that is where strength comes back.'
+    check('"some tips" asks for several; a plain question does not', asksForSeveral(TIPS) && asksForSeveral('any ideas for a quick breakfast?') && !asksForSeveral('is cardio before lifting ok?'))
+    check('...so two or three numbered tips are the right shape for it', shapeProblem(three, TIPS) === null, shapeProblem(three, TIPS))
+    check('...while the same list answering one question is still a menu', shapeProblem(three, 'is cardio before lifting ok?') === 'a list of options')
+    check('...and the edit is told to keep them, never cut to one plus a button', /keep two or three, one short numbered line each/.test(voicePrompt(three, TIPS, null)) && !/make the call: pick the one/.test(voicePrompt(three, TIPS, null)))
+    const four = three + '\n4. Add a rep a week, because small jumps keep progress going.'
+    check('a detailed answer is three to six points', shapeProblem(four, TIPS, 'detail') === null && shapeProblem(three.split('\n').slice(0, 3).join('\n'), TIPS, 'detail') === 'fewer than three points', shapeProblem(four, TIPS, 'detail'))
+    const seven = four + '\n5. Walk daily, for recovery.\n6. Stretch hips, so squats feel better.\n7. Drink water, because it helps.'
+    check('...never seven', shapeProblem(seven, TIPS, 'detail') === 'more than six points')
+    check('...and a short answer is never allowed seven points either way', shapeProblem(seven, TIPS) !== null)
+    check('the detailed edit is asked for three to six points with the why', /three to six numbered points/.test(voicePrompt(four, TIPS, null, 'detail')) && /never contradict|Nothing may contradict/i.test(voicePrompt(four, TIPS, null, 'detail')))
+    check('...under the same checks: a number not in the draft is still refused', !checkRewrite(four.replace('Rest three minutes', 'Rest 5 minutes'), four, TIPS, undefined, 'detail').ok && checkRewrite(four.replace('Rest three minutes', 'Rest 5 minutes'), four, TIPS, undefined, 'detail').why.includes('a number not in the draft'))
+    const kept = await voicePass(four, TIPS, null, undefined, 'detail')
+    check('...and a detailed draft already the right shape is kept without an edit call', kept.source === 'kept' && kept.reply === four)
+  }
+
   console.log('\n5. The coach\'s server uses it')
   const idx = strip(readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8'))
-  check('every non-floor plain reply goes through the pass', /if \(plain\.source !== "floor"\) \{\s*const voiced = await voicePass\(\s*plain\.reply,\s*message,/.test(idx))
+  check('every non-floor plain reply goes through the pass', /if \(plain\.source !== "floor"\) \{\s*const voiced = await voicePass\(\s*plain\.reply,\s*detailTurn \? \(previousUserMessage \?\? message\) : message,/.test(idx))
   check('...with the same claim checks the draft passed', /\(t\) => detectPlanClaim\(t\) \?\? detectTodayClaim\(t, todayFacts\)\?\.sentence \?\? [^\n]*null,/.test(idx))
   // (30 Nov 2026: except a pregnancy eating turn whose edit lost the midwife or GP, which keeps the draft.)
-  check('...and what she gets is the pass\'s reply', /finalReply = (?:pregnancyEating && pregnancyEating\.test\(voiced\.reply\) \? plain\.reply : )?voiced\.reply;/.test(idx) && /JSON\.stringify\(\{ reply: finalReply \}\)/.test(idx))
+  check('...and what she gets is the pass\'s reply', /finalReply = (?:pregnancyEating && pregnancyEating\.test\(voiced\.reply\) \? plain\.reply : )?voiced\.reply;/.test(idx) && /JSON\.stringify\(\{ reply: finalReply[,} ]/.test(idx))
 
   console.log(`\n${ran} checks ran`)
   if (failures > 0) { console.log(`voice pass: ${failures} check(s) failed`); process.exit(1) }

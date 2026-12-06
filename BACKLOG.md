@@ -2,6 +2,44 @@
 
 Newest first. One line each.
 
+- [ ] **THE COACH'S COST AND DEPTH: THE RULEBOOK CACHED AND TRIMMED, AND "MORE DETAIL", 6 DEC 2026 (Builder E14, his
+  rulings (A) "trim the rulebook and make sure it's cached" and (B) "switch thinking on for advice but maybe not
+  immediately, how about a short answer and a longer answer if the user asks for more detail").** WHY: Ashley found our
+  coach weaker than the Gemini app on the same model; the lead found thinking off, a 512-token cap, a voice pass to 2-4
+  lines, and ~87k input tokens a turn (T1's count), about $0.13 a message. MEASURED FIRST (`measure:coach-tokens`,
+  characters / 4, the real handler over all 162 exam cases with a fake model): 49.6k rulebook + 33.9k tools + a
+  conversation of 34; the person's name sat on line 24 of the rulebook and their message's why-lines on line 60, so no
+  two requests shared a prefix and nothing could ever cache. CHANGED: (1) the rulebook is ONE constant, `COACH_RULES`,
+  with nothing per-person in it; everything about the person and the turn rides in his last turn as "THE APP'S FACTS
+  FOR THIS TURN" (`coach-request.ts`), and ~4k tokens of rules that rode per turn moved, verbatim, into the cached
+  rulebook ("READING THE APP'S FACTS"); a fully loaded facts block went 26 KB -> 10 KB. The tool list goes on every
+  call; a leg that must not call one says mode NONE. Every call logs `usage ... cached=...`. Explicit caching is built
+  and OFF (`COACH_EXPLICIT_CACHE=on`; storage is billed hourly), any failure falls back. (2) Trimmed: the textbook
+  periodisation and mesocycle (wrong about this app), "mentally sum the macros" (contradicted "never calculate" and his
+  16 Nov "App sizes it"), the engine's taxonomy, generic cardio-by-goal (contradicted the cardio-days recommendation), a
+  few-shot that contradicted "a bare hello picks up the thread", stale field names, 72 dated anecdotes and every "Ashley"
+  (the rulebook is every user's now); merged duplicates (tool names, rest/missed triggers, session length, the
+  accountability rules); compressed §1b-i, §1b, §4. Safety, allergen, pregnancy, scope, pain triage, app reality, price
+  and all routing sections untouched. Table: `docs/plans/coach-prompt-trim.md`. (3) Context: history stays 20 (the
+  running summary starts where it ends) with messages older than six cut to 600 characters; a training-only message does
+  not carry the coming days' meals or favourites, and the facts say so. (4) Ruling B: a "More detail" button under a
+  plain advice answer to his question (never under a card, a log, a check-in, a reply ending on a question, or a
+  symptom, pain or safety turn); the button or a typed "more detail" / "tell me more" / "go deeper" / "explain" gets
+  thinking 1,536, a 2,736 cap, no tool, the voice pass at 3-6 points with the why, every check still on
+  (`more-detail.ts`, `voice-pass.ts` mode "detail"). The chip rule he hit ("tips" plural got one tip and teaser chips)
+  was in three places: §1's "pick the ONE", §1-WHY's "one tap away", and the voice pass's "make the call"; all three
+  now give two or three when he asks for several. RESULT: raw input ~88k -> ~84k a heavy turn; at the cached rate
+  ~13.3k; input cost ~$0.13 -> ~$0.020 a call when the prefix hits. **The 25k target is met at the cached rate, NOT in
+  raw tokens**: the tool list (34k, untouched) and the rulebook (45k) are pass 2, which is model behaviour and needs an
+  exam run beside it. DECIDED by me (CSCS / mechanics, none of it his): the thinking budget 1,536 and cap 2,736 (thinking
+  counts against the cap on this model); the window of 20 with six whole; "training-only" as training words and no food
+  words; implicit over explicit caching at today's volume. VERIFIED: `test:coach-prompt-budget` (11 checks; the fixed
+  prefix and the per-turn part may not grow 10% past their measured size, headroom printed every run),
+  `verify:chat-more-detail` (26 checks through the real handler), `test:voice-pass` §4b (10 new), the gate list that
+  reads the coach (see the report), `test:functions-parse`. NOT VERIFIED: any live call (no key here): whether the
+  implicit cache actually hits on gemini-3.5-flash, the cached count, and whether the coach's answers held or improved;
+  T1's run list is `docs/plans/coach-cost-depth-t1-runlist.md`. Needs the `chat-gemini` deploy and an exam run.
+
 - [ ] **A TOOL CALL WRITTEN AS TEXT, PAIN TRIAGED FOR EVERY TRAINING CARD, AND THE JUDGE SHOWN THE CARD UNDER THE WORDS,
   5 DEC 2026 (Builder E11; from the AI testers' run against TEST's deployed coach, Builder T1, `reports/ai-coach-2026-12-05`
   on `claude/builder-t1-testers`).** (1) MUST: asked "why are my squats only 35kg? I normally do 50", the whole reply was

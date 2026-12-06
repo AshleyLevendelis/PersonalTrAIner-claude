@@ -1,0 +1,15 @@
+{
+  "name": "talk-tips-then-more-detail",
+  "why": "His rulings of 6 Dec 2026: (B) 'a short answer and a longer answer if the user asks for more detail', and his live example that the buttons under a reply must be what HE would say next and never withhold what he asked ('tips' plural gets the tips, not one tip and teaser chips). Turn 0: a short answer that gives two or three tips, one line each with its why, tied to his plan, no card, no question tacked on, and the app's More detail button under it. Turn 1 (the button's words, typed): the fuller answer, three to six short points each with its why, building on turn 0 and never contradicting it, still no card, at most one question. Bad: one tip and a 'Go deeper' button; a menu; a generic list that would read the same for anyone; a turn 1 that repeats turn 0 or contradicts it.",
+  "messages": [
+    "give me some tips to get the most out of my training this week",
+    "More detail"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      { "turn": 0, "oneOf": [] },
+      { "turn": 1, "oneOf": [] }
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

@@ -31,6 +31,10 @@ export async function coachShortLine(prompt: string, timeoutMs = 8000, opts: { m
     );
     if (!res.ok) return null;
     const data = await res.json();
+    // THE USAGE LINE (his ruling (A), 6 Dec 2026): the second-pass calls report theirs too. They carry no system
+    // instruction and are well under the cache minimum, so `cached` is expected to read 0 here.
+    const u = data?.usageMetadata ?? {};
+    console.log(`usage short-call prompt=${u.promptTokenCount ?? 0} cached=${u.cachedContentTokenCount ?? 0} output=${u.candidatesTokenCount ?? 0} thinking=${u.thoughtsTokenCount ?? 0}`);
     const parts = data?.candidates?.[0]?.content?.parts ?? [];
     const text = parts.map((p: { text?: string }) => p.text ?? "").join("").trim();
     return text || null;

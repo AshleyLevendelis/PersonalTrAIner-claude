@@ -1706,6 +1706,27 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   `test:running-ladder`, `verify:running-day`, `measure:running-personas`, `docs/plans/running.md`. Needs the
   `running_goal` migration, the `chat-gemini` deploy and an exam run
 
+### His rulings of 6 Dec 2026, the coach's cost and depth (Builder E14; `docs/plans/coach-prompt-trim.md`)
+- **(A) "trim the rulebook and make sure it's cached."** The coach's rulebook (`COACH_RULES`) and its tool list are the
+  same bytes on every call for everyone, so Gemini's implicit cache can hit; nothing per-person or per-turn is ever
+  interpolated into the rulebook (the budget gate fails on it, and on the owner's name). Everything about the person
+  rides in his last turn as "THE APP'S FACTS FOR THIS TURN", data only, its reading rules in the rulebook; a leg that
+  must not call a tool keeps the tool list and says mode NONE. Every call logs its usage with the cached count.
+  Measured (characters / 4, the real handler): ~88k raw input a heavy turn before, ~84k after, ~13k at the cached rate;
+  about $0.13 a call before, $0.020 when the prefix hits. **A new rule costs every call: the fixed prefix and the
+  per-turn part may not grow past their measured size plus 10%.** Explicit caching is built and off
+  (`COACH_EXPLICIT_CACHE=on`). `test:coach-prompt-budget`, `verify:chat-more-detail` A, E, F, `measure:coach-tokens`.
+  Needs the `chat-gemini` deploy and a live exam run (T1, `docs/plans/coach-cost-depth-t1-runlist.md`)
+- **(B) "switch thinking on for advice but maybe not immediately, how about a short answer and a longer answer if the
+  user asks for more detail."** The default reply is unchanged (no thinking, the short voice pass). A plain advice
+  answer to a question he asked carries a "More detail" button (never under a card, a log, a check-in, a reply ending
+  on a question, or a symptom, pain or safety turn); the button or a typed "more detail" / "tell me more" / "go deeper"
+  / "explain" gets thinking on (1,536), a 2,736-token cap, no tool, and the voice pass at 3-6 points with the why,
+  building on the short answer. Every check still runs. **Asked for several ("some tips"), the short answer gives two
+  or three, never one plus a teaser button** (his live example; buttons are what he would say next).
+  `verify:chat-more-detail` B-D, `test:voice-pass`, exam cases `talk-tips-then-more-detail`,
+  `talk-advice-short-then-why-deeper`. Needs the `chat-gemini` deploy and an exam run
+
 ### His rulings of 14 Nov 2026, Sal and Margaret's setups (`docs/audits/onboarding-live-test-2026-11-14.md`)
 - **Setup should get SHORTER, not longer** (his words). **His pick, 14 Nov: "Light trim"** (`docs/plans/shorter-setup.md`
   option 1), with three of his own: **usual meals STAY in setup** (his 11 Nov ruling won over the trim), **the name
@@ -3884,8 +3905,9 @@ same six files. Sizes are why it matters: these are not files to read whole.
   its user-facing wording, plus `assembleProfile`, the ONE place answers become
   a profile.
 - `supabase/functions/chat-gemini/index.ts` (~3.4k) — the coach: tool
-  declarations, one handler per tool, and the entire system prompt as one
-  template literal in the middle. `_shared/` holds what the four functions
+  declarations, one handler per tool, the rulebook (`COACH_RULES`, one constant, nothing per-person in it, so it
+  caches) and, in the handler, `turnFacts` (the app's facts for the turn, sent with his message). Request shape and the
+  cache: `coach-request.ts`; "More detail": `more-detail.ts`. `_shared/` holds what the four functions
   agree on; `tool-reply.ts` is the second pass that gives the coach its voice.
 - `src/components/ChatAssistant.tsx` (~4.6k) — the client half of the coach:
   proposal cards, confirm and undo.
