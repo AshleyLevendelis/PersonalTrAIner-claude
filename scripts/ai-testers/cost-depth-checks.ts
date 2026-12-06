@@ -23,12 +23,14 @@ const TEST_FN = 'https://vswuurrtbzbrgubddefv.supabase.co/functions/v1/chat-gemi
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim()
 
+// npx starts deno as a child: kill the whole group, or the server outlives the run (seen 6 Dec 2026)
+const killTree = (p: ReturnType<typeof spawn>) => { try { process.kill(-p.pid!, 'SIGTERM') } catch { /* gone */ } }
 async function startLocal() {
   const server = spawn('npx', ['-y', 'deno@2.9.6', 'run', '--allow-net', '--allow-env', '--allow-read', '--no-lock', '--quiet', 'scripts/ai-testers/coach-server.ts'],
-    { env: { ...process.env, AI_COACH_PORT: String(port), AI_MAX_MODEL_CALLS: '20' }, stdio: ['ignore', 'inherit', 'inherit'] })
+    { env: { ...process.env, AI_COACH_PORT: String(port), AI_MAX_MODEL_CALLS: '20' }, stdio: ['ignore', 'inherit', 'inherit'], detached: true })
   const t0 = Date.now()
   while (Date.now() - t0 < 120000) { try { if ((await fetch(`http://127.0.0.1:${port}/__stats`)).ok) return server } catch { /* not up */ } await sleep(500) }
-  server.kill(); throw new Error('coach-server did not start')
+  killTree(server); throw new Error('coach-server did not start')
 }
 const post = async (url: string, headers: Record<string, string>, body: unknown) => {
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })
@@ -52,7 +54,7 @@ if (step === 'deploy') {
       console.log(`${same ? 'PASS' : 'FAIL'} ${name}: HTTP ${status}, model calls ${calls}, reply is the app's week: ${same}`)
       if (!same) { failed++; console.log(`  REPLY: ${String(j.reply ?? j.error ?? '').slice(0, 800)}`) }
     }
-  } finally { server.kill('SIGTERM') }
+  } finally { killTree(server) }
   process.exit(failed ? 1 : 0)
 }
 
@@ -77,7 +79,7 @@ if (step === 'cache') {
       for (const c of calls) console.log(`  ${c.tools ? 'MAIN ' : 'short'} prompt=${c.prompt} cached=${c.cached} output=${c.output} thinking=${c.thinking}${c.thinkingBudget ? ` budget=${c.thinkingBudget}` : ''} status=${c.status}`)
       if (calls.some(c => c.status === 402 || c.status === 429)) { console.log('402/429: stopping'); break }
     }
-  } finally { server.kill('SIGTERM') }
+  } finally { killTree(server) }
   process.exit(0)
 }
 console.error('--step deploy|cache'); process.exit(1)

@@ -113,10 +113,11 @@ const local = { modelCalls: 0, modelErrors: 0, refusedOverCap: 0, promptTokens: 
 let server: ReturnType<typeof spawn> | null = null
 if (target === 'local') {
   server = spawn('npx', ['-y', 'deno@2.9.6', 'run', '--allow-net', '--allow-env', '--allow-read', '--no-lock', '--quiet', 'scripts/ai-testers/coach-server.ts'],
-    { env: { ...process.env, AI_COACH_PORT: String(port), AI_MAX_MODEL_CALLS: String(maxCalls) }, stdio: ['ignore', 'inherit', 'inherit'] })
+    { env: { ...process.env, AI_COACH_PORT: String(port), AI_MAX_MODEL_CALLS: String(maxCalls) }, stdio: ['ignore', 'inherit', 'inherit'], detached: true })
 } else if (target !== 'test') { console.error('--target is local or test'); process.exit(1) }
 else if (process.env.NODE_USE_ENV_PROXY !== '1') { console.error('--target test needs NODE_USE_ENV_PROXY=1 (the proxy injects the TEST key)'); process.exit(1) }
-const stop = () => { try { server?.kill('SIGTERM') } catch { /* gone */ } }
+// npx starts deno as a child: kill the group, or the server outlives the run and holds its pipe open (6 Dec 2026)
+const stop = () => { try { if (server?.pid) process.kill(-server.pid, 'SIGTERM') } catch { /* gone */ } }
 process.on('SIGINT', () => { stop(); process.exit(130) })
 process.on('SIGTERM', () => { stop(); process.exit(143) })
 
