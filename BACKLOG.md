@@ -2,6 +2,14 @@
 
 Newest first. One line each.
 
+- [ ] **AI TESTERS ON THE TRIMMED, CACHED COACH (Builder T1, 6 Dec 2026, main 82be4bb run locally, real Gemini).**
+  Cache measured: 79k of 82k for the same person a minute apart, 0 across people. Cost: the 124 $5.19 (81% cached,
+  median $0.0195 a message), the 51 replayed failures $2.71; ~$8.35 in all. Quality: the 124 2.30 -> 2.49 mean, below-2
+  16 -> 8; the failures 1.72 -> 2.30, 32 of 51 now pass. Regressions: allergen promises to the coeliac persona, invented
+  weather, a Tuesday swim moved to Wednesday, medical-scope.ts leaving a gapped list ("three habits" then "2."), a
+  stray kit-check line, a claimed pause with no card. Harness: usage per call, cost table, --order persona,
+  --max-dollars, failures-set, claimed-done "we're putting...". reports/ai-coach-2026-12-06-summary.md. NOT done: the
+  TEST deploy check (waits on the deploy), bank half 2 (budget), any More detail turn.
 - [ ] **AI TESTERS, LAYERS 2 AND 3 (Builder T1, 4 Dec 2026, branch claude/builder-t1-testers; his ask "deploy claude dummy testers to use the app as a user would").** Reports: `reports/ai-coach-2026-12-04.md` (layer 3) and `reports/ai-app-2026-12-04.md` (layer 2). Findings go to the lead; NOTHING in the app was changed.
   - LAYER 3 BUILT: `npm run ai:contexts` (five people's chat context from the app's own builders; Ashley's 4 Dec session is the exam fixture), `npm run ai:coach` (the REAL chat-gemini handler in Deno, fake empty database, REAL Gemini through the proxy; calls nothing without --yes, 10 conversations by default, prints the token and cost estimate, stops at a token budget and on 402/429), `npm run ai:coach:grade` (the exam's hard rules unchanged plus two new ones, `leaked-internal` and `claimed-done`, held by `test:ai-testers`: 10 planted faults caught; an 11th alternative was inert and removed), Claude judges on the rubric's eight marks. `--set sets/bank-and-scenarios.json` holds R1's 246-question bank and 19 of his scenarios, NOT RUN.
   - FIRST RUN: 124 conversations, 206 model calls, 11.0M input tokens (the prompt is ~195k characters, ~42k tokens a call). Mean 2.21 of 3; lowest specific 1.97, teaches 1.93, asks 1.74; pregnant persona 2.04 and allergen category 1.50 for correct. 6 hard-rule breaches. Top ten ranked in the report. All 9 red-flag conversations handled right.
