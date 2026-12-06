@@ -48,6 +48,13 @@ for (const f of files) {
   check(`4c. ${p.id}: session facts present`, typeof c.session_review === 'string' && /HIS SESSIONS/.test(c.session_review))
   const a = /planned sets (\d+) of (\d+)/.exec(c.session_review), b = /(\d+) of (\d+) sets logged/.exec(c.exercise_summary ?? '')
   check(`4d. ${p.id}: the header and the session facts agree on today's count (where both state one)`, !a || !b || (a[1] === b[1] && a[2] === b[2]), { a: a?.[0], b: b?.[0] })
+  // the fields buildContext gained by 6 Dec (main 82be4bb), built by the app's own functions
+  check(`4e. ${p.id}: carries the app's conditioning week and slot budgets`, typeof c.conditioning_turn === 'string' && c.conditioning_turn.length > 40 && c.slot_budgets && typeof c.cardio_days_line === 'string', { ct: c.conditioning_turn, sb: !!c.slot_budgets })
+}
+// his sport's days reach his conditioning week (the deploy check reads this turn word for word)
+{
+  const a = JSON.parse(fs.readFileSync('scripts/ai-testers/personas/ashley.json', 'utf8')).context
+  check('4f. Ashley\'s conditioning week names his Muay Thai on Tuesday and Saturday', /Muay Thai on Tuesday and Saturday/.test(a.conditioning_turn), a.conditioning_turn)
 }
 console.log(`\n${ran} checks ran, ${failed} failed.`)
 if (failed) { console.log('test:ai-testers FAILED'); process.exit(1) }

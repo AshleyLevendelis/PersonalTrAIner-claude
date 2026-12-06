@@ -65,6 +65,37 @@
     "current_part_of_day": "morning",
     "trained_today": true,
     "session_review": "HIS SESSIONS, AS PLANNED AND AS DONE (the app's own record, as the Exercise tab and the session summary show it; the facts for ANY question about his training. No time of day is known for anything not stamped here):\nTODAY (Friday), Upper Pull & Core:\n- finished · 58 min from his start to his last set · HE RATED IT 7/10 (Hard) · planned sets 16 of 16 done, 4 more than planned\n- Chin-Ups: planned 4x6-8 · done 4: 2x bw x 8, bw x 9, bw x 10 · all 4 planned sets\n- Iso-Lateral Low Row Machine (SWAPPED IN for Neutral-Grip Seated Cable Row): planned 2x8-10 @ 45 kg · done 4: 2x 45kg x 10, 2x 50kg x 10 · 2 more than planned\n- Dumbbell Shrug: planned 2x10-12 @ ~38 kg per hand · done 3: 3x 38kg per hand x 12 · 1 more than planned\n- Dumbbell Front Raise (SWAPPED IN for Cable Front Raise): planned 2x12-15 @ ~8 kg per hand · done 3: 3x 8kg per hand x 15 · 1 more than planned\n- Face Pull: planned 3x12-15 @ 20 kg · done 3: 2x 20kg x 15, 20kg x 14 · all 3 planned sets\n- Dead Bug: planned 3x10 · done 3: 3x bw x 10 · all 3 planned sets\n- Personal bests: Iso-Lateral Low Row Machine 50kg; Chin-Ups 10 reps\n- A SEPARATE session on today's plan: Brisk walk, 35 min at RPE 4/10 · NOTHING logged for it yet\n- Phase: Adaptation. What it is for: tendon and joint prep: moderate loads, controlled tempo, building work capacity before the heavier blocks\nLAST SESSION HE TRAINED (Wednesday 2 Dec), Lower Body:\n- trained · 12 min from his start to his last set · not rated 1-10 · planned sets 5 of 6 done\n- Barbell Back Squat: planned 3x6-8 · done 3: 3x 80kg x 6 · all 3 planned sets\n- Romanian Deadlift: planned 3x8-10 · done 2: 2x 70kg x 8 · 1 SHORT\n- Personal bests: none\nNEXT: tomorrow (Saturday), Lower Body: Barbell Back Squat, Romanian Deadlift\n- His sport or class tomorrow: Muay Thai (time of day not given)",
-    "current_local_date": "2026-12-04"
-  }
+    "current_local_date": "2026-12-04",
+    "slot_budgets": {
+      "breakfast": {
+        "calories": 912,
+        "protein": 50,
+        "carbs": 114,
+        "fat": 28
+      },
+      "lunch": {
+        "calories": 1064,
+        "protein": 59,
+        "carbs": 133,
+        "fat": 32
+      },
+      "dinner": {
+        "calories": 1064,
+        "protein": 59,
+        "carbs": 133,
+        "fat": 32
+      }
+    },
+    "offer_running_goal": false,
+    "pregnancy_week": null,
+    "due_date_known": null,
+    "due_date_asked": null,
+    "plan_paused_since": null,
+    "cardio_days_line": "Cardio days: 0 a week now. The app recommends 2 for this week (2 sport sessions a week already count as hard conditioning, so the gap is an easy aerobic base; 4 training days, lifting keeps two). 30-45 minutes easy, by the talk test.",
+    "recommendations_line": "The app's recommendations for them (quote these when they ask how long, how often or how much): sessions 45-60 minutes (enough working sets for every muscle without running so long you cannot recover); 3 training days a week (your 2 sport sessions are hard days too, so three in the gym keeps a full rest day); about 3 litres of drinks a day; 10,000 steps a day; 3 meals a day.",
+    "conditioning_turn": "Your Muay Thai on Tuesday and Saturday is already your hard conditioning, so nothing hard gets added; the gap is an easy aerobic base.\n\nEasy: Sunday, 30-45 min easy on the bike or rower, at a pace you could talk through. It's the base that speeds your recovery between rounds; your week has one free day away from your classes and leg days.\n\nWant me to add it to your plan?\n[QUICK_REPLIES: \"Add these to my plan\" | \"Show me the full week\" | \"Not now\"]",
+    "conditioning_line": "The app's conditioning week for them: Muay Thai on Tuesday and Saturday is the hard work; Sunday easy (30-45 min easy on the bike or rower, at a pace you could talk through); no extra hard session because your 2 Muay Thai sessions are the hard part of the week.",
+    "running_goal": ""
+  },
+  "added_6dec": "fields buildContext gained by main 82be4bb, added beside the 4 Dec context (which is kept as it was, so runs compare the coach, not a regenerated plan)"
 }

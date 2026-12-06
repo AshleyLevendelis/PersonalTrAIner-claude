@@ -28,6 +28,12 @@ import { kitItemsFor, kitLine, kitInWords, kitOf, KIT_ITEMS } from '../../src/li
 import { mealRestrictionsOf, healthConditionsInWords, healthConditionsOf } from '../../src/lib/health-conditions'
 import { allergiesOf, allergyLine } from '../../src/lib/allergies'
 import { computeTargets } from '../../src/lib/nutrition-targets'
+import { computeSlotBudgets, skipsBreakfast } from '../../src/lib/meal-generation'
+import { cardioDaysContextLine } from '../../src/lib/cardio-days-advice'
+import { recommendationsContextLine } from '../../src/lib/refusal-turn'
+import { conditioningContextLine, conditioningTurn, weekShapeFrom } from '../../src/lib/conditioning-week'
+import { isPregnant, pregnancyWeeksOn } from '../../src/lib/health-conditions'
+import { isRunningGoal } from '../../src/lib/running'
 import { buildSessionReview } from '../../src/lib/session-review'
 import { buildCoachInjuriesSummary } from '../../src/lib/injuries-context'
 import { isMovementPrepRow } from '../../src/lib/session-duration'
@@ -112,6 +118,26 @@ function logsFor(pid: string, date: string, session: WorkoutDay, liftsDone: numb
   return out
 }
 
+// THE FIELDS ChatAssistant's buildContext gained after 4 Dec (main 82be4bb, 6 Dec 2026), each from the app's own
+// function, the way the phone computes it. Added BESIDE the 4 Dec fields, which stay byte-identical, so a run on these
+// personas compares with the 4 and 5 Dec runs on the coach and not on a changed world (asserted by the run-list prep).
+function newerFields(profile: UserProfile, week: { days: WorkoutDay[] } | null, today: string, targets: ReturnType<typeof computeTargets>) {
+  const shape = weekShapeFrom(week as never)
+  return {
+    slot_budgets: targets ? computeSlotBudgets(targets as never, profile.meals_per_day, profile.include_snacks, skipsBreakfast(profile)) : null,
+    offer_running_goal: profile.conditioning_preference === 'love' && !isRunningGoal(profile.running_goal),
+    pregnancy_week: isPregnant(profile) ? pregnancyWeeksOn(profile.due_date ?? null, today) : null,
+    due_date_known: isPregnant(profile) ? !!profile.due_date : null,
+    due_date_asked: isPregnant(profile) && !profile.due_date ? false : null,
+    plan_paused_since: profile.plan_paused_since ?? null,
+    cardio_days_line: cardioDaysContextLine(profile),
+    recommendations_line: recommendationsContextLine(profile),
+    conditioning_turn: conditioningTurn(profile, shape),
+    conditioning_line: conditioningContextLine(profile, shape),
+    running_goal: '',
+  }
+}
+
 installMemoryStorage()
 fs.mkdirSync(OUT, { recursive: true })
 for (const spec of PERSONAS) {
@@ -178,6 +204,7 @@ for (const spec of PERSONAS) {
     meal_summary: spec.meals,
     weight_trend_summary: spec.weightTrend ?? '',
     recent_prs_summary: '', workout_log_history: '', cardio_log_history: '', favorites_summary: '', adherence_note: '',
+    ...newerFields(profile, week, spec.date, targets),
     ...(spec.extra ?? {}),
   }
   fs.writeFileSync(path.join(OUT, `${spec.id}.json`), JSON.stringify({ id: spec.id, who: spec.who, built: 'app builders, seeded (build-contexts.ts)', today: { session: todayRow.focus, lifts: todayRow.exercises.map(e => `${e.name} ${e.sets}x${e.reps}${(e as { suggested_load?: string }).suggested_load ? ` @ ${(e as { suggested_load?: string }).suggested_load}` : ''}`) }, context }, null, 2) + '\n')
@@ -200,6 +227,13 @@ const ashley = {
   meal_summary: 'Breakfast: Protein oats with banana. Lunch: Chicken, rice and peppers bowl. Dinner: Salmon, sweet potato and green beans. Snack: Greek yoghurt with honey.',
   weight_trend_summary: '84.0kg, up 0.4kg over the last three weeks.',
   recent_prs_summary: 'Iso-Lateral Low Row Machine 50kg today; Chin-Ups 10 reps today.',
+}
+{
+  const ap = { ...BASE, id: 'ai-tester-ashley', display_name: 'Ashley', age: 36, gender: 'male', height_cm: 180, weight_kg: 84, fitness_goal: 'hypertrophy', training_experience: 'advanced', equipment_access: 'full_gym', training_style: 'hybrid', workout_split_preference: 'upper_lower', concurrent_activities: ashley.concurrent_activities, training_days: days(['Monday', 'Wednesday', 'Friday', 'Saturday']) } as unknown as UserProfile
+  const aw = quiet(() => { setRandomSource(seededRngFromKey('ai-tester|ashley')); try { return generateMesocycle(ap)[0] } finally { resetRandomSource() } })
+  const n = newerFields(ap, aw, '2026-12-04', null)
+  // his real targets are the fixture's; slot budgets from them
+  Object.assign(ashley, n, { slot_budgets: computeSlotBudgets(ashley.macros as never, ap.meals_per_day, ap.include_snacks, skipsBreakfast(ap)) })
 }
 fs.writeFileSync(path.join(OUT, 'ashley.json'), JSON.stringify({ id: 'ashley', who: 'Ashley, 36, advanced, full gym, hypertrophy, Muay Thai Tue/Sat, upper/lower; Friday 4 Dec after Upper Pull & Core, 35-min walk pending', built: 'the coach exam fixture for 4 Dec (buildSessionReview output for his real session)', today: { session: 'Upper Pull & Core (done), Brisk walk 35 min (pending)' }, context: ashley }, null, 2) + '\n')
 console.log('ashley: the 4 Dec fixture')

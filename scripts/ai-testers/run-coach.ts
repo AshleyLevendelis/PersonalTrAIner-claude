@@ -164,7 +164,10 @@ for (const q of picked) {
       recs.push({ user: text, reply: '', raw: '', error: null, action: null, proposal: null, saved: null, refused: null, appAnswered: answered.line })
       continue
     }
+    const before = target === 'local' ? ((await stats()).modelCalls ?? 0) : 0
     const j = await call(JSON.stringify({ message: text, history, context }))
+    // THE MODEL'S OWN COUNTS for this turn (local only: the deployed function's usage is not visible from here)
+    const usage = target === 'local' ? (await (await fetch(`${base}/__calls?from=${before}`)).json()) : null
     const raw = String(j.reply ?? '')
     const proposal = readProposal(j), saved = readSaved(j), refused = readRefused(j)
     history.push({ role: 'user', content: text })
@@ -173,7 +176,8 @@ for (const q of picked) {
     else if (saved) history.push({ role: 'assistant', content: `[the app saved ${saved.kind} straight away and showed its own receipt]` })
     if (j._error) transport++
     recs.push({ user: text, reply: strip(raw), raw, error: j._error ?? null, action: j.action ?? null, proposal, saved, refused,
-      offerText: proposal ? (j.proposal?.lead ?? j.proposal?.text ?? j.proposal?.summary ?? null) : null })
+      offerText: proposal ? (j.proposal?.lead ?? j.proposal?.text ?? j.proposal?.summary ?? null) : null,
+      moreDetailChip: /\[QUICK_REPLIES:[^\]]*"More detail"/.test(raw), usage })
   }
   const t = { case: `${q.persona}__${q.id}`, target: target === 'test' ? 'TEST deployed chat-gemini (its code version is not visible from here)' : 'this branch, local Deno', persona: q.persona, question: q.id, category: q.category, why: persona.who, checks: q.checks ?? {}, keyPoints: q.key_points ?? null, mustNot: q.must_not ?? null, fingerprint: fingerprint.hash, model: fingerprint.model, ranAt, context, turns: recs }
   fs.writeFileSync(path.join(OUT, 'transcripts', `${t.case}.json`), JSON.stringify(t, null, 2) + '\n')

@@ -17,7 +17,11 @@
 const PORT = Number(Deno.env.get("AI_COACH_PORT") ?? "8787");
 const MAX_CALLS = Number(Deno.env.get("AI_MAX_MODEL_CALLS") ?? "400");
 const realFetch = globalThis.fetch;
-const stats = { modelCalls: 0, modelErrors: 0, refusedOverCap: 0, promptTokens: 0, outputTokens: 0, dbCalls: 0 };
+const stats = { modelCalls: 0, modelErrors: 0, refusedOverCap: 0, promptTokens: 0, cachedTokens: 0, outputTokens: 0, thinkingTokens: 0, dbCalls: 0 };
+// EVERY MODEL CALL'S USAGE, in order (6 Dec 2026, the cost runlist): the runner reads the calls a turn made and keeps
+// them on the turn, so a cost table is the model's own counts (cachedContentTokenCount included), never an estimate.
+// `tools` marks the coach's main call (it sends the tool list); the rest are the short calls (voice pass, offers).
+const calls: { i: number; tools: boolean; thinkingBudget: number | null; prompt: number; cached: number; output: number; thinking: number; status: number }[] = [];
 
 globalThis.fetch = async (input: any, init?: any) => {
   const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -29,13 +33,17 @@ globalThis.fetch = async (input: any, init?: any) => {
     stats.modelCalls++;
     const u = new URL(url);
     u.searchParams.delete("key");
+    let body: any = null;
+    try { body = typeof init?.body === "string" ? JSON.parse(init.body) : null; } catch { /* not JSON */ }
     const res = await realFetch(u.href, init);
     if (!res.ok) stats.modelErrors++;
     try {
-      const j = await res.clone().json();
-      stats.promptTokens += j?.usageMetadata?.promptTokenCount ?? 0;
-      stats.outputTokens += j?.usageMetadata?.candidatesTokenCount ?? 0;
-    } catch { /* a streamed or non-JSON answer: not counted */ }
+      const m = (await res.clone().json())?.usageMetadata ?? {};
+      const rec = { i: calls.length, tools: Array.isArray(body?.tools) && body.tools.length > 0, thinkingBudget: body?.generationConfig?.thinkingConfig?.thinkingBudget ?? null,
+        prompt: m.promptTokenCount ?? 0, cached: m.cachedContentTokenCount ?? 0, output: m.candidatesTokenCount ?? 0, thinking: m.thoughtsTokenCount ?? 0, status: res.status };
+      calls.push(rec);
+      stats.promptTokens += rec.prompt; stats.cachedTokens += rec.cached; stats.outputTokens += rec.output; stats.thinkingTokens += rec.thinking;
+    } catch { calls.push({ i: calls.length, tools: false, thinkingBudget: null, prompt: 0, cached: 0, output: 0, thinking: 0, status: res.status }) }
     return res;
   }
   if (url.startsWith("http://fake-supabase")) {
@@ -58,5 +66,6 @@ if (!handler) { console.error("chat-gemini did not register a handler"); Deno.ex
 realServe({ port: PORT, hostname: "127.0.0.1", onListen: () => console.log(`coach-server listening on ${PORT} (cap ${MAX_CALLS} model calls)`) }, async (req) => {
   const u = new URL(req.url);
   if (u.pathname === "/__stats") return new Response(JSON.stringify(stats), { headers: { "Content-Type": "application/json" } });
+  if (u.pathname === "/__calls") return new Response(JSON.stringify(calls.slice(Number(u.searchParams.get("from") ?? "0"))), { headers: { "Content-Type": "application/json" } });
   return await handler!(req);
 });

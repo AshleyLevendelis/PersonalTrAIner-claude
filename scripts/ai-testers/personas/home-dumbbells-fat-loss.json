@@ -69,6 +69,37 @@
     "workout_log_history": "",
     "cardio_log_history": "",
     "favorites_summary": "",
-    "adherence_note": ""
-  }
+    "adherence_note": "",
+    "slot_budgets": {
+      "breakfast": {
+        "calories": 733,
+        "protein": 59,
+        "carbs": 79,
+        "fat": 20
+      },
+      "lunch": {
+        "calories": 855,
+        "protein": 68,
+        "carbs": 92,
+        "fat": 24
+      },
+      "dinner": {
+        "calories": 855,
+        "protein": 68,
+        "carbs": 92,
+        "fat": 24
+      }
+    },
+    "offer_running_goal": false,
+    "pregnancy_week": null,
+    "due_date_known": null,
+    "due_date_asked": null,
+    "plan_paused_since": null,
+    "cardio_days_line": "Cardio days: 0 a week now. The app recommends 2 for this week (no sport counted as conditioning; 4 training days, lifting keeps two). 30-45 minutes easy, by the talk test.",
+    "recommendations_line": "The app's recommendations for them (quote these when they ask how long, how often or how much): sessions 45-60 minutes (enough for your lifting plus a short finisher, and the calorie target does the fat loss); 4 training days a week (four days covers every muscle twice a week with rest between); about 3.5 litres of drinks a day; 10,000 steps a day; 3 meals a day.",
+    "conditioning_turn": "Your classes are your hard conditioning, so what you add around it is mostly easy base work. Which days do you train it? Then I can put the rest of the week around them.",
+    "conditioning_line": "",
+    "running_goal": ""
+  },
+  "added_6dec": "fields buildContext gained by main 82be4bb, added beside the 4 Dec context (which is kept as it was, so runs compare the coach, not a regenerated plan)"
 }
