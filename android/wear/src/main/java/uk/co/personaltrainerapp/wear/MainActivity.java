@@ -85,7 +85,7 @@ public class MainActivity extends ComponentActivity {
         });
     }
 
-    private enum Screen { HOME, NEXT, LOG, EDIT, REST, SUMMARY, LIST, CARDIO_START, CARDIO, PAUSED, CARDIO_DONE, EFFORT, SENT, TIMER, TIMERS, SETUP, HOLD }
+    private enum Screen { HOME, NEXT, LOG, EDIT, REST, SUMMARY, LIST, CARDIO_START, CARDIO, PAUSED, CARDIO_DONE, EFFORT, SENT, TIMER, TIMERS, SETUP, HOLD, COUNTDOWNS, ROUND_LOG }
     private Screen screen = Screen.HOME;
     private final Handler main = new Handler(Looper.getMainLooper());
 
@@ -154,7 +154,10 @@ public class MainActivity extends ComponentActivity {
                 else if (l.holdId != null) { if (screen == Screen.HOLD) { main.removeCallbacks(holdTicker); holdTicker.run(); } else drawHold(); }
                 else if (screen != Screen.EDIT && screen != Screen.LIST && screen != Screen.SETUP && screen != Screen.HOLD) showLift();
             } else if (WorkoutService.paused()) showPaused(); else showCardio();
-        } else if (screen != Screen.CARDIO_DONE && screen != Screen.EFFORT && screen != Screen.SUMMARY && screen != Screen.SENT && screen != Screen.SETUP && !(screen == Screen.CARDIO_START && hasLifting())) {
+        } else if (screen == Screen.CARDIO_START && hasLifting()) {
+            showCardioStart(); // drawn again, so its GPS look starts again (onPause stopped it)
+        } else if (screen != Screen.CARDIO_DONE && screen != Screen.EFFORT && screen != Screen.SUMMARY && screen != Screen.SENT && screen != Screen.SETUP
+                && screen != Screen.TIMERS && screen != Screen.COUNTDOWNS && screen != Screen.ROUND_LOG) {
             showHome();
         }
         onPhoneTimer();
@@ -184,6 +187,7 @@ public class MainActivity extends ComponentActivity {
         // onResume draws the screen again, which restarts its own ticker.
         keepOn(0);
         stopTimers();
+        stopGpsWatch(); // the GPS look of the cardio start never runs off screen
     }
 
     /**
@@ -208,7 +212,10 @@ public class MainActivity extends ComponentActivity {
     private void stepBack() {
         // Off the phone's timer: back where he was, and not shown again until the phone starts or changes it.
         if (screen == Screen.TIMER) { leaveTimer(); return; }
-        if (screen == Screen.SETUP) { showTimers(); return; }
+        if (screen == Screen.SETUP || screen == Screen.COUNTDOWNS) { showTimers(); return; }
+        // T1's "‹ TIMERS" and the swipe: back where the Timers were opened from (the cardio start, or Home).
+        if (screen == Screen.TIMERS) { leaveTimers(); return; }
+        if (screen == Screen.ROUND_LOG) { showTimer(); return; }
         if (screen == Screen.HOLD) { holdOneSide = 0; WorkoutService.hold(this, 0, 0, false); showLog(); return; }
         switch (backTargetHere()) {
             case "LOG": showLog(); return;
@@ -373,7 +380,7 @@ public class MainActivity extends ComponentActivity {
         stage.addView(cardio, wide());
         // TIMERS FROM THE WATCH (his words, 3 Dec 2026): the phone's own presets, started on the phone's own clock.
         Line timers = new Line(this, unit, 56).add("Timers ›", LABEL, 26, semibold());
-        timers.setOnClickListener(v -> showTimers());
+        timers.setOnClickListener(v -> { timersFrom = Screen.HOME; showTimers(); });
         stage.addView(timers, wide());
         grow();
         if (done < total) mint(done > 0 ? "Continue" : "Start workout", 300, 92, 38, false, 0, v -> startLift());
@@ -969,9 +976,12 @@ public class MainActivity extends ComponentActivity {
             if (delta == 0) return true;
             int dir = delta > 0 ? 1 : -1;
             if (screen == Screen.EDIT) { stepEdit(dir, true); content.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); return true; }
-            if (screen == Screen.CARDIO_START) { switchCardio(dir); content.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); return true; }
+            // C1b: the bezel walks the targets (a planned session has its own, so there it switches the activity).
+            if (screen == Screen.CARDIO_START) { if (plannedShown()) switchCardio(dir); else stepGoal(dir); content.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); return true; }
+            // T1: the bezel moves the selection between the four tiles, a tick each step.
+            if (screen == Screen.TIMERS && timersMenu != null) { timersMenu.turn(dir); timersView.invalidate(); content.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); return true; }
             if (screen == Screen.HOME) { if (dir > 0) showCardioStart(); return true; }
-            if ((screen == Screen.LIST || screen == Screen.TIMERS) && scroll != null) { scroll.smoothScrollBy(0, dir * u(90)); return true; }
+            if ((screen == Screen.LIST || screen == Screen.COUNTDOWNS) && scroll != null) { scroll.smoothScrollBy(0, dir * u(90)); return true; }
             if (screen == Screen.TIMER) { timerHardware(false); return true; }
             if (screen == Screen.SETUP && setupView != null) { setupView.turn(dir); return true; }
             return true;
@@ -1001,7 +1011,66 @@ public class MainActivity extends ComponentActivity {
             lastBezelLap = now;
         }
         content.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
-        sendTimer(cmd, null, null, 0, PhoneTimer.target(t));
+        timerControl(cmd, PhoneTimer.target(t));
+    }
+
+    /**
+     * A timer control: on the watch's own timer it acts here (WatchClock.apply; Log session asks the effort and logs
+     * the round from the watch), on the phone's it is the phone's command, aimed at that timer, as before.
+     */
+    private void timerControl(String cmd, String aim) {
+        PhoneTimer.State t = TodayStore.readTimer(this);
+        if (t.local && PhoneTimer.live(t)) {
+            if ("log".equals(cmd)) { showRoundLog(); return; }
+            PhoneTimer.State next = WatchClock.apply(t, cmd, System.currentTimeMillis());
+            TodayStore.saveLocalTimer(this, next);
+            TimerService.sync(this);
+            TimerService.resync();
+            PtTile.refresh(this);
+            if (next == null) { leaveTimer(); return; }
+            showTimer();
+            return;
+        }
+        sendTimer(cmd, null, null, 0, aim);
+        if ("log".equals(cmd)) toast("Finish logging it on your phone");
+    }
+
+    /** A round finished on the watch's own timer, logged from the watch: how it felt, then sent as a cardio log. */
+    private void showRoundLog() {
+        begin(Screen.ROUND_LOG);
+        face.progress(1f, MINT, WatchStyle.BORDER, 226, false);
+        space(64);
+        line(30).add("HOW DID IT FEEL?", LABEL, 22, semibold()).spacing(0.14f);
+        space(20);
+        for (String e : new String[] { "Easy", "Steady", "Hard" }) {
+            outline(e, 280, 80, 34, v -> logRound(e.toLowerCase(Locale.UK)));
+            space(14);
+        }
+    }
+
+    /** The round's work and rest, from the end of its get-ready to its end, logged as Intervals (the phone's cardio log). */
+    private void logRound(String effort) {
+        PhoneTimer.State t = TodayStore.readTimer(this);
+        boolean sent = false;
+        if (t.local && "round".equals(t.kind)) {
+            try {
+                long from = (t.running ? t.startedAt : System.currentTimeMillis() - t.elapsedMs) + t.leadIn * 1000L;
+                long to = from + PhoneTimer.planMs(t) - t.leadIn * 1000L;
+                JSONObject e = new JSONObject();
+                e.put("type", "cardio-end");
+                e.put("activity", "Intervals");
+                e.put("startedAt", from);
+                e.put("endedAt", to);
+                e.put("movingMs", Math.max(0, to - from));
+                e.put("effort", effort);
+                sent = PhoneLink.send(this, e);
+            } catch (Exception ignored) { /* our own object */ }
+            TodayStore.saveLocalTimer(this, null);
+            TimerService.sync(this);
+            PtTile.refresh(this);
+        }
+        String[] words = LiftFlow.savedWords(sent, "It's logged on your phone.");
+        showSent(words[0], words[1]);
     }
 
     // ---------------------------------------------------------------- LIST: any order, move on, Undo, end
@@ -1134,37 +1203,149 @@ public class MainActivity extends ComponentActivity {
     private void switchCardio(int dir) {
         int n = FREE.length + (plannedCardio() != null ? 1 : 0);
         cardioIndex = ((cardioIndex + dir) % n + n) % n;
+        goalIndex = 0;
         showCardioStart();
     }
 
+    private int goalIndex;
+    private CardioStart cardioStart;
+    private DrawnView cardioView;
+
+    /** Whether the cardio start shows today's planned session (index 0 when there is one). */
+    private boolean plannedShown() { return plannedCardio() != null && cardioIndex == 0; }
+
+    /** The free activity shown, {activity, top line, bottom line, verb}; null on the planned session. */
+    private String[] freeShown() {
+        int offset = plannedCardio() != null ? 1 : 0;
+        if (cardioIndex >= FREE.length + offset) cardioIndex = 0;
+        return plannedShown() ? null : FREE[cardioIndex - offset];
+    }
+
+    private static boolean freeOnFoot(String[] free) { return free != null && ("Run".equals(free[0]) || "Walk".equals(free[0])); }
+
+    private List<CardioGoal> goalOptions() { return CardioGoal.options(freeOnFoot(freeShown())); }
+
+    private CardioGoal goalShown() {
+        List<CardioGoal> o = goalOptions();
+        if (goalIndex >= o.size()) goalIndex = 0;
+        return o.get(goalIndex);
+    }
+
+    /** The bezel or a tap on the pill: the next target (CardioGoal's one list). */
+    private void stepGoal(int dir) {
+        goalIndex = CardioGoal.step(goalIndex, dir, goalOptions().size());
+        drawCardioStart();
+    }
+
+    /**
+     * C1b · CARDIO START (his approved design, 6 Dec 2026): CardioStart lays it out and paints it; the bezel or the pill
+     * walks the targets, the title switches the activity, Timers opens T1, Start starts it with the target. While it is
+     * open on a walk or run the watch looks for a GPS lock, so the pill can say "GPS ready" (he can start without one).
+     */
     private void showCardioStart() {
         begin(Screen.CARDIO_START);
+        face.none();
+        face.pill(false, 0, 0);
+        content.removeAllViews();
+        cardioStart = new CardioStart(cardioColors());
+        cardioStart.actions = new CardioStart.Actions() {
+            @Override public void title() { switchCardio(1); }
+            @Override public void pill() { if (plannedShown()) switchCardio(1); else stepGoal(1); }
+            @Override public void timers() { timersFrom = Screen.CARDIO_START; showTimers(); }
+            @Override public void start() { startShown(); }
+        };
+        cardioView = new DrawnView(this, cardioStart, "Cardio start");
+        content.addView(cardioView, match());
         TodayStore.Cardio k = plannedCardio();
-        int offset = k != null ? 1 : 0;
-        if (cardioIndex >= FREE.length + offset) cardioIndex = 0;
-        boolean planned = k != null && cardioIndex == 0;
-        String[] free = planned ? null : FREE[cardioIndex - offset];
-        face.progress(0.003f, MINT, WatchStyle.SEG_UPCOMING, 226, false);
-        space(56);
-        line(28).add(planned ? "TODAY · CARDIO" : "CARDIO", LABEL, 22, semibold()).spacing(0.18f);
-        space(14);
-        String[] name = planned ? LiftFlow.titleLines(k.name) : new String[] { free[1], free[2] };
-        View top = null;
-        if (!name[0].isEmpty()) top = line(54).add(name[0], FG, 50, bold()).max(380);
-        Line last = line(54).add(name[1], MINT, 50, bold()).max(400);
-        if (top != null) top.setOnClickListener(v -> switchCardio(1));
-        last.setOnClickListener(v -> switchCardio(1));
-        space(10);
-        line(36).add(planned ? k.line : "No goal · just go", TERTIARY, 30, semibold()).max(400);
-        if (name[0].isEmpty()) space(54);
-        line(30).add("Bezel or tap to switch", MUTED, 20, medium());
-        Line timers = new Line(this, unit, 48).add("Timers ›", LABEL, 24, semibold());
-        timers.setOnClickListener(v -> showTimers());
-        stage.addView(timers, wide());
-        grow();
-        String verb = planned ? (k.rounds > 0 ? "intervals" : "session") : free[3];
-        mint("Start " + verb, 300, 92, 38, false, 0, v -> { if (planned) startPlannedCardio(k); else startCardio(free[0]); });
-        space(52);
+        boolean onFoot = plannedShown() ? (k.onFoot || WorkoutService.isOnFoot(k.activity, false)) : freeOnFoot(freeShown());
+        if (onFoot) startGpsWatch(); else stopGpsWatch();
+        drawCardioStart();
+    }
+
+    private void drawCardioStart() {
+        if (cardioStart == null || screen != Screen.CARDIO_START) return;
+        TodayStore.Cardio k = plannedCardio();
+        CardioStart v = cardioStart;
+        if (plannedShown()) {
+            String[] name = LiftFlow.titleLines(k.name);
+            v.kicker = "TODAY \u00b7 CARDIO"; v.top = name[0]; v.bottom = name[1];
+            v.line1 = k.line; v.line2 = "Today's plan";
+            v.button = "Start " + (k.rounds > 0 ? "intervals" : "session");
+            v.gps = (k.onFoot || WorkoutService.isOnFoot(k.activity, false)) ? gpsState() : CardioStart.GPS_NONE;
+        } else {
+            String[] free = freeShown();
+            CardioGoal g = goalShown();
+            v.kicker = "CARDIO"; v.top = free[1]; v.bottom = free[2];
+            v.line1 = g.label(free[3]); v.line2 = g.hint();
+            v.button = "Start " + free[3];
+            v.gps = freeOnFoot(free) ? gpsState() : CardioStart.GPS_NONE;
+        }
+        cardioView.invalidate();
+    }
+
+    private void startShown() {
+        TodayStore.Cardio k = plannedCardio();
+        if (plannedShown()) startPlannedCardio(k);
+        else startCardio(freeShown()[0], goalShown());
+    }
+
+    private CardioStart.Colors cardioColors() {
+        CardioStart.Colors c = new CardioStart.Colors();
+        c.bg = WatchStyle.BG; c.ring = WatchStyle.BORDER; c.mint = MINT; c.ringDot = MINT; c.mintGlow = WatchStyle.alpha(MINT, 0.35f);
+        c.label = LABEL; c.fg = FG; c.pill = Color.parseColor("#2E2766"); c.pillBorder = Color.parseColor("#4A4090");
+        c.violet = WatchStyle.VIOLET; c.chip = Color.parseColor("#3B3387"); c.onChip = WatchStyle.ON_OUTLINE;
+        c.onMint = WatchStyle.ON_MINT; c.grey = MUTED;
+        return c;
+    }
+
+    // ---------------------------------------------------------------- GPS before the start (C1b)
+
+    private android.location.LocationManager gpsManager;
+    private android.location.LocationListener gpsListener;
+    private long gpsFixAt;
+
+    /** GPS ready: a fix no older than this, and no less accurate than GPS_ACCURACY_M. */
+    private static final long GPS_FRESH_MS = 15_000;
+    private static final float GPS_ACCURACY_M = 30f;
+
+    private int gpsState() {
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return CardioStart.GPS_OFF;
+        android.location.LocationManager m = getSystemService(android.location.LocationManager.class);
+        if (m == null || !m.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER)) return CardioStart.GPS_OFF;
+        return gpsFixAt > 0 && SystemClock.elapsedRealtime() - gpsFixAt <= GPS_FRESH_MS ? CardioStart.GPS_READY : CardioStart.GPS_FINDING;
+    }
+
+    /** Looks for a lock while the cardio start is open (the run's own GPS then starts warm); stopped when it closes. */
+    @SuppressWarnings("MissingPermission")
+    private void startGpsWatch() {
+        if (gpsListener != null) return;
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return;
+        gpsManager = getSystemService(android.location.LocationManager.class);
+        if (gpsManager == null || !gpsManager.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER)) return;
+        gpsListener = loc -> {
+            if (loc != null && loc.hasAccuracy() && loc.getAccuracy() <= GPS_ACCURACY_M) gpsFixAt = SystemClock.elapsedRealtime();
+            drawCardioStart();
+        };
+        try {
+            gpsManager.requestLocationUpdates(android.location.LocationManager.GPS_PROVIDER, 1000L, 0f, gpsListener, Looper.getMainLooper());
+        } catch (Exception e) { gpsListener = null; }
+        main.removeCallbacks(gpsTick);
+        main.postDelayed(gpsTick, 2000);
+    }
+
+    /** A lock that goes stale turns the pill back to "Finding GPS…". */
+    private final Runnable gpsTick = new Runnable() {
+        @Override public void run() {
+            if (gpsListener == null || screen != Screen.CARDIO_START) return;
+            drawCardioStart();
+            main.postDelayed(this, 2000);
+        }
+    };
+
+    private void stopGpsWatch() {
+        main.removeCallbacks(gpsTick);
+        if (gpsManager != null && gpsListener != null) { try { gpsManager.removeUpdates(gpsListener); } catch (Exception ignored) { /* gone */ } }
+        gpsListener = null;
     }
 
     /** The planned session: logged under the plan's own name; its rounds or minutes run and buzz in the service. */
@@ -1175,9 +1356,10 @@ public class MainActivity extends ComponentActivity {
         showCardio();
     }
 
-    private void startCardio(String activity) {
+    private void startCardio(String activity, CardioGoal goal) {
         if (!hasHeartPermission()) { askForHeart(); return; }
-        WorkoutService.start(this, "cardio", activity);
+        stopGpsWatch();
+        WorkoutService.start(this, "cardio", activity, goal);
         running(activity);
         showCardio();
     }
@@ -1392,14 +1574,67 @@ public class MainActivity extends ComponentActivity {
         if (l.running && "lift".equals(l.kind)) { if (resting()) showRest(); else showLift(); } else showHome();
     }
 
+    private TimersMenu timersMenu;
+    private DrawnView timersView;
+    /** Where T1 was opened from, for its back control and the swipe. */
+    private Screen timersFrom = Screen.HOME;
+
+    private void leaveTimers() { if (timersFrom == Screen.CARDIO_START) showCardioStart(); else showHome(); }
+
     /**
-     * THE TIMERS HE CAN START FROM THE WATCH (his words, 3 Dec 2026): the phone's round setups (his own first), the
-     * countdown lengths the phone offers, the stopwatch and the lap timer. A list the bezel scrolls. Each starts the
-     * PHONE's timer (one clock); the timer screen opens when the phone's note comes back.
+     * T1 · TIMERS (his approved design, 6 Dec 2026): TimersMenu lays it out and paints it. The bezel moves the
+     * selection, a tap opens a tile (Round: the setup; Timer: the countdown lengths; Stopwatch and Lap start at once),
+     * and START repeats the last round with the countdown, or opens the Round setup when there is none.
      */
     private void showTimers() {
-        screen = Screen.TIMERS;
+        begin(Screen.TIMERS);
+        face.none();
+        face.pill(false, 0, 0);
+        content.removeAllViews();
+        timersMenu = new TimersMenu(timersColors());
+        int[] last = TodayStore.lastRound(this);
+        int[] phone = TodayStore.timerSetup(this);
+        timersMenu.last = TimersMenu.lastLine(last[0], last[1], last[2]);
+        timersMenu.countdown = TimersMenu.countdownOf(phone[3]);
+        timersMenu.actions = new TimersMenu.Actions() {
+            @Override public void open(int tile) {
+                if (tile == TimersMenu.ROUND) showRoundSetup();
+                else if (tile == TimersMenu.TIMER) showCountdowns();
+                else startWatchTimer(WatchClock.clock(tile == TimersMenu.LAP ? "lap" : "stopwatch", System.currentTimeMillis()), tile == TimersMenu.LAP ? "lap" : "stopwatch", null, 0, null);
+            }
+            @Override public void back() { leaveTimers(); }
+            @Override public void start() {
+                if (!timersMenu.repeats()) { showRoundSetup(); return; }
+                int[] r = TodayStore.lastRound(MainActivity.this);
+                startRound(r[0], r[1], r[2]);
+            }
+        };
+        timersView = new DrawnView(this, timersMenu, "Timers");
+        content.addView(timersView, match());
+    }
+
+    private TimersMenu.Colors timersColors() {
+        TimersMenu.Colors c = new TimersMenu.Colors();
+        c.bg = WatchStyle.BG; c.back = Color.parseColor("#B8AEFF"); c.tile = Color.parseColor("#28225A");
+        c.tileBorder = Color.parseColor("#4F44A8"); c.tileIcon = WatchStyle.TERTIARY; c.tileLine = LABEL; c.fg = FG;
+        c.sel = Color.parseColor("#0C4440"); c.mint = MINT; c.mintGlow = WatchStyle.alpha(MINT, 0.30f); c.label = LABEL;
+        c.lastText = WatchStyle.ON_OUTLINE; c.onMint = WatchStyle.ON_MINT;
+        return c;
+    }
+
+    /** A round, started on the watch at once (WatchClock), the countdown the phone's own. Remembered for T1's Last. */
+    private void startRound(int rounds, int work, int rest) {
+        int lead = TimersMenu.countdownOf(TodayStore.timerSetup(this)[3]);
+        TodayStore.watchRound(this, rounds, work, rest);
+        startWatchTimer(WatchClock.round(rounds, work, rest, lead, TimersMenu.presetName(rounds, work, rest), System.currentTimeMillis()),
+                "round", "setup", 0, new int[] { rounds, work, rest });
+    }
+
+    /** T1's Timer tile: the countdown lengths the phone offers. A list the bezel scrolls; Back to T1. */
+    private void showCountdowns() {
+        screen = Screen.COUNTDOWNS;
         stopTimers();
+        refreshBack();
         applyKeepOn();
         content.removeAllViews();
         face.pill(false, 0, 0);
@@ -1413,16 +1648,25 @@ public class MainActivity extends ComponentActivity {
         scroll.addView(list);
         content.addView(scroll, match());
         stage = list;
-        line(28).add("TIMERS", LABEL, 22, semibold()).spacing(0.14f).max(320);
+        line(28).add("TIMER", LABEL, 22, semibold()).spacing(0.14f).max(320);
         space(10);
-        // HIS CHOSEN SETUP SCREEN (4 Dec 2026): rounds, work and rest set on the watch, first in the list.
-        tile("Round timer", "Set rounds, work and rest", false, v -> showRoundSetup());
-        for (String[] r : TodayStore.timerRounds(this)) tile(r[1], r[2], false, v -> sendTimer("start", "round", r[0], 0));
-        for (int m : TodayStore.timerMinutes(this)) tile(PhoneTimer.minutesLabel(m), "Countdown", false, v -> sendTimer("start", "countdown", null, m * 60));
-        tile("Stopwatch", "Counts up", false, v -> sendTimer("start", "stopwatch", null, 0));
-        tile("Lap timer", "Counts up, with laps", false, v -> sendTimer("start", "lap", null, 0));
-        listButton("Back", v -> showHome());
-        refreshBack();
+        int[] minutes = TodayStore.timerMinutes(this);
+        if (minutes.length == 0) minutes = new int[] { 1, 2, 3, 5, 10, 15, 20, 30 };
+        for (int m : minutes) tile(PhoneTimer.minutesLabel(m), "Counts down", false,
+                v -> startWatchTimer(WatchClock.countdown(m * 60_000L, System.currentTimeMillis()), "countdown", null, m * 60, null));
+        listButton("Back", v -> showTimers());
+    }
+
+    /**
+     * A TIMER STARTED ON THE WATCH STARTS ON THE WATCH (his report, 6 Dec 2026; WatchClock): kept at once as the
+     * watch's own note, its buzzes and face from TimerService, the timer screen opened; and the same command goes to
+     * the phone, which joins it when its app is open (the phone's note then takes over).
+     */
+    private void startWatchTimer(PhoneTimer.State t, String kind, String key, int seconds, int[] round) {
+        TodayStore.saveLocalTimer(this, t);
+        TimerService.sync(this);
+        sendTimer("start", kind, key, seconds, null, round);
+        showTimer();
     }
 
     /** A command for the phone's timer (watch-timer-control.ts reads it); the phone's note brings the screen. */
@@ -1443,11 +1687,9 @@ public class MainActivity extends ComponentActivity {
         face.pill(false, 0, 0);
         content.removeAllViews();
         setupView = new RoundSetupView(this, RoundSetup.of(last[0], last[1], last[2]), last[3], last[4],
-                s -> sendTimer("start", "round", "setup", 0, null, new int[] { s.rounds, s.work, s.rest }));
+                s -> startRound(s.rounds, s.work, s.rest));
         content.addView(setupView, match());
     }
-
-    private final Handler startWait = new Handler(Looper.getMainLooper());
 
     private void sendTimer(String cmd, String kind, String key, int seconds, String target) { sendTimer(cmd, kind, key, seconds, target, null); }
 
@@ -1465,15 +1707,8 @@ public class MainActivity extends ComponentActivity {
             e.put("at", tapped);
             PhoneLink.send(this, e);
         } catch (Exception ignored) { /* our own object */ }
-        if (!"start".equals(cmd)) return;
-        // NEVER SAYS IT STARTED (the lead's review W2): "Sending", and if the phone has not answered within a few
-        // seconds (its app closed), the watch says to open it. The timer screen opens when the phone's note comes back.
-        toast("Sending to your phone");
-        String before = PhoneTimer.key(TodayStore.readTimer(this));
-        startWait.removeCallbacksAndMessages(null);
-        startWait.postDelayed(() -> {
-            if (!PhoneTimer.startAnswered(TodayStore.readTimer(this), before, kind, tapped)) toast("setup".equals(key) ? PhoneTimer.SETUP_NOT_STARTED : PhoneTimer.OPEN_PHONE);
-        }, PhoneTimer.START_WAIT_MS);
+        // A START RUNS ON THE WATCH ALREADY (WatchClock, his report 6 Dec 2026): the phone joins it when its app is
+        // open, and nothing is waited for or said ("Sending to your phone", "Open the app" are gone with the wait).
     }
 
     private Line timerNext, timerUnlock;
@@ -1501,10 +1736,7 @@ public class MainActivity extends ComponentActivity {
         timerUnlock.setOnLongClickListener(v -> { unlockedUntil = SystemClock.elapsedRealtime() + PhoneTimer.UNLOCK_MS; drawTimer(); return true; });
         // Each control aimed at THIS timer (the lead's review W1): the phone ignores it if the timer has changed since.
         String aim = PhoneTimer.target(t);
-        for (String c : PhoneTimer.controls(t, PhoneTimer.at(t, System.currentTimeMillis()))) small(timerControls, c, v -> {
-            sendTimer(PhoneTimer.commandOf(c), null, null, 0, aim);
-            if ("Log session".equals(c)) toast("Finish logging it on your phone");
-        });
+        for (String c : PhoneTimer.controls(t, PhoneTimer.at(t, System.currentTimeMillis()))) small(timerControls, c, v -> timerControl(PhoneTimer.commandOf(c), aim));
         space(30);
         unlockedUntil = 0;
         drawTimer();
@@ -1602,8 +1834,17 @@ public class MainActivity extends ComponentActivity {
                 clock.text(LiftFlow.duration(WorkoutService.activeMs()));
                 face.progress(0f, MINT, WatchStyle.SECONDARY, 222, true);
                 // STEPS ON FOOT (his report 29 Nov 2026, "the watch screen isn't showing steps"): under the distance.
-                distance.text(distanceWords());
-                goal.text(LiftFlow.stepsLine(l.steps));
+                // A TARGET (C1b): the line under the distance says how it stands; the steps join the distance.
+                if (!l.goal.open()) {
+                    boolean freshHr = l.bpm > 0 && System.currentTimeMillis() - l.bpmAt <= WorkoutService.HR_HOLD_MS;
+                    distance.text(LiftFlow.joined(distanceWords(), LiftFlow.stepsLine(l.steps)));
+                    goal.text(l.goal.progress(WorkoutService.activeMs(), WorkoutService.goalMetres(), freshHr ? Zones.zoneOf(l.bpm, TodayStore.estimatedMax(this)) : 0));
+                    if (CardioGoal.TIME.equals(l.goal.kind)) face.progress(Math.min(1f, WorkoutService.activeMs() / (l.goal.value * 1000f)), MINT, WatchStyle.SECONDARY, 222, true);
+                    else if (CardioGoal.DISTANCE.equals(l.goal.kind) && WorkoutService.goalMetres() > 0) face.progress((float) Math.min(1.0, WorkoutService.goalMetres() / l.goal.value), MINT, WatchStyle.SECONDARY, 222, true);
+                } else {
+                    distance.text(distanceWords());
+                    goal.text(LiftFlow.stepsLine(l.steps));
+                }
             }
         }
         if (screen == Screen.PAUSED) {
@@ -1656,6 +1897,7 @@ public class MainActivity extends ComponentActivity {
     /** A fresh screen: the old one's timers stopped, the face cleared, a column the size of the round screen. */
     private void begin(Screen next) {
         if (screen != next) { restClock = null; clock = null; lastActivityAt = SystemClock.elapsedRealtime(); }
+        if (next != Screen.CARDIO_START) stopGpsWatch();
         screen = next;
         refreshBack();
         stopTimers();

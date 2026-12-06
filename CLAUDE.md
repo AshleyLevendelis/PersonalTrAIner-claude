@@ -1988,6 +1988,16 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   and cups. Screen only for the target (the coach logs water, has no target tool). `test:self-logging`,
   `verify:self-logging`
 
+### His requests of 6 Dec 2026 (the watch)
+- **A timer started on the watch runs on the watch: his report "i have to open the phone app for the watch timer to
+  start. Fix that"**. It starts at the tap (`WatchClock`) and is sent to the phone, which joins it when its app is open;
+  an "off" or older phone note never wipes it. REPLACES the 3 Dec "one clock, the phone's" for watch-started timers.
+  `test:watch-screens`, `test:watch-app`. Needs a watch rebuild
+- **C1b cardio start and T1 Timers, as his approved design; "A and B your recommendations"**: one bezel list of targets
+  (Open, 20/30/45/60 min, 3/5/10 km on foot, Zone 2/3; no pace), a tap on the title switches the activity, "GPS ready"
+  before the start; T1's four tiles, "Last:" and START (10s). Targets buzz and never stop the run (CSCS, mine).
+  `test:watch-screens` (draws both to SVG). Needs a watch rebuild
+
 ### His rulings of 29 Nov 2026, from his real-device test (`docs/audits/device-test-2026-11-29.md`)
 - **A recording that has stopped moving asks: his ruling 29 Nov 2026, "Ask after 2 hours"** (W8: a walk recorded 10.5
   hours overnight with no prompt): once a recording has run 2 hours with no movement, the recording card asks "Still

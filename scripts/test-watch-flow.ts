@@ -482,10 +482,6 @@ public final class FlowCheck {
             PhoneTimer.State saidLate = new PhoneTimer.State(); saidLate.said = "too late"; saidLate.saidAt = T + 1_000;
             PhoneTimer.State saidOld = new PhoneTimer.State(); saidOld.said = "old"; saidOld.saidAt = T - 60_000;
             out("pt.target", PhoneTimer.target(pt("round", true, T, 0, 8, 20, 10, 10, 0, false)) + "," + PhoneTimer.target(pt("stopwatch", false, 0, 65_000, 0, 0, 0, 0, 0, false)));
-            out("pt.answered", PhoneTimer.startAnswered(cdNew, "off", "countdown", T) + "," + PhoneTimer.startAnswered(new PhoneTimer.State(), "off", "countdown", T)
-                + "," + PhoneTimer.startAnswered(saidLate, "off", "countdown", T) + "," + PhoneTimer.startAnswered(saidOld, "off", "countdown", T)
-                + "," + PhoneTimer.startAnswered(pt("stopwatch", true, T + 1_500, 0, 0, 0, 0, 0, 0, false), "off", "countdown", T)
-                + "," + PhoneTimer.startAnswered(cdNew, PhoneTimer.key(cdNew), "countdown", T));
             // STARTED AND STOPPED FROM THE WATCH (his words, 3 Dec 2026): the controls each state offers.
             PhoneTimer.State lpRun = pt("lap", true, T, 0, 0, 0, 0, 0, 0, false);
             out("pt.controls", String.join(",", PhoneTimer.controls(pr, PhoneTimer.at(pr, T + 12_000))) + "|" + String.join(",", PhoneTimer.controls(paused, PhoneTimer.at(paused, T)))
@@ -807,8 +803,7 @@ check('TODAY\'S FROM THE TIMER ITSELF (N2): a round started 23:58 still shows at
   is('pt.fresh', 'true,false,true,false,false'), got['pt.fresh'])
 check('S2: a timer PAUSED at 23:00 yesterday does not take the watch at 00:30 (the midnight grace is for a running one only)', is('pt.freshPaused', 'false'), got['pt.freshPaused'])
 check('W1: a control names its timer by kind and anchor (the start while running, the banked time while stopped)', is('pt.target', 'round:r1800000000000,stopwatch:p65000'), got['pt.target'])
-check('W2: a start is answered by a new running timer of that kind, or by the phone saying something after the tap; nothing back, an old remark, another kind or the same timer is not an answer',
-  is('pt.answered', 'true,false,true,false,false,false'), got['pt.answered'])
+// W2's answered-start rule went with the wait (his report 6 Dec 2026: a watch start runs on the watch; test:watch-screens)
 check('controls from the watch: Pause and Reset while it runs, Resume and Reset paused, a finished round Log session and Reset, Lap first on a running lap timer', is('pt.controls', 'Pause,Reset|Resume,Reset|Log session,Reset|Lap,Pause,Reset|resume,5 min'), got['pt.controls'])
 check('W-B: ROUND n OF 8 over the time, the phase word beside it, one line on what is next (rest next, the next round when this hits zero, Last round), locked while it runs; done says ALL 8 ROUNDS and offers logging; paused unlocked; an EMOM counts minutes; rounds carried from a switch count (4 of 8); Log session sends "log"',
   is('pt.wb', 'ROUND 1 OF 8/READY/Round 1 starts when this hits zero/true#ROUND 1 OF 8/WORK/10s rest next/true#ROUND 1 OF 8/REST/Round 2 starts when this hits zero/true#ROUND 8 OF 8/WORK/Last round/true#ALL 8 ROUNDS/DONE/Log it on your phone, or reset/false#Paused/false#MINUTE 2 OF 10/Minute 3 starts when this hits zero#log#ROUND 4 OF 8'), got['pt.wb'])

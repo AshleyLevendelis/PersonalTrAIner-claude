@@ -17,7 +17,7 @@ public class TodayListenerService extends WearableListenerService {
             if (Protocol.TIMER_PATH.equals(path)) {
                 String tj = DataMapItem.fromDataItem(e.getDataItem()).getDataMap().getString(Protocol.TODAY_KEY);
                 if (tj != null) {
-                    TodayStore.saveTimer(this, tj);
+                    TodayStore.savePhoneTimer(this, tj);
                     // JUST STARTED ON THE PHONE, the watch app closed (W-C 5): bring it up on the timer.
                     PhoneTimer.State t = TodayStore.readTimer(this);
                     if (!WorkoutService.appVisible && PhoneTimer.wake(t, System.currentTimeMillis(), TodayStore.timerSeen(this))) TimerService.wake(this, t);

@@ -37,6 +37,8 @@ final class PhoneTimer {
         /** Something the phone said back about a command (a stale start, a changed timer, one already running). */
         String said = "";
         long saidAt;
+        /** Started on the watch and run there (WatchClock): its controls act on the watch, not the phone. */
+        boolean local;
     }
 
     /** Where it stands: ready, work, rest, done, or clock (a stopwatch counting up); time left (or elapsed); the round. */
@@ -103,22 +105,10 @@ final class PhoneTimer {
      */
     static String target(State s) { return s.kind + ":" + (s.running ? "r" + s.startedAt : "p" + Math.max(0, s.elapsedMs)); }
 
-    /**
-     * WHETHER A START WAS ANSWERED (the lead's review W2): a running timer of that kind with a new anchor came back,
-     * or the phone said something about it after the tap. Not answered within a few seconds, the watch says to open
-     * the app, never that it started.
+    /*
+     * A START IS NO LONGER WAITED ON (his report, 6 Dec 2026): it runs on the watch at once (WatchClock) and the phone
+     * joins it, so "Sending to your phone", the five-second wait and "Open the app on your phone" went with it.
      */
-    static boolean startAnswered(State s, String keyBefore, String kind, long tappedAt) {
-        if (live(s) && s.running && kind.equals(s.kind) && !key(s).equals(keyBefore)) return true;
-        return s.saidAt > 0 && s.saidAt >= tappedAt - 2_000;
-    }
-
-    /** What the watch says when a start was not answered in time. */
-    static final String OPEN_PHONE = "Open the app on your phone to start it";
-    /** ...and for the setup screen's own numbers, which an older phone app cannot run (the lead's review 3). */
-    static final String SETUP_NOT_STARTED = "Your phone didn't start it. Open the app on your phone, or update it";
-    /** How long a start waits for the phone's answer before saying so. */
-    static final long START_WAIT_MS = 5_000;
 
     /** Whether two instants fall on the same local day (a timer from another day is never shown: the lead's review N2). */
     static boolean sameDay(long a, long b, java.util.TimeZone zone) {

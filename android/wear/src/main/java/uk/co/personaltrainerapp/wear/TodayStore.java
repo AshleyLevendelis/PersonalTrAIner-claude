@@ -296,12 +296,16 @@ final class TodayStore {
             s.sentAt = o.optLong("at", 0);
             s.changedAt = o.optLong("changedAt", 0);
             s.endedAt = o.optLong("endedAt", 0);
+            s.local = o.optBoolean("watch", false);
             JSONObject said = o.optJSONObject("said");
             if (said != null) { s.said = said.optString("text", ""); s.saidAt = said.optLong("at", 0); }
             // ANOTHER PERSON'S TIMER, OR ANOTHER DAY'S, IS NEVER SHOWN (the lead's review N2, N5): the note names the
             // account it was sent for, and a timer whose own start or last change was on another day is one left behind.
             String tag = PhoneLink.account(c).tag;
-            if (tag == null || !tag.equals(o.optString("account", ""))) return new PhoneTimer.State();
+            // ...and the watch's own timer (WatchClock) is its account's, or, with nobody signed in on the phone yet, the
+            // watch's: a timer started on the wrist always shows on the wrist.
+            boolean ours = tag != null ? tag.equals(o.optString("account", "")) : s.local && o.optString("account", "").isEmpty();
+            if (!ours) return new PhoneTimer.State();
             if (!PhoneTimer.fresh(s, System.currentTimeMillis(), java.util.TimeZone.getDefault())) return s;
             JSONObject r = o.optJSONObject("round");
             if (r != null) {
@@ -317,6 +321,84 @@ final class TodayStore {
             s.kind = kind;
         } catch (Exception ignored) { /* an unreadable note shows nothing */ }
         return s;
+    }
+
+    /**
+     * A NOTE FROM THE PHONE, kept (TodayListenerService): as sent, unless the watch is running its own timer and the
+     * phone's note does not take over (WatchClock.phoneWins), when only the phone's presets are taken from it.
+     */
+    static void savePhoneTimer(Context c, String json) {
+        // When the phone's last round CHANGES, noted on the watch's clock (lastRound compares it with the watch's own).
+        try {
+            JSONObject was = new JSONObject(prefs(c).getString("timer", "{}")).optJSONObject("presets");
+            JSONObject now = new JSONObject(json).optJSONObject("presets");
+            String a = was == null || was.optJSONObject("setup") == null ? "" : was.optJSONObject("setup").toString();
+            String b = now == null || now.optJSONObject("setup") == null ? "" : now.optJSONObject("setup").toString();
+            if (!b.isEmpty() && !a.equals(b)) prefs(c).edit().putLong("phoneSetupAt", System.currentTimeMillis()).apply();
+        } catch (Exception ignored) { /* not a note of ours */ }
+        PhoneTimer.State mine = readTimer(c);
+        if (mine.local && PhoneTimer.live(mine)) {
+            prefs(c).edit().putString("timer", json).commit();
+            PhoneTimer.State theirs = readTimer(c);
+            if (!WatchClock.phoneWins(mine, theirs)) {
+                try {
+                    JSONObject presets = new JSONObject(json).optJSONObject("presets");
+                    saveLocalTimer(c, mine, presets);
+                } catch (Exception e) { saveLocalTimer(c, mine, null); }
+            }
+            return;
+        }
+        saveTimer(c, json);
+    }
+
+    /** The watch's own timer (WatchClock), written as the phone's note is, marked "watch"; null clears it. */
+    static void saveLocalTimer(Context c, PhoneTimer.State t) {
+        JSONObject presets = null;
+        try { presets = new JSONObject(prefs(c).getString("timer", "{}")).optJSONObject("presets"); } catch (Exception ignored) { /* none */ }
+        saveLocalTimer(c, t, presets);
+    }
+
+    private static void saveLocalTimer(Context c, PhoneTimer.State t, JSONObject presets) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("v", 1);
+            o.put("account", PhoneLink.account(c).tag == null ? "" : PhoneLink.account(c).tag);
+            o.put("at", System.currentTimeMillis());
+            if (presets != null) o.put("presets", presets);
+            if (t == null || !PhoneTimer.live(t)) { o.put("kind", "off"); prefs(c).edit().putString("timer", o.toString()).commit(); return; }
+            o.put("kind", t.kind);
+            o.put("watch", true);
+            o.put("running", t.running);
+            if (t.running) o.put("startedAt", t.startedAt); else o.put("startedAt", JSONObject.NULL);
+            o.put("elapsedMs", t.elapsedMs);
+            o.put("changedAt", t.changedAt);
+            o.put("name", t.name);
+            if ("round".equals(t.kind)) o.put("round", new JSONObject().put("rounds", t.rounds).put("workSeconds", t.work)
+                    .put("restSeconds", t.rest).put("leadInSeconds", t.leadIn).put("carriedRounds", 0).put("emom", t.emom));
+            if ("countdown".equals(t.kind)) o.put("countdownMs", t.countdownMs);
+            prefs(c).edit().putString("timer", o.toString()).commit();
+        } catch (Exception ignored) { /* our own object */ }
+    }
+
+    /** The last round started on the watch {rounds, work, rest}, and when (0: none). */
+    static void watchRound(Context c, int rounds, int work, int rest) {
+        prefs(c).edit().putString("watchRound", rounds + "," + work + "," + rest).putLong("watchRoundAt", System.currentTimeMillis()).apply();
+    }
+
+    /**
+     * THE LAST ROUND FOR T1's "Last:" LINE AND START: what he actually used last, the watch's own start when it is newer
+     * than the phone's last note, else the phone's last round (timerSetup). {rounds, work, rest}; rounds 0: none.
+     */
+    static int[] lastRound(Context c) {
+        int[] phone = timerSetup(c);
+        long phoneAt = prefs(c).getLong("phoneSetupAt", 0);
+        String mine = prefs(c).getString("watchRound", null);
+        long mineAt = prefs(c).getLong("watchRoundAt", 0);
+        if (mine != null && (phone[0] <= 0 || mineAt >= phoneAt)) {
+            String[] p = mine.split(",");
+            try { return new int[] { Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2]) }; } catch (Exception ignored) { /* fall through */ }
+        }
+        return new int[] { phone[0], phone[1], phone[2] };
     }
 
     /** The phone's round setups the watch can start ({key, label, line}), from the timer note (watch-timer-control.ts). */

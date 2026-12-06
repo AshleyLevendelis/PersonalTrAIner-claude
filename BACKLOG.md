@@ -2,6 +2,38 @@
 
 Newest first. One line each.
 
+- [ ] **THE WATCH'S C1b CARDIO START AND T1 TIMERS, AND A TIMER STARTED ON THE WATCH RUNS ON THE WATCH, 6 DEC 2026.**
+  (1) HIS REPORT, "when i start a timer on the watch it says sending to phone and i have to open the phone app for the
+  watch timer to start. Fix that". Cause: a watch Start was only a request to the phone APP's timer, and Android does not
+  let a closed app start itself, so the request waited until he opened the phone. Fix (mine, mechanical): the watch starts
+  its own timer at the tap (`WatchClock`), kept in the same note the phone sends (marked `watch`), so the timer screen,
+  buzzes, face and tiles read it unchanged; the command still goes to the phone, and when the phone app is open its note
+  takes over (`WatchClock.phoneWins`: the same start joined, or a newer change; an "off" or older note never wipes the
+  wrist's timer). Controls on the watch's own timer act on the watch; Log session on a finished watch round asks the
+  effort and logs it as Intervals through the phone's existing cardio log (no phone change). "Sending to your phone", the
+  five-second wait and "Open the app" are gone. This REPLACES the 3 Dec "one clock, the phone's" for watch-started timers.
+  NOT done: a lap list on the watch (laps are not kept on a watch-run lap timer); the phone, opened later, does not adopt a
+  watch-run timer (it shows none). (2) HIS APPROVED DESIGN (claude.ai/artifact/QTRjZjnFMnMDmdvgwmykPb), C1b and T1, with
+  his picks "A and B your recommendations": ONE bezel list of targets (Open run, 20/30/45/60 min, 3/5/10 km, Zone 2,
+  Zone 3; distance on foot only; no pace) and a tap on the title switches Run/Walk/Cycle/Row. C1b: ring with mint dot,
+  CARDIO, the two-line title, the goal pill with GPS state ("GPS ready" mint once a fix within 30 m in the last 15 s,
+  "Finding GPS…" grey before, and "GPS off" grey without permission or location, a third state I added so it never
+  claims to be looking when it cannot), Timers chip, Start following the circle. T1: ‹ TIMERS (and the swipe) back to
+  where it was opened, 2 × 2 tiles kept inside the circle, the bezel moving the selection with a tick, Round → setup,
+  Timer → the countdown lengths, Stopwatch/Lap start at once, "Last: Custom · 1:10 · 4 × 10s / 10s" from the last round he
+  actually used (the watch's own start when newer than the phone's last change, else the phone's), and START (10s)
+  repeating it with his phone countdown (the phone's default 10 s until it sends his). Both screens are drawn in plain
+  Java (`CardioStart`, `TimersMenu`, through `WatchPen`) so the check runs the real layout; "64dp" read as 64 of the
+  face's 480 units (the design's own units). CSCS (mine) for the targets: time and distance buzz once when reached and the
+  run goes on to End (a target is a marker, not a stop); a zone buzzes after 15 s out, at most every 30 s, two short above
+  and one long below, nothing without a fresh reading; checked every 5 s with the CPU held only while a target is set.
+  Verified: `test:watch-screens` (new, 42 checks, 18 of 18 mutations caught), `test:watch-app` (325, re-anchored 15
+  checks to the new rules, 5 of 5 mutations; its one failure "every change to the phone's timer record is announced" fails
+  identically on untouched main 5aaf5545), `test:watch-flow` (190, the W2 wait check removed with the wait). Driven on the
+  round Wear OS emulator (454 px, API 34): every target, all three GPS states, T1's bezel, a round started with NO phone
+  connected running, Pause holding, Resume, Reset, Last line and START (10s), a run with a 20 min target showing "Goal 20
+  min · 19:55 to go". NOT verified: a real GPS lock outdoors, the bezel's feel, the buzzes on a wrist, the phone joining a
+  watch start with its app open (both need his devices).
 - [ ] **A TOOL CALL WRITTEN AS TEXT, PAIN TRIAGED FOR EVERY TRAINING CARD, AND THE JUDGE SHOWN THE CARD UNDER THE WORDS,
   5 DEC 2026 (Builder E11; from the AI testers' run against TEST's deployed coach, Builder T1, `reports/ai-coach-2026-12-05`
   on `claude/builder-t1-testers`).** (1) MUST: asked "why are my squats only 35kg? I normally do 50", the whole reply was

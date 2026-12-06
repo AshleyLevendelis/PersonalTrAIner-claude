@@ -898,6 +898,7 @@
     "test:watch-pauses": "tsx scripts/test-watch-pauses.ts",
     "test:watch-flow": "tsx scripts/test-watch-flow.ts",
     "test:watch-app": "tsx scripts/test-watch-app.ts",
+    "test:watch-screens": "tsx scripts/test-watch-screens.ts",
     "verify:watch-sets": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/watch-sets.mjs",
     "verify:first-session-card": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/first-session-card.mjs",
     "preview:watch-setup": "node scripts/preview-watch-setup.mjs",

@@ -138,6 +138,10 @@ public class WorkoutService extends Service {
         long pStartedAt;      // on the elapsed clock
         String effort = "";
         String display = "";  // the plan's short name for the screens ("Assault Bike Rounds"); "" for a free workout
+        /** A free workout's target (CardioGoal, his C1b design 6 Dec 2026); open when none. */
+        CardioGoal goal = CardioGoal.NONE;
+        boolean goalReached;
+        long zoneOutSince, zoneBuzzAt; // wall clock; 0: in the zone / no zone buzz yet
         long pausedAt;        // wall clock of the pause, 0 while not paused
         long pausedMs;        // paused time so far, wall clock
     }
@@ -188,8 +192,12 @@ public class WorkoutService extends Service {
     private long lastBatchAt;
     private int estimatedMax;
 
-    static void start(Context c, String kind, String activity) {
+    static void start(Context c, String kind, String activity) { start(c, kind, activity, CardioGoal.NONE); }
+
+    /** A free cardio workout with its target (C1b): buzzed here, screen on or off. */
+    static void start(Context c, String kind, String activity, CardioGoal goal) {
         LIVE.lastActionAt = SystemClock.elapsedRealtime();
+        LIVE.goal = goal == null ? CardioGoal.NONE : goal; LIVE.goalReached = false; LIVE.zoneOutSince = 0; LIVE.zoneBuzzAt = 0;
         LIVE.pMinutes = 0; LIVE.pRounds = 0; LIVE.display = "";
         Intent i = new Intent(c, WorkoutService.class).setAction(ACTION_START).putExtra(EXTRA_KIND, kind).putExtra(EXTRA_ACTIVITY, activity);
         ContextCompat.startForegroundService(c, i);
@@ -197,6 +205,7 @@ public class WorkoutService extends Service {
 
     /** The day's planned cardio: logged under its plan name, with its rounds or minutes run and buzzed here. */
     static void startPlanned(Context c, TodayStore.Cardio k) {
+        LIVE.goal = CardioGoal.NONE; LIVE.goalReached = false;
         LIVE.pRounds = k.rounds; LIVE.pWork = k.workSeconds; LIVE.pRest = k.restSeconds; LIVE.pMinutes = k.minutes;
         LIVE.pStartedAt = SystemClock.elapsedRealtime(); LIVE.effort = k.effort == null ? "" : k.effort;
         LIVE.display = k.name == null ? "" : k.name;
@@ -271,6 +280,56 @@ public class WorkoutService extends Service {
             main.postDelayed(r, in);
         }
     }
+    /**
+     * THE TARGET, CHECKED EVERY FEW SECONDS WITH THE SCREEN OFF (C1b, 6 Dec 2026): time and distance buzz once when
+     * reached, a zone when he has been out of it a while (CardioGoal's rules). The CPU is held while a target is set,
+     * at most four hours; paused, nothing is checked and nothing buzzes.
+     */
+    private PowerManager.WakeLock goalLock;
+    private static final long GOAL_CHECK_MS = 5_000;
+    private final Runnable goalCheck = new Runnable() {
+        @Override public void run() {
+            Live l = LIVE;
+            if (!l.running || l.goal.open()) return;
+            if (l.pausedAt == 0) {
+                long now = System.currentTimeMillis();
+                if (!l.goalReached && l.goal.reached(activeMs(), goalMetres())) {
+                    l.goalReached = true;
+                    vibrate(CardioGoal.pattern("reached"));
+                    changed();
+                }
+                boolean fresh = l.bpm > 0 && now - l.bpmAt <= HR_HOLD_MS;
+                int zone = fresh ? Zones.zoneOf(l.bpm, estimatedMax) : 0;
+                if (zone <= 0 || zone == l.goal.value) l.zoneOutSince = 0; else if (l.zoneOutSince == 0) l.zoneOutSince = now;
+                String nudge = l.goal.zoneNudge(zone, l.zoneOutSince, l.zoneBuzzAt, now);
+                if (nudge != null) { l.zoneBuzzAt = now; vibrate(CardioGoal.pattern(nudge)); }
+            }
+            main.postDelayed(this, GOAL_CHECK_MS);
+        }
+    };
+
+    /** The distance a target counts: the watch's own, else its GPS route. -1: neither measured. */
+    static double goalMetres() {
+        Live l = LIVE;
+        if (l.distanceM >= 0) return l.distanceM;
+        return l.routeMetres > 0 ? l.routeMetres : -1;
+    }
+
+    private void startGoalChecks() {
+        if (goalLock == null) {
+            goalLock = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "pt:goal");
+            goalLock.setReferenceCounted(false);
+        }
+        goalLock.acquire(4 * 3_600_000L);
+        main.removeCallbacks(goalCheck);
+        main.postDelayed(goalCheck, GOAL_CHECK_MS);
+    }
+
+    private void stopGoalChecks() {
+        main.removeCallbacks(goalCheck);
+        if (goalLock != null && goalLock.isHeld()) goalLock.release();
+    }
+
     private final Runnable warnBuzz = () -> vibrate(new long[] { 0, 120 });
     // ONE LONG BUZZ AT 0:00 (his brief 28 Nov 2026), and the screen goes straight to the next set.
     private final Runnable endBuzz = () -> { vibrate(new long[] { 0, 900 }); releaseRestLock(); showRunning(); changed(); };
@@ -319,6 +378,7 @@ public class WorkoutService extends Service {
             begin(kind == null ? "cardio" : kind, activity == null ? "Workout" : activity);
             showRunning(); // again, now the workout's start is known: the face's clock counts from it
             if (intent.getIntExtra(EXTRA_MINUTES, 0) > 0) scheduleProgram();
+            if (!LIVE.goal.open()) startGoalChecks();
         } else if (ACTION_END.equals(action)) {
             finish();
         } else if (ACTION_PAUSE.equals(action)) {
@@ -698,6 +758,7 @@ public class WorkoutService extends Service {
         l.holdId = null;
         if (holdLock != null && holdLock.isHeld()) holdLock.release();
         l.pMinutes = 0; l.pRounds = 0;
+        stopGoalChecks();
         main.removeCallbacks(warnBuzz);
         main.removeCallbacks(endBuzz);
         releaseRestLock();

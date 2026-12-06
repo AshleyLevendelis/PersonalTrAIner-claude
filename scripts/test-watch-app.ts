@@ -510,7 +510,16 @@ async function main() {
   check('the rest says what is next and ends on the next set: Skip rest, or after the last set Finish workout', /LiftFlow\.upNextSet\(x, state\)/.test(rest) && /if \(x == null\) mint\("Finish workout"[^;]*endRest\(\)\);\s*else outline\("Skip rest"[^;]*endRest\(\)\);/.test(rest) && /private void endRest\(\) \{\s*WorkoutService\.rest\(this, 0, 0, null, null\);\s*showLift\(\);/.test(main))
   check('at 0:00 the screen goes on by itself (no "Start set" tap)', /screen == Screen\.REST && resting\(\) && WorkoutService\.LIVE\.restEndsAt <= SystemClock\.elapsedRealtime\(\) && !inAmbient\) \{\s*endRest\(\);/.test(main) && !/"Start set"/.test(main))
 
-  check('one mint button on each screen: Start workout, Start, Log set, Done, Save, Resume', ['showHome', 'showNext', 'showLog', 'showEdit', 'showSummary', 'showPaused', 'showCardioStart', 'showCardioDone'].every(f => (fnBody(f).match(/\bmint\(/g) ?? []).length === 1), ['showHome', 'showNext', 'showLog', 'showEdit', 'showSummary', 'showPaused', 'showCardioStart', 'showCardioDone'].map(f => [f, (fnBody(f).match(/\bmint\(/g) ?? []).length]))
+  check('one mint button on each screen: Start workout, Start, Log set, Done, Save, Resume', ['showHome', 'showNext', 'showLog', 'showEdit', 'showSummary', 'showPaused', 'showCardioDone'].every(f => (fnBody(f).match(/\bmint\(/g) ?? []).length === 1), ['showHome', 'showNext', 'showLog', 'showEdit', 'showSummary', 'showPaused', 'showCardioDone'].map(f => [f, (fnBody(f).match(/\bmint\(/g) ?? []).length]))
+  {
+    // C1b AND T1 ARE DRAWN (6 Dec 2026), so their one mint button is counted in the drawing: one mint fill each.
+    const cs = strip(read('android/wear/src/main/java/uk/co/personaltrainerapp/wear/CardioStart.java')), tm = strip(read('android/wear/src/main/java/uk/co/personaltrainerapp/wear/TimersMenu.java'))
+    const csDraw = cs.slice(cs.indexOf('public void draw(WatchPen pen)')), tmDraw = tm.slice(tm.indexOf('public void draw(WatchPen pen)'))
+    check('...and on the drawn cardio start and Timers: one mint fill each (Start run, START)',
+      (csDraw.match(/, c\.mint, 0, 0\)/g) ?? []).length === 1 && /pen\.shape\(startOutline\(\), 0, c\.mint, 0, 0\)/.test(csDraw)
+      && (tmDraw.match(/, c\.mint, 0, 0\)/g) ?? []).length === 1 && /pen\.roundRect\(START_L, START_T, START_R, START_B, [^;]*c\.mint, 0, 0\)/.test(tmDraw),
+      { cs: csDraw.match(/, c\.mint, 0, 0\)/g), tm: tmDraw.match(/, c\.mint, 0, 0\)/g) })
+  }
 
   check('every button is at least 64 units tall, the design\'s tap size', [...main.matchAll(/\b(?:mint|outline)\("[^"]*"[^,]*, (\d+), (\d+),/g)].every(m => Number(m[2]) >= 64) && /new LinearLayout\.LayoutParams\(u\(150\), u\(64\)\)/.test(fnBody('small')) && /new LinearLayout\.LayoutParams\(u\(150\), u\(72\)\)/.test(fnBody('stepButton')))
   // THE GYM-FLOOR REVIEW, 27 Nov 2026: what a lifter needs with chalky hands and a sleeping screen.
@@ -536,7 +545,7 @@ async function main() {
     !/vibrate/.test(main) && /h\.postDelayed\(\(\) -> \{ if \(forKey\.equals\(PhoneTimer\.key\(TodayStore\.readTimer\(this\)\)\)\) vibrate\(pattern\); refresh\(\); \}, in\);/.test(strip(read(`${W}TimerService.java`))))
   // A PLANNED CARDIO SESSION RUNS IN THE SERVICE: every buzz of IntervalFlow scheduled with the CPU held, under the plan's name.
   check('a planned session\'s buzzes are IntervalFlow\'s, scheduled in the service with the CPU kept awake', /IntervalFlow\.buzzes\(l\.pRounds, l\.pWork, l\.pRest, l\.pMinutes\)/.test(service) && /restLock\.acquire\(total \+ 60_000L\)/.test(service) && /main\.postDelayed\(r, in\)/.test(service))
-  check('...it starts from the cardio screen under the plan\'s own activity name (so the phone marks the day done)', /if \(planned\) startPlannedCardio\(k\); else startCardio\(free\[0\]\);/.test(main) && /WorkoutService\.startPlanned\(this, k\)/.test(main) && /putExtra\(EXTRA_ACTIVITY, k\.activity\)/.test(service))
+  check('...it starts from the cardio screen under the plan\'s own activity name (so the phone marks the day done)', /if \(plannedShown\(\)\) startPlannedCardio\(k\);\s*else startCardio\(freeShown\(\)\[0\], goalShown\(\)\);/.test(main) && /WorkoutService\.startPlanned\(this, k\)/.test(main) && /putExtra\(EXTRA_ACTIVITY, k\.activity\)/.test(service))
   check('...and its screen reads IntervalFlow: WORK / REST, the round, this round\'s time left', /IntervalFlow\.kicker\(ph, l\.effort\)/.test(main) && /IntervalFlow\.line\(ph, l\.pMinutes\)/.test(main) && /duration\([^;]*ph\.leftMs \+ 999\)/.test(main))
   // THE REVIEW OF 27 NOV 2026, before his first gym test (an independent read of the watch code, findings fixed):
   const manifest = read('android/wear/src/main/AndroidManifest.xml')
@@ -791,7 +800,7 @@ async function main() {
       && /const onChanged = \(\) => sendTimer\(\)/.test(bridge) && /globalThis\.addEventListener\?\.\(TIMER_CHANGED, onChanged\)[\s\S]{0,80}sendTimer\(\)/.test(bridge) && !/from '@\/lib\/watch-timer|from '\.\/watch-timer/.test(hook) && wt.length > 0)
     check('the phone app puts it on its own road, /pt/timer, and the watch listens there',
       /public void publishTimer\(PluginCall call\) \{ publish\(call, "\/pt\/timer"\); \}/.test(read('android/app/src/main/java/uk/co/personaltrainerapp/WatchBridgePlugin.java'))
-      && /TIMER_PATH = "\/pt\/timer"/.test(read(`${W}Protocol.java`)) && /if \(Protocol\.TIMER_PATH\.equals\(path\)\) \{[\s\S]{0,260}TodayStore\.saveTimer\(this, tj\);/.test(read(`${W}TodayListenerService.java`)))
+      && /TIMER_PATH = "\/pt\/timer"/.test(read(`${W}Protocol.java`)) && /if \(Protocol\.TIMER_PATH\.equals\(path\)\) \{[\s\S]{0,260}TodayStore\.savePhoneTimer\(this, tj\);/.test(read(`${W}TodayListenerService.java`)))
     const store = strip(read(`${W}TodayStore.java`))
     check('the watch reads the keys the phone sends', ['"kind"', '"running"', '"startedAt"', '"elapsedMs"', '"done"', '"countdownMs"', '"name"', '"round"', '"rounds"', '"workSeconds"', '"restSeconds"', '"leadInSeconds"', '"carriedRounds"', '"emom"'].every(k => store.includes(k))
       && Object.keys({ ...r, ...cd }).every(k => k === 'v' || k === 'at' || store.includes(`"${k}"`)))
@@ -808,20 +817,27 @@ async function main() {
       /new OngoingActivity\.Builder\(this, NOTIFICATION_ID, b\)/.test(ts3) && /new Status\.TimerPart\(er \+ v\.ms\)/.test(ts3) && /if \(!running\(t, now\)\) \{ finish\(\); return START_NOT_STICKY; \}/.test(ts3)
       && /return PhoneTimer\.live\(t\) && t\.running && !"done"\.equals\(PhoneTimer\.at\(t, now\)\.phase\);/.test(ts3)
       && /android:name="\.TimerService"[\s\S]{0,120}android:foregroundServiceType="specialUse"/.test(man) && /FOREGROUND_SERVICE_SPECIAL_USE/.test(man))
-    // STARTED FROM THE WATCH (his words 3 Dec 2026): REPLACES "the watch shows, the phone controls". Each control sends a
-    // command; nothing on the watch keeps time of its own.
-    check('...the watch\'s controls send a command to the phone and keep no clock of their own',
-      /for \(String c : PhoneTimer\.controls\(t, PhoneTimer\.at\(t, System\.currentTimeMillis\(\)\)\)\) small\(timerControls, c, v -> \{\s*sendTimer\(PhoneTimer\.commandOf\(c\), null, null, 0, aim\);/.test(m)
-      && /e\.put\("type", "timer-cmd"\);/.test(m) && /PhoneLink\.send\(this, e\);[\s\S]{0,120}if \(!"start"\.equals\(cmd\)\) return;/.test(m))
-    check('...the Timers list offers the phone\'s round setups, its countdown lengths, the stopwatch and the lap timer, each starting the PHONE\'s timer; the bezel scrolls it; Home and the cardio start open it',
-      /for \(String\[\] r : TodayStore\.timerRounds\(this\)\) tile\(r\[1\], r\[2\], false, v -> sendTimer\("start", "round", r\[0\], 0\)\);/.test(m)
-      && /for \(int m : TodayStore\.timerMinutes\(this\)\) tile\(PhoneTimer\.minutesLabel\(m\), "Countdown", false, v -> sendTimer\("start", "countdown", null, m \* 60\)\);/.test(m)
-      && /sendTimer\("start", "stopwatch"/.test(m) && /sendTimer\("start", "lap"/.test(m)
-      && /\(screen == Screen\.LIST \|\| screen == Screen\.TIMERS\) && scroll != null/.test(m) && (m.match(/timers\.setOnClickListener\(v -> showTimers\(\)\);/g) ?? []).length === 2)
+    // STARTED FROM THE WATCH, RUN ON THE WATCH (his report 6 Dec 2026, "fix that"): REPLACES "the phone keeps the one
+    // clock". A control on the watch's own timer acts on the watch; on the phone's it is the phone's command, as before.
+    const bodyOf = (src: string, sig: string) => { const i = src.indexOf(sig); if (i < 0) return ''; let d = 0; for (let j = src.indexOf('{', i); j < src.length; j++) { if (src[j] === '{') d++; else if (src[j] === '}' && --d === 0) return src.slice(i, j + 1) } return '' }
+    const tc = bodyOf(m, 'private void timerControl(String cmd, String aim)')
+    check('...a control on the watch\'s own timer acts on the watch (WatchClock.apply, saved, the face and buzzes resynced); on the phone\'s it goes to the phone, aimed',
+      /small\(timerControls, c, v -> timerControl\(PhoneTimer\.commandOf\(c\), aim\)\)/.test(m)
+      && /if \(t\.local && PhoneTimer\.live\(t\)\) \{[\s\S]*WatchClock\.apply\(t, cmd, System\.currentTimeMillis\(\)\);\s*TodayStore\.saveLocalTimer\(this, next\);\s*TimerService\.sync\(this\);/.test(tc)
+      && /sendTimer\(cmd, null, null, 0, aim\);/.test(tc) && /e\.put\("type", "timer-cmd"\);/.test(m), tc.slice(0, 300))
+    // T1 (his approved design, 6 Dec 2026) REPLACES the scrolling Timers list: four tiles, START repeats the last round.
+    const st = bodyOf(m, 'private void showTimers()')
+    check('...T1: the tiles open Round setup, the countdown lengths, and start the stopwatch and lap timer ON THE WATCH; START repeats the last round or opens setup; the bezel moves the selection; Home and the cardio start open it',
+      /new TimersMenu\(timersColors\(\)\)/.test(st) && /new DrawnView\(this, timersMenu, "Timers"\)/.test(st)
+      && /if \(tile == TimersMenu\.ROUND\) showRoundSetup\(\);\s*else if \(tile == TimersMenu\.TIMER\) showCountdowns\(\);\s*else startWatchTimer\(WatchClock\.clock\(/.test(st)
+      && /if \(!timersMenu\.repeats\(\)\) \{ showRoundSetup\(\); return; \}[\s\S]{0,120}startRound\(r\[0\], r\[1\], r\[2\]\);/.test(st)
+      && /tile\(PhoneTimer\.minutesLabel\(m\), "Counts down", false,\s*v -> startWatchTimer\(WatchClock\.countdown\(m \* 60_000L/.test(m)
+      && /if \(screen == Screen\.TIMERS && timersMenu != null\) \{ timersMenu\.turn\(dir\); timersView\.invalidate\(\); content\.performHapticFeedback\(HapticFeedbackConstants\.CLOCK_TICK\);/.test(m)
+      && /timers\.setOnClickListener\(v -> \{ timersFrom = Screen\.HOME; showTimers\(\); \}\);/.test(m) && /public void timers\(\) \{ timersFrom = Screen\.CARDIO_START; showTimers\(\); \}/.test(m), st.slice(0, 200))
     {
       const ts2 = read(`${W}TodayStore.java`)
-      check('N2/N5: the watch shows a timer only for the account it holds and only from today (a timer finished yesterday is never read back)',
-        /String tag = PhoneLink\.account\(c\)\.tag;\s*if \(tag == null \|\| !tag\.equals\(o\.optString\("account", ""\)\)\) return new PhoneTimer\.State\(\);\s*if \(!PhoneTimer\.fresh\(s, System\.currentTimeMillis\(\), java\.util\.TimeZone\.getDefault\(\)\)\) return s;/.test(ts2)
+      check('N2/N5: the watch shows a timer only for the account it holds (its own timer with nobody signed in) and only from today (a timer finished yesterday is never read back)',
+        /String tag = PhoneLink\.account\(c\)\.tag;(?:\s*\/\/[^\n]*)*\s*boolean ours = tag != null \? tag\.equals\(o\.optString\("account", ""\)\) : s\.local && o\.optString\("account", ""\)\.isEmpty\(\);\s*if \(!ours\) return new PhoneTimer\.State\(\);\s*if \(!PhoneTimer\.fresh\(s, System\.currentTimeMillis\(\), java\.util\.TimeZone\.getDefault\(\)\)\) return s;/.test(ts2)
         && /s\.changedAt = o\.optLong\("changedAt", 0\);/.test(ts2) && /s\.endedAt = o\.optLong\("endedAt", 0\);/.test(ts2))
       check('N2: it takes the screen only when it has changed since the watch last showed it, a key kept ON DISK; showing it records the key',
         /PhoneTimer\.autoShow\(t, System\.currentTimeMillis\(\), TodayStore\.timerSeen\(this\)\)\) showTimer\(\);/.test(m) && /TodayStore\.seeTimer\(this, PhoneTimer\.key\(t\)\);\s*begin\(Screen\.TIMER\);/.test(m)
@@ -833,9 +849,12 @@ async function main() {
         /askPermissions\(\);\s*PhoneLink\.askTimer\(this\);/.test(m) && /PhoneLink\.onAccountNote\(this, json\);\s*if \(!TodayStore\.hasTimer\(this\)\) PhoneLink\.askTimer\(this\);/.test(ls)
         && /e\.put\("type", "timer-ask"\);[\s\S]{0,120}return send\(c, e\);/.test(pl)
         && /e\.type === 'timer-ask'\)[\s\S]{0,200}resendTimer\?\.\(\)/.test(strip(read('src/lib/watch-bridge.ts'))) && /resendTimer = \(said\?: string\) => \{ lastTimer = null; sendTimer\(said\) \}/.test(strip(read('src/lib/watch-bridge.ts'))))
-      check('W1: each control is aimed at the timer on screen (its target), and W2: a start says "Sending", then "Open the app" if the phone has not answered within the wait; what the phone says back is shown once',
-        /String aim = PhoneTimer\.target\(t\);[\s\S]{0,240}sendTimer\(PhoneTimer\.commandOf\(c\), null, null, 0, aim\)/.test(m) && /if \(target != null\) e\.put\("target", target\);/.test(m)
-        && /toast\("Sending to your phone"\);/.test(m) && /if \(!PhoneTimer\.startAnswered\(TodayStore\.readTimer\(this\), before, kind, tapped\)\) toast\("setup"\.equals\(key\) \? PhoneTimer\.SETUP_NOT_STARTED : PhoneTimer\.OPEN_PHONE\);[\s\S]{0,40}PhoneTimer\.START_WAIT_MS\);/.test(m)
+      // W2 REVERSED by his report 6 Dec 2026: a start runs on the watch at once, so nothing waits for the phone or says
+      // "Sending" / "Open the app"; the start still goes to the phone, which joins it.
+      check('W1: each control is aimed at the timer on screen (its target); a start is kept on the watch BEFORE it is sent, and nothing waits on the phone; what the phone says back is shown once',
+        /String aim = PhoneTimer\.target\(t\);[\s\S]{0,240}timerControl\(PhoneTimer\.commandOf\(c\), aim\)/.test(m) && /if \(target != null\) e\.put\("target", target\);/.test(m)
+        && /TodayStore\.saveLocalTimer\(this, t\);\s*TimerService\.sync\(this\);\s*sendTimer\("start", kind, key, seconds, null, round\);\s*showTimer\(\);/.test(m)
+        && !/Sending to your phone|OPEN_PHONE|SETUP_NOT_STARTED|startAnswered|START_WAIT_MS/.test(m + strip(read(`${W}PhoneTimer.java`)))
         && !/toast\("Starting on your phone"\)/.test(m)
         && /if \(t\.saidAt > TodayStore\.timerSaidShown\(this\)[\s\S]{0,140}TodayStore\.timerSaid\(this, t\.saidAt\);\s*toast\(t\.said\);/.test(m))
       check('N3: a row with no weight is sent, said ("Type its weight on your phone") and moved past, never ticked done',
@@ -964,16 +983,16 @@ async function main() {
         /face\.fill\(fill\);/.test(m2) && /int fill = clockOnly \? 0 : WatchStyle\.phaseColor\(PhoneTimer\.colour\(v\)\);/.test(m2) && /int ink = clockOnly \? NUM : WatchStyle\.phaseInk\(PhoneTimer\.colour\(v\)\);/.test(m2)
         && /timerKicker\.text\(PhoneTimer\.headline\(t, v\)\);/.test(m2) && /timerClock\.text\(LiftFlow\.duration\([^;]+, PhoneTimer\.phaseWord\(v\)\);/.test(m2) && /timerNext\.text\(PhoneTimer\.next\(t, v\)\);/.test(m2)
         && /face\.none\(\);\s*face\.fill\(0\);/.test(m2) && /canvas\.drawColor\(ambient \? Color\.BLACK : fillColor != 0 \? fillColor : WatchStyle\.BG\);/.test(fv))
-      check('W-B: while it runs the controls are hidden behind "Hold to unlock" (a long press shows them for a few seconds); Log session tells him to finish on the phone',
+      check('W-B: while it runs the controls are hidden behind "Hold to unlock" (a long press shows them for a few seconds); Log session on the phone\'s timer tells him to finish on the phone, on the watch\'s own it asks the effort and logs it',
         /boolean locked = PhoneTimer\.locked\(t, v\) && SystemClock\.elapsedRealtime\(\) > unlockedUntil;\s*timerControls\.setVisibility\(locked \? View\.GONE : View\.VISIBLE\);\s*timerUnlock\.setVisibility\(locked \? View\.VISIBLE : View\.GONE\);/.test(m2)
-        && /timerUnlock\.setOnLongClickListener\(v -> \{ unlockedUntil = SystemClock\.elapsedRealtime\(\) \+ PhoneTimer\.UNLOCK_MS;/.test(m2) && /if \("Log session"\.equals\(c\)\) toast\("Finish logging it on your phone"\);/.test(m2))
+        && /timerUnlock\.setOnLongClickListener\(v -> \{ unlockedUntil = SystemClock\.elapsedRealtime\(\) \+ PhoneTimer\.UNLOCK_MS;/.test(m2) && /if \("log"\.equals\(cmd\)\) toast\("Finish logging it on your phone"\);/.test(m2) && /if \("log"\.equals\(cmd\)\) \{ showRoundLog\(\); return; \}/.test(m2) && /e\.put\("type", "cardio-end"\);\s*e\.put\("activity", "Intervals"\);/.test(m2))
     }
     {
       const m3 = strip(read(`${W}MainActivity.java`))
       check('W-C 2: on the timer screen the bezel and a free hardware button send the on-screen controls\' own command, aimed at this timer, a lap at most once a second; the Galaxy\'s Back key stays Back',
         /if \(screen == Screen\.TIMER\) \{ timerHardware\(false\); return true; \}/.test(m3) && /if \(stem && screen == Screen\.TIMER && event\.getRepeatCount\(\) == 0\) \{ timerHardware\(true\); return true; \}/.test(m3)
         && /String cmd = button \? PhoneTimer\.buttonCommand\(t, v\) : PhoneTimer\.bezelCommand\(t, v\);/.test(m3) && /if \(now - lastBezelLap < PhoneTimer\.BEZEL_LAP_GAP_MS\) return;/.test(m3)
-        && /sendTimer\(cmd, null, null, 0, PhoneTimer\.target\(t\)\);/.test(m3) && !/KEYCODE_BACK/.test(m3.slice(m3.indexOf('public boolean onKeyDown'), m3.indexOf('private long lastBezelLap'))))
+        && /timerControl\(cmd, PhoneTimer\.target\(t\)\);/.test(m3) && !/KEYCODE_BACK/.test(m3.slice(m3.indexOf('public boolean onKeyDown'), m3.indexOf('private long lastBezelLap'))))
     }
     {
       const pt = strip(read(`${W}PtTile.java`)), mT = strip(read(`${W}MainActivity.java`)), lsT = strip(read(`${W}TodayListenerService.java`)), manT = read('android/wear/src/main/AndroidManifest.xml')
@@ -1070,7 +1089,7 @@ async function main() {
     check('a tap is judged with 48 dp touch boxes, in face units', /float min = 48 \* getResources\(\)\.getDisplayMetrics\(\)\.density \/ scale;\s*return RoundSetup\.hit\(x, y, min\);/.test(rv))
     check('a tapped pill selects it, − and + step it, START hands the numbers on', /if \(t == RoundSetup\.START\) \{ listener\.onStart\(setup\); return true; \}/.test(rv)
       && /if \(t == RoundSetup\.MINUS\) setup\.step\(-1\);\s*else if \(t == RoundSetup\.PLUS\) setup\.step\(1\);\s*else setup\.select\(t - RoundSetup\.PILL_0\);\s*invalidate\(\);/.test(rv))
-    check('it is first in the Timers list', /line\(28\)\.add\("TIMERS"[\s\S]{0,200}tile\("Round timer", "Set rounds, work and rest", false, v -> showRoundSetup\(\)\);\s*for \(String\[\] r : TodayStore\.timerRounds/.test(m12))
+    check('it is the first tile of T1 (Round) and opens from it', /static final int ROUND = 0,/.test(read(`${W}TimersMenu.java`)) && /NAMES = \{ "Round",/.test(read(`${W}TimersMenu.java`)) && /if \(tile == TimersMenu\.ROUND\) showRoundSetup\(\);/.test(m12))
     check('it opens on the phone\'s last round and shows the phone\'s own countdown and sound, only when the phone sent them (else -1, not said)',
       /int\[\] last = TodayStore\.timerSetup\(this\);[\s\S]{0,300}RoundSetup\.of\(last\[0\], last\[1\], last\[2\]\), last\[3\], last\[4\],/.test(m12)
       && /optJSONObject\("presets"\);\s*JSONObject s = p == null \? null : p\.optJSONObject\("setup"\);/.test(ts12) && /int\[\] out = \{ 0, 0, 0, -1, -1 \};/.test(ts12)
@@ -1079,13 +1098,15 @@ async function main() {
       /if \(screen == Screen\.SETUP && setupView != null\) \{ int\[\] now = TodayStore\.timerSetup\(this\); setupView\.settings\(now\[3\], now\[4\]\); \}/.test(m12)
       && /void settings\(int leadIn, int sound\) \{[^}]*this\.leadIn = leadIn;\s*this\.sound = sound;\s*invalidate\(\);/.test(rv) && !/settings\([^)]*\)\s*\{[^}]*setup\.(set|select|rounds|work|rest)/.test(rv))
     check('a screen-off keeps the setup screen as he left it: onResume never redraws it, with or without a lift running',
-      /else if \(screen != Screen\.EDIT && screen != Screen\.LIST && screen != Screen\.SETUP && screen != Screen\.HOLD\) showLift\(\);/.test(m12) && /screen != Screen\.SENT && screen != Screen\.SETUP && !\(screen == Screen\.CARDIO_START/.test(m12))
+      /else if \(screen != Screen\.EDIT && screen != Screen\.LIST && screen != Screen\.SETUP && screen != Screen\.HOLD\) showLift\(\);/.test(m12) && /screen != Screen\.SENT && screen != Screen\.SETUP\s*&& screen != Screen\.TIMERS/.test(m12))
     check('a press acts only as a tap: the control under the finger going down and coming up, inside the touch slop (a drag onto START starts nothing)',
       /if \(action == MotionEvent\.ACTION_DOWN\) \{ downTarget = target\(e\);/.test(rv) && /boolean tap = RoundSetup\.isTap\(downTarget, t, Math\.hypot\(e\.getX\(\) - downX, e\.getY\(\) - downY\), slop\);[\s\S]{0,80}if \(!tap\) return true;/.test(rv)
       && /return down != NONE && down == up && travelled <= slop;/.test(rs))
     check('the bezel goes through step(), the one path test:watch-flow plays (no second turning rule)', /void turn\(int dir\) \{\s*if \(setup\.step\(dir\)\)/.test(rv) && !/void turn\(/.test(rs))
-    check('a setup start the phone never answers (an older phone app) says so in its own words, not only "open the app"',
-      /toast\("setup"\.equals\(key\) \? PhoneTimer\.SETUP_NOT_STARTED : PhoneTimer\.OPEN_PHONE\)/.test(m12) && /SETUP_NOT_STARTED = "Your phone didn't start it\. Open the app on your phone, or update it";/.test(read(`${W}PhoneTimer.java`)))
+    // REVERSED by his report 6 Dec 2026: the setup's START runs on the watch, so a phone that never answers changes nothing.
+    check('a setup START runs the round on the watch at once, remembered for T1\'s Last line, with the phone\'s countdown (its default 10s until sent)',
+      /s -> startRound\(s\.rounds, s\.work, s\.rest\)\)/.test(m12) && /TodayStore\.watchRound\(this, rounds, work, rest\);/.test(m12)
+      && /int lead = TimersMenu\.countdownOf\(TodayStore\.timerSetup\(this\)\[3\]\);/.test(m12))
     {
       // S3: ONE SET OF LIMITS. The watch's lists and round range are the phone sheet's (round-setup.ts), value for value.
       const rsetup = await import('../src/lib/round-setup')
@@ -1099,12 +1120,12 @@ async function main() {
       check('...and the phone checks the watch\'s numbers against those same lists, and no rest makes it an EMOM (withRest)',
         /rounds >= ROUNDS_MIN && rounds <= ROUNDS_MAX && work >= WORK_STEPS\[0\] && work <= WORK_STEPS\[WORK_STEPS\.length - 1\]/.test(ctl) && /return withRest\(\{ rounds, workSeconds: work, restSeconds: rest \}, rest\)/.test(ctl))
     }
-    check('START runs the same two-way path as every watch timer: a timer-cmd to the phone\'s round timer, with the numbers',
-      /s -> sendTimer\("start", "round", "setup", 0, null, new int\[\] \{ s\.rounds, s\.work, s\.rest \}\)\)/.test(m12)
+    check('START runs on the watch AND goes to the phone\'s round timer as a timer-cmd, with the numbers (the phone joins it when open)',
+      /startWatchTimer\(WatchClock\.round\(rounds, work, rest, lead, [^;]*"round", "setup", 0, new int\[\] \{ rounds, work, rest \}\);/.test(m12)
       && /if \(round != null\) \{ e\.put\("rounds", round\[0\]\); e\.put\("workSeconds", round\[1\]\); e\.put\("restSeconds", round\[2\]\); \}/.test(m12)
       && /e\.put\("type", "timer-cmd"\);/.test(m12))
     check('the bezel turns the selected value on this screen', /if \(screen == Screen\.SETUP && setupView != null\) \{ setupView\.turn\(dir\); return true; \}/.test(m12))
-    check('Back from it goes to the Timers list', /if \(screen == Screen\.SETUP\) \{ showTimers\(\); return; \}/.test(m12) && /case "SETUP": return "TIMERS";/.test(strip(read(`${W}LiftFlow.java`))))
+    check('Back from it goes to the Timers list', /if \(screen == Screen\.SETUP \|\| screen == Screen\.COUNTDOWNS\) \{ showTimers\(\); return; \}/.test(m12) && /case "SETUP": return "TIMERS";/.test(strip(read(`${W}LiftFlow.java`))))
     const { existsSync } = await import('fs')
     check('a preview drawn by RoundSetup sits beside his design, marked as a preview', existsSync('docs/design/watch/round-timer-setup-preview-2026-12-04.png') && existsSync('docs/design/watch/round-timer-setup-2026-12-04.png')
       && /PREVIEW: drawn by RoundSetup\.java, not a watch screenshot/.test(read('scripts/test-watch-flow.ts')))
@@ -1187,7 +1208,7 @@ async function main() {
       /LiftFlow\.keepOnFor\(screen\.name\(\), l\.running, resting\(\), [^;]*inAmbient,\s*SystemClock\.elapsedRealtime\(\) - lastActivityAt\)/.test(apply) && /keepOn\(ms\)/.test(apply))
     check('15c ...asked again on every screen (begin, the list, the timers list), every live redraw, ambient in and out, and Resume',
       /redrawLive\(\);\s*applyKeepOn\(\);\s*\}/.test(fnBody(act, 'private void begin(Screen next)')) && /screen = Screen\.LIST;\s*stopTimers\(\);\s*applyKeepOn\(\);/.test(act)
-      && /screen = Screen\.TIMERS;\s*stopTimers\(\);\s*applyKeepOn\(\);/.test(act) && /applyKeepOn\(\);/.test(fnBody(act, 'private void redrawLive()'))
+      && /begin\(Screen\.TIMERS\);/.test(act) && /screen = Screen\.COUNTDOWNS;\s*stopTimers\(\);\s*refreshBack\(\);\s*applyKeepOn\(\);/.test(act) && /applyKeepOn\(\);/.test(fnBody(act, 'private void redrawLive()'))
       && /applyKeepOn\(\);/.test(fnBody(act, 'private void ambient(boolean on)')) && /applyKeepOn\(\);\s*\}$/.test(fnBody(act, 'protected void onResume()')))
     check('15d ...a touch, the bezel and a new screen count as use; a timed keep-on asks again when its time is up',
       /ACTION_DOWN\) used\(\)/.test(fnBody(act, 'public boolean dispatchTouchEvent')) && /SOURCE_ROTARY_ENCODER\)\) \{\s*used\(\);/.test(act)
