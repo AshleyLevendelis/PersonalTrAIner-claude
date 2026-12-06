@@ -791,6 +791,8 @@ export interface ChatPendingActionView {
   expiresAt?: string
   /** A line under a still-live offer: why the last tap did nothing ("couldn't reach the server"). Never stored. */
   notice?: string
+  /** Greyed because a newer offer for the same thing replaced it (6 Dec 2026): says so, never "ask me again". Never stored. */
+  superseded?: boolean
 }
 
 export interface ChatReceiptView {

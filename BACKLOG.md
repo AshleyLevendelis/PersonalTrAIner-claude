@@ -39,7 +39,7 @@ Newest first. One line each.
   three class lines ("...is the next day (Thursday), so you'd go into that class tired. Keep this one easier, or put it
   on a day away from your classes."). Gates: `test:sport-conditioning-intent` (84 checks, 18/18 mutations),
   `test:cardio-card-checks` (44, 22/22), `test:coach-exam-grader` §15 (5/5), `verify:chat-conditioning-week` (14, 3/3),
-  `verify:conditioning-week` (40 in a real Chromium; see the commit for its mutation count). Exam cases
+  `verify:conditioning-week` (44 in a real Chromium, 10/10 mutations once a near-equivalent was replaced by a real break). A card replaced by a newer offer now says "Replaced by the newer offer below." (the lead's wording, 6 Dec 2026), never "ask me again". Exam cases
   `sport-conditioning-typo-statement`, `cardio-yes-applies-the-card`; the exam's marker reads a typed yes under a card as
   the app's tap (`yesTapsOffer`). Needs the `chat-gemini` deploy for the server half (the phone half ships on merge) and
   an exam run. NOT done: a chat restored from the server after a reload shows an applied card's question again (the

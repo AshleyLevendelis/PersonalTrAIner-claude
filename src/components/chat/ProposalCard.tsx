@@ -235,7 +235,9 @@ export function ProposalCard({
         <p className="mt-1.5 text-xs text-[color:var(--role-warn)]" data-testid="proposal-notice" role="status">{pendingAction.notice}</p>
       )}
       {isStale ? (
-        <p className="mt-1.5 text-xs text-[color:var(--role-warn)]">This changed since I proposed it — ask me again if you still want it.</p>
+        // A NEWER OFFER FOR THE SAME THING REPLACED THIS ONE (6 Dec 2026, his live chat: "ask me again" under a card he had
+        // just been offered again below). The lead's wording.
+        <p className="mt-1.5 text-xs text-[color:var(--role-warn)]" data-testid="proposal-stale-note">{pendingAction.superseded ? 'Replaced by the newer offer below.' : 'This changed since I proposed it — ask me again if you still want it.'}</p>
       ) : isTerminal ? (
         terminalNote && <p className="mt-1.5 text-xs text-muted-foreground" data-testid="proposal-terminal-note">{terminalNote}</p>
       ) : (

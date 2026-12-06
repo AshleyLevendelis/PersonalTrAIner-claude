@@ -145,4 +145,18 @@ const onPlan = await ev(`(() => { const w = (window.__fakeDb.mesocycle_weeks || 
 check('6j. the session is on his plan, on that day', onPlan === 'Bike', { onPlan, live })
 await shoot('conditioning-week-typed-yes')
 
+console.log('\n8. A card replaced by a newer offer says so\n')
+const FIRST = 'Put 20 minutes of easy bike on Tuesday please'
+const SECOND = 'actually make it 30 minutes of easy bike on Tuesday'
+await ev(`window.__script = ${JSON.stringify({ [FIRST]: cardioCard('Tuesday', 'Bike', 20, 4, FIRST), [SECOND]: cardioCard('Tuesday', 'Bike', 30, 4, SECOND) })}`)
+check('8a. he asks', await say(FIRST))
+await until(lastCard, v => !!v && /20 min/.test(v) && /Tuesday/.test(v), 60)
+check('8b. he changes it', await say(SECOND))
+await until(lastCard, v => !!v && /30 min/.test(v), 60)
+await wait(500)
+const notes = await ev(`[...document.querySelectorAll('[data-testid="proposal-card"]')].filter(c => /Bike · 20 min/.test(c.innerText)).map(c => (c.querySelector('[data-testid="proposal-stale-note"]') || {}).innerText || null)`)
+check('8c. the first card says it was replaced by the newer offer, never "ask me again"', notes.length === 1 && notes[0] === 'Replaced by the newer offer below.', notes)
+check('8d. ...and the newer card is live', (await live6()) === 1, await live6())
+await shoot('conditioning-week-replaced')
+
 await finish()

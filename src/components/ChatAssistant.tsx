@@ -8703,7 +8703,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       if (row.supersededId) {
         const old = row.supersededId
         setMessages(prev => prev.map(m => m.pendingAction?.id === old && m.pendingAction.status === 'pending'
-          ? { ...m, pendingAction: { ...m.pendingAction, status: 'stale' } }
+          ? { ...m, pendingAction: { ...m.pendingAction, status: 'stale', superseded: true } }
           : m))
       }
       // A QUESTION GETS ITS ANSWER FIRST (his ruling 16 Nov 2026, "Answer, then offer"): the server sends the coach's
