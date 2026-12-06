@@ -3253,7 +3253,7 @@ Deno.serve(async (req: Request) => {
   // ...and a sentence quoting a past lift his logged sets do not hold leaves it too (past-performance.ts).
   // Every pass outside the handler reads the question being expanded on a "more detail" turn (checkMessageOf).
   const asked = checkMessageOf(request);
-  const door = await cleanCoachResponse(await handleChatRequest(req), { ...ticContextOf(request), userMessage: asked });
+  const door = await cleanCoachResponse(await handleChatRequest(req), ticContextOf(request));
   const beforeGuards = await replyOf(door);
   const lifts = await guardPastLifts(door, (request as { context?: { workout_log_history?: unknown } } | null)?.context?.workout_log_history);
   // THE COACH STAYS INSIDE A COACH'S SCOPE (5 Dec 2026, the AI testers: diagnoses, "creatine is safe", "you're all
@@ -3262,10 +3262,9 @@ Deno.serve(async (req: Request) => {
   const guarded = await withinMedicalScopeResponse(lifts, request, asked);
   // A PHOTO NEVER MAKES A FOOD ALLERGY-SAFE (17 Nov 2026): on a turn with a photo, a "safe" / "X-free" sentence leaves
   // the reply and the app's own line is said instead (_shared/photo-safety.ts). Every other turn passes untouched.
-  const photoChecked = (request as { image?: unknown } | null)?.image ? await withoutPhotoClaims(guarded) : guarded;
   // "MORE DETAIL" IS OFFERED LAST (the lead's safety review, 6 Dec 2026): only when no pass above changed a word of the
   // reply, and only on a question outside the medical band (more-detail.ts).
-  const res = await finishDetailButton(photoChecked, beforeGuards, request);
+  const res = await finishDetailButton((request as { image?: unknown } | null)?.image ? await withoutPhotoClaims(guarded) : guarded, beforeGuards, request);
   if (request && (request as { placeholder_id?: unknown }).placeholder_id) {
     const job = (async () => {
       const body = await res.clone().json().catch(() => null);
