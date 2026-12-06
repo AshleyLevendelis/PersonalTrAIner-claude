@@ -1,0 +1,20 @@
+{
+  "ranAt": "2026-12-06T18:47:38.413Z",
+  "date": "2026-12-06-detail",
+  "target": "local",
+  "notApplicable": [],
+  "conversations": 8,
+  "turns": 14,
+  "questionSetHash": "9e73ef750f75",
+  "coach": "5273569e95a2cc11",
+  "model": "gemini-3.5-flash",
+  "transportFailures": 0,
+  "modelCalls": 22,
+  "modelErrors": 0,
+  "refusedOverCap": 0,
+  "promptTokens": 1338560,
+  "cachedTokens": 869850,
+  "outputTokens": 3355,
+  "thinkingTokens": 0,
+  "dbCalls": 28
+}
