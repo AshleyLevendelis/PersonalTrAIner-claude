@@ -25,7 +25,13 @@ Newest first. One line each.
   (45.5k of 79.5k) while one person's conversation still caches all of it. Safety part: median 520, max 1,081
   tokens. Live usage lines (T1) settle it. VERIFIED: `verify:chat-more-detail` S1-S14 (the lead's verbatim
   scenarios, fake model saying the bad thing), 59 checks; 20 mutations, 19 caught, the 20th equivalent (the plain
-  path's own leak check fires before the door can). Not verified: any live model run.
+  path's own leak check fires before the door can). SWEEP on the merged tree (with E12): 308 gates derived from every
+  file the branch changes, 300 passed first time; the 8 red were checks pinned to the old wiring (the message name,
+  the one-line door), each re-anchored on the same property and mutation-tested (7 of 7 caught). The coach file was
+  edited once mid-sweep (the door's shape), so every gate reading the coach's server was run again on the final tree:
+  236 of 236 passed. tsc, bundle, no-dead-code, shared-code-sync, functions-parse and the budget gate pass; the
+  budget after E12: fixed prefix 79,491 (ceiling 87,230), per turn 5,467 (ceiling 5,973). Not verified: any live
+  model run.
 
 - [ ] **THE COACH'S COST AND DEPTH: THE RULEBOOK CACHED AND TRIMMED, AND "MORE DETAIL", 6 DEC 2026 (Builder E14, his
   rulings (A) "trim the rulebook and make sure it's cached" and (B) "switch thinking on for advice but maybe not
