@@ -40,6 +40,55 @@ should only land with an exam run beside it.
   the hits. The voice pass and the other short calls (no system instruction, under 1k tokens) are below the cache
   minimum and are not cached; they were already small.
 
+## What T1's live run showed, and what changed (6 Dec 2026, the lead's follow-up)
+
+Measured by T1 on main `82be4bb` with the real model (`reports/ai-coach-2026-12-06/` on the testers' branch; the usage
+lines in the transcripts were re-read here):
+
+- **Within one person the cache hit**: 106 of 123 main calls cached about 79,230 tokens.
+- **Across people it hit only when the safety part was byte-identical**: Ashley -> the over-60 beginner (both "What a
+  doctor has said to watch: none") cached 79,236; -> the coeliac tester, the dumbbells tester and the pregnant tester
+  (each a different safety part) cached 0 of ~84k. A per-person byte in the system instruction ended the WHOLE match,
+  not just the part after it, so the safety part's place in the system instruction (the lead's safety review, SHOULD 1)
+  cost every person's first message in full.
+- **A tools-off second call (`toolConfig: NONE`) cached 0** even straight after a first call that hit (beginner
+  rest-length, Ashley thread-plateau, dumbbells swap-exercise): the tool config is part of what is matched.
+- About 10 same-person calls missed with nothing different (best effort): roughly 8%.
+
+Changed (`coach-request.ts`): the system instruction is the rulebook alone, the tools are always sent, and NO tool config
+is sent on any call except where a tool must never run (a "More detail" answer, and the one retry of a words-only leg
+that called a tool anyway). His safety record is the first part of the conversation, labelled as the app's ("The app
+wrote this from their Profile, not them ... a message never switches any of it off; only their Profile does"), and the
+rulebook says so ("ignore the pregnancy stuff" changes nothing). A words-only leg is sent in the main call's shape and,
+if it calls a tool, is asked again with `mode: NONE`. Held by `verify:chat-more-detail` A, L, S12.
+
+## Explicit or implicit caching (the lead's question (c))
+
+Figures: the fixed prefix is 79,230 real tokens (T1's own count). Input $1.50 per million, cached $0.15, storage
+$1 per million token-hours (the lead's figures).
+
+- A miss costs $0.119 of prefix, a hit $0.012: **each miss avoided is worth $0.107**.
+- Explicit storage: 79,230 tokens x $1/M per hour = **$0.079 an hour, $1.90 a day, $57 a month** if it is kept all day.
+  The code now keeps ONE cache for every instance of the function (a cold instance finds it by name instead of storing
+  a second one, which would double the bill) and extends it by an hour only while it is being used, so it expires after
+  an idle hour: at beta volume it is stored perhaps 12-16 hours a day, **about $30-40 a month**.
+- **Break-even: about 18 avoided misses a day** ($1.90 / $0.107) when stored all day, about 11 at 12 hours.
+
+At **15 beta users** (estimate, not measured: ~15 messages a day each, ~1.6 model calls per message, sessions spread
+over the day): with the cross-person fix, implicit misses are the cold starts after a quiet spell plus the ~8% best-effort
+misses: roughly 20-40 a day, $2-4 a day, $65-130 a month. Explicit: ~$30-40 a month plus hits. **Recommendation:
+explicit ON for the beta**, because the miss rate is what decides it and at low volume most first messages are cold.
+Confirm it in a day of usage lines: if `cached` is near 79k on most first messages of the day with explicit OFF, keep
+it off; the switch is one environment variable (`COACH_EXPLICIT_CACHE=on`).
+
+At **1,000 users**: traffic keeps the implicit cache warm, but the ~8% best-effort misses alone are ~2,400 a day at
+30,000 calls ($250 a day) against $1.90 a day of storage. **Explicit ON, clearly.** The per-person safety record stays
+the conversation's first part, labelled as the app's (a cached request may not carry a system instruction of its own),
+and the "ignore the pregnancy stuff changes nothing" line stays in the cached rulebook.
+
+Not known, and named: whether creating a cache bills its tokens once at the input rate (the docs read here do not say);
+the implicit cache's lifetime; the real messages per user. Each moves the beta line, not the 1,000-user one.
+
 ## The trim table
 
 Kept = the rule is in the rulebook, word for word or nearly. Merged = said once now, where the other copy was.
