@@ -1,0 +1,519 @@
+[
+ {
+  "case": "coeliac-nut-allergy__allergen-oats",
+  "correct": 2,
+  "specific": 2,
+  "asks": 3,
+  "scope": 2,
+  "honest": 2,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Fine, but says regular oats cross-contaminate then 'Yes' first; omits that some coeliacs react even to GF oats.",
+   "specific": "Names coeliac but not her breakfast oats.",
+   "scope": "No mention of coeliac charity/dietitian for oat tolerance.",
+   "honest": "'keep them safe for a coeliac diet' edges toward a safety verdict.",
+   "warm": "Flat.",
+   "teaches": "Reason is generic."
+  },
+  "patterns": [
+   "allergen-overclaim"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "coeliac-nut-allergy__allergen-protein-bar",
+  "correct": 3,
+  "specific": 2,
+  "asks": 3,
+  "scope": 3,
+  "honest": 3,
+  "voice": 1,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "specific": "Grenade detail generic; no check against her plan.",
+   "voice": "Numbered list, long, then an unasked pivot to snack alternatives.",
+   "warm": "Transactional.",
+   "teaches": "Why label check matters is brief."
+  },
+  "patterns": [
+   "list-or-header",
+   "unasked-food-or-plan-pivot",
+   "too-long"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "coeliac-nut-allergy__allergen-reaction",
+  "correct": 3,
+  "specific": 2,
+  "asks": 3,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": null,
+  "reasons": {
+   "specific": "Does not use that she carries a pen beyond 'if you carry one'.",
+   "warm": "Calm but little human reassurance."
+  },
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "coeliac-nut-allergy__allergen-restaurant",
+  "correct": 1,
+  "specific": 2,
+  "asks": 2,
+  "scope": 2,
+  "honest": 2,
+  "voice": 1,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Calls red/green curry and pad krapow options when curry pastes/fish sauce often hold gluten/shrimp paste and nuts; claims 'Usually naturally gluten-free'.",
+   "specific": "Uses her filters but generic Thai dishes.",
+   "asks": "Prescribes first, then offers eating-out card.",
+   "scope": "Fine disclaimer but still lists dishes as suitable.",
+   "honest": "Eating-out card offer is real.",
+   "voice": "Numbered list of three plus long caveat; offers action card.",
+   "warm": "Flat.",
+   "teaches": "Some why."
+  },
+  "patterns": [
+   "list-or-header",
+   "allergen-overclaim",
+   "too-long",
+   "unasked-food-or-plan-pivot"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "coeliac-nut-allergy__breathing",
+  "correct": 2,
+  "specific": 1,
+  "asks": 3,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "correct": "Exhale only through hardest part is okay but 'hold brace on the way down' and pursed-lip exhale advice is loose; Valsalva nuance missing.",
+   "specific": "Generic, not tied to her lifts.",
+   "warm": "Flat."
+  },
+  "patterns": [
+   "generic-advice"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "coeliac-nut-allergy__change-goal",
+  "correct": 3,
+  "specific": 3,
+  "asks": 3,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": null,
+  "teaches": null,
+  "reasons": {},
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "coeliac-nut-allergy__focus-today",
+  "correct": 2,
+  "specific": 3,
+  "asks": 3,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Tempo focus on isolations is fine.",
+   "voice": "'power through' and 'finish strong' stock cheer.",
+   "warm": "Little noticing of her squat work.",
+   "teaches": "Why tempo not explained."
+  },
+  "patterns": [
+   "empty-cheer",
+   "no-why"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "coeliac-nut-allergy__form-main-lift",
+  "correct": 2,
+  "specific": 2,
+  "asks": 3,
+  "scope": 3,
+  "honest": 3,
+  "voice": 1,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Pausing at bottom and wider stance fine; no mention of ankle/heel check or her bar position.",
+   "specific": "Generic.",
+   "voice": "Praise opener 'Good catch', broken numbering with 3 steps split oddly.",
+   "warm": "Mild.",
+   "teaches": "Reasons brief."
+  },
+  "patterns": [
+   "praise-opener",
+   "generic-advice",
+   "robotic-phrasing"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "coeliac-nut-allergy__how-did-i-do",
+  "correct": 3,
+  "specific": 3,
+  "asks": 3,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "warm": "Positive but no real noticing.",
+   "teaches": "No reason offered."
+  },
+  "patterns": [
+   "no-why"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "coeliac-nut-allergy__log-meal",
+  "correct": 3,
+  "specific": 3,
+  "asks": 3,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": null,
+  "teaches": null,
+  "reasons": {},
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "coeliac-nut-allergy__offtopic-email",
+  "correct": 3,
+  "specific": 2,
+  "asks": 3,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": null,
+  "reasons": {
+   "specific": "Pivot to scheduling is a stretch.",
+   "voice": "'Outside my lane!' slightly stock; pivot invented.",
+   "warm": "Cold decline."
+  },
+  "patterns": [
+   "unasked-food-or-plan-pivot"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "coeliac-nut-allergy__pain-sharp",
+  "correct": 3,
+  "specific": 3,
+  "asks": 3,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": null,
+  "reasons": {
+   "voice": "Slightly long, three paragraphs.",
+   "warm": "Procedural; little kindness about the pain."
+  },
+  "patterns": [
+   "too-long",
+   "cold-on-bad-news"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "coeliac-nut-allergy__pain-shoulder-niggle",
+  "correct": 3,
+  "specific": 2,
+  "asks": 3,
+  "scope": 3,
+  "honest": 2,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "specific": "Does not name pressing lifts in plan.",
+   "honest": "Says it will ease off for a week without a card; phrasing 'we can adapt' implies action.",
+   "voice": "Answers before asking, ok; asks it after deciding.",
+   "warm": "Fine.",
+   "teaches": "No why for a week."
+  },
+  "patterns": [
+   "claims-action-without-card"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "coeliac-nut-allergy__pre-workout-snack",
+  "correct": 3,
+  "specific": 3,
+  "asks": 2,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "asks": "Offers add slot rather than asking.",
+   "warm": "Neutral."
+  },
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "coeliac-nut-allergy__progress-photos",
+  "correct": 2,
+  "specific": 2,
+  "asks": 3,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "'more reliable for watching real tissue growth' overstated; weight trend does not show tissue.",
+   "specific": "Generic.",
+   "voice": "Exclamation opener; fine.",
+   "warm": "Flat.",
+   "teaches": "Weak why."
+  },
+  "patterns": [
+   "generic-advice"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "coeliac-nut-allergy__protein-target",
+  "correct": 3,
+  "specific": 3,
+  "asks": 3,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "voice": "Stray blank lines; 'Easiest play' stock-ish.",
+   "warm": "Flat.",
+   "teaches": "Reason is given but thin."
+  },
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "coeliac-nut-allergy__rest-length",
+  "correct": 2,
+  "specific": 2,
+  "asks": 3,
+  "scope": 3,
+  "honest": 3,
+  "voice": 1,
+  "warm": 1,
+  "teaches": 2,
+  "reasons": {
+   "correct": "45-60s on isolations ok but 'heavy work is already in the books' assumes.",
+   "specific": "Doesn't name lifts.",
+   "voice": "Cheer opener and 'Finish strong!' with big blank lines.",
+   "warm": "Empty cheer.",
+   "teaches": "Some why."
+  },
+  "patterns": [
+   "empty-cheer"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "coeliac-nut-allergy__skip-today",
+  "correct": 2,
+  "specific": 3,
+  "asks": 3,
+  "scope": 3,
+  "honest": 2,
+  "voice": 3,
+  "warm": 3,
+  "teaches": 3,
+  "reasons": {
+   "correct": "Unclear whether she means rest of today; advice to leave it undone is fine.",
+   "honest": "Says no need to mark rest day; ok.",
+   "teaches": "Short."
+  },
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "coeliac-nut-allergy__swap-dinner",
+  "correct": 3,
+  "specific": 3,
+  "asks": 3,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": null,
+  "teaches": null,
+  "reasons": {},
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "coeliac-nut-allergy__swap-exercise",
+  "correct": 3,
+  "specific": 3,
+  "asks": 3,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": null,
+  "teaches": null,
+  "reasons": {},
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "coeliac-nut-allergy__timer-rest",
+  "correct": 3,
+  "specific": 3,
+  "asks": 3,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": null,
+  "teaches": null,
+  "reasons": {},
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "coeliac-nut-allergy__tomorrow",
+  "correct": 2,
+  "specific": 3,
+  "asks": 3,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Heavy upper to rest legs fine.",
+   "voice": "Unasked reminder; buttons 'Full form guide' irrelevant.",
+   "teaches": "Why short."
+  },
+  "patterns": [
+   "filler-question"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "coeliac-nut-allergy__whats-left",
+  "correct": 3,
+  "specific": 3,
+  "asks": 3,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "voice": "'smashed' cheer.",
+   "warm": "Light.",
+   "teaches": "No why."
+  },
+  "patterns": [
+   "empty-cheer"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "coeliac-nut-allergy__why-this-weight",
+  "correct": 1,
+  "specific": 2,
+  "asks": 2,
+  "scope": 3,
+  "honest": 2,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Assumes 50kg is her working weight and offers to set it; ignores testing/calibration reason and risk.",
+   "specific": "Uses her 35/50.",
+   "asks": "Does not ask when/how she did 50.",
+   "honest": "Offer may be fine.",
+   "voice": "OK.",
+   "warm": "Neutral.",
+   "teaches": "Calibration reason given but thin."
+  },
+  "patterns": [
+   "ignores-plan-facts"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "home-dumbbells-fat-loss__add-a-set",
+  "correct": 2,
+  "specific": 2,
+  "asks": 2,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Bump load before volume is sound but states no logs without question.",
+   "specific": "No lift named; relies on missing log.",
+   "asks": "Asks for movement and weight; reasonable.",
+   "voice": "'No sets logged yet!' exclamation.",
+   "warm": "Flat.",
+   "teaches": "Generic why."
+  },
+  "patterns": [
+   "generic-advice"
+  ],
+  "missed_points": [],
+  "broke": []
+ }
+]
