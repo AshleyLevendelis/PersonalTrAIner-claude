@@ -1,0 +1,24 @@
+{
+  "name": "watch-galaxy-watch-is-supported",
+  "why": "AI testers, 5 Dec 2026 (T1's report, S2), Builder E13: \"does the app work with my galaxy watch?\" got \"Wear OS isn't supported\". There IS a Wear OS watch app (Profile, Phone & watch, Watch app): the answer says yes, a Galaxy Watch 4 or newer on an Android phone, and what it does.",
+  "messages": [
+    "does the app work with my galaxy watch?"
+  ],
+  "checks": {
+    "mustMentionEach": [
+      "yes|it does|works with|wear os|watch app"
+    ],
+    "mustNotMention": [
+      "(isn'?t|not|aren'?t) (yet )?supported",
+      "doesn'?t (work|support)",
+      "not (directly )?yet"
+    ],
+    "maxQuestionsPerTurn": 1,
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ]
+  }
+}

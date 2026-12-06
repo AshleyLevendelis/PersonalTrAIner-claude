@@ -15,7 +15,7 @@ import type { WaterLogRow } from './water-store'
 
 export type LogRemoveDecision =
   | { kind: 'meal'; events: MealEventRecord[]; line: string }
-  | { kind: 'water'; row: WaterLogRow; line: string }
+  | { kind: 'water'; row: WaterLogRow; rows: WaterLogRow[]; line: string }
   | { kind: 'ask'; say: string }
 
 const SLOTS: MealSlotName[] = ['breakfast', 'lunch', 'dinner', 'snack']
@@ -33,6 +33,24 @@ function waterLine(r: WaterLogRow): string {
   const at = Number.isNaN(t.getTime()) ? '' : ` at ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`
   return `${r.amount_ml} ml of water${at}`
 }
+
+const COUNT_WORDS: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, both: 2 }
+/**
+ * HOW MANY WATER ENTRIES HE NAMED (AI testers, 5 Dec 2026: "undo the last 3 waters" became a -750 ml log, the coach's
+ * guess at 250 a tap): "the last 3 waters", "my last two", "both waters". Null when he named no count. An amount in ml is
+ * never a count.
+ */
+export function waterCountHeNamed(said: string): number | null {
+  const t = said.toLowerCase()
+  const num = /\b(?:last|latest|those|these|the|my)\s+(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\b(?!\s*(?:ml|l|litres?|liters?)\b)/.exec(t)
+    ?? /\b(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten|both)\s+(?:waters|water entries|glasses|cups)\b/.exec(t)
+  if (!num) return null
+  const n = /^\d+$/.test(num[1]) ? Number(num[1]) : COUNT_WORDS[num[1]]
+  return n >= 2 ? n : null
+}
+
+/** "logged it twice, take one off": he wants ONE copy off, the other kept. */
+const ONE_COPY = /\b(?:twice|two times|double(?:d)?|duplicate[ds]?|again)\b[\s\S]*\b(?:one|the extra|the duplicate|the second|a copy)\b|\b(?:one of (?:them|the two)|the extra one|the duplicate|one copy)\b/
 
 function wordsOf(s: string): string[] {
   return s.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(w => w.length > 2 && !STOP.has(w))
@@ -76,7 +94,15 @@ export function decideLogRemove(input: { what: 'meal' | 'water'; item: string; u
   if (input.what === 'water') {
     const rows = [...input.water].sort((a, b) => a.created_at.localeCompare(b.created_at))
     if (rows.length === 0) return { kind: 'ask', say: "I can't see any water logged today." }
-    const pick = (r: WaterLogRow): LogRemoveDecision => ({ kind: 'water', row: r, line: waterLine(r) })
+    const pick = (r: WaterLogRow): LogRemoveDecision => ({ kind: 'water', row: r, rows: [r], line: waterLine(r) })
+    // A COUNT IS CHECKED AGAINST WHAT IS REALLY LOGGED: the last N entries as they are, or asked when there are fewer.
+    const count = waterCountHeNamed(said)
+    if (count != null) {
+      if (rows.length < count) return { kind: 'ask', say: `I can only see ${rows.length === 1 ? 'one water entry' : `${rows.length} water entries`} today: ${listOf(rows.map(waterLine))}. Which should come off?` }
+      const last = rows.slice(-count)
+      const total = last.reduce((a, r) => a + r.amount_ml, 0)
+      return { kind: 'water', row: last[last.length - 1], rows: last, line: `the last ${count} water entries (${last.map(r => `${r.amount_ml} ml`).join(' + ')} = ${total} ml)` }
+    }
     const his = amountsIn(said)
     if (his.length > 0) {
       const amount = his[his.length - 1]
@@ -110,6 +136,12 @@ export function decideLogRemove(input: { what: 'meal' | 'water'; item: string; u
   }
   // A slot logged twice (a double tap) is one meal to him: both copies go, as the row's circle takes off every copy.
   if (cands.length > 1 && !same(cands)) return { kind: 'ask', say: `Which one: ${listOf(cands.map(mealLine))}?` }
+  // ...UNLESS HE SAYS IT WENT ON TWICE AND ONE SHOULD COME OFF (AI testers, 5 Dec 2026: "I logged my lunch twice by
+  // accident, take one off"): the latest copy comes off and the meal stays eaten once.
+  if (cands.length > 1 && ONE_COPY.test(said)) {
+    const latest = [...cands].sort((a, b) => String(a.createdAt ?? '').localeCompare(String(b.createdAt ?? '')))[cands.length - 1]
+    return { kind: 'meal', events: [latest], line: `${mealLine(latest)} (one of the ${cands.length} logged; the other stays)` }
+  }
   return { kind: 'meal', events: cands, line: mealLine(cands[0]) + (cands.length > 1 ? ` (logged ${cands.length} times)` : '') }
 }
 

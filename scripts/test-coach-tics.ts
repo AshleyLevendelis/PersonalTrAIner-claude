@@ -242,9 +242,9 @@ async function main() {
   const chips = [...PLAN_PROMISE_FLOOR.matchAll(/"([^"]+)"/g)].map(m => m[1])
   check('...and its first two buttons say something the coach can act on', chips.length === 3 && chips.slice(0, 2).every(c => classifyImperative(c, c).imperative), chips.map(c => [c, classifyImperative(c, c)]))
   // EVERY turn that ends in the coach's own unsupervised words carries the check: each resolvePlainReply call, not one of them.
-  // (A turn may run a check of its own first: the pregnancy referral, 30 Nov 2026.)
+  // (A turn may run a check of its own first: the pregnancy referral, 30 Nov 2026; and more after it: the fact checks, 5 Dec 2026.)
   const plainCalls = index.split('resolvePlainReply({').slice(1).map(seg => seg.slice(0, seg.indexOf('})')))
-  check('every plain turn carries the promise check', plainCalls.length >= 2 && plainCalls.every(c => /checks:\s*\[[^\n]*?\.\.\.todayChecks\s*,\s*PLAN_PROMISE_CHECK\s*\]/.test(c)), plainCalls.map(c => c.slice(-120)))
+  check('every plain turn carries the promise check', plainCalls.length >= 2 && plainCalls.every(c => /checks:\s*\[[^\n]*?\.\.\.todayChecks\s*,\s*PLAN_PROMISE_CHECK\s*[,\]]/.test(c)), plainCalls.map(c => c.slice(-120)))
   check('...and the check is the promise detector', /PLAN_PROMISE_CHECK:\s*ReplyCheck\s*=\s*\{\s*test:\s*\(t: string\)\s*=>\s*detectPlanPromise\(t\)/.test(index))
 
   console.log('\n10. A tool that does not exist is not his fault')

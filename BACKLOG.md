@@ -46,6 +46,60 @@ Newest first. One line each.
   NOT DONE, reported to the lead: the timer claim ("Starting a 90-second rest timer for you now" over the app's own Start
   button) and advice about lifts already done today. Needs the `chat-gemini` deploy; the exam's cases are stale until
   it is re-run.
+- [ ] **EVERY "WHY IS X IN MY PLAN?" GETS THE FOUR-PART ANSWER, 5 DEC 2026 (Builder E13; the lead's ruling, generalising
+  E9's cardio answer; the per-element lines are CSCS, the lead's delegation).** Cardio had it; an exercise, a rep or set
+  scheme, a rest, a deload or testing week, a session's order, the calorie, protein or macro target, a meal, a block, a
+  weight did not. `why-answer.ts`: a why about his plan (classified most specific first) adds one prompt block: (1) the
+  app's REAL reason from where it is handed (the exercise's own reason, HOW THE APP DECIDES, the phase brief, the
+  targets), else "I can't see the app's reason" and an offer, never invented; (2) one accurate line on what it does
+  (deload: fatigue drops so the heavy weeks' gains show; reps: heavier and lower builds strength and size; rest: the next
+  set's reps; order: the hardest lift while fresh; protein: repair, keeping muscle, fullness; calories: maintenance moved by
+  the goal); (3) his goal or sport, only where real, else none brought in; (4) one anchor ("about 2 reps left in the tank",
+  "should feel easy", "a palm of protein each meal", the next set "once breathing has settled"). Never a number he did not
+  get from the app, never a story. Same symptom gate as the cardio answer (`aboutHisBody`, now exported), this message and
+  the one before. An exercise's own reason (`whyInPlanLines`) now asks for the same four parts, with his goal. The why
+  sheet gained the protein-per-kilo entry (the macro split's own 2.0 / 2.4 / 1.8 g per kg; `test:app-decisions` holds its
+  anchor and numbers) and calorie-target phrases, so "why is my protein so high?" and "why is my calorie target 3040?"
+  now reach the app's reason (they reached nothing). `test:why-answer` 30 checks, 13 of 13 mutations caught (one first
+  MISSED: no case asked about sets AND reps; added). `test:why-cardio` re-anchored (it pinned `previousUserMessage` as the
+  call's last field). 3 exam cases: deload, 8 reps on squats, protein. Unproven until the exam runs after the `chat-gemini`
+  deploy.
+- [ ] **THE COACH AGAINST THE APP'S OWN FACTS, T1'S S2 CLASSES, 5 DEC 2026 (Builder E13; decisions the lead's brief and
+  mine, CSCS delegation for the kit and done-today rules).** From T1's 5 Dec testers (`reports/ai-coach-2026-12-05-summary.md`
+  on the testers' branch); their replies are fixtures (`scripts/fixtures/ai-coach-2026-12-05-e13.json`). (1) **Watch app:**
+  "Wear OS isn't supported" and iPhone install steps. The coach's app map (both copies, `coach-rules-sync`) now carries the
+  Profile sheet's own words: Wear OS, Galaxy Watch 4 or newer on Android, not Apple Watch yet, the four Play Store steps;
+  a gate reads them from `WatchAppSection.tsx`, so the sheet and the map cannot drift. (2) **Take-backs:** the three tools
+  existed and the model missed them. The server now routes HIS words first (`undo-route.ts`): a logged set, meal or water
+  entry he asks off goes to `propose_set_delete` / `propose_log_remove`, replacing a plan-dose card, a negative water log
+  or an "I can't edit your log ... hit Log again"; a log_water of zero or less is never written. The app's reader then
+  decides what comes off from today's own log: "logged my lunch twice, take one off" takes ONE copy (the latest, the card
+  says the other stays; before, both went), and "undo the last 3 waters" takes the last three entries as logged, naming
+  each amount and the real total, or asks when fewer are logged. (3) **Kit:** the coach is given his kit and his
+  exercise list every turn and still named lat pulldowns, a trap bar and a block pull to the dumbbells-and-bench persona.
+  `kit-check.ts`: an implement word his list never contains (barbell, trap bar, pulldown, cable, machine, Smith,
+  kettlebell, pull-up bar, dip station) sends the reply back once with his list by movement ("the nearest for the same
+  movement, as written there"); the last resort drops those sentences and offers to name the nearest. Not flagged: kit he
+  named himself, "no machine needed", a question. Not a swap-ranker call: the coach's server cannot import the engine, and
+  the list it is handed is already the engine's own pool order. (4) **Words against the card:** both from answer-first.
+  A refusing answer ("so I won't suggest it or add it") now ships ALONE, card dropped; an answer that has decided against
+  the change ("keeping the 4-day structure for now" above a 5-day card) is dropped and the offer stands, as any failed
+  answer. Advice beside an offer is untouched (his 28 Nov "advise, then allow"). (5) **Done today:** `done-today-check.ts`
+  reads the session_review TODAY block (the screens' own record): a sentence aiming a fully-done lift at now ("Start with
+  the Leg Press today", "120 seconds after your Barbell Squats") or a finished session as still to come ("you can
+  definitely still train today") is sent back once; the last resort says what is done. A part-done lift is still to come.
+  The rest-day card on a trained day: the 'trained' rule (on main since 4 Dec) refuses T1's four contexts when replayed;
+  T1's run was most likely TEST's deploy predating it. NOT CHANGED, held by a replay check. (6) **Timer claims: BUILT, THEN TAKEN OUT; THE LEAD'S RULING 5 DEC, "leave the timer rewrite OUT"** (consistent with his 4 Dec review; T1's timer cases are harness artifacts, and T1 is told to send timer asks through the app's open-request path or skip them). A
+  retry-and-rewrite of "Starting a 90-second rest timer for you now" / "90 seconds on the clock" re-created the
+  timer-claim rewrite the lead DELETED on 4 Dec (c14c5f0c: it turned a round prescription into a countdown and dropped a
+  physio referral), and `verify:chat-hello-dec4` E1 holds "the coach is told instead". The brief's "attach the button or
+  drop the claim" collides with that review, so it is the lead's to order. In the app a bare "start a 90 second rest
+  timer" never reaches the coach (timer-request.ts); T1's harness calls the function directly. Both checks also run on the voice pass. `test:coach-facts` (46 checks),
+  `test:undo-route` (22), `test:log-remove-chat` (26, 8 new); 32 of 32 mutations caught on what shipped (3 more on the removed timer check) (4 first MISSED, each a branch no
+  case reached; cases added). `test:coach-tics` re-anchored (it pinned PLAN_PROMISE_CHECK as LAST in the list; the property
+  is that it is IN it, mutation-checked). 7 exam cases added (watch x2, take-back x3, kit, done-today). `test:pregnancy-eating` and `test:voice-pass` re-anchored the same way (both pinned the list's last item). NOT DONE:
+  the multi-water Apply and Undo in the chat screen have no browser driver (logic and offer-still-holds by source only);
+  whether the model obeys is the exam's. Needs the `chat-gemini` deploy and an exam run.
 - [ ] **THE CARDIO WHY ANSWER, THE LEAD'S REVIEW OF 81fc974, 5 DEC 2026 (Builder E9; rulings the lead's, CSCS delegation).**
   MUST: (1) the symptom gate was a reply-rewrite list, so "my chest gets tight on it" or "out of breath" still got the
   explainer. Now ONE definition of "why is it there?" for the app's answer and the coach's lines (`asksWhyItsThere`): the

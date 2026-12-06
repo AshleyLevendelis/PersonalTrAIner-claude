@@ -163,7 +163,7 @@ console.log('\n3. The wiring')
   const chat = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
   check('the chat sends every day\'s cardio with its reason', /whyCardioInPlan\(d, who, liveWeekDays\)/.test(chat) && /whyConditioningExercise\(e, d, who\)/.test(chat))
   const fn = strip(readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8'))
-  check('the server hands the coach his sports and his conditions with the question', /whyInPlanLines\(message, context\.why_in_plan, typeof context\.day_of_week === 'string' \? context\.day_of_week : null, \{ sports: Array\.isArray\(context\.concurrent_activities\)[^\n]*healthConditions: typeof context\.health_conditions === 'string' \? context\.health_conditions : null, previousUserMessage \}\)/.test(fn)
+  check('the server hands the coach his sports and his conditions with the question', /whyInPlanLines\(message, context\.why_in_plan, typeof context\.day_of_week === 'string' \? context\.day_of_week : null, \{ sports: Array\.isArray\(context\.concurrent_activities\)[^\n]*healthConditions: typeof context\.health_conditions === 'string' \? context\.health_conditions : null, previousUserMessage[,} ]/.test(fn)
     && /whyInPlanReply\(message, context\.why_in_plan, [^\n]*, previousUserMessage\)/.test(fn))
   check('...and the standing rule for cardio is in the prompt', /THE SAME FOR A CARDIO OR CONDITIONING SESSION/.test(fn) && /talk test/.test(fn))
 }

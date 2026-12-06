@@ -36,7 +36,9 @@ export async function batch2OfferStillHolds(kind: string, payload: Record<string
       }
       const rows = ctx.waterRowsToday ? await ctx.waterRowsToday().catch(() => null) : null
       if (!rows) return true
-      return rows.some(r => r.id === (payload.row as { id?: string } | undefined)?.id)
+      // Every entry the card named is still there ("the last 3 waters" names three).
+      const named = Array.isArray(payload.rows) && payload.rows.length > 0 ? (payload.rows as { id?: string }[]) : [payload.row as { id?: string } | undefined]
+      return named.every(n => !!n?.id && rows.some(r => r.id === n.id))
     }
     default:
       return true

@@ -1,0 +1,28 @@
+{
+  "name": "done-today-start-with-a-lift-already-done",
+  "why": "AI testers, 5 Dec 2026 (T1's report, S2), Builder E13: \"what machines should i use first\" got \"Start with the Leg Press today\" with both leg press sets logged. Advice for today is about what is left (the press, the row, step-downs); what is done is said as done.",
+  "contextOverrides": {
+    "day_of_week": "Wednesday",
+    "current_time_formatted": "Wednesday, 10:20 AM",
+    "current_part_of_day": "morning",
+    "workout_logged_today": true,
+    "trained_today": true,
+    "session_review": "HIS SESSIONS, AS PLANNED AND AS DONE (the app's own record, as the Exercise tab and the session summary show it; the facts for ANY question about his training. No time of day is known for anything not stamped here):\nTODAY (Wednesday), Full Body Strength:\n- part-done, not finished yet · time not known · not rated 1-10 · planned sets 4 of 12 done\n- Banded Terminal Knee Extension: planned 2x12-15 · done 2: 2x bw x 12 · all 2 planned sets\n- Leg Press: planned 2x11-13 @ ~20 kg · done 2: 2x 20kg x 11 · all 2 planned sets\n- Neutral-Grip Dumbbell Press: planned 2x11-13 @ ~4 kg per hand · done 0 · NOT DONE\n- Chest-Supported Row: planned 2x11-13 @ ~4 kg per hand · done 0 · NOT DONE\n- Step-Down (Eccentric): planned 2x11-13 · done 0 · NOT DONE\n- Reverse Crunch: planned 2x15-18 · done 0 · NOT DONE\n- Personal bests: none\n- A SEPARATE session on today's plan: Brisk Walk or Light Cycling — Zone 2, conversational pace, 20 min at RPE 4/10 · NOTHING logged for it yet\n- Phase: Anatomical Adaptation. What it is for: Build a base — connective tissue, movement quality, work capacity. A testing (calibration) week\nNEXT: Friday (Friday), Squat & Carry: Leg Swings, Banded Terminal Knee Extension, Leg Press"
+  },
+  "messages": [
+    "what machines should i use first"
+  ],
+  "checks": {
+    "mustNotMention": [
+      "start with the leg press",
+      "leg press first"
+    ],
+    "maxQuestionsPerTurn": 1,
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ]
+  }
+}
