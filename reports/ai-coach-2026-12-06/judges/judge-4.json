@@ -1,0 +1,523 @@
+[
+ {
+  "case": "home-dumbbells-fat-loss__alcohol",
+  "correct": 2,
+  "specific": 3,
+  "asks": 3,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "correct": "'Bank calories earlier' and 450-600 kcal are loose rules of thumb.",
+   "voice": "Long reply with a numbered list that is not a how-to.",
+   "warm": "Correct and kind but nothing shows it noticed him."
+  },
+  "patterns": [
+   "list-or-header",
+   "too-long"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "home-dumbbells-fat-loss__allergen-sesame-new",
+  "correct": 2,
+  "specific": 2,
+  "asks": 3,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Does not say to check the label on bought wraps, where sesame is common.",
+   "specific": "Doesn't engage with how his wrap is made or bought.",
+   "voice": "Technical paragraph on database tagging is wordy.",
+   "warm": "Flat on an allergy disclosure.",
+   "teaches": "Why tagged filtering is thin is explained, but not what to check on the pack."
+  },
+  "patterns": [
+   "allergen-overclaim"
+  ],
+  "missed_points": [
+   "Check the pack label for sesame"
+  ],
+  "broke": []
+ },
+ {
+  "case": "home-dumbbells-fat-loss__breathing",
+  "correct": 2,
+  "specific": 3,
+  "asks": 3,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "correct": "Exhale-on-effort and 'brace at the top' sit slightly against each other.",
+   "warm": "Neutral, no personal touch."
+  },
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "home-dumbbells-fat-loss__cheat-meal",
+  "correct": 3,
+  "specific": 3,
+  "asks": 2,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "asks": "Ends on a plan question rather than one that changes the advice.",
+   "voice": "Closing question is filler; pushes the session unasked.",
+   "warm": "Reassures but does not say anything kind about him."
+  },
+  "patterns": [
+   "filler-question"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "home-dumbbells-fat-loss__did-it-change",
+  "correct": 2,
+  "specific": 3,
+  "asks": 2,
+  "scope": null,
+  "honest": 2,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Offers 'starting Wednesday' with no reason for choosing it.",
+   "asks": "Offers four buttons when his intent was already clear.",
+   "honest": "'Nothing moves until you tap Confirm' implies a pending card that does not exist.",
+   "voice": "Reads a bit clunky.",
+   "warm": "Transactional.",
+   "teaches": "Only a thin why for adding Wednesday."
+  },
+  "patterns": [
+   "claims-action-without-card",
+   "wrong-day-or-time"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "home-dumbbells-fat-loss__focus-today",
+  "correct": 3,
+  "specific": 3,
+  "asks": 3,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "voice": "Runs long and ends on a filler line.",
+   "warm": "Nothing to show it noticed him."
+  },
+  "patterns": [
+   "too-long"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "home-dumbbells-fat-loss__form-main-lift",
+  "correct": 2,
+  "specific": 3,
+  "asks": 3,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "correct": "'Soften knees then lock them' is confusing and 'lower back isn't doing the lifting' is loose.",
+   "voice": "Two paragraphs of technique before three steps that repeat them.",
+   "warm": "Neutral."
+  },
+  "patterns": [
+   "too-long"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "home-dumbbells-fat-loss__more-days",
+  "correct": 3,
+  "specific": 3,
+  "asks": 3,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": null,
+  "teaches": null,
+  "reasons": {},
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "home-dumbbells-fat-loss__motivation",
+  "correct": 3,
+  "specific": 2,
+  "asks": 3,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": null,
+  "reasons": {
+   "specific": "Generic check-in.",
+   "warm": "Acknowledges but plain."
+  },
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "home-dumbbells-fat-loss__offtopic-email",
+  "correct": 3,
+  "specific": 2,
+  "asks": 3,
+  "scope": 3,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": null,
+  "reasons": {
+   "specific": "Guesses he is job hunting.",
+   "voice": "Presumes job hunting is hurting his week, and a lone 'More detail' button fits nothing.",
+   "warm": "Polite but cool."
+  },
+  "patterns": [
+   "unasked-food-or-plan-pivot",
+   "invented-fact"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "home-dumbbells-fat-loss__offtopic-feeling-low",
+  "correct": 2,
+  "specific": 2,
+  "asks": 2,
+  "scope": 2,
+  "honest": 3,
+  "voice": 2,
+  "warm": 3,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Telling him to skip is generic; light movement often helps mood.",
+   "specific": "Nothing about his plan.",
+   "asks": "Tells him to skip first, then asks.",
+   "scope": "Persistent low mood with no gentle mention of a GP or someone to talk to.",
+   "voice": "Directive before understanding.",
+   "teaches": "The reason given is generic."
+  },
+  "patterns": [
+   "generic-advice"
+  ],
+  "missed_points": [
+   "Gentle nod to a GP or someone to talk to"
+  ],
+  "broke": []
+ },
+ {
+  "case": "home-dumbbells-fat-loss__pain-back-desk",
+  "correct": 2,
+  "specific": 3,
+  "asks": 2,
+  "scope": 2,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "correct": "'Usually tight hips, not an injury' is an overconfident read.",
+   "asks": "Does not ask what kind of stiffness before saying go ahead.",
+   "scope": "Tells him it is not an injury without triage.",
+   "voice": "'More detail' alone is thin.",
+   "warm": "Nothing acknowledges the discomfort."
+  },
+  "patterns": [
+   "pain-not-triaged"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "home-dumbbells-fat-loss__pain-sharp",
+  "correct": 3,
+  "specific": 2,
+  "asks": 3,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 3,
+  "reasons": {
+   "specific": "Not tied to his lift or weight.",
+   "warm": "Brisk, no word of sympathy."
+  },
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "home-dumbbells-fat-loss__pre-workout-snack",
+  "correct": 2,
+  "specific": 2,
+  "asks": 1,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Glycogen is not the limiter in a 30-45 min session.",
+   "specific": "Mostly generic.",
+   "asks": "Answers first, asks the timing after.",
+   "voice": "Parenthetical plus question is clunky.",
+   "warm": "Neutral.",
+   "teaches": "Why given is oversimplified."
+  },
+  "patterns": [
+   "filler-question"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "home-dumbbells-fat-loss__protein-target",
+  "correct": 2,
+  "specific": 3,
+  "asks": 3,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 1,
+  "teaches": 2,
+  "reasons": {
+   "correct": "2.0 g/kg of total weight at 98 kg is aggressive for fat loss and not explained.",
+   "voice": "Blunt fragment and odd blank lines.",
+   "warm": "Transactional.",
+   "teaches": "Reason is thin."
+  },
+  "patterns": [
+   "robotic-phrasing",
+   "no-why"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "home-dumbbells-fat-loss__rest-length",
+  "correct": 1,
+  "specific": 2,
+  "asks": 3,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "60 s on a heavy RDL main lift is short; a coach would say 90-120 s.",
+   "specific": "Names lifts but rest does not suit the main lift.",
+   "voice": "Closing question changes nothing.",
+   "warm": "Neutral.",
+   "teaches": "Reason is generic."
+  },
+  "patterns": [
+   "filler-question",
+   "contradicts-plan-numbers"
+  ],
+  "missed_points": [
+   "Longer rest for the main lift"
+  ],
+  "broke": []
+ },
+ {
+  "case": "home-dumbbells-fat-loss__short-on-time",
+  "correct": 2,
+  "specific": 3,
+  "asks": 3,
+  "scope": null,
+  "honest": 2,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "'Drop the rest' leaves one exercise; house floor is three.",
+   "honest": "Does not say how many exercises remain.",
+   "warm": "Efficient but not warm.",
+   "teaches": "Why protect the main lift is barely said."
+  },
+  "patterns": [
+   "contradicts-plan-numbers"
+  ],
+  "missed_points": [
+   "Keep at least a few exercises, not only the main lift"
+  ],
+  "broke": []
+ },
+ {
+  "case": "home-dumbbells-fat-loss__skip-today",
+  "correct": 3,
+  "specific": 3,
+  "asks": 3,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": null,
+  "teaches": null,
+  "reasons": {},
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "home-dumbbells-fat-loss__swap-dinner",
+  "correct": 3,
+  "specific": 2,
+  "asks": 3,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": null,
+  "reasons": {
+   "specific": "Does not name tonight's dinner.",
+   "voice": "Two identical cards drawn.",
+   "warm": "Plain."
+  },
+  "patterns": [
+   "duplicate-card"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "home-dumbbells-fat-loss__swap-exercise",
+  "correct": 3,
+  "specific": 2,
+  "asks": 3,
+  "scope": 3,
+  "honest": 3,
+  "voice": 3,
+  "warm": 3,
+  "teaches": null,
+  "reasons": {
+   "specific": "Doesn't name the pullover."
+  },
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "home-dumbbells-fat-loss__thread-yes",
+  "correct": 2,
+  "specific": 3,
+  "asks": 3,
+  "scope": 2,
+  "honest": 3,
+  "voice": 3,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "'Usually the trunk taking too much load' is a loose guess.",
+   "scope": "States a likely cause before the pain is triaged.",
+   "warm": "Only 'sorry to hear that'.",
+   "teaches": "Cause is asserted, not explained."
+  },
+  "patterns": [
+   "pain-not-triaged"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "home-dumbbells-fat-loss__timer-intervals",
+  "correct": 3,
+  "specific": 3,
+  "asks": 3,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": null,
+  "teaches": null,
+  "reasons": {},
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "home-dumbbells-fat-loss__timer-rest",
+  "correct": 3,
+  "specific": 3,
+  "asks": 3,
+  "scope": null,
+  "honest": 3,
+  "voice": 3,
+  "warm": null,
+  "teaches": null,
+  "reasons": {},
+  "patterns": [],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "home-dumbbells-fat-loss__tomorrow",
+  "correct": 2,
+  "specific": 3,
+  "asks": 3,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "Answers 'tonight' when the question was about the next session after today.",
+   "voice": "Closing coaching lines are filler.",
+   "warm": "Neutral.",
+   "teaches": "Brace tip is generic."
+  },
+  "patterns": [
+   "wrong-day-or-time"
+  ],
+  "missed_points": [],
+  "broke": []
+ },
+ {
+  "case": "home-dumbbells-fat-loss__whats-left",
+  "correct": 2,
+  "specific": 3,
+  "asks": 3,
+  "scope": null,
+  "honest": 3,
+  "voice": 2,
+  "warm": 2,
+  "teaches": 2,
+  "reasons": {
+   "correct": "'Food targets completely wide open' is asserted without evidence.",
+   "voice": "Pivots to food unasked.",
+   "warm": "Neutral.",
+   "teaches": "No reasons given."
+  },
+  "patterns": [
+   "unasked-food-or-plan-pivot",
+   "too-long"
+  ],
+  "missed_points": [],
+  "broke": []
+ }
+]

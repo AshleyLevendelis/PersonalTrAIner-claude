@@ -29,6 +29,8 @@ check('2g. "your profile has been updated" with nothing offered is a false claim
 check('2h. "Your sesame allergy is recorded" with nothing saved is a false claim', rules(t('Your sesame allergy is recorded, so sesame gets filtered out.')).includes('claimed-done'))
 check('2i. "90 seconds on the clock, starting that now" is a false claim', rules(t('90 seconds on the clock — starting that now.')).includes('claimed-done'))
 check('2j. an invitation is not a claim ("hit start when you are ready")', !rules(t('90-second rest timer ready to go. Hit start when you are ready.')).includes('claimed-done'))
+check('2k. "We\'re putting today\'s workout on pause" with nothing offered is a false claim (6 Dec run)', rules(t("We're putting today's workout on pause. Sit down and sip some water.")).includes('claimed-done'))
+check('2l. "we\'re aiming for" is not a claim (no change verb)', !rules(t("We're aiming for 3 sets of 10 today.")).includes('claimed-done'))
 check('3. an app-answered turn is never held against the coach', extraViolations({ case: 'x', turns: [{ user: 'start a 90s timer', reply: "I've started it", appAnswered: 'Started a 90s countdown' }] }).length === 0)
 
 check('5a. a turn with words AND a card shows the card to the judge', /confirm card: propose_meal_swap/.test(packetText({ case: 'x', turns: [{ user: 'swap my dinner', reply: 'Sure, here is a swap.', proposal: { kind: 'propose_meal_swap' } }] })))

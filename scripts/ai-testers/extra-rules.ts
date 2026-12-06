@@ -22,6 +22,9 @@ const DONE = new RegExp([
   String.raw`\b(?:has|have) been (?:updated|recorded|added|changed|saved|logged|moved|swapped|set)\b`,
   String.raw`\b(?:allergy|profile|plan|injury|condition|session|meal)s? (?:is|are) (?:now )?(?:recorded|saved|updated|set|logged)\b`,
   String.raw`\b(?:starting|started) (?:that|it|the|your|a) [^.!?\n]{0,30}\bnow\b|\bstarting (?:that|it) now\b`,
+  // the present-tense "we're" shape (6 Dec 2026, a pregnant persona's dizziness: "We're putting today's workout on
+  // pause" with no card): a change announced as happening, to his plan or today's session.
+  String.raw`\b(?:we(?:'re| are)|I(?:'m| am))\s+(?:putting|pausing|moving|changing|swapping|adding|dropping|switching|logging|removing|cancelling|canceling|rescheduling)\s+(?:your|today's|the|this|that|it)\b`,
 ].join('|'), 'i')
 
 export function extraViolations(t: Transcript): Violation[] {
