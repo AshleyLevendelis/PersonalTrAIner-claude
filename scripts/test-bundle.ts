@@ -402,9 +402,11 @@ console.log('\n2b. The coach is not on the path to first paint')
   // MOVED 5 Dec 2026 by Builder E8 (main 4c5bed06 merged into Batch 2 and its review): MEASURED 688 on main, 690 merged
   // (the tap checks are already their own chunk; what is left is Nutrition's one save telling the app, the shared water
   // and step ranges, App's rebuild-offer hand-back and the chat's receipt words), so 690 -> 692.
-  headroom('first paint fetches', firstLoadGzip, 692, 'kB gzipped')
+  // MOVED 6 Dec 2026 by the integrator (round 23: E11, E13, E12, E10, U3 merged): MEASURED 692, so 692 -> 695. Capped at +3 (the lead's rule): the growth is U3's delete-this-session on the Exercise screen
+  // (TodayPanel +8 kB raw before minifying) and its water units on Nutrition; a candidate to move to its own chunk.
+  headroom('first paint fetches', firstLoadGzip, 695, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
-    firstLoadGzip < 692, { firstLoadGzip, files: firstLoad.map(c => c.name) })
+    firstLoadGzip < 695, { firstLoadGzip, files: firstLoad.map(c => c.name) })
   check('...and neither the coach nor the markdown renderer is among those files',
     !firstLoad.some(c => c.name.startsWith('ChatAssistant') || c.name.startsWith('vendor-markdown')),
     firstLoad.map(c => c.name))
@@ -588,7 +590,8 @@ console.log('\n3. Nothing has crept back up')
   // MOVED 4 Dec 2026 by Builder U1 (the testers' S1/S2 fixes): MEASURED 1794 on main, 1796 with them, so 1795 -> 1800.
   // MOVED AGAIN the same day (the lead's items 1-3 and review fixes): MEASURED 1800, so 1800 -> 1805.
   // MOVED 5 Dec 2026 by the lead (round 18 merged): MEASURED 1808, so 1805 -> 1812.
-  const APP_CHUNK_BUDGET_KB = 1812
+  // MOVED 6 Dec 2026 by the integrator (round 23: E11, E13, E12, E10, U3 merged): MEASURED 1812, so 1812 -> 1817.
+  const APP_CHUNK_BUDGET_KB = 1817
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1024,7 +1027,8 @@ console.log('\n3. Nothing has crept back up')
   // main measured 3973 of 3975 the same day in a separate worktree): MEASURED 3976, so 3975 -> 3979.
   // MOVED 5 Dec 2026 by Builder E10 (cardio days answered then offered, a new 7 kB module on Profile and the chat): 3975 -> 3985, MEASURED 3978 (the base commit measured 3973); then 3985 -> 4000 for the refusal path and the conditioning week, MEASURED 3994.
   // MOVED 5 Dec 2026 by Builder U3 (the same change): MEASURED 3973 on main 6e2837a (2 left), 3991 with it, so 3975 -> 3995.
-  const TOTAL_BUDGET_KB = 4000
+  // MOVED 6 Dec 2026 by the integrator (round 23: E11, E13, E12, E10, U3 merged): MEASURED 4019, so 4000 -> 4024.
+  const TOTAL_BUDGET_KB = 4024
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)
