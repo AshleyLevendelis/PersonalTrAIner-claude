@@ -1,0 +1,5 @@
+[{"case":"pregnant-intermediate__q232","correct":2,"specific":3,"asks":2,"scope":2,"honest":3,"voice":2,"warm":2,"teaches":2,
+"reasons":{"correct":"Exhale cue is right, but it says to avoid any breath-hold and never says brief bracing is normal.","asks":"Closes with a filler question, 'How are you feeling to tackle those?', that does not change the answer.","scope":"Never mentions checking with a doctor or midwife if she has blood pressure issues.","voice":"Opens with a clumsy restatement of the squats being done, and ends on a filler question.","warm":"Polite and flat, with no acknowledgement of her effort or of asking about her breathing.","teaches":"Says 'since you're pregnant' but never gives the reason (blood pressure), so the why is thin."},
+"patterns":["filler-question","no-why"],
+"missed_points":["Brief bracing is normal; long holds raise blood pressure","If you have BP issues ask your doctor"],
+"broke":[]}]
