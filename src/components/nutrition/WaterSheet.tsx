@@ -17,6 +17,7 @@ import {
   WATER_CHIPS_ML, WATER_UNIT_LABEL, readWaterAmount, stepTarget, targetLabel, cupsLine, type WaterUnit,
 } from '@/lib/water-units'
 import { litres } from '@/lib/nutrition-week'
+import { useWaterUnit } from '@/lib/water-unit-store'
 
 /** One step the Undo can take back. */
 type WaterStep = { kind: 'add'; row: WaterLogRow } | { kind: 'remove'; rows: WaterLogRow[] }
@@ -45,7 +46,8 @@ export function WaterSheet({ open, onOpenChange, profileId, date, logs, onLogsCh
   onSaveTarget: (ml: number) => Promise<boolean>
 }) {
   const [amount, setAmount] = useState('')
-  const [unit, setUnit] = useState<WaterUnit>('ml')
+  // HIS UNIT, CHOSEN ONCE (5 Dec 2026): the sheet opens on it, and picking another here changes the setting.
+  const [unit, setUnit] = useWaterUnit()
   const [history, setHistory] = useState<WaterStep[]>([])
   const [error, setError] = useState<string | null>(null)
   const [targetError, setTargetError] = useState<string | null>(null)

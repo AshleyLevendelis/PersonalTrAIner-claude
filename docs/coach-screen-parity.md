@@ -152,6 +152,11 @@ header alone. Count what is below before trusting what is here.
   the tap is on the row because it changes only today's row (the plan is never written), is read at the moment he is
   about to lift, and is kept on the phone for that day alone. A coach card for it would be an offer to accept an offer.
   Revisit if he asks the coach to "add the weight today" and it cannot.
+- **The water unit (ml, cups, glasses or UK fl oz).** `screen only`, added 5 Dec 2026 with the one-tap water chips (his
+  live report: "choose your units of measurement but then it be a one-tap add"): Profile → Food → Water, and the picker
+  in the water sheet. A setting of this phone, chosen once; the coach's water log and its receipt SAY the amount in it
+  ("Logged 1 cup (250 ml) of water"), so the two surfaces never disagree about the unit. Revisit if he asks the coach
+  to "log my water in cups from now on" and it cannot.
 - **Deleting a walk's route.** `screen only`, added 28 Nov 2026 (his "Save the route"): "Delete route" under the
   logged walk. Deliberately not the coach's: the coach is never told where he went (the points hold where he lives),
   so it has nothing to name the route by. Deleting the walk itself is both surfaces (`propose_cardio_remove`).

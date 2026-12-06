@@ -37,7 +37,8 @@ for (const st of starts) {
   // is the day's own week (the lead's review M1 and NICE: the volume change, and the keys that told two Thursdays apart).
   for (let i = st + 1; i < en; i++) if (/activeSession\.liveWeek/.test(L[i])) leaks.push(`${i + 1}: ${L[i].trim().slice(0, 80)}`)
 }
-check('3a. ten builders found (the volume change among them)', starts.length === 10, starts.length)
+// ELEVEN since 5 Dec 2026: the removal of a session he added (buildAddedSessionRemoveProposal) resolves its day the same way.
+check('3a. eleven builders found (the volume change and the added-session removal among them)', starts.length === 11, starts.length)
 check('3b. none writes or reads today\'s week after resolving its day', leaks.length === 0, leaks)
 check('3c. a swap for another day carries its date for the receipt', /\.\.\.\(on\.ref\.date !== activeSession\.date \? \{ date: on\.ref\.date \} : \{\}\)/.test(chat))
 check('3d. the swap\'s one-day button is labelled with the day', /\.\.\.\(justDayLabel\(on\.ref\.date, activeSession\.date\) \? \{ labels: \{ today: justDayLabel\(on\.ref\.date, activeSession\.date\)/.test(chat))

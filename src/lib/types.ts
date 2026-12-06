@@ -615,6 +615,9 @@ export interface WorkoutDay {
   /** He re-ordered this day himself (moveExerciseInSession, every surface): the saved-plan compound repair leaves his
    *  order alone (compound-repair.ts, the lead's sweep of 3 Dec 2026). */
   order_set_by_person?: boolean
+  /** A session HE ADDED to a day the plan left without one (session-edit.ts, 5 Dec 2026): the day as it was before
+   *  (`prior`), so taking the session off puts it back exactly. `prior: null` means the plan had no row that day. */
+  added_session?: { prior: WorkoutDay | null }
   warmup?: import('./warmup').WarmupBlock
   conditioning_note?: string
   recommendedCardio?: RecommendedCardio

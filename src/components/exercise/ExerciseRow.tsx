@@ -84,6 +84,8 @@ export interface ExerciseRowProps {
   onOpenDetail?: (exerciseName: string) => void
   /** Take this one out of the session — opens the drop-or-swap sheet (Ashley's ruling, 11 Sep 2026). */
   onRemove?: () => void
+  /** The remove item's words: "Delete this session" on the last exercise of a session he added (5 Dec 2026). */
+  removeLabel?: string
   /** Change its sets or reps, today or for the block (advise, then allow, item 12). */
   onChangeDose?: () => void
   /** Reorder within the session. Disabled at the ends, where there is nowhere to go. */
@@ -125,6 +127,7 @@ export function ExerciseRow({
   onOpenHistory,
   onOpenDetail,
   onRemove,
+  removeLabel,
   onChangeDose,
   onMove,
   canMoveUp,
@@ -215,6 +218,7 @@ export function ExerciseRow({
       canMoveUp={canMoveUp}
       canMoveDown={canMoveDown}
       onRemove={onRemove}
+      removeLabel={removeLabel}
       onChangeDose={onChangeDose}
       onBan={onBan}
       banBusy={banBusy}
@@ -460,7 +464,7 @@ const rampFoldChoice = new Map<string, boolean>()
  * and the ban rewrites every week — so only the ban is styled destructive.
  * "How to do it" leads: mid-set, "how does this go?" is the commoner question.
  */
-function ExerciseMenu({ ex, onOpenDetail, onOpenHistory, onSwap, onMove, canMoveUp, canMoveDown, onRemove, onChangeDose, onBan, banBusy, tourOpen = false, anchor = false, onWrongExercise }: {
+function ExerciseMenu({ ex, onOpenDetail, onOpenHistory, onSwap, onMove, canMoveUp, canMoveDown, onRemove, removeLabel = 'Take out of this session', onChangeDose, onBan, banBusy, tourOpen = false, anchor = false, onWrongExercise }: {
   ex: Exercise
   /** Shown once sets are logged: they were the wrong exercise (24 Nov 2026, WrongExerciseSheet). */
   onWrongExercise?: () => void
@@ -471,6 +475,7 @@ function ExerciseMenu({ ex, onOpenDetail, onOpenHistory, onSwap, onMove, canMove
   canMoveUp?: boolean
   canMoveDown?: boolean
   onRemove?: () => void
+  removeLabel?: string
   onChangeDose?: () => void
   onBan: () => void | Promise<void>
   banBusy: boolean
@@ -525,7 +530,7 @@ function ExerciseMenu({ ex, onOpenDetail, onOpenHistory, onSwap, onMove, canMove
         {onRemove && (
           <DropdownMenuItem onClick={onRemove} data-testid="remove-exercise">
             <Trash2 className="size-3.5" />
-            Take out of this session
+            {removeLabel}
           </DropdownMenuItem>
         )}
         {onWrongExercise && (

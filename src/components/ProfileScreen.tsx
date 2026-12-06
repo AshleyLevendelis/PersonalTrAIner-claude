@@ -10,6 +10,8 @@
 // not retire — see that file's original doc comment for why).
 // ---------------------------------------------------------------------------
 
+import { WATER_UNITS, WATER_UNIT_LABEL, quickWaterChips } from '@/lib/water-units'
+import { useWaterUnit } from '@/lib/water-unit-store'
 import { TOUR_OPENS, useTourStage } from '@/lib/tour-stage'
 import { allergiesOf, allergyLine } from '@/lib/allergies'
 import { PAUSE_WORDS, planPausedSince, pausedForDueDateOf } from '@/lib/plan-pause'
@@ -355,7 +357,7 @@ const AllergiesEditor = lazyWithReload(() => import('@/components/profile/Allerg
 type ProfileSheet =
   | 'body' | 'goal' | 'injuries'
   | 'schedule' | 'equipment' | 'lifts' | 'style' | 'exavoid'
-  | 'allergies' | 'diet' | 'likes' | 'avoid' | 'meals'
+  | 'allergies' | 'diet' | 'likes' | 'avoid' | 'meals' | 'water'
   | 'tone' | 'remembers' | 'appearance' | 'reminders' | 'account' | 'health' | 'testing'
   | 'activity' | 'numbers' | 'pause' | 'heart' | 'watchdata' | 'watch' | 'phoneapp'
 
@@ -363,7 +365,7 @@ const SHEET_TITLE: Record<ProfileSheet, string> = {
   body: 'Height & weight', goal: 'Goal', injuries: 'Injuries & health',
   schedule: 'Schedule', equipment: 'Equipment', lifts: 'Known lifts', style: 'Style & recovery', exavoid: 'Exercises to avoid',
   activity: 'Daily activity', numbers: 'Calories & macros', pause: 'Pause my plan', heart: 'Heart rate & strap', watchdata: 'Watch workouts & sleep', watch: 'Watch app', phoneapp: 'Phone & watch',
-  allergies: 'Allergies', diet: 'Diet', likes: 'Foods you like', avoid: 'Foods to avoid', meals: 'Meals & shopping',
+  allergies: 'Allergies', diet: 'Diet', likes: 'Foods you like', avoid: 'Foods to avoid', meals: 'Meals & shopping', water: 'Water',
   tone: 'Chat replies', remembers: 'What it remembers', appearance: 'Appearance', reminders: 'Reminders', account: 'Account', health: 'Steps', testing: 'Help test the app',
 }
 
@@ -1272,6 +1274,7 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
   // before, on a page of their own. A deep link (initialSection) opens the
   // sheet holding the section it scrolls to, so the scroll still lands.
   const [sheet, setSheet] = useState<ProfileSheet | null>(null)
+  const [waterUnit, setWaterUnit] = useWaterUnit()
   // Account row (20 Nov 2026): read once on open; a save inside the sheet hands back the new state.
   const [account, setAccount] = useState<AccountStatus | null>(null)
   // Steps from the phone (20 Nov 2026): only inside the phone app.
@@ -2091,6 +2094,21 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
             </p>
         </div>
       )
+      case 'water': return (
+        <div className="space-y-3 text-sm" data-testid="profile-water-unit">
+          <p className="text-muted-foreground">The unit Nutrition&rsquo;s &ldquo;+ Water&rdquo; logs in, one tap at a time. A cup and a glass are 250 ml; fl oz is the UK size (28 ml).</p>
+          <div className="flex gap-1 rounded-full p-1" style={{ background: 'var(--surface-base)', border: '1px solid var(--hairline)' }} role="radiogroup" aria-label="Water unit">
+            {WATER_UNITS.map(u => (
+              <button key={u} type="button" role="radio" aria-checked={waterUnit === u} onClick={() => setWaterUnit(u)} data-profile-water-unit={u}
+                className="flex h-11 min-w-0 flex-1 items-center justify-center rounded-full text-[0.8125rem] font-semibold"
+                style={waterUnit === u ? { background: 'color-mix(in oklab, var(--chart-3) 30%, transparent)', color: 'var(--chart-3)' } : { color: 'var(--text-tertiary)' }}>
+                {WATER_UNIT_LABEL[u]}
+              </button>
+            ))}
+          </div>
+          <p className="text-muted-foreground">One tap adds {quickWaterChips(waterUnit).map(c => c.label.replace(/^\+/, '')).join(' or ')}.</p>
+        </div>
+      )
       case 'meals': return (
         <div className="space-y-3 text-sm">
             <div className="space-y-1">
@@ -2427,6 +2445,8 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
               <SheetRow label="Foods you like" value={listOrNone(foodLikeValues, 'None yet')} onOpen={() => setSheet('likes')} />
               <SheetRow label="Foods to avoid" value={listOrNone(hardFoodDislikeValues, 'None')} onOpen={() => setSheet('avoid')} />
               <SheetRow label="Calories & macros" value={profile.show_numbers !== false ? 'Shown' : 'Hidden'} onOpen={() => setSheet('numbers')} />
+              {/* THE WATER UNIT (his live report, 5 Dec 2026): chosen once; Nutrition's one-tap chips use it. */}
+              <SheetRow label="Water" value={`In ${WATER_UNIT_LABEL[waterUnit]}`} onOpen={() => setSheet('water')} />
               <SheetRow label="Meals & shopping" value={`Shop ${shopDayChoice === 'auto' ? defaultShopDay(exercisePlan) : shopDayChoice}`} onOpen={() => setSheet('meals')} />
             </ProfileGroup>
 

@@ -28,8 +28,18 @@ function cardioCatalogue(): { name: string; key: string }[] {
 
 const ASKS_HOW_OR_VIDEO = /\bvideos?\b|\bclips?\b|\btutorials?\b|\bdemo\b|\bshow me\b|\bhow (do|should|to|would|can) (i|you|we)\b|\bhow is\b|\bform\b|\btechnique\b|\bteach me\b/i
 
+/**
+ * "HOW CAN I REMOVE IT" IS A QUESTION ABOUT THE APP, NOT THE EXERCISE (his live report, 5 Dec 2026): "I accidentally
+ * added face pulls to today … How can I remove it" carried "Find a video on YouTube: Face Pulls" under the reply. A
+ * "how do/can I" whose next few words are an app verb (remove, delete, undo, swap, log, change, move…) asks how to
+ * use the app, and gets no video, unless he also asked for one or about form or technique.
+ */
+const APP_HOW = /\bhow (?:do|should|to|would|can|could) (?:i|you|we)\s+(?:\w+\s+){0,2}?(?:remove|delete|undo|cancel|get rid|take (?:it|them|this|that)? ?(?:off|out|away)|swap|switch|replace|change|edit|move|log|add|skip|clear|reset|pause|stop|turn (?:on|off)|open|find|see|rest)\b/i
+const ASKS_VIDEO_OR_FORM = /\bvideos?\b|\bclips?\b|\btutorials?\b|\bdemo\b|\bshow me\b|\bform\b|\btechnique\b|\bteach me\b/i
+
 /** He asked how to do something, or asked for a video. */
 export function asksHowOrVideo(text: string): boolean {
+  if (APP_HOW.test(text) && !ASKS_VIDEO_OR_FORM.test(text)) return false
   return ASKS_HOW_OR_VIDEO.test(text)
 }
 
