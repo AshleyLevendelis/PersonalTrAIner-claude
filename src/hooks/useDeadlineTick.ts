@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { nextAlignedDelay } from '@/lib/watch-sync'
 
 // ---------------------------------------------------------------------------
 // The shared redraw-forcing mechanism behind every deadline-anchored timer
@@ -21,24 +22,34 @@ import { useEffect, useRef, useState } from 'react'
  * only changes redraw frequency — correctness still comes entirely from the
  * caller's anchor-timestamp math, so browser throttling in background tabs
  * remains harmless. */
-export function useDeadlineTick(active: boolean, intervalMs = 1000): number {
+export function useDeadlineTick(active: boolean, intervalMs = 1000, alignTo?: number | null): number {
   const [tick, setTick] = useState(0)
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   useEffect(() => {
     if (!active) return
-    tickRef.current = setInterval(() => setTick(t => t + 1), intervalMs)
+    // ON THE COUNT'S OWN SECOND (10 Dec 2026, his sync report: the phone and the watch read seconds apart). A plain
+    // interval starts whenever the screen did, so each second shows up to a whole interval late, and the watch's
+    // ticker is late by a different amount. Given the count's anchor, each redraw lands just after the shown second
+    // changes (watch-sync.ts nextAlignedDelay, the watch's own rule), so both change on the same moment.
+    let aligned: ReturnType<typeof setTimeout> | null = null
+    if (alignTo != null && Number.isFinite(alignTo)) {
+      const next = () => { aligned = setTimeout(() => { setTick(t => t + 1); next() }, nextAlignedDelay(Date.now(), alignTo, intervalMs)) }
+      next()
+    } else tickRef.current = setInterval(() => setTick(t => t + 1), intervalMs)
     const resync = () => setTick(t => t + 1)
     document.addEventListener('visibilitychange', resync)
     window.addEventListener('pageshow', resync)
     window.addEventListener('focus', resync)
     return () => {
       if (tickRef.current) clearInterval(tickRef.current)
+      tickRef.current = null
+      if (aligned) clearTimeout(aligned)
       document.removeEventListener('visibilitychange', resync)
       window.removeEventListener('pageshow', resync)
       window.removeEventListener('focus', resync)
     }
-  }, [active, intervalMs])
+  }, [active, intervalMs, alignTo])
 
   return tick
 }

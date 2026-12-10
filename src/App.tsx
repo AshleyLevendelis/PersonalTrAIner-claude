@@ -6,6 +6,8 @@ import { ShowNumbersContext } from '@/lib/show-numbers'
 import { couldNot, targetsMoved, mealsDrifted, type TargetMoveCause } from '@/lib/coach-voice'
 import { useState, useEffect, useRef, lazy, Suspense, useMemo } from 'react'
 import { isPhoneApp } from '@/lib/steps-store'
+import { keepExerciseLive } from '@/lib/watch-sync'
+import { watchLastSeen, WATCH_SEEN } from '@/lib/watch-seen'
 import { lazyWithReload, isChunkLoadError, reloadOnce } from '@/lib/chunk-reload'
 import { Tabs, TabsContent } from '@/components/ui/tabs'
 import { Button } from '@/components/ui/button'
@@ -941,6 +943,21 @@ function App() {
    * that happen on OTHER tabs.
    */
   const [coachDataVersion, setCoachDataVersion] = useState(0)
+  /**
+   * TODAY'S EXERCISE LIST STAYS LIVE ON EVERY TAB WHILE A WATCH IS IN USE (his report 10 Dec 2026: a swap or an added
+   * exercise did not reach the watch, and a set from the watch did not log). The list is what sends the watch today's
+   * session and what saves the watch's sets with its own ticks, and it was drawn only while Exercise was open: a swap in
+   * the chat, or a set ticked while the phone showed Home, waited for it. In the phone app, for four hours from the
+   * watch's last word (watch-sync.ts keepExerciseLive), Exercise is kept drawn and hidden, as the chat always is.
+   */
+  const [exerciseLive, setExerciseLive] = useState(() => keepExerciseLive(isPhoneApp(), watchLastSeen(), Date.now()))
+  useEffect(() => {
+    if (!isPhoneApp()) return
+    const check = () => setExerciseLive(keepExerciseLive(true, watchLastSeen(), Date.now()))
+    globalThis.addEventListener?.(WATCH_SEEN, check)
+    const every = setInterval(check, 60_000)
+    return () => { globalThis.removeEventListener?.(WATCH_SEEN, check); clearInterval(every) }
+  }, [])
   const bumpCoachData = () => setCoachDataVersion(v => v + 1)
 
   // AN EMAILED LINK (23 Nov 2026, docs/plans/account-signin.md). A reset link opens "Set a new password" INSTEAD of
@@ -3262,6 +3279,10 @@ function App() {
       localStorage.removeItem('fitplan_watch_sets')
       // A watch End waiting for the OLD plan's session: never finishes the new plan's.
       localStorage.removeItem('fitplan_watch_finish')
+      // ...nor a watch's weights start, its rests, or the ids saved for it (10 Dec 2026, watch-sync.ts).
+      localStorage.removeItem('fitplan_watch_start')
+      localStorage.removeItem('fitplan_watch_rest')
+      localStorage.removeItem('fitplan_watch_saved')
       // The OLD person's recent foods on Nutrition's + sheet (batch 1): never offered to the next one.
       localStorage.removeItem('fitplan_recent_foods_v1')
       setProfile(null)
@@ -3855,7 +3876,7 @@ function App() {
             )}
           </TabsContent>
 
-          <TabsContent value="exercise">
+          <TabsContent value="exercise" {...(exerciseLive ? { forceMount: true as const, className: 'data-[state=inactive]:hidden' } : {})}>
             <ExerciseTab
               plan={exercisePlan}
               mesocycle={mesocycle}

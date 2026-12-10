@@ -54,7 +54,7 @@ public class TimerService extends Service {
         PhoneTimer.State t = TodayStore.readTimer(c);
         Intent i = new Intent(c, TimerService.class);
         try {
-            if (running(t, System.currentTimeMillis())) ContextCompat.startForegroundService(c, i);
+            if (running(t, PhoneLink.phoneNow(c))) ContextCompat.startForegroundService(c, i);
             else c.stopService(i);
             return true;
         } catch (Exception e) {
@@ -75,7 +75,7 @@ public class TimerService extends Service {
 
     private void onTimerChanged() {
         PhoneTimer.State t = TodayStore.readTimer(this);
-        long now = System.currentTimeMillis();
+        long now = PhoneLink.phoneNow(this); // the phone's clock (WatchSync rule 1)
         if (!running(t, now)) {
             // THE PHONE'S "DONE" A MOMENT EARLY (the lead's follow-up c): the watch's own end buzz still plays when it
             // is within a few seconds; a reset or pause stops at once.
@@ -108,7 +108,7 @@ public class TimerService extends Service {
             if (nm.getNotificationChannel(WAKE_CHANNEL) == null) nm.createNotificationChannel(new NotificationChannel(WAKE_CHANNEL, "Timer started", NotificationManager.IMPORTANCE_HIGH));
             Intent i = new Intent(c, MainActivity.class).putExtra("open", "timers").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             PendingIntent open = PendingIntent.getActivity(c, 1, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-            PhoneTimer.View v = PhoneTimer.at(t, System.currentTimeMillis());
+            PhoneTimer.View v = PhoneTimer.at(t, PhoneLink.phoneNow(c));
             Notification n = new NotificationCompat.Builder(c, WAKE_CHANNEL)
                     .setSmallIcon(R.mipmap.ic_launcher)
                     .setContentTitle(t.name == null || t.name.isEmpty() ? "Timer started" : t.name)
@@ -130,7 +130,7 @@ public class TimerService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         live = new java.lang.ref.WeakReference<>(this);
         PhoneTimer.State t = TodayStore.readTimer(this);
-        long now = System.currentTimeMillis();
+        long now = PhoneLink.phoneNow(this); // the phone's clock (WatchSync rule 1)
         NotificationManager nm = getSystemService(NotificationManager.class);
         if (nm.getNotificationChannel(CHANNEL) == null) nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Timer", NotificationManager.IMPORTANCE_LOW));
         int type = Build.VERSION.SDK_INT >= 34 ? ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE : 0;
@@ -171,7 +171,7 @@ public class TimerService extends Service {
     /** The face follows the phase; past the end the service goes. */
     private void refresh() {
         PhoneTimer.State t = TodayStore.readTimer(this);
-        long now = System.currentTimeMillis();
+        long now = PhoneLink.phoneNow(this); // the phone's clock (WatchSync rule 1)
         if (!running(t, now)) { finish(); return; }
         getSystemService(NotificationManager.class).notify(NOTIFICATION_ID, notification(t, now));
     }

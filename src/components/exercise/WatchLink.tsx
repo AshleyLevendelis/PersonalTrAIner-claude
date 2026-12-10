@@ -21,6 +21,7 @@ import type { WatchCardio } from '@/lib/planned-rounds'
 import { watchRampFor, type WatchRampHeld } from '@/lib/watch-ramp'
 import type { ExerciseSetLog } from '@/lib/types'
 import { useActiveSession } from '@/hooks/useActiveSession'
+import { armWatchPress, noteWatchSaved, noteWatchStart, pendingWatchStart, phoneRestForWatch, watchSavedIds, watchStartStep, WATCH_START } from '@/lib/watch-sync'
 
 /** The phone's own words for the three answers (coach-voice effortLabel). */
 const EFFORT_WORDS = { easy: 'Too easy', right: 'About right', hard: 'Too hard' } as const
@@ -61,7 +62,23 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
   // tick's facts is the moment to work the build-up out again (the lead's review M1). The payload is text, so a redraw
   // that changes nothing sends nothing.
   const [, setListChanged] = useState(0)
-  const { setDraft, extraSetsFor } = useActiveSession()
+  const { setDraft, extraSetsFor, status, startSessionAt, restEndsAt, restTotalMs, restLabel } = useActiveSession()
+  // A WEIGHTS WORKOUT STARTED ON THE WATCH (his report 10 Dec 2026): today's session starts here, as of the watch's
+  // moment, through the session's own start; never over one running or finished, never another day's.
+  const [startTick, setStartTick] = useState(0)
+  useEffect(() => {
+    const on = () => setStartTick(n => n + 1)
+    globalThis.addEventListener?.(WATCH_START, on)
+    return () => globalThis.removeEventListener?.(WATCH_START, on)
+  }, [])
+  useEffect(() => {
+    const s = pendingWatchStart()
+    const step = watchStartStep(s, today, status, rows.length > 0)
+    if (step === 'start' && s) { noteWatchStart(null); startSessionAt(new Date(s.startedAt).toISOString()) }
+    else if (step === 'drop') noteWatchStart(null)
+  }, [today, status, rows.length, startTick, startSessionAt])
+  // What the phone has saved of the watch's sets, re-read whenever the list saves one.
+  const [savedTick, setSavedTick] = useState(0)
   useEffect(() => {
     if (!listEl) return
     const read = () => { setNowJson(JSON.stringify(watchNowFrom(readNextSet(listEl), rows))); setListChanged(n => n + 1) }
@@ -84,7 +101,8 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
     return last ? { ...r, felt: effortFromRpe(last.rpe) } : r
   }
   const payload = watchTodayPayload({ date: today, title, estimatedMax: noZones ? null : estimatedMaxHeartRate(age),
-    rows: rows.map(r => withFelt(withRamp(r, todayLogs, { draft: setDraft, extras: extraSetsFor }), todayLogs)), cardio, days: days?.map(d => ({ ...d, rows: d.rows.map(r => withRamp(r, [])) })), now, finished })
+    rows: rows.map(r => withFelt(withRamp(r, todayLogs, { draft: setDraft, extras: extraSetsFor }), todayLogs)), cardio, days: days?.map(d => ({ ...d, rows: d.rows.map(r => withRamp(r, [])) })), now, finished,
+    acked: savedTick >= 0 ? watchSavedIds(today) : [], rest: phoneRestForWatch(restEndsAt, restTotalMs, restLabel) })
   useEffect(() => {
     if (payload) void import('@/lib/watch-bridge').then(m => m.publishToday(payload)).catch(() => {})
   }, [payload])
@@ -192,9 +210,13 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
           }
           continue
         }
-        if (!acted) { pressed.current.add(w.id); found.tick.click(); acted = true; setTimeout(() => setRecheck(n => n + 1), 1500) }
+        // THE REST THIS TICK STARTS IS THE WATCH'S (10 Dec 2026): it ends where the watch's does (watch-sync.ts).
+        if (!acted) { pressed.current.add(w.id); if (!w.warmup) armWatchPress(w.name); found.tick.click(); acted = true; setTimeout(() => setRecheck(n => n + 1), 1500) }
       }
       for (const w of sets) if (w.effort && w.date < today) waiting.push({ set: w, why: 'effort' })
+      // SAVED HERE, SAID TO THE WATCH (10 Dec 2026): the ids ride with today's session; the watch stops waiting on them.
+      const savedToday = done.filter(id => sets.some(x => x.id === id && x.date === today))
+      if (savedToday.length) { noteWatchSaved(today, savedToday); setSavedTick(n => n + 1) }
       dropWatchSets(done)
       setNeedYou(waiting)
     }, 400)

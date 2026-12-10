@@ -211,7 +211,7 @@ async function main() {
     const kept = wb.forThisAccount(mixed, A)
     check('the phone takes only events stamped with the account signed in now (another\'s, and an unstamped one, are dropped)', kept.length === 1 && (kept[0] as { account: string }).account === ta, kept)
     const bridge = strip(read('src/lib/watch-bridge.ts'))
-    check('...and the drain goes through that filter, after the watch is told who is signed in', /await tellWatchSignedIn\(ctx\.profileId\)\s*const events = forThisAccount\(await a\.drain\(\), ctx\.profileId\)/.test(bridge))
+    check('...and the drain goes through that filter, after the watch is told who is signed in', /await tellWatchSignedIn\(ctx\.profileId\)[\s\S]{0,700}const events = forThisAccount\(raw, ctx\.profileId\)/.test(bridge) && /raw = await a\.peek\(\)[\s\S]{0,80}raw = await a\.drain\(\)/.test(bridge))
     ;(globalThis as { __watchBridgeForTest?: unknown }).__watchBridgeForTest = null
     check('in a browser (no watch link) it does nothing and says so', (await wb.clearWatchOnSignOut()) === false && (await wb.tellWatchSignedIn(B)) === false)
     delete (globalThis as { __watchBridgeForTest?: unknown }).__watchBridgeForTest

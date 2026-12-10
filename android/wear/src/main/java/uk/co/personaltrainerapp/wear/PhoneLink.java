@@ -103,9 +103,14 @@ final class PhoneLink {
         String tag = account(app).tag;
         if (tag == null) return false; // nobody to send it to
         try {
-            event.put("id", UUID.randomUUID().toString());
+            // A STABLE ID (10 Dec 2026, his sync report): a set is sent again under the id it first went with, so the
+            // phone, which keeps every id it has taken, never applies it twice.
+            if (!event.has("id")) event.put("id", UUID.randomUUID().toString());
             event.put("sentFrom", "watch");
             event.put("account", tag);
+            // THE CLOCK DIFFERENCE, as measured (WatchSync): the phone reads every watch time onto its own clock with it.
+            WatchSync.Sample best = clockBest(app);
+            if (best != null) { event.put("skew", best.offset); event.put("skewErr", best.rtt / 2); }
         } catch (Exception ignored) { return false; }
         synchronized (LOCK) {
             JSONArray box = read(app);
@@ -189,6 +194,164 @@ final class PhoneLink {
             // phone is out of reach this returns at once: the node lookup finds no phone and nothing is sent.)
             if (sentAll && waiting(app) > 0) flush(app);
         });
+    }
+
+    // ---------------------------------------------------------------- the clocks (WatchSync rule 1)
+
+    static final String CLOCK_PING_PATH = "/pt/clock-ping";
+    static final String CLOCK_PONG_PATH = "/pt/clock-pong";
+    private static final String CLOCK_PREFS = "pt_clock";
+    private static volatile WatchSync.Sample cachedBest;
+    private static volatile long cachedAt;
+    private static volatile long lastPingAt;
+
+    /** The measurement to use now, read from storage at most every few seconds. */
+    static WatchSync.Sample clockBest(Context c) {
+        long now = System.currentTimeMillis();
+        if (now - cachedAt < 5_000) return cachedBest;
+        java.util.List<WatchSync.Sample> all = readSamples(c.getApplicationContext());
+        cachedBest = WatchSync.best(all, now);
+        cachedAt = now;
+        return cachedBest;
+    }
+
+    /** The phone's clock, read on the watch: every phone timer, rest and anchor on the watch is read against this. */
+    static long phoneNow(Context c) { return WatchSync.phoneNow(System.currentTimeMillis(), clockBest(c)); }
+
+    /** A time on the phone's clock, on the watch's. */
+    static long toWatch(Context c, long phoneMs) { return WatchSync.toWatch(phoneMs, clockBest(c)); }
+
+    private static java.util.List<WatchSync.Sample> readSamples(Context app) {
+        java.util.List<WatchSync.Sample> out = new java.util.ArrayList<>();
+        String raw = app.getSharedPreferences(CLOCK_PREFS, Context.MODE_PRIVATE).getString("samples", "");
+        for (String s : raw.split(";")) { if (!s.isEmpty()) { WatchSync.Sample x = WatchSync.Sample.of(s); if (x != null) out.add(x); } }
+        return out;
+    }
+
+    /** Asks the phone for its clock when a measurement is due. Straight to the phone, never through the outbox. */
+    static void pingIfDue(Context c) {
+        Context app = c.getApplicationContext();
+        long now = System.currentTimeMillis();
+        if (!WatchSync.pingDue(clockBest(app), lastPingAt, now)) return;
+        lastPingAt = now;
+        IO.execute(() -> {
+            try {
+                List<Node> nodes = Tasks.await(Wearable.getNodeClient(app).getConnectedNodes(), 10, TimeUnit.SECONDS);
+                for (Node n : nodes) {
+                    byte[] ping = ("{\"t0\":" + System.currentTimeMillis() + "}").getBytes(StandardCharsets.UTF_8);
+                    Tasks.await(Wearable.getMessageClient(app).sendMessage(n.getId(), CLOCK_PING_PATH, ping), 10, TimeUnit.SECONDS);
+                }
+            } catch (Exception e) { Log.w(TAG, "clock ping waits for the phone: " + e.getMessage()); }
+        });
+    }
+
+    /** The phone's answer: one more measurement kept, the cache refreshed. */
+    static void onPong(Context c, String json) {
+        long t2 = System.currentTimeMillis();
+        try {
+            JSONObject o = new JSONObject(json);
+            WatchSync.Sample s = WatchSync.sample(o.getLong("t0"), o.getLong("t1"), t2);
+            if (s == null) return;
+            Context app = c.getApplicationContext();
+            synchronized (LOCK) {
+                java.util.List<WatchSync.Sample> all = readSamples(app);
+                all.add(s);
+                StringBuilder b = new StringBuilder();
+                for (WatchSync.Sample x : WatchSync.keep(all, t2, 12)) b.append(x.text()).append(';');
+                app.getSharedPreferences(CLOCK_PREFS, Context.MODE_PRIVATE).edit().putString("samples", b.toString()).commit();
+            }
+            cachedAt = 0;
+        } catch (Exception ignored) { /* not ours */ }
+    }
+
+    // ---------------------------------------------------------------- the sets, until the phone saves them (rule 2)
+
+    private static final String SETS_PREFS = "pt_sets_sent";
+
+    private static java.util.List<WatchSync.Sent> readSent(Context app) {
+        java.util.List<WatchSync.Sent> out = new java.util.ArrayList<>();
+        try {
+            JSONArray a = new JSONArray(app.getSharedPreferences(SETS_PREFS, Context.MODE_PRIVATE).getString("sent", "[]"));
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.getJSONObject(i);
+                WatchSync.Sent s = new WatchSync.Sent(o.getString("id"), o.getString("date"), o.getString("exerciseId"), o.getInt("setNumber"),
+                        o.optBoolean("warmup"), o.getString("json"), o.getLong("lastTryAt"));
+                s.tries = o.optInt("tries", 1);
+                out.add(s);
+            }
+        } catch (Exception ignored) { /* nothing kept */ }
+        return out;
+    }
+
+    private static void writeSent(Context app, java.util.List<WatchSync.Sent> sent) {
+        JSONArray a = new JSONArray();
+        try {
+            for (WatchSync.Sent s : sent) {
+                a.put(new JSONObject().put("id", s.id).put("date", s.date).put("exerciseId", s.exerciseId).put("setNumber", s.setNumber)
+                        .put("warmup", s.warmup).put("json", s.json).put("lastTryAt", s.lastTryAt).put("tries", s.tries));
+            }
+        } catch (Exception ignored) { /* our own objects */ }
+        app.getSharedPreferences(SETS_PREFS, Context.MODE_PRIVATE).edit().putString("sent", a.toString()).commit();
+    }
+
+    /**
+     * A set (or build-up row) for the phone: sent like any event, and kept as pending until the phone's today says it
+     * is saved. Returns what send returns.
+     */
+    static boolean sendSet(Context c, JSONObject set) {
+        Context app = c.getApplicationContext();
+        if (!send(app, set)) return false;
+        synchronized (LOCK) {
+            java.util.List<WatchSync.Sent> sent = readSent(app);
+            sent.add(new WatchSync.Sent(set.optString("id"), set.optString("date"), set.optString("exerciseId"), set.optInt("setNumber"),
+                    set.optBoolean("warmup"), set.toString(), System.currentTimeMillis()));
+            while (sent.size() > 200) sent.remove(0);
+            writeSent(app, sent);
+        }
+        return true;
+    }
+
+    /** An undo: the set it takes back stops waiting (the undo itself goes as its own event). */
+    static void untrackSet(Context c, String date, String exerciseId, int setNumber, boolean warmup) {
+        Context app = c.getApplicationContext();
+        synchronized (LOCK) { writeSent(app, WatchSync.undo(readSent(app), date, exerciseId, setNumber, warmup)); }
+    }
+
+    /**
+     * THE PHONE'S TODAY ARRIVED: the sets it names as saved, or covers by its count, stop waiting; the rest that have
+     * waited long enough are sent again under their own ids.
+     */
+    static void afterToday(Context c, String todayJson) {
+        Context app = c.getApplicationContext();
+        try {
+            JSONObject o = new JSONObject(todayJson);
+            String date = o.optString("date", "");
+            java.util.Set<String> acked = new java.util.HashSet<>();
+            JSONArray a = o.optJSONArray("acked");
+            if (a != null) for (int i = 0; i < a.length(); i++) acked.add(a.optString(i));
+            java.util.Map<String, Integer> done = new java.util.HashMap<>();
+            java.util.Set<String> warm = new java.util.HashSet<>();
+            JSONArray ex = o.optJSONArray("exercises");
+            if (ex != null) for (int i = 0; i < ex.length(); i++) {
+                JSONObject x = ex.getJSONObject(i);
+                done.put(x.optString("id"), x.optInt("done", 0));
+                JSONArray w = x.optJSONArray("warmups");
+                if (w != null) for (int j = 0; j < w.length(); j++) { JSONObject r = w.getJSONObject(j); if (r.optBoolean("done")) warm.add(x.optString("id") + ":" + r.optInt("n")); }
+            }
+            java.util.List<WatchSync.Sent> again;
+            synchronized (LOCK) {
+                java.util.List<WatchSync.Sent> left = WatchSync.confirm(readSent(app), acked, done, warm, date);
+                again = WatchSync.due(left, date, System.currentTimeMillis());
+                writeSent(app, left);
+            }
+            for (WatchSync.Sent s : again) send(app, new JSONObject(s.json));
+        } catch (Exception ignored) { /* not a today we can read */ }
+    }
+
+    /** "Saving 2 sets on your phone", or after a while to open the app; "" when nothing waits. */
+    static String pendingLine(Context c, String today) {
+        Context app = c.getApplicationContext();
+        synchronized (LOCK) { return WatchSync.pendingLine(readSent(app), today, System.currentTimeMillis()); }
     }
 
     /** When a timer command was last dropped as too old (M1), for the screen to say so once; 0 if never. */

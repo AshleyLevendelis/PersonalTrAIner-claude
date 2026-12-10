@@ -57,7 +57,11 @@ final class PhoneTimer {
      * re-anchors it, timer-engine computeRoundState); a stopwatch, lap timer or countdown is what was banked before
      * this run PLUS the run (timer-engine computeStopwatchElapsedMs), so a resumed one carries on where it stopped.
      *
-     * NO CLOCK CORRECTION (the lead's review N4, 3 Dec 2026). The watch's clock is read as the phone's. A one-way note
+     * `now` IS THE PHONE'S CLOCK, READ ON THE WATCH (10 Dec 2026, his sync report: WatchSync rule 1). Every caller passes
+     * PhoneLink.phoneNow, the watch's clock plus the difference measured by a ROUND TRIP, which separates the delay from
+     * the difference and so answers N4 below; with no measurement it is the watch's own clock, as before.
+     *
+     * NO CLOCK CORRECTION (the lead's review N4, 3 Dec 2026; now true only of the one-way note). The watch's clock is read as the phone's. A one-way note
      * cannot tell a late delivery from a clock difference (send time minus arrival is the difference MINUS the delay),
      * so the old per-note offset made a note 20 s late run the watch 20 s behind for the whole timer. The least-delayed
      * of several notes would estimate it, but a timer usually has one note (its start), so one late note would still

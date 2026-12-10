@@ -54,7 +54,12 @@ console.log('\n1. Which surfaces never get a fresh mount\n')
   // This is the fact the rest of the file depends on. If a second tab ever
   // gains forceMount, it inherits the same problem and this goes red so
   // somebody has to think about it rather than inherit it silently.
-  check('exactly one tab is kept mounted, and it is chat', forced.length === 1 && forced[0] === 'chat', forced)
+  // 10 DEC 2026 (his watch sync report): Exercise is ALSO kept mounted, but only in the phone app while a watch is in
+  // use (App's exerciseLive, watch-sync.ts keepExerciseLive), so it can send the watch every change and save its sets.
+  // It reads its logs through logsVersion and the session provider, which every writer already bumps.
+  const always = tabs.filter(t => /forceMount(?! \?)/.test(t.attrs) && !/exerciseLive \?/.test(t.attrs)).map(t => t.tab)
+  const whileWatch = tabs.filter(t => /\{\.\.\.\(exerciseLive \? \{ forceMount: true/.test(t.attrs)).map(t => t.tab)
+  check('exactly one tab is always kept mounted, and it is chat; Exercise only while a watch is in use in the phone app', always.length === 1 && always[0] === 'chat' && whileWatch.join() === 'exercise' && forced.length === 2, { always, whileWatch, forced })
   console.log(`     unmounting on switch (so they re-read for free): ${tabs.filter(t => !/forceMount/.test(t.attrs)).map(t => t.tab).join(', ')}`)
 
   // 7 SEP 2026 — HOME NOW REMEMBERS WHAT IT LAST DREW, and this is where that

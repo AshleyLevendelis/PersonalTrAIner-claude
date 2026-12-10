@@ -906,6 +906,7 @@
     "test:gym-dry-run-fixes": "tsx scripts/test-gym-dry-run-fixes.ts",
     "test:watch-pauses": "tsx scripts/test-watch-pauses.ts",
     "test:watch-flow": "tsx scripts/test-watch-flow.ts",
+    "test:watch-sync": "tsx scripts/test-watch-sync.ts",
     "test:watch-app": "tsx scripts/test-watch-app.ts",
     "verify:watch-sets": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/watch-sets.mjs",
     "verify:first-session-card": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/first-session-card.mjs",

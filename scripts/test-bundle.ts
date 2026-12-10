@@ -594,7 +594,10 @@ console.log('\n3. Nothing has crept back up')
   // MOVED 10 Dec 2026 by Builder E12 (T1's 6 Dec claims: the allergen free-claim reader, the rest-day reader and the
   // present-tense claim, all on the phone): MEASURED 1812 on the branch head in a separate worktree, 1816 with it, so
   // 1817 -> 1821.
-  const APP_CHUNK_BUDGET_KB = 1821
+  // MOVED 10 Dec 2026 by Builder W7 (the watch sync: the phone's half of the shared clock, the rest from the watch and
+  // the always-live list, all on the first paint by need): MEASURED 1812 on main in a separate worktree, 1817 with it,
+  // so 1817 -> 1822.
+  const APP_CHUNK_BUDGET_KB = 1822
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1039,7 +1042,9 @@ console.log('\n3. Nothing has crept back up')
   // app chunk carries only those): main 82be4bb MEASURED 4026 in a separate worktree the same day, 4042 with it, so
   // 4031 -> 4047. First paint 692 of 695 and the app chunk 1814 of 1817 stay inside their own budgets.
   // MOVED 10 Dec 2026 by Builder E12, same change: MEASURED 4026 in a separate worktree, 4032 with it, so 4031 -> 4037.
-  const TOTAL_BUDGET_KB = 4047
+  // MOVED 10 Dec 2026 by Builder W7 (the watch sync): 4026 on main in a separate worktree the same day, 4033 with it,
+  // so 4031 -> 4038.
+  const TOTAL_BUDGET_KB = 4038
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

@@ -1951,6 +1951,16 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   secret `inactive_warning_ready` = yes (until then nobody with an email is warned or deleted)
 - **Tester data is kept 90 days (activity) and 1 year (reports): his ruling 26 Nov 2026** (over 30 days and over a year for
   everything): a nightly clean-up only the database can run. `test:rls-local` §12. Needs migration 20261126120000
+### His report of 10 Dec 2026, phone and watch out of step (the lead's ruling: the phone is the session, the watch its remote)
+- **One session, one clock, every change one message, applied once** (Builder W7): a round-trip clock measurement
+  (the phone's native side answers), every watch timer and rest read on the phone's clock, both redrawn on the count's
+  own second; a watch timer command runs as of its tap (up to ten minutes; a start whose run would be over is refused,
+  said); a weights start on the watch starts the phone's session; sets pending on the watch until the phone names them
+  saved, resent under their own id; the phone's inbox emptied only after each event is applied; the Exercise list kept
+  live on every tab in the phone app for four hours from the watch's last word. It CHANGES the lead's M1/S3 10-second
+  rule on the phone side. `test:watch-sync`, `verify:watch-sets` §11, his test `docs/handover/watch-sync-test.md`. Needs
+  a phone and watch rebuild
+
 ### His requests of 27 Nov 2026
 - **The watch's round timer setup is his chosen design: his words 4 Dec 2026, "this is better"**
   (`docs/design/watch/round-timer-setup-2026-12-04.png`): three pills, the value large with − and +, the bezel arc, the

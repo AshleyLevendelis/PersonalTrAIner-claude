@@ -30,6 +30,9 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
     // event with it; an event that already names an account (another person's) keeps its own.
     publishAccount: async json => { window.__watchAccountNotes.push(json); const o = JSON.parse(json); window.__watchAccount = o.signedIn ? o.account : null },
     drain: async () => { const e = window.__watchInbox.map(x => (x && typeof x === 'object' && !('account' in x) ? { ...x, account: window.__watchAccount } : x)); window.__watchInbox = []; return e },
+    // AS THE PHONE'S INBOX DOES SINCE 10 Dec 2026: read without taking, then taken off by id once applied.
+    peek: async () => { window.__watchPeeks = (window.__watchPeeks || 0) + 1; return window.__watchInbox.map(x => (x && typeof x === 'object' && !('account' in x) ? { ...x, account: window.__watchAccount } : x)) },
+    ack: async ids => { (window.__watchAcked = window.__watchAcked || []).push(...ids); window.__watchInbox = window.__watchInbox.filter(x => !(x && ids.includes(x.id))) },
     onWaiting: async cb => { window.__watchWake = cb; return () => {} },
     status: async () => ({ connected: true, name: 'Galaxy Watch7' }),
   }
@@ -567,15 +570,20 @@ check('10o. the timer note names the account it was sent for (N5)', typeof (awai
 
 console.log('\n  10p. THE LEAD\'S REVIEW OF THE WATCH\'S CONTROLS (W1-W4, N5)')
 const notes = () => ev(`(window.__watchTimers || []).length`)
-// W2: a Start that reached the phone 15 s late (its app was closed) starts nothing, and the watch is TOLD.
-await fromWatch([{ id: 'p1', type: 'timer-cmd', cmd: 'start', kind: 'countdown', seconds: 120, at: stamp(-(15_000)), arrivedAt: stamp(-(15_000)) }])
-const late = await until(lastTimer, v => !!v?.said, 30)
-check('10p. W2: a start 15 s late starts nothing, and the watch is told so (said, once, on the note)', late?.kind === 'off' && /too late/.test(late?.said?.text ?? '') && (await phoneRecord())?.running !== true, late)
-// S3: a start whose tap time is 2 minutes off the phone's clock but which reached the phone just now RUNS; one that
-// reached the phone 15 s ago (sat in its inbox) does not, whatever its tap time says.
-await fromWatch([{ id: 'p1b', type: 'timer-cmd', cmd: 'start', kind: 'countdown', seconds: 120, at: stamp(), arrivedAt: stamp(-(15_000))}])
-const late2 = await until(lastTimer, v => !!v?.said && v.said.at > (late?.said?.at ?? 0), 30)
-check('10p2. S3: a start that sat 15 s at the phone is too late, though its tap time is now', late2?.kind === 'off' && /too late/.test(late2?.said?.text ?? ''), late2)
+// CHANGED 10 Dec 2026 (his sync report: "starting a timer on one doesn't always start it on the other"). A Start that
+// reached the phone 15 s ago and waited there (the app asleep in a pocket) RUNS, as of when it reached the phone, so the
+// phone and the watch read the same time; it was dropped before. One whose whole run would be over starts nothing, and
+// the watch is TOLD.
+const sentAt = stamp(-(15_000))
+await fromWatch([{ id: 'p1', type: 'timer-cmd', cmd: 'start', kind: 'countdown', seconds: 120, at: sentAt, arrivedAt: sentAt }])
+const asOfTap = await until(lastTimer, v => v?.kind === 'countdown' && v.running === true, 30)
+check('10p. SYNC: a start that waited 15 s at the phone runs AS OF ITS ARRIVAL: the phone\'s countdown and the note the watch reads are anchored 15 s back, not now',
+  asOfTap?.running === true && Math.abs((asOfTap?.startedAt ?? 0) - sentAt) <= 1_500 && Math.abs(Date.parse((await phoneRecord())?.startedAtIso ?? '') - sentAt) <= 1_500, { asOfTap: asOfTap?.startedAt, sentAt })
+await fromWatch([{ id: 'p1r', type: 'timer-cmd', cmd: 'reset', target: aim(asOfTap), at: stamp() }])
+await until(lastTimer, v => v?.kind === 'off', 30)
+await fromWatch([{ id: 'p1b', type: 'timer-cmd', cmd: 'start', kind: 'countdown', seconds: 10, at: stamp(-(15_000)), arrivedAt: stamp(-(15_000)) }])
+const late2 = await until(lastTimer, v => !!v?.said && /already have finished/.test(v.said.text ?? ''), 30)
+check('10p2. SYNC: a 10 s countdown that reached the phone 15 s ago would be over, so it starts nothing and the watch is told so (said, once, on the note)', late2?.kind === 'off' && (await phoneRecord())?.running !== true, late2)
 await fromWatch([{ id: 'p1c', type: 'timer-cmd', cmd: 'start', kind: 'stopwatch', at: stamp(-(120_000)), arrivedAt: stamp() }])
 const skewed = await until(lastTimer, v => v?.kind === 'stopwatch' && v.running === true, 30)
 check('10p3. S3: a start from a watch whose clock is 2 minutes behind runs, because it reached the phone just now', skewed?.kind === 'stopwatch' && skewed.running === true, skewed)
@@ -616,5 +624,52 @@ check('10t. N5: a watch that asks is sent the timer as it stands, though the pho
 check('10u. N2: the note carries when the timer last changed (the watch judges "today" from that, not the send time)', typeof answer?.changedAt === 'number' && answer.changedAt <= stamp(), answer)
 await fromWatch([{ id: 'p9', type: 'timer-cmd', cmd: 'reset', target: aim(answer), at: stamp() }])
 await until(lastTimer, v => v?.kind === 'off', 30)
+
+console.log('\n  11. THE PHONE IS THE SESSION (his report 10 Dec 2026: starts, sets, rests and the list, on any tab)')
+// A FRESH PHONE, the watch heard from just now, the app on HOME: nothing here ever opens Exercise.
+await ev(`localStorage.clear(); localStorage.setItem('watch_last_seen_v1', String(Date.now()))`)
+await go('&session-day=1&health=android&seen-loaded=1')
+await until(() => ev(`!!document.querySelector('[data-testid="home-so-far"]')`), v => v === true, 120)
+await wait(1500)
+if (await ev(`!!(${btn('/^Not now$/')})`)) { await clickAt(btn('/^Not now$/')); await wait(500) }
+await ev(`location.hash = '#/tab/dashboard'`); await wait(1500)
+const liveList = await until(() => ev(`/dashboard/.test(location.hash) && !!document.querySelector('[data-today-exercises]')`), v => v === true, 60)
+check('11a. while a watch is in use the phone app keeps today\'s list drawn (hidden) on Home, so it can send and save', liveList === true)
+const sent11 = await until(lastSent, v => !!v?.exercises?.length, 40)
+const day11 = sent11?.date
+const sessionRec = () => ev(`(() => { const k = Object.keys(localStorage).find(x => x.startsWith('fitplan_active_session_v1:')); const all = k ? JSON.parse(localStorage.getItem(k) || '{}') : {}; return Object.values(all).find(r => r && r.date === ${JSON.stringify(day11 ?? '')}) ?? null })()`)
+// The app's own clock on this page is the harness's fixed today (anchor.mjs); on a phone it is the phone's clock.
+const { anchorNowMs } = await import('./anchor.mjs')
+const watchStart = anchorNowMs() - 90_000
+check('11b0. ...the session is not running yet (the fixture binds)', (await sessionRec())?.status !== 'running', await sessionRec())
+await ev(`(() => { window.__watchInbox = [${JSON.stringify({ id: 'ls1', type: 'lift-start', date: day11, startedAt: watchStart - 400, skew: 400 })}]; window.__watchWake && window.__watchWake() })()`)
+const started11 = await until(sessionRec, v => v?.status === 'running', 40)
+check('11b. HIS REPORT (1): a weights workout started on the watch starts today\'s session on the phone, with the phone on Home, AS OF the watch\'s moment on the phone\'s clock (its measured difference applied)',
+  started11?.status === 'running' && Math.abs(Date.parse(started11?.startedAtIso ?? '') - watchStart) <= 1_000 && /dashboard/.test(await ev('location.hash')), { started11, watchStart })
+// A plain lift (reps, a weight, a rest, no build-up): its tick saves at once and starts the rest.
+const lift11 = sent11?.exercises?.find(x => x.done < x.sets && !x.warmups?.length && x.kg != null && /^\d+(-\d+)?$/.test(x.reps) && x.restSeconds > 0) ?? null
+const restEnds = (await ev('Date.now()')) + 75_000
+const set11 = { id: 'ws11', type: 'set', date: day11, exerciseId: lift11?.id, name: lift11?.name, setNumber: (lift11?.done ?? 0) + 1, at: await ev('Date.now()'), restEndsAt: restEnds, restMs: (lift11?.restSeconds ?? 90) * 1000 }
+await ev(`(() => { window.__watchInbox = [${JSON.stringify(set11)}]; window.__watchWake && window.__watchWake() })()`)
+const savedRows = () => ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.session_id !== 'ws-seen').filter(r => r.exercise_name === ${JSON.stringify(lift11?.name ?? '')} && r.set_number === ${set11.setNumber} && !r.is_warmup).length`)
+const saved11 = await until(savedRows, v => v === 1, 60)
+await until(() => ev(`JSON.parse(localStorage.getItem('fitplan_watch_sets') || '[]').length`), v => v === 0, 30)
+check('11c. HIS REPORT (4): a set logged on the watch is saved on the phone with the phone on Home (never waiting for Exercise to be opened)',
+  saved11 === 1 && /dashboard/.test(await ev('location.hash')) && (await ev(`JSON.parse(localStorage.getItem('fitplan_watch_sets') || '[]').length`)) === 0, { saved11, lift: lift11?.name })
+const rest11 = await until(sessionRec, v => !!v?.restEndsAt, 30)
+check('11d. HIS REPORT (2): the phone\'s rest for that set ends exactly where the watch\'s does (one end on one clock), however late the phone saved it',
+  Math.abs(Date.parse(rest11?.restEndsAt ?? '') - restEnds) <= 5, { phone: rest11?.restEndsAt, watch: new Date(restEnds).toISOString() })
+const acked11 = await until(lastSent, v => (v?.acked ?? []).includes('ws11') && !!v?.rest, 40)
+check('11e. ...and the watch is told: the set\'s id as saved (it stops saying it waits) and the phone\'s rest, the same end', (acked11?.acked ?? []).includes('ws11') && Math.abs((acked11?.rest?.endsAt ?? 0) - restEnds) <= 5, acked11 && { acked: acked11.acked, rest: acked11.rest })
+check('11f. the inbox was read without taking and each event acked by id once applied', (await ev('window.__watchPeeks || 0')) > 0 && (await ev(`(window.__watchAcked || []).includes('ws11') && (window.__watchAcked || []).includes('ls1')`)) === true)
+// THE SAME SET AGAIN (the watch sending it again, never having heard it was saved): applied once.
+await ev(`(() => { window.__watchInbox = [${JSON.stringify(set11)}]; window.__watchWake && window.__watchWake() })()`)
+await wait(3000)
+check('11g. the same set sent again (same id) is applied once: one row', (await savedRows()) === 1, await savedRows())
+// A SKIP ON THE WATCH: the phone's rest for that lift ends too.
+await ev(`(() => { window.__watchInbox = [${JSON.stringify({ id: 'rs11', type: 'rest', name: lift11?.name, endsAt: 0, totalMs: 0, at: 0 })}].map(e => ({ ...e, endsAt: Date.now(), at: Date.now() })); window.__watchWake && window.__watchWake() })()`)
+const restGone = await until(sessionRec, v => !v?.restEndsAt, 30)
+check('11h. HIS REPORT (3): Skip rest on the watch ends the phone\'s rest for that lift', !restGone?.restEndsAt, restGone)
+await shoot('watch-sets-sync-home')
 
 await finish('verify:watch-sets PASSED')

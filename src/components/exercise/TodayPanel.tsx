@@ -4,7 +4,7 @@ import { noteForProfile, isPregnant, lateInPregnancy } from '@/lib/health-condit
 import { LiveHeart } from '@/components/LiveHeart'
 import { isStartingOut } from '@/lib/starting-out'
 import { useEffect, useMemo, useRef, useState, Suspense } from 'react'
-import { takeRequestedExerciseDate } from '@/lib/app-route'
+import { takeRequestedExerciseDate, tabHash } from '@/lib/app-route'
 import { prescribedRepsHigh } from '@/lib/set-plausibility'
 import { lazyWithReload } from '@/lib/chunk-reload'
 import { sessionSetCount, shortOfPlan } from '@/lib/session-count'
@@ -365,6 +365,10 @@ export function TodayPanel({
       const what = watchFinishStep(f, today, (f && getActiveSessionRecord(profileId, f.date)?.status) || 'idle', waitingWatchSets())
       if (what === 'drop') noteWatchFinish(null)
       if (what !== 'finish' || !f) return
+      // ONLY ON SCREEN (10 Dec 2026): this list is kept drawn on every tab while a watch is in use (App's exerciseLive),
+      // so it saves the watch's sets anywhere; its Finish asks and shows a summary, so it waits for Exercise to be
+      // open, and Home says "Your watch ended your workout · Finish it" meanwhile (WatchSetsWaiting).
+      if (!location.hash.startsWith(tabHash('exercise'))) return
       noteWatchFinish(null)
       requestFinishRef.current({
         finishedAtIso: new Date(Math.min(f.endedAt, Date.now())).toISOString(),
@@ -372,7 +376,9 @@ export function TodayPanel({
       })
     }
     step()
-    return subscribeWatchSets(step)
+    const unsub = subscribeWatchSets(step)
+    window.addEventListener('hashchange', step)
+    return () => { unsub(); window.removeEventListener('hashchange', step) }
   }, [profileId, today, status, logs.length])
 
   // FINISH, ASKED FROM THE CHAT (tidy-up item 13, his ruling 4 Dec 2026): the chat's finish button opens this tab

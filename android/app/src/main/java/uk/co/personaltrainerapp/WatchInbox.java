@@ -40,7 +40,36 @@ final class WatchInbox {
         }
     }
 
-    /** Everything waiting, oldest first, and the inbox emptied. */
+    /**
+     * EVERYTHING WAITING, OLDEST FIRST, KEPT UNTIL THE APP SAYS IT APPLIED IT (10 Dec 2026, his sync report: "logging
+     * sets on the watch sometimes doesn't log on the phone"). take() emptied the inbox before the app had applied a
+     * thing, so an app closed in between lost what it had taken. The app now reads with peek() and confirms with ack().
+     */
+    static JSONArray peek(Context c) {
+        synchronized (LOCK) {
+            try { return new JSONArray(prefs(c).getString("box", "[]")); } catch (Exception e) { return new JSONArray(); }
+        }
+    }
+
+    /** Takes off the events the app has applied, by id; anything without an id goes with them (it cannot be confirmed). */
+    static int ack(Context c, java.util.Set<String> ids) {
+        synchronized (LOCK) {
+            SharedPreferences p = prefs(c);
+            JSONArray box, kept = new JSONArray();
+            try { box = new JSONArray(p.getString("box", "[]")); } catch (Exception e) { box = new JSONArray(); }
+            int gone = 0;
+            for (int i = 0; i < box.length(); i++) {
+                String raw = box.optString(i);
+                String id = "";
+                try { id = new JSONObject(raw).optString("id", ""); } catch (Exception ignored) { /* unreadable: goes */ }
+                if (id.isEmpty() || ids.contains(id)) gone++; else kept.put(raw);
+            }
+            p.edit().putString("box", kept.toString()).commit();
+            return gone;
+        }
+    }
+
+    /** Everything waiting, oldest first, and the inbox emptied (sign-out: thrown away, never applied). */
     static JSONArray take(Context c) {
         synchronized (LOCK) {
             SharedPreferences p = prefs(c);
