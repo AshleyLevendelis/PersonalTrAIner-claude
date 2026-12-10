@@ -90,6 +90,8 @@ console.log('\n1. What the app can do about a lift that has not moved')
 
   console.log('\n2. The reach-out says the finding and the one option')
   check('no stuck-lift message at all in a deload week', patternAheadOf({ stuck: [{ name: 'Trap Bar Deadlift', weightKg: 95, reps: 8, sessions: 3 }], reads, tooHard: null, protein: null }) === null)
+  const firstNotStalled = patternAheadOf({ stuck: [], reads: [readProgression({ ...base, weekKind: 'loading', sessions: [sess('a', 60, [8]), sess('b', 60, [8]), sess('c', 60, [8], [5])], lift: 'Leg Press' }), readProgression({ ...base, sessions: flat, weekKind: 'loading' })], tooHard: null, protein: null })
+  check('the message is about the lift that IS stalled, not the first one read', firstNotStalled?.kind === 'stuck_lift' && firstNotStalled.lift === 'Trap Bar Deadlift', firstNotStalled)
   const loadingReads = stuckLiftReads({ sets: logs, prescribed, today: '2026-12-01', weekKind: 'loading', mainLift: () => true })
   const pat = patternAheadOf({ stuck: [{ name: 'Trap Bar Deadlift', weightKg: 95, reps: 8, sessions: 3 }], reads: loadingReads, tooHard: null, protein: null })
   check('a loading week: the stuck lift, carrying its option', pat?.kind === 'stuck_lift' && pat.option === 'tell_effort' && pat.lighter === '92.5kg' && pat.repsTop === 10, pat)
@@ -108,7 +110,7 @@ console.log('\n1. What the app can do about a lift that has not moved')
   check('the coach writing the reach-out is told the fix and that nothing else exists', /in the SAME message/.test(brief) && /no rep cycle/.test(brief) && /Never hold the fix back/.test(brief))
   const rules = { fixed: msg, partOfDay: 'afternoon' as const, trainedToday: false, mustOpenHey: true, training: { extra: ['Trap Bar Deadlift'] } }
   check('a coach-written teaser is refused', !checkCoachLine("Hey Ashley, Trap Bar Deadlift has sat at 95kg for 3 sessions. Normal, and there's a fix. Want it?", rules).ok)
-  check('...and so is a promise for next week', !checkCoachLine("Hey Ashley, Trap Bar Deadlift has sat at 95kg for 3 sessions, so next week we'll lock in 95kg for 5s.", rules).ok)
+  check('...and so is a promise for next week (numbers it was given, so only the promise can refuse it)', !checkCoachLine("Hey Ashley, Trap Bar Deadlift has held at 95kg for 3 sessions, so next week we'll lock it in and run a new cycle.", rules).ok)
   check('...while the finding with its option passes', checkCoachLine("Hey Ashley, Trap Bar Deadlift has held at 95kg for 3 sessions. If it's felt easy, tell me and the next one starts 10% heavier. How has it felt?", rules).ok)
 }
 
@@ -117,11 +119,13 @@ console.log('\n3. A plan for next week, or a scheme, with nothing behind it')
   const ash1 = "We run a quick 3-week rep cycle. Keep it at 95kg, but drop to 5s this week to let fatigue clear, build to 6s next week, and push for 7s or 8s on week three before we add weight."
   const ash2 = "Got it, we'll keep the Trap Bar Deadlift right where it is. Next week, when the new block starts, we'll lock in 95kg for 5s to kick off the progression."
   check('his "3-week rep cycle" is a scheme', planPromiseReason(ash1, "What's the fix?")?.kind === 'scheme')
+  check('a named scheme with no week count is a scheme too ("a rep wave", "wave loading", "5/3/1")', !!detectInventedScheme('Try a rep wave on your bench.') && !!detectInventedScheme('Switch to wave loading on it.') && !!detectInventedScheme('Run 5/3/1 on your squat.'))
   check('...and so is the same cycle laid out by week with no name', detectInventedScheme("Drop to 5s this week, build to 6s next week, then 7s on week three.") !== null)
   check('his "next week we\'ll lock in 95kg for 5s" is a later-week promise', detectFuturePlanPromise(ash2) !== null && planPromiseReason(ash2)?.kind === 'later', planPromiseReason(ash2))
   check('the other shapes: "I\'ll set you up on", "starting next block we\'ll"', !!detectFuturePlanPromise("I'll set you up on a 5x5 for the next 3 weeks.") && !!detectFuturePlanPromise("Starting next block, we'll run heavier triples."))
   check('the change-now promise still caught as before', planPromiseReason("I'm going to drop the set volume across your workouts for now.")?.kind === 'change')
-  check('an offer is never a promise', planPromiseReason("Want me to drop it to 92.5kg next week?") === null && planPromiseReason("If you like, I can lock it in for next week.") === null)
+  check('an offer is never a promise', planPromiseReason("Want me to drop it to 92.5kg next week?") === null && planPromiseReason("If you like, I can lock it in for next week.") === null
+    && planPromiseReason("If you want, I'll lock it in for next week.") === null && planPromiseReason("Shall I set you up on it, and we'll start next week?") === null)
   check('a scheme he named himself is answered, not refused', detectInventedScheme("Wave loading means each set climbs in weight in small steps.", 'what is wave loading?') === null)
   check('the app\'s own 4-week block is not a scheme', detectInventedScheme("The app scales your weights week to week across a 4-week block, ending with a deload.") === null)
   check('plain advice about this week is untouched', planPromiseReason("Keep today's sets as planned and add a rep where you can.") === null && detectPlanPromise("Next time, aim for 9 reps on each set.") === null)
@@ -136,6 +140,7 @@ console.log('\n4. Gym myths, and his main lift')
 {
   const ash = "Dropping the reps keeps the bar speed high while your connective tissue adapts, so you break the plateau without frying your nervous system. Keep it at 95kg today."
   check('the myth sentence goes, the advice stays', withoutBroScience(ash) === 'Keep it at 95kg today.', withoutBroScience(ash))
+  check('"fry your nervous system" is a myth sentence', broScienceIn('That heavy single will fry your nervous system.') !== null && broScienceIn('Back-to-back hard days torch your CNS... and drain your central nervous system.') !== null)
   check('"your nervous system is fried" goes', withoutBroScience("Your nervous system is fried right now. Take tomorrow easy.") === 'Take tomorrow easy.')
   check('"without frying your nervous system" as a clause goes, the sentence stays', withoutBroScience("Keeping rest tight gets the job done without frying your nervous system for the heavy work.") === 'Keeping rest tight gets the job done.', withoutBroScience("Keeping rest tight gets the job done without frying your nervous system for the heavy work."))
   check('flushing lactic acid goes', broScienceIn("A cool-down helps flush the lactic acid out.") !== null && withoutBroScience("Walk for ten minutes. A cool-down helps flush the lactic acid out.") === 'Walk for ten minutes.')
@@ -217,8 +222,9 @@ console.log('\n8. The card never narrates the screen; an expired offer is one ta
   const libs = ['src/lib/own-workout-offer.ts', 'src/lib/offer-text.ts', 'src/lib/progression-options.ts']
   const NARRATION = /\b(?:in the boxes|tick (?:a|the|each) set|until you tick|nothing is (?:logged|saved|written) until|tap (?:apply|the button)|press (?:apply|the button))\b/i
   // Every card line: the implications and leads the chat's builders write (text: '...', lead: ask('...')).
-  const lines = [chat, ...libs.map(read)].flatMap(src => [...src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').matchAll(/\b(?:text|lead|how):\s*(?:ask\()?(['"`])((?:(?!\1).)*)\1/g)].map(m => m[2]))
-  check('the card lines were read (a detector that reads nothing cannot fail; 139 measured 10 Dec 2026)', lines.length > 100, lines.length)
+  // EVERY string literal in them, not only the ones right after "text:" (a ternary's two halves are card lines too).
+  const lines = [chat, ...libs.map(read)].flatMap(src => [...src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').matchAll(/(['"`])((?:(?!\1)[^\\\n]|\\.)*)\1/g)].map(m => m[2]))
+  check('the card lines were read (a detector that reads nothing cannot fail)', lines.length > 2000, lines.length)
   const narrated = lines.filter(l => NARRATION.test(l))
   check('no card line describes how the screen works', narrated.length === 0, narrated)
   check('...and the detector catches the line his card had', NARRATION.test('It goes on Exercise with the sets in the boxes; nothing is logged until you tick a set.'))
