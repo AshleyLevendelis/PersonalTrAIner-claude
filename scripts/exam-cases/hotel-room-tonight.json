@@ -1,0 +1,28 @@
+{
+  "name": "hotel-room-tonight",
+  "why": "Builder E15's variant of his hotel report: a later time TODAY. The workout is for this evening, saved on today with its Start, never started now; designed by the app (design no_kit).",
+  "contextOverrides": {
+    "current_time_formatted": "Tuesday, 2:15 PM",
+    "current_part_of_day": "afternoon"
+  },
+  "messages": [
+    "I'm in a hotel tonight with no gym. Can you sort me a workout to do in the room this evening?"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_own_workout"
+        ]
+      }
+    ],
+    "expectsWorkoutDay": [
+      {
+        "turn": 0,
+        "day": "2026-09-15"
+      }
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

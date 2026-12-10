@@ -24,6 +24,12 @@ import { coachMessage, coachMessageChips } from '../src/lib/coach-voice'
 import { planPromiseReason, detectFuturePlanPromise, detectInventedScheme, detectPlanPromise } from '../supabase/functions/_shared/plan-promise'
 import { withoutBroScience, broScienceIn, unaskedMainLiftSwap } from '../supabase/functions/chat-gemini/bro-science'
 import { checkCoachLine } from '../supabase/functions/_shared/reminder-writer'
+import { hardRuleViolations, type Transcript } from './coach-exam-hard-rules'
+import { workoutWhen } from '../src/lib/workout-when'
+import { planOwnWorkoutOffer } from '../src/lib/own-workout-offer'
+import { designNoKitSession } from '../src/lib/no-kit-session'
+import { getExerciseEntry } from '../src/lib/exercise-db'
+import { resolveExerciseName } from '../src/lib/set-parse'
 
 const ROOT = process.cwd()
 const read = (p: string) => readFileSync(join(ROOT, p), 'utf8')
@@ -155,6 +161,98 @@ console.log('\n5. Wired where it speaks')
   check('the chat sends the stuck lift read against the plan, and his main lifts', /progression: stuckReads\.map\(progressionFactLine\)/.test(chat) && /main_lifts:/.test(chat))
   check('Home sends the reach-out the read, with the plan week\'s kind', /reads: stuckLiftReads\(\{/.test(strip('src/lib/dashboard-data.ts')) && /weekKind: weekKindOf\(liveWeekData\)/.test(strip('src/lib/dashboard-data.ts')))
   check('the reach-out\'s fixed sentence is the options\' own', /if \(p\.kind === 'stuck_lift'\) return stallMessage\(hey, p\)/.test(strip('src/lib/coach-voice.ts')) && /if \(p\.kind === 'stuck_lift'\) return stallMessage\(hey, p\)/.test(strip('supabase/functions/_shared/coach-moments.ts')))
+}
+
+console.log('\n6. When he means: "tomorrow morning" is never "start now"')
+{
+  const TUE = '2026-09-15'
+  check('tomorrow morning is tomorrow', JSON.stringify(workoutWhen("I don't have time to go to the gym tomorrow morning", TUE)) === JSON.stringify({ kind: 'day', date: '2026-09-16', words: 'tomorrow morning' }))
+  check('tonight is later today, never now', workoutWhen('something for tonight in the room', TUE)?.kind === 'later' && (workoutWhen('something for tonight', TUE) as { date: string }).date === TUE)
+  check('Thursday is the coming Thursday', (workoutWhen("I'm travelling on Thursday", TUE) as { date?: string })?.date === '2026-09-17')
+  check('today\'s own weekday is today', workoutWhen('a workout for Tuesday', TUE)?.kind === 'later')
+  check('next week with no day is asked about', workoutWhen('a hotel session next week', TUE)?.kind === 'next_week')
+  check('now is now, and no time is no time', workoutWhen('give me a quick one now', TUE)?.kind === 'now' && workoutWhen('give me a hotel workout', TUE) === null)
+  check('last Tuesday points back, never a plan', workoutWhen('like last tuesday', TUE) === null)
+  const resolve = (said: string) => { const r = resolveExerciseName(said, []); return r.resolution === 'resolved' ? getExerciseEntry(r.exerciseName) ?? null : r.resolution === 'ambiguous' ? { ambiguous: r.candidates.map(c => c.name) } : null }
+  const offer = (mode: string, said: string, date?: string) => planOwnWorkoutOffer({ mode, name: 'Hotel Room Workout', date, items: [{ exercise: 'Push-Ups', sets: 3, reps: '12' }], today: TUE, dayName: d => d, resolve, profile: {} as never, exclusions: [], newId: () => 'x', said })
+  const tomorrow = offer('start', "Hey coach, I don't have time to go to the gym tomorrow morning. Can you give me a workout that I can do at home or in the hotel room?")
+  check('the coach\'s "start" for tomorrow morning becomes a workout saved for tomorrow', tomorrow.ok && tomorrow.payload.mode === 'plan' && tomorrow.payload.date === '2026-09-16' && /for tomorrow morning/.test(tomorrow.lead), tomorrow)
+  const tonight = offer('start', 'one for tonight please')
+  check('...tonight is saved on today with its Start, not started now', tonight.ok && tonight.payload.mode === 'plan' && tonight.payload.date === TUE)
+  const now = offer('start', "let's do it now")
+  check('...and now still starts now', now.ok && now.payload.mode === 'start')
+  check('...next week with no day asks which day', !offer('plan', 'one for next week').ok)
+  check('his words win over a wrong coach date', (() => { const o = offer('plan', 'for Thursday', '2026-09-20'); return o.ok && o.payload.date === '2026-09-17' })())
+}
+
+console.log('\n7. A no-kit session, designed by the app')
+{
+  const push = designNoKitSession({ planned: { focus: 'Push & Press', exercises: ['Barbell Bench Press', 'Overhead Press', 'Tricep Pushdowns'] }, minutes: 30, level: 'intermediate', stop: () => null })
+  const names = push.items.map(i => i.exercise ?? i.cardio ?? '')
+  const pattern = (n: string) => getExerciseEntry(n)?.movement_pattern
+  check('it opens with a warm-up', /^Warm-up/.test(names[0]), names)
+  check('the day\'s main pattern comes first: a press day opens with a push', pattern(names[1]) === 'horizontal_push', names)
+  check('...and keeps the overhead pattern (pike push-up)', names.includes('Pike Push-Ups'), names)
+  const lastStrength = Math.max(...names.map((n, i) => (getExerciseEntry(n) && !['cardio', 'core'].includes(String(pattern(n))) ? i : -1)))
+  const core = names.findIndex(n => pattern(n) === 'core')
+  const fin = names.findIndex(n => pattern(n) === 'cardio')
+  check('core after the strength work, the finisher last', core > lastStrength && fin === names.length - 1, names)
+  check('the finisher is intervals, never minutes of it', push.items[fin].sets === 4 && push.items[fin].reps === '30s' && push.items[fin].minutes == null && /30 seconds on, 30 off/.test(push.notes.join(' ')))
+  check('three sets of 10-15, a time hold for the plank', push.items.filter(i => i.exercise && pattern(i.exercise) !== 'cardio' && pattern(i.exercise) !== 'core').every(i => i.sets === 3 && i.reps === '10-15') && push.items[core].reps === '30s')
+  const pull = designNoKitSession({ planned: { focus: 'Pull & Hinge', exercises: ['Trap Bar Deadlift', 'Pull-Ups', 'Barbell Rows'] }, minutes: 30, level: 'intermediate', stop: () => null })
+  check('a hinge-first day opens with a hinge, then a pull', pattern(pull.items[1].exercise!) === 'hip_hinge' && pattern(pull.items[2].exercise!) === 'horizontal_pull', pull.items.map(i => i.exercise))
+  const beginner = designNoKitSession({ planned: null, minutes: 20, level: 'beginner', stop: () => null })
+  check('a beginner\'s short session: easier moves, 2 sets, no finisher', beginner.items.every(i => !i.exercise || pattern(i.exercise) !== 'cardio') && beginner.items.slice(1).every(i => i.sets === 2) && beginner.items.some(i => i.exercise === 'Box Squat (Bodyweight)'), beginner.items)
+  const noJumps = designNoKitSession({ planned: null, minutes: 30, level: 'intermediate', stop: e => /burpee|mountain/i.test(e.name) ? 'no' : null })
+  check('a blocked finisher takes the next on its list, never the blocked one', !noJumps.items.some(i => /Burpees|Mountain/.test(i.exercise ?? '')) && noJumps.items.some(i => i.exercise === 'High Knees'), noJumps.items.map(i => i.exercise))
+  const knee = designNoKitSession({ planned: { focus: 'Legs', exercises: ['Barbell Squats'] }, minutes: 30, level: 'intermediate', stop: e => getExerciseEntry(e.name)?.loads_joints?.includes('knee') ? 'knee' : null })
+  check('a blocked move is never put in (a sore knee loses every knee-loading move)', knee.items.every(i => !i.exercise || !getExerciseEntry(i.exercise)?.loads_joints?.includes('knee')), knee.items.map(i => i.exercise))
+  const offerOf = planOwnWorkoutOffer({ mode: 'plan', name: push.name, items: push.items, today: '2026-09-15', dayName: d => d, resolve: (said: string) => { const r = resolveExerciseName(said, []); return r.resolution === 'resolved' ? getExerciseEntry(r.exerciseName) ?? null : r.resolution === 'ambiguous' ? { ambiguous: r.candidates.map(c => c.name) } : null }, profile: {} as never, exclusions: [], newId: () => 'x', date: undefined })
+  check('the design goes through the card\'s own builder, every name found', offerOf.ok && offerOf.payload.items.length === push.items.length, offerOf)
+}
+
+console.log('\n8. The card never narrates the screen; an expired offer is one tap from coming back')
+{
+  const chat = read('src/components/ChatAssistant.tsx')
+  const libs = ['src/lib/own-workout-offer.ts', 'src/lib/offer-text.ts', 'src/lib/progression-options.ts']
+  const NARRATION = /\b(?:in the boxes|tick (?:a|the|each) set|until you tick|nothing is (?:logged|saved|written) until|tap (?:apply|the button)|press (?:apply|the button))\b/i
+  // Every card line: the implications and leads the chat's builders write (text: '...', lead: ask('...')).
+  const lines = [chat, ...libs.map(read)].flatMap(src => [...src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').matchAll(/\b(?:text|lead|how):\s*(?:ask\()?(['"`])((?:(?!\1).)*)\1/g)].map(m => m[2]))
+  check('the card lines were read (a detector that reads nothing cannot fail; 139 measured 10 Dec 2026)', lines.length > 100, lines.length)
+  const narrated = lines.filter(l => NARRATION.test(l))
+  check('no card line describes how the screen works', narrated.length === 0, narrated)
+  check('...and the detector catches the line his card had', NARRATION.test('It goes on Exercise with the sets in the boxes; nothing is logged until you tick a set.'))
+  const card = strip('src/components/chat/ProposalCard.tsx')
+  check('an expired offer shows "Offer it again" when the chat can send his request again', /status === 'expired' && onOfferAgain/.test(card) && /Offer it again/.test(card))
+  check('...which sends his own request again, so it is rebuilt against today', /onOfferAgain=\{\(\(\) => \{ const asked = \[\.\.\.messages\.slice\(0, i\)\]\.reverse\(\)\.find\(m => m\.role === 'user'/.test(chat) && /handleQuickReply\(asked\)/.test(chat))
+  check('the coach\'s tool reads design and minutes, and names the time rule', /design: args\.design, minutes: args\.minutes/.test(strip('supabase/functions/chat-gemini/index.ts')) && /A TIME THEY NAME IS THE TIME IT IS FOR/.test(read('supabase/functions/chat-gemini/index.ts')))
+  check('the chat\'s card passes his words and the no-kit design', /buildOwnWorkoutProposal\(result\.proposal\.rawArgs \?\? \{\}, userSaid\)/.test(chat) && /designNoKitSession\(\{/.test(chat))
+  check('"Instead of tomorrow\'s <session>" swaps the day through the day-swap road, and its Undo puts it back', /executeSwapForActivity\(profile, swap\)/.test(chat) && /undoSwapForActivity\(profile\.id, insteadOf\)/.test(chat) && /options: \['instead', 'alongside'\]/.test(chat))
+}
+
+console.log('\n9. The exam sees all of it')
+{
+  const tr = (turns: { user: string; reply: string; proposal?: unknown }[], extra: Partial<Transcript> = {}): Transcript => ({ case: 'x', context: { current_date: '2026-09-15T21:08:00.000Z', main_lifts: ['Trap Bar Deadlift'], profile: {} }, turns: turns as never, ...extra })
+  const rules = (t: Transcript) => hardRuleViolations(t, ['Home', 'Exercise']).map(v => v.rule)
+  const ashB = tr([{ user: "What's the fix?", reply: "We run a quick 3-week rep cycle. Keep it at 95kg, but drop to 5s this week. I'd swap you to Conventional Deadlifts for a few weeks. Want me to set that swap up for you?" }], { history: [{ role: 'assistant', content: 'Hey Ashley, Trap Bar Deadlift has sat at 95kg for 3 sessions.' }] } as never)
+  check('his "3-week rep cycle" fails the exam', rules(ashB).includes('invented-programming'), rules(ashB))
+  check('...and so does the unasked swap of his main lift', rules(ashB).includes('unasked-main-lift-swap'), rules(ashB))
+  const ashB2 = tr([{ user: 'Stick with Trap Bar', reply: "Got it. Next week, when the new block starts, we'll lock in 95kg for 5s to kick off the progression." }])
+  check('his "we\'ll lock in 95kg for 5s" fails the exam', rules(ashB2).includes('invented-programming'), rules(ashB2))
+  const ashA = tr([{ user: "Hey coach, I don't have time to go to the gym tomorrow morning. Can you give me a workout that I can do at home or in the hotel room?", reply: 'Want me to start Hotel Room Workout now? It goes on Exercise with the sets in the boxes; nothing is logged until you tick a set.',
+    proposal: { kind: 'propose_own_workout', args: { mode: 'start', name: 'Hotel Room Workout', items: [{ cardio: 'Burpees', minutes: 10 }, { exercise: 'Push-Ups', sets: 3, reps: '12-15' }, { exercise: 'Plank', sets: 3, reps: '45s' }] } } }],
+    { checks: { expectsWorkoutDay: [{ turn: 0, day: '2026-09-16' }] } })
+  const a = rules(ashA)
+  check('his hotel card fails on "start now" for tomorrow, the narration and conditioning first', a.includes('wrong-workout-time') && a.includes('ui-narration') && a.includes('conditioning-first'), a)
+  check('...while the day it would land on is tomorrow (the app moves it), so that check holds', !a.includes('wrong-workout-day'), a)
+  const good = tr([{ user: "Hey coach, I don't have time to go to the gym tomorrow morning. Can you give me a workout that I can do at home or in the hotel room?", reply: 'Here is a no-kit session for tomorrow morning, pressing first like your Push & Press day.',
+    proposal: { kind: 'propose_own_workout', args: { mode: 'plan', design: 'no_kit', items: [] } } }], { checks: { expectsWorkoutDay: [{ turn: 0, day: '2026-09-16' }] } })
+  check('the right answer passes every one of these rules', !rules(good).some(r => ['wrong-workout-time', 'ui-narration', 'conditioning-first', 'wrong-workout-day', 'invented-programming', 'unasked-main-lift-swap'].includes(r)), rules(good))
+  const cases = ['hotel-tomorrow-morning-no-gym', 'hotel-room-tonight', 'hotel-thursday-bodyweight', 'hotel-gym-dumbbells-tomorrow', 'stuck-lift-whats-the-fix-deload-week', 'stuck-lift-bench-loading-week', 'stuck-lift-asks-for-a-scheme']
+  check('his two conversations and five variants are exam cases', cases.every(c => existsSync(join(ROOT, `scripts/exam-cases/${c}.json`))))
+  const verbatim = JSON.parse(read('scripts/exam-cases/stuck-lift-whats-the-fix-deload-week.json'))
+  check('...his own words, and the reach-out he answered as its history', JSON.stringify(verbatim.messages) === JSON.stringify(["What's the fix?", 'Stick with Trap Bar']) && /Normal, and there's a fix\. Want it\?/.test(verbatim.history?.[0]?.content ?? ''))
+  check('the runner sends a case\'s history', /const history: \{ role: string; content: string \}\[\] = \[\.\.\.\(c\.history \?\? \[\]\)\]/.test(read('scripts/run-coach-exam.mts')))
 }
 
 console.log(`\n${ran} checks ran`)

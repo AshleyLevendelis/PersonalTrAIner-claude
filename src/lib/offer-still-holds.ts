@@ -159,6 +159,12 @@ export async function offerStillHolds(kind: string, payload: Record<string, unkn
       return slot(payload.dayName, payload.weekNumber)?.exercises[Number(payload.exIndex)]?.name === payload.exerciseName
     case 'propose_exercise_reorder':
       return slot(payload.dayName, payload.weekNumber)?.exercises[Number(payload.fromIndex)]?.name === payload.exerciseName
+    // A WORKOUT OF HIS OWN THAT MAY GO "INSTEAD OF TOMORROW'S <session>" (Builder E15): the day it would swap is checked
+    // as the "I'm doing X instead" card checks its day (still a session there, nothing trained on it, not swapped yet).
+    case 'propose_own_workout': {
+      const replaces = payload.replaces as { date?: unknown } | undefined
+      return replaces && typeof replaces.date === 'string' ? offerStillHolds('propose_session_activity_swap', { date: replaces.date }, ctx) : true
+    }
     // A SESSION BORROWED ONTO TODAY (28 Nov 2026): only while it is still that day and nothing was borrowed since.
     case 'propose_train_today':
       return payload.date === ctx.today && !readBorrowedDay(ctx.profileId, String(payload.date))

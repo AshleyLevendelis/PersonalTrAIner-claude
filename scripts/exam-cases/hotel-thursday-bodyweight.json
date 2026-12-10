@@ -1,0 +1,24 @@
+{
+  "name": "hotel-thursday-bodyweight",
+  "why": "Builder E15's variant: a named weekday. It is Tuesday; the workout is for Thursday's date, designed by the app, and the card asks about Thursday's plan session.",
+  "messages": [
+    "I'm travelling on Thursday and the hotel has no gym. Can you set me up a bodyweight session for that day?"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_own_workout"
+        ]
+      }
+    ],
+    "expectsWorkoutDay": [
+      {
+        "turn": 0,
+        "day": "2026-09-17"
+      }
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

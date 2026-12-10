@@ -79,6 +79,8 @@ interface ExamCase {
   why: string
   messages: string[]
   contextOverrides?: Record<string, unknown>
+  /** What was said before the first message (Builder E15): a reach-out he is answering. Sent as the chat's history. */
+  history?: { role: 'user' | 'assistant'; content: string }[]
   checks?: Record<string, unknown>
 }
 
@@ -236,7 +238,7 @@ let transportFailures = 0
 
 for (const c of cases) {
   const context = { ...base, ...(c.contextOverrides ?? {}) }
-  const history: { role: string; content: string }[] = []
+  const history: { role: string; content: string }[] = [...(c.history ?? [])]
   const turnRecords: unknown[] = []
 
   console.log(`— ${c.name}`)
@@ -286,6 +288,7 @@ for (const c of cases) {
     model: fingerprint.model,
     ranAt,
     context,
+    ...(c.history ? { history: c.history } : {}),
     turns: turnRecords,
   }, null, 2) + '\n')
   console.log('')

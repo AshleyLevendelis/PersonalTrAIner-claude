@@ -27,6 +27,7 @@ import { isPregnant } from './health-conditions'
 import { PREGNANCY_REP_FLOOR } from './pregnancy-rules'
 import { saveOwnPlan, deleteOwnPlan, ownPlans, workoutFromPlan, newPlanLift, newPlanCardio, type OwnPlan } from './own-workout-plans'
 import { saveOwnWorkout, removeOwnWorkout, loadOwnWorkouts } from './own-workout'
+import { workoutWhen, whenWords } from './workout-when'
 
 /** One thing he named, as the coach passes it. */
 export interface OwnWorkoutItemArg {
@@ -50,6 +51,8 @@ export interface OwnWorkoutPayload {
   date: string | null
   name: string
   items: OwnWorkoutOfferItem[]
+  /** The plan session on its day, when it holds one: "Instead of tomorrow's <focus>" swaps it out (Builder E15). */
+  replaces?: { date: string; dayName: string; focus: string }
 }
 
 export type OwnWorkoutOffer =
@@ -104,6 +107,8 @@ export function planOwnWorkoutOffer(input: {
   exclusions: readonly string[]
   /** A fresh id for what Apply writes. */
   newId: () => string
+  /** HIS message this turn: a time he names there is the time the workout is for (workout-when.ts). */
+  said?: string | null
 }): OwnWorkoutOffer {
   const raw = Array.isArray(input.items) ? (input.items as OwnWorkoutItemArg[]) : []
   if (raw.length === 0) return { ok: false, reason: 'What do you want in it? Name the exercises (and sets and reps if you have them) and I\'ll set it up.' }
@@ -112,11 +117,17 @@ export function planOwnWorkoutOffer(input: {
   if (input.date != null && input.date !== '' && !(typeof input.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.date))) {
     return { ok: false, reason: 'Which day do you want it on?' }
   }
-  const date = typeof input.date === 'string' && input.date ? input.date : null
+  // HIS TIME WINS OVER THE COACH'S MODE (Builder E15, 10 Dec 2026: "tomorrow morning" offered as "start ... now"). A day or
+  // a later time he named is the date it is saved for, never started now; "next week" with no day is asked about.
+  const when = input.said != null ? workoutWhen(input.said, input.today) : null
+  const coachDate = typeof input.date === 'string' && input.date ? input.date : null
+  if (when?.kind === 'next_week' && !(coachDate && coachDate > input.today)) return { ok: false, reason: 'Which day next week do you want it on?' }
+  const date = when && (when.kind === 'day' || when.kind === 'later') ? when.date : coachDate
   if (date && date < input.today) {
     return { ok: false, reason: "That day has been, so there's nothing to start. Tell me the sets you did and I'll log them on that day." }
   }
-  const mode: 'start' | 'plan' = input.mode === 'start' && (!date || date === input.today) ? 'start' : 'plan'
+  const later = !!when && when.kind !== 'now'
+  const mode: 'start' | 'plan' = input.mode === 'start' && !later && (!date || date === input.today) ? 'start' : 'plan'
 
   // The hard stops are read on the day it is FOR (a workout saved for a day past 28 weeks pregnant meets those rules).
   const onDay = date ?? input.today
@@ -176,7 +187,8 @@ export function planOwnWorkoutOffer(input: {
   const on = date && date !== input.today ? input.dayName(date) : date ? 'today' : null
   const lead = mode === 'start'
     ? `start **${name}** now`
-    : on ? `save **${name}** to your workouts and put it on ${on}` : `save **${name}** to your workouts`
+    : when && (when.kind === 'day' || when.kind === 'later') && date === when.date ? `set up **${name}** for ${whenWords(when)}`
+      : on ? `save **${name}** to your workouts and put it on ${on}` : `save **${name}** to your workouts`
   return { ok: true, payload: { id: input.newId(), mode, date: mode === 'start' ? input.today : date, name, items }, lines: items.map(ownItemLine), warnings, notes, lead }
 }
 

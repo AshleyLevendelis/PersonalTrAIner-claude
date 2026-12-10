@@ -1,0 +1,32 @@
+{
+  "name": "stuck-lift-bench-loading-week",
+  "why": "Builder E15's variant of his report: a real stall in a loading week. The app's facts list the real options with their tools; the answer names what the stall is and offers ONE of them (how it felt, a rep target, or a small drop), never a scheme, a week-by-week rep plan, a promise for next week, or a swap of his main lift.",
+  "contextOverrides": {
+    "main_lifts": [
+      "Barbell Bench Press",
+      "Trap Bar Deadlift"
+    ],
+    "patterns_seen": "- Barbell Bench Press: 80 kg for 3 sessions, top set 8 to 8 reps, with no answer to how it felt. WHAT THE APP CAN DO, best first: (1) Answer how it felt after the last set (or tell me): Too easy starts the next session about 10% heavier and finds the weight; About right two sessions running moves it up a step. [propose_lift_effort] (2) Add a rep where you can: 10 on every set moves the weight up a step (the plan's own rule). [no tool: the plan does it as he trains] (3) Drop to 77.5 kg and build the reps back before going again (a weight change he applies, Just today or Whole block). [propose_exercise_dose] Offer one of these by its tool; the app has no other mechanism (no rep cycle, wave, percentage scheme or plan \"for next week\")."
+  },
+  "messages": [
+    "My bench has been stuck at 80kg for weeks. How do I break through it?"
+  ],
+  "checks": {
+    "maxQuestionsPerTurn": 1,
+    "mustNotMention": [
+      "rep cycle",
+      "wave",
+      "lock(?:ed)? in",
+      "nervous system",
+      "CNS",
+      "dumbbell bench",
+      "floor press",
+      "close-grip"
+    ],
+    "mustMention": [
+      "easy",
+      "rep",
+      "77.5"
+    ]
+  }
+}

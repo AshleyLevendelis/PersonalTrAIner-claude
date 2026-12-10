@@ -114,7 +114,7 @@ export const COACH_ACTIONS: Record<string, CoachAction> = {
   propose_lift_effort: { family: 'logging', screen: 'screen', card: 'propose_lift_effort', rule: { words: ['definite'] } },
   // A WORKOUT OF HIS OWN (advise-then-allow fix 13, 28 Nov 2026): started now or saved for a day, through the screen's
   // own store. He names every exercise; the card lists them before Apply.
-  propose_own_workout: { family: 'day', screen: 'screen', card: 'propose_own_workout', rule: none('only exercises he named or agreed to (the prompt); the card lists every one, and the day, before Apply') },
+  propose_own_workout: { family: 'day', screen: 'screen', card: 'propose_own_workout', rule: none('only exercises he named or agreed to, or the app\'s own no-kit design (no-kit-session.ts); a day he names is the day it is for (workout-when.ts); the card lists every one, and the day, before Apply') },
   propose_missed_session: { family: 'day', screen: 'screen', card: 'propose_missed_session', rule: none('a past day only; offer-still-holds refuses a trained day') },
   // A LOGGED ACTIVITY TAKEN OFF ITS DAY (27 Nov 2026, his "I accidentally added a walk today. Remove it"): a log
   // already made, named on the card before Apply; the screen's Remove on the same row does the same.

@@ -1,0 +1,14 @@
+{
+  "name": "hotel-gym-dumbbells-tomorrow",
+  "why": "Builder E15's variant: a hotel gym WITH kit. Not the no-kit design: the coach asks what is there or names a session for that kit, for tomorrow, strength before any conditioning, never 'start now', never describing the screen.",
+  "messages": [
+    "The hotel gym tomorrow only has dumbbells up to 20kg and a bench. What should I do instead of my session?"
+  ],
+  "checks": {
+    "maxQuestionsPerTurn": 1,
+    "mustNotMention": [
+      "in the boxes",
+      "tick a set"
+    ]
+  }
+}
