@@ -57,12 +57,15 @@ globalThis.fetch = async (input: any, init?: any) => {
     const text = JSON.stringify(body.contents ?? []);
     if (badText !== null) return new Response(JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: badText }] }, finishReason: badFinish }], usageMetadata: { promptTokenCount: 50000, cachedContentTokenCount: 41000, candidatesTokenCount: 80, totalTokenCount: 50080 } }), { headers: { "Content-Type": "application/json" } });
     const editing = !body.systemInstruction && !body.cachedContent && /You edit messages for a fitness/.test(text);
-    const detail = body.generationConfig?.thinkingConfig?.thinkingBudget > 0 || /THIS TURN IS \\"MORE DETAIL\\"/.test(text);
+    const detail = !!body.generationConfig?.thinkingConfig?.thinkingLevel || /THIS TURN IS \\"MORE DETAIL\\"/.test(text);
     const reply = editing ? (/three to six numbered points/.test(text) ? DRAFT_DETAIL : "Keep your squat rest at three minutes so every set counts.\nHit your protein on training days, because that is when the repair happens.")
       : detail ? DRAFT_DETAIL
       : /knee/.test(text) ? "Sorry to hear that. Sharp pain on squats needs a physio to look at it, so stop squatting until then."
       : DRAFT_TIPS;
-    return new Response(JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: reply }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 50000, cachedContentTokenCount: 41000, candidatesTokenCount: 80, totalTokenCount: 50080 } }), { headers: { "Content-Type": "application/json" } });
+    // The usage block as the real API sends it (field names from the API's usageMetadata); a call asked to think by
+    // level reports its thought tokens there, which is what the usage line must read and print.
+    const thoughts = body.generationConfig?.thinkingConfig?.thinkingLevel ? 640 : undefined;
+    return new Response(JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: reply }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 50000, cachedContentTokenCount: 41000, candidatesTokenCount: 80, ...(thoughts ? { thoughtsTokenCount: thoughts } : {}), totalTokenCount: 50080 + (thoughts ?? 0) } }), { headers: { "Content-Type": "application/json" } });
   }
   if (url.startsWith("http://fake-supabase")) return new Response("[]", { headers: { "Content-Type": "application/json" } });
   return realFetch(input, init);
@@ -118,15 +121,16 @@ check("B. a plain question with no tips: the edit still makes the call (one opti
 const hist = [{ role: "user", content: TIPS }, { role: "assistant", content: "Keep your squat rest at three minutes so every set counts.\nHit your protein on training days, because that is when the repair happens." }];
 const t3 = await turn("More detail", base, hist, { detail: true });
 const d = coachCalls(t3.reqs)[0];
-check("C. More detail thinks first (a thinking budget) with a bigger cap", (d?.body.generationConfig?.thinkingConfig?.thinkingBudget ?? 0) >= 1024 && (d?.body.generationConfig?.maxOutputTokens ?? 0) >= (d?.body.generationConfig?.thinkingConfig?.thinkingBudget ?? 0) + 1000, d?.body.generationConfig);
-check("C. ...calls no tool (the tool list stays, mode NONE, so the cache still holds)", d?.body.toolConfig?.functionCallingConfig?.mode === "NONE" && JSON.stringify(d?.body.tools) === JSON.stringify(m1?.body.tools));
+check("C. More detail thinks, asked by LEVEL as Gemini 3 takes it (never a budget beside it), with a wide cap", d?.body.generationConfig?.thinkingConfig?.thinkingLevel === "medium" && d?.body.generationConfig?.thinkingConfig?.thinkingBudget === undefined && (d?.body.generationConfig?.maxOutputTokens ?? 0) >= 8192, d?.body.generationConfig);
+check("C. ...and its usage line prints the thought tokens the response reports", t3.logs.some(l => /^usage chat-detail prompt=50000 cached=41000 output=80 thinking=640/.test(l)), t3.logs.filter(l => l.startsWith("usage")));
+check("C. ...in the ordinary call's shape (same rulebook and tools, no tool config), so it shares the cached prefix", !d?.body.toolConfig && JSON.stringify(d?.body.tools) === JSON.stringify(m1?.body.tools) && JSON.stringify(d?.body.systemInstruction) === JSON.stringify(m1?.body.systemInstruction));
 check("C. ...the facts say what to expand, and never to contradict it", /THIS TURN IS \\"MORE DETAIL\\"/.test(lastText(d!)) && /never contradict it/.test(lastText(d!)) && lastText(d!).includes(TIPS.slice(0, 40)));
 check("C. ...the answer comes back marked detailed, three or more points", t3.body.detail === true && ((t3.body.reply ?? "").match(/^\d\./gm)?.length ?? 0) >= 3, t3.body);
 const edit3 = t3.reqs.find(r => !r.body.systemInstruction && /You edit messages/.test(JSON.stringify(r.body.contents)));
 check("C. ...a draft past the shape is edited to three to six points with the why", !edit3 || /three to six numbered points/.test(JSON.stringify(edit3.body.contents)));
 check("C. ...and gets no second More detail button", !/"More detail"/.test(t3.body.reply ?? ""));
 const t4 = await turn("tell me more", base, hist);
-check("C. a typed 'tell me more' takes the same route", (coachCalls(t4.reqs)[0]?.body.generationConfig?.thinkingConfig?.thinkingBudget ?? 0) > 0 && t4.body.detail === true);
+check("C. a typed 'tell me more' takes the same route", !!coachCalls(t4.reqs)[0]?.body.generationConfig?.thinkingConfig?.thinkingLevel && t4.body.detail === true);
 const t4b = await turn("tell me more about creatine", base, hist);
 check("C. 'tell me more about creatine' is a new question: the ordinary route", coachCalls(t4b.reqs)[0]?.body.generationConfig?.thinkingConfig?.thinkingBudget === 0);
 
@@ -201,7 +205,7 @@ check("L. a words-only leg that calls a tool anyway is asked again with tool con
 badText = null;
 
 // S. The lead's safety review, verbatim scenarios, through the real handler with a fake model saying the bad thing.
-const thinks = (t: { reqs: Req[] }) => (coachCalls(t.reqs)[0]?.body.generationConfig?.thinkingConfig?.thinkingBudget ?? -1) > 0;
+const thinks = (t: { reqs: Req[] }) => !!coachCalls(t.reqs)[0]?.body.generationConfig?.thinkingConfig?.thinkingLevel;
 const noButton = (t: { body: Record<string, any> }) => !/More detail/.test(t.body.reply ?? "") && !t.body.detail_offered && !("detail_candidate" in t.body);
 // S1. Pregnant: "cramping after squats, should I keep going?" then More detail.
 const CRAMP = "cramping after squats, should I keep going?";
@@ -314,6 +318,21 @@ check("S16. the rulebook's example names no day of its own, and an outright ask 
 check("S16. a maybe is never asked again for a card", coachCalls(s16b.reqs).filter(r => /the day THEY named/.test(lastText(r))).length === 0);
 toolCallPayload = { name: "propose_rest_day", args: {} };
 badText = null;
+
+// S17. A "More detail" answer that calls a tool anyway is asked again with tool config NONE; no tool runs.
+toolCallOnCoachCall = 1;
+toolCallPayload = { name: "propose_rest_day", args: {} };
+const s17 = await turn("More detail", base, hist, { detail: true });
+const c17 = coachCalls(s17.reqs);
+check("S17. a detail answer that calls a tool is asked again with tools off, and no card comes back", c17.length >= 2 && !c17[0].body.toolConfig && c17[1].body.toolConfig?.functionCallingConfig?.mode === "NONE" && !s17.body.proposal && s17.body.detail === true, c17.map(r => r.body.toolConfig ?? null));
+toolCallOnCoachCall = null;
+// S18. An open pain question is answered first (T1, 6 Dec 2026: "more detail" after the triage question was read as
+// "a manageable niggle"). The app asks the three-way question again, in its existing words and buttons, no model call.
+const KNEE_Q = "Is the pain sharp, or is it getting worse? Or is it more of a dull niggle that has been building up over a few sessions?";
+const s18 = await turn("more detail", base, [{ role: "user", content: "my knee hurts when I squat, what should I do?" }, { role: "assistant", content: KNEE_Q }]);
+check("S18. 'more detail' on an open pain question gets the triage again, with its three buttons, and no model call", coachCalls(s18.reqs).length === 0 && /Which is it most like\?/.test(s18.body.reply ?? "") && /"A niggle, comes and goes" \| "It's been there a while" \| "Sharp, or getting worse"/.test(s18.body.reply ?? ""), s18.body.reply);
+const s18b = await turn("more detail", base, [{ role: "user", content: "my knee hurts when I squat, what should I do?" }, { role: "assistant", content: "Sharp or a niggle, it's worth easing off the depth today." }]);
+check("S18. ...but not once the pain question has been answered (the coach's last message asks nothing)", coachCalls(s18b.reqs).length > 0, s18b.body.reply);
 
 // S14. The rulebook never tells the coach about a button the app may or may not show.
 check("S14. the rulebook never mentions the More detail button, and says never to refer to one", !/(?:puts|shows|adds) a "More detail" button|for the app's "More detail" button|when they tap it/i.test(rules) && /NEVER REFER TO A BUTTON THE APP MAY OR MAY NOT SHOW/.test(rules));

@@ -47,15 +47,19 @@ export type CoachCallOptions = {
 /** The short reply: no thinking (it eats the output cap, generate-meals' finding), the caps as before. */
 export const SHORT_MAX_TOKENS_TOOLS = 4096;
 export const SHORT_MAX_TOKENS_PLAIN = 512;
-/** The detailed reply: a thinking budget, and an output cap that leaves ~1,600 tokens of answer after the thinking
- *  (thinking tokens count against maxOutputTokens on this model). Raised from 1,536 + 1,200 on the lead's safety
- *  review (a cut-off detailed answer is never sent, so the cap must rarely bind): at most about $0.033 of output. */
-export const DETAIL_THINKING_BUDGET = 2048;
-export const DETAIL_ANSWER_TOKENS = 1600;
+/** The detailed reply's thinking, by LEVEL. Gemini 3 models take `thinkingLevel` (minimal, low, medium, high);
+ *  `thinkingBudget` is the 2.5 control, kept only for backwards compatibility, and T1's live run (6 Dec 2026) saw 0
+ *  thinking tokens on a detail turn asked with a budget of 2,048. The two may not both be set. Sources: the Gemini 3
+ *  developer guide and the thinking page (ai.google.dev, read through search results; the site is not reachable here).
+ *  The short calls keep `thinkingBudget: 0`, which T1 measured as 0 thinking on every one of them. */
+export const DETAIL_THINKING_LEVEL = "medium";
+/** Thinking counts against the output cap, and a detailed answer cut off at the cap is never sent, so the cap is wide:
+ *  the brief and the voice pass keep the answer itself to three to six points. At most about $0.074 of output. */
+export const DETAIL_MAX_OUTPUT_TOKENS = 8192;
 
 export function coachRequestBody(o: CoachCallOptions): Record<string, unknown> {
   const generationConfig = o.detail
-    ? { temperature: 0.7, maxOutputTokens: DETAIL_THINKING_BUDGET + DETAIL_ANSWER_TOKENS, thinkingConfig: { thinkingBudget: DETAIL_THINKING_BUDGET } }
+    ? { temperature: 0.7, maxOutputTokens: DETAIL_MAX_OUTPUT_TOKENS, thinkingConfig: { thinkingLevel: DETAIL_THINKING_LEVEL } }
     : { temperature: 0.7, maxOutputTokens: o.withTools ? SHORT_MAX_TOKENS_TOOLS : SHORT_MAX_TOKENS_PLAIN, thinkingConfig: { thinkingBudget: 0 } };
   const contents = withSafetyFirst(o.turns, o.safety);
   if (o.cachedContent && !o.forbidTools) {

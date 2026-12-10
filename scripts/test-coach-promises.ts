@@ -864,7 +864,11 @@ console.log('\nThe coach speaks after a tool runs, and the server reads the mess
   // holds, and a leg that must not call a tool says mode NONE instead of leaving the list out (coach-request.ts).
   const req = readFileSync(join(ROOT, 'supabase/functions/chat-gemini/coach-request.ts'), 'utf8')
   check('the Gemini call is one function, with tools optional', /const callGemini = async \(turns: unknown\[\], withTools = true/.test(code) && /coachRequestBody\(\{ rules: COACH_RULES, safety: safetyFacts, tools: toolDeclarations, turns, withTools/.test(code))
-  check('...a leg with tools off may not call one (mode NONE)', /\.\.\.\(o\.withTools \? \{\} : \{ toolConfig: \{ functionCallingConfig: \{ mode: "NONE" \} \} \}\)/.test(req))
+  // 6 Dec 2026 (T1's live run): a tools-off leg with toolConfig NONE never cached, so a words-only leg is sent in the
+  // main call's shape and only its retry, after it called a tool anyway, says mode NONE. The property: a leg that must
+  // answer in words can never run a tool.
+  check('...a leg with tools off may not call one (mode NONE on its retry)', /\.\.\.\(o\.forbidTools \? \{ toolConfig: \{ functionCallingConfig: \{ mode: "NONE" \} \} \} : \{\}\)/.test(req)
+    && /if \(!withTools && \(legData\?\.candidates\?\.\[0\]\?\.content\?\.parts \?\? \[\]\)\.some\(\(p: \{ functionCall\?: unknown \}\) => p\?\.functionCall\)\) \{[\s\S]{0,200}callGemini\(turns, false, "leg-no-tools", true\)/.test(code))
   check('...and the second pass is capped short', /maxOutputTokens: o\.withTools \? SHORT_MAX_TOKENS_TOOLS : SHORT_MAX_TOKENS_PLAIN/.test(req) && /SHORT_MAX_TOKENS_TOOLS = 4096/.test(req) && /SHORT_MAX_TOKENS_PLAIN = 512/.test(req))
   // Anchored on WHAT is imported, not on which name happens to come first:
   // adding resolvePlainReply to the same import broke the old regex without

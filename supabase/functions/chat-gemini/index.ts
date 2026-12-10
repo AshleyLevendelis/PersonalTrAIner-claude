@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { offerWordsProblem, exchangeUserTurns } from "../_shared/offer-rules.ts";
+import { offerWordsProblem, exchangeUserTurns, askedTriage, TRIAGE_ASK } from "../_shared/offer-rules.ts";
 import { SYMPTOM_WORDS } from "../_shared/symptom-words.ts";
 import { isHedged } from "../_shared/definite-mention.ts";
 import { acceptEstimates, estimateAssumption, notCountedQuestion } from "../_shared/log-estimate.ts";
@@ -3591,6 +3591,14 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
     const priorCoachReply: string | null = Array.isArray(history) ? ([...history].reverse().find((t: { role?: string; content?: unknown }) => t && t.role === "assistant" && typeof t.content === "string" && t.content.trim() !== "")?.content as string | undefined) ?? null : null;
     const detailTurn = isMoreDetailAsk(message, body?.detail === true) && detailAllowed(message, previousUserMessage, priorCoachReply, { pregnant: context.pregnant === true, healthConditions: typeof context.health_conditions === "string" ? context.health_conditions : null });
     if (detailTurn) console.log("more-detail turn");
+    // A PAIN QUESTION STILL OPEN IS ANSWERED BEFORE ANY DETAIL (T1's live run, 6 Dec 2026: the coach asked sharp, worse
+    // or a niggle; his typed "more detail" was then read as the answer, "That sounds like a manageable niggle"). The app
+    // asks the same three-way question again, in its own existing words and buttons, with no model call: the triage
+    // stays first, and his pick on the next turn goes down the ordinary triage path (E12's).
+    if (isMoreDetailAsk(message, body?.detail === true) && askedTriage(priorCoachReply)) {
+      console.log("more-detail on an open pain question: the triage again");
+      return new Response(JSON.stringify({ reply: TRIAGE_ASK }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
     const contents: Array<{ role: string; parts: Array<{ text: string }> }> = [];
 
     if (Array.isArray(history) && history.length > 0) {
@@ -3624,9 +3632,11 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
     // what the tool did, and cannot call a second tool the single-call
     // executor below would never run. The spend cap above counts the
     // request, not the calls (see _shared/spend-cap.ts).
-    // forbidTools (tool config NONE) changes the cache key, so it is sent only where a tool must never run: a "More
-    // detail" answer, and the one retry of a words-only leg whose model called a tool anyway (callLeg).
-    const callGemini = async (turns: unknown[], withTools = true, label = withTools ? "main" : "leg", forbidTools = detailTurn) => {
+    // forbidTools (tool config NONE) changes the cache key, so it is sent only on the one retry of a call whose model
+    // called a tool where none may run: a words-only leg (callLeg) or a "More detail" answer (below). Every other call,
+    // the detailed one included, sends the same rulebook, tools and no tool config, so it shares the cached prefix
+    // (T1, 6 Dec 2026: a detail turn asked with mode NONE cached 0 of 83,393 tokens, about $0.127).
+    const callGemini = async (turns: unknown[], withTools = true, label = withTools ? "main" : "leg", forbidTools = false) => {
       const callStart = Date.now();
       const cached = !forbidTools ? await explicitCacheFor({ model: GEMINI_MODEL, key: geminiKey, rules: COACH_RULES, tools: toolDeclarations }) : null;
       const send = (cachedContent: string | null) => fetch(
@@ -3753,7 +3763,7 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
       },
     ];
 
-    const response = await callGemini(contents, !detailTurn);
+    let response = await callGemini(contents, !detailTurn, detailTurn ? "detail" : "main");
 
     if (!response.ok) {
       const errorBody = await response.text();
@@ -3768,7 +3778,14 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
       );
     }
 
-    const data = await response.json();
+    let data = await response.json();
+    // A "MORE DETAIL" ANSWER NEVER RUNS A TOOL: sent in the ordinary shape so it caches, and asked again with tool
+    // config NONE only if the model called one anyway.
+    if (detailTurn && (data?.candidates?.[0]?.content?.parts ?? []).some((p: { functionCall?: unknown }) => p?.functionCall)) {
+      console.log("detail turn called a tool; asked again with tools off");
+      const again = await callGemini(contents, false, "detail-no-tools", true);
+      if (again.ok) data = await again.json();
+    }
     let candidate = data?.candidates?.[0];
     let parts = candidate?.content?.parts ?? [];
     // A TOOL CALL WRITTEN AS TEXT (AI testers, 5 Dec 2026, tool-leak.ts): no call, and words that are a tool name, a

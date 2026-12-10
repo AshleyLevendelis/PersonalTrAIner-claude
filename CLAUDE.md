@@ -1709,12 +1709,16 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
 ### His rulings of 6 Dec 2026, the coach's cost and depth (Builder E14; `docs/plans/coach-prompt-trim.md`)
 - **(A) "trim the rulebook and make sure it's cached."** The coach's rulebook (`COACH_RULES`) and its tool list are the
   same bytes on every call for everyone, so Gemini's implicit cache can hit; nothing per-person or per-turn is ever
-  interpolated into the rulebook (the budget gate fails on it, and on the owner's name). His SAFETY FACTS (allergy card,
-  pregnancy, conditions, diet, exclusions) are the system instruction's second part, after the rulebook, so a message
-  never outranks them (the lead's review); everything else about him rides in his last turn as "THE APP'S FACTS FOR
-  THIS TURN", data only, its reading rules in the rulebook; an older chat message about pain, an allergy, pregnancy
-  or anything medical is never cut short; a leg that
-  must not call a tool keeps the tool list and says mode NONE. Every call logs its usage with the cached count.
+  interpolated into the rulebook (the budget gate fails on it, and on the owner's name). **No per-person byte before
+  the conversation, and no tool config on any ordinary call** (T1's live run, 6 Dec 2026: a per-person system part, or a
+  leg's mode NONE, cached NOTHING across people or legs): his SAFETY RECORD (allergy card, pregnancy, conditions, diet,
+  exclusions) opens the conversation, labelled as the app's and never his words, and "ignore the pregnancy stuff"
+  changes nothing; everything else about him rides in his last turn as "THE APP'S FACTS FOR THIS TURN", data only,
+  ending on a fixed reminder to answer his message (no pivot, no empty cheer); an older chat message about pain, an
+  allergy, pregnancy or anything medical is never cut short; a words-only leg or a More detail answer is sent in the
+  ordinary shape and asked again with mode NONE only if it calls a tool. Every call logs its usage with the cached
+  count. Explicit caching, when on, is ONE cache for every instance, extended while used (cost case for it at 15 and
+  1,000 users in `docs/plans/coach-prompt-trim.md`).
   Measured (characters / 4, the real handler): ~88k raw input a heavy turn before, ~84k after, ~13k at the cached rate;
   about $0.13 a call before, $0.020 when the prefix hits. **A new rule costs every call: the fixed prefix and the
   per-turn part may not grow past their measured size plus 10%.** Explicit caching is built and off
@@ -1724,13 +1728,16 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   user asks for more detail."** The default reply is unchanged (no thinking, the short voice pass). A plain advice
   answer to a question he asked carries a "More detail" button (never under a card, a log, a check-in, a reply ending
   on a question, or a symptom, pain or safety turn); the button or a typed "more detail" / "tell me more" / "go deeper"
-  / "explain" gets thinking on (2,048), a 3,648-token cap, no tool, and the voice pass at 3-6 points with the why,
+  / "explain" gets thinking on (by LEVEL, "medium": Gemini 3 models take `thinkingLevel`, and a budget of 2,048 gave 0
+  thinking tokens live), an 8,192-token cap, no tool, and the voice pass at 3-6 points with the why,
   building on the short answer. Every check still runs, and **reads the question being expanded, never the button's
   words** (one helper, `checkMessage`); **nothing in the medical band gets the detailed route or the button** (symptoms,
   pain, pregnancy, surgery, a condition, supplements, a clearance, or a safety line in the answer; medical-scope's own
   reader); the button is added LAST, after the medical-scope, past-lifts and photo passes, only when none changed a
   word; a detailed answer cut off at its cap is never sent; the rulebook never mentions the button (the lead's safety
-  review, 6 Dec 2026, `verify:chat-more-detail` S1-S14). **Asked for several ("some tips"), the short answer gives two
+  review, 6 Dec 2026, `verify:chat-more-detail` S1-S18); "prescribed reps" is a training word, only medication
+  prescribed protects a reply; a "more detail" while the coach's pain question is still open gets that question again
+  (the app's existing words and buttons), never the model. **Asked for several ("some tips"), the short answer gives two
   or three, never one plus a teaser button** (his live example; buttons are what he would say next).
   `verify:chat-more-detail` B-D, `test:voice-pass`, exam cases `talk-tips-then-more-detail`,
   `talk-advice-short-then-why-deeper`. Needs the `chat-gemini` deploy and an exam run

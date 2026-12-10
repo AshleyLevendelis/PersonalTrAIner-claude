@@ -2,6 +2,35 @@
 
 Newest first. One line each.
 
+- [ ] **THE COACH'S CACHE SHARED ACROSS PEOPLE, AND T1'S LIVE FINDINGS FIXED, 6-10 DEC 2026 (Builder E14; T1's live run
+  on main 82be4bb and its More-detail run, relayed by the lead).** WHAT WAS WRONG, MEASURED LIVE: a per-person byte in the
+  system instruction (the safety part, put there on the lead's earlier review) cached NOTHING across people (Ashley ->
+  the beginner, same safety text: 79,236 cached; -> the coeliac, dumbbell and pregnant testers: 0 of ~84k), so every
+  person's first message cost ~$0.125; every tools-off leg and the More detail call (toolConfig NONE) cached 0; a More
+  detail turn reported 0 thinking tokens (asked by budget; Gemini 3 takes a level); the button never showed on the tips
+  ask (`prescri\w*` read "the prescribed reps" as medication); a typed "more detail" after the coach's pain question was
+  read as the answer ("a manageable niggle"); the kit check's last line was tacked onto two full-gym replies (his own
+  logged machine and cable work read as kit he lacked); "a cool 9°C in Leeds tomorrow" was invented; "I'm going swimming
+  on tuesday, add it to my plan" got "Wednesday's your cardio day..." (the rulebook's own example named Wednesday and was
+  copied); unasked pivots 7 -> 14, too long 4 -> 11, empty cheer 2 -> 5 against 5 Dec. WHAT CHANGED: the system
+  instruction is the rulebook alone and no ordinary call sends a tool config; the safety record opens the conversation,
+  labelled as the app's; a words-only leg and a More detail answer are sent in the ordinary shape and retried with mode
+  NONE only if they call a tool; explicit caching (off) keeps one cache for all instances, found by name and extended
+  while used; More detail thinks by level ("medium", cap 8,192); "prescribed" protects a reply only next to a medication
+  or a prescriber; an open pain question is asked again (TRIAGE_ASK, the app's words) before any detail, no model call
+  (E12, who owns triage, agreed); the kit check skips a full gym and kit his plan or logs use, and its last resort keeps
+  list lines; the coach cannot see the weather (a rule line in the shared off-topic rules, and a reply check with its own
+  last resort); an outright ask to add something on one named day is asked again once with tools on, told HIS day, and
+  the 3g2 example names no day; a fixed reminder ends the facts beside his message (answer it, no pivot, no empty cheer,
+  texting length). VOICE, MEASURED: the trimmed voice rules were intact; what moved was the facts' place beside his
+  message. The second pass ran on every plain reply except safety turns (22, by design) and already-short ones (17); the
+  other 3 were the kit check's last resort, now fixed. COST (docs/plans/coach-prompt-trim.md): each miss avoided is worth
+  $0.107; explicit storage ~$1.90 a day; recommended explicit at both 15 and 1,000 users, the beta one to be confirmed
+  from a day of usage lines. VERIFIED: verify:chat-more-detail 75 checks (S12-S18 new), test:coach-facts, test:voice-pass;
+  29 mutations this round, all caught (four after their cases were tightened, one by a direct run: the harness misreads
+  that gate's count). NOT VERIFIED: anything live (cache hits across people, thinking tokens, the named-day retry's card
+  rate); T1's re-run is the proof.
+
 - [ ] **"MORE DETAIL" AFTER THE LEAD'S SAFETY REVIEW, 6 DEC 2026 (Builder E14; the lead's independent review of
   0adc2f15: the trim faithful, two MUSTs on the More detail path).** WHAT WAS WRONG: on a "more detail" turn every check
   keyed on his message read the button's words ("More detail"), so medical scope saw no symptom, no condition and no

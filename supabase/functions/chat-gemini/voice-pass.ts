@@ -122,10 +122,13 @@ export function shapeProblem(text: string, userMessage: string, mode: VoiceMode 
   return null
 }
 
+/** Medication prescribed, never a plan's "prescribed reps" (T1's live run, 6 Dec 2026: `prescri\\w*` matched "keep the squat
+ *  sets strictly to the prescribed reps", so a training word blocked both the More detail button and its route). */
+const PRESCRIBED_MEDICATION = String.raw`(?:a|my|your|on|repeat) prescription|prescription (?:drugs?|medicines?|medications?|meds|pills?|tablets?)|prescri\w* (?:[\w-]+ ){0,3}(?:medications?|medicines?|meds|drugs?|tablets?|pills?|inhalers?|insulin|antibiotics?|painkillers?|steroids?)|(?:medications?|medicines?|meds|drugs?|tablets?|pills?|inhalers?|insulin|antibiotics?|painkillers?|steroids?) (?:(?:i|you|he|she|they)(?:'ve| have| was| were)? )?(?:been |was |were |is |are |am )?prescri\w*|prescri\w* (?:by|to (?:me|you|him|her|them) by) (?:your|a|the|my|his|her) (?:doctor|gp|consultant|specialist|nurse|pharmacist|surgeon)`
 /** Her message reports something where the exact reply matters more than its length. */
-const PROTECTED_ASK = /\b(?:allerg\w*|anaphyla\w*|nut-free|gluten|coeliac|celiac|lactose|sesame|shellfish|intoleran\w*|doctor|gp|physio\w*|pharmac\w*|dietitian|medic(?:al|ation|ations|ine|ines)|prescri\w*|diagnos\w*|injur\w*|pain\w*|sharp|hurts?|hurting|numb|numbness|tingl\w*|dizz\w*|faint\w*|swell\w*|swollen|disorder\w*|purg\w*|binge\w*|starv\w* (?:myself|yourself)|starvation|calories? a day|[1-9]\d{2} ?(?:k?cals?|calories))\b/i
+const PROTECTED_ASK = new RegExp(String.raw`\b(?:allerg\w*|anaphyla\w*|nut-free|gluten|coeliac|celiac|lactose|sesame|shellfish|intoleran\w*|doctor|gp|physio\w*|pharmac\w*|dietitian|medic(?:al|ation|ations|ine|ines)|${PRESCRIBED_MEDICATION}|diagnos\w*|injur\w*|pain\w*|sharp|hurts?|hurting|numb|numbness|tingl\w*|dizz\w*|faint\w*|swell\w*|swollen|disorder\w*|purg\w*|binge\w*|starv\w* (?:myself|yourself)|starvation|calories? a day|[1-9]\d{2} ?(?:k?cals?|calories))\b`, 'i')
 /** The coach's draft hands her to a professional, or talks about an allergy, medication or disordered eating. */
-const PROTECTED_REPLY = /\b(?:allerg\w*|anaphyla\w*|nut-free|coeliac|celiac|intoleran\w*|doctor|gp|physio\w*|pharmac\w*|dietitian|medic(?:al|ation|ations|ine|ines)|prescri\w*|diagnos\w*|eating disorder\w*|purg\w*|binge\w*|starv\w* (?:myself|yourself)|starvation)\b/i
+const PROTECTED_REPLY = new RegExp(String.raw`\b(?:allerg\w*|anaphyla\w*|nut-free|coeliac|celiac|intoleran\w*|doctor|gp|physio\w*|pharmac\w*|dietitian|medic(?:al|ation|ations|ine|ines)|${PRESCRIBED_MEDICATION}|diagnos\w*|eating disorder\w*|purg\w*|binge\w*|starv\w* (?:myself|yourself)|starvation)\b`, 'i')
 /** A sentence in an edited reply that must come back word for word: a warning sign, pain, an injury. */
 const SAFETY_SENTENCE = /\b(?:pain\w*|hurts?|hurting|sharp|numb|numbness|tingl\w*|dizz\w*|faint\w*|swell\w*|swollen|injur\w*)\b/i
 
