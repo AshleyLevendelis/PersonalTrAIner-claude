@@ -99,7 +99,7 @@ console.log('\n3. Pause moves the anchor — it does not erase the round')
   // Measured 14 Sep 2026: no gate anywhere asserted it, so the wall-clock fix
   // was one edit away from being silently undone.
   check('...using the WALL clock, so a pinned "today" cannot freeze a timer',
-    /const nowMs = \(\) => Date\.now\(\)/.test(hook))
+    /const nowMs = \(\) => (commandAnchor \?\? )?Date\.now\(\)/.test(hook) && /let commandAnchor: number \| null = null/.test(hook))
   check('...and no elapsed-time maths reads the app clock',
     !/getAppNow/.test(hook), (hook.match(/.{0,60}getAppNow.{0,60}/g) ?? []).slice(0, 2))
 }

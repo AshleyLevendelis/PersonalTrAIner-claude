@@ -160,7 +160,7 @@ async function main() {
   check('textLikeACoach runs the tics as well as the markup', textLikeACoach(`**Brace** first. ${answer} How does that sound?`) === `Brace first. ${answer}`, textLikeACoach(`**Brace** first. ${answer} How does that sound?`))
   const ctx = ticContextOf({ context: { display_name: 'Ashley' }, history: [{ role: 'user', content: 'hi' }, { role: 'assistant', content: 'Morning, Ashley.' }, { role: 'assistant', content: 42 }] })
   check('the conversation is read off the request: his name and the coach\'s own last messages only', ctx.name === 'Ashley' && JSON.stringify(ctx.recentCoach) === '["Morning, Ashley."]', ctx)
-  check('...and a request with neither is not an error', JSON.stringify(ticContextOf(null)) === '{"name":null,"recentCoach":[],"userMessage":null,"liftDoses":[],"recentUser":[],"heldLifts":[]}')
+  check('...and a request with neither is not an error', JSON.stringify(ticContextOf(null)) === '{"name":null,"recentCoach":[],"userMessage":null,"liftDoses":[],"recentUser":[],"heldLifts":[],"pregnant":false}')
   const json = (b: unknown) => new Response(JSON.stringify(b), { headers: { 'Content-Type': 'application/json' } })
   const out = await (await cleanCoachResponse(json({ reply: 'Not at all, Ashley! Use propose_plan_pause.', proposal: { kind: 'propose_plan_pause' } }), ctx)).json()
   check('a response is cleaned with that context, and the offer beside the words is untouched',
@@ -245,7 +245,10 @@ async function main() {
   // (A turn may run a check of its own first: the pregnancy referral, 30 Nov 2026; and more after it: the fact checks, 5 Dec 2026.)
   const plainCalls = index.split('resolvePlainReply({').slice(1).map(seg => seg.slice(0, seg.indexOf('})')))
   check('every plain turn carries the promise check', plainCalls.length >= 2 && plainCalls.every(c => /checks:\s*\[[^\n]*?\.\.\.todayChecks\s*,\s*PLAN_PROMISE_CHECK\s*[,\]]/.test(c)), plainCalls.map(c => c.slice(-120)))
-  check('...and the check is the promise detector', /PLAN_PROMISE_CHECK:\s*ReplyCheck\s*=\s*\{\s*test:\s*\(t: string\)\s*=>\s*detectPlanPromise\(t\)/.test(index))
+  // RE-ANCHORED 10 Dec 2026 (Builder E15): the check is planPromiseReason, which runs this detector AND the later-week and
+  // scheme detectors (plan-promise.ts). Its behaviour on the promise cases is pinned in test:grounded-advice.
+  check('...and the check is the promise detector', /PLAN_PROMISE_CHECK:\s*ReplyCheck\s*=\s*\{\s*test:\s*\(t: string\)\s*=>\s*\{\s*const r = planPromiseReason\(t,/.test(index)
+    && /const now = detectPlanPromise\(text\)/.test(readFileSync('supabase/functions/_shared/plan-promise.ts', 'utf8')))
 
   console.log('\n10. A tool that does not exist is not his fault')
   check('the line that blamed him is gone from the coach', !/didn't quite follow/i.test(index) && !/say it again in your own words/i.test(index))

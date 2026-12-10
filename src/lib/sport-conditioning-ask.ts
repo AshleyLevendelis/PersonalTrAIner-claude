@@ -95,7 +95,18 @@ export function asksSportConditioning(message: string, ownSports: readonly strin
 }
 
 /** The buttons under the app's conditioning answer; a tap is answered by the app, never the coach. */
-export const CONDITIONING_BUTTONS = { add: 'Add these to my plan', week: 'Show me the full week', no: 'Not now' } as const
+export const CONDITIONING_BUTTONS = { add: 'Add these to my plan', addOne: 'Add it to my plan', week: 'Show me the full week', no: 'Not now' } as const
+
+/** The add button for this many sessions, matching the question above it ("Want me to add it / these to your plan?"):
+ *  "it" for one, "these" for more (6 Dec 2026, Builder T1: one easy session was asked about as "it" under a "these"). */
+export function conditioningAddLabel(sessions: number): string {
+  return sessions === 1 ? CONDITIONING_BUTTONS.addOne : CONDITIONING_BUTTONS.add
+}
+
+/** Either of the app's add buttons, whichever count it was drawn for. */
+export function isConditioningAdd(text: string): boolean {
+  return text === CONDITIONING_BUTTONS.add || text === CONDITIONING_BUTTONS.addOne
+}
 
 const FAT_LOSS = /\b(?:lose|losing|lost|loss|burn|cut|cutting|lean|leaner|shred)\b[^.?!]{0,20}\b(?:fat|weight|kilos?|kg|pounds|lbs|belly)\b|\bfat[- ]?loss\b|\bweight[- ]?loss\b/i
 

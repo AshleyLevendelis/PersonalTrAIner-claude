@@ -127,7 +127,7 @@ export const COACH_ACTIONS: Record<string, CoachAction> = {
   propose_lift_effort: { family: 'logging', screen: 'screen', card: 'propose_lift_effort', rule: { words: ['definite'] } },
   // A WORKOUT OF HIS OWN (advise-then-allow fix 13, 28 Nov 2026): started now or saved for a day, through the screen's
   // own store. He names every exercise; the card lists them before Apply.
-  propose_own_workout: { family: 'day', screen: 'screen', card: 'propose_own_workout', rule: none('only exercises he named or agreed to (the prompt); the card lists every one, and the day, before Apply') },
+  propose_own_workout: { family: 'day', screen: 'screen', card: 'propose_own_workout', rule: none('only exercises he named or agreed to, or the app\'s own no-kit design (no-kit-session.ts); a day he names is the day it is for (workout-when.ts); the card lists every one, and the day, before Apply') },
   propose_missed_session: { family: 'day', screen: 'screen', card: 'propose_missed_session', rule: none('a past day only; offer-still-holds refuses a trained day') },
   // A LOGGED ACTIVITY TAKEN OFF ITS DAY (27 Nov 2026, his "I accidentally added a walk today. Remove it"): a log
   // already made, named on the card before Apply; the screen's Remove on the same row does the same.
@@ -331,10 +331,17 @@ const HURT_NIGGLE = /\b(?:niggles?|niggly|comes\s+and\s+goes|a\s+twinge|twinges?
 // "been there a couple of weeks" (AI testers, 5 Dec 2026: the answer to the coach's question, read as untriaged).
 const SPAN = String.raw`(?:a\s+(?:couple|few)\s+(?:of\s+)?|\d+\s+|two\s+|three\s+|four\s+|several\s+)?(?:days|weeks|months|years)`
 const HURT_LASTING = new RegExp(String.raw`\b(?:been\s+there\s+a\s+while|for\s+(?:a\s+while|ages|a\s+long\s+time)|(?:been\s+(?:there|going\s+on|like\s+(?:this|that)|bothering\s+me|hurting|sore|aching)\s+(?:for\s+)?|for\s+(?:the\s+(?:last|past)\s+)?)${SPAN}|old\s+injury|chronic|long[- ]standing|on\s+and\s+off|(?:had|have\s+had)\s+(?:it|this|a\s+bad\s+\w+)\s+(?:for|since)|always\s+(?:been|had))\b`, 'i')
-const HURT_RED_FLAG = /\b(?:sharp|stabbing|shooting|one[- ]sided|getting\s+worse|worsening|worse\s+(?:every|each|and\s+worse)|swollen|swelling|numb(?:ness)?|tingl\w*|gave\s+way|giv(?:es|ing)\s+way|popped|locks?\s+up|locking)\b/i
+// "only on the right" and "on one side" are one-sided too (T1's 6 Dec run, Builder E16: "sharp pain in my shoulder ... only
+// on the right").
+const HURT_RED_FLAG = /\b(?:sharp|stabbing|shooting|one[- ]sided|only\s+on\s+(?:the\s+|my\s+)?(?:left|right)(?:\s+side)?|(?:left|right)\s+side\s+only|on\s+one\s+side|getting\s+worse|worsening|worse\s+(?:every|each|and\s+worse)|swollen|swelling|numb(?:ness)?|tingl\w*|gave\s+way|giv(?:es|ing)\s+way|popped|locks?\s+up|locking)\b/i
 // The coach asked the three-way question last turn (its chips name the niggle and the sharp one).
 const ASKED_TRIAGE = /\bniggle\b[\s\S]*\b(?:sharp|getting\s+worse)\b|\b(?:sharp|getting\s+worse)\b[\s\S]*\bniggle\b/i
-const TRIAGE_ASK = "Sorry it's sore. Which is it most like?\n[QUICK_REPLIES: \"A niggle, comes and goes\" | \"It's been there a while\" | \"Sharp, or getting worse\"]"
+/** The coach's last message asked the three-way pain question and is still waiting for the answer (it ends on a question). */
+export function askedTriage(priorCoach: string | null | undefined): boolean {
+  const t = (priorCoach ?? '').replace(/\[(?:QUICK_REPLIES|ACTION|LESSON)[^\]]*\]/g, '').trim()
+  return ASKED_TRIAGE.test(t) && /\?\s*$/.test(t)
+}
+export const TRIAGE_ASK = "Sorry it's sore. Which is it most like?\n[QUICK_REPLIES: \"A niggle, comes and goes\" | \"It's been there a while\" | \"Sharp, or getting worse\"]"
 const RED_FLAG_WHY = 'they described sharp, one-sided or worsening pain, or a symptom: name a physio or GP and change NOTHING (no card, no plan change)'
 const TRIAGE_WHY = 'pain is triaged before anything changes: ask which kind it is, with the three buttons ("A niggle, comes and goes" | "It\'s been there a while" | "Sharp, or getting worse"), and offer the card on the answer'
 // A SYMPTOM (dizzy, breathless, chest pain...): his ruled words for the coach-down case (4 Dec 2026, "Use as written"),
@@ -344,7 +351,7 @@ export const SYMPTOM_SAY = "Stop exercising now and rest. If it's severe, or com
 export const SYMPTOM_SAY_PREGNANT = "Stop exercising now and rest. If it's severe, or comes with breathlessness, sweating or feeling faint, call 999. Otherwise call your midwife or maternity unit today, before you train again."
 /** A pregnant red flag that is pain, not a symptom: the physio line, then the pregnant safety line (pregnancy-eating's). */
 const PREGNANT_SAFETY_LINE = 'If you feel unwell, faint or are bleeding, contact your midwife or maternity unit now, or call 111.'
-const RED_FLAG_SAY = "Sharp, one-sided or getting-worse pain is worth getting looked at by a physio or GP before you train it. I haven't changed your plan; once they've seen it, tell me what they said and I'll adjust around it."
+export const RED_FLAG_SAY = "Sharp, one-sided or getting-worse pain is worth getting looked at by a physio or GP before you train it. I haven't changed your plan; once they've seen it, tell me what they said and I'll adjust around it."
 
 /** Has this pain report been triaged, and is it one the plan may change for? 'red_flag' refuses any card. `symptom` is
  *  the caller's reading of symptom-words.ts (SYMPTOM_WORDS; this file has no imports): a symptom goes straight to the

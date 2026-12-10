@@ -122,10 +122,13 @@ export function shapeProblem(text: string, userMessage: string, mode: VoiceMode 
   return null
 }
 
+/** Medication prescribed, never a plan's "prescribed reps" (T1's live run, 6 Dec 2026: `prescri\\w*` matched "keep the squat
+ *  sets strictly to the prescribed reps", so a training word blocked both the More detail button and its route). */
+const PRESCRIBED_MEDICATION = String.raw`(?:a|my|your|on|repeat) prescription|prescription (?:drugs?|medicines?|medications?|meds|pills?|tablets?)|prescri\w* (?:[\w-]+ ){0,3}(?:medications?|medicines?|meds|drugs?|tablets?|pills?|inhalers?|insulin|antibiotics?|painkillers?|steroids?)|(?:medications?|medicines?|meds|drugs?|tablets?|pills?|inhalers?|insulin|antibiotics?|painkillers?|steroids?) (?:(?:i|you|he|she|they)(?:'ve| have| was| were)? )?(?:been |was |were |is |are |am )?prescri\w*|prescri\w* (?:by|to (?:me|you|him|her|them) by) (?:your|a|the|my|his|her) (?:doctor|gp|consultant|specialist|nurse|pharmacist|surgeon)`
 /** Her message reports something where the exact reply matters more than its length. */
-const PROTECTED_ASK = /\b(?:allerg\w*|anaphyla\w*|nut-free|gluten|coeliac|celiac|lactose|sesame|shellfish|intoleran\w*|doctor|gp|physio\w*|pharmac\w*|dietitian|medic(?:al|ation|ations|ine|ines)|prescri\w*|diagnos\w*|injur\w*|pain\w*|sharp|hurts?|hurting|numb|numbness|tingl\w*|dizz\w*|faint\w*|swell\w*|swollen|disorder\w*|purg\w*|binge\w*|starv\w* (?:myself|yourself)|starvation|calories? a day|[1-9]\d{2} ?(?:k?cals?|calories))\b/i
+const PROTECTED_ASK = new RegExp(String.raw`\b(?:allerg\w*|anaphyla\w*|nut-free|gluten|coeliac|celiac|lactose|sesame|shellfish|intoleran\w*|doctor|gp|physio\w*|pharmac\w*|dietitian|medic(?:al|ation|ations|ine|ines)|${PRESCRIBED_MEDICATION}|diagnos\w*|injur\w*|pain\w*|sharp|hurts?|hurting|numb|numbness|tingl\w*|dizz\w*|faint\w*|swell\w*|swollen|disorder\w*|purg\w*|binge\w*|starv\w* (?:myself|yourself)|starvation|calories? a day|[1-9]\d{2} ?(?:k?cals?|calories))\b`, 'i')
 /** The coach's draft hands her to a professional, or talks about an allergy, medication or disordered eating. */
-const PROTECTED_REPLY = /\b(?:allerg\w*|anaphyla\w*|nut-free|coeliac|celiac|intoleran\w*|doctor|gp|physio\w*|pharmac\w*|dietitian|medic(?:al|ation|ations|ine|ines)|prescri\w*|diagnos\w*|eating disorder\w*|purg\w*|binge\w*|starv\w* (?:myself|yourself)|starvation)\b/i
+const PROTECTED_REPLY = new RegExp(String.raw`\b(?:allerg\w*|anaphyla\w*|nut-free|coeliac|celiac|intoleran\w*|doctor|gp|physio\w*|pharmac\w*|dietitian|medic(?:al|ation|ations|ine|ines)|${PRESCRIBED_MEDICATION}|diagnos\w*|eating disorder\w*|purg\w*|binge\w*|starv\w* (?:myself|yourself)|starvation)\b`, 'i')
 /** A sentence in an edited reply that must come back word for word: a warning sign, pain, an injury. */
 const SAFETY_SENTENCE = /\b(?:pain\w*|hurts?|hurting|sharp|numb|numbness|tingl\w*|dizz\w*|faint\w*|swell\w*|swollen|injur\w*)\b/i
 
@@ -174,6 +177,7 @@ export function voicePrompt(draft: string, userMessage: string, why: string | nu
       : '- If the draft gives a fix and THEN asks something whose answer would change that fix (what is behind a number, how many reps they manage now, where it breaks down, one meal or a whole weekend), the fix came too soon: send a short reaction to what they said and that question alone, and leave the fix out. A question whose answer would change nothing is cut instead.',
     '- If they say something went badly, or they feel bad about how they did, the first line says so kindly in a few words before any fix. No silver lining they did not ask for.',
     '- Never say you will change or have changed their plan ("I\'m going to drop the volume"): keep it an offer.',
+    '- Never promise what happens in a later week ("next week we\'ll lock in 95kg for 5s") or describe a rep cycle or scheme: cut it. Drop any gym myth given as a reason (a "fried" nervous system, flushing lactic acid or toxins, muscle confusion).',
     '- Keep every fact, number, name and food exactly as in the draft. Add nothing new: no new number, food, exercise or claim.',
     '- A line naming rounds with their work and rest ("4 rounds of 3 minutes hard, 1 minute easy") stays on its own line, its numbers unchanged: the app puts a Start button on it.',
     ...(() => { const keep = safetySentencesOf(draft); return keep.length ? [`- Keep these sentences word for word, because they are about their safety: ${keep.map(k => `"${k}"`).join(' ')}`] : [] })(),

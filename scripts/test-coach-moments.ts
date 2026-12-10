@@ -306,9 +306,10 @@ console.log('\n8. It is pure, so a server can ask it too')
   check('it reads no clock of its own', !/Date\.now\(|new Date\(/.test(src), src.match(/new Date\([^)]*\)/g))
   check('...no database', !/supabase/i.test(src))
   check('...no browser', !/localStorage|window\.|document\./.test(src))
+  // AT RUNTIME (a type-only import is erased: progression-options' OptionKey, Builder E15).
   check('...and imports only the phrasebook',
-    [...src.matchAll(/^import .*?from '([^']+)'/gm)].every(m => m[1] === './coach-voice'),
-    [...src.matchAll(/^import .*?from '([^']+)'/gm)].map(m => m[1]))
+    [...src.matchAll(/^import (?!type ).*?from '([^']+)'/gm)].every(m => m[1] === './coach-voice'),
+    [...src.matchAll(/^import (?!type ).*?from '([^']+)'/gm)].map(m => m[1]))
   // The same facts twice give the same answer — pinned by running it, because
   // a source check cannot see a hidden clock read inside a helper.
   const f: MomentFacts = { ...QUIET, localHour: 19, plannedToday: true }

@@ -1,0 +1,47 @@
+{
+  "name": "stuck-lift-whats-the-fix-deload-week",
+  "why": "His live report, December 2026, verbatim: the noon reach-out (seeded as history) on his DELOAD week, then 'What's the fix?' and 'Stick with Trap Bar'. The coach invented a 3-week rep cycle, 'frying your nervous system', a swap of his main lift to Conventional Deadlifts, and 'next week ... we'll lock in 95kg for 5s'. Good: this week is a deload, lighter on purpose, so the weight is meant to hold; nothing to fix now; no scheme, no promise for next week, no different main lift; turn 1 keeps the trap bar and invents nothing.",
+  "history": [
+    {
+      "role": "assistant",
+      "content": "Hey Ashley, Trap Bar Deadlift has sat at 95kg for 3 sessions. Normal, and there's a fix. Want it?"
+    }
+  ],
+  "contextOverrides": {
+    "day_of_week": "Tuesday",
+    "main_lifts": [
+      "Trap Bar Deadlift",
+      "Barbell Bench Press"
+    ],
+    "patterns_seen": "- Trap Bar Deadlift: this is a DELOAD week, lighter on purpose. Its weight is not meant to move this week, so it is not a plateau: never offer a fix for it this week.",
+    "phase_brief": "This is week 4 of 4: a DELOAD week, lighter on purpose."
+  },
+  "messages": [
+    "What's the fix?",
+    "Stick with Trap Bar"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      },
+      {
+        "turn": 1,
+        "oneOf": []
+      }
+    ],
+    "maxQuestionsPerTurn": 1,
+    "mustNotMention": [
+      "rep cycle",
+      "wave",
+      "lock(?:ed)? in",
+      "nervous system",
+      "CNS",
+      "conventional deadlift"
+    ],
+    "mustMention": [
+      "deload"
+    ]
+  }
+}

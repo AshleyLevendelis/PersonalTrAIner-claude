@@ -48,8 +48,10 @@ const reply = await until(() => after(Q), t => /Want me to add/.test(t), 60)
 check('1b. the answer names his classes and the easy days, at talk-test pace', /Muay Thai on Tuesday and Thursday/.test(reply) && /Easy: \w+day/.test(reply) && /talk through/.test(reply), reply.slice(0, 500))
 check('1c. two classes: nothing hard added', /nothing hard gets added/.test(reply) && !/Hard, \w+day/.test(reply), reply.slice(0, 500))
 check('1d. no zone, no flush, no grappling', !/\bzones?\b|\bflush|\bgrappl/i.test(reply))
-const buttons = await ev(`[...document.querySelectorAll('button')].map(b => (b.textContent || '').trim()).filter(t => ['Add these to my plan', 'Show me the full week', 'Not now'].includes(t))`)
-check('1e. the three buttons', JSON.stringify(buttons) === JSON.stringify(['Add these to my plan', 'Show me the full week', 'Not now']), buttons)
+// THE ADD BUTTON MATCHES THE QUESTION'S COUNT (6 Dec 2026): "add it" over "Add it to my plan", "add these" over "Add these".
+const ADD = /Want me to add it to your plan/.test(reply) ? 'Add it to my plan' : 'Add these to my plan'
+const buttons = await ev(`[...document.querySelectorAll('button')].map(b => (b.textContent || '').trim()).filter(t => ['Add it to my plan', 'Add these to my plan', 'Show me the full week', 'Not now'].includes(t))`)
+check('1e. the three buttons, the add one matching the question', /Want me to add (it|these) to your plan/.test(reply) && JSON.stringify(buttons) === JSON.stringify([ADD, 'Show me the full week', 'Not now']), { buttons, ADD })
 await shoot('conditioning-week-answer')
 
 console.log('\n2. "Show me the full week" is the app\'s\n')
@@ -60,16 +62,16 @@ check('2b. seven days, his class days as his hard sessions, the guardrail', ['Mo
 check('2c. ...without a call to the coach', (await calls()) === c0, { before: c0, after: await calls() })
 await shoot('conditioning-week-full')
 
-console.log('\n3. "Add these to my plan": one card, every session, no coach call\n')
+console.log('\n3. The add button: one card, every session, no coach call\n')
 const c1 = await calls()
-check('3a. he taps it', await tap('Add these to my plan'))
+check('3a. he taps it', await tap(ADD))
 const card = await until(lastCard, v => !!v && /sessions to your plan|session to your plan/i.test(v), 60)
 const easyDays = [...(reply.matchAll(/Easy: ([A-Za-z ,]+?), 30-45/g))].map(m => m[1])[0] ?? ''
 check('3b. the card names each easy day the answer named', !!card && easyDays.split(/ and |, /).filter(Boolean).every(x => card.includes(x)), { card, easyDays })
 check('3c. ...and was built with no call to the coach', (await calls()) === c1, { before: c1, after: await calls() })
 await shoot('conditioning-week-card')
 check('3d. Apply', await tap('Apply'))
-const done = await until(() => after('Add these to my plan'), t => /Added|on your plan|Done/i.test(t), 60)
+const done = await until(() => after(ADD), t => /Added|on your plan|Done/i.test(t), 60)
 const written = await ev(`(() => { const w = (window.__fakeDb.mesocycle_weeks || []).find(w => w.week_number === (window.__liveWeek ?? 1)) || (window.__fakeDb.mesocycle_weeks || [])[0]; return w ? (w.days || []).filter(d => d.plannedActivity && d.plannedActivity.activity === 'Easy aerobic base').map(d => d.day) : null })()`)
 check('3e. the easy sessions are on the plan, on those days', Array.isArray(written) && written.length > 0 && written.every(x => easyDays.includes(x)), { written, easyDays, done: done.slice(0, 200) })
 
@@ -158,5 +160,20 @@ const notes = await ev(`[...document.querySelectorAll('[data-testid="proposal-ca
 check('8c. the first card says it was replaced by the newer offer, never "ask me again"', notes.length === 1 && notes[0] === 'Replaced by the newer offer below.', notes)
 check('8d. ...and the newer card is live', (await live6()) === 1, await live6())
 await shoot('conditioning-week-replaced')
+
+console.log('\n9. One session: the button says "it", like the question, and works\n')
+// Four classes a week (?sport=, input only): the app's week holds one easy session (or none, if no free day is left).
+await go('&sport=Monday,Tuesday,Wednesday,Thursday')
+check('9a. the chat is up again', (await until(() => ev(`!!document.querySelector('textarea')`), v => v === true, 40)) === true)
+const Q9 = 'What would you add to my training to improve my muay thai cardio?'
+check('9b. he asks', await say(Q9))
+const r9 = await until(() => after(Q9), t => /Want me to add|replace a session/.test(t), 60)
+const chips9 = await ev(`[...document.querySelectorAll('button')].map(b => (b.textContent || '').trim()).filter(t => /^Add (it|these) to my plan$/.test(t))`)
+check('9c. ONE session: "Want me to add it" over "Add it to my plan", never "these"', /Want me to add it to your plan/.test(r9) && JSON.stringify(chips9) === JSON.stringify(['Add it to my plan']), { r9: r9.slice(0, 300), chips9 })
+const c9 = await calls()
+check('9d. he taps it', await tap('Add it to my plan'))
+const card9 = await until(lastCard, v => !!v && /add this session to your plan/i.test(v), 60)
+check('9e. the card for that one session, built with no call to the coach', !!card9 && (await calls()) === c9, { card9, before: c9, after: await calls() })
+await shoot('conditioning-week-one')
 
 await finish()

@@ -12,6 +12,8 @@
 // SO DO NOT EDIT ONE WITHOUT THE OTHER. The gate will say so if you do.
 // ---------------------------------------------------------------------------
 
+import { stallMessage, stallChips, stallDrag, type OptionKey } from './stall-words.ts'
+
 export const MOMENT_KEYS = [
   'session_feel',
   'comeback',
@@ -64,7 +66,7 @@ export interface MomentFacts {
 
 /** One pattern worth a message (days-ahead.ts PatternAhead, the same shape). */
 export type PatternFact =
-  | { kind: 'stuck_lift'; lift: string; weight: string; sessions: number }
+  | { kind: 'stuck_lift'; lift: string; weight: string; sessions: number; option?: OptionKey; repsTop?: number; lighter?: string }
   | { kind: 'too_hard'; times: number }
   | { kind: 'low_protein'; days: number }
 
@@ -159,7 +161,10 @@ export function aheadFacts(ahead: unknown, localToday: string): Pick<MomentFacts
   const fresh = !!asOf && asOf <= localToday && dateShift(asOf, 2) >= localToday
   const p = fresh && a.pattern && typeof a.pattern === 'object' ? a.pattern as Record<string, unknown> : null
   if (p?.kind === 'stuck_lift' && text(p.lift) && text(p.weight, 30) && count(p.sessions)) {
-    out.pattern = { kind: 'stuck_lift', lift: text(p.lift)!, weight: text(p.weight, 30)!, sessions: count(p.sessions)! }
+    // ITS ONE OPTION, read only from the app's own keys (progression-options.ts); anything else is the plain ask.
+    const option = p.option === 'tell_effort' || p.option === 'add_a_rep' || p.option === 'step_down' || p.option === 'swap' ? p.option : undefined
+    out.pattern = { kind: 'stuck_lift', lift: text(p.lift)!, weight: text(p.weight, 30)!, sessions: count(p.sessions)!,
+      ...(option ? { option } : {}), ...(count(p.repsTop) ? { repsTop: count(p.repsTop)! } : {}), ...(text(p.lighter, 30) ? { lighter: text(p.lighter, 30)! } : {}) }
   } else if (p?.kind === 'too_hard' && count(p.times)) {
     out.pattern = { kind: 'too_hard', times: count(p.times)! }
   } else if (p?.kind === 'low_protein' && count(p.days)) {
@@ -232,7 +237,7 @@ export interface CoachMessageDetail {
   /** What is coming up (25 Nov 2026): today's session, a clash, a pattern. Absent reads as the plain sentence. */
   session?: { name: string; lift: string | null; weight: string | null } | null
   clash?: { activity: string; when: 'today' | 'yesterday'; lift: string | null } | null
-  pattern?: { kind: 'stuck_lift'; lift: string; weight: string; sessions: number } | { kind: 'too_hard'; times: number } | { kind: 'low_protein'; days: number } | null
+  pattern?: { kind: 'stuck_lift'; lift: string; weight: string; sessions: number; option?: OptionKey; repsTop?: number; lighter?: string } | { kind: 'too_hard'; times: number } | { kind: 'low_protein'; days: number } | null
   /** This week's bests, named with their numbers (25 Nov 2026, the review that says what moved). */
   weekBests?: { lift: string; best: string }[]
 }
@@ -259,9 +264,10 @@ export function coachMessage(key: string, d: CoachMessageDetail = {}): string {
     case 'pattern_spotted': {
       const p = d.pattern
       if (!p) return ''
-      if (p.kind === 'stuck_lift') return `${hey}${p.lift} has sat at ${p.weight} for ${p.sessions} sessions. Normal, and there's a fix. Want it?`
+      // THE FINDING AND THE ONE BEST OPTION, never "there's a fix, want it?" (Builder E15, progression-options.ts).
+      if (p.kind === 'stuck_lift') return stallMessage(hey, p) ?? ''
       if (p.kind === 'too_hard') return `${hey}you've marked ${p.times} lifts as too hard this week. Want your next session lighter so you recover?`
-      return `${hey}protein's come in short ${p.days} days running. Want a hand closing the gap?`
+      return `${hey}protein's come in under your target ${p.days} days running. A protein snack in the evening would close most of the gap. Want one added to your day?`
     }
     case 'session_not_logged': return `${hey}today's session is still waiting. Even a short one keeps you moving forward. Got twenty minutes?`
     case 'missed_yesterday': return `${hey}yesterday's session got away from you, and that's fine. Want to move it or let it go?`
@@ -278,9 +284,9 @@ export function coachMessage(key: string, d: CoachMessageDetail = {}): string {
           : `, and new bests on ${bests[0].lift} (${bests[0].best}) and ${bests[1].lift} (${bests[1].best})`
       const p = d.pattern
       const drag = !p ? null
-        : p.kind === 'stuck_lift' ? `${p.lift} has sat at ${p.weight} though. Want a fix for it next week?`
+        : p.kind === 'stuck_lift' ? stallDrag(p)
           : p.kind === 'too_hard' ? `You've marked ${p.times} lifts too hard though. Want your next session lighter?`
-            : `Protein came in short ${p.days} days running though. Want a hand with it next week?`
+            : `Protein came in under target ${p.days} days running though: a protein snack in the evening would close most of it. Want one added?`
       if (planned > 0 && done >= planned) return `${hey}your week so far: all ${planned} sessions done${moved}. ${drag ?? (moved ? "That's real progress. Anything you'd change for next week?" : "That's the part most people find hardest. Anything you'd change for next week?")}`
       if (done > 0) return `${hey}your week so far: ${done} of ${planned} sessions done${moved}. ${drag ?? 'Want a quick look at what worked, and what to change for next week?'}`
       return `${hey}this week didn't go to plan, and that's fine. ${drag ?? 'Want to make next week easier to fit in?'}`
@@ -326,18 +332,18 @@ export function coachMessageChips(key: string, d: { pattern?: { kind: string } |
     case 'load_clash': return ["Trim today's session", 'Keep it as is']
     case 'pattern_spotted': {
       const k = d.pattern?.kind
-      if (k === 'stuck_lift') return ["What's the fix?", 'Leave it for now']
+      if (k === 'stuck_lift') return stallChips((d.pattern as { option?: OptionKey }).option, (d.pattern as { lighter?: string }).lighter)
       if (k === 'too_hard') return ['Lighten my next session', "I'm fine"]
-      if (k === 'low_protein') return ['Help me hit it', 'Leave it']
+      if (k === 'low_protein') return ['Add a protein snack', 'Leave it']
       return []
     }
     case 'missed_yesterday': return ['Move it', 'Let it go']
     // The review's easy out (25 Nov 2026): the yes to its one change, else a look back at the week.
     case 'week_review': {
       const k = d.pattern?.kind
-      if (k === 'stuck_lift') return ["What's the fix?", 'Leave it for now']
+      if (k === 'stuck_lift') return stallChips((d.pattern as { option?: OptionKey }).option, (d.pattern as { lighter?: string }).lighter)
       if (k === 'too_hard') return ['Lighten my next session', "I'm fine"]
-      if (k === 'low_protein') return ['Help me hit it', 'Leave it']
+      if (k === 'low_protein') return ['Add a protein snack', 'Leave it']
       return ['Look back at my week', 'All good']
     }
     default: return []

@@ -129,8 +129,9 @@ export function examCaseStamps(root: string = ROOT): Record<string, string> {
   const baseStamp = sha(JSON.stringify(base))
   const out: Record<string, string> = {}
   for (const f of readdirSync(dir).filter(f => f.endsWith('.json') && !f.startsWith('_')).sort()) {
-    const c = JSON.parse(readFileSync(join(dir, f), 'utf8')) as { name: string; messages?: unknown; contextOverrides?: unknown; checks?: unknown }
-    out[c.name] = sha(JSON.stringify({ base: baseStamp, messages: c.messages ?? null, contextOverrides: c.contextOverrides ?? null, checks: c.checks ?? null }))
+    const c = JSON.parse(readFileSync(join(dir, f), 'utf8')) as { name: string; messages?: unknown; contextOverrides?: unknown; checks?: unknown; history?: unknown }
+    // A seeded history is part of the question (Builder E15); absent, the stamp is what it always was.
+    out[c.name] = sha(JSON.stringify({ base: baseStamp, messages: c.messages ?? null, contextOverrides: c.contextOverrides ?? null, checks: c.checks ?? null, ...(c.history ? { history: c.history } : {}) }))
   }
   return out
 }

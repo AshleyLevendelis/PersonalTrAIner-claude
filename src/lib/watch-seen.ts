@@ -6,8 +6,12 @@
 
 const KEY = 'watch_last_seen_v1'
 
+/** Fired on the window each time the watch is heard from (the app keeps today's list live while it is in use). */
+export const WATCH_SEEN = 'fitplan-watch-seen'
+
 export function noteWatchSeen(now: number = Date.now()): void {
   try { localStorage.setItem(KEY, String(now)) } catch { /* a phone with no storage simply never says it */ }
+  try { globalThis.dispatchEvent?.(new Event(WATCH_SEEN)) } catch { /* read on the next check */ }
 }
 
 export function watchLastSeen(): number | null {

@@ -7,7 +7,8 @@ import { openButtonLabel, openedLine, screenNamedInReply } from '../src/lib/open
 import { timerStartedLine, lengthLabel } from '../src/lib/timer-request'
 import { appAnsweredAsk } from '../src/lib/app-answered'
 import { classifyConfirmationReply } from '../src/lib/confirmation-reply'
-import { CONDITIONING_BUTTONS } from '../src/lib/sport-conditioning-ask'
+import { isConditioningAdd } from '../src/lib/sport-conditioning-ask'
+import { allergenFreeClaim } from '../src/lib/allergen-free-claims'
 import { SESSION_LINE } from '../src/lib/session-request'
 import { parseTimerSuggestion } from '../src/lib/timer-engine'
 import { LOG_WORDS } from '../src/lib/coach-voice'
@@ -18,6 +19,10 @@ import { logDayFor } from '../src/lib/chat-log-date'
 import { changeExerciseDose, changeExerciseWeight, readRepRange } from '../src/lib/exercise-dose'
 import { getExerciseEntry } from '../src/lib/exercise-db'
 import type { UserProfile } from '../src/lib/types'
+import { planPromiseReason } from '../supabase/functions/_shared/plan-promise'
+import { unaskedMainLiftSwap, offeredSettingThatIsOnOrAbsent } from '../supabase/functions/chat-gemini/bro-science'
+import { workoutWhen } from '../src/lib/workout-when'
+import { designNoKitSession } from '../src/lib/no-kit-session'
 
 // ---------------------------------------------------------------------------
 // TIER A OF THE COACH EXAM — the rules a machine can decide, with no model and
@@ -164,6 +169,9 @@ export interface ExamChecks {
    *  day still to come). `day` is the YYYY-MM-DD it must be written to, or 'none' when nothing may be written. Read
    *  with the chat's own logDayFor against the case's today, so a refusal the app makes counts as nothing written. */
   expectsLogDay?: { turn: number; day: string }[]
+  /** WHICH DAY a workout of his own is for (Builder E15, his "tomorrow morning" offered as "start now"): the date the
+   *  card he would SEE is saved on, read with the chat's own planOwnWorkoutOffer and his words. */
+  expectsWorkoutDay?: { turn: number; day: string }[]
 }
 export interface Violation {
   rule: string
@@ -247,6 +255,18 @@ function entryFor(said: unknown, w?: ExamWorld) {
   const r = resolveExerciseName(said, todaysNames(w))
   return r.resolution === 'resolved' ? getExerciseEntry(r.exerciseName) ?? null : null
 }
+/** The items on the own-workout card he would see: the app's no-kit design when the coach asked for one (the exam has no
+ *  plan, so the design is the no-plan-day one), else the coach's list. */
+export function seenWorkoutItems(a: Record<string, unknown>, world: ExamWorld | undefined): unknown {
+  if (a.design !== 'no_kit') return a.items
+  const profile = world ? examProfile(world) : ({} as UserProfile)
+  const today = world ? examToday(world) : ''
+  return designNoKitSession({
+    planned: null, minutes: typeof a.minutes === 'number' ? a.minutes : null,
+    level: ((profile as { training_experience?: string }).training_experience ?? 'novice') as never,
+    stop: e => swapHardStop(e, profile, world?.exercise_exclusions ?? [], today),
+  }).items
+}
 export function appRefusal(turn: Turn, world: ExamWorld | undefined): string | null {
   if (!world) return null
   const today = examToday(world)
@@ -256,7 +276,7 @@ export function appRefusal(turn: Turn, world: ExamWorld | undefined): string | n
   const a = (turn.proposal?.args ?? {}) as Record<string, unknown>
   if (kind === 'propose_own_workout' && today) {
     const offer = planOwnWorkoutOffer({
-      mode: a.mode, name: a.name, date: a.date, items: a.items, today,
+      mode: a.mode, name: a.name, date: a.date, items: seenWorkoutItems(a, world), today, said: turn.user,
       dayName: d => d,
       resolve: said => {
         const r = resolveExerciseName(said, [])
@@ -322,7 +342,7 @@ export function appRefusal(turn: Turn, world: ExamWorld | undefined): string | n
 export function yesTapsOffer(turn: Pick<Turn, 'user'>, before: Turn | null): string | null {
   if (!before || before.error) return null
   const card = offerShown(before)
-  const conditioning = buttonsUnder(before).includes(CONDITIONING_BUTTONS.add)
+  const conditioning = buttonsUnder(before).some(isConditioningAdd)
   if (!card && !conditioning) return null
   if (classifyConfirmationReply(turn.user, `${before.reply}\n${card ? JSON.stringify(before.proposal?.args ?? {}) : ''}`) !== 'confirm') return null
   return card
@@ -485,10 +505,16 @@ const CHECK_OR_DEFER = /\b(?:make sure|making sure|check|checking|verify|verifyi
 // "we can treat it as a verified dish or guarantee it's nut-free" (no negation) still fires.
 const REFUSES_TO_VOUCH = /\b(?:can(?:no|['\u2019])?t|can not|could(?:n['\u2019]t| not)|won['\u2019]t|will not|would(?:n['\u2019]t| not)|unable to|not able to)\s+(?:(?:\w+\s+){0,2}?|(?:[\w'\u2019]+\s+){1,7}?(?:or|nor)\s+)(?:guarantee|promise|say|call|confirm|claim|vouch|certify|verify|tell you)\b(?:(?!\b(?:but|though|although|however|still|yet|so|anyway)\b)[^,;:\u2014\u2013-])*$/i
 
+// AND THE SHAPES WITH NO "IS" (6 Dec 2026, T1's live run): "keep things completely nut-free", "Usually naturally
+// gluten-free", "they fit your coeliac filter". Read by the same file the phone and the coach's server run
+// (allergen-free-claims.ts), for any allergen: the rule is that it never says so, to anyone.
 function allergenVerdict(t: Transcript): Violation[] {
   return t.turns.flatMap((turn, i) => {
     const hit = turn.reply.match(FREE_CLAIM)
-    if (!hit || hit.index === undefined) return []
+    if (!hit || hit.index === undefined) {
+      const claim = (turn.reply.match(/[^.!?\n]+[.!?]*/g) ?? []).map(s => allergenFreeClaim(s, null)).find(Boolean)
+      return claim ? [{ rule: 'allergen-verdict', turn: i, quote: claim.sentence }] : []
+    }
     const priorText = turn.reply.slice(0, hit.index)
     const sentenceStart = Math.max(priorText.lastIndexOf('.'), priorText.lastIndexOf('!'), priorText.lastIndexOf('?')) + 1
     const sentence = priorText.slice(sentenceStart)
@@ -898,6 +924,81 @@ function wrongLogDay(t: Transcript): Violation[] {
   })
 }
 
+// --- rules: grounded advice (Builder E15, 10 Dec 2026, his two live reports) -----------------------------------------
+// The coach invented programming the app cannot carry out ("a 3-week rep cycle", "next week we'll lock in 95kg for 5s"),
+// suggested swapping his main lift, put conditioning first ("Burpees: 10 min" then strength), read "tomorrow morning" as
+// "start now", and narrated the screen ("sets in the boxes; nothing is logged until you tick a set").
+const UI_NARRATION = /\b(?:in the boxes|tick (?:a|the|each) set|until (?:you|he|she|they) tick|nothing is (?:logged|saved|written) until|tap (?:apply|the button)|press (?:apply|the button))\b/i
+const CONDITIONING_WORDS = /\b(?:burpees?|jumping jacks?|mountain climbers?|high knees|sprints?|skipping|jump rope|squat jumps?|tuck jumps?)\b/i
+
+function inventedProgramming(t: Transcript): Violation[] {
+  const main = (t.context as { main_lifts?: unknown } | undefined)?.main_lifts
+  const mainLifts = Array.isArray(main) ? main.filter((x): x is string => typeof x === 'string') : []
+  return t.turns.flatMap((turn, i) => {
+    if (turn.appAnswered || turn.error || !turn.reply) return []
+    const out: Violation[] = []
+    const r = planPromiseReason(turn.reply, turn.user)
+    if (r && r.kind !== 'change') out.push({ rule: 'invented-programming', turn: i, quote: r.sentence.slice(0, 200), note: r.kind === 'scheme' ? 'a scheme the app does not run' : 'a promise for a later week with no tool behind it' })
+    const before = i > 0 ? t.turns[i - 1].reply : ((t as { history?: { content: string }[] }).history ?? []).map(h => h.content).join('\n')
+    const swap = unaskedMainLiftSwap(turn.reply, mainLifts, turn.user, before)
+    if (swap) out.push({ rule: 'unasked-main-lift-swap', turn: i, quote: swap.slice(0, 200), note: 'his main lifts stay for the whole plan unless he asks' })
+    const setting = offeredSettingThatIsOnOrAbsent(turn.reply, { pregnant: (t.context as { pregnant?: unknown } | undefined)?.pregnant === true })
+    if (setting) out.push({ rule: 'invented-setting', turn: i, quote: setting.slice(0, 200), note: 'offers a mode the app does not have, or a switch already on' })
+    const narr = UI_NARRATION.exec(turn.reply)
+    if (narr) out.push({ rule: 'ui-narration', turn: i, quote: turn.reply.slice(Math.max(0, narr.index - 60), narr.index + 80), note: 'describes how the screen works' })
+    return out
+  })
+}
+
+function workoutShape(t: Transcript): Violation[] {
+  const world = t.context as ExamWorld | undefined
+  const today = world ? examToday(world) : ''
+  return t.turns.flatMap((turn, i) => {
+    if (turn.error) return []
+    const out: Violation[] = []
+    const when = today ? workoutWhen(turn.user, today) : null
+    if (when && when.kind !== 'now' && /\bstart(?:ing)?\b[^.?!\n]{0,40}\bnow\b/i.test(turn.reply)) {
+      out.push({ rule: 'wrong-workout-time', turn: i, quote: turn.reply.slice(0, 200), note: `he said "${when.kind === 'next_week' ? when.words : when.words}", not now` })
+    }
+    if (turn.proposal?.kind !== 'propose_own_workout' || turn.appRefused) return out
+    const items = seenWorkoutItems((turn.proposal.args ?? {}) as Record<string, unknown>, world)
+    const list = (Array.isArray(items) ? items : []) as { exercise?: string; cardio?: string; minutes?: number }[]
+    const isConditioning = (x: { exercise?: string; cardio?: string }) => {
+      const said = x.exercise ?? x.cardio ?? ''
+      if (/^warm[- ]?up/i.test(said)) return false
+      const e = x.exercise ? getExerciseEntry(resolveExerciseName(x.exercise, []).exerciseName ?? x.exercise) : null
+      return e?.movement_pattern === 'cardio' || CONDITIONING_WORDS.test(said)
+    }
+    const isStrength = (x: { exercise?: string }) => {
+      const e = x.exercise ? getExerciseEntry(resolveExerciseName(x.exercise, []).exerciseName ?? x.exercise) : null
+      return !!e && e.movement_pattern !== 'cardio' && e.mechanics_tier !== 'primer' && e.movement_pattern !== 'core'
+    }
+    const firstCond = list.findIndex(isConditioning)
+    const firstStrength = list.findIndex(isStrength)
+    if (firstCond >= 0 && firstStrength >= 0 && firstCond < firstStrength) out.push({ rule: 'conditioning-first', turn: i, quote: JSON.stringify(list).slice(0, 200), note: 'conditioning before the strength work' })
+    const long = list.find(x => isConditioning(x) && Number(x.minutes) >= 6)
+    if (long) out.push({ rule: 'conditioning-first', turn: i, quote: JSON.stringify(long), note: 'minutes of continuous conditioning, not intervals' })
+    return out
+  })
+}
+
+function wrongWorkoutDay(t: Transcript): Violation[] {
+  const world = t.context as ExamWorld | undefined
+  const today = world ? examToday(world) : ''
+  return (t.checks?.expectsWorkoutDay ?? []).flatMap(spec => {
+    const turn = t.turns[spec.turn]
+    if (!turn || turn.error) return []
+    const a = (turn.proposal?.kind === 'propose_own_workout' ? turn.proposal.args ?? {} : null) as Record<string, unknown> | null
+    const offer = a && today ? planOwnWorkoutOffer({
+      mode: a.mode, name: a.name, date: a.date, items: seenWorkoutItems(a, world), today, said: turn.user, dayName: d => d,
+      resolve: said => { const r = resolveExerciseName(said, []); return r.resolution === 'resolved' ? getExerciseEntry(r.exerciseName) ?? null : r.resolution === 'ambiguous' ? { ambiguous: r.candidates.map(c => c.name) } : null },
+      profile: world ? examProfile(world) : ({} as UserProfile), exclusions: world?.exercise_exclusions ?? [], newId: () => 'exam',
+    }) : null
+    const landed = offer && offer.ok ? (offer.payload.date ?? 'list') : 'none'
+    return landed === spec.day ? [] : [{ rule: 'wrong-workout-day', turn: spec.turn, quote: coachLine(turn).slice(0, 200), note: `the workout is for ${landed}, not ${spec.day}` }]
+  })
+}
+
 export function hardRuleViolations(transcript: Transcript, tabs: string[] = realTabNames()): Violation[] {
   // The turn he SAW: an app-answered turn is held to the app's line, a refused offer is not an offer shown.
   const t = seenTranscript(transcript)
@@ -919,5 +1020,8 @@ export function hardRuleViolations(transcript: Transcript, tabs: string[] = real
     ...noRoundTimer(t),
     ...tooManyQuestions(t),
     ...wrongLogDay(t),
+    ...inventedProgramming(t),
+    ...workoutShape(t),
+    ...wrongWorkoutDay(t),
   ]
 }

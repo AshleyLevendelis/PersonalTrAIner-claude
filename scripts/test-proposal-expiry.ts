@@ -133,7 +133,8 @@ console.log('\n2. The screen has a branch for every outcome it can be handed')
 console.log('\n3. A card that cannot be acted on says why')
 {
   const card = stripComments(readFileSync(join(ROOT, 'src/components/chat/ProposalCard.tsx'), 'utf8'))
-  check('an expired card renders a line of copy', /status === 'expired' \?\s*["']/.test(card))
+  // RE-ANCHORED 10 Dec 2026 (Builder E15): with "Offer it again" the line is "This offer has closed."; both halves are words.
+  check('an expired card renders a line of copy', /status === 'expired' \?\s*(?:\(\s*onOfferAgain \?\s*'[^']+'\s*:\s*)?["']/.test(card))
   check('...and a declined one', /status === 'declined' \?\s*['"]/.test(card))
   check('...and a failed one', /status === 'failed' \?\s*["']/.test(card))
   // The regression this replaces: `isTerminal ? null :` dropped the buttons

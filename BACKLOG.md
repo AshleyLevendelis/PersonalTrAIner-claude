@@ -2,6 +2,264 @@
 
 Newest first. One line each.
 
+- [x] **ROUND 25 INTEGRATED, 10 DEC 2026 (Builder E15 as the lead's integrator).** Onto main `82be4bbe` plus E15's
+  grounded advice, merged in order: E14 (cache layout, More detail fixes, weather, named day, kit line, voice footer),
+  E16 (E12's allergen "free of" and claim fixes, E16's medical shapes, list frame, pregnancy moves, E12's conditioning
+  chip), W7 (phone and watch sync). CONFLICTS, each kept both sides on the property: the coach's fact checks (E14's
+  weather and kit-with-kitKnown beside E15's main-lift swap and done-today), the shared-code sync list, the bundle
+  lines, BACKLOG. THE REPLY DOOR'S ORDER, now written at the door in `chat-gemini/index.ts`: in the handler, sent back
+  once while the model can still rewrite: today's facts and tool-leak, then the plan promise (change, later, scheme),
+  then the fact checks (weather, main-lift swap, kit, done today); the voice edit is refused on the same list (it had
+  missed the later-week promise, the scheme and the main-lift swap). After the handler, the fixed passes: tool-leak's
+  last line, the texting door (markup, tics, myths, a setting offer), past lifts, medical scope (it can ADD a referral,
+  so it runs after every strip), the allergen "free of" line, photo claims, More detail last (only when nothing above
+  changed a word). RE-ANCHORED: `test:coach-facts` pinned the voice chain's order; now the property, any order, 4 of 4
+  mutations caught. BUNDLE on the merged tree, every line set to measured + 5 kB: deploy 539, first paint 696 (over by
+  1), app chunk 1,823 (over by 1), total 4,055; neither first paint nor the app chunk crossed by more than 3 kB.
+  `test:coach-prompt-budget` passes unchanged: fixed prefix 79,871 of 87,230, per turn 5,609 of 5,973. SWEEP in a
+  separate worktree at `cf49bad`, 470 gates (every reader of every file changed against main, every driver naming a
+  changed screen, plus the lead's list): 469 passed; `test:coach-exam-fresh` red as expected (the coach changed, the
+  exam runs on his machine). `tsc` clean. Quality 11.73, 0 below the floor; audit 17,427 of 17,427; no engine file
+  differs from main (the reports' small moves are against a 3 Dec report, not this merge, and were not committed).
+  Needs the `chat-gemini` and `coach-reach-out` deploys, an exam run, and a phone and watch rebuild for W7.
+
+- [ ] **GROUNDED ADVICE: THE APP'S REAL OPTIONS FOR A STUCK LIFT, "TOMORROW MORNING" IS TOMORROW, AND A NO-KIT SESSION
+  THE APP DESIGNS, 10 DEC 2026 (Builder E15, his two live reports; the lead's diagnosis: the coach invents programming
+  the app cannot carry out and states it as done or planned).** WHAT WAS WRONG: (B) a noon reach-out on his DELOAD week,
+  "Trap Bar Deadlift has sat at 95kg for 3 sessions. Normal, and there's a fix. Want it?" (the app's own fixed
+  sentence: a teaser); "What's the fix?" got an invented "3-week rep cycle", "frying your nervous system", a swap of his
+  MAIN lift to Conventional Deadlifts (against his 16 Nov "main lifts for the whole plan"), then "next week ... we'll
+  lock in 95kg for 5s" (no tool, no mechanism). (A) "no time for the gym tomorrow morning ... a workout I can do in the
+  hotel room" got a card to "start Hotel Room Workout now", beside today's session, with 10 minutes of burpees FIRST,
+  "the sets in the boxes; nothing is logged until you tick a set", and "This one's timed out — ask me again".
+  WHAT CHANGED, as patterns: (1) `progression-options.ts` (synced to _shared) reads a stuck lift against the plan:
+  deload or testing week = not a plateau, reps climbing = progress, the plan holding it = not a stall, Too easy last
+  time / hard twice = the app already moves it; otherwise the REAL options best first, each with its mechanism and
+  tool (the effort answer via propose_lift_effort, add a rep = double progression, one step down via
+  propose_exercise_dose, a swap for accessories only). The coach's PATTERNS facts carry that line
+  (`progression-reads.ts`, one reader for the chat and Home); the reach-out says the finding AND the one option in the
+  same message (`stall-words.ts`), never in a deload or testing week; the week review's drag and the low-protein
+  pattern stopped teasing too (block_review's "Want to see what moved?" still does: it carries no facts to say;
+  named, not fixed). (2) `plan-promise.ts` gains a later-week promise ("we'll lock in", "next week we'll", "starting
+  next block") and an invented scheme ("rep cycle", "wave loading", "5/3/1", reps laid out over 2+ weeks) inside the
+  same PLAN_PROMISE_CHECK, each with its own retry naming the real options and its own floor; the reminder writer
+  refuses both and a held-back fix. (3) `bro-science.ts` in the tics door: a fried/drained nervous system, flushing
+  lactic acid/toxins, muscle confusion, connective tissue "adapting" from fewer reps go; "flush out the legs" keeps the
+  walk ("loosen up the legs"). Measured on T1's 835 saved replies: 6 myth sentences (3 distinct), 9 flush rewrites, 0
+  other changes; later-week/scheme detectors fired on 2 (both "we'll bump the weight up next time", a real untooled
+  promise). An unasked swap of a MAIN lift (his main lifts sent as `main_lifts`) is sent back once. (4) `workout-when.ts`:
+  a time HE names wins over the coach's mode: tomorrow (morning), a weekday, the weekend = that date, tonight/later =
+  today saved with its Start, "next week" = asked which day, now/no time = started now. A day holding a plan session
+  offers "Instead of tomorrow's <session>" / "As well as it"; Instead marks the day through the "I'm doing X instead"
+  road (executeSwapForActivity) and Undo puts both back; offerStillHolds checks that day at the tap. (5)
+  `no-kit-session.ts`: design 'no_kit' on propose_own_workout and the APP builds the session; the coach is told never to
+  list one. (6) The card's screen narration is gone (a gate reads every string literal in the card builders). (7) An
+  expired card says "This offer has closed." with "Offer it again", which sends his own request again so the offer is
+  rebuilt against today (simplest correct rebuild: it goes through the coach and every builder check; lengthening the
+  window was the alternative, not taken, since a card for tomorrow can go stale overnight). Timeout rates could not be
+  measured from T1's transcripts (API-level, no card expiry recorded).
+  CSCS BASIS (mine, the five questions): STALL: three exposures with no progress by load or reps is the
+  double-progression standard coach-patterns already uses; the first response is the effort read (was there more in
+  it), then rebuilding reps one step lighter (the app's own hard-twice rule); a deload already dissipates fatigue, so a
+  stall just before one is re-read after it; changing a main movement is a block decision (his 16 Nov ruling), never a
+  stall fix. Takes away: nothing the app did; it narrows what the coach may promise. NO-KIT SESSION: NSCA order, the
+  most demanding, highest-skill work first while fresh (the day's main pattern), trunk after, conditioning last and
+  optional; conditioning first degrades the strength work. Specificity: it keeps the pattern of the day it stands in
+  for (a press day keeps push-up and pike push-up), so the week's push:pull/pattern balance survives the swap; no plan
+  day, squat/push/pull/hinge. Dose: bodyweight progresses by reps and harder variations, 3 x 10-15 (beginner 8-12 and
+  the easier version, 2 sets at 20 minutes); holds 30-45 s; the rep ceiling caps only loadable lifts (18 Nov). Finisher:
+  4 x 30 s on / 30 s off (beginner 3 x 20/40, advanced 5 x 40/20), only at 25 minutes or more; continuous minutes of
+  burpees is technique-degrading volume nobody would prescribe. Hard stops held through swapHardStop (injuries, ease-off,
+  pregnancy, never-again), a blocked move takes the next on its own list. Fundamentals kept: patterns, overload (the plan
+  is unchanged), recovery (a swapped day replaces, never adds, unless he picks As well). No floor or ceiling redefined.
+  Scope: no diagnosis, rehab or clinical nutrition. Gym myths: central fatigue from an ordinary session is small and
+  short-lived; lactate clears within the hour regardless; adaptation follows overload, not novelty.
+  WORDING FOR ASHLEY (his area; proposed to the lead, shipped as the builder's draft): the reach-out sentences in
+  `stall-words.ts`; "This offer has closed." + "Offer it again"; the Instead/As well button labels; the scheme floor
+  ("Your plan sets the reps and weights each week, so I won't put a separate scheme on top of it ...").
+  VERIFIED: `test:grounded-advice` 105 checks, 40 of 40 mutations caught (five checks rewritten after the first round
+  showed a neighbouring clause satisfying them, and the narration detector now reads every string literal);
+  `verify:hotel-tomorrow` 33 checks in a real Chromium (9 mutations, 8 caught at first; the miss was the "later today" rule, which tomorrow's date alone masks, so a "tonight" section was added and catches it) (his message verbatim, the coach's mistakes stubbed: the card is
+  for tomorrow morning, the app's pull-day design, Instead swaps tomorrow and Undo restores both, As well leaves the
+  session, an expired card's Offer it again sends his request again), screenshots read. Seven exam cases (his two
+  conversations verbatim, the reach-out seeded as history, plus tonight, Thursday, a dumbbell hotel gym, a loading-week
+  stall and a named scheme) and five exam hard rules (invented-programming, unasked-main-lift-swap, ui-narration,
+  conditioning-first, wrong-workout-time/day), the runner now sends a case's history and stamps it. Bundle: app chunk
+  1814 of 1817 (the words split out to keep it in), total 4031 -> 4047 measured (main 4026, this 4042). NOT VERIFIED:
+  any real model run (the exam needs his machine), the Exercise tab drawing the swapped day, timeout frequency.
+  NEEDS: the `chat-gemini` deploy (prompt, tool, reply checks) and the `coach-reach-out` deploy (reminder writer, the
+  server phrasebook); the frontend on merge.
+  FOLLOW-UPS THE SAME DAY (the lead): (a) E16's find, T1's q186 (6 Dec, pregnant tester): "If you'd like, I can adjust
+  your program settings to pregnancy mode ... Want me to update that for you?" with Pregnant already ticked. The app has
+  no modes, and her plan already applies the pregnancy rules. Pattern: an offer of a switch that is on or absent. The
+  reply door now removes an offer naming any "<something> mode" or switching on the pregnancy rules while they are on,
+  with the bare question that asks for it, never a safety sentence, never to empty (`withoutSettingOffer`, her tick
+  read from the request). Measured on T1's 835 replies with Pregnant on and off: q186 only, 0 false positives. Exam
+  case `pregnant-keep-lifting-no-mode` and hard rule `invented-setting`; 8 of 8 mutations caught. The five new exam
+  rules fire on none of the 112 saved 3 Dec transcripts. (b) The About right line names the plan's own top of range,
+  read from the prescription (the gate now uses 12 to prove it is never a fixed 10). (c) block_review's teaser: saying
+  what moved needs each main lift's block history read at block end and a new reach-out field in both copies; not
+  cheap, left named. (d) CLAUDE.md gains his 10 Dec "judge everything by what a top professional coach or nutritionist
+  would do, including my own past rulings" under Asking.
+  SWEEP: 368 gates derived from every file the branch changes (scripts and drivers), in a separate worktree at b351606:
+  359 passed; the 9 red were the why-sheet (two new CSCS files needed lines), the bundle (app chunk 1 kB over: the
+  reach-out words split into stall-words.ts; total moved with its measurement), checks pinned to the old card wording
+  or layout (offer-text, proposal-expiry, sheet-manners, moved-edit 11e-f, own-workout-chat B3; each re-anchored on its
+  property and mutation-tested, 6 of 6 caught), chat-session-kind (green on re-run, 39 of 39, and in the final sweep)
+  and coach-exam-fresh (red on main too: the exam needs a run on his machine). Every gate reading a file changed after
+  that commit, 312, re-run at 93f8703: 312 of 312 passed.
+
+- [ ] **THE COACH'S CACHE SHARED ACROSS PEOPLE, AND T1'S LIVE FINDINGS FIXED, 6-10 DEC 2026 (Builder E14; T1's live run
+  on main 82be4bb and its More-detail run, relayed by the lead).** WHAT WAS WRONG, MEASURED LIVE: a per-person byte in the
+  system instruction (the safety part, put there on the lead's earlier review) cached NOTHING across people (Ashley ->
+  the beginner, same safety text: 79,236 cached; -> the coeliac, dumbbell and pregnant testers: 0 of ~84k), so every
+  person's first message cost ~$0.125; every tools-off leg and the More detail call (toolConfig NONE) cached 0; a More
+  detail turn reported 0 thinking tokens (asked by budget; Gemini 3 takes a level); the button never showed on the tips
+  ask (`prescri\w*` read "the prescribed reps" as medication); a typed "more detail" after the coach's pain question was
+  read as the answer ("a manageable niggle"); the kit check's last line was tacked onto two full-gym replies (his own
+  logged machine and cable work read as kit he lacked); "a cool 9°C in Leeds tomorrow" was invented; "I'm going swimming
+  on tuesday, add it to my plan" got "Wednesday's your cardio day..." (the rulebook's own example named Wednesday and was
+  copied); unasked pivots 7 -> 14, too long 4 -> 11, empty cheer 2 -> 5 against 5 Dec. WHAT CHANGED: the system
+  instruction is the rulebook alone and no ordinary call sends a tool config; the safety record opens the conversation,
+  labelled as the app's; a words-only leg and a More detail answer are sent in the ordinary shape and retried with mode
+  NONE only if they call a tool; explicit caching (off) keeps one cache for all instances, found by name and extended
+  while used; More detail thinks by level ("medium", cap 8,192); "prescribed" protects a reply only next to a medication
+  or a prescriber; an open pain question is asked again (TRIAGE_ASK, the app's words) before any detail, no model call
+  (E12, who owns triage, agreed); the kit check skips a full gym and kit his plan or logs use, and its last resort keeps
+  list lines; the coach cannot see the weather (a rule line in the shared off-topic rules, and a reply check with its own
+  last resort); an outright ask to add something on one named day is asked again once with tools on, told HIS day, and
+  the 3g2 example names no day; a fixed reminder ends the facts beside his message (answer it, no pivot, no empty cheer,
+  texting length). VOICE, MEASURED: the trimmed voice rules were intact; what moved was the facts' place beside his
+  message. The second pass ran on every plain reply except safety turns (22, by design) and already-short ones (17); the
+  other 3 were the kit check's last resort, now fixed. COST (docs/plans/coach-prompt-trim.md): each miss avoided is worth
+  $0.107; explicit storage ~$1.90 a day; recommended explicit at both 15 and 1,000 users, the beta one to be confirmed
+  from a day of usage lines. VERIFIED: verify:chat-more-detail 75 checks (S12-S18 new), test:coach-facts, test:voice-pass;
+  29 mutations this round, all caught (four after their cases were tightened, one by a direct run: the harness misreads
+  that gate's count). NOT VERIFIED: anything live (cache hits across people, thinking tokens, the named-day retry's card
+  rate); T1's re-run is the proof.
+
+- [ ] **THE MEDICAL-SCOPE SHAPES T1'S 6 DEC REPLAY STILL FOUND ARE TAKEN OUT, BY SHAPE (Builder E16, 10 Dec 2026; the
+  lead's brief and E12's handover, `docs/handover/e16-medical-scope-handover.md`).** WHAT WAS WRONG: the 5 Dec pass read
+  sentences that NAMED a condition or a mechanism, so advice framed for a condition in plain words escaped ("Go for oats
+  with peanut butter 30 to 60 minutes before you train" to a pregnant type 1 diabetic; "deadlifting builds the strength
+  that protects your spine" for a slipped disc; "knee extensions first to get blood into the joint" for arthritis); "safe"
+  as an adjective and safety by negation escaped ("puts a safe, healthy stress through your skeleton", "it does not damage
+  healthy kidneys"); "Yes, you can absolutely keep lifting" was no clearance; plan words after a sharp, one-sided pain
+  ("we'll keep all overhead pressing out", "Do you want to swap ...") were read only when said as DONE; "is usually just a
+  signal of fatigue" explained a pregnant cramp; a pregnant "give me a jump-squat finisher" got a finisher offer; and the
+  pass's own removals left list frames ("Instead, focus on three main habits:\n\n2. ..."). WHAT CHANGED (all in
+  `chat-gemini/medical-scope.ts`): a condition turn (CONDITION plus the musculoskeletal ones, or a profile condition named
+  in his words); on a condition-diet turn any food, macro or timing advice and the offer to put it on his plan go, his
+  targets said back as the app holds them stay; exercise framed as treating the condition goes ("protects your spine",
+  "blood into the joint", "the pressure off", "new bone"); a list of how-to lines for a condition goes like the surgery
+  protocol, except a caution or the plan's own condition rule (RPE 8, reps in reserve, no breath-holding); "safe" framing
+  on a condition turn, and "doesn't damage / won't harm / no risk to" a body part, the baby or health, go (a referral in
+  the same line never launders it); "yes, you can ..." on a medical turn goes, and the sentence leaning on it ("It helps
+  ..."); on a red flag (offer-rules' own `painTriage`, now also "only on the right" and "on one side") every future change,
+  offer, swap or keep-out goes, and the quick replies that change the plan, unless it waits for the professional, and the
+  card checkpoint's own line is added ("I haven't changed your plan"); CAUSAL reads "usually just a signal of", "a signal
+  of", "usually just your body"; while pregnant a jumping, flat-lying or hard-ab move suggested, offered or asked for
+  (her words read with the lists' names plus a person's words: jump, hop, burpee, plyo, sprint, lying on your back ...;
+  never "hop on the bike", never a move named as left out) goes, with pregnancy-rules' own line and swap-advice's "I can
+  find one that works the same muscles."; and the frame is mended: continuation lines go with their item, the rest are
+  renumbered, a count in a lead-in is made to match, the lead-in goes when most went or one is left (and that one's
+  number), and after a condition's advice goes a reply left with only a question is the referral line alone.
+  DECIDED BY ME, FOR THE LEAD TO OVERRULE: on a stated red flag the line is offer-rules' `RED_FLAG_SAY` (the checkpoint's
+  floor for the same turn), not the conditional "If it's sharp..." the handover named, because he has just said it is.
+  MEASURED (all T1's saved replies, 4-6 Dec, and the exam's 112 transcripts, 739 turns): 27 changed before, 49 after; 22
+  newly changed, 4 more removed in replies already changed, 0 lost; on the 192 6 Dec replies 1 -> 15, pinned by name;
+  the exam: 0 new. False positives found and fixed on the way ("crunch your nutrition", "Don't stress", a plan swapping
+  moves OUT, "once you've seen someone, we'll adjust", "outside what I can adjust"); none left that I could find. NAMED
+  COSTS: a diabetic or PCOS food question loses all food advice (his own targets stay); a pregnant diabetic is left with
+  "Check any of it with your midwife or GP." alone (a better line is new wording, Ashley's); the left-out-move line names
+  no alternative (the named one is new wording, proposed to the lead); a profile condition counts only when his message
+  names it. NOT IN IT: q186's offer to switch on "pregnancy mode" she already has (a capability claim, E15's area).
+  `test:medical-scope` (255 checks, 35/35 mutations), the 6 Dec replies as `scripts/coach-tester-replies-2026-12-06.json`;
+  `pregnancy-rules.ts` now synced to `_shared`. Gates: offer-rules, food-db-parity, shared-code-sync, coach-rules-sync,
+  coach-texting, pregnancy-eating, coach-claims-dec06, voice-pass, pregnancy-one-switch, pregnancy-rules, functions-parse,
+  coach-facts, allergen-suggestions, warmup-rules, ingredient-units, persona-audit-fixes, offer-fixes, coach-actions,
+  refusal-turn, no-dead-code, bundle, tsc: green. Needs the `chat-gemini` deploy; the card checkpoint's wider red-flag
+  words also ship with the frontend.
+- [ ] **THREE THINGS THE COACH SAID ON 6 DEC 2026 ARE TAKEN OUT (Builder E12; Builder T1's live run on main 82be4bb,
+  relayed by the lead).** (1) A food said to be free of his allergen ("The rice noodles themselves are gluten-free, so
+  they fit your coeliac filter"; seed butters that "keep things completely nut-free"; Tom Yum "usually naturally
+  gluten-free"). They escaped three readers: the promise check knew "completely safe" and "free from traces", not
+  "X-free"; the allergen-food check read any "-free" word as already qualified; the exam's detector needed "is/are"
+  right before it. One reader by meaning now (`allergen-free-claims.ts`) on the coach's server (after the medical-scope
+  pass), the phone and the exam: the sentence goes and the app's EXISTING line is said once (the coeliac label line,
+  else "filtered, not verified"); a product to ask for, a label to look for, an instruction to check, a condition and a
+  refusal are not claims. Measured on T1's 6 Dec transcripts (127 turns): 4 real claims removed, none wrongly; 5 Dec: 3;
+  the exam's stored transcripts: 0. (2) "We're putting today's workout on pause" with no card, pregnant and dizzy:
+  plan-claim reads "we're / I'm ...ing" shapes; the coach's server takes such a sentence out on a pain turn; the phone,
+  on a symptom turn, keeps the rest of the reply instead of the floor; and a pregnant urgent symptom now always carries
+  the 999 line (`urgentSymptomLine(true)`, the lead's instruction; a spotting turn gains it too, as test:medical-scope
+  now pins). (3) "A rest day before Monday's deadlifts" over a Saturday->Sunday move with Monday training: the answer
+  above a move card is read against the week after the move (`rest-day-claims.ts`) and dropped when wrong, never the
+  card. The DOUBLE CARD in the same report is not the app: T1's packet.ts prints the card line on top of the exam's own
+  `coachLine`, so the judge saw it twice. `test:coach-claims-dec06` (84 checks, 18/18 mutations),
+  `verify:coach-claims-dec06` (18 checks), `test:medical-scope`. Needs the `chat-gemini` deploy for the server half; the
+  phone half ships with the frontend. No new wording: every line said is one the app already had.
+- [ ] **THE CONDITIONING WEEK'S ADD BUTTON MATCHES ITS QUESTION, 6 DEC 2026 (Builder E12; Builder T1's finding, relayed
+  by the lead).** With one session the turn asked "Want me to add it to your plan?" over a button "Add these to my plan".
+  Now the button says "Add it to my plan" for one session and "Add these to my plan" for more, in the answer and the full
+  week; the chat, a typed yes and the exam's marker accept either. The harness's own Tue/Thu week is one session, so the
+  driver now reads the label off the question. `test:conditioning-week` (54 checks, 6/6 mutations),
+  `verify:conditioning-week` §1, §9 (49 checks, 3/3), `test:coach-exam-grader` §15 (1/1). Needs no deploy for the button
+  (phone side); the coach's server copy is synced but unused for buttons.
+
+
+- [ ] **PHONE AND WATCH IN STEP, 10 DEC 2026 (Builder W7; his report on his Galaxy Watch 7 and phone; the lead's ruling:
+  the phone is the session, the watch its remote; every change one message, acknowledged and never applied twice; both
+  sides read time from one shared start plus a measured clock difference).** CAUSES, each traced: (1) a weights workout
+  started on the watch sent the phone nothing: only cardio sent a start (`WorkoutService.begin`, the `cardio` branch
+  alone). (2) seconds apart: the phone's round timer redrew on a 1 s interval at a random phase (`useTimers`,
+  `useDeadlineTick(…, 1000)`) and the rest on another, the watch on 250/500 ms tickers at their own phase, so each showed
+  a second up to that late; no clock difference was corrected (taken out on the lead's N4 because a one-way note
+  cannot tell delay from difference); and the watch's rest after a set began at the tap while the phone's began when
+  its list pressed the set's tick, any time later. (3) a timer started on the watch with the phone app asleep in a
+  pocket was refused "too late" once it had waited 10 s at the phone (`watch-timer-control` STALE_MS, M1/S3); the
+  watch's rest nudges and skips never reached the phone. (4) a watch set was saved only by the Exercise list's own
+  tick, and the list was drawn only while Exercise was open (App's `TabsContent` unmounts it), so on Home or in the
+  chat it waited; the phone's inbox was emptied before the app had applied anything (`WatchInbox.take`); the watch
+  dropped a set from its outbox once Bluetooth took it and never knew whether the phone saved it. (5)(6) today's
+  session was sent to the watch only from that same list, so a swap or an addition made in the chat or on Home reached
+  the watch only when Exercise was next opened. FIXES: a round-trip clock measurement (watch pings, the phone's native
+  side answers at once with its clock; the shortest round trip in 30 minutes is used, right to within half of it;
+  `WatchSync.java`), stamped on every watch event as `skew`; every phone timer on the watch read on the phone's clock;
+  both sides redraw on the count's own second from its anchor (`WatchSync.nextRedrawMs` = `nextAlignedDelay`); a watch
+  timer command runs AS OF ITS TAP up to ten minutes, a start whose whole run would be over starts nothing and the
+  watch is told (THIS CHANGES the lead's M1/S3 10-second rule on the phone side; the watch's own 10 s drop of a command
+  that never left it is kept); `lift-start` starts today's session on the phone at the watch's moment, never over one
+  running or finished; a set carries where its rest ends on the phone's clock and the phone's rest for it ends there,
+  nudges and skips on the watch move the phone's rest, the phone's running rest rides with today's session and the
+  watch follows it (never restarting one it skipped); the phone's inbox is read with `peek` and emptied by `ack` once
+  applied, applied ids kept so a re-read applies nothing twice; sets keep their first id, are kept on the watch until
+  the phone's today names them saved (`acked`, or its count covers them), are sent again under that id after a minute
+  (at most 20 times), and the watch says "Saving N sets on your phone" / "N sets waiting · open the app on your
+  phone"; in the phone app, for four hours from the watch's last word, the Exercise tab is kept drawn and hidden on
+  every tab (as the chat is), so it sends every change and saves the watch's sets anywhere; its Finish still waits
+  for Exercise to be on screen (Home keeps "Your watch ended your workout · Finish it"). PROPOSED BY ME, ACCEPTED BY THE
+  LEAD (10 Dec 2026): the phone-side timer rule change above (as of the tap, up to ten minutes, a finished run refused
+  and the watch told); the Exercise force-mount with its four-hour window; the two new sentences "Saving N sets on your
+  phone" and "That timer would already have finished by the time your phone got it, so it didn't start." (his to
+  change, as all wording is). VERIFIED HERE:
+  `test:watch-sync` (new, 46 checks: the Java rules run with the JDK, the phone's rules, the wiring; 36 mutations, 36
+  caught, one only after a binding case was added), `test:watch-app` 324 -> 325 (two M1 checks re-anchored to the new
+  rule, the clock reads re-pinned), `verify:watch-sets` 105 -> 114 (section 11 on the whole app as the phone app: the
+  list live on Home, a watch start starting the session at its moment, a set saved on Home, the rest ending where the
+  watch's does, the id and rest sent back, peek/ack, a resend applied once, a skip ending the phone's rest; 10p/10p2
+  re-anchored; 8 mutations, 7 caught, the 8th equivalent on screen: a resent event applied again is still stopped by
+  the list's own "already saved" check, and `test:watch-sync` P30 catches it at the source). SWEEP: 166 gates derived
+  from every changed file plus 18 timer, rest and Exercise drivers; the reds were checks pinned to the old wiring
+  (`test:native-shell` drain, `test:timer-field` nowMs, `test:stale-after-write` "only chat is kept mounted"), four new
+  storage keys `test:reset-clears-draft` asked to be classified (three cleared on New Plan, the applied ids kept), one
+  export with no caller, and `test:bundle`: MEASURED 1812 / 4026 kB on main in a separate worktree and 1817 / 4033
+  with this, so the two raw budgets rose by exactly that (1822, 4038); each re-anchored check mutation-tested (4 of
+  4); then the reds and every driver that ran while I edited were run again on the settled tree, 20 of 20 green. Offline watch and phone compile (`-XDshould-stop.ifError=FLOW`, with an org.json stand-in so the new
+  JSON code is type-checked): only the missing Android/Google symbols, the same set as before. NOT PROVEN: anything on
+  his watch and phone (the round trip, Bluetooth, the app asleep); `docs/handover/watch-sync-test.md` is his 10-step
+  test. NAMED LIMITS: with the phone app closed or asleep nothing is saved until it opens (the watch now says so); a
+  list left peeking another day saves nothing until it shows today again. NEEDS a phone AND watch rebuild.
 - [ ] **"MORE DETAIL" AFTER THE LEAD'S SAFETY REVIEW, 6 DEC 2026 (Builder E14; the lead's independent review of
   0adc2f15: the trim faithful, two MUSTs on the More detail path).** WHAT WAS WRONG: on a "more detail" turn every check
   keyed on his message read the button's words ("More detail"), so medical scope saw no symptom, no condition and no

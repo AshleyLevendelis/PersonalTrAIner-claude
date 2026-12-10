@@ -76,6 +76,32 @@ public class WatchBridgePlugin extends Plugin {
         call.resolve(out);
     }
 
+    /** Everything waiting, left in the inbox until ack (10 Dec 2026): an app closed mid-way loses nothing. */
+    @PluginMethod
+    public void peek(PluginCall call) {
+        JSONArray box = WatchInbox.peek(getContext());
+        JSArray events = new JSArray();
+        for (int i = 0; i < box.length(); i++) {
+            try { events.put(new JSObject(box.getString(i))); } catch (Exception ignored) { /* skip a bad one */ }
+        }
+        JSObject out = new JSObject();
+        out.put("events", events);
+        call.resolve(out);
+    }
+
+    /** The events the app has applied, by id, taken off the inbox. */
+    @PluginMethod
+    public void ack(PluginCall call) {
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        try {
+            JSArray a = call.getArray("ids");
+            if (a != null) for (int i = 0; i < a.length(); i++) ids.add(a.getString(i));
+        } catch (Exception ignored) { /* nothing to take off */ }
+        JSObject out = new JSObject();
+        out.put("removed", WatchInbox.ack(getContext(), ids));
+        call.resolve(out);
+    }
+
     @PluginMethod
     public void status(PluginCall call) {
         new Thread(() -> {

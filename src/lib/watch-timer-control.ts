@@ -15,6 +15,7 @@
 import { ROUND_PRESETS, presetForConfig, chipNumbers, totalRoundSeconds, type RoundConfig } from './timer-engine'
 import type { TimerRecord } from './timer-store'
 import { ROUNDS_MAX, ROUNDS_MIN, REST_STEPS, WORK_STEPS, withRest } from './round-setup'
+import { watchCommandAnchor } from './watch-sync'
 
 /** The countdown lengths the phone offers as chips (TimersPanel), in minutes. */
 const WATCH_COUNTDOWN_MINUTES = [1, 2, 3, 5, 10, 15, 20, 30] as const
@@ -64,8 +65,11 @@ function setupConfig(e: Record<string, unknown>): RoundConfig | null {
   return withRest({ rounds, workSeconds: work, restSeconds: rest }, rest)
 }
 
-/** What the watch may ask. A control names the timer it was tapped on (`target`, the lead's review W1). */
-export type WatchTimerCommand =
+/**
+ * What the watch may ask. A control names the timer it was tapped on (`target`, the lead's review W1). `at` is the
+ * moment it was tapped, on this phone's clock (watch-sync.ts watchCommandAnchor): the phone runs it AS OF then.
+ */
+export type WatchTimerCommand = ({ at?: number }) & (
   | { cmd: 'start'; kind: 'round'; key: string; config?: RoundConfig }
   | { cmd: 'start'; kind: 'countdown'; seconds: number }
   | { cmd: 'start'; kind: 'stopwatch' | 'lap' }
@@ -73,7 +77,7 @@ export type WatchTimerCommand =
   /** Arrived too late to act on: nothing is done, and the watch is told (W2). */
   | { cmd: 'late'; say: string }
   /** A setup the phone cannot use: nothing is done, and the watch is told why (the lead's review 3). */
-  | { cmd: 'refused'; say: string }
+  | { cmd: 'refused'; say: string })
 
 /** The phone's own timer functions (useTimers), and the record and countdown lead-in as they stand. */
 export interface WatchTimerApi {
@@ -93,12 +97,16 @@ export interface WatchTimerApi {
 }
 
 /**
- * HOW LATE IS TOO LATE (the lead's review M1). The watch drops a command tapped over 10 s ago on ITS clock before
- * sending it (Protocol.staleTimerCmd); the phone drops one that waited over 10 s after it reached the phone, on THIS
- * clock (`arrivedAt`, stamped by WatchInbox). No end compares the two clocks, and an unstamped event is not read.
+ * HOW LATE IS TOO LATE (the lead's review M1, CHANGED 10 Dec 2026 by his sync report). The watch still drops a command
+ * tapped over 10 s ago on ITS clock before sending it (Protocol.staleTimerCmd): one that never left a watch away from
+ * its phone. But one that DID reach this phone and waited here, the app asleep in a pocket, is no longer dropped after
+ * 10 s: that was why "starting a timer on one doesn't always start it on the other". It runs AS OF ITS TAP (`at`, the
+ * shared anchor, so phone and watch read the same time), up to ten minutes; a start whose whole run would be over by
+ * now starts nothing and says so (applyWatchTimerCommand).
  */
-const STALE_MS = 10_000
+const STALE_MS = 10 * 60_000
 const WATCH_START_TOO_LATE = "That start reached your phone too late, so it didn't start. Tap it again."
+const WATCH_START_OVER = "That timer would already have finished by the time your phone got it, so it didn't start."
 const WATCH_CMD_TOO_LATE = 'That reached your phone too late, so nothing was done.'
 const WATCH_TIMER_CHANGED = 'That timer had changed on your phone, so nothing was done.'
 
@@ -120,6 +128,7 @@ function timerTarget(r: Pick<TimerRecord, 'mode' | 'running' | 'startedAtIso' | 
 export function watchTimerCommand(e: Record<string, unknown>, now: number): WatchTimerCommand | null {
   const arrived = typeof e.arrivedAt === 'number' ? e.arrivedAt : NaN
   if (!Number.isFinite(arrived)) return null
+  const at = watchCommandAnchor(e, now) ?? arrived
   let c: WatchTimerCommand | null = null
   if (e.cmd === 'start') {
     if (e.kind === 'round' && e.key === 'setup') { const config = setupConfig(e); c = config ? { cmd: 'start', kind: 'round', key: 'setup', config } : { cmd: 'refused', say: WATCH_SETUP_REFUSED } }
@@ -129,8 +138,8 @@ export function watchTimerCommand(e: Record<string, unknown>, now: number): Watc
   } else if ((e.cmd === 'pause' || e.cmd === 'resume' || e.cmd === 'reset' || e.cmd === 'lap' || e.cmd === 'log') && typeof e.target === 'string' && e.target) {
     c = { cmd: e.cmd, target: e.target }
   }
-  if (c && now - arrived > STALE_MS) return { cmd: 'late', say: c.cmd === 'start' ? WATCH_START_TOO_LATE : WATCH_CMD_TOO_LATE }
-  return c
+  if (c && now - at > STALE_MS) return { cmd: 'late', say: c.cmd === 'start' ? WATCH_START_TOO_LATE : WATCH_CMD_TOO_LATE }
+  return c && c.cmd !== 'refused' ? { ...c, at } : c
 }
 
 /**
@@ -150,8 +159,10 @@ const sameRound = (a: RoundConfig | null | undefined, b: RoundConfig) => !!a && 
   && a.restSeconds === b.restSeconds && (a.style ?? 'intervals') === (b.style ?? 'intervals')
 
 /** Runs a command through the phone's own timer functions. Returns what it did, and anything the watch must be told. */
-export function applyWatchTimerCommand(c: WatchTimerCommand, api: WatchTimerApi): { did: string; say?: string } {
+export function applyWatchTimerCommand(c: WatchTimerCommand, api: WatchTimerApi, now = Date.now()): { did: string; say?: string } {
   const r = api.record
+  // A START WHOSE WHOLE RUN WOULD BE OVER BY NOW (10 Dec 2026): run as of its tap, it would be finished already.
+  const over = (runMs: number) => c.at != null && runMs > 0 && now - c.at >= runMs
   const round = r.mode === 'round'
   if (c.cmd === 'late') return { did: 'too late', say: c.say }
   if (c.cmd === 'refused') return { did: 'refused', say: c.say }
@@ -168,12 +179,14 @@ export function applyWatchTimerCommand(c: WatchTimerCommand, api: WatchTimerApi)
         api.resumeRound()
         return { did: 'resumed', say: `${preset?.label ?? 'Your round'} was paused on your phone, so it carried on from there.` }
       }
+      if (over(totalRoundSeconds({ ...config, leadInSeconds: api.leadInSeconds }) * 1000)) return { did: 'too late', say: WATCH_START_OVER }
       // The countdown he chose, written onto the run as the phone's own Start does (RoundTimerSheet).
       api.startRound({ ...config, leadInSeconds: api.leadInSeconds })
       return { did: `round ${c.key}` }
     }
     if (c.kind === 'countdown') {
       if (r.mode === 'countdown' && r.running && r.countdownMs === c.seconds * 1000) return { did: 'already running', say: 'That countdown is already running on your phone.' }
+      if (over(c.seconds * 1000)) return { did: 'too late', say: WATCH_START_OVER }
       api.startCountdown(c.seconds * 1000)
       return { did: `countdown ${c.seconds}s` }
     }

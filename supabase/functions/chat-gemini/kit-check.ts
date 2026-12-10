@@ -11,6 +11,11 @@
 //
 // Not flagged: a word HE used this turn (he asked about a barbell); a sentence saying he does NOT need it ("no machine
 // needed", "instead of a barbell"); a profile with no list sent (nothing to read against). Zero imports.
+//
+// AND NEVER ON A FULL GYM, OR ON KIT HIS OWN PLAN OR LOGS ALREADY USE (T1's live run, 6 Dec 2026): the list is the top
+// few of each movement, so a full-gym lifter's "low row machine" and "cable face pulls" (in his own logged session) read
+// as kit he lacked, and "Tell me which movement you're after..." was tacked onto two replies about rest and progress.
+// Kit his plan prescribes or his logs show him using is kit he has.
 // ---------------------------------------------------------------------------
 
 const IMPLEMENTS: { key: string; re: RegExp; inList: RegExp }[] = [
@@ -37,9 +42,13 @@ export type KitMiss = { kit: string; sentence: string }
  * The kit a reply names that his list never does, with the sentence it is in; empty when none, when no list was sent,
  * or when he named that kit himself this turn.
  */
-export function kitHeLacks(reply: string, fitList: string | null | undefined, userMessage: string | null | undefined): KitMiss[] {
+export type KitKnown = { equipment?: string | null; evidence?: string | null }
+
+export function kitHeLacks(reply: string, fitList: string | null | undefined, userMessage: string | null | undefined, known: KitKnown = {}): KitMiss[] {
   const list = (fitList ?? '').trim()
   if (!list || list === 'not sent') return []
+  if (known.equipment === 'full_gym') return []
+  const seen = known.evidence ?? ''
   const said = userMessage ?? ''
   const out: KitMiss[] = []
   for (const s of sentences(reply)) {
@@ -49,6 +58,7 @@ export function kitHeLacks(reply: string, fitList: string | null | undefined, us
       if (!imp.re.test(s)) continue
       if (imp.inList.test(list)) continue
       if (imp.re.test(said) || imp.inList.test(said)) continue
+      if (imp.re.test(seen) || imp.inList.test(seen)) continue
       out.push({ kit: imp.key, sentence: s })
     }
   }
@@ -64,7 +74,11 @@ export function kitNudge(misses: readonly KitMiss[], fitList: string): string {
 /** The last resort: the reply without the sentences that need kit he lacks, and one line that offers the nearest. */
 export function kitFloor(reply: string, misses: readonly KitMiss[]): string {
   const drop = new Set(misses.map(m => m.sentence))
-  const kept = sentences(reply).filter(s => !drop.has(s)).join(' ').trim()
+  // Line by line, so a list keeps its lines (one item's sentence going never glues the rest into one paragraph).
+  const kept = (reply ?? '').split('\n')
+    .map(line => line.split(/(?<=[.!?])\s+/).filter(x => !drop.has(x.trim())).join(' ').trimEnd())
+    .filter((line, i, all) => line.trim() || (i > 0 && all[i - 1].trim()))
+    .join('\n').trim()
   const line = "Tell me which movement you're after and I'll name the nearest one your kit can do."
   return kept ? `${kept}\n\n${line}` : `That one needs kit you haven't got. ${line}`
 }

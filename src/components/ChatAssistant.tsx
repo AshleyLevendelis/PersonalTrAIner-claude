@@ -58,6 +58,10 @@ import { saveChatCache, loadChatCache, clearChatCache } from '@/lib/chat-cache'
 import { chatStarters } from '@/lib/chat-starters'
 import { preparePhoto, photoMessageText } from '@/lib/photo-prepare'
 import { stuckLifts, lowProtein, tirednessBuilding, coachPatternLines, prescriptionLookup, heldByPlanLifts } from '@/lib/coach-patterns'
+import { stuckLiftReads, weekKindOf } from '@/lib/progression-reads'
+import { workoutWhen } from '@/lib/workout-when'
+import { designNoKitSession, type Level } from '@/lib/no-kit-session'
+import { progressionFactLine } from '@/lib/progression-options'
 import { daysSinceMomentSaid } from '@/lib/chat-history-merge'
 import { loadChatSummary, saveChatSummaryLocally, messagesToSummarise, nextSummary, type ChatSummary } from '@/lib/chat-summary'
 import { isMissingColumnError } from '@/lib/missing-column'
@@ -107,7 +111,7 @@ import { rebalanceSaid, rebalanceAskText, kcalSaid, mealsNamed, type MealRebalan
 import { DEFAULT_POOL_SIZE, computeSlotBudgets, skipsBreakfast } from '@/lib/meal-generation'
 import { EATING_OUT_REFUSALS, EATING_OUT_SIZES, EATING_OUT_WORDS, eatingOutMacros, eatingOutOption, eatingOutSizeSaid, type EatingOutController, type EatingOutSize, eatingOutRangeWords } from '@/lib/eating-out'
 import { executeMealMove, undoMealMove, mealMoveStillHolds, profileAfterConcurrentActivity } from '@/lib/pending-action-executor'
-import { detectPlanClaim, planClaimFloorText } from '@/lib/plan-claim'
+import { detectPlanClaim, planClaimFloorText, withoutPlanClaims } from '@/lib/plan-claim'
 import { detectTodayClaim, todayClaimFloor, type TodayFacts } from '@/lib/today-claim'
 import { buildMealFoodRemoveProposal, buildMealFoodReplaceProposal, buildMealFoodResizeProposal } from '@/lib/meal-food-edit'
 import { buildMealSwapProposal, swapDiffFromTrial } from '@/lib/meal-swap-proposal'
@@ -136,6 +140,7 @@ import { replacementNamed, coachSwapPick, swapOptionsBlock } from '@/lib/coach-s
 import { namedFoodClash, namedFoodKindAsk, clashSentence, allergyRefusal, likeClash, likeRefusal } from '@/lib/named-food-clash'
 import { allergiesOf, allergyLine, allergyName, type Allergen } from '@/lib/allergies'
 import { carriesPen, describesReaction, REACTION_FIRST_LINE, allergensSaid, recordFor, ALLERGY_OFFER_WORDS, withoutSafetyPromises, ALLERGEN_RULES } from '@/lib/allergy-chat'
+import { withoutAllergenFreeClaims } from '@/lib/allergen-free-claims'
 import { withAllergenFoodsChecked } from '@/lib/allergen-suggestions'
 import { firmFoodExclusions, foodDislikesToAsk, DISLIKE_ASK, mergeFoodsToAvoid } from '@/lib/food-exclusions'
 import { isRedFlagTurn, readRedFlag, writeRedFlag, redFlagStateAt, unpromptedAfterRedFlag, RED_FLAG_WORDS } from '@/lib/red-flag'
@@ -199,6 +204,7 @@ import { planDaysForDate, liveWeekPlanOf } from '@/lib/plan-week'
 import { restoreMesocycle } from '@/lib/mesocycle-persistence'
 import { offerStillHolds, fingerprintWeeks, undoStillFits, weeksAlreadyBack, weeksUndoWrites, dayStillAsWritten, planReadsAsBefore } from '@/lib/offer-still-holds'
 import { dayHasSession } from '@/lib/day-verbs'
+import { trainingDaysAfterMove, wrongRestDayClaim } from '@/lib/rest-day-claims'
 import { planTrainToday, asksForWeightsSession } from '@/lib/train-today'
 import { readBorrowedDay, writeBorrowedDay } from '@/lib/borrowed-day'
 import { isPausedOn, planPausedSince } from '@/lib/plan-pause'
@@ -247,7 +253,7 @@ import { cardioDaysContextLine, cardioDaysTurn, readCardioDaysChip } from '@/lib
 import { recommendationsContextLine, refusalTurn } from '@/lib/refusal-turn'
 import { conditioningContextLine, conditioningFullWeek, conditioningTurn, conditioningWeekFor, weekShapeFrom } from '@/lib/conditioning-week'
 import { alreadyPlannedLine, hardNextToClass, sameSessionOnDay } from '@/lib/cardio-card-checks'
-import { CONDITIONING_BUTTONS, asksSportConditioning } from '@/lib/sport-conditioning-ask'
+import { CONDITIONING_BUTTONS, asksSportConditioning, isConditioningAdd } from '@/lib/sport-conditioning-ask'
 
 /** The app's own kind for "Add these to my plan" under its conditioning answer; built as a cardio-session card. */
 const CONDITIONING_WEEK_KIND = 'app_conditioning_week'
@@ -2774,6 +2780,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       patterns_seen: patterns.length > 0 ? patterns.join('\n') : null,
       // LIFTS THE PLAN HELD (3 Dec 2026): the coach's reply door never lets it call one of these a plateau.
       held_lifts: heldByPlanLifts(recentLogsRef.current, prescriptionLookup(planForDate)),
+      // HIS MAIN LIFTS (Builder E15): the coach's reply door never lets it suggest changing one he did not ask to change.
+      main_lifts: [...new Set(liveWeekDays.flatMap(d => d.exercises.filter(e => e.tier === 'tier_1_primary').map(e => e.name)))],
       // WHAT THE OTHER SCREENS KNOW (readAwareness): each null when there is nothing to say.
       lift_feel: awareness.lift_feel ?? null,
       setup_answers: awareness.setup_answers ?? null,
@@ -3304,7 +3312,15 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       ? buildCoachWeekReview(reviewWeeks, await getEatenByDate(profile.id, weekReviewDates(reviewWeeks.lastWeek, eatenToday)).catch(() => null), eatenToday)
       : null
     // PATTERNS THE APP SEES (17 Nov 2026): a stuck lift, low protein on his last three logged days, "Too hard" piling up.
+    // A STUCK LIFT IS READ FOR WHAT IT IS AND WHAT THE APP CAN DO (Builder E15, progression-options.ts): a deload week is
+    // not a plateau, and the coach is given the app's real options by tool, never room to invent a scheme.
+    const stuckReads = stuckLiftReads({
+      sets: recentLogsRef.current, prescribed: prescriptionLookup(planForDate), today: eatenToday,
+      weekKind: weekKindOf(mesocycle.find(m => m.week_number === openerWeek)),
+      mainLift: name => liveWeekDays.some(d => d.exercises.some(e => e.name === name && e.tier === 'tier_1_primary')),
+    })
     const patterns = coachPatternLines({
+      progression: stuckReads.map(progressionFactLine),
       stuck: stuckLifts(recentLogsRef.current, 3, prescriptionLookup(planForDate)),
       protein: macros ? lowProtein(todayEaten, eatenToday, macros.protein) : null,
       proteinTargetG: macros?.protein ?? 0,
@@ -5534,15 +5550,28 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
    * saved for a day, through the screen's own workout store (own-workout-offer.ts). Every exercise he named is
    * resolved and held to the hard stops; a move outside his kit or level goes in with the screen's warning.
    */
-  const buildOwnWorkoutProposal = (rawArgs: Record<string, unknown>): {
+  const buildOwnWorkoutProposal = (rawArgs: Record<string, unknown>, said?: string): {
     ok: true
     scopeKey: string
     preconditions: Record<string, unknown>
     payload: OwnWorkoutPayload
     diff: import('@/lib/pending-actions-store').ProposalDiff
   } | { ok: false; reason: string } => {
+    // A NO-KIT OR HOTEL-ROOM WORKOUT IS DESIGNED BY THE APP (Builder E15, no-kit-session.ts), never by the model: from the
+    // plan session on the day it is for, the minutes he has, his level and the hard stops. The coach's own list is ignored.
+    const noKit = rawArgs.design === 'no_kit'
+    const when = workoutWhen(said ?? null, activeSession.date)
+    const forDate = when && (when.kind === 'day' || when.kind === 'later') ? when.date
+      : typeof rawArgs.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawArgs.date) ? rawArgs.date : activeSession.date
+    const plannedDay = noKit ? sessionForDate({ date: forDate, plan: planForDate(forDate), moves: movesAround }).day : null
+    const designed = noKit ? designNoKitSession({
+      planned: plannedDay && dayHasSession(plannedDay) ? { focus: plannedDay.focus, exercises: plannedDay.exercises.map(e => e.name) } : null,
+      minutes: typeof rawArgs.minutes === 'number' ? rawArgs.minutes : null,
+      level: (poolProfile.training_experience ?? 'novice') as Level,
+      stop: e => swapHardStop(e, poolProfile, exerciseExclusions, forDate),
+    }) : null
     const offer = planOwnWorkoutOffer({
-      mode: rawArgs.mode, name: rawArgs.name, date: rawArgs.date, items: rawArgs.items,
+      mode: rawArgs.mode, name: designed ? (typeof rawArgs.name === 'string' && rawArgs.name.trim() ? rawArgs.name : designed.name) : rawArgs.name, date: rawArgs.date, items: designed ? designed.items : rawArgs.items,
       today: activeSession.date,
       // A day more than six ahead is named with its date ("Monday 29 Nov"), so a wrong date shows on the card.
       dayName: d => daysBetween(activeSession.date, d) <= 6 ? dayNameOf(d)
@@ -5554,24 +5583,35 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       },
       profile: poolProfile, exclusions: exerciseExclusions,
       newId: () => `own-chat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+      said,
     })
     if (!offer.ok) return offer
     const p = offer.payload
     const todaySession = p.mode === 'start' && (todayResolved.day?.exercises.length ?? 0) > 0 ? todayResolved.day!.focus : null
+    // A DAY THAT HOLDS A PLAN SESSION ASKS WHICH HE MEANS (Builder E15, 10 Dec 2026, "no time for the gym tomorrow
+    // morning"): instead of it, through the day-swap road the "I'm doing X instead" card uses, or as well as it.
+    const onDay = p.mode === 'plan' && p.date ? sessionForDate({ date: p.date, plan: planForDate(p.date), moves: movesAround }) : null
+    const replaces = onDay && p.date && dayHasSession(onDay.day) && !(p.date === activeSession.date && activeSession.logs.length > 0)
+      ? { date: p.date, dayName: dayNameOf(p.date), focus: onDay.day!.focus }
+      : null
+    const dayWord = replaces ? (replaces.date === activeSession.date ? "today's" : replaces.date === addDays(activeSession.date, 1) ? "tomorrow's" : `${replaces.dayName}'s`) : ''
     return {
       ok: true,
       scopeKey: `${profile.id}:propose_own_workout:${p.mode}:${p.date ?? 'list'}:${p.name}`,
       preconditions: { mode: p.mode, date: p.date },
-      payload: p,
+      payload: { ...p, ...(replaces ? { replaces } : {}) },
       diff: {
         lead: ask(offer.lead),
         rows: offer.lines.map(line => { const [field, ...rest] = line.split(' · '); return { field, before: '', after: rest.join(' · ') } }),
         implications: [
           ...offer.warnings.map(text => ({ severity: 'warn' as const, text })),
           ...offer.notes.map(text => ({ severity: 'info' as const, text })),
+          ...(designed ? designed.notes.map(text => ({ severity: 'info' as const, text })) : []),
           ...(todaySession ? [{ severity: 'info' as const, text: `It's a separate workout: today's ${todaySession} stays on your plan.` }] : []),
-          { severity: 'info', text: p.mode === 'start' ? 'It goes on Exercise with the sets in the boxes; nothing is logged until you tick a set.' : p.date ? 'It shows on that day with a Start, and stays in your workouts.' : 'It stays in your workouts, ready to start on any day.' },
+          // WHAT IT DOES, NEVER HOW THE SCREEN WORKS (Builder E15: "sets in the boxes; nothing is logged until you tick").
+          ...(replaces ? [] : [{ severity: 'info' as const, text: p.mode === 'start' ? 'It starts on Exercise now.' : p.date ? `It's on ${p.date === activeSession.date ? 'today' : dayNameOf(p.date)}, ready to start.` : 'It stays in your workouts, ready for any day.' }]),
         ],
+        ...(replaces ? { editable: [{ field: 'scope', options: ['instead', 'alongside'], labels: { instead: `Instead of ${dayWord} ${replaces.focus}`, alongside: 'As well as it' } }] } : {}),
         reversible: true,
       },
     }
@@ -7783,7 +7823,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     if (!out.text || !mealRestrictionsOf(profile).some(r => ALLERGEN_RULES.includes(r))) return out
     // ...AND A FOOD IT SUGGESTS IS CHECKED AGAINST HIS RULES (5 Dec 2026, the AI testers' "Have the pizza" to a
     // coeliac): an outright "have it" becomes her sentence, a named food gets the label line (allergen-suggestions.ts).
-    const promised = withoutSafetyPromises(out.text).reply
+    // ...AND NO SENTENCE TELLS HIM A FOOD IS FREE OF HIS ALLERGEN (6 Dec 2026, T1's live run: "the rice noodles are
+    // gluten-free, so they fit your coeliac filter"): it goes, and the app's label line is said (allergen-free-claims.ts).
+    const promised = withoutAllergenFreeClaims(withoutSafetyPromises(out.text).reply, mealRestrictionsOf(profile)).reply
     return { ...out, text: withAllergenFoodsChecked(promised, mealRestrictionsOf(profile), allergiesOf(profile)).reply }
   }
   const processResponseChecked = async (result: ChatApiResponse, userSaid = ''): ReturnType<typeof processResponseInner> => {
@@ -8413,7 +8455,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         if (le.ok) built = { scopeKey: le.scopeKey, preconditions: le.preconditions, payload: le.payload as unknown as Record<string, unknown>, diff: le.diff }
         else refusal = le.reason
       } else if (result.proposal.kind === 'propose_own_workout') {
-        const ow = buildOwnWorkoutProposal(result.proposal.rawArgs ?? {})
+        const ow = buildOwnWorkoutProposal(result.proposal.rawArgs ?? {}, userSaid)
         if (ow.ok) built = { scopeKey: ow.scopeKey, preconditions: ow.preconditions, payload: ow.payload as unknown as Record<string, unknown>, diff: ow.diff }
         else refusal = ow.reason
       } else if (result.proposal.kind === 'propose_train_today') {
@@ -8708,7 +8750,13 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       }
       // A QUESTION GETS ITS ANSWER FIRST (his ruling 16 Nov 2026, "Answer, then offer"): the server sends the coach's
       // short answer only when he asked and it passed its checks; this side refuses one claiming a change all the same.
-      const answer = answerFirstText(result)
+      // ...AND A REST DAY IT NAMES ABOVE A MOVE IS ONE ON THE WEEK AFTER THE MOVE (6 Dec 2026, T1's live run: "a rest day
+      // before Monday's deadlifts" with Sunday and Monday both training). A wrong one drops the answer, never the offer.
+      const firstAnswer = answerFirstText(result)
+      const moved = proposalKind === 'propose_session_move' ? built.payload as { fromDate?: string; fromDayName?: string; toDayName?: string } : null
+      const answer = firstAnswer && moved?.fromDate && moved.fromDayName && moved.toDayName
+        && wrongRestDayClaim(firstAnswer, trainingDaysAfterMove(planForDate(moved.fromDate).filter(d => dayHasSession(d)).map(d => d.day), moved.fromDayName, moved.toDayName))
+        ? '' : firstAnswer
       const offerWords = describeProposalClientSide(pendingAction)
       return { text: answer ? `${answer}\n\n${offerWords}` : offerWords, pendingAction }
     }
@@ -8786,7 +8834,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       const claim = detectPlanClaim(result.reply ?? '')
       if (claim) {
         console.error('chat: model claimed a change on a turn that called no tool —', claim)
-        return { text: planClaimFloorText() }
+        // ON A SYMPTOM TURN THE SAFETY ADVICE IS THE ANSWER (T1's live run, 6 Dec 2026: "We're putting today's workout on
+        // pause" to a pregnant woman who felt dizzy): only the claim goes; the floor would have thrown the advice away.
+        const kept = SYMPTOM_WORDS.test(userSaid ?? '') ? withoutPlanClaims(result.reply ?? '') : ''
+        return { text: kept || planClaimFloorText() }
       }
     }
     // NOR MAY IT DESCRIBE A DAY THAT IS NOT HERS (1 Nov 2026, today-claim.ts): "since it's late in the
@@ -8943,7 +8994,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     // A NEWER OFFER OF THE APP'S OWN, MADE IN WORDS WITH BUTTONS (the conditioning week's "Add these to my plan"), is the
     // one a bare yes answers, never an older card further up (6 Dec 2026).
     const lastAssistantIdx = messages.map(m => m.role).lastIndexOf('assistant')
-    const newerWordOffer = !reply && lastAssistantIdx > answeredIdx && [...(messages[lastAssistantIdx]?.quickReplies ?? []), ...extractQuickReplies(messages[lastAssistantIdx]?.content ?? '')].includes(CONDITIONING_BUTTONS.add)
+    const newerWordOffer = !reply && lastAssistantIdx > answeredIdx && [...(messages[lastAssistantIdx]?.quickReplies ?? []), ...extractQuickReplies(messages[lastAssistantIdx]?.content ?? '')].some(isConditioningAdd)
     const openPendingIdx = newerWordOffer ? -1 : answeredIdx
     if (openPendingIdx !== -1) {
       // A yes that restates the card ("Yes, add it to Wednesday") is read against that card's own words.
@@ -9099,8 +9150,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     // A TYPED YES TO THAT OFFER IS THE SAME TAP (6 Dec 2026): "yes" or "yes, add them" under the app's conditioning answer
     // builds its card; it had gone to the coach, which carded one session for one day.
     const lastChips = lastCoach ? [...(lastCoach.quickReplies ?? []), ...extractQuickReplies(lastCoach.content)] : []
-    const conditioningAdd = !!lastCoach && lastChips.includes(CONDITIONING_BUTTONS.add)
-      && (userText === CONDITIONING_BUTTONS.add || (!reply && classifyConfirmationReply(userText, lastCoach.content) === 'confirm'))
+    const conditioningAdd = !!lastCoach && lastChips.some(isConditioningAdd)
+      && ((isConditioningAdd(userText) && lastChips.includes(userText)) || (!reply && classifyConfirmationReply(userText, lastCoach.content) === 'confirm'))
     try {
       const result: ChatApiResponse = cardioChip !== null
         ? { reply: '', proposal: { kind: 'propose_cardio_days', rawArgs: { days: cardioChip } } } as ChatApiResponse
@@ -9492,6 +9543,15 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     el.scrollIntoView({ block: 'center', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
     setFlashedKey(key)
     setTimeout(() => setFlashedKey(prev => (prev === key ? null : prev)), 1600)
+  }
+
+  /**
+   * "OFFER IT AGAIN" UNDER A CARD THAT TIMED OUT (Builder E15, his hotel report): his own request before the card goes
+   * again, so the offer is rebuilt against the day as it is now and checked at the tap like any other.
+   */
+  const offerAgainFor = (i: number): (() => void) | undefined => {
+    const asked = [...messages.slice(0, i)].reverse().find(m => m.role === 'user' && typeof m.content === 'string' && m.content.trim())?.content
+    return asked ? () => handleQuickReply(asked) : undefined
   }
 
   const handleQuickReply = (text: string) => {
@@ -10346,7 +10406,15 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       // own Bench never fills the plan's Bench row (it is a separate workout).
       const planSets = (id: string) => (todayResolved.day?.exercises ?? []).filter(e => getExerciseId(e.name) === id).flatMap(e => Array.from({ length: Number(e.sets) || 0 }, (_, k) => k + 1))
       const ok = !stale && !stopNow && applyOwnWorkout(profile.id, payload, getAppNow(profile.id).toISOString(), id => [...activeSession.logs.filter(l => (l.exercise_id ?? getExerciseId(l.exercise_name)) === id).map(l => l.set_number), ...planSets(id)])
-      receipt = ok ? { landed: [payload.mode === 'start' ? `${payload.name}: started, on Exercise` : `${payload.name}: saved${payload.date ? `, on ${payload.date === activeSession.date ? 'today' : dayNameOf(payload.date)}` : ''}`], failed: [] } : { landed: [], failed: [{ op: 'propose_own_workout', error: stale ? 'that was set up for yesterday; ask me again for today' : stopNow ?? "it didn't save on this phone" }] }
+      // "INSTEAD OF TOMORROW'S <session>" (Builder E15): the plan's session on that day is swapped for this workout through
+      // the "I'm doing X instead" road (marks the day, the plan itself untouched); a swap that does not save takes the
+      // workout back off, so he is never left with both and told one.
+      const swap: SwapForActivityPayload | null = ok && editedScope === 'instead' && payload.replaces
+        ? { date: payload.replaces.date, dayName: payload.replaces.dayName, activityName: payload.name, sessionFocus: payload.replaces.focus, durationMinutes: null, intensityRpe: null, activityPlanned: true }
+        : null
+      const swapped = swap ? (await executeSwapForActivity(profile, swap)).receipt.failed.length === 0 : true
+      if (ok && !swapped) undoOwnWorkout(profile.id, payload, getAppNow(profile.id).toISOString())
+      receipt = ok && swapped ? { ...(swap ? { insteadOf: swap } : {}), landed: [payload.mode === 'start' ? `${payload.name}: started, on Exercise` : swap ? `${swap.dayName}: ${payload.name} instead of ${swap.sessionFocus}` : `${payload.name}: saved${payload.date ? `, on ${payload.date === activeSession.date ? 'today' : dayNameOf(payload.date)}` : ''}`], failed: [] } : { landed: [], failed: [{ op: 'propose_own_workout', error: stale ? 'that was set up for yesterday; ask me again for today' : stopNow ?? (ok ? `couldn't swap ${swap?.dayName ?? 'that day'}; nothing was saved` : "it didn't save on this phone") }] }
       title = ok ? RECEIPTS['propose_own_workout'].done : RECEIPTS['propose_own_workout'].failed
       rows = ok ? receipt.landed.map(line => { const [label, ...rest] = line.split(': '); return { label, detail: rest.join(': ') } }) : []
       undoToken = ok ? row.id : undefined
@@ -11072,6 +11140,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         // A started workout goes only while nothing in it is logged; a saved one is removed everywhere.
         const back = undoOwnWorkout(profile.id, row.payload as unknown as OwnWorkoutPayload, getAppNow(profile.id).toISOString())
         if (!back.ok) return back.kept ? { refused: back.kept, keep: false } : { refused: RECEIPTS_UNDONE.failed, keep: true }
+        // ...and the plan's session goes back on its day when it was swapped out for it.
+        const insteadOf = (row.result as { insteadOf?: SwapForActivityPayload } | null)?.insteadOf
+        if (insteadOf && !(await undoSwapForActivity(profile.id, insteadOf))) return { refused: RECEIPTS_UNDONE.failed, keep: true }
         onLogsUpdated?.()
       } else if (row.kind === 'propose_train_today') {
         // Back to a rest day, only while nothing has been logged on the borrowed session: logged sets stay where they are.
@@ -11876,6 +11947,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
                                 onConfirm={scope => handleConfirmProposal(i, scope)}
                                 onReject={() => handleRejectProposal(i)}
                                 onAlternative={handleQuickReply}
+                                onOfferAgain={offerAgainFor(i)}
                                 bubble={facts => drawBubble(facts)}
                                 maxWidth={widest}
                               />

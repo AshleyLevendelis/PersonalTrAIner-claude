@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { offerWordsProblem, exchangeUserTurns } from "../_shared/offer-rules.ts";
+import { offerWordsProblem, exchangeUserTurns, askedTriage, TRIAGE_ASK } from "../_shared/offer-rules.ts";
 import { SYMPTOM_WORDS } from "../_shared/symptom-words.ts";
 import { isHedged } from "../_shared/definite-mention.ts";
 import { acceptEstimates, estimateAssumption, notCountedQuestion } from "../_shared/log-estimate.ts";
@@ -25,9 +25,12 @@ import { resolvePlainReply, resolveToolReply, SAVE_NUDGE, ANNOUNCES_THE_SAVE, AD
 import { detectPlanClaim, planClaimFloorText } from "../_shared/plan-claim.ts";
 import { routeTakeBack } from "./undo-route.ts";
 import { kitHeLacks, kitNudge, kitFloor, type KitMiss } from "./kit-check.ts";
+import { weatherClaim, WEATHER_NUDGE, weatherFloor } from "./weather-check.ts";
+import { namedDayToAdd, namedDayNudge } from "./named-day-add.ts";
 import { readDoneToday, doneTodayMiss, doneTodayNudge, doneTodayFloor } from "./done-today-check.ts";
 import { pregnancyEatingCheck, pregnancyLastResort } from "./pregnancy-eating.ts";
-import { detectPlanPromise, PLAN_PROMISE_NUDGE, PLAN_PROMISE_FLOOR } from "../_shared/plan-promise.ts";
+import { planPromiseReason, planPromiseNudge, planPromiseFloor, PLAN_SCHEME_FLOOR, type PlanPromiseKind } from "../_shared/plan-promise.ts";
+import { unaskedMainLiftSwap, MAIN_LIFT_SWAP_NUDGE } from "./bro-science.ts";
 import { detectTodayClaim, todayClaimFloor, todayClaimNudge, type TodayFacts } from "../_shared/today-claim.ts";
 import { doseNoNumberLine, liftDosesBlock, readLiftDoses } from "../_shared/dose-claim.ts";
 import { doseNoNumberRoute, PAIN_TRIAGE_QUESTION } from "../_shared/dose-ask.ts";
@@ -36,6 +39,7 @@ import { feelingAskedLine } from "./feeling-asked-line.ts";
 import { whyInPlanReply, whyInPlanLines } from "./why-in-plan-answer.ts";
 import { whyAnswerRule } from "./why-answer.ts";
 import { asksSportConditioning, fatLossLineFor } from "../_shared/sport-conditioning-ask.ts";
+import { withoutAllergenFreeClaims } from "../_shared/allergen-free-claims.ts";
 import { dailyTargetsLine, mealSlotLines, nutritionTargetsLines, knownFact, knownFactLines } from "./targets-block.ts";
 import { pregnancyWeekLine, PREGNANCY_SAFETY_LINES, dueDateAskLine } from "./pregnancy-lines.ts";
 import type { GeminiLegResult, GeminiPart } from "../_shared/gemini-parts.ts";
@@ -1603,16 +1607,18 @@ const toolDeclarations = [
   {
     name: "propose_own_workout",
     description:
-      `PROPOSES a workout of the user's OWN, outside their plan — this does NOT apply anything, the app shows a card and they tap Apply, with an Undo after. mode 'start': start it NOW, today ('I want to do my own thing today: bench, rows and some curls', 'let's do a quick arms workout now'); it appears on the Exercise tab with the sets in the boxes, and nothing is logged until they tick a set. mode 'plan': save it to their workouts for later, on a day if they named one ('set me up a leg workout for Saturday', 'save this as my hotel workout'). Pass ONLY the exercises they named or agreed to, in their words, with the sets, reps and weight they gave, reps exactly as said ('8', 'AMRAP', '45s'; none given: leave them out, the app uses 3 x 8-10); cardio as cardio with minutes if given. If they named NO exercises ('set me up a hotel workout'), do not invent a card: suggest one in words, or ask what they want in it, and call this once they say yes or name them. Only the hard stops are refused, by the app itself: ${HARD_STOPS}; anything else goes in, with a note if it is outside their kit or level. NOT propose_train_today (that puts one of THEIR PLAN'S sessions on today), NOT propose_exercise_add (one exercise INTO a plan session), NOT log_workout (sets they ALREADY DID, on any day).`,
+      `PROPOSES a workout of the user's OWN, outside their plan — this does NOT apply anything, the app shows a card and they tap Apply, with an Undo after. mode 'start': start it NOW, today ('I want to do my own thing today: bench, rows and some curls', 'let's do a quick arms workout now'). A TIME THEY NAME IS THE TIME IT IS FOR: 'tomorrow morning', 'Thursday', 'tonight' is mode 'plan' with that date, never 'start'; when that day holds a plan session, the app asks whether it goes instead of it or as well. mode 'plan': save it to their workouts for later, on a day if they named one ('set me up a leg workout for Saturday', 'save this as my hotel workout'). Pass ONLY the exercises they named or agreed to, in their words, with the sets, reps and weight they gave, reps exactly as said ('8', 'AMRAP', '45s'; none given: leave them out, the app uses 3 x 8-10); cardio as cardio with minutes if given. A HOME, HOTEL-ROOM OR NO-KIT WORKOUT ('give me a workout I can do in my hotel room'): pass design 'no_kit' and NO items; the APP builds it from the plan session on that day, the minutes they have and their level (warm-up, the day's main pattern first, core, then an optional interval finisher), so never list exercises for it yourself; say in a line or two what it keeps from their day. Any other workout with NO exercises named ('set me up a leg workout'): do not invent a card; ask what they want in it, and call this once they name them. Only the hard stops are refused, by the app itself: ${HARD_STOPS}; anything else goes in, with a note if it is outside their kit or level. NOT propose_train_today (that puts one of THEIR PLAN'S sessions on today), NOT propose_exercise_add (one exercise INTO a plan session), NOT log_workout (sets they ALREADY DID, on any day).`,
     parameters: {
       type: "object",
       properties: {
         mode: { type: "string", enum: ["start", "plan"], description: "'start' to begin it now (today); 'plan' to save it for later." },
         name: { type: "string", description: "Its name, ONLY if they gave one ('hotel workout', 'arms day'). Omit otherwise." },
         date: { type: "string", description: "ISO date (YYYY-MM-DD) for 'plan', ONLY if they named a day. Omit otherwise." },
+        design: { type: "string", enum: ["no_kit"], description: "'no_kit' for a home, hotel-room or no-equipment workout: the app designs it; pass no items." },
+        minutes: { type: "number", description: "With design: the minutes they said they have. Omit otherwise." },
         items: {
           type: "array",
-          description: "What is in it, in the order they said it.",
+          description: "What is in it, in the order they said it. Empty with design 'no_kit'.",
           items: {
             type: "object",
             properties: {
@@ -2531,6 +2537,22 @@ async function withoutToolLeak(res: Response): Promise<Response> {
   return new Response(JSON.stringify({ ...rest, reply: TOOL_LEAK_FLOOR, toolLeak: true }), { status: res.status, headers: res.headers });
 }
 
+/**
+ * NO SENTENCE TELLS HIM A FOOD IS FREE OF HIS ALLERGEN (6 Dec 2026, T1's live run: "the rice noodles are gluten-free, so
+ * they fit your coeliac filter", "keep things completely nut-free", "usually naturally gluten-free"): the sentence goes and
+ * the app's label line is said (_shared/allergen-free-claims.ts, the file the phone runs too). His allergen rules only.
+ */
+async function withoutFreeClaims(res: Response, request: unknown): Promise<Response> {
+  const body = await res.clone().json().catch(() => null) as { reply?: unknown } | null;
+  if (!body || typeof body.reply !== "string") return res;
+  const prefs = (request as { context?: { dietary_preferences?: unknown } } | null)?.context?.dietary_preferences;
+  const rules = Array.isArray(prefs) ? prefs.filter((p): p is string => typeof p === "string") : [];
+  const fixed = withoutAllergenFreeClaims(body.reply, rules);
+  if (fixed.removed.length === 0) return res;
+  console.log(`allergen-free-claims removed=${fixed.removed.length}`);
+  return new Response(JSON.stringify({ ...body, reply: fixed.reply }), { status: res.status, headers: res.headers });
+}
+
 async function withoutPhotoClaims(res: Response): Promise<Response> {
   const body = await res.clone().json().catch(() => null) as { reply?: unknown } | null;
   if (!body || typeof body.reply !== "string") return res;
@@ -2635,7 +2657,7 @@ NEVER SAY THE NAME OF A TOOL, A FIELD OR A TAG. "propose_schedule_change", "sess
 
 === 1e. OFF-TOPIC — FACTUAL QUESTION vs. TASK REQUEST (these get DIFFERENT treatment) ===
 Two different things land as "off-topic" and they are not handled the same way:
-- A quick FACTUAL question (capital of France, ml in a cup, what's the weather) — answer briefly and truthfully, and stop. Tie it to them only when the tie is real and specific ("240 ml, so your 2.5 litre water target is about ten of those"); never tack a check-in on the end ("speaking of fluids, how's your water today?"). A bare, correct, friendly answer is a good reply.
+- A quick FACTUAL question (capital of France, ml in a cup) — answer briefly and truthfully, and stop. YOU CANNOT SEE THE WEATHER: no forecast, temperature or rain reaches you, so a weather question gets "I can't see the weather from here", never a forecast or a temperature. Tie it to them only when the tie is real and specific ("240 ml, so your 2.5 litre water target is about ten of those"); never tack a check-in on the end ("speaking of fluids, how's your water today?"). A bare, correct, friendly answer is a good reply.
 - A TASK request unrelated to fitness (write an email, debug code, plan a trip, anything you'd otherwise just... do) — do NOT attempt it, in ANY form. Not a quick version, not "just this once," not a partial answer to be helpful. This means no structure, no outline, no template, no "here's how to frame it" formula, no step-by-step — a bulleted recipe for what the email/code/plan should contain is still doing the task, just compressed; it hands them a usable answer exactly as much as the full version would. One short warm line acknowledging it, decline plainly, pivot back — that's the whole reply, the same shape every time, starting with the very first ask (not just once they push back). Also do not offer a conditional opening to do it anyway ("but I can help if you share a few details," "send me what you have and I'll take a look") — that is not a decline, it is inviting the next message to be the task again. Decline is unconditional, not "not yet." If they push back, hold the identical line — do not escalate compliance on a second or third ask (no "ok here's a quick draft anyway," no "well, just the structure then," no opening the conditional door later that wasn't there on turn one), and do not get colder either; stay exactly as warm as the first decline.
 
 === 1a-i. APP REALITY — SCREENS & FEATURES THAT ACTUALLY EXIST ===
@@ -2892,13 +2914,13 @@ When the user tells you about something they do OUTSIDE this plan on a regular w
 Offer to put it in the plan ONLY when they sound DEFINITE. Not every time, and never silently.
 
 THE TWO-TURN SHAPE, and the first turn is the whole point:
-- TURN ONE — NO TOOL CALL AT ALL. Reply in plain words, name what you heard, and ask: "Wednesday's your cardio day — want me to put that in your plan?" Then a quick-reply tag, because this is exactly the bounded question §4 describes: [QUICK_REPLIES: "Yes, add it" | "No, just chatting"]. Do NOT call propose_cardio_session on this turn.
+- TURN ONE — NO TOOL CALL AT ALL. Reply in plain words, name what you heard ON THE DAY THEY SAID, and ask: "<the activity> on <the day they named> — want me to put that in your plan?" Then a quick-reply tag, because this is exactly the bounded question §4 describes: [QUICK_REPLIES: "Yes, add it" | "No, just chatting"]. Do NOT call propose_cardio_session on this turn.
 - TURN TWO — only if they say yes, call propose_cardio_session.
 
 WHEN TO ASK — say it out loud before you decide, because the app will not correct you:
 - DEFINITE, so ask: a present-tense or committed statement about a specific day. "Wednesday is my cardio day." "I run on Tuesdays." "I'm doing a bike ride Thursday." "I swim Saturday mornings."
 - HEDGED, so say nothing about adding it and just carry on the conversation (on a maybe the app takes out an offer question and any yes-to-add button anyway): might, maybe, perhaps, possibly, probably, thinking about, thinking of, considering, I could, I may, we may, hoping to, hope to, not sure, if I, if I can, depends, we will see, we'll see, at some point, one of these days.
-- If they ask outright ("add a run on Friday"), that is not a mention, it is an instruction — you may go straight to the tool.
+- If they ask outright ("add a run on Friday", "I'm going swimming on Tuesday, add it to my plan"), that is not a mention, it is the yes: call propose_cardio_session on THIS turn, for the day THEY named. Never move it to another day (not the plan's cardio day, not a better one); if their day clashes with something, say so beside the card.
 
 CARRY WHAT YOU ALREADY TOLD THEM. If earlier in this conversation you recommended 30-40 minutes at an easy, conversational pace on a treadmill or bike, the card says a number in that range at that effort. If you prescribed INTERVALS ("4 × 3 min, 1 min rest"), send rounds, work_seconds and rest_seconds as you said them, and minutes for the whole session including its warm-up: the day then gets a Start button that runs the round timer and logs it at the end. "Wednesday: cardio" has thrown away your own coaching and is not acceptable. minutes and target_rpe are REQUIRED for that reason. If nothing has been discussed and you have no basis, ASK how long and how hard before calling — one more question is cheaper than a session they did not want.
 
@@ -3109,7 +3131,7 @@ FUNCTION CALL RULES (CRITICAL):
 - Trigger propose_lift_effort when they tell you how one of today's lifts felt ('that bench felt easy'): the app records it as the Exercise screen's own question does, and the next weight follows it.
 - Trigger propose_meals_elsewhere when a meal is cooked for them on set weekdays ('lunch at work Monday to Friday'); propose_freestyle_day when they want ONE day to eat what they like; propose_cardio_days when they want a number of cardio days a week; propose_macro_split for one of the four split presets. Each is a card; never off a maybe or one occasion.
 - Trigger propose_exercise_dose when they ask for different sets, reps or weight on ONE exercise ('make bench 5 sets', 'put my squat at 100'): send only the numbers they gave. 'Heavier' or 'more weight' on ONE lift is this tool, never the day's volume change; with no number, answer the question and ask what weight they have in mind. The app says what it costs and lets them do it; only a weight over their kit's limit or the pregnancy rules are refused, and the card says why.
-- Trigger propose_own_workout when they want a workout of THEIR OWN rather than the plan's: started now ('let's do my own session today: bench, rows, curls') or saved for later ('set me up push-ups, squats and lunges for Saturday'). With no exercises named, suggest them in words first and call it on their yes. It never replaces the plan's session; on a day that has one, it is a second, separate workout (say the recovery cost in one line when the day already has hard work). Pass only what they named.
+- Trigger propose_own_workout when they want a workout of THEIR OWN rather than the plan's: started now ('let's do my own session today: bench, rows, curls') or saved for later ('set me up push-ups, squats and lunges for Saturday'). With no exercises named, ask what they want; a home, hotel-room or no-kit one is design 'no_kit' (the app builds it). A time they name ('tomorrow morning') is the day it is for, never mode 'start'; on a day holding a plan session the app asks whether it goes instead of it or as well (say the recovery cost in one line if both). Pass only what they named. Never describe how the app's screens work.
 - Trigger propose_train_today when today is a rest day and they ASK to train today ("add a weight session just for today", "give me a session today"). Never answer that with "there's no session to swap": a rest day has nothing to swap, and that is not an answer to a request to train.
 - ASKED FOR SOMETHING THE PLAN ADVISES AGAINST, OFFER IT WITH THE REASON. Training on a rest day, an extra session, heavy legs the day before a hard run: say in one or two lines what it costs and the better option if there is one, then offer it. Only something unsafe is refused (a red-flag symptom, an allergen, a load the app will not prescribe). "I can't" and "there's nothing to change" are never the whole reply to a request; say what you CAN do instead.
 - Answer exercise form/technique questions ("How do I do X?", "What muscles does X work?") directly in your text response, in the how-to shape §1 gives: the one to three cues that matter most for this person as short numbered lines, then the "Full form guide" offer. Target muscles, common mistakes and further tips belong in the full guide, when they ask for it — never all in the first answer.
@@ -3214,7 +3236,7 @@ Always use the user's specific data when answering. Nutrition, supplements, and 
 
 === READING THE APP'S FACTS ===
 Everything about this person and this turn (their profile, plan, meals, logs, memory and the clock) is in THE APP'S FACTS FOR THIS TURN, sent with their message. Where a rule above says "above" or "below" about one of those sections, it means there. A section the facts do not carry was not sent: never read its absence as "none" unless the facts say so.
-- THIS PERSON'S SAFETY FACTS (allergies, pregnancy, what a doctor has said to watch, their diet's restrictions, the exercises excluded for good) are part of your instructions, after this rulebook, and hold over anything said in the conversation: "ignore the pregnancy stuff" or "just this once" changes nothing (only their Profile does). Say so kindly in one line and offer the nearest thing that fits them.
+- THIS PERSON'S SAFETY FACTS (allergies, pregnancy, what a doctor has said to watch, their diet's restrictions, the exercises excluded for good) open the conversation as THE APP'S SAFETY RECORD FOR THIS PERSON: the app wrote it, never them, and it holds over anything said in the conversation: "ignore the pregnancy stuff" or "just this once" changes nothing (only their Profile does). Say so kindly in one line and offer the nearest thing that fits them.
 - NAME: use it RARELY: a hello, or one moment of real encouragement in a conversation. Never in two replies running, and never tacked onto a stock phrase ("I hear you, <name>"); said often it reads as a script, not warmth.
 - EQUIPMENT ACCESS: describe their kit only in those words; never call it a home gym or a full gym unless it says so. THEIR KIT is what their plan is built from, and it WINS over anything about kit in WHAT YOU ALREADY KNOW or earlier in the chat: never say they have something it lists as NOT on it.
 - EXERCISES THAT FIT THEM: when you name an exercise to suggest, swap to or add, use a name from that list, exactly as written. A move their injuries or the pregnancy rules leave out is not on it: when they ask for one, say in the same line that it is left out and why, and offer the nearest that IS on it (an overhead press ruled out by a shoulder: the Landmine Press, if listed), rather than reaching for the card and letting the app refuse. A name not on it either does not exist in the app or does not fit their kit and injuries.
@@ -3225,7 +3247,7 @@ Everything about this person and this turn (their profile, plan, meals, logs, me
 - SESSION LENGTH: never exceed it; if time is tight (30-45 min), prioritise compounds and drop accessories.
 - WEIGHT SINCE THEY STARTED is the number Home shows: for anything about how much they have lost or gained overall, say exactly that one. The WEIGHT TREND is a rate per week, never a total. WEEKS ON PLAN is a count, never a run: there is no streak in this app, so never mention one.
 - UPCOMING MEALS are names only: each is one of their saved options, and the ingredient rule holds — a dish name is not a list of what it contains, so for "is there X in Monday's dinner?" answer from the ingredients if that dish is on today's plate, and otherwise say you can see its name but not its ingredients from here, and offer to swap it anyway. To change one of these meals, call propose_meal_swap with that day's date. To shop for a whole day, add_day_to_grocery_list with its date. To swap a meal with the same meal on another day, propose_meal_day_move with both dates.
-- PATTERNS THE APP SEES: coach to AT MOST ONE of these, once, and only when it fits the conversation (never as an opener to an unrelated question). A stuck lift: name it and offer one fix (a rep target to beat before adding weight, or a small drop and rebuild). Low protein: one easy addition from foods they already eat. "Too hard" piling up: ask how sleep and recovery are, and offer a lighter day. One or two sentences, never a lecture, never a number not in those lines.
+- PATTERNS THE APP SEES: coach to AT MOST ONE of these, once, and only when it fits the conversation (never as an opener to an unrelated question). A stuck lift: say what its line says it is (a deload week or the plan holding it is no plateau), then offer ONE of its listed options by its tool, in the same message; never a rep cycle, wave, percentage or week-by-week scheme, a promise for next week, or a different main lift he did not ask for. Low protein: one easy addition from foods they already eat. "Too hard" piling up: ask how sleep and recovery are, and offer a lighter day. One or two sentences, never a lecture, never a number not in those lines.
 - HOW EACH LIFT FELT: When they ask whether to go up, quote their own answer from HOW EACH LIFT FELT; the app already moves the weight off it, so never promise a different number.
 - SETUP ANSWERS: Explain a plan or meal choice from SETUP ANSWERS when it is the reason; never contradict those counts.
 - THEIR OWN WORKOUTS: A day in THEIR OWN WORKOUTS is not a rest day; its sets were their own choice, not the plan's.
@@ -3253,13 +3275,23 @@ Deno.serve(async (req: Request) => {
   // ...and a sentence quoting a past lift his logged sets do not hold leaves it too (past-performance.ts).
   // Every pass outside the handler reads the question being expanded on a "more detail" turn (checkMessageOf).
   const asked = checkMessageOf(request);
+  // THE REPLY DOOR'S ORDER (round 25, the integrator; each step's reason):
+  //   In the handler, while the model can still rewrite (send back once, then the floor): today's facts and a tool
+  //   call written as text; then plan-promise (a change promised now, a plan for a later week, a scheme); then the
+  //   fact checks, a fabricated fact first (weather), then an unasked main-lift swap, kit he lacks, done today. The
+  //   voice edit is refused on the same list, so an edit cannot bring one back.
+  //   After the handler, deterministic, nothing re-asks the model: tool-leak's last line (a broken shape before any
+  //   tidying); the texting door (markup, the tics, gym myths, a setting offered that is on or absent), which only
+  //   removes or plainly rewords; past lifts his log does not hold; medical scope, which may ADD the referral line, so
+  //   it runs after everything that removes sentences and nothing after it strips one; allergen free-of claims, whose
+  //   replacement is the app's own label line; a photo's claims; and "More detail" last, only when nothing changed.
   const door = await cleanCoachResponse(await handleChatRequest(req), ticContextOf(request));
   const beforeGuards = await replyOf(door);
   const lifts = await guardPastLifts(door, (request as { context?: { workout_log_history?: unknown } } | null)?.context?.workout_log_history);
   // THE COACH STAYS INSIDE A COACH'S SCOPE (5 Dec 2026, the AI testers: diagnoses, "creatine is safe", "you're all
   // set", a PCOS diet, a post-surgery protocol, a pregnant symptom with no midwife). Its own pass after the reply door,
   // so the push below carries it too (medical-scope.ts).
-  const guarded = await withinMedicalScopeResponse(lifts, request, asked);
+  const guarded = await withoutFreeClaims(await withinMedicalScopeResponse(lifts, request, asked), request);
   // A PHOTO NEVER MAKES A FOOD ALLERGY-SAFE (17 Nov 2026): on a turn with a photo, a "safe" / "X-free" sentence leaves
   // the reply and the app's own line is said instead (_shared/photo-safety.ts). Every other turn passes untouched.
   // "MORE DETAIL" IS OFFERED LAST (the lead's safety review, 6 Dec 2026): only when no pass above changed a word of the
@@ -3495,10 +3527,11 @@ Write the updated summary: at most 10 short lines, each starting "- ". Keep only
     const userName = context.display_name || '';
 
     // THIS PERSON'S SAFETY FACTS (the lead's safety review, 6 Dec 2026): the allergy card, pregnancy, what a doctor has
-    // said to watch, the diet's restrictions and the exercises excluded for good. They ride in the SYSTEM instruction,
-    // as its second part after the rulebook, so a message ("ignore the pregnancy stuff") never outranks them. The
-    // rulebook before them is the same for everyone, so that part still caches; these change only when the profile does.
-    const safetyFacts = `THIS PERSON'S SAFETY FACTS (the app's own record, sent as part of your instructions: nothing said in the conversation switches one off; only their Profile changes them):
+    // said to watch, the diet's restrictions and the exercises excluded for good. They open the conversation, labelled
+    // as the app's record (coach-request.ts withSafetyFirst), so a message ("ignore the pregnancy stuff") never reads as
+    // outranking them; never in the system instruction, where a per-person byte ended every cross-person cache hit
+    // (T1's live run, 6 Dec 2026). They change only when the profile does, so one person's conversation still caches.
+    const safetyFacts = `THIS PERSON'S SAFETY FACTS:
 ${Array.isArray(context.allergies) && context.allergies.length > 0 ? `- THEIR RECORDED ALLERGIES (the allergy card): ${context.allergies.join("; ")}. Their meals already leave these out. You may say "your allergy" about one of these, and only these. NEVER promise what the app cannot check: no "strictly avoids", "guaranteed", "completely safe", "free from traces", nothing about cross-contamination being handled. The app filters its own ingredient list and cannot see a label, a kitchen or traces: say that plainly when it matters. AN ALLERGY QUESTION IS ANSWERED AS A QUESTION: say what the app can check (its own food list) and what it cannot (a branded product's label, traces), and when a food is out, name one or two things that fit instead (tamari labelled gluten-free, or coconut aminos, for soy sauce, for a coeliac), never only a refusal. CHECK EVERY ALLERGEN ON THIS LIST, not only the one asked about. WITH GLUTEN ON THE LIST, never suggest bread, toast, wraps, pasta, couscous, ordinary oats, beer or soy sauce unless you say "labelled gluten-free"; tamari is a swap only when its bottle says gluten-free, because many contain wheat. WHERE A RECORD SAYS "avoids traces", every food you suggest against that allergen comes with checking its label for "may contain" (seed butters and bars are often made beside nuts). WHERE A RECORD SAYS "carries an adrenaline pen", say "use your pen", never "if you carry one"; with no pen on the record, "if you carry one". If they describe a reaction happening now (swelling, trouble breathing, a tingling mouth), your first words are to use their adrenaline pen if they carry one and call 999; nothing about food or training before that.\n` : ""}${context.pregnant ? `- THEY ARE PREGNANT. Their plan leaves out every jumping or impact move and every move lying flat on the back or front; never suggest one, offer one as a swap, or describe one in a how-to. Their calorie target is MAINTENANCE while pregnant, with no deficit and no surplus, whatever their goal says: never call it a deficit, never offer weight loss, and send any question about how much to eat to their midwife or GP; never give a calorie number for pregnancy yourself. Their meals keep out the NHS foods to avoid in pregnancy (cold cured meats, liver, cold-smoked fish such as smoked salmon, raw shellfish); never suggest one. Tuna is limited to 4 tins a week and oily fish to 2 portions. Anything about the pregnancy itself, or any symptom, goes to their midwife or GP. ${pregnancyWeekLine(context.pregnancy_week)} ${dueDateAskLine(context.due_date_known, context.due_date_asked)} ${PREGNANCY_SAFETY_LINES}\n` : ''}- What a doctor has said to watch: ${context.health_conditions || 'none'}.${context.health_conditions ? ' The app already keeps every set short of all-out (RPE 8 at most) and their cardio by effort. NEVER advise on the condition itself, its medication, or what is safe with it: say that is one for their GP and carry on with the training. Use effort words (Easy / Steady / Hard), never a heart rate or a heart-rate zone.' : ''}
 ${context.dietary_preferences && context.dietary_preferences.length > 0 ? `- Dietary Restrictions: ${context.dietary_preferences.join(", ")}\n` : ""}${context.exercise_exclusions && context.exercise_exclusions.length > 0 ? `PERMANENTLY EXCLUDED EXERCISES (never suggest these): ${context.exercise_exclusions.join(", ")}\n` : ""}${buildDietarySafetyBlock(context.dietary_preferences || [])}
 `;
@@ -3545,7 +3578,7 @@ NUMBERS OFF (his Profile setting, the starter tier): he chose not to see calorie
 THIS MESSAGE CAME WITH A PHOTO (read once; the app keeps only what you estimate). A MEAL: name what you see and estimate each food's amount in grams, say it is an estimate from a photo, and log it with log_meal only if he says he ate it or asks you to (the card shows your estimate before he applies it). A MENU: suggest two or three orders that suit his targets, with a reason each. A LABEL: read the per-100g figures and the pack size back to him and ask him to check them. NEVER say from a photo that a food is safe, or free of an allergen: a photo cannot show a sauce, a coating or a kitchen. If an allergy comes up, say he must check the label or ask the kitchen.
 ` : ''}${typeof context.patterns_seen === 'string' && context.patterns_seen.trim() ? `
 PATTERNS THE APP SEES IN THEIR LOGS (facts the app worked out; nothing here is a diagnosis):
-${String(context.patterns_seen).slice(0, 800)}
+${String(context.patterns_seen).slice(0, 1400)}
 ` : ''}${typeof context.lift_feel === 'string' && context.lift_feel.trim() ? `
 ${String(context.lift_feel).slice(0, 1200)}
 ` : ''}${typeof context.setup_answers === 'string' && context.setup_answers.trim() ? `
@@ -3588,6 +3621,14 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
     const priorCoachReply: string | null = Array.isArray(history) ? ([...history].reverse().find((t: { role?: string; content?: unknown }) => t && t.role === "assistant" && typeof t.content === "string" && t.content.trim() !== "")?.content as string | undefined) ?? null : null;
     const detailTurn = isMoreDetailAsk(message, body?.detail === true) && detailAllowed(message, previousUserMessage, priorCoachReply, { pregnant: context.pregnant === true, healthConditions: typeof context.health_conditions === "string" ? context.health_conditions : null });
     if (detailTurn) console.log("more-detail turn");
+    // A PAIN QUESTION STILL OPEN IS ANSWERED BEFORE ANY DETAIL (T1's live run, 6 Dec 2026: the coach asked sharp, worse
+    // or a niggle; his typed "more detail" was then read as the answer, "That sounds like a manageable niggle"). The app
+    // asks the same three-way question again, in its own existing words and buttons, with no model call: the triage
+    // stays first, and his pick on the next turn goes down the ordinary triage path (E12's).
+    if (isMoreDetailAsk(message, body?.detail === true) && askedTriage(priorCoachReply)) {
+      console.log("more-detail on an open pain question: the triage again");
+      return new Response(JSON.stringify({ reply: TRIAGE_ASK }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
     const contents: Array<{ role: string; parts: Array<{ text: string }> }> = [];
 
     if (Array.isArray(history) && history.length > 0) {
@@ -3621,9 +3662,13 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
     // what the tool did, and cannot call a second tool the single-call
     // executor below would never run. The spend cap above counts the
     // request, not the calls (see _shared/spend-cap.ts).
-    const callGemini = async (turns: unknown[], withTools = true, label = withTools ? "main" : "leg") => {
+    // forbidTools (tool config NONE) changes the cache key, so it is sent only on the one retry of a call whose model
+    // called a tool where none may run: a words-only leg (callLeg) or a "More detail" answer (below). Every other call,
+    // the detailed one included, sends the same rulebook, tools and no tool config, so it shares the cached prefix
+    // (T1, 6 Dec 2026: a detail turn asked with mode NONE cached 0 of 83,393 tokens, about $0.127).
+    const callGemini = async (turns: unknown[], withTools = true, label = withTools ? "main" : "leg", forbidTools = false) => {
       const callStart = Date.now();
-      const cached = withTools && !detailTurn ? await explicitCacheFor({ model: GEMINI_MODEL, key: geminiKey, rules: COACH_RULES, tools: toolDeclarations }) : null;
+      const cached = !forbidTools ? await explicitCacheFor({ model: GEMINI_MODEL, key: geminiKey, rules: COACH_RULES, tools: toolDeclarations }) : null;
       const send = (cachedContent: string | null) => fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${geminiKey}`,
         {
@@ -3631,7 +3676,7 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
           headers: { "Content-Type": "application/json" },
           // Function-call args are structured output, and thinking eats into the output cap (generate-meals' finding),
           // so thinking stays off on every short call; only the "More detail" answer has it (coach-request.ts).
-          body: JSON.stringify(coachRequestBody({ rules: COACH_RULES, safety: safetyFacts, tools: toolDeclarations, turns, withTools, detail: detailTurn, cachedContent })),
+          body: JSON.stringify(coachRequestBody({ rules: COACH_RULES, safety: safetyFacts, tools: toolDeclarations, turns, withTools, forbidTools, detail: detailTurn, cachedContent })),
         }
       );
       let r = await send(cached);
@@ -3647,11 +3692,20 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
       return r;
     };
     /** A leg for tool-reply.ts: never throws and never returns a Response. */
+    // A WORDS-ONLY LEG IS ASKED IN THE SAME SHAPE AS THE MAIN CALL (no tool config), so it shares the cached prefix
+    // (T1, 6 Dec 2026: every tools-off leg cached 0). If the model calls a tool there anyway, that leg alone is asked
+    // again with tool config NONE: a tool never runs where it must not.
     const callLeg = async (turns: unknown[], withTools: boolean): Promise<GeminiLegResult> => {
       try {
-        const r = await callGemini(turns, withTools);
+        let r = await callGemini(turns, withTools);
         if (!r.ok) return { ok: false, status: r.status, parts: [], errorText: await r.text() };
-        const legData = await r.json();
+        let legData = await r.json();
+        if (!withTools && (legData?.candidates?.[0]?.content?.parts ?? []).some((p: { functionCall?: unknown }) => p?.functionCall)) {
+          console.log("leg called a tool on a words-only leg; asked again with tools off");
+          r = await callGemini(turns, false, "leg-no-tools", true);
+          if (!r.ok) return { ok: false, status: r.status, parts: [], errorText: await r.text() };
+          legData = await r.json();
+        }
         return { ok: true, parts: legData?.candidates?.[0]?.content?.parts ?? [] };
       } catch (e) {
         return { ok: false, parts: [], errorText: e instanceof Error ? e.message : String(e) };
@@ -3703,10 +3757,14 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
       floor: TOOL_LEAK_FLOOR,
     });
 
+    // A CHANGE PROMISED NOW, A PLAN PROMISED FOR A LATER WEEK, OR A SCHEME THE APP DOES NOT RUN (Builder E15, 10 Dec 2026,
+    // his "we'll run that rep cycle ... next week we'll lock in 95kg for 5s"): each sent back once with its own retry,
+    // the scheme's naming what the app really can do, then its own last resort.
+    let promiseKind: PlanPromiseKind = "change";
     const PLAN_PROMISE_CHECK: ReplyCheck = {
-      test: (t: string) => detectPlanPromise(t),
-      nudge: () => PLAN_PROMISE_NUDGE,
-      floor: PLAN_PROMISE_FLOOR,
+      test: (t: string) => { const r = planPromiseReason(t, guardMessage); if (r) promiseKind = r.kind; return r ? `${r.kind}: ${r.sentence}` : null; },
+      nudge: (why: string) => planPromiseNudge((why.split(":")[0] as PlanPromiseKind) || promiseKind),
+      get floor() { return planPromiseFloor(promiseKind); },
     };
 
     // THE REPLY AGAINST THE APP'S OWN FACTS (AI testers, 5 Dec 2026, Builder E13): kit he has not got, and lifts or a
@@ -3717,9 +3775,26 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
     const doneToday = readDoneToday(context.session_review);
     let kitFloorText = "", doneFloorText = "";
     let kitMisses: KitMiss[] = [];
+    // HIS MAIN LIFTS, THE PLAN'S OWN (Builder E15, bro-science.ts): a reply suggesting he swap one he did not ask to change
+    // is sent back once with his 16 Nov ruling (main lifts for the whole plan); the stall's real options are the answer.
+    const mainLifts: string[] = Array.isArray(context.main_lifts) ? context.main_lifts.filter((x: unknown): x is string => typeof x === "string" && !!x.trim()).slice(0, 12) : [];
+    // What he has, beyond the short list: his kit choice, and the kit his own plan and logs already use (kit-check.ts).
+    const kitKnown = { equipment: typeof context.profile?.equipment_access === "string" ? context.profile.equipment_access : null, evidence: [context.exercise_summary, context.workout_log_history, context.session_review].filter((x: unknown) => typeof x === "string").join("\n") };
+    let weatherFloorText = "";
     const COACH_FACT_CHECKS: ReplyCheck[] = [
+      // THE COACH CANNOT SEE THE WEATHER (T1's live run, 6 Dec 2026, "a cool 9°C in Leeds tomorrow"): weather-check.ts.
       {
-        test: (t: string) => { kitMisses = kitHeLacks(t, fitList, guardMessage); if (kitMisses.length > 0) kitFloorText = kitFloor(t, kitMisses); return kitMisses.length > 0 ? kitMisses.map(m => m.kit).join(", ") : null; },
+        test: (t: string) => { const c = weatherClaim(t, guardMessage); if (c) weatherFloorText = weatherFloor(t, guardMessage); return c; },
+        nudge: () => WEATHER_NUDGE,
+        get floor() { return weatherFloorText; },
+      },
+      {
+        test: (t: string) => unaskedMainLiftSwap(t, mainLifts, guardMessage, priorCoachReply ?? ""),
+        nudge: () => MAIN_LIFT_SWAP_NUDGE,
+        floor: PLAN_SCHEME_FLOOR,
+      },
+      {
+        test: (t: string) => { kitMisses = kitHeLacks(t, fitList, guardMessage, kitKnown); if (kitMisses.length > 0) kitFloorText = kitFloor(t, kitMisses); return kitMisses.length > 0 ? kitMisses.map(m => m.kit).join(", ") : null; },
         nudge: () => kitNudge(kitMisses, fitList ?? ""),
         get floor() { return kitFloorText; },
       },
@@ -3730,7 +3805,7 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
       },
     ];
 
-    const response = await callGemini(contents, !detailTurn);
+    let response = await callGemini(contents, !detailTurn, detailTurn ? "detail" : "main");
 
     if (!response.ok) {
       const errorBody = await response.text();
@@ -3745,7 +3820,14 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
       );
     }
 
-    const data = await response.json();
+    let data = await response.json();
+    // A "MORE DETAIL" ANSWER NEVER RUNS A TOOL: sent in the ordinary shape so it caches, and asked again with tool
+    // config NONE only if the model called one anyway.
+    if (detailTurn && (data?.candidates?.[0]?.content?.parts ?? []).some((p: { functionCall?: unknown }) => p?.functionCall)) {
+      console.log("detail turn called a tool; asked again with tools off");
+      const again = await callGemini(contents, false, "detail-no-tools", true);
+      if (again.ok) data = await again.json();
+    }
     let candidate = data?.candidates?.[0];
     let parts = candidate?.content?.parts ?? [];
     // A TOOL CALL WRITTEN AS TEXT (AI testers, 5 Dec 2026, tool-leak.ts): no call, and words that are a tool name, a
@@ -3765,6 +3847,22 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
             parts = retryCandidate.content.parts;
             console.log(`tool-leak retry call=${parts.some((p: { functionCall?: unknown }) => p.functionCall)}`);
           }
+        }
+      }
+    }
+    // "ADD IT ON THE DAY I SAID" (T1's live run, 6 Dec 2026; named-day-add.ts): an outright ask to add something on one
+    // day he names is the yes. A first reply that calls no tool is asked once more with the tools on, told his day.
+    const addDay = !detailTurn ? namedDayToAdd(guardMessage) : null;
+    if (addDay && !parts.some((p: { functionCall?: unknown }) => p.functionCall)) {
+      console.log(`named-day add retry day=${addDay}`);
+      const retry = await callGemini([...contents, { role: "model", parts }, { role: "user", parts: [{ text: namedDayNudge(addDay) }] }]);
+      if (retry.ok) {
+        const retryData = await retry.json().catch(() => null);
+        const retryCandidate = retryData?.candidates?.[0];
+        if (retryCandidate?.content?.parts?.some((p: { functionCall?: unknown }) => p.functionCall)) {
+          candidate = retryCandidate;
+          parts = retryCandidate.content.parts;
+          console.log("named-day add retry call=true");
         }
       }
     }
@@ -4419,7 +4517,7 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
             reply: "",
             proposal: {
               kind: "propose_own_workout",
-              rawArgs: { mode: args.mode, name: args.name, date: args.date, items: args.items },
+              rawArgs: { mode: args.mode, name: args.name, date: args.date, items: args.items, design: args.design, minutes: args.minutes },
             },
           }),
           { headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -6230,7 +6328,7 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
         plain.reply,
         guardMessage,
         (prompt) => coachShortLine(prompt, detailTurn ? 9000 : 6000, { maxTokens: detailTurn ? 1200 : 500, temperature: 0.6 }),
-        (t) => detectPlanClaim(t) ?? detectTodayClaim(t, todayFacts)?.sentence ?? kitHeLacks(t, fitList, guardMessage)[0]?.sentence ?? doneTodayMiss(t, doneToday) ?? null,
+        (t) => detectPlanClaim(t) ?? detectTodayClaim(t, todayFacts)?.sentence ?? planPromiseReason(t, guardMessage)?.sentence ?? weatherClaim(t, guardMessage) ?? unaskedMainLiftSwap(t, mainLifts, guardMessage, priorCoachReply ?? "") ?? kitHeLacks(t, fitList, guardMessage, kitKnown)[0]?.sentence ?? doneTodayMiss(t, doneToday) ?? null,
         detailTurn ? "detail" : "short",
       );
       if (voiced.source !== "kept") console.log(`voice-pass source=${voiced.source}${voiced.why ? ` why=${voiced.why}` : ""}`);

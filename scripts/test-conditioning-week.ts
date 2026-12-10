@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs'
 import { setSupabaseClient } from '../src/lib/supabase'
 import { conditioningWeekFor, conditioningTurn, conditioningFullWeek, conditioningContextLine, weekShapeFrom, type WeekDayShape } from '../src/lib/conditioning-week'
-import { asksSportConditioning, fatLossLineFor, CONDITIONING_BUTTONS } from '../src/lib/sport-conditioning-ask'
+import { asksSportConditioning, fatLossLineFor, CONDITIONING_BUTTONS, conditioningAddLabel, isConditioningAdd } from '../src/lib/sport-conditioning-ask'
 import { parseIntervalSuggestion } from '../src/lib/timer-engine'
 import { executeCardioSession } from '../src/lib/pending-action-executor'
 import type { MesocycleWeek, UserProfile } from '../src/lib/types'
@@ -85,6 +85,16 @@ const body = turn.replace(/\n\[QUICK_REPLIES:[^\]]*\]/, '')
 check('names his real days', /Muay Thai on Tuesday and Thursday/.test(turn) && /Saturday and Sunday/.test(turn), turn)
 check('four lines at most before the offer (a fat-loss line in front still fits)', body.split('\n\n').length - 1 <= 3 && conditioningTurn(profile({ concurrent_activities: thai(['Thursday']) }), thuOnly).replace(/\n\[QUICK_REPLIES:[^\]]*\]/, '').split('\n\n').length - 1 <= 3)
 check('the buttons: Add these to my plan, Show me the full week, Not now', turn.endsWith(`[QUICK_REPLIES: "${CONDITIONING_BUTTONS.add}" | "${CONDITIONING_BUTTONS.week}" | "${CONDITIONING_BUTTONS.no}"]`), turn.slice(-120))
+// THE BUTTON MATCHES THE QUESTION (6 Dec 2026, Builder T1): one session is "Want me to add it" over "Add it to my plan".
+const fourClasses = profile({ concurrent_activities: thai(['Monday', 'Tuesday', 'Wednesday', 'Thursday']) })
+const oneShape = shapeOf('R R R R R R U')
+const one = conditioningTurn(fourClasses, oneShape)
+check('the fixture has ONE session (four classes, one easy day)', conditioningWeekFor(fourClasses, oneShape).sessions.length === 1, conditioningWeekFor(fourClasses, oneShape).sessions)
+check('one session: "Want me to add it" and the button "Add it to my plan"', /Want me to add it to your plan\?/.test(one) && one.endsWith(`[QUICK_REPLIES: "Add it to my plan" | "${CONDITIONING_BUTTONS.week}" | "${CONDITIONING_BUTTONS.no}"]`), one.slice(-160))
+check('...and its full week the same', conditioningFullWeek(fourClasses, oneShape).endsWith('[QUICK_REPLIES: "Add it to my plan" | "Not now"]'), conditioningFullWeek(fourClasses, oneShape).slice(-120))
+check('two sessions: "Want me to add these" and "Add these to my plan"', /Want me to add these to your plan\?/.test(turn) && turn.includes('"Add these to my plan"') && !turn.includes('"Add it to my plan"'))
+check('...and its full week the same', conditioningFullWeek(profile(), tueThu).endsWith('[QUICK_REPLIES: "Add these to my plan" | "Not now"]'))
+check('the label follows the count; either label is the app\'s add button, nothing else is', conditioningAddLabel(1) === 'Add it to my plan' && conditioningAddLabel(2) === 'Add these to my plan' && conditioningAddLabel(3) === 'Add these to my plan' && isConditioningAdd('Add it to my plan') && isConditioningAdd('Add these to my plan') && !isConditioningAdd('Show me the full week') && !isConditioningAdd('add it'))
 const banned = (t: string) => /\bzones?\b|\bbpm\b|% ?of ?max|\bflush|\bgrappl|\bscrambles?\b/i.test(t)
 const t3 = conditioningTurn(profile({ concurrent_activities: thai(['Thursday']) }), thuOnly)
 check('no zone, no heart rate, no "flush", no "grappling" anywhere it can write', [turn, t3, conditioningFullWeek(profile(), tueThu), conditioningFullWeek(profile({ concurrent_activities: thai(['Thursday']) }), thuOnly)].every(t => !banned(t)))
@@ -128,7 +138,7 @@ check('the coach is given the conditioning week line', /context\.conditioning_li
 check('no exam question in the prompt', ![Q1, Q2].some(q => coach.toLowerCase().includes(q.toLowerCase())))
 const chat = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
 check('the phone sends the turn and the line, from the live week', /conditioning_turn: conditioningTurn\(profile, weekShapeFrom\(mesocycle\.find\(w => w\.week_number === activeSession\.liveWeek\)\)\)/.test(chat) && /conditioning_line: conditioningContextLine\(profile, weekShapeFrom/.test(chat))
-check('"Add these to my plan" builds the card from the same function, only under the app\'s own offer', /const lastChips = lastCoach \? \[\.\.\.\(lastCoach\.quickReplies \?\? \[\]\), \.\.\.extractQuickReplies\(lastCoach\.content\)\] : \[\]/.test(chat) && /const conditioningAdd = !!lastCoach && lastChips\.includes\(CONDITIONING_BUTTONS\.add\)/.test(chat) && /const sessions = conditioningWeekFor\(profile, weekShapeFrom\(week\)\)\.sessions/.test(chat) && /kindOverride = 'propose_cardio_session'/.test(chat))
+check('"Add these to my plan" builds the card from the same function, only under the app\'s own offer', /const lastChips = lastCoach \? \[\.\.\.\(lastCoach\.quickReplies \?\? \[\]\), \.\.\.extractQuickReplies\(lastCoach\.content\)\] : \[\]/.test(chat) && /const conditioningAdd = !!lastCoach && lastChips\.some\(isConditioningAdd\)\s*&& \(\(isConditioningAdd\(userText\) && lastChips\.includes\(userText\)\)/.test(chat) && /const sessions = conditioningWeekFor\(profile, weekShapeFrom\(week\)\)\.sessions/.test(chat) && /kindOverride = 'propose_cardio_session'/.test(chat))
 check('"Show me the full week" is the app\'s, never the coach\'s', /if \(userText === CONDITIONING_BUTTONS\.week && lastShown && [\s\S]{0,140}\.includes\(userText\)\) \{[\s\S]{0,200}conditioningFullWeek\(profile, weekShapeFrom/.test(chat))
 
 console.log(`\n${ran} checks ran, ${failures} failed`)

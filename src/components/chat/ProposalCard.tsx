@@ -30,6 +30,7 @@ export function ProposalCard({
   onConfirm,
   onReject,
   onAlternative,
+  onOfferAgain,
   bubble,
   maxWidth,
 }: {
@@ -43,6 +44,12 @@ export function ProposalCard({
    * variant of this one, and must not ride in on this offer's tap.
    */
   onAlternative?: (prompt: string) => void
+  /**
+   * AN OFFER THAT TIMED OUT IS ONE TAP FROM COMING BACK (Builder E15, 10 Dec 2026, his "This one's timed out — ask me
+   * again" under a workout he wanted for the next morning): his request goes again, so the offer is rebuilt against the
+   * day as it is now and checked at the tap like any other. Absent, the old note stands.
+   */
+  onOfferAgain?: () => void
   /**
    * The coach's bubble for this turn, drawn by the chat (its colours, corners
    * and the lead it is already showing), with the offer's facts put inside it.
@@ -92,7 +99,7 @@ export function ProposalCard({
    * next — rather than naming the state.
    */
   const terminalNote: string | null =
-    status === 'expired' ? "This one's timed out — ask me again and I'll suggest it fresh."
+    status === 'expired' ? (onOfferAgain ? 'This offer has closed.' : "This one's timed out — ask me again and I'll suggest it fresh.")
     : status === 'declined' ? 'Left as it was.'
     : status === 'failed' ? "This didn't go through — ask me again if you still want it."
     : status === 'done' || status === 'partial' ? 'Already applied.'
@@ -196,13 +203,14 @@ export function ProposalCard({
 
   return (
     <div
-      className={`flex w-full flex-col items-start ${status === 'expired' ? 'opacity-60' : ''}`}
+      // THE OFFER FADES WHEN IT HAS CLOSED; "Offer it again" under it does not (Builder E15): a faded button reads as dead.
+      className={`flex w-full flex-col items-start ${status === 'expired' && !onOfferAgain ? 'opacity-60' : ''}`}
       style={{ maxWidth }}
       data-testid="proposal-card"
       data-offer="text"
       data-card-status={status}
     >
-      {bubble(facts)}
+      {status === 'expired' && onOfferAgain ? <div className="flex w-full flex-col items-start opacity-60">{bubble(facts)}</div> : bubble(facts)}
 
       {/* THE ONE CHANGE, PREVIEWED (design 2b): a soft line under the coach's
           sentence — what goes, struck through, an arrow, and what comes in,
@@ -239,7 +247,14 @@ export function ProposalCard({
         // just been offered again below). The lead's wording.
         <p className="mt-1.5 text-xs text-[color:var(--role-warn)]" data-testid="proposal-stale-note">{pendingAction.superseded ? 'Replaced by the newer offer below.' : 'This changed since I proposed it — ask me again if you still want it.'}</p>
       ) : isTerminal ? (
-        terminalNote && <p className="mt-1.5 text-xs text-muted-foreground" data-testid="proposal-terminal-note">{terminalNote}</p>
+        <>
+          {terminalNote && <p className="mt-1.5 text-xs text-muted-foreground" data-testid="proposal-terminal-note">{terminalNote}</p>}
+          {status === 'expired' && onOfferAgain && (
+            <button type="button" className={small} data-testid="proposal-offer-again" onClick={onOfferAgain}>
+              <span className={pill('primary')}>Offer it again</span>
+            </button>
+          )}
+        </>
       ) : (
         // These stay the primary, unambiguous way to answer — a typed "yes"
         // or "no" works too (confirmation-reply.ts), but shouldn't be the

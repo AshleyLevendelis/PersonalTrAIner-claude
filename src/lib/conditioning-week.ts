@@ -24,7 +24,7 @@ import { activityCountsAsLoad, activityDays } from '@/lib/concurrent-activity'
 import { cardioDaysForSport } from '@/lib/cardio-days-advice'
 import { hasHealthCondition } from '@/lib/health-conditions'
 import { equipmentTierFor } from '@/lib/kit-list'
-import { CONDITIONING_BUTTONS } from '@/lib/sport-conditioning-ask'
+import { CONDITIONING_BUTTONS, conditioningAddLabel } from '@/lib/sport-conditioning-ask'
 
 const WEEK_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const
 export type DayKind = 'legs' | 'upper' | 'rest' | 'cardio'
@@ -143,7 +143,7 @@ export function conditioningTurn(profile: P, shape: WeekDayShape[], sportSaid?: 
   // four lines with a fat-loss line in front.
   if (hard) lines.push(`Hard, ${hard.day}: ${hard.line}. It ${hard.reason}, and it never goes the day before a class or heavy legs.`)
   if (w.sessions.length === 0) return lines.join('\n\n')
-  return `${lines.join('\n\n')}\n\nWant me to add ${w.sessions.length === 1 ? 'it' : 'these'} to your plan?${quick([CONDITIONING_BUTTONS.add, CONDITIONING_BUTTONS.week, CONDITIONING_BUTTONS.no])}`
+  return `${lines.join('\n\n')}\n\nWant me to add ${w.sessions.length === 1 ? 'it' : 'these'} to your plan?${quick([conditioningAddLabel(w.sessions.length), CONDITIONING_BUTTONS.week, CONDITIONING_BUTTONS.no])}`
 }
 
 /** "Show me the full week": day by day from the same facts, short lines, no tables, no heart-rate numbers. */
@@ -161,7 +161,7 @@ export function conditioningFullWeek(profile: P, shape: WeekDayShape[], sportSai
     'Keep the easy days truly easy: if you could not chat, slow down.',
     w.sessions.some(s => s.kind === 'hard') ? 'If you are wrecked before a class, drop the hard rounds first and keep the easy days.' : `${w.noHardBecause ? `No extra hard session: ${w.noHardBecause}.` : ''}`,
   ].filter(Boolean)
-  const offer = w.sessions.length > 0 ? `\n\nWant me to add ${w.sessions.length === 1 ? 'it' : 'these'} to your plan?${quick([CONDITIONING_BUTTONS.add, CONDITIONING_BUTTONS.no])}` : ''
+  const offer = w.sessions.length > 0 ? `\n\nWant me to add ${w.sessions.length === 1 ? 'it' : 'these'} to your plan?${quick([conditioningAddLabel(w.sessions.length), CONDITIONING_BUTTONS.no])}` : ''
   return `${WEEK_DAYS.map(day).join('\n\n')}\n\n${guard.join(' ')}${offer}`
 }
 

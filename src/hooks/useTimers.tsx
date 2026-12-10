@@ -33,7 +33,12 @@ import { useWakeLock } from './useWakeLock'
 //
 // SELF-CONSISTENT EITHER WAY: startedAtIso is written and read with the same
 // clock, so the only thing that changes is which clock both ends use.
-const nowMs = () => Date.now()
+//
+// A WATCH COMMAND RUNS AS OF ITS TAP (10 Dec 2026, his sync report): while one is applied, "now" is the moment it was
+// tapped on the watch, read onto this phone's clock (watch-sync.ts watchCommandAnchor), so a start that waited here
+// with the app asleep is anchored where the watch put it, and both read the same time.
+let commandAnchor: number | null = null
+const nowMs = () => commandAnchor ?? Date.now()
 import { playTimerCue } from '@/lib/timer-cues'
 import {
   computeStopwatchElapsedMs,
@@ -221,11 +226,12 @@ export function TimersProvider({ profileId, children }: { profileId: string | un
   }, [profileId])
 
   // 100ms redraw for stopwatch/lap so the tenths digit actually moves (the
-  // 1s default left it frozen); round mode keeps 1s — it displays a whole-
-  // second countdown and derives transitions from elapsed time, so a faster
-  // tick would buy nothing but battery drain.
-  // The countdown shows whole seconds like a round, but ticks at 250ms so zero lands within a quarter second.
-  const tick = useDeadlineTick(record.running, record.mode === 'round' ? 1000 : record.mode === 'countdown' ? 250 : 100)
+  // 1s default left it frozen).
+  // A round and a countdown redraw on their own second, from the run's anchor (10 Dec 2026): a 1 s interval at a random
+  // phase showed each second up to a second late, so the phone and the watch read a second apart.
+  const anchorMs = record.running && record.startedAtIso ? new Date(record.startedAtIso).getTime() : null
+  const tick = useDeadlineTick(record.running, record.mode === 'round' || record.mode === 'countdown' ? 1000 : 100,
+    record.mode === 'round' || record.mode === 'countdown' ? anchorMs : null)
   // THE SCREEN STAYS AWAKE WHILE A TIMER RUNS (Ashley, 17 Oct 2026: "when I use the round timer the phone
   // screen times out and turns off while I'm in the middle of training"). The lock was only taken for a running
   // workout session on Exercise; the round timer, stopwatch and lap timer live on Tools, outside it. Held while
@@ -621,7 +627,11 @@ export function TimersProvider({ profileId, children }: { profileId: string | un
       void import('@/lib/watch-timer-control').then(m => {
         const v = valueRef.current
         const openLog = () => { askWatchRoundLog(); requestOpen('tools') }
-        const out = m.applyWatchTimerCommand(cmd, { ...v, record: recordRef.current, leadInSeconds: v.timerPrefs.countdownSeconds, openLog })
+        const at = typeof cmd?.at === 'number' && Number.isFinite(cmd.at) ? Math.min(cmd.at, Date.now()) : null
+        let out: { did: string; say?: string }
+        commandAnchor = at
+        try { out = m.applyWatchTimerCommand(cmd, { ...v, record: recordRef.current, leadInSeconds: v.timerPrefs.countdownSeconds, openLog }) }
+        finally { commandAnchor = null }
         // Anything the watch must be told (a start too late, a changed timer, one already running) goes back to it.
         if (out.say) globalThis.dispatchEvent?.(new CustomEvent(WATCH_TIMER_SAID, { detail: out.say }))
       })

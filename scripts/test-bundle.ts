@@ -268,8 +268,10 @@ console.log('\n1. The libraries are cached separately from the app')
   // rounds 14-15): 525 -> 535. MEASURED 525 on the merged tree (on the line; the check is strict).
   // MOVED 5 Dec 2026 by Builder U3 (an added session deleted from the day, Home's card and the chat; one-tap water in his
   // unit): 535 -> 540. MEASURED 532 on main 6e2837a the same day (3 left), 535 with it.
-  headroom('a deploy re-downloads', appGzip, 540, 'kB gzipped')
-  check(`a deploy re-downloads ${appGzip} kB gzipped, under 540`, appGzip < 540, appGzip)
+  // MOVED 10 Dec 2026 by the round-25 integrator (Builder E15: E15 + E14 + E16 + W7 merged on main 82be4bb): MEASURED 539 on
+  // the merged tree, so set to 544 (the lead's rule for this round: measured plus about 5).
+  headroom('a deploy re-downloads', appGzip, 544, 'kB gzipped')
+  check(`a deploy re-downloads ${appGzip} kB gzipped, under 544`, appGzip < 544, appGzip)
 }
 
 console.log('\n2. Two screens no ordinary load needs are not in it')
@@ -404,9 +406,11 @@ console.log('\n2b. The coach is not on the path to first paint')
   // and step ranges, App's rebuild-offer hand-back and the chat's receipt words), so 690 -> 692.
   // MOVED 6 Dec 2026 by the integrator (round 23: E11, E13, E12, E10, U3 merged): MEASURED 692, so 692 -> 695. Capped at +3 (the lead's rule): the growth is U3's delete-this-session on the Exercise screen
   // (TodayPanel +8 kB raw before minifying) and its water units on Nutrition; a candidate to move to its own chunk.
-  headroom('first paint fetches', firstLoadGzip, 695, 'kB gzipped')
+  // MOVED 10 Dec 2026 by the round-25 integrator (Builder E15: E15 + E14 + E16 + W7 merged on main 82be4bb): MEASURED 696 on
+  // the merged tree, so set to 701 (the lead's rule for this round: measured plus about 5).
+  headroom('first paint fetches', firstLoadGzip, 701, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
-    firstLoadGzip < 695, { firstLoadGzip, files: firstLoad.map(c => c.name) })
+    firstLoadGzip < 701, { firstLoadGzip, files: firstLoad.map(c => c.name) })
   check('...and neither the coach nor the markdown renderer is among those files',
     !firstLoad.some(c => c.name.startsWith('ChatAssistant') || c.name.startsWith('vendor-markdown')),
     firstLoad.map(c => c.name))
@@ -591,7 +595,15 @@ console.log('\n3. Nothing has crept back up')
   // MOVED AGAIN the same day (the lead's items 1-3 and review fixes): MEASURED 1800, so 1800 -> 1805.
   // MOVED 5 Dec 2026 by the lead (round 18 merged): MEASURED 1808, so 1805 -> 1812.
   // MOVED 6 Dec 2026 by the integrator (round 23: E11, E13, E12, E10, U3 merged): MEASURED 1812, so 1812 -> 1817.
-  const APP_CHUNK_BUDGET_KB = 1817
+  // MOVED 10 Dec 2026 by Builder E12 (T1's 6 Dec claims: the allergen free-claim reader, the rest-day reader and the
+  // present-tense claim, all on the phone): MEASURED 1812 on the branch head in a separate worktree, 1816 with it, so
+  // 1817 -> 1821.
+  // MOVED 10 Dec 2026 by Builder W7 (the watch sync: the phone's half of the shared clock, the rest from the watch and
+  // the always-live list, all on the first paint by need): MEASURED 1812 on main in a separate worktree, 1817 with it,
+  // so 1817 -> 1822.
+  // MOVED 10 Dec 2026 by the round-25 integrator (Builder E15: E15 + E14 + E16 + W7 merged on main 82be4bb): MEASURED 1823 on
+  // the merged tree, so set to 1828 (the lead's rule for this round: measured plus about 5).
+  const APP_CHUNK_BUDGET_KB = 1828
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1031,7 +1043,16 @@ console.log('\n3. Nothing has crept back up')
   // MOVED 6 Dec 2026 by Builder E12 (his live "mauy thai cardio" chat: the meaning-based conditioning reader and the
   // cardio card checks, all in the deferred chat chunk; first paint and the app chunk unchanged): main 5aaf5545 MEASURED
   // 4019 in a separate worktree the same day, 4026 with it, so 4024 -> 4031.
-  const TOTAL_BUDGET_KB = 4031
+  // MOVED 10 Dec 2026 by Builder E15 (grounded advice: the stuck-lift options reader, the no-kit session designer and the
+  // tomorrow-workout reader, in the deferred chat and Home chunks; the reach-out's words split into a small file so the
+  // app chunk carries only those): main 82be4bb MEASURED 4026 in a separate worktree the same day, 4042 with it, so
+  // 4031 -> 4047. First paint 692 of 695 and the app chunk 1814 of 1817 stay inside their own budgets.
+  // MOVED 10 Dec 2026 by Builder E12, same change: MEASURED 4026 in a separate worktree, 4032 with it, so 4031 -> 4037.
+  // MOVED 10 Dec 2026 by Builder W7 (the watch sync): 4026 on main in a separate worktree the same day, 4033 with it,
+  // so 4031 -> 4038.
+  // MOVED 10 Dec 2026 by the round-25 integrator (Builder E15: E15 + E14 + E16 + W7 merged on main 82be4bb): MEASURED 4055 on
+  // the merged tree, so set to 4060 (the lead's rule for this round: measured plus about 5).
+  const TOTAL_BUDGET_KB = 4060
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

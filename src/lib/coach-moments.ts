@@ -26,6 +26,7 @@
 // ---------------------------------------------------------------------------
 
 import { coachMessage, coachMessageShortcut, coachMessageChips } from './coach-voice'
+import type { OptionKey } from './stall-words'
 
 /**
  * Every moment that can reach a phone, in the order they outrank each other.
@@ -113,7 +114,7 @@ export interface MomentFacts {
 
 /** One pattern worth a message (days-ahead.ts PatternAhead, the same shape). */
 export type PatternFact =
-  | { kind: 'stuck_lift'; lift: string; weight: string; sessions: number }
+  | { kind: 'stuck_lift'; lift: string; weight: string; sessions: number; option?: OptionKey; repsTop?: number; lighter?: string }
   | { kind: 'too_hard'; times: number }
   | { kind: 'low_protein'; days: number }
 
@@ -200,7 +201,10 @@ export function aheadFacts(ahead: unknown, localToday: string): Pick<MomentFacts
   const fresh = !!asOf && asOf <= localToday && dateShift(asOf, 2) >= localToday
   const p = fresh && a.pattern && typeof a.pattern === 'object' ? a.pattern as Record<string, unknown> : null
   if (p?.kind === 'stuck_lift' && text(p.lift) && text(p.weight, 30) && count(p.sessions)) {
-    out.pattern = { kind: 'stuck_lift', lift: text(p.lift)!, weight: text(p.weight, 30)!, sessions: count(p.sessions)! }
+    // ITS ONE OPTION, read only from the app's own keys (progression-options.ts); anything else is the plain ask.
+    const option = p.option === 'tell_effort' || p.option === 'add_a_rep' || p.option === 'step_down' || p.option === 'swap' ? p.option : undefined
+    out.pattern = { kind: 'stuck_lift', lift: text(p.lift)!, weight: text(p.weight, 30)!, sessions: count(p.sessions)!,
+      ...(option ? { option } : {}), ...(count(p.repsTop) ? { repsTop: count(p.repsTop)! } : {}), ...(text(p.lighter, 30) ? { lighter: text(p.lighter, 30)! } : {}) }
   } else if (p?.kind === 'too_hard' && count(p.times)) {
     out.pattern = { kind: 'too_hard', times: count(p.times)! }
   } else if (p?.kind === 'low_protein' && count(p.days)) {

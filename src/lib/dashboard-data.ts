@@ -817,7 +817,7 @@ export async function loadDashboardData(input: LoadDashboardDataInput): Promise<
   if (planKnown) {
     try {
       // Loaded here, not at the top: none of it is needed to draw Home, and it keeps the first download its size.
-      const [{ dayBriefOf, patternAheadOf, weekBestsOf }, { stuckLifts, lowProtein, tirednessBuilding, prescriptionLookup }] = await Promise.all([import('./days-ahead'), import('./coach-patterns')])
+      const [{ dayBriefOf, patternAheadOf, weekBestsOf }, { stuckLifts, lowProtein, tirednessBuilding, prescriptionLookup }, { stuckLiftReads, weekKindOf }] = await Promise.all([import('./days-ahead'), import('./coach-patterns'), import('./progression-reads')])
       const yesterdayStr = addDays(todayStr, -1)
       const activities = profile.concurrent_activities
       const eaten = await proteinP
@@ -831,6 +831,11 @@ export async function loadDashboardData(input: LoadDashboardDataInput): Promise<
         },
         pattern: patternAheadOf({
           stuck: stuckLifts(workingLogs, 3, prescriptionLookup(date => planDaysForDate(date, todayStr, activeWeekDays, mesocycle, planCreatedAt).days)),
+          reads: stuckLiftReads({
+            sets: workingLogs, today: todayStr, weekKind: weekKindOf(liveWeekData),
+            prescribed: prescriptionLookup(date => planDaysForDate(date, todayStr, activeWeekDays, mesocycle, planCreatedAt).days),
+            mainLift: name => activeWeekDays.some(d => d.exercises.some(e => e.name === name && e.tier === 'tier_1_primary')),
+          }),
           tooHard: tirednessBuilding(workingLogs, todayStr),
           protein: proteinTarget > 0 ? lowProtein(byDate, todayStr, proteinTarget) : null,
         }),

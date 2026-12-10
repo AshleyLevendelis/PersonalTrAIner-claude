@@ -100,7 +100,7 @@ console.log('\n3. The lines are the app\'s own, and the chat runs the check')
   const at = chat.indexOf('const processResponse = async')
   const body = chat.slice(at, chat.indexOf('const processResponseChecked', at))
   check('processResponse calls the check (SOURCE ONLY: the chat is not driven here)', body.includes('withAllergenFoodsChecked('))
-  check('...on the text the promise check returned', /withAllergenFoodsChecked\(\s*promised\b/.test(body) && /const promised = withoutSafetyPromises\(/.test(body))
+  check('...on the text the promise check returned', /withAllergenFoodsChecked\(\s*promised\b/.test(body) && /const promised = [^\n]*withoutSafetyPromises\(/.test(body))  // re-anchored 6 Dec 2026: the free-claim reader wraps it (allergen-free-claims.ts)
   check('...with his allergy card, so her sentence can say the allergy', /withAllergenFoodsChecked\(promised,\s*mealRestrictionsOf\(profile\),\s*allergiesOf\(profile\)\)/.test(body))
 }
 

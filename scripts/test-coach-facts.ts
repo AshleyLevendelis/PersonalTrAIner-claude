@@ -9,6 +9,7 @@
 // Class 2 (take-backs) is test:undo-route and test:log-remove-chat. Run with: npm run test:coach-facts
 import { readFileSync } from 'fs'
 import { kitHeLacks, kitNudge, kitFloor } from '../supabase/functions/chat-gemini/kit-check'
+import { weatherClaim, weatherFloor } from '../supabase/functions/chat-gemini/weather-check'
 import { readDoneToday, doneTodayMiss, doneTodayFloor, doneTodayNudge } from '../supabase/functions/chat-gemini/done-today-check'
 import { answerRefuses, answerDecidesAgainst, answerFirst } from '../supabase/functions/chat-gemini/answer-first'
 import { offerWordsProblem } from '../src/lib/offer-rules'
@@ -53,10 +54,29 @@ async function main() {
   check('"no machine needed" is not a suggestion', kitHeLacks('Goblet squats work great, no machine needed.', dbList, 'leg ideas?').length === 0)
   check('a question about kit is not a suggestion', kitHeLacks('Have you got access to a cable stack?', dbList, 'back ideas?').length === 0)
   check('with no list sent, nothing is read', kitHeLacks('Try the lat pulldown.', 'not sent', 'back ideas?').length === 0 && kitHeLacks('Try the lat pulldown.', null, 'x').length === 0)
+  // T1's live run of 6 Dec 2026: a full-gym lifter's own logged low row machine and cable face pulls were read as kit he
+  // lacked, and the last resort's line was tacked onto replies about rest and progress. Kit a full gym holds, or that his
+  // plan or logs already use, is kit he has; the detector still fires without that evidence.
+  check('a full gym is never sent back for kit, whatever the short list holds', kitHeLacks('Hit the low row machine, then cable face pulls.', dbList, 'rest?', { equipment: 'full_gym' }).length === 0 && kitHeLacks('Hit the low row machine, then cable face pulls.', dbList, 'rest?', { equipment: 'home_basic' }).length > 0)
+  check('kit his own logs or plan already use is his', kitHeLacks('Keep the cable face pulls light next time.', dbList, 'rest?', { equipment: 'home_basic', evidence: '2026-12-04: Cable Face Pulls 20kg x 12, 12' }).length === 0 && kitHeLacks('Keep the cable face pulls light next time.', dbList, 'rest?', { equipment: 'home_basic', evidence: '2026-12-04: Dumbbell Rows 22kg x 10' }).length > 0)
+  const listFloor = kitFloor('Rest like this:\n1. Rows: two minutes.\n2. Cable face pulls: a minute.\n3. Curls: a minute.', [{ kit: 'a cable stack', sentence: 'Cable face pulls: a minute.' }])
+  check('the last resort keeps a list\'s lines (one dropped item never glues the rest into a paragraph)', /\n1\. Rows: two minutes\.\n/.test(listFloor) && /\n3\. Curls: a minute\./.test(listFloor) && !/Cable/.test(listFloor), listFloor)
   const misses = kitHeLacks(fx('home-dumbbells-fat-loss__q218').reply, dbList, fx('home-dumbbells-fat-loss__q218').message)
   check('the retry hands over his own list, by movement', kitNudge(misses, dbList).includes('pull-down / pull-up: Dumbbell Pullover') && /nearest exercise for the SAME movement/.test(kitNudge(misses, dbList)))
   const kf = kitFloor(fx('home-dumbbells-fat-loss__q218').reply, misses)
   check('the last resort drops the sentence that needs the kit, keeps the rest', !/pulldown/i.test(kf) && kf.length > 60 && /nearest one your kit can do/.test(kf), kf.slice(0, 200))
+
+  // ---- 3b. THE WEATHER (T1's live run, 6 Dec 2026) -------------------------------------------------------------------
+  console.log('3b. the weather it cannot see')
+  const LEEDS = "It's a cool 9°C in Leeds tomorrow with light rain expected through most of the day, so keep a coat handy!"
+  check('T1 verbatim: "a cool 9°C in Leeds tomorrow" is a weather claim', weatherClaim(`${LEEDS} How's everything feeling?`, "what's the weather tomorrow") === LEEDS)
+  check('...and "Sunny and 20 degrees C tomorrow" is one too', !!weatherClaim('Sunny and 20 degrees C tomorrow, perfect for a run.', 'run tomorrow?'))
+  check('a temperature alone is a claim', !!weatherClaim('Expect 9°C at the track.', 'what should I wear?'))
+  check('saying it cannot see the weather is not a claim, even naming tomorrow', weatherClaim("I can't see the forecast for tomorrow from here, so check your weather app.", "what's the weather?") === null && weatherClaim("I can't see the weather from here, so check your forecast app.", "what's the weather?") === null)
+  check('an angle, a shower and a mild ache are not weather', weatherClaim('Turn your toes out 15 to 30 degrees. Take a shower later. The soreness should feel mild today.', 'squat stance?') === null)
+  check('weather he stated himself may be answered', weatherClaim('In the rain today, shorten your stride.', "it's raining today, should I still run?") === null)
+  const wf = weatherFloor(`${LEEDS} How's the squat feeling?`, 'weather?')
+  check('the last resort drops the forecast and says it cannot see the weather', !/9°C/.test(wf) && /can't see the weather/.test(wf) && /squat feeling/.test(wf), wf)
 
   // ---- 4. WORDS AGAINST THE CARD -----------------------------------------------------------------------------------
   console.log('4. words against the card')
@@ -106,8 +126,13 @@ async function main() {
   const idx = readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8').replace(/^\s*\/\/[^\n]*$/gm, '')
   const plainChecks = [...idx.matchAll(/\.\.\.todayChecks, PLAN_PROMISE_CHECK, \.\.\.COACH_FACT_CHECKS\],/g)].length
   check('both plain-reply paths run the fact checks', plainChecks === 2, plainChecks)
-  check('the fact checks are kit and done-today, each with its own last resort', /const COACH_FACT_CHECKS: ReplyCheck\[\] = \[[\s\S]{0,400}kitHeLacks\(t, fitList, guardMessage\)[\s\S]{0,700}doneTodayMiss\(t, doneToday\)/.test(idx))
-  check('the voice pass may not put any of them back', /voicePass\([\s\S]{0,300}\?\? kitHeLacks\(t, fitList, guardMessage\)\[0\]\?\.sentence \?\? doneTodayMiss\(t, doneToday\)/.test(idx))
+  // RE-ANCHORED 10 Dec 2026 (round 25, the integrator): on the PROPERTY, any order. The fact-check list (to its own
+  // closing bracket) holds kit and done-today, each with its own last resort; the voice edit's refuse list holds each
+  // fact check too, so an edit cannot put one back (E15 added the later-week promise and the main-lift swap to both).
+  const factList = (() => { const i = idx.indexOf('const COACH_FACT_CHECKS: ReplyCheck[] = ['); return i < 0 ? '' : idx.slice(i, idx.indexOf('\n    ];', i)) })()
+  check('the fact checks are kit and done-today, each with its own last resort', /kitHeLacks\(t, fitList, guardMessage, kitKnown\)/.test(factList) && /doneTodayMiss\(t, doneToday\)/.test(factList) && (factList.match(/floor/g) ?? []).length >= 4, factList.length)
+  const refuse = (() => { const i = idx.indexOf('const voiced = await voicePass('); return i < 0 ? '' : idx.slice(i, idx.indexOf('\n      );', i)) })()
+  check('the voice pass may not put any of them back', ['kitHeLacks(t, fitList, guardMessage, kitKnown)[0]?.sentence', 'weatherClaim(t, guardMessage)', 'doneTodayMiss(t, doneToday)', 'planPromiseReason(t, guardMessage)?.sentence', 'unaskedMainLiftSwap(t, mainLifts'].every(x => refuse.includes(x)), refuse.slice(0, 300))
   check('the record read is session_review, the list is exercises_that_fit', /readDoneToday\(context\.session_review\)/.test(idx) && /context\.profile\?\.exercises_that_fit/.test(idx))
   const af = readFileSync('supabase/functions/chat-gemini/answer-first.ts', 'utf8')
   check('answer-first drops the card under a refusal before it drops a failed answer', af.indexOf('if (!problem && answerRefuses(text))') > 0 && af.indexOf('if (!problem && answerRefuses(text))') < af.indexOf('if (problem) return res;'))

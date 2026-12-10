@@ -161,7 +161,7 @@ check('...numbering after today\'s logged sets AND the plan\'s own sets of that 
 check('...a start card tapped after midnight is refused, not dated yesterday', /const stale = payload\.mode === 'start' && payload\.date !== activeSession\.date/.test(chat))
 check('...the chat\'s lookup hands back the few a name could be', /if \(r\.resolution === 'ambiguous'\) return \{ ambiguous: r\.candidates\.map\(c => c\.name\) \}/.test(card))
 const fn = readFileSync(join(ROOT, 'supabase/functions/chat-gemini/index.ts'), 'utf8')
-check('the coach has the tool, returns a proposal, and is told when to use it', /name: "propose_own_workout"/.test(fn) && /kind: "propose_own_workout",\s*rawArgs: \{ mode: args\.mode, name: args\.name, date: args\.date, items: args\.items \}/.test(fn) && /- Trigger propose_own_workout when they want a workout of THEIR OWN/.test(fn))
+check('the coach has the tool, returns a proposal, and is told when to use it', /name: "propose_own_workout"/.test(fn) && /kind: "propose_own_workout",\s*rawArgs: \{ mode: args\.mode, name: args\.name, date: args\.date, items: args\.items, design: args\.design, minutes: args\.minutes \}/.test(fn) && /- Trigger propose_own_workout when they want a workout of THEIR OWN/.test(fn))
 
 console.log(`\nown-workout-offer: ${ran} checks ran`)
 if (failures > 0) { console.error(`own-workout-offer: ${failures} check(s) FAILED`); process.exit(1) }

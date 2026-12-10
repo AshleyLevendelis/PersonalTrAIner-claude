@@ -16,6 +16,7 @@
  *   5. The coach's server uses it on every non-floor plain reply.
  */
 import { readFileSync } from 'node:fs'
+import { wantsDetailButton } from '../supabase/functions/chat-gemini/more-detail'
 import { asksDirectQuestion, shapeProblem, voicePass, checkRewrite, voicePrompt, markersOf, mustNotRewrite, safetySentencesOf, EDIT_OVER_CHARS, asksForSeveral } from '../supabase/functions/chat-gemini/voice-pass'
 
 let ran = 0, failures = 0
@@ -170,6 +171,15 @@ async function main() {
     const kept = await voicePass(four, TIPS, null, undefined, 'detail')
     check('...and a detailed draft already the right shape is kept without an edit call', kept.source === 'kept' && kept.reply === four)
   }
+
+  console.log('\n4b. "Prescribed reps" is a training word, a prescribed tablet is not (T1, 6 Dec 2026)')
+  // T1's tips reply said "keep the squat sets strictly to the prescribed reps", and `prescri\w*` read it as medication,
+  // so the edit, the More detail button and its route were all switched off on an ordinary advice answer.
+  const T1_TIPS = "1. Protect your legs for Muay Thai on Saturday — Tomorrow brings both back squats and your fight training. Keep the squat sets strictly to the prescribed reps so you aren't fighting on dead legs."
+  check('T1 verbatim: "the prescribed reps" leaves the reply editable', !mustNotRewrite(T1_TIPS, 'give me some tips to get the most out of my training this week'))
+  check('...and so do the prescribed sets, weight and the plan\'s prescription', !mustNotRewrite('Stick to the prescribed sets and weight this week.', 'tips?') && !mustNotRewrite("Your plan's prescription for today is 4 sets.", "what's today?"))
+  check('...so the tips answer gets its More detail button again', wantsDetailButton(T1_TIPS, 'give me some tips to get the most out of my training this week'))
+  check('medication prescribed still protects the reply (his words or the draft)', mustNotRewrite('Fine.', "I'm on prescribed blood pressure tablets, can I lift?") && mustNotRewrite('Fine.', 'the tablets I was prescribed make me dizzy') && mustNotRewrite('Take it with the medication your GP prescribed.', 'x') && mustNotRewrite('Fine.', 'I have a repeat prescription for my inhaler'))
 
   console.log('\n5. The coach\'s server uses it')
   const idx = strip(readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8'))

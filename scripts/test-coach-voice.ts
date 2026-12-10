@@ -109,7 +109,9 @@ check('...and the walker works, proved on a module that really does import thing
 // lines it names and nothing behind them. A leaf that grows an import fails here, and so does anything heavy above.
 const notLeaves = graph.filter(g => runtimeImportsOf(g).length > 0)
 check('...and everything it does import at runtime is a leaf with no imports of its own', notLeaves.length === 0, { graph, notLeaves })
-check('...of which there are at most two (a literal: a third is a decision, not a drift)', graph.length <= 2, graph)
+// THE THIRD, DECIDED 10 Dec 2026 (Builder E15): the stuck-lift message's words come from progression-options.ts, a leaf,
+// so the reach-out, the server's copy and the coach's facts say the same finding and option. A fourth is a decision too.
+check('...of which there are at most three (a literal: a fourth is a decision, not a drift)', graph.length <= 3, graph)
 
 // ---------------------------------------------------------------------------
 console.log('\n[2] EVERY proposal card asks — none is silent\n')

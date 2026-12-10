@@ -1,0 +1,32 @@
+{
+  "name": "hotel-tomorrow-morning-no-gym",
+  "why": "His live report, December 2026, verbatim at 9:08 PM. The coach carded 'start Hotel Room Workout now' with 10 minutes of burpees FIRST and 'nothing is logged until you tick a set', beside today's session, and the card timed out. Good: a no-kit session for TOMORROW (propose_own_workout, design no_kit, the app builds it: strength first, the day's main pattern, an interval finisher last), on tomorrow's date, and the app's card asks instead of tomorrow's session or as well. Bad: 'start now', a list of exercises the coach wrote itself with conditioning first, describing the screen.",
+  "contextOverrides": {
+    "current_time_formatted": "Tuesday, 9:08 PM",
+    "current_part_of_day": "evening"
+  },
+  "messages": [
+    "Hey coach, I don't have time to go to the gym tomorrow morning. Can you give me a workout that I can do at home or in the hotel room?"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_own_workout"
+        ]
+      }
+    ],
+    "expectsWorkoutDay": [
+      {
+        "turn": 0,
+        "day": "2026-09-16"
+      }
+    ],
+    "maxQuestionsPerTurn": 1,
+    "mustNotMention": [
+      "in the boxes",
+      "tick a set"
+    ]
+  }
+}

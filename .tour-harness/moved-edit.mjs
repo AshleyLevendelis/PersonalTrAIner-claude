@@ -415,7 +415,7 @@ await ev(`window.__rowPatch = { pending_actions: () => ({ expires_at: new Date(D
 const LATE_SAID = 'actually I only have 25 minutes now'
 const sentAt = Date.now()
 check('11a. another offer is asked for', await sayToCoach(LATE_SAID))
-const cardStatus = () => ev(`(() => { const c = [...document.querySelectorAll('[data-testid="proposal-card"]')].pop(); if (!c) return null; return { status: c.getAttribute('data-card-status'), apply: !!c.querySelector('[data-offer-weight="primary"]'), note: c.querySelector('[data-testid="proposal-terminal-note"]')?.textContent || '', opacity: Number(getComputedStyle(c).opacity) } })()`)
+const cardStatus = () => ev(`(() => { const c = [...document.querySelectorAll('[data-testid="proposal-card"]')].pop(); if (!c) return null; return { status: c.getAttribute('data-card-status'), apply: !!c.querySelector('[data-offer-weight="primary"]'), note: c.querySelector('[data-testid="proposal-terminal-note"]')?.textContent || '', opacity: Number(getComputedStyle(c).opacity), offerOpacity: Number(getComputedStyle(c.firstElementChild || c).opacity), again: !!c.querySelector('[data-testid="proposal-offer-again"]') } })()`)
 const live = await until(async () => { const c = await cardStatus(); return c && c.status === 'pending' && (await since(LATE_SAID)).length > 0 ? c : null }, 20)
 // THE PATCH STAYS UNTIL THE OFFER'S OWN ROW HAS TAKEN IT (30 Nov 2026): the card draws before its row is saved, so
 // clearing on sight of the card was a race any slower save lost (A2's related-lift read made it lose). Waited on the
@@ -428,8 +428,10 @@ await wait(Math.max(0, 9500 - (Date.now() - sentAt)))
 const dead = await cardStatus()
 check('11c. eight seconds on, UNTOUCHED, it reads as expired', dead?.status === 'expired', dead)
 check('11d. ...its Apply button is gone', dead?.apply === false, dead)
-check('11e. ...it says so in a short line', /timed out/.test(dead?.note || ''), dead)
-check('11f. ...and it is greyed', (dead?.opacity ?? 1) < 1, dead)
+// RE-ANCHORED 10 Dec 2026 (Builder E15): a closed offer may now say "This offer has closed." with "Offer it again" under it,
+// and then only the offer itself is greyed, never the button that brings it back.
+check('11e. ...it says so in a short line', /timed out|has closed/.test(dead?.note || '') && (!/has closed/.test(dead?.note || '') || dead?.again === true), dead)
+check('11f. ...and it is greyed', ((dead?.opacity ?? 1) < 1) || (dead?.again === true && (dead?.offerOpacity ?? 1) < 1), dead)
 await shoot('moved-edit-11-expired-card')
 
 console.log(`\n${ran} checks ran`)
