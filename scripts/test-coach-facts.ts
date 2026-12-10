@@ -126,8 +126,13 @@ async function main() {
   const idx = readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8').replace(/^\s*\/\/[^\n]*$/gm, '')
   const plainChecks = [...idx.matchAll(/\.\.\.todayChecks, PLAN_PROMISE_CHECK, \.\.\.COACH_FACT_CHECKS\],/g)].length
   check('both plain-reply paths run the fact checks', plainChecks === 2, plainChecks)
-  check('the fact checks are kit and done-today, each with its own last resort', /const COACH_FACT_CHECKS: ReplyCheck\[\] = \[[\s\S]{0,400}kitHeLacks\(t, fitList, guardMessage, kitKnown\)[\s\S]{0,700}doneTodayMiss\(t, doneToday\)/.test(idx))
-  check('the voice pass may not put any of them back', /voicePass\([\s\S]{0,300}\?\? kitHeLacks\(t, fitList, guardMessage, kitKnown\)\[0\]\?\.sentence \?\? weatherClaim\(t, guardMessage\) \?\? doneTodayMiss\(t, doneToday\)/.test(idx))
+  // RE-ANCHORED 10 Dec 2026 (round 25, the integrator): on the PROPERTY, any order. The fact-check list (to its own
+  // closing bracket) holds kit and done-today, each with its own last resort; the voice edit's refuse list holds each
+  // fact check too, so an edit cannot put one back (E15 added the later-week promise and the main-lift swap to both).
+  const factList = (() => { const i = idx.indexOf('const COACH_FACT_CHECKS: ReplyCheck[] = ['); return i < 0 ? '' : idx.slice(i, idx.indexOf('\n    ];', i)) })()
+  check('the fact checks are kit and done-today, each with its own last resort', /kitHeLacks\(t, fitList, guardMessage, kitKnown\)/.test(factList) && /doneTodayMiss\(t, doneToday\)/.test(factList) && (factList.match(/floor/g) ?? []).length >= 4, factList.length)
+  const refuse = (() => { const i = idx.indexOf('const voiced = await voicePass('); return i < 0 ? '' : idx.slice(i, idx.indexOf('\n      );', i)) })()
+  check('the voice pass may not put any of them back', ['kitHeLacks(t, fitList, guardMessage, kitKnown)[0]?.sentence', 'weatherClaim(t, guardMessage)', 'doneTodayMiss(t, doneToday)', 'planPromiseReason(t, guardMessage)?.sentence', 'unaskedMainLiftSwap(t, mainLifts'].every(x => refuse.includes(x)), refuse.slice(0, 300))
   check('the record read is session_review, the list is exercises_that_fit', /readDoneToday\(context\.session_review\)/.test(idx) && /context\.profile\?\.exercises_that_fit/.test(idx))
   const af = readFileSync('supabase/functions/chat-gemini/answer-first.ts', 'utf8')
   check('answer-first drops the card under a refusal before it drops a failed answer', af.indexOf('if (!problem && answerRefuses(text))') > 0 && af.indexOf('if (!problem && answerRefuses(text))') < af.indexOf('if (problem) return res;'))

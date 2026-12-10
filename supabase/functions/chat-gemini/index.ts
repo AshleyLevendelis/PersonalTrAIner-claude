@@ -3275,6 +3275,16 @@ Deno.serve(async (req: Request) => {
   // ...and a sentence quoting a past lift his logged sets do not hold leaves it too (past-performance.ts).
   // Every pass outside the handler reads the question being expanded on a "more detail" turn (checkMessageOf).
   const asked = checkMessageOf(request);
+  // THE REPLY DOOR'S ORDER (round 25, the integrator; each step's reason):
+  //   In the handler, while the model can still rewrite (send back once, then the floor): today's facts and a tool
+  //   call written as text; then plan-promise (a change promised now, a plan for a later week, a scheme); then the
+  //   fact checks, a fabricated fact first (weather), then an unasked main-lift swap, kit he lacks, done today. The
+  //   voice edit is refused on the same list, so an edit cannot bring one back.
+  //   After the handler, deterministic, nothing re-asks the model: tool-leak's last line (a broken shape before any
+  //   tidying); the texting door (markup, the tics, gym myths, a setting offered that is on or absent), which only
+  //   removes or plainly rewords; past lifts his log does not hold; medical scope, which may ADD the referral line, so
+  //   it runs after everything that removes sentences and nothing after it strips one; allergen free-of claims, whose
+  //   replacement is the app's own label line; a photo's claims; and "More detail" last, only when nothing changed.
   const door = await cleanCoachResponse(await handleChatRequest(req), ticContextOf(request));
   const beforeGuards = await replyOf(door);
   const lifts = await guardPastLifts(door, (request as { context?: { workout_log_history?: unknown } } | null)?.context?.workout_log_history);
@@ -6318,7 +6328,7 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
         plain.reply,
         guardMessage,
         (prompt) => coachShortLine(prompt, detailTurn ? 9000 : 6000, { maxTokens: detailTurn ? 1200 : 500, temperature: 0.6 }),
-        (t) => detectPlanClaim(t) ?? detectTodayClaim(t, todayFacts)?.sentence ?? kitHeLacks(t, fitList, guardMessage, kitKnown)[0]?.sentence ?? weatherClaim(t, guardMessage) ?? doneTodayMiss(t, doneToday) ?? null,
+        (t) => detectPlanClaim(t) ?? detectTodayClaim(t, todayFacts)?.sentence ?? planPromiseReason(t, guardMessage)?.sentence ?? weatherClaim(t, guardMessage) ?? unaskedMainLiftSwap(t, mainLifts, guardMessage, priorCoachReply ?? "") ?? kitHeLacks(t, fitList, guardMessage, kitKnown)[0]?.sentence ?? doneTodayMiss(t, doneToday) ?? null,
         detailTurn ? "detail" : "short",
       );
       if (voiced.source !== "kept") console.log(`voice-pass source=${voiced.source}${voiced.why ? ` why=${voiced.why}` : ""}`);
