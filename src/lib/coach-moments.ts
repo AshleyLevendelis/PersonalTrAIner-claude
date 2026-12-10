@@ -26,7 +26,7 @@
 // ---------------------------------------------------------------------------
 
 import { coachMessage, coachMessageShortcut, coachMessageChips } from './coach-voice'
-import type { OptionKey } from './progression-options'
+import type { OptionKey } from './stall-words'
 
 /**
  * Every moment that can reach a phone, in the order they outrank each other.

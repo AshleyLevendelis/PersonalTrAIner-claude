@@ -53,7 +53,7 @@
 
 import type { FitnessGoal, MacroTargets } from './types'
 import { READY_ANSWERS } from './feeling-asked'
-import { stallMessage, stallChips, stallDrag, type OptionKey } from './progression-options'
+import { stallMessage, stallChips, stallDrag, type OptionKey } from './stall-words'
 import { KNOWN_WEIGHT_REFERENCE_REPS, KNOWN_WEIGHT_REFERENCE_IN_RESERVE, LIFT_SET_MAX_REPS } from './working-weight'
 
 // ---------------------------------------------------------------------------

@@ -17,7 +17,8 @@
 // ---------------------------------------------------------------------------
 import { readFileSync, existsSync } from 'fs'
 import { join } from 'path'
-import { readProgression, progressionFactLine, stallMessage, stallChips, stallDrag, stallBrief, bestOption, type LiftSession } from '../src/lib/progression-options'
+import { readProgression, progressionFactLine, bestOption, type LiftSession, type OptionKey } from '../src/lib/progression-options'
+import { stallMessage, stallChips, stallDrag, stallBrief, type OptionKey as WordsOptionKey } from '../src/lib/stall-words'
 import { stuckLiftReads, weekKindOf } from '../src/lib/progression-reads'
 import { patternAheadOf } from '../src/lib/days-ahead'
 import { coachMessage, coachMessageChips } from '../src/lib/coach-voice'
@@ -105,7 +106,10 @@ console.log('\n1. What the app can do about a lift that has not moved')
     && JSON.stringify(stallChips('tell_effort')) === '["It\'s felt easy","About right","It\'s been hard"]')
   check('the low-protein message says the fix too', !TEASER.test(coachMessage('pattern_spotted', { name: 'A', pattern: { kind: 'low_protein', days: 3 } })) && /protein snack/.test(coachMessage('pattern_spotted', { name: 'A', pattern: { kind: 'low_protein', days: 3 } })))
   check('the week review\'s drag says its fix', !TEASER.test(stallDrag({ lift: 'X', weight: '95kg' })) && /10% heavier/.test(stallDrag({ lift: 'X', weight: '95kg' })))
-  check('the server\'s copy says the same, word for word', read('supabase/functions/_shared/progression-options.ts').includes(read('src/lib/progression-options.ts')))
+  check('the server\'s copies say the same, word for word', read('supabase/functions/_shared/progression-options.ts').includes(read('src/lib/progression-options.ts')) && read('supabase/functions/_shared/stall-words.ts').includes(read('src/lib/stall-words.ts')))
+  // The two OptionKey unions are one: each must accept the other's every key (a compile error here otherwise).
+  const keys: OptionKey[] = ['tell_effort', 'add_a_rep', 'step_down', 'swap']; const asWords: WordsOptionKey[] = keys; const back: OptionKey[] = asWords
+  check('the options and the messages name the same four options', back.length === 4 && read('src/lib/stall-words.ts').includes("export type OptionKey = 'tell_effort' | 'add_a_rep' | 'step_down' | 'swap'") && read('src/lib/progression-options.ts').includes("export type OptionKey = 'tell_effort' | 'add_a_rep' | 'step_down' | 'swap'"))
   const brief = stallBrief({ lift: 'Trap Bar Deadlift', weight: '95kg', sessions: 3, option: 'tell_effort' })
   check('the coach writing the reach-out is told the fix and that nothing else exists', /in the SAME message/.test(brief) && /no rep cycle/.test(brief) && /Never hold the fix back/.test(brief))
   const rules = { fixed: msg, partOfDay: 'afternoon' as const, trainedToday: false, mustOpenHey: true, training: { extra: ['Trap Bar Deadlift'] } }

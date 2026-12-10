@@ -12,7 +12,7 @@
 // SO DO NOT EDIT ONE WITHOUT THE OTHER. The gate will say so if you do.
 // ---------------------------------------------------------------------------
 
-import { stallMessage, stallChips, stallDrag, type OptionKey } from './progression-options.ts'
+import { stallMessage, stallChips, stallDrag, type OptionKey } from './stall-words.ts'
 
 export const MOMENT_KEYS = [
   'session_feel',

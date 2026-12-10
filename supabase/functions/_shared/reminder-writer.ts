@@ -36,7 +36,7 @@ import type { CoachMoment, MomentFacts } from './coach-moments.ts'
 import { detectTodayClaim } from './today-claim.ts'
 import { strayTrainingWord, unfoundedPraise, type TrainingFacts } from './plan-names-claim.ts'
 import { namesInventedCause } from './dose-claim.ts'
-import { stallBrief } from './progression-options.ts'
+import { stallBrief } from './stall-words.ts'
 import { planPromiseReason } from './plan-promise.ts'
 
 export const MAX_REMINDER_CHARS = 240

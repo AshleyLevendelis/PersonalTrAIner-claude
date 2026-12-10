@@ -44,6 +44,7 @@ export const SHARED_FILES = [
   { source: 'src/lib/symptom-words.ts', copy: 'supabase/functions/_shared/symptom-words.ts' },
   { source: 'src/lib/sport-conditioning-ask.ts', copy: 'supabase/functions/_shared/sport-conditioning-ask.ts' },
   { source: 'src/lib/progression-options.ts', copy: 'supabase/functions/_shared/progression-options.ts' },
+  { source: 'src/lib/stall-words.ts', copy: 'supabase/functions/_shared/stall-words.ts' },
 ]
 
 const header = (source) => `// ===========================================================================
