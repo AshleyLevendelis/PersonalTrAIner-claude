@@ -1263,6 +1263,11 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   symptom or pain turn always names her midwife or GP; the chat checks a suggested food against his allergen rules. New
   wording in this band stays Ashley's. Whether the coach writes the safe version first is the exam's. `test:medical-scope`,
   `test:allergen-suggestions`. Needs the `chat-gemini` deploy
+- **And by shape, not by name, since 10 Dec 2026** (T1's 6 Dec replay; the lead's rules): on a condition turn, advice
+  framed FOR it goes whatever it names (food or timing, "protects your spine", "safe, healthy stress", "doesn't damage
+  your kidneys", "yes, you can"); on a red flag nothing changes IN WORDS either (no "we'll keep it out", no swap offer,
+  no change chip); while pregnant a jumping, flat or hard-ab move is never suggested or offered; and a removal mends its
+  list (renumbered, the count matched, the lead-in gone when most went). `test:medical-scope` §7-8. Needs `chat-gemini`
 - One voice, every time — **half guarded since 15 Sep 2026, and the split is
   the point.** The sentences the APP writes — every card lead, receipt,
   refusal and floor — are held by `coach-voice` (33 checks, 10 mutations) and

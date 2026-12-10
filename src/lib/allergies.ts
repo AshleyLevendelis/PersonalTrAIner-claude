@@ -112,7 +112,9 @@ export function mealHasOats(ingredientNames: readonly string[]): boolean {
 }
 
 /** The coeliac's label line (also what the coach's reply gets when it names a gluten food with no "gluten-free"). */
-export const GLUTEN_LABEL_LINE = 'Check the label for a certified gluten-free mark on stock, sauces, cereals, bars and baked goods.'
+/** Written once in allergen-free-claims.ts (the coach's server runs that file too). */
+import { GLUTEN_LABEL_LINE } from './allergen-free-claims'
+export { GLUTEN_LABEL_LINE }
 /** The traces line (also what the coach's reply gets when it names a supplement for someone with an allergy). */
 export const TRACES_LABEL_LINE = 'Check for "may contain" warnings on stock, sauces, cereals, bars, protein powder and baked goods.'
 

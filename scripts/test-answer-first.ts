@@ -119,8 +119,9 @@ async function main() {
   const client = readFileSync(join(ROOT, 'src/components/ChatAssistant.tsx'), 'utf8')
   check('the screen puts the answer above the offer\'s own words, and refuses one that claims a change',
     // Re-anchored 5 Dec 2026 (refusal-turn.ts): the answer is read in ONE helper the offer and the refusal path share.
+    // Re-anchored 6 Dec 2026: above a move card the answer is also read for a wrong rest day (rest-day-claims.ts).
     /result\.answer_first && typeof result\.reply === 'string'/.test(client) && /return answer && !detectPlanClaim\(answer\) \? answer : ''/.test(client)
-      && /const answer = answerFirstText\(result\)[\s\S]{0,120}text: answer \? `\$\{answer\}\\n\\n\$\{offerWords\}` : offerWords/.test(client))
+      && /answerFirstText\(result\)[\s\S]{0,700}text: answer \? `\$\{answer\}\\n\\n\$\{offerWords\}` : offerWords/.test(client))
 
   check('the screen keeps the server\'s marker when it reads the reply (it copies only the fields it knows)', /answer_first: data\.answer_first === true/.test(client))
   console.log(`\n${ran} checks ran.`)

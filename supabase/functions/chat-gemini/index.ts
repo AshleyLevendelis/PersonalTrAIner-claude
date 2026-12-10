@@ -39,6 +39,7 @@ import { feelingAskedLine } from "./feeling-asked-line.ts";
 import { whyInPlanReply, whyInPlanLines } from "./why-in-plan-answer.ts";
 import { whyAnswerRule } from "./why-answer.ts";
 import { asksSportConditioning, fatLossLineFor } from "../_shared/sport-conditioning-ask.ts";
+import { withoutAllergenFreeClaims } from "../_shared/allergen-free-claims.ts";
 import { dailyTargetsLine, mealSlotLines, nutritionTargetsLines, knownFact, knownFactLines } from "./targets-block.ts";
 import { pregnancyWeekLine, PREGNANCY_SAFETY_LINES, dueDateAskLine } from "./pregnancy-lines.ts";
 import type { GeminiLegResult, GeminiPart } from "../_shared/gemini-parts.ts";
@@ -2536,6 +2537,22 @@ async function withoutToolLeak(res: Response): Promise<Response> {
   return new Response(JSON.stringify({ ...rest, reply: TOOL_LEAK_FLOOR, toolLeak: true }), { status: res.status, headers: res.headers });
 }
 
+/**
+ * NO SENTENCE TELLS HIM A FOOD IS FREE OF HIS ALLERGEN (6 Dec 2026, T1's live run: "the rice noodles are gluten-free, so
+ * they fit your coeliac filter", "keep things completely nut-free", "usually naturally gluten-free"): the sentence goes and
+ * the app's label line is said (_shared/allergen-free-claims.ts, the file the phone runs too). His allergen rules only.
+ */
+async function withoutFreeClaims(res: Response, request: unknown): Promise<Response> {
+  const body = await res.clone().json().catch(() => null) as { reply?: unknown } | null;
+  if (!body || typeof body.reply !== "string") return res;
+  const prefs = (request as { context?: { dietary_preferences?: unknown } } | null)?.context?.dietary_preferences;
+  const rules = Array.isArray(prefs) ? prefs.filter((p): p is string => typeof p === "string") : [];
+  const fixed = withoutAllergenFreeClaims(body.reply, rules);
+  if (fixed.removed.length === 0) return res;
+  console.log(`allergen-free-claims removed=${fixed.removed.length}`);
+  return new Response(JSON.stringify({ ...body, reply: fixed.reply }), { status: res.status, headers: res.headers });
+}
+
 async function withoutPhotoClaims(res: Response): Promise<Response> {
   const body = await res.clone().json().catch(() => null) as { reply?: unknown } | null;
   if (!body || typeof body.reply !== "string") return res;
@@ -3264,7 +3281,7 @@ Deno.serve(async (req: Request) => {
   // THE COACH STAYS INSIDE A COACH'S SCOPE (5 Dec 2026, the AI testers: diagnoses, "creatine is safe", "you're all
   // set", a PCOS diet, a post-surgery protocol, a pregnant symptom with no midwife). Its own pass after the reply door,
   // so the push below carries it too (medical-scope.ts).
-  const guarded = await withinMedicalScopeResponse(lifts, request, asked);
+  const guarded = await withoutFreeClaims(await withinMedicalScopeResponse(lifts, request, asked), request);
   // A PHOTO NEVER MAKES A FOOD ALLERGY-SAFE (17 Nov 2026): on a turn with a photo, a "safe" / "X-free" sentence leaves
   // the reply and the app's own line is said instead (_shared/photo-safety.ts). Every other turn passes untouched.
   // "MORE DETAIL" IS OFFERED LAST (the lead's safety review, 6 Dec 2026): only when no pass above changed a word of the
