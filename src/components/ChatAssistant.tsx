@@ -9532,6 +9532,15 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     setTimeout(() => setFlashedKey(prev => (prev === key ? null : prev)), 1600)
   }
 
+  /**
+   * "OFFER IT AGAIN" UNDER A CARD THAT TIMED OUT (Builder E15, his hotel report): his own request before the card goes
+   * again, so the offer is rebuilt against the day as it is now and checked at the tap like any other.
+   */
+  const offerAgainFor = (i: number): (() => void) | undefined => {
+    const asked = [...messages.slice(0, i)].reverse().find(m => m.role === 'user' && typeof m.content === 'string' && m.content.trim())?.content
+    return asked ? () => handleQuickReply(asked) : undefined
+  }
+
   const handleQuickReply = (text: string) => {
     if (isLoading) return
     if (navigator.vibrate) navigator.vibrate(10)
@@ -11925,8 +11934,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
                                 onConfirm={scope => handleConfirmProposal(i, scope)}
                                 onReject={() => handleRejectProposal(i)}
                                 onAlternative={handleQuickReply}
-                                // HIS REQUEST AGAIN, so the offer is rebuilt against today (Builder E15).
-                                onOfferAgain={(() => { const asked = [...messages.slice(0, i)].reverse().find(m => m.role === 'user' && typeof m.content === 'string' && m.content.trim())?.content; return asked ? () => handleQuickReply(asked) : undefined })()}
+                                onOfferAgain={offerAgainFor(i)}
                                 bubble={facts => drawBubble(facts)}
                                 maxWidth={widest}
                               />

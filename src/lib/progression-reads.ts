@@ -13,7 +13,7 @@ import { stuckLifts, type PatternSet, type PrescribedFor } from './coach-pattern
 import { readProgression, type LiftSession, type ProgressionRead, type WeekKind } from './progression-options'
 
 /** A lift's sessions, oldest first, working sets only (the same filter coach-patterns uses). */
-export function liftSessionsOf(sets: readonly (PatternSet & { rpe?: number | null; set_number?: number })[], name: string): LiftSession[] {
+function liftSessionsOf(sets: readonly (PatternSet & { rpe?: number | null; set_number?: number })[], name: string): LiftSession[] {
   const byDate = new Map<string, LiftSession>()
   const rows = sets
     .filter(s => s.exercise_name === name && !s.is_warmup && !((Number(s.drop_index) || 0) > 0) && Number(s.weight_kg) > 0 && Number(s.reps_completed) > 0 && (!s.unit || s.unit === 'reps'))
