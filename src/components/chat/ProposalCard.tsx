@@ -203,13 +203,14 @@ export function ProposalCard({
 
   return (
     <div
-      className={`flex w-full flex-col items-start ${status === 'expired' ? 'opacity-60' : ''}`}
+      // THE OFFER FADES WHEN IT HAS CLOSED; "Offer it again" under it does not (Builder E15): a faded button reads as dead.
+      className={`flex w-full flex-col items-start ${status === 'expired' && !onOfferAgain ? 'opacity-60' : ''}`}
       style={{ maxWidth }}
       data-testid="proposal-card"
       data-offer="text"
       data-card-status={status}
     >
-      {bubble(facts)}
+      {status === 'expired' && onOfferAgain ? <div className="flex w-full flex-col items-start opacity-60">{bubble(facts)}</div> : bubble(facts)}
 
       {/* THE ONE CHANGE, PREVIEWED (design 2b): a soft line under the coach's
           sentence — what goes, struck through, an arrow, and what comes in,
