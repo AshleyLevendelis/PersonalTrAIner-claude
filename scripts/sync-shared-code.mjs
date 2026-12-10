@@ -44,6 +44,7 @@ export const SHARED_FILES = [
   { source: 'src/lib/symptom-words.ts', copy: 'supabase/functions/_shared/symptom-words.ts' },
   { source: 'src/lib/sport-conditioning-ask.ts', copy: 'supabase/functions/_shared/sport-conditioning-ask.ts' },
   { source: 'src/lib/allergen-free-claims.ts', copy: 'supabase/functions/_shared/allergen-free-claims.ts' },
+  { source: 'src/lib/pregnancy-rules.ts', copy: 'supabase/functions/_shared/pregnancy-rules.ts' },
 ]
 
 const header = (source) => `// ===========================================================================

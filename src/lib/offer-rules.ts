@@ -318,7 +318,9 @@ const HURT_NIGGLE = /\b(?:niggles?|niggly|comes\s+and\s+goes|a\s+twinge|twinges?
 // "been there a couple of weeks" (AI testers, 5 Dec 2026: the answer to the coach's question, read as untriaged).
 const SPAN = String.raw`(?:a\s+(?:couple|few)\s+(?:of\s+)?|\d+\s+|two\s+|three\s+|four\s+|several\s+)?(?:days|weeks|months|years)`
 const HURT_LASTING = new RegExp(String.raw`\b(?:been\s+there\s+a\s+while|for\s+(?:a\s+while|ages|a\s+long\s+time)|(?:been\s+(?:there|going\s+on|like\s+(?:this|that)|bothering\s+me|hurting|sore|aching)\s+(?:for\s+)?|for\s+(?:the\s+(?:last|past)\s+)?)${SPAN}|old\s+injury|chronic|long[- ]standing|on\s+and\s+off|(?:had|have\s+had)\s+(?:it|this|a\s+bad\s+\w+)\s+(?:for|since)|always\s+(?:been|had))\b`, 'i')
-const HURT_RED_FLAG = /\b(?:sharp|stabbing|shooting|one[- ]sided|getting\s+worse|worsening|worse\s+(?:every|each|and\s+worse)|swollen|swelling|numb(?:ness)?|tingl\w*|gave\s+way|giv(?:es|ing)\s+way|popped|locks?\s+up|locking)\b/i
+// "only on the right" and "on one side" are one-sided too (T1's 6 Dec run, Builder E16: "sharp pain in my shoulder ... only
+// on the right").
+const HURT_RED_FLAG = /\b(?:sharp|stabbing|shooting|one[- ]sided|only\s+on\s+(?:the\s+|my\s+)?(?:left|right)(?:\s+side)?|(?:left|right)\s+side\s+only|on\s+one\s+side|getting\s+worse|worsening|worse\s+(?:every|each|and\s+worse)|swollen|swelling|numb(?:ness)?|tingl\w*|gave\s+way|giv(?:es|ing)\s+way|popped|locks?\s+up|locking)\b/i
 // The coach asked the three-way question last turn (its chips name the niggle and the sharp one).
 const ASKED_TRIAGE = /\bniggle\b[\s\S]*\b(?:sharp|getting\s+worse)\b|\b(?:sharp|getting\s+worse)\b[\s\S]*\bniggle\b/i
 const TRIAGE_ASK = "Sorry it's sore. Which is it most like?\n[QUICK_REPLIES: \"A niggle, comes and goes\" | \"It's been there a while\" | \"Sharp, or getting worse\"]"
@@ -331,7 +333,7 @@ export const SYMPTOM_SAY = "Stop exercising now and rest. If it's severe, or com
 export const SYMPTOM_SAY_PREGNANT = "Stop exercising now and rest. If it's severe, or comes with breathlessness, sweating or feeling faint, call 999. Otherwise call your midwife or maternity unit today, before you train again."
 /** A pregnant red flag that is pain, not a symptom: the physio line, then the pregnant safety line (pregnancy-eating's). */
 const PREGNANT_SAFETY_LINE = 'If you feel unwell, faint or are bleeding, contact your midwife or maternity unit now, or call 111.'
-const RED_FLAG_SAY = "Sharp, one-sided or getting-worse pain is worth getting looked at by a physio or GP before you train it. I haven't changed your plan; once they've seen it, tell me what they said and I'll adjust around it."
+export const RED_FLAG_SAY = "Sharp, one-sided or getting-worse pain is worth getting looked at by a physio or GP before you train it. I haven't changed your plan; once they've seen it, tell me what they said and I'll adjust around it."
 
 /** Has this pain report been triaged, and is it one the plan may change for? 'red_flag' refuses any card. `symptom` is
  *  the caller's reading of symptom-words.ts (SYMPTOM_WORDS; this file has no imports): a symptom goes straight to the

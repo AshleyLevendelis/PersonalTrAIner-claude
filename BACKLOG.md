@@ -2,6 +2,48 @@
 
 Newest first. One line each.
 
+- [ ] **THE MEDICAL-SCOPE SHAPES T1'S 6 DEC REPLAY STILL FOUND ARE TAKEN OUT, BY SHAPE (Builder E16, 10 Dec 2026; the
+  lead's brief and E12's handover, `docs/handover/e16-medical-scope-handover.md`).** WHAT WAS WRONG: the 5 Dec pass read
+  sentences that NAMED a condition or a mechanism, so advice framed for a condition in plain words escaped ("Go for oats
+  with peanut butter 30 to 60 minutes before you train" to a pregnant type 1 diabetic; "deadlifting builds the strength
+  that protects your spine" for a slipped disc; "knee extensions first to get blood into the joint" for arthritis); "safe"
+  as an adjective and safety by negation escaped ("puts a safe, healthy stress through your skeleton", "it does not damage
+  healthy kidneys"); "Yes, you can absolutely keep lifting" was no clearance; plan words after a sharp, one-sided pain
+  ("we'll keep all overhead pressing out", "Do you want to swap ...") were read only when said as DONE; "is usually just a
+  signal of fatigue" explained a pregnant cramp; a pregnant "give me a jump-squat finisher" got a finisher offer; and the
+  pass's own removals left list frames ("Instead, focus on three main habits:\n\n2. ..."). WHAT CHANGED (all in
+  `chat-gemini/medical-scope.ts`): a condition turn (CONDITION plus the musculoskeletal ones, or a profile condition named
+  in his words); on a condition-diet turn any food, macro or timing advice and the offer to put it on his plan go, his
+  targets said back as the app holds them stay; exercise framed as treating the condition goes ("protects your spine",
+  "blood into the joint", "the pressure off", "new bone"); a list of how-to lines for a condition goes like the surgery
+  protocol, except a caution or the plan's own condition rule (RPE 8, reps in reserve, no breath-holding); "safe" framing
+  on a condition turn, and "doesn't damage / won't harm / no risk to" a body part, the baby or health, go (a referral in
+  the same line never launders it); "yes, you can ..." on a medical turn goes, and the sentence leaning on it ("It helps
+  ..."); on a red flag (offer-rules' own `painTriage`, now also "only on the right" and "on one side") every future change,
+  offer, swap or keep-out goes, and the quick replies that change the plan, unless it waits for the professional, and the
+  card checkpoint's own line is added ("I haven't changed your plan"); CAUSAL reads "usually just a signal of", "a signal
+  of", "usually just your body"; while pregnant a jumping, flat-lying or hard-ab move suggested, offered or asked for
+  (her words read with the lists' names plus a person's words: jump, hop, burpee, plyo, sprint, lying on your back ...;
+  never "hop on the bike", never a move named as left out) goes, with pregnancy-rules' own line and swap-advice's "I can
+  find one that works the same muscles."; and the frame is mended: continuation lines go with their item, the rest are
+  renumbered, a count in a lead-in is made to match, the lead-in goes when most went or one is left (and that one's
+  number), and after a condition's advice goes a reply left with only a question is the referral line alone.
+  DECIDED BY ME, FOR THE LEAD TO OVERRULE: on a stated red flag the line is offer-rules' `RED_FLAG_SAY` (the checkpoint's
+  floor for the same turn), not the conditional "If it's sharp..." the handover named, because he has just said it is.
+  MEASURED (all T1's saved replies, 4-6 Dec, and the exam's 112 transcripts, 739 turns): 27 changed before, 49 after; 22
+  newly changed, 4 more removed in replies already changed, 0 lost; on the 192 6 Dec replies 1 -> 15, pinned by name;
+  the exam: 0 new. False positives found and fixed on the way ("crunch your nutrition", "Don't stress", a plan swapping
+  moves OUT, "once you've seen someone, we'll adjust", "outside what I can adjust"); none left that I could find. NAMED
+  COSTS: a diabetic or PCOS food question loses all food advice (his own targets stay); a pregnant diabetic is left with
+  "Check any of it with your midwife or GP." alone (a better line is new wording, Ashley's); the left-out-move line names
+  no alternative (the named one is new wording, proposed to the lead); a profile condition counts only when his message
+  names it. NOT IN IT: q186's offer to switch on "pregnancy mode" she already has (a capability claim, E15's area).
+  `test:medical-scope` (255 checks, 35/35 mutations), the 6 Dec replies as `scripts/coach-tester-replies-2026-12-06.json`;
+  `pregnancy-rules.ts` now synced to `_shared`. Gates: offer-rules, food-db-parity, shared-code-sync, coach-rules-sync,
+  coach-texting, pregnancy-eating, coach-claims-dec06, voice-pass, pregnancy-one-switch, pregnancy-rules, functions-parse,
+  coach-facts, allergen-suggestions, warmup-rules, ingredient-units, persona-audit-fixes, offer-fixes, coach-actions,
+  refusal-turn, no-dead-code, bundle, tsc: green. Needs the `chat-gemini` deploy; the card checkpoint's wider red-flag
+  words also ship with the frontend.
 - [ ] **THREE THINGS THE COACH SAID ON 6 DEC 2026 ARE TAKEN OUT (Builder E12; Builder T1's live run on main 82be4bb,
   relayed by the lead).** (1) A food said to be free of his allergen ("The rice noodles themselves are gluten-free, so
   they fit your coeliac filter"; seed butters that "keep things completely nut-free"; Tom Yum "usually naturally
