@@ -2,6 +2,27 @@
 
 Newest first. One line each.
 
+- [x] **ROUND 25 INTEGRATED, 10 DEC 2026 (Builder E15 as the lead's integrator).** Onto main `82be4bbe` plus E15's
+  grounded advice, merged in order: E14 (cache layout, More detail fixes, weather, named day, kit line, voice footer),
+  E16 (E12's allergen "free of" and claim fixes, E16's medical shapes, list frame, pregnancy moves, E12's conditioning
+  chip), W7 (phone and watch sync). CONFLICTS, each kept both sides on the property: the coach's fact checks (E14's
+  weather and kit-with-kitKnown beside E15's main-lift swap and done-today), the shared-code sync list, the bundle
+  lines, BACKLOG. THE REPLY DOOR'S ORDER, now written at the door in `chat-gemini/index.ts`: in the handler, sent back
+  once while the model can still rewrite: today's facts and tool-leak, then the plan promise (change, later, scheme),
+  then the fact checks (weather, main-lift swap, kit, done today); the voice edit is refused on the same list (it had
+  missed the later-week promise, the scheme and the main-lift swap). After the handler, the fixed passes: tool-leak's
+  last line, the texting door (markup, tics, myths, a setting offer), past lifts, medical scope (it can ADD a referral,
+  so it runs after every strip), the allergen "free of" line, photo claims, More detail last (only when nothing above
+  changed a word). RE-ANCHORED: `test:coach-facts` pinned the voice chain's order; now the property, any order, 4 of 4
+  mutations caught. BUNDLE on the merged tree, every line set to measured + 5 kB: deploy 539, first paint 696 (over by
+  1), app chunk 1,823 (over by 1), total 4,055; neither first paint nor the app chunk crossed by more than 3 kB.
+  `test:coach-prompt-budget` passes unchanged: fixed prefix 79,871 of 87,230, per turn 5,609 of 5,973. SWEEP in a
+  separate worktree at `cf49bad`, 470 gates (every reader of every file changed against main, every driver naming a
+  changed screen, plus the lead's list): 469 passed; `test:coach-exam-fresh` red as expected (the coach changed, the
+  exam runs on his machine). `tsc` clean. Quality 11.73, 0 below the floor; audit 17,427 of 17,427; no engine file
+  differs from main (the reports' small moves are against a 3 Dec report, not this merge, and were not committed).
+  Needs the `chat-gemini` and `coach-reach-out` deploys, an exam run, and a phone and watch rebuild for W7.
+
 - [ ] **GROUNDED ADVICE: THE APP'S REAL OPTIONS FOR A STUCK LIFT, "TOMORROW MORNING" IS TOMORROW, AND A NO-KIT SESSION
   THE APP DESIGNS, 10 DEC 2026 (Builder E15, his two live reports; the lead's diagnosis: the coach invents programming
   the app cannot carry out and states it as done or planned).** WHAT WAS WRONG: (B) a noon reach-out on his DELOAD week,
