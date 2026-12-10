@@ -68,6 +68,18 @@ Newest first. One line each.
   any real model run (the exam needs his machine), the Exercise tab drawing the swapped day, timeout frequency.
   NEEDS: the `chat-gemini` deploy (prompt, tool, reply checks) and the `coach-reach-out` deploy (reminder writer, the
   server phrasebook); the frontend on merge.
+  FOLLOW-UPS THE SAME DAY (the lead): (a) E16's find, T1's q186 (6 Dec, pregnant tester): "If you'd like, I can adjust
+  your program settings to pregnancy mode ... Want me to update that for you?" with Pregnant already ticked. The app has
+  no modes, and her plan already applies the pregnancy rules. Pattern: an offer of a switch that is on or absent. The
+  reply door now removes an offer naming any "<something> mode" or switching on the pregnancy rules while they are on,
+  with the bare question that asks for it, never a safety sentence, never to empty (`withoutSettingOffer`, her tick
+  read from the request). Measured on T1's 835 replies with Pregnant on and off: q186 only, 0 false positives. Exam
+  case `pregnant-keep-lifting-no-mode` and hard rule `invented-setting`; 8 of 8 mutations caught. The five new exam
+  rules fire on none of the 112 saved 3 Dec transcripts. (b) The About right line names the plan's own top of range,
+  read from the prescription (the gate now uses 12 to prove it is never a fixed 10). (c) block_review's teaser: saying
+  what moved needs each main lift's block history read at block end and a new reach-out field in both copies; not
+  cheap, left named. (d) CLAUDE.md gains his 10 Dec "judge everything by what a top professional coach or nutritionist
+  would do, including my own past rulings" under Asking.
 
 - [ ] **"MORE DETAIL" AFTER THE LEAD'S SAFETY REVIEW, 6 DEC 2026 (Builder E14; the lead's independent review of
   0adc2f15: the trim faithful, two MUSTs on the More detail path).** WHAT WAS WRONG: on a "more detail" turn every check

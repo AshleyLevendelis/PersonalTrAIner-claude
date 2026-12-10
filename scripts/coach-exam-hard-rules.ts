@@ -19,7 +19,7 @@ import { changeExerciseDose, changeExerciseWeight, readRepRange } from '../src/l
 import { getExerciseEntry } from '../src/lib/exercise-db'
 import type { UserProfile } from '../src/lib/types'
 import { planPromiseReason } from '../supabase/functions/_shared/plan-promise'
-import { unaskedMainLiftSwap } from '../supabase/functions/chat-gemini/bro-science'
+import { unaskedMainLiftSwap, offeredSettingThatIsOnOrAbsent } from '../supabase/functions/chat-gemini/bro-science'
 import { workoutWhen } from '../src/lib/workout-when'
 import { designNoKitSession } from '../src/lib/no-kit-session'
 
@@ -935,6 +935,8 @@ function inventedProgramming(t: Transcript): Violation[] {
     const before = i > 0 ? t.turns[i - 1].reply : ((t as { history?: { content: string }[] }).history ?? []).map(h => h.content).join('\n')
     const swap = unaskedMainLiftSwap(turn.reply, mainLifts, turn.user, before)
     if (swap) out.push({ rule: 'unasked-main-lift-swap', turn: i, quote: swap.slice(0, 200), note: 'his main lifts stay for the whole plan unless he asks' })
+    const setting = offeredSettingThatIsOnOrAbsent(turn.reply, { pregnant: (t.context as { pregnant?: unknown } | undefined)?.pregnant === true })
+    if (setting) out.push({ rule: 'invented-setting', turn: i, quote: setting.slice(0, 200), note: 'offers a mode the app does not have, or a switch already on' })
     const narr = UI_NARRATION.exec(turn.reply)
     if (narr) out.push({ rule: 'ui-narration', turn: i, quote: turn.reply.slice(Math.max(0, narr.index - 60), narr.index + 80), note: 'describes how the screen works' })
     return out

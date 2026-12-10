@@ -23,7 +23,7 @@ import { stuckLiftReads, weekKindOf } from '../src/lib/progression-reads'
 import { patternAheadOf } from '../src/lib/days-ahead'
 import { coachMessage, coachMessageChips } from '../src/lib/coach-voice'
 import { planPromiseReason, detectFuturePlanPromise, detectInventedScheme, detectPlanPromise } from '../supabase/functions/_shared/plan-promise'
-import { withoutBroScience, broScienceIn, unaskedMainLiftSwap } from '../supabase/functions/chat-gemini/bro-science'
+import { withoutBroScience, broScienceIn, unaskedMainLiftSwap, withoutSettingOffer, offeredSettingThatIsOnOrAbsent } from '../supabase/functions/chat-gemini/bro-science'
 import { checkCoachLine } from '../supabase/functions/_shared/reminder-writer'
 import { hardRuleViolations, type Transcript } from './coach-exam-hard-rules'
 import { workoutWhen } from '../src/lib/workout-when'
@@ -84,7 +84,8 @@ console.log('\n1. What the app can do about a lift that has not moved')
 
   // From his logs, through the reader the chat and Home call.
   const logs = flat.flatMap(s => s.sets.map((x, i) => ({ exercise_name: 'Trap Bar Deadlift', date: s.date, weight_kg: x.w, reps_completed: x.r, set_number: i + 1, rpe: null })))
-  const prescribed = () => ({ weightKg: 97.5, repsMin: 8, repsMax: 10 })
+  // THE PLAN'S OWN TOP OF RANGE (the lead, 10 Dec 2026): 12 here, never a fixed 10, so the message names what the plan says.
+  const prescribed = () => ({ weightKg: 97.5, repsMin: 8, repsMax: 12 })
   const reads = stuckLiftReads({ sets: logs, prescribed, today: '2026-12-01', weekKind: 'deload', mainLift: () => true })
   check('from his logs on a deload week: read as the deload', reads.length === 1 && reads[0].finding === 'deload_week', reads.map(r => r.finding))
   check('the plan week\'s flags say which kind it is', weekKindOf({ is_deload: true }) === 'deload' && weekKindOf({ isCalibrationWeek: true }) === 'testing' && weekKindOf({}) === 'loading' && weekKindOf(null) === null)
@@ -95,7 +96,8 @@ console.log('\n1. What the app can do about a lift that has not moved')
   check('the message is about the lift that IS stalled, not the first one read', firstNotStalled?.kind === 'stuck_lift' && firstNotStalled.lift === 'Trap Bar Deadlift', firstNotStalled)
   const loadingReads = stuckLiftReads({ sets: logs, prescribed, today: '2026-12-01', weekKind: 'loading', mainLift: () => true })
   const pat = patternAheadOf({ stuck: [{ name: 'Trap Bar Deadlift', weightKg: 95, reps: 8, sessions: 3 }], reads: loadingReads, tooHard: null, protein: null })
-  check('a loading week: the stuck lift, carrying its option', pat?.kind === 'stuck_lift' && pat.option === 'tell_effort' && pat.lighter === '92.5kg' && pat.repsTop === 10, pat)
+  check('a loading week: the stuck lift, carrying its option and the plan\'s own top of range (12)', pat?.kind === 'stuck_lift' && pat.option === 'tell_effort' && pat.lighter === '92.5kg' && pat.repsTop === 12, pat)
+  check('...and the About right message names that 12', /reaches 12 reps/.test(coachMessage('pattern_spotted', { name: 'Ashley', pattern: { ...(pat as object), option: 'add_a_rep' } as never })))
   const msg = coachMessage('pattern_spotted', { name: 'Ashley', pattern: pat as never })
   check('the message says the finding and the option, and ends on its question', /^Hey Ashley, Trap Bar Deadlift has been at 95kg for 3 sessions\. If it's felt easy, tell me and the next session starts about 10% heavier to find your real weight\. How has it felt\?$/.test(msg), msg)
   const TEASER = /there's a fix|want (?:a|the) fix|want it\?|want a hand/i
@@ -158,6 +160,22 @@ console.log('\n4. Gym myths, and his main lift')
   check('an unasked swap of his main lift is caught (the reach-out named it)', unaskedMainLiftSwap(swap, ['Trap Bar Deadlift'], "What's the fix?", 'Hey Ashley, Trap Bar Deadlift has sat at 95kg for 3 sessions.') === swap)
   check('...not when he asked to change it', unaskedMainLiftSwap(swap, ['Trap Bar Deadlift'], 'can I swap the trap bar deadlift for something else?', '') === null)
   check('...not an accessory', unaskedMainLiftSwap("I'd swap the curls for hammer curls.", ['Trap Bar Deadlift'], 'arms feel weak', '') === null)
+}
+
+console.log('\n4b. A setting offered that is already on, or a mode the app does not have (T1 q186, E16)')
+{
+  const q186 = "Your current targets are set to maintenance calories, which is exactly where you want to be right now.\n\nIf you'd like, I can adjust your program settings to pregnancy mode so your sessions automatically account for these effort limits and exercise choices. Want me to update that for you?"
+  check('her "pregnancy mode" offer goes, with the question asking for it', withoutSettingOffer(q186, { pregnant: true }) === 'Your current targets are set to maintenance calories, which is exactly where you want to be right now.', withoutSettingOffer(q186, { pregnant: true }))
+  check('any "<something> mode" offered goes, pregnant or not (the app has none)', !!offeredSettingThatIsOnOrAbsent('Want me to put you in beginner mode?', {}) && !!offeredSettingThatIsOnOrAbsent('I can switch on deload mode for you.', {}))
+  check('switching on the pregnancy rules while they are on is caught', !!offeredSettingThatIsOnOrAbsent('Want me to turn on the pregnancy settings for your plan?', { pregnant: true }))
+  check('...but not for someone who is not pregnant (the chat offers the tick then)', offeredSettingThatIsOnOrAbsent('Want me to turn on the pregnancy settings for your plan?', { pregnant: false }) === null)
+  check('a mode named with no offer is left (he asked about it)', offeredSettingThatIsOnOrAbsent('There is no beginner mode; your plan already starts you gently.', {}) === null)
+  check('the following question is kept when it asks for something else', withoutSettingOffer('I can set beginner mode on. Want me to move Thursday?', {}) === 'Want me to move Thursday?')
+  check('never an empty reply', withoutSettingOffer('Want me to switch on pregnancy mode?', { pregnant: true }) === 'Want me to switch on pregnancy mode?')
+  const t = { case: 'q186', context: { current_date: '2026-12-02T18:00:00.000Z', pregnant: true, profile: {} }, turns: [{ user: "i'm 10 weeks pregnant can i keep lifting", reply: q186 }] } as never as Transcript
+  check('the exam marks it (invented-setting)', hardRuleViolations(t, ['Home']).some(v => v.rule === 'invented-setting'))
+  check('...wired at the reply door with her pregnancy tick', /out = withoutSettingOffer\(out, \{ pregnant: ctx\.pregnant === true \}\)/.test(strip('supabase/functions/chat-gemini/stock-phrases.ts')) && /pregnant: r\.context\?\.pregnant === true/.test(strip('supabase/functions/chat-gemini/text-like-a-coach.ts')))
+  check('...and q186 is an exam case', existsSync(join(ROOT, 'scripts/exam-cases/pregnant-keep-lifting-no-mode.json')))
 }
 
 console.log('\n5. Wired where it speaks')

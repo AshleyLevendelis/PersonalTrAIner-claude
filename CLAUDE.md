@@ -2896,6 +2896,9 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
     warm-up where they had held three. Every gate was green and the number
     three had not changed. Measured with a constructed over-budget day, not
     reasoned about.
+- **Ashley, 10 Dec 2026 (relayed by the lead): "judge everything by what a top professional coach or nutritionist would
+  do, including my own past rulings; if one of my rulings is a mistake, tell me, don't reinforce it."** A ruling of his
+  that a top coach would not sign is raised with him, with the reason, never quietly built around or defended.
 - ASK when the decision is about how the app behaves in the ways left to him above: what the app is allowed to claim, what a user should see or be told, a trade-off between two defensible behaviours where the training science does not pick a winner, or anything in the medical/clinical band (allergens, diagnosis, mental health).
 - PROCEED WITHOUT ASKING on anything mechanical: bugs, tests, refactors, measurement, data consistency, performance — anything that has a right answer.
 - How to ask, which matters as much as when:

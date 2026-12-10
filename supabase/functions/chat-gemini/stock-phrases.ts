@@ -28,7 +28,7 @@ import { isHedged } from '../_shared/definite-mention.ts'
 import { noPriceTalk } from './price-words.ts'
 import { withoutFalseDoseReason, withoutInventedCause, type DoseFact } from '../_shared/dose-claim.ts'
 import { noInventedControls } from './invented-controls.ts'
-import { withoutBroScience } from './bro-science.ts'
+import { withoutBroScience, withoutSettingOffer } from './bro-science.ts'
 
 /** The markers the app reads. Anything else in this shape is the model inventing one. */
 const APP_TAG_NAMES = 'QUICK_REPLIES|BREAK|ACTION|LESSON'
@@ -321,6 +321,8 @@ export interface TicContext {
   recentUser?: string[]
   /** Lifts the PLAN held at one weight for three sessions done as written (the client's held_lifts). */
   heldLifts?: string[]
+  /** Her profile's pregnancy tick is on (the client's context.pregnant): an offer to switch it on is an offer of nothing. */
+  pregnant?: boolean
 }
 
 export function withoutTics(text: string, ctx: TicContext = {}): string {
@@ -347,6 +349,10 @@ export function withoutTics(text: string, ctx: TicContext = {}): string {
   // A GYM MYTH GIVEN AS THE REASON (Builder E15, bro-science.ts): "frying your nervous system", flushing lactic acid,
   // muscle confusion. The myth sentence goes; "flush out the legs" keeps its advice in plain words. Never safety wording.
   if (!mustNotRewrite(out, ctx.userMessage ?? '')) out = withoutBroScience(out)
+  // A SETTING OFFERED THAT IS ALREADY ON, OR A "MODE" THE APP DOES NOT HAVE (Builder E15, T1's q186 "pregnancy mode").
+  // Runs on safety wording too: it removes only the offer of a switch, never a safety sentence (a sentence that offers
+  // nothing is never touched).
+  out = withoutSettingOffer(out, { pregnant: ctx.pregnant === true })
   const name = (ctx.name ?? '').trim()
   if (name) out = limitName(out, name, (ctx.recentCoach ?? []).slice(-3).some(t => saysName(t, name)))
   return noOfferOnAMaybe(offerButtons(fullGuideButton(out, ctx.userMessage)), ctx.userMessage)

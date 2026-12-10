@@ -90,3 +90,42 @@ export const MAIN_LIFT_SWAP_NUDGE =
   "main lifts for the whole plan; a main lift changes only when he asks. Answer him again now, in your own voice as his " +
   "coach texting, without suggesting a different main lift. If the lift has stalled, offer only one of the options " +
   "PATTERNS THE APP SEES lists for it, as one short question. Plain text, no headers, no bold.)"
+
+// ---------------------------------------------------------------------------
+// A SETTING OR MODE OFFERED THAT IS ALREADY ON, OR DOES NOT EXIST (Builder E15, 10 Dec 2026, E16's find in T1's q186, 6 Dec:
+// a pregnant tester told "If you'd like, I can adjust your program settings to pregnancy mode so your sessions
+// automatically account for these effort limits and exercise choices. Want me to update that for you?" Her plan
+// already applies the pregnancy rules, and the app has no modes at all. The pattern: the coach offers to switch on what
+// is on, or what is not there. So at the reply door an offer naming a "<something> mode" (the app has none), or offering
+// to turn on the pregnancy rules while they are on, goes, with the short question after it that asks for it ("Want me
+// to update that for you?"). Never to an empty reply; never on safety wording (the tics door's own guard).
+// ---------------------------------------------------------------------------
+
+const OFFER = /\b(?:want me to|shall i|should i|would you like(?: me)? to|do you want me to|i can|i could|i'll|if you(?:'d)? like|happy to)\b/i
+const A_MODE = /\b[a-z-]+ mode\b/i
+const PREGNANCY_ON = /\b(?:pregnancy|prenatal|pregnant)\b[^.!?\n]{0,40}\b(?:mode|settings?|rules|tick|switch|option|plan)\b|\b(?:switch|turn|set|put|adjust|update|change)\b[^.!?\n]{0,40}\b(?:pregnancy|prenatal|pregnant)\b/i
+const ASKS_FOR_IT = /^(?:want me to|shall i|should i|do you want me to|would you like me to)\b[^.!?\n]{0,40}\b(?:update|switch|change|set|turn|do|make)\b[^.!?\n]{0,30}\?$/i
+
+/** The offer sentence naming a mode the app does not have, or a pregnancy switch already on; null when none. */
+export function offeredSettingThatIsOnOrAbsent(text: string, facts: { pregnant?: boolean }): string | null {
+  for (const s of sentencesOf(text)) {
+    if (!OFFER.test(s)) continue
+    if (A_MODE.test(s)) return s
+    if (facts.pregnant && PREGNANCY_ON.test(s)) return s
+  }
+  return null
+}
+
+/** The reply without that offer, and without the bare question that asks for it. */
+export function withoutSettingOffer(reply: string, facts: { pregnant?: boolean }): string {
+  if (!reply) return reply
+  const bad = offeredSettingThatIsOnOrAbsent(reply, facts)
+  if (!bad) return reply
+  const all = sentencesOf(reply)
+  const at = all.indexOf(bad)
+  const next = all[at + 1]
+  let out = reply.replace(bad, '')
+  if (next && ASKS_FOR_IT.test(next)) out = out.replace(next, '')
+  out = out.replace(/[ \t]{2,}/g, ' ').replace(/^[ \t]+/gm, '').replace(/\n{3,}/g, '\n\n').trim()
+  return out ? out : reply
+}
