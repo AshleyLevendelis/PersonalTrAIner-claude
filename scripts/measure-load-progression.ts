@@ -204,7 +204,7 @@ function summaryLine(r: RunResult): string {
     const never = cu.filter(c => c.exposures == null).length
     const exp = cu.filter(c => c.exposures != null).map(c => c.exposures!)
     const byWeek = (w: number) => xs.filter(x => x.week === w).map(x => x.gap)
-    return `${main ? 'MAIN' : 'ACC '} lifts ${String(cu.length).padStart(2)} | gap wk2 ${f2(q(byWeek(2), 0.5))} wk4 ${f2(q(byWeek(4), 0.5))} wk6 ${f2(q(byWeek(6), 0.5))} wk8 ${f2(q(byWeek(8), 0.5))} wk12 ${f2(q(byWeek(12), 0.5))} wk16 ${f2(q(byWeek(16), 0.5))} | all-loading median ${f2(q(xs.map(x => x.gap), 0.5))} | caught up ${cu.length - never}/${cu.length}, median exposures ${Number.isFinite(q(exp, 0.5)) ? q(exp, 0.5) : '-'}`
+    return `${main ? 'MAIN' : 'ACC '} lifts ${String(cu.length).padStart(2)} | gap wk2 ${f2(q(byWeek(2), 0.5))} wk3 ${f2(q(byWeek(3), 0.5))} wk5 ${f2(q(byWeek(5), 0.5))} wk7 ${f2(q(byWeek(7), 0.5))} wk9 ${f2(q(byWeek(9), 0.5))} wk11 ${f2(q(byWeek(11), 0.5))} wk13 ${f2(q(byWeek(13), 0.5))} wk15 ${f2(q(byWeek(15), 0.5))} | <0.90 ${(100 * xs.filter(x => x.gap < 0.9).length / Math.max(1, xs.length)).toFixed(0)}% of ${xs.length} | all-loading median ${f2(q(xs.map(x => x.gap), 0.5))} | caught up ${cu.length - never}/${cu.length}, median exposures ${Number.isFinite(q(exp, 0.5)) ? q(exp, 0.5) : '-'}`
   })
   return `  ${r.label.padEnd(18)} ${r.behaviour.padEnd(10)} X=${String(Math.round(r.x * 100)).padStart(2)}% offers=${r.offers ? 'y' : 'n'}${r.offersTaken ? `(${r.offersTaken})` : '   '}\n      ${parts[0]}\n      ${parts[1]}`
 }
@@ -254,7 +254,7 @@ async function main() {
   const lines = [`LOAD PROGRESSION — ${subjects.length} profiles x ${plan.length} runs = ${results.length} simulated 16-week plans, ${results.reduce((a, r) => a + r.rows.length, 0)} lift-sessions. ${(Date.now() - t0) / 1000 | 0}s`,
     '  gap = card weight / the weight he could lift for the top of today\'s range with 2 in reserve (1.00 = right; 0.80 = 20% too light). Medians over lifts. "exposures" = sessions of that lift (testing week and deloads not counted) until gap >= 0.95; "caught up a/b" = lifts that ever got there.', '']
   for (const r of results) lines.push(summaryLine(r))
-  lines.push('', '---- POOLED BY BEHAVIOUR x X (all profiles): median gap at weeks 2 / 4 / 8 / 12 / 16, main and accessory; share of lifts that ever caught up')
+  lines.push('', '---- POOLED BY BEHAVIOUR x X (all profiles): median gap in loading weeks 2 / 3 | 5 / 7 | 9 / 11 | 13 / 15 (deloads are weeks 4, 8, 12, 16; a new block starts at 5, 9, 13); share of LOADING sessions under 0.90 (noticeably light); lifts that ever caught up')
   const keyOf = (r: RunResult) => `${r.behaviour} X=${Math.round(r.x * 100)}% offers=${r.offers ? 'y' : 'n'}`
   const pooled = new Map<string, RunResult[]>()
   for (const r of results) { const k = keyOf(r); if (!pooled.has(k)) pooled.set(k, []); pooled.get(k)!.push(r) }
@@ -263,7 +263,8 @@ async function main() {
     const cu = rs.flatMap(r => catchUp(r, main))
     const g = (w: number) => f2(q(rows.filter(x => x.week === w).map(x => x.gap), 0.5))
     const exp = cu.filter(c => c.exposures != null).map(c => c.exposures!)
-    lines.push(`  ${k.padEnd(28)} ${main ? 'MAIN' : 'ACC '} n=${String(cu.length).padStart(4)} gap ${g(2)} ${g(4)} ${g(8)} ${g(12)} ${g(16)} | caught up ${String(cu.filter(c => c.exposures != null).length).padStart(4)}/${cu.length} (${(100 * cu.filter(c => c.exposures != null).length / Math.max(1, cu.length)).toFixed(0)}%) median exposures ${Number.isFinite(q(exp, 0.5)) ? q(exp, 0.5) : '-'} p90 ${Number.isFinite(q(exp, 0.9)) ? q(exp, 0.9) : '-'} | stayed caught up ${cu.filter(c => c.stayed).length}`)
+    const light = (100 * rows.filter(x => x.gap < 0.9).length / Math.max(1, rows.length)).toFixed(0)
+    lines.push(`  ${k.padEnd(28)} ${main ? 'MAIN' : 'ACC '} n=${String(cu.length).padStart(4)} gap ${g(2)} ${g(3)} | ${g(5)} ${g(7)} | ${g(9)} ${g(11)} | ${g(13)} ${g(15)} | <0.90: ${light.padStart(2)}% of ${rows.length} sessions | offers taken ${rs.reduce((a, r) => a + r.offersTaken, 0)} | caught up ${String(cu.filter(c => c.exposures != null).length).padStart(4)}/${cu.length} (${(100 * cu.filter(c => c.exposures != null).length / Math.max(1, cu.length)).toFixed(0)}%) median exposures ${Number.isFinite(q(exp, 0.5)) ? q(exp, 0.5) : '-'} p90 ${Number.isFinite(q(exp, 0.9)) ? q(exp, 0.9) : '-'} | stayed caught up ${cu.filter(c => c.stayed).length}`)
   }
   lines.push('', '---- WHAT THE CARD DID, AND WHY (pooled over top-easy and honest at X=20%, no offers): context | move | note (numbers masked)')
   lines.push(...moveTally(results.filter(r => (r.behaviour === 'top-easy' || r.behaviour === 'honest') && Math.abs(r.x - 0.2) < 1e-9 && !r.offers)))
@@ -272,7 +273,20 @@ async function main() {
   const beforeHeaviest = (r: CardRow, rs: CardRow[]) => Math.max(0, ...rs.filter(y => y.lift === r.lift && y.week < r.week && !y.isDeload).flatMap(y => y.loggedKg))
   let lower = 0, n = 0
   for (const r of results.filter(r => (r.behaviour === 'top-easy' || r.behaviour === 'honest') && Math.abs(r.x - 0.2) < 1e-9 && !r.offers)) for (const x of r.rows.filter(y => y.afterDeload)) { const b = beforeHeaviest(x, r.rows); if (b > 0) { n++; if (x.cardKg < b - 0.01) lower++ } }
-  lines.push(`  ${after.length} after-deload cards; with a pre-deload log of the same lift: ${n}; card LOWER than what he lifted before the deload: ${lower} (${(100 * lower / Math.max(1, n)).toFixed(0)}%)`)
+  lines.push(`  ${after.length} after-deload cards; with a pre-deload log of the same lift: ${n}; card LOWER than what he lifted before the deload: ${lower} (${(100 * lower / Math.max(1, n)).toFixed(0)}%) [the new block can have a different rep range, so the GAP below is the fair comparison]`)
+  for (const b of ['top-easy', 'honest'] as Behaviour[]) for (const main of [true, false]) {
+    const pre: number[] = [], post: number[] = []
+    for (const r of results.filter(r => r.behaviour === b && Math.abs(r.x - 0.2) < 1e-9 && !r.offers)) for (const x of r.rows.filter(y => y.afterDeload && y.main === main)) {
+      const before = r.rows.filter(y => y.lift === x.lift && y.week < x.week && !y.isDeload && !y.isCalib).pop()
+      if (before) { pre.push(before.gap); post.push(x.gap) }
+    }
+    lines.push(`  ${b.padEnd(9)} ${main ? 'MAIN' : 'ACC '}: same lift, last loading session before the deload -> first after it: median gap ${f2(q(pre, 0.5))} -> ${f2(q(post, 0.5))} (n=${pre.length}); after-deload gap < 0.90 on ${(100 * post.filter(g => g < 0.9).length / Math.max(1, post.length)).toFixed(0)}%`)
+  }
+  // New lifts arriving at a new block (accessories rotate at a block, his 16 Nov ruling).
+  for (const b of ['top-easy', 'honest'] as Behaviour[]) {
+    const firsts = results.filter(r => r.behaviour === b && Math.abs(r.x - 0.2) < 1e-9 && !r.offers).flatMap(r => r.rows.filter(x => x.move === 'first' && x.block > 1))
+    lines.push(`  ${b.padEnd(9)} lifts NEW at block 2+ (first card): n=${firsts.length}, median gap ${f2(q(firsts.map(x => x.gap), 0.5))}, find-your-weight ${firsts.filter(x => x.findWeight).length}`)
+  }
   // Benchmarks from the same starting cards.
   lines.push('', '---- BENCHMARKS from the same week-2 starting gap (sessions of a lift needed to reach gap >= 0.95; the lifter gains as above)')
   for (const x of [0.1, 0.2, 0.35]) {
