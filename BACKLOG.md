@@ -80,6 +80,13 @@ Newest first. One line each.
   what moved needs each main lift's block history read at block end and a new reach-out field in both copies; not
   cheap, left named. (d) CLAUDE.md gains his 10 Dec "judge everything by what a top professional coach or nutritionist
   would do, including my own past rulings" under Asking.
+  SWEEP: 368 gates derived from every file the branch changes (scripts and drivers), in a separate worktree at b351606:
+  359 passed; the 9 red were the why-sheet (two new CSCS files needed lines), the bundle (app chunk 1 kB over: the
+  reach-out words split into stall-words.ts; total moved with its measurement), checks pinned to the old card wording
+  or layout (offer-text, proposal-expiry, sheet-manners, moved-edit 11e-f, own-workout-chat B3; each re-anchored on its
+  property and mutation-tested, 6 of 6 caught), chat-session-kind (green on re-run, 39 of 39, and in the final sweep)
+  and coach-exam-fresh (red on main too: the exam needs a run on his machine). Every gate reading a file changed after
+  that commit, 312, re-run at 93f8703: 312 of 312 passed.
 
 - [ ] **"MORE DETAIL" AFTER THE LEAD'S SAFETY REVIEW, 6 DEC 2026 (Builder E14; the lead's independent review of
   0adc2f15: the trim faithful, two MUSTs on the More detail path).** WHAT WAS WRONG: on a "more detail" turn every check
