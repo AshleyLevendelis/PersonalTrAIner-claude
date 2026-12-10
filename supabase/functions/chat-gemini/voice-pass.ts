@@ -174,6 +174,7 @@ export function voicePrompt(draft: string, userMessage: string, why: string | nu
       : '- If the draft gives a fix and THEN asks something whose answer would change that fix (what is behind a number, how many reps they manage now, where it breaks down, one meal or a whole weekend), the fix came too soon: send a short reaction to what they said and that question alone, and leave the fix out. A question whose answer would change nothing is cut instead.',
     '- If they say something went badly, or they feel bad about how they did, the first line says so kindly in a few words before any fix. No silver lining they did not ask for.',
     '- Never say you will change or have changed their plan ("I\'m going to drop the volume"): keep it an offer.',
+    '- Never promise what happens in a later week ("next week we\'ll lock in 95kg for 5s") or describe a rep cycle or scheme: cut it. Drop any gym myth given as a reason (a "fried" nervous system, flushing lactic acid or toxins, muscle confusion).',
     '- Keep every fact, number, name and food exactly as in the draft. Add nothing new: no new number, food, exercise or claim.',
     '- A line naming rounds with their work and rest ("4 rounds of 3 minutes hard, 1 minute easy") stays on its own line, its numbers unchanged: the app puts a Start button on it.',
     ...(() => { const keep = safetySentencesOf(draft); return keep.length ? [`- Keep these sentences word for word, because they are about their safety: ${keep.map(k => `"${k}"`).join(' ')}`] : [] })(),

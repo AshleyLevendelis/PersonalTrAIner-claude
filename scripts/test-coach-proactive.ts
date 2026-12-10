@@ -119,7 +119,10 @@ check('the app and the server say every one of these word for word, with the sam
   JSON.stringify(browser.momentsToRaise(f as never)) === JSON.stringify(server.momentsToRaise(f as never))))
 const textsOf = (f: Record<string, unknown>) => browser.momentsToRaise(f as never).map(x => x.text).join(' | ')
 check('the pattern sentences say the thing and end on the offer',
-  /Barbell Squats has sat at 80kg for 3 sessions.*\?$/.test(textsOf(pairs[1])) && /4 lifts as too hard.*next session lighter/.test(textsOf(pairs[2])) && /short 3 days running/.test(textsOf(pairs[3])))
+  // THE FINDING AND ITS ONE OPTION IN THE SAME MESSAGE (Builder E15): never "there's a fix, want it?".
+  /Barbell Squats has been at 80kg for 3 sessions\. If it's felt easy, tell me and the next session starts about 10% heavier.*\?$/.test(textsOf(pairs[1]))
+  && !/there's a fix|want a fix|want it\?|want a hand/i.test(textsOf(pairs[1]) + textsOf(pairs[3]))
+  && /4 lifts as too hard.*next session lighter/.test(textsOf(pairs[2])) && /under your target 3 days running\. A protein snack/.test(textsOf(pairs[3])))
 check('a missed day carries Move it / Let it go', JSON.stringify(browser.momentsToRaise(pairs[5] as never).find(x => x.key === 'missed_yesterday')?.chips) === '["Move it","Let it go"]')
 
 console.log('\n4. The server')
@@ -216,14 +219,14 @@ const sat = { ...base, weekday: 6, localHour: 13, loggedToday: true, plannedToda
 const review = (extra: Record<string, unknown>) => browser.momentsToRaise({ ...sat, ...extra } as never).find(m => m.key === 'week_review')
 const full = review({ weekBests: wk?.bests, pattern: pat })
 check('it names what moved, with the number', /all 4 sessions done, and new bests on Barbell Squats \(85kg × 5\) and Pull-Ups \(12 reps\)/.test(full?.text ?? ''), full?.text)
-check('...and what dragged, as the one change, offered', /Barbell Squats has sat at 80kg though\. Want a fix for it next week\?$/.test(full?.text ?? ''), full?.text)
-check('...with its yes and its easy no', JSON.stringify(full?.chips) === JSON.stringify(["What's the fix?", 'Leave it for now']), full?.chips)
+check('...and what dragged, with its one change said, never held back', /Barbell Squats has held at 80kg though\. If it's felt easy, tell me and its next session starts about 10% heavier\. How has it felt\?$/.test(full?.text ?? ''), full?.text)
+check('...with answers to its question', JSON.stringify(full?.chips) === JSON.stringify(["It's felt easy", 'About right', "It's been hard"]), full?.chips)
 const oneBest = review({ weekBests: wk?.bests.slice(0, 1) })
 check('one best and nothing dragged: pleased, and the open offer', /, and a new best on Barbell Squats: 85kg × 5\. That's real progress\./.test(oneBest?.text ?? '') && JSON.stringify(oneBest?.chips) === JSON.stringify(['Look back at my week', 'All good']), oneBest)
 const plain = review({})
 check('nothing moved and nothing dragged: the review as it was', plain?.text === "Hey Ashley, your week so far: all 4 sessions done. That's the part most people find hardest. Anything you'd change for next week?", plain?.text)
 const thin = review({ weekSessionsDone: 0, pattern: { kind: 'low_protein', days: 3 } })
-check('a week that did not go to plan still gets no guilt, and the one change', /this week didn't go to plan, and that's fine\. Protein came in short 3 days running though\. Want a hand with it next week\?$/.test(thin?.text ?? ''), thin?.text)
+check('a week that did not go to plan still gets no guilt, and the one change', /this week didn't go to plan, and that's fine\. Protein came in under target 3 days running though: a protein snack in the evening would close most of it\. Want one added\?$/.test(thin?.text ?? ''), thin?.text)
 check('on a review Saturday the review carries the pattern; on a Friday the pattern speaks for itself',
   !browser.momentsToRaise({ ...sat, pattern: pat } as never).some(m => m.key === 'pattern_spotted')
   && browser.momentsToRaise({ ...sat, weekday: 5, pattern: pat } as never).some(m => m.key === 'pattern_spotted'))
@@ -232,8 +235,8 @@ check('the app and the server say every review word for word, chips too', review
   JSON.stringify(browser.momentsToRaise({ ...sat, ...e } as never)) === JSON.stringify(server.momentsToRaise({ ...sat, ...e } as never))))
 const rm = server.momentsToRaise({ ...sat, weekBests: wk?.bests, pattern: pat } as never).find(m => m.key === 'week_review')!
 const rp = reminderPrompt(rm, { ...sat, weekBests: wk?.bests, pattern: pat } as never)
-check('the reminder writer is told what moved and what dragged', /What moved: a new best on Barbell Squats 85kg × 5 and Pull-Ups 12 reps/.test(rp) && /What dragged: Barbell Squats has sat at 80kg/.test(rp), rp)
-check('...and a coach-written review using those numbers passes the checks', checkReminder("Hey Ashley, all 4 sessions done and Barbell Squats hit 85kg × 5, that's a big one. Barbell Squats has sat at 80kg though, want a fix for it next week?", rm, { ...sat, weekBests: wk?.bests, pattern: pat } as never).ok)
+check('the reminder writer is told what moved and what dragged', /What moved: a new best on Barbell Squats 85kg × 5 and Pull-Ups 12 reps/.test(rp) && /What dragged, said with its one fix in the same message: Barbell Squats has been at 80kg/.test(rp), rp)
+check('...and a coach-written review using those numbers passes the checks', checkReminder("Hey Ashley, all 4 sessions done and Barbell Squats hit 85kg × 5, that's a big one. Barbell Squats has held at 80kg though: if it's felt easy, the next one starts 10% heavier. How has it felt?", rm, { ...sat, weekBests: wk?.bests, pattern: pat } as never).ok)
 check('Home works the bests out from the records it lists', /week: weekBestsOf\(recentPRs, todayStr\)/.test(strip('src/lib/dashboard-data.ts')))
 check('the coach knows what "Look back at my week" asks for', /"Look back at my week" \(the Saturday review\)/.test(strip('supabase/functions/chat-gemini/index.ts')))
 

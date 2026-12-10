@@ -16,7 +16,7 @@
 
 import { effortFromRpe } from './lift-effort'
 
-export interface PatternSet { exercise_name: string; date: string; weight_kg: number | null; reps_completed: number | null; is_warmup?: boolean; unit?: string; drop_index?: number | null }
+export interface PatternSet { exercise_name: string; date: string; weight_kg: number | null; reps_completed: number | null; is_warmup?: boolean; unit?: string; drop_index?: number | null; rpe?: number | null; set_number?: number }
 export interface EatenProteinDay { protein: number; meals: number }
 
 /** What the plan prescribed a lift on a date: its working weight and its rep range. */
@@ -119,10 +119,14 @@ export function tirednessBuilding(sets: readonly (PatternSet & { rpe?: number | 
 }
 
 /** The lines the coach is given, plain facts, at most one of each kind. */
-export function coachPatternLines(input: { stuck: ReturnType<typeof stuckLifts>; protein: ReturnType<typeof lowProtein>; proteinTargetG: number; tooHard: number | null }): string[] {
+export function coachPatternLines(input: { stuck: ReturnType<typeof stuckLifts>; protein: ReturnType<typeof lowProtein>; proteinTargetG: number; tooHard: number | null; progression?: (string | null)[] }): string[] {
   const lines: string[] = []
   const s = input.stuck[0]
-  if (s) lines.push(`- ${s.name} has been ${s.weightKg} kg for ${s.reps} reps or fewer for ${s.sessions} sessions running (no rep gained).`)
+  // WHAT THE APP CAN DO ABOUT IT (Builder E15, 10 Dec 2026, progression-options.ts): when the caller read the stuck lift
+  // against the plan, its line says what it is (a deload, a stall) and the real options by tool, in place of the bare fact.
+  const read = input.progression?.find((l): l is string => !!l)
+  if (input.progression) { if (read) lines.push(read) }
+  else if (s) lines.push(`- ${s.name} has been ${s.weightKg} kg for ${s.reps} reps or fewer for ${s.sessions} sessions running (no rep gained).`)
   if (input.protein) lines.push(`- Protein has been under 80% of the ${Math.round(input.proteinTargetG)} g target on the last ${input.protein.days} days he logged food (about ${input.protein.avgG} g a day).`)
   if (input.tooHard != null) lines.push(`- He has answered "Too hard" on ${input.tooHard} lifts in the last 7 days.`)
   return lines

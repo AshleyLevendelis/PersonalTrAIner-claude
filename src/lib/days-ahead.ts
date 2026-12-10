@@ -22,6 +22,7 @@ import { getExerciseEntry } from './exercise-db'
 import { formatLoad, isLowerBodyMovement, labelModeForEntry } from './load-prescription'
 import { activityDays } from './concurrent-activity'
 import type { stuckLifts, lowProtein } from './coach-patterns'
+import { bestOption, type OptionKey, type ProgressionRead } from './progression-options'
 import { personalBest, type BestReading } from './coach-voice'
 import type { PRMetric } from './pr-engine'
 
@@ -55,7 +56,9 @@ export function cardExercisesOf(day: WorkoutDay | null | undefined): CardExercis
 }
 
 export type PatternAhead =
-  | { kind: 'stuck_lift'; lift: string; weight: string; sessions: number }
+  // THE ONE BEST OPTION TRAVELS WITH THE FINDING (Builder E15, progression-options.ts): the reach-out says both, never
+  // "there's a fix, want it?". `repsTop` and `lighter` are the numbers its sentence names.
+  | { kind: 'stuck_lift'; lift: string; weight: string; sessions: number; option?: OptionKey; repsTop?: number; lighter?: string }
   | { kind: 'too_hard'; times: number }
   | { kind: 'low_protein'; days: number }
 
@@ -111,11 +114,24 @@ export function dayBriefOf(day: WorkoutDay | null | undefined, weekday: string, 
 /** The one pattern worth a message, the most actionable first: a stuck lift, then "Too hard" piling up, then protein. */
 export function patternAheadOf(input: {
   stuck: ReturnType<typeof stuckLifts>
+  /** The stuck lifts read against the plan (progression-reads.ts stuckLiftReads); absent, the bare stall rule stands. */
+  reads?: ProgressionRead[]
   tooHard: number | null
   protein: ReturnType<typeof lowProtein>
 }): PatternAhead | null {
-  const s = input.stuck[0]
-  if (s) return { kind: 'stuck_lift', lift: s.name, weight: `${s.weightKg}kg`, sessions: s.sessions }
+  // READ AGAINST THE PLAN WHEN THE CALLER COULD (progression-reads.ts): a deload or testing week, a lift whose next session
+  // already moves, or the plan holding it, is no message at all (his deload-week noon message, December 2026).
+  if (input.reads) {
+    const r = input.reads.find(x => x.stalled)
+    const option = r ? bestOption(r) : null
+    if (r && option) {
+      return { kind: 'stuck_lift', lift: r.lift, weight: `${r.weightKg}kg`, sessions: r.sessions, option,
+        ...(r.repsTop != null ? { repsTop: r.repsTop } : {}), ...(r.lighterKg != null ? { lighter: `${r.lighterKg}kg` } : {}) }
+    }
+  } else {
+    const s = input.stuck[0]
+    if (s) return { kind: 'stuck_lift', lift: s.name, weight: `${s.weightKg}kg`, sessions: s.sessions }
+  }
   if (input.tooHard != null) return { kind: 'too_hard', times: input.tooHard }
   if (input.protein) return { kind: 'low_protein', days: input.protein.days }
   return null

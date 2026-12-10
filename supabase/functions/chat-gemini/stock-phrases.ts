@@ -28,6 +28,7 @@ import { isHedged } from '../_shared/definite-mention.ts'
 import { noPriceTalk } from './price-words.ts'
 import { withoutFalseDoseReason, withoutInventedCause, type DoseFact } from '../_shared/dose-claim.ts'
 import { noInventedControls } from './invented-controls.ts'
+import { withoutBroScience } from './bro-science.ts'
 
 /** The markers the app reads. Anything else in this shape is the model inventing one. */
 const APP_TAG_NAMES = 'QUICK_REPLIES|BREAK|ACTION|LESSON'
@@ -343,6 +344,9 @@ export function withoutTics(text: string, ctx: TicContext = {}): string {
   // A PLATEAU OR NERVOUS-SYSTEM STORY HE DID NOT ASK ABOUT (3 Dec 2026, "your nervous system needs a fresh stimulus" of a
   // weight the APP held): why a weight held is the app's to say, so that sentence goes.
   if (!mustNotRewrite(out, ctx.userMessage ?? '')) out = withoutInventedCause(out, { userTurns: [...(ctx.recentUser ?? []), ctx.userMessage], heldLifts: ctx.heldLifts ?? [] })
+  // A GYM MYTH GIVEN AS THE REASON (Builder E15, bro-science.ts): "frying your nervous system", flushing lactic acid,
+  // muscle confusion. The myth sentence goes; "flush out the legs" keeps its advice in plain words. Never safety wording.
+  if (!mustNotRewrite(out, ctx.userMessage ?? '')) out = withoutBroScience(out)
   const name = (ctx.name ?? '').trim()
   if (name) out = limitName(out, name, (ctx.recentCoach ?? []).slice(-3).some(t => saysName(t, name)))
   return noOfferOnAMaybe(offerButtons(fullGuideButton(out, ctx.userMessage)), ctx.userMessage)

@@ -27,7 +27,8 @@ import { routeTakeBack } from "./undo-route.ts";
 import { kitHeLacks, kitNudge, kitFloor, type KitMiss } from "./kit-check.ts";
 import { readDoneToday, doneTodayMiss, doneTodayNudge, doneTodayFloor } from "./done-today-check.ts";
 import { pregnancyEatingCheck, pregnancyLastResort } from "./pregnancy-eating.ts";
-import { detectPlanPromise, PLAN_PROMISE_NUDGE, PLAN_PROMISE_FLOOR } from "../_shared/plan-promise.ts";
+import { planPromiseReason, planPromiseNudge, planPromiseFloor, PLAN_SCHEME_FLOOR, type PlanPromiseKind } from "../_shared/plan-promise.ts";
+import { unaskedMainLiftSwap, MAIN_LIFT_SWAP_NUDGE } from "./bro-science.ts";
 import { detectTodayClaim, todayClaimFloor, todayClaimNudge, type TodayFacts } from "../_shared/today-claim.ts";
 import { doseNoNumberLine, liftDosesBlock, readLiftDoses } from "../_shared/dose-claim.ts";
 import { doseNoNumberRoute, PAIN_TRIAGE_QUESTION } from "../_shared/dose-ask.ts";
@@ -3225,7 +3226,7 @@ Everything about this person and this turn (their profile, plan, meals, logs, me
 - SESSION LENGTH: never exceed it; if time is tight (30-45 min), prioritise compounds and drop accessories.
 - WEIGHT SINCE THEY STARTED is the number Home shows: for anything about how much they have lost or gained overall, say exactly that one. The WEIGHT TREND is a rate per week, never a total. WEEKS ON PLAN is a count, never a run: there is no streak in this app, so never mention one.
 - UPCOMING MEALS are names only: each is one of their saved options, and the ingredient rule holds — a dish name is not a list of what it contains, so for "is there X in Monday's dinner?" answer from the ingredients if that dish is on today's plate, and otherwise say you can see its name but not its ingredients from here, and offer to swap it anyway. To change one of these meals, call propose_meal_swap with that day's date. To shop for a whole day, add_day_to_grocery_list with its date. To swap a meal with the same meal on another day, propose_meal_day_move with both dates.
-- PATTERNS THE APP SEES: coach to AT MOST ONE of these, once, and only when it fits the conversation (never as an opener to an unrelated question). A stuck lift: name it and offer one fix (a rep target to beat before adding weight, or a small drop and rebuild). Low protein: one easy addition from foods they already eat. "Too hard" piling up: ask how sleep and recovery are, and offer a lighter day. One or two sentences, never a lecture, never a number not in those lines.
+- PATTERNS THE APP SEES: coach to AT MOST ONE of these, once, and only when it fits the conversation (never as an opener to an unrelated question). A stuck lift: say what its line says it is (a deload week or the plan holding it is no plateau), then offer ONE of its listed options by its tool, in the same message; never a rep cycle, wave, percentage or week-by-week scheme, a promise for next week, or a different main lift he did not ask for. Low protein: one easy addition from foods they already eat. "Too hard" piling up: ask how sleep and recovery are, and offer a lighter day. One or two sentences, never a lecture, never a number not in those lines.
 - HOW EACH LIFT FELT: When they ask whether to go up, quote their own answer from HOW EACH LIFT FELT; the app already moves the weight off it, so never promise a different number.
 - SETUP ANSWERS: Explain a plan or meal choice from SETUP ANSWERS when it is the reason; never contradict those counts.
 - THEIR OWN WORKOUTS: A day in THEIR OWN WORKOUTS is not a rest day; its sets were their own choice, not the plan's.
@@ -3545,7 +3546,7 @@ NUMBERS OFF (his Profile setting, the starter tier): he chose not to see calorie
 THIS MESSAGE CAME WITH A PHOTO (read once; the app keeps only what you estimate). A MEAL: name what you see and estimate each food's amount in grams, say it is an estimate from a photo, and log it with log_meal only if he says he ate it or asks you to (the card shows your estimate before he applies it). A MENU: suggest two or three orders that suit his targets, with a reason each. A LABEL: read the per-100g figures and the pack size back to him and ask him to check them. NEVER say from a photo that a food is safe, or free of an allergen: a photo cannot show a sauce, a coating or a kitchen. If an allergy comes up, say he must check the label or ask the kitchen.
 ` : ''}${typeof context.patterns_seen === 'string' && context.patterns_seen.trim() ? `
 PATTERNS THE APP SEES IN THEIR LOGS (facts the app worked out; nothing here is a diagnosis):
-${String(context.patterns_seen).slice(0, 800)}
+${String(context.patterns_seen).slice(0, 1400)}
 ` : ''}${typeof context.lift_feel === 'string' && context.lift_feel.trim() ? `
 ${String(context.lift_feel).slice(0, 1200)}
 ` : ''}${typeof context.setup_answers === 'string' && context.setup_answers.trim() ? `
@@ -3703,10 +3704,14 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
       floor: TOOL_LEAK_FLOOR,
     });
 
+    // A CHANGE PROMISED NOW, A PLAN PROMISED FOR A LATER WEEK, OR A SCHEME THE APP DOES NOT RUN (Builder E15, 10 Dec 2026,
+    // his "we'll run that rep cycle ... next week we'll lock in 95kg for 5s"): each sent back once with its own retry,
+    // the scheme's naming what the app really can do, then its own last resort.
+    let promiseKind: PlanPromiseKind = "change";
     const PLAN_PROMISE_CHECK: ReplyCheck = {
-      test: (t: string) => detectPlanPromise(t),
-      nudge: () => PLAN_PROMISE_NUDGE,
-      floor: PLAN_PROMISE_FLOOR,
+      test: (t: string) => { const r = planPromiseReason(t, guardMessage); if (r) promiseKind = r.kind; return r ? `${r.kind}: ${r.sentence}` : null; },
+      nudge: (why: string) => planPromiseNudge((why.split(":")[0] as PlanPromiseKind) || promiseKind),
+      get floor() { return planPromiseFloor(promiseKind); },
     };
 
     // THE REPLY AGAINST THE APP'S OWN FACTS (AI testers, 5 Dec 2026, Builder E13): kit he has not got, and lifts or a
@@ -3717,7 +3722,15 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
     const doneToday = readDoneToday(context.session_review);
     let kitFloorText = "", doneFloorText = "";
     let kitMisses: KitMiss[] = [];
+    // HIS MAIN LIFTS, THE PLAN'S OWN (Builder E15, bro-science.ts): a reply suggesting he swap one he did not ask to change
+    // is sent back once with his 16 Nov ruling (main lifts for the whole plan); the stall's real options are the answer.
+    const mainLifts: string[] = Array.isArray(context.main_lifts) ? context.main_lifts.filter((x: unknown): x is string => typeof x === "string" && !!x.trim()).slice(0, 12) : [];
     const COACH_FACT_CHECKS: ReplyCheck[] = [
+      {
+        test: (t: string) => unaskedMainLiftSwap(t, mainLifts, guardMessage, priorCoachReply ?? ""),
+        nudge: () => MAIN_LIFT_SWAP_NUDGE,
+        floor: PLAN_SCHEME_FLOOR,
+      },
       {
         test: (t: string) => { kitMisses = kitHeLacks(t, fitList, guardMessage); if (kitMisses.length > 0) kitFloorText = kitFloor(t, kitMisses); return kitMisses.length > 0 ? kitMisses.map(m => m.kit).join(", ") : null; },
         nudge: () => kitNudge(kitMisses, fitList ?? ""),

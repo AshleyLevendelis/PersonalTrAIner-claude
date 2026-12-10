@@ -36,6 +36,8 @@ import type { CoachMoment, MomentFacts } from './coach-moments.ts'
 import { detectTodayClaim } from './today-claim.ts'
 import { strayTrainingWord, unfoundedPraise, type TrainingFacts } from './plan-names-claim.ts'
 import { namesInventedCause } from './dose-claim.ts'
+import { stallBrief } from './progression-options.ts'
+import { planPromiseReason } from './plan-promise.ts'
 
 export const MAX_REMINDER_CHARS = 240
 
@@ -69,9 +71,10 @@ function purpose(moment: CoachMoment, f: MomentFacts): string {
     }
     case 'pattern_spotted': {
       const p = f.pattern
-      if (p?.kind === 'stuck_lift') return `${p.lift} has been at ${p.weight} for ${p.sessions} sessions with no rep gained. Say only that, plainly, and offer to look at it. Never give a reason for it: no plateau, nervous system, stimulus or adaptation; the app has not said why it held. End on that offer as one short question.`
+      // THE FINDING AND ITS ONE OPTION IN ONE MESSAGE (Builder E15, progression-options.ts), never a teaser to ask about.
+      if (p?.kind === 'stuck_lift') return stallBrief(p)
       if (p?.kind === 'too_hard') return `They have answered "too hard" on ${p.times} lifts in the last week. Say tiredness is building, and offer a lighter next session so they recover. End on that offer as one short question.`
-      return `Their protein has been short on ${p?.days ?? 3} days running. Offer a hand closing the gap, never naming a food. End on that offer as one short question.`
+      return `Their protein has been under target on ${p?.days ?? 3} days running. Say so, and that a protein snack in the evening would close most of the gap; offer to add one to their day, as one short question. Never name a food.`
     }
     case 'session_feel': return `They finished a session ${f.finishedWhen ?? 'earlier'}. Ask how it felt; their answer helps you adjust the next one.`
     case 'session_not_logged': return "Today's planned session is still waiting and the day is getting on. Encourage a session, even a shorter one, without guilt."
@@ -82,9 +85,9 @@ function purpose(moment: CoachMoment, f: MomentFacts): string {
       // WHAT MOVED AND WHAT DRAGGED (25 Nov 2026): the week's bests by name and number, and the one thing to change.
       const bests = (f.weekBests ?? []).map(b => `${b.lift} ${b.best}`).join(' and ')
       const p = f.pattern
-      const drag = !p ? '' : p.kind === 'stuck_lift' ? ` What dragged: ${p.lift} has sat at ${p.weight}; offer a fix for next week.`
+      const drag = !p ? '' : p.kind === 'stuck_lift' ? ` What dragged, said with its one fix in the same message: ${stallBrief({ ...p, sessions: 3 })}`
         : p.kind === 'too_hard' ? ` What dragged: ${p.times} lifts marked too hard; offer to make their next session lighter.`
-          : ` What dragged: protein short ${p.days} days running; offer a hand with it next week.`
+          : ` What dragged: protein under target ${p.days} days running; a protein snack in the evening would close most of it, so offer to add one.`
       return `It is Saturday. This week so far: ${f.weekSessionsDone ?? 0} of ${f.weekSessionsPlanned ?? 0} planned sessions done.${bests ? ` What moved: a new best on ${bests}; name it with its number and sound pleased about it.` : ''}${drag}${drag ? '' : ' Offer to adjust next week.'} No guilt, and end on the one offer as a short question.`
     }
     case 'plan_week': return 'It is Sunday. Offer to plan next week together: which days suit training, and any meals out. One short question.'
@@ -170,6 +173,11 @@ export function checkCoachLine(raw: string | null | undefined, r: LineRules): Re
   const strayWord = strayTrainingWord(text, { ...(r.training ?? {}), extra: [...(r.training?.extra ?? []), r.fixed] })
   if (strayWord) return { ok: false, why: `names training today's plan does not hold (${strayWord})` }
   if (namesInventedCause(text)) return { ok: false, why: 'gives a physiology reason the app never gave' }
+  // A PROMISE OR A SCHEME THE APP CANNOT CARRY OUT (Builder E15): "next week we'll lock it in", "a 3-week rep cycle".
+  const promise = planPromiseReason(text)
+  if (promise) return { ok: false, why: `promises what the app cannot do (${promise.kind})` }
+  // A FIX HELD BACK FOR THEM TO ASK FOR (Builder E15, "Normal, and there's a fix. Want it?"): say the fix.
+  if (/\b(?:there'?s|i'?ve got|i have)\s+(?:a|an easy|a simple|one)\s+fix\b|\bwant (?:a|the|my) (?:fix|tip|trick)\b|\bwant it\?\s*$/i.test(text)) return { ok: false, why: 'holds the fix back for them to ask for' }
   const praise = unfoundedPraise(text, r.win ?? null)
   if (praise) return { ok: false, why: `praise with no win behind it (${praise})` }
   return { ok: true, text }

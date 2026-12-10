@@ -245,7 +245,10 @@ async function main() {
   // (A turn may run a check of its own first: the pregnancy referral, 30 Nov 2026; and more after it: the fact checks, 5 Dec 2026.)
   const plainCalls = index.split('resolvePlainReply({').slice(1).map(seg => seg.slice(0, seg.indexOf('})')))
   check('every plain turn carries the promise check', plainCalls.length >= 2 && plainCalls.every(c => /checks:\s*\[[^\n]*?\.\.\.todayChecks\s*,\s*PLAN_PROMISE_CHECK\s*[,\]]/.test(c)), plainCalls.map(c => c.slice(-120)))
-  check('...and the check is the promise detector', /PLAN_PROMISE_CHECK:\s*ReplyCheck\s*=\s*\{\s*test:\s*\(t: string\)\s*=>\s*detectPlanPromise\(t\)/.test(index))
+  // RE-ANCHORED 10 Dec 2026 (Builder E15): the check is planPromiseReason, which runs this detector AND the later-week and
+  // scheme detectors (plan-promise.ts). Its behaviour on the promise cases is pinned in test:grounded-advice.
+  check('...and the check is the promise detector', /PLAN_PROMISE_CHECK:\s*ReplyCheck\s*=\s*\{\s*test:\s*\(t: string\)\s*=>\s*\{\s*const r = planPromiseReason\(t,/.test(index)
+    && /const now = detectPlanPromise\(text\)/.test(readFileSync('supabase/functions/_shared/plan-promise.ts', 'utf8')))
 
   console.log('\n10. A tool that does not exist is not his fault')
   check('the line that blamed him is gone from the coach', !/didn't quite follow/i.test(index) && !/say it again in your own words/i.test(index))

@@ -58,6 +58,8 @@ import { saveChatCache, loadChatCache, clearChatCache } from '@/lib/chat-cache'
 import { chatStarters } from '@/lib/chat-starters'
 import { preparePhoto, photoMessageText } from '@/lib/photo-prepare'
 import { stuckLifts, lowProtein, tirednessBuilding, coachPatternLines, prescriptionLookup, heldByPlanLifts } from '@/lib/coach-patterns'
+import { stuckLiftReads, weekKindOf } from '@/lib/progression-reads'
+import { progressionFactLine } from '@/lib/progression-options'
 import { daysSinceMomentSaid } from '@/lib/chat-history-merge'
 import { loadChatSummary, saveChatSummaryLocally, messagesToSummarise, nextSummary, type ChatSummary } from '@/lib/chat-summary'
 import { isMissingColumnError } from '@/lib/missing-column'
@@ -2774,6 +2776,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       patterns_seen: patterns.length > 0 ? patterns.join('\n') : null,
       // LIFTS THE PLAN HELD (3 Dec 2026): the coach's reply door never lets it call one of these a plateau.
       held_lifts: heldByPlanLifts(recentLogsRef.current, prescriptionLookup(planForDate)),
+      // HIS MAIN LIFTS (Builder E15): the coach's reply door never lets it suggest changing one he did not ask to change.
+      main_lifts: [...new Set(liveWeekDays.flatMap(d => d.exercises.filter(e => e.tier === 'tier_1_primary').map(e => e.name)))],
       // WHAT THE OTHER SCREENS KNOW (readAwareness): each null when there is nothing to say.
       lift_feel: awareness.lift_feel ?? null,
       setup_answers: awareness.setup_answers ?? null,
@@ -3304,7 +3308,15 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       ? buildCoachWeekReview(reviewWeeks, await getEatenByDate(profile.id, weekReviewDates(reviewWeeks.lastWeek, eatenToday)).catch(() => null), eatenToday)
       : null
     // PATTERNS THE APP SEES (17 Nov 2026): a stuck lift, low protein on his last three logged days, "Too hard" piling up.
+    // A STUCK LIFT IS READ FOR WHAT IT IS AND WHAT THE APP CAN DO (Builder E15, progression-options.ts): a deload week is
+    // not a plateau, and the coach is given the app's real options by tool, never room to invent a scheme.
+    const stuckReads = stuckLiftReads({
+      sets: recentLogsRef.current, prescribed: prescriptionLookup(planForDate), today: eatenToday,
+      weekKind: weekKindOf(mesocycle.find(m => m.week_number === openerWeek)),
+      mainLift: name => liveWeekDays.some(d => d.exercises.some(e => e.name === name && e.tier === 'tier_1_primary')),
+    })
     const patterns = coachPatternLines({
+      progression: stuckReads.map(progressionFactLine),
       stuck: stuckLifts(recentLogsRef.current, 3, prescriptionLookup(planForDate)),
       protein: macros ? lowProtein(todayEaten, eatenToday, macros.protein) : null,
       proteinTargetG: macros?.protein ?? 0,

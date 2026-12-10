@@ -116,3 +116,113 @@ export const PLAN_PROMISE_NUDGE =
 export const PLAN_PROMISE_FLOOR =
   "Nothing has changed yet. Tell me what you'd like changed and I'll show it to you before anything is saved.\n" +
   '[QUICK_REPLIES: "Reduce this week\'s sets" | "Cut today\'s session short" | "Leave it as it is"]'
+
+// ---------------------------------------------------------------------------
+// A PLAN "FOR NEXT WEEK" THE APP HAS NO WAY TO CARRY OUT (Builder E15, 10 Dec 2026, his live report). After "Stick with
+// Trap Bar" the coach wrote "we'll keep the Trap Bar Deadlift right where it is and run that rep cycle instead ... Next
+// week, when the new block starts, we'll lock in 95kg for 5s". No tool was called and none exists: nothing in the app
+// runs a rep cycle, and nothing "locks in" a number for a later week. The change-verb list above could not see it: "lock
+// in" and "run" are not changes TO his things, and "95kg for 5s" is not one of his things.
+//
+// So a second shape counts as a promise: the coach saying it WILL do something with his training at a LATER time (next
+// week, the new block, from Monday, week three), or that it will put him ON something (a cycle, a scheme, a weight for
+// reps). An offer, a condition or a question is never a promise, as above.
+// ---------------------------------------------------------------------------
+
+/** "Next week", "when the new block starts", "from Monday", "on week three", "for the next 3 weeks". */
+const LATER = /\b(?:next (?:week|block|session|time|cycle|phase)|(?:the |your )?(?:new|next) block|from (?:next |this )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|now on)|starting (?:next|from|on|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow)|(?:on |in |by )?week (?:one|two|three|four|five|six|\d+)|for the next (?:few|couple of|\d+|two|three|four) (?:weeks|sessions)|after (?:the |this |your )?deload)\b/i
+
+/** What the coach says it will do with a later week: lock a number in, run a scheme, put him on something. */
+const LATER_VERB = "lock(?:ing)? in|lock|run|start(?: you)?(?: off)?|set (?:you|it|that) up|put you (?:on|onto)|program|programme|build(?: you)?(?: up)?|bump|push(?: you)?|progress|take you|have you|move you|switch you|swap you|cycle|wave|ramp|load|reset|keep you"
+
+const WILL_LATER = new RegExp(
+  "\\b(?:(?:i'm|i am|we're|we are)\\s+(?:just\\s+)?going to\\s+|(?:i'll|i will|we'll|we will)\\s+(?:just\\s+|then\\s+|now\\s+|go ahead and\\s+)*)(?:" + LATER_VERB + ")\\b",
+  'i',
+)
+
+/** A number for his lifts, or a scheme name: "95kg for 5s", "sets of 5", "a rep cycle". */
+const FOR_HIM = /\b\d+(?:\.\d+)?\s*(?:kg|lbs?)\b|\b\d+s\b|\bsets? of \d+\b|\b\d+\s*reps?\b|\b(?:rep|loading|intensity|volume)\s+(?:cycle|wave|scheme|block)\b|\bcycle\b|\bwave\b|\bscheme\b|\bprotocol\b/i
+
+/** The sentence in which the coach promises something for a LATER week with nothing behind it, or null. */
+export function detectFuturePlanPromise(text: string): string | null {
+  for (const s of sentences(text ?? '')) {
+    if (s.endsWith('?')) continue
+    if (OFFERED.test(s)) continue
+    const will = WILL_LATER.exec(s)
+    if (!will) continue
+    if (LATER.test(s) || FOR_HIM.test(s.slice(will.index ?? 0))) return s
+  }
+  return null
+}
+
+// ---------------------------------------------------------------------------
+// A PROGRAMMING SCHEME THE APP DOES NOT RUN (Builder E15, the same report): "a quick 3-week rep cycle ... drop to 5s this
+// week, build to 6s next week, and push for 7s or 8s on week three before we add weight". Advice he cannot follow in the
+// app: his plan prints its own reps every week, so a cycle told in the chat either fights the plan or is forgotten. The
+// app's real options for a stall are progression-options.ts's, and the coach is given them as facts.
+//
+// A scheme is (a) named ("rep cycle", "wave loading", "5/3/1", "a 3-week cycle"), or (b) reps or weights laid out over
+// two or more weeks ("5s this week, 6s next week"). Never when he named the scheme himself (he asked what it is).
+// ---------------------------------------------------------------------------
+
+const SCHEME_NAME = /\b(?:\d+|one|two|three|four|five|six)[- ]week (?:rep |loading |strength |intensity )?(?:cycle|wave|protocol|scheme)\b|\brep (?:cycle|wave|scheme|ladder)\b|\bwave[- ]load(?:ing)?\b|\bloading (?:cycle|wave)\b|\b5\/3\/1\b|\b(?:daily )?undulating\b|\bpercentage[- ](?:based )?(?:scheme|block|cycle|programme|program)\b/i
+const WEEK_ANCHOR = /\b(?:this week|next week|the week after|week (?:one|two|three|four|1|2|3|4))\b/gi
+const REPS_TOKEN = /\b\d+s\b|\b\d+\s*reps?\b|\bsets? of \d+\b|\b\d+\s*x\s*\d+\b/gi
+
+export function detectInventedScheme(text: string, userMessage = ''): string | null {
+  const said = (userMessage ?? '').toLowerCase()
+  for (const s of sentences(text ?? '')) {
+    const name = SCHEME_NAME.exec(s)
+    if (name && !said.includes(name[0].toLowerCase().replace(/^\d+|^(?:one|two|three|four|five|six)/, '').trim())) return s
+  }
+  // Laid out over weeks: across the whole reply, since a cycle is often told one week a sentence.
+  const visible = (text ?? '').replace(/\[(?:QUICK_REPLIES|ACTION|LESSON):?[^\]]*\]/g, ' ')
+  const weeks = new Set((visible.match(WEEK_ANCHOR) ?? []).map(w => w.toLowerCase()))
+  const reps = (visible.match(REPS_TOKEN) ?? []).length
+  if (weeks.size >= 2 && reps >= 2) {
+    const anchor = new RegExp(WEEK_ANCHOR.source, 'i')
+    return sentences(visible).find(s => anchor.test(s)) ?? visible.slice(0, 120)
+  }
+  return null
+}
+
+/** The retry for either: offer only what the app can actually do. */
+export const PLAN_SCHEME_NUDGE =
+  "(System: your last turn described a programme the app does not run, or promised something for a later week " +
+  "(\"we'll run a rep cycle\", \"next week we'll lock in 95kg for 5s\"). You called no tool, and the app has no " +
+  "mechanism for it: his plan prints its own sets, reps and weights every week. Answer him again now, in your own voice " +
+  "as his coach texting. Offer ONLY what the app can do, from PATTERNS THE APP SEES when it lists options for a lift " +
+  "(each names its tool), otherwise: the weight goes up a step once every set reaches the top of its rep range; telling " +
+  "you a lift felt easy makes its next session start about 10% heavier; a small drop in weight to rebuild the reps " +
+  "(propose_exercise_dose). Say it as one short offer he can say yes to. Never a rep cycle, wave, percentage scheme or " +
+  "week-by-week rep plan, and never say what you will do next week. Plain text, no headers, no bold.)"
+
+/** The last resort: what the app really does, and one easy answer. */
+export const PLAN_SCHEME_FLOOR =
+  "Your plan sets the reps and weights each week, so I won't put a separate scheme on top of it. What moves a weight: " +
+  "once every set reaches the top of its rep range it goes up a step, and if a lift has felt easy, tell me and its next " +
+  "session starts about 10% heavier. How has it been feeling?\n" +
+  '[QUICK_REPLIES: "It\'s felt easy" | "About right" | "It\'s been hard"]'
+
+/**
+ * THE ONE CHECK THE REPLY DOOR RUNS (PLAN_PROMISE_CHECK in chat-gemini): a change promised now, a plan promised for a
+ * later week, or a scheme the app does not run. Each kind has its own retry and last resort.
+ */
+export type PlanPromiseKind = 'change' | 'later' | 'scheme'
+
+export function planPromiseReason(text: string, userMessage = ''): { kind: PlanPromiseKind; sentence: string } | null {
+  const scheme = detectInventedScheme(text, userMessage)
+  if (scheme) return { kind: 'scheme', sentence: scheme }
+  const later = detectFuturePlanPromise(text)
+  if (later) return { kind: 'later', sentence: later }
+  const now = detectPlanPromise(text)
+  return now ? { kind: 'change', sentence: now } : null
+}
+
+export function planPromiseNudge(kind: PlanPromiseKind): string {
+  return kind === 'change' ? PLAN_PROMISE_NUDGE : PLAN_SCHEME_NUDGE
+}
+
+export function planPromiseFloor(kind: PlanPromiseKind): string {
+  return kind === 'change' ? PLAN_PROMISE_FLOOR : PLAN_SCHEME_FLOOR
+}
