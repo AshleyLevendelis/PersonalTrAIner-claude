@@ -710,6 +710,13 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
 `docs/plans/own-workouts.md`. Needs the `own_workouts` migration
 
 **Changing one workout**
+- **A workout for a time he names is for that time, and a no-kit one is the app's design** (Builder E15, 10 Dec 2026, his
+  "no time for the gym tomorrow morning ... a hotel room workout"; CSCS mine): "tomorrow morning", a weekday or "tonight"
+  is the day it is saved for, never "start now" (`workout-when.ts`); a day holding a plan session asks "Instead of
+  tomorrow's <session>" (the day-swap road, with Undo) or "As well as it"; a home or hotel session is built by
+  `no-kit-session.ts` (warm-up, the day's main pattern first, core, an optional interval finisher last); a card never
+  describes the screen; a timed-out card offers "Offer it again". `verify:hotel-tomorrow`, `test:grounded-advice`.
+  Needs the `chat-gemini` deploy
 - Move it to another day; it leaves today on every screen — both surfaces
   since 10 Sep 2026 ("What happened?" on the day menu); `session-move`,
   `moved-session-stuck`, `what-happened`, `verify:session-move`,
@@ -1331,6 +1338,12 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   lines it matches; the coach never invents the app's reason. A NEW CSCS DECISION GETS A LINE THERE in the same change
   (the gate only sees files, not new rules in a file it already covers). `test:app-decisions`. Needs the `chat-gemini`
   deploy and an exam run
+- **It never invents programming the app cannot carry out** (Builder E15, 10 Dec 2026, his live reports; CSCS mine): a
+  stuck lift is read against the plan (`progression-options.ts`: a deload or testing week is no plateau, reps climbing is
+  progress) and answered with the app's REAL options by their tools; a plan "for next week", a rep cycle or wave, a gym
+  myth ("frying your nervous system", "flush the lactic acid") and an unasked swap of a main lift are taken out or sent
+  back; the reach-out says the finding and its one fix, never "there's a fix, want it?". `test:grounded-advice`. Needs the
+  `chat-gemini` and `coach-reach-out` deploys and an exam run
 - Never claims a capability, screen or guarantee it lacks; proposes,
   confirms, can be undone — `coach-promises`, `chat-app-reality`,
   `pending-actions`, `log-correction`, `replace-without-losing`,

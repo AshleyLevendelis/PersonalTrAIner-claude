@@ -144,7 +144,9 @@ console.log('\n6. The chat input slides rather than jumps; a timed-out card look
   check('the card decides "timed out" from its own expiry, on the real clock', /pendingWindowPassed\(pendingAction\.expiresAt\)/.test(card) && /Date\.parse\(pendingAction\.expiresAt\) - Date\.now\(\)/.test(card))
   check('...the moment it is drawn AND when the time comes', /useState\(\(\) => pendingAction\.status === 'pending' && pendingWindowPassed/.test(card) && /setTimeout\(\(\) => setTimedOut\(true\)/.test(card))
   check('...and everything the card draws reads that, not the stored status', /const status: ChatPendingActionView\['status'\] = timedOut && pendingAction\.status === 'pending' \? 'expired' : pendingAction\.status/.test(card) && !/const \{ diff, status \} = pendingAction/.test(card))
-  check('a timed-out card is greyed', /status === 'expired' \? 'opacity-60' : ''/.test(card))
+  // RE-ANCHORED 10 Dec 2026 (Builder E15): with "Offer it again" under it, the offer (its bubble) is greyed, not the button.
+  check('a timed-out card is greyed', /status === 'expired'(?: && !onOfferAgain)? \? 'opacity-60' : ''/.test(card)
+    && (!/onOfferAgain/.test(card) || /status === 'expired' && onOfferAgain \? <div className="[^"]*\bopacity-60\b[^"]*">\{bubble\(facts\)\}<\/div>/.test(card)))
   // Strings only: what the card can PRINT. The limit is not stated on a live card.
   const printed = [...card.matchAll(/(['"`])((?:(?!\1).)*)\1/g)].map(m => m[2]).filter(t => /\s/.test(t))
   check('no sentence the card can print states the time limit', printed.every(t => !/\b(ten|10)\s*min|\bminutes?\b|expires? in/i.test(t)), printed.filter(t => /\b(ten|10)\s*min|\bminutes?\b|expires? in/i.test(t)))

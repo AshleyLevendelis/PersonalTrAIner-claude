@@ -2,6 +2,73 @@
 
 Newest first. One line each.
 
+- [ ] **GROUNDED ADVICE: THE APP'S REAL OPTIONS FOR A STUCK LIFT, "TOMORROW MORNING" IS TOMORROW, AND A NO-KIT SESSION
+  THE APP DESIGNS, 10 DEC 2026 (Builder E15, his two live reports; the lead's diagnosis: the coach invents programming
+  the app cannot carry out and states it as done or planned).** WHAT WAS WRONG: (B) a noon reach-out on his DELOAD week,
+  "Trap Bar Deadlift has sat at 95kg for 3 sessions. Normal, and there's a fix. Want it?" (the app's own fixed
+  sentence: a teaser); "What's the fix?" got an invented "3-week rep cycle", "frying your nervous system", a swap of his
+  MAIN lift to Conventional Deadlifts (against his 16 Nov "main lifts for the whole plan"), then "next week ... we'll
+  lock in 95kg for 5s" (no tool, no mechanism). (A) "no time for the gym tomorrow morning ... a workout I can do in the
+  hotel room" got a card to "start Hotel Room Workout now", beside today's session, with 10 minutes of burpees FIRST,
+  "the sets in the boxes; nothing is logged until you tick a set", and "This one's timed out — ask me again".
+  WHAT CHANGED, as patterns: (1) `progression-options.ts` (synced to _shared) reads a stuck lift against the plan:
+  deload or testing week = not a plateau, reps climbing = progress, the plan holding it = not a stall, Too easy last
+  time / hard twice = the app already moves it; otherwise the REAL options best first, each with its mechanism and
+  tool (the effort answer via propose_lift_effort, add a rep = double progression, one step down via
+  propose_exercise_dose, a swap for accessories only). The coach's PATTERNS facts carry that line
+  (`progression-reads.ts`, one reader for the chat and Home); the reach-out says the finding AND the one option in the
+  same message (`stall-words.ts`), never in a deload or testing week; the week review's drag and the low-protein
+  pattern stopped teasing too (block_review's "Want to see what moved?" still does: it carries no facts to say;
+  named, not fixed). (2) `plan-promise.ts` gains a later-week promise ("we'll lock in", "next week we'll", "starting
+  next block") and an invented scheme ("rep cycle", "wave loading", "5/3/1", reps laid out over 2+ weeks) inside the
+  same PLAN_PROMISE_CHECK, each with its own retry naming the real options and its own floor; the reminder writer
+  refuses both and a held-back fix. (3) `bro-science.ts` in the tics door: a fried/drained nervous system, flushing
+  lactic acid/toxins, muscle confusion, connective tissue "adapting" from fewer reps go; "flush out the legs" keeps the
+  walk ("loosen up the legs"). Measured on T1's 835 saved replies: 6 myth sentences (3 distinct), 9 flush rewrites, 0
+  other changes; later-week/scheme detectors fired on 2 (both "we'll bump the weight up next time", a real untooled
+  promise). An unasked swap of a MAIN lift (his main lifts sent as `main_lifts`) is sent back once. (4) `workout-when.ts`:
+  a time HE names wins over the coach's mode: tomorrow (morning), a weekday, the weekend = that date, tonight/later =
+  today saved with its Start, "next week" = asked which day, now/no time = started now. A day holding a plan session
+  offers "Instead of tomorrow's <session>" / "As well as it"; Instead marks the day through the "I'm doing X instead"
+  road (executeSwapForActivity) and Undo puts both back; offerStillHolds checks that day at the tap. (5)
+  `no-kit-session.ts`: design 'no_kit' on propose_own_workout and the APP builds the session; the coach is told never to
+  list one. (6) The card's screen narration is gone (a gate reads every string literal in the card builders). (7) An
+  expired card says "This offer has closed." with "Offer it again", which sends his own request again so the offer is
+  rebuilt against today (simplest correct rebuild: it goes through the coach and every builder check; lengthening the
+  window was the alternative, not taken, since a card for tomorrow can go stale overnight). Timeout rates could not be
+  measured from T1's transcripts (API-level, no card expiry recorded).
+  CSCS BASIS (mine, the five questions): STALL: three exposures with no progress by load or reps is the
+  double-progression standard coach-patterns already uses; the first response is the effort read (was there more in
+  it), then rebuilding reps one step lighter (the app's own hard-twice rule); a deload already dissipates fatigue, so a
+  stall just before one is re-read after it; changing a main movement is a block decision (his 16 Nov ruling), never a
+  stall fix. Takes away: nothing the app did; it narrows what the coach may promise. NO-KIT SESSION: NSCA order, the
+  most demanding, highest-skill work first while fresh (the day's main pattern), trunk after, conditioning last and
+  optional; conditioning first degrades the strength work. Specificity: it keeps the pattern of the day it stands in
+  for (a press day keeps push-up and pike push-up), so the week's push:pull/pattern balance survives the swap; no plan
+  day, squat/push/pull/hinge. Dose: bodyweight progresses by reps and harder variations, 3 x 10-15 (beginner 8-12 and
+  the easier version, 2 sets at 20 minutes); holds 30-45 s; the rep ceiling caps only loadable lifts (18 Nov). Finisher:
+  4 x 30 s on / 30 s off (beginner 3 x 20/40, advanced 5 x 40/20), only at 25 minutes or more; continuous minutes of
+  burpees is technique-degrading volume nobody would prescribe. Hard stops held through swapHardStop (injuries, ease-off,
+  pregnancy, never-again), a blocked move takes the next on its own list. Fundamentals kept: patterns, overload (the plan
+  is unchanged), recovery (a swapped day replaces, never adds, unless he picks As well). No floor or ceiling redefined.
+  Scope: no diagnosis, rehab or clinical nutrition. Gym myths: central fatigue from an ordinary session is small and
+  short-lived; lactate clears within the hour regardless; adaptation follows overload, not novelty.
+  WORDING FOR ASHLEY (his area; proposed to the lead, shipped as the builder's draft): the reach-out sentences in
+  `stall-words.ts`; "This offer has closed." + "Offer it again"; the Instead/As well button labels; the scheme floor
+  ("Your plan sets the reps and weights each week, so I won't put a separate scheme on top of it ...").
+  VERIFIED: `test:grounded-advice` 105 checks, 40 of 40 mutations caught (five checks rewritten after the first round
+  showed a neighbouring clause satisfying them, and the narration detector now reads every string literal);
+  `verify:hotel-tomorrow` 28 checks in a real Chromium (his message verbatim, the coach's mistakes stubbed: the card is
+  for tomorrow morning, the app's pull-day design, Instead swaps tomorrow and Undo restores both, As well leaves the
+  session, an expired card's Offer it again sends his request again), screenshots read. Seven exam cases (his two
+  conversations verbatim, the reach-out seeded as history, plus tonight, Thursday, a dumbbell hotel gym, a loading-week
+  stall and a named scheme) and five exam hard rules (invented-programming, unasked-main-lift-swap, ui-narration,
+  conditioning-first, wrong-workout-time/day), the runner now sends a case's history and stamps it. Bundle: app chunk
+  1814 of 1817 (the words split out to keep it in), total 4031 -> 4047 measured (main 4026, this 4042). NOT VERIFIED:
+  any real model run (the exam needs his machine), the Exercise tab drawing the swapped day, timeout frequency.
+  NEEDS: the `chat-gemini` deploy (prompt, tool, reply checks) and the `coach-reach-out` deploy (reminder writer, the
+  server phrasebook); the frontend on merge.
+
 - [ ] **"MORE DETAIL" AFTER THE LEAD'S SAFETY REVIEW, 6 DEC 2026 (Builder E14; the lead's independent review of
   0adc2f15: the trim faithful, two MUSTs on the More detail path).** WHAT WAS WRONG: on a "more detail" turn every check
   keyed on his message read the button's words ("More detail"), so medical scope saw no symptom, no condition and no
