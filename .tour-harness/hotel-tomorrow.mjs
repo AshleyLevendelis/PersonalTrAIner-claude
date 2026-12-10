@@ -173,6 +173,14 @@ check('D5. ...his own request goes again, so the offer is rebuilt against today'
 check('D6. ...and a new offer is back', (await ev(`document.querySelectorAll('[data-testid="proposal-card"]').length`)) >= 2)
 await ev(`sessionStorage.removeItem('__fastTimers')`)
 
+console.log('\n  E. TONIGHT IS LATER TODAY, NEVER "START NOW" (the case where only the time rule, not the date, decides)')
+check('E0. a fresh chat', !!(await loadChat()))
+check('E1. he asks for tonight', await say("I'm in a hotel room tonight with no gym, can you give me something for this evening?"))
+check('E2. an offer comes', !!(await pendingOffer()))
+const e = await offer()
+check('E3. it is set up for tonight, on today, never started now', /set up \*?\*?Hotel Room Workout\*?\*? for tonight/i.test(e?.text ?? '') && !/start[^.?]*\bnow\b/i.test(e?.text ?? ''), e?.text)
+check('E4. today holds a session, so it asks: instead of today\'s, or as well', (e?.btns ?? []).some(b => /^Instead of today's /.test(b)) && (e?.btns ?? []).includes('As well as it'), e?.btns)
+
 check('no uncaught error on the page', pageErrors.length === 0, pageErrors)
 console.log(`\n${ran} checks ran. ${failures === 0 ? 'Tomorrow is tomorrow.' : `${failures} check(s) FAILED.`}\n`)
 ws.close(); chrome.kill(); server.close()

@@ -58,7 +58,7 @@ Newest first. One line each.
   ("Your plan sets the reps and weights each week, so I won't put a separate scheme on top of it ...").
   VERIFIED: `test:grounded-advice` 105 checks, 40 of 40 mutations caught (five checks rewritten after the first round
   showed a neighbouring clause satisfying them, and the narration detector now reads every string literal);
-  `verify:hotel-tomorrow` 28 checks in a real Chromium (his message verbatim, the coach's mistakes stubbed: the card is
+  `verify:hotel-tomorrow` 33 checks in a real Chromium (9 mutations, 8 caught at first; the miss was the "later today" rule, which tomorrow's date alone masks, so a "tonight" section was added and catches it) (his message verbatim, the coach's mistakes stubbed: the card is
   for tomorrow morning, the app's pull-day design, Instead swaps tomorrow and Undo restores both, As well leaves the
   session, an expired card's Offer it again sends his request again), screenshots read. Seven exam cases (his two
   conversations verbatim, the reach-out seeded as history, plus tonight, Thursday, a dumbbell hotel gym, a loading-week
