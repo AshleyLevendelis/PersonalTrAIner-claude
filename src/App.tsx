@@ -3279,6 +3279,10 @@ function App() {
       localStorage.removeItem('fitplan_watch_sets')
       // A watch End waiting for the OLD plan's session: never finishes the new plan's.
       localStorage.removeItem('fitplan_watch_finish')
+      // ...nor a watch's weights start, its rests, or the ids saved for it (10 Dec 2026, watch-sync.ts).
+      localStorage.removeItem('fitplan_watch_start')
+      localStorage.removeItem('fitplan_watch_rest')
+      localStorage.removeItem('fitplan_watch_saved')
       // The OLD person's recent foods on Nutrition's + sheet (batch 1): never offered to the next one.
       localStorage.removeItem('fitplan_recent_foods_v1')
       setProfile(null)

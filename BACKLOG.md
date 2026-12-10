@@ -40,7 +40,14 @@ Newest first. One line each.
   rule, the clock reads re-pinned), `verify:watch-sets` 105 -> 114 (section 11 on the whole app as the phone app: the
   list live on Home, a watch start starting the session at its moment, a set saved on Home, the rest ending where the
   watch's does, the id and rest sent back, peek/ack, a resend applied once, a skip ending the phone's rest; 10p/10p2
-  re-anchored). Offline watch and phone compile (`-XDshould-stop.ifError=FLOW`, with an org.json stand-in so the new
+  re-anchored; 8 mutations, 7 caught, the 8th equivalent on screen: a resent event applied again is still stopped by
+  the list's own "already saved" check, and `test:watch-sync` P30 catches it at the source). SWEEP: 166 gates derived
+  from every changed file plus 18 timer, rest and Exercise drivers; the reds were checks pinned to the old wiring
+  (`test:native-shell` drain, `test:timer-field` nowMs, `test:stale-after-write` "only chat is kept mounted"), four new
+  storage keys `test:reset-clears-draft` asked to be classified (three cleared on New Plan, the applied ids kept), one
+  export with no caller, and `test:bundle`: MEASURED 1812 / 4026 kB on main in a separate worktree and 1817 / 4033
+  with this, so the two raw budgets rose by exactly that (1822, 4038); each re-anchored check mutation-tested (4 of
+  4); then the reds and every driver that ran while I edited were run again on the settled tree, 20 of 20 green. Offline watch and phone compile (`-XDshould-stop.ifError=FLOW`, with an org.json stand-in so the new
   JSON code is type-checked): only the missing Android/Google symbols, the same set as before. NOT PROVEN: anything on
   his watch and phone (the round trip, Bluetooth, the app asleep); `docs/handover/watch-sync-test.md` is his 10-step
   test. NAMED LIMITS: with the phone app closed or asleep nothing is saved until it opens (the watch now says so); a

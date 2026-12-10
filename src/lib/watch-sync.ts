@@ -28,7 +28,7 @@ const MAX_SKEW_MS = 10 * 60_000
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 
 /** The watch's measured difference (phone minus watch), or null when it sent none or an impossible one. */
-export function watchSkew(e: Record<string, unknown>): number | null {
+function watchSkew(e: Record<string, unknown>): number | null {
   const s = num(e.skew)
   return s != null && Math.abs(s) <= MAX_SKEW_MS ? s : null
 }
