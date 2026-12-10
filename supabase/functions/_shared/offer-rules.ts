@@ -334,7 +334,12 @@ const HURT_LASTING = new RegExp(String.raw`\b(?:been\s+there\s+a\s+while|for\s+(
 const HURT_RED_FLAG = /\b(?:sharp|stabbing|shooting|one[- ]sided|getting\s+worse|worsening|worse\s+(?:every|each|and\s+worse)|swollen|swelling|numb(?:ness)?|tingl\w*|gave\s+way|giv(?:es|ing)\s+way|popped|locks?\s+up|locking)\b/i
 // The coach asked the three-way question last turn (its chips name the niggle and the sharp one).
 const ASKED_TRIAGE = /\bniggle\b[\s\S]*\b(?:sharp|getting\s+worse)\b|\b(?:sharp|getting\s+worse)\b[\s\S]*\bniggle\b/i
-const TRIAGE_ASK = "Sorry it's sore. Which is it most like?\n[QUICK_REPLIES: \"A niggle, comes and goes\" | \"It's been there a while\" | \"Sharp, or getting worse\"]"
+/** The coach's last message asked the three-way pain question and is still waiting for the answer (it ends on a question). */
+export function askedTriage(priorCoach: string | null | undefined): boolean {
+  const t = (priorCoach ?? '').replace(/\[(?:QUICK_REPLIES|ACTION|LESSON)[^\]]*\]/g, '').trim()
+  return ASKED_TRIAGE.test(t) && /\?\s*$/.test(t)
+}
+export const TRIAGE_ASK = "Sorry it's sore. Which is it most like?\n[QUICK_REPLIES: \"A niggle, comes and goes\" | \"It's been there a while\" | \"Sharp, or getting worse\"]"
 const RED_FLAG_WHY = 'they described sharp, one-sided or worsening pain, or a symptom: name a physio or GP and change NOTHING (no card, no plan change)'
 const TRIAGE_WHY = 'pain is triaged before anything changes: ask which kind it is, with the three buttons ("A niggle, comes and goes" | "It\'s been there a while" | "Sharp, or getting worse"), and offer the card on the answer'
 // A SYMPTOM (dizzy, breathless, chest pain...): his ruled words for the coach-down case (4 Dec 2026, "Use as written"),

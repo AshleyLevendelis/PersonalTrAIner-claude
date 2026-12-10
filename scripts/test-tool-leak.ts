@@ -107,7 +107,8 @@ if (!/\{|\}|_/.test(TOOL_LEAK_FLOOR) && !toolCallLeak(TOOL_LEAK_FLOOR, tools)) p
 else fail('the floor looks like a leak', TOOL_LEAK_FLOOR)
 
 console.log('\n[4] the wiring: retried with the tools, then in words')
-const firstLeg = src.slice(src.indexOf('const data = await response.json();'), src.indexOf('const functionCallPart = parts.find('))
+// 10 Dec 2026: `data` became `let` (a More detail answer that calls a tool is asked again before the parts are read).
+const firstLeg = src.slice(src.search(/(?:const|let) data = await response\.json\(\);/), src.indexOf('const functionCallPart = parts.find('))
 if (/toolCallLeak\(textOf\(parts\), DECLARED_TOOLS\)/.test(firstLeg) && /callGemini\(\[\.\.\.contents,[^\n]*TOOL_LEAK_RETRY_NUDGE[^\n]*\]\)/.test(firstLeg) && /parts = retryCandidate\.content\.parts/.test(firstLeg)) pass('a leaked first leg is retried once WITH the tools, and a real call replaces it before the checkpoint')
 else fail('the first-leg retry is not wired', firstLeg.slice(0, 400))
 if (/todayChecks\.push\(\{\s*test: \(t: string\) => toolCallLeak\(t, DECLARED_TOOLS\),\s*nudge: \(\) => TOOL_LEAK_WORDS_NUDGE,\s*floor: TOOL_LEAK_FLOOR/.test(src)) pass('every plain and tool reply passes the leak check (sent back in words, then the floor)')

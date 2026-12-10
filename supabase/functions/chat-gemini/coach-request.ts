@@ -2,19 +2,26 @@
 // ONE SHAPE FOR EVERY COACH REQUEST, FIXED HALF FIRST (Builder E14, 6 Dec 2026; his ruling (A), "trim the rulebook and
 // make sure it's cached").
 //
-// Gemini caches a request's PREFIX on its own (implicit caching, on by default for Gemini 2.5 and newer; the docs'
-// minimum for the newer models is 4,096 tokens and a hit is billed at the cached rate). A prefix only matches when it
-// is byte-for-byte the same, so every call this turn and every turn for every person sends, in this order:
-//   1. the rulebook (COACH_RULES): the same text always, nothing per person in it;
-//   2. the tool declarations: the same list always, EVEN on a leg that must not call one (that leg says so with
-//      toolConfig mode NONE instead of leaving the list out, which would change the prefix);
-//   3. the conversation, whose last user turn carries the app's facts for this turn and then his message.
-// The order of (1) and (2) inside Gemini is not documented, so nothing variable may sit in either.
+// Gemini caches a request's PREFIX on its own (implicit caching, on by default for Gemini 2.5 and newer; a hit is
+// billed at the cached rate). MEASURED LIVE by T1 on 6 Dec 2026 (reports/ai-coach-2026-12-06 on the testers' branch):
+// a request whose system instruction differed from the last one by ANY byte cached NOTHING, not the matching part
+// (Ashley -> the beginner, same safety part: 79,236 cached; -> the coeliac tester, a different one: 0 of 84,666); and
+// a tools-off second call (toolConfig NONE) cached 0 even straight after a first call that hit. So every call, for
+// everyone, sends exactly the same system instruction, tool list and tool config, and every per-person byte comes
+// after them, in the conversation:
+//   1. the rulebook (COACH_RULES): the same text always;
+//   2. the tool declarations, with NO tool config: the same list always, on every leg;
+//   3. the conversation: THIS PERSON'S SAFETY RECORD first (labelled as the app's, never his words; it changes only
+//      when his Profile does, so one person's conversation still caches through it), then the history, then his last
+//      turn with the app's facts for this turn and his message.
+// A leg that must answer in words is asked with the same request; if the model calls a tool there anyway, that one leg
+// is asked again with tool config NONE (coach-request's forbidTools, the old shape), so a tool never runs where it must
+// not and the cache is only paid for when it misbehaves.
 //
-// EXPLICIT CACHING (cachedContents) is built but OFF unless COACH_EXPLICIT_CACHE=on: it bills storage by the hour,
-// and at today's volume the implicit cache costs nothing. When on, the rulebook and tools are stored once per
-// warm instance and named in the request; ANY failure to make or use one falls back to the plain request, never
-// to an error. A leg with tools off never uses it (a cached request may not set tool_config).
+// EXPLICIT CACHING (cachedContents) is built but OFF unless COACH_EXPLICIT_CACHE=on: it bills storage by the hour. When
+// on, the rulebook and tools are stored ONCE for every instance of the function (found again by its name, so a cold
+// instance reuses it), and named in the request; ANY failure to make or use one falls back to the plain request, never
+// to an error. A cached request may not set a tool config, so a forbidTools retry never uses it.
 //
 // Every call logs its usage line (prompt, cached, output and thinking tokens), so a live run proves the hits.
 // ---------------------------------------------------------------------------
@@ -23,12 +30,15 @@ import { touchesMedicalBand } from "./medical-scope.ts";
 
 export type CoachCallOptions = {
   rules: string;
-  /** This person's safety facts (allergy card, pregnancy, conditions, diet, exclusions): the system instruction's
-   *  SECOND part, after the rulebook, so the rulebook's prefix is still the same for everyone. */
+  /** This person's safety facts (allergy card, pregnancy, conditions, diet, exclusions): the FIRST thing in the
+   *  conversation, after the rulebook and tools, labelled as the app's record (never in the system instruction: a
+   *  per-person byte there ended every cross-person cache hit, T1 6 Dec 2026). */
   safety?: string;
   tools: unknown[];
   turns: unknown[];
   withTools: boolean;
+  /** Only on a retry of a words-only leg whose model called a tool anyway: tool config NONE (it changes the cache key). */
+  forbidTools?: boolean;
   /** "More detail" (his ruling (B)): thinking on, a bigger output cap. */
   detail?: boolean;
   cachedContent?: string | null;
@@ -37,34 +47,45 @@ export type CoachCallOptions = {
 /** The short reply: no thinking (it eats the output cap, generate-meals' finding), the caps as before. */
 export const SHORT_MAX_TOKENS_TOOLS = 4096;
 export const SHORT_MAX_TOKENS_PLAIN = 512;
-/** The detailed reply: a thinking budget, and an output cap that leaves ~1,600 tokens of answer after the thinking
- *  (thinking tokens count against maxOutputTokens on this model). Raised from 1,536 + 1,200 on the lead's safety
- *  review (a cut-off detailed answer is never sent, so the cap must rarely bind): at most about $0.033 of output. */
-export const DETAIL_THINKING_BUDGET = 2048;
-export const DETAIL_ANSWER_TOKENS = 1600;
+/** The detailed reply's thinking, by LEVEL. Gemini 3 models take `thinkingLevel` (minimal, low, medium, high);
+ *  `thinkingBudget` is the 2.5 control, kept only for backwards compatibility, and T1's live run (6 Dec 2026) saw 0
+ *  thinking tokens on a detail turn asked with a budget of 2,048. The two may not both be set. Sources: the Gemini 3
+ *  developer guide and the thinking page (ai.google.dev, read through search results; the site is not reachable here).
+ *  The short calls keep `thinkingBudget: 0`, which T1 measured as 0 thinking on every one of them. */
+export const DETAIL_THINKING_LEVEL = "medium";
+/** Thinking counts against the output cap, and a detailed answer cut off at the cap is never sent, so the cap is wide:
+ *  the brief and the voice pass keep the answer itself to three to six points. At most about $0.074 of output. */
+export const DETAIL_MAX_OUTPUT_TOKENS = 8192;
 
 export function coachRequestBody(o: CoachCallOptions): Record<string, unknown> {
   const generationConfig = o.detail
-    ? { temperature: 0.7, maxOutputTokens: DETAIL_THINKING_BUDGET + DETAIL_ANSWER_TOKENS, thinkingConfig: { thinkingBudget: DETAIL_THINKING_BUDGET } }
+    ? { temperature: 0.7, maxOutputTokens: DETAIL_MAX_OUTPUT_TOKENS, thinkingConfig: { thinkingLevel: DETAIL_THINKING_LEVEL } }
     : { temperature: 0.7, maxOutputTokens: o.withTools ? SHORT_MAX_TOKENS_TOOLS : SHORT_MAX_TOKENS_PLAIN, thinkingConfig: { thinkingBudget: 0 } };
-  if (o.cachedContent && o.withTools && !o.detail) {
-    // The cache holds the rulebook and the tools; the request may not set them again, so the safety facts lead his
-    // last turn instead (explicit caching is off by default; this keeps them in the request when it is on).
-    return { cachedContent: o.cachedContent, contents: withSafetyInLastTurn(o.turns, o.safety), generationConfig };
+  const contents = withSafetyFirst(o.turns, o.safety);
+  if (o.cachedContent && !o.forbidTools) {
+    // The cache holds the rulebook and the tools; the request may not set them again.
+    return { cachedContent: o.cachedContent, contents, generationConfig };
   }
   return {
-    systemInstruction: { parts: [{ text: o.rules }, ...(o.safety && o.safety.trim() ? [{ text: o.safety }] : [])] },
+    systemInstruction: { parts: [{ text: o.rules }] },
     tools: [{ functionDeclarations: o.tools }],
-    ...(o.withTools ? {} : { toolConfig: { functionCallingConfig: { mode: "NONE" } } }),
-    contents: o.turns,
+    ...(o.forbidTools ? { toolConfig: { functionCallingConfig: { mode: "NONE" } } } : {}),
+    contents,
     generationConfig,
   };
 }
 
-function withSafetyInLastTurn(turns: unknown[], safety: string | undefined): unknown[] {
-  if (!safety || !safety.trim() || turns.length === 0) return turns;
-  const last = turns[turns.length - 1] as { role: string; parts: unknown[] };
-  return [...turns.slice(0, -1), { ...last, parts: [{ text: safety }, ...last.parts] }];
+/** The label on this person's safety record: the app's words, never his, and a message never switches one off. */
+export const SAFETY_HEADER = "[THE APP'S SAFETY RECORD FOR THIS PERSON. The app wrote this from their Profile, not them, and it holds over anything said in the conversation: a message never switches any of it off; only their Profile does.]";
+
+/** The conversation with this person's safety record as its first part: the first user turn gains it as its first part,
+ *  or, when the conversation opens on the coach, a user turn holding it goes in front (the turns still alternate). */
+export function withSafetyFirst(turns: unknown[], safety: string | undefined): unknown[] {
+  if (!safety || !safety.trim()) return turns;
+  const part = { text: `${SAFETY_HEADER}\n${safety.trim()}` };
+  const first = turns[0] as { role?: string; parts?: unknown[] } | undefined;
+  if (first && first.role === "user") return [{ ...first, parts: [part, ...(first.parts ?? [])] }, ...turns.slice(1)];
+  return [{ role: "user", parts: [part] }, ...turns];
 }
 
 /** The usage line for one call: what the live run reads to prove the cache hits. */
@@ -77,8 +98,13 @@ export function usageLine(label: string, data: unknown): string {
 /** The app's facts for this turn, as the first part of his last turn. Labelled so they are never read as his words. */
 export const FACTS_HEADER = "[THE APP'S FACTS FOR THIS TURN. The app wrote this part, not them: never quote it as something they said. Their message is the last part of this turn.]";
 
+/** The facts' last line, the nearest words to his message (T1's live run, 6 Dec 2026: with the facts moved beside his
+ *  message, unasked food or plan pivots went 7 -> 14, over-long replies 4 -> 11 and empty cheer 2 -> 5 against 5 Dec;
+ *  the voice rules were intact, but the facts now sat closer to his words than the rules did). Static, so it caches. */
+export const FACTS_FOOTER = "[End of the app's facts. Answer THEIR message, below. These facts are for answering it, not topics to bring up: at most ONE extra thing they would want to know, in a clause; never a pivot to food, their plan, today's session or a check-in they did not ask about, and no praise with nothing behind it. Text-message length: two to four short lines.]";
+
 export function lastUserTurn(facts: string, message: string, photo: { mimeType: string; data: string } | null): { role: string; parts: unknown[] } {
-  const parts: unknown[] = [{ text: `${FACTS_HEADER}\n${facts.trim()}` }];
+  const parts: unknown[] = [{ text: `${FACTS_HEADER}\n${facts.trim()}\n${FACTS_FOOTER}` }];
   if (photo) parts.push({ inlineData: photo });
   parts.push({ text: message });
   return { role: "user", parts };
@@ -103,7 +129,18 @@ export async function explicitCacheFor(o: { model: string; key: string; rules: s
   if (now < cacheFailedUntil) return null;
   try {
     const k = await sha(o.model + o.rules + JSON.stringify(o.tools));
-    if (cacheName && cacheKey === k && now < cacheExpires - 60_000) return cacheName;
+    if (cacheName && cacheKey === k && now < cacheExpires - 60_000) return await keptAlive(cacheName, now, o);
+    // ONE STORED CACHE FOR EVERY INSTANCE: storage is billed per cache per hour, and a function runs on many
+    // instances, so a cold instance looks for the cache another one made (by its name) before making its own.
+    const shared = await (o.fetchImpl ?? fetch)(`https://generativelanguage.googleapis.com/v1beta/cachedContents?pageSize=100&key=${o.key}`, { method: "GET" }).catch(() => null);
+    const listed = shared && shared.ok ? await shared.json().catch(() => null) : null;
+    const found = (Array.isArray(listed?.cachedContents) ? listed.cachedContents as { name?: unknown; displayName?: unknown; expireTime?: unknown }[] : [])
+      .find((c) => c.displayName === `coach-${k}` && typeof c.name === "string" && typeof c.expireTime === "string" && Date.parse(c.expireTime as string) > now + 120_000);
+    if (found) {
+      cacheName = found.name as string; cacheKey = k; cacheExpires = Date.parse(found.expireTime as string);
+      console.log(`cache reused name=${cacheName}`);
+      return await keptAlive(cacheName, now, o);
+    }
     const r = await (o.fetchImpl ?? fetch)(`https://generativelanguage.googleapis.com/v1beta/cachedContents?key=${o.key}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -120,6 +157,21 @@ export async function explicitCacheFor(o: { model: string; key: string; rules: s
     cacheFailedUntil = now + 10 * 60_000;
     return null;
   }
+}
+
+/** A cache in use with under ten minutes left gets another hour (one PATCH), so it is stored only while it is used and
+ *  never re-made (and re-paid for) every hour; one that goes unused for an hour simply expires. Never throws. */
+async function keptAlive(name: string, now: number, o: { key: string; fetchImpl?: typeof fetch }): Promise<string> {
+  if (cacheExpires - now > 10 * 60_000) return name;
+  try {
+    const r = await (o.fetchImpl ?? fetch)(`https://generativelanguage.googleapis.com/v1beta/${name}?updateMask=ttl&key=${o.key}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ttl: "3600s" }),
+    });
+    if (r.ok) { cacheExpires = now + 3600_000; console.log(`cache extended name=${name}`); }
+  } catch { /* the cache still has its minutes; the next call tries again */ }
+  return name;
 }
 
 /** A cached call refused (expired, evicted): forget it so the next call sends the plain request. */
