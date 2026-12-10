@@ -32,9 +32,11 @@ Newest first. One line each.
   (at most 20 times), and the watch says "Saving N sets on your phone" / "N sets waiting · open the app on your
   phone"; in the phone app, for four hours from the watch's last word, the Exercise tab is kept drawn and hidden on
   every tab (as the chat is), so it sends every change and saves the watch's sets anywhere; its Finish still waits
-  for Exercise to be on screen (Home keeps "Your watch ended your workout · Finish it"). DECIDED BY ME, flagged: the
-  phone-side timer rule change above; the four-hour window; "Saving N sets on your phone" and "That timer would already
-  have finished by the time your phone got it, so it didn't start." are new words (his to change). VERIFIED HERE:
+  for Exercise to be on screen (Home keeps "Your watch ended your workout · Finish it"). PROPOSED BY ME, ACCEPTED BY THE
+  LEAD (10 Dec 2026): the phone-side timer rule change above (as of the tap, up to ten minutes, a finished run refused
+  and the watch told); the Exercise force-mount with its four-hour window; the two new sentences "Saving N sets on your
+  phone" and "That timer would already have finished by the time your phone got it, so it didn't start." (his to
+  change, as all wording is). VERIFIED HERE:
   `test:watch-sync` (new, 46 checks: the Java rules run with the JDK, the phone's rules, the wiring; 36 mutations, 36
   caught, one only after a binding case was added), `test:watch-app` 324 -> 325 (two M1 checks re-anchored to the new
   rule, the clock reads re-pinned), `verify:watch-sets` 105 -> 114 (section 11 on the whole app as the phone app: the
