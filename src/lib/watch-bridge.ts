@@ -27,6 +27,7 @@ import { sameWorkout, watchKcal, watchMetres, watchSteps } from './watch-cardio-
 import { getTimerPrefs, getTimerRecord, TIMER_CHANGED, WATCH_TIMER_COMMAND, WATCH_TIMER_SAID } from './timer-store'
 import { watchTimerFrom } from './watch-timer'
 import { watchTimerPresets, watchTimerCommand } from './watch-timer-control'
+import { alreadyApplied, noteApplied, noteWatchRest, noteWatchStart, phoneTimeOf, WATCH_REST } from './watch-sync'
 
 export interface WatchBridgeAdapter {
   publishToday(json: string): Promise<void>
@@ -35,6 +36,12 @@ export interface WatchBridgeAdapter {
   /** The phone's running timer (/pt/timer, watch-timer.ts), so the watch shows it; optional on an older fake. */
   publishTimer?(json: string): Promise<void>
   drain(): Promise<unknown[]>
+  /**
+   * Everything waiting, LEFT in the phone's inbox until ack (10 Dec 2026, his sync report: an app closed between taking
+   * and applying lost what it took). Optional: an older phone build has only drain.
+   */
+  peek?(): Promise<unknown[]>
+  ack?(ids: string[]): Promise<void>
   onWaiting(cb: () => void): Promise<() => void>
   status(): Promise<{ connected: boolean; name?: string | null }>
 }
@@ -55,6 +62,8 @@ function watchBridgeAdapter(): Promise<WatchBridgeAdapter | null> {
           publishAccount(o: { json: string }): Promise<void>
           publishTimer(o: { json: string }): Promise<void>
           drain(): Promise<{ events: unknown[] }>
+          peek(): Promise<{ events: unknown[] }>
+          ack(o: { ids: string[] }): Promise<{ removed: number }>
           status(): Promise<{ connected: boolean; name?: string | null }>
           addListener(e: 'waiting', cb: () => void): Promise<{ remove: () => Promise<void> }>
         }
@@ -64,6 +73,8 @@ function watchBridgeAdapter(): Promise<WatchBridgeAdapter | null> {
           publishAccount: json => p.publishAccount({ json }),
           publishTimer: json => p.publishTimer({ json }),
           drain: async () => (await p.drain()).events ?? [],
+          peek: async () => (await p.peek()).events ?? [],
+          ack: async ids => { await p.ack({ ids }) },
           onWaiting: async cb => { const h = await p.addListener('waiting', cb); return () => { void h.remove() } },
           status: () => p.status(),
         }
@@ -188,11 +199,24 @@ export async function applyWatchEvents(events: readonly unknown[], ctx: WatchCon
         const rec = await import('./recording-store')
         // Shown running on the phone; never over a workout already open there, and never one already logged (a late
         // start event re-opened a finished walk and blocked the next, 27 Nov 2026).
-        const startMs = num(e.startedAt)!
+        // ON THE PHONE'S CLOCK (10 Dec 2026, his sync report): the watch's start read across with the measured difference,
+        // so the phone's running clock reads what the watch's does.
+        const startMs = phoneTimeOf(e, num(e.startedAt)!)
         const { getCardioLogsForDateMerged } = await import('./cardio-log-store')
         const logged = (await getCardioLogsForDateMerged(ctx.profileId, localDate(startMs))).some(l =>
           l.started_at != null && sameWorkout(l.activity_name, Date.parse(l.started_at), e.activity as string, startMs))
         if (!logged && !rec.readRecording()) { rec.writeRecording({ activity: e.activity, startedAt: new Date(startMs).toISOString() }); out.started++ }
+      } else if (e.type === 'lift-start' && typeof e.date === 'string' && num(e.startedAt) != null) {
+        // A WEIGHTS WORKOUT STARTED ON THE WATCH (his report 10 Dec 2026: "starting a workout on the watch doesn't start
+        // it on the phone"): kept until the Exercise list can start today's session, as of the watch's moment.
+        noteWatchStart({ date: e.date, startedAt: phoneTimeOf(e, num(e.startedAt)!) })
+        out.started++
+      } else if (e.type === 'rest' && typeof e.name === 'string' && num(e.endsAt) != null) {
+        // THE WATCH MOVED ITS REST (a nudge or a skip): where it now ends, on this phone's clock. Kept for the set that
+        // starts it here, and handed to a rest already running for that lift.
+        const r = { name: e.name, endsAt: num(e.endsAt)!, totalMs: num(e.totalMs) ?? 0, at: phoneTimeOf(e, num(e.at) ?? Date.now()) }
+        noteWatchRest(r)
+        globalThis.dispatchEvent?.(new CustomEvent(WATCH_REST, { detail: r }))
       } else if (e.type === 'lift-end' && typeof e.date === 'string') {
         // A WEIGHTS SESSION ENDED ON THE WATCH (his request 27 Nov 2026): its calories, kept with the day's session.
         if (num(e.kcal) != null && num(e.kcal)! > 0) await (await import('./session-calories')).saveSessionCalories(ctx.profileId, e.date, e.kcal)
@@ -220,6 +244,8 @@ export async function applyWatchEvents(events: readonly unknown[], ctx: WatchCon
       } else if ((e.type === 'set' || e.type === 'set-undo') && typeof e.name === 'string' && num(e.setNumber) != null && typeof e.date === 'string') {
         const undo = e.type === 'set-undo'
         const reps = num(e.reps), kg = num(e.kg)
+        // THE REST THIS SET STARTED ON THE WATCH, on the phone's clock: the phone's rest for it ends there too.
+        if (!undo && num(e.restEndsAt) != null) noteWatchRest({ name: e.name, endsAt: num(e.restEndsAt)!, totalMs: num(e.restMs) ?? 0, at: phoneTimeOf(e, num(e.at) ?? Date.now()) })
         queueWatchSet({
           id: String(e.id ?? `${e.date}:${e.exerciseId}:${e.warmup === true ? 'w' : ''}${e.setNumber}${undo ? ':undo' : ''}`), date: e.date, exerciseId: String(e.exerciseId ?? ''),
           name: e.name, setNumber: num(e.setNumber)!, at: num(e.at) ?? Date.now(),
@@ -399,8 +425,17 @@ export function startWatchBridge(context: () => WatchContext | null): () => void
         const a = await watchBridgeAdapter()
         if (!a || !ctx) return
         await tellWatchSignedIn(ctx.profileId)
-        const events = forThisAccount(await a.drain(), ctx.profileId)
+        // READ, APPLIED ONCE, THEN CONFIRMED (10 Dec 2026, his sync report): the inbox keeps each event until the app says
+        // it applied it, and an id applied before is never applied again (a re-read after the app closed half-way).
+        let raw: unknown[]
+        let confirm = false
+        if (a.peek && a.ack) { try { raw = await a.peek(); confirm = true } catch { raw = await a.drain() } }
+        else raw = await a.drain()
+        const idOf = (e: unknown) => (e && typeof e === 'object' && typeof (e as { id?: unknown }).id === 'string' ? (e as { id: string }).id : '')
+        const events = forThisAccount(raw, ctx.profileId).filter(e => !alreadyApplied(idOf(e)))
         if (events.length) { noteWatchSeen(); await applyWatchEvents(events, ctx) }
+        noteApplied(events.map(idOf).filter(Boolean))
+        if (confirm) await a.ack!(raw.map(idOf).filter(Boolean))
         await retryWaitingFills(ctx)
       } while (again && !stopped)
     } catch { /* tried again on the next signal */ } finally { running = false }

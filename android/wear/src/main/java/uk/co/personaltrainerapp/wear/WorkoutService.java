@@ -133,6 +133,8 @@ public class WorkoutService extends Service {
         long restStartedAt;
         long restTotalMs;
         String restAfterId;   // the exercise whose set was logged last
+        String restNext;      // what the rest's notification says comes next
+        long phoneRestKey;    // the last phone rest seen (its end on the phone's clock): never started twice
         // A planned cardio session's program (IntervalFlow): minutes 0 = none, a free workout
         int pRounds, pWork, pRest, pMinutes;
         long pStartedAt;      // on the elapsed clock
@@ -243,7 +245,25 @@ public class WorkoutService extends Service {
             LIVE.restStartedAt = SystemClock.elapsedRealtime();
         }
         LIVE.restEndsAt = endsAt; LIVE.restTotalMs = totalMs; if (afterId != null) LIVE.restAfterId = afterId;
+        if (next != null) LIVE.restNext = next;
         c.startService(new Intent(c, WorkoutService.class).setAction(ACTION_REST).putExtra(EXTRA_REST_ENDS, endsAt).putExtra(EXTRA_REST_NEXT, next));
+    }
+
+    /**
+     * THE PHONE'S REST, HERE (10 Dec 2026, his sync report: a rest started on one did not always start on the other).
+     * The phone's today carries its running rest's end on its own clock; a weights workout running here follows it to
+     * the same end (WatchSync.restFromPhone). Returns true when the watch's rest changed.
+     */
+    static boolean followPhoneRest(Context c, long phoneEndsAt, long totalMs) {
+        Live l = LIVE;
+        boolean seen = phoneEndsAt > 0 && phoneEndsAt == l.phoneRestKey;
+        long nowER = SystemClock.elapsedRealtime();
+        long end = WatchSync.restFromPhone(phoneEndsAt > 0 ? PhoneLink.toWatch(c, phoneEndsAt) : 0, System.currentTimeMillis(), nowER,
+                l.restEndsAt, l.running && "lift".equals(l.kind), seen);
+        if (phoneEndsAt > 0 && l.running && "lift".equals(l.kind)) l.phoneRestKey = phoneEndsAt;
+        if (end < 0) return false;
+        rest(c, end, Math.max(totalMs, end - nowER), null, l.restNext == null ? "Rest" : l.restNext);
+        return true;
     }
 
     private PowerManager.WakeLock restLock;
@@ -449,7 +469,21 @@ public class WorkoutService extends Service {
                 e.put("type", "cardio-start"); e.put("activity", activity); e.put("startedAt", l.startedAt);
                 PhoneLink.send(this, e);
             } catch (Exception ignored) { /* our own object */ }
+        } else if ("lift".equals(kind)) {
+            // A WEIGHTS WORKOUT STARTED ON THE WATCH STARTS TODAY'S SESSION ON THE PHONE (his report 10 Dec 2026: it
+            // did not). The phone starts it at this moment, on its own clock (the event carries the clock difference),
+            // and never over a session already running or finished there.
+            try {
+                JSONObject e = new JSONObject();
+                e.put("type", "lift-start");
+                TodayStore.Session ts = TodayStore.read(this);
+                e.put("date", ts != null ? ts.date : LiftFlow.workoutDate(l.startedAt, java.util.TimeZone.getDefault()));
+                e.put("startedAt", l.startedAt);
+                e.put("at", l.startedAt);
+                PhoneLink.send(this, e);
+            } catch (Exception ignored) { /* our own object */ }
         }
+        PhoneLink.pingIfDue(this);
 
         ExerciseType type = exerciseTypeFor(kind, activity);
         exercise = HealthServices.getClient(this).getExerciseClient();

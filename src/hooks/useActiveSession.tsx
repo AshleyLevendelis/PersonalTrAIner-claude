@@ -23,6 +23,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useDeadlineTick } from './useDeadlineTick'
+import { restForStart, WATCH_REST } from '@/lib/watch-sync'
 import { getAppNow, getSessionDateContext } from '@/lib/dev-clock'
 import { getActiveMesocycleWeek } from '@/lib/calculations'
 import {
@@ -144,6 +145,8 @@ export interface ActiveSessionValue extends ActiveSessionIdentity, RestState {
   status: 'idle' | 'running' | 'finished'
   startedAtIso: string | null
   startSession: () => void
+  /** Starts today's session as of an earlier moment (a weights workout started on the watch, 10 Dec 2026). */
+  startSessionAt: (atIso: string) => void
   finishSession: (at?: { finishedAtIso?: string; startedAtIso?: string }) => Promise<FinishSessionResult | null>
   startRest: (label: string, durationSeconds: number, targetSetNumber?: number) => void
   adjustRest: (deltaSeconds: number) => void
@@ -615,9 +618,12 @@ export function ActiveSessionProvider({
   }, [refresh, patchRecord, identity.profileId, identity.date])
 
   // --- Explicit start/finish (Part 1) -----------------------------------
-  const startSession = useCallback(() => {
+  const startSession = useCallback((atIso?: string) => {
     if (!identity.profileId || !identity.date) return
-    const now = getAppNow(identity.profileId).toISOString()
+    // A start from the watch is as of its moment, never later than now (the button passes an event, never a string).
+    const appNow = getAppNow(identity.profileId).getTime()
+    const at = typeof atIso === 'string' ? Date.parse(atIso) : NaN
+    const now = new Date(Number.isFinite(at) && at < appNow ? at : appNow).toISOString()
     const stamp = sessionStartStamp(
       getActiveSessionRecord(identity.profileId, identity.date),
       now,
@@ -910,8 +916,13 @@ export function ActiveSessionProvider({
 
   const startRest = useCallback((label: string, durationSeconds: number, targetSetNumber?: number) => {
     if (!identity.profileId) return
-    const totalMs = durationSeconds * 1000
-    const endsAt = new Date(getAppNow(identity.profileId).getTime() + totalMs).toISOString()
+    // A SET FROM THE WATCH RESTS TO THE WATCH'S END (10 Dec 2026, his sync report: the two rests read seconds apart):
+    // the tick the Exercise list pressed for it starts the rest the watch started, on this phone's clock, however late
+    // the phone saved it. A rest the watch has already finished starts nothing here.
+    const fromWatch = restForStart(label, Date.now())
+    if (fromWatch && fromWatch.endsAt <= Date.now()) return
+    const totalMs = fromWatch ? Math.max(fromWatch.totalMs, 0) || durationSeconds * 1000 : durationSeconds * 1000
+    const endsAt = new Date(fromWatch ? fromWatch.endsAt : getAppNow(identity.profileId).getTime() + totalMs).toISOString()
     setRestEndsAt(endsAt)
     setRestLabel(label)
     setRestTargetSetNumber(targetSetNumber ?? null)
@@ -919,6 +930,28 @@ export function ActiveSessionProvider({
     persistRest(endsAt, label, targetSetNumber ?? null, totalMs)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [identity.profileId, persistRest])
+
+  // THE WATCH MOVED ITS REST (a nudge or a skip, 10 Dec 2026): the phone's rest for that lift ends where the watch's
+  // now does. One running for another lift is left alone; one not started yet takes it when its set is saved.
+  useEffect(() => {
+    const on = (ev: Event) => {
+      const r = (ev as CustomEvent).detail as { name?: string; endsAt?: number; totalMs?: number } | undefined
+      if (!r || typeof r.endsAt !== 'number' || !identity.profileId) return
+      const rec = getActiveSessionRecord(identity.profileId, identity.date)
+      if (!rec?.restEndsAt || rec.restLabel !== r.name) return
+      if (r.endsAt <= Date.now()) {
+        setRestEndsAt(null); setRestLabel(null); setRestTargetSetNumber(null); setRestTotalMs(null)
+        persistRest(null, null, null, null)
+        return
+      }
+      const endsAt = new Date(r.endsAt).toISOString()
+      const total = typeof r.totalMs === 'number' && r.totalMs > 0 ? r.totalMs : rec.restTotalMs ?? null
+      setRestEndsAt(endsAt); setRestTotalMs(total)
+      persistRest(endsAt, rec.restLabel ?? null, rec.restTargetSetNumber ?? null, total)
+    }
+    globalThis.addEventListener?.(WATCH_REST, on)
+    return () => globalThis.removeEventListener?.(WATCH_REST, on)
+  }, [identity.profileId, identity.date, persistRest])
 
   const adjustRest = useCallback((deltaSeconds: number) => {
     setRestEndsAt(prev => {
@@ -966,7 +999,8 @@ export function ActiveSessionProvider({
   // stopwatch/lap/round timers) — the DISPLAYED value is always
   // `restEndsAt - now`, recomputed fresh each tick, never from the tick
   // counter itself, so a throttled/missed tick only delays the redraw.
-  const restTick = useDeadlineTick(!!restEndsAt)
+  // On the rest's own second (10 Dec 2026): the phone and the watch change second together (watch-sync.ts).
+  const restTick = useDeadlineTick(!!restEndsAt, 1000, restEndsAt ? new Date(restEndsAt).getTime() : null)
 
   const restRemainingMs = useMemo(() => {
     if (!restEndsAt || !identity.profileId) return null
@@ -1010,7 +1044,8 @@ export function ActiveSessionProvider({
     retrySet: retryFailedSet,
     status,
     startedAtIso,
-    startSession,
+    startSession: () => startSession(),
+    startSessionAt: (atIso: string) => startSession(atIso),
     finishSession,
     startRest,
     adjustRest,

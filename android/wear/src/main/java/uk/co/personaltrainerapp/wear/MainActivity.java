@@ -68,7 +68,10 @@ public class MainActivity extends ComponentActivity {
         // THE LIFT SCREENS FOLLOW THE PHONE (27 Nov 2026, his gym report): a set or a swap on the phone must not leave the
         // watch naming another exercise. An edit and the list are left as they are; a rest is redrawn, its clock untouched.
         if (a != null) a.runOnUiThread(() -> {
-            if (a.screen == Screen.HOME || (a.screen == Screen.CARDIO_START && !a.hasLifting())) a.showHome(); else if (a.screen == Screen.NEXT || a.screen == Screen.LOG) a.showLift();
+            if (a.screen == Screen.HOME || (a.screen == Screen.CARDIO_START && !a.hasLifting())) a.showHome();
+            // A REST THE PHONE STARTED (a set logged there, 10 Dec 2026) shows here as a rest.
+            else if ((a.screen == Screen.NEXT || a.screen == Screen.LOG) && a.resting()) a.showRest();
+            else if (a.screen == Screen.NEXT || a.screen == Screen.LOG) a.showLift();
             // A SWAP OR REMOVAL ON THE PHONE (his live session 4 Dec 2026): the list shows the phone's day as it is now, and
             // an exercise being changed that the phone no longer has is left, said, never logged under its old name.
             else if (a.screen == Screen.LIST) a.showList();
@@ -141,6 +144,8 @@ public class MainActivity extends ComponentActivity {
     protected void onResume() {
         super.onResume();
         WorkoutService.appVisible = true;
+        // THE CLOCKS (10 Dec 2026, WatchSync rule 1): measured again when the last measurement is getting old.
+        PhoneLink.pingIfDue(this);
         open = new WeakReference<>(this);
         WorkoutService.setOnChange(this::onLive);
         PhoneLink.flush(this);
@@ -328,7 +333,7 @@ public class MainActivity extends ComponentActivity {
         String top = "", bottom = "";
         // Ambient redraws about once a minute: when something ends on the clock, never a count that would stand still.
         if (screen == Screen.TIMER) {
-            String[] a = PhoneTimer.ambient(TodayStore.readTimer(this), System.currentTimeMillis(), java.util.TimeZone.getDefault());
+            String[] a = PhoneTimer.ambient(TodayStore.readTimer(this), PhoneLink.phoneNow(this), java.util.TimeZone.getDefault());
             top = a[0]; bottom = a[1];
         } else if (resting() && left > 0) {
             top = "REST";
@@ -518,6 +523,9 @@ public class MainActivity extends ComponentActivity {
         String previous = before == null ? "" : LiftFlow.previousLine(setNumber, before[0], (int) before[1], x.kg >= 0 && !(x.byFeel && before[0] <= 0), x.reps);
         space(load != null ? 0 : 2);
         line(26).add(previous, MUTED, 22, medium()).max(340);
+        // SETS NOT YET SAVED ON THE PHONE (10 Dec 2026): said, so a set that has not landed is never a surprise.
+        String waiting = PhoneLink.pendingLine(this, s.date);
+        if (!waiting.isEmpty()) line(26).add(waiting, MUTED, 20, medium()).max(360);
         grow();
         // A HOLD IS RUN, NOT TYPED (his live session 4 Dec 2026): "Start 40s", the countdown on the wrist, then logged.
         boolean hold = LiftFlow.timed(x.reps);
@@ -689,7 +697,8 @@ public class MainActivity extends ComponentActivity {
                 e.put("name", x.name);
                 e.put("setNumber", n);
                 e.put("at", System.currentTimeMillis());
-                PhoneLink.send(this, e);
+                // PENDING UNTIL THE PHONE SAYS SAVED (10 Dec 2026, his sync report): kept and sent again under its id.
+                PhoneLink.sendSet(this, e);
             } catch (Exception ignored) { /* our own object */ }
         }
         long rest = restAfter && !LiftFlow.onWarmup(x, state) ? Math.max(0, x.warmRest) * 1000L : 0;
@@ -729,7 +738,10 @@ public class MainActivity extends ComponentActivity {
             if (sendReps) e.put("reps", reps);
             if (sendKg) e.put("kg", kg);
             e.put("at", System.currentTimeMillis());
-            PhoneLink.send(this, e);
+            // THE REST IT STARTS, ON THE PHONE'S CLOCK (10 Dec 2026): the phone's rest for this set ends when the
+            // watch's does, however late the phone saves it, so the two never read seconds apart.
+            if (x.restSeconds > 0) { e.put("restEndsAt", PhoneLink.phoneNow(this) + x.restSeconds * 1000L); e.put("restMs", x.restSeconds * 1000L); }
+            PhoneLink.sendSet(this, e);
         } catch (Exception ignored) { /* our own object */ }
         TodayStore.recordSet(this, x, x.kg >= 0 ? kg : 0, reps, changed);
         WorkoutService.LIVE.restAfterId = x.id;
@@ -785,13 +797,15 @@ public class MainActivity extends ComponentActivity {
             String status = LiftFlow.effortStatus(said, was.felt);
             if (!status.isEmpty()) line(26).add(status, MUTED, 20, semibold()).max(340);
         }
+        String waiting = s == null ? "" : PhoneLink.pendingLine(this, s.date);
+        if (!waiting.isEmpty()) line(26).add(waiting, MUTED, 20, medium()).max(360);
         space(8);
         LinearLayout nudge = row();
         small(nudge, "−15s", v -> nudgeRest(-1));
         small(nudge, "+15s", v -> nudgeRest(1));
         grow();
-        if (x == null) mint("Finish workout", 290, 84, 34, true, 0, v -> endRest());
-        else outline("Skip rest", 250, 80, 34, v -> endRest());
+        if (x == null) mint("Finish workout", 290, 84, 34, true, 0, v -> skipRest());
+        else outline("Skip rest", 250, 80, 34, v -> skipRest());
         space(36);
         redrawLive();
         tick();
@@ -841,7 +855,36 @@ public class MainActivity extends ComponentActivity {
         long next = LiftFlow.nudgeRestMs(left, dir);
         long total = Math.max(WorkoutService.LIVE.restTotalMs + dir * 15_000L, next);
         startRest(next, total, TodayStore.read(this));
+        sendRest(next, total);
         redrawLive();
+    }
+
+    /**
+     * THE REST, TO THE PHONE (10 Dec 2026, his sync report: one rest, never two that read seconds apart). A nudge or a
+     * skip on the watch sends where the rest now ends, on the phone's clock, named by the lift it follows; the phone's
+     * rest for that lift ends there too. One message for both, so its order does not matter.
+     */
+    private void sendRest(long leftMs, long totalMs) {
+        TodayStore.Session s = TodayStore.read(this);
+        TodayStore.Exercise was = s == null ? null : exerciseById(s, WorkoutService.LIVE.restAfterId);
+        if (s == null || was == null) return;
+        try {
+            JSONObject e = new JSONObject();
+            e.put("type", "rest");
+            e.put("date", s.date);
+            e.put("exerciseId", was.id);
+            e.put("name", was.name);
+            e.put("endsAt", PhoneLink.phoneNow(this) + Math.max(0, leftMs));
+            e.put("totalMs", Math.max(0, totalMs));
+            e.put("at", System.currentTimeMillis());
+            PhoneLink.send(this, e);
+        } catch (Exception ignored) { /* our own object */ }
+    }
+
+    /** Skip rest (or Finish workout from the rest): the phone's rest ends too. A rest that ran out sends nothing. */
+    private void skipRest() {
+        if (resting()) sendRest(0, WorkoutService.LIVE.restTotalMs);
+        endRest();
     }
 
     /**
@@ -862,6 +905,7 @@ public class MainActivity extends ComponentActivity {
             e.put("setNumber", setNumber);
             e.put("at", System.currentTimeMillis());
             PhoneLink.send(this, e);
+            PhoneLink.untrackSet(this, s.date, x.id, setNumber, false);
         } catch (Exception ignored) { /* our own object */ }
         startedId = x.id;
         WorkoutService.LIVE.endedAt = 0;
@@ -992,7 +1036,7 @@ public class MainActivity extends ComponentActivity {
     /** The button pauses or resumes, the bezel takes a lap (W-C 2): the on-screen controls' own commands, aimed at this timer. */
     private void timerHardware(boolean button) {
         PhoneTimer.State t = TodayStore.readTimer(this);
-        PhoneTimer.View v = PhoneTimer.at(t, System.currentTimeMillis());
+        PhoneTimer.View v = PhoneTimer.at(t, PhoneLink.phoneNow(this));
         String cmd = button ? PhoneTimer.buttonCommand(t, v) : PhoneTimer.bezelCommand(t, v);
         if (cmd == null) return;
         if (!button) {
@@ -1384,7 +1428,7 @@ public class MainActivity extends ComponentActivity {
         // never brings back the same timer), and never over something the timer must not take away.
         boolean busy = screen == Screen.EDIT || screen == Screen.CARDIO || screen == Screen.PAUSED || screen == Screen.CARDIO_DONE
                 || screen == Screen.EFFORT || screen == Screen.SUMMARY || screen == Screen.SENT || screen == Screen.HOLD;
-        if (!busy && PhoneTimer.autoShow(t, System.currentTimeMillis(), TodayStore.timerSeen(this))) showTimer();
+        if (!busy && PhoneTimer.autoShow(t, PhoneLink.phoneNow(this), TodayStore.timerSeen(this))) showTimer();
     }
 
     private void leaveTimer() {
@@ -1501,7 +1545,7 @@ public class MainActivity extends ComponentActivity {
         timerUnlock.setOnLongClickListener(v -> { unlockedUntil = SystemClock.elapsedRealtime() + PhoneTimer.UNLOCK_MS; drawTimer(); return true; });
         // Each control aimed at THIS timer (the lead's review W1): the phone ignores it if the timer has changed since.
         String aim = PhoneTimer.target(t);
-        for (String c : PhoneTimer.controls(t, PhoneTimer.at(t, System.currentTimeMillis()))) small(timerControls, c, v -> {
+        for (String c : PhoneTimer.controls(t, PhoneTimer.at(t, PhoneLink.phoneNow(this)))) small(timerControls, c, v -> {
             sendTimer(PhoneTimer.commandOf(c), null, null, 0, aim);
             if ("Log session".equals(c)) toast("Finish logging it on your phone");
         });
@@ -1515,7 +1559,10 @@ public class MainActivity extends ComponentActivity {
         @Override public void run() {
             if (screen != Screen.TIMER || inAmbient) return;
             drawTimer();
-            main.postDelayed(this, 250);
+            // ON THE TIMER'S OWN SECOND (10 Dec 2026, WatchSync rule 3), read on the phone's clock: the watch and the
+            // phone change second together, never a ticker's random phase apart.
+            PhoneTimer.State t = TodayStore.readTimer(MainActivity.this);
+            main.postDelayed(this, PhoneTimer.live(t) ? WatchSync.nextRedrawMs(PhoneTimer.elapsed(t, PhoneLink.phoneNow(MainActivity.this))) : 250);
         }
     };
 
@@ -1523,7 +1570,7 @@ public class MainActivity extends ComponentActivity {
         if (timerClock == null) return;
         PhoneTimer.State t = TodayStore.readTimer(this);
         if (!PhoneTimer.live(t)) return;
-        PhoneTimer.View v = PhoneTimer.at(t, System.currentTimeMillis());
+        PhoneTimer.View v = PhoneTimer.at(t, PhoneLink.phoneNow(this));
         boolean clockOnly = "clock".equals(v.phase);
         // A stopwatch or lap timer keeps the app's own look; the phases fill the face with their colour and ink.
         int fill = clockOnly ? 0 : WatchStyle.phaseColor(PhoneTimer.colour(v));
@@ -1560,7 +1607,9 @@ public class MainActivity extends ComponentActivity {
                 return;
             }
             redrawLive();
-            main.postDelayed(this, 500);
+            // A REST REDRAWS ON ITS OWN SECOND (WatchSync rule 3), so it changes with the phone's.
+            long left = WorkoutService.LIVE.restEndsAt - SystemClock.elapsedRealtime();
+            main.postDelayed(this, screen == Screen.REST && resting() ? WatchSync.nextRedrawMs(-left) : 500);
         }
     };
 

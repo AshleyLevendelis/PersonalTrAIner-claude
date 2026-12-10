@@ -7,6 +7,12 @@ import com.google.android.gms.wearable.WearableListenerService;
 
 /** Keeps the phone's latest "today" on the watch (Protocol: /pt/today), even while the watch app is closed. */
 public class TodayListenerService extends WearableListenerService {
+    /** The phone's answer to a clock ping (WatchSync rule 1), sent straight back by its native side. */
+    @Override
+    public void onMessageReceived(com.google.android.gms.wearable.MessageEvent event) {
+        if (PhoneLink.CLOCK_PONG_PATH.equals(event.getPath())) PhoneLink.onPong(this, new String(event.getData(), java.nio.charset.StandardCharsets.UTF_8));
+    }
+
     @Override
     public void onDataChanged(DataEventBuffer events) {
         for (DataEvent e : events) {
@@ -15,12 +21,13 @@ public class TodayListenerService extends WearableListenerService {
             boolean today = Protocol.TODAY_PATH.equals(path);
             // THE PHONE'S TIMER (his report, 1 Dec 2026): kept as sent; the screen works out where it is from its anchor.
             if (Protocol.TIMER_PATH.equals(path)) {
+                PhoneLink.pingIfDue(this); // a timer is shown on the phone's clock: measured again if due
                 String tj = DataMapItem.fromDataItem(e.getDataItem()).getDataMap().getString(Protocol.TODAY_KEY);
                 if (tj != null) {
                     TodayStore.saveTimer(this, tj);
                     // JUST STARTED ON THE PHONE, the watch app closed (W-C 5): bring it up on the timer.
                     PhoneTimer.State t = TodayStore.readTimer(this);
-                    if (!WorkoutService.appVisible && PhoneTimer.wake(t, System.currentTimeMillis(), TodayStore.timerSeen(this))) TimerService.wake(this, t);
+                    if (!WorkoutService.appVisible && PhoneTimer.wake(t, PhoneLink.phoneNow(this), TodayStore.timerSeen(this))) TimerService.wake(this, t);
                     // The face and the buzzes follow the note with the app closed: rescheduled, or stopped (M2).
                     TimerService.resync();
                 }
@@ -46,6 +53,13 @@ public class TodayListenerService extends WearableListenerService {
                 continue;
             }
             TodayStore.save(this, json);
+            // THE PHONE'S SAVED SETS AND ITS REST (10 Dec 2026, his sync report): the sets it names stop waiting here,
+            // the rest it runs runs here to the same end.
+            PhoneLink.afterToday(this, json);
+            try {
+                org.json.JSONObject rest = new org.json.JSONObject(json).optJSONObject("rest");
+                WorkoutService.followPhoneRest(this, rest == null ? 0 : rest.optLong("endsAt", 0), rest == null ? 0 : rest.optLong("totalMs", 0));
+            } catch (Exception ignored) { /* a today with no rest */ }
             // FINISHED ON THE PHONE (27 Nov 2026, the battery): today's weights session is done there, so the watch's
             // workout ends too, its calories sent first (MainActivity's End sends them the same way).
             if (WorkoutService.LIVE.running && "lift".equals(WorkoutService.LIVE.kind) && TodayStore.finishedToday(json)) WorkoutService.end(this);

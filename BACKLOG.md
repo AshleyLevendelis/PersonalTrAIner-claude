@@ -2,6 +2,49 @@
 
 Newest first. One line each.
 
+- [ ] **PHONE AND WATCH IN STEP, 10 DEC 2026 (Builder W7; his report on his Galaxy Watch 7 and phone; the lead's ruling:
+  the phone is the session, the watch its remote; every change one message, acknowledged and never applied twice; both
+  sides read time from one shared start plus a measured clock difference).** CAUSES, each traced: (1) a weights workout
+  started on the watch sent the phone nothing: only cardio sent a start (`WorkoutService.begin`, the `cardio` branch
+  alone). (2) seconds apart: the phone's round timer redrew on a 1 s interval at a random phase (`useTimers`,
+  `useDeadlineTick(…, 1000)`) and the rest on another, the watch on 250/500 ms tickers at their own phase, so each showed
+  a second up to that late; no clock difference was corrected (taken out on the lead's N4 because a one-way note
+  cannot tell delay from difference); and the watch's rest after a set began at the tap while the phone's began when
+  its list pressed the set's tick, any time later. (3) a timer started on the watch with the phone app asleep in a
+  pocket was refused "too late" once it had waited 10 s at the phone (`watch-timer-control` STALE_MS, M1/S3); the
+  watch's rest nudges and skips never reached the phone. (4) a watch set was saved only by the Exercise list's own
+  tick, and the list was drawn only while Exercise was open (App's `TabsContent` unmounts it), so on Home or in the
+  chat it waited; the phone's inbox was emptied before the app had applied anything (`WatchInbox.take`); the watch
+  dropped a set from its outbox once Bluetooth took it and never knew whether the phone saved it. (5)(6) today's
+  session was sent to the watch only from that same list, so a swap or an addition made in the chat or on Home reached
+  the watch only when Exercise was next opened. FIXES: a round-trip clock measurement (watch pings, the phone's native
+  side answers at once with its clock; the shortest round trip in 30 minutes is used, right to within half of it;
+  `WatchSync.java`), stamped on every watch event as `skew`; every phone timer on the watch read on the phone's clock;
+  both sides redraw on the count's own second from its anchor (`WatchSync.nextRedrawMs` = `nextAlignedDelay`); a watch
+  timer command runs AS OF ITS TAP up to ten minutes, a start whose whole run would be over starts nothing and the
+  watch is told (THIS CHANGES the lead's M1/S3 10-second rule on the phone side; the watch's own 10 s drop of a command
+  that never left it is kept); `lift-start` starts today's session on the phone at the watch's moment, never over one
+  running or finished; a set carries where its rest ends on the phone's clock and the phone's rest for it ends there,
+  nudges and skips on the watch move the phone's rest, the phone's running rest rides with today's session and the
+  watch follows it (never restarting one it skipped); the phone's inbox is read with `peek` and emptied by `ack` once
+  applied, applied ids kept so a re-read applies nothing twice; sets keep their first id, are kept on the watch until
+  the phone's today names them saved (`acked`, or its count covers them), are sent again under that id after a minute
+  (at most 20 times), and the watch says "Saving N sets on your phone" / "N sets waiting · open the app on your
+  phone"; in the phone app, for four hours from the watch's last word, the Exercise tab is kept drawn and hidden on
+  every tab (as the chat is), so it sends every change and saves the watch's sets anywhere; its Finish still waits
+  for Exercise to be on screen (Home keeps "Your watch ended your workout · Finish it"). DECIDED BY ME, flagged: the
+  phone-side timer rule change above; the four-hour window; "Saving N sets on your phone" and "That timer would already
+  have finished by the time your phone got it, so it didn't start." are new words (his to change). VERIFIED HERE:
+  `test:watch-sync` (new, 46 checks: the Java rules run with the JDK, the phone's rules, the wiring; 36 mutations, 36
+  caught, one only after a binding case was added), `test:watch-app` 324 -> 325 (two M1 checks re-anchored to the new
+  rule, the clock reads re-pinned), `verify:watch-sets` 105 -> 114 (section 11 on the whole app as the phone app: the
+  list live on Home, a watch start starting the session at its moment, a set saved on Home, the rest ending where the
+  watch's does, the id and rest sent back, peek/ack, a resend applied once, a skip ending the phone's rest; 10p/10p2
+  re-anchored). Offline watch and phone compile (`-XDshould-stop.ifError=FLOW`, with an org.json stand-in so the new
+  JSON code is type-checked): only the missing Android/Google symbols, the same set as before. NOT PROVEN: anything on
+  his watch and phone (the round trip, Bluetooth, the app asleep); `docs/handover/watch-sync-test.md` is his 10-step
+  test. NAMED LIMITS: with the phone app closed or asleep nothing is saved until it opens (the watch now says so); a
+  list left peeking another day saves nothing until it shows today again. NEEDS a phone AND watch rebuild.
 - [ ] **"MORE DETAIL" AFTER THE LEAD'S SAFETY REVIEW, 6 DEC 2026 (Builder E14; the lead's independent review of
   0adc2f15: the trim faithful, two MUSTs on the More detail path).** WHAT WAS WRONG: on a "more detail" turn every check
   keyed on his message read the button's words ("More detail"), so medical scope saw no symptom, no condition and no
