@@ -591,7 +591,10 @@ console.log('\n3. Nothing has crept back up')
   // MOVED AGAIN the same day (the lead's items 1-3 and review fixes): MEASURED 1800, so 1800 -> 1805.
   // MOVED 5 Dec 2026 by the lead (round 18 merged): MEASURED 1808, so 1805 -> 1812.
   // MOVED 6 Dec 2026 by the integrator (round 23: E11, E13, E12, E10, U3 merged): MEASURED 1812, so 1812 -> 1817.
-  const APP_CHUNK_BUDGET_KB = 1817
+  // MOVED 10 Dec 2026 by Builder E12 (T1's 6 Dec claims: the allergen free-claim reader, the rest-day reader and the
+  // present-tense claim, all on the phone): MEASURED 1812 on the branch head in a separate worktree, 1816 with it, so
+  // 1817 -> 1821.
+  const APP_CHUNK_BUDGET_KB = 1821
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1031,7 +1034,8 @@ console.log('\n3. Nothing has crept back up')
   // MOVED 6 Dec 2026 by Builder E12 (his live "mauy thai cardio" chat: the meaning-based conditioning reader and the
   // cardio card checks, all in the deferred chat chunk; first paint and the app chunk unchanged): main 5aaf5545 MEASURED
   // 4019 in a separate worktree the same day, 4026 with it, so 4024 -> 4031.
-  const TOTAL_BUDGET_KB = 4031
+  // MOVED 10 Dec 2026 by Builder E12, same change: MEASURED 4026 in a separate worktree, 4032 with it, so 4031 -> 4037.
+  const TOTAL_BUDGET_KB = 4037
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

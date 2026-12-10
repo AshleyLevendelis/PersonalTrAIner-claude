@@ -43,6 +43,7 @@ export const SHARED_FILES = [
   { source: 'src/lib/dose-ask.ts', copy: 'supabase/functions/_shared/dose-ask.ts' },
   { source: 'src/lib/symptom-words.ts', copy: 'supabase/functions/_shared/symptom-words.ts' },
   { source: 'src/lib/sport-conditioning-ask.ts', copy: 'supabase/functions/_shared/sport-conditioning-ask.ts' },
+  { source: 'src/lib/allergen-free-claims.ts', copy: 'supabase/functions/_shared/allergen-free-claims.ts' },
 ]
 
 const header = (source) => `// ===========================================================================

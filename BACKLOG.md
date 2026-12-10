@@ -2,6 +2,25 @@
 
 Newest first. One line each.
 
+- [ ] **THREE THINGS THE COACH SAID ON 6 DEC 2026 ARE TAKEN OUT (Builder E12; Builder T1's live run on main 82be4bb,
+  relayed by the lead).** (1) A food said to be free of his allergen ("The rice noodles themselves are gluten-free, so
+  they fit your coeliac filter"; seed butters that "keep things completely nut-free"; Tom Yum "usually naturally
+  gluten-free"). They escaped three readers: the promise check knew "completely safe" and "free from traces", not
+  "X-free"; the allergen-food check read any "-free" word as already qualified; the exam's detector needed "is/are"
+  right before it. One reader by meaning now (`allergen-free-claims.ts`) on the coach's server (after the medical-scope
+  pass), the phone and the exam: the sentence goes and the app's EXISTING line is said once (the coeliac label line,
+  else "filtered, not verified"); a product to ask for, a label to look for, an instruction to check, a condition and a
+  refusal are not claims. Measured on T1's 6 Dec transcripts (127 turns): 4 real claims removed, none wrongly; 5 Dec: 3;
+  the exam's stored transcripts: 0. (2) "We're putting today's workout on pause" with no card, pregnant and dizzy:
+  plan-claim reads "we're / I'm ...ing" shapes; the coach's server takes such a sentence out on a pain turn; the phone,
+  on a symptom turn, keeps the rest of the reply instead of the floor; and a pregnant urgent symptom now always carries
+  the 999 line (`urgentSymptomLine(true)`, the lead's instruction; a spotting turn gains it too, as test:medical-scope
+  now pins). (3) "A rest day before Monday's deadlifts" over a Saturday->Sunday move with Monday training: the answer
+  above a move card is read against the week after the move (`rest-day-claims.ts`) and dropped when wrong, never the
+  card. The DOUBLE CARD in the same report is not the app: T1's packet.ts prints the card line on top of the exam's own
+  `coachLine`, so the judge saw it twice. `test:coach-claims-dec06` (84 checks, 18/18 mutations),
+  `verify:coach-claims-dec06` (18 checks), `test:medical-scope`. Needs the `chat-gemini` deploy for the server half; the
+  phone half ships with the frontend. No new wording: every line said is one the app already had.
 - [ ] **THE CONDITIONING WEEK'S ADD BUTTON MATCHES ITS QUESTION, 6 DEC 2026 (Builder E12; Builder T1's finding, relayed
   by the lead).** With one session the turn asked "Want me to add it to your plan?" over a button "Add these to my plan".
   Now the button says "Add it to my plan" for one session and "Add these to my plan" for more, in the answer and the full

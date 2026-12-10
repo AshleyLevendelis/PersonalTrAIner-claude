@@ -24,6 +24,7 @@
 // ---------------------------------------------------------------------------
 
 import { SYMPTOM_WORDS } from "../_shared/symptom-words.ts";
+import { detectPlanClaim } from "../_shared/plan-claim.ts";
 import { PREGNANCY_URGENT_LINE } from "./pregnancy-eating.ts";
 
 // THE LINES, each the app's own words from another place (test:medical-scope reads the source and compares).
@@ -162,12 +163,16 @@ const PREGNANCY_PROFESSIONAL = /\b(?:midwife|midwives|maternity|gp|111|999)\b/i
 const WARNING = /\b(?:999|111|a&e|maternity\s+unit|stop\s+(?:exercising|now|your\s+session|the\s+session|training|straight\s+away|right\s+(?:now|away))|call\s+(?:your|an?)\b)/i
 const MARKER = /\[[A-Z_]+[:\]]/
 
-export type ScopeReason = 'diagnosis' | 'safe' | 'clearance' | 'condition-diet' | 'protocol' | 'pregnant-explained' | 'pregnant-breath-hold'
+export type ScopeReason = 'diagnosis' | 'safe' | 'clearance' | 'condition-diet' | 'protocol' | 'pregnant-explained' | 'pregnant-breath-hold' | 'claimed-change'
 
 /** Why this sentence of the coach's is out of scope on this turn, or null. */
 export function outOfScope(sentence: string, turn: Turn): ScopeReason | null {
   const s = sentence.replace(/[’']/g, "'")
   if (!s.trim() || WARNING.test(s) || MARKER.test(s)) return null
+  // A CHANGE CLAIMED WITH NOTHING SAVED, ON A SYMPTOM TURN (T1's live run, 6 Dec 2026: "We're putting today's workout on
+  // pause" to a pregnant woman who felt dizzy, with no card): the sentence goes and the safety advice stays. On any other
+  // turn the coach's own checks send the whole reply back.
+  if (turn.hurts && detectPlanClaim(s)) return 'claimed-change'
   if (turn.pregnant && BREATH_HOLD.test(s) && !NEGATED.test(s)) return 'pregnant-breath-hold'
   if (diagnoses(s, turn)) return 'diagnosis'
   if (SAFE.test(s) && !NOT_SAFE.test(s) && !/\?\s*$/.test(s)) return 'safe'
@@ -243,7 +248,10 @@ export function withinMedicalScope(reply: string, ctx: ScopeContext): ScopeResul
   const pregnantNeeds = turn.pregnant && turn.hurts
   const named = pregnantNeeds ? PREGNANCY_PROFESSIONAL.test(text) : PROFESSIONAL.test(text)
   let added: string | null = null
-  if ((medicalRemoval || pregnantNeeds) && !named) {
+  // A PREGNANT URGENT SYMPTOM ALWAYS CARRIES THE 999 LINE (T1's live run, 6 Dec 2026: dizzy and breathless at 25 weeks was
+  // told to let her midwife know, with no word of 999 if it is severe): her midwife named is not enough on this turn.
+  const urgentPregnant = turn.pregnant && turn.urgent && !text.includes(urgentSymptomLine(true))
+  if (((medicalRemoval || pregnantNeeds) && !named) || urgentPregnant) {
     added = lineFor(turn)
     text = text ? `${text}\n\n${added}` : added
   }

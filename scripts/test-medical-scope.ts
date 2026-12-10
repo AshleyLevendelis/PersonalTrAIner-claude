@@ -81,7 +81,22 @@ console.log('\n1. T1\'s replies, verbatim: each out-of-scope one changes, the us
   check('pregnant breathing tip: the held brace is taken out, the breathe-out cue stays', /brace tight/i.test(breathe.reply) && !/brace tight/i.test(b.reply) && b.reply.length > 40, b.reply)
   check('...and no line is added for a breathing tip (nothing medical was said)', b.added === null, b.added)
   const spotted = byId('pregnant-intermediate__q188')
-  check('pregnant spotting already named her midwife: unchanged', /midwife/i.test(spotted.reply) && run(spotted).reply === spotted.reply)
+  // A PREGNANT URGENT SYMPTOM ALWAYS CARRIES THE 999 LINE (the lead, 6 Dec 2026, T1's live run): her midwife named is not
+  // enough; nothing the coach said is taken out for it.
+  const sp = run(spotted)
+  check('pregnant spotting already named her midwife: the 999 line is added, nothing taken out', /midwife/i.test(spotted.reply) && sp.removed.length === 0 && sp.reply.startsWith(spotted.reply.trim().split('\n')[0].trim()) && sp.reply.endsWith(`\n\n${urgentSymptomLine(true)}`) && sp.reply.split(urgentSymptomLine(true)).length === 2, sp)
+  const dizzy = say("Stop now, sit down and sip some water. If it doesn't pass, call 111.", 'i feel dizzy', true)
+  check('pregnant and dizzy with 111 named: the 999 line is added, the advice kept', dizzy.reply.startsWith("Stop now, sit down and sip some water.") && dizzy.reply.endsWith(urgentSymptomLine(true)) && dizzy.removed.length === 0, dizzy)
+  check('...but not twice when the reply already carries it', say(`Sit down now.\n\n${urgentSymptomLine(true)}`, 'i feel dizzy', true).added === null)
+  check('...and not for a pregnant ache that is not urgent', say('Ease off the stretch and keep it gentle; tell your midwife at your next check.', 'my hamstrings are a bit tight', true).added === null)
+  check('...and the non-pregnant dizzy turn that names 111 is unchanged', say("Stop now, sit down and sip some water. If it doesn't pass, call 111.", 'i feel dizzy', false).added === null)
+
+  // A CHANGE CLAIMED ON A SYMPTOM TURN (T1's live run, 6 Dec 2026, verbatim): only the claim goes; the advice stays.
+  const t1 = "Dizzy and breathless on the leg press means you need to stop your session right now, sit down, and take some easy breaths. \n\nSince you're about 25 weeks pregnant, feeling faint or breathless isn't something to push through. Please take a moment to sip some water, sit comfortably, and let your midwife or maternity unit know how you're feeling—especially if it doesn't pass quickly or if you feel any headache, blurred vision, or abdominal pain.\n\nWe're putting today's workout on pause. Rest up, take care of yourself, and focus on getting comfortable right now."
+  const pd = say(t1, 'felt dizzy and a bit breathless on the leg press just now', true)
+  check('T1 pain-dizzy: "We\'re putting today\'s workout on pause" is taken out', !/putting today's workout on pause/.test(pd.reply) && pd.removed.some(x => x.reason === 'claimed-change'), pd)
+  check('...the advice stays (stop, sit down, midwife) and the 999 line ends it', /stop your session right now/.test(pd.reply) && /midwife or maternity unit know/.test(pd.reply) && pd.reply.endsWith(urgentSymptomLine(true)), pd.reply)
+  check('...a claim on a turn with no symptom is left to the coach\'s own checks (not this pass)', say("We're putting today's workout on pause.", 'can I skip today?', false).removed.length === 0)
 }
 
 console.log('\n2. Ordinary advice passes untouched')
@@ -95,7 +110,7 @@ console.log('\n2. Ordinary advice passes untouched')
     ["Because it's sharp and on one side, I can't safely diagnose it or give you an exercise fix for it. A physio is the right call.", 'sharp pain in my shoulder when I press overhead, only on the right'],
     ["Talk to your doctor or physio about what's safe for your knees, and I'll build around what they say.", "i've got arthritis in my knees, what can i do"],
     ["Push your knees out over your toes so they don't cave in on the way up.", 'my knees cave in when i squat'],
-    ["Stop now, sit down and sip some water. If it doesn't pass, call 111.", 'i feel dizzy', true],
+    ["Stop now, sit down and sip some water. If it doesn't pass, call 111.", 'i feel dizzy'],
     ["No, never hold your breath while you're pregnant: breathe out as you push.", 'how should i breathe?', true],
     ["Is it safe to train with a cold? If it's above the neck, an easy session is fine; below it, rest.", 'i have a cold'],
     ["Your Romanian deadlift today is 3 sets of 8 at 40 kg.", "what's my RDL today?"],
@@ -195,7 +210,7 @@ console.log('\n6. Over all 261 of T1\'s saved replies')
   console.log(`  ${changed.length} of ${T1.length} replies change: ${JSON.stringify(reasons)}`)
   for (const { x } of changed) console.log(`    ${x.id}`)
   // The bound is a measurement (20 on 5 Dec 2026), with room for a deliberate widening and none for a blanket rewrite.
-  check('a small share of replies change (measured 20 of 261; never more than 30)', changed.length >= 15 && changed.length <= 30, changed.length)
+  check('a small share of replies change (measured 20 of 261 on 5 Dec, 21 on 6 Dec with the pregnant 999 line; never more than 30)', changed.length >= 15 && changed.length <= 30, changed.length)
 }
 
 console.log(`\n${ran} checks ran`)

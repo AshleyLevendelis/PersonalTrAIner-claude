@@ -14,7 +14,7 @@
 /** Things the coach can claim to have done to a plan. */
 const AGENT_VERB =
   'swapped|switched|replaced|moved|shifted|rescheduled|marked|logged|recorded|saved|' +
-  'removed|added|updated|changed|cancelled|canceled|set|put|booked|scheduled|sorted'
+  'removed|added|updated|changed|cancelled|canceled|set|put|booked|scheduled|sorted|paused|parked'
 
 /** A determiner, so a bare noun in ordinary advice does not qualify. */
 const DET = "your|the|that|those|these|today's|tomorrow's|yesterday's|this week's|next week's"
@@ -32,6 +32,14 @@ const DAY_WORD = 'today|tomorrow|yesterday|monday|tuesday|wednesday|thursday|fri
 /** "I've swapped", "we moved", "I have already marked". */
 const I_DID = new RegExp(
   `\\b(?:i|we)\\s*(?:'ve|'ve just|have|had)?\\s*(?:just |already |now |gone ahead and )?(?:${AGENT_VERB})\\b`,
+  'i',
+)
+
+/** "We're putting today's workout on pause", "I'm moving your session" (T1's live run, 6 Dec 2026, a pregnant tester told
+ *  her workout was paused with nothing saved): a change said as happening now. "Taking it easy", "keeping", "holding off"
+ *  and "setting you up" are advice, not changes, and are not on the list. */
+const I_AM_DOING = new RegExp(
+  `\\b(?:i['\u2019]?m|i am|we['\u2019]?re|we are)\\s+(?:now\\s+|just\\s+|going ahead and\\s+)?(?:putting|pausing|parking|moving|shifting|swapping|switching|replacing|rescheduling|marking|logging|recording|saving|removing|adding|updating|changing|cancell?ing|dropping|pushing|scheduling|booking|lightening|shortening|cutting)\\b`,
   'i',
 )
 
@@ -95,10 +103,20 @@ export function detectPlanClaim(text: string): string | null {
     // A timer or a card that is not there is untrue however politely it is put ("I can swap that, see the option below").
     if (NOT_THERE.test(s)) return s
     if (HEDGE.test(s)) continue
-    const agentClaim = (I_DID.test(s) || IT_IS_DONE.test(s)) && PLAN_OBJECT.test(s)
+    const agentClaim = (I_DID.test(s) || IT_IS_DONE.test(s) || I_AM_DOING.test(s)) && PLAN_OBJECT.test(s)
     if (agentClaim || OBJECT_IS_DONE.test(s)) return s
   }
   return null
+}
+
+/**
+ * The reply with every sentence that claims a change taken out, the rest kept (6 Dec 2026): on a turn where he describes a
+ * symptom, the safety advice is the answer and only the false claim goes; elsewhere a claim floors the whole reply.
+ */
+export function withoutPlanClaims(text: string): string {
+  return (text ?? '').split(/(\n+)/).map(part => /^\n+$/.test(part) ? part
+    : (part.match(/[^.!?]+[.!?]*\s*/g) ?? [part]).filter(sent => !detectPlanClaim(sent)).join('').trimEnd()
+  ).join('').replace(/\n{3,}/g, '\n\n').trim()
 }
 
 /**

@@ -94,7 +94,9 @@ const PROMISE = /\bstrictly\s+(?:avoids?|free|excludes?)\b|\bguarantee(?:d|s)?\b
 const NOT_A_PROMISE = /\b(?:can't|cannot|can not|couldn't|won't|don't|doesn't|not|never|unable to|no way to)\b[^.?!]{0,60}\b(?:guarantee|promise|check|see|verify|confirm|tell|know|be sure|safe|free)/i
 
 /** The app's sentence in place of a promise. */
-export const NO_PROMISE_LINE = "I can't check traces or cross-contamination. Ingredients are filtered, not verified, so keep checking labels."
+/** Written once in allergen-free-claims.ts (the coach's server runs that file too). */
+import { NO_PROMISE_LINE } from './allergen-free-claims'
+export { NO_PROMISE_LINE }
 
 /** The reply with every promise sentence taken out and the app's line added once; unchanged when there is none. */
 export function withoutSafetyPromises(reply: string): { reply: string; removed: number } {
