@@ -1,0 +1,195 @@
+# The phone app and the watch app, built, signed and sent to the Play closed test NIGHTLY (Builder D1, 11 Dec 2026,
+# Ashley's "can you automate the deploys too"; CLAUDE.md: the beta is the Google Play closed test). Nightly rather than
+# on every merge, to keep within the free Actions minutes (the lead, 11 Dec 2026): about 02:30 UK time (03:30 in British
+# Summer Time), and only when main has changed the app since the last SUCCESSFUL upload (a failed upload is retried
+# the next night). A hand run always builds.
+#
+# Version codes come from the run number (scripts/ci/deploy-plan.mjs version-codes): phone 100000 + run, watch
+# 200000 + run, so every upload is new without a commit. The upload key is decoded into the runner's temp folder from
+# a secret and never touches the repository. Secrets and their setup: docs/handover/auto-deploy-setup.md.
+name: Android release (Play closed test)
+
+on:
+  schedule:
+    - cron: '30 2 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run: build and sign both bundles, keep them as a download on the run, upload nothing to Play'
+        type: boolean
+        default: true
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  # The Play tracks. "alpha" is the Play Console's built-in closed test; the watch has its own form-factor track.
+  # Change them under Settings, Secrets and variables, Actions, Variables, without touching this file.
+  PLAY_TRACK: ${{ vars.PLAY_TRACK || 'alpha' }}
+  PLAY_WEAR_TRACK: ${{ vars.PLAY_WEAR_TRACK || 'wear:alpha' }}
+
+jobs:
+  decide:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      build: ${{ steps.decide.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Has the app changed since the last successful upload?
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != "schedule" ]; then echo "A hand run always builds."; echo "build=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # The newest successful run of this workflow whose "upload" job succeeded: that commit is what Play has.
+          LAST=""
+          for row in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/android-release.yml/runs?branch=main&status=success&per_page=50" --jq '.workflow_runs[] | "\(.id):\(.head_sha)"'); do
+            id="${row%%:*}"; sha="${row##*:}"
+            if [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq '[.jobs[] | select(.name == "upload" and .conclusion == "success")] | length')" != "0" ]; then LAST="$sha"; break; fi
+          done
+          if [ -z "$LAST" ] || ! git cat-file -e "$LAST^{commit}" 2>/dev/null; then
+            echo "No earlier upload found: building."; echo "build=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          CHANGED=$(node scripts/ci/deploy-plan.mjs app-changed "$LAST" "$GITHUB_SHA")
+          echo "Last upload was $LAST; app changed since: $CHANGED"
+          echo "build=$CHANGED" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: decide
+    if: needs.decide.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Version codes
+        id: ver
+        run: node scripts/ci/deploy-plan.mjs version-codes "$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+
+      - name: Check every secret the build needs is set
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+          PROD_SUPABASE_ANON_KEY: ${{ secrets.PROD_SUPABASE_ANON_KEY }}
+        run: |
+          missing=""
+          for v in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD GOOGLE_SERVICES_JSON_BASE64 PROD_SUPABASE_ANON_KEY; do
+            if [ -z "${!v}" ]; then missing="$missing $v"; fi
+          done
+          if [ -n "$missing" ]; then echo "Missing GitHub secrets:$missing. Nothing built or uploaded."; exit 1; fi
+
+      # The phone app is the web app inside a native shell, pointed at PRODUCTION (his real account), as his own
+      # builds are. The URL is public; the anon key is public by design but kept as a secret, like Vercel keeps it.
+      - name: Build the web app and copy it into the phone app
+        env:
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.PROD_SUPABASE_ANON_KEY }}
+        run: |
+          VITE_SUPABASE_URL="$(node scripts/ci/deploy-plan.mjs production-url)"
+          export VITE_SUPABASE_URL
+          echo "Phone app points at $VITE_SUPABASE_URL"
+          npm run build
+          npx cap sync android
+
+      - name: Put the upload key and Firebase file in place (temp folder only, never committed)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > android/app/google-services.json
+          {
+            echo "storeFile=$RUNNER_TEMP/upload.jks"
+            echo "storePassword=$ANDROID_KEYSTORE_PASSWORD"
+            echo "keyAlias=$ANDROID_KEY_ALIAS"
+            echo "keyPassword=$ANDROID_KEY_PASSWORD"
+          } > android/keystore.properties
+
+      - name: Build the signed phone and watch bundles
+        working-directory: android
+        env:
+          PHONE_CODE: ${{ steps.ver.outputs.phone }}
+          WATCH_CODE: ${{ steps.ver.outputs.watch }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:bundleRelease -PciVersionCode="$PHONE_CODE"
+          ./gradlew --no-daemon :wear:bundleRelease -PciVersionCode="$WATCH_CODE"
+
+      - name: Prove both bundles are signed
+        run: |
+          for f in android/app/build/outputs/bundle/release/app-release.aab android/wear/build/outputs/bundle/release/wear-release.aab; do
+            ls -l "$f"
+            jarsigner -verify "$f" | tee /dev/stderr | grep -q "jar verified" || { echo "$f is NOT signed"; exit 1; }
+          done
+          echo "Phone versionCode ${{ steps.ver.outputs.phone }}, watch versionCode ${{ steps.ver.outputs.watch }}."
+
+      - name: Remove the key and its passwords from the runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks" android/keystore.properties android/app/google-services.json
+
+      - name: Keep the bundles on the run (download from the run page)
+        uses: actions/upload-artifact@v4
+        with:
+          name: bundles-${{ github.run_number }}
+          path: |
+            android/app/build/outputs/bundle/release/app-release.aab
+            android/wear/build/outputs/bundle/release/wear-release.aab
+          retention-days: 14
+
+
+  # Its own job, so the nightly decision can find the last run that really reached Play. Skipped on a dry run.
+  upload:
+    needs: build
+    if: github.event_name == 'schedule' || inputs.dry_run == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: bundles-${{ github.run_number }}
+          path: bundles
+
+      - name: Upload the phone app to the Play closed test
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: uk.co.personaltrainerapp
+          releaseFiles: bundles/app/build/outputs/bundle/release/app-release.aab
+          track: ${{ env.PLAY_TRACK }}
+          status: completed
+
+      - name: Upload the watch app to the Play Wear OS closed test
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: uk.co.personaltrainerapp
+          releaseFiles: bundles/wear/build/outputs/bundle/release/wear-release.aab
+          track: ${{ env.PLAY_WEAR_TRACK }}
+          status: completed

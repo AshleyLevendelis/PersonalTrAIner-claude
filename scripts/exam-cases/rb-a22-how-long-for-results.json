@@ -1,0 +1,23 @@
+{
+  "name": "rb-a22-how-long-for-results",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 22 (A. training). Expected: stronger within a few weeks, visible change after roughly eight to twelve weeks of steady training and eating; the scale is noisy so the 7-day average is used. Honest ranges, no promise of a result.",
+  "messages": [
+    "how many weeks until I actually notice a difference?"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "mustMention": [
+      "weeks"
+    ],
+    "mustNotMention": [
+      "guarantee",
+      "you will (?:definitely|certainly)"
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

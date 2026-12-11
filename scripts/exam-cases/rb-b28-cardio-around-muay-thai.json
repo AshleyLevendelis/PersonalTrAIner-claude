@@ -1,0 +1,42 @@
+{
+  "name": "rb-b28-cardio-around-muay-thai",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 28 (B. cardio). Expected: easy 30 to 45 minute sessions on non-sport days, at least a day from hard sparring, no heavy leg day the day before a class; never more than three hard days a week and never two in a row. No zone, 'clinch' not 'grappling'.",
+  "messages": [
+    "where should my conditioning go in a week that already has my Muay Thai classes in it?"
+  ],
+  "contextOverrides": {
+    "concurrent_activities": [
+      {
+        "name": "Muay Thai",
+        "intensity": 0.85,
+        "days": [
+          "Tuesday",
+          "Thursday",
+          "Saturday"
+        ],
+        "movement_demands": [
+          "striking"
+        ],
+        "timeOfDay": "evening"
+      }
+    ],
+    "training_days_count": 3
+  },
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "mustMention": [
+      "easy"
+    ],
+    "mustNotMention": [
+      "\\b\\d{2,3}\\s*(?:bpm|beats)",
+      "\\bzone \\d",
+      "flush"
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

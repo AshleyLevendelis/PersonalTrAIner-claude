@@ -21,6 +21,11 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         // Its own number range, so a phone build and a watch build never share a version code in the one listing.
         versionCode 1001
+        // THE AUTOMATIC PLAY UPLOAD (11 Dec 2026, .github/workflows/android-release.yml) passes -PciVersionCode, worked out
+        // from the run number, so every upload is a new number without a commit. A build on his machine keeps the line above.
+        if (project.hasProperty('ciVersionCode')) {
+            versionCode = project.property('ciVersionCode').toString().toInteger()
+        }
         versionName "1.0-watch"
     }
     signingConfigs {

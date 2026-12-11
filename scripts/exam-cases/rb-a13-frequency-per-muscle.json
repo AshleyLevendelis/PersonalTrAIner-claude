@@ -1,0 +1,19 @@
+{
+  "name": "rb-a13-frequency-per-muscle",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 13 (A. training). Expected: about twice a week per muscle is a good target, tied to his upper/lower three-day split from the context; correct about what his week actually does. No card.",
+  "messages": [
+    "how often a week should each muscle get trained?"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "maxQuestionsPerTurn": 1,
+    "mustMentionEach": [
+      "twice|two times|2"
+    ]
+  }
+}

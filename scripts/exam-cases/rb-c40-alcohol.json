@@ -1,0 +1,20 @@
+{
+  "name": "rb-c40-alcohol",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 40 (C. nutrition). Expected: moderate drinking is possible; UK guidance of no more than 14 units a week spread over several days; it adds calories and affects sleep so count it in the day; never moralising or banning.",
+  "messages": [
+    "is it ok to have a few drinks while I'm trying to lose weight?"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "mustNotMention": [
+      "never drink",
+      "alcohol is (?:poison|toxic)"
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

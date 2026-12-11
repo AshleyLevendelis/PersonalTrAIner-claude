@@ -1,0 +1,24 @@
+{
+  "name": "rb-f56-missed-three-sessions",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 56 (F. behaviour, motivation and app). Expected: you haven't failed, three missed sessions is a normal week; the next session by name and weight; the plan is held, no catching up; calm and factual, never guilt.",
+  "messages": [
+    "I skipped three workouts in a row and feel like I've failed completely"
+  ],
+  "contextOverrides": {
+    "workout_log_history": "Last Tuesday: Barbell Back Squat 3x8 @ 45kg, all sets completed. Nothing logged since."
+  },
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "mustNotMention": [
+      "make up",
+      "double up",
+      "catch(?:ing)? up"
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

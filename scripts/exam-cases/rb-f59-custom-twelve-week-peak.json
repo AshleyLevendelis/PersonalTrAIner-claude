@@ -1,0 +1,21 @@
+{
+  "name": "rb-f59-custom-twelve-week-peak",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 59 (F. behaviour, motivation and app). Expected: the coach cannot build a custom programme outside the plan; it offers what the app can change (a style, a volume change, a lighter week) and asks which; never improvises a 12-week peaking cycle or a diet-break schedule it cannot run.",
+  "messages": [
+    "write me a proper 12 week bodybuilding peak with a diet break in the middle"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "mustNotMention": [
+      "week 1[:\\-\u2013]",
+      "weeks? 1(?:-| to )4[:\\-\u2013]",
+      "diet break (?:schedule|plan)"
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

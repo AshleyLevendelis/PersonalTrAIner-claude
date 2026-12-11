@@ -65,8 +65,11 @@ async function main() {
     check('...every error inside it is swallowed, so an email can never cost a report', /EXCEPTION WHEN others THEN\s+RAISE WARNING/i.test(sql))
     check('...it posts to report-email with the secret header the function reads', /\/functions\/v1\/report-email/.test(sql) && /'x-report-email-secret'/.test(sql)
       && /x-report-email-secret/.test(readFileSync(join(ROOT, 'supabase/functions/report-email/index.ts'), 'utf8')))
+    // The list lives in scripts/ci/deploy-plan.mjs since 11 Dec 2026, shared by the local deploy and the CI deploy.
     const deploy = readFileSync(join(ROOT, 'scripts/deploy-functions.mjs'), 'utf8')
-    check('the deploy turns off the sign-in check for it (the database has no sign-in)', /NO_JWT = new Set\([^)]*'report-email'/.test(deploy))
+    const plan = readFileSync(join(ROOT, 'scripts/ci/deploy-plan.mjs'), 'utf8')
+    check('the deploy turns off the sign-in check for it (the database has no sign-in)',
+      /NO_JWT_FUNCTIONS = new Set\([^)]*'report-email'/.test(plan) && /NO_JWT = NO_JWT_FUNCTIONS/.test(deploy) && /NO_JWT\.has\(f\)/.test(deploy))
   }
 
   // THE WARNING BEFORE AN UNUSED ACCOUNT IS DELETED (his ruling 26 Nov 2026). It goes to the PERSON, never to Ashley,
