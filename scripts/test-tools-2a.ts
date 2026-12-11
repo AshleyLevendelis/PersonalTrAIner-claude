@@ -164,7 +164,7 @@ console.log('\n5. The tab is wired to them, and to its live sources\n')
   check('...its chips are eachSidePlates of the weight shown, and the stepper is stepPlateKg',
     /const plates = eachSidePlates\(kg\)/.test(card) && /stepPlateKg\(k, -1\)/.test(card) && /stepPlateKg\(k, 1\)/.test(card))
   check('...and tapping it opens the full calculator on that weight',
-    /onClick=\{\(\) => onOpen\(kg\)\}/.test(card) && /<PlateCalculator open=\{plateOpen\} onOpenChange=\{setPlateOpen\} initialWeight=\{plateStartKg\}/.test(tools))
+    /onClick=\{\(\) => onOpen\(kg\)\}/.test(card) && /<PlateCalculator open=\{plateOpen\} onOpenChange=\{setPlateOpen\} initialWeight=\{plateStartKg \?\? nextLift\?\.kg \?\? PLATE_CARD_DEFAULT_KG\}/.test(tools))
   check('no second copy of the plate list in the card or its lib',
     !/\[\s*25,\s*20,\s*15/.test(card + lib) && /greedyPlatesPerSide\(kg, PLATE_CARD_BAR_KG\)/.test(lib))
 
