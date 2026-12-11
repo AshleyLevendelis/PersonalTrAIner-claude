@@ -830,6 +830,10 @@ export interface SessionSummary {
  */
 export function setVolumeKg(log: Pick<ExerciseSetLog, 'exercise_name' | 'weight_kg' | 'reps_completed'>): number {
   const entry = getExerciseEntry(log.exercise_name)
+  // A CARRY'S METRES AND A HOLD'S SECONDS ARE NOT REPS (QA walk, 11 Dec 2026, CSCS): the set row stores a carry's
+  // distance and a hold's time in reps_completed, so a 24 kg Suitcase Carry for 40 m twice added 1,920 kg to the
+  // session's volume. Volume load is reps x load; work prescribed by distance or time has no reps and adds nothing.
+  if (entry != null && entry.prescription_type !== 'reps') return 0
   const both = entry != null && labelModeForEntry(entry) === 'per_hand'
   return Number(log.weight_kg) * log.reps_completed * (both ? 2 : 1)
 }
