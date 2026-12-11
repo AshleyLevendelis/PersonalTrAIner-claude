@@ -48,7 +48,10 @@ const until = async (fn, ms = 15000) => { for (let i = 0; i < ms / 200; i++) { i
 const LATE = ['Bulgarian Split Squats', 'Walking Lunges', 'Dumbbell Lateral Lunge', 'Lateral Lunge (Bodyweight)', 'Dumbbell Reverse Lunge', 'Barbell Reverse Lunge', 'Split Squat (Bodyweight)', 'Smith Machine Split Squat', 'Single-Leg Dumbbell RDL', 'Single-Leg RDL (Bodyweight)', 'Step-Down (Eccentric)', 'Step-Ups', 'Pistol Squat Progression', 'Plank', 'Plank Shoulder Taps', 'Copenhagen Plank', 'Mountain Climbers', 'Push-Ups', 'Decline Push-Ups', 'Archer Push-Ups', 'Deficit Push-Ups', 'Wide Push-Ups', 'Close-Grip Push-Ups', 'Knee Push-Ups', 'Renegade Row', 'Bear Crawl', 'Pike Push-Ups', 'Reverse Nordic Curl', 'Cossack Squat (Bodyweight)', 'Single-Leg Dumbbell Calf Raise', 'Single-Leg Calf Raise (Bodyweight)', 'Single-Leg Calf Raise Hold', 'Landmine Rotation', 'Rotary Torso Machine']
 const FROM_WEEK = 2  // the harness plan began nine days ago
 const plan = () => ev(`(() => (window.__fakeDb?.mesocycle_weeks ?? []).slice().sort((a, b) => a.week_number - b.week_number).map(r => ({ w: r.week_number, days: (r.days ?? []).map(d => ({ day: d.day, names: (d.exercises ?? []).map(e => e.name), j: JSON.stringify(d) })) })))()`)
-const lateAhead = weeks => (weeks ?? []).filter(w => w.w >= FROM_WEEK).flatMap(w => w.days.flatMap(d => d.names.filter(n => LATE.includes(n)).map(n => `${w.w} ${d.day} ${n}`)))
+// FROM TODAY: the harness's today is a Wednesday in week 2; Monday and Tuesday of week 2 are behind her, kept as they were.
+const BEHIND = ['Monday', 'Tuesday']
+const ahead = (w, day) => w.w > FROM_WEEK || (w.w === FROM_WEEK && !BEHIND.includes(day))
+const lateAhead = weeks => (weeks ?? []).filter(w => w.w >= FROM_WEEK).flatMap(w => w.days.filter(d => ahead(w, d.day)).flatMap(d => d.names.filter(n => LATE.includes(n)).map(n => `${w.w} ${d.day} ${n}`)))
 const notice = () => ev(`(() => { const n = document.querySelector('[data-testid="due-date-rebuild"]'); if (!n) return null; const r = n.getBoundingClientRect(); return { state: n.getAttribute('data-state'), text: n.innerText.replace(/\\s+/g, ' ').trim(), inView: r.top >= 0 && r.bottom <= 844 } })()`)
 const savedDue = () => ev(`(window.__fakeDb?.fitness_profiles ?? [])[0]?.due_date ?? null`)
 
@@ -91,7 +94,7 @@ const undone = await notice()
 check('B1. the line says so, in his words', undone?.state === 'undone' && /Undone, except the moves your pregnancy weeks rule out/.test(undone.text), undone)
 const back = await plan()
 check('B2. still no move her weeks rule out', lateAhead(back).length === 0, lateAhead(back).slice(0, 6))
-const sameAsBefore = back.filter(w => w.w >= FROM_WEEK).flatMap(w => w.days.filter(d => { const was = before.find(x => x.w === w.w)?.days.find(x => x.day === d.day); return was && !was.names.some(n => LATE.includes(n)) }).map(d => d.j === before.find(x => x.w === w.w).days.find(x => x.day === d.day).j))
+const sameAsBefore = back.filter(w => w.w >= FROM_WEEK).flatMap(w => w.days.filter(d => ahead(w, d.day)).filter(d => { const was = before.find(x => x.w === w.w)?.days.find(x => x.day === d.day); return was && !was.names.some(n => LATE.includes(n)) }).map(d => d.j === before.find(x => x.w === w.w).days.find(x => x.day === d.day).j))
 check('B3. every day ahead that held no such move is exactly as before the change', sameAsBefore.length > 0 && sameAsBefore.every(Boolean), { days: sameAsBefore.length, differ: sameAsBefore.filter(x => !x).length })
 await shoot('due-date-rebuild-undone')
 

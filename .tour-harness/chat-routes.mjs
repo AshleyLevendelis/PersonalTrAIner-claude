@@ -132,6 +132,9 @@ check('4s. he taps the recommended count', await tap('2 cardio days (recommended
 const c4s = await until(lastCard, v => !!v && /cardio days to 2/i.test(v), 60)
 check('4t. the card is built from the count he tapped, with no call to the coach', !!c4s && (await ev('window.__coachCalls || 0')) === callsBefore, { c4s, calls: await ev('window.__coachCalls || 0'), callsBefore })
 check('4a. he asks for two', await say('give me two cardio days a week'))
+// THE NEW CARD, under his message (11 Dec 2026): the card he tapped a count for already reads "cardio days to 2", so
+// waiting for that text alone raced the new one (a rebuild that keeps his lifts takes a little longer to work out).
+await until(() => after('give me two cardio days a week'), t => /Apply/.test(t), 90)
 const c4 = await until(lastCard, v => !!v && /cardio days to 2/i.test(v), 90)
 check('4b. the card changes cardio days to 2, a week each side', !!c4 && /0 a week/.test(c4) && /2 a week/.test(c4), c4)
 check('4c. ...and lists what the rebuild changes, read off its trial (the screen\'s describeRebuild lines)', !!c4 && /changes weeks \d+ to \d+/.test(c4) && /Week \d+: \w{3} \d+ \w{3}: /.test(c4), c4)

@@ -3953,7 +3953,9 @@ function App() {
         {dueDateNotice && (
           <div role="status" data-testid="due-date-rebuild" data-state={dueDateNotice.kind}
             className="fixed left-3 right-3 z-[70] rounded-2xl bg-background shadow-lg"
-            style={{ top: 'calc(3.25rem + env(safe-area-inset-top))' }}>
+            // pointer-events: an open sheet (Profile, where the date is usually changed) turns taps off outside itself;
+            // the line's Undo and Try again must still take them.
+            style={{ top: 'calc(3.25rem + env(safe-area-inset-top))', pointerEvents: 'auto' }}>
             <InsightBanner tone={dueDateNotice.kind === 'failed' ? 'warning' : 'ai'} className="items-start justify-between gap-2">
               <span className="text-sm">
                 {dueDateNotice.kind === 'working' ? 'Updating your plan to your weeks…'
