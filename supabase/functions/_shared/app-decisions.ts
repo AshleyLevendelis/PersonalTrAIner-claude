@@ -630,6 +630,9 @@ export const APP_DECISIONS: AppDecision[] = [
   { area: 'Nutrition', anchor: { file: 'src/lib/fat-loss-trend.ts', token: 'TOO_FAST_RATE_PER_WEEK' }, also: ['too fast', 'losing too fast', 'add calories', 'add back'],
     rule: 'Losing faster than 1% of your weight a week, after the first fortnight, the app offers 150 kcal a day back.',
     why: 'A slower loss keeps more muscle and strength.' },
+  { area: 'Nutrition', anchor: { file: 'src/lib/fat-loss-quiet.ts', token: 'QUIET_HOURS' }, also: ['stall', 'calories', 'trim', 'eating little', 'not eating', 'quiet'],
+    rule: 'After a chat about your health, or about eating very little, the app makes no calorie or step change offer for 48 hours.',
+    why: 'Numbers to cut are the wrong thing to put in front of someone in that moment; the offer comes back once the two days are up.' },
 
 ]
 

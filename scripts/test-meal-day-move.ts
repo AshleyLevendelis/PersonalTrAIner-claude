@@ -589,7 +589,7 @@ async function main() {
       // Re-anchored 20 Oct 2026: the week's inputs are one object, and the builder is handed that very object.
       /buildMealDayMoveProposal\(\{[^}]*?\n\s+serving,\n/.test(hook)
       // ...and the screen's own week is served from it, Undo dates included (M34).
-      && /const serving: MealDayMoveServing = useMemo\(\s*\(\) => \(\{ today, dates, todaysPins, pinsByDate, pools, targets, softLikedFoods, shape: mealShape, rotation, keepHeldSizes: keptHeldSizes \}\)/.test(hook)
+      && /const serving: MealDayMoveServing = useMemo\(\s*\(\) => \(\{ today, dates, todaysPins, pinsByDate, pools, targets, (?:targetsFor, )?softLikedFoods, shape: mealShape, rotation, keepHeldSizes: keptHeldSizes \}\)/.test(hook)
       && /serveMealWeek\(serving\)/.test(hook))
     check('...reading the ledger, and the shopping list STRICTLY, before it plans',
       /getTodayLedger\(profileId, today, targets\)/.test(hook) && /readGroceryCoverage\([\s\S]*?\{ strict: true \}\)/.test(hook))

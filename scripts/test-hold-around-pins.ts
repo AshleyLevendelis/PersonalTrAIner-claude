@@ -331,7 +331,7 @@ console.log('\n9. The wiring')
   check('...and serveDates passes each date\'s Undo through', /keepHeldSizes: kept\.has\(date\)/.test(rotation))
   const grocery = code('src/lib/grocery-store.ts')
   // Four callers since 20 Oct 2026 (M62's refreshGroceryDays beside generate, add and remove).
-  check('the shopping list serves the same Undo dates as the screen', (grocery.match(/readKeptHeldSizes\(input\.profileId\)/g) ?? []).length === 4 && /serveDates\(\{[^}]*keepHeldSizes \}\)/.test(grocery))
+  check('the shopping list serves the same Undo dates as the screen', (grocery.match(/readKeptHeldSizes\(input\.profileId\)/g) ?? []).length === 4 && /serveDates\(\{[^}]*keepHeldSizes(?:, targetsFor)? \}\)/.test(grocery))
   const hook = code('src/hooks/useMealDays.ts')
   check('the days hook serves its week with the Undo dates, and hands out the switch', /keepHeldSizes: keptHeldSizes \}\)/.test(hook) && /setKeptHeldSizes\(writeKeptHeldSize\(profileId, date, keep\)\)/.test(hook) && /\n\s+keepHeldSizes,\n/.test(hook))
   const mealPlan = code('src/components/MealPlan.tsx')

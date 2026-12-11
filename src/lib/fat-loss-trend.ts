@@ -300,7 +300,7 @@ const pctWeek = (r: number) => `${(Math.round(Math.abs(r) * 1000) / 10).toFixed(
 const dayName = (date: string) => { const [y, m, d] = date.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) }
 
 /** How much an option moves the figure he sees (0 for steps, which leave calories alone). */
-export function seenMove(r: FatLossReading, o: FatLossOption): number {
+function seenMove(r: FatLossReading, o: FatLossOption): number {
   return Math.abs(Math.round((o.targetAfter ?? r.targetKcal) - r.targetKcal))
 }
 

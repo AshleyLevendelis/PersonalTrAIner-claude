@@ -3564,7 +3564,7 @@ ${context.dietary_preferences && context.dietary_preferences.length > 0 ? `- Die
 
     // THE FAT-LOSS TREND IS NOT FOR A HEALTH OR EATING-VERY-LITTLE TURN (fat-loss-silence.ts): no reading, no card.
     // ...and for 48 hours after one (fat_loss_quiet, the phone's record of an earlier silenced turn).
-    const fatLossSilenced = fatLossSilencedOn(message, { pregnant: context.pregnant === true, healthConditions: typeof context.health_conditions === "string" ? context.health_conditions : null }) || fatLossQuietOn(context);
+    const fatLossSilenced = fatLossSilencedOn(message, { pregnant: context.pregnant === true, healthConditions: typeof context.health_conditions === "string" ? context.health_conditions : null }) || fatLossQuietOn({ fat_loss_quiet: context.fat_loss_quiet });
     const turnFacts = `USER PROFILE:
 ${userName ? `- Name: ${userName}\n` : ''}${knownFactLines([["Age", context.profile.age, " years"], ["Gender", context.profile.gender], ["Height", context.profile.height_cm, " cm"], ["Weight", context.profile.weight_kg, " kg"], ["Activity Level", context.profile.activity_level], ["Fitness Goal", context.profile.fitness_goal]])}- Equipment Access: ${context.profile.equipment_access_described || context.profile.equipment_access || 'not recorded'}
 - Their kit: ${context.profile.kit_said || 'nothing beyond the choice above'}

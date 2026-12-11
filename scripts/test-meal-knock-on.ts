@@ -520,7 +520,7 @@ async function main() {
     // a swap's planned sizes (M34), and the trial must be served the same.
     // Re-anchored 20 Oct 2026 on the PROPERTY: the week's inputs are ONE object, the strip is served from it, and the
     // trial is handed that very object (it had been the same literal written out per trial, counted here).
-    const servingLiteral = /\{ today, dates, todaysPins, pinsByDate, pools, targets, softLikedFoods, shape: mealShape, rotation, keepHeldSizes: keptHeldSizes \}/g
+    const servingLiteral = /\{ today, dates, todaysPins, pinsByDate, pools, targets, (?:targetsFor, )?softLikedFoods, shape: mealShape, rotation, keepHeldSizes: keptHeldSizes \}/g
     check('the hook runs the trial over the SAME week it hands the day swap',
       (hook.match(servingLiteral) ?? []).length === 1 && /const serving: MealDayMoveServing = useMemo\(\s*\(\) => \(\{ today, dates/.test(hook)
       && /serveMealWeek\(serving\)/.test(hook) && /knockOnOfPin\(\{\s*serving,\n/.test(hook) && /buildMealDayMoveProposal\(\{[^}]*?\n\s+serving,\n/.test(hook),

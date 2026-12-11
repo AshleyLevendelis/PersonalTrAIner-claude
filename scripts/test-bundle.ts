@@ -611,7 +611,9 @@ console.log('\n3. Nothing has crept back up')
   // MOVED 11 Dec 2026 by the lead (meal bands + tester issues + round end-early merged): MEASURED 1831, so 1832 -> 1836.
   // MOVED 11 Dec 2026 by Builder N3 (fat-loss targets and the stall tree): MEASURED 1831 on main 402a029, 1850 with it
   // (+19 kB raw), so 1836 -> 1855 (the same 5 left). A candidate for its own chunk: the trend reads only on Nutrition.
-  const APP_CHUNK_BUDGET_KB = 1855
+  // MOVED again 11 Dec 2026 (N3, the review's fixes: the per-date targets, the quiet, the trend hook): MEASURED 1855
+  // with them, so 1855 -> 1860 (5 left).
+  const APP_CHUNK_BUDGET_KB = 1860
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1064,7 +1066,8 @@ console.log('\n3. Nothing has crept back up')
   // 4060 -> 4065.
   // MOVED 11 Dec 2026 by the lead, same merge: MEASURED 4065, so 4065 -> 4070.
   // MOVED 11 Dec 2026 by Builder N3, same change: MEASURED 4065 on main, 4085 with it, so 4070 -> 4090.
-  const TOTAL_BUDGET_KB = 4090
+  // MOVED again 11 Dec 2026 (N3, the review's fixes, merged with main): MEASURED 4091, so 4090 -> 4096.
+  const TOTAL_BUDGET_KB = 4096
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

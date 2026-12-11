@@ -188,7 +188,7 @@ console.log('\n2-3. A quiet is announced, and a health or eating-very-little tur
   check('...never an ordinary stall question', markFatLossQuiet(plain, "I've been stuck at 90 kg for weeks, what now?", {}) === plain)
   check('the phone\'s flag silences the server', fatLossQuietOn({ fat_loss_quiet: true }) && !fatLossQuietOn({ fat_loss_quiet: 'yes' }) && !fatLossQuietOn(null))
   const server = code('supabase/functions/chat-gemini/index.ts')
-  check('the handler silences on the phone\'s quiet as well as the turn', /const fatLossSilenced = fatLossSilencedOn\([^;]*\|\| fatLossQuietOn\(context\)/.test(server))
+  check('the handler silences on the phone\'s quiet as well as the turn', /const fatLossSilenced = fatLossSilencedOn\([^;]*\|\| fatLossQuietOn\(\{ fat_loss_quiet: context\.fat_loss_quiet \}\)/.test(server))
   check('every reply leaves through the quiet mark', /const res = await withFatLossQuiet\(/.test(server))
   const chat = code('src/components/ChatAssistant.tsx')
   check('the phone starts the quiet on the server\'s mark', /data\.fatLossQuiet === true[^\n]*startFatLossQuiet\(/.test(chat))
@@ -305,7 +305,7 @@ console.log('\n7. A failed steps read and an unknown activity level fail safe')
   check('...no steps option with no trim room either: nothing to offer', read(profile({ gender: 'female', weight_kg: 70, height_cm: 165, age: 45, activity_level: 'sedentary' }), { steps: null }) === null)
   const store = code('src/lib/fat-loss-store.ts')
   check('the store reads failed steps as null, never as none', /getStepsBetween\([^\n]*\)\.catch\(\(\) => null\)/.test(store) && !/getStepsBetween\([^\n]*\)\.catch\(\(\) => \[\]\)/.test(store))
-  const odd = profile({ activity_level: 'unknown' as UserProfile['activity_level'] })
+  const odd = profile({ activity_level: 'unknown' as UserProfile['activity_level'] }) // impossible on purpose: an unknown level fails safe
   check('an unknown activity level: silent ("no upkeep")', silenceReason(inputs(odd)) === 'no upkeep', silenceReason(inputs(odd)))
   const mm = resolveBodyMetrics(odd)!
   const t = fatLossTarget(NaN, mm)
