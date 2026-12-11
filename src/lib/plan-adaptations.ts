@@ -548,15 +548,18 @@ export async function rebuildForInjury(params: RebuildForInjuryParams): Promise<
   const wanted = new Set(targetDays.map(d => `${d.weekNumber}|${d.dayName}`))
   const weekNumbers = [...new Set(targetDays.map(d => d.weekNumber))]
   // A day outside the window is as untouchable to this rebuild as a trained one.
+  // AN INJURY IS NOT ABOUT LOAD FOR A LIFT THAT DOES NOT LOAD THAT JOINT (K1, widened): his earned weights carry, and
+  // loadRuleApplies holds back every lift that loads the injured joint.
   const windowed: PlanEditContext = {
     ...context,
     isProtected: (weekNumber, dayName) => context.isProtected(weekNumber, dayName) || !wanted.has(`${weekNumber}|${dayName}`),
+    loadCarries: true,
   }
   const fresh = await rebuildAgainstProfile(injuredProfile, exclusions, mesocycle, weekNumbers, windowed)
   // ONLY WHAT LOADS THAT JOINT CHANGES (keep-his-lifts.ts; the lead's CSCS ruling, 11 Dec 2026): the fresh plan gives
   // the shape and the rehab drill, his lifts go back in wherever they still suit the injured profile.
   const { keepAfterRebuild, profileForWeeks } = await import('./keep-his-lifts')
-  return keepAfterRebuild(mesocycle, fresh, { liveWeek: weekNumbers.length > 0 ? Math.min(...weekNumbers) : 1, exclusions, profileFor: profileForWeeks(injuredProfile, windowed, fresh, context.calendar.planCreatedAt, context.calendar.today), planCreatedAt: context.calendar.planCreatedAt, loadCarries: false })
+  return keepAfterRebuild(mesocycle, fresh, { liveWeek: weekNumbers.length > 0 ? Math.min(...weekNumbers) : 1, exclusions, profileFor: profileForWeeks(injuredProfile, windowed, fresh, context.calendar.planCreatedAt, context.calendar.today), planCreatedAt: context.calendar.planCreatedAt, loadCarries: true })
 }
 
 /**
@@ -738,7 +741,7 @@ async function carryHerChoices(
   loadCarries: boolean,
 ): Promise<MesocycleWeek> {
   const { patchBlockFromLiftedKg } = await import('./beat-target-offer')
-  const { loadRuleApplies } = await import('./keep-his-lifts')
+  const { loadRuleApplies, earnedMainKg } = await import('./keep-his-lifts')
   const lower = (n: string) => n.toLowerCase()
   const swaps = new Map<string, string>()
   const earned = new Map<string, { kg: number; reps: string }>()
@@ -775,10 +778,12 @@ async function carryHerChoices(
       }
       const was = earned.get(lower(slot.name))
       // K1 (the lead, 11 Dec 2026): only on a road not about load, and never where a load rule sets this lift's weight.
-      if (loadCarries && was && !week.is_deload && was.reps === slot.reps && slot.suggested_load_kg != null && was.kg > slot.suggested_load_kg && !loadRuleApplies(week, profile, slot.name, was.kg)) {
+      // At new reps (a goal or style change) the same effort, converted through an estimated max (earnedMainKg).
+      const kg = was ? earnedMainKg({ suggested_load_kg: was.kg, reps: was.reps }, slot.reps) : null
+      if (loadCarries && was && kg != null && !week.is_deload && slot.suggested_load_kg != null && kg > slot.suggested_load_kg && !loadRuleApplies(week, profile, slot.name, kg)) {
         const r = patchBlockFromLiftedKg([week], profile, {
           blockNumber: week.block_number ?? 1, dayName: day.day, exIndex, exerciseName: slot.name,
-          liftedKg: was.kg, fromWeekInBlock: week.week_in_block ?? 1,
+          liftedKg: kg, fromWeekInBlock: week.week_in_block ?? 1,
         })
         if (r.patched) { week = r.next[0]; touched.add(day.day) }
       }

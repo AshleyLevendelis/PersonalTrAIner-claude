@@ -1718,6 +1718,8 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
                 type="date"
                 className="h-11 rounded-xl bg-[color:var(--surface-raised)] px-3 text-sm text-foreground"
                 value={profile.due_date ?? ''}
+                min={getLocalDateString(new Date(new Date(getAppNow(profileId)).setHours(12, 0, 0, 0) + 86_400_000))}
+                max={getLocalDateString(new Date(new Date(getAppNow(profileId)).setHours(12, 0, 0, 0) + 42 * 7 * 86_400_000))}
                 onChange={e => savePatch({ due_date: e.target.value || null })}
                 aria-label="Due date"
               />

@@ -19,7 +19,7 @@ import { rebuildFromCurrentWeek, rebuildKeepFor, rebuildLoadCarries, type PlanIn
 import { buildDayGuard, type PlanCalendar } from '../src/lib/plan-guard'
 import { NO_ACTIVE_ADAPTATIONS } from '../src/lib/effective-constraints'
 import { isMainLiftSlot } from '../src/lib/mesocycle-edit'
-import { loadRuleApplies } from '../src/lib/keep-his-lifts'
+import { loadRuleApplies, earnedMainKg } from '../src/lib/keep-his-lifts'
 import { getExerciseEntry } from '../src/lib/exercise-db'
 import type { MesocycleWeek, UserProfile } from '../src/lib/types'
 
@@ -121,17 +121,48 @@ async function main() {
   const known = { ...sam, known_squat_kg: 60 } as unknown as UserProfile
   const hbp = { ...sam, health_conditions: ['high_blood_pressure'] } as UserProfile
   for (const [label, p, field] of [
-    ['an injury (knees)', knees, 'injuries'],
     ['the due date', pregnant, 'due_date'],
     ['a corrected known lift', known, 'known_squat_kg'],
     ['a health condition', hbp, 'health_conditions'],
     ['equipment', { ...sam, equipment_access: 'home_gym' } as UserProfile, 'equipment_access'],
-    ['a goal change', { ...sam, fitness_goal: 'functional' } as UserProfile, 'fitness_goal'],
   ] as const) {
     const withEarned = await rebuild(earned, p, cause(field))
     const without = await rebuild(plan, p, cause(field))
     const diffs = sameWeights(weights(without), weights(withEarned))
     check(`${label}: weight for weight the rebuild of the plan without his raised weights`, diffs.length === 0 && weights(without).size > 0, { diffs: diffs.slice(0, 5), rows: weights(without).size })
+  }
+
+  console.log('\n3b. Widened (the lead, the same day): goal, style and injury carry, never for a lift on the joint')
+  {
+    // AN INJURY: his earned weight carries for every lift that does not load the knee; a lift that loads it takes the
+    // fresh (lighter-start) weight, weight for weight the plain rebuild.
+    const withEarned = await rebuild(earned, knees, cause('injuries'))
+    const without = await rebuild(plan, knees, cause('injuries'))
+    const flagged = (k: string) => { const name = k.split('|')[3]; return (getExerciseEntry(name)?.loads_joints ?? []).includes('knee') }
+    const kneeRows = [...weights(withEarned)].filter(([k]) => flagged(k))
+    const kneeDiffs = kneeRows.filter(([k, v]) => Math.abs((weights(without).get(k) ?? -1) - v) > 0.01)
+    check('knees: every lift that loads the knee has the fresh weight, not his earned one', kneeRows.length > 0 && kneeDiffs.length === 0, { rows: kneeRows.length, diffs: kneeDiffs.slice(0, 4) })
+    const others = [...weights(withEarned)].filter(([k]) => !flagged(k)).filter(([k, v]) => v > (weights(without).get(k) ?? Infinity) + 0.01)
+    check('...and other lifts come back heavier (his earned weight carries)', others.length > 0, others.length)
+    // A GOAL CHANGE: re-picked, and where his lift stays, his weight comes too, converted to the new reps.
+    const goal = { ...sam, fitness_goal: 'functional' } as UserProfile
+    const goalEarned = await rebuild(earned, goal, cause('fitness_goal'))
+    const goalPlain = await rebuild(plan, goal, cause('fitness_goal'))
+    const heavier = [...weights(goalEarned)].filter(([k, v]) => v > (weights(goalPlain).get(k) ?? Infinity) + 0.01)
+    check('a goal change: lifts it keeps come back heavier than the plain rebuild', heavier.length > 0, heavier.length)
+    // The earned row at the same place, converted to the new row's reps through the estimated max: the most it may be.
+    const row = (weeks: MesocycleWeek[], k: string) => { const [wk, day, i] = k.split('|'); return weeks.find(w => w.week_number === Number(wk))?.days.find(d => d.day === day)?.exercises[Number(i)] }
+    // The road carries a lift's heaviest earned row of that week by NAME (carryHerChoices), so the cap is that row,
+    // converted to the new reps.
+    const capOf = (k: string): number | null => {
+      const [wk, , , name] = k.split('|')
+      const now = row(goalEarned, k)
+      const rows = (earned.find(w => w.week_number === Number(wk))?.days ?? []).flatMap(d => d.exercises).filter(e => e.name === name && e.suggested_load_kg != null)
+      const caps = rows.map(e => (now ? earnedMainKg(e, now.reps) : null)).filter((x): x is number => x != null)
+      return caps.length > 0 ? Math.max(...caps) : null
+    }
+    const over = heavier.filter(([k, v]) => { const cap = capOf(k); return cap == null || v > cap + 2.5 })
+    check('...never heavier than his earned weight converted to the new reps', over.length === 0, over.slice(0, 4).map(([k, v]) => [k, v, capOf(k)]))
   }
 
   console.log('\n4. A same-session day on a load road gets the fresh rows')
@@ -146,15 +177,17 @@ async function main() {
 
   console.log('\n5. Which causes carry')
   {
-    check('days and session length carry; nothing else does', rebuildLoadCarries('training_days') && rebuildLoadCarries('session_duration_preference')
-      && (['injuries', 'equipment_access', 'due_date', 'health_conditions', 'known_squat_kg', 'fitness_goal', 'training_style', 'recovery_capacity', 'cardio_days_per_week', 'running_goal'] as const).every(f => !rebuildLoadCarries(f)) && !rebuildLoadCarries(null))
+    check('days, length, goal, style, experience and injury carry; no cause about load does', (['training_days', 'session_duration_preference', 'fitness_goal', 'training_style', 'training_experience', 'injuries'] as const).every(f => rebuildLoadCarries(f))
+      && (['equipment_access', 'due_date', 'health_conditions', 'known_squat_kg', 'known_bench_kg', 'recovery_capacity', 'cardio_days_per_week', 'running_goal'] as const).every(f => !rebuildLoadCarries(f)) && !rebuildLoadCarries(null))
     const exec = strip(readFileSync('src/lib/pending-action-executor.ts', 'utf8'))
     const fn = (name: string) => exec.slice(exec.indexOf(`export async function ${name}(`), exec.indexOf('export async function', exec.indexOf(`export async function ${name}(`) + 10))
-    check('the coach\'s days and length confirms carry; its other rebuilds do not', /loadCarries: rebuildLoadCarries\('training_days'\)/.test(fn('executeScheduleChange')) && /loadCarries: rebuildLoadCarries\('session_duration_preference'\)/.test(fn('executeSessionLength'))
-      && ['executeRunningGoal', 'executeCardioDays', 'executeConcurrentActivity', 'executeSecondSportVolume', 'executeStyleChange', 'executeGoalChange'].every(n => !/loadCarries/.test(fn(n))))
+    check('the coach\'s days, length, style and goal confirms carry; its other rebuilds do not', /loadCarries: rebuildLoadCarries\('training_days'\)/.test(fn('executeScheduleChange')) && /loadCarries: rebuildLoadCarries\('session_duration_preference'\)/.test(fn('executeSessionLength'))
+      && /loadCarries: rebuildLoadCarries\('training_style'\)/.test(fn('executeStyleChange')) && /loadCarries: rebuildLoadCarries\('fitness_goal'\)/.test(fn('executeGoalChange'))
+      && ['executeRunningGoal', 'executeCardioDays', 'executeConcurrentActivity', 'executeSecondSportVolume'].every(n => !/loadCarries/.test(fn(n))))
     const upd = strip(readFileSync('src/lib/plan-update.ts', 'utf8'))
     check('the plan update carries', /keep: false, loadCarries: true \}/.test(upd) && /loadCarries: true \}\)/.test(upd))
-    for (const f of ['src/lib/kit-change.ts', 'src/lib/ceiling-reconcile.ts', 'src/lib/plan-adaptations.ts']) {
+    check('the coach\'s injury rebuild carries (the joint rule holds back what loads it)', /keepAfterRebuild\(mesocycle, fresh, \{[\s\S]{0,300}?loadCarries: true \}\)/.test(strip(readFileSync('src/lib/plan-adaptations.ts', 'utf8'))))
+    for (const f of ['src/lib/kit-change.ts', 'src/lib/ceiling-reconcile.ts']) {
       check(`${f.split('/').pop()}: its keep step takes the fresh weights`, /keepAfterRebuild\(mesocycle, fresh, \{[\s\S]{0,300}?loadCarries: false \}\)/.test(strip(readFileSync(f, 'utf8'))))
     }
   }

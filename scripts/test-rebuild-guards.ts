@@ -16,6 +16,8 @@ import { rebuildFromCurrentWeek } from '../src/lib/plan-invalidation'
 import { buildDayGuard, type PlanCalendar } from '../src/lib/plan-guard'
 import { NO_ACTIVE_ADAPTATIONS } from '../src/lib/effective-constraints'
 import { REBUILD_READ_FAILED, REBUILD_SUPERSEDED, changedPlanDays } from '../src/lib/rebuild-guards'
+import { dueDateSaid } from '../src/lib/due-date-ask'
+import { addDays } from '../src/lib/session-move'
 import type { MesocycleWeek, UserProfile } from '../src/lib/types'
 
 let failures = 0
@@ -103,6 +105,17 @@ async function main() {
   check('...only when the new date is ahead (or gone)', /\(now != null && now <= today\)/.test(clear))
   check('...lifted with no paused window kept', /savePlanPause\(id, null\)/.test(clear) && !/savePlanPause\(id, null, /.test(clear))
   check('...and a failure is said', /setWriteError\(/.test(clear))
+
+  console.log('\n5. D1: Profile\'s due-date box takes the chat\'s range')
+  {
+    const prof = strip(readFileSync('src/components/ProfileScreen.tsx', 'utf8'))
+    const box = between(prof, 'data-testid="profile-due-date"', 'aria-label="Due date"')
+    check('its first day is tomorrow', /min=\{getLocalDateString\(new Date\(new Date\(getAppNow\(profileId\)\)\.setHours\(12, 0, 0, 0\) \+ 86_400_000\)\)\}/.test(box))
+    check('its last day is 42 weeks from today', /max=\{getLocalDateString\(new Date\(new Date\(getAppNow\(profileId\)\)\.setHours\(12, 0, 0, 0\) \+ 42 \* 7 \* 86_400_000\)\)\}/.test(box))
+    const said = (d: string) => dueDateSaid(`I'm due ${d}`, TODAY)
+    check('...the chat\'s own range, measured: tomorrow in, today out, 42 weeks in, a day past out', said(addDays(TODAY, 1)) === addDays(TODAY, 1) && said(TODAY) === null && said(addDays(TODAY, 294)) === addDays(TODAY, 294) && said(addDays(TODAY, 295)) === null,
+      [said(addDays(TODAY, 1)), said(TODAY), said(addDays(TODAY, 294)), said(addDays(TODAY, 295))])
+  }
 
   console.log(`\n${ran} checks ran.`)
   if (failures > 0) { console.error(`${failures} failure(s)`); process.exit(1) }

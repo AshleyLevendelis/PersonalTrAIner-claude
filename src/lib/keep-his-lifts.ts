@@ -243,10 +243,11 @@ export async function keepHisLifts(
         const built = await buildReplacementSlot(slot, entry, profile, w, main, planCalibrates)
         const replaced: Exercise = { ...built, ...(pick.swapped_for ? { swapped_for: pick.swapped_for } : {}), ...(pick.stands_in_for ? { stands_in_for: pick.stands_in_for } : {}) }
         w = { ...w, days: w.days.map(d => (d.day === day.day ? { ...d, exercises: d.exercises.map((e, j) => (j === i ? replaced : e)) } : d)) }
-        // A WEIGHT THE PLAN HAD MOVED UP TO comes with the lift, at the same reps and never into a deload (as the road
-        // carries one for a lift it kept by name).
-        if (opts.loadCarries && pick.suggested_load_kg != null && pick.reps === replaced.reps && replaced.suggested_load_kg != null && pick.suggested_load_kg > replaced.suggested_load_kg && !loadRuleApplies(w, profile, replaced.name, pick.suggested_load_kg)) {
-          const r = patchBlockFromLiftedKg([w], profile, { blockNumber: w.block_number ?? 1, dayName: day.day, exIndex: i, exerciseName: replaced.name, liftedKg: pick.suggested_load_kg, fromWeekInBlock: w.week_in_block ?? 1 })
+        // A WEIGHT THE PLAN HAD MOVED UP TO comes with the lift, converted to the new reps, never into a deload or past a
+        // load rule (as the road carries one for a lift it kept by name).
+        const carried = earnedMainKg(pick, replaced.reps)
+        if (opts.loadCarries && carried != null && replaced.suggested_load_kg != null && carried > replaced.suggested_load_kg && !loadRuleApplies(w, profile, replaced.name, carried)) {
+          const r = patchBlockFromLiftedKg([w], profile, { blockNumber: w.block_number ?? 1, dayName: day.day, exIndex: i, exerciseName: replaced.name, liftedKg: carried, fromWeekInBlock: w.week_in_block ?? 1 })
           if (r.patched) w = r.next[0]
         }
         if (main) w = floorMainLift(w, day.day, i, pick, profile, opts.loadCarries)

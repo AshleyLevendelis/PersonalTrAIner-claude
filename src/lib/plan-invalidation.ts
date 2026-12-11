@@ -475,14 +475,21 @@ export function rebuildKeepsLifts(field: PlanInvalidatingField | null | undefine
 }
 
 /**
- * WHICH REBUILDS CARRY HIS EARNED WEIGHTS (the lead's ruling K1, 11 Dec 2026): only a change that is not about load, a
- * change of training days or of session length (the plan update passes its own). Every other cause (an injury, kit, a
- * ceiling, the due date, a health condition, a corrected known lift, volume, recovery) takes the fresh weights, and even
- * these carry only where no load rule reaches the lift that week (keep-his-lifts.ts loadRuleApplies).
+ * WHICH REBUILDS CARRY HIS EARNED WEIGHTS (the lead's ruling K1, 11 Dec 2026): only a change that is not about load (the
+ * plan update passes its own). Every other cause (kit, a ceiling, the due date, a health condition, a corrected known
+ * lift, volume, recovery) takes the fresh weights, and even these carry only where no load rule reaches the lift that
+ * week (keep-his-lifts.ts loadRuleApplies).
  */
 export function rebuildLoadCarries(field: PlanInvalidatingField | null | undefined): boolean {
-  return field === 'training_days' || field === 'session_duration_preference'
+  return LOAD_NEUTRAL_CAUSES.has(field as PlanInvalidatingField)
 }
+/**
+ * Widened the same day (the lead, CSCS, "to keep his 11 Oct ruling as wide as is safe"): an earned weight is the best
+ * evidence a coach has, so a change of goal, style or experience carries it too, converted across the new rep range;
+ * and an injury carries it for every lift that does not load that joint (loadRuleApplies holds the joint's back). It
+ * never carries on a cause ABOUT load: a ceiling, the due date or pregnancy, a health condition, a corrected known lift.
+ */
+const LOAD_NEUTRAL_CAUSES: ReadonlySet<PlanInvalidatingField> = new Set<PlanInvalidatingField>(['training_days', 'session_duration_preference', 'fitness_goal', 'training_style', 'training_experience', 'injuries'])
 
 /** The keep options for a rebuild raised by this change (the card's trial and the tap pass the same ones). */
 export function rebuildKeepFor(profile: UserProfile, cause: PlanInvalidation | null | undefined): { keep: boolean; loadCarries: boolean; before?: UserProfile } {

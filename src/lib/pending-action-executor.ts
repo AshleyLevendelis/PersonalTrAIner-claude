@@ -1806,7 +1806,7 @@ export async function executeStyleChange(
   const preImage = mesocycle
   const updated: UserProfile = { ...profile, training_style: payload.trainingStyle }
 
-  const rebuild = await rebuildFromCurrentWeek(updated, exclusions, mesocycle, payload.fromWeek, context, { fromDate: payload.fromDate, seedKey: payload.seedKey, keep: rebuildKeepsLifts('training_style') })
+  const rebuild = await rebuildFromCurrentWeek(updated, exclusions, mesocycle, payload.fromWeek, context, { fromDate: payload.fromDate, seedKey: payload.seedKey, keep: rebuildKeepsLifts('training_style'), loadCarries: rebuildLoadCarries('training_style') })
   if (!rebuild.ok || !rebuild.mesocycle) {
     return {
       mesocycle,
@@ -1901,7 +1901,7 @@ export async function executeGoalChange(
   const preImage = mesocycle
   const updated: UserProfile = { ...profile, fitness_goal: payload.fitnessGoal }
 
-  const rebuild = await rebuildFromCurrentWeek(updated, exclusions, mesocycle, payload.fromWeek, context, { fromDate: payload.fromDate, seedKey: payload.seedKey, keep: rebuildKeepsLifts('fitness_goal') })
+  const rebuild = await rebuildFromCurrentWeek(updated, exclusions, mesocycle, payload.fromWeek, context, { fromDate: payload.fromDate, seedKey: payload.seedKey, keep: rebuildKeepsLifts('fitness_goal'), loadCarries: rebuildLoadCarries('fitness_goal') })
   if (!rebuild.ok || !rebuild.mesocycle) {
     return {
       mesocycle,
