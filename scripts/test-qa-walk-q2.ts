@@ -17,6 +17,8 @@ import { serveDates } from '../src/lib/meal-rotation'
 import { heldAroundLine } from '../src/lib/coach-voice'
 import type { PoolOption } from '../src/lib/meal-generation'
 import type { MealSlotName } from '../src/lib/meal-store'
+import { readFileSync, readdirSync, statSync } from 'fs'
+import { join } from 'path'
 
 let failures = 0
 let ran = 0
@@ -106,6 +108,40 @@ check('today (the sign-up day): breakfast, lunch and snack are the ones he saw',
 check('Friday: breakfast and snack are the ones he saw', JSON.stringify(names(both[2], ['breakfast', 'snack'])) === JSON.stringify(names(week[2], ['breakfast', 'snack'])),
   { before: names(week[2], ['breakfast', 'snack']), after: names(both[2], ['breakfast', 'snack']) })
 check('...and Friday\'s lunch is not the swapped-in dinner a second time', both[2].day.chosen.lunch?.name !== both[2].day.chosen.dinner?.name, names(both[2], ['lunch', 'dinner']))
+
+// ---------------------------------------------------------------------------
+console.log('\n[5] "THIS WEEK" OF THE PLAN IS READ ON THE APP\'S CLOCK, EVERYWHERE')
+// On the whole-app page (the app's clock on 16 Sep, week 1) Profile's change of days offered to rebuild "weeks 13 to
+// 16" from "Wed 9 Dec": the rebuild read the phone's own clock. A call that names no date reads the machine's clock.
+const strip = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
+const files: string[] = []
+const walk = (dir: string) => { for (const f of readdirSync(dir)) { const p = join(dir, f); if (statSync(p).isDirectory()) walk(p); else if (/\.tsx?$/.test(f)) files.push(p) } }
+walk(join(process.cwd(), 'src'))
+const undated: string[] = []
+let calls = 0
+for (const f of files) {
+  if (f.endsWith('calculations.ts')) continue
+  const t = strip(readFileSync(f, 'utf8'))
+  const re = /getActiveMesocycleWeek\(/g
+  let m: RegExpExecArray | null
+  while ((m = re.exec(t))) {
+    // The call's arguments, to its matching parenthesis.
+    let depth = 1, i = m.index + m[0].length
+    for (; i < t.length && depth > 0; i++) { if (t[i] === '(') depth++; else if (t[i] === ')') depth--; }
+    const args = t.slice(m.index + m[0].length, i - 1)
+    // Top-level commas only.
+    const parts: string[] = []; let d2 = 0, cur = ''
+    for (const ch of args) { if ('([{'.includes(ch)) d2++; if (')]}'.includes(ch)) d2--; if (ch === ',' && d2 === 0) { parts.push(cur); cur = '' } else cur += ch }
+    parts.push(cur)
+    calls++
+    if (parts.length < 2 || /^\s*(undefined)?\s*$/.test(parts[1])) undated.push(`${f.replace(process.cwd() + '/', '')}: ${args.replace(/\s+/g, ' ').trim().slice(0, 80)}`)
+  }
+}
+check('the detector finds the calls (more than 20 in src)', calls > 20, calls)
+check('every call names the date it is asked about (none falls back to the phone\'s raw clock)', undated.length === 0, undated)
+// THE DETECTOR FIRES on the shape that shipped.
+const shipped = "getActiveMesocycleWeek(createdAt, undefined, mesocycle.length || 4)"
+check('...and it fires on the call that shipped', /getActiveMesocycleWeek\([^,]+,\s*undefined\s*,/.test(shipped))
 
 console.log(`\n${ran} checks ran.`)
 if (failures > 0) { console.log(`qa-walk-q2: ${failures} FAILED`); process.exit(1) }
