@@ -6794,6 +6794,10 @@ function trimLowRecoveryWeek(days: WorkoutDay[], profile: UserProfile, exclusion
         const onDay = entries.some((o, j) => j !== i && !!o && o.mechanics_tier !== 'primer' && group(o.movement_pattern) === group(e.movement_pattern))
         const elsewhere = out.reduce((n, od, k) => n + (k === di ? 0 : od.exercises.filter(x => { const y = findEntry(x.name); return !!y && y.mechanics_tier !== 'primer' && group(y.movement_pattern) === group(e.movement_pattern) }).length), 0)
         if (!onDay && elsewhere < 2) return
+        // ...and never the lift the day's movement-prep drill was chosen for (warmupSuitsDay, 4 Dec 2026: a prep drill
+        // suits the day's own lifts): with it gone the drill would prepare a pattern the day no longer trains.
+        const left = dayLiftPatterns(d.exercises.filter((_, j) => j !== i).map(x => x.name))
+        if (entries.some((o, j) => j !== i && !!o && o.mechanics_tier === 'primer' && !isIndicatedFor(o, flagged) && warmupSuitsDay(o, dayLiftPatterns(d.exercises.map(x => x.name))) && !warmupSuitsDay(o, left))) return
         candidates.push({ di, i, iso: e.mechanics_tier === 'tier3_isolation' ? 0 : 1, setsOnDay })
       })
     })
