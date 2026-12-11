@@ -39,7 +39,7 @@ Newest first. One line each.
   `?plan-older` stores an older one.
   CHECKS: `test:plan-update` (58 checks; 17 mutations, 16 caught, the 17th equivalent: rebuilding from week 1 instead
   of the live week changes nothing because the from-today date already shields every earlier day);
-  `verify:plan-update` (19 checks at 390x844 on the whole app through Apply and Undo, screenshots read; 5 mutations, 4 caught, the 5th showed a redundant guard on the Undo button, now deleted). Needs the
+  `verify:plan-update` (19 checks at 390x844 on the whole app through Apply and Undo, screenshots read; 7 mutations, 6 caught, the 7th showed a redundant guard on the Undo button, now deleted). `test:adaptations-respect-trained` re-anchored: its "line above today's session" check pinned a 120-character gap the new line sits in; now by position (1 mutation, caught). SWEEP: every `test:` gate reading a touched file (432) and every driver that boots the whole app (53), 481 of 485 green on the first commit; the 4 were the re-anchored check, the bundle and the coach's lead (all fixed and re-run green) and `test:meal-quality` (live database, environmental). Needs the
   frontend on merge and the `chat-gemini` deploy for the coach's half.
   SIZE: split so opening the app pays 1 kB (plan-version.ts: the stamp, "is it older?", the Undo window); the trial,
   the words and the Exercise line load only when a plan is older or an update is in its Undo window. `test:bundle`'s
