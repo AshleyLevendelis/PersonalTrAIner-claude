@@ -433,7 +433,7 @@ async function main() {
   queueWatchSet({ id: 'other-id', date: '2026-11-27', exerciseId: 'bench', name: 'Barbell Bench Press', setNumber: 2, at: 3 })
   check('...the same set under another id is still one set', waitingWatchSets().length === 2)
   const r6 = await applyWatchEvents([{ id: 'x', type: 'set', name: 'Bench', setNumber: 1, date: '2026-11-27', weightKg: 140 }], ctx)
-  check('a weight under any other name is never read (only the watch\'s "kg")', !JSON.stringify(waitingWatchSets()).includes('140') && r6.sets === 1)
+  check('a weight under any other name is never read (only the watch\'s "kg")', waitingWatchSets().every(w => w.kg !== 140 && w.reps !== 140 && !('weightKg' in w)) && r6.sets === 1)
   // HIS "ADJUST REPS AND WEIGHT": what he did on the watch rides with the set; a number no set has is dropped.
   await applyWatchEvents([
     { id: 'a1', type: 'set', date: '2026-11-27', exerciseId: 'row', name: 'Cable Row', setNumber: 1, reps: 8, kg: 57.5, at: 4 },
