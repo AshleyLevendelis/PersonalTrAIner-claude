@@ -2954,6 +2954,13 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
 - **Ashley, 10 Dec 2026 (relayed by the lead): "judge everything by what a top professional coach or nutritionist would
   do, including my own past rulings; if one of my rulings is a mistake, tell me, don't reinforce it."** A ruling of his
   that a top coach would not sign is raised with him, with the reason, never quietly built around or defended.
+- **The lead finds, decides, fixes and keeps iterating without waiting on him: his words 11 Dec 2026** ("I dont want to
+  be the bottleneck ... I want you to find the issues and fix them, and to keep iterating to make it better and better
+  ... without me having to constantly prompt you"). Builders, QA walkers and reviews run continuously; findings are
+  fixed and merged without a report-and-wait round. He is told only of: a change worth knowing about, a deploy or
+  rebuild he must run (batched into one prompt), and the decisions still his below (safety or medical wording, what
+  the app may claim, money, live users and data, production). Product calls a top coach would make are decided here
+  and recorded, never asked.
 - ASK when the decision is about how the app behaves in the ways left to him above: what the app is allowed to claim, what a user should see or be told, a trade-off between two defensible behaviours where the training science does not pick a winner, or anything in the medical/clinical band (allergens, diagnosis, mental health).
 - PROCEED WITHOUT ASKING on anything mechanical: bugs, tests, refactors, measurement, data consistency, performance — anything that has a right answer.
 - How to ask, which matters as much as when:
