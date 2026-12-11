@@ -2004,7 +2004,7 @@ function buildAssumedBodyBasis(profile: UserProfile, isCalibrationWeek: boolean)
   const gap = bodyGapPhrase(resolveBodyBasis(profile).missing)
   const opener = `We don't know ${gap}, so this can't be worked out from your body — it starts low on purpose instead of guessing.`
   return isCalibrationWeek
-    ? `${opener} Find the weight where the last rep feels like RPE 6 and log it; next week builds from YOUR number.`
+    ? `${opener} Find the weight where the last rep feels like RPE 7 (3 reps left) and log it; next week builds from YOUR number.`
     : `${opener} Log what you actually lift and the plan rebuilds from it — or add ${gap === 'your weight' ? 'it' : 'them'} in Profile.`
 }
 
@@ -2431,7 +2431,7 @@ export function prescribeLoad(
     : bodyAssumed
       ? buildAssumedBodyBasis(profile, options.isCalibrationWeek === true)
       : options.isCalibrationWeek && !fromKnownWeight
-        ? 'Loads start deliberately light — find the weight where the last rep feels like RPE 6, log it, and next week builds from YOUR numbers.'
+        ? 'Loads start deliberately light — find the weight where the last rep feels like RPE 7 (3 reps left), log it, and next week builds from YOUR numbers.'
         : options.unverifiedPreviousLoadingWeekKg != null && !fromKnownWeight
           ? (rampArrived
               // THE RAMP HAS ARRIVED AND THE WEIGHT WILL NOT MOVE AGAIN on

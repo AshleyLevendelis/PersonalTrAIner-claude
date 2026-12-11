@@ -133,6 +133,9 @@ export const APP_DECISIONS: AppDecision[] = [
     rule: 'When a new block changes the rep range, the weight carried over is worked from your best set last block, taken down to the top of the new range and rounded down.',
     why: 'Last block\'s weight is the wrong number for different reps, so it is re-expressed with a rep or two in reserve.' },
 
+  { area: 'Load', anchor: { file: 'src/lib/lift-effort.ts', token: 'PROBE_RPE' }, also: ['testing week', 'how hard', 'rpe', 'reps left', 'to failure', 'first week'],
+    rule: 'In the testing week each set aims for about RPE 7, three reps left in you, never to failure: "About right" means that, "Easy" (four or more left) means go heavier, and "Hard" means near the limit.',
+    why: 'The week finds your working weights safely: a set three reps short of failure is a reliable estimate of what you can lift without the fatigue or risk of grinding out a new lift.' },
   { area: 'Load', anchor: { file: 'src/lib/calibration-anchor.ts', token: 'calibrationLowersFor' }, numbersFrom: [{ file: 'src/lib/calibration-anchor.ts', token: 'heaviestKg * (rpeRaised ? 1.2 : 1.1)' }, { file: 'src/lib/outgrown.ts', token: 'export function sessionRaiseCeilingKg' }], also: ['testing week', 'week 2', 'too heavy', 'too light', 'first week'],
     rule: 'The testing week sets the week after it in both directions: sets called Hard, short of the range or lighter than printed bring that lift down; easy sets bring it up, priced to leave a couple of reps in reserve, never further over the heaviest set than one session may move a lift. A set ticked with nothing typed counts as done as prescribed, never as taken to failure.',
     why: 'The testing week exists to find your real numbers, so what you lifted and how hard it felt decides the next week, not the first guess.' },

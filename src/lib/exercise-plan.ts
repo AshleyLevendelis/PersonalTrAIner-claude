@@ -7275,8 +7275,8 @@ function buildProgressionNote(
   }
   if (isCalibrationWeek) {
     return loadless
-      ? 'Start easier than you think you need — find the version of each move where the last rep feels like RPE 6, log what you actually did, and next week builds from YOUR numbers.'
-      : 'Loads start deliberately light — find the weight where the last rep feels like RPE 6, log it, and next week builds from YOUR numbers.'
+      ? 'Start easier than you think you need — find the version of each move where the last rep feels like RPE 7 (3 reps left), log what you actually did, and next week builds from YOUR numbers.'
+      : 'Loads start deliberately light — find the weight where the last rep feels like RPE 7 (3 reps left), log it, and next week builds from YOUR numbers.'
   }
   // A loadless week has no weight lever, so it reads as reps-emphasis
   // regardless of what the goal would otherwise ramp.
@@ -11137,12 +11137,18 @@ export function generateMesocycle(
             // the preamble never did.
             isDeload
               ? ''
-              // The goal's own framing shows once per block, alongside the
-              // phase's — repeating it every week would bury the phase-specific
-              // note under the same paragraph four times over.
-              : w === 1
-                ? `${phaseNote} ${goalNote}`
-                : phaseNote,
+              // THE TESTING WEEK SAYS ONE EFFORT (the lead's QA walker, 11 Dec 2026; CSCS, mine): it carried the phase's
+              // and the goal's "taken close to failure" beside its own "RPE 6", and the week is priced from sets with 3
+              // in reserve (its "About right" is RPE 7). It says only its own instruction; the phase and goal framing
+              // move to the first week after it.
+              : isCalibrationWeek
+                ? ''
+                // The goal's own framing shows once per block, alongside the
+                // phase's — repeating it every week would bury the phase-specific
+                // note under the same paragraph four times over.
+                : w === 1 || weeks.some(x => x.isCalibrationWeek && x.block_number === blockIndex + 1 && x.week_in_block === w - 1)
+                  ? `${phaseNote} ${goalNote}`
+                  : phaseNote,
             buildProgressionNote(w, isDeload, isCalibrationWeek, policy, loadless),
           ].filter(Boolean).join(' ')
         })(), runNote].filter(Boolean).join(' '),
