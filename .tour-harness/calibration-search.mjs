@@ -132,6 +132,11 @@ check('5. set 1 is pre-filled with the start weight', !!b1 && /^\d/.test(b1.plac
 check('6. sets 2 and 3 are empty and say which set they wait on, never "type it" (his report, 15 Nov 2026)', !!b2 && !!b3 && b2.value === '' && b3.value === '' && b2.placeholder === 'after set 1' && b3.placeholder === 'after set 2', { b2, b3 })
 await scrollTo('/Ramp up first/i'); await wait(500); await shoot('calibration-search-start')
 
+// Set 1's reps TYPED one under the range's top (R4, 11 Dec 2026): an untyped tick logs the top, which is also set 2's
+// default, so a copy and a default would print the same number and 9c could not tell them apart.
+const set1Typed = await ev(`(() => { const sec = ${SECTION}; const el = sec && sec.querySelector('input[id$="-s1"][id^="setgrid-reps-"]'); if (!el) return null
+  const top = Number(el.placeholder); if (!(top > 1)) return null; (${setValue})(el, String(top - 1)); return top - 1 })()`)
+await wait(300)
 check('7a. ticking set 1', await tapSave(1))
 await wait(1200)
 check('7b. ...logs it', (await savedState(1)) === 'Set 1 saved', await savedState(1))
@@ -145,6 +150,14 @@ check('9. ...About right keeps set 1\u2019s weight, Easy is heavier, Hard is lig
   kgOf('right') === parseFloat(b1?.placeholder) && kgOf('easy') > kgOf('right') && kgOf('hard') < kgOf('right'), { easy: kgOf('easy'), right: kgOf('right'), hard: kgOf('hard') })
 check('9b. ...each answer says out loud the weight it sets, and is a 44px tap',
   (ask?.buttons || []).length === 3 && ask.buttons.every(b => b.aria.includes(`${b.kg} kg`) && b.h >= 44), ask?.buttons)
+// "ABOUT RIGHT" COPIES SET 1'S REPS (the lead's QA walker Q3, R4, 11 Dec 2026): it fills set 2 at set 1's weight, and his
+// 27 Nov "Copy the last set" applies whenever the weight stays, so set 2's reps read set 1's, not the plan's number.
+await ev(`(() => { const sec = ${SECTION}; const b = sec && sec.querySelector('[data-testid="probe-feel"] button[data-feel="right"]'); if (b) b.click(); return !!b })()`)
+await wait(500)
+const set1Reps = set1Typed
+const reps2Right = await ev(`(() => { const sec = ${SECTION}; const el = sec && sec.querySelector('input[id$="-s2"][id^="setgrid-reps-"]'); return el ? { value: el.value, placeholder: el.placeholder } : null })()`)
+check('9c. "About right" keeps set 1\u2019s weight AND copies its reps into set 2 (Copy the last set)',
+  set1Reps != null && !!reps2Right && reps2Right.value === '' && Number(reps2Right.placeholder) === Number(set1Reps), { set1Reps, reps2Right })
 check('10a. tapping Easy', (await ev(`(() => { const sec = ${SECTION}; const b = sec && sec.querySelector('[data-testid="probe-feel"] button[data-feel="easy"]'); if (!b) return false; b.click(); return true })()`)) === true)
 await wait(500)
 const b2after = await box(2)

@@ -224,7 +224,11 @@ facts: re-measure before acting on one, correct it here when it is wrong.
   a short hypertrophy week starving chest or back (`short_hypertrophy_upper_starved`, new) and extra carry days
   (`carries_more_than_goal_needs`, new); Profile's schedule asks to rebuild once, when the sheet is done; a testing-week
   lift with its sets logged drops its find-your-weight words. `test:lower-mains-alternate` §5, `verify:profile-fixes`
-  §12, `verify:calibration-search` 16
+  §12, `verify:calibration-search` 16. **And (Q3)**: a testing-week lift answered all Easy starts week 2 at the card's
+  find-your-weight start; Hard sets never get more reps at the same weight (week 2 keeps the tested range where the step
+  lands above them); the testing week's note says RPE 7 (3 reps left) and never "close to failure"; the same weight
+  copies the last set's reps however it was filled; a band move has no kg box ("Band"). `test:testing-week-both-ways`
+  §11, `test:week-note`, `verify:calibration-search` 9c, `verify:exercise-add` §9
 - **The session: his same words, 11 Dec 2026** (CSCS the rulebook's T2/T3/T6/T14/T16): a sport costs a notch of
   recovery only when HARD (stated effort 0.7+, or combat more than twice a week; it replaces the 6 Sep "2+ sessions"
   rule); the scorer's low-recovery time exemption is gone (**time scores for low recovery before 11 Dec are not

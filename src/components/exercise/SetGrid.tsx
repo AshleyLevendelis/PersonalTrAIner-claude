@@ -27,10 +27,10 @@ import { lastTime, sameAsSet, setReading, loggedSetReading, loggedCountLabel, SE
 import { repRange, setNudgeFor, type SetNudge } from '@/lib/set-nudge'
 import { bodyweightEffortLine, bodyweightSetNudge, bodyweightOfferOpen, type BodyweightAllowance } from '@/lib/bodyweight-progression'
 import { checkForPR, getTopPRSet, toSessionSets, isFirstTimeLogged, type PRResult } from '@/lib/pr-engine'
-import { getExerciseEntry } from '@/lib/exercise-db'
+import { getExerciseEntry, isBandEquipped } from '@/lib/exercise-db'
 import { isExternallyLoaded, loadingMode, roundToPlate, plateStepKg, takesPlateCalculator, plateBarKg, probeNextKg, unloadedLoadLabel } from '@/lib/load-prescription'
 import { checkLoggedSetWeight, MAX_LOGGABLE_SET_KG, repsLookImpossible, prescribedRepsHigh } from '@/lib/set-plausibility'
-import { blankWeightFor, carriedRepsFor, carriedWeightFor, tickedRepsFor, cappedAtPrescribedTop, type BlankWeight } from '@/lib/set-row'
+import { blankWeightFor, carriedRepsFor, carriedWeightFor, tickedRepsFor, cappedAtPrescribedTop, sameWeightRepsFor, type BlankWeight } from '@/lib/set-row'
 import type { UserProfile } from '@/lib/types'
 import { EFFORT_RPE, PROBE_RPE, effortFromRpe, type LiftEffort } from '@/lib/lift-effort'
 import { restAfterWarmupSeconds, restBetweenWarmupsSeconds, warmupRestLabel } from '@/lib/warmup-rest'
@@ -239,6 +239,8 @@ export function SetGrid({
   const catalogEntry = getExerciseEntry(exerciseName)
   const isBodyweightCapable = catalogEntry ? !isExternallyLoaded(catalogEntry) : true
   const catalogEntryIsLoaded = catalogEntry ? isExternallyLoaded(catalogEntry) : false
+  /** A band move carries no kilograms: no weight box, no bodyweight switch (R5, 11 Dec 2026). */
+  const bandOnly = catalogEntry ? isBandEquipped(catalogEntry) && !isExternallyLoaded(catalogEntry) : false
 
   // THE CALIBRATION SEARCH ONLY APPLIES WHERE THERE IS A WEIGHT TO SEARCH
   // FOR. Every rule below — no default on sets 2+, a refused tick on an
@@ -642,6 +644,10 @@ export function SetGrid({
       const blank = plainWorkingBlankFor(ref)
       const carried = carriedRepsFor({ blank, nudged: blank.source === 'carried' && !!nudgeFor(ref), loggedWorkingSets: existingLogs, prescribedReps })
       if (carried != null) return carried
+      // The same weight typed or filled (a testing week's "About right") copies the set just done (set-row.ts).
+      const typedKg = inputFor(ref).weight
+      const same = typedKg ? sameWeightRepsFor({ weightKg: Number(typedKg), setNumber: ref.setNumber, loggedWorkingSets: existingLogs, prescribedReps }) : null
+      if (same != null) return same
     }
     return defaultRepsFor(ref)
   }
@@ -1348,6 +1354,11 @@ export function SetGrid({
             {/* h-11 is 44px, Ashley's 9 Sep ruling. `max` is a hint the browser
                 does not enforce — checkLoggedSetWeight in handleSaveSet is the
                 rule. The plate button sits inside the box on its right. */}
+            {/* A BAND HAS NO KILOGRAMS (the lead's QA walker Q3, R5, 11 Dec 2026): Band Lat Pulldown drew "0 kg [BW]", a weight
+                box asking for a number no band carries. The cell says what the resistance is; the set logs its reps. */}
+            {bandOnly ? (
+              <div className="flex h-11 items-center rounded-[8px] bg-[color:var(--surface-raised)] px-3 text-xs text-muted-foreground" data-testid="band-cell">Band</div>
+            ) : (
             <div className="relative min-w-0">
               <Input
                 id={`setgrid-weight-${exerciseId}-${k}`}
@@ -1394,9 +1405,10 @@ export function SetGrid({
                 </Button>
               )}
             </div>
+            )}
             {/* The implement's mark, or the bodyweight switch where the
                 movement can be done without load. */}
-            {onCard ? null : isBodyweightCapable ? (
+            {onCard ? null : bandOnly ? <span aria-hidden /> : isBodyweightCapable ? (
               <Button
                 variant={isBW ? 'default' : 'outline'}
                 size="sm"

@@ -131,6 +131,27 @@ export function carriedRepsFor(input: {
 }
 
 /**
+ * THE SAME WEIGHT AS THE SET JUST DONE COPIES ITS REPS, HOWEVER THE WEIGHT GOT THERE (the lead's QA walker Q3, 11 Dec 2026):
+ * in a testing week "About right" fills set 2's box with set 1's 8 kg ("Set 2: stay at 8 kg"), a TYPED weight, so the
+ * carried-row rule above never ran and the reps box offered the plan's number instead of set 1's 12. His 27 Nov "Copy the
+ * last set" is about the weight staying the same, not about which code wrote it. Capped at the range's top, as above;
+ * null when the weight differs or the set before carries no reps.
+ */
+export function sameWeightRepsFor(input: {
+  weightKg: number | null
+  setNumber: number
+  loggedWorkingSets: readonly { set_number: number; weight_kg?: number | null; reps_completed?: number | null }[]
+  prescribedReps: string | null | undefined
+}): string | null {
+  if (input.weightKg == null || !(input.weightKg > 0)) return null
+  const above = input.loggedWorkingSets.find(l => l.set_number === input.setNumber - 1)
+  if (!above || Number(above.weight_kg) !== input.weightKg) return null
+  const reps = Number(above.reps_completed)
+  if (!(reps > 0)) return null
+  return cappedAtPrescribedTop(String(reps), input.prescribedReps)
+}
+
+/**
  * WHAT A TICKED WORKING SET LOGS WITH NOTHING TYPED (Builder B4, 11 Dec 2026, the audit's L4; Ashley's 11 Dec "a ticked
  * set counts as the prescribed reps", over the earlier bottom of the range): the TOP of a rep range, the number a
  * loading week aims at, so a lift done exactly as written earns the plan's step. The faint number in the box is this

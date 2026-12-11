@@ -133,6 +133,9 @@ export const APP_DECISIONS: AppDecision[] = [
     rule: 'When a new block changes the rep range, the weight carried over is worked from your best set last block, taken down to the top of the new range and rounded down.',
     why: 'Last block\'s weight is the wrong number for different reps, so it is re-expressed with a rep or two in reserve.' },
 
+  { area: 'Load', anchor: { file: 'src/lib/calibration-anchor.ts', token: 'const easyFloor = allEasy' }, also: ['testing week', 'week 2', 'easy', 'hard', 'same weight', 'more reps'],
+    rule: 'After the testing week, a lift whose sets were all Easy starts week 2 heavier, the same step up a find-your-weight session takes; one whose sets were Hard never gets more reps at that weight: it comes down, or keeps the reps it was tested at.',
+    why: 'Easy means four or more reps were left, so the week finds the real weight by going up; more reps at a weight just called Hard is the one move a coach would not make.' },
   { area: 'Load', anchor: { file: 'src/lib/lift-effort.ts', token: 'PROBE_RPE' }, also: ['testing week', 'how hard', 'rpe', 'reps left', 'to failure', 'first week'],
     rule: 'In the testing week each set aims for about RPE 7, three reps left in you, never to failure: "About right" means that, "Easy" (four or more left) means go heavier, and "Hard" means near the limit.',
     why: 'The week finds your working weights safely: a set three reps short of failure is a reliable estimate of what you can lift without the fatigue or risk of grinding out a new lift.' },

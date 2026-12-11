@@ -395,7 +395,24 @@ Newest first. One line each.
   theirs; a six-day upper/lower week alternates (an upper pull day replaces the half-lower Pull & Hinge). Measured,
   20-30 four-day upper/lower: chest 4 -> 6, push 7 -> 9, pull 6.5 -> 9.5, legs 15 -> 12; six-day: legs 24.8 -> 21. The
   scorer gains `short_hypertrophy_upper_starved` and `carries_more_than_goal_needs` (new, so no before-counts), and
-  `test:lower-mains-alternate` §5 walks every split for both (7/7 mutations). NAMED, not built: an upper/lower week's
+  `test:lower-mains-alternate` §5 walks every split for both (7/7 mutations). THE TESTING WEEK SAYS ONE EFFORT (the
+  lead's): its stored note said the goal's "taken close to failure" beside "RPE 6"; it now says only RPE 7 (3 reps
+  left), the effort its "About right" means, and the goal's line moves to the week after (`test:week-note`, 3/3).
+  QA WALKER Q3 (CSCS, the lead's R1, mine R2): (R1) three Easy sets of 10 kg x 15 gave week 2 10 kg for 14-17 while
+  the card said 12; an all-Easy lift now takes the card's own find-your-weight start (`findWeightStartKg`), inside the
+  same one-session ceiling. COST, named: "Easy" is read as 5 in reserve, so by Epley 12 kg x 14 is near the limit; the
+  answer's "four or more" is a lower bound and the next session's first set re-tests it. (R2) three Hard sets of 6 kg x 12
+  supported about 5 kg for week 2's 14-17, and the dumbbell step put it back at 6 for MORE reps; where Hard sets meet a
+  step above what they support, week 2 keeps the tested range (6 kg x 12-15), and the receipt says so (it had said
+  "from your 5kg set", a set he never did). (R3) already on this branch: the finish card says "next session", never
+  "today" (`test:progression-rules` 10c). (R4) "About right" fills set 2 at set 1's weight, a typed value, so "Copy the
+  last set" never ran: the same weight now copies the reps however it got there (`sameWeightRepsFor`). (R5) a band move
+  drew "0 kg [BW]": its rows show "Band", no kg box, no bodyweight switch, and a tick still logs. Gates:
+  `test:testing-week-both-ways` §11 (3/3), `verify:calibration-search` 9c (1/1), `verify:exercise-add` §9 (1/1). Re-anchored
+  for F: calibration-search, exercise-today, frozen-weeks and session-length (functional twins for carries and
+  supersets), injury-rebuild, session-shape-rules 2d4 (the trim's direction; 2/2), compound-order 1a, warmup-fits-day 5b,
+  push-pull-score, lighter-today, testing-week-factor (the seed found, not assumed). NOT re-mutated: the re-anchored
+  fixtures whose check logic did not change (5b, 2b, 1a). NAMED, not built: an upper/lower week's
   chest is still one press slot at 30-60 minutes (6-7 sets a week); a true mixed upper day would fix it. (e) sim:users P4 10.5% -> 6.5% of 400 (a never-logged lift's deload is the week
   before's first-session price x 0.7). NOT MINE, traced: B2's breaches are targets inside the plan's own printed range
   (core drills printed 18-23 to 20-25, his 18 Nov "bodyweight alone not capped"); P9's are other rules overriding "Too
