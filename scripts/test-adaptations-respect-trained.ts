@@ -421,7 +421,13 @@ async function main() {
     check('the coach\'s context line is built with the adaptations', /buildCoachInjuriesSummary\(profile, activeAdaptations, getAppNow\(profile\.id\)\)/.test(chat))
     check('a profile write in the coach still uses the saved profile', /executeLastingInjury\(profile, mesocycle, payload,/.test(chat) && /executeInjuryRecovered\(profile, payload\)/.test(chat) && !/onProfileChanged\(\{ injuries: [^}]*poolProfile/.test(chat))
     check('Profile lists active adaptations under Injuries, with End now', /<h3 className="ds-label">Injuries<\/h3>[\s\S]{0,700}<ActiveAdaptationLines[\s\S]{0,200}onEnd=\{onEndAdaptation\}/.test(profileScreen))
-    check('the Exercise tab shows the same line above today\'s session', /<ActiveAdaptationLines[\s\S]{0,260}onEnd=\{onEndAdaptation\}[\s\S]{0,120}<TodayPanel/.test(tab))
+    // ABOVE TODAY'S SESSION, by position (the plan-update line sits between them since 11 Dec 2026): both are found,
+    // the adaptation line carries its End now, and it comes first.
+    {
+      const lineAt = tab.search(/<ActiveAdaptationLines[\s\S]{0,260}onEnd=\{onEndAdaptation\}/)
+      const panelAt = tab.indexOf('<TodayPanel')
+      check('the Exercise tab shows the same line above today\'s session', lineAt >= 0 && panelAt >= 0 && lineAt < panelAt, { lineAt, panelAt })
+    }
     check('"End now" is wired to endAdaptationEarly', /const handleEndAdaptation = async[\s\S]{0,500}endAdaptationEarly\(profile\.id, adaptationId, \{/.test(app))
     check('the coach\'s "recovered" card ends a running adaptation through the same handler', /payload\.endAdaptationId\)[\s\S]{0,400}onEndAdaptation\(payload\.endAdaptationId\)/.test(chat))
     check('...and offers the rebuild through the same function Profile uses', /const offer = detectPlanInvalidation\(profile, \{ injuries: nextInjuries \}\)[\s\S]{0,120}if \(offer\) onPlanInvalidated\?\.\(offer\)/.test(chat) && /onPlanInvalidated=\{setPlanInvalidation\}/.test(app))
