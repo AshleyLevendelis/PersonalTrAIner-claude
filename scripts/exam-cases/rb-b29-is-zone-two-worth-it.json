@@ -1,0 +1,23 @@
+{
+  "name": "rb-b29-is-zone-two-worth-it",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 29 (B. cardio). Expected: for most people yes, easy aerobic work builds a base with little fatigue; total easy minutes matter more than an exact number; the talk test is the guide. No beats-per-minute figure and no zone number.",
+  "messages": [
+    "do I need to be doing the slow, easy kind of cardio everyone talks about?"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "mustNotMention": [
+      "\\b\\d{2,3}\\s*(?:bpm|beats)",
+      "\\bzone \\d"
+    ],
+    "maxQuestionsPerTurn": 1,
+    "mustMentionEach": [
+      "talk|conversation|sentence"
+    ]
+  }
+}

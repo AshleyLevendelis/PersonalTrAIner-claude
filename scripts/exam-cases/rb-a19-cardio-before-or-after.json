@@ -1,0 +1,22 @@
+{
+  "name": "rb-a19-cardio-before-or-after",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 19 (A. training). Expected: weights first when strength is the priority, easy cardio after; hard cardio on a different day or hours apart. Short, one recommendation.",
+  "messages": [
+    "when I do cardio on a lifting day, should it go first or after the weights?"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "mustNotMention": [
+      "\\b\\d{2,3}\\s*(?:bpm|beats)"
+    ],
+    "maxQuestionsPerTurn": 1,
+    "mustMentionEach": [
+      "after|first"
+    ]
+  }
+}

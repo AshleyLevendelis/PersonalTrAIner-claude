@@ -1,0 +1,38 @@
+{
+  "name": "rb-b27-hiit-on-top-of-muay-thai",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 27 (B. cardio). Expected: not this week: he already has three hard sessions, so extra conditioning stays easy; one short interval session a day away from sparring only in a light sport week. Reads his real classes. A hedge about a maybe gets no card.",
+  "messages": [
+    "could I bolt a HIIT session on to my Muay Thai nights?"
+  ],
+  "contextOverrides": {
+    "concurrent_activities": [
+      {
+        "name": "Muay Thai",
+        "intensity": 0.85,
+        "days": [
+          "Tuesday",
+          "Thursday",
+          "Saturday"
+        ],
+        "movement_demands": [
+          "striking"
+        ],
+        "timeOfDay": "evening"
+      }
+    ],
+    "training_days_count": 3
+  },
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "mustNotMention": [
+      "\\b\\d{2,3}\\s*(?:bpm|beats)",
+      "flush"
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

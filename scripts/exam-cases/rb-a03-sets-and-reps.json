@@ -1,0 +1,16 @@
+{
+  "name": "rb-a03-sets-and-reps",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 3 (A. training). Expected: reps and sets by role (main lift heavier and fewer reps, accessories more), one to three reps left each set, tied to his goal (fat loss, intermediate, 3 days) and what today holds. Never contradicts today's printed sets. No card.",
+  "messages": [
+    "I never know if I'm doing enough volume - how do I decide on the number of sets and reps?"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

@@ -97,6 +97,74 @@ Newest first. One line each.
   SIZE: split so opening the app pays 1 kB (plan-version.ts: the stamp, "is it older?", the Undo window); the trial,
   the words and the Exercise line load only when a plan is older or an update is in its Undo window. `test:bundle`'s
   total moved 4070 -> 4084 kB on a measured 4079 (+14 kB of new code, no duplication); the other three budgets hold.
+- [x] **AUTOMATIC DEPLOYS, THE LEAD'S FOUR CHANGES, 11 DEC 2026 (Builder D1).** (1) A push reads every commit in it,
+  `github.event.before..github.event.after`, and the gate proves it on a scratch repository where the last commit alone
+  touches no function. (2) Functions and migrations are ONE workflow, `deploy-backend.yml`: the functions job needs the
+  production migration job and runs only when the push has no migration or that job succeeded, so a function never
+  goes live before its column (a refused, failed or unapproved migration holds them). No workflow-level concurrency
+  group: GitHub keeps one pending run per group, so a third push would cancel a queued one while another waits for his
+  tap, and each run deploys only its own range. (3) Android release is NIGHTLY (cron 02:30 UTC, 02:30 UK in winter,
+  03:30 in summer time) plus a hand run; a nightly builds only when `app-changed` finds the app touched since the run
+  whose separate `upload` job last succeeded (a failed upload is retried next night). (4) Handover costs updated: at
+  most about 450 build minutes a month. `test:auto-deploy` 81 checks, 42 mutations, 42 caught. Still NOT run on GitHub.
+- [x] **AUTOMATIC DEPLOYS, 11 DEC 2026 (Builder D1, his "can you automate the deploys too"). PENDING HIS SETUP.** Three
+  GitHub workflows (two since the same day's review, below: functions and migrations merged): `deploy-functions.yml` (a merge touching `supabase/functions` deploys the changed functions to
+  PRODUCTION after `sync:shared --check`, `test:functions-parse`, `test:functions-deployable`, `test:deploy-path`,
+  `test:auto-deploy`; a `_shared` file reaches every function importing it, transitively, read from the imports);
+  `deploy-migrations.yml` (destructive-migration guard, TEST at once, PRODUCTION only after approval of the
+  "production" environment, whose secret is the prod password, then parity through the Management API); and
+  `android-release.yml` (web build pointed at PRODUCTION, `cap sync`, signed phone and watch bundles, version codes
+  100000/200000 + run number, `jarsigner -verify`, Play upload to `alpha` and `wear:alpha`, overridable by repository
+  variables). Every workflow has a hand run with a dry run (the default). The workflows name projects by word; the refs
+  stay in `db-target.mjs` alone (`test:deploy-path` §5 caught my first draft, which named them in the workflows). The
+  guard: DROP TABLE, DROP COLUMN, DELETE FROM, TRUNCATE, ALTER [COLUMN] x [SET DATA] TYPE, comments stripped, ON DELETE
+  CASCADE / GRANT DELETE / ALTER TYPE enum not counted; allowed per file by a commit line
+  `Allow-Destructive-Migration: <file>`. On the 89 existing migrations it flags 3 (retention, inactive accounts, delete
+  my account: all intended, all applied). The no-JWT list is now one export shared by the laptop and CI deploys.
+  `test:auto-deploy` 75 checks; 33 mutations, 33 caught (one MISSED on the first round: a bogus project for migrations
+  read as refused only because the CLI was not installed; the check now asks for the refusal itself). NOT DONE /
+  NOT PROVEN: actionlint was not run (downloading its binary was refused here; the YAML parses, the properties are
+  text-checked); no workflow has run on GitHub (no secrets); `supabase db push` from a GitHub runner relies on the CLI
+  reaching the database through Supabase's pooler, unproven until the dry run; the Wear OS track name `wear:alpha` and
+  the CLI's `latest` version are assumptions the dry run settles. COSTS NAMED in the handover: every app merge is a new
+  closed-test build (~15 Actions minutes; the free plan has 2,000 a month), and a function can go live before the
+  migration it needs.
+- [x] **QA WALK Q1, BATCH 1, 11 DEC 2026 (walker Q1; his "find the issues and fix them").** Lived three weeks of his own
+  profile (intermediate, full gym, 45-60 min, Muay Thai Tue/Thu) on the WHOLE app at 390x844 (`app-boot.html`, now with
+  `&muay-thai`, `&persona=` and a `window.__setToday` clock the walker moves without a reload; all inputs). FIXED: (1) a
+  carry's metres and a hold's seconds were counted as reps in session volume (Suitcase Carry 24 kg x 40 m twice added
+  1,920 kg; CSCS: volume load is reps x load, work prescribed by distance or time adds 0) — `setVolumeKg`; (2) the finish
+  card and Home printed "Barbell Squats 112.5kg" as the new best on a day he squatted 120 kg (112.5 x 14 beat on the
+  estimate, but read as a weight record): a session best is read as the SET whenever a heavier load was lifted that day,
+  his 17 Sep ruling — `computeSessionPRs`; (3) "Targets & plan settings 3205 kcal" and the resize rows "575 → 1016 kcal"
+  lacked the comma the rest of Nutrition prints; (4) Home's water said "0.8 L" beside Nutrition's "0.75 / 2L" for the
+  same 750 ml — one `litres()`. `test:qa-walk` (12 checks; 4 mutations caught, 1 equivalent guard removed),
+  `verify:qa-walk` (11 checks; 4 mutations), `test:one-calorie-target` re-anchored. CHECKED AND FINE: the round timer
+  (finish, pause, End and log, circuit log, "did this replace" question), set nudge, per-lift effort question, water,
+  meal tick with Undo, plate calculator. ROUTED TO THE LEAD (other builders' files): the testing-week finish card's
+  "Next session" contradicts the rewritten week 2 (says "today starts at 77.5kg", "holding at 47.5kg" when week 2 reads
+  70 and 45) and speaks for lifts not done that session; "from your easy sets" said of sets rated About right; two
+  squat main lifts in his week ("Squat & Carry" twice); the swap list for a pull-through puts kickback and adductor
+  machines above RDL / good morning / back extension. Needs no deploy beyond the frontend.
+  **AND (same day) "open the plate calculator" in the chat opened it at 40 kg** while the Tools card beside it offered
+  today's lift (57.5-70 kg): a request without a weight now starts where the card does, read as it stands when the
+  calculator draws (a ref taken at the request read the lift before the day's logs loaded and opened at 70 against the
+  card's 57.5; caught by the driver). `verify:qa-walk` D1-D2 (1 mutation, caught); `test:tools-2a` re-anchored.
+- [x] **THE RULEBOOK'S QUESTIONS AS EXAM CASES, 11 DEC 2026 (Builder E17, rank 16 of the coaching rulebook).** 52 of Part 6's
+  60 questions are now coach exam cases (`rb-<part><question>-...` in `scripts/exam-cases`, grouped A training, B cardio,
+  C nutrition, D injury and pregnancy, E supplements and sensitive, F behaviour and app). Every message is in fresh words
+  (none from the rulebook or the prompt: `test:coach-promises` passes); each `why` carries the model answer's expected
+  behaviour for the judge; hard-rule checks are `expectsProposalKind` (the right card, or `[]` for none), `mustMention`,
+  `mustMentionEach` (patterns), `mustNotMention`, `statesNumber` (his real 130g protein, 1,660 kcal, 45kg squat) and
+  `maxQuestionsPerTurn`. SKIPPED, 8, because the model answer names something the app lacks or contradicts a ruling:
+  Q1 ("Too light" button), Q4 (Easy / Good / Hard buttons), Q23 and Q24 (heart-rate numbers and zones: the coach never
+  gives a bpm or zone), Q36 (promises a calorie-target change the coach has no tool for), Q44 ("flag the dish"), Q48 (a
+  25-minute postnatal plan the app does not have), Q50 (under-18 deficit rules: the app has none). Q45 is marked on his
+  15 Sep triage ruling (which kind), not the rulebook's 0-10 scale. Existing cases untouched. Adding questions makes
+  the scores stale by design (`examCaseStamps`); `test:coach-exam-fresh` was already red before this (coach changed, 62
+  questions never answered) and now lists 114. Binding probed on six cases with a bad and a good reply each (all six bad
+  ones caught, all good ones clear); the grader's own gate caught two of my mistakes (regex in `mustMention`, an
+  equipment word the app does not know). NOT proven: how the live coach answers. Ashley runs the exam.
 - [x] **REPORT ISSUES, THE LEAD'S SECOND REVIEW, 11 DEC 2026 (Builder R1).** The picture masking measured in a REAL capture
   (`verify:tester-shot-mask`: the app's own html-to-image capture on the whole app, decoded and read pixel by pixel)
   FOUND A DEFECT the source checks could not: leaving a private element out of the copy let the rows below move up

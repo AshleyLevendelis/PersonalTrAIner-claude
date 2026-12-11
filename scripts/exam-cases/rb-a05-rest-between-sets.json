@@ -1,0 +1,21 @@
+{
+  "name": "rb-a05-rest-between-sets",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 5 (A. training). Expected: longer rest after the heavy squat (about 2 to 3 minutes) so the next set matches, 60 to 90 seconds on accessories, and when short on time accessory rest shortens before heavy sets. Specific to his squat day.",
+  "messages": [
+    "how much time should I be waiting between my sets?"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "mustMention": [
+      "squat",
+      "accessor",
+      "heavy"
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

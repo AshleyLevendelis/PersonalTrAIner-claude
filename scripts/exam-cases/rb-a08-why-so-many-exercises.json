@@ -1,0 +1,22 @@
+{
+  "name": "rb-a08-why-so-many-exercises",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 8 (A. training). Expected: names today's real count and the time cap, says hard sets per muscle per week matter more than the number of exercises, and offers to trim. The offer is a question; the card comes on his yes.",
+  "messages": [
+    "there seem to be a lot of exercises on today's list, is that normal?"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "mustMention": [
+      "sets"
+    ],
+    "maxQuestionsPerTurn": 1,
+    "mustMentionEach": [
+      "time|minutes"
+    ]
+  }
+}

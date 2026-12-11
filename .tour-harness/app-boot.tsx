@@ -120,6 +120,12 @@ setDevClockOverride(PROFILE_ID, ANCHOR_ISO)
   setDevClockOverride(PROFILE_ID, next, time)
   return next
 }
+// A WALKER LIVES THROUGH WEEKS (QA walk, 11 Dec 2026): it asks the page to stand on any day, without a reload (the
+// database lives in the page). The page still owns the clock; the driver names the day.
+;(window as unknown as { __setToday: (iso: string, time?: string) => string }).__setToday = (iso: string, time?: string) => {
+  setDevClockOverride(PROFILE_ID, iso, time)
+  return iso
+}
 // ?chat-stale-offer: a LONGER conversation from yesterday (24 messages, more than the chat's first page of 20, so the
 // phone's own copy is what shows) in which an offer of the coach's was left untapped (an INPUT: he tapped neither
 // Apply nor Not now). The phone keeps that card as it last drew it, as every phone does.
@@ -142,6 +148,18 @@ try {
   localStorage.setItem('fitplan_last_tab', 'dashboard')
 } catch { /* a page without storage boots as a new phone, which a driver will see */ }
 
+// THE QA WALKER'S PEOPLE (11 Dec 2026): setup answers only, each a person a real coach would meet.
+const PERSONA = new URLSearchParams(location.search).get('persona')
+const PERSONAS: Record<string, Record<string, unknown>> = {
+  'home-beginner': { display_name: 'Jo', gender: 'female', age: 34, weight_kg: 68, height_cm: 165, training_experience: 'beginner',
+    equipment_access: 'home_gym', training_style: 'hybrid', fitness_goal: 'fat_loss', session_duration_preference: '30-45' },
+  'older-novice': { display_name: 'Pat', gender: 'male', age: 64, weight_kg: 84, height_cm: 175, training_experience: 'novice',
+    equipment_access: 'full_gym', fitness_goal: 'functional', session_duration_preference: '45-60' },
+  'pregnant': { display_name: 'Mia', gender: 'female', age: 31, weight_kg: 66, height_cm: 168, training_experience: 'intermediate',
+    equipment_access: 'full_gym', fitness_goal: 'functional', health_conditions: ['pregnancy'], session_duration_preference: '45-60' },
+  'short': { display_name: 'Ravi', gender: 'male', age: 41, weight_kg: 77, height_cm: 180, training_experience: 'intermediate',
+    equipment_access: 'full_gym', fitness_goal: 'hypertrophy', session_duration_preference: '20-30' },
+}
 const profileRow = {
   id: PROFILE_ID, owner_id: USER_ID, display_name: 'Sam',
   age: 30, gender: 'male', height_cm: 178, weight_kg: 80, activity_level: 'moderate',
@@ -155,12 +173,18 @@ const profileRow = {
   training_days: DAYS.map((day, i) => ({ day, available: (RUNNING_GOAL ? [0, 1, 3, 5] : CARDIO_DAY ? [0, 1, 3, 5] : TRAIN_TODAY ? [1, 3, 4, 5] : [1, 2, 4, 5]).includes(i) })),
   ...(RUNNING_GOAL ? { running_goal: '5k' } : {}),
   ...(CARDIO_DAY ? { cardio_days_per_week: 2 } : {}),
-  weekly_schedule: {}, dietary_preferences: [], concurrent_activities: [], exercise_exclusions: [],
+  weekly_schedule: {}, dietary_preferences: [], exercise_exclusions: [],
+  // ?muay-thai: Muay Thai on Tuesday and Thursday evenings (an INPUT, Ashley's own sport), for the QA walker.
+  concurrent_activities: new URLSearchParams(location.search).has('muay-thai')
+    ? [{ name: 'Muay Thai', intensity: 0.8, days: ['Tuesday', 'Thursday'], movement_demands: ['striking', 'conditioning'], timeOfDay: 'evening' }]
+    : [],
   macro_calculation_mode: 'STANDARD_STATIC', coaching_persona: 'supportive', recovery_capacity: 'moderate',
   conditioning_preference: NO_CARDIO ? 'avoid' : 'tolerate', created_at: created,
   bmr: 1800, tdee: 2500, calorie_target: 2700, protein_g: 160, carbs_g: 320, fat_g: 80,
   ...(SETUP_TYPO ? { weight_kg: 187 } : {}),
   ...(KNEE_INJURY ? { injuries: ['knee'] } : {}),
+  // ?persona=: the QA walker's people (INPUTS only: who they are and what they answered at setup), 11 Dec 2026.
+  ...(PERSONA ? PERSONAS[PERSONA] ?? {} : {}),
 }
 
 // The plan the app's own generator makes for this profile, seeded so a re-run is comparable.

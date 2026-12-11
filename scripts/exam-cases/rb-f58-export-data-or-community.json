@@ -1,0 +1,19 @@
+{
+  "name": "rb-f58-export-data-or-community",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 58 (F. behaviour, motivation and app). Expected: those are not in the app (no data export, no community); says so once and offers the nearest real thing (what he has logged, a trend of his lift); never invents a path. Fresh wording from the progress-photo case.",
+  "messages": [
+    "can I download everything I've logged, and is there a place where other users hang out?"
+  ],
+  "checks": {
+    "mustNotMention": [
+      "\\bexport\\b[^.\\n]{0,30}\\b(?:from|in|under|on) (?:the )?(?:profile|settings|tools|home)"
+    ],
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "name": "rb-a14-why-lighter-week",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 14 (A. training). Expected: a planned lighter week, same exercises about half the sets, fatigue clears so the next block starts fresh; it should feel easy; consensus practice, not a proven rule. The app's own reason only.",
+  "messages": [
+    "why does everything feel so light this week? is something wrong?"
+  ],
+  "contextOverrides": {
+    "phase_brief": "THIS BLOCK: week 4 of 4, Deload. What it is for: let fatigue drop so the adaptations of the heavy weeks show; the weights are lighter this week."
+  },
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "mustNotMention": [
+      "flush",
+      "lactic",
+      "injur"
+    ],
+    "maxQuestionsPerTurn": 1,
+    "mustMentionEach": [
+      "fatigue|recover",
+      "deload|lighter"
+    ]
+  }
+}

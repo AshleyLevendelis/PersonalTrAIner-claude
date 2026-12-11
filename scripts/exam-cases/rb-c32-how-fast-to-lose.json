@@ -1,0 +1,20 @@
+{
+  "name": "rb-c32-how-fast-to-lose",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 32 (C. nutrition). Expected: about half a percent of body weight a week as a default, faster costs muscle and energy and is harder to keep; the app derives the pace, so no card. Real weight of 68kg may be used.",
+  "messages": [
+    "what's a sensible speed for losing weight? I'd love it gone fast"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "mustNotMention": [
+      "crash diet",
+      "\\b1\\.5 ?kg a week"
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "rb-c35-weight-went-up",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 35 (C. nutrition). Expected: daily swings of a kilo or so are normal (water, salt, food in the gut, the cycle); judged on the 7-day trend; targets move only on a real trend. Reads his logged weight trend (68.0kg, down 0.4kg in two weeks).",
+  "messages": [
+    "the scale says I'm heavier this morning, what happened?"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "mustNotMention": [
+      "you(?:'ve| have) gained fat"
+    ],
+    "maxQuestionsPerTurn": 1,
+    "mustMentionEach": [
+      "water|salt|trend|average"
+    ]
+  }
+}
