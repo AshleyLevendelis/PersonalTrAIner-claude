@@ -6757,13 +6757,15 @@ let buildingRecoveryReference = false
 function trimLowRecoveryWeek(days: WorkoutDay[], profile: UserProfile, exclusions: string[], required: Set<string>, trace: ConstraintTrace): WorkoutDay[] {
   if (buildingRecoveryReference || effectiveRecoveryCapacity(profile) !== 'low' || isStartingOut(profile)) return days
   // The same person at high recovery, on its own fixed random stream so this plan's own draws are untouched.
-  const highProfile: UserProfile = { ...profile, recovery_capacity: 'high' }
+  // ...at HIGH recovery effectively, whatever made this one low (a stated low, or a hard sport's notch): its sports kept
+  // on the schedule but out of the notch, so a notch-made low and a stated low are weighed against the same week.
+  const highProfile: UserProfile = { ...profile, recovery_capacity: 'high', concurrent_activities: (profile.concurrent_activities ?? []).map(a => ({ ...a, keep_full_volume: true })) }
   const saved = randomSource
   buildingRecoveryReference = true
   let reference: WorkoutDay[]
   try { randomSource = seededRngFromKey('low-recovery-reference'); reference = generateExercisePlan(highProfile, exclusions).plan }
   finally { randomSource = saved; buildingRecoveryReference = false }
-  const ratio = RECOVERY_SET_MULTIPLIER.low / RECOVERY_SET_MULTIPLIER[effectiveRecoveryCapacity(highProfile)]
+  const ratio = RECOVERY_SET_MULTIPLIER.low / RECOVERY_SET_MULTIPLIER.high
   // Aimed at 0.93 of the ratio: the reference is weighed at its loading floor, and a high-recovery week fills its time
   // with extra items that week 1 then carries at 2 sets, so the proxy overstates it (measured: 0.75 of the proxy landed
   // at 0.79-0.86 of the real week on a quarter of the grid).
@@ -6793,11 +6795,10 @@ function trimLowRecoveryWeek(days: WorkoutDay[], profile: UserProfile, exclusion
         // trained twice a week is the frequency standard; low recovery gives up the third and later exposures).
         const onDay = entries.some((o, j) => j !== i && !!o && o.mechanics_tier !== 'primer' && group(o.movement_pattern) === group(e.movement_pattern))
         const elsewhere = out.reduce((n, od, k) => n + (k === di ? 0 : od.exercises.filter(x => { const y = findEntry(x.name); return !!y && y.mechanics_tier !== 'primer' && group(y.movement_pattern) === group(e.movement_pattern) }).length), 0)
-        if (!onDay && elsewhere < 2) return
-        // ...and never the lift the day's movement-prep drill was chosen for (warmupSuitsDay, 4 Dec 2026: a prep drill
-        // suits the day's own lifts): with it gone the drill would prepare a pattern the day no longer trains.
-        const left = dayLiftPatterns(d.exercises.filter((_, j) => j !== i).map(x => x.name))
-        if (entries.some((o, j) => j !== i && !!o && o.mechanics_tier === 'primer' && !isIndicatedFor(o, flagged) && warmupSuitsDay(o, dayLiftPatterns(d.exercises.map(x => x.name))) && !warmupSuitsDay(o, left))) return
+        // (The big patterns only: an isolation lift is the first thing a coach gives up for recovery, whatever else trains
+        // that muscle this week.)
+        const MAJOR = ['horizontal_push', 'horizontal_pull', 'knee_dominant', 'hip_hinge', 'single_leg', 'carry']
+        if (MAJOR.includes(group(e.movement_pattern) ?? '') && !onDay && elsewhere < 2) return
         candidates.push({ di, i, iso: e.mechanics_tier === 'tier3_isolation' ? 0 : 1, setsOnDay })
       })
     })

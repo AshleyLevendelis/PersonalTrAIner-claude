@@ -173,8 +173,11 @@ console.log('\n5b. A rebuild picks a warm-up for the day\'s lifts, not for the d
 {
   const { rebuildDayAroundMainLift } = await import('../src/lib/session-rebuild')
   const plan = quiet(() => { setRandomSource(seededRngFromKey('warmup-rebuild')); try { return generateMesocycle(base) } finally { resetRandomSource() } })
-  const wk = plan.find(w => !w.is_deload && !w.isCalibrationWeek && w.days.some(d => dayLiftPatterns(d.exercises.map(x => x.name)).includes('knee_dominant') && !dayLiftPatterns(d.exercises.map(x => x.name)).some(p => /pull/.test(p))))
-  const legDayRow = wk?.days.find(d => dayLiftPatterns(d.exercises.map(x => x.name)).includes('knee_dominant') && !dayLiftPatterns(d.exercises.map(x => x.name)).some(p => /pull/.test(p)))
+  // A pure leg day: no pull and (since 11 Dec 2026, when the low-recovery trim changed this plan's days) no press either,
+  // so a pulling or pressing drill cannot be a fair choice for it.
+  const isLegDay = (d: { exercises: { name: string }[] }) => { const pats = dayLiftPatterns(d.exercises.map(x => x.name)); return pats.includes('knee_dominant') && !pats.some(p => /pull|push/.test(p)) }
+  const wk = plan.find(w => !w.is_deload && !w.isCalibrationWeek && w.days.some(isLegDay))
+  const legDayRow = wk?.days.find(isLegDay)
   // INPUT: the leg day's warm-up slot holds a PULL day's drill (Band Pull-Aparts), as an old plan could.
   const pi = legDayRow ? legDayRow.exercises.findIndex(x => getExerciseEntry(x.name)?.mechanics_tier === 'primer') : -1
   if (legDayRow && pi >= 0) legDayRow.exercises[pi] = { ...legDayRow.exercises[pi], name: 'Band Pull-Aparts' }

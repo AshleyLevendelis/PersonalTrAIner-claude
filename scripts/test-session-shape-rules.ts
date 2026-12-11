@@ -80,6 +80,23 @@ check('2d2. low recovery\'s week is about three quarters of high\'s at 45-60: me
 // ...by whole exercises (the plan's trace says so), and never the main lift.
 const lowTrace = quiet(() => { setRandomSource(seededRngFromKey('shape|r1')); try { return generateExercisePlan(base({ recovery: 'low' } as never)) } finally { resetRandomSource() } })
 const droppedForRecovery = lowTrace.constraint_trace.structure_adjusted.filter(t => /low recovery trains about three quarters/.test(t.reason)).map(t => t.exercise)
+// ...and never out of the push:pull band the week's balance pass holds (pulling 1 to 1.5 times pushing): a press dropped
+// from a balanced week had left his own week pull-heavy, and the balance pass then thinned rows to 2 sets. Read on the
+// people whose trim took a press or a pull (the check binds only if some did).
+const PUSHP = ['horizontal_push', 'vertical_push'], PULLP = ['horizontal_pull', 'vertical_pull']
+let tookPressOrPull = 0
+const outOfBand: string[] = []
+for (const eq of ['full_gym', 'home_gym', 'minimalist', 'bodyweight']) for (const st of ['functional', 'hybrid', 'combat']) for (const ex of ['novice', 'advanced']) {
+  const key = `shape|band|${eq}|${st}|${ex}`
+  const res = quiet(() => { setRandomSource(seededRngFromKey(key)); try { return generateExercisePlan(base({ recovery: 'low', equipment: eq, style: st, experience: ex } as never)) } finally { resetRandomSource() } })
+  const dropped = res.constraint_trace.structure_adjusted.filter(t => /low recovery trains about three quarters/.test(t.reason)).map(t => getExerciseEntry(t.exercise)?.movement_pattern ?? '')
+  if (!dropped.some(p => PUSHP.includes(p) || PULLP.includes(p))) continue
+  tookPressOrPull++
+  const sum = (ps: string[]) => res.plan.reduce((n, d) => n + d.exercises.reduce((a, e) => { const en = getExerciseEntry(e.name); return a + (en && en.mechanics_tier !== 'primer' && ps.includes(en.movement_pattern) ? Math.max(e.sets, en.mechanics_tier === 'tier3_isolation' || en.mechanics_tier === 'tier2_compound' ? 3 : e.sets) : 0) }, 0), 0)
+  const push = sum(PUSHP), pull = sum(PULLP)
+  if (!(push <= pull && pull <= push * 1.5)) outOfBand.push(`${key} push ${push} pull ${pull}`)
+}
+check('2d4. a press or pull the trim takes leaves pulling 1 to 1.5 times pushing', tookPressOrPull > 0 && outOfBand.length === 0, { tookPressOrPull, outOfBand })
 check('2d3. ...by dropping whole exercises (said in the plan\'s trace), never a main lift', droppedForRecovery.length > 0
   && droppedForRecovery.every(n => { const en = getExerciseEntry(n); return !!en && getVolumeRole(en) !== 'main' && en.mechanics_tier !== 'tier1_compound' }), droppedForRecovery)
 // THE SELECTION'S CAP, read as the median day: a later balance pass (a pull added to a pressing week, a thin day's trunk

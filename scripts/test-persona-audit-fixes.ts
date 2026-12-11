@@ -50,7 +50,9 @@ for (const i of [0, 35, 46]) {
   const { p, m } = audited(i)
   const missing = m.filter(w => !w.is_deload && !w.days.some(d => d.recommendedCardio)).map(w => w.week_number)
   check(`audit person #${i} (${p.training_experience}, ${p.session_duration_preference}, recovery ${p.recovery_capacity}): conditioning every loading week (it had none)`, missing.length === 0, missing)
-  check(`...as its own session, never added onto a lifting session`, m[0].days.some(d => d.recommendedCardio?.timing === 'independent_session') && m.every(w => w.days.every(d => d.recommendedCardio?.timing !== 'post_session')), m[0].days.map(d => d.recommendedCardio?.timing))
+  // An optional mobility close-out (is_filler) on a short day is not conditioning: since 11 Dec 2026 a low-recovery day is
+  // shorter and its spare time is offered as exactly that (the lead's ruling).
+  check(`...as its own session, never added onto a lifting session`, m[0].days.some(d => d.recommendedCardio?.timing === 'independent_session') && m.every(w => w.days.every(d => d.recommendedCardio?.timing !== 'post_session' || (d.recommendedCardio as { is_filler?: boolean }).is_filler === true)), m[0].days.map(d => d.recommendedCardio?.timing))
 }
 const hyp = planOf(someone({ fitness_goal: 'hypertrophy', training_experience: 'beginner', session_duration_preference: '30-45', conditioning_preference: 'avoid' }, ['Monday', 'Wednesday', 'Friday']), 'pahyp')
 check('a muscle-gain beginner who avoids cardio is not handed one (the goal and the answer decide, not this rule)', !hyp[0].days.some(d => d.recommendedCardio?.timing === 'independent_session'), hyp[0].days.map(d => d.recommendedCardio))
