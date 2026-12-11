@@ -270,8 +270,10 @@ console.log('\n1. The libraries are cached separately from the app')
   // unit): 535 -> 540. MEASURED 532 on main 6e2837a the same day (3 left), 535 with it.
   // MOVED 10 Dec 2026 by the round-25 integrator (Builder E15: E15 + E14 + E16 + W7 merged on main 82be4bb): MEASURED 539 on
   // the merged tree, so set to 544 (the lead's rule for this round: measured plus about 5).
-  headroom('a deploy re-downloads', appGzip, 544, 'kB gzipped')
-  check(`a deploy re-downloads ${appGzip} kB gzipped, under 544`, appGzip < 544, appGzip)
+  // MOVED 11 Dec 2026 by Builder B4 (the weight and session fixes: the progression rules, the cool-down, the zone line
+  // and the capped reps on today's card): MEASURED 544 at 7efc218, so 549 (the lead's rule: measured plus about 5).
+  headroom('a deploy re-downloads', appGzip, 549, 'kB gzipped')
+  check(`a deploy re-downloads ${appGzip} kB gzipped, under 549`, appGzip < 549, appGzip)
 }
 
 console.log('\n2. Two screens no ordinary load needs are not in it')
@@ -603,7 +605,8 @@ console.log('\n3. Nothing has crept back up')
   // so 1817 -> 1822.
   // MOVED 10 Dec 2026 by the round-25 integrator (Builder E15: E15 + E14 + E16 + W7 merged on main 82be4bb): MEASURED 1823 on
   // the merged tree, so set to 1828 (the lead's rule for this round: measured plus about 5).
-  const APP_CHUNK_BUDGET_KB = 1828
+  // MOVED 11 Dec 2026 by Builder B4 (the weight and session fixes): MEASURED 1838 at 7efc218 (1823 on main before), so 1843.
+  const APP_CHUNK_BUDGET_KB = 1843
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1052,7 +1055,8 @@ console.log('\n3. Nothing has crept back up')
   // so 4031 -> 4038.
   // MOVED 10 Dec 2026 by the round-25 integrator (Builder E15: E15 + E14 + E16 + W7 merged on main 82be4bb): MEASURED 4055 on
   // the merged tree, so set to 4060 (the lead's rule for this round: measured plus about 5).
-  const TOTAL_BUDGET_KB = 4060
+  // MOVED 11 Dec 2026 by Builder B4 (the weight and session fixes): MEASURED 4073 at 7efc218, so 4078.
+  const TOTAL_BUDGET_KB = 4078
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

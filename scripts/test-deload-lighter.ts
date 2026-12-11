@@ -104,6 +104,18 @@ function blockPairs(weeks: MesocycleWeek[]) {
 }
 
 // ---------------------------------------------------------------------------
+// SCAN=1 re-derives the fixtures below: every bodyweight, low-recovery plan in the grid, printing the keys whose block
+// pairs are the dead-end case (no loaded row, sets already at the floor).
+if (process.env.SCAN === '1') {
+  const hits: string[] = []
+  for (const key of combos.keys()) {
+    if (!key.startsWith('bodyweight|') || !key.includes('|low|')) continue
+    const n = blockPairs(plan(key)).filter(p => p.before.loadedRows === 0 && p.deload.sets >= p.before.sets).length
+    if (n > 0) hits.push(`${key} (${n})`)
+  }
+  console.log(`SCAN: ${hits.length} keys\n${hits.join('\n')}`)
+  process.exit(0)
+}
 console.log('\n[1] The profiles the measurement named')
 // ---------------------------------------------------------------------------
 {
