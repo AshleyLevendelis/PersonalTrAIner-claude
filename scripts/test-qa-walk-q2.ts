@@ -209,6 +209,20 @@ const kept = aroundEatenLine({ kind: 'kept', deltaKcal: 1250, miss: null } as ne
 check('...and so does the eaten-around line ("1,250 kcal over")', /1,250 kcal over/.test(kept ?? ''), kept)
 check('a resized meal\'s sizes group too ("1,020 → 1,105 kcal")', /1,020 → 1,105 kcal/.test(swapKnockOnLine({ slot: 'dinner', kind: 'size', from: null, to: 'Chilli', fromKcal: 1020, toKcal: 1105 })))
 
+// ---------------------------------------------------------------------------
+console.log('\n[11] TWO MEALS A DAY: A DINNER SWAPPED WITH ANOTHER DAY KEEPS THE LUNCH')
+// Lunch and dinner only (breakfast skipped, no snacks), the plan beginning today. Today's dinner swapped with
+// Friday's: both meals were fixed, the hold had nothing to do, and the fallback re-searched today's lunch.
+const two2 = { lunch: pools.lunch!, dinner: pools.dinner! }
+const twoTargets = { calories: 1300, protein: 100, carbs: 140, fat: 30 }
+const twoShape = { mealsPerDay: 2, includeSnacks: false, skipBreakfast: true, firstDay: start }
+const twoWeek = serveDates({ dates, pools: two2, targets: twoTargets, shape: twoShape })
+const tDin = twoWeek[0].day.chosen.dinner!, fDin = twoWeek[2].day.chosen.dinner!
+check('the case binds: the two dinners differ', tDin.name !== fDin.name, [tDin.name, fDin.name])
+const twoSwapped = serveDates({ dates, pools: two2, targets: twoTargets, shape: twoShape, pinsByDate: { [start]: { dinner: fDin }, [fri]: { dinner: tDin } } })
+check('today\'s lunch is the one he saw', twoSwapped[0].day.chosen.lunch?.name === twoWeek[0].day.chosen.lunch?.name, [twoWeek[0].day.chosen.lunch?.name, twoSwapped[0].day.chosen.lunch?.name])
+check('...and today\'s dinner is Friday\'s', twoSwapped[0].day.chosen.dinner?.name === fDin.name, twoSwapped[0].day.chosen.dinner?.name)
+
 console.log(`\n${ran} checks ran.`)
 if (failures > 0) { console.log(`qa-walk-q2: ${failures} FAILED`); process.exit(1) }
 console.log('qa-walk-q2: all checks passed')

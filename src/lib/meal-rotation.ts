@@ -749,6 +749,17 @@ export function assembleRotationDay(
         ? holdAroundPins({ planned: plannedDay, fixed: { ...seenFixed, ...pins }, targets, keepSizes: opts.keepHeldSizes })
         // The day without his pins was the search's own answer (nothing could hold): its dishes are what he saw.
         : holdAroundPins({ planned: unpinned, fixed: { ...away, ...pins }, targets, keepSizes: opts.keepHeldSizes })
+      // EVERY MEAL FIXED, NOTHING LEFT TO HOLD (QA walk Q2, 11 Dec 2026): on two meals a day the lunch he saw and the
+      // dinner he pinned are the whole day, so the hold had nothing to do, returned nothing, and the fallback below
+      // re-searched the day with his pin: today's Tuna pasta became a Turkey wrap when he swapped the dinner.
+      const whole = seen ? { ...seenFixed, ...pins } : null
+      if (!held && whole && (Object.keys(day.chosen) as MealSlotName[]).every(s => whole[s])) {
+        const chosen = Object.fromEntries((Object.keys(day.chosen) as MealSlotName[]).map(s => [s, whole[s]!])) as Partial<Record<MealSlotName, PoolOption>>
+        const totals = (Object.values(chosen) as PoolOption[]).reduce((a, o) => ({
+          calories: a.calories + o.macros.calories, protein: a.protein + o.macros.protein, carbs: a.carbs + o.macros.carbs, fat: a.fat + o.macros.fat,
+        }), { calories: 0, protein: 0, carbs: 0, fat: 0 })
+        held = { ...day, chosen, totals, withinTolerance: dayVerdict(totals, targets).onTarget }
+      }
     }
     if (!held) held = holdWith(pins, day)?.held ?? null
     if (held) day = held
