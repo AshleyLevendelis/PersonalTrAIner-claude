@@ -10,7 +10,7 @@
 
 import { lookupIngredient } from '@/lib/food-db'
 import type { GroceryItemRow, GroceryCategory, MealRef } from '@/lib/grocery-store'
-import { weekdayShort, weekdayLong, dayOfMonth } from '@/lib/day-labels'
+import { weekdayShort, weekdayLong, dayOfMonth, dayAndMonth } from '@/lib/day-labels'
 
 /**
  * What each aisle is called — one table, read by the list and by the coach's
@@ -364,7 +364,7 @@ export function coverageShortOfHorizon(dates: readonly string[], horizonDays: nu
 
 /** "Fri 18 Sep", or a run: "Fri 18 to Sun 20 Sep", "Mon 28 Sep to Sun 4 Oct". */
 function runLabel(from: string, to: string): string {
-  const month = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' })
+  const month = (d: string) => dayAndMonth(d).split(' ')[1] ?? ''
   const head = (d: string) => `${weekdayShort(d)} ${dayOfMonth(d)}`
   if (from === to) return `${head(from)} ${month(from)}`
   return month(from) === month(to) ? `${head(from)} to ${head(to)} ${month(to)}` : `${head(from)} ${month(from)} to ${head(to)} ${month(to)}`

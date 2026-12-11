@@ -21,6 +21,7 @@
 // at random. They join the group before them when the sender matches, and
 // they never move the day.
 // ---------------------------------------------------------------------------
+import { shortDateOf } from './day-labels'
 
 const GROUP_WINDOW_MS = 5 * 60_000
 
@@ -50,10 +51,7 @@ export function dayLabel(d: Date, now: Date): string {
   const days = Math.round((startOf(now) - startOf(d)) / 86_400_000)
   if (days === 0) return 'Today'
   if (days === 1) return 'Yesterday'
-  return d.toLocaleDateString('en-GB', {
-    weekday: 'short', day: 'numeric', month: 'short',
-    ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}),
-  })
+  return shortDateOf(d, { year: d.getFullYear() !== now.getFullYear() })
 }
 
 /** The same clock format the app's own "logged at" times use. */

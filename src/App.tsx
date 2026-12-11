@@ -1,3 +1,4 @@
+import { shortDateOf } from '@/lib/day-labels'
 import { likeClash } from '@/lib/named-food-clash'
 import { TOUR_OPENS, useTourStage, replayAppTour } from '@/lib/tour-stage'
 import { forgetAllScreenEdits } from '@/lib/screen-edit-undo'
@@ -4119,7 +4120,7 @@ function App() {
               {activeAdaptationsForReset.map(a => (
                 <p key={a.id}>
                   You have an active {a.kind === 'injury' ? `${a.injury_code?.replace('_', ' ')} adaptation` : 'equipment adaptation'} running
-                  until {new Date(a.expires_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} — starting a new plan won't carry this over.
+                  until {shortDateOf(new Date(a.expires_at), { weekday: false })} — starting a new plan won't carry this over.
                 </p>
               ))}
             </div>

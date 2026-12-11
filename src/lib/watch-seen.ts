@@ -3,6 +3,7 @@
 // sheet on Profile says it, so somebody who installed it can see the two are talking. Written by the watch bridge
 // whenever the watch sends anything; on this phone only, never sent anywhere.
 // ---------------------------------------------------------------------------
+import { shortDateOf } from './day-labels'
 
 const KEY = 'watch_last_seen_v1'
 
@@ -27,6 +28,6 @@ export function watchSeenLine(seen: number | null, now: number = Date.now()): st
   const d = new Date(seen)
   const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
   const sameDay = new Date(now).toDateString() === d.toDateString()
-  const day = sameDay ? 'today' : `on ${d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}`
+  const day = sameDay ? 'today' : `on ${shortDateOf(d)}`
   return `Last heard from your watch ${day} at ${time}.`
 }

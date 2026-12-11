@@ -22,6 +22,7 @@ import { healthConditionLine, HEALTH_CONDITION_OPTIONS } from '../src/lib/health
 import { pickerUnits, amountUnits, costFood, defaultAmount } from '../src/lib/food-quick-log'
 import { eligibleCoachTips } from '../src/lib/coach-tips'
 import { computeWeightTrend } from '../src/lib/weight-trend'
+import { shortDate, dayAndMonth as dayMonthLabel, datedWithYear, shortDateOf } from '../src/lib/day-labels'
 import { join } from 'path'
 
 let failures = 0
@@ -222,6 +223,23 @@ check('the case binds: the two dinners differ', tDin.name !== fDin.name, [tDin.n
 const twoSwapped = serveDates({ dates, pools: two2, targets: twoTargets, shape: twoShape, pinsByDate: { [start]: { dinner: fDin }, [fri]: { dinner: tDin } } })
 check('today\'s lunch is the one he saw', twoSwapped[0].day.chosen.lunch?.name === twoWeek[0].day.chosen.lunch?.name, [twoWeek[0].day.chosen.lunch?.name, twoSwapped[0].day.chosen.lunch?.name])
 check('...and today\'s dinner is Friday\'s', twoSwapped[0].day.chosen.dinner?.name === fDin.name, twoSwapped[0].day.chosen.dinner?.name)
+
+// ---------------------------------------------------------------------------
+console.log('\n[12] ONE SHORT MONTH EVERYWHERE: "Wed 16 Sep", never "Sept"')
+// Profile's pause line and the Exercise week read "Wed 16 Sept" (the browser's en-GB), the rebuild card "Wed 16 Sep".
+check('a stored date reads "Wed 16 Sep"', shortDate('2026-09-16') === 'Wed 16 Sep', shortDate('2026-09-16'))
+check('..."16 Sep" and "16 Sep 2026" too', dayMonthLabel('2026-09-16') === '16 Sep' && datedWithYear('2026-09-16') === '16 Sep 2026', [dayMonthLabel('2026-09-16'), datedWithYear('2026-09-16')])
+check('a moment reads the same ("Wed 16 Sep", "16 Sep")', shortDateOf(new Date(2026, 8, 16, 18, 30)) === 'Wed 16 Sep' && shortDateOf(new Date(2026, 8, 16), { weekday: false }) === '16 Sep')
+const localeMonths: string[] = []
+const wrongLists: string[] = []
+for (const f of files) {
+  const t = strip(readFileSync(f, 'utf8'))
+  if (/toLocale(Date)?String\([^)]*month:\s*['"]short['"]/.test(t)) localeMonths.push(f.replace(process.cwd() + '/', ''))
+  for (const m of t.matchAll(/\[\s*'Jan',\s*'Feb'[^\]]*\]/g)) if (!/'Sep'/.test(m[0])) wrongLists.push(f.replace(process.cwd() + '/', ''))
+}
+check('no screen asks the browser for a short month ("Sept" in newer browsers)', localeMonths.length === 0, localeMonths)
+check('every month list written in the app says "Sep"', wrongLists.length === 0, wrongLists)
+check('...and the detector fires on the shape that shipped', /toLocale(Date)?String\([^)]*month:\s*['"]short['"]/.test("d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })"))
 
 console.log(`\n${ran} checks ran.`)
 if (failures > 0) { console.log(`qa-walk-q2: ${failures} FAILED`); process.exit(1) }
