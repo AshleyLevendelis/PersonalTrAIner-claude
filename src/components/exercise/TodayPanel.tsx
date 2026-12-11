@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState, Suspense } from 'react'
 import { takeRequestedExerciseDate, tabHash } from '@/lib/app-route'
 import { prescribedRepsHigh } from '@/lib/set-plausibility'
 import { lazyWithReload } from '@/lib/chunk-reload'
-import { sessionSetCount, shortOfPlan } from '@/lib/session-count'
+import { dayShortOfPlan, sessionSetCount } from '@/lib/session-count'
 import { ChevronRight, Clock, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
@@ -536,7 +536,7 @@ export function TodayPanel({
   // is no date being borrowed.
   const todayCell = borrowedDayName || tourPracticeDay ? undefined : weekTrain.days.find(d => d.date === today)
   // The same count the strips and the coach use (session-count.ts).
-  const finishedShort = shortOfPlan(sessionSetCount(todayCell?.session, todayCell?.workingLogs))
+  const finishedShort = dayShortOfPlan(todayCell?.session, todayCell?.workingLogs, todayCell?.cardioLogs)
   // `session` is the moved-in session on the receiving end of a move, the
   // plan's own row on an ordinary day, and null on the ORIGIN of a move — and
   // on the origin it stays null. The first version let the plan lookup put the

@@ -227,6 +227,14 @@ export interface ReportEmailDeps {
   /** The digest's read: every tester event created since this time. Absent: the digest cannot run. */
   readEvents?: (sinceIso: string) => Promise<DigestEvent[] | null>
   now?: () => Date
+  /** Files the report as a GitHub issue (_shared/report-issue.ts, his ruling 11 Dec 2026). Runs AFTER the email, whether
+   *  or not the email went, and its result never changes the answer the database gets. Absent: no issue step. */
+  fileIssue?: (kind: 'tester_report' | 'coach_reply', record: Record<string, unknown>) => Promise<{ result: string; issue?: number | null; why?: string }>
+  /** Lets the issue step run after the answer goes back (EdgeRuntime.waitUntil), so the database is never kept waiting.
+   *  Absent: the step runs before the answer. */
+  defer?: (work: Promise<unknown>) => void
+  /** The nightly purge (kind "purge_issues"): deletes the GitHub copies of reports that have been deleted. Absent: not set up. */
+  purgeIssues?: () => Promise<{ status: number; result: string }>
 }
 
 /** One call from the database. Returns the HTTP status and a short word for the log. */
@@ -236,8 +244,12 @@ export async function handleReportEmail(
   deps: ReportEmailDeps,
 ): Promise<{ status: number; result: string }> {
   if (!deps.secret || headerSecret !== deps.secret) return { status: 401, result: 'refused' }
-  if (!deps.apiKey || !deps.to) return { status: 503, result: 'not set up' }
+  const mailReady = !!deps.apiKey && !!deps.to
   const kind = (body as { kind?: string } | null)?.kind
+  if (kind === 'purge_issues') return deps.purgeIssues ? await deps.purgeIssues().catch(() => ({ status: 502, result: 'purge failed' })) : { status: 503, result: 'not set up' }
+  const isReport = kind !== 'digest' && kind !== 'inactive_warning'
+  // A report goes on to GitHub even when the email is not set up; everything else is email only.
+  if (!mailReady && !(isReport && deps.fileIssue)) return { status: 503, result: 'not set up' }
   let mail: { subject: string; text: string; attachments?: { filename: string; content: string }[] } | null
   if (kind === 'digest') {
     if (!deps.readEvents) return { status: 503, result: 'not set up' }
@@ -267,13 +279,30 @@ export async function handleReportEmail(
     mail = record ? buildReportEmail(record) : null
     if (!mail) return { status: 400, result: 'not a report' }
   }
-  const res = await deps.send({
-    url: 'https://api.resend.com/emails',
-    init: {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${deps.apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: deps.from, to: [deps.to], subject: mail.subject, text: mail.text, ...(mail.attachments ? { attachments: mail.attachments } : {}) }),
-    },
-  })
-  return res.ok ? { status: 200, result: 'sent' } : { status: 502, result: `mail service said ${res.status}` }
+  let out: { status: number; result: string } = { status: 200, result: 'email not set up' }
+  if (mailReady) {
+    const res = await deps.send({
+      url: 'https://api.resend.com/emails',
+      init: {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${deps.apiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ from: deps.from, to: [deps.to], subject: mail.subject, text: mail.text, ...(mail.attachments ? { attachments: mail.attachments } : {}) }),
+      },
+    }).catch(() => ({ ok: false, status: 0 }))
+    out = res.ok ? { status: 200, result: 'sent' } : { status: 502, result: `mail service said ${res.status}` }
+  }
+  // THE GITHUB ISSUE, after the email and never instead of it. Its failure is logged, never raised.
+  if (isReport && deps.fileIssue) {
+    const record = ((body as { record?: Record<string, unknown> } | null)?.record ?? {}) as Record<string, unknown>
+    const work = deps.fileIssue(kind === 'tester_report' ? 'tester_report' : 'coach_reply', record)
+      .catch(() => ({ result: 'failed', why: 'threw' } as { result: string; issue?: number | null; why?: string }))
+      .then(r => `issue ${r.result}${r.issue ? ` #${r.issue}` : ''}${r.why ? ` (${r.why})` : ''}`)
+    if (deps.defer) {
+      deps.defer(work.then(line => console.log(`report-email: ${line}`)))
+      out = { ...out, result: `${out.result}; issue step running in the background` }
+    } else {
+      out = { ...out, result: `${out.result}; ${await work}` }
+    }
+  }
+  return out
 }

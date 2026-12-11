@@ -6,6 +6,8 @@ import { effortForRpe, effortLabel } from '@/lib/cardio-effort'
 import { plannedRoundsOf, plannedSessionRow, sessionMinutesFor, stepTodayMinutes, stepTodayRounds, withTodayChange, readTodayChange, writeTodayChange, type TodayChange } from '@/lib/planned-rounds'
 import { clock } from '@/lib/round-setup'
 import { blockShape } from '@/lib/timer-engine'
+import { sessionRoundCount } from '@/lib/session-count'
+import { roundsOfLine } from '@/lib/rounds-of'
 import type { PlannedActivity } from '@/lib/types'
 import { SetBar, Swatch } from './ExerciseBar'
 import { PlannedSessionStart, usePlannedTimerBusy } from './PlannedRoundsStart'
@@ -127,6 +129,9 @@ export function PlannedSessionHero({ dayName, focus, planned: asPlanned, optiona
   const changed = planned !== asPlanned
   const logs = useCardioLogsToday(onDate)
   const done = logs.some(l => l.activity_name === planned.activity)
+  // ENDED EARLY (his report 11 Dec 2026): "Done · 4 of 5 rounds", and the bar fills to the rounds done. The day's count.
+  const roundCount = done ? sessionRoundCount({ plannedActivity: planned as PlannedActivity }, logs) : null
+  const short = roundCount && roundCount.logged < roundCount.planned ? roundsOfLine(roundCount.logged, roundCount.planned) : null
   const row = plannedSessionRow(planned)
   const rounds = plannedRoundsOf(planned)
   const minutes = sessionMinutesFor(planned.duration, rounds)
@@ -147,7 +152,7 @@ export function PlannedSessionHero({ dayName, focus, planned: asPlanned, optiona
         <div className="flex items-center justify-between gap-3">
           <span className="whitespace-nowrap text-[0.625rem] font-semibold uppercase tracking-[.12em] text-primary-text" data-testid="planned-hero-kicker">{kicker ?? `Today · ${dayName}`}</span>
           <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-[0.75rem] text-text-tertiary" data-testid="planned-hero-status">
-            {done ? 'Done' : <><Clock className="size-3.5" aria-hidden /> {`${minutes} min`}</>}
+            {done ? (short ? `Done · ${short}` : 'Done') : <><Clock className="size-3.5" aria-hidden /> {`${minutes} min`}</>}
           </span>
         </div>
         <p className="mt-2 break-words text-[1.75rem] font-bold leading-[1.1] tracking-[-.03em]" data-testid="activity-day-title">
@@ -167,7 +172,7 @@ export function PlannedSessionHero({ dayName, focus, planned: asPlanned, optiona
         <CardioZoneLine effort={key} activity={planned.activity} hasRounds={!!rounds} />
         {rounds && (
           <div className="px-3 pb-3">
-            <SetBar rampTotal={0} rampDone={0} workingTotal={rounds.rounds} workingDone={done ? rounds.rounds : 0} />
+            <SetBar rampTotal={0} rampDone={0} workingTotal={rounds.rounds} workingDone={done ? (roundCount && roundCount.logged < roundCount.planned ? Math.min(rounds.rounds, roundCount.logged) : rounds.rounds) : 0} />
             {/* WHAT THE SEGMENTS ARE, as an exercise row's legend says it. */}
             <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5" data-testid="planned-stat-legend">
               <span className="flex items-center gap-1.5 whitespace-nowrap">

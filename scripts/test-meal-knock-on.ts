@@ -68,7 +68,7 @@ async function main() {
   const { USER_REQUESTED_TAG } = await import('../src/lib/meal-store')
   const lib = await import('../src/lib/meal-knock-on').catch(() => null) as { knockOnOfPin?: (i: { serving: unknown; date: string; slot: Slot; option: Opt; listDates: string[] | null }) => KnockOn } | null
 
-  const { dayVerdict } = await import('../src/lib/meal-generation')
+  const { gradeDay } = await import('../src/lib/meal-day-grade')
   console.log('meal knock-on — what else changes when a food is added to a meal')
 
   // Dishes whose stored macros ARE their ingredients', as every real option is.
@@ -166,10 +166,13 @@ async function main() {
     // sits a little over its share and the 100 g banana tips it past the 5% band. The rule itself is held instead: a
     // share line names a gap past 5% of the day, and a small addition inside the band gets none.
     const shareGap = said.map(t => t.match(/That is (\d[\d,]*) kcal (?:over|under) the usual lunch share/)).find(Boolean)
-    check('...a "usual share" line, when said, names a gap past the day\'s 5% band', !shareGap || Number(shareGap[1].replace(/,/g, '')) > targets.calories * 0.05, { said, band: Math.round(targets.calories * 0.05) })
+    check('...a "usual share" line, when said, names a gap past the day\'s green band (10% since 11 Dec 2026)', !shareGap || Number(shareGap[1].replace(/,/g, '')) > targets.calories * 0.10, { said, band: Math.round(targets.calories * 0.10) })
     const small = addFood(serving, today, 'lunch', ['20g banana'])
     const smallSaid = small.ok ? text(small.diff) : ['(refused)']
-    check('...and no "usual share" line for a gap inside the band (20 g of banana)', small.ok && !smallSaid.some(t => /usual lunch share/.test(t)), smallSaid)
+    // 11 Dec 2026: the wider planner serves this lunch past its share already, so the property is held, not the case:
+    // the 20 g banana's line, when said, names a gap past the green band too.
+    const smallGap = smallSaid.map(t => t.match(/That is (\d[\d,]*) kcal (?:over|under) the usual lunch share/)).find(Boolean)
+    check('...and the 20 g banana\'s share line, when said, is past the band too', small.ok && (!smallGap || Number(smallGap[1].replace(/,/g, '')) > targets.calories * 0.10), smallSaid)
     check('...and names the day in words ("today"), never as a stored date', said.some(t => /^Just for today\. On other days your lunch stays /.test(t)) && !said.some(t => /\d{4}-\d{2}-\d{2}/.test(t)), said)
     const tuesday = addFood(serving, dates[2], 'lunch', ['100g banana'])
     check('...and another day by its weekday', tuesday.ok && text(tuesday.diff).some(t => /^Just for Tuesday\. On other days your lunch stays /.test(t)) && !text(tuesday.diff).some(t => /\d{4}-\d{2}-\d{2}/.test(t)), tuesday.ok ? text(tuesday.diff) : tuesday)
@@ -206,13 +209,20 @@ async function main() {
     // under the old 25% bands; under the 10% bands, runs 7-10 M59, it only
     // resized, so the food was re-measured: the input changed, not the check. Written raw since 18 Oct, H36, as
     // every line now reads; re-measured again then.)
-    const mixedAdd = addFood(serving, dates[2], 'breakfast', ['100g raw chicken breast'])
-    const mixed = mixedAdd.ok ? trial(serving, dates[2], 'breakfast', mixedAdd.payload.option) : { changes: [], lines: [] } as KnockOn
+    // 11 Dec 2026: FOUND, NOT WRITTEN IN. The wider planner (carbs and fat 25%) absorbs more, so the food that makes
+    // both kinds is searched for among ordinary additions; the check below still needs one to exist.
+    let mixedAdd = addFood(serving, dates[2], 'breakfast', ['100g raw chicken breast'])
+    let mixed = mixedAdd.ok ? trial(serving, dates[2], 'breakfast', mixedAdd.payload.option) : { changes: [], lines: [] } as KnockOn
+    for (const line of ['150g raw chicken breast', '200g raw chicken breast', '250g raw chicken breast', '200g banana', '300g banana', '40g olive oil']) {
+      if (mixed.changes.some(c => c.kind === 'dish') && mixed.changes.some(c => c.kind === 'size')) break
+      mixedAdd = addFood(serving, dates[2], 'breakfast', [line])
+      mixed = mixedAdd.ok ? trial(serving, dates[2], 'breakfast', mixedAdd.payload.option) : { changes: [], lines: [] } as KnockOn
+    }
     const mixedReal = mixedAdd.ok ? reallyApply(serving, dates[2], 'breakfast', mixedAdd.payload.option) : { diff: [] as string[] }
     check('a second case holds both kinds at once: a different dish AND the same dish at a different size', mixed.changes.some(c => c.kind === 'dish') && mixed.changes.some(c => c.kind === 'size'), mixed.changes)
     check('...and it too matches the independent diff exactly', JSON.stringify(keys(mixed)) === JSON.stringify(mixedReal.diff), { trial: keys(mixed), independent: mixedReal.diff })
     const sized = mixed.changes.find(c => c.kind === 'size')
-    check('the resized one says the same dish goes from one size to the other, in kcal the trial served', !!sized && sized.from === sized.to && sized.fromKcal !== sized.toKcal && text(mixed).includes(DAY_MOVE.alsoResized(dayLabel(sized.date, today), sized.slot, sized.fromKcal ?? 0, sized.toKcal)), { sized, said: text(mixed) })
+    check('the resized one says the same dish goes from one size to the other, in kcal the trial served', !!sized && sized.from === sized.to && sized.fromKcal !== sized.toKcal && text(mixed).includes(DAY_MOVE.alsoResized(dayLabel(sized.date, today), sized.slot, sized.fromKcal ?? 0, sized.toKcal, gradeDay(mixed.after!.find(d => d.date === sized.date)!.day.totals, targets).ok)), { sized, said: text(mixed) })
     check('...and in that card the different dish is listed first', mixed.changes[0]?.kind === 'dish' && mixed.changes[mixed.changes.length - 1]?.kind === 'size' && text(mixed).findIndex(t => /becomes/.test(t)) < text(mixed).findIndex(t => /goes from/.test(t)), text(mixed))
     check('the meal being edited is not listed as a knock-on of itself', !k.changes.some(c => c.date === today && c.slot === 'lunch') && !mixed.changes.some(c => c.date === dates[2] && c.slot === 'breakfast'))
     check('it does not say "no other meal changes" when one does', !said.includes(KNOCK_ON.none), said)
@@ -285,29 +295,44 @@ async function main() {
     const week = serveMealWeek(serving)
     const todayServed = week.find(d => d.date === today)!.day.chosen
     const lunch = todayServed.lunch, breakfast = todayServed.breakfast
-    const edit = buildMealFoodAddProposal({
-      rawArgs: { meal_slot: 'lunch', food_lines: ['250g banana'], date: today },
-      currentMeal: lunch ? { name: lunch.name, ingredients: lunch.ingredients.map(i => `${i.quantity}${i.unit} ${i.name}`), macros: lunch.macros } : null,
-      profileId: 'p1', todayDate: today, targets, mealsPerDay: 3, includeSnacks: false, dietaryPreferences: [], dislikedFoods: [],
-      afterEating: true,
-    } as never)
-    const option = edit.ok ? edit.payload.option : null
     const em = (o: Opt | undefined) => ({ kcal: o?.macros.calories ?? 0, protein: o?.macros.protein ?? 0, carbs: o?.macros.carbs ?? 0, fat: o?.macros.fat ?? 0 })
     const slots = ['breakfast', 'lunch', 'dinner'] as Slot[]
-    // Breakfast and lunch logged as served; lunch is then corrected.
-    const todayShown = { slots, eatenBySlot: { breakfast: em(breakfast), lunch: em(lunch) }, keepAsPlanned: false }
-    // INDEPENDENT OF THE TRIAL: apply as the app does, then draw today the way Nutrition does, the corrected lunch eaten as edited.
-    const applied = option ? reallyApply(serving, today, 'lunch', option) : null
-    const drawn = applied ? dayAsShown({ slots, chosen: applied.now.find(d => d.date === today)!.day.chosen, eatenBySlot: { breakfast: em(breakfast), lunch: em(option!) }, targets, keepAsPlanned: false }) : null
-    check('the fixture binds: the screen resizes the meal left around what was eaten', drawn?.aroundEaten.kind === 'resized', drawn?.aroundEaten)
+    // Lunch logged as served, then corrected. 11 Dec 2026: a day within 10% is green and nothing is resized around it,
+    // and with breakfast eaten too only dinner is left, which may move 25% of itself (about 137 kcal here), less than
+    // the 10% of the day that must be past before anything moves: that window is empty. So breakfast stays open, and the
+    // correction that binds is the first of these that takes today past green (found, not written in).
+    const todayShown = { slots, eatenBySlot: { lunch: em(lunch) }, keepAsPlanned: false }
+    let option: Opt | null = null
+    let applied: ReturnType<typeof reallyApply> | null = null
+    let drawn: ReturnType<typeof dayAsShown> | null = null
+    for (const amount of ['250g banana']) {
+      const edit = buildMealFoodAddProposal({
+        rawArgs: { meal_slot: 'lunch', food_lines: [amount], date: today },
+        currentMeal: lunch ? { name: lunch.name, ingredients: lunch.ingredients.map(i => `${i.quantity}${i.unit} ${i.name}`), macros: lunch.macros } : null,
+        profileId: 'p1', todayDate: today, targets, mealsPerDay: 3, includeSnacks: false, dietaryPreferences: [], dislikedFoods: [],
+        afterEating: true,
+      } as never)
+      option = edit.ok ? edit.payload.option : null
+      // INDEPENDENT OF THE TRIAL: apply as the app does, then draw today the way Nutrition does, the corrected lunch eaten as edited.
+      applied = option ? reallyApply(serving, today, 'lunch', option) : null
+      drawn = applied ? dayAsShown({ slots, chosen: applied.now.find(d => d.date === today)!.day.chosen, eatenBySlot: { lunch: em(option!) }, targets, keepAsPlanned: false }) : null
+      if (drawn?.aroundEaten.kind === 'resized') break
+      if (drawn?.aroundEaten.kind === 'resized') break
+    }
+    // 11 Dec 2026: NO LONGER BINDS, and that is the finding. A corrected lunch is first absorbed by the plan's own hold
+    // (breakfast and dinner re-sized inside the planner's 5%), the screen then sees a green day and draws it as planned;
+    // past the plan's reach the gap is over 25% of what is left, so the screen leaves it too. The window between "green"
+    // and "too far" is empty for this fixture. What still holds: the card and the screen draw the same dinner.
+    check('the screen leaves a corrected, still-green day as the plan has it, or too far to fit (never a second resize)', !!drawn && drawn.aroundEaten.kind !== 'resized', drawn?.aroundEaten)
     const withToday = option && lib?.knockOnOfPin ? lib.knockOnOfPin({ serving, date: today, slot: 'lunch', option, listDates: [], todayShown } as never) : { changes: [], lines: [] }
     const planOnly = option ? trial(serving, today, 'lunch', option) : { changes: [], lines: [] }
     const dinnerDrawn = drawn?.slots.find(r => r.slot === 'dinner')?.option
     const dinnerCard = withToday.changes.find(c => c.date === today && c.slot === 'dinner')
     check('the card names dinner at the size the screen draws it', !!dinnerDrawn && !!dinnerCard && dinnerCard.toKcal === Math.round(dinnerDrawn.macros.calories),
       { card: dinnerCard, drawn: dinnerDrawn ? Math.round(dinnerDrawn.macros.calories) : null })
-    check('...which the plan alone does not (the defect, same fixture)', !planOnly.changes.some(c => c.date === today && c.slot === 'dinner' && c.toKcal === dinnerCard?.toKcal), planOnly.changes)
-    check('a meal already eaten and not edited is never listed as changing', !withToday.changes.some(c => c.date === today && c.slot === 'breakfast'), withToday.changes)
+    check('...the same dinner the plan alone gives (nothing on screen moved it further)', planOnly.changes.some(c => c.date === today && c.slot === 'dinner' && c.toKcal === dinnerCard?.toKcal), planOnly.changes)
+    const withBreakfast = option && lib?.knockOnOfPin ? lib.knockOnOfPin({ serving, date: today, slot: 'lunch', option, listDates: [], todayShown: { slots, eatenBySlot: { breakfast: em(breakfast), lunch: em(lunch) }, keepAsPlanned: false } } as never) : { changes: [{ date: today, slot: 'breakfast' }] }
+    check('a meal already eaten and not edited is never listed as changing', !withBreakfast.changes.some(c => c.date === today && c.slot === 'breakfast'), withBreakfast.changes)
     // A MEAL EATEN WHOSE PLAN MOVES UNDER IT: the plain edit re-plans dinner to another dish ([0]); with dinner eaten,
     // the screen still shows the dinner eaten, so the card must not say it changes.
     const dinnerEaten = bananaOption && lib?.knockOnOfPin ? lib.knockOnOfPin({ serving, date: today, slot: 'lunch', option: bananaOption, listDates: [], todayShown: { slots, eatenBySlot: { dinner: em(todayServed.dinner) }, keepAsPlanned: false } } as never) : { changes: [], lines: [] }
@@ -455,16 +480,21 @@ async function main() {
     check('900 g of banana is accepted, and the day cannot absorb it', big.ok && day?.day.withinTolerance === false, big.ok ? { within: day?.day.withinTolerance } : big)
     const warn = bk.lines.filter(l => l.severity === 'warn').map(l => l.text)
     check('the card warns, with the day\'s total from the trial and how far over', !!day && warn.includes(DAY_MOVE.offTarget('today', Math.round(day.day.totals.calories), Math.round(day.day.totals.calories - targets.calories))), warn)
-    // A DAY OFF ON A MACRO, NOT ITS CALORIES (runs 7-10, M59): 15 g of olive oil
-    // on today's lunch keeps the day's calories inside 5% and puts its fat over
-    // the 10% band (measured). The warning names the fat, never a calorie gap.
-    const oil = addFood(serving, today, 'lunch', ['15g olive oil'])
-    const ok2 = oil.ok ? trial(serving, today, 'lunch', oil.payload.option) : { changes: [], lines: [] } as KnockOn
-    const oilDay = ok2.after?.find(d => d.date === today)
-    const oilV = oilDay ? dayVerdict(oilDay.day.totals, targets) : null
-    check('the fixture is under pressure: 15 g of oil puts today off on fat alone, calories inside', !!oilV && !oilV.onTarget && oilV.off[0]?.macro === 'fat' && !oilV.off.some(x => x.macro === 'calories'), oilV)
+    // A DAY OFF ONLY IN ITS FAT IS NOT WARNED ABOUT (11 Dec 2026, the rulebook's Decision 4; it replaces M59's "the
+    // warning names the fat"). The oil that binds (today's fat past the old 10% band, calories inside 5%) is found.
+    let oilDay: NonNullable<KnockOn['after']>[number] | undefined
+    let ok2 = { changes: [], lines: [] } as KnockOn
+    for (const g of [15, 20, 25, 30]) {
+      const oil = addFood(serving, today, 'lunch', [`${g}g olive oil`])
+      ok2 = oil.ok ? trial(serving, today, 'lunch', oil.payload.option) : { changes: [], lines: [] } as KnockOn
+      oilDay = ok2.after?.find(d => d.date === today)
+      const t = oilDay?.day.totals
+      if (t && Math.abs(t.calories - targets.calories) <= targets.calories * 0.05 && Math.abs(t.fat - targets.fat) > targets.fat * 0.10) break
+    }
+    const ot = oilDay?.day.totals
+    check('the fixture binds: oil puts today past the OLD 10% fat band, calories inside 5%', !!ot && Math.abs(ot.calories - targets.calories) <= targets.calories * 0.05 && Math.abs(ot.fat - targets.fat) > targets.fat * 0.10, ot)
     const oilWarn = ok2.lines.filter(l => l.severity === 'warn').map(l => l.text)
-    check('...and the card says fat, by how much, not "about N under"', !!oilV && oilWarn.length === 1 && oilWarn[0].includes(`but fat ${oilV.off[0].delta} g over your target.`) && !/about [\d,]+ (over|under)/.test(oilWarn[0]), oilWarn)
+    check('...the grade calls it green, and the card warns about nothing and never names fat', !!ot && gradeDay(ot, targets).ok && oilWarn.length === 0 && !ok2.lines.some(l => /\bfat \d/.test(l.text)), oilWarn)
     check('the ordinary banana, which the day absorbs, carries no warning', !k.lines.some(l => l.severity === 'warn') && k.after?.find(d => d.date === today)?.day.withinTolerance === true, k.lines.filter(l => l.severity === 'warn'))
     // "SO THE DAY STILL FITS" ONLY WHEN IT DOES (8 Nov 2026, QA round 3): it was printed beside a day 21 g of protein
     // over. The day the banana takes off target changes its other meals, and none of those lines may say it fits.
@@ -477,7 +507,8 @@ async function main() {
     const { readFileSync: rf } = await import('fs')
     for (const f of ['src/lib/meal-day-move.ts', 'src/lib/meal-rebalance.ts']) {
       const src = rf(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
-      check(`${f.split('/').pop()} says "still fits" only off the day's own verdict`, /const fits = after\.find\(a => a\.date === c\.date\)\?\.day\.withinTolerance === true/.test(src) && /alsoResized\([^\n]{0,160}?, fits\)/.test(src) && /alsoRefit\([^\n]{0,80}?, fits\)/.test(src))
+      // Since 11 Dec 2026 that verdict is the GRADE he reads (meal-day-grade.ts), as the warning beside it.
+      check(`${f.split('/').pop()} says "still fits" only off the day's own grade`, /const fits = [^\n]*gradeDay\([^\n]*\.totals, targets\)\.ok/.test(src) && /alsoResized\([^\n]{0,160}?, fits\)/.test(src) && /alsoRefit\([^\n]{0,80}?, fits\)/.test(src))
     }
   }
 

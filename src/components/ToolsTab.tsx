@@ -29,7 +29,8 @@ import { useActiveSession } from '@/hooks/useActiveSession'
 import { PlannedRoundEffort, PlannedCountdownLog } from '@/components/exercise/PlannedRoundsStart'
 import { roundIsPlannedSession } from '@/lib/planned-rounds'
 import { useTrainingWeek } from '@/hooks/useTrainingWeek'
-import { blockShape, parseConditioningInterval, ROUND_PRESETS, roundLogSummary } from '@/lib/timer-engine'
+import { blockShape, parseConditioningInterval, ROUND_PRESETS, roundLogAt } from '@/lib/timer-engine'
+import { roundsOfLine } from '@/lib/rounds-of'
 import { takeWatchRoundLog, WATCH_TIMER_LOG } from '@/lib/timer-store'
 import { splitActivity } from '@/lib/cardio-lines'
 import type { WorkoutDay, MesocycleWeek, EquipmentAccess } from '@/lib/types'
@@ -169,11 +170,12 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
   const [loggedNote, setLoggedNote] = useState<string | null>(null)
   // LOG SESSION TAPPED ON THE WATCH (W-B): the same sheet as the phone's own Log session, for the finished round.
   useEffect(() => {
-    const take = () => { if (takeWatchRoundLog() && timers.roundConfig) setRoundToLog(roundLogSummary(timers.roundConfig)) }
+    // A round the watch ended early is logged as what was done (11 Dec 2026), the phone's own End and log.
+    const take = () => { if (takeWatchRoundLog() && timers.roundConfig) setRoundToLog(roundLogAt(timers.roundConfig, timers.roundElapsedMs)) }
     take()
     globalThis.addEventListener?.(WATCH_TIMER_LOG, take)
     return () => globalThis.removeEventListener?.(WATCH_TIMER_LOG, take)
-  }, [timers.roundConfig])
+  }, [timers.roundConfig, timers.roundElapsedMs])
 
   useEffect(() => {
     if (!profileId) return
@@ -284,12 +286,14 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
   const logSheet = plannedRound ? (
     <Dialog open={!!roundToLog} onOpenChange={o => { if (!o) setRoundToLog(null) }}>
       <DialogContent data-testid="planned-round-log">
-        <DialogHeader><DialogTitle>{`${splitActivity(plannedRound.planned.activity).name} · ${blockShape(plannedRound.config)}`}</DialogTitle></DialogHeader>
+        {/* ENDED EARLY, THE TITLE SAYS WHAT WAS DONE ("4 of 5 rounds"), and the log's note the shape beside it. */}
+        <DialogHeader><DialogTitle className="pr-8">{`${splitActivity(plannedRound.planned.activity).name} · ${roundToLog?.endedEarly ? roundsOfLine(roundToLog.endedEarly.done, roundToLog.endedEarly.of) : blockShape(plannedRound.config)}`}</DialogTitle></DialogHeader>
         <PlannedRoundEffort
           planned={plannedRound.planned}
           config={plannedRound.config}
+          summary={roundToLog?.endedEarly ? roundToLog : undefined}
           onLogged={() => {
-            setLoggedNote(`Logged · ${splitActivity(plannedRound.planned.activity).name} · ${blockShape(plannedRound.config)}`)
+            setLoggedNote(`Logged · ${splitActivity(plannedRound.planned.activity).name} · ${roundToLog?.endedEarly ? roundsOfLine(roundToLog.endedEarly.done, roundToLog.endedEarly.of) : blockShape(plannedRound.config)}`)
             setRoundToLog(null)
           }}
         />

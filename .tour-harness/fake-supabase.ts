@@ -101,6 +101,7 @@ const DEAD = () => ({ data: null, error: { message: 'TypeError: Failed to fetch'
 export const INTEGER_COLUMNS: Record<string, readonly string[]> = {
   ai_usage_daily: ['requests'],
   cardio_logs: ['active_kcal', 'avg_heart_rate', 'duration_minutes', 'intensity_rpe', 'max_heart_rate', 'steps'],
+  coach_reply_reports: ['github_issue'],
   coach_moment_facts: ['streak_days', 'protein_target_g', 'week_sessions_done', 'week_sessions_planned'],
   daily_nutrition_targets: ['calculated_bmr', 'calculated_tdee', 'estimated_eee', 'target_calories', 'target_carbs_g', 'target_fats_g', 'target_protein_g'],
   daily_resting_heart_rate: ['bpm'],
@@ -115,7 +116,9 @@ export const INTEGER_COLUMNS: Record<string, readonly string[]> = {
   mesocycle_weeks: ['block_number', 'week_in_block', 'week_number'],
   nutrition_cache: ['calories', 'carbs', 'fat', 'protein'],
   pending_actions: ['payload_version'],
+  report_issue_deletions: ['issue_number'],
   set_logs: ['reps_completed', 'set_number', 'week_number'],
+  tester_reports: ['github_issue'],
   water_logs: ['amount_ml'],
   weight_basis_offers: ['applied_from_week'],
   workout_exercises: ['execution_order', 'rest_seconds', 'rpe_target', 'sets', 'tier'],

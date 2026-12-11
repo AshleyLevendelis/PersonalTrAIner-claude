@@ -928,16 +928,21 @@ async function main() {
         && ctl.watchTimerCommand({ cmd: 'start', kind: 'stopwatch', arrivedAt: now - 9 * 60_000 }, now)?.cmd === 'start'
         && ctl.watchTimerCommand({ cmd: 'reset', target: 'stopwatch:p0', arrivedAt: now - 11 * 60_000 }, now)?.cmd === 'late'
         && /if \("timer-cmd"\.equals\(o\.optString\("type"\)\) && !o\.has\("arrivedAt"\)\) \{ o\.put\("arrivedAt", System\.currentTimeMillis\(\)\); json = o\.toString\(\); \}/.test(strip(read('android/app/src/main/java/uk/co/personaltrainerapp/WatchInbox.java'))))
-      check('W-B: Log session from the watch opens the phone\'s OWN log for a finished round (one route), also just after the "done" note; never for a round still running, paused part-way, or a timer that changed',
+      // CHANGED 11 Dec 2026 (his report, "no way to end and log ... if all rounds haven't been completed"): a round ended
+      // early with a round done is logged too ("log early"), paused first if it still runs; none done, still nothing.
+      const recentStart = new Date(now - 60_000).toISOString()
+      check('W-B: Log session from the watch opens the phone\'s OWN log for a finished round (one route), also just after the "done" note; End and log for a round ended early with a round done (paused first if running); never with no round done, for a round whose time ran out unseen, or a timer that changed',
         run({ cmd: 'log', target: `round:p240000` }, { mode: 'round', running: false, accumulatedMs: 240000, roundConfig: { rounds: 8, workSeconds: 20, restSeconds: 10 } }) === 'log :: openLog'
         && run({ cmd: 'log', target: `round:r${RUN_MS}` }, { mode: 'round', running: false, accumulatedMs: 240000, startedAtIso: RUN_AT, roundConfig: { rounds: 8, workSeconds: 20, restSeconds: 10 } }) === 'log :: openLog'
         && run({ cmd: 'log', target: `round:r${RUN_MS}` }, { mode: 'round', running: true, startedAtIso: RUN_AT, roundConfig: { rounds: 8, workSeconds: 20, restSeconds: 10 } }) === 'not finished :: '
-        && run({ cmd: 'log', target: 'round:p60000' }, { mode: 'round', running: false, accumulatedMs: 60000, roundConfig: { rounds: 8, workSeconds: 20, restSeconds: 10 } }) === 'not finished :: '
+        && run({ cmd: 'log', target: 'round:p60000' }, { mode: 'round', running: false, accumulatedMs: 60000, roundConfig: { rounds: 8, workSeconds: 20, restSeconds: 10 } }) === 'log early :: openLog'
+        && run({ cmd: 'log', target: `round:r${Date.parse(recentStart)}` }, { mode: 'round', running: true, startedAtIso: recentStart, roundConfig: { rounds: 8, workSeconds: 20, restSeconds: 10 } }) === 'log early :: pauseRound;openLog'
+        && run({ cmd: 'log', target: 'round:p5000' }, { mode: 'round', running: false, accumulatedMs: 5000, roundConfig: { rounds: 8, workSeconds: 20, restSeconds: 10 } }) === 'not finished :: '
         && run({ cmd: 'log', target: 'stopwatch:p5000' }, { mode: 'round', running: false, accumulatedMs: 240000, roundConfig: { rounds: 8, workSeconds: 20, restSeconds: 10 } }).startsWith('changed'))
       {
         const tools = strip(read('src/components/ToolsTab.tsx')), store = strip(read('src/lib/timer-store.ts'))
         check('...the phone runs it through Tools\' own Log session sheet (setRoundToLog with the round\'s summary), kept until Tools takes it, and Tools is opened',
-          /const take = \(\) => \{ if \(takeWatchRoundLog\(\) && timers\.roundConfig\) setRoundToLog\(roundLogSummary\(timers\.roundConfig\)\) \}\s*take\(\)\s*globalThis\.addEventListener\?\.\(WATCH_TIMER_LOG, take\)/.test(tools)
+          /const take = \(\) => \{ if \(takeWatchRoundLog\(\) && timers\.roundConfig\) setRoundToLog\(roundLogAt\(timers\.roundConfig, timers\.roundElapsedMs\)\) \}\s*take\(\)\s*globalThis\.addEventListener\?\.\(WATCH_TIMER_LOG, take\)/.test(tools)
           && /export function askWatchRoundLog\(\): void \{ watchLogAsked = true;/.test(store) && /const openLog = \(\) => \{ askWatchRoundLog\(\); requestOpen\('tools'\) \}/.test(provT0))
       }
       check('NEAR THE LINE (10 Dec 2026): a start whose whole run would still be going runs as of its tap; one whose run would be over starts nothing AND the watch is told; a late pause still pauses; malformed is not read',
@@ -975,7 +980,7 @@ async function main() {
         && /face\.none\(\);\s*face\.fill\(0\);/.test(m2) && /canvas\.drawColor\(ambient \? Color\.BLACK : fillColor != 0 \? fillColor : WatchStyle\.BG\);/.test(fv))
       check('W-B: while it runs the controls are hidden behind "Hold to unlock" (a long press shows them for a few seconds); Log session tells him to finish on the phone',
         /boolean locked = PhoneTimer\.locked\(t, v\) && SystemClock\.elapsedRealtime\(\) > unlockedUntil;\s*timerControls\.setVisibility\(locked \? View\.GONE : View\.VISIBLE\);\s*timerUnlock\.setVisibility\(locked \? View\.VISIBLE : View\.GONE\);/.test(m2)
-        && /timerUnlock\.setOnLongClickListener\(v -> \{ unlockedUntil = SystemClock\.elapsedRealtime\(\) \+ PhoneTimer\.UNLOCK_MS;/.test(m2) && /if \("Log session"\.equals\(c\)\) toast\("Finish logging it on your phone"\);/.test(m2))
+        && /timerUnlock\.setOnLongClickListener\(v -> \{ unlockedUntil = SystemClock\.elapsedRealtime\(\) \+ PhoneTimer\.UNLOCK_MS;/.test(m2) && /if \("Log session"\.equals\(c\) \|\| "End and log"\.equals\(c\)\) toast\("Finish logging it on your phone"\);/.test(m2))
     }
     {
       const m3 = strip(read(`${W}MainActivity.java`))

@@ -44,6 +44,7 @@ import { dishKeysFor, dishKeyOf } from './meal-dish-identity'
 import { chooseFromLibrary, loadMealLibrary, sinksAsStandIn, STAND_IN_FLOOR } from './meal-library'
 import { MIN_COVERAGE } from './meal-costing'
 import { MENU_SIZE, menuForSlot } from './meal-menu'
+import { dayGradeLabel, gradeMiss } from './meal-day-grade'
 /**
  * SEVEN OPTIONS A MEAL — Ashley's ruling, 28 Sep 2026, from three options
  * (keep five, seven, ten). At five, a week of 28 servings was 11 dishes and
@@ -1495,11 +1496,21 @@ export async function persistResizedPools(
 // 0.90 would loosen the one number a deficit must protect). Calories unchanged at ±5%. The day search, the label and
 // every reader of these bands move together. Shown the measured cost (days on target 89% -> 52.5%, different days a
 // week 4.45 -> 3.34), she confirmed it: "Tighter meals, 10%", over 15% and over going back.
+//
+// SPLIT IN TWO, 11 Dec 2026 (Ashley, "yes, go ahead with all six changes", the coaching rulebook's Decision 4; it
+// REPLACES the 18 Oct ruling above; docs/plans/meal-bands-rulebook.md). These are now the PLANNER'S AIM only: which
+// days and dishes the engine serves. What is SAID to him about a day (its line, a warning, an offer, the week) is the
+// rulebook's grade in meal-day-grade.ts: calories in bands, protein a floor, carbs and fat never graded. The planner
+// still aims close on calories (5%) and keeps protein's 0.95 floor (a margin over the grade's 0.90); carbs and fat are
+// a flexible split of what is left (rulebook N6), so a day is no longer refused for a split within 25% of his chosen
+// one (the band before 18 Oct), and protein above target is fine to 1.20x (no upper penalty in the grade to 1.4x; kept
+// lower here so a plan never leans on protein for its calories). The fit score still pulls toward all four numbers.
+// ON-TARGET COUNTS BEFORE 11 DEC 2026 ARE NOT COMPARABLE with counts after.
 export const DAY_CALORIE_TOLERANCE = 0.05
 export const DAY_PROTEIN_LOWER_RATIO = 0.95
-export const DAY_PROTEIN_UPPER_RATIO = 1.10
-export const DAY_CARB_TOLERANCE = 0.10
-export const DAY_FAT_TOLERANCE = 0.10
+export const DAY_PROTEIN_UPPER_RATIO = 1.20
+export const DAY_CARB_TOLERANCE = 0.25
+export const DAY_FAT_TOLERANCE = 0.25
 /** @deprecated kept as an alias so any external reader of the old name still resolves — use DAY_PROTEIN_LOWER_RATIO. */
 export const DAY_PROTEIN_FLOOR_RATIO = DAY_PROTEIN_LOWER_RATIO
 
@@ -1561,8 +1572,9 @@ const DAY_MACROS: readonly DayMacro[] = ['calories', 'protein', 'carbs', 'fat']
 
 /**
  * IS ONE MACRO INSIDE THE BAND A CORRECT DAY KEEPS IT IN? The single
- * definition — the day search below is built from it, and so is the Nutrition
- * header.
+ * definition of the PLANNER's band — the day search below is built from it.
+ * Since 11 Dec 2026 the Nutrition header is not: it reads the grade
+ * (meal-day-grade.ts), and nothing said to him reads this.
  *
  * It used to be written inline in dayWithinTolerance, and the header had a
  * different rule of its own (calories within 30 kcal, protein and carbs within
@@ -1600,6 +1612,11 @@ function distancePastBand(macro: DayMacro, actual: number, target: number): numb
   return ratio < low ? low - ratio : ratio > high ? ratio - high : 0
 }
 
+/**
+ * THE PLANNER'S VERDICT: whether a day sits inside the meal engine's own search bands (calories 5%, protein
+ * 0.95-1.20x, carbs and fat 25%). It decides which days and dishes the engine SERVES, never what is SAID to him: since
+ * 11 Dec 2026 every word, mark, warning and offer about a day reads the grade (meal-day-grade.ts, gradeDay).
+ */
 export interface DayVerdict {
   /** Every macro inside its band — exactly what the day search means by a correct day. */
   onTarget: boolean
@@ -1607,7 +1624,7 @@ export interface DayVerdict {
   off: { macro: DayMacro; delta: number }[]
 }
 
-/** The engine's answer about one day's totals, macro by macro, for anything that has to SAY it. */
+/** The planner's answer about one day's totals, macro by macro: the search band, never for what is said (see DayVerdict). */
 export function dayVerdict(totals: MacroTargets, targets: MacroTargets): DayVerdict {
   if (dayWithinTolerance(totals, targets)) return { onTarget: true, off: [] }
   const off = DAY_MACROS
@@ -1619,14 +1636,12 @@ export function dayVerdict(totals: MacroTargets, targets: MacroTargets): DayVerd
 }
 
 /**
- * The one miss a sentence names: calories when they are off, else the macro
- * furthest outside its band; null on target. The Nutrition label and the day
- * swap's warning both read it, so the two can never name different misses.
+ * The one miss a sentence names; null when nothing is. The Nutrition label and the day swap's warning both read it, so
+ * the two can never name different misses. SINCE 11 DEC 2026 IT IS THE GRADE'S (meal-day-grade.ts, the rulebook's
+ * Decision 4): calories past 10%, else protein under its 90% floor; never carbs or fat, which are a free split.
  */
 export function namedMiss(totals: MacroTargets, targets: MacroTargets): { macro: DayMacro; delta: number } | null {
-  const verdict = dayVerdict(totals, targets)
-  if (verdict.onTarget) return null
-  return verdict.off.find(o => o.macro === 'calories') ?? verdict.off[0]
+  return gradeMiss(totals, targets)
 }
 
 /**
@@ -1639,15 +1654,10 @@ export function namedMiss(totals: MacroTargets, targets: MacroTargets): { macro:
  * was. Otherwise the macro furthest outside its own band is named.
  */
 export function dayVerdictLabel(totals: MacroTargets, targets: MacroTargets): string {
-  const named = namedMiss(totals, targets)
-  if (!named) return 'on target'
-  const amount = Math.abs(named.delta)
-  const direction = named.delta > 0 ? 'over' : 'under'
-  // WITH ITS UNIT (QA walk, 10 Nov 2026): "345 under" was written to sit beside "target N"; it now sits beside the
-  // planned total, where a bare number is no unit at all. A number never reaches a screen without its unit.
-  // Thousands as the rings card beside it writes them ("1,062 kcal under" next to "3,045 kcal left"; the Nutrition
-  // walk of 18 Nov 2026, N6).
-  return named.macro === 'calories' ? `${amount.toLocaleString('en-GB')} kcal ${direction}` : `${named.macro} ${amount} g ${direction}`
+  // THE GRADE'S WORDS since 11 Dec 2026 (meal-day-grade.ts): "on target" means calories within 10% and protein at its
+  // floor, whatever the carb/fat split; protein over about 1.4x is a note ("on target · protein high"), never a miss.
+  // WITH ITS UNIT (QA walk, 10 Nov 2026) and thousands as the rings card writes them (18 Nov 2026, N6).
+  return dayGradeLabel(totals, targets)
 }
 
 /**

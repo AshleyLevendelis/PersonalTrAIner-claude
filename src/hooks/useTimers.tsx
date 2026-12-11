@@ -49,6 +49,8 @@ import {
   type RoundPhase,
   totalRoundSeconds,
   sessionTotalRounds,
+  roundEndedEarlySummary,
+  type RoundLogSummary,
 } from '@/lib/timer-engine'
 import { requestOpen } from '@/lib/open-request'
 import {
@@ -107,6 +109,14 @@ export interface TimersValue {
   currentPhase: RoundPhase
   phaseRemainingMs: number | null
   isRoundComplete: boolean
+  /** Ms of the round run so far on its own anchor (countdown included, pauses not): what roundsDoneAt reads. 0 with no round. */
+  roundElapsedMs: number
+  /**
+   * END AND LOG (his report 11 Dec 2026): pauses a round that is running and hands back what was done, the same summary
+   * Log session hands over, or null when no round counts yet. Nothing is reset here: the round is released only after
+   * the log lands, as Log session's is.
+   */
+  endRoundEarly: () => RoundLogSummary | null
   /** True once any timer (any mode) has running/accumulated state worth showing in the dock. */
   isActive: boolean
   /** Set by BottomDock's timer chip (a different subtree from wherever the Timers screen's Dialog lives) to ask it to open — mirrors useActiveSession's requestedSetFocus channel. */
@@ -465,6 +475,23 @@ export function TimersProvider({ profileId, children }: { profileId: string | un
     return computeRoundState(record.roundConfig, EPOCH_ISO, Math.max(0, elapsedMs))
   }, [profileId, record.mode, record.roundConfig, record.startedAtIso, record.running, record.accumulatedMs, tick])
 
+  const roundElapsedMs = useMemo(() => {
+    if (!profileId || record.mode !== 'round' || !record.roundConfig) return 0
+    void tick
+    return Math.max(0, record.running && record.startedAtIso ? nowMs() - new Date(record.startedAtIso).getTime() : record.accumulatedMs)
+  }, [profileId, record.mode, record.roundConfig, record.startedAtIso, record.running, record.accumulatedMs, tick])
+
+  const endRoundEarly = useCallback((): RoundLogSummary | null => {
+    const r = recordRef.current
+    if (!profileId || r.mode !== 'round' || !r.roundConfig) return null
+    const elapsed = r.running && r.startedAtIso ? nowMs() - new Date(r.startedAtIso).getTime() : r.accumulatedMs
+    const summary = roundEndedEarlySummary(r.roundConfig, Math.max(0, elapsed))
+    if (!summary) return null
+    if (r.running && r.startedAtIso) persist({ ...r, running: false, accumulatedMs: Math.max(0, elapsed), startedAtIso: null })
+    return summary
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profileId, persist])
+
   // Cues only — round/phase are pure derivations of the start anchor, so
   // nothing needs persisting per transition (the old per-transition persist
   // advanced round/phase without re-anchoring the stored deadline, which is
@@ -591,6 +618,8 @@ export function TimersProvider({ profileId, children }: { profileId: string | un
     currentPhase: roundState?.currentPhase ?? record.currentPhase,
     phaseRemainingMs: roundState?.phaseRemainingMs ?? null,
     isRoundComplete: roundState?.isComplete ?? false,
+    roundElapsedMs,
+    endRoundEarly,
     isActive,
     screenOpenRequested,
     requestScreenOpen,

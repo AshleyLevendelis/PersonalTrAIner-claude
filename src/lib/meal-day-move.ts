@@ -3,6 +3,8 @@ import { isCookedElsewhere } from './meals-elsewhere'
 import { weekdayLong, dayLabel } from './day-labels'
 import { ask, DAY_MOVE } from './coach-voice'
 import { computeSlotBudgets, namedMiss, type PoolOption } from './meal-generation'
+import { gradeDay } from './meal-day-grade'
+import type { MacroTargets } from './types'
 import { movedOptionFor } from './meal-move'
 import { tagsNewFrom } from './meal-new-from'
 import { dishKeysFor, dishKeyOf, resizedCopyBase, RESIZED_COPY_SUFFIX } from './meal-dish-identity'
@@ -184,12 +186,14 @@ export type OtherMealChange = { date: string; slot: MealSlotName; was: PoolOptio
  * The card's lines for the other meals a swap changes: a different dish first, then a resize, the first four listed and
  * the rest counted in one line, so a card never becomes a wall of text and never hides that there is more.
  */
-export function describeOtherChanges(changes: readonly OtherMealChange[], after: readonly { date: string; day: { withinTolerance: boolean } }[], today: string): string[] {
+export function describeOtherChanges(changes: readonly OtherMealChange[], after: readonly { date: string; day: { totals: MacroTargets } }[], today: string, targets: MacroTargets): string[] {
   const sorted = [...changes].sort((x, y) => Number(x.resized) - Number(y.resized))
   const lines: string[] = []
   for (const c of sorted.slice(0, MAX_LISTED_CHANGES)) {
     const day = dayLabel(c.date, today)
-    const fits = after.find(a => a.date === c.date)?.day.withinTolerance === true
+    // "SO THE DAY STILL FITS" IS SAID TO HIM, so it is the grade's (11 Dec 2026), when the day's totals are known.
+    const a = after.find(x => x.date === c.date)?.day
+    const fits = !!a && gradeDay(a.totals, targets).ok
     lines.push(c.resized
       ? DAY_MOVE.alsoResized(day, c.slot, Math.round(c.was!.macros.calories), Math.round(c.to.macros.calories), fits)
       : c.to.leftoverFrom === 'dinner' ? DAY_MOVE.alsoLeftover(day, c.slot, c.to.name)
@@ -366,10 +370,11 @@ export function buildMealDayMoveProposal(input: BuildMealDayMoveInput): MealDayM
   ]
 
   // A DAY THAT FALLS OUT OF TARGET BECAUSE OF THE MOVE. One that was already
-  // out is not blamed on it.
+  // out is not blamed on it. JUDGED BY THE GRADE he reads (11 Dec 2026, meal-day-grade.ts), never the planner's tighter
+  // aim: a swap that only moves the carb/fat split is not "off target".
   const newlyOff = [afterA, afterB].filter(d => {
     const was = before.find(b => b.date === d.date)!
-    return was.day.withinTolerance && !d.day.withinTolerance
+    return gradeDay(was.day.totals, targets).ok && !gradeDay(d.day.totals, targets).ok
   })
   for (const d of newlyOff) {
     implications.push({
@@ -377,7 +382,7 @@ export function buildMealDayMoveProposal(input: BuildMealDayMoveInput): MealDayM
       text: DAY_MOVE.offTarget(dayLabel(d.date, today), Math.round(d.day.totals.calories), Math.round(d.day.totals.calories - targets.calories), namedMiss(d.day.totals, targets) ?? undefined),
     })
   }
-  if (afterA.day.withinTolerance && afterB.day.withinTolerance) {
+  if (gradeDay(afterA.day.totals, targets).ok && gradeDay(afterB.day.totals, targets).ok) {
     implications.push({ severity: 'info', text: DAY_MOVE.stillOnTarget })
   }
 
@@ -398,7 +403,7 @@ export function buildMealDayMoveProposal(input: BuildMealDayMoveInput): MealDayM
       }
     }
   }
-  for (const text of describeOtherChanges(changes, after, today)) implications.push({ severity: 'info', text })
+  for (const text of describeOtherChanges(changes, after, today, targets)) implications.push({ severity: 'info', text })
 
   // THE SHOPPING LIST IS NOT REBUILT BEHIND HER BACK (her refit and top-up
   // rulings: tell her). Every day whose meals changed counts, not only the two

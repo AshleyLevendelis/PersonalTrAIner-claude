@@ -58,12 +58,13 @@ check('one plan meal still to come: not a freestyle day', !isFreestyleDay({ brea
 check('before anything is in: "log what you eat"', freestyleDayLabel({ calories: 0, protein: 0, carbs: 0, fat: 0 }, T) === 'Freestyle · log what you eat')
 check('protein hit and calories within range: his words exactly',
   freestyleDayLabel({ calories: 2150, protein: 158, carbs: 300, fat: 40 }, T) === 'Freestyle · protein hit · calories within range')
-check('...judged on protein and calories only (carbs and fat way off do not matter)',
-  dayVerdictLabel({ calories: 2150, protein: 158, carbs: 300, fat: 40 }, T) !== 'on target')
+// Since 11 Dec 2026 (the rulebook's Decision 4) every day is judged this way, so the plan's own line agrees.
+check('...judged on protein and calories only (carbs and fat way off do not matter), as the plan\'s own line now is',
+  dayVerdictLabel({ calories: 2150, protein: 158, carbs: 300, fat: 40 }, T) === 'on target')
 // LITERAL sides (target 160 g, 2,200 kcal): a check against the constant itself would move with a changed constant.
-check('protein at 152 g of 160 is hit, 150 g is "2 g short" (the 95% floor binds)',
-  /protein hit/.test(freestyleDayLabel({ calories: 2200, protein: 152, carbs: 0, fat: 0 }, T))
-  && /protein 2 g short/.test(freestyleDayLabel({ calories: 2200, protein: 150, carbs: 0, fat: 0 }, T)))
+check('protein at 144 g of 160 is hit, 142 g is "2 g short" (the grade\'s 90% floor binds, 11 Dec 2026; it was 95%)',
+  /protein hit/.test(freestyleDayLabel({ calories: 2200, protein: 144, carbs: 0, fat: 0 }, T))
+  && /protein 2 g short/.test(freestyleDayLabel({ calories: 2200, protein: 142, carbs: 0, fat: 0 }, T)))
 check('2,419 kcal of 2,200 is in range, 2,425 is "225 kcal over", 1,975 is "225 kcal under" (±10%)',
   /within range/.test(freestyleDayLabel({ calories: 2419, protein: 160, carbs: 0, fat: 0 }, T))
   && /^Freestyle · protein hit · 225 kcal over$/.test(freestyleDayLabel({ calories: 2425, protein: 160, carbs: 0, fat: 0 }, T))

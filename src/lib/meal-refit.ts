@@ -30,19 +30,20 @@
 // was built from them. Resizing touches none of that: same foods, same names,
 // same picks, only the numbers move.
 //
-// THE TRIGGER IS THE ASSEMBLER'S OWN VERDICT, NEVER A CALORIE THRESHOLD
-// INVENTED HERE. assembleDay already returns `withinTolerance` against
-// DAY_CALORIE_TOLERANCE, the protein band and the carb/fat bands. Asking it is
-// what makes this immune to those tolerances being retuned later: a threshold
-// written in this file would silently disagree with them the first time one
-// moved, and nothing would notice.
+// THE TRIGGER IS THE GRADE'S OWN VERDICT, NEVER A CALORIE THRESHOLD INVENTED
+// HERE. Since 11 Dec 2026 (the rulebook's Decision 4) that is meal-day-grade.ts:
+// a day past green on calories or under the protein floor; the planner's
+// tighter aim (assembleDay's `withinTolerance`) is no reason to offer anything.
+// Asking the one module is what keeps this from disagreeing with the day line
+// the first time a band moves.
 // ---------------------------------------------------------------------------
 
 import {
   assembleDay, computeSlotBudgets, skipsBreakfast,
-  type PoolOption, type AssembledDay,
+  type PoolOption,
 } from './meal-generation'
 import { scaleToTarget } from './portion-scaler'
+import { gradeDay } from './meal-day-grade'
 import { computeMealMacros, type Macros100g } from './food-db'
 import type { MealSlotName } from './meal-store'
 import type { MacroTargets, UserProfile } from './types'
@@ -136,7 +137,7 @@ export function checkMealRefit(
   // anyway. If the assembler says the day fits, it fits — by the same standard
   // the app uses everywhere else. A single anchor step lands here, silently,
   // which is Ashley's second ruling working as intended.
-  if (before.withinTolerance) return emptyResult(null)
+  if (gradeDay(before.totals, targets).ok) return emptyResult(null)
   // Nothing to resize is not the same as nothing wrong. A day with no meals at
   // all is a generation problem, and offering to resize it would be offering
   // something that cannot help.
@@ -187,6 +188,7 @@ export function checkMealRefit(
 
   const after = assembleDay(next, targets, recentNames, softLikedFoods, pinned)
 
+  const lands = refitLands(after.totals, targets)
   const resized: SlotResize[] = []
   for (const slot of Object.keys(after.chosen) as MealSlotName[]) {
     const now = after.chosen[slot]
@@ -221,14 +223,25 @@ export function checkMealRefit(
     // bodyweight together. It is false of a goal change, which is why the goal
     // change regenerates instead — the meals there are the wrong shape, not
     // the wrong size, and no amount of portioning fixes a shape.
-    needed: after.withinTolerance && resized.length > 0,
+    //
+    // FIXED MEANS THE GRADE'S GREEN (the lead's review, 11 Dec 2026): calories within 10% and protein MET, which is at
+    // its floor and not past the 1.4x note. The trigger is the grade, so a success test of the planner's tighter band
+    // left an amber day with no offer and no reason. A resize writes the plan, so protein past 1.4x is not counted as
+    // fixed (the goal-change case above lands at 1.5x): the note is no miss on a day eaten, and no plan to write.
+    needed: lands && resized.length > 0,
     before: { totals: before.totals, withinTolerance: before.withinTolerance },
     after: { totals: after.totals, withinTolerance: after.withinTolerance },
     pools: next,
     resized,
     pinnedUntouched: Object.keys(pinned) as MealSlotName[],
-    couldNotFix: describeResidue(after, rejected, Object.keys(pinned) as MealSlotName[], unbudgeted),
+    couldNotFix: describeResidue(lands, rejected, Object.keys(pinned) as MealSlotName[], unbudgeted),
   }
+}
+
+/** A resized day counts as fixed: calories green and protein met (at its floor, not past the 1.4x note). */
+function refitLands(totals: MacroTargets, targets: MacroTargets): boolean {
+  const g = gradeDay(totals, targets)
+  return g.calories === 'green' && g.protein === 'met'
 }
 
 /**
@@ -237,19 +250,20 @@ export function checkMealRefit(
  * in the terms a person would use.
  */
 function describeResidue(
-  after: AssembledDay,
+  /** The resized day is green by the grade with protein met (refitLands). */
+  fits: boolean,
   rejected: string[],
   pinnedSlots: MealSlotName[],
   unbudgeted: MealSlotName[],
 ): string | null {
-  if (after.withinTolerance && rejected.length === 0 && unbudgeted.length === 0) return null
+  if (fits && rejected.length === 0 && unbudgeted.length === 0) return null
 
   // A PIN IS THE MOST LIKELY REASON AND THE ONE WORTH NAMING FIRST, because
   // it is the only one the reader can act on: unpin it, or accept the miss.
-  if (!after.withinTolerance && pinnedSlots.length > 0) {
+  if (!fits && pinnedSlots.length > 0) {
     return `Resizing gets close but not all the way — the meals you pinned stay exactly as you set them, so there is only so far the rest can move.`
   }
-  if (!after.withinTolerance) {
+  if (!fits) {
     return `Resizing gets close but not all the way. Some of these meals are the wrong shape for your new numbers rather than the wrong size, so portions alone cannot finish the job.`
   }
   // A SLOT YOUR MEAL SPLIT DOES NOT COVER, named first among the tolerance-

@@ -563,6 +563,40 @@ try {
       count(`SELECT count(*) FROM auth.users WHERE id = '${U(2)}';`) === '1' && count(`SELECT count(*) FROM fitness_profiles WHERE id = '${P(3)}';`) === '1'
       && count(`SELECT count(*) FROM chat_messages WHERE content = 'staying says hi';`) === '1' && count(`SELECT count(*) FROM ai_usage_daily WHERE scope = 'profile:${P(3)}';`) === '1')
   }
+
+  // A REPORT'S GITHUB COPY GOES WHEN THE REPORT GOES (his ruling 11 Dec 2026, "Same rules"). Every way a report is
+  // deleted queues it: a year old (the prune), the account deleted (cascade), a coach-reply report with its account.
+  // The queue names the report and its issue, nothing about the person, and nobody signed in can see or touch it.
+  console.log('\n15. A deleted report queues its GitHub issue for deletion, by every road (his ruling 11 Dec 2026)')
+  {
+    psql(`DELETE FROM tester_reports; DELETE FROM report_issue_deletions;`)
+    const U = n => `77777777-0000-4000-8000-${String(n).padStart(12, '0')}`
+    const P = n => `88888888-0000-4000-8000-${String(n).padStart(12, '0')}`
+    const R = n => `99999999-0000-4000-8000-${String(n).padStart(12, '0')}`
+    psql(`INSERT INTO auth.users (id, email) VALUES ('${U(1)}', 'tester@example.test'), ('${U(2)}', 'other@example.test');`)
+    const profile = (pid, uid) => `INSERT INTO fitness_profiles (id, owner_id, age, gender, height_cm, weight_kg, activity_level, fitness_goal, training_days, preferred_time)
+      VALUES ('${pid}','${uid}',30,'female',170,70,'moderate','muscle_gain','["mon"]','morning');`
+    psql(profile(P(1), U(1)) + profile(P(2), U(2)))
+    psql(`INSERT INTO tester_reports (id, profile_id, area, note, created_at, github_issue) VALUES
+      ('${R(1)}', '${P(2)}', 'other', 'a year old', now() - interval '366 days', 41),
+      ('${R(2)}', '${P(2)}', 'other', 'recent', now() - interval '20 days', 42),
+      ('${R(3)}', '${P(1)}', 'other', 'his own', now(), NULL);
+      INSERT INTO coach_reply_reports (id, user_id, reply_text, reason) VALUES ('${R(4)}', '${P(1)}', 'Max out.', 'unsafe');`)
+    psql(`SELECT * FROM prune_tester_data();`)
+    const afterPrune = psql(`SELECT string_agg(report_id || ':' || report_table || ':' || coalesce(issue_number::text, '-'), ',') FROM report_issue_deletions;`)
+    check('a year-old report deleted by the prune is queued with its issue number', afterPrune === `${R(1)}:tester_reports:41`, afterPrune)
+    psql(`SELECT delete_my_account();`, { role: 'authenticated', uid: U(1) })
+    const afterDelete = psql(`SELECT string_agg(report_id || ':' || report_table, ',' ORDER BY report_table) FROM report_issue_deletions WHERE report_id <> '${R(1)}';`)
+    check('deleting the account queues both kinds of his reports (the cascade fires the trigger)', afterDelete === `${R(4)}:coach_reply_reports,${R(3)}:tester_reports`, afterDelete)
+    check('...and a report not deleted is not queued', psql(`SELECT count(*) FROM report_issue_deletions WHERE report_id = '${R(2)}';`) === '0')
+    const cols = psql(`SELECT string_agg(column_name, ',' ORDER BY column_name) FROM information_schema.columns WHERE table_name = 'report_issue_deletions';`)
+    check('the queue holds the report, its table and issue, and nothing about the person', cols === 'id,issue_number,last_error,queued_at,report_id,report_table', cols)
+    const asUser = expectRefused(`SELECT count(*) FROM report_issue_deletions;`, { role: 'authenticated', uid: U(2) })
+    const rowsSeen = asUser === null ? psql(`SELECT count(*) FROM report_issue_deletions;`, { role: 'authenticated', uid: U(2) }) : null
+    check('nobody signed in can read the queue', asUser !== null || rowsSeen === '0', { asUser, rowsSeen })
+    const insertAsUser = expectRefused(`INSERT INTO report_issue_deletions (report_id, report_table) VALUES ('${R(2)}', 'tester_reports');`, { role: 'authenticated', uid: U(2) })
+    check('...nor add to it', insertAsUser !== null, insertAsUser)
+  }
 } finally {
   stop()
 }

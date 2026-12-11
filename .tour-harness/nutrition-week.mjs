@@ -188,6 +188,20 @@ check('every row is a thumb-sized target', wk.rows.every(r => r.h >= 64), wk.row
 const weekSw = await ev(`(() => { const ring = document.querySelector('[data-week-day] [data-ring="calories"]'); const ringCol = ring ? getComputedStyle(ring).stroke : null; return [...document.querySelectorAll('[data-week-day]')].map(r => { const sw = r.querySelector('[data-kcal-swatch]'); return !!sw && getComputedStyle(sw).backgroundColor === ringCol && !!(sw.compareDocumentPosition(r.querySelector('[data-week-day-kcal]')) & Node.DOCUMENT_POSITION_FOLLOWING) }) })()`)
 check('each day row has the calories swatch before its calories, in the ring colour', weekSw.length === 7 && weekSw.every(Boolean), weekSw)
 check('the strip steps aside in the week view', wk.strip === false)
+// THE PLANNED WEEK ON ITS MEAN, AND EACH DAY'S BAND (11 Dec 2026, the rulebook's Decision 4).
+const meanLine = await ev(`(() => { const p = document.querySelector('[data-testid="week-planned-mean"]'); return p ? { text: p.textContent, onTrack: p.dataset.onTrack ?? null } : null })()`)
+// THE EXPECTED FIGURE IS WORKED OUT HERE, NOT BY THE APP'S FUNCTION (the lead's review, 11 Dec 2026): the mean of the
+// seven planned days' calories, and the words from the rulebook's literal 10%.
+const ownMean = (totals, target) => {
+  const kcal = Math.round(totals.reduce((a, t) => a + t.calories, 0) / totals.length)
+  const words = totals.length < 3 ? '' : Math.abs(kcal - target) <= target * 0.10 ? 'on track' : `about ${fmt(Math.abs(kcal - target))} kcal a day ${kcal > target ? 'over' : 'under'}`
+  return { kcal, words, days: totals.length }
+}
+const meanWant = W.targets ? ownMean(W.week.map(d => d.totals), W.targets.calories) : null
+check('the week says its planned mean against the target, the words for it and how many days it covers', !!meanLine && !!meanWant && meanLine.text.includes(`${fmt(meanWant.kcal)} kcal a day against ${fmt(W.targets.calories)}`) && (meanWant.words === '' ? !/on track|over|under/.test(meanLine.text) : meanLine.text.includes(meanWant.words)) && meanLine.text.includes(`(${meanWant.days} days planned)`), [meanLine, meanWant])
+const bands = await ev(`[...document.querySelectorAll('[data-week-day]')].map(r => { const b = r.querySelector('[data-week-day-band]'); return { band: b?.dataset.weekDayBand ?? null, mark: b?.querySelector('[data-band-mark]')?.dataset.bandMark ?? null } })`)
+const bandsWant = await ev(`window.__nw.week.map(d => window.__nw.band(d.totals, window.__nw.targets))`)
+check('each closed day carries the grade\'s band, marked only when it is past green', bands.length === 7 && bands.every((b, i) => b.band === bandsWant[i] && (b.band === 'green' ? b.mark === null : b.mark === b.band)), [bands, bandsWant])
 const openRows = () => ev(`[...document.querySelectorAll('[data-week-day-open="yes"]')].map(r => r.dataset.weekDay)`)
 await click(`[data-week-day="${days[2]}"] > button`)
 check('a tap opens that day', JSON.stringify(await openRows()) === JSON.stringify([days[2]]), await openRows())
@@ -216,7 +230,7 @@ console.log('\n[W1b] An OFF-target day says what is off (one on-target day canno
 await open('/?tour=off&week=1&refit=1&n=2#/tab/nutrition', '[data-testid="meal-day-strip"]')
 const daysR = await ev(`[...document.querySelectorAll('[data-meal-day]')].map(b => b.dataset.mealDay)`)
 await click(`[data-meal-day="${daysR[3]}"]`)
-const verdictProbe = sel => ev(`((sel) => { const v = document.querySelector(sel); if (!v) return null; const w = v.closest('[data-verdict-miss]'); const tmp = document.createElement('span'); document.body.appendChild(tmp); const col = c => { tmp.style.color = c; return getComputedStyle(tmp).color }; const out = { text: v.textContent, color: getComputedStyle(v).color, icon: !!w?.querySelector('[data-verdict-icon]'), fg: col('var(--foreground)'), mint: col('var(--primary-text)'), amber: col('var(--role-warn-text)'), carbs: col('var(--chart-4)') }; tmp.remove(); return out })(${JSON.stringify(sel)})`)
+const verdictProbe = sel => ev(`((sel) => { const v = document.querySelector(sel); if (!v) return null; const w = v.closest('[data-verdict-miss]'); const tmp = document.createElement('span'); document.body.appendChild(tmp); const col = c => { tmp.style.color = c; return getComputedStyle(tmp).color }; const out = { text: v.textContent, color: getComputedStyle(v).color, icon: !!w?.querySelector('[data-verdict-icon]'), band: w?.dataset.band ?? null, mark: w?.querySelector('[data-band-mark]')?.dataset.bandMark ?? null, fg: col('var(--foreground)'), mint: col('var(--primary-text)'), amber: col('var(--role-warn-text)'), carbs: col('var(--chart-4)') }; tmp.remove(); return out })(${JSON.stringify(sel)})`)
 const offCard = await verdictProbe('[data-planned-card] [data-testid="planned-verdict"]')
 const offWant = await ev(`window.__nw.verdict(window.__nw.week[3].totals, window.__nw.targets)`)
 check('the off-target day is off by the engine (the fixture binds)', typeof offWant === 'string' && offWant !== 'on target', offWant)
@@ -230,7 +244,9 @@ check('a miss is drawn in a different colour from "on target"', !!offCard && !!p
 // HIS RULING 12 NOV 2026, option 1: a miss is in the ordinary text colour with a warning triangle, NEVER amber (it read
 // as carbs). Read off both places a miss is said, against the theme's own colours.
 check('a miss is in the text colour, never the warning amber or the carbs colour, on the card and in the week', [offCard, offWeek].every(v => !!v && v.color === v.fg && v.color !== v.amber && v.color !== v.carbs), [offCard, offWeek])
-check('...with a warning triangle in front of it, in both places', [offCard, offWeek].every(v => v?.icon === true), [offCard?.icon, offWeek?.icon])
+// Since 11 Dec 2026 the mark is the band's: the triangle for red, an open ring for amber (BandMark).
+const offBand = await ev(`window.__nw.band(window.__nw.week[3].totals, window.__nw.targets)`)
+check('...with its band\'s mark in front of it, in both places (the triangle only for red)', offBand !== 'green' && [offCard, offWeek].every(v => v?.band === offBand && v?.mark === offBand && v?.icon === (offBand === 'red')), [offBand, offCard?.band, offCard?.mark, offWeek?.mark])
 check('...and "on target" is mint, with no triangle', !!planned && planned.verdict === 'on target' && planned.verdictColor === offCard?.mint && planned.verdictIcon === false, [planned?.verdict, planned?.verdictColor, offCard?.mint, planned?.verdictIcon])
 
 console.log('\n[List] The shopping list takes the 7 days')
@@ -243,6 +259,25 @@ await open('/grocery?built=7&asked=7&n=2', '[data-testid="grocery-hero"]')
 await wait(800)
 const toast = await ev(`document.querySelector('[data-testid="grocery-toast"]')?.textContent ?? null`)
 check('already 7: left as it is, no rebuild', (await ev(`document.querySelector('[data-testid="grocery-horizon"]')?.textContent.trim()`)) === '7 days' && toast === null, toast)
+
+console.log('\n[W3b] A freestyle day is left out of the planned week\'s mean (the lead\'s review, 11 Dec 2026)')
+// The freestyle controller writes picks: the page's writable store is the one verify:flexible-nutrition uses.
+await open('/?tour=off&week=1&regen=1&daymove=1&n=9#/tab/nutrition', '[data-testid="meal-day-strip"]')
+const daysF = await ev(`[...document.querySelectorAll('[data-meal-day]')].map(b => b.dataset.mealDay)`)
+const freeIdx = 4
+await click(`[data-meal-day="${daysF[freeIdx]}"]`)
+const offer = await ev(`!!document.querySelector('[data-testid="freestyle-on"]')`)
+await click('[data-testid="freestyle-on"]')
+await wait(800)
+await click('[data-testid="nutrition-week-toggle"]')
+const freeLine = await ev(`document.querySelector('[data-testid="week-planned-mean"]')?.textContent ?? null`)
+// Read the week AFTER the change (marking a day can re-plan the next day's leftovers lunch), then leave out the
+// freestyle day by its own date, here, not by the app's filter.
+const WF2 = await nw()
+const wantF = WF2.targets ? ownMean(WF2.week.filter(d => d.date !== daysF[freeIdx]).map(d => d.totals), WF2.targets.calories) : null
+await shoot('nutrition-week-freestyle-mean')
+check('the day offers freestyle, and a tap makes it one (the fixture binds)', offer === true && (await ev(`[...document.querySelectorAll('[data-week-day="${daysF[freeIdx]}"] [data-week-day-meals]')].map(e => e.textContent).join('')`)).includes('choice'), offer)
+check('the mean is the other six days\' (never counting the freestyle day as 0 kcal), and says 6 days planned', !!freeLine && !!wantF && freeLine.includes(`${fmt(wantF.kcal)} kcal a day against`) && freeLine.includes('(6 days planned)'), [freeLine, wantF])
 
 console.log(`\n${ran} checks ran, ${failures} failed.`)
 ws.close(); chrome.kill(); server.close()

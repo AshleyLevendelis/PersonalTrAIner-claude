@@ -11,7 +11,7 @@
 // the other's meaning, and so a new mark cannot be added to one strip alone.
 // ---------------------------------------------------------------------------
 import type { TrainingWeekDay } from '@/hooks/useTrainingWeek'
-import { sessionSetCount, shortOfPlan } from './session-count'
+import { dayShortOfPlan } from './session-count'
 
 export const GLYPH: Record<TrainingWeekDay['state'], string> = {
   done: '✓',
@@ -69,10 +69,10 @@ export const STATE_LABEL: Record<TrainingWeekDay['state'], string> = {
  * but "swapped for another activity" was all a screen reader ever got, about a
  * day the app knew the whole story of.
  */
-export function dayLabel(d: Pick<TrainingWeekDay, 'dayName' | 'state' | 'swappedLine'> & Partial<Pick<TrainingWeekDay, 'session' | 'workingLogs'>>): string {
+export function dayLabel(d: Pick<TrainingWeekDay, 'dayName' | 'state' | 'swappedLine'> & Partial<Pick<TrainingWeekDay, 'session' | 'workingLogs' | 'cardioLogs'>>): string {
   if (d.state === 'swapped' && d.swappedLine) return `${d.dayName}: swapped for ${d.swappedLine}`
-  // DONE, WITH THE COUNT when it closed short (Ashley, 10 Oct 2026).
-  const short = d.state === 'done' ? shortOfPlan(sessionSetCount(d.session, d.workingLogs)) : null
+  // DONE, WITH THE COUNT when it closed short (Ashley, 10 Oct 2026): sets, or rounds ended early (11 Dec 2026).
+  const short = d.state === 'done' ? dayShortOfPlan(d.session, d.workingLogs, d.cardioLogs) : null
   return short ? `${d.dayName}: done, ${short}` : `${d.dayName}: ${STATE_LABEL[d.state]}`
 }
 

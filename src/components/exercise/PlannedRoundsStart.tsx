@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button'
 import { Play, Timer } from 'lucide-react'
 import { useActiveSession } from '@/hooks/useActiveSession'
 import { useTimers } from '@/hooks/useTimers'
-import { blockShape, type RoundConfig } from '@/lib/timer-engine'
+import { blockShape, type RoundConfig, type RoundLogSummary } from '@/lib/timer-engine'
 import { startLabel } from '@/lib/round-setup'
 import type { EffortKey } from '@/lib/cardio-effort'
 import { tabHash } from '@/lib/app-route'
@@ -22,14 +22,15 @@ import { PRIMARY_CTA_CLASS, PRIMARY_CTA_STYLE } from '@/components/OnePage'
 type Planned = { activity: string; targetRpe?: number; rounds?: { rounds: number; workSeconds: number; restSeconds: number }; reason?: string; duration?: number }
 
 /** THE EFFORT QUESTION AT THE END, one tap logs it. Used on the day's card and in the round timer's own sheet. */
-export function PlannedRoundEffort({ planned, config, onLogged }: { planned: Planned; config: RoundConfig; onLogged?: () => void }) {
+/** `summary`: a round ENDED EARLY (11 Dec 2026) is logged as what was done, "4 of 5 rounds", never as the whole session. */
+export function PlannedRoundEffort({ planned, config, summary, onLogged }: { planned: Planned; config: RoundConfig; summary?: RoundLogSummary; onLogged?: () => void }) {
   const { profileId, date } = useActiveSession()
   const timers = useTimers()
   const [error, setError] = useState<string | null>(null)
   const log = (effort: EffortKey) => {
     if (!profileId) return
     // Released only after the write: resetting first is what threw a finished round away before (ToolsTab's logSheet).
-    if (!logPlannedRound({ profileId, date, planned, config, effort })) { setError("That didn't save — try again in a moment."); return }
+    if (!logPlannedRound({ profileId, date, planned, config, effort, summary })) { setError("That didn't save — try again in a moment."); return }
     timers.reset()
     onLogged?.()
   }

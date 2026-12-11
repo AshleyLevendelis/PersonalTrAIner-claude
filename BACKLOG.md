@@ -2,6 +2,183 @@
 
 Newest first. One line each.
 
+- [x] **REPORT ISSUES, THE LEAD'S SECOND REVIEW, 11 DEC 2026 (Builder R1).** The picture masking measured in a REAL capture
+  (`verify:tester-shot-mask`: the app's own html-to-image capture on the whole app, decoded and read pixel by pixel)
+  FOUND A DEFECT the source checks could not: leaving a private element out of the copy let the rows below move up
+  into its place, so the weight strip's box showed the next rows (brightness spread 25.9) and the typed message still
+  showed (46.4). Now each private box is PAINTED OVER flat where it sits, after the capture; the stat strip, the
+  injuries sheet and the typed message read blank, the same capture with the mark off shows them (so the blank is the
+  mask, not an empty region), and the account sheet takes no picture. 12 checks, 7 mutations, 7 caught. CORRECTED: my
+  last report said the report driver stubbed the screenshot; `verify:tester-report` D5 already used the real capture,
+  it simply never looked at what was in it. A refused issue delete now also replaces the labels with tester-report
+  alone (`test:report-issue` 61 of 61); the handover says the token has no admin right by design, so expect
+  blank-and-close.
+- [x] **REPORT ISSUES, THE LEAD'S REVIEW, 11 DEC 2026 (Builder R1), AND HIS RULING "Same rules".** A report's GitHub copy
+  and picture now live as long as the report: an AFTER DELETE trigger on both report tables (so the prune, Profile's
+  delete, delete_my_account and the inactive-account job, all by cascade, cannot forget it) queues the report id and
+  issue number in `report_issue_deletions` (no personal data, RLS with no policy); a nightly `report-email` run
+  (`purge_issues`, 03:47 UTC) deletes the issue (GraphQL deleteIssue; if refused, it is closed and blanked and stays
+  queued) and rebuilds `tester-reports-media` as ONE fresh orphan commit without the picture and marker, force-moved
+  (re-read first; a branch that moved is rebuilt again). GitHub may keep the unreferenced objects briefly before
+  collecting them; nothing points to them. Review fixes: the picture leaves out passwords, email boxes, data-no-log,
+  the chat box and Profile's private sheets (body, goal, injuries & health, allergies, memories, the stat strip), and
+  the account sheet takes no picture; a tap on those is "tapped a Profile control" (a `private` flag plus a keyword net
+  for older events); record ids become `<id>`; errors keep their first sentence and lose JSON; screen, version and
+  device are scrubbed; the tester's words are inert markdown (fences, HTML, @mentions); a name that cannot be read
+  holds the issue ("names unavailable"), never cached empty in the backfill; 503 when neither email nor GitHub is set
+  up; the GitHub step runs after the answer (EdgeRuntime.waitUntil); the claim is released on every failure road, a
+  claim with no number over ten minutes old is retaken after looking for an issue with the report's id; only GitHub's
+  "file exists" 422 counts as claimed or stored; 409s retried with backoff; a 5xx that made the issue is found, not
+  refiled; an unwritten number is logged; the area and reason words come from the email's one table.
+  `test:report-issue` 97 checks, 60 mutations, 60 caught (three needed a sharper fixture or check first: a private tap
+  whose label was also a keyword, an "other" 422 indistinguishable by result, a rebuild failure only ever thrown);
+  `test:rls-local` §15 runs the trigger by every road. NOT PROVEN LIVE: whether a fine-grained token may delete issues
+  (GitHub may require the owner's admin right; the fallback blanks and keeps it queued, said in the log).
+- [x] **EVERY TESTER REPORT ALSO BECOMES A GITHUB ISSUE, 11 DEC 2026 (Builder R1; his ruling "Auto to GitHub").** The
+  four report routes (the bug button, "Report a problem" on an exercise, the meal flag, a reported coach reply) were
+  saved and emailed to an inbox no build session can read, so none had reached us. `report-email`, AFTER its email step
+  (and even with no email set up), files one issue per report through `_shared/report-issue.ts`: title kind · screen ·
+  first words; labels `tester-report` + `report:bug|meal|exercise|coach-reply` (+ `report:unsafe`); body with the note,
+  screen, app version, UK time, device, the report's own log lines and the row id. Screenshot committed to an ORPHAN
+  branch `tester-reports-media` (`media/<id>.jpg|png`, made on first use) and embedded from there; chosen over the
+  alternatives because an issue cannot take an image by API and a gist cannot hold binary. NEVER TWICE: the row's new
+  `github_issue` (migration 20261211120000) AND a marker file `filed/<id>.json` claimed before the issue is made (GitHub
+  refuses to create a file that exists), so a re-run, the backfill, or a run before the migration cannot duplicate; a
+  failed issue gives its claim back. NOTHING PERSONAL: the account id is a 10-character SHA-256 hash, email addresses
+  are taken out, the person's display name is taken out of everything, and a typed value is NEVER copied (field and
+  length only; mine, stricter than the email, which keeps typed values). Configured only by `GITHUB_REPORTS_TOKEN` and
+  `GITHUB_REPORTS_REPO`; absent, skipped silently. One-off `backfill:report-issues` (dry run by default, `--file`,
+  `--write-back` the only DB write). Also: the email path's "not set up" checks were folded into one (a second was
+  measured inert by a MISSED mutation). Gates: `test:report-issue` (53 checks, 27 mutations, 27 caught; one only after
+  the gate stopped crashing on a thrown call), `test:report-email`, `test:tester-toolkit`, `test:functions-parse`,
+  `test:rls-local` green; the function type-checks in Deno. NOT PROVEN LIVE: no real GitHub call has run (the fake
+  holds the contents API's "422 if it exists" and issue creation from the docs); whether GitHub auto-creates the
+  labels on first use and whether the embedded image renders for the lead are first-run checks. NEEDS: the migration,
+  the two secrets on PRODUCTION, the `report-email` deploy (handover in `docs/handover/report-issues.md`).
+- [ ] **MEAL BANDS, THE RULEBOOK'S WAY, 11 DEC 2026 (Builder M2, for the lead; Ashley's "yes, go ahead with all six
+  changes", the coaching rulebook's Decision 4).** WHAT WAS WRONG (the rulebook's verdict): a day was "on target" only
+  at calories 5%, protein 0.95-1.10x, carbs and fat 10%, tighter than logging error (10-20%), grading protein OVER
+  target as a miss, and grading the carb/fat split that matched-calorie trials say does not matter. ONE SET OF BANDS DID
+  TWO JOBS: the planner's search and everything said to him. SPLIT: the grade (`meal-day-grade.ts`: calories green 10%,
+  amber 20%, red past; protein a 90% floor, a note past 1.4x; carbs and fat never graded; the week on its mean within
+  10% from 3 logged days) now drives the day line, `namedMiss`, the day-move / knock-on / rebalance warnings and their
+  "still fits", the refit TRIGGER, the eaten-around resize trigger, the share line on an added food (5% -> 10%),
+  freestyle's floor (0.95 -> 0.90) and band, the lit protein, the Week view (a band per day, a planned-week mean line)
+  and the week-so-far line Nutrition and the coach read. The planner (mine, CSCS/nutrition: "a planner should aim
+  well") keeps calories 5% and protein's 0.95 floor, widens protein to 1.20x and carbs and fat to 25%; the refit's
+  "fixed" stays the planner's (a resize writes the plan). A protein miss is said in grams under the TARGET ("protein 32
+  g under", the figure on screen), only once under the floor. Coach: one line in `COACH_RULES` (the week decides,
+  protein a floor, carbs and fat never off target alone) and three `app-decisions` lines. Home shows no verdict: none
+  added. MEASURED (same fixtures, before -> after): distinct days a week 3.31 -> 4.72 (pool as made), weeks of one day
+  18.5% -> 3%; dishes a week 10.6 -> 15.3, next-day repeats 10.0 -> 6.4 (leftovers on), 7.5 -> 1.1 (off); deep pool
+  dishes in 4 weeks 17.1 -> 19.1; fresh-fit 99.1% -> 100%; grade "on target" on served days 100/100/85/86% -> 100/100/
+  98/97% (pool made at 100/95/90/110%); planner days 49.5% -> 96%. THE COST, measured: served days sit 7.5% -> 11% from
+  his carb/fat split on average, and 9% -> 22% of days are more than 20% off on carbs or fat. **ON-TARGET COUNTS BEFORE
+  11 DEC 2026 ARE NOT COMPARABLE.** FOR ASHLEY (via the lead): (1) COLLISION with his 12 Nov "a miss is never amber":
+  built as MARKS (mint dot, open ring in the text colour, the triangle he had), not amber and red colours; true colours
+  reverse 12 Nov. (2) His 10 Oct "the rest of the day fits around what was eaten" now waits for the day to be past
+  green, so with one meal left (about a third of the day, which may move 25%) the gap is either green or too far: the
+  rest is fitted only while two or more meals are open. The rulebook's "absorb a high day in the week, never
+  compensate" says that is right; it is his ruling's effect that moved. (3) If the split drift is too much, the
+  planner's carbs and fat can go to 20%. GATES: new `test:meal-bands` (50 checks, 25 of 25 mutations caught),
+  `measure:meal-bands`; `verify:day-verdict` gained the bands (§3, screenshots read: mint dot "on target", ring "246
+  kcal under", triangle "983 kcal under") and `verify:nutrition-week` the band marks and mean line. RE-ANCHORED to the
+  new rule, each named in its file: `test:day-verdict` (rewritten), `day-as-shown`, `meal-refit`, `meal-day-move` (a
+  property over every swap of the week), `meal-knock-on`, `meal-rebalance`, `meals-elsewhere`, `usual-meals`,
+  `flexible-nutrition`, `nutrition-week`, `meal-library-depth` (control floor 15 -> 10, measured 12). LOST, named:
+  `meal-knock-on` [2e]'s "the screen resizes around a corrected lunch" no longer has a binding case in its fixture (the
+  window is empty, point 2), so the card-vs-screen defect it guarded is held only on the green path. NOT DONE: the coach
+  exam (needs his machine); the `chat-gemini` deploy for the coach's line.
+  **THE LEAD'S REVIEW, the same day, eight fixes.** (1) The swap hold (his 10 Oct "Resize, else leave") decided on the
+  planner while its sentence came from the grade, so a grade-green day could read "on target" above "The day is 87 kcal
+  under your target", and re-size where the eaten-around rule left it alone: it now waits for the grade, the same test,
+  and lands on the planner's aim; the rebalance card's "re-fitted" line follows (it reads the trial). (2) A freestyle
+  day counted as 0 kcal in the planned week's mean: freestyle and empty days are left out and the line says "(6 days
+  planned)"; the driver works its expected mean out itself, not with the app's function. (3) A day with one meal
+  logged counted as a full day in the week so far: a day counts once its logged calories reach HALF the target (mine,
+  as a nutritionist: a planned deficit is 15-25% under, so under half is nearly always a day not finished logging, and
+  averaging it in would read the week "under" and steer him to eat more); those days are left out, counted and said
+  ("1 only partly logged, left out"). (4) The refit's trigger was the grade and its "fixed" the planner's, so an amber
+  day could show no offer and no reason: fixed is now calories green and protein MET (at its floor and not past the
+  1.4x note, because a resize writes the plan). The goal-change guard moved with it: on the balanced split the resize
+  lands protein at 1.37x and is offered; onto the higher-carb split it passes 1.4x and is refused, naming shape. (5)
+  describeOtherChanges takes the targets, required. (6) `verify:day-verdict` §3e read the mark's transparent
+  background first: each paint is now read on its own (the ring's border, the triangle's colour and stroke, against
+  the line's own text colour). (7) The coach's rule names the 3-logged-days threshold. (8) The planner verdict's comment
+  says it is the search band, never for what is said. GATES: `test:meal-bands` 56 checks; `test:hold-around-pins`
+  (null-equals-null fixed; a green swap is held quietly; Undo's case found among bigger plan lunches),
+  `test:meal-rebalance` (a property over every move: a re-fit line only on a day past green), `test:meal-refit`,
+  `test:meal-day-move` ("still fits" only on a green day). Mutations: 6 logic, 6 of 6 caught after one check was added
+  for the MISSED one ("still fits" always said); 4 browser on the marks' paints, 4 of 4; 3 browser on the Week, 3 of 3.
+  RE-ANCHORED with it: `verify:swap-knock-on` (the ?bigswap page's bigger lunch went from about 300 to about 410 kcal
+  over the others, past 10% of the day and inside the 25% they may move; its today-Undo case moved from the deep pool,
+  where every swap now stays green, to that page). Derived set on the fixed tree: 194 gates, 193 green and
+  `test:no-dead-code` fixed (an export only a gate used); drivers `day-verdict` 44, `nutrition-week` 77,
+  `swap-knock-on` 21, `meal-refit`, `day-as-shown` 20, `meal-rebalance` 37, `chat-rebalance` 48, `kitchen-amounts`
+  10, `meal-regenerate-one` 25, `one-page` 26, `flexible-nutrition` 18, `meal-swap-note` 6, all green.
+  **THE LEAD'S SWEEP, the same day: a swap re-picked another meal's dish.** `verify:first-day`, red on this branch and
+  green on main: on the sign-up day, swapping breakfast turned lunch from "Prawn and chorizo potato hash" into "Chicken
+  and avocado quinoa bowl", against his 10 Oct "Resize, else leave" (other dishes may be re-sized or left with a line,
+  never re-picked). TRACED, not guessed: not the grade trigger. On a day whose lunch is RE-MADE (the sign-up day has no
+  dinner the night before, so lunch is cooked fresh; the day after a swapped dinner re-makes it from the real dinner),
+  the hold took that lunch, and the fallback dinner when the lunch is the plan's dinner, from the day searched WITH his
+  pin. Latent since 14 Nov ("Ask, and hold Tuesday"): main's search happened to land the same lunch; the planner's
+  wider bands of 11 Dec made it land elsewhere. FIX (`meal-rotation.ts`): on such a day the day WITHOUT his pins is
+  worked out first, exactly as the screen showed it, and what it fixed (the re-made lunch, the fallback dinner, a meal
+  cooked for him) stays fixed under his pins; the rest holds as before; only when that puts his pinned dish on the plate
+  twice does the pinned day's answer stand. THE ONE ALLOWED CHANGE, found by `test:meal-variety`: last night's leftovers
+  that gave way only because tonight's dinner was the same dish come back as lunch when he swaps that dinner away (his
+  28 Sep "cook once, eat twice"; real food in the fridge, never a pick). NEW CHECK `test:hold-around-pins` §7b: every
+  slot, every other plan dish in its pool, every date of a week, batch cooking off and on, on ordinary days, the
+  sign-up day and the day after a swapped dinner (624 swaps, 288 on re-made-lunch days, 12 left out as one dish twice in
+  a day): the swapped slot serves his dish and no other slot's dish changes. On its first run it found a SECOND case the
+  first fix missed (a lunch swap after a swapped dinner put back the plan's dinner instead of the one he saw). Mutations:
+  6 of 6 caught on the final code by §7b alone (revert; keep only the lunch; pins under the seen day; never hold a
+  pinned day; fallback dinner from the pinned search; leftover override on every day), 1 of 1 by `test:meal-variety`
+  (leftovers never come back); one earlier MISSED (the pin itself losing) added the "serves his dish" check. NOT
+  PROVEN: the branch for a day whose own unpinned hold failed (its dishes are the search's) is never reached on these
+  pools (288 of 288 held), and widening §7b's leftover exception is an equivalent mutant while no case uses it (0).
+  RE-RUN on the fixed tree: 30 derived gates green (hold, bands, day-move, knock-on, rebalance, refit, day-as-shown, variety,
+  menu, leftovers, top-up and their readers, no-dead-code, bundle); 20 meal drivers green, `first-day` 16 of 16 (its
+  swap screenshot read: new breakfast, lunch still the prawn hash), `swap-knock-on` 21, `day-verdict` 44.
+- [x] **END AND LOG A ROUND BEFORE ITS LAST ROUND, 11 DEC 2026 (Builder U4; his report, the lead's UX, the rule CSCS
+  mine).** WHAT WAS WRONG: the round timer paused in the rest after round 4 of 5 offered only Resume and Reset: "There's
+  no way to end and log a workout on a round timer if all rounds haven't been completed." Log session existed only for a
+  round that had run to the end. WHAT CHANGED: (1) "End and log" beside Resume and Reset on the Tools card and the
+  full-screen field, running or paused, the Reset button's style, 44px (56px full screen), no confirm; on the card the
+  Full screen button becomes its icon while it shows (four labelled buttons do not fit a phone card). (2) It pauses a
+  running round and goes down Log session's own road (`onLogSession`): the planned session's one effort tap, else the
+  ordinary log sheet with the circuit naming. Never a second logger. (3) The rule, one place (`roundsDoneAt`,
+  `roundEndedEarlySummary` in timer-engine.ts): rounds done = work intervals finished, one cut short counts at half its
+  work time or more; minutes = time actually run on the round's own anchor (a pause banks it, so pauses never count),
+  countdown out; zero rounds = no button. The note opens "4 of 5 rounds" (`rounds-of.ts`, writer and reader together).
+  Reset still throws it away. (4) The day reads "Done · 4 of 5 rounds" through the one count (`dayShortOfPlan`, beside
+  the sets count in session-count.ts): the Exercise day card (and its round bar fills 4 of 5), both strips' labels, the
+  week view's line, Home's done line ("15 min · 4 of 5 rounds · 0 PRs", in place of a cardio day's "0/0 sets"), and the
+  coach (a past row "CLOSED at 4 of 5 planned rounds", today's cardio line "ended early at 4 of 5 rounds"). The training
+  week's days now carry their cardio logs for it. (5) THE WATCH, both ways: the watch's own planned intervals could
+  already end early (Pause, Hold to end, Save) but sent no rounds, so the day read fully done; it now sends rounds done
+  by the same rule (`IntervalFlow.roundsDone`) and the phone heads the log's note with them. The phone's round shown on
+  the watch now offers "End and log" when paused with a round done, sending the phone's existing "log" command, which
+  now accepts a round ended early (pausing it if it still runs) and opens the same sheet with what was done. Also: the
+  planned round's log sheet title had no room for its own close button (pre-existing); it has now.
+  CSCS REVIEW: (1) effect: the log now matches the stimulus done, never the plan's; (2) takes away nothing, the plan is
+  untouched and a session ended early still counts as the day done (his 10 Oct "Done, with the count"); (3) progression
+  unaffected (cardio logs do not feed lift loads); (4) no floor redefined; the half-interval threshold is new and is
+  written once; (5) in scope. A WATCH SAVE AT 0 ROUNDS (the lead's ruling the same day): the watch's Hold to end can end a
+  planned session before a round counts; its time and heart rate are kept, logged as EXTRA cardio under its own name
+  ("Assault Bike Rounds (extra)", note "0 of 5 rounds"), never as the session, so the day stays due
+  (`watchPlannedLog`, `countsAsSessionLog`: a planned cardio day is done only by a log that is not "0 of N"; the watch
+  link finds the log again by either name, so it is never logged twice and a late fill reaches it). BUNDLE: measured
+  on main in a separate worktree, app chunk 1823 -> 1827 and total 4055 -> 4060, so 1828 -> 1832 and 4060 -> 4065
+  (with + 5, the rule the last moves followed). OFFLINE WATCH COMPILE (`javac -XDshould-stop.ifError=FLOW`, no Android
+  libraries here): 1,162 errors against main's 1,161, every one a missing Android symbol; the one new is SystemClock in
+  endCardio; no unreported exception or other flow error; IntervalFlow and PhoneTimer compile clean. NOT DONE / NAMED: A full cardio day on Home with nothing ended early still reads "0/0 sets"
+  (pre-existing). NOT RUN on a real phone or watch; MainActivity's edit is not compiled here (needs his Android build).
+  GATES: `test:round-end-early` (48 checks; 25 mutations, 23 caught first time, 2 missed because no fixture reached the
+  code, fixtures added, both then caught), `verify:round-end-early` (30 checks at 390x844; 10 mutations, 9 caught
+  first time, the tenth after the driver gained a tap mid-round), `test:watch-flow` (196, the paused-round controls expectation changed on purpose). Needs a frontend deploy on
+  merge and a phone and watch rebuild; no edge function, no migration.
 - [ ] **THE WEIGHT AND SESSION FIXES, 11 DEC 2026 (Builder B4; Ashley's "yes start the weight and session fixes", and
   his 10 Dec "I do want heart rates in that").** Plan: `docs/plans/load-session-fixes.md`. Evidence: the plan audit of 10
   Dec (A1). WHAT WAS WRONG (measured, A1's scripts on `main` f879cfc): main lifts noticeably light (gap < 0.90) after

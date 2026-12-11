@@ -25,7 +25,8 @@
 import { isCookedElsewhere } from './meals-elsewhere'
 import { scaleToTarget } from './portion-scaler'
 import { computeMealMacros } from './food-db'
-import { dayVerdict, namedMiss, type PoolOption } from './meal-generation'
+import { namedMiss, type PoolOption } from './meal-generation'
+import { gradeDay } from './meal-day-grade'
 import type { DayMiss } from './coach-voice'
 import type { MealSlotName } from './meal-store'
 import type { MacroTargets } from './types'
@@ -119,10 +120,12 @@ export function dayAsShown(input: {
   const open = base.filter(r => !r.eaten && r.option && !isCookedElsewhere(r.option))
   if (!targets || logged.length === 0 || open.length === 0) return { slots: base, totals: baseTotals, aroundEaten: { kind: 'none' } }
 
-  // QUIET UNTIL IT MATTERS: a day already inside the app's own bands is left
-  // exactly as planned, the same "stay quiet until the drift is real" rule
-  // the plan-level refit follows.
-  if (dayVerdict(baseTotals, targets).onTarget) return { slots: base, totals: baseTotals, aroundEaten: { kind: 'none' } }
+  // QUIET UNTIL IT MATTERS: a day the grade calls green (calories within 10%,
+  // protein at its floor; meal-day-grade.ts, 11 Dec 2026) is left exactly as
+  // planned, the same "stay quiet until the drift is real" rule the plan-level
+  // refit follows. One high meal is absorbed by the week, not compensated for
+  // within the day (the rulebook's N9).
+  if (gradeDay(baseTotals, targets).ok) return { slots: base, totals: baseTotals, aroundEaten: { kind: 'none' } }
   const deltaKcal = Math.round(baseTotals.calories - targets.calories)
   if (keepAsPlanned) return { slots: base, totals: baseTotals, aroundEaten: { kind: 'kept', deltaKcal, miss: namedMiss(baseTotals, targets) } }
 
