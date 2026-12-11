@@ -20,6 +20,8 @@ import type { MealSlotName } from '../src/lib/meal-store'
 import { readFileSync, readdirSync, statSync } from 'fs'
 import { healthConditionLine, HEALTH_CONDITION_OPTIONS } from '../src/lib/health-conditions'
 import { pickerUnits, amountUnits, costFood, defaultAmount } from '../src/lib/food-quick-log'
+import { eligibleCoachTips } from '../src/lib/coach-tips'
+import { computeWeightTrend } from '../src/lib/weight-trend'
 import { join } from 'path'
 
 let failures = 0
@@ -181,6 +183,22 @@ const expire = body('checkAndRevertExpiredAdaptations')
 check('the detector finds both functions', create.length > 100 && expire.length > 100, [create.length, expire.length])
 check('a new ease-off starts at getAppNow, never new Date()', /getAppNow\(input\.profileId\)/.test(create) && !/new Date\(\)/.test(create), create.slice(0, 200))
 check('the expiry sweep compares against getAppNow, never new Date()', /getAppNow\(profileId\)/.test(expire) && !/new Date\(\)/.test(expire), expire.slice(0, 300))
+
+// ---------------------------------------------------------------------------
+console.log('\n[9] NO WEIGHT "TREND" FROM ONE WEIGH-IN AGAINST ANOTHER')
+// Home on Saturday 19 Sep: "Weight trending down 0.4kg/week" off 80.4 kg on the 11th and 80 kg on the 15th.
+const ctxWith = (trend: ReturnType<typeof computeWeightTrend>) => ({
+  today: '2026-09-19', proteinAdherenceStreakDays: 0, knownLiftProgress: [], sessionsThisWeekSoFar: 0, sessionsLastWeekSameSpan: null,
+  scheduledSoFarThisWeek: 0, loggedOfScheduledSoFarThisWeek: 0,
+  weightTrend: trend ? { ratePerWeekKg: trend.ratePerWeekKg ?? 0, towardGoal: trend.onTrackForGoal, sampleCount: trend.sampleCount } : null,
+  recentPRs: [], waterMl: 0, waterTargetMl: 2500, hourOfDay: 10, firstDay: false,
+})
+const trendTip = (t: ReturnType<typeof computeWeightTrend>) => eligibleCoachTips(ctxWith(t) as never).find(x => /Weight trending/.test(x.text))
+const two = computeWeightTrend([{ date: '2026-09-11', weightKg: 80.4 }, { date: '2026-09-15', weightKg: 80 }], '2026-09-19', null)
+check('the case binds: the two readings make a rate of -0.4 kg a week', Math.abs((two?.ratePerWeekKg ?? 0) + 0.4) < 0.01, two)
+check('...and Home does not call it a trend', !trendTip(two), trendTip(two))
+const steady = computeWeightTrend([{ date: '2026-09-08', weightKg: 80.6 }, { date: '2026-09-10', weightKg: 80.4 }, { date: '2026-09-14', weightKg: 80.1 }, { date: '2026-09-16', weightKg: 80 }, { date: '2026-09-18', weightKg: 79.9 }], '2026-09-19', null)
+check('with three weigh-ins in the last week it does', !!trendTip(steady), { steady, tips: eligibleCoachTips(ctxWith(steady) as never) })
 
 console.log(`\n${ran} checks ran.`)
 if (failures > 0) { console.log(`qa-walk-q2: ${failures} FAILED`); process.exit(1) }

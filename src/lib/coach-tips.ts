@@ -18,6 +18,7 @@ import { waterPaceSentence } from './macro-shortfall'
 import { seededRngFromKey } from './seeded-random'
 import { recordPhrase, type RecordFact } from './coach-voice'
 import { expectedByNow, WAKING_DAY, WAKING_START_HOUR, WAKING_END_HOUR, PACE_KEEPING_UP_FRACTION } from './pace'
+import { TREND_MIN_WEIGH_INS } from './weight-trend'
 
 export interface CoachTipContext {
   /** YYYY-MM-DD, used only to seed rotation — never a data source itself. */
@@ -34,7 +35,7 @@ export interface CoachTipContext {
   scheduledSoFarThisWeek: number
   loggedOfScheduledSoFarThisWeek: number
   /** null when there's not enough weigh-in history for a rolling trend yet. */
-  weightTrend: { ratePerWeekKg: number; towardGoal: boolean | null } | null
+  weightTrend: { ratePerWeekKg: number; towardGoal: boolean | null; sampleCount: number } | null
   /** Records genuinely beaten within the last 7 days — never a first log, never movement prep. The KIND travels with the number. */
   recentPRs: RecordFact[]
   /**
@@ -95,6 +96,8 @@ const RULES: Rule[] = [
     key: 'weight_trend',
     evaluate: ctx => {
       if (!ctx.weightTrend) return null
+      // NOT A TREND FROM ONE OR TWO WEIGH-INS (QA walk Q2, 11 Dec 2026): three in the last week, as the targets need.
+      if (!(ctx.weightTrend.sampleCount >= TREND_MIN_WEIGH_INS)) return null
       const { ratePerWeekKg, towardGoal } = ctx.weightTrend
       if (Math.abs(ratePerWeekKg) < 0.05) return null // flat — nothing specific to say
       const direction = ratePerWeekKg < 0 ? 'down' : 'up'
