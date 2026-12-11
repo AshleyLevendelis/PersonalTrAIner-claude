@@ -14,7 +14,7 @@ import { resolveGroceryTarget } from '../src/lib/grocery-store'
 import { parseIngredientLine } from '../src/lib/portion-scaler'
 import { FOOD_DB, computeMealMacros } from '../src/lib/food-db'
 import { serveDates } from '../src/lib/meal-rotation'
-import { heldAroundLine } from '../src/lib/coach-voice'
+import { heldAroundLine, aroundEatenLine, swapKnockOnLine } from '../src/lib/coach-voice'
 import type { PoolOption } from '../src/lib/meal-generation'
 import type { MealSlotName } from '../src/lib/meal-store'
 import { readFileSync, readdirSync, statSync } from 'fs'
@@ -199,6 +199,15 @@ check('the case binds: the two readings make a rate of -0.4 kg a week', Math.abs
 check('...and Home does not call it a trend', !trendTip(two), trendTip(two))
 const steady = computeWeightTrend([{ date: '2026-09-08', weightKg: 80.6 }, { date: '2026-09-10', weightKg: 80.4 }, { date: '2026-09-14', weightKg: 80.1 }, { date: '2026-09-16', weightKg: 80 }, { date: '2026-09-18', weightKg: 79.9 }], '2026-09-19', null)
 check('with three weigh-ins in the last week it does', !!trendTip(steady), { steady, tips: eligibleCoachTips(ctxWith(steady) as never) })
+
+// ---------------------------------------------------------------------------
+console.log('\n[10] THE DAY\'S GAP GROUPS ITS THOUSANDS')
+// Today's lunch swapped on the whole-app page: "The day is 1009 kcal under your target."
+const held = heldAroundLine({ kind: 'too_far', slots: ['breakfast', 'dinner', 'snack'], deltaKcal: -1009, miss: null })
+check('the hold line says "1,009 kcal under"', /1,009 kcal under your target/.test(held ?? ''), held)
+const kept = aroundEatenLine({ kind: 'kept', deltaKcal: 1250, miss: null } as never)
+check('...and so does the eaten-around line ("1,250 kcal over")', /1,250 kcal over/.test(kept ?? ''), kept)
+check('a resized meal\'s sizes group too ("1,020 → 1,105 kcal")', /1,020 → 1,105 kcal/.test(swapKnockOnLine({ slot: 'dinner', kind: 'size', from: null, to: 'Chilli', fromKcal: 1020, toKcal: 1105 })))
 
 console.log(`\n${ran} checks ran.`)
 if (failures > 0) { console.log(`qa-walk-q2: ${failures} FAILED`); process.exit(1) }
