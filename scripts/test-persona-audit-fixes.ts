@@ -8,6 +8,7 @@ const { seededRngFromKey } = await import('../src/lib/seeded-random')
 const { getExerciseEntry } = await import('../src/lib/exercise-db')
 const { getSessionMaximumSeconds, estimateDaySeconds } = await import('../src/lib/session-duration')
 const { lateReplacementKind } = await import('../src/lib/pregnancy-rules')
+const { rampSchemeFor } = await import('../src/lib/warmup')
 import type { UserProfile, MesocycleWeek } from '../src/lib/types'
 
 let passed = 0
@@ -231,9 +232,13 @@ console.log('\n9. Round two (his "yes fix the remaining ones too", 22 Nov 2026)'
     const { m } = audited(815)
     const ramps = loadingWeeks(m).flatMap(w => w.days.flatMap(d => d.warmup?.ramp_ups ?? []))
     check('a 20-30 minute session\'s first build-up has no empty-bar set and nothing over 85%', ramps.length > 0 && ramps.filter(r => !r.abbreviated).every(r => r.sets.every(st => st.load_percent > 0 && st.load_percent <= 85)), ramps.slice(0, 2))
-    check('...and a later lift\'s build-up is one feeder set', ramps.some(r => r.abbreviated) && ramps.filter(r => r.abbreviated).every(r => r.sets.length === 1), ramps.filter(r => r.abbreviated).slice(0, 2).map(r => r.sets.length))
+    // RE-ANCHORED 11 Dec 2026 (Builder B4, the build-up by pattern and intensity): a later lift of a pattern already warmed
+    // takes a feeler set or nothing, at every length, and a 20-30 session keeps at most two rungs.
+    check('...and a 20-30 build-up is two rungs at most, a later lift of a warmed pattern one feeler set at most', ramps.every(r => r.sets.length <= 2) && ramps.filter(r => r.abbreviated).every(r => r.sets.length <= 1), ramps.map(r => r.sets.length))
     const long = planOf(someone({ session_duration_preference: '60-90', training_experience: 'advanced' }, ['Monday', 'Wednesday', 'Friday']), 'pa-long-ramps')
-    check('...a 60-90 minute session keeps the full build-up (the fixture binds: the rule is the short session)', long.some(w => w.days.some(d => d.warmup?.ramp_ups.some(r => r.sets.some(st => st.load_percent === 0)))))
+    // Heavy work (6 reps or fewer) builds up in three rungs, and only a 20-30 session cuts that to two (warmup.ts); this
+    // plan's own work is 8-12, so the three rungs are read off the rule the build-up calls.
+    check('...a 60-90 minute session never has an empty bar, and heavy work keeps three rungs outside a short session (the fixture binds: the two-rung rule is the short session)', rampSchemeFor('3-5', 'advanced', false).length === 3 && long.some(w => w.days.some(d => (d.warmup?.ramp_ups ?? []).length > 0)) && long.every(w => w.days.every(d => (d.warmup?.ramp_ups ?? []).every(r => r.sets.every(st => st.load_percent > 0)))))
   }
 
   // C18 / C17: a press-heavy week gives a pull a set first (on the lighter day, with the minutes); a week keeps four chest sets.

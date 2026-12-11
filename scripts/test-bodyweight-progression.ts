@@ -200,6 +200,14 @@ const novice = await card({ 'chin-ups': [sess(3, [10, 10, 10])] }, { profile: { 
 check('4e. a novice: no offer, one more rep', novice.notes['Chin-Ups']?.bodyweight?.kind === 'add_rep', novice.notes)
 const home = await card({ 'push-ups': [sess(3, [15, 15, 15])] })
 check('4f. push-ups at the top (they take no added weight): one more rep, 16', home.notes['Push-Ups']?.bodyweight?.kind === 'add_rep' && /16 on every set/.test(home.notes['Push-Ups']?.note ?? ''), home.notes)
+// THE CHASE STOPS AT 20 (11 Dec 2026, Builder B4): push-ups take no added weight, so they had no ceiling, and with a tick
+// logging the top and the row widening to the target, a ticker climbed a rep every session (sim:users B2).
+const push20 = await card({ 'push-ups': [sess(3, [20, 20, 20])] }, { workout: { ...workout, exercises: [chin, { ...push, reps: '15-20' }] } })
+check('4f2. push-ups at 20 on every set: held at 20, never chased to 21', push20.notes['Push-Ups']?.bodyweight?.kind === 'hold' && /20 on every set is the most/.test(push20.notes['Push-Ups']?.note ?? '') && push20.notes['Push-Ups']?.repsTarget == null, push20.notes)
+const push19 = await card({ 'push-ups': [sess(3, [19, 19, 19])] }, { workout: { ...workout, exercises: [chin, { ...push, reps: '15-19' }] } })
+check('4f3. ...at 19 of 15-19: 20, the most (the ceiling binds one rep from the top)', push19.notes['Push-Ups']?.bodyweight?.kind === 'add_rep' && /20 on every set today/.test(push19.notes['Push-Ups']?.note ?? ''), push19.notes)
+const push25 = await card({ 'push-ups': [sess(3, [25, 25, 25])] }, { workout: { ...workout, exercises: [chin, { ...push, reps: '20-25' }] } })
+check('4f4. ...and a plan that prints 20-25 is not cut back to 20: 25 on every set holds at 25', push25.notes['Push-Ups']?.bodyweight?.kind === 'hold' && /25 on every set is the most/.test(push25.notes['Push-Ups']?.note ?? ''), push25.notes)
 const beltDeload = await card({ 'chin-ups': [sess(3, [10, 10, 10], { added_load_kg: 15 })] }, { currentWeek: { ...HYP, week_number: 4, is_deload: true } })
 check('4g. a BELT last time and today a DELOAD: no belt on the row (bodyweight, the plan\'s own sets), no step', beltDeload.added['Chin-Ups'] == null && !beltDeload.notes['Chin-Ups'], beltDeload)
 const beltHigh = await card({ 'chin-ups': [sess(3, [10, 10, 10], { added_load_kg: 15 })] }, { workout: { ...workout, exercises: [{ ...chin, reps: '12-15' }] } })

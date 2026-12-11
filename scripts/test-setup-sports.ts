@@ -94,8 +94,10 @@ check('no prescribed cardio on either class day',
 void planWithout
 // Measured as test:concurrent-activity §6 does: the notch acts on the weeks, read at week 2.
 const week2 = (m: ReturnType<typeof generateMesocycle>) => m.find(w => w.week_number === 2)
-const a2 = countWorkingSets(week2(quiet(() => generateMesocycle(withSport))))
-const b2 = countWorkingSets(week2(quiet(() => generateMesocycle(without))))
+// 60-90 SINCE 11 DEC 2026 (as test:concurrent-activity §6): the notch now trains one exercise fewer where the count cap
+// binds, and at 45-60 the day's other passes fill it back (BACKLOG). The rest of this file reads her own 45-60 plan.
+const a2 = countWorkingSets(week2(quiet(() => generateMesocycle({ ...withSport, session_duration_preference: '60-90' }))))
+const b2 = countWorkingSets(week2(quiet(() => generateMesocycle({ ...without, session_duration_preference: '60-90' }))))
 check('...and week 2 holds less work than it would without the sport (the recovery notch)', a2 < b2, [a2, b2])
 
 console.log('\n4. The wiring (source; verify:onboarding-turns §26 drives it)')

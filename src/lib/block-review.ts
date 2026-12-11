@@ -111,6 +111,13 @@ export function getBlockDateRange(planCreatedAt: string, blockNumber: number): {
   }
 }
 
+/** The same arithmetic for ONE plan week (`end` exclusive): read where a block's deload or testing week is read past. */
+export function getWeekDateRange(planCreatedAt: string, weekNumber: number): { start: string; end: string } {
+  const base = new Date(planCreatedAt).getTime()
+  const toDateStr = (days: number) => new Date(base + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+  return { start: toDateStr((weekNumber - 1) * 7), end: toDateStr(weekNumber * 7) }
+}
+
 export interface BlockReviewResult {
   mesocycle?: MesocycleWeek[]
   messages: string[]

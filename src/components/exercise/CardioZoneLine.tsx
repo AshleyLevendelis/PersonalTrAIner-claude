@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useActiveSession } from '@/hooks/useActiveSession'
+import { addDays } from '@/lib/session-move'
 import { cardioZoneLine, heartZonesOn, wristIsIndicative, zoneBasis, type ZoneBasis, type ZoneEffort } from '@/lib/heart-zones'
 
 // ---------------------------------------------------------------------------
@@ -11,9 +12,6 @@ import { cardioZoneLine, heartZonesOn, wristIsIndicative, zoneBasis, type ZoneBa
 // ---------------------------------------------------------------------------
 const PEAK_DAYS = 84
 
-function shift(date: string, days: number): string {
-  return new Date(Date.parse(`${date}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
-}
 
 function useZoneBasis(): ZoneBasis | null {
   const { profileId, date } = useActiveSession()
@@ -30,8 +28,8 @@ function useZoneBasis(): ZoneBasis | null {
     ;(async () => {
       try {
         const { data: profile } = await supabase.from('fitness_profiles').select('*').eq('id', profileId).maybeSingle()
-        const { data: resting } = await supabase.from('daily_resting_heart_rate').select('*').eq('profile_id', profileId).gte('date', shift(date, -8)).lte('date', date)
-        const { data: cardio } = await supabase.from('cardio_logs').select('*').eq('user_id', profileId).gte('date', shift(date, -PEAK_DAYS)).lte('date', date)
+        const { data: resting } = await supabase.from('daily_resting_heart_rate').select('*').eq('profile_id', profileId).gte('date', addDays(date, -8)).lte('date', date)
+        const { data: cardio } = await supabase.from('cardio_logs').select('*').eq('user_id', profileId).gte('date', addDays(date, -PEAK_DAYS)).lte('date', date)
         const peaks = ((cardio ?? []) as { max_heart_rate?: number | null }[]).map(r => Number(r.max_heart_rate)).filter(n => n > 0)
         const p = (profile ?? {}) as { age?: number | null; health_conditions?: string[] | null }
         const b = zoneBasis({ on: true, age: p.age, healthConditions: p.health_conditions, observedPeakBpm: peaks.length ? Math.max(...peaks) : null,

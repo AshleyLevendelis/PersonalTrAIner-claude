@@ -41,6 +41,7 @@ import {
   didExerciseStallInBlock,
   lastLoggedWeight,
   getBlockDateRange,
+  getWeekDateRange,
 } from './block-review'
 import { getExerciseHistory } from './exercise-history'
 import { getExerciseId, getExerciseEntry } from './exercise-db'
@@ -196,12 +197,10 @@ export async function checkForBeatTargetOffer(
   // THE LAST BLOCK'S LOADING SESSIONS ONLY (Builder B4, 11 Dec 2026, the audit's L6): a block ends on its deload, so the
   // most recent session was always the deload's lighter weight, the carry came out under the plan, and the offer never
   // fired (0 in 450 simulated plans). Deload and testing weeks are read past, by the same week arithmetic as the range.
-  const base = new Date(planCreatedAt).getTime()
-  const dayOf = (days: number) => new Date(base + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
   const paused = mesocycle
     .filter(w => w.block_number === currentWeek.block_number! - 1 && (w.is_deload || w.isCalibrationWeek))
-    .map(w => ({ from: dayOf((w.week_number - 1) * 7), to: dayOf(w.week_number * 7) }))
-  const isLoading = (date: string) => !paused.some(p => date >= p.from && date < p.to)
+    .map(w => getWeekDateRange(planCreatedAt, w.week_number))
+  const isLoading = (date: string) => !paused.some(p => date >= p.start && date < p.end)
   const candidates: BeatTargetPayload[] = []
 
   for (const day of currentWeek.days) {

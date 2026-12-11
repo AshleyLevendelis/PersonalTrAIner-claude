@@ -96,6 +96,10 @@ const w = buildWarmup({ patterns: [squat.movement_pattern, bench.movement_patter
 const byName = new Map(w.ramp_ups.map(r => [r.exercise, r.sets.length]))
 check('3f. by pattern: the squat builds up (3), a second squat pattern takes nothing at 6-8, the bench builds up its own (2)',
   byName.get(squat.name) === 3 && !byName.has(front.name) && byName.get(bench.name) === 2, Object.fromEntries(byName))
+const wShort = buildWarmup({ patterns: [squat.movement_pattern], compounds: [{ entry: squat, suggestedLoadKg: 100, reps: '4-6' }],
+  equipment: 'full_gym', injuries: [], experience: 'advanced', budgetSeconds: getWarmupReserveSeconds(1500) })
+check('3f2. a short session (20-30) takes the same heavy squat up in two rungs, the top two (60 and 80%)',
+  wShort.ramp_ups[0]?.sets.map(st => st.load_percent).join() === '60,80', wShort.ramp_ups[0]?.sets.map(st => st.load_percent))
 check('3g. the warm-up reserve is 3-8 minutes (8-10 with the prep drill): 20-30 at 3, 45-60 and 60-90 at 8',
   getWarmupReserveSeconds(1500) === 225 && getWarmupReserveSeconds(3150) === 473 && getWarmupReserveSeconds(4500) === 480 && getWarmupReserveSeconds(900) === 180)
 const warmMin = Math.max(...loadingWeek(inter).days.map(d => (d.warmup?.total_seconds ?? 0) / 60))

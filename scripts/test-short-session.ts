@@ -136,15 +136,35 @@ console.log('§4 Which lifts may pair')
   ok(pool.every(Boolean), 'the fixture lifts are in the catalogue')
   ok(label('Dumbbell Bench Press', short)?.[0] === label('Lat Pulldown', short)?.[0] && label('Lat Pulldown', short) !== null,
     'at 20-30 the press pairs with the pull', short.map(e => `${e.name}:${e.superset_label ?? '-'}`))
-  ok(label('Romanian Deadlifts', short) === null && label('Trap Bar Deadlift', short) === null, 'a hinge and the main lift stay unpaired')
+  // RE-ANCHORED 11 Dec 2026 (his "yes, go ahead with all six changes", the rulebook's Decision 5): a 20-30 session pairs a
+  // lower-body lift with an upper-body or trunk one as its second pair, so the hinge may now pair; the main lift never.
+  ok(label('Trap Bar Deadlift', short) === null, 'the main lift stays unpaired')
   ok(short.find(e => e.superset_label?.endsWith('2'))?.rest === 'alternate', 'the second of the pair alternates')
   const mainNames = ['Barbell Bench Press', 'Lat Pulldown', 'Romanian Deadlifts']
   const mainPool = mainNames.map(n => getExerciseEntry(n)!)
   const mainRows = mainNames.map((name, i) => ex(name, i === 0 ? 'tier_1_primary' : 'tier_2_secondary', 3, '8', '90s'))
   const withMain = buildSupersetPairs(mainRows, mainPool, '20-30', 'hybrid', trace)
-  ok(mainPool.every(Boolean) && withMain.every(e => !e.superset_label), 'a pressing main lift is never paired with a pull', withMain.map(e => `${e.name}:${e.superset_label ?? '-'}`))
+  ok(mainPool.every(Boolean) && !withMain[0].superset_label, 'a pressing main lift is never paired with a pull', withMain.map(e => `${e.name}:${e.superset_label ?? '-'}`))
+  // THE SECOND, NON-COMPETING PAIR (11 Dec 2026, Decision 5): the hinge left over pairs with the trunk work, lower with
+  // trunk, so a 20-30 session is the main lift and two pairs.
+  const fiveNames = [...names, 'Plank']
+  const fivePool = fiveNames.map(n => getExerciseEntry(n)!)
+  const five = buildSupersetPairs(fiveNames.map((name, i) => ex(name, i === 0 ? 'tier_1_primary' : 'tier_2_secondary', 3, '10', '60s')), fivePool, '20-30', 'hybrid', trace)
+  const rdl = label('Romanian Deadlifts', five), plank = label('Plank', five)
+  ok(fivePool.every(Boolean) && rdl !== null && plank !== null && rdl[0] === plank[0] && rdl[0] !== label('Lat Pulldown', five)?.[0],
+    'at 20-30 the hinge left over pairs with the trunk work, a second pair', five.map(e => `${e.name}:${e.superset_label ?? '-'}`))
+  // ...and two lower-body lifts never pair with each other (they compete).
+  const legNames = ['Trap Bar Deadlift', 'Romanian Deadlifts', 'Goblet Squats']
+  const legs = buildSupersetPairs(legNames.map((name, i) => ex(name, i === 0 ? 'tier_1_primary' : 'tier_2_secondary', 3, '10', '60s')), legNames.map(n => getExerciseEntry(n)!), '20-30', 'hybrid', trace)
+  ok(legs.every(e => !e.superset_label), 'two lower-body lifts never pair (they compete)', legs.map(e => `${e.name}:${e.superset_label ?? '-'}`))
+  // ...and a day with no first-tier lift keeps its hardest lift (its main lift) out of every pair.
+  // (A curl and a plank: the hinge could pair with either, so only the main-lift rule keeps it out.)
+  const anchorNames = ['Romanian Deadlifts', 'Dumbbell Curls', 'Plank']
+  const anchored = buildSupersetPairs(anchorNames.map(name => ex(name, 'tier_2_secondary', 3, '10', '60s')), anchorNames.map(n => getExerciseEntry(n)!), '20-30', 'hybrid', trace)
+  ok(label('Romanian Deadlifts', anchored) === null, 'a day anchored on a second-tier lift keeps that lift unpaired', anchored.map(e => `${e.name}:${e.superset_label ?? '-'}`))
   const std = buildSupersetPairs(rows, pool, '30-45', 'hybrid', trace)
   ok(std.every(e => !e.superset_label), 'at 30-45 compounds stay unpaired, as before')
+  ok(buildSupersetPairs(fiveNames.map((name, i) => ex(name, i === 0 ? 'tier_1_primary' : 'tier_2_secondary', 3, '10', '60s')), fivePool, '30-45', 'hybrid', trace).every(e => !e.superset_label), '...and so does the hinge and the trunk work')
 }
 
 console.log('§5 Only at 20-30')

@@ -461,8 +461,12 @@ async function bodyweightCard(
     allowance: bodyweightAllowanceOf(ex, { profile, mesocycle, currentWeek, layoff }),
     pregnant: isPregnant(profile),
     holdForPregnancy: lateInPregnancy(profile, today),
-    // 20 only where the lift's resistance can be raised (his 18 Nov ruling); bodyweight alone is not capped.
-    repCeiling: entry?.accepts_added_load ? BODYWEIGHT_REP_CEILING : null,
+    // 20 only where the lift's resistance can be raised (his 18 Nov ruling); bodyweight alone is not capped BELOW the
+    // plan's own top. ...BUT THE CHASE PAST THE TOP STOPS AT 20 (11 Dec 2026, Builder B4, CSCS): once a ticked set logs
+    // the top of the range and "one more rep" widens the row to its target, a lifter who only ticks climbed a rep a
+    // session for ever (sim:users B2: a reverse crunch chased to 27, 1,568 of 2,932 people). Past 20 reps more reps is
+    // endurance, not the strength or size the plan is for: hold at 20 (or the plan's own top where it prints more).
+    repCeiling: entry?.accepts_added_load ? BODYWEIGHT_REP_CEILING : Math.max(BODYWEIGHT_REP_CEILING, range[1]),
     planAddedKg: ex.suggested_added_load_kg ?? null,
     carriedBeltKg: kind === 'older' && rows.length > 0 ? beltIn(rows) : null,
   })

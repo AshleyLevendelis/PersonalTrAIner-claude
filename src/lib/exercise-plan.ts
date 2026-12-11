@@ -1717,8 +1717,10 @@ export function buildSupersetPairs(
   // or trunk one, so each rests while the other works.
   if (duration === '20-30') {
     const LOWER: ReadonlySet<string> = new Set(['hip_hinge', 'knee_dominant', 'single_leg', 'isolation_quad', 'isolation_hamstring', 'isolation_calf'])
+    // THE DAY'S MAIN LIFT, whatever tier it is (a day with no first-tier compound is anchored on its hardest lift).
+    const anchor = dayAnchorExercise(result)
     const free = (idx: number) => {
-      if (paired.has(idx) || idx === mainIdx) return null
+      if (paired.has(idx) || idx === mainIdx || result[idx] === anchor || result[idx].tier === 'tier_1_primary') return null
       const e = pool.find(x => x.name === result[idx].name)
       return e && e.mechanics_tier !== 'primer' && e.mechanics_tier !== 'cardio' && e.mechanics_tier !== 'tier1_compound' ? e : null
     }
@@ -10750,6 +10752,11 @@ export function generateMesocycle(
               chest: others.reduce((n, d) => n + setsOn(d, ['horizontal_push', 'isolation_chest']), 0) })
         }
       }
+      // ...AND A 20-30 SESSION STILL OVER AFTER ALL OF THAT GIVES UP A SET, MAIN LIFT LAST (11 Dec 2026, CSCS, mine). The
+      // build-up is now priced at 75 s a set, and the backstop above may not take a main lift under its floor of three, so
+      // a 20-30 day at every other floor ran seconds past 30 (the persona audit's #323, week 11). The same rule the 20-30
+      // trim already applies (trimShortSessionSets), run once more on the day as it now stands.
+      if (profile.session_duration_preference === '20-30') trimShortSessionSets(days, getSessionMaximumSeconds('20-30'), trimLog, getFlaggedJoints(profile.injuries ?? []))
 
       // PUSHING NEVER RUNS AWAY FROM PULLING (22 Nov 2026, the persona audit's C18; CSCS, mine): on a two-day 20-30 week
       // both presses and the one row sit at their two-set floor (push 4, pull 2), so no set can move and the balance pass
@@ -10954,6 +10961,17 @@ export function generateMesocycle(
       }
     }
   })
+
+  // A PAIR WITH ONE HALF GONE IS NO PAIR (11 Dec 2026): a 20-30 day's second pair can lose a half to a later time trim,
+  // leaving "B1" with no B2 (test:short-session, 6 sessions). The label goes, as settle-week.ts clearOrphanedSupersetLabels
+  // does after an edit; an alternating rest becomes a rest of its own.
+  for (const w of weeks) for (let i = 0; i < w.days.length; i++) {
+    const counts = new Map<string, number>()
+    for (const ex of w.days[i].exercises) if (ex.superset_label) counts.set(ex.superset_label[0], (counts.get(ex.superset_label[0]) ?? 0) + 1)
+    if (![...counts.values()].some(n => n < 2)) continue
+    w.days[i] = { ...w.days[i], exercises: w.days[i].exercises.map(ex => ex.superset_label && (counts.get(ex.superset_label[0]) ?? 0) < 2
+      ? { ...ex, superset_label: undefined, rest: ex.rest === 'alternate' ? '60s' : ex.rest } : ex) }
+  }
 
   return weeks
 }

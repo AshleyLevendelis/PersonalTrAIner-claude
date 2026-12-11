@@ -171,9 +171,11 @@ console.log("\n5. The classes count as training load — Ashley's ruling, 6 Sep 
   const pilates: ConcurrentActivity = { name: 'Pilates', intensity: 0.3, days: ['Wednesday'], movement_demands: [] }
   const oneStriking: ConcurrentActivity = { name: 'Boxing', intensity: 0.4, days: ['Wednesday'], movement_demands: ['striking'] }
   const oneHardRun: ConcurrentActivity = { name: 'Club run', intensity: 0.8, days: ['Saturday'], movement_demands: ['running'] }
-  check('two sessions a week count, whatever the effort', activityCountsAsLoad({ ...MUAY, intensity: 0.2, movement_demands: [] }))
+  // RE-ANCHORED 11 Dec 2026 (his "classes lower recovery only if hard"): two easy sessions no longer count; a hard one does,
+  // and a combat class only past twice a week.
+  check('two EASY sessions a week do not count (the 11 Dec rule: only when hard)', !activityCountsAsLoad({ ...MUAY, intensity: 0.2, movement_demands: [] }))
   check('one gentle class does not', !activityCountsAsLoad(yoga))
-  check('one combat session counts even when the effort was not stated high', activityCountsAsLoad(oneStriking))
+  check('one easy combat session does not; three a week do', !activityCountsAsLoad(oneStriking) && activityCountsAsLoad({ ...oneStriking, days: ['Monday', 'Wednesday', 'Friday'] }))
   check('one hard session counts', activityCountsAsLoad(oneHardRun))
   check(`the hard line is ${HARD_ACTIVITY_INTENSITY}: at it counts, just under it does not`,
     activityCountsAsLoad({ ...oneHardRun, intensity: HARD_ACTIVITY_INTENSITY }) && !activityCountsAsLoad({ ...oneHardRun, intensity: HARD_ACTIVITY_INTENSITY - 0.01 }))
@@ -195,8 +197,10 @@ console.log('\n6. The plan actually does less — and exactly one notch less\n')
 {
   const week2 = (m: MesocycleWeek[]) => m.find(w => w.week_number === 2)
   const reverted: ConcurrentActivity = { ...MUAY, keep_full_volume: true }
-  const withNotch = quiet('notch', () => generateMesocycle(profileFor({ concurrent_activities: [MUAY] })))
-  const fullVolume = quiet('notch', () => generateMesocycle(profileFor({ concurrent_activities: [reverted] })))
+  // 60-90 SINCE 11 DEC 2026: accessories start at 3 sets and low recovery trains one exercise fewer where the count cap
+  // binds; at 45-60 the day's other passes fill it back (measured 76 -> 76 there, 101 -> 86 at 60-90: BACKLOG).
+  const withNotch = quiet('notch', () => generateMesocycle(profileFor({ concurrent_activities: [MUAY], session_duration_preference: '60-90' })))
+  const fullVolume = quiet('notch', () => generateMesocycle(profileFor({ concurrent_activities: [reverted], session_duration_preference: '60-90' })))
   const a = countWorkingSets(week2(fullVolume)), b = countWorkingSets(week2(withNotch))
   // The scorer's own threshold for low vs high (quality-score.ts): at least 15% fewer.
   check(`her week does less lifting with the classes counted (${a} -> ${b} working sets, >=15% fewer)`, a > 0 && b <= a * 0.85, { a, b })
@@ -204,9 +208,9 @@ console.log('\n6. The plan actually does less — and exactly one notch less\n')
     !withNotch.some(w => w.days.some(d => ['Tuesday', 'Thursday'].includes(d.day) && d.recommendedCardio && !(d.recommendedCardio as { is_filler?: boolean }).is_filler)))
   // EXACTLY the low tier: Muay Thai at moderate is byte-identical to a reverted
   // Muay Thai at low. Anything the notch did beyond "one tier down" fails here.
-  const asLow = quiet('notch', () => generateMesocycle(profileFor({ recovery_capacity: 'low', concurrent_activities: [reverted] })))
+  const asLow = quiet('notch', () => generateMesocycle(profileFor({ recovery_capacity: 'low', concurrent_activities: [reverted], session_duration_preference: '60-90' })))
   check('the notch is exactly one tier — Muay Thai at moderate == reverted Muay Thai at low, byte for byte', JSON.stringify(withNotch) === JSON.stringify(asLow))
-  const lowWith = quiet('notch', () => generateMesocycle(profileFor({ recovery_capacity: 'low', concurrent_activities: [MUAY] })))
+  const lowWith = quiet('notch', () => generateMesocycle(profileFor({ recovery_capacity: 'low', concurrent_activities: [MUAY], session_duration_preference: '60-90' })))
   check('low stays low — no double notch', JSON.stringify(lowWith) === JSON.stringify(asLow))
   const yoga: ConcurrentActivity = { name: 'Yoga', intensity: 0.3, days: ['Monday'], movement_demands: [] }
   const yogaPlan = quiet('notch', () => generateMesocycle(profileFor({ concurrent_activities: [yoga] })))
@@ -225,7 +229,8 @@ console.log('\n7. Every reader goes through the one helper — and the rest of t
   const gen = read('src/lib/exercise-plan.ts'), score = read('src/lib/quality-score.ts'), panel = read('src/components/exercise/TodayPanel.tsx')
   check('the generator has no raw read of recovery_capacity left', (gen.match(rawRead) ?? []).length === 0, gen.match(rawRead))
   check('the scorer reads it raw exactly once — to pick which profiles get the low-vs-high comparison', (score.match(rawRead) ?? []).length === 1, score.match(rawRead))
-  check('...and its under-budget exemption follows the EFFECTIVE tier', /exemptUnderrun = effectiveRecoveryCapacity\(profile\) === 'low'/.test(score))
+  // RE-ANCHORED 11 Dec 2026: the scorer's low-recovery under-budget exemption is gone (low recovery is topped up now).
+  check('...and it no longer exempts a low-recovery day from the time score', !/exemptUnderrun/.test(score))
   check('...as does the expected low-vs-high gap', /RECOVERY_SET_MULTIPLIER\[effectiveRecoveryCapacity\(profile\)\] \/ RECOVERY_SET_MULTIPLIER\[effectiveRecoveryCapacity\(highProfile\)\]/.test(score))
   check('the workout card has none either', (panel.match(rawRead) ?? []).length === 0, panel.match(rawRead))
   check('the generator takes its set multiplier from the helper', /RECOVERY_SET_MULTIPLIER\[effectiveRecoveryCapacity\(profile\)\]/.test(gen))

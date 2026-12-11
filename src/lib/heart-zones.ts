@@ -18,6 +18,7 @@
 // rate down) and never without an age or a peak. Nothing is PRESCRIBED by heart rate: the session is the same session.
 // ---------------------------------------------------------------------------
 import { estimatedMaxHeartRate } from './heart-series'
+import { addDays } from './session-move'
 
 export type ZoneEffort = 'easy' | 'steady' | 'hard'
 export type ZoneNumber = 2 | 3 | 4
@@ -65,7 +66,7 @@ export function zoneBasis(input: {
   const peakUsable = Number.isFinite(peak) && peak >= 120 && peak <= 230 && (estimate == null || peak >= estimate - MAX_ESTIMATE_ERROR_BPM)
   const maxBpm = peakUsable ? Math.round(peak) : estimate
   if (maxBpm == null) return null
-  const weekAgo = shiftDate(input.today, -7)
+  const weekAgo = addDays(input.today, -7)
   const recent = (input.resting ?? []).filter(r => r.date > weekAgo && r.date <= input.today && r.bpm >= 30 && r.bpm <= 120).map(r => r.bpm).sort((a, b) => a - b)
   const restingBpm = recent.length >= RESTING_READINGS_NEEDED ? recent[Math.floor(recent.length / 2)] : null
   return { maxBpm, maxFrom: peakUsable ? 'peak' : 'age', restingBpm: restingBpm != null && restingBpm < maxBpm - 40 ? restingBpm : null }
@@ -114,8 +115,4 @@ export function heartZonesOn(profileId: string | null | undefined): boolean {
 export function setHeartZonesOn(profileId: string, on: boolean): void {
   try { if (on) localStorage.setItem(KEY(profileId), '1'); else localStorage.removeItem(KEY(profileId)) } catch { /* a phone that will not store it keeps the default */ }
   try { window.dispatchEvent(new Event('fitplan-hr-zones')) } catch { /* no window in a gate */ }
-}
-
-function shiftDate(date: string, days: number): string {
-  return new Date(Date.parse(`${date}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
 }
