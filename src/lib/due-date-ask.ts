@@ -1,3 +1,5 @@
+import { addDays } from './session-move'
+
 // ---------------------------------------------------------------------------
 // HAS THE COACH ASKED FOR HER DUE DATE? (his ruling 4 Dec 2026, "Assume later stage": with Pregnant ticked and no due
 // date the plan assumes she is past 28 weeks; the coach may ask for the date ONCE.) The model cannot be trusted to
@@ -59,9 +61,8 @@ export function dueDateSaid(text: string, today: string): string | null {
   }
   for (const m of t.matchAll(new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?(?: of)? (${month})[a-z]*\\.?(?:,? (\\d{4}))?\\b`, 'g'))) { const d = withYear(+m[1], MONTHS.findIndex(n => n.startsWith(m[2])) + 1, m[3]); if (d) candidates.push(d) }
   for (const m of t.matchAll(new RegExp(`\\b(${month})[a-z]*\\.? (\\d{1,2})(?:st|nd|rd|th)?(?:,? (\\d{4}))?\\b`, 'g'))) { const d = withYear(+m[2], MONTHS.findIndex(n => n.startsWith(m[1])) + 1, m[3]); if (d) candidates.push(d) }
-  const latest = iso(ty, tm, td)
-  if (!latest) return null
-  const limit = new Date(Date.UTC(ty, tm - 1, td + 42 * 7)).toISOString().slice(0, 10)
+  if (!iso(ty, tm, td)) return null
+  const limit = addDays(today, 42 * 7)
   const fit = [...new Set(candidates)].filter(d => d > today && d <= limit)
   return fit.length === 1 ? fit[0] : null
 }

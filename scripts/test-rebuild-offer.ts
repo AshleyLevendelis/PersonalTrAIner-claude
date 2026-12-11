@@ -163,7 +163,8 @@ console.log('\n2. And nothing else does')
     // + running_goal and running_base_minutes, slice 6 (13 Nov): runs join the week and replace lifting days.
     // + health_conditions, his ruling 14 Nov 2026: a condition caps every set at RPE 8 and the cardio at 7, by effort.
     // + cardio_days_per_week, his ruling 24 Nov 2026 "A": cardio days take some training days from lifting.
-    [...PLAN_INVALIDATING_FIELDS].sort().join(',') === 'cardio_days_per_week,conditioning_preference,enjoyed_activities,equipment_access,fitness_goal,health_conditions,injuries,known_bench_kg,known_deadlift_kg,known_squat_kg,recovery_capacity,running_base_minutes,running_goal,session_duration_preference,start_preference,training_days,training_experience,training_style',
+    // + due_date, his ruling 11 Dec 2026 "Rebuild automatically": her weeks decide which moves she gets (no question asked).
+    [...PLAN_INVALIDATING_FIELDS].sort().join(',') === 'cardio_days_per_week,conditioning_preference,due_date,enjoyed_activities,equipment_access,fitness_goal,health_conditions,injuries,known_bench_kg,known_deadlift_kg,known_squat_kg,recovery_capacity,running_base_minutes,running_goal,session_duration_preference,start_preference,training_days,training_experience,training_style',
     PLAN_INVALIDATING_FIELDS)
   // HIS RULING, 8 Nov 2026, "Offer a rebuild": each of the three offers one, in words about what it shapes, and only
   // when it actually changed.
@@ -407,7 +408,7 @@ console.log('\n4. Nothing rebuilds without somebody saying yes')
     // RE-ANCHORED 14 Nov 2026: the rebuild moved into one helper shared with the first-session lifts card
     // (rebuildPlanFrom, taking the profile to rebuild from); the property is unchanged.
     /const context = await loadPlanEditContext\((p|profile), mesocycle, mesocycleCreatedAt \?\? \1\.created_at\)\s*const result = await rebuildFromCurrentWeek\(\1, effectiveExclusions, mesocycle, currentWeek, context(?:, \{[^}]*\})?\)/.test(app)
-      && /await rebuildPlanFrom\(profile, rebuildPreview\?\.seedKey\)/.test(app))
+      && /await rebuildPlanFrom\(profile, rebuildPreview\?\.seedKey(?:, planInvalidation)?\)/.test(app))
 
   // THE WORDS HAVE TO REACH A SCREEN. Everything above proves the offer is
   // RAISED and that saying yes or no does the right thing; none of it proves

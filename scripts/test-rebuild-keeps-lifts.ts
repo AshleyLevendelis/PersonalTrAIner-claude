@@ -198,7 +198,7 @@ async function main() {
 
   console.log('\n3. Kit: full gym to dumbbells at home')
   {
-    const home = { ...sam, equipment_access: 'home_dumbbells' } as UserProfile
+    const home = { ...sam, equipment_access: 'minimalist' } as UserProfile
     const pool = new Set(getConstrainedPool(home, [], { skipStyle: true }).map(e => lower(e.name)))
     const kept = await rebuild(home)
     const stillPossibleDropped = kept.filter(w => w.week_number >= LIVE).flatMap(w => {

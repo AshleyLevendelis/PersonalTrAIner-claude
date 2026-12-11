@@ -144,33 +144,19 @@ export async function keepHisLifts(
   regenerated: (weekNumber: number, dayName: string) => boolean,
   opts: KeepOptions,
 ): Promise<{ weeks: MesocycleWeek[]; arrived: LiftNote[] }> {
-  const banned = new Set(opts.exclusions.map(lower))
   const planCalibrates = calibrates(plan)
   const arrived: LiftNote[] = []
   const out: MesocycleWeek[] = []
-  // STILL HIS TO DO: the pool every plan is built from (kit, injuries, skill, bans; style relaxed, as the swap list
-  // does), for the profile that week is built against. His lift was right for him; this asks whether it still is.
-  const pools = new Map<UserProfile, Set<string>>()
-  const inPool = (profile: UserProfile, name: string) => {
-    let pool = pools.get(profile)
-    if (!pool) { pool = new Set(getConstrainedPool(profile, opts.exclusions, { skipStyle: true }).map(e => lower(e.name))); pools.set(profile, pool) }
-    return pool.has(lower(name))
-  }
+  // EVERY HARD STOP, ONE CHECK (the lead's ruling, 11 Dec 2026): a lift carried into a week passes what generation
+  // applies to that week, or it does not go in.
+  const stillHis = hardStops(next, opts)
   // WORK COMING BACK: a fresh lift that was not his to do before the change and is now.
-  const comesBack = (profile: UserProfile, name: string) => !!opts.before && !inPool(opts.before, name) && inPool(profile, name)
+  const comesBack = (profile: UserProfile, weekNumber: number, name: string) => !!opts.before && !stillHis(opts.before, weekNumber, name) && stillHis(profile, weekNumber, name)
   const rehab = (name: string) => { const e = getExerciseEntry(name); return !!e && isRehabOnly(e) }
-  // THE PREGNANCY WEEKS (a hard stop, his rulings): see pregnancyBans.
-  const bansFor = new Map<UserProfile, (weekNumber: number, name: string) => boolean>()
-  const lateBanned = (profile: UserProfile, weekNumber: number, name: string) => {
-    let f = bansFor.get(profile)
-    if (!f) { f = pregnancyBans(profile, next, opts.planCreatedAt); bansFor.set(profile, f) }
-    return f(weekNumber, name)
-  }
   for (const week of next) {
     const original = plan.find(w => w.week_number === week.week_number)
     if (!original || week.week_number < opts.liveWeek) { out.push(week); continue }
     const profile = opts.profileFor(week.week_number)
-    const profileFor = opts.profileFor
     let w = week
     const touched = new Set<string>()
     for (const day of week.days) {
@@ -190,7 +176,7 @@ export async function keepHisLifts(
         // same movement, then the same tier. A slot already holding one of his keeps it.
         const mine = his.exercises.filter(e => !isMovementPrepRow(e) && !rehab(e.name) && !used.has(lower(e.name)) && isMainLiftSlot(e) === main)
         const already = mine.find(e => lower(e.name) === lower(slot.name))
-        if (!already && comesBack(profile, slot.name)) {
+        if (!already && comesBack(profile, week.week_number, slot.name)) {
           // The healed joint's work, back as the rebuild said it would be; it stands in for one of his, which is used.
           const stands = main ? mine[0] : mine.find(e => e.movement_pattern && e.movement_pattern === slot.movement_pattern) ?? mine.find(e => e.tier && e.tier === slot.tier)
           if (stands) used.add(lower(stands.name))
@@ -206,7 +192,7 @@ export async function keepHisLifts(
           continue
         }
         const entry = getExerciseEntry(pick.name)
-        const allowed = entry && !banned.has(lower(pick.name)) && inPool(profile, pick.name) && !lateBanned(profile, week.week_number, pick.name)
+        const allowed = entry && stillHis(profile, week.week_number, pick.name)
         if (!allowed || !entry) {
           // Banned, or no longer right for him (an injury, his kit): the new one stays, and the card says it is new.
           arrived.push({ week: week.week_number, day: day.day, name: slot.name, replaces: pick.name })
@@ -234,8 +220,7 @@ export async function keepHisLifts(
       const his = hisDay(original, d)
       // ...only while every exercise of his day is still his to do (a warm-up drill too: sameSession does not compare
       // the drill, and his could need kit he no longer has, the sweep's Band Face Pulls).
-      const stillHis = (name: string) => !banned.has(lower(name)) && inPool(profileFor(week.week_number), name) && !lateBanned(profileFor(week.week_number), week.week_number, name)
-      return his && his.day === d.day && sameSession(his, d) && his.exercises.every(e => stillHis(e.name)) ? { ...his, ...(d.engine_version != null ? { engine_version: d.engine_version } : {}) } : d
+      return his && his.day === d.day && sameSession(his, d) && his.exercises.every(e => stillHis(profile, week.week_number, e.name)) ? { ...his, ...(d.engine_version != null ? { engine_version: d.engine_version } : {}) } : d
     }) }
     out.push(w)
   }
@@ -253,6 +238,28 @@ export async function keepAfterRebuild(plan: MesocycleWeek[], fresh: MesocycleWe
     return !!now && now !== was
   }
   return (await keepHisLifts(plan, fresh, regenerated, opts)).weeks
+}
+
+/**
+ * EVERY HARD STOP A CARRIED LIFT MUST PASS, ONE FUNCTION (the lead's ruling, 11 Dec 2026): the checks generation applies
+ * to that week, for the profile that week is built against.
+ *   - the pool every plan is built from, which already leaves out his never-again list (the plan's exclusions): his kit, his injuries list, a running ease-off (the week's profile carries it,
+ *     profileForWeeks), his level's skill gates (style relaxed, as the swap list does);
+ *   - her pregnancy, at every stage, dated per block (pregnancyBans).
+ * The load ceilings are not a yes/no: a carried weight is written through prescribeLoad (patchBlockFromLiftedKg,
+ * buildReplacementSlot), the one place every clamp lives, so it can never come in over one.
+ */
+export function hardStops(weeks: readonly MesocycleWeek[], opts: Pick<KeepOptions, 'exclusions' | 'planCreatedAt'>): (profile: UserProfile, weekNumber: number, name: string) => boolean {
+  const pools = new Map<UserProfile, Set<string>>()
+  const pregnancy = new Map<UserProfile, (weekNumber: number, name: string) => boolean>()
+  return (profile, weekNumber, name) => {
+    let pool = pools.get(profile)
+    if (!pool) { pool = new Set(getConstrainedPool(profile, opts.exclusions, { skipStyle: true }).map(e => lower(e.name))); pools.set(profile, pool) }
+    if (!pool.has(lower(name))) return false
+    let bans = pregnancy.get(profile)
+    if (!bans) { bans = pregnancyBans(profile, weeks, opts.planCreatedAt); pregnancy.set(profile, bans) }
+    return !bans(weekNumber, name)
+  }
 }
 
 /**
