@@ -8,6 +8,7 @@
 import { TOUR_OPENS, useTourStage } from '@/lib/tour-stage'
 import { PAUSE_WORDS, isPausedOn, planPausedSince, pausedForDueDateOf } from '@/lib/plan-pause'
 import { addDays } from '@/lib/session-move'
+import { litres } from '@/lib/nutrition-week'
 import { nextSessionAfter, nextSessionGlance, type NextSession } from '@/lib/home-next-session'
 import { useShowNumbers } from '@/lib/show-numbers'
 import type * as React from 'react'
@@ -794,8 +795,8 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
           <RingCell k="protein" share={proteinShare} color="var(--chart-2)" icon={<Drumstick />} value={`${Math.round(data.proteinEaten)}g`} label="protein"
             onClick={toNutrition} ariaLabel={`Protein: ${Math.round(data.proteinEaten)}${data.hasNutritionTargets ? ` of ${Math.round(data.proteinTarget)}` : ''} grams. Open Nutrition`} />
           </>)}
-          <RingCell k="water" share={waterShare} color="var(--chart-3)" icon={<Droplet />} value={`${(data.waterMl / 1000).toFixed(1)} L`} label="water"
-            onClick={toNutrition} ariaLabel={`Water: ${(data.waterMl / 1000).toFixed(1)} of ${(data.waterTargetMl / 1000).toFixed(1)} litres. Open Nutrition to log it`} />
+          <RingCell k="water" share={waterShare} color="var(--chart-3)" icon={<Droplet />} value={`${litres(data.waterMl)} L`} label="water"
+            onClick={toNutrition} ariaLabel={`Water: ${litres(data.waterMl)} of ${litres(data.waterTargetMl)} litres. Open Nutrition to log it`} />
           <RingCell k="steps" share={stepsShare} color="var(--chart-4)" icon={<Footprints />} value={compactCount(stepsToday)} label="steps"
             onClick={() => setStepsOpen(o => !o)} ariaLabel={`Steps: ${stepsToday.toLocaleString()} of ${stepsTarget.toLocaleString()}. Tap to log today's steps.`} />
         </div>

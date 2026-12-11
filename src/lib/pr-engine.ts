@@ -607,6 +607,14 @@ export function computeSessionPRs(
       if (!result) continue
       if (prBeats(result, best)) best = result
     }
+    // THE SESSION'S BEST SET, NOT A BARE LOWER WEIGHT (QA walk, 11 Dec 2026): 112.5 kg x 14 then 120 kg x 9 twice, over
+    // a best of 110 kg. Both beat the old weight, the estimate picks 112.5 x 14, and as a weight record it printed
+    // "Barbell Squats 112.5kg" beside "Squat 120kg" on Home. His ruling of 17 Sep 2026: a best the ESTIMATE chose shows
+    // the whole set. Whenever a heavier load was lifted in the same session, the winner is read as that set.
+    if (best && best.metric === 'load' && best.type !== 'e1rm'
+      && sets.some(s => Number(s.weight_kg) > best!.newWeight)) {
+      best = { ...best, type: 'e1rm' }
+    }
     if (best) hits.push({ exerciseName, result: best })
   }
   return hits

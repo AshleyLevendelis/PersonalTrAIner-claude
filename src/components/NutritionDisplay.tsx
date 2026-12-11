@@ -716,7 +716,7 @@ export function NutritionDisplay({
             {mealRefit.resized.map(r => (
               <li key={r.slot} className="flex items-baseline justify-between gap-3 text-[0.6875rem] text-muted-foreground">
                 <span className="truncate">{SLOT_LABEL[r.slot]} · {r.name}</span>
-                {showNumbers && <span className="shrink-0 tabular-nums">{Math.round(r.before.calories)} → {Math.round(r.after.calories)} kcal</span>}
+                {showNumbers && <span className="shrink-0 tabular-nums">{Math.round(r.before.calories).toLocaleString('en-GB')} → {Math.round(r.after.calories).toLocaleString('en-GB')} kcal</span>}
               </li>
             ))}
           </ul>
@@ -915,7 +915,7 @@ export function NutritionDisplay({
         >
           <SlidersHorizontal aria-hidden className="size-4 shrink-0 text-text-tertiary" />
           <span className="min-w-0 flex-1 truncate text-[0.875rem]">Targets &amp; plan settings</span>
-          {showNumbers && <span className="tabular-mono shrink-0 text-[0.75rem] text-muted-foreground" data-testid="target-kcal">{macros?.calories ?? derivation.target.calories} kcal</span>}
+          {showNumbers && <span className="tabular-mono shrink-0 text-[0.75rem] text-muted-foreground" data-testid="target-kcal">{(macros?.calories ?? derivation.target.calories).toLocaleString('en-GB')} kcal</span>}
           <ChevronRight aria-hidden className="size-4 shrink-0" style={{ color: 'var(--text-dim)' }} />
         </button>
       ) : (
