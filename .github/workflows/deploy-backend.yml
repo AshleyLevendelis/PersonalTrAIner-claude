@@ -1,0 +1,208 @@
+# The backend goes out on merge (Builder D1, 11 Dec 2026, Ashley's "can you automate the deploys too").
+#
+#   plan        which edge functions and migrations the WHOLE push changed (github.event.before .. github.event.after,
+#               every commit in it), read by scripts/ci/deploy-plan.mjs (held by test:auto-deploy).
+#   guard       the destructive-migration guard: DROP TABLE, DROP COLUMN, DELETE FROM, TRUNCATE or a column type change
+#               is refused unless a commit in the push carries "Allow-Destructive-Migration: <file name>".
+#   migrations-test        applied to TEST at once.
+#   migrations-production  WAITS on the GitHub environment "production", whose required reviewer is Ashley. Nothing
+#                          reaches PRODUCTION until he approves the run (GitHub app or website).
+#   parity      TEST and PRODUCTION hold the identical set of applied migrations.
+#   functions   the changed functions, deployed after the function gates. When the push ALSO has a migration, this
+#               waits until the PRODUCTION migration has succeeded, so a function never goes live before the column it
+#               needs; with no migration it deploys straight away.
+#
+# Secrets (docs/handover/auto-deploy-setup.md): SUPABASE_ACCESS_TOKEN and TEST_DB_PASSWORD on the repository;
+# PROD_DB_PASSWORD on the "production" environment only, so no job can read it before he approves.
+name: Deploy backend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/functions/**'
+      - 'supabase/migrations/**'
+  workflow_dispatch:
+    inputs:
+      base:
+        description: 'Compare from this commit (blank = the commit before the latest)'
+        default: ''
+      migrations:
+        description: 'Migrations: "changed" (only if the range has one), "always" (to test the approval), or "skip"'
+        type: choice
+        options: [changed, always, skip]
+        default: changed
+      functions:
+        description: 'Functions: "changed" (in the range), "all", "none", or a comma list (chat-gemini,generate-meals)'
+        default: changed
+      functions_target:
+        description: 'Which project the functions go to'
+        type: choice
+        options: [test, production]
+        default: test
+      dry_run:
+        description: 'Dry run: run the gates and print every plan, deploy and apply nothing'
+        type: boolean
+        default: true
+
+# NO concurrency group, on purpose: GitHub keeps only ONE pending run per group and cancels the older pending one when
+# a third arrives, so while one run waits for his approval a queued push's functions could be dropped (each run deploys
+# only ITS push's range). Runs overlap instead; a deploy and a "db push" are both safe to repeat.
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      functions: ${{ steps.plan.outputs.functions }}
+      target: ${{ steps.plan.outputs.target }}
+      migrations: ${{ steps.plan.outputs.migrations }}
+      dry: ${{ steps.plan.outputs.dry }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Gates
+        run: |
+          node scripts/sync-shared-code.mjs --check
+          npm run test:functions-parse
+          npm run test:functions-deployable
+          npm run test:deploy-path
+          npm run test:auto-deploy
+      - name: Work out what this push changed
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+          INPUT_BASE: ${{ inputs.base }}
+          INPUT_MIGRATIONS: ${{ inputs.migrations }}
+          INPUT_FUNCTIONS: ${{ inputs.functions }}
+          INPUT_TARGET: ${{ inputs.functions_target }}
+          INPUT_DRY: ${{ inputs.dry_run }}
+        run: |
+          if [ "$EVENT" = "push" ]; then
+            # EVERY commit in the push, not only the last: a fast-forward of several commits must not miss a function.
+            BASE="$BEFORE"; HEAD="$AFTER"
+            TARGET=production
+            FUNCTIONS=$(node scripts/ci/deploy-plan.mjs functions "$BASE" "$HEAD")
+            MIGRATIONS=$(node scripts/ci/deploy-plan.mjs migrations-changed "$BASE" "$HEAD")
+            DRY=""
+          else
+            BASE="$INPUT_BASE"; HEAD="$GITHUB_SHA"
+            if [ "$INPUT_TARGET" = "production" ]; then TARGET=production; else TARGET=test; fi
+            case "$INPUT_FUNCTIONS" in
+              changed|"") FUNCTIONS=$(node scripts/ci/deploy-plan.mjs functions "$BASE" "$HEAD") ;;
+              all) FUNCTIONS=$(node scripts/ci/deploy-plan.mjs functions-all) ;;
+              none) FUNCTIONS='[]' ;;
+              *) FUNCTIONS=$(node -e 'console.log(JSON.stringify(process.argv[1].split(",").map(s=>s.trim()).filter(Boolean)))' "$INPUT_FUNCTIONS") ;;
+            esac
+            case "$INPUT_MIGRATIONS" in
+              always) MIGRATIONS=true ;;
+              skip) MIGRATIONS=false ;;
+              *) MIGRATIONS=$(node scripts/ci/deploy-plan.mjs migrations-changed "$BASE" "$HEAD") ;;
+            esac
+            if [ "$INPUT_DRY" = "true" ]; then DRY="--dry-run"; else DRY=""; fi
+          fi
+          node scripts/ci/deploy-plan.mjs guard-migrations "$BASE" "$HEAD"
+          {
+            echo "functions=$FUNCTIONS"
+            echo "target=$TARGET"
+            echo "migrations=$MIGRATIONS"
+            echo "dry=$DRY"
+          } >> "$GITHUB_OUTPUT"
+          echo "Range $BASE..$HEAD  Functions: $FUNCTIONS -> $TARGET  Migrations: $MIGRATIONS  ${DRY:-(real)}"
+
+  migrations-test:
+    needs: plan
+    if: needs.plan.outputs.migrations == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Apply to TEST
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.TEST_DB_PASSWORD }}
+          DRY: ${{ needs.plan.outputs.dry }}
+        run: node scripts/ci/push-migrations-ci.mjs test $DRY
+
+  migrations-production:
+    needs: [plan, migrations-test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # THE TAP. A required reviewer on this environment holds the job here until Ashley approves it.
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Apply to PRODUCTION
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.PROD_DB_PASSWORD }}
+          DRY: ${{ needs.plan.outputs.dry }}
+        run: node scripts/ci/push-migrations-ci.mjs production $DRY
+
+  parity:
+    needs: migrations-production
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: TEST and PRODUCTION hold the same migrations
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: node scripts/ci/schema-parity-ci.mjs
+
+  functions:
+    needs: [plan, migrations-production]
+    # Runs when the plan succeeded and there are functions, and EITHER the push has no migration (the migration jobs
+    # are skipped) OR the PRODUCTION migration succeeded. A refused, failed or unapproved migration holds the functions.
+    if: >-
+      always()
+      && needs.plan.result == 'success'
+      && needs.plan.outputs.functions != '[]'
+      && (needs.plan.outputs.migrations != 'true' || needs.migrations-production.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Deploy
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          TARGET: ${{ needs.plan.outputs.target }}
+          LIST: ${{ needs.plan.outputs.functions }}
+          DRY: ${{ needs.plan.outputs.dry }}
+        run: |
+          supabase --version
+          node scripts/ci/deploy-functions-ci.mjs "$TARGET" "$LIST" $DRY
