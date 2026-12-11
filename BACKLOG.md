@@ -63,6 +63,28 @@ Newest first. One line each.
   `test:no-dead-code` fixed (an export only a gate used); drivers `day-verdict` 44, `nutrition-week` 77,
   `swap-knock-on` 21, `meal-refit`, `day-as-shown` 20, `meal-rebalance` 37, `chat-rebalance` 48, `kitchen-amounts`
   10, `meal-regenerate-one` 25, `one-page` 26, `flexible-nutrition` 18, `meal-swap-note` 6, all green.
+  **THE LEAD'S SWEEP, the same day: a swap re-picked another meal's dish.** `verify:first-day`, red on this branch and
+  green on main: on the sign-up day, swapping breakfast turned lunch from "Prawn and chorizo potato hash" into "Chicken
+  and avocado quinoa bowl", against his 10 Oct "Resize, else leave" (other dishes may be re-sized or left with a line,
+  never re-picked). TRACED, not guessed: not the grade trigger. On a day whose lunch is RE-MADE (the sign-up day has no
+  dinner the night before, so lunch is cooked fresh; the day after a swapped dinner re-makes it from the real dinner),
+  the hold took that lunch, and the fallback dinner when the lunch is the plan's dinner, from the day searched WITH his
+  pin. Latent since 14 Nov ("Ask, and hold Tuesday"): main's search happened to land the same lunch; the planner's
+  wider bands of 11 Dec made it land elsewhere. FIX (`meal-rotation.ts`): on such a day the day WITHOUT his pins is
+  worked out first, exactly as the screen showed it, and what it fixed (the re-made lunch, the fallback dinner, a meal
+  cooked for him) stays fixed under his pins; the rest holds as before; only when that puts his pinned dish on the plate
+  twice does the pinned day's answer stand. THE ONE ALLOWED CHANGE, found by `test:meal-variety`: last night's leftovers
+  that gave way only because tonight's dinner was the same dish come back as lunch when he swaps that dinner away (his
+  28 Sep "cook once, eat twice"; real food in the fridge, never a pick). NEW CHECK `test:hold-around-pins` §7b: every
+  slot, every other plan dish in its pool, every date of a week, batch cooking off and on, on ordinary days, the
+  sign-up day and the day after a swapped dinner (624 swaps, 288 on re-made-lunch days, 12 left out as one dish twice in
+  a day): the swapped slot serves his dish and no other slot's dish changes. On its first run it found a SECOND case the
+  first fix missed (a lunch swap after a swapped dinner put back the plan's dinner instead of the one he saw). Mutations:
+  6 of 6 caught on the final code by §7b alone (revert; keep only the lunch; pins under the seen day; never hold a
+  pinned day; fallback dinner from the pinned search; leftover override on every day), 1 of 1 by `test:meal-variety`
+  (leftovers never come back); one earlier MISSED (the pin itself losing) added the "serves his dish" check. NOT
+  PROVEN: the branch for a day whose own unpinned hold failed (its dishes are the search's) is never reached on these
+  pools (288 of 288 held), and widening §7b's leftover exception is an equivalent mutant while no case uses it (0).
 
 - [x] **ROUND 25 INTEGRATED, 10 DEC 2026 (Builder E15 as the lead's integrator).** Onto main `82be4bbe` plus E15's
   grounded advice, merged in order: E14 (cache layout, More detail fixes, weather, named day, kit line, voice footer),
