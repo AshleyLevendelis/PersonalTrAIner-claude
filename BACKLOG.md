@@ -2,6 +2,17 @@
 
 Newest first. One line each.
 
+- [x] **REPORT ISSUES, THE LEAD'S SECOND REVIEW, 11 DEC 2026 (Builder R1).** The picture masking measured in a REAL capture
+  (`verify:tester-shot-mask`: the app's own html-to-image capture on the whole app, decoded and read pixel by pixel)
+  FOUND A DEFECT the source checks could not: leaving a private element out of the copy let the rows below move up
+  into its place, so the weight strip's box showed the next rows (brightness spread 25.9) and the typed message still
+  showed (46.4). Now each private box is PAINTED OVER flat where it sits, after the capture; the stat strip, the
+  injuries sheet and the typed message read blank, the same capture with the mark off shows them (so the blank is the
+  mask, not an empty region), and the account sheet takes no picture. 12 checks, 7 mutations, 7 caught. CORRECTED: my
+  last report said the report driver stubbed the screenshot; `verify:tester-report` D5 already used the real capture,
+  it simply never looked at what was in it. A refused issue delete now also replaces the labels with tester-report
+  alone (`test:report-issue` 61 of 61); the handover says the token has no admin right by design, so expect
+  blank-and-close.
 - [x] **REPORT ISSUES, THE LEAD'S REVIEW, 11 DEC 2026 (Builder R1), AND HIS RULING "Same rules".** A report's GitHub copy
   and picture now live as long as the report: an AFTER DELETE trigger on both report tables (so the prune, Profile's
   delete, delete_my_account and the inactive-account job, all by cascade, cannot forget it) queues the report id and
