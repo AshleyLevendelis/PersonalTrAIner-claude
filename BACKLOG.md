@@ -76,6 +76,29 @@ Newest first. One line each.
   literal (the old deficit). NOT PROVEN LIVE: the coach's half (needs the `chat-gemini` deploy and an exam run), the
   column (the migration). NOT BUILT: a rate selector, N18's fluctuation/protein/sleep checks, a true "dieting since"
   (the account's start date stands in), hypertrophy's +300.
+- [x] **QA WALK Q3, 11 DEC 2026 (batch 2).** FIXED (`test:qa-walk-q3` now 23 checks, 9 more mutations caught;
+  `verify:qa-walk-q3` 6 checks, 2 more caught): (3) "Log food or a drink" named more than one in the singular: "Log 3
+  slice · 825 kcal", "Pizza · 3 slice" on the meal and the read-back. More than one is plural now ("3 slices", "2 large
+  eggs", "2 glasses", "2 halves"), fish and cooked names left as they are ("2 salmon", "2 bacon"), and the edit sheet
+  reads every one back (2,332 food, unit and amount cases). `test:self-logging` and `verify:self-logging` pinned the
+  singular ("2 large egg", "2 cup") and now expect the plural. (4) His own workout asked a Farmer's Walk for "reps"
+  and saved its metres as reps (so it read "24kg × 40"): a carry now asks for metres and a hold for seconds, from the
+  catalogue's prescription type, and both the live set and a past day's save record that unit.
+- [x] **QA WALK Q3, 11 DEC 2026 (batch 1).** Walked a moved session plus a rebuild in one week, the 2-meal and
+  no-snack shapes through a cross-day swap, and Jo's (home beginner) testing week into week 2, on the whole-app page at
+  390x844. FIXED (`test:qa-walk-q3` 11 checks, 8 mutations caught; `verify:qa-walk-q3` 4 checks, 2 mutations caught):
+  (1) Session history printed a hold's seconds and a carry's metres as bare numbers ("Side Plank 30, 30, 30", a carry
+  "24kg×40"): it now says a session's sets through the shared `formatCompletedSummary`, which carries the unit ("Bodyweight
+  × 30s, 30s, 30s", "24kg × 40 m"), the row's own unit else the catalogue's; an exercise's History tab passes it too. (2)
+  Stored dates were printed as stored: "Upper Pull & Core · 2026-09-17" on What happened, "2026-09-17" on an exercise's
+  History, the strength chart's axis and the didn't-save list; all through day-labels now, held by a scan of every
+  component. CHECKED, NO DEFECT: Thursday moved to Saturday, then a change of days rebuilt the week: Saturday keeps the
+  owed session, Thursday shows the moved-away ring (his "Keep it, still owed"); a dinner swapped across days on 3 meals
+  with no snack, and on breakfast + dinner, keeps the other meals or names the leftovers chain. ROUTED (B4): an all-Easy
+  testing set (shrugs 10 kg x 15) is not raised in week 2 though the finish card promised 12 kg; an all-Hard one (curls
+  6 kg x 12) is given more reps at the same weight; the finish card's NEXT SESSION says "today starts at"; in the
+  testing week "stay at 8 kg" leaves set 2's reps blank (his "Copy the last set" reads source 'carried' only); a band
+  row shows a kg box with BW.
 - [x] **QA WALK Q2, 11 DEC 2026 (batch 2).** FIXED, gated in `test:qa-walk-q2` (47 checks): (7) "Log food or a drink"
   offered chicken breast as three chips of one 120 g piece (38 foods name a piece two or three ways): one chip per
   weight, the selected name kept, costing unchanged. (8) A knee niggle on 16 Sep (the app's clock) read "Easing off

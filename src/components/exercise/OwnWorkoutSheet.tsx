@@ -19,7 +19,7 @@ import { UnplannedCardioEntry, type CardioPick } from './CardioSetRow'
 import {
   type OwnWorkout, type OwnLift, type OwnCardio, type OwnItem,
   saveOwnWorkout, removeOwnWorkout, newOwnLift, withAnotherSet, newOwnCardio, setIsSavable,
-  readWeight, readReps, hasAnythingSaved, ownWorkoutSummary, stepOwnRest, restWords,
+  readWeight, readReps, ownSetUnit, hasAnythingSaved, ownWorkoutSummary, stepOwnRest, restWords,
 } from '@/lib/own-workout'
 
 /**
@@ -98,10 +98,10 @@ export default function OwnWorkoutSheet({
     }
     const weight = readWeight(s.weight)
     const reps = readReps(s.reps)
-    if (weight == null || reps == null) { setNote(reps == null ? 'Type the reps first.' : "That weight doesn't read as a number."); return }
+    if (weight == null || reps == null) { setNote(reps == null ? `Type the ${ownSetUnit(lift.name).word} first.` : "That weight doesn't read as a number."); return }
     const saved = session.logOwnSet({
       userId: profileId, date: w.date, weekNumber, day: dayName, exerciseId: lift.exerciseId, exerciseName: lift.name,
-      setNumber: s.setNumber, weightKg: weight, repsCompleted: reps, isBodyweight: weight === 0,
+      setNumber: s.setNumber, weightKg: weight, repsCompleted: reps, isBodyweight: weight === 0, unit: ownSetUnit(lift.name).unit,
     })
     if (!saved) { setNote("That weight is more than anyone lifts, so it wasn't saved."); return }
     setNote(null)
@@ -163,7 +163,7 @@ export default function OwnWorkoutSheet({
           userId: profileId, date: w.date, weekNumber, day: dayName,
           sets: typed.map(({ l, s }) => {
             const kg = readWeight(s.weight)!
-            return { exerciseId: l.exerciseId, exerciseName: l.name, setNumber: s.setNumber, weightKg: kg, repsCompleted: readReps(s.reps)!, isBodyweight: kg === 0, completedAt: noon }
+            return { exerciseId: l.exerciseId, exerciseName: l.name, setNumber: s.setNumber, weightKg: kg, repsCompleted: readReps(s.reps)!, isBodyweight: kg === 0, completedAt: noon, unit: ownSetUnit(l.name).unit }
           }),
         })
       }
@@ -311,6 +311,7 @@ function LiftCard({ lift, live, restOn, restRemainingMs, onChange, onTick, onAdd
   const lastDone = lift.sets.reduce((at, s, i) => (s.done ? i : at), -1)
   const setField = (i: number, field: 'weight' | 'reps', v: string) => onChange({ ...lift, sets: lift.sets.map((s, j) => (j === i ? { ...s, [field]: v } : s)) })
   const removeSet = (i: number) => onChange({ ...lift, sets: lift.sets.filter((_, j) => j !== i) })
+  const amount = ownSetUnit(lift.name)
   return (
     <div className="rounded-2xl bg-card p-3.5" data-testid="own-lift" data-name={lift.name}>
       <div className="flex items-start justify-between gap-2">
@@ -324,7 +325,7 @@ function LiftCard({ lift, live, restOn, restRemainingMs, onChange, onTick, onAdd
             <Input inputMode="decimal" aria-label={`${lift.name} set ${i + 1} weight`} placeholder="kg" value={s.weight} disabled={s.done}
               data-testid="own-weight" onChange={e => setField(i, 'weight', e.target.value)} className="h-11 w-[84px] text-center tabular-mono border bg-[color:var(--surface-deep)]" />
             <span className="text-muted-foreground">×</span>
-            <Input inputMode="numeric" aria-label={`${lift.name} set ${i + 1} reps`} placeholder="reps" value={s.reps} disabled={s.done}
+            <Input inputMode="numeric" aria-label={`${lift.name} set ${i + 1} ${amount.word}`} placeholder={amount.placeholder} value={s.reps} disabled={s.done}
               data-testid="own-reps" onChange={e => setField(i, 'reps', e.target.value)} className="h-11 w-[72px] text-center tabular-mono border bg-[color:var(--surface-deep)]" />
             {live ? (
               <button type="button" aria-label={s.done ? `Undo ${lift.name} set ${i + 1}` : `Save ${lift.name} set ${i + 1}`} aria-pressed={s.done}
