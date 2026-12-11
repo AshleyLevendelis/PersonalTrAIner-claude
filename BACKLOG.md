@@ -37,6 +37,20 @@ Newest first. One line each.
   quarter fewer 361, the time is refilled with work). The CSCS answer is a shorter low-recovery session (fewer
   exercises at 3 sets, the spare time as optional mobility), which partly reverses item 7's top-up instruction, so it
   was not built. Re-anchored gates and drivers, each on its property and mutation-tested, are listed in the report.
+  THE LEAD'S RULINGS, SAME DAY, BUILT: (a) **low recovery trains a shorter session**: the week is weighed against the same
+  person at genuinely high recovery (a base week on its own fixed random stream; sports kept on the schedule, out of the
+  notch) and gives up whole spare exercises, isolation first, to about 0.75 x 0.93 of that week (the proxy overstates a
+  high week, measured), never a main lift, prep or rehab drill, conditioning, the trunk floor, or a push/pull/squat/
+  hinge/single-leg/carry lift that is the day's last of its pattern unless the week keeps it twice elsewhere; its set
+  top-up and selection are sized to three quarters of the session and the optional filler to the whole. MEASURED on 439
+  low-recovery grid profiles: over the scorer's bar 418 -> 90, median 0.87 -> 0.69 of high, 0 days under the minimum or
+  over the maximum, mean optional time 27.5 min. His week: 12-13 sets a session, rows at 2 sets about 3%. Tried and
+  removed as inert once isolation went first: a push:pull guard and a prep-drill guard (the outcomes are held by
+  test:session-shape-rules 2d4 and test:warmup-fits-day 4c). (b) **20-30 pairs before the time cap**: one rule
+  (shortSessionPairs) for the cap and the labels; MEASURED 3.48 -> 3.49 exercises: the limit is the 20-30 time model
+  (main 120 s rests, accessories 75 s, a 25-minute midpoint), so 4-5 needs a decision on rests or on sizing to 30.
+  Pairing the main lift too was tried, changed nothing measurable, and was taken out. (c) **heavy is sets of 5 or
+  fewer**, read off the range's bottom (4-6 and 5-7 climb in three rungs, 6-8 in two). (d) bodyweight past 20: left.
 
 - [x] **ROUND 25 INTEGRATED, 10 DEC 2026 (Builder E15 as the lead's integrator).** Onto main `82be4bbe` plus E15's
   grounded advice, merged in order: E14 (cache layout, More detail fixes, weather, named day, kit line, voice footer),
