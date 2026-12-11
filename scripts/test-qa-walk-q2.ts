@@ -170,6 +170,18 @@ const sheet = strip(readFileSync(join(process.cwd(), 'src/components/nutrition/F
 check('the log-food sheet draws pickerUnits, never the full name list', /const units = pickerUnits\(food, unit\)/.test(sheet) && !/amountUnits\(/.test(sheet))
 check('a name dropped from the chips still costs (a saved "1 fillet" of salmon)', costFood('salmon', 1, 'fillet')?.grams === 125, costFood('salmon', 1, 'fillet'))
 
+// ---------------------------------------------------------------------------
+console.log('\n[8] AN EASE-OFF STARTS AND ENDS ON THE APP\'S CLOCK')
+// Exercise ⋮ > Swap > It hurts > Just a niggle > Knees, on 16 Sep (the app's clock): "Easing off your knees until
+// 18 Dec". The end was written on the phone's raw clock; every reader asks isAdaptationActive at getAppNow.
+const store = strip(readFileSync(join(process.cwd(), 'src/lib/plan-adaptations-store.ts'), 'utf8'))
+const body = (name: string) => { const i = store.indexOf(`function ${name}(`); return i < 0 ? '' : store.slice(i, store.indexOf('\n}\n', i)) }
+const create = body('createPlanAdaptation')
+const expire = body('checkAndRevertExpiredAdaptations')
+check('the detector finds both functions', create.length > 100 && expire.length > 100, [create.length, expire.length])
+check('a new ease-off starts at getAppNow, never new Date()', /getAppNow\(input\.profileId\)/.test(create) && !/new Date\(\)/.test(create), create.slice(0, 200))
+check('the expiry sweep compares against getAppNow, never new Date()', /getAppNow\(profileId\)/.test(expire) && !/new Date\(\)/.test(expire), expire.slice(0, 300))
+
 console.log(`\n${ran} checks ran.`)
 if (failures > 0) { console.log(`qa-walk-q2: ${failures} FAILED`); process.exit(1) }
 console.log('qa-walk-q2: all checks passed')
