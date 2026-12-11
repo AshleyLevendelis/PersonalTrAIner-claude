@@ -177,7 +177,9 @@ const t5 = await ev('window.__awayTarget ?? null')
 check('13. no break line after five days', !(await has('[data-testid="layoff-line"]')))
 await openLift(t5?.name ?? '@@'); await wait(1500)
 const l5 = await readLift(t5?.name ?? '@@')
-check('14. the increment the session earned is there (the break, not something else, removed it above)', l5.found && l5.headline.length > 0 && l5.headline.every(kg => kg > (t5?.lastKg ?? Infinity)), { headline: l5.headline, last: t5?.lastKg })
+// RE-ANCHORED 11 Dec 2026 (T7): where one step is over 8% of the load the earned progression is reps first, the weight
+// held and the line saying so; either way it is the session's own progression, and never "after your break".
+check('14. the progression the session earned is there, as weight or as reps first (the break, not something else, removed it above)', l5.found && l5.headline.length > 0 && (l5.headline.every(kg => kg > (t5?.lastKg ?? Infinity)) || (l5.headline.every(kg => kg === t5?.lastKg) && /reps first/.test(l5.text ?? ''))) && !/after your break/.test(l5.text ?? ''), { headline: l5.headline, last: t5?.lastKg, text: l5.text?.slice(0, 300) })
 
 // --- D. 95 days away: eased and the restart OFFERED -------------------------
 console.log('\nD. Ninety-five days away')

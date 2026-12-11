@@ -650,12 +650,13 @@ const effortTarget = (() => {
   if (!ex && EFFORT === 'back') return { kind: EFFORT, name: '', sets: 0, repsLow: 0, liveWeek: liveWeekNo, isDeload: !!nowWeek.is_deload, lastWasDeload: !!thenWeek?.is_deload, printedNowKg: 0, printedThenKg: 0, lastKg: 0, seeded: false, todayLoaded: day.exercises.filter(e => (e.suggested_load_kg ?? 0) > 0).map(e => e.name) }
   if (!ex) return null
   const printedThenKg = before(ex.name) as number
-  const repsLow = Number(/\d+/.exec(ex.reps)?.[0] ?? 8)
-  // The top of the range THAT session was prescribed (last week's slot), the range it is judged against (L5).
+  // The range THAT session was prescribed (last week's slot), the range it is judged against (L5): its bottom for a
+  // session done as written, its top for 'top'.
   const thenReps = thenWeek?.days.flatMap(d => d.exercises).find(e => e.name === ex.name)?.reps ?? ex.reps
+  const repsLow = Number(/\d+/.exec(thenReps)?.[0] ?? 8)
   const repsHigh = Math.max(...(thenReps.match(/\d+/g) ?? ['8']).map(Number))
   return {
-    kind: EFFORT, name: ex.name, sets: ex.sets, repsLow, repsHigh, liveWeek: liveWeekNo, isDeload: !!nowWeek.is_deload, lastWasDeload: !!thenWeek?.is_deload,
+    kind: EFFORT, name: ex.name, sets: ex.sets, loggedSets: thenWeek?.days.flatMap(d => d.exercises).find(e => e.name === ex.name)?.sets ?? ex.sets, repsLow, repsHigh, liveWeek: liveWeekNo, isDeload: !!nowWeek.is_deload, lastWasDeload: !!thenWeek?.is_deload,
     printedNowKg: ex.suggested_load_kg as number, printedThenKg,
     // The plan's own number for each set this week (a lift can step up across its sets), else the one number.
     printedNowPerSetKg: Array.from({ length: ex.sets }, (_, i) => ex.per_set_load?.find(s => s.set_number === i + 1)?.load_kg ?? (ex.suggested_load_kg as number)),
@@ -719,12 +720,16 @@ const awayTarget = (() => {
   const loaded = day.exercises.filter(e => (e.suggested_load_kg ?? 0) > 10)
   const ex = loaded.find(e => formatRampSets(e)?.kind === 'kg') ?? loaded[0]
   if (!ex) return null
-  const topReps = Number(String(ex.reps).split('-').pop()?.replace(/[^0-9]/g, '')) || 10
+  // THAT DAY'S OWN PRESCRIPTION (11 Dec 2026): a session is judged on the range and sets ITS date prescribed, and one
+  // with fewer sets than that holds, so the old session logs what its own week asked for: every set, at its top.
+  const thenWeekNo = getActiveMesocycleWeek(profile.created_at as string, daysAgo(AWAY), mesocycle.length)
+  const thenEx = mesocycle.find(w => w.week_number === thenWeekNo)?.days.flatMap(d => d.exercises).find(e => e.name === ex.name) ?? ex
+  const topReps = Number(String(thenEx.reps).split('-').pop()?.replace(/[^0-9]/g, '')) || 10
   return {
     name: ex.name,
     lastKg: ex.suggested_load_kg as number,
     topReps,
-    sets: ex.sets,
+    sets: thenEx.sets,
     days: AWAY,
     // Every OTHER loaded lift on today's card has no history: its number is the plan's
     // printed one, which the break must ease too.
@@ -1229,14 +1234,14 @@ const db: Db = {
       : []),
     ...(doneSeed?.sets ?? []),
     ...(effortTarget?.seeded
-      ? Array.from({ length: effortTarget.sets }, (_, i) => {
+      ? Array.from({ length: (effortTarget as { loggedSets?: number }).loggedSets ?? effortTarget.sets }, (_, i) => {
           const at = daysAgo(7); at.setHours(10, i, 0, 0)
           return {
             id: `eff${i}`, user_id: PROFILE_ID, session_id: 'sess-effort',
             exercise_id: getExerciseId(effortTarget.name), exercise_name: effortTarget.name,
             set_number: i + 1, weight_kg: effortTarget.lastKg, reps_completed: effortTarget.kind === 'top' ? (effortTarget as { repsHigh: number }).repsHigh : effortTarget.repsLow,
             is_bodyweight: false, is_warmup: false, drop_index: 0,
-            rpe: effortTarget.kind === 'easy' && i === effortTarget.sets - 1 ? 5 : null,
+            rpe: effortTarget.kind === 'easy' && i === ((effortTarget as { loggedSets?: number }).loggedSets ?? effortTarget.sets) - 1 ? 5 : null,
             completed_at: at.toISOString(), date: isoOf(at),
           }
         })
