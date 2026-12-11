@@ -2,6 +2,16 @@
 
 Newest first. One line each.
 
+- [x] **QA WALK Q2, 11 DEC 2026 (batch 2).** FIXED, gated in `test:qa-walk-q2` (47 checks): (7) "Log food or a drink"
+  offered chicken breast as three chips of one 120 g piece (38 foods name a piece two or three ways): one chip per
+  weight, the selected name kept, costing unchanged. (8) A knee niggle on 16 Sep (the app's clock) read "Easing off
+  your knees until 18 Dec": `plan-adaptations-store` wrote the end and swept expiries on the phone's raw clock while
+  every reader asks `isAdaptationActive` at `getAppNow`; both now read the app's clock. (9) Home said "Weight trending
+  down 0.4kg/week" from one weigh-in against one: the tip needs three weigh-ins in the last 7 days, the floor his "Need
+  a week of readings" sets for the targets (`TREND_MIN_WEIGH_INS`). (10) "The day is 1009 kcal under your target":
+  the day-gap, eaten-around, goal-change and swap knock-on lines group their thousands. ROUTED: the calibration phase
+  note says "close to failure" then "RPE 6"; the ease-off end on the new-plan dialog is formatted 'en-US'. Handover:
+  `docs/handover/qa-walker-q2-2026-12-11.md`.
 - [x] **QA WALK Q2, 11 DEC 2026 (batch 1).** Lived Jo (home beginner), Pat (64, novice), Ravi and Sam's weeks on the
   whole-app page at 390x844. FIXED, each with a check that fails on the old code (`test:qa-walk-q2`, 32 checks, 21
   mutations, all caught): (1) "2 lemons" on the shopping list read "lemon · 2 whole"; a count is the number. (2) The
