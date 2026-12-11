@@ -284,7 +284,7 @@ async function main() {
     const back = F.readExtraName(name)
     check(`"${name}" comes back as ${amount} ${unit}`, back?.food === food && back.amount === amount && back.unit === unit, back)
   }
-  check('"2 large egg" names the size; a bare egg is medium', F.extraName('egg', 2, 'large') === 'Egg · 2 large egg' && F.extraName('egg', 1, 'medium') === 'Egg · 1 egg')
+  check('"2 large eggs" names the size (and the plural); a bare egg is medium', F.extraName('egg', 2, 'large') === 'Egg · 2 large eggs' && F.extraName('egg', 1, 'medium') === 'Egg · 1 egg')
 
   console.log('\n13. Water: a removal queued while its write is sending is kept (g)')
   {

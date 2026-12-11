@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Minus, Plus } from 'lucide-react'
+import { plannedWeightCeiling } from '@/lib/weight-ceiling'
 import { doseAdvice, readRepRange, unitWord, weightAdvice, writeRepRange, MAX_REPS, MAX_SETS, type RepRange } from '@/lib/exercise-dose'
 import type { SwapScope } from '@/lib/mesocycle-edit'
 import type { Exercise, UserProfile } from '@/lib/types'
@@ -69,6 +70,11 @@ export function DoseSheet({ target, profile, onClose, onSave }: {
   const doseChanged = !!ex && (sets !== ex.sets || (!!reps && !!was && (reps.low !== was.low || reps.high !== was.high)))
   const kgChanged = kg != null && kg !== (target?.shownKg ?? null)
   const changed = doseChanged || kgChanged
+  // THE HARD STOP IS THE STEPPER'S END (QA walk Q3, 11 Dec 2026): + took a Cable Pull-Through from 37.5 to 287.5 kg
+  // and only the save said "over 100 kg ... can't be saved". The plus stops at the plan's own ceiling for his kit (never
+  // below the number the card already shows) and says so there, before any tap.
+  const ceiling = ex && profile ? plannedWeightCeiling(ex.name, profile) : null
+  const kgMax = ceiling?.known ? Math.max(ceiling.kg, target?.shownKg ?? 0) : 500
   const advice = ex && profile ? [...(doseChanged ? doseAdvice(ex, sets, reps, profile, target?.mainLift, !target?.testingWeek && !target?.deloadWeek) : []), ...(kgChanged && kg != null ? weightAdvice(ex.name, target?.shownKg ?? kg, kg) : [])] : []
   const save = async (scope: SwapScope) => {
     setBusy(true); setError(null)
@@ -95,7 +101,8 @@ export function DoseSheet({ target, profile, onClose, onSave }: {
           ) : (
             <p className="text-xs text-muted-foreground" data-testid="dose-no-reps">It's done for {ex?.reps}, so only its sets change here.</p>
           )}
-          {kg != null && <Stepper label="Weight" value={kg} min={KG_STEP} max={500} step={KG_STEP} unit={`kg${ex ? unitWord(ex.name) : ''}`} onChange={v => { setKgTouched(true); setKg(v) }} testId="dose-kg" />}
+          {kg != null && <Stepper label="Weight" value={kg} min={KG_STEP} max={kgMax} step={KG_STEP} unit={`kg${ex ? unitWord(ex.name) : ''}`} onChange={v => { setKgTouched(true); setKg(v) }} testId="dose-kg" />}
+          {kg != null && ceiling?.known && kg + KG_STEP > kgMax && <p className="text-xs text-muted-foreground" data-testid="dose-kg-cap">{kgMax} kg is the most your plan would ever give {ex?.name} with your kit.</p>}
           {changed && <p className="text-sm font-medium" data-testid="dose-new">New: {sets} × {reps ? writeRepRange(reps) : ex?.reps}{kg != null ? ` at ${kg} kg${ex ? unitWord(ex.name) : ''}` : ''}</p>}
           {advice.map(a => <p key={a} className="text-xs text-[color:var(--role-warn-text)]" data-testid="dose-advice">{a}</p>)}
           {kgChanged && !target?.noBlock && (target?.testingWeek
