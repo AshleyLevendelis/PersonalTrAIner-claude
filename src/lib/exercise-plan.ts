@@ -6841,9 +6841,10 @@ export function generateExercisePlan(profile: UserProfile, exclusions: string[] 
   const trainingStyle: TrainingStyle = profile.training_style || 'hybrid'
   const styleConfig = STYLE_CONFIGS[trainingStyle]
   const duration = profile.session_duration_preference || '45-60'
-  // The work is sized to workBudgetSeconds (low recovery: three quarters, the rest optional); the warm-up is reserved
-  // from the whole session.
-  const totalBudgetSeconds = workBudgetSeconds(profile)
+  // Selection sizes to the whole session (11 Dec 2026: sizing it to workBudgetSeconds made the time cap drop the work a
+  // day's name promises, a Shoulders & Abs day's shoulder work; the low-recovery week trim does the reduction instead,
+  // and asks the day's name first).
+  const totalBudgetSeconds = getDurationBudgetSeconds(duration)
   // Hold time back for the warm-up BEFORE exercises are allocated. Adding a
   // warm-up after the fact would push every session past the length the user
   // told us they have.
