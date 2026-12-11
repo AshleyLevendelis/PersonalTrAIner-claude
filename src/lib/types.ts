@@ -681,6 +681,13 @@ export interface WorkoutDay {
    */
   shortened_to_minutes?: number
   /**
+   * Which version of the app's programming built this day (plan-update.ts, his "yes add the update my plan button",
+   * 11 Dec 2026). Rides in the week row's `days` jsonb, so it costs no migration; a day with none was built before
+   * versions were stamped and reads as version 1. The plan reads "older" when a session ahead carries less than
+   * PLAN_ENGINE_VERSION, and only then is "Update my plan" offered.
+   */
+  engine_version?: number
+  /**
    * Set when this ONE day was swapped for a different KIND of session —
    * "let's do a cardio workout today", Ashley's live test 19 Oct 2026, and
    * her ruling of 20 Oct: "Drop it, today only". See session-kind.ts.

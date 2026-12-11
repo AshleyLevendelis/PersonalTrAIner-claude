@@ -1,5 +1,6 @@
 import { generateExercisePlan, generateMesocycle } from './exercise-plan'
 import type { MesocycleWeek, UserProfile } from './types'
+import { stampEngineVersion } from './plan-update'
 
 // ---------------------------------------------------------------------------
 // START THE PLAN AGAIN FROM WEEK 1 (8 Oct 2026; layoff.ts, docs/plans/layoff-handling.md).
@@ -17,7 +18,8 @@ import type { MesocycleWeek, UserProfile } from './types'
 export function buildRestartedPlan(profile: UserProfile, exclusions: string[]): MesocycleWeek[] {
   const restartProfile: UserProfile = { ...profile, skip_calibration_week: false }
   const base = generateExercisePlan(restartProfile, exclusions).plan
-  return generateMesocycle(restartProfile, base, exclusions)
+  // Built by today's engine, and stamped so (plan-update.ts): a restarted plan is never offered "Update my plan".
+  return stampEngineVersion(generateMesocycle(restartProfile, base, exclusions), { liveWeek: 1 })
 }
 
 /**

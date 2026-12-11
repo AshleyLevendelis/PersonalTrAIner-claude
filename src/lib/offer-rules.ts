@@ -89,6 +89,9 @@ export const COACH_ACTIONS: Record<string, CoachAction> = {
   propose_meal_top_up: { family: 'meals', screen: 'screen', card: 'propose_meal_top_up', rule: none('offered off the app\'s own short-pool verdict') },
   propose_plan_pause: { family: 'plan', screen: 'screen', card: 'propose_plan_pause', rule: none('a pause asked for or offered after a red flag; resume is one tap') },
   propose_plan_restart: { family: 'plan', screen: 'screen', card: 'propose_plan_restart', rule: none('offered only after a long break the app measured') },
+  // "UPDATE MY PLAN TO THE LATEST VERSION" (his 11 Dec 2026 ruling; plan-update.ts): the app's version stamp and a trial of
+  // the rebuild decide whether there is anything to offer; an up-to-date plan is said so and no card is built.
+  propose_plan_update: { family: 'plan', screen: 'screen', card: 'propose_plan_update', rule: none('offered only off the app\'s own version stamp and a trial that shows a change; up to date says so and builds no card') },
   propose_exercise_swap: { family: 'exercise', screen: 'screen', card: 'propose_exercise_swap', rule: none('the card offers Just today or Whole block; he picks the scope') },
   propose_exercise_remove: { family: 'exercise', screen: 'screen', rule: none('the card offers Just today or Whole block; he picks the scope') },
   propose_exercise_add: { family: 'exercise', screen: 'screen', card: 'propose_exercise_add', rule: none('the card offers Just today or Whole block; he picks the scope') },

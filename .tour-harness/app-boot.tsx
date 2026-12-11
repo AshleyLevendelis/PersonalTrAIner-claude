@@ -29,6 +29,7 @@ import { makeFakeSupabase, type Db } from './fake-supabase'
 import { setDevClockOverride } from '@/lib/dev-clock'
 import { generateMesocycle, setRandomSource } from '@/lib/exercise-plan'
 import { toRow } from '@/lib/mesocycle-shape'
+import { stampEngineVersion } from '@/lib/plan-update'
 import { seededRngFromKey } from '@/lib/seeded-random'
 import { computeMealMacros } from '@/lib/food-db'
 import { computeTargets } from '@/lib/nutrition-targets'
@@ -249,9 +250,18 @@ const meal = (slot: string, idx: number, name: string, ingredients: { name: stri
   }
 }
 
+// ?plan-older: his plan was saved BEFORE the latest version of the app's programming (INPUTS: the rows as an older engine
+// left them: a longer session's shape, no version stamp), for verify:plan-update. Every other stored plan here is one
+// saved by today's version (an INPUT too: the stamp the rows carry), so no other driver is offered the update.
+const PLAN_OLDER = new URLSearchParams(location.search).has('plan-older')
+const storedWeeks = PLAN_OLDER ? (() => {
+  setRandomSource(seededRngFromKey('app-boot:older'))
+  return generateMesocycle({ ...profileRow, session_duration_preference: '90+' } as unknown as UserProfile)
+})() : stampEngineVersion(weeks, { liveWeek: 1 })
+
 const db: Db = {
   fitness_profiles: FRESH_PHONE ? [] : [profileRow],
-  mesocycle_weeks: PLAN_SUNDAY ? weeks.map(w => ({ ...toRow(PROFILE_ID, w), created_at: created })) : [], exercise_plans: [],
+  mesocycle_weeks: PLAN_SUNDAY ? storedWeeks.map(w => ({ ...toRow(PROFILE_ID, w), created_at: created })) : [], exercise_plans: [],
   meal_plan_slots: [
     meal('breakfast', 0, 'Porridge with berries', [{ name: 'dry oats', quantity: 90, unit: 'g' }, { name: 'whole milk', quantity: 300, unit: 'ml' }, { name: 'blueberries', quantity: 100, unit: 'g' }]),
     meal('lunch', 0, 'Chicken and rice', [{ name: 'raw chicken breast', quantity: 205, unit: 'g' }, { name: 'dry white rice', quantity: 90, unit: 'g' }]),
@@ -333,7 +343,7 @@ const fake = makeFakeSupabase(db, { session: { user: { id: USER_ID, email: null 
 setSupabaseClient(makeFakeSupabase(db, { session: { user: { id: USER_ID, email: null } }, slowMs: 0, alwaysUp: true }) as never)
 void (async () => {
 const { saveMesocycle } = await import('@/lib/mesocycle-persistence')
-await saveMesocycle(PROFILE_ID, weeks, created)
+await saveMesocycle(PROFILE_ID, storedWeeks, created)
 setSupabaseClient(fake)
 ;(window as unknown as Record<string, unknown>).__fakeDb = db
 // THE PHONE APP'S BACK (verify:phone-back): window.__ptBack, as main.tsx installs it in the phone app.

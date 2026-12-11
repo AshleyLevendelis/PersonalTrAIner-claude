@@ -60,6 +60,7 @@ import { repricePrimerSlots } from '@/lib/primer-repair'
 import { placeSavedCompounds } from '@/lib/compound-repair'
 import { snapPlanStart } from '@/lib/plan-week'
 import { buildRestartedPlan } from '@/lib/plan-restart'
+import { makePlanUpdateController, stampEngineVersion, type PlanUpdateController, type PlanUpdateLanding } from '@/lib/plan-update'
 import { repriceForCorrectedProfile, repriceableWeekNumbers, describeReprice } from '@/lib/reprice-plan'
 import { type SwapScope } from '@/lib/mesocycle-edit'
 import { swapOnScreen } from '@/lib/screen-swap'
@@ -890,6 +891,27 @@ function App() {
       await reloadMemory(profile.id!)
     },
   }) : null
+  /**
+   * "UPDATE MY PLAN TO THE LATEST VERSION" (plan-update.ts; his "yes add the update my plan button", 11 Dec 2026). ONE
+   * controller, the meal-refit pattern: the Exercise tab's line, Profile's row and the coach's card all plan, confirm
+   * and undo through this object, so the same request gets the same plan and the same card wherever it was made. The
+   * last Apply is remembered here, outside the controller, because a new controller is built on every render.
+   */
+  const planUpdateMemory = useRef<{ landing: PlanUpdateLanding | null }>({ landing: null })
+  const planUpdate: PlanUpdateController | null = profile?.id && mesocycle.length > 0 ? (() => {
+    const createdAt = mesocycleCreatedAt ?? profile.created_at
+    const now = getAppNow(profile.id)
+    return makePlanUpdateController({
+      profile, mesocycle, planCreatedAt: createdAt, exclusions: effectiveExclusions,
+      liveWeek: getActiveMesocycleWeek(createdAt, now, mesocycle.length || 4),
+      today: getLocalDateString(now),
+      loadContext: () => loadPlanEditContext(profile, mesocycle, createdAt),
+      // An EDIT of the live plan: its start date is kept, or live-week detection rewinds to week 1.
+      save: weeks => saveMesocycle(profile.id!, weeks, createdAt),
+      show: weeks => { setMesocycle(weeks); setLogsVersion(v => v + 1); bumpCoachData() },
+      memory: planUpdateMemory.current,
+    })
+  })() : null
   /**
    * WHAT HIS OWN MEALS ARE PLANNED AGAINST (my-meals.ts) — his 11 Nov 2026 ruling, "My usual meals first". Profile's
    * "My meals" sizes and checks a meal against the targets, diet and avoids the rest of the app is using right now,
@@ -2029,7 +2051,8 @@ function App() {
 
     const planResult = generateExercisePlan(enrichedProfile, effectiveOnboardingExclusions)
     const workout = planResult.plan
-    const mesocycleData = generateMesocycle(enrichedProfile, workout, effectiveOnboardingExclusions)
+    // A NEW PLAN IS BUILT BY TODAY'S ENGINE, and says so (plan-update.ts), so "Update my plan" is never offered on it.
+    const mesocycleData = stampEngineVersion(generateMesocycle(enrichedProfile, workout, effectiveOnboardingExclusions), { liveWeek: 1 })
 
     // The insert policy requires owner_id = auth.uid(), so a profile cannot be
     // created without a session and cannot be created owned by somebody else.
@@ -3911,6 +3934,7 @@ function App() {
               onPlanPause={handlePlanPause}
               onFirstSessionLifts={handleFirstSessionLifts}
               kitController={kitController}
+              planUpdate={planUpdate}
             />
           </TabsContent>
 
@@ -3932,6 +3956,7 @@ function App() {
               onPlanInvalidated={setPlanInvalidation}
               onProfileAnswerUndone={handleProfileAnswerUndone}
               kitController={kitController}
+              planUpdate={planUpdate}
               macros={macros}
               exercisePlan={exercisePlan}
               mesocycle={mesocycle}

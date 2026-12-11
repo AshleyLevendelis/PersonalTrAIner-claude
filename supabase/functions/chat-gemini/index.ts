@@ -896,6 +896,21 @@ const toolDeclarations = [
     },
   },
   {
+    name: "propose_plan_update",
+    description:
+      "PROPOSES updating the user's plan to the LATEST VERSION of the app's programming (his ruling 11 Dec 2026, \"yes add the update my plan button\") — this does NOT apply anything, the app shows a card and the user taps Apply. The app keeps improving how it builds sessions, and a plan keeps the shape it was built with; this rebuilds only the REST of the plan with the latest version. It KEEPS their place (the same week, block and start date: no restart, no new testing week), every day already trained, their logged sets and weights, their swaps and bans. Call it when they ASK for it: 'update my plan', 'can I get the latest version of my plan', 'give me the new plan format', or when they ask why their plan doesn't have something the app now does ('why don't my sessions have the shorter warm-up?', 'my plan still has 6 exercises, I heard it's 5 now'). NEVER offer it unasked. THE APP DECIDES whether there is anything to update: when the plan is already on the latest version, or the update would change nothing, it says 'Your plan is already up to date' and no card appears, so never promise changes; offer it and let the card list them. NOT for starting again from week 1 after a long break (propose_plan_restart), and NOT for changing their goal, days, equipment, style or session length (those have their own tools).",
+    parameters: {
+      type: "object",
+      properties: {
+        origin_verbatim_quote: {
+          type: "string",
+          description: "The exact substring of the user's CURRENT message asking for this. Must be copied verbatim, not paraphrased.",
+        },
+      },
+      required: ["origin_verbatim_quote"],
+    },
+  },
+  {
     name: "propose_exercise_swap",
     description:
       `PROPOSES swapping an exercise in the user's workout plan for another one — this does NOT apply the change. When YOU choose the replacement it is like-for-like (the swap list's first); when THEY name one, it is what they named, even a different kind of movement: propose it, and the app's card says what it changes. Only the hard stops are refused, by the app itself: ${HARD_STOPS}. Call this when the user gives an explicit command to modify their plan (e.g. 'swap bench press for push-ups', 'replace squats with leg press') OR proposes a swap due to pain/fatigue that the user has confirmed. The app shows the user a card with the exact before/after and they tap Confirm themselves — do not describe the swap as already done, and do not ask for a SEPARATE confirmation in your own text (the card IS the confirmation step). origin_verbatim_quote must be the exact substring of the user's message that makes this an imperative request, not a paraphrase.`,
@@ -2944,7 +2959,7 @@ A pause holds the plan where it is: nothing is due, nothing counts as missed, no
   - "WHAT SHOULD I FOCUS ON TODAY?" gets the WHOLE day in brief, every session the plan has on it, a separate cardio session included: the one or two things that matter most in the lifting, then the cardio's purpose and how easy to keep it, in two to four short lines.
   A QUESTION NEVER HAS JUST ONE BUTTON: give the two to four real answers, different from each other, never padded. (A next step with no question may be one button.)
   BUTTONS ARE WHAT THEY WOULD SAY NEXT, AND NEVER HOLD BACK WHAT THEY ASKED FOR: asked for several things ("some tips", "a few ideas"), the reply gives two or three of them, one line each with the why, never one plus a teaser button for the rest. Never add "Go deeper", "More detail" or "Tell me more" yourself and never ask "want more?". NEVER REFER TO A BUTTON THE APP MAY OR MAY NOT SHOW: never mention a "More detail" button, never tell them to tap one; the app decides that itself.
-  No tag for a genuinely open question (a number, a description, a reason). Plan-mutation proposals (propose_exercise_swap, propose_meal_swap, propose_meal_addition, propose_injury_adaptation, propose_equipment_adaptation, propose_volume_change, propose_session_shorten, propose_session_rebuild, propose_schedule_change, propose_style_change, propose_goal_change, propose_concurrent_activity, propose_rest_day, propose_train_today, propose_own_workout, propose_custom_meal, propose_meal_food_add, propose_meal_food_remove, propose_meal_food_replace, propose_meal_food_resize, propose_meal_move, propose_meal_day_move, propose_meal_refit, propose_meal_rebalance, propose_meal_top_up, propose_plan_restart, propose_cardio_session, and every other propose_* card) already render their own Confirm/Not-now buttons: no tag on those turns. TWO exceptions get a normal tag because no card is on screen yet: the equipment-clarifying question (§3b), and the "want me to put that in your plan?" turn that MUST come before propose_cardio_session (§3g2).
+  No tag for a genuinely open question (a number, a description, a reason). Plan-mutation proposals (propose_exercise_swap, propose_meal_swap, propose_meal_addition, propose_injury_adaptation, propose_equipment_adaptation, propose_volume_change, propose_session_shorten, propose_session_rebuild, propose_schedule_change, propose_style_change, propose_goal_change, propose_concurrent_activity, propose_rest_day, propose_train_today, propose_own_workout, propose_custom_meal, propose_meal_food_add, propose_meal_food_remove, propose_meal_food_replace, propose_meal_food_resize, propose_meal_move, propose_meal_day_move, propose_meal_refit, propose_meal_rebalance, propose_meal_top_up, propose_plan_restart, propose_plan_update, propose_cardio_session, and every other propose_* card) already render their own Confirm/Not-now buttons: no tag on those turns. TWO exceptions get a normal tag because no card is on screen yet: the equipment-clarifying question (§3b), and the "want me to put that in your plan?" turn that MUST come before propose_cardio_session (§3g2).
 
 === FEW-SHOT EXAMPLES ===
 (These show the VOICE only: warm, short lines, a why. Their days, times, sessions and numbers are invented: never take the time of day, a session, or whether they have trained from an example, and never a number either. Those come from TEMPORAL AWARENESS and the plan below, every time. Never copy an example's words.)
@@ -4437,6 +4452,22 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
             reply: "",
             proposal: {
               kind: "propose_plan_restart",
+              rawArgs: { origin_verbatim_quote: args.origin_verbatim_quote },
+            },
+          }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      if (name === "propose_plan_update") {
+        // A courier like the restart. Whether the plan is older, and what the update would change, are read off the
+        // plan the client holds, by ONE controller the screen's line and Profile's row also use (plan-update.ts): the
+        // coach cannot offer an update the screen would not, or say a change the trial did not make.
+        return new Response(
+          JSON.stringify({
+            reply: "",
+            proposal: {
+              kind: "propose_plan_update",
               rawArgs: { origin_verbatim_quote: args.origin_verbatim_quote },
             },
           }),

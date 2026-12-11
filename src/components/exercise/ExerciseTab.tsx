@@ -38,6 +38,7 @@ import type { WorkoutDay, MesocycleWeek, UserProfile } from '@/lib/types'
 import { loadPlanEditContext } from '@/lib/plan-edit-context'
 import type { PlanAdaptationRow } from '@/lib/plan-adaptations-store'
 import { ActiveAdaptationLines } from './ActiveAdaptationLines'
+import { PlanUpdateLine } from './PlanUpdateLine'
 import { ScreenEditUndoLine } from './ScreenEditUndoLine'
 import { TAB_BAR_HEIGHT_PX } from '@/components/BottomTabBar'
 
@@ -97,6 +98,8 @@ interface ExerciseTabProps {
   onFirstSessionLifts?: (patch: Partial<UserProfile>) => Promise<string | null>
   /** The one kit controller (kit-change.ts), so "I haven't got the kit" can change the kit for good (H34). */
   kitController?: import('@/lib/kit-change').KitController | null
+  /** "Update my plan to the latest version" (plan-update.ts): App's one controller, shared with Profile and the coach. */
+  planUpdate?: import('@/lib/plan-update').PlanUpdateController | null
 }
 
 export function ExerciseTab({
@@ -130,6 +133,7 @@ export function ExerciseTab({
   onPlanPause,
   onFirstSessionLifts,
   kitController = null,
+  planUpdate = null,
 }: ExerciseTabProps) {
   const { route } = useAppRoute()
   const { liveWeek } = useActiveSession()
@@ -436,6 +440,8 @@ export function ExerciseTab({
         onEnd={onEndAdaptation}
         className="mb-3 space-y-2"
       />
+      {/* A quiet offer, only when the plan ahead was built by an older engine AND the trial shows a change. */}
+      <PlanUpdateLine planUpdate={planUpdate} mesocycle={mesocycle} className="mb-3" />
       <TodayPanel
         plan={plan}
         mesocycle={mesocycle}

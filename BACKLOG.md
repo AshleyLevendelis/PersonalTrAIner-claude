@@ -2,6 +2,45 @@
 
 Newest first. One line each.
 
+- [x] **"UPDATE MY PLAN TO THE LATEST VERSION", 11 DEC 2026 (Builder U5), his words "yes add the update my plan button".**
+  A saved plan keeps the shape it was built with, so he never got the engine's improvements (Builder B4's fewer
+  exercises at three sets, the sized warm-up, shorter low-recovery weeks) without New Plan, which loses his place. Now:
+  a version stamp on each stored day (`engine_version` in the `days` jsonb, NO migration; a day without one is version
+  1; `PLAN_ENGINE_VERSION` = 2, so every existing plan reads older); new plans and restarts are stamped at birth. A plan
+  reads older when a session from today on carries a lower version (days behind him never count). ONE controller
+  (`makePlanUpdateController`, `src/lib/plan-update.ts`) built by App and handed to the Exercise tab, Profile (pending)
+  and the coach (the meal-refit pattern): `plan()` runs a SEEDED TRIAL of the one rebuild road
+  (`rebuildFromCurrentWeek`, from today), `confirm(seed)` runs the same seed, stamps and saves the whole plan with its
+  start date kept, `undo()` puts the plan before back. KEPT, all by the existing road: week number, block, phase,
+  deload and testing-week flags (no restart, no new testing week), the start date, every day before today and every
+  day trained, bans, swaps that still fit, temporary injury/kit changes, and weights the plan had moved up to.
+  THE CARD (read off the trial, never written from what an update usually does): "Update your plan to the latest
+  version?", why, "You stay in week N of M, on the same start date: no restart and no new testing week.", the existing
+  rebuild lines plus a day-by-day shape line ("Thu 17 Sep: 10 exercises to 6, 3 sets each; warm-up 13 to 11 min;
+  about 79 to 49 min"), what stays, Apply / Not now. Nothing would change: "Your plan is already up to date." and no
+  card, on every surface. UNDO: ten minutes, only while the plan is as the update left it (fingerprints), and refused
+  in words once a set is logged on a day it changed ("You've trained on the updated plan since, so it stays as it is.").
+  SCREEN: a quiet line on Exercise ("Your plan can be updated to the latest version · See what changes"), drawn only
+  when the plan is older AND the trial shows a change. COACH: `propose_plan_update` (COACH_ACTIONS, words rule none:
+  offered off the app's stamp and trial; refusal-turn line; parity row; a courier on the server); the tool description
+  says offer it only when he asks for the latest plan or why his plan lacks something new, never unasked.
+  CSCS REVIEW (mine): (1) training effect: the remaining weeks get the current session design; progression is NOT
+  reset, because today's card prices every lift he keeps off his own log (todays-card-weights), and the rebuild carries
+  any plan weight already earned at the same reps; (2) what it takes away: lifts the new shape drops, named on the card
+  ("Leaves your plan: ..."), and a lift at new reps restarts from its estimate, also named ("New reps, so the weight
+  starts from an estimate: ..."); (3) fundamentals: the rebuild is the generator, so pattern coverage, push:pull and
+  the quality floor are the generator's, and the block's phase and deload stay where they were; (4) no floor or
+  ceiling redefined: the version stamp is new data, nothing old reads differently; (5) in scope.
+  NAMED, NOT DONE: the Profile row (ProfileScreen.tsx is Builder B4's until it merges; `PlanUpdateLine variant="row"`
+  is built and waiting) and any why-sheet line (app-decisions.ts, B4's). The update aligns weeks BY INDEX with a fresh
+  plan, as every rebuild does: if a future engine changes where deloads fall, a rebuilt week's content follows the new
+  engine while its label keeps the old one; bump the version and re-check that case then. The harness's default stored
+  plan is now stamped (an input: a plan saved by today's version) so no other driver is offered the update;
+  `?plan-older` stores an older one.
+  CHECKS: `test:plan-update` (53 checks; 13 mutations, 12 caught, the 13th equivalent: rebuilding from week 1 instead
+  of the live week changes nothing because the from-today date already shields every earlier day);
+  `verify:plan-update` (19 checks at 390x844 on the whole app through Apply and Undo, screenshots read; 5 mutations, 4 caught, the 5th showed a redundant guard on the Undo button, now deleted). Needs the
+  frontend on merge and the `chat-gemini` deploy for the coach's half.
 - [x] **REPORT ISSUES, THE LEAD'S SECOND REVIEW, 11 DEC 2026 (Builder R1).** The picture masking measured in a REAL capture
   (`verify:tester-shot-mask`: the app's own html-to-image capture on the whole app, decoded and read pixel by pixel)
   FOUND A DEFECT the source checks could not: leaving a private element out of the copy let the rows below move up
