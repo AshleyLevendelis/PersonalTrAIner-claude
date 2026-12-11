@@ -2,6 +2,42 @@
 
 Newest first. One line each.
 
+- [x] **QA WALK Q2, 11 DEC 2026 (batch 2).** FIXED, gated in `test:qa-walk-q2` (47 checks): (7) "Log food or a drink"
+  offered chicken breast as three chips of one 120 g piece (38 foods name a piece two or three ways): one chip per
+  weight, the selected name kept, costing unchanged. (8) A knee niggle on 16 Sep (the app's clock) read "Easing off
+  your knees until 18 Dec": `plan-adaptations-store` wrote the end and swept expiries on the phone's raw clock while
+  every reader asks `isAdaptationActive` at `getAppNow`; both now read the app's clock. (9) Home said "Weight trending
+  down 0.4kg/week" from one weigh-in against one: the tip needs three weigh-ins in the last 7 days, the floor his "Need
+  a week of readings" sets for the targets (`TREND_MIN_WEIGH_INS`). (10) "The day is 1009 kcal under your target":
+  the day-gap, eaten-around, goal-change and swap knock-on lines group their thousands. ROUTED: the calibration phase
+  note says "close to failure" then "RPE 6"; the ease-off end on the new-plan dialog is formatted 'en-US'. Handover:
+  `docs/handover/qa-walker-q2-2026-12-11.md`.
+- [x] **QA WALK Q2, 11 DEC 2026 (batch 1).** Lived Jo (home beginner), Pat (64, novice), Ravi and Sam's weeks on the
+  whole-app page at 390x844. FIXED, each with a check that fails on the old code (`test:qa-walk-q2`, 32 checks, 21
+  mutations, all caught): (1) "2 lemons" on the shopping list read "lemon · 2 whole"; a count is the number. (2) The
+  list printed the food table's names ("milk whole", "lentils red", "chickpeas canned"); a name ending in a qualifier
+  uses the food's own alias in a shopper's order, only when that alias finds the same food. (3) On the sign-up day,
+  with nothing changed, Nutrition said the meals were kept "around your change": the app re-made lunch itself (no
+  dinner the night before) and the hold took that for his change. The day now holds only around a pin of his, or a
+  re-made lunch his own swap caused (`lastNightWasHis` from `serveDates`). (4) A dinner swapped with another day
+  re-planned both days' other meals (today's snack; Friday's breakfast, lunch and snack), against his 10 Oct "Resize,
+  else leave": the hold compared against the rotation's planned day he never saw, and gave up when Friday's planned
+  lunch was the leftovers of the very dinner moving in. Now the baseline is the day on screen and only the lunch
+  changes. (5) Profile's change of days, on week 1, offered to rebuild "weeks 13 to 16" from "Wed 9 Dec": the rebuild,
+  its preview and the ceiling re-price read the phone's raw clock, not the app's (the dev clock and every harness
+  page). Every `getActiveMesocycleWeek` call in src now names its date, held by a source check. (6) The GP line read
+  "With pregnant, check with your midwife or GP" (and would read "With on blood thinners"): grammar only, no new claim.
+  Harness: `&deep-pool` on app-boot (two more dishes a meal, an input). CSCS, mine: the home beginner's 2 kg
+  kettlebell press is her estimate (4 kg for 12 at RPE 6-7) times the beginner testing factor 0.55, and the card says
+  "use the closest thing you own"; left as it is, the first set's feel sets the next. Older novice weeks 1-9 and the
+  deload card read right (deload 70-71% of the week before, fewer sets). A set added after Finish joins the finished
+  day; week 2's squat (75 x 9-11 after 70 x 10 x 3 and 80 x 8) is sound. Eating out, its range and Undo: right.
+  ROUTED to the lead (other owners or his words): the rebuild re-picks every exercise when one day moves or a shoulder
+  is ticked (22-31 leave); the rebuild offer pops after the FIRST day tapped, so moving Fri to Sat takes two questions;
+  a pause leaves the plan's clock running (resumed in week 2, the testing week never done); a due date added or changed
+  never offers a rebuild, so a plan built for early weeks keeps moves the 28-week rules ban; a done squat card still
+  says "Find your weight this week ... START HERE Set 1"; dates read "Sept" on some screens and "Sep" on others.
+  `verify:cardio-session` failed once under three parallel driver lanes and passes alone, on main and here.
 - [x] **AUTOMATIC DEPLOYS, THE LEAD'S FOUR CHANGES, 11 DEC 2026 (Builder D1).** (1) A push reads every commit in it,
   `github.event.before..github.event.after`, and the gate proves it on a scratch repository where the last commit alone
   touches no function. (2) Functions and migrations are ONE workflow, `deploy-backend.yml`: the functions job needs the

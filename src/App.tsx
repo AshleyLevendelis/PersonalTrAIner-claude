@@ -1,3 +1,4 @@
+import { shortDateOf } from '@/lib/day-labels'
 import { likeClash } from '@/lib/named-food-clash'
 import { TOUR_OPENS, useTourStage, replayAppTour } from '@/lib/tour-stage'
 import { forgetAllScreenEdits } from '@/lib/screen-edit-undo'
@@ -2961,8 +2962,10 @@ function App() {
   const handleCeilingsCorrected = async (patch: Partial<UserProfile>) => {
     if (!profile?.id || mesocycle.length === 0) return
     const corrected = { ...profile, ...patch } as UserProfile
+    // THE APP'S CLOCK, never the phone's raw one (QA walk Q2, 11 Dec 2026): with the clock moved (the test page's
+    // dev clock) a rebuild read week 13 on week 1 and rebuilt weeks nobody was in.
     const liveWeek = getActiveMesocycleWeek(
-      mesocycleCreatedAt ?? profile.created_at, undefined, mesocycle.length || 4,
+      mesocycleCreatedAt ?? profile.created_at, getAppNow(profile.id), mesocycle.length || 4,
     )
     const { mesocycle: repriced, changes } = repriceForCorrectedProfile(
       mesocycle, profile, corrected, repriceableWeekNumbers(mesocycle, liveWeek),
@@ -3033,7 +3036,7 @@ function App() {
   const rebuildPlanFrom = async (p: UserProfile, seedKey?: string): Promise<string | null> => {
     if (!p.id) return `${couldNot('rebuild your plan just now')} Nothing has changed.`
     const currentWeek = getActiveMesocycleWeek(
-      mesocycleCreatedAt ?? p.created_at, undefined, mesocycle.length || 4,
+      mesocycleCreatedAt ?? p.created_at, getAppNow(p.id), mesocycle.length || 4,
     )
     // Which days are already trained, read at the moment of the tap: the
     // rebuild leaves every one of them exactly as it is.
@@ -3163,7 +3166,7 @@ function App() {
     let cancelled = false
     const seedKey = `profile-rebuild:${profile.id}:${planInvalidation.title}:${getLocalDateString(getAppNow(profile.id))}`
     const createdAt = mesocycleCreatedAt ?? profile.created_at
-    const currentWeek = getActiveMesocycleWeek(createdAt, undefined, mesocycle.length || 4)
+    const currentWeek = getActiveMesocycleWeek(createdAt, getAppNow(profile.id), mesocycle.length || 4)
     void (async () => {
       const context = await loadPlanEditContext(profile, mesocycle, createdAt)
       const trial = await rebuildFromCurrentWeek(profile, effectiveExclusions, mesocycle, currentWeek, context, { seedKey })
@@ -4117,7 +4120,7 @@ function App() {
               {activeAdaptationsForReset.map(a => (
                 <p key={a.id}>
                   You have an active {a.kind === 'injury' ? `${a.injury_code?.replace('_', ' ')} adaptation` : 'equipment adaptation'} running
-                  until {new Date(a.expires_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} — starting a new plan won't carry this over.
+                  until {shortDateOf(new Date(a.expires_at), { weekday: false })} — starting a new plan won't carry this over.
                 </p>
               ))}
             </div>

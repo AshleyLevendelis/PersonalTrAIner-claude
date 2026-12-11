@@ -12,6 +12,7 @@
 // ---------------------------------------------------------------------------
 
 import { supabase } from './supabase'
+import { getAppNow } from './dev-clock'
 import { saveMesocycleWeek } from './mesocycle-persistence'
 import type { MesocycleWeek, UserProfile } from './types'
 import { revertAdaptationChanges, adaptationConflictTest, type AdaptationRecord } from './plan-adaptations'
@@ -60,7 +61,10 @@ export interface CreatePlanAdaptationInput {
 }
 
 export async function createPlanAdaptation(input: CreatePlanAdaptationInput): Promise<PlanAdaptationRow> {
-  const startsAt = new Date()
+  // THE APP'S CLOCK (QA walk Q2, 11 Dec 2026): every reader asks isAdaptationActive at getAppNow, so the end is set on
+  // the same clock. On the phone's raw one, a knee niggle on 16 Sep (the dev clock) read "Easing off your knees until
+  // 18 Dec" and ran for three months.
+  const startsAt = getAppNow(input.profileId)
   const expiresAt = new Date(startsAt.getTime() + input.durationDays * 24 * 60 * 60 * 1000)
   const { data, error } = await supabase
     .from('plan_adaptations')
@@ -185,7 +189,7 @@ export async function checkAndRevertExpiredAdaptations(profileId: string, live: 
     .select('*')
     .eq('profile_id', profileId)
     .eq('status', 'active')
-    .lt('expires_at', new Date().toISOString())
+    .lt('expires_at', getAppNow(profileId).toISOString())
   if (error || !data || data.length === 0) return { mesocycle: null, messages: [] }
 
   const messages: string[] = []

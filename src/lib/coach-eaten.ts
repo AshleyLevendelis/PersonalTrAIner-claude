@@ -13,9 +13,10 @@
 // streak uses (getEatenByDate). Said as LOGGED, never as eaten-in-fact: a day
 // with nothing logged is a day with nothing logged.
 // ---------------------------------------------------------------------------
+import { shortDate } from './day-labels'
 import type { EatenDay } from './meal-store'
 
-const DAY_FMT = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
+const DAY_FMT = (iso: string) => shortDate(iso)
 
 /** The dates the coach is told about: today first, then each day before it. */
 export function eatenWindow(today: string, daysBack = 7): string[] {

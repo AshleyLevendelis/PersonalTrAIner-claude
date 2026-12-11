@@ -331,7 +331,7 @@ export const KNOCK_ON = {
     const whose = day === 'today' ? 'Your day' : `${day[0].toUpperCase()}${day.slice(1)}`
     return Math.abs(d) < 25
       ? `${whose} lands within a few calories of where it was.`
-      : `${whose} goes ${d > 0 ? 'up' : 'down'} about ${Math.abs(d)} kcal, to ${grouped(now)} kcal.`
+      : `${whose} goes ${d > 0 ? 'up' : 'down'} about ${grouped(Math.abs(d))} kcal, to ${grouped(now)} kcal.`
   },
 }
 
@@ -756,9 +756,10 @@ export type DayMiss = { macro: 'calories' | 'protein' | 'carbs' | 'fat'; delta: 
  * what is said; without one (an older caller), the calorie gap as before.
  */
 function missGap(deltaKcal: number, miss: DayMiss | null | undefined): string {
-  if (miss && miss.macro !== 'calories') return `${Math.abs(miss.delta)} g ${miss.delta > 0 ? 'over' : 'under'} your ${miss.macro} target`
+  if (miss && miss.macro !== 'calories') return `${grouped(Math.abs(miss.delta))} g ${miss.delta > 0 ? 'over' : 'under'} your ${miss.macro} target`
   const d = miss ? miss.delta : deltaKcal
-  return `${Math.abs(d)} kcal ${d > 0 ? 'over' : 'under'} your target`
+  // THOUSANDS GROUPED as every other number on the screen (QA walk Q2, 11 Dec 2026: "The day is 1009 kcal under").
+  return `${grouped(Math.abs(d))} kcal ${d > 0 ? 'over' : 'under'} your target`
 }
 
 /**
@@ -784,7 +785,7 @@ export function aroundEatenLine(a:
   if (Math.abs(a.eatenVsPlanKcal) < 10) {
     return `To land today on your targets, ${slotList(a.slots)} ${a.slots.length === 1 ? 'is' : 'are'} ${pct}% ${a.factor < 1 ? 'smaller' : 'bigger'}.`
   }
-  return `${slotList(a.eatenSlots).replace(/^./, c => c.toUpperCase())} came to ${Math.abs(a.eatenVsPlanKcal)} kcal ${more ? 'more' : 'less'} than planned, so ${slotList(a.slots)} ${a.slots.length === 1 ? 'is' : 'are'} ${pct}% ${a.factor < 1 ? 'smaller' : 'bigger'} today.`
+  return `${slotList(a.eatenSlots).replace(/^./, c => c.toUpperCase())} came to ${grouped(Math.abs(a.eatenVsPlanKcal))} kcal ${more ? 'more' : 'less'} than planned, so ${slotList(a.slots)} ${a.slots.length === 1 ? 'is' : 'are'} ${pct}% ${a.factor < 1 ? 'smaller' : 'bigger'} today.`
 }
 
 /** What the fit-around line calls what he did: one word for a swap and for an edit (his ruling, below). */
@@ -849,7 +850,7 @@ export function setReading(set: { count: number; unit: 'reps' | 'seconds' | 'met
 export function swapKnockOnLine(c: { slot: string; kind: 'dish' | 'size'; from: string | null; to: string; fromKcal: number | null; toKcal: number }): string {
   const slot = c.slot.charAt(0).toUpperCase() + c.slot.slice(1)
   if (c.kind === 'dish') return `${slot} changed too, so the day still fits: ${c.from ?? 'nothing'} is now ${c.to}.`
-  return `${slot} changed size so the day still fits: ${c.to}, ${c.fromKcal ?? '?'} → ${c.toKcal} kcal.`
+  return `${slot} changed size so the day still fits: ${c.to}, ${c.fromKcal == null ? '?' : grouped(c.fromKcal)} → ${grouped(c.toKcal)} kcal.`
 }
 
 /**

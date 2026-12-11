@@ -12,11 +12,12 @@
 // The day states come from readTrainingWeeks, the strip's classifier, so the coach cannot call a session done
 // that the Exercise tab calls missed. Meals come from the same per-day totals the eaten summary uses.
 // ---------------------------------------------------------------------------
+import { shortDate } from './day-labels'
 import type { TrainingWeekDay } from '@/hooks/useTrainingWeek'
 import { tallyWeek } from '@/hooks/useTrainingWeek'
 import type { EatenDay } from './meal-store'
 
-const DAY_FMT = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
+const DAY_FMT = (iso: string) => shortDate(iso)
 
 /** Every date the review needs a meal total for: last Monday to today. */
 export function weekReviewDates(lastWeek: TrainingWeekDay[], today: string): string[] {

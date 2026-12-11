@@ -21,7 +21,7 @@ import ReactMarkdown from 'react-markdown'
 import { rebuildDayAroundMainLift } from '@/lib/session-rebuild'
 import { buildCoachMealSummary, buildCoachUpcomingSummary, mealsContaining } from '@/lib/meal-ingredients'
 import type { AddGroceryDaysResult } from '@/lib/grocery-store'
-import { weekdayLong, dayLabel } from '@/lib/day-labels'
+import { weekdayLong, dayLabel, datedWithYear } from '@/lib/day-labels'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Send, CheckCircle2, ArrowDown, RotateCcw, AlertCircle, Trash2, Mic, MessageCircle, PlayCircle, Timer, Camera, Reply, Copy, X, Play, Flag } from 'lucide-react'
@@ -3225,7 +3225,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     const lastLogs = lastDate ? byDate.get(lastDate) ?? [] : []
     const ownToday = ownOn(today)
     const ownLast = lastDate ? ownOn(lastDate) : []
-    const dateWords = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }).replace(',', '')
+    const dateWords = (date: string) => `${weekdayLong(date)} ${dayAndMonth(date)}`
     return buildSessionReview({
       today: isToday ? {
         when: activeSession.dayName,
@@ -5575,7 +5575,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       today: activeSession.date,
       // A day more than six ahead is named with its date ("Monday 29 Nov"), so a wrong date shows on the card.
       dayName: d => daysBetween(activeSession.date, d) <= 6 ? dayNameOf(d)
-        : new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', ...(d.slice(0, 4) === activeSession.date.slice(0, 4) ? {} : { year: 'numeric' }) }).replace(',', ''),
+        : `${weekdayLong(d)} ${d.slice(0, 4) === activeSession.date.slice(0, 4) ? dayAndMonth(d) : datedWithYear(d)}`,
       resolve: said => {
         const r = resolveExerciseName(said, [])
         if (r.resolution === 'ambiguous') return { ambiguous: r.candidates.map(c => c.name) }

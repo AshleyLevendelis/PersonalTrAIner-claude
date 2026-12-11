@@ -531,7 +531,7 @@ const FB1 = await page(`
     names: qa('[data-testid="grocery-row"]').map(r => r.dataset.item),
     rice: stored.find(r => r.canonical_key === 'brown rice cooked') ?? null,
     riceShown: row('brown rice')?.textContent.replace(/\\s+/g, ' ').trim() ?? null,
-    aisles: { egg: aisleOf('egg'), butter: aisleOf('butter'), tofu: aisleOf('tofu firm'), chicken: aisleOf('chicken breast') },
+    aisles: { egg: aisleOf('egg'), butter: aisleOf('butter'), tofu: aisleOf('firm tofu'), chicken: aisleOf('chicken breast') },
     dairyHeading: q('[data-testid="grocery-aisle"][data-aisle="dairy"] [data-testid="grocery-aisle-heading"]')?.textContent.trim() ?? null,
     dairyChip: qa('[data-testid="grocery-chip"]').find(c => c.dataset.aisle === 'dairy')?.textContent.trim() ?? null,
   }
