@@ -9,6 +9,7 @@
 //      metres out, and Home's done line says the same best.
 //   B. Nutrition's "Targets & plan settings" row prints the target as the rest of the screen does ("3,205 kcal").
 //   C. Water +500 then +250: Home's water cell says 0.75 L, as Nutrition does, never "0.8 L".
+//   D. "open the plate calculator" in the chat starts it at the Tools card's lift, never the 40 kg default.
 // Every check runs every time with a null-safe subject. PORT 9541.
 // ---------------------------------------------------------------------------
 import { startDriver } from './driver-kit.mjs'
@@ -83,5 +84,18 @@ const home = await ev(`(document.body.innerText.match(/([\\d.]+) L\\nwater/) ?? 
 check('C1. Nutrition says 0.75', nut === '0.75', nut)
 check('C2. Home says 0.75 L too, never 0.8', home === '0.75', home)
 await shoot('qa-walk-home')
+
+console.log('\nD. "Open the plate calculator" from the chat starts where the Tools card does')
+await clickAt(btn('/^Tools$/')); await wait(1800)
+const cardKg = await ev(`(() => { const t = document.querySelector('[data-tour="plates"]')?.innerText ?? ''; const m = /\\n(\\d+(?:\\.\\d+)?)\\nkg/.exec(t); return m ? Number(m[1]) : null })()`)
+await clickAt(`[...document.querySelectorAll('button')].find(b => /^Chat/.test(b.getAttribute('aria-label') || ''))`); await wait(1800)
+await until(() => ev(`!!document.querySelector('textarea')`), v => v === true, 40)
+await ev(`(() => { const x = document.querySelector('textarea'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(x, 'open the plate calculator'); x.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+await wait(300)
+await clickAt(`[...document.querySelectorAll('button')].find(x => /send/i.test(x.getAttribute('aria-label') || ''))`)
+const opened = await until(() => ev(`(() => { const d = [...document.querySelectorAll('[role=dialog]')].find(x => /Plate Calculator/.test(x.innerText)); return d ? Number(d.querySelector('input')?.value) : null })()`), v => v != null, 40)
+check('D1. the Tools card offers a lift\'s weight (not the 40 kg default)', cardKg > 0 && cardKg !== 40, cardKg)
+check('D2. the calculator the chat opens starts at the same weight', opened === cardKg, { opened, cardKg })
+await shoot('qa-walk-plate')
 
 await finish('verify:qa-walk PASSED')

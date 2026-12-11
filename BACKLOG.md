@@ -51,6 +51,10 @@ Newest first. One line each.
   70 and 45) and speaks for lifts not done that session; "from your easy sets" said of sets rated About right; two
   squat main lifts in his week ("Squat & Carry" twice); the swap list for a pull-through puts kickback and adductor
   machines above RDL / good morning / back extension. Needs no deploy beyond the frontend.
+  **AND (same day) "open the plate calculator" in the chat opened it at 40 kg** while the Tools card beside it offered
+  today's lift (57.5-70 kg): a request without a weight now starts where the card does, read as it stands when the
+  calculator draws (a ref taken at the request read the lift before the day's logs loaded and opened at 70 against the
+  card's 57.5; caught by the driver). `verify:qa-walk` D1-D2 (1 mutation, caught); `test:tools-2a` re-anchored.
 - [x] **THE RULEBOOK'S QUESTIONS AS EXAM CASES, 11 DEC 2026 (Builder E17, rank 16 of the coaching rulebook).** 52 of Part 6's
   60 questions are now coach exam cases (`rb-<part><question>-...` in `scripts/exam-cases`, grouped A training, B cardio,
   C nutrition, D injury and pregnancy, E supplements and sensitive, F behaviour and app). Every message is in fresh words
