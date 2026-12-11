@@ -745,19 +745,23 @@ export function computeOffPlanWork(
  * structurally shaped like the fields it reads, so a history-view row that
  * isn't a full ExerciseSetLog can still be formatted without a cast. */
 export function formatCompletedSummary(
-  sets: { set_number: number; weight_kg: number; reps_completed: number; is_bodyweight: boolean }[],
+  sets: { set_number: number; weight_kg: number; reps_completed: number; is_bodyweight: boolean; unit?: 'reps' | 'seconds' | 'meters' | null }[],
 ): string {
   const ordered = [...sets].sort((a, b) => a.set_number - b.set_number)
+  // A HOLD'S SECONDS AND A CARRY'S METRES CARRY THEIR UNIT (QA walk Q3, 11 Dec 2026): the set row stores both in the
+  // reps box, and Session history read a 30-second Side Plank as "30, 30, 30" and a 40 m carry as "24kg×40". A number
+  // never reaches a screen without its unit.
+  const amount = (s: (typeof ordered)[number]) => s.unit === 'seconds' ? `${s.reps_completed}s` : s.unit === 'meters' ? `${s.reps_completed} m` : `${s.reps_completed}`
   if (ordered.every(s => s.is_bodyweight)) {
-    return `Bodyweight × ${ordered.map(s => s.reps_completed).join(', ')}`
+    return `Bodyweight × ${ordered.map(amount).join(', ')}`
   }
-  const groups: { weight: number; reps: number[] }[] = []
+  const groups: { weight: number; amounts: string[] }[] = []
   for (const s of ordered) {
     const last = groups[groups.length - 1]
-    if (last && last.weight === s.weight_kg) last.reps.push(s.reps_completed)
-    else groups.push({ weight: s.weight_kg, reps: [s.reps_completed] })
+    if (last && last.weight === s.weight_kg) last.amounts.push(amount(s))
+    else groups.push({ weight: s.weight_kg, amounts: [amount(s)] })
   }
-  return groups.map(g => `${g.weight}kg × ${g.reps.join(', ')}`).join(' · ')
+  return groups.map(g => `${g.weight}kg × ${g.amounts.join(', ')}`).join(' · ')
 }
 
 /**

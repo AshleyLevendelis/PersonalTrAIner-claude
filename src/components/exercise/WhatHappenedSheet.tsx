@@ -37,6 +37,7 @@ import { dayLengthParts } from '@/lib/session-duration'
 import { SHORTEST_VERSION_MINUTES } from '@/lib/exercise-plan'
 import { dayVerbs, dayHasSession, type DayVerb } from '@/lib/day-verbs'
 import { buildSessionKindTodayProposal, type SessionKind, type SessionKindOption, type SessionKindOffer, type SessionKindPlan } from '@/lib/session-kind'
+import { shortDate } from '@/lib/day-labels'
 
 export interface WhatHappenedTarget {
   date: string
@@ -401,7 +402,7 @@ export function WhatHappenedSheet({
       <DialogContent className="max-h-[85vh] overflow-y-auto" data-testid="what-happened-sheet" data-tour="whathappened">
         <DialogHeader>
           <DialogTitle>What happened {when}?</DialogTitle>
-          <DialogDescription>{focus}{isToday ? '' : ` · ${date}`}</DialogDescription>
+          <DialogDescription>{focus}{isToday ? '' : ` · ${shortDate(date)}`}</DialogDescription>
         </DialogHeader>
 
         {/* WHAT IS ALREADY SAID, with the way to unsay it. */}

@@ -15,6 +15,7 @@
  * the sets in history but not the grouping. Step 2 ("My workouts", with saving ahead) moves the record to the database.
  */
 import type { EffortKey } from './cardio-effort'
+import { getExerciseEntry } from './exercise-db'
 
 export interface OwnSet {
   setNumber: number
@@ -168,6 +169,18 @@ export function readWeight(text: string): number | null {
 export function readReps(text: string): number | null {
   const n = Number(text.trim())
   return Number.isInteger(n) && n > 0 && n <= 200 ? n : null
+}
+
+/**
+ * WHAT HIS NUMBER IS, by the lift (QA walk Q3, 11 Dec 2026): a Farmer's Walk in his own workout asked for "reps" and
+ * saved his 40 m as 40 reps, so his history read "24kg × 40". A carry is metres and a hold is seconds, as the plan's
+ * own set row records them (the catalogue's prescription type); everything else is reps.
+ */
+export function ownSetUnit(exerciseName: string): { unit: 'reps' | 'seconds' | 'meters'; word: string; placeholder: string } {
+  const type = getExerciseEntry(exerciseName)?.prescription_type
+  if (type === 'time') return { unit: 'seconds', word: 'seconds', placeholder: 'secs' }
+  if (type === 'distance_load') return { unit: 'meters', word: 'metres', placeholder: 'metres' }
+  return { unit: 'reps', word: 'reps', placeholder: 'reps' }
 }
 
 /** A set that can be saved: reps he typed, a weight that reads (blank is bodyweight). */

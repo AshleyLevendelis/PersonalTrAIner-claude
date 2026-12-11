@@ -7,6 +7,7 @@
 // ---------------------------------------------------------------------------
 
 import type { TrendSeries } from '@/lib/exercise-history'
+import { dayAndMonth } from '@/lib/day-labels'
 
 const WIDTH = 300
 const HEIGHT = 120
@@ -47,9 +48,9 @@ export function ExerciseStrengthChart({ series }: { series: TrendSeries }) {
         ))}
       </svg>
       <div className="flex justify-between mt-1 text-[0.625rem] text-muted-foreground">
-        <span>{first.date}</span>
-        {points.length > 2 && <span>{mid.date}</span>}
-        <span>{last.date}</span>
+        <span>{dayAndMonth(first.date)}</span>
+        {points.length > 2 && <span>{dayAndMonth(mid.date)}</span>}
+        <span>{dayAndMonth(last.date)}</span>
       </div>
     </div>
   )

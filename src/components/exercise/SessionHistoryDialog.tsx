@@ -10,7 +10,9 @@ import { ChevronDown, MoreVertical, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { getSessionHistory, sessionTitle, type SessionHistoryEntry } from '@/lib/exercise-history'
-import { getSetsForSession } from '@/lib/set-log-store'
+import { getSetsForSession, prescriptionUnit } from '@/lib/set-log-store'
+import { getExerciseEntry } from '@/lib/exercise-db'
+import { formatCompletedSummary } from '@/lib/session-derive'
 import { deleteSessionQuestion, deletedSessionLine } from '@/lib/session-delete-words'
 import type { DeletedSession } from '@/lib/session-delete'
 import type { ExerciseSetLog, MesocycleWeek } from '@/lib/types'
@@ -190,7 +192,7 @@ export function SessionHistoryDialog({
                       <p key={name} className="text-xs">
                         <span className="font-medium">{name}</span>{' '}
                         <span className="tabular-mono text-muted-foreground">
-                          {sets.sort((a, b) => a.set_number - b.set_number).map(s => s.is_bodyweight ? `${s.reps_completed}` : `${s.weight_kg}kg×${s.reps_completed}`).join(', ')}
+                          {formatCompletedSummary(sets.map(s => ({ ...s, unit: s.unit ?? prescriptionUnit(getExerciseEntry(name)?.prescription_type) })))}
                         </span>
                       </p>
                     ))}

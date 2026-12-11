@@ -128,9 +128,36 @@ export function amountLabel(foodName: string, amount: number, unit: string): str
   if (unit === 'g') return `${Math.round(amount)} g`
   const f = findFood(foodName)
   // THE SIZE IS SAID unless it is the one a bare name means (batch 1 review: "2 large eggs" came back from an edit as
-  // medium): "1 banana", "2 large egg", "1 small cappuccino", "1 mini sausage roll", "2 cup".
+  // medium): "1 banana", "2 large eggs", "1 small cappuccino", "1 mini sausage roll", "2 cups".
   const piece = SIZE_WORDS.has(unit) && f ? (unit === defaultPiece(f.name) ? f.name : `${unit} ${f.name}`) : unit
-  return `${amountWord(amount)} ${piece}`
+  return `${amountWord(amount)} ${amount > 1 ? plural(piece) : piece}`
+}
+
+/**
+ * MORE THAN ONE IS PLURAL (QA walk Q3, 11 Dec 2026): three slices of pizza read "Log 3 slice · 825 kcal", "Pizza · 3
+ * slice" on the meal and in the read-back line. The last word takes the plural; a word already ending in s is left
+ * as it is (it may be a food's own name, "hummus"), and readExtraName reads either back.
+ */
+// Words that stay as they are: fish and mass nouns ("2 salmon", "2 bacon"), a food name ending in how it is cooked
+// ("2 sweet potato baked"), and the kitchen's own short forms ("2 tbsp").
+const NO_PLURAL = new Set(['bacon', 'fish', 'cod', 'salmon', 'haddock', 'mackerel', 'trout', 'tilapia', 'bass', 'lemongrass',
+  'generic', 'baked', 'boiled', 'raw', 'weetabix', 'okra', 'fennel', 'anise', 'sirloin', 'tbsp', 'tsp'])
+const IRREGULAR: Record<string, string> = { half: 'halves', chilli: 'chillies', glass: 'glasses' }
+function plural(piece: string): string {
+  return piece.replace(/(\w+)$/, w => {
+    const k = w.toLowerCase()
+    if (IRREGULAR[k]) return IRREGULAR[k]
+    if (/s$/.test(k) || NO_PLURAL.has(k)) return w
+    return /(x|ch|sh|tomato|potato)$/.test(k) ? `${w}es` : /[^aeiou]y$/.test(k) ? `${w.slice(0, -1)}ies` : `${w}s`
+  })
+}
+function singular(piece: string): string[] {
+  const m = piece.match(/(\w+)$/)
+  if (!m) return [piece]
+  const w = m[1], head = piece.slice(0, piece.length - w.length)
+  const irregular = Object.entries(IRREGULAR).find(([, pl]) => pl === w.toLowerCase())?.[0]
+  const forms = [...(irregular ? [irregular] : []), w.replace(/ies$/i, 'y'), w.replace(/es$/i, ''), w.replace(/s$/i, '')]
+  return [piece, ...forms.filter(x => x !== w).map(x => head + x)]
 }
 
 /**
@@ -158,13 +185,15 @@ export function readExtraName(mealName: string): { food: string; amount: number;
   const m = said.match(/^(½|\d+(?:\.\d+)?) (.+)$/)
   if (!m) return null
   const amount = m[1] === '½' ? 0.5 : Number(m[1])
-  const word = m[2]
   const units = amountUnits(food.name).filter(u => u.key !== 'g')
   const bare = defaultPiece(food.name)
-  const unit = units.find(u => u.key === word)
-    ?? units.find(u => SIZE_WORDS.has(u.key) && word === `${u.key} ${food.name}`)
-    ?? (word === food.name && bare ? units.find(u => u.key === bare) : undefined)
-  return unit ? { food: food.name, amount, unit: unit.key } : null
+  for (const word of singular(m[2])) {
+    const unit = units.find(u => u.key === word)
+      ?? units.find(u => SIZE_WORDS.has(u.key) && word === `${u.key} ${food.name}`)
+      ?? (word === food.name && bare ? units.find(u => u.key === bare) : undefined)
+    if (unit) return { food: food.name, amount, unit: unit.key }
+  }
+  return null
 }
 
 /** Which meal a log opens on, by the clock: breakfast to 10:30, lunch to 14:30, a snack to 17:00, dinner to 21:00. */
