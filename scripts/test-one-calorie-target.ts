@@ -50,7 +50,7 @@ async function main() {
   const nd = strip(readFileSync('src/components/NutritionDisplay.tsx', 'utf8'))
   check('the derivation reads the target weight first, the raw weigh-in only when there is none',
     /const derivationWeightKg = targetWeightKg != null && targetWeightKg > 0 \? targetWeightKg : latestWeightKg/.test(nd)
-    && /weight_kg: derivationWeightKg/.test(nd) && /const derivation = getMacroDerivation\(effectiveProfile\)/.test(nd))
+    && /weight_kg: derivationWeightKg/.test(nd) && /const derivation = getMacroDerivation\(effectiveProfile(?:, \{ today: date \})?\)/.test(nd))
   check('the row prints the target at the top (macros), the derivation only when there are none',
     /data-testid="target-kcal">\{macros\?\.calories \?\? derivation\.target\.calories\} kcal/.test(nd))
 

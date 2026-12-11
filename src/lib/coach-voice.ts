@@ -1198,7 +1198,7 @@ export function targetFloorLine(
   aimedRatePerWeek: number | null,
   weightKg: number | null | undefined,
 ): string | null {
-  const n = (v: number) => Math.round(v).toLocaleString('en-GB')
+  const n = (v: number) => grouped(Math.round(v))
   const lowest = gender === 'male' ? '1,800 kcal for men' : '1,400 kcal for women'
   if (floor?.kind === 'bmr') return `Held at ${n(floor.kcal)} kcal, your resting burn: the app never sets a fat-loss target below it without a professional's supervision.`
   if (floor?.kind === 'minimum') return `Held at ${n(floor.kcal)} kcal, the lowest the app sets (${lowest}) without a professional's supervision.`

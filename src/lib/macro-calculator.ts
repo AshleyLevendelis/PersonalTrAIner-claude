@@ -141,15 +141,15 @@ export function sportFuelNote(profile: Pick<UserProfile, 'concurrent_activities'
  * MEASURED on 1,080 bodies (scripts/measure-fat-loss-targets.ts): before, 210 targets sat below BMR and 293 below
  * 1,400/1,800; after, none.
  */
-export const FAT_LOSS_RATE_PER_WEEK = 0.005
-export const FAT_LOSS_RATE_CEILING_PER_WEEK = 0.01
-export const FAT_LOSS_MAX_SHARE_OF_UPKEEP = 0.25
+const FAT_LOSS_RATE_PER_WEEK = 0.005
+const FAT_LOSS_RATE_CEILING_PER_WEEK = 0.01
+const FAT_LOSS_MAX_SHARE_OF_UPKEEP = 0.25
 /** The usual energy in a kilo of body weight lost: a starting estimate only (Hall & Chow 2011: it overstates loss over time). */
-export const KCAL_PER_KG_LOST = 7700
+const KCAL_PER_KG_LOST = 7700
 /** The lowest intake the app sets without a professional's supervision (rulebook N1). */
 export const MIN_INTAKE_KCAL: Record<'male' | 'female', number> = { female: 1400, male: 1800 }
-export const HEALTHY_BMI_FLOOR = 18.5
-export const ADULT_AGE = 18
+const HEALTHY_BMI_FLOOR = 18.5
+const ADULT_AGE = 18
 
 /** What held a fat-loss target where it is, or null when the rate alone set it. */
 export type TargetFloorKind = 'bmr' | 'minimum' | 'upkeep' | 'bmi' | 'age'
@@ -165,7 +165,7 @@ export interface FatLossTarget {
 }
 
 /** The fat-loss deficit's kcal a day for a rate (a share of body weight a week). */
-export function kcalForWeeklyRate(weightKg: number, rate: number): number {
+function kcalForWeeklyRate(weightKg: number, rate: number): number {
   return Math.round((weightKg * rate * KCAL_PER_KG_LOST) / 7)
 }
 

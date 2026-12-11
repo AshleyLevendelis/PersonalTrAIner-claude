@@ -39,6 +39,7 @@ import { computeBMR, staticTDEEFor, resolveBodyMetrics } from '@/lib/macro-calcu
 import { computeTargets, getLatestWeightKg, getEffectiveTargetWeightKg, snapshotTargetsIfChanged, anchorTargetsAtSignUp, retargetAfterWeighIn, correctStartingWeight } from '@/lib/nutrition-targets'
 import { isFatLossDeclined, declineFatLoss, type FatLossReading } from '@/lib/fat-loss-trend'
 import { loadFatLossTrend, makeFatLossController } from '@/lib/fat-loss-store'
+import { readCalorieAdjustment } from '@/lib/calorie-adjustment'
 import { describeGoalProximity, isGoalProximityDismissed, dismissGoalProximity } from '@/lib/goal-proximity'
 import { upsertDailyMetric } from '@/lib/daily-tracking'
 import { currentAge, todayLocal } from '@/lib/body-units'
@@ -1317,6 +1318,8 @@ function App() {
       meals_elsewhere: readMealsElsewhere(profileRow.meals_elsewhere),
       // A plan pause (his "Add a pause"), absent before its migration: read as running.
       plan_paused_since: typeof profileRow.plan_paused_since === 'string' ? profileRow.plan_paused_since : null,
+      // A fat-loss change he said yes to (calorie-adjustment.ts), through its own reader: absent before its migration.
+      calorie_adjustment: readCalorieAdjustment(profileRow.calorie_adjustment),
       cooking_time_preference: profileRow.cooking_time_preference || 'moderate',
       // Meal-realism round, part 3: onboarding's optional food-preference
       // answers — see the field docs on UserProfile in types.ts.

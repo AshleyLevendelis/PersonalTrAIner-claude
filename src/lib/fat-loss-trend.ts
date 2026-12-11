@@ -34,6 +34,7 @@
 import type { EatenDay } from './meal-store'
 import type { UserProfile } from './types'
 import { addDays } from './session-move'
+import { getLocalDateString } from './dev-clock'
 import { readCalorieAdjustment, onMaintenanceBreak, type CalorieAdjustment } from './calorie-adjustment'
 import { fatLossTarget, staticTDEEFor, resolveBodyMetrics, computeBMR, MIN_INTAKE_KCAL } from './macro-calculator'
 import { nutritionGoalOf } from './health-conditions'
@@ -44,23 +45,23 @@ export const STALL_RATE_PER_WEEK = 0.0025
 /** Losing more than this share a week is too fast (N3's ceiling). */
 export const TOO_FAST_RATE_PER_WEEK = 0.01
 /** Readings on at least this many days in each week (the targets' own "Need a week of readings"). */
-export const WEIGH_IN_DAYS_PER_WEEK = 3
+const WEIGH_IN_DAYS_PER_WEEK = 3
 /** Food logged on at least this many of seven days in each week (N2's logging gate). */
 export const FOOD_DAYS_PER_WEEK = 5
 /** The trim (N18: 100-150 kcal a day); less room than TRIM_MIN under the floors and no trim is offered. */
-export const TRIM_KCAL = 150
-export const TRIM_MIN_KCAL = 100
+const TRIM_KCAL = 150
+const TRIM_MIN_KCAL = 100
 /** Steps above his own average (C10: +1,000 to +2,000). */
-export const STEPS_ADDED = 1500
+const STEPS_ADDED = 1500
 /** A maintenance break: two weeks (N18), offered after this many weeks of dieting. */
-export const BREAK_DAYS = 14
-export const BREAK_AFTER_WEEKS = 8
+const BREAK_DAYS = 14
+const BREAK_AFTER_WEEKS = 8
 /** After a change, the reading waits until both compared weeks lie after it. */
-export const WAIT_DAYS_AFTER_CHANGE = 20
+const WAIT_DAYS_AFTER_CHANGE = 20
 /** Too fast is read only once the first two weeks (mostly water) are past. */
-export const TOO_FAST_AFTER_DAYS = 14
+const TOO_FAST_AFTER_DAYS = 14
 /** Already lean: the tree goes quiet (Part 4.5, step 7). */
-export const LEAN_BMI = 20
+const LEAN_BMI = 20
 /** A day counts as logged at half its target or more (weekly-average.ts's rule). */
 const COUNTED_DAY_SHARE = 0.5
 
@@ -130,7 +131,7 @@ function daysBetween(from: string, to: string): string[] {
 }
 
 /** Whole days from a to b (b later), as calendar dates. */
-export function dayGap(a: string, b: string): number {
+function dayGap(a: string, b: string): number {
   const [ay, am, ad] = a.split('-').map(Number), [by, bm, bd] = b.split('-').map(Number)
   return Math.round((Date.UTC(by, bm - 1, bd) - Date.UTC(ay, am - 1, ad)) / 86400000)
 }
@@ -184,7 +185,9 @@ export function readFatLossTrend(i: FatLossInputs): FatLossReading | null {
   const upkeep = staticTDEEFor(p, m)
   const trimNow = adj?.trimKcal ?? 0
   const targetNow = fatLossTarget(upkeep, m, { trimKcal: trimNow }).target
-  const createdOn = typeof p.created_at === 'string' ? p.created_at.slice(0, 10) : null
+  // The account's start as a LOCAL date (a UTC slice is a day off either side of midnight in some zones).
+  const createdAt = typeof p.created_at === 'string' ? new Date(p.created_at) : null
+  const createdOn = createdAt && !isNaN(createdAt.getTime()) ? getLocalDateString(createdAt) : null
   const dietingDays = createdOn && /^\d{4}-\d{2}-\d{2}$/.test(createdOn) ? dayGap(createdOn, i.today) : null
 
   // The log over the 14 finished days before today.
