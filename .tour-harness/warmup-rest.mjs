@@ -33,7 +33,9 @@ for (let i = 0; i < 8 && !/Squat|Warm-up/.test(await ev(`document.querySelector(
 }
 await ev(`document.querySelector('[data-testid="inline-rest-skip"]')?.click()`); await wait(400)
 const N = await ev(`document.querySelectorAll('button[aria-label^="Save warm-up"]').length`)
-check('2. today\'s squat has three or more warm-up rows (the case binds)', N >= 3, N)
+// RE-ANCHORED 11 Dec 2026 (the build-up by pattern and intensity): this fixture's squat is 8-12 reps, so it builds up in
+// two rows (40 and 65%); a rest after each, growing toward Set 1, is the property, and two rows carry it.
+check('2. today\'s squat has two or more warm-up rows (the case binds)', N >= 2, N)
 
 // AND A SHORT REST AFTER EVERY WARM-UP (3 Dec 2026, his "warm up sets don't start a rest timer"; warmup-rest.ts):
 // growing with the ramp, labelled for the warm-up, under the row just ticked and leading into the next warm-up.
@@ -47,9 +49,11 @@ check('3b. ...a light one: about 30 seconds (25-45)', (r1?.seconds ?? 0) >= 25 &
 check('3c. ...said as the warm-up\'s rest ("Warm-up rest", under the squat), never as a working set', kind1 === 'warmup' && /warm-up rest/i.test(label1 ?? ''), { kind1, label1 })
 await clickAt(`document.querySelector('button[aria-label^="Save warm-up 2"]')`); await wait(1000)
 const r1b = await restAt()
-check('3d. the next warm-up rests at least as long, and the rest moves under it', /warm-up 2/i.test(r1b?.before ?? '') && (r1b?.seconds ?? 0) >= (r1?.seconds ?? 999) - 2, { r1, r1b })
+// With a third row the rest sits under warm-up 2; with two, warm-up 2 was the last and the rest is drawn where the build-up
+// folded, before Set 1. Either way it has left warm-up 1 and is at least as long.
+check('3d. the next warm-up rests at least as long, and the rest moves on from warm-up 1', !!r1b && !/warm-up 1/i.test(r1b.before ?? '') && (N >= 3 ? /warm-up 2/i.test(r1b.before ?? '') : /^Save set 1$/i.test(r1b.after ?? '')) && (r1b.seconds ?? 0) >= (r1?.seconds ?? 999) - 2, { N, r1, r1b })
 
-await clickAt(`document.querySelector('[data-testid="log-all-warmups"]')`); await wait(1500)
+if (await ev(`!!document.querySelector('[data-testid="log-all-warmups"]')`)) { await clickAt(`document.querySelector('[data-testid="log-all-warmups"]')`); await wait(1500) }
 const r2 = await until(restAt, v => !!v, 15)
 await shoot('warmup-rest-after-last')
 // The build-up folds shut once every row is logged, so the rest is drawn where the fold was: after every warm-up tick
