@@ -270,8 +270,9 @@ console.log('\n1. The libraries are cached separately from the app')
   // unit): 535 -> 540. MEASURED 532 on main 6e2837a the same day (3 left), 535 with it.
   // MOVED 10 Dec 2026 by the round-25 integrator (Builder E15: E15 + E14 + E16 + W7 merged on main 82be4bb): MEASURED 539 on
   // the merged tree, so set to 544 (the lead's rule for this round: measured plus about 5).
-  headroom('a deploy re-downloads', appGzip, 544, 'kB gzipped')
-  check(`a deploy re-downloads ${appGzip} kB gzipped, under 544`, appGzip < 544, appGzip)
+  // MOVED 11 Dec 2026 by Builder U5 (her due date rebuilds the plan at once; one hard-stop check): MEASURED 544, so 548.
+  headroom('a deploy re-downloads', appGzip, 548, 'kB gzipped')
+  check(`a deploy re-downloads ${appGzip} kB gzipped, under 548`, appGzip < 548, appGzip)
 }
 
 console.log('\n2. Two screens no ordinary load needs are not in it')
@@ -408,9 +409,10 @@ console.log('\n2b. The coach is not on the path to first paint')
   // (TodayPanel +8 kB raw before minifying) and its water units on Nutrition; a candidate to move to its own chunk.
   // MOVED 10 Dec 2026 by the round-25 integrator (Builder E15: E15 + E14 + E16 + W7 merged on main 82be4bb): MEASURED 696 on
   // the merged tree, so set to 701 (the lead's rule for this round: measured plus about 5).
-  headroom('first paint fetches', firstLoadGzip, 701, 'kB gzipped')
+  // MOVED 11 Dec 2026 by Builder U5 (the same): MEASURED 701, so 705.
+  headroom('first paint fetches', firstLoadGzip, 705, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
-    firstLoadGzip < 701, { firstLoadGzip, files: firstLoad.map(c => c.name) })
+    firstLoadGzip < 705, { firstLoadGzip, files: firstLoad.map(c => c.name) })
   check('...and neither the coach nor the markdown renderer is among those files',
     !firstLoad.some(c => c.name.startsWith('ChatAssistant') || c.name.startsWith('vendor-markdown')),
     firstLoad.map(c => c.name))
@@ -1064,8 +1066,9 @@ console.log('\n3. Nothing has crept back up')
   // Exercise line, 4 kB, both loaded only when a plan is older; the coach's card, 1.8 kB; 1 kB on the main chunk). 4079 -> 4084.
   // MOVED again by Builder U5 on the lead's review (R1-R6: the same lifts kept, failed reads, the cache, the stale check):
   // MEASURED 4087 (+8, the update's own lazy chunk), so 4087 -> 4092. To be re-measured on the tree merged with B4.
-  // MOVED 11 Dec 2026 by Builder U5 (the same two changes): MEASURED 4093, so 4092 -> 4097.
-  const TOTAL_BUDGET_KB = 4097
+  // MOVED 11 Dec 2026 by Builder U5 (the same two changes): MEASURED 4093, so 4092 -> 4097. And again the same day (the
+  // due-date rebuild): MEASURED 4099, so 4103.
+  const TOTAL_BUDGET_KB = 4103
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

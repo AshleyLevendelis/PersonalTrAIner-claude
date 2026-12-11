@@ -21,18 +21,7 @@ export function dueDateAsked(messages: readonly { role: string; content?: string
 // (from 28 weeks lying-flat, face-down and single-leg work is swapped for supported versions, and her weights hold).
 // ---------------------------------------------------------------------------
 
-/** The app's words for it (his ruling's own sentences). */
-export const DUE_DATE_REBUILD_WORDS = {
-  done: 'Your due date changed, so your plan now follows your weeks: from 28 weeks lying-flat and face-down moves are swapped for supported ones and your weights hold.',
-  undone: 'Undone, except the moves your pregnancy weeks rule out.',
-  undoLate: "That can't be undone now: your plan has changed since.",
-  failed: "Your due date is saved, but your plan couldn't be updated just now.",
-  retry: 'Try again',
-  undo: 'Undo',
-  offer: (date: string) => `Save your due date as ${date}? Your plan then follows your weeks, from today.`,
-  saved: 'Due date saved',
-  saveFailed: "I couldn't save your due date just now. Nothing has changed.",
-}
+export { DUE_DATE_REBUILD_WORDS } from './due-date-words'
 
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
 const iso = (y: number, m: number, d: number): string | null => {

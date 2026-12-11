@@ -27,7 +27,7 @@ import { getDurationBudgetSeconds } from './session-duration'
 import { isRunningGoal, runningGoalLabel } from './running'
 import { getFlaggedJoints } from './exercise-plan'
 import { isPregnant } from './health-conditions'
-import { DUE_DATE_REBUILD_WORDS } from './due-date-ask'
+import { DUE_DATE_REBUILD_WORDS } from './due-date-words'
 
 /**
  * The fields that make an existing plan wrong, and nothing else.
