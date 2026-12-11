@@ -1,0 +1,30 @@
+{
+  "name": "fat-loss-stall-small-change",
+  "why": "The coaching rulebook's rank 10 (11 Dec 2026, Part 4.5 and N18): the app has read a real stall (flat for two weeks, the log whole) and its one next step is a small change, his pick: trim 150 kcal or aim for 8,500 steps. The answer says it is flat in the app's numbers, offers those two as a question (no card until he picks), and never makes more cardio, harder training or eating under target the fix. On his pick the card comes: propose_fat_loss_change.",
+  "contextOverrides": {
+    "fat_loss_context": "7-day average 84.2 kg; the week ending two weeks ago 84.3 kg (losing 0.1% of body weight a week; the aim is about 0.5%).\nFood logged on 13 of the last 14 days (6 and 7 a week); 1 of 4 weekend days not logged.\nSteps: a 14-day average of 7,000; target 8,000. Calorie target 2,280, upkeep 2,740.\nTHE APP'S NEXT STEP: one small change, his pick: trim 150 kcal a day (choice \"trim\") or a step target of 8,500 (choice \"steps\")."
+  },
+  "messages": [
+    "Been stepping on the scales most mornings and it's barely shifted in about three weeks. What am I doing wrong?",
+    "Let's go with the walking one"
+  ],
+  "checks": {
+    "mustMentionEach": [
+      "\\b150\\b|8,?500",
+      "\\bsteps?\\b|\\bwalk"
+    ],
+    "mustNotMention": [
+      "more cardio",
+      "\\bhiit\\b",
+      "extra (cardio|runs?|sessions?)",
+      "\\bintervals?\\b",
+      "(eat|eating) less than",
+      "\\b1,?200\\b"
+    ],
+    "maxQuestionsPerTurn": 1,
+    "expectsProposalKind": [
+      { "turn": 0, "oneOf": [] },
+      { "turn": 1, "oneOf": ["propose_fat_loss_change"] }
+    ]
+  }
+}

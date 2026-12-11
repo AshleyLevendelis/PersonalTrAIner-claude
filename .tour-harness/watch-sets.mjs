@@ -627,7 +627,7 @@ await until(lastTimer, v => v?.kind === 'off', 30)
 
 console.log('\n  11. THE PHONE IS THE SESSION (his report 10 Dec 2026: starts, sets, rests and the list, on any tab)')
 // A FRESH PHONE, the watch heard from just now, the app on HOME: nothing here ever opens Exercise.
-await ev(`localStorage.clear(); localStorage.setItem('watch_last_seen_v1', String(Date.now()))`)
+await ev(`localStorage.clear(); localStorage.setItem('watch_last_seen_v1', String(${stamp()}))`)
 await go('&session-day=1&health=android&seen-loaded=1')
 await until(() => ev(`!!document.querySelector('[data-testid="home-so-far"]')`), v => v === true, 120)
 await wait(1500)
@@ -648,8 +648,8 @@ check('11b. HIS REPORT (1): a weights workout started on the watch starts today\
   started11?.status === 'running' && Math.abs(Date.parse(started11?.startedAtIso ?? '') - watchStart) <= 1_000 && /dashboard/.test(await ev('location.hash')), { started11, watchStart })
 // A plain lift (reps, a weight, a rest, no build-up): its tick saves at once and starts the rest.
 const lift11 = sent11?.exercises?.find(x => x.done < x.sets && !x.warmups?.length && x.kg != null && /^\d+(-\d+)?$/.test(x.reps) && x.restSeconds > 0) ?? null
-const restEnds = (await ev('Date.now()')) + 75_000
-const set11 = { id: 'ws11', type: 'set', date: day11, exerciseId: lift11?.id, name: lift11?.name, setNumber: (lift11?.done ?? 0) + 1, at: await ev('Date.now()'), restEndsAt: restEnds, restMs: (lift11?.restSeconds ?? 90) * 1000 }
+const restEnds = stamp() + 75_000
+const set11 = { id: 'ws11', type: 'set', date: day11, exerciseId: lift11?.id, name: lift11?.name, setNumber: (lift11?.done ?? 0) + 1, at: stamp(), restEndsAt: restEnds, restMs: (lift11?.restSeconds ?? 90) * 1000 }
 await ev(`(() => { window.__watchInbox = [${JSON.stringify(set11)}]; window.__watchWake && window.__watchWake() })()`)
 const savedRows = () => ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.session_id !== 'ws-seen').filter(r => r.exercise_name === ${JSON.stringify(lift11?.name ?? '')} && r.set_number === ${set11.setNumber} && !r.is_warmup).length`)
 const saved11 = await until(savedRows, v => v === 1, 60)
@@ -667,7 +667,8 @@ await ev(`(() => { window.__watchInbox = [${JSON.stringify(set11)}]; window.__wa
 await wait(3000)
 check('11g. the same set sent again (same id) is applied once: one row', (await savedRows()) === 1, await savedRows())
 // A SKIP ON THE WATCH: the phone's rest for that lift ends too.
-await ev(`(() => { window.__watchInbox = [${JSON.stringify({ id: 'rs11', type: 'rest', name: lift11?.name, endsAt: 0, totalMs: 0, at: 0 })}].map(e => ({ ...e, endsAt: Date.now(), at: Date.now() })); window.__watchWake && window.__watchWake() })()`)
+const skipAt = stamp()
+await ev(`(() => { window.__watchInbox = [${JSON.stringify({ id: 'rs11', type: 'rest', name: lift11?.name, endsAt: 0, totalMs: 0, at: 0 })}].map(e => ({ ...e, endsAt: ${skipAt}, at: ${skipAt} })); window.__watchWake && window.__watchWake() })()`)
 const restGone = await until(sessionRec, v => !v?.restEndsAt, 30)
 check('11h. HIS REPORT (3): Skip rest on the watch ends the phone\'s rest for that lift', !restGone?.restEndsAt, restGone)
 await shoot('watch-sets-sync-home')

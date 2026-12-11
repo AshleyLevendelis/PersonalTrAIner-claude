@@ -10,7 +10,7 @@
  *
  *   1. Living targets: a daily_metrics weigh-in CHANGES computed targets
  *      (weight sensitivity), and no weigh-in falls back to onboarding weight
- *   2. The sex-differentiated calorie floor (1500 male / 1200 female)
+ *   2. The fat-loss floors (1,800 men / 1,400 women or BMR, never above upkeep; 11 Dec 2026)
  *   3. Static-mode consistency fix: calories === P*4 + C*4 + F*9 exactly,
  *      including when the carb floor / calorie rail engages
  *   4. Ledger arithmetic: confirmed + swapped_in + extra count as eaten,
@@ -231,16 +231,18 @@ async function main() {
   check('same-day re-weigh overwrites (79.5 replaces 80)', latest2 === 79.5, latest2)
 
   // -------------------------------------------------------------------------
-  console.log('\n[2] Sex-differentiated calorie floor (1500 male / 1200 female)')
+  console.log('\n[2] The fat-loss floors (1,800 men / 1,400 women or BMR), never above upkeep (11 Dec 2026)')
   // A small sedentary profile whose TDEE - 500 lands far below both floors.
   const smallMale: UserProfile = { ...baseProfile, gender: 'male', age: 70, height_cm: 150, weight_kg: 45, activity_level: 'sedentary' }
   const smallFemale: UserProfile = { ...smallMale, gender: 'female' }
   const maleT = getStaticDailyMacros(smallMale)
   const femaleT = getStaticDailyMacros(smallFemale)
-  // The floor applies to the pre-allocation calorie target; the final number
-  // is the macro sum, which can sit slightly above the floor (carb floor).
-  check('male floor: calories never below 1500-derived allocation', maleT.calories >= 1500 - 25, maleT)
-  check('female floor: calories can go below 1500 but not below ~1200', femaleT.calories >= 1200 - 25 && femaleT.calories < maleT.calories, femaleT)
+  // SINCE 11 DEC 2026 (the rulebook's N1, macro-calculator.ts fatLossTarget): the floors are 1,800 (men) and 1,400
+  // (women) or the BMR, and never lift a fat-loss target above upkeep. Both of these small sedentary 70-year-olds have an
+  // upkeep under their floor, so the target IS upkeep (a 45 kg man: BMR 1,042, upkeep 1,251), never the old 1,500 or
+  // 1,200 above it. The final number is the macro sum, a few kcal either side.
+  check('male: upkeep under 1,800, so the target is his upkeep (1,251), never above it', Math.abs(maleT.calories - 1251) <= 25, maleT)
+  check('female: the same, a lower upkeep (1,051), never above it', Math.abs(femaleT.calories - 1051) <= 25 && femaleT.calories < maleT.calories, femaleT)
 
   // -------------------------------------------------------------------------
   console.log('\n[3] Static-mode consistency: calories === P*4 + C*4 + F*9 exactly')

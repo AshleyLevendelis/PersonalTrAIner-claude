@@ -104,7 +104,7 @@ function main() {
       // fat-loss deficit, which went red the moment that deficit was
       // deliberately changed to scale with bodyweight. The deficit has its own
       // gate now (test:fat-loss-deficit); this one must not shadow it.
-      const calorieTarget = applyGoalAdjustment(tdee, goal, profile.gender as 'male' | 'female')
+      const calorieTarget = applyGoalAdjustment(tdee, goal, { weightKg: profile.weight_kg, heightCm: profile.height_cm, age: profile.age, gender: profile.gender as 'male' | 'female' })
       // 105 kg at 178 cm is over a BMI of 30, so per-kilo grams come off the reference weight (18 Nov 2026,
       // test:reference-weight): 95.05 + a quarter of the 9.95 above it = 97.5 kg, written here as a literal.
       const expectedProtein = Math.round(2.0 * (weight === 105 ? 97.5 : weight))

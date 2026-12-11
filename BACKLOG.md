@@ -16,6 +16,80 @@ Newest first. One line each.
   the plan's own words and as optional, the words every screen already uses ("skip it and nothing is missed"). A
   filler and a plain rest day stay plain. Wording follows existing app copy; flagged to the lead in case Ashley wants
   it different.
+- [x] **FAT-LOSS: THE INDEPENDENT REVIEW'S TEN FIXES, 11 DEC 2026 (Builder N3; the lead's rulings, CSCS, "fix them all,
+  each with a gate, and close the fixture gaps"; everything fails SAFE).** (1) THE FIGURE HE SEES: a trim or add-back is
+  applied to the FLOORED target (clamp(floored - trim, floors, upkeep)), so 150 added back to a sedentary woman held at
+  her BMR really raises it (it had been added to a deficit the floor swallowed: offered, "done", nothing moved). An
+  option is offered only when it moves the calories AFTER the macro split (carb and fat floors included) by 100 or more,
+  and the button, the line, the coach's card and facts, the read-back and the targets sheet all quote that figure
+  ("Trim 148 kcal" where the split rounds; a 130 kg, 155 cm man on Higher protein, whose carbs sit at their floor, is
+  offered no trim). (2) A red flag raised now re-reads the trend AT ONCE (an event App's trend hook listens for): the
+  offer and the coach's facts go. (3) A chat turn silenced for health or eating very little starts 48 HOURS of quiet on
+  both surfaces: the server marks the reply, the phone keeps it and sends `fat_loss_quiet` with each turn, which
+  silences the facts and the card there too. KEPT PER PHONE (like the red flag's quiet): another phone does not know until
+  a turn there is silenced; sync NOT built, by ruling. (4) The tap re-reads the trend and writes only if the offer still
+  holds (same step, same change, same figure): a change since on either surface (never trim and steps together), a quiet,
+  Pregnant, a goal change or a pause refuses ("Things have changed since I offered that..."). (5) Undo compares normalised
+  records (key order) and the step target; a step target he set by hand since stays his, and Undo says so. (6) The stored
+  change is cleared when the goal leaves fat loss or Pregnant is ticked, written fresh (dated `since`) when the goal
+  becomes fat loss, and fresh on a plan restart; "dieting since" (the first fortnight, the 8 weeks before a break) is that
+  date, never the account's start. "Start a new plan" is a new profile and carries nothing already. (7) A failed steps
+  read gives no steps option (it had read as "no steps", target+1,500); an unknown activity level is silent and the
+  calculator never returns a floor figure for it. (8) Each date has its own target where a break covers part of a week
+  (`targetsByDate`): the strip, the Week view, a future day's card, the shopping list, the meal-day trials and eating
+  out size each date to its own; App re-reads at local midnight (a break starting or ending while the app is open); the
+  coach's split card reads today. The week's choice of dishes stays the base targets' (each day is resized). (9) "Show
+  numbers" off: no figure in a button, a card row or a read-back; a gain reads "gone up", never "held". (10) The coach is
+  handed the OFFER, so his Not now holds there too. Also: eating at the floor figure is no longer read as "under the
+  floor" (25 kcal of rounding slack: the macro split can put what he sees a few kcal under it). The trend logic moved
+  into one hook (`useFatLossTrend`) that App and the browser harness both run. GATES: `test:fat-loss-review` (93 checks;
+  40 mutations, 40 caught), `verify:fat-loss-stall` (44 checks, 3 new sections: the BMR add-back tapped through Apply and
+  read off the screen's own calorie figure, both quiets taking the offer away without a reload, a stale coach card
+  refused at its tap). NOT BUILT: syncing either quiet across phones; a weekly grade that weighs each day by its own
+  target (the Week view grades each day on its own target; the week's single line still uses today's).
+- [x] **FAT-LOSS TARGETS AND THE STALL TREE, 11 DEC 2026 (Builder N3; the coaching rulebook's ranks 18 and 10, Ashley's
+  "start the next research changes"; CSCS and population-level nutrition, delegated; `docs/plans/fat-loss-stall.md`).**
+  RANK 18, THE TARGET. Measured first (`measure:fat-loss-targets`, 1,080 bodies): the old 20%-capped-at-500 rule already
+  aimed at a median 0.5% a week, but set 210 targets below estimated BMR, 293 below 1,400 (women) / 1,800 (men), and 9
+  ABOVE upkeep on a fat-loss goal (its 1,200/1,500 floor over a small sedentary upkeep). Now `fatLossTarget`: 0.5% of
+  body weight a week (5.5 kcal per kg a day at the starting 7,700 kcal a kilo), at most a quarter of upkeep, never past
+  1% a week; never below BMR or 1,400/1,800; never above upkeep (then upkeep, no deficit); no deficit under 18 or below
+  a BMI of 18.5. After: 0, 0 and 0 on those three counts; 190 of 1,080 get no deficit (144 under BMI 18.5, 46 whose
+  upkeep is under the floor). Heavier people get more than the old 500 (150 kg man: 825, 0.5% a week, inside the NHS
+  0.5-1 kg); sedentary people are held at BMR (16.7% at most). "How your targets are set" says which floor held it, or
+  the starting pace. **THIS CHANGES WHAT A TARGET MEASURES: targets before 11 Dec 2026 are not comparable.** BASIS: N1
+  (Mifflin-St Jeor start, floors at BMR and 1,400/1,800 without supervision, the trend corrects the estimate; Hall &
+  Chow 2011 on the 3,500/7,700 kcal rule overstating loss), N3 (0.5% default, 1% ceiling, none below a healthy BMI;
+  Garthe 2011: about 0.7% a week kept more lean mass and strength than 1.4% in trained athletes), S1 (no deficits under
+  18). The trend correction was measured: the app re-ran the formula on a moved weight but never compared the trend
+  with the aimed rate; that comparison is the tree, both directions, offered (his 17 Sep "tell him and offer").
+  RANK 10, THE STALL TREE (`fat-loss-trend.ts`). Two 7-day averages two weeks apart, 3+ weigh-in days each (his 14 Nov
+  "Need a week of readings"); under 0.25% a week is a stall (N2), over 1% too fast (after the first fortnight). Order
+  (N18, Part 4.5): the log first (5 of 7 days each week, at most one of four weekend days missing, a day counting at half
+  its target as the week line does), then ONE small change, his pick: trim 150 kcal (less where the floors leave 100-149,
+  none under 100) or 1,500 steps above his own 14-day average (C10, never a lower step target), then after a small change
+  and 8+ weeks a two-week maintenance break (contested: offered, never imposed); too fast, 150 kcal back. One change at
+  a time: nothing read for 20 days after a change (both compared weeks after it). Never more cardio first; never below
+  the floors. SILENT: not fat loss (pregnancy reads as maintenance), under 18, BMI under 20 (Part 4.5 step 7), paused, a
+  red flag's 48 hours, logging under his floor; and on the coach's server, a health or eating-very-little turn
+  (`fat-loss-silence.ts`: the medical band, the voice pass's protected words, and plain "barely eating" words; an intake
+  of 1,500+ is not silenced, 1,000 is), where the coach gets no reading and its card is refused. No referral wording
+  written (Ashley's band). Both surfaces, one reading and one controller (`fat-loss-store.ts`): Nutrition's one-line
+  offer (Trim / Aim for N steps / Take the break / Add back, Not now for a week) and the coach's `propose_fat_loss_change`
+  with `fat_loss_context` each turn; Apply and Undo (only while the change is as it left it) write
+  `fitness_profiles.calorie_adjustment` (migration 20261211150000; before it, "isn't switched on yet", nothing written).
+  Why-sheet: four lines at the END, and the old fat-loss line EDITED IN PLACE (it stated the replaced rule).
+  CHECKS: `test:fat-loss-deficit` rewritten (42 checks, 16 mutations, 16 caught; the break's last day needed its own
+  check first), `test:fat-loss-stall` (67, 30 mutations, 30 caught; four first ran as crashes until the gate was made
+  null-safe, two needed sharper fixtures: an exact 100 kg borderline and part-logged days above the floor; one exposed
+  a break stored with no change record; the pregnancy silence was dead code behind the goal read, deleted),
+  `test:fat-loss-silence` (31, 9 mutations, 9 caught), `verify:fat-loss-stall` (32 checks at 390x844; found the
+  "Saving…" ghost button, both buttons relabelled at once under a line that keys buttons by label, and the starting
+  pace counting the trim; both fixed). Two exam cases (`fat-loss-stall-small-change`,
+  `fat-loss-hard-classes-not-first`), words not in the prompt. FOUND ON THE WAY: a stale `test:pregnancy-one-switch`
+  literal (the old deficit). NOT PROVEN LIVE: the coach's half (needs the `chat-gemini` deploy and an exam run), the
+  column (the migration). NOT BUILT: a rate selector, N18's fluctuation/protein/sleep checks, a true "dieting since"
+  (the account's start date stands in), hypertrophy's +300.
 - [x] **QA WALK Q3, 11 DEC 2026 (batch 2).** FIXED (`test:qa-walk-q3` now 23 checks, 9 more mutations caught;
   `verify:qa-walk-q3` 6 checks, 2 more caught): (3) "Log food or a drink" named more than one in the singular: "Log 3
   slice · 825 kcal", "Pizza · 3 slice" on the meal and the read-back. More than one is plural now ("3 slices", "2 large
