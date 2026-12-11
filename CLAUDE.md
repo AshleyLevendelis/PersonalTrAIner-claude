@@ -209,10 +209,13 @@ facts: re-measure before acting on one, correct it here when it is wrong.
   `measure:load-progression`
 - **The session: his same words, 11 Dec 2026** (CSCS the rulebook's T2/T3/T6/T14/T16): a sport costs a notch of
   recovery only when HARD (stated effort 0.7+, or combat more than twice a week; it replaces the 6 Sep "2+ sessions"
-  rule); low recovery is topped up to its own ceiling (the scorer's low-recovery time exemption is gone: **time scores for
-  low recovery before 11 Dec are not comparable**) and trains one exercise fewer where the count cap binds; accessories
+  rule); the scorer's low-recovery time exemption is gone (**time scores for low recovery before 11 Dec are not
+  comparable**); **low recovery trains a SHORTER session: the lead's ruling the same day, recorded as CSCS (narrowing
+  item 7's top-up for low recovery only)**: about three quarters of a high-recovery peer's working sets, in fewer
+  exercises at full sets (never thinned to 2), the main lift and each pattern twice a week kept, the spare time offered
+  as optional mobility (`trimLowRecoveryWeek`, `workBudgetSeconds`); accessories
   start at 3 sets past beginner; resistance exercises capped by length and level; the build-up by pattern and intensity
-  (40/60/80%, 3 heavy, 2 moderate, 1 light, a feeler or nothing for a later lift of a warmed pattern, no empty bar, no
+  (40/60/80%, 3 heavy (sets of 5 or fewer, the range's bottom: the lead's ruling), 2 moderate, 1 light, a feeler or nothing for a later lift of a warmed pattern, no empty bar, no
   near-max single), priced 75 s a set, the reserve 3-8 min (8-10 with the prep drill); **a 3-5 min cool-down** in the
   Finish section (open for a beginner and from 60, one tap otherwise, dropped first when time is short, "for how it feels
   and your range of motion", never soreness or lactic acid). `test:session-shape-rules`, `verify:load-session` B,
@@ -1761,8 +1764,10 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
     still first (rules C1-C4; the heart-rate zones line under Promise 1).
   - **Decision 5 (CHANGE), 18 sets and 20-30 minutes**: the 18-set beginner ceiling stays; an exercise-count cap by level
     and length (T3); 20-30 minute sessions are 4-5 exercises in pairs (main lift plus antagonist or non-competing pairs),
-    keeping squat-or-hinge, push and pull. BUILT: the count and the pairing. NOT YET: the time cap runs before the pairing,
-    so 20-30 sessions still trim to a mean 3.5 exercises (`measure:short-sessions`, BACKLOG).
+    keeping squat-or-hinge, push and pull. BUILT: the count and the pairing, and (the lead's ruling) the time cap now
+    counts the session's pairs before it cuts, one rule for both (`shortSessionPairs`). MEASURED: that moved the mean
+    from 3.48 to 3.49 exercises; the limit is the 20-30 time model (the main lift's 2-minute rests and 75 s accessory
+    rests leave about four exercises in the 25-minute midpoint), so 4-5 needs a decision on rests or on sizing to 30.
 - **The ticked set logs the box's number, the TOP of the range** (the lead's call under the CSCS delegation, 11 Dec 2026):
   under double progression the box shows the target and a tick means it was hit. It NARROWS the old bottom-of-range tick
   for a working set; his 27 Nov "Copy the last set" stands for later sets. **And a blank set never offers more than the
