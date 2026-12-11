@@ -2,6 +2,13 @@
 
 Newest first. One line each.
 
+- [x] **QA WALK Q3, 11 DEC 2026 (batch 4).** FIXED (`test:qa-walk-q3` 27 checks; `verify:qa-walk-q3` 11 checks; 2 more
+  mutations, both caught by the driver, the ceiling one by the gate too): (6) "Change sets, reps or weight" let + take a
+  Cable Pull-Through from 37.5 to 287.5 kg (any lift to 500), with a jump warning, and only the save said "over 100 kg
+  ... can't be saved". His hard stop now sits at the stepper's end: + stops at the plan's own ceiling for his kit
+  (`plannedWeightCeiling`, the one every other path asks; never below the card's number) and says "100 kg is the most
+  your plan would ever give Cable Pull-Through with your kit." there, before any tap. The save's refusal stays behind
+  it. `verify:dose-change` 3c pinned the old run-past-and-refuse path; it now holds the stop at the stepper.
 - [x] **QA WALK Q3, 11 DEC 2026 (batch 3).** FIXED (`test:qa-walk-q3` 25 checks, 3 more mutations caught;
   `verify:qa-walk-q3` 8 checks, 2 more caught): (5) With the coach unreachable, "what should I do today?" on Ravi's rest
   day answered "Today is a rest day on your plan." while Home and Exercise showed the plan's optional 28-minute walk or

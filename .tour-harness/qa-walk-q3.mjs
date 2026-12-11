@@ -8,6 +8,7 @@
 //   [3] Log food: three slices of pizza read "Log 3 slice".
 //   [4] her own workout asked a Farmer's Walk for "reps".
 //   [5] Ravi's rest day, the coach unreachable: "what should I do today?" left out the optional walk or swim.
+//   [6] Change sets, reps or weight: + took a cable lift to 287.5 kg; only the save said it was over the kit's 100 kg.
 // INPUTS only: who she is (the persona), which day it is, the sets she logs.
 // ---------------------------------------------------------------------------
 import { startDriver } from './driver-kit.mjs'
@@ -102,5 +103,29 @@ await typeInto(`document.querySelector('textarea')`, 'what should I do today?')
 await clickAt(`[...document.querySelectorAll('button')].find(b => /^Send/i.test(b.getAttribute('aria-label') || ''))`)
 const answer = await until(() => ev(`(() => { const t = document.body.innerText; const i = t.lastIndexOf('Today is a rest day'); return i < 0 ? null : t.slice(i, t.indexOf('\\n', i)) })()`), Boolean)
 check('[5] the answer names Home\'s optional cardio, as optional', !!restLine && (answer ?? '').includes(`optional ${restLine} (`) && /nothing is missed/.test(answer ?? ''), answer)
+
+// [6] Sam's training day: a loaded lift's "Change sets, reps or weight", + held down.
+await go('&session-day&clear-storage')
+await until(() => ev(`!!document.querySelector('[data-testid="home-so-far"]')`), Boolean)
+await ev(`location.hash = '#/tab/exercise'; 1`)
+await until(() => ev(`document.querySelectorAll('[data-exercise-name]').length > 2`), Boolean)
+await ev(HELPERS)
+// The last row that shows a weight in kg (an accessory: the main lift's sheet works the same way).
+const loaded = await ev(`[...document.querySelectorAll('[data-exercise-name]')].map(e => e.dataset.exerciseName).filter(n => /~\\d+(\\.\\d+)?\\s*kg/i.test(card(n).innerText)).pop() ?? null`)
+check('the case binds: a loaded lift on today\'s card', !!loaded, loaded)
+await clickAt(`card(${JSON.stringify(loaded)}).querySelector('button[aria-label="Exercise options"]')`)
+await wait(600)
+await clickAt(`[...document.querySelectorAll('[role=menuitem]')].find(b => /Change sets/.test(b.innerText))`)
+await until(() => ev(`!!document.querySelector('[data-testid="dose-sheet"]')`), Boolean)
+for (let i = 0; i < 200; i++) {
+  const more = await ev(`(() => { const b = [...document.querySelectorAll('[data-testid="dose-sheet"] button')].find(b => b.getAttribute('aria-label') === 'More weight'); if (!b || b.disabled) return false; b.click(); return true })()`)
+  if (!more) break
+}
+await wait(400)
+const kgNow = await ev(`Number((document.querySelector('[data-testid="dose-sheet"]').innerText.match(/Weight\\n([\\d.]+)/) || [])[1])`)
+const cap = await ev(`document.querySelector('[data-testid="dose-kg-cap"]')?.innerText ?? null`)
+await shoot('qa-walk-q3-dose-cap')
+check('[6] + stops at the kit\'s ceiling, well short of 500 kg', kgNow > 0 && kgNow <= 300 && await ev(`[...document.querySelectorAll('[data-testid="dose-sheet"] button')].find(b => b.getAttribute('aria-label') === 'More weight').disabled`), kgNow)
+check('...and says so there, before any tap', /is the most your plan would ever give .* with your kit\.$/.test(cap ?? '') && Number(cap?.match(/^([\d.]+) kg/)?.[1]) >= kgNow, cap)
 
 await finish('verify:qa-walk-q3: Session history, What happened, Log food and his own workout say what he would say')

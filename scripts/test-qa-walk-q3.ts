@@ -7,6 +7,7 @@
 //       a carry "24kg×40".
 //   [3] "Log 3 slice · 825 kcal": a food logged by hand named more than one in the singular.
 //   [4] his own workout asked a Farmer's Walk for "reps" and saved its metres as reps.
+//   [6] Change sets, reps or weight let + run to 287.5 kg on a 100 kg cable stack.
 //   [5] with the coach down, "what should I do today?" on a rest day left out the plan's optional cardio.
 //   [2] stored dates were printed as stored: "Upper Pull & Core · 2026-09-17" on What happened, "2026-09-17" on an
 //       exercise's History, the strength chart's axis, the didn't-save list.
@@ -115,6 +116,14 @@ const restDay = { focus: 'Rest day · optional cardio', exercises: [], recommend
 const said = todayAnswer(restDay)
 check('it names the optional walk or swim and its minutes', said === "Today is a rest day on your plan. If you feel like moving, there's an optional Active Recovery Walk or Light Swim (28 min) on the Exercise tab; skip it and nothing is missed.", said)
 check('...never a filler, and a plain rest day stays plain', todayAnswer({ ...restDay, recommendedCardio: { ...restDay.recommendedCardio, is_filler: true } }) === 'Today is a rest day on your plan.' && todayAnswer(null) === 'Today is a rest day on your plan.')
+
+// ---------------------------------------------------------------------------
+console.log('\n[6] CHANGE SETS, REPS OR WEIGHT: THE PLUS STOPS AT THE KIT\'S CEILING')
+// + took a Cable Pull-Through from 37.5 to 287.5 kg; only the save said "over 100 kg ... can't be saved". The screen half
+// is verify:qa-walk-q3 [6]; this holds the sheet to the one ceiling every other path asks (weight-ceiling.ts).
+const dose = src('src/components/exercise/DoseSheet.tsx')
+check('the sheet asks plannedWeightCeiling( for the lift', /plannedWeightCeiling\(ex\.name, profile\)/.test(dose))
+check('...and the weight stepper\'s end is that ceiling, never a flat 500', /label="Weight"[^\n]*max=\{kgMax\}/.test(dose) && !/max=\{500\}/.test(dose))
 
 console.log(`\n${ran} checks ran.`)
 if (failures > 0) { console.log(`qa-walk-q3: ${failures} FAILED`); process.exit(1) }
