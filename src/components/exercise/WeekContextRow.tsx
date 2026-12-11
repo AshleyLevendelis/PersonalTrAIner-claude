@@ -1,4 +1,5 @@
 import type * as React from 'react'
+import { shortDate as shortDateLabel } from '@/lib/day-labels'
 import { TOUR_OPENS, useTourStage } from '@/lib/tour-stage'
 import { useRef } from 'react'
 import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, MoreHorizontal, History, CalendarDays, Trash2 } from 'lucide-react'
@@ -179,7 +180,7 @@ export function WeekContextRow({
   }
   const first = days[0]?.date, last = days[days.length - 1]?.date
   // Never "Invalid Date" on screen (AI testers, 4 Dec 2026): a date that does not read is left out, and so is the range.
-  const shortDate = (d: string) => { const t = new Date(`${d}T12:00:00`); return Number.isNaN(t.getTime()) ? '' : t.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) }
+  const shortDate = (d: string) => { const t = shortDateLabel(d); return t === d ? '' : t }
 
   return (
     <div data-tour="extoday">

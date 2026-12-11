@@ -123,6 +123,12 @@ setDevClockOverride(PROFILE_ID, ANCHOR_ISO)
   setDevClockOverride(PROFILE_ID, next, time)
   return next
 }
+// A WALKER LIVES THROUGH WEEKS (QA walk, 11 Dec 2026): it asks the page to stand on any day, without a reload (the
+// database lives in the page). The page still owns the clock; the driver names the day.
+;(window as unknown as { __setToday: (iso: string, time?: string) => string }).__setToday = (iso: string, time?: string) => {
+  setDevClockOverride(PROFILE_ID, iso, time)
+  return iso
+}
 // ?chat-stale-offer: a LONGER conversation from yesterday (24 messages, more than the chat's first page of 20, so the
 // phone's own copy is what shows) in which an offer of the coach's was left untapped (an INPUT: he tapped neither
 // Apply nor Not now). The phone keeps that card as it last drew it, as every phone does.
@@ -145,6 +151,18 @@ try {
   localStorage.setItem('fitplan_last_tab', 'dashboard')
 } catch { /* a page without storage boots as a new phone, which a driver will see */ }
 
+// THE QA WALKER'S PEOPLE (11 Dec 2026): setup answers only, each a person a real coach would meet.
+const PERSONA = new URLSearchParams(location.search).get('persona')
+const PERSONAS: Record<string, Record<string, unknown>> = {
+  'home-beginner': { display_name: 'Jo', gender: 'female', age: 34, weight_kg: 68, height_cm: 165, training_experience: 'beginner',
+    equipment_access: 'home_gym', training_style: 'hybrid', fitness_goal: 'fat_loss', session_duration_preference: '30-45' },
+  'older-novice': { display_name: 'Pat', gender: 'male', age: 64, weight_kg: 84, height_cm: 175, training_experience: 'novice',
+    equipment_access: 'full_gym', fitness_goal: 'functional', session_duration_preference: '45-60' },
+  'pregnant': { display_name: 'Mia', gender: 'female', age: 31, weight_kg: 66, height_cm: 168, training_experience: 'intermediate',
+    equipment_access: 'full_gym', fitness_goal: 'functional', health_conditions: ['pregnancy'], session_duration_preference: '45-60' },
+  'short': { display_name: 'Ravi', gender: 'male', age: 41, weight_kg: 77, height_cm: 180, training_experience: 'intermediate',
+    equipment_access: 'full_gym', fitness_goal: 'hypertrophy', session_duration_preference: '20-30' },
+}
 const profileRow = {
   id: PROFILE_ID, owner_id: USER_ID, display_name: 'Sam',
   age: 30, gender: 'male', height_cm: 178, weight_kg: 80, activity_level: 'moderate',
@@ -158,12 +176,18 @@ const profileRow = {
   training_days: DAYS.map((day, i) => ({ day, available: (RUNNING_GOAL ? [0, 1, 3, 5] : CARDIO_DAY ? [0, 1, 3, 5] : TRAIN_TODAY ? [1, 3, 4, 5] : [1, 2, 4, 5]).includes(i) })),
   ...(RUNNING_GOAL ? { running_goal: '5k' } : {}),
   ...(CARDIO_DAY ? { cardio_days_per_week: 2 } : {}),
-  weekly_schedule: {}, dietary_preferences: [], concurrent_activities: [], exercise_exclusions: [],
+  weekly_schedule: {}, dietary_preferences: [], exercise_exclusions: [],
+  // ?muay-thai: Muay Thai on Tuesday and Thursday evenings (an INPUT, Ashley's own sport), for the QA walker.
+  concurrent_activities: new URLSearchParams(location.search).has('muay-thai')
+    ? [{ name: 'Muay Thai', intensity: 0.8, days: ['Tuesday', 'Thursday'], movement_demands: ['striking', 'conditioning'], timeOfDay: 'evening' }]
+    : [],
   macro_calculation_mode: 'STANDARD_STATIC', coaching_persona: 'supportive', recovery_capacity: 'moderate',
   conditioning_preference: NO_CARDIO ? 'avoid' : 'tolerate', created_at: created,
   bmr: 1800, tdee: 2500, calorie_target: 2700, protein_g: 160, carbs_g: 320, fat_g: 80,
   ...(SETUP_TYPO ? { weight_kg: 187 } : {}),
   ...(KNEE_INJURY ? { injuries: ['knee'] } : {}),
+  // ?persona=: the QA walker's people (INPUTS only: who they are and what they answered at setup), 11 Dec 2026.
+  ...(PERSONA ? PERSONAS[PERSONA] ?? {} : {}),
 }
 
 // The plan the app's own generator makes for this profile, seeded so a re-run is comparable.
@@ -261,6 +285,18 @@ const db: Db = {
     meal('lunch', 0, 'Chicken and rice', [{ name: 'raw chicken breast', quantity: 205, unit: 'g' }, { name: 'dry white rice', quantity: 90, unit: 'g' }]),
     meal('dinner', 0, 'Salmon and potatoes', [{ name: 'salmon', quantity: 170, unit: 'g' }, { name: 'raw potato', quantity: 350, unit: 'g' }]),
     meal('snack', 0, 'Yoghurt and banana', [{ name: 'greek yoghurt 0%', quantity: 170, unit: 'g' }, { name: 'banana', quantity: 120, unit: 'g' }]),
+    // &deep-pool: two more dishes a meal (an INPUT: what his meal plan holds), so a swap between days, a meal out and a
+    // day's search have real choices. QA walk Q2, 11 Dec 2026.
+    ...(new URLSearchParams(location.search).has('deep-pool') ? [
+      meal('breakfast', 1, 'Eggs on toast', [{ name: 'egg', quantity: 150, unit: 'g' }, { name: 'wholemeal bread', quantity: 100, unit: 'g' }, { name: 'butter', quantity: 10, unit: 'g' }]),
+      meal('breakfast', 2, 'Yoghurt granola bowl', [{ name: 'greek yoghurt 0%', quantity: 250, unit: 'g' }, { name: 'granola', quantity: 70, unit: 'g' }, { name: 'raspberries', quantity: 100, unit: 'g' }]),
+      meal('lunch', 1, 'Tuna pasta', [{ name: 'tuna canned in water', quantity: 140, unit: 'g' }, { name: 'pasta dry', quantity: 100, unit: 'g' }, { name: 'sweetcorn', quantity: 80, unit: 'g' }]),
+      meal('lunch', 2, 'Turkey wrap', [{ name: 'turkey breast raw', quantity: 180, unit: 'g' }, { name: 'tortilla wrap', quantity: 120, unit: 'g' }, { name: 'spinach', quantity: 40, unit: 'g' }]),
+      meal('dinner', 1, 'Beef chilli and rice', [{ name: 'beef mince 5% fat', quantity: 180, unit: 'g' }, { name: 'kidney beans canned', quantity: 100, unit: 'g' }, { name: 'white rice dry', quantity: 80, unit: 'g' }]),
+      meal('dinner', 2, 'Cod with sweet potato', [{ name: 'cod raw', quantity: 220, unit: 'g' }, { name: 'sweet potato raw', quantity: 350, unit: 'g' }, { name: 'olive oil', quantity: 10, unit: 'g' }]),
+      meal('snack', 1, 'Apple and peanut butter', [{ name: 'apple', quantity: 180, unit: 'g' }, { name: 'peanut butter', quantity: 25, unit: 'g' }]),
+      meal('snack', 2, 'Protein shake', [{ name: 'whey protein powder', quantity: 30, unit: 'g' }, { name: 'milk semi skimmed', quantity: 300, unit: 'ml' }]),
+    ] : []),
   ],
   // ?weigh-history: about four months of weigh-ins, most days, falling about 0.3 kg a week with day-to-day wobble, plus
   // one reading 9 kg off that the targets set aside (an INPUT; verify:weight-history reads the graph and week list).

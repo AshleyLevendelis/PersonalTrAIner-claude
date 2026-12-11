@@ -99,10 +99,10 @@ const run = (from: number, n: number) => Array.from({ length: n }, (_, i) => `20
 check('a Rebuild from today reads as it always did', coverageSentence(run(16, 7), T) === 'Built from your next 7 days of meals.', coverageSentence(run(16, 7), T))
 check('...and one day from today is "today\'s meals"', coverageSentence(run(16, 1), T) === "Built from today's meals.")
 check('one added day is named in full', coverageSentence(['2026-09-18'], T) === "Built from Friday's meals.", coverageSentence(['2026-09-18'], T))
-check('a run that does not start today says so, with its ends', coverageSentence(run(18, 3), T) === 'Built from 3 days of meals, Fri 18 to Sun 20 Sept.', coverageSentence(run(18, 3), T))
-check('...across a month end both months are named', coverageSentence(['2026-09-30', '2026-10-01'], T) === 'Built from 2 days of meals, Wed 30 Sept to Thu 1 Oct.', coverageSentence(['2026-09-30', '2026-10-01'], T))
-check('a gap is a separate run, not "3 days" stretched over it', coverageSentence(['2026-09-18', '2026-09-21', '2026-09-22'], T) === 'Built from the meals for Fri 18 Sept and Mon 21 to Tue 22 Sept.', coverageSentence(['2026-09-18', '2026-09-21', '2026-09-22'], T))
-check('...and a run that started before today is not "your next" days', coverageSentence(run(14, 4), T) === 'Built from 4 days of meals, Mon 14 to Thu 17 Sept.', coverageSentence(run(14, 4), T))
+check('a run that does not start today says so, with its ends', coverageSentence(run(18, 3), T) === 'Built from 3 days of meals, Fri 18 to Sun 20 Sep.', coverageSentence(run(18, 3), T))
+check('...across a month end both months are named', coverageSentence(['2026-09-30', '2026-10-01'], T) === 'Built from 2 days of meals, Wed 30 Sep to Thu 1 Oct.', coverageSentence(['2026-09-30', '2026-10-01'], T))
+check('a gap is a separate run, not "3 days" stretched over it', coverageSentence(['2026-09-18', '2026-09-21', '2026-09-22'], T) === 'Built from the meals for Fri 18 Sep and Mon 21 to Tue 22 Sep.', coverageSentence(['2026-09-18', '2026-09-21', '2026-09-22'], T))
+check('...and a run that started before today is not "your next" days', coverageSentence(run(14, 4), T) === 'Built from 4 days of meals, Mon 14 to Thu 17 Sep.', coverageSentence(run(14, 4), T))
 check('no dated rows: no sentence, so the screen falls back to its memo', coverageSentence([], T) === null)
 
 // MILLILITRES READ LIKE GRAMS (whole-app QA walk, 7 Nov 2026): "1000ml" sat beside "1kg".

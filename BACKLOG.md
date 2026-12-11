@@ -2,6 +2,42 @@
 
 Newest first. One line each.
 
+- [x] **QA WALK Q2, 11 DEC 2026 (batch 2).** FIXED, gated in `test:qa-walk-q2` (47 checks): (7) "Log food or a drink"
+  offered chicken breast as three chips of one 120 g piece (38 foods name a piece two or three ways): one chip per
+  weight, the selected name kept, costing unchanged. (8) A knee niggle on 16 Sep (the app's clock) read "Easing off
+  your knees until 18 Dec": `plan-adaptations-store` wrote the end and swept expiries on the phone's raw clock while
+  every reader asks `isAdaptationActive` at `getAppNow`; both now read the app's clock. (9) Home said "Weight trending
+  down 0.4kg/week" from one weigh-in against one: the tip needs three weigh-ins in the last 7 days, the floor his "Need
+  a week of readings" sets for the targets (`TREND_MIN_WEIGH_INS`). (10) "The day is 1009 kcal under your target":
+  the day-gap, eaten-around, goal-change and swap knock-on lines group their thousands. ROUTED: the calibration phase
+  note says "close to failure" then "RPE 6"; the ease-off end on the new-plan dialog is formatted 'en-US'. Handover:
+  `docs/handover/qa-walker-q2-2026-12-11.md`.
+- [x] **QA WALK Q2, 11 DEC 2026 (batch 1).** Lived Jo (home beginner), Pat (64, novice), Ravi and Sam's weeks on the
+  whole-app page at 390x844. FIXED, each with a check that fails on the old code (`test:qa-walk-q2`, 32 checks, 21
+  mutations, all caught): (1) "2 lemons" on the shopping list read "lemon · 2 whole"; a count is the number. (2) The
+  list printed the food table's names ("milk whole", "lentils red", "chickpeas canned"); a name ending in a qualifier
+  uses the food's own alias in a shopper's order, only when that alias finds the same food. (3) On the sign-up day,
+  with nothing changed, Nutrition said the meals were kept "around your change": the app re-made lunch itself (no
+  dinner the night before) and the hold took that for his change. The day now holds only around a pin of his, or a
+  re-made lunch his own swap caused (`lastNightWasHis` from `serveDates`). (4) A dinner swapped with another day
+  re-planned both days' other meals (today's snack; Friday's breakfast, lunch and snack), against his 10 Oct "Resize,
+  else leave": the hold compared against the rotation's planned day he never saw, and gave up when Friday's planned
+  lunch was the leftovers of the very dinner moving in. Now the baseline is the day on screen and only the lunch
+  changes. (5) Profile's change of days, on week 1, offered to rebuild "weeks 13 to 16" from "Wed 9 Dec": the rebuild,
+  its preview and the ceiling re-price read the phone's raw clock, not the app's (the dev clock and every harness
+  page). Every `getActiveMesocycleWeek` call in src now names its date, held by a source check. (6) The GP line read
+  "With pregnant, check with your midwife or GP" (and would read "With on blood thinners"): grammar only, no new claim.
+  Harness: `&deep-pool` on app-boot (two more dishes a meal, an input). CSCS, mine: the home beginner's 2 kg
+  kettlebell press is her estimate (4 kg for 12 at RPE 6-7) times the beginner testing factor 0.55, and the card says
+  "use the closest thing you own"; left as it is, the first set's feel sets the next. Older novice weeks 1-9 and the
+  deload card read right (deload 70-71% of the week before, fewer sets). A set added after Finish joins the finished
+  day; week 2's squat (75 x 9-11 after 70 x 10 x 3 and 80 x 8) is sound. Eating out, its range and Undo: right.
+  ROUTED to the lead (other owners or his words): the rebuild re-picks every exercise when one day moves or a shoulder
+  is ticked (22-31 leave); the rebuild offer pops after the FIRST day tapped, so moving Fri to Sat takes two questions;
+  a pause leaves the plan's clock running (resumed in week 2, the testing week never done); a due date added or changed
+  never offers a rebuild, so a plan built for early weeks keeps moves the 28-week rules ban; a done squat card still
+  says "Find your weight this week ... START HERE Set 1"; dates read "Sept" on some screens and "Sep" on others.
+  `verify:cardio-session` failed once under three parallel driver lanes and passes alone, on main and here.
 - [x] **AUTOMATIC DEPLOYS, THE LEAD'S FOUR CHANGES, 11 DEC 2026 (Builder D1).** (1) A push reads every commit in it,
   `github.event.before..github.event.after`, and the gate proves it on a scratch repository where the last commit alone
   touches no function. (2) Functions and migrations are ONE workflow, `deploy-backend.yml`: the functions job needs the
@@ -34,6 +70,27 @@ Newest first. One line each.
   the CLI's `latest` version are assumptions the dry run settles. COSTS NAMED in the handover: every app merge is a new
   closed-test build (~15 Actions minutes; the free plan has 2,000 a month), and a function can go live before the
   migration it needs.
+- [x] **QA WALK Q1, BATCH 1, 11 DEC 2026 (walker Q1; his "find the issues and fix them").** Lived three weeks of his own
+  profile (intermediate, full gym, 45-60 min, Muay Thai Tue/Thu) on the WHOLE app at 390x844 (`app-boot.html`, now with
+  `&muay-thai`, `&persona=` and a `window.__setToday` clock the walker moves without a reload; all inputs). FIXED: (1) a
+  carry's metres and a hold's seconds were counted as reps in session volume (Suitcase Carry 24 kg x 40 m twice added
+  1,920 kg; CSCS: volume load is reps x load, work prescribed by distance or time adds 0) — `setVolumeKg`; (2) the finish
+  card and Home printed "Barbell Squats 112.5kg" as the new best on a day he squatted 120 kg (112.5 x 14 beat on the
+  estimate, but read as a weight record): a session best is read as the SET whenever a heavier load was lifted that day,
+  his 17 Sep ruling — `computeSessionPRs`; (3) "Targets & plan settings 3205 kcal" and the resize rows "575 → 1016 kcal"
+  lacked the comma the rest of Nutrition prints; (4) Home's water said "0.8 L" beside Nutrition's "0.75 / 2L" for the
+  same 750 ml — one `litres()`. `test:qa-walk` (12 checks; 4 mutations caught, 1 equivalent guard removed),
+  `verify:qa-walk` (11 checks; 4 mutations), `test:one-calorie-target` re-anchored. CHECKED AND FINE: the round timer
+  (finish, pause, End and log, circuit log, "did this replace" question), set nudge, per-lift effort question, water,
+  meal tick with Undo, plate calculator. ROUTED TO THE LEAD (other builders' files): the testing-week finish card's
+  "Next session" contradicts the rewritten week 2 (says "today starts at 77.5kg", "holding at 47.5kg" when week 2 reads
+  70 and 45) and speaks for lifts not done that session; "from your easy sets" said of sets rated About right; two
+  squat main lifts in his week ("Squat & Carry" twice); the swap list for a pull-through puts kickback and adductor
+  machines above RDL / good morning / back extension. Needs no deploy beyond the frontend.
+  **AND (same day) "open the plate calculator" in the chat opened it at 40 kg** while the Tools card beside it offered
+  today's lift (57.5-70 kg): a request without a weight now starts where the card does, read as it stands when the
+  calculator draws (a ref taken at the request read the lift before the day's logs loaded and opened at 70 against the
+  card's 57.5; caught by the driver). `verify:qa-walk` D1-D2 (1 mutation, caught); `test:tools-2a` re-anchored.
 - [x] **THE RULEBOOK'S QUESTIONS AS EXAM CASES, 11 DEC 2026 (Builder E17, rank 16 of the coaching rulebook).** 52 of Part 6's
   60 questions are now coach exam cases (`rb-<part><question>-...` in `scripts/exam-cases`, grouped A training, B cardio,
   C nutrition, D injury and pregnancy, E supplements and sensitive, F behaviour and app). Every message is in fresh words

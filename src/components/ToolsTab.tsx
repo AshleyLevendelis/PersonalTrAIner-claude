@@ -162,7 +162,8 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
   // and the sheet's "back" returns to the tab, where the tiles are.
   const [timersOpen, setTimersOpen] = useState(false)
   const [timerPick, setTimerPick] = useState<'round' | 'stopwatch' | 'lap' | 'countdown'>('round')
-  const [plateStartKg, setPlateStartKg] = useState<number>(PLATE_CARD_DEFAULT_KG)
+  // null = start where the card does (today's lift, read as it stands when the calculator draws).
+  const [plateStartKg, setPlateStartKg] = useState<number | null>(null)
   // The finished round waiting to be written down, and the line that says it
   // was. Ashley, 12 Sep 2026: "I logged it but it doesn't show anywhere on the
   // app" — it never wrote anything, and it never said so either.
@@ -257,7 +258,10 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
     const take = () => {
       const req = takeOpenRequest(['plate', 'history'])
       if (!req) return
-      if (req.target === 'plate') { setPlateStartKg(req.kg ?? PLATE_CARD_DEFAULT_KG); setPlateOpen(true) }
+      // THE SAME START WHICHEVER WAY IT IS OPENED (QA walk, 11 Dec 2026): "open the plate calculator" from the chat
+      // started at 40 kg while the card beside it offered today's squat at 70. A request naming a weight still wins;
+      // without one it starts where the card does.
+      if (req.target === 'plate') { setPlateStartKg(req.kg); setPlateOpen(true) }
       else setHistoryOpen(true)
     }
     take()
@@ -654,7 +658,7 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
         </DialogContent>
       </Dialog>
 
-      <PlateCalculator open={plateOpen} onOpenChange={setPlateOpen} initialWeight={plateStartKg} />
+      <PlateCalculator open={plateOpen} onOpenChange={setPlateOpen} initialWeight={plateStartKg ?? nextLift?.kg ?? PLATE_CARD_DEFAULT_KG} />
       {(historyOpen || historyMounted) && <Suspense fallback={null}><SessionHistoryDialog open={historyOpen} onOpenChange={setHistoryOpen} profileId={profileId} mesocycle={mesocycle} planCreatedAt={planCreatedAt} /></Suspense>}
       {logSheet}
     </div>

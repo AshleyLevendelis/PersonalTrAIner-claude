@@ -68,6 +68,13 @@ export function computeWeightTrend(
 const oneDecimal = (n: number) => Math.round(n * 10) / 10
 
 /**
+ * Weigh-ins in the last 7 days before the average is called a 7-day average, or a change in it a trend: three, his
+ * "Need a week of readings" (14 Nov 2026). QA walk Q2, 11 Dec 2026: Home said "Weight trending down 0.4kg/week" from
+ * one weigh-in against one the week before, inside a day's normal swing.
+ */
+export const TREND_MIN_WEIGH_INS = 3
+
+/**
  * The line under the weigh-in box: what the targets follow, and how much is
  * behind the average quoted.
  *
@@ -82,7 +89,7 @@ export function weighInAverageLine(trend: WeightTrendResult | null): string {
   const rule = 'Targets follow your 7-day average'
   if (!trend) return rule
   const avg = `${oneDecimal(trend.rollingAvgKg)} kg`
-  return trend.sampleCount >= 3
+  return trend.sampleCount >= TREND_MIN_WEIGH_INS
     ? `${rule} · 7-day avg ${avg}`
     : `${rule} · avg of ${trend.sampleCount} weigh-in${trend.sampleCount === 1 ? '' : 's'} ${avg}`
 }

@@ -1,4 +1,5 @@
 import { TOUR_OPENS, useTourStage } from '@/lib/tour-stage'
+import { shortDate as shortDateLabel } from '@/lib/day-labels'
 import { Suspense, useEffect, useState } from 'react'
 import { ChevronRight, Pencil, Play, Plus } from 'lucide-react'
 import { lazyWithReload } from '@/lib/chunk-reload'
@@ -293,6 +294,6 @@ function weekdayOf(date: string): string {
 }
 
 function dayLabelFor(date: string, isToday: boolean): string {
-  const d = new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
+  const d = shortDateLabel(date)
   return isToday ? `Today · ${d}` : d
 }

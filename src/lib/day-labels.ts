@@ -11,6 +11,21 @@
 
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/
 
+/**
+ * ONE SHORT MONTH, WHATEVER THE BROWSER (QA walk Q2, 11 Dec 2026, the lead: "one date formatter everywhere"). The
+ * en-GB locale says "Sept" in newer browsers and "Sep" in older ones, and the app's own hand-written lists said "Sep",
+ * so one screen read "Wed 16 Sept" and the next "Wed 16 Sep". Every short month on screen comes from here.
+ */
+export const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const
+export const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
+
+/** "Wed 16 Sep" for a moment in time, read on the phone's own calendar (a timestamp, not a stored date). */
+export function shortDateOf(when: Date, opts: { weekday?: boolean; year?: boolean } = {}): string {
+  if (Number.isNaN(when.getTime())) return ''
+  const base = `${when.getDate()} ${MONTH_SHORT[when.getMonth()]}${opts.year ? ` ${when.getFullYear()}` : ''}`
+  return opts.weekday === false ? base : `${WEEKDAY_SHORT[when.getDay()]} ${base}`
+}
+
 function utc(date: string): Date | null {
   const m = DATE.exec(date)
   return m ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))) : null
@@ -19,7 +34,7 @@ function utc(date: string): Date | null {
 /** "Mon". An unparseable date is returned as itself rather than as "Invalid Date". */
 export function weekdayShort(date: string): string {
   const d = utc(date)
-  return d ? d.toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' }) : date
+  return d ? WEEKDAY_SHORT[d.getUTCDay()] : date
 }
 
 /** "Monday". */
@@ -54,8 +69,7 @@ export function longDate(date: string): string {
 export function shortDate(date: string, today?: string): string {
   const d = utc(date)
   if (!d) return date
-  const part = (o: Intl.DateTimeFormatOptions) => d.toLocaleDateString('en-GB', { ...o, timeZone: 'UTC' })
-  const base = `${part({ weekday: 'short' })} ${d.getUTCDate()} ${part({ month: 'short' })}`
+  const base = `${WEEKDAY_SHORT[d.getUTCDay()]} ${d.getUTCDate()} ${MONTH_SHORT[d.getUTCMonth()]}`
   const thisYear = today ? utc(today)?.getUTCFullYear() : undefined
   return thisYear !== undefined && thisYear !== d.getUTCFullYear() ? `${base} ${d.getUTCFullYear()}` : base
 }
@@ -68,14 +82,14 @@ export function shortDate(date: string, today?: string): string {
 export function datedWithYear(dateOrTimestamp: string): string {
   const d = utc(dateOrTimestamp.slice(0, 10))
   if (!d) return dateOrTimestamp
-  return `${d.getUTCDate()} ${d.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' })} ${d.getUTCFullYear()}`
+  return `${d.getUTCDate()} ${MONTH_SHORT[d.getUTCMonth()]} ${d.getUTCFullYear()}`
 }
 
 /** "8 Oct" — a date inside a sentence that already says which year it is about ("until 15 Oct"). */
 export function dayAndMonth(date: string): string {
   const d = utc(date.slice(0, 10))
   if (!d) return date
-  return `${d.getUTCDate()} ${d.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' })}`
+  return `${d.getUTCDate()} ${MONTH_SHORT[d.getUTCMonth()]}`
 }
 
 /**

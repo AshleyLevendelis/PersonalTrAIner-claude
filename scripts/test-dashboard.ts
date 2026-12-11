@@ -166,7 +166,7 @@ async function main() {
   const tip = selectCoachTip(oneRealSignal)
   check('a genuine 5-day protein streak DOES produce a tip, and it names the real number', tip !== null && tip!.includes('5'), tip)
 
-  const flatWeightCtx = { ...emptyCtx, weightTrend: { ratePerWeekKg: 0.01, towardGoal: null } }
+  const flatWeightCtx = { ...emptyCtx, weightTrend: { ratePerWeekKg: 0.01, towardGoal: null, sampleCount: 5 } }
   check('a near-zero weight-trend rate (<0.05kg/wk) is not specific enough to report — no tip from it', selectCoachTip(flatWeightCtx) === null, selectCoachTip(flatWeightCtx))
 
   // Rotation: same day -> same tip across repeated calls (deterministic, not re-randomized every render).
