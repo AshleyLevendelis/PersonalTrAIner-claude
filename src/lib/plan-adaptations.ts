@@ -689,9 +689,19 @@ export async function rebuildAgainstProfile(
     const freshPlan = cautiousWeek ? cautious : plain
     const week = freshPlan ? (pickFreshWeek ? pickFreshWeek(original, freshPlan, i) : freshPlan[i]) : undefined
     if (!week) return original
-    const mayChange = (dayName: string) => !context.isProtected(original.week_number, dayName) && !owed(original.week_number, dayName) && !beforeStart(original.week_number, dayName)
+    // A SESSION HE PLACED (one he added, or cardio he put on a day) is his choice: kept like an owed one, never redrawn.
+    const placed = (dayName: string) => { const d = original.days.find(x => x.day === dayName); return !!d && (!!d.added_session || !!d.plannedActivity?.placed_by_person) }
+    const mayChange = (dayName: string) => !context.isProtected(original.week_number, dayName) && !owed(original.week_number, dayName) && !placed(dayName) && !beforeStart(original.week_number, dayName)
+    // ...and both still pass every hard stop (K2): a move his new weeks, injuries, kit or bans rule out is replaced.
+    const keptOpen = (dayName: string) => !context.isProtected(original.week_number, dayName) && !beforeStart(original.week_number, dayName) && (owed(original.week_number, dayName) || placed(dayName))
     const dayNames = [...new Set([...original.days.map(d => d.day), ...week.days.map(d => d.day)])]
-    if (!dayNames.some(mayChange)) return original
+    const weekProfile = cautiousWeek ? cautiousProfile : clone
+    const stops = async (w: MesocycleWeek) => {
+      if (!dayNames.some(keptOpen)) return w
+      const { stopsOnKeptDays } = await import('./keep-his-lifts')
+      return stopsOnKeptDays(w, keptOpen, weekProfile, mesocycle, { exclusions, planCreatedAt: context.calendar.planCreatedAt }, calibrates(mesocycle))
+    }
+    if (!dayNames.some(mayChange)) return stops(original)
     const identity = {
       ...week,
       week_number: original.week_number,
@@ -700,7 +710,7 @@ export async function rebuildAgainstProfile(
       phase_label: original.phase_label,
     }
     const spliced = keepDays(original, restoreDisplacedSessions(original, identity, mayChange), mayChange)
-    return carryHerChoices(original, spliced, cautiousWeek ? cautiousProfile : clone, exclusions, mayChange, calibrates(mesocycle), context.loadCarries === true)
+    return stops(await carryHerChoices(original, spliced, weekProfile, exclusions, mayChange, calibrates(mesocycle), context.loadCarries === true))
   }))
 }
 

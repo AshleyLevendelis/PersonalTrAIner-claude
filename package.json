@@ -825,6 +825,7 @@
     "test:due-date-rebuild": "tsx scripts/test-due-date-rebuild.ts",
     "test:rebuild-keeps-lifts": "tsx scripts/test-rebuild-keeps-lifts.ts",
     "test:keep-identity": "tsx scripts/test-keep-identity.ts",
+    "test:kept-day-stops": "tsx scripts/test-kept-day-stops.ts",
     "test:pause-resume": "tsx scripts/test-pause-resume.ts",
     "verify:due-date-rebuild": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/due-date-rebuild.mjs",
     "verify:pause-resume": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/pause-resume.mjs",

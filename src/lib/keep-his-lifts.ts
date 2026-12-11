@@ -16,9 +16,9 @@
 // ---------------------------------------------------------------------------
 import type { Exercise, MesocycleWeek, UserProfile, WorkoutDay } from './types'
 import { dayLengthParts, isMovementPrepRow } from './session-duration'
-import { buildReplacementSlot, isMainLiftSlot, calibrates } from './mesocycle-edit'
+import { buildReplacementSlot, isMainLiftSlot, calibrates, getReplacementCandidates } from './mesocycle-edit'
 import { getConstrainedPool, getFlaggedJoints } from './exercise-plan'
-import { getExerciseEntry, isRehabOnly } from './exercise-db'
+import { getExerciseEntry, isRehabOnly, dayLiftPatterns } from './exercise-db'
 import { settleWeek } from './settle-week'
 import { patchBlockFromLiftedKg } from './beat-target-offer'
 import { constraintProfile } from './effective-constraints'
@@ -283,6 +283,45 @@ export async function keepAfterRebuild(plan: MesocycleWeek[], fresh: MesocycleWe
     return !!now && now !== was
   }
   return (await keepHisLifts(plan, fresh, regenerated, opts)).weeks
+}
+
+/**
+ * A SESSION THE REBUILD LEAVES IN PLACE STILL PASSES EVERY HARD STOP (the lead's ruling K2, 11 Dec 2026). A session he
+ * moved (still owed on its new day) and one he placed himself are kept by every rebuild, never redrawn; that is right
+ * for his choice and wrong for a move his new weeks, injuries, kit or bans now rule out. Each such move is replaced by
+ * the swap list's first candidate that passes the same check (hardStops), or taken off when none does; the rest of the
+ * day is his. The card reads the difference, so the replacement is named there. A day already trained is never here.
+ */
+export async function stopsOnKeptDays(
+  week: MesocycleWeek,
+  keptDay: (dayName: string) => boolean,
+  profile: UserProfile,
+  weeks: readonly MesocycleWeek[],
+  opts: Pick<KeepOptions, 'exclusions' | 'planCreatedAt'>,
+  planCalibrates: boolean,
+): Promise<MesocycleWeek> {
+  const allowed = hardStops(weeks, opts)
+  let w = week
+  for (const day of week.days) {
+    if (!keptDay(day.day) || day.exercises.length === 0) continue
+    if (day.exercises.every(e => allowed(profile, week.week_number, e.name))) continue
+    let exercises = [...day.exercises]
+    for (let i = 0; i < exercises.length; i++) {
+      const slot = exercises[i]
+      if (allowed(profile, week.week_number, slot.name)) continue
+      const patterns = dayLiftPatterns(exercises.map(e => e.name))
+      const pick = getReplacementCandidates(slot.name, profile, opts.exclusions, undefined, patterns)
+        .find(c => allowed(profile, week.week_number, c.exercise.name) && !exercises.some(e => lower(e.name) === lower(c.exercise.name)))
+      if (!pick) { exercises = exercises.filter((_, j) => j !== i); i--; continue }
+      const built = await buildReplacementSlot(slot, pick.exercise, profile, w, isMainLiftSlot(slot), planCalibrates)
+      exercises = exercises.map((e, j) => (j === i ? built : e))
+    }
+    w = { ...w, days: w.days.map(d => (d.day === day.day ? { ...d, exercises } : d)) }
+    // The day's own tail (order, one weight, its warm-up), WITHOUT the week-balance pass: a swap for one of the same
+    // movement does not unbalance the week, and that pass would change other lifts of HIS session, unsaid (as a reorder).
+    w = settleWeek(w, day.day, profile, { weekBalance: false }).week
+  }
+  return w
 }
 
 /**

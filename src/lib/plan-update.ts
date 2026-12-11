@@ -202,7 +202,9 @@ async function build(live: PlanUpdateLive, context: Awaited<ReturnType<PlanUpdat
     const days = w.days.map(d => {
       const was = original.days.find(x => x.day === d.day)
       if (d === was) return d
-      if (placedByHim(was)) return was!
+      // HIS PLACED SESSION is kept by the road itself (plan-adaptations), changed only where a hard stop replaced a move
+      // (K2): that day is the road's, never redrawn and never put back over the replacement.
+      if (placedByHim(was)) return d
       regen.add(`${w.week_number}|${d.day}`)
       return d
     })

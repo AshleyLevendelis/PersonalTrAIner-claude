@@ -111,9 +111,36 @@ export function describeRebuild(
   }
   if (dayLines.length > 0) lines.push(`Week ${first.week_number}: ${dayLines.join('; ')}.`)
   // A MOVED SESSION STAYS WHERE IT WAS MOVED (his ruling 14 Nov 2026, "Keep it, still owed"), said before the tap.
+  // ...AND A KEPT SESSION THAT LOST A MOVE TO A HARD STOP SAYS WHICH (the lead's ruling K2, 11 Dec 2026): a moved or
+  // placed session keeps its place, and a move the plan now rules out in it is named with what took its place.
+  const swapsOn = (date: string): string => {
+    for (const w of changed) {
+      const b = before.find(x => x.week_number === w.week_number)
+      for (const d of w.days) {
+        if (planDayDate(at.planCreatedAt, w.week_number, d.day) !== date) continue
+        const was = b?.days.find(x => x.day === d.day)
+        const gone = (was?.exercises ?? []).map(e => e.name).filter(n => !d.exercises.some(e => e.name === n))
+        const came = d.exercises.map(e => e.name).filter(n => !(was?.exercises ?? []).some(e => e.name === n))
+        if (gone.length === 0) return ''
+        return `, with ${gone.map((g, i) => (came[i] ? `${came[i]} in place of ${g}` : `${g} taken off`)).join(', ')}, which your plan now rules out`
+      }
+    }
+    return ''
+  }
   for (const m of at.moves ?? []) {
     if (!m.toDate || !at.today || m.toDate < at.today) continue
-    lines.push(`Your session moved to ${shortDate(m.toDate)} stays there: it is still owed, as you agreed.`)
+    // The session he moved is the row of the day it came from (it is run on its new day); that row is what is kept.
+    const swapped = swapsOn(m.fromDate)
+    lines.push(swapped ? `Your session moved to ${shortDate(m.toDate)} stays there${swapped}.` : `Your session moved to ${shortDate(m.toDate)} stays there: it is still owed, as you agreed.`)
+  }
+  for (const w of changed) {
+    const b = before.find(x => x.week_number === w.week_number)
+    for (const d of b?.days ?? []) {
+      if (!d.added_session && !d.plannedActivity?.placed_by_person) continue
+      const date = planDayDate(at.planCreatedAt, w.week_number, d.day)
+      const swapped = date && (!at.today || date >= at.today) ? swapsOn(date) : ''
+      if (swapped) lines.push(`Your own session on ${shortDate(date!)} stays${swapped}.`)
+    }
   }
 
   // WHAT COMES IN AND WHAT LEAVES, across every week it changes.
