@@ -23,7 +23,7 @@ import { settleWeek } from './settle-week'
 import { patchBlockFromLiftedKg } from './beat-target-offer'
 import { constraintProfile } from './effective-constraints'
 import { planDayDate } from './plan-guard'
-import { PREGNANCY_LATE_EXCLUDED } from './pregnancy-rules'
+import { PREGNANCY_LATE_EXCLUDED, pregnancyExclusion } from './pregnancy-rules'
 import { isPregnant, lateExerciseSwapsApply } from './health-conditions'
 import type { PlanEditContext } from './plan-adaptations'
 
@@ -159,26 +159,18 @@ export async function keepHisLifts(
   // WORK COMING BACK: a fresh lift that was not his to do before the change and is now.
   const comesBack = (profile: UserProfile, name: string) => !!opts.before && !inPool(opts.before, name) && inPool(profile, name)
   const rehab = (name: string) => { const e = getExerciseEntry(name); return !!e && isRehabOnly(e) }
-  // THE PREGNANCY WEEKS (a hard stop, his rulings): a block whose last day reaches the late rules (28 weeks, or no due
-  // date) takes its late swaps, as generation does for the whole block; his lift of that kind is not his to do there.
-  const lateBlock = new Map<string, boolean>()
-  const lateIn = (profile: UserProfile, weekNumber: number): boolean => {
-    if (!isPregnant(profile)) return false
-    const block = next.find(w => w.week_number === weekNumber)?.block_number ?? weekNumber
-    const key = `${block}`
-    if (!lateBlock.has(key)) {
-      const dates = next.filter(w => (w.block_number ?? w.week_number) === block)
-        .flatMap(w => w.days.map(d => planDayDate(opts.planCreatedAt, w.week_number, d.day)))
-        .filter((d): d is string => !!d).sort()
-      lateBlock.set(key, dates.length === 0 || lateExerciseSwapsApply(profile, dates[dates.length - 1]))
-    }
-    return lateBlock.get(key)!
+  // THE PREGNANCY WEEKS (a hard stop, his rulings): see pregnancyBans.
+  const bansFor = new Map<UserProfile, (weekNumber: number, name: string) => boolean>()
+  const lateBanned = (profile: UserProfile, weekNumber: number, name: string) => {
+    let f = bansFor.get(profile)
+    if (!f) { f = pregnancyBans(profile, next, opts.planCreatedAt); bansFor.set(profile, f) }
+    return f(weekNumber, name)
   }
-  const lateExcluded = (name: string) => { const e = getExerciseEntry(name); return PREGNANCY_LATE_EXCLUDED.has(name) || (!!e?.parent && PREGNANCY_LATE_EXCLUDED.has(e.parent)) }
   for (const week of next) {
     const original = plan.find(w => w.week_number === week.week_number)
     if (!original || week.week_number < opts.liveWeek) { out.push(week); continue }
     const profile = opts.profileFor(week.week_number)
+    const profileFor = opts.profileFor
     let w = week
     const touched = new Set<string>()
     for (const day of week.days) {
@@ -214,7 +206,7 @@ export async function keepHisLifts(
           continue
         }
         const entry = getExerciseEntry(pick.name)
-        const allowed = entry && !banned.has(lower(pick.name)) && inPool(profile, pick.name) && !(lateExcluded(pick.name) && lateIn(profile, week.week_number))
+        const allowed = entry && !banned.has(lower(pick.name)) && inPool(profile, pick.name) && !lateBanned(profile, week.week_number, pick.name)
         if (!allowed || !entry) {
           // Banned, or no longer right for him (an injury, his kit): the new one stays, and the card says it is new.
           arrived.push({ week: week.week_number, day: day.day, name: slot.name, replaces: pick.name })
@@ -240,7 +232,10 @@ export async function keepHisLifts(
     w = { ...w, days: w.days.map(d => {
       if (!regenerated(week.week_number, d.day)) return week.days.find(x => x.day === d.day) ?? d
       const his = hisDay(original, d)
-      return his && his.day === d.day && sameSession(his, d) ? { ...his, ...(d.engine_version != null ? { engine_version: d.engine_version } : {}) } : d
+      // ...only while every exercise of his day is still his to do (a warm-up drill too: sameSession does not compare
+      // the drill, and his could need kit he no longer has, the sweep's Band Face Pulls).
+      const stillHis = (name: string) => !banned.has(lower(name)) && inPool(profileFor(week.week_number), name) && !lateBanned(profileFor(week.week_number), week.week_number, name)
+      return his && his.day === d.day && sameSession(his, d) && his.exercises.every(e => stillHis(e.name)) ? { ...his, ...(d.engine_version != null ? { engine_version: d.engine_version } : {}) } : d
     }) }
     out.push(w)
   }
@@ -258,4 +253,60 @@ export async function keepAfterRebuild(plan: MesocycleWeek[], fresh: MesocycleWe
     return !!now && now !== was
   }
   return (await keepHisLifts(plan, fresh, regenerated, opts)).weeks
+}
+
+/**
+ * WHAT HER PREGNANCY RULES OUT, week by week (hard stops, his rulings): while Pregnant is ticked, every jumping, lying-
+ * flat and hard-ab move (pregnancy-rules.ts pregnancyExclusion); and in a block whose last day reaches 28 weeks (or with
+ * no due date, the safe side) the split-stance, single-leg and face-down work too, the test generation applies to the
+ * whole block. Without the plan's start a pregnant plan is treated as late throughout.
+ */
+export function pregnancyBans(profile: UserProfile, weeks: readonly MesocycleWeek[], planCreatedAt: string | undefined): (weekNumber: number, name: string) => boolean {
+  if (!isPregnant(profile)) return () => false
+  const lateBlock = new Map<number, boolean>()
+  const lateIn = (weekNumber: number): boolean => {
+    const block = weeks.find(w => w.week_number === weekNumber)?.block_number ?? weekNumber
+    if (!lateBlock.has(block)) {
+      const dates = weeks.filter(w => (w.block_number ?? w.week_number) === block)
+        .flatMap(w => w.days.map(d => planDayDate(planCreatedAt, w.week_number, d.day)))
+        .filter((d): d is string => !!d).sort()
+      lateBlock.set(block, dates.length === 0 || lateExerciseSwapsApply(profile, dates[dates.length - 1]))
+    }
+    return lateBlock.get(block)!
+  }
+  return (weekNumber, name) => {
+    const e = getExerciseEntry(name)
+    if (pregnancyExclusion({ name, parent: e?.parent ?? null })) return true
+    const late = PREGNANCY_LATE_EXCLUDED.has(name) || (!!e?.parent && PREGNANCY_LATE_EXCLUDED.has(e.parent))
+    return late && lateIn(weekNumber)
+  }
+}
+
+/**
+ * AN UNDO THAT NEVER RESTORES A MOVE HER WEEKS RULE OUT (his ruling 11 Dec 2026: the pregnancy rules are a hard stop).
+ * The plan as it was before the rebuild, except where a session ahead holds a move her current weeks ban: that move
+ * stays as the rebuild made it (the slot at the same place, when the day has the same exercises count and that slot is
+ * allowed; else the rebuilt day). Days before `fromWeek` are the plan as it was.
+ */
+export function undoKeepingPregnancyRules(previous: MesocycleWeek[], rebuilt: MesocycleWeek[], profile: UserProfile, planCreatedAt: string | undefined, fromWeek: number): { weeks: MesocycleWeek[]; kept: number } {
+  const banned = pregnancyBans(profile, previous, planCreatedAt)
+  let kept = 0
+  const weeks = previous.map(w => {
+    if (w.week_number < fromWeek) return w
+    const r = rebuilt.find(x => x.week_number === w.week_number)
+    let changed = false
+    const days = w.days.map(d => {
+      const bad = d.exercises.map((e, i) => (banned(w.week_number, e.name) ? i : -1)).filter(i => i >= 0)
+      if (bad.length === 0) return d
+      const rd = r?.days.find(x => x.day === d.day)
+      changed = true
+      kept += bad.length
+      if (rd && rd.exercises.length === d.exercises.length && bad.every(i => !banned(w.week_number, rd.exercises[i].name))) {
+        return { ...d, exercises: d.exercises.map((e, i) => (bad.includes(i) ? rd.exercises[i] : e)) }
+      }
+      return rd ?? { ...d, exercises: d.exercises.filter((_, i) => !bad.includes(i)) }
+    })
+    return changed ? { ...w, days } : w
+  })
+  return { weeks, kept }
 }

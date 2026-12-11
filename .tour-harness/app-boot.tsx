@@ -103,6 +103,7 @@ const SETUP_TYPO = new URLSearchParams(location.search).has('setup-typo')
 // ?knee-injury: a knee on the injuries list (an INPUT), so Profile's Injuries & health sheet has one ticked, for
 // verify:tester-shot-mask (the report picture must leave that sheet out).
 const KNEE_INJURY = new URLSearchParams(location.search).has('knee-injury')
+const DUE_DATE = new URLSearchParams(location.search).get('due')
 const PAUSED_DAYS_AGO = new URLSearchParams(location.search).has('paused-days-ago') ? Number(new URLSearchParams(location.search).get('paused-days-ago')) : null
 
 // ?clear-storage: a phone with nothing kept from an earlier visit, wiped HERE, before anything of the app's runs, so a
@@ -187,6 +188,8 @@ const profileRow = {
   // ?paused-days-ago=N: he paused his plan N days ago and has not resumed (an INPUT: the date the pause began), for
   // verify:pause-resume.
   ...(PAUSED_DAYS_AGO != null ? { plan_paused_since: isoOf(new Date(anchorNowMs() - PAUSED_DAYS_AGO * 86400000)) } : {}),
+  // ?due=YYYY-MM-DD: her due date as saved (an INPUT, with ?persona=pregnant), for verify:due-date-rebuild.
+  ...(DUE_DATE ? { due_date: DUE_DATE } : {}),
   // ?persona=: the QA walker's people (INPUTS only: who they are and what they answered at setup), 11 Dec 2026.
   ...(PERSONA ? PERSONAS[PERSONA] ?? {} : {}),
 }

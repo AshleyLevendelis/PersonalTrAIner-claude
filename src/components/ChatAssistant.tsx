@@ -5,7 +5,7 @@ import { dayAndDate, justDayLabel, withoutOfferWords } from '@/lib/offer-text'
 import { dayArgInHisWords, liftMissingToday } from '@/lib/said-day'
 import { bestFor } from '@/lib/hold-best'
 import { sportToOffer, sportIsOtherTraining, alreadyNoted } from '@/lib/sport-offer'
-import { dueDateAsked } from '@/lib/due-date-ask'
+import { dueDateAsked, dueDateSaid, DUE_DATE_REBUILD_WORDS } from '@/lib/due-date-ask'
 import { healthConditionsOf, healthConditionsInWords, mealRestrictionsOf, noteForProfile, isPregnant, saidPregnant, PREGNANCY_TICK_WORDS, pregnancyWeeksOn, isHealthCondition } from '@/lib/health-conditions'
 import { conditionsSaid, conditionOfferName, HEALTH_CONDITION_OFFER_WORDS } from '@/lib/condition-offer'
 import { plainTyped } from '@/lib/typed-text'
@@ -9374,6 +9374,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     const pauseOffer = !failed && !pendingAction && asksToPause(userText) ? buildPlanPauseProposal({ action: 'pause', origin_verbatim_quote: userText }) : null
     if (!failed && !pendingAction) {
       if (saidPregnant(userText) && !isPregnant(profile)) await offerFromApp('propose_pregnancy_tick', buildPregnancyTickProposal(userText))
+      // HER DUE DATE, said in the chat (his ruling 11 Dec 2026): the app offers to save it; saved, the plan follows her
+      // weeks at once, the same rebuild as Profile's date.
+      else if (isPregnant(profile) && saidDueDate(userText)) await offerFromApp('propose_due_date', buildDueDateProposal(userText, saidDueDate(userText)!))
       // "I'M ALLERGIC TO TREE NUTS" offers the allergy card (his ruling 15 Nov 2026); never saved silently.
       else if (allergensSaid(userText).some(x => !allergiesOf(profile).some(r => r.allergen === x))) {
         await offerFromApp('propose_allergy_record', buildAllergyRecordProposal(userText, allergensSaid(userText).filter(x => !allergiesOf(profile).some(r => r.allergen === x))))
@@ -9455,6 +9458,25 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       },
     }
   }
+
+  /** A due date she stated, when it is new (not the one saved). */
+  const saidDueDate = (text: string): string | null => {
+    const d = dueDateSaid(text, getLocalDateString(getAppNow(profile.id)))
+    return d && d !== (profile.due_date ?? null) ? d : null
+  }
+  /** "Save your due date as ...?": the date she said, saved on her tap, and the plan follows her weeks. */
+  const buildDueDateProposal = (said: string, dueDate: string) => ({
+    scopeKey: `${profile.id}:propose_due_date`,
+    preconditions: { due_date: profile.due_date ?? null },
+    payload: { dueDate } as Record<string, unknown>,
+    diff: {
+      lead: ask(DUE_DATE_REBUILD_WORDS.offer(shortDate(dueDate))),
+      rows: [{ field: 'Due date', before: profile.due_date ? shortDate(profile.due_date) : 'Not set', after: shortDate(dueDate) }],
+      unchanged: [PREGNANCY_TICK_WORDS.unchanged],
+      rationale: said,
+      reversible: false,
+    },
+  })
 
   /** "Tick Pregnant?": the one switch for exercise, calories and food (his rulings 15 Nov 2026). */
   const buildPregnancyTickProposal = (said: string) => ({
@@ -9980,6 +10002,20 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       if (ok) {
         onProfileChanged({ health_conditions: next })
         const offer = detectPlanInvalidation(profile, { health_conditions: next })
+        if (offer) onPlanInvalidated?.(offer)
+      }
+    } else if (row.kind === 'propose_due_date') {
+      // SAVED FIRST, THEN THE PLAN FOLLOWS (his ruling 11 Dec 2026): the same automatic rebuild Profile's date runs.
+      const dueDate = String((row.payload as { dueDate?: string }).dueDate ?? '')
+      const { error } = await supabase.from('fitness_profiles').update({ due_date: dueDate }).eq('id', profile.id)
+      const ok = !error && /^\d{4}-\d{2}-\d{2}$/.test(dueDate)
+      receipt = ok ? { landed: [DUE_DATE_REBUILD_WORDS.saved], failed: [] } : { landed: [], failed: [{ op: 'propose_due_date', error: DUE_DATE_REBUILD_WORDS.saveFailed }] }
+      title = ok ? RECEIPTS['propose_due_date'].done : RECEIPTS['propose_due_date'].failed
+      rows = ok ? [{ label: 'Due date', detail: shortDate(dueDate) }] : []
+      undoToken = undefined
+      if (ok) {
+        onProfileChanged({ due_date: dueDate })
+        const offer = detectPlanInvalidation(profile, { due_date: dueDate })
         if (offer) onPlanInvalidated?.(offer)
       }
     } else if (row.kind === 'propose_pregnancy_tick') {

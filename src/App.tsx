@@ -82,6 +82,7 @@ import { clearKeptWeeks } from '@/lib/week-read-cache'
 import { ensureSignedIn, claimProfile, hasClaimedOnThisPhone, markClaimedOnThisPhone, shouldAskForEmail, findOwnedProfileId, describeSignInFailure, AUTH_LINK_AT_LOAD, reloadApp } from '@/lib/auth'
 import { SetNewPasswordScreen } from '@/components/SetNewPasswordScreen'
 import { rebuildFromCurrentWeek, rebuildKeepFor, detectPlanInvalidation, type PlanInvalidation } from '@/lib/plan-invalidation'
+import { DUE_DATE_REBUILD_WORDS } from '@/lib/due-date-ask'
 import { planShape } from '@/lib/plan-shape'
 import { updateProfileField, savePlanPause, markProfileActive, saveMealsElsewhere } from '@/lib/profile-store'
 import { makeMealsElsewhereController } from '@/lib/coach-routes/meals-elsewhere'
@@ -3081,8 +3082,62 @@ function App() {
       setMesocycle(previous)
       return "That change is saved, but your plan couldn't be rebuilt right now — reopen the app to try again."
     }
+    lastRebuilt.current = result.mesocycle
     setLogsVersion(v => v + 1)
     return null
+  }
+  const lastRebuilt = useRef<MesocycleWeek[] | null>(null)
+
+  /**
+   * HER DUE DATE REBUILDS THE PLAN AT ONCE (his ruling 11 Dec 2026, "Rebuild automatically"; due-date-ask.ts). A change
+   * that carries `automatic` gets no question: the rebuild road runs from today, keeping trained days, history and his
+   * exercises except what her new weeks rule out, and one line says so with an Undo. The save has already landed (both
+   * roads call this only after it). A failure says so and offers to try again; it is never silent. Undo puts the plan back
+   * EXCEPT a move her weeks rule out (the pregnancy rules are a hard stop), and says so.
+   */
+  type DueDateNotice =
+    | { kind: 'working' }
+    | { kind: 'done'; previous: MesocycleWeek[]; rebuilt: MesocycleWeek[]; p: UserProfile; fromWeek: number; at: number }
+    | { kind: 'failed'; inv: PlanInvalidation }
+    | { kind: 'undone' } | { kind: 'late' }
+  const [dueDateNotice, setDueDateNotice] = useState<DueDateNotice | null>(null)
+  const runAutomaticRebuild = async (inv: PlanInvalidation) => {
+    if (!profile?.id || !inv.automatic || mesocycle.length === 0) return
+    const p: UserProfile = { ...profile, ...inv.automatic }
+    const previous = mesocycle
+    const fromWeek = getActiveMesocycleWeek(mesocycleCreatedAt ?? p.created_at, getAppNow(p.id!), mesocycle.length || 4)
+    setDueDateNotice({ kind: 'working' })
+    lastRebuilt.current = null
+    const failed = await rebuildPlanFrom(p, `due-date:${p.id}:${inv.automatic.due_date ?? 'none'}:${getLocalDateString(getAppNow(p.id!))}`, inv)
+    const rebuilt = lastRebuilt.current
+    if (failed || !rebuilt) { setDueDateNotice({ kind: 'failed', inv }); return }
+    bumpCoachData()
+    setDueDateNotice({ kind: 'done', previous, rebuilt, p, fromWeek, at: Date.now() })
+  }
+  const undoDueDateRebuild = async () => {
+    const n = dueDateNotice
+    if (!n || n.kind !== 'done' || !n.p.id) return
+    // Only while the plan is as the rebuild left it, and for ten minutes (measured on the clock that elapses).
+    if (mesocycle !== n.rebuilt || Date.now() - n.at > 10 * 60_000) { setDueDateNotice({ kind: 'late' }); return }
+    const { undoKeepingPregnancyRules } = await import('@/lib/keep-his-lifts')
+    const { weeks } = undoKeepingPregnancyRules(n.previous, n.rebuilt, n.p, mesocycleCreatedAt ?? n.p.created_at, n.fromWeek)
+    setMesocycle(weeks)
+    try {
+      await saveMesocycle(n.p.id, weeks, mesocycleCreatedAt ?? n.p.created_at)
+    } catch (err) {
+      console.error('Undoing the due-date rebuild failed:', err)
+      setMesocycle(n.rebuilt)
+      setWriteError("That couldn't be undone just now. Your plan still follows your weeks.")
+      return
+    }
+    setLogsVersion(v => v + 1)
+    bumpCoachData()
+    setDueDateNotice({ kind: 'undone' })
+  }
+  /** Every change that may rebuild the plan comes through here: automatic ones run, the rest are offered. */
+  const handlePlanInvalidated = (inv: PlanInvalidation) => {
+    if (inv.automatic) void runAutomaticRebuild(inv)
+    else setPlanInvalidation(inv)
   }
 
   /**
@@ -3837,6 +3892,28 @@ function App() {
           </InsightBanner>
           </div>
         )}
+        {/* HER DUE DATE REBUILT THE PLAN (his ruling 11 Dec 2026): one line, over every screen (Profile's sheet too, where
+            the change is usually made), with Undo, or Try again when it failed. */}
+        {dueDateNotice && (
+          <div role="status" data-testid="due-date-rebuild" data-state={dueDateNotice.kind}
+            className="fixed left-3 right-3 z-[70] rounded-2xl bg-background shadow-lg"
+            style={{ top: 'calc(3.25rem + env(safe-area-inset-top))' }}>
+            <InsightBanner tone={dueDateNotice.kind === 'failed' ? 'warning' : 'ai'} className="items-start justify-between gap-2">
+              <span className="text-sm">
+                {dueDateNotice.kind === 'working' ? 'Updating your plan to your weeks…'
+                  : dueDateNotice.kind === 'done' ? DUE_DATE_REBUILD_WORDS.done
+                  : dueDateNotice.kind === 'failed' ? DUE_DATE_REBUILD_WORDS.failed
+                  : dueDateNotice.kind === 'undone' ? DUE_DATE_REBUILD_WORDS.undone
+                  : DUE_DATE_REBUILD_WORDS.undoLate}
+              </span>
+              <span className="flex shrink-0 gap-1">
+                {dueDateNotice.kind === 'done' && <Button size="sm" variant="outline" className="min-h-11" data-testid="due-date-undo" onClick={() => void undoDueDateRebuild()}>{DUE_DATE_REBUILD_WORDS.undo}</Button>}
+                {dueDateNotice.kind === 'failed' && <Button size="sm" variant="outline" className="min-h-11" data-testid="due-date-retry" onClick={() => { const inv = dueDateNotice.inv; void runAutomaticRebuild(inv) }}>{DUE_DATE_REBUILD_WORDS.retry}</Button>}
+                {dueDateNotice.kind !== 'working' && <Button size="sm" variant="ghost" className="min-h-11" data-testid="due-date-dismiss" onClick={() => setDueDateNotice(null)}>OK</Button>}
+              </span>
+            </InsightBanner>
+          </div>
+        )}
         {/* THE STARTER TIER (his 13 Nov 2026 strategy, slice 4b): one switch every nutrition number reads. */}
         <ShowNumbersContext.Provider value={profile?.show_numbers !== false}>
         <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6">
@@ -3978,7 +4055,7 @@ function App() {
               activeAdaptations={activeAdaptations}
               onAdaptationsChanged={refreshAdaptations}
               onEndAdaptation={handleEndAdaptation}
-              onPlanInvalidated={setPlanInvalidation}
+              onPlanInvalidated={handlePlanInvalidated}
               onProfileAnswerUndone={handleProfileAnswerUndone}
               kitController={kitController}
               planUpdate={planUpdate}
@@ -4088,7 +4165,7 @@ function App() {
         profile={profile}
         latestWeightKg={latestWeightKg}
         onProfileChanged={handleProfilePatched}
-        onPlanInvalidated={setPlanInvalidation}
+        onPlanInvalidated={handlePlanInvalidated}
         activeAdaptations={activeAdaptations}
         endingAdaptationId={endingAdaptationId}
         onEndAdaptation={handleEndAdaptation}

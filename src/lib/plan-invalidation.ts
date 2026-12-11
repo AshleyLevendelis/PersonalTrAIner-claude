@@ -26,6 +26,8 @@ import { rebuildAgainstProfile, type PlanEditContext } from './plan-adaptations'
 import { getDurationBudgetSeconds } from './session-duration'
 import { isRunningGoal, runningGoalLabel } from './running'
 import { getFlaggedJoints } from './exercise-plan'
+import { isPregnant } from './health-conditions'
+import { DUE_DATE_REBUILD_WORDS } from './due-date-ask'
 
 /**
  * The fields that make an existing plan wrong, and nothing else.
@@ -82,7 +84,7 @@ export const KNOWN_LIFT_FIELDS = ['known_squat_kg', 'known_bench_kg', 'known_dea
 // EXPERIENCE, RECOVERY AND CONDITIONING ADDED 8 Nov 2026, his ruling "Offer a rebuild" (QA round 2): all three are read
 // by the plan generator, and changing one on Profile saved it and left the plan as it was, with no word, the session-
 // length defect above again. They take the same road goal and style take: an offer, nothing changed until yes.
-export const PLAN_INVALIDATING_FIELDS = ['injuries', 'equipment_access', 'training_days', 'training_style', 'fitness_goal', 'start_preference', 'enjoyed_activities', 'health_conditions', 'running_goal', 'running_base_minutes', 'cardio_days_per_week', 'session_duration_preference', 'training_experience', 'recovery_capacity', 'conditioning_preference', ...KNOWN_LIFT_FIELDS] as const
+export const PLAN_INVALIDATING_FIELDS = ['injuries', 'equipment_access', 'training_days', 'training_style', 'fitness_goal', 'start_preference', 'enjoyed_activities', 'health_conditions', 'running_goal', 'running_base_minutes', 'cardio_days_per_week', 'session_duration_preference', 'training_experience', 'recovery_capacity', 'conditioning_preference', 'due_date', ...KNOWN_LIFT_FIELDS] as const
 export type PlanInvalidatingField = typeof PLAN_INVALIDATING_FIELDS[number] | 'concurrent_activities'
 
 /**
@@ -119,6 +121,12 @@ export interface PlanInvalidation {
    * injury had ruled out comes back (keep-his-lifts.ts `before`).
    */
   previousInjuries?: string[]
+  /**
+   * NO QUESTION: the plan rebuilds at once (his ruling 11 Dec 2026, "Rebuild automatically", for a due date: her weeks
+   * are a safety rule, not a preference). The value the change saved rides with it, so the rebuild never reads a profile
+   * that has not caught up.
+   */
+  automatic?: { due_date: string | null }
 }
 
 /**
@@ -132,6 +140,10 @@ export function detectPlanInvalidation(
   before: UserProfile,
   patch: Partial<UserProfile>,
 ): PlanInvalidation | null {
+  // HER DUE DATE, while Pregnant is ticked: the plan follows her weeks at once (his ruling 11 Dec 2026).
+  if ('due_date' in patch && (patch.due_date ?? null) !== (before.due_date ?? null) && isPregnant({ ...before, ...patch })) {
+    return { field: 'due_date', title: DUE_DATE_REBUILD_WORDS.done, detail: '', automatic: { due_date: patch.due_date ?? null } }
+  }
   if ('injuries' in patch) {
     const was = [...(before.injuries ?? [])].sort()
     const now = [...(patch.injuries ?? [])].sort()

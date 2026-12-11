@@ -1505,6 +1505,7 @@ export const RECEIPTS: Record<string, ReceiptTitles> = {
   propose_plan_update: { done: 'Plan updated', failed: "I couldn't update your plan" },
   propose_plan_pause: { done: 'Done', failed: "I couldn't change your plan's pause" },
   propose_pregnancy_tick: { done: 'Done', failed: "I couldn't save that to your profile" },
+  propose_due_date: { done: 'Due date saved', failed: "I couldn't save your due date" },
   propose_health_condition: { done: 'Done', failed: "I couldn't save that to your profile" },
   propose_allergy_record: { done: 'Allergy recorded', failed: "I couldn't save that to your profile" },
   propose_meal_day_move: { done: 'Swapped over', failed: "I couldn't swap those meals" },

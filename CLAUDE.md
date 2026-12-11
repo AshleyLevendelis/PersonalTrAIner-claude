@@ -2503,6 +2503,15 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   Needs the `due_date` migration and the `chat-gemini` and `generate-meals` deploys
 - **A moved session survives a change of days: "Keep it, still owed"**: it stays on the day it was moved to as a
   one-off that week, and the change-days card says so; an injury ease-off still reaches it. `test:qa-batch3` §11
+- **Her due date rebuilds the plan at once: his ruling 11 Dec 2026, "Rebuild automatically"** (relayed by the lead):
+  adding or changing the due date while Pregnant is ticked (Profile, or a date she says in the chat, saved on her tap)
+  rebuilds from today with no question, through the one rebuild road: trained days and history kept, her exercises
+  kept except the moves her new weeks rule out. One line says so: "Your due date changed, so your plan now follows your
+  weeks: from 28 weeks lying-flat and face-down moves are swapped for supported ones and your weights hold." Undo puts
+  back everything EXCEPT a move her weeks rule out (a hard stop), saying "Undone, except the moves your pregnancy weeks
+  rule out". The save lands first; a rebuild that fails says so with Try again, never silent. And no rebuild that keeps
+  lifts ever puts a late-pregnancy move back into a late block (`pregnancyBans`). `test:due-date-rebuild`,
+  `verify:due-date-rebuild`, `test:rebuild-keeps-lifts` §2d. Needs the `due_date` migration
 - **Her due date pauses the plan: his ruling 22 Nov 2026, "A"** (from the pregnancy audit; over asking whether the baby
   has come, and over leaving it): from the due date nothing is due, the cards say to start again after her 6-8 week
   postnatal check with her GP, and "I've had my check, start again" takes the Pregnant tick and due date off and offers the
