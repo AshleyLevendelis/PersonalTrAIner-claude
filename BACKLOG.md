@@ -428,6 +428,17 @@ Newest first. One line each.
   `test:calibration-search`, `test:exercise-dose`, `test:lift-effort`, `verify:load-session` C4-C5. Mutations: 36 + 3 +
   8 + 2 + 8 + 2 (the fallback) + 1 (the carry cap) + 1 (hip wipe), all caught but M4 (no-age single peak: equivalent, the second-highest peak is undefined anyway) and M6
   (barred lifter's "at most printed" binds only when no testing price exists).
+  THE DRIVER SWEEP AT 8dce2e8 (97 of 102 green), five fixed: (1) the band row caught Clamshell, a move listing BOTH
+  bodyweight and a band: a band-only row now needs no 'bodyweight' (`verify:calibration-search` 12-13). (2) The harness
+  profiles lacked `health_conditions`, which the database always fills, so the zone line's "not known is not none"
+  fail-safe hid it (`verify:load-session` C2). (3) A REAL DEFECT: finishing with no signal drew NO summary. The finish
+  card's next-session read loads a rule on demand; with no signal the load threw and the throw reached Finish. A read
+  that fails now leaves its lines out (never a guessed figure in their place) and the Finish always draws its card
+  (`test:progression-rules` 10d-10e, 2/2; `verify:gym-offline` 52/52). (4) A REAL DEFECT: "never give me Barbell Bench
+  Press again" asked "Did you mean Barbell Bench Press, Incline Barbell Bench Press?" because the longer name contains
+  the shorter; an exact full name now wins outright, a partial word is still a question (`verify:tradeoff-reach` 2e-2f,
+  the sweep's red run is the mutation). (5) `verify:next-set-now` needed a superset and a hypertrophy week now trades its
+  carry for upper work: the harness takes `?goal=` (an input) and the driver uses a functional week.
 - [ ] **THE WEIGHT AND SESSION FIXES, 11 DEC 2026 (Builder B4; Ashley's "yes start the weight and session fixes", and
   his 10 Dec "I do want heart rates in that").** Plan: `docs/plans/load-session-fixes.md`. Evidence: the plan audit of 10
   Dec (A1). WHAT WAS WRONG (measured, A1's scripts on `main` f879cfc): main lifts noticeably light (gap < 0.90) after

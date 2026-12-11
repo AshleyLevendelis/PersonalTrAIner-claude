@@ -239,8 +239,11 @@ export function SetGrid({
   const catalogEntry = getExerciseEntry(exerciseName)
   const isBodyweightCapable = catalogEntry ? !isExternallyLoaded(catalogEntry) : true
   const catalogEntryIsLoaded = catalogEntry ? isExternallyLoaded(catalogEntry) : false
-  /** A band move carries no kilograms: no weight box, no bodyweight switch (R5, 11 Dec 2026). */
-  const bandOnly = catalogEntry ? isBandEquipped(catalogEntry) && !isExternallyLoaded(catalogEntry) : false
+  /**
+   * A band move carries no kilograms: no weight box, no bodyweight switch (R5, 11 Dec 2026). Only where the band is the
+   * move's resistance: a drill done with a band OR bodyweight (a clamshell) keeps its box, since it can be either.
+   */
+  const bandOnly = catalogEntry ? isBandEquipped(catalogEntry) && !catalogEntry.equipment.includes('bodyweight') && !isExternallyLoaded(catalogEntry) : false
 
   // THE CALIBRATION SEARCH ONLY APPLIES WHERE THERE IS A WEIGHT TO SEARCH
   // FOR. Every rule below — no default on sets 2+, a refused tick on an

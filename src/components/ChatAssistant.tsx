@@ -4179,8 +4179,12 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     // case, where the point is to keep it out of FUTURE plans.
     const everyName = [...new Set(mesocycle.flatMap(w => w.days.flatMap(d => d.exercises.map(e => e.name))))]
     const needle = item.toLowerCase()
-    const onPlan = everyName.filter(n => n.toLowerCase() === needle
-      || new RegExp(`\\b${needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(n.toLowerCase()))
+    // AN EXACT NAME WINS OUTRIGHT (verify:tradeoff-reach, 11 Dec 2026): "never give me Barbell Bench Press again" asked
+    // "Did you mean Barbell Bench Press, Incline Barbell Bench Press?" because the longer name contains the shorter. He
+    // named one exercise in full; only a partial word is a question.
+    const exact = everyName.filter(n => n.toLowerCase() === needle)
+    const onPlan = exact.length > 0 ? exact : everyName.filter(n =>
+      new RegExp(`\\b${needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(n.toLowerCase()))
     if (onPlan.length > 1) {
       return { ok: false, reason: `Did you mean ${onPlan.slice(0, 3).join(', ')}?` }
     }

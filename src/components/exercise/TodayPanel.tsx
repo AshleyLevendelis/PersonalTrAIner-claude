@@ -425,7 +425,7 @@ export function TodayPanel({
     const planNow = hasMesocycle && currentMesoWeekObj?.isCalibrationWeek && profile
       ? planCalibrationAnchors(mesocycle, profile, liveWeek, workout.day, logs.filter(l => l.date === today)).next
       : mesocycle
-    const progressions = await nextSessionLines({ profileId, today, liveWeek, workout, liveWeekPlan, mesocycle: planNow, planCreatedAt, currentWeek: currentMesoWeekObj, profile, layoff, doneToday })
+    const progressions = await nextSessionLines({ profileId, today, liveWeek, workout, liveWeekPlan, mesocycle: planNow, planCreatedAt, currentWeek: currentMesoWeekObj, profile, layoff, doneToday }).catch(() => [])
     // TODAY'S CARDIO, READ AT THE MOMENT OF FINISHING through the one reader
     // (H21) — the finisher, anything unplanned, and anything still waiting on
     // this phone. It never rejects, so a dead connection cannot stop the card.

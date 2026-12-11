@@ -356,6 +356,9 @@ export const STATED_DUMBBELL_KG = 24
 
 const profile: UserProfile = {
   id: PROFILE_ID,
+  // WHAT THE DATABASE FILLS (11 Dec 2026): health_conditions is NOT NULL DEFAULT '{}', so a real row always carries a
+  // list. Without it the zone basis reads "not known" (the lead's H1: never "none") and draws no zone.
+  health_conditions: [],
   // &age=70: an older trainee's card (22 Nov 2026, the "Lift fast, lower slow" cue). The plan is the same seeded plan.
   age: Number(new URLSearchParams(location.search).get('age') ?? 30), gender: 'male', height_cm: 178, weight_kg: 80,
   activity_level: WALKER ? 'sedentary' : 'moderate',

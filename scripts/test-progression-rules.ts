@@ -295,6 +295,15 @@ console.log('\n[10] The finish card says what the next session\'s card will say 
   check('10b. only lifts done today: the Cable Pull-Through (not logged today) gets no line', !lines.some(([n]) => n === 'Cable Pull-Through'), lines)
   check('10c. never "today" about the next session: the card\'s "today" becomes "next session", its "last time" today',
     fromFinishCard('Too easy last time, so today starts at 77.5kg.') === 'Too easy today, so next session starts at 77.5kg.' && !lines.some(([, r]) => /today starts|starts at [\d.]+kg today/.test(r.note)))
+  // A READ THAT FAILS NEVER STOPS THE FINISH (verify:gym-offline, 11 Dec 2026): with no signal a lazily fetched rule
+  // could not load, the throw reached the Finish and no summary was drawn. The lines it could not read are left out.
+  const broken = { lastSessionSets: async () => { throw new Error('offline') }, recommendation: async () => { throw new Error('offline') } }
+  let failed: unknown = null
+  const brokenLines = await nextSessionLines({ profileId: 'p1', today: TODAY, liveWeek: 1, workout: meso[0].days[0] as never, liveWeekPlan: meso[0].days as never, mesocycle: rewritten,
+    planCreatedAt: CREATED, currentWeek: meso[0], profile: him, layoff: NO_LAYOFF, doneToday: new Set(['Barbell Bench Press']) }, broken as never).catch(e => { failed = e; return null })
+  check('10d. a read that fails leaves its lines out and never rejects (no guessed figure in their place)', failed === null && Array.isArray(brokenLines) && brokenLines.length === 0, { failed: String(failed), brokenLines })
+  const { readFileSync: readSrc } = await import('node:fs')
+  check('10e. the Finish draws its summary whatever the next-session read does', /doneToday \}\)\.catch\(\(\) => \[\]\)/.test(readSrc('src/components/exercise/TodayPanel.tsx', 'utf8')))
 }
 
 console.log(`\n${ran} checks ran, ${failures} failed`)

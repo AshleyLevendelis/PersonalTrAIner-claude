@@ -372,7 +372,11 @@ export async function nextSessionLines(
   for (const [date, group] of byDate) {
     const v = nextOf.get(group[0])!
     const week = v.week != null ? mesocycle?.find(w => w.week_number === v.week) : undefined
-    const card = await todaysCardWeights({ ...input, today: date, liveWeek: v.week ?? input.liveWeek, workout: v.day, liveWeekPlan: v.days, currentWeek: week, layoff: NO_LAYOFF_STATUS }, reads)
+    // A READ THAT FAILS LEAVES THESE LINES OUT, NEVER THE CARD (verify:gym-offline, 11 Dec 2026): a finish with no
+    // signal could not load a lazily fetched rule, the throw reached the Finish, and no summary was drawn at all.
+    // No line is better than a guessed one, so the plan's figure is not put in its place.
+    const card = await todaysCardWeights({ ...input, today: date, liveWeek: v.week ?? input.liveWeek, workout: v.day, liveWeekPlan: v.days, currentWeek: week, layoff: NO_LAYOFF_STATUS }, reads).catch(() => null)
+    if (!card) continue
     for (const n of group) {
       const slot = v.day.exercises.find(e => e.name === n)!
       const kg = card.loads[n] ?? slot.suggested_load_kg ?? null

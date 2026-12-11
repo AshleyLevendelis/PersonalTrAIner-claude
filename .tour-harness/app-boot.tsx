@@ -165,6 +165,8 @@ const PERSONAS: Record<string, Record<string, unknown>> = {
 }
 const profileRow = {
   id: PROFILE_ID, owner_id: USER_ID, display_name: 'Sam',
+  // What the database fills: health_conditions is NOT NULL DEFAULT '{}' (a persona may set its own below).
+  health_conditions: [] as string[],
   age: 30, gender: 'male', height_cm: 178, weight_kg: 80, activity_level: 'moderate',
   // ?meals=2 and ?no-snacks are INPUTS (what Profile's "Meals a day" and "Snacks" hold), for verify:meal-shape-rows:
   // the stored dishes below still cover lunch and the snack, which is exactly the state after he changes either.
@@ -186,6 +188,9 @@ const profileRow = {
   bmr: 1800, tdee: 2500, calorie_target: 2700, protein_g: 160, carbs_g: 320, fat_g: 80,
   ...(SETUP_TYPO ? { weight_kg: 187 } : {}),
   ...(KNEE_INJURY ? { injuries: ['knee'] } : {}),
+  // ?goal=: his stated goal (an INPUT), for a driver whose subject a goal decides: a functional week keeps its carry and
+  // core superset, which a hypertrophy week trades for upper work (the QA walker's Q2, 11 Dec 2026).
+  ...(new URLSearchParams(location.search).get('goal') ? { fitness_goal: new URLSearchParams(location.search).get('goal') } : {}),
   // ?persona=: the QA walker's people (INPUTS only: who they are and what they answered at setup), 11 Dec 2026.
   ...(PERSONA ? PERSONAS[PERSONA] ?? {} : {}),
 }
