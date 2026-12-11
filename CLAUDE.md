@@ -1949,6 +1949,12 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   "New Plan" while its owner is active. `test:rls-local` §13, `test:report-email` §9, `verify:app-boot`. Needs migration
   20261126130000, the `report-email` deploy, Resend allowed to send to any address (a verified domain), then the Vault
   secret `inactive_warning_ready` = yes (until then nobody with an email is warned or deleted)
+- **Every tester report is also a GitHub issue: his ruling 11 Dec 2026, "Auto to GitHub"**: the bug button, an exercise's
+  "Report a problem", the meal flag and a reported coach reply each become one issue in this repo (label
+  `tester-report`), with the screenshot on branch `tester-reports-media`; never twice, never personal data (account
+  hashed, no email, no name, no typed value), never at the cost of the report. Look for open `tester-report` issues at
+  the start of a session. `test:report-issue`. Needs migration 20261211120000, the two `GITHUB_REPORTS_*` secrets and
+  the `report-email` deploy
 - **Tester data is kept 90 days (activity) and 1 year (reports): his ruling 26 Nov 2026** (over 30 days and over a year for
   everything): a nightly clean-up only the database can run. `test:rls-local` §12. Needs migration 20261126120000
 ### His report of 10 Dec 2026, phone and watch out of step (the lead's ruling: the phone is the session, the watch its remote)

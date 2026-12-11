@@ -2,6 +2,27 @@
 
 Newest first. One line each.
 
+- [x] **EVERY TESTER REPORT ALSO BECOMES A GITHUB ISSUE, 11 DEC 2026 (Builder R1; his ruling "Auto to GitHub").** The
+  four report routes (the bug button, "Report a problem" on an exercise, the meal flag, a reported coach reply) were
+  saved and emailed to an inbox no build session can read, so none had reached us. `report-email`, AFTER its email step
+  (and even with no email set up), files one issue per report through `_shared/report-issue.ts`: title kind · screen ·
+  first words; labels `tester-report` + `report:bug|meal|exercise|coach-reply` (+ `report:unsafe`); body with the note,
+  screen, app version, UK time, device, the report's own log lines and the row id. Screenshot committed to an ORPHAN
+  branch `tester-reports-media` (`media/<id>.jpg|png`, made on first use) and embedded from there; chosen over the
+  alternatives because an issue cannot take an image by API and a gist cannot hold binary. NEVER TWICE: the row's new
+  `github_issue` (migration 20261211120000) AND a marker file `filed/<id>.json` claimed before the issue is made (GitHub
+  refuses to create a file that exists), so a re-run, the backfill, or a run before the migration cannot duplicate; a
+  failed issue gives its claim back. NOTHING PERSONAL: the account id is a 10-character SHA-256 hash, email addresses
+  are taken out, the person's display name is taken out of everything, and a typed value is NEVER copied (field and
+  length only; mine, stricter than the email, which keeps typed values). Configured only by `GITHUB_REPORTS_TOKEN` and
+  `GITHUB_REPORTS_REPO`; absent, skipped silently. One-off `backfill:report-issues` (dry run by default, `--file`,
+  `--write-back` the only DB write). Also: the email path's "not set up" checks were folded into one (a second was
+  measured inert by a MISSED mutation). Gates: `test:report-issue` (53 checks, 27 mutations, 27 caught; one only after
+  the gate stopped crashing on a thrown call), `test:report-email`, `test:tester-toolkit`, `test:functions-parse`,
+  `test:rls-local` green; the function type-checks in Deno. NOT PROVEN LIVE: no real GitHub call has run (the fake
+  holds the contents API's "422 if it exists" and issue creation from the docs); whether GitHub auto-creates the
+  labels on first use and whether the embedded image renders for the lead are first-run checks. NEEDS: the migration,
+  the two secrets on PRODUCTION, the `report-email` deploy (handover in `docs/handover/report-issues.md`).
 - [x] **ROUND 25 INTEGRATED, 10 DEC 2026 (Builder E15 as the lead's integrator).** Onto main `82be4bbe` plus E15's
   grounded advice, merged in order: E14 (cache layout, More detail fixes, weather, named day, kit line, voice footer),
   E16 (E12's allergen "free of" and claim fixes, E16's medical shapes, list frame, pregnancy moves, E12's conditioning

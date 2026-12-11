@@ -870,6 +870,8 @@
     "verify:report-reply": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/report-reply.mjs",
     "verify:setup-why": "vite build --config .onb-harness/vite.config.ts && node .onb-harness/setup-why.mjs",
     "test:report-email": "tsx scripts/test-report-email.ts",
+    "test:report-issue": "tsx scripts/test-report-issue.ts",
+    "backfill:report-issues": "tsx scripts/backfill-report-issues.ts",
     "test:chat-reply": "tsx scripts/test-chat-reply.ts",
     "verify:chat-reply": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/chat-reply.mjs",
     "test:cardio-days": "tsx scripts/test-cardio-days.ts",
