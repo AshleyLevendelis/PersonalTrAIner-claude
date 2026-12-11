@@ -85,6 +85,9 @@ Newest first. One line each.
   (leftovers never come back); one earlier MISSED (the pin itself losing) added the "serves his dish" check. NOT
   PROVEN: the branch for a day whose own unpinned hold failed (its dishes are the search's) is never reached on these
   pools (288 of 288 held), and widening §7b's leftover exception is an equivalent mutant while no case uses it (0).
+  RE-RUN on the fixed tree: 30 derived gates green (hold, bands, day-move, knock-on, rebalance, refit, day-as-shown, variety,
+  menu, leftovers, top-up and their readers, no-dead-code, bundle); 20 meal drivers green, `first-day` 16 of 16 (its
+  swap screenshot read: new breakfast, lunch still the prawn hash), `swap-knock-on` 21, `day-verdict` 44.
 
 - [x] **ROUND 25 INTEGRATED, 10 DEC 2026 (Builder E15 as the lead's integrator).** Onto main `82be4bbe` plus E15's
   grounded advice, merged in order: E14 (cache layout, More detail fixes, weather, named day, kit line, voice footer),
