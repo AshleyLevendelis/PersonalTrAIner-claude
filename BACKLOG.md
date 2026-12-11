@@ -34,6 +34,27 @@ Newest first. One line each.
   the CLI's `latest` version are assumptions the dry run settles. COSTS NAMED in the handover: every app merge is a new
   closed-test build (~15 Actions minutes; the free plan has 2,000 a month), and a function can go live before the
   migration it needs.
+- [x] **QA WALK Q1, BATCH 1, 11 DEC 2026 (walker Q1; his "find the issues and fix them").** Lived three weeks of his own
+  profile (intermediate, full gym, 45-60 min, Muay Thai Tue/Thu) on the WHOLE app at 390x844 (`app-boot.html`, now with
+  `&muay-thai`, `&persona=` and a `window.__setToday` clock the walker moves without a reload; all inputs). FIXED: (1) a
+  carry's metres and a hold's seconds were counted as reps in session volume (Suitcase Carry 24 kg x 40 m twice added
+  1,920 kg; CSCS: volume load is reps x load, work prescribed by distance or time adds 0) — `setVolumeKg`; (2) the finish
+  card and Home printed "Barbell Squats 112.5kg" as the new best on a day he squatted 120 kg (112.5 x 14 beat on the
+  estimate, but read as a weight record): a session best is read as the SET whenever a heavier load was lifted that day,
+  his 17 Sep ruling — `computeSessionPRs`; (3) "Targets & plan settings 3205 kcal" and the resize rows "575 → 1016 kcal"
+  lacked the comma the rest of Nutrition prints; (4) Home's water said "0.8 L" beside Nutrition's "0.75 / 2L" for the
+  same 750 ml — one `litres()`. `test:qa-walk` (12 checks; 4 mutations caught, 1 equivalent guard removed),
+  `verify:qa-walk` (11 checks; 4 mutations), `test:one-calorie-target` re-anchored. CHECKED AND FINE: the round timer
+  (finish, pause, End and log, circuit log, "did this replace" question), set nudge, per-lift effort question, water,
+  meal tick with Undo, plate calculator. ROUTED TO THE LEAD (other builders' files): the testing-week finish card's
+  "Next session" contradicts the rewritten week 2 (says "today starts at 77.5kg", "holding at 47.5kg" when week 2 reads
+  70 and 45) and speaks for lifts not done that session; "from your easy sets" said of sets rated About right; two
+  squat main lifts in his week ("Squat & Carry" twice); the swap list for a pull-through puts kickback and adductor
+  machines above RDL / good morning / back extension. Needs no deploy beyond the frontend.
+  **AND (same day) "open the plate calculator" in the chat opened it at 40 kg** while the Tools card beside it offered
+  today's lift (57.5-70 kg): a request without a weight now starts where the card does, read as it stands when the
+  calculator draws (a ref taken at the request read the lift before the day's logs loaded and opened at 70 against the
+  card's 57.5; caught by the driver). `verify:qa-walk` D1-D2 (1 mutation, caught); `test:tools-2a` re-anchored.
 - [x] **THE RULEBOOK'S QUESTIONS AS EXAM CASES, 11 DEC 2026 (Builder E17, rank 16 of the coaching rulebook).** 52 of Part 6's
   60 questions are now coach exam cases (`rb-<part><question>-...` in `scripts/exam-cases`, grouped A training, B cardio,
   C nutrition, D injury and pregnancy, E supplements and sensitive, F behaviour and app). Every message is in fresh words

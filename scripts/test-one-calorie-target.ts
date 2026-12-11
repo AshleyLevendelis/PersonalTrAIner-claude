@@ -52,7 +52,7 @@ async function main() {
     /const derivationWeightKg = targetWeightKg != null && targetWeightKg > 0 \? targetWeightKg : latestWeightKg/.test(nd)
     && /weight_kg: derivationWeightKg/.test(nd) && /const derivation = getMacroDerivation\(effectiveProfile\)/.test(nd))
   check('the row prints the target at the top (macros), the derivation only when there are none',
-    /data-testid="target-kcal">\{macros\?\.calories \?\? derivation\.target\.calories\} kcal/.test(nd))
+    /data-testid="target-kcal">\{\(macros\?\.calories \?\? derivation\.target\.calories\)\.toLocaleString\('en-GB'\)\} kcal/.test(nd))
 
   console.log('\n3. App hands it over, and the coach reads it')
   const app = strip(readFileSync('src/App.tsx', 'utf8'))
