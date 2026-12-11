@@ -90,6 +90,7 @@ import { computeMealMacros } from '@/lib/food-db'
 import { buildRotation, assembleRotationDay, rotationIndexFor, pinsFromPicks } from '@/lib/meal-rotation'
 import { useMealDays } from '@/hooks/useMealDays'
 import { dayVerdictLabel as nwDayVerdictLabel } from '@/lib/meal-generation'
+import { gradeDay as nwGradeDay, gradeWeek as nwGradeWeek, weekVerdictWords as nwWeekWords } from '@/lib/meal-day-grade'
 import { takeRequestedGroceryDays } from '@/lib/app-route'
 import { useMealPlanActions } from '@/hooks/useMealPlanActions'
 import { SLOT_LABEL as MEAL_SLOT_LABEL } from '@/components/MealPlan'
@@ -1593,7 +1594,9 @@ const leftoverPools = DEEP_POOL ?? (() => {
       // Every other option here is within a few kcal of its neighbours, and on
       // those no swap ever moves the day: measured, 18 of 18 held "nothing to
       // say". The input is chosen here; what the app serves is the app's.
-      ...(new URLSearchParams(location.search).get('bigswap') === '1' ? [dish('lunch', 'Big rice bowl', 190, 760, 32)] : [])],
+      // RE-SIZED 11 Dec 2026 (the rulebook's Decision 4): a day within 10% of its calories is green and held as planned,
+      // so the big lunch is about 410 kcal over the others (13% of the day), inside the 25% the other meals may move.
+      ...(new URLSearchParams(location.search).get('bigswap') === '1' ? [dish('lunch', 'Big rice bowl', 205, 810, 34)] : [])],
     dinner: [dish('dinner', 'Roast chicken tray bake', 118, 440, 20), dish('dinner', 'Chicken and rice pot', 124, 430, 21), dish('dinner', 'Baked chicken and rice', 112, 450, 19),
       ...(KEPT ? [(() => {
         const ingredients = [
@@ -1793,7 +1796,7 @@ function Harness() {
   })
   // NUTRITION WEEK (11 Nov 2026): what the week view and the planned card are read against — the week the strip
   // serves, the targets, the engine's own verdict, and the shopping list's day request. Observations, not output.
-  ;(window as unknown as { __nw: unknown }).__nw = { week: mealDays.week, targets: driftedMacros, verdict: nwDayVerdictLabel, takeGroceryDays: takeRequestedGroceryDays }
+  ;(window as unknown as { __nw: unknown }).__nw = { week: mealDays.week, targets: driftedMacros, verdict: nwDayVerdictLabel, band: (t: MacroTargets, g: MacroTargets) => nwGradeDay(t, g).band, weekLine: (days: MacroTargets[], g: MacroTargets) => { const w = nwGradeWeek(days, g); return w ? { kcal: w.kcal, words: nwWeekWords(w) } : null }, takeGroceryDays: takeRequestedGroceryDays }
   // SWAP, REGENERATE ONE, REGENERATE ALL — THE APP'S OWN HOOK, handed what
   // this page's screen holds, exactly as App.tsx hands it what App's holds.
   const [regenBusy, setRegenBusy] = useState(false)

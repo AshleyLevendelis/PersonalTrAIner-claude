@@ -32,6 +32,7 @@ import { DAY_MOVE, KNOCK_ON } from './coach-voice'
 import { isNoticeableResize, type MealDayMoveServing } from './meal-day-move'
 import { USER_REQUESTED_TAG, type MealSlotName } from './meal-store'
 import { dayVerdict, namedMiss, type PoolOption } from './meal-generation'
+import { gradeDay } from './meal-day-grade'
 import { dayAsShown, type EatenMacros } from './day-as-shown'
 import { isAfterEaten } from './meal-new-from'
 import type { MacroTargets } from './types'
@@ -184,7 +185,9 @@ export function knockOnOfPin(input: MealKnockOnInput): MealKnockOn {
     const day = dayLabel(c.date, today)
     const nowOption = afterViews.get(c.date)?.chosen[c.slot]
     const wasOption = beforeViews.get(c.date)?.chosen[c.slot]
-    const fits = afterViews.get(c.date)?.withinTolerance === true
+    // "So the day still fits" is said to him: the grade's answer (11 Dec 2026), the same as the warning below.
+    const after = afterViews.get(c.date)
+    const fits = !!after && gradeDay(after.totals, targets).ok
     const text = c.kind === 'size' ? DAY_MOVE.alsoResized(day, c.slot, c.fromKcal ?? 0, c.toKcal, fits)
       : nowOption?.leftoverFrom === 'dinner' ? DAY_MOVE.alsoLeftover(day, c.slot, c.to)
       : wasOption?.leftoverFrom === 'dinner' ? DAY_MOVE.alsoFresh(day, c.slot, c.to)
@@ -196,11 +199,11 @@ export function knockOnOfPin(input: MealKnockOnInput): MealKnockOn {
   const elsewhereNotListed = changes.slice(MAX_LISTED_CHANGES).filter(c => c.date !== date).length
   if (elsewhereNotListed > 0) elsewhere.push(DAY_MOVE.andMore(elsewhereNotListed))
 
-  // A DAY THE EDIT TOOK OFF TARGET. One that was already off is not blamed on it.
+  // A DAY THE EDIT TOOK OFF TARGET. One that was already off is not blamed on it. By the grade he reads (11 Dec 2026).
   for (const served of after) {
     const was = beforeViews.get(served.date)
     const now = afterViews.get(served.date)
-    if (was?.withinTolerance && now && !now.withinTolerance) {
+    if (was && gradeDay(was.totals, targets).ok && now && !gradeDay(now.totals, targets).ok) {
       lines.push({ severity: 'warn', text: DAY_MOVE.offTarget(dayLabel(served.date, today), Math.round(now.totals.calories), Math.round(now.totals.calories - targets.calories), namedMiss(now.totals, targets) ?? undefined) })
     }
   }

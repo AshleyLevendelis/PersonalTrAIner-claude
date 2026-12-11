@@ -78,7 +78,9 @@ async function main() {
   // MOVED 23 Nov 2026: 20 -> 15. Measured on this morning's code: 22 (the "32" quoted here was older still); with simple
   // dishes offered first (docs/plans/simple-meals.md) a few more meals reach seven: 19. The control still has to see a
   // couple of dozen thin meals' worth, so the floor is set under today's measure, not at zero.
-  check('without them at least 15 meals fall under seven (measured 32 on 3 Nov, 22 on 23 Nov, 19 with simple dishes first), so the pass above is the dishes, not a blind walk', thinBefore.length >= 15, thinBefore.length)
+  // MOVED 11 Dec 2026: 15 -> 10. The planner's carbs and fat went to 25% (the rulebook's Decision 4), so more dishes land
+  // a day and fewer meals are thin without the added dishes: measured 12. The control still has to see a real number.
+  check('without them at least 10 meals fall under seven (measured 32 on 3 Nov, 22 on 23 Nov, 19 with simple dishes first, 12 on 11 Dec), so the pass above is the dishes, not a blind walk', thinBefore.length >= 10, thinBefore.length)
   check('...and the vegan lunch is among them at every target (measured 2-4)', ['1700kcal/135g', '2000kcal/150g', '2300kcal/160g', '2700kcal/170g', '3100kcal/180g', '3040kcal/160g'].every(t => thinBefore.some(x => x.startsWith(`${t} vegan lunch `))), thinBefore.filter(x => x.includes('vegan lunch')))
 }
 

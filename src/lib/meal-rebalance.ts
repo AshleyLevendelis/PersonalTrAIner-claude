@@ -3,6 +3,7 @@ import { isCookedElsewhere } from './meals-elsewhere'
 import { dayLabel } from './day-labels'
 import { ask, DAY_MOVE, REBALANCE } from './coach-voice'
 import { computeSlotBudgets, namedMiss, type PoolOption } from './meal-generation'
+import { gradeDay } from './meal-day-grade'
 import { movedOptionFor } from './meal-move'
 import { tagsNewFrom, isBookkeepingTag } from './meal-new-from'
 import { resizedCopyBase } from './meal-dish-identity'
@@ -268,7 +269,8 @@ export function buildMealRebalanceProposal(input: BuildMealRebalanceInput): Meal
   changes.sort((x, y) => Number(x.resized) - Number(y.resized))
   for (const c of changes.slice(0, 4)) {
     const d = dayLabel(c.date, today)
-    const fits = after.find(a => a.date === c.date)?.day.withinTolerance === true
+    const landed = after.find(a => a.date === c.date)?.day
+    const fits = !!landed && gradeDay(landed.totals, targets).ok
     implications.push({
       severity: 'info',
       text: c.resized ? DAY_MOVE.alsoResized(d, c.slot, Math.round(c.was!.macros.calories), Math.round(c.to.macros.calories), fits)
@@ -280,7 +282,7 @@ export function buildMealRebalanceProposal(input: BuildMealRebalanceInput): Meal
   if (changes.length > 4) implications.push({ severity: 'info', text: DAY_MOVE.andMore(changes.length - 4) })
 
   // A day this took off target (one already off is not blamed on it).
-  if (day.day.withinTolerance && !afterDay.day.withinTolerance) {
+  if (gradeDay(day.day.totals, targets).ok && !gradeDay(afterDay.day.totals, targets).ok) {
     implications.push({ severity: 'warn', text: DAY_MOVE.offTarget(label, dayAfter, dayAfter - Math.round(targets.calories), namedMiss(afterDay.day.totals, targets) ?? undefined) })
   }
 

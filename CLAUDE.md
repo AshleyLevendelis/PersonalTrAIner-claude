@@ -1960,6 +1960,23 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   queue every deletion fills). `test:rls-local` §15, `test:report-issue` §8
 - **Tester data is kept 90 days (activity) and 1 year (reports): his ruling 26 Nov 2026** (over 30 days and over a year for
   everything): a nightly clean-up only the database can run. `test:rls-local` §12. Needs migration 20261126120000
+### His rulings of 11 Dec 2026, the coaching rulebook (`docs/research/coaching-rulebook-2026-12-10.md`)
+- **A day of food is graded loosely and the week decides — his words, 11 Dec 2026, "yes, go ahead with all six
+  changes"** (the rulebook's Decision 4, Part 3 N6, N9, N11; Part 8 rank 9). It REPLACES his 18 Oct "Tighter meals,
+  10%" as the grade. **Said to him** (`meal-day-grade.ts`, one module for the day line, the named miss, every "off
+  target" warning and "still fits" line, the refit offer, the eaten-around resize, freestyle, the lit protein and the
+  week line): calories green within 10%, amber 10-20%, red beyond; **protein a floor** (met at 90% of target, a neutral
+  "protein high" past 1.4x, never a miss); **carbs and fat shown, never graded or named**; the week on track when the
+  days logged average within 10%, said from 3 logged days (a day counts once half its calories are logged; a freestyle
+  day is left out of the planned week). The swap hold and the eaten-around resize wait for the same grade, and a refit
+  counts as fixed at calories green with protein met (not past 1.4x). The bands are marks, not colours (mint dot, open ring,
+  triangle), so his 12 Nov "never amber" holds. **The planner aims closer** (mine, the rulebook's "a planner should
+  aim well"): calories 5%, protein 0.95-1.20x, carbs and fat 25% of his split. **On-target counts before 11 Dec 2026
+  are not comparable** (both definitions moved). Measured: different days a week 3.31 -> 4.72, next-day repeats 10.0
+  -> 6.4; the cost, days' carbs and fat 7.5% -> 11% from his split on average. `test:meal-bands`, `verify:day-verdict`
+  §3, `verify:nutrition-week`, `measure:meal-bands`, `docs/plans/meal-bands-rulebook.md`. Needs the `chat-gemini` deploy
+  for the coach's line
+
 ### His report of 10 Dec 2026, phone and watch out of step (the lead's ruling: the phone is the session, the watch its remote)
 - **One session, one clock, every change one message, applied once** (Builder W7): a round-trip clock measurement
   (the phone's native side answers), every watch timer and rest read on the phone's clock, both redrawn on the count's
@@ -2708,8 +2725,9 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   cooked and raw figures disagree (named). And a resized copy of a plan dish ("X (as lunch)") is the plan's own for
   his 10 Oct hold rule. `test:one-state`, `verify:meal-costed`, `test:meal-day-move` §13. Needs the `chat-gemini` and
   `generate-meals` deploys for the coach's food table and the writer's rule
-- **"On target" means every number inside its band, and the bands are tighter — his rulings 18 Oct 2026 (runs 7-10,
-  M59)**, "Tighter meals too" and then, with the measured cost in front of him, "Tighter meals, 10%": carbs and fat
+- **REPLACED 11 Dec 2026 by his "yes, go ahead with all six changes" (the coaching rulebook's Decision 4; see "His
+  rulings of 11 Dec 2026, the coaching rulebook").** What it said: **"On target" means every number inside its band,
+  and the bands are tighter — his rulings 18 Oct 2026 (runs 7-10, M59)**, "Tighter meals too" and then, with the measured cost in front of him, "Tighter meals, 10%": carbs and fat
   ±10% (were ±25%), protein 0.95-1.10x (was 1.15x), calories ±5%; protein's floor kept at 0.95. Measured at 100%
   pool: days on target 89% -> 52.5%, different days a week 4.45 -> 3.34. **Every on-target count and variety figure
   in this file from before 18 Oct is NOT comparable.** A sentence about a day's miss names it through ONE function

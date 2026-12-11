@@ -118,9 +118,11 @@ async function main() {
   {
     // HIS RULING 12 NOV 2026 (option 1): a miss is never amber on this screen, it read as carbs.
     const rings = strip(readFileSync('src/components/nutrition/NutritionRings.tsx', 'utf8'))
-    const dv = rings.slice(rings.indexOf('export function DayVerdict'), rings.indexOf('/** The name of each ring'))
-    check('a day\'s verdict: a miss in the text colour with a warning triangle, "on target" in mint, never amber', /onTarget \? 'var\(--primary-text\)' : 'var\(--foreground\)'/.test(dv) && /<AlertTriangle/.test(dv) && !/role-warn/.test(dv))
-    check('...and both verdicts on the week screen are drawn by it, with no colour of their own', (planned.match(/<DayVerdict label=\{verdict\}/g) ?? []).length === 2 && !/verdictColor|role-warn-text\)' \}\} data-testid="(planned|week-day)-verdict/.test(planned))
+    // Since 11 Dec 2026 (the rulebook's Decision 4) the verdict carries a BAND, drawn as a mark: green in mint, amber an
+    // open ring and red the triangle, both in the text colour, so his "never amber" still holds (BandMark).
+    const dv = rings.slice(rings.indexOf('const BAND_WORD'), rings.indexOf('export const RING_LABEL'))
+    check('a day\'s verdict: green in mint, a miss in the text colour with its band\'s mark (the triangle for red), never amber', /green \? 'var\(--primary-text\)' : 'var\(--foreground\)'/.test(dv) && /<AlertTriangle/.test(dv) && /<BandMark band=\{band\} \/>/.test(dv) && !/role-warn|chart-4/.test(dv))
+    check('...and both verdicts on the week screen are drawn by it, with no colour of their own', (planned.match(/<DayVerdict label=\{verdict\} band=/g) ?? []).length === 2 && !/verdictColor|role-warn-text\)' \}\} data-testid="(planned|week-day)-verdict/.test(planned))
   }
   check('W3: small rings are planned over target, 44px, no water', /size=\{44\}\s+rings=\{plannedRings\(44\)\}/.test(weekView) && /ringShares\(day\.totals, targets\)/.test(weekView))
   check('W3: today\'s row is the day the today list shows (its chosen meals and their total)', /d\.date === mealStrip\.today \? \{ \.\.\.d, chosen, totals: mealTotals \} : d/.test(nutrition))
