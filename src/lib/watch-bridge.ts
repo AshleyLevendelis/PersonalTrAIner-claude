@@ -17,6 +17,7 @@
 // The phone sends the watch today's session (publishToday, from the Exercise tab). The plugin exists only in the
 // Android phone app; anywhere else every call is a quiet no-op.
 // ---------------------------------------------------------------------------
+import { roundsOfLine } from './rounds-of'
 import { noteWatchSeen } from '@/lib/watch-seen'
 import type { BodyForEstimate } from './activity-figures'
 import type { EffortKey } from './cardio-effort'
@@ -403,7 +404,11 @@ async function logWatchCardio(e: Ev, ctx: WatchContext): Promise<boolean> {
     deviceKcal: watchKcal(e.kcal) ?? (phone.kcalEstimated ? null : phone.kcal),
     heart: pauses.length > 0 && watchHeart ? watchHeart : phoneHeart ?? watchHeart,
   }, ctx.body)
-  const view = logRecording({ profileId: ctx.profileId, date, recording, figures, effort })
+  // ENDED BEFORE ITS LAST ROUND ON THE WATCH (11 Dec 2026): its rounds done, of the plan's, head the note as the phone's
+  // own End and log writes them, so the day reads "Done · 4 of 5 rounds".
+  const done = num(e.rounds), of = num(e.roundsOf)
+  const notes = done != null && of != null && of > 0 && done >= 0 && done < of ? roundsOfLine(Math.round(done), Math.round(of)) : null
+  const view = logRecording({ profileId: ctx.profileId, date, recording, figures, effort, notes })
   // logRecording closes the open workout; one that was not this one is put back.
   if (open && !ours) store.writeRecording(open)
   return !!view

@@ -1,5 +1,6 @@
 import { countdownOffered } from './timer-length'
 import { readRoundSuggestion, isSensibleRoundConfig } from './round-reader'
+import { roundsOfLine } from './rounds-of'
 // ---------------------------------------------------------------------------
 // Pure timer math for the standalone stopwatch/lap/round timers — no I/O, no
 // React. Deadline-anchored throughout, mirroring the rest timer's own
@@ -542,6 +543,61 @@ export interface RoundLogSummary {
   durationMinutes: number
   /** "3 rounds · 120s work / 30s rest" — the detail line, for the note. */
   detail: string
+  /** Set only when the round was ended before its last round: the rounds counted, of the session's total. */
+  endedEarly?: { done: number; of: number }
+}
+
+// ---------------------------------------------------------------------------
+// ENDING A ROUND EARLY AND LOGGING WHAT WAS DONE (his report 11 Dec 2026, paused in the rest after round 4 of 5: "There's
+// no way to end and log a workout on a round timer if all rounds haven't been completed." The lead's UX, CSCS mine).
+//
+// ROUNDS DONE are the work intervals finished. A work interval cut short counts only if at least HALF its work time
+// was done: past half the stimulus of that interval was largely delivered, under half it was a start, not a round.
+// MINUTES are the time actually run: the elapsed figure on the round's own anchor, which a pause already leaves out
+// (pauseRound banks it, resumeRound re-anchors), with the countdown taken off. Zero rounds done means nothing to log.
+// ---------------------------------------------------------------------------
+
+
+/**
+ * Rounds of the SESSION done, and seconds actually run, at `elapsedMs` from the round's anchor (countdown included in
+ * the elapsed, as useTimers measures it; pauses already excluded). The half-interval rule is here and nowhere else.
+ */
+export function roundsDoneAt(config: RoundConfig, elapsedMs: number): { rounds: number; seconds: number } {
+  const workMs = config.workSeconds * 1000
+  const cycleMs = workMs + config.restSeconds * 1000
+  const blockMs = config.rounds * workMs + Math.max(0, config.rounds - 1) * config.restSeconds * 1000
+  const run = Math.min(blockMs, Math.max(0, elapsedMs - leadInMsOf(config)))
+  let rounds = 0
+  if (workMs > 0 && cycleMs > 0) {
+    const full = Math.floor(run / cycleMs)
+    const into = run - full * cycleMs
+    rounds = Math.min(config.rounds, full + (into * 2 >= workMs ? 1 : 0))
+  }
+  return { rounds: (config.carried?.rounds ?? 0) + rounds, seconds: (config.carried?.seconds ?? 0) + run / 1000 }
+}
+
+/**
+ * THE LOG OF A ROUND ENDED BEFORE ITS LAST ROUND, or null when no round counts yet (the button is not offered) or the
+ * round is already complete (its own Log session covers that). "4 of 5 rounds · 5 × 3 min, 1 min rest".
+ */
+export function roundEndedEarlySummary(config: RoundConfig, elapsedMs: number): RoundLogSummary | null {
+  const total = sessionTotalRounds(config)
+  const { rounds, seconds } = roundsDoneAt(config, elapsedMs)
+  if (rounds < 1) return null
+  if (elapsedMs >= totalRoundSeconds(config) * 1000) return null
+  const full = roundLogSummary(config)
+  return {
+    activityName: full.activityName,
+    durationMinutes: Math.max(1, Math.round(seconds / 60)),
+    detail: `${roundsOfLine(rounds, total)} · ${config.carried && config.carried.rounds > 0 ? `first ${config.carried.rounds}, then ` : ''}${blockShape(config)}`,
+    endedEarly: { done: rounds, of: total },
+  }
+}
+
+/** What Log session (or the watch's log) writes for the round at `elapsedMs`: the whole round when it finished, else what was done. */
+export function roundLogAt(config: RoundConfig, elapsedMs: number): RoundLogSummary | null {
+  if (elapsedMs >= totalRoundSeconds(config) * 1000) return roundLogSummary(config)
+  return roundEndedEarlySummary(config, elapsedMs)
 }
 
 export function roundLogSummary(config: RoundConfig): RoundLogSummary {

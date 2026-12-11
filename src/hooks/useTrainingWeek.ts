@@ -20,7 +20,7 @@ import { sessionForDate, type SessionMove } from '@/lib/session-move'
 import { getAppNow, getLocalDateString } from '@/lib/dev-clock'
 import { planDaysForDate } from '@/lib/plan-week'
 import { swappedActivityLine } from '@/lib/cardio-lines'
-import type { ExerciseSetLog, MesocycleWeek, WorkoutDay } from '@/lib/types'
+import type { CardioLog, ExerciseSetLog, MesocycleWeek, WorkoutDay } from '@/lib/types'
 
 export type DayGlyphState = 'done' | 'partial' | 'due' | 'missed' | 'rest' | 'recovery' | 'before_plan' | 'swapped' | 'rest_chosen' | 'moved' | 'paused'
 
@@ -77,6 +77,8 @@ export interface TrainingWeekDay {
   session?: WorkoutDay | null
   /** The working sets logged on this date (warm-ups out). The coach reads them to say "closed at 9 of 24" (runs 3-4, M36). */
   workingLogs?: ExerciseSetLog[]
+  /** The cardio logged on this date: a planned round session ended early reads "4 of 5 rounds" from its note (dayShortOfPlan). */
+  cardioLogs?: CardioLog[]
 }
 
 export interface TrainingWeekResult {
@@ -343,6 +345,7 @@ function buildTrainingWeekDays(input: BuildTrainingWeekInput): TrainingWeekDay[]
       // already left them out; now no screen is handed a session to draw for them.
       session: state === 'before_plan' ? undefined : resolved.day,
       workingLogs: dashboardDay?.workingLogs ?? [],
+      cardioLogs: dashboardDay?.cardioLogs ?? [],
       ...(planWeek !== undefined ? { planWeek } : {}),
     }
   })

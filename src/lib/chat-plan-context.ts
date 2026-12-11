@@ -28,10 +28,10 @@
  */
 import { isMovementPrepRow } from './session-duration'
 import { weekMainLift } from './exercise-week'
-import type { Exercise, ExerciseSetLog, MesocycleWeek, WorkoutDay } from './types'
+import type { CardioLog, Exercise, ExerciseSetLog, MesocycleWeek, WorkoutDay } from './types'
 import { planDaysForDate } from './plan-week'
 import { filterLoggableSets, isDropRow } from './session-derive'
-import { sessionSetCount } from './session-count'
+import { sessionRoundCount, sessionSetCount } from './session-count'
 import { getActiveMesocycleWeek } from './calculations'
 import { buildCoachTechniqueSummary } from './exercise-technique'
 import { sessionForDate, dayNameOf, addDays, type SessionMove } from './session-move'
@@ -584,6 +584,8 @@ export interface CoachWeekRow {
    * at 9 of 24 is never read to them as one they "hit" (runs 3-4, M36).
    */
   workingLogs?: ExerciseSetLog[]
+  /** The cardio logged that day: a planned round session ended early is read to them as "4 of 5 rounds" (sessionRoundCount). */
+  cardioLogs?: CardioLog[]
 }
 
 export interface CoachWeekBrief {
@@ -697,7 +699,13 @@ export function buildCoachExerciseSummary({ days, coachNote, pendingLoadSuggesti
     switch (r.state) {
       // CLOSED, not "done": the strip's state says the session was finished
       // with work in it, not that every set was. The log lines say which.
-      case 'done': return setCount(r) ? ` [CLOSED at ${setCount(r)} planned working sets — say the fraction, never "you hit it", unless they are equal]` : ' [CLOSED — work was logged that day]'
+      case 'done': {
+        if (setCount(r)) return ` [CLOSED at ${setCount(r)} planned working sets — say the fraction, never "you hit it", unless they are equal]`
+        // A PLANNED ROUND SESSION ENDED EARLY (11 Dec 2026): the screens' "4 of 5 rounds", the same reader.
+        const rounds = sessionRoundCount(r.session, r.cardioLogs)
+        if (rounds && rounds.logged < rounds.planned) return ` [CLOSED at ${rounds.logged} of ${rounds.planned} planned rounds — ended early; say the fraction, never "you hit it"]`
+        return ' [CLOSED — work was logged that day]'
+      }
       case 'partial': return setCount(r) ? ` [PART-DONE — ${setCount(r)} planned working sets logged, session not closed]` : ' [PART-DONE — some sets logged, session not closed]'
       case 'swapped': return ` [NOT DONE AS PLANNED — they did ${r.swappedLine || r.swappedForActivity || 'something else'} instead, and said so; what the plan had is listed for reference]`
       case 'rest_chosen': return ' [RESTED ON PURPOSE — they said so; not missed; what the plan had is listed for reference]'

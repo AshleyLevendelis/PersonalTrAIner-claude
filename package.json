@@ -283,6 +283,8 @@
     "test:coach-first-timer-note": "tsx scripts/test-coach-first-timer-note.ts",
     "test:audit-fixes": "tsx scripts/test-audit-fixes.ts",
     "test:round-timer": "tsx scripts/test-round-timer.ts",
+    "test:round-end-early": "tsx scripts/test-round-end-early.ts",
+    "verify:round-end-early": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/round-end-early.mjs",
     "test:hero-surface": "tsx scripts/test-hero-surface.ts",
     "test:starting-out": "tsx scripts/test-starting-out.ts",
     "test:planned-activity": "tsx scripts/test-planned-activity.ts",

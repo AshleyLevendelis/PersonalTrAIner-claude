@@ -42,6 +42,19 @@ final class IntervalFlow {
         return p;
     }
 
+    /**
+     * ROUNDS DONE when a session is ended early (his report 11 Dec 2026), by the phone's rule (timer-engine roundsDoneAt):
+     * the work intervals finished, and one cut short only if at least half its work was done. 0 for a steady session.
+     */
+    static int roundsDone(long elapsedMs, int rounds, int workSec, int restSec) {
+        if (rounds <= 0 || workSec <= 0) return 0;
+        long work = workSec * 1000L, cycle = work + Math.max(0, restSec) * 1000L;
+        long t = Math.min(Math.max(0, elapsedMs), totalMs(rounds, workSec, restSec, 0));
+        long full = t / cycle;
+        long into = t - full * cycle;
+        return (int) Math.min(rounds, full + (into * 2 >= work ? 1 : 0));
+    }
+
     /** A buzz: when (ms from the start) and which ("work", "rest", "count", "end"). */
     static final class Buzz {
         final long atMs; final String kind;

@@ -221,6 +221,11 @@ public final class FlowCheck {
         out("iv.round2", c.round + "," + c.work);
         out("iv.total", IntervalFlow.totalMs(4, 180, 60, 16));
         out("iv.done", IntervalFlow.at(900_000, 4, 180, 60, 16).done + "," + IntervalFlow.at(899_999, 4, 180, 60, 16).done);
+        // ENDED EARLY (his report 11 Dec 2026): rounds done by the phone's rule. 5 x 3 min / 1 min: in the rest after round
+        // 4; round 5 at 89 s of 180 (under half); at 90 s (half); round 1 at 89 s; a steady session; after the end.
+        out("iv.roundsDone", IntervalFlow.roundsDone(4 * 180_000 + 3 * 60_000 + 30_000, 5, 180, 60) + "," + IntervalFlow.roundsDone(960_000 + 89_000, 5, 180, 60)
+            + "," + IntervalFlow.roundsDone(960_000 + 90_000, 5, 180, 60) + "," + IntervalFlow.roundsDone(89_000, 5, 180, 60) + "," + IntervalFlow.roundsDone(600_000, 0, 0, 0)
+            + "," + IntervalFlow.roundsDone(9_999_999, 5, 180, 60));
         IntervalFlow.Phase d = IntervalFlow.at(60_000, 0, 0, 0, 20);
         out("iv.steady", d.work + "," + d.leftMs + "," + IntervalFlow.kicker(d, "Easy") + "|" + IntervalFlow.line(d, 20));
         StringBuilder bz = new StringBuilder();
@@ -488,6 +493,9 @@ public final class FlowCheck {
                 + "," + PhoneTimer.startAnswered(cdNew, PhoneTimer.key(cdNew), "countdown", T));
             // STARTED AND STOPPED FROM THE WATCH (his words, 3 Dec 2026): the controls each state offers.
             PhoneTimer.State lpRun = pt("lap", true, T, 0, 0, 0, 0, 0, 0, false);
+            // END AND LOG (11 Dec 2026): paused 5 s into round 1 (nothing done) offers no End and log.
+            PhoneTimer.State pausedR1 = pt("round", false, 0, 15_000, 8, 20, 10, 10, 0, false);
+            out("pt.endEarly", String.join(",", PhoneTimer.controls(pausedR1, PhoneTimer.at(pausedR1, T))) + "|" + PhoneTimer.commandOf("End and log"));
             out("pt.controls", String.join(",", PhoneTimer.controls(pr, PhoneTimer.at(pr, T + 12_000))) + "|" + String.join(",", PhoneTimer.controls(paused, PhoneTimer.at(paused, T)))
                 + "|" + String.join(",", PhoneTimer.controls(fin, PhoneTimer.at(fin, T))) + "|" + String.join(",", PhoneTimer.controls(lpRun, PhoneTimer.at(lpRun, T + 5_000)))
                 + "|" + PhoneTimer.commandOf("Resume") + "," + PhoneTimer.minutesLabel(5));
@@ -809,7 +817,9 @@ check('S2: a timer PAUSED at 23:00 yesterday does not take the watch at 00:30 (t
 check('W1: a control names its timer by kind and anchor (the start while running, the banked time while stopped)', is('pt.target', 'round:r1800000000000,stopwatch:p65000'), got['pt.target'])
 check('W2: a start is answered by a new running timer of that kind, or by the phone saying something after the tap; nothing back, an old remark, another kind or the same timer is not an answer',
   is('pt.answered', 'true,false,true,false,false,false'), got['pt.answered'])
-check('controls from the watch: Pause and Reset while it runs, Resume and Reset paused, a finished round Log session and Reset, Lap first on a running lap timer', is('pt.controls', 'Pause,Reset|Resume,Reset|Log session,Reset|Lap,Pause,Reset|resume,5 min'), got['pt.controls'])
+check('controls from the watch: Pause and Reset while it runs, Resume, End and log and Reset paused with a round done (11 Dec 2026), a finished round Log session and Reset, Lap first on a running lap timer', is('pt.controls', 'Pause,Reset|Resume,End and log,Reset|Log session,Reset|Lap,Pause,Reset|resume,5 min'), got['pt.controls'])
+check('End and log on the watch: not offered paused with no round done; it sends the phone\'s "log"', is('pt.endEarly', 'Resume,Reset|log'), got['pt.endEarly'])
+check('rounds done when a planned session is ended early: the phone\'s rule (4 in the rest after round 4; 89 s of 180 does not count, 90 s does; none for a steady session; capped at the rounds)', is('iv.roundsDone', '4,4,5,0,0,5'), got['iv.roundsDone'])
 check('W-B: ROUND n OF 8 over the time, the phase word beside it, one line on what is next (rest next, the next round when this hits zero, Last round), locked while it runs; done says ALL 8 ROUNDS and offers logging; paused unlocked; an EMOM counts minutes; rounds carried from a switch count (4 of 8); Log session sends "log"',
   is('pt.wb', 'ROUND 1 OF 8/READY/Round 1 starts when this hits zero/true#ROUND 1 OF 8/WORK/10s rest next/true#ROUND 1 OF 8/REST/Round 2 starts when this hits zero/true#ROUND 8 OF 8/WORK/Last round/true#ALL 8 ROUNDS/DONE/Log it on your phone, or reset/false#Paused/false#MINUTE 2 OF 10/Minute 3 starts when this hits zero#log#ROUND 4 OF 8'), got['pt.wb'])
 check('the buzzes: 3-2-1 and work as the get-ready ends, then the planned flow\'s own (rest, 3-2-1 before work after a 10 s rest, the end)',

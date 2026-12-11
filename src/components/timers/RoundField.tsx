@@ -2,7 +2,7 @@ import type React from 'react'
 import { ChevronDown } from 'lucide-react'
 import { useTimers } from '@/hooks/useTimers'
 import { TAB_BAR_HEIGHT_PX } from '@/components/BottomTabBar'
-import { roundSubline, roundHeadline, roundDoneLabel, roundStyleOf, roundLogSummary, intervalNoun, sessionRoundNumber, sessionTotalRounds, type RoundConfig, type RoundLogSummary } from '@/lib/timer-engine'
+import { roundSubline, roundHeadline, roundDoneLabel, roundStyleOf, roundLogSummary, roundEndedEarlySummary, intervalNoun, sessionRoundNumber, sessionTotalRounds, type RoundConfig, type RoundLogSummary } from '@/lib/timer-engine'
 
 // ---------------------------------------------------------------------------
 // THE ROUND TIMER AS A FIELD — design handoff "Timer colour states", 2a.
@@ -134,6 +134,14 @@ export function RoundField({ onLogSession }: {
     else timers.resumeRound()
   }
 
+  // END AND LOG (his report 11 Dec 2026, a full-screen round paused after round 4 of 5): the card's rule, the card's road.
+  const canEndEarly = !!onLogSession && (phase === 'work' || phase === 'rest')
+    && !!roundEndedEarlySummary(config, timers.roundElapsedMs)
+  const onEndEarly = () => {
+    const summary = timers.endRoundEarly()
+    if (summary && onLogSession) onLogSession(summary)
+  }
+
   return (
     <div
       // TAPPING ANYWHERE STARTS ROUND 1 during the countdown — her choice when
@@ -256,10 +264,21 @@ export function RoundField({ onLogSession }: {
         >
           {primaryLabel}
         </button>
+        {canEndEarly && (
+          <button
+            data-round-end-early
+            onClick={e => { e.stopPropagation(); onEndEarly() }}
+            className="shrink-0 font-bold"
+            style={{ height: 56, padding: '0 16px', borderRadius: 14, border: `2px solid ${ink}`, background: 'transparent', color: ink, fontSize: '1.0625rem' }}
+          >
+            End and log
+          </button>
+        )}
         <button
+          data-round-field-reset
           onClick={e => { e.stopPropagation(); timers.reset() }}
-          className="font-bold"
-          style={{ height: 56, padding: '0 22px', borderRadius: 14, border: `2px solid ${ink}`, background: 'transparent', color: ink, fontSize: '1.0625rem' }}
+          className="shrink-0 font-bold"
+          style={{ height: 56, padding: canEndEarly ? '0 16px' : '0 22px', borderRadius: 14, border: `2px solid ${ink}`, background: 'transparent', color: ink, fontSize: '1.0625rem' }}
         >
           Reset
         </button>
