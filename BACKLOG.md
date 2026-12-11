@@ -2,6 +2,59 @@
 
 Newest first. One line each.
 
+- [x] **REPORT ISSUES, THE LEAD'S SECOND REVIEW, 11 DEC 2026 (Builder R1).** The picture masking measured in a REAL capture
+  (`verify:tester-shot-mask`: the app's own html-to-image capture on the whole app, decoded and read pixel by pixel)
+  FOUND A DEFECT the source checks could not: leaving a private element out of the copy let the rows below move up
+  into its place, so the weight strip's box showed the next rows (brightness spread 25.9) and the typed message still
+  showed (46.4). Now each private box is PAINTED OVER flat where it sits, after the capture; the stat strip, the
+  injuries sheet and the typed message read blank, the same capture with the mark off shows them (so the blank is the
+  mask, not an empty region), and the account sheet takes no picture. 12 checks, 7 mutations, 7 caught. CORRECTED: my
+  last report said the report driver stubbed the screenshot; `verify:tester-report` D5 already used the real capture,
+  it simply never looked at what was in it. A refused issue delete now also replaces the labels with tester-report
+  alone (`test:report-issue` 61 of 61); the handover says the token has no admin right by design, so expect
+  blank-and-close.
+- [x] **REPORT ISSUES, THE LEAD'S REVIEW, 11 DEC 2026 (Builder R1), AND HIS RULING "Same rules".** A report's GitHub copy
+  and picture now live as long as the report: an AFTER DELETE trigger on both report tables (so the prune, Profile's
+  delete, delete_my_account and the inactive-account job, all by cascade, cannot forget it) queues the report id and
+  issue number in `report_issue_deletions` (no personal data, RLS with no policy); a nightly `report-email` run
+  (`purge_issues`, 03:47 UTC) deletes the issue (GraphQL deleteIssue; if refused, it is closed and blanked and stays
+  queued) and rebuilds `tester-reports-media` as ONE fresh orphan commit without the picture and marker, force-moved
+  (re-read first; a branch that moved is rebuilt again). GitHub may keep the unreferenced objects briefly before
+  collecting them; nothing points to them. Review fixes: the picture leaves out passwords, email boxes, data-no-log,
+  the chat box and Profile's private sheets (body, goal, injuries & health, allergies, memories, the stat strip), and
+  the account sheet takes no picture; a tap on those is "tapped a Profile control" (a `private` flag plus a keyword net
+  for older events); record ids become `<id>`; errors keep their first sentence and lose JSON; screen, version and
+  device are scrubbed; the tester's words are inert markdown (fences, HTML, @mentions); a name that cannot be read
+  holds the issue ("names unavailable"), never cached empty in the backfill; 503 when neither email nor GitHub is set
+  up; the GitHub step runs after the answer (EdgeRuntime.waitUntil); the claim is released on every failure road, a
+  claim with no number over ten minutes old is retaken after looking for an issue with the report's id; only GitHub's
+  "file exists" 422 counts as claimed or stored; 409s retried with backoff; a 5xx that made the issue is found, not
+  refiled; an unwritten number is logged; the area and reason words come from the email's one table.
+  `test:report-issue` 97 checks, 60 mutations, 60 caught (three needed a sharper fixture or check first: a private tap
+  whose label was also a keyword, an "other" 422 indistinguishable by result, a rebuild failure only ever thrown);
+  `test:rls-local` §15 runs the trigger by every road. NOT PROVEN LIVE: whether a fine-grained token may delete issues
+  (GitHub may require the owner's admin right; the fallback blanks and keeps it queued, said in the log).
+- [x] **EVERY TESTER REPORT ALSO BECOMES A GITHUB ISSUE, 11 DEC 2026 (Builder R1; his ruling "Auto to GitHub").** The
+  four report routes (the bug button, "Report a problem" on an exercise, the meal flag, a reported coach reply) were
+  saved and emailed to an inbox no build session can read, so none had reached us. `report-email`, AFTER its email step
+  (and even with no email set up), files one issue per report through `_shared/report-issue.ts`: title kind · screen ·
+  first words; labels `tester-report` + `report:bug|meal|exercise|coach-reply` (+ `report:unsafe`); body with the note,
+  screen, app version, UK time, device, the report's own log lines and the row id. Screenshot committed to an ORPHAN
+  branch `tester-reports-media` (`media/<id>.jpg|png`, made on first use) and embedded from there; chosen over the
+  alternatives because an issue cannot take an image by API and a gist cannot hold binary. NEVER TWICE: the row's new
+  `github_issue` (migration 20261211120000) AND a marker file `filed/<id>.json` claimed before the issue is made (GitHub
+  refuses to create a file that exists), so a re-run, the backfill, or a run before the migration cannot duplicate; a
+  failed issue gives its claim back. NOTHING PERSONAL: the account id is a 10-character SHA-256 hash, email addresses
+  are taken out, the person's display name is taken out of everything, and a typed value is NEVER copied (field and
+  length only; mine, stricter than the email, which keeps typed values). Configured only by `GITHUB_REPORTS_TOKEN` and
+  `GITHUB_REPORTS_REPO`; absent, skipped silently. One-off `backfill:report-issues` (dry run by default, `--file`,
+  `--write-back` the only DB write). Also: the email path's "not set up" checks were folded into one (a second was
+  measured inert by a MISSED mutation). Gates: `test:report-issue` (53 checks, 27 mutations, 27 caught; one only after
+  the gate stopped crashing on a thrown call), `test:report-email`, `test:tester-toolkit`, `test:functions-parse`,
+  `test:rls-local` green; the function type-checks in Deno. NOT PROVEN LIVE: no real GitHub call has run (the fake
+  holds the contents API's "422 if it exists" and issue creation from the docs); whether GitHub auto-creates the
+  labels on first use and whether the embedded image renders for the lead are first-run checks. NEEDS: the migration,
+  the two secrets on PRODUCTION, the `report-email` deploy (handover in `docs/handover/report-issues.md`).
 - [ ] **MEAL BANDS, THE RULEBOOK'S WAY, 11 DEC 2026 (Builder M2, for the lead; Ashley's "yes, go ahead with all six
   changes", the coaching rulebook's Decision 4).** WHAT WAS WRONG (the rulebook's verdict): a day was "on target" only
   at calories 5%, protein 0.95-1.10x, carbs and fat 10%, tighter than logging error (10-20%), grading protein OVER
@@ -88,6 +141,44 @@ Newest first. One line each.
   RE-RUN on the fixed tree: 30 derived gates green (hold, bands, day-move, knock-on, rebalance, refit, day-as-shown, variety,
   menu, leftovers, top-up and their readers, no-dead-code, bundle); 20 meal drivers green, `first-day` 16 of 16 (its
   swap screenshot read: new breakfast, lunch still the prawn hash), `swap-knock-on` 21, `day-verdict` 44.
+- [x] **END AND LOG A ROUND BEFORE ITS LAST ROUND, 11 DEC 2026 (Builder U4; his report, the lead's UX, the rule CSCS
+  mine).** WHAT WAS WRONG: the round timer paused in the rest after round 4 of 5 offered only Resume and Reset: "There's
+  no way to end and log a workout on a round timer if all rounds haven't been completed." Log session existed only for a
+  round that had run to the end. WHAT CHANGED: (1) "End and log" beside Resume and Reset on the Tools card and the
+  full-screen field, running or paused, the Reset button's style, 44px (56px full screen), no confirm; on the card the
+  Full screen button becomes its icon while it shows (four labelled buttons do not fit a phone card). (2) It pauses a
+  running round and goes down Log session's own road (`onLogSession`): the planned session's one effort tap, else the
+  ordinary log sheet with the circuit naming. Never a second logger. (3) The rule, one place (`roundsDoneAt`,
+  `roundEndedEarlySummary` in timer-engine.ts): rounds done = work intervals finished, one cut short counts at half its
+  work time or more; minutes = time actually run on the round's own anchor (a pause banks it, so pauses never count),
+  countdown out; zero rounds = no button. The note opens "4 of 5 rounds" (`rounds-of.ts`, writer and reader together).
+  Reset still throws it away. (4) The day reads "Done · 4 of 5 rounds" through the one count (`dayShortOfPlan`, beside
+  the sets count in session-count.ts): the Exercise day card (and its round bar fills 4 of 5), both strips' labels, the
+  week view's line, Home's done line ("15 min · 4 of 5 rounds · 0 PRs", in place of a cardio day's "0/0 sets"), and the
+  coach (a past row "CLOSED at 4 of 5 planned rounds", today's cardio line "ended early at 4 of 5 rounds"). The training
+  week's days now carry their cardio logs for it. (5) THE WATCH, both ways: the watch's own planned intervals could
+  already end early (Pause, Hold to end, Save) but sent no rounds, so the day read fully done; it now sends rounds done
+  by the same rule (`IntervalFlow.roundsDone`) and the phone heads the log's note with them. The phone's round shown on
+  the watch now offers "End and log" when paused with a round done, sending the phone's existing "log" command, which
+  now accepts a round ended early (pausing it if it still runs) and opens the same sheet with what was done. Also: the
+  planned round's log sheet title had no room for its own close button (pre-existing); it has now.
+  CSCS REVIEW: (1) effect: the log now matches the stimulus done, never the plan's; (2) takes away nothing, the plan is
+  untouched and a session ended early still counts as the day done (his 10 Oct "Done, with the count"); (3) progression
+  unaffected (cardio logs do not feed lift loads); (4) no floor redefined; the half-interval threshold is new and is
+  written once; (5) in scope. A WATCH SAVE AT 0 ROUNDS (the lead's ruling the same day): the watch's Hold to end can end a
+  planned session before a round counts; its time and heart rate are kept, logged as EXTRA cardio under its own name
+  ("Assault Bike Rounds (extra)", note "0 of 5 rounds"), never as the session, so the day stays due
+  (`watchPlannedLog`, `countsAsSessionLog`: a planned cardio day is done only by a log that is not "0 of N"; the watch
+  link finds the log again by either name, so it is never logged twice and a late fill reaches it). BUNDLE: measured
+  on main in a separate worktree, app chunk 1823 -> 1827 and total 4055 -> 4060, so 1828 -> 1832 and 4060 -> 4065
+  (with + 5, the rule the last moves followed). OFFLINE WATCH COMPILE (`javac -XDshould-stop.ifError=FLOW`, no Android
+  libraries here): 1,162 errors against main's 1,161, every one a missing Android symbol; the one new is SystemClock in
+  endCardio; no unreported exception or other flow error; IntervalFlow and PhoneTimer compile clean. NOT DONE / NAMED: A full cardio day on Home with nothing ended early still reads "0/0 sets"
+  (pre-existing). NOT RUN on a real phone or watch; MainActivity's edit is not compiled here (needs his Android build).
+  GATES: `test:round-end-early` (48 checks; 25 mutations, 23 caught first time, 2 missed because no fixture reached the
+  code, fixtures added, both then caught), `verify:round-end-early` (30 checks at 390x844; 10 mutations, 9 caught
+  first time, the tenth after the driver gained a tap mid-round), `test:watch-flow` (196, the paused-round controls expectation changed on purpose). Needs a frontend deploy on
+  merge and a phone and watch rebuild; no edge function, no migration.
 
 - [x] **ROUND 25 INTEGRATED, 10 DEC 2026 (Builder E15 as the lead's integrator).** Onto main `82be4bbe` plus E15's
   grounded advice, merged in order: E14 (cache layout, More detail fixes, weather, named day, kit line, voice footer),

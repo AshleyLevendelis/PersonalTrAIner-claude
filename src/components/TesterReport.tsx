@@ -44,12 +44,62 @@ export function areaForScreen(screen: string): ReportArea {
 
 const SHOT_MAX = 900_000
 
+// WHAT A REPORT'S PICTURE NEVER SHOWS (11 Dec 2026, the lead's review of reports-as-issues: "typed words are never
+// copied" must be true of the picture too). Painted over in the picture: passwords, email boxes, anything marked
+// data-no-log, the chat's message box (data-tester-shot-mask), and Profile's private sheets (data-tester-private).
+// The account sheet takes no picture at all (data-tester-no-picture).
+// PAINTED OVER, NOT LEFT OUT (measured in a real capture, verify:tester-shot-mask): leaving the element out of the
+// copy let the rows below it move up into its place, so the weight strip's box showed the next rows instead of a
+// blank. Each private box is filled with one flat colour where it sits, after the picture is taken.
+export function isPrivateForShot(el: Element): boolean {
+  if (el.hasAttribute('data-no-log') || el.hasAttribute('data-tester-private') || el.hasAttribute('data-tester-shot-mask')) return true
+  if (el.tagName === 'INPUT') {
+    const type = ((el as HTMLInputElement).type || '').toLowerCase()
+    const ac = (el.getAttribute('autocomplete') || '').toLowerCase()
+    if (type === 'password' || type === 'email' || /password|email|username|one-time-code|cc-/.test(ac)) return true
+  }
+  return false
+}
+
+/** Where each private box sits on screen now (never one inside the report sheet itself, which is left out whole). */
+function privateBoxes(): DOMRect[] {
+  const found = document.querySelectorAll('[data-no-log], [data-tester-private], [data-tester-shot-mask], input')
+  return [...found]
+    .filter(el => isPrivateForShot(el) && !el.closest('[data-tester-no-shot]'))
+    .map(el => el.getBoundingClientRect())
+    .filter(r => r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < window.innerHeight)
+}
+
+/** The picture with each box filled flat, re-encoded. Null when it cannot be done (then no picture is sent at all). */
+async function paintOver(shot: string, boxes: DOMRect[], quality: number, fill: string): Promise<string | null> {
+  if (!boxes.length) return shot
+  const img = new Image()
+  img.src = shot
+  await img.decode()
+  const canvas = document.createElement('canvas')
+  canvas.width = img.width
+  canvas.height = img.height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return null
+  ctx.drawImage(img, 0, 0)
+  const k = img.width / window.innerWidth
+  ctx.fillStyle = fill
+  for (const r of boxes) ctx.fillRect(Math.floor(r.left * k) - 1, Math.floor(r.top * k) - 1, Math.ceil(r.width * k) + 2, Math.ceil(r.height * k) + 2)
+  return canvas.toDataURL('image/jpeg', quality)
+}
+
+export function pictureForbidden(): boolean {
+  return typeof document !== 'undefined' && !!document.querySelector('[data-tester-no-picture]')
+}
+
 /** A JPEG of what is on screen now, or null. Never throws, never takes more than six seconds. */
 export async function captureScreen(): Promise<string | null> {
   const test = (globalThis as { __testerScreenshotForTest?: () => Promise<string | null> }).__testerScreenshotForTest
   if (test) return test()
+  if (pictureForbidden()) return null
   try {
     const { toJpeg } = await import('html-to-image')
+    const boxes = privateBoxes()
     const shoot = (quality: number, pixelRatio: number) => toJpeg(document.body, {
       quality, pixelRatio, skipFonts: true, cacheBust: false,
       width: window.innerWidth, height: window.innerHeight,
@@ -57,7 +107,7 @@ export async function captureScreen(): Promise<string | null> {
       style: { transform: `translate(${-window.scrollX}px, ${-window.scrollY}px)` },
       backgroundColor: getComputedStyle(document.body).backgroundColor || '#111',
       filter: n => !(n instanceof Element && n.hasAttribute('data-tester-no-shot')),
-    })
+    }).then(raw => paintOver(raw, boxes, quality, '#3a3a40'))
     const timeout = new Promise<null>(r => setTimeout(() => r(null), 6000))
     let shot = await Promise.race([shoot(0.6, 1), timeout])
     if (shot && shot.length > SHOT_MAX) shot = await Promise.race([shoot(0.4, 0.75), timeout])

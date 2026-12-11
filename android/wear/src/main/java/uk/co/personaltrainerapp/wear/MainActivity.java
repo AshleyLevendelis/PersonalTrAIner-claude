@@ -1309,8 +1309,20 @@ public class MainActivity extends ComponentActivity {
         stage.addView(b, centred(240, 72));
     }
 
+    /** A planned interval session ended before its last round (11 Dec 2026): the rounds done, of how many; -1 otherwise. */
+    private int endedRounds = -1, endedRoundsOf = 0;
+
     private void endCardio() {
         stopTimers();
+        // ROUNDS DONE, read before the service forgets the plan at End: the phone logs "4 of 5 rounds" from them.
+        WorkoutService.Live pl = WorkoutService.LIVE;
+        endedRounds = -1; endedRoundsOf = 0;
+        if (pl.pRounds > 0) {
+            long pausedNow = pl.pausedAt > 0 ? Math.max(0, System.currentTimeMillis() - pl.pausedAt) : 0;
+            long ran = SystemClock.elapsedRealtime() - pl.pStartedAt - pausedNow;
+            int done = IntervalFlow.roundsDone(ran, pl.pRounds, pl.pWork, pl.pRest);
+            if (done < pl.pRounds) { endedRounds = done; endedRoundsOf = pl.pRounds; }
+        }
         WorkoutService.end(this);
         if (WorkoutService.LIVE.endedAt == 0) WorkoutService.LIVE.endedAt = System.currentTimeMillis();
         showCardioDone();
@@ -1372,6 +1384,7 @@ public class MainActivity extends ComponentActivity {
             e.put("endedAt", end);
             e.put("movingMs", Math.max(0, end - l.startedAt - l.pausedMs));
             e.put("effort", effort);
+            if (endedRounds >= 0 && endedRoundsOf > 0) { e.put("rounds", endedRounds); e.put("roundsOf", endedRoundsOf); }
             if (zone > 0) e.put("zone", zone);
             if (l.steps >= 0) e.put("steps", l.steps);
             if (l.distanceM >= 0) e.put("distanceM", Math.round(l.distanceM));
@@ -1547,7 +1560,7 @@ public class MainActivity extends ComponentActivity {
         String aim = PhoneTimer.target(t);
         for (String c : PhoneTimer.controls(t, PhoneTimer.at(t, PhoneLink.phoneNow(this)))) small(timerControls, c, v -> {
             sendTimer(PhoneTimer.commandOf(c), null, null, 0, aim);
-            if ("Log session".equals(c)) toast("Finish logging it on your phone");
+            if ("Log session".equals(c) || "End and log".equals(c)) toast("Finish logging it on your phone");
         });
         space(30);
         unlockedUntil = 0;

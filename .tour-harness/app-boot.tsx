@@ -99,6 +99,9 @@ function weighHistory() {
   return rows
 }
 const SETUP_TYPO = new URLSearchParams(location.search).has('setup-typo')
+// ?knee-injury: a knee on the injuries list (an INPUT), so Profile's Injuries & health sheet has one ticked, for
+// verify:tester-shot-mask (the report picture must leave that sheet out).
+const KNEE_INJURY = new URLSearchParams(location.search).has('knee-injury')
 
 // ?clear-storage: a phone with nothing kept from an earlier visit, wiped HERE, before anything of the app's runs, so a
 // page the driver just left cannot write into it afterwards.
@@ -156,6 +159,7 @@ const profileRow = {
   conditioning_preference: NO_CARDIO ? 'avoid' : 'tolerate', created_at: created,
   bmr: 1800, tdee: 2500, calorie_target: 2700, protein_g: 160, carbs_g: 320, fat_g: 80,
   ...(SETUP_TYPO ? { weight_kg: 187 } : {}),
+  ...(KNEE_INJURY ? { injuries: ['knee'] } : {}),
 }
 
 // The plan the app's own generator makes for this profile, seeded so a re-run is comparable.

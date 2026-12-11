@@ -12170,6 +12170,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         </button>
         <Textarea
           ref={composerRef}
+          data-tester-shot-mask
           value={input}
           onChange={e => setInput(e.target.value)}
           onKeyDown={handleKeyDown}

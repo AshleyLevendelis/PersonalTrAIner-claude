@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { useTimers, ROUND_LEAD_IN_SECONDS } from '@/hooks/useTimers'
 import { FIELD, roundPhaseOf, formatRemaining } from '@/components/timers/round-phase'
 import {
-  roundSubline, roundHeadline, roundDoneLabel, roundStyleOf, roundLogSummary,
+  roundSubline, roundHeadline, roundDoneLabel, roundStyleOf, roundLogSummary, roundEndedEarlySummary,
   describeRoundPreset, protocolNameOf, presetForConfig, secondsPhrase,
   totalRoundSeconds, leadInMsOf, sessionRoundNumber, sessionTotalRounds,
   type RoundConfig, type RoundLogSummary,
@@ -110,6 +110,16 @@ export function RoundCard({ live, idleConfig, onLogSession, hero = false, onOpen
   const primaryLabel = phase === 'done'
     ? (onLogSession ? 'Log session' : 'Done')
     : timers.running ? 'Pause' : 'Resume'
+
+  // END AND LOG (his report 11 Dec 2026): once a round counts, a round paused or running can be ended and logged as
+  // what was done ("4 of 5 rounds"), down the same road Log session takes. Never before a round counts, never offered
+  // where nothing can log it.
+  const canEndEarly = !!onLogSession && (phase === 'work' || phase === 'rest')
+    && !!roundEndedEarlySummary(config, timers.roundElapsedMs)
+  const onEndEarly = () => {
+    const summary = timers.endRoundEarly()
+    if (summary && onLogSession) onLogSession(summary)
+  }
 
   const onPrimary = () => {
     if (phase === 'done') {
@@ -297,25 +307,39 @@ export function RoundCard({ live, idleConfig, onLogSession, hero = false, onOpen
             >
               {primaryLabel}
             </button>
+            {canEndEarly && (
+              <button
+                type="button"
+                data-round-end-early
+                onClick={onEndEarly}
+                className="shrink-0 font-medium"
+                style={{ height: 44, padding: '0 12px', borderRadius: 12, border: '1px solid var(--hairline)', background: 'transparent', color: 'var(--text-tertiary)', fontSize: '0.875rem' }}
+              >
+                End and log
+              </button>
+            )}
             <button
               type="button"
+              data-round-card-reset
               onClick={() => timers.reset()}
-              className="font-medium"
-              style={{ height: 44, padding: '0 16px', borderRadius: 12, border: '1px solid var(--hairline)', background: 'transparent', color: 'var(--text-tertiary)', fontSize: '0.875rem' }}
+              className="shrink-0 font-medium"
+              style={{ height: 44, padding: canEndEarly ? '0 12px' : '0 16px', borderRadius: 12, border: '1px solid var(--hairline)', background: 'transparent', color: 'var(--text-tertiary)', fontSize: '0.875rem' }}
             >
               Reset
             </button>
           </>
         )}
+        {/* ONE ICON WHEN END AND LOG IS THERE: four labelled buttons do not fit a phone's card, and the label is spoken. */}
         <button
           type="button"
           data-round-card-fullscreen
+          aria-label={canEndEarly ? 'Full screen' : undefined}
           onClick={() => { if (!live) timers.startRound(config); timers.setRoundFullScreen(true) }}
-          className="flex items-center gap-1.5 font-medium"
-          style={{ height: 44, padding: '0 14px', borderRadius: 12, border: 0, background: 'var(--surface-raised)', color: 'var(--text-tertiary)', fontSize: '0.875rem' }}
+          className="flex shrink-0 items-center justify-center gap-1.5 font-medium"
+          style={{ height: 44, minWidth: 44, padding: canEndEarly ? 0 : '0 14px', borderRadius: 12, border: 0, background: 'var(--surface-raised)', color: 'var(--text-tertiary)', fontSize: '0.875rem' }}
         >
           <Maximize2 className="size-3.5" aria-hidden />
-          Full screen
+          {!canEndEarly && 'Full screen'}
         </button>
       </div>
       {note && <p data-round-card-note className="mt-3 text-[0.71875rem] leading-[1.4] text-muted-foreground">{note}</p>}

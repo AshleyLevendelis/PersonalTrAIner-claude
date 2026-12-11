@@ -19,7 +19,7 @@ import { getAppNow } from '@/lib/dev-clock'
 import { setChatPrefill } from '@/lib/chat-prefill-store'
 import { tabHash } from '@/lib/app-route'
 import { plannedRoundsOf } from '@/lib/planned-rounds'
-import { blockShape, roundLogSummary, type RoundConfig } from '@/lib/timer-engine'
+import { blockShape, roundLogSummary, type RoundConfig, type RoundLogSummary } from '@/lib/timer-engine'
 // Loaded only when a walk with a start is on screen: most days have none, and the main download stays small.
 const RouteMap = lazyWithReload(() => import('@/components/RouteMap').then(m => ({ default: m.RouteMap })), { ambient: true })
 
@@ -808,8 +808,9 @@ export function logPlannedTimed(args: { profileId: string; date: string; planned
   return !!view
 }
 
-export function logPlannedRound(args: { profileId: string; date: string; planned: { activity: string; targetRpe?: number }; config: RoundConfig; effort: EffortKey }): boolean {
-  const summary = roundLogSummary(args.config)
+export function logPlannedRound(args: { profileId: string; date: string; planned: { activity: string; targetRpe?: number }; config: RoundConfig; effort: EffortKey; summary?: RoundLogSummary }): boolean {
+  // Ended early: what was done ("4 of 5 rounds · ..." in the note, the minutes actually run), else the whole round.
+  const summary = args.summary ?? roundLogSummary(args.config)
   const view = saveCardioLog({
     userId: args.profileId,
     date: args.date,

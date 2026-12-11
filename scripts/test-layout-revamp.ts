@@ -106,7 +106,7 @@ console.log('\n3. Home\'s finished day')
     && branches.length === 7 && branches.filter(b => b !== 'nextUp').every(b => !/(^|[^!])\bdone\b/.test(b))
     && /\{nextUp && todayLift && <><span data-testid="home-session-glance">\{todayLift\}<\/span>/.test(own), { branches })
   check('...and offers the summary only when there is one',
-    /onSummary=\{card \? \(\) => setSummaryOpen\(true\) : undefined\}/.test(dash) && /\{onSummary && \([\s\S]{0,200}data-home-summary/.test(hero) && /\{done && \([\s\S]{0,900}\{onSummary && \(/.test(hero))
+    /onSummary=\{card \? \(\) => setSummaryOpen\(true\) : undefined\}/.test(dash) && /\{onSummary && \([\s\S]{0,200}data-home-summary/.test(hero) && /\{done && \([\s\S]{0,1100}\{onSummary && \(/.test(hero))
   const store = new Map<string, string>()
   ;(globalThis as unknown as { localStorage: Storage }).localStorage = {
     getItem: k => store.get(k) ?? null, setItem: (k, v) => { store.set(k, String(v)) }, removeItem: k => { store.delete(k) },

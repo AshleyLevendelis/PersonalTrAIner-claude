@@ -3,7 +3,7 @@ import type { TrainingWeekDay } from '@/hooks/useTrainingWeek'
 import { splitLoadDisplay } from './load-prescription'
 import { prescribedDose, groupExercises, mainLiftGroupIndex } from './session-derive'
 import { dayLengthParts, isMovementPrepRow } from './session-duration'
-import { sessionSetCount } from './session-count'
+import { dayShortOfPlan, sessionSetCount } from './session-count'
 import { dayHasSession } from './day-verbs'
 
 // ---------------------------------------------------------------------------
@@ -144,7 +144,9 @@ export function weekDayRow(day: TrainingWeekDay, unloadedLabelFor: (ex: Exercise
   if ((session.exercises?.length ?? 0) === 0 && session.plannedActivity) {
     return {
       kind: 'recovery', date: day.date, dayName: day.dayName, title: session.focus || 'Active recovery',
-      line: session.plannedActivity.activity, minutes: session.plannedActivity.duration, sets: 0, done, status,
+      // ENDED EARLY (11 Dec 2026): "Assault Bike Rounds · 4 of 5 rounds", the day's one count (dayShortOfPlan).
+      line: [session.plannedActivity.activity, done ? dayShortOfPlan(session, day.workingLogs, day.cardioLogs) : null].filter(Boolean).join(' · '),
+      minutes: session.plannedActivity.duration, sets: 0, done, status,
     }
   }
   const main = weekMainLift(session)

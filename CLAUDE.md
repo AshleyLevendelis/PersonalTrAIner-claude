@@ -791,6 +791,12 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   workout with timer built in", "even optional cardio on rest days"): rounds on the round timer (read from his own words,
   the coach's reply, or the session's note when they fit), minutes on a countdown tagged with the session; the minutes it
   ran are logged under the session's name. `test:planned-rounds`, `verify:planned-rounds` G-I
+- **A round ended before its last round is logged as what was done** (his report 11 Dec 2026; the lead's UX, the rule CSCS
+  mine): "End and log" beside Resume and Reset once a round counts (a work interval counts at half its work or more),
+  paused or running, card, full screen and the watch; minutes are the time run (no countdown, no pause); the same log
+  road as Log session; the note and every screen say "4 of 5 rounds" (`dayShortOfPlan`). A watch save at 0 rounds is extra
+  cardio, never the session; the day stays due (the lead's ruling). `test:round-end-early`,
+  `verify:round-end-early`, `test:watch-flow`. Needs a phone and watch rebuild for the watch's half
 - **Cardio days a week: his ruling 24 Nov 2026, "A, build it"** (over coach only and Profile only): setup asks someone who
   loves cardio how many (0-3), Profile asks anyone; they take training days from lifting down to two (CSCS, mine), one
   intervals / one steady / two intervals at three, low impact by feel, a health condition capped at RPE 7, and count as
@@ -1949,6 +1955,15 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   "New Plan" while its owner is active. `test:rls-local` §13, `test:report-email` §9, `verify:app-boot`. Needs migration
   20261126130000, the `report-email` deploy, Resend allowed to send to any address (a verified domain), then the Vault
   secret `inactive_warning_ready` = yes (until then nobody with an email is warned or deleted)
+- **Every tester report is also a GitHub issue: his ruling 11 Dec 2026, "Auto to GitHub"**: the bug button, an exercise's
+  "Report a problem", the meal flag and a reported coach reply each become one issue in this repo (label
+  `tester-report`), with the screenshot on branch `tester-reports-media`; never twice, never personal data (account
+  hashed, no email, no name, no typed value), never at the cost of the report. Look for open `tester-report` issues at
+  the start of a session. `test:report-issue`. Needs migration 20261211120000, the two `GITHUB_REPORTS_*` secrets and
+  the `report-email` deploy
+  **And the copy lives as long as the report: his ruling 11 Dec 2026, "Same rules"**: deleted with the account or at a
+  year old, the issue is deleted and the picture taken out of a rebuilt `tester-reports-media` (a nightly purge from a
+  queue every deletion fills). `test:rls-local` §15, `test:report-issue` §8
 - **Tester data is kept 90 days (activity) and 1 year (reports): his ruling 26 Nov 2026** (over 30 days and over a year for
   everything): a nightly clean-up only the database can run. `test:rls-local` §12. Needs migration 20261126120000
 ### His rulings of 11 Dec 2026, the coaching rulebook (`docs/research/coaching-rulebook-2026-12-10.md`)

@@ -40,7 +40,8 @@ import { mealSections } from '@/lib/meal-sections'
 import { SLOT_ORDER, SLOT_LABEL } from '@/components/MealPlan'
 import type { PoolOption } from '@/lib/meal-generation'
 import { TrainerNudge, type TrainerNudgeProps } from '@/components/TrainerNudge'
-import { sessionSetCount } from '@/lib/session-count'
+import { sessionRoundCount, sessionSetCount } from '@/lib/session-count'
+import { roundsOfLine } from '@/lib/rounds-of'
 import { readSessionSummary } from '@/lib/session-summary-store'
 import { readingFor } from '@/lib/pr-engine'
 import { dayNameOf } from '@/lib/session-move'
@@ -1122,6 +1123,10 @@ export function SessionHero({ status, data, week, sessionGlance, done, minutes, 
   onDelete?: () => void
 }) {
   const weekCount = `${week.sessionsDone} of ${week.sessionsPlanned} session${week.sessionsPlanned === 1 ? '' : 's'} done`
+  // A PLANNED ROUND SESSION ENDED EARLY (11 Dec 2026): "4 of 5 rounds", the day's one count, where Home says it is done.
+  const todayCell = week.days.find(d => d.date === data.today)
+  const roundCount = sessionRoundCount(todayCell?.session, todayCell?.cardioLogs)
+  const roundsShort = roundCount && roundCount.logged < roundCount.planned ? roundsOfLine(roundCount.logged, roundCount.planned) : null
   const ordinal = sessionOrdinal(week.days, data.today)
   const nextOrdinal = nextUp?.date ? sessionOrdinal(week.days, nextUp.date) : null
   const started = (status === 'in_progress' || done) && !nextUp
@@ -1168,7 +1173,7 @@ export function SessionHero({ status, data, week, sessionGlance, done, minutes, 
     )
     // The length only before a session starts (never while the plan is unknown: that branch is above).
     right = done
-      ? <span className="font-semibold text-primary-text">Done ✓</span>
+      ? <span className="font-semibold text-primary-text" data-testid="home-session-done">{roundsShort ? `Done ✓ · ${roundsShort}` : 'Done ✓'}</span>
       : status === 'not_started'
         ? data.session.sessionLength && <span data-testid="home-session-length">{data.session.sessionLength}</span>
         : data.session.minutesLeft != null && `~${data.session.minutesLeft} min left`
@@ -1241,7 +1246,7 @@ export function SessionHero({ status, data, week, sessionGlance, done, minutes, 
           <p className="min-w-0 tabular-nums text-[0.71875rem] text-muted-foreground" data-home-done-stats>
             {nextUp && <span className="font-semibold text-primary-text">✓ Today · {data.session.focus ?? 'Session'} · </span>}
             {nextUp && todayLift && <><span data-testid="home-session-glance">{todayLift}</span> · </>}
-            {minutes != null ? `${minutes} min` : '—'} · {setsLogged}/{setsPlanned} sets · <span className={prCount > 0 ? 'glow-mint text-primary-text' : ''} data-home-pr={prCount > 0 ? '' : undefined}>{prCount} PR{prCount === 1 ? '' : 's'}{topPr ? ` · ${topPr}` : ''}</span>
+            {minutes != null ? `${minutes} min` : '—'} · {roundsShort ? <span data-testid="home-done-rounds">{roundsShort}</span> : `${setsLogged}/${setsPlanned} sets`} · <span className={prCount > 0 ? 'glow-mint text-primary-text' : ''} data-home-pr={prCount > 0 ? '' : undefined}>{prCount} PR{prCount === 1 ? '' : 's'}{topPr ? ` · ${topPr}` : ''}</span>
           </p>
           {onSummary && (
             <button type="button" onClick={onSummary} className="hit-slop-44 shrink-0 text-[0.6875rem] font-semibold text-text-tertiary" data-home-summary>
