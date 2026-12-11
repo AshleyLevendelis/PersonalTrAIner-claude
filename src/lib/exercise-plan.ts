@@ -1962,6 +1962,8 @@ function stageTimeCap(
   namedPatterns: readonly string[] = [],
   /** At 20-30 the session's pairs (shortSessionPairs) are counted before anything is cut. */
   duration?: SessionDuration,
+  /** The day's name: Phase 4 never removes the last of what it promises (dayHoldsDefiningWork). */
+  focus?: string,
 ): { entry: ExerciseEntry; sets: number; reps: string; rest: string; restSeconds: number }[] {
   let estimated = estimateSessionDuration(dayExercises.map(e => ({ entry: e.entry, sets: e.sets, reps: e.reps, restSeconds: e.restSeconds })))
 
@@ -2096,6 +2098,9 @@ function stageTimeCap(
     const removeIdx = trimVictimIndex(entriesNow, i =>
       dayExercises[i].entry.mechanics_tier !== 'cardio' &&
       !protectedNames.has(dayExercises[i].entry.name) &&
+      // ...nor what the day's name promises (11 Dec 2026: a low-recovery Shoulders & Abs day lost its shoulder work
+      // here, the scorer's day_label_mismatch; dayHoldsDefiningWork is the scorer's and the generator's one question).
+      (focus == null || dayHoldsDefiningWork(focus, entriesNow.filter((_, j) => j !== i))) &&
       !isStructuralSlot(entriesNow, i), namedPatterns)
     if (removeIdx < 0 || trainingSlotCount(entriesNow) <= 3) break
     const removed = dayExercises.splice(removeIdx, 1)[0]
@@ -6841,10 +6846,9 @@ export function generateExercisePlan(profile: UserProfile, exclusions: string[] 
   const trainingStyle: TrainingStyle = profile.training_style || 'hybrid'
   const styleConfig = STYLE_CONFIGS[trainingStyle]
   const duration = profile.session_duration_preference || '45-60'
-  // Selection sizes to the whole session (11 Dec 2026: sizing it to workBudgetSeconds made the time cap drop the work a
-  // day's name promises, a Shoulders & Abs day's shoulder work; the low-recovery week trim does the reduction instead,
-  // and asks the day's name first).
-  const totalBudgetSeconds = getDurationBudgetSeconds(duration)
+  // The work is sized to workBudgetSeconds (low recovery: three quarters, the rest optional); the warm-up is reserved
+  // from the whole session. (Without it his own low-recovery week went back to 2-set rows: measured 11 Dec 2026.)
+  const totalBudgetSeconds = workBudgetSeconds(profile)
   // Hold time back for the warm-up BEFORE exercises are allocated. Adding a
   // warm-up after the fact would push every session past the length the user
   // told us they have.
@@ -6984,7 +6988,7 @@ export function generateExercisePlan(profile: UserProfile, exclusions: string[] 
 
     // STAGE 5: Time-cap optimization per day
     const preTimeCapNames = new Set(daySlots.map(s => s.entry.name))
-    const optimized = stageTimeCap(daySlots, budgetSeconds, trainingStyle, policy, trace, requiredNames, namedSlotOrder(trackFocus, trainingStyle), duration)
+    const optimized = stageTimeCap(daySlots, budgetSeconds, trainingStyle, policy, trace, requiredNames, namedSlotOrder(trackFocus, trainingStyle), duration, trackFocus)
     // stageTimeCap's Phase 4 can drop an exercise outright under duration
     // pressure — that name was already added to weeklyUsed/allSelectedNames
     // above, on the assumption it was staying. Left uncleared, it becomes a
