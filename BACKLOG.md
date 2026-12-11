@@ -2,6 +2,27 @@
 
 Newest first. One line each.
 
+- [x] **REPORT ISSUES, THE LEAD'S REVIEW, 11 DEC 2026 (Builder R1), AND HIS RULING "Same rules".** A report's GitHub copy
+  and picture now live as long as the report: an AFTER DELETE trigger on both report tables (so the prune, Profile's
+  delete, delete_my_account and the inactive-account job, all by cascade, cannot forget it) queues the report id and
+  issue number in `report_issue_deletions` (no personal data, RLS with no policy); a nightly `report-email` run
+  (`purge_issues`, 03:47 UTC) deletes the issue (GraphQL deleteIssue; if refused, it is closed and blanked and stays
+  queued) and rebuilds `tester-reports-media` as ONE fresh orphan commit without the picture and marker, force-moved
+  (re-read first; a branch that moved is rebuilt again). GitHub may keep the unreferenced objects briefly before
+  collecting them; nothing points to them. Review fixes: the picture leaves out passwords, email boxes, data-no-log,
+  the chat box and Profile's private sheets (body, goal, injuries & health, allergies, memories, the stat strip), and
+  the account sheet takes no picture; a tap on those is "tapped a Profile control" (a `private` flag plus a keyword net
+  for older events); record ids become `<id>`; errors keep their first sentence and lose JSON; screen, version and
+  device are scrubbed; the tester's words are inert markdown (fences, HTML, @mentions); a name that cannot be read
+  holds the issue ("names unavailable"), never cached empty in the backfill; 503 when neither email nor GitHub is set
+  up; the GitHub step runs after the answer (EdgeRuntime.waitUntil); the claim is released on every failure road, a
+  claim with no number over ten minutes old is retaken after looking for an issue with the report's id; only GitHub's
+  "file exists" 422 counts as claimed or stored; 409s retried with backoff; a 5xx that made the issue is found, not
+  refiled; an unwritten number is logged; the area and reason words come from the email's one table.
+  `test:report-issue` 97 checks, 60 mutations, 60 caught (three needed a sharper fixture or check first: a private tap
+  whose label was also a keyword, an "other" 422 indistinguishable by result, a rebuild failure only ever thrown);
+  `test:rls-local` §15 runs the trigger by every road. NOT PROVEN LIVE: whether a fine-grained token may delete issues
+  (GitHub may require the owner's admin right; the fallback blanks and keeps it queued, said in the log).
 - [x] **EVERY TESTER REPORT ALSO BECOMES A GITHUB ISSUE, 11 DEC 2026 (Builder R1; his ruling "Auto to GitHub").** The
   four report routes (the bug button, "Report a problem" on an exercise, the meal flag, a reported coach reply) were
   saved and emailed to an inbox no build session can read, so none had reached us. `report-email`, AFTER its email step

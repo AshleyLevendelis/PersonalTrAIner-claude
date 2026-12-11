@@ -51,21 +51,26 @@ async function main() {
   const todo = all.filter(x => !x.row.github_issue)
   console.log(`${all.length} reports, ${all.length - todo.length} already have an issue, ${todo.length} to file.\n`)
 
+  // A name that could not be read is NOT cached: null means "try again", and the issue waits rather than going out
+  // with the name possibly in it.
   const names = new Map<string, string[]>()
-  const readNames = async (id: string) => {
-    if (!names.has(id)) {
-      const r = await fetch(`${base}/rest/v1/fitness_profiles?select=*&id=eq.${encodeURIComponent(id)}`, { headers: db })
-      const rows = r.ok ? ((await r.json()) as { display_name?: string | null }[]) : []
-      names.set(id, rows[0]?.display_name ? [rows[0].display_name] : [])
-    }
-    return names.get(id)!
+  const readNames = async (id: string): Promise<string[] | null> => {
+    if (names.has(id)) return names.get(id)!
+    const r = await fetch(`${base}/rest/v1/fitness_profiles?select=*&id=eq.${encodeURIComponent(id)}`, { headers: db }).catch(() => null)
+    if (!r || !r.ok) return null
+    const rows = (await r.json()) as { display_name?: string | null }[]
+    const got = rows[0]?.display_name ? [rows[0].display_name] : []
+    names.set(id, got)
+    return got
   }
 
   let filed = 0, skipped = 0, failed = 0
   for (const { kind, row } of todo) {
     if (!FILE) {
       const owner = (kind === 'coach_reply' ? row.user_id : row.profile_id) ?? ''
-      const issue = buildIssue(kind, row, { accountHash: owner ? (await sha256Hex(owner)).slice(0, 10) : 'unknown', names: owner ? await readNames(owner) : [] })
+      const who = owner ? await readNames(owner) : []
+      if (who == null) { console.log(`  would wait: ${row.created_at} ${row.id}  (the name could not be read)`); continue }
+      const issue = buildIssue(kind, row, { accountHash: owner ? (await sha256Hex(owner)).slice(0, 10) : 'unknown', names: who })
       console.log(`  would file: ${row.created_at} ${row.id}  ${issue ? `"${issue.title}" [${issue.labels.join(', ')}]` : '(not a report: skipped)'}`)
       continue
     }
@@ -92,7 +97,7 @@ async function main() {
     })
     if (r.result === 'filed') filed++; else if (r.result === 'failed') failed++; else skipped++
     const detail = r.result === 'filed' ? ` #${r.issue}${WRITE_BACK ? (r.recorded ? ', number written to the row' : ', number NOT written (is the migration applied?)') : ''}`
-      : r.result === 'already filed' ? (r.issue ? ` #${r.issue}` : ' (claimed earlier but no issue number: check the media branch)')
+      : r.result === 'already filed' ? (r.issue ? ` #${r.issue}` : '')
       : ` (${r.why})`
     console.log(`  ${row.created_at} ${row.id}: ${r.result}${detail}`)
     await new Promise(res => setTimeout(res, 1500)) // GitHub asks for a pause between content-creating calls

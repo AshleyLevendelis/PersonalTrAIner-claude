@@ -361,6 +361,9 @@ type ProfileSheet =
   | 'tone' | 'remembers' | 'appearance' | 'reminders' | 'account' | 'health' | 'testing'
   | 'activity' | 'numbers' | 'pause' | 'heart' | 'watchdata' | 'watch' | 'phoneapp'
 
+/** Sheets whose contents a tester's report never shows: body, health, allergies, memories, the account. */
+const PRIVATE_SHEETS = new Set<string>(['body', 'goal', 'injuries', 'allergies', 'remembers', 'account'])
+
 const SHEET_TITLE: Record<ProfileSheet, string> = {
   body: 'Height & weight', goal: 'Goal', injuries: 'Injuries & health',
   schedule: 'Schedule', equipment: 'Equipment', lifts: 'Known lifts', style: 'Style & recovery', exavoid: 'Exercises to avoid',
@@ -2371,7 +2374,16 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
         )}
 
         {sheet ? (
-          <div ref={sheetTopRef} className="space-y-4" data-profile-sheet={sheet}>
+          <div
+            ref={sheetTopRef}
+            className="space-y-4"
+            data-profile-sheet={sheet}
+            // A TESTER'S REPORT NEVER CARRIES THESE (11 Dec 2026, the lead's review of reports-as-issues): body, health,
+            // allergies, memories and the account are left out of a report's picture and its taps read generically;
+            // the account sheet takes no picture at all (TesterReport's captureScreen, tester-log's tap).
+            data-tester-private={PRIVATE_SHEETS.has(sheet) ? '' : undefined}
+            data-tester-no-picture={sheet === 'account' ? '' : undefined}
+          >
             <h2 className="text-[1.375rem] font-bold tracking-[-.02em]">{SHEET_TITLE[sheet]}</h2>
             {sheetBody(sheet)}
           </div>
@@ -2399,7 +2411,7 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
             {/* THE STAT STRIP (2d): weight now, the goal weight, the day's
                 calories. A number the app does not have is a dash, never a
                 guess. */}
-            <div className="grid grid-cols-3" style={{ borderTop: '1px solid var(--hairline)', borderBottom: '1px solid var(--hairline)' }} data-profile-stats>
+            <div className="grid grid-cols-3" style={{ borderTop: '1px solid var(--hairline)', borderBottom: '1px solid var(--hairline)' }} data-profile-stats data-tester-private>
               {[
                 { key: 'now', value: nowKg != null ? String(nowKg) : '—', label: 'kg now' },
                 { key: 'goal', value: goalKg != null ? String(goalKg) : '—', label: 'kg goal' },

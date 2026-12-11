@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { handleReportEmail } from "../_shared/report-email.ts";
-import { fileReportIssue, sha256Hex } from "../_shared/report-issue.ts";
+import { fileReportIssue, purgeReportIssues, sha256Hex, type DeletionRow } from "../_shared/report-issue.ts";
 
 // ---------------------------------------------------------------------------
 // report-email — a reported coach reply, emailed to Ashley (his request 22 Nov 2026); since 25 Nov 2026 also each tester
@@ -55,16 +55,47 @@ function issueDeps() {
       const r = await fetch(`${base}/rest/v1/${table}?id=eq.${encodeURIComponent(id)}`, {
         method: "PATCH", headers: { ...db, "Content-Type": "application/json", Prefer: "return=minimal" }, body: JSON.stringify({ github_issue: issue }),
       });
+      if (!r.ok) console.log(`report-email: issue #${issue} filed, but its number was not written to ${table} (${r.status})`);
       return r.ok;
     },
+    // A failed read is null ("wait"), never [] ("no name"): an issue never goes out with a name that could not be checked.
     readNames: async (profileId: string) => {
-      if (!base || !key) return [];
+      if (!base || !key) return null;
       const r = await fetch(`${base}/rest/v1/fitness_profiles?select=*&id=eq.${encodeURIComponent(profileId)}`, { headers: db });
-      if (!r.ok) return [];
+      if (!r.ok) return null;
       const rows = await r.json() as { display_name?: string | null }[];
       return rows[0]?.display_name ? [rows[0].display_name] : [];
     },
   };
+}
+
+function issueReady(): boolean {
+  return !!Deno.env.get("GITHUB_REPORTS_TOKEN") && !!Deno.env.get("GITHUB_REPORTS_REPO");
+}
+
+// Supabase's edge runtime keeps a promise handed to EdgeRuntime.waitUntil running after the response is sent.
+const edgeRuntime = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime;
+const waitUntil = edgeRuntime?.waitUntil ? (p: Promise<unknown>) => edgeRuntime.waitUntil!(p) : null;
+
+// THE NIGHTLY PURGE (his ruling 11 Dec 2026, "Same rules"): every report deleted since (its account deleted, or a year
+// old) is in report_issue_deletions; its issue and picture go, and a row is removed only once both are gone.
+async function purgeQueued(): Promise<{ status: number; result: string }> {
+  const base = Deno.env.get("SUPABASE_URL") ?? "";
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  if (!base || !key) return { status: 503, result: "not set up" };
+  const db = { apikey: key, Authorization: `Bearer ${key}` };
+  const r = await fetch(`${base}/rest/v1/report_issue_deletions?select=*&order=queued_at.asc&limit=200`, { headers: db });
+  if (!r.ok) return { status: 502, result: `could not read the deletion queue (${r.status})` };
+  const rows = await r.json() as DeletionRow[];
+  if (!rows.length) return { status: 200, result: "nothing to delete" };
+  const { outcomes, media } = await purgeReportIssues(rows, issueDeps());
+  for (const o of outcomes) {
+    const at = `${base}/rest/v1/report_issue_deletions?id=eq.${encodeURIComponent(String(o.id))}`;
+    if (o.done) await fetch(at, { method: "DELETE", headers: db });
+    else await fetch(at, { method: "PATCH", headers: { ...db, "Content-Type": "application/json", Prefer: "return=minimal" }, body: JSON.stringify({ last_error: o.result }) });
+  }
+  const done = outcomes.filter(o => o.done).length;
+  return { status: 200, result: `${done} of ${outcomes.length} deleted; ${media}${done < outcomes.length ? `; still queued: ${outcomes.filter(o => !o.done).map(o => o.result).join("; ")}` : ""}` };
 }
 
 Deno.serve(async (req) => {
@@ -91,7 +122,11 @@ Deno.serve(async (req) => {
       });
       return r.ok ? await r.json() : null;
     },
-    fileIssue: (kind, record) => fileReportIssue(kind, record, issueDeps()),
+    // Only when GitHub is set up, so a report with neither email nor GitHub set up is still "not set up" (503).
+    fileIssue: issueReady() ? (kind, record) => fileReportIssue(kind, record, issueDeps()) : undefined,
+    // The GitHub step runs after the database has its answer (Supabase's background tasks), so pg_net never waits on it.
+    defer: waitUntil ? (work) => waitUntil(work) : undefined,
+    purgeIssues: issueReady() ? purgeQueued : undefined,
   });
   console.log(`report-email: ${result}`);
   return new Response(JSON.stringify({ result }), { status, headers: { "Content-Type": "application/json" } });

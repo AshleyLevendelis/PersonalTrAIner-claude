@@ -44,10 +44,29 @@ export function areaForScreen(screen: string): ReportArea {
 
 const SHOT_MAX = 900_000
 
+// WHAT A REPORT'S PICTURE NEVER SHOWS (11 Dec 2026, the lead's review of reports-as-issues: "typed words are never
+// copied" must be true of the picture too). Left out of the picture: passwords, email boxes, anything marked
+// data-no-log, the chat's message box (data-tester-shot-mask), and Profile's private sheets (data-tester-private).
+// The account sheet takes no picture at all (data-tester-no-picture).
+export function isPrivateForShot(el: Element): boolean {
+  if (el.hasAttribute('data-no-log') || el.hasAttribute('data-tester-private') || el.hasAttribute('data-tester-shot-mask')) return true
+  if (el.tagName === 'INPUT') {
+    const type = ((el as HTMLInputElement).type || '').toLowerCase()
+    const ac = (el.getAttribute('autocomplete') || '').toLowerCase()
+    if (type === 'password' || type === 'email' || /password|email|username|one-time-code|cc-/.test(ac)) return true
+  }
+  return false
+}
+
+export function pictureForbidden(): boolean {
+  return typeof document !== 'undefined' && !!document.querySelector('[data-tester-no-picture]')
+}
+
 /** A JPEG of what is on screen now, or null. Never throws, never takes more than six seconds. */
 export async function captureScreen(): Promise<string | null> {
   const test = (globalThis as { __testerScreenshotForTest?: () => Promise<string | null> }).__testerScreenshotForTest
   if (test) return test()
+  if (pictureForbidden()) return null
   try {
     const { toJpeg } = await import('html-to-image')
     const shoot = (quality: number, pixelRatio: number) => toJpeg(document.body, {
@@ -56,7 +75,7 @@ export async function captureScreen(): Promise<string | null> {
       canvasWidth: window.innerWidth, canvasHeight: window.innerHeight,
       style: { transform: `translate(${-window.scrollX}px, ${-window.scrollY}px)` },
       backgroundColor: getComputedStyle(document.body).backgroundColor || '#111',
-      filter: n => !(n instanceof Element && n.hasAttribute('data-tester-no-shot')),
+      filter: n => !(n instanceof Element && (n.hasAttribute('data-tester-no-shot') || isPrivateForShot(n))),
     })
     const timeout = new Promise<null>(r => setTimeout(() => r(null), 6000))
     let shot = await Promise.race([shoot(0.6, 1), timeout])

@@ -212,6 +212,9 @@ function installTesterLog(): void {
       recordTesterEvent('tap', {
         label: clip(el.getAttribute('aria-label') || el.textContent || el.getAttribute('title') || '', 80),
         testid: el.getAttribute('data-testid') || undefined,
+        // A control on a private Profile sheet (health, weight, allergies, account): the report's issue says only that
+        // a Profile control was tapped (report-issue.ts). The database keeps the label, as before.
+        private: el.closest('[data-tester-private]') ? true : undefined,
       })
     }, true)
     document.addEventListener('input', e => {

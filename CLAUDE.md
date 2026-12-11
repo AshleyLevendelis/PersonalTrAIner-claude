@@ -1955,6 +1955,9 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   hashed, no email, no name, no typed value), never at the cost of the report. Look for open `tester-report` issues at
   the start of a session. `test:report-issue`. Needs migration 20261211120000, the two `GITHUB_REPORTS_*` secrets and
   the `report-email` deploy
+  **And the copy lives as long as the report: his ruling 11 Dec 2026, "Same rules"**: deleted with the account or at a
+  year old, the issue is deleted and the picture taken out of a rebuilt `tester-reports-media` (a nightly purge from a
+  queue every deletion fills). `test:rls-local` §15, `test:report-issue` §8
 - **Tester data is kept 90 days (activity) and 1 year (reports): his ruling 26 Nov 2026** (over 30 days and over a year for
   everything): a nightly clean-up only the database can run. `test:rls-local` §12. Needs migration 20261126120000
 ### His report of 10 Dec 2026, phone and watch out of step (the lead's ruling: the phone is the session, the watch its remote)
