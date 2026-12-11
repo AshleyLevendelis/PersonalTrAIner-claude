@@ -1125,7 +1125,10 @@ function scoreSelection(profile: UserProfile, mesocycle: MesocycleWeek[], exclus
       violatedRules.add('short_hypertrophy_upper_starved')
       deductions.push({ rule: 'short_hypertrophy_upper_starved', weekNumber: 1, detail: `A short hypertrophy week holds ${chest} chest and ${back} back sets against ${legs} for legs` })
     }
-    if (profile.fitness_goal !== 'conditioning' && profile.fitness_goal !== 'functional' && carryDays > 1) {
+    // COMBAT STYLE ASKS FOR CARRIES ITSELF (its requiresPatterns: grip and trunk for a fighter), so its days are the
+    // style's choice, not the goal's: measured on the first grid run, all 789 flagged plans were combat. Whether four
+    // carry days suit a fighter is a question about the combat style, named in BACKLOG, not this rule's to fail.
+    if (profile.fitness_goal !== 'conditioning' && profile.fitness_goal !== 'functional' && profile.training_style !== 'combat' && carryDays > 1) {
       violatedRules.add('carries_more_than_goal_needs')
       deductions.push({ rule: 'carries_more_than_goal_needs', weekNumber: 1, detail: `Carries on ${carryDays} days of a ${String(profile.fitness_goal).replace('_', ' ')} week (at most one)` })
     }

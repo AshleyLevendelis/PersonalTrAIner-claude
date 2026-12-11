@@ -412,7 +412,10 @@ Newest first. One line each.
   for F: calibration-search, exercise-today, frozen-weeks and session-length (functional twins for carries and
   supersets), injury-rebuild, session-shape-rules 2d4 (the trim's direction; 2/2), compound-order 1a, warmup-fits-day 5b,
   push-pull-score, lighter-today, testing-week-factor (the seed found, not assumed). NOT re-mutated: the re-anchored
-  fixtures whose check logic did not change (5b, 2b, 1a). NAMED, not built: an upper/lower week's
+  fixtures whose check logic did not change (5b, 2b, 1a). THE GRID'S FIRST READ OF THE NEW CARRY RULE: 789 of 9,216
+  flagged, every one combat style, whose own requirement puts a loaded carry on most of its days (3-4 a week): the
+  style's choice, so the rule exempts combat (`test:lower-mains-alternate` 5g, 1/1). OPEN, for the lead: whether a
+  fighter on a hypertrophy or fat-loss goal needs a carry on four days a week (a combat-style question). NAMED, not built: an upper/lower week's
   chest is still one press slot at 30-60 minutes (6-7 sets a week); a true mixed upper day would fix it. (e) sim:users P4 10.5% -> 6.5% of 400 (a never-logged lift's deload is the week
   before's first-session price x 0.7). NOT MINE, traced: B2's breaches are targets inside the plan's own printed range
   (core drills printed 18-23 to 20-25, his 18 Nov "bodyweight alone not capped"); P9's are other rules overriding "Too

@@ -125,6 +125,9 @@ console.log('\n5. A short hypertrophy week feeds chest and back, and a week carr
     qa.includes('short_hypertrophy_upper_starved') && qa.includes('carries_more_than_goal_needs') &&
     !fixed.includes('short_hypertrophy_upper_starved') && !fixed.includes('carries_more_than_goal_needs'), { qa, fixed })
   check('5f. ...and the same two carry days on a functional week are not a fault', !fn.includes('carries_more_than_goal_needs'), fn)
+  // Combat style asks for carries itself (the grid's first run: all 789 flags were combat); the style's choice, not a fault.
+  const combat = rulesFor({ ...short('hypertrophy'), training_style: 'combat' } as UserProfile, qaWeek)
+  check('5g. ...nor on a combat-style week, whose style asks for them (while 5e still flags the same week for a hybrid one)', !combat.includes('carries_more_than_goal_needs') && qa.includes('carries_more_than_goal_needs'), combat)
 }
 
 console.log(`\n${ran} checks ran, ${failures} failed`)
