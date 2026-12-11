@@ -34,6 +34,7 @@
 import type { EatenDay } from './meal-store'
 import type { UserProfile } from './types'
 import { addDays } from './session-move'
+import { shortDateOf } from './day-labels'
 import { getLocalDateString } from './dev-clock'
 import { readCalorieAdjustment, onMaintenanceBreak, type CalorieAdjustment } from './calorie-adjustment'
 import { fatLossTarget, staticTDEEFor, resolveBodyMetrics, computeBMR, getStaticDailyMacros, MIN_INTAKE_KCAL } from './macro-calculator'
@@ -297,7 +298,7 @@ export function applyFatLossOption(option: FatLossOption, stored: unknown, store
 const kcal = (n: number) => Math.round(n).toLocaleString('en-GB')
 const steps = (n: number) => Math.round(n).toLocaleString('en-GB')
 const pctWeek = (r: number) => `${(Math.round(Math.abs(r) * 1000) / 10).toFixed(1)}%`
-const dayName = (date: string) => { const [y, m, d] = date.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) }
+const dayName = (date: string) => { const [y, m, d] = date.split('-').map(Number); return shortDateOf(new Date(y, m - 1, d)) }
 
 /** How much an option moves the figure he sees (0 for steps, which leave calories alone). */
 function seenMove(r: FatLossReading, o: FatLossOption): number {

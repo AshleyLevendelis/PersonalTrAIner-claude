@@ -272,8 +272,9 @@ console.log('\n1. The libraries are cached separately from the app')
   // the merged tree, so set to 544 (the lead's rule for this round: measured plus about 5).
   // MOVED 11 Dec 2026 by Builder N3 (fat-loss targets and the stall tree: Nutrition's offer, the coach's card, the
   // trend module and its store): MEASURED 541 on main 402a029 (3 left), 548 with it, so 544 -> 551 (the same 3 left).
-  headroom('a deploy re-downloads', appGzip, 551, 'kB gzipped')
-  check(`a deploy re-downloads ${appGzip} kB gzipped, under 551`, appGzip < 551, appGzip)
+  // MOVED 11 Dec 2026 by the lead (fat-loss merged with the QA walkers' fixes): MEASURED 551, so 551 -> 555.
+  headroom('a deploy re-downloads', appGzip, 555, 'kB gzipped')
+  check(`a deploy re-downloads ${appGzip} kB gzipped, under 555`, appGzip < 555, appGzip)
 }
 
 console.log('\n2. Two screens no ordinary load needs are not in it')
@@ -411,9 +412,10 @@ console.log('\n2b. The coach is not on the path to first paint')
   // MOVED 10 Dec 2026 by the round-25 integrator (Builder E15: E15 + E14 + E16 + W7 merged on main 82be4bb): MEASURED 696 on
   // the merged tree, so set to 701 (the lead's rule for this round: measured plus about 5).
   // MOVED 11 Dec 2026 by Builder N3 (same change): MEASURED 698 on main 402a029, 704 with it, so 701 -> 707.
-  headroom('first paint fetches', firstLoadGzip, 707, 'kB gzipped')
+  // MOVED 11 Dec 2026 by the lead, same merge: MEASURED 707, so 707 -> 711.
+  headroom('first paint fetches', firstLoadGzip, 711, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
-    firstLoadGzip < 707, { firstLoadGzip, files: firstLoad.map(c => c.name) })
+    firstLoadGzip < 711, { firstLoadGzip, files: firstLoad.map(c => c.name) })
   check('...and neither the coach nor the markdown renderer is among those files',
     !firstLoad.some(c => c.name.startsWith('ChatAssistant') || c.name.startsWith('vendor-markdown')),
     firstLoad.map(c => c.name))
