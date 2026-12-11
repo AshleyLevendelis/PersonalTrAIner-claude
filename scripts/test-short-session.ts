@@ -170,7 +170,7 @@ console.log('§4 Which lifts may pair')
 console.log('§5 Only at 20-30')
 const src = strip(readFileSync('src/lib/exercise-plan.ts', 'utf8'))
 ok(/if \(profile\.session_duration_preference === '20-30'\) \{\s*trimShortSessionSets\(/.test(src), 'the set trim runs only for 20-30')
-ok(/if \(duration === '20-30'\) \{\s*const isPush/.test(src), 'compound supersets only for 20-30')
+ok((src.match(/if \(duration === '20-30'\) \{[\s\S]{0,400}?shortSessionPairs\(/g) ?? []).length === 2, 'compound supersets only for 20-30, the same pairs at the labels and at the time cap')
 
 console.log(`${ran} checks ran, ${failed} failed`)
 process.exit(failed > 0 ? 1 : 0)

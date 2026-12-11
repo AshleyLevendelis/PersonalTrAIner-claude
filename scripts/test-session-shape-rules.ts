@@ -22,7 +22,7 @@ const quiet = <T,>(fn: () => T): T => {
 }
 
 const { activityCountsAsLoad, effectiveRecoveryCapacity } = await import('../src/lib/concurrent-activity')
-const { generateMesocycle, setRandomSource, resetRandomSource } = await import('../src/lib/exercise-plan')
+const { generateExercisePlan, generateMesocycle, setRandomSource, resetRandomSource } = await import('../src/lib/exercise-plan')
 const { seededRngFromKey } = await import('../src/lib/seeded-random')
 const { getExerciseEntry, getVolumeRole } = await import('../src/lib/exercise-db')
 const { rampSchemeFor, workIntensity, buildWarmup, getWarmupReserveSeconds } = await import('../src/lib/warmup')
@@ -65,6 +65,23 @@ const highPlan = gen(base({ recovery: 'high', duration: '60-90', experience: 'ad
 const weekSets = (plan: MesocycleWeek[]) => loadingWeek(plan).days.reduce((n, d) => n + d.exercises.filter(e => !isMovementPrepRow(e)).reduce((m, e) => m + e.sets, 0), 0)
 check('2c. low recovery is topped up: its accessories reach 3 sets', accessorySets(lowPlan).filter(s => s >= 3).length > accessorySets(lowPlan).length / 2, accessorySets(lowPlan))
 check('2d. ...and still sits under high recovery\'s week', weekSets(lowPlan) < weekSets(highPlan), { low: weekSets(lowPlan), high: weekSets(highPlan) })
+// LOW RECOVERY TRAINS ABOUT THREE QUARTERS (the lead's CSCS ruling, 11 Dec 2026): the scorer's own bar, 0.77 of the same
+// person's high-recovery week, on the profiles the scorer reads (week 1), at 45-60 where the count table never binds.
+const firstWeekSets = (plan: MesocycleWeek[]) => plan[0].days.reduce((n, d) => n + d.exercises.filter(e => (e as { prescription_type?: string }).prescription_type !== 'cardio').reduce((m, e) => m + (e.sets || 0), 0), 0)
+const ratioOf = (over: Record<string, unknown>, key: string) => firstWeekSets(gen(base({ recovery: 'low', ...over } as never), key)) / firstWeekSets(gen(base({ recovery: 'high', ...over } as never), key))
+// Eight people at 45-60: the trim aims each week at about 0.70 of the proxy, so most land at 0.77 or under and the median
+// at about three quarters (measured on 439 grid profiles: median 0.71, 75% at or under 0.77; the rest are held up by the
+// main lift, the prep drill, conditioning and each pattern twice a week, none of which is cut).
+const people: [Record<string, unknown>, string][] = [[{}, 'r1'], [{ experience: 'novice', goal: 'fat_loss' }, 'r2'], [{ style: 'functional', goal: 'functional' }, 'r3'], [{ experience: 'advanced' }, 'r4'],
+  [{ goal: 'conditioning' }, 'r5'], [{ style: 'bodybuilding' }, 'r6'], [{ equipment: 'home_gym' }, 'r7'], [{ experience: 'novice', style: 'combat' }, 'r8']]
+const ratios = people.map(([o, k]) => ratioOf(o, `shape|${k}`)).sort((a, b) => a - b)
+check('2d2. low recovery\'s week is about three quarters of high\'s at 45-60: median 0.77 or under, most at the scorer\'s 0.77',
+  ratios[Math.floor(ratios.length / 2)] <= 0.77 && ratios.filter(r => r <= 0.77).length >= 5, ratios.map(r => r.toFixed(2)))
+// ...by whole exercises (the plan's trace says so), and never the main lift.
+const lowTrace = quiet(() => { setRandomSource(seededRngFromKey('shape|r1')); try { return generateExercisePlan(base({ recovery: 'low' } as never)) } finally { resetRandomSource() } })
+const droppedForRecovery = lowTrace.constraint_trace.structure_adjusted.filter(t => /low recovery trains about three quarters/.test(t.reason)).map(t => t.exercise)
+check('2d3. ...by dropping whole exercises (said in the plan\'s trace), never a main lift', droppedForRecovery.length > 0
+  && droppedForRecovery.every(n => { const en = getExerciseEntry(n); return !!en && getVolumeRole(en) !== 'main' && en.mechanics_tier !== 'tier1_compound' }), droppedForRecovery)
 // THE SELECTION'S CAP, read as the median day: a later balance pass (a pull added to a pressing week, a thin day's trunk
 // work) may still add one on a day, named in the plan doc.
 const caps: [string, string, number][] = [['60-90', 'advanced', 8], ['60-90', 'beginner', 6], ['45-60', 'advanced', 7], ['30-45', 'intermediate', 5]]
@@ -88,7 +105,9 @@ check('3b. the ladder is about 40/60/80%, never an empty bar or a near-maximal s
   && ['4-6', '8-10', '15-20'].every(r => rampSchemeFor(r, 'advanced', false).every(s => s.load_percent > 0 && s.load_percent <= 80)))
 check('3c. a beginner takes two rungs at most', rampSchemeFor('4-6', 'beginner', false).length === 2)
 check('3d. a later lift of a warmed pattern: one feeler set when heavy, none otherwise', rampSchemeFor('3-5', 'advanced', true).length === 1 && rampSchemeFor('8-10', 'advanced', true).length === 0)
-check('3e. intensity reads the top of the range', workIntensity('5-6') === 'heavy' && workIntensity('6-8') === 'moderate' && workIntensity('12-15') === 'light')
+// The lead's ruling, 11 Dec 2026: heavy means sets of 5 reps or fewer (the range's bottom); a 6-8 keeps two rungs.
+check('3e. heavy is sets of 5 or fewer (the range\'s bottom), light is a top over 12', workIntensity('5-6') === 'heavy' && workIntensity('5-7') === 'heavy' && workIntensity('6') === 'moderate' && workIntensity('6-8') === 'moderate' && workIntensity('12-15') === 'light',
+  ['5-6', '5-7', '6', '6-8', '12-15'].map(r => workIntensity(r)))
 const squat = getExerciseEntry('Barbell Squats')!, front = getExerciseEntry('Front Squat')!, bench = getExerciseEntry('Barbell Bench Press')!
 const w = buildWarmup({ patterns: [squat.movement_pattern, bench.movement_pattern], compounds: [
   { entry: squat, suggestedLoadKg: 100, reps: '4-6' }, { entry: front, suggestedLoadKg: 80, reps: '6-8' }, { entry: bench, suggestedLoadKg: 80, reps: '8-10' }],

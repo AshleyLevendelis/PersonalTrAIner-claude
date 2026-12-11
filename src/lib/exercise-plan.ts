@@ -23,6 +23,7 @@ import { pregnancyExclusion, pregnancyWarning } from './pregnancy-rules'
 import { getGoalPolicy, restrictPhaseSequence, resolveConditioningFrequency, RECOVERY_SET_MULTIPLIER, MAIN_LIFT_REST_FLOOR_SECONDS, type GoalPolicy } from './goal-policies'
 import { HEAVY_TRACKS, activityDays, reorderTracksForClassDays, effectiveRecoveryCapacity } from './concurrent-activity'
 import { dayAnchorExercise, anchorScore, canAnchor } from './session-derive'
+import { seededRngFromKey } from './seeded-random'
 import { isStartingOut, applyStartingOut, startingOutActivity } from './starting-out'
 import { applyPathwayWeek, PATHWAY_STRENGTH_NOTE, PATHWAY_STRENGTH_RUN_NOTE, BALANCE_WARMUP_ITEM } from './pathway'
 import { withCardioDays, cardioSplitFor } from './cardio-days'
@@ -1635,6 +1636,49 @@ interface SupersetLabel {
   label: string
 }
 
+/**
+ * THE 20-30 MINUTE PAIRS, one rule for the time cap and the labels (11 Dec 2026, the lead's ruling: pairing happens
+ * before the time cap, because pairs share rest, which is the point of them). First an upper push with an upper pull
+ * (15 Nov 2026, CSCS: second-tier compounds, never across the main lift); then what is left, never the main lift, a
+ * movement-prep drill or cardio, in non-competing pairs, a lower-body lift with an upper-body or trunk one (the
+ * rulebook's Decision 5). `paired` is read and written: indices already in a pair stay out.
+ */
+function shortSessionPairs(entries: (ExerciseEntry | undefined)[], mainIdx: number, paired: Set<number>, isAnchor: (idx: number) => boolean): [number, number][] {
+  const out: [number, number][] = []
+  const isPush = (e: ExerciseEntry) => e.movement_pattern === 'horizontal_push' || e.movement_pattern === 'vertical_push'
+  const isPull = (e: ExerciseEntry) => e.movement_pattern === 'horizontal_pull' || e.movement_pattern === 'vertical_pull'
+  const compound = (idx: number) => { const e = entries[idx]; return !paired.has(idx) && e && e.mechanics_tier === 'tier2_compound' && (isPush(e) || isPull(e)) ? e : null }
+  for (let i = 0; i < entries.length; i++) {
+    const a = compound(i)
+    if (!a) continue
+    for (let j = i + 1; j < entries.length; j++) {
+      const b = compound(j)
+      if (!b || pairCrossesMainLift(mainIdx, i, j)) continue
+      if (!((isPush(a) && isPull(b)) || (isPull(a) && isPush(b)))) continue
+      paired.add(i); paired.add(j); out.push([i, j])
+      break
+    }
+  }
+  const LOWER: ReadonlySet<string> = new Set(['hip_hinge', 'knee_dominant', 'single_leg', 'isolation_quad', 'isolation_hamstring', 'isolation_calf'])
+  const free = (idx: number) => {
+    if (paired.has(idx) || isAnchor(idx)) return null
+    const e = entries[idx]
+    return e && e.mechanics_tier !== 'primer' && e.mechanics_tier !== 'cardio' && e.mechanics_tier !== 'tier1_compound' ? e : null
+  }
+  for (let i = 0; i < entries.length; i++) {
+    const a = free(i)
+    if (!a) continue
+    for (let j = i + 1; j < entries.length; j++) {
+      const b = free(j)
+      if (!b || pairCrossesMainLift(mainIdx, i, j)) continue
+      if (LOWER.has(a.movement_pattern) === LOWER.has(b.movement_pattern)) continue
+      paired.add(i); paired.add(j); out.push([i, j])
+      break
+    }
+  }
+  return out
+}
+
 export function buildSupersetPairs(
   exercises: Exercise[],
   pool: ExerciseEntry[],
@@ -1687,58 +1731,15 @@ export function buildSupersetPairs(
   // compounds, never the main lift, never lower body (a squat paired with a hinge is the defect noted above), and
   // only at 20-30, where a full-body day's four patterns cannot otherwise fit.
   if (duration === '20-30') {
-    const isPush = (e: ExerciseEntry) => e.movement_pattern === 'horizontal_push' || e.movement_pattern === 'vertical_push'
-    const isPull = (e: ExerciseEntry) => e.movement_pattern === 'horizontal_pull' || e.movement_pattern === 'vertical_pull'
-    const shortPairable = (idx: number) => {
-      if (paired.has(idx)) return null
-      const e = pool.find(x => x.name === result[idx].name)
-      return e && e.mechanics_tier === 'tier2_compound' && (isPush(e) || isPull(e)) ? e : null
-    }
-    for (let i = 0; i < result.length; i++) {
-      const a = shortPairable(i)
-      if (!a) continue
-      for (let j = i + 1; j < result.length; j++) {
-        const b = shortPairable(j)
-        if (!b || pairCrossesMainLift(mainIdx, i, j)) continue
-        if (!((isPush(a) && isPull(b)) || (isPull(a) && isPush(b)))) continue
-        const letter = String.fromCharCode(65 + labelCounter)
-        result[i] = { ...result[i], superset_label: `${letter}1` }
-        result[j] = { ...result[j], superset_label: `${letter}2`, rest: 'alternate' }
-        paired.add(i)
-        paired.add(j)
-        labelCounter++
-        break
-      }
-    }
-  }
-
-  // ...AND A SECOND, NON-COMPETING PAIR at 20-30 (11 Dec 2026, the rulebook's Decision 5): what is left unpaired, never
-  // the main lift, a movement-prep drill or cardio, goes in pairs that do not compete, a lower-body lift with an upper-body
-  // or trunk one, so each rests while the other works.
-  if (duration === '20-30') {
-    const LOWER: ReadonlySet<string> = new Set(['hip_hinge', 'knee_dominant', 'single_leg', 'isolation_quad', 'isolation_hamstring', 'isolation_calf'])
     // THE DAY'S MAIN LIFT, whatever tier it is (a day with no first-tier compound is anchored on its hardest lift).
     const anchor = dayAnchorExercise(result)
-    const free = (idx: number) => {
-      if (paired.has(idx) || idx === mainIdx || result[idx] === anchor || result[idx].tier === 'tier_1_primary') return null
-      const e = pool.find(x => x.name === result[idx].name)
-      return e && e.mechanics_tier !== 'primer' && e.mechanics_tier !== 'cardio' && e.mechanics_tier !== 'tier1_compound' ? e : null
-    }
-    for (let i = 0; i < result.length; i++) {
-      const a = free(i)
-      if (!a) continue
-      for (let j = i + 1; j < result.length; j++) {
-        const b = free(j)
-        if (!b || pairCrossesMainLift(mainIdx, i, j)) continue
-        if (LOWER.has(a.movement_pattern) === LOWER.has(b.movement_pattern)) continue
-        const letter = String.fromCharCode(65 + labelCounter)
-        result[i] = { ...result[i], superset_label: `${letter}1` }
-        result[j] = { ...result[j], superset_label: `${letter}2`, rest: 'alternate' }
-        paired.add(i)
-        paired.add(j)
-        labelCounter++
-        break
-      }
+    const pairs = shortSessionPairs(result.map(ex => pool.find(e => e.name === ex.name)), mainIdx, paired,
+      idx => idx === mainIdx || result[idx] === anchor || result[idx].tier === 'tier_1_primary')
+    for (const [i, j] of pairs) {
+      const letter = String.fromCharCode(65 + labelCounter)
+      result[i] = { ...result[i], superset_label: `${letter}1` }
+      result[j] = { ...result[j], superset_label: `${letter}2`, rest: 'alternate' }
+      labelCounter++
     }
   }
 
@@ -1959,6 +1960,8 @@ function stageTimeCap(
   protectedNames: Set<string> = new Set(),
   /** The day's named slot patterns, most important first (namedSlotOrder): what Phase 4 keeps longest. */
   namedPatterns: readonly string[] = [],
+  /** At 20-30 the session's pairs (shortSessionPairs) are counted before anything is cut. */
+  duration?: SessionDuration,
 ): { entry: ExerciseEntry; sets: number; reps: string; rest: string; restSeconds: number }[] {
   let estimated = estimateSessionDuration(dayExercises.map(e => ({ entry: e.entry, sets: e.sets, reps: e.reps, restSeconds: e.restSeconds })))
 
@@ -1989,6 +1992,17 @@ function stageTimeCap(
         paired.add(j)
         break
       }
+    }
+  }
+
+  // ...and at 20-30 the session's own pairs, the ones buildSupersetPairs will label (11 Dec 2026, the lead's ruling:
+  // pairing before the time cap; a pair shares its rest, so the day keeps four or five exercises instead of three).
+  if (duration === '20-30') {
+    const entries = dayExercises.map(e => e.entry)
+    // Priced as the session runs it: the second of a pair takes the shared 'alternate' rest (parseRestSeconds' 20 s),
+    // the label buildSupersetPairs gives it. Its written rest is left as it is, so a pair the cap later breaks keeps it.
+    for (const [, j] of shortSessionPairs(entries, mainIdxForPairing, paired, idx => idx === mainIdxForPairing || entries[idx].mechanics_tier === 'tier1_compound')) {
+      dayExercises[j] = { ...dayExercises[j], restSeconds: parseRestSeconds('alternate') }
     }
   }
 
@@ -6716,6 +6730,88 @@ export function daysDroppedForRecovery(profile: UserProfile): string[] {
 }
 
 
+/**
+ * LOW RECOVERY TRAINS A SHORTER SESSION (11 Dec 2026, the lead's CSCS ruling, narrowing item 7's top-up for low recovery
+ * only): fewer exercises at 3 sets, the main lift and pattern coverage kept, about three quarters of a high-recovery
+ * peer's working sets, and the spare time offered as optional mobility. Accessories start at 3 sets, so the 0.75 set
+ * multiplier no longer bites; measured, with the top-up open to low recovery its days were refilled with work to the
+ * clock (87% of high's sets, 2,477 of 9,216 plans tripping the scorer's 75%), and an exercise cap alone moved little
+ * (the track's required slots fill the day whatever the cap). So: the week is weighed against the same person's
+ * high-recovery week and gives up whole spare accessories (trimLowRecoveryWeek), and the mesocycle's set top-up is sized
+ * to three quarters of the time (workBudgetSeconds). The optional filler still sizes to the whole session.
+ */
+const LOW_RECOVERY_WORK_SHARE = 0.75
+function workBudgetSeconds(profile: Pick<UserProfile, 'session_duration_preference' | 'recovery_capacity' | 'concurrent_activities'>): number {
+  const budget = getDurationBudgetSeconds(profile.session_duration_preference || '45-60')
+  return effectiveRecoveryCapacity(profile) === 'low' ? Math.round(budget * LOW_RECOVERY_WORK_SHARE) : budget
+}
+/** A week's working sets as its loading weeks will carry them (an accessory at its loading floor), primers as written. */
+function loadingWeekVolume(days: WorkoutDay[], profile: UserProfile): number {
+  return days.reduce((n, d) => n + d.exercises.reduce((a, ex) => {
+    const entry = findEntry(ex.name)
+    if (!entry || entry.mechanics_tier === 'cardio' || typeof ex.sets !== 'number') return a
+    return a + (entry.mechanics_tier === 'primer' ? ex.sets : Math.max(loadingSetFloor(entry, profile), ex.sets))
+  }, 0), 0)
+}
+let buildingRecoveryReference = false
+function trimLowRecoveryWeek(days: WorkoutDay[], profile: UserProfile, exclusions: string[], required: Set<string>, trace: ConstraintTrace): WorkoutDay[] {
+  if (buildingRecoveryReference || effectiveRecoveryCapacity(profile) !== 'low' || isStartingOut(profile)) return days
+  // The same person at high recovery, on its own fixed random stream so this plan's own draws are untouched.
+  const highProfile: UserProfile = { ...profile, recovery_capacity: 'high' }
+  const saved = randomSource
+  buildingRecoveryReference = true
+  let reference: WorkoutDay[]
+  try { randomSource = seededRngFromKey('low-recovery-reference'); reference = generateExercisePlan(highProfile, exclusions).plan }
+  finally { randomSource = saved; buildingRecoveryReference = false }
+  const ratio = RECOVERY_SET_MULTIPLIER.low / RECOVERY_SET_MULTIPLIER[effectiveRecoveryCapacity(highProfile)]
+  // Aimed at 0.93 of the ratio: the reference is weighed at its loading floor, and a high-recovery week fills its time
+  // with extra items that week 1 then carries at 2 sets, so the proxy overstates it (measured: 0.75 of the proxy landed
+  // at 0.79-0.86 of the real week on a quarter of the grid).
+  const target = Math.round(loadingWeekVolume(reference, profile) * ratio * 0.93)
+  const flagged = getFlaggedJoints(profile.injuries ?? [])
+  const group = (p: string | undefined) => p === 'vertical_push' ? 'horizontal_push' : p === 'vertical_pull' ? 'horizontal_pull' : p
+  const isCore = (e: ExerciseEntry | undefined) => e?.movement_pattern === 'core' && e.mechanics_tier !== 'primer'
+  let out = days.map(d => ({ ...d, exercises: d.exercises.slice() }))
+  for (let guard = 0; guard < 40 && loadingWeekVolume(out, profile) > target; guard++) {
+    const trunkInWeek = out.reduce((n, d) => n + d.exercises.filter(ex => isCore(findEntry(ex.name))).length, 0)
+    const candidates: { di: number; i: number; iso: number; setsOnDay: number }[] = []
+    out.forEach((d, di) => {
+      const entries = d.exercises.map(ex => findEntry(ex.name))
+      if (trainingSlotCount(entries) <= 3) return
+      const anchorEx = dayAnchorExercise(d.exercises)
+      const setsOnDay = loadingWeekVolume([d], profile)
+      d.exercises.forEach((ex, i) => {
+        const e = entries[i]
+        if (!e || e.mechanics_tier === 'primer' || e.mechanics_tier === 'cardio' || e.mechanics_tier === 'tier1_compound') return
+        // Required work may go only where the day keeps another of its pattern (checked below): coverage is the point of it.
+        if (ex.tier === 'tier_1_primary' || ex === anchorEx || isIndicatedFor(e, flagged)) return
+        void required
+        const role = getVolumeRole(e)
+        if (role === 'main' || role === 'conditioning') return
+        if (isCore(e) && trunkInWeek - 1 < 2) return
+        // Never the last of its pattern on the day, unless the week keeps it at least twice elsewhere (CSCS: each pattern
+        // trained twice a week is the frequency standard; low recovery gives up the third and later exposures).
+        const onDay = entries.some((o, j) => j !== i && !!o && o.mechanics_tier !== 'primer' && group(o.movement_pattern) === group(e.movement_pattern))
+        const elsewhere = out.reduce((n, od, k) => n + (k === di ? 0 : od.exercises.filter(x => { const y = findEntry(x.name); return !!y && y.mechanics_tier !== 'primer' && group(y.movement_pattern) === group(e.movement_pattern) }).length), 0)
+        if (!onDay && elsewhere < 2) return
+        candidates.push({ di, i, iso: e.mechanics_tier === 'tier3_isolation' ? 0 : 1, setsOnDay })
+      })
+    })
+    if (candidates.length === 0) break
+    candidates.sort((a, b) => b.setsOnDay - a.setsOnDay || a.iso - b.iso || b.i - a.i)
+    const { di, i } = candidates[0]
+    const gone = out[di].exercises[i]
+    trace.structure_adjusted.push({ exercise: gone.name, stage: 'structure', reason: `low recovery trains about three quarters of the volume, in fewer exercises at full sets — dropped "${gone.name}" from ${out[di].day}` })
+    out = out.map((d, k) => k === di ? { ...d, exercises: d.exercises.filter((_, j) => j !== i) } : d)
+  }
+  // A pair that lost a partner is no longer a pair.
+  return out.map(d => {
+    const counts = new Map<string, number>()
+    for (const ex of d.exercises) if (ex.superset_label) counts.set(ex.superset_label[0], (counts.get(ex.superset_label[0]) ?? 0) + 1)
+    return { ...d, exercises: d.exercises.map(ex => ex.superset_label && (counts.get(ex.superset_label[0]) ?? 0) < 2 ? { ...ex, superset_label: undefined, rest: ex.rest === 'alternate' ? '60s' : ex.rest } : ex) }
+  })
+}
+
 export function generateExercisePlan(profile: UserProfile, exclusions: string[] = []): PlanResult {
   const trace: ConstraintTrace = {
     equipment_filtered: [],
@@ -6731,11 +6827,13 @@ export function generateExercisePlan(profile: UserProfile, exclusions: string[] 
   const trainingStyle: TrainingStyle = profile.training_style || 'hybrid'
   const styleConfig = STYLE_CONFIGS[trainingStyle]
   const duration = profile.session_duration_preference || '45-60'
-  const totalBudgetSeconds = getDurationBudgetSeconds(duration)
+  // The work is sized to workBudgetSeconds (low recovery: three quarters, the rest optional); the warm-up is reserved
+  // from the whole session.
+  const totalBudgetSeconds = workBudgetSeconds(profile)
   // Hold time back for the warm-up BEFORE exercises are allocated. Adding a
   // warm-up after the fact would push every session past the length the user
   // told us they have.
-  const warmupReserve = getWarmupReserveSeconds(totalBudgetSeconds)
+  const warmupReserve = getWarmupReserveSeconds(getDurationBudgetSeconds(duration))
   const budgetSeconds = totalBudgetSeconds - warmupReserve
   const experience = getExperienceConfig(profile.training_experience)
   const counts = capCountsForLength(adjustCountsForExperience(
@@ -6871,7 +6969,7 @@ export function generateExercisePlan(profile: UserProfile, exclusions: string[] 
 
     // STAGE 5: Time-cap optimization per day
     const preTimeCapNames = new Set(daySlots.map(s => s.entry.name))
-    const optimized = stageTimeCap(daySlots, budgetSeconds, trainingStyle, policy, trace, requiredNames, namedSlotOrder(trackFocus, trainingStyle))
+    const optimized = stageTimeCap(daySlots, budgetSeconds, trainingStyle, policy, trace, requiredNames, namedSlotOrder(trackFocus, trainingStyle), duration)
     // stageTimeCap's Phase 4 can drop an exercise outright under duration
     // pressure — that name was already added to weeklyUsed/allSelectedNames
     // above, on the assumption it was staying. Left uncleared, it becomes a
@@ -6998,7 +7096,8 @@ export function generateExercisePlan(profile: UserProfile, exclusions: string[] 
   // only what's prescribed inside each day changes. Deliberately AFTER the
   // full build rather than instead of it, so the day structure (which
   // weekdays, how many) is decided by exactly the same code for everyone.
-  const finalDays = isStartingOut(profile) ? applyStartingOut(budgetedDays, 1) : budgetedDays
+  const trimmedForRecovery = trimLowRecoveryWeek(budgetedDays, profile, exclusions, weeklyRequiredNames, trace)
+  const finalDays = isStartingOut(profile) ? applyStartingOut(trimmedForRecovery, 1) : trimmedForRecovery
 
   return { plan: finalDays, constraint_trace: trace, requiredNames: Array.from(weeklyRequiredNames) }
 }
@@ -7622,7 +7721,7 @@ function computeDurationTopUp(
   recoverySetMultiplier: number,
   phaseConfig: PhaseConfig,
 ): number[][] {
-  const totalBudgetSeconds = getDurationBudgetSeconds(profile.session_duration_preference || '45-60')
+  const totalBudgetSeconds = workBudgetSeconds(profile)
   // A real ceiling, not just a knob to raise until the numbers work out: no
   // sane program puts 15-20+ sets on one accessory. Raising this past ~6
   // (tried up to 20 while tuning) stopped fixing anything and started

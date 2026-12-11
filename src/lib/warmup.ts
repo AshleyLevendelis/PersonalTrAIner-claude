@@ -406,7 +406,7 @@ const SECONDS_PER_RAMP_SET = 75
 // ---------------------------------------------------------------------------
 // THE BUILD-UP BY HOW HEAVY THE WORK IS (Builder B4, 11 Dec 2026; the coaching rulebook's T6, RAMP; Ashley's "8-10 min
 // warm-ups" after "really long warm-ups, then my main lifts"). The ladder is about 40% x 6-8, 60% x 3-5, 80% x 1-3 of
-// the working weight: three rungs before heavy work (a top of 6 reps or fewer), two before moderate work (7-12) and one
+// the working weight: three rungs before heavy work (sets of 5 reps or fewer, the range's bottom), two before moderate work (7-12) and one
 // before light work (13+). A beginner takes two at most. No empty-bar set (the general warm-up and the movement-prep
 // drill have rehearsed the pattern) and no near-maximal single (that belongs to a testing day). Only the FIRST lift of
 // each movement pattern builds up in full; a later lift of the same pattern takes one feeler set when its work is heavy
@@ -416,7 +416,11 @@ export type WorkIntensity = 'heavy' | 'moderate' | 'light'
 export function workIntensity(reps: string | null | undefined): WorkIntensity {
   const nums = (reps ?? '').match(/\d+/g)?.map(Number).filter(n => n > 0) ?? []
   const top = nums.length ? Math.max(...nums) : 10
-  return top <= 6 ? 'heavy' : top <= 12 ? 'moderate' : 'light'
+  // HEAVY MEANS SETS OF 5 REPS OR FEWER (the lead's ruling, 11 Dec 2026, "keep two rungs [for 6-8]; heavy means 5 reps or
+  // fewer"), read off the range's BOTTOM: a 4-6 or 5-7 asks for sets of 5 or fewer at its heaviest and climbs in three
+  // rungs; a 6-8 does not.
+  const bottom = nums.length ? Math.min(...nums) : 10
+  return bottom <= 5 ? 'heavy' : top <= 12 ? 'moderate' : 'light'
 }
 const RAMP_BY_INTENSITY: Record<WorkIntensity, { load_percent: number; reps: number }[]> = {
   heavy: [{ load_percent: 40, reps: 6 }, { load_percent: 60, reps: 4 }, { load_percent: 80, reps: 2 }],
