@@ -43,7 +43,7 @@ export const SPORTS: readonly Sport[] = [
 
 
 /** The table's sport for a name ("Muay Thai", "five-a-side", "Thai boxing"), or null. */
-export function sportNamed(name: string): Sport | null {
+function sportNamed(name: string): Sport | null {
   const n = String(name ?? '').trim()
   return n ? SPORTS.find(s => s.re.test(n)) ?? null : null
 }

@@ -11,7 +11,7 @@ import { zoneBasis, type ZoneBasis } from '@/lib/heart-zones'
 // ---------------------------------------------------------------------------
 const PEAK_DAYS = 84
 
-export async function readZoneBasis(profileId: string, date: string): Promise<ZoneBasis | null> {
+async function readZoneBasis(profileId: string, date: string): Promise<ZoneBasis | null> {
   const prof = await supabase.from('fitness_profiles').select('*').eq('id', profileId).maybeSingle()
   if (prof.error || !prof.data) return null
   const resting = await supabase.from('daily_resting_heart_rate').select('*').eq('profile_id', profileId).gte('date', addDays(date, -8)).lte('date', date)

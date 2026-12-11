@@ -206,14 +206,21 @@ facts: re-measure before acting on one, correct it here when it is wrong.
   at 2 in reserve; double progression: 2 steps past the top + 2, catch-up for a lift's first 3 sessions or >15% under,
   capped 10% (lower-body compound) / 5% a session, reps first where one step is over 8% (the row's range widens to it), no
   catch-up for a beginner, a novice's spinal lift or a flagged joint. `test:progression-rules`, `verify:load-session` A,
-  `measure:load-progression`
+  `measure:load-progression`. **And the lead's review of 11 Dec 2026 (CSCS, the lead's; everything FAILS SAFE)**: no
+  catch-up for a beginner, a flagged joint (temporary ease-offs and "Other" included), pregnancy or a level NOT KNOWN, on
+  the card, the summary and a swap (`lifter-context.ts`, `catchUpBarred`); ONE session's move everywhere
+  (`outgrown.ts sessionRaiseCeilingKg`: the card, the deload resume, the set nudge's chain from the session's start, the
+  testing week's anchor); an untyped tick is "done as prescribed", never 0 in reserve; a first exposure priced from his
+  other lifts sits above the plan only for someone who may catch up; no block-start raise offer from 28 weeks pregnant.
+  `test:progression-rules` §2, §8, §9, `test:set-nudge` §7, `test:testing-week-both-ways` §10
 - **The session: his same words, 11 Dec 2026** (CSCS the rulebook's T2/T3/T6/T14/T16): a sport costs a notch of
   recovery only when HARD (stated effort 0.7+, or combat more than twice a week; it replaces the 6 Sep "2+ sessions"
   rule); the scorer's low-recovery time exemption is gone (**time scores for low recovery before 11 Dec are not
   comparable**); **low recovery trains a SHORTER session: the lead's ruling the same day, recorded as CSCS (narrowing
   item 7's top-up for low recovery only)**: about three quarters of a high-recovery peer's working sets, in fewer
   exercises at full sets (never thinned to 2), the main lift and each pattern twice a week kept, the spare time offered
-  as optional mobility (`trimLowRecoveryWeek`, `workBudgetSeconds`); accessories
+  as optional mobility (`trimLowRecoveryWeek`, `workBudgetSeconds`; the lead's review T1: never required work, each plane
+  its own pattern, "elsewhere" counted in DAYS, never out of the push:pull band, `test:low-recovery-trim`); accessories
   start at 3 sets past beginner; resistance exercises capped by length and level; the build-up by pattern and intensity
   (40/60/80%, 3 heavy (sets of 5 or fewer, the range's bottom: the lead's ruling, confirmed), 2 moderate, 1 light, a feeler or nothing for a later lift of a warmed pattern, no empty bar, no
   near-max single), priced 75 s a set, the reserve 3-8 min (8-10 with the prep drill); **a 3-5 min cool-down** in the
@@ -224,7 +231,9 @@ facts: re-measure before acting on one, correct it here when it is wrong.
   (it REVERSES the lead's 5 Dec removal of zone wording for the cardio card; nothing is prescribed by heart rate): opt-in
   on Profile, Training, Heart-rate zones (on this phone, off by default); the maximum from a peak near or above the
   estimate, else Tanaka (never 220 - age), ± 10; the reserve (Karvonen) with 3+ mornings in 7 days; always with the
-  talk test; "indicative on the wrist" for rounds or skipping; never with a health condition or pregnancy.
+  talk test; "indicative on the wrist" for rounds or skipping; never with a health condition or pregnancy, **nor when
+  the profile could not be read (the lead's review H1: not known is not "none")**; a session peak only within 15 of the
+  estimate (no age: two sessions, at most 210); Profile and the card read one source (`useZoneBasis`).
   `test:session-shape-rules` §5, `verify:load-session` C
 - **The testing week sets week 2 both ways** (CSCS, mine, 24 Nov 2026, his "some too light, others too heavy"): the
   "How was set 1?" answer is kept on the set; every set becomes an estimated max carried to next week's reps; a Hard,

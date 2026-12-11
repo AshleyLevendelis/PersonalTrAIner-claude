@@ -56,7 +56,7 @@ const PEAK_NO_AGE_CEILING_BPM = 210
  * earn its place. With an age: the highest session peak no more than 15 above the estimate and no more than 10 below it.
  * With no age: the highest level reached in TWO or more sessions (the second-highest peak), at most 210. Else null.
  */
-export function usablePeakBpm(sessionPeaksBpm: readonly number[] | null | undefined, estimate: number | null): number | null {
+function usablePeakBpm(sessionPeaksBpm: readonly number[] | null | undefined, estimate: number | null): number | null {
   const peaks = (sessionPeaksBpm ?? []).map(Number).filter(n => Number.isFinite(n) && n >= 120 && n <= 230).sort((a, b) => b - a)
   if (estimate != null) {
     const fit = peaks.filter(p => p <= estimate + PEAK_ABOVE_ESTIMATE_BPM && p >= estimate - MAX_ESTIMATE_ERROR_BPM)
