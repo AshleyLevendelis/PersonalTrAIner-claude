@@ -114,6 +114,11 @@ export interface PlanInvalidation {
   previousGoal?: UserProfile['fitness_goal']
   /** Raised by the chat's Profile-answer card with this id: a rebuild made from it is that card's (its Undo offers it back). */
   fromChatCard?: string
+  /**
+   * The injuries list before the change, on an injury change: a rebuild keeps his exercises, and the work a cleared
+   * injury had ruled out comes back (keep-his-lifts.ts `before`).
+   */
+  previousInjuries?: string[]
 }
 
 /**
@@ -139,6 +144,7 @@ export function detectPlanInvalidation(
       if (added.some(code => getFlaggedJoints([code]).size > 0)) {
         return {
           field: 'injuries',
+          previousInjuries: was,
           title: 'Rebuild your plan around this?',
           detail:
             'Your current plan was built before you added that, so it still includes exercises ' +
@@ -165,7 +171,7 @@ export function detectPlanInvalidation(
       // free-text entries from before the picker ("tennis elbow"); they never
       // changed a plan, so clearing one has nothing to give back.
       const removed = was.filter(i => !now.includes(i))
-      if (removed.some(code => getFlaggedJoints([code]).size > 0)) return REMOVED_INJURY_OFFER
+      if (removed.some(code => getFlaggedJoints([code]).size > 0)) return { ...REMOVED_INJURY_OFFER, previousInjuries: was }
     }
   }
 
@@ -439,6 +445,25 @@ export function rebuiltLine(result: Pick<RebuildResult, 'weeksChanged' | 'weeksR
  * calling — so there is no clone-building here and no second source of truth
  * about what the user's injuries are.
  */
+/**
+ * WHICH REBUILDS KEEP HIS EXERCISES (the lead's CSCS ruling, 11 Dec 2026). A change about WHICH exercises suit him (his
+ * goal, his style, his experience, starting with walks or with training) may re-pick them, and the card says so; every
+ * other change keeps them (days move sessions, an injury or kit replaces only what it rules out, length and volume change
+ * the shape). Basis (CSCS): exercise selection follows the goal, the style and the level; days, kit, injuries and time
+ * are logistics, and a coach changes logistics without changing the programme he is progressing on.
+ */
+export function rebuildKeepsLifts(field: PlanInvalidatingField | null | undefined): boolean {
+  return field !== 'fitness_goal' && field !== 'training_style' && field !== 'training_experience' && field !== 'start_preference'
+}
+
+/** The keep options for a rebuild raised by this change (the card's trial and the tap pass the same ones). */
+export function rebuildKeepFor(profile: UserProfile, cause: PlanInvalidation | null | undefined): { keep: boolean; before?: UserProfile } {
+  return {
+    keep: rebuildKeepsLifts(cause?.field),
+    ...(cause?.previousInjuries ? { before: { ...profile, injuries: cause.previousInjuries } } : {}),
+  }
+}
+
 export async function rebuildFromCurrentWeek(
   profile: UserProfile,
   exclusions: string[],
@@ -454,7 +479,18 @@ export async function rebuildFromCurrentWeek(
    * `fromDate`: the first date she asked the change to start (run 5, H28: "from next week" rebuilt this week).
    * `seedKey`: the same plan on the card and on confirm — the card is read off a trial run of this very function.
    */
-  opts: { fromDate?: string; seedKey?: string; pickFreshWeek?: Parameters<typeof rebuildAgainstProfile>[6] } = {},
+  opts: {
+    fromDate?: string; seedKey?: string; pickFreshWeek?: Parameters<typeof rebuildAgainstProfile>[6]
+    /**
+     * HIS EXERCISES STAY (keep-his-lifts.ts; the lead's CSCS ruling, 11 Dec 2026): the default. A change of days,
+     * injuries, kit, session length or volume changes the plan's shape and keeps his lifts in it. `false` for a change
+     * that is about WHICH exercises (goal, style, experience, the starting point: rebuildKeepsLifts) and for the plan
+     * update, which keeps them itself.
+     */
+    keep?: boolean
+    /** The profile before the change, when it can give work back (an injury cleared): that work comes in. */
+    before?: UserProfile
+  } = {},
 ): Promise<RebuildResult> {
   const forward = mesocycle.filter(w => w.week_number >= currentWeek).map(w => w.week_number)
   if (forward.length === 0) {
@@ -465,7 +501,13 @@ export async function rebuildFromCurrentWeek(
   }
 
   try {
-    const rebuilt = await rebuildAgainstProfile(profile, exclusions, mesocycle, forward, opts.fromDate ? { ...context, fromDate: opts.fromDate } : context, opts.seedKey, opts.pickFreshWeek)
+    const fresh = await rebuildAgainstProfile(profile, exclusions, mesocycle, forward, opts.fromDate ? { ...context, fromDate: opts.fromDate } : context, opts.seedKey, opts.pickFreshWeek)
+    let rebuilt = fresh
+    if (opts.keep !== false) {
+      const { keepAfterRebuild, profileForWeeks } = await import('./keep-his-lifts')
+      const profileFor = profileForWeeks(profile, context, fresh, context.calendar.planCreatedAt, context.calendar.today)
+      rebuilt = await keepAfterRebuild(mesocycle, fresh, { liveWeek: currentWeek, exclusions, profileFor, before: opts.before })
+    }
     const daysOf = (weeks: MesocycleWeek[], n: number) => JSON.stringify(weeks.find(w => w.week_number === n)?.days ?? null)
     const weeksChanged = forward.filter(n => daysOf(mesocycle, n) !== daysOf(rebuilt, n)).sort((a, b) => a - b)
     return { ok: true, mesocycle: rebuilt, weeksRebuilt: forward.length, weeksChanged }

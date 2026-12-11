@@ -153,7 +153,7 @@ import { createPlanAdaptation, type PlanAdaptationRow } from '@/lib/plan-adaptat
 import { loadPlanEditContext } from '@/lib/plan-edit-context'
 import { planDaysInWindow, describeDateSpan, dayAndMonth, shortDate, type PlanDayOnDate } from '@/lib/plan-guard'
 import { areaInWords, endsOn, isAdaptationActive } from '@/lib/effective-constraints'
-import { detectPlanInvalidation, rebuildFromCurrentWeek, type PlanInvalidation } from '@/lib/plan-invalidation'
+import { detectPlanInvalidation, rebuildFromCurrentWeek, rebuildKeepsLifts, type PlanInvalidation } from '@/lib/plan-invalidation'
 import { resolveRebuildStart, describeRebuild } from '@/lib/rebuild-card'
 import { updateProfileField } from '@/lib/profile-store'
 import { substituteForInjury, substituteForEquipment, assessAdaptation, countSlots } from '@/lib/plan-adaptations'
@@ -4499,7 +4499,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     if ('refusal' in start) return { refusal: start.refusal }
     const seedKey = `${built.scopeKey}:${start.fromDate}`
     const context = await loadEditContext()
-    const trial = await rebuildFromCurrentWeek(after, exerciseExclusions, mesocycle, start.fromWeek, context, { fromDate: start.fromDate, seedKey })
+    const trial = await rebuildFromCurrentWeek(after, exerciseExclusions, mesocycle, start.fromWeek, context, { fromDate: start.fromDate, seedKey, keep: rebuildKeepsLifts(kind === 'propose_style_change' ? 'training_style' : kind === 'propose_goal_change' ? 'fitness_goal' : null) })
     if (!trial.ok || !trial.mesocycle) return { refusal: `I couldn't work that out on your plan just now (${trial.error ?? 'the rebuild failed'}), so nothing has changed. Try again in a moment.` }
     const lines = describeRebuild(mesocycle, trial.mesocycle, { start, planCreatedAt: planCreatedAt ?? profile.created_at, moves: context.calendar.moves, today: context.calendar.today })
     if (lines.length === 0) return { refusal: `That wouldn't change anything in your plan ${start.said} — the days it would touch are already trained or already like that.` }

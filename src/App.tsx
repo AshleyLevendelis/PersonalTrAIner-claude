@@ -81,7 +81,7 @@ import { readBootSnapshot, saveBootSnapshot, clearBootSnapshot, type BootSnapsho
 import { clearKeptWeeks } from '@/lib/week-read-cache'
 import { ensureSignedIn, claimProfile, hasClaimedOnThisPhone, markClaimedOnThisPhone, shouldAskForEmail, findOwnedProfileId, describeSignInFailure, AUTH_LINK_AT_LOAD, reloadApp } from '@/lib/auth'
 import { SetNewPasswordScreen } from '@/components/SetNewPasswordScreen'
-import { rebuildFromCurrentWeek, detectPlanInvalidation, type PlanInvalidation } from '@/lib/plan-invalidation'
+import { rebuildFromCurrentWeek, rebuildKeepFor, detectPlanInvalidation, type PlanInvalidation } from '@/lib/plan-invalidation'
 import { planShape } from '@/lib/plan-shape'
 import { updateProfileField, savePlanPause, markProfileActive, saveMealsElsewhere } from '@/lib/profile-store'
 import { makeMealsElsewhereController } from '@/lib/coach-routes/meals-elsewhere'
@@ -3056,7 +3056,7 @@ function App() {
    * card (which rebuilds from a profile it has just saved, so it cannot wait for the state to catch up). Returns the
    * sentence to show when it fails, or null when the plan was rebuilt and saved.
    */
-  const rebuildPlanFrom = async (p: UserProfile, seedKey?: string): Promise<string | null> => {
+  const rebuildPlanFrom = async (p: UserProfile, seedKey?: string, cause?: PlanInvalidation | null): Promise<string | null> => {
     if (!p.id) return `${couldNot('rebuild your plan just now')} Nothing has changed.`
     const currentWeek = getActiveMesocycleWeek(
       mesocycleCreatedAt ?? p.created_at, undefined, mesocycle.length || 4,
@@ -3064,7 +3064,7 @@ function App() {
     // Which days are already trained, read at the moment of the tap: the
     // rebuild leaves every one of them exactly as it is.
     const context = await loadPlanEditContext(p, mesocycle, mesocycleCreatedAt ?? p.created_at)
-    const result = await rebuildFromCurrentWeek(p, effectiveExclusions, mesocycle, currentWeek, context, { seedKey })
+    const result = await rebuildFromCurrentWeek(p, effectiveExclusions, mesocycle, currentWeek, context, { seedKey, ...rebuildKeepFor(p, cause) })
     if (!result.ok || !result.mesocycle) return result.error ?? `${couldNot('rebuild your plan just now')} Nothing has changed.`
     const previous = mesocycle
     setMesocycle(result.mesocycle)
@@ -3108,7 +3108,7 @@ function App() {
     let rebuiltOk = false
     setRebuilding(true)
     try {
-      const failed = await rebuildPlanFrom(profile, rebuildPreview?.seedKey)
+      const failed = await rebuildPlanFrom(profile, rebuildPreview?.seedKey, planInvalidation)
       if (failed) {
         setWriteError(failed)
         return
@@ -3192,7 +3192,7 @@ function App() {
     const currentWeek = getActiveMesocycleWeek(createdAt, undefined, mesocycle.length || 4)
     void (async () => {
       const context = await loadPlanEditContext(profile, mesocycle, createdAt)
-      const trial = await rebuildFromCurrentWeek(profile, effectiveExclusions, mesocycle, currentWeek, context, { seedKey })
+      const trial = await rebuildFromCurrentWeek(profile, effectiveExclusions, mesocycle, currentWeek, context, { seedKey, ...rebuildKeepFor(profile, planInvalidation) })
       if (cancelled || !trial.ok || !trial.mesocycle) return
       const today = context.calendar.today
       setRebuildPreview({ seedKey, lines: describeRebuild(mesocycle, trial.mesocycle, { start: { fromWeek: currentWeek, fromDate: today, said: 'from today' }, planCreatedAt: createdAt, moves: context.calendar.moves, today }) })

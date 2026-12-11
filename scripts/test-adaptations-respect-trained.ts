@@ -482,11 +482,11 @@ async function main() {
   // -------------------------------------------------------------------------
   {
     const removed = detectPlanInvalidation(sam, { injuries: [] })
-    check('removing the shoulder flag raises the offer', removed === REMOVED_INJURY_OFFER && removed.field === 'injuries', removed)
+    check('removing the shoulder flag raises the offer', removed?.title === REMOVED_INJURY_OFFER.title && removed.field === 'injuries', removed)
     check('it says what comes back, what it costs and what is kept', /from today/.test(removed?.detail ?? '') && /exercises ahead will change/.test(removed?.detail ?? '') && /already logged/.test(removed?.detail ?? '') && /already done/.test(removed?.detail ?? ''), removed?.detail)
     check('no "undefined", "null" or "NaN" in it', !/undefined|null|NaN/.test(`${removed?.title} ${removed?.detail}`))
     const added = detectPlanInvalidation(sam, { injuries: ['shoulders', 'knees'] })
-    check('adding one still raises its own, different offer', !!added && added !== REMOVED_INJURY_OFFER && /Rebuild your plan around this\?/.test(added.title))
+    check('adding one still raises its own, different offer', !!added && added.title !== REMOVED_INJURY_OFFER.title && /Rebuild your plan around this\?/.test(added.title))
     check('swapping one for another is described as the addition', detectPlanInvalidation(sam, { injuries: ['knees'] })?.title === 'Rebuild your plan around this?')
     check('re-saving the same list raises nothing', detectPlanInvalidation(sam, { injuries: ['shoulders'] }) === null)
     const legacy = { ...sam, injuries: ['shoulders', 'tennis elbow'] } as UserProfile

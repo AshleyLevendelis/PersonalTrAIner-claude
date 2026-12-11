@@ -20,18 +20,13 @@
 // or eased off means no offer and no write. "Up to date" is decided by VERSION (plan-version.ts), never by a diff.
 // ---------------------------------------------------------------------------
 
-import type { Exercise, MesocycleWeek, WorkoutDay } from './types'
+import type { MesocycleWeek, WorkoutDay } from './types'
 import { rebuildFromCurrentWeek } from './plan-invalidation'
 import { describeRebuild } from './rebuild-card'
-import { dayLengthParts, isMovementPrepRow } from './session-duration'
 import { buildOwedGuard, planDayDate, shortDate, weekdayIndex } from './plan-guard'
 import { fingerprintWeeks, undoStillFits } from './offer-still-holds'
-import { buildReplacementSlot, isMainLiftSlot, calibrates } from './mesocycle-edit'
-import { getConstrainedPool } from './exercise-plan'
-import { getExerciseEntry } from './exercise-db'
-import { settleWeek } from './settle-week'
 import { constraintProfile } from './effective-constraints'
-import { patchBlockFromLiftedKg } from './beat-target-offer'
+import { keepHisLifts, shapeOf, earnedMainKg } from './keep-his-lifts'
 import {
   PLAN_ENGINE_VERSION, inTestingWeek, landingStillUndoable, planIsOlder, stampEngineVersion,
   type PlanAhead, type PlanUpdateController, type PlanUpdateLive,
@@ -89,7 +84,8 @@ export type PlanUpdateTrial =
 export type PlanUpdateOutcome = { ok: true; text: string } | { ok: false; text: string; stale?: boolean }
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
-const lower = (s: string) => s.toLowerCase()
+/** The main lift's earned weight at new reps: one rule with every rebuild's (keep-his-lifts.ts). */
+export { earnedMainKg }
 
 /** A day as he sees it: the version stamp is bookkeeping, never a change. */
 const seen = (d: WorkoutDay | undefined | null): string => {
@@ -103,19 +99,6 @@ const withoutStamps = (weeks: MesocycleWeek[]): MesocycleWeek[] =>
 // ---------------------------------------------------------------------------
 // THE CARD'S DAY LINES: the shape, and every activity change (R4).
 // ---------------------------------------------------------------------------
-
-interface DayShape { exercises: number; sets: number[]; warmupMin: number; minutes: number }
-
-function shapeOf(day: WorkoutDay | undefined): DayShape | null {
-  if (!day || day.exercises.length === 0) return null
-  const working = day.exercises.filter(e => !isMovementPrepRow(e))
-  return {
-    exercises: working.length,
-    sets: working.map(e => e.sets),
-    warmupMin: Math.round((day.warmup?.total_seconds ?? 0) / 60),
-    minutes: dayLengthParts(day).workMinutes,
-  }
-}
 
 function setsPhrase(sets: number[]): string {
   if (sets.length === 0) return ''
@@ -181,148 +164,6 @@ export function describeShapeChanges(before: MesocycleWeek[], after: MesocycleWe
 // SAME LIFTS (R2, his 16 Nov ruling). The road builds the new shape; this puts his lifts back into it.
 // ---------------------------------------------------------------------------
 
-interface LiftNote { week: number; day: string; name: string; replaces?: string }
-
-/** The top of a rep range ("6-8" -> 8, "10" -> 10), or null for a hold or anything not a count. */
-const repsTop = (reps: string | undefined): number | null => {
-  const nums = (reps ?? '').match(/\d+/g)
-  return nums && !/s\b|sec|min/i.test(reps ?? '') ? Number(nums[nums.length - 1]) : null
-}
-
-/**
- * HIS MAIN LIFT'S WEIGHT, AT THE NEW REPS (the lead's ruling, 11 Dec 2026: the main lift's weights continue from his log
- * and earned plan weights; the new shape never lowers them). The same reps: his weight. Other reps: the same effort,
- * converted through an estimated max (Epley), so 100 kg x 5 does not become 100 kg x 8. Null when it cannot be said.
- */
-export function earnedMainKg(his: { suggested_load_kg?: number | null; reps?: string }, newReps: string | undefined): number | null {
-  if (his.suggested_load_kg == null || his.suggested_load_kg <= 0) return null
-  if ((his.reps ?? '') === (newReps ?? '')) return his.suggested_load_kg
-  const from = repsTop(his.reps)
-  const to = repsTop(newReps)
-  if (from == null || to == null) return null
-  return (his.suggested_load_kg * (1 + from / 30)) / (1 + to / 30)
-}
-
-/** The day of his plan this fresh day stands for: the same focus in the same week (a session may move), else the same weekday. */
-function hisDay(original: MesocycleWeek, fresh: WorkoutDay): WorkoutDay | undefined {
-  const sameName = original.days.find(d => d.day === fresh.day)
-  if (sameName && lower(sameName.focus) === lower(fresh.focus)) return sameName
-  return original.days.find(d => d.exercises.length > 0 && lower(d.focus) === lower(fresh.focus)) ?? sameName
-}
-
-/**
- * The same session: the same exercises, total working sets within one, the warm-up within a minute and the length within
- * three. A rebuild draws its warm-up drill and its set split again from a fresh seed; neither is a new version of the
- * session, and a change that is only that must not reshuffle his day (the lead's "no card that does nothing").
- */
-function sameSession(a: WorkoutDay, b: WorkoutDay): boolean {
-  const working = (d: WorkoutDay) => d.exercises.filter(e => !isMovementPrepRow(e))
-  const key = (d: WorkoutDay) => working(d).map(e => lower(e.name)).sort().join('|')
-  const sets = (d: WorkoutDay) => working(d).reduce((n, e) => n + e.sets, 0)
-  const sa = shapeOf(a)
-  const sb = shapeOf(b)
-  return key(a) === key(b) && Math.abs(sets(a) - sets(b)) <= 1 && !!sa && !!sb
-    && Math.abs(sa.warmupMin - sb.warmupMin) <= 1 && Math.abs(sa.minutes - sb.minutes) <= 3
-    && JSON.stringify(a.plannedActivity ?? null) === JSON.stringify(b.plannedActivity ?? null)
-    && JSON.stringify(a.recommendedCardio ?? null) === JSON.stringify(b.recommendedCardio ?? null)
-}
-
-/** His main lift in this week never comes back lighter than he had earned (never a deload: the generator sets those). */
-function floorMainLift(w: MesocycleWeek, dayName: string, i: number, his: Exercise, profile: PlanUpdateLive['profile']): MesocycleWeek {
-  if (w.is_deload) return w
-  const slot = w.days.find(d => d.day === dayName)?.exercises[i]
-  if (!slot) return w
-  const floor = earnedMainKg(his, slot.reps)
-  if (floor == null || (slot.suggested_load_kg != null && slot.suggested_load_kg >= floor)) return w
-  const r = patchBlockFromLiftedKg([w], profile, { blockNumber: w.block_number ?? 1, dayName, exIndex: i, exerciseName: slot.name, liftedKg: floor, fromWeekInBlock: w.week_in_block ?? 1 })
-  return r.patched ? r.next[0] : w
-}
-
-async function keepHisLifts(
-  plan: MesocycleWeek[],
-  next: MesocycleWeek[],
-  regenerated: (weekNumber: number, dayName: string) => boolean,
-  live: PlanUpdateLive,
-  profileFor: (weekNumber: number) => PlanUpdateLive['profile'],
-): Promise<{ weeks: MesocycleWeek[]; arrived: LiftNote[] }> {
-  const liveBlock = plan.find(w => w.week_number === live.liveWeek)?.block_number ?? null
-  const banned = new Set(live.exclusions.map(lower))
-  const planCalibrates = calibrates(plan)
-  const arrived: LiftNote[] = []
-  const out: MesocycleWeek[] = []
-  // STILL HIS TO DO: the pool every plan is built from (kit, injuries, skill, bans; style relaxed, as the swap list
-  // does), for the profile that week is built against. His lift was right for him; this asks whether it still is.
-  const pools = new Map<PlanUpdateLive['profile'], Set<string>>()
-  const stillSuits = (profile: PlanUpdateLive['profile'], name: string) => {
-    let pool = pools.get(profile)
-    if (!pool) { pool = new Set(getConstrainedPool(profile, live.exclusions, { skipStyle: true }).map(e => lower(e.name))); pools.set(profile, pool) }
-    return pool.has(lower(name))
-  }
-  for (const week of next) {
-    const original = plan.find(w => w.week_number === week.week_number)
-    if (!original || week.week_number < live.liveWeek) { out.push(week); continue }
-    // EVERY WEEK KEEPS HIS PLAN'S OWN ROTATION: his saved plan already holds each block's accessories (they change at a
-    // new block, his 16 Nov ruling), so each week takes his lifts for THAT week. Only the shape is new.
-    const thisBlock = liveBlock != null
-    const profile = profileFor(week.week_number)
-    let w = week
-    const touched = new Set<string>()
-    for (const day of week.days) {
-      if (!regenerated(week.week_number, day.day) || day.exercises.length === 0) continue
-      const his = hisDay(original, day)
-      if (!his || his.exercises.length === 0) continue
-      const used = new Set<string>()
-      for (let i = 0; i < day.exercises.length; i++) {
-        const current = w.days.find(d => d.day === day.day)!
-        const slot = current.exercises[i]
-        if (isMovementPrepRow(slot)) continue
-        const main = isMainLiftSlot(slot)
-        if (!main && !thisBlock) continue
-        // His lift for this slot: his main lift for the main slot; otherwise the first of his not yet placed with the
-        // same movement, then the same tier. A slot already holding one of his keeps it.
-        const mine = his.exercises.filter(e => !isMovementPrepRow(e) && !used.has(lower(e.name)) && isMainLiftSlot(e) === main)
-        const already = mine.find(e => lower(e.name) === lower(slot.name))
-        const pick = already
-          ?? (main ? mine[0] : mine.find(e => e.movement_pattern && e.movement_pattern === slot.movement_pattern) ?? mine.find(e => e.tier && e.tier === slot.tier))
-        if (!pick) { if (thisBlock && !main && !his.exercises.some(e => lower(e.name) === lower(slot.name))) arrived.push({ week: week.week_number, day: day.day, name: slot.name }); continue }
-        used.add(lower(pick.name))
-        if (lower(pick.name) === lower(slot.name)) {
-          if (main) w = floorMainLift(w, day.day, i, pick, profile)
-          continue
-        }
-        const entry = getExerciseEntry(pick.name)
-        const allowed = entry && !banned.has(lower(pick.name)) && stillSuits(profile, pick.name)
-        if (!allowed || !entry) {
-          // Banned, or no longer right for him (an injury, his kit): the new one stays, and the card says it is new.
-          if (thisBlock || main) arrived.push({ week: week.week_number, day: day.day, name: slot.name, replaces: pick.name })
-          continue
-        }
-        const built = await buildReplacementSlot(slot, entry, profile, w, main, planCalibrates)
-        const replaced: Exercise = { ...built, ...(pick.swapped_for ? { swapped_for: pick.swapped_for } : {}) }
-        w = { ...w, days: w.days.map(d => (d.day === day.day ? { ...d, exercises: d.exercises.map((e, j) => (j === i ? replaced : e)) } : d)) }
-        // A WEIGHT THE PLAN HAD MOVED UP TO comes with the lift, at the same reps and never into a deload (as the road
-        // carries one for a lift it kept by name).
-        if (!w.is_deload && pick.suggested_load_kg != null && pick.reps === replaced.reps && replaced.suggested_load_kg != null && pick.suggested_load_kg > replaced.suggested_load_kg) {
-          const r = patchBlockFromLiftedKg([w], profile, { blockNumber: w.block_number ?? 1, dayName: day.day, exIndex: i, exerciseName: replaced.name, liftedKg: pick.suggested_load_kg, fromWeekInBlock: w.week_in_block ?? 1 })
-          if (r.patched) w = r.next[0]
-        }
-        if (main) w = floorMainLift(w, day.day, i, pick, profile)
-        touched.add(day.day)
-      }
-    }
-    for (const dayName of touched) w = settleWeek(w, dayName, profileFor(week.week_number)).week
-    // The tail works on the whole week: a day the road kept is put back exactly as it was. AND A DAY WHOSE SHAPE DID NOT
-    // CHANGE, holding his exercises, is HIS DAY exactly (his reps, weights and order): a new version that changes nothing
-    // about a session must not reshuffle it.
-    w = { ...w, days: w.days.map(d => {
-      if (!regenerated(week.week_number, d.day)) return week.days.find(x => x.day === d.day) ?? d
-      const his = hisDay(original, d)
-      return his && his.day === d.day && sameSession(his, d) ? { ...his, engine_version: d.engine_version } : d
-    }) }
-    out.push(w)
-  }
-  return { weeks: out, arrived }
-}
 
 // ---------------------------------------------------------------------------
 // THE BUILD: the road, then the update's own rules, then the card.
@@ -350,7 +191,7 @@ interface Built {
 async function build(live: PlanUpdateLive, context: Awaited<ReturnType<PlanUpdateLive['loadContext']>>, seedKey: string): Promise<Built | { error: 'no_weeks' | 'failed' }> {
   const plan = live.mesocycle
   if (!plan.some(w => w.week_number >= live.liveWeek)) return { error: 'no_weeks' }
-  const result = await rebuildFromCurrentWeek(live.profile, live.exclusions, plan, live.liveWeek, context, { fromDate: live.today, seedKey, pickFreshWeek: matchDeload })
+  const result = await rebuildFromCurrentWeek(live.profile, live.exclusions, plan, live.liveWeek, context, { fromDate: live.today, seedKey, pickFreshWeek: matchDeload, keep: false })
   if (!result.ok || !result.mesocycle) return { error: 'failed' }
   const ahead: PlanAhead = { liveWeek: live.liveWeek, planCreatedAt: live.planCreatedAt, today: live.today }
   // WHAT THE ROAD REGENERATED: a day it kept is the same object; a session he placed is put back and counts as kept.
@@ -378,7 +219,7 @@ async function build(live: PlanUpdateLive, context: Awaited<ReturnType<PlanUpdat
   const cautious = constraintProfile(live.profile, context.constraints)
   const eased = (weekNumber: number) => cautious !== live.profile && !!context.constrainedUntil
     && (next.find(w => w.week_number === weekNumber)?.days ?? []).some(d => { const dt = planDayDate(live.planCreatedAt, weekNumber, d.day); return !!dt && dt >= live.today && dt <= context.constrainedUntil! })
-  const { weeks, arrived } = await keepHisLifts(plan, next, regenerated, live, w => (eased(w) ? cautious : live.profile))
+  const { weeks, arrived } = await keepHisLifts(plan, next, regenerated, { liveWeek: live.liveWeek, exclusions: live.exclusions, profileFor: w => (eased(w) ? cautious : live.profile) })
   next = stampEngineVersion(weeks, ahead, regenerated)
 
   const changed: Built['changed'] = []

@@ -222,7 +222,10 @@ export async function planKitChange(params: KitChangeParams): Promise<KitChangeP
     // is shown and the plan they get on confirm are the same plan (the trial
     // and the apply each run it once).
     const seedKey = `kit:${profile.id ?? 'anon'}:${JSON.stringify(profileAfter.kit_statements ?? [])}`
-    next = await rebuildAgainstProfile(profileAfter, exclusions, mesocycle, [...new Set(targetDays.map(d => d.weekNumber))], windowed, seedKey)
+    const fresh = await rebuildAgainstProfile(profileAfter, exclusions, mesocycle, [...new Set(targetDays.map(d => d.weekNumber))], windowed, seedKey)
+    // ONLY WHAT IS NO LONGER POSSIBLE CHANGES (keep-his-lifts.ts; the lead's CSCS ruling, 11 Dec 2026).
+    const { keepAfterRebuild } = await import('./keep-his-lifts')
+    next = await keepAfterRebuild(mesocycle, fresh, { liveWeek: Math.min(...targetDays.map(d => d.weekNumber)), exclusions, profileFor: () => profileAfter })
   }
 
   // A WARM-UP IS PART OF THE PLAN TOO. A day none of whose exercises needed the

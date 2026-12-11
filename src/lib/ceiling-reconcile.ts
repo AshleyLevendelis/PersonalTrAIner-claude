@@ -110,7 +110,10 @@ export async function reconcileToStatedCeilings(
   // numbers always produce the same rebuild — the convention
   // rebuildForWeightBasis follows and for the same reason.
   const seedKey = `stated-ceiling:${profileId}:${profile.max_dumbbell_kg ?? '-'}:${profile.max_single_implement_kg ?? '-'}:${profile.max_improvised_kg ?? '-'}`
-  const rebuilt = await rebuildAgainstProfile(profile, exclusions, mesocycle, weekNumbers, context, seedKey)
+  // A STATED LIMIT RE-PRICES, it does not re-pick: his lifts stay wherever they still fit (keep-his-lifts.ts).
+  const fresh = await rebuildAgainstProfile(profile, exclusions, mesocycle, weekNumbers, context, seedKey)
+  const { keepAfterRebuild } = await import('./keep-his-lifts')
+  const rebuilt = await keepAfterRebuild(mesocycle, fresh, { liveWeek: weekNumbers[0], exclusions, profileFor: () => profile })
 
   const touched = rebuilt.filter(w => weekNumbers.includes(w.week_number))
   await Promise.all(touched.map(w => saveMesocycleWeek(profileId, w)))

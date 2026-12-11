@@ -606,7 +606,9 @@ console.log('\n3. Nothing has crept back up')
   // MOVED 11 Dec 2026 by Builder U4 (End and log a round cut short: the rule, the day's rounds count, the watch's early
   // end): MEASURED 1823 on main in a separate worktree, 1827 with it, so 1828 -> 1832.
   // MOVED 11 Dec 2026 by the lead (meal bands + tester issues + round end-early merged): MEASURED 1831, so 1832 -> 1836.
-  const APP_CHUNK_BUDGET_KB = 1836
+  // MOVED 11 Dec 2026 by Builder U5 (a resumed pause moves the plan on; every rebuild keeps his lifts): MEASURED 1837,
+  // so 1836 -> 1841.
+  const APP_CHUNK_BUDGET_KB = 1841
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1062,7 +1064,8 @@ console.log('\n3. Nothing has crept back up')
   // Exercise line, 4 kB, both loaded only when a plan is older; the coach's card, 1.8 kB; 1 kB on the main chunk). 4079 -> 4084.
   // MOVED again by Builder U5 on the lead's review (R1-R6: the same lifts kept, failed reads, the cache, the stale check):
   // MEASURED 4087 (+8, the update's own lazy chunk), so 4087 -> 4092. To be re-measured on the tree merged with B4.
-  const TOTAL_BUDGET_KB = 4092
+  // MOVED 11 Dec 2026 by Builder U5 (the same two changes): MEASURED 4093, so 4092 -> 4097.
+  const TOTAL_BUDGET_KB = 4097
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

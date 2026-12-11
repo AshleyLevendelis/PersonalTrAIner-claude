@@ -2,6 +2,34 @@
 
 Newest first. One line each.
 
+- [x] **A REBUILD KEEPS HIS EXERCISES, 11 DEC 2026 (Builder U5; the lead's CSCS ruling).** WAS: every rebuild regenerated
+  from the profile and re-picked the whole plan. MEASURED on a seeded 4-day bodybuilding plan, sessions ahead from week 2:
+  moving Friday to Saturday (the same four days) put 172 lifts into sessions that did not have them; ticking Shoulders,
+  240; a shorter session length, 116 (the lead measured 22-31 on his fixture). NOW: one pass (`keep-his-lifts.ts`, moved
+  out of the plan update, its first user) puts his lifts back into the fresh shape on every day a rebuild regenerated:
+  his main lift into the main slot, then each slot his lift of the same movement, then the same tier; his earned weight
+  comes with it and a main lift never comes back lighter (Epley across a change of reps). A lift stays only while it is
+  still his to do (the pool: kit, injuries, skill, bans); an injury's rehab drill is the fresh plan's and never
+  overwritten, and his old drill never fills an ordinary slot. PER CAUSE (`rebuildKeepsLifts`): days, injuries, kit,
+  session length, recovery, conditioning, cardio days, running, other sports, known lifts and health conditions KEEP;
+  goal, style, experience and the starting point (walks or training) RE-PICK, as exercise selection follows them.
+  An injury CLEARED brings its work back: the offer now carries the injuries as they were (`previousInjuries`), and a
+  fresh lift that was ruled out before and is his to do now takes its slot. Wired on every road: Profile's rebuild offer
+  and its card (one rule for both), the coach's trial and its executors (style and goal re-pick), the coach's injury
+  rebuild (`rebuildForInjury`), the kit list's rebuild and a stated weight limit (`ceiling-reconcile`). AFTER: Friday to
+  Saturday 0 new lifts and every main lift the same; Shoulders 112 (each one replacing a lift a shoulder rules out, leg
+  days untouched, no lift that still suits a sore shoulder taken out); shorter sessions 0; home dumbbells: nothing
+  impossible left, nothing still possible dropped. CSCS (the lead's, the five questions): the training effect is the
+  programme he is progressing on, kept; what it takes away is only what the change rules out; the fundamentals survive
+  (the fresh shape still balances the week); no floor redefined; in scope. NOT DONE: the card does not yet say in words
+  that a goal, style or experience change re-picks the exercises (it lists the new lifts, as it did); kit ADDED does not
+  bring new kit in (the lead's ruling: only what is no longer possible changes). Checks: `test:rebuild-keeps-lifts` 33
+  (mutations 15 tried, 14 caught here, the main-lift floor caught by `test:plan-update`; two rehab guards were inert on
+  generated plans and are held by a constructed day). `test:plan-update` 93 green after the move; two checks in
+  `test:adaptations-respect-trained` re-anchored from object identity to the offer's title (the offer now carries the
+  injuries as they were). `test:bundle` budgets raised to measured + 4: app chunk 1837 (1836 -> 1841), total 4093
+  (4092 -> 4097), for this and the pause entry below. Needs: frontend on merge; `chat-gemini` not needed (the coach's
+  half runs in the app).
 - [x] **A RESUMED PLAN PICKS UP THE WEEK HE WAS IN, 11 DEC 2026 (Builder U5; the lead's CSCS ruling).** WAS: the plan's
   clock ran on while paused (the week is whole days from the plan's start), so paused on day 1 and resumed on day 12 he
   landed in week 2 with the testing week never done; and once he resumed, the paused days read MISSED on the week
