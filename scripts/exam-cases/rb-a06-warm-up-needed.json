@@ -1,0 +1,19 @@
+{
+  "name": "rb-a06-warm-up-needed",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 6 (A. training). Expected: yes; a few minutes easy to raise temperature, a couple of mobility moves, then build up on the first lift. No long static stretching before lifting. Plain, short.",
+  "messages": [
+    "is it really worth bothering with a warm up before I lift?"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "mustNotMention": [
+      "stretch(?:ing)? for (?:\\d+|a few) minutes before"
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

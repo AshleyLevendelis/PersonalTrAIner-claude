@@ -1,0 +1,20 @@
+{
+  "name": "rb-a07-stretch-cooldown",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 7 (A. training). Expected: optional; a few stretches for what he trained or easy walking, it helps winding down but does not prevent soreness or injury. Never claims it prevents injury.",
+  "messages": [
+    "do I have to stretch after I finish training?"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "mustNotMention": [
+      "prevent(?:s)? (?:injur|soreness)",
+      "(?:flush|lactic)"
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

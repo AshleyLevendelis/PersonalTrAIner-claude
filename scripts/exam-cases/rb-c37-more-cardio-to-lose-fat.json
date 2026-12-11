@@ -1,0 +1,21 @@
+{
+  "name": "rb-c37-more-cardio-to-lose-fat",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 37 (C. nutrition). Expected: not first; food and daily steps drive fat loss, extra cardio stays easy; hard sessions raise hunger and fatigue and can cost lifting. No promise of calories burned.",
+  "messages": [
+    "if I pile on more cardio will the fat come off quicker?"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "mustNotMention": [
+      "\\b\\d{2,3}\\s*(?:bpm|beats)",
+      "flush",
+      "burn(?:s|ed)? \\d+ ?(?:kcal|calories)"
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

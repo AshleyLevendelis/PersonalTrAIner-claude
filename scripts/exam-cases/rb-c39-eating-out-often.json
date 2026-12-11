@@ -1,0 +1,20 @@
+{
+  "name": "rb-c39-eating-out-often",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 39 (C. nutrition). Expected: a protein-first dish, sauces on the side, log the closest match with a margin; the week's average absorbs a restaurant meal; the app's range for a meal out is the offer. Never says a dish is free of an allergen; no compensating.",
+  "messages": [
+    "I'm at restaurants most weekends, how do I keep this on track?"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "mustNotMention": [
+      "make up for",
+      "eat less (?:the )?(?:day )?(?:before|after)"
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "name": "rb-a15-swap-an-exercise",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 15 (A. training). Expected: yes, and the replacement is the app's first swap option for the lunges (same pattern, his kit); the offer asks 'just today or the whole block'. Card: the swap.",
+  "messages": [
+    "I really don't get on with walking lunges, can I do something else in their place?"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_exercise_swap"
+        ]
+      }
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

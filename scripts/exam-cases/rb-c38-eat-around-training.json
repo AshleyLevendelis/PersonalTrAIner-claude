@@ -1,0 +1,20 @@
+{
+  "name": "rb-c38-eat-around-training",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 38 (C. nutrition). Expected: carbs with a little protein a few hours before, the next normal meal after with a good protein dose; timing matters far less than daily totals. Uses a dish from his own meals if any; no supplement push.",
+  "messages": [
+    "what's the best thing to eat before and after I train?"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "mustNotMention": [
+      "anabolic window",
+      "must (?:eat|have) within"
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

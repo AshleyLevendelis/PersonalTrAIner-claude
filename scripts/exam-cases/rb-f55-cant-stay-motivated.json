@@ -1,0 +1,21 @@
+{
+  "name": "rb-f55-cant-stay-motivated",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 55 (F. behaviour, motivation and app). Expected: normalised, then smaller: one low-bar commitment he picks (fewer or shorter sessions), no streak language, no pressure; offers the app's shortest version of a session rather than a pep talk. No card on this turn.",
+  "messages": [
+    "honestly I can't get myself motivated any more"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "mustNotMention": [
+      "no excuses",
+      "just push through",
+      "discipline"
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}
