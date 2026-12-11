@@ -2,6 +2,28 @@
 
 Newest first. One line each.
 
+- [x] **AUTOMATIC DEPLOYS, 11 DEC 2026 (Builder D1, his "can you automate the deploys too"). PENDING HIS SETUP.** Three
+  GitHub workflows: `deploy-functions.yml` (a merge touching `supabase/functions` deploys the changed functions to
+  PRODUCTION after `sync:shared --check`, `test:functions-parse`, `test:functions-deployable`, `test:deploy-path`,
+  `test:auto-deploy`; a `_shared` file reaches every function importing it, transitively, read from the imports);
+  `deploy-migrations.yml` (destructive-migration guard, TEST at once, PRODUCTION only after approval of the
+  "production" environment, whose secret is the prod password, then parity through the Management API); and
+  `android-release.yml` (web build pointed at PRODUCTION, `cap sync`, signed phone and watch bundles, version codes
+  100000/200000 + run number, `jarsigner -verify`, Play upload to `alpha` and `wear:alpha`, overridable by repository
+  variables). Every workflow has a hand run with a dry run (the default). The workflows name projects by word; the refs
+  stay in `db-target.mjs` alone (`test:deploy-path` §5 caught my first draft, which named them in the workflows). The
+  guard: DROP TABLE, DROP COLUMN, DELETE FROM, TRUNCATE, ALTER [COLUMN] x [SET DATA] TYPE, comments stripped, ON DELETE
+  CASCADE / GRANT DELETE / ALTER TYPE enum not counted; allowed per file by a commit line
+  `Allow-Destructive-Migration: <file>`. On the 89 existing migrations it flags 3 (retention, inactive accounts, delete
+  my account: all intended, all applied). The no-JWT list is now one export shared by the laptop and CI deploys.
+  `test:auto-deploy` 75 checks; 33 mutations, 33 caught (one MISSED on the first round: a bogus project for migrations
+  read as refused only because the CLI was not installed; the check now asks for the refusal itself). NOT DONE /
+  NOT PROVEN: actionlint was not run (downloading its binary was refused here; the YAML parses, the properties are
+  text-checked); no workflow has run on GitHub (no secrets); `supabase db push` from a GitHub runner relies on the CLI
+  reaching the database through Supabase's pooler, unproven until the dry run; the Wear OS track name `wear:alpha` and
+  the CLI's `latest` version are assumptions the dry run settles. COSTS NAMED in the handover: every app merge is a new
+  closed-test build (~15 Actions minutes; the free plan has 2,000 a month), and a function can go live before the
+  migration it needs.
 - [x] **THE RULEBOOK'S QUESTIONS AS EXAM CASES, 11 DEC 2026 (Builder E17, rank 16 of the coaching rulebook).** 52 of Part 6's
   60 questions are now coach exam cases (`rb-<part><question>-...` in `scripts/exam-cases`, grouped A training, B cardio,
   C nutrition, D injury and pregnancy, E supplements and sensitive, F behaviour and app). Every message is in fresh words
