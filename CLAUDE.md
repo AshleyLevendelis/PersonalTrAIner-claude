@@ -1990,6 +1990,25 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   -> 6.4; the cost, days' carbs and fat 7.5% -> 11% from his split on average. `test:meal-bands`, `verify:day-verdict`
   §3, `verify:nutrition-week`, `measure:meal-bands`, `docs/plans/meal-bands-rulebook.md`. Needs the `chat-gemini` deploy
   for the coach's line
+- **A fat-loss target aims at 0.5% of body weight a week and never goes under the floors — his "start the next research
+  changes", 11 Dec 2026** (the rulebook's rank 18; CSCS mine, basis in BACKLOG): at most a quarter of upkeep, never past
+  1% a week; never below BMR or 1,400 kcal (women) / 1,800 (men) without supervision, and never above upkeep; no deficit
+  under 18 or below a BMI of 18.5; Nutrition's "How your targets are set" says which floor held it. **Fat-loss targets
+  before 11 Dec 2026 are not comparable.** `test:fat-loss-deficit`, `measure:fat-loss-targets`
+- **A stall gets the log first, then one small change, then a break, and never "more cardio" — the same approval**
+  (rank 10; CSCS mine): two 7-day weight averages two weeks apart (3+ weigh-in days each), under 0.25% a week a stall;
+  log 5 of 7 days with the weekends; then a 150 kcal trim OR 1,500 more steps, his pick; after that and 8+ weeks, a
+  two-week maintenance break; over 1% a week, 150 kcal back; one change per 20 days; offered, Apply and Undo, on
+  Nutrition and in the chat (`propose_fat_loss_change`), one reading and one controller. Silent when pregnant, under 18,
+  BMI under 20, paused, after a red flag, logging under the floor, and on a health or eating-very-little chat turn (no
+  new referral words: Ashley's band). `test:fat-loss-stall`, `test:fat-loss-silence`, `verify:fat-loss-stall`,
+  `docs/plans/fat-loss-stall.md`. Needs migration 20261211150000 and the `chat-gemini` deploy.
+  **And after the lead's review (CSCS, the same day), every figure is the one he SEES**: a change applies to the floored
+  target and is offered only when it moves the calories after the macro split by 100+, and every button, card, line and
+  read-back quotes that figure; the tap re-reads and refuses a stale offer (one change at a time across both surfaces); a
+  health or eating-very-little chat turn quiets it for 48 hours on both surfaces, kept per phone like the red flag's; the
+  stored change is cleared off fat loss or pregnant and dated when fat loss begins ("dieting since"); each date has its
+  own target where a break covers part of a week. `test:fat-loss-review`
 
 ### His report of 10 Dec 2026, phone and watch out of step (the lead's ruling: the phone is the session, the watch its remote)
 - **One session, one clock, every change one message, applied once** (Builder W7): a round-trip clock measurement

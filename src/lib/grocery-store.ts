@@ -341,8 +341,8 @@ export const AS_BOUGHT: Record<string, { name: string; perCooked: number; key?: 
   'egg noodles dry': { name: 'egg noodles', perCooked: 1, key: 'egg noodles cooked' },
   'soba noodles dry': { name: 'soba noodles', perCooked: 1, key: 'soba noodles cooked' },
   'rice noodles dry': { name: 'rice noodles', perCooked: 1, key: 'rice noodles cooked' },
-  'red lentils dry': { name: 'lentils red', perCooked: 1, key: 'lentils red' },
-  'green lentils dry': { name: 'lentils green', perCooked: 1, key: 'lentils green' },
+  'red lentils dry': { name: 'red lentils', perCooked: 1, key: 'lentils red' },
+  'green lentils dry': { name: 'green lentils', perCooked: 1, key: 'lentils green' },
   'chicken breast raw': { name: 'chicken breast', perCooked: 1, key: 'chicken breast' },
   'chicken thigh raw': { name: 'chicken thigh', perCooked: 1, key: 'chicken thigh' },
   'turkey breast raw': { name: 'turkey breast', perCooked: 1, key: 'turkey breast' },
@@ -367,8 +367,24 @@ export const AS_BOUGHT: Record<string, { name: string; perCooked: number; key?: 
   'cod': { name: 'cod', perCooked: 1.29 },
   'haddock': { name: 'haddock', perCooked: 1.4 },
   'prawns': { name: 'prawns', perCooked: 1.19 },
-  'lentils red': { name: 'lentils red', perCooked: 0.32 },
-  'lentils green': { name: 'lentils green', perCooked: 0.32 },
+  'lentils red': { name: 'red lentils', perCooked: 0.32 },
+  'lentils green': { name: 'green lentils', perCooked: 0.32 },
+}
+
+/**
+ * A FOOD IS NAMED ON THE LIST AS A SHOPPER SAYS IT (QA walk Q2, 11 Dec 2026): the food table files foods qualifier last
+ * ("milk whole", "lentils red", "chickpeas canned"), and the list printed that. When the name ends in a qualifier and
+ * the food has an alias of the same words in the shopper's order ("whole milk"), the list uses the alias. Only the
+ * words on screen change: the row's key, and every lookup by name, find the same food.
+ */
+const TRAILING_QUALIFIER = new Set(['whole', 'skimmed', 'canned', 'light', 'firm', 'silken', 'red', 'green', 'fried', 'fat', 'skim', 'white', '0%', '2%'])
+function shopperName(entry: { name: string; aliases?: readonly string[] }): string {
+  const words = entry.name.toLowerCase().split(/\s+/)
+  if (!TRAILING_QUALIFIER.has(words[words.length - 1])) return entry.name
+  const sorted = [...words].sort().join(' ')
+  // Only an alias that finds this same food again, so a lookup by the row's name never lands on another food.
+  return entry.aliases?.find(a => a.toLowerCase() !== entry.name.toLowerCase() && a.toLowerCase().split(/\s+/).sort().join(' ') === sorted
+    && lookupIngredient(a)?.name === entry.name) ?? entry.name
 }
 
 export function resolveGroceryTarget(name: string): {
@@ -392,7 +408,7 @@ export function resolveGroceryTarget(name: string): {
     const shop = AS_BOUGHT[entry.name]
     return {
       canonicalKey: (shop?.key ?? entry.name).toLowerCase(),
-      displayName: shop?.name ?? entry.name,
+      displayName: shop?.name ?? shopperName(entry),
       category: categoryForEntry(entry),
       needsReview: false,
       toGrams: (quantity, unit) => unitToGrams(entry, unit, quantity, trimmed),
@@ -813,6 +829,8 @@ function assembleDates(
   runFrom: string,
   /** Dates where Undo kept the planned sizes around a swap: the list shops what the screen shows. */
   keepHeldSizes: string[] = [],
+  /** That date's own target where it differs (a maintenance break): the list shops the day the screen sizes. */
+  targetsFor?: (date: string) => MacroTargets | null | undefined,
 ): { date: string; chosen: Partial<Record<MealSlotName, PoolOption>> }[] {
   if (dates.length === 0) return []
   const first = dates.reduce((a, b) => (b < a ? b : a), runFrom)
@@ -821,7 +839,7 @@ function assembleDates(
   // The rotation's own leftovers count as shopping too, ON THE DINNER they are cooked from (reconcileGenerated): one
   // batch, bought once, in the list that cooks it.
   const wanted = new Set(dates)
-  return serveDates({ dates: run, pools, targets, softLikedFoods, shape, pinsByDate, keepHeldSizes })
+  return serveDates({ dates: run, pools, targets, softLikedFoods, shape, pinsByDate, keepHeldSizes, targetsFor })
     .filter(s => wanted.has(s.date))
     .map(s => ({ date: s.date, chosen: s.day.chosen }))
 }
@@ -858,6 +876,8 @@ export interface GenerateGroceryListInput {
   profileId: string
   mealPools: Partial<Record<MealSlotName, PoolOption[]>>
   targets: MacroTargets
+  /** That date's own target where it differs (a maintenance break covering some dates): sized per date. */
+  targetsFor?: (date: string) => MacroTargets | null | undefined
   /** Horizon length in days, default the coming week. Clamped to [1, MAX_HORIZON_DAYS]. */
   days?: number
   /**
@@ -916,7 +936,7 @@ export interface GenerateGroceryListResult {
 export async function generateGroceryList(input: GenerateGroceryListInput): Promise<GenerateGroceryListResult> {
   const days = Math.max(1, Math.min(MAX_HORIZON_DAYS, input.days ?? DEFAULT_HORIZON_DAYS))
   const pinsByDate = { ...(input.pinsByDate ?? {}), [input.startDate]: { ...(input.pinsByDate?.[input.startDate] ?? {}), ...(input.todaysPicks ?? {}) } }
-  const planned = assembleDates(input.mealPools, input.targets, datesFrom(input.startDate, days), input.softLikedFoods ?? [], pinsByDate, input.mealShape, input.startDate, readKeptHeldSizes(input.profileId))
+  const planned = assembleDates(input.mealPools, input.targets, datesFrom(input.startDate, days), input.softLikedFoods ?? [], pinsByDate, input.mealShape, input.startDate, readKeptHeldSizes(input.profileId), input.targetsFor)
   return reconcileGenerated(input.profileId, planned, input.startDate)
 }
 
@@ -1158,7 +1178,7 @@ export async function refreshGroceryDays(input: Omit<AddGroceryDaysInput, 'dates
   const covered = await readGroceryCoverage(input.profileId, input.today, input.legacyStartDate, { strict: true })
   if (covered.length === 0) return { added: 0, updated: 0, removed: 0, alreadyCovered: false, covered }
   const pinsByDate = { ...(input.pinsByDate ?? {}), [input.today]: { ...(input.pinsByDate?.[input.today] ?? {}), ...(input.todaysPicks ?? {}) } }
-  const planned = assembleDates(input.mealPools, input.targets, covered, input.softLikedFoods ?? [], pinsByDate, input.mealShape, input.today, readKeptHeldSizes(input.profileId))
+  const planned = assembleDates(input.mealPools, input.targets, covered, input.softLikedFoods ?? [], pinsByDate, input.mealShape, input.today, readKeptHeldSizes(input.profileId), input.targetsFor)
   const result = await reconcileGenerated(input.profileId, planned, input.today)
   return { ...result, alreadyCovered: false, covered }
 }
@@ -1190,7 +1210,7 @@ export async function addGroceryDays(input: AddGroceryDaysInput): Promise<AddGro
   }
   const covered = [...new Set([...before, ...wanted])].sort()
   const pinsByDate = { ...(input.pinsByDate ?? {}), [input.today]: { ...(input.pinsByDate?.[input.today] ?? {}), ...(input.todaysPicks ?? {}) } }
-  const planned = assembleDates(input.mealPools, input.targets, covered, input.softLikedFoods ?? [], pinsByDate, input.mealShape, input.today, readKeptHeldSizes(input.profileId))
+  const planned = assembleDates(input.mealPools, input.targets, covered, input.softLikedFoods ?? [], pinsByDate, input.mealShape, input.today, readKeptHeldSizes(input.profileId), input.targetsFor)
   const result = await reconcileGenerated(input.profileId, planned, input.today)
   return { ...result, alreadyCovered: false, covered }
 }
@@ -1209,7 +1229,7 @@ export async function removeGroceryDays(input: AddGroceryDaysInput): Promise<Add
   }
   const covered = before.filter(d => !input.dates.includes(d))
   const pinsByDate = { ...(input.pinsByDate ?? {}), [input.today]: { ...(input.pinsByDate?.[input.today] ?? {}), ...(input.todaysPicks ?? {}) } }
-  const planned = assembleDates(input.mealPools, input.targets, covered, input.softLikedFoods ?? [], pinsByDate, input.mealShape, input.today, readKeptHeldSizes(input.profileId))
+  const planned = assembleDates(input.mealPools, input.targets, covered, input.softLikedFoods ?? [], pinsByDate, input.mealShape, input.today, readKeptHeldSizes(input.profileId), input.targetsFor)
   const result = await reconcileGenerated(input.profileId, planned, input.today)
   return { ...result, alreadyCovered: false, covered }
 }

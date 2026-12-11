@@ -298,6 +298,18 @@ const db: Db = {
     meal('lunch', 0, 'Chicken and rice', [{ name: 'raw chicken breast', quantity: 205, unit: 'g' }, { name: 'dry white rice', quantity: 90, unit: 'g' }]),
     meal('dinner', 0, 'Salmon and potatoes', [{ name: 'salmon', quantity: 170, unit: 'g' }, { name: 'raw potato', quantity: 350, unit: 'g' }]),
     meal('snack', 0, 'Yoghurt and banana', [{ name: 'greek yoghurt 0%', quantity: 170, unit: 'g' }, { name: 'banana', quantity: 120, unit: 'g' }]),
+    // &deep-pool: two more dishes a meal (an INPUT: what his meal plan holds), so a swap between days, a meal out and a
+    // day's search have real choices. QA walk Q2, 11 Dec 2026.
+    ...(new URLSearchParams(location.search).has('deep-pool') ? [
+      meal('breakfast', 1, 'Eggs on toast', [{ name: 'egg', quantity: 150, unit: 'g' }, { name: 'wholemeal bread', quantity: 100, unit: 'g' }, { name: 'butter', quantity: 10, unit: 'g' }]),
+      meal('breakfast', 2, 'Yoghurt granola bowl', [{ name: 'greek yoghurt 0%', quantity: 250, unit: 'g' }, { name: 'granola', quantity: 70, unit: 'g' }, { name: 'raspberries', quantity: 100, unit: 'g' }]),
+      meal('lunch', 1, 'Tuna pasta', [{ name: 'tuna canned in water', quantity: 140, unit: 'g' }, { name: 'pasta dry', quantity: 100, unit: 'g' }, { name: 'sweetcorn', quantity: 80, unit: 'g' }]),
+      meal('lunch', 2, 'Turkey wrap', [{ name: 'turkey breast raw', quantity: 180, unit: 'g' }, { name: 'tortilla wrap', quantity: 120, unit: 'g' }, { name: 'spinach', quantity: 40, unit: 'g' }]),
+      meal('dinner', 1, 'Beef chilli and rice', [{ name: 'beef mince 5% fat', quantity: 180, unit: 'g' }, { name: 'kidney beans canned', quantity: 100, unit: 'g' }, { name: 'white rice dry', quantity: 80, unit: 'g' }]),
+      meal('dinner', 2, 'Cod with sweet potato', [{ name: 'cod raw', quantity: 220, unit: 'g' }, { name: 'sweet potato raw', quantity: 350, unit: 'g' }, { name: 'olive oil', quantity: 10, unit: 'g' }]),
+      meal('snack', 1, 'Apple and peanut butter', [{ name: 'apple', quantity: 180, unit: 'g' }, { name: 'peanut butter', quantity: 25, unit: 'g' }]),
+      meal('snack', 2, 'Protein shake', [{ name: 'whey protein powder', quantity: 30, unit: 'g' }, { name: 'milk semi skimmed', quantity: 300, unit: 'ml' }]),
+    ] : []),
   ],
   // ?weigh-history: about four months of weigh-ins, most days, falling about 0.3 kg a week with day-to-day wobble, plus
   // one reading 9 kg off that the targets set aside (an INPUT; verify:weight-history reads the graph and week list).

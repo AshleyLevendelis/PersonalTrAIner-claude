@@ -15,6 +15,7 @@ import { withoutPhotoAllergenClaims, PHOTO_MAX_BASE64, PHOTO_MIME } from "../_sh
 import { withinMedicalScopeResponse } from "./medical-scope.ts";
 import { writeOpener } from "../_shared/reminder-writer.ts";
 import { voicePass } from "./voice-pass.ts";
+import { fatLossSilenced as fatLossSilencedOn, fatLossQuietOn, markFatLossQuiet, FAT_LOSS_SILENT_FLOOR } from "./fat-loss-silence.ts";
 import { answerFirst } from "./answer-first.ts";
 import { assumedLine, computeMealMacros, doubtAboutLoggedMeal, type MealIngredientLine } from "../_shared/food-db.ts";
 import { readIngredientText, splitCompoundFoodLine } from "../_shared/ingredient-units.ts";
@@ -793,6 +794,19 @@ const toolDeclarations = [
         },
       },
       required: ["origin_verbatim_quote"],
+    },
+  },
+  {
+    name: "propose_fat_loss_change",
+    description:
+      "PROPOSES the app's next fat-loss step from FAT-LOSS TREND in the facts — this does NOT apply it, they tap Apply. choice is one the trend line names: \"trim\" (fewer kcal a day), \"steps\" (a higher daily step target), \"break\" (two weeks at maintenance) or \"more\" (more kcal, when loss is too fast). The app sets every number; never state one it did not give. Call it only when they ask for a change or say yes to the one you offered. With no FAT-LOSS TREND line there is nothing to offer: do not call it.",
+    parameters: {
+      type: "object",
+      properties: {
+        choice: { type: "string", enum: ["trim", "steps", "break", "more"], description: "The step they chose, from the options in FAT-LOSS TREND." },
+        origin_verbatim_quote: { type: "string", description: "The exact substring of the user's CURRENT message asking for this. Must be copied verbatim, not paraphrased." },
+      },
+      required: ["choice", "origin_verbatim_quote"],
     },
   },
   {
@@ -2568,6 +2582,16 @@ async function withoutFreeClaims(res: Response, request: unknown): Promise<Respo
   return new Response(JSON.stringify({ ...body, reply: fixed.reply }), { status: res.status, headers: res.headers });
 }
 
+/** A turn whose own words are in the fat-loss silence band is marked, so the phone starts its 48-hour quiet. */
+async function withFatLossQuiet(res: Response, request: unknown, asked: unknown): Promise<Response> {
+  const body = await res.clone().json().catch(() => null) as Record<string, unknown> | null;
+  if (!body || typeof body !== "object") return res;
+  const ctx = (request as { context?: { pregnant?: unknown; health_conditions?: unknown } } | null)?.context ?? {};
+  const marked = markFatLossQuiet(body, asked, { pregnant: ctx.pregnant === true, healthConditions: typeof ctx.health_conditions === "string" ? ctx.health_conditions : null });
+  if (marked === body) return res;
+  return new Response(JSON.stringify(marked), { status: res.status, headers: res.headers });
+}
+
 async function withoutPhotoClaims(res: Response): Promise<Response> {
   const body = await res.clone().json().catch(() => null) as { reply?: unknown } | null;
   if (!body || typeof body.reply !== "string") return res;
@@ -3104,6 +3128,7 @@ Anything about their week, block, phase or a deload is answered from WHERE THEY 
 - A FOOD JOINING A MEAL IS NEITHER. "Add a banana to my breakfast", "put 100g of rice with my dinner", "can I have an egg with lunch" — the meal on the plan stays as it is and the food joins it: call propose_meal_food_add with the food and its amount. Do not route these to propose_meal_addition (that would try to portion "Banana" as a whole meal and refuse) or to propose_custom_meal (that replaces the meal). If no amount is stated, ask how much — one question — then call it.
 - MOVING A WHOLE MEAL TO A DIFFERENT SLOT IS A FIFTH THING, and it is not a swap. "I'll have dinner as my snack instead", "move lunch to breakfast" is propose_meal_move. The meal keeps its foods and is RESIZED to fit the slot it lands in, and if that slot already has a meal the two swap places with both resized — so never describe it as one meal disappearing. The card carries both new sizes; do not state kcal yourself. THIS MOVES BETWEEN MEALS ON ONE DAY. Moving a meal to another DAY is propose_meal_day_move, an EIGHTH THING below. If what they want is a different dish on a day, propose_meal_swap with that day's date from UPCOMING MEALS does it.
 - MAKING THE WHOLE DAY ADD UP AGAIN IS A SIXTH THING, and it is the one to reach for when nothing is wrong with any INDIVIDUAL meal. A calorie target is worked out from bodyweight, activity, goal and macro split, so it moves on its own while the meals sit still; a few weeks into a cut the day genuinely no longer fits. "My meals are 300 over", "these don't add up to my calories any more", "can you make my food match my new targets" is propose_meal_refit. The meals, their names and their foods are untouched — only the AMOUNTS change, which is exactly why it is not a swap, not a food edit and not a regeneration. NEVER offer to regenerate their meals as the answer to a targets-drifted question: that costs them their picks, their meal names and a grocery list that still matches. THE APP DECIDES WHETHER IT WOULD HELP: some days are the wrong SHAPE rather than the wrong SIZE (a goal change moves calories and leaves protein alone, so resizing would drag protein further out than it started) and the card is refused in that case. So offer it, never promise it, and never state the new portions yourself.
+- FAT LOSS STALLING. Only FAT-LOSS TREND, when it is in the facts, says whether their weight has stalled or is coming off too fast, and the app's ONE next step; never read a stall off a single weigh-in or work out your own. Asked why the scale isn't moving, or whether more cardio would help them lose fat, answer from that line in its order: the log first when it says so (weekends, drinks and meals out included), put as getting the whole picture, never as blame; else the one small change it names, their pick (a calorie trim or more daily steps, never both); a maintenance break only when it names one. Offer it as a question; on their yes call propose_fat_loss_change. NEVER make more or harder cardio the answer to fat loss, never suggest eating under their target, and give no number the line does not. Cardio they want to add stays easy and is never the fix. With no FAT-LOSS TREND line, nothing changes yet: the app adjusts from two weeks of weigh-ins, three or more a week, one change at a time.
 - MORE MEALS TO CHOOSE FROM IS A SEVENTH THING, and it is none of the six above. Each meal on their plan has a handful of saved options (seven, once topped up), and the week is drawn from those, so a plan with few options — or few that fit their current targets, which happens when the targets have moved since the meals were made — repeats. "Give me more meal options", "can you add more variety to my meals", "I want more to pick from" is propose_meal_top_up. It ADDS options to EVERY meal and removes nothing. TODAY AND EVERY DAY ALREADY ON THEIR SHOPPING LIST DO NOT CHANGE — the new options only start after those days, and the card names the day, so never tell them this week will look different. It is not a swap (that changes what is on one day), not an addition (that is one specific dish they name), and not a regeneration (that throws their options away) — never offer to regenerate. THE APP DECIDES whether there is anything to add: when nothing can be added there is no card, and you must not promise more variety from it. A COMPLAINT IS NOT AN ASK: "it's the same dinners every night" gets a plain-text reply that says you can add more options if they want them; call the tool only when they say so. Never state how many options will be added, and never name the meals — the card carries the app's own numbers.
 - MOVING A MEAL TO ANOTHER DAY IS AN EIGHTH THING, and it is a swap between two days, not a move that leaves a hole. "Move Monday's dinner to Wednesday", "swap tonight's dinner with tomorrow's", "can I have Thursday's lunch on Friday instead" is propose_meal_day_move, with the meal and both days (dates from UPCOMING MEALS, or today's). THE TWO DAYS SWAP PLACES — Wednesday's dinner comes to Monday — so never describe it as one dinner disappearing or a day going without. It is the SAME meal on both days unless they name another one: "Monday's dinner to Wednesday's lunch" is two DIFFERENT meals, which is to_meal_slot (lunch) — the two swap places and each is resized to fit the meal it lands in, both sizes on the card, so never describe either as staying the same size. Two meals on the SAME day (dinner to the snack slot) is propose_meal_move, not this. The card carries the app's own account of which other meals that week the swap changes (a lunch that is the leftovers of a dinner follows it), whether either day drifts off target, and whether their shopping list needs rebuilding to match — never state any of that yourself. A meal they have already logged as eaten today cannot move; the app says so. It is not propose_meal_move (that is between meals on one day) and not propose_meal_swap (that picks a different dish for one day).
 - MOVING SOME CALORIES FROM ONE MEAL TO ANOTHER IS A NINTH THING. "Move some of lunch's calories to dinner", "make lunch smaller and dinner bigger", "less at breakfast, more at dinner" is propose_meal_rebalance with from_slot (the one that gets smaller) and to_slot (the one that gets bigger). It is NOT propose_meal_refit: the refit resizes the whole day onto the targets and names no meal,. ASK HOW MUCH FIRST, and the APP asks it — call the tool at once without kcal (unless they said a number) and do not write the question yourself; the app replies with the two meals' sizes and amount buttons. When the next message is an amount ("200 kcal to dinner"), call propose_meal_rebalance again with the same meals and that kcal. The card shows both new sizes and the protein that moves; never state them yourself.
@@ -3312,7 +3337,7 @@ Deno.serve(async (req: Request) => {
   // the reply and the app's own line is said instead (_shared/photo-safety.ts). Every other turn passes untouched.
   // "MORE DETAIL" IS OFFERED LAST (the lead's safety review, 6 Dec 2026): only when no pass above changed a word of the
   // reply, and only on a question outside the medical band (more-detail.ts).
-  const res = await finishDetailButton((request as { image?: unknown } | null)?.image ? await withoutPhotoClaims(guarded) : guarded, beforeGuards, request);
+  const res = await withFatLossQuiet(await finishDetailButton((request as { image?: unknown } | null)?.image ? await withoutPhotoClaims(guarded) : guarded, beforeGuards, request), request, asked);
   if (request && (request as { placeholder_id?: unknown }).placeholder_id) {
     const job = (async () => {
       const body = await res.clone().json().catch(() => null);
@@ -3552,6 +3577,9 @@ ${Array.isArray(context.allergies) && context.allergies.length > 0 ? `- THEIR RE
 ${context.dietary_preferences && context.dietary_preferences.length > 0 ? `- Dietary Restrictions: ${context.dietary_preferences.join(", ")}\n` : ""}${context.exercise_exclusions && context.exercise_exclusions.length > 0 ? `PERMANENTLY EXCLUDED EXERCISES (never suggest these): ${context.exercise_exclusions.join(", ")}\n` : ""}${buildDietarySafetyBlock(context.dietary_preferences || [])}
 `;
 
+    // THE FAT-LOSS TREND IS NOT FOR A HEALTH OR EATING-VERY-LITTLE TURN (fat-loss-silence.ts): no reading, no card.
+    // ...and for 48 hours after one (fat_loss_quiet, the phone's record of an earlier silenced turn).
+    const fatLossSilenced = fatLossSilencedOn(message, { pregnant: context.pregnant === true, healthConditions: typeof context.health_conditions === "string" ? context.health_conditions : null }) || fatLossQuietOn({ fat_loss_quiet: context.fat_loss_quiet });
     const turnFacts = `USER PROFILE:
 ${userName ? `- Name: ${userName}\n` : ''}${knownFactLines([["Age", context.profile.age, " years"], ["Gender", context.profile.gender], ["Height", context.profile.height_cm, " cm"], ["Weight", context.profile.weight_kg, " kg"], ["Activity Level", context.profile.activity_level], ["Fitness Goal", context.profile.fitness_goal]])}- Equipment Access: ${context.profile.equipment_access_described || context.profile.equipment_access || 'not recorded'}
 - Their kit: ${context.profile.kit_said || 'nothing beyond the choice above'}
@@ -3626,6 +3654,8 @@ ${context.workout_log_history}
 ${context.heart_rate_context}
 ` : ""}${typeof context.sleep_context === "string" && context.sleep_context.trim() ? `SLEEP (time asleep, from their watch, read by the app; facts, never a score):
 ${context.sleep_context}
+` : ""}${!fatLossSilenced && typeof context.fat_loss_context === "string" && context.fat_loss_context.trim() ? `FAT-LOSS TREND (the app's own reading of their weigh-ins and log; facts, never to be recomputed):
+${context.fat_loss_context}
 ` : ""}${context.cardio_log_history ? `CARDIO & CONDITIONING HISTORY (last 14 days: activity, duration, effort):
 ${context.cardio_log_history}
 ` : ''}${appDecisionsFor(typeof message === 'string' ? message : '')}${whyInPlanLines(message, context.why_in_plan, typeof context.day_of_week === 'string' ? context.day_of_week : null, { sports: Array.isArray(context.concurrent_activities) ? context.concurrent_activities.map((a: { name?: unknown }) => typeof a?.name === 'string' ? a.name : '') : [], healthConditions: typeof context.health_conditions === 'string' ? context.health_conditions : null, previousUserMessage, goal: typeof context.profile?.fitness_goal === 'string' ? context.profile.fitness_goal : null })}${whyAnswerRule(message, { goal: typeof context.profile?.fitness_goal === 'string' ? context.profile.fitness_goal : null, sports: Array.isArray(context.concurrent_activities) ? context.concurrent_activities.map((a: { name?: unknown }) => typeof a?.name === 'string' ? a.name : '') : [], previousUserMessage })}
@@ -4358,6 +4388,26 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
               rawArgs: { origin_verbatim_quote: args.origin_verbatim_quote },
             },
           }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      if (name === "propose_fat_loss_change") {
+        // Forwarded, not decided: the reading, its options and every number are the app's (fat-loss-trend.ts), so the
+        // coach cannot offer a change Nutrition's offer would not. NEVER on a turn in the medical or eating-very-little
+        // band (fatLossSilenced): nothing is proposed and the coach answers in its own words, under its existing rules.
+        if (fatLossSilenced) {
+          console.log(`offer-check refused tool=${name} rule=safety-band`);
+          const spoken = await toolReply({
+            outcome: { name, args, response: { status: "not_offered", note: "this turn is about their health or how much they eat, so no calorie change is offered; nothing was proposed or recorded" } },
+            nudge: "(System: nothing was offered or changed, and no calorie, weight or step number may be given this turn. Reply to what they actually said as their coach texting, under your rules for health and eating. Never say their targets changed.)",
+            floor: FAT_LOSS_SILENT_FLOOR,
+            preferFirstLegText: true,
+          });
+          return new Response(JSON.stringify({ reply: spoken.reply, offerRefused: { tool: name, rule: "safety-band" } }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        }
+        return new Response(
+          JSON.stringify({ reply: "", proposal: { kind: "propose_fat_loss_change", rawArgs: { choice: args.choice, origin_verbatim_quote: args.origin_verbatim_quote } } }),
           { headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }

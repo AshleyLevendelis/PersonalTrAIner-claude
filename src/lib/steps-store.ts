@@ -37,6 +37,21 @@ export async function getStepsForDate(profileId: string, date: string): Promise<
 }
 
 /**
+ * Step counts from `from` to `to` (inclusive), for the stall tree's 14-day average (fat-loss-trend.ts, C10). A failed
+ * read throws: the caller reads it as "no average", never as a fortnight of zeros.
+ */
+export async function getStepsBetween(profileId: string, from: string, to: string): Promise<{ date: string; steps: number }[]> {
+  const { data, error } = await supabase
+    .from('daily_steps')
+    .select('*')
+    .eq('profile_id', profileId)
+    .gte('date', from)
+    .lte('date', to)
+  if (error) throw error
+  return (data ?? []).map(r => ({ date: String(r.date), steps: Number(r.steps) })).filter(r => Number.isFinite(r.steps))
+}
+
+/**
  * The widest step count the app will accept for one day.
  *
  * Added 5 Sep 2026 with the chat door: a typed 9000 is a normal day, a

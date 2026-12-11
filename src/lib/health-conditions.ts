@@ -165,12 +165,23 @@ export function healthConditionsInWords(codes: readonly string[]): string {
  * The GP line for a ticked condition, shown under the card in setup and on Profile. Says what the app changes and no
  * more; it gives no advice about the condition itself.
  */
+/**
+ * The conditions as nouns, for "With ..., check with your GP" (QA walk Q2, 11 Dec 2026): the tick labels are not all
+ * nouns, and the line read "With pregnant, check with your midwife or GP" and "With on blood thinners, ...".
+ */
+const AS_NOUN: Record<string, string> = { pregnancy: 'a pregnancy', blood_thinners: 'blood thinners' }
+function conditionsAsNouns(codes: readonly string[]): string {
+  const words = HEALTH_CONDITION_OPTIONS.filter(o => codes.includes(o.value)).map(o => AS_NOUN[o.value] ?? o.label.toLowerCase())
+  if (words.length <= 1) return words[0] ?? ''
+  return `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`
+}
+
 export function healthConditionLine(codes: readonly string[]): string {
   if (codes.length === 0) return ''
   // TRUE WHETHER OR NOT THE REBUILD WAS TAKEN (15 Nov 2026, browser test: after "Leave it as it is" the line still said
   // "I'll keep your sets short of all-out", which only a rebuilt plan does). What applies at once is said as fact.
   const pregnant = codes.includes('pregnancy')
-  return `With ${healthConditionsInWords(codes)}, check with your ${pregnant ? 'midwife or GP' : 'GP'} before you start a new exercise plan. A plan built with this ticked keeps your sets short of all-out and your cardio by effort, not heart rate.${pregnant ? ' Your calories are maintenance and your meals leave out the NHS foods to avoid in pregnancy, from now.' : ''}`
+  return `With ${conditionsAsNouns(codes)}, check with your ${pregnant ? 'midwife or GP' : 'GP'} before you start a new exercise plan. A plan built with this ticked keeps your sets short of all-out and your cardio by effort, not heart rate.${pregnant ? ' Your calories are maintenance and your meals leave out the NHS foods to avoid in pregnancy, from now.' : ''}`
 }
 
 /**

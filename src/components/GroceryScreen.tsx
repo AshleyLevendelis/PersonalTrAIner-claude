@@ -25,6 +25,7 @@ export function GroceryScreen({
   profileId,
   mealPools,
   targets,
+  targetsFor,
   softLikedFoods,
   todaysPicks,
   pinsByDate,
@@ -38,6 +39,8 @@ export function GroceryScreen({
   labelLines?: string[]
   mealPools: Partial<Record<MealSlotName, PoolOption[]>>
   targets: MacroTargets | null
+  /** Each date's own target where a maintenance break covers some of them (nutrition-targets.ts targetsByDate). */
+  targetsFor?: (date: string) => MacroTargets | null | undefined
   softLikedFoods: string[]
   todaysPicks?: Partial<Record<MealSlotName, PoolOption>>
   /** Swaps made on the strip's upcoming days, so a Rebuild shops for them. */
@@ -65,6 +68,7 @@ export function GroceryScreen({
         profileId={profileId}
         mealPools={mealPools}
         targets={targets}
+        targetsFor={targetsFor}
         softLikedFoods={softLikedFoods}
         todaysPicks={todaysPicks}
         pinsByDate={pinsByDate}

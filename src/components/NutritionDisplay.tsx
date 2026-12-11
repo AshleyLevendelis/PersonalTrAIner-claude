@@ -10,7 +10,7 @@ import { MealPlan, SLOT_ORDER, SLOT_LABEL, type UpcomingMealDay } from '@/compon
 import { MealDayStrip } from '@/components/nutrition/MealDayStrip'
 import { MacroSplitCard } from '@/components/MacroSplitCard'
 import { TrainerNudge } from '@/components/TrainerNudge'
-import { mealsDrifted, MORE_MEALS, referenceWeightLine } from '@/lib/coach-voice'
+import { mealsDrifted, MORE_MEALS, referenceWeightLine, targetFloorLine } from "@/lib/coach-voice"
 import { useActiveSession } from '@/hooks/useActiveSession'
 import { getTodayLedger, getLedgerSnapshot, subscribeMealStore, loggedEventsBySlot, getEatenByDate } from '@/lib/meal-store'
 import { weeklyAverage, finishedDaysThisWeek, weeklyAverageLine, weeklyLoggedLine, type WeeklyAverage } from '@/lib/weekly-average'
@@ -30,6 +30,7 @@ import { skipsBreakfast } from '@/lib/meal-generation'
 import type { MealDayMoveController } from '@/lib/meal-day-move'
 import type { EatingOutController } from '@/lib/eating-out'
 import { getMacroDerivation, sportFuelNote, nutritionReferenceWeightKg } from '@/lib/macro-calculator'
+import { fatLossLine, fatLossPlainLine, optionLabel, type FatLossReading, type FatLossOption, type FatLossController, type FatLossUndoRecord } from '@/lib/fat-loss-trend'
 import { macroShortfallLine } from '@/lib/macro-shortfall'
 import { paceClock } from '@/lib/pace'
 import { getAppNow } from '@/lib/dev-clock'
@@ -73,6 +74,8 @@ export interface NutritionDisplayProps {
   profile: UserProfile
   /** Null when a body metric is missing — see MissingBodyMetricsNotice, which this component renders in that case instead of a ring meter reading 0/0. */
   macros: MacroTargets | null
+  /** Each date's own target where a maintenance break covers some of the week (nutrition-targets.ts targetsByDate). */
+  macrosFor?: (date: string) => MacroTargets | null | undefined
   /** Latest daily_metrics weigh-in — overrides the immutable onboarding weight in every displayed number (living targets, M0). */
   latestWeightKg?: number | null
   /**
@@ -128,6 +131,10 @@ export interface NutritionDisplayProps {
    * App owns the decision; this component only renders it, so the rule for
    * WHEN to offer stays in one place a gate can read (meal-refit.ts).
    */
+  /** The fat-loss trend's one next step (fat-loss-trend.ts), the reading App hands the coach too; null when none. */
+  fatLossTrend?: FatLossReading | null
+  fatLoss?: FatLossController
+  onFatLossDecline?: () => void
   mealRefit?: MealRefitOffer | null
   /**
    * The strip of days across the top (Ashley, 27 Sep 2026). Absent, the tab
@@ -188,10 +195,11 @@ export interface MealRefitOffer {
 }
 
 export function NutritionDisplay({
-  profile, macros, latestWeightKg, targetWeightKg, onMacroSplitChange, onProfileChanged,
+  profile, macros, macrosFor, latestWeightKg, targetWeightKg, onMacroSplitChange, onProfileChanged,
   profileId, date, planCreatedAt, pools, chosen, mealTotals, isGeneratingMeals, mealsRegeneratingAll = false, mealRegenerateError, onDismissRegenerateError, avoidFoods = [], onMealPickApplied,
   unrecognisedDietaryRestrictions, onFixDietaryRestrictions, onOpenMyMeals,
   onSwapMealSlot, onUndoMealSwap, onRegenerateMealSlot, onMakeOneNewMeal, onFindMoreOptions, onRegenerateAllMeals,
+  fatLossTrend = null, fatLoss, onFatLossDecline,
   mealRefit = null, mealRefitBusy = false, mealRefitError = null, onMealRefitConfirm, onMealRefitDecline,
   mealTopUp = null, mealTopUpBusy = false, mealTopUpNote = null, onMealTopUp, onMealTopUpDecline, onDismissMealTopUpNote, mealTopUpStart = null,
   mealStrip, mealWeek, upcomingDay = null, dayMove, eatingOut, freestyle, heldAround, onKeepHeldSizes,
@@ -210,7 +218,7 @@ export function NutritionDisplay({
   // → goal adjustment → target) regardless of which method is active below —
   // "where your numbers come from" is a fixed chain of math, not a
   // restatement of whichever schedule happens to be selected.
-  const derivation = getMacroDerivation(effectiveProfile)
+  const derivation = getMacroDerivation(effectiveProfile, { today: date })
 
   // Tab-restructure handoff — "one owner per fact": Nutrition now owns the
   // macro ring meter and water logging (moved off Dashboard.tsx). Both are
@@ -273,6 +281,32 @@ export function NutritionDisplay({
   /** W3: the week on one screen, opened and closed by the header's "Week" pill. */
   const [weekOpen, setWeekOpen] = useState(false)
   const showNumbers = useShowNumbers()
+  // The fat-loss offer's own state: busy while it saves, the read-back with its Undo, or why nothing changed.
+  const [fatLossBusy, setFatLossBusy] = useState(false)
+  /** The option being saved: only its button says so (the line keys its buttons by label, so two alike would clash). */
+  const [fatLossSaving, setFatLossSaving] = useState<string | null>(null)
+  const [fatLossDone, setFatLossDone] = useState<{ line: string; record: FatLossUndoRecord | null } | null>(null)
+  const [fatLossError, setFatLossError] = useState<string | null>(null)
+  const applyFatLoss = async (o: FatLossOption) => {
+    if (!fatLoss) return
+    setFatLossBusy(true); setFatLossSaving(o.kind); setFatLossError(null)
+    try {
+      const r = await fatLoss.apply(o, fatLossTrend?.step)
+      if (r.ok) setFatLossDone({ line: r.line, record: r.record })
+      else setFatLossError(r.reason)
+    } finally { setFatLossBusy(false); setFatLossSaving(null) }
+  }
+  const undoFatLoss = async () => {
+    const record = fatLossDone?.record
+    if (!record || !fatLoss) return
+    setFatLossBusy(true)
+    try {
+      const r = await fatLoss.undo(record)
+      if (r.ok) { setFatLossDone({ line: r.note ? `Put back: your calories are as they were. ${r.note}` : 'Put back: your targets are as they were.', record: null }); setFatLossError(null) }
+      else setFatLossError(r.reason)
+    } finally { setFatLossBusy(false) }
+  }
+
   // THE WEEK'S AVERAGE (slice 4d): read when the Week view opens, from the same eaten-by-day reader the coach uses.
   const [weekAverage, setWeekAverage] = useState<WeeklyAverage | null>(null)
   useEffect(() => {
@@ -490,6 +524,7 @@ export function NutritionDisplay({
           days={mealWeek.map(d => d.date === mealStrip.today ? { ...d, chosen, totals: mealTotals } : d)}
           today={mealStrip.today}
           targets={macros}
+          targetsFor={macrosFor}
           onOpenDay={d => { setWeekOpen(false); mealStrip.onSelect(d) }}
           onShopWeek={() => { setWeekOpen(false); openGroceryForDays(7) }}
           weekLine={weekAverage ? (showNumbers ? weeklyAverageLine(weekAverage) : weeklyLoggedLine(weekAverage)) : null}
@@ -505,7 +540,7 @@ export function NutritionDisplay({
       {/* W1 (11 Nov 2026): A FUTURE DAY'S RINGS ARE ITS PLAN — planned over target, the engine's verdict, and the
           strip's add-to-list moved into the card. */}
       {upcomingDay && (
-        <PlannedDayCard date={upcomingDay.date} totals={upcomingDay.totals} targets={macros} upcoming={upcomingDay} chosen={upcomingDay.chosen} />
+        <PlannedDayCard date={upcomingDay.date} totals={upcomingDay.totals} targets={macrosFor?.(upcomingDay.date) ?? macros} upcoming={upcomingDay} chosen={upcomingDay.chosen} />
       )}
       {/* TODAY'S PARTS ARE TODAY'S. The calories, the trainer's line and the
           resize offer are about what has been eaten today and today's meals,
@@ -633,7 +668,35 @@ export function NutritionDisplay({
       {/* THE TRAINER'S LINE. One sentence about the macro furthest behind,
           and only when something is. Derived here from the same eaten/target
           pairs the rings are drawn from — no second source, no new call. */}
-      {macroNudge && (showNumbers || !holdsNutritionFigure(macroNudge)) && !mealRefit && !(mealTopUp && !mealTopUpNote) && <TrainerNudge slim text={macroNudge} tag="Nutrition" openChat askPrefill={`Tell me more about this: "${macroNudge}"`} />}
+      {macroNudge && (showNumbers || !holdsNutritionFigure(macroNudge)) && !mealRefit && !(fatLossTrend && !fatLossDone) && !(mealTopUp && !mealTopUpNote) && <TrainerNudge slim text={macroNudge} tag="Nutrition" openChat askPrefill={`Tell me more about this: "${macroNudge}"`} />}
+
+      {/* THE FAT-LOSS TREND'S ONE NEXT STEP (11 Dec 2026, the coaching rulebook's rank 10). The app's own reading, the
+          same one the coach is given: the log first (nothing to apply), else one change he picks, else a break; the
+          read-back replaces it with an Undo. Never more than one line and its buttons. */}
+      {fatLossTrend && !fatLossDone && (
+        <div data-testid="fat-loss-offer" data-step={fatLossTrend.step}>
+          <TrainerNudge
+            text={showNumbers ? fatLossLine(fatLossTrend) : fatLossPlainLine(fatLossTrend)}
+            actions={[
+              ...fatLossTrend.options.map(o => ({ label: fatLossSaving === o.kind ? 'Saving…' : optionLabel(o, showNumbers, fatLossTrend), onClick: () => { void applyFatLoss(o) }, disabled: fatLossBusy })),
+              { label: fatLossTrend.options.length ? 'Not now' : 'Got it', onClick: () => onFatLossDecline?.(), disabled: fatLossBusy, secondary: true },
+            ]}
+          />
+        </div>
+      )}
+      {fatLossDone && (
+        <InsightBanner tone="ai" data-testid="fat-loss-done">
+          <span className="min-w-0 flex-1">{fatLossDone.line}</span>
+          {fatLossDone.record && (
+            <button type="button" className="min-h-11 shrink-0 px-2 text-[0.8125rem] font-semibold text-primary-text underline-offset-2 hover:underline" data-testid="fat-loss-undo" disabled={fatLossBusy} onClick={() => { void undoFatLoss() }}>Undo</button>
+          )}
+        </InsightBanner>
+      )}
+      {fatLossError && (
+        <InsightBanner tone="warning" data-testid="fat-loss-error">
+          <span className="min-w-0 flex-1">{fatLossError}</span>
+        </InsightBanner>
+      )}
 
       {/* THE DRIFT OFFER. Ashley's ruling, 17 Sep 2026: tell her, and offer to
           refit. It sits ABOVE the meal list because it is about that list, and
@@ -772,7 +835,7 @@ export function NutritionDisplay({
           pools={pools}
           chosen={upcomingDay.chosen}
           totals={upcomingDay.totals}
-          targets={macros}
+          targets={macrosFor?.(upcomingDay.date) ?? macros}
           isGenerating={isGeneratingMeals}
           regenerateError={mealRegenerateError}
           onDismissRegenerateError={onDismissRegenerateError}
@@ -902,6 +965,13 @@ export function NutritionDisplay({
               </p>
               {derivation.splitApplies && effectiveProfile.weight_kg != null && derivation.referenceWeightKg < effectiveProfile.weight_kg && (
                 <p data-testid="reference-weight-note" className="mt-1.5 text-[0.75rem] leading-normal text-muted-foreground">{referenceWeightLine(derivation.referenceWeightKg)}</p>
+              )}
+              {/* WHERE A FAT-LOSS TARGET WAS HELD (11 Dec 2026, rulebook N1/N3): a floor said plainly, else the pace it aims at. */}
+              {targetFloorLine(derivation.floor, effectiveProfile.gender as 'male' | 'female' | undefined, derivation.aimedRatePerWeek, effectiveProfile.weight_kg) && (
+                <p data-testid="targets-floor" data-floor={derivation.floor?.kind ?? 'none'} className="mt-1.5 text-[0.75rem] leading-normal text-muted-foreground">{targetFloorLine(derivation.floor, effectiveProfile.gender as 'male' | 'female' | undefined, derivation.aimedRatePerWeek, effectiveProfile.weight_kg)}</p>
+              )}
+              {derivation.trimKcal !== 0 && !derivation.onBreak && (
+                <p data-testid="targets-trim" className="mt-1.5 text-[0.75rem] leading-normal text-muted-foreground">{derivation.trimKcal > 0 ? `Includes a ${derivation.trimKcal} kcal trim you said yes to after your weight held steady.` : `Includes ${-derivation.trimKcal} kcal added back after your weight came off faster than 1% a week.`}</p>
               )}
               {/* ANOTHER SPORT'S FUEL, said where the number is explained (7 Nov 2026). */}
               {effectiveProfile.weight_kg && sportFuelNote(effectiveProfile, effectiveProfile.weight_kg) && (

@@ -55,6 +55,25 @@ export async function savePlanPause(profileId: string, since: string | null, pas
 }
 
 /**
+ * A FAT-LOSS STALL CHANGE (calorie-adjustment.ts, 11 Dec 2026), and the step target when the change is steps, in ONE
+ * write so the two cannot half-land. Said, never assumed: 'not-yet' is the database without the column (migration
+ * 20261211150000 is run by hand): nothing was written. Any other failure throws. The Undo calls this with the values
+ * the change replaced.
+ */
+export async function saveCalorieAdjustment(
+  profileId: string,
+  adjustment: import('./calorie-adjustment').CalorieAdjustment | null,
+  stepTarget?: { value: number | null },
+): Promise<'saved' | 'not-yet'> {
+  const patch: Record<string, unknown> = { calorie_adjustment: adjustment }
+  if (stepTarget) patch.daily_step_target = stepTarget.value
+  const { error } = await supabase.from('fitness_profiles').update(patch).eq('id', profileId)
+  if (!error) return 'saved'
+  if (isMissingColumnError(error, 'calorie_adjustment')) return 'not-yet'
+  throw error
+}
+
+/**
  * HELPING TEST THE APP (tester toolkit, his rulings 25 Nov 2026): the date they agreed, or null when they stop. Said,
  * never assumed: 'not-yet' is the database not having the column (migration 20261125150000 is run by hand), and the
  * screen says testing is not switched on yet rather than recording someone the database cannot mark as agreeing.

@@ -609,6 +609,12 @@ export function assembleRotationDay(
     previousDinner?: PoolOption | null
     /** Undo was tapped on this date's "resized to fit around your change": hold at the planned sizes. */
     keepHeldSizes?: boolean
+    /**
+     * Was last night's dinner one HE chose (a pin on the date before)? When it was not (the plan's first day, or a
+     * dinner the plan itself served differently), a re-made lunch is the plan's own doing: the day is searched as any
+     * day is, and no line says it was fitted "around your change". Undefined keeps the hold (a caller that cannot tell).
+     */
+    lastNightWasHis?: boolean
   } = {},
 ): AssembledDay {
   const index = rotationIndexFor(date)
@@ -681,8 +687,14 @@ export function assembleRotationDay(
   // AND A LUNCH RE-MADE FROM A SWAPPED DINNER HOLDS THE REST OF ITS DAY (his ruling 14 Nov 2026, "Ask, and hold
   // Tuesday"): Monday's dinner swapped, Tuesday's lunch is the new dinner's leftovers (or cooked fresh), and Tuesday's
   // other meals keep the dishes the plan served, re-sized together as a same-day swap does. Priya's whole Tuesday changed.
-  if ((live.length > 0 || replanned) && !live.some(([, o]) => isHerOwnDish(o, pools))) {
-    const plannedDay = replanned
+  // HELD ONLY AROUND A CHANGE OF HIS (QA walk Q2, 11 Dec 2026): on the sign-up day, with no pin at all, the app re-made
+  // lunch itself (there was no dinner the night before) and then said "Kept your breakfast, dinner and snack as
+  // planned: fitting them around your change would take more than a 25% change" to someone who had changed nothing.
+  const hisChange = live.length > 0 || (replanned && opts.lastNightWasHis !== false)
+  if (hisChange && !live.some(([, o]) => isHerOwnDish(o, pools))) {
+    // The day he SAW: on a re-made lunch that was the plan's own doing (the sign-up day), that is the day as searched,
+    // never the rotation's planned leftover day he was never shown.
+    const plannedDay = replanned && opts.lastNightWasHis !== false
       ? assembleDay(choosing, targets, historyForVariety(rotation.historyFor(index), rotation.builtFrom.shape), softLikedFoods, { ...planned, ...away })
       : dayFor({})
     plannedForOut = plannedDay
@@ -711,6 +723,17 @@ export function assembleRotationDay(
         const again = holdAroundPins({ planned: plannedDay, fixed: withDinner, targets, keepSizes: opts.keepHeldSizes })
         if (again) return { held: again, fixed: withDinner }
       }
+      // AND THE OTHER WAY ROUND (QA walk Q2, 11 Dec 2026): the dinner he swapped in is the very dish the plan's lunch is
+      // the leftovers of (his Wednesday salmon moved to Friday, whose lunch was Thursday's salmon). The leftovers yield
+      // (never the same dish twice today), so only the lunch changes, to the one the day picked without it; breakfast
+      // and snacks still hold. It re-planned all four meals.
+      const plannedLunch = plannedDay.chosen.lunch
+      if (!fixed.lunch && pins.dinner && plannedLunch?.leftoverFrom === 'dinner' && from.chosen.lunch
+        && sameDish(pools.dinner, resizedCopyBase(pins.dinner), plannedLunch.name)) {
+        const withLunch = { ...fixed, lunch: from.chosen.lunch }
+        const again = holdAroundPins({ planned: plannedDay, fixed: withLunch, targets, keepSizes: opts.keepHeldSizes })
+        if (again) return { held: again, fixed: withLunch }
+      }
       return null
     }
     const pins: Partial<Record<MealSlotName, PoolOption>> = Object.fromEntries(live)
@@ -726,6 +749,17 @@ export function assembleRotationDay(
         ? holdAroundPins({ planned: plannedDay, fixed: { ...seenFixed, ...pins }, targets, keepSizes: opts.keepHeldSizes })
         // The day without his pins was the search's own answer (nothing could hold): its dishes are what he saw.
         : holdAroundPins({ planned: unpinned, fixed: { ...away, ...pins }, targets, keepSizes: opts.keepHeldSizes })
+      // EVERY MEAL FIXED, NOTHING LEFT TO HOLD (QA walk Q2, 11 Dec 2026): on two meals a day the lunch he saw and the
+      // dinner he pinned are the whole day, so the hold had nothing to do, returned nothing, and the fallback below
+      // re-searched the day with his pin: today's Tuna pasta became a Turkey wrap when he swapped the dinner.
+      const whole = seen ? { ...seenFixed, ...pins } : null
+      if (!held && whole && (Object.keys(day.chosen) as MealSlotName[]).every(s => whole[s])) {
+        const chosen = Object.fromEntries((Object.keys(day.chosen) as MealSlotName[]).map(s => [s, whole[s]!])) as Partial<Record<MealSlotName, PoolOption>>
+        const totals = (Object.values(chosen) as PoolOption[]).reduce((a, o) => ({
+          calories: a.calories + o.macros.calories, protein: a.protein + o.macros.protein, carbs: a.carbs + o.macros.carbs, fat: a.fat + o.macros.fat,
+        }), { calories: 0, protein: 0, carbs: 0, fat: 0 })
+        held = { ...day, chosen, totals, withinTolerance: dayVerdict(totals, targets).onTarget }
+      }
     }
     if (!held) held = holdWith(pins, day)?.held ?? null
     if (held) day = held
@@ -928,6 +962,11 @@ export function serveDates(input: {
   previousDinner?: PoolOption | null
   /** Dates where Undo kept the planned sizes around a swap (held-sizes-kept.ts). */
   keepHeldSizes?: string[]
+  /**
+   * THAT DATE'S TARGET, where it differs from `targets` (the lead's review, 11 Dec 2026): a maintenance break covers
+   * some dates and not others, and each day is sized to its own. The week's choice of dishes stays the base targets'.
+   */
+  targetsFor?: (date: string) => MacroTargets | null | undefined
 }): ServedDay[] {
   const { dates, targets, softLikedFoods = [], shape = { skipBreakfast: undefined }, pinsByDate = {} } = input
   // THE DAY SERVES THE MEALS HIS PROFILE ASKS FOR, NEVER WHATEVER POOLS EXIST (Sal/Margaret, 14 Nov 2026). A pool left
@@ -957,11 +996,13 @@ export function serveDates(input: {
 
   const served: ServedDay[] = []
   let previousDinner = input.previousDinner
+  // Whether last night's dinner was one HE chose: a pin of his on the date before (unknown before the first date).
+  let lastNightWasHis: boolean | undefined = undefined
   dates.forEach((date, i) => {
     // Only a CONSECUTIVE run chains; after a gap, last night is unknown.
-    if (i > 0 && addDays(dates[i - 1], 1) !== date) previousDinner = undefined
+    if (i > 0 && addDays(dates[i - 1], 1) !== date) { previousDinner = undefined; lastNightWasHis = undefined }
     // The plan's first day has no night before on the plan: no dinner was served for its lunch to be the leftovers of.
-    if (shape.firstDay && date <= shape.firstDay) previousDinner = null
+    if (shape.firstDay && date <= shape.firstDay) { previousDinner = null; lastNightWasHis = false }
     // The pool as it stood that day, then that week's menu out of it (the same object when the pool is not deep).
     const dayPools = canonical(menuFor(poolsServedOn(pools, date), date, softLikedFoods))
     let rotation = rotations.get(dayPools)
@@ -969,11 +1010,13 @@ export function serveDates(input: {
       rotation = buildRotation(dayPools, targets, softLikedFoods, shape, firstDayAfter(pools, date, dayPools, targets, softLikedFoods, shape))
       rotations.set(dayPools, rotation)
     }
-    const day = assembleRotationDay(rotation, date, dayPools, targets, softLikedFoods, pinsByDate[date] ?? {}, { previousDinner, keepHeldSizes: kept.has(date) })
+    const day = assembleRotationDay(rotation, date, dayPools, input.targetsFor?.(date) ?? targets, softLikedFoods, pinsByDate[date] ?? {}, { previousDinner, keepHeldSizes: kept.has(date), lastNightWasHis })
     // THE POOLS THE DAY CHOSE FROM (the lead's review, 3 Dec 2026): pregnant, those with the week's extra oily fish left
     // out, so a refit trial on this day re-chooses inside the same cap the day was built under.
     served.push({ date, day, pools: rotation.builtFrom.pools === dayPools ? rotation.poolsFor(rotationIndexFor(date)) : dayPools, rotation })
     previousDinner = day.chosen.dinner ?? null
+    const pinnedDinner = pinsByDate[date]?.dinner
+    lastNightWasHis = !!pinnedDinner && !pinnedDinner.breaksRestriction
   })
 
   // "COOK BOTH PORTIONS TOGETHER" FOLLOWS THE NEXT DAY ACTUALLY SERVED. Where
@@ -1016,11 +1059,13 @@ export function serveMealWeek(input: {
   rotation: Rotation | null
   /** Dates where Undo kept the planned sizes around a swap. */
   keepHeldSizes?: string[]
+  /** That date's own target where it differs (a maintenance break): serveDates. */
+  targetsFor?: (date: string) => MacroTargets | null | undefined
 }): ServedDay[] {
   if (!input.targets) return []
   return serveDates({
     dates: input.dates, pools: input.pools, targets: input.targets, softLikedFoods: input.softLikedFoods,
-    shape: input.shape, rotation: input.rotation, keepHeldSizes: input.keepHeldSizes,
+    shape: input.shape, rotation: input.rotation, keepHeldSizes: input.keepHeldSizes, targetsFor: input.targetsFor,
     pinsByDate: { ...input.pinsByDate, [input.today]: input.todaysPins },
   })
 }
