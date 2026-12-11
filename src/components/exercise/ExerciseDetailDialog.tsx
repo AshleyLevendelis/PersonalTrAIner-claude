@@ -38,6 +38,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Trophy, Play } from 'lucide-react'
 import { formVideoUrl } from '@/lib/form-video-url'
 import { getExerciseEntry, getExerciseId, jointListDisplay } from '@/lib/exercise-db'
+import { prescriptionUnit } from '@/lib/set-log-store'
+import { shortDate } from '@/lib/day-labels'
 import { formatCompletedSummary } from '@/lib/session-derive'
 import {
   getExerciseHistory,
@@ -211,10 +213,10 @@ export function ExerciseDetailPanel({
                     <div className="space-y-3">
                       {sessions.map(session => (
                         <div key={session.sessionId} className="border-t pt-2 first:border-t-0 first:pt-0" style={{ borderColor: 'var(--hairline)' }}>
-                          <p className="text-xs text-muted-foreground">{session.date}</p>
+                          <p className="text-xs text-muted-foreground">{shortDate(session.date)}</p>
                           <p className="text-sm tabular-mono">
                             {formatCompletedSummary(
-                              session.sets.map(s => ({ set_number: s.setNumber, weight_kg: s.weightKg, reps_completed: s.repsCompleted, is_bodyweight: s.isBodyweight }))
+                              session.sets.map(s => ({ set_number: s.setNumber, weight_kg: s.weightKg, reps_completed: s.repsCompleted, is_bodyweight: s.isBodyweight, unit: prescriptionUnit(entry?.prescription_type) }))
                             )}
                           </p>
                           {session.sets.some(s => s.rpe != null) && (

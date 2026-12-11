@@ -91,11 +91,14 @@ check('3a. the sheet has a weight, starting at what the card shows', await openM
 const kg0 = await value('dose-kg')
 check('3b. ...the card\'s own number', kg0 > 0 && (await rowText(victim)).includes(`${kg0}`), { kg0, row: await rowText(victim) })
 for (let i = 0; i < 60; i++) await click('[data-testid="dose-kg"] [data-step="up"]')
-await click('[data-testid="dose-sheet"] [data-scope="today"]')
-const err = await until(() => text('[data-testid="dose-error"]'), t => t.length > 0, 20)
-check('3c. far over what his kit allows: refused where the buttons are, naming the most it can be (his hard stop)', /kg is over \d+(\.\d+)? kg, the most your plan would ever give .+ with your kit, so it can't be saved/.test(err), err)
+// HIS HARD STOP IS THE STEPPER'S END since 11 Dec 2026 (QA walk Q3): + stops at the plan's ceiling for his kit and says
+// so there, before any tap; the save's own refusal still stands behind it (the coach and any other road).
+const capLine = await until(() => text('[data-testid="dose-kg-cap"]'), t => t.length > 0, 20)
+const atCap = await value('dose-kg')
+check('3c. far over what his kit allows: + stops at the most it can be and says so where the buttons are (his hard stop)', /^[\d.]+ kg is the most your plan would ever give .+ with your kit\.$/.test(capLine) && Number(capLine.match(/^([\d.]+)/)?.[1]) >= atCap && await ev(`!!document.querySelector('[data-testid="dose-kg"] [data-step="up"]')?.disabled`), { capLine, atCap })
 check('3d. ...and nothing was saved', (await ev(`(window.__fakeDb?.mesocycle_weeks ?? []).flatMap(r => (r.days ?? []).flatMap(x => x.exercises ?? [])).filter(e => e.weight_set_by_user).length`)) === 0)
-for (let i = 0; i < 60; i++) await click('[data-testid="dose-kg"] [data-step="down"]')
+// Back down to the card's number (the steps the + took), then two steps up.
+for (let i = 0; i < Math.round((atCap - kg0) / 2.5); i++) await click('[data-testid="dose-kg"] [data-step="down"]')
 for (let i = 0; i < 2; i++) await click('[data-testid="dose-kg"] [data-step="up"]')
 const kg1 = await value('dose-kg')
 check('3e. two steps up from the card\'s number', kg1 > kg0, { kg0, kg1 })
