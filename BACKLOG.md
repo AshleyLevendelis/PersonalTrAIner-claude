@@ -228,6 +228,11 @@ Newest first. One line each.
   (main 120 s rests, accessories 75 s, a 25-minute midpoint), so 4-5 needs a decision on rests or on sizing to 30.
   Pairing the main lift too was tried, changed nothing measurable, and was taken out. (c) **heavy is sets of 5 or
   fewer**, read off the range's bottom (4-6 and 5-7 climb in three rungs, 6-8 in two). (d) bodyweight past 20: left.
+  **20-30 STAYS AT 3-4 EXERCISES: the lead's ruling (CSCS), 11 Dec 2026.** The rulebook's Decision 5 asked for 4-5 in
+  pairs; NOT TAKEN, because his own 15 Nov 2026 ruling already sets a 20-30 session at "main lift and two accessories",
+  and a short session should be denser, not longer: the 4-5 could only come from sizing 20-30 work to the 30-minute top
+  or cutting accessory rests, both refused. The pairing-before-the-cap rule (shortSessionPairs) stays; it moved the mean
+  3.48 -> 3.49. Heavy read off the range's bottom: confirmed by the lead.
   QUALITY (9,216, at 1f7282c): 0 below the floor, 11.77 average, test:quality green; recovery_volume_not_reduced 726 ->
   400 (2,477 before the trim); frozen_week 4,568 -> 4,350; NAMED RISES, small: day_label_mismatch 1 -> 17,
   exercise_changed_within_block 0 -> 7, set_hierarchy_inverted 0 -> 3 (not traced; a trimmed day's label or a later

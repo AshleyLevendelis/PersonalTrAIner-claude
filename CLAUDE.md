@@ -215,7 +215,7 @@ facts: re-measure before acting on one, correct it here when it is wrong.
   exercises at full sets (never thinned to 2), the main lift and each pattern twice a week kept, the spare time offered
   as optional mobility (`trimLowRecoveryWeek`, `workBudgetSeconds`); accessories
   start at 3 sets past beginner; resistance exercises capped by length and level; the build-up by pattern and intensity
-  (40/60/80%, 3 heavy (sets of 5 or fewer, the range's bottom: the lead's ruling), 2 moderate, 1 light, a feeler or nothing for a later lift of a warmed pattern, no empty bar, no
+  (40/60/80%, 3 heavy (sets of 5 or fewer, the range's bottom: the lead's ruling, confirmed), 2 moderate, 1 light, a feeler or nothing for a later lift of a warmed pattern, no empty bar, no
   near-max single), priced 75 s a set, the reserve 3-8 min (8-10 with the prep drill); **a 3-5 min cool-down** in the
   Finish section (open for a beginner and from 60, one tap otherwise, dropped first when time is short, "for how it feels
   and your range of motion", never soreness or lactic acid). `test:session-shape-rules`, `verify:load-session` B,
@@ -1773,7 +1773,9 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
     keeping squat-or-hinge, push and pull. BUILT: the count and the pairing, and (the lead's ruling) the time cap now
     counts the session's pairs before it cuts, one rule for both (`shortSessionPairs`). MEASURED: that moved the mean
     from 3.48 to 3.49 exercises; the limit is the 20-30 time model (the main lift's 2-minute rests and 75 s accessory
-    rests leave about four exercises in the 25-minute midpoint), so 4-5 needs a decision on rests or on sizing to 30.
+    rests leave about four exercises in the 25-minute midpoint). **The lead's ruling (CSCS), 11 Dec 2026: 20-30 stays at
+    3-4 exercises; the rulebook's 4-5 is NOT taken** (his 15 Nov "main lift and two accessories"; a short session is
+    denser, not longer: never sized to the 30-minute top, never shorter accessory rests).
 - **The ticked set logs the box's number, the TOP of the range** (the lead's call under the CSCS delegation, 11 Dec 2026):
   under double progression the box shows the target and a tick means it was hit. It NARROWS the old bottom-of-range tick
   for a working set; his 27 Nov "Copy the last set" stands for later sets. **And a blank set never offers more than the

@@ -6799,6 +6799,15 @@ function trimLowRecoveryWeek(days: WorkoutDay[], profile: UserProfile, exclusion
         // that muscle this week.)
         const MAJOR = ['horizontal_push', 'horizontal_pull', 'knee_dominant', 'hip_hinge', 'single_leg', 'carry']
         if (MAJOR.includes(group(e.movement_pattern) ?? '') && !onDay && elsewhere < 2) return
+        // ...never what the day's name promises (dayHoldsDefiningWork, the scorer's and the generator's one question: a
+        // "Push & Press" day lost its only overhead press, 11 Dec 2026)...
+        const rest = entries.filter((o, j): o is ExerciseEntry => j !== i && !!o)
+        if (!dayHoldsDefiningWork(d.focus, rest)) return
+        // ...and a day that presses keeps its last pull: the week's "a day that presses also pulls" pass adds one back
+        // in loading weeks only, so the exercise changed inside the block at its deload (his 16 Nov ruling, 11 Dec 2026).
+        const isPressE = (o: ExerciseEntry) => o.movement_pattern === 'horizontal_push' || o.movement_pattern === 'vertical_push'
+        const isPullE = (o: ExerciseEntry) => o.movement_pattern === 'horizontal_pull' || o.movement_pattern === 'vertical_pull'
+        if (isPullE(e) && rest.some(o => o.mechanics_tier !== 'primer' && isPressE(o)) && !rest.some(o => o.mechanics_tier !== 'primer' && isPullE(o))) return
         candidates.push({ di, i, iso: e.mechanics_tier === 'tier3_isolation' ? 0 : 1, setsOnDay })
       })
     })
@@ -10596,7 +10605,10 @@ export function generateMesocycle(
             const dayOf = (ex: Exercise) => days.find(d => d.exercises.includes(ex))
             // After the 20-30 minute trim the floor is that trim's own (two sets, any lift, any day): every lift there is
             // already at its role's floor, so the ordinary rule had nothing left to give.
-            const canGive = (ex: Exercise) => { const r = roleOf(ex); const d = dayOf(ex); return !!r && !!d && (shortSession ? ex.sets > 2 : ex.sets > getRoleSetFloor(r) && beginnerWorkingSets(d) > 10) }
+            // ...and a main lift gives only while it stays at or above every accessory on its day (11 Dec 2026, the quality
+            // scorer's set_hierarchy_inverted: a deadlift went 5 -> 3 here while the leg press it fed went 3 -> 4).
+            const keepsHierarchy = (ex: Exercise, d: WorkoutDay) => roleOf(ex) !== 'main' || d.exercises.every(o => o === ex || findEntry(o.name)?.mechanics_tier === 'primer' || roleOf(o) === 'main' || roleOf(o) === 'conditioning' || o.sets <= ex.sets - 1)
+            const canGive = (ex: Exercise) => { const r = roleOf(ex); const d = dayOf(ex); return !!r && !!d && keepsHierarchy(ex, d) && (shortSession ? ex.sets > 2 : ex.sets > getRoleSetFloor(r) && beginnerWorkingSets(d) > 10) }
             const donor = side(heavy).filter(ex => canGive(ex) && !blockRequired.has(ex.name)).sort((a, b) => b.sets - a.sets)[0]
               ?? side(heavy).filter(canGive).sort((a, b) => b.sets - a.sets)[0]
             const receiver = side(light).filter(ex => { const r = roleOf(ex); const d = dayOf(ex); return !!r && ex.sets < getRoleSetCeiling(r, true) && underItsMainLift(ex) && !!d && beginnerWorkingSets(d) + 1 <= setCap }).sort((a, b) => a.sets - b.sets)[0]
@@ -10614,7 +10626,8 @@ export function generateMesocycle(
               continue
             }
             if (receiver) receiver.sets += 1
-            if (donor && (!receiver || q + h >= 8)) donor.sets -= 1
+            // Asked again after the receiver's set, which may sit on the donor's own day.
+            if (donor && (!receiver || q + h >= 8) && canGive(donor)) donor.sets -= 1
           }
         }
         balanceThigh(Infinity)
