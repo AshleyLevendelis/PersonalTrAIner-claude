@@ -603,7 +603,9 @@ console.log('\n3. Nothing has crept back up')
   // so 1817 -> 1822.
   // MOVED 10 Dec 2026 by the round-25 integrator (Builder E15: E15 + E14 + E16 + W7 merged on main 82be4bb): MEASURED 1823 on
   // the merged tree, so set to 1828 (the lead's rule for this round: measured plus about 5).
-  const APP_CHUNK_BUDGET_KB = 1828
+  // MOVED 11 Dec 2026 by Builder U4 (End and log a round cut short: the rule, the day's rounds count, the watch's early
+  // end): MEASURED 1823 on main in a separate worktree, 1827 with it, so 1828 -> 1832.
+  const APP_CHUNK_BUDGET_KB = 1832
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1052,7 +1054,9 @@ console.log('\n3. Nothing has crept back up')
   // so 4031 -> 4038.
   // MOVED 10 Dec 2026 by the round-25 integrator (Builder E15: E15 + E14 + E16 + W7 merged on main 82be4bb): MEASURED 4055 on
   // the merged tree, so set to 4060 (the lead's rule for this round: measured plus about 5).
-  const TOTAL_BUDGET_KB = 4060
+  // MOVED 11 Dec 2026 by Builder U4, same change: MEASURED 4055 on main in a separate worktree, 4060 with it, so
+  // 4060 -> 4065.
+  const TOTAL_BUDGET_KB = 4065
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

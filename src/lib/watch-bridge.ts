@@ -17,7 +17,7 @@
 // The phone sends the watch today's session (publishToday, from the Exercise tab). The plugin exists only in the
 // Android phone app; anywhere else every call is a quiet no-op.
 // ---------------------------------------------------------------------------
-import { roundsOfLine } from './rounds-of'
+import { watchPlannedLog } from './rounds-of'
 import { noteWatchSeen } from '@/lib/watch-seen'
 import type { BodyForEstimate } from './activity-figures'
 import type { EffortKey } from './cardio-effort'
@@ -316,8 +316,11 @@ async function fillFromWatch(profileId: string, date: string, e: Ev, startMs: nu
   try {
     const store = await import('./cardio-log-store')
     const { lateFill } = await import('./activity-recording')
+    const { splitActivity } = await import('./cardio-lines')
+    const loggedAs = watchPlannedLog(e.activity as string, splitActivity(e.activity as string).name, num(e.rounds), num(e.roundsOf)).activity
     const row = (await store.getCardioLogsForDateMerged(profileId, date)).find(r =>
-      r.started_at != null && sameWorkout(r.activity_name, Date.parse(r.started_at), e.activity as string, startMs))
+      r.started_at != null && (sameWorkout(r.activity_name, Date.parse(r.started_at), e.activity as string, startMs)
+        || sameWorkout(r.activity_name, Date.parse(r.started_at), loggedAs, startMs)))
     if (!row) return false // the phone's log is not readable yet: tried again
     // Up to two minutes after the phone's End is accepted here, while the phone's own summary cuts at End: the watch's
     // End event carries only its final count, so a watch ended a little later is the same walk give or take its last
@@ -370,9 +373,15 @@ async function logWatchCardio(e: Ev, ctx: WatchContext): Promise<boolean> {
   if (startMs == null || endMs == null || endMs <= startMs || !effort || typeof e.activity !== 'string') return false
   const date = localDate(startMs)
   const { getCardioLogsForDateMerged } = await import('./cardio-log-store')
-  // ENDED ON THE PHONE TOO: a log of this workout (the same name, started within two minutes) is not made again.
+  // A planned interval session ended on the watch: its rounds done in the note, or, with none done, extra cardio under
+  // its own name and the planned session still due (the lead's ruling, 11 Dec 2026).
+  const { splitActivity } = await import('./cardio-lines')
+  const asLogged = watchPlannedLog(e.activity, splitActivity(e.activity).name, num(e.rounds), num(e.roundsOf))
+  // ENDED ON THE PHONE TOO: a log of this workout (the same name, or the name it was logged under, started within two
+  // minutes) is not made again.
   const already = (await getCardioLogsForDateMerged(ctx.profileId, date)).some(l =>
-    l.started_at != null && sameWorkout(l.activity_name, Date.parse(l.started_at), e.activity as string, startMs))
+    l.started_at != null && (sameWorkout(l.activity_name, Date.parse(l.started_at), e.activity as string, startMs)
+      || sameWorkout(l.activity_name, Date.parse(l.started_at), asLogged.activity, startMs)))
   const store = await import('./recording-store')
   const open = store.readRecording()
   const ours = !!open && sameWorkout(open.activity, Date.parse(open.startedAt), e.activity, startMs)
@@ -406,9 +415,7 @@ async function logWatchCardio(e: Ev, ctx: WatchContext): Promise<boolean> {
   }, ctx.body)
   // ENDED BEFORE ITS LAST ROUND ON THE WATCH (11 Dec 2026): its rounds done, of the plan's, head the note as the phone's
   // own End and log writes them, so the day reads "Done · 4 of 5 rounds".
-  const done = num(e.rounds), of = num(e.roundsOf)
-  const notes = done != null && of != null && of > 0 && done >= 0 && done < of ? roundsOfLine(Math.round(done), Math.round(of)) : null
-  const view = logRecording({ profileId: ctx.profileId, date, recording, figures, effort, notes })
+  const view = logRecording({ profileId: ctx.profileId, date, recording: { ...recording, activity: asLogged.activity }, figures, effort, notes: asLogged.notes })
   // logRecording closes the open workout; one that was not this one is put back.
   if (open && !ours) store.writeRecording(open)
   return !!view

@@ -794,7 +794,8 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
 - **A round ended before its last round is logged as what was done** (his report 11 Dec 2026; the lead's UX, the rule CSCS
   mine): "End and log" beside Resume and Reset once a round counts (a work interval counts at half its work or more),
   paused or running, card, full screen and the watch; minutes are the time run (no countdown, no pause); the same log
-  road as Log session; the note and every screen say "4 of 5 rounds" (`dayShortOfPlan`). `test:round-end-early`,
+  road as Log session; the note and every screen say "4 of 5 rounds" (`dayShortOfPlan`). A watch save at 0 rounds is extra
+  cardio, never the session; the day stays due (the lead's ruling). `test:round-end-early`,
   `verify:round-end-early`, `test:watch-flow`. Needs a phone and watch rebuild for the watch's half
 - **Cardio days a week: his ruling 24 Nov 2026, "A, build it"** (over coach only and Profile only): setup asks someone who
   loves cardio how many (0-3), Profile asks anyone; they take training days from lifting down to two (CSCS, mine), one

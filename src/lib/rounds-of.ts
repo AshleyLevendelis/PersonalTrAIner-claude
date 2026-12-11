@@ -16,3 +16,20 @@ export function readRoundsOf(note: string | null | undefined): { logged: number;
   const logged = Number(m[1]), planned = Number(m[2])
   return planned > 0 && logged >= 0 && logged <= planned ? { logged, planned } : null
 }
+
+/**
+ * A PLANNED INTERVAL SESSION ENDED ON THE WATCH, as the phone logs it (the lead's ruling, 11 Dec 2026). Some rounds done:
+ * the session itself, its note opening "4 of 5 rounds". None done: kept as EXTRA cardio under its own name ("Assault
+ * Bike Rounds (extra)", the note "0 of 5 rounds"), so its time and heart rate are saved and the planned session stays
+ * due: "0 of 5" is not a session. All done or not a rounds session: logged as before.
+ */
+export function watchPlannedLog(activity: string, name: string, done: number | null, of: number | null): { activity: string; notes: string | null } {
+  if (done == null || of == null || !(of > 0) || !(done >= 0) || done >= of) return { activity, notes: null }
+  const line = roundsOfLine(Math.round(done), Math.round(of))
+  return Math.round(done) === 0 ? { activity: `${name} (extra)`, notes: line } : { activity, notes: line }
+}
+
+/** A cardio log that is a planned session's: never one ended with no round done ("0 of N rounds"). */
+export function countsAsSessionLog(log: { notes?: string | null }): boolean {
+  return readRoundsOf(log.notes)?.logged !== 0
+}

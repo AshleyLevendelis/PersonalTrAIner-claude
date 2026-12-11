@@ -12,7 +12,8 @@
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import { roundsDoneAt, roundEndedEarlySummary, roundLogAt, roundLogSummary, type RoundConfig } from '../src/lib/timer-engine'
-import { readRoundsOf, roundsOfLine } from '../src/lib/rounds-of'
+import { countsAsSessionLog, readRoundsOf, roundsOfLine, watchPlannedLog } from '../src/lib/rounds-of'
+import { classifyDay } from '../src/hooks/useTrainingWeek'
 import { dayShortOfPlan, sessionRoundCount } from '../src/lib/session-count'
 import { dayLabel } from '../src/lib/week-glyphs'
 import { formatCardioLogsForAI } from '../src/lib/daily-tracking'
@@ -116,6 +117,26 @@ const running = api({ running: true, startedAtIso: startedAt })
 out = applyWatchTimerCommand({ cmd: 'log', target: target(running.record) } as never, running)
 check('running after round 4: paused, then logged', out.did === 'log early' && calls.join() === 'pauseRound,openLog', { out, calls })
 
+console.log('\n§6b A watch session ended with NO round done is extra cardio; the planned session stays due (the lead, 11 Dec 2026)')
+check('none done: logged under its own name, "Assault Bike Rounds (extra)", note "0 of 5 rounds"',
+  JSON.stringify(watchPlannedLog('Assault Bike Rounds', 'Assault Bike Rounds', 0, 5)) === JSON.stringify({ activity: 'Assault Bike Rounds (extra)', notes: '0 of 5 rounds' }), watchPlannedLog('Assault Bike Rounds', 'Assault Bike Rounds', 0, 5))
+check('some done: the planned session, its note "4 of 5 rounds"',
+  JSON.stringify(watchPlannedLog('Assault Bike Rounds', 'Assault Bike Rounds', 4, 5)) === JSON.stringify({ activity: 'Assault Bike Rounds', notes: '4 of 5 rounds' }))
+check('all done, a steady session, or an older watch that sends no rounds: logged as before',
+  watchPlannedLog('Assault Bike Rounds', 'Assault Bike Rounds', 5, 5).notes === null && watchPlannedLog('Easy jog', 'Easy jog', null, null).activity === 'Easy jog' && watchPlannedLog('Easy jog', 'Easy jog', 0, 0).notes === null)
+check('a "0 of N rounds" log never counts as the session; a short one and an ordinary one do',
+  !countsAsSessionLog({ notes: '0 of 5 rounds' }) && countsAsSessionLog({ notes: '4 of 5 rounds · 5 × 3 min' }) && countsAsSessionLog({ notes: null }))
+const plan = [{ ...day, day: 'Wednesday' } as WorkoutDay]
+const dash = (logs: CardioLog[]) => ({ date: '2026-12-09', workingLogs: [], warmupLogs: [], cardioLogs: logs, session: null, exercises: [], metric: null, nutrition: null }) as never
+const extraLog = { ...shortLog, activity_name: 'Assault Bike Rounds (extra)', notes: '0 of 5 rounds' } as CardioLog
+check('the day with only that extra log is still due, never done', classifyDay('Wednesday', '2026-12-09', '2026-12-09', plan, dash([extraLog]), '2026-12-01') === 'due', classifyDay('Wednesday', '2026-12-09', '2026-12-09', plan, dash([extraLog]), '2026-12-01'))
+check('...while a log with 4 of 5 rounds reads the day done', classifyDay('Wednesday', '2026-12-09', '2026-12-09', plan, dash([shortLog]), '2026-12-01') === 'done')
+check('...and its card is not this session\'s ("0 of 5" is not a session)', sessionRoundCount(day, [extraLog]) === null && dayShortOfPlan(day, [], [extraLog]) === null)
+const bridgeSrc = code('src/lib/watch-bridge.ts')
+check('the phone logs a watch session under the name watchPlannedLog gives, and finds it again by that name too (no double log, the late fill finds it)',
+  /recording: \{ \.\.\.recording, activity: asLogged\.activity \}/.test(bridgeSrc) && /sameWorkout\(l\.activity_name, Date\.parse\(l\.started_at\), asLogged\.activity, startMs\)/.test(bridgeSrc)
+  && /sameWorkout\(r\.activity_name, Date\.parse\(r\.started_at\), loggedAs, startMs\)/.test(bridgeSrc))
+
 console.log('\n§7 Wiring (a source check says the branch exists; verify:round-end-early proves it on screen)')
 const card = code('src/components/timers/RoundCard.tsx')
 const field = code('src/components/timers/RoundField.tsx')
@@ -127,7 +148,7 @@ check('endRoundEarly reads the banked time when paused (pauses never count)', /c
 const tools = code('src/components/ToolsTab.tsx')
 check('a planned session ended early logs its summary, not the whole round', /summary=\{roundToLog\?\.endedEarly \? roundToLog : undefined\}/.test(tools))
 const bridge = code('src/lib/watch-bridge.ts')
-check('a watch session ended early heads its note with the rounds', /roundsOfLine\(Math\.round\(done\), Math\.round\(of\)\)/.test(bridge) && /logRecording\(\{[^}]*notes \}\)/.test(bridge))
+check('a watch session ended early heads its note with the rounds', /logRecording\(\{[\s\S]{0,160}notes: asLogged\.notes \}\)/.test(bridge))
 
 console.log(`\n${ran} checks ran, ${failures} failed`)
 if (failures > 0) process.exit(1)

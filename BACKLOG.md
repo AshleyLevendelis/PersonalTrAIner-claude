@@ -26,11 +26,17 @@ Newest first. One line each.
   CSCS REVIEW: (1) effect: the log now matches the stimulus done, never the plan's; (2) takes away nothing, the plan is
   untouched and a session ended early still counts as the day done (his 10 Oct "Done, with the count"); (3) progression
   unaffected (cardio logs do not feed lift loads); (4) no floor redefined; the half-interval threshold is new and is
-  written once; (5) in scope. NOT DONE / NAMED: the watch's own Hold to end can still end a planned session with 0 rounds
-  done and Save it as "0 of 5 rounds" (ending a watch workout is also how heart rate and steps are kept; Discard is
-  there for an accidental start). A full cardio day on Home with nothing ended early still reads "0/0 sets"
+  written once; (5) in scope. A WATCH SAVE AT 0 ROUNDS (the lead's ruling the same day): the watch's Hold to end can end a
+  planned session before a round counts; its time and heart rate are kept, logged as EXTRA cardio under its own name
+  ("Assault Bike Rounds (extra)", note "0 of 5 rounds"), never as the session, so the day stays due
+  (`watchPlannedLog`, `countsAsSessionLog`: a planned cardio day is done only by a log that is not "0 of N"; the watch
+  link finds the log again by either name, so it is never logged twice and a late fill reaches it). BUNDLE: measured
+  on main in a separate worktree, app chunk 1823 -> 1827 and total 4055 -> 4060, so 1828 -> 1832 and 4060 -> 4065
+  (with + 5, the rule the last moves followed). OFFLINE WATCH COMPILE (`javac -XDshould-stop.ifError=FLOW`, no Android
+  libraries here): 1,162 errors against main's 1,161, every one a missing Android symbol; the one new is SystemClock in
+  endCardio; no unreported exception or other flow error; IntervalFlow and PhoneTimer compile clean. NOT DONE / NAMED: A full cardio day on Home with nothing ended early still reads "0/0 sets"
   (pre-existing). NOT RUN on a real phone or watch; MainActivity's edit is not compiled here (needs his Android build).
-  GATES: `test:round-end-early` (40 checks; 19 mutations, 17 caught first time, 2 missed because no fixture reached the
+  GATES: `test:round-end-early` (48 checks; 25 mutations, 23 caught first time, 2 missed because no fixture reached the
   code, fixtures added, both then caught), `verify:round-end-early` (30 checks at 390x844; 10 mutations, 9 caught
   first time, the tenth after the driver gained a tap mid-round), `test:watch-flow` (196, the paused-round controls expectation changed on purpose). Needs a frontend deploy on
   merge and a phone and watch rebuild; no edge function, no migration.

@@ -8,6 +8,7 @@
 // instead (see WeekStrip).
 // ---------------------------------------------------------------------------
 
+import { countsAsSessionLog } from '@/lib/rounds-of'
 import { isPausedOn, planPausedSince } from '@/lib/plan-pause'
 import { isMovementPrepRow } from '@/lib/session-duration'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -198,7 +199,8 @@ export function classifyDay(
     // 'recovery' before the logged work below was ever asked.
     if (!workout.plannedActivity && dashboardDay && dashboardDay.workingLogs.length > 0) return dashboardDay.session?.is_completed ? 'done' : 'partial'
     if (!workout.plannedActivity) return beforePlan ? 'before_plan' : isPausedOn(dateStr, pausedSince) ? 'paused' : 'recovery'
-    if ((dashboardDay?.cardioLogs?.length ?? 0) > 0) return 'done'
+    // NOT a planned session ended with no round done (11 Dec 2026): that is extra cardio, and the session stays due.
+    if ((dashboardDay?.cardioLogs ?? []).some(countsAsSessionLog)) return 'done'
   }
 
   // Logged work outranks every date judgement below. If they trained that
@@ -218,7 +220,7 @@ export function classifyDay(
   // in the week. The prep row is a warm-up, as the set count already says (sessionSetCount); it is not the session.
   const prep = new Set(workout.exercises.filter(isMovementPrepRow).flatMap(e => [e.name, e.id].filter((x): x is string => !!x)))
   const sessionLogs = (dashboardDay?.workingLogs ?? []).filter(l => !prep.has(l.exercise_name) && !(l.exercise_id && prep.has(l.exercise_id)))
-  const loggedWork = sessionLogs.length > 0 || (dashboardDay?.cardioLogs?.length ?? 0) > 0
+  const loggedWork = sessionLogs.length > 0 || (dashboardDay?.cardioLogs ?? []).some(countsAsSessionLog)
   if (dashboardDay?.session?.is_completed && loggedWork) return 'done'
   if (sessionLogs.length > 0) return 'partial'
 
