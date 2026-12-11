@@ -4105,7 +4105,9 @@ function getViableTrack(
   if (named && isTrackViable(TRACKS[named], pool)) return named
 
   const ranked = (Object.keys(TRACKS) as TrackFocus[])
-    .filter(focus => focus !== 'Full Body Strength')
+    // 'Hinge & Legs' is the SECOND lower day of an upper/lower week, never a stand-in: as one it is the richest leg
+    // track, and a week that already has a Pull & Hinge day then trained two hinge days and no squat (11 Dec 2026).
+    .filter(focus => focus !== 'Full Body Strength' && focus !== 'Hinge & Legs')
     .map(focus => ({ focus, available: countAvailableForTrack(TRACKS[focus], pool) }))
     .sort((a, b) => b.available - a.available)
 

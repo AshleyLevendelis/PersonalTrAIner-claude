@@ -62,5 +62,24 @@ console.log('\n3. A swap keeps the same movement before the same tier, and the h
     add.movement_pattern === 'isolation_hip' && abd.movement_pattern === 'isolation_hip' && categorize(add) === 'isolation_hamstring' && categorize(abd) === 'isolation_hamstring')
 }
 
+console.log('\n4. "Hinge & Legs" is only ever the second lower day, never a stand-in for a day that cannot be built')
+{
+  // MEASURED 11 Dec 2026: as a fallback it is the richest leg track, so a bodyweight, shoulder-flagged combat week whose
+  // planned day could not be built took it beside its Pull & Hinge day: two hinge days, no squat day.
+  const { generateAllCombinations, buildProfile, comboKey } = await import('./quality-grid')
+  const sample = generateAllCombinations().filter((_, i) => i % 97 === 0)
+  const stand: string[] = []
+  for (const c of sample) {
+    const p = buildProfile(c) as UserProfile
+    const meso = quiet(() => { setRandomSource(seededRngFromKey(comboKey(c))); try { return generateMesocycle(p) } finally { resetRandomSource() } })
+    const foci = new Set(meso.flatMap(w => w.days.map(d => d.focus)))
+    if (foci.has('Hinge & Legs')) stand.push(comboKey(c))
+  }
+  check(`4a. no plan on the app's own split holds a "Hinge & Legs" day (${sample.length} plans)`, stand.length === 0, stand.slice(0, 4))
+  const fixed = buildProfile(generateAllCombinations().find(c => comboKey(c) === 'bodyweight|shoulders|45-60|combat|novice|hypertrophy|moderate|tolerate')!) as UserProfile
+  const w2 = quiet(() => { setRandomSource(seededRngFromKey('bodyweight|shoulders|45-60|combat|novice|hypertrophy|moderate|tolerate')); try { return generateMesocycle(fixed) } finally { resetRandomSource() } }).find(w => w.week_number === 2)!
+  check('4b. the measured combat week keeps its squat day', w2.days.some(d => d.focus === 'Squat & Carry') && !w2.days.some(d => d.focus === 'Hinge & Legs'), w2.days.map(d => d.focus))
+}
+
 console.log(`\n${ran} checks ran, ${failures} failed`)
 if (failures > 0) process.exit(1)
