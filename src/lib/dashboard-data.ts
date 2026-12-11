@@ -764,7 +764,7 @@ export async function loadDashboardData(input: LoadDashboardDataInput): Promise<
     sessionsLastWeekSameSpan,
     scheduledSoFarThisWeek,
     loggedOfScheduledSoFarThisWeek,
-    weightTrend: weightTrend ? { ratePerWeekKg: weightTrend.ratePerWeekKg ?? 0, towardGoal: weightTrend.onTrackForGoal } : null,
+    weightTrend: weightTrend ? { ratePerWeekKg: weightTrend.ratePerWeekKg ?? 0, towardGoal: weightTrend.onTrackForGoal, sampleCount: weightTrend.sampleCount } : null,
     recentPRs,
     // Both already read above for the water tile — passed through rather than
     // re-fetched. The hour is read HERE, not inside coach-tips, which is a

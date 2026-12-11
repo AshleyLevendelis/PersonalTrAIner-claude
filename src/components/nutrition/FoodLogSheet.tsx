@@ -11,7 +11,7 @@ import { useMemo, useState } from 'react'
 import { Search, X, Plus, Minus, Clock, MessageCircle, ChevronRight } from 'lucide-react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import {
-  QUICK_FOODS, searchFoods, amountUnits, defaultAmount, amountStep, costFood, amountLabel, extraName, ownExtraName,
+  QUICK_FOODS, searchFoods, pickerUnits, defaultAmount, amountStep, costFood, amountLabel, extraName, ownExtraName,
   readOwnNumbers, readRecent, rememberRecent, estimateAsk, findFood, defaultSlotFor, readExtraName, type RecentItem,
 } from '@/lib/food-quick-log'
 import { logExtraFood, queueVoidMealEvent, type MealEventRecord, type MealMacros, type MealSlotName } from '@/lib/meal-store'
@@ -209,7 +209,7 @@ export function FoodLogSheet({ open, onOpenChange, profileId, date, slots, minut
   } else if (step.kind === 'amount') {
     const food = step.food
     title = cap(food)
-    const units = amountUnits(food)
+    const units = pickerUnits(food, unit)
     const c = costFood(food, amount, unit)
     body = (
       <>

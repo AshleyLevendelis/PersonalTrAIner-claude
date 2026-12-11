@@ -244,6 +244,7 @@
     "test:set-nudge": "tsx scripts/test-set-nudge.ts",
     "test:bodyweight-progression": "tsx scripts/test-bodyweight-progression.ts",
     "test:qa-walk": "tsx scripts/test-qa-walk.ts",
+    "test:qa-walk-q2": "tsx scripts/test-qa-walk-q2.ts",
     "test:sim-findings": "tsx scripts/test-sim-findings.ts",
     "test:warmup-fits-day": "tsx scripts/test-warmup-fits-day.ts",
     "test:pair-prices": "tsx scripts/test-pair-prices.ts",

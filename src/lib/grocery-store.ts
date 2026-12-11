@@ -341,8 +341,8 @@ export const AS_BOUGHT: Record<string, { name: string; perCooked: number; key?: 
   'egg noodles dry': { name: 'egg noodles', perCooked: 1, key: 'egg noodles cooked' },
   'soba noodles dry': { name: 'soba noodles', perCooked: 1, key: 'soba noodles cooked' },
   'rice noodles dry': { name: 'rice noodles', perCooked: 1, key: 'rice noodles cooked' },
-  'red lentils dry': { name: 'lentils red', perCooked: 1, key: 'lentils red' },
-  'green lentils dry': { name: 'lentils green', perCooked: 1, key: 'lentils green' },
+  'red lentils dry': { name: 'red lentils', perCooked: 1, key: 'lentils red' },
+  'green lentils dry': { name: 'green lentils', perCooked: 1, key: 'lentils green' },
   'chicken breast raw': { name: 'chicken breast', perCooked: 1, key: 'chicken breast' },
   'chicken thigh raw': { name: 'chicken thigh', perCooked: 1, key: 'chicken thigh' },
   'turkey breast raw': { name: 'turkey breast', perCooked: 1, key: 'turkey breast' },
@@ -367,8 +367,24 @@ export const AS_BOUGHT: Record<string, { name: string; perCooked: number; key?: 
   'cod': { name: 'cod', perCooked: 1.29 },
   'haddock': { name: 'haddock', perCooked: 1.4 },
   'prawns': { name: 'prawns', perCooked: 1.19 },
-  'lentils red': { name: 'lentils red', perCooked: 0.32 },
-  'lentils green': { name: 'lentils green', perCooked: 0.32 },
+  'lentils red': { name: 'red lentils', perCooked: 0.32 },
+  'lentils green': { name: 'green lentils', perCooked: 0.32 },
+}
+
+/**
+ * A FOOD IS NAMED ON THE LIST AS A SHOPPER SAYS IT (QA walk Q2, 11 Dec 2026): the food table files foods qualifier last
+ * ("milk whole", "lentils red", "chickpeas canned"), and the list printed that. When the name ends in a qualifier and
+ * the food has an alias of the same words in the shopper's order ("whole milk"), the list uses the alias. Only the
+ * words on screen change: the row's key, and every lookup by name, find the same food.
+ */
+const TRAILING_QUALIFIER = new Set(['whole', 'skimmed', 'canned', 'light', 'firm', 'silken', 'red', 'green', 'fried', 'fat', 'skim', 'white', '0%', '2%'])
+function shopperName(entry: { name: string; aliases?: readonly string[] }): string {
+  const words = entry.name.toLowerCase().split(/\s+/)
+  if (!TRAILING_QUALIFIER.has(words[words.length - 1])) return entry.name
+  const sorted = [...words].sort().join(' ')
+  // Only an alias that finds this same food again, so a lookup by the row's name never lands on another food.
+  return entry.aliases?.find(a => a.toLowerCase() !== entry.name.toLowerCase() && a.toLowerCase().split(/\s+/).sort().join(' ') === sorted
+    && lookupIngredient(a)?.name === entry.name) ?? entry.name
 }
 
 export function resolveGroceryTarget(name: string): {
@@ -392,7 +408,7 @@ export function resolveGroceryTarget(name: string): {
     const shop = AS_BOUGHT[entry.name]
     return {
       canonicalKey: (shop?.key ?? entry.name).toLowerCase(),
-      displayName: shop?.name ?? entry.name,
+      displayName: shop?.name ?? shopperName(entry),
       category: categoryForEntry(entry),
       needsReview: false,
       toGrams: (quantity, unit) => unitToGrams(entry, unit, quantity, trimmed),

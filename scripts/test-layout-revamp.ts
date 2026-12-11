@@ -50,7 +50,7 @@ console.log('\n1. Home\'s coach note')
     knownLiftProgress: [{ name: 'Squat', deltaKg: 10 }],
     sessionsThisWeekSoFar: 3, sessionsLastWeekSameSpan: 1,
     scheduledSoFarThisWeek: 3, loggedOfScheduledSoFarThisWeek: 3,
-    weightTrend: { ratePerWeekKg: -0.4, towardGoal: true }, recentPRs: [],
+    weightTrend: { ratePerWeekKg: -0.4, towardGoal: true, sampleCount: 5 }, recentPRs: [],
     waterMl: 0, waterTargetMl: 2500, hourOfDay: 20, firstDay: false,
   }
   const tips = eligibleCoachTips(ctx)
