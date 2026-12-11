@@ -200,13 +200,23 @@ export const HARD_ACTIVITY_INTENSITY = 0.7
 /** Demands that make a single session count regardless of the stated effort — a combat class is never a stretch class. */
 const COMBAT_DEMANDS: ReadonlySet<string> = new Set(['striking', 'grappling'])
 
-/** Does this activity, by the rule, count as training load? Ignores the user's revert — see loadBearingActivities. */
+/** More combat sessions than this a week counts as load whatever the stated effort (sparring adds up). */
+const COMBAT_SESSIONS_THAT_COUNT = 2
+
+/**
+ * Does this activity, by the rule, count as training load? Ignores the user's revert — see loadBearingActivities.
+ *
+ * ONLY WHEN IT IS HARD (Ashley, 11 Dec 2026, "classes lower recovery only if hard", over his earlier "2+ sessions or
+ * 1 hard/combat session" above): a stated effort of hard (HARD_ACTIVITY_INTENSITY), or a combat class more than
+ * twice a week. Two easy classes no longer cost a notch of recovery (measured, the plan audit of 10 Dec: two Muay Thai
+ * classes at any effort took every accessory to 2 sets). CSCS basis (BACKLOG): what recovery has to absorb is the
+ * intensity and the contact, not the count of sessions.
+ */
 export function activityCountsAsLoad(a: ConcurrentActivity): boolean {
   const sessions = activityDays([a]).size
   if (sessions === 0) return false
-  if (sessions >= 2) return true
-  if ((a.movement_demands ?? []).some(d => COMBAT_DEMANDS.has(d))) return true
-  return typeof a.intensity === 'number' && a.intensity >= HARD_ACTIVITY_INTENSITY
+  if (typeof a.intensity === 'number' && a.intensity >= HARD_ACTIVITY_INTENSITY) return true
+  return (a.movement_demands ?? []).some(d => COMBAT_DEMANDS.has(d)) && sessions > COMBAT_SESSIONS_THAT_COUNT
 }
 
 /** The activities the plan is actually shortening its week for: qualifying by the rule AND not reverted by the person. */

@@ -99,7 +99,7 @@ function isMainCompound(ex: Exercise): boolean {
  * what counts as a miss. The tolerances either side are unchanged in shape;
  * they simply hang off the promise instead of the aim.
  */
-function scoreTimeRatio(seconds: number, minimum: number, maximum: number, exemptUnderrun: boolean): number {
+function scoreTimeRatio(seconds: number, minimum: number, maximum: number): number {
   // On target. The whole point: a 45-minute session for a "30-45" trainee is
   // the plan doing its job, not a near-miss.
   if (seconds >= minimum && seconds <= maximum) return 2
@@ -108,20 +108,9 @@ function scoreTimeRatio(seconds: number, minimum: number, maximum: number, exemp
     const ratio = diff / maximum
     return ratio <= 0.10 ? 2 : ratio <= 0.20 ? 1 : 0
   }
-  // LOAD-BEARING COUPLING with exercise-plan.ts's computeDurationTopUp — do
-  // not change one side without the other. `exemptUnderrun` is passed in as
-  // exactly `effectiveRecoveryCapacity(profile) === 'low'`, which is only a safe
-  // signal because computeDurationTopUp returns ZERO top-up sets for that
-  // exact case (see its own matching comment). That makes a low-recovery
-  // under-budget day categorically different from every other under-budget
-  // day: it is NEVER "the engine couldn't fill it," always "the user
-  // recovers slowly and this is the correct amount of work" — the same
-  // reasoning already applied to deload weeks below. If computeDurationTopUp
-  // ever starts giving low recovery ANY top-up again (even partial), this
-  // exemption must be revisited too, or the scorer will silently stop
-  // catching genuine under-fill for that profile. Overrun is untouched —
-  // running long is a real cost regardless of recovery tier.
-  if (exemptUnderrun) return 2
+  // NO LOW-RECOVERY EXEMPTION since 11 Dec 2026 (Builder B4): computeDurationTopUp tops a low-recovery day up to its
+  // own ceiling now, so an under-filled low-recovery day is the engine not filling it, scored like any other. Time
+  // scores from before 11 Dec 2026 are not comparable for low-recovery profiles.
   const ratio = (minimum - seconds) / minimum
   return ratio <= 0.20 ? 2 : ratio <= 0.35 ? 1 : 0
 }
@@ -173,14 +162,6 @@ function scoreTimeFit(profile: UserProfile, mesocycle: MesocycleWeek[]): Dimensi
   const budget = DURATION_BUDGET_SECONDS[duration]
   const minimum = getSessionMinimumSeconds(duration)
   const maximum = getSessionMaximumSeconds(duration)
-  // See scoreTimeRatio's own comment — this is only valid while
-  // computeDurationTopUp (exercise-plan.ts) returns zero top-up for low
-  // recovery_capacity. The two must move together.
-  // Effective, not stated: a second sport that counts as load puts a
-  // moderate profile on the low tier's zero-top-up path, and the exemption
-  // must follow the same value the generator read or every such plan scores
-  // as under-filled.
-  const exemptUnderrun = effectiveRecoveryCapacity(profile) === 'low'
   let worstScore = 2
   let worst: { week: number; day: string; seconds: number; ratio: number; isOver: boolean } | null = null
   let worstCardioScore = 2
@@ -196,7 +177,7 @@ function scoreTimeFit(profile: UserProfile, mesocycle: MesocycleWeek[]): Dimensi
     for (const day of week.days) {
       if (day.exercises.length === 0) continue
       const seconds = estimateDaySeconds(day)
-      const dayScore = scoreTimeRatio(seconds, minimum, maximum, exemptUnderrun)
+      const dayScore = scoreTimeRatio(seconds, minimum, maximum)
       if (dayScore < worstScore) {
         // Reported against the same edge it was JUDGED against, or the
         // message contradicts the score — "21% over budget (expected 37min)"

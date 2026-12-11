@@ -2233,6 +2233,36 @@ function adjustCountsForExperience(
   return { ...counts, tier3: counts.tier3 + adjust }
 }
 
+/**
+ * HOW MANY RESISTANCE EXERCISES A SESSION HOLDS AT MOST (Builder B4, 11 Dec 2026; the coaching rulebook's T3, Ashley's
+ * "fewer exercises with 3+ sets"): by length and level, the top of the rulebook's range. Novice, which the rulebook
+ * does not name, takes the intermediate's figure. 90+ minutes is not in the table and is left as it was. Trims isolation first, then
+ * secondary compounds; never the main lift, never a tier below one.
+ */
+const EXERCISE_CAP: Partial<Record<SessionDuration, Record<'beginner' | 'novice' | 'intermediate' | 'advanced', number>>> = {
+  '20-30': { beginner: 4, novice: 4, intermediate: 4, advanced: 5 },
+  '30-45': { beginner: 5, novice: 5, intermediate: 5, advanced: 6 },
+  '45-60': { beginner: 6, novice: 6, intermediate: 6, advanced: 7 },
+  '60-90': { beginner: 6, novice: 8, intermediate: 8, advanced: 8 },
+}
+function capCountsForLength(
+  counts: { tier1: number; tier2: number; tier3: number },
+  duration: SessionDuration,
+  experience: string | null | undefined,
+  lowRecovery = false,
+): { tier1: number; tier2: number; tier3: number } {
+  const table = EXERCISE_CAP[duration]?.[(experience ?? 'novice') as 'beginner' | 'novice' | 'intermediate' | 'advanced']
+  // LOW RECOVERY TRAINS FEWER EXERCISES, NOT THINNER ONES (11 Dec 2026, the audit's CSCS reading: "fewer exercises at 3
+  // sets beats 4-5 at 2"): one exercise under the table, never under three, since accessories now start at 3 sets.
+  const total = counts.tier1 + counts.tier2 + counts.tier3
+  const cap = lowRecovery ? Math.max(3, Math.min(table ?? total, total) - 1) : table
+  if (cap == null) return counts
+  const out = { ...counts }
+  while (out.tier1 + out.tier2 + out.tier3 > cap && out.tier3 > (counts.tier3 > 0 ? 1 : 0)) out.tier3--
+  while (out.tier1 + out.tier2 + out.tier3 > cap && out.tier2 > 1) out.tier2--
+  return out
+}
+
 // A bodyweight/thin-pool session that reuses an exercise across multiple
 // days in the week (the refill() fallback below explicitly allows this —
 // an empty session is worse than a repeat) can otherwise reuse it on EVERY
@@ -4047,7 +4077,7 @@ export function selectDayExercises(
   const trainingStyle: TrainingStyle = profile.training_style || 'hybrid'
   const styleConfig = STYLE_CONFIGS[trainingStyle]
   const duration = profile.session_duration_preference || '45-60'
-  const counts = adjustCountsForExperience(getExerciseCountForDuration(duration), getExperienceConfig(profile.training_experience))
+  const counts = capCountsForLength(adjustCountsForExperience(getExerciseCountForDuration(duration), getExperienceConfig(profile.training_experience)), duration, profile.training_experience, effectiveRecoveryCapacity(profile) === 'low')
   const trace: ConstraintTrace = {
     equipment_filtered: [], injury_filtered: [], style_filtered: [], skill_filtered: [],
     time_cap_adjusted: [], exclusion_filtered: [], structure_adjusted: [],
@@ -6675,10 +6705,10 @@ export function generateExercisePlan(profile: UserProfile, exclusions: string[] 
   const warmupReserve = getWarmupReserveSeconds(totalBudgetSeconds)
   const budgetSeconds = totalBudgetSeconds - warmupReserve
   const experience = getExperienceConfig(profile.training_experience)
-  const counts = adjustCountsForExperience(
+  const counts = capCountsForLength(adjustCountsForExperience(
     getExerciseCountForDuration(duration),
     experience,
-  )
+  ), duration, profile.training_experience, effectiveRecoveryCapacity(profile) === 'low')
   const policy = getGoalPolicy(profile.fitness_goal || 'hypertrophy')
 
   // Compute feasible required patterns based on equipment & injury constraints
@@ -6878,6 +6908,7 @@ export function generateExercisePlan(profile: UserProfile, exclusions: string[] 
       entry: s.entry,
       suggestedLoadKg: exercises[i]?.suggested_load_kg ?? null,
       loadSource: exercises[i]?.load_source,
+      reps: exercises[i]?.reps,
     }))
 
     const warmup = buildWarmup({
@@ -7488,6 +7519,20 @@ function classifyRotationTiers(exercises: Exercise[], byAnchor = false): Rotatio
  * unconstrained (high-recovery) path and the recovery-ratio-preserving path
  * below so the two can't silently diverge in how they estimate duration.
  */
+/**
+ * A LOADING WEEK'S SET FLOOR BEFORE ANY TIME CUT (Builder B4, 11 Dec 2026; the coaching rulebook's T2/T14): an
+ * accessory, isolation or secondary compound starts at 3 working sets for anyone past beginner, because two sets is
+ * under the effective dose for most goals; a beginner, a primer, a cardio slot and anything unknown keep the old 2.
+ * The main lift's own floor (3) is the role clamp's. Time pressure may still take an accessory to 2 later (the
+ * trimmers' floor), and the deload is untouched.
+ */
+function loadingSetFloor(entry: ExerciseEntry | undefined, profile: Pick<UserProfile, 'training_experience'>): number {
+  if (!entry || (profile.training_experience ?? 'novice') === 'beginner') return 2
+  if (entry.mechanics_tier === 'primer' || entry.mechanics_tier === 'cardio') return 2
+  const role = getVolumeRole(entry)
+  return role === 'accessory' || role === 'isolation' ? 3 : 2
+}
+
 function simulateSetTopUp(
   baseSets: number[],
   eligible: number[],
@@ -7628,35 +7673,16 @@ function computeDurationTopUp(
       // slot has already hit its own (lower) ceiling.
       .sort((a, b) => (roles[a] === 'main' ? 1 : 0) - (roles[b] === 'main' ? 1 : 0))
 
-    const baseSets = day.exercises.map(ex =>
-      Math.max(2, Math.round(ex.sets * policy.setVolumeMultiplier * recoverySetMultiplier * phaseConfig.sets_multiplier))
+    const baseSets = day.exercises.map((ex, i) =>
+      Math.max(loadingSetFloor(entries[i], profile), Math.round(ex.sets * policy.setVolumeMultiplier * recoverySetMultiplier * phaseConfig.sets_multiplier))
     )
 
-    // Recovery constraint outranks time budget: low recovery_capacity is
-    // exempt from top-up entirely, not just capped by a recovery-scaled
-    // ceiling. The ceiling-based path below still let available session
-    // time pull sets back up toward what a high-recovery peer would get,
-    // which is exactly how a deliberate ~25% volume cut
-    // (RECOVERY_SET_MULTIPLIER.low) was quietly eroding to a much smaller
-    // real-world reduction (measured: only ~14% actual, not ~25%, in the
-    // majority of low-recovery combos before this exemption). The 2-set
-    // floor in baseSets above is untouched.
-    //
-    // LOAD-BEARING COUPLING — do not change one side without the other:
-    // quality-score.ts's scoreTimeRatio treats every low-recovery
-    // under-budget day as a full pass, on the assumption that it can ONLY
-    // be under budget because of this exact exemption — never because the
-    // engine failed to fill it. That assumption is only true as long as
-    // this function returns zero top-up for low recovery. Re-enable top-up
-    // here (even partially) without updating scoreTimeRatio's exemption to
-    // match, and the scorer will silently stop catching genuine under-fill
-    // for low-recovery profiles — a real regression that the 9216-combo
-    // harness will NOT flag, since the score would just look artificially
-    // perfect.
-    if (effectiveRecoveryCapacity(profile) === 'low') {
-      return day.exercises.map(() => 0)
-    }
-
+    // LOW RECOVERY IS TOPPED UP TOO, to its own lower ceiling (Builder B4, 11 Dec 2026; the plan audit of 10 Dec,
+    // Ashley's "fewer exercises with 3+ sets"). It used to be exempt from top-up entirely, so a low-recovery session
+    // kept its full time and spent it on conditioning and optional filler while every accessory sat at 2 sets (79% of
+    // his rows). Recovery still decides HOW MUCH: the ceiling path below scales a high-recovery peer's topped-up sets
+    // by the recovery ratio (0.75 for low), so low stays a quarter under high. The scorer's matching exemption
+    // (quality-score.ts scoreTimeRatio) went with this, so an under-filled low-recovery day is scored again.
     if (recoveryRatio >= 1) {
       // High recovery (or nothing eligible): no recovery-driven deficit to
       // guard against restoring, so top-up is bounded only by the role
@@ -9296,7 +9322,7 @@ export function generateMesocycle(
           // a fixed per-slot amount, so this holds sets flat across weeks 1-3
           // despite being duration-driven.
           const loadingWeekSets = clampToVolumeRole(
-            Math.max(2, Math.round(goalAdjustedBaseSets * phaseConfig.sets_multiplier)) + blockExtraSets[dayIdx][exIdx],
+            Math.max(loadingSetFloor(dbEntry, profile), Math.round(goalAdjustedBaseSets * phaseConfig.sets_multiplier)) + blockExtraSets[dayIdx][exIdx],
             volumeRole,
             (profile.session_duration_preference || '45-60') === '90+',
           )

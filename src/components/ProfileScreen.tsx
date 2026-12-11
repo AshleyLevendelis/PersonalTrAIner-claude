@@ -101,6 +101,7 @@ import { AccountSection } from '@/components/AccountSection'
 import { isHealthStepsConnected, phonePlatform } from '@/lib/steps-store'
 import { accountRowValue, readAccountStatus, type AccountStatus } from '@/lib/auth'
 import { cardioDaysPickerOptions, recommendCardioDays } from '@/lib/cardio-days-advice'
+import { heartZonesOn } from '@/lib/heart-zones'
 // Only the phone app draws it, so it is not in the website's first download.
 const HealthStepsSection = lazyWithReload(() => import('@/components/HealthStepsSection').then(m => ({ default: m.HealthStepsSection })))
 const HealthHeartSection = lazyWithReload(() => import('@/components/HealthStepsSection').then(m => ({ default: m.HealthHeartSection })))
@@ -352,6 +353,7 @@ function SheetRow({ label, value, onOpen }: { label: string; value: string; onOp
 }
 
 // Off first paint (18 Nov 2026: the sheet's editor put first paint 1 kB over its ceiling): fetched when the sheet opens.
+const HeartZonesSection = lazyWithReload(() => import('@/components/profile/HeartZonesSection').then(m => ({ default: m.HeartZonesSection })))
 const AllergiesEditor = lazyWithReload(() => import('@/components/profile/AllergiesEditor').then(m => ({ default: m.AllergiesEditor })))
 
 type ProfileSheet =
@@ -359,12 +361,12 @@ type ProfileSheet =
   | 'schedule' | 'equipment' | 'lifts' | 'style' | 'exavoid'
   | 'allergies' | 'diet' | 'likes' | 'avoid' | 'meals' | 'water'
   | 'tone' | 'remembers' | 'appearance' | 'reminders' | 'account' | 'health' | 'testing'
-  | 'activity' | 'numbers' | 'pause' | 'heart' | 'watchdata' | 'watch' | 'phoneapp'
+  | 'activity' | 'numbers' | 'pause' | 'heart' | 'watchdata' | 'watch' | 'phoneapp' | 'zones'
 
 const SHEET_TITLE: Record<ProfileSheet, string> = {
   body: 'Height & weight', goal: 'Goal', injuries: 'Injuries & health',
   schedule: 'Schedule', equipment: 'Equipment', lifts: 'Known lifts', style: 'Style & recovery', exavoid: 'Exercises to avoid',
-  activity: 'Daily activity', numbers: 'Calories & macros', pause: 'Pause my plan', heart: 'Heart rate & strap', watchdata: 'Watch workouts & sleep', watch: 'Watch app', phoneapp: 'Phone & watch',
+  activity: 'Daily activity', numbers: 'Calories & macros', pause: 'Pause my plan', heart: 'Heart rate & strap', watchdata: 'Watch workouts & sleep', watch: 'Watch app', phoneapp: 'Phone & watch', zones: 'Heart-rate zones',
   allergies: 'Allergies', diet: 'Diet', likes: 'Foods you like', avoid: 'Foods to avoid', meals: 'Meals & shopping', water: 'Water',
   tone: 'Chat replies', remembers: 'What it remembers', appearance: 'Appearance', reminders: 'Reminders', account: 'Account', health: 'Steps', testing: 'Help test the app',
 }
@@ -2314,6 +2316,10 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
       case 'phoneapp': return (
         <Suspense fallback={null}><PhoneAppNeededSection /></Suspense>
       )
+      // HIS SWITCH (10 Dec 2026, "know what zone you're in"): off by default, on this phone (heart-zones.ts).
+      case 'zones': return (
+        <Suspense fallback={null}><HeartZonesSection profile={profile} /></Suspense>
+      )
       case 'pause': return (
         <>{pauseBlock()}</>
       )
@@ -2436,6 +2442,7 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
               <SheetRow label="Exercises to avoid" value={listOrNone(exerciseDislikeValues, 'None')} onOpen={() => setSheet('exavoid')} />
               <SheetRow label="Style & recovery" value={styleOptionsFor(profile.training_style).find(o => o.value === profile.training_style)?.label ?? 'Not set'} onOpen={() => setSheet('style')} />
               {onPlanPause && <SheetRow label="Pause my plan" value={(planPausedSince(profileId) ?? profile.plan_paused_since) ? 'Paused' : 'Off'} onOpen={() => setSheet('pause')} />}
+              <SheetRow label="Heart-rate zones" value={(profile.health_conditions ?? []).length > 0 ? 'Effort words' : heartZonesOn(profile.id) ? 'On' : 'Off'} onOpen={() => setSheet('zones')} />
             </ProfileGroup>
 
             <ProfileGroup label="Food">

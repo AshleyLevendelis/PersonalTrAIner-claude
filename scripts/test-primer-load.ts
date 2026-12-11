@@ -237,15 +237,11 @@ console.log('\n[8] "Kept light" is half the working weight, and the app already 
 {
   const warm = stripComments(readFileSync(join(ROOT, 'src/lib/warmup.ts'), 'utf8'))
 
-  // 8a is the whole point of the design: the fraction is READ OFF the ladder
-  // the app already prints on the same card, so the two can never disagree and
-  // no constant was invented (which load-prescription.ts's own header forbids).
-  check('8a. the fraction is derived from the ramp ladder, not written down again',
-    /PREP_LOAD_PERCENT[^=]*=\s*Math\.min\(/.test(warm)
-    && /Object\.values\(RAMP_SCHEMES\)/.test(warm),
-    { found: (warm.match(/PREP_LOAD_PERCENT.{0,80}/) ?? [])[0] })
-  check('8b. ...and what it derives is the ladder\'s own first loaded rung',
-    PREP_LOAD_PERCENT === 50, { PREP_LOAD_PERCENT })
+  // RE-ANCHORED 11 Dec 2026 (Builder B4, the rulebook's RAMP): the build-up ladder now starts at about 40% and moves
+  // with the work's intensity (warmup.ts rampSchemeFor), so the prep move's half is no longer read off it. It is his
+  // 18 Sep ruling's own number, "kept light": half the working load, written once, beside the ladder.
+  check('8a. the fraction is his ruling\'s half, written once', /export const PREP_LOAD_PERCENT = 50\b/.test(warm), { found: (warm.match(/PREP_LOAD_PERCENT.{0,80}/) ?? [])[0] })
+  check('8b. ...and it is half', PREP_LOAD_PERCENT === 50, { PREP_LOAD_PERCENT })
 
   const bell = getExerciseEntry('Kettlebell Swings')!
   // THE HALF IS FOR A DRILL THAT IS A BUILD-UP (24 Nov 2026, test:primer-dose): the ballistic swing carries its own
@@ -293,10 +289,8 @@ console.log('\n[8] "Kept light" is half the working weight, and the app already 
     (prepLoadKg(drill, 30) ?? Infinity) < 30 && 30 > 0,
     { working: 30, prep: prepLoadKg(drill, 30) })
 
-  // Detector proof, the same habit as section 7: the 8a regex must FAIL on a
-  // hand-written constant, or it would pass the very thing it forbids.
-  check('8k. the derived-fraction detector fails on an invented constant',
-    !/PREP_LOAD_PERCENT[^=]*=\s*Math\.min\(/.test('export const PREP_LOAD_PERCENT = 50'))
+  // Detector proof: the 8a check fails on any other number.
+  check('8k. the 8a detector fails on another number', !/export const PREP_LOAD_PERCENT = 50\b/.test('export const PREP_LOAD_PERCENT = 40'))
 }
 
 console.log(failures === 0 ? '\nPASS\n' : `\n${failures} FAILED\n`)

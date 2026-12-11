@@ -237,6 +237,7 @@
     "test:working-weight-words": "tsx scripts/test-working-weight-words.ts",
     "test:lift-effort": "tsx scripts/test-lift-effort.ts",
     "test:progression-rules": "tsx scripts/test-progression-rules.ts",
+    "test:session-shape-rules": "tsx scripts/test-session-shape-rules.ts",
     "test:set-nudge": "tsx scripts/test-set-nudge.ts",
     "test:bodyweight-progression": "tsx scripts/test-bodyweight-progression.ts",
     "test:sim-findings": "tsx scripts/test-sim-findings.ts",

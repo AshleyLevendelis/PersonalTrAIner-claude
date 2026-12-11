@@ -79,6 +79,7 @@ import { tightnessWarmup, uncoveredNote } from '@/lib/tightness'
 import { ExerciseRow } from './ExerciseRow'
 import { SupersetGroup } from './SupersetGroup'
 import { FinishSection } from './FinisherRow'
+import { coolDownFor } from '@/lib/cool-down'
 import { isScheduledDay, dayDetail, prescriptionLine } from '@/lib/activity-day'
 import { AdditionalWorkSection } from './AdditionalWorkSection'
 import { AddUnplannedWork } from './AddUnplannedWork'
@@ -2470,7 +2471,7 @@ export function TodayPanel({
           </div>
           {/* "Finish" for what ends the session; "Also today" for a session the
               plan set apart from it. FinishSection decides which is which. */}
-          <FinishSection cardio={workout!.recommendedCardio} mobilityFiller={workout!.mobilityFiller} />
+          <FinishSection cardio={workout!.recommendedCardio} mobilityFiller={workout!.mobilityFiller} coolDown={coolDownFor(workout, profile)} />
           <AdditionalWorkSection
             plannedExercises={workout!.exercises}
             plannedCardio={[workout!.recommendedCardio?.activity, workout!.mobilityFiller?.activity]}

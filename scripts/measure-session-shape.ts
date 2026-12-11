@@ -12,7 +12,7 @@
 //   - build-up (ramp) sets per main lift and movement-prep drills per day;
 //   - whether anything after the last working set is a cool-down (the optional mobility close-out is the only
 //     candidate; it is counted and its share of days printed).
-// A SECOND warm-up figure prices each build-up set at 90 s (a set plus plate change) instead of the model's 50 s
+// A SECOND warm-up figure prices each build-up set at 90 s (a set plus plate change) instead of the model's 75 s (50 s before 11 Dec 2026)
 // (warmup.ts SECONDS_PER_RAMP_SET): marked as the auditor's assumption, so the reader can see both.
 //
 // Population: (A) the quality grid's no-injury combinations (4 kit x 4 lengths x 4 styles x 4 levels x 4 goals = 1,024)
@@ -33,6 +33,9 @@ import type { UserProfile, WorkoutDay, MesocycleWeek, Exercise, SessionDuration,
 import { buildProfile, ALL_GOALS } from './quality-grid'
 import { ALL_EQUIPMENT, ALL_DURATIONS, ALL_STYLES, ALL_EXPERIENCE } from '../src/lib/dev-constraint-audit'
 import { ashleyProfiles } from './measure-ashley-profiles'
+import { coolDownFor } from '../src/lib/cool-down'
+/** What the app's own model prices a build-up set at (warmup.ts SECONDS_PER_RAMP_SET: 75 s since 11 Dec 2026, was 50). */
+const MODEL_RAMP_SECONDS = 75
 
 const quiet = <T,>(fn: () => T): T => {
   const d = console.debug, w = console.warn, l = console.log, i = console.info
@@ -58,9 +61,11 @@ export interface DayShape {
   conditioningMin: number; optionalMin: number; totalMin: number; workMin: number
   separateCardioMin: number; optionalKind: string | null; lastRowName: string
   generalItems: number; mobilityItems: number
+  /** The app's own cool-down offer for this day (cool-down.ts), in minutes; 0 when none is offered. Builder B4, 11 Dec 2026. */
+  coolDownMin: number
 }
 
-export function shapeOf(day: WorkoutDay, meta: Omit<DayShape, keyof ReturnType<typeof emptyCounts> | 'focus' | 'lastRowName' | 'optionalKind' | 'setsPerExercise' | 'rampSetsPerMain'>): DayShape {
+export function shapeOf(day: WorkoutDay, meta: Omit<DayShape, keyof ReturnType<typeof emptyCounts> | 'focus' | 'lastRowName' | 'optionalKind' | 'setsPerExercise' | 'rampSetsPerMain' | 'coolDownMin'>, profile?: UserProfile): DayShape {
   const c = emptyCounts()
   const setsPerExercise: number[] = []
   let prepSec = 0, mainSec = 0, accSec = 0, coreSec = 0, cardioRowSec = 0
@@ -86,13 +91,15 @@ export function shapeOf(day: WorkoutDay, meta: Omit<DayShape, keyof ReturnType<t
   return {
     ...meta, ...c, focus: day.focus ?? '',
     setsPerExercise, rampSetsPerMain, rampSetsTotal,
-    warmupMin: warmSec / 60, warmupMin90: (warmSec + rampSetsTotal * 40) / 60, prepMin: prepSec / 60, mainMin: mainSec / 60,
+    // The model prices a build-up set at MODEL_RAMP_SECONDS (75 s since 11 Dec 2026; 50 s before): "w@90s" re-prices it at 90.
+    warmupMin: warmSec / 60, warmupMin90: (warmSec + rampSetsTotal * (90 - MODEL_RAMP_SECONDS)) / 60, prepMin: prepSec / 60, mainMin: mainSec / 60,
     accessoryMin: accSec / 60, coreMin: coreSec / 60, conditioningMin: condSec / 60, optionalMin: optSec / 60,
     totalMin: total / 60, workMin: (total - optSec) / 60,
     separateCardioMin: cardio?.timing === 'independent_session' ? cardio.duration : 0,
     optionalKind: day.mobilityFiller ? 'mobility close-out' : cardio?.is_filler ? 'filler cardio' : null,
     lastRowName: working.length ? working[working.length - 1].name : '',
     generalItems: day.warmup?.general.length ?? 0, mobilityItems: day.warmup?.mobility.length ?? 0,
+    coolDownMin: (coolDownFor(day, profile)?.totalSeconds ?? 0) / 60,
   }
 }
 function emptyCounts() {
@@ -147,7 +154,7 @@ async function main() {
     plans++
     for (const w of weeksToRead(plan)) for (const d of w.days) {
       if (!d.exercises.some(e => !isMovementPrepRow(e))) continue
-      rows.push(shapeOf(d, { key, group, ...meta, week: w.week_number }))
+      rows.push(shapeOf(d, { key, group, ...meta, week: w.week_number }, profile))
     }
   }
   // (A) the grid, no injuries, 4 days (the quality grid's own profile and seed key shape).
@@ -165,7 +172,7 @@ async function main() {
   const lines: string[] = []
   lines.push(`SESSION SHAPE — ${plans} plans generated (${crashes} crashed), ${rows.length} training days read (week 2-ish and block 2 week 1). ${(Date.now() - t0) / 1000 | 0}s`)
   lines.push(`  Denominators: grid ${grid.length} days from ${new Set(grid.map(r => r.key)).size} plans; full gym ${gridGym.length} days; Ashley ${ash.length} days from ${new Set(ash.map(r => r.key)).size} plans.`)
-  lines.push(`  Minutes are the app's own model (session-duration.ts). "warm" = general + mobility + build-up sets + 2 min overhead + movement-prep rows; "w@90s" prices each build-up set at 90 s instead of 50 s (auditor's assumption).`)
+  lines.push(`  Minutes are the app's own model (session-duration.ts). "warm" = general + mobility + build-up sets + 2 min overhead + movement-prep rows; "w@90s" prices each build-up set at 90 s instead of the model's 75 s (auditor's assumption).`)
   lines.push('')
   lines.push(...table(gridGym, r => `${r.duration} · ${r.experience}`, 'FULL GYM, by session length x level'))
   lines.push('')
@@ -192,6 +199,8 @@ async function main() {
   lines.push('---- WHAT ENDS A SESSION (FULL GYM grid days)')
   lines.push(`  days with an optional close-out on the end: ${pct(withOpt.length, gridGym.length)} (${withOpt.length} of ${gridGym.length}); kinds: ` + Object.entries(withOpt.reduce((m, r) => { m[r.optionalKind!] = (m[r.optionalKind!] ?? 0) + 1; return m }, {} as Record<string, number>)).map(([k, v]) => `${k} ${v}`).join(', '))
   lines.push(`  of which on a day that already met its time: n/a (the filler only fills a SHORT day: session-duration.ts / exercise-plan.ts applyDurationFiller)`)
+  const cd = gridGym.filter(r => r.coolDownMin > 0)
+  lines.push(`  days the app offers a cool-down (cool-down.ts, optional, inside the session's maximum): ${pct(cd.length, gridGym.length)}, median ${f1(q(cd.map(r => r.coolDownMin), 0.5))} min`)
   lines.push(`  days ending on post-session conditioning: ${pct(gridGym.filter(r => r.conditioningMin > 0).length, gridGym.length)}; days with nothing after the last working set: ${pct(gridGym.filter(r => r.optionalMin === 0 && r.conditioningMin === 0).length, gridGym.length)}`)
   const lastNames = new Map<string, number>()
   for (const r of gridGym) lastNames.set(r.lastRowName, (lastNames.get(r.lastRowName) ?? 0) + 1)

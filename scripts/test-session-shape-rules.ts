@@ -1,0 +1,142 @@
+// ---------------------------------------------------------------------------
+// THE SESSION (Builder B4, 11 Dec 2026; docs/plans/load-session-fixes.md Part 2, items 7-11). Asks the rules and the
+// generator, never the source:
+//   [1] a concurrent sport lowers recovery only when it is hard (concurrent-activity.ts);
+//   [2] accessories at 3 sets, low recovery topped up, exercise counts capped (exercise-plan.ts), on generated plans;
+//   [3] the warm-up's build-up by pattern and intensity, and its time (warmup.ts);
+//   [4] the cool-down (cool-down.ts);
+//   [5] heart-rate zones (heart-zones.ts).
+// ---------------------------------------------------------------------------
+process.env.TZ = 'UTC'
+let failures = 0
+let ran = 0
+const check = (name: string, ok: boolean, detail?: unknown) => {
+  ran++
+  if (ok) console.log(`  ok: ${name}`)
+  else { failures++; console.log(`  FAIL: ${name}${detail !== undefined ? ` — ${JSON.stringify(detail)}` : ''}`) }
+}
+const quiet = <T,>(fn: () => T): T => {
+  const l = console.log, w = console.warn, d = console.debug, i = console.info
+  console.log = () => {}; console.warn = () => {}; console.debug = () => {}; console.info = () => {}
+  try { return fn() } finally { console.log = l; console.warn = w; console.debug = d; console.info = i }
+}
+
+const { activityCountsAsLoad, effectiveRecoveryCapacity } = await import('../src/lib/concurrent-activity')
+const { generateMesocycle, setRandomSource, resetRandomSource } = await import('../src/lib/exercise-plan')
+const { seededRngFromKey } = await import('../src/lib/seeded-random')
+const { getExerciseEntry, getVolumeRole } = await import('../src/lib/exercise-db')
+const { rampSchemeFor, workIntensity, buildWarmup, getWarmupReserveSeconds } = await import('../src/lib/warmup')
+const { coolDownFor, COOL_DOWN_WHY } = await import('../src/lib/cool-down')
+const { zoneBasis, cardioZoneLine, zoneRange, maxLine, wristIsIndicative } = await import('../src/lib/heart-zones')
+const { buildProfile } = await import('./quality-grid')
+const { isMovementPrepRow } = await import('../src/lib/session-duration')
+import type { UserProfile, MesocycleWeek } from '../src/lib/types'
+
+console.log('\n[1] A concurrent sport costs a notch of recovery only when it is hard (item 7)')
+const sport = (over: Record<string, unknown>) => ({ name: 'Muay Thai', days: ['Tuesday', 'Thursday'], movement_demands: ['striking'], intensity: 0.5, ...over }) as never
+check('1a. two easy combat classes a week: no notch', !activityCountsAsLoad(sport({})))
+check('1b. two hard ones (stated effort 0.7+): a notch', activityCountsAsLoad(sport({ intensity: 0.8 })))
+check('1c. three combat classes a week at any effort: a notch (sparring adds up)', activityCountsAsLoad(sport({ days: ['Monday', 'Wednesday', 'Friday'] })))
+check('1d. two easy non-combat classes: no notch', !activityCountsAsLoad(sport({ name: 'Yoga', movement_demands: [], intensity: 0.3 })))
+check('1e. the recovery a plan reads follows: moderate stays moderate with two easy classes',
+  effectiveRecoveryCapacity({ recovery_capacity: 'moderate', concurrent_activities: [sport({})] }) === 'moderate'
+  && effectiveRecoveryCapacity({ recovery_capacity: 'moderate', concurrent_activities: [sport({ intensity: 0.8 })] }) === 'low')
+
+console.log('\n[2] Sets and counts on generated plans (item 8)')
+const gen = (p: UserProfile, key: string): MesocycleWeek[] => quiet(() => { setRandomSource(seededRngFromKey(key)); try { return generateMesocycle(p) } finally { resetRandomSource() } })
+const base = (over: Partial<Parameters<typeof buildProfile>[0]>) => buildProfile({ equipment: 'full_gym', injuries: [], duration: '45-60', style: 'hybrid', experience: 'intermediate', goal: 'hypertrophy', recovery: 'moderate', conditioningPref: 'tolerate', ...over } as never)
+const loadingWeek = (plan: MesocycleWeek[]) => plan.find(w => !w.is_deload && !w.isCalibrationWeek)!
+const accessorySets = (plan: MesocycleWeek[]) => loadingWeek(plan).days.flatMap(d => d.exercises)
+  .filter(e => { const en = getExerciseEntry(e.name); const r = en ? getVolumeRole(en) : null; return (r === 'accessory' || r === 'isolation') && !isMovementPrepRow(e) && en?.prescription_type !== 'time' })
+  .map(e => e.sets)
+const inter = gen(base({}), 'shape|inter')
+// HIS WEEK (the audit's Ashley base: advanced, 45-60, fat loss, Muay Thai twice at 0.8): 79% of rows were at 2 sets.
+// Most are at 3 now; a later balance pass still adds a pull at 2 on some days (named in the plan doc, not changed here).
+const { ashleyBase } = await import('./measure-ashley-profiles')
+const his = gen(ashleyBase(), 'ashley|base')
+const twoSet = accessorySets(his).filter(s => s <= 2).length
+check('2a. his week\'s accessories are at 3 sets or more, all but a few (under 15% at 2)', twoSet < accessorySets(his).length * 0.15 && accessorySets(his).length > 0, accessorySets(his))
+const beginner = gen(base({ experience: 'beginner' }), 'shape|beg')
+check('2b. a beginner keeps the old floor of 2 (his 18-set cap and the 2-3 rule)', accessorySets(beginner).some(s => s === 2) || accessorySets(beginner).every(s => s >= 2), accessorySets(beginner))
+// Where the count table binds (60-90 advanced): low recovery is one exercise under high, at full sets.
+const low = base({ recovery: 'low', duration: '60-90', experience: 'advanced' } as never)
+const lowPlan = gen(low, 'shape|low')
+const highPlan = gen(base({ recovery: 'high', duration: '60-90', experience: 'advanced' } as never), 'shape|low')
+const weekSets = (plan: MesocycleWeek[]) => loadingWeek(plan).days.reduce((n, d) => n + d.exercises.filter(e => !isMovementPrepRow(e)).reduce((m, e) => m + e.sets, 0), 0)
+check('2c. low recovery is topped up: its accessories reach 3 sets', accessorySets(lowPlan).filter(s => s >= 3).length > accessorySets(lowPlan).length / 2, accessorySets(lowPlan))
+check('2d. ...and still sits under high recovery\'s week', weekSets(lowPlan) < weekSets(highPlan), { low: weekSets(lowPlan), high: weekSets(highPlan) })
+// THE SELECTION'S CAP, read as the median day: a later balance pass (a pull added to a pressing week, a thin day's trunk
+// work) may still add one on a day, named in the plan doc.
+const caps: [string, string, number][] = [['60-90', 'advanced', 8], ['60-90', 'beginner', 6], ['45-60', 'advanced', 7], ['30-45', 'intermediate', 5]]
+for (const [duration, experience, cap] of caps) {
+  const plan = gen(base({ duration, experience } as never), `shape|cap|${duration}|${experience}`)
+  const counts = loadingWeek(plan).days.filter(d => d.exercises.length > 0).map(d => d.exercises.filter(e => !isMovementPrepRow(e) && getExerciseEntry(e.name)?.mechanics_tier !== 'cardio' && getExerciseEntry(e.name)?.prescription_type !== 'intervals').length).sort((a, b) => a - b)
+  const median = counts[Math.floor((counts.length - 1) / 2)]
+  check(`2e. ${duration} ${experience}: the median session holds at most ${cap} resistance exercises (counted ${counts.join(',')})`, median <= cap)
+}
+const lowCount = loadingWeek(lowPlan).days.reduce((n, d) => n + d.exercises.filter(e => !isMovementPrepRow(e)).length, 0)
+const highCount = loadingWeek(highPlan).days.reduce((n, d) => n + d.exercises.filter(e => !isMovementPrepRow(e)).length, 0)
+check('2f. low recovery trains fewer exercises than high, not thinner ones', lowCount < highCount, { lowCount, highCount })
+// THE TOP-UP REACHES LOW RECOVERY (measured: 26 low-recovery plans, 2,084 weekly sets with it, 2,025 without, all of
+// the difference in 90+ sessions, where time is left after the floor).
+const lowLong = gen(base({ recovery: 'low', duration: '90+', experience: 'advanced' } as never), 'shape|lowlong')
+check('2g. a low-recovery long session is topped up past the 3-set floor', accessorySets(lowLong).some(s => s >= 4), accessorySets(lowLong))
+
+console.log('\n[3] The warm-up: build-up by pattern and intensity, 8-10 minutes with the prep drill (item 9)')
+check('3a. heavy work (6 or fewer) builds up in three rungs, moderate in two, light in one', rampSchemeFor('4-6', 'advanced', false).length === 3 && rampSchemeFor('8-10', 'advanced', false).length === 2 && rampSchemeFor('15-20', 'advanced', false).length === 1)
+check('3b. the ladder is about 40/60/80%, never an empty bar or a near-maximal single', rampSchemeFor('4-6', 'advanced', false).map(s => s.load_percent).join() === '40,60,80'
+  && ['4-6', '8-10', '15-20'].every(r => rampSchemeFor(r, 'advanced', false).every(s => s.load_percent > 0 && s.load_percent <= 80)))
+check('3c. a beginner takes two rungs at most', rampSchemeFor('4-6', 'beginner', false).length === 2)
+check('3d. a later lift of a warmed pattern: one feeler set when heavy, none otherwise', rampSchemeFor('3-5', 'advanced', true).length === 1 && rampSchemeFor('8-10', 'advanced', true).length === 0)
+check('3e. intensity reads the top of the range', workIntensity('5-6') === 'heavy' && workIntensity('6-8') === 'moderate' && workIntensity('12-15') === 'light')
+const squat = getExerciseEntry('Barbell Squats')!, front = getExerciseEntry('Front Squat')!, bench = getExerciseEntry('Barbell Bench Press')!
+const w = buildWarmup({ patterns: [squat.movement_pattern, bench.movement_pattern], compounds: [
+  { entry: squat, suggestedLoadKg: 100, reps: '4-6' }, { entry: front, suggestedLoadKg: 80, reps: '6-8' }, { entry: bench, suggestedLoadKg: 80, reps: '8-10' }],
+  equipment: 'full_gym', injuries: [], experience: 'advanced', budgetSeconds: getWarmupReserveSeconds(3150) })
+const byName = new Map(w.ramp_ups.map(r => [r.exercise, r.sets.length]))
+check('3f. by pattern: the squat builds up (3), a second squat pattern takes nothing at 6-8, the bench builds up its own (2)',
+  byName.get(squat.name) === 3 && !byName.has(front.name) && byName.get(bench.name) === 2, Object.fromEntries(byName))
+check('3g. the warm-up reserve is 3-8 minutes (8-10 with the prep drill): 20-30 at 3, 45-60 and 60-90 at 8',
+  getWarmupReserveSeconds(1500) === 225 && getWarmupReserveSeconds(3150) === 473 && getWarmupReserveSeconds(4500) === 480 && getWarmupReserveSeconds(900) === 180)
+const warmMin = Math.max(...loadingWeek(inter).days.map(d => (d.warmup?.total_seconds ?? 0) / 60))
+check('3h. a generated 45-60 session\'s warm-up is 10 minutes or less', warmMin <= 10, warmMin)
+
+console.log('\n[4] The cool-down (item 10)')
+const day = loadingWeek(inter).days[0]
+const cd = coolDownFor(day, { ...base({}), session_duration_preference: '90+' })
+check('4a. a lifting day is offered 2-3 stretches for what it worked, 3-5 minutes', !!cd && cd.items.length >= 2 && cd.totalSeconds >= 150 && cd.totalSeconds <= 300, cd)
+check('4b. closed by default for an intermediate; open for a beginner and from 60',
+  cd?.openByDefault === false && coolDownFor(day, { ...base({}), session_duration_preference: '90+', training_experience: 'beginner' })?.openByDefault === true
+  && coolDownFor(day, { ...base({}), session_duration_preference: '90+', age: 62 })?.openByDefault === true)
+check('4c. said honestly: how it feels and range of motion, never soreness or lactic acid', /how it feels/.test(COOL_DOWN_WHY) && !/sore|lactic|flush|prevent/i.test(COOL_DOWN_WHY))
+check('4d. the first thing a tight day drops: none when the session leaves no room', coolDownFor(day, { ...base({}), session_duration_preference: '20-30' }) === null)
+const hot = { ...day, recommendedCardio: { activity: 'Rowing Intervals', duration: 10, timing: 'post_session', intensity: 'high' } } as never
+check('4e. after conditioning, easy movement first', /walk or bike/i.test(coolDownFor(hot, { ...base({}), session_duration_preference: '90+' })?.items[0]?.name ?? ''))
+const pushDay = loadingWeek(inter).days.find(d => /Push|Press/.test(d.focus))!
+const sorePush = coolDownFor(pushDay, { ...base({}), session_duration_preference: '90+', injuries: ['shoulders'] })
+check('4f. a stretch that loads a joint on the injuries list is left out (a push day with sore shoulders offers none of them)',
+  !!coolDownFor(pushDay, { ...base({}), session_duration_preference: '90+' })?.items.some(i => /Chest|Lat|Shoulder|Triceps/.test(i.name))
+  && !(sorePush?.items ?? []).some(i => /Chest|Lat|Shoulder|Triceps/.test(i.name)), sorePush?.items)
+check('4g. no cool-down on a rest day', coolDownFor({ day: 'Sunday', focus: 'Rest', exercises: [] } as never, base({})) === null)
+
+console.log('\n[5] Heart-rate zones, opt-in (item 11)')
+const today = '2026-12-11'
+check('5a. off by default: nothing', zoneBasis({ on: false, age: 36, today }) === null)
+const byAge = zoneBasis({ on: true, age: 36, today })!
+check('5b. the maximum from Tanaka (208 - 0.7 x age), never 220 - age', byAge.maxBpm === Math.round(208 - 0.7 * 36) && byAge.maxFrom === 'age' && byAge.maxBpm !== 220 - 36)
+check('5c. ...said with its +-10', /± 10/.test(maxLine(byAge)))
+const peak = zoneBasis({ on: true, age: 36, observedPeakBpm: 190, today })!
+check('5d. an observed peak near or above the estimate is used', peak.maxBpm === 190 && peak.maxFrom === 'peak')
+check('5e. a low peak (he has never gone hard) is not', zoneBasis({ on: true, age: 36, observedPeakBpm: 150, today })!.maxFrom === 'age')
+const mornings = (n: number) => Array.from({ length: n }, (_, i) => ({ date: `2026-12-${String(10 - i).padStart(2, '0')}`, bpm: 55 + i }))
+const reserve = zoneBasis({ on: true, age: 36, resting: mornings(3), today })!
+check('5f. three mornings of resting heart rate: zones on the reserve (Karvonen)', reserve.restingBpm === 56 && zoneRange(2, reserve).low === Math.round(56 + 0.6 * (reserve.maxBpm - 56)))
+check('5g. two mornings: a share of the maximum', zoneBasis({ on: true, age: 36, resting: mornings(2), today })!.restingBpm === null)
+check('5h. a health condition or pregnancy: no zones at all (effort words, his 14 Nov ruling)', zoneBasis({ on: true, age: 36, healthConditions: ['pregnant'], today }) === null && zoneBasis({ on: true, age: 36, healthConditions: ['high_blood_pressure'], today }) === null)
+check('5i. no age and no peak: nothing', zoneBasis({ on: true, age: null, today }) === null)
+const line = cardioZoneLine('easy', byAge)
+check('5j. the line: effort word, zone, its range, the talk test', line === `Easy · zone 2 (about ${zoneRange(2, byAge).low}-${zoneRange(2, byAge).high}) · you can talk in full sentences`, line)
+check('5k. rounds or skipping are marked indicative on the wrist', /indicative on the wrist$/.test(cardioZoneLine('hard', byAge, { indicative: wristIsIndicative('Jump Rope', false) }) ?? '') && !wristIsIndicative('Easy Jog', false) && wristIsIndicative('Bike', true))
+
+console.log(`\n${ran} checks ran, ${failures} failed`)
+if (failures > 0) process.exit(1)

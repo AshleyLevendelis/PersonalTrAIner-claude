@@ -302,7 +302,8 @@ const MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     name: 'Wrist Circles & Prayer Stretch',
-    prescription: '30s each',
+    // MOVED, NEVER HELD (11 Dec 2026, the rulebook's RAMP: no static stretching before training).
+    prescription: '30s circles, then 30s rocking in and out of the prayer position',
     purpose: 'Wrist prep for any front-rack, plank or pressing position',
     duration_seconds: 60,
     prepares_joints: ['wrist'],
@@ -399,36 +400,38 @@ export function warmupDrillsNeedingMissingKit(day: WorkoutDay, profile: UserProf
 // for one is a barrier. "60% of what you'll work with today" is something
 // anyone can act on immediately.
 
-const RAMP_SCHEMES: Record<TrainingExperience, { load_percent: number; reps: number }[]> = {
-  // Beginners are lifting light enough that a long ramp is wasted time, but
-  // they benefit most from practice reps of the pattern.
-  beginner: [
-    { load_percent: 0, reps: 10 },
-    { load_percent: 50, reps: 8 },
-  ],
-  novice: [
-    { load_percent: 0, reps: 10 },
-    { load_percent: 50, reps: 6 },
-    { load_percent: 75, reps: 3 },
-  ],
-  intermediate: [
-    { load_percent: 0, reps: 10 },
-    { load_percent: 50, reps: 5 },
-    { load_percent: 70, reps: 3 },
-    { load_percent: 85, reps: 2 },
-  ],
-  // Heavier working loads mean more ramp steps — jumping from 85% to a top set
-  // is a much bigger ask at advanced loads than at novice loads.
-  advanced: [
-    { load_percent: 0, reps: 10 },
-    { load_percent: 50, reps: 5 },
-    { load_percent: 70, reps: 3 },
-    { load_percent: 85, reps: 2 },
-    { load_percent: 92, reps: 1 },
-  ],
-}
 
-const SECONDS_PER_RAMP_SET = 50
+/** A build-up set priced as it is done: the set, a plate change and a short breath (11 Dec 2026, was 50 s). */
+const SECONDS_PER_RAMP_SET = 75
+
+// ---------------------------------------------------------------------------
+// THE BUILD-UP BY HOW HEAVY THE WORK IS (Builder B4, 11 Dec 2026; the coaching rulebook's T6, RAMP; Ashley's "8-10 min
+// warm-ups" after "really long warm-ups, then my main lifts"). The ladder is about 40% x 6-8, 60% x 3-5, 80% x 1-3 of
+// the working weight: three rungs before heavy work (a top of 6 reps or fewer), two before moderate work (7-12) and one
+// before light work (13+). A beginner takes two at most. No empty-bar set (the general warm-up and the movement-prep
+// drill have rehearsed the pattern) and no near-maximal single (that belongs to a testing day). Only the FIRST lift of
+// each movement pattern builds up in full; a later lift of the same pattern takes one feeler set when its work is heavy
+// and none otherwise. Light accessories never ramp (needsRampUp).
+// ---------------------------------------------------------------------------
+export type WorkIntensity = 'heavy' | 'moderate' | 'light'
+export function workIntensity(reps: string | null | undefined): WorkIntensity {
+  const nums = (reps ?? '').match(/\d+/g)?.map(Number).filter(n => n > 0) ?? []
+  const top = nums.length ? Math.max(...nums) : 10
+  return top <= 6 ? 'heavy' : top <= 12 ? 'moderate' : 'light'
+}
+const RAMP_BY_INTENSITY: Record<WorkIntensity, { load_percent: number; reps: number }[]> = {
+  heavy: [{ load_percent: 40, reps: 6 }, { load_percent: 60, reps: 4 }, { load_percent: 80, reps: 2 }],
+  moderate: [{ load_percent: 40, reps: 8 }, { load_percent: 65, reps: 4 }],
+  light: [{ load_percent: 50, reps: 6 }],
+}
+const FEELER_SET: { load_percent: number; reps: number }[] = [{ load_percent: 70, reps: 2 }]
+/** The build-up for one lift: its intensity's ladder (a beginner two rungs at most), or a feeler when it is a later lift of a pattern already warmed. */
+export function rampSchemeFor(reps: string | null | undefined, experience: TrainingExperience, laterOfPattern: boolean): { load_percent: number; reps: number }[] {
+  const intensity = workIntensity(reps)
+  if (laterOfPattern) return intensity === 'heavy' ? FEELER_SET : []
+  const ladder = RAMP_BY_INTENSITY[intensity]
+  return experience === 'beginner' ? ladder.slice(-2) : ladder
+}
 
 // A later heavy compound in the same session isn't starting cold — the
 // lifter's already raised core temperature and moved load on the first one.
@@ -438,16 +441,6 @@ const SECONDS_PER_RAMP_SET = 50
 // safety benefit past the first one.
 /** Below this warm-up budget (a 20-30 minute session's 390 seconds) a later lift's build-up is one feeder set. */
 const SHORT_SESSION_WARMUP_SECONDS = 400
-const SHORT_SESSION_FEEDER_SCHEME: { load_percent: number; reps: number }[] = [{ load_percent: 70, reps: 3 }]
-/**
- * ...and the first lift's build-up loses its empty-bar set and anything above 85% (the near-max single): the general
- * warm-up and the movement-prep drill have already rehearsed the pattern, and the working sets of a short session are
- * not near-maximal. An advanced lifter's five steps become three (50, 70, 85%).
- */
-function shortFirstRamp(scheme: { load_percent: number; reps: number }[]): { load_percent: number; reps: number }[] {
-  const kept = scheme.filter(st => st.load_percent > 0 && st.load_percent <= 85)
-  return kept.length > 0 ? kept : scheme
-}
 
 /**
  * THE SHORT SESSION'S BUILD-UP, FOR A DAY STILL OVER ITS TIME (23 Nov 2026, the persona audit's C8b; CSCS, mine): the
@@ -477,11 +470,6 @@ export function shortenRampsToFit(warmup: WarmupBlock, firstRampSteps = Infinity
   return removed === 0 ? warmup : { ...warmup, ramp_ups, total_seconds: warmup.total_seconds - removed * SECONDS_PER_RAMP_SET }
 }
 
-const ABBREVIATED_RAMP_SCHEME: { load_percent: number; reps: number }[] = [
-  { load_percent: 50, reps: 5 },
-  { load_percent: 70, reps: 3 },
-  { load_percent: 85, reps: 2 },
-]
 
 /**
  * HOW HEAVY A PREP MOVE IS, when it needs an implement at all.
@@ -496,18 +484,12 @@ const ABBREVIATED_RAMP_SCHEME: { load_percent: number; reps: number }[] = [
  * rather than asked: a specific warm-up set is submaximal by definition, and
  * the conventional first rung of a build-up is about half the working load.
  *
- * DERIVED, NOT WRITTEN DOWN AGAIN. The app already commits to that number in
- * the tables right above this one — every RAMP_SCHEME's first loaded rung is
- * 50%, and the abbreviated scheme agrees. Reading the lowest non-zero rung off
- * those tables means changing the ladder moves the prep weight with it, and
- * means no constant here can silently disagree with the build-up printed on
- * the very same card. Inventing a fraction instead is the thing
- * load-prescription.ts's own header forbids.
+ * WRITTEN ONCE, HIS NUMBER (re-anchored 11 Dec 2026): it was read off the
+ * build-up ladder's first rung while that rung was 50%. The ladder now starts
+ * at about 40% and follows the work's intensity (rampSchemeFor), so the prep
+ * move keeps his ruling's half on its own line.
  */
-export const PREP_LOAD_PERCENT: number = Math.min(
-  ...Object.values(RAMP_SCHEMES).flat().map(step => step.load_percent).filter(pct => pct > 0),
-  ...ABBREVIATED_RAMP_SCHEME.map(step => step.load_percent).filter(pct => pct > 0),
-)
+export const PREP_LOAD_PERCENT = 50
 
 /**
  * The prep weight itself: the ladder's first rung of the working load, put
@@ -681,7 +663,7 @@ export interface WarmupContext {
    * round, Fix 2): a day with two main lifts used to ramp only whichever
    * came first, sending the second in cold.
    */
-  compounds: { entry: ExerciseEntry; suggestedLoadKg: number | null; loadSource?: PrescribedLoadSource | 'related_lift' }[]
+  compounds: { entry: ExerciseEntry; suggestedLoadKg: number | null; loadSource?: PrescribedLoadSource | 'related_lift'; reps?: string }[]
   equipment: EquipmentAccess
   /**
    * What the person has said about their kit, resolved (kit-list.ts), or
@@ -715,9 +697,16 @@ export function buildWarmup(ctx: WarmupContext): WarmupBlock {
   // build-up sets for every heavy lift put 8 to 11 ramp sets, seven to nine minutes, into a 25-minute session. The first
   // lift keeps its full build-up; a later one, with the lifter already warm, needs one set to feel the weight.
   const shortSession = budgetSeconds < SHORT_SESSION_WARMUP_SECONDS
-  const rampUps: RampBlock[] = rampTargets.map((c, i) =>
-    buildRampSetsFor(c.entry, i === 0 ? (shortSession ? shortFirstRamp(RAMP_SCHEMES[ctx.experience]) : RAMP_SCHEMES[ctx.experience]) : shortSession ? SHORT_SESSION_FEEDER_SCHEME : ABBREVIATED_RAMP_SCHEME, i !== 0, c.loadSource)
-  )
+  // BY PATTERN AND INTENSITY (11 Dec 2026, rampSchemeFor): the first lift of each pattern builds up for its own work; a
+  // later lift of a pattern already warmed takes a feeler or nothing. A short session keeps at most two rungs.
+  const warmed = new Set<string>()
+  const rampUps: RampBlock[] = rampTargets.flatMap(c => {
+    const later = warmed.has(c.entry.movement_pattern)
+    warmed.add(c.entry.movement_pattern)
+    let scheme = rampSchemeFor(c.reps, ctx.experience, later)
+    if (shortSession && scheme.length > 2) scheme = scheme.slice(-2)
+    return scheme.length > 0 ? [buildRampSetsFor(c.entry, scheme, later, c.loadSource)] : []
+  })
   const rampSeconds = rampUps.reduce((n, r) => n + r.sets.length * SECONDS_PER_RAMP_SET, 0)
 
   // On a short session, or whenever the ramps alone leave little/no room for
@@ -815,10 +804,10 @@ export function buildWarmup(ctx: WarmupContext): WarmupBlock {
  * would silently overrun it.
  */
 export function getWarmupReserveSeconds(budgetSeconds: number): number {
-  // 20% of the session, floored at 6.5 minutes (390s) and capped at 14
-  // (840s) — a 30-minute session cannot afford a 14-minute warm-up, and a
-  // 100-minute session does not need proportionally more.
-  return Math.max(390, Math.min(840, Math.round(budgetSeconds * 0.20)))
+  // 8-10 MINUTES WITH THE MOVEMENT-PREP DRILL (Builder B4, 11 Dec 2026; the rulebook's RAMP, 5-10 min for a gym
+  // session and 3-5 for 20-30; Ashley's "8-10 min warm-ups"): 15% of the session, at least 3 minutes and at most 8,
+  // the prep drill (about 2 minutes, a row of its own) on top. It was 20%, 6.5-14 minutes, before the drill.
+  return Math.max(180, Math.min(480, Math.round(budgetSeconds * 0.15)))
 }
 
 // ---------------------------------------------------------------------------
@@ -860,6 +849,7 @@ function rebuildWarmupCore(day: WorkoutDay, profile: UserProfile): WorkoutDay {
         entry: p.entry,
         suggestedLoadKg: p.ex.suggested_load_kg ?? null,
         loadSource: p.ex.load_source,
+        reps: p.ex.reps,
       })),
       equipment: equipmentTierFor(profile) || 'full_gym',
       kit: kitOf(profile),
