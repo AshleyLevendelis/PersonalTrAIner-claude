@@ -248,6 +248,14 @@ Newest first. One line each.
   and a short session should be denser, not longer: the 4-5 could only come from sizing 20-30 work to the 30-minute top
   or cutting accessory rests, both refused. The pairing-before-the-cap rule (shortSessionPairs) stays; it moved the mean
   3.48 -> 3.49. Heavy read off the range's bottom: confirmed by the lead.
+  **THE THREE RISES, TRACED AND FIXED (the lead's ask before merge):** exercise_changed_within_block 0 -> 7 -> 0 (the
+  trim took a pressing day's only pull; the week's "a day that presses also pulls" pass re-adds one in loading weeks
+  only, so the deload differed: the trim keeps it); set_hierarchy_inverted 0 -> 3 -> 0 (balanceThigh let a main lift
+  give sets below the accessory it fed, 5 -> 3 beside 3 -> 4: a main lift now gives only while it stays at or above every
+  accessory, asked after the receiver's set); day_label_mismatch 1 -> 17 -> 0 (the trim, and the time cap's Phase 4 under
+  low recovery's shorter budget, took what a day's name promises: both now ask dayHoldsDefiningWork). Scanned on every
+  low-recovery plan (3,072): 0 of each. FINAL at 59d39f2: test:quality green, 0 below the floor, 11.77, recovery 726 ->
+  403; audit passed; 546 of 548 test gates (coach-exam-fresh, harness-clock: red on main); 102 of 102 drivers.
   QUALITY (9,216, at 1f7282c): 0 below the floor, 11.77 average, test:quality green; recovery_volume_not_reduced 726 ->
   400 (2,477 before the trim); frozen_week 4,568 -> 4,350; NAMED RISES, small: day_label_mismatch 1 -> 17,
   exercise_changed_within_block 0 -> 7, set_hierarchy_inverted 0 -> 3 (not traced; a trimmed day's label or a later
