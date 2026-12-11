@@ -634,6 +634,19 @@ export const APP_DECISIONS: AppDecision[] = [
     rule: 'After a chat about your health, or about eating very little, the app makes no calorie or step change offer for 48 hours.',
     why: 'Numbers to cut are the wrong thing to put in front of someone in that moment; the offer comes back once the two days are up.' },
 
+  // ---- Rebuilds, pauses and the due date (Builder U5, 11 Dec 2026) -------------------------------------------------
+  { area: 'Training', anchor: { file: 'src/lib/keep-his-lifts.ts', token: 'keepHisLifts' }, also: ['rebuild', 'rebuilt', 'changed my days', 'new exercises', 'my exercises changed', 'same lifts', 'kept my exercises'],
+    rule: 'A rebuild for new days, injuries, kit, session length or volume keeps your exercises, your main lift and its earned weight included, and replaces only one the change rules out (an injury, missing kit, your never-again list, a pregnancy week). A new goal, style or experience level picks exercises afresh.',
+    why: 'Logistics change, the programme does not: the same lifts, kept for a block, are what makes the weights go up, so only what the change makes unsafe or impossible has to go. Goal, style and level decide which exercises suit you, so changing them is a reason to choose again.' },
+  { area: 'Training', anchor: { file: 'src/lib/kit-change.ts', token: 'keepAfterRebuild' }, also: ['kit', 'equipment', 'no bands', 'no barbell', 'home gym', 'dumbbells only', 'lost my gym'],
+    rule: 'When the kit you have changes, only the exercises that need kit you no longer have are replaced; everything else in your plan stays as it was.',
+    why: 'Losing one piece of kit is no reason to lose the rest of your programme: swapping only what cannot be done keeps your progress going.' },
+  { area: 'Weekly structure', anchor: { file: 'src/lib/plan-pause.ts', token: 'resumeShiftDays' }, also: ['pause', 'paused', 'resume', 'holiday', 'back from a break', 'week i was in', 'skipped a week'],
+    rule: 'Resuming after a pause of 3 days or more moves your plan on by the paused days in whole weeks, rounded up, so the week you were in comes next and none of it is skipped; a shorter pause moves nothing. Days inside a pause never count as missed.',
+    why: 'Each session belongs to a weekday, so the plan moves in whole weeks to keep every session on its own day; rounding up means nothing of the week you were in is lost, and repeating a few days after a break is the right way back in.' },
+  { area: 'Injuries & health', anchor: { file: 'src/lib/plan-invalidation.ts', token: 'DUE_DATE_REBUILD_WORDS.done' }, numbersFrom: [{ file: 'src/lib/due-date-words.ts', token: 'DUE_DATE_REBUILD_WORDS' }], also: ['due date', 'pregnant', 'pregnancy', 'weeks pregnant', 'rebuilt my plan', 'lying flat', 'face-down'],
+    rule: 'When you add or change your due date while Pregnant is ticked, your plan is rebuilt from today straight away, without asking: from 28 weeks lying-flat and face-down moves are swapped for supported ones and your weights hold. Undo puts back everything except a move your pregnancy weeks rule out.',
+    why: 'Your weeks are a safety rule, not a preference, so the plan follows them the moment the date is known, and an Undo never brings back a move they rule out.' },
 ]
 
 /** Files that mention a coaching decision but make none of their own; each with the reason. */
