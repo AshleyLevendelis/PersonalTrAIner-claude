@@ -610,8 +610,9 @@ console.log('\n3. Nothing has crept back up')
   // MOVED 11 Dec 2026 by Builder U4 (End and log a round cut short: the rule, the day's rounds count, the watch's early
   // end): MEASURED 1823 on main in a separate worktree, 1827 with it, so 1828 -> 1832.
   // MOVED 11 Dec 2026 by the lead (meal bands + tester issues + round end-early merged): MEASURED 1831, so 1832 -> 1836.
-  // MOVED 11 Dec 2026 by Builder B4 (the weight and session fixes): MEASURED 1838 at 7efc218 (1823 on main before), so 1843.
-  const APP_CHUNK_BUDGET_KB = 1836
+  // MOVED 11 Dec 2026 by Builder B4 (the weight and session fixes: progression, the build-up, the cool-down, the zones, the
+  // low-recovery trim), on main 402a029 merged in: MEASURED 1849 (main 1831), so 1836 -> 1854.
+  const APP_CHUNK_BUDGET_KB = 1854
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1063,8 +1064,8 @@ console.log('\n3. Nothing has crept back up')
   // MOVED 11 Dec 2026 by Builder U4, same change: MEASURED 4055 on main in a separate worktree, 4060 with it, so
   // 4060 -> 4065.
   // MOVED 11 Dec 2026 by the lead, same merge: MEASURED 4065, so 4065 -> 4070.
-  // MOVED 11 Dec 2026 by Builder B4 (the weight and session fixes): MEASURED 4073 at 7efc218, so 4078.
-  const TOTAL_BUDGET_KB = 4070
+  // MOVED 11 Dec 2026 by Builder B4, same change, on main 402a029 merged in: MEASURED 4086 (main 4065), so 4070 -> 4091.
+  const TOTAL_BUDGET_KB = 4091
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)
