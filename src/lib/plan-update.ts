@@ -191,7 +191,7 @@ interface Built {
 async function build(live: PlanUpdateLive, context: Awaited<ReturnType<PlanUpdateLive['loadContext']>>, seedKey: string): Promise<Built | { error: 'no_weeks' | 'failed' }> {
   const plan = live.mesocycle
   if (!plan.some(w => w.week_number >= live.liveWeek)) return { error: 'no_weeks' }
-  const result = await rebuildFromCurrentWeek(live.profile, live.exclusions, plan, live.liveWeek, context, { fromDate: live.today, seedKey, pickFreshWeek: matchDeload, keep: false })
+  const result = await rebuildFromCurrentWeek(live.profile, live.exclusions, plan, live.liveWeek, context, { fromDate: live.today, seedKey, pickFreshWeek: matchDeload, keep: false, loadCarries: true })
   if (!result.ok || !result.mesocycle) return { error: 'failed' }
   const ahead: PlanAhead = { liveWeek: live.liveWeek, planCreatedAt: live.planCreatedAt, today: live.today }
   // WHAT THE ROAD REGENERATED: a day it kept is the same object; a session he placed is put back and counts as kept.
@@ -219,7 +219,7 @@ async function build(live: PlanUpdateLive, context: Awaited<ReturnType<PlanUpdat
   const cautious = constraintProfile(live.profile, context.constraints)
   const eased = (weekNumber: number) => cautious !== live.profile && !!context.constrainedUntil
     && (next.find(w => w.week_number === weekNumber)?.days ?? []).some(d => { const dt = planDayDate(live.planCreatedAt, weekNumber, d.day); return !!dt && dt >= live.today && dt <= context.constrainedUntil! })
-  const { weeks, arrived } = await keepHisLifts(plan, next, regenerated, { liveWeek: live.liveWeek, exclusions: live.exclusions, planCreatedAt: live.planCreatedAt, profileFor: w => (eased(w) ? cautious : live.profile) })
+  const { weeks, arrived } = await keepHisLifts(plan, next, regenerated, { liveWeek: live.liveWeek, exclusions: live.exclusions, planCreatedAt: live.planCreatedAt, profileFor: w => (eased(w) ? cautious : live.profile), loadCarries: true })
   next = stampEngineVersion(weeks, ahead, regenerated)
 
   const changed: Built['changed'] = []

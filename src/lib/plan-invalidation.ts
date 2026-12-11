@@ -468,10 +468,21 @@ export function rebuildKeepsLifts(field: PlanInvalidatingField | null | undefine
   return field !== 'fitness_goal' && field !== 'training_style' && field !== 'training_experience' && field !== 'start_preference'
 }
 
+/**
+ * WHICH REBUILDS CARRY HIS EARNED WEIGHTS (the lead's ruling K1, 11 Dec 2026): only a change that is not about load, a
+ * change of training days or of session length (the plan update passes its own). Every other cause (an injury, kit, a
+ * ceiling, the due date, a health condition, a corrected known lift, volume, recovery) takes the fresh weights, and even
+ * these carry only where no load rule reaches the lift that week (keep-his-lifts.ts loadRuleApplies).
+ */
+export function rebuildLoadCarries(field: PlanInvalidatingField | null | undefined): boolean {
+  return field === 'training_days' || field === 'session_duration_preference'
+}
+
 /** The keep options for a rebuild raised by this change (the card's trial and the tap pass the same ones). */
-export function rebuildKeepFor(profile: UserProfile, cause: PlanInvalidation | null | undefined): { keep: boolean; before?: UserProfile } {
+export function rebuildKeepFor(profile: UserProfile, cause: PlanInvalidation | null | undefined): { keep: boolean; loadCarries: boolean; before?: UserProfile } {
   return {
     keep: rebuildKeepsLifts(cause?.field),
+    loadCarries: rebuildLoadCarries(cause?.field),
     ...(cause?.previousInjuries ? { before: { ...profile, injuries: cause.previousInjuries } } : {}),
   }
 }
@@ -502,6 +513,8 @@ export async function rebuildFromCurrentWeek(
     keep?: boolean
     /** The profile before the change, when it can give work back (an injury cleared): that work comes in. */
     before?: UserProfile
+    /** His earned weights may come with his lifts (rebuildLoadCarries). Absent: the fresh weights, the safe side. */
+    loadCarries?: boolean
   } = {},
 ): Promise<RebuildResult> {
   const forward = mesocycle.filter(w => w.week_number >= currentWeek).map(w => w.week_number)
@@ -513,12 +526,12 @@ export async function rebuildFromCurrentWeek(
   }
 
   try {
-    const fresh = await rebuildAgainstProfile(profile, exclusions, mesocycle, forward, opts.fromDate ? { ...context, fromDate: opts.fromDate } : context, opts.seedKey, opts.pickFreshWeek)
+    const fresh = await rebuildAgainstProfile(profile, exclusions, mesocycle, forward, { ...context, ...(opts.fromDate ? { fromDate: opts.fromDate } : {}), loadCarries: opts.loadCarries === true }, opts.seedKey, opts.pickFreshWeek)
     let rebuilt = fresh
     if (opts.keep !== false) {
       const { keepAfterRebuild, profileForWeeks } = await import('./keep-his-lifts')
       const profileFor = profileForWeeks(profile, context, fresh, context.calendar.planCreatedAt, context.calendar.today)
-      rebuilt = await keepAfterRebuild(mesocycle, fresh, { liveWeek: currentWeek, exclusions, profileFor, before: opts.before, planCreatedAt: context.calendar.planCreatedAt })
+      rebuilt = await keepAfterRebuild(mesocycle, fresh, { liveWeek: currentWeek, exclusions, profileFor, before: opts.before, planCreatedAt: context.calendar.planCreatedAt, loadCarries: opts.loadCarries === true })
     }
     const daysOf = (weeks: MesocycleWeek[], n: number) => JSON.stringify(weeks.find(w => w.week_number === n)?.days ?? null)
     const weeksChanged = forward.filter(n => daysOf(mesocycle, n) !== daysOf(rebuilt, n)).sort((a, b) => a - b)

@@ -14,7 +14,7 @@
 
 import { didNotSave, DAY_MOVE } from './coach-voice'
 import { adjustDayVolumeAdvised, describeVolumeChange, isVolumeAdjustable, type VolumeDirection } from './volume-adjust'
-import { rebuildFromCurrentWeek, rebuiltLine, rebuildKeepsLifts } from './plan-invalidation'
+import { rebuildFromCurrentWeek, rebuiltLine, rebuildKeepsLifts, rebuildLoadCarries } from './plan-invalidation'
 import { updateProfileField } from './profile-store'
 import { isMissingColumnError } from './missing-column'
 import { isRunningGoal, runningGoalLabel, raceDateWords } from './running'
@@ -1737,7 +1737,7 @@ export async function executeScheduleChange(
     training_days: (profile.training_days ?? []).map(d => ({ ...d, available: wanted.has(d.day.toLowerCase()) })),
   }
 
-  const rebuild = await rebuildFromCurrentWeek(updated, exclusions, mesocycle, payload.fromWeek, context, { fromDate: payload.fromDate, seedKey: payload.seedKey })
+  const rebuild = await rebuildFromCurrentWeek(updated, exclusions, mesocycle, payload.fromWeek, context, { fromDate: payload.fromDate, seedKey: payload.seedKey, loadCarries: rebuildLoadCarries('training_days') })
   if (!rebuild.ok || !rebuild.mesocycle) {
     return {
       mesocycle,
@@ -2080,7 +2080,7 @@ export async function executeSessionLength(
   const preImage = mesocycle
   const updated: UserProfile = { ...profile, session_duration_preference: payload.sessionDuration }
 
-  const rebuild = await rebuildFromCurrentWeek(updated, exclusions, mesocycle, payload.fromWeek, context, { fromDate: payload.fromDate, seedKey: payload.seedKey })
+  const rebuild = await rebuildFromCurrentWeek(updated, exclusions, mesocycle, payload.fromWeek, context, { fromDate: payload.fromDate, seedKey: payload.seedKey, loadCarries: rebuildLoadCarries('session_duration_preference') })
   if (!rebuild.ok || !rebuild.mesocycle) {
     return {
       mesocycle,

@@ -6,6 +6,9 @@ export const DUE_DATE_REBUILD_WORDS = {
   done: 'Your due date changed, so your plan now follows your weeks: from 28 weeks lying-flat and face-down moves are swapped for supported ones and your weights hold.',
   undone: 'Undone, except the moves your pregnancy weeks rule out.',
   undoLate: "That can't be undone now: your plan has changed since.",
+  /** U1 (the lead, 11 Dec 2026): a set logged on a day the rebuild changed is the record; the Undo leaves it. */
+  undoTrained: "That can't be undone now: you've trained on a day it changed. Nothing was changed.",
+  undoCantCheck: "That couldn't be undone just now, because what you've trained couldn't be checked. Nothing was changed. Try again in a moment.",
   failed: "Your due date is saved, but your plan couldn't be updated just now.",
   retry: 'Try again',
   undo: 'Undo',

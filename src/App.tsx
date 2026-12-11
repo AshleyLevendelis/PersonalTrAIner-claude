@@ -1,4 +1,5 @@
 import { shortDateOf } from '@/lib/day-labels'
+import { REBUILD_READ_FAILED, REBUILD_SUPERSEDED, changedPlanDays } from '@/lib/rebuild-guards'
 import { likeClash } from '@/lib/named-food-clash'
 import { TOUR_OPENS, useTourStage, replayAppTour } from '@/lib/tour-stage'
 import { forgetAllScreenEdits } from '@/lib/screen-edit-undo'
@@ -3113,7 +3114,11 @@ function App() {
    * card (which rebuilds from a profile it has just saved, so it cannot wait for the state to catch up). Returns the
    * sentence to show when it fails, or null when the plan was rebuilt and saved.
    */
-  const rebuildPlanFrom = async (p: UserProfile, seedKey?: string, cause?: PlanInvalidation | null): Promise<string | null> => {
+  const rebuildPlanFrom = async (
+    p: UserProfile, seedKey?: string, cause?: PlanInvalidation | null,
+    /** `fromDate`: the first date it may change (R5). `isCurrent`: false once a later request has started; nothing is then written (U1). */
+    run: { fromDate?: string; isCurrent?: () => boolean } = {},
+  ): Promise<string | null> => {
     if (!p.id) return `${couldNot('rebuild your plan just now')} Nothing has changed.`
     const currentWeek = getActiveMesocycleWeek(
       mesocycleCreatedAt ?? p.created_at, getAppNow(p.id), mesocycle.length || 4,
@@ -3121,7 +3126,10 @@ function App() {
     // Which days are already trained, read at the moment of the tap: the
     // rebuild leaves every one of them exactly as it is.
     const context = await loadPlanEditContext(p, mesocycle, mesocycleCreatedAt ?? p.created_at)
-    const result = await rebuildFromCurrentWeek(p, effectiveExclusions, mesocycle, currentWeek, context, { seedKey, ...rebuildKeepFor(p, cause) })
+    // R3 (the lead, 11 Dec 2026): a read that failed is never planned on; nothing is written, and it says so.
+    if (context.readFailed) return REBUILD_READ_FAILED
+    const result = await rebuildFromCurrentWeek(p, effectiveExclusions, mesocycle, currentWeek, context, { seedKey, ...(run.fromDate ? { fromDate: run.fromDate } : {}), ...rebuildKeepFor(p, cause) })
+    if (run.isCurrent && !run.isCurrent()) return REBUILD_SUPERSEDED
     if (!result.ok || !result.mesocycle) return result.error ?? `${couldNot('rebuild your plan just now')} Nothing has changed.`
     const previous = mesocycle
     setMesocycle(result.mesocycle)
@@ -3143,6 +3151,8 @@ function App() {
     return null
   }
   const lastRebuilt = useRef<MesocycleWeek[] | null>(null)
+  /** U1: each automatic rebuild takes a number; only the latest one's result is written or shown. */
+  const autoRebuildSeq = useRef(0)
 
   /**
    * HER DUE DATE REBUILDS THE PLAN AT ONCE (his ruling 11 Dec 2026, "Rebuild automatically"; due-date-ask.ts). A change
@@ -3153,30 +3163,52 @@ function App() {
    */
   type DueDateNotice =
     | { kind: 'working' }
-    | { kind: 'done'; previous: MesocycleWeek[]; rebuilt: MesocycleWeek[]; p: UserProfile; fromWeek: number; at: number }
-    | { kind: 'failed'; inv: PlanInvalidation }
-    | { kind: 'undone' } | { kind: 'late' }
+    | { kind: 'done'; previous: MesocycleWeek[]; rebuilt: MesocycleWeek[]; p: UserProfile; fromWeek: number; at: number; changedDays: { weekNumber: number; dayName: string }[] }
+    | { kind: 'failed'; inv: PlanInvalidation; text?: string }
+    | { kind: 'undone' } | { kind: 'late'; text?: string }
   const [dueDateNotice, setDueDateNotice] = useState<DueDateNotice | null>(null)
   const runAutomaticRebuild = async (inv: PlanInvalidation) => {
     if (!profile?.id || !inv.automatic || mesocycle.length === 0) return
     const p: UserProfile = { ...profile, ...inv.automatic }
     const previous = mesocycle
-    const fromWeek = getActiveMesocycleWeek(mesocycleCreatedAt ?? p.created_at, getAppNow(p.id!), mesocycle.length || 4)
+    const now = getAppNow(p.id!)
+    const today = getLocalDateString(now)
+    const fromWeek = getActiveMesocycleWeek(mesocycleCreatedAt ?? p.created_at, now, mesocycle.length || 4)
+    // THE LATEST REQUEST WINS (U1): a second due date typed while the first rebuild runs discards the first's result.
+    const token = ++autoRebuildSeq.current
+    const isCurrent = () => token === autoRebuildSeq.current
     setDueDateNotice({ kind: 'working' })
     lastRebuilt.current = null
-    const failed = await rebuildPlanFrom(p, `due-date:${p.id}:${inv.automatic.due_date ?? 'none'}:${getLocalDateString(getAppNow(p.id!))}`, inv)
+    // FROM TODAY (R5): never a day before it, whatever week it sits in.
+    const failed = await rebuildPlanFrom(p, `due-date:${p.id}:${inv.automatic.due_date ?? 'none'}:${today}`, inv, { fromDate: today, isCurrent })
+    if (failed === REBUILD_SUPERSEDED || !isCurrent()) return
     const rebuilt = lastRebuilt.current
-    if (failed || !rebuilt) { setDueDateNotice({ kind: 'failed', inv }); return }
+    if (failed || !rebuilt) { setDueDateNotice({ kind: 'failed', inv, ...(failed === REBUILD_READ_FAILED ? { text: failed } : {}) }); return }
     bumpCoachData()
-    setDueDateNotice({ kind: 'done', previous, rebuilt, p, fromWeek, at: Date.now() })
+    const changedDays = changedPlanDays(previous, rebuilt, fromWeek)
+    setDueDateNotice({ kind: 'done', previous, rebuilt, p, fromWeek, at: Date.now(), changedDays })
   }
   const undoDueDateRebuild = async () => {
     const n = dueDateNotice
     if (!n || n.kind !== 'done' || !n.p.id) return
     // Only while the plan is as the rebuild left it, and for ten minutes (measured on the clock that elapses).
     if (mesocycle !== n.rebuilt || Date.now() - n.at > 10 * 60_000) { setDueDateNotice({ kind: 'late' }); return }
+    // A SET LOGGED ON A DAY IT CHANGED IS THE RECORD (U1, as the plan update): the Undo refuses, and a read that failed
+    // refuses too, never guessing.
+    const context = await loadPlanEditContext(n.p, mesocycle, mesocycleCreatedAt ?? n.p.created_at)
+    if (context.readFailed) { setDueDateNotice({ kind: 'late', text: DUE_DATE_REBUILD_WORDS.undoCantCheck }); return }
+    if (n.changedDays.some(d => context.isProtected(d.weekNumber, d.dayName))) { setDueDateNotice({ kind: 'late', text: DUE_DATE_REBUILD_WORDS.undoTrained }); return }
     const { undoKeepingPregnancyRules } = await import('@/lib/keep-his-lifts')
-    const { weeks } = undoKeepingPregnancyRules(n.previous, n.rebuilt, n.p, mesocycleCreatedAt ?? n.p.created_at, n.fromWeek)
+    const { settleWeek } = await import('@/lib/settle-week')
+    const undone = undoKeepingPregnancyRules(n.previous, n.rebuilt, n.p, mesocycleCreatedAt ?? n.p.created_at, n.fromWeek)
+    // A DAY THAT MIXES THE TWO (a banned move kept from the rebuild among his old rows) goes through the tail every
+    // edit runs, so its order, warm-up and balance hold.
+    const weeks = undone.weeks.map(w => {
+      const was = n.previous.find(x => x.week_number === w.week_number)
+      let out = w
+      for (const d of w.days) if (was && d !== was.days.find(x => x.day === d.day)) out = settleWeek(out, d.day, n.p).week
+      return out
+    })
     setMesocycle(weeks)
     try {
       await saveMesocycle(n.p.id, weeks, mesocycleCreatedAt ?? n.p.created_at)
@@ -3960,9 +3992,9 @@ function App() {
               <span className="text-sm">
                 {dueDateNotice.kind === 'working' ? 'Updating your plan to your weeks…'
                   : dueDateNotice.kind === 'done' ? DUE_DATE_REBUILD_WORDS.done
-                  : dueDateNotice.kind === 'failed' ? DUE_DATE_REBUILD_WORDS.failed
+                  : dueDateNotice.kind === 'failed' ? (dueDateNotice.text ? `${DUE_DATE_REBUILD_WORDS.failed} ${dueDateNotice.text}` : DUE_DATE_REBUILD_WORDS.failed)
                   : dueDateNotice.kind === 'undone' ? DUE_DATE_REBUILD_WORDS.undone
-                  : DUE_DATE_REBUILD_WORDS.undoLate}
+                  : dueDateNotice.text ?? DUE_DATE_REBUILD_WORDS.undoLate}
               </span>
               <span className="flex shrink-0 gap-1">
                 {dueDateNotice.kind === 'done' && <Button size="sm" variant="outline" className="min-h-11" data-testid="due-date-undo" onClick={() => void undoDueDateRebuild()}>{DUE_DATE_REBUILD_WORDS.undo}</Button>}
