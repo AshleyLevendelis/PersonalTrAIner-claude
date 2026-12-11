@@ -18,6 +18,11 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 2
+        // THE AUTOMATIC PLAY UPLOAD (11 Dec 2026, .github/workflows/android-release.yml) passes -PciVersionCode, worked out
+        // from the run number, so every upload is a new number without a commit. A build on his machine keeps the line above.
+        if (project.hasProperty('ciVersionCode')) {
+            versionCode = project.property('ciVersionCode').toString().toInteger()
+        }
         versionName "1.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {

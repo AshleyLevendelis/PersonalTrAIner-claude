@@ -20,6 +20,7 @@
 
 import { readdirSync } from 'fs'
 import { PROD_REF, TEST_REF, nameOf, link, supabase, relinkTestOnExit, confirmProduction } from './db-target.mjs'
+import { NO_JWT_FUNCTIONS } from './ci/deploy-plan.mjs'
 
 const target = process.argv[2] === 'prod' ? PROD_REF : TEST_REF
 const label = nameOf(target)
@@ -82,7 +83,8 @@ link(target)
 // hourly by pg_cron through pg_net, which carries no user's JWT, so the
 // gateway's JWT check would refuse every run. It checks its own shared secret
 // (REACH_OUT_SECRET) instead, and its only other door is the public push key.
-const NO_JWT = new Set(['coach-reach-out', 'report-email'])
+// One list for this script and the CI deploy (scripts/ci/deploy-plan.mjs), so the two cannot disagree.
+const NO_JWT = NO_JWT_FUNCTIONS
 
 for (const f of functions) {
   const status = supabase(['functions', 'deploy', f, '--project-ref', target, ...(NO_JWT.has(f) ? ['--no-verify-jwt'] : [])])
