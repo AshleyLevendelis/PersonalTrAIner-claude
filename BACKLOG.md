@@ -2,6 +2,37 @@
 
 Newest first. One line each.
 
+- [x] **FAT-LOSS: THE INDEPENDENT REVIEW'S TEN FIXES, 11 DEC 2026 (Builder N3; the lead's rulings, CSCS, "fix them all,
+  each with a gate, and close the fixture gaps"; everything fails SAFE).** (1) THE FIGURE HE SEES: a trim or add-back is
+  applied to the FLOORED target (clamp(floored - trim, floors, upkeep)), so 150 added back to a sedentary woman held at
+  her BMR really raises it (it had been added to a deficit the floor swallowed: offered, "done", nothing moved). An
+  option is offered only when it moves the calories AFTER the macro split (carb and fat floors included) by 100 or more,
+  and the button, the line, the coach's card and facts, the read-back and the targets sheet all quote that figure
+  ("Trim 148 kcal" where the split rounds; a 130 kg, 155 cm man on Higher protein, whose carbs sit at their floor, is
+  offered no trim). (2) A red flag raised now re-reads the trend AT ONCE (an event App's trend hook listens for): the
+  offer and the coach's facts go. (3) A chat turn silenced for health or eating very little starts 48 HOURS of quiet on
+  both surfaces: the server marks the reply, the phone keeps it and sends `fat_loss_quiet` with each turn, which
+  silences the facts and the card there too. KEPT PER PHONE (like the red flag's quiet): another phone does not know until
+  a turn there is silenced; sync NOT built, by ruling. (4) The tap re-reads the trend and writes only if the offer still
+  holds (same step, same change, same figure): a change since on either surface (never trim and steps together), a quiet,
+  Pregnant, a goal change or a pause refuses ("Things have changed since I offered that..."). (5) Undo compares normalised
+  records (key order) and the step target; a step target he set by hand since stays his, and Undo says so. (6) The stored
+  change is cleared when the goal leaves fat loss or Pregnant is ticked, written fresh (dated `since`) when the goal
+  becomes fat loss, and fresh on a plan restart; "dieting since" (the first fortnight, the 8 weeks before a break) is that
+  date, never the account's start. "Start a new plan" is a new profile and carries nothing already. (7) A failed steps
+  read gives no steps option (it had read as "no steps", target+1,500); an unknown activity level is silent and the
+  calculator never returns a floor figure for it. (8) Each date has its own target where a break covers part of a week
+  (`targetsByDate`): the strip, the Week view, a future day's card, the shopping list, the meal-day trials and eating
+  out size each date to its own; App re-reads at local midnight (a break starting or ending while the app is open); the
+  coach's split card reads today. The week's choice of dishes stays the base targets' (each day is resized). (9) "Show
+  numbers" off: no figure in a button, a card row or a read-back; a gain reads "gone up", never "held". (10) The coach is
+  handed the OFFER, so his Not now holds there too. Also: eating at the floor figure is no longer read as "under the
+  floor" (25 kcal of rounding slack: the macro split can put what he sees a few kcal under it). The trend logic moved
+  into one hook (`useFatLossTrend`) that App and the browser harness both run. GATES: `test:fat-loss-review` (93 checks;
+  40 mutations, 40 caught), `verify:fat-loss-stall` (44 checks, 3 new sections: the BMR add-back tapped through Apply and
+  read off the screen's own calorie figure, both quiets taking the offer away without a reload, a stale coach card
+  refused at its tap). NOT BUILT: syncing either quiet across phones; a weekly grade that weighs each day by its own
+  target (the Week view grades each day on its own target; the week's single line still uses today's).
 - [x] **FAT-LOSS TARGETS AND THE STALL TREE, 11 DEC 2026 (Builder N3; the coaching rulebook's ranks 18 and 10, Ashley's
   "start the next research changes"; CSCS and population-level nutrition, delegated; `docs/plans/fat-loss-stall.md`).**
   RANK 18, THE TARGET. Measured first (`measure:fat-loss-targets`, 1,080 bodies): the old 20%-capped-at-500 rule already

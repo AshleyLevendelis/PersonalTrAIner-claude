@@ -213,6 +213,7 @@
     "test:fat-loss-deficit": "tsx scripts/test-fat-loss-deficit.ts",
     "test:fat-loss-stall": "tsx scripts/test-fat-loss-stall.ts",
     "test:fat-loss-silence": "tsx scripts/test-fat-loss-silence.ts",
+    "test:fat-loss-review": "tsx scripts/test-fat-loss-review.ts",
     "measure:fat-loss-targets": "tsx scripts/measure-fat-loss-targets.ts",
     "verify:fat-loss-stall": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/fat-loss-stall.mjs",
     "test:shop-day": "tsx scripts/test-shop-day.ts",

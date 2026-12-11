@@ -75,7 +75,7 @@ import { getExerciseEntry, getExerciseId, dayLiftPatterns, getVolumeRole } from 
 import { createPendingAction, claimPendingAction, declinePendingAction, markExecuting, resolvePendingAction, getPendingAction, expireOldPendingActions, isWithinUndoWindow, undoWindowEndsAt, pendingWindowPassed, offerSurvivesFailedSave, type PendingActionReceipt } from '@/lib/pending-actions-store'
 import { APPEND_PROPOSAL_KINDS, INTENT_PROPOSAL_VERB, buildIntentProposal } from '@/lib/intent-proposal'
 import { buildWeighInProposal, executeWeighIn, WEIGH_IN_RECEIPT_HOLD_DETAIL, weighInCorrectionReceiptDetail, type WeighInPayload } from '@/lib/weigh-in-proposal'
-import { getWeighInPicture } from '@/lib/nutrition-targets'
+import { getWeighInPicture, targetsToday } from '@/lib/nutrition-targets'
 import { pickAccountabilityCheckIn } from '@/lib/accountability'
 import { undoEatenCorrection } from '@/lib/eaten-correction'
 import { isBirthday } from '@/lib/body-units'
@@ -104,6 +104,7 @@ import { oneLiftWeightAsk, oneLiftWeightReply } from '@/lib/one-lift-weight'
 import { asksHowMuch } from '@/lib/meal-addition'
 import { buildMealMoveProposal, type MealMovePayload } from '@/lib/meal-move'
 import type { MealRefit } from '@/lib/meal-refit'
+import { startFatLossQuiet, fatLossQuietNow } from '@/lib/fat-loss-quiet'
 import { fatLossContext, fatLossLine, optionLabel, FAT_LOSS_NOTHING_TO_CHANGE, type FatLossReading, type FatLossController, type FatLossOption, type FatLossUndoRecord } from '@/lib/fat-loss-trend'
 import type { TopUpOutcome, TopUpPlan } from '@/lib/meal-top-up'
 import { emptyMealsForCoach } from '@/lib/empty-meal'
@@ -2817,7 +2818,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       heart_rate_context: heartContext,
       sleep_context: sleepContext,
       // THE FAT-LOSS TREND, the app's own reading (fat-loss-trend.ts): data only, never advice; absent when there is none.
-      fat_loss_context: fatLossTrend ? fatLossContext(fatLossTrend) : null,
+      fat_loss_quiet: fatLossQuietNow(profile.id, Date.now()),
+      fat_loss_context: fatLossTrend && !fatLossQuietNow(profile.id, Date.now()) ? fatLossContext(fatLossTrend) : null,
       // Proactive material (same Dashboard aggregator, see the
       // `proactiveData` effect above) — specific-or-silent by construction:
       // each field is only ever set when there's something real to report,
@@ -3432,6 +3434,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     }
 
     const data = await response.json()
+    // A HEALTH OR EATING-VERY-LITTLE TURN QUIETS THE FAT-LOSS TREE FOR 48 HOURS (fat-loss-quiet.ts): the server marks the
+    // turn, this phone keeps the quiet and sends it with every turn while it runs; Nutrition's offer goes at once.
+    if (data && data.fatLossQuiet === true && profile.id) startFatLossQuiet(profile.id, Date.now())
     // An EMPTY string is a legitimate reply — log_workout returns "" on
     // purpose (D1: the client's own client-authored copy replaces it once
     // it decides RECEIPT vs CLARIFICATION). Only a missing/non-string reply
@@ -4019,7 +4024,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       if (asksExactSplitFigure(userSaid)) {
         return { refusal: MACRO_SPLIT_REFUSALS.custom }
       }
-      const plan = planMacroSplit(profile, String(rawArgs.split ?? ''))
+      const plan = planMacroSplit(profile, String(rawArgs.split ?? ''), profile.id ? targetsToday(profile.id) : undefined)
       if (!plan.ok) return { refusal: plan.reason }
       const before = { macro_split_preset: profile.macro_split_preset ?? null, macro_protein_per_kg: profile.macro_protein_per_kg ?? null, macro_fat_percent: profile.macro_fat_percent ?? null }
       return {
@@ -6551,18 +6556,20 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     const option = r.options.find(o => o.kind === choice) ?? (r.options.length === 1 ? r.options[0] : null)
     if (!option) return { ok: false, refusal: fatLossLine(r) }
     const n = (v: number) => Math.round(v).toLocaleString('en-GB')
+    // Every calorie figure is the one he SEES (targetAfter, after the macro split), the same the screen's line quotes.
+    const numbers = profile.show_numbers !== false
     const row = option.kind === 'steps'
       ? { field: 'Daily steps', before: `${n(r.stepTarget)}`, after: `${n(option.stepTarget ?? 0)}`, note: r.stepsBaseline != null ? `your 14-day average is ${n(r.stepsBaseline)}` : undefined }
-      : option.kind === 'break'
-        ? { field: 'Daily calories', before: `${n(r.targetKcal)} kcal`, after: `${n(r.upkeepKcal)} kcal`, note: `maintenance until ${option.breakUntil}, then back` }
-        : { field: 'Daily calories', before: `${n(r.targetKcal)} kcal`, after: `${n(r.targetKcal + (option.kind === 'add_back' ? 1 : -1) * (option.kcal ?? 0))} kcal` }
+      : !numbers
+        ? { field: 'Daily food', before: 'as now', after: option.kind === 'trim' ? 'a little less' : option.kind === 'add_back' ? 'a little more' : 'maintenance', note: option.kind === 'break' ? `until ${option.breakUntil}, then back` : undefined }
+        : { field: 'Daily calories', before: `${n(r.targetKcal)} kcal`, after: `${n(option.targetAfter ?? r.targetKcal)} kcal`, note: option.kind === 'break' ? `maintenance until ${option.breakUntil}, then back` : undefined }
     return {
       ok: true,
       scopeKey: `${profile.id}:propose_fat_loss_change:${r.today}:${option.kind}`,
       preconditions: { today: r.today, step: r.step },
-      payload: { option, today: r.today },
+      payload: { option, today: r.today, step: r.step },
       diff: {
-        lead: ask(optionLabel(option).toLowerCase()),
+        lead: ask(optionLabel(option, numbers, r).toLowerCase()),
         rows: [row],
         unchanged: option.kind === 'steps' ? ['Your calories and meals.'] : ['Your meals: their amounts follow the new target.'],
         rationale: typeof rawArgs.origin_verbatim_quote === 'string' ? rawArgs.origin_verbatim_quote : undefined,
@@ -9915,11 +9922,12 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       undoToken = ok ? row.id : undefined
     } else if (row.kind === 'propose_fat_loss_change') {
       // ONE WRITE PATH FOR BOTH SURFACES: Nutrition's buttons call this same controller (App's fatLossController).
-      const payload = row.payload as unknown as { option: FatLossOption }
-      const r = fatLoss ? await fatLoss.apply(payload.option) : { ok: false as const, reason: didNotSave('The change') }
+      // It re-reads the trend at the tap and refuses if the offer no longer holds (fat-loss-store.ts).
+      const payload = row.payload as unknown as { option: FatLossOption; step?: FatLossReading['step'] }
+      const r = fatLoss ? await fatLoss.apply(payload.option, payload.step) : { ok: false as const, reason: didNotSave('The change') }
       receipt = r.ok ? { landed: [r.line], failed: [], fatLossRecord: r.record } : { landed: [], failed: [{ op: 'propose_fat_loss_change', error: r.reason }] }
       title = r.ok ? RECEIPTS['propose_fat_loss_change'].done : RECEIPTS['propose_fat_loss_change'].failed
-      rows = r.ok ? [{ label: optionLabel(payload.option), detail: r.line }] : []
+      rows = r.ok ? [{ label: optionLabel(payload.option, profile.show_numbers !== false), detail: r.line }] : []
       undoToken = r.ok ? row.id : undefined
     } else if (row.kind === 'propose_meal_refit') {
       // ONE WRITE PATH FOR BOTH SURFACES. The Nutrition tab's own Resize
@@ -11220,6 +11228,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         const record = row.result?.fatLossRecord as FatLossUndoRecord | undefined
         const back = record && fatLoss ? await fatLoss.undo(record) : { ok: false as const, reason: RECEIPTS_UNDONE.failed }
         if (!back.ok) return { refused: back.reason, keep: false }
+        if (back.note) return { doneNote: back.note }
       } else if (row.kind === 'propose_eating_out') {
         // Puts back the meal it showed before (kept on the receipt), through the function the screen's Undo calls.
         const payload = row.payload as unknown as { date: string; slot: MealSlotName }

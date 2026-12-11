@@ -19,7 +19,7 @@ import { readFileSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
 import { readFatLossTrend, applyFatLossOption, fatLossLine, fatLossContext, fatLossDoneLine, silenceReason, type FatLossInputs, type FatLossReading } from '../src/lib/fat-loss-trend'
-import { getStaticDailyMacros } from '../src/lib/macro-calculator'
+import { getStaticDailyMacros, fatLossTarget, staticTDEEFor, resolveBodyMetrics } from '../src/lib/macro-calculator'
 import { addDays } from '../src/lib/session-move'
 import type { UserProfile } from '../src/lib/types'
 import type { EatenDay } from '../src/lib/meal-store'
@@ -128,9 +128,11 @@ console.log('\n4. ONE small change: a trim or steps, his pick, never below the f
   check('a man already at 1,800 gets no trim, only steps', !!rs && !rs.options.some(o => o.kind === 'trim') && rs.options.some(o => o.kind === 'steps'), rs?.options)
   const p = profile({ weight_kg: 80, activity_level: 'light' })
   const plain = read({ p, weighIns: series(80, 80), eaten: food(target(p)) }) ?? { options: [], targetKcal: 0 } as unknown as FatLossReading
-  check('the trim never takes the target under 1,800 for a man', plain.targetKcal > 0 && plain.options.every(o => o.kind !== 'trim' || plain.targetKcal - (o.kcal ?? 0) >= 1800), plain)
+  check('the trim never takes the target under 1,800 for a man', plain.targetKcal > 0 && plain.options.every(o => o.kind !== 'trim' || (o.targetAfter ?? 0) >= 1800), plain)
   // Room of 120 under the floor: a trim already in force leaves 120, so the trim offered is 120, not 150.
-  const room = plain.targetKcal - 1800
+  // Room is measured on the calculator's own fat-loss target (before the macro split re-derives what he sees).
+  const pm = resolveBodyMetrics(p)!
+  const room = fatLossTarget(staticTDEEFor(p, pm), pm).target - 1800
   const near = profile({ weight_kg: 80, activity_level: 'light', created_at: addDays(TODAY, -42) + 'T09:00:00Z', calorie_adjustment: { trimKcal: room - 120, changes: 1, last: { kind: 'trim', on: addDays(TODAY, -30) } } })
   const r120 = read({ p: near, weighIns: series(80, 80), eaten: food(target(near)) })
   check('with 120 kcal of room left above the floor, the trim offered is 120', r120?.options.find(o => o.kind === 'trim')?.kcal === 120, { room, r120: r120?.options, target: r120?.targetKcal })
@@ -187,7 +189,7 @@ console.log('\n8. Never cardio, never blame')
   const readings: FatLossReading[] = [read()!, read({ eaten: food(2400, WEEKENDS) })!, read({ weighIns: series(90, 87.9) })!,
     read({ p: profile({ calorie_adjustment: { trimKcal: 150, changes: 1, last: { kind: 'trim', on: addDays(TODAY, -25) } } }) })!]
   check('four readings, one of each step', readings.every(Boolean) && new Set(readings.map(r => r.step)).size === 4, readings.map(r => r?.step))
-  const words = readings.filter(Boolean).flatMap(r => [fatLossLine(r), fatLossContext(r), ...r.options.map(o => fatLossDoneLine(o, 2000))]).join('\n')
+  const words = readings.filter(Boolean).flatMap(r => [fatLossLine(r), fatLossContext(r), ...r.options.map(o => fatLossDoneLine(o, r.targetKcal, o.targetAfter ?? r.targetKcal))]).join('\n')
   check('no line says cardio, a run, HIIT, intervals or "do more"', !/cardio|\brun\b|running|hiit|interval|do more/i.test(words), words.match(/cardio|\brun\b|running|hiit|interval|do more/i))
   check('no line says he must not be logging properly', !/must not be logging|not logging properly|be honest/i.test(words))
   check('every option kind in the tree is one of the four the rulebook names', readings.every(r => !!r && r.options.every(o => ['trim', 'steps', 'break', 'add_back'].includes(o.kind))))
@@ -207,7 +209,7 @@ console.log('\n9. SILENT, with no reading and no number')
   silent('BMI 19.9', { p: profile({ weight_kg: 63 }), weighIns: series(63, 63) }, 'already lean')
   check('...BMI 20.2 (64 kg) is read', read({ p: profile({ weight_kg: 64 }), weighIns: series(64, 64), eaten: food(target(profile({ weight_kg: 64 }))) }) !== null)
   silent('a paused plan', { p: profile({ plan_paused_since: '2026-12-01' }) }, 'plan paused')
-  silent('a red flag\'s quiet', { quiet: true }, 'after a red flag')
+  silent('a red flag\'s quiet', { quiet: true }, 'quiet')
   silent('logging well under his floor (1,200 a day for a man)', { eaten: food(1200) }, 'eating under the floor')
 }
 
@@ -223,8 +225,9 @@ console.log('\n10. Applying writes one change; both surfaces read one function')
 
   const app = raw('src/App.tsx').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
   const store = raw('src/lib/fat-loss-store.ts').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
-  check('App reads the trend once, through the shared loader (loadFatLossTrend(), which calls readFatLossTrend(', /loadFatLossTrend\(/.test(app) && /return readFatLossTrend\(/.test(store))
-  check('App applies and undoes through the one shared controller (makeFatLossController(), handed to both', /makeFatLossController\(/.test(app) && (app.match(/fatLoss=\{fatLossController\}/g) ?? []).length === 2)
+  const hook = raw('src/hooks/useFatLossTrend.ts').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
+  check('App reads the trend once, through the shared hook and loader (useFatLossTrend(, loadFatLossTrend(, readFatLossTrend(', /useFatLossTrend\(/.test(app) && /loadFatLossTrend\(/.test(hook) && /return readFatLossTrend\(/.test(store))
+  check('App applies and undoes through the one shared controller (makeFatLossController(), handed to both', /makeFatLossController\(/.test(hook) && /fatLossState\.controller/.test(app) && (app.match(/fatLoss=\{fatLossController\}/g) ?? []).length === 2)
   check('App hands the same reading to Nutrition and to the coach', /fatLossTrend=\{/.test(app) && /<ChatAssistant[\s\S]*fatLossTrend=\{/.test(app), null)
   const chat = raw('src/components/ChatAssistant.tsx')
   check('the coach is sent the reading in its own field, from fatLossContext(', /fat_loss_context:/.test(chat) && /fatLossContext\(/.test(chat))

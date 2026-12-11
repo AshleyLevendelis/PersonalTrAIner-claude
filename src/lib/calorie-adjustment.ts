@@ -30,6 +30,8 @@ export interface CalorieAdjustment {
   } | null
   /** How many changes this tree has made, ever (a maintenance break waits for at least one small change first). */
   changes?: number
+  /** The local date the fat-loss goal began (written when the goal becomes fat loss): "dieting since". */
+  since?: string | null
 }
 
 /** What a stored adjustment means on one date, for the calculator. */
@@ -57,7 +59,15 @@ export function readCalorieAdjustment(raw: unknown): CalorieAdjustment | null {
       }
       : null,
     changes: Number.isFinite(Number(o.changes)) ? Math.max(0, Math.round(Number(o.changes))) : 0,
+    since: date(o.since),
   }
+}
+
+/** One canonical text for a stored value, whatever its key order or missing fields: an Undo compares these. */
+export function adjustmentKey(raw: unknown): string {
+  const a = readCalorieAdjustment(raw)
+  if (!a) return 'none'
+  return JSON.stringify([a.trimKcal, a.breakFrom ?? null, a.breakUntil ?? null, a.last?.kind ?? null, a.last?.on ?? null, a.last?.stepTarget ?? null, a.last?.previousStepTarget ?? null, a.changes ?? 0, a.since ?? null])
 }
 
 /** True while `today` falls inside a maintenance break. */
@@ -70,4 +80,22 @@ export function activeAdjustment(raw: unknown, today?: string | null): ActiveAdj
   const adj = readCalorieAdjustment(raw)
   if (!adj) return { trimKcal: 0, onBreak: false }
   return { trimKcal: adj.trimKcal, onBreak: onMaintenanceBreak(adj, today) }
+}
+
+/**
+ * WHAT THE STORED CHANGE BECOMES WHEN THE NUTRITION GOAL MOVES (the lead's review, 11 Dec 2026). Leaving fat loss
+ * (another goal, or Pregnant ticked, which reads as maintenance) clears it: a trim never waits to come back on a later
+ * fat-loss phase. Arriving at fat loss starts it afresh with the date it began (`since`), the "dieting since" the first
+ * fortnight and the break read, never the account's start. `undefined`: nothing to write.
+ */
+export function adjustmentOnGoalChange(previousGoal: string | null | undefined, nextGoal: string | null | undefined, today: string): CalorieAdjustment | null | undefined {
+  if (previousGoal === nextGoal) return undefined
+  if (nextGoal === 'fat_loss') return { trimKcal: 0, changes: 0, since: today }
+  if (previousGoal === 'fat_loss') return null
+  return undefined
+}
+
+/** A plan started again from week 1: a fresh fat-loss start (dated today), or nothing off fat loss. */
+export function adjustmentOnRestart(goal: string | null | undefined, today: string): CalorieAdjustment | null {
+  return goal === 'fat_loss' ? { trimKcal: 0, changes: 0, since: today } : null
 }

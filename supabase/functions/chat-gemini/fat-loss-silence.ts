@@ -31,3 +31,19 @@ export function fatLossSilenced(message: unknown, ctx: { pregnant?: boolean; hea
   const asked = m.replace(/\b(\d{1,2}),?(\d{3})\s*(?:k?cals?|calories)(?:\s+a\s+day)?/gi, (all, th: string, rest: string) => (Number(th + rest) >= 1500 ? "" : all));
   return mustNotRewrite("", asked) || EATING_LITTLE.test(m) || touchesMedicalBand({ message: m, pregnant: ctx.pregnant === true, healthConditions: ctx.healthConditions ?? null });
 }
+
+/**
+ * THE SILENCE OUTLASTS THE TURN (the review of 11 Dec 2026, the lead's CSCS ruling): a turn silenced here starts 48
+ * hours of quiet on BOTH surfaces, so the very next message cannot bring the numbers back. The server marks the reply
+ * (`fatLossQuiet: true`); the phone keeps the 48 hours (src/lib/fat-loss-quiet.ts) and sends `fat_loss_quiet` with every
+ * turn while it runs, which silences the reading and the card here too. Only a turn's OWN words start it, so a quiet turn
+ * never extends itself.
+ */
+export function fatLossQuietOn(context: unknown): boolean {
+  return (context as { fat_loss_quiet?: unknown } | null)?.fat_loss_quiet === true;
+}
+
+/** The reply's body with the quiet mark added when this turn's own words are in the band; otherwise unchanged. */
+export function markFatLossQuiet<T extends Record<string, unknown>>(body: T, message: unknown, ctx: { pregnant?: boolean; healthConditions?: string | null }): T & { fatLossQuiet?: true } {
+  return fatLossSilenced(message, ctx) ? { ...body, fatLossQuiet: true } : body;
+}

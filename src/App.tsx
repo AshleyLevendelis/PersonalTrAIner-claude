@@ -24,7 +24,7 @@ import { OfflineStatusIndicator } from '@/components/OfflineStatusIndicator'
 import { BottomDock } from '@/components/BottomDock'
 import { ActiveSessionProvider } from '@/hooks/useActiveSession'
 import { TimersProvider } from '@/hooks/useTimers'
-import { isPregnant, mealRestrictionsOf, dueDatePauseSince } from '@/lib/health-conditions'
+import { isPregnant, mealRestrictionsOf, dueDatePauseSince, nutritionGoalOf } from '@/lib/health-conditions'
 import { allergiesOf, labelLines as allergyLabelLines } from '@/lib/allergies'
 import { BottomDockHeightProvider, useBottomDockHeight } from '@/hooks/useBottomDockHeight'
 // THE TOUR, AFTER FIRST PAINT (4 Dec 2026): it runs once, or on a replay, and its 27 stops' words weighed on first paint.
@@ -36,10 +36,9 @@ import { onOpenRequest, takeOpenRequest } from '@/lib/open-request'
 
 import { calculateCalories, getActiveMesocycleWeek } from '@/lib/calculations'
 import { computeBMR, staticTDEEFor, resolveBodyMetrics } from '@/lib/macro-calculator'
-import { computeTargets, getLatestWeightKg, getEffectiveTargetWeightKg, snapshotTargetsIfChanged, anchorTargetsAtSignUp, retargetAfterWeighIn, correctStartingWeight } from '@/lib/nutrition-targets'
-import { isFatLossDeclined, declineFatLoss, type FatLossReading } from '@/lib/fat-loss-trend'
-import { loadFatLossTrend, makeFatLossController } from '@/lib/fat-loss-store'
-import { readCalorieAdjustment } from '@/lib/calorie-adjustment'
+import { computeTargets, targetsToday, targetsByDate, getLatestWeightKg, getEffectiveTargetWeightKg, snapshotTargetsIfChanged, anchorTargetsAtSignUp, retargetAfterWeighIn, correctStartingWeight } from '@/lib/nutrition-targets'
+import { useFatLossTrend } from '@/hooks/useFatLossTrend'
+import { readCalorieAdjustment, onMaintenanceBreak, adjustmentOnGoalChange, adjustmentOnRestart } from '@/lib/calorie-adjustment'
 import { describeGoalProximity, isGoalProximityDismissed, dismissGoalProximity } from '@/lib/goal-proximity'
 import { upsertDailyMetric } from '@/lib/daily-tracking'
 import { currentAge, todayLocal } from '@/lib/body-units'
@@ -85,7 +84,7 @@ import { ensureSignedIn, claimProfile, hasClaimedOnThisPhone, markClaimedOnThisP
 import { SetNewPasswordScreen } from '@/components/SetNewPasswordScreen'
 import { rebuildFromCurrentWeek, detectPlanInvalidation, type PlanInvalidation } from '@/lib/plan-invalidation'
 import { planShape } from '@/lib/plan-shape'
-import { updateProfileField, savePlanPause, markProfileActive, saveMealsElsewhere } from '@/lib/profile-store'
+import { updateProfileField, savePlanPause, markProfileActive, saveMealsElsewhere, saveCalorieAdjustment } from '@/lib/profile-store'
 import { makeMealsElsewhereController } from '@/lib/coach-routes/meals-elsewhere'
 import { setPlanPausedSince, PAUSE_WORDS, setPlanPauseHandler } from '@/lib/plan-pause'
 import { SignInScreen } from '@/components/SignInScreen'
@@ -571,6 +570,13 @@ function App() {
     },
     [mealPools, macros, compiledSoftFoodPreferences, mealShape, mealRotationDate],
   )
+  // EACH DATE'S OWN TARGET where a maintenance break covers some of the week (nutrition-targets.ts targetsByDate): the
+  // strip, the Week view, the shopping list and the meal-day trials size each date to its own.
+  const macrosByDate = useMemo(
+    () => (profile?.id ? targetsByDate(profile, targetWeightAnchorKg ?? profile.weight_kg, mealRotationDate) : undefined),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [profile?.id, JSON.stringify(profile?.calorie_adjustment ?? null), profile?.fitness_goal, profile?.weight_kg, targetWeightAnchorKg, mealRotationDate, macros],
+  )
   // THE STRIP'S DAYS (Ashley, 27 Sep 2026) — one hook, shared with the browser
   // harness so a driver runs this code and not a copy of it. TODAY IS ONE OF
   // THEM since 28 Sep 2026: served in the same run as the strip, so tomorrow's
@@ -578,7 +584,7 @@ function App() {
   // added by "Get more meal options" never reach a day that was held.
   const mealDays = useMealDays({
     profileId: profile?.id, today: mealRotationDate, rotation: mealRotation, pools: mealPools,
-    targets: macros, softLikedFoods: compiledSoftFoodPreferences, todaysPins: pinnedMeals, mealShape,
+    targets: macros, targetsFor: macrosByDate, softLikedFoods: compiledSoftFoodPreferences, todaysPins: pinnedMeals, mealShape,
     // A meal swapped with another day's can land on TODAY's row; today's picks
     // live here, so the hook is handed the way to show one.
     showTodaysPick: (slot, name) => setManualMealPicks(prev => {
@@ -925,34 +931,37 @@ function App() {
   const [logsVersion, setLogsVersion] = useState(0)
 
   // ---------------------------------------------------------------------
-  // FAT LOSS STALLING (11 Dec 2026, the coaching rulebook's rank 10; fat-loss-trend.ts). The app reads the trend ONCE
-  // here and hands the same reading to Nutrition's one-line offer and to the coach, so the two cannot disagree (the
-  // meal-refit pattern). Read again when anything it depends on moves: the profile's adjustment, goal or pause, the
-  // weight the targets follow, a log written anywhere (logsVersion), or a change applied here.
+  // FAT LOSS STALLING (11 Dec 2026, the coaching rulebook's rank 10; useFatLossTrend.ts). The app reads the trend ONCE
+  // and hands the same reading to Nutrition's one-line offer and to the coach (the offer, so a Not now holds on both),
+  // and one controller writes for both. The hook re-reads on a quiet starting or ending and at local midnight.
   // ---------------------------------------------------------------------
-  const [fatLossTrend, setFatLossTrend] = useState<FatLossReading | null>(null)
-  const profileRef = useRef(profile)
-  profileRef.current = profile
-  const [fatLossTick, setFatLossTick] = useState(0)
-  const fatLossKey = profile ? JSON.stringify([profile.id, profile.fitness_goal, profile.health_conditions ?? null, profile.plan_paused_since ?? null, profile.calorie_adjustment ?? null, profile.daily_step_target ?? null, profile.age, profile.height_cm, targetWeightAnchorKg ?? profile.weight_kg]) : null
-  useEffect(() => {
-    if (isRestoring || !profile?.id || !fatLossKey) { setFatLossTrend(null); return }
-    let cancelled = false
-    void loadFatLossTrend(profile, targetWeightAnchorKg ?? profile.weight_kg, Date.now()).then(reading => { if (!cancelled) setFatLossTrend(reading) })
-    return () => { cancelled = true }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isRestoring, fatLossKey, logsVersion, fatLossTick])
-  /** What Nutrition shows: a reading he has not turned down this week (the decline is keyed on the step). */
-  const fatLossOffer = fatLossTrend && profile?.id && !isFatLossDeclined(profile.id, fatLossTrend) ? fatLossTrend : null
-
-  /** Apply and Undo (fat-loss-store.ts), the one controller Nutrition's buttons and the coach's card both write through. */
-  const fatLossController = makeFatLossController({
-    profile: () => profileRef.current,
+  const fatLossState = useFatLossTrend({
+    profile, weightKg: targetWeightAnchorKg ?? profile?.weight_kg, ready: !isRestoring, logsVersion,
     patch: patch => handleProfilePatched(patch),
-    weightKg: () => targetWeightAnchorKg ?? profileRef.current?.weight_kg,
-    changed: () => setFatLossTick(t => t + 1),
   })
-  const handleFatLossDecline = () => { if (profile?.id && fatLossTrend) declineFatLoss(profile.id, fatLossTrend); setFatLossTick(t => t + 1) }
+  const fatLossOffer = fatLossState.offer
+  const fatLossController = fatLossState.controller
+  const handleFatLossDecline = fatLossState.decline
+  const targetDay = fatLossState.targetDay
+
+  // THE STORED FAT-LOSS CHANGE FOLLOWS THE GOAL (the lead's review, 11 Dec 2026; calorie-adjustment.ts): leaving fat
+  // loss (another goal, or Pregnant ticked) clears it; arriving at fat loss starts it afresh, dated today, so "dieting
+  // since" is the day fat loss began, never the account's start. Only a CHANGE seen while the app runs writes; the first
+  // read of a profile is where it already is.
+  const nutritionGoalNow = profile ? nutritionGoalOf(profile) : null
+  const lastNutritionGoalRef = useRef<{ id: string; goal: string | null } | null>(null)
+  useEffect(() => {
+    if (isRestoring || !profile?.id) return
+    const last = lastNutritionGoalRef.current
+    lastNutritionGoalRef.current = { id: profile.id, goal: nutritionGoalNow }
+    if (!last || last.id !== profile.id) return
+    const next = adjustmentOnGoalChange(last.goal, nutritionGoalNow, targetsToday(profile.id))
+    if (next === undefined) return
+    const id = profile.id
+    void saveCalorieAdjustment(id, next).then(r => { if (r === 'saved') handleProfilePatched({ calorie_adjustment: next }) }).catch(() => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isRestoring, profile?.id, nutritionGoalNow])
+
 
   /**
    * Bumped when the coach logs steps from chat, so Home's Steps cell re-reads
@@ -1068,8 +1077,11 @@ function App() {
   // it is compared as JSON: String() of any object is "[object Object]" and would never see it change.
   const MACRO_INPUT_KEYS = ['weight_kg', 'age', 'height_cm', 'gender',
     'activity_level', 'fitness_goal', 'calorie_adjustment'] as const
+  // AND WHETHER TODAY IS A MAINTENANCE-BREAK DAY (the lead's review, 11 Dec 2026): a break that starts or ends while the
+  // app is open moves the target at local midnight (targetDay, below), not on the next unrelated change.
+  const breakToday = profile?.id ? onMaintenanceBreak(readCalorieAdjustment(profile.calorie_adjustment), targetDay ?? targetsToday(profile.id)) : false
   const macroInputs = profile
-    ? MACRO_INPUT_KEYS.map(k => k === 'calorie_adjustment' ? JSON.stringify(profile[k] ?? null) : String(profile[k] ?? '')).join('|')
+    ? [...MACRO_INPUT_KEYS.map(k => k === 'calorie_adjustment' ? JSON.stringify(profile[k] ?? null) : String(profile[k] ?? '')), String(breakToday)].join('|')
     : null
   const lastMacroInputsRef = useRef<string | null>(null)
   useEffect(() => {
@@ -1115,7 +1127,7 @@ function App() {
     // happened, and its rebuild covers the rest anyway. Same precedence
     // detectPlanInvalidation uses for the same reason.
     const cause: TargetMoveCause =
-      changed('fitness_goal') ? 'goal' : changed('weight_kg') ? 'weigh_in' : changed('calorie_adjustment') ? 'fat_loss_change' : 'settings'
+      changed('fitness_goal') ? 'goal' : changed('weight_kg') ? 'weigh_in' : changed('calorie_adjustment') || priorInputs[MACRO_INPUT_KEYS.length] !== nowInputs[MACRO_INPUT_KEYS.length] ? 'fat_loss_change' : 'settings'
     if (profile.id) {
       const profileId = profile.id
       if (!anchorUnknownRef.current) snapshotTargetsIfChanged(profileId, profile, targets, targetWeightAnchorKg).then(result => {
@@ -1805,7 +1817,7 @@ function App() {
       // ones included, read back from the store, not the stale pools in this closure).
       startTomorrow,
       refreshList: async () => refreshGroceryDays({
-        profileId, mealPools: await getPools(profileId), targets, softLikedFoods: compiledSoftFoodPreferences,
+        profileId, mealPools: await getPools(profileId), targets, targetsFor: macrosByDate, softLikedFoods: compiledSoftFoodPreferences,
         todaysPicks: chosenMeals, pinsByDate: mealDays.pinsByDate, mealShape, today: mealRotationDate,
         legacyStartDate: readGroceryBuildMemo(profileId)?.startDate,
       }),
@@ -2853,6 +2865,9 @@ function App() {
       setMesocycle(weeks)
       setExercisePlan(weeks[0].days)
       setMesocycleCreatedAt(snapPlanStart(bornAt, weeks[0]?.days))
+      // A plan started again starts the fat-loss tree again too (calorie-adjustment.ts): no trim carried, dated today.
+      const fresh = adjustmentOnRestart(nutritionGoalOf(profile), targetsToday(profile.id))
+      if (profile.calorie_adjustment || fresh) void saveCalorieAdjustment(profile.id, fresh).then(r => { if (r === 'saved') handleProfilePatched({ calorie_adjustment: fresh }) }).catch(() => {})
       setLogsVersion(v => v + 1)
       bumpCoachData()
       return null
@@ -3855,6 +3870,7 @@ function App() {
                 labelLines={allergyLabelLines(allergiesOf(profile), mealRestrictionsOf(profile))}
                 mealPools={mealPools}
                 targets={macros}
+                targetsFor={macrosByDate}
                 softLikedFoods={compiledSoftFoodPreferences}
                 todaysPicks={chosenMeals}
                 pinsByDate={mealDays.pinsByDate}
@@ -3867,6 +3883,7 @@ function App() {
             <NutritionDisplay
               profile={profile}
               macros={macros}
+              macrosFor={macrosByDate}
               latestWeightKg={latestWeightKg}
               targetWeightKg={targetWeightAnchorKg ?? profile?.weight_kg ?? null}
               onMacroSplitChange={handleMacroSplitChange}
@@ -3993,7 +4010,7 @@ function App() {
               onGoalMealsNeedRebuild={handleRegenerateAllMeals}
               mealRefit={mealRefitOffer}
               onMealRefitConfirm={handleMealRefitConfirm}
-              fatLossTrend={fatLossTrend}
+              fatLossTrend={fatLossOffer}
               fatLoss={fatLossController}
               onMealSwapApplied={handleMealPickApplied}
               upcomingMeals={mealDays.upcoming}

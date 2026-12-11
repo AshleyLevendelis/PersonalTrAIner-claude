@@ -50,6 +50,8 @@ interface GroceryListProps {
   /** Swaps made on the strip's upcoming days, by date — the same reason as todaysPicks, one day along. */
   pinsByDate?: Record<string, Partial<Record<MealSlotName, PoolOption>>>
   targets: MacroTargets | null
+  /** Each date's own target where a maintenance break covers some of them: the list shops the day the screen sizes. */
+  targetsFor?: (date: string) => MacroTargets | null | undefined
   /** Same object App gives the meal rotation — see GenerateGroceryListInput. */
   mealShape: MealShape
   /** What the allergy card adds for things the app cannot see (allergies.ts labelLines): said under the list's own limit line. */
@@ -74,7 +76,7 @@ const TOAST_MS = 5000
 /** Breathing room between the sticky chips and an aisle a chip has scrolled to. */
 const AISLE_GAP_PX = 12
 
-export function GroceryList({ profileId, mealPools, targets, softLikedFoods, todaysPicks, pinsByDate, refreshToken, mealShape, header, labelLines = [] }: GroceryListProps) {
+export function GroceryList({ profileId, mealPools, targets, targetsFor, softLikedFoods, todaysPicks, pinsByDate, refreshToken, mealShape, header, labelLines = [] }: GroceryListProps) {
   const [items, setItems] = useState<GroceryItemRow[]>([])
   // The tick's Undo runs from the toast seconds later: it reads the list as it is THEN, not as it was at the tick.
   const itemsRef = useRef(items)
@@ -150,7 +152,7 @@ export function GroceryList({ profileId, mealPools, targets, softLikedFoods, tod
       // generateGroceryList reads the current merged view then enqueues local
       // writes (it doesn't await the network) — reload picks up the merged
       // pending state immediately, no round-trip wait.
-      const input = { profileId, mealPools, targets, softLikedFoods, days, todaysPicks, pinsByDate, mealShape, startDate: getSessionDateContext(profileId).date }
+      const input = { profileId, mealPools, targets, targetsFor, softLikedFoods, days, todaysPicks, pinsByDate, mealShape, startDate: getSessionDateContext(profileId).date }
       // Read strictly, like the rebuild itself: a list that cannot be seen is not rebuilt (it would be doubled).
       const beforeRows = await getAllItems(profileId, { strict: true }).catch(() => null)
       if (!beforeRows) { showToast(REBUILD_OFFLINE_TOAST, null); return }

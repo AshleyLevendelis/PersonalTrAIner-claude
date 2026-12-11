@@ -74,6 +74,8 @@ export interface NutritionDisplayProps {
   profile: UserProfile
   /** Null when a body metric is missing — see MissingBodyMetricsNotice, which this component renders in that case instead of a ring meter reading 0/0. */
   macros: MacroTargets | null
+  /** Each date's own target where a maintenance break covers some of the week (nutrition-targets.ts targetsByDate). */
+  macrosFor?: (date: string) => MacroTargets | null | undefined
   /** Latest daily_metrics weigh-in — overrides the immutable onboarding weight in every displayed number (living targets, M0). */
   latestWeightKg?: number | null
   /**
@@ -193,7 +195,7 @@ export interface MealRefitOffer {
 }
 
 export function NutritionDisplay({
-  profile, macros, latestWeightKg, targetWeightKg, onMacroSplitChange, onProfileChanged,
+  profile, macros, macrosFor, latestWeightKg, targetWeightKg, onMacroSplitChange, onProfileChanged,
   profileId, date, planCreatedAt, pools, chosen, mealTotals, isGeneratingMeals, mealsRegeneratingAll = false, mealRegenerateError, onDismissRegenerateError, avoidFoods = [], onMealPickApplied,
   unrecognisedDietaryRestrictions, onFixDietaryRestrictions, onOpenMyMeals,
   onSwapMealSlot, onUndoMealSwap, onRegenerateMealSlot, onMakeOneNewMeal, onFindMoreOptions, onRegenerateAllMeals,
@@ -289,7 +291,7 @@ export function NutritionDisplay({
     if (!fatLoss) return
     setFatLossBusy(true); setFatLossSaving(o.kind); setFatLossError(null)
     try {
-      const r = await fatLoss.apply(o)
+      const r = await fatLoss.apply(o, fatLossTrend?.step)
       if (r.ok) setFatLossDone({ line: r.line, record: r.record })
       else setFatLossError(r.reason)
     } finally { setFatLossBusy(false); setFatLossSaving(null) }
@@ -300,7 +302,7 @@ export function NutritionDisplay({
     setFatLossBusy(true)
     try {
       const r = await fatLoss.undo(record)
-      if (r.ok) { setFatLossDone({ line: 'Put back: your targets are as they were.', record: null }); setFatLossError(null) }
+      if (r.ok) { setFatLossDone({ line: r.note ? `Put back: your calories are as they were. ${r.note}` : 'Put back: your targets are as they were.', record: null }); setFatLossError(null) }
       else setFatLossError(r.reason)
     } finally { setFatLossBusy(false) }
   }
@@ -522,6 +524,7 @@ export function NutritionDisplay({
           days={mealWeek.map(d => d.date === mealStrip.today ? { ...d, chosen, totals: mealTotals } : d)}
           today={mealStrip.today}
           targets={macros}
+          targetsFor={macrosFor}
           onOpenDay={d => { setWeekOpen(false); mealStrip.onSelect(d) }}
           onShopWeek={() => { setWeekOpen(false); openGroceryForDays(7) }}
           weekLine={weekAverage ? (showNumbers ? weeklyAverageLine(weekAverage) : weeklyLoggedLine(weekAverage)) : null}
@@ -537,7 +540,7 @@ export function NutritionDisplay({
       {/* W1 (11 Nov 2026): A FUTURE DAY'S RINGS ARE ITS PLAN — planned over target, the engine's verdict, and the
           strip's add-to-list moved into the card. */}
       {upcomingDay && (
-        <PlannedDayCard date={upcomingDay.date} totals={upcomingDay.totals} targets={macros} upcoming={upcomingDay} chosen={upcomingDay.chosen} />
+        <PlannedDayCard date={upcomingDay.date} totals={upcomingDay.totals} targets={macrosFor?.(upcomingDay.date) ?? macros} upcoming={upcomingDay} chosen={upcomingDay.chosen} />
       )}
       {/* TODAY'S PARTS ARE TODAY'S. The calories, the trainer's line and the
           resize offer are about what has been eaten today and today's meals,
@@ -675,7 +678,7 @@ export function NutritionDisplay({
           <TrainerNudge
             text={showNumbers ? fatLossLine(fatLossTrend) : fatLossPlainLine(fatLossTrend)}
             actions={[
-              ...fatLossTrend.options.map(o => ({ label: fatLossSaving === o.kind ? 'Saving…' : optionLabel(o, showNumbers), onClick: () => { void applyFatLoss(o) }, disabled: fatLossBusy })),
+              ...fatLossTrend.options.map(o => ({ label: fatLossSaving === o.kind ? 'Saving…' : optionLabel(o, showNumbers, fatLossTrend), onClick: () => { void applyFatLoss(o) }, disabled: fatLossBusy })),
               { label: fatLossTrend.options.length ? 'Not now' : 'Got it', onClick: () => onFatLossDecline?.(), disabled: fatLossBusy, secondary: true },
             ]}
           />
@@ -832,7 +835,7 @@ export function NutritionDisplay({
           pools={pools}
           chosen={upcomingDay.chosen}
           totals={upcomingDay.totals}
-          targets={macros}
+          targets={macrosFor?.(upcomingDay.date) ?? macros}
           isGenerating={isGeneratingMeals}
           regenerateError={mealRegenerateError}
           onDismissRegenerateError={onDismissRegenerateError}

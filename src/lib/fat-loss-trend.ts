@@ -36,7 +36,7 @@ import type { UserProfile } from './types'
 import { addDays } from './session-move'
 import { getLocalDateString } from './dev-clock'
 import { readCalorieAdjustment, onMaintenanceBreak, type CalorieAdjustment } from './calorie-adjustment'
-import { fatLossTarget, staticTDEEFor, resolveBodyMetrics, computeBMR, MIN_INTAKE_KCAL } from './macro-calculator'
+import { fatLossTarget, staticTDEEFor, resolveBodyMetrics, computeBMR, getStaticDailyMacros, MIN_INTAKE_KCAL } from './macro-calculator'
 import { nutritionGoalOf } from './health-conditions'
 import { STEP_TARGET_MAX } from './steps-target'
 
@@ -62,6 +62,10 @@ const WAIT_DAYS_AFTER_CHANGE = 20
 const TOO_FAST_AFTER_DAYS = 14
 /** Already lean: the tree goes quiet (Part 4.5, step 7). */
 const LEAN_BMI = 20
+/** An option must move the calories he sees by at least this much, or it is not offered (the lead's review). */
+const MIN_SEEN_MOVE = 100
+/** The macro split's rounding: a day eaten at the floor figure he sees is not under the floor. */
+const FLOOR_ROUNDING_KCAL = 25
 /** A day counts as logged at half its target or more (weekly-average.ts's rule). */
 const COUNTED_DAY_SHARE = 0.5
 
@@ -75,6 +79,8 @@ export interface FatLossOption {
   /** break: the dates, inclusive. */
   breakFrom?: string
   breakUntil?: string
+  /** The day's calorie figure he SEES once it is applied (after the macro split): every line and card quotes it. */
+  targetAfter?: number
 }
 
 export type FatLossStep = 'logging' | 'small_change' | 'maintenance_break' | 'too_fast'
@@ -95,9 +101,9 @@ export interface FatLossReading {
   stepsBaseline: number | null
   /** The step target the app measures him against now. */
   stepTarget: number
-  /** The calorie target now, and what a trim would set. */
+  /** The day's calorie figure he SEES now (after the macro split), the one every line quotes. */
   targetKcal: number
-  /** Upkeep now (the break's target). */
+  /** Upkeep now (the break's target, as seen). */
   upkeepKcal: number
   /** Weeks since he started (the dieting span a break waits for). */
   dietingWeeks: number | null
@@ -110,13 +116,13 @@ export interface FatLossInputs {
   weighIns: readonly { date: string; kg: number }[]
   /** Food per date for the 14 finished days before today; null when the read failed (no reading is given then). */
   eaten: Record<string, EatenDay> | null
-  /** Step counts per date for the last 14 days (empty when none or unreadable). */
-  steps: readonly { date: string; steps: number }[]
+  /** Step counts per date for the last 14 days (empty when none); null when the read FAILED (no steps option then). */
+  steps: readonly { date: string; steps: number }[] | null
   /** The step target he is measured against now (steps-target.ts). */
   stepTarget: number
   /** The body weight the target is worked out from now (the trusted anchor). */
   weightKg: number
-  /** A red flag's quiet is running (red-flag.ts). */
+  /** A red flag's quiet, or the 48 hours after a health or eating-very-little chat turn, is running. */
   quiet?: boolean
 }
 
@@ -143,14 +149,18 @@ export function silenceReason(i: FatLossInputs): string | null {
   if (nutritionGoalOf(p) !== 'fat_loss') return 'not a fat-loss goal'
   const m = resolveBodyMetrics({ ...p, weight_kg: i.weightKg })
   if (!m) return 'no body details'
+  // No activity level, no upkeep: no figure to change (the lead's review, 11 Dec 2026).
+  if (!Number.isFinite(staticTDEEFor(p, m))) return 'no upkeep'
   if (m.age < 18) return 'under 18'
   if (m.weightKg / (m.heightCm / 100) ** 2 < LEAN_BMI) return 'already lean'
   if (p.plan_paused_since) return 'plan paused'
-  if (i.quiet) return 'after a red flag'
+  if (i.quiet) return 'quiet'
   if (i.eaten) {
     const logged = Object.values(i.eaten).filter(e => e && e.kcal > 0)
     const floor = Math.max(computeBMR(m), MIN_INTAKE_KCAL[m.gender])
-    if (logged.length >= 3 && mean(logged.map(e => e.kcal)) < floor) return 'eating under the floor'
+    // Rounding slack: the figure he sees can sit a few kcal under the floor once the macro split rounds its grams, and
+    // eating exactly that is not eating under it.
+    if (logged.length >= 3 && mean(logged.map(e => e.kcal)) < floor - FLOOR_ROUNDING_KCAL) return 'eating under the floor'
   }
   return null
 }
@@ -184,13 +194,20 @@ export function readFatLossTrend(i: FatLossInputs): FatLossReading | null {
   const m = resolveBodyMetrics({ ...p, weight_kg: i.weightKg })!
   const upkeep = staticTDEEFor(p, m)
   const trimNow = adj?.trimKcal ?? 0
-  const targetNow = fatLossTarget(upkeep, m, { trimKcal: trimNow }).target
-  // The account's start as a LOCAL date (a UTC slice is a day off either side of midnight in some zones).
+  // THE FIGURE HE SEES (the lead's review, 11 Dec 2026): the day's calories after the macro split, its carb and fat
+  // floors included, read through the same function the screen reads. An option is offered only when it moves this
+  // figure by MIN_SEEN_MOVE or more, and every line quotes it.
+  const seen = (adjustment: unknown): number => getStaticDailyMacros({ ...p, weight_kg: i.weightKg, calorie_adjustment: adjustment as CalorieAdjustment | null }, { today: i.today })?.calories ?? NaN
+  const targetNow = seen(adj)
+  if (!Number.isFinite(targetNow)) return null
+  const after = (o: FatLossOption): number => seen(applyFatLossOption(o, adj, null, i.today).adjustment)
+  // "Dieting since": the date fat loss began (stored when the goal became fat loss), else the account's start as a
+  // LOCAL date (a UTC slice is a day off either side of midnight in some zones).
   const createdAt = typeof p.created_at === 'string' ? new Date(p.created_at) : null
-  const createdOn = createdAt && !isNaN(createdAt.getTime()) ? getLocalDateString(createdAt) : null
-  const dietingDays = createdOn && /^\d{4}-\d{2}-\d{2}$/.test(createdOn) ? dayGap(createdOn, i.today) : null
+  const sinceOn = adj?.since ?? (createdAt && !isNaN(createdAt.getTime()) ? getLocalDateString(createdAt) : null)
+  const dietingDays = sinceOn && /^\d{4}-\d{2}-\d{2}$/.test(sinceOn) ? dayGap(sinceOn, i.today) : null
 
-  // The log over the 14 finished days before today.
+  // The log over the 14 finished days before today, against the target he sees.
   const days = daysBetween(addDays(i.today, -14), addDays(i.today, -1))
   const counted = (d: string) => { const e = i.eaten?.[d]; return !!e && e.kcal > 0 && e.kcal >= targetNow * COUNTED_DAY_SHARE }
   const weekA = days.slice(0, 7).filter(counted).length
@@ -198,15 +215,19 @@ export function readFatLossTrend(i: FatLossInputs): FatLossReading | null {
   const weekendDaysMissing = days.filter(d => { const wd = weekday(d); return (wd === 0 || wd === 6) && !counted(d) }).length
   const logging = { daysLogged: weekA + weekB, weekA, weekB, weekendDaysMissing }
 
-  const stepsSeen = i.steps.filter(s => s.steps > 0 && s.date >= addDays(i.today, -14) && s.date <= addDays(i.today, -1))
+  const stepsSeen = (i.steps ?? []).filter(s => s.steps > 0 && s.date >= addDays(i.today, -14) && s.date <= addDays(i.today, -1))
   const stepsBaseline = new Set(stepsSeen.map(s => s.date)).size >= 7 ? Math.round(mean(stepsSeen.map(s => s.steps))) : null
 
   const base = { today: i.today, earlierAvgKg: Math.round(earlierAvg * 10) / 10, recentAvgKg: Math.round(recentAvg * 10) / 10, ratePerWeek: Math.round(ratePerWeek * 10000) / 10000, logging, stepsBaseline, stepTarget: i.stepTarget, targetKcal: targetNow, upkeepKcal: upkeep, dietingWeeks: dietingDays == null ? null : Math.floor(dietingDays / 7) }
 
   if (ratePerWeek > TOO_FAST_RATE_PER_WEEK) {
-    // Too fast only once the first fortnight (mostly water) is behind the earlier week, and only while a deficit is set.
-    if (dietingDays == null || dietingDays - 20 < TOO_FAST_AFTER_DAYS || targetNow >= upkeep) return null
-    return { ...base, step: 'too_fast', options: [{ kind: 'add_back', kcal: TRIM_KCAL }] }
+    // Too fast only once the first fortnight (mostly water) is behind the earlier week, and only when adding back
+    // really raises what he sees.
+    if (dietingDays == null || dietingDays - 20 < TOO_FAST_AFTER_DAYS) return null
+    const back: FatLossOption = { kind: 'add_back', kcal: TRIM_KCAL }
+    const raised = after(back)
+    if (!(raised - targetNow >= MIN_SEEN_MOVE)) return null
+    return { ...base, step: 'too_fast', options: [{ ...back, targetAfter: raised }] }
   }
   if (ratePerWeek >= STALL_RATE_PER_WEEK) return null
 
@@ -216,20 +237,29 @@ export function readFatLossTrend(i: FatLossInputs): FatLossReading | null {
 
   // c. A MAINTENANCE BREAK, once a small change has been tried and the diet has run 8+ weeks (never twice in a row).
   const triedSmall = (adj?.changes ?? 0) >= 1 && adj?.last && (adj.last.kind === 'trim' || adj.last.kind === 'steps')
-  if (triedSmall && base.dietingWeeks != null && base.dietingWeeks >= BREAK_AFTER_WEEKS && targetNow < upkeep) {
-    return { ...base, step: 'maintenance_break', options: [{ kind: 'break', breakFrom: i.today, breakUntil: addDays(i.today, BREAK_DAYS - 1) }] }
+  if (triedSmall && base.dietingWeeks != null && base.dietingWeeks >= BREAK_AFTER_WEEKS) {
+    const pause: FatLossOption = { kind: 'break', breakFrom: i.today, breakUntil: addDays(i.today, BREAK_DAYS - 1) }
+    const atUpkeep = after(pause)
+    if (atUpkeep - targetNow >= MIN_SEEN_MOVE) return { ...base, upkeepKcal: atUpkeep, step: 'maintenance_break', options: [{ ...pause, targetAfter: atUpkeep }] }
   }
 
   // b. ONE SMALL CHANGE: a trim where the floors leave room, or more steps; never both.
   const options: FatLossOption[] = []
   const floorTarget = fatLossTarget(upkeep, m, { trimKcal: trimNow + 10_000 }).target
-  const room = targetNow - floorTarget
-  if (room >= TRIM_MIN_KCAL) options.push({ kind: 'trim', kcal: Math.min(TRIM_KCAL, Math.floor(room / 10) * 10) })
+  const room = fatLossTarget(upkeep, m, { trimKcal: trimNow }).target - floorTarget
+  if (room >= TRIM_MIN_KCAL) {
+    const trim: FatLossOption = { kind: 'trim', kcal: Math.min(TRIM_KCAL, Math.floor(room / 10) * 10) }
+    const lowered = after(trim)
+    if (targetNow - lowered >= MIN_SEEN_MOVE) options.push({ ...trim, targetAfter: lowered })
+  }
   // C10: 1,500 above his own 14-day average; with no average, above the target he has. Offered only when it RAISES
-  // the target (an average well under his target is a gap to close, not a new aim to set).
-  const aim = (stepsBaseline ?? i.stepTarget) + STEPS_ADDED
-  const stepTarget = Math.min(STEP_TARGET_MAX, Math.round(aim / 500) * 500)
-  if (stepTarget > i.stepTarget) options.push({ kind: 'steps', stepTarget })
+  // the target (an average well under his target is a gap to close, not a new aim to set), and never when the steps
+  // could not be read (that is not "no steps").
+  if (i.steps != null) {
+    const aim = (stepsBaseline ?? i.stepTarget) + STEPS_ADDED
+    const stepTarget = Math.min(STEP_TARGET_MAX, Math.round(aim / 500) * 500)
+    if (stepTarget > i.stepTarget) options.push({ kind: 'steps', stepTarget, targetAfter: targetNow })
+  }
   if (options.length === 0) return null
   return { ...base, step: 'small_change', options }
 }
@@ -269,23 +299,37 @@ const steps = (n: number) => Math.round(n).toLocaleString('en-GB')
 const pctWeek = (r: number) => `${(Math.round(Math.abs(r) * 1000) / 10).toFixed(1)}%`
 const dayName = (date: string) => { const [y, m, d] = date.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) }
 
+/** How much an option moves the figure he sees (0 for steps, which leave calories alone). */
+export function seenMove(r: FatLossReading, o: FatLossOption): number {
+  return Math.abs(Math.round((o.targetAfter ?? r.targetKcal) - r.targetKcal))
+}
+
 /** The button words for an option (with "Show numbers" off, no calorie figure: his 13 Nov 2026 starter tier). */
-export function optionLabel(o: FatLossOption, numbers = true): string {
-  if (o.kind === 'trim') return numbers ? `Trim ${o.kcal} kcal` : 'A little less food'
-  if (o.kind === 'add_back') return numbers ? `Add ${o.kcal} kcal back` : 'A little more food'
+export function optionLabel(o: FatLossOption, numbers = true, r?: FatLossReading): string {
+  const n = r ? seenMove(r, o) : (o.kcal ?? 0)
+  if (o.kind === 'trim') return numbers ? `Trim ${n} kcal` : 'A little less food'
+  if (o.kind === 'add_back') return numbers ? `Add ${n} kcal back` : 'A little more food'
   if (o.kind === 'steps') return `Aim for ${steps(o.stepTarget ?? 0)} steps`
   return 'Take the break'
 }
 
-/** The one line on Nutrition. */
+/** "has held at about 84.2 kg", or "has gone up to about 85.1 kg" when it rose (never "held" for a gain). */
+function trendWords(r: FatLossReading): string {
+  return r.ratePerWeek < 0
+    ? `Your 7-day average weight has gone up to about ${r.recentAvgKg} kg over two weeks.`
+    : `Your 7-day average weight has held at about ${r.recentAvgKg} kg for two weeks.`
+}
+
+/** The one line on Nutrition. Every calorie figure is the one he sees. */
 export function fatLossLine(r: FatLossReading): string {
-  const flat = `Your 7-day average weight has held at about ${r.recentAvgKg} kg for two weeks.`
+  const flat = trendWords(r)
   if (r.step === 'logging') {
     const weekend = weekendWords(r.logging.weekendDaysMissing)
     return `${flat} Before changing anything, the log needs the whole picture: ${r.logging.daysLogged} of the last 14 days are logged${weekend}. Log every day this week, weekends, drinks and meals out included, and I'll look again.`
   }
   if (r.step === 'too_fast') {
-    return `You're losing about ${pctWeek(r.ratePerWeek)} of your weight a week, faster than the 1% that protects your muscle. Add ${r.options[0].kcal} kcal a day back?`
+    const back = r.options[0]
+    return `You're losing about ${pctWeek(r.ratePerWeek)} of your weight a week, faster than the 1% that protects your muscle. Add ${seenMove(r, back)} kcal a day back (to ${kcal(back.targetAfter ?? r.targetKcal)})?`
   }
   if (r.step === 'maintenance_break') {
     return `${flat} After ${r.dietingWeeks} weeks of dieting and one small change already, the next step is two weeks at maintenance (${kcal(r.upkeepKcal)} kcal a day), then back to ${kcal(r.targetKcal)}. Want the break?`
@@ -293,38 +337,48 @@ export function fatLossLine(r: FatLossReading): string {
   const trim = r.options.find(o => o.kind === 'trim')
   const walk = r.options.find(o => o.kind === 'steps')
   const parts: string[] = []
-  if (trim) parts.push(`trim ${trim.kcal} kcal a day (to ${kcal(r.targetKcal - (trim.kcal ?? 0))})`)
+  if (trim) parts.push(`trim ${seenMove(r, trim)} kcal a day (to ${kcal(trim.targetAfter ?? r.targetKcal)})`)
   if (walk) parts.push(`aim for ${steps(walk.stepTarget ?? 0)} steps a day${r.stepsBaseline != null ? ` (your average is ${steps(r.stepsBaseline)})` : ''}`)
   return `${flat} Your log is solid, so one small change: ${parts.join(', or ')}. Which suits you?`
 }
 
 /** The same line with no calorie or weight figure, for "Show numbers" off (useShowNumbers). Steps are not food figures. */
 export function fatLossPlainLine(r: FatLossReading): string {
-  if (r.step === 'logging') return "Your weight has held steady for two weeks. Before changing anything, log every day this week, weekends, drinks and meals out included, and I'll look again."
+  const flat = r.ratePerWeek < 0 ? 'Your weight has gone up over two weeks.' : 'Your weight has held steady for two weeks.'
+  if (r.step === 'logging') return `${flat} Before changing anything, log every day this week, weekends, drinks and meals out included, and I'll look again.`
   if (r.step === 'too_fast') return "You're losing weight faster than the pace that protects your muscle. Add a little more food each day?"
-  if (r.step === 'maintenance_break') return "Your weight has held steady for two weeks, even after one change. The next step is two weeks eating at maintenance, then back to your usual target. Want the break?"
+  if (r.step === 'maintenance_break') return `${flat} Even after one change, so the next step is two weeks eating at maintenance, then back to your usual target. Want the break?`
   const walk = r.options.find(o => o.kind === 'steps')
   const parts = [r.options.some(o => o.kind === 'trim') ? 'a little less food each day' : null, walk ? `aim for ${steps(walk.stepTarget ?? 0)} steps a day` : null].filter(Boolean)
-  return `Your weight has held steady for two weeks and your log is solid, so one small change: ${parts.join(', or ')}. Which suits you?`
+  return `${flat} Your log is solid, so one small change: ${parts.join(', or ')}. Which suits you?`
 }
 
-/** The read-back after it is applied (with an Undo beside it). */
-export function fatLossDoneLine(o: FatLossOption, targetAfter: number): string {
-  if (o.kind === 'trim') return `Done: ${kcal(targetAfter)} kcal a day from today, ${o.kcal} less. I'll check the trend again in about three weeks.`
-  if (o.kind === 'add_back') return `Done: ${kcal(targetAfter)} kcal a day from today, ${o.kcal} more.`
+/**
+ * The read-back after it is applied (with an Undo beside it): the figures he sees before and after. With "Show
+ * numbers" off, no calorie figure at all.
+ */
+export function fatLossDoneLine(o: FatLossOption, before: number, after: number, numbers = true): string {
+  const moved = Math.abs(Math.round(after - before))
   if (o.kind === 'steps') return `Done: your step target is ${steps(o.stepTarget ?? 0)} a day. Your calories stay as they are.`
-  return `Done: maintenance (${kcal(targetAfter)} kcal a day) until ${dayName(o.breakUntil ?? '')}, then back to your usual target.`
+  if (!numbers) {
+    if (o.kind === 'trim') return "Done: a little less food each day from today. I'll check the trend again in about three weeks."
+    if (o.kind === 'add_back') return 'Done: a little more food each day from today.'
+    return `Done: you're eating at maintenance until ${dayName(o.breakUntil ?? '')}, then back to your usual target.`
+  }
+  if (o.kind === 'trim') return `Done: ${kcal(after)} kcal a day from today, ${moved} less. I'll check the trend again in about three weeks.`
+  if (o.kind === 'add_back') return `Done: ${kcal(after)} kcal a day from today, ${moved} more.`
+  return `Done: maintenance (${kcal(after)} kcal a day) until ${dayName(o.breakUntil ?? '')}, then back to your usual target.`
 }
 
 /** For the coach (data only, sent with his turn): the reading and what the app would offer, never advice. */
 export function fatLossContext(r: FatLossReading): string {
   const trend = `7-day average ${r.recentAvgKg} kg; the week ending two weeks ago ${r.earlierAvgKg} kg (${r.ratePerWeek >= 0 ? 'losing' : 'gaining'} ${pctWeek(r.ratePerWeek)} of body weight a week; the aim is about 0.5%).`
   const log = `Food logged on ${r.logging.daysLogged} of the last 14 days (${r.logging.weekA} and ${r.logging.weekB} a week); ${r.logging.weekendDaysMissing} of 4 weekend days not logged.`
-  const steps = `Steps: ${r.stepsBaseline != null ? `a 14-day average of ${r.stepsBaseline.toLocaleString('en-GB')}` : 'no 14-day average'}; target ${r.stepTarget.toLocaleString('en-GB')}. Calorie target ${kcal(r.targetKcal)}, upkeep ${kcal(r.upkeepKcal)}.`
+  const steps = `Steps: ${r.stepsBaseline != null ? `a 14-day average of ${r.stepsBaseline.toLocaleString('en-GB')}` : 'no 14-day average'}; target ${r.stepTarget.toLocaleString('en-GB')}. Calorie target ${kcal(r.targetKcal)}.`
   const step = r.step === 'logging' ? 'THE APP\'S NEXT STEP: the log first (nothing to change until a week is logged in full, weekends and meals out included).'
-    : r.step === 'too_fast' ? `THE APP'S NEXT STEP: loss is past 1% a week; it offers adding ${r.options[0].kcal} kcal a day back (choice "more").`
+    : r.step === 'too_fast' ? `THE APP'S NEXT STEP: loss is past 1% a week; it offers ${seenMove(r, r.options[0])} kcal a day back, to ${kcal(r.options[0].targetAfter ?? r.targetKcal)} (choice "more").`
     : r.step === 'maintenance_break' ? `THE APP'S NEXT STEP: a two-week maintenance break at ${kcal(r.upkeepKcal)} kcal (choice "break"), offered, never imposed.`
-    : `THE APP'S NEXT STEP: one small change, his pick: ${r.options.map(o => o.kind === 'trim' ? `trim ${o.kcal} kcal a day (choice "trim")` : `a step target of ${(o.stepTarget ?? 0).toLocaleString('en-GB')} (choice "steps")`).join(' or ')}.`
+    : `THE APP'S NEXT STEP: one small change, his pick: ${r.options.map(o => o.kind === 'trim' ? `trim ${seenMove(r, o)} kcal a day, to ${kcal(o.targetAfter ?? r.targetKcal)} (choice "trim")` : `a step target of ${(o.stepTarget ?? 0).toLocaleString('en-GB')} (choice "steps")`).join(' or ')}.`
   return `${trend}\n${log}\n${steps}\n${step}`
 }
 
@@ -339,13 +393,16 @@ export interface FatLossUndoRecord {
   previous: CalorieAdjustment | null
   previousStepTarget: number | null
   touchesSteps: boolean
+  /** The step target this change wrote (steps only), so an Undo can tell whether he has set his own since. */
+  writtenStepTarget?: number | null
 }
 /** What Apply answers, on the screen and in the chat: the read-back and what its Undo needs, or why nothing changed. */
 export type FatLossApplied = { ok: true; line: string; record: FatLossUndoRecord } | { ok: false; reason: string }
-export type FatLossUndone = { ok: true } | { ok: false; reason: string }
+export type FatLossUndone = { ok: true; note?: string } | { ok: false; reason: string }
 /** Apply and Undo, made once by App and handed to Nutrition and the coach (one write path for both surfaces). */
 export interface FatLossController {
-  apply: (option: FatLossOption) => Promise<FatLossApplied>
+  /** `offeredStep`: the step of the reading the offer came from; the apply re-reads and refuses if it moved. */
+  apply: (option: FatLossOption, offeredStep?: FatLossStep) => Promise<FatLossApplied>
   undo: (record: FatLossUndoRecord) => Promise<FatLossUndone>
 }
 

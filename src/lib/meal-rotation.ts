@@ -928,6 +928,11 @@ export function serveDates(input: {
   previousDinner?: PoolOption | null
   /** Dates where Undo kept the planned sizes around a swap (held-sizes-kept.ts). */
   keepHeldSizes?: string[]
+  /**
+   * THAT DATE'S TARGET, where it differs from `targets` (the lead's review, 11 Dec 2026): a maintenance break covers
+   * some dates and not others, and each day is sized to its own. The week's choice of dishes stays the base targets'.
+   */
+  targetsFor?: (date: string) => MacroTargets | null | undefined
 }): ServedDay[] {
   const { dates, targets, softLikedFoods = [], shape = { skipBreakfast: undefined }, pinsByDate = {} } = input
   // THE DAY SERVES THE MEALS HIS PROFILE ASKS FOR, NEVER WHATEVER POOLS EXIST (Sal/Margaret, 14 Nov 2026). A pool left
@@ -969,7 +974,7 @@ export function serveDates(input: {
       rotation = buildRotation(dayPools, targets, softLikedFoods, shape, firstDayAfter(pools, date, dayPools, targets, softLikedFoods, shape))
       rotations.set(dayPools, rotation)
     }
-    const day = assembleRotationDay(rotation, date, dayPools, targets, softLikedFoods, pinsByDate[date] ?? {}, { previousDinner, keepHeldSizes: kept.has(date) })
+    const day = assembleRotationDay(rotation, date, dayPools, input.targetsFor?.(date) ?? targets, softLikedFoods, pinsByDate[date] ?? {}, { previousDinner, keepHeldSizes: kept.has(date) })
     // THE POOLS THE DAY CHOSE FROM (the lead's review, 3 Dec 2026): pregnant, those with the week's extra oily fish left
     // out, so a refit trial on this day re-chooses inside the same cap the day was built under.
     served.push({ date, day, pools: rotation.builtFrom.pools === dayPools ? rotation.poolsFor(rotationIndexFor(date)) : dayPools, rotation })
@@ -1016,11 +1021,13 @@ export function serveMealWeek(input: {
   rotation: Rotation | null
   /** Dates where Undo kept the planned sizes around a swap. */
   keepHeldSizes?: string[]
+  /** That date's own target where it differs (a maintenance break): serveDates. */
+  targetsFor?: (date: string) => MacroTargets | null | undefined
 }): ServedDay[] {
   if (!input.targets) return []
   return serveDates({
     dates: input.dates, pools: input.pools, targets: input.targets, softLikedFoods: input.softLikedFoods,
-    shape: input.shape, rotation: input.rotation, keepHeldSizes: input.keepHeldSizes,
+    shape: input.shape, rotation: input.rotation, keepHeldSizes: input.keepHeldSizes, targetsFor: input.targetsFor,
     pinsByDate: { ...input.pinsByDate, [input.today]: input.todaysPins },
   })
 }

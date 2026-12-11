@@ -813,6 +813,8 @@ function assembleDates(
   runFrom: string,
   /** Dates where Undo kept the planned sizes around a swap: the list shops what the screen shows. */
   keepHeldSizes: string[] = [],
+  /** That date's own target where it differs (a maintenance break): the list shops the day the screen sizes. */
+  targetsFor?: (date: string) => MacroTargets | null | undefined,
 ): { date: string; chosen: Partial<Record<MealSlotName, PoolOption>> }[] {
   if (dates.length === 0) return []
   const first = dates.reduce((a, b) => (b < a ? b : a), runFrom)
@@ -821,7 +823,7 @@ function assembleDates(
   // The rotation's own leftovers count as shopping too, ON THE DINNER they are cooked from (reconcileGenerated): one
   // batch, bought once, in the list that cooks it.
   const wanted = new Set(dates)
-  return serveDates({ dates: run, pools, targets, softLikedFoods, shape, pinsByDate, keepHeldSizes })
+  return serveDates({ dates: run, pools, targets, softLikedFoods, shape, pinsByDate, keepHeldSizes, targetsFor })
     .filter(s => wanted.has(s.date))
     .map(s => ({ date: s.date, chosen: s.day.chosen }))
 }
@@ -858,6 +860,8 @@ export interface GenerateGroceryListInput {
   profileId: string
   mealPools: Partial<Record<MealSlotName, PoolOption[]>>
   targets: MacroTargets
+  /** That date's own target where it differs (a maintenance break covering some dates): sized per date. */
+  targetsFor?: (date: string) => MacroTargets | null | undefined
   /** Horizon length in days, default the coming week. Clamped to [1, MAX_HORIZON_DAYS]. */
   days?: number
   /**
@@ -916,7 +920,7 @@ export interface GenerateGroceryListResult {
 export async function generateGroceryList(input: GenerateGroceryListInput): Promise<GenerateGroceryListResult> {
   const days = Math.max(1, Math.min(MAX_HORIZON_DAYS, input.days ?? DEFAULT_HORIZON_DAYS))
   const pinsByDate = { ...(input.pinsByDate ?? {}), [input.startDate]: { ...(input.pinsByDate?.[input.startDate] ?? {}), ...(input.todaysPicks ?? {}) } }
-  const planned = assembleDates(input.mealPools, input.targets, datesFrom(input.startDate, days), input.softLikedFoods ?? [], pinsByDate, input.mealShape, input.startDate, readKeptHeldSizes(input.profileId))
+  const planned = assembleDates(input.mealPools, input.targets, datesFrom(input.startDate, days), input.softLikedFoods ?? [], pinsByDate, input.mealShape, input.startDate, readKeptHeldSizes(input.profileId), input.targetsFor)
   return reconcileGenerated(input.profileId, planned, input.startDate)
 }
 
@@ -1158,7 +1162,7 @@ export async function refreshGroceryDays(input: Omit<AddGroceryDaysInput, 'dates
   const covered = await readGroceryCoverage(input.profileId, input.today, input.legacyStartDate, { strict: true })
   if (covered.length === 0) return { added: 0, updated: 0, removed: 0, alreadyCovered: false, covered }
   const pinsByDate = { ...(input.pinsByDate ?? {}), [input.today]: { ...(input.pinsByDate?.[input.today] ?? {}), ...(input.todaysPicks ?? {}) } }
-  const planned = assembleDates(input.mealPools, input.targets, covered, input.softLikedFoods ?? [], pinsByDate, input.mealShape, input.today, readKeptHeldSizes(input.profileId))
+  const planned = assembleDates(input.mealPools, input.targets, covered, input.softLikedFoods ?? [], pinsByDate, input.mealShape, input.today, readKeptHeldSizes(input.profileId), input.targetsFor)
   const result = await reconcileGenerated(input.profileId, planned, input.today)
   return { ...result, alreadyCovered: false, covered }
 }
@@ -1190,7 +1194,7 @@ export async function addGroceryDays(input: AddGroceryDaysInput): Promise<AddGro
   }
   const covered = [...new Set([...before, ...wanted])].sort()
   const pinsByDate = { ...(input.pinsByDate ?? {}), [input.today]: { ...(input.pinsByDate?.[input.today] ?? {}), ...(input.todaysPicks ?? {}) } }
-  const planned = assembleDates(input.mealPools, input.targets, covered, input.softLikedFoods ?? [], pinsByDate, input.mealShape, input.today, readKeptHeldSizes(input.profileId))
+  const planned = assembleDates(input.mealPools, input.targets, covered, input.softLikedFoods ?? [], pinsByDate, input.mealShape, input.today, readKeptHeldSizes(input.profileId), input.targetsFor)
   const result = await reconcileGenerated(input.profileId, planned, input.today)
   return { ...result, alreadyCovered: false, covered }
 }
@@ -1209,7 +1213,7 @@ export async function removeGroceryDays(input: AddGroceryDaysInput): Promise<Add
   }
   const covered = before.filter(d => !input.dates.includes(d))
   const pinsByDate = { ...(input.pinsByDate ?? {}), [input.today]: { ...(input.pinsByDate?.[input.today] ?? {}), ...(input.todaysPicks ?? {}) } }
-  const planned = assembleDates(input.mealPools, input.targets, covered, input.softLikedFoods ?? [], pinsByDate, input.mealShape, input.today, readKeptHeldSizes(input.profileId))
+  const planned = assembleDates(input.mealPools, input.targets, covered, input.softLikedFoods ?? [], pinsByDate, input.mealShape, input.today, readKeptHeldSizes(input.profileId), input.targetsFor)
   const result = await reconcileGenerated(input.profileId, planned, input.today)
   return { ...result, alreadyCovered: false, covered }
 }

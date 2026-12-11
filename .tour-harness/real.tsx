@@ -48,8 +48,7 @@ import { getPools, setMealPick, clearMealPick } from '@/lib/meal-store'
 import { persistResizedPools, verifyProposal, type PoolOption } from '@/lib/meal-generation'
 import { fitDishToBudget } from '@/lib/meal-library'
 import { checkMealRefit } from '@/lib/meal-refit'
-import { loadFatLossTrend, makeFatLossController } from '@/lib/fat-loss-store'
-import { isFatLossDeclined, declineFatLoss, type FatLossReading } from '@/lib/fat-loss-trend'
+import { useFatLossTrend } from '@/hooks/useFatLossTrend'
 import { computeMealMacros } from '@/lib/food-db'
 import { useAppRoute, tabHash, type Tab } from '@/lib/app-route'
 import { saveActiveSessionRecord } from '@/lib/active-session-store'
@@ -381,6 +380,8 @@ const profile: UserProfile = {
   ...(RUNNER ? { running_goal: '5k', running_base_minutes: 30 } : {}),
   ...(CARDIO_DAYS ? { cardio_days_per_week: 2 } : {}),
   ...(FATLOSS ? { daily_step_target: 8000, created_at: (() => { const d = daysAgo(98); d.setHours(8, 0, 0, 0); return d.toISOString() })() } : {}),
+  // ?fatloss=bmr (the review, 11 Dec 2026): a sedentary woman held at her BMR (1,701 > 1,400), losing over 1% a week.
+  ...(FATLOSS === 'bmr' ? { gender: 'female' as const, weight_kg: 95, height_cm: 170, age: 30, activity_level: 'sedentary' as const } : {}),
   ...(FATLOSS === 'break' ? { calorie_adjustment: { trimKcal: 150, changes: 1, last: { kind: 'trim' as const, on: isoOf(daysAgo(25)) } } } : {}),
   // ?pregnant=1&due=YYYY-MM-DD (the pregnancy audit, 22 Nov 2026): the Pregnant tick and a due date, as INPUT. The plan is
   // the generator's own for her.
@@ -1356,7 +1357,7 @@ const db: Db = {
 // never anything the app derives.
 ;(window as unknown as { __seedDb?: (tables: typeof db, ctx: { profileId: string; today: string }) => void }).__seedDb?.(db, { profileId: PROFILE_ID, today })
 if (FATLOSS) {
-  const kgOn = (k: number) => FATLOSS === 'fast' ? (k <= 6 ? 79 : k >= 14 ? 81 : 80) : 80
+  const kgOn = (k: number) => FATLOSS === 'fast' ? (k <= 6 ? 79 : k >= 14 ? 81 : 80) : FATLOSS === 'bmr' ? (k <= 6 ? 94 : k >= 14 ? 96 : 95) : 80
   db.daily_metrics = Array.from({ length: 21 }, (_, k) => ({ id: `fl-m${k}`, profile_id: PROFILE_ID, date: isoOf(daysAgo(k)), weight_kg: kgOn(k), updated_at: daysAgo(k).toISOString() }))
   const skipped = (d: Date) => FATLOSS === 'logging' && (d.getDay() === 0 || d.getDay() === 6 || isoOf(d) === isoOf(daysAgo(2)))
   db.meal_events = Array.from({ length: 14 }, (_, i) => daysAgo(i + 1)).filter(d => !skipped(d)).flatMap((d, i) => (['breakfast', 'lunch', 'dinner'] as const).map(slot => ({
@@ -1751,24 +1752,17 @@ function Harness() {
   // ?fatloss=: the profile as App holds it (a fat-loss change patches it), the app's own reading of the trend, and the
   // app's own controller (fat-loss-store.ts), exactly as App builds them. Nothing here works out an offer.
   const [fatProfile, setFatProfile] = useState<UserProfile>(profile)
-  const fatProfileRef = useRef(fatProfile)
-  fatProfileRef.current = fatProfile
-  const [fatTrend, setFatTrend] = useState<FatLossReading | null>(null)
-  const [fatTick, setFatTick] = useState(0)
-  useEffect(() => {
-    if (!FATLOSS) return
-    let cancelled = false
-    void loadFatLossTrend(fatProfile, fatProfile.weight_kg, anchorNowMs()).then(r => { if (!cancelled) { setFatTrend(r); (window as unknown as { __fatLossRead?: number }).__fatLossRead = ((window as unknown as { __fatLossRead?: number }).__fatLossRead ?? 0) + 1 } })
-    return () => { cancelled = true }
-  }, [fatProfile, fatTick])
-  const fatLossController = useMemo(() => makeFatLossController({
-    profile: () => fatProfileRef.current,
-    patch: patch => setFatProfile(p => ({ ...p, ...patch })),
-    weightKg: () => fatProfileRef.current.weight_kg,
-    changed: () => setFatTick(t => t + 1),
-  }), [])
-  const [fatDeclineTick, setFatDeclineTick] = useState(0)
-  void fatDeclineTick
+  const fat = useFatLossTrend({
+    profile: FATLOSS ? fatProfile : null, weightKg: fatProfile.weight_kg, ready: !!FATLOSS, logsVersion: 0,
+    patch: patch => setFatProfile(p => ({ ...p, ...patch })), now: anchorNowMs,
+  })
+  useEffect(() => { (window as unknown as { __fatLossRead?: number }).__fatLossRead = ((window as unknown as { __fatLossRead?: number }).__fatLossRead ?? 0) + 1 }, [fat.trend])
+  // The coach's card holds an option read earlier and taps the same controller: a driver can play that tap.
+  ;(window as unknown as Record<string, unknown>).__fatLoss = { controller: fat.controller, trend: () => fat.trend, profile: () => fatProfile }
+  // The two quiets, raised through the app's own writers (red-flag.ts, fat-loss-quiet.ts), as the chat raises them.
+  ;(window as unknown as Record<string, unknown>).__quiets = { redFlag: () => import('@/lib/red-flag'), fatLoss: () => import('@/lib/fat-loss-quiet'), now: anchorNowMs }
+  // Each date's own target, as App hands it to Nutrition (nutrition-targets.ts targetsByDate).
+  const fatMacros = FATLOSS ? computeTargets(fatProfile, { latestWeightKg: fatProfile.weight_kg, today: fat.targetDay ?? undefined }) : null
   // WHAT THE SCREEN IS SHOWING RIGHT NOW, so an edit can move it. App.tsx
   // holds the same two pieces of state and updates them in the same order:
   // persist the pick, re-read the pool, then move what is on screen.
@@ -2145,15 +2139,15 @@ function Harness() {
         )}
         {activeTab === 'nutrition' && (
           <ShowNumbersContext.Provider value={!NUMBERS_OFF}>
-          <NutritionDisplay profile={FATLOSS ? fatProfile : profile} macros={driftedMacros} exercisePlan={exercisePlan}
+          <NutritionDisplay profile={FATLOSS ? fatProfile : profile} macros={FATLOSS && fatMacros ? fatMacros : driftedMacros} exercisePlan={exercisePlan}
             latestWeightKg={WEIGHIN != null ? Number(WEIGHIN) : 80} targetWeightKg={profile.weight_kg} profileId={PROFILE_ID} date={today} planCreatedAt={profile.created_at}
             pools={servablePools as never} chosen={(TOPUP || DAYMOVE ? mealDays.today?.day.chosen ?? {} : liveChosen) as never} mealTotals={liveTotals}
             avoidFoods={compileFoodDislikes(AVOID_FACTS)}
             isGeneratingMeals={regenBusy} mealRegenerateError={regenError} mealsRegeneratingAll={mealActions.regeneratingAll}
             onDismissRegenerateError={() => setRegenError(null)}
             onMealPickApplied={handleMealPickApplied as never}
-            fatLossTrend={fatTrend && !isFatLossDeclined(PROFILE_ID, fatTrend) ? fatTrend : null} fatLoss={fatLossController}
-            onFatLossDecline={() => { if (fatTrend) declineFatLoss(PROFILE_ID, fatTrend); setFatDeclineTick(t => t + 1) }}
+            fatLossTrend={fat.offer} fatLoss={fat.controller}
+            onFatLossDecline={fat.decline}
             mealRefit={refit?.needed && !refitDeclined ? refit : null}
             mealRefitError={refitError}
             onMealRefitConfirm={() => { void handleRefitConfirm() }}

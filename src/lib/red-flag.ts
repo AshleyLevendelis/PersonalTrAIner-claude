@@ -13,6 +13,7 @@
 
 import { PAUSE_WORDS } from './plan-pause'
 import { SYMPTOM_WORDS } from './symptom-words'
+import { announceQuietChanged } from './fat-loss-quiet'
 
 /** How long the coach stays quiet after a red flag. */
 const RED_FLAG_QUIET_HOURS = 48
@@ -90,4 +91,6 @@ export function readRedFlag(profileId: string | undefined): RedFlagState | null 
 
 export function writeRedFlag(profileId: string, state: RedFlagState): void {
   try { localStorage.setItem(storeKey(profileId), JSON.stringify(state)) } catch { /* the phone's reminders still read quiet_until */ }
+  // The fat-loss offer and the coach's trend facts go at once (fat-loss-quiet.ts), not on the next unrelated render.
+  announceQuietChanged()
 }

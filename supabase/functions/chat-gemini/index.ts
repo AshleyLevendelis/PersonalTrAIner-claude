@@ -15,7 +15,7 @@ import { withoutPhotoAllergenClaims, PHOTO_MAX_BASE64, PHOTO_MIME } from "../_sh
 import { withinMedicalScopeResponse } from "./medical-scope.ts";
 import { writeOpener } from "../_shared/reminder-writer.ts";
 import { voicePass } from "./voice-pass.ts";
-import { fatLossSilenced as fatLossSilencedOn, FAT_LOSS_SILENT_FLOOR } from "./fat-loss-silence.ts";
+import { fatLossSilenced as fatLossSilencedOn, fatLossQuietOn, markFatLossQuiet, FAT_LOSS_SILENT_FLOOR } from "./fat-loss-silence.ts";
 import { answerFirst } from "./answer-first.ts";
 import { assumedLine, computeMealMacros, doubtAboutLoggedMeal, type MealIngredientLine } from "../_shared/food-db.ts";
 import { readIngredientText, splitCompoundFoodLine } from "../_shared/ingredient-units.ts";
@@ -2567,6 +2567,16 @@ async function withoutFreeClaims(res: Response, request: unknown): Promise<Respo
   return new Response(JSON.stringify({ ...body, reply: fixed.reply }), { status: res.status, headers: res.headers });
 }
 
+/** A turn whose own words are in the fat-loss silence band is marked, so the phone starts its 48-hour quiet. */
+async function withFatLossQuiet(res: Response, request: unknown, asked: unknown): Promise<Response> {
+  const body = await res.clone().json().catch(() => null) as Record<string, unknown> | null;
+  if (!body || typeof body !== "object") return res;
+  const ctx = (request as { context?: { pregnant?: unknown; health_conditions?: unknown } } | null)?.context ?? {};
+  const marked = markFatLossQuiet(body, asked, { pregnant: ctx.pregnant === true, healthConditions: typeof ctx.health_conditions === "string" ? ctx.health_conditions : null });
+  if (marked === body) return res;
+  return new Response(JSON.stringify(marked), { status: res.status, headers: res.headers });
+}
+
 async function withoutPhotoClaims(res: Response): Promise<Response> {
   const body = await res.clone().json().catch(() => null) as { reply?: unknown } | null;
   if (!body || typeof body.reply !== "string") return res;
@@ -3312,7 +3322,7 @@ Deno.serve(async (req: Request) => {
   // the reply and the app's own line is said instead (_shared/photo-safety.ts). Every other turn passes untouched.
   // "MORE DETAIL" IS OFFERED LAST (the lead's safety review, 6 Dec 2026): only when no pass above changed a word of the
   // reply, and only on a question outside the medical band (more-detail.ts).
-  const res = await finishDetailButton((request as { image?: unknown } | null)?.image ? await withoutPhotoClaims(guarded) : guarded, beforeGuards, request);
+  const res = await withFatLossQuiet(await finishDetailButton((request as { image?: unknown } | null)?.image ? await withoutPhotoClaims(guarded) : guarded, beforeGuards, request), request, asked);
   if (request && (request as { placeholder_id?: unknown }).placeholder_id) {
     const job = (async () => {
       const body = await res.clone().json().catch(() => null);
@@ -3553,7 +3563,8 @@ ${context.dietary_preferences && context.dietary_preferences.length > 0 ? `- Die
 `;
 
     // THE FAT-LOSS TREND IS NOT FOR A HEALTH OR EATING-VERY-LITTLE TURN (fat-loss-silence.ts): no reading, no card.
-    const fatLossSilenced = fatLossSilencedOn(message, { pregnant: context.pregnant === true, healthConditions: typeof context.health_conditions === "string" ? context.health_conditions : null });
+    // ...and for 48 hours after one (fat_loss_quiet, the phone's record of an earlier silenced turn).
+    const fatLossSilenced = fatLossSilencedOn(message, { pregnant: context.pregnant === true, healthConditions: typeof context.health_conditions === "string" ? context.health_conditions : null }) || fatLossQuietOn(context);
     const turnFacts = `USER PROFILE:
 ${userName ? `- Name: ${userName}\n` : ''}${knownFactLines([["Age", context.profile.age, " years"], ["Gender", context.profile.gender], ["Height", context.profile.height_cm, " cm"], ["Weight", context.profile.weight_kg, " kg"], ["Activity Level", context.profile.activity_level], ["Fitness Goal", context.profile.fitness_goal]])}- Equipment Access: ${context.profile.equipment_access_described || context.profile.equipment_access || 'not recorded'}
 - Their kit: ${context.profile.kit_said || 'nothing beyond the choice above'}

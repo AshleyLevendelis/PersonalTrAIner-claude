@@ -1994,7 +1994,13 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   Nutrition and in the chat (`propose_fat_loss_change`), one reading and one controller. Silent when pregnant, under 18,
   BMI under 20, paused, after a red flag, logging under the floor, and on a health or eating-very-little chat turn (no
   new referral words: Ashley's band). `test:fat-loss-stall`, `test:fat-loss-silence`, `verify:fat-loss-stall`,
-  `docs/plans/fat-loss-stall.md`. Needs migration 20261211150000 and the `chat-gemini` deploy
+  `docs/plans/fat-loss-stall.md`. Needs migration 20261211150000 and the `chat-gemini` deploy.
+  **And after the lead's review (CSCS, the same day), every figure is the one he SEES**: a change applies to the floored
+  target and is offered only when it moves the calories after the macro split by 100+, and every button, card, line and
+  read-back quotes that figure; the tap re-reads and refuses a stale offer (one change at a time across both surfaces); a
+  health or eating-very-little chat turn quiets it for 48 hours on both surfaces, kept per phone like the red flag's; the
+  stored change is cleared off fat loss or pregnant and dated when fat loss begins ("dieting since"); each date has its
+  own target where a break covers part of a week. `test:fat-loss-review`
 
 ### His report of 10 Dec 2026, phone and watch out of step (the lead's ruling: the phone is the session, the watch its remote)
 - **One session, one clock, every change one message, applied once** (Builder W7): a round-trip clock measurement

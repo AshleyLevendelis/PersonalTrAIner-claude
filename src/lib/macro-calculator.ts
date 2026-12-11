@@ -174,17 +174,31 @@ function kcalForWeeklyRate(weightKg: number, rate: number): number {
  * back after loss ran over 1% a week); it is held to the rate ceiling and the floors like everything else.
  */
 export function fatLossTarget(tdee: number, m: BodyMetrics, opts: { trimKcal?: number } = {}): FatLossTarget {
+  // NO UPKEEP, NO FIGURE (the lead's review, 11 Dec 2026): an unknown activity level gives no upkeep, and a floor is
+  // never the answer to a missing number. The target stays what the old path gave (not a number), never `lowest`.
+  if (!Number.isFinite(tdee)) return { target: tdee, deficit: 0, floor: null, floorKcal: null }
   const bmi = m.heightCm > 0 ? m.weightKg / (m.heightCm / 100) ** 2 : Infinity
   if (m.age < ADULT_AGE) return { target: tdee, deficit: 0, floor: 'age', floorKcal: tdee }
   if (bmi < HEALTHY_BMI_FLOOR) return { target: tdee, deficit: 0, floor: 'bmi', floorKcal: tdee }
   const base = Math.min(kcalForWeeklyRate(m.weightKg, FAT_LOSS_RATE_PER_WEEK), Math.round(tdee * FAT_LOSS_MAX_SHARE_OF_UPKEEP))
-  const wanted = Math.max(0, Math.min(base + Math.round(opts.trimKcal ?? 0), kcalForWeeklyRate(m.weightKg, FAT_LOSS_RATE_CEILING_PER_WEEK)))
   const bmr = computeBMR(m)
   const lowest = Math.max(bmr, MIN_INTAKE_KCAL[m.gender])
-  const target = tdee - wanted
-  if (target >= lowest) return { target, deficit: wanted, floor: null, floorKcal: null }
-  if (lowest >= tdee) return { target: tdee, deficit: 0, floor: 'upkeep', floorKcal: tdee }
-  return { target: lowest, deficit: tdee - lowest, floor: bmr >= MIN_INTAKE_KCAL[m.gender] ? 'bmr' : 'minimum', floorKcal: lowest }
+  const floorKind: TargetFloorKind = bmr >= MIN_INTAKE_KCAL[m.gender] ? 'bmr' : 'minimum'
+  // The starting target, floored.
+  let start: FatLossTarget
+  if (tdee - base >= lowest) start = { target: tdee - base, deficit: base, floor: null, floorKcal: null }
+  else if (lowest >= tdee) start = { target: tdee, deficit: 0, floor: 'upkeep', floorKcal: tdee }
+  else start = { target: lowest, deficit: tdee - lowest, floor: floorKind, floorKcal: lowest }
+  const trim = Math.round(opts.trimKcal ?? 0)
+  if (trim === 0) return start
+  // A TRIM APPLIES TO THE FLOORED TARGET (the lead's review, 11 Dec 2026): target = clamp(start - trim, floors, upkeep),
+  // and never past 1% of body weight a week. So 150 added back to a target held at a floor really raises it by 150,
+  // where it had been added to a deficit the floor was already swallowing and changed nothing on screen.
+  const ceiling = tdee - kcalForWeeklyRate(m.weightKg, FAT_LOSS_RATE_CEILING_PER_WEEK)
+  const bottom = Math.min(tdee, Math.max(lowest, ceiling))
+  const target = Math.min(tdee, Math.max(bottom, start.target - trim))
+  const held = target === bottom && start.target - trim < bottom
+  return { target, deficit: tdee - target, floor: held && bottom === lowest && lowest < tdee ? floorKind : held && bottom === tdee ? 'upkeep' : null, floorKcal: held ? bottom : null }
 }
 
 /**
@@ -393,7 +407,10 @@ export interface MacroDerivation {
   floor: { kind: TargetFloorKind; kcal: number } | null
   /** On a fat-loss goal: the weekly loss the STARTING deficit aims at (no trim), as a share of body weight (0.005 = 0.5%). */
   aimedRatePerWeek: number | null
-  /** On a fat-loss goal: the stall trim in force (kcal a day, positive is fewer), 0 when none. */
+  /**
+   * On a fat-loss goal: what the stall trim in force changes in the calories he SEES (kcal a day, positive is fewer),
+   * after the macro split; 0 when none, or when the floors swallow it. The same figure his offer and read-back quoted.
+   */
   trimKcal: number
   /** A maintenance break is running today. */
   onBreak: boolean
@@ -434,7 +451,9 @@ export function getMacroDerivation(profile: UserProfile, opts: TargetReadOptions
     floor: fl && fl.floor ? { kind: fl.floor, kcal: fl.floorKcal ?? fl.target } : null,
     // The STARTING pace, before any trim (a trim is said on its own line where the targets are explained).
     aimedRatePerWeek: fl ? Math.round((fatLossTarget(tdee, m).deficit * 7) / KCAL_PER_KG_LOST / m.weightKg * 10000) / 10000 : null,
-    trimKcal: fl ? activeAdjustment((profile as { calorie_adjustment?: unknown }).calorie_adjustment, opts.today).trimKcal : 0,
+    trimKcal: fl && !goalRead.onBreak && activeAdjustment((profile as { calorie_adjustment?: unknown }).calorie_adjustment, opts.today).trimKcal !== 0
+      ? computeStaticMacros({ ...profile, calorie_adjustment: null } as UserProfile, m, opts).calories - target.calories
+      : 0,
     onBreak: goalRead.onBreak,
   }
 }

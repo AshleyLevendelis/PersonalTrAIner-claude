@@ -55,10 +55,30 @@ on moving meals and targets).
   `makeFatLossController`. Stored in `fitness_profiles.calorie_adjustment` (migration 20261211150000); before it runs,
   Apply says it is not switched on yet and writes nothing.
 
+## The review's fixes (the lead, 11 Dec 2026; `test:fat-loss-review`)
+
+1. A change applies to the FLOORED target: `target = clamp(floored - trim, floors, upkeep)`, so an add-back at a floor
+   really raises it. An option is offered only if it moves the calories after the macro split (carb and fat floors
+   included) by 100+; `FatLossOption.targetAfter` is that figure and every button, line, card row, coach fact, read-back
+   and the targets sheet's trim line quote it.
+2. A red flag announces itself (`fat-loss-quiet.ts` `QUIET_CHANGED`); the trend hook (`useFatLossTrend`) re-reads at once.
+3. A silenced chat turn marks the reply (`fatLossQuiet`); the phone keeps 48 hours (per phone) and sends
+   `fat_loss_quiet`, which silences the server's facts and card too.
+4. Apply re-reads at the tap (`sameOffer`): same step, same change, same figure, or nothing is written.
+5. Undo compares `adjustmentKey`s and leaves a step target he changed by hand, saying so.
+6. `adjustmentOnGoalChange` / `adjustmentOnRestart`: cleared off fat loss or pregnant, fresh and dated (`since`) on it.
+7. Failed steps read: no steps option. Unknown activity level: silent, no floor figure.
+8. `targetsByDate`: each date sized to its own target (strip, Week view, future day, list, trials, eating out); a
+   midnight re-read; the coach's split card reads today.
+9. Numbers off: no figure anywhere in the offer; a gain is "gone up".
+10. The coach gets the offer (Not now holds).
+
 ## Not built, named
 
 - A rate selector (N3's "goal-rate selector with warnings above 1%"); the rate is the default for everyone.
 - N18 steps 2, 4 and 5 (a new training block, the menstrual cycle, protein under 90%, sleep): not read by the tree.
-- "Dieting since" is the account's start date, so a goal changed to fat loss later counts from sign-up.
+- Either quiet synced across phones (each is kept on the phone that raised it).
+- The Week view's single week line still grades against today's target (each day's own row uses its own).
+- "Dieting since" falls back to the account's start for a fat-loss goal set before this change (no `since` stored).
 - Hypertrophy's flat +300 is untouched (N1's +5-15% is a separate change).
 - The coach's half is proven by source checks and the exam cases only until `chat-gemini` is deployed and the exam runs.
