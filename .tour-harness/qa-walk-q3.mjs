@@ -7,6 +7,7 @@
 //   [2] What happened Friday? said "Squat ... · 2026-09-18".
 //   [3] Log food: three slices of pizza read "Log 3 slice".
 //   [4] her own workout asked a Farmer's Walk for "reps".
+//   [5] Ravi's rest day, the coach unreachable: "what should I do today?" left out the optional walk or swim.
 // INPUTS only: who she is (the persona), which day it is, the sets she logs.
 // ---------------------------------------------------------------------------
 import { startDriver } from './driver-kit.mjs'
@@ -89,5 +90,17 @@ await clickAt(`[...document.querySelectorAll('[role=dialog] button')].find(b => 
 const box = await until(() => ev(`(() => { const i = document.querySelector('[data-name="Farmer\\'s Walk"] [data-testid="own-reps"]'); return i ? i.placeholder + '|' + i.getAttribute('aria-label') : null })()`), Boolean)
 await shoot('qa-walk-q3-own-carry')
 check('[4] the Farmer\'s Walk box asks for metres, never reps', box === "metres|Farmer's Walk set 1 metres", box)
+
+// [5] Ravi (20-30 minutes) on his rest day; the harness has no coach, so the app answers.
+await go('&persona=short&clear-storage')
+await until(() => ev(`!!document.querySelector('[data-testid="home-so-far"]')`), Boolean)
+const restLine = await ev(`document.body.innerText.match(/Rest day · optional cardio\\n([^\\n·]+)/)?.[1]?.split(' — ')[0]?.trim() ?? null`)
+check('the case binds: today is a rest day with optional cardio on Home', !!restLine, restLine)
+await ev(`location.hash = '#/tab/chat'; 1`)
+await until(() => ev(`!!document.querySelector('textarea')`), Boolean)
+await typeInto(`document.querySelector('textarea')`, 'what should I do today?')
+await clickAt(`[...document.querySelectorAll('button')].find(b => /^Send/i.test(b.getAttribute('aria-label') || ''))`)
+const answer = await until(() => ev(`(() => { const t = document.body.innerText; const i = t.lastIndexOf('Today is a rest day'); return i < 0 ? null : t.slice(i, t.indexOf('\\n', i)) })()`), Boolean)
+check('[5] the answer names Home\'s optional cardio, as optional', !!restLine && (answer ?? '').includes(`optional ${restLine} (`) && /nothing is missed/.test(answer ?? ''), answer)
 
 await finish('verify:qa-walk-q3: Session history, What happened, Log food and his own workout say what he would say')

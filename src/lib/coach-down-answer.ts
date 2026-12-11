@@ -43,6 +43,7 @@ export interface TodayForAnswer {
   focus: string
   exercises: { name: string; tier?: string | null }[]
   plannedActivity?: { activity?: string; duration?: number } | null
+  recommendedCardio?: { activity?: string; duration?: number; timing?: string; is_filler?: boolean } | null
 }
 
 /** Today's session in the plan's own words: its name and its exercises, warm-up moves left out. */
@@ -67,6 +68,14 @@ export function todayAnswer(
   }
   const act = day?.plannedActivity
   if (act?.activity) return `Today is ${act.activity}${act.duration ? `, ${act.duration} min` : ''}. It's on the Exercise tab.`
+  // A REST DAY WITH ITS OPTIONAL CARDIO (QA walk Q3, 11 Dec 2026): "what should I do today?" on Ravi's rest day said
+  // only "a rest day", while Home and Exercise showed the plan's optional 28-minute walk or swim. Said in the plan's own
+  // words, and as optional, as every other screen says it.
+  const rc = day?.recommendedCardio
+  if (rc?.activity && rc.timing === 'rest_day' && !rc.is_filler) {
+    const what = rc.activity.split(' — ')[0].trim()
+    return `Today is a rest day on your plan. If you feel like moving, there's an optional ${what}${rc.duration ? ` (${rc.duration} min)` : ''} on the Exercise tab; skip it and nothing is missed.`
+  }
   return 'Today is a rest day on your plan.'
 }
 

@@ -2,6 +2,13 @@
 
 Newest first. One line each.
 
+- [x] **QA WALK Q3, 11 DEC 2026 (batch 3).** FIXED (`test:qa-walk-q3` 25 checks, 3 more mutations caught;
+  `verify:qa-walk-q3` 8 checks, 2 more caught): (5) With the coach unreachable, "what should I do today?" on Ravi's rest
+  day answered "Today is a rest day on your plan." while Home and Exercise showed the plan's optional 28-minute walk or
+  swim. His 1 Dec "App answers it" gives today's session from the plan; the rest day's optional cardio is now named in
+  the plan's own words and as optional, the words every screen already uses ("skip it and nothing is missed"). A
+  filler and a plain rest day stay plain. Wording follows existing app copy; flagged to the lead in case Ashley wants
+  it different.
 - [x] **QA WALK Q3, 11 DEC 2026 (batch 2).** FIXED (`test:qa-walk-q3` now 23 checks, 9 more mutations caught;
   `verify:qa-walk-q3` 6 checks, 2 more caught): (3) "Log food or a drink" named more than one in the singular: "Log 3
   slice · 825 kcal", "Pizza · 3 slice" on the meal and the read-back. More than one is plural now ("3 slices", "2 large
