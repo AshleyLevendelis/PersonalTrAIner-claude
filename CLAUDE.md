@@ -1768,6 +1768,11 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   for a working set; his 27 Nov "Copy the last set" stands for later sets. **And a blank set never offers more than the
   range's top** (his live Chin-Ups report the same day: last time's 10 on a 6-8 deload): box, tick, Log set button and
   watch read one capped rule (`set-row.ts cappedAtPrescribedTop`); "last time × 10" stays a hint. `verify:reps-cap`
+- **A bodyweight lift that takes no added weight is chased to 20 reps at most** (CSCS, Builder B4's, 11 Dec 2026; or the
+  plan's own top where it prints more): with the tick logging the top and "one more rep" widening the row, a ticker had
+  climbed a rep a session without end. It NARROWS "bodyweight alone is not capped" (18 Nov) for the card's chase only;
+  the printed plan is unchanged. Past 20 the coach's answer is a harder variation, which has no card yet.
+  `test:bodyweight-progression` 4f2-4f4, sim:users B2
 
 ### His rulings of 6 Dec 2026, the coach's cost and depth (Builder E14; `docs/plans/coach-prompt-trim.md`)
 - **(A) "trim the rulebook and make sure it's cached."** The coach's rulebook (`COACH_RULES`) and its tool list are the

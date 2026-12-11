@@ -54,3 +54,39 @@ past `withWorkingLoadKg`'s clamp.
 - The printed plan's "never past the standards estimate" (his 3 Dec ruling): the card moves, the plan does not.
 - The deload's own 0.7 and the layoff bands.
 - "Too easy" → find-your-weight +10% (a test, not a step).
+
+## Results (measured 11 Dec 2026, before = `main` f879cfc with A1's scripts, after = this branch)
+
+`measure:load-progression --grid` (gap = the card's weight over what he can lift at the target reserve; "light" < 0.80):
+
+| | before | after |
+|---|---|---|
+| main lifts light after a deload | 74% | 0% |
+| a ticker's main sessions light | 91% | 32% |
+| a ticker's lifts that ever caught up | 13 of 98 | 98 of 98 |
+| top-silent main sessions light | 70% | 32% |
+| honest logger's main sessions light | 29% | 1% |
+| block offers taken | 0 | 60 |
+| accessory new at a block, first gap (L2) | 0.72 | 0.83 |
+| top-easy accessory sessions light | 61% | 40% |
+| top-silent accessory sessions light | 81% | 72% |
+| honest accessory sessions light | 42% | 24% |
+| week 2 main gap, top-easy (rpe 8) | 0.86 (1.03) | 0.83 (1.00) |
+
+`measure:session-shape`, his own week (Tue-Sat, 60-90, intermediate, two Muay Thai classes at stated effort): rows at
+2 sets 94% -> about 6%; sets a session 13 -> 15-18; warm-up 15.5 -> 11.5-12 minutes (2 minutes of overhead included).
+Grid: 45-60 advanced accessory rows at 2 sets or fewer 32% -> 12%; a cool-down offered on 86% of full-gym days,
+median 3.3 minutes. `measure:short-sessions`, 20-30: exercises a session 3.34 -> 3.47, none over the maximum.
+
+## Named residues
+
+- **20-30 sessions are still about 3.5 exercises, not 4-5**: the time cap runs before the pairing, so pairs that would
+  have saved the time are formed on what is left. Re-ordering the two passes is the next step.
+- **Low recovery at 45-60 trains the same sets**: the notch takes one exercise where the count cap binds, and at 45-60
+  it rarely does (76 -> 76 sets a week); at 60-90 it is 101 -> 86, 90+ 143 -> 122. A floor of 2 sets for low recovery
+  was tried and reverted: it put his own base week back to 15 of 19 rows at 2 sets.
+- **Top-silent accessories stay light (72%)**: a lifter who never types and never answers the effort question gives
+  the app nothing past the tick; the tick now logs the top, which is the most the card can read from it.
+- **The bodyweight chase stops at 20** (or the plan's own top) on a lift that takes no added weight: a tick logging the
+  top and the row widening to the target had a ticker climbing a rep a session (sim:users B2). Past 20, a harder
+  variation is the coach's answer and the app has no card for it yet.
