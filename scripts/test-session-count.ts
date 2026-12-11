@@ -131,9 +131,10 @@ console.log('\n3. Every place that says "Done" says the count')
   // week's own cell — the M39 "one count" rule, tighter than before.
   check('Home: the Done panel shows the shared count, "N/M" sets',
     /const shared = sessionSetCount\(todayCell\?\.session, todayCell\?\.workingLogs\)/.test(home)
-    && /\{setsLogged\}\/\{setsPlanned\}/.test(home))
+    // A planned round session ended early says its rounds there instead (11 Dec 2026); the sets count is the same one.
+    && /`\$\{setsLogged\}\/\$\{setsPlanned\} sets`/.test(home))
   const panel = code('src/components/exercise/TodayPanel.tsx')
-  check('Exercise\'s finished bar uses the shared count for today', /const finishedShort = shortOfPlan\(sessionSetCount\(todayCell\?\.session, todayCell\?\.workingLogs\)\)/.test(panel) && /finishedShort \? `Done · \$\{finishedShort\}`/.test(panel))
+  check('Exercise\'s finished bar uses the shared count for today', /const finishedShort = dayShortOfPlan\(todayCell\?\.session, todayCell\?\.workingLogs, todayCell\?\.cardioLogs\)/.test(panel) && /finishedShort \? `Done · \$\{finishedShort\}`/.test(panel))
   for (const f of ['src/components/HomeWeekStrip.tsx', 'src/components/exercise/WeekContextRow.tsx']) {
     check(`${f.split('/').pop()} speaks each cell through dayLabel(d), which carries the count`, /aria-label=\{dayLabel\(d\)\}/.test(code(f)))
   }
