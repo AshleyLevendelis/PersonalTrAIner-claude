@@ -219,7 +219,7 @@ async function build(live: PlanUpdateLive, context: Awaited<ReturnType<PlanUpdat
   const cautious = constraintProfile(live.profile, context.constraints)
   const eased = (weekNumber: number) => cautious !== live.profile && !!context.constrainedUntil
     && (next.find(w => w.week_number === weekNumber)?.days ?? []).some(d => { const dt = planDayDate(live.planCreatedAt, weekNumber, d.day); return !!dt && dt >= live.today && dt <= context.constrainedUntil! })
-  const { weeks, arrived } = await keepHisLifts(plan, next, regenerated, { liveWeek: live.liveWeek, exclusions: live.exclusions, profileFor: w => (eased(w) ? cautious : live.profile) })
+  const { weeks, arrived } = await keepHisLifts(plan, next, regenerated, { liveWeek: live.liveWeek, exclusions: live.exclusions, planCreatedAt: live.planCreatedAt, profileFor: w => (eased(w) ? cautious : live.profile) })
   next = stampEngineVersion(weeks, ahead, regenerated)
 
   const changed: Built['changed'] = []

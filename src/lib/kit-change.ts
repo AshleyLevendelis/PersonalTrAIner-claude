@@ -225,7 +225,7 @@ export async function planKitChange(params: KitChangeParams): Promise<KitChangeP
     const fresh = await rebuildAgainstProfile(profileAfter, exclusions, mesocycle, [...new Set(targetDays.map(d => d.weekNumber))], windowed, seedKey)
     // ONLY WHAT IS NO LONGER POSSIBLE CHANGES (keep-his-lifts.ts; the lead's CSCS ruling, 11 Dec 2026).
     const { keepAfterRebuild } = await import('./keep-his-lifts')
-    next = await keepAfterRebuild(mesocycle, fresh, { liveWeek: Math.min(...targetDays.map(d => d.weekNumber)), exclusions, profileFor: () => profileAfter })
+    next = await keepAfterRebuild(mesocycle, fresh, { liveWeek: Math.min(...targetDays.map(d => d.weekNumber)), exclusions, profileFor: () => profileAfter, planCreatedAt: context.calendar.planCreatedAt })
   }
 
   // A WARM-UP IS PART OF THE PLAN TOO. A day none of whose exercises needed the

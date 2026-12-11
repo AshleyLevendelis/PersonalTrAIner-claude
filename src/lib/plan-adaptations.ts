@@ -547,7 +547,7 @@ export async function rebuildForInjury(params: RebuildForInjuryParams): Promise<
   // ONLY WHAT LOADS THAT JOINT CHANGES (keep-his-lifts.ts; the lead's CSCS ruling, 11 Dec 2026): the fresh plan gives
   // the shape and the rehab drill, his lifts go back in wherever they still suit the injured profile.
   const { keepAfterRebuild } = await import('./keep-his-lifts')
-  return keepAfterRebuild(mesocycle, fresh, { liveWeek: weekNumbers.length > 0 ? Math.min(...weekNumbers) : 1, exclusions, profileFor: () => injuredProfile })
+  return keepAfterRebuild(mesocycle, fresh, { liveWeek: weekNumbers.length > 0 ? Math.min(...weekNumbers) : 1, exclusions, profileFor: () => injuredProfile, planCreatedAt: context.calendar.planCreatedAt })
 }
 
 /**

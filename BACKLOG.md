@@ -2,6 +2,16 @@
 
 Newest first. One line each.
 
+- [x] **SAFETY FIX TO "A REBUILD KEEPS HIS EXERCISES", 11 DEC 2026 (Builder U5, found by me building the due-date
+  rebuild).** The keep pass asked only the exercise pool whether a lift was still his to do, and the pool does not hold
+  the late-pregnancy swaps: generation applies those per block, by the block's dates (from 28 weeks, or with no due
+  date). So on a pregnant plan a rebuild that keeps lifts put split-stance and face-down work back into late blocks:
+  MEASURED on the gate's fixture at 30 weeks, Dumbbell Lateral Lunge and Dumbbell Reverse Lunge back into weeks 2-7.
+  Fixed in `keep-his-lifts.ts`: a lift in `PREGNANCY_LATE_EXCLUDED` (or a near-copy of one) is not kept in a block whose
+  last day reaches the late rules, the same test generation uses; every road passes the plan's start so the dates are
+  known (without it a pregnant plan is treated as late throughout, the safe side). `test:rebuild-keeps-lifts` 36 (the
+  guard removed: caught, the lunges listed); an early pregnancy whose plan ends before 28 weeks keeps them. It was on the
+  branch only (732b8d5), never on `main`.
 - [x] **A REBUILD KEEPS HIS EXERCISES, 11 DEC 2026 (Builder U5; the lead's CSCS ruling).** WAS: every rebuild regenerated
   from the profile and re-picked the whole plan. MEASURED on a seeded 4-day bodybuilding plan, sessions ahead from week 2:
   moving Friday to Saturday (the same four days) put 172 lifts into sessions that did not have them; ticking Shoulders,

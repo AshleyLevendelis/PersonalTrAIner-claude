@@ -22,6 +22,7 @@ import { isMainLiftSlot } from '../src/lib/mesocycle-edit'
 import { getExerciseEntry, isRehabOnly } from '../src/lib/exercise-db'
 import { isMovementPrepRow } from '../src/lib/session-duration'
 import { keepHisLifts } from '../src/lib/keep-his-lifts'
+import { PREGNANCY_LATE_EXCLUDED } from '../src/lib/pregnancy-rules'
 import type { MesocycleWeek, UserProfile, WorkoutDay } from '../src/lib/types'
 
 let failures = 0
@@ -180,6 +181,21 @@ async function main() {
     check('...his old rehab drill never stands in for an ordinary lift, even while the knee is still sore', getConstrainedPool(knees, [], { skipStyle: true }).some(e => lower(e.name) === lower(drill.name)) && !(await run(drill, ordinary, knees)).includes(drill.name))
   }
 
+  console.log('\n2d. Pregnant, 30 weeks: a rebuild never brings a late-pregnancy move back (a hard stop)')
+  {
+    // His plan was made before (not pregnant); she is now 30 weeks by her due date. Days change: a keep rebuild.
+    const late = (n: string) => { const e = getExerciseEntry(n); return PREGNANCY_LATE_EXCLUDED.has(n) || (!!e?.parent && PREGNANCY_LATE_EXCLUDED.has(e.parent)) }
+    const pregnant = withDays({ ...sam, gender: 'female', health_conditions: ['pregnancy'], due_date: '2027-02-01' } as UserProfile, ['Monday', 'Wednesday', 'Thursday', 'Saturday'])
+    const kept = await rebuild(pregnant)
+    const lateAhead = (weeks: MesocycleWeek[]) => weeks.filter(w => w.week_number >= LIVE).flatMap(w => w.days.flatMap(d => d.exercises.filter(e => late(e.name)).map(e => `${w.week_number} ${d.day} ${e.name}`)))
+    check('the fixture binds: his plan ahead holds late-pregnancy moves', lateAhead(plan).length > 0, lateAhead(plan).length)
+    check('kept: none of them comes back into her weeks', lateAhead(kept).length === 0, lateAhead(kept).slice(0, 6))
+    // ...while a pregnancy that does not reach 28 weeks inside the plan keeps them (the rule is the weeks, not the tick).
+    const early = withDays({ ...sam, gender: 'female', health_conditions: ['pregnancy'], due_date: '2027-09-30' } as UserProfile, ['Monday', 'Wednesday', 'Thursday', 'Saturday'])
+    const keptEarly = await rebuild(early)
+    check('...and an early pregnancy (the plan ends before 28 weeks) keeps those of his still allowed', lateAhead(keptEarly).length > 0, lateAhead(keptEarly).length)
+  }
+
   console.log('\n3. Kit: full gym to dumbbells at home')
   {
     const home = { ...sam, equipment_access: 'home_dumbbells' } as UserProfile
@@ -239,7 +255,7 @@ async function main() {
   console.log('\n7. Every road is wired')
   {
     const inval = strip(readFileSync('src/lib/plan-invalidation.ts', 'utf8'))
-    check('the shared rebuild keeps his lifts unless told not to', /if \(opts\.keep !== false\)/.test(inval) && /keepAfterRebuild\(mesocycle, fresh, \{ liveWeek: currentWeek, exclusions, profileFor, before: opts\.before \}\)/.test(inval))
+    check('the shared rebuild keeps his lifts unless told not to', /if \(opts\.keep !== false\)/.test(inval) && /keepAfterRebuild\(mesocycle, fresh, \{ liveWeek: currentWeek, exclusions, profileFor, before: opts\.before, planCreatedAt: context\.calendar\.planCreatedAt \}\)/.test(inval))
     const app = strip(readFileSync('src/App.tsx', 'utf8'))
     check('Profile\'s offer and its card read the same rule for the change that raised them', (app.match(/\.\.\.rebuildKeepFor\((?:p|profile), (?:cause|planInvalidation)\)/g) ?? []).length === 2 && /rebuildPlanFrom\(profile, rebuildPreview\?\.seedKey, planInvalidation\)/.test(app))
     const exec = strip(readFileSync('src/lib/pending-action-executor.ts', 'utf8'))
@@ -248,7 +264,7 @@ async function main() {
     const chat = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
     check('...and the coach\'s card reads the same rule as its confirm', /keep: rebuildKeepsLifts\(kind === 'propose_style_change' \? 'training_style' : kind === 'propose_goal_change' \? 'fitness_goal' : null\)/.test(chat))
     const kit = strip(readFileSync('src/lib/kit-change.ts', 'utf8'))
-    check('the kit list\'s rebuild keeps them (only what is no longer possible changes)', /next = await keepAfterRebuild\(mesocycle, fresh, \{[^}]*profileFor: \(\) => profileAfter \}\)/.test(kit))
+    check('the kit list\'s rebuild keeps them (only what is no longer possible changes)', /next = await keepAfterRebuild\(mesocycle, fresh, \{[^}]*profileFor: \(\) => profileAfter, planCreatedAt: context\.calendar\.planCreatedAt \}\)/.test(kit))
     const ceiling = strip(readFileSync('src/lib/ceiling-reconcile.ts', 'utf8'))
     check('...and a stated weight limit re-prices without re-picking', /const rebuilt = await keepAfterRebuild\(mesocycle, fresh, /.test(ceiling))
     const update = strip(readFileSync('src/lib/plan-update.ts', 'utf8'))
