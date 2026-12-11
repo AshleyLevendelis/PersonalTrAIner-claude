@@ -18,6 +18,7 @@ import { heldAroundLine } from '../src/lib/coach-voice'
 import type { PoolOption } from '../src/lib/meal-generation'
 import type { MealSlotName } from '../src/lib/meal-store'
 import { readFileSync, readdirSync, statSync } from 'fs'
+import { healthConditionLine, HEALTH_CONDITION_OPTIONS } from '../src/lib/health-conditions'
 import { join } from 'path'
 
 let failures = 0
@@ -142,6 +143,16 @@ check('every call names the date it is asked about (none falls back to the phone
 // THE DETECTOR FIRES on the shape that shipped.
 const shipped = "getActiveMesocycleWeek(createdAt, undefined, mesocycle.length || 4)"
 check('...and it fires on the call that shipped', /getActiveMesocycleWeek\([^,]+,\s*undefined\s*,/.test(shipped))
+
+// ---------------------------------------------------------------------------
+console.log('\n[6] THE GP LINE READS AS A SENTENCE FOR EVERY CONDITION')
+// Profile's Injuries & health with Pregnant ticked said "With pregnant, check with your midwife or GP".
+const gp = (c: string[]) => healthConditionLine(c)
+check('pregnant: "With a pregnancy, check with your midwife or GP"', gp(['pregnancy']).startsWith('With a pregnancy, check with your midwife or GP'), gp(['pregnancy']))
+check('blood thinners: "With blood thinners, check with your GP"', gp(['blood_thinners']).startsWith('With blood thinners, check with your GP'), gp(['blood_thinners']))
+check('two: "With high blood pressure and a pregnancy, ..."', gp(['high_blood_pressure', 'pregnancy']).startsWith('With high blood pressure and a pregnancy, check with your midwife or GP'), gp(['high_blood_pressure', 'pregnancy']))
+const bad = HEALTH_CONDITION_OPTIONS.map(o => gp([o.value])).filter(l => /^With (pregnant|on |an? \w+ an?)\b/i.test(l))
+check('no condition reads "With pregnant" or "With on ..."', bad.length === 0, bad)
 
 console.log(`\n${ran} checks ran.`)
 if (failures > 0) { console.log(`qa-walk-q2: ${failures} FAILED`); process.exit(1) }
