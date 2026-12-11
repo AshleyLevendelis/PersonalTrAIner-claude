@@ -252,14 +252,27 @@ Newest first. One line each.
   of 96 grid plans); the fallback search skips it (`test:lower-mains-alternate` §4). A sore hip now "wipes" the
   isolation_hip pattern, which holds only the two hip machines, excluded for a sore hip before the retag too (gate
   amended, every leg-day pattern still held). A four-day upper/lower week has one carry day now, so frozen-weeks' carry
-  checks sweep six-day weeks as well, or no carry reaches the cap. (e) sim:users P4 10.5% -> 6.5% of 400 (a never-logged lift's deload is the week
+  checks sweep six-day weeks as well, or no carry reaches the cap. QA WALKER Q2 (the lead, same day): (B) Profile's
+  schedule saved and asked to rebuild on every tap, so Friday to Saturday asked twice and the first question covered
+  the second tap; taps now change a draft, saved together with one offer on "Save days" or on leaving the sheet
+  (`verify:profile-fixes` §12, 2/2 mutations). (E) a testing-week lift with every working set logged still read "Find
+  your weight this week… START HERE · Set 1 · start at ~70kg"; those go once the sets are in
+  (`verify:calibration-search` 16a-16c, 1/1). (F, CSCS mine) a 20-30 minute four-day hypertrophy week had about 4 chest
+  and 6 back sets against 15 legs, with a carry in the lower day's three or four places: a hypertrophy week's squat day
+  is "Squat & Legs", its carry place a chest press (where chest sits below back past the 1:1.25 band) or a row, paired
+  with the squat as a non-competing pair; a fat-loss week carries on one day at most; conditioning and functional keep
+  theirs; a six-day upper/lower week alternates (an upper pull day replaces the half-lower Pull & Hinge). Measured,
+  20-30 four-day upper/lower: chest 4 -> 6, push 7 -> 9, pull 6.5 -> 9.5, legs 15 -> 12; six-day: legs 24.8 -> 21. The
+  scorer gains `short_hypertrophy_upper_starved` and `carries_more_than_goal_needs` (new, so no before-counts), and
+  `test:lower-mains-alternate` §5 walks every split for both (7/7 mutations). NAMED, not built: an upper/lower week's
+  chest is still one press slot at 30-60 minutes (6-7 sets a week); a true mixed upper day would fix it. (e) sim:users P4 10.5% -> 6.5% of 400 (a never-logged lift's deload is the week
   before's first-session price x 0.7). NOT MINE, traced: B2's breaches are targets inside the plan's own printed range
   (core drills printed 18-23 to 20-25, his 18 Nov "bodyweight alone not capped"); P9's are other rules overriding "Too
   easy" correctly (late-pregnancy holds, a prescribed set short of the range, a lift away two weeks, Hard twice). P4
   residue: late-pregnancy holds (the card before held under what he lifted) and small cable stacks, not fully traced.
   COST, named: T1 takes recovery_volume_not_reduced 403 -> 476 of 9,216 (low weeks keep more lifts); S6 means the
   testing week moves week 2 at most 5% (upper) or 10% (lower compound) over the heaviest tested set, one step barred.
-  Gates: `test:progression-rules` (61), `test:low-recovery-trim` (new, 14), `test:lower-mains-alternate` (new, 7),
+  Gates: `test:progression-rules` (61), `test:low-recovery-trim` (new, 14), `test:lower-mains-alternate` (new, 13),
   `test:session-shape-rules` (54), `test:set-nudge` (32), `test:testing-week-both-ways` (40), `test:add-sport` (19),
   `test:calibration-search`, `test:exercise-dose`, `test:lift-effort`, `verify:load-session` C4-C5. Mutations: 36 + 3 +
   8 + 2 + 8 + 2 (the fallback) + 1 (the carry cap) + 1 (hip wipe), all caught but M4 (no-age single peak: equivalent, the second-highest peak is undefined anyway) and M6

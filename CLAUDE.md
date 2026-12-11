@@ -218,7 +218,13 @@ facts: re-measure before acting on one, correct it here when it is wrong.
   six days leads its second lower day with a hinge ("Hinge & Legs"), and the scorer flags a week whose lower main lifts
   are all one pattern (`lower_mains_not_alternated`, new: Selection scores on such weeks are not comparable across it);
   a swap keeps the same movement (substitution group) above the same tier; hip abduction and adduction are
-  `isolation_hip`, never a hinge. `test:lower-mains-alternate`, `test:progression-rules` §10
+  `isolation_hip`, never a hinge. `test:lower-mains-alternate`, `test:progression-rules` §10. **And (Q2, the same day)**:
+  a hypertrophy week's squat day trades its carry for a chest press or a row ("Squat & Legs"), a fat-loss week carries on
+  one day at most, conditioning and functional keep theirs, and a six-day upper/lower week alternates; the scorer flags
+  a short hypertrophy week starving chest or back (`short_hypertrophy_upper_starved`, new) and extra carry days
+  (`carries_more_than_goal_needs`, new); Profile's schedule asks to rebuild once, when the sheet is done; a testing-week
+  lift with its sets logged drops its find-your-weight words. `test:lower-mains-alternate` §5, `verify:profile-fixes`
+  §12, `verify:calibration-search` 16
 - **The session: his same words, 11 Dec 2026** (CSCS the rulebook's T2/T3/T6/T14/T16): a sport costs a notch of
   recovery only when HARD (stated effort 0.7+, or combat more than twice a week; it replaces the 6 Sep "2+ sessions"
   rule); the scorer's low-recovery time exemption is gone (**time scores for low recovery before 11 Dec are not

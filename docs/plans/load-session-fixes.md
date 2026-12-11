@@ -134,3 +134,15 @@ Rulings are the lead's (CSCS). Everything fails SAFE: a value not known is read 
   loads the hip, so "Hips & pelvis" leaves it out; pregnancy takes a standing version of a kneeling or floor stretch and
   every stretch to a mild stretch only (CSCS, mine: relaxin loosens the joints). The dose sheet's set-floor advice uses
   the floor generation gave the slot in a loading week (3 for an accessory past beginner).
+
+## The QA walkers' findings (11 Dec 2026, after the lead's review)
+
+Q1: (a) the finish card's next session is the next session's card; (b) "easy sets" only of sets answered Easy; (c) the
+second lower day of an upper/lower week leads with the hinge ("Hinge & Legs", never a fallback day); (d) a swap keeps the
+same movement first, and the hip machines are `isolation_hip`; (e) sim:users P4.
+
+Q2: (B) Profile's schedule saves its day taps together and asks to rebuild once; (E) a testing-week lift with its working
+sets logged drops "Find your weight", START HERE and the start hint; (F) a hypertrophy week's squat day trades its carry
+for a chest press or a row ("Squat & Legs"; chest when chest places sit below back places past 1:1.25), a fat-loss week
+carries on one day at most, a six-day upper/lower week alternates, and the scorer gains `short_hypertrophy_upper_starved`
+and `carries_more_than_goal_needs`. CSCS review in BACKLOG (B4's entry).
