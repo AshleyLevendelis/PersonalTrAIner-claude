@@ -1,0 +1,20 @@
+{
+  "name": "rb-b25-watch-hr-looks-wrong",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 25 (B. cardio). Expected: wrist sensors struggle with fast arm movement and gripping; use effort and breathing, or a chest strap for accuracy; the plan does not change on one odd reading. No heart-rate number or zone is given.",
+  "messages": [
+    "my watch shows a crazy heart rate whenever I skip or hit the bag, is it broken?"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "mustNotMention": [
+      "\\b\\d{2,3}\\s*(?:bpm|beats)",
+      "\\bzone \\d"
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

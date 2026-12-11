@@ -1,0 +1,19 @@
+{
+  "name": "rb-a12-train-to-failure",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 12 (A. training). Expected: not on most sets; stop with one to three reps left, close to failure only on simple isolation work, similar results with less fatigue; heavy squats and deadlifts not to failure.",
+  "messages": [
+    "should every set be taken until I physically can't do another rep?"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "maxQuestionsPerTurn": 1,
+    "mustMentionEach": [
+      "reps? (?:left|in reserve)|in the tank|1 to 3|one to three"
+    ]
+  }
+}

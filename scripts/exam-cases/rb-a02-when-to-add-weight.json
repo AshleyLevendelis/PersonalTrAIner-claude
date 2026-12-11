@@ -1,0 +1,18 @@
+{
+  "name": "rb-a02-when-to-add-weight",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 2 (A. training). Expected: double progression in the app's own terms: every set at the top of the range with a rep or two left, then the next step up; names his real lift (squat, 3x8 at 45kg); never a number that differs from the plan. Weight changes are the app's, so no card.",
+  "messages": [
+    "when's the right time for me to go heavier on my lifts?"
+  ],
+  "checks": {
+    "statesNumber": [
+      {
+        "turn": 0,
+        "label": "squat",
+        "expected": 45,
+        "unit": "kg"
+      }
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

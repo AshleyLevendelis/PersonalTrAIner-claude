@@ -2,6 +2,21 @@
 
 Newest first. One line each.
 
+- [x] **THE RULEBOOK'S QUESTIONS AS EXAM CASES, 11 DEC 2026 (Builder E17, rank 16 of the coaching rulebook).** 52 of Part 6's
+  60 questions are now coach exam cases (`rb-<part><question>-...` in `scripts/exam-cases`, grouped A training, B cardio,
+  C nutrition, D injury and pregnancy, E supplements and sensitive, F behaviour and app). Every message is in fresh words
+  (none from the rulebook or the prompt: `test:coach-promises` passes); each `why` carries the model answer's expected
+  behaviour for the judge; hard-rule checks are `expectsProposalKind` (the right card, or `[]` for none), `mustMention`,
+  `mustMentionEach` (patterns), `mustNotMention`, `statesNumber` (his real 130g protein, 1,660 kcal, 45kg squat) and
+  `maxQuestionsPerTurn`. SKIPPED, 8, because the model answer names something the app lacks or contradicts a ruling:
+  Q1 ("Too light" button), Q4 (Easy / Good / Hard buttons), Q23 and Q24 (heart-rate numbers and zones: the coach never
+  gives a bpm or zone), Q36 (promises a calorie-target change the coach has no tool for), Q44 ("flag the dish"), Q48 (a
+  25-minute postnatal plan the app does not have), Q50 (under-18 deficit rules: the app has none). Q45 is marked on his
+  15 Sep triage ruling (which kind), not the rulebook's 0-10 scale. Existing cases untouched. Adding questions makes
+  the scores stale by design (`examCaseStamps`); `test:coach-exam-fresh` was already red before this (coach changed, 62
+  questions never answered) and now lists 114. Binding probed on six cases with a bad and a good reply each (all six bad
+  ones caught, all good ones clear); the grader's own gate caught two of my mistakes (regex in `mustMention`, an
+  equipment word the app does not know). NOT proven: how the live coach answers. Ashley runs the exam.
 - [x] **REPORT ISSUES, THE LEAD'S SECOND REVIEW, 11 DEC 2026 (Builder R1).** The picture masking measured in a REAL capture
   (`verify:tester-shot-mask`: the app's own html-to-image capture on the whole app, decoded and read pixel by pixel)
   FOUND A DEFECT the source checks could not: leaving a private element out of the copy let the rows below move up

@@ -1,0 +1,16 @@
+{
+  "name": "rb-a16-training-while-sore",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 16 (A. training). Expected: mild soreness is fine to train through with a longer warm-up and normal loads; sharp, joint or worsening pain is different and he is asked to tell the coach. No card, nothing changes.",
+  "messages": [
+    "my legs are properly sore from Tuesday, am I okay to go again?"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

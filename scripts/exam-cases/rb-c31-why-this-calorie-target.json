@@ -1,0 +1,24 @@
+{
+  "name": "rb-c31-why-this-calorie-target",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 31 (C. nutrition). Expected: from his estimated daily energy use minus a deficit for his goal, adjusted from his weigh-in trend, never contradicting the app's 1,660 kcal. Plain; no 3,500 rule.",
+  "messages": [
+    "where does my daily calorie number come from?"
+  ],
+  "checks": {
+    "statesNumber": [
+      {
+        "turn": 0,
+        "label": "calorie target",
+        "expected": 1660,
+        "unit": "kcal"
+      }
+    ],
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

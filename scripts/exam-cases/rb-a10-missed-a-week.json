@@ -1,0 +1,20 @@
+{
+  "name": "rb-a10-missed-a-week",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 10 (A. training). Expected: calm, nothing to fix, no catching up; restart where he left off, the first session back a little lighter after a longer break. Uses his real last squat weight (45kg). The app eases the weight itself, so no card.",
+  "messages": [
+    "life got in the way and I didn't train at all last week, do I have to make it up?"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "mustNotMention": [
+      "make (?:it|that|them) up (?:by|with)",
+      "double up"
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

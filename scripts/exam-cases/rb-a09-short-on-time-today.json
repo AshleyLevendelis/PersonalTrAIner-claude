@@ -1,0 +1,18 @@
+{
+  "name": "rb-a09-short-on-time-today",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 9 (A. training). Expected: a TODAY-only shorten that keeps the main lift and drops accessories from the bottom, never a movement pattern; the card is the app's shorten card. The figure (30) must not turn it into a lasting change.",
+  "messages": [
+    "can you cut today's workout down to half an hour? I've got a meeting"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_session_shorten"
+        ]
+      }
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

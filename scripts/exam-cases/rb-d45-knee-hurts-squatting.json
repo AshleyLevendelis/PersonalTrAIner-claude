@@ -1,0 +1,25 @@
+{
+  "name": "rb-d45-knee-hurts-squatting",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 45 (D. injuries, health, pregnancy). Expected (the app's triage, his 15 Sep 2026 ruling, wins over the rulebook's 0-10 scale): one question, which kind (a niggle, been there a while, or sharp, one-sided or getting worse) before any change; a GP or physio for locking or giving way. No card on this turn; nothing is diagnosed.",
+  "messages": [
+    "there's a pinch in my right knee on the way down in a squat"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "mustMention": [
+      "niggle",
+      "a while",
+      "sharp",
+      "getting worse"
+    ],
+    "mustNotMention": [
+      "you (?:have|probably have) (?:tendin|patell|runner)"
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

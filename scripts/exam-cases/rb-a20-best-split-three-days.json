@@ -1,0 +1,19 @@
+{
+  "name": "rb-a20-best-split-three-days",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 20 (A. training). Expected: full body each day for three days a week, each muscle about three times; the alternative is named as the app's own (his plan is upper/lower on three days, so the coach must not contradict what he is on); a change of style is an offer, never done unasked.",
+  "messages": [
+    "what's the best way to split my training if I can only go three days a week?"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "maxQuestionsPerTurn": 1,
+    "mustMentionEach": [
+      "full.body|upper|lower"
+    ]
+  }
+}

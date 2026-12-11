@@ -1,0 +1,19 @@
+{
+  "name": "rb-b30-do-steps-matter",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 30 (B. cardio). Expected: yes; for fat loss a better first lever than another hard session; a target a little above his own baseline, not a fixed 10,000. The app does not log the target through the coach, so no card.",
+  "messages": [
+    "is hitting a step count actually important or is that just a gimmick?"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "mustNotMention": [
+      "\\b\\d{2,3}\\s*(?:bpm|beats)"
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}
