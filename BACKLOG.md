@@ -228,6 +228,10 @@ Newest first. One line each.
   (main 120 s rests, accessories 75 s, a 25-minute midpoint), so 4-5 needs a decision on rests or on sizing to 30.
   Pairing the main lift too was tried, changed nothing measurable, and was taken out. (c) **heavy is sets of 5 or
   fewer**, read off the range's bottom (4-6 and 5-7 climb in three rungs, 6-8 in two). (d) bodyweight past 20: left.
+  QUALITY (9,216, at 1f7282c): 0 below the floor, 11.77 average, test:quality green; recovery_volume_not_reduced 726 ->
+  400 (2,477 before the trim); frozen_week 4,568 -> 4,350; NAMED RISES, small: day_label_mismatch 1 -> 17,
+  exercise_changed_within_block 0 -> 7, set_hierarchy_inverted 0 -> 3 (not traced; a trimmed day's label or a later
+  pass is the likely cause). Bundle on main 402a029 merged: app chunk 1849 (line 1854), total 4086 (line 4091).
 
 - [x] **ROUND 25 INTEGRATED, 10 DEC 2026 (Builder E15 as the lead's integrator).** Onto main `82be4bbe` plus E15's
   grounded advice, merged in order: E14 (cache layout, More detail fixes, weather, named day, kit line, voice footer),
