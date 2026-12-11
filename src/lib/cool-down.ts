@@ -91,7 +91,9 @@ export function coolDownFor(
     .filter(s => s && !s.joints.some(j => sore.has(j)))
     .slice(0, want)
   if (stretches.length === 0 && !hot) return null
-  const items: CoolDownItem[] = [...(hot ? [EASY_MOVEMENT] : []), ...stretches.map(s => ({ name: s.name, prescription: s.prescription, seconds: s.seconds }))]
+  // Easy movement alone (a hard day that worked nothing it has a stretch for) is three minutes, the cool-down's floor.
+  const walk = stretches.length === 0 ? { ...EASY_MOVEMENT, prescription: '3 min, until your breathing settles', seconds: 180 } : EASY_MOVEMENT
+  const items: CoolDownItem[] = [...(hot ? [walk] : []), ...stretches.map(s => ({ name: s.name, prescription: s.prescription, seconds: s.seconds }))]
   const totalSeconds = items.reduce((n, i) => n + i.seconds, 0)
   // THE FIRST THING A TIGHT DAY DROPS: offered only inside the session's own maximum.
   const duration = profile.session_duration_preference ?? '45-60'

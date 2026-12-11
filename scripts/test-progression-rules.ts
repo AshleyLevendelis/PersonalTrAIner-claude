@@ -27,6 +27,7 @@ const { withRepsTarget } = await import('../src/lib/todays-card-weights')
 const { checkForBeatTargetOffer } = await import('../src/lib/beat-target-offer')
 const { getExerciseId } = await import('../src/lib/exercise-db')
 const { EFFORT_RPE } = await import('../src/lib/lift-effort')
+import type { MesocycleWeek } from '../src/lib/types'
 
 const base = { lastWeightKg: 100, stepKg: 2.5, reps: [10, 10, 10], low: 8, high: 10, todayHigh: 10, effort: null, exposures: 5, lowerBodyCompound: false, noCatchUp: false } as const
 
@@ -128,6 +129,39 @@ console.log('\n[6] The block offer reads the last block\'s LOADING sessions (L6)
     ...log('2026-09-21', [[95, 10], [95, 10], [95, 10]]), ...log('2026-09-28', [[65, 10], [65, 10]]))
   const offer = await checkForBeatTargetOffer({ profileId: 'p1', mesocycle: meso, planCreatedAt, now: new Date('2026-10-05T12:00:00Z') })
   check('6a. block 2 opens with the offer: the last loading session (95 x 10), never the deload\'s 65', offer != null && offer.payload.liftedKg >= 95 && offer.payload.plannedKg === 85, offer?.payload)
+}
+
+console.log('\n[7] Never above the range, and a bodyweight lift outgrown before a deload moves on (his Chin-Ups report, 11 Dec)')
+{
+  const { cappedAtPrescribedTop } = await import('../src/lib/set-row')
+  check('7a. last time\'s 10 on a 6-8 offers 8, never 10', cappedAtPrescribedTop('10', '6-8') === '8')
+  check('7b. ...a count inside the range stands; a time or an unranged label is left alone', cappedAtPrescribedTop('7', '6-8') === '7' && cappedAtPrescribedTop('60', '30-45s') === '60' && cappedAtPrescribedTop('10', '8') === '8')
+  const { readFileSync } = await import('node:fs')
+  const grid = readFileSync('src/components/exercise/SetGrid.tsx', 'utf8')
+  const blank = grid.slice(grid.indexOf('const blankRepsFor = '), grid.indexOf('const drivingGhostFor = '))
+  check('7c. the box, its tick, the Log set button and the watch read ONE capped rule (blankRepsFor caps last time)', /cappedAtPrescribedTop\(String\(ghost\.reps_completed\), prescribedReps\)/.test(blank) && /data-next-reps=\{[^}]*blankRepsFor\(ref\)/.test(grid))
+  // THE CARD, through the real function: Chin-Ups 6-8 every week; 10, 10 in block 1's last loading week; the deload; today
+  // block 2's first week. Today must move on (a belt offered or more reps), never "aim for 8" again.
+  const { todaysCardWeights } = await import('../src/lib/todays-card-weights')
+  rows.length = 0
+  const CHIN = 'Chin-Ups'
+  const cid = getExerciseId(CHIN)
+  const created = '2026-09-07T08:00:00Z'
+  const slot = { id: cid, name: CHIN, sets: 2, reps: '6-8', rest: '120s', tier: 'tier_2_secondary' }
+  const wk = (n: number, deload: boolean) => ({ week_number: n, block_number: Math.ceil(n / 4), week_in_block: ((n - 1) % 4) + 1, is_deload: deload, phase_label: 'Hypertrophy', days: [{ day: 'Monday', focus: 'Pull', exercises: [{ ...slot }] }] })
+  const meso = [1, 2, 3, 4, 5, 6, 7, 8].map(n => wk(n, n % 4 === 0)) as never as MesocycleWeek[]
+  const bw = (date: string, reps: number[]) => reps.map((r, i) => ({ user_id: 'p1', date, exercise_id: cid, exercise_name: CHIN, set_number: i + 1, weight_kg: 0, reps_completed: r, is_bodyweight: true, is_warmup: false, drop_index: 0, unit: 'reps', added_load_kg: null, session_id: `s-${date}`, rpe: null, completed_at: `${date}T10:00:00Z` }))
+  rows.push(...bw('2026-09-21', [10, 10]), ...bw('2026-09-28', [8, 8]))
+  const prof = { id: 'p1', age: 36, gender: 'male', weight_kg: 84, training_experience: 'advanced', equipment_access: 'full_gym', injuries: [] } as never
+  const card = await todaysCardWeights({ profileId: 'p1', today: '2026-10-05', liveWeek: 5, workout: meso[4].days[0], liveWeekPlan: meso[4].days, mesocycle: meso, planCreatedAt: created, currentWeek: meso[4], profile: prof, layoff: { band: 'none' } as never })
+  const note = card.notes[CHIN]
+  check('7d. after the deload, 10, 10 on a 6-8 the block before moves on: added weight offered or more reps, never the same 6-8', !!note && (note.bodyweight?.kind === 'add_load' || note.bodyweight?.kind === 'add_rep'), note)
+  const novice = await todaysCardWeights({ profileId: 'p1', today: '2026-10-05', liveWeek: 5, workout: meso[4].days[0], liveWeekPlan: meso[4].days, mesocycle: meso, planCreatedAt: created, currentWeek: meso[4], profile: { ...(prof as object), training_experience: 'novice' } as never, layoff: { band: 'none' } as never })
+  check('7e. ...with no added weight open (a novice), more reps, and the row\'s range widens to the target the line names', novice.notes[CHIN]?.bodyweight?.kind === 'add_rep' && (novice.notes[CHIN]?.repsTarget ?? 0) > 8, novice.notes[CHIN])
+  rows.length = 0
+  rows.push(...bw('2026-09-21', [7, 7]), ...bw('2026-09-28', [8, 8]))
+  const under = await todaysCardWeights({ profileId: 'p1', today: '2026-10-05', liveWeek: 5, workout: meso[4].days[0], liveWeekPlan: meso[4].days, mesocycle: meso, planCreatedAt: created, currentWeek: meso[4], profile: prof, layoff: { band: 'none' } as never })
+  check('7f. ...while an older block\'s session that did not reach today\'s top is still no history (not chased, no step)', !['add_load', 'add_rep', 'chase'].includes(under.notes[CHIN]?.bodyweight?.kind ?? '') && !/Last time 7/.test(under.notes[CHIN]?.note ?? ''), under.notes[CHIN])
 }
 
 console.log(`\n${ran} checks ran, ${failures} failed`)

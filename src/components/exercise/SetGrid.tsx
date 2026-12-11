@@ -30,7 +30,7 @@ import { checkForPR, getTopPRSet, toSessionSets, isFirstTimeLogged, type PRResul
 import { getExerciseEntry } from '@/lib/exercise-db'
 import { isExternallyLoaded, loadingMode, roundToPlate, plateStepKg, takesPlateCalculator, plateBarKg, probeNextKg, unloadedLoadLabel } from '@/lib/load-prescription'
 import { checkLoggedSetWeight, MAX_LOGGABLE_SET_KG, repsLookImpossible, prescribedRepsHigh } from '@/lib/set-plausibility'
-import { blankWeightFor, carriedRepsFor, carriedWeightFor, tickedRepsFor, type BlankWeight } from '@/lib/set-row'
+import { blankWeightFor, carriedRepsFor, carriedWeightFor, tickedRepsFor, cappedAtPrescribedTop, type BlankWeight } from '@/lib/set-row'
 import type { UserProfile } from '@/lib/types'
 import { EFFORT_RPE, PROBE_RPE, effortFromRpe, type LiftEffort } from '@/lib/lift-effort'
 import { restAfterWarmupSeconds, restBetweenWarmupsSeconds, warmupRestLabel } from '@/lib/warmup-rest'
@@ -635,7 +635,8 @@ export function SetGrid({
    */
   const blankRepsFor = (ref: SetRef): string => {
     const ghost = drivingGhostFor(ref)
-    if (ghost) return String(ghost.reps_completed)
+    // Last time's reps, never above today's range (his Chin-Ups report, 11 Dec 2026; set-row.ts cappedAtPrescribedTop).
+    if (ghost) return isWarm(ref) || isDrop(ref) ? String(ghost.reps_completed) : cappedAtPrescribedTop(String(ghost.reps_completed), prescribedReps)
     if (!isWarm(ref) && !isDrop(ref)) {
       const blank = plainWorkingBlankFor(ref)
       const carried = carriedRepsFor({ blank, nudged: blank.source === 'carried' && !!nudgeFor(ref), loggedWorkingSets: existingLogs, prescribedReps })

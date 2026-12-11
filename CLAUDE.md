@@ -197,6 +197,32 @@ facts: re-measure before acting on one, correct it here when it is wrong.
   mine, 23 Nov 2026, his Push & Press day): never after isolation, finisher or trunk work. `test:compound-order`,
   `measure:compound-order` (735 -> 88 of 4,608 days; the 88 are knee-rehab days). The label and the block rotation can
   still name different main lifts on 826 of 4,499 days (BACKLOG)
+- **The weight follows his log: his "yes start the weight and session fixes", 11 Dec 2026** (Builder B4; CSCS the
+  rulebook's T7; `docs/plans/load-session-fixes.md`): after a deload the card resumes from the last loading session (+1
+  step if it was done; a new block's range carried by the estimated max at 2 in reserve), never reset to the printed
+  number (the printed plan keeps his 3 Dec "never past it"); an unfinished session holds; every session is judged on the
+  range ITS date prescribed; **a ticked set with nothing typed logs the TOP of the range** (it REVERSES the bottom-of-
+  range tick for a working set; the box shows the number it logs); the block offer reads loading weeks; week 2 is priced
+  at 2 in reserve; double progression: 2 steps past the top + 2, catch-up for a lift's first 3 sessions or >15% under,
+  capped 10% (lower-body compound) / 5% a session, reps first where one step is over 8% (the row's range widens to it), no
+  catch-up for a beginner, a novice's spinal lift or a flagged joint. `test:progression-rules`, `verify:load-session` A,
+  `measure:load-progression`
+- **The session: his same words, 11 Dec 2026** (CSCS the rulebook's T2/T3/T6/T14/T16): a sport costs a notch of
+  recovery only when HARD (stated effort 0.7+, or combat more than twice a week; it replaces the 6 Sep "2+ sessions"
+  rule); low recovery is topped up to its own ceiling (the scorer's low-recovery time exemption is gone: **time scores for
+  low recovery before 11 Dec are not comparable**) and trains one exercise fewer where the count cap binds; accessories
+  start at 3 sets past beginner; resistance exercises capped by length and level; the build-up by pattern and intensity
+  (40/60/80%, 3 heavy, 2 moderate, 1 light, a feeler or nothing for a later lift of a warmed pattern, no empty bar, no
+  near-max single), priced 75 s a set, the reserve 3-8 min (8-10 with the prep drill); **a 3-5 min cool-down** in the
+  Finish section (open for a beginner and from 60, one tap otherwise, dropped first when time is short, "for how it feels
+  and your range of motion", never soreness or lactic acid). `test:session-shape-rules`, `verify:load-session` B,
+  `measure:session-shape`
+- **Heart-rate zones on a cardio session: HIS, 10 Dec 2026, "I do want heart rates in that… know what zone you're in"**
+  (it REVERSES the lead's 5 Dec removal of zone wording for the cardio card; nothing is prescribed by heart rate): opt-in
+  on Profile, Training, Heart-rate zones (on this phone, off by default); the maximum from a peak near or above the
+  estimate, else Tanaka (never 220 - age), ± 10; the reserve (Karvonen) with 3+ mornings in 7 days; always with the
+  talk test; "indicative on the wrist" for rounds or skipping; never with a health condition or pregnancy.
+  `test:session-shape-rules` §5, `verify:load-session` C
 - **The testing week sets week 2 both ways** (CSCS, mine, 24 Nov 2026, his "some too light, others too heavy"): the
   "How was set 1?" answer is kept on the set; every set becomes an estimated max carried to next week's reps; a Hard,
   short or lighter testing session LOWERS the rest of the testing block (the one exception to "never downward"), a

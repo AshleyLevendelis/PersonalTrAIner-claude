@@ -143,3 +143,17 @@ export function tickedRepsFor(prescribedReps: string | null | undefined): string
   if (range) return range[2]
   return /\d+/.exec(label)?.[0] ?? ''
 }
+
+/**
+ * NEVER ABOVE THE RANGE (his live report, 11 Dec 2026, via the lead: Chin-Ups prescribed 2 x 6-8 in a deload, both
+ * boxes, the Log set button and the watch offering 10, last session's reps). Whatever a blank working set would log (last
+ * time's set, the set just done, the prescription), it is capped at the top of TODAY's prescribed range, which in a deload
+ * is the deload's own. One rule for the box, its tick, the Log set button and the watch (all read SetGrid's
+ * blankRepsFor). A time or distance, or a count with no range, is left as it is. "Last time x 10" stays a hint.
+ */
+export function cappedAtPrescribedTop(reps: string, prescribedReps: string | null | undefined): string {
+  const range = /^(\d+)\s*-\s*(\d+)$/.exec((prescribedReps ?? '').trim())
+  const top = range ? Number(range[2]) : /^\d+$/.test((prescribedReps ?? '').trim()) ? Number(prescribedReps) : null
+  const n = Number(reps)
+  return top != null && Number.isFinite(n) && n > top ? String(top) : reps
+}

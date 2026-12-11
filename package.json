@@ -552,6 +552,8 @@
     "test:concurrent-activity": "tsx scripts/test-concurrent-activity.ts",
     "verify:one-number": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/one-number.mjs",
     "verify:lift-effort": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/lift-effort.mjs",
+    "verify:load-session": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/load-session.mjs",
+    "verify:reps-cap": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/reps-cap.mjs",
     "verify:bodyweight-next-step": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/bodyweight-next-step.mjs",
     "verify:set-nudge": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/set-nudge.mjs",
     "verify:usual-meals": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/usual-meals.mjs",

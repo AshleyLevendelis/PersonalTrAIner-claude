@@ -2,6 +2,25 @@
 
 Newest first. One line each.
 
+- [ ] **THE WEIGHT AND SESSION FIXES, 11 DEC 2026 (Builder B4; Ashley's "yes start the weight and session fixes", and
+  his 10 Dec "I do want heart rates in that").** Plan: `docs/plans/load-session-fixes.md`. Evidence: the plan audit of 10
+  Dec (A1). WHAT WAS WRONG (measured, A1's scripts on `main` f879cfc): main lifts noticeably light (gap < 0.90) after
+  73% of deloads; a lifter who ticks without typing light on 91% of main sessions, 13 of 98 lifts ever caught up; the
+  block offer fired 0 times in 450 plans; his week 79% of rows at 2 sets (two Muay Thai classes at any effort took a
+  notch of recovery, and low recovery got no top-up); a 15-minute warm-up; no cool-down. WHAT CHANGED: Part 1 (L1, L3-L8:
+  resume after a deload from the pre-deload session, an unfinished session holds, each session judged on its own date's
+  range, a tick logs the top of the range, the offer reads loading weeks, week 2 at 2 in reserve with a 1.2 cap when
+  answered, double progression with catch-up, caps and reps-first); Part 2 (items 7-11: hard-only sport, low recovery
+  topped up and one exercise fewer where the cap binds, accessories at 3 sets, exercise caps, a RAMP build-up by pattern
+  and intensity, a cool-down, opt-in heart-rate zones). DECIDED BY ME, flagged to the lead: "the prescribed reps" for a
+  tick is the TOP of the range (his authorisation names a ticked set as the prescribed reps; it REVERSES his earlier
+  bottom-of-range rule); the 5%/10% caps also hold the 18 Nov "outgrown" jump (a bench at 100 x 20 now moves 5%, not
+  10%); novice takes the intermediate's exercise cap; the prep move stays at his 18 Sep half though the ladder now
+  starts at 40%. CSCS REVIEW in the plan doc. NOT CHANGED, named: L2 (a new block's accessory starts at the testing
+  week's price, median gap 0.72: the biggest light-accessory cost left); some 2-set rows and a 7th exercise come from
+  later balance passes (a pull added to a pressing week, a thin day's trunk work), not from selection; the full 835-gate
+  sweep was not run (see the report for what was). RESULTS: see the report to the lead and the plan doc.
+
 - [x] **ROUND 25 INTEGRATED, 10 DEC 2026 (Builder E15 as the lead's integrator).** Onto main `82be4bbe` plus E15's
   grounded advice, merged in order: E14 (cache layout, More detail fixes, weather, named day, kit line, voice footer),
   E16 (E12's allergen "free of" and claim fixes, E16's medical shapes, list frame, pregnancy moves, E12's conditioning

@@ -432,6 +432,11 @@ export function stepsEarned(c: StepContext): StepAnswer {
   return { steps, why }
 }
 
+/** The most one session may move a lift (L3, and the new-accessory price, L2): 10% a lower-body compound, else 5%. */
+export function perSessionCap(exerciseName: string): number {
+  return progressionShape(exerciseName, {}).lowerBodyCompound ? PER_SESSION_CAP_LOWER_COMPOUND : PER_SESSION_CAP_OTHER
+}
+
 /** The one-line reason a step was taken, for the card. */
 function stepNote(a: StepAnswer, high: number, weightKg: number): string {
   switch (a.why) {

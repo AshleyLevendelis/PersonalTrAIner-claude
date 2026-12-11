@@ -758,7 +758,10 @@ export function buildWarmup(ctx: WarmupContext): WarmupBlock {
   // already consumed the whole reserve (a real possibility now that a
   // squat+deadlift day can need 8 ramp sets), mobility is what yields —
   // ramps are never cut to make room for it.
-  const GUARANTEED_DRILLS = spent >= budgetSeconds ? 0 : 2
+  // ...and a SHORT session's reserve (under 400 s since 11 Dec 2026, the 8-10 minute warm-up) guarantees none: its drills
+  // go in where they fit. The movement-prep row already prepares the pattern, and guaranteed drills ran 30-45 sessions a
+  // minute past their limit (test:audit: 41 of 17,427 with two guaranteed, 4 with one).
+  const GUARANTEED_DRILLS = spent >= budgetSeconds || shortSession ? 0 : 2
 
   for (const drill of ranked) {
     const guaranteed = mobility.length < GUARANTEED_DRILLS

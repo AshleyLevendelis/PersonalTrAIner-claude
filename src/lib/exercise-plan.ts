@@ -1712,6 +1712,34 @@ export function buildSupersetPairs(
     }
   }
 
+  // ...AND A SECOND, NON-COMPETING PAIR at 20-30 (11 Dec 2026, the rulebook's Decision 5): what is left unpaired, never
+  // the main lift, a movement-prep drill or cardio, goes in pairs that do not compete, a lower-body lift with an upper-body
+  // or trunk one, so each rests while the other works.
+  if (duration === '20-30') {
+    const LOWER: ReadonlySet<string> = new Set(['hip_hinge', 'knee_dominant', 'single_leg', 'isolation_quad', 'isolation_hamstring', 'isolation_calf'])
+    const free = (idx: number) => {
+      if (paired.has(idx) || idx === mainIdx) return null
+      const e = pool.find(x => x.name === result[idx].name)
+      return e && e.mechanics_tier !== 'primer' && e.mechanics_tier !== 'cardio' && e.mechanics_tier !== 'tier1_compound' ? e : null
+    }
+    for (let i = 0; i < result.length; i++) {
+      const a = free(i)
+      if (!a) continue
+      for (let j = i + 1; j < result.length; j++) {
+        const b = free(j)
+        if (!b || pairCrossesMainLift(mainIdx, i, j)) continue
+        if (LOWER.has(a.movement_pattern) === LOWER.has(b.movement_pattern)) continue
+        const letter = String.fromCharCode(65 + labelCounter)
+        result[i] = { ...result[i], superset_label: `${letter}1` }
+        result[j] = { ...result[j], superset_label: `${letter}2`, rest: 'alternate' }
+        paired.add(i)
+        paired.add(j)
+        labelCounter++
+        break
+      }
+    }
+  }
+
   // Labeling alone doesn't make a pair ADJACENT in the rendered order — the
   // A2 partner can still be found sitting several exercises later in the
   // list. An LLM coach review caught exactly that: "Farmer's Walk is tagged
@@ -2194,7 +2222,10 @@ function getExerciseCountForDuration(duration: SessionDuration): { tier1: number
   switch (duration) {
     // 20-30 (15 Nov 2026, CSCS): the main lift and two accessories, no isolation slot. Three exercises is the floor
     // every cut already keeps, so the short session is that floor by design rather than by trimming.
-    case '20-30': return { tier1: 1, tier2: 2, tier3: 0 }
+    // 4-5 IN PAIRS (11 Dec 2026, his "yes, go ahead with all six changes", the rulebook's Decision 5): the main lift and two
+    // antagonist or non-competing pairs, not three exercises. One isolation slot here; an advanced lifter's +1 makes the
+    // second pair. buildSupersetPairs pairs them (push with pull, then lower with upper or trunk).
+    case '20-30': return { tier1: 1, tier2: 2, tier3: 1 }
     case '30-45': return { tier1: 1, tier2: 2, tier3: 1 }
     case '45-60': return { tier1: 1, tier2: 2, tier3: 2 }
     case '60-90': return { tier1: 1, tier2: 4, tier3: 3 }

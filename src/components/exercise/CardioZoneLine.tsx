@@ -29,7 +29,7 @@ function useZoneBasis(): ZoneBasis | null {
     if (!on || !profileId) { setBasis(null); return }
     ;(async () => {
       try {
-        const { data: profile } = await supabase.from('profiles').select('*').eq('id', profileId).maybeSingle()
+        const { data: profile } = await supabase.from('fitness_profiles').select('*').eq('id', profileId).maybeSingle()
         const { data: resting } = await supabase.from('daily_resting_heart_rate').select('*').eq('profile_id', profileId).gte('date', shift(date, -8)).lte('date', date)
         const { data: cardio } = await supabase.from('cardio_logs').select('*').eq('user_id', profileId).gte('date', shift(date, -PEAK_DAYS)).lte('date', date)
         const peaks = ((cardio ?? []) as { max_heart_rate?: number | null }[]).map(r => Number(r.max_heart_rate)).filter(n => n > 0)
@@ -41,7 +41,7 @@ function useZoneBasis(): ZoneBasis | null {
     })()
     return () => { live = false }
   }, [on, profileId, date])
-  return on ? basis : null
+  return basis
 }
 
 export function CardioZoneLine({ effort, activity, hasRounds }: { effort: ZoneEffort | null; activity: string; hasRounds: boolean }) {

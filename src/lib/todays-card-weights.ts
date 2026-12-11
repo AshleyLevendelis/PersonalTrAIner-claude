@@ -6,10 +6,10 @@
 // liveRowExercise, which puts those numbers on the row (and eases a printed weight after a break).
 // ---------------------------------------------------------------------------
 
-import { getDoubleProgressionRecommendation, sessionEffort, planSessionSets, withWorkingLoadKg, cardLoadFor, type DoubleProgressionRecommendation, type WorkingSetContext, type PlanWeekContext } from './progression-engine'
+import { getDoubleProgressionRecommendation, sessionEffort, planSessionSets, withWorkingLoadKg, cardLoadFor, perSessionCap, type DoubleProgressionRecommendation, type WorkingSetContext, type PlanWeekContext } from './progression-engine'
 import { addedLoadSourceFor, hangPhrase, BODYWEIGHT_REP_CEILING, type BodyweightStep, type BodyweightStepKind, type AddedLoadSource, type BodyweightAllowance, type BodyweightSession } from './bodyweight-progression'
 import { kitItemsFor } from './kit-list'
-import { isExternallyLoaded, addedLoadAllowance, statedImplementKg, prescribeLoad, loadingMode } from './load-prescription'
+import { isExternallyLoaded, addedLoadAllowance, statedImplementKg, prescribeLoad, loadingMode, roundToPlate } from './load-prescription'
 import { getFlaggedJoints } from './exercise-plan'
 import { PHASE_CONFIGS } from './periodization'
 import { repRange } from './set-nudge'
@@ -148,11 +148,36 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
     // AND A BREAK ONLY EVER LOWERS IT (MUST 1): the lower of the first-session price and the break's eased number, so a
     // break can never open a never-logged lift heavier than no break would.
     const ceiling = easeWeightKg(printed, layoff, entry)
-    const kg = price == null ? ceiling : Math.min(price, ceiling)
+    // PRICED FROM HOW HIS OWN LIFTS COMPARE WITH THE PLAN (Builder B4, 11 Dec 2026, the audit's L2, the lead's call): a new
+    // block's accessory started at the testing week's discount (median 0.72 of what he could do, measured). Where his other
+    // lifts show how he stands against their printed estimates, this one opens at its estimate times that median ratio:
+    // never above an estimate he has not met (a ratio under 1 lowers it), and over it by no more than one session's cap
+    // (perSessionCap: 10% a lower-body compound, 5% else). Still a find-your-weight session. With no evidence, as before.
+    const ratio = await personRatio()
+    const fromPeers = ratio != null && layoff.band === 'none'
+      ? roundToPlate(printed * Math.min(ratio, 1 + perSessionCap(ex.name)), loadingMode(entry)) : null
+    const kg = fromPeers ?? (price == null ? ceiling : Math.min(price, ceiling))
     const shown = loadingMode(entry) === 'dumbbell' ? `${kg} kg a hand` : `${kg}kg`
     const back = layoff.band !== 'none' ? ', and back from your break' : ''
-    return { kg, note: `First time on this lift${back}: start at ${shown} and find your weight. Go up if set 1 is easy; your best good set becomes your weight.` }
+    const from = fromPeers != null ? ' (from how your other lifts compare with the plan)' : ''
+    return { kg, note: `First time on this lift${back}: start at ${shown}${from} and find your weight. Go up if set 1 is easy; your best good set becomes your weight.` }
   }
+  // HIS RATIO TO THE PLAN (L2): for each of today's other loaded lifts, his last LOADING session's heaviest set over the
+  // number the plan printed for it then; the median, from at least two lifts. Read once, only when a first exposure asks.
+  let ratioPromise: Promise<number | null> | null = null
+  const personRatio = () => (ratioPromise ??= (async () => {
+    const ratios: number[] = []
+    for (const other of workout.exercises) {
+      const entry = getExerciseEntry(other.name)
+      if (!entry || !isExternallyLoaded(entry) || entry.mechanics_tier === 'primer' || other.suggested_load_kg == null) continue
+      const b = await lastLoadingBefore(other, today).catch(() => undefined)
+      if (!b || !(b.printedThenKg && b.printedThenKg > 0) || b.sets.length === 0) continue
+      ratios.push(Math.max(...b.sets.map(x => x.kg)) / b.printedThenKg)
+    }
+    if (ratios.length < 2) return null
+    const sorted = ratios.sort((a, c) => a - c)
+    return sorted[Math.floor((sorted.length - 1) / 2)]
+  })())
   const afterDeloadRecommendation = async (ex: Exercise): Promise<DoubleProgressionRecommendation | null> => {
     if (ex.suggested_load_kg == null) return null
     const id = ex.id ?? getExerciseId(ex.name)
@@ -213,7 +238,10 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
       if (!rec) continue
       if (kind === 'bodyweight') {
         const step = rec as BodyweightStep
-        nextNotes[name] = { note: step.note, didProgress: step.kind === 'add_load' || step.kind === 'add_rep', bodyweight: { kind: step.kind, ...(step.offerKg != null ? { offerKg: step.offerKg, fromKg: step.fromKg ?? 0 } : {}) } }
+        nextNotes[name] = { note: step.note, didProgress: step.kind === 'add_load' || step.kind === 'add_rep', bodyweight: { kind: step.kind, ...(step.offerKg != null ? { offerKg: step.offerKg, fromKg: step.fromKg ?? 0 } : {}) },
+          // MORE REPS ON THE ROW TOO (11 Dec 2026): "11 on every set today" widens the row's range to it, so the box's cap
+          // (set-row.ts cappedAtPrescribedTop) never holds him under the target the line names.
+          ...(step.kind === 'add_rep' && step.targetReps != null ? { repsTarget: step.targetReps } : {}) }
         // The belt the row carries today (last time's, capped, or brought down a step): the row, the box and the
         // coach read it from here. A raise is never put here: it is offered.
         if (step.rowAddedKg != null) nextAdded[name] = step.rowAddedKg
@@ -411,7 +439,13 @@ async function bodyweightCard(
     kind = rows.length > 0 ? kindOf(rows[0].date) : 'older'
   }
   const beltIn = (r: typeof last) => { const kg = r.map(x => x.added_load_kg ?? 0).filter(v => v > 0); return kg.length ? Math.max(...kg) : null }
-  const lastSession = kind === 'same' ? session(rows) : null
+  // OUTGROWN BEFORE THE BLOCK CHANGED (his Chin-Ups report, 11 Dec 2026, via the lead): 10 reps on every set of a 6-8 is
+  // evidence whatever block it was in. A previous block's session speaks for today when every set reached TODAY's top,
+  // so the next step is a belt or more reps, never the same range at bodyweight again. Anything less from an older
+  // block still reads as no history (its range was reset on purpose).
+  const older = kind === 'older' && rows.length > 0 ? session(rows) : null
+  const outgrew = !!older && older.sets.length > 0 && older.sets.every(x => x.reps >= range[1])
+  const lastSession = kind === 'same' ? session(rows) : outgrew ? older : null
   const beforeRows = kind === 'same' && rows[0]?.date ? await lastSessionSets(id, rows[0].date).catch(() => []) : []
   const entry = getExerciseEntry(ex.name)
   // The rule itself loads on demand, off the first paint (the lead's re-review).
