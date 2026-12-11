@@ -5,12 +5,17 @@
 // Each section is one defect seen on the whole-app harness page at 390x844, held where it BINDS:
 //   [1] a hold's seconds and a carry's metres reached Session history as bare numbers: Side Plank "30, 30, 30",
 //       a carry "24kg×40".
+//   [3] "Log 3 slice · 825 kcal": a food logged by hand named more than one in the singular.
+//   [4] his own workout asked a Farmer's Walk for "reps" and saved its metres as reps.
 //   [2] stored dates were printed as stored: "Upper Pull & Core · 2026-09-17" on What happened, "2026-09-17" on an
 //       exercise's History, the strength chart's axis, the didn't-save list.
 //
 // The screens themselves are verify:qa-walk-q3's. A gate has exactly one exit, at the bottom.
 // ---------------------------------------------------------------------------
 import { formatCompletedSummary } from '../src/lib/session-derive'
+import { amountLabel, extraName, readExtraName, amountUnits } from '../src/lib/food-quick-log'
+import { FOOD_DB } from '../src/lib/food-db'
+import { ownSetUnit } from '../src/lib/own-workout'
 import { readFileSync, readdirSync, statSync } from 'fs'
 import { join } from 'path'
 
@@ -69,6 +74,36 @@ const shipped = [
 ]
 check('...and it fires on all four shapes that shipped', shipped.every(s => new RegExp(RAW.source).test(s)), shipped.filter(s => !new RegExp(RAW.source).test(s)))
 check('...but not on a date passed through day-labels', !new RegExp(RAW.source).test('<span>{dayAndMonth(first.date)}</span>') && !new RegExp(RAW.source).test('` · ${shortDate(date)}`'))
+
+// ---------------------------------------------------------------------------
+console.log('\n[3] MORE THAN ONE IS PLURAL ("Log 3 slices")')
+check('3 slices of pizza', amountLabel('pizza', 3, 'slice') === '3 slices', amountLabel('pizza', 3, 'slice'))
+const twos = [amountLabel('egg', 2, 'large'), amountLabel('banana', 2, 'medium'), amountLabel('milk whole', 2, 'glass'), amountLabel('avocado', 2, 'half')]
+check('2 large eggs, 2 bananas, 2 glasses, 2 halves', JSON.stringify(twos) === JSON.stringify(['2 large eggs', '2 bananas', '2 glasses', '2 halves']), twos)
+check('one stays singular ("1 slice", "½ slice")', amountLabel('pizza', 1, 'slice') === '1 slice' && amountLabel('pizza', 0.5, 'slice') === '½ slice')
+const allTwos = FOOD_DB.flatMap(f => amountUnits(f.name).filter(u => u.key !== 'g').map(u => amountLabel(f.name, 2, u.key))).join(' | ')
+check('a fish and a cooked name stay as they are ("2 salmon", "2 bacon")', /\b2 salmon\b/.test(allTwos) && !/salmons|bacons|bakeds|tbsps/.test(allTwos), allTwos.match(/\w*(salmons|bacons|bakeds|tbsps)/g))
+// Every extra the sheet can write reads back to the same food, amount and unit (the edit sheet reopens on it).
+let n = 0
+const broken: string[] = []
+for (const f of FOOD_DB) for (const u of amountUnits(f.name).filter(x => x.key !== 'g')) for (const a of [0.5, 1, 2, 3]) {
+  n++
+  const name = extraName(f.name, a, u.key)
+  const back = readExtraName(name)
+  if (!back || back.unit !== u.key || back.amount !== a) broken.push(name)
+}
+check('the case binds: more than 2,000 food, unit and amount cases', n > 2000, n)
+check('every one reads back as written', broken.length === 0, broken.slice(0, 8))
+
+// ---------------------------------------------------------------------------
+console.log('\n[4] HIS OWN WORKOUT ASKS A CARRY FOR METRES AND A HOLD FOR SECONDS')
+check('Farmer\'s Walk: metres', ownSetUnit("Farmer's Walk").unit === 'meters' && ownSetUnit("Farmer's Walk").word === 'metres', ownSetUnit("Farmer's Walk"))
+check('Side Plank: seconds', ownSetUnit('Side Plank').unit === 'seconds', ownSetUnit('Side Plank'))
+check('Barbell Squats and a name the catalogue does not know: reps', ownSetUnit('Barbell Squats').unit === 'reps' && ownSetUnit('My odd lift').unit === 'reps')
+const own = src('src/components/exercise/OwnWorkoutSheet.tsx')
+check('the box asks for the lift\'s own amount', own.includes('aria-label={`${lift.name} set ${i + 1} ${amount.word}`}') && own.includes('placeholder={amount.placeholder}'))
+check('a set logged now saves the unit', /logOwnSet\(\{[\s\S]{0,300}unit:\s*ownSetUnit\(lift\.name\)\.unit/.test(own))
+check('a workout saved for a past day saves the unit', /writeHistoricalSession\(\{[\s\S]{0,400}unit:\s*ownSetUnit\(l\.name\)\.unit/.test(own))
 
 console.log(`\n${ran} checks ran.`)
 if (failures > 0) { console.log(`qa-walk-q3: ${failures} FAILED`); process.exit(1) }

@@ -5,11 +5,13 @@
 // history and What happened for Friday.
 //   [1] Session history said the plank as "30, 30, 30" (seconds with no unit).
 //   [2] What happened Friday? said "Squat ... · 2026-09-18".
+//   [3] Log food: three slices of pizza read "Log 3 slice".
+//   [4] her own workout asked a Farmer's Walk for "reps".
 // INPUTS only: who she is (the persona), which day it is, the sets she logs.
 // ---------------------------------------------------------------------------
 import { startDriver } from './driver-kit.mjs'
 
-const { ev, check, wait, go, clickAt, until, finish, shoot } = await startDriver({ port: 9931, page: 'app-boot.html', name: 'qa-walk-q3', timeoutMs: 180_000 })
+const { ev, send, check, wait, go, clickAt, until, finish, shoot } = await startDriver({ port: 9931, page: 'app-boot.html', name: 'qa-walk-q3', timeoutMs: 180_000 })
 
 const HELPERS = `
   window.card = n => document.querySelector('[data-exercise-name="' + n + '"]')
@@ -57,4 +59,35 @@ await shoot('qa-walk-q3-what-happened')
 check('[2] What happened Friday? names the day as "Fri 18 Sep"', /· Fri 18 Sep$/.test(desc ?? ''), desc)
 check('...never as it is stored', !/\d{4}-\d{2}-\d{2}/.test(desc ?? ''), desc)
 
-await finish('verify:qa-walk-q3: Session history and What happened say what he would say')
+
+// [3] Nutrition's Log food: three slices of pizza. Typed as he types (a real keystroke).
+await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); location.hash = '#/tab/nutrition'; 1`)
+await until(() => ev(`!!document.querySelector('[aria-label="Log food or a drink"]')`), Boolean)
+await clickAt(`document.querySelector('[aria-label="Log food or a drink"]')`)
+await until(() => ev(`!!document.querySelector('[role=dialog] input')`), Boolean)
+const typeInto = async (sel, text) => { await ev(`(() => { const i = ${sel}; i.focus(); i.select && i.select(); return 1 })()`); await send('Input.insertText', { text }) }
+await typeInto(`document.querySelector('[role=dialog] input')`, 'pizza')
+await until(() => ev(`[...document.querySelectorAll('[role=dialog] button')].some(b => /^Pizza/.test(b.innerText))`), Boolean)
+await clickAt(`[...document.querySelectorAll('[role=dialog] button')].find(b => /^Pizza/.test(b.innerText))`)
+await until(() => ev(`!!document.querySelector('[role=dialog] input[aria-label="How much pizza"]')`), Boolean)
+await typeInto(`document.querySelector('[role=dialog] input[aria-label="How much pizza"]')`, '3')
+const logBtn = await until(() => ev(`[...document.querySelectorAll('[role=dialog] button')].map(b => b.innerText.trim()).find(t => /^Log 3/.test(t)) ?? null`), Boolean)
+check('[3] the log button says "Log 3 slices"', /^Log 3 slices · /.test(logBtn ?? ''), logBtn)
+await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); 1`)
+await wait(600)
+
+// [4] Her own workout, a Farmer's Walk: the box asks for metres.
+await ev(`location.hash = '#/tab/exercise'; 1`)
+await until(() => ev(`[...document.querySelectorAll('button')].some(b => /^Start a (separate )?workout/.test(b.innerText))`), Boolean)
+await clickAt(`[...document.querySelectorAll('button')].find(b => /^Start a (separate )?workout/.test(b.innerText))`)
+await until(() => ev(`[...document.querySelectorAll('button')].some(b => /^Empty workout/.test(b.innerText))`), Boolean)
+await clickAt(`[...document.querySelectorAll('button')].find(b => /^Empty workout/.test(b.innerText))`)
+await until(() => ev(`!!document.querySelector('[role=dialog] input[placeholder^="Search"]')`), Boolean)
+await typeInto(`document.querySelector('[role=dialog] input[placeholder^="Search"]')`, 'farmer')
+await until(() => ev(`[...document.querySelectorAll('[role=dialog] button')].some(b => b.innerText.trim() === "Farmer's Walk")`), Boolean)
+await clickAt(`[...document.querySelectorAll('[role=dialog] button')].find(b => b.innerText.trim() === "Farmer's Walk")`)
+const box = await until(() => ev(`(() => { const i = document.querySelector('[data-name="Farmer\\'s Walk"] [data-testid="own-reps"]'); return i ? i.placeholder + '|' + i.getAttribute('aria-label') : null })()`), Boolean)
+await shoot('qa-walk-q3-own-carry')
+check('[4] the Farmer\'s Walk box asks for metres, never reps', box === "metres|Farmer's Walk set 1 metres", box)
+
+await finish('verify:qa-walk-q3: Session history, What happened, Log food and his own workout say what he would say')

@@ -2,6 +2,14 @@
 
 Newest first. One line each.
 
+- [x] **QA WALK Q3, 11 DEC 2026 (batch 2).** FIXED (`test:qa-walk-q3` now 23 checks, 9 more mutations caught;
+  `verify:qa-walk-q3` 6 checks, 2 more caught): (3) "Log food or a drink" named more than one in the singular: "Log 3
+  slice · 825 kcal", "Pizza · 3 slice" on the meal and the read-back. More than one is plural now ("3 slices", "2 large
+  eggs", "2 glasses", "2 halves"), fish and cooked names left as they are ("2 salmon", "2 bacon"), and the edit sheet
+  reads every one back (2,332 food, unit and amount cases). `test:self-logging` and `verify:self-logging` pinned the
+  singular ("2 large egg", "2 cup") and now expect the plural. (4) His own workout asked a Farmer's Walk for "reps"
+  and saved its metres as reps (so it read "24kg × 40"): a carry now asks for metres and a hold for seconds, from the
+  catalogue's prescription type, and both the live set and a past day's save record that unit.
 - [x] **QA WALK Q3, 11 DEC 2026 (batch 1).** Walked a moved session plus a rebuild in one week, the 2-meal and
   no-snack shapes through a cross-day swap, and Jo's (home beginner) testing week into week 2, on the whole-app page at
   390x844. FIXED (`test:qa-walk-q3` 11 checks, 8 mutations caught; `verify:qa-walk-q3` 4 checks, 2 mutations caught):
