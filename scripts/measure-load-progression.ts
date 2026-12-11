@@ -19,7 +19,7 @@
 //   top-easy   every set typed at the TOP of the range; taps "Too easy" when the last set left 3+ in reserve (the brief's
 //              "top of the range with 3 reps in reserve"), else answers honestly
 //   top-silent every set typed at the top of the range; never answers the effort question
-//   ticks      ticks every set without typing (the row's own default: the bottom of the range), no effort answer
+//   ticks      ticks every set without typing (the row's own default, set-row.ts tickedRepsFor), no effort answer
 //   honest     types what he really got, stopping 2 short of failure (capped at top + 6); answers honestly
 //   rpe8       X = 0 only: logs exactly as prescribed (top of range) and answers "About right"
 // In the testing week every behaviour answers "How was set 1?" honestly and types its reps the same way.
@@ -39,6 +39,7 @@ import { todaysCardWeights, liveRowExercise } from '../src/lib/todays-card-weigh
 import { layoffStatus } from '../src/lib/layoff'
 import { getLastWorkingSessionDate } from '../src/lib/set-log-store'
 import { setNudgeFor, repRange } from '../src/lib/set-nudge'
+import { tickedRepsFor } from '../src/lib/set-row'
 import { EFFORT_RPE, PROBE_RPE, type LiftEffort } from '../src/lib/lift-effort'
 import { planCalibrationAnchors } from '../src/lib/calibration-anchor'
 import { checkForBeatTargetOffer, patchBlockFromLiftedKg } from '../src/lib/beat-target-offer'
@@ -144,7 +145,9 @@ export async function run(profile: UserProfile, key: string, label: string, beha
           const setKg = nudged ?? perSet[s] ?? cardKg
           const cap = Math.max(0, 30 * (e1 / setKg - 1) - 0.5 * s) // reps to failure, fresh, minus set fatigue
           let reps: number
-          if (behaviour === 'ticks') reps = Math.min(lo, Math.floor(cap))
+          // A TICK LOGS WHAT THE APP LOGS FOR AN UNTYPED TICK (set-row.ts tickedRepsFor: the box's own blank-reps rule),
+          // whatever he really did: the app cannot see it (Builder B4, 11 Dec 2026; the audit's sim hard-coded the bottom).
+          if (behaviour === 'ticks') reps = Number(tickedRepsFor(rowEx.reps)) || lo
           else if (behaviour === 'honest') reps = Math.max(1, Math.min(hi + 6, Math.floor(cap - 2)))
           else reps = Math.max(1, Math.min(hi, Math.floor(cap)))
           logged.push({ user_id: pid, date, exercise_name: ex.name, exercise_id: getExerciseId(ex.name), set_number: s + 1, weight_kg: setKg, reps_completed: reps, is_bodyweight: false, is_warmup: false, drop_index: 0, unit: 'reps', rpe: null, added_load_kg: null, completed_at: `${date}T18:${String(minute++ % 60).padStart(2, '0')}:00Z` } as ExerciseSetLog)

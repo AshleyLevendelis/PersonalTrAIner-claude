@@ -165,7 +165,7 @@ console.log('\n[5] The engine asks its questions of the working sets only')
   // A FUNCTION, NOT A BARE NAME — an import is not a use.
   check('the double-progression rule filters first', /const working = workingSetsOf\(sessionSets, ctx\)/.test(src))
   check('...and asks BOTH its questions of the filtered list',
-    /maxWorkingWeight\(working\)/.test(src) && /(?:prescribedOnly\()?working\)?\.every\(s => s\.reps_completed >= prescribedRepRangeHigh(\)| && !repsLookImpossible)/.test(src))  // and 4 Dec 2026: of its PRESCRIBED sets  // re-anchored 14 Nov 2026: an impossible count never reaches the top
+    /maxWorkingWeight\(working\)/.test(src) && /(?:prescribedOnly\()?working\)?\.every\(s => s\.reps_completed >= (?:prescribedRepRangeHigh|lastHigh)(\)| && !repsLookImpossible)/.test(src))  // and 4 Dec 2026: of its PRESCRIBED sets  // re-anchored 14 Nov 2026: an impossible count never reaches the top
 
   // ORDER IS THE PROPERTY, not the line. checkDoubleProgression takes the
   // first `prescribedSets` rows BY ORDER; Ashley's first three rows were her
@@ -188,11 +188,17 @@ console.log('\n[5] The engine asks its questions of the working sets only')
   // ways round, is test:lift-effort 6a (the search sticks) and 6b (the same climb with no "too easy" is not judged).
   const guardAt = src.indexOf('if (ctx.prescribedSets != null && working.length < ctx.prescribedSets) {')
   const guard = guardAt > -1 ? src.slice(guardAt, src.indexOf('const lastWeight = maxWorkingWeight(working)', guardAt)) : ''
-  check('a session short of its prescribed working sets is not judged at all, unless it is a search that followed a "too easy"',
+  // RE-ANCHORED 11 Dec 2026 (Builder B4, the audit's L8): a short session HOLDS (never a step, never the printed number
+  // with no word), and still returns nothing where its rows were guessed to be build-up. Behaviour: test:sim-findings
+  // F11b (holds) and test:lift-effort 6b (a guessed climb is not judged).
+  const holdAt = guard.indexOf('const incomplete = ')
+  const hold = holdAt > -1 ? guard.slice(holdAt, guard.indexOf('if (sessionSets.length < ctx.prescribedSets', holdAt)) : ''
+  check('a session short of its prescribed working sets never moves the weight: it holds, unless it is a search that followed a "too easy"',
     guard.length > 0
-    && /if \(sessionSets\.length < ctx\.prescribedSets \|\| !searchDate\) return null/.test(guard)
-    && /if \(sessionEffort\(before\) !== 'easy'\) return null/.test(guard)
-    && guard.indexOf("!== 'easy') return null") < guard.indexOf('const found ='), guard.slice(0, 200))
+    && /if \(sessionSets\.length < ctx\.prescribedSets \|\| !searchDate\) return incomplete\(\)/.test(guard)
+    && /if \(sessionEffort\(before\) !== 'easy'\) return incomplete\(\)/.test(guard)
+    && /didProgress: false, incomplete: true/.test(hold) && /working\.length < sessionSets\.length\) return null/.test(hold)
+    && guard.indexOf("!== 'easy') return incomplete()") < guard.indexOf('const found ='), guard.slice(0, 200))
   check('...and the screen tells it how many were prescribed', /prescribedSets: ex\.sets/.test(readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8') + readFileSync('src/lib/todays-card-weights.ts', 'utf8')))
   // RE-ANCHORED 4 Dec 2026 (the lead's re-review, MUST 1): the belt is judged by the one bodyweight rule, which reads
   // the prescribed sets and calls a set without the belt "not at the top" (test:bodyweight-progression 1t, 1k4).

@@ -70,7 +70,7 @@ const { getDoubleProgressionRecommendation, cardLoadFor, sessionEffort, findWeig
 const { EFFORT_RPE, effortFromRpe } = await import('../src/lib/lift-effort')
 const { EFFORT_ASK, effortLabel, effortLine } = await import('../src/lib/coach-voice')
 const { DELOAD_LOAD_FRACTION } = await import('../src/lib/load-prescription')
-const { getExerciseEntry } = await import('../src/lib/exercise-db')
+const { getExerciseEntry, getExerciseId } = await import('../src/lib/exercise-db')
 type Effort = 'easy' | 'right' | 'hard'
 
 const BENCH = 'Barbell Bench Press'
@@ -297,9 +297,17 @@ console.log('\n[outgrown] Far past the top of the range moves more than one step
   check('O4. one set short of the margin: no jump (the ordinary rule applies)', outgrownWeightKg(100, [20, 20, 14], 8, 12, 2.5) === null)
   check('O5. never less than one step', outgrownWeightKg(20, [30, 30], 8, 12, 2.5) === 22.5)
   const r = await ask(session('2026-09-23', [[100, 20], [100, 20], [100, 20]]))
-  check('O6. on the card: 100 x 20 three times against 8-10 is 110, not 102.5', r?.weightKg === 110 && /Well past 10 reps/.test(r?.note ?? ''), r)
-  const plain = await ask(session('2026-09-23', topped(100)))
-  check('O7. hitting just the top is still one step', plain?.weightKg === 102.5, plain)
+  // RE-ANCHORED 11 Dec 2026 (Builder B4, the rulebook's T7): a jump is held to the per-session cap, 5% for an upper-body
+  // lift and 10% for a lower-body compound, never below the steps the rule earns.
+  check('O6. on the card: 100 x 20 three times against 8-10 is the 5% cap for a bench (105), not 110 or 102.5', r?.weightKg === 105, r)
+  const squat = { id: getExerciseId('Barbell Squats'), name: 'Barbell Squats' }
+  rows = session('2026-09-23', [[100, 20], [100, 20], [100, 20]], null, squat)
+  const sq = await getDoubleProgressionRecommendation('p1', squat.name, TODAY, 10, CTX)
+  check('O6b. ...and the 10% cap for a lower-body compound (110)', sq?.weightKg === 110 && /Well past 10 reps/.test(sq?.note ?? ''), sq)
+  const plain = await ask(session('2026-09-02', topped(100)), session('2026-09-09', topped(100)), session('2026-09-16', topped(100)), session('2026-09-23', topped(100)))
+  check('O7. hitting just the top, past a lift\'s first three sessions, is still one step', plain?.weightKg === 102.5, plain)
+  const early = await ask(session('2026-09-23', topped(100)))
+  check('O7b. ...and two in its first three (catch-up)', early?.weightKg === 105 && /first sessions on this lift/.test(early?.note ?? ''), early)
   const wild = await ask(session('2026-09-23', [[100, 40], [100, 40], [100, 40]]))
   check('O8. reps the odd-reps guard distrusts never earn a jump (held)', wild?.weightKg === 100, wild)
 }

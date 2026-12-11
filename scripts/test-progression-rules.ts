@@ -1,0 +1,134 @@
+// ---------------------------------------------------------------------------
+// THE WEIGHT AFTER LOGGING (Builder B4, 11 Dec 2026; docs/plans/load-session-fixes.md Part 1, the audit's L1-L8).
+// Asks the rules rather than reading them: stepsEarned (L3), resumeAfterDeloadKg and cardLoadFor (L1, L8),
+// tickedRepsFor (L4), withRepsTarget (the small-load rule on the row), the engine against each session's own range
+// (L5) and the block offer reading the last block's LOADING sessions (L6), the last two through the app's real readers
+// on the simulator's fake database. The week-2 price (L7) is test:testing-week-both-ways §5.
+// ---------------------------------------------------------------------------
+process.env.TZ = 'UTC'
+import { setSupabaseClient } from '../src/lib/supabase'
+import { FakeDb, installMemoryStorage } from './sim-users/fake-db'
+
+let failures = 0
+let ran = 0
+const check = (name: string, ok: boolean, detail?: unknown) => {
+  ran++
+  if (ok) console.log(`  ok: ${name}`)
+  else { failures++; console.log(`  FAIL: ${name}${detail !== undefined ? ` — ${JSON.stringify(detail)}` : ''}`) }
+}
+
+const db = new FakeDb()
+setSupabaseClient(db.client() as never)
+installMemoryStorage()
+
+const { stepsEarned, resumeAfterDeloadKg, cardLoadFor, getDoubleProgressionRecommendation } = await import('../src/lib/progression-engine')
+const { tickedRepsFor } = await import('../src/lib/set-row')
+const { withRepsTarget } = await import('../src/lib/todays-card-weights')
+const { checkForBeatTargetOffer } = await import('../src/lib/beat-target-offer')
+const { getExerciseId } = await import('../src/lib/exercise-db')
+const { EFFORT_RPE } = await import('../src/lib/lift-effort')
+
+const base = { lastWeightKg: 100, stepKg: 2.5, reps: [10, 10, 10], low: 8, high: 10, todayHigh: 10, effort: null, exposures: 5, lowerBodyCompound: false, noCatchUp: false } as const
+
+console.log('\n[1] How far a session at the top moves the weight (L3, stepsEarned)')
+check('1a. every set at the top, past the first three sessions: one step', stepsEarned({ ...base }).steps === 1)
+check('1b. any set two past the top: two steps', stepsEarned({ ...base, reps: [12, 10, 10] }).steps === 2 && stepsEarned({ ...base, reps: [12, 10, 10] }).why === 'past_top')
+check('1c. one past the top is still one step', stepsEarned({ ...base, reps: [11, 11, 11] }).steps === 1)
+check('1d. catch-up: two steps within a lift\'s first three sessions', stepsEarned({ ...base, exposures: 3 }).steps === 2 && stepsEarned({ ...base, exposures: 3 }).why === 'catch_up')
+check('1e. ...and one at the fourth', stepsEarned({ ...base, exposures: 4 }).steps === 1)
+const under = stepsEarned({ ...base, reps: [11, 11, 11], effort: 'right', todayHigh: 4 })
+check('1f. catch-up when the sets say the weight is more than 15% under today\'s top with 2 in reserve', under.steps === 2 && under.why === 'under', under)
+check('1g. ...and not at 15% or less', stepsEarned({ ...base, reps: [10, 10, 10], effort: 'right', todayHigh: 10 }).steps === 1)
+check('1h. no catch-up for a beginner, a spinal lift early on, or a flagged joint (noCatchUp): one step, even past the top',
+  stepsEarned({ ...base, exposures: 1, noCatchUp: true }).steps === 1 && stepsEarned({ ...base, reps: [13, 13, 13], noCatchUp: true }).steps === 1)
+check('1i. the per-session cap: 5% on a 100 kg upper-body lift is two 2.5 kg steps, never three',
+  stepsEarned({ ...base, stepKg: 2.5, reps: [13, 13, 13], exposures: 1 }).steps === 2 && stepsEarned({ ...base, stepKg: 2, reps: [13, 13, 13], exposures: 1 }).steps === 2)
+check('1j. ...a 4 kg step on 60 kg (6.7%) is one step whatever the reps (5% cap, never below one)', stepsEarned({ ...base, lastWeightKg: 60, stepKg: 4, reps: [14, 14, 14], exposures: 1 }).steps === 1)
+check('1k. ...and a lower-body compound may take 10%', stepsEarned({ ...base, lastWeightKg: 100, stepKg: 5, reps: [13, 13, 13], exposures: 1, lowerBodyCompound: true }).steps === 2
+  && stepsEarned({ ...base, lastWeightKg: 100, stepKg: 5, reps: [13, 13, 13], exposures: 1, lowerBodyCompound: false }).steps === 1)
+const small = stepsEarned({ ...base, lastWeightKg: 20, stepKg: 2, reps: [10, 10, 10] })
+check('1l. the small-load rule: a 2 kg step on 20 kg (10%) is reps first, no step', small.steps === 0 && small.why === 'reps_first', small)
+check('1m. ...until two past the top on every set, then one step', stepsEarned({ ...base, lastWeightKg: 20, stepKg: 2, reps: [12, 12, 12] }).steps === 1
+  && stepsEarned({ ...base, lastWeightKg: 20, stepKg: 2, reps: [12, 12, 11] }).steps === 0)
+check('1n. 8% exactly is not a small load', stepsEarned({ ...base, lastWeightKg: 25, stepKg: 2, reps: [10, 10, 10] }).why !== 'reps_first')
+
+console.log('\n[2] Back from a deload: from what he lifted before it (L1)')
+const plate = (kg: number) => Math.round(kg / 2.5) * 2.5
+const pre = { sets: [{ kg: 100, reps: 10 }, { kg: 100, reps: 10 }, { kg: 100, reps: 9 }], low: 8, high: 10, effort: null, printedThenKg: 95 }
+check('2a. the same range, the session done: what he lifted plus one step', resumeAfterDeloadKg(pre, [8, 10], 2.5, plate) === 102.5)
+check('2b. ...a Hard session: what he lifted, no step', resumeAfterDeloadKg({ ...pre, effort: 'hard' }, [8, 10], 2.5, plate) === 100)
+check('2c. ...a set short of the range: no step', resumeAfterDeloadKg({ ...pre, sets: [...pre.sets, { kg: 100, reps: 6 }] }, [8, 10], 2.5, plate) === 100)
+const toFive = resumeAfterDeloadKg(pre, [4, 6], 2.5, plate)
+check('2d. a new block\'s heavier range: carried by the estimated max to its top with 2 in reserve (heavier than 100, never his max)', toFive === plate(100 * (1 + 10 / 30) / (1 + 8 / 30)) && toFive! > 100, toFive)
+const toFifteen = resumeAfterDeloadKg(pre, [12, 15], 2.5, plate)
+check('2e. ...and a lighter range comes down (a set of ten is not copied into fifteens)', toFifteen! < 100, toFifteen)
+const ctx = { printedKg: 90, printedThenKg: 95, todayIsDeload: false, lastWasDeload: true, todayRange: [8, 10] as [number, number] }
+const rec = { weightKg: 70, lastWeightKg: 70, didProgress: false, note: '' }
+const back = cardLoadFor(rec, { ...ctx, beforeDeload: pre }, 'Barbell Bench Press')
+check('2f. the card resumes at 102.5, never the printed 90 (the old cap)', back.weightKg === 102.5 && /100kg before it/.test(back.note), back)
+const keptUp = cardLoadFor(rec, { ...ctx, printedKg: 110, beforeDeload: pre }, 'Barbell Bench Press')
+check('2g. the printed number wins where it is higher and he kept up with the plan', keptUp.weightKg === 110, keptUp)
+const behind = cardLoadFor(rec, { ...ctx, printedKg: 110, beforeDeload: { ...pre, printedThenKg: 105 } }, 'Barbell Bench Press')
+check('2h. ...and not where he was under the plan before the deload', behind.weightKg === 102.5, behind)
+const nothing = cardLoadFor(rec, { ...ctx, printedKg: 90 }, 'Barbell Bench Press')
+check('2i. nothing before the deload to read: the old estimate from the deload\'s own weight', nothing.weightKg === 90, nothing)
+
+console.log('\n[3] An unfinished session holds (L8)')
+const short = cardLoadFor({ weightKg: 80, lastWeightKg: 80, didProgress: false, incomplete: true, note: 'Held at 80kg — last time stopped after 2 of 3 sets.' },
+  { printedKg: 90, printedThenKg: 85, todayIsDeload: false, lastWasDeload: false }, 'Barbell Bench Press')
+check('3a. under the plan: held at what he lifted, and said', short.weightKg === 80 && /stopped after 2 of 3/.test(short.note) && !short.didProgress, short)
+const over = cardLoadFor({ weightKg: 95, lastWeightKg: 95, didProgress: false, incomplete: true, note: '' },
+  { printedKg: 90, printedThenKg: 85, todayIsDeload: false, lastWasDeload: false }, 'Barbell Bench Press')
+check('3b. over the plan: the plan, never a step off an unfinished session', over.weightKg === 90 && !over.didProgress, over)
+
+console.log('\n[4] A ticked set logs the top of the range (L4), and the row shows a reps-first target')
+check('4a. the top of a rep range', tickedRepsFor('9-11') === '11' && tickedRepsFor('6 - 8') === '8')
+check('4b. a single count is itself; a time or distance keeps its first number', tickedRepsFor('8') === '8' && tickedRepsFor('30-45s') === '30' && tickedRepsFor('40m') === '40')
+check('4c. nothing to take: empty (the save refuses)', tickedRepsFor('') === '' && tickedRepsFor('AMRAP') === '')
+const row = { name: 'Dumbbell Lateral Raise', sets: 3, reps: '8-10', rest: '60s' } as never
+check('4d. a reps-first target widens the row\'s range (8-10 -> 8-12), so a tick logs 12', (withRepsTarget(row, 12) as { reps: string }).reps === '8-12' && tickedRepsFor((withRepsTarget(row, 12) as { reps: string }).reps) === '12')
+check('4e. ...never narrows it, and leaves a row with no target alone', (withRepsTarget(row, 9) as { reps: string }).reps === '8-10' && withRepsTarget(row, undefined) === row)
+
+console.log('\n[5] Each session against the range ITS date prescribed (L5)')
+const BENCH = 'Barbell Bench Press'
+const id = getExerciseId(BENCH)
+const log = (date: string, sets: [number, number][], felt?: 'easy' | 'right' | 'hard') => sets.map(([kg, reps], i) => ({
+  user_id: 'p1', date, exercise_id: id, exercise_name: BENCH, set_number: i + 1, weight_kg: kg, reps_completed: reps,
+  is_bodyweight: false, is_warmup: false, drop_index: 0, unit: 'reps', added_load_kg: null, session_id: `s-${date}`,
+  rpe: felt && i === sets.length - 1 ? EFFORT_RPE[felt] : null, completed_at: `${date}T10:00:00Z`,
+}))
+const rows = db.table('exercise_set_logs')
+const ranges: Record<string, [number, number]> = { '2026-10-05': [6, 8], '2026-10-12': [6, 8] }
+const ask = async (today: string, todayRange: [number, number]) => getDoubleProgressionRecommendation('p1', BENCH, today, todayRange[1],
+  { repRangeLow: todayRange[0], prescribedSets: 3, rangeOn: d => ranges[d] ?? null, experience: 'advanced', flaggedJoints: [] })
+rows.push(...log('2026-10-05', [[100, 6], [100, 6], [100, 6]]))
+const held = await ask('2026-10-14', [7, 9])
+check('5a. 6, 6, 6 on a 6-8, with today\'s range raised to 7-9: done, not short (no "short of 7")', held?.fellShort === false && held.weightKg === 100 && !/short of/.test(held.note), held)
+rows.push(...log('2026-10-12', [[100, 6], [100, 6], [100, 6]]))
+const twice = await ask('2026-10-14', [7, 9])
+check('5b. ...twice running is never "Hard two sessions running, so down"', twice?.weightKg === 100 && !/down to/.test(twice.note), twice)
+rows.length = 0
+rows.push(...log('2026-10-12', [[100, 6], [100, 6], [100, 6]], 'easy'))
+const easy = await ask('2026-10-14', [7, 9])
+check('5c. a raised range never overrides "Too easy": the search runs', easy?.findWeight === true && easy.weightKg > 100, easy)
+rows.length = 0
+rows.push(...log('2026-10-12', [[100, 8], [100, 8], [100, 8]]))
+const top = await ask('2026-10-14', [7, 9])
+check('5d. 8, 8, 8 on a 6-8 is the top of ITS range: a step, though today reads 7-9', top?.didProgress === true && top.weightKg > 100, top)
+
+console.log('\n[6] The block offer reads the last block\'s LOADING sessions (L6)')
+{
+  rows.length = 0
+  db.table('pending_actions').length = 0
+  const planCreatedAt = '2026-09-07T08:00:00Z'
+  const slot = (kg: number) => ({ id, name: BENCH, sets: 3, reps: '8-10', rest: '120s', tier: 'tier_1_primary', suggested_load_kg: kg })
+  const wk = (n: number, block: number, wib: number, deload: boolean, kg: number) => ({ week_number: n, block_number: block, week_in_block: wib, is_deload: deload, phase_label: 'Hypertrophy', days: [{ day: 'Monday', focus: 'Push', exercises: [slot(kg)] }] })
+  const meso = [wk(1, 1, 1, false, 80), wk(2, 1, 2, false, 82.5), wk(3, 1, 3, false, 85), wk(4, 1, 4, true, 60), wk(5, 2, 1, false, 85), wk(6, 2, 2, false, 87.5), wk(7, 2, 3, false, 90), wk(8, 2, 4, true, 62.5)] as never
+  rows.push(...log('2026-09-07', [[90, 10], [90, 10], [90, 10]]), ...log('2026-09-14', [[92.5, 10], [92.5, 10], [92.5, 10]]),
+    ...log('2026-09-21', [[95, 10], [95, 10], [95, 10]]), ...log('2026-09-28', [[65, 10], [65, 10]]))
+  const offer = await checkForBeatTargetOffer({ profileId: 'p1', mesocycle: meso, planCreatedAt, now: new Date('2026-10-05T12:00:00Z') })
+  check('6a. block 2 opens with the offer: the last loading session (95 x 10), never the deload\'s 65', offer != null && offer.payload.liftedKg >= 95 && offer.payload.plannedKg === 85, offer?.payload)
+}
+
+console.log(`\n${ran} checks ran, ${failures} failed`)
+if (failures > 0) process.exit(1)

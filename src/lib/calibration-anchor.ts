@@ -33,7 +33,7 @@ import { isExternallyLoaded, statedCeilingKg, getLoadIncrementKg, categorize } f
 import { outgrownWeightKg } from './outgrown'
 import { getSetsForDate, getSetsForDates } from './set-log-store'
 import { saveMesocycleWeek } from './mesocycle-persistence'
-import { patchBlockFromLiftedKg, lowerBlockFromKg, carriedForRepRange, type LiftedAnchor } from './beat-target-offer'
+import { patchBlockFromLiftedKg, lowerBlockFromKg, type LiftedAnchor } from './beat-target-offer'
 import { effortFromRpe } from './lift-effort'
 import { sessionForDate, addDays, type SessionMove } from './session-move'
 import { getSessionMovesInRange } from './daily-tracking'
@@ -70,6 +70,9 @@ export interface CalibrationAnchor {
   }
 }
 
+/** Reps a loading week leaves in the tank (RPE 8): week 2 is priced at it. */
+const TESTING_TARGET_RIR = 2
+
 /** Reps left in the tank a testing-week set is read at (24 Nov 2026, docs/plans/testing-week-both-ways.md). */
 function repsInReserve(s: ExerciseSetLog): number {
   // An answer he gave ("How was set 1 at 40 kg?") is kept as an effort on the set (SetGrid, PROBE_RPE): 10 minus it.
@@ -86,7 +89,7 @@ const repRange = (label: string | undefined | null): [number, number] | null => 
 /**
  * What the testing week's sets say a lift's working weight is, for the week after it. One estimate from every set:
  * the best estimated one-rep max (Epley, the formula every record here uses) with the reps he had left, carried to the
- * top of NEXT week's range (carriedForRepRange, the block carry's own rule). Capped at 10% over the heaviest weight he
+ * top of NEXT week's range with 2 in reserve (the loading weeks' target, 11 Dec 2026). Capped at 10% (20% answered) over the heaviest weight he
  * lifted, the find-your-weight search's own one-session ceiling.
  */
 export function testingWeekEvidence(
@@ -105,8 +108,14 @@ export function testingWeekEvidence(
   // PROVEN: the heaviest weight lifted for next week's reps without it being Hard. Next week can start there.
   const provenKg = sets.filter(s => s.reps_completed >= low2 && !hard(s)).reduce((m, s) => Math.max(m, Number(s.weight_kg)), 0)
   const e1rm = Math.max(...sets.map(s => Number(s.weight_kg) * (1 + (s.reps_completed + repsInReserve(s)) / 30)))
-  const carried = nextRepsLabel || thisRepsLabel ? carriedForRepRange(e1rm, nextRepsLabel || thisRepsLabel) : null
-  const supportedKg = carried == null ? null : Math.min(carried, heaviestKg * 1.1)
+  // PRICED AT THE LOADING WEEKS' TARGET, 2 IN RESERVE (Builder B4, 11 Dec 2026, the audit's L7): the estimate is taken to
+  // the top of next week's range PLUS the 2 reps a loading week leaves, the effort the plan's own numbers aim at. The
+  // cap over the heaviest set is 1.1 when no set carries his answer (read as taken to the limit, the safe reading) and
+  // 1.2 where he answered "How was set 1?", because his own reps-in-reserve is evidence a probe set was light.
+  const top = range2?.[1] ?? range1?.[1] ?? null
+  const carried = top == null ? null : Math.floor((top === 1 ? e1rm : e1rm / (1 + (top + TESTING_TARGET_RIR) / 30)) * 2) / 2
+  const answered = sets.some(s => s.rpe != null && Number.isFinite(Number(s.rpe)))
+  const supportedKg = carried == null ? null : Math.min(carried, heaviestKg * (answered ? 1.2 : 1.1))
   // TOO HEAVY: a set he called Hard, a set short of the range, or a session he chose to lift lighter than printed is
   // the caller's to compare (it knows the printed number).
   const tooHeavy = sets.some(s => hard(s) || s.reps_completed < low1)

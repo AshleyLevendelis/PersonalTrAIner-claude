@@ -157,7 +157,9 @@ console.log('\nF11. A session is judged against the sets ITS day prescribed')
   check('F11a. Monday 2 of 2 sets at 60 x 8: Thursday\'s 3-set card reads it as whole (from his 60, never the printed 70)', (c.loads[BENCH] ?? 0) >= 60 && (c.loads[BENCH] ?? 99) < 70, c)
   rows = sess(mondayOf(2), [[60, 8]])
   const short = await thu(two)
-  check('F11b. ...one set of Monday\'s two is still a short session (the printed number stands)', short.loads[BENCH] == null, short)
+  // RE-ANCHORED 11 Dec 2026 (Builder B4, the audit's L8): a short session HOLDS at what he lifted, the lower of that and
+  // the plan, and says so; it used to fall back to the printed number with no word.
+  check('F11b. ...one set of Monday\'s two is still a short session: held at his 60, never the printed 70, and said', short.loads[BENCH] === 60 && /stopped after 1 of 2 sets/.test(short.notes[BENCH]?.note ?? ''), short)
 }
 
 console.log('\nF4. The set nudge never crosses the implement\'s ceiling')

@@ -129,3 +129,17 @@ export function carriedRepsFor(input: {
   const top = nums && nums.length > 0 ? Number(nums[nums.length - 1]) : null
   return String(top != null && top > 0 ? Math.min(reps, top) : reps)
 }
+
+/**
+ * WHAT A TICKED WORKING SET LOGS WITH NOTHING TYPED (Builder B4, 11 Dec 2026, the audit's L4; Ashley's 11 Dec "a ticked
+ * set counts as the prescribed reps", over the earlier bottom of the range): the TOP of a rep range, the number a
+ * loading week aims at, so a lift done exactly as written earns the plan's step. The faint number in the box is this
+ * same value, so what is logged is what he sees. A single count ("8") is itself; a time or distance ("30-45s", "40m")
+ * keeps its first number (those are not progressed from the log). Empty with no number to take.
+ */
+export function tickedRepsFor(prescribedReps: string | null | undefined): string {
+  const label = (prescribedReps ?? '').trim()
+  const range = /^(\d+)\s*-\s*(\d+)$/.exec(label)
+  if (range) return range[2]
+  return /\d+/.exec(label)?.[0] ?? ''
+}

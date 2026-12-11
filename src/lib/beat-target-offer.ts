@@ -193,6 +193,15 @@ export async function checkForBeatTargetOffer(
   }
 
   const { start, end } = getBlockDateRange(planCreatedAt, currentWeek.block_number - 1)
+  // THE LAST BLOCK'S LOADING SESSIONS ONLY (Builder B4, 11 Dec 2026, the audit's L6): a block ends on its deload, so the
+  // most recent session was always the deload's lighter weight, the carry came out under the plan, and the offer never
+  // fired (0 in 450 simulated plans). Deload and testing weeks are read past, by the same week arithmetic as the range.
+  const base = new Date(planCreatedAt).getTime()
+  const dayOf = (days: number) => new Date(base + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+  const paused = mesocycle
+    .filter(w => w.block_number === currentWeek.block_number! - 1 && (w.is_deload || w.isCalibrationWeek))
+    .map(w => ({ from: dayOf((w.week_number - 1) * 7), to: dayOf(w.week_number * 7) }))
+  const isLoading = (date: string) => !paused.some(p => date >= p.from && date < p.to)
   const candidates: BeatTargetPayload[] = []
 
   for (const day of currentWeek.days) {
@@ -209,7 +218,7 @@ export async function checkForBeatTargetOffer(
       if (plannedKg == null || plannedKg <= 0) continue
 
       const sessionsInBlock = (await getExerciseHistory(profileId, ex.id ?? getExerciseId(ex.name)))
-        .filter(s => s.date >= start && s.date < end)
+        .filter(s => s.date >= start && s.date < end && isLoading(s.date))
       // In the new block's reps, from the most recent session's best set.
       const recent = [...sessionsInBlock].sort((a, b) => b.date.localeCompare(a.date))[0]
       const carryKg = recent ? (carriedForRepRange(recent.topSetE1RM, ex.reps) ?? lastLoggedWeight(sessionsInBlock)) : 0

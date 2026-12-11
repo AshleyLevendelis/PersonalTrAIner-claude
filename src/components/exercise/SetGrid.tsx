@@ -30,7 +30,7 @@ import { checkForPR, getTopPRSet, toSessionSets, isFirstTimeLogged, type PRResul
 import { getExerciseEntry } from '@/lib/exercise-db'
 import { isExternallyLoaded, loadingMode, roundToPlate, plateStepKg, takesPlateCalculator, plateBarKg, probeNextKg, unloadedLoadLabel } from '@/lib/load-prescription'
 import { checkLoggedSetWeight, MAX_LOGGABLE_SET_KG, repsLookImpossible, prescribedRepsHigh } from '@/lib/set-plausibility'
-import { blankWeightFor, carriedRepsFor, carriedWeightFor, type BlankWeight } from '@/lib/set-row'
+import { blankWeightFor, carriedRepsFor, carriedWeightFor, tickedRepsFor, type BlankWeight } from '@/lib/set-row'
 import type { UserProfile } from '@/lib/types'
 import { EFFORT_RPE, PROBE_RPE, effortFromRpe, type LiftEffort } from '@/lib/lift-effort'
 import { restAfterWarmupSeconds, restBetweenWarmupsSeconds, warmupRestLabel } from '@/lib/warmup-rest'
@@ -631,7 +631,7 @@ export function SetGrid({
   /**
    * What a blank reps box logs, ONE rule for the saved value, the faint number and the Log set button: last session's
    * set where the row is last session's, else the set just done (his 27 Nov 2026 "Copy the last set",
-   * carriedRepsFor), else the bottom of the range (defaultRepsFor).
+   * carriedRepsFor), else the top of the range (defaultRepsFor, his 11 Dec 2026 ruling).
    */
   const blankRepsFor = (ref: SetRef): string => {
     const ghost = drivingGhostFor(ref)
@@ -671,10 +671,12 @@ export function SetGrid({
    * suggesting "0" — the single value handleSaveSet refuses. Found by
    * driving the real tour against the real screens (verify:tour-real).
    *
-   * BOTTOM of the range, not the top, on Ashley's ruling: the app must never
-   * record more work than someone actually did. The number feeds the
-   * progression engine, so erring high would hand them heavier weights next
-   * week off the back of a set it invented.
+   * WAS the BOTTOM of the range, on Ashley's earlier ruling ("never record
+   * more work than someone actually did"). REVERSED for a working set by his
+   * 11 Dec 2026 "a ticked set counts as the prescribed reps" (the audit's L4:
+   * a lift done exactly as written never earned a step, 91% of a ticker's
+   * main sessions noticeably light). The top is what the box shows, so a
+   * tick logs the number on screen, and a set he did not reach is typed.
    *
    * First integer, which is the bottom for every shape the generator emits —
    * "9-11" -> 9, "8" -> 8, "33-48s" -> 33, "40m" -> 40 (time and distance
@@ -699,7 +701,8 @@ export function SetGrid({
     // rule above this one exists to prevent, from the other side. With no
     // fallback the save refuses until a real number is typed.
     if (isDrop(ref)) return ''
-    return /\d+/.exec(prescribedReps ?? '')?.[0] ?? ''
+    // THE TOP OF THE RANGE for a working set (his 11 Dec 2026 "a ticked set counts as the prescribed reps"; set-row.ts).
+    return tickedRepsFor(prescribedReps)
   }
 
   /**
@@ -732,7 +735,7 @@ export function SetGrid({
     const ghost = drivingGhostFor(ref)
 
     // Reps: typed -> ghost (repeat-last-week's tap-the-check convenience) ->
-    // the PRESCRIBED bottom of the range -> reject with a visible row error.
+    // the PRESCRIBED top of the range (11 Dec 2026) -> reject with a visible row error.
     // Reps of 0 (or nothing to fall back on) is never a valid "completed"
     // signal, no matter what weight is present — closes the gap where a
     // weight-only tap silently committed "0 reps" as a done set (it fed the

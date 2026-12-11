@@ -142,12 +142,17 @@ console.log('\n5. A heavy triple is not a weight for the whole range')
   const r = run([log(1, G, top), log(2, H, 3)])
   const w2 = later(r.next, week2.week_number)
   check('week 2 rises, but under the triple\'s weight', w2 != null && w2 > G && w2 < H, { G, H, w2 })
-  const capped = testingWeekEvidence([log(1, G, top + 4, { rpe: PROBE_RPE.easy })], ex.reps, ex.reps)
-  check('what the sets support is never more than 10% over the heaviest weight lifted', !!capped && capped.supportedKg != null && capped.supportedKg <= G * 1.1 + 1e-9
-    && G * (1 + (top + 4 + 10 - PROBE_RPE.easy) / 30) / (1 + top / 30) > G * 1.1, capped)
+  // RE-ANCHORED 11 Dec 2026 (Builder B4, the audit's L7): priced at the loading weeks' 2 in reserve (top + 2), and the cap
+  // over the heaviest set is 1.2 where he answered "How was set 1?" (his own reps in reserve), 1.1 where he did not.
+  const capped = testingWeekEvidence([log(1, G, top + 8, { rpe: PROBE_RPE.easy })], ex.reps, ex.reps)
+  check('what an ANSWERED set supports is never more than 20% over the heaviest weight lifted', !!capped && capped.supportedKg != null && capped.supportedKg <= G * 1.2 + 1e-9
+    && G * (1 + (top + 8 + 10 - PROBE_RPE.easy) / 30) / (1 + (top + 2) / 30) > G * 1.2, capped)
+  const unanswered = testingWeekEvidence([log(1, G, top + 8)], ex.reps, ex.reps)
+  check('...and an unanswered one never more than 10% over (read as taken to the limit)', !!unanswered && unanswered.supportedKg != null && unanswered.supportedKg <= G * 1.1 + 1e-9
+    && G * (1 + (top + 8) / 30) / (1 + (top + 2) / 30) > G * 1.1, unanswered)
   const ev = testingWeekEvidence([log(1, H, 3)], ex.reps, ex.reps)
-  check('...worked through the reps (Epley carried to the top of the range)', !!ev && ev.provenKg === 0 && ev.supportedKg != null
-    && Math.abs(ev.supportedKg - Math.floor((H * (1 + 3 / 30) / (1 + top / 30)) * 2) / 2) < 1e-9, ev)
+  check('...worked through the reps (Epley carried to the top of the range with 2 in reserve)', !!ev && ev.provenKg === 0 && ev.supportedKg != null
+    && Math.abs(ev.supportedKg - Math.floor((H * (1 + 3 / 30) / (1 + (top + 2) / 30)) * 2) / 2) < 1e-9, ev)
 }
 
 console.log('\n6. Easy, then Hard at the top, then back down: the Hard set is not copied into week 2')

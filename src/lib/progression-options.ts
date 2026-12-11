@@ -15,8 +15,8 @@
 //   tell_effort   The Too easy / About right / Too hard answer after a lift's last set (his 11 Nov ruling, "One tap per
 //                 lift"), or told to the coach (propose_lift_effort). Too easy: the next session STARTS about 10% up and
 //                 finds his weight. About right two sessions running at one weight: up a step. Too hard: held; two
-//                 running come down a step. A session ticked through with no answer records the bottom of the range and
-//                 never earns a step: the commonest reason a lift "sits" (measured 11 Nov, the too-easy plan).
+//                 running come down a step. A session ticked through with no answer records the TOP of the range (his 11 Dec
+//                 2026 ruling: a ticked set counts as the prescribed reps), so a lift done as written earns its step.
 //   add_a_rep     Double progression, the plan's own rule: the weight stays until every set reaches the top of the range,
 //                 then goes up a step. Reps climbing at one weight IS progress.
 //   step_down     A small drop to rebuild the reps (propose_exercise_dose with the lower weight): the same move the app

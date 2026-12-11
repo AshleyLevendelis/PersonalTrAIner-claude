@@ -33,6 +33,7 @@ import type { WorkoutDay } from '../src/lib/types'
 /** Both parts: the short tour and the full one it offers (his ruling 22 Nov 2026). Targets and copy are held for both. */
 const ALL_STEPS: TourStep[] = TOUR_STEPS
 import { TABS } from '../src/lib/app-route'
+import { tickedRepsFor } from '../src/lib/set-row'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -357,23 +358,21 @@ console.log('\nTHE SET STOP\'S PROMISE HAS TO BE KEEPABLE')
     /if \(!Number\.isFinite\(reps\) \|\| reps <= 0\) \{/.test(grid) &&
     /Enter reps to log this set/.test(grid))
 
-  // BOTTOM of the range, never the top — the number drives next week's load,
-  // so erring high hands someone heavier weights off a set the app invented.
-  // The regex is read out of the source rather than restated, then run
-  // against the shapes the generator actually emits.
-  const src = /return \/(.+?)\/\.exec\(prescribedReps/.exec(grid)?.[1]
-  check('the fallback parses a number out of the prescription', !!src, src)
-  if (src) {
-    const re = new RegExp(src)
+  // THE TOP OF THE RANGE for a ticked working set (his 11 Dec 2026 "a ticked set counts as the prescribed reps", over
+  // the earlier bottom). The rule is ONE function the box calls (set-row.ts tickedRepsFor); asked here, not restated,
+  // and the box must call it.
+  check('the fallback is the shared rule, called by the box',
+    /return tickedRepsFor\(prescribedReps\)/.test(grid))
+  {
     const cases: [string, string][] = [
-      ['9-11', '9'], ['8', '8'], ['11-13', '11'], ['18-23', '18'],
+      ['9-11', '11'], ['8', '8'], ['11-13', '13'], ['18-23', '23'],
       ['33-48s', '33'], ['30-45s', '30'], ['40m', '40'],
     ]
-    const wrong = cases.filter(([input, want]) => (re.exec(input)?.[0] ?? '') !== want)
-    check(`it takes the BOTTOM of every prescription shape (${cases.length} checked)`,
+    const wrong = cases.filter(([input, want]) => tickedRepsFor(input) !== want)
+    check(`it takes the TOP of a rep range and the first number of a time or distance (${cases.length} checked)`,
       wrong.length === 0, wrong)
     check('a prescription with no number falls through to the refusal',
-      (re.exec('')?.[0] ?? '') === '' && (re.exec('AMRAP')?.[0] ?? '') === '')
+      tickedRepsFor('') === '' && tickedRepsFor('AMRAP') === '')
   }
 }
 
