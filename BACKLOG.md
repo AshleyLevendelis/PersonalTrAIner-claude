@@ -247,17 +247,22 @@ Newest first. One line each.
   `lower_mains_not_alternated` (it never fired because the grid only asks for the app's own split, and the only hinge
   check was "a hinge somewhere"; Selection scores are not comparable on weeks it fires on); (d) the same substitution
   group outscores the same tier in a swap list; the hip abduction and adduction machines are `isolation_hip` (were
-  hip_hinge), priced as before; (e) sim:users P4 10.5% -> 6.5% of 400 (a never-logged lift's deload is the week
+  hip_hinge), priced as before. FOUND BY THE SWEEP, fixed: as the richest leg track, Hinge & Legs was the FALLBACK for
+  a day that could not be built, so a shoulder-flagged bodyweight combat week trained two hinge days and no squat day (4
+  of 96 grid plans); the fallback search skips it (`test:lower-mains-alternate` §4). A sore hip now "wipes" the
+  isolation_hip pattern, which holds only the two hip machines, excluded for a sore hip before the retag too (gate
+  amended, every leg-day pattern still held). A four-day upper/lower week has one carry day now, so frozen-weeks' carry
+  checks sweep six-day weeks as well, or no carry reaches the cap. (e) sim:users P4 10.5% -> 6.5% of 400 (a never-logged lift's deload is the week
   before's first-session price x 0.7). NOT MINE, traced: B2's breaches are targets inside the plan's own printed range
   (core drills printed 18-23 to 20-25, his 18 Nov "bodyweight alone not capped"); P9's are other rules overriding "Too
   easy" correctly (late-pregnancy holds, a prescribed set short of the range, a lift away two weeks, Hard twice). P4
   residue: late-pregnancy holds (the card before held under what he lifted) and small cable stacks, not fully traced.
   COST, named: T1 takes recovery_volume_not_reduced 403 -> 476 of 9,216 (low weeks keep more lifts); S6 means the
   testing week moves week 2 at most 5% (upper) or 10% (lower compound) over the heaviest tested set, one step barred.
-  Gates: `test:progression-rules` (61), `test:low-recovery-trim` (new, 14), `test:lower-mains-alternate` (new, 5),
+  Gates: `test:progression-rules` (61), `test:low-recovery-trim` (new, 14), `test:lower-mains-alternate` (new, 7),
   `test:session-shape-rules` (54), `test:set-nudge` (32), `test:testing-week-both-ways` (40), `test:add-sport` (19),
   `test:calibration-search`, `test:exercise-dose`, `test:lift-effort`, `verify:load-session` C4-C5. Mutations: 36 + 3 +
-  8 + 2 + 8, all caught but M4 (no-age single peak: equivalent, the second-highest peak is undefined anyway) and M6
+  8 + 2 + 8 + 2 (the fallback) + 1 (the carry cap) + 1 (hip wipe), all caught but M4 (no-age single peak: equivalent, the second-highest peak is undefined anyway) and M6
   (barred lifter's "at most printed" binds only when no testing price exists).
 - [ ] **THE WEIGHT AND SESSION FIXES, 11 DEC 2026 (Builder B4; Ashley's "yes start the weight and session fixes", and
   his 10 Dec "I do want heart rates in that").** Plan: `docs/plans/load-session-fixes.md`. Evidence: the plan audit of 10
