@@ -98,9 +98,14 @@ for (const du of ['45-60', '60-90', '90+']) for (const eq of ['full_gym', 'home_
   tookPressOrPull++
   const sum = (ps: string[]) => res.plan.reduce((n, d) => n + d.exercises.reduce((a, e) => { const en = getExerciseEntry(e.name); return a + (en && en.mechanics_tier !== 'primer' && ps.includes(en.movement_pattern) ? Math.max(e.sets, en.mechanics_tier === 'tier3_isolation' || en.mechanics_tier === 'tier2_compound' ? 3 : e.sets) : 0) }, 0), 0)
   const push = sum(PUSHP), pull = sum(PULLP)
-  if (!(push <= pull && pull <= push * 1.5)) outOfBand.push(`${key} push ${push} pull ${pull}`)
+  // THE TRIM'S DIRECTION (re-anchored 11 Dec 2026): a press taken may never leave the week pull-heavy, a pull taken may
+  // never leave it push-heavy. A week already pull-heavy before the trim (5-set pull-ups and chin-ups on a minimalist
+  // plan, once its squat day held a press) that loses a pull moved TOWARD the band; the old "in band after" read that as
+  // the trim's fault.
+  const tookPress = dropped.some(p => PUSHP.includes(p)), tookPull = dropped.some(p => PULLP.includes(p))
+  if ((tookPress && pull > push * 1.5) || (tookPull && pull < push)) outOfBand.push(`${key} push ${push} pull ${pull}`)
 }
-check('2d4. a press or pull the trim takes leaves pulling 1 to 1.5 times pushing', tookPressOrPull > 0 && outOfBand.length === 0, { tookPressOrPull, outOfBand })
+check('2d4. a press the trim takes never leaves the week pull-heavy (over 1.5x), a pull never push-heavy', tookPressOrPull > 0 && outOfBand.length === 0, { tookPressOrPull, outOfBand })
 check('2d3. ...by dropping whole exercises (said in the plan\'s trace), never a main lift', droppedForRecovery.length > 0
   && droppedForRecovery.every(n => { const en = getExerciseEntry(n); return !!en && getVolumeRole(en) !== 'main' && en.mechanics_tier !== 'tier1_compound' }), droppedForRecovery)
 // THE SELECTION'S CAP, read as the median day: a later balance pass (a pull added to a pressing week, a thin day's trunk

@@ -172,7 +172,10 @@ for (const key of ['full_gym|none|30-45|functional|intermediate|hypertrophy|high
 console.log('\n5b. A rebuild picks a warm-up for the day\'s lifts, not for the drill it replaces')
 {
   const { rebuildDayAroundMainLift } = await import('../src/lib/session-rebuild')
-  const plan = quiet(() => { setRandomSource(seededRngFromKey('warmup-rebuild')); try { return generateMesocycle(base) } finally { resetRandomSource() } })
+  // A FUNCTIONAL week (11 Dec 2026): a hypertrophy or fat-loss squat day now holds a chest press or a row ("Squat &
+  // Legs"), so the base profile's week has no pure leg day left; a functional week keeps its Squat & Carry.
+  const legBase = { ...base, fitness_goal: 'functional' } as typeof base
+  const plan = quiet(() => { setRandomSource(seededRngFromKey('warmup-rebuild')); try { return generateMesocycle(legBase) } finally { resetRandomSource() } })
   // A pure leg day: no pull and (since 11 Dec 2026, when the low-recovery trim changed this plan's days) no press either,
   // so a pulling or pressing drill cannot be a fair choice for it.
   const isLegDay = (d: { exercises: { name: string }[] }) => { const pats = dayLiftPatterns(d.exercises.map(x => x.name)); return pats.includes('knee_dominant') && !pats.some(p => /pull|push/.test(p)) }
@@ -181,7 +184,7 @@ console.log('\n5b. A rebuild picks a warm-up for the day\'s lifts, not for the d
   // INPUT: the leg day's warm-up slot holds a PULL day's drill (Band Pull-Aparts), as an old plan could.
   const pi = legDayRow ? legDayRow.exercises.findIndex(x => getExerciseEntry(x.name)?.mechanics_tier === 'primer') : -1
   if (legDayRow && pi >= 0) legDayRow.exercises[pi] = { ...legDayRow.exercises[pi], name: 'Band Pull-Aparts' }
-  const r = wk && legDayRow && pi >= 0 ? await quiet(() => rebuildDayAroundMainLift({ mesocycle: plan, profile: base, weekNumber: wk.week_number, dayName: legDayRow.day, exclusions: [] })) : null
+  const r = wk && legDayRow && pi >= 0 ? await quiet(() => rebuildDayAroundMainLift({ mesocycle: plan, profile: legBase, weekNumber: wk.week_number, dayName: legDayRow.day, exclusions: [] })) : null
   const after = r?.mesocycle?.find(w => w.week_number === wk!.week_number)?.days.find(d => d.day === legDayRow!.day)
   const newPrimer = after?.exercises.map(x => getExerciseEntry(x.name)).find(x => x?.mechanics_tier === 'primer')
   const pats = after ? dayLiftPatterns(after.exercises.map(x => x.name)) : []

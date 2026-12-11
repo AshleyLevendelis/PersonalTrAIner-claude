@@ -348,7 +348,9 @@ const row = strip(read('src/components/exercise/ExerciseRow.tsx'))
 check('today\'s card hands the build-up to the grid as rows, not as a strip',
   /rampSets=\{/.test(row) && !/<RampStrip/.test(row))
 check('...and the build-up rows are built before the working ones', /const rowRefs: SetRef\[\] = \[\s*\n\s*\.\.\.warmupRowNumbers[\s\S]{0,160}?\.\.\.workingRowNumbers/.test(grid))
-check('...and the week reaches both the chip and the grid', (row.match(/calibration=\{isCalibrationWeek\}/g) || []).length >= 2)
+// RE-ANCHORED 11 Dec 2026: the chip takes the week until the lift's working sets are all logged (findingWeight); the grid
+// takes the week itself.
+check('...and the week reaches both the chip and the grid', /calibration=\{findingWeight\}/.test(row) && /calibration=\{isCalibrationWeek\}/.test(row) && /const findingWeight = !!isCalibrationWeek/.test(row))
 const ramp = strip(read('src/components/exercise/RampStrip.tsx'))
 check('the ramp says it comes first, on screen and not in a tooltip', /Ramp up first/.test(ramp) && /→ then set 1/.test(ramp) && !/title=[^\n]*then set 1/.test(ramp))
 

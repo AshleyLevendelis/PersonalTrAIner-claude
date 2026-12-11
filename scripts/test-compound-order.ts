@@ -29,7 +29,7 @@ const isCompound = (n: string) => { const e = en(n); return !!e && (e.mechanics_
 const isLaterWork = (n: string) => { const e = en(n); return !!e && e.mechanics_tier !== 'primer' && !isCompound(n) }
 
 // 1. Every compound the balance pass ADDED, or SWAPPED INTO A SLOT (30 Nov 2026: the swap kept the slot's place), sits before the day's first isolation / finisher / trunk move.
-let added = 0, misplaced = 0, pushPressAdds = 0, swappedIn = 0
+let added = 0, misplaced = 0, pushPressAdds = 0, pressAdds = 0, swappedIn = 0
 const bad: string[] = []
 const combos = generateAllCombinations().filter((_, i) => i % 16 === 0)
 for (const c of combos) {
@@ -49,6 +49,7 @@ for (const c of combos) {
     if (isWeekSupportLeg(day.focus, entry)) continue
     added++
     if (/Push/.test(day.focus) && entry.movement_pattern.endsWith('push')) pushPressAdds++
+    if (entry.movement_pattern.endsWith('push')) pressAdds++
     // THE PROPERTY, NOT THE OLD MECHANISM (26 Nov 2026). This read "nothing that is not a compound sits before it",
     // which is what the pass did and also what was wrong with it: on an injured day the rehab drill sits straight after
     // the warm-up, so the only way to satisfy the check was to put the added press AHEAD of the Bird Dog and the bench
@@ -62,7 +63,10 @@ for (const c of combos) {
     if (wrong) { misplaced++; if (bad.length < 3) bad.push(`${day.focus}: ${list.map(e => e.name).join(' > ')}`) }
   }
 }
-check(`1a. the grid sample reaches the pass: compounds were added or swapped in (${added}), presses among them on push days (${pushPressAdds}), swapped into a later slot (${swappedIn})`, added >= 20 && pushPressAdds >= 5 && swappedIn >= 3, { added, pushPressAdds, swappedIn })
+// RE-ANCHORED 11 Dec 2026: a hypertrophy week's squat day now holds a chest press of its own (the QA walker's fix), so the
+// balance pass no longer adds a press to a push day anywhere in this sample (0 of 66; it was the commonest add). Presses
+// it adds on other days still reach the rule here; a press on a push day is held by 3a on a constructed day.
+check(`1a. the grid sample reaches the pass: compounds were added or swapped in (${added}), presses among them (${pressAdds}; on push days ${pushPressAdds}), swapped into a later slot (${swappedIn})`, added >= 20 && pressAdds >= 5 && swappedIn >= 3, { added, pushPressAdds, pressAdds, swappedIn })
 check('1b. none of them sits after isolation, finisher or trunk work', misplaced === 0, { misplaced, bad })
 
 // 2. The label: his day, as drawn on his phone.

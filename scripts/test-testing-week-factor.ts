@@ -11,7 +11,7 @@
 import { prescribeLoad, probeNextKg } from '../src/lib/load-prescription'
 import { ballisticPrimerKg, primerPrescription, resolveLoadFields, PRIMER_INTENSITY, KETTLEBELL_SIZES_KG } from '../src/lib/warmup'
 import { getExerciseEntry } from '../src/lib/exercise-db'
-import { generateMesocycle, setRandomSource } from '../src/lib/exercise-plan'
+import { generateMesocycle, setRandomSource, resetRandomSource } from '../src/lib/exercise-plan'
 import { seededRngFromKey } from '../src/lib/seeded-random'
 import type { UserProfile } from '../src/lib/types'
 
@@ -53,12 +53,19 @@ for (const exp of ['intermediate', 'advanced']) {
     start_preference: 'train', equipment_access: 'full_gym', training_days: days.map(d => ({ day: d, available: ['Monday', 'Tuesday', 'Thursday', 'Friday'].includes(d) })),
     session_duration_preference: '60-90', training_style: 'hybrid', training_experience: 'intermediate', injuries: [], recovery_capacity: 'moderate',
     workout_split_preference: 'ai_recommendation' } as unknown as UserProfile
+  // THE FIRST SEED WHOSE PLAN HOLDS THE ROW (11 Dec 2026): 'b2row1' stopped choosing it once a hypertrophy squat day
+  // took a press (the QA walker's fix moved the week's picks). The seed is found, never assumed, and its count is said.
   const log = console.log; console.log = () => {}
-  setRandomSource(seededRngFromKey('b2row1')); const w = generateMesocycle(him)
-  console.log = log
-  const row = w[0].days.flatMap(d => d.exercises ?? []).find(x => x.name === 'Bent-Over Dumbbell Row')
-  check(`seeded plan: testing week, Bent-Over Dumbbell Row ${row?.suggested_load ?? 'missing'} (was about 18 kg a hand)`,
-    !!w[0].isCalibrationWeek && (row?.suggested_load_kg ?? 0) >= 22, { cal: w[0].isCalibrationWeek, kg: row?.suggested_load_kg })
+  let w: ReturnType<typeof generateMesocycle> = [], row: ReturnType<typeof generateMesocycle>[number]['days'][number]['exercises'][number] | undefined, seed = ''
+  try {
+    for (let i = 1; i <= 40 && !row; i++) {
+      seed = `b2row${i}`
+      setRandomSource(seededRngFromKey(seed)); w = generateMesocycle(him); resetRandomSource()
+      row = w[0].days.flatMap(d => d.exercises ?? []).find(x => x.name === 'Bent-Over Dumbbell Row')
+    }
+  } finally { console.log = log; resetRandomSource() }
+  check(`seeded plan (${seed}): testing week, Bent-Over Dumbbell Row ${row?.suggested_load ?? 'missing'} (was about 18 kg a hand)`,
+    !!row && !!w[0].isCalibrationWeek && (row?.suggested_load_kg ?? 0) >= 22, { seed, cal: w[0]?.isCalibrationWeek, kg: row?.suggested_load_kg })
 }
 
 {

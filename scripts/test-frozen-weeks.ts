@@ -127,15 +127,26 @@ function* everyCombo() {
 // (its second lower day leads with the hinge, "Hinge & Legs", the QA walker's fix), so the four-day sweep measured
 // 144 carry transitions where it had 216 and no carry ever reached the distance cap: every carry check below had lost
 // the case that binds it. A six-day week keeps two carry days. The frozen-rate figures stay on everyCombo alone.
+// AND ON A FUNCTIONAL GOAL (11 Dec 2026, the same day): a hypertrophy week no longer carries at all (its squat day trades
+// the carry for a chest press or a row) and everyCombo's profiles are hypertrophy, so the carry checks read 0 carries. The
+// carry sweep asks the goal that keeps them, every split at four days and upper/lower at six.
 function* carryCombos() {
   for (const c of everyCombo()) yield { ...c, extra: false }
+  const six = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((day, i) => ({ day, available: i < 6 }))
   for (const equipment_access of EQUIP) {
     for (const training_experience of EXP) {
+      for (const workout_split_preference of SPLITS) {
+        yield {
+          profile: buildProfile({ equipment_access, workout_split_preference, training_experience, fitness_goal: 'functional' }),
+          seed: `frozen:${equipment_access}:${workout_split_preference}:functional:${training_experience}`,
+          label: `${equipment_access}/${workout_split_preference}/functional/${training_experience}`,
+          extra: true,
+        }
+      }
       yield {
-        profile: buildProfile({ equipment_access, workout_split_preference: 'upper_lower', training_experience,
-          training_days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((day, i) => ({ day, available: i < 6 })) }),
-        seed: `frozen:${equipment_access}:upper_lower6:${training_experience}`,
-        label: `${equipment_access}/upper_lower6/${training_experience}`,
+        profile: buildProfile({ equipment_access, workout_split_preference: 'upper_lower', training_experience, fitness_goal: 'functional', training_days: six }),
+        seed: `frozen:${equipment_access}:upper_lower6:functional:${training_experience}`,
+        label: `${equipment_access}/upper_lower6/functional/${training_experience}`,
         extra: true,
       }
     }
