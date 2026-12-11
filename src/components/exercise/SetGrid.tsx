@@ -582,6 +582,7 @@ export function SetGrid({
       profile,
       enabled: askEffort && !ignoreLastTime && catalogEntryIsLoaded && prescriptionType !== 'time',
       noUp: noHeavierToday,
+      sessionStartKg: perSetLoadKg?.[0] ?? suggestedLoadKg ?? null,
     })
   }
   const workingBlankFor = (ref: SetRef): BlankWeight => {

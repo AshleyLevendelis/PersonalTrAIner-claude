@@ -15,7 +15,9 @@
 // ---------------------------------------------------------------------------
 
 import { nextSetRungsKg, probeNextKg, plateStepKg, statedCeilingKg, loadingMode, effectiveLoadingCeilingKg, getLoadingCeilingKg, categorize } from './load-prescription'
-import { outgrownWeightKg } from './outgrown'
+import { outgrownWeightKg, sessionRaiseCeilingKg, type MoveShape } from './outgrown'
+import { progressionShape } from './progression-engine'
+import { lifterContextOf } from './lifter-context'
 import type { ExerciseEntry } from './exercise-db'
 import type { UserProfile } from './types'
 import { carriedWeightFor, type CarrySet } from './set-row'
@@ -64,6 +66,11 @@ export function setNudgeFor(input: {
    * or a lift eased for being away (its first session back holds). Down still applies.
    */
   noUp?: boolean
+  /**
+   * The weight today's session started from (the card's number for set 1). A chain of nudges never takes the lift past
+   * one session's raise from it (the lead's review S6). Absent: the first working set he logged today.
+   */
+  sessionStartKg?: number | null
 }): SetNudge | null {
   if (!input.enabled || input.setNumber < 2) return null
   const range = repRange(input.prescribedReps)
@@ -79,7 +86,14 @@ export function setNudgeFor(input: {
   if (reps >= hi + NUDGE_UP_OVER_TOP) {
     if (input.noUp) return null
     const oneStep = nextSetRungsKg(carry.kg, input.entry, input.profile)[0]
-    const wanted = followUpKg(carry.kg, reps, lo, hi, oneStep, input.entry, input.profile)
+    // ONE SESSION'S CEILING (S6; outgrown.ts): the same 10% / 5% and one step for a lifter barred from catching up, from
+    // the weight the session started at, so set 2, 3 and 4 nudging in turn cannot pass what the card itself allows.
+    const shape: MoveShape = input.entry ? progressionShape(input.entry.name, lifterContextOf(input.profile) ?? {}) : { lowerBodyCompound: false, noCatchUp: true }
+    const firstLogged = [...input.loggedWorkingSets].sort((a, b) => a.set_number - b.set_number).find(l => Number(l.weight_kg) > 0)
+    const start = input.sessionStartKg != null && input.sessionStartKg > 0 ? input.sessionStartKg : Number(firstLogged?.weight_kg ?? carry.kg)
+    const sessionCeiling = sessionRaiseCeilingKg(start, plateStepKg(input.entry ? loadingMode(input.entry) : 'stack'), shape)
+    const followed = followUpKg(carry.kg, reps, lo, hi, oneStep, input.entry, input.profile, shape)
+    const wanted = followed == null ? null : Math.min(followed, sessionCeiling)
     // NEVER PAST THE IMPLEMENT (the lead, 4 Dec 2026, the simulator's F4: 147 of 3,000, a dumbbell hip thrust nudged to
     // 56-60 kg over a 48 kg dumbbell, a Russian twist to 14 over 12): the nudge checked his stated limit only. Every
     // path clamps to the ceiling, and the line says it stopped there.
@@ -102,7 +116,7 @@ export function setNudgeFor(input: {
  * timid for one that buried it. CSCS, mine: the rest of the session follows the set by the SAME rule the plan already
  * uses for a weight clearly outgrown between sessions (outgrown.ts): the set read as taken to the limit (the app's
  * standing safe read), its estimated max carried to the TOP of the range, in whole steps of the implement, never more
- * than 10% over the weight just lifted (the find-your-weight search's one-session ceiling), never past a stated kit
+ * than one session's raise (outgrown.ts sessionRaiseCeilingKg, from the weight the session STARTED at), never past a stated kit
  * limit, and never less than the one step the nudge already gave. Each later set reads the set just done, so a lifter
  * who keeps clearing the range keeps climbing set by set, and one who lands in it stays.
  */
@@ -114,9 +128,10 @@ function followUpKg(
   oneStep: number | undefined,
   entry: ExerciseEntry | undefined,
   profile: UserProfile | null | undefined,
+  shape: MoveShape,
 ): number | null {
   const step = plateStepKg(entry ? loadingMode(entry) : 'stack')
-  const outgrown = outgrownWeightKg(carriedKg, [reps], lo, hi, step)
+  const outgrown = outgrownWeightKg(carriedKg, [reps], lo, hi, step, shape)
   const best = Math.max(oneStep ?? 0, outgrown ?? 0)
   if (!(best > carriedKg)) return null
   const stated = entry && profile ? statedCeilingKg(entry, profile) : null

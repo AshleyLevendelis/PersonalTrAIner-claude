@@ -11,54 +11,22 @@
  *
  * The plan already knows what to do with one (concurrent-activity.ts, her
  * rulings of 5-6 Sep 2026): lighter sessions on the class days, no prescribed
- * cardio on those nights, and one recovery notch down for a hard or twice-weekly
- * sport. This module only gets the sentence there: which sport, which days,
+ * cardio on those nights, and one recovery notch down for a HARD sport (his
+ * 11 Dec 2026 "only if hard"). This module only gets the sentence there: which sport, which days,
  * what time of day, read in code, and only when certain.
  *
  * What a sport asks of the body is the coach's estimate when it is said in
- * chat; here it is this table (CSCS delegation, basis in BACKLOG). Only two
- * things in it change a plan today: a striking or grappling sport counts as
- * load from one session a week, and so does an intensity of 0.7 or more
- * (concurrent-activity.ts activityCountsAsLoad). Two or more sessions count
- * whatever the table says.
+ * chat; here it is the table in sport-demands.ts (CSCS delegation, basis in
+ * BACKLOG), the same table Profile and the coach's card read. What changes a
+ * plan: an intensity of 0.7 or more, or a striking or grappling sport more
+ * than twice a week (concurrent-activity.ts activityCountsAsLoad, his 11 Dec
+ * "only if hard"); a row with no intensity keeps the old count.
  */
 import type { ConcurrentActivity } from './types'
 import { dayRunsIn, type DayRun } from './onboarding-capture'
 import { activityDays } from './concurrent-activity'
 
-type Demand = ConcurrentActivity['movement_demands'][number]
-interface Sport { name: string; re: RegExp; demands: Demand[]; intensity: number; met: number }
-
-/**
- * Named sports only: "class", "club" or "team" says nothing about the body, so
- * a sentence naming only those is left for the coach to ask about.
- */
-const SPORTS: readonly Sport[] = [
-  { name: 'Muay Thai', re: /\bmuay thai\b|\bthai boxing\b/i, demands: ['striking', 'knee_dominant', 'hip_hinge', 'conditioning'], intensity: 0.8 , met: 8.0 },
-  { name: 'Kickboxing', re: /\bkick ?boxing\b/i, demands: ['striking', 'knee_dominant', 'conditioning'], intensity: 0.8 , met: 8.0 },
-  { name: 'Boxing', re: /(?<!kick ?|thai )\bboxing\b/i, demands: ['striking', 'conditioning'], intensity: 0.8 , met: 7.0 },
-  { name: 'MMA', re: /\bmma\b|\bmixed martial arts\b/i, demands: ['striking', 'grappling', 'conditioning'], intensity: 0.85 , met: 8.5 },
-  { name: 'BJJ', re: /\bbjj\b|\bjiu[- ]?jitsu\b/i, demands: ['grappling', 'horizontal_pull', 'hip_hinge', 'conditioning'], intensity: 0.8 , met: 7.5 },
-  { name: 'Judo', re: /\bjudo\b/i, demands: ['grappling', 'horizontal_pull', 'hip_hinge', 'conditioning'], intensity: 0.8 , met: 7.5 },
-  { name: 'Wrestling', re: /\bwrestling\b/i, demands: ['grappling', 'horizontal_pull', 'hip_hinge', 'conditioning'], intensity: 0.85 , met: 7.5 },
-  { name: 'Karate', re: /\bkarate\b|\btaekwondo\b|\bkung fu\b/i, demands: ['striking', 'knee_dominant', 'conditioning'], intensity: 0.7 , met: 7.0 },
-  { name: 'Football', re: /\bfootball\b|\bsoccer\b|\bfive[- ]a[- ]side\b|\b5[- ]a[- ]side\b/i, demands: ['running', 'knee_dominant', 'conditioning'], intensity: 0.75 , met: 7.0 },
-  { name: 'Rugby', re: /\brugby\b/i, demands: ['running', 'knee_dominant', 'grappling', 'conditioning'], intensity: 0.85 , met: 8.3 },
-  { name: 'Netball', re: /\bnetball\b/i, demands: ['running', 'knee_dominant', 'conditioning'], intensity: 0.7 , met: 6.5 },
-  { name: 'Basketball', re: /\bbasketball\b/i, demands: ['running', 'knee_dominant', 'conditioning'], intensity: 0.75 , met: 6.5 },
-  { name: 'Hockey', re: /\bhockey\b/i, demands: ['running', 'knee_dominant', 'conditioning'], intensity: 0.75 , met: 7.8 },
-  { name: 'Tennis', re: /\btennis\b/i, demands: ['running', 'conditioning'], intensity: 0.6 , met: 6.8 },
-  { name: 'Squash', re: /\bsquash\b|\bpadel\b|\bbadminton\b/i, demands: ['running', 'conditioning'], intensity: 0.7 , met: 7.3 },
-  { name: 'Running', re: /\brunning\b|\bi run\b|\bgo (?:for a )?runs?\b|\bparkrun\b|\bjogging\b/i, demands: ['running', 'knee_dominant', 'conditioning'], intensity: 0.6 , met: 8.3 },
-  { name: 'Cycling', re: /\bcycling\b|\bspin(?: class(?:es)?)?\b|\bi cycle\b|\bbike rides?\b/i, demands: ['knee_dominant', 'conditioning'], intensity: 0.6 , met: 7.0 },
-  { name: 'Swimming', re: /\bswimming\b|\bi swim\b/i, demands: ['horizontal_pull', 'vertical_pull', 'conditioning'], intensity: 0.6 , met: 6.0 },
-  { name: 'Climbing', re: /\bclimbing\b|\bbouldering\b/i, demands: ['vertical_pull', 'horizontal_pull'], intensity: 0.6 , met: 7.3 },
-  { name: 'CrossFit', re: /\bcrossfit\b|\bhyrox\b/i, demands: ['conditioning', 'knee_dominant', 'hip_hinge', 'vertical_push'], intensity: 0.85 , met: 8.0 },
-  { name: 'Rowing', re: /\browing\b/i, demands: ['horizontal_pull', 'hip_hinge', 'conditioning'], intensity: 0.7 , met: 7.0 },
-  { name: 'Dance', re: /\bdanc(?:e|ing)\b/i, demands: ['conditioning'], intensity: 0.5 , met: 5.0 },
-  { name: 'Yoga', re: /\byoga\b/i, demands: [], intensity: 0.3 , met: 2.5 },
-  { name: 'Pilates', re: /\bpilates\b/i, demands: [], intensity: 0.3 , met: 3.0 },
-]
+import { SPORTS } from './sport-demands'
 
 const FULL: Record<string, string> = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' }
 const ORDER = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']

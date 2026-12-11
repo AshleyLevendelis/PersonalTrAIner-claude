@@ -55,20 +55,41 @@ check('1n. 8% exactly is not a small load', stepsEarned({ ...base, lastWeightKg:
 
 console.log('\n[2] Back from a deload: from what he lifted before it (L1)')
 const plate = (kg: number) => Math.round(kg / 2.5) * 2.5
-const pre = { sets: [{ kg: 100, reps: 10 }, { kg: 100, reps: 10 }, { kg: 100, reps: 9 }], low: 8, high: 10, effort: null, printedThenKg: 95 }
-check('2a. the same range, the session done: what he lifted plus one step', resumeAfterDeloadKg(pre, [8, 10], 2.5, plate) === 102.5)
-check('2b. ...a Hard session: what he lifted, no step', resumeAfterDeloadKg({ ...pre, effort: 'hard' }, [8, 10], 2.5, plate) === 100)
-check('2c. ...a set short of the range: no step', resumeAfterDeloadKg({ ...pre, sets: [...pre.sets, { kg: 100, reps: 6 }] }, [8, 10], 2.5, plate) === 100)
-const toFive = resumeAfterDeloadKg(pre, [4, 6], 2.5, plate)
+// WHO IS LIFTING (the lead's review S1/S2): an upper-body lift for someone who may catch up moves at most 5% a session;
+// a lower-body compound 10%; a lifter barred (or not known) one step.
+const UPPER = { lowerBodyCompound: false, noCatchUp: false }
+const LOWER = { lowerBodyCompound: true, noCatchUp: false }
+const BARRED = { lowerBodyCompound: true, noCatchUp: true }
+const pre = { sets: [{ kg: 100, reps: 10 }, { kg: 100, reps: 10 }, { kg: 100, reps: 9 }], low: 8, high: 10, effort: null, printedThenKg: 95, prescribedSets: 3 }
+check('2a. the same range, the session done: what he lifted plus one step', resumeAfterDeloadKg(pre, [8, 10], 2.5, plate, UPPER) === 102.5)
+check('2b. ...a Hard session: what he lifted, no step', resumeAfterDeloadKg({ ...pre, effort: 'hard' }, [8, 10], 2.5, plate, UPPER) === 100)
+check('2c. ...a set short of the range: no step', resumeAfterDeloadKg({ ...pre, sets: [...pre.sets, { kg: 100, reps: 6 }], prescribedSets: 4 }, [8, 10], 2.5, plate, UPPER) === 100)
+const toFive = resumeAfterDeloadKg(pre, [4, 6], 2.5, plate, UPPER)
 check('2d. a new block\'s heavier range: carried by the estimated max to its top with 2 in reserve (heavier than 100, never his max)', toFive === plate(100 * (1 + 10 / 30) / (1 + 8 / 30)) && toFive! > 100, toFive)
-const toFifteen = resumeAfterDeloadKg(pre, [12, 15], 2.5, plate)
+// THE REVIEW'S +22% (S2): 3 x 15 at 100 before a 3-5 block carried to about 122.5. One session's ceiling holds it.
+const big = { ...pre, sets: [{ kg: 100, reps: 15 }, { kg: 100, reps: 15 }, { kg: 100, reps: 15 }], low: 12, high: 15 }
+const bigUpper = resumeAfterDeloadKg(big, [3, 5], 2.5, plate, UPPER)
+const bigLower = resumeAfterDeloadKg(big, [3, 5], 2.5, plate, LOWER)
+const bigBarred = resumeAfterDeloadKg(big, [3, 5], 2.5, plate, BARRED)
+check('2d2. a LARGE range change (15s to 3-5) never jumps +22%: 105 upper body, 110 a lower-body compound, one step barred',
+  bigUpper === 105 && bigLower === 110 && bigBarred === 102.5 && plate(100 * 1.5 / (1 + 7 / 30)) > 120, { bigUpper, bigLower, bigBarred })
+const toFifteen = resumeAfterDeloadKg(pre, [12, 15], 2.5, plate, UPPER)
 check('2e. ...and a lighter range comes down (a set of ten is not copied into fifteens)', toFifteen! < 100, toFifteen)
-const ctx = { printedKg: 90, printedThenKg: 95, todayIsDeload: false, lastWasDeload: true, todayRange: [8, 10] as [number, number] }
+const cut = { ...pre, sets: pre.sets.slice(0, 2), prescribedSets: 3 }
+check('2e2. a session cut short before the deload holds (L8): 100 on the same range, and a heavier range is not carried up',
+  resumeAfterDeloadKg(cut, [8, 10], 2.5, plate, UPPER) === 100 && resumeAfterDeloadKg(cut, [4, 6], 2.5, plate, UPPER) === 100)
+const ctx = { printedKg: 90, printedThenKg: 95, todayIsDeload: false, lastWasDeload: true, todayRange: [8, 10] as [number, number], move: UPPER }
 const rec = { weightKg: 70, lastWeightKg: 70, didProgress: false, note: '' }
 const back = cardLoadFor(rec, { ...ctx, beforeDeload: pre }, 'Barbell Bench Press')
 check('2f. the card resumes at 102.5, never the printed 90 (the old cap)', back.weightKg === 102.5 && /100kg before it/.test(back.note), back)
-const keptUp = cardLoadFor(rec, { ...ctx, printedKg: 110, beforeDeload: pre }, 'Barbell Bench Press')
-check('2g. the printed number wins where it is higher and he kept up with the plan', keptUp.weightKg === 110, keptUp)
+const keptUp = cardLoadFor(rec, { ...ctx, printedKg: 105, beforeDeload: pre }, 'Barbell Bench Press')
+check('2g. the printed number wins where it is higher and he kept up with the plan', keptUp.weightKg === 105, keptUp)
+const keptUpFar = cardLoadFor(rec, { ...ctx, printedKg: 110, beforeDeload: pre }, 'Barbell Bench Press')
+check('2g2. ...but no further than one session moves it (110 printed, 105 the 5% ceiling from his 100)', keptUpFar.weightKg === 105, keptUpFar)
+const keptUpCut = cardLoadFor(rec, { ...ctx, printedKg: 105, beforeDeload: cut }, 'Barbell Bench Press')
+check('2g3. ...and never off a session cut short before the deload (L8): 100', keptUpCut.weightKg === 100, keptUpCut)
+const noMove = cardLoadFor(rec, { ...ctx, move: undefined, printedKg: 105, beforeDeload: pre }, 'Barbell Bench Press')
+check('2g4. with no lifter context the card moves one step at most (not known is no catch-up, S1)', noMove.weightKg === 102.5, noMove)
 const behind = cardLoadFor(rec, { ...ctx, printedKg: 110, beforeDeload: { ...pre, printedThenKg: 105 } }, 'Barbell Bench Press')
 check('2h. ...and not where he was under the plan before the deload', behind.weightKg === 102.5, behind)
 const nothing = cardLoadFor(rec, { ...ctx, printedKg: 90 }, 'Barbell Bench Press')
@@ -100,8 +121,8 @@ const log = (date: string, sets: [number, number][], felt?: 'easy' | 'right' | '
 }))
 const rows = db.table('exercise_set_logs')
 const ranges: Record<string, [number, number]> = { '2026-10-05': [6, 8], '2026-10-12': [6, 8] }
-const ask = async (today: string, todayRange: [number, number]) => getDoubleProgressionRecommendation('p1', BENCH, today, todayRange[1],
-  { repRangeLow: todayRange[0], prescribedSets: 3, rangeOn: d => ranges[d] ?? null, experience: 'advanced', flaggedJoints: [] })
+const ask = async (today: string, todayRange: [number, number], who: { experience?: string | null; flaggedJoints?: string[] } = { experience: 'advanced', flaggedJoints: [] }) => getDoubleProgressionRecommendation('p1', BENCH, today, todayRange[1],
+  { repRangeLow: todayRange[0], prescribedSets: 3, rangeOn: d => ranges[d] ?? null, ...who })
 rows.push(...log('2026-10-05', [[100, 6], [100, 6], [100, 6]]))
 const held = await ask('2026-10-14', [7, 9])
 check('5a. 6, 6, 6 on a 6-8, with today\'s range raised to 7-9: done, not short (no "short of 7")', held?.fellShort === false && held.weightKg === 100 && !/short of/.test(held.note), held)
@@ -115,7 +136,12 @@ check('5c. a raised range never overrides "Too easy": the search runs', easy?.fi
 rows.length = 0
 rows.push(...log('2026-10-12', [[100, 8], [100, 8], [100, 8]]))
 const top = await ask('2026-10-14', [7, 9])
-check('5d. 8, 8, 8 on a 6-8 is the top of ITS range: a step, though today reads 7-9', top?.didProgress === true && top.weightKg > 100, top)
+check('5d. 8, 8, 8 on a 6-8 is the top of ITS range, in his first sessions on it: TWO steps (catch-up) to 105, though today reads 7-9', top?.didProgress === true && top.weightKg === 105, top)
+const topBeginner = await ask('2026-10-14', [7, 9], { experience: 'beginner', flaggedJoints: [] })
+const topUnknown = await ask('2026-10-14', [7, 9], {})
+const topFlagged = await ask('2026-10-14', [7, 9], { experience: 'advanced', flaggedJoints: ['shoulder'] })
+check('5d2. ...ONE step (102.5) for a beginner, a flagged shoulder, or a lifter whose level is not known (S1)',
+  topBeginner?.weightKg === 102.5 && topUnknown?.weightKg === 102.5 && topFlagged?.weightKg === 102.5, { b: topBeginner?.weightKg, u: topUnknown?.weightKg, f: topFlagged?.weightKg })
 
 console.log('\n[6] The block offer reads the last block\'s LOADING sessions (L6)')
 {
@@ -127,8 +153,17 @@ console.log('\n[6] The block offer reads the last block\'s LOADING sessions (L6)
   const meso = [wk(1, 1, 1, false, 80), wk(2, 1, 2, false, 82.5), wk(3, 1, 3, false, 85), wk(4, 1, 4, true, 60), wk(5, 2, 1, false, 85), wk(6, 2, 2, false, 87.5), wk(7, 2, 3, false, 90), wk(8, 2, 4, true, 62.5)] as never
   rows.push(...log('2026-09-07', [[90, 10], [90, 10], [90, 10]]), ...log('2026-09-14', [[92.5, 10], [92.5, 10], [92.5, 10]]),
     ...log('2026-09-21', [[95, 10], [95, 10], [95, 10]]), ...log('2026-09-28', [[65, 10], [65, 10]]))
-  const offer = await checkForBeatTargetOffer({ profileId: 'p1', mesocycle: meso, planCreatedAt, now: new Date('2026-10-05T12:00:00Z') })
+  const offer = await checkForBeatTargetOffer({ profileId: 'p1', mesocycle: meso, planCreatedAt, now: new Date('2026-10-05T12:00:00Z'), profile: { health_conditions: [] } as never })
   check('6a. block 2 opens with the offer: the last loading session (95 x 10), never the deload\'s 65', offer != null && offer.payload.liftedKg >= 95 && offer.payload.plannedKg === 85, offer?.payload)
+  // H3 (the lead's review): from 28 weeks pregnant the block holds its weights, so nothing offers to raise it; the same
+  // offer at 20 weeks still comes. And no profile to read is not known: no offer.
+  db.table('pending_actions').length = 0
+  const late = await checkForBeatTargetOffer({ profileId: 'p1', mesocycle: meso, planCreatedAt, now: new Date('2026-10-05T12:00:00Z'), profile: { health_conditions: ['pregnancy'], due_date: '2026-11-30' } as never })
+  db.table('pending_actions').length = 0
+  const early = await checkForBeatTargetOffer({ profileId: 'p1', mesocycle: meso, planCreatedAt, now: new Date('2026-10-05T12:00:00Z'), profile: { health_conditions: ['pregnancy'], due_date: '2027-02-20' } as never })
+  db.table('pending_actions').length = 0
+  const unknown = await checkForBeatTargetOffer({ profileId: 'p1', mesocycle: meso, planCreatedAt, now: new Date('2026-10-05T12:00:00Z'), profile: null })
+  check('6b. from 28 weeks pregnant: no raise offer (32 weeks), at 20 weeks it still comes, and with no profile none', late === null && early != null && unknown === null, { late: !!late, early: !!early, unknown: !!unknown })
 }
 
 console.log('\n[7] Never above the range, and a bodyweight lift outgrown before a deload moves on (his Chin-Ups report, 11 Dec)')
@@ -162,6 +197,62 @@ console.log('\n[7] Never above the range, and a bodyweight lift outgrown before 
   rows.push(...bw('2026-09-21', [7, 7]), ...bw('2026-09-28', [8, 8]))
   const under = await todaysCardWeights({ profileId: 'p1', today: '2026-10-05', liveWeek: 5, workout: meso[4].days[0], liveWeekPlan: meso[4].days, mesocycle: meso, planCreatedAt: created, currentWeek: meso[4], profile: prof, layoff: { band: 'none' } as never })
   check('7f. ...while an older block\'s session that did not reach today\'s top is still no history (not chased, no step)', !['add_load', 'add_rep', 'chase'].includes(under.notes[CHIN]?.bodyweight?.kind ?? '') && !/Last time 7/.test(under.notes[CHIN]?.note ?? ''), under.notes[CHIN])
+}
+
+console.log('\n[8] A never-logged lift priced from his other lifts (L2): above the plan only for someone who may catch up (H2)')
+{
+  const { todaysCardWeights } = await import('../src/lib/todays-card-weights')
+  const { NO_LAYOFF } = await import('../src/lib/layoff')
+  const TODAY = '2026-11-16', CREATED = '2026-11-02T08:00:00Z'
+  const row = (name: string, kg: number, reps = '8-10') => ({ name, sets: 3, reps, rest: '90s', tier: 'tier_2_secondary', suggested_load_kg: kg, load_source: 'estimate' })
+  // His two logged lifts sit 20% over what the plan printed for them; the third has never been logged.
+  const dayOf = () => ({ day: 'Monday', focus: 'Legs', exercises: [row('Barbell Bench Press', 60, '6-8'), row('Dumbbell Shoulder Press', 20), row('Leg Extensions', 40, '10-12')] })
+  const meso = [1, 2, 3].map(n => ({ week_number: n, block_number: 1, week_in_block: n, is_deload: false, phase_label: 'Hypertrophy', days: [dayOf()] }))
+  const logged = (kg: number) => [1, 2, 3].map(i => ({ set_number: i, weight_kg: kg, reps_completed: 8, is_bodyweight: false, date: '2026-11-09' }))
+  const lrows: Record<string, unknown[]> = { [getExerciseId('Barbell Bench Press')]: logged(72), [getExerciseId('Dumbbell Shoulder Press')]: logged(24) }
+  const reads = { recommendation: async () => null, lastSessionSets: async (_p: string, lid: string) => lrows[lid] ?? [] }
+  const price = async (who: Record<string, unknown>) => (await todaysCardWeights({ profileId: 'p1', today: TODAY, liveWeek: 3, workout: dayOf(), liveWeekPlan: [dayOf()], mesocycle: meso, planCreatedAt: CREATED, currentWeek: meso[2],
+    profile: { id: 'p1', weight_kg: 80, gender: 'male', age: 35, equipment_access: 'full_gym', training_experience: 'intermediate', injuries: [], health_conditions: [], ...who }, layoff: NO_LAYOFF } as never, reads as never))
+  const inter = await price({})
+  const ext = inter.loads['Leg Extensions'] ?? 0
+  check('8a. an intermediate with nothing flagged: above the printed 40, by no more than one session (5%)', ext > 40 && ext <= 42.5 && /other lifts compare/.test(inter.notes['Leg Extensions']?.note ?? ''), inter.loads)
+  const atOrUnder = async (who: Record<string, unknown>) => { const r = await price(who); return { kg: r.loads['Leg Extensions'] ?? null, note: r.notes['Leg Extensions']?.note ?? '' } }
+  const beginner = await atOrUnder({ training_experience: 'beginner' })
+  const knee = await atOrUnder({ injuries: ['knees'] })
+  const other = await atOrUnder({ injuries: ['my left hip clicks on stairs'] })
+  const pregnant = await atOrUnder({ gender: 'female', health_conditions: ['pregnancy'], due_date: '2027-05-20' })
+  const unknown = await atOrUnder({ training_experience: null })
+  const all = { beginner, knee, other, pregnant, unknown }
+  check('8b. never above the printed number for a beginner, a flagged knee, "Other", pregnancy or an unknown level',
+    Object.values(all).every(x => x.kg != null && x.kg <= 40 && x.kg < ext), all)
+  // F8 KEPT FOR THEM: no more than the testing week's price, which for a leg extension at this level is under the
+  // printed 40, so his peers (who would read 40) do not set it. (When no testing price exists, the "barred: at most the
+  // printed number" rule above is the only cap: that guard binds only then.)
+  check('8b2. ...and for them F8 holds: the testing week\'s price (under the printed 40), not the peers\' 40',
+    Object.values(all).every(x => x.kg != null && x.kg < 40), all)
+  check('8c. ...and their note does not say "from how your other lifts compare" when the testing week\'s price set it',
+    Object.values(all).filter(x => x.kg != null && x.kg < 40).every(x => !/other lifts compare/.test(x.note)), all)
+  const late = await atOrUnder({ gender: 'female', health_conditions: ['pregnancy'], due_date: '2027-01-10' })
+  check('8d. from 28 weeks pregnant a first exposure never goes over the printed plan (the hold reaches a \'first\' result)', late.kg == null || late.kg <= 40, late)
+}
+
+console.log('\n[9] Every caller hands the engine who is lifting (S1): the summary and a swapped-in lift read as the card does')
+{
+  const { readFileSync } = await import('node:fs')
+  const strip = (f: string) => readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\/|(^|[^:])\/\/.*$/gm, '$1')
+  const panel = strip('src/components/exercise/TodayPanel.tsx')
+  const summaryCall = panel.slice(panel.indexOf('const progressions = await Promise.all('), panel.indexOf('const progressions = await Promise.all(') + 2500)
+  check('9a. the session summary\'s "next session" asks the engine with the card\'s own context (cardCtxReader)',
+    /getDoubleProgressionRecommendation\(profileId!, ex\.name, dayAfterStr, parseRepsHigh\(ex\.reps\), cardCtxReader\(\{[^}]*profile[^}]*\}\)\(ex\)\)/.test(summaryCall))
+  const edit = strip('src/lib/mesocycle-edit.ts')
+  check('9b. a swapped-in lift\'s price reads its log with who is lifting and the sets it prescribes (L8)',
+    /getDoubleProgressionRecommendation\(profile\.id, entry\.name, [^\n]+\n\s*\{ prescribedSets: sets, [^\n]*\.\.\.\(lifterContextOf\(profile\) \?\? \{\}\) \}\)/.test(edit))
+  const card = strip('src/lib/todays-card-weights.ts')
+  check('9c. the card\'s own context comes from the same builder, with who is lifting spread in',
+    /const ctxFor = cardCtxReader\(/.test(card) && /\.\.\.\(lifter \?\? \{\}\) \}\)/.test(card))
+  const offer = strip('src/lib/beat-target-offer.ts')
+  check('9d. a block-start offer raised before 28 weeks and tapped after it writes nothing (H3)',
+    /lateInPregnancy\(profile, getLocalDateString\(getAppNow\(profileId\)\)\)/.test(offer.slice(offer.indexOf('export async function confirmBeatTargetOffer'), offer.indexOf('patchBlockFromLiftedKg(mesocycle, profile'))))
 }
 
 console.log(`\n${ran} checks ran, ${failures} failed`)

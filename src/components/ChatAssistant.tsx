@@ -86,6 +86,7 @@ import { planSessionKindToday, sessionKindFrom, buildSessionKindTodayProposal, S
 import { STYLE_OPTIONS, OFFERED_STYLE_OPTIONS, DURATION_OPTIONS, GOAL_OPTIONS } from '@/lib/onboarding-slots'
 import { getDurationBudgetSeconds } from '@/lib/session-duration'
 import { MOVEMENT_DEMANDS, TIMES_OF_DAY, canonicalDay, activityDays, describeActivity, reorderTracksForClassDays, HEAVY_TRACKS, activityCountsAsLoad, countWorkingSets } from '@/lib/concurrent-activity'
+import { demandsForSport } from '@/lib/sport-demands'
 import { getSplitForDays, generateMesocycle, setRandomSource, resetRandomSource } from '@/lib/exercise-plan'
 import { seededRngFromKey } from '@/lib/seeded-random'
 import type { ConcurrentActivity, FitnessGoal, ExerciseSetLog, Exercise } from '@/lib/types'
@@ -6725,12 +6726,15 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     if (!name || days.length === 0 || mesocycle.length === 0) return null
 
     const timeOfDay = (TIMES_OF_DAY as readonly string[]).includes(String(rawArgs.time_of_day)) ? rawArgs.time_of_day as ConcurrentActivity['timeOfDay'] : undefined
-    const demands = (Array.isArray(rawArgs.movement_demands) ? rawArgs.movement_demands : [])
-      .map(d => String(d)).filter(d => (MOVEMENT_DEMANDS as readonly string[]).includes(d))
-    const intensityRaw = typeof rawArgs.intensity === 'number' ? rawArgs.intensity : 0.6
+    // THE SAME DEMANDS AS PROFILE AND SETUP (the lead's review S4): the table's for a sport it knows (sport-demands.ts),
+    // with the coach's own estimate kept beside them for anything the table does not say.
+    const demands = [...new Set([...demandsForSport(name), ...(Array.isArray(rawArgs.movement_demands) ? rawArgs.movement_demands : [])
+      .map(d => String(d)).filter(d => (MOVEMENT_DEMANDS as readonly string[]).includes(d))])]
+    // NO EFFORT SAID IS NO EFFORT STORED (S4): an unrated row keeps the old count rule; a made-up 0.6 read as "easy".
+    const intensity = typeof rawArgs.intensity === 'number' && Number.isFinite(rawArgs.intensity) ? Math.min(1, Math.max(0, rawArgs.intensity)) : undefined
     const activity: ConcurrentActivity = {
       name, days, movement_demands: demands,
-      intensity: Math.min(1, Math.max(0, intensityRaw)),
+      ...(intensity != null ? { intensity } : {}),
       ...(timeOfDay ? { timeOfDay } : {}),
     }
 

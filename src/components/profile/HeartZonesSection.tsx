@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { heartZonesOn, setHeartZonesOn, zoneBasis, maxLine, EFFORT_ZONE, TALK_TEST, zoneRange } from '@/lib/heart-zones'
+import { heartZonesOn, setHeartZonesOn, maxLine, EFFORT_ZONE, TALK_TEST, zoneRange } from '@/lib/heart-zones'
 import { getLocalDateString, getAppNow } from '@/lib/dev-clock'
+import { useZoneBasis } from '@/hooks/useZoneBasis'
 import type { UserProfile } from '@/lib/types'
 
 // ---------------------------------------------------------------------------
@@ -12,7 +13,8 @@ export function HeartZonesSection({ profile }: { profile: UserProfile }) {
   const id = profile.id ?? ''
   const [on, setOn] = useState(() => heartZonesOn(id))
   const blocked = (profile.health_conditions ?? []).length > 0
-  const basis = zoneBasis({ on: true, age: profile.age, healthConditions: profile.health_conditions, today: getLocalDateString(getAppNow(id)) })
+  // The same reader and function the cardio card uses (S3), read whether or not the switch is on, so he sees the numbers first.
+  const basis = useZoneBasis(id, getLocalDateString(getAppNow(id)), !blocked)
   const toggle = () => { const next = !on; setHeartZonesOn(id, next); setOn(next) }
   return (
     <div className="space-y-3" data-testid="hr-zones-section">
@@ -48,8 +50,8 @@ export function HeartZonesSection({ profile }: { profile: UserProfile }) {
               })}
               <p className="text-xs text-muted-foreground">With three or more mornings of resting heart rate from your watch, the zones use your heart-rate reserve.</p>
             </div>
-          ) : (
-            <p className="text-[0.8125rem] text-muted-foreground" data-testid="hr-zones-no-age">Add your date of birth (Height & weight) so the app can estimate your maximum.</p>
+          ) : basis === undefined ? null : (
+            <p className="text-[0.8125rem] text-muted-foreground" data-testid="hr-zones-no-age">Add your date of birth (Height & weight) so the app can estimate your maximum. If it is there, the app couldn't read it just now.</p>
           )}
         </>
       )}

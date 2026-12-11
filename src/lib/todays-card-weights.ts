@@ -6,7 +6,8 @@
 // liveRowExercise, which puts those numbers on the row (and eases a printed weight after a break).
 // ---------------------------------------------------------------------------
 
-import { getDoubleProgressionRecommendation, sessionEffort, planSessionSets, withWorkingLoadKg, cardLoadFor, perSessionCap, type DoubleProgressionRecommendation, type WorkingSetContext, type PlanWeekContext } from './progression-engine'
+import { getDoubleProgressionRecommendation, sessionEffort, planSessionSets, withWorkingLoadKg, cardLoadFor, perSessionCap, catchUpBarred, progressionShape, type DoubleProgressionRecommendation, type WorkingSetContext, type PlanWeekContext } from './progression-engine'
+import { lifterContextOf } from './lifter-context'
 import { addedLoadSourceFor, hangPhrase, BODYWEIGHT_REP_CEILING, type BodyweightStep, type BodyweightStepKind, type AddedLoadSource, type BodyweightAllowance, type BodyweightSession } from './bodyweight-progression'
 import { kitItemsFor } from './kit-list'
 import { isExternallyLoaded, addedLoadAllowance, statedImplementKg, prescribeLoad, loadingMode, roundToPlate } from './load-prescription'
@@ -98,13 +99,8 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
   // the lift (his own workout on a free day) is read past unless it was heavier at the plan's reps.
   const offPlanFor = offPlanReader({ today, liveWeekPlan, mesocycle, planCreatedAt })
   const slotOn = (name: string, date: string) => planDaysForDate(date, today, liveWeekPlan, mesocycle ?? undefined, planCreatedAt ?? undefined)
-  // EACH SESSION AGAINST THE RANGE ITS OWN DATE PRESCRIBED (L5), and who is lifting (L3).
-  const rangeOnFor = (name: string) => (date: string): [number, number] | null => {
-    const slot = slotOn(name, date)?.days.flatMap(d => d.exercises).find(e => e.name === name)
-    return slot ? repRange(slot.reps) : null
-  }
-  const flaggedJoints = [...getFlaggedJoints(profile?.injuries ?? [])]
-  const ctxFor = (ex: Exercise): WorkingSetContext => ({ ...workingCtx(ex), offPlan: offPlanFor(ex.name), rangeOn: rangeOnFor(ex.name), experience: profile?.training_experience ?? null, flaggedJoints })
+  const lifter = lifterContextOf(profile)
+  const ctxFor = cardCtxReader({ today, liveWeekPlan, mesocycle, planCreatedAt, profile })
   // THE LAST LOADING SESSION BEFORE A DELOAD (L1), reading past deload and testing weeks.
   const lastLoadingBefore = async (ex: Exercise, beforeDate: string): Promise<PlanWeekContext['beforeDeload'] | undefined> => {
     const id = ex.id ?? getExerciseId(ex.name)
@@ -120,7 +116,8 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
       const range = (slot ? repRange(slot.reps) : null) ?? repRange(ex.reps)
       if (!range) return undefined
       const sets = [...rows].sort((a, b) => a.set_number - b.set_number).slice(0, slot?.sets ?? rows.length)
-      return { sets: sets.map(r => ({ kg: Number(r.weight_kg), reps: Number(r.reps_completed) })), low: range[0], high: range[1], effort: sessionEffort(rows), printedThenKg: slot?.suggested_load_kg ?? undefined }
+      return { sets: sets.map(r => ({ kg: Number(r.weight_kg), reps: Number(r.reps_completed) })), low: range[0], high: range[1], effort: sessionEffort(rows), printedThenKg: slot?.suggested_load_kg ?? undefined,
+        ...(slot?.sets != null ? { prescribedSets: slot.sets } : {}) }
     }
     return undefined
   }
@@ -153,13 +150,19 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
     // lifts show how he stands against their printed estimates, this one opens at its estimate times that median ratio:
     // never above an estimate he has not met (a ratio under 1 lowers it), and over it by no more than one session's cap
     // (perSessionCap: 10% a lower-body compound, 5% else). Still a find-your-weight session. With no evidence, as before.
+    // ABOVE THE PRINTED NUMBER ONLY FOR SOMEONE WHO MAY CATCH UP (the lead's review H2, CSCS): never a beginner, a
+    // flagged joint (lasting, a temporary ease-off, or "Other"), pregnancy, or a lifter not known (catchUpBarred). For
+    // them his peers can only lower it, and F8 holds: no more than the testing week's price.
     const ratio = await personRatio()
+    const barred = catchUpBarred(ex.name, lifter ?? {})
     const fromPeers = ratio != null && layoff.band === 'none'
-      ? roundToPlate(printed * Math.min(ratio, 1 + perSessionCap(ex.name)), loadingMode(entry)) : null
-    const kg = fromPeers ?? (price == null ? ceiling : Math.min(price, ceiling))
+      ? roundToPlate(printed * Math.min(ratio, barred ? 1 : 1 + perSessionCap(ex.name)), loadingMode(entry)) : null
+    const peerKg = fromPeers != null && barred && price != null ? Math.min(fromPeers, price) : fromPeers
+    const kg = peerKg ?? (price == null ? ceiling : Math.min(price, ceiling))
     const shown = loadingMode(entry) === 'dumbbell' ? `${kg} kg a hand` : `${kg}kg`
     const back = layoff.band !== 'none' ? ', and back from your break' : ''
-    const from = fromPeers != null ? ' (from how your other lifts compare with the plan)' : ''
+    // Said only when the number IS his peers' (a barred lifter held at the testing week's price is not).
+    const from = peerKg != null && peerKg === fromPeers ? ' (from how your other lifts compare with the plan)' : ''
     return { kg, note: `First time on this lift${back}: start at ${shown}${from} and find your weight. Go up if set 1 is easy; your best good set becomes your weight.` }
   }
   // HIS RATIO TO THE PLAN (L2): for each of today's other loaded lifts, his last LOADING session's heaviest set over the
@@ -296,16 +299,20 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
         testingWeekDecided: !!thenWeek?.isCalibrationWeek && thenSlot?.calibration_anchored_kg != null,
         beforeDeload: thenWeek?.is_deload && !currentWeek?.is_deload && load.lastDate ? await lastLoadingBefore(todayEx, load.lastDate) : undefined,
         todayRange: repRange(todayEx.reps) ?? undefined,
+        move: progressionShape(name, ctxFor(todayEx)),
       }, name)
       nextLoads[name] = card.weightKg
       nextNotes[name] = { note: card.note, didProgress: card.didProgress, findWeight: card.findWeight, ...(card.repsTarget != null ? { repsTarget: card.repsTarget } : {}) }
     }
     // FROM 28 WEEKS PREGNANT, NO NEW HEAVIER WEIGHTS (his ruling 15 Nov 2026, "Ask due date"): a weight that would
     // go up stays at last time's, and the note says why. Lower or the same is untouched.
+    // A FIRST EXPOSURE OR A RELATED LIFT'S PRICE HAS NO "LAST TIME" (the lead's review H2): it is held at the plan's own
+    // printed number, which from 28 weeks never rises either.
     if (lateInPregnancy(profile, today)) {
-      for (const [name, rec] of results) {
+      for (const [name, rec, kind] of results) {
         if (!rec) continue
-        const last = (rec as { lastWeightKg?: number }).lastWeightKg
+        const printedNow = workout.exercises.find(e => e.name === name)?.suggested_load_kg ?? undefined
+        const last = (rec as { lastWeightKg?: number }).lastWeightKg ?? (kind === 'first' || kind === 'related' ? printedNow : undefined)
         if (last != null && nextLoads[name] != null && nextLoads[name] > last) {
           nextLoads[name] = last
           nextNotes[name] = { note: PREGNANCY_HOLD_NOTE, didProgress: false }
@@ -313,6 +320,21 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
       }
     }
   return { loads: nextLoads, added: nextAdded, notes: nextNotes }
+}
+
+/**
+ * THE CONTEXT THE CARD READS A LIFT'S LOG WITH, one builder for the card and the session summary (the lead's review S1:
+ * the summary must say what the card will do): the row's own prescription, the off-plan reading, each session against
+ * the range ITS date prescribed (L5), and who is lifting (lifter-context.ts: not known is no catch-up).
+ */
+export function cardCtxReader({ today, liveWeekPlan, mesocycle, planCreatedAt, profile }: Pick<CardWeightsInput, 'today' | 'liveWeekPlan' | 'mesocycle' | 'planCreatedAt' | 'profile'>) {
+  const offPlanFor = offPlanReader({ today, liveWeekPlan, mesocycle, planCreatedAt })
+  const rangeOnFor = (name: string) => (date: string): [number, number] | null => {
+    const slot = planDaysForDate(date, today, liveWeekPlan, mesocycle ?? undefined, planCreatedAt ?? undefined)?.days.flatMap(d => d.exercises).find(e => e.name === name)
+    return slot ? repRange(slot.reps) : null
+  }
+  const lifter = lifterContextOf(profile)
+  return (ex: Exercise): WorkingSetContext => ({ ...workingCtx(ex), offPlan: offPlanFor(ex.name), rangeOn: rangeOnFor(ex.name), ...(lifter ?? {}) })
 }
 
 /**

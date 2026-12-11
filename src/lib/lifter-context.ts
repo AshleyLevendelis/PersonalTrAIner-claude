@@ -1,0 +1,38 @@
+// ---------------------------------------------------------------------------
+// WHO IS LIFTING, FOR HOW FAR ONE SESSION MAY MOVE A WEIGHT (the lead's review of 7132010, 11 Dec 2026, S1 and H2).
+//
+// Catch-up (two steps after a lift's first sessions, an under-loaded lift, a weight clearly outgrown, a new lift priced
+// above the plan from his other lifts) is for someone whose evidence can be trusted to move fast. The lead's rule, CSCS:
+// NEVER a beginner, never a joint on his injuries list (lasting, or a TEMPORARY ease-off, laid over the profile before
+// the card sees it), never "Other (describe)" (a pain the app cannot place on a joint bars every lift), never while
+// pregnant, and a novice's spinal lift only one step. AND IT FAILS SAFE: a missing level or a missing injuries list is
+// NOT KNOWN, and not known means no catch-up, on every route (the card, the swap, the summary).
+//
+// Built once, from the profile the card is given (App hands Exercise the profile with temporary ease-offs laid over it,
+// effective-constraints.ts), so every caller reads the same answer.
+// ---------------------------------------------------------------------------
+import { getFlaggedJoints } from './exercise-plan'
+import { partitionInjuries } from './onboarding-slots'
+import { isPregnant } from './health-conditions'
+
+export interface LifterContext {
+  experience: string | null
+  /** Joints on his injuries list (lasting and temporary): a lift loading any of them never catches up. */
+  flaggedJoints: readonly string[]
+  /** An injury in his own words the app cannot place on a joint ("Other"): no lift catches up. */
+  otherInjury: boolean
+  pregnant: boolean
+}
+
+/** His lifting context, or null when there is no profile (not known: no catch-up). */
+export function lifterContextOf(profile: { training_experience?: string | null; injuries?: readonly string[] | null; health_conditions?: readonly string[] | null } | null | undefined): LifterContext | null {
+  if (!profile) return null
+  const injuries = [...(profile.injuries ?? [])]
+  const { codes, unrecognised } = partitionInjuries(injuries)
+  return {
+    experience: profile.training_experience ?? null,
+    flaggedJoints: [...getFlaggedJoints(codes)],
+    otherInjury: unrecognised.length > 0,
+    pregnant: isPregnant(profile),
+  }
+}

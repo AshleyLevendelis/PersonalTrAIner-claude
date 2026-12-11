@@ -31,6 +31,7 @@ const { zoneBasis, cardioZoneLine, zoneRange, maxLine, wristIsIndicative } = awa
 const { buildProfile } = await import('./quality-grid')
 const { isMovementPrepRow } = await import('../src/lib/session-duration')
 import type { UserProfile, MesocycleWeek } from '../src/lib/types'
+import { readFileSync } from 'node:fs'
 
 console.log('\n[1] A concurrent sport costs a notch of recovery only when it is hard (item 7)')
 const sport = (over: Record<string, unknown>) => ({ name: 'Muay Thai', days: ['Tuesday', 'Thursday'], movement_demands: ['striking'], intensity: 0.5, ...over }) as never
@@ -86,9 +87,12 @@ const droppedForRecovery = lowTrace.constraint_trace.structure_adjusted.filter(t
 const PUSHP = ['horizontal_push', 'vertical_push'], PULLP = ['horizontal_pull', 'vertical_pull']
 let tookPressOrPull = 0
 const outOfBand: string[] = []
-for (const eq of ['full_gym', 'home_gym', 'minimalist', 'bodyweight']) for (const st of ['functional', 'hybrid', 'combat']) for (const ex of ['novice', 'advanced']) {
-  const key = `shape|band|${eq}|${st}|${ex}`
-  const res = quiet(() => { setRandomSource(seededRngFromKey(key)); try { return generateExercisePlan(base({ recovery: 'low', equipment: eq, style: st, experience: ex } as never)) } finally { resetRandomSource() } })
+// WIDENED 11 Dec 2026 (the lead's review T1): with each plane its own pattern and "elsewhere" counted in days, the trim
+// takes a press or a pull far less often, and the 45-60 sample alone took none (the check went vacuous). The longer
+// sessions, where it still does, are in the sample.
+for (const du of ['45-60', '60-90', '90+']) for (const eq of ['full_gym', 'home_gym', 'minimalist', 'bodyweight']) for (const st of ['functional', 'hybrid', 'combat']) for (const ex of ['novice', 'advanced']) {
+  const key = du === '45-60' ? `shape|band|${eq}|${st}|${ex}` : `shape|band|${du}|${eq}|${st}|${ex}`
+  const res = quiet(() => { setRandomSource(seededRngFromKey(key)); try { return generateExercisePlan(base({ recovery: 'low', equipment: eq, style: st, experience: ex, duration: du } as never)) } finally { resetRandomSource() } })
   const dropped = res.constraint_trace.structure_adjusted.filter(t => /low recovery trains about three quarters/.test(t.reason)).map(t => getExerciseEntry(t.exercise)?.movement_pattern ?? '')
   if (!dropped.some(p => PUSHP.includes(p) || PULLP.includes(p))) continue
   tookPressOrPull++
@@ -157,23 +161,58 @@ const sorePush = coolDownFor(pushDay, { ...base({}), session_duration_preference
 check('4f. a stretch that loads a joint on the injuries list is left out (a push day with sore shoulders offers none of them)',
   !!coolDownFor(pushDay, { ...base({}), session_duration_preference: '90+' })?.items.some(i => /Chest|Lat|Shoulder|Triceps/.test(i.name))
   && !(sorePush?.items ?? []).some(i => /Chest|Lat|Shoulder|Triceps/.test(i.name)), sorePush?.items)
+// THE LEAD'S REVIEW, 11 Dec 2026: "heavy" read off the range's BOTTOM (the warm-up's own workIntensity), hips flagged
+// leave the hip flexor stretch out, and pregnancy takes the standing, mild version.
+const mainDay = (reps: string) => ({ day: 'Monday', focus: 'Squat & Carry', exercises: [{ name: 'Barbell Squats', sets: 3, reps, rest: '180s', tier: 'tier_1_primary' }, { name: 'Walking Lunges', sets: 3, reps: '10-12', rest: '90s' }] }) as never
+const hot46 = coolDownFor(mainDay('4-6'), { ...base({}), session_duration_preference: '90+' })
+const cool68 = coolDownFor(mainDay('6-8'), { ...base({}), session_duration_preference: '90+' })
+check('4h. a 4-6 main lift is a heavy day (easy movement first), a 6-8 is not: read off the bottom, as the warm-up reads it',
+  /walk or bike/i.test(hot46?.items[0]?.name ?? '') && !/walk or bike/i.test(cool68?.items[0]?.name ?? ''), { hot46: hot46?.items.map(i => i.name), cool68: cool68?.items.map(i => i.name) })
+const legDay = mainDay('8-10')
+const healthy = coolDownFor(legDay, { ...base({}), session_duration_preference: '90+' })
+const hips = coolDownFor(legDay, { ...base({}), session_duration_preference: '90+', injuries: ['hips'] })
+check('4i. "Hips & pelvis" on the injuries list leaves out the hip flexor and figure-4 stretches (offered without it)',
+  !!healthy?.items.some(i => /Hip Flexor/.test(i.name)) && !(hips?.items ?? []).some(i => /Hip Flexor|Figure-4/.test(i.name)), { healthy: healthy?.items.map(i => i.name), hips: hips?.items.map(i => i.name) })
+const preg = coolDownFor(legDay, { ...base({}), session_duration_preference: '90+', health_conditions: ['pregnancy'] })
+check('4j. while pregnant: the standing version of a kneeling or floor stretch, and every one to a mild stretch only',
+  !!preg && preg.items.filter(i => !/walk or bike/i.test(i.name)).length > 0
+  && preg.items.filter(i => !/walk or bike/i.test(i.name)).every(i => /mild stretch only/.test(i.prescription) && !/Kneeling|Seated Hamstring/.test(i.name))
+  && preg.items.some(i => /Standing Hip Flexor/.test(i.name)), preg?.items)
 check('4g. no cool-down on a rest day', coolDownFor({ day: 'Sunday', focus: 'Rest', exercises: [] } as never, base({})) === null)
 
 console.log('\n[5] Heart-rate zones, opt-in (item 11)')
 const today = '2026-12-11'
-check('5a. off by default: nothing', zoneBasis({ on: false, age: 36, today }) === null)
-const byAge = zoneBasis({ on: true, age: 36, today })!
+check('5a. off by default: nothing', zoneBasis({ on: false, age: 36, healthConditions: [], today }) === null)
+const byAge = zoneBasis({ on: true, age: 36, healthConditions: [], today })!
 check('5b. the maximum from Tanaka (208 - 0.7 x age), never 220 - age', byAge.maxBpm === Math.round(208 - 0.7 * 36) && byAge.maxFrom === 'age' && byAge.maxBpm !== 220 - 36)
 check('5c. ...said with its +-10', /± 10/.test(maxLine(byAge)))
-const peak = zoneBasis({ on: true, age: 36, observedPeakBpm: 190, today })!
+const peak = zoneBasis({ on: true, age: 36, healthConditions: [], sessionPeaksBpm: [190], today })!
 check('5d. an observed peak near or above the estimate is used', peak.maxBpm === 190 && peak.maxFrom === 'peak')
-check('5e. a low peak (he has never gone hard) is not', zoneBasis({ on: true, age: 36, observedPeakBpm: 150, today })!.maxFrom === 'age')
+check('5e. a low peak (he has never gone hard) is not', zoneBasis({ on: true, age: 36, healthConditions: [], sessionPeaksBpm: [150], today })!.maxFrom === 'age')
 const mornings = (n: number) => Array.from({ length: n }, (_, i) => ({ date: `2026-12-${String(10 - i).padStart(2, '0')}`, bpm: 55 + i }))
-const reserve = zoneBasis({ on: true, age: 36, resting: mornings(3), today })!
+const reserve = zoneBasis({ on: true, age: 36, healthConditions: [], resting: mornings(3), today })!
 check('5f. three mornings of resting heart rate: zones on the reserve (Karvonen)', reserve.restingBpm === 56 && zoneRange(2, reserve).low === Math.round(56 + 0.6 * (reserve.maxBpm - 56)))
-check('5g. two mornings: a share of the maximum', zoneBasis({ on: true, age: 36, resting: mornings(2), today })!.restingBpm === null)
-check('5h. a health condition or pregnancy: no zones at all (effort words, his 14 Nov ruling)', zoneBasis({ on: true, age: 36, healthConditions: ['pregnant'], today }) === null && zoneBasis({ on: true, age: 36, healthConditions: ['high_blood_pressure'], today }) === null)
-check('5i. no age and no peak: nothing', zoneBasis({ on: true, age: null, today }) === null)
+check('5g. two mornings: a share of the maximum', zoneBasis({ on: true, age: 36, healthConditions: [], resting: mornings(2), today })!.restingBpm === null)
+check('5h. a health condition or pregnancy: no zones at all (effort words, his 14 Nov ruling)', zoneBasis({ on: true, age: 36, healthConditions: ['pregnancy'], today }) === null && zoneBasis({ on: true, age: 36, healthConditions: ['high_blood_pressure'], today }) === null)
+check('5h2. conditions NOT KNOWN (a failed or missing profile read): no zones, never read as "none" (H1, fails safe)',
+  zoneBasis({ on: true, age: 36, healthConditions: undefined, today }) === null && zoneBasis({ on: true, age: 36, healthConditions: null, today }) === null)
+check('5h3. an unknown code is still a condition (no zones)', zoneBasis({ on: true, age: 36, healthConditions: ['something_new'], today }) === null)
+check('5l. a peak more than 15 above the age estimate (183) is an artefact: 203 alone leaves the estimate, beside a 190 the 190 is used',
+  zoneBasis({ on: true, age: 36, healthConditions: [], sessionPeaksBpm: [203], today })!.maxFrom === 'age'
+  && zoneBasis({ on: true, age: 36, healthConditions: [], sessionPeaksBpm: [203, 190], today })!.maxBpm === 190
+  && zoneBasis({ on: true, age: 36, healthConditions: [], sessionPeaksBpm: [198], today })!.maxBpm === 198)
+check('5m. no age: a peak counts only when two sessions reached it, and never above 210',
+  zoneBasis({ on: true, age: null, healthConditions: [], sessionPeaksBpm: [195], today }) === null
+  && zoneBasis({ on: true, age: null, healthConditions: [], sessionPeaksBpm: [199, 193, 170], today })?.maxBpm === 193
+  && zoneBasis({ on: true, age: null, healthConditions: [], sessionPeaksBpm: [215, 212], today }) === null)
+{
+  const strip = (f: string) => readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')
+  const card = strip('src/components/exercise/CardioZoneLine.tsx'), prof = strip('src/components/profile/HeartZonesSection.tsx'), hook = strip('src/hooks/useZoneBasis.ts')
+  check('5n. ONE zone source (S3): the cardio card and Profile both read useZoneBasis(, and neither calls zoneBasis( itself',
+    /useZoneBasis\(/.test(card) && /useZoneBasis\(/.test(prof) && !/\bzoneBasis\(/.test(card) && !/\bzoneBasis\(/.test(prof) && /\bzoneBasis\(/.test(hook))
+  check('5o. the reader fails safe: a profile read error or no row is no basis', /prof\.error\s*\|\|\s*!prof\.data\)\s*return null/.test(hook))
+}
+check('5i. no age and no peak: nothing', zoneBasis({ on: true, age: null, healthConditions: [], today }) === null)
 const line = cardioZoneLine('easy', byAge)
 check('5j. the line: effort word, zone, its range, the talk test', line === `Easy · zone 2 (about ${zoneRange(2, byAge).low}-${zoneRange(2, byAge).high}) · you can talk in full sentences`, line)
 check('5k. rounds or skipping are marked indicative on the wrist', /indicative on the wrist$/.test(cardioZoneLine('hard', byAge, { indicative: wristIsIndicative('Jump Rope', false) }) ?? '') && !wristIsIndicative('Easy Jog', false) && wristIsIndicative('Bike', true))

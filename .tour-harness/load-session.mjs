@@ -5,7 +5,8 @@
 //   B. The cool-down in the Finish section: closed by default for an intermediate, one tap to show, the stretches and
 //      the honest line; open by default for a beginner (cool-down.ts).
 //   C. Heart-rate zones, his switch (heart-zones.ts): off, the cardio card shows the effort word only; on, the line
-//      "Easy · zone 2 (about N-M) · you can talk in full sentences".
+//      "Easy · zone 2 (about N-M) · you can talk in full sentences"; and none when the profile read fails or she is
+//      pregnant (the lead's review H1: fails safe).
 // The harness chooses the INPUT only; every number checked is read off what the app drew. Every check runs every time,
 // with a null-safe subject, so the count is the same on every run.
 // ---------------------------------------------------------------------------
@@ -93,6 +94,20 @@ const on = await readZone()
 await shoot('load-session-C-zone')
 check('C2. zones on: the effort word, the zone and its range, and the talk test', /^(Easy|Steady|Hard) · zone [234] \(about \d+-\d+\) · (you can talk|only a few words)/.test(on.line ?? ''), on)
 check('C3. ...the range is from his age (30: maximum 187, zone 2 about 112-131 when Easy)', !/^Easy/.test(on.line ?? '') || /about 112-131/.test(on.line ?? ''), on.line)
+// H1 (the lead's review, 11 Dec 2026): zones on, but the profile read FAILS, or she is pregnant: no zone, the effort
+// word still there. A failed read is never "no conditions".
+await go(`&tour=off&today=${restDate}&fail-read=fitness_profiles`, '#/tab/exercise')
+await wait(4000)
+await until(() => readZone(), v => v.hero, 15)
+await wait(2500)
+const failed = await readZone()
+check('C4. zones on, the profile read fails: no zone line (fails safe), the effort word still shown', failed.hero && failed.effort.length > 0 && failed.line === null, failed)
+await go(`&tour=off&today=${restDate}&pregnant=1`, '#/tab/exercise')
+await wait(4000)
+await until(() => readZone(), v => v.hero, 15)
+await wait(2500)
+const preg = await readZone()
+check('C5. zones on, pregnant (the stored code): no zone line, the effort word still shown', preg.hero && preg.effort.length > 0 && preg.line === null, preg)
 await ev(`localStorage.removeItem('fitplan_hr_zones_${PID}')`)
 
 await finish()

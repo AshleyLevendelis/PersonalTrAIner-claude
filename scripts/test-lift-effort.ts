@@ -84,7 +84,9 @@ const session = (date: string, sets: [number, number][], felt?: Effort | null, l
     rpe: felt && i === sets.length - 1 ? EFFORT_RPE[felt] : null,
   }))
 const TODAY = '2026-09-30'
-const CTX = { repRangeLow: 8, prescribedSets: 3 }
+// Who is lifting (lifter-context.ts): a lifter whose level is not known never catches up (the lead's review S1), so the
+// fixtures name an intermediate with nothing flagged.
+const CTX = { repRangeLow: 8, prescribedSets: 3, experience: 'intermediate', flaggedJoints: [] as string[] }
 const ask = async (...sessions: Row[][]) => {
   rows = sessions.flat()
   return getDoubleProgressionRecommendation('p1', BENCH, TODAY, 10, CTX)
@@ -292,10 +294,15 @@ console.log('\n[outgrown] Far past the top of the range moves more than one step
 {
   const { outgrownWeightKg, outgrownMargin } = await import('../src/lib/outgrown')
   check('O1. the margin is half the range and never under 3 reps', outgrownMargin(8, 12) === 3 && outgrownMargin(6, 15) === 5 && outgrownMargin(10, 11) === 3)
-  check('O2. 100 kg x 20 on 8-12: the 10% cap, laid on whole steps', outgrownWeightKg(100, [20, 20, 20], 8, 12, 2.5) === 110)
-  check('O3. worked from the WEAKEST set: 100 x 20, 20, 15 on 8-12', outgrownWeightKg(100, [20, 20, 15], 8, 12, 2.5) === 105, outgrownWeightKg(100, [20, 20, 15], 8, 12, 2.5))
-  check('O4. one set short of the margin: no jump (the ordinary rule applies)', outgrownWeightKg(100, [20, 20, 14], 8, 12, 2.5) === null)
-  check('O5. never less than one step', outgrownWeightKg(20, [30, 30], 8, 12, 2.5) === 22.5)
+  // ONE SESSION'S CEILING (outgrown.ts sessionRaiseCeilingKg, the lead's review S6): 10% a lower-body compound, 5% else,
+  // one step barred. It was a flat 10% here.
+  const LOWER = { lowerBodyCompound: true, noCatchUp: false }
+  check('O2. 100 kg x 20 on 8-12, a lower-body compound: the 10% cap, laid on whole steps', outgrownWeightKg(100, [20, 20, 20], 8, 12, 2.5, LOWER) === 110)
+  check('O2b. ...5% for anything else (105), one step barred (102.5)', outgrownWeightKg(100, [20, 20, 20], 8, 12, 2.5, { lowerBodyCompound: false, noCatchUp: false }) === 105
+    && outgrownWeightKg(100, [20, 20, 20], 8, 12, 2.5, { lowerBodyCompound: true, noCatchUp: true }) === 102.5)
+  check('O3. worked from the WEAKEST set: 100 x 20, 20, 15 on 8-12', outgrownWeightKg(100, [20, 20, 15], 8, 12, 2.5, LOWER) === 105, outgrownWeightKg(100, [20, 20, 15], 8, 12, 2.5, LOWER))
+  check('O4. one set short of the margin: no jump (the ordinary rule applies)', outgrownWeightKg(100, [20, 20, 14], 8, 12, 2.5, LOWER) === null)
+  check('O5. never less than one step', outgrownWeightKg(20, [30, 30], 8, 12, 2.5, LOWER) === 22.5)
   const r = await ask(session('2026-09-23', [[100, 20], [100, 20], [100, 20]]))
   // RE-ANCHORED 11 Dec 2026 (Builder B4, the rulebook's T7): a jump is held to the per-session cap, 5% for an upper-body
   // lift and 10% for a lower-body compound, never below the steps the rule earns.

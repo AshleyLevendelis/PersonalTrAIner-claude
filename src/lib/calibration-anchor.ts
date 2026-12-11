@@ -30,7 +30,9 @@ import type { MesocycleWeek, UserProfile, WorkoutDay, ExerciseSetLog, Exercise }
 import { getActiveMesocycleWeek } from './calculations'
 import { getExerciseEntry, getExerciseId } from './exercise-db'
 import { isExternallyLoaded, statedCeilingKg, getLoadIncrementKg, categorize } from './load-prescription'
-import { outgrownWeightKg } from './outgrown'
+import { outgrownWeightKg, sessionRaiseCeilingKg } from './outgrown'
+import { progressionShape } from './progression-engine'
+import { lifterContextOf, type LifterContext } from './lifter-context'
 import { getSetsForDate, getSetsForDates } from './set-log-store'
 import { saveMesocycleWeek } from './mesocycle-persistence'
 import { patchBlockFromLiftedKg, lowerBlockFromKg, type LiftedAnchor } from './beat-target-offer'
@@ -107,15 +109,28 @@ export function testingWeekEvidence(
   const hard = (s: ExerciseSetLog) => effortFromRpe(s.rpe) === 'hard'
   // PROVEN: the heaviest weight lifted for next week's reps without it being Hard. Next week can start there.
   const provenKg = sets.filter(s => s.reps_completed >= low2 && !hard(s)).reduce((m, s) => Math.max(m, Number(s.weight_kg)), 0)
-  const e1rm = Math.max(...sets.map(s => Number(s.weight_kg) * (1 + (s.reps_completed + repsInReserve(s)) / 30)))
+  // AN UNTYPED TICK IS "DONE AS PRESCRIBED", NEVER 0-IN-RESERVE EVIDENCE (the lead's review S5, 11 Dec 2026): a tick logs
+  // the top of the range (L4), so its reps are the APP'S number, not a count he made. Read as taken to the limit, it
+  // priced week 2 off the top of the range (a 40 x 12 tick before a 6-8 week supported about 42). A set at exactly this
+  // week's top with no answer is read as a tick (a typed set that happens to match only loses the extrapolation, the safe
+  // side): it supports its own weight for next week only when next week asks no more reps, and no more than that.
+  const top1 = range1?.[1] ?? null
+  const tick = (s: ExerciseSetLog) => top1 != null && s.reps_completed === top1 && !(s.rpe != null && Number.isFinite(Number(s.rpe)))
+  const counted = sets.filter(s => !tick(s))
+  const tickSupport = sets.filter(tick).reduce((m, s) => Math.max(m, Number(s.weight_kg)), 0)
+  const top = range2?.[1] ?? range1?.[1] ?? null
+  const ticksCarry = tickSupport > 0 && top != null && top1 != null && top <= top1 ? tickSupport : null
+  const e1rm = counted.length ? Math.max(...counted.map(s => Number(s.weight_kg) * (1 + (s.reps_completed + repsInReserve(s)) / 30))) : null
   // PRICED AT THE LOADING WEEKS' TARGET, 2 IN RESERVE (Builder B4, 11 Dec 2026, the audit's L7): the estimate is taken to
   // the top of next week's range PLUS the 2 reps a loading week leaves, the effort the plan's own numbers aim at. The
   // cap over the heaviest set is 1.1 when no set carries his answer (read as taken to the limit, the safe reading) and
-  // 1.2 where he answered "How was set 1?", because his own reps-in-reserve is evidence a probe set was light.
-  const top = range2?.[1] ?? range1?.[1] ?? null
-  const carried = top == null ? null : Math.floor((top === 1 ? e1rm : e1rm / (1 + (top + TESTING_TARGET_RIR) / 30)) * 2) / 2
+  // 1.2 where he answered "How was set 1?" Easy or About right (his own reps-in-reserve is evidence a probe set was
+  // light); a Hard answer anywhere keeps 1.1 (S5). One session's ceiling (sessionRaiseCeilingKg) is applied by the caller.
+  const fromSets = top == null || e1rm == null ? null : Math.floor((top === 1 ? e1rm : e1rm / (1 + (top + TESTING_TARGET_RIR) / 30)) * 2) / 2
+  const carried = fromSets == null && ticksCarry == null ? null : Math.max(fromSets ?? 0, ticksCarry ?? 0)
   const answered = sets.some(s => s.rpe != null && Number.isFinite(Number(s.rpe)))
-  const supportedKg = carried == null ? null : Math.min(carried, heaviestKg * (answered ? 1.2 : 1.1))
+  const rpeRaised = answered && !sets.some(hard)
+  const supportedKg = carried == null ? null : Math.min(carried, heaviestKg * (rpeRaised ? 1.2 : 1.1))
   // TOO HEAVY: a set he called Hard, a set short of the range, or a session he chose to lift lighter than printed is
   // the caller's to compare (it knows the printed number).
   const tooHeavy = sets.some(s => hard(s) || s.reps_completed < low1)
@@ -133,6 +148,8 @@ export function calibrationAnchorsFor(
   day: WorkoutDay | undefined,
   sets: ExerciseSetLog[],
   nextSlot: (exIndex: number) => Exercise | undefined = () => undefined,
+  /** Who is lifting (lifter-context.ts): absent is not known, and one step is the most week 2 moves (S1, S6). */
+  lifter: LifterContext | null = null,
 ): CalibrationAnchor[] {
   if (!week?.isCalibrationWeek || !day) return []
   const working = sets.filter(s => !s.is_warmup && !s.is_bodyweight && Number(s.weight_kg) > 0)
@@ -151,10 +168,14 @@ export function calibrationAnchorsFor(
     const range = repRange(ex.reps)
     const lifted = ev.heaviestKg
     const atTop = mine.filter(s => Number(s.weight_kg) === lifted).map(s => s.reps_completed)
+    // ONE SESSION'S CEILING (the lead's review S6): the week after the testing week moves no further from the heaviest
+    // tested weight than one session moves a lift on the card, and one step for a lifter barred from catching up.
+    const step = getLoadIncrementKg(entry, categorize(entry), lifted)
+    const shape = progressionShape(ex.name, lifter ?? {})
     const outgrown = range && range[1] > range[0] && !mine.some(s => Number(s.weight_kg) === lifted && effortFromRpe(s.rpe) === 'hard')
-      ? outgrownWeightKg(lifted, atTop, range[0], range[1], getLoadIncrementKg(entry, categorize(entry), lifted))
+      ? outgrownWeightKg(lifted, atTop, range[0], range[1], step, shape)
       : null
-    const up = Math.max(ev.provenKg, outgrown ?? 0, ev.supportedKg ?? 0)
+    const up = Math.min(Math.max(ev.provenKg, outgrown ?? 0, ev.supportedKg ?? 0), Math.max(ev.provenKg, sessionRaiseCeilingKg(lifted, step, shape)))
     // EVIDENCE IS USED ONCE (18 Nov 2026): a weight this slot was already anchored from does not anchor again.
     if (up > Math.max(ex.suggested_load_kg, ex.calibration_anchored_kg ?? 0)) {
       out.push({ exIndex, exerciseName: ex.name, plannedKg: ex.suggested_load_kg, liftedKg: up, ...(up > ev.provenKg && up > lifted ? { fromRepsAtKg: lifted } : {}) })
@@ -174,13 +195,14 @@ export function calibrationLowersFor(
   day: WorkoutDay | undefined,
   sets: ExerciseSetLog[],
   nextSlot: (exIndex: number) => Exercise | undefined,
+  lifter: LifterContext | null = null,
 ): (CalibrationAnchor & { fromKg: number })[] {
   if (!week?.isCalibrationWeek || !day) return []
   const working = sets.filter(s => !s.is_warmup && !s.is_bodyweight && Number(s.weight_kg) > 0)
   // AN ANCHOR "UP" THAT DOES NOT REACH NEXT WEEK'S NUMBER IS NOT ONE (3 Dec 2026): since the testing week starts at
   // 0.85 of the estimate, a set he called Hard at the guess can support a little over the guess and still well under
   // next week's step (his bench: 47.5 Hard x 13 supports 48, week 2 printed 52.5). That must lower week 2, not leave it.
-  const ups = new Set(calibrationAnchorsFor(week, day, sets, nextSlot)
+  const ups = new Set(calibrationAnchorsFor(week, day, sets, nextSlot, lifter)
     .filter(a => a.liftedKg >= (nextSlot(a.exIndex)?.suggested_load_kg ?? 0)).map(a => a.exIndex))
   const out: (CalibrationAnchor & { fromKg: number })[] = []
   day.exercises.forEach((ex, exIndex) => {
@@ -269,8 +291,9 @@ export function planCalibrationAnchors(
   // what a too-heavy guess is lowered from.
   const nextDay = mesocycle.find(w => w.week_number === weekNumber + 1 && w.block_number === week?.block_number)?.days.find(d => d.day === dayName)
   const nextSlot = (i: number) => (nextDay?.exercises[i]?.name === day?.exercises[i]?.name ? nextDay?.exercises[i] : undefined)
-  const lowers = calibrationLowersFor(week, day, sets, nextSlot)
-  const anchors: CalibrationAnchor[] = [...calibrationAnchorsFor(week, day, sets, nextSlot).filter(a => !lowers.some(l => l.exIndex === a.exIndex)), ...lowers]
+  const lifter = lifterContextOf(profile)
+  const lowers = calibrationLowersFor(week, day, sets, nextSlot, lifter)
+  const anchors: CalibrationAnchor[] = [...calibrationAnchorsFor(week, day, sets, nextSlot, lifter).filter(a => !lowers.some(l => l.exIndex === a.exIndex)), ...lowers]
   if (!week || anchors.length === 0) return NOTHING(mesocycle)
 
   const blockNumber = week.block_number ?? 1

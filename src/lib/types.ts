@@ -10,8 +10,11 @@
 export interface ConcurrentActivity {
   /** In the user's words — "Muay Thai", "five-a-side", "parkrun". */
   name: string
-  /** 0-1, a rough effort weight. The coach's estimate; nothing scales load from it yet. */
-  intensity: number
+  /**
+   * 0-1, a rough effort weight: the coach's estimate, or Profile's Easy / Steady / Hard. 0.7 or more counts the sport as
+   * training load (concurrent-activity.ts activityCountsAsLoad). Absent on a row nobody rated: the old count-based rule.
+   */
+  intensity?: number
   /** Full weekday names in the app's own spelling. Anything else is dropped by canonicalDay. */
   days: string[]
   /**

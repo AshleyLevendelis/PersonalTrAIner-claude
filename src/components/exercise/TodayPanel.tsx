@@ -22,7 +22,7 @@ import { exerciseCoachLine } from '@/lib/exercise-coach-line'
 import { carriedWeightFor } from '@/lib/set-row'
 import { isExternallyLoaded, splitLoadDisplay, plateStepKg, loadingMode } from '@/lib/load-prescription'
 import { getDoubleProgressionRecommendation, getAddedLoadProgression } from '@/lib/progression-engine'
-import { todaysCardWeights, liveRowExercise, parseRepsHigh, workingCtx, isBodyweightRepLift, bodyweightAllowanceOf, addedOfferKey, offPlanReader, type CardNote } from '@/lib/todays-card-weights'
+import { todaysCardWeights, liveRowExercise, parseRepsHigh, workingCtx, isBodyweightRepLift, bodyweightAllowanceOf, addedOfferKey, offPlanReader, cardCtxReader, type CardNote } from '@/lib/todays-card-weights'
 import { liveWeekPlanOf, baseWeekLine } from '@/lib/plan-week'
 import { summaryRowsOf, resolveTodaysWorkout } from '@/lib/session-review'
 import { groupExercises, isConditioningDay, mainLiftGroupIndex, resolveCalibrationAnchorIndex, computeSessionSummary, summaryAsItStands, normalizeWarmup, plannedSetProgress, type ExerciseGroup } from '@/lib/session-derive'
@@ -447,7 +447,9 @@ export function TodayPanel({
                 // The card's own inputs (the lead's review of e6b989f, S8): the off-plan reading and pregnancy.
                 offPlan: offPlanReader({ today, liveWeekPlan, mesocycle, planCreatedAt })(ex.name), pregnant: isPregnant(profile),
               })
-            : await getDoubleProgressionRecommendation(profileId!, ex.name, dayAfterStr, parseRepsHigh(ex.reps), workingCtx(ex))
+            // THE CARD'S OWN CONTEXT (the lead's review S1): who is lifting, the off-plan reading and each session's own
+            // range, so "next session" says what the card will do.
+            : await getDoubleProgressionRecommendation(profileId!, ex.name, dayAfterStr, parseRepsHigh(ex.reps), cardCtxReader({ today, liveWeekPlan, mesocycle, planCreatedAt, profile })(ex))
           return [ex.name, rec] as const
         })
     )
@@ -1916,6 +1918,7 @@ export function TodayPanel({
           <DoseSheet
             target={ex ? { dayName: doseTarget.ref.sayDay, exercise: ex, shownKg, noBlock: doseTarget.ref.date < today,
               testingWeek: !!mesocycle?.find(w => w.week_number === doseTarget.ref.weekNumber)?.isCalibrationWeek,
+              deloadWeek: !!mesocycle?.find(w => w.week_number === doseTarget.ref.weekNumber)?.is_deload,
               mainLift: mesocycle?.find(w => w.week_number === doseTarget.ref.weekNumber)?.days.find(d => d.day === planDay)?.exercises.find(e => e.tier === 'tier_1_primary') ?? null } : null}
             profile={profile ?? null}
             onClose={() => setDoseTarget(null)}

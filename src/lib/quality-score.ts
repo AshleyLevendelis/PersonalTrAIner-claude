@@ -108,9 +108,11 @@ function scoreTimeRatio(seconds: number, minimum: number, maximum: number): numb
     const ratio = diff / maximum
     return ratio <= 0.10 ? 2 : ratio <= 0.20 ? 1 : 0
   }
-  // NO LOW-RECOVERY EXEMPTION since 11 Dec 2026 (Builder B4): computeDurationTopUp tops a low-recovery day up to its
-  // own ceiling now, so an under-filled low-recovery day is the engine not filling it, scored like any other. Time
-  // scores from before 11 Dec 2026 are not comparable for low-recovery profiles.
+  // NO LOW-RECOVERY EXEMPTION since 11 Dec 2026 (Builder B4): a low-recovery day is SHORTER WORK by the lead's ruling
+  // (exercise-plan.ts trimLowRecoveryWeek / workBudgetSeconds: about three quarters of a high-recovery peer's working
+  // sets), and the time it frees is offered as optional mobility, which this estimate counts, so an under-filled day is
+  // still the engine not filling it, scored like any other. Time scores from before 11 Dec 2026 are not comparable for
+  // low-recovery profiles.
   const ratio = (minimum - seconds) / minimum
   return ratio <= 0.20 ? 2 : ratio <= 0.35 ? 1 : 0
 }
@@ -1313,7 +1315,8 @@ function scoreGoalAlignment(profile: UserProfile, mesocycle: MesocycleWeek[], co
     const lowSets = sumWeeklySets(week1)
     const highSets = sumWeeklySets(highMeso.find(w => w.week_number === 1))
     // The comparison varies the STATED answer; the generator applies the
-    // EFFECTIVE one. With a load-bearing second sport "high" is built as
+    // EFFECTIVE one. With a load-bearing second sport (a HARD one since 11 Dec
+    // 2026, concurrent-activity.ts activityCountsAsLoad) "high" is built as
     // moderate and "low" stays low, so the expected gap is between those two
     // effective tiers — not the raw low/high gap the profile names suggest.
     const expectedRatio = RECOVERY_SET_MULTIPLIER[effectiveRecoveryCapacity(profile)] / RECOVERY_SET_MULTIPLIER[effectiveRecoveryCapacity(highProfile)]

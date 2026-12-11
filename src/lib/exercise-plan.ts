@@ -6759,12 +6759,16 @@ function loadingWeekVolume(days: WorkoutDay[], profile: UserProfile): number {
   }, 0), 0)
 }
 let buildingRecoveryReference = false
-function trimLowRecoveryWeek(days: WorkoutDay[], profile: UserProfile, exclusions: string[], required: Set<string>, trace: ConstraintTrace): WorkoutDay[] {
+/** The same person at HIGH recovery effectively (a stated low, or a hard sport's notch): sports kept, out of the notch. */
+export function recoveryReferenceProfile(profile: UserProfile): UserProfile {
+  return { ...profile, recovery_capacity: 'high', concurrent_activities: (profile.concurrent_activities ?? []).map(a => ({ ...a, keep_full_volume: true })) }
+}
+export function trimLowRecoveryWeek(days: WorkoutDay[], profile: UserProfile, exclusions: string[], required: Set<string>, trace: ConstraintTrace): WorkoutDay[] {
   if (buildingRecoveryReference || effectiveRecoveryCapacity(profile) !== 'low' || isStartingOut(profile)) return days
   // The same person at high recovery, on its own fixed random stream so this plan's own draws are untouched.
   // ...at HIGH recovery effectively, whatever made this one low (a stated low, or a hard sport's notch): its sports kept
   // on the schedule but out of the notch, so a notch-made low and a stated low are weighed against the same week.
-  const highProfile: UserProfile = { ...profile, recovery_capacity: 'high', concurrent_activities: (profile.concurrent_activities ?? []).map(a => ({ ...a, keep_full_volume: true })) }
+  const highProfile = recoveryReferenceProfile(profile)
   const saved = randomSource
   buildingRecoveryReference = true
   let reference: WorkoutDay[]
@@ -6776,11 +6780,19 @@ function trimLowRecoveryWeek(days: WorkoutDay[], profile: UserProfile, exclusion
   // at 0.79-0.86 of the real week on a quarter of the grid).
   const target = Math.round(loadingWeekVolume(reference, profile) * ratio * 0.93)
   const flagged = getFlaggedJoints(profile.injuries ?? [])
-  const group = (p: string | undefined) => p === 'vertical_push' ? 'horizontal_push' : p === 'vertical_pull' ? 'horizontal_pull' : p
+  // EACH PLANE ITS OWN PATTERN (the lead's review T1, 11 Dec 2026): a Lat Pulldown and a Cable Row are not one pattern,
+  // nor an overhead press and a bench, so the trim never reads a week's only vertical pull as covered by its rows.
+  const group = (p: string | undefined) => p
   const isCore = (e: ExerciseEntry | undefined) => e?.movement_pattern === 'core' && e.mechanics_tier !== 'primer'
   let out = days.map(d => ({ ...d, exercises: d.exercises.slice() }))
   for (let guard = 0; guard < 40 && loadingWeekVolume(out, profile) > target; guard++) {
     const trunkInWeek = out.reduce((n, d) => n + d.exercises.filter(ex => isCore(findEntry(ex.name))).length, 0)
+    const planeSets = (pred: (o: ExerciseEntry) => boolean) => out.reduce((n, d) => n + d.exercises.reduce((a, x) => {
+      const y = findEntry(x.name)
+      return a + (y && y.mechanics_tier !== 'primer' && pred(y) && typeof x.sets === 'number' ? Math.max(loadingSetFloor(y, profile), x.sets) : 0)
+    }, 0), 0)
+    const weekPush = planeSets(o => o.movement_pattern === 'horizontal_push' || o.movement_pattern === 'vertical_push')
+    const weekPull = planeSets(o => o.movement_pattern === 'horizontal_pull' || o.movement_pattern === 'vertical_pull')
     const candidates: { di: number; i: number; iso: number; setsOnDay: number }[] = []
     out.forEach((d, di) => {
       const entries = d.exercises.map(ex => findEntry(ex.name))
@@ -6790,19 +6802,20 @@ function trimLowRecoveryWeek(days: WorkoutDay[], profile: UserProfile, exclusion
       d.exercises.forEach((ex, i) => {
         const e = entries[i]
         if (!e || e.mechanics_tier === 'primer' || e.mechanics_tier === 'cardio' || e.mechanics_tier === 'tier1_compound') return
-        // Required work may go only where the day keeps another of its pattern (checked below): coverage is the point of it.
-        if (ex.tier === 'tier_1_primary' || ex === anchorEx || isIndicatedFor(e, flagged)) return
-        void required
+        // REQUIRED WORK STAYS (the lead's review T1): a lift the week needs for its pattern coverage (weeklyRequiredNames:
+        // a required slot, its substitute, a leg-support lift on an upper day, the rehab drill) is never the trim's.
+        if (ex.tier === 'tier_1_primary' || ex === anchorEx || isIndicatedFor(e, flagged) || required.has(ex.name)) return
         const role = getVolumeRole(e)
         if (role === 'main' || role === 'conditioning') return
         if (isCore(e) && trunkInWeek - 1 < 2) return
         // Never the last of its pattern on the day, unless the week keeps it at least twice elsewhere (CSCS: each pattern
         // trained twice a week is the frequency standard; low recovery gives up the third and later exposures).
         const onDay = entries.some((o, j) => j !== i && !!o && o.mechanics_tier !== 'primer' && group(o.movement_pattern) === group(e.movement_pattern))
-        const elsewhere = out.reduce((n, od, k) => n + (k === di ? 0 : od.exercises.filter(x => { const y = findEntry(x.name); return !!y && y.mechanics_tier !== 'primer' && group(y.movement_pattern) === group(e.movement_pattern) }).length), 0)
+        // DAYS, not exercises (T1): two rows on one other day are one exposure, not two.
+        const elsewhere = out.reduce((n, od, k) => n + (k !== di && od.exercises.some(x => { const y = findEntry(x.name); return !!y && y.mechanics_tier !== 'primer' && group(y.movement_pattern) === group(e.movement_pattern) }) ? 1 : 0), 0)
         // (The big patterns only: an isolation lift is the first thing a coach gives up for recovery, whatever else trains
         // that muscle this week.)
-        const MAJOR = ['horizontal_push', 'horizontal_pull', 'knee_dominant', 'hip_hinge', 'single_leg', 'carry']
+        const MAJOR = ['horizontal_push', 'vertical_push', 'horizontal_pull', 'vertical_pull', 'knee_dominant', 'hip_hinge', 'single_leg', 'carry']
         if (MAJOR.includes(group(e.movement_pattern) ?? '') && !onDay && elsewhere < 2) return
         // ...never what the day's name promises (dayHoldsDefiningWork, the scorer's and the generator's one question: a
         // "Push & Press" day lost its only overhead press, 11 Dec 2026)...
@@ -6813,6 +6826,12 @@ function trimLowRecoveryWeek(days: WorkoutDay[], profile: UserProfile, exclusion
         const isPressE = (o: ExerciseEntry) => o.movement_pattern === 'horizontal_push' || o.movement_pattern === 'vertical_push'
         const isPullE = (o: ExerciseEntry) => o.movement_pattern === 'horizontal_pull' || o.movement_pattern === 'vertical_pull'
         if (isPullE(e) && rest.some(o => o.mechanics_tier !== 'primer' && isPressE(o)) && !rest.some(o => o.mechanics_tier !== 'primer' && isPullE(o))) return
+        // ...and never takes the week out of the push:pull band the balance pass holds (pulling 1 to 1.5 times pushing),
+        // or further out of it. Inert while a plane covered its pair; with each plane its own pattern (T1) it binds on
+        // longer weeks (measured 11 Dec 2026: 12 of 72 sampled weeks had a press or pull taken, several left push-heavy).
+        const exSets = Math.max(loadingSetFloor(e, profile), typeof ex.sets === 'number' ? ex.sets : 0)
+        if (isPullE(e) && weekPull - exSets < weekPush) return
+        if (isPressE(e) && weekPull > (weekPush - exSets) * 1.5) return
         candidates.push({ di, i, iso: e.mechanics_tier === 'tier3_isolation' ? 0 : 1, setsOnDay })
       })
     })
@@ -7677,7 +7696,7 @@ function classifyRotationTiers(exercises: Exercise[], byAnchor = false): Rotatio
  * The main lift's own floor (3) is the role clamp's. Time pressure may still take an accessory to 2 later (the
  * trimmers' floor), and the deload is untouched.
  */
-function loadingSetFloor(entry: ExerciseEntry | undefined, profile: Pick<UserProfile, 'training_experience'>): number {
+export function loadingSetFloor(entry: ExerciseEntry | undefined, profile: Pick<UserProfile, 'training_experience'>): number {
   if (!entry || (profile.training_experience ?? 'novice') === 'beginner') return 2
   if (entry.mechanics_tier === 'primer' || entry.mechanics_tier === 'cardio') return 2
   const role = getVolumeRole(entry)

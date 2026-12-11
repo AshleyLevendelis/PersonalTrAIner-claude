@@ -112,7 +112,7 @@ export async function run(profile: UserProfile, key: string, label: string, beha
       setDevClockOverride(pid, date)
       if (takeOffers && (weekNow.block_number ?? 1) > 1 && weekNow.week_in_block === 1 && !offered.has(weekNow.block_number!)) {
         offered.add(weekNow.block_number!)
-        const offer = await quiet(() => checkForBeatTargetOffer({ profileId: pid, mesocycle: plan, planCreatedAt, now: new Date(`${date}T12:00:00`) }))
+        const offer = await quiet(() => checkForBeatTargetOffer({ profileId: pid, mesocycle: plan, planCreatedAt, now: new Date(`${date}T12:00:00`), profile }))
         if (offer) {
           const p = offer.payload
           const r = await quiet(() => patchBlockFromLiftedKg(plan, profile, { blockNumber: p.blockNumber, dayName: p.dayName, exIndex: p.exIndex, exerciseName: p.exerciseName, liftedKg: p.liftedKg }))

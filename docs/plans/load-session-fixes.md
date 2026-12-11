@@ -90,3 +90,47 @@ median 3.3 minutes. `measure:short-sessions`, 20-30: exercises a session 3.34 ->
 - **The bodyweight chase stops at 20** (or the plan's own top) on a lift that takes no added weight: a tick logging the
   top and the row widening to the target had a ticker climbing a rep a session (sim:users B2). Past 20, a harder
   variation is the coach's answer and the app has no card for it yet.
+
+## The lead's review of 7132010 (11 Dec 2026): two hard stops, six silent defaults, the trim
+
+Rulings are the lead's (CSCS). Everything fails SAFE: a value not known is read the cautious way.
+
+- **H1, zones fail safe.** No zone line unless the profile read SUCCEEDED and holds no condition; a failed read, a
+  missing row or a missing column is "not known", never "none" (`zoneBasis` takes the conditions as required, and only
+  an array of none passes). Test 5h used `'pregnant'`; the stored code is `'pregnancy'`.
+- **S3, one zone source.** Profile's table and the cardio card both read `useZoneBasis` (`src/hooks/useZoneBasis.ts`),
+  the same three reads and the same function. A session peak counts only within 15 above the age estimate (and not
+  more than 10 under it); with no age, only a level two sessions reached (the second-highest peak), at most 210.
+- **H2, a first exposure priced from his other lifts** may sit above the printed number only for someone who may catch
+  up (`catchUpBarred`): never a beginner, a joint on his injuries list (temporary ease-offs are laid over the profile
+  before the card sees it), an injury in his own words ("Other"), pregnancy, or a level not known. For those the
+  peers can only lower it and F8 holds (no more than the testing week's price), and the note no longer says "from
+  your other lifts" when the testing price set it. The 28-week hold reaches a 'first' or 'related' result, held at the
+  printed number (it has no "last time"). READING, named: "a flagged joint" is read per lift (a flagged knee bars a leg
+  extension, not a bench), as the catch-up rule already read it; "Other" bars every lift.
+- **H3, the block-start offer** is not raised from 28 weeks pregnant (with a known due date, as the weight hold), nor
+  with no profile to read; one raised before and tapped after writes nothing.
+- **S1, one lifter context** (`src/lib/lifter-context.ts`): the card, the session summary (it now reads the card's own
+  builder, `cardCtxReader`) and a swapped-in lift (`mesocycle-edit.ts`, with the slot's sets for L8) all pass who is
+  lifting; a missing level or injuries list means no catch-up.
+- **S2, resume after a deload**: a session cut short before the deload holds (L8, its prescribed sets are read); a new
+  range is carried by the estimated max but never past one session's ceiling (the review's +22%: 3 x 15 at 100 before a
+  3-5 block had carried to 122.5, now 105 upper body, 110 a lower-body compound, 102.5 barred); the printed-number
+  branch is held to the same ceiling and to a finished session.
+- **S6, one definition of a session's move** (`outgrown.ts sessionRaiseCeilingKg`): 10% a lower-body compound, 5% else,
+  one step when barred. The card, `outgrownWeightKg`, the resume, the set nudge and the testing week's anchor all use
+  it. The set nudge's chain is held from the weight the SESSION started at (the card's number for set 1). COST, named:
+  the testing week can no longer move week 2 more than 5% (upper body) or 10% (lower-body compound) over the heaviest
+  tested weight, or one step for a beginner, so the 20% answered cap rarely binds now; a too-light week 2 is then
+  corrected by the card's catch-up for those who may catch up.
+- **S5, the testing week**: a set at exactly the testing range's top with no answer is read as a tick, "done as
+  prescribed": it supports its own weight toward a week asking no more reps, and is never extrapolated as 0 in reserve
+  (40 x 12 before a 6-8 week priced 42; now 40). The 20% cap needs answers and no Hard answer.
+- **S4, sports**: one table (`src/lib/sport-demands.ts`) gives a sport's movement demands from its name for setup,
+  Profile and the coach's card (the coach's own estimate kept beside the table's). A sport with no effort rating keeps
+  the old count (two sessions a week or any combat class counts); the coach's card no longer stores a made-up 0.6. Stale
+  comments in `concurrent-activity.ts`, `cardio-days.ts`, `quality-score.ts`, `setup-sports.ts` and `types.ts` fixed.
+- **Small**: the cool-down reads "heavy" off the range's BOTTOM (the warm-up's `workIntensity`); the hip flexor stretch
+  loads the hip, so "Hips & pelvis" leaves it out; pregnancy takes a standing version of a kneeling or floor stretch and
+  every stretch to a mild stretch only (CSCS, mine: relaxin loosens the joints). The dose sheet's set-floor advice uses
+  the floor generation gave the slot in a loading week (3 for an accessory past beginner).

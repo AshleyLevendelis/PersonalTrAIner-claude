@@ -196,5 +196,37 @@ console.log('\n9. The screen keeps the answer and passes the decision (source; v
   check('the card is told when the plan was set from the testing week', /testingWeekDecided: !!thenWeek\?\.isCalibrationWeek && thenSlot\?\.calibration_anchored_kg != null/.test(panel))
 }
 
+console.log('\n10. The lead\'s review of 11 Dec 2026: an untyped tick, a Hard answer, and one session\'s ceiling (S5, S6)')
+{
+  const t = (n: number, kg: number, reps: number, extra: Partial<ExerciseSetLog> = {}) => log(n, kg, reps, extra)
+  // A TICK LOGS THE TOP (L4), so 40 x 12 on an 8-12 with no answer is the app's number, not his count.
+  const tick = testingWeekEvidence([t(1, 40, 12), t(2, 40, 12)], '8-12', '6-8')
+  check('10a. an untyped tick at the top before a 6-8 week supports its own 40, never the 42 a 12-to-failure read priced', tick?.supportedKg === 40
+    && Math.floor((40 * (1 + 12 / 30) / (1 + 10 / 30)) * 2) / 2 > 40, tick)
+  const typed = testingWeekEvidence([t(1, 40, 11), t(2, 40, 11)], '8-12', '6-8')
+  check('10b. ...while typed reps short of the top still carry (40 x 11 supports more than 40 for 6-8)', (typed?.supportedKg ?? 0) > 40, typed)
+  const tickHigher = testingWeekEvidence([t(1, 40, 12)], '8-12', '12-15')
+  check('10c. a tick supports nothing toward a week that asks MORE reps (no up from an untyped tick)', tickHigher?.supportedKg == null || tickHigher.supportedKg < 40, tickHigher)
+  const easyOnly = testingWeekEvidence([t(1, G, top + 8, { rpe: PROBE_RPE.easy })], ex.reps, ex.reps)
+  const withHard = testingWeekEvidence([t(1, G, top + 8, { rpe: PROBE_RPE.easy }), t(2, G * 0.9, low, { rpe: PROBE_RPE.hard })], ex.reps, ex.reps)
+  check('10d. the 20% answered cap only for Easy or About right answers: a Hard answer anywhere keeps 10%',
+    (easyOnly?.supportedKg ?? 0) > G * 1.1 + 1e-9 && withHard != null && withHard.supportedKg != null && withHard.supportedKg <= G * 1.1 + 1e-9, { easyOnly, withHard })
+  // ONE SESSION'S CEILING (S6): week 2 moves no further from the heaviest tested weight than the card moves a lift.
+  const { getLoadIncrementKg, categorize } = await import('../src/lib/load-prescription')
+  const { sessionRaiseCeilingKg } = await import('../src/lib/outgrown')
+  const { progressionShape } = await import('../src/lib/progression-engine')
+  const entry = getExerciseEntry(ex.name)!
+  const stepKg = getLoadIncrementKg(entry, categorize(entry), G)
+  const buried = [t(1, G, top + 8, { rpe: PROBE_RPE.easy }), t(2, G, top + 8, { rpe: PROBE_RPE.easy })]
+  const inter = later(run(buried).next, week2.week_number) ?? 0
+  const ceilInter = sessionRaiseCeilingKg(G, stepKg, progressionShape(ex.name, { experience: 'intermediate', flaggedJoints: [] }))
+  check('10e. an intermediate who buried the range: week 2 rises, never past one session\'s ceiling from the tested weight', inter > G && inter <= Math.max(W2, ceilInter) + 1e-9, { G, W2, inter, ceilInter })
+  const beginnerProfile = { ...(profile as object), training_experience: 'beginner' } as unknown as UserProfile
+  const beg = planCalibrationAnchors(meso, beginnerProfile, week1.week_number, day.day, buried)
+  const begW2 = later(beg.next, week2.week_number) ?? 0
+  check('10f. ...a beginner (no catch-up) gets one step at most over the tested weight (or the plan\'s own week 2 where that is higher)',
+    begW2 <= Math.max(W2, G + stepKg) + 1e-9, { G, W2, begW2, stepKg })
+}
+
 console.log(`\n${ran} checks ran, ${failures} failed`)
 if (failures > 0) process.exit(1)

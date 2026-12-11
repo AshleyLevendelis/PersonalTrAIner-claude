@@ -36,6 +36,8 @@
 import type { MesocycleWeek, UserProfile, Exercise } from './types'
 import type { ExerciseHistorySession } from './exercise-history'
 import { getActiveMesocycleWeek } from './calculations'
+import { lateInPregnancy } from './health-conditions'
+import { getLocalDateString, getAppNow } from './dev-clock'
 import {
   MIN_SESSIONS_TO_JUDGE,
   didExerciseStallInBlock,
@@ -167,6 +169,8 @@ export interface CheckBeatTargetParams {
   mesocycle: MesocycleWeek[]
   planCreatedAt: string
   now: Date
+  /** Pregnancy and its due date: from 28 weeks no raise is offered (the lead's review H3). */
+  profile: Pick<UserProfile, 'health_conditions' | 'due_date'> | null
 }
 
 /**
@@ -181,9 +185,12 @@ export interface CheckBeatTargetParams {
  * biggest gap between planned and lifted.
  */
 export async function checkForBeatTargetOffer(
-  { profileId, mesocycle, planCreatedAt, now }: CheckBeatTargetParams,
+  { profileId, mesocycle, planCreatedAt, now, profile }: CheckBeatTargetParams,
 ): Promise<BeatTargetOffer | null> {
   if (mesocycle.length === 0) return null
+  // FROM 28 WEEKS PREGNANT NO NEW HEAVIER WEIGHTS (his ruling 15 Nov 2026, a hard stop; the lead's review H3): the block
+  // that starts then holds, so nothing offers to raise it. No profile to read is not known: no offer (fails safe).
+  if (!profile || lateInPregnancy(profile, getLocalDateString(now))) return null
 
   const liveWeek = getActiveMesocycleWeek(planCreatedAt, now, mesocycle.length)
   const currentWeek = mesocycle.find(w => w.week_number === liveWeek)
@@ -482,6 +489,11 @@ export async function confirmBeatTargetOffer(
   ) === (pre.plannedKg as number))
   if (claim.outcome !== 'claimed') return null
   const payload = claim.row.payload as unknown as BeatTargetPayload
+  // An offer raised before 28 weeks and tapped after it is refused, with nothing written (H3).
+  if (lateInPregnancy(profile, getLocalDateString(getAppNow(profileId)))) {
+    await resolvePendingAction(offerId, 'failed', { landed: [], failed: [{ op: 'load_catchup', error: 'From 28 weeks pregnant the plan holds its weights.' }] })
+    return null
+  }
 
   const entry = getExerciseEntry(payload.exerciseName)
   if (!entry) return null

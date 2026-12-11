@@ -45,31 +45,54 @@ export interface ZoneBasis {
   restingBpm: number | null
 }
 
+/** A session peak further than this above the age estimate is a strap or wrist artefact, not his maximum (lead, CSCS, 11 Dec 2026). */
+const PEAK_ABOVE_ESTIMATE_BPM = 15
+/** With no age to check it against, a peak counts only when two or more sessions reached it, and never above this. */
+const PEAK_NO_AGE_CEILING_BPM = 210
+
+/**
+ * THE MAXIMUM FROM HIS SESSIONS (the lead's review, 11 Dec 2026, S3): one session's peak is the easiest reading to get
+ * wrong (a strap that slips, a wrist on a rope), and a maximum set too high puts every zone too high, so a peak must
+ * earn its place. With an age: the highest session peak no more than 15 above the estimate and no more than 10 below it.
+ * With no age: the highest level reached in TWO or more sessions (the second-highest peak), at most 210. Else null.
+ */
+export function usablePeakBpm(sessionPeaksBpm: readonly number[] | null | undefined, estimate: number | null): number | null {
+  const peaks = (sessionPeaksBpm ?? []).map(Number).filter(n => Number.isFinite(n) && n >= 120 && n <= 230).sort((a, b) => b - a)
+  if (estimate != null) {
+    const fit = peaks.filter(p => p <= estimate + PEAK_ABOVE_ESTIMATE_BPM && p >= estimate - MAX_ESTIMATE_ERROR_BPM)
+    return fit.length ? Math.round(fit[0]) : null
+  }
+  if (peaks.length < 2) return null
+  const second = peaks[1]
+  return second <= PEAK_NO_AGE_CEILING_BPM ? Math.round(second) : null
+}
+
 /**
  * The maximum and resting heart rate the zones are drawn from, or null when zones cannot be said honestly: switched
- * off, a health condition or pregnancy, or no age and no peak.
+ * off, a health condition or pregnancy, conditions NOT KNOWN (a failed or missing profile read: the lead's review H1,
+ * 11 Dec 2026, fails safe), or no age and no usable peak.
  */
 export function zoneBasis(input: {
   on: boolean
   age: number | null | undefined
-  healthConditions?: readonly string[] | null
-  /** The highest believable reading of his recent sessions. */
-  observedPeakBpm?: number | null
+  /** His recorded conditions. Anything but an array (a failed read, a missing column) means NOT KNOWN: no zones. */
+  healthConditions: readonly string[] | null | undefined
+  /** Each recent session's highest reading, one number a session. */
+  sessionPeaksBpm?: readonly number[] | null
   /** Morning resting readings, newest first or any order. */
   resting?: readonly { date: string; bpm: number }[]
   today: string
 }): ZoneBasis | null {
   if (!input.on) return null
-  if ((input.healthConditions ?? []).length > 0) return null
+  if (!Array.isArray(input.healthConditions) || input.healthConditions.length > 0) return null
   const estimate = estimatedMaxHeartRate(input.age)
-  const peak = Number(input.observedPeakBpm)
-  const peakUsable = Number.isFinite(peak) && peak >= 120 && peak <= 230 && (estimate == null || peak >= estimate - MAX_ESTIMATE_ERROR_BPM)
-  const maxBpm = peakUsable ? Math.round(peak) : estimate
+  const peak = usablePeakBpm(input.sessionPeaksBpm, estimate)
+  const maxBpm = peak ?? estimate
   if (maxBpm == null) return null
   const weekAgo = addDays(input.today, -7)
   const recent = (input.resting ?? []).filter(r => r.date > weekAgo && r.date <= input.today && r.bpm >= 30 && r.bpm <= 120).map(r => r.bpm).sort((a, b) => a - b)
   const restingBpm = recent.length >= RESTING_READINGS_NEEDED ? recent[Math.floor(recent.length / 2)] : null
-  return { maxBpm, maxFrom: peakUsable ? 'peak' : 'age', restingBpm: restingBpm != null && restingBpm < maxBpm - 40 ? restingBpm : null }
+  return { maxBpm, maxFrom: peak != null ? 'peak' : 'age', restingBpm: restingBpm != null && restingBpm < maxBpm - 40 ? restingBpm : null }
 }
 
 /** A zone's heart-rate range on this basis. */

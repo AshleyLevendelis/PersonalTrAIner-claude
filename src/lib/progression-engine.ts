@@ -7,7 +7,7 @@ import { categorize, getLoadIncrementKg, isExternallyLoaded, getLoadingCeilingKg
 import { getLastSessionSets, getSetsForDate, isMalformedZeroWeight } from './set-log-store'
 import type { ExerciseTier, ExerciseSetLog, Exercise, UserProfile } from './types'
 import { effortFromRpe, type LiftEffort } from './lift-effort'
-import { outgrownWeightKg } from './outgrown'
+import { outgrownWeightKg, sessionRaiseCeilingKg, PER_SESSION_CAP_LOWER_COMPOUND, PER_SESSION_CAP_OTHER, type MoveShape } from './outgrown'
 
 // ---------------------------------------------------------------------------
 // All progression reads run against the unified store (exercise_set_logs via
@@ -146,9 +146,15 @@ export interface WorkingSetContext {
    * 7. Each session is judged against its own date's range; absent, today's range (the old reading).
    */
   rangeOn?: (date: string) => [number, number] | null
-  /** Who is lifting, for how far one session may move the weight (L3): the level and the joints on the injuries list. */
+  /**
+   * Who is lifting, for how far one session may move the weight (L3; lifter-context.ts): the level, the joints on the
+   * injuries list, an injury the app cannot place, pregnancy. A missing level or injuries list is NOT KNOWN and allows
+   * no catch-up (the lead's review, S1: it had read as "allowed").
+   */
   experience?: string | null
   flaggedJoints?: readonly string[]
+  otherInjury?: boolean
+  pregnant?: boolean
 }
 
 /**
@@ -385,8 +391,6 @@ export function findWeightStartKg(lastWeightKg: number, exerciseName: string): n
 //     injuries list: one step at a time. (A first session back after a break never reaches here: the layoff rule holds.)
 // Pure, so the gates ask it rather than read it.
 // ---------------------------------------------------------------------------
-const PER_SESSION_CAP_LOWER_COMPOUND = 0.10
-const PER_SESSION_CAP_OTHER = 0.05
 const SMALL_LOAD_STEP_SHARE = 0.08
 const CATCH_UP_EXPOSURES = 3
 const UNDERLOADED_SHARE = 0.15
@@ -426,8 +430,7 @@ export function stepsEarned(c: StepContext): StepAnswer {
   const e1 = Math.max(...c.reps.map(r => c.lastWeightKg * (1 + (r + rir) / 30)))
   const fits = e1 / (1 + (c.todayHigh + TARGET_RIR) / 30)
   if (fits > c.lastWeightKg * (1 + UNDERLOADED_SHARE) && steps < 2) { steps = 2; why = 'under' }
-  const cap = c.lowerBodyCompound ? PER_SESSION_CAP_LOWER_COMPOUND : PER_SESSION_CAP_OTHER
-  const maxSteps = Math.max(1, Math.floor((c.lastWeightKg * cap) / c.stepKg + 1e-9))
+  const maxSteps = Math.max(1, Math.round((sessionRaiseCeilingKg(c.lastWeightKg, c.stepKg, c) - c.lastWeightKg) / c.stepKg))
   if (steps > maxSteps) { steps = maxSteps; if (steps === 1) why = 'top' }
   return { steps, why }
 }
@@ -447,17 +450,29 @@ function stepNote(a: StepAnswer, high: number, weightKg: number): string {
   }
 }
 
+/**
+ * NO CATCH-UP FOR THIS LIFT AND THIS LIFTER (lifter-context.ts; the lead's review, S1 and H2): a beginner, a novice's
+ * spinal lift, a joint on his injuries list, an injury he described that the app cannot place, pregnancy, and ANYTHING
+ * NOT KNOWN (no level, no injuries list, no catalogue entry). One answer for the card, the swap and the summary.
+ */
+export function catchUpBarred(exerciseName: string, ctx: Pick<WorkingSetContext, 'experience' | 'flaggedJoints' | 'otherInjury' | 'pregnant'>): boolean {
+  const entry = getExerciseEntry(exerciseName)
+  if (!entry) return true
+  const exp = ctx.experience
+  if (exp == null || exp === '' || ctx.flaggedJoints == null) return true
+  if (ctx.otherInjury || ctx.pregnant) return true
+  const spine = (entry.loads_joints ?? []).includes('lower_back_axial')
+  const flagged = (entry.loads_joints ?? []).some(j => (ctx.flaggedJoints ?? []).includes(j))
+  return exp === 'beginner' || (exp === 'novice' && spine) || flagged
+}
+
 /** Lower-body compound (10% a session) and the no-catch-up cases, read off the catalogue and who is lifting. */
-function progressionShape(exerciseName: string, ctx: WorkingSetContext): { lowerBodyCompound: boolean; noCatchUp: boolean } {
+export function progressionShape(exerciseName: string, ctx: WorkingSetContext): MoveShape {
   const entry = getExerciseEntry(exerciseName)
   if (!entry) return { lowerBodyCompound: false, noCatchUp: true }
   const compound = entry.mechanics_tier === 'tier1_compound' || entry.mechanics_tier === 'tier2_compound'
   const lowerBodyCompound = compound && ['hip_hinge', 'knee_dominant', 'single_leg'].includes(entry.movement_pattern)
-  const exp = ctx.experience ?? null
-  const spine = (entry.loads_joints ?? []).includes('lower_back_axial')
-  const flagged = (entry.loads_joints ?? []).some(j => (ctx.flaggedJoints ?? []).includes(j))
-  const noCatchUp = exp === 'beginner' || (exp === 'novice' && spine) || flagged
-  return { lowerBodyCompound, noCatchUp }
+  return { lowerBodyCompound, noCatchUp: catchUpBarred(exerciseName, ctx) }
 }
 
 /**
@@ -677,13 +692,11 @@ export async function getDoubleProgressionRecommendation(
       return { ...said, weightKg: lastWeight, lastWeightKg: lastWeight, didProgress: false, repsTarget: lastHigh + 2,
         note: `Same ${lastWeight}kg: one step (${increment}kg) is a big jump at this weight, so reps first. ${lastHigh + 2} on every set, then up.` }
     }
-    const cap = shape.lowerBodyCompound ? PER_SESSION_CAP_LOWER_COMPOUND : PER_SESSION_CAP_OTHER
     const byStep = Math.round((lastWeight + answer.steps * increment) * 100) / 100
-    // CLEARLY OUTGROWN (18 Nov 2026, outgrown.ts): far past the top on every set, worked from the weakest set, now inside
-    // the same per-session cap (never below the steps above).
-    const big = outgrownWeightKg(lastWeight, reps, lastLow, lastHigh, increment)
-    const capKg = lastWeight + Math.max(1, Math.floor((lastWeight * cap) / increment + 1e-9)) * increment
-    const capped = big != null && !shape.noCatchUp ? Math.max(byStep, Math.min(big, capKg)) : byStep
+    // CLEARLY OUTGROWN (18 Nov 2026, outgrown.ts): far past the top on every set, worked from the weakest set, inside the
+    // one per-session ceiling (sessionRaiseCeilingKg: one step when he may not catch up), never below the steps above.
+    const big = outgrownWeightKg(lastWeight, reps, lastLow, lastHigh, increment, shape)
+    const capped = big != null ? Math.max(byStep, big) : byStep
     if (capped > byStep) {
       return { ...said, weightKg: capped, lastWeightKg: lastWeight, didProgress: true,
         note: `Well past ${lastHigh} reps on every set last time, so up to ${capped}kg. Reps reset toward the bottom of the range.` }
@@ -749,9 +762,16 @@ export interface PlanWeekContext {
    * The last LOADING session before the deload (L1): its working sets, the range and number it was prescribed, and how
    * it felt. Absent when there is none to read (the old estimate from the deload's own weight is then used).
    */
-  beforeDeload?: { sets: { kg: number; reps: number }[]; low: number; high: number; effort: LiftEffort | null; printedThenKg?: number }
+  beforeDeload?: { sets: { kg: number; reps: number }[]; low: number; high: number; effort: LiftEffort | null; printedThenKg?: number
+    /** The sets that session prescribed: fewer logged is a session cut short (L8), which holds. */
+    prescribedSets?: number }
   /** Today's prescribed range, for carrying a pre-deload set to a new block's reps. */
   todayRange?: [number, number]
+  /**
+   * How far one session may move this lift for this lifter (outgrown.ts sessionRaiseCeilingKg). Absent: one step at
+   * most (the lead's review, S1: not known is no catch-up).
+   */
+  move?: MoveShape
 }
 
 /**
@@ -761,16 +781,23 @@ export interface PlanWeekContext {
  * (Epley, with the reps he had left when he said so) taken to today's top with 2 in reserve, so a heavy triple is never
  * copied into a set of twelve and a set of twelve is not copied into a triple. Null with nothing to read.
  */
-export function resumeAfterDeloadKg(b: NonNullable<PlanWeekContext['beforeDeload']>, todayRange: [number, number] | undefined, stepKg: number, plate: (kg: number) => number): number | null {
+export function resumeAfterDeloadKg(b: NonNullable<PlanWeekContext['beforeDeload']>, todayRange: [number, number] | undefined, stepKg: number, plate: (kg: number) => number, move: MoveShape): number | null {
   const sets = b.sets.filter(x => x.kg > 0 && x.reps > 0)
   if (sets.length === 0) return null
   const achieved = Math.max(...sets.map(x => x.kg))
   const sameRange = !todayRange || (todayRange[0] === b.low && todayRange[1] === b.high)
-  const done = b.effort !== 'hard' && sets.every(x => x.reps >= b.low)
-  if (sameRange) return done ? achieved + stepKg : achieved
+  // A SESSION CUT SHORT HOLDS (L8, the lead's review S2): fewer sets than it prescribed is not a session done.
+  const cutShort = b.prescribedSets != null && sets.length < b.prescribedSets
+  const done = !cutShort && b.effort !== 'hard' && sets.every(x => x.reps >= b.low)
+  // ONE SESSION'S CEILING (S2, S6): never more than one session may move the lift, one step when he may not catch up.
+  const ceiling = sessionRaiseCeilingKg(achieved, stepKg, move)
+  if (sameRange) return done ? Math.min(achieved + stepKg, ceiling) : achieved
   const rir = b.effort === 'right' ? TARGET_RIR : b.effort === 'easy' ? 4 : 0
   const e1 = Math.max(...sets.map(x => x.kg * (1 + (x.reps + rir) / 30)))
-  return plate(e1 / (1 + (todayRange[1] + TARGET_RIR) / 30))
+  const carried = plate(e1 / (1 + (todayRange[1] + TARGET_RIR) / 30))
+  // A new range never takes an unfinished session up, and never past the ceiling (a +22% jump for fewer reps was the
+  // review's finding); a lighter number for more reps is untouched.
+  return Math.min(carried, done ? ceiling : achieved)
 }
 
 export interface CardLoad {
@@ -810,16 +837,20 @@ export function cardLoadFor(rec: DoubleProgressionRecommendation, plan: PlanWeek
     const achieved = b && b.sets.length > 0 ? Math.max(...b.sets.map(x => x.kg)) : null
     const base = achieved ?? plate(last / DELOAD_LOAD_FRACTION)
     const step = loaded ? getLoadIncrementKg(entry!, categorize(entry!), base) : calculateIncrement(base)
-    const resumed = b ? resumeAfterDeloadKg(b, plan.todayRange, step, plate) : null
+    const move = plan.move ?? { lowerBodyCompound: progressionShape(exerciseName, {}).lowerBodyCompound, noCatchUp: true }
+    const resumed = b ? resumeAfterDeloadKg(b, plan.todayRange, step, plate, move) : null
     if (resumed == null) {
       // Nothing logged before the deload to read: the old estimate from the deload's own weight.
       const weightKg = Math.min(plan.printedKg, base + step)
       return { weightKg, note: weightKg === plan.printedKg ? `Back from your deload: this block's weight.` : `Back from your deload: picking up from about where you were.`,
         didProgress: false, findWeight: false }
     }
-    const keptUp = b!.printedThenKg != null && achieved! >= b!.printedThenKg && b!.effort !== 'hard' && b!.sets.every(x => x.reps >= b!.low)
-    if (keptUp && plan.printedKg > resumed) {
-      return { weightKg: plan.printedKg, note: `Back from your deload: this block's ${plan.printedKg}kg.`, didProgress: plan.printedKg > achieved!, findWeight: false }
+    const cutShort = b!.prescribedSets != null && b!.sets.filter(x => x.kg > 0 && x.reps > 0).length < b!.prescribedSets
+    const keptUp = b!.printedThenKg != null && achieved! >= b!.printedThenKg && b!.effort !== 'hard' && !cutShort && b!.sets.every(x => x.reps >= b!.low)
+    // The plan's own number, when he kept up with it, still inside one session's ceiling from what he lifted (S2).
+    const printedHere = Math.min(plan.printedKg, sessionRaiseCeilingKg(achieved!, step, move))
+    if (keptUp && printedHere > resumed) {
+      return { weightKg: printedHere, note: printedHere === plan.printedKg ? `Back from your deload: this block's ${plan.printedKg}kg.` : `Back from your deload: ${achieved}kg before it, so ${printedHere}kg today.`, didProgress: printedHere > achieved!, findWeight: false }
     }
     return { weightKg: resumed, didProgress: resumed > achieved!, findWeight: false,
       note: resumed > achieved! ? `Back from your deload: ${achieved}kg before it, so ${resumed}kg today.` : `Back from your deload: from the ${achieved}kg you lifted before it.` }

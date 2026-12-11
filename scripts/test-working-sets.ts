@@ -214,8 +214,12 @@ console.log('\n[5] The engine asks its questions of the working sets only')
   check('there are calls to check, so this is not vacuous', calls.length >= 2, calls.length)
   check('EVERY call hands the engine the exercise\'s OWN prescription',
     // ctxFor(ex) is workingCtx(ex) plus the plan's own sessions (planSessionSets, 4 Dec 2026); it must spread it.
-    calls.every(c => c.includes('workingCtx(ex)') || c.includes('ctxFor(ex)')) && /const ctxFor = \(ex: Exercise\)[^\n]*\{ \.\.\.workingCtx\(ex\)/.test(panel),
-    calls.filter(c => !c.includes('workingCtx(ex)') && !c.includes('ctxFor(ex)')))
+    // RE-ANCHORED 11 Dec 2026 (the lead's review S1): the card and the summary share ONE builder, cardCtxReader, which
+    // must still spread workingCtx(ex); the card's ctxFor is that builder.
+    calls.every(c => c.includes('workingCtx(ex)') || c.includes('ctxFor(ex)') || /cardCtxReader\([^)]*\}\)\(ex\)/.test(c))
+      && /export function cardCtxReader\([\s\S]*?return \(ex: Exercise\): WorkingSetContext => \(\{ \.\.\.workingCtx\(ex\)/.test(panel)
+      && /const ctxFor = cardCtxReader\(/.test(panel),
+    calls.filter(c => !c.includes('workingCtx(ex)') && !c.includes('ctxFor(ex)') && !/cardCtxReader\([^)]*\}\)\(ex\)/.test(c)))
   check('...built from the rep range and the per-set weights, not a constant',
     /repRangeLow: parseRepsLow\(ex\.reps\), perSetLoadKg: ex\.per_set_load\?\.map\(/.test(panel))
 }

@@ -201,7 +201,7 @@ export async function simulate(person: SimPerson, db: FakeDb): Promise<SimRecord
       const blockNow = plan.find(x => x.week_number === w)!
       if (habits.has('takes_offers') && (blockNow.block_number ?? 1) > 1 && blockNow.week_in_block === 1 && !offeredBlocks.has(blockNow.block_number!)) {
         offeredBlocks.add(blockNow.block_number!)
-        const offer = await quiet(() => checkForBeatTargetOffer({ profileId: pid, mesocycle: plan, planCreatedAt, now: new Date(`${date}T12:00:00`) }))
+        const offer = await quiet(() => checkForBeatTargetOffer({ profileId: pid, mesocycle: plan, planCreatedAt, now: new Date(`${date}T12:00:00`), profile: profile as UserProfile }))
         if (offer) {
           const p = offer.payload
           const r = await quiet(() => patchBlockFromLiftedKg(plan, profile as UserProfile, { blockNumber: p.blockNumber, dayName: p.dayName, exIndex: p.exIndex, exerciseName: p.exerciseName, liftedKg: p.liftedKg }))

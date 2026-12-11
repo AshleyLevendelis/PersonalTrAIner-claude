@@ -19,6 +19,7 @@
 // ---------------------------------------------------------------------------
 
 import type { ConcurrentActivity, TrainingDay, RecoveryCapacity, UserProfile } from './types'
+import { demandsForSport } from './sport-demands'
 
 /**
  * What a second sport asks of the body, in the plan's own vocabulary.
@@ -144,8 +145,9 @@ export function reorderTracksForClassDays<T extends string>(
 // None yet - tell your Personal TrAIner in chat" had no screen route, so with the coach down there was no way at all).
 // The same ConcurrentActivity the coach's card writes, saved through Profile's save, so the rebuild offer that already
 // follows removing a sport follows adding one. How hard is three words, not the coach's number (CSCS, mine): Easy 0.4,
-// Steady 0.6, Hard 0.8, so Hard on its own counts as load (HARD_ACTIVITY_INTENSITY) and two sessions a week always do.
-// What the sport asks of the body is the coach's to estimate; left empty here, as a reader treats unknown.
+// Steady 0.6, Hard 0.8, so Hard counts as load (HARD_ACTIVITY_INTENSITY, his 11 Dec "only if hard"). What the sport
+// asks of the body comes from its NAME through the one table the coach's card and setup read (sport-demands.ts; the
+// lead's review S4: it was left empty here, so a Muay Thai class added on Profile was never a combat class).
 // ---------------------------------------------------------------------------
 export type SportEffort = 'easy' | 'steady' | 'hard'
 export const SPORT_EFFORT_INTENSITY: Record<SportEffort, number> = { easy: 0.4, steady: 0.6, hard: 0.8 }
@@ -157,7 +159,7 @@ export function activityFromForm(form: { name: string; days: readonly string[]; 
   if (name.length > 40) return { error: 'Keep the name under 40 characters.' }
   const days = [...new Set(form.days.map(d => canonicalDay(d)).filter((d): d is string => !!d))].sort((a, b) => DAY_ORDER.indexOf(a) - DAY_ORDER.indexOf(b))
   if (days.length === 0) return { error: 'Pick the days you do it.' }
-  return { activity: { name, days, intensity: SPORT_EFFORT_INTENSITY[form.effort], movement_demands: [], ...(form.timeOfDay ? { timeOfDay: form.timeOfDay } : {}) } }
+  return { activity: { name, days, intensity: SPORT_EFFORT_INTENSITY[form.effort], movement_demands: demandsForSport(name), ...(form.timeOfDay ? { timeOfDay: form.timeOfDay } : {}) } }
 }
 
 /** The list with this activity added, replacing any of the same name (case-blind), the coach's own rule. */
@@ -187,12 +189,13 @@ export function describeActivity(a: ConcurrentActivity): string {
 // the plan ONE RECOVERY NOTCH down — the same lever, the same gates — and the
 // workout card says so with a one-tap revert.
 //
-// Her rule, in her words: "Automatically reduce volume by one recovery notch
+// His rule of 6 Sep 2026: "Automatically reduce volume by one recovery notch
 // when 2+ sessions or 1 hard/combat session (e.g., Muay Thai, sparring, heavy
 // running) are added. Light mobility/yoga only affects scheduling, not
-// volume." Judged PER ACTIVITY: two different gentle classes on two nights do
-// not add up to a notch, on purpose — the rule reaches for the sentence she
-// gave and no further.
+// volume." NARROWED 11 Dec 2026 ("classes lower recovery only if hard", see
+// activityCountsAsLoad): a rated effort decides; the count rule survives only
+// for a row with no effort rating. Judged PER ACTIVITY: two different gentle
+// classes on two nights do not add up to a notch.
 // ---------------------------------------------------------------------------
 
 /** The coach's 0-1 effort estimate at or above which ONE session a week is "hard". */
@@ -215,8 +218,12 @@ const COMBAT_SESSIONS_THAT_COUNT = 2
 export function activityCountsAsLoad(a: ConcurrentActivity): boolean {
   const sessions = activityDays([a]).size
   if (sessions === 0) return false
-  if (typeof a.intensity === 'number' && a.intensity >= HARD_ACTIVITY_INTENSITY) return true
-  return (a.movement_demands ?? []).some(d => COMBAT_DEMANDS.has(d)) && sessions > COMBAT_SESSIONS_THAT_COUNT
+  const combat = (a.movement_demands ?? []).some(d => COMBAT_DEMANDS.has(d))
+  // NO EFFORT RATING KEEPS THE OLD RULE (the lead's review S4, fails safe): "hard" cannot be read off a row nobody rated,
+  // so two or more sessions a week, or a combat class, count as before.
+  if (typeof a.intensity !== 'number' || !Number.isFinite(a.intensity)) return sessions >= 2 || combat
+  if (a.intensity >= HARD_ACTIVITY_INTENSITY) return true
+  return combat && sessions > COMBAT_SESSIONS_THAT_COUNT
 }
 
 /** The activities the plan is actually shortening its week for: qualifying by the rule AND not reverted by the person. */
@@ -233,10 +240,11 @@ const ONE_NOTCH_DOWN: Record<RecoveryCapacity, RecoveryCapacity> = { high: 'mode
 /**
  * THE ONE PLACE THE PLAN READS RECOVERY. Every consumer of recovery_capacity
  * in generation and scoring goes through here (test:concurrent-activity pins
- * that no raw read remains), so a second sport reaches all six of them at
- * once — the set multiplier, the top-up exemption, the fifth-day trim, the
- * rest-day cardio cap, the conditioning mode and the scorer's under-budget
- * exemption — and cannot reach some and not others. Byte-identical to the
+ * that no raw read remains), so a second sport reaches all of them at once —
+ * the set multiplier, the low-recovery week trim and work budget, the
+ * fifth-day trim, the rest-day cardio cap, the conditioning mode and the
+ * scorer's recovery expectation (its under-budget exemption is gone since
+ * 11 Dec 2026) — and cannot reach some and not others. Byte-identical to the
  * stated answer for anyone without a qualifying sport.
  */
 export function effectiveRecoveryCapacity(profile: Pick<UserProfile, 'recovery_capacity' | 'concurrent_activities'>): RecoveryCapacity {

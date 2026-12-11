@@ -20,6 +20,11 @@ const check = (name: string, ok: boolean, detail: unknown = '') => {
 
 const BENCH = getExerciseEntry('Barbell Bench Press')
 const DB = getExerciseEntry('Dumbbell Bench Press')
+const SQUAT = getExerciseEntry('Barbell Squats')
+// WHO IS LIFTING decides how far a session moves (the lead's review S1/S6): an intermediate with nothing flagged may
+// catch up; a beginner, or a profile not known, moves one step.
+const INTER = { training_experience: 'intermediate', injuries: [], health_conditions: [] } as unknown as UserProfile
+const BEGINNER = { ...INTER, training_experience: 'beginner' } as unknown as UserProfile
 check('0. fixtures exist', !!BENCH && !!DB)
 const set = (n: number, kg: number, reps: number) => ({ set_number: n, weight_kg: kg, reps_completed: reps })
 const ask = (over: Partial<Parameters<typeof setNudgeFor>[0]>) => setNudgeFor({
@@ -38,8 +43,8 @@ check('1e. 7 (bottom-2): down about 5%', down?.direction === 'down' && down.kg <
 // 2. reads the NEAREST set above, as logged (a nudged set 2 then carries)
 const fromTwo = ask({ setNumber: 3, loggedWorkingSets: [set(1, 90, 14), set(2, 92.5, 10)] })
 check('2a. set 3 reads set 2 (10 reps at 92.5): no further move', fromTwo === null, fromTwo)
-const fromTwoUp = ask({ setNumber: 3, loggedWorkingSets: [set(1, 90, 10), set(2, 92.5, 15)] })
-check('2b. set 3 reads set 2 (15 reps): up from 92.5, not from 90', fromTwoUp?.fromSet === 2 && (fromTwoUp?.kg ?? 0) > 92.5, fromTwoUp)
+const fromTwoUp = ask({ entry: SQUAT, profile: INTER, setNumber: 3, loggedWorkingSets: [set(1, 100, 10), set(2, 102.5, 15)] })
+check('2b. set 3 reads set 2 (15 reps): up from 102.5, not from 100', fromTwoUp?.fromSet === 2 && (fromTwoUp?.kg ?? 0) > 102.5, fromTwoUp)
 
 // 3. where it must stay silent
 check('3a. switched off (testing week, deload, back from a break)', ask({ enabled: false, loggedWorkingSets: [set(1, 90, 14)] }) === null)
@@ -67,19 +72,32 @@ check('6b. the line is rendered', /setNudgeLine\(nudge\)/.test(grid) && /data-te
 check('6c. gated like the effort question, and off after a break', /enabled: askEffort && !ignoreLastTime/.test(grid))
 
 // 7. A SET THAT BURIES THE RANGE IS FOLLOWED, NOT STEPPED (30 Nov 2026, his push day): the outgrown rule (the set's
-// estimated max carried to the top of the range, whole steps, at most 10% over the weight just lifted).
-const bench = (setNumber: number, logs: ReturnType<typeof set>[]) => ask({ setNumber, loggedWorkingSets: logs, prescribedReps: '6-8' })
-const oneStepOnly = 55 // 52.5 + one 2.5 kg step: what the nudge gave before
+// estimated max carried to the top of the range, whole steps), and since the lead's review of 11 Dec 2026 (S6) inside
+// ONE SESSION'S CEILING from the weight the session started at (outgrown.ts sessionRaiseCeilingKg): 5% an upper-body
+// lift, 10% a lower-body compound, one step for a lifter barred from catching up or not known. A chain of nudges set by
+// set can never pass what the card itself allows.
+const bench = (setNumber: number, logs: ReturnType<typeof set>[], profile: UserProfile | null = INTER) => ask({ setNumber, loggedWorkingSets: logs, prescribedReps: '6-8', profile })
+const squat = (setNumber: number, logs: ReturnType<typeof set>[], profile: UserProfile | null = INTER, sessionStartKg?: number) =>
+  ask({ entry: SQUAT, setNumber, loggedWorkingSets: logs, prescribedReps: '6-8', profile, ...(sessionStartKg != null ? { sessionStartKg } : {}) })
 const f11 = bench(2, [set(1, 52.5, 13)])
-check('7a. 52.5 x 13 at 6-8: up past one step (57.5), from the estimate', f11?.kg === 57.5 && f11.kg > oneStepOnly, f11)
+check('7a. 52.5 x 13 bench at 6-8: one session\'s 5% stops it at 55 (one step), not the outgrown 57.5', f11?.kg === 55, f11)
+const sq13 = squat(2, [set(1, 100, 13)])
+check('7a2. ...a squat 100 x 13 at 6-8 follows past one step, to at most 10% (110)', (sq13?.kg ?? 0) > 102.5 && (sq13?.kg ?? 0) <= 110, sq13)
 const f20 = bench(2, [set(1, 52.5, 20)])
-check('7b. 52.5 x 20: never more than 10% over the set just lifted', f20 != null && f20.kg > oneStepOnly && f20.kg <= 52.5 * 1.1, f20)
-const f3 = bench(3, [set(1, 52.5, 11), set(2, 57.5, 12)])
-check('7c. set 3 follows set 2 up again (57.5 x 12)', f3?.fromSet === 2 && (f3?.kg ?? 0) > 57.5 && (f3?.kg ?? 0) <= 57.5 * 1.1, f3)
+check('7b. 52.5 x 20: still never past 55 (5% of the session\'s 52.5, on whole steps)', f20?.kg === 55, f20)
+const f3 = bench(3, [set(1, 52.5, 11), set(2, 55, 12)])
+check('7c. set 3 after a nudged set 2 (55 x 12) stays: the chain has reached the session\'s ceiling', f3 === null, f3)
+const sqChain = squat(3, [set(1, 100, 13), set(2, 107.5, 14)])
+check('7c2. ...a squat chain stops at 110, 10% over where it started (100), whatever set 2 did', sqChain != null && sqChain.kg <= 110 && sqChain.kg > 107.5, sqChain)
+const sqStart = squat(3, [set(1, 105, 13), set(2, 107.5, 14)], INTER, 100)
+check('7c3. the ceiling is from the card\'s number for the session (100), not set 1 as typed (105)', sqStart != null && sqStart.kg <= 110, sqStart)
+const sqBeg = squat(2, [set(1, 100, 13)], BEGINNER)
+const sqNone = squat(2, [set(1, 100, 13)], null)
+check('7f. a beginner, or a lifter not known, moves one step (102.5), never the outgrown jump', sqBeg?.kg === 102.5 && sqNone?.kg === 102.5, { sqBeg, sqNone })
 const fIn = bench(3, [set(1, 52.5, 11), set(2, 57.5, 8)])
 check('7d. a set that lands in the range stays there', fIn === null, fIn)
 // 7e, NOT VACUOUS (the lead's review): the same set with no limit goes past 21, so the limit is what holds it.
-const dbOpen = ask({ entry: DB, profile: null, prescribedReps: '6-8', loggedWorkingSets: [set(1, 20, 14)] })
+const dbOpen = ask({ entry: DB, profile: INTER, prescribedReps: '6-8', loggedWorkingSets: [set(1, 20, 14)] })
 const dbCap = ask({ entry: DB, profile: { ...capped, dumbbell_max_kg: 21, max_dumbbell_kg: 21 } as UserProfile, prescribedReps: '6-8', loggedWorkingSets: [set(1, 20, 14)] })
 check('7e. the follow-up never passes a stated kit limit (it holds at 20 when the next step, 22, is over 21), and does with none', (dbOpen?.kg ?? 0) > 21 && (dbCap === null || dbCap.kg <= 21), { dbOpen, dbCap })
 
