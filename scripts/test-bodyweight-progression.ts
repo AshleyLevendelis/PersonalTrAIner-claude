@@ -240,7 +240,10 @@ const lastRamp = await card({ 'chin-ups': [sess(3, [9, 9, 9])] }, {
   mesocycle: [{ ...HYP, week_number: 1, block_number: 1, days: [{ day: 'Tuesday', exercises: [chin] }] }, { ...HYP, week_number: 2, block_number: 1, days: [{ day: 'Tuesday', exercises: [{ ...chin, reps: '7-9' }] }] }, { ...HYP, week_number: 3, block_number: 1, days: [workout] }],
   planCreatedAt: '2026-11-19', liveWeekPlan: [workout],
 })
-check('4n2. last session in the PREVIOUS BLOCK (10-12, today 8-10): no history, no offer', !lastRange.notes['Chin-Ups'], lastRange)
+// RE-ANCHORED 11 Dec 2026 (Builder B4, his Chin-Ups report via the lead: "it must never just repeat 6-8 at bodyweight"):
+// a previous block's session is evidence when every set reached TODAY's top (12 on a 10-12 beats an 8-10 at bodyweight).
+// One that did not reach it is still no history (test:progression-rules 7f).
+check('4n2. last session in the PREVIOUS BLOCK (12s on 10-12, today 8-10): outgrown, so added weight is offered', lastRange.notes['Chin-Ups']?.bodyweight?.kind === 'add_load', lastRange)
 check('4n3. last week in the SAME block, the plan having ramped 7-9 to 8-10: read against today (9, 9, 9 chases 10)', lastRamp.notes['Chin-Ups']?.bodyweight?.kind === 'chase', lastRamp.notes)
 // ONE RULE FOR A BELT, WHEREVER IT WAS PRINTED (the lead's re-review of 4a53d10, MUST 1): the plan's own belt on the row
 // goes through the card's rule, never a second one that applied a step on its own.
@@ -261,7 +264,14 @@ const nextBlock = await card({ 'chin-ups': [sess(3, [12, 12, 12], { added_load_k
   mesocycle: [{ ...HYP, week_number: 1, block_number: 1, days: [{ day: 'Tuesday', exercises: [chin] }] }, { ...HYP, week_number: 2, block_number: 1, days: [{ day: 'Tuesday', exercises: [{ ...chin, reps: '10-12' }] }] }, { ...HYP, week_number: 3, block_number: 2, days: [workout] }],
   planCreatedAt: '2026-11-19', liveWeekPlan: [workout],
 })
-check('4q. +12.5 in the last block: the new block opens at +12.5, said as carried', nextBlock.added['Chin-Ups'] === 12.5 && /from before/.test(nextBlock.notes['Chin-Ups']?.note ?? ''), nextBlock)
+// RE-ANCHORED 11 Dec 2026 (as 4n2): 12s at +12.5 outgrow today's 8-10, so the row opens at +12.5 and +15 is OFFERED.
+check('4q. +12.5 in the last block, every set past today\'s top: the row opens at +12.5 and the next step is offered', nextBlock.added['Chin-Ups'] === 12.5 && nextBlock.notes['Chin-Ups']?.bodyweight?.offerKg === 15, nextBlock)
+const beltCarried = await card({ 'chin-ups': [sess(3, [9, 9, 9], { added_load_kg: 12.5 })] }, {
+  currentWeek: { ...HYP, block_number: 2 },
+  mesocycle: [{ ...HYP, week_number: 1, block_number: 1, days: [{ day: 'Tuesday', exercises: [chin] }] }, { ...HYP, week_number: 2, block_number: 1, days: [{ day: 'Tuesday', exercises: [{ ...chin, reps: '10-12' }] }] }, { ...HYP, week_number: 3, block_number: 2, days: [workout] }],
+  planCreatedAt: '2026-11-19', liveWeekPlan: [workout],
+})
+check('4q2. ...and short of today\'s top: the belt is carried, said as carried, nothing offered', beltCarried.added['Chin-Ups'] === 12.5 && /from before/.test(beltCarried.notes['Chin-Ups']?.note ?? '') && beltCarried.notes['Chin-Ups']?.bodyweight?.offerKg == null, beltCarried)
 const kneeStep = { name: 'Low Box Step-Up', sets: 3, reps: '8-10', rest: '60s' }
 const kneeCard = (block: number) => card({ 'low-box-step-up': [sess(3, [10, 10, 10])] }, { profile: { ...male, injuries: ['knees'] }, currentWeek: { ...HYP, block_number: block }, workout: { ...workout, exercises: [kneeStep] } })
 const [kneeB1, kneeB2] = [await kneeCard(1), await kneeCard(2)]
