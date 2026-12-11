@@ -305,6 +305,42 @@ const offerAfterArea = await until(async () => { const t = await text('[data-tes
 check('11i. ...and THAT offers the rebuild, since the plan can work around a knee', !!offerAfterArea, await text('[data-testid="plan-invalidation-detail"]'))
 await shoot('profile-fixes-11-other-injury')
 
+// --- 12. Moving a training day asks to rebuild ONCE (the QA walker, 11 Dec 2026) ---------------------
+// Each tap had saved and raised the rebuild question, so Friday to Saturday asked twice and the first question covered
+// the second tap. The taps change a draft; Save days, or leaving the sheet, saves them together and asks once.
+console.log('\n  12. Moving a day asks to rebuild once, with both changes')
+const invalidations = () => ev('window.__invalidations ?? 0')
+const storedDays = async () => ((await profileRow())?.training_days ?? []).filter(d => d.available).map(d => d.day.slice(0, 3)).sort().join(',')
+await openRow('Schedule')
+const on12 = (await onDays()) ?? []
+const off12 = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].filter(d => !on12.includes(d))
+const [dropDay, addDay] = [on12[on12.length - 1], off12[0]]
+const storedBefore = await storedDays(), asksBefore = await invalidations()
+await pointAt(`${dayItems}.find(b => b.textContent.trim() === ${JSON.stringify(addDay)})`)
+await wait(500)
+const afterFirstTap = { asks: await invalidations(), stored: await storedDays() }
+await pointAt(`${dayItems}.find(b => b.textContent.trim() === ${JSON.stringify(dropDay)})`)
+await wait(500)
+const draftNow = ((await onDays()) ?? []).slice().sort().join(',')
+const want12 = [...on12.filter(d => d !== dropDay), addDay].sort().join(',')
+check('12a. the first tap saves nothing and asks nothing (the fixture binds: a day to drop and a day to add)',
+  !!dropDay && !!addDay && afterFirstTap.asks === asksBefore && afterFirstTap.stored === storedBefore, { dropDay, addDay, afterFirstTap, asksBefore, storedBefore })
+check('12b. ...the second tap lands too (nothing covers it), and both show', draftNow === want12, { draftNow, want12 })
+await pointAt(q('[data-testid="days-save"]'))
+const asked12 = await until(async () => (await invalidations()) > asksBefore)
+check('12c. Save days stores both changes together and asks to rebuild exactly once',
+  !!asked12 && (await invalidations()) === asksBefore + 1 && (await storedDays()) === want12, { asks: await invalidations(), asksBefore, stored: await storedDays(), want12 })
+// Leaving the sheet is the other road: two more taps, back, one question.
+const asksMid = await invalidations()
+await pointAt(`${dayItems}.find(b => b.textContent.trim() === ${JSON.stringify(dropDay)})`); await wait(300)
+await pointAt(`${dayItems}.find(b => b.textContent.trim() === ${JSON.stringify(addDay)})`); await wait(300)
+const asksBeforeBack = await invalidations()
+await ev(`document.querySelector('[data-profile-back]')?.click()`)
+await until(async () => (await invalidations()) > asksMid)
+check('12d. leaving the sheet after two more taps saves them and asks once (none while tapping)',
+  asksBeforeBack === asksMid && (await invalidations()) === asksMid + 1 && (await storedDays()) === storedBefore, { asksMid, asksBeforeBack, asks: await invalidations(), stored: await storedDays(), storedBefore })
+await shoot('profile-fixes-12-days-once')
+
 console.log(`\n${ran} checks ran`)
 console.log(failures ? `\n${failures} FAILED` : '\nALL PASSED')
 chrome.kill(); server.close(); ws.close()

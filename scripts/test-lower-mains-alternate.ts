@@ -78,7 +78,53 @@ console.log('\n4. "Hinge & Legs" is only ever the second lower day, never a stan
   check(`4a. no plan on the app's own split holds a "Hinge & Legs" day (${sample.length} plans)`, stand.length === 0, stand.slice(0, 4))
   const fixed = buildProfile(generateAllCombinations().find(c => comboKey(c) === 'bodyweight|shoulders|45-60|combat|novice|hypertrophy|moderate|tolerate')!) as UserProfile
   const w2 = quiet(() => { setRandomSource(seededRngFromKey('bodyweight|shoulders|45-60|combat|novice|hypertrophy|moderate|tolerate')); try { return generateMesocycle(fixed) } finally { resetRandomSource() } }).find(w => w.week_number === 2)!
-  check('4b. the measured combat week keeps its squat day', w2.days.some(d => d.focus === 'Squat & Carry') && !w2.days.some(d => d.focus === 'Hinge & Legs'), w2.days.map(d => d.focus))
+  // (A hypertrophy week's squat day is "Squat & Legs" since the same day: its carry place goes to a press or row.)
+  check('4b. the measured combat week keeps its squat day', w2.days.some(d => d.focus === 'Squat & Carry' || d.focus === 'Squat & Legs') && !w2.days.some(d => d.focus === 'Hinge & Legs'), w2.days.map(d => d.focus))
+}
+
+console.log('\n5. A short hypertrophy week feeds chest and back, and a week carries at most once unless the goal wants more (the QA walker, 11 Dec 2026)')
+{
+  const goalProfile = (split: string, n: number, goal: string, len: string) => ({ ...profile(split, n, 'hybrid'), fitness_goal: goal, session_duration_preference: len }) as unknown as UserProfile
+  const firstLoading = (p: UserProfile, key: string) => quiet(() => { setRandomSource(seededRngFromKey(key)); try { return generateMesocycle(p) } finally { resetRandomSource() } })
+  const starved: string[] = [], extraCarries: string[] = [], carryDayOnHypertrophy: string[] = [], fatLossTwo: string[] = []
+  let functionalKeeps = 0, weeksWalked = 0
+  for (const split of ['ppl', 'upper_lower', 'full_body', 'bro_split', 'ai_recommendation']) for (const n of [3, 4, 5, 6]) {
+    for (const [goal, len] of [['hypertrophy', '20-30'], ['hypertrophy', '45-60'], ['fat_loss', '30-45'], ['functional', '30-45']] as const) {
+      const p = goalProfile(split, n, goal, len)
+      const meso = firstLoading(p, `goal|${split}|${n}|${goal}|${len}`)
+      weeksWalked++
+      const rules = Object.values(quiet(() => scorePlan(p, meso, `goal|${split}|${n}`, { skipComparisons: true } as never)).dimensions).flatMap(d => d.deductions.map(x => x.rule))
+      const tag = `${split} ${n}d ${goal} ${len}`
+      if (rules.includes('short_hypertrophy_upper_starved')) starved.push(tag)
+      if (rules.includes('carries_more_than_goal_needs')) extraCarries.push(tag)
+      const foci = meso[0].days.map(d => d.focus)
+      if (goal === 'hypertrophy' && foci.includes('Squat & Carry')) carryDayOnHypertrophy.push(tag)
+      if (goal === 'fat_loss' && foci.filter(f => f === 'Squat & Carry').length > 1) fatLossTwo.push(tag)
+      if (goal === 'functional' && foci.filter(f => f === 'Squat & Carry').length >= 1 && !foci.includes('Squat & Legs')) functionalKeeps++
+    }
+  }
+  check('5a. no short hypertrophy week on any split starves chest or back against legs', starved.length === 0, starved)
+  check('5b. no hypertrophy or fat-loss week carries on more than one day', extraCarries.length === 0, extraCarries)
+  check('5c. a hypertrophy week holds no "Squat & Carry" day; a fat-loss week holds at most one', carryDayOnHypertrophy.length === 0 && fatLossTwo.length === 0, { carryDayOnHypertrophy, fatLossTwo })
+  check('5d. ...while a functional week keeps its carry day (the goal that wants it; not vacuous)', functionalKeeps >= 5 && weeksWalked === 80, { functionalKeeps, weeksWalked })
+  // The scorer, on constructed weeks: the QA walker's own (4 chest, 6 back, 15 legs; carries on two days), and its fix.
+  const ex = (name: string, sets: number) => ({ name, sets, reps: '8-12', rest: '90s', tier: 'tier_2_secondary' })
+  const qaWeek = [{ week_number: 1, block_number: 1, week_in_block: 1, is_deload: false, phase_label: 'Hypertrophy', days: [
+    { day: 'Monday', focus: 'Push & Press', exercises: [ex('Barbell Bench Press', 4), ex('Overhead Press', 3)] },
+    { day: 'Tuesday', focus: 'Squat & Carry', exercises: [ex('Barbell Squats', 4), ex("Farmer's Walk", 3), ex('Step-Ups', 3)] },
+    { day: 'Thursday', focus: 'Upper Pull & Core', exercises: [ex('Pull-Ups', 3), ex('Dumbbell Rows', 3)] },
+    { day: 'Friday', focus: 'Squat & Carry', exercises: [ex('Deadlifts', 4), ex('Trap Bar Carry', 3), ex('Leg Extensions', 4)] },
+  ] }] as unknown as MesocycleWeek[]
+  const fixedWeek = JSON.parse(JSON.stringify(qaWeek)) as MesocycleWeek[]
+  fixedWeek[0].days[1].exercises[1] = ex('Incline Dumbbell Press', 3) as never
+  fixedWeek[0].days[3].exercises[1] = ex('Chest-Supported Row', 3) as never
+  const short = (goal: string) => ({ ...profile('upper_lower', 4, 'hybrid'), fitness_goal: goal, session_duration_preference: '20-30' }) as unknown as UserProfile
+  const rulesFor = (p: UserProfile, m: MesocycleWeek[]) => Object.values(quiet(() => scorePlan(p, m, 'goal|score', { skipComparisons: true } as never)).dimensions).flatMap(d => d.deductions.map(x => x.rule))
+  const qa = rulesFor(short('hypertrophy'), qaWeek), fixed = rulesFor(short('hypertrophy'), fixedWeek), fn = rulesFor(short('functional'), qaWeek)
+  check('5e. the QA walker\'s week is flagged for both (chest and back starved, carries on two days); the fixed week for neither',
+    qa.includes('short_hypertrophy_upper_starved') && qa.includes('carries_more_than_goal_needs') &&
+    !fixed.includes('short_hypertrophy_upper_starved') && !fixed.includes('carries_more_than_goal_needs'), { qa, fixed })
+  check('5f. ...and the same two carry days on a functional week are not a fault', !fn.includes('carries_more_than_goal_needs'), fn)
 }
 
 console.log(`\n${ran} checks ran, ${failures} failed`)

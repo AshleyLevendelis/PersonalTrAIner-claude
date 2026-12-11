@@ -41,6 +41,7 @@ type TrackFocus =
   | 'Pull & Hinge'
   | 'Squat & Carry'
   | 'Hinge & Legs'
+  | 'Squat & Legs'
   | 'Upper Pull & Core'
   | 'Full Body Power'
   | 'Full Body Strength'
@@ -212,6 +213,31 @@ export const TRACKS: Record<TrackFocus, TrackDefinition> = {
     slots: [
       { patterns: ['knee_dominant'], tier: 'tier1_compound', required: true },
       { patterns: ['carry'], tier: 'tier2_compound', required: true },
+      { patterns: ['single_leg'], tier: 'tier2_compound', required: false },
+      { patterns: ['isolation_quad'], tier: 'tier3_isolation', required: false },
+      { patterns: ['isolation_calf'], tier: 'tier3_isolation', required: false },
+      { patterns: ['core'], tier: 'tier3_isolation', required: false },
+    ],
+  },
+  // THE SQUAT DAY WITHOUT A CARRY (the QA walker, 11 Dec 2026; CSCS, mine): on a hypertrophy week the carry slot gives
+  // way to upper-body volume, and on a fat-loss week a second carry day does. A 20-30 minute, four-day hypertrophy week
+  // had about 4 chest and 6 back sets against 15 for legs, with a carry taking one of the lower day's three or four
+  // places. A carry trains grip and trunk; it is not a hypertrophy driver for any muscle the goal is about, while chest
+  // and back each had one short day a week. The place goes to ONE horizontal press or row (whichever plane the week
+  // needs: a chest press where chest sits below back past the chest:back band, else a row), paired with the squat
+  // as a non-competing pair. A conditioning or functional week keeps its carries. Chosen in generateExercisePlan's
+  // day loop (goalTrackFor), never as a fallback; its upper slot is narrowed per week there.
+  'Squat & Legs': {
+    label: 'Squat & Legs',
+    primary_patterns: ['knee_dominant', 'single_leg'],
+    secondary_patterns: ['isolation_quad', 'isolation_calf', 'core'],
+    forbidden_patterns: ['isolation_bicep', 'isolation_tricep'],
+    primer_patterns: ['knee_dominant'],
+    required_patterns: [],
+    defining_patterns: ['knee_dominant', 'single_leg'],
+    slots: [
+      { patterns: ['knee_dominant'], tier: 'tier1_compound', required: true },
+      { patterns: ['horizontal_pull', 'horizontal_push'], tier: 'tier2_compound', required: true },
       { patterns: ['single_leg'], tier: 'tier2_compound', required: false },
       { patterns: ['isolation_quad'], tier: 'tier3_isolation', required: false },
       { patterns: ['isolation_calf'], tier: 'tier3_isolation', required: false },
@@ -2202,7 +2228,10 @@ export function getSplitForDays(dayCount: number, goal: FitnessGoal, splitPref: 
     // The second lower day leads with the hinge (the QA walker, 11 Dec 2026): squat, hinge, squat, hinge across the week.
     if (dayCount === 4) return ['Push & Press', 'Squat & Carry', 'Upper Pull & Core', 'Hinge & Legs']
     if (dayCount === 5) return ['Push & Press', 'Squat & Carry', 'Upper Pull & Core', 'Squat & Carry', 'Pull & Hinge']
-    return ['Push & Press', 'Squat & Carry', 'Upper Pull & Core', 'Hinge & Legs', 'Pull & Hinge', 'Squat & Carry']
+    // Six days alternate upper and lower (CSCS, mine, 11 Dec 2026): the fifth day was "Pull & Hinge", half a lower day,
+    // so a 20-30 minute hypertrophy week held 25 leg sets against 9 chest; an upper pull day takes its place (21 legs,
+    // 13 back, 9 chest measured). The week's hinge stays on the Hinge & Legs day.
+    return ['Push & Press', 'Squat & Carry', 'Upper Pull & Core', 'Hinge & Legs', 'Upper Pull & Core', 'Squat & Carry']
   }
   if (splitPref === 'full_body') {
     return Array(dayCount).fill('Full Body Power') as TrackFocus[]
@@ -4107,7 +4136,7 @@ function getViableTrack(
   const ranked = (Object.keys(TRACKS) as TrackFocus[])
     // 'Hinge & Legs' is the SECOND lower day of an upper/lower week, never a stand-in: as one it is the richest leg
     // track, and a week that already has a Pull & Hinge day then trained two hinge days and no squat (11 Dec 2026).
-    .filter(focus => focus !== 'Full Body Strength' && focus !== 'Hinge & Legs')
+    .filter(focus => focus !== 'Full Body Strength' && focus !== 'Hinge & Legs' && focus !== 'Squat & Legs')
     .map(focus => ({ focus, available: countAvailableForTrack(TRACKS[focus], pool) }))
     .sort((a, b) => b.available - a.available)
 
@@ -4118,6 +4147,48 @@ function getViableTrack(
   // track has the most material so the session is as full as it can be
   // rather than empty.
   return ranked[0]?.available > 0 ? ranked[0].focus : candidate
+}
+
+const PULL_SLOT_PATTERNS: ReadonlySet<MovementPattern> = new Set(['horizontal_pull', 'vertical_pull'])
+
+/**
+ * A WEEK CARRIES AT MOST ONCE UNLESS THE GOAL IS CONDITIONING OR FUNCTIONAL, AND A HYPERTROPHY WEEK NOT AT ALL (the QA
+ * walker, 11 Dec 2026; CSCS, mine, basis on the 'Squat & Legs' track): a "Squat & Carry" day becomes "Squat & Legs"
+ * (its carry place given to a chest press or a row) on every hypertrophy day and on every fat-loss day after the first. Only
+ * where the pool holds the squat day's own work and an upper press or row, so a pool that cannot build it keeps the
+ * day it had.
+ */
+function goalTracksFor(tracks: TrackFocus[], goal: string | undefined, pool: readonly ExerciseEntry[]): TrackFocus[] {
+  if (goal !== 'hypertrophy' && goal !== 'fat_loss') return tracks
+  const canBuild = isTrackViable(TRACKS['Squat & Legs'], pool as ExerciseEntry[]) &&
+    pool.some(e => e.mechanics_tier !== 'primer' && (e.movement_pattern === 'horizontal_push' || e.movement_pattern === 'horizontal_pull'))
+  if (!canBuild) return tracks
+  let carryDays = 0
+  return tracks.map(focus => {
+    if (focus !== 'Squat & Carry') return focus
+    carryDays++
+    return goal === 'hypertrophy' || carryDays > 1 ? 'Squat & Legs' : focus
+  })
+}
+
+/**
+ * The squat day's upper place: a CHEST press where the week's chest places sit below its back places by more than the
+ * 1:1.25 chest:back band the balance pass holds (measured first with "fewer places" alone: an upper/lower week took a
+ * row, the band then trimmed the week's rows to 2 sets, and chest stayed at 4 sets a week); else a row.
+ */
+function squatAndLegsFor(week: readonly TrackFocus[]): TrackDefinition {
+  let chest = 0, back = 0
+  for (const focus of week) {
+    if (focus === 'Squat & Legs') continue
+    for (const slot of TRACKS[focus].slots) {
+      if (slot.week_support) continue
+      if (slot.patterns.includes('horizontal_push')) chest++
+      if (slot.patterns.some(p => PULL_SLOT_PATTERNS.has(p))) back++
+    }
+  }
+  const plane: MovementPattern = chest * 1.25 < back ? 'horizontal_push' : 'horizontal_pull'
+  const base = TRACKS['Squat & Legs']
+  return { ...base, slots: base.slots.map(sl => sl.patterns.includes('horizontal_push') && sl.patterns.includes('horizontal_pull') ? { ...sl, patterns: [plane] } : sl) }
 }
 
 /**
@@ -6989,11 +7060,11 @@ export function generateExercisePlan(profile: UserProfile, exclusions: string[] 
   // where the rest of the week trains legs once. getViableTrack draws nothing
   // from the random source, so resolving up front moves no other pick.
   const planHasPowerBlock = phaseSequenceFor(profile).includes('power')
-  const resolvedTracks = availableDays.map((_, index) => fullBodyTrackName(getViableTrack(split[index], pool), planHasPowerBlock))
+  const resolvedTracks = goalTracksFor(availableDays.map((_, index) => fullBodyTrackName(getViableTrack(split[index], pool), planHasPowerBlock)), profile.fitness_goal, pool)
 
   const days: WorkoutDay[] = availableDays.map((day, index) => {
     const trackFocus = resolvedTracks[index]
-    const track = TRACKS[trackFocus]
+    const track = trackFocus === 'Squat & Legs' ? squatAndLegsFor(resolvedTracks) : TRACKS[trackFocus]
     const legDaysElsewhere = resolvedTracks.filter((focus, i) => i !== index && isLegTrack(focus)).length
     const laterFixed = resolvedTracks.slice(index + 1).map(focus => fixedLowerMainPattern(TRACKS[focus]))
     const lowerMainsLater = { squat: laterFixed.filter(p => p === 'knee_dominant').length, hinge: laterFixed.filter(p => p === 'hip_hinge').length }

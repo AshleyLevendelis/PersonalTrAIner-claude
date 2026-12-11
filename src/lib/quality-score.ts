@@ -1095,6 +1095,41 @@ function scoreSelection(profile: UserProfile, mesocycle: MesocycleWeek[], exclus
     violatedRules.add('lower_mains_not_alternated')
     deductions.push({ rule: 'lower_mains_not_alternated', weekNumber: 1, detail: `Every lower-body main lift this week is a ${lowerMains[0] === 'knee_dominant' ? 'squat' : 'hinge'} (${lowerMains.length} days) though the equipment allows the other` })
   }
+  // A SHORT HYPERTROPHY WEEK FEEDS CHEST AND BACK, AND CARRIES AT MOST ONCE (the QA walker, 11 Dec 2026; CSCS, mine):
+  // a 20-30 minute, four-day hypertrophy week had about 4 chest and 6 back working sets against 15 for legs, with carries
+  // on two days, and nothing here could see it (push:pull compares the two upper sides, never legs). Flagged where chest
+  // or back has under 1 set for every 2.5 leg sets though the pool holds a chest press and a pull; and, for any goal but
+  // conditioning or functional, a week holding a carry on more than one day. Grid plans ask only the app's own split, so
+  // test:lower-mains-alternate walks every split for both. NEW 11 Dec 2026: counts before it do not exist.
+  {
+    const fine = (name: string) => getExerciseEntry(name)?.movement_pattern
+    const CHEST = new Set(['horizontal_push', 'isolation_chest']), BACK = new Set(['horizontal_pull', 'vertical_pull'])
+    const LEGS = new Set(['knee_dominant', 'hip_hinge', 'single_leg', 'isolation_quad', 'isolation_hamstring', 'isolation_calf', 'isolation_glute', 'isolation_hip'])
+    let chest = 0, back = 0, legs = 0, carryDays = 0
+    for (const day of week1?.days ?? []) {
+      let carry = false
+      for (const ex of day.exercises) {
+        if (ex.tier === 'tier_0_primer') continue
+        const p = fine(ex.name)
+        if (!p) continue
+        if (CHEST.has(p)) chest += ex.sets
+        else if (BACK.has(p)) back += ex.sets
+        else if (LEGS.has(p)) legs += ex.sets
+        if (p === 'carry') carry = true
+      }
+      if (carry) carryDays++
+    }
+    const poolHas = (set: Set<string>) => pool.some(e => e.mechanics_tier !== 'primer' && set.has(e.movement_pattern))
+    if (profile.fitness_goal === 'hypertrophy' && profile.session_duration_preference === '20-30' && poolHas(CHEST) && poolHas(BACK) &&
+        Math.min(chest, back) * 2.5 < legs) {
+      violatedRules.add('short_hypertrophy_upper_starved')
+      deductions.push({ rule: 'short_hypertrophy_upper_starved', weekNumber: 1, detail: `A short hypertrophy week holds ${chest} chest and ${back} back sets against ${legs} for legs` })
+    }
+    if (profile.fitness_goal !== 'conditioning' && profile.fitness_goal !== 'functional' && carryDays > 1) {
+      violatedRules.add('carries_more_than_goal_needs')
+      deductions.push({ rule: 'carries_more_than_goal_needs', weekNumber: 1, detail: `Carries on ${carryDays} days of a ${String(profile.fitness_goal).replace('_', ' ')} week (at most one)` })
+    }
+  }
   // The push:pull ratio check above only fires when BOTH sides are nonzero
   // — a week with zero pull work (pushSets>0, pullSets===0) would otherwise
   // pass silently instead of failing the ratio it can't even compute.

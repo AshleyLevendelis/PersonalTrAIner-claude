@@ -372,7 +372,7 @@ function Harness() {
           kit={kit}
           myMeals={myMeals}
           onEquipmentChoiceChanged={KIT ? async () => { await clearKitStatements(kitOnFile); setFacts(readFacts()) } : undefined}
-          onPlanInvalidated={setInvalidation}
+          onPlanInvalidated={inv => { (window as unknown as { __invalidations?: number }).__invalidations = ((window as unknown as { __invalidations?: number }).__invalidations ?? 0) + 1; setInvalidation(inv) }}
           onMemoryChanged={() => {}}
           revealSpeed="normal"
           onRevealSpeedChange={() => {}}

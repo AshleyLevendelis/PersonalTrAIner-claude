@@ -1070,7 +1070,9 @@ console.log('\n3. Nothing has crept back up')
   // MOVED 11 Dec 2026 by the lead, same merge: MEASURED 4065, so 4065 -> 4070.
   // MOVED 11 Dec 2026 by Builder B4, same change, on main 402a029 merged in: MEASURED 4086 (main 4065), so 4070 -> 4091.
   // MOVED 11 Dec 2026 by Builder B4 again (the lead's review of 7132010), at f5fa6d5: MEASURED 4091, so 4096.
-  const TOTAL_BUDGET_KB = 4096
+  // MOVED 11 Dec 2026 by Builder B4, the QA walker's fixes (Squat & Legs, the schedule draft, the why-sheet lines): MEASURED
+  // 4096, so 4101.
+  const TOTAL_BUDGET_KB = 4101
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

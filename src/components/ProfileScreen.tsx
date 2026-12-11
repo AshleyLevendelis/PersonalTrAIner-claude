@@ -625,6 +625,12 @@ function EditableTagList({
   )
 }
 
+/** The same training days, ticked the same way (order-free). */
+function sameDayList(a: readonly TrainingDay[], b: readonly TrainingDay[]): boolean {
+  const on = (l: readonly TrainingDay[]) => l.filter(d => d.available).map(d => d.day).sort().join(',')
+  return on(a) === on(b)
+}
+
 function TrainingDaysEditor({ days, onSave }: { days: TrainingDay[]; onSave: (next: TrainingDay[]) => void }) {
   const available = days.filter(d => d.available).map(d => d.day)
   // A plan needs at least one training day (QA round 2, 8 Nov 2026): unticking the last one stored zero days, offered
@@ -1279,6 +1285,21 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
   // before, on a page of their own. A deep link (initialSection) opens the
   // sheet holding the section it scrolls to, so the scroll still lands.
   const [sheet, setSheet] = useState<ProfileSheet | null>(null)
+  // THE DAYS ARE SAVED ONCE, WHEN THE SHEET IS DONE (the QA walker, 11 Dec 2026): each tap saved at once and raised the
+  // rebuild question, so moving Friday to Saturday asked twice, and the first question covered the second tap. Taps now
+  // change a draft; "Save days", or leaving the sheet by any road (back, the phone's Back, closing Profile), saves every
+  // day change together and offers the rebuild once.
+  const [daysDraft, setDaysDraft] = useState<TrainingDay[] | null>(null)
+  const daysDraftRef = useRef<TrainingDay[] | null>(null)
+  const changeDaysDraft = (next: TrainingDay[] | null) => { daysDraftRef.current = next; setDaysDraft(next) }
+  const commitDays = () => {
+    const draft = daysDraftRef.current
+    changeDaysDraft(null)
+    if (draft && sameDayList(draft, profile.training_days ?? []) === false) savePatch({ training_days: draft })
+  }
+  const commitDaysRef = useRef(commitDays)
+  commitDaysRef.current = commitDays
+  useEffect(() => { if (sheet !== 'schedule') commitDaysRef.current() }, [sheet])
   const [waterUnit, setWaterUnit] = useWaterUnit()
   // Account row (20 Nov 2026): read once on open; a save inside the sheet hands back the new state.
   const [account, setAccount] = useState<AccountStatus | null>(null)
@@ -1740,7 +1761,10 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
         <div className="space-y-3 text-sm">
             <div className="space-y-1">
               <span className="text-muted-foreground">Training days</span>
-              <TrainingDaysEditor days={profile.training_days} onSave={v => savePatch({ training_days: v })} />
+              <TrainingDaysEditor days={daysDraft ?? profile.training_days} onSave={v => changeDaysDraft(sameDayList(v, profile.training_days ?? []) ? null : v)} />
+              {daysDraft && (
+                <Button type="button" className="h-11 w-full" data-testid="days-save" onClick={commitDays}>Save days</Button>
+              )}
             </div>
             {/* OTHER TRAINING — a second sport on a standing weekly schedule.
                 Written by the coach (propose_concurrent_activity) and shown
