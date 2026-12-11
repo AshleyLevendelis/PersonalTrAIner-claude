@@ -1572,8 +1572,9 @@ const DAY_MACROS: readonly DayMacro[] = ['calories', 'protein', 'carbs', 'fat']
 
 /**
  * IS ONE MACRO INSIDE THE BAND A CORRECT DAY KEEPS IT IN? The single
- * definition — the day search below is built from it, and so is the Nutrition
- * header.
+ * definition of the PLANNER's band — the day search below is built from it.
+ * Since 11 Dec 2026 the Nutrition header is not: it reads the grade
+ * (meal-day-grade.ts), and nothing said to him reads this.
  *
  * It used to be written inline in dayWithinTolerance, and the header had a
  * different rule of its own (calories within 30 kcal, protein and carbs within
@@ -1611,6 +1612,11 @@ function distancePastBand(macro: DayMacro, actual: number, target: number): numb
   return ratio < low ? low - ratio : ratio > high ? ratio - high : 0
 }
 
+/**
+ * THE PLANNER'S VERDICT: whether a day sits inside the meal engine's own search bands (calories 5%, protein
+ * 0.95-1.20x, carbs and fat 25%). It decides which days and dishes the engine SERVES, never what is SAID to him: since
+ * 11 Dec 2026 every word, mark, warning and offer about a day reads the grade (meal-day-grade.ts, gradeDay).
+ */
 export interface DayVerdict {
   /** Every macro inside its band — exactly what the day search means by a correct day. */
   onTarget: boolean
@@ -1618,7 +1624,7 @@ export interface DayVerdict {
   off: { macro: DayMacro; delta: number }[]
 }
 
-/** The engine's answer about one day's totals, macro by macro, for anything that has to SAY it. */
+/** The planner's answer about one day's totals, macro by macro: the search band, never for what is said (see DayVerdict). */
 export function dayVerdict(totals: MacroTargets, targets: MacroTargets): DayVerdict {
   if (dayWithinTolerance(totals, targets)) return { onTarget: true, off: [] }
   const off = DAY_MACROS

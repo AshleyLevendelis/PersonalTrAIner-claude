@@ -122,7 +122,11 @@ export function NutritionWeekView({ days, today, targets, onOpenDay, onShopWeek,
   const showNumbers = useShowNumbers()
   // THE PLANNED WEEK, JUDGED ON ITS MEAN (11 Dec 2026, the rulebook's Decision 4 and N9): one high day does not matter
   // if the week lands. The same grade as every day line (meal-day-grade.ts).
-  const planned = targets && showNumbers ? gradeWeek(days.map(d => d.totals), targets) : null
+  // A FREESTYLE day plans nothing (its meals are empty, filled as he logs) and a day with no meals planned has no
+  // number: both are left out of the mean, never counted as 0 kcal (the lead's review, 11 Dec 2026), and the line says
+  // how many days it is over.
+  const plannedDays = days.filter(d => !isFreestyleDay(d.chosen) && d.totals.calories > 0)
+  const planned = targets && showNumbers ? gradeWeek(plannedDays.map(d => d.totals), targets) : null
   return (
     <div className="flex flex-col gap-2" data-testid="nutrition-week">
       {weekLine && (
@@ -130,7 +134,7 @@ export function NutritionWeekView({ days, today, targets, onOpenDay, onShopWeek,
       )}
       {planned && (
         <p className="px-1 pb-1 text-[0.8125rem] text-muted-foreground" data-testid="week-planned-mean" data-on-track={planned.onTrack === null ? undefined : planned.onTrack ? 'yes' : 'no'}>
-          Planned week: <span className="tabular-mono font-semibold text-foreground">{n(planned.kcal)}</span> kcal a day against {n(planned.targetKcal)}{weekVerdictWords(planned) ? `, ${weekVerdictWords(planned)}` : ''}.
+          Planned week: <span className="tabular-mono font-semibold text-foreground">{n(planned.kcal)}</span> kcal a day against {n(planned.targetKcal)}{weekVerdictWords(planned) ? `, ${weekVerdictWords(planned)}` : ''} ({planned.days} {planned.days === 1 ? 'day' : 'days'} planned).
         </p>
       )}
       {days.map(day => {

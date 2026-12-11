@@ -305,21 +305,26 @@ async function main() {
     // before the tap, and the day's line says why the total moved instead of blaming the rounding (it first did).
     // ITS OWN DAY (24 Nov 2026): with lunch and dinner the same size, a move on the leftovers day above no longer leaves
     // the bands, so the pushed case is a measured one: the Tray bake (fattier since then) on Tuesday, 150 kcal.
-    // 11 Dec 2026: FOUND, NOT WRITTEN IN. The planner's carbs and fat are 25% now, so a 150 kcal move on Tuesday stays
-    // inside; the case is the first day and amount that pushes the day out of the planner's band.
-    let pushed: ReturnType<typeof okOf> = null
-    let pName = ''
-    let sameDayResize = false
-    for (const kcal of [150, 200, 250, 300]) for (const PUSHED of dates.slice(0, 6)) {
-      if (sameDayResize) break
-      const r = okOf(build(on, { from_slot: 'lunch', to_slot: 'dinner', kcal, date: PUSHED }))
-      const n = new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' }).format(new Date(PUSHED + 'T00:00:00Z'))
-      if (r?.diff.implications?.some(x => x.text.startsWith(`${n}'s breakfast goes from`))) { pushed = r; pName = n; sameDayResize = true }
+    // RE-ANCHORED 11 Dec 2026 (the lead's review; the rulebook's Decision 4): the hold now waits for the GRADE, so a move
+    // between two meals, which keeps the day's total, re-fits nothing on a day still green, and says the day held. The
+    // property, over every day and amount: a card that says the day's other meals were re-fitted is on a day past green
+    // before or after, and on a green day no other meal of that day changes.
+    type Probe = { r: NonNullable<ReturnType<typeof okOf>>; date: string; name: string }
+    const probes: Probe[] = []
+    for (const kcal of [150, 200, 250, 300]) for (const D2 of dates.slice(0, 6)) {
+      const r = okOf(build(on, { from_slot: 'lunch', to_slot: 'dinner', kcal, date: D2 }))
+      if (r) probes.push({ r, date: D2, name: new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' }).format(new Date(D2 + 'T00:00:00Z')) })
     }
-    const refitLine = pushed?.diff.implications?.find(x => isRefitLine(x.text))
-    check('the fixture is under pressure: this move pushes the day out of band, so the hold re-fits breakfast', !!sameDayResize, pushed?.diff.implications)
-    check('...said on the card, and the total said as a re-fit around the two, never as rounding',
-      !!refitLine && !pushed?.diff.implications?.some(x => /Rounding/.test(x.text)), pushed?.diff.implications)
+    const { gradeDay } = await import('../src/lib/meal-day-grade')
+    const dayOf = (p: Probe, which: 'before' | 'after') => (which === 'before' ? weekOn : p.r.after).find(d => d.date === p.date)!.day.totals
+    const greenBoth = probes.filter(p => gradeDay(dayOf(p, 'before'), targets).ok && gradeDay(dayOf(p, 'after'), targets).ok)
+    check('the fixture binds: most moves leave a green day green', greenBoth.length >= 10, `${greenBoth.length} of ${probes.length}`)
+    check('...and on those no other meal of that day is re-sized, and no re-fit line is said',
+      greenBoth.every(p => !p.r.diff.implications?.some(x => x.text.startsWith(`${p.name}'s breakfast goes from`) || isRefitLine(x.text))),
+      greenBoth.filter(p => p.r.diff.implications?.some(x => isRefitLine(x.text))).map(p => [p.date, p.r.diff.implications]))
+    const refits = probes.filter(p => p.r.diff.implications?.some(x => isRefitLine(x.text)))
+    check('a re-fit line is only ever said on a day past green before or after', refits.every(p => !gradeDay(dayOf(p, 'before'), targets).ok || !gradeDay(dayOf(p, 'after'), targets).ok), refits.map(p => p.date))
+    check('...and the total is never blamed on rounding when the others moved', !refits.some(p => p.r.diff.implications?.some(x => /Rounding/.test(x.text))))
     // THE LAST DAY OF THE STRIP has no next day served after it, so the rotation's own "cook both portions" answer is
     // the only one there is (serveDates' second pass cannot reach it). Found by a MISSED mutation of that line.
     const last = dates[6]

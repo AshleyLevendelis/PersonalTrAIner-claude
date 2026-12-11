@@ -188,6 +188,7 @@ export function checkMealRefit(
 
   const after = assembleDay(next, targets, recentNames, softLikedFoods, pinned)
 
+  const lands = refitLands(after.totals, targets)
   const resized: SlotResize[] = []
   for (const slot of Object.keys(after.chosen) as MealSlotName[]) {
     const now = after.chosen[slot]
@@ -223,17 +224,24 @@ export function checkMealRefit(
     // change regenerates instead — the meals there are the wrong shape, not
     // the wrong size, and no amount of portioning fixes a shape.
     //
-    // WHEN TO SPEAK IS THE GRADE'S (above); WHAT COUNTS AS FIXED IS THE PLANNER'S (11 Dec 2026). A resize writes the
-    // plan's meals, so it must land a day the planner itself would serve: protein at 1.37x is no miss on the day he
-    // eats it (the grade), but it is no plan to write either.
-    needed: after.withinTolerance && resized.length > 0,
+    // FIXED MEANS THE GRADE'S GREEN (the lead's review, 11 Dec 2026): calories within 10% and protein MET, which is at
+    // its floor and not past the 1.4x note. The trigger is the grade, so a success test of the planner's tighter band
+    // left an amber day with no offer and no reason. A resize writes the plan, so protein past 1.4x is not counted as
+    // fixed (the goal-change case above lands at 1.5x): the note is no miss on a day eaten, and no plan to write.
+    needed: lands && resized.length > 0,
     before: { totals: before.totals, withinTolerance: before.withinTolerance },
     after: { totals: after.totals, withinTolerance: after.withinTolerance },
     pools: next,
     resized,
     pinnedUntouched: Object.keys(pinned) as MealSlotName[],
-    couldNotFix: describeResidue(after.withinTolerance, rejected, Object.keys(pinned) as MealSlotName[], unbudgeted),
+    couldNotFix: describeResidue(lands, rejected, Object.keys(pinned) as MealSlotName[], unbudgeted),
   }
+}
+
+/** A resized day counts as fixed: calories green and protein met (at its floor, not past the 1.4x note). */
+function refitLands(totals: MacroTargets, targets: MacroTargets): boolean {
+  const g = gradeDay(totals, targets)
+  return g.calories === 'green' && g.protein === 'met'
 }
 
 /**
@@ -242,7 +250,7 @@ export function checkMealRefit(
  * in the terms a person would use.
  */
 function describeResidue(
-  /** The resized day is one the planner would serve (assembleDay's withinTolerance). */
+  /** The resized day is green by the grade with protein met (refitLands). */
   fits: boolean,
   rejected: string[],
   pinnedSlots: MealSlotName[],

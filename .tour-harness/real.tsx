@@ -1594,7 +1594,9 @@ const leftoverPools = DEEP_POOL ?? (() => {
       // Every other option here is within a few kcal of its neighbours, and on
       // those no swap ever moves the day: measured, 18 of 18 held "nothing to
       // say". The input is chosen here; what the app serves is the app's.
-      ...(new URLSearchParams(location.search).get('bigswap') === '1' ? [dish('lunch', 'Big rice bowl', 190, 760, 32)] : [])],
+      // RE-SIZED 11 Dec 2026 (the rulebook's Decision 4): a day within 10% of its calories is green and held as planned,
+      // so the big lunch is about 410 kcal over the others (13% of the day), inside the 25% the other meals may move.
+      ...(new URLSearchParams(location.search).get('bigswap') === '1' ? [dish('lunch', 'Big rice bowl', 205, 810, 34)] : [])],
     dinner: [dish('dinner', 'Roast chicken tray bake', 118, 440, 20), dish('dinner', 'Chicken and rice pot', 124, 430, 21), dish('dinner', 'Baked chicken and rice', 112, 450, 19),
       ...(KEPT ? [(() => {
         const ingredients = [

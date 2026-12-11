@@ -36,6 +36,33 @@ Newest first. One line each.
   `meal-knock-on` [2e]'s "the screen resizes around a corrected lunch" no longer has a binding case in its fixture (the
   window is empty, point 2), so the card-vs-screen defect it guarded is held only on the green path. NOT DONE: the coach
   exam (needs his machine); the `chat-gemini` deploy for the coach's line.
+  **THE LEAD'S REVIEW, the same day, eight fixes.** (1) The swap hold (his 10 Oct "Resize, else leave") decided on the
+  planner while its sentence came from the grade, so a grade-green day could read "on target" above "The day is 87 kcal
+  under your target", and re-size where the eaten-around rule left it alone: it now waits for the grade, the same test,
+  and lands on the planner's aim; the rebalance card's "re-fitted" line follows (it reads the trial). (2) A freestyle
+  day counted as 0 kcal in the planned week's mean: freestyle and empty days are left out and the line says "(6 days
+  planned)"; the driver works its expected mean out itself, not with the app's function. (3) A day with one meal
+  logged counted as a full day in the week so far: a day counts once its logged calories reach HALF the target (mine,
+  as a nutritionist: a planned deficit is 15-25% under, so under half is nearly always a day not finished logging, and
+  averaging it in would read the week "under" and steer him to eat more); those days are left out, counted and said
+  ("1 only partly logged, left out"). (4) The refit's trigger was the grade and its "fixed" the planner's, so an amber
+  day could show no offer and no reason: fixed is now calories green and protein MET (at its floor and not past the
+  1.4x note, because a resize writes the plan). The goal-change guard moved with it: on the balanced split the resize
+  lands protein at 1.37x and is offered; onto the higher-carb split it passes 1.4x and is refused, naming shape. (5)
+  describeOtherChanges takes the targets, required. (6) `verify:day-verdict` §3e read the mark's transparent
+  background first: each paint is now read on its own (the ring's border, the triangle's colour and stroke, against
+  the line's own text colour). (7) The coach's rule names the 3-logged-days threshold. (8) The planner verdict's comment
+  says it is the search band, never for what is said. GATES: `test:meal-bands` 56 checks; `test:hold-around-pins`
+  (null-equals-null fixed; a green swap is held quietly; Undo's case found among bigger plan lunches),
+  `test:meal-rebalance` (a property over every move: a re-fit line only on a day past green), `test:meal-refit`,
+  `test:meal-day-move` ("still fits" only on a green day). Mutations: 6 logic, 6 of 6 caught after one check was added
+  for the MISSED one ("still fits" always said); 4 browser on the marks' paints, 4 of 4; 3 browser on the Week, 3 of 3.
+  RE-ANCHORED with it: `verify:swap-knock-on` (the ?bigswap page's bigger lunch went from about 300 to about 410 kcal
+  over the others, past 10% of the day and inside the 25% they may move; its today-Undo case moved from the deep pool,
+  where every swap now stays green, to that page). Derived set on the fixed tree: 194 gates, 193 green and
+  `test:no-dead-code` fixed (an export only a gate used); drivers `day-verdict` 44, `nutrition-week` 77,
+  `swap-knock-on` 21, `meal-refit`, `day-as-shown` 20, `meal-rebalance` 37, `chat-rebalance` 48, `kitchen-amounts`
+  10, `meal-regenerate-one` 25, `one-page` 26, `flexible-nutrition` 18, `meal-swap-note` 6, all green.
 
 - [x] **ROUND 25 INTEGRATED, 10 DEC 2026 (Builder E15 as the lead's integrator).** Onto main `82be4bbe` plus E15's
   grounded advice, merged in order: E14 (cache layout, More detail fixes, weather, named day, kit line, voice footer),

@@ -255,16 +255,21 @@ check('4b. ...so the note says it did not save, and names no meal it changed', !
 // --- 6. TODAY's swap put back puts the DAY back (QA walk, 10 Nov 2026) -----------------------------------------------
 // On the deep pool, swapping a meal re-sized the others; Undo brought the dish back PINNED, so the others stayed
 // re-sized and a new "to fit around your change" line appeared over a swap that had just been undone.
-await send('Page.navigate', { url: `http://127.0.0.1:${port}/?tour=off&daymove=1&regen=1&deep=1&n=6#/tab/nutrition` })
+// 11 Dec 2026: on the deep pool every swap keeps the day within 10% and is held quietly (the grade), so the case runs on
+// the ?bigswap page, whose one bigger lunch re-sizes the others (INPUT only; the swap and its Undo are the app's).
+await send('Page.navigate', { url: `http://127.0.0.1:${port}/?tour=off&week=1&bigswap=1&daymove=1&regen=1&n=6#/tab/nutrition` })
 for (let i = 0; i < 60; i++) { if (await ev(`!!document.querySelector('[data-meal-name]')`)) break; await wait(200) }
 await wait(1200)
 const todayWas = await ev(MEALS)
 let six = null
-for (const slot of ['breakfast', 'lunch', 'dinner', 'snack']) {
+// 11 Dec 2026: a swap that keeps the day within 10% is held quietly (the grade), so the first option of each meal no
+// longer re-sizes; up to six options a meal are tried, found by the property, never named.
+six_search: for (const slot of ['breakfast', 'lunch', 'dinner', 'snack']) for (let opt = 0; opt < 6; opt++) {
   if (!todayWas?.[slot]) continue
   await ev(`(() => { const r = document.querySelector('[data-meal-name="${slot}"]')?.closest('[data-meal-row]'); r?.querySelector('button:not([data-meal-tick])')?.click() })()`); await wait(350)
   await ev(`(() => { const r = document.querySelector('[data-meal-name="${slot}"]')?.closest('[data-meal-row]'); [...(r?.querySelectorAll('button') ?? [])].find(x => /^Swap/.test(x.textContent.trim()))?.click() })()`); await wait(300)
-  const picked = await ev(`(() => { const r = document.querySelector('[data-meal-name="${slot}"]')?.closest('[data-meal-row]'); const b = r && [...r.querySelectorAll('button')].filter(x => x.querySelector('p.line-clamp-2') && !x.disabled)[0]; if (!b) return null; const t = b.querySelector('p').textContent.trim(); b.click(); return t })()`)
+  const picked = await ev(`(() => { const r = document.querySelector('[data-meal-name="${slot}"]')?.closest('[data-meal-row]'); const bs = r ? [...r.querySelectorAll('button')].filter(x => x.querySelector('p.line-clamp-2') && !x.disabled) : []; const big = bs.find(x => x.querySelector('p').textContent.trim() === 'Big rice bowl'); const b = ${opt} === 0 && big ? big : bs[${opt}]; if (!b) return null; const t = b.querySelector('p').textContent.trim(); b.click(); return t })()`)
+  if (!picked) { await ev(`document.querySelector('[data-testid="swap-undo"]')?.click()`); await wait(300); break }
   await wait(1500)
   const after = await ev(MEALS)
   const others = Object.keys(todayWas).filter(k => k !== slot)
@@ -275,7 +280,7 @@ for (const slot of ['breakfast', 'lunch', 'dinner', 'snack']) {
   const now = await ev(MEALS)
   const held = await ev(HELD)
   six = { slot, picked, resized, was: todayWas, now, held, said: await ev(`document.querySelector('[data-testid="swap-knock-on"]')?.textContent.trim() ?? ''`) }
-  break
+  break six_search
 }
 check('6a. the fixture binds: a swap of today\'s meal that re-sized the others was found', !!six, todayWas)
 check('6b. Undo puts the WHOLE DAY back: every meal\'s dish and size as before the swap', !!six && JSON.stringify(six.now) === JSON.stringify(six.was), six && { was: six.was, now: six.now })

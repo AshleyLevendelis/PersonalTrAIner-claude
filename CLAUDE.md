@@ -1958,7 +1958,9 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   target" warning and "still fits" line, the refit offer, the eaten-around resize, freestyle, the lit protein and the
   week line): calories green within 10%, amber 10-20%, red beyond; **protein a floor** (met at 90% of target, a neutral
   "protein high" past 1.4x, never a miss); **carbs and fat shown, never graded or named**; the week on track when the
-  days logged average within 10%, said from 3 logged days. The bands are marks, not colours (mint dot, open ring,
+  days logged average within 10%, said from 3 logged days (a day counts once half its calories are logged; a freestyle
+  day is left out of the planned week). The swap hold and the eaten-around resize wait for the same grade, and a refit
+  counts as fixed at calories green with protein met (not past 1.4x). The bands are marks, not colours (mint dot, open ring,
   triangle), so his 12 Nov "never amber" holds. **The planner aims closer** (mine, the rulebook's "a planner should
   aim well"): calories 5%, protein 0.95-1.20x, carbs and fat 25% of his split. **On-target counts before 11 Dec 2026
   are not comparable** (both definitions moved). Measured: different days a week 3.31 -> 4.72, next-day repeats 10.0

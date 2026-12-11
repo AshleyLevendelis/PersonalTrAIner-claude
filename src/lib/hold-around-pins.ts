@@ -16,6 +16,7 @@
 // The caller decides that; this function only holds.
 // ---------------------------------------------------------------------------
 import { dayVerdict, namedMiss, type AssembledDay, type HeldAround, type PoolOption } from './meal-generation'
+import { gradeDay } from './meal-day-grade'
 import { resizeDish, AROUND_EATEN_MIN, AROUND_EATEN_MAX } from './day-as-shown'
 import { sameDish } from './meal-dish-identity'
 import type { MealSlotName } from './meal-store'
@@ -64,7 +65,10 @@ export function holdAroundPins(input: {
   const asPlanned = sum(Object.values(chosen) as PoolOption[])
   const deltaKcal = Math.round(asPlanned.calories - targets.calories)
   const base = { ...planned, chosen, totals: asPlanned, withinTolerance: dayVerdict(asPlanned, targets).onTarget }
-  if (base.withinTolerance) return { ...base, heldAround: { kind: 'none', slots: heldSlots } }
+  // WHETHER TO RE-SIZE IS THE GRADE'S (11 Dec 2026, meal-day-grade.ts), the same test the eaten-around resize uses
+  // (day-as-shown.ts): a day he would read as on target is held exactly as planned and nothing is said, so the header
+  // and the line under the meals can never disagree. WHERE a re-size lands is still the planner's aim (below).
+  if (gradeDay(asPlanned, targets).ok) return { ...base, heldAround: { kind: 'none', slots: heldSlots } }
   if (keepSizes) return { ...base, heldAround: { kind: 'kept', slots: heldSlots, deltaKcal, miss: namedMiss(asPlanned, targets) } }
 
   const fixedTotals = sum(Object.values(fixed) as PoolOption[])

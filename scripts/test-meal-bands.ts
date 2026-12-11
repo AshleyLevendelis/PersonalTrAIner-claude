@@ -109,6 +109,14 @@ check('three logged days: the line says on track and protein against its floor',
 const week2 = weeklyAverage({ '2026-12-07': eaten(2600, 160), '2026-12-08': eaten(1900, 150) }, today, T)!
 const line2 = weeklyAverageLine(week2)
 check('two logged days: numbers only, no verdict', !/on track|over|under/.test(line2) && /protein 155 g against 160/.test(line2), line2)
+// A DAY BARELY LOGGED IS LEFT OUT (the lead's review, 11 Dec 2026): under half the calorie target is a day not
+// finished logging. Three full days and one with a single 450 kcal meal: the mean is the three, and the line says so.
+const withPartial = weeklyAverage({ '2026-12-07': eaten(2100, 160), '2026-12-08': eaten(1950, 150), '2026-12-09': eaten(2000, 170), '2026-12-06': eaten(0, 0) }, today, T)!
+const partWeek = weeklyAverage({ '2026-12-07': eaten(2100, 160), '2026-12-08': eaten(1950, 150), '2026-12-09': { kcal: 450, protein: 30, carbs: 50, fat: 15, meals: 1 } as EatenDay }, today, T)!
+check('a day logged at under half the target is left out of the mean', partWeek.daysLogged === 2 && partWeek.daysPartial === 1 && partWeek.kcal === 2025, partWeek)
+check('...and with it out, two full days are numbers only, never "about 600 kcal a day under"', !/under|on track/.test(weeklyAverageLine(partWeek).replace(/partly logged/, '')) && /1 only partly logged, left out/.test(weeklyAverageLine(partWeek)), weeklyAverageLine(partWeek))
+check('a day at exactly half the target counts', weeklyAverage({ '2026-12-07': { kcal: 1000, protein: 80, carbs: 100, fat: 30, meals: 1 } as EatenDay }, today, T)?.daysLogged === 1)
+check('three full days are unaffected by the rule', withPartial.daysLogged === 3 && withPartial.daysPartial === 0 && /on track/.test(weeklyAverageLine(withPartial)), weeklyAverageLine(withPartial))
 
 console.log('\n8. The refit offer and the eaten-around resize wait for the GRADE, not the planner')
 const opt = (slot: MealSlotName, name: string, ing: { name: string; quantity: number; unit: string }[]): PoolOption => {
@@ -159,7 +167,12 @@ check('the band mark is a shape, never the amber or warning colour (his 12 Nov r
 const mealPlan = read('src/components/MealPlan.tsx')
 check('MealPlan lights protein at the grade\'s floor, and carries the band on the day line', /proteinMet\(totals\.protein, targets\.protein\)/.test(mealPlan) && /data-band=\{band/.test(mealPlan) && !/macroOnTarget\(/.test(mealPlan))
 const week = read('src/components/nutrition/NutritionWeek.tsx')
-check('the Week view grades the planned week on its mean and each day by its band', /gradeWeek\(days\.map\(d => d\.totals\), targets\)/.test(week) && (week.match(/dayBandFor\(/g) ?? []).length >= 2)
+check('the Week view grades the planned week on its mean, freestyle and empty days left out, and each day by its band',
+  /const plannedDays = days\.filter\(d => !isFreestyleDay\(d\.chosen\) && d\.totals\.calories > 0\)/.test(week) && /gradeWeek\(plannedDays\.map\(d => d\.totals\), targets\)/.test(week) && /\{planned\.days\} \{planned\.days === 1 \? 'day' : 'days'\} planned/.test(week) && (week.match(/dayBandFor\(/g) ?? []).length >= 2)
+const hold = read('src/lib/hold-around-pins.ts')
+check('the swap hold decides whether to re-size by the grade, the eaten-around resize\'s own test', /if \(gradeDay\(asPlanned, targets\)\.ok\) return \{ \.\.\.base, heldAround: \{ kind: 'none'/.test(hold) && !/if \(base\.withinTolerance\)/.test(hold))
+const refit = read('src/lib/meal-refit.ts')
+check('the refit counts a resize as fixed by the grade (calories green, protein met), never the planner', /needed: lands && resized\.length > 0/.test(refit) && /g\.calories === 'green' && g\.protein === 'met'/.test(refit))
 const coach = readFileSync(join(ROOT, 'supabase/functions/chat-gemini/index.ts'), 'utf8')
 check('the coach is told the week decides and carbs and fat are never off target on their own', /THE WEEK'S AVERAGE DECIDES/.test(coach) && /never call them off target or over on their own/.test(coach))
 

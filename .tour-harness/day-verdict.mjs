@@ -111,7 +111,10 @@ const header = async () => {
     targets: { calories: Number(m[1].replace(/,/g, '')), protein: macros.P.target, carbs: macros.C.target, fat: macros.F.target },
     proteinLit: macros.P.lit, band: verdict.getAttribute('data-band'), mark: mark?.getAttribute('data-band-mark') ?? null,
     markSpoken: mark?.getAttribute('aria-label') ?? null, markVisible: !!mark && mark.getBoundingClientRect().width > 0,
-    markColour: markStyle ? markStyle.backgroundColor + ' ' + markStyle.borderTopColor + ' ' + markStyle.color : null,
+    // Each paint of the mark read on its own (the lead's review, 11 Dec 2026: one joined string was read from its first
+    // colour, the transparent background). An open ring is its border; the triangle is its stroke and colour.
+    lineColour: getComputedStyle(verdict).color,
+    markPaint: markStyle ? { background: markStyle.backgroundColor, border: markStyle.borderTopColor, borderWidth: markStyle.borderTopWidth, color: markStyle.color, stroke: markStyle.stroke } : null,
     atHeadOfMeals: !!mh && !!first && r.top >= mh.bottom - 1 && r.bottom <= first.top + 1,
   } : null
 })()`)
@@ -189,8 +192,14 @@ console.log('\n3. The bands: green, amber and red, each its own mark, none in th
   check('3c. 60% short reads with the red mark (the triangle)', !!red && red.band === 'red' && red.mark === 'red', red && { band: red.band, mark: red.mark })
   check('3d. the three marks are three different things', new Set([green?.mark, amber?.mark, red?.mark]).size === 3)
   // His 12 Nov ruling: a miss is never amber. The amber mark is drawn in the text colour (an outline), never a warm hue.
-  const warm = c => { const m = /rgba?\((\d+), (\d+), (\d+)/.exec(c || ''); return !!m && Number(m[1]) > 180 && Number(m[2]) > 100 && Number(m[2]) < 200 && Number(m[3]) < 90 }
-  check('3e. neither the amber nor the red mark is drawn in an amber or orange colour', !!amber && !!red && !warm(amber.markColour) && !warm(red.markColour), [amber?.markColour, red?.markColour])
+  // A colour is "warm" (amber, orange, red-orange) when red is high, green middling and blue low, and it is visible.
+  const rgb = c => { const m = /rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)/.exec(c || ''); return m ? { r: +m[1], g: +m[2], b: +m[3], a: m[4] === undefined ? 1 : +m[4] } : null }
+  const warm = c => { const x = rgb(c); return !!x && x.a > 0.1 && x.r > 180 && x.g > 60 && x.g < 200 && x.b < 110 }
+  // "The text colour" is the line's own: the planned line is quiet text, and the mark sits in it.
+  const ap = amber?.markPaint, rp = red?.markPaint
+  check('3e. the amber mark is an open ring: a visible border in its line\'s text colour, no fill', !!ap && ap.border === amber.lineColour && parseFloat(ap.borderWidth) >= 1 && (rgb(ap.background)?.a ?? 0) === 0, { ap, line: amber?.lineColour })
+  check('3f. the red mark (the triangle) is drawn in its line\'s text colour', !!rp && rp.color === red.lineColour && rp.stroke === red.lineColour, { rp, line: red?.lineColour })
+  check('3g. no paint of either mark is an amber or orange colour', !!ap && !!rp && ![ap.background, ap.border, ap.color, rp.color, rp.stroke].some(warm), [ap, rp])
 }
 
 console.log(`\n${ran} checks ran.`)

@@ -186,14 +186,14 @@ export type OtherMealChange = { date: string; slot: MealSlotName; was: PoolOptio
  * The card's lines for the other meals a swap changes: a different dish first, then a resize, the first four listed and
  * the rest counted in one line, so a card never becomes a wall of text and never hides that there is more.
  */
-export function describeOtherChanges(changes: readonly OtherMealChange[], after: readonly { date: string; day: { withinTolerance: boolean; totals?: MacroTargets } }[], today: string, targets?: MacroTargets): string[] {
+export function describeOtherChanges(changes: readonly OtherMealChange[], after: readonly { date: string; day: { totals: MacroTargets } }[], today: string, targets: MacroTargets): string[] {
   const sorted = [...changes].sort((x, y) => Number(x.resized) - Number(y.resized))
   const lines: string[] = []
   for (const c of sorted.slice(0, MAX_LISTED_CHANGES)) {
     const day = dayLabel(c.date, today)
     // "SO THE DAY STILL FITS" IS SAID TO HIM, so it is the grade's (11 Dec 2026), when the day's totals are known.
     const a = after.find(x => x.date === c.date)?.day
-    const fits = a && targets && a.totals ? gradeDay(a.totals, targets).ok : a?.withinTolerance === true
+    const fits = !!a && gradeDay(a.totals, targets).ok
     lines.push(c.resized
       ? DAY_MOVE.alsoResized(day, c.slot, Math.round(c.was!.macros.calories), Math.round(c.to.macros.calories), fits)
       : c.to.leftoverFrom === 'dinner' ? DAY_MOVE.alsoLeftover(day, c.slot, c.to.name)

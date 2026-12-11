@@ -56,7 +56,12 @@ const planned: AssembledDay = {
 // RE-ANCHORED 18 Oct 2026 (M59, the 10% bands): 260 g of pasta made a lunch carb-heavy enough that no single re-size of
 // the others could put carbs back within 10%, so the day could never land. This lunch has the plan's shape at a
 // different size, which is what a re-size can honestly fix (INPUT only: the dish, not the outcome).
-const tunaPasta = opt('lunch', 'Tuna pasta', [{ name: 'tuna', quantity: 140, unit: 'g' }, { name: 'pasta', quantity: 180, unit: 'g' }, { name: 'olive oil', quantity: 5, unit: 'g' }])
+// RE-ANCHORED 11 Dec 2026 (the rulebook's Decision 4): a day within 10% of its calories is green and held exactly as
+// planned, so the swap that re-sizes must take the day past 10% and stay inside the 25% the others may move: 220 g of
+// tuna and 190 g of pasta is 196 kcal over a 1,519 kcal day (13%), inside 25% of the 1,115 kcal left (INPUT only).
+const tunaPasta = opt('lunch', 'Tuna pasta', [{ name: 'tuna', quantity: 220, unit: 'g' }, { name: 'pasta', quantity: 190, unit: 'g' }, { name: 'olive oil', quantity: 5, unit: 'g' }])
+// The swap the grade calls green: 140 g of tuna and 180 g of pasta, 87 kcal over (6%).
+const smallPasta = opt('lunch', 'Small tuna pasta', [{ name: 'tuna', quantity: 140, unit: 'g' }, { name: 'pasta', quantity: 180, unit: 'g' }, { name: 'olive oil', quantity: 5, unit: 'g' }])
 const hugeLunch = opt('lunch', 'Big burrito bowl', [{ name: 'chicken breast', quantity: 300, unit: 'g' }, { name: 'white rice', quantity: 450, unit: 'g' }, { name: 'olive oil', quantity: 30, unit: 'g' }])
 
 console.log('\n0. The fixture is real food, and the swaps are what they say')
@@ -110,9 +115,16 @@ console.log('\n3. Beyond 25%: left as planned, and the gap said')
   check('the line says how far over, plainly', heldAroundLine(h!) === `Kept your breakfast, dinner and snack as planned: fitting them around your change would take more than a 25% change. The day is ${Math.abs(gap)} kcal over your target.`, heldAroundLine(h!))
   check('the day is honestly off target', far?.withinTolerance === false)
   // THE SAME MISS AS THE HEADER (1 Nov 2026, whole-app test): the held line carries the day's named miss, and says it.
-  check('the held day carries the header\'s own miss', !!h && 'miss' in h && JSON.stringify(h.miss) === JSON.stringify(namedMiss(sum(far!.chosen), targets)), h)
-  const fatOnly = heldAroundLine({ kind: 'kept', slots: ['dinner'], deltaKcal: -87, miss: { macro: 'fat', delta: -11 } })
-  check('...and a day off on fat alone says fat, never the calorie gap', /11 g under your fat target/.test(fatOnly ?? '') && !/kcal/.test(fatOnly ?? ''), fatOnly)
+  // Non-null on both sides: null equals null, which proved nothing (the lead's review, 11 Dec 2026).
+  check('the held day carries the header\'s own miss', !!h && 'miss' in h && !!h.miss && !!namedMiss(sum(far!.chosen), targets) && JSON.stringify(h.miss) === JSON.stringify(namedMiss(sum(far!.chosen), targets)), h)
+  // Since 11 Dec 2026 the one non-calorie miss the grade names is protein under its floor (never carbs or fat).
+  const proteinOnly = heldAroundLine({ kind: 'kept', slots: ['dinner'], deltaKcal: -40, miss: { macro: 'protein', delta: -24 } })
+  check('...and a day off on protein alone says protein, never the calorie gap', /24 g under your protein target/.test(proteinOnly ?? '') && !/kcal/.test(proteinOnly ?? ''), proteinOnly)
+  // A SWAP THE GRADE CALLS GREEN IS HELD AS PLANNED AND SAYS NOTHING (11 Dec 2026): the same test the eaten-around
+  // resize uses, so the header's "on target" and the line under the meals cannot disagree.
+  const green = holdAroundPins({ planned, fixed: { lunch: smallPasta }, targets })
+  check('a swap 6% over: the others keep their planned sizes, nothing is said', green?.heldAround?.kind === 'none' && heldAroundLine(green.heldAround) === null && ['breakfast', 'dinner', 'snack'].every(s => green.chosen[s as MealSlotName] === planChosen[s as keyof typeof planChosen]), green?.heldAround)
+  check('...and that day is past the planner\'s own 5% (so the grade, not the planner, kept it quiet)', !!green && !dayVerdict(green.totals, targets).onTarget, green?.totals)
   // UPWARD TOO: a small swap that would need the others more than 25% BIGGER.
   // Scaling up is never refused by the portion scaler, so only the band stops it.
   const tinyLunch = opt('lunch', 'Rice cakes', [{ name: 'rice cakes', quantity: 20, unit: 'g' }])
@@ -195,12 +207,23 @@ console.log('\n7. In the app\'s own day: plan dishes hold, her own re-plans')
 
   // UNDO REACHES EVERY SURFACE THAT SERVES A DAY: serveDates is the one
   // function the tab, its trials and the shopping list call.
-  const date = dates[2]
-  const before = assembleRotationDay(rot, date, pools, t, [], {})
-  const other = (pools.lunch ?? []).find(o => o.name !== before.chosen.lunch?.name)!
-  const pins = { [date]: { lunch: other } }
-  const normal = serveDates({ dates, pools, targets: t, shape, pinsByDate: pins })
-  const undone = serveDates({ dates, pools, targets: t, shape, pinsByDate: pins, keepHeldSizes: [date] })
+  // FOUND, NOT WRITTEN IN (11 Dec 2026): since the hold waits for the grade (past 10%), the date and lunch whose swap
+  // re-sizes are searched for; the check below still needs one to exist.
+  // Every lunch in this pool is sized to the lunch's share, so swapping one for another keeps the day green and is held
+  // quietly; the Undo case needs a plan lunch that is a good deal bigger (1.4x the share, a plan dish, INPUT only).
+  const lunchBudget = (computeSlotBudgets(t, 3, true) as Record<MealSlotName, MacroTargets>).lunch
+  const scaledBudget = { calories: lunchBudget.calories * 1.4, protein: lunchBudget.protein * 1.4, carbs: lunchBudget.carbs * 1.4, fat: lunchBudget.fat * 1.4 }
+  const bigLunches = Array.from({ length: 12 }, (_, i) => makeDish(mulberry32(777 + i), 'lunch', 90 + i, scaledBudget)).filter((o): o is PoolOption => o !== null)
+  const undoPools = { ...pools, lunch: [...(pools.lunch ?? []), ...bigLunches] }
+  let date = dates[2]
+  let pins: Record<string, Partial<Record<MealSlotName, PoolOption>>> = {}
+  let normal = serveDates({ dates, pools: undoPools, targets: t, shape, pinsByDate: pins })
+  search: for (const dt of dates) for (const big of bigLunches) {
+    const p = { [dt]: { lunch: big } }
+    const n = serveDates({ dates, pools: undoPools, targets: t, shape, pinsByDate: p })
+    if (n.find(x => x.date === dt)?.day.heldAround?.kind === 'resized') { date = dt; pins = p; normal = n; break search }
+  }
+  const undone = serveDates({ dates, pools: undoPools, targets: t, shape, pinsByDate: pins, keepHeldSizes: [date] })
   const d = (s: typeof normal) => s.find(x => x.date === date)!.day
   check('served with Undo for that date, the day is held at its planned sizes and says so',
     d(undone).heldAround?.kind === 'kept' || (d(normal).heldAround?.kind === 'none' && d(undone).heldAround?.kind === 'none'), [d(normal).heldAround, d(undone).heldAround])
