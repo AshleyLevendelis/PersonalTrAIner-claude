@@ -226,6 +226,39 @@ Newest first. One line each.
   code, fixtures added, both then caught), `verify:round-end-early` (30 checks at 390x844; 10 mutations, 9 caught
   first time, the tenth after the driver gained a tap mid-round), `test:watch-flow` (196, the paused-round controls expectation changed on purpose). Needs a frontend deploy on
   merge and a phone and watch rebuild; no edge function, no migration.
+- [x] **THE LEAD'S REVIEW OF 7132010 AND THE QA WALKER'S FIVE, 11 DEC 2026 (Builder B4; rulings the lead's, CSCS; fail
+  SAFE).** Plan: `docs/plans/load-session-fixes.md`, "The lead's review". HARD STOPS: H1 no zone line unless the profile
+  read succeeded and holds no condition (a failed read had read as "none"; test 5h had used 'pregnant', the stored code
+  is 'pregnancy'); H2 a first exposure priced from his other lifts sits above the plan only for someone who may catch up,
+  F8 kept for the rest, the 28-week hold reaches a first or related price; H3 no block-start raise offer from 28 weeks.
+  SILENT DEFAULTS: S1 one lifter context (`lifter-context.ts`): a missing level or injuries list is no catch-up, on the
+  card, the summary and a swap; S2 the deload resume holds a cut-short session and stays inside one session's ceiling
+  (3 x 15 at 100 before a 3-5 block had carried to 122.5; now 105 / 110 / 102.5 barred); S3 a session peak counts only
+  within 15 of the age estimate (no age: two sessions, at most 210), and Profile and the card read one source
+  (`useZoneBasis`); S4 one sport table (`sport-demands.ts`) for setup, Profile and the coach; an unrated sport keeps the
+  old count; S5 an untyped tick is "done as prescribed" (40 x 12 before a 6-8 week priced 42, now 40), the 20% cap needs
+  Easy or About right; S6 one session's move (`sessionRaiseCeilingKg`) for the card, outgrown, the resume, the set
+  nudge's chain and the testing week. TRIM (T1): required work stays, "elsewhere" counts days, each plane its own
+  pattern, and (found when the push:pull check stopped being vacuous) never out of the push:pull band. SMALL: cool-down
+  heavy by the range's bottom, hips flagged, a pregnancy version; the dose sheet's floor 3 for a loading accessory.
+  THE QA WALKER: (a) the finish card's "next session" is the next session's card (`nextSessionLines`), for lifts done
+  today, on the plan the testing week just rewrote, never "today"; (b) "easy sets" only of sets answered Easy; (c) an
+  upper/lower week of four or six days had two Squat & Carry days: a Hinge & Legs track, and the scorer's new
+  `lower_mains_not_alternated` (it never fired because the grid only asks for the app's own split, and the only hinge
+  check was "a hinge somewhere"; Selection scores are not comparable on weeks it fires on); (d) the same substitution
+  group outscores the same tier in a swap list; the hip abduction and adduction machines are `isolation_hip` (were
+  hip_hinge), priced as before; (e) sim:users P4 10.5% -> 6.5% of 400 (a never-logged lift's deload is the week
+  before's first-session price x 0.7). NOT MINE, traced: B2's breaches are targets inside the plan's own printed range
+  (core drills printed 18-23 to 20-25, his 18 Nov "bodyweight alone not capped"); P9's are other rules overriding "Too
+  easy" correctly (late-pregnancy holds, a prescribed set short of the range, a lift away two weeks, Hard twice). P4
+  residue: late-pregnancy holds (the card before held under what he lifted) and small cable stacks, not fully traced.
+  COST, named: T1 takes recovery_volume_not_reduced 403 -> 476 of 9,216 (low weeks keep more lifts); S6 means the
+  testing week moves week 2 at most 5% (upper) or 10% (lower compound) over the heaviest tested set, one step barred.
+  Gates: `test:progression-rules` (61), `test:low-recovery-trim` (new, 14), `test:lower-mains-alternate` (new, 5),
+  `test:session-shape-rules` (54), `test:set-nudge` (32), `test:testing-week-both-ways` (40), `test:add-sport` (19),
+  `test:calibration-search`, `test:exercise-dose`, `test:lift-effort`, `verify:load-session` C4-C5. Mutations: 36 + 3 +
+  8 + 2 + 8, all caught but M4 (no-age single peak: equivalent, the second-highest peak is undefined anyway) and M6
+  (barred lifter's "at most printed" binds only when no testing price exists).
 - [ ] **THE WEIGHT AND SESSION FIXES, 11 DEC 2026 (Builder B4; Ashley's "yes start the weight and session fixes", and
   his 10 Dec "I do want heart rates in that").** Plan: `docs/plans/load-session-fixes.md`. Evidence: the plan audit of 10
   Dec (A1). WHAT WAS WRONG (measured, A1's scripts on `main` f879cfc): main lifts noticeably light (gap < 0.90) after

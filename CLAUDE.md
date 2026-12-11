@@ -213,6 +213,12 @@ facts: re-measure before acting on one, correct it here when it is wrong.
   testing week's anchor); an untyped tick is "done as prescribed", never 0 in reserve; a first exposure priced from his
   other lifts sits above the plan only for someone who may catch up; no block-start raise offer from 28 weeks pregnant.
   `test:progression-rules` §2, §8, §9, `test:set-nudge` §7, `test:testing-week-both-ways` §10
+- **The QA walker's findings, 11 Dec 2026 (CSCS, the lead's)**: the finish card's "next session" is the next session's
+  card (`nextSessionLines`, the card's own reader, lifts done today only, never "today"); an upper/lower week of four or
+  six days leads its second lower day with a hinge ("Hinge & Legs"), and the scorer flags a week whose lower main lifts
+  are all one pattern (`lower_mains_not_alternated`, new: Selection scores on such weeks are not comparable across it);
+  a swap keeps the same movement (substitution group) above the same tier; hip abduction and adduction are
+  `isolation_hip`, never a hinge. `test:lower-mains-alternate`, `test:progression-rules` §10
 - **The session: his same words, 11 Dec 2026** (CSCS the rulebook's T2/T3/T6/T14/T16): a sport costs a notch of
   recovery only when HARD (stated effort 0.7+, or combat more than twice a week; it replaces the 6 Sep "2+ sessions"
   rule); the scorer's low-recovery time exemption is gone (**time scores for low recovery before 11 Dec are not
