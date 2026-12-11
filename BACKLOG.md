@@ -2,8 +2,18 @@
 
 Newest first. One line each.
 
+- [x] **AUTOMATIC DEPLOYS, THE LEAD'S FOUR CHANGES, 11 DEC 2026 (Builder D1).** (1) A push reads every commit in it,
+  `github.event.before..github.event.after`, and the gate proves it on a scratch repository where the last commit alone
+  touches no function. (2) Functions and migrations are ONE workflow, `deploy-backend.yml`: the functions job needs the
+  production migration job and runs only when the push has no migration or that job succeeded, so a function never
+  goes live before its column (a refused, failed or unapproved migration holds them). No workflow-level concurrency
+  group: GitHub keeps one pending run per group, so a third push would cancel a queued one while another waits for his
+  tap, and each run deploys only its own range. (3) Android release is NIGHTLY (cron 02:30 UTC, 02:30 UK in winter,
+  03:30 in summer time) plus a hand run; a nightly builds only when `app-changed` finds the app touched since the run
+  whose separate `upload` job last succeeded (a failed upload is retried next night). (4) Handover costs updated: at
+  most about 450 build minutes a month. `test:auto-deploy` 81 checks, 42 mutations, 42 caught. Still NOT run on GitHub.
 - [x] **AUTOMATIC DEPLOYS, 11 DEC 2026 (Builder D1, his "can you automate the deploys too"). PENDING HIS SETUP.** Three
-  GitHub workflows: `deploy-functions.yml` (a merge touching `supabase/functions` deploys the changed functions to
+  GitHub workflows (two since the same day's review, below: functions and migrations merged): `deploy-functions.yml` (a merge touching `supabase/functions` deploys the changed functions to
   PRODUCTION after `sync:shared --check`, `test:functions-parse`, `test:functions-deployable`, `test:deploy-path`,
   `test:auto-deploy`; a `_shared` file reaches every function importing it, transitively, read from the imports);
   `deploy-migrations.yml` (destructive-migration guard, TEST at once, PRODUCTION only after approval of the

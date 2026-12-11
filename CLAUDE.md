@@ -3016,13 +3016,15 @@ building phase. So just update the weight. No message."*
 - Do not trust or report "N commits ahead of origin" without verifying against origin — that line has been wrong repeatedly.
 - Frontend ships via push → Vercel. The Supabase edge functions (`chat-gemini`, `generate-meals`, `macro-calibration`, `onboarding-chat`) each need their own separate deploy: `npm run deploy:functions:prod -- <name>`, which asks for the `yes-production` phrase and names the target on the deploy itself. Note which is needed.
 - **AUTOMATIC DEPLOYS, PENDING HIS ONE-TIME SETUP (his request 11 Dec 2026, "can you automate the deploys too";
-  `docs/handover/auto-deploy-setup.md`).** Once the secrets and the "production" environment exist: edge functions a
-  merge to `main` changed (a `_shared` change reaches every function importing it) deploy to PRODUCTION after the
-  function gates; migrations apply to TEST on merge and to PRODUCTION only after HIS approval of the "production"
-  environment, then parity is checked; a migration with DROP TABLE, DROP COLUMN, DELETE FROM, TRUNCATE or a column type
+  `docs/handover/auto-deploy-setup.md`).** Once the secrets and the "production" environment exist: edge functions any
+  commit in a merge to `main` changed (a `_shared` change reaches every function importing it) deploy to PRODUCTION
+  after the function gates; migrations apply to TEST on merge and to PRODUCTION only after HIS approval of the
+  "production" environment, then parity is checked, and a merge holding both deploys its functions only after that
+  production migration succeeded; a migration with DROP TABLE, DROP COLUMN, DELETE FROM, TRUNCATE or a column type
   change is refused unless a commit in the merge carries `Allow-Destructive-Migration: <file name>` (add it only for a
-  deletion that is intended and reviewed); phone and watch bundles are signed and uploaded to the Play closed test
-  (version codes from the run number: CI owns uploads from the first one). Until he confirms the setup, the lines above
+  deletion that is intended and reviewed); phone and watch bundles are signed and uploaded to the Play closed test NIGHTLY
+  (about 02:30 UK, only when the app changed since the last successful upload; version codes from the run number: CI
+  owns uploads from the first one). Until he confirms the setup, the lines above
   still hold and every deploy is his to run. `test:auto-deploy`; the laptop commands keep their typed phrase.
 
 ## Parallel work

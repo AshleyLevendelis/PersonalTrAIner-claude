@@ -12,7 +12,7 @@
 //
 // It cannot prove a deploy works: that needs his secrets, and the first real run is the proof (the handover's dry runs).
 // ---------------------------------------------------------------------------
-import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'fs'
+import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync } from 'fs'
 import { join } from 'path'
 import { tmpdir } from 'os'
 import { spawnSync, execFileSync } from 'child_process'
@@ -122,6 +122,28 @@ try {
     const allowed = cli(['guard-migrations', base, 'HEAD'])
     check('...and exits 0 once a commit in the range carries the marker', allowed.status === 0 && /allowed by marker/.test(allowed.stdout), allowed.stdout)
     check('migrations-changed says true for the push that added one', cli(['migrations-changed', base, 'HEAD']).stdout.trim() === 'true')
+
+    // A PUSH OF SEVERAL COMMITS (the lead, 11 Dec 2026): every function any commit in the range touched is deployed, not
+    // only the last commit's. Three commits, three functions; the range must name all three.
+    const w = (p: string, t: string) => { mkdirSync(join(repo, p, '..'), { recursive: true }); writeFileSync(join(repo, p), t) }
+    for (const fn of ['one', 'two', 'three']) w(`supabase/functions/${fn}/index.ts`, "import { s } from '../_shared/s.ts'\n")
+    w('supabase/functions/_shared/s.ts', 'export const s = 1\n')
+    g('add', '.'); g('commit', '-q', '-m', 'functions')
+    const before = g('rev-parse', 'HEAD').trim()
+    w('supabase/functions/one/index.ts', "import { s } from '../_shared/s.ts'\nexport const a = 1\n"); g('add', '.'); g('commit', '-q', '-m', 'one')
+    w('supabase/functions/two/index.ts', "import { s } from '../_shared/s.ts'\nexport const b = 2\n"); g('add', '.'); g('commit', '-q', '-m', 'two')
+    w('src/app.ts', 'export {}\n'); g('add', '.'); g('commit', '-q', '-m', 'app only')
+    const after = g('rev-parse', 'HEAD').trim()
+    const ranged = cli(['functions', before, after])
+    check('a push of several commits deploys every function any of them touched, not only the last commit\'s', ranged.status === 0 && same(JSON.parse(ranged.stdout), ['one', 'two']), ranged.stdout + ranged.stderr)
+    check('...while the last commit alone touched none (so the check above binds)', same(JSON.parse(cli(['functions', `${after}~1`, after]).stdout), []))
+    w('supabase/functions/_shared/s.ts', 'export const s = 2\n'); g('add', '.'); g('commit', '-q', '-m', 'shared')
+    check('a shared change in the range reaches all three importers', same(JSON.parse(cli(['functions', after, 'HEAD']).stdout), ['one', 'three', 'two'].sort()))
+    check('app-changed: true over a range that touched src/', cli(['app-changed', before, after]).stdout.trim() === 'true')
+    check('app-changed: false over a range that touched only functions', cli(['app-changed', after, 'HEAD']).stdout.trim() === 'false')
+    check('the app paths: src, android, the Capacitor config and the packages count; a function, a doc or a workflow does not',
+      plan.touchesApp(['android/wear/build.gradle']) && plan.touchesApp(['capacitor.config.ts']) && plan.touchesApp(['package-lock.json']) && plan.touchesApp(['public/icon.png'])
+      && !plan.touchesApp(['supabase/functions/chat-gemini/index.ts', 'docs/x.md', '.github/workflows/a.yml', 'BACKLOG.md', 'src-notes.md']))
   }
 
   // ---------------------------------------------------------------------------------------------------------------
@@ -179,49 +201,55 @@ try {
   // ---------------------------------------------------------------------------------------------------------------
   console.log('\n5. The workflows')
   {
-    const fnW = read('.github/workflows/deploy-functions.yml')
-    const mgW = read('.github/workflows/deploy-migrations.yml')
+    const beW = read('.github/workflows/deploy-backend.yml')
     const anW = read('.github/workflows/android-release.yml')
-    const jobBlock = (yml: string, job: string) => { const m = new RegExp(`\\n  ${job}:\\n([\\s\\S]*?)(?=\\n  [a-z][\\w-]*:\\n|$)`).exec(yml); return m ? m[1] : '' }
-    const pushMain = (yml: string, path: string) => /on:\s*\n\s+push:\s*\n\s+branches: \[main\]/.test(yml) && yml.includes(`- '${path}`)
-    const dispatchDry = (yml: string) => /workflow_dispatch:[\s\S]*dry_run:[\s\S]*type: boolean/.test(yml)
+    const code = (y: string) => y.replace(/^\s*#.*$/gm, '')
+    const jobBlock = (yml: string, job: string) => { const m = new RegExp(`\\n  ${job}:\\n([\\s\\S]*?)(?=\\n  [a-z][\\w-]*:\\n|$)`).exec(code(yml)); return m ? m[1] : '' }
+    const dispatchDry = (yml: string) => /workflow_dispatch:[\s\S]*dry_run:[\s\S]*type: boolean[\s\S]*?default: true/.test(yml)
+    check('the two old backend workflows are gone (one workflow orders migrations before functions)',
+      !existsSync('.github/workflows/deploy-functions.yml') && !existsSync('.github/workflows/deploy-migrations.yml'))
 
-    check('functions: run on a push to main touching supabase/functions, and by hand with a dry run', pushMain(fnW, 'supabase/functions/**') && dispatchDry(fnW))
-    check('functions: the gates run BEFORE the deploy step', fnW.indexOf('test:functions-parse') > 0 && fnW.indexOf('test:functions-parse') < fnW.indexOf('deploy-functions-ci.mjs')
-      && fnW.indexOf('sync-shared-code.mjs --check') < fnW.indexOf('deploy-functions-ci.mjs') && fnW.indexOf('test:functions-deployable') < fnW.indexOf('deploy-functions-ci.mjs'))
-    check('functions: a push deploys to PRODUCTION what changed between the old and new head',
-      /if \[ "\$EVENT" = "push" \]; then\s+TARGET=production\s+LIST=\$\(node scripts\/ci\/deploy-plan\.mjs functions "\$BEFORE" "\$GITHUB_SHA"\)/.test(fnW))
-    check('functions: a hand run defaults to TEST and to a dry run', /target:[\s\S]*?default: test/.test(fnW) && /dry_run:[\s\S]*?default: true/.test(fnW))
-    check('functions: the token comes from a secret', /SUPABASE_ACCESS_TOKEN: \$\{\{ secrets\.SUPABASE_ACCESS_TOKEN \}\}/.test(fnW))
+    const planJ = jobBlock(beW, 'plan'); const mtJ = jobBlock(beW, 'migrations-test'); const mpJ = jobBlock(beW, 'migrations-production')
+    const parJ = jobBlock(beW, 'parity'); const fnJ = jobBlock(beW, 'functions')
+    check('backend: the five jobs exist', [planJ, mtJ, mpJ, parJ, fnJ].every((b) => b.length > 0))
+    check('backend: runs on a push to main touching functions or migrations, and by hand with a dry run by default',
+      /on:\s*\n\s+push:\s*\n\s+branches: \[main\]/.test(beW) && beW.includes("- 'supabase/functions/**'") && beW.includes("- 'supabase/migrations/**'") && dispatchDry(beW))
+    check('backend: a push reads EVERY commit in it (event.before .. event.after), never only the last',
+      /BEFORE: \$\{\{ github\.event\.before \}\}/.test(planJ) && /AFTER: \$\{\{ github\.event\.after \}\}/.test(planJ)
+      && /BASE="\$BEFORE"; HEAD="\$AFTER"/.test(planJ) && /functions "\$BASE" "\$HEAD"/.test(planJ) && /migrations-changed "\$BASE" "\$HEAD"/.test(planJ) && !/HEAD~1/.test(planJ))
+    check('backend: a push sends functions to PRODUCTION; a hand run defaults to TEST',
+      /if \[ "\$EVENT" = "push" \]; then[\s\S]*?TARGET=production[\s\S]*?else/.test(planJ) && /functions_target:[\s\S]*?default: test/.test(beW))
+    check('backend: the gates and the destructive-migration guard run in the plan, before anything is applied',
+      ['sync-shared-code.mjs --check', 'test:functions-parse', 'test:functions-deployable', 'test:auto-deploy'].every((g) => planJ.includes(g)) && /guard-migrations "\$BASE" "\$HEAD"/.test(planJ))
+    check('backend: migrations run only when the push has one, TEST first, then PRODUCTION after TEST, then parity',
+      /needs: plan\b/.test(mtJ) && /if: needs\.plan\.outputs\.migrations == 'true'/.test(mtJ) && /needs: \[plan, migrations-test\]/.test(mpJ) && /needs: migrations-production\b/.test(parJ) && /schema-parity-ci\.mjs/.test(parJ))
+    check('backend: PRODUCTION migrations wait on the "production" environment (his tap)', /\n    environment: production\n/.test(mpJ))
+    check('backend: each migration job is aimed by name at its own project', /push-migrations-ci\.mjs test \$DRY/.test(mtJ) && /push-migrations-ci\.mjs production \$DRY/.test(mpJ) && !/production/.test(mtJ))
+    check('backend: the PRODUCTION password is read only inside the job that waits for him',
+      (beW.match(/secrets\.PROD_DB_PASSWORD/g) ?? []).length === 1 && /secrets\.PROD_DB_PASSWORD/.test(mpJ))
+    check('backend: functions wait for the PRODUCTION migration when the push has one, and go straight out when it has none',
+      /needs: \[plan, migrations-production\]/.test(fnJ) && /always\(\)/.test(fnJ) && /needs\.plan\.result == 'success'/.test(fnJ)
+      && /\(needs\.plan\.outputs\.migrations != 'true' \|\| needs\.migrations-production\.result == 'success'\)/.test(fnJ) && /needs\.plan\.outputs\.functions != '\[\]'/.test(fnJ))
+    check('backend: functions deploy with the token from a secret, to the planned target and list', /SUPABASE_ACCESS_TOKEN: \$\{\{ secrets\.SUPABASE_ACCESS_TOKEN \}\}/.test(fnJ) && /deploy-functions-ci\.mjs "\$TARGET" "\$LIST" \$DRY/.test(fnJ))
+    check('backend: no workflow-level concurrency group (it would cancel a queued push while one waits for approval)', !/^concurrency:/m.test(beW))
 
-    const guardJ = jobBlock(mgW, 'guard'); const testJ = jobBlock(mgW, 'test'); const prodJ = jobBlock(mgW, 'production'); const parJ = jobBlock(mgW, 'parity')
-    check('migrations: the four jobs exist', [guardJ, testJ, prodJ, parJ].every((b) => b.length > 0))
-    check('migrations: run on a push to main touching supabase/migrations, and by hand with a dry run', pushMain(mgW, 'supabase/migrations/**') && dispatchDry(mgW))
-    check('migrations: the guard runs the destructive-migration check', /guard-migrations "\$BASE" "\$GITHUB_SHA"/.test(guardJ))
-    check('migrations: TEST waits on the guard, PRODUCTION on TEST, parity on PRODUCTION',
-      /needs: guard\b/.test(testJ) && /needs: \[guard, test\]/.test(prodJ) && /needs: production\b/.test(parJ))
-    check('migrations: PRODUCTION waits on the "production" environment (his tap)', /\n    environment: production\n/.test(prodJ))
-    check('migrations: TEST and PRODUCTION are each aimed by name in their own job',
-      /push-migrations-ci\.mjs test \$DRY/.test(testJ) && /push-migrations-ci\.mjs production \$DRY/.test(prodJ) && !/production/.test(testJ.replace(/#.*$/gm, '')) && !/push-migrations-ci\.mjs test/.test(prodJ))
-    check('migrations: the PRODUCTION password is read only inside the job that waits for him',
-      (mgW.match(/secrets\.PROD_DB_PASSWORD/g) ?? []).length === 1 && /secrets\.PROD_DB_PASSWORD/.test(prodJ))
-    check('migrations: parity runs after PRODUCTION', /schema-parity-ci\.mjs/.test(parJ))
-    check('no workflow cancels a deploy half way', [fnW, mgW, anW].every((y) => /cancel-in-progress: false/.test(y)))
-
-    check('android: run on a push to main touching the app, and by hand with a dry run', pushMain(anW, 'src/**') && anW.includes("- 'android/**'") && anW.includes("- 'capacitor.config.ts'") && dispatchDry(anW))
-    check('android: both bundles are built with the run\'s version codes', /:app:bundleRelease -PciVersionCode="\$PHONE_CODE"/.test(anW) && /:wear:bundleRelease -PciVersionCode="\$WATCH_CODE"/.test(anW) && /version-codes "\$GITHUB_RUN_NUMBER"/.test(anW))
-    check('android: the upload key is written to the runner temp folder, and removed afterwards', /base64 -d > "\$RUNNER_TEMP\/upload\.jks"/.test(anW) && /if: always\(\)\s+run: rm -f "\$RUNNER_TEMP\/upload\.jks" android\/keystore\.properties/.test(anW))
-    check('android: the build proves each bundle is signed before any upload', anW.indexOf('jarsigner -verify') > 0 && anW.indexOf('jarsigner -verify') < anW.indexOf('upload-google-play'))
-    const uploads = [...anW.matchAll(/- name: Upload the [^\n]*\n\s+if: ([^\n]+)/g)].map((m) => m[1])
-    check('android: both Play uploads are skipped on a dry run', uploads.length === 2 && uploads.every((c) => c === "github.event_name == 'push' || inputs.dry_run == false"), uploads)
+    const decJ = jobBlock(anW, 'decide'); const bJ = jobBlock(anW, 'build'); const upJ = jobBlock(anW, 'upload')
+    check('android: runs NIGHTLY and by hand, never on a push', /schedule:\s*\n\s+- cron: '30 2 \* \* \*'/.test(anW) && !/^\s+push:/m.test(code(anW)) && dispatchDry(anW))
+    check('android: a nightly build only when the app changed since the last run whose upload succeeded; a hand run always builds',
+      /select\(\.name == "upload" and \.conclusion == "success"\)/.test(decJ) && /CHANGED=\$\(node scripts\/ci\/deploy-plan\.mjs app-changed "\$LAST" "\$GITHUB_SHA"\)/.test(decJ) && /echo "build=\$CHANGED" >> "\$GITHUB_OUTPUT"/.test(decJ) && /if \[ "\$EVENT" != "schedule" \]; then[^\n]*build=true/.test(decJ)
+      && /needs: decide/.test(bJ) && /if: needs\.decide\.outputs\.build == 'true'/.test(bJ))
+    check('android: both bundles are built with the run\'s version codes', /:app:bundleRelease -PciVersionCode="\$PHONE_CODE"/.test(bJ) && /:wear:bundleRelease -PciVersionCode="\$WATCH_CODE"/.test(bJ) && /version-codes "\$GITHUB_RUN_NUMBER"/.test(bJ))
+    check('android: the upload key is written to the runner temp folder, and removed afterwards', /base64 -d > "\$RUNNER_TEMP\/upload\.jks"/.test(bJ) && /if: always\(\)\s+run: rm -f "\$RUNNER_TEMP\/upload\.jks" android\/keystore\.properties/.test(bJ))
+    check('android: the build proves each bundle is signed, and the upload is a separate later job', /jarsigner -verify/.test(bJ) && !/upload-google-play/.test(bJ) && /needs: build/.test(upJ))
+    check('android: the upload job, with both Play uploads, is skipped on a dry run', /if: github\.event_name == 'schedule' \|\| inputs\.dry_run == false/.test(upJ) && (upJ.match(/r0adkll\/upload-google-play/g) ?? []).length === 2)
     check('android: the phone goes to the closed test track and the watch to its Wear OS track', /PLAY_TRACK: \$\{\{ vars\.PLAY_TRACK \|\| 'alpha' \}\}/.test(anW) && /PLAY_WEAR_TRACK: \$\{\{ vars\.PLAY_WEAR_TRACK \|\| 'wear:alpha' \}\}/.test(anW))
-    check('android: the build points at PRODUCTION, as his own phone build does', /VITE_SUPABASE_URL="\$\(node scripts\/ci\/deploy-plan\.mjs production-url\)"/.test(anW)
+    check('android: the build points at PRODUCTION, as his own phone build does', /VITE_SUPABASE_URL="\$\(node scripts\/ci\/deploy-plan\.mjs production-url\)"/.test(bJ)
       && spawnSync(process.execPath, ['scripts/ci/deploy-plan.mjs', 'production-url'], { encoding: 'utf8' }).stdout.trim() === `https://${PROD_REF}.supabase.co`)
-    check('no workflow names either project by ref: scripts/db-target.mjs stays the one place (test:deploy-path)', [fnW, mgW, anW].every((y) => !y.includes(PROD_REF) && !y.includes(TEST_REF)))
+    check('no workflow names either project by ref: scripts/db-target.mjs stays the one place (test:deploy-path)', [beW, anW].every((y) => !y.includes(PROD_REF) && !y.includes(TEST_REF)))
     const tracked = execFileSync('git', ['ls-files'], { encoding: 'utf8' }).split('\n')
     check('no keystore, keystore.properties or google-services.json is in the repository', !tracked.some((p) => /\.(jks|keystore)$|keystore\.properties$|google-services\.json$/.test(p)))
     check('android/.gitignore still keeps them out', ['*.jks', '*.keystore', 'keystore.properties', 'app/google-services.json'].every((l) => read('android/.gitignore').split('\n').includes(l)))
-    check('every workflow is read-only on the repository', [fnW, mgW, anW].every((y) => /permissions:\s*\n\s+contents: read/.test(y)))
+    check('every workflow can only read the repository', [beW, anW].every((y) => /permissions:\s*\n\s+contents: read/.test(y) && !/contents: write/.test(y)))
   }
 } finally {
   rmSync(scratch, { recursive: true, force: true })

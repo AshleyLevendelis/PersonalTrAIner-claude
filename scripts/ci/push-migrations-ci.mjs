@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // The CI path for applying migrations to ONE project (11 Dec 2026). scripts/db-push-both.mjs stays the laptop route
-// with its typed phrase; this is called by .github/workflows/deploy-migrations.yml, once for TEST, and for PRODUCTION
+// with its typed phrase; this is called by .github/workflows/deploy-backend.yml, once for TEST, and for PRODUCTION
 // only inside the job that waits on the "production" environment, which only Ashley can approve.
 //
 //   node scripts/ci/push-migrations-ci.mjs <test|production> [--dry-run]

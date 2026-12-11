@@ -1,5 +1,8 @@
-# The phone app and the watch app, built, signed and sent to the Play closed test on merge (Builder D1, 11 Dec 2026,
-# Ashley's "can you automate the deploys too"; CLAUDE.md: the beta is the Google Play closed test).
+# The phone app and the watch app, built, signed and sent to the Play closed test NIGHTLY (Builder D1, 11 Dec 2026,
+# Ashley's "can you automate the deploys too"; CLAUDE.md: the beta is the Google Play closed test). Nightly rather than
+# on every merge, to keep within the free Actions minutes (the lead, 11 Dec 2026): about 02:30 UK time (03:30 in British
+# Summer Time), and only when main has changed the app since the last SUCCESSFUL upload (a failed upload is retried
+# the next night). A hand run always builds.
 #
 # Version codes come from the run number (scripts/ci/deploy-plan.mjs version-codes): phone 100000 + run, watch
 # 200000 + run, so every upload is new without a commit. The upload key is decoded into the runner's temp folder from
@@ -7,17 +10,8 @@
 name: Android release (Play closed test)
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'src/**'
-      - 'public/**'
-      - 'index.html'
-      - 'vite.config.ts'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'capacitor.config.ts'
-      - 'android/**'
+  schedule:
+    - cron: '30 2 * * *'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -31,6 +25,7 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read
 
 env:
   # The Play tracks. "alpha" is the Play Console's built-in closed test; the watch has its own form-factor track.
@@ -39,7 +34,38 @@ env:
   PLAY_WEAR_TRACK: ${{ vars.PLAY_WEAR_TRACK || 'wear:alpha' }}
 
 jobs:
+  decide:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      build: ${{ steps.decide.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Has the app changed since the last successful upload?
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != "schedule" ]; then echo "A hand run always builds."; echo "build=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # The newest successful run of this workflow whose "upload" job succeeded: that commit is what Play has.
+          LAST=""
+          for row in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/android-release.yml/runs?branch=main&status=success&per_page=50" --jq '.workflow_runs[] | "\(.id):\(.head_sha)"'); do
+            id="${row%%:*}"; sha="${row##*:}"
+            if [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq '[.jobs[] | select(.name == "upload" and .conclusion == "success")] | length')" != "0" ]; then LAST="$sha"; break; fi
+          done
+          if [ -z "$LAST" ] || ! git cat-file -e "$LAST^{commit}" 2>/dev/null; then
+            echo "No earlier upload found: building."; echo "build=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          CHANGED=$(node scripts/ci/deploy-plan.mjs app-changed "$LAST" "$GITHUB_SHA")
+          echo "Last upload was $LAST; app changed since: $CHANGED"
+          echo "build=$CHANGED" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: decide
+    if: needs.decide.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -137,22 +163,33 @@ jobs:
             android/wear/build/outputs/bundle/release/wear-release.aab
           retention-days: 14
 
+
+  # Its own job, so the nightly decision can find the last run that really reached Play. Skipped on a dry run.
+  upload:
+    needs: build
+    if: github.event_name == 'schedule' || inputs.dry_run == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: bundles-${{ github.run_number }}
+          path: bundles
+
       - name: Upload the phone app to the Play closed test
-        if: github.event_name == 'push' || inputs.dry_run == false
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: uk.co.personaltrainerapp
-          releaseFiles: android/app/build/outputs/bundle/release/app-release.aab
+          releaseFiles: bundles/app/build/outputs/bundle/release/app-release.aab
           track: ${{ env.PLAY_TRACK }}
           status: completed
 
       - name: Upload the watch app to the Play Wear OS closed test
-        if: github.event_name == 'push' || inputs.dry_run == false
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: uk.co.personaltrainerapp
-          releaseFiles: android/wear/build/outputs/bundle/release/wear-release.aab
+          releaseFiles: bundles/wear/build/outputs/bundle/release/wear-release.aab
           track: ${{ env.PLAY_WEAR_TRACK }}
           status: completed

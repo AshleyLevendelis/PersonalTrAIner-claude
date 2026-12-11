@@ -18,6 +18,7 @@
 //   node scripts/ci/deploy-plan.mjs guard-migrations <base> <head>    -> exit 1 when a destructive file has no marker
 //   node scripts/ci/deploy-plan.mjs migrations-changed <base> <head>  -> "true" / "false"
 //   node scripts/ci/deploy-plan.mjs version-codes <run number>        -> phone=... and watch=... lines
+//   node scripts/ci/deploy-plan.mjs app-changed <base> <head>         -> "true" when the phone or watch app changed
 //   node scripts/ci/deploy-plan.mjs production-url                    -> the PRODUCTION project's address (phone build)
 // ---------------------------------------------------------------------------
 
@@ -127,6 +128,15 @@ export function guardMigrations(files, messages) {
   return { ok: refused.length === 0, refused, allowed: waved }
 }
 
+// What counts as the phone and watch app for the nightly build: a change here since the last successful upload means
+// a new build tonight. Read by .github/workflows/android-release.yml through `app-changed`.
+export const APP_PATHS = ['src/', 'public/', 'android/', 'index.html', 'vite.config.ts', 'package.json', 'package-lock.json', 'capacitor.config.ts']
+
+/** True when any changed path is part of the phone or watch app. */
+export function touchesApp(paths) {
+  return paths.some((raw) => { const p = toPosix(raw); return APP_PATHS.some((a) => (a.endsWith('/') ? p.startsWith(a) : p === a)) })
+}
+
 /**
  * The Play version codes for one CI run. The phone and the watch share one listing, so their numbers must never
  * collide: the phone takes 100000 + run, the watch 200000 + run. Both start far above anything built by hand (phone 2,
@@ -148,8 +158,8 @@ function normaliseBase(base, head) {
   return base
 }
 
-export function changedPaths(base, head) {
-  return git(['diff', '--name-only', '--diff-filter=ACMR', normaliseBase(base, head), head]).split('\n').filter(Boolean)
+export function changedPaths(base, head, filter = 'ACMR') {
+  return git(['diff', '--name-only', `--diff-filter=${filter}`, normaliseBase(base, head), head]).split('\n').filter(Boolean)
 }
 
 function commitMessages(base, head) {
@@ -159,6 +169,7 @@ function commitMessages(base, head) {
 
 function main(argv) {
   const [cmd, base, head = 'HEAD'] = argv
+  if (cmd === 'app-changed') { console.log(touchesApp(changedPaths(base, head, 'ACMRD')) ? 'true' : 'false'); return 0 }
   if (cmd === 'production-url') { console.log(`https://${PROD_REF}.supabase.co`); return 0 }
   if (cmd === 'version-codes') { const v = androidVersionCodes(base); console.log(`phone=${v.phone}\nwatch=${v.watch}`); return 0 }
   if (cmd === 'functions-all') { console.log(JSON.stringify(listFunctions())); return 0 }

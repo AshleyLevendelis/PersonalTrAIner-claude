@@ -3,7 +3,7 @@
 //
 // scripts/deploy-functions.mjs stays the ONLY way to deploy from a laptop, with its typed 'yes-production'. That
 // phrase cannot be typed by a runner, so CI gets its own door, and the protection moves to where an unattended run
-// can carry it: it runs only from .github/workflows/deploy-functions.yml on a push to main (or a manual run), with a
+// can carry it: it runs only from .github/workflows/deploy-backend.yml on a push to main (or a manual run), with a
 // GitHub secret, aimed by --project-ref on every call, and it names each function and the project before and after.
 //
 //   node scripts/ci/deploy-functions-ci.mjs <test|production> '<json list>' [--dry-run]
