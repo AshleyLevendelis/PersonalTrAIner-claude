@@ -410,9 +410,11 @@ console.log('\n2b. The coach is not on the path to first paint')
   // (TodayPanel +8 kB raw before minifying) and its water units on Nutrition; a candidate to move to its own chunk.
   // MOVED 10 Dec 2026 by the round-25 integrator (Builder E15: E15 + E14 + E16 + W7 merged on main 82be4bb): MEASURED 696 on
   // the merged tree, so set to 701 (the lead's rule for this round: measured plus about 5).
-  headroom('first paint fetches', firstLoadGzip, 701, 'kB gzipped')
+  // MOVED 11 Dec 2026 (Builder B4, the load and session fixes: the plan engine is in first paint, and it gained the
+  // low-recovery week trim and the 20-30 pair rule): MEASURED 701, set to 706 (measured plus about 5, this round's rule).
+  headroom('first paint fetches', firstLoadGzip, 706, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
-    firstLoadGzip < 701, { firstLoadGzip, files: firstLoad.map(c => c.name) })
+    firstLoadGzip < 706, { firstLoadGzip, files: firstLoad.map(c => c.name) })
   check('...and neither the coach nor the markdown renderer is among those files',
     !firstLoad.some(c => c.name.startsWith('ChatAssistant') || c.name.startsWith('vendor-markdown')),
     firstLoad.map(c => c.name))
