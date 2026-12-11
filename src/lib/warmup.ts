@@ -302,8 +302,7 @@ const MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     name: 'Wrist Circles & Prayer Stretch',
-    // MOVED, NEVER HELD (11 Dec 2026, the rulebook's RAMP: no static stretching before training).
-    prescription: '30s circles, then 30s rocking in and out of the prayer position',
+    prescription: '30s circles, then 30s rocking in and out of the prayer position', // moved, never held (RAMP, 11 Dec)
     purpose: 'Wrist prep for any front-rack, plank or pressing position',
     duration_seconds: 60,
     prepares_joints: ['wrist'],
