@@ -53,7 +53,7 @@ check('what it trains, the goal link, one cue', /2\. One accurate line on what B
 console.log('5. the app\'s reason reaches the coach for the three questions')
 check('the deload question picks the deload entry', pickAppDecisions('why am I doing a deload this week?').some(d => /deload week cuts the weight to 70%/i.test(d.rule)))
 check('the protein question picks the protein-per-kilo entry', pickAppDecisions('why is my protein so high?').some(d => /2\.0 g per kg on Balanced/.test(d.rule)))
-check('the calorie question picks the goal entry', pickAppDecisions('why is my calorie target 3040?').some(d => /20% below maintenance/.test(d.rule)))
+check('the calorie question picks the goal entry', pickAppDecisions('why is my calorie target 3040?').some(d => /0\.5% of body weight a week/.test(d.rule)))
 
 console.log('wired')
 const idx = readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8')

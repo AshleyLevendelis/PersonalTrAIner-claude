@@ -155,6 +155,8 @@ export interface UserProfile {
   chat_summary?: { text: string; through: string } | null
   /** A plan pause (his ruling 14 Nov 2026, "Add a pause"): the local date it began, null while the plan runs. */
   plan_paused_since?: string | null
+  /** A fat-loss stall change he said yes to (calorie-adjustment.ts): a trim, a maintenance break, the last change. Column `calorie_adjustment` (migration 20261211150000, not run); read with select('*'), missing before it runs. */
+  calorie_adjustment?: import('./calorie-adjustment').CalorieAdjustment | null
   /** A running goal ('run_20' | '5k' | '10k' | 'half'), his 13 Nov 2026 strategy slice 6 (src/lib/running.ts). Asked in setup (optional) or told to the coach. Column `running_goal` (migration 20261114120000, not run). */
   running_goal?: string | null
   /** A race date (YYYY-MM-DD), told to the COACH only (his ruling of 13 Nov 2026). Column `running_race_date`. */
@@ -799,7 +801,7 @@ export interface ChatPendingActionView {
 }
 
 export interface ChatReceiptView {
-  kind: 'log_workout' | 'propose_cardio_remove' | 'propose_session_delete' | 'propose_exercise_swap' | 'propose_exercise_add' | 'propose_exercise_remove' | 'propose_exercise_reorder' | 'propose_meal_swap' | 'propose_custom_meal' | 'propose_meal_food_add' | 'propose_meal_food_remove' | 'propose_meal_food_replace' | 'propose_meal_food_resize' | 'propose_injury_adaptation' | 'propose_injury_as_lasting' | 'propose_injury_recovered' | 'propose_equipment_adaptation' | 'propose_kit_change' | 'propose_volume_change' | 'propose_session_shorten' | 'propose_session_length' | 'propose_running_goal' | 'propose_schedule_change' | 'propose_style_change' | 'propose_goal_change' | 'propose_concurrent_activity' | 'propose_rest_day' | 'propose_train_today' | 'propose_own_workout' | 'propose_lift_effort' | 'propose_exercise_dose' | 'propose_meals_elsewhere' | 'propose_freestyle_day' | 'propose_cardio_days' | 'propose_macro_split' | 'propose_missed_session' | 'propose_session_activity_swap' | 'propose_weigh_in' | 'memory_fact_saved' | 'memory_goal_saved' | 'memory_context_fact_saved' | 'display_name_saved' | 'grocery_item_added' | 'grocery_item_removed' | 'grocery_day_added' | 'water_logged' | 'steps_logged'
+  kind: 'log_workout' | 'propose_fat_loss_change' | 'propose_cardio_remove' | 'propose_session_delete' | 'propose_exercise_swap' | 'propose_exercise_add' | 'propose_exercise_remove' | 'propose_exercise_reorder' | 'propose_meal_swap' | 'propose_custom_meal' | 'propose_meal_food_add' | 'propose_meal_food_remove' | 'propose_meal_food_replace' | 'propose_meal_food_resize' | 'propose_injury_adaptation' | 'propose_injury_as_lasting' | 'propose_injury_recovered' | 'propose_equipment_adaptation' | 'propose_kit_change' | 'propose_volume_change' | 'propose_session_shorten' | 'propose_session_length' | 'propose_running_goal' | 'propose_schedule_change' | 'propose_style_change' | 'propose_goal_change' | 'propose_concurrent_activity' | 'propose_rest_day' | 'propose_train_today' | 'propose_own_workout' | 'propose_lift_effort' | 'propose_exercise_dose' | 'propose_meals_elsewhere' | 'propose_freestyle_day' | 'propose_cardio_days' | 'propose_macro_split' | 'propose_missed_session' | 'propose_session_activity_swap' | 'propose_weigh_in' | 'memory_fact_saved' | 'memory_goal_saved' | 'memory_context_fact_saved' | 'display_name_saved' | 'grocery_item_added' | 'grocery_item_removed' | 'grocery_day_added' | 'water_logged' | 'steps_logged'
   title: string
   rows: { label: string; detail: string; note?: string }[]
   summary?: string

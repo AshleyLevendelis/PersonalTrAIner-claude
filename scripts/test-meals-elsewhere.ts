@@ -279,7 +279,7 @@ function main() {
     check('the list skips a meal cooked for him before it reads the meal\'s foods', skipAt > 0 && linesAt > 0 && skipAt < linesAt, [skipAt, linesAt])
     check('...counts it', /if \(isCookedElsewhere\(option\)\) \{ cookedElsewhere\+\+; continue \}/.test(loop))
     check('...and hands the count back', /return \{[^}]*\bcookedElsewhere\b[^}]*\}/.test(loop))
-    check('the list builds its week from the same shape as the tab', /serveDates\(\{ dates: run, pools, targets, softLikedFoods, shape, pinsByDate, keepHeldSizes \}\)/.test(code))
+    check('the list builds its week from the same shape as the tab', /serveDates\(\{ dates: run, pools, targets, softLikedFoods, shape, pinsByDate, keepHeldSizes(?:, targetsFor)? \}\)/.test(code))
     // What the list would total, from the week itself: an estimate's foods are left out, a plan dish's are counted.
     const estimate: PoolOption = { ...pools.lunch![0], name: 'Canteen curry', tags: [ELSEWHERE_TAG] }
     const shopped = (chosen: PoolOption[]) => chosen.filter(o => !isCookedElsewhere(o)).reduce((n, o) => n + o.ingredients.length, 0)

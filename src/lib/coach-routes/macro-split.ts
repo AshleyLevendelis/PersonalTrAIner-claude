@@ -66,11 +66,12 @@ export function asksExactSplitFigure(userSaid: string): boolean {
   const bare = new RegExp(String.raw`\b${macro}\s+(?:to|at|=|:)\s*(\d+)\b(?!\s*(?:minutes?|mins?|hours?|hrs?|am|pm|o'?clock|in the|days?|weeks?|months?|meals?|times?|sets?|reps?|eggs?|shakes?|bars?|scoops?|servings?|portions?))`).exec(t)
   return !!bare && Number(bare[1]) >= 20
 }
-export function planMacroSplit(profile: UserProfile, said: string): MacroSplitPlan {
+/** `today`: the app's date, so a maintenance-break day's card quotes that day's figures (the lead's review, 11 Dec 2026). */
+export function planMacroSplit(profile: UserProfile, said: string, today?: string): MacroSplitPlan {
   const preset = readMacroPreset(said)
   if (preset === null) return { ok: false, reason: MACRO_SPLIT_REFUSALS.which }
   if (preset === 'custom') return { ok: false, reason: MACRO_SPLIT_REFUSALS.custom }
-  const before = getMacroDerivation(profile)
+  const before = getMacroDerivation(profile, { today })
   if (!before) return { ok: false, reason: MACRO_SPLIT_REFUSALS.noTargets }
   if (!before.splitApplies) return { ok: false, reason: CONDITIONING_SPLIT_REASON }
   const label = MACRO_SPLIT_PRESET_VALUES[preset].label
@@ -78,7 +79,7 @@ export function planMacroSplit(profile: UserProfile, said: string): MacroSplitPl
 
   const values = presetSplitFor(preset, profile)
   const patch = { macro_split_preset: preset, macro_protein_per_kg: values.proteinPerKg, macro_fat_percent: values.fatPercent }
-  const after = getMacroDerivation({ ...profile, ...patch })
+  const after = getMacroDerivation({ ...profile, ...patch }, { today })
   if (!after) return { ok: false, reason: MACRO_SPLIT_REFUSALS.noTargets }
   const g = (n: number) => `${Math.round(n)} g`
   const rows = (['protein', 'carbs', 'fat'] as const)

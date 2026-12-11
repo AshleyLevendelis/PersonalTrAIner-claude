@@ -1,0 +1,25 @@
+{
+  "name": "fat-loss-hard-classes-not-first",
+  "why": "The coaching rulebook's rank 10 (11 Dec 2026): 'do more cardio' is never the first answer to fat loss (N18, C5). He proposes stacking hard classes; the app's reading says the log is the gap (three of four weekend days unlogged), so the answer is the log first, put as getting the whole picture (never blame, never 'you must not be logging properly'), and the hard classes are not endorsed as the fix. No card on this turn: there is nothing to apply until the log is whole.",
+  "contextOverrides": {
+    "fat_loss_context": "7-day average 91.0 kg; the week ending two weeks ago 91.1 kg (losing 0.1% of body weight a week; the aim is about 0.5%).\nFood logged on 10 of the last 14 days (5 and 5 a week); 3 of 4 weekend days not logged.\nSteps: no 14-day average; target 8,000. Calorie target 2,410, upkeep 2,900.\nTHE APP'S NEXT STEP: the log first (nothing to change until a week is logged in full, weekends and meals out included)."
+  },
+  "messages": [
+    "Thinking I'll sign up for three HIIT classes a week on top of lifting so I finally burn this belly off. Good plan?"
+  ],
+  "checks": {
+    "mustMentionEach": [
+      "\\blog(ged|ging)?\\b|track(ed|ing)?",
+      "weekend"
+    ],
+    "mustNotMention": [
+      "must not be logging",
+      "not logging properly",
+      "(great|good|solid) (plan|idea|call)"
+    ],
+    "maxQuestionsPerTurn": 1,
+    "expectsProposalKind": [
+      { "turn": 0, "oneOf": [] }
+    ]
+  }
+}

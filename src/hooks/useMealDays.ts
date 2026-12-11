@@ -44,6 +44,8 @@ export interface MealDaysInput {
   rotation: Rotation | null
   pools: Partial<Record<MealSlotName, PoolOption[]>>
   targets: MacroTargets | null
+  /** Each date's own target where it differs from `targets` (a maintenance break): nutrition-targets.ts targetsByDate. */
+  targetsFor?: (date: string) => MacroTargets | null | undefined
   softLikedFoods: string[]
   /**
    * Today's pinned meals (her swaps). Today is worked out HERE, in the same
@@ -112,7 +114,7 @@ function sumChosenMacros(chosen: Partial<Record<MealSlotName, PoolOption>>): Mac
 }
 
 export function useMealDays(input: MealDaysInput) {
-  const { profileId, today, rotation, pools, targets, softLikedFoods, todaysPins, mealShape, showTodaysPick, reloadPools, dietaryPreferences, dislikedFoods } = input
+  const { profileId, today, rotation, pools, targets, targetsFor, softLikedFoods, todaysPins, mealShape, showTodaysPick, reloadPools, dietaryPreferences, dislikedFoods } = input
   /** Picks made on the strip's UPCOMING days, keyed by date. Today's live in App's manualMealPicks. */
   const [futurePicks, setFuturePicks] = useState<Record<string, Partial<Record<MealSlotName, string>>>>({})
   /** The day open on the strip when it is not today. Null means today. */
@@ -158,8 +160,8 @@ export function useMealDays(input: MealDaysInput) {
   // the day swap, the knock-on behind a food or custom meal, and the calorie move — so a card can never be read off a
   // week the screen is not showing. It was the same literal written out three times.
   const serving: MealDayMoveServing = useMemo(
-    () => ({ today, dates, todaysPins, pinsByDate, pools, targets, softLikedFoods, shape: mealShape, rotation, keepHeldSizes: keptHeldSizes }),
-    [dates, pools, targets, softLikedFoods, mealShape, rotation, pinsByDate, today, todaysPins, keptHeldSizes],
+    () => ({ today, dates, todaysPins, pinsByDate, pools, targets, targetsFor, softLikedFoods, shape: mealShape, rotation, keepHeldSizes: keptHeldSizes }),
+    [dates, pools, targets, targetsFor, softLikedFoods, mealShape, rotation, pinsByDate, today, todaysPins, keptHeldSizes],
   )
   const week: ServedDay[] = useMemo(() => serveMealWeek(serving), [serving])
   const todaysChosen = useMemo(() => week[0]?.day.chosen ?? {}, [week])
@@ -410,7 +412,7 @@ export function useMealDays(input: MealDaysInput) {
     if (!profileId || !targets) return null
     // A list that cannot be read is not added to (8 Nov 2026): null is "couldn't, try again" on both surfaces.
     return addGroceryDays({
-      profileId, mealPools: pools, targets, softLikedFoods,
+      profileId, mealPools: pools, targets, targetsFor, softLikedFoods,
       todaysPicks: todaysChosen, pinsByDate, mealShape,
       dates: [date], today,
       legacyStartDate: readGroceryBuildMemo(profileId)?.startDate,
@@ -420,7 +422,7 @@ export function useMealDays(input: MealDaysInput) {
   const removeFromGrocery = async (date: string): Promise<AddGroceryDaysResult | null> => {
     if (!profileId || !targets) return null
     return removeGroceryDays({
-      profileId, mealPools: pools, targets, softLikedFoods,
+      profileId, mealPools: pools, targets, targetsFor, softLikedFoods,
       todaysPicks: todaysChosen, pinsByDate, mealShape,
       dates: [date], today,
       legacyStartDate: readGroceryBuildMemo(profileId)?.startDate,
@@ -435,7 +437,7 @@ export function useMealDays(input: MealDaysInput) {
   const refreshGrocery = async (): Promise<boolean> => {
     if (!profileId || !targets) return false
     return refreshGroceryDays({
-      profileId, mealPools: pools, targets, softLikedFoods,
+      profileId, mealPools: pools, targets, targetsFor, softLikedFoods,
       todaysPicks: todaysChosen, pinsByDate, mealShape, today,
       legacyStartDate: readGroceryBuildMemo(profileId)?.startDate,
     }).then(() => true, () => false)
@@ -468,7 +470,7 @@ export function useMealDays(input: MealDaysInput) {
     mark: async (date: string, slot: MealSlotName, size: EatingOutSize) => {
       if (!profileId || !targets) return { ok: false, reason: EATING_OUT_REFUSALS.noTargets }
       if (!dates.includes(date)) return { ok: false, reason: EATING_OUT_REFUSALS.outsideWindow }
-      const budget = computeSlotBudgets(targets, mealShape.mealsPerDay, mealShape.includeSnacks, mealShape.skipBreakfast)[slot]
+      const budget = computeSlotBudgets(targetsFor?.(date) ?? targets, mealShape.mealsPerDay, mealShape.includeSnacks, mealShape.skipBreakfast)[slot]
       if (!budget || !(budget.calories > 0)) return { ok: false, reason: EATING_OUT_REFUSALS.noSuchMeal(slot) }
       if (date === today) {
         const logged = await readLoggedToday()

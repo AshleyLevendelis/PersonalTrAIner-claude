@@ -108,12 +108,14 @@ export interface WeekViewDay {
  * and its meals; a meal opens that day on the strip, where everything it can do lives. "Shop the whole week" opens
  * the shopping list on its 7-day choice.
  */
-export function NutritionWeekView({ days, today, targets, onOpenDay, onShopWeek, weekLine = null }: {
+export function NutritionWeekView({ days, today, targets: weekTargets, targetsFor, onOpenDay, onShopWeek, weekLine = null }: {
   days: WeekViewDay[]
   /** The week so far, Monday to yesterday, as eaten (slice 4d), or null when nothing finished is logged yet. */
   weekLine?: string | null
   today: string
   targets: MacroTargets | null
+  /** Each date's own target where a maintenance break covers some of the week (nutrition-targets.ts targetsByDate). */
+  targetsFor?: (date: string) => MacroTargets | null | undefined
   /** Closes the week and opens that day on the strip. */
   onOpenDay: (date: string) => void
   onShopWeek: () => void
@@ -126,6 +128,7 @@ export function NutritionWeekView({ days, today, targets, onOpenDay, onShopWeek,
   // number: both are left out of the mean, never counted as 0 kcal (the lead's review, 11 Dec 2026), and the line says
   // how many days it is over.
   const plannedDays = days.filter(d => !isFreestyleDay(d.chosen) && d.totals.calories > 0)
+  const targets = weekTargets
   const planned = targets && showNumbers ? gradeWeek(plannedDays.map(d => d.totals), targets) : null
   return (
     <div className="flex flex-col gap-2" data-testid="nutrition-week">
@@ -141,6 +144,8 @@ export function NutritionWeekView({ days, today, targets, onOpenDay, onShopWeek,
         const isToday = day.date === today
         const isOpen = open === day.date
         const slots = SLOT_ORDER.filter(s => day.chosen[s])
+        // That date's own target (a maintenance break day is sized and graded to maintenance).
+        const targets = targetsFor?.(day.date) ?? weekTargets
         const verdict = targets && showNumbers ? dayLineFor(day.chosen, day.totals, targets) : null
         const band = targets && showNumbers ? dayBandFor(day.chosen, day.totals, targets) : null
         const label = isToday ? 'Today' : `${weekdayShort(day.date)} ${dayOfMonth(day.date)}`
