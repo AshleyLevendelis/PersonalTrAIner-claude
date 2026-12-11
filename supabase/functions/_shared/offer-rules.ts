@@ -100,6 +100,9 @@ export const COACH_ACTIONS: Record<string, CoachAction> = {
   propose_eating_out: { family: 'meals', screen: 'screen', card: 'propose_eating_out', rule: none('one meal on one day; the size is asked by the app') },
   propose_meal_rebalance: { family: 'meals', screen: 'screen', card: 'propose_meal_rebalance', rule: none('the app asks how much before the card') },
   propose_meal_top_up: { family: 'meals', screen: 'screen', card: 'propose_meal_top_up', rule: none('offered off the app\'s own short-pool verdict') },
+  // A FAT-LOSS STEP (11 Dec 2026, the coaching rulebook's rank 10): offered off the app's own trend reading
+  // (fat-loss-trend.ts), never his words alone; the coach's server refuses it on a health or eating-very-little turn.
+  propose_fat_loss_change: { family: 'meals', screen: 'screen', card: 'propose_fat_loss_change', rule: none('offered off the app\'s own trend reading; refused on a health or eating-very-little turn (fat-loss-silence.ts)') },
   propose_plan_pause: { family: 'plan', screen: 'screen', card: 'propose_plan_pause', rule: none('a pause asked for or offered after a red flag; resume is one tap') },
   propose_plan_restart: { family: 'plan', screen: 'screen', card: 'propose_plan_restart', rule: none('offered only after a long break the app measured') },
   propose_exercise_swap: { family: 'exercise', screen: 'screen', card: 'propose_exercise_swap', rule: none('the card offers Just today or Whole block; he picks the scope') },

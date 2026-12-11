@@ -53,7 +53,7 @@ const m = resolveBodyMetrics(withSport)!
 const plainTdee = staticTDEEFor(base, m), sportTdee = staticTDEEFor(withSport, m)
 check('the day\'s burn rises by the week\'s sport energy over seven days (952 / 7 = 136)', sportTdee - plainTdee === 136, sportTdee - plainTdee)
 const a = getStaticDailyMacros(base)!, b = getStaticDailyMacros(withSport)!
-const expected = applyGoalAdjustment(sportTdee, 'hypertrophy', 'female') - applyGoalAdjustment(plainTdee, 'hypertrophy', 'female')
+const expected = applyGoalAdjustment(sportTdee, 'hypertrophy', m) - applyGoalAdjustment(plainTdee, 'hypertrophy', m)
 check('the calorie target rises by that, after the goal\'s own adjustment', Math.abs((b.calories - a.calories) - expected) <= 12 && b.calories > a.calories, [a.calories, b.calories, expected])
 check('...and it is the number the app uses (one number, every day)', computeTargets(withSport)!.calories === b.calories)
 const der = getMacroDerivation(withSport)!

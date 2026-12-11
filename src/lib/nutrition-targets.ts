@@ -32,6 +32,8 @@ import { weighInStanding, isBackfilled, heldWeighInOn, startingWeightCorrection,
 export interface ComputeTargetsOptions {
   /** Latest daily_metrics weigh-in, if any — overrides profile.weight_kg. */
   latestWeightKg?: number | null
+  /** The date a maintenance break is placed against; the app's today when absent. */
+  today?: string
 }
 
 function effectiveProfile(profile: UserProfile, latestWeightKg?: number | null): UserProfile {
@@ -54,10 +56,11 @@ function effectiveProfile(profile: UserProfile, latestWeightKg?: number | null):
  * missing value; none of them substitute a figure.
  */
 export function computeTargets(profile: UserProfile, opts: ComputeTargetsOptions = {}): MacroTargets | null {
+  // A MAINTENANCE BREAK IS A RUN OF DATES (calorie-adjustment.ts), so the targets are read on the app's own today.
   // ONE SET OF NUMBERS FOR EVERY DAY (his ruling 25 Nov 2026, "Take it out"): the day-by-day "Dynamic CSCS" mode is
   // gone. It cycled today's targets only while the meals, the week and the shopping list planned every day to them,
   // and for lifting and fat loss the week's total and the protein are what count. A stored mode is read as Standard.
-  return getStaticDailyMacros(effectiveProfile(profile, opts.latestWeightKg))
+  return getStaticDailyMacros(effectiveProfile(profile, opts.latestWeightKg), { today: opts.today ?? targetsToday(profile.id) })
 }
 
 /**

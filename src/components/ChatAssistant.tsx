@@ -104,6 +104,7 @@ import { oneLiftWeightAsk, oneLiftWeightReply } from '@/lib/one-lift-weight'
 import { asksHowMuch } from '@/lib/meal-addition'
 import { buildMealMoveProposal, type MealMovePayload } from '@/lib/meal-move'
 import type { MealRefit } from '@/lib/meal-refit'
+import { fatLossContext, fatLossLine, optionLabel, FAT_LOSS_NOTHING_TO_CHANGE, type FatLossReading, type FatLossController, type FatLossOption, type FatLossUndoRecord } from '@/lib/fat-loss-trend'
 import type { TopUpOutcome, TopUpPlan } from '@/lib/meal-top-up'
 import { emptyMealsForCoach } from '@/lib/empty-meal'
 import type { MealDayMoveArgs, MealDayMovePayload, MealDayMoveResult } from '@/lib/meal-day-move'
@@ -508,6 +509,13 @@ interface ChatAssistantProps {
    * the offer was already turned down.
    */
   mealRefit?: MealRefit | null
+  /**
+   * FAT LOSS STALLING (11 Dec 2026, fat-loss-trend.ts): the app's one reading of his trend, the same one Nutrition's
+   * offer shows, and the one Apply / Undo both surfaces write through. The coach is told the reading as data each turn
+   * and its card can only offer what the reading offers.
+   */
+  fatLossTrend?: FatLossReading | null
+  fatLoss?: FatLossController
   /** The one write path, shared with the screen's own Resize button. Reports what actually landed so the receipt can say so. */
   onMealRefitConfirm?: () => Promise<{ updated: number; failed: number } | null>
   /**
@@ -680,7 +688,7 @@ const FOOD_OFFER_KINDS = new Set(['propose_meal_swap', 'propose_meal_addition', 
 /** How long a cleared chat can be put back (the app's other Undo lines use ten seconds or more). */
 const CLEAR_UNDO_MS = 10_000
 
-export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAdaptations = [], onAdaptationsChanged, onEndAdaptation, onPlanInvalidated, onProfileAnswerUndone, kitController = null, macros, exercisePlan, mesocycle, planCreatedAt, mealPlan, exerciseExclusions, latestWeightKg, targetWeightKg, onPlanUpdate, onLogsUpdated, onWeightLogged, onMesocycleUpdated, onProfileChanged, onGoalMealsNeedRebuild, mealRefit = null, onMealRefitConfirm, mealTopUp = null, emptyMeals = [], onMealTopUpStart, onMealTopUpConfirm, onRestartPlan, onPlanPause, onMealDayMovePlan, onMealDayMoveConfirm, onMealDayMoveUndo, onMealRebalance, onEatingOut, onMealKnockOn, onMealKnockOnMove, onMealSwapApplied, upcomingMeals, onUpcomingMealPickApplied, onMealOptionsChanged, onAddMealDayToGrocery, onRemoveMealDayFromGrocery, onFindMoreMealOptions, memoryFacts, memoryGoals, memoryContextFacts, onMemoryChanged, onOpenProfile, groceryItems, onGroceryChanged, onOpenGrocery, onWaterChanged, onStepsChanged, onOpenExercise, onOpenDashboard, dataVersion = 0, onAttentionChange, chatVisible = false, revealSpeed = DEFAULT_REVEAL_SPEED, pendingLoadSuggestions, headerAction, mealsElsewhere, freestyle, onMacroSplitChange, chosenMeals }: ChatAssistantProps) {
+export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAdaptations = [], onAdaptationsChanged, onEndAdaptation, onPlanInvalidated, onProfileAnswerUndone, kitController = null, macros, exercisePlan, mesocycle, planCreatedAt, mealPlan, exerciseExclusions, latestWeightKg, targetWeightKg, onPlanUpdate, onLogsUpdated, onWeightLogged, onMesocycleUpdated, onProfileChanged, onGoalMealsNeedRebuild, mealRefit = null, onMealRefitConfirm, fatLossTrend = null, fatLoss, mealTopUp = null, emptyMeals = [], onMealTopUpStart, onMealTopUpConfirm, onRestartPlan, onPlanPause, onMealDayMovePlan, onMealDayMoveConfirm, onMealDayMoveUndo, onMealRebalance, onEatingOut, onMealKnockOn, onMealKnockOnMove, onMealSwapApplied, upcomingMeals, onUpcomingMealPickApplied, onMealOptionsChanged, onAddMealDayToGrocery, onRemoveMealDayFromGrocery, onFindMoreMealOptions, memoryFacts, memoryGoals, memoryContextFacts, onMemoryChanged, onOpenProfile, groceryItems, onGroceryChanged, onOpenGrocery, onWaterChanged, onStepsChanged, onOpenExercise, onOpenDashboard, dataVersion = 0, onAttentionChange, chatVisible = false, revealSpeed = DEFAULT_REVEAL_SPEED, pendingLoadSuggestions, headerAction, mealsElsewhere, freestyle, onMacroSplitChange, chosenMeals }: ChatAssistantProps) {
   // "Show numbers" off (slice 4b): no calorie figure in the chat's own pills or cards (QA, 14 Nov 2026).
   const showNumbers = useShowNumbers()
   // NL logging (§3) writes through the SAME frozen session identity +
@@ -2808,6 +2816,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       cardio_log_history: cardioLogHistory,
       heart_rate_context: heartContext,
       sleep_context: sleepContext,
+      // THE FAT-LOSS TREND, the app's own reading (fat-loss-trend.ts): data only, never advice; absent when there is none.
+      fat_loss_context: fatLossTrend ? fatLossContext(fatLossTrend) : null,
       // Proactive material (same Dashboard aggregator, see the
       // `proactiveData` effect above) — specific-or-silent by construction:
       // each field is only ever set when there's something real to report,
@@ -3555,6 +3565,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     if (pendingAction.kind === 'propose_circuit_log') return 'Want me to log this workout?'
     if (pendingAction.kind === 'propose_cardio_log') return 'Want me to log that?'
     if (pendingAction.kind === 'propose_eating_out') return 'Want me to mark that meal as eating out?'
+    if (pendingAction.kind === 'propose_fat_loss_change') return 'Want me to make that change?'
     if (pendingAction.kind === 'propose_session_move') return 'Want me to move that session?'
     const intentVerb = INTENT_PROPOSAL_VERB[pendingAction.kind]
     if (intentVerb) return `Want me to ${intentVerb} **${rows[0].after}**?`
@@ -6524,6 +6535,42 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack',
   }
 
+  /**
+   * THE CARD FOR A FAT-LOSS CHANGE (11 Dec 2026). Nothing comes from the model but the choice: the reading, the trim,
+   * the step target and the break's dates are the app's (fat-loss-trend.ts), the ones Nutrition's offer shows, so the
+   * coach cannot offer a change the screen would not. With no reading, or a choice the reading does not offer, no card:
+   * the app's own line instead (the log first, or what it does offer).
+   */
+  const buildFatLossProposal = (rawArgs: Record<string, unknown>): { ok: true; scopeKey: string; preconditions: Record<string, unknown>; payload: Record<string, unknown>; diff: import('@/lib/pending-actions-store').ProposalDiff } | { ok: false; refusal: string } => {
+    const r = fatLossTrend
+    if (!r) return { ok: false, refusal: FAT_LOSS_NOTHING_TO_CHANGE }
+    if (r.options.length === 0) return { ok: false, refusal: fatLossLine(r) }
+    // The coach says "more" for calories added back (a word, not an internal name, in its instructions).
+    const said = typeof rawArgs.choice === 'string' ? rawArgs.choice : ''
+    const choice = said === 'more' ? 'add_back' : said
+    const option = r.options.find(o => o.kind === choice) ?? (r.options.length === 1 ? r.options[0] : null)
+    if (!option) return { ok: false, refusal: fatLossLine(r) }
+    const n = (v: number) => Math.round(v).toLocaleString('en-GB')
+    const row = option.kind === 'steps'
+      ? { field: 'Daily steps', before: `${n(r.stepTarget)}`, after: `${n(option.stepTarget ?? 0)}`, note: r.stepsBaseline != null ? `your 14-day average is ${n(r.stepsBaseline)}` : undefined }
+      : option.kind === 'break'
+        ? { field: 'Daily calories', before: `${n(r.targetKcal)} kcal`, after: `${n(r.upkeepKcal)} kcal`, note: `maintenance until ${option.breakUntil}, then back` }
+        : { field: 'Daily calories', before: `${n(r.targetKcal)} kcal`, after: `${n(r.targetKcal + (option.kind === 'add_back' ? 1 : -1) * (option.kcal ?? 0))} kcal` }
+    return {
+      ok: true,
+      scopeKey: `${profile.id}:propose_fat_loss_change:${r.today}:${option.kind}`,
+      preconditions: { today: r.today, step: r.step },
+      payload: { option, today: r.today },
+      diff: {
+        lead: ask(optionLabel(option).toLowerCase()),
+        rows: [row],
+        unchanged: option.kind === 'steps' ? ['Your calories and meals.'] : ['Your meals: their amounts follow the new target.'],
+        rationale: typeof rawArgs.origin_verbatim_quote === 'string' ? rawArgs.origin_verbatim_quote : undefined,
+        reversible: true,
+      },
+    }
+  }
+
   const buildMealRefitProposal = (rawArgs: Record<string, unknown>): {
     scopeKey: string
     preconditions: Record<string, unknown>
@@ -8355,6 +8402,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
             refusal = moved.ask ? rebalanceAskText(moved.reason, moved.ask) : moved.reason
           }
         }
+      } else if (result.proposal.kind === 'propose_fat_loss_change') {
+        const fl = buildFatLossProposal(result.proposal.rawArgs ?? {})
+        if (fl.ok) built = { scopeKey: fl.scopeKey, preconditions: fl.preconditions, payload: fl.payload, diff: fl.diff }
+        else refusal = fl.refusal
       } else if (result.proposal.kind === 'propose_meal_refit') {
         const refit = buildMealRefitProposal(result.proposal.rawArgs ?? {})
         if (refit) built = { scopeKey: refit.scopeKey, preconditions: refit.preconditions, payload: refit.payload, diff: refit.diff }
@@ -9862,6 +9913,14 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       // the sheet's own function.
       if (ok) receipt = { ...receipt, previousPicks: Object.fromEntries(payload.legs.map(l => [l.slot, picksBefore[l.slot] ?? null])) }
       undoToken = ok ? row.id : undefined
+    } else if (row.kind === 'propose_fat_loss_change') {
+      // ONE WRITE PATH FOR BOTH SURFACES: Nutrition's buttons call this same controller (App's fatLossController).
+      const payload = row.payload as unknown as { option: FatLossOption }
+      const r = fatLoss ? await fatLoss.apply(payload.option) : { ok: false as const, reason: didNotSave('The change') }
+      receipt = r.ok ? { landed: [r.line], failed: [], fatLossRecord: r.record } : { landed: [], failed: [{ op: 'propose_fat_loss_change', error: r.reason }] }
+      title = r.ok ? RECEIPTS['propose_fat_loss_change'].done : RECEIPTS['propose_fat_loss_change'].failed
+      rows = r.ok ? [{ label: optionLabel(payload.option), detail: r.line }] : []
+      undoToken = r.ok ? row.id : undefined
     } else if (row.kind === 'propose_meal_refit') {
       // ONE WRITE PATH FOR BOTH SURFACES. The Nutrition tab's own Resize
       // button calls exactly this function; the coach does not have a second
@@ -11156,6 +11215,11 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         const undone = await undoRestDay(profile.id, row.payload as unknown as RestDayPayload)
         onLogsUpdated?.()
         if (!undone) return { refused: RECEIPTS_UNDONE.failed, keep: true }
+      } else if (row.kind === 'propose_fat_loss_change') {
+        // The screen's own Undo: only while the change is still what this card wrote.
+        const record = row.result?.fatLossRecord as FatLossUndoRecord | undefined
+        const back = record && fatLoss ? await fatLoss.undo(record) : { ok: false as const, reason: RECEIPTS_UNDONE.failed }
+        if (!back.ok) return { refused: back.reason, keep: false }
       } else if (row.kind === 'propose_eating_out') {
         // Puts back the meal it showed before (kept on the receipt), through the function the screen's Undo calls.
         const payload = row.payload as unknown as { date: string; slot: MealSlotName }

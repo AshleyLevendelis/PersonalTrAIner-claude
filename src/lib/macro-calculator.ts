@@ -1,6 +1,7 @@
 import { sportKcalPerWeek, sportSessionKcal, SPORT_SESSION_MINUTES } from './setup-sports'
 import { nutritionGoalOf } from './health-conditions'
 import { activityDays } from './concurrent-activity'
+import { activeAdjustment } from './calorie-adjustment'
 import type {
   UserProfile,
   MacroTargets,
@@ -123,51 +124,78 @@ export function sportFuelNote(profile: Pick<UserProfile, 'concurrent_activities'
 }
 
 /**
- * Sex-differentiated minimum-calorie rail (M0): the old flat 1200 floor was
- * the standard FEMALE guideline applied to everyone; sustained sub-1500
- * intakes for males risk inadequate micronutrient coverage under the same
- * guidance the 1200 figure comes from.
+ * THE FAT-LOSS TARGET (11 Dec 2026, the coaching rulebook's rank 18, N1 and N3; a CSCS call delegated to us, basis in
+ * BACKLOG). It REPLACES "20% of maintenance, capped at 500 kcal, never under 1,200 (women) or 1,500 (men)".
+ *
+ * The RATE is the rule: the deficit aims at about 0.5% of body weight a week (N3's default; Garthe 2011 found slower
+ * loss kept more lean mass than faster), worked out with the usual 7,700 kcal a kilo as a STARTING estimate only (N1:
+ * the weight trend corrects it, fat-loss-trend.ts). It is held to at most a quarter of maintenance (N1's -10 to -25%),
+ * and never past 1% of body weight a week (N3's ceiling), trims included.
+ *
+ * Then the FLOORS (N1, app defaults for adults): never below the person's estimated resting needs (BMR), and never
+ * below 1,400 kcal for a woman or 1,800 for a man without a professional's supervision. A floor never lifts a fat-loss
+ * target ABOVE maintenance: where upkeep is under the floor, the target is upkeep, with no deficit (measured before
+ * this: a sedentary 75-year-old woman of 45 kg was set 1,201 kcal against an upkeep of 1,120, a surplus on a fat-loss
+ * goal). No deficit at all below a healthy BMI of 18.5 (N3) or under 18 (N1, S1).
+ *
+ * MEASURED on 1,080 bodies (scripts/measure-fat-loss-targets.ts): before, 210 targets sat below BMR and 293 below
+ * 1,400/1,800; after, none.
  */
-function calorieFloor(gender: 'male' | 'female'): number {
-  return gender === 'male' ? 1500 : 1200
+export const FAT_LOSS_RATE_PER_WEEK = 0.005
+export const FAT_LOSS_RATE_CEILING_PER_WEEK = 0.01
+export const FAT_LOSS_MAX_SHARE_OF_UPKEEP = 0.25
+/** The usual energy in a kilo of body weight lost: a starting estimate only (Hall & Chow 2011: it overstates loss over time). */
+export const KCAL_PER_KG_LOST = 7700
+/** The lowest intake the app sets without a professional's supervision (rulebook N1). */
+export const MIN_INTAKE_KCAL: Record<'male' | 'female', number> = { female: 1400, male: 1800 }
+export const HEALTHY_BMI_FLOOR = 18.5
+export const ADULT_AGE = 18
+
+/** What held a fat-loss target where it is, or null when the rate alone set it. */
+export type TargetFloorKind = 'bmr' | 'minimum' | 'upkeep' | 'bmi' | 'age'
+
+export interface FatLossTarget {
+  /** The day's calorie target before the macro split re-derives it from grams. */
+  target: number
+  /** Maintenance minus the target (0 when no deficit is set). */
+  deficit: number
+  floor: TargetFloorKind | null
+  /** The figure the floor held the target at (the target itself when a floor binds). */
+  floorKcal: number | null
+}
+
+/** The fat-loss deficit's kcal a day for a rate (a share of body weight a week). */
+export function kcalForWeeklyRate(weightKg: number, rate: number): number {
+  return Math.round((weightKg * rate * KCAL_PER_KG_LOST) / 7)
 }
 
 /**
- * The fat-loss cut, as a SHARE of maintenance rather than a flat number,
- * capped so nobody's deficit is deeper than it was before.
- *
- * A flat 500 kcal is the same arithmetic for everyone and therefore a very
- * different diet for everyone. MEASURED across a realistic sweep of bodies:
- * a 45kg woman training moderately was cut 28% below maintenance and a 50kg
- * woman 27% (landing exactly on the 1200 floor), while a 100kg active man was
- * cut 14%. Six of 36 fat-loss profiles exceeded a 25% deficit and every one of
- * them was female — the flat number is simply a bigger share of a smaller
- * TDEE, so the harshness fell entirely on lighter people.
- *
- * 20% is the middle of the commonly-recommended 15-25% band for sustainable
- * fat loss. The 500 CAP is what makes this change safe to ship to people
- * already using the app: nobody's deficit gets deeper, because anyone whose
- * 20% exceeds 500 keeps the 500 they had. Only the people being cut hardest
- * move, and they move toward eating more.
- *
- * The floor still applies underneath both.
+ * The fat-loss target for one body. `trimKcal` is a stall trim in force (fat-loss-trend.ts; negative adds calories
+ * back after loss ran over 1% a week); it is held to the rate ceiling and the floors like everything else.
  */
-export const FAT_LOSS_DEFICIT_FRACTION = 0.20
-export const FAT_LOSS_DEFICIT_CAP_KCAL = 500
+export function fatLossTarget(tdee: number, m: BodyMetrics, opts: { trimKcal?: number } = {}): FatLossTarget {
+  const bmi = m.heightCm > 0 ? m.weightKg / (m.heightCm / 100) ** 2 : Infinity
+  if (m.age < ADULT_AGE) return { target: tdee, deficit: 0, floor: 'age', floorKcal: tdee }
+  if (bmi < HEALTHY_BMI_FLOOR) return { target: tdee, deficit: 0, floor: 'bmi', floorKcal: tdee }
+  const base = Math.min(kcalForWeeklyRate(m.weightKg, FAT_LOSS_RATE_PER_WEEK), Math.round(tdee * FAT_LOSS_MAX_SHARE_OF_UPKEEP))
+  const wanted = Math.max(0, Math.min(base + Math.round(opts.trimKcal ?? 0), kcalForWeeklyRate(m.weightKg, FAT_LOSS_RATE_CEILING_PER_WEEK)))
+  const bmr = computeBMR(m)
+  const lowest = Math.max(bmr, MIN_INTAKE_KCAL[m.gender])
+  const target = tdee - wanted
+  if (target >= lowest) return { target, deficit: wanted, floor: null, floorKcal: null }
+  if (lowest >= tdee) return { target: tdee, deficit: 0, floor: 'upkeep', floorKcal: tdee }
+  return { target: lowest, deficit: tdee - lowest, floor: bmr >= MIN_INTAKE_KCAL[m.gender] ? 'bmr' : 'minimum', floorKcal: lowest }
+}
 
 /**
- * Exported so `test:fat-loss-deficit` can call the real thing. It used to be
- * private and the gate re-implemented the arithmetic beside it from the two
- * constants — which meant the gate proved its own copy correct and would have
- * stayed green through any mutation of this function. Caught by mutation-
- * testing the gate itself.
+ * Exported so `test:fat-loss-deficit` can call the real thing (it used to be private and the gate re-implemented its
+ * arithmetic, green through any mutation). The body is needed for fat loss: the rate is a share of body weight and the
+ * floors read resting needs, sex, age and BMI.
  */
-export function applyGoalAdjustment(tdee: number, goal: FitnessGoal, gender: 'male' | 'female'): number {
+export function applyGoalAdjustment(tdee: number, goal: FitnessGoal, m: BodyMetrics, opts: { trimKcal?: number } = {}): number {
   switch (goal) {
-    case 'fat_loss': {
-      const deficit = Math.min(FAT_LOSS_DEFICIT_CAP_KCAL, Math.round(tdee * FAT_LOSS_DEFICIT_FRACTION))
-      return Math.max(calorieFloor(gender), tdee - deficit)
-    }
+    case 'fat_loss':
+      return fatLossTarget(tdee, m, opts).target
     case 'hypertrophy':
       // NOT scaled, deliberately: Ashley's ruling covered the fat-loss cut
       // only. The same disproportion exists here (+300 is 17% of a 45kg
@@ -179,6 +207,7 @@ export function applyGoalAdjustment(tdee: number, goal: FitnessGoal, gender: 'ma
       return tdee
   }
 }
+
 
 // ---------------------------------------------------------------------------
 // USER-ADJUSTABLE MACRO SPLIT (macro-accuracy round, Part 2)
@@ -296,9 +325,25 @@ export function computeMacroSplitTargets(weightKg: number, calorieTarget: number
   return { calories: protein * 4 + carbs * 4 + fat * 9, protein, carbs, fat, clampedFatFloor, clampedCarbFloor }
 }
 
-function computeStaticMacros(profile: UserProfile, m: BodyMetrics): MacroTargets {
+/** Options every target read takes: the local date a maintenance break is placed against (none: no break applies). */
+export interface TargetReadOptions { today?: string | null }
+
+/**
+ * The day's calorie target from the goal, before the split: fat loss through `fatLossTarget` with any stall trim or
+ * maintenance break in force (calorie-adjustment.ts), read on a fat-loss goal only.
+ */
+function goalCalories(profile: UserProfile, m: BodyMetrics, tdee: number, opts: TargetReadOptions): { kcal: number; fatLoss: FatLossTarget | null; onBreak: boolean } {
+  const goal = nutritionGoalOf(profile)
+  if (goal !== 'fat_loss') return { kcal: applyGoalAdjustment(tdee, goal, m), fatLoss: null, onBreak: false }
+  const adj = activeAdjustment((profile as { calorie_adjustment?: unknown }).calorie_adjustment, opts.today)
+  if (adj.onBreak) return { kcal: tdee, fatLoss: null, onBreak: true }
+  const fatLoss = fatLossTarget(tdee, m, { trimKcal: adj.trimKcal })
+  return { kcal: fatLoss.target, fatLoss, onBreak: false }
+}
+
+function computeStaticMacros(profile: UserProfile, m: BodyMetrics, opts: TargetReadOptions = {}): MacroTargets {
   const tdee = staticTDEEFor(profile, m)
-  const calorieTarget = applyGoalAdjustment(tdee, nutritionGoalOf(profile), m.gender)
+  const calorieTarget = goalCalories(profile, m, tdee, opts).kcal
 
   // The calories field is always recomputed from the FINAL macros (M0) —
   // the old code returned the
@@ -323,9 +368,9 @@ function computeStaticMacros(profile: UserProfile, m: BodyMetrics): MacroTargets
 }
 
 /** Null when any body metric is missing: the caller renders an absence, never a number from a guessed weight. */
-export function getStaticDailyMacros(profile: UserProfile): MacroTargets | null {
+export function getStaticDailyMacros(profile: UserProfile, opts: TargetReadOptions = {}): MacroTargets | null {
   const m = resolveBodyMetrics(profile)
-  return m ? computeStaticMacros(profile, m) : null
+  return m ? computeStaticMacros(profile, m, opts) : null
 }
 
 export interface MacroDerivation {
@@ -342,6 +387,16 @@ export interface MacroDerivation {
   splitApplies: boolean
   /** The weight the per-kilo grams were worked out from; equals the bodyweight up to a BMI of 30. */
   referenceWeightKg: number
+  /** The goal's own calorie target, before the split re-derives calories from grams. */
+  goalTargetKcal: number
+  /** On a fat-loss goal: what held the target, or null when the rate alone set it. */
+  floor: { kind: TargetFloorKind; kcal: number } | null
+  /** On a fat-loss goal: the weekly loss the STARTING deficit aims at (no trim), as a share of body weight (0.005 = 0.5%). */
+  aimedRatePerWeek: number | null
+  /** On a fat-loss goal: the stall trim in force (kcal a day, positive is fewer), 0 when none. */
+  trimKcal: number
+  /** A maintenance break is running today. */
+  onBreak: boolean
 }
 
 /**
@@ -353,22 +408,33 @@ export interface MacroDerivation {
  * numbers come from" independent of which method's weekly schedule is
  * currently selected below it.
  */
-export function getMacroDerivation(profile: UserProfile): MacroDerivation | null {
+export function getMacroDerivation(profile: UserProfile, opts: TargetReadOptions = {}): MacroDerivation | null {
   const m = resolveBodyMetrics(profile)
   if (!m) return null
   const bmr = computeBMR(m)
   const tdee = staticTDEEFor(profile, m)
-  const target = computeStaticMacros(profile, m)
+  const target = computeStaticMacros(profile, m, opts)
+  const goalRead = goalCalories(profile, m, tdee, opts)
+  const fl = goalRead.fatLoss
   const surplusKcal = target.calories - tdee
   // The goal the numbers were worked out from (pregnancy counts fat loss and muscle gain as maintenance, 15 Nov 2026).
   const goal = nutritionGoalOf(profile)
   const surplusLabel =
     goal !== profile.fitness_goal ? 'Maintenance while pregnant'
+    : goalRead.onBreak ? 'Maintenance break'
     : goal === 'fat_loss' ? 'Fat-loss deficit'
     : goal === 'hypertrophy' ? 'Hypertrophy surplus'
     : goal === 'conditioning' ? 'Conditioning adjustment'
     : 'Maintenance adjustment'
   const splitApplies = goal !== 'conditioning'
   const split = splitApplies ? getProfileMacroSplit(profile) : DEFAULT_MACRO_SPLIT
-  return { bmr, tdee, surplusKcal, surplusLabel, target, split, splitApplies, referenceWeightKg: nutritionReferenceWeightKg(m.weightKg, m.heightCm) }
+  return {
+    bmr, tdee, surplusKcal, surplusLabel, target, split, splitApplies, referenceWeightKg: nutritionReferenceWeightKg(m.weightKg, m.heightCm),
+    goalTargetKcal: goalRead.kcal,
+    floor: fl && fl.floor ? { kind: fl.floor, kcal: fl.floorKcal ?? fl.target } : null,
+    // The STARTING pace, before any trim (a trim is said on its own line where the targets are explained).
+    aimedRatePerWeek: fl ? Math.round((fatLossTarget(tdee, m).deficit * 7) / KCAL_PER_KG_LOST / m.weightKg * 10000) / 10000 : null,
+    trimKcal: fl ? activeAdjustment((profile as { calorie_adjustment?: unknown }).calorie_adjustment, opts.today).trimKcal : 0,
+    onBreak: goalRead.onBreak,
+  }
 }

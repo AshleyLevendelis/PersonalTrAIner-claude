@@ -106,7 +106,7 @@ const TARGET_FIELDS: ReadonlyArray<{ key: keyof MacroTargets; label: string; uni
  * visible — the sentence still reads perfectly. Any phrasebook line that
  * ASSERTS WHY should take the why from the caller that knows it.
  */
-export type TargetMoveCause = 'weigh_in' | 'goal' | 'settings' | 'unknown'
+export type TargetMoveCause = 'weigh_in' | 'goal' | 'settings' | 'fat_loss_change' | 'unknown'
 
 const CAUSE_CLAUSE: Record<TargetMoveCause, string> = {
   // Named in the person's own terms, never the field that changed. "Recent"
@@ -118,6 +118,8 @@ const CAUSE_CLAUSE: Record<TargetMoveCause, string> = {
   // here, and naming them individually would be a list nobody reads. It still
   // says a CHANGE caused it rather than implying the app moved on its own.
   settings: "now you've changed your details",
+  // A fat-loss change he tapped yes to (fat-loss-trend.ts): a trim, a maintenance break, or calories added back.
+  fat_loss_change: 'with the change you said yes to',
   // A COLD START KNOWS NOTHING, and must not guess. restoreSession compares
   // today's targets against the last stored snapshot, which could have moved
   // for any reason, on any day, possibly on another device. Every other clause
@@ -1185,6 +1187,31 @@ export const STILL_ON_THIS_DEVICE = 'Still saved on this device, but not in your
  * reference weight differs from his bodyweight (macro-calculator.ts nutritionReferenceWeightKg). The reason is said as
  * a fact about protein, never as a remark about him.
  */
+/**
+ * WHERE A FAT-LOSS TARGET WAS HELD, AND WHY (11 Dec 2026, the coaching rulebook's N1 and N3; macro-calculator.ts
+ * fatLossTarget). Said plainly where the targets are explained, only when a floor binds; with none, the pace the
+ * deficit aims at and that the weight trend checks it. Facts about the app's rule, never a remark about him.
+ */
+export function targetFloorLine(
+  floor: { kind: 'bmr' | 'minimum' | 'upkeep' | 'bmi' | 'age'; kcal: number } | null,
+  gender: 'male' | 'female' | null | undefined,
+  aimedRatePerWeek: number | null,
+  weightKg: number | null | undefined,
+): string | null {
+  const n = (v: number) => Math.round(v).toLocaleString('en-GB')
+  const lowest = gender === 'male' ? '1,800 kcal for men' : '1,400 kcal for women'
+  if (floor?.kind === 'bmr') return `Held at ${n(floor.kcal)} kcal, your resting burn: the app never sets a fat-loss target below it without a professional's supervision.`
+  if (floor?.kind === 'minimum') return `Held at ${n(floor.kcal)} kcal, the lowest the app sets (${lowest}) without a professional's supervision.`
+  if (floor?.kind === 'upkeep') return `No deficit: any cut would go below ${lowest} or your resting burn, the lowest the app sets without a professional's supervision, so your target is your upkeep.`
+  if (floor?.kind === 'bmi') return 'No deficit: your weight is already under the healthy range for your height, so your target is your upkeep.'
+  if (floor?.kind === 'age') return 'No deficit under 18: your target is your upkeep.'
+  if (aimedRatePerWeek && aimedRatePerWeek > 0 && weightKg && weightKg > 0) {
+    const kg = Math.round(aimedRatePerWeek * weightKg * 10) / 10
+    return `Set to lose about ${kg} kg a week (${(Math.round(aimedRatePerWeek * 1000) / 10).toFixed(1)}% of your weight), a starting estimate: after two weeks of weigh-ins the app checks it against your trend.`
+  }
+  return null
+}
+
 export function referenceWeightLine(referenceKg: number): string {
   return `Protein and fat are worked out from ${Math.round(referenceKg)} kg rather than your full weight, because protein needs follow muscle, not total weight.`
 }
@@ -1500,6 +1527,7 @@ export const RECEIPTS: Record<string, ReceiptTitles> = {
   propose_meal_food_resize: { done: 'Resized', failed: "I couldn't change the amount" },
   propose_custom_meal: { done: 'Saved', failed: "I couldn't save that meal" },
   propose_meal_refit: { done: 'Resized', failed: "I couldn't resize your meals" },
+  propose_fat_loss_change: { done: 'Changed', failed: "I couldn't make that change" },
   propose_meal_top_up: { done: 'Added', failed: "I couldn't add more meals" },
   propose_plan_restart: { done: 'Plan started again', failed: "I couldn't start your plan again" },
   propose_plan_pause: { done: 'Done', failed: "I couldn't change your plan's pause" },

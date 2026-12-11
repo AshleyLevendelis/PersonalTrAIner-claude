@@ -37,6 +37,8 @@ import { onOpenRequest, takeOpenRequest } from '@/lib/open-request'
 import { calculateCalories, getActiveMesocycleWeek } from '@/lib/calculations'
 import { computeBMR, staticTDEEFor, resolveBodyMetrics } from '@/lib/macro-calculator'
 import { computeTargets, getLatestWeightKg, getEffectiveTargetWeightKg, snapshotTargetsIfChanged, anchorTargetsAtSignUp, retargetAfterWeighIn, correctStartingWeight } from '@/lib/nutrition-targets'
+import { isFatLossDeclined, declineFatLoss, type FatLossReading } from '@/lib/fat-loss-trend'
+import { loadFatLossTrend, makeFatLossController } from '@/lib/fat-loss-store'
 import { describeGoalProximity, isGoalProximityDismissed, dismissGoalProximity } from '@/lib/goal-proximity'
 import { upsertDailyMetric } from '@/lib/daily-tracking'
 import { currentAge, todayLocal } from '@/lib/body-units'
@@ -920,6 +922,37 @@ function App() {
   const [devOverrideDay, setDevOverrideDay] = useState<string | null>(null)
   const [devBypassLocks, setDevBypassLocks] = useState(false)
   const [logsVersion, setLogsVersion] = useState(0)
+
+  // ---------------------------------------------------------------------
+  // FAT LOSS STALLING (11 Dec 2026, the coaching rulebook's rank 10; fat-loss-trend.ts). The app reads the trend ONCE
+  // here and hands the same reading to Nutrition's one-line offer and to the coach, so the two cannot disagree (the
+  // meal-refit pattern). Read again when anything it depends on moves: the profile's adjustment, goal or pause, the
+  // weight the targets follow, a log written anywhere (logsVersion), or a change applied here.
+  // ---------------------------------------------------------------------
+  const [fatLossTrend, setFatLossTrend] = useState<FatLossReading | null>(null)
+  const profileRef = useRef(profile)
+  profileRef.current = profile
+  const [fatLossTick, setFatLossTick] = useState(0)
+  const fatLossKey = profile ? JSON.stringify([profile.id, profile.fitness_goal, profile.health_conditions ?? null, profile.plan_paused_since ?? null, profile.calorie_adjustment ?? null, profile.daily_step_target ?? null, profile.age, profile.height_cm, targetWeightAnchorKg ?? profile.weight_kg]) : null
+  useEffect(() => {
+    if (isRestoring || !profile?.id || !fatLossKey) { setFatLossTrend(null); return }
+    let cancelled = false
+    void loadFatLossTrend(profile, targetWeightAnchorKg ?? profile.weight_kg, Date.now()).then(reading => { if (!cancelled) setFatLossTrend(reading) })
+    return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isRestoring, fatLossKey, logsVersion, fatLossTick])
+  /** What Nutrition shows: a reading he has not turned down this week (the decline is keyed on the step). */
+  const fatLossOffer = fatLossTrend && profile?.id && !isFatLossDeclined(profile.id, fatLossTrend) ? fatLossTrend : null
+
+  /** Apply and Undo (fat-loss-store.ts), the one controller Nutrition's buttons and the coach's card both write through. */
+  const fatLossController = makeFatLossController({
+    profile: () => profileRef.current,
+    patch: patch => handleProfilePatched(patch),
+    weightKg: () => targetWeightAnchorKg ?? profileRef.current?.weight_kg,
+    changed: () => setFatLossTick(t => t + 1),
+  })
+  const handleFatLossDecline = () => { if (profile?.id && fatLossTrend) declineFatLoss(profile.id, fatLossTrend); setFatLossTick(t => t + 1) }
+
   /**
    * Bumped when the coach logs steps from chat, so Home's Steps cell re-reads
    * instead of sitting on the number it loaded on mount. (Was the Exercise
@@ -1030,10 +1063,12 @@ function App() {
   // — correct on the day and silently wrong the moment anybody reorders this
   // array, with no test able to see it. Naming the keys makes the position
   // derived rather than remembered.
+  // A FAT-LOSS CHANGE HE SAID YES TO (11 Dec 2026, calorie-adjustment.ts) moves the target too. It is an object, so
+  // it is compared as JSON: String() of any object is "[object Object]" and would never see it change.
   const MACRO_INPUT_KEYS = ['weight_kg', 'age', 'height_cm', 'gender',
-    'activity_level', 'fitness_goal'] as const
+    'activity_level', 'fitness_goal', 'calorie_adjustment'] as const
   const macroInputs = profile
-    ? MACRO_INPUT_KEYS.map(k => String(profile[k] ?? '')).join('|')
+    ? MACRO_INPUT_KEYS.map(k => k === 'calorie_adjustment' ? JSON.stringify(profile[k] ?? null) : String(profile[k] ?? '')).join('|')
     : null
   const lastMacroInputsRef = useRef<string | null>(null)
   useEffect(() => {
@@ -1079,7 +1114,7 @@ function App() {
     // happened, and its rebuild covers the rest anyway. Same precedence
     // detectPlanInvalidation uses for the same reason.
     const cause: TargetMoveCause =
-      changed('fitness_goal') ? 'goal' : changed('weight_kg') ? 'weigh_in' : 'settings'
+      changed('fitness_goal') ? 'goal' : changed('weight_kg') ? 'weigh_in' : changed('calorie_adjustment') ? 'fat_loss_change' : 'settings'
     if (profile.id) {
       const profileId = profile.id
       if (!anchorUnknownRef.current) snapshotTargetsIfChanged(profileId, profile, targets, targetWeightAnchorKg).then(result => {
@@ -3855,6 +3890,9 @@ function App() {
               onFindMoreOptions={handleFindMoreMealOptions}
               onRegenerateAllMeals={handleRegenerateAllMeals}
               mealsRegeneratingAll={mealActions.regeneratingAll}
+              fatLossTrend={fatLossOffer}
+              fatLoss={fatLossController}
+              onFatLossDecline={handleFatLossDecline}
               mealRefit={mealRefitOffer}
               mealRefitBusy={mealRefitBusy}
               mealRefitError={mealRefitError}
@@ -3952,6 +3990,8 @@ function App() {
               onGoalMealsNeedRebuild={handleRegenerateAllMeals}
               mealRefit={mealRefitOffer}
               onMealRefitConfirm={handleMealRefitConfirm}
+              fatLossTrend={fatLossTrend}
+              fatLoss={fatLossController}
               onMealSwapApplied={handleMealPickApplied}
               upcomingMeals={mealDays.upcoming}
               onUpcomingMealPickApplied={mealDays.applyPick}

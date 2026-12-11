@@ -100,6 +100,8 @@ export interface PendingActionReceipt {
   mealEventId?: string
   /** A move between two meals of a day: each meal's pick before it (null: none, the day's own choice), for Undo. */
   previousPicks?: Record<string, string | null>
+  /** A fat-loss change (fat-loss-trend.ts): what it wrote and what it replaced, for Undo. */
+  fatLossRecord?: import('./fat-loss-trend').FatLossUndoRecord
 }
 
 const PENDING_WINDOW_MINUTES = 10
