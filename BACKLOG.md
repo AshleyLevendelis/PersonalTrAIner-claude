@@ -2,6 +2,21 @@
 
 Newest first. One line each.
 
+- [x] **QA WALK Q3, 11 DEC 2026 (batch 1).** Walked a moved session plus a rebuild in one week, the 2-meal and
+  no-snack shapes through a cross-day swap, and Jo's (home beginner) testing week into week 2, on the whole-app page at
+  390x844. FIXED (`test:qa-walk-q3` 11 checks, 8 mutations caught; `verify:qa-walk-q3` 4 checks, 2 mutations caught):
+  (1) Session history printed a hold's seconds and a carry's metres as bare numbers ("Side Plank 30, 30, 30", a carry
+  "24kg×40"): it now says a session's sets through the shared `formatCompletedSummary`, which carries the unit ("Bodyweight
+  × 30s, 30s, 30s", "24kg × 40 m"), the row's own unit else the catalogue's; an exercise's History tab passes it too. (2)
+  Stored dates were printed as stored: "Upper Pull & Core · 2026-09-17" on What happened, "2026-09-17" on an exercise's
+  History, the strength chart's axis and the didn't-save list; all through day-labels now, held by a scan of every
+  component. CHECKED, NO DEFECT: Thursday moved to Saturday, then a change of days rebuilt the week: Saturday keeps the
+  owed session, Thursday shows the moved-away ring (his "Keep it, still owed"); a dinner swapped across days on 3 meals
+  with no snack, and on breakfast + dinner, keeps the other meals or names the leftovers chain. ROUTED (B4): an all-Easy
+  testing set (shrugs 10 kg x 15) is not raised in week 2 though the finish card promised 12 kg; an all-Hard one (curls
+  6 kg x 12) is given more reps at the same weight; the finish card's NEXT SESSION says "today starts at"; in the
+  testing week "stay at 8 kg" leaves set 2's reps blank (his "Copy the last set" reads source 'carried' only); a band
+  row shows a kg box with BW.
 - [x] **QA WALK Q2, 11 DEC 2026 (batch 2).** FIXED, gated in `test:qa-walk-q2` (47 checks): (7) "Log food or a drink"
   offered chicken breast as three chips of one 120 g piece (38 foods name a piece two or three ways): one chip per
   weight, the selected name kept, costing unchanged. (8) A knee niggle on 16 Sep (the app's clock) read "Easing off

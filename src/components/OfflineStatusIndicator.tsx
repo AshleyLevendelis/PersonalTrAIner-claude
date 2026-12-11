@@ -10,6 +10,7 @@ import {
 } from '@/lib/queue-health'
 import { STILL_ON_THIS_DEVICE, waitingToSend } from '@/lib/coach-voice'
 import { hasKeptPlanWeeks, subscribeKeptPlanWeeks } from '@/lib/mesocycle-persistence'
+import { shortDate } from '@/lib/day-labels'
 
 // ---------------------------------------------------------------------------
 // THE COLOURS ARE THE THEME'S OWN — H20, 9 Oct 2026.
@@ -122,7 +123,7 @@ export function OfflineStatusIndicator() {
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-medium text-foreground truncate">{item.label}</span>
-                    {item.date && <span className="text-[0.625rem] text-foreground/75 shrink-0">{item.date}</span>}
+                    {item.date && <span className="text-[0.625rem] text-foreground/75 shrink-0">{shortDate(item.date.slice(0, 10))}</span>}
                   </div>
                   {/* Which queue it came from, because "500 ml" and "Chest Dips
                       · set 3" in one list need saying apart. */}

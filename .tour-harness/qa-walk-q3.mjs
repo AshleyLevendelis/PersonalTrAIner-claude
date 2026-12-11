@@ -1,0 +1,60 @@
+// ---------------------------------------------------------------------------
+// verify:qa-walk-q3 — QA WALKER Q3's DEFECTS, ON THE WHOLE APP (app-boot.html, 390x844), 11 Dec 2026.
+//
+// Jo, the home beginner, the day after her plan began: a session logged with a 30-second Side Plank, then Session
+// history and What happened for Friday.
+//   [1] Session history said the plank as "30, 30, 30" (seconds with no unit).
+//   [2] What happened Friday? said "Squat ... · 2026-09-18".
+// INPUTS only: who she is (the persona), which day it is, the sets she logs.
+// ---------------------------------------------------------------------------
+import { startDriver } from './driver-kit.mjs'
+
+const { ev, check, wait, go, clickAt, until, finish, shoot } = await startDriver({ port: 9931, page: 'app-boot.html', name: 'qa-walk-q3', timeoutMs: 180_000 })
+
+const HELPERS = `
+  window.card = n => document.querySelector('[data-exercise-name="' + n + '"]')
+  window.setv = (el, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })) }
+  1`
+await go('&persona=home-beginner&plan-today&clear-storage')
+await until(() => ev(`!!document.querySelector('[data-testid="home-so-far"]')`), Boolean)
+await ev(`window.__setToday('2026-09-17', '09:00'); document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('focus')); 1`)
+await wait(1500)
+await ev(`location.hash = '#/tab/exercise'; 1`)
+await until(() => ev(`[...document.querySelectorAll('button')].some(b => /^Start session/.test(b.innerText))`), Boolean)
+await ev(HELPERS)
+await clickAt(`[...document.querySelectorAll('button')].find(b => /^Start session/.test(b.innerText))`)
+await wait(1000)
+
+// The day's hold, found by the property (a lift prescribed in seconds), never by its name.
+const hold = await ev(`[...document.querySelectorAll('[data-exercise-name]')].map(e => e.dataset.exerciseName).find(n => /\\d+-\\d+s\\b/.test(card(n).innerText))`)
+check('the case binds: today holds a lift prescribed in seconds', !!hold, hold)
+// Open it and tick its sets as they come (the boxes' own 30 s).
+await clickAt(`card(${JSON.stringify(hold)}).querySelector('[role=button]')`)
+await wait(800)
+for (let k = 1; k <= 3; k++) {
+  await ev(`(() => { const b = [...card(${JSON.stringify(hold)}).querySelectorAll('button')].find(b => b.getAttribute('aria-label') === 'Save set ${k}'); if (b) b.click(); return !!b })()`)
+  await wait(900)
+}
+await clickAt(`[...document.querySelectorAll('button')].find(b => /More options/.test(b.getAttribute('aria-label') || ''))`)
+await wait(600)
+await clickAt(`[...document.querySelectorAll('[role=menuitem]')].find(b => /Session history/.test(b.innerText))`)
+await until(() => ev(`[...document.querySelectorAll('[role=dialog] button')].some(b => /Thursday 17 Sep/.test(b.innerText))`), Boolean)
+await clickAt(`[...document.querySelectorAll('[role=dialog] button')].find(b => /Thursday 17 Sep/.test(b.innerText))`)
+const line = await until(() => ev(`(() => { const p = [...document.querySelectorAll('[role=dialog] p')].find(p => p.innerText.startsWith(${JSON.stringify(hold)})); return p ? p.innerText : null })()`), Boolean)
+await shoot('qa-walk-q3-history')
+check('[1] Session history says the hold in seconds ("… × 30s, 30s, 30s")', /× 30s, 30s, 30s$/.test(line ?? ''), line)
+await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); 1`)
+await wait(600)
+
+// [2] Tomorrow's What happened sheet names the date in words.
+await clickAt(`[...document.querySelectorAll('button')].find(b => /FRI/.test(b.innerText) && /18/.test(b.innerText))`)
+await wait(800)
+await clickAt(`[...document.querySelectorAll('button')].find(b => /More options/.test(b.getAttribute('aria-label') || ''))`)
+await wait(600)
+await clickAt(`[...document.querySelectorAll('[role=menuitem]')].find(b => /What happened/.test(b.innerText))`)
+const desc = await until(() => ev(`document.querySelector('[data-testid="what-happened-sheet"] p')?.innerText ?? null`), Boolean)
+await shoot('qa-walk-q3-what-happened')
+check('[2] What happened Friday? names the day as "Fri 18 Sep"', /· Fri 18 Sep$/.test(desc ?? ''), desc)
+check('...never as it is stored', !/\d{4}-\d{2}-\d{2}/.test(desc ?? ''), desc)
+
+await finish('verify:qa-walk-q3: Session history and What happened say what he would say')
