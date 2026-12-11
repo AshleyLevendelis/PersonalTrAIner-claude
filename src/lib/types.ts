@@ -606,6 +606,8 @@ export interface PlannedActivity {
    * which also reads a protocol written into `activity`; absent, the session is minutes and effort as before.
    */
   rounds?: { rounds: number; workSeconds: number; restSeconds: number }
+  /** HE put this session on the day (the coach's cardio card, on his yes): an update to the latest version keeps it (plan-update.ts). */
+  placed_by_person?: boolean
 }
 
 export interface WorkoutDay {

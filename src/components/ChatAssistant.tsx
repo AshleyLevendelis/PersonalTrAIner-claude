@@ -6654,7 +6654,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       ok: true,
       scopeKey: `${profile.id}:propose_plan_update:${t.fromDate}`,
       preconditions: { fromWeek: t.fromWeek, fromDate: t.fromDate },
-      payload: { seedKey: t.seedKey, fromWeek: t.fromWeek },
+      payload: { seedKey: t.seedKey, fromWeek: t.fromWeek, fromDate: t.fromDate, planCreatedAt: planCreatedAt ?? profile.created_at },
       diff: {
         lead: ask('update your plan to the latest version'),
         rows: [{ field: 'Plan', before: 'Built with an older version', after: 'The latest version, from today' }],

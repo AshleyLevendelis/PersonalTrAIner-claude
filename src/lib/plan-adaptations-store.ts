@@ -85,13 +85,18 @@ export async function createPlanAdaptation(input: CreatePlanAdaptationInput): Pr
 }
 
 export async function getActiveAdaptations(profileId: string): Promise<PlanAdaptationRow[]> {
+  return (await getActiveAdaptationsChecked(profileId)).rows
+}
+
+/** The same read, saying whether it failed: the plan update never rebuilds without a running ease-off it could not read. */
+export async function getActiveAdaptationsChecked(profileId: string): Promise<{ rows: PlanAdaptationRow[]; failed: boolean }> {
   const { data, error } = await supabase
     .from('plan_adaptations')
     .select('*')
     .eq('profile_id', profileId)
     .eq('status', 'active')
-  if (error || !data) return []
-  return data as PlanAdaptationRow[]
+  if (error || !data) return { rows: [], failed: true }
+  return { rows: data as PlanAdaptationRow[], failed: false }
 }
 
 /**

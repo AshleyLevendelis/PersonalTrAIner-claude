@@ -2,6 +2,36 @@
 
 Newest first. One line each.
 
+- [x] **"UPDATE MY PLAN", THE LEAD'S REVIEW OF 26fc5da, 11 DEC 2026 (Builder U5), R1-R6, rulings the lead's (CSCS) and his
+  16 Nov "same exercises all block; main lifts for the whole plan".** R1 THE STAMP: every road other than a new plan,
+  a restart and the update saved unstamped days, so a current plan was offered the update after any change. FIXED BY
+  THE READ RULE, not by stamping in each writer: a day without a stamp reads as its PLAN (the highest stamp anywhere in
+  it), else 1 (`plan-version.ts`). Every road splices today's generator output or copies days into a plan, so none has
+  to know about versions; a plan saved before versions has no stamp and reads 1. DEVIATION, said to the lead: he asked
+  for the GENERATOR to stamp; the generator is in B4's file and stamping fresh days would have changed every other
+  rebuild's "what changed" comparisons (stamp-only diffs), so the read rule was chosen; the update stamps only the days
+  it rebuilt. Gate: eleven roads driven on a stamped plan (rebuilds, injury, weight basis, ease-off, swap, ban, add to
+  a rest row, remove, move, re-price, an inserted cardio row), none offered, plus every file that SAVES the plan listed
+  with its reason, read off a grep, so a new saver fails until classified. R2 SAME LIFTS (plan sent to the lead
+  first): after the road builds the new shape, his main lift goes back into the main slot of every day ahead, and for
+  the rest of this block each fresh slot takes his exercise with the same movement (then tier); a NEW one only where
+  none of his fits, named on the card; a lift banned or no longer in his pool (an injury, his kit, a running ease-off in
+  the weeks it covers) is not carried; an earned weight comes with his lift (same reps, never a deload). From the next
+  block the plan's own rotation. R3: `loadPlanEditContext` gained `readFailed` (moves and running changes read through
+  new error-reporting variants; every other caller unchanged); plan, Apply and Undo say "Couldn't check your plan
+  right now. Try again in a moment." and write nothing. R4: the card names a session that becomes a cardio day,
+  cardio added or removed; a session he added and a cardio session he put on a day (`placed_by_person`, set by the
+  coach's cardio card) are kept; the rebuild's "sessions that move" line comes back where it says more than the shape
+  line. R5: a fresh week stands in for his only with the same deload flag (`pickFreshWeek`, an opt-in on the shared
+  road), and his deload, testing-week and week-in-block flags are put back; nothing offered while paused (his pause
+  or her due date) or in the testing week. R6: `offerStillHolds` case (the coach's card is stale on another day or once
+  the plan is current), Apply refuses a trial from another day, the Undo and its line live in the controller (survives
+  a tab switch, one slot), "Not now" kept on the phone until the version changes, the trial cached per day and plan,
+  "no weeks left" typed. "Up to date" is by version over the days the update may change (not trained, not owed).
+  CHECKS: `test:plan-update` 86 checks, 27 mutations all caught (three only after their fixtures were made to bind:
+  older stamps behind him, the week-in-block of a re-matched deload, a placed session on a day the new plan also
+  fills). `verify:plan-update` 22 checks (the Undo after a trip to Home, "Not now" after reopening), 3 new mutations, all caught.
+  `test:bundle` total 4084 -> 4092 on a measured 4087. NOT DONE: the Profile row and the why-sheet line (B4's files).
 - [x] **"UPDATE MY PLAN TO THE LATEST VERSION", 11 DEC 2026 (Builder U5), his words "yes add the update my plan button".**
   A saved plan keeps the shape it was built with, so he never got the engine's improvements (Builder B4's fewer
   exercises at three sets, the sized warm-up, shorter low-recovery weeks) without New Plan, which loses his place. Now:

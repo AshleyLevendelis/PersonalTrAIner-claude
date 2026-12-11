@@ -444,7 +444,7 @@ export function ExerciseTab({
       {/* Loaded only when there is something to show: an older plan, or an update still in its Undo window. */}
       {planUpdate && (planUpdate.outdated || planUpdate.canUndo()) && (
         <Suspense fallback={null}>
-          <PlanUpdateLine planUpdate={planUpdate} mesocycle={mesocycle} className="mb-3" />
+          <PlanUpdateLine planUpdate={planUpdate} mesocycle={mesocycle} profileId={profileId} className="mb-3" />
         </Suspense>
       )}
       <TodayPanel

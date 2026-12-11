@@ -1,48 +1,60 @@
 import { useEffect, useRef, useState } from 'react'
 import { PLAN_UPDATE_WORDS, type PlanUpdateTrial } from '@/lib/plan-update'
-import type { PlanUpdateController } from '@/lib/plan-version'
+import { PLAN_ENGINE_VERSION, type PlanUpdateController } from '@/lib/plan-version'
 import type { MesocycleWeek } from '@/lib/types'
 
 // ---------------------------------------------------------------------------
 // "UPDATE MY PLAN TO THE LATEST VERSION" on the screen (plan-update.ts; his "yes add the update my plan button",
 // 11 Dec 2026). Two shapes, one component, one controller:
-//   line  the Exercise tab: a quiet one-line offer, drawn ONLY when the plan is older AND the trial shows something
-//         would change. Never applied unasked.
+//   line  the Exercise tab: a quiet one-line offer, drawn ONLY when the plan is older AND the trial is an offer. Never
+//         applied unasked. "Not now" is remembered on this phone until the version changes.
 //   row   Profile, Training ("Update my plan"): always there; a tap runs the trial, and an up-to-date plan says so.
 // Tapping opens the card, read off the trial: what changes, his place, what stays, Apply / Not now. After Apply one
-// line says so, with an Undo for as long as the controller allows it (ten minutes, while the plan is as it left it).
+// line says so, with an Undo, for as long as the CONTROLLER keeps it (ten minutes, while the plan is as it left it):
+// the line is read from the controller, so it survives a change of tab and agrees with the coach's card.
 // ---------------------------------------------------------------------------
 
 interface PlanUpdateLineProps {
   planUpdate: PlanUpdateController | null | undefined
-  /** The plan the controller was built from: a new plan runs a new trial. */
+  /** The plan the controller was built from: a new plan asks the (cached) trial again. */
   mesocycle?: MesocycleWeek[]
+  profileId?: string
   variant?: 'line' | 'row'
   className?: string
 }
 
-export function PlanUpdateLine({ planUpdate, mesocycle, variant = 'line', className }: PlanUpdateLineProps) {
+const dismissKey = (profileId: string | undefined) => `fitplan_plan_update_not_now:${profileId ?? 'anon'}`
+function dismissedForThisVersion(profileId: string | undefined): boolean {
+  try { return localStorage.getItem(dismissKey(profileId)) === String(PLAN_ENGINE_VERSION) } catch { return false }
+}
+function rememberNotNow(profileId: string | undefined): void {
+  try { localStorage.setItem(dismissKey(profileId), String(PLAN_ENGINE_VERSION)) } catch { /* this phone keeps nothing */ }
+}
+
+export function PlanUpdateLine({ planUpdate, mesocycle, profileId, variant = 'line', className }: PlanUpdateLineProps) {
   const [trial, setTrial] = useState<PlanUpdateTrial | null>(null)
   const [open, setOpen] = useState(false)
-  const [dismissed, setDismissed] = useState(false)
+  const [dismissed, setDismissed] = useState(() => variant === 'line' && dismissedForThisVersion(profileId))
   const [busy, setBusy] = useState<null | 'plan' | 'apply' | 'undo'>(null)
-  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null)
+  const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null)
   const latest = useRef(planUpdate)
   latest.current = planUpdate
   const outdated = !!planUpdate?.outdated
 
-  // THE LINE ASKS THE TRIAL FIRST: an older plan whose rebuild would change nothing is not offered anything.
+  // THE LINE ASKS THE TRIAL FIRST (the controller works it out once a day per plan): an older plan whose trial is not
+  // an offer is not offered anything.
   useEffect(() => {
-    if (variant !== 'line' || !outdated) { setTrial(null); return }
+    if (variant !== 'line' || !outdated || dismissed) { setTrial(null); return }
     let cancelled = false
     void latest.current?.plan().then(t => { if (!cancelled) setTrial(t) })
     return () => { cancelled = true }
-  }, [variant, outdated, mesocycle])
+  }, [variant, outdated, dismissed, mesocycle])
 
   if (!planUpdate) return null
 
+  const applied = planUpdate.lastApplied()
   const openCard = async () => {
-    setResult(null)
+    setSaid(null)
     setOpen(true)
     if (trial && variant === 'line') return
     setBusy('plan')
@@ -52,21 +64,18 @@ export function PlanUpdateLine({ planUpdate, mesocycle, variant = 'line', classN
     setBusy('apply')
     try {
       const r = await planUpdate.confirm(seedKey)
-      setResult(r)
+      setSaid(r.ok ? null : r)
       if (r.ok) { setOpen(false); setTrial(null) }
     } finally { setBusy(null) }
   }
   const undo = async () => {
     setBusy('undo')
-    try {
-      const r = await planUpdate.undo()
-      setResult(r)
-    } finally { setBusy(null) }
+    try { setSaid(await planUpdate.undo()) } finally { setBusy(null) }
   }
 
   const offer = trial?.kind === 'offer' ? trial : null
   const showLine = variant === 'row' || (offer && !dismissed)
-  if (!showLine && !result) return null
+  if (!showLine && !applied && !said) return null
 
   return (
     <div className={className} data-testid={variant === 'row' ? 'plan-update-row' : 'plan-update-line'}>
@@ -106,7 +115,13 @@ export function PlanUpdateLine({ planUpdate, mesocycle, variant = 'line', classN
                 <button type="button" className="min-h-11 rounded-full border border-primary px-4 font-medium text-primary disabled:opacity-50" data-testid="plan-update-apply" disabled={!!busy} onClick={() => void apply(trial.seedKey)}>
                   {busy === 'apply' ? 'Updating…' : PLAN_UPDATE_WORDS.apply}
                 </button>
-                <button type="button" className="min-h-11 rounded-full border border-border px-4 text-muted-foreground disabled:opacity-50" data-testid="plan-update-not-now" disabled={!!busy} onClick={() => { setOpen(false); setDismissed(true) }}>
+                <button
+                  type="button"
+                  className="min-h-11 rounded-full border border-border px-4 text-muted-foreground disabled:opacity-50"
+                  data-testid="plan-update-not-now"
+                  disabled={!!busy}
+                  onClick={() => { setOpen(false); if (variant === 'line') { rememberNotNow(profileId); setDismissed(true) } }}
+                >
                   {PLAN_UPDATE_WORDS.notNow}
                 </button>
               </div>
@@ -115,10 +130,10 @@ export function PlanUpdateLine({ planUpdate, mesocycle, variant = 'line', classN
         </div>
       )}
 
-      {result && (
+      {(applied || said) && (
         <div className="mt-2 flex items-center justify-between gap-3 px-1 text-sm" data-testid="plan-update-result" role="status">
-          <span className={result.ok ? 'text-foreground' : 'text-destructive'}>{result.text}</span>
-          {result.ok && planUpdate.canUndo() && (
+          <span className={said && !said.ok ? 'text-destructive' : 'text-foreground'}>{said?.text ?? applied}</span>
+          {applied && planUpdate.canUndo() && (
             <button type="button" className="min-h-11 shrink-0 px-2 font-medium text-primary disabled:opacity-50" data-testid="plan-update-undo" disabled={!!busy} onClick={() => void undo()}>
               {busy === 'undo' ? 'Undoing…' : 'Undo'}
             </button>

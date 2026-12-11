@@ -1677,6 +1677,7 @@ export async function executeCardioSession(
         recommendedCardio: undefined,
         mobilityFiller: undefined,
         plannedActivity: {
+          placed_by_person: true,
           activity: one.activity,
           duration: one.minutes,
           targetRpe: one.targetRpe,

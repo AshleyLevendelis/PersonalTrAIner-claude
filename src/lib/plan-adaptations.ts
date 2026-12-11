@@ -602,6 +602,12 @@ export async function rebuildAgainstProfile(
    * has no second run to agree with and keeps its existing variety.
    */
   seedKey?: string,
+  /**
+   * WHICH FRESH WEEK STANDS IN FOR AN ORIGINAL ONE. Default: the same index, as every rebuild always has. The plan
+   * update (plan-update.ts) passes a matcher that keeps a deload a deload when the fresh plan's weeks fall differently
+   * (his place in the plan is kept; only the content changes). Opt-in, so no other road changes.
+   */
+  pickFreshWeek?: (original: MesocycleWeek, fresh: MesocycleWeek[], index: number) => MesocycleWeek | undefined,
 ): Promise<MesocycleWeek[]> {
   const targetWeeks = weekNumbers ? new Set(weekNumbers) : null
   const { generateExercisePlan, generateMesocycle, setRandomSource, resetRandomSource } = await import('./exercise-plan')
@@ -656,7 +662,8 @@ export async function rebuildAgainstProfile(
   return Promise.all(mesocycle.map(async (original, i) => {
     if (!wanted(original.week_number)) return original
     const cautiousWeek = cautiousWeeks.has(original.week_number)
-    const week = (cautiousWeek ? cautious : plain)?.[i]
+    const freshPlan = cautiousWeek ? cautious : plain
+    const week = freshPlan ? (pickFreshWeek ? pickFreshWeek(original, freshPlan, i) : freshPlan[i]) : undefined
     if (!week) return original
     const mayChange = (dayName: string) => !context.isProtected(original.week_number, dayName) && !owed(original.week_number, dayName) && !beforeStart(original.week_number, dayName)
     const dayNames = [...new Set([...original.days.map(d => d.day), ...week.days.map(d => d.day)])]

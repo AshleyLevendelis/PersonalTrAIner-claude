@@ -1060,7 +1060,9 @@ console.log('\n3. Nothing has crept back up')
   // MOVED 11 Dec 2026 by the lead, same merge: MEASURED 4065, so 4065 -> 4070.
   // MOVED 11 Dec 2026 by Builder U5, "Update my plan": MEASURED 4079 (+14: the update's own code, 6.6 kB, and its
   // Exercise line, 4 kB, both loaded only when a plan is older; the coach's card, 1.8 kB; 1 kB on the main chunk). 4079 -> 4084.
-  const TOTAL_BUDGET_KB = 4084
+  // MOVED again by Builder U5 on the lead's review (R1-R6: the same lifts kept, failed reads, the cache, the stale check):
+  // MEASURED 4087 (+8, the update's own lazy chunk), so 4087 -> 4092. To be re-measured on the tree merged with B4.
+  const TOTAL_BUDGET_KB = 4092
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

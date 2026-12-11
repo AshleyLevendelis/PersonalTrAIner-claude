@@ -60,7 +60,7 @@ import { repricePrimerSlots } from '@/lib/primer-repair'
 import { placeSavedCompounds } from '@/lib/compound-repair'
 import { snapPlanStart } from '@/lib/plan-week'
 import { buildRestartedPlan } from '@/lib/plan-restart'
-import { makeLazyPlanUpdateController, stampEngineVersion, type PlanUpdateController, type PlanUpdateLanding } from '@/lib/plan-version'
+import { makeLazyPlanUpdateController, stampEngineVersion, type PlanUpdateController, type PlanUpdateMemory } from '@/lib/plan-version'
 import { repriceForCorrectedProfile, repriceableWeekNumbers, describeReprice } from '@/lib/reprice-plan'
 import { type SwapScope } from '@/lib/mesocycle-edit'
 import { swapOnScreen } from '@/lib/screen-swap'
@@ -85,7 +85,7 @@ import { rebuildFromCurrentWeek, detectPlanInvalidation, type PlanInvalidation }
 import { planShape } from '@/lib/plan-shape'
 import { updateProfileField, savePlanPause, markProfileActive, saveMealsElsewhere } from '@/lib/profile-store'
 import { makeMealsElsewhereController } from '@/lib/coach-routes/meals-elsewhere'
-import { setPlanPausedSince, PAUSE_WORDS, setPlanPauseHandler } from '@/lib/plan-pause'
+import { setPlanPausedSince, PAUSE_WORDS, setPlanPauseHandler, isPausedOn } from '@/lib/plan-pause'
 import { SignInScreen } from '@/components/SignInScreen'
 import { WelcomeScreen } from '@/components/WelcomeScreen'
 
@@ -897,7 +897,7 @@ function App() {
    * and undo through this object, so the same request gets the same plan and the same card wherever it was made. The
    * last Apply is remembered here, outside the controller, because a new controller is built on every render.
    */
-  const planUpdateMemory = useRef<{ landing: PlanUpdateLanding | null }>({ landing: null })
+  const planUpdateMemory = useRef<PlanUpdateMemory>({ landing: null })
   const planUpdate: PlanUpdateController | null = profile?.id && mesocycle.length > 0 ? (() => {
     const createdAt = mesocycleCreatedAt ?? profile.created_at
     const now = getAppNow(profile.id)
@@ -905,6 +905,8 @@ function App() {
       profile, mesocycle, planCreatedAt: createdAt, exclusions: effectiveExclusions,
       liveWeek: getActiveMesocycleWeek(createdAt, now, mesocycle.length || 4),
       today: getLocalDateString(now),
+      // A PAUSED PLAN (his pause, or her due date) is offered nothing until it runs again.
+      paused: isPausedOn(getLocalDateString(now), profile.plan_paused_since ?? dueDatePauseSince(profile, getLocalDateString(now))),
       loadContext: () => loadPlanEditContext(profile, mesocycle, createdAt),
       // An EDIT of the live plan: its start date is kept, or live-week detection rewinds to week 1.
       save: weeks => saveMesocycle(profile.id!, weeks, createdAt),

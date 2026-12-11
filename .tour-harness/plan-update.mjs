@@ -91,6 +91,10 @@ check('B5. the weeks ahead are rebuilt to the shorter shape', shapeOf(after) !==
 await rectOf('[data-testid="plan-update-result"]'); await ev('window.scrollTo(0, 0)'); await wait(300)
 await shoot('plan-update-applied')
 
+// THE UNDO LIVES IN THE CONTROLLER (the lead's review R6): away to Home and back, it is still there.
+await ev(`location.hash = '#/tab/home'`); await wait(1200); await ev(`location.hash = '#/tab/exercise'`); await wait(2000)
+check('B6. after a trip to Home and back, the line and its Undo are still there', /Your plan is updated to the latest version\./.test(await text('[data-testid="plan-update-result"]')) && (await has('[data-testid="plan-update-undo"]')))
+
 console.log('\nC. Undo')
 await tap('[data-testid="plan-update-undo"]')
 await until(async () => /back as it was/.test(await text('[data-testid="plan-update-result"]')), 15000)
@@ -100,6 +104,16 @@ check('C2. the saved plan is exactly the plan before the update', JSON.stringify
 check('C3. the offer comes back', await until(() => has('[data-testid="plan-update-line"] [data-testid="plan-update-open"]'), 15000))
 check('C4. the Undo button is gone', !(await has('[data-testid="plan-update-undo"]')))
 await shoot('plan-update-undone')
+
+// "NOT NOW" IS REMEMBERED ON THIS PHONE (R6): tapped, then the app opened again, the line stays away.
+await tap('[data-testid="plan-update-line"] [data-testid="plan-update-open"]')
+await until(() => has('[data-testid="plan-update-not-now"]'), 15000)
+await tap('[data-testid="plan-update-not-now"]')
+await wait(500)
+check('C5. "Not now" closes the offer', !(await has('[data-testid="plan-update-line"] [data-testid="plan-update-open"]')))
+await open('&plan-older')
+await wait(2500)
+check('C6. ...and opening the app again does not offer it (remembered for this version)', !(await has('[data-testid="plan-update-line"] [data-testid="plan-update-open"]')) && (await ev(`Object.keys(localStorage).some(k => k.startsWith('fitplan_plan_update_not_now'))`)))
 
 console.log('\nD. A plan saved by today\'s version')
 await ev(`(() => { try { localStorage.clear() } catch {} })()`)
