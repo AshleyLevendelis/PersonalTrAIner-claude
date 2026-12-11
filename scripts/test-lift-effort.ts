@@ -334,7 +334,10 @@ console.log('\n[R] The held note names the range it judges (his summary, 19 Nov 
   const site = /\.filter\(ex => (!ex\.weight_set_by_user && )?\(ex\.suggested_load_kg != null \|\| ex\.suggested_added_load_kg != null(?: \|\| isBodyweightRepLift\(ex\))?\) && prescribedRepsHigh\(ex\.reps\) != null\b/g
   const only = [...panel.matchAll(site)]
   // NOT WIDENED, PINNED (the review, SHOULD 9): exactly two sites, and exactly one (today's card) skips a weight he set.
-  check('R4. a carry ("40m") or a hold ("30-45s") never reaches the reps note: both call sites ask for a rep prescription', only.length === 2 && only.filter(m => !!m[1]).length === 1, only.map(m => !!m[1]))
+  // RE-ANCHORED 11 Dec 2026 (the QA walker): the finish card's "next session" now asks the card itself
+  // (nextSessionLines -> todaysCardWeights), so there is ONE site, today's card's, and it skips a weight he set.
+  check('R4. a carry ("40m") or a hold ("30-45s") never reaches the reps note: the one call site asks for a rep prescription, and the finish card reads the card',
+    only.length === 1 && !!only[0][1] && /await nextSessionLines\(/.test(panel) && /const card = await todaysCardWeights\(/.test(panel), only.map(m => !!m[1]))
   const { prescribedRepsHigh } = await import('../src/lib/set-plausibility')
   check('R5. ...and that reader says "not reps" for a distance and a time, "18" for 15-18', prescribedRepsHigh('40m') === null && prescribedRepsHigh('30-45s') === null && prescribedRepsHigh('15-18') === 18)
 }

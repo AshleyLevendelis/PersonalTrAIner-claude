@@ -140,7 +140,11 @@ console.log('\nF8. A lift\'s first session opens at no more than the testing wee
   // INPUT: a deload week whose printed weight sits ABOVE the testing price, so only the deload guard keeps it.
   const dl = { ...meso[3], days: [{ ...meso[3].days[0], exercises: [bench(2, 62.5)] }] }
   const deload = await quiet(() => todaysCardWeights({ profileId: 'p1', today: mondayOf(4), liveWeek: 4, workout: dl.days[0], liveWeekPlan: dl.days, mesocycle: meso, planCreatedAt: '2026-09-07T08:00:00Z', currentWeek: dl, profile: male, layoff: NO_LAYOFF } as never))
-  check('F8c. nor in a deload week (the deload\'s own rule stands)', deload.loads[BENCH] == null, deload)
+  // RE-ANCHORED 11 Dec 2026 (sim:users P4): a never-logged lift's deload card had shown the printed deload, heavier than the
+  // week before's first-session card. It is now that price times the deload fraction: lighter than the testing price and
+  // the printed deload, and said as a deload.
+  check('F8c. in a deload week: lighter than the first-session price and the printed deload, said as a deload',
+    deload.loads[BENCH] != null && deload.loads[BENCH] < price && deload.loads[BENCH] < 62.5 && /^Deload week/.test(deload.notes[BENCH]?.note ?? ''), deload)
 }
 
 console.log('\nF11. A session is judged against the sets ITS day prescribed')

@@ -412,7 +412,7 @@ export function cardCtxReader({ today, liveWeekPlan, mesocycle, planCreatedAt, p
  * IS THIS DATE OFF THE PLAN FOR THIS LIFT (the simulator's F6, planSessionSets): its plan day does not hold the lift.
  * One reader, for the card and the summary alike (the lead's review of e6b989f, S8: one rule, one input).
  */
-export function offPlanReader({ today, liveWeekPlan, mesocycle, planCreatedAt }: Pick<CardWeightsInput, 'today' | 'liveWeekPlan' | 'mesocycle' | 'planCreatedAt'>) {
+function offPlanReader({ today, liveWeekPlan, mesocycle, planCreatedAt }: Pick<CardWeightsInput, 'today' | 'liveWeekPlan' | 'mesocycle' | 'planCreatedAt'>) {
   return (name: string) => (date: string): boolean => {
     const then = planDaysForDate(date, today, liveWeekPlan, mesocycle ?? undefined, planCreatedAt ?? undefined)
     // No plan to read is not evidence that a session was off it: unknown reads as the plan's (the old reading).
