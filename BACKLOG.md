@@ -37,10 +37,13 @@ Newest first. One line each.
   engine while its label keeps the old one; bump the version and re-check that case then. The harness's default stored
   plan is now stamped (an input: a plan saved by today's version) so no other driver is offered the update;
   `?plan-older` stores an older one.
-  CHECKS: `test:plan-update` (53 checks; 13 mutations, 12 caught, the 13th equivalent: rebuilding from week 1 instead
+  CHECKS: `test:plan-update` (58 checks; 17 mutations, 16 caught, the 17th equivalent: rebuilding from week 1 instead
   of the live week changes nothing because the from-today date already shields every earlier day);
   `verify:plan-update` (19 checks at 390x844 on the whole app through Apply and Undo, screenshots read; 5 mutations, 4 caught, the 5th showed a redundant guard on the Undo button, now deleted). Needs the
   frontend on merge and the `chat-gemini` deploy for the coach's half.
+  SIZE: split so opening the app pays 1 kB (plan-version.ts: the stamp, "is it older?", the Undo window); the trial,
+  the words and the Exercise line load only when a plan is older or an update is in its Undo window. `test:bundle`'s
+  total moved 4070 -> 4084 kB on a measured 4079 (+14 kB of new code, no duplication); the other three budgets hold.
 - [x] **REPORT ISSUES, THE LEAD'S SECOND REVIEW, 11 DEC 2026 (Builder R1).** The picture masking measured in a REAL capture
   (`verify:tester-shot-mask`: the app's own html-to-image capture on the whole app, decoded and read pixel by pixel)
   FOUND A DEFECT the source checks could not: leaving a private element out of the copy let the rows below move up

@@ -531,7 +531,7 @@ interface ChatAssistantProps {
    */
   onRestartPlan?: () => Promise<string | null>
   /** "Update my plan to the latest version" (plan-update.ts): App's one controller, shared with the Exercise line and Profile. */
-  planUpdate?: import('@/lib/plan-update').PlanUpdateController | null
+  planUpdate?: import('@/lib/plan-version').PlanUpdateController | null
   /** Pause or resume the plan (his "Add a pause"): App's one function, the same Profile's switch calls. Null when done. */
   onPlanPause?: (pause: boolean) => Promise<string | null>
   /**
@@ -6656,7 +6656,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       preconditions: { fromWeek: t.fromWeek, fromDate: t.fromDate },
       payload: { seedKey: t.seedKey, fromWeek: t.fromWeek },
       diff: {
-        lead: t.lead,
+        lead: ask('update your plan to the latest version'),
         rows: [{ field: 'Plan', before: 'Built with an older version', after: 'The latest version, from today' }],
         unchanged: [t.position, t.stays],
         implications: [{ severity: 'info', text: t.why }, ...t.lines.map(text => ({ severity: 'info' as const, text }))],

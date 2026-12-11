@@ -1,6 +1,6 @@
 import { generateExercisePlan, generateMesocycle } from './exercise-plan'
 import type { MesocycleWeek, UserProfile } from './types'
-import { stampEngineVersion } from './plan-update'
+import { stampEngineVersion } from './plan-version'
 
 // ---------------------------------------------------------------------------
 // START THE PLAN AGAIN FROM WEEK 1 (8 Oct 2026; layoff.ts, docs/plans/layoff-handling.md).

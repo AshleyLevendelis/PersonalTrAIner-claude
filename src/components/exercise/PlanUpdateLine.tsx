@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { PLAN_UPDATE_WORDS, type PlanUpdateController, type PlanUpdateTrial } from '@/lib/plan-update'
+import { PLAN_UPDATE_WORDS, type PlanUpdateTrial } from '@/lib/plan-update'
+import type { PlanUpdateController } from '@/lib/plan-version'
 import type { MesocycleWeek } from '@/lib/types'
 
 // ---------------------------------------------------------------------------

@@ -1058,7 +1058,9 @@ console.log('\n3. Nothing has crept back up')
   // MOVED 11 Dec 2026 by Builder U4, same change: MEASURED 4055 on main in a separate worktree, 4060 with it, so
   // 4060 -> 4065.
   // MOVED 11 Dec 2026 by the lead, same merge: MEASURED 4065, so 4065 -> 4070.
-  const TOTAL_BUDGET_KB = 4070
+  // MOVED 11 Dec 2026 by Builder U5, "Update my plan": MEASURED 4079 (+14: the update's own code, 6.6 kB, and its
+  // Exercise line, 4 kB, both loaded only when a plan is older; the coach's card, 1.8 kB; 1 kB on the main chunk). 4079 -> 4084.
+  const TOTAL_BUDGET_KB = 4084
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

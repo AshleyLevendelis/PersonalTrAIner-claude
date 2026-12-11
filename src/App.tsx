@@ -60,7 +60,7 @@ import { repricePrimerSlots } from '@/lib/primer-repair'
 import { placeSavedCompounds } from '@/lib/compound-repair'
 import { snapPlanStart } from '@/lib/plan-week'
 import { buildRestartedPlan } from '@/lib/plan-restart'
-import { makePlanUpdateController, stampEngineVersion, type PlanUpdateController, type PlanUpdateLanding } from '@/lib/plan-update'
+import { makeLazyPlanUpdateController, stampEngineVersion, type PlanUpdateController, type PlanUpdateLanding } from '@/lib/plan-version'
 import { repriceForCorrectedProfile, repriceableWeekNumbers, describeReprice } from '@/lib/reprice-plan'
 import { type SwapScope } from '@/lib/mesocycle-edit'
 import { swapOnScreen } from '@/lib/screen-swap'
@@ -901,7 +901,7 @@ function App() {
   const planUpdate: PlanUpdateController | null = profile?.id && mesocycle.length > 0 ? (() => {
     const createdAt = mesocycleCreatedAt ?? profile.created_at
     const now = getAppNow(profile.id)
-    return makePlanUpdateController({
+    return makeLazyPlanUpdateController({
       profile, mesocycle, planCreatedAt: createdAt, exclusions: effectiveExclusions,
       liveWeek: getActiveMesocycleWeek(createdAt, now, mesocycle.length || 4),
       today: getLocalDateString(now),

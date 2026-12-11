@@ -23,6 +23,7 @@ import {
   PLAN_ENGINE_VERSION, PLAN_UPDATE_WORDS, PLAN_UPDATE_UNDO_MS, dayEngineVersion, stampEngineVersion, planIsOlder,
   makePlanUpdateController, describeShapeChanges, type PlanUpdateLanding,
 } from '../src/lib/plan-update'
+import { makeLazyPlanUpdateController } from '../src/lib/plan-version'
 import type { MesocycleWeek, UserProfile } from '../src/lib/types'
 
 const ROOT = join(import.meta.dirname, '..')
@@ -257,12 +258,32 @@ async function main() {
     saveFails = false
   }
 
+  console.log('\n5b. The light controller App builds answers the same, and loads the rest only when asked')
+  {
+    const mem: { landing: PlanUpdateLanding | null } = { landing: null }
+    let shown: MesocycleWeek[] | null = null
+    const mk = () => ({
+      profile: ash, mesocycle: old, planCreatedAt: CREATED, exclusions: [] as string[], liveWeek: LIVE, today: TODAY,
+      loadContext: async () => ctxWith(old, TRAINED), save: async () => {}, show: (w: MesocycleWeek[]) => { shown = w }, memory: mem, now: () => 5,
+    })
+    const lazy = makeLazyPlanUpdateController(mk())
+    const real = makePlanUpdateController(mk())
+    check('it reads the plan as older, as the real one does', lazy.outdated === true && real.outdated === true)
+    const [a, b] = await silently(() => Promise.all([lazy.plan(), real.plan()]))
+    check('its trial is the real trial, word for word', a.kind === 'offer' && JSON.stringify(a) === JSON.stringify(b))
+    const r = a.kind === 'offer' ? await silently(() => lazy.confirm(a.seedKey)) : { ok: false, text: '' }
+    check('its Apply is the real Apply (saved, shown, remembered)', r.ok && shown !== null && mem.landing !== null)
+    check('its Undo window is read from the same memory', lazy.canUndo() === true && makeLazyPlanUpdateController({ ...mk(), now: () => 5 + PLAN_UPDATE_UNDO_MS + 1 }).canUndo() === false)
+    const u = await silently(() => makeLazyPlanUpdateController({ ...mk(), mesocycle: shown ?? [] }).undo())
+    check('its Undo is the real Undo', u.ok && shown === old)
+  }
+
   console.log('\n6. The wiring')
   {
     const app = code('src/App.tsx')
     check('a new plan is stamped when it is made (setup and New Plan)', /stampEngineVersion\(\s*generateMesocycle\(enrichedProfile/.test(app) || /mesocycleData = stampEngineVersion\(/.test(app))
     check('a restarted plan is stamped', /stampEngineVersion\(/.test(code('src/lib/plan-restart.ts')))
-    check('App builds ONE controller and hands it to Exercise and the coach', /makePlanUpdateController\(/.test(app) && /planUpdate=\{planUpdate\}[\s\S]*planUpdate=\{planUpdate\}/.test(app))
+    check('App builds ONE controller and hands it to Exercise and the coach', /makeLazyPlanUpdateController\(/.test(app) && /planUpdate=\{planUpdate\}[\s\S]*planUpdate=\{planUpdate\}/.test(app))
     const chat = code('src/components/ChatAssistant.tsx')
     check('the coach\'s card is planned and confirmed through the controller, never a second rebuild', /planUpdate\.plan\(\)/.test(chat) && /planUpdate\.confirm\(/.test(chat) && /planUpdate\.undo\(\)/.test(chat))
     check('the Exercise line plans, confirms and undoes through the same controller', /planUpdate\.plan\(\)/.test(code('src/components/exercise/PlanUpdateLine.tsx')) && /\.confirm\(/.test(code('src/components/exercise/PlanUpdateLine.tsx')) && /\.undo\(\)/.test(code('src/components/exercise/PlanUpdateLine.tsx')))

@@ -20,61 +20,15 @@
 // stamped below it then reads "older" and is offered the update, never applied unasked.
 // ---------------------------------------------------------------------------
 
-import type { MesocycleWeek, UserProfile, WorkoutDay } from './types'
-import type { PlanEditContext } from './plan-adaptations'
+import type { MesocycleWeek, WorkoutDay } from './types'
+import { PLAN_ENGINE_VERSION, PLAN_UPDATE_UNDO_MS, planIsOlder, stampEngineVersion, type PlanAhead, type PlanUpdateController, type PlanUpdateLive } from './plan-version'
 import { rebuildFromCurrentWeek } from './plan-invalidation'
 import { describeRebuild } from './rebuild-card'
 import { dayLengthParts, isMovementPrepRow } from './session-duration'
 import { planDayDate, shortDate, weekdayIndex } from './plan-guard'
+
+export { PLAN_ENGINE_VERSION, PLAN_UPDATE_UNDO_MS, dayEngineVersion, stampEngineVersion, planIsOlder, type PlanUpdateLanding, type PlanUpdateController } from './plan-version'
 import { fingerprintWeeks, undoStillFits } from './offer-still-holds'
-
-/**
- * The version of the app's programming. 2 (11 Dec 2026): fewer exercises at three sets, a warm-up sized to the session,
- * shorter low-recovery weeks. Every plan saved before this reads as 1.
- */
-export const PLAN_ENGINE_VERSION = 2
-
-/** A day stamped before versions existed is version 1. */
-export function dayEngineVersion(day: Pick<WorkoutDay, 'engine_version'>): number {
-  return typeof day.engine_version === 'number' && Number.isFinite(day.engine_version) ? day.engine_version : 1
-}
-
-/** Where "ahead" starts: the live week, and within it today. Without a start date, the whole live week counts. */
-export interface PlanAhead { liveWeek: number; planCreatedAt?: string; today?: string }
-
-const isAhead = (at: PlanAhead, weekNumber: number, dayName: string): boolean => {
-  if (weekNumber < at.liveWeek) return false
-  if (!at.today) return true
-  const date = planDayDate(at.planCreatedAt, weekNumber, dayName)
-  return date == null || date >= at.today
-}
-
-/**
- * Every day from today on, stamped with today's version. A day before today is history and is left exactly as it was,
- * marker and all. A new array; the input is never touched.
- */
-export function stampEngineVersion(weeks: MesocycleWeek[], at: PlanAhead, version = PLAN_ENGINE_VERSION): MesocycleWeek[] {
-  return weeks.map(w => {
-    if (w.week_number < at.liveWeek) return w
-    let touched = false
-    const days = w.days.map(d => {
-      if (!isAhead(at, w.week_number, d.day)) return d
-      touched = true
-      return { ...d, engine_version: version }
-    })
-    return touched ? { ...w, days } : w
-  })
-}
-
-const isSession = (d: WorkoutDay): boolean => d.exercises.length > 0 || !!d.plannedActivity
-
-/**
- * Whether the plan AHEAD was built by an older engine: any session from today on carrying a lower version. Days already
- * behind him are history and never make a plan "older".
- */
-export function planIsOlder(weeks: readonly MesocycleWeek[], at: PlanAhead): boolean {
-  return weeks.some(w => w.days.some(d => isSession(d) && isAhead(at, w.week_number, d.day) && dayEngineVersion(d) < PLAN_ENGINE_VERSION))
-}
 
 // ---------------------------------------------------------------------------
 // THE WORDS. His brief: plain words, what changes ("Mondays: 6 exercises to 5, 3 sets each; warm-up 12 to 6 min"),
@@ -177,48 +131,6 @@ export type PlanUpdateTrial =
     }
 
 export type PlanUpdateOutcome = { ok: true; text: string } | { ok: false; text: string }
-
-/** What an Apply left, so its Undo can put back exactly the plan before it, and only while the plan is as it left it. */
-export interface PlanUpdateLanding {
-  previous: MesocycleWeek[]
-  after: Record<string, string>
-  weeks: number[]
-  /** The (week, day) rows the update changed: a set logged on one since makes the update stay. */
-  changedDays: { weekNumber: number; dayName: string }[]
-  at: number
-}
-
-export const PLAN_UPDATE_UNDO_MS = 10 * 60 * 1000
-
-export interface PlanUpdateController {
-  /** The plan ahead was built by an older engine. Cheap; the trial decides whether anything would change. */
-  outdated: boolean
-  plan(): Promise<PlanUpdateTrial>
-  confirm(seedKey: string): Promise<PlanUpdateOutcome>
-  /** True while an Apply from the last ten minutes could still be put back. */
-  canUndo(): boolean
-  undo(): Promise<PlanUpdateOutcome>
-}
-
-export interface PlanUpdateLive {
-  profile: UserProfile
-  mesocycle: MesocycleWeek[]
-  planCreatedAt: string | undefined
-  exclusions: string[]
-  liveWeek: number
-  /** Today on the app's clock (YYYY-MM-DD): days before it are history and never make the plan "older". */
-  today: string
-  /** Which days are trained, and what is temporarily eased off, read at the moment of the tap. */
-  loadContext: () => Promise<PlanEditContext>
-  /** Saves the whole plan, keeping its start date. Throws when it did not save. */
-  save: (weeks: MesocycleWeek[]) => Promise<void>
-  /** Makes the plan the one every screen shows. */
-  show: (weeks: MesocycleWeek[]) => void
-  /** Where the last Apply is remembered (App holds it, so a new controller each render still knows it). */
-  memory: { landing: PlanUpdateLanding | null }
-  /** Elapsed time, for the Undo window: the real clock, never the app's (a dev "today" must not move it). */
-  now?: () => number
-}
 
 const planDaysChanged = (before: MesocycleWeek[], after: MesocycleWeek[]) => {
   const out: { weekNumber: number; dayName: string }[] = []
