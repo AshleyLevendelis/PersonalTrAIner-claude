@@ -346,6 +346,9 @@ export type ExerciseTier = 'tier_0_primer' | 'tier_1_primary' | 'tier_2_secondar
 export type FatigueCost = 'low' | 'moderate' | 'high'
 export type MesocycleMovementPattern = 'push' | 'pull' | 'hinge' | 'squat' | 'carry' | 'rotation' | 'isolation'
 
+/** Why a stand-in took his lift's place (Exercise.stands_in_for). */
+export type StandInReason = 'pregnancy' | 'injury' | 'kit' | 'ban' | 'level'
+
 export interface Exercise {
   id?: string
   name: string
@@ -458,6 +461,13 @@ export interface Exercise {
    * the lift she had swapped out). Only a swap writes it; generation never does.
    */
   swapped_for?: string
+  /**
+   * A STAND-IN'S PROVENANCE (the lead's ruling K3, 11 Dec 2026): this lift took the place of HIS lift `name` because a hard
+   * stop ruled that one out (`reason`: her pregnancy weeks, an injury or ease-off, his kit, his never-again list). On
+   * every road, once `name` passes the same check again, it comes back and this goes (keep-his-lifts.ts
+   * bringBackStandIns). Written by the keep pass and the kept-day stops; generation never writes it.
+   */
+  stands_in_for?: { name: string; reason: StandInReason }
   /**
    * What the frozen-load rep bump did this week, when it ran at all (the
    * weight did not move from last week and the lift is eligible):

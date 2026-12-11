@@ -127,6 +127,11 @@ export interface PlanInvalidation {
    * that has not caught up.
    */
   automatic?: { due_date: string | null }
+  /**
+   * WHAT HER PREGNANCY SETTINGS WERE BEFORE THE CHANGE (K3): a rebuild after the Pregnant tick comes off, or a due date
+   * moves later, lets the work her old weeks ruled out come back (keep-his-lifts.ts `before`), as a cleared injury does.
+   */
+  previous?: Pick<UserProfile, 'health_conditions' | 'due_date'>
 }
 
 /**
@@ -142,7 +147,7 @@ export function detectPlanInvalidation(
 ): PlanInvalidation | null {
   // HER DUE DATE, while Pregnant is ticked: the plan follows her weeks at once (his ruling 11 Dec 2026).
   if ('due_date' in patch && (patch.due_date ?? null) !== (before.due_date ?? null) && isPregnant({ ...before, ...patch })) {
-    return { field: 'due_date', title: DUE_DATE_REBUILD_WORDS.done, detail: '', automatic: { due_date: patch.due_date ?? null } }
+    return { field: 'due_date', title: DUE_DATE_REBUILD_WORDS.done, detail: '', automatic: { due_date: patch.due_date ?? null }, previous: { health_conditions: before.health_conditions ?? [], due_date: before.due_date ?? null } }
   }
   if ('injuries' in patch) {
     const was = [...(before.injuries ?? [])].sort()
@@ -237,8 +242,8 @@ export function detectPlanInvalidation(
       field: 'equipment_access',
       title: 'Rebuild your plan for this equipment?',
       detail: gained
-        ? 'Your current plan was built for less kit than you have now, so it leaves out exercises ' +
-          'you can do. I can rebuild it from this week onwards to use what you have. ' +
+        ? 'You have more kit than your plan was built for. I can rebuild it from this week onwards: your exercises ' +
+          'stay, and any that stood in for kit you did not have go back to the one they replaced. ' +
           'Everything you have already logged stays exactly as it is.'
         : 'Your current plan was built for what you had before, so it still asks for equipment ' +
           'you have just told me you do not have. I can rebuild it from this week onwards. ' +
@@ -321,6 +326,7 @@ export function detectPlanInvalidation(
       : pregnantBefore ? ' It also brings back the jumping and lying-flat moves the plan left out.' : ''
     return {
       field: 'health_conditions',
+      previous: { health_conditions: before.health_conditions ?? [], due_date: before.due_date ?? null },
       title: now ? 'Rebuild your plan around this?' : 'Rebuild your plan without the limits?',
       detail: (now
         ? 'I can rebuild your plan from this week so every set stops short of all-out and your cardio is set by effort, not heart rate.'
@@ -483,7 +489,7 @@ export function rebuildKeepFor(profile: UserProfile, cause: PlanInvalidation | n
   return {
     keep: rebuildKeepsLifts(cause?.field),
     loadCarries: rebuildLoadCarries(cause?.field),
-    ...(cause?.previousInjuries ? { before: { ...profile, injuries: cause.previousInjuries } } : {}),
+    ...(cause?.previousInjuries || cause?.previous ? { before: { ...profile, ...(cause.previousInjuries ? { injuries: cause.previousInjuries } : {}), ...(cause.previous ?? {}) } } : {}),
   }
 }
 

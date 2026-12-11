@@ -114,6 +114,8 @@ export interface LivePlan {
   profile: UserProfile
   /** Everything the person has banned — never put back by an ending. */
   exclusions: string[]
+  /** The plan's start, so her pregnancy weeks are read on real dates (absent: the safe side, late throughout). */
+  planCreatedAt?: string
 }
 
 /**
@@ -148,10 +150,23 @@ async function revertAdaptation(profileId: string, row: PlanAdaptationRow, statu
     .select('id')
   if (!updated || updated.length === 0) return null
 
-  const outcome = revertAdaptationChanges(
+  const reverted = revertAdaptationChanges(
     live.mesocycle, row.pre_image, row.affected_week_numbers ?? [], live.isProtected, live.profile,
     adaptationConflictTest(row.kind, row.injury_code, row.equipment_override), live.exclusions,
   )
+  // A STAND-IN WHOSE REASON HAS ENDED GOES (the lead's ruling K3): the record puts back what this change did; a lift a
+  // later rebuild carried forward as a stand-in for his (Exercise.stands_in_for) comes back here too, on every day not
+  // trained, once his lift passes every hard stop again.
+  const { bringBackStandIns } = await import('./keep-his-lifts')
+  const { calibrates } = await import('./mesocycle-edit')
+  const changedWeeks = new Set(reverted.changedWeeks)
+  const weeks: MesocycleWeek[] = []
+  for (const w of reverted.mesocycle) {
+    const r = await bringBackStandIns(w, dayName => !live.isProtected(w.week_number, dayName), live.profile, reverted.mesocycle, { exclusions: live.exclusions, planCreatedAt: live.planCreatedAt }, calibrates(reverted.mesocycle))
+    if (r.back.length > 0) changedWeeks.add(w.week_number)
+    weeks.push(r.week)
+  }
+  const outcome = { ...reverted, mesocycle: weeks, changedWeeks: [...changedWeeks] }
   try {
     await Promise.all(
       outcome.mesocycle

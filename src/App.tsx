@@ -1629,7 +1629,7 @@ function App() {
       ? editContextReady.then(async context => {
           try {
             const result = await checkAndRevertExpiredAdaptations(restoredProfile.id!, {
-              mesocycle: restoredMesocycle, isProtected: context.isProtected, profile: restoredProfile, exclusions: restoredExclusions,
+              mesocycle: restoredMesocycle, isProtected: context.isProtected, profile: restoredProfile, exclusions: restoredExclusions, planCreatedAt: fullMesocycle?.createdAt ?? restoredProfile.created_at ?? undefined,
             })
             if (result.mesocycle) {
               sweptMesocycle = result.mesocycle
@@ -3091,7 +3091,7 @@ function App() {
     try {
       const context = await loadPlanEditContext(profile, mesocycle, mesocycleCreatedAt ?? profile.created_at)
       const result = await endAdaptationEarly(profile.id, adaptationId, {
-        mesocycle, isProtected: context.isProtected, profile, exclusions: effectiveExclusions,
+        mesocycle, isProtected: context.isProtected, profile, exclusions: effectiveExclusions, planCreatedAt: mesocycleCreatedAt ?? profile.created_at,
       })
       if (!result.mesocycle) {
         refreshAdaptations()
@@ -3224,8 +3224,30 @@ function App() {
   }
   /** Every change that may rebuild the plan comes through here: automatic ones run, the rest are offered. */
   const handlePlanInvalidated = (inv: PlanInvalidation) => {
-    if (inv.automatic) void runAutomaticRebuild(inv)
-    else setPlanInvalidation(inv)
+    if (inv.automatic) {
+      void clearMistakenDueDatePause(inv)
+      void runAutomaticRebuild(inv)
+    } else setPlanInvalidation(inv)
+  }
+  /**
+   * A DUE DATE ENTERED BY MISTAKE, THEN CORRECTED (the lead's ruling D1, 11 Dec 2026): a past date paused the plan (the
+   * due-date pause starts on it); corrected to a date still ahead, the pause it started is lifted, with no paused window
+   * kept, since she was never really paused. Only the pause that date started: one she chose herself is left alone.
+   */
+  const clearMistakenDueDatePause = async (inv: PlanInvalidation) => {
+    if (!profile?.id || !inv.automatic || !inv.previous) return
+    const id = profile.id
+    const today = getLocalDateString(getAppNow(id))
+    const was = inv.previous.due_date ?? null
+    const now = inv.automatic.due_date
+    if (!was || profile.plan_paused_since !== was || (now != null && now <= today)) return
+    try {
+      const outcome = await savePlanPause(id, null)
+      if (outcome === 'saved') setProfile(prev => (prev && prev.id === id ? { ...prev, plan_paused_since: null } : prev))
+    } catch (err) {
+      console.error('Lifting the due-date pause after a corrected date failed:', err)
+      setWriteError("Your due date is saved, but the pause it started couldn't be lifted just now. Resume it from Profile.")
+    }
   }
 
   /**

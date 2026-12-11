@@ -275,8 +275,10 @@ console.log('\n2. And nothing else does')
 
   // The equipment sentence follows which way the kit moved (QA round 2): more kit is not "equipment you do not have".
   const gainedKit = detectPlanInvalidation(base({ equipment_access: 'home_gym' }), { equipment_access: 'full_gym' })
-  check('gaining kit says the plan leaves out what you can now do',
-    !!gainedKit && /less kit than you have now/.test(gainedKit.detail) && !/do not have/.test(gainedKit.detail), gainedKit?.detail)
+  // K3 (the lead, 11 Dec 2026): it promises only what happens. A kit rebuild keeps his exercises; the ones that stood
+  // in for kit he lacked go back. It never promised "to use what you have" again.
+  check('gaining kit says what the rebuild does: his exercises stay, kit stand-ins go back',
+    !!gainedKit && /more kit than your plan was built for/.test(gainedKit.detail) && /stood in for kit/.test(gainedKit.detail) && !/use what you have/.test(gainedKit.detail) && !/do not have\b/.test(gainedKit.detail.replace('kit you did not have', '')), gainedKit?.detail)
   const lostKit = detectPlanInvalidation(base({ equipment_access: 'full_gym' }), { equipment_access: 'home_gym' })
   check('...while losing kit still says it asks for equipment you do not have', !!lostKit && /do not have/.test(lostKit.detail), lostKit?.detail)
 
@@ -407,7 +409,7 @@ console.log('\n4. Nothing rebuilds without somebody saying yes')
   check('...and is handed the days already trained, read at the tap',
     // RE-ANCHORED 14 Nov 2026: the rebuild moved into one helper shared with the first-session lifts card
     // (rebuildPlanFrom, taking the profile to rebuild from); the property is unchanged.
-    /const context = await loadPlanEditContext\((p|profile), mesocycle, mesocycleCreatedAt \?\? \1\.created_at\)\s*const result = await rebuildFromCurrentWeek\(\1, effectiveExclusions, mesocycle, currentWeek, context(?:, \{[^}]*\})?\)/.test(app)
+    /const context = await loadPlanEditContext\((p|profile), mesocycle, mesocycleCreatedAt \?\? \1\.created_at\)\s*(?:\/\/[^\n]*\n\s*)?(?:if \(context\.readFailed\) return REBUILD_READ_FAILED\s*)?const result = await rebuildFromCurrentWeek\(\1, effectiveExclusions, mesocycle, currentWeek, context(?:, \{[^\n]*\})?\)/.test(app)
       && /await rebuildPlanFrom\(profile, rebuildPreview\?\.seedKey(?:, planInvalidation)?\)/.test(app))
 
   // THE WORDS HAVE TO REACH A SCREEN. Everything above proves the offer is
