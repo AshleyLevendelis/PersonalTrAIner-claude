@@ -813,6 +813,8 @@
     "verify:running-day": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/running-day.mjs",
     "verify:chat-dislike-redflag": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/chat-dislike-redflag.mjs",
     "test:plan-pause": "tsx scripts/test-plan-pause.ts",
+    "test:pause-resume": "tsx scripts/test-pause-resume.ts",
+    "verify:pause-resume": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/pause-resume.mjs",
     "verify:plan-pause": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/plan-pause.mjs",
     "verify:pregnancy-audit": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/pregnancy-audit.mjs",
     "test:pregnancy-one-switch": "tsx scripts/test-pregnancy-one-switch.ts",

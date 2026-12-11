@@ -103,6 +103,7 @@ const SETUP_TYPO = new URLSearchParams(location.search).has('setup-typo')
 // ?knee-injury: a knee on the injuries list (an INPUT), so Profile's Injuries & health sheet has one ticked, for
 // verify:tester-shot-mask (the report picture must leave that sheet out).
 const KNEE_INJURY = new URLSearchParams(location.search).has('knee-injury')
+const PAUSED_DAYS_AGO = new URLSearchParams(location.search).has('paused-days-ago') ? Number(new URLSearchParams(location.search).get('paused-days-ago')) : null
 
 // ?clear-storage: a phone with nothing kept from an earlier visit, wiped HERE, before anything of the app's runs, so a
 // page the driver just left cannot write into it afterwards.
@@ -183,6 +184,9 @@ const profileRow = {
   bmr: 1800, tdee: 2500, calorie_target: 2700, protein_g: 160, carbs_g: 320, fat_g: 80,
   ...(SETUP_TYPO ? { weight_kg: 187 } : {}),
   ...(KNEE_INJURY ? { injuries: ['knee'] } : {}),
+  // ?paused-days-ago=N: he paused his plan N days ago and has not resumed (an INPUT: the date the pause began), for
+  // verify:pause-resume.
+  ...(PAUSED_DAYS_AGO != null ? { plan_paused_since: isoOf(new Date(anchorNowMs() - PAUSED_DAYS_AGO * 86400000)) } : {}),
   // ?persona=: the QA walker's people (INPUTS only: who they are and what they answered at setup), 11 Dec 2026.
   ...(PERSONA ? PERSONAS[PERSONA] ?? {} : {}),
 }

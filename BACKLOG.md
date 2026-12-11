@@ -2,6 +2,35 @@
 
 Newest first. One line each.
 
+- [x] **A RESUMED PLAN PICKS UP THE WEEK HE WAS IN, 11 DEC 2026 (Builder U5; the lead's CSCS ruling).** WAS: the plan's
+  clock ran on while paused (the week is whole days from the plan's start), so paused on day 1 and resumed on day 12 he
+  landed in week 2 with the testing week never done; and once he resumed, the paused days read MISSED on the week
+  strips, because only the running pause was known. NOW: on resume the plan's start moves on by the paused days IN
+  WHOLE WEEKS, ROUNDED UP (`resumeShiftDays`, `shiftPlanStart` in `plan-pause.ts`); under 3 days nothing moves. Whole
+  weeks, mine (CSCS): the plan's days are named by weekday, so a move of, say, 11 days would put two Mondays in one plan
+  week (the same session twice) and no Friday; rounded up, nothing of the week he was in is lost and up to six days of it
+  come round again, the right way back after 3+ days off; the return-after-a-break easing still applies (it reads his
+  last logged session). Rounding down was measured against it and rejected: it drops up to six days of the testing week.
+  The moved start is one write of the plan rows (the start every screen already reads), saved BEFORE the pause ends and
+  put back if ending it fails. The pause he resumed from is kept as `{ from, to }` (new `plan_pauses` column, migration
+  20261211190000, written with the resume in one row update; before the migration the resume saves alone, as before),
+  mirrored like the running pause, and every week strip reads a day inside one as paused. Edge, named: in the lead's
+  case (resumed on a Saturday) the move is two weeks, so that Saturday and Sunday sit before the plan's new start and
+  nothing is due until week 1 begins on the Monday. History before the pause keeps its weekday (the move is whole weeks).
+  FOUND ON THE WAY, by reading the driver's screenshot: Home's header once said "Week 2" beside Exercise's "Week 1"
+  after the resume. Home's read named the week through the live week, which settles after the moved start lands, and
+  its effect did not re-run on it: a race (seen once, not reproduced in four later runs). Fixed by re-running on the live
+  week, pinned by a source check (mutation caught), since a race cannot be a reliable browser check.
+  Checks: `test:pause-resume` 28 (mutations 10 tried, 10 caught, two only after a check was rewritten: a regex that
+  matched classifyDay's own body, and one rollback of two), `verify:pause-resume` 15 on the WHOLE app (Profile's
+  Resume, the saved rows, Home's strip, the week label on Exercise and Home: Week 2 before, Week 1 after; mutations 6
+  tried, 5 caught; the sixth, Home's refresh, was a race the driver cannot force, and is held by the source check).
+  `test:plan-pause` and `test:session-move` re-anchored (their regexes named the old call shape), every gate reading
+  the changed files green, `verify:app-boot`, `verify:plan-pause`, `verify:plan-update`, `verify:home-tiles`,
+  `verify:week-boundary`, `verify:missed-day` green; tsc clean; `test:bundle` passes with 1 kB left. Needs: the
+  `plan_pauses` migration (the move works without it; the paused days reading paused after a resume needs it) and the
+  frontend on merge. NOT done: the coach's own week review and weeks-on-plan count read the strip's reader, so they follow;
+  the phone reminders server reads only the running pause (it never counts missed days, so nothing to fix there).
 - [x] **"UPDATE MY PLAN", THE LEAD'S R2 RULINGS APPLIED, 11 DEC 2026 (Builder U5).** (1) NOTHING HE WOULD SEE CHANGES:
   no card that does nothing; the trial returns "up to date" and the days ahead are saved stamped current, quietly (no
   line, no Undo), so the trial does not run again each day. (2) THE MAIN LIFT KEEPS ITS EARNED WEIGHT: on every week

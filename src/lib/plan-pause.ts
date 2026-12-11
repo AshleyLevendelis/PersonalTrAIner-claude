@@ -10,9 +10,29 @@
 // ---------------------------------------------------------------------------
 
 import { shortDate } from './day-labels'
+import { daysBetween } from './session-move'
+
+/** A pause that has ended: `from` its first day, `to` the day he resumed (the first day the plan ran again). */
+export interface PauseWindow { from: string; to: string }
 
 const pausedSince = new Map<string, string | null>()
 const pausedForDueDate = new Map<string, boolean>()
+const pastPauses = new Map<string, PauseWindow[]>()
+
+/** App mirrors the profile's past pauses here, so a day inside one still reads paused after he resumes. */
+export function setPlanPauseWindows(profileId: string, windows: unknown): void {
+  pastPauses.set(profileId, readPauseWindows(windows))
+}
+/** The past pauses App mirrored for this profile. */
+export function planPauseWindows(profileId: string | null | undefined): PauseWindow[] {
+  return profileId ? pastPauses.get(profileId) ?? [] : []
+}
+/** Whatever the column holds, as windows: anything not a pair of dates is dropped, never trusted. */
+export function readPauseWindows(raw: unknown): PauseWindow[] {
+  if (!Array.isArray(raw)) return []
+  const date = /^\d{4}-\d{2}-\d{2}$/
+  return raw.filter((w): w is PauseWindow => !!w && typeof w === 'object' && date.test(String((w as PauseWindow).from)) && date.test(String((w as PauseWindow).to)) && (w as PauseWindow).from < (w as PauseWindow).to)
+}
 
 /**
  * App mirrors the profile's answer here on load and on every change. `forDueDate` when the pause is her due date
@@ -51,8 +71,34 @@ export async function requestPlanPause(): Promise<string | null> {
 }
 
 /** Is this date inside a pause that began on `since`? Every day from the start on, until he resumes. */
-export function isPausedOn(date: string, since: string | null | undefined): boolean {
-  return !!since && date >= since
+export function isPausedOn(date: string, since: string | null | undefined, past: readonly PauseWindow[] = []): boolean {
+  return (!!since && date >= since) || past.some(w => date >= w.from && date < w.to)
+}
+
+/**
+ * RESUMING CONTINUES FROM WHERE HE STOPPED (the lead's CSCS ruling, 11 Dec 2026). The plan's clock ran on while it was
+ * paused: paused on day 1 and resumed on day 12, he landed in week 2 with the testing week never done. On resume the
+ * plan's start moves on by the paused days, so the week he was in comes next.
+ *
+ * IN WHOLE WEEKS, ROUNDED UP. The plan's days are named by weekday, so a move that is not a whole number of weeks
+ * would put two of one weekday into a plan week (the same Monday session twice) and none of another. Rounded up, no
+ * session of the week he was in is lost; up to six days of it come round again, which after a break of three days or
+ * more is the right way back (the first session back is still eased by the return-after-a-break rules, which read
+ * his last logged session). A pause under three days moves nothing: the plan simply carries on.
+ */
+export const PAUSE_SHIFT_MIN_DAYS = 3
+export function resumeShiftDays(since: string | null | undefined, resumeDate: string): number {
+  if (!since) return 0
+  const paused = daysBetween(since, resumeDate)
+  if (!(paused >= PAUSE_SHIFT_MIN_DAYS)) return 0
+  return Math.ceil(paused / 7) * 7
+}
+/** The plan's start moved on by `days`, at the same local time of day (so its weekday never changes). */
+export function shiftPlanStart(createdAt: string, days: number): string {
+  const d = new Date(createdAt)
+  if (Number.isNaN(d.getTime()) || days === 0) return createdAt
+  d.setDate(d.getDate() + days)
+  return d.toISOString()
 }
 
 /** The app's words about a pause. */
@@ -68,6 +114,7 @@ export const PAUSE_WORDS = {
   notLive: "Pausing isn't switched on yet.",
   done: 'Your plan is paused. Nothing is due and I won\'t send workout reminders until you resume. Meals carry on.',
   resumed: 'Welcome back. Your plan is running again. If you\'ve been away 10 days or more, your first session back is eased in.',
+  shiftFailed: "Your plan didn't resume just now: its dates couldn't be moved on. Try again in a moment.",
   offerPause: 'Pause your plan from today? Nothing will be due or count as missed, and no workout reminders until you resume.',
   offerResume: 'Start your plan again from today? If you\'ve been away 10 days or more, your first session back is eased in.',
   unchanged: 'Your meals, history and settings stay as they are.',
