@@ -48,6 +48,8 @@ export interface CalibrationAnchor {
   liftedKg: number
   /** Set when the weight was worked out from far more reps than asked (outgrown.ts): the heaviest set actually lifted. */
   fromRepsAtKg?: number
+  /** Every set at `fromRepsAtKg` was answered Easy: only then does the sentence call them easy (the QA walker, 11 Dec). */
+  fromEasySets?: boolean
   /** Set when the testing week said the printed guess was too heavy: next week was LOWERED to `liftedKg`. */
   lowered?: boolean
   /**
@@ -167,7 +169,8 @@ export function calibrationAnchorsFor(
     // 8-12 used to anchor nothing, because only a heavier number counted. Read from the sets at the heaviest weight.
     const range = repRange(ex.reps)
     const lifted = ev.heaviestKg
-    const atTop = mine.filter(s => Number(s.weight_kg) === lifted).map(s => s.reps_completed)
+    const atLifted = mine.filter(s => Number(s.weight_kg) === lifted)
+    const atTop = atLifted.map(s => s.reps_completed)
     // ONE SESSION'S CEILING (the lead's review S6): the week after the testing week moves no further from the heaviest
     // tested weight than one session moves a lift on the card, and one step for a lifter barred from catching up.
     const step = getLoadIncrementKg(entry, categorize(entry), lifted)
@@ -178,7 +181,7 @@ export function calibrationAnchorsFor(
     const up = Math.min(Math.max(ev.provenKg, outgrown ?? 0, ev.supportedKg ?? 0), Math.max(ev.provenKg, sessionRaiseCeilingKg(lifted, step, shape)))
     // EVIDENCE IS USED ONCE (18 Nov 2026): a weight this slot was already anchored from does not anchor again.
     if (up > Math.max(ex.suggested_load_kg, ex.calibration_anchored_kg ?? 0)) {
-      out.push({ exIndex, exerciseName: ex.name, plannedKg: ex.suggested_load_kg, liftedKg: up, ...(up > ev.provenKg && up > lifted ? { fromRepsAtKg: lifted } : {}) })
+      out.push({ exIndex, exerciseName: ex.name, plannedKg: ex.suggested_load_kg, liftedKg: up, ...(up > ev.provenKg && up > lifted ? { fromRepsAtKg: lifted, fromEasySets: atLifted.length > 0 && atLifted.every(x => effortFromRpe(x.rpe) === 'easy') } : {}) })
     }
   })
   return out
@@ -246,7 +249,7 @@ export function calibrationAnchorMessage(nextWeekNumber: number, applied: Calibr
     // Lowered: the guess was too heavy, and the sentence says next week's number and where it came from.
     if (a.lowered) return `${a.exerciseName} at ${(n?.label ?? `${a.liftedKg}kg`).replace(/^~/, '')}, from how your sets went`
     // Worked out from reps: the sentence names what he lifted, never a set he did not do.
-    if (a.fromRepsAtKg != null && (!n || n.kg >= a.liftedKg)) return `${a.exerciseName} at ${a.liftedKg}kg, from your easy sets at ${a.fromRepsAtKg}kg`
+    if (a.fromRepsAtKg != null && (!n || n.kg >= a.liftedKg)) return `${a.exerciseName} at ${a.liftedKg}kg, from your ${a.fromEasySets ? 'easy ' : ''}sets at ${a.fromRepsAtKg}kg`
     if (!n || n.kg >= a.liftedKg) return `${a.exerciseName} from your ${a.liftedKg}kg set`
     const label = n.label.replace(/^~/, '')
     return n.atStatedLimit

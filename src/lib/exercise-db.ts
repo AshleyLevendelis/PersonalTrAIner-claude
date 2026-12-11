@@ -28,6 +28,10 @@ export type MovementPattern =
   | 'isolation_quad'
   | 'isolation_hamstring'
   | 'isolation_calf'
+  // Hip abduction and adduction (the lead's QA walker, 11 Dec 2026): the two machines were tagged 'hip_hinge', so a
+  // groin machine counted as the week's hinge and was offered as a swap for a Cable Pull-Through ahead of an RDL.
+  // Neither is a hinge: the hip moves sideways, not through flexion and extension.
+  | 'isolation_hip'
   | 'cardio'
   | 'core'
   | 'activation'
@@ -2362,7 +2366,7 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     // the primers remain available for it.
     name: 'Hip Abduction Machine',
     id: 'hip-abduction-machine',
-    movement_pattern: 'hip_hinge',
+    movement_pattern: 'isolation_hip',
     mechanics_tier: 'tier3_isolation',
     prescription_type: 'reps',
     angle_vector: 'lateral',
@@ -2385,7 +2389,7 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     // groin strain).
     name: 'Hip Adduction Machine',
     id: 'hip-adduction-machine',
-    movement_pattern: 'hip_hinge',
+    movement_pattern: 'isolation_hip',
     mechanics_tier: 'tier3_isolation',
     prescription_type: 'reps',
     angle_vector: 'lateral',
@@ -6748,6 +6752,11 @@ export function getSmartReplacements(
 
   const scored = candidates.map(candidate => {
     let score = 0
+    // THE SAME MOVEMENT OUTRANKS THE SAME TIER (the lead's QA walker, 11 Dec 2026): a Cable Pull-Through's swap list put a
+    // glute kickback, a multi-hip and the hip machines above a Romanian deadlift, a good morning, a back extension and a
+    // swing, because tier was worth 3 and nothing rewarded doing the same thing. A candidate in the outgoing lift's own
+    // substitution group (the same movement) now scores more than a tier match can.
+    if (candidate.substitution_group === current.substitution_group) score += 4
     if (candidate.mechanics_tier === current.mechanics_tier) score += 3
     if (candidate.joint_stress === current.joint_stress) score += 1
     if (candidate.joint_stress === 'low' && current.joint_stress !== 'low') score += 2

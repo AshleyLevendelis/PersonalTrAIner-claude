@@ -40,6 +40,7 @@ type TrackFocus =
   | 'Push & Press'
   | 'Pull & Hinge'
   | 'Squat & Carry'
+  | 'Hinge & Legs'
   | 'Upper Pull & Core'
   | 'Full Body Power'
   | 'Full Body Strength'
@@ -213,6 +214,27 @@ export const TRACKS: Record<TrackFocus, TrackDefinition> = {
       { patterns: ['carry'], tier: 'tier2_compound', required: true },
       { patterns: ['single_leg'], tier: 'tier2_compound', required: false },
       { patterns: ['isolation_quad'], tier: 'tier3_isolation', required: false },
+      { patterns: ['isolation_calf'], tier: 'tier3_isolation', required: false },
+      { patterns: ['core'], tier: 'tier3_isolation', required: false },
+    ],
+  },
+  // THE HINGE-LED LOWER DAY (the lead's QA walker, 11 Dec 2026; CSCS, the lead's 18 Nov rule "a week's lower-body main
+  // lifts alternate squat and hinge"): an upper/lower week of four or six days had two "Squat & Carry" days and no
+  // hinge-led day at all, so his week trained a back squat and a front squat as main lifts and hinged only with an RDL
+  // accessory. The second lower day leads with the hinge, single-leg work and a squat accessory beside it.
+  'Hinge & Legs': {
+    label: 'Hinge & Legs',
+    primary_patterns: ['hip_hinge', 'single_leg', 'knee_dominant'],
+    secondary_patterns: ['isolation_hamstring', 'isolation_calf', 'core'],
+    forbidden_patterns: ['horizontal_push', 'horizontal_pull', 'isolation_bicep', 'isolation_tricep'],
+    primer_patterns: ['hip_hinge'],
+    required_patterns: [],
+    defining_patterns: ['hip_hinge'],
+    slots: [
+      { patterns: ['hip_hinge'], tier: 'tier1_compound', required: true },
+      { patterns: ['single_leg'], tier: 'tier2_compound', required: true },
+      { patterns: ['knee_dominant'], tier: 'tier2_compound', required: false },
+      { patterns: ['isolation_hamstring'], tier: 'tier3_isolation', required: false },
       { patterns: ['isolation_calf'], tier: 'tier3_isolation', required: false },
       { patterns: ['core'], tier: 'tier3_isolation', required: false },
     ],
@@ -488,7 +510,7 @@ function trackTrainsLegs(track: TrackDefinition): boolean {
 }
 
 /** The leg movement patterns: compound and isolation. */
-const LEG_MOVEMENT_PATTERNS: ReadonlySet<string> = new Set(['knee_dominant', 'hip_hinge', 'single_leg', 'lunge', 'isolation_quad', 'isolation_hamstring', 'isolation_calf', 'isolation_glute'])
+const LEG_MOVEMENT_PATTERNS: ReadonlySet<string> = new Set(['knee_dominant', 'hip_hinge', 'single_leg', 'lunge', 'isolation_quad', 'isolation_hamstring', 'isolation_hip', 'isolation_calf', 'isolation_glute'])
 
 export function isLegPattern(pattern: string): boolean {
   return LEG_MOVEMENT_PATTERNS.has(pattern)
@@ -1659,7 +1681,7 @@ function shortSessionPairs(entries: (ExerciseEntry | undefined)[], mainIdx: numb
       break
     }
   }
-  const LOWER: ReadonlySet<string> = new Set(['hip_hinge', 'knee_dominant', 'single_leg', 'isolation_quad', 'isolation_hamstring', 'isolation_calf'])
+  const LOWER: ReadonlySet<string> = new Set(['hip_hinge', 'knee_dominant', 'single_leg', 'isolation_quad', 'isolation_hamstring', 'isolation_hip', 'isolation_calf'])
   const free = (idx: number) => {
     if (paired.has(idx) || isAnchor(idx)) return null
     const e = entries[idx]
@@ -2177,9 +2199,10 @@ export function getSplitForDays(dayCount: number, goal: FitnessGoal, splitPref: 
   if (splitPref === 'upper_lower') {
     if (dayCount <= 2) return ['Push & Press', 'Squat & Carry']
     if (dayCount === 3) return ['Push & Press', 'Squat & Carry', 'Upper Pull & Core']
-    if (dayCount === 4) return ['Push & Press', 'Squat & Carry', 'Upper Pull & Core', 'Squat & Carry']
+    // The second lower day leads with the hinge (the QA walker, 11 Dec 2026): squat, hinge, squat, hinge across the week.
+    if (dayCount === 4) return ['Push & Press', 'Squat & Carry', 'Upper Pull & Core', 'Hinge & Legs']
     if (dayCount === 5) return ['Push & Press', 'Squat & Carry', 'Upper Pull & Core', 'Squat & Carry', 'Pull & Hinge']
-    return ['Push & Press', 'Squat & Carry', 'Upper Pull & Core', 'Squat & Carry', 'Pull & Hinge', 'Squat & Carry']
+    return ['Push & Press', 'Squat & Carry', 'Upper Pull & Core', 'Hinge & Legs', 'Pull & Hinge', 'Squat & Carry']
   }
   if (splitPref === 'full_body') {
     return Array(dayCount).fill('Full Body Power') as TrackFocus[]
@@ -2888,6 +2911,7 @@ export function patternLabel(pattern: MovementPattern): string {
     case 'isolation_quad': return 'quad work'
     case 'isolation_hamstring': return 'hamstring work'
     case 'isolation_calf': return 'calf work'
+    case 'isolation_hip': return 'hip abductor or adductor work'
     case 'cardio': return 'conditioning work'
     case 'core': return 'core work'
     case 'activation': return 'warm-up/activation work'

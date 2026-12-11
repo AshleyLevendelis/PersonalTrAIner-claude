@@ -21,8 +21,8 @@ import { useDeadlineTick } from '@/hooks/useDeadlineTick'
 import { exerciseCoachLine } from '@/lib/exercise-coach-line'
 import { carriedWeightFor } from '@/lib/set-row'
 import { isExternallyLoaded, splitLoadDisplay, plateStepKg, loadingMode } from '@/lib/load-prescription'
-import { getDoubleProgressionRecommendation, getAddedLoadProgression } from '@/lib/progression-engine'
-import { todaysCardWeights, liveRowExercise, parseRepsHigh, workingCtx, isBodyweightRepLift, bodyweightAllowanceOf, addedOfferKey, offPlanReader, cardCtxReader, type CardNote } from '@/lib/todays-card-weights'
+import { todaysCardWeights, liveRowExercise, isBodyweightRepLift, bodyweightAllowanceOf, addedOfferKey, nextSessionLines, type CardNote } from '@/lib/todays-card-weights'
+import { planCalibrationAnchors } from '@/lib/calibration-anchor'
 import { liveWeekPlanOf, baseWeekLine } from '@/lib/plan-week'
 import { summaryRowsOf, resolveTodaysWorkout } from '@/lib/session-review'
 import { groupExercises, isConditioningDay, mainLiftGroupIndex, resolveCalibrationAnchorIndex, computeSessionSummary, summaryAsItStands, normalizeWarmup, plannedSetProgress, type ExerciseGroup } from '@/lib/session-derive'
@@ -418,41 +418,14 @@ export function TodayPanel({
     const { planned: plannedExercises, prep: prepRows } = summaryRowsOf(workout)
     const summary = computeSessionSummary(logs, plannedExercises, result.startedAtIso, result.finishedAtIso, prepRows)
     const prs = computeSessionPRs(result.prBaseline, logs)
-    // "What next session prescribes" reuses the same function already called
-    // above for the live progressedLoads badges — scoped to a date AFTER
-    // today so today's own just-logged sets resolve as "last session" from
-    // the function's point of view, per its documented `sessionDate`
-    // contract (strictly-before lookup).
-    const dayAfter = new Date(today)
-    dayAfter.setDate(dayAfter.getDate() + 1)
-    const dayAfterStr = getLocalDateString(dayAfter)
-    // Same widening as the live rows above, and for the same reason: the
-    // four lifts that take added weight were excluded from this filter too,
-    // so "what next session prescribes" silently omitted them. One filter,
-    // two call sites — the re-assert-at-every-path shape this codebase keeps
-    // meeting.
-    const progressions = await Promise.all(
-      workout.exercises
-        // ONLY A REP PRESCRIPTION (19 Nov 2026, his summary: "Suitcase Carry — Hit 40 reps on every set"): a carry's
-        // "40m" and a hold's "30-45s" were read as rep counts. They follow the plan's own distance and load ramp.
-        .filter(ex => (ex.suggested_load_kg != null || ex.suggested_added_load_kg != null) && prescribedRepsHigh(ex.reps) != null
-          // A WARM-UP MOVE IS NOT PROGRESSED FROM ITS LOG (24 Nov 2026, warmup.ts primerPrescription): a dose for the
-          // person, priced the same on every route (checkDoubleProgression already leaves primers out).
-          && getExerciseEntry(ex.name)?.mechanics_tier !== 'primer')
-        .map(async ex => {
-          const rec = ex.suggested_added_load_kg != null
-            ? await getAddedLoadProgression(profileId!, ex.name, dayAfterStr, parseRepsHigh(ex.reps), {
-                allowance: bodyweightAllowanceOf(ex, { profile, mesocycle, currentWeek: currentMesoWeekObj, layoff }),
-                prescribedSets: ex.sets, repRangeLow: workingCtx(ex).repRangeLow, planAddedKg: ex.suggested_added_load_kg,
-                // The card's own inputs (the lead's review of e6b989f, S8): the off-plan reading and pregnancy.
-                offPlan: offPlanReader({ today, liveWeekPlan, mesocycle, planCreatedAt })(ex.name), pregnant: isPregnant(profile),
-              })
-            // THE CARD'S OWN CONTEXT (the lead's review S1): who is lifting, the off-plan reading and each session's own
-            // range, so "next session" says what the card will do.
-            : await getDoubleProgressionRecommendation(profileId!, ex.name, dayAfterStr, parseRepsHigh(ex.reps), cardCtxReader({ today, liveWeekPlan, mesocycle, planCreatedAt, profile })(ex))
-          return [ex.name, rec] as const
-        })
-    )
+    // "NEXT SESSION" IS THE NEXT SESSION'S CARD (the lead's QA walker, 11 Dec 2026): asked of the card's own reader on the
+    // date each lift next comes up, against the plan as the testing week has just rewritten it (the same pure decision
+    // the Finish's anchor saves), and only for lifts with a working set logged today.
+    const doneToday = new Set(logs.filter(l => !l.is_warmup && (l.drop_index ?? 0) === 0 && l.date === today).map(l => l.exercise_name))
+    const planNow = hasMesocycle && currentMesoWeekObj?.isCalibrationWeek && profile
+      ? planCalibrationAnchors(mesocycle, profile, liveWeek, workout.day, logs.filter(l => l.date === today)).next
+      : mesocycle
+    const progressions = await nextSessionLines({ profileId, today, liveWeek, workout, liveWeekPlan, mesocycle: planNow, planCreatedAt, currentWeek: currentMesoWeekObj, profile, layoff, doneToday })
     // TODAY'S CARDIO, READ AT THE MOMENT OF FINISHING through the one reader
     // (H21) — the finisher, anything unplanned, and anything still waiting on
     // this phone. It never rejects, so a dead connection cannot stop the card.

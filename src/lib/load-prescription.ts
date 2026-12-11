@@ -530,6 +530,9 @@ export function categorize(entry: ExerciseEntry): string | null {
       case 'isolation_shoulder': return 'isolation_shoulder'
       case 'isolation_quad': return 'isolation_quad'
       case 'isolation_hamstring': return 'isolation_hamstring'
+      // Hip abduction and adduction machines (11 Dec 2026, tagged 'isolation_hip', they were 'hip_hinge'): priced exactly
+      // as before, off the hamstring isolation anchor, so the retag moves no weight.
+      case 'isolation_hip': return 'isolation_hamstring'
       // A calf raise done ON ONE LEG with the load IN THE HAND is anchored to
       // bodyweight, not to the squat (see ISOLATION_FRACTION_OF_BODYWEIGHT).
       // Matched on properties, not the name: unilateral, and a hand-held
@@ -676,6 +679,7 @@ export function categorize(entry: ExerciseEntry): string | null {
     case 'isolation_quad':
       return 'isolation_quad'
     case 'isolation_hamstring':
+    case 'isolation_hip':
       return 'isolation_hamstring'
     case 'isolation_calf':
       return isHandHeldUnilateral(entry) ? 'single_leg_calf' : 'isolation_calf'

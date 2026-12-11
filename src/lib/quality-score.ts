@@ -1083,6 +1083,18 @@ function scoreSelection(profile: UserProfile, mesocycle: MesocycleWeek[], exclus
     violatedRules.add('missing_hinge_pattern')
     deductions.push({ rule: 'missing_hinge_pattern', weekNumber: 1, detail: 'No hinge-pattern exercise anywhere in the week despite equipment allowing one' })
   }
+  // THE WEEK'S LOWER-BODY MAIN LIFTS ALTERNATE SQUAT AND HINGE (the lead's 18 Nov rule; the QA walker, 11 Dec 2026: his
+  // upper/lower week led two days with a squat and hinged only in an RDL accessory, and nothing here could see it, since
+  // "a hinge somewhere in the week" was all this asked). Fires when two or more days lead with a lower-body main lift, all
+  // of one pattern, while the pool held a main lift of the other. A NEW RULE, 11 Dec 2026: Selection scores before it are
+  // not comparable on weeks it fires on.
+  const lowerMains = (week1?.days ?? []).map(d => d.exercises.find(e => e.tier === 'tier_1_primary'))
+    .map(e => (e ? getExerciseEntry(e.name)?.movement_pattern : undefined)).filter(p => p === 'knee_dominant' || p === 'hip_hinge')
+  const poolMain = (p: string) => pool.some(e => e.mechanics_tier === 'tier1_compound' && e.movement_pattern === p)
+  if (lowerMains.length >= 2 && poolMain('knee_dominant') && poolMain('hip_hinge') && new Set(lowerMains).size === 1) {
+    violatedRules.add('lower_mains_not_alternated')
+    deductions.push({ rule: 'lower_mains_not_alternated', weekNumber: 1, detail: `Every lower-body main lift this week is a ${lowerMains[0] === 'knee_dominant' ? 'squat' : 'hinge'} (${lowerMains.length} days) though the equipment allows the other` })
+  }
   // The push:pull ratio check above only fires when BOTH sides are nonzero
   // — a week with zero pull work (pushSets>0, pullSets===0) would otherwise
   // pass silently instead of failing the ratio it can't even compute.

@@ -131,7 +131,13 @@ check('a heavier set on a DIFFERENT lift does not anchor this one',
   const atReps = calibrationAnchorsFor(week1, day, [log(1, plannedKg, { reps_completed: many }), log(2, plannedKg, { reps_completed: many })])
   check('the planned weight for far more reps than the top of the range anchors the lift above the guess', atReps.length === 1 && atReps[0].liftedKg > plannedKg, { atReps, reps: ex.reps })
   check('...by at most 10% in one session', atReps[0] != null && atReps[0].liftedKg <= plannedKg * 1.1 + 2.5 + 1e-9, atReps[0])
-  check('...and says it came from reps at the planned weight, never a set he did not lift', atReps[0]?.fromRepsAtKg === plannedKg && /from your easy sets at/.test(calibrationAnchorMessage(2, atReps) ?? ''), calibrationAnchorMessage(2, atReps))
+  // "EASY" ONLY OF SETS ANSWERED EASY (the lead's QA walker, 11 Dec 2026): unanswered sets are "your sets".
+  check('...and says it came from reps at the planned weight, never a set he did not lift (unanswered: "your sets", never "easy")', atReps[0]?.fromRepsAtKg === plannedKg
+    && /from your sets at/.test(calibrationAnchorMessage(2, atReps) ?? '') && !/easy/.test(calibrationAnchorMessage(2, atReps) ?? ''), calibrationAnchorMessage(2, atReps))
+  const easyReps = calibrationAnchorsFor(week1, day, [log(1, plannedKg, { reps_completed: many, rpe: 6 }), log(2, plannedKg, { reps_completed: many, rpe: 6 })])
+  const hardOne = calibrationAnchorsFor(week1, day, [log(1, plannedKg, { reps_completed: many, rpe: 6 }), log(2, plannedKg, { reps_completed: many })])
+  check('..."easy" only when every set at that weight was answered Easy', /from your easy sets at/.test(calibrationAnchorMessage(2, easyReps) ?? '') && !/easy/.test(calibrationAnchorMessage(2, hardOne) ?? ''),
+    { easy: calibrationAnchorMessage(2, easyReps), mixed: calibrationAnchorMessage(2, hardOne) })
   check('just the top of the range at the planned weight still anchors nothing', calibrationAnchorsFor(week1, day, [log(1, plannedKg, { reps_completed: top }), log(2, plannedKg, { reps_completed: top })]).length === 0)
 }
 const plan = planCalibrationAnchors(meso, profile, week1.week_number, day.day, [log(1, plannedKg), log(2, heavier), log(3, heavier - 5)])

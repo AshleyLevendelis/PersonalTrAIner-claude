@@ -234,6 +234,16 @@ console.log('\n[8] A never-logged lift priced from his other lifts (L2): above t
     Object.values(all).filter(x => x.kg != null && x.kg < 40).every(x => !/other lifts compare/.test(x.note)), all)
   const late = await atOrUnder({ gender: 'female', health_conditions: ['pregnancy'], due_date: '2027-01-10' })
   check('8d. from 28 weeks pregnant a first exposure never goes over the printed plan (the hold reaches a \'first\' result)', late.kg == null || late.kg <= 40, late)
+  // THE DELOAD (sim:users P4, 11 Dec 2026): a never-logged lift's deload card is the week before's first-session price
+  // times the deload fraction, never the printed deload (which sat above the card before it).
+  const delMeso = [...meso.slice(0, 2), { ...meso[2], is_deload: true, days: [{ ...dayOf(), exercises: dayOf().exercises.map(e => ({ ...e, sets: 2, suggested_load_kg: e.name === 'Leg Extensions' ? 38 : e.suggested_load_kg })) }] }]
+  const loadingCard = await todaysCardWeights({ profileId: 'p1', today: '2026-11-09', liveWeek: 2, workout: dayOf(), liveWeekPlan: [dayOf()], mesocycle: delMeso, planCreatedAt: CREATED, currentWeek: delMeso[1],
+    profile: { id: 'p1', weight_kg: 80, gender: 'male', age: 35, equipment_access: 'full_gym', training_experience: 'beginner', injuries: [], health_conditions: [] }, layoff: NO_LAYOFF } as never, reads as never)
+  const deloadCard = await todaysCardWeights({ profileId: 'p1', today: TODAY, liveWeek: 3, workout: delMeso[2].days[0], liveWeekPlan: delMeso[2].days, mesocycle: delMeso, planCreatedAt: CREATED, currentWeek: delMeso[2],
+    profile: { id: 'p1', weight_kg: 80, gender: 'male', age: 35, equipment_access: 'full_gym', training_experience: 'beginner', injuries: [], health_conditions: [] }, layoff: NO_LAYOFF } as never, reads as never)
+  const before = loadingCard.loads['Leg Extensions'], during = deloadCard.loads['Leg Extensions']
+  check('8e. a never-logged lift\'s deload card is lighter than the first-session price of the week before (never the printed 38)',
+    before != null && during != null && during < before && during < 38 && /Deload week/.test(deloadCard.notes['Leg Extensions']?.note ?? ''), { before, during, note: deloadCard.notes['Leg Extensions']?.note })
 }
 
 console.log('\n[9] Every caller hands the engine who is lifting (S1): the summary and a swapped-in lift read as the card does')
@@ -241,9 +251,10 @@ console.log('\n[9] Every caller hands the engine who is lifting (S1): the summar
   const { readFileSync } = await import('node:fs')
   const strip = (f: string) => readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\/|(^|[^:])\/\/.*$/gm, '$1')
   const panel = strip('src/components/exercise/TodayPanel.tsx')
-  const summaryCall = panel.slice(panel.indexOf('const progressions = await Promise.all('), panel.indexOf('const progressions = await Promise.all(') + 2500)
-  check('9a. the session summary\'s "next session" asks the engine with the card\'s own context (cardCtxReader)',
-    /getDoubleProgressionRecommendation\(profileId!, ex\.name, dayAfterStr, parseRepsHigh\(ex\.reps\), cardCtxReader\(\{[^}]*profile[^}]*\}\)\(ex\)\)/.test(summaryCall))
+  const finish = panel.slice(panel.indexOf('const doneToday = new Set('), panel.indexOf('const doneToday = new Set(') + 1500)
+  check('9a. the finish card\'s "next session" is the card\'s own reader (nextSessionLines), on the plan the testing week just rewrote, for lifts done today',
+    /const progressions = await nextSessionLines\(\{[^}]*mesocycle: planNow[^}]*doneToday \}\)/.test(finish) && /planCalibrationAnchors\(mesocycle, profile, liveWeek, workout\.day,/.test(finish)
+    && !/getDoubleProgressionRecommendation\(|getAddedLoadProgression\(/.test(panel))
   const edit = strip('src/lib/mesocycle-edit.ts')
   check('9b. a swapped-in lift\'s price reads its log with who is lifting and the sets it prescribes (L8)',
     /getDoubleProgressionRecommendation\(profile\.id, entry\.name, [^\n]+\n\s*\{ prescribedSets: sets, [^\n]*\.\.\.\(lifterContextOf\(profile\) \?\? \{\}\) \}\)/.test(edit))
@@ -253,6 +264,37 @@ console.log('\n[9] Every caller hands the engine who is lifting (S1): the summar
   const offer = strip('src/lib/beat-target-offer.ts')
   check('9d. a block-start offer raised before 28 weeks and tapped after it writes nothing (H3)',
     /lateInPregnancy\(profile, getLocalDateString\(getAppNow\(profileId\)\)\)/.test(offer.slice(offer.indexOf('export async function confirmBeatTargetOffer'), offer.indexOf('patchBlockFromLiftedKg(mesocycle, profile'))))
+}
+
+console.log('\n[10] The finish card says what the next session\'s card will say (the lead\'s QA walker, 11 Dec 2026)')
+{
+  const { nextSessionLines, fromFinishCard } = await import('../src/lib/todays-card-weights')
+  const { planCalibrationAnchors } = await import('../src/lib/calibration-anchor')
+  const { NO_LAYOFF } = await import('../src/lib/layoff')
+  const { EFFORT_RPE: RPE } = await import('../src/lib/lift-effort')
+  const CREATED = '2026-11-02T08:00:00Z', TODAY = '2026-11-02'
+  const row = (name: string, kg: number, reps = '6-8') => ({ name, sets: 3, reps, rest: '120s', tier: 'tier_1_primary', suggested_load_kg: kg, load_source: 'estimate' })
+  const dayOf = (bench: number, pull: number) => ({ day: 'Monday', focus: 'Push', exercises: [row('Barbell Bench Press', bench), row('Cable Pull-Through', pull, '10-12')] })
+  const meso = [
+    { week_number: 1, block_number: 1, week_in_block: 1, is_deload: false, isCalibrationWeek: true, phase_label: 'Hypertrophy', days: [dayOf(47.5, 30)] },
+    { week_number: 2, block_number: 1, week_in_block: 2, is_deload: false, phase_label: 'Hypertrophy', days: [dayOf(50, 32.5)] },
+    { week_number: 3, block_number: 1, week_in_block: 3, is_deload: false, phase_label: 'Hypertrophy', days: [dayOf(52.5, 35)] },
+  ] as unknown as MesocycleWeek[]
+  const him = { id: 'p1', age: 34, gender: 'male', weight_kg: 82, height_cm: 180, training_experience: 'intermediate', equipment_access: 'full_gym', injuries: [], health_conditions: [], fitness_goal: 'hypertrophy' } as never
+  rows.length = 0
+  const benchId = getExerciseId('Barbell Bench Press')
+  const todays = [1, 2, 3].map(i => ({ user_id: 'p1', date: TODAY, exercise_id: benchId, exercise_name: 'Barbell Bench Press', set_number: i, weight_kg: 47.5, reps_completed: 6, is_bodyweight: false, is_warmup: false, drop_index: 0, unit: 'reps', added_load_kg: null, session_id: 's-t', rpe: RPE.hard, completed_at: `${TODAY}T10:00:00Z` }))
+  rows.push(...todays)
+  const rewritten = planCalibrationAnchors(meso, him, 1, 'Monday', todays as never).next
+  const week2Bench = rewritten[1].days[0].exercises[0].suggested_load_kg
+  const lines = await nextSessionLines({ profileId: 'p1', today: TODAY, liveWeek: 1, workout: meso[0].days[0] as never, liveWeekPlan: meso[0].days as never, mesocycle: rewritten,
+    planCreatedAt: CREATED, currentWeek: meso[0], profile: him, layoff: NO_LAYOFF, doneToday: new Set(['Barbell Bench Press']) })
+  const bench = lines.find(([n]) => n === 'Barbell Bench Press')?.[1]
+  check('10a. the testing week called every set Hard: week 2 came down, and the finish card names week 2\'s own number, not "holding at 47.5"',
+    week2Bench != null && week2Bench < 50 && !!bench && bench.note.includes(`${week2Bench}kg`) && !/47\.5kg/.test(bench.note.replace(/from 47\.5/, '')), { week2Bench, bench })
+  check('10b. only lifts done today: the Cable Pull-Through (not logged today) gets no line', !lines.some(([n]) => n === 'Cable Pull-Through'), lines)
+  check('10c. never "today" about the next session: the card\'s "today" becomes "next session", its "last time" today',
+    fromFinishCard('Too easy last time, so today starts at 77.5kg.') === 'Too easy today, so next session starts at 77.5kg.' && !lines.some(([, r]) => /today starts|starts at [\d.]+kg today/.test(r.note)))
 }
 
 console.log(`\n${ran} checks ran, ${failures} failed`)
