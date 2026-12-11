@@ -3,6 +3,7 @@ import type { MealSlotName } from '@/lib/meal-store'
 import type { PoolOption } from '@/lib/meal-generation'
 import { tagsPinOnly } from '@/lib/meal-new-from'
 import { dayVerdictLabel } from '@/lib/meal-generation'
+import { PROTEIN_FLOOR_SHARE, DAY_GREEN_CALORIES, gradeDay, type DayBand } from '@/lib/meal-day-grade'
 
 // ---------------------------------------------------------------------------
 // FREESTYLE, A DAY AT A TIME (his 13 Nov 2026 strategy, slice 4a; collision (c), his answer "Its own label"). The
@@ -18,10 +19,13 @@ import { dayVerdictLabel } from '@/lib/meal-generation'
 
 export const FREESTYLE_TAG = 'freestyle'
 
-/** Protein counts as hit at 95% of target, the plan's own protein floor. */
-const FREESTYLE_PROTEIN_FLOOR = 0.95
-/** Calories within ±10%: looser than a planned day's ±5%, because nothing about a freestyle day was sized in advance. */
-const FREESTYLE_CALORIE_BAND = 0.10
+/**
+ * Protein hit at its floor and calories within the green band: the SAME numbers every day is graded on since 11 Dec 2026
+ * (meal-day-grade.ts, the rulebook's Decision 4). The floor was 0.95, the planner's; a freestyle day is graded, not
+ * planned, so it reads the grade's 0.90.
+ */
+const FREESTYLE_PROTEIN_FLOOR = PROTEIN_FLOOR_SHARE
+const FREESTYLE_CALORIE_BAND = DAY_GREEN_CALORIES
 
 const SLOT_WORD: Record<MealSlotName, string> = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack' }
 
@@ -110,6 +114,16 @@ export function dayLineFor(
   eaten: ReadonlySet<MealSlotName> = new Set(),
 ): string {
   return isFreestyleDay(chosen, eaten) ? freestyleDayLabel(totals, targets) : dayVerdictLabel(totals, targets)
+}
+
+/** The band the day's line carries (11 Dec 2026): the grade's, or none on a freestyle day, whose line is its own. */
+export function dayBandFor(
+  chosen: Partial<Record<MealSlotName, { tags?: string[]; name?: string } | null | undefined>>,
+  totals: MacroTargets,
+  targets: MacroTargets,
+  eaten: ReadonlySet<MealSlotName> = new Set(),
+): DayBand | null {
+  return isFreestyleDay(chosen, eaten) ? null : gradeDay(totals, targets).band
 }
 
 /** Profile's "Meal variety" choices (slice 4e). The words are his to change. */

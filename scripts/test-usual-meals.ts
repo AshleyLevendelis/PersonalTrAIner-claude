@@ -245,10 +245,11 @@ function main() {
     check('a meal that cannot is kept, and told it will not come up often, never that it comes first',
       huge.ok && /Joins your dinner options/.test(huge.card.what) && /won't come up often/.test(huge.card.what) && !/come first/.test(huge.card.what), huge.ok ? huge.card.what : huge)
     check('...and it is kept as he wrote it: no size of it fits, so none is invented', huge.ok && /^Kept at your amounts: /.test(huge.card.portions) && /900g/.test(huge.card.portions), huge.ok ? huge.card.portions : '')
-    // EVERY VERSION IS VALID AND NONE LANDS: 400g of chicken is a lunch nobody's day fits around at any size. It is
-    // kept as he wrote it, not as the first size tried.
-    const chickenOnly = planMyMeal(ctx, { name: 'Chicken only', slot: 'lunch', lines: '400g chicken breast' })
-    const sizedChicken = buildMealAdditionProposal({ ...base, libraryFit: true, rawArgs: { meal_name: 'Chicken only', meal_slot: 'lunch', ingredients: ['400g chicken breast'] } })
+    // EVERY VERSION IS VALID AND NONE LANDS: 700g of chicken is a lunch nobody's day fits around at any size. It is
+    // kept as he wrote it, not as the first size tried. (400g until 11 Dec 2026: the planner's carbs and fat are 25% and
+    // protein 1.20 now, so a day fits around 400g; INPUT only.)
+    const chickenOnly = planMyMeal(ctx, { name: 'Chicken only', slot: 'lunch', lines: '700g chicken breast' })
+    const sizedChicken = buildMealAdditionProposal({ ...base, libraryFit: true, rawArgs: { meal_name: 'Chicken only', meal_slot: 'lunch', ingredients: ['700g chicken breast'] } })
     check('harness: sizing ACCEPTS this lunch, so "kept as written" below is a choice and not the only version left', sizedChicken.ok === true, sizedChicken.ok ? '' : sizedChicken.reason)
     check('a meal no size of which fits a day is kept at his amounts, and told it will not come up often',
       chickenOnly.ok && /^Kept at your amounts: /.test(chickenOnly.card.portions) && /won't come up often/.test(chickenOnly.card.what), chickenOnly.ok ? chickenOnly.card : chickenOnly)
@@ -260,8 +261,8 @@ function main() {
     {
       // WIDENED 4 Dec 2026: the menu now serves a meat-eater real dishes before stand-ins (meal-menu.ts), which moved the
       // three plans' days, and none of the first three meals landed the case. More plans and meals to search, same property.
-      const plans: MacroTargets[] = [{ calories: 3100, protein: 180, fat: 96, carbs: 379 }, { calories: 3040, protein: 160, fat: 95, carbs: 387 }, { calories: 2700, protein: 170, fat: 84, carbs: 316 }, { calories: 3400, protein: 190, fat: 105, carbs: 430 }, { calories: 2400, protein: 160, fat: 75, carbs: 270 }]
-      const ordinary: [string, string[]][] = [['Eggs on toast', ['3 eggs', '2 slices wholemeal bread']], ['Cheese omelette', ['3 eggs', '40g cheddar cheese', '1 tsp butter']], ['Bacon and eggs', ['3 rashers bacon', '2 eggs', '1 slice wholemeal bread']], ['Porridge with banana', ['60g oats', '300ml semi skimmed milk', '1 banana']], ['Beans on toast', ['200g baked beans', '2 slices wholemeal bread']], ['Yoghurt and granola', ['200g greek yoghurt 0%', '50g granola', '100g blueberries']]]
+      const plans: MacroTargets[] = [{ calories: 3100, protein: 180, fat: 96, carbs: 379 }, { calories: 3040, protein: 160, fat: 95, carbs: 387 }, { calories: 2700, protein: 170, fat: 84, carbs: 316 }, { calories: 3400, protein: 190, fat: 105, carbs: 430 }, { calories: 2400, protein: 160, fat: 75, carbs: 270 }, { calories: 3800, protein: 200, fat: 120, carbs: 490 }, { calories: 2000, protein: 170, fat: 60, carbs: 200 }, { calories: 1800, protein: 140, fat: 55, carbs: 185 }, { calories: 2200, protein: 210, fat: 65, carbs: 205 }, { calories: 4000, protein: 180, fat: 130, carbs: 545 }, { calories: 2600, protein: 130, fat: 80, carbs: 345 }]
+      const ordinary: [string, string[]][] = [['Eggs on toast', ['3 eggs', '2 slices wholemeal bread']], ['Cheese omelette', ['3 eggs', '40g cheddar cheese', '1 tsp butter']], ['Bacon and eggs', ['3 rashers bacon', '2 eggs', '1 slice wholemeal bread']], ['Porridge with banana', ['60g oats', '300ml semi skimmed milk', '1 banana']], ['Beans on toast', ['200g baked beans', '2 slices wholemeal bread']], ['Yoghurt and granola', ['200g greek yoghurt 0%', '50g granola', '100g blueberries']], ['Toast and peanut butter', ['2 slices wholemeal bread', '30g peanut butter']], ['Smoked salmon bagel', ['1 bagel', '60g smoked salmon', '30g cream cheese']], ['Full breakfast', ['2 eggs', '2 rashers bacon', '2 pork sausages', '200g baked beans']]]
       let found: { big: MacroTargets; real: Pools; name: string; lines: string[] } | null = null
       const sizes: number[][] = []
       for (const big of plans) {
@@ -388,7 +389,9 @@ function main() {
     })
     const lean = onShare('breakfast', 99, budgets.breakfast.protein * 0.5)
     const pool: Pools = { breakfast: [...Array.from({ length: 11 }, (_, i) => onShare('breakfast', i)), lean], lunch: [0, 1, 2].map(i => onShare('lunch', i)), dinner: [0, 1, 2].map(i => onShare('dinner', i)), snack: [0, 1, 2].map(i => onShare('snack', i)) }
-    const rich = { ...onShare('dinner', 50, budgets.dinner.protein + 25), name: 'His protein-heavy dinner' }
+    // +28% of the day's protein (it was +25 g until 11 Dec 2026, when the planner's protein ceiling went 1.10 -> 1.20 and
+    // +25 g landed beside any breakfast): past the ceiling beside an ordinary breakfast, inside it beside the lean one.
+    const rich = { ...onShare('dinner', 50, budgets.dinner.protein + TARGETS.protein * 0.28), name: 'His protein-heavy dinner' }
     const onMenu = (date: string) => menuForSlot(pool.breakfast!, menuWeekOf(date)).some(o => o.name === lean.name)
     const landsOn = (date: string) => assembleDay({ ...pool, breakfast: menuForSlot(pool.breakfast!, menuWeekOf(date)), dinner: [...pool.dinner!, rich] }, TARGETS, {}, [], { dinner: rich }).withinTolerance
     const thursdays = Array.from({ length: 30 }, (_, i) => addDays('2026-11-05', i * 7))

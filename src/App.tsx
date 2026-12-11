@@ -52,6 +52,7 @@ import { useMealDays } from '@/hooks/useMealDays'
 import { useMealPlanActions } from '@/hooks/useMealPlanActions'
 import { watchFavouriteNames } from '@/lib/favourite-meals'
 import { checkMealRefit, isRefitDeclined, declineRefit, type MealRefit } from '@/lib/meal-refit'
+import { gradeDay } from '@/lib/meal-day-grade'
 import { supabase } from '@/lib/supabase'
 import { describeRebuild } from '@/lib/rebuild-card'
 import { saveMesocycle, saveMesocycleWeek, saveScopedEdit, restoreMesocycle } from '@/lib/mesocycle-persistence'
@@ -629,7 +630,9 @@ function App() {
   // costs one boolean. On a day that does not, it costs the resize trial,
   // which is exactly the day worth paying for.
   const mealRefit: MealRefit | null =
-    macros && assembledMeals && !assembledMeals.withinTolerance
+    // THE GRADE, since 11 Dec 2026 (meal-day-grade.ts): offered only when the planned day is past green, never for a
+    // carb/fat split or a day a few per cent out that the planner would have aimed closer.
+    macros && assembledMeals && !gradeDay(assembledMeals.totals, macros).ok
       ? checkMealRefit(mealDays.today?.pools ?? mealPools, macros, {
         mealsPerDay: profile?.meals_per_day,
         skipBreakfast: skipsBreakfast(profile),

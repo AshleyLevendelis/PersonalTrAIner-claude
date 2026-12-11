@@ -127,7 +127,7 @@ async function main() {
   const { executeMealDayMove } = await import('../src/lib/pending-action-executor')
   const { setDevClockOverride } = await import('../src/lib/dev-clock')
   const { DAY_MOVE } = await import('../src/lib/coach-voice')
-  const { dayVerdict } = await import('../src/lib/meal-generation')
+  const { gradeDay } = await import('../src/lib/meal-day-grade')
 
   console.log('meal day move — swapping a meal with another day\'s')
 
@@ -347,13 +347,19 @@ async function main() {
     // one past the line; the card's own lines are built by describeOtherChanges, asked here of constructed changes.
     const opt = (name: string, kcal: number, leftover = false) => ({ name, macros: { calories: kcal, protein: 30, carbs: 50, fat: 10 }, ingredients: [], tags: [], ...(leftover ? { leftoverFrom: 'dinner' } : {}) }) as never
     const six = [1, 2, 3, 4, 5, 6].map(i => ({ date: dates[i], slot: 'breakfast' as Slot, was: opt(`Old ${i}`, 400), to: opt(`New ${i}`, 400), resized: false }))
-    const lines = describeOtherChanges(six, weekOn, today)
-    check('the card is built from the one function the tests ask', /for \(const text of describeOtherChanges\(changes, after, today\)\) implications\.push/.test(readFileSync(join(ROOT, 'src/lib/meal-day-move.ts'), 'utf8')))
+    const lines = describeOtherChanges(six, weekOn, today, targets)
+    check('the card is built from the one function the tests ask', /for \(const text of describeOtherChanges\(changes, after, today, targets\)\) implications\.push/.test(readFileSync(join(ROOT, 'src/lib/meal-day-move.ts'), 'utf8')))
     check('the first four are listed', lines.filter(t => /becomes|goes from/.test(t)).length === 4, lines)
     check('...and the rest are counted in one line, not dropped', lines.includes(DAY_MOVE.andMore(2)), lines)
-    const sizedSaid = describeOtherChanges([{ date: dates[2], slot: 'breakfast', was: opt('Oats bowl', 400), to: opt('Oats bowl', 520), resized: true }, { date: dates[3], slot: 'lunch', was: opt('A', 500), to: opt('B', 500), resized: false }], weekOn, today)
+    const sizedSaid = describeOtherChanges([{ date: dates[2], slot: 'breakfast', was: opt('Oats bowl', 400), to: opt('Oats bowl', 520), resized: true }, { date: dates[3], slot: 'lunch', was: opt('A', 500), to: opt('B', 500), resized: false }], weekOn, today, targets)
     check('a meal that changes only in SIZE is reported with both sizes, after the new dishes',
       sizedSaid.length === 2 && /goes from 400 to 520 kcal/.test(sizedSaid[1]) && /becomes/.test(sizedSaid[0]), sizedSaid)
+    // "SO THE DAY STILL FITS" ONLY ON A DAY THE GRADE CALLS GREEN (11 Dec 2026): the same change on a day 30% over says
+    // the change and nothing about fitting.
+    const offWeek = weekOn.map(d => d.date === dates[2] ? { ...d, day: { ...d.day, totals: { ...d.day.totals, calories: targets.calories * 1.3 } } } : d)
+    const onSaid = describeOtherChanges([{ date: dates[2], slot: 'breakfast', was: opt('Oats bowl', 400), to: opt('Oats bowl', 520), resized: true }], weekOn, today, targets)
+    const offSaid = describeOtherChanges([{ date: dates[2], slot: 'breakfast', was: opt('Oats bowl', 400), to: opt('Oats bowl', 520), resized: true }], offWeek, today, targets)
+    check('"so the day still fits" is said on a green day and not on one 30% over', /still fits/.test(onSaid[0] ?? '') && !/still fits/.test(offSaid[0] ?? '') && /goes from 400 to 520 kcal/.test(offSaid[0] ?? ''), [onSaid, offSaid])
 
     // WHEN A SIZE CHANGE IS WORTH A LINE, with literals, so the thresholds
     // bind: at least 50 kcal AND a tenth of the meal.
@@ -419,18 +425,22 @@ async function main() {
     const ok = okOf(build(even, { meal_slot: 'dinner', from_date: dates[1], to_date: dates[2] }))
     check('a swap that keeps both days on target says so, in the phrasebook\'s words',
       !!ok && (ok.diff.implications ?? []).some(i => i.text === DAY_MOVE.stillOnTarget), ok?.diff.implications)
-    // A DAY OFF ON A MACRO IS WARNED ABOUT BY THAT MACRO (runs 7-10, M59). The main
-    // fixture's Monday/Tuesday dinner swap lands Tuesday inside its calories and
-    // outside its protein band: the warning names protein, never "about N kcal under".
-    const macroOff = okOf(build(serving, { meal_slot: 'dinner', from_date: dates[1], to_date: dates[2] }))
-    const tue = macroOff?.after[2].day.totals
-    const tueVerdict = tue ? dayVerdict(tue, targets) : null
-    check('the fixture is under pressure: after that swap Tuesday is inside its calories and outside one macro band',
-      !!tueVerdict && !tueVerdict.onTarget && !tueVerdict.off.some(x => x.macro === 'calories'), tueVerdict)
-    const macroWarn = (macroOff?.diff.implications ?? []).find(i => i.severity === 'warn')?.text ?? ''
-    const worst = tueVerdict?.off[0]
-    check('...and its warning names that macro and how far, not a calorie gap',
-      !!worst && macroWarn.startsWith('Tuesday would come to ') && macroWarn.includes(`but ${worst.macro} ${Math.abs(Math.round(worst.delta))} g ${worst.delta > 0 ? 'over' : 'under'} your target.`) && !/about [\d,]+ (over|under)/.test(macroWarn), { macroWarn, worst })
+    // A WARNING IS THE GRADE'S (11 Dec 2026, the rulebook's Decision 4; it replaces the M59 check that named a macro).
+    // Over every same-meal swap of the week: a card warns only when a day it touched is past green, and no card ever
+    // names carbs or fat. At least one warns, so the property cannot pass on a week where nothing ever does.
+    const swaps: NonNullable<ReturnType<typeof okOf>>[] = []
+    for (const slot of ['dinner', 'lunch', 'breakfast'] as const) for (let i = 0; i < 6; i++) for (let j = i + 1; j < 7; j++) {
+      const r = okOf(build(serving, { meal_slot: slot, from_date: dates[i], to_date: dates[j] }))
+      if (r) swaps.push(r)
+    }
+    // The tight pinned week above, whose swap takes both days past green, joins them.
+    if (o) swaps.push(o)
+    if (oOff) swaps.push(oOff)
+    const offFor = (r: NonNullable<ReturnType<typeof okOf>>) => r.after.some(d => !gradeDay(d.day.totals, r === o || r === oOff ? tight : targets).ok)
+    const warned = swaps.filter(r => (r.diff.implications ?? []).some(i => i.severity === 'warn'))
+    check('some swap of the week does warn (the property below is not vacuous)', warned.length > 0, swaps.length)
+    check('...and every warning is on a card where a day is past green by the grade', warned.every(offFor), warned.filter(r => !offFor(r)).map(r => r.diff.implications))
+    check('...and no card names carbs or fat as a miss', !swaps.some(r => (r.diff.implications ?? []).some(i => /\b(carbs|fat) [\d,]+ g/.test(i.text))))
   }
 
   // ---------------------------------------------------------------------------

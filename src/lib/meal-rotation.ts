@@ -686,19 +686,48 @@ export function assembleRotationDay(
       ? assembleDay(choosing, targets, historyForVariety(rotation.historyFor(index), rotation.builtFrom.shape), softLikedFoods, { ...planned, ...away })
       : dayFor({})
     plannedForOut = plannedDay
-    const fixed: Partial<Record<MealSlotName, PoolOption>> = Object.fromEntries(live)
-    // A leftover lunch is last night's dinner, already portioned: it stays as
-    // it is. Taken from the day WITH her pin, which already knows whether the
-    // leftover yields to a dinner of the same dish (cook once, not twice today).
-    if (!fixed.lunch && (day.chosen.lunch?.leftoverFrom === 'dinner' || replanned) && day.chosen.lunch) fixed.lunch = day.chosen.lunch
-    // A meal cooked for him is the kitchen's portion, not his: it is never one of the meals re-sized around a swap.
-    for (const [s, o] of Object.entries(away) as [MealSlotName, PoolOption][]) if (!fixed[s]) fixed[s] = o
-    let held = holdAroundPins({ planned: plannedDay, fixed, targets, keepSizes: opts.keepHeldSizes })
-    // The re-made lunch is the very dish the plan served for dinner that day: only the dinner changes (to the one the
-    // day picked without it), and breakfast and snacks still hold. Never the same dish twice in a day.
-    if (!held && replanned && day.chosen.dinner && !fixed.dinner) {
-      held = holdAroundPins({ planned: plannedDay, fixed: { ...fixed, dinner: day.chosen.dinner }, targets, keepSizes: opts.keepHeldSizes })
+    // THE OTHER MEALS ARE THE ONES HE SAW (11 Dec 2026, the lead's sweep: verify:first-day). On a day whose lunch is
+    // re-made (cooked fresh on the sign-up day, or the leftovers of a dinner other than the planned one), the lunch, and
+    // the dinner the no-duplicate fallback takes, were taken from the day searched WITH his pin. So swapping breakfast
+    // re-picked lunch ("Prawn and chorizo potato hash" became "Chicken and avocado quinoa bowl"), and swapping lunch
+    // could put back a dinner he never saw. Latent since 14 Nov; the wider planner band of 11 Dec made the re-search
+    // land elsewhere. Now the day WITHOUT his pins is worked out first, exactly as the screen showed it, and whatever it
+    // fixed (the re-made lunch, the fallback dinner, a meal cooked for him) stays fixed under his pins; the rest holds
+    // as before. Only when that would put his pinned dish on the plate twice does the pinned day's answer stand.
+    const holdWith = (pins: Partial<Record<MealSlotName, PoolOption>>, from: AssembledDay) => {
+      const fixed: Partial<Record<MealSlotName, PoolOption>> = { ...pins }
+      // A leftover lunch is last night's dinner, already portioned: it stays as
+      // it is. Taken from the day WITH her pin, which already knows whether the
+      // leftover yields to a dinner of the same dish (cook once, not twice today).
+      if (!fixed.lunch && (from.chosen.lunch?.leftoverFrom === 'dinner' || replanned) && from.chosen.lunch) fixed.lunch = from.chosen.lunch
+      // A meal cooked for him is the kitchen's portion, not his: it is never one of the meals re-sized around a swap.
+      for (const [s, o] of Object.entries(away) as [MealSlotName, PoolOption][]) if (!fixed[s]) fixed[s] = o
+      const held = holdAroundPins({ planned: plannedDay, fixed, targets, keepSizes: opts.keepHeldSizes })
+      if (held) return { held, fixed }
+      // The re-made lunch is the very dish the plan served for dinner that day: only the dinner changes (to the one the
+      // day picked without it), and breakfast and snacks still hold. Never the same dish twice in a day.
+      if (replanned && from.chosen.dinner && !fixed.dinner) {
+        const withDinner = { ...fixed, dinner: from.chosen.dinner }
+        const again = holdAroundPins({ planned: plannedDay, fixed: withDinner, targets, keepSizes: opts.keepHeldSizes })
+        if (again) return { held: again, fixed: withDinner }
+      }
+      return null
     }
+    const pins: Partial<Record<MealSlotName, PoolOption>> = Object.fromEntries(live)
+    let held: AssembledDay | null = null
+    if (replanned && live.length > 0) {
+      const unpinned = dayFor({})
+      const seen = holdWith({}, unpinned)
+      // LAST NIGHT'S LEFTOVERS ARE FOOD IN THE FRIDGE, NOT A PICK (his 28 Sep "cook once, eat twice"): when they gave way
+      // only because tonight's dinner was the same dish, and his pin takes that dinner away, they come back as lunch.
+      // That is the one lunch his pin may change, and it is never a re-pick: it is the dinner he actually cooked.
+      const seenFixed = seen && !pins.lunch && day.chosen.lunch?.leftoverFrom === 'dinner' ? { ...seen.fixed, lunch: day.chosen.lunch } : seen?.fixed
+      held = seen
+        ? holdAroundPins({ planned: plannedDay, fixed: { ...seenFixed, ...pins }, targets, keepSizes: opts.keepHeldSizes })
+        // The day without his pins was the search's own answer (nothing could hold): its dishes are what he saw.
+        : holdAroundPins({ planned: unpinned, fixed: { ...away, ...pins }, targets, keepSizes: opts.keepHeldSizes })
+    }
+    if (!held) held = holdWith(pins, day)?.held ?? null
     if (held) day = held
   }
   if (live.some(([, o]) => isEatingOut(o))) day = shrinkAroundEatingOut(day, Object.fromEntries(live), targets, plannedForOut)

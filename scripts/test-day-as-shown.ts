@@ -81,12 +81,17 @@ console.log('\n1b. A day off on protein, a meal eaten as planned: nothing is re-
 console.log('\n1c. The line names the same miss as the header')
 {
   // 1 Nov 2026, whole-app test: the header said "fat 11 g under" (the calories inside their band) while the line under
-  // it said "The day is 87 kcal under your target". Both now come from namedMiss.
-  const offOnFat: MacroTargets = { ...plan, fat: plan.fat + 25 }
+  // it said "The day is 87 kcal under your target". Both now come from namedMiss. Since 11 Dec 2026 fat is never named
+  // (a free split); protein under its floor is the one non-calorie miss, said against its target.
+  const offOnProteinFloor: MacroTargets = { ...plan, protein: Math.round(plan.protein / 0.8) }
   const b = chosen.breakfast!.macros
-  const kept = dayAsShown({ slots: SLOTS, chosen, eatenBySlot: { breakfast: { kcal: b.calories, protein: b.protein, carbs: b.carbs, fat: b.fat } }, targets: offOnFat, keepAsPlanned: true })
+  const kept = dayAsShown({ slots: SLOTS, chosen, eatenBySlot: { breakfast: { kcal: b.calories, protein: b.protein, carbs: b.carbs, fat: b.fat } }, targets: offOnProteinFloor, keepAsPlanned: true })
   const line = aroundEatenLine(kept.aroundEaten) ?? ''
-  check('calories on target, fat off: the line names fat, in grams', /\b25 g under your fat target/.test(line), line)
+  const gap = Math.round(offOnProteinFloor.protein - plan.protein)
+  check('calories on target, protein under its floor: the line names protein, in grams', new RegExp(`\\b${gap} g under your protein target`).test(line), { line, gap })
+  const offOnFat: MacroTargets = { ...plan, fat: plan.fat + 25 }
+  const keptFat = dayAsShown({ slots: SLOTS, chosen, eatenBySlot: { breakfast: { kcal: b.calories, protein: b.protein, carbs: b.carbs, fat: b.fat } }, targets: offOnFat, keepAsPlanned: true })
+  check('calories on target, fat 25 g off: nothing is said (carbs and fat are never a miss)', keptFat.aroundEaten.kind === 'none' && aroundEatenLine(keptFat.aroundEaten) === null, keptFat.aroundEaten)
   check('...and never a calorie gap the header does not name', !/kcal/.test(line), line)
   const offOnKcal: MacroTargets = { ...plan, calories: plan.calories + 300 }
   const kept2 = dayAsShown({ slots: SLOTS, chosen, eatenBySlot: { breakfast: { kcal: b.calories, protein: b.protein, carbs: b.carbs, fat: b.fat } }, targets: offOnKcal, keepAsPlanned: true })
@@ -117,9 +122,14 @@ console.log('\n2. Her ruling A: the rest of the day fits around what was eaten')
   check('Undo puts the planned portions back', kept.aroundEaten.kind === 'kept' && kept.slots.every(r => r.resizedBy == null) && kept.totals.calories === plan.calories + 200)
   check('...and says how far over the day is', aroundEatenLine(kept.aroundEaten) === 'Your meals are as planned. Today is 200 kcal over your target.', aroundEatenLine(kept.aroundEaten))
   // Less eaten: the rest grows.
-  const smallBreakfast = { kcal: chosen.breakfast!.macros.calories - 150, protein: 10, carbs: 40, fat: 4 }
+  // 11 Dec 2026 (the rulebook's Decision 4): a day inside 10% of its calories is green and left as planned, so the
+  // shortfall that makes the rest bigger is past 10% (230 kcal on this day, inside the 25% the rest may grow), and 150 kcal is absorbed.
+  const smallBreakfast = { kcal: chosen.breakfast!.macros.calories - 230, protein: 10, carbs: 30, fat: 3 }
   const up = dayAsShown({ slots: SLOTS, chosen, eatenBySlot: { breakfast: smallBreakfast }, targets })
-  check('eating less makes the rest a little bigger', up.aroundEaten.kind === 'resized' && up.aroundEaten.factor > 1, up.aroundEaten)
+  check('eating a lot less makes the rest a little bigger', up.aroundEaten.kind === 'resized' && up.aroundEaten.factor > 1, up.aroundEaten)
+  const littleLess = { kcal: chosen.breakfast!.macros.calories - 150, protein: chosen.breakfast!.macros.protein, carbs: 40, fat: 4 }
+  const same = dayAsShown({ slots: SLOTS, chosen, eatenBySlot: { breakfast: littleLess }, targets })
+  check('...while 150 kcal less leaves a green day exactly as planned (absorbed, never compensated)', same.aroundEaten.kind === 'none' && same.slots.every(r => r.resizedBy == null), same.aroundEaten)
 }
 
 console.log('\n3. Beyond about 25%: the meals are left alone and the gap is said')

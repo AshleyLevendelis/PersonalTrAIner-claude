@@ -250,13 +250,18 @@ console.log('\n7b. A GOAL change is the wrong shape, not the wrong size — and 
     checkMealRefit(bigger, fl, OPTS).before.withinTolerance === true)
   const g = checkMealRefit(bigger, hy, OPTS)
   check('...does not fit the muscle-growth one', g.before.withinTolerance === false, g.before)
-  check('...and no resize is offered, because portions cannot change a shape',
-    g.needed === false, { needed: g.needed, after: g.after })
   console.log(`     resizing to hit ${hy.calories} kcal would put protein at ${Math.round(g.after.totals.protein)}g against a ${hy.protein}g target`)
-  check('...which is exactly why: the resize would overshoot protein',
-    g.after.totals.protein > hy.protein * 1.15, { after: g.after.totals.protein, target: hy.protein })
-  check('...and the reason given names shape rather than size',
-    !!g.couldNotFix && /shape/i.test(g.couldNotFix), g.couldNotFix)
+  // RE-ANCHORED 11 Dec 2026 (the lead's review; the rulebook's Decision 4): "fixed" is the GRADE's green with protein
+  // MET (at its floor, not past the 1.4x note). On this body the proportional resize lands protein at about 1.37x, which
+  // the rulebook does not call a miss, so the offer stands; the shape guard now bites where protein passes 1.4x.
+  check('on the balanced split the resize lands protein over target but under the 1.4x note, so it counts as fixed',
+    g.after.totals.protein > hy.protein * 1.2 && g.after.totals.protein <= hy.protein * 1.4 && g.needed === true, { after: g.after.totals.protein, target: hy.protein, needed: g.needed })
+  // The same goal change onto the higher-carb split (protein 1.8 g/kg): the resize drags protein past 1.4x.
+  const hyCarb = computeTargets({ ...body, fitness_goal: 'hypertrophy', macro_split_preset: 'higher_carb' } as UserProfile)!
+  const gc = checkMealRefit(bigger, hyCarb, OPTS)
+  check('onto the higher-carb split the resize would put protein past 1.4x (the case binds)', gc.after.totals.protein > hyCarb.protein * 1.4, { after: gc.after.totals.protein, target: hyCarb.protein })
+  check('...so no resize is offered, because portions cannot change a shape', gc.needed === false, { needed: gc.needed })
+  check('...and the reason given names shape rather than size', !!gc.couldNotFix && /shape/i.test(gc.couldNotFix), gc.couldNotFix)
 }
 
 console.log('\n8. The thin wrapper both surfaces call agrees with the full check')
@@ -302,8 +307,10 @@ console.log('\n9. The offer actually reaches a screen, and is gated on the verdi
   check('App asks whether the meals have drifted', /checkMealRefit\(/.test(app))
   // The gate, not the call: asking unconditionally would repeat the assembly
   // search on every render to learn what assembledMeals already knows.
-  check('...only on a day the assembler already failed',
-    /assembledMeals\s*&&\s*!assembledMeals\.withinTolerance/.test(app))
+  // Since 11 Dec 2026 the gate is the GRADE (meal-day-grade.ts): a day past green, never the planner's tighter aim.
+  // test:meal-bands §8 holds the behaviour (no trial on a green day the planner would not serve).
+  check('...only on a day the grade says is not green',
+    /assembledMeals\s*&&\s*!gradeDay\(assembledMeals\.totals, macros\)\.ok/.test(app))
   check('...and only offers what the engine calls needed',
     /mealRefit\?\.needed\s*&&\s*!mealRefitDeclined/.test(app))
   check('...and hands it to the Nutrition tab', /mealRefit=\{mealRefitOffer\}/.test(app))
