@@ -302,8 +302,10 @@ console.log('\n9. The offer actually reaches a screen, and is gated on the verdi
   check('App asks whether the meals have drifted', /checkMealRefit\(/.test(app))
   // The gate, not the call: asking unconditionally would repeat the assembly
   // search on every render to learn what assembledMeals already knows.
-  check('...only on a day the assembler already failed',
-    /assembledMeals\s*&&\s*!assembledMeals\.withinTolerance/.test(app))
+  // Since 11 Dec 2026 the gate is the GRADE (meal-day-grade.ts): a day past green, never the planner's tighter aim.
+  // test:meal-bands §8 holds the behaviour (no trial on a green day the planner would not serve).
+  check('...only on a day the grade says is not green',
+    /assembledMeals\s*&&\s*!gradeDay\(assembledMeals\.totals, macros\)\.ok/.test(app))
   check('...and only offers what the engine calls needed',
     /mealRefit\?\.needed\s*&&\s*!mealRefitDeclined/.test(app))
   check('...and hands it to the Nutrition tab', /mealRefit=\{mealRefitOffer\}/.test(app))

@@ -90,6 +90,7 @@ import { computeMealMacros } from '@/lib/food-db'
 import { buildRotation, assembleRotationDay, rotationIndexFor, pinsFromPicks } from '@/lib/meal-rotation'
 import { useMealDays } from '@/hooks/useMealDays'
 import { dayVerdictLabel as nwDayVerdictLabel } from '@/lib/meal-generation'
+import { gradeDay as nwGradeDay, gradeWeek as nwGradeWeek, weekVerdictWords as nwWeekWords } from '@/lib/meal-day-grade'
 import { takeRequestedGroceryDays } from '@/lib/app-route'
 import { useMealPlanActions } from '@/hooks/useMealPlanActions'
 import { SLOT_LABEL as MEAL_SLOT_LABEL } from '@/components/MealPlan'
@@ -1793,7 +1794,7 @@ function Harness() {
   })
   // NUTRITION WEEK (11 Nov 2026): what the week view and the planned card are read against — the week the strip
   // serves, the targets, the engine's own verdict, and the shopping list's day request. Observations, not output.
-  ;(window as unknown as { __nw: unknown }).__nw = { week: mealDays.week, targets: driftedMacros, verdict: nwDayVerdictLabel, takeGroceryDays: takeRequestedGroceryDays }
+  ;(window as unknown as { __nw: unknown }).__nw = { week: mealDays.week, targets: driftedMacros, verdict: nwDayVerdictLabel, band: (t: MacroTargets, g: MacroTargets) => nwGradeDay(t, g).band, weekLine: (days: MacroTargets[], g: MacroTargets) => { const w = nwGradeWeek(days, g); return w ? { kcal: w.kcal, words: nwWeekWords(w) } : null }, takeGroceryDays: takeRequestedGroceryDays }
   // SWAP, REGENERATE ONE, REGENERATE ALL — THE APP'S OWN HOOK, handed what
   // this page's screen holds, exactly as App.tsx hands it what App's holds.
   const [regenBusy, setRegenBusy] = useState(false)

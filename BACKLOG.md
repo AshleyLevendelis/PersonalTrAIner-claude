@@ -2,6 +2,41 @@
 
 Newest first. One line each.
 
+- [ ] **MEAL BANDS, THE RULEBOOK'S WAY, 11 DEC 2026 (Builder M2, for the lead; Ashley's "yes, go ahead with all six
+  changes", the coaching rulebook's Decision 4).** WHAT WAS WRONG (the rulebook's verdict): a day was "on target" only
+  at calories 5%, protein 0.95-1.10x, carbs and fat 10%, tighter than logging error (10-20%), grading protein OVER
+  target as a miss, and grading the carb/fat split that matched-calorie trials say does not matter. ONE SET OF BANDS DID
+  TWO JOBS: the planner's search and everything said to him. SPLIT: the grade (`meal-day-grade.ts`: calories green 10%,
+  amber 20%, red past; protein a 90% floor, a note past 1.4x; carbs and fat never graded; the week on its mean within
+  10% from 3 logged days) now drives the day line, `namedMiss`, the day-move / knock-on / rebalance warnings and their
+  "still fits", the refit TRIGGER, the eaten-around resize trigger, the share line on an added food (5% -> 10%),
+  freestyle's floor (0.95 -> 0.90) and band, the lit protein, the Week view (a band per day, a planned-week mean line)
+  and the week-so-far line Nutrition and the coach read. The planner (mine, CSCS/nutrition: "a planner should aim
+  well") keeps calories 5% and protein's 0.95 floor, widens protein to 1.20x and carbs and fat to 25%; the refit's
+  "fixed" stays the planner's (a resize writes the plan). A protein miss is said in grams under the TARGET ("protein 32
+  g under", the figure on screen), only once under the floor. Coach: one line in `COACH_RULES` (the week decides,
+  protein a floor, carbs and fat never off target alone) and three `app-decisions` lines. Home shows no verdict: none
+  added. MEASURED (same fixtures, before -> after): distinct days a week 3.31 -> 4.72 (pool as made), weeks of one day
+  18.5% -> 3%; dishes a week 10.6 -> 15.3, next-day repeats 10.0 -> 6.4 (leftovers on), 7.5 -> 1.1 (off); deep pool
+  dishes in 4 weeks 17.1 -> 19.1; fresh-fit 99.1% -> 100%; grade "on target" on served days 100/100/85/86% -> 100/100/
+  98/97% (pool made at 100/95/90/110%); planner days 49.5% -> 96%. THE COST, measured: served days sit 7.5% -> 11% from
+  his carb/fat split on average, and 9% -> 22% of days are more than 20% off on carbs or fat. **ON-TARGET COUNTS BEFORE
+  11 DEC 2026 ARE NOT COMPARABLE.** FOR ASHLEY (via the lead): (1) COLLISION with his 12 Nov "a miss is never amber":
+  built as MARKS (mint dot, open ring in the text colour, the triangle he had), not amber and red colours; true colours
+  reverse 12 Nov. (2) His 10 Oct "the rest of the day fits around what was eaten" now waits for the day to be past
+  green, so with one meal left (about a third of the day, which may move 25%) the gap is either green or too far: the
+  rest is fitted only while two or more meals are open. The rulebook's "absorb a high day in the week, never
+  compensate" says that is right; it is his ruling's effect that moved. (3) If the split drift is too much, the
+  planner's carbs and fat can go to 20%. GATES: new `test:meal-bands` (50 checks, 25 of 25 mutations caught),
+  `measure:meal-bands`; `verify:day-verdict` gained the bands (§3, screenshots read: mint dot "on target", ring "246
+  kcal under", triangle "983 kcal under") and `verify:nutrition-week` the band marks and mean line. RE-ANCHORED to the
+  new rule, each named in its file: `test:day-verdict` (rewritten), `day-as-shown`, `meal-refit`, `meal-day-move` (a
+  property over every swap of the week), `meal-knock-on`, `meal-rebalance`, `meals-elsewhere`, `usual-meals`,
+  `flexible-nutrition`, `nutrition-week`, `meal-library-depth` (control floor 15 -> 10, measured 12). LOST, named:
+  `meal-knock-on` [2e]'s "the screen resizes around a corrected lunch" no longer has a binding case in its fixture (the
+  window is empty, point 2), so the card-vs-screen defect it guarded is held only on the green path. NOT DONE: the coach
+  exam (needs his machine); the `chat-gemini` deploy for the coach's line.
+
 - [x] **ROUND 25 INTEGRATED, 10 DEC 2026 (Builder E15 as the lead's integrator).** Onto main `82be4bbe` plus E15's
   grounded advice, merged in order: E14 (cache layout, More detail fixes, weather, named day, kit line, voice footer),
   E16 (E12's allergen "free of" and claim fixes, E16's medical shapes, list frame, pregnancy moves, E12's conditioning

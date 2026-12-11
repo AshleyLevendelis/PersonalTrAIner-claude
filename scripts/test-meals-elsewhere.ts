@@ -317,21 +317,28 @@ function main() {
     const lunch = assumedMeal('lunch', BUDGETS.lunch)
     const chosen = { breakfast: pools.breakfast![0], lunch, dinner }
     const day3 = computeSlotBudgets(TARGETS, 3, false) as Record<MealSlotName, MacroTargets>
-    // 130 kcal over: enough to take the day off target (over 5%), and inside what his one open dinner can give back
-    // (about 25% either way). Measured: at 300 over, the dinner alone would have to shrink by half, and the app
-    // rightly leaves the day alone and says how far over it is.
-    const big = { kcal: chosen.breakfast.macros.calories + 130, protein: chosen.breakfast.macros.protein, carbs: chosen.breakfast.macros.carbs + 26, fat: chosen.breakfast.macros.fat + 3 }
-    const shown = dayAsShown({ slots: ['breakfast', 'lunch', 'dinner'], chosen, eatenBySlot: { breakfast: big }, targets: { ...TARGETS, calories: chosen.breakfast.macros.calories + lunch.macros.calories + dinner.macros.calories } })
+    // 11 Dec 2026: a day is left as planned until it is past green (10%; it was 5%), and his meals may move about 25%
+    // either way. With breakfast eaten, his one open dinner can give back 25% of itself, less than 10% of the day: no
+    // gap is both past green and inside its reach. So here he eats a big SNACK (a fourth slot, INPUT only), and his
+    // breakfast and dinner are the meals left to fit around it, the kitchen's lunch beside them.
+    const snack = pools.snack![0]
+    const four = { ...chosen, snack }
+    const planned = four.breakfast.macros.calories + lunch.macros.calories + dinner.macros.calories + snack.macros.calories
+    const extra = Math.round(planned * 0.14)
+    const big = { kcal: snack.macros.calories + extra, protein: snack.macros.protein, carbs: snack.macros.carbs + Math.round(extra / 5), fat: snack.macros.fat + Math.round(extra / 20) }
+    const shown = dayAsShown({ slots: ['breakfast', 'lunch', 'dinner', 'snack'], chosen: four, eatenBySlot: { snack: big }, targets: { ...TARGETS, calories: planned } })
     const row = (sl: MealSlotName) => shown.slots.find(r => r.slot === sl)!
-    check('the fixture binds: a bigger breakfast than planned takes the day off target and his dinner is re-sized', shown.aroundEaten.kind === 'resized' && row('dinner').resizedBy !== null && row('dinner').macros.calories < dinner.macros.calories, [shown.aroundEaten.kind, row('dinner').macros.calories, dinner.macros.calories, day3.dinner.calories])
+    check('the fixture binds: a bigger snack than planned takes the day past green and his own meals are re-sized', shown.aroundEaten.kind === 'resized' && row('dinner').resizedBy !== null && row('dinner').macros.calories < dinner.macros.calories, [shown.aroundEaten.kind, row('dinner').macros.calories, dinner.macros.calories, day3.dinner.calories])
     check('the lunch cooked for him is NOT re-sized', row('lunch').resizedBy === null && row('lunch').macros.calories === lunch.macros.calories && row('lunch').option?.name === lunch.name, row('lunch'))
-    check('...and is not named among the meals that were', shown.aroundEaten.kind === 'resized' && !shown.aroundEaten.slots.includes('lunch') && shown.aroundEaten.slots.join() === 'dinner', shown.aroundEaten)
+    check('...and is not named among the meals that were', shown.aroundEaten.kind === 'resized' && !shown.aroundEaten.slots.includes('lunch') && shown.aroundEaten.slots.join() === 'breakfast,dinner', shown.aroundEaten)
     const total = shown.totals.calories
-    const want = chosen.breakfast.macros.calories + lunch.macros.calories + dinner.macros.calories
-    check('...the dinner alone closes the gap: the day comes back to its target', Math.abs(total - want) <= want * 0.05, [total, want])
+    const want = planned
+    check('...his own meals close the gap: the day comes back to its target', Math.abs(total - want) <= want * 0.05, [total, want])
     // Both open meals cooked for him: nothing of his is left to fit, so nothing is re-sized and nothing is claimed.
-    const both = dayAsShown({ slots: ['breakfast', 'lunch', 'dinner'], chosen: { breakfast: chosen.breakfast, lunch, dinner: assumedMeal('dinner', BUDGETS.dinner) }, eatenBySlot: { breakfast: big }, targets: TARGETS })
-    const far = dayAsShown({ slots: ['breakfast', 'lunch', 'dinner'], chosen, eatenBySlot: { breakfast: { ...big, kcal: big.kcal + 170 } }, targets: { ...TARGETS, calories: want } })
+    const planned3 = chosen.breakfast.macros.calories + lunch.macros.calories + dinner.macros.calories
+    const bigBreakfast = { kcal: chosen.breakfast.macros.calories + 300, protein: chosen.breakfast.macros.protein, carbs: chosen.breakfast.macros.carbs + 60, fat: chosen.breakfast.macros.fat + 6 }
+    const far = dayAsShown({ slots: ['breakfast', 'lunch', 'dinner'], chosen, eatenBySlot: { breakfast: bigBreakfast }, targets: { ...TARGETS, calories: planned3 } })
+    const both = dayAsShown({ slots: ['breakfast', 'lunch', 'dinner'], chosen: { breakfast: chosen.breakfast, lunch, dinner: assumedMeal('dinner', BUDGETS.dinner) }, eatenBySlot: { breakfast: bigBreakfast }, targets: TARGETS })
     check('a gap his one open meal cannot close inside 25% is left alone and said, never taken out of the kitchen\'s portion', far.aroundEaten.kind === 'too_far' && far.slots.every(r => r.resizedBy === null), far.aroundEaten)
     check('with no meal of his own left open, nothing is re-sized', both.aroundEaten.kind === 'none' && both.slots.every(r => r.resizedBy === null), both.aroundEaten)
   }

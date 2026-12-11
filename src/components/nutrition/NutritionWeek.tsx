@@ -5,10 +5,11 @@ import { ChevronDown, ShoppingCart } from 'lucide-react'
 import type { MacroTargets } from '@/lib/types'
 import type { MealSlotName } from '@/lib/meal-store'
 import type { PoolOption } from '@/lib/meal-generation'
-import { dayLineFor } from '@/lib/freestyle'
+import { dayLineFor, dayBandFor } from '@/lib/freestyle'
+import { gradeWeek, weekVerdictWords } from '@/lib/meal-day-grade'
 import { dayOfMonth, weekdayShort } from '@/lib/day-labels'
 import { plannedRings, ringShares } from '@/lib/nutrition-week'
-import { NestedRings, MealMacros, KcalSwatch, DayVerdict, RING_COLOR, RING_LABEL } from '@/components/nutrition/NutritionRings'
+import { NestedRings, MealMacros, KcalSwatch, DayVerdict, BandMark, RING_COLOR, RING_LABEL } from '@/components/nutrition/NutritionRings'
 import { AddDayToGrocery, SLOT_LABEL, SLOT_ORDER, type UpcomingMealDay } from '@/components/MealPlan'
 
 // ---------------------------------------------------------------------------
@@ -54,7 +55,7 @@ export function PlannedDayCard({ date, totals, targets, upcoming, chosen = {} }:
           {upcoming.dayName} {dayOfMonth(date)} · planned
         </span>
         {verdict && (
-          <span className="text-[0.75rem]"><DayVerdict label={verdict} data-testid="planned-verdict" /></span>
+          <span className="text-[0.75rem]"><DayVerdict label={verdict} band={targets ? dayBandFor(chosen, totals, targets) : null} data-testid="planned-verdict" /></span>
         )}
       </div>
       {showNumbers ? (<div className="mt-4 flex items-center gap-4">
@@ -119,16 +120,25 @@ export function NutritionWeekView({ days, today, targets, onOpenDay, onShopWeek,
 }) {
   const [open, setOpen] = useState<string | null>(null)
   const showNumbers = useShowNumbers()
+  // THE PLANNED WEEK, JUDGED ON ITS MEAN (11 Dec 2026, the rulebook's Decision 4 and N9): one high day does not matter
+  // if the week lands. The same grade as every day line (meal-day-grade.ts).
+  const planned = targets && showNumbers ? gradeWeek(days.map(d => d.totals), targets) : null
   return (
     <div className="flex flex-col gap-2" data-testid="nutrition-week">
       {weekLine && (
         <p className="px-1 pb-1 text-[0.8125rem] text-muted-foreground" data-testid="week-average">{weekLine}</p>
+      )}
+      {planned && (
+        <p className="px-1 pb-1 text-[0.8125rem] text-muted-foreground" data-testid="week-planned-mean" data-on-track={planned.onTrack === null ? undefined : planned.onTrack ? 'yes' : 'no'}>
+          Planned week: <span className="tabular-mono font-semibold text-foreground">{n(planned.kcal)}</span> kcal a day against {n(planned.targetKcal)}{weekVerdictWords(planned) ? `, ${weekVerdictWords(planned)}` : ''}.
+        </p>
       )}
       {days.map(day => {
         const isToday = day.date === today
         const isOpen = open === day.date
         const slots = SLOT_ORDER.filter(s => day.chosen[s])
         const verdict = targets && showNumbers ? dayLineFor(day.chosen, day.totals, targets) : null
+        const band = targets && showNumbers ? dayBandFor(day.chosen, day.totals, targets) : null
         const label = isToday ? 'Today' : `${weekdayShort(day.date)} ${dayOfMonth(day.date)}`
         return (
           <div
@@ -158,6 +168,8 @@ export function NutritionWeekView({ days, today, targets, onOpenDay, onShopWeek,
                   <span className={`text-[0.9375rem] font-semibold ${isToday ? 'text-primary-text' : ''}`} data-week-day-label>{label}</span>
                   {!isOpen && showNumbers && (
                     <span className="flex shrink-0 items-center gap-1.5 text-[0.6875rem] text-muted-foreground">
+                      {/* A closed row marks a day only when it is past green: a mint dot beside the mint kcal swatch says nothing ("less is more", 30 Oct). */}
+                      {band && <span data-week-day-band={band} className="contents">{band !== 'green' && <BandMark band={band} />}</span>}
                       <KcalSwatch />
                       <span className="tabular-mono text-[0.875rem] font-bold text-foreground" data-week-day-kcal>{n(day.totals.calories)}</span> kcal
                     </span>
@@ -166,7 +178,7 @@ export function NutritionWeekView({ days, today, targets, onOpenDay, onShopWeek,
                 {isOpen ? (
                   showNumbers ? <span className="mt-0.5 block text-[0.75rem] text-muted-foreground" data-week-day-summary>
                     <span className="tabular-mono" data-week-day-kcal>{n(day.totals.calories)}</span> kcal
-                    {verdict && <> · <DayVerdict label={verdict} data-testid="week-day-verdict" /></>}
+                    {verdict && <> · <DayVerdict label={verdict} band={band} data-testid="week-day-verdict" /></>}
                   </span> : null
                 ) : (
                   <span className="mt-0.5 block truncate text-[0.75rem] text-muted-foreground" data-week-day-meals>

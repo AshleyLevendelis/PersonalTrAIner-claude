@@ -188,6 +188,13 @@ check('every row is a thumb-sized target', wk.rows.every(r => r.h >= 64), wk.row
 const weekSw = await ev(`(() => { const ring = document.querySelector('[data-week-day] [data-ring="calories"]'); const ringCol = ring ? getComputedStyle(ring).stroke : null; return [...document.querySelectorAll('[data-week-day]')].map(r => { const sw = r.querySelector('[data-kcal-swatch]'); return !!sw && getComputedStyle(sw).backgroundColor === ringCol && !!(sw.compareDocumentPosition(r.querySelector('[data-week-day-kcal]')) & Node.DOCUMENT_POSITION_FOLLOWING) }) })()`)
 check('each day row has the calories swatch before its calories, in the ring colour', weekSw.length === 7 && weekSw.every(Boolean), weekSw)
 check('the strip steps aside in the week view', wk.strip === false)
+// THE PLANNED WEEK ON ITS MEAN, AND EACH DAY'S BAND (11 Dec 2026, the rulebook's Decision 4).
+const meanLine = await ev(`(() => { const p = document.querySelector('[data-testid="week-planned-mean"]'); return p ? { text: p.textContent, onTrack: p.dataset.onTrack ?? null } : null })()`)
+const meanWant = await ev(`window.__nw.weekLine(window.__nw.week.map(d => d.totals), window.__nw.targets)`)
+check('the week says its planned mean against the target, and the grade\'s words for it', !!meanLine && !!meanWant && meanLine.text.includes(`${fmt(meanWant.kcal)} kcal a day against`) && (meanWant.words === '' ? !/on track|over|under/.test(meanLine.text) : meanLine.text.includes(meanWant.words)), [meanLine, meanWant])
+const bands = await ev(`[...document.querySelectorAll('[data-week-day]')].map(r => { const b = r.querySelector('[data-week-day-band]'); return { band: b?.dataset.weekDayBand ?? null, mark: b?.querySelector('[data-band-mark]')?.dataset.bandMark ?? null } })`)
+const bandsWant = await ev(`window.__nw.week.map(d => window.__nw.band(d.totals, window.__nw.targets))`)
+check('each closed day carries the grade\'s band, marked only when it is past green', bands.length === 7 && bands.every((b, i) => b.band === bandsWant[i] && (b.band === 'green' ? b.mark === null : b.mark === b.band)), [bands, bandsWant])
 const openRows = () => ev(`[...document.querySelectorAll('[data-week-day-open="yes"]')].map(r => r.dataset.weekDay)`)
 await click(`[data-week-day="${days[2]}"] > button`)
 check('a tap opens that day', JSON.stringify(await openRows()) === JSON.stringify([days[2]]), await openRows())
@@ -216,7 +223,7 @@ console.log('\n[W1b] An OFF-target day says what is off (one on-target day canno
 await open('/?tour=off&week=1&refit=1&n=2#/tab/nutrition', '[data-testid="meal-day-strip"]')
 const daysR = await ev(`[...document.querySelectorAll('[data-meal-day]')].map(b => b.dataset.mealDay)`)
 await click(`[data-meal-day="${daysR[3]}"]`)
-const verdictProbe = sel => ev(`((sel) => { const v = document.querySelector(sel); if (!v) return null; const w = v.closest('[data-verdict-miss]'); const tmp = document.createElement('span'); document.body.appendChild(tmp); const col = c => { tmp.style.color = c; return getComputedStyle(tmp).color }; const out = { text: v.textContent, color: getComputedStyle(v).color, icon: !!w?.querySelector('[data-verdict-icon]'), fg: col('var(--foreground)'), mint: col('var(--primary-text)'), amber: col('var(--role-warn-text)'), carbs: col('var(--chart-4)') }; tmp.remove(); return out })(${JSON.stringify(sel)})`)
+const verdictProbe = sel => ev(`((sel) => { const v = document.querySelector(sel); if (!v) return null; const w = v.closest('[data-verdict-miss]'); const tmp = document.createElement('span'); document.body.appendChild(tmp); const col = c => { tmp.style.color = c; return getComputedStyle(tmp).color }; const out = { text: v.textContent, color: getComputedStyle(v).color, icon: !!w?.querySelector('[data-verdict-icon]'), band: w?.dataset.band ?? null, mark: w?.querySelector('[data-band-mark]')?.dataset.bandMark ?? null, fg: col('var(--foreground)'), mint: col('var(--primary-text)'), amber: col('var(--role-warn-text)'), carbs: col('var(--chart-4)') }; tmp.remove(); return out })(${JSON.stringify(sel)})`)
 const offCard = await verdictProbe('[data-planned-card] [data-testid="planned-verdict"]')
 const offWant = await ev(`window.__nw.verdict(window.__nw.week[3].totals, window.__nw.targets)`)
 check('the off-target day is off by the engine (the fixture binds)', typeof offWant === 'string' && offWant !== 'on target', offWant)
@@ -230,7 +237,9 @@ check('a miss is drawn in a different colour from "on target"', !!offCard && !!p
 // HIS RULING 12 NOV 2026, option 1: a miss is in the ordinary text colour with a warning triangle, NEVER amber (it read
 // as carbs). Read off both places a miss is said, against the theme's own colours.
 check('a miss is in the text colour, never the warning amber or the carbs colour, on the card and in the week', [offCard, offWeek].every(v => !!v && v.color === v.fg && v.color !== v.amber && v.color !== v.carbs), [offCard, offWeek])
-check('...with a warning triangle in front of it, in both places', [offCard, offWeek].every(v => v?.icon === true), [offCard?.icon, offWeek?.icon])
+// Since 11 Dec 2026 the mark is the band's: the triangle for red, an open ring for amber (BandMark).
+const offBand = await ev(`window.__nw.band(window.__nw.week[3].totals, window.__nw.targets)`)
+check('...with its band\'s mark in front of it, in both places (the triangle only for red)', offBand !== 'green' && [offCard, offWeek].every(v => v?.band === offBand && v?.mark === offBand && v?.icon === (offBand === 'red')), [offBand, offCard?.band, offCard?.mark, offWeek?.mark])
 check('...and "on target" is mint, with no triangle', !!planned && planned.verdict === 'on target' && planned.verdictColor === offCard?.mint && planned.verdictIcon === false, [planned?.verdict, planned?.verdictColor, offCard?.mint, planned?.verdictIcon])
 
 console.log('\n[List] The shopping list takes the 7 days')

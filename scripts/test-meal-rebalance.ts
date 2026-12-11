@@ -305,11 +305,18 @@ async function main() {
     // before the tap, and the day's line says why the total moved instead of blaming the rounding (it first did).
     // ITS OWN DAY (24 Nov 2026): with lunch and dinner the same size, a move on the leftovers day above no longer leaves
     // the bands, so the pushed case is a measured one: the Tray bake (fattier since then) on Tuesday, 150 kcal.
-    const PUSHED = dates[2]
-    const pushed = okOf(build(on, { from_slot: 'lunch', to_slot: 'dinner', kcal: 150, date: PUSHED }))
-    const pName = new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' }).format(new Date(PUSHED + 'T00:00:00Z'))
+    // 11 Dec 2026: FOUND, NOT WRITTEN IN. The planner's carbs and fat are 25% now, so a 150 kcal move on Tuesday stays
+    // inside; the case is the first day and amount that pushes the day out of the planner's band.
+    let pushed: ReturnType<typeof okOf> = null
+    let pName = ''
+    let sameDayResize = false
+    for (const kcal of [150, 200, 250, 300]) for (const PUSHED of dates.slice(0, 6)) {
+      if (sameDayResize) break
+      const r = okOf(build(on, { from_slot: 'lunch', to_slot: 'dinner', kcal, date: PUSHED }))
+      const n = new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' }).format(new Date(PUSHED + 'T00:00:00Z'))
+      if (r?.diff.implications?.some(x => x.text.startsWith(`${n}'s breakfast goes from`))) { pushed = r; pName = n; sameDayResize = true }
+    }
     const refitLine = pushed?.diff.implications?.find(x => isRefitLine(x.text))
-    const sameDayResize = pushed?.diff.implications?.some(x => x.text.startsWith(`${pName}'s breakfast goes from`))
     check('the fixture is under pressure: this move pushes the day out of band, so the hold re-fits breakfast', !!sameDayResize, pushed?.diff.implications)
     check('...said on the card, and the total said as a re-fit around the two, never as rounding',
       !!refitLine && !pushed?.diff.implications?.some(x => /Rounding/.test(x.text)), pushed?.diff.implications)

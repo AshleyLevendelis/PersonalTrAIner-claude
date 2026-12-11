@@ -98,6 +98,9 @@ const header = async () => {
     if (mm) macros[mm[3]] = { actual: Number(mm[1]), target: Number(mm[2]), lit: /text-primary-text/.test(span.className) }
   }
   const r = verdict.getBoundingClientRect()
+  // THE BAND (11 Dec 2026): carried on the line and drawn as a mark beside it.
+  const mark = hero.querySelector('[data-band-mark]')
+  const markStyle = mark ? getComputedStyle(mark) : null
   // RE-ANCHORED 12 Nov 2026 (Nutrition Week): the rings card is taller than the old one, so this line now sits just
   // under the first screen. It is held where it belongs instead: under "Today's meals", above the first meal.
   const mh = document.querySelector('[data-meals-header]')?.getBoundingClientRect()
@@ -106,7 +109,10 @@ const header = async () => {
     text, label: m[2], plannedText: (hero.querySelector('[data-testid="day-kcal"]')?.textContent || '').trim(), targetText: m[1],
     totals: { calories: planned, protein: macros.P.actual, carbs: macros.C.actual, fat: macros.F.actual },
     targets: { calories: Number(m[1].replace(/,/g, '')), protein: macros.P.target, carbs: macros.C.target, fat: macros.F.target },
-    proteinLit: macros.P.lit, atHeadOfMeals: !!mh && !!first && r.top >= mh.bottom - 1 && r.bottom <= first.top + 1,
+    proteinLit: macros.P.lit, band: verdict.getAttribute('data-band'), mark: mark?.getAttribute('data-band-mark') ?? null,
+    markSpoken: mark?.getAttribute('aria-label') ?? null, markVisible: !!mark && mark.getBoundingClientRect().width > 0,
+    markColour: markStyle ? markStyle.backgroundColor + ' ' + markStyle.borderTopColor + ' ' + markStyle.color : null,
+    atHeadOfMeals: !!mh && !!first && r.top >= mh.bottom - 1 && r.bottom <= first.top + 1,
   } : null
 })()`)
 }
@@ -115,9 +121,10 @@ const header = async () => {
 const scriptPath = join(DIST, '__day-verdict.mts')
 const engineSays = cases => {
   writeFileSync(scriptPath, `
-import { dayVerdictLabel, dayVerdict, macroOnTarget } from ${JSON.stringify(join(ROOT, 'src/lib/meal-generation.ts'))}
+import { dayVerdictLabel } from ${JSON.stringify(join(ROOT, 'src/lib/meal-generation.ts'))}
+import { gradeDay, proteinMet } from ${JSON.stringify(join(ROOT, 'src/lib/meal-day-grade.ts'))}
 const cases = ${JSON.stringify(cases)}
-console.log(JSON.stringify(cases.map(c => ({ label: dayVerdictLabel(c.totals, c.targets), onTarget: dayVerdict(c.totals, c.targets).onTarget, protein: macroOnTarget('protein', c.totals.protein, c.targets.protein) }))))
+console.log(JSON.stringify(cases.map(c => ({ label: dayVerdictLabel(c.totals, c.targets), onTarget: gradeDay(c.totals, c.targets).ok, band: gradeDay(c.totals, c.targets).band, protein: proteinMet(c.totals.protein, c.targets.protein) }))))
 `)
   return JSON.parse(execFileSync('npx', ['tsx', scriptPath], { cwd: ROOT, encoding: 'utf8' }).trim().split('\n').pop())
 }
@@ -130,15 +137,20 @@ const load = async (query, n) => {
 const days = [
   ['the plan sized to its own targets', '&refit=1&drift=1', 'day-verdict-on-target'],
   ['targets 60% above the plan', '&refit=1&drift=1.6', 'day-verdict-off-target'],
-  // Targets 20% BELOW the plan: protein is 125% of its target, past the +15%
-  // a correct day allows — the case where "at or above target" would light it.
+  // Targets 20% BELOW the plan: protein is 125% of its target. Since 11 Dec 2026 protein is a FLOOR with no penalty
+  // to 1.4x, so it is lit; the day is named by its calories, 25% over (red).
   ['targets 20% below the plan', '&refit=1&drift=0.8', 'day-verdict-over-target'],
   ['the page as it normally loads', '', 'day-verdict-default'],
+  // THE BANDS (11 Dec 2026): 7% under (green by the grade, outside the old 5%), 15% under (amber).
+  ['targets 7% above the plan', '&refit=1&drift=1.07', 'day-verdict-green-band'],
+  ['targets 15% above the plan', '&refit=1&drift=1.15', 'day-verdict-amber-band'],
 ]
 const seen = []
 for (const [i, [name, query, shot]] of days.entries()) {
   const h = await load(query, i + 1)
   seen.push({ name, h })
+  // The line sits under the rings card: scrolled into the middle of the screen so the picture shows it and its mark.
+  await ev(`document.querySelector('[data-planned-day]')?.scrollIntoView({ block: 'center' })`)
   await wait(300)
   await shoot(shot)
 }
@@ -148,7 +160,8 @@ console.log('\n1. On each day, the header\'s words are the engine\'s\n')
 for (const [i, { name, h }] of seen.entries()) {
   check(`1.${i + 1}a. ${name}: the header is on the Nutrition tab, at the head of today's meals`, !!h && h.atHeadOfMeals === true, h)
   check(`1.${i + 1}b. ...it says what the engine says about those numbers ("${engine[i].label}")`, !!h && h.label === engine[i].label, { screen: h?.label, engine: engine[i].label, totals: h?.totals, targets: h?.targets })
-  check(`1.${i + 1}c. ...protein is lit exactly when the engine has protein on target`, !!h && h.proteinLit === engine[i].protein, { lit: h?.proteinLit, engine: engine[i].protein })
+  check(`1.${i + 1}c. ...protein is lit exactly when the grade has protein at its floor`, !!h && h.proteinLit === engine[i].protein, { lit: h?.proteinLit, engine: engine[i].protein })
+  check(`1.${i + 1}e. ...the line carries the grade's band ("${engine[i].band}") and draws its mark, said aloud`, !!h && h.band === engine[i].band && h.mark === engine[i].band && h.markVisible && !!h.markSpoken, { band: h?.band, mark: h?.mark, engine: engine[i].band })
   check(`1.${i + 1}d. ...and neither old phrase is on the screen`, !!h && !/macros off|on the number/i.test(h.text), h?.text)
 }
 
@@ -164,8 +177,20 @@ console.log('\n2. The days are not the same day (one candidate cannot test a cho
   check('2c2. every calorie figure of a thousand or more on that line is written with its comma ("1,983", "target 3,045")', written.length === 5 && fourDigits.length >= 2 && fourDigits.every(t => !/\d{4}/.test(t)), written)
   check('2d. the two headers really show different targets', !!on && !!off && on.targets.calories !== off.targets.calories, [on?.targets, off?.targets])
   const over = seen[2].h
-  check('2e. on the day with too MUCH protein for its target, protein is above target and NOT lit', !!over && over.totals.protein > over.targets.protein * 1.15 && over.proteinLit === false && engine[2].protein === false, over)
-  check('2f. ...while on the on-target day it is lit', on?.proteinLit === true && engine[0].protein === true, on)
+  check('2e. on the day with MORE protein than its target, protein is lit (a floor, never a miss) and the calories are named', !!over && over.totals.protein > over.targets.protein * 1.15 && over.proteinLit === true && engine[2].protein === true && /kcal over$/.test(over.label), over)
+  check('2f. ...while on the on-target day it is lit too', on?.proteinLit === true && engine[0].protein === true, on)
+}
+
+console.log('\n3. The bands: green, amber and red, each its own mark, none in the amber colour\n')
+{
+  const green = seen[4].h, amber = seen[5].h, red = seen[1].h
+  check('3a. 7% short of calories reads "on target" with the green mark (the old 5% band called it a miss)', !!green && green.label === 'on target' && green.band === 'green' && Math.abs(green.totals.calories - green.targets.calories) > green.targets.calories * 0.05, green && { label: green.label, totals: green.totals, targets: green.targets })
+  check('3b. 15% short reads its calories with the amber mark (an open ring)', !!amber && amber.band === 'amber' && amber.mark === 'amber' && /kcal under$/.test(amber.label), amber && { label: amber.label, band: amber.band })
+  check('3c. 60% short reads with the red mark (the triangle)', !!red && red.band === 'red' && red.mark === 'red', red && { band: red.band, mark: red.mark })
+  check('3d. the three marks are three different things', new Set([green?.mark, amber?.mark, red?.mark]).size === 3)
+  // His 12 Nov ruling: a miss is never amber. The amber mark is drawn in the text colour (an outline), never a warm hue.
+  const warm = c => { const m = /rgba?\((\d+), (\d+), (\d+)/.exec(c || ''); return !!m && Number(m[1]) > 180 && Number(m[2]) > 100 && Number(m[2]) < 200 && Number(m[3]) < 90 }
+  check('3e. neither the amber nor the red mark is drawn in an amber or orange colour', !!amber && !!red && !warm(amber.markColour) && !warm(red.markColour), [amber?.markColour, red?.markColour])
 }
 
 console.log(`\n${ran} checks ran.`)

@@ -10,6 +10,7 @@ import { amountSaid } from './amount-said'
 import { parseIngredientLine } from './portion-scaler'
 import { KNOCK_ON, oneDayEdit } from './coach-voice'
 import { tagsPinOnly, tagsAfterEaten } from './meal-new-from'
+import { DAY_GREEN_CALORIES } from './meal-day-grade'
 
 // ---------------------------------------------------------------------------
 // "Add a banana to my breakfast" — a food JOINING a meal that is already on
@@ -82,11 +83,11 @@ export const shareLine = (slot: string, vsBudget: number): string =>
 /**
  * THE SHARE LINE ONLY WHEN IT MATTERS (17 Nov 2026, the chat review: "warn about calories only when the day is really
  * off target"). The line fired for any gap at all ("12 kcal under the usual lunch share"), which reads as a warning
- * about nothing. It is said only past the day's own calorie band (5% of the day, the band "on target" uses), and the
- * day's own verdict, read off the trial, stays the warning that counts.
+ * about nothing. It is said only past the day's own calorie band (the band "on target" uses: 10% of the day since
+ * 11 Dec 2026, meal-day-grade.ts; it was 5%), and the day's own verdict, read off the trial, stays the warning that counts.
  */
 export function shareLineIfReal(slot: string, vsBudget: number, dayKcal: number): string | null {
-  if (!(dayKcal > 0) || Math.abs(vsBudget) <= dayKcal * 0.05) return null
+  if (!(dayKcal > 0) || Math.abs(vsBudget) <= dayKcal * DAY_GREEN_CALORIES) return null
   return shareLine(slot, vsBudget)
 }
 

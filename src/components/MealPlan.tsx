@@ -1,7 +1,7 @@
 import { mealHasOats, OATS_LABEL_LINE } from '@/lib/allergies'
 import { useShowNumbers } from '@/lib/show-numbers'
 import { TesterReportFlag } from '@/components/TesterButtons'
-import { dayLineFor, isFreestyle, isFreestyleDay, FREESTYLE_WORDS, type FreestyleController } from '@/lib/freestyle'
+import { dayLineFor, dayBandFor, isFreestyle, isFreestyleDay, FREESTYLE_WORDS, type FreestyleController } from '@/lib/freestyle'
 import { ELSEWHERE_WORDS, elsewhereState, isCookedElsewhere } from '@/lib/meals-elsewhere'
 import { useEffect, useRef, useState, Suspense, useMemo, Fragment } from 'react'
 import { ExtrasRows, useExtras } from '@/components/nutrition/ExtrasRows'
@@ -27,7 +27,8 @@ import { undoMealEdit, type MealEditUndo } from '@/lib/pending-action-executor'
 import { getTodayLedger, getLedgerSnapshot, subscribeMealStore, logMealEaten, voidMealEvents, loggedEventsBySlot, type MealSlotName, type MealEventRecord } from '@/lib/meal-store'
 import { mealSections, mealRowsFor } from '@/lib/meal-sections'
 import { checkMealAgainstRestrictions, describeEatenBeforeChange, type MealRestrictionVerdict } from '@/lib/meal-restriction-check'
-import { methodToShow, macroOnTarget, isFamiliarOption, computeSlotBudgets, type PoolOption } from '@/lib/meal-generation'
+import { methodToShow, isFamiliarOption, computeSlotBudgets, type PoolOption } from '@/lib/meal-generation'
+import { proteinMet } from '@/lib/meal-day-grade'
 import { emptyMealLine } from '@/lib/empty-meal'
 import type { MethodRules } from '@/lib/meal-method-check'
 import { kitchenLine, pieceHint } from '@/lib/portion-scaler'
@@ -53,7 +54,7 @@ import { methodSteps } from '@/lib/method-steps'
 import { revealBelowTap } from '@/components/nutrition/reveal'
 import { TOUR_OPENS, useTourStage } from '@/lib/tour-stage'
 import { useBackCloses } from '@/lib/back-closes'
-import { MealMacros, KcalSwatch } from '@/components/nutrition/NutritionRings'
+import { MealMacros, KcalSwatch, BandMark } from '@/components/nutrition/NutritionRings'
 import { EATING_OUT_SIZES, EATING_OUT_WORDS, eatingOutSizeOf, isEatingOut, type EatingOutController, type EatingOutSize } from '@/lib/eating-out'
 const MealMoveSheet = lazyWithReload(() => import('./nutrition/MealMoveSheet').then(m => ({ default: m.MealMoveSheet })))
 const MealFoodAddSheet = lazyWithReload(() => import('./nutrition/MealFoodAddSheet').then(m => ({ default: m.MealFoodAddSheet })))
@@ -972,9 +973,11 @@ function TotalsHero({ totals, targets, chosen, eaten }: { totals: MacroTargets; 
   // engine (dayVerdictLabel), and an off day says WHICH number is off.
   // A FREESTYLE DAY READS ITS OWN LINE (slice 4a, his ruling "Its own label"), never "on target".
   const deltaLabel = dayLineFor(chosen, totals, targets, eaten)
-  // Lit when protein is where a correct day has it — the same band, not a
-  // third rule ("at or above target" lit it at 30% over too).
-  const proteinAchieved = targets.protein > 0 && macroOnTarget('protein', totals.protein, targets.protein)
+  // Lit when protein is at its FLOOR (11 Dec 2026, the rulebook's Decision 4: protein is a floor, 90% of target, with
+  // no penalty above it), the same answer the day's line gives.
+  const proteinAchieved = targets.protein > 0 && proteinMet(totals.protein, targets.protein)
+  // The day's band (green / amber / red), carried by the line's mark. A freestyle day keeps its own line and no mark.
+  const band = dayBandFor(chosen, totals, targets, eaten)
 
   // COMPACT SINCE 2b (10 Oct 2026): the kcal LEFT is the hero now, so the
   // planned day is one quiet panel under it — still the engine's own verdict
@@ -991,7 +994,8 @@ function TotalsHero({ totals, targets, chosen, eaten }: { totals: MacroTargets; 
           Meals planned <span className="tabular-mono font-semibold text-foreground" data-testid="day-kcal">{Math.round(totals.calories).toLocaleString('en-GB')}</span> kcal
         </span>
         <span className="flex items-center gap-1 text-[0.75rem] text-muted-foreground">
-          <span data-testid="day-verdict">{deltaLabel}</span>
+          {band && <BandMark band={band} />}
+          <span data-testid="day-verdict" data-band={band ?? undefined}>{deltaLabel}</span>
           <ChevronDown aria-hidden className={`size-3.5 transition-transform ${open ? 'rotate-180' : ''}`} />
         </span>
       </button>

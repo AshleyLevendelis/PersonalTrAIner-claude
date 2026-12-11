@@ -2,6 +2,7 @@ import { useShowNumbers } from '@/lib/show-numbers'
 import type * as React from 'react'
 import { AlertTriangle } from 'lucide-react'
 import { macroEnergySplit, type RingGeometry, type RingKey } from '@/lib/nutrition-week'
+import type { DayBand } from '@/lib/meal-day-grade'
 
 // ---------------------------------------------------------------------------
 // THE NUTRITION WEEK'S DRAWN PARTS (his handoff of 11 Nov 2026): one circle of nested rings, and a meal's split bar
@@ -26,16 +27,33 @@ export function KcalSwatch() {
   return <span aria-hidden className="block size-2 shrink-0 rounded-[3px]" style={{ background: RING_COLOR.calories }} data-kcal-swatch />
 }
 
+/** What each band is called aloud: the mark is a shape, so a screen reader hears the band in words. */
+const BAND_WORD: Record<DayBand, string> = { green: 'Within range', amber: 'A little off', red: 'Well off' }
+
 /**
- * A DAY'S VERDICT, as the engine words it (dayVerdictLabel). "on target" in mint; a miss in the ordinary text colour
- * with a warning triangle in front, NEVER amber: his ruling 12 Nov 2026, option 1, because the warning amber is almost
- * the carbs colour and on this screen read as carbs.
+ * THE DAY'S BAND AS A MARK (11 Dec 2026, the rulebook's Decision 4: green, amber and red bands, reported neutrally).
+ * A SHAPE, NEVER THE AMBER OR RED COLOUR: his ruling 12 Nov 2026 (option 1) keeps a miss out of amber because the
+ * warning amber reads as the carbs colour on this screen. Green is a mint dot (the colour "on target" already had);
+ * amber an open ring in the text colour; red the warning triangle he already had for a miss.
  */
-export function DayVerdict({ label, ...rest }: { label: string; 'data-testid'?: string }) {
-  const onTarget = label === 'on target'
+export function BandMark({ band }: { band: DayBand }) {
+  if (band === 'red') return <AlertTriangle role="img" aria-label={BAND_WORD.red} className="size-[13px] shrink-0" strokeWidth={2.2} data-verdict-icon data-band-mark="red" />
   return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap font-semibold" style={{ color: onTarget ? 'var(--primary-text)' : 'var(--foreground)' }} data-verdict-miss={onTarget ? 'no' : 'yes'}>
-      {!onTarget && <AlertTriangle aria-hidden className="size-[13px] shrink-0" strokeWidth={2.2} data-verdict-icon />}
+    <span role="img" aria-label={BAND_WORD[band]} data-band-mark={band}
+      className="block size-[9px] shrink-0 rounded-full"
+      style={band === 'green' ? { background: 'var(--primary)' } : { border: '1.5px solid currentColor' }} />
+  )
+}
+
+/**
+ * A DAY'S VERDICT, as the grade words it (dayVerdictLabel, meal-day-grade.ts). Green in mint; amber and red in the
+ * ordinary text colour, each with its own mark (BandMark). A line with no band (a freestyle day's own line) has no mark.
+ */
+export function DayVerdict({ label, band, ...rest }: { label: string; band?: DayBand | null; 'data-testid'?: string }) {
+  const green = band === 'green'
+  return (
+    <span className="inline-flex items-center gap-1 whitespace-nowrap font-semibold" style={{ color: green ? 'var(--primary-text)' : 'var(--foreground)' }} data-verdict-miss={band ? (green ? 'no' : 'yes') : undefined} data-band={band ?? undefined}>
+      {band && <BandMark band={band} />}
       <span data-testid={rest['data-testid']}>{label}</span>
     </span>
   )

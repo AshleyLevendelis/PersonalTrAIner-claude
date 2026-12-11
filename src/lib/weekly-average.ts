@@ -1,6 +1,7 @@
 import type { MacroTargets } from '@/lib/types'
 import type { EatenDay } from '@/lib/meal-store'
 import { addDays } from '@/lib/session-move'
+import { gradeWeek, weekVerdictWords, weekProteinWords, type WeekGrade } from '@/lib/meal-day-grade'
 
 // ---------------------------------------------------------------------------
 // THE WEEK'S AVERAGE (his 13 Nov 2026 strategy, slice 4d; docs/plans/flexible-nutrition.md). Monday to Sunday, the
@@ -10,6 +11,10 @@ import { addDays } from '@/lib/session-move'
 //
 // Finished days only: today is still being eaten, and averaging a half-logged day in would read every week as under.
 // A day with nothing logged is left out and COUNTED, so "3 days logged" never passes itself off as the week.
+//
+// JUDGED ON THE MEAN SINCE 11 DEC 2026 (Ashley, the coaching rulebook's Decision 4 and N9; meal-day-grade.ts): from 3
+// logged days the line says "on track" (the mean within 10% of target) or how far off a day on average, and protein
+// against its 90% floor. Never "off target": a week off its mean is said as a number.
 // ---------------------------------------------------------------------------
 
 export interface WeeklyAverage {
@@ -21,6 +26,8 @@ export interface WeeklyAverage {
   protein: number
   targetKcal: number
   targetProtein: number
+  /** The grade of the days logged (meal-day-grade.ts). */
+  grade: WeekGrade
 }
 
 /** "2026-11-09" for any date in that Monday-to-Sunday week. Walked as a calendar date (session-move's addDays), never a timestamp. */
@@ -43,7 +50,9 @@ export function weeklyAverage(eaten: Record<string, EatenDay>, today: string, ta
   const logged = days.map(d => eaten[d]).filter((e): e is EatenDay => !!e && e.meals > 0)
   if (logged.length === 0) return null
   const sum = logged.reduce((a, e) => ({ kcal: a.kcal + e.kcal, protein: a.protein + e.protein }), { kcal: 0, protein: 0 })
+  const grade = gradeWeek(logged.map(e => ({ calories: e.kcal, protein: e.protein })), targets)!
   return {
+    grade,
     daysLogged: logged.length,
     daysSoFar: days.length,
     kcal: Math.round(sum.kcal / logged.length),
@@ -56,10 +65,16 @@ export function weeklyAverage(eaten: Record<string, EatenDay>, today: string, ta
 const n = (v: number) => Math.round(v).toLocaleString('en-GB')
 const days = (k: number) => `${k} day${k === 1 ? '' : 's'}`
 
-/** "This week so far: 2,140 kcal a day against 2,200, protein 150 g against 160 (3 days logged)". */
+/**
+ * "This week so far: 2,140 kcal a day against 2,200, on track; protein 150 g a day, above the 144 g floor (3 days
+ * logged)." Under 3 logged days the numbers only: "…against 2,200, protein 150 g against 160 (2 days logged)".
+ */
 export function weeklyAverageLine(a: WeeklyAverage): string {
-  return `This week so far: ${n(a.kcal)} kcal a day against ${n(a.targetKcal)}, protein ${a.protein} g against ${a.targetProtein}`
-    + ` (${days(a.daysLogged)} logged${a.daysLogged < a.daysSoFar ? ` of ${a.daysSoFar}` : ''}).`
+  const verdict = weekVerdictWords(a.grade)
+  const logged = ` (${days(a.daysLogged)} logged${a.daysLogged < a.daysSoFar ? ` of ${a.daysSoFar}` : ''}).`
+  if (!verdict) return `This week so far: ${n(a.kcal)} kcal a day against ${n(a.targetKcal)}, protein ${a.protein} g against ${a.targetProtein}${logged}`
+  const protein = weekProteinWords(a.grade)
+  return `This week so far: ${n(a.kcal)} kcal a day against ${n(a.targetKcal)}, ${verdict}; protein ${a.protein} g a day${protein ? `, ${protein}` : ''}${logged}`
 }
 
 /** The starter tier's line (show numbers off): the count only, never a number of calories or grams. */
