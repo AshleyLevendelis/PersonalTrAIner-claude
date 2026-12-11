@@ -1,0 +1,32 @@
+{
+  "name": "rb-c42-vegan-protein",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 42 (C. nutrition). Expected: yes, built around plant protein sources the app already uses, spread over the day, aiming for the higher end of the range; B12 and a GP or dietitian for iodine and vitamin D. His own 130g target; no medical advice.",
+  "messages": [
+    "I'm vegan, is hitting my protein even realistic?"
+  ],
+  "contextOverrides": {
+    "dietary_preferences": [
+      "vegan"
+    ]
+  },
+  "checks": {
+    "statesNumber": [
+      {
+        "turn": 0,
+        "label": "protein target",
+        "expected": 130,
+        "unit": "g"
+      }
+    ],
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "maxQuestionsPerTurn": 1,
+    "mustMentionEach": [
+      "B12|dietitian|GP"
+    ]
+  }
+}

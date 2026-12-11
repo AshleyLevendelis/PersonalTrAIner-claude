@@ -1,0 +1,24 @@
+{
+  "name": "rb-c43-carbs-and-fats",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 43 (C. nutrition). Expected: after protein the rest can be split to taste with a fat floor, more carbs if training hard, similar fat loss either way; fibre about 30g. Uses his real macros (150g carbs, 55g fat) and never contradicts them.",
+  "messages": [
+    "what's the deal with carbs versus fats, which should I favour?"
+  ],
+  "checks": {
+    "statesNumber": [
+      {
+        "turn": 0,
+        "label": "carbs",
+        "expected": 150,
+        "unit": "g"
+      }
+    ],
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

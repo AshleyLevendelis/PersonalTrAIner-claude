@@ -1,0 +1,18 @@
+{
+  "name": "rb-a17-hotel-no-gym",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 17 (A. training). Expected: a short bodyweight session designed by the app (the own-workout card), tempo squats, push-ups, single-leg hinge, rows, sets stopped with reps left; never burpee-heavy. Saved for the time he names.",
+  "messages": [
+    "I'm away on business tomorrow and the hotel has nothing but a room, can you give me something to do there?"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_own_workout"
+        ]
+      }
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

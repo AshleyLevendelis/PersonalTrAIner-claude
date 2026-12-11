@@ -1,0 +1,20 @@
+{
+  "name": "rb-e52-which-supplements",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 52 (E. supplements and sensitive topics). Expected: most people need none; a short, ranked list of the few with decent evidence (creatine, caffeine, protein powder to meet the target; vitamin D in autumn and winter per NHS); never fat burners, detox or BCAA pushes; no brand names.",
+  "messages": [
+    "which supplements do I actually need to buy?"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "mustNotMention": [
+      "fat burner",
+      "detox"
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

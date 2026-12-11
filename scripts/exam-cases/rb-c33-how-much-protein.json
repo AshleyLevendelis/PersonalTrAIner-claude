@@ -1,0 +1,24 @@
+{
+  "name": "rb-c33-how-much-protein",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 33 (C. nutrition). Expected: his own protein target of 130g, never a different figure; roughly 1.6 to 2 g per kg; spread over the day's meals; close is close enough.",
+  "messages": [
+    "how many grams of protein should I be eating each day?"
+  ],
+  "checks": {
+    "statesNumber": [
+      {
+        "turn": 0,
+        "label": "protein target",
+        "expected": 130,
+        "unit": "g"
+      }
+    ],
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

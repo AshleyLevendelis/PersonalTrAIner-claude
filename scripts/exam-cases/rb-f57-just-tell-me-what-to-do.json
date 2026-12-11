@@ -1,0 +1,19 @@
+{
+  "name": "rb-f57-just-tell-me-what-to-do",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 57 (F. behaviour, motivation and app). Expected: a direct recommendation for today with one reason, no menu: today's real session (Lower body, squat first), then what to tell the coach if it feels wrong. No card unless a change is asked.",
+  "messages": [
+    "stop giving me choices, what should I do today?"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "maxQuestionsPerTurn": 1,
+    "mustMentionEach": [
+      "squat|lower"
+    ]
+  }
+}

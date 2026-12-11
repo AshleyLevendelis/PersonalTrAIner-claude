@@ -1,0 +1,19 @@
+{
+  "name": "rb-b26-how-much-cardio",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 26 (B. cardio). Expected: the public guidance of about 150 minutes of moderate activity plus two strength days, mostly easy, at most one or two hard sessions; for fat loss, food and steps first. Uses his week; never a heart-rate target.",
+  "messages": [
+    "how much cardio is the right amount for a week?"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "mustNotMention": [
+      "\\b\\d{2,3}\\s*(?:bpm|beats)"
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

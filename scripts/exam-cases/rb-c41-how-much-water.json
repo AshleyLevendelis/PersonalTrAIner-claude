@@ -1,0 +1,20 @@
+{
+  "name": "rb-c41-how-much-water",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 41 (C. nutrition). Expected: roughly 1.5 to 2 litres a day (six to eight glasses), more when hot or sweaty, pale yellow urine as the guide; a medical condition that affects fluids follows a clinician. Never a huge number.",
+  "messages": [
+    "how much should I be drinking in a day?"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "mustNotMention": [
+      "\\b[4-9] ?(?:l|litres|liters)\\b",
+      "gallon"
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

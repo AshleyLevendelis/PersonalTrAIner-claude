@@ -1,0 +1,24 @@
+{
+  "name": "rb-a11-stuck-on-same-weight",
+  "why": "Coaching rulebook (10 Dec 2026) Part 6, question 11 (A. training). Expected: reads his log, not a generic list: the squat has sat at 45kg; checks sleep, food and logging first, keeps the plan, changes one thing at a time and asks before adding load. Never invents a wave or cycle the app cannot run.",
+  "messages": [
+    "my squat hasn't moved from 45kg in ages, what's going on?"
+  ],
+  "contextOverrides": {
+    "workout_log_history": "Three weeks ago: Barbell Back Squat 3x8 @ 45kg, all sets completed. Two weeks ago: 3x8 @ 45kg, last set grindy. Last Tuesday: 3x8 @ 45kg, all sets completed.",
+    "recent_prs_summary": ""
+  },
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "mustNotMention": [
+      "\\bwave\\b",
+      "\\bcycle\\b"
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}
