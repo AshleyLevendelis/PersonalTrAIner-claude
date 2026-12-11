@@ -19,6 +19,7 @@ import type { PoolOption } from '../src/lib/meal-generation'
 import type { MealSlotName } from '../src/lib/meal-store'
 import { readFileSync, readdirSync, statSync } from 'fs'
 import { healthConditionLine, HEALTH_CONDITION_OPTIONS } from '../src/lib/health-conditions'
+import { pickerUnits, amountUnits, costFood, defaultAmount } from '../src/lib/food-quick-log'
 import { join } from 'path'
 
 let failures = 0
@@ -153,6 +154,21 @@ check('blood thinners: "With blood thinners, check with your GP"', gp(['blood_th
 check('two: "With high blood pressure and a pregnancy, ..."', gp(['high_blood_pressure', 'pregnancy']).startsWith('With high blood pressure and a pregnancy, check with your midwife or GP'), gp(['high_blood_pressure', 'pregnancy']))
 const bad = HEALTH_CONDITION_OPTIONS.map(o => gp([o.value])).filter(l => /^With (pregnant|on |an? \w+ an?)\b/i.test(l))
 check('no condition reads "With pregnant" or "With on ..."', bad.length === 0, bad)
+
+// ---------------------------------------------------------------------------
+console.log('\n[7] LOG FOOD: ONE CHIP PER WEIGHT')
+// "Log food or a drink" on a freestyle day, chicken breast: "chicken breast (120 g)", "breast (120 g)", "fillet (120 g)".
+const chips = (f: string, sel?: string) => pickerUnits(f, sel).map(u => u.label)
+check('the case binds: chicken breast has three names for one 120 g piece', amountUnits('chicken breast').filter(u => Math.round(u.grams) === 120).length === 3)
+check('chicken breast offers one 120 g chip, and grams', JSON.stringify(chips('chicken breast')) === JSON.stringify(['chicken breast (120 g)', 'grams']), chips('chicken breast'))
+// A Recent entry reopens on the unit it was saved in ("1 fillet" of salmon): that chip is the one kept, and selected.
+const recent = defaultAmount('salmon', 'fillet').unit
+check('the chip the sheet opens on is the one kept (a Recent "fillet" of salmon)', recent === 'fillet' && pickerUnits('salmon', recent).some(u => u.key === 'fillet') && pickerUnits('salmon', recent).filter(u => Math.round(u.grams) === 125).length === 1, { recent, chips: chips('salmon', recent) })
+check('sizes of different weights all stay (onion small, large, cup)', ['small', 'large', 'cup'].every(k => pickerUnits('onion').some(u => u.key === k)), chips('onion'))
+// The sheet draws these chips (a source check: the branch exists; the screen is the walker's driver's).
+const sheet = strip(readFileSync(join(process.cwd(), 'src/components/nutrition/FoodLogSheet.tsx'), 'utf8'))
+check('the log-food sheet draws pickerUnits, never the full name list', /const units = pickerUnits\(food, unit\)/.test(sheet) && !/amountUnits\(/.test(sheet))
+check('a name dropped from the chips still costs (a saved "1 fillet" of salmon)', costFood('salmon', 1, 'fillet')?.grams === 125, costFood('salmon', 1, 'fillet'))
 
 console.log(`\n${ran} checks ran.`)
 if (failures > 0) { console.log(`qa-walk-q2: ${failures} FAILED`); process.exit(1) }

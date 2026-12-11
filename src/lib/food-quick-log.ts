@@ -72,6 +72,23 @@ export function amountUnits(foodName: string): AmountUnit[] {
   return [...pieces, { key: 'g', label: 'grams', grams: 1 }]
 }
 
+/**
+ * THE PICKER'S CHIPS: one chip per weight (QA walk Q2, 11 Dec 2026). Chicken breast offered "chicken breast (120 g)",
+ * "breast (120 g)" and "fillet (120 g)", three names for one piece (38 foods do this). Names of the same weight are one
+ * chip, the selected one kept. Costing still reads every name (`amountUnits`), so a saved "fillet" still costs.
+ */
+export function pickerUnits(foodName: string, selected?: string): AmountUnit[] {
+  const units = amountUnits(foodName)
+  const byWeight = new Map<number, AmountUnit>()
+  for (const u of units) {
+    const w = u.key === 'g' ? -1 : Math.round(u.grams)
+    const held = byWeight.get(w)
+    if (!held || (u.key === selected && held.key !== selected)) byWeight.set(w, u)
+  }
+  const kept = new Set([...byWeight.values()].map(u => u.key))
+  return units.filter(u => kept.has(u.key))
+}
+
 /** What a food opens on: its usual piece, else 100 g. */
 export function defaultAmount(foodName: string, preferredUnit?: string): { amount: number; unit: string } {
   const units = amountUnits(foodName)
