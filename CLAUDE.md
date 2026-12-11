@@ -1750,6 +1750,25 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   `test:running-ladder`, `verify:running-day`, `measure:running-personas`, `docs/plans/running.md`. Needs the
   `running_goal` migration, the `chat-gemini` deploy and an exam run
 
+### His rulings of 11 Dec 2026, the coaching rulebook (`docs/research/coaching-rulebook-2026-12-10.md`)
+- **"yes, go ahead with all six changes"** (11 Dec 2026, in the lead's conversation), approving the rulebook's verdicts
+  that CHANGE his earlier decisions. As they apply to the weights and the session (Builder B4):
+  - **Decision 1 (CHANGE), printed weights never past the estimate**: the estimate is a hypothesis to test, not a ceiling.
+    Built here as the CARD side (double progression with catch-up, the 10% / 5% caps, reps first on small loads, a line
+    saying why; rule T7, the lines under Promise 1 above). The printed plan still keeps his 3 Dec rule until the
+    session-zero calibration ramp (T8) lands in the next batch.
+  - **Decision 3 (KEEP FOR SOME), HR zones**: an opt-in layer with the uncertainty shown, effort words and the talk test
+    still first (rules C1-C4; the heart-rate zones line under Promise 1).
+  - **Decision 5 (CHANGE), 18 sets and 20-30 minutes**: the 18-set beginner ceiling stays; an exercise-count cap by level
+    and length (T3); 20-30 minute sessions are 4-5 exercises in pairs (main lift plus antagonist or non-competing pairs),
+    keeping squat-or-hinge, push and pull. BUILT: the count and the pairing. NOT YET: the time cap runs before the pairing,
+    so 20-30 sessions still trim to a mean 3.5 exercises (`measure:short-sessions`, BACKLOG).
+- **The ticked set logs the box's number, the TOP of the range** (the lead's call under the CSCS delegation, 11 Dec 2026):
+  under double progression the box shows the target and a tick means it was hit. It NARROWS the old bottom-of-range tick
+  for a working set; his 27 Nov "Copy the last set" stands for later sets. **And a blank set never offers more than the
+  range's top** (his live Chin-Ups report the same day: last time's 10 on a 6-8 deload): box, tick, Log set button and
+  watch read one capped rule (`set-row.ts cappedAtPrescribedTop`); "last time × 10" stays a hint. `verify:reps-cap`
+
 ### His rulings of 6 Dec 2026, the coach's cost and depth (Builder E14; `docs/plans/coach-prompt-trim.md`)
 - **(A) "trim the rulebook and make sure it's cached."** The coach's rulebook (`COACH_RULES`) and its tool list are the
   same bytes on every call for everyone, so Gemini's implicit cache can hit; nothing per-person or per-turn is ever
