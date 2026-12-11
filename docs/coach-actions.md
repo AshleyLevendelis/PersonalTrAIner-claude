@@ -4,12 +4,13 @@ GENERATED from the master list in `src/lib/offer-rules.ts` (`COACH_ACTIONS`) by 
 Do not edit by hand: `test:coach-actions` fails when this file and the list differ. The reasons behind each
 screen counterpart are in `docs/coach-screen-parity.md`.
 
-## Meals (17)
+## Meals (18)
 
 | Action | On the screen too | Arrives as | His words must... |
 |---|---|---|---|
 | `propose_custom_meal` | coach only | a card (`propose_custom_meal`) | (no words rule: a meal he describes; the builder costs and checks every line) |
 | `propose_eating_out` | yes | a card (`propose_eating_out`) | (no words rule: one meal on one day; the size is asked by the app) |
+| `propose_fat_loss_change` | yes | a card (`propose_fat_loss_change`) | (no words rule: offered off the app's own trend reading; refused on a health or eating-very-little turn (fat-loss-silence.ts)) |
 | `propose_freestyle_day` | yes | a card (`propose_freestyle_day`) | never off a maybe |
 | `propose_macro_split` | yes | a card (`propose_macro_split`) | never off a maybe |
 | `propose_meal_addition` | coach only | a card (`propose_meal_addition`) | (no words rule: asked-for meals only; a question gets the app-sized answer (answer-first)) |

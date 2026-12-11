@@ -270,8 +270,11 @@ console.log('\n1. The libraries are cached separately from the app')
   // unit): 535 -> 540. MEASURED 532 on main 6e2837a the same day (3 left), 535 with it.
   // MOVED 10 Dec 2026 by the round-25 integrator (Builder E15: E15 + E14 + E16 + W7 merged on main 82be4bb): MEASURED 539 on
   // the merged tree, so set to 544 (the lead's rule for this round: measured plus about 5).
-  headroom('a deploy re-downloads', appGzip, 544, 'kB gzipped')
-  check(`a deploy re-downloads ${appGzip} kB gzipped, under 544`, appGzip < 544, appGzip)
+  // MOVED 11 Dec 2026 by Builder N3 (fat-loss targets and the stall tree: Nutrition's offer, the coach's card, the
+  // trend module and its store): MEASURED 541 on main 402a029 (3 left), 548 with it, so 544 -> 551 (the same 3 left).
+  // MOVED 11 Dec 2026 by the lead (fat-loss merged with the QA walkers' fixes): MEASURED 551, so 551 -> 555.
+  headroom('a deploy re-downloads', appGzip, 555, 'kB gzipped')
+  check(`a deploy re-downloads ${appGzip} kB gzipped, under 555`, appGzip < 555, appGzip)
 }
 
 console.log('\n2. Two screens no ordinary load needs are not in it')
@@ -408,9 +411,11 @@ console.log('\n2b. The coach is not on the path to first paint')
   // (TodayPanel +8 kB raw before minifying) and its water units on Nutrition; a candidate to move to its own chunk.
   // MOVED 10 Dec 2026 by the round-25 integrator (Builder E15: E15 + E14 + E16 + W7 merged on main 82be4bb): MEASURED 696 on
   // the merged tree, so set to 701 (the lead's rule for this round: measured plus about 5).
-  headroom('first paint fetches', firstLoadGzip, 701, 'kB gzipped')
+  // MOVED 11 Dec 2026 by Builder N3 (same change): MEASURED 698 on main 402a029, 704 with it, so 701 -> 707.
+  // MOVED 11 Dec 2026 by the lead, same merge: MEASURED 707, so 707 -> 711.
+  headroom('first paint fetches', firstLoadGzip, 711, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
-    firstLoadGzip < 701, { firstLoadGzip, files: firstLoad.map(c => c.name) })
+    firstLoadGzip < 711, { firstLoadGzip, files: firstLoad.map(c => c.name) })
   check('...and neither the coach nor the markdown renderer is among those files',
     !firstLoad.some(c => c.name.startsWith('ChatAssistant') || c.name.startsWith('vendor-markdown')),
     firstLoad.map(c => c.name))
@@ -606,7 +611,11 @@ console.log('\n3. Nothing has crept back up')
   // MOVED 11 Dec 2026 by Builder U4 (End and log a round cut short: the rule, the day's rounds count, the watch's early
   // end): MEASURED 1823 on main in a separate worktree, 1827 with it, so 1828 -> 1832.
   // MOVED 11 Dec 2026 by the lead (meal bands + tester issues + round end-early merged): MEASURED 1831, so 1832 -> 1836.
-  const APP_CHUNK_BUDGET_KB = 1836
+  // MOVED 11 Dec 2026 by Builder N3 (fat-loss targets and the stall tree): MEASURED 1831 on main 402a029, 1850 with it
+  // (+19 kB raw), so 1836 -> 1855 (the same 5 left). A candidate for its own chunk: the trend reads only on Nutrition.
+  // MOVED again 11 Dec 2026 (N3, the review's fixes: the per-date targets, the quiet, the trend hook): MEASURED 1855
+  // with them, so 1855 -> 1860 (5 left).
+  const APP_CHUNK_BUDGET_KB = 1860
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1058,7 +1067,9 @@ console.log('\n3. Nothing has crept back up')
   // MOVED 11 Dec 2026 by Builder U4, same change: MEASURED 4055 on main in a separate worktree, 4060 with it, so
   // 4060 -> 4065.
   // MOVED 11 Dec 2026 by the lead, same merge: MEASURED 4065, so 4065 -> 4070.
-  const TOTAL_BUDGET_KB = 4070
+  // MOVED 11 Dec 2026 by Builder N3, same change: MEASURED 4065 on main, 4085 with it, so 4070 -> 4090.
+  // MOVED again 11 Dec 2026 (N3, the review's fixes, merged with main): MEASURED 4091, so 4090 -> 4096.
+  const TOTAL_BUDGET_KB = 4096
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

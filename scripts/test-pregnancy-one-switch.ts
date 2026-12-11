@@ -42,7 +42,7 @@ console.log('\n1. Calories: maintenance while pregnant ("Maintenance + midwife")
   const pregnant = { ...priya, health_conditions: ['pregnancy'] }
   const deficit = computeTargets(priya)?.calories, held = computeTargets(pregnant)?.calories
   const maint = computeTargets({ ...priya, fitness_goal: 'functional' })?.calories
-  check('the fat-loss deficit (1,448) is gone while pregnant: maintenance (1,810)', deficit === 1448 && held === maint && held! > deficit!, { deficit, held, maint })
+  check('the fat-loss deficit (1,508 since the 0.5%-a-week rule of 11 Dec 2026) is gone while pregnant: maintenance (1,810)', deficit === 1508 && held === maint && held! > deficit!, { deficit, held, maint })
   const bulk = computeTargets({ ...pregnant, fitness_goal: 'hypertrophy' })?.calories
   check('...and so is a muscle-gain surplus', bulk === maint, { bulk, maint })
   check('the goal itself is kept (fat loss comes back when unticked)', nutritionGoalOf(pregnant) === 'functional' && nutritionGoalOf(priya) === 'fat_loss' && pregnant.fitness_goal === 'fat_loss')

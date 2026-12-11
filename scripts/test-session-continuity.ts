@@ -184,7 +184,7 @@ console.log('\n5. The shopping list buys what you actually chose')
   check('the list builds every day with the tab\'s own day function, so its tomorrow is the tab\'s tomorrow',
     // Re-anchored 10 Oct 2026 (M34): with the dates where Undo kept a swap's
     // planned sizes, so the list buys what the screen shows.
-    /serveDates\(\{ dates: run, pools, targets, softLikedFoods, shape, pinsByDate, keepHeldSizes \}\)/.test(grocery))
+    /serveDates\(\{ dates: run, pools, targets, softLikedFoods, shape, pinsByDate, keepHeldSizes(?:, targetsFor)? \}\)/.test(grocery))
 
   const app = stripComments(readFileSync(join(ROOT, 'src/App.tsx'), 'utf8'))
   check('App passes the same chosenMeals the Nutrition tab renders',

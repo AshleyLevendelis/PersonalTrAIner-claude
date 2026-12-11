@@ -473,8 +473,8 @@ export const APP_DECISIONS: AppDecision[] = [
 
   // ---- Nutrition ----------------------------------------------------------------------------------------------------
   { area: 'Nutrition', anchor: { file: 'src/lib/macro-calculator.ts', token: 'applyGoalAdjustment' }, also: ['calories', 'deficit', 'fat loss', 'surplus', 'muscle gain', 'calorie target', 'my calories', 'so many calories', 'so few calories'],
-    rule: 'Fat loss sets calories 20% below maintenance but never more than 500 kcal below, and never under 1,500 for men or 1,200 for women; muscle gain adds 300 kcal.',
-    why: 'A flat 500 is a much bigger cut for a light person; 20% is the middle of the usual sustainable range.' },
+    rule: 'Fat loss sets calories to lose about 0.5% of body weight a week, at most a quarter below maintenance; muscle gain adds 300 kcal.',
+    why: 'Losing about half a percent a week keeps more muscle than losing faster, and a cut bigger than a quarter of what you burn is hard to keep up.' },
   { area: 'Nutrition', anchor: { file: 'src/lib/macro-calculator.ts', token: 'MACRO_SPLIT_PRESET_VALUES' }, also: ['protein so high', 'so much protein', 'protein target', 'grams of protein', 'high protein', 'protein high'],
     rule: 'Protein is set per kilo of body weight by the macro split on Profile: 2.0 g per kg on Balanced (the default) and Lower carb, 2.4 on Higher protein, 1.8 on Higher carb; fat is a share of calories and carbs fill the rest.',
     why: 'Someone who lifts needs roughly 1.6 to 2.4 g of protein per kg to repair and build muscle; 2.0 sits in the middle, and the top of that range helps keep muscle while eating less.' },
@@ -617,6 +617,23 @@ export const APP_DECISIONS: AppDecision[] = [
   { area: 'Exercise order', anchor: { file: 'src/lib/superset-turn.ts', token: 'supersetTurn' }, also: ['superset', 'alternate', 'pair', 'rest between', 'rounds'],
     rule: 'A superset is done in rounds: one set of each exercise in turn with no rest between, then the rest. An exercise with more sets than its partner finishes alone, resting between its sets.',
     why: 'Alternating lets one muscle group recover while the other works, which is the time saving a superset is for; straight sets of each would not be a superset.' },
+  // ---- Fat loss: targets and stalls (11 Dec 2026, the coaching rulebook's ranks 18 and 10) --------------------------
+  { area: 'Nutrition', anchor: { file: 'src/lib/macro-calculator.ts', token: 'MIN_INTAKE_KCAL' }, also: ['too low', 'floor', 'minimum', 'so few calories', 'resting burn', 'bmr', 'why so high', 'eat more'],
+    rule: 'A fat-loss target is never set below your resting burn, nor below 1,400 kcal for women or 1,800 for men, without a professional\'s supervision; where that would leave no room for a cut, the target is your upkeep. Under 18, or already under a healthy weight for your height, there is no deficit.',
+    why: 'Eating below what your body burns at rest costs muscle, energy and recovery, and very low intakes need a professional watching.' },
+  { area: 'Nutrition', anchor: { file: 'src/lib/fat-loss-trend.ts', token: 'STALL_RATE_PER_WEEK' }, also: ['stall', 'plateau', 'not losing', 'scale', 'stuck', 'weight not moving', 'stopped losing'],
+    rule: 'Your weight trend is two 7-day averages, two weeks apart, each from weigh-ins on three or more days; losing under 0.25% of your weight a week is a stall, over 1% is too fast.',
+    why: 'Day-to-day weight swings a kilo or two with water and salt, so only averages two weeks apart show a real trend.' },
+  { area: 'Nutrition', anchor: { file: 'src/lib/fat-loss-trend.ts', token: 'FOOD_DAYS_PER_WEEK' }, also: ['stall', 'plateau', 'not losing', 'log', 'logging', 'weekends', 'cardio', 'more cardio'],
+    rule: 'On a stall the app checks the food log first (five days a week, weekends included); then offers one small change, a 150 kcal trim or 1,500 more steps a day, your pick; after a change and eight weeks of dieting, a two-week break at maintenance. Never more cardio first, never two changes inside two weeks, never below the floors.',
+    why: 'Missing days, often weekends and meals out, are the commonest reason a stall is not real; one small change at a time shows what worked, and extra hard cardio adds fatigue and hunger for little extra loss.' },
+  { area: 'Nutrition', anchor: { file: 'src/lib/fat-loss-trend.ts', token: 'TOO_FAST_RATE_PER_WEEK' }, also: ['too fast', 'losing too fast', 'add calories', 'add back'],
+    rule: 'Losing faster than 1% of your weight a week, after the first fortnight, the app offers 150 kcal a day back.',
+    why: 'A slower loss keeps more muscle and strength.' },
+  { area: 'Nutrition', anchor: { file: 'src/lib/fat-loss-quiet.ts', token: 'QUIET_HOURS' }, also: ['stall', 'calories', 'trim', 'eating little', 'not eating', 'quiet'],
+    rule: 'After a chat about your health, or about eating very little, the app makes no calorie or step change offer for 48 hours.',
+    why: 'Numbers to cut are the wrong thing to put in front of someone in that moment; the offer comes back once the two days are up.' },
+
 ]
 
 /** Files that mention a coaching decision but make none of their own; each with the reason. */
