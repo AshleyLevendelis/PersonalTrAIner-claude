@@ -12,7 +12,8 @@
 // ---------------------------------------------------------------------------
 import { filterLoggableSets } from './session-derive'
 import { isMovementPrepRow } from './session-duration'
-import type { ExerciseSetLog, WorkoutDay } from './types'
+import { readRoundsOf, roundsOfLine } from './rounds-of'
+import type { CardioLog, ExerciseSetLog, WorkoutDay } from './types'
 
 /**
  * Planned working sets, and those logged against them: warm-ups and drops out
@@ -32,4 +33,34 @@ export function sessionSetCount(session: WorkoutDay | null | undefined, logs: Ex
 /** "5 of 18 sets" for a session closed short of its plan; null when it was all done or nothing was planned. */
 export function shortOfPlan(count: { logged: number; planned: number } | null): string | null {
   return count && count.logged < count.planned ? `${count.logged} of ${count.planned} sets` : null
+}
+
+/**
+ * A PLANNED ROUND SESSION ENDED EARLY (his report 11 Dec 2026): the rounds its log says were done, of the session's
+ * rounds, read off the note the round timer wrote ("4 of 5 rounds · ..."). Null for any other day, or a session done
+ * in full. The lifting count's twin, for a day whose session is the planned rounds.
+ */
+export function sessionRoundCount(
+  session: Pick<WorkoutDay, 'plannedActivity'> | null | undefined,
+  cardioLogs: Pick<CardioLog, 'activity_name' | 'notes'>[] | null | undefined,
+): { logged: number; planned: number } | null {
+  const activity = session?.plannedActivity?.activity
+  if (!activity) return null
+  const log = (cardioLogs ?? []).find(l => l.activity_name === activity)
+  return log ? readRoundsOf(log.notes) : null
+}
+
+/**
+ * THE ONE "DONE, WITH THE COUNT" LINE for a day: "5 of 18 sets" for lifting closed short, "4 of 5 rounds" for planned
+ * rounds ended early, else null. Every screen that says a day is done asks this.
+ */
+export function dayShortOfPlan(
+  session: WorkoutDay | null | undefined,
+  workingLogs: ExerciseSetLog[] | null | undefined,
+  cardioLogs?: Pick<CardioLog, 'activity_name' | 'notes'>[] | null,
+): string | null {
+  const sets = shortOfPlan(sessionSetCount(session, workingLogs))
+  if (sets) return sets
+  const r = sessionRoundCount(session, cardioLogs)
+  return r && r.logged < r.planned ? roundsOfLine(r.logged, r.planned) : null
 }

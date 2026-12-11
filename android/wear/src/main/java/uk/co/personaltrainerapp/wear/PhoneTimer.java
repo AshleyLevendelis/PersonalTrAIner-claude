@@ -307,11 +307,19 @@ final class PhoneTimer {
     static String[] controls(State s, View v) {
         if ("done".equals(v.phase)) return "round".equals(s.kind) ? new String[] { "Log session", "Reset" } : new String[] { "Reset" };
         if (s.running) return "lap".equals(s.kind) ? new String[] { "Lap", "Pause", "Reset" } : new String[] { "Pause", "Reset" };
+        // END AND LOG (11 Dec 2026): a paused round with a round done offers what the phone's card offers.
+        if (canEndEarly(s, v)) return new String[] { "Resume", "End and log", "Reset" };
         return new String[] { "Resume", "Reset" };
     }
 
-    /** The command a control sends: "pause", "resume", "reset", "lap", "log" (Log session: the phone logs it its own way). */
-    static String commandOf(String control) { return "Log session".equals(control) ? "log" : control.toLowerCase(java.util.Locale.UK); }
+    /** A paused round in work or rest with at least one round counted by the phone's rule (half a work interval counts). */
+    static boolean canEndEarly(State s, View v) {
+        if (!"round".equals(s.kind) || s.running || !("work".equals(v.phase) || "rest".equals(v.phase))) return false;
+        return s.carried + IntervalFlow.roundsDone(Math.max(0, s.elapsedMs) - s.leadIn * 1000L, s.rounds, s.work, s.rest) >= 1;
+    }
+
+    /** The command a control sends: "pause", "resume", "reset", "lap", "log" (Log session and End and log: the phone logs it its own way). */
+    static String commandOf(String control) { return "Log session".equals(control) || "End and log".equals(control) ? "log" : control.toLowerCase(java.util.Locale.UK); }
 
     /** A countdown preset's words: "5 min". */
     static String minutesLabel(int minutes) { return minutes + " min"; }

@@ -184,7 +184,7 @@ export async function gatherFigures(r: Recording, body: BodyForEstimate, now: Da
 }
 
 /** Write the recording down as a cardio log, with the effort he tapped. Null when nothing was saved. */
-export function logRecording(p: { profileId: string; date: string; recording: Recording; figures: RecordingFigures; effort: EffortKey; watchKcal?: number | null }): CardioLogView | null {
+export function logRecording(p: { profileId: string; date: string; recording: Recording; figures: RecordingFigures; effort: EffortKey; watchKcal?: number | null; notes?: string | null }): CardioLogView | null {
   const end = p.recording.endedAt ?? new Date().toISOString()
   // THE WATCH'S OWN COUNT, when the watch app was running this workout (27 Nov 2026): over none, or over the app's
   // estimate; never over a device figure the phone already read.
@@ -204,6 +204,8 @@ export function logRecording(p: { profileId: string; date: string; recording: Re
     steps: p.figures.steps,
     activeKcal: p.figures.kcal,
     kcalEstimated: p.figures.kcalEstimated,
+    // A planned interval session ended early on the watch (11 Dec 2026): "4 of 5 rounds", the day's count.
+    ...(p.notes ? { notes: p.notes } : {}),
   })
   if (view) { write(null); clearLiveSteps() }
   return view

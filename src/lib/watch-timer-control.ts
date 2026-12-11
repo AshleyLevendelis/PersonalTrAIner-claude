@@ -12,7 +12,7 @@
 //
 // Off the first paint: loaded only when a watch command arrives.
 // ---------------------------------------------------------------------------
-import { ROUND_PRESETS, presetForConfig, chipNumbers, totalRoundSeconds, type RoundConfig } from './timer-engine'
+import { ROUND_PRESETS, presetForConfig, chipNumbers, totalRoundSeconds, roundEndedEarlySummary, type RoundConfig } from './timer-engine'
 import type { TimerRecord } from './timer-store'
 import { ROUNDS_MAX, ROUNDS_MIN, REST_STEPS, WORK_STEPS, withRest } from './round-setup'
 import { watchCommandAnchor } from './watch-sync'
@@ -207,10 +207,16 @@ export function applyWatchTimerCommand(c: WatchTimerCommand, api: WatchTimerApi,
     return { did: 'resumed' }
   }
   if (c.cmd === 'log') {
-    // LOG SESSION FROM THE WATCH (W-B): one route, the phone's own Log session, and only for a round that has finished.
-    if (!round || r.running || !r.roundConfig || r.accumulatedMs < totalRoundSeconds(r.roundConfig) * 1000) return { did: 'not finished' }
+    // LOG SESSION FROM THE WATCH (W-B): one route, the phone's own Log session, for a round that has finished...
+    if (!round || !r.roundConfig) return { did: 'not finished' }
+    if (!r.running && r.accumulatedMs >= totalRoundSeconds(r.roundConfig) * 1000) { api.openLog(); return { did: 'log' } }
+    // ...or END AND LOG on the watch (11 Dec 2026): a round ended before its last, once one counts, paused here and
+    // logged as what was done, down the same road (Tools works the summary out from the paused round).
+    const elapsed = r.running && r.startedAtIso ? Math.min(c.at ?? now, now) - new Date(r.startedAtIso).getTime() : r.accumulatedMs
+    if (!roundEndedEarlySummary(r.roundConfig, Math.max(0, elapsed))) return { did: 'not finished' }
+    if (r.running) api.pauseRound()
     api.openLog()
-    return { did: 'log' }
+    return { did: 'log early' }
   }
   if (c.cmd === 'lap') {
     if (r.mode !== 'lap' || !r.running) return { did: 'not a running lap timer' }

@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { readRoundsOf, roundsOfLine } from './rounds-of'
 import { getAppNow } from './dev-clock'
 import { addDays, type SessionMove } from './session-move'
 import { readCardioLogs } from './cardio-log-store'
@@ -778,6 +779,9 @@ export function formatCardioLogsForAI(logs: CardioLog[]): string {
       if (e.steps != null && Number(e.steps) > 0) s += `, ${Math.round(Number(e.steps)).toLocaleString('en-GB')} steps`
       if (e.active_kcal != null && Number(e.active_kcal) > 0) s += `, ${Math.round(Number(e.active_kcal))} kcal burned${e.kcal_estimated ? ' (an estimate)' : ''}`
       if (e.avg_heart_rate) s += ` (heart rate: average ${e.avg_heart_rate}${e.max_heart_rate ? `, highest ${e.max_heart_rate}` : ''})`
+      // A ROUND SESSION ENDED EARLY (11 Dec 2026): the screens say "4 of 5 rounds", and so is the coach told.
+      const r = readRoundsOf(e.notes)
+      if (r && r.logged < r.planned) s += `, ended early at ${roundsOfLine(r.logged, r.planned)}`
       return s
     })
     lines.push(`${date}: ${parts.join(' | ')}`)

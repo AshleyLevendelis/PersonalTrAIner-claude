@@ -141,6 +141,44 @@ Newest first. One line each.
   RE-RUN on the fixed tree: 30 derived gates green (hold, bands, day-move, knock-on, rebalance, refit, day-as-shown, variety,
   menu, leftovers, top-up and their readers, no-dead-code, bundle); 20 meal drivers green, `first-day` 16 of 16 (its
   swap screenshot read: new breakfast, lunch still the prawn hash), `swap-knock-on` 21, `day-verdict` 44.
+- [x] **END AND LOG A ROUND BEFORE ITS LAST ROUND, 11 DEC 2026 (Builder U4; his report, the lead's UX, the rule CSCS
+  mine).** WHAT WAS WRONG: the round timer paused in the rest after round 4 of 5 offered only Resume and Reset: "There's
+  no way to end and log a workout on a round timer if all rounds haven't been completed." Log session existed only for a
+  round that had run to the end. WHAT CHANGED: (1) "End and log" beside Resume and Reset on the Tools card and the
+  full-screen field, running or paused, the Reset button's style, 44px (56px full screen), no confirm; on the card the
+  Full screen button becomes its icon while it shows (four labelled buttons do not fit a phone card). (2) It pauses a
+  running round and goes down Log session's own road (`onLogSession`): the planned session's one effort tap, else the
+  ordinary log sheet with the circuit naming. Never a second logger. (3) The rule, one place (`roundsDoneAt`,
+  `roundEndedEarlySummary` in timer-engine.ts): rounds done = work intervals finished, one cut short counts at half its
+  work time or more; minutes = time actually run on the round's own anchor (a pause banks it, so pauses never count),
+  countdown out; zero rounds = no button. The note opens "4 of 5 rounds" (`rounds-of.ts`, writer and reader together).
+  Reset still throws it away. (4) The day reads "Done · 4 of 5 rounds" through the one count (`dayShortOfPlan`, beside
+  the sets count in session-count.ts): the Exercise day card (and its round bar fills 4 of 5), both strips' labels, the
+  week view's line, Home's done line ("15 min · 4 of 5 rounds · 0 PRs", in place of a cardio day's "0/0 sets"), and the
+  coach (a past row "CLOSED at 4 of 5 planned rounds", today's cardio line "ended early at 4 of 5 rounds"). The training
+  week's days now carry their cardio logs for it. (5) THE WATCH, both ways: the watch's own planned intervals could
+  already end early (Pause, Hold to end, Save) but sent no rounds, so the day read fully done; it now sends rounds done
+  by the same rule (`IntervalFlow.roundsDone`) and the phone heads the log's note with them. The phone's round shown on
+  the watch now offers "End and log" when paused with a round done, sending the phone's existing "log" command, which
+  now accepts a round ended early (pausing it if it still runs) and opens the same sheet with what was done. Also: the
+  planned round's log sheet title had no room for its own close button (pre-existing); it has now.
+  CSCS REVIEW: (1) effect: the log now matches the stimulus done, never the plan's; (2) takes away nothing, the plan is
+  untouched and a session ended early still counts as the day done (his 10 Oct "Done, with the count"); (3) progression
+  unaffected (cardio logs do not feed lift loads); (4) no floor redefined; the half-interval threshold is new and is
+  written once; (5) in scope. A WATCH SAVE AT 0 ROUNDS (the lead's ruling the same day): the watch's Hold to end can end a
+  planned session before a round counts; its time and heart rate are kept, logged as EXTRA cardio under its own name
+  ("Assault Bike Rounds (extra)", note "0 of 5 rounds"), never as the session, so the day stays due
+  (`watchPlannedLog`, `countsAsSessionLog`: a planned cardio day is done only by a log that is not "0 of N"; the watch
+  link finds the log again by either name, so it is never logged twice and a late fill reaches it). BUNDLE: measured
+  on main in a separate worktree, app chunk 1823 -> 1827 and total 4055 -> 4060, so 1828 -> 1832 and 4060 -> 4065
+  (with + 5, the rule the last moves followed). OFFLINE WATCH COMPILE (`javac -XDshould-stop.ifError=FLOW`, no Android
+  libraries here): 1,162 errors against main's 1,161, every one a missing Android symbol; the one new is SystemClock in
+  endCardio; no unreported exception or other flow error; IntervalFlow and PhoneTimer compile clean. NOT DONE / NAMED: A full cardio day on Home with nothing ended early still reads "0/0 sets"
+  (pre-existing). NOT RUN on a real phone or watch; MainActivity's edit is not compiled here (needs his Android build).
+  GATES: `test:round-end-early` (48 checks; 25 mutations, 23 caught first time, 2 missed because no fixture reached the
+  code, fixtures added, both then caught), `verify:round-end-early` (30 checks at 390x844; 10 mutations, 9 caught
+  first time, the tenth after the driver gained a tap mid-round), `test:watch-flow` (196, the paused-round controls expectation changed on purpose). Needs a frontend deploy on
+  merge and a phone and watch rebuild; no edge function, no migration.
 
 - [x] **ROUND 25 INTEGRATED, 10 DEC 2026 (Builder E15 as the lead's integrator).** Onto main `82be4bbe` plus E15's
   grounded advice, merged in order: E14 (cache layout, More detail fixes, weather, named day, kit line, voice footer),
