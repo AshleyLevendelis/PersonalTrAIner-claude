@@ -83,6 +83,11 @@ export const MAX_GROCERY_QUANTITY = 100_000
  * now, and a count of one reads "1".
  */
 const COUNT_UNIT = 'item'
+/**
+ * A COUNT IS A COUNT, WHOEVER WROTE IT (QA walk Q2, 11 Dec 2026): the ingredient reader stores "2 lemons" as 2 of
+ * unit 'whole', and the list printed "lemon · 2 whole". Either spelling of a count reads as the number alone.
+ */
+const isCount = (unit: string) => unit === COUNT_UNIT || unit === 'whole'
 
 /**
  * What a line typed into the list's add bar is stored as. A line the reader
@@ -93,7 +98,7 @@ const COUNT_UNIT = 'item'
  */
 export function typedGroceryAmount(parsed: { name: string; quantity: number; unit: string; unread?: string }): { name: string; quantity: number; unit: string } {
   if (parsed.unread || !(parsed.quantity > 0)) return { name: parsed.name, quantity: 1, unit: COUNT_UNIT }
-  return { name: parsed.name, quantity: parsed.quantity, unit: parsed.unit }
+  return { name: parsed.name, quantity: parsed.quantity, unit: isCount(parsed.unit) ? COUNT_UNIT : parsed.unit }
 }
 
 /**
@@ -105,14 +110,14 @@ export function chatGroceryAmount(item: { name: string; quantity?: number; unit?
   const unit = item.unit?.trim().toLowerCase() ?? ''
   const quantity = typeof item.quantity === 'number' && item.quantity > 0 ? item.quantity : 0
   const weighed = unit === 'g' || unit === 'ml' || unit === 'kg' || unit === 'l'
-  if (!unit || !(quantity > 0)) return { name: item.name, quantity: quantity > 0 ? quantity : 1, unit: COUNT_UNIT }
+  if (!unit || !(quantity > 0) || isCount(unit)) return { name: item.name, quantity: quantity > 0 ? quantity : 1, unit: COUNT_UNIT }
   if (weighed && (!lookupIngredient(item.name) || (unit === 'g' || unit === 'ml') && quantity < 5)) return { name: item.name, quantity: 1, unit: COUNT_UNIT }
   return { name: item.name, quantity, unit: item.unit!.trim() }
 }
 
 export function formatQuantity(item: Pick<GroceryItemRow, 'quantity' | 'unit'>): string {
   const qty = Number.isInteger(item.quantity) ? item.quantity : Math.round(item.quantity * 10) / 10
-  if (item.unit === COUNT_UNIT) return `${qty}`
+  if (isCount(item.unit)) return `${qty}`
   return item.unit === 'g' || item.unit === 'ml' ? `${qty}${item.unit}` : `${qty} ${item.unit}`
 }
 
@@ -225,7 +230,7 @@ export function stepperReadout(item: Pick<GroceryItemRow, 'display_name' | 'quan
 export function exactLabel(item: Pick<GroceryItemRow, 'quantity' | 'unit'>): string {
   const qty = Number.isInteger(item.quantity) ? item.quantity : Math.round(item.quantity * 10) / 10
   const n = qty.toLocaleString('en-GB')
-  if (item.unit === COUNT_UNIT) return `exact ${n}`
+  if (isCount(item.unit)) return `exact ${n}`
   return item.unit === 'g' || item.unit === 'ml' ? `exact ${n}${item.unit}` : `exact ${n} ${item.unit}`
 }
 
