@@ -19,7 +19,24 @@ Newest first. One line each.
   starts at 40%. CSCS REVIEW in the plan doc. NOT CHANGED, named: L2 (a new block's accessory starts at the testing
   week's price, median gap 0.72: the biggest light-accessory cost left); some 2-set rows and a 7th exercise come from
   later balance passes (a pull added to a pressing week, a thin day's trunk work), not from selection; the full 835-gate
-  sweep was not run (see the report for what was). RESULTS: see the report to the lead and the plan doc.
+  sweep was not run (see the report for what was). RESULTS (measured, tables in the plan doc): main lifts light after a
+  deload 74% -> 0%; a ticker's lifts that ever caught up 13 -> 98 of 98; honest logger's main sessions light 29% -> 1%;
+  block offers taken 0 -> 60; L2 accessory first gap 0.72 -> 0.83; his week's rows at 2 sets 94% -> about 6%, warm-up
+  15.5 -> 11.5-12 min; a cool-down on 86% of full-gym days. Quality: 0 of 9,216 below the floor; audit 17,427 of 17,427.
+  FOUND ON THE WAY AND FIXED: (1) a tick logging the top and "one more rep" widening the row had a ticker chasing a
+  bodyweight lift a rep a session without end (sim:users B2: 1,057 people on main, 1,568 here, 171 after); the card's
+  chase on a lift that takes no added weight now stops at 20 or the plan's own top (CSCS, mine; CLAUDE.md). The 171 left
+  are targets inside the plan's own printed range (it prints up to 26 on those lifts, his 18 Nov "bodyweight alone not
+  capped"): the simulator's rule and the generator disagree, the lead's to settle. (2) The watch was sent a climbing
+  day's TOP weight (97.5) while the phone saved set 1 at 82.5, on main too; it now gets the next set's own weight.
+  (3) A 20-30 session at every other floor ran seconds over (the build-up priced at 75 s a set); the 20-30 set trim runs
+  once more last. OPEN, THE LEAD'S: `test:quality` fails on `recovery_volume_not_reduced`, 726 -> 2,477 plans. Cause:
+  accessories start at 3 sets, which cancels low recovery's 0.75 set multiplier, and with the top-up exemption removed
+  (the instruction) low-recovery days are filled to the session's time like anyone's, so low trains about 87% of high's
+  volume, not 75%. Fewer exercises does not fix it (measured on 439 low-recovery profiles: one fewer 418 failing, a
+  quarter fewer 361, the time is refilled with work). The CSCS answer is a shorter low-recovery session (fewer
+  exercises at 3 sets, the spare time as optional mobility), which partly reverses item 7's top-up instruction, so it
+  was not built. Re-anchored gates and drivers, each on its property and mutation-tested, are listed in the report.
 
 - [x] **ROUND 25 INTEGRATED, 10 DEC 2026 (Builder E15 as the lead's integrator).** Onto main `82be4bbe` plus E15's
   grounded advice, merged in order: E14 (cache layout, More detail fixes, weather, named day, kit line, voice footer),
