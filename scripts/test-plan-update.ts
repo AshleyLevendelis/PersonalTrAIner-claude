@@ -31,7 +31,7 @@ import { isMovementPrepRow } from '../src/lib/session-duration'
 import { offerStillHolds } from '../src/lib/offer-still-holds'
 import {
   PLAN_ENGINE_VERSION, PLAN_UPDATE_WORDS, PLAN_UPDATE_UNDO_MS, dayEngineVersion, stampEngineVersion, planIsOlder,
-  makePlanUpdateController, describeShapeChanges, type PlanUpdateLanding,
+  makePlanUpdateController, describeShapeChanges, earnedMainKg, type PlanUpdateLanding,
 } from '../src/lib/plan-update'
 import { makeLazyPlanUpdateController, planStamp, type PlanUpdateMemory } from '../src/lib/plan-version'
 import type { MesocycleWeek, UserProfile, WorkoutDay } from '../src/lib/types'
@@ -230,7 +230,7 @@ async function main() {
         const m = d.exercises.find(isMainLiftSlot)
         const mw = wd.exercises.find(isMainLiftSlot)
         if (m && mw) { if (lower(m.name) === lower(mw.name)) mainKept++; else mainChanged.push(`${w.week_number} ${d.day}: ${mw.name} -> ${m.name}`) }
-        if (w.block_number === block) {
+        {
           const leftover = wd.exercises.filter(e => !isMovementPrepRow(e) && !d.exercises.some(x => lower(x.name) === lower(e.name)))
           for (const e of d.exercises.filter(x => !isMovementPrepRow(x) && !wd.exercises.some(y => lower(y.name) === lower(x.name)))) {
             if (leftover.some(l => l.movement_pattern && l.movement_pattern === e.movement_pattern)) extraAccessories.push(`${w.week_number} ${d.day}: ${e.name}`)
@@ -241,18 +241,46 @@ async function main() {
       }
     }
     check('every main lift ahead is his (the whole plan)', mainKept > 5 && mainChanged.length === 0, { mainKept, mainChanged: mainChanged.slice(0, 4) })
-    check('this block, a new exercise comes in only where none of his with that movement is left on the day', extraAccessories.length === 0, extraAccessories.slice(0, 6))
+    // HIS MAIN LIFT'S WEIGHT IS NEVER LOWERED (the lead's ruling): at the same reps his number, at other reps the same
+    // effort; a deload is the generator's. Within one plate step (rounding to a real weight).
+    const lowered: string[] = []
+    let compared = 0
+    for (const w of after.filter(x => x.week_number >= LIVE && !x.is_deload)) {
+      const was = old.find(x => x.week_number === w.week_number)!
+      for (const d of w.days) {
+        const date = planDayDate(CREATED, w.week_number, d.day)
+        if (date && date < TODAY) continue
+        const m = d.exercises.find(isMainLiftSlot)
+        const hisDay = was.days.find(x => x.focus === d.focus && x.exercises.length > 0) ?? was.days.find(x => x.day === d.day)
+        const hm = hisDay?.exercises.find(isMainLiftSlot)
+        const floor = hm && m ? earnedMainKg(hm, m.reps) : null
+        if (floor == null || m?.suggested_load_kg == null) continue
+        compared++
+        if (m.suggested_load_kg < floor - 2.5) lowered.push(`${w.week_number} ${d.day} ${m.name}: ${hm!.suggested_load_kg}x${hm!.reps} -> ${m.suggested_load_kg}x${m.reps}`)
+      }
+    }
+    check('his main lift\'s weight is never lowered by the new shape (same effort at the new reps)', compared > 5 && lowered.length === 0, { compared, lowered: lowered.slice(0, 4) })
+    check('the conversion: same reps keeps his number; more reps, the same effort is lighter; fewer, heavier', earnedMainKg({ suggested_load_kg: 100, reps: '6-8' }, '6-8') === 100 && (earnedMainKg({ suggested_load_kg: 100, reps: '6-8' }, '10-12') ?? 999) < 100 && (earnedMainKg({ suggested_load_kg: 100, reps: '10-12' }, '6-8') ?? 0) > 100)
+    check('a new exercise comes in only where none of his with that movement is left on the day', extraAccessories.length === 0, extraAccessories.slice(0, 6))
     check('...in the new, shorter shape', fewer > 0, fewer)
-    if (trial.kind === 'offer') check('...and a new one is named on the card', newOnes === 0 || /New this block, where none of yours fits: /.test(trial.lines.join(' ')), { newOnes })
+    if (trial.kind === 'offer') check('...and a new one is named on the card', newOnes === 0 || /New, where none of yours fits: /.test(trial.lines.join(' ')), { newOnes })
     const nextBlock = after.find(w => w.week_number > LIVE && w.block_number !== block)
     check('the fixture: there is a later block', !!nextBlock)
-    // FROM THE NEXT BLOCK THE PLAN'S OWN ROTATION: there, accessories are the fresh plan's, not carried from his.
-    let rotated = 0
+    // FROM THE NEXT BLOCK, HIS PLAN'S OWN ROTATION: that block's accessories are the ones his plan already had for it.
+    let rotated = 0, his = 0
     for (const w of after.filter(x => x.block_number !== block && x.week_number > LIVE)) {
       const was = old.find(x => x.week_number === w.week_number)!
-      for (const d of w.days) { const wd = was.days.find(x => x.focus === d.focus); if (wd && names(d).some(n => !names(wd).includes(n))) rotated++ }
+      for (const d of w.days) {
+        const wd = was.days.find(x => x.focus === d.focus && x.exercises.length > 0)
+        if (!wd) continue
+        const leftover = wd.exercises.filter(e => !isMovementPrepRow(e) && !d.exercises.some(x => lower(x.name) === lower(e.name)))
+        for (const e of d.exercises.filter(x => !isMovementPrepRow(x))) {
+          if (names(wd).includes(e.name)) his++
+          else if (leftover.some(l => l.movement_pattern && l.movement_pattern === e.movement_pattern)) rotated++
+        }
+      }
     }
-    check('from the next block, the plan\'s own rotation (accessories not carried from his)', rotated > 0, rotated)
+    check('from the next block, the accessories his plan already had for it (his rotation, not a fresh one)', his > 10 && rotated === 0, { his, rotated })
     check('weeks behind him are the same objects', after[0] === old[0])
     check('the days he trained this week are exactly as they were', ['Monday', 'Tuesday'].every(d => JSON.stringify(after[LIVE - 1].days.find(x => x.day === d)) === JSON.stringify(old[LIVE - 1].days.find(x => x.day === d))))
     check('the update is stamped, so it is not offered again', !planIsOlder(after, ahead) && !controller().outdated)
@@ -317,7 +345,7 @@ async function main() {
     check('a cardio session he put on a day stays exactly', !!wed && JSON.stringify(wed) === JSON.stringify(earned.find(w => w.week_number === 6)!.days.find(d => d.day === 'Wednesday')))
     check('the session moved and still owed (week 5 Tuesday\'s, moved to Friday) stays as it was', JSON.stringify(shown[4].days.find(d => d.day === 'Tuesday')) === JSON.stringify(earned[4].days.find(d => d.day === 'Tuesday')))
     check('the banned lift is nowhere ahead', !shown.filter(w => w.week_number >= LIVE).some(w => w.days.some(d => d.exercises.some(e => lower(e.name) === lower(banned)))), banned)
-    if (t.kind === 'offer') check('...and what replaced it is named as new', /New this block/.test(t.lines.join(' ')), t.lines)
+    if (t.kind === 'offer') check('...and what replaced it is named as new', /New, where none of yours fits/.test(t.lines.join(' ')), t.lines)
     const newMain = shown[4].days.find(d => d.day === 'Thursday')?.exercises.find(isMainLiftSlot)
     check('a weight the plan had moved up to is kept (his main lift, the same reps)', !!newMain && newMain.name === mainThu.name && (newMain.reps !== mainThu.reps || (newMain.suggested_load_kg ?? 0) >= (mainThu.suggested_load_kg ?? 0) + 25), { was: (mainThu.suggested_load_kg ?? 40) + 25, now: newMain?.suggested_load_kg, reps: [mainThu.reps, newMain?.reps] })
     moves = []; exclusions = []
@@ -366,6 +394,39 @@ async function main() {
     check('the only older day is a moved session still owed: up to date, nothing offered', t.kind === 'up_to_date', t)
     moves = []
     memory.trial = undefined
+  }
+
+  {
+    // NOTHING HE WOULD SEE CHANGES (the lead's ruling): no card, the days ahead quietly marked current, once. The fixture:
+    // the very plan today's update made, with its stamps taken off (a plan already in today's shape, read as older).
+    const unstamped = after.map(w => ({ ...w, days: w.days.map(d => { const { engine_version: _v, ...rest } = d; return rest }) }))
+    memory.trial = undefined; memory.landing = null; saves.length = 0
+    let marked: MesocycleWeek[] | null = null
+    const lv = liveOf(unstamped); lv.show = (w: MesocycleWeek[]) => { marked = w }
+    const t = await silently(() => makePlanUpdateController(lv).plan())
+    const m = marked as MesocycleWeek[] | null
+    check('an older plan whose update would change nothing he sees: no offer, up to date', t.kind === 'up_to_date', t.kind === 'offer' ? t.lines : t)
+    check('...its days ahead quietly marked current (saved), with no Undo to show', saves.length === 1 && !!m && !planIsOlder(m, ahead) && memory.landing === null)
+    check('...and what he sees is exactly what he had', !!m && JSON.stringify(m.map(w => w.days.map(d => { const { engine_version: _v, ...rest } = d; return rest }))) === JSON.stringify(unstamped.map(w => w.days)))
+    saves.length = 0; memory.trial = undefined
+  }
+
+  {
+    // THE SAME SESSION FROM ANOTHER DRAW: the plan today's update makes, read as older, with one day ahead as another
+    // draw of the same session would leave it (a set moved from one accessory to another, the same lifts). The day is
+    // the same session, so it stays his and he is offered nothing.
+    const unstamped = after.map(w => ({ ...w, days: w.days.map(d => { const { engine_version: _v, ...rest } = d; return rest }) }))
+    const w7 = unstamped.find(w => w.week_number === LIVE + 1)!
+    const di = w7.days.findIndex(d => d.exercises.filter(e => !isMovementPrepRow(e) && e.sets > 2).length >= 2)
+    const ex = w7.days[di].exercises.map(e => ({ ...e }))
+    const movable = ex.map((e, i) => i).filter(i => !isMovementPrepRow(ex[i]) && ex[i].sets > 2)
+    ex[movable[movable.length - 1]].sets -= 1; ex[movable[movable.length - 2]].sets += 1
+    w7.days[di] = { ...w7.days[di], exercises: ex }
+    memory.trial = undefined; memory.landing = null; saves.length = 0
+    const t = await silently(() => makePlanUpdateController(liveOf(unstamped)).plan())
+    check('the fixture moved a set on a day ahead', movable.length >= 2, movable)
+    check('the same session from another draw: no offer, up to date', t.kind === 'up_to_date', t.kind === 'offer' ? t.lines : t)
+    saves.length = 0; memory.trial = undefined
   }
 
   console.log('\n7. R3: could not check, nothing done')

@@ -953,7 +953,7 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   his plan rebuilt with today's engine through the one rebuild road, from today, in his place (same week, block, phase
   and start date; no restart, no new testing week); trained days, logs, bans, swaps and earned weights kept; a card
   read off a seeded trial, Apply / Not now, Undo for ten minutes; "already up to date" when nothing would change. A
-  version stamp rides on each stored day (no migration): **bump `PLAN_ENGINE_VERSION` (plan-update.ts) whenever the
+  version stamp rides on each stored day (no migration): **bump `PLAN_ENGINE_VERSION` (plan-version.ts) whenever the
   session shape generation produces changes**, or nobody is offered it. One controller for the Exercise line, Profile's
   row (pending B4) and the coach's `propose_plan_update`. `test:plan-update`, `verify:plan-update`. Needs the
   `chat-gemini` deploy for the coach's half

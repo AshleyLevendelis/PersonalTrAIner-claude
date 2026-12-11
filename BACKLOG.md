@@ -2,6 +2,20 @@
 
 Newest first. One line each.
 
+- [x] **"UPDATE MY PLAN", THE LEAD'S R2 RULINGS APPLIED, 11 DEC 2026 (Builder U5).** (1) NOTHING HE WOULD SEE CHANGES:
+  no card that does nothing; the trial returns "up to date" and the days ahead are saved stamped current, quietly (no
+  line, no Undo), so the trial does not run again each day. (2) THE MAIN LIFT KEEPS ITS EARNED WEIGHT: on every week
+  ahead but a deload his main lift's weight is floored at what he earned, converted across a change of reps (Epley,
+  `earnedMainKg`) and written through the plan's own patch, so the update never lowers it. (3) CHANGE FROM THE APPROVED
+  PLAN, said to the lead: his accessories are kept in EVERY week ahead using his own plan's block-by-block choice (his
+  16 Nov ruling already holds each block's accessories), not only this block; otherwise every update reshuffled later
+  blocks from the seed alone and (1) could never happen. (4) A day ahead that is the same session (same lifts, total
+  sets within 1, warm-up within a minute, length within 3, same cardio) stays his day exactly. CSCS: the update moves
+  the session's SHAPE only; which lifts, and their earned loads, carry; a deload is left to the generator. Checks:
+  `test:plan-update` 93 (8 new; mutations 8 tried, 8 caught: floor removed, conversion broken, quiet card, quiet save
+  dropped, same-session rule removed and tightened, later-block rotation, plus the earlier rounds'),
+  `verify:plan-update` 22, tsc, `test:bundle` (4088 of 4092), `test:no-dead-code`. Needs: frontend on merge,
+  `chat-gemini` for the coach half. Waits on B4: Profile's row, the why-sheet line, the bundle re-measured merged.
 - [x] **"UPDATE MY PLAN", THE LEAD'S REVIEW OF 26fc5da, 11 DEC 2026 (Builder U5), R1-R6, rulings the lead's (CSCS) and his
   16 Nov "same exercises all block; main lifts for the whole plan".** R1 THE STAMP: every road other than a new plan,
   a restart and the update saved unstamped days, so a current plan was offered the update after any change. FIXED BY
