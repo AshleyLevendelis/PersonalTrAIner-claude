@@ -386,7 +386,8 @@ async function main() {
     const gr = fakeGitHub({ refuseDelete: true })
     await fileReportIssue('tester_report', meal, deps(gr))
     const refused = await purgeReportIssues([{ id: 4, report_id: 'rep-2', issue_number: 101 }], deps(gr))
-    check('deleting refused: the issue is closed and blanked, and stays queued (not done)', refused.outcomes[0]?.done === false && gr.issues[0]?.state === 'closed' && !/rice/i.test(gr.issues[0]?.body ?? '') && gr.issues[0]?.title === 'Deleted report', { o: refused.outcomes, i: gr.issues[0] })
+    check('deleting refused: closed, title and body blanked, only the tester-report label left, and still queued (not done)', refused.outcomes[0]?.done === false && gr.issues[0]?.state === 'closed'
+      && !/rice/i.test(gr.issues[0]?.body ?? '') && gr.issues[0]?.title === 'Deleted report' && JSON.stringify(gr.issues[0]?.labels) === '["tester-report"]', { o: refused.outcomes, i: gr.issues[0] })
     const gmv = fakeGitHub({ moveRefOnce: true })
     gmv.files.set('media/rep-1.jpg', { sha: 'p', content: 'x' })
     gmv.files.set('media/rep-9.jpg', { sha: 'q', content: 'y' })
@@ -433,12 +434,13 @@ async function main() {
 
     // THE APP'S HALF: the picture leaves out what the issue promises it does, and a private tap says so.
     const el = (tag: string, attrs: Record<string, string> = {}, type = '') => ({ tagName: tag, type, hasAttribute: (a: string) => a in attrs, getAttribute: (a: string) => attrs[a] ?? null }) as unknown as Element
-    check('the picture leaves out passwords, email boxes, data-no-log, the message box and private Profile sheets',
+    check('the picture paints over passwords, email boxes, data-no-log, the message box and private Profile sheets',
       isPrivateForShot(el('INPUT', {}, 'password')) && isPrivateForShot(el('INPUT', {}, 'email')) && isPrivateForShot(el('INPUT', { autocomplete: 'email' }, 'text'))
       && isPrivateForShot(el('DIV', { 'data-no-log': '' })) && isPrivateForShot(el('TEXTAREA', { 'data-tester-shot-mask': '' })) && isPrivateForShot(el('DIV', { 'data-tester-private': '' })))
     check('...and keeps everything else', !isPrivateForShot(el('INPUT', {}, 'number')) && !isPrivateForShot(el('DIV')) && !isPrivateForShot(el('BUTTON')))
     const shot = strip(readFileSync(join(ROOT, 'src/components/TesterReport.tsx'), 'utf8'))
-    check('...the capture uses it, and takes no picture while the account sheet is open', /filter: n => [^\n]*isPrivateForShot\(n\)/.test(shot) && /if \(pictureForbidden\(\)\) return null/.test(shot))
+    check('...the capture paints over every box it picks (verify:tester-shot-mask reads the real pixels), and takes no picture while the account sheet is open',
+      /\.filter\(el => isPrivateForShot\(el\)/.test(shot) && /\.then\(raw => paintOver\(raw, boxes,/.test(shot) && /if \(pictureForbidden\(\)\) return null/.test(shot))
     const profile = strip(readFileSync(join(ROOT, 'src/components/ProfileScreen.tsx'), 'utf8'))
     const privateSheets = profile.match(/const PRIVATE_SHEETS = new Set<string>\(\[([^\]]*)\]\)/)?.[1] ?? ''
     check('Profile marks its body, goal, health, allergy, memory and account sheets private', ['body', 'goal', 'injuries', 'allergies', 'remembers', 'account'].every(s => privateSheets.includes(`'${s}'`))

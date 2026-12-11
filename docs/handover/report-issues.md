@@ -24,6 +24,10 @@ all four steps below are done. Do NOT run anything that prints a secret's value.
      Repository access: Only select repositories -> PersonalTrAIner-claude
      Repository permissions: Contents = Read and write; Issues = Read and write (Metadata read-only is added for you)
    Generate token, copy it. It is shown once.
+   The token DELIBERATELY has no Administration permission. GitHub only lets an admin delete an issue, so when a
+   report is deleted (its account deleted, or a year old) the nightly purge will close the issue and blank its title,
+   body and labels instead of deleting it, and keep it queued; its picture IS taken out of the media branch. That is
+   expected and acceptable: nothing of the report survives on the issue.
 
 2. THE TWO SECRETS ON PRODUCTION. Ashley types this in HIS OWN terminal (you cannot, and must not see the token):
      npx supabase secrets set GITHUB_REPORTS_TOKEN=<the token> GITHUB_REPORTS_REPO=AshleyLevendelis/PersonalTrAIner-claude --project-ref sdkhuczcfnqqimdgfiks
@@ -37,6 +41,8 @@ all four steps below are done. Do NOT run anything that prints a secret's value.
      npm run deploy:functions:prod -- report-email   (types yes-production)
    VERIFY: npm run test:schema-parity -> both projects list the same migrations, 20261211120000 included. The deploy
    output must name report-email and the production ref sdkhuczcfnqqimdgfiks.
+   Then ask Ashley to run in the Supabase dashboard's SQL editor (PRODUCTION): select jobname from cron.job;
+   -> report-issue-purge is listed (the nightly deletion of a deleted report's issue and picture).
 
 4. THE LIVE CHECK. Ashley opens the app on his phone (Profile -> App -> Help test the app must be ON), taps the bug
    button, writes "GitHub issue test", leaves the picture ticked, sends.

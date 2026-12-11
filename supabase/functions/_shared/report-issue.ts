@@ -421,8 +421,10 @@ async function deleteIssue(d: ReportIssueDeps, number: number): Promise<{ done: 
   })
   const errors = (del.json as { errors?: unknown[] } | undefined)?.errors
   if (del.ok && !(errors && errors.length)) return { done: true, result: `issue #${number} deleted` }
-  // Deleting needs the owner's rights. Refused: the issue is closed and blanked now, and stays queued for deletion.
-  await d.github('PATCH', `/repos/${d.repo}/issues/${number}`, { title: 'Deleted report', body: 'This report was deleted with its account or at a year old.', state: 'closed' })
+  // Deleting needs the owner's admin right, which the token deliberately does not have. Refused: the title, the body
+  // and every label but tester-report are replaced and the issue closed, so nothing of the report survives on it, and
+  // it stays queued (the log says so).
+  await d.github('PATCH', `/repos/${d.repo}/issues/${number}`, { title: 'Deleted report', body: 'This report was deleted with its account or at a year old.', labels: [BASE_LABEL], state: 'closed' })
   return { done: false, result: `issue #${number} closed and blanked; deleting it was refused (${del.status})` }
 }
 
