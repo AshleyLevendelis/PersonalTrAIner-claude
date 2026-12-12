@@ -1166,13 +1166,10 @@ export function TodayPanel({
   const [layoffKnown, setLayoffKnown] = useState(false)
   useEffect(() => {
     setLayoffKnown(false)
-    setCardRampEased(null)
     if (!profileId) { setLayoff(NO_LAYOFF); return }
     let cancelled = false
     getLastWorkingSessionDate(profileId, today)
-      // THE PER-LIFT ANSWER GOES IN THE SAME COMMIT AS THE READ LANDING (the lead's third review, E): it was worked out on
-      // the break as it stood before, so it is not known until the card's weights are worked out again on this one.
-      .then(last => { if (!cancelled) { setLayoff(layoffStatus(last, today)); setLayoffKnown(true); setCardRampEased(null) } })
+      .then(last => { if (!cancelled) { setLayoff(layoffStatus(last, today)); setLayoffKnown(true) } })
       .catch(() => { if (!cancelled) setLayoff(NO_LAYOFF) })
     return () => { cancelled = true }
   }, [profileId, today])
@@ -1180,8 +1177,10 @@ export function TodayPanel({
   // PER RAMP LIFT, WHETHER THE CARD EASES IT TODAY (item 1: the whole break or the lift's own gap), from the card's own
   // weights; null until they land. With the two reads' known-flags, ONE fact for the rows, Finish, the preview and today's
   // day in peek and the week view (ramp-today.ts rampTodayOf).
-  const [cardRampEased, setCardRampEased] = useState<Record<string, boolean> | null>(null)
-  const rampToday = useMemo(() => rampTodayOf(cardRampEased, layoffKnown, profile, adaptationsKnown), [cardRampEased, layoffKnown, profile, adaptationsKnown])
+  // AN ANSWER COUNTS ONLY FOR THE BREAK IT WAS WORKED OUT ON (the lead's third review, E): the render after the break
+  // read lands never uses an answer from the old one, and a recompute keeps the last landed answer until the new one lands.
+  const [cardRamp, setCardRamp] = useState<{ layoff: LayoffStatus; eased: Record<string, boolean> } | null>(null)
+  const rampToday = useMemo(() => rampTodayOf(cardRamp && cardRamp.layoff === layoff ? cardRamp.eased : null, layoffKnown, profile, adaptationsKnown), [cardRamp, layoff, layoffKnown, profile, adaptationsKnown])
   // THE BUILD-UP EACH ROW DRAWS (L3): what a grid reports (a typed set 1 re-works it), else the row as the card shows it
   // (a ramp stood down, a rung rounded away). The warm-up chip's minutes are counted from these.
   const [reportedBuildUp, setReportedBuildUp] = useState<Record<string, number>>({})
@@ -1232,7 +1231,7 @@ export function TodayPanel({
         setProgressedAddedLoads(w.added)
         setProgressedLoads(w.loads)
         setProgressionNotes(w.notes)
-        setCardRampEased(w.rampEased)
+        setCardRamp({ layoff, eased: w.rampEased })
       })
       .catch(() => {})
     return () => { cancelled = true }

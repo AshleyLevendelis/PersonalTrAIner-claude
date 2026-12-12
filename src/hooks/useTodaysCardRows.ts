@@ -30,15 +30,15 @@ export function useTodaysCardRows(args: {
   // The read landed (the lead's re-review of f88f3f0, item 2): only the calibration ramp asks; NO_LAYOFF keeps its meaning.
   const [layoffKnown, setLayoffKnown] = useState(false)
   // The card's weights FOR a day (the lead's third review, E): kept through a recompute of the same day, never carried to
-  // another day, and cleared when the break read lands (the ramp answer in it was worked out on the old break).
-  const [held, setHeld] = useState<{ workout: WorkoutDay; today: string; w: CardWeights } | null>(null)
-  const weights = held && held.workout === workout && held.today === today ? held.w : null
+  // another day or another break (the ramp answer in it was worked out on the break it was asked with).
+  const [held, setHeld] = useState<{ workout: WorkoutDay; today: string; layoff: LayoffStatus; w: CardWeights } | null>(null)
+  const weights = held && held.workout === workout && held.today === today && held.layoff === layoff ? held.w : null
   useEffect(() => {
     setLayoffKnown(false)
     if (!profileId) { setLayoff(NO_LAYOFF); return }
     let cancelled = false
     getLastWorkingSessionDate(profileId, today)
-      .then(last => { if (!cancelled) { setLayoff(layoffStatus(last, today)); setLayoffKnown(true); setHeld(null) } })
+      .then(last => { if (!cancelled) { setLayoff(layoffStatus(last, today)); setLayoffKnown(true) } })
       .catch(() => { if (!cancelled) setLayoff(NO_LAYOFF) })
     return () => { cancelled = true }
   }, [profileId, today, refreshToken])
@@ -47,7 +47,7 @@ export function useTodaysCardRows(args: {
     let cancelled = false
     const currentWeek = mesocycle?.find(w => w.week_number === liveWeek)
     void todaysCardWeights({ profileId, today, liveWeek, workout, liveWeekPlan, mesocycle, planCreatedAt, currentWeek, profile, layoff })
-      .then(w => { if (!cancelled) setHeld({ workout, today, w }) })
+      .then(w => { if (!cancelled) setHeld({ workout, today, layoff, w }) })
       .catch(() => {})
     return () => { cancelled = true }
   }, [profileId, today, liveWeek, workout, liveWeekPlan, mesocycle, planCreatedAt, profile, layoff, refreshToken])

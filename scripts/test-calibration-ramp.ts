@@ -584,8 +584,8 @@ check('item 2: at Finish and in the preview, the ease-off read not landed re-anc
 check('...and the ramp holds only with both known (the fixture is not vacuous)', rampHoldsToday(bl, { isDeload: false, liftEased: () => false, profile: p }) && !rampHoldsToday(bl, { isDeload: false, liftEased: () => false, profile: null }))
 const panelRaw = readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8').replace(/\/\/.*$/gm, '')
 check('source: the card\'s break read is KNOWN only when it lands (a failure leaves it not known), and the card\'s weights carry rampEased',
-  /\.then\(last => \{ if \(!cancelled\) \{ setLayoff\(layoffStatus\(last, today\)\); setLayoffKnown\(true\)(; setCardRampEased\(null\))? \} \}\)\s*\n\s*\.catch\(\(\) => \{ if \(!cancelled\) setLayoff\(NO_LAYOFF\) \}\)/.test(panelRaw)
-  && /setCardRampEased\(w\.rampEased\)/.test(panelRaw) && /rampTodayOf\(cardRampEased, layoffKnown, profile, adaptationsKnown\)/.test(panelRaw)
+  /\.then\(last => \{ if \(!cancelled\) \{ setLayoff\(layoffStatus\(last, today\)\); setLayoffKnown\(true\) \} \}\)\s*\n\s*\.catch\(\(\) => \{ if \(!cancelled\) setLayoff\(NO_LAYOFF\) \}\)/.test(panelRaw)
+  && /setCardRamp\(\{ layoff, eased: w\.rampEased \}\)/.test(panelRaw) && /rampTodayOf\(cardRamp && cardRamp\.layoff === layoff \? cardRamp\.eased : null, layoffKnown, profile, adaptationsKnown\)/.test(panelRaw)
   && (panelRaw.match(/notes: progressionNotes, ramp: rampToday \}/g) ?? []).length >= 5)
 const appRaw = readFileSync('src/App.tsx', 'utf8').replace(/\/\/.*$/gm, '')
 check('source: App\'s ease-off list is KNOWN only after a read that did not fail (the edit context\'s own flag, or the checked read)',
@@ -663,12 +663,12 @@ check('D: the offer reads ease-offs through the CHECKED read, so a failed read i
 // E: stale facts and flips.
 const panelE = readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8').replace(/\/\/.*$/gm, '')
 const weightsEffect = panelE.slice(panelE.indexOf('void todaysCardWeights(') - 200, panelE.indexOf('void todaysCardWeights('))
-check('E: the per-lift answer is cleared in the same commit as the break read landing', /setLayoff\(layoffStatus\(last, today\)\); setLayoffKnown\(true\); setCardRampEased\(null\)/.test(panelE))
-check('E: a recompute keeps the last landed answer (no clear before the weights are asked again)', !/setCardRampEased\(null\)/.test(weightsEffect))
+check('E: an answer counts only for the break it was worked out on (never the render after the read lands)', /setCardRamp\(\{ layoff, eased: w\.rampEased \}\)/.test(panelE) && /cardRamp && cardRamp\.layoff === layoff \? cardRamp\.eased : null/.test(panelE))
+check('E: a recompute keeps the last landed answer (nothing clears it before the weights are asked again)', !/setCardRamp\(null\)/.test(panelE) && !/setCardRamp\(null\)/.test(weightsEffect))
 check('E: the warm-up chip\'s drawn rows follow the ramp facts (rampToday in its deps)', /reportedBuildUp, rampToday\]\)/.test(panelE))
 const hookE = readFileSync('src/hooks/useTodaysCardRows.ts', 'utf8').replace(/\/\/.*$/gm, '')
 check('E: the program\'s today row keeps its weights through a recompute of the same day and clears them when the break read lands',
-  /setLayoffKnown\(true\); setHeld\(null\)/.test(hookE) && /held\.workout === workout && held\.today === today/.test(hookE) && !/setWeights\(null\)/.test(hookE))
+  /held\.workout === workout && held\.today === today && held\.layoff === layoff/.test(hookE) && /setHeld\(\{ workout, today, layoff, w \}\)/.test(hookE) && !/setWeights\(null\)/.test(hookE))
 // The two raw-level readers.
 const bag = EXERCISE_DATABASE.find(e => e.equipment.includes('weighted backpack') && e.mechanics_tier !== 'primer')!
 const probed = probeNextKg(30, 'easy', bag, { ...p, training_experience: 'expert' } as unknown as UserProfile) // impossible on purpose (the level read safely)
