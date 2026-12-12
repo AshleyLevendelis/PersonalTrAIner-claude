@@ -1,5 +1,6 @@
 import { shortDateOf } from '@/lib/day-labels'
 import { REBUILD_READ_FAILED, REBUILD_SUPERSEDED, changedPlanDays, makeLatestWins } from '@/lib/rebuild-guards'
+import { startupStep } from '@/lib/startup-step'
 import { likeClash } from '@/lib/named-food-clash'
 import { TOUR_OPENS, useTourStage, replayAppTour } from '@/lib/tour-stage'
 import { forgetAllScreenEdits } from '@/lib/screen-edit-undo'
@@ -1673,11 +1674,13 @@ function App() {
       let workingMesocycle = restoredMesocycle
       // Set by the first link and read by the two rebuilds further down.
       let editContext: Awaited<NonNullable<typeof editContextReady>> | null = null
-      ;(adaptationSweep ?? Promise.resolve(null))
+      // EACH CHECK HAS ITS OWN CATCH (the lead's #11, startup-step.ts): one that throws is logged and answers "nothing
+      // to do", and the checks after it still run on the plan as it stood.
+      ;startupStep('adaptation sweep', () => adaptationSweep ?? null, null)
         .then(context => {
           editContext = context
           workingMesocycle = sweptMesocycle
-          return checkForBlockReview(restoredProfile.id!, workingMesocycle, restoredProfile, blockCheckPlanCreatedAt, blockCheckNow)
+          return startupStep('block review', () => checkForBlockReview(restoredProfile.id!, workingMesocycle, restoredProfile, blockCheckPlanCreatedAt, blockCheckNow), { messages: [] as string[] } as Awaited<ReturnType<typeof checkForBlockReview>>)
         })
         .then(blockReviewResult => {
           if (blockReviewResult.mesocycle) {
@@ -1690,7 +1693,7 @@ function App() {
           }
           if (blockReviewResult.messages.length > 0) setAdaptationMessages(prev => [...prev, ...blockReviewResult.messages.map(text => ({ text }))])
 
-          return checkForConsistencyHold(restoredProfile.id!, workingMesocycle, restoredProfile, blockCheckPlanCreatedAt, blockCheckNow)
+          return startupStep('consistency hold', () => checkForConsistencyHold(restoredProfile.id!, workingMesocycle, restoredProfile, blockCheckPlanCreatedAt, blockCheckNow), { messages: [] as string[] } as Awaited<ReturnType<typeof checkForConsistencyHold>>)
         })
         .then(consistencyResult => {
           if (consistencyResult.mesocycle) {
@@ -1718,14 +1721,15 @@ function App() {
           // No context means the plan could not be checked for trained days,
           // and a rebuild that cannot check does not run.
           if (!editContext) return { messages: [], violations: [] }
-          return reconcileToStatedCeilings(
+          const ceilingContext = editContext
+          return startupStep('stated ceilings', () => reconcileToStatedCeilings(
             restoredProfile.id!,
             workingMesocycle,
             restoredProfile,
             restoredExclusions,
             getActiveMesocycleWeek(blockCheckPlanCreatedAt, blockCheckNow, workingMesocycle.length),
-            editContext,
-          )
+            ceilingContext,
+          ), { messages: [], violations: [] } as Awaited<ReturnType<typeof reconcileToStatedCeilings>>)
         })
         .then(ceilingResult => {
           if (ceilingResult.mesocycle) {
@@ -1742,7 +1746,7 @@ function App() {
           // load-suggestions.ts's own header comment for why); only ever
           // surfaces a proposal, via the same dashboard banner, now with
           // real Confirm/Decline buttons instead of a plain Dismiss.
-          return checkForLoadSuggestions(restoredProfile.id!, workingMesocycle, restoredProfile, blockCheckPlanCreatedAt, blockCheckNow)
+          return startupStep('load suggestions', () => checkForLoadSuggestions(restoredProfile.id!, workingMesocycle, restoredProfile, blockCheckPlanCreatedAt, blockCheckNow), { suggestions: [] } as unknown as Awaited<ReturnType<typeof checkForLoadSuggestions>>)
         })
         .then(loadSuggestionResult => {
           if (loadSuggestionResult.suggestions.length > 0) {
@@ -1767,7 +1771,7 @@ function App() {
           // starts, so the closed-over value here is empty on a cold load.
           // The preview would then be built against a different exercise pool
           // than the confirm, and could name a banned lift in the offer text.
-          return getActiveFacts(restoredProfile.id!)
+          return startupStep('weight basis offer', () => getActiveFacts(restoredProfile.id!)
             .catch(() => [] as UserFactRow[])
             .then(facts => editContext ? checkForWeightBasisOffer({
               profileId: restoredProfile.id!,
@@ -1778,7 +1782,7 @@ function App() {
               planCreatedAt: blockCheckPlanCreatedAt,
               now: blockCheckNow,
               context: editContext,
-            }) : null)
+            }) : null), null)
         })
         .then(weightBasisOffer => {
           if (weightBasisOffer) {
@@ -1788,12 +1792,12 @@ function App() {
           // above may both have patched the plan, and this must read the plan
           // as they left it rather than as it was on load. See
           // beat-target-offer.ts for why this one asks and they do not.
-          return checkForBeatTargetOffer({
+          return startupStep('testing-week catch-up', () => checkForBeatTargetOffer({
             profileId: restoredProfile.id!,
             mesocycle: workingMesocycle,
             planCreatedAt: blockCheckPlanCreatedAt,
             now: blockCheckNow,
-          })
+          }), null)
         })
         .then(catchup => {
           if (catchup) {
