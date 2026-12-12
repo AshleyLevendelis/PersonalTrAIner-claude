@@ -2,6 +2,33 @@
 
 Newest first. One line each.
 
+- [x] **BUILDER B5b, 12 DEC 2026: THE LEAD'S REVIEW OF B5 BATCH 1 (six items).** Branch `claude/b5-batch1`. CSCS mine
+  under the delegation; no new wording in the medical band.
+  **1a.** WRONG: the break's road left the card before the 28-week anchor was set, so a deload at 65 then ten days away
+  was eased from 65 and held there for the rest of the pregnancy. NOW: the anchor is set first, and a break straight after
+  a deload eases from what was lifted before it, for everyone (the deload's weight is light on purpose). Basis: easing a
+  deliberately light number eases twice. `test:progression-rules` 11f-11i (2/2).
+  **1b.** WRONG: a zone read still loading or failed sent the watch "no zones", and the watch reads its scale once at the
+  start of a workout. NOW: the phone leaves the scale out until it has read it (the watch keeps its last good one; a sent
+  0 still means none on purpose); with no signal the in-memory profile's age estimate (from the birthday) stands in, as
+  before B5; the coach's first message and a recorded workout's effort wait for the read. `test:session-shape-rules`
+  5h11-5h16, 5o (7/7); the watch half is a source check only. Needs a phone and watch rebuild.
+  **2c/3a.** WRONG: a barred lifter's Too easy was one step even on a 6 kg dumbbell (+33%), and eight sentences promised
+  "about 10% heavier" to lifters who get one step. NOW: one answer (`tooEasyMove`: search, step, or reps first where a step
+  is over 8% of the weight, the small-load rule) read by the card, the effort line, the stuck-lift reads, the reach-out
+  pattern (client and server) and every sentence. Not known is one step. `test:lift-effort` B5e-B5o (8/8).
+  **3b.** WRONG: the 28-week hold existed on the swap's later weeks only; the first late week priced from her log took a
+  step, and the ban and five other replacement roads had no hold. NOW: in `buildReplacementSlot`, which every road uses: a
+  logged lift is held at what she lifted, no loading week above the one before; a week with no known date is read from its
+  number counted from today (never earlier than the truth: the safe side). `test:block-swap-reach` §4, with a LOGGED
+  history (3/3). A second, no-log hold inside the pricing never failed its mutation (redundant with the clamp): removed.
+  **3c/3d.** The fat-loss carry line names a fighter's two days; the combat carry cap reads the goal as the policy does
+  (none set is hypertrophy); two zone comments described the old stretched scale. `test:lower-mains-alternate` 5k (1/1).
+  Bundle budgets raised to measured +4 (1911 -> 1915, 4184 -> 4188). Gates: the derived set of each change (253 + 35),
+  5 browser drivers for 1b (record-activity, heart-uses, watch-sets, heart-strap, watch-workouts). Not run: the full sweep
+  and `test:quality` (the lead's merge sweep). Deploys: `chat-gemini` and `coach-reach-out` (the shared wording), a phone
+  and watch rebuild (1b).
+
 - [x] **BUILDER B5, BATCH 1, 12 DEC 2026: THE B4 FOLLOW-UPS (the lead's list under B4's re-review).** Branch
   `claude/b5-batch1`. Every decision below is CSCS, mine, under the delegation; none is in the medical band.
   **6. The 28-week hold after a deload.** WRONG: the hold read "last time" off the log, and after a deload that is the

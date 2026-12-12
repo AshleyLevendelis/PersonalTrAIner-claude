@@ -632,7 +632,8 @@ console.log('\n3. Nothing has crept back up')
   // MOVED 11 Dec 2026 by Builder B4 again (the lead's review of 7132010), at f5fa6d5: MEASURED 1853, so 1858.
   // MERGED 11 Dec 2026 by Builder B4 (main 443454e with the QA walkers' fixes): MEASURED 1883, so 1888
   // MERGED 12 Dec 2026 by U6 (U5's branch on main 341e9b3): MEASURED 1907, so 1911.
-  const APP_CHUNK_BUDGET_KB = 1911
+  // RAISED 12 Dec 2026 by B5b (the lead's batch 1 review fixes: the zone read state, Too easy per lifter): MEASURED 1911, so 1915.
+  const APP_CHUNK_BUDGET_KB = 1915
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1092,7 +1093,8 @@ console.log('\n3. Nothing has crept back up')
   // 4096, so 4101.
   // MERGED 11 Dec 2026 by Builder B4 (main 443454e with the QA walkers' fixes): MEASURED 4123, so 4128
   // MERGED 12 Dec 2026 by U6 (U5's branch on main 341e9b3): MEASURED 4179, so 4183.
-  const TOTAL_BUDGET_KB = 4183
+  // RAISED 12 Dec 2026 by B5b (the same fixes): MEASURED 4184, so 4188.
+  const TOTAL_BUDGET_KB = 4188
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)
