@@ -1374,6 +1374,9 @@ export function SetGrid({
                 min="0"
                 max={MAX_LOGGABLE_SET_KG}
                 step="0.5"
+                // THE BOX'S SPOKEN NAME (QA walker Q4, 12 Dec 2026): a box with no label is announced as its placeholder
+                // ("enter", "after set 1"); the lift, the set and the unit are what a screen reader needs.
+                aria-label={`${exerciseName} ${setLabelLong(ref).toLowerCase()} weight in kg`}
                 placeholder={isBW ? 'BW' : weightPlaceholderFor(ref)}
                 // A WORDED PROMPT ("after set 1", "enter") in the small plain face: in the big number face it was cut
                 // off ("after s") at 390px (15 Nov 2026).
@@ -1438,6 +1441,7 @@ export function SetGrid({
               step="1"
               /* Never '0' as a fallback: that suggested the exact value the
                  save refuses, on the one session where the fallback applies. */
+              aria-label={`${exerciseName} ${setLabelLong(ref).toLowerCase()} ${logColumnLabel.toLowerCase()}`}
               placeholder={blankRepsFor(ref)}
               value={input.reps}
               onChange={e => updateInput(ref, 'reps', e.target.value)}

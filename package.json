@@ -250,6 +250,8 @@
     "test:qa-walk": "tsx scripts/test-qa-walk.ts",
     "test:qa-walk-q2": "tsx scripts/test-qa-walk-q2.ts",
     "test:qa-walk-q3": "tsx scripts/test-qa-walk-q3.ts",
+    "test:qa-walk-q4": "tsx scripts/test-qa-walk-q4.ts",
+    "verify:qa-walk-q4": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/qa-walk-q4.mjs",
     "verify:qa-walk-q3": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/qa-walk-q3.mjs",
     "test:sim-findings": "tsx scripts/test-sim-findings.ts",
     "test:warmup-fits-day": "tsx scripts/test-warmup-fits-day.ts",
