@@ -101,7 +101,7 @@ async function main() {
   console.log('\n2. A days change and a length change carry his earned weights')
   for (const [label, p, field] of [
     ['days (Friday to Saturday)', { ...sam, training_days: DAYS.map(d => ({ day: d, available: ['Monday', 'Wednesday', 'Thursday', 'Saturday'].includes(d) })) }, 'training_days'],
-    ['session length (45-60 to 60-75)', { ...sam, session_duration_preference: '60-75' }, 'session_duration_preference'],
+    ['session length (45-60 to 60-90)', { ...sam, session_duration_preference: '60-90' }, 'session_duration_preference'],
   ] as const) {
     const prof = p as unknown as UserProfile
     const withEarned = await rebuild(earned, prof, cause(field))
