@@ -14,7 +14,7 @@ import { generateExercisePlan, generateMesocycle, setRandomSource, resetRandomSo
 import { seededRngFromKey } from '../src/lib/seeded-random'
 import { prescribeLoad, DELOAD_LOAD_FRACTION, getLoadIncrementKg, categorize, testingWeekFactor } from '../src/lib/load-prescription'
 import { getExerciseEntry, getExerciseId } from '../src/lib/exercise-db'
-import { planCalibrationAnchors } from '../src/lib/calibration-anchor'
+import { planCalibrationAnchors, testingWeekEvidence, priceLaterBlocksFromMax } from '../src/lib/calibration-anchor'
 import { withRampStoodDown } from '../src/lib/todays-card-weights'
 import { scorePlan } from '../src/lib/quality-score'
 import { formatRampSets } from '../src/lib/session-derive'
@@ -58,8 +58,28 @@ check('one set\'s max: Epley with the reps he had left ("About right" = RPE 7, 3
   Math.abs(setEstimatedMaxKg({ weight_kg: 100, reps_completed: 5, rpe: 7 }) - 100 * (1 + 8 / 30)) < 1e-9)
 check('no answer is read as taken to the limit: 100 x 5 = 116.67', Math.abs(setEstimatedMaxKg({ weight_kg: 100, reps_completed: 5, rpe: null }) - 100 * (1 + 5 / 30)) < 1e-9)
 check('the calibrated max is the best working set; warm-ups and zero rows are left out',
-  Math.abs((calibratedMaxKg([set('X', 200, 3, null, 1, true), set('X', 80, 8, 7), set('X', 90, 6, 5), set('X', 0, 10, null)]) ?? 0) - 90 * (1 + 11 / 30)) < 1e-9
-  && calibratedMaxKg([set('X', 60, 8, 7, 1, true)]) === null)
+  Math.abs((calibratedMaxKg([set('X', 200, 3, null, 1, true), set('X', 80, 8, 7), set('X', 90, 6, 5), set('X', 0, 10, null)], '6-8')?.maxKg ?? 0) - 90 * (1 + 11 / 30)) < 1e-9
+  && calibratedMaxKg([set('X', 60, 8, 7, 1, true)], '6-8') === null)
+
+console.log('\n1b. ONE evidence reader (the lead\'s H1): the later-block max reads the log exactly as the testing week does')
+const drop = (name: string, kg: number, reps: number, rpe: number | null, n = 1, d = 1): ExerciseSetLog => ({ ...set(name, kg, reps, rpe, n), drop_index: d }) as ExerciseSetLog
+const ev0 = calibratedMaxKg([set('X', 80, 8, 7)], '6-8')!
+check('a drop set is left out, however much it would have said', JSON.stringify(calibratedMaxKg([set('X', 80, 8, 7), drop('X', 60, 30, null)], '6-8')) === JSON.stringify(ev0),
+  calibratedMaxKg([set('X', 80, 8, 7), drop('X', 60, 30, null)], '6-8'))
+check('a drop set is left out of the testing week\'s read too (one reader)', JSON.stringify(testingWeekEvidence([set('X', 80, 8, 7), drop('X', 90, 8, null)], '6-8', '6-8')) === JSON.stringify(testingWeekEvidence([set('X', 80, 8, 7)], '6-8', '6-8')))
+check('impossible reps (past 3x the range\'s top: a confirmed outlier too) are left out', JSON.stringify(calibratedMaxKg([set('X', 80, 8, 7), set('X', 80, 40, 5, 2)], '6-8')) === JSON.stringify(ev0))
+check('...and out of the testing week\'s read', JSON.stringify(testingWeekEvidence([set('X', 80, 8, 7), set('X', 80, 40, 5, 2)], '6-8', '6-8')) === JSON.stringify(testingWeekEvidence([set('X', 80, 8, 7)], '6-8', '6-8')))
+const tickEv = calibratedMaxKg([set('X', 80, 8, null), set('X', 80, 8, null, 2)], '6-8')
+check('untyped ticks are "done as prescribed": priced at their own weight for the range at RPE 8, never past it',
+  tickEv != null && tickEv.ceilingKg === 80 && Math.abs(tickEv.maxKg - 80 * (1 + 10 / 30)) < 1e-9 && Math.abs((priceFromMaxKg(tickEv.maxKg, '6-8', 2) ?? 0) - 80) < 1e-9, tickEv)
+check('...never read as taken to the limit (that would be 80 x 8 at 0 left, a max of 101.3 and a higher price at fewer reps)', (tickEv?.maxKg ?? 999) < 80 * (1 + 8 / 30) + 2 * 80 / 30 + 1e-9 && tickEv!.ceilingKg <= 80)
+const capEv = calibratedMaxKg([set('X', 60, 20, 5)], '6-8')!
+check('the max is capped: nothing he did not answer Hard prices a later week past 1.2x the heaviest lifted (answered)',
+  capEv.ceilingKg === 72 && Math.abs(capEv.maxKg - 72 * (1 + 10 / 30)) < 1e-9, capEv)
+const capNone = calibratedMaxKg([set('X', 60, 20, null)], '6-8')!
+check('...and 1.1x unanswered', Math.abs(capNone.ceilingKg - 66) < 1e-9, capNone)
+const capHard = calibratedMaxKg([set('X', 60, 20, 5), set('X', 60, 6, 10, 2)], '6-8')!
+check('...and 1.1x where anything was Hard', Math.abs(capHard.ceilingKg - 66) < 1e-9, capHard)
 check('the price from a max is at the range\'s top with the reserve: 120 at 8-10 with 2 left = 120 / (1 + 12/30)',
   Math.abs((priceFromMaxKg(120, '8-10', 2) ?? 0) - 120 / 1.4) < 1e-9 && priceFromMaxKg(120, '30s') === null && priceFromMaxKg(120, '6') != null)
 check('the reserve is read off the effort label\'s lower number (RPE 7-8 is 3 left), 2 when there is none',
@@ -69,7 +89,7 @@ check('the reserve is read off the effort label\'s lower number (RPE 7-8 is 3 le
 console.log('\n2. Every exclusion (the lead\'s hard list), one at a time against an open case')
 const bench = getExerciseEntry('Barbell Bench Press')!
 const squat = getExerciseEntry('Barbell Squats')!
-const lifter = (over: Record<string, unknown> = {}) => lifterContextOf({ training_experience: 'intermediate', injuries: [], health_conditions: [], ...over } as never)
+const lifter = (over: Record<string, unknown> = {}) => lifterContextOf({ age: 34, training_experience: 'intermediate', injuries: [], health_conditions: [], ...over } as never)
 const open: RampContext = { entry: bench, isMain: true, loaded: true, isDeload: false, layoffEases: false, knownLift: false, lifter: lifter() }
 check('fixture: an intermediate\'s bench with nothing flagged ramps', rampExclusion(open) === null, rampExclusion(open))
 const cases: [string, RampContext, string][] = [
@@ -89,9 +109,16 @@ const cases: [string, RampContext, string][] = [
   ['a level not known', { ...open, lifter: lifter({ training_experience: null }) }, 'barred'],
   ['an injuries list not read', { ...open, lifter: lifterContextOf({ training_experience: 'intermediate', injuries: null } as never) }, 'barred'],
   ['no profile at all', { ...open, lifter: null }, 'barred'],
+  ['age 66 (the from-60 cap, M3): the light ramp', { ...open, lifter: lifter({ age: 66 }) }, 'light'],
+  ['age exactly 60: light', { ...open, lifter: lifter({ age: 60 }) }, 'light'],
+  ['age not known: light (fails safe)', { ...open, lifter: lifter({ age: null }) }, 'light'],
+  ['a level the app does not know ("expert", M6): none', { ...open, lifter: lifter({ training_experience: 'expert' }) }, 'barred'],
+  ['a mis-cased beginner ("Beginner", M6): read as a beginner, the light ramp', { ...open, lifter: lifter({ training_experience: 'Beginner' }) }, 'light'],
 ]
 for (const [label, ctx, want] of cases) check(`${label}: ${want}`, rampExclusion(ctx) === want, rampExclusion(ctx))
 check('a novice\'s bench (not spinal) ramps', rampExclusion({ ...open, lifter: lifter({ training_experience: 'novice' }) }) === null)
+check('age 59 still gets the full ramp; a mis-cased "Intermediate" too', rampExclusion({ ...open, lifter: lifter({ age: 59 }) }) === null && rampExclusion({ ...open, lifter: lifter({ training_experience: ' Intermediate ' }) }) === null)
+check('M6 reaches catch-up too: an unknown level is not a known non-beginner there either', lifter({ training_experience: 'expert' })?.experience === null)
 
 // ---------------------------------------------------------------------------
 console.log('\n3. The generated plan: week 1\'s main lifts ramp at the estimate, accessories keep the testing week, blocks re-calibrate')
@@ -174,6 +201,14 @@ check('...even once his level reads higher: a light ramp\'s sets never price the
 check('...while their answer still moves next week, as the probe does', JSON.stringify(begAfter.find(w => w.week_number === begW1!.week_number + 1)) !== JSON.stringify(beg.m.find(w => w.week_number === begW1!.week_number + 1)))
 check('the card keeps a light ramp for a lifter still light; a FULL ramp for a lifter now a beginner stands down to the testing week',
   withRampStoodDown(begLift, NO_LAYOFF, beg.p) === begLift && withRampStoodDown(ramped1[0], NO_LAYOFF, { ...p, training_experience: 'beginner' } as UserProfile).calibration_ramp == null)
+for (const [label, over] of [['aged 66', { age: 66 }], ['an age not known', { age: null }]] as [string, Record<string, unknown>][]) {
+  const g = build(over, `calibration-ramp|${label}`)
+  const gw1 = g.m.find(w => w.isCalibrationWeek)
+  const lights = (gw1?.days ?? []).flatMap(d => d.exercises.filter(e => e.calibration_ramp))
+  const discounted = lights.map(e => [e.name, e.suggested_load_kg, prescribeLoad(getExerciseEntry(e.name)!, g.p, { targetRpeLabel: e.intensity || '', isFirstBlock: true, sets: e.sets, repRangeLabel: e.reps, phase: gw1!.phase_label?.toLowerCase(), isCalibrationWeek: true }).starting_weight_kg])
+  check(`generation: ${label} gets only the LIGHT ramp, on the testing week, at the discounted testing price (M3)`,
+    lights.length > 0 && lights.every(e => e.calibration_ramp === 'light') && discounted.every(d => d[1] === d[2]) && loaded(g.m).every(({ w, ex }) => !ex.calibration_ramp || w.isCalibrationWeek), discounted)
+}
 none('a flagged knee, on a lift that loads the knee', { injuries: ['knee'] }, e => (getExerciseEntry(e.name)?.loads_joints ?? []).includes('knee'))
 none('pregnancy (any stage)', { health_conditions: ['pregnancy'], gender: 'female' })
 none('a level not known', { training_experience: null })
@@ -209,7 +244,16 @@ check('first session back after a break: the ramp stands down (no ramp, the usua
   down.calibration_ramp == null && scheme(down) !== FIRST && down.suggested_load_kg === wantKg && (down.suggested_load_kg ?? 0) < (benchW1.suggested_load_kg ?? 0), { kg: down.suggested_load_kg, wantKg, s: scheme(down) })
 const knee = withRampStoodDown(ramped1.find(e => (getExerciseEntry(e.name)?.loads_joints ?? []).includes('knee')) ?? benchW1, NO_LAYOFF, { ...p, injuries: ['knee', 'shoulder', 'lower_back'] } as UserProfile)
 check('a joint flagged since (a temporary ease-off on the profile the card is given): stood down', knee.calibration_ramp == null)
-check('no profile read: stood down (not known)', withRampStoodDown(benchW1, NO_LAYOFF, undefined).calibration_ramp == null)
+const kgAt = (f: number) => prescribeLoad(bench, p, { forceStartingWeightKg: (benchW1.suggested_load_kg ?? 0) * f }).starting_weight_kg
+const noProf = withRampStoodDown(benchW1, NO_LAYOFF, undefined)
+check('no profile read: stood down (not known)', noProf.calibration_ramp == null)
+check('...and the WEIGHT is the smallest testing-week discount (0.55), never the estimate (H3)', noProf.suggested_load_kg === kgAt(0.55) && (noProf.suggested_load_kg ?? 0) < (benchW1.suggested_load_kg ?? 0), [noProf.suggested_load_kg, kgAt(0.55)])
+const oddLevel = withRampStoodDown(benchW1, NO_LAYOFF, { ...p, training_experience: 'expert' } as unknown as UserProfile)
+check('a level the app does not know: stood down at the smallest discount (M6 + H3)', oddLevel.calibration_ramp == null && oddLevel.suggested_load_kg === kgAt(0.55), oddLevel.suggested_load_kg)
+const noAge = withRampStoodDown(benchW1, NO_LAYOFF, { ...p, age: null } as unknown as UserProfile)
+check('an age not known since: stood down (M3), at the testing week\'s own factor (the program prints the same)', noAge.calibration_ramp == null && noAge.suggested_load_kg === kgAt(testingWeekFactor({ ...p, age: null } as never)), [noAge.suggested_load_kg])
+const old66 = withRampStoodDown(benchW1, NO_LAYOFF, { ...p, age: 66 } as unknown as UserProfile)
+check('aged 66 since: stood down at the from-60 cap (0.70)', old66.calibration_ramp == null && old66.suggested_load_kg === kgAt(0.70), old66.suggested_load_kg)
 check('nothing excluded: the row is the plan\'s, untouched', withRampStoodDown(benchW1, NO_LAYOFF, p) === benchW1)
 check('a block ramp stands down too, without the testing week\'s discount', (() => { const d = withRampStoodDown(blockEx, layoff, p); return d.calibration_ramp == null && d.suggested_load_kg === blockEx.suggested_load_kg })())
 
@@ -226,8 +270,9 @@ const log: ExerciseSetLog[] = [
   // another lift's set, far heavier: the max is read per lift, never off the session's best set.
   set('Leg Press', 400, 12, 7, 1),
 ]
-const maxKg = calibratedMaxKg(log.filter(s => s.exercise_name === lift.name))!
-check('fixture: the max is read off the working sets (the best: 10 reps with 3 left)', Math.abs(maxKg - liftKg * (1 + 13 / 30)) < 1e-9, maxKg)
+const liftEv = calibratedMaxKg(log.filter(s => s.exercise_name === lift.name), lift.reps)!
+const maxKg = liftEv.maxKg
+check('fixture: the max is read off the working sets (the best: 10 reps with 3 left)', Math.abs(maxKg - liftKg * (1 + 13 / 30)) < 1e-9, liftEv)
 const after = planCalibrationAnchors(m, p, week1.week_number, day1.day, log).next
 const entry = getExerciseEntry(lift.name)!
 const shape = progressionShape(lift.name, lifterContextOf(p) ?? {})
@@ -244,7 +289,7 @@ for (const { w, ex } of later(after, lift.name)) {
     let target: number
     if (w.is_deload) target = (prev ?? 0) * DELOAD_LOAD_FRACTION
     else {
-      target = priceFromMaxKg(maxKg, e.reps, reserveFromIntensity(e.intensity))!
+      target = Math.min(priceFromMaxKg(maxKg, e.reps, reserveFromIntensity(e.intensity))!, liftEv.ceilingKg)
       if (prev != null) target = Math.min(target, sessionRaiseCeilingKg(prev, getLoadIncrementKg(entry, categorize(entry), prev), shape))
     }
     const want = prescribeLoad(entry, p, { targetRpeLabel: e.intensity || '', isFirstBlock: false, sets: e.sets, repRangeLabel: e.reps, forceStartingWeightKg: target }).starting_weight_kg
@@ -261,12 +306,16 @@ check('fixture: the lift appears in later blocks', later(after, lift.name).lengt
 check('every later week prices the lift from the max at its own reps and effort, one session\'s move a week, the deload its fraction', priceErrs.length === 0, priceErrs.slice(0, 5))
 check('and that took the printed plan past the standards estimate he proved more than (the point of Decision 1)', movedPastGenerated > 0, movedPastGenerated)
 const accLater = (plan: MesocycleWeek[]) => later(plan, acc.name).map(x => x.ex.map(e => e.suggested_load_kg).join('/')).join(',')
+const capKg = (lift.suggested_load_kg ?? 40) + 2.5
+const capped = priceLaterBlocksFromMax(m, p, lift.name, { maxKg: liftKg * 3, ceilingKg: capKg }, 1, lifterContextOf(p))
+const overCap = later(capped, lift.name).flatMap(({ w, ex }) => ex.filter(e => (e.suggested_load_kg ?? 0) > capKg + 2.5).map(e => `wk${w.week_number} ${e.suggested_load_kg}`))
+check('no later week is priced past the evidence\'s ceiling, whatever the max (H1: the cap over what he lifted)', overCap.length === 0 && later(capped, lift.name).length > 0, overCap.slice(0, 5))
 check('a lift without the ramp keeps its later blocks (his 3 Dec rule for it stands)', accLater(after) === accLater(m))
 check('the same sets read twice move nothing more (the max is read from the log, the plan does not drift)',
   JSON.stringify(planCalibrationAnchors(after, p, week1.week_number, day1.day, log).next.map(w => w.days)) === JSON.stringify(after.map(w => w.days)))
 const hardLog = [set(lift.name, lift.suggested_load_kg ?? 50, 6, 9.5, 1)]
 const hardAfter = planCalibrationAnchors(m, p, week1.week_number, day1.day, hardLog).next
-const hardMax = calibratedMaxKg(hardLog)!
+const hardMax = calibratedMaxKg(hardLog, lift.reps)!.maxKg
 const firstLater = later(hardAfter, lift.name).find(x => !x.w.is_deload)!
 check('a Hard, short set prices the later blocks DOWN from it too (both ways)',
   firstLater.ex.every(e => (e.suggested_load_kg ?? 0) <= Math.ceil((priceFromMaxKg(hardMax, e.reps, reserveFromIntensity(e.intensity)) ?? 0) + 2.5)), firstLater.ex.map(e => e.suggested_load_kg))

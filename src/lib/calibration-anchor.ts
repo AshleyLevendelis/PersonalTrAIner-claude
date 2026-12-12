@@ -40,7 +40,7 @@ import { effortFromRpe } from './lift-effort'
 import { sessionForDate, addDays, type SessionMove } from './session-move'
 import { getSessionMovesInRange } from './daily-tracking'
 import { getLocalDateString } from './dev-clock'
-import { setEstimatedMaxKg, calibratedMaxKg, priceFromMaxKg, reserveFromIntensity, rampExclusion } from './calibration-ramp'
+import { readTestedSets, calibratedMaxKg, type RampEvidence, priceFromMaxKg, reserveFromIntensity, rampExclusion } from './calibration-ramp'
 
 export interface CalibrationAnchor {
   exIndex: number
@@ -101,13 +101,16 @@ export function testingWeekEvidence(
   thisRepsLabel: string | undefined | null,
   nextRepsLabel: string | undefined | null,
 ): { heaviestKg: number; provenKg: number; supportedKg: number | null; tooHeavy: boolean } | null {
-  const sets = mine.filter(s => Number(s.weight_kg) > 0)
-  if (sets.length === 0) return null
+  // ONE READER (the lead's review of 3d32785, H1): warm-ups, drops, bodyweight and impossible reps out; ticks "done as
+  // prescribed"; the cap over the heaviest lifted. The ramp's later-block max reads the same (calibratedMaxKg).
+  const t = readTestedSets(mine, thisRepsLabel)
+  if (!t) return null
+  const sets = t.sets
   const range1 = repRange(thisRepsLabel)
   const range2 = repRange(nextRepsLabel) ?? range1
   const low1 = range1?.[0] ?? 1
   const low2 = range2?.[0] ?? low1
-  const heaviestKg = Math.max(...sets.map(s => Number(s.weight_kg)))
+  const heaviestKg = t.heaviestKg
   const hard = (s: ExerciseSetLog) => effortFromRpe(s.rpe) === 'hard'
   // PROVEN: the heaviest weight lifted for next week's reps without it being Hard. Next week can start there.
   const provenKg = sets.filter(s => s.reps_completed >= low2 && !hard(s)).reduce((m, s) => Math.max(m, Number(s.weight_kg)), 0)
@@ -117,22 +120,17 @@ export function testingWeekEvidence(
   // week's top with no answer is read as a tick (a typed set that happens to match only loses the extrapolation, the safe
   // side): it supports its own weight for next week only when next week asks no more reps, and no more than that.
   const top1 = range1?.[1] ?? null
-  const tick = (s: ExerciseSetLog) => top1 != null && s.reps_completed === top1 && !(s.rpe != null && Number.isFinite(Number(s.rpe)))
-  const counted = sets.filter(s => !tick(s))
-  const tickSupport = sets.filter(tick).reduce((m, s) => Math.max(m, Number(s.weight_kg)), 0)
+  const tickSupport = t.tickKg
   const top = range2?.[1] ?? range1?.[1] ?? null
   const ticksCarry = tickSupport > 0 && top != null && top1 != null && top <= top1 ? tickSupport : null
-  const e1rm = counted.length ? Math.max(...counted.map(setEstimatedMaxKg)) : null
+  const e1rm = t.e1rmKg
   // PRICED AT THE LOADING WEEKS' TARGET, 2 IN RESERVE (Builder B4, 11 Dec 2026, the audit's L7): the estimate is taken to
   // the top of next week's range PLUS the 2 reps a loading week leaves, the effort the plan's own numbers aim at. The
-  // cap over the heaviest set is 1.1 when no set carries his answer (read as taken to the limit, the safe reading) and
-  // 1.2 where he answered "How was set 1?" Easy or About right (his own reps-in-reserve is evidence a probe set was
-  // light); a Hard answer anywhere keeps 1.1 (S5). One session's ceiling (sessionRaiseCeilingKg) is applied by the caller.
+  // cap over the heaviest set (readTestedSets) is 1.1 when no set carries his answer and 1.2 where he answered "How was
+  // set 1?" with nothing Hard (S5). One session's ceiling (sessionRaiseCeilingKg) is applied by the caller.
   const fromSets = top == null || e1rm == null ? null : Math.floor((top === 1 ? e1rm : e1rm / (1 + (top + TESTING_TARGET_RIR) / 30)) * 2) / 2
   const carried = fromSets == null && ticksCarry == null ? null : Math.max(fromSets ?? 0, ticksCarry ?? 0)
-  const answered = sets.some(s => s.rpe != null && Number.isFinite(Number(s.rpe)))
-  const rpeRaised = answered && !sets.some(hard)
-  const supportedKg = carried == null ? null : Math.min(carried, heaviestKg * (rpeRaised ? 1.2 : 1.1))
+  const supportedKg = carried == null ? null : Math.min(carried, t.capKg)
   // TOO HEAVY: a set he called Hard, a set short of the range, or a session he chose to lift lighter than printed is
   // the caller's to compare (it knows the printed number).
   const tooHeavy = sets.some(s => hard(s) || s.reps_completed < low1)
@@ -438,9 +436,10 @@ function laterBlocksFollowTheRamp(
     })
     if (blocked) continue
     const id = getExerciseId(ex.name)
-    const maxKg = calibratedMaxKg(working.filter(s => (s.exercise_id ?? getExerciseId(s.exercise_name)) === id))
-    if (maxKg == null) continue
-    next = priceLaterBlocksFromMax(next, profile, ex.name, maxKg, week.block_number ?? 1, lifter)
+    // THE SAME READER AS THE TESTING WEEK'S (H1): drops, impossible reps and untyped ticks read as block 1 reads them.
+    const evidence = calibratedMaxKg(working.filter(s => (s.exercise_id ?? getExerciseId(s.exercise_name)) === id), ex.reps)
+    if (evidence == null) continue
+    next = priceLaterBlocksFromMax(next, profile, ex.name, evidence, week.block_number ?? 1, lifter)
   }
   return next
 }
@@ -450,10 +449,11 @@ export function priceLaterBlocksFromMax(
   mesocycle: MesocycleWeek[],
   profile: UserProfile,
   exerciseName: string,
-  maxKg: number,
+  evidence: RampEvidence,
   afterBlock: number,
   lifter: LifterContext | null,
 ): MesocycleWeek[] {
+  const { maxKg, ceilingKg } = evidence
   const entry = getExerciseEntry(exerciseName)
   if (!entry || !(maxKg > 0)) return mesocycle
   const shape = progressionShape(exerciseName, lifter ?? {})
@@ -478,6 +478,8 @@ export function priceLaterBlocksFromMax(
           targetKg = prevKg != null ? prevKg * DELOAD_LOAD_FRACTION : null
         } else {
           targetKg = priceFromMaxKg(maxKg, e.reps, reserveFromIntensity(e.intensity))
+          // Never past the cap over what he lifted (readTestedSets: 1.1x, 1.2x answered), at any week's reps (H1).
+          if (targetKg != null) targetKg = Math.min(targetKg, ceilingKg)
           if (targetKg != null && prevKg != null) {
             targetKg = Math.min(targetKg, sessionRaiseCeilingKg(prevKg, getLoadIncrementKg(entry, categorize(entry), prevKg), shape))
           }

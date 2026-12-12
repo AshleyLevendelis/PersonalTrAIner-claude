@@ -1578,6 +1578,8 @@ const CALIBRATION_WEEK_CONSERVATISM_BY_EXPERIENCE: Record<TrainingExperience, nu
   advanced: 0.85,
 }
 
+/** The smallest testing-week factor (a beginner's): what a lift whose lifter is not known is discounted by (H3). */
+export const SMALLEST_TESTING_WEEK_FACTOR = Math.min(...Object.values(CALIBRATION_WEEK_CONSERVATISM_BY_EXPERIENCE))
 /** The testing week's factor for this person: by experience, at most 0.70 from 60. The constraint audit's
  *  calibration_load_ceiling writes the same rule as literal numbers, so a defect here cannot move both sides. */
 export function testingWeekFactor(profile: Pick<UserProfile, 'training_experience' | 'age'>): number {

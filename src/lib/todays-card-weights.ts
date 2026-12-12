@@ -7,10 +7,10 @@
 // ---------------------------------------------------------------------------
 
 import { getDoubleProgressionRecommendation, sessionEffort, planSessionSets, withWorkingLoadKg, cardLoadFor, resumeAfterDeloadFor, perSessionCap, catchUpBarred, progressionShape, type DoubleProgressionRecommendation, type WorkingSetContext, type PlanWeekContext } from './progression-engine'
-import { lifterContextOf } from './lifter-context'
+import { lifterContextOf, knownTrainingLevel } from './lifter-context'
 import { addedLoadSourceFor, hangPhrase, BODYWEIGHT_REP_CEILING, type BodyweightStep, type BodyweightStepKind, type AddedLoadSource, type BodyweightAllowance, type BodyweightSession } from './bodyweight-progression'
 import { kitItemsFor } from './kit-list'
-import { testingWeekFactor, isExternallyLoaded, addedLoadAllowance, statedImplementKg, prescribeLoad, loadingMode, roundToPlate, DELOAD_LOAD_FRACTION } from './load-prescription'
+import { testingWeekFactor, SMALLEST_TESTING_WEEK_FACTOR, isExternallyLoaded, addedLoadAllowance, statedImplementKg, prescribeLoad, loadingMode, roundToPlate, DELOAD_LOAD_FRACTION } from './load-prescription'
 import { getFlaggedJoints } from './exercise-plan'
 import { PHASE_CONFIGS } from './periodization'
 import { repRange } from './set-nudge'
@@ -798,8 +798,19 @@ export function withRampStoodDown(ex: Exercise, layoff: LayoffStatus, profile: U
   const experience = (profile?.training_experience || 'beginner') as TrainingExperience
   const sets = rampSchemeFor(ex.reps, experience, false).map((r, k) => ({ set_number: k + 1, load_percent: r.load_percent, reps: r.reps, note: `${r.load_percent}% of today's working weight` }))
   const plain: Exercise = { ...ex, calibration_ramp: undefined, ramp_up: ex.ramp_up && sets.length ? { ...ex.ramp_up, sets } : undefined }
-  if (ex.calibration_ramp !== 'first' || ex.suggested_load_kg == null || !profile || !entry) return plain
-  return withWorkingLoadKg(plain, roundToPlate(ex.suggested_load_kg * testingWeekFactor(profile), loadingMode(entry)), profile)
+  if (ex.calibration_ramp !== 'first' || ex.suggested_load_kg == null || !entry) return plain
+  // NOT KNOWN KEEPS NO ESTIMATE (the lead's review of 3d32785, H3): a profile not read, or a level the app does not know,
+  // takes the SMALLEST testing-week factor, never the undiscounted estimate the ramp was printed at.
+  return withWorkingLoadKg(plain, roundToPlate(ex.suggested_load_kg * standDownFactor(profile), loadingMode(entry)), profile)
+}
+
+/** The testing week's discount for a stood-down first ramp: the person's own (testingWeekFactor, the same one the testing
+ *  week prints with, so the card and the program agree), or the smallest (a beginner's) when the profile or the level is
+ *  not known (H3, M6). */
+export function standDownFactor(profile: UserProfile | undefined): number {
+  const level = knownTrainingLevel(profile?.training_experience)
+  if (!profile || !level) return SMALLEST_TESTING_WEEK_FACTOR
+  return testingWeekFactor({ ...profile, training_experience: level })
 }
 
 /**

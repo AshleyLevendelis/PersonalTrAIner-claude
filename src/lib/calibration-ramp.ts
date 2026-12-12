@@ -33,6 +33,8 @@ import type { Exercise, ExerciseSetLog } from './types'
 import { rampCueText } from './coach-voice'
 import { formatRampSets } from './session-derive'
 import { catchUpBarred } from './progression-engine'
+import { repsLookImpossible } from './set-plausibility'
+import { effortFromRpe } from './lift-effort'
 import type { LifterContext } from './lifter-context'
 
 /**
@@ -58,6 +60,9 @@ export const BLOCK_RAMP: readonly RampRung[] = [{ load_percent: 50, reps: 5 }, {
  */
 export const LIGHT_RAMP_BARBELL: readonly RampRung[] = [{ load_percent: 0, reps: 8 }, { load_percent: 60, reps: 5 }]
 export const LIGHT_RAMP: readonly RampRung[] = [{ load_percent: 40, reps: 8 }, { load_percent: 60, reps: 5 }]
+
+/** From this age the ramp is the light one (the testing week's own from-60 cap, load-prescription.ts MUST 4). */
+const OLDER_RAMP_AGE = 60
 
 /** Reps left in the tank the target set aims at, and the later weeks are priced at (a loading week's RPE 8). */
 const RAMP_TARGET_RIR = 2
@@ -99,6 +104,10 @@ export function rampExclusion(ctx: RampContext): RampExclusion | 'light' | null 
   if (!l || !l.experience || l.flaggedJoints == null || l.otherInjury || l.pregnant) return 'barred'
   // What is left of catch-up's bar is a beginner, or a novice's spinal lift: the light ramp.
   if (catchUpBarred(ctx.entry.name, l)) return 'light'
+  // FROM 60, OR AN AGE NOT KNOWN: the light ramp (the lead's review of 3d32785, M3, CSCS): the full ramp is priced at the
+  // undiscounted estimate, which drops the testing week's from-60 cap (0.70, MUST 4). An older lifter, or one whose age
+  // the app does not know, aims at the discounted testing price and never prices later blocks, as a beginner does.
+  if (l.age == null || !(l.age > 0) || l.age >= OLDER_RAMP_AGE) return 'light'
   return null
 }
 
@@ -148,13 +157,69 @@ const range = (label: string | null | undefined): [number, number] | null => {
 }
 
 /**
- * The estimated max a ramp session's working sets support: the best set by the one Epley-with-reserve every testing-week
- * read uses, warm-ups and bodyweight rows left out. Null with no loaded working set.
+ * ONE EVIDENCE READER FOR A TESTED SESSION (the lead's review of 3d32785, H1, CSCS, 12 Dec 2026): the testing week's read
+ * for the week after it (calibration-anchor.ts testingWeekEvidence) and the ramp's read for the blocks after it
+ * (calibratedMaxKg) take their sets from here, so the same log can never give two answers. The rules, all failing safe:
+ *  - only working sets with a weight and reps count: warm-ups, bodyweight rows and DROP SETS (a lighter set straight after
+ *    its parent, not a test of anything) are left out;
+ *  - reps no lifter does for a set (repsLookImpossible: past 3x the range's top, or past the loaded ceiling) are left out,
+ *    and so is a confirmed outlier, which is stored as typed and still reads impossible ("Ask once, then save": a confirmed
+ *    outlier never raises the weights);
+ *  - an UNTYPED TICK (no answer, reps at exactly the range's top: the app's own number, L4) is "done as prescribed": it
+ *    supports its own weight and is never extrapolated through Epley;
+ *  - the weight the sets can raise is capped at 1.1x the heaviest weight lifted, 1.2x when he answered "How was set 1?"
+ *    and called nothing Hard (the find-your-weight search's one-session ceiling).
  */
-export function calibratedMaxKg(sets: readonly ExerciseSetLog[]): number | null {
-  const working = sets.filter(s => !s.is_warmup && !s.is_bodyweight && Number(s.weight_kg) > 0 && s.reps_completed > 0)
-  if (working.length === 0) return null
-  return Math.max(...working.map(setEstimatedMaxKg))
+export interface TestedSets {
+  /** The sets that count, after every rule above. */
+  sets: ExerciseSetLog[]
+  heaviestKg: number
+  /** The sets whose reps are his own count (not an untyped tick). */
+  counted: ExerciseSetLog[]
+  /** The heaviest untyped tick's weight (0 with none). */
+  tickKg: number
+  /** The best Epley-with-reserve over the counted sets, or null with none. */
+  e1rmKg: number | null
+  /** Some set carries his answer. */
+  answered: boolean
+  /** The most any later weight may be: the heaviest lifted x 1.1, or x 1.2 answered with nothing Hard. */
+  capKg: number
+}
+export function readTestedSets(all: readonly ExerciseSetLog[], thisRepsLabel: string | null | undefined): TestedSets | null {
+  const r = range(thisRepsLabel)
+  const top1 = r?.[1] ?? null
+  const sets = all.filter(s => !s.is_warmup && !s.is_bodyweight && (Number(s.drop_index) || 0) === 0
+    && Number(s.weight_kg) > 0 && s.reps_completed > 0 && !repsLookImpossible(s.reps_completed, top1, true))
+  if (sets.length === 0) return null
+  const heaviestKg = Math.max(...sets.map(s => Number(s.weight_kg)))
+  const typed = (s: ExerciseSetLog) => s.rpe != null && Number.isFinite(Number(s.rpe))
+  const tick = (s: ExerciseSetLog) => top1 != null && s.reps_completed === top1 && !typed(s)
+  const counted = sets.filter(s => !tick(s))
+  const tickKg = sets.filter(tick).reduce((m, s) => Math.max(m, Number(s.weight_kg)), 0)
+  const e1rmKg = counted.length ? Math.max(...counted.map(setEstimatedMaxKg)) : null
+  const answered = sets.some(typed)
+  const rpeRaised = answered && !sets.some(s => effortFromRpe(s.rpe) === 'hard')
+  return { sets, heaviestKg, counted, tickKg, e1rmKg, answered, capKg: heaviestKg * (rpeRaised ? 1.2 : 1.1) }
+}
+
+/** What a ramp session proves for the blocks after it: the max to price from, and the heaviest any later week may be. */
+export interface RampEvidence { maxKg: number; ceilingKg: number }
+
+/**
+ * The estimated max a ramp session's sets support, read by the one reader above (H1). Typed sets: the best Epley-with-
+ * reserve, no more than the 1.1x/1.2x cap would be at the session's own reps with the loading weeks' 2 in reserve; every
+ * later week then stays at or under the cap itself. Ticks only: done as prescribed, so the max is the one his tick was
+ * at RPE 8 for the range's top, and no later week goes past the tick's own weight (never extrapolated). Null with nothing
+ * that counts.
+ */
+export function calibratedMaxKg(sets: readonly ExerciseSetLog[], thisRepsLabel: string | null | undefined): RampEvidence | null {
+  const t = readTestedSets(sets, thisRepsLabel)
+  if (!t) return null
+  const top1 = range(thisRepsLabel)?.[1] ?? null
+  const atTested = (kg: number) => (top1 == null ? kg : kg * (1 + (top1 + RAMP_TARGET_RIR) / 30))
+  if (t.e1rmKg != null) return { maxKg: Math.min(t.e1rmKg, atTested(t.capKg)), ceilingKg: t.capKg }
+  if (t.tickKg > 0 && top1 != null) return { maxKg: atTested(t.tickKg), ceilingKg: t.tickKg }
+  return null
 }
 
 /** Reps a week's effort label leaves in the tank: RPE 8 is 2. Read off the label's LOWER number (more in reserve). */
