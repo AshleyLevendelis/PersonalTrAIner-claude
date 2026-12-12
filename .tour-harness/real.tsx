@@ -110,6 +110,8 @@ import { MEAL_LIBRARY } from '@/lib/meal-library-data'
 import { AppErrorBoundary } from '@/components/AppErrorBoundary'
 import { readNextSet, nextSetLabel } from '@/lib/next-set-label'
 import { watchNowFrom } from '@/lib/watch-session'
+import { constraintProfile, effectiveConstraints } from '@/lib/effective-constraints'
+import { getAppNow } from '@/lib/dev-clock'
 // THE LOG SET BUTTON AND THE WATCH'S "NOW", as the app works them out (11 Dec 2026, verify:reps-cap): readNextSet over
 // one exercise's row (the tab's button reads the same over the tab), nextSetLabel for the button's words, watchNowFrom
 // for the watch. Reads the screen; chooses nothing.
@@ -594,6 +596,15 @@ const rampTarget = (() => {
   })
 })()
 ;(window as unknown as { __rampTarget: unknown }).__rampTarget = rampTarget
+// THE TESTING WEEK'S RAMP LIFTS THAT LOAD THE KNEE, by day (B5h, the lead's L3/H2): a driver standing on one of these days
+// with ?kneeease=1 (a running knee ease-off laid over the profile) sees the ramp stand down there. Read off the plan with
+// the catalogue's own joint tags; nothing named here.
+;(window as unknown as { __kneeRampTarget: unknown }).__kneeRampTarget = (() => {
+  const d = exercisePlan.find(day => day.exercises.some(e => e.calibration_ramp === 'first' && formatRampSets(e)?.kind === 'kg' && (getExerciseEntry(e.name)?.loads_joints ?? []).some(j => j.startsWith('knee'))))
+  if (!d) return null
+  const ex = d.exercises.find(e => e.calibration_ramp === 'first' && (getExerciseEntry(e.name)?.loads_joints ?? []).some(j => j.startsWith('knee')))!
+  return { day: d.day, calibrationDate: planWeekOneDate(d.day), exercise: ex.name, printedKg: ex.suggested_load_kg }
+})()
 // WHICH LIFTS LOAD PLATES, asked of the app's own rule (12 Dec 2026), for a driver that needs a loaded row whose plate
 // calculator it can test: "the first row with a weight" became a cable row when the plan changed, and a cable stack
 // rightly has no plate calculator.
@@ -2081,6 +2092,9 @@ function Harness() {
   const [activeAdaptations, setActiveAdaptations] = useState<PlanAdaptationRow[]>([])
   const [endingAdaptationId, setEndingAdaptationId] = useState<string | null>(null)
   const refreshAdaptations = () => { void getActiveAdaptations(PROFILE_ID).then(setActiveAdaptations) }
+  // READ ON MOUNT, as App.tsx:838 does (B5h): until now the harness only read them after an edit, so a running ease-off
+  // (?kneeease=1) never reached the profile the tab is given.
+  useEffect(() => { refreshAdaptations() }, [])
   const handleEndAdaptation = async (adaptationId: string): Promise<string | null> => {
     setEndingAdaptationId(adaptationId)
     try {
@@ -2204,7 +2218,9 @@ function Harness() {
         )}
         {activeTab === 'exercise' && (
           <ExerciseTab plan={planBornAt === profile.created_at ? exercisePlan : editedMeso[0]?.days ?? exercisePlan} mesocycle={editedMeso} exclusions={[]}
-            profile={kitProfile} profileId={UNSAVED ? undefined as unknown as string : PROFILE_ID} planCreatedAt={planBornAt}
+            // WHAT App.tsx PASSES (its poolProfile, App.tsx:847): the profile with any running ease-off laid over it, so a
+            // driver standing on a day with ?kneeease=1 sees what the app's card sees (B5h, 12 Dec 2026).
+            profile={constraintProfile(kitProfile, effectiveConstraints(kitProfile, activeAdaptations, getAppNow(PROFILE_ID)))} profileId={UNSAVED ? undefined as unknown as string : PROFILE_ID} planCreatedAt={planBornAt}
             storedProfile={KIT ? kitProfile : undefined} kitController={kitController}
             onRestartPlan={restartPlan} onPlanPause={planPause}
             // What App passes saves the numbers and rebuilds the plan (test:first-session-lifts holds that half). Here

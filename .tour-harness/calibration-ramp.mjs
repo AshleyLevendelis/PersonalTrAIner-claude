@@ -119,5 +119,81 @@ if (bt) {
     && (!/the empty bar/.test(light?.cue ?? '') || lw[0] <= 20), { lw, laim, cue: light?.cue })
   check('12. the words name only the rows on screen ("one step between" only over two rows)', /one step between/.test(light?.cue ?? '') === (lw.length === 2), { lw, cue: light?.cue })
   await shoot('calibration-ramp-beginner')
+  // L3: a typed set 1 re-works the build-up (liveRamp), and the cue names the rows then on screen. Set 1 typed at one
+  // plate step over the empty bar leaves one row (the bar) under it, so the words become "the empty bar first".
+  // From two rows, set 1 just over the bar leaves one; from one row (the bar), set 1 AT the bar leaves none (a row is kept
+  // only under the working weight), and the cue becomes the plain set-1 line.
+  const fromTwo = /the empty bar, then one step between/.test(light?.cue ?? ''), fromOne = /the empty bar first\./.test(light?.cue ?? '')
+  if (fromTwo || fromOne) {
+    const typed = await ev(`(() => {
+      const cue = [...document.querySelectorAll('[data-testid="calibration-cue"]')].find(c => /^Build up to set 1 at about /.test(c.textContent.trim()))
+      let sec = cue; for (let i = 0; i < 20 && sec && sec.parentElement; i++) { sec = sec.parentElement; if (sec.querySelector('input[id^="setgrid-weight-"]') && /main lift/i.test(sec.innerText)) break }
+      const box = sec && sec.querySelector('input[id^="setgrid-weight-"][id$="-s1"]')
+      if (!box) return null
+      const set = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
+      box.focus(); set.call(box, ${JSON.stringify(fromTwo ? '22.5' : '20')}); box.dispatchEvent(new Event('input', { bubbles: true }))
+      return true })()`)
+    await wait(1200)
+    const after = await ev(`(() => {
+      const cue = [...document.querySelectorAll('[data-testid="calibration-cue"]')].find(c => /^Build up to set 1 at about |^Set 1 finds your weight/.test(c.textContent.trim()))
+      if (!cue) return null; let sec = cue
+      for (let i = 0; i < 20 && sec.parentElement; i++) { sec = sec.parentElement; if (sec.querySelector('input[id^="setgrid-weight-"]') && /main lift/i.test(sec.innerText)) break }
+      return { cue: cue.textContent.trim(), rows: sec.querySelectorAll('[data-testid="warmup-row"]').length } })()`)
+    check('19. a typed set 1 re-works the build-up and the cue names the rows then on screen (L3): one row "the empty bar first", none the plain set-1 line',
+      !!typed && (fromTwo ? after?.rows === 1 && /the empty bar first\./.test(after?.cue ?? '') : after?.rows === 0 && /^Set 1 finds your weight/.test(after?.cue ?? '')), { fromTwo, typed, after })
+    // Leave nothing behind: the typed set 1 is kept as a draft, and the next section stands on the same lift.
+    await ev(`(() => { const box = document.querySelector('input[id^="setgrid-weight-"][id$="-s1"]:focus') || document.activeElement
+      if (!box || box.tagName !== 'INPUT') return false
+      const set = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
+      set.call(box, ''); box.dispatchEvent(new Event('input', { bubbles: true })); box.blur(); return true })()`)
+    await wait(800)
+  } else check('19. fixture: the beginner\'s light lift builds up from the empty bar', false, light?.cue)
+}
+
+// A STOOD-DOWN CASE ON SCREEN (the lead's review of 3d32785, H2/H3/L3): the same seeded plan, with a running knee ease-off
+// laid over the profile (?kneeease=1). On the testing-week day whose ramp lift loads the knee, the ramp stands down: no
+// ramp words on that lift, the testing week's discounted weight (under the printed estimate), the usual build-up, and the
+// warm-up chip counting the rows drawn.
+console.log('\nWEEK 1 WITH A KNEE EASE-OFF RUNNING (stood down)\n')
+await send('Page.navigate', { url: `http://127.0.0.1:${port}/?tour=off#/tab/exercise` })
+await wait(3000)
+const kt = await ev(`window.__kneeRampTarget`)
+check('13. the fixture publishes a testing-week day whose ramp lift loads the knee', !!kt && !!kt.calibrationDate && kt.printedKg > 0, kt)
+if (kt) {
+  const readLift = `(() => {
+    const name = ${JSON.stringify(kt?.exercise ?? '')}
+    const leaf = [...document.querySelectorAll('*')].find(x => x.children.length === 0 && x.textContent.trim() === name)
+    if (!leaf) return null
+    let sec = leaf
+    for (let i = 0; i < 20 && sec.parentElement; i++) { sec = sec.parentElement; if (sec.querySelector('input[id^="setgrid-weight-"]')) break }
+    const head = sec.innerText.split(/START HERE/i)[0]
+    const cues = [...sec.querySelectorAll('[data-testid="calibration-cue"]')].map(c => c.textContent.trim())
+    const warm = [...sec.querySelectorAll('[data-testid="warmup-row"]')].map(r => { const i = r.querySelector('input[id^="setgrid-weight-"]'); return i ? Number(i.value || i.placeholder) : null })
+    sec.scrollIntoView({ block: 'start' })
+    return { cues, number: (head.match(/~?\\s*[\\d.]+\\s*kg/) || [''])[0], warm, badge: document.querySelector('[data-testid="warmup-badge"]')?.textContent ?? null } })()`
+  const openLift = `(() => { const name = ${JSON.stringify(kt?.exercise ?? '')}
+    const leaf = [...document.querySelectorAll('*')].find(x => x.children.length === 0 && x.textContent.trim() === name)
+    if (!leaf) return false; let p = leaf
+    for (let i = 0; i < 8 && p.parentElement; i++) { p = p.parentElement; if (p.tagName === 'BUTTON' || p.getAttribute('role') === 'button') { p.click(); return true } }
+    return false })()`
+  // The same day without the ease-off: the ramp, for the comparison.
+  await send('Page.navigate', { url: `http://127.0.0.1:${port}/?tour=off&today=${kt.calibrationDate}#/tab/exercise` })
+  await wait(4500)
+  let plain = await ev(readLift)
+  if (!plain || plain.warm.length === 0) { await ev(openLift); await wait(1500); plain = await ev(readLift) }
+  await send('Page.navigate', { url: `http://127.0.0.1:${port}/?tour=off&kneeease=1&today=${kt.calibrationDate}#/tab/exercise` })
+  await wait(4500)
+  let eased = await ev(readLift)
+  if (!eased || eased.warm.length === 0) { await ev(openLift); await wait(1500); eased = await ev(readLift) }
+  check('14. fixture: without the ease-off that lift carries the ramp\'s words and three rungs', !!plain && plain.cues.some(c => /^Build up to about /.test(c)) && plain.warm.filter(x => x != null).length === 3, plain)
+  check('15. with the knee eased, no ramp words on it (stood down, H2: the card\'s own question)', !!eased && !eased.cues.some(c => /Build up to|New block: build up/.test(c)), eased)
+  const pk = Number((plain?.number ?? '').match(/[\d.]+/)?.[0]), ek = Number((eased?.number ?? '').match(/[\d.]+/)?.[0])
+  check('16. its weight is the testing week\'s discount, under the printed estimate (never the estimate without its ramp)', pk > 0 && ek > 0 && ek < pk, { pk, ek })
+  const ew = (eased?.warm ?? []).filter(x => x != null)
+  check('17. its build-up is the usual one, every row under the weight it now shows', ew.every(k => k < ek) && ew.join() !== (plain?.warm ?? []).join(), { ew, ek })
+  const mins = b => Number((b ?? '').match(/~(\d+) min/)?.[1])
+  console.log('      badges', plain?.badge, '|', eased?.badge, '| rows', plain?.warm, eased?.warm)
+  check('18. the warm-up chip counts the rows drawn: one row fewer drawn, fewer minutes on the chip (measured: 9 to 8 on this fixture; L3)', mins(eased?.badge) > 0 && ew.length < (plain?.warm ?? []).length && mins(eased?.badge) < mins(plain?.badge), { plain: plain?.badge, eased: eased?.badge })
+  await shoot('calibration-ramp-stood-down')
 }
 finish()
