@@ -2,6 +2,45 @@
 
 Newest first. One line each.
 
+- [x] **BUILDER B5, BATCH 1, 12 DEC 2026: THE B4 FOLLOW-UPS (the lead's list under B4's re-review).** Branch
+  `claude/b5-batch1`. Every decision below is CSCS, mine, under the delegation; none is in the medical band.
+  **6. The 28-week hold after a deload.** WRONG: the hold read "last time" off the log, and after a deload that is the
+  deload's weight, so from 28 weeks every lift sat at about 70% for the rest of the pregnancy. NOW: the last LOADING
+  session's heaviest set (`deloadHoldAnchorKg`); with nothing readable, the lower of the plan's held number and the deload
+  read back up, never below the deload. Its line says "Back to the 95kg you lifted before your deload" (the hold's
+  "Same weight as last time" was false there). Basis: "no new heavier weight" means none heavier than she has lifted; a
+  deload is lighter on purpose, not her capacity. `test:progression-rules` §11 (5 checks; 5/5 mutations).
+  **7. A whole-block swap from 28 weeks.** WRONG: it climbed a step a loading week past the printed plan's hold. NOW: each
+  week from 28 weeks (the week's date read as generation reads it) is clamped to the week before, logged number or not;
+  the deload is still 70%. A second guard (no step) was measured redundant by mutation and taken out.
+  `test:block-swap-reach` §3 (4 checks; 3/3).
+  **8. "Too easy" for a lifter barred from catch-up** (beginner, flagged joint, "Other", pregnancy, level or injuries not
+  known). WRONG: the +10% find-your-weight session ("go up again while it's easy") was the one road that moved such a
+  lifter more than a step a session. NOW: one step and a normal session ("up a step to 102.5kg; still easy next time and it
+  goes up another"); the answer still always raises the weight. `tooEasyBarredStep`. `test:lift-effort` B5 (4; 3/3). NOT
+  checked: the rarer "still too easy after a search session" branch (a barred lifter is never given a search now).
+  **Cool-down.** "Other" (or an injuries list not read) leaves every stretch in (his "Other" changes no exercise either)
+  and holds each to a mild stretch, the pregnant version's own words; the Figure-4 gains a pregnant version on a bench.
+  `test:session-shape-rules` 4j2-4j4 (2/2 caught; removing the not-read guard crashes, recorded as a crash).
+  **The combat carry question (BACKLOG, B4's QA entry).** DECIDED: a fighter on a muscle or fat-loss goal carries on two
+  days a week at most; conditioning and functional keep the style's daily carry. Basis: a loaded carry earns its place
+  for a fighter (grip, trunk stiffness, the clinch) once or twice a week, the sport already taxes grip, and past two days
+  it takes a place the goal needs. The fat-loss track's own carry day counts toward the two. The scorer now flags a
+  third for combat (`carries_more_than_goal_needs` counts for combat plans are NOT comparable before today).
+  `COMBAT_CARRY_DAYS`, `test:lower-mains-alternate` 5h-5j (108 generated weeks; 3/3).
+  **One heart-rate zone definition.** WRONG, measured by reading every reader: the cardio card and Profile drew zones on
+  the reserve from a checked maximum; the summary, the live number, the coach's easy-ran-hard and the watch drew them on
+  a share of the age estimate stretched by any reading above it, so one beat could be zone 2 on the card and zone 3 on
+  the summary; and the card rounded zone edges while the summary rounded up (the new check found it). NOW: one scale
+  (`useZoneBasis`: the maximum a session peak earned, else 208 - 0.7 x age; the reserve with 3+ mornings) and one
+  function (`heart-series.ts zoneFloorBpm / zoneOf`) for all of them, the watch included (it is sent the resting rate);
+  no reader stretches the scale (a reading above the maximum is zone 5). DECIDED, mine, flagged: the reserve stays (the
+  rulebook's C-rules) and so reaches the summary, which said "tenths of an estimated top heart rate" under his 26 Nov
+  ruling; with a resting rate known it now says "between your resting heart rate of N and a top of M". Without one it
+  reads exactly as before. `test:session-shape-rules` 5h7-5h10, readers re-anchored in `test:heart-trends`,
+  `test:watch-workouts`, `test:recorded-activity`, `test:strap-live`, `test:watch-pauses` (8/8 mutations).
+  Why-sheet lines added or changed for all of the above. DEPLOYS: `chat-gemini` (why-sheet), a phone app and watch
+  rebuild (the watch's zones). NOT DONE: batch 2.
 - [x] **BUILDER U6 ON U5'S BRANCH, 12 DEC 2026: P (THE PAUSE REDESIGN) TAKEN OUT, AND THE LEAD'S TEN FIXES.**
   **P reverted** (the lead's decision): `plan-position.ts`, the owed testing sessions and the kept pause windows are gone
   (main's behaviour); the unapplied `plan_pauses` migration is deleted (nothing else used it); everything about pauses
