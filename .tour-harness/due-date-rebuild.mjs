@@ -111,6 +111,19 @@ await tap('[data-testid="due-date-retry"]')
 await until(async () => (await notice())?.state === 'done', 20000)
 check('C3. Try again rebuilds, and the plan holds no move her weeks rule out', (await notice())?.state === 'done' && lateAhead(await plan()).length === 0)
 
+console.log('\nD. A due date out of the reader\'s range is refused, said, and never kept (the lead\'s #13)')
+for (const [label, bad] of [['more than 42 weeks ahead', '2028-06-01'], ['in the past', '2026-01-05']]) {
+  await open('&persona=pregnant&due=2027-05-30')
+  const was = JSON.stringify(await plan())
+  await setDueOnProfile(bad)
+  await until(async () => /can't be used/.test((await ev(`document.querySelector('[data-testid="write-error"]')?.innerText ?? ''`)) ?? ''), 8000)
+  await wait(2500)
+  const err = await ev(`document.querySelector('[data-testid="write-error"]')?.innerText ?? ''`)
+  check(`D1. ${label}: the app says it can't be used`, /That due date can't be used: it needs to be after today and within 42 weeks/.test(err ?? ''), err)
+  check(`D2. ${label}: the saved due date is still the old one`, (await savedDue()) === '2027-05-30', await savedDue())
+  check(`D3. ${label}: no rebuild ran, the plan is as it was`, !['done', 'working'].includes((await notice())?.state) && JSON.stringify(await plan()) === was, (await notice())?.state)
+}
+
 check('Z. no page errors', pageErrors.length === 0, pageErrors)
 console.log(`\n${ran} checks ran.`)
 ws.close(); chrome.kill(); server.close()

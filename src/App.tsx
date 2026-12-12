@@ -3226,8 +3226,16 @@ function App() {
   /** Every change that may rebuild the plan comes through here: automatic ones run, the rest are offered. */
   const handlePlanInvalidated = (inv: PlanInvalidation) => {
     if (inv.automatic) {
-      void clearMistakenDueDatePause(inv)
-      void runAutomaticRebuild(inv)
+      const id = profile?.id
+      const previousDue = inv.previous?.due_date ?? null
+      void (async () => {
+        // #13: a refused due date (out of the reader's range) neither rebuilds nor lifts a pause; now that Profile's write
+        // has landed, the old date is written back over it.
+        const refusal = id ? await dueDateRefusal(inv.automatic?.due_date, id) : null
+        if (refusal && id) { refuseDueDate(id, previousDue, refusal); return }
+        void clearMistakenDueDatePause(inv)
+        void runAutomaticRebuild(inv)
+      })()
     } else setPlanInvalidation(inv)
   }
   /**
@@ -3686,8 +3694,37 @@ function App() {
   }
   if (profile?.id) setPlanPauseHandler(profile.id, handlePlanPause)
 
+  /**
+   * A DUE DATE IS CHECKED BEFORE THE APP TAKES IT (the lead's #13, 12 Dec 2026): Profile's save goes through the chat's
+   * own reader (due-date-ask.ts dueDateSaid), so the range is the chat's: after today, within 42 weeks. The sentence to
+   * say when it is refused, else null. Clearing it (null) is always allowed. Loaded on demand (the reader stays out of
+   * the first download).
+   */
+  const dueDateRefusal = async (due: string | null | undefined, id: string): Promise<string | null> => {
+    if (due == null) return null
+    const { dueDateSaid } = await import('@/lib/due-date-ask')
+    return dueDateSaid(`due ${due}`, getLocalDateString(getAppNow(id))) === due ? null : DUE_DATE_REBUILD_WORDS.refused
+  }
+  /** A refused due date is written back to what it was (Profile's own write was sent first), and said. */
+  const refuseDueDate = (id: string, previousDue: string | null, refusal: string) => {
+    setProfile(prev => (prev && prev.id === id ? { ...prev, due_date: previousDue } : prev))
+    updateProfileField(id, { due_date: previousDue }).catch(err => console.error('Putting the due date back after a refused one failed:', err))
+    setWriteError(refusal)
+  }
+
   const handleProfilePatched = (patch: Partial<UserProfile>) => {
     const previousKg = profile?.weight_kg ?? null
+    // #13: a new due date is mirrored only once the reader takes it; the rest of the patch goes on at once.
+    if (profile?.id && 'due_date' in patch && patch.due_date != null) {
+      const { due_date: due, ...rest } = patch
+      const id = profile.id
+      const previousDue = profile.due_date ?? null
+      patch = rest
+      void dueDateRefusal(due, id).then(refusal => {
+        if (refusal) refuseDueDate(id, previousDue, refusal)
+        else setProfile(prev => (prev && prev.id === id ? { ...prev, due_date: due } : prev))
+      })
+    }
     setProfile(prev => prev ? { ...prev, ...patch } : prev)
     if (patch.weight_kg != null && patch.weight_kg !== previousKg) void handleWeightLogged({ kg: patch.weight_kg, previousKg })
   }

@@ -15,4 +15,6 @@ export const DUE_DATE_REBUILD_WORDS = {
   offer: (date: string) => `Save your due date as ${date}? Your plan then follows your weeks, from today.`,
   saved: 'Due date saved',
   saveFailed: "I couldn't save your due date just now. Nothing has changed.",
+  /** #13 (the lead, 12 Dec 2026): a due date outside the chat reader's range (after today, within 42 weeks). */
+  refused: "That due date can't be used: it needs to be after today and within 42 weeks. Your due date hasn't changed.",
 }
