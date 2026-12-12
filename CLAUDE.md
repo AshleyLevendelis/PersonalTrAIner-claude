@@ -1828,7 +1828,11 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   rebuilds and the keep rules, session rebuild, session kind) and the add take the one hold context and end with ONE pass
   over the finished weeks (`late-pregnancy-hold.ts`, the core generation runs); after a deload the held weight is the
   card's anchor; "Too easy" from 28 weeks HOLDS ('hold') and every sentence says so. `test:block-swap-reach` §4,
-  `test:lift-effort` B5r-B5w
+  `test:lift-effort` B5r-B5w. **And (the lead's third review, B5d)**: no plan start, no hold change (never a guess); a
+  weight she set herself and a testing week's price are never the hold; the pass never rewrites a week before today's or
+  a day its road protects; the hold is per lift ON ITS DAY; after a deload a lift priced off the card takes the card's own
+  resume for its range (`resumeAfterDeloadFor`), capped at the anchor; generation dates its weeks as edits do
+  (`planWeekIsLate`, from `snapPlanStart`). `test:block-swap-reach` §5
 - **One quality cardio session when hard sport is light (batch 2 A, the rulebook's Decision 8)**: 2+ hard sport days a
   week, every cardio day is steady; 1, one interval day a full day clear of the class (never on, before or after it; none
   clear, steady); 0, the usual mix. It NARROWS the lead's 5 Dec "with a sport every cardio day is steady"; the cardio-days

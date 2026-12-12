@@ -2,6 +2,31 @@
 
 Newest first. One line each.
 
+- [x] **BUILDER B5d, 12 DEC 2026: THE LEAD'S THIRD REVIEW OF THE LATE-PREGNANCY HOLD (F1-F5).** Branch `claude/b5-batch2`.
+  CSCS mine under the delegation; no new wording anywhere. **F1** WRONG: session rebuild and session kind built the hold
+  with no plan start, and the fallback dated every earlier week as today, so at 30 weeks and plan week 10 "rebuild today"
+  held the whole plan at its first weeks' prices. NOW: `planCreatedAt` is a required field of both (and of the executor's
+  rebuild); every caller passes App's start; the fallback is deleted: no start, `latePregnancyHold` is null and nothing
+  changes. **F2** a `weight_set_by_user` row neither sets the hold nor is clamped (generation's coherence rule). **F3** a
+  calibration week records nothing, in the pass and in generation, so the testing week's find-your-weight price never
+  becomes the hold and the testing-week rewrite stands. **F4** after a deload, a lift priced off the card (swap, ban,
+  rebuild, add) was priced at the anchor raw (a 5-rep weight in a 12-14 slot); now the card's own road, one function
+  (`resumeAfterDeloadFor`, which `cardLoadFor` calls too) for the slot's range, then min with the anchor. **F5** generation
+  dated week n as now + (n-1) weeks while edits used the plan start; now one question (`planWeekIsLate`, from
+  `planWeekStartDate`), generation reading it from `snapPlanStart(now, base week)` or a rebuild's own start (a new
+  `planStartAt` argument), and plan-adaptations' due-date shift is deleted (it did the same job by moving the due date).
+  **The pass's reach**: it never rewrites a week before today's, and each road hands it its own rule (trained / in progress /
+  before the asked date / not regenerated / not the day rebuilt / not the swapped day). **DEVIATION FROM THE REVIEW, said**:
+  the hold is keyed by lift ON ITS DAY, not lift and rep range. Measured on test:block-swap-reach's plan, a novice
+  accessory's range climbs every week inside a block (11-13, 13-15, 15-17), so keyed by range every week was "first seen" and
+  the pass held nothing (its own 4i went red). The day keeps a light Thursday from pulling a heavy Monday down, which was
+  the review's point. **Two old checks re-anchored by F3**, deliberately: §3's "week 1 = week 2 = week 3" became "week 2 =
+  week 3" (week 1 is the testing week). New: `test:block-swap-reach` §5, 17 checks, 13 mutations, all caught (two only after
+  their checks were tightened: the rebuilt day's own price, and a past week that the mutation would clamp). NOT DONE /
+  named: session kind's F1 wiring has no check of its own (the same three lines as the rebuild's, which do); F4's card road
+  is resume-then-anchor as the review asked, which differs from the card only where the plan's own printed number beats the
+  resume on a NEW range (the card's `keptUp` branch); generation's snap is read off the base week, App's off week 1 (same
+  day names).
 - [x] **B5c: BATCH 2 REBASED ON R1-R5, 12 Dec 2026** (`claude/b5-batch2`). Rebase: BACKLOG conflict only (both kept).
   CLAUDE.md lines for A, B, C written (with the one late-pregnancy hold line). Gates: the 200 readers of batch 2's files and
   of CLAUDE.md, plus bundle, no-dead-code, functions-parse: 197 green; 3 red. (1) `test:coach-exam-fresh`: the coach changed
