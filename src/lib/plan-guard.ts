@@ -33,6 +33,7 @@
 
 import type { MesocycleWeek } from './types'
 import { sessionForDate, addDays, dayNameOf, type SessionMove } from './session-move'
+import { planDateOfOffset, pauseCreditBy } from './plan-position'
 
 export interface PlanDayRef {
   weekNumber: number
@@ -79,8 +80,10 @@ export function planWeeksOnDate(planCreatedAt: string | undefined, date: string,
   if (!planCreatedAt || totalWeeks <= 0) return totalWeeks > 0 ? [1] : []
   const start = new Date(planCreatedAt).getTime()
   if (date < localDateOf(planCreatedAt)) return []
+  // Less the whole weeks his ended pauses give back by this date (plan-position.ts), the same rule every reader uses.
+  const credit = pauseCreditBy(planCreatedAt, date) * DAY_MS
   const weekAt = (instant: number): number | null => {
-    const index = Math.floor(Math.max(0, Math.floor((instant - start) / DAY_MS)) / 7)
+    const index = Math.floor(Math.max(0, Math.floor((instant - start - credit) / DAY_MS)) / 7)
     return index >= totalWeeks ? null : index + 1
   }
   const weeks = [weekAt(new Date(`${date}T00:00:00`).getTime()), weekAt(new Date(`${date}T23:59:59`).getTime())]
@@ -127,9 +130,9 @@ export function planDaysInWindow(mesocycle: MesocycleWeek[], calendar: PlanCalen
  */
 export function planDayDate(planCreatedAt: string | undefined, weekNumber: number, dayName: string): string | null {
   if (!planCreatedAt) return null
-  const weekStart = addDays(localDateOf(planCreatedAt), (weekNumber - 1) * 7)
+  // HIS PAUSES ADDED BACK (plan-position.ts): the credit is in whole weeks, so each plan day keeps its weekday.
   for (let i = 0; i < 7; i++) {
-    const date = addDays(weekStart, i)
+    const date = planDateOfOffset(planCreatedAt, (weekNumber - 1) * 7 + i)
     if (dayNameOf(date) === dayName) return date
   }
   return null

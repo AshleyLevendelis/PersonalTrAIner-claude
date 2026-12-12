@@ -2537,6 +2537,15 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   rebuild. And from 28 weeks the near-copies of banned moves go too (renegade row, reverse Nordic, Cossack squat, one-leg
   calf raises, loaded rotation; CSCS mine), and face-down work says "Stop if your stomach domes down the middle".
   `test:pregnancy-rules` §12, `verify:pregnancy-audit`, `docs/audits/pregnancy-plan-audit-2026-11-22.md`
+- **A rebuild carries identity, never prescription; a pause never moves the plan (the lead's rulings of 11 Dec 2026, CSCS)**:
+  his earned weight carries only on a change of days, session length, goal, style, experience or an injury elsewhere (and
+  the plan update), converted across reps, never on a cause about load or where a load rule applies that week (NARROWS
+  his 11 Oct "logged weights carried through"); moved and placed sessions pass every hard stop; a stand-in remembers what
+  it replaced and goes when the reason ends; a failed read refuses every rebuild. A pause's whole weeks (rounded down) are
+  taken off every date-to-week reader (`plan-position.ts`), so he resumes in the week he paused in and nothing repeats; a
+  part-done testing week is owed on free days, nothing else is caught up; her due-date pause offers the postnatal
+  restart. `test:keep-identity`, `test:kept-day-stops`, `test:stand-ins`, `test:rebuild-guards`, `test:pause-resume`,
+  `verify:pause-resume`
 - **Plan pause: "Add a pause"**: Profile and the coach; while paused no session is due, nothing is missed, no workout
   reminder or cheerful nudge; meals carry on; resume is eased by the return-after-a-break rules. BUILT 15 Nov 2026,
   `test:plan-pause`, `verify:plan-pause`. Needs migration 20261114180000

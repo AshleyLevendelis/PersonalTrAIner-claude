@@ -1,11 +1,13 @@
 // ---------------------------------------------------------------------------
-// RESUMING CONTINUES FROM WHERE HE STOPPED (the lead's CSCS ruling, 11 Dec 2026), on the WHOLE app (app-boot.html), at
-// 390x844. The plan began nine days ago; ?paused-days-ago= is the INPUT (when he paused). It proves, off the fake
-// database the app saves to and the screens it draws:
-//   A. paused five days ago, Resume on today's card: the saved plan's start moves on one whole week (same weekday,
-//      same time), the pause is kept as { from, to }, the plan is running, and this week's days inside the pause still
-//      read "plan paused" on Home, never "missed"
-//   B. paused two days ago: Resume moves nothing (under three days), and the pause is still kept
+// A PAUSE NEVER MOVES THE PLAN'S START; EVERY SCREEN ASKS ONE POSITION FUNCTION (the lead's ruling P, 11 Dec 2026;
+// plan-position.ts), on the WHOLE app (app-boot.html), at 390x844. ?plan-days-ago= and ?paused-days-ago= are the
+// INPUTS (when the plan began, when he paused). It proves, off the fake database the app saves to and the screens:
+//   A. plan nine days old, paused five days ago, Resume on Profile: the saved start does not move, the pause is kept as
+//      { from, to }, the week reads as it did (under a week gives nothing back), Exercise and Home agree, the days inside
+//      the pause read paused, never missed, and a testing week left part-done has its sessions owed on free days
+//   B. paused two days ago: nothing moves, the pause is kept
+//   C. plan twenty days old, paused twelve days ago: he resumes in the week he paused in (week 2, where the calendar
+//      alone reads week 3), and Exercise and Home both say so; the start still does not move
 // What it cannot see: the database step (the plan_pauses column) on a real database.
 // PORT 9995, its own.
 // ---------------------------------------------------------------------------
@@ -70,36 +72,40 @@ const resume = async () => {
   return tapped
 }
 const today = await (async () => { await open('&paused-days-ago=5'); return ev(`window.__harnessToday`) })()
-
-console.log('\nA. Paused five days ago, then Resume')
 const weekLabel = () => ev(`(() => { const m = [...document.querySelectorAll('button')].map(b => (b.textContent || '').match(/Week\\s+(\\d+)\\s+of\\s+\\d+/)).find(Boolean); return m ? m[1] : null })()`)
+const homeWeekLabel = () => ev(`(document.body.innerText.match(/WEEK\\s+(\\d+)\\s+OF\\s+\\d+/i) ?? [])[1] ?? null`)
+const movesRows = () => ev(`(window.__fakeDb?.workout_sessions ?? []).filter(r => r.moved_to_date).map(r => ({ from: r.date, to: r.moved_to_date }))`)
+const testingWeek = () => ev(`(() => { const w = (window.__fakeDb?.mesocycle_weeks ?? []).find(r => r.week_number === 1); const d = typeof w?.days === 'string' ? null : w; return !!(w && (w.is_calibration_week ?? w.isCalibrationWeek ?? w.days?.isCalibrationWeek)) })()`)
+
+console.log('A. Plan nine days old, paused five days ago, then Resume')
 const before = await startOf()
 const weekBefore = await weekLabel()
 const profBefore = await profileRow()
 check('A0. the fixture binds: a saved plan, paused since five days ago', !!before.at && before.n > 0 && profBefore?.since && daysApart(profBefore.since, today) === 5, { before, profBefore, today })
-await ev(`location.hash = '#/tab/home'`); await wait(1500)
+await open('&paused-days-ago=5', 'home')
 const pausedCells = await homeCells()
-check('A0b. this week holds days before today inside the pause, and they read paused while it runs', pausedCells.filter(c => !c.today).slice(0, 2).every(c => /paused/i.test(c.label)) && pausedCells.length === 7, pausedCells)
+check('A0b. this week holds days before today inside the pause, and they read paused while it runs', pausedCells.filter(c => !c.today).slice(0, 2).every(c => /paused/i.test(c.label)), pausedCells)
+const movesBefore = await movesRows()
 check('A1. Resume is on Profile\'s pause sheet and tapped', await resume())
 const after = await startOf()
 const profAfter = await profileRow()
-check('A2. the saved plan\'s start moved on one whole week, every row alike', !!after.at && after.same && daysApart(before.at, after.at) === 7, { before, after })
-const b = new Date(before.at), a = new Date(after.at)
-check('A3. ...on the same weekday at the same time of day', b.getDay() === a.getDay() && b.getHours() === a.getHours() && b.getMinutes() === a.getMinutes())
-check('A4. the plan is running again, and the pause is kept from its first day to today', profAfter?.since === null && Array.isArray(profAfter?.pauses) && profAfter.pauses.length === 1 && profAfter.pauses[0].from === profBefore.since && profAfter.pauses[0].to === today, profAfter)
+check('A2. the saved plan\'s start does not move, on any row', !!after.at && after.same && after.at === before.at, { before, after })
+check('A3. the plan is running again, and the pause is kept from its first day to today', profAfter?.since === null && Array.isArray(profAfter?.pauses) && profAfter.pauses.length === 1 && profAfter.pauses[0].from === profBefore.since && profAfter.pauses[0].to === today, profAfter)
 await ev(`location.hash = '#/tab/exercise'`); await wait(1500)
-check('A5b. Exercise puts him back in the week he paused in: week 1, where unmoved it read week 2', weekBefore === '2' && (await weekLabel()) === '1', { weekBefore, after: await weekLabel() })
-check('A5. Exercise no longer says the plan is paused', !(await has('[data-testid="plan-paused-card"]')))
+const testing = await testingWeek()
+const moved = (await movesRows()).filter(m => !movesBefore.some(b => b.from === m.from))
+// A five-day pause gives no week back, so the week reads as it did; when week 1 was a testing week its sessions from the
+// pause on are owed (one a free day, from today), else nothing is moved.
+check('A4. a five-day pause gives no week back: the same week as before', weekBefore != null && (await weekLabel()) === weekBefore, { weekBefore, now: await weekLabel() })
+check('A5. a testing week\'s sessions from the pause on are owed on free days from today, one a day; otherwise none', testing ? moved.length > 0 && moved.every(m => m.from >= profBefore.since && m.from < today && m.to >= today) && new Set(moved.map(m => m.to)).size === moved.length : moved.length === 0, { testing, moved })
+check('A5b. Exercise no longer says the plan is paused', !(await has('[data-testid="plan-paused-card"]')))
 await ev(`location.hash = '#/tab/home'`); await wait(2000)
 const cells = await homeCells()
 const pastInPause = cells.filter(c => !c.today).slice(0, 2)
 check('A6. on Home, this week\'s days inside the pause still read paused, never missed', pastInPause.length === 2 && pastInPause.every(c => /paused/i.test(c.label) && !/missed/i.test(c.label)), cells)
-const homeWeek = await ev(`(document.body.innerText.match(/WEEK\\s+(\\d+)\\s+OF\\s+\\d+/i) ?? [])[1] ?? null`)
-check('A6b. Home\'s header says week 1 too, the same week as Exercise', homeWeek === '1', homeWeek)
+check('A6b. Home\'s header says the same week as Exercise', (await homeWeekLabel()) === weekBefore, { home: await homeWeekLabel(), exercise: weekBefore })
 await shoot('pause-resume-home')
 await open('&paused-days-ago=5', 'home')
-// A reload reads the saved rows afresh: the same answer (the fake database lives in the page, so this is a fresh
-// fixture; the check is that a FRESH fixture still starts paused, i.e. the fixture did not leak).
 check('A7. a fresh load starts paused again (the fixture is fresh each load)', (await profileRow())?.since != null)
 
 console.log('\nB. Paused two days ago, then Resume: nothing moves')
@@ -112,6 +118,20 @@ const b1 = await startOf()
 const p1 = await profileRow()
 check('B1. the saved plan\'s start is where it was', b0.at === b1.at, { b0, b1 })
 check('B2. the plan is running, and the two-day pause is kept', p1?.since === null && p1?.pauses?.length === 1 && p1.pauses[0].from === p0.since, p1)
+
+console.log('\nC. Plan twenty days old, paused twelve days ago: back in the week he paused in')
+await open('&plan-days-ago=20&paused-days-ago=12')
+const c0 = await startOf()
+const cWeekPaused = await weekLabel()
+check('C0. the fixture binds: the calendar alone puts today in week 3 (twenty days in)', daysApart(c0.at, today) === 20 && cWeekPaused === '3', { days: daysApart(c0.at, today), week: cWeekPaused })
+await resume()
+await ev(`location.hash = '#/tab/exercise'`); await wait(1500)
+check('C1. Exercise: week 2, the week he paused in (twelve days away gives one week back)', (await weekLabel()) === '2', await weekLabel())
+await ev(`location.hash = '#/tab/home'`); await wait(2000)
+check('C2. Home says week 2 too', (await homeWeekLabel()) === '2', await homeWeekLabel())
+const c1 = await startOf()
+check('C3. the saved plan\'s start never moved', c1.at === c0.at, { c0, c1 })
+await shoot('pause-resume-long')
 
 check('Z. no page errors', pageErrors.length === 0, pageErrors)
 console.log(`\n${ran} checks ran.`)

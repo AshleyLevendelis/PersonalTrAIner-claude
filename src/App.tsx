@@ -42,7 +42,10 @@ import { computeTargets, targetsToday, targetsByDate, getLatestWeightKg, getEffe
 import { useFatLossTrend } from '@/hooks/useFatLossTrend'
 import { readCalorieAdjustment, onMaintenanceBreak, adjustmentOnGoalChange, adjustmentOnRestart } from '@/lib/calorie-adjustment'
 import { describeGoalProximity, isGoalProximityDismissed, dismissGoalProximity } from '@/lib/goal-proximity'
-import { upsertDailyMetric } from '@/lib/daily-tracking'
+import { upsertDailyMetric, setSessionMove } from '@/lib/daily-tracking'
+import { addDays, dayNameOf } from '@/lib/session-move'
+import { planDayDate, shortDate } from '@/lib/plan-guard'
+import { dayHasSession } from '@/lib/day-verbs'
 import { currentAge, todayLocal } from '@/lib/body-units'
 import { isMissingColumnError } from '@/lib/missing-column'
 import { generateExercisePlan, generateMesocycle, MESOCYCLE_WEEK_LABELS } from '@/lib/exercise-plan'
@@ -70,7 +73,7 @@ import { type SwapScope } from '@/lib/mesocycle-edit'
 import { swapOnScreen } from '@/lib/screen-swap'
 import { banOnScreen, type BanOutcome } from '@/lib/screen-ban'
 import { checkAndRevertExpiredAdaptations, endAdaptationEarly, getActiveAdaptations, type PlanAdaptationRow } from '@/lib/plan-adaptations-store'
-import { loadPlanEditContext } from '@/lib/plan-edit-context'
+import { loadPlanEditContext, loggedOrClosedDates } from '@/lib/plan-edit-context'
 import { effectiveConstraints, constraintProfile } from '@/lib/effective-constraints'
 import { wontText } from '@/lib/fact-display'
 import { reconcileToStatedCeilings } from '@/lib/ceiling-reconcile'
@@ -90,7 +93,8 @@ import { DUE_DATE_REBUILD_WORDS } from '@/lib/due-date-words'
 import { planShape } from '@/lib/plan-shape'
 import { updateProfileField, savePlanPause, markProfileActive, saveMealsElsewhere, saveCalorieAdjustment } from '@/lib/profile-store'
 import { makeMealsElsewhereController } from '@/lib/coach-routes/meals-elsewhere'
-import { setPlanPausedSince, PAUSE_WORDS, setPlanPauseHandler, isPausedOn, setPlanPauseWindows, readPauseWindows, resumeShiftDays, shiftPlanStart } from '@/lib/plan-pause'
+import { setPlanPausedSince, PAUSE_WORDS, setPlanPauseHandler, isPausedOn, setPlanPauseWindows, readPauseWindows } from '@/lib/plan-pause'
+import { setPlanPausePeriods, planElapsedDays, planOwedOnResume } from '@/lib/plan-position'
 import { SignInScreen } from '@/components/SignInScreen'
 import { WelcomeScreen } from '@/components/WelcomeScreen'
 
@@ -3273,7 +3277,8 @@ function App() {
     let rebuiltOk = false
     setRebuilding(true)
     try {
-      const failed = await rebuildPlanFrom(profile, rebuildPreview?.seedKey, planInvalidation)
+      // THE POSTNATAL RESTART (the lead's ruling P): a fresh plan from week 1, never a rebuild of the pregnancy-era one.
+      const failed = planInvalidation?.restart ? await handleRestartPlan() : await rebuildPlanFrom(profile, rebuildPreview?.seedKey, planInvalidation)
       if (failed) {
         setWriteError(failed)
         return
@@ -3350,7 +3355,7 @@ function App() {
   const [rebuildPreview, setRebuildPreview] = useState<{ lines: string[]; seedKey: string } | null>(null)
   useEffect(() => {
     setRebuildPreview(null)
-    if (!planInvalidation || !profile?.id || mesocycle.length === 0) return
+    if (!planInvalidation || !profile?.id || mesocycle.length === 0 || planInvalidation.restart) return
     let cancelled = false
     const seedKey = `profile-rebuild:${profile.id}:${planInvalidation.title}:${getLocalDateString(getAppNow(profile.id))}`
     const createdAt = mesocycleCreatedAt ?? profile.created_at
@@ -3650,6 +3655,8 @@ function App() {
   const dueDatePause = profile?.id ? dueDatePauseSince(profile, getLocalDateString(getAppNow(profile.id))) : null
   if (profile?.id) setPlanPausedSince(profile.id, profile.plan_paused_since ?? dueDatePause, !!dueDatePause)
   if (profile?.id) setPlanPauseWindows(profile.id, profile.plan_pauses)
+  // ...and against the plan's start, where every date-to-week reader asks (plan-position.ts; the lead's ruling P).
+  if (profile?.id) setPlanPausePeriods(mesocycleCreatedAt ?? profile.created_at, readPauseWindows(profile.plan_pauses))
   // ...and saved as a real pause, once, so the phone's workout reminders (the server reads only the saved pause) stop.
   useEffect(() => {
     if (!profile?.id || !dueDatePause || profile.plan_paused_since) return
@@ -3665,45 +3672,77 @@ function App() {
    */
   const handlePlanPause = async (pause: boolean): Promise<string | null> => {
     if (!profile?.id) return "That can't be changed until your profile has loaded."
-    const since = pause ? getLocalDateString(getAppNow(profile.id)) : null
+    const id = profile.id
+    const since = pause ? getLocalDateString(getAppNow(id)) : null
     // RESUMING AFTER HER DUE DATE ENDS THE PREGNANCY SETTINGS (his ruling 22 Nov 2026, "A"): she starts again after her
     // postnatal check, so "Pregnant" and the due date come off first (or the due date would pause it again at once), and
-    // the plan offers its rebuild without the pregnancy rules, as unticking it on Profile does.
+    // the postnatal RESTART is offered (the lead's ruling P), never the pregnancy-era plan back.
     const endsPregnancy = !pause && !!dueDatePause
     const pregnancyOff: Partial<UserProfile> = { health_conditions: (profile.health_conditions ?? []).filter(c => c !== 'pregnancy'), due_date: null }
-    // RESUMING CONTINUES FROM WHERE HE STOPPED (the lead's CSCS ruling, 11 Dec 2026; plan-pause.ts resumeShiftDays):
-    // the plan's start moves on by the paused days in whole weeks, so the week he was in comes next, and the pause is
-    // kept so its days read paused, not missed. The start moves FIRST: if the pause then fails to end, it is put back.
-    const today = getLocalDateString(getAppNow(profile.id))
+    // RESUMING CONTINUES FROM WHERE HE STOPPED (the lead's ruling P, 11 Dec 2026; plan-position.ts). The start never
+    // moves: the pause is kept, and every reader of a date's plan week takes its whole weeks off. A testing week left
+    // part-done is OWED: its sessions go on free days first, then the pause ends (and they are put back if it cannot).
+    const today = getLocalDateString(getAppNow(id))
     const pausedFrom = pause ? null : (profile.plan_paused_since ?? dueDatePause)
-    const shiftDays = pause ? 0 : resumeShiftDays(pausedFrom, today)
     const planStart = mesocycleCreatedAt ?? null
-    const shiftedStart = shiftDays > 0 && planStart && mesocycle.length > 0 ? shiftPlanStart(planStart, shiftDays) : null
-    const pastPauses = pausedFrom && pausedFrom < today ? [...(profile.plan_pauses ?? []), { from: pausedFrom, to: today }] : undefined
-    if (shiftedStart) {
-      try { await saveMesocycle(profile.id, mesocycle, shiftedStart) } catch (err) {
-        console.error('Moving the plan on after a pause failed:', err)
-        return PAUSE_WORDS.shiftFailed
+    if (!pause && (!planStart || mesocycle.length === 0)) return PAUSE_WORDS.notLoaded
+    const pastPauses = pausedFrom && pausedFrom < today ? [...readPauseWindows(profile.plan_pauses), { from: pausedFrom, to: today }] : undefined
+    let owedMoves: { fromDate: string; toDate: string }[] = []
+    if (!pause && !endsPregnancy && pausedFrom && pastPauses && planStart) {
+      const totalWeeks = mesocycle.length
+      const weekAt = (date: string, periods: typeof pastPauses) => Math.min(Math.max(1, Math.floor(planElapsedDays(planStart, date, periods) / 7) + 1), totalWeeks)
+      const before = readPauseWindows(profile.plan_pauses)
+      const pausedWeek = weekAt(pausedFrom, before)
+      const landing = weekAt(today, pastPauses)
+      const week = mesocycle.find(w => w.week_number === pausedWeek)
+      if (landing > pausedWeek && week?.isCalibrationWeek && !week.is_deload) {
+        // What he did inside the pause, read now: a session he logged anyway is not owed. A read that fails refuses.
+        const done = await loggedOrClosedDates(id, pausedFrom, today)
+        if (!done) return PAUSE_WORDS.checkFailed
+        const context = await loadPlanEditContext(profile, mesocycle, planStart)
+        if (context.readFailed) return PAUSE_WORDS.checkFailed
+        const landingDates = Array.from({ length: 7 }, (_, i) => addDays(today, i)).filter(d => weekAt(d, pastPauses) === landing)
+        const landingWeek = mesocycle.find(w => w.week_number === landing)
+        const owed = planOwedOnResume({
+          pausedFrom, today,
+          pausedWeek: { isTesting: true, isDeload: !!week.is_deload, days: week.days.map(d => ({ date: planDayDate(planStart, pausedWeek, d.day) ?? '', dayName: d.day, hasSession: dayHasSession(d) })).filter(d => !!d.date) },
+          landingWeekDates: landingDates,
+          sessionOn: date => dayHasSession(landingWeek?.days.find(d => d.day === dayNameOf(date))),
+          done: date => done.has(date),
+          hardSportOn: date => (profile.concurrent_activities ?? []).some(a => a.intensity >= 0.7 && a.days.includes(dayNameOf(date))),
+          movedInto: new Set(context.calendar.moves.map(m => m.toDate)),
+        })
+        for (const o of owed) {
+          const ok = await setSessionMove(id, o.fromDate, o.toDate)
+          if (!ok) { await putBack(owedMoves); return PAUSE_WORDS.owedFailed }
+          owedMoves.push(o)
+        }
       }
     }
+    // Moves made for this resume, put back when the pause cannot end; a put-back that fails is said, never swallowed.
+    async function putBack(moves: { fromDate: string }[]): Promise<boolean> {
+      let ok = true
+      for (const m of moves) if (!(await setSessionMove(id, m.fromDate, null))) ok = false
+      return ok
+    }
+    const putBackOwed = async (): Promise<string | null> => (owedMoves.length > 0 && !(await putBack(owedMoves)) ? PAUSE_WORDS.owedNotPutBack : null)
     try {
-      if (endsPregnancy) await updateProfileField(profile.id, pregnancyOff)
+      if (endsPregnancy) await updateProfileField(id, pregnancyOff)
       const outcome = await savePlanPause(profile.id, since, pastPauses)
-      if (outcome === 'not-yet' && !endsPregnancy) {
-        if (shiftedStart && planStart) await saveMesocycle(profile.id, mesocycle, planStart).catch(() => undefined)
-        return PAUSE_WORDS.notLive
-      }
+      if (outcome === 'not-yet' && !endsPregnancy) { const said = await putBackOwed(); return said ?? PAUSE_WORDS.notLive }
     } catch (err) {
       console.error('Saving the plan pause failed:', err)
-      if (shiftedStart && planStart) await saveMesocycle(profile.id, mesocycle, planStart).catch(() => undefined)
-      return pause ? "Your plan didn't pause just now. Try again in a moment." : "Your plan didn't resume just now. Try again in a moment."
+      const said = await putBackOwed()
+      return said ?? (pause ? "Your plan didn't pause just now. Try again in a moment." : "Your plan didn't resume just now. Try again in a moment.")
     }
-    if (shiftedStart) setMesocycleCreatedAt(shiftedStart)
     const pausesPatch: Partial<UserProfile> = pastPauses ? { plan_pauses: pastPauses } : {}
+    if (owedMoves.length > 0) {
+      setLogsVersion(v => v + 1)
+      setAdaptationMessages(prev => [...prev, { text: PAUSE_WORDS.owed(owedMoves.map(m => shortDate(m.toDate))) }])
+    }
     if (endsPregnancy) {
-      const invalidation = detectPlanInvalidation(profile, pregnancyOff)
       handleProfilePatched({ ...pregnancyOff, ...pausesPatch, plan_paused_since: since })
-      if (invalidation) setPlanInvalidation(invalidation)
+      setPlanInvalidation({ field: 'health_conditions', title: PAUSE_WORDS.restartTitle, detail: PAUSE_WORDS.restartDetail, restart: true })
       return null
     }
     handleProfilePatched({ ...pausesPatch, plan_paused_since: since })

@@ -2,6 +2,96 @@
 
 Newest first. One line each.
 
+- [x] **THE LEAD'S REVIEW OF bec6c52, 11-12 DEC 2026 (Builder U5): rebuilds carry identity, kept days pass the hard stops, stand-ins come back, the pause never moves the plan.**
+  **What was wrong** (an independent review of the keep-his-lifts and due-date work; the rulings are the lead's, CSCS):
+  - K1 (HIGH): the keep pass restored his whole old row (weights, reps, effort, rest) on a day whose shape had not
+    changed. That undid the ceiling re-price (the reconcile then looped and its message was wrong), the late-pregnancy
+    weight hold and effort cap, a health condition's RPE cap, a knee's lighter start and a corrected known lift. FOUND ON
+    THE WAY: the rebuild road's own carry (`carryHerChoices`, from his 11 Oct run-5 ruling "logged weights carried
+    through") also carried earned plan weights on EVERY cause, so the same undoing happened on rebuilds with no keep pass.
+  - K2: a session he moved (still owed) or placed himself was kept by every rebuild without any hard-stop check.
+  - K3: a lift that stood in for his (pregnancy, injury, kit) stayed for ever: nothing remembered whose place it took.
+    The kit-gained card promised "to use what you have", which the keep pass (only what is impossible changes) never did.
+  - K4: the kit, ceiling and injury roads built every week against the plain profile, ignoring a running ease-off; and
+    generation dated a rebuild's weeks from TODAY while the keep pass and swap advice dated them from the plan's start.
+  - R3: a failed read (what he has trained) was planned on by every road but the plan update. R5: the automatic due-date
+    rebuild did not pass today as its first date. U1: two due dates in a row could both write; the Undo ignored a set
+    logged since and never settled a mixed day. D1: a past due date entered by mistake and corrected left its pause on.
+
+  **What changed**
+  - K1: his earned weight carries ONLY on a change of days or session length, or the plan update (`rebuildLoadCarries`,
+    `KeepOptions.loadCarries`, `PlanEditContext.loadCarries`), and only where no load rule reaches the lift that week
+    (`loadRuleApplies`: deload, testing week, any health condition or pregnancy, a flagged joint, a ceiling that would
+    clamp). On every other cause the fresh weights stand. The same-session restore keeps HIS ORDER and swaps, never his
+    rows, except on a load-neutral road with no load rule (so the plan update's "no card that does nothing" holds).
+  - K2: `stopsOnKeptDays` (keep-his-lifts.ts), called by the one rebuild road on both of its returns: a move ruled out on
+    an owed or placed day is replaced by the first swap candidate that passes `hardStops`, with the day's own tail (no
+    week-balance pass, as a reorder). Placed sessions are now kept by the road itself; the plan update keeps the road's
+    day. The card: "Your session moved to X stays there, with A in place of B, which your plan now rules out" and "Your
+    own session on X stays, with ...".
+  - K3: `Exercise.stands_in_for {name, reason}`, stamped by the keep pass, the kept-day stops and the pregnancy Undo, and
+    carried wherever the keep pass moves a lift. `bringBackStandIns` (one function) runs in the keep pass, the kept-day
+    stops and the ease-off ending road (ended early or expired). The pregnancy-off and due-date causes carry the
+    previous settings (`PlanInvalidation.previous`), so generation-made stand-ins (unstamped) come back through `before`
+    as a cleared injury's do. Kit card: "your exercises stay, and any that stood in for kit you did not have go back to
+    the one they replaced".
+  - K4: kit, ceiling and injury roads pass `profileForWeeks`. `rebuildAgainstProfile` generates against her due date
+    moved by (today minus the plan start), so every pregnancy rule generation applies judges each week on its real date,
+    the one test (`lateExerciseSwapsApply`) the keep pass and swap advice read. exercise-plan.ts (B4's) untouched.
+  - R3: `rebuildAgainstProfile` throws `REBUILD_READ_FAILED` on `context.readFailed`; every road goes through it, and
+    Profile's rebuild and the automatic one refuse before rebuilding. R5: `fromDate: today`. U1: a token per automatic
+    rebuild, the latest wins and an earlier result is discarded unwritten; the Undo refuses on a failed read or a trained
+    changed day (`changedPlanDays`), and a mixed day goes through `settleWeek`. D1: `clearMistakenDueDatePause`.
+
+  **Decided by whom**: K1-K4, R3, R5, U1, D1 are the lead's rulings (CSCS), 11 Dec 2026. Mine: the road's own carry
+  obeys K1 too (it narrows his 11 Oct "logged weights carried through" to load-neutral causes; told to the lead to
+  confirm with him); no week-balance pass on a kept day; the kit-card wording.
+
+  **CSCS review**: (1) the training effect: a rebuild about load now prescribes from the rules that set load on purpose,
+  not from yesterday's number. (2) what it takes away: on an injury, kit or ceiling rebuild he loses earned weight the
+  first session; the calibration and progression rules find it again within a session or two, the safe side. (3)
+  fundamentals: patterns, overload and specificity unchanged; recovery gains (holds and caps now hold). (4) no floor or
+  ceiling is redefined; the ceiling is now honoured where it was undone. (5) inside scope.
+
+  **Verified**: test:keep-identity 28 checks, 14/14 mutations; test:kept-day-stops 25, 10/11 (the 11th showed a marker
+  was inert: deleted); test:stand-ins 24, 12/12 (two only after the fixture was made to bind); test:rebuild-guards 22,
+  14/15 (the miss is equivalent: past days are already protected, so "from today" is the default). Re-anchored without
+  changing what they hold: test:rebuild-keeps-lifts, test:rebuild-honours (a weight check now names its cause and gains
+  its contrast), test:rebuild-offer (the kit card), test:due-date-rebuild. 76 derived gates run.
+  **Not verified**: a real phone; the browser drivers for the Undo-after-a-set and two-dates-in-a-row paths (App source
+  checks only). **Not done**: nothing named by the review; the browser cases for an Undo after a logged set and two due dates in a row are source-checked only.
+
+  **K1 WIDENED THE SAME DAY (the lead, CSCS, "to keep his 11 Oct ruling as wide as is safe")**: a change of goal, style or
+  experience carries his earned weight too, converted across the new rep range through the estimated max
+  (`earnedMainKg`), and an injury carries it for every lift that does not load that joint. It never carries on a cause
+  ABOUT load (a ceiling, the due date or pregnancy, a health condition, a corrected known lift) or where a load rule
+  applies that week. This NARROWS HIS 11 OCT RULING ("logged weights carried through") FOR LOAD-RELATED CAUSES ONLY.
+  `test:keep-identity` 30 checks, 15/15 mutations.
+
+  **P, THE PAUSE (the lead's design ruling, approved before the build)**: the start-shift (whole weeks rounded UP) rewound
+  into earlier weeks (a deload or testing week twice), had no upper bound, broke block date ranges and history, and
+  ignored moves and missed marks. Now the start NEVER moves: `plan-position.ts` is the one date-to-plan-position rule.
+  `getActiveMesocycleWeek`, `planDayDate` and `planWeeksOnDate` subtract each ended pause's CREDIT, its span in whole
+  weeks rounded DOWN (never more than he was away; 0 under a week, which covers "under 3 days changes nothing"), so he
+  resumes in the week he paused in when the weekday allows, else the next week's weekday, and never before the day he
+  paused. Every reader (block review, beat-target, load suggestions, weeks-on-plan, moves, missed marks, the week strips)
+  agrees because they all go through those three. App registers the pauses by plan start; the live week re-stamps on
+  resume (`planPauseKey`). A TESTING WEEK LEFT PART-DONE IS OWED (`planOwedOnResume`): its sessions from the pause on, not
+  done, move one per free day of the week he resumes in, never two in a day, never the day before a hard session of his
+  sport when another day is free; a loading week and a deload owe nothing. BASIS (the lead's CSCS, rulebook T13): never
+  catch-up sessions, because the return-after-a-break easing handles a missed loading week; the testing week is the one
+  exception, because every later weight is built on its numbers. The moves are written before the pause ends and put back
+  if it cannot (a failed put-back is said). Before the migration it says "not switched on yet" and changes nothing. With
+  the plan not loaded, a resume refuses. Her due-date pause, resumed, offers the POSTNATAL RESTART (a fresh plan from
+  week 1 with a testing week, without the pregnancy settings), never the pregnancy-era plan back.
+  `test:pause-resume` 36 checks, 17/17 mutations (one only after a missed-before-the-pause case was added);
+  `verify:pause-resume` 19 checks, 3/3 mutations (case C: twenty days in, paused twelve, back in week 2 on Exercise and
+  Home, where the calendar alone reads week 3). FOUND ON THE WAY: a plan day whose plain date falls inside a pause was
+  dated inside it; it is now dated the day he actually meets it (after the pause).
+
+  **D1's input**: Profile's due-date box takes the chat's range (tomorrow to 42 weeks), the lead's permission for those two
+  attributes of ProfileScreen.tsx (B4's file) and nothing else; checked against the chat's own reader.
+
 - [x] **SAFETY FIX TO "A REBUILD KEEPS HIS EXERCISES", 11 DEC 2026 (Builder U5, found by me building the due-date
   rebuild).** The keep pass asked only the exercise pool whether a lift was still his to do, and the pool does not hold
   the late-pregnancy swaps: generation applies those per block, by the block's dates (from 28 weeks, or with no due

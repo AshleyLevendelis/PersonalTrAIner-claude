@@ -136,3 +136,30 @@ export async function loadPlanEditContext(
     readFailed,
   }
 }
+
+/**
+ * THE DATES IN [from, to) HE TRAINED ON OR CLOSED (finished, missed, rested, swapped), read now. Null when the read
+ * fails, so a caller refuses rather than guesses (the lead's ruling P: a testing session he logged during a pause is
+ * not owed, and one the app cannot read is never assumed either way).
+ */
+export async function loggedOrClosedDates(profileId: string, from: string, to: string): Promise<Set<string> | null> {
+  try {
+    const out = new Set<string>()
+    const sessions = await supabase.from('workout_sessions').select('id, date, marked_missed, deliberate_rest, swapped_for_activity').eq('profile_id', profileId).gte('date', from).lt('date', to)
+    if (sessions.error) return null
+    const rows = (sessions.data ?? []) as (SessionFlags & { id: string })[]
+    for (const r of rows) if (r.marked_missed || r.deliberate_rest || r.swapped_for_activity) out.add(r.date)
+    const ids = rows.map(r => r.id).filter(Boolean)
+    if (ids.length > 0) {
+      const logs = await supabase.from('exercise_set_logs').select('session_id').in('session_id', ids)
+      if (logs.error) return null
+      const dateOf = new Map(rows.map(r => [r.id, r.date]))
+      for (const l of (logs.data ?? []) as { session_id: string }[]) { const d = dateOf.get(l.session_id); if (d) out.add(d) }
+    }
+    // What this phone holds and has not sent yet counts too: a set logged ten seconds ago is a set logged.
+    for (let d = from; d < to; d = addDays(d, 1)) { try { if (getLocalSetsForDate(profileId, d).rows.length > 0) out.add(d) } catch { /* no local store */ } }
+    return out
+  } catch {
+    return null
+  }
+}

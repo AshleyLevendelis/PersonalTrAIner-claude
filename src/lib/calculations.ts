@@ -1,3 +1,4 @@
+import { pauseCreditBy } from './plan-position'
 import type { ActivityLevel, FitnessGoal } from './types'
 
 export function calculateCalories(protein: number, carbs: number, fat: number): number {
@@ -57,7 +58,10 @@ export function getActiveMesocycleWeek(planCreatedAt: string | undefined, now?: 
   // Each local date as a UTC midnight, so the difference is whole days however the clocks moved.
   const startDay = Date.UTC(start.getFullYear(), start.getMonth(), start.getDate())
   const currentDay = Date.UTC(current.getFullYear(), current.getMonth(), current.getDate())
-  const elapsedDays = Math.round((currentDay - startDay) / (1000 * 60 * 60 * 24))
+  // HIS PAUSES (the lead's ruling P, 11 Dec 2026; plan-position.ts): the whole weeks each ended pause gives back do not
+  // count, so he resumes in the week he paused in and nothing he did repeats. The start itself never moves.
+  const currentDate = `${current.getFullYear()}-${String(current.getMonth() + 1).padStart(2, '0')}-${String(current.getDate()).padStart(2, '0')}`
+  const elapsedDays = Math.round((currentDay - startDay) / (1000 * 60 * 60 * 24)) - pauseCreditBy(planCreatedAt, currentDate)
   const weeks = Math.max(1, totalWeeks)
   const weekIndex = Math.min(Math.max(0, Math.floor(elapsedDays / 7)), weeks - 1)
   return weekIndex + 1

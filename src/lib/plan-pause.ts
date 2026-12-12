@@ -10,7 +10,6 @@
 // ---------------------------------------------------------------------------
 
 import { shortDate } from './day-labels'
-import { daysBetween } from './session-move'
 
 /** A pause that has ended: `from` its first day, `to` the day he resumed (the first day the plan ran again). */
 export interface PauseWindow { from: string; to: string }
@@ -76,30 +75,11 @@ export function isPausedOn(date: string, since: string | null | undefined, past:
 }
 
 /**
- * RESUMING CONTINUES FROM WHERE HE STOPPED (the lead's CSCS ruling, 11 Dec 2026). The plan's clock ran on while it was
- * paused: paused on day 1 and resumed on day 12, he landed in week 2 with the testing week never done. On resume the
- * plan's start moves on by the paused days, so the week he was in comes next.
- *
- * IN WHOLE WEEKS, ROUNDED UP. The plan's days are named by weekday, so a move that is not a whole number of weeks
- * would put two of one weekday into a plan week (the same Monday session twice) and none of another. Rounded up, no
- * session of the week he was in is lost; up to six days of it come round again, which after a break of three days or
- * more is the right way back (the first session back is still eased by the return-after-a-break rules, which read
- * his last logged session). A pause under three days moves nothing: the plan simply carries on.
+ * RESUMING CONTINUES FROM WHERE HE STOPPED (the lead's ruling P, 11 Dec 2026). The plan's start never moves on a pause:
+ * each ended pause is kept (plan_pauses) and every reader of a date's plan position subtracts its whole weeks
+ * (plan-position.ts), so he resumes in the week he paused in, nothing he did repeats, and a testing week left part-done
+ * is owed (planOwedOnResume), never skipped.
  */
-export const PAUSE_SHIFT_MIN_DAYS = 3
-export function resumeShiftDays(since: string | null | undefined, resumeDate: string): number {
-  if (!since) return 0
-  const paused = daysBetween(since, resumeDate)
-  if (!(paused >= PAUSE_SHIFT_MIN_DAYS)) return 0
-  return Math.ceil(paused / 7) * 7
-}
-/** The plan's start moved on by `days`, at the same local time of day (so its weekday never changes). */
-export function shiftPlanStart(createdAt: string, days: number): string {
-  const d = new Date(createdAt)
-  if (Number.isNaN(d.getTime()) || days === 0) return createdAt
-  d.setDate(d.getDate() + days)
-  return d.toISOString()
-}
 
 /** The app's words about a pause. */
 export const PAUSE_WORDS = {
@@ -114,7 +94,15 @@ export const PAUSE_WORDS = {
   notLive: "Pausing isn't switched on yet.",
   done: 'Your plan is paused. Nothing is due and I won\'t send workout reminders until you resume. Meals carry on.',
   resumed: 'Welcome back. Your plan is running again. If you\'ve been away 10 days or more, your first session back is eased in.',
-  shiftFailed: "Your plan didn't resume just now: its dates couldn't be moved on. Try again in a moment.",
+  notLoaded: "Your plan hasn't loaded yet, so it can't resume just now. Try again in a moment.",
+  // A TESTING WEEK IS NEVER SKIPPED (plan-position.ts planOwedOnResume): its sessions left are put on free days.
+  owed: (when: string[]) => `Your testing week isn't finished, so ${when.length === 1 ? `its session left is on ${when[0]}` : `its ${when.length} sessions left are on ${when.slice(0, -1).join(', ')} and ${when[when.length - 1]}`}.`,
+  owedFailed: "Your plan didn't resume just now: your testing week's sessions couldn't be put on new days. Try again in a moment.",
+  owedNotPutBack: "Your testing week's sessions were put on new days, but your plan didn't resume, and they couldn't be put back. Check this week's days, or try resuming again.",
+  checkFailed: "Your plan didn't resume just now: what you've trained couldn't be checked. Try again in a moment.",
+  // AFTER HER DUE DATE (the lead's ruling P): the postnatal restart, never the pregnancy-era plan back.
+  restartTitle: 'Start your plan again from week 1?',
+  restartDetail: 'A fresh plan with a testing week to find your weights again, built without the pregnancy settings. Everything you have already logged stays exactly as it is.',
   offerPause: 'Pause your plan from today? Nothing will be due or count as missed, and no workout reminders until you resume.',
   offerResume: 'Start your plan again from today? If you\'ve been away 10 days or more, your first session back is eased in.',
   unchanged: 'Your meals, history and settings stay as they are.',

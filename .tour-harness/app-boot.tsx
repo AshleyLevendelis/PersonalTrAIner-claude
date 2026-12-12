@@ -48,7 +48,9 @@ const PLAN_TODAY = new URLSearchParams(location.search).has('plan-today')
 // a returning phone reads), his 16 Nov 2026 calendar. verify:live-test-nov14 section D.
 const PLAN_SUNDAY = new URLSearchParams(location.search).has('plan-sunday')
 const sundayBefore = (() => { const d = new Date(anchorNowMs()); d.setDate(d.getDate() - d.getDay()); d.setHours(20, 0, 0, 0); return d })()
-const created = PLAN_SUNDAY ? sundayBefore.toISOString() : new Date(anchorNowMs() - (PLAN_TODAY ? 0 : 9) * 86400000).toISOString()
+// ?plan-days-ago=N: the plan began N days ago (an INPUT, the pause driver's long-pause case); 9 when absent.
+const PLAN_DAYS_AGO = new URLSearchParams(location.search).has('plan-days-ago') ? Number(new URLSearchParams(location.search).get('plan-days-ago')) : 9
+const created = PLAN_SUNDAY ? sundayBefore.toISOString() : new Date(anchorNowMs() - (PLAN_TODAY ? 0 : PLAN_DAYS_AGO) * 86400000).toISOString()
 const TRAIN_TODAY = new URLSearchParams(location.search).has('session-day')
 // ?cardio-day: he trains Sunday, Monday, Wednesday and Friday and asked for two cardio days a week (INPUTS: Profile's
 // days and "Cardio days a week"); the generator then decides which days are cardio. verify:watch-workouts reads the

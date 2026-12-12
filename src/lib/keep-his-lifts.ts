@@ -297,7 +297,7 @@ export async function keepHisLifts(
  * WHY A HARD STOP RULES A LIFT OUT FOR HIM, for a stand-in's provenance (K3): her pregnancy weeks, his never-again list,
  * an injury or running ease-off (it is back in his pool without them), his kit (back with a full gym), else his level.
  */
-export function standInReason(weeks: readonly MesocycleWeek[], opts: Pick<KeepOptions, 'exclusions' | 'planCreatedAt'>): (profile: UserProfile, weekNumber: number, name: string) => StandInReason {
+function standInReason(weeks: readonly MesocycleWeek[], opts: Pick<KeepOptions, 'exclusions' | 'planCreatedAt'>): (profile: UserProfile, weekNumber: number, name: string) => StandInReason {
   const inPool = (p: UserProfile, name: string) => getConstrainedPool(p, opts.exclusions, { skipStyle: true }).some(e => lower(e.name) === lower(name))
   return (profile, weekNumber, name) => {
     if (pregnancyBans(profile, weeks, opts.planCreatedAt)(weekNumber, name)) return 'pregnancy'

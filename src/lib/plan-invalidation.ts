@@ -132,6 +132,12 @@ export interface PlanInvalidation {
    * moves later, lets the work her old weeks ruled out come back (keep-his-lifts.ts `before`), as a cleared injury does.
    */
   previous?: Pick<UserProfile, 'health_conditions' | 'due_date'>
+  /**
+   * THE POSTNATAL RESTART (the lead's ruling P, 11 Dec 2026): resuming after her due date offers a fresh plan from week 1
+   * with a testing week, built without the pregnancy settings, never the pregnancy-era plan back. Apply starts it again
+   * (App handleRestartPlan) instead of rebuilding from this week.
+   */
+  restart?: boolean
 }
 
 /**
