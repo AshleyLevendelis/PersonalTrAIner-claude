@@ -4,6 +4,7 @@ import type {
   FatigueCost, MesocycleMovementPattern, EquipmentAccess, TrainingStyle,
   ConstraintTrace, ConstraintTraceEntry, PlanResult, TrainingExperience,
 } from './types'
+import { withinHardDayBudget } from './hard-days'
 import { getAppNow, getLocalDateString } from './dev-clock'
 import { EXERCISE_DATABASE, INJURED_JOINTS, getMovementFamily, isGenuineDuplicate, getVolumeRole, muscleGroupsOf, meetsCapabilityRequirement, getExerciseId, contraindicatedJoints, isContraindicatedFor, isIndicatedFor, isRehabOnly, warmupSuitsDay, dayLiftPatterns, isPulseRaiser, isBandEquipped, isBallisticMovement, jointListDisplay, NEAREST_PATTERN_FALLBACK, EXPLOSIVE_PREP_GROUPS, type ExerciseEntry, type MovementPattern, type AngleVector, type VolumeRole, type MuscleGroup, getExerciseEntry } from './exercise-db'
 import {
@@ -11068,6 +11069,9 @@ export function generateMesocycle(
       if (!isStartingOut(profile)) {
         const withCardio = withCardioDays(days, profile, w, blockIndex, isDeload)
         days.splice(0, days.length, ...withCardio)
+        // THE WEEK'S HARD DAYS (hard-days.ts, B5, the rulebook's C6): at most three, never two in a row; only the hard
+        // cardio and conditioning the app added is eased, never his lifting or his sport. Last, after every session exists.
+        days.splice(0, days.length, ...withinHardDayBudget(days, profile.concurrent_activities, isDeload))
       }
       const runNote = runningWeekNote(days)
       weeks.push({

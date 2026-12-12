@@ -19,6 +19,7 @@
 //     plan's session route puts a session on a day with no lifting (pending-action-executor.ts, executeCardioSession).
 //   - Each session carries its one-line reason.
 // ---------------------------------------------------------------------------
+import { HARD_DAYS_A_WEEK } from '@/lib/hard-days'
 import type { MesocycleWeek, UserProfile } from '@/lib/types'
 import { activityCountsAsLoad, activityDays } from '@/lib/concurrent-activity'
 import { cardioDaysForSport } from '@/lib/cardio-days-advice'
@@ -99,8 +100,11 @@ export function conditioningWeekFor(profile: P, shape: WeekDayShape[], sportSaid
       picked.push(d)
     })
     if (noHardBecause === null) {
-      // ONE hard session: never a third hard day in a row (the day before is a hard day and the one before that too).
-      const hd = ranked.filter(d => !picked.includes(d)).find(d => !(hardDay(at(idx(d) - 1)) && hardDay(at(idx(d) - 2))))
+      // ONE hard session, NEVER NEXT TO A HARD DAY and never a fourth hard day (B5, 12 Dec 2026, the rulebook's C6 his 11
+      // Dec approval brought in, one rule with the plan's hard-days.ts: it had only refused a third hard day in a row, so
+      // the session could sit the day after a class). The next day is already clear (`free`).
+      const hardInWeek = WEEK_DAYS.filter(hardDay).length
+      const hd = hardInWeek >= HARD_DAYS_A_WEEK ? undefined : ranked.filter(d => !picked.includes(d)).find(d => !hardDay(at(idx(d) - 1)))
       if (hd) {
         const combat = COMBAT.test(sport)
         const rounds = combat ? { rounds: 5, workSeconds: 180, restSeconds: 60 } : { rounds: 6, workSeconds: 120, restSeconds: 60 }

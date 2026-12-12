@@ -23,6 +23,7 @@
 // ---------------------------------------------------------------------------
 import type { UserProfile } from '@/lib/types'
 import { cardioDaysFrom, cardioDaysRequested, sportSessionsAWeek } from '@/lib/cardio-days'
+import { hardSportDays } from '@/lib/hard-days'
 import { activityCountsAsLoad } from '@/lib/concurrent-activity'
 import { hasHealthCondition } from '@/lib/health-conditions'
 
@@ -65,7 +66,8 @@ export function recommendCardioDays(profile: AdviceProfile): CardioDaysAdvice {
     trainingDays,
     sportSessions,
     sportNames: (profile.concurrent_activities ?? []).filter(activityCountsAsLoad).map(a => a.name),
-    intervalsAllowed: sportSessions === 0,
+    // THE PLAN'S OWN RULE (cardio-days.ts, B5): one interval day is allowed with no more than one hard sport day a week.
+    intervalsAllowed: hardSportDays(profile.concurrent_activities).size <= 1,
     runningGoal,
   }
 }
