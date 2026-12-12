@@ -91,7 +91,9 @@ const today = await ev(`(() => ({
   rows: document.querySelectorAll('[data-testid="warmup-row"]').length,
 }))()`)
 check('1. today\'s card has no tappable ramp strip — the ruling removed it', today.strip === 0, today)
-check('2. ...and the build-up is there as rows instead', today.rows >= 3, today)
+// RE-ANCHORED 12 Dec 2026: a moderate main lift (7-12 reps) builds up in TWO rows (the lead's ruling, 11 Dec 2026: three
+// only before sets of 5 or fewer), and this fixture's lift is moderate. Two rows still prove rows, not a strip.
+check('2. ...and the build-up is there as rows instead', today.rows >= 2, today)
 
 // ---- 2. THE PROGRAM SURFACE: the strip, and nothing to tap ----------------
 // NOT pinned to the ramped day. The point of this half is a day that is NOT

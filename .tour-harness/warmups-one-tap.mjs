@@ -14,7 +14,9 @@ const warmRows = () => ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r =
 const workingRows = () => ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => !r.is_warmup).length`)
 const allButton = () => ev(`document.querySelector('[data-testid="log-all-warmups"]')?.textContent.trim() ?? null`)
 
-await go('&session-day=1')
+// ?strength-week (12 Dec 2026): week 9, where today's squat is sets of 4-6, so it builds up in THREE rows (the lead's
+// ruling, 11 Dec 2026: two before 7-12 reps, three before 5 or fewer). Three are needed for "all" and "the rest" to differ.
+await go('&session-day=1&strength-week=1')
 check('1. the app is up', (await until(() => ev(`!!document.querySelector('[data-testid="home-so-far"]')`), v => v === true, 120)) === true)
 await wait(1500)
 if (await ev(`!!(${btn('/^Not now$/')})`)) { await clickAt(btn('/^Not now$/')); await wait(500) }

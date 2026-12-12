@@ -308,7 +308,10 @@ await shoot('bodyweight-card-states-its-load')
 console.log('\n  and a loaded card is unaffected')
 const loadedRowName = await ev(`(() => {
   const rows = [...document.querySelectorAll('[data-exercise-name]')]
-  const loadedRow = rows.find(r => /~\\s*[\\d.]+\\s*kg/i.test(r.innerText || ''))
+  // A ROW THAT LOADS PLATES (12 Dec 2026), by the app's own rule: the first weighted row became a cable row, and a
+  // cable stack rightly has no plate calculator.
+  const plates = new Set(window.__platesLoad ?? [])
+  const loadedRow = rows.find(r => plates.has(r.getAttribute('data-exercise-name')) && /~\\s*[\\d.]+\\s*kg/i.test(r.innerText || ''))
   if (!loadedRow) return null
   const name = loadedRow.getAttribute('data-exercise-name')
   const opener = loadedRow.querySelector('button, [role="button"]') || loadedRow

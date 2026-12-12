@@ -82,7 +82,7 @@ import { getActiveMesocycleWeek } from '@/lib/calculations'
 import { getExerciseId, getExerciseEntry, EXERCISE_DATABASE, contraindicatedJoints, isIndicatedFor } from '@/lib/exercise-db'
 import { isBodyweightRepLift } from '@/lib/todays-card-weights'
 import { estimateDaySeconds, optionalFillerSeconds } from '@/lib/session-duration'
-import { prescribeLoad, isExternallyLoaded } from '@/lib/load-prescription'
+import { prescribeLoad, isExternallyLoaded, takesPlateCalculator } from '@/lib/load-prescription'
 import { buildRestartedPlan } from '@/lib/plan-restart'
 import { ANCHOR_ISO, anchorDate, anchorNowMs, daysAgo, iso as isoOf, nearestAnchorDate } from './anchor.mjs'
 import '@/index.css'
@@ -594,6 +594,10 @@ const rampTarget = (() => {
   })
 })()
 ;(window as unknown as { __rampTarget: unknown }).__rampTarget = rampTarget
+// WHICH LIFTS LOAD PLATES, asked of the app's own rule (12 Dec 2026), for a driver that needs a loaded row whose plate
+// calculator it can test: "the first row with a weight" became a cable row when the plan changed, and a cable stack
+// rightly has no plate calculator.
+;(window as unknown as { __platesLoad: string[] }).__platesLoad = EXERCISE_DATABASE.filter(e => takesPlateCalculator(e)).map(e => e.name)
 
 // THE CATALOGUE'S JOINT TAGS, for verify:hurts — so it can ask "does anything
 // left in this day still load the sore shoulder?" against the app's own data
