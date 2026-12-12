@@ -829,6 +829,7 @@
     "test:stand-ins": "tsx scripts/test-stand-ins.ts",
     "test:rebuild-guards": "tsx scripts/test-rebuild-guards.ts",
     "test:pause-resume": "tsx scripts/test-pause-resume.ts",
+    "test:hard-stops": "tsx scripts/test-hard-stops.ts",
     "verify:due-date-rebuild": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/due-date-rebuild.mjs",
     "verify:plan-pause": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/plan-pause.mjs",
     "verify:pregnancy-audit": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/pregnancy-audit.mjs",

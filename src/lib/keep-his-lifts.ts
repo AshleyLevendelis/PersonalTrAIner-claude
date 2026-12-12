@@ -17,9 +17,10 @@
 import type { Exercise, MesocycleWeek, StandInReason, UserProfile, WorkoutDay } from './types'
 import { dayLengthParts, isMovementPrepRow } from './session-duration'
 import { buildReplacementSlot, isMainLiftSlot, calibrates, getReplacementCandidates } from './mesocycle-edit'
-import { getConstrainedPool, getFlaggedJoints } from './exercise-plan'
-import { getExerciseEntry, isRehabOnly, dayLiftPatterns } from './exercise-db'
+import { getFlaggedJoints, isEquipmentAllowed } from './exercise-plan'
+import { getExerciseEntry, isRehabOnly, dayLiftPatterns, isContraindicatedFor } from './exercise-db'
 import { settleWeek } from './settle-week'
+import { ensureNearCopies } from './near-copies-loader'
 import { patchBlockFromLiftedKg } from './beat-target-offer'
 import { constraintProfile } from './effective-constraints'
 import { planDayDate } from './plan-guard'
@@ -175,6 +176,8 @@ export async function keepHisLifts(
   regenerated: (weekNumber: number, dayName: string) => boolean,
   opts: KeepOptions,
 ): Promise<{ weeks: MesocycleWeek[]; arrived: LiftNote[] }> {
+  // A near-copy or machine version he chose is judged as itself (hardStopFor), so the table is loaded first.
+  await ensureNearCopies()
   const planCalibrates = calibrates(plan)
   const arrived: LiftNote[] = []
   const out: MesocycleWeek[] = []
@@ -293,19 +296,11 @@ export async function keepHisLifts(
   return { weeks: settledOut, arrived: [...arrived, ...back] }
 }
 
-/**
- * WHY A HARD STOP RULES A LIFT OUT FOR HIM, for a stand-in's provenance (K3): her pregnancy weeks, his never-again list,
- * an injury or running ease-off (it is back in his pool without them), his kit (back with a full gym), else his level.
- */
+/** WHY A HARD STOP RULES A LIFT OUT FOR HIM, for a stand-in's provenance (K3): the same check hardStops makes. */
 function standInReason(weeks: readonly MesocycleWeek[], opts: Pick<KeepOptions, 'exclusions' | 'planCreatedAt'>): (profile: UserProfile, weekNumber: number, name: string) => StandInReason {
-  const inPool = (p: UserProfile, name: string) => getConstrainedPool(p, opts.exclusions, { skipStyle: true }).some(e => lower(e.name) === lower(name))
-  return (profile, weekNumber, name) => {
-    if (pregnancyBans(profile, weeks, opts.planCreatedAt)(weekNumber, name)) return 'pregnancy'
-    if (opts.exclusions.some(x => lower(x.trim()) === lower(name))) return 'ban'
-    if (inPool({ ...profile, injuries: [] } as UserProfile, name)) return 'injury'
-    if (inPool({ ...profile, equipment_access: 'full_gym', kit_statements: [] } as UserProfile, name)) return 'kit'
-    return 'level'
-  }
+  const stop = hardStopFor(weeks, opts)
+  // Only ever asked of a lift that failed a stop; 'kit' is never reached for one that passed.
+  return (profile, weekNumber, name) => stop(profile, weekNumber, name) ?? 'kit'
 }
 
 /**
@@ -322,6 +317,8 @@ export async function bringBackStandIns(
   opts: Pick<KeepOptions, 'exclusions' | 'planCreatedAt'>,
   planCalibrates: boolean,
 ): Promise<{ week: MesocycleWeek; back: LiftNote[] }> {
+  // A near-copy or machine version he chose is judged as itself (hardStopFor), so the table is loaded first.
+  await ensureNearCopies()
   const allowed = hardStops(weeks, opts)
   const back: LiftNote[] = []
   let w = week
@@ -376,6 +373,8 @@ export async function stopsOnKeptDays(
   opts: Pick<KeepOptions, 'exclusions' | 'planCreatedAt'>,
   planCalibrates: boolean,
 ): Promise<MesocycleWeek> {
+  // A near-copy or machine version he chose is judged as itself (hardStopFor), so the table is loaded first.
+  await ensureNearCopies()
   const allowed = hardStops(weeks, opts)
   const reason = standInReason(weeks, opts)
   // His lifts whose reason has ended come back first (K3), then what is now ruled out is replaced.
@@ -404,25 +403,41 @@ export async function stopsOnKeptDays(
 }
 
 /**
- * EVERY HARD STOP A CARRIED LIFT MUST PASS, ONE FUNCTION (the lead's ruling, 11 Dec 2026): the checks generation applies
- * to that week, for the profile that week is built against.
- *   - the pool every plan is built from, which already leaves out his never-again list (the plan's exclusions): his kit, his injuries list, a running ease-off (the week's profile carries it,
- *     profileForWeeks), his level's skill gates (style relaxed, as the swap list does);
+ * EVERY HARD STOP A CARRIED LIFT MUST PASS, ONE FUNCTION (the lead's rulings, 11-12 Dec 2026; HIS hard stops of 28 Nov
+ * 2026 and nothing else): the profile is the one that week is built against (profileForWeeks: a running ease-off flags
+ * its joint), and
+ *   - his never-again list (the plan's exclusions), the lift or the lift it is a version of;
+ *   - a joint on his injuries list or a running ease-off that the lift loads (the swap list's own test,
+ *     isContraindicatedFor, which lets a lift indicated for that joint through);
+ *   - kit he does not have (isEquipmentAllowed, his kit list included);
  *   - her pregnancy, at every stage, dated per block (pregnancyBans).
- * The load ceilings are not a yes/no: a carried weight is written through prescribeLoad (patchBlockFromLiftedKg,
- * buildReplacementSlot), the one place every clamp lives, so it can never come in over one.
+ * NOT his level, the style or the generator's skill gates: those choose what the plan PICKS, never what he may keep (the
+ * lead's #4, 12 Dec 2026). A machine version or a near-copy he chose is looked up through getExerciseEntry, which knows
+ * them (the callers load the near-copy table first); a name the app cannot find at all is left as it is, since nothing
+ * known rules it out and nothing could be built in its place. The load ceilings are not a yes/no: a carried weight is
+ * written through prescribeLoad (patchBlockFromLiftedKg, buildReplacementSlot), the one place every clamp lives.
+ * Returns the reason a lift is stopped, or null when it may stay.
  */
-export function hardStops(weeks: readonly MesocycleWeek[], opts: Pick<KeepOptions, 'exclusions' | 'planCreatedAt'>): (profile: UserProfile, weekNumber: number, name: string) => boolean {
-  const pools = new Map<UserProfile, Set<string>>()
+export function hardStopFor(weeks: readonly MesocycleWeek[], opts: Pick<KeepOptions, 'exclusions' | 'planCreatedAt'>): (profile: UserProfile, weekNumber: number, name: string) => StandInReason | null {
   const pregnancy = new Map<UserProfile, (weekNumber: number, name: string) => boolean>()
+  const banned = new Set(opts.exclusions.map(x => lower(x.trim())))
   return (profile, weekNumber, name) => {
-    let pool = pools.get(profile)
-    if (!pool) { pool = new Set(getConstrainedPool(profile, opts.exclusions, { skipStyle: true }).map(e => lower(e.name))); pools.set(profile, pool) }
-    if (!pool.has(lower(name))) return false
+    const entry = getExerciseEntry(name)
+    if ([name, entry?.parent ?? ''].some(n => n && banned.has(lower(n)))) return 'ban'
+    if (!entry) return null
     let bans = pregnancy.get(profile)
     if (!bans) { bans = pregnancyBans(profile, weeks, opts.planCreatedAt); pregnancy.set(profile, bans) }
-    return !bans(weekNumber, name)
+    if (bans(weekNumber, name)) return 'pregnancy'
+    if (isContraindicatedFor(entry, getFlaggedJoints(profile.injuries ?? []))) return 'injury'
+    if (!isEquipmentAllowed(entry, profile)) return 'kit'
+    return null
   }
+}
+
+/** hardStopFor as a yes/no: may this lift stay in this week, for the profile that week is built against? */
+export function hardStops(weeks: readonly MesocycleWeek[], opts: Pick<KeepOptions, 'exclusions' | 'planCreatedAt'>): (profile: UserProfile, weekNumber: number, name: string) => boolean {
+  const stop = hardStopFor(weeks, opts)
+  return (profile, weekNumber, name) => stop(profile, weekNumber, name) === null
 }
 
 /**

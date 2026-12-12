@@ -345,7 +345,7 @@ export type FatigueCost = 'low' | 'moderate' | 'high'
 export type MesocycleMovementPattern = 'push' | 'pull' | 'hinge' | 'squat' | 'carry' | 'rotation' | 'isolation'
 
 /** Why a stand-in took his lift's place (Exercise.stands_in_for). */
-export type StandInReason = 'pregnancy' | 'injury' | 'kit' | 'ban' | 'level'
+export type StandInReason = 'pregnancy' | 'injury' | 'kit' | 'ban'
 
 export interface Exercise {
   id?: string
