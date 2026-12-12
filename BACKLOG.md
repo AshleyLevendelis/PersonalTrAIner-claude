@@ -48,6 +48,15 @@ Newest first. One line each.
   (5) inside scope.
   **Not verified**: a real phone; the coach's recovered-card path in a real chat (source-checked). Why-sheet: one entry
   added (an ease-off ending).
+  **After the lead's second message (main 341e9b3 merged, B4's files released for the row)**: Profile, Training,
+  "Update my plan" (`PlanUpdateLine variant="row"`, after "Pause my plan"; `verify:plan-update` F1-F4, 2/2 real
+  mutations); `PLAN_ENGINE_VERSION` 3 = B4's merged shape (a plan stamped 2 is offered the update; `test:plan-update`'s
+  "named as new" check re-anchored to the property, green at 2 and 3); bundle budgets re-measured on the merged tree,
+  plus 4. FOUND BY THE SWEEP'S DRIVER, `verify:adaptation-line`: #3's first version re-settled an untouched day (warm-up
+  and order moved, the move "it hurts" took off did not return); an untouched day now comes back by the stored names in
+  order, weights re-set, and what the ease-off added goes (2/2 new mutations). Six source checks other gates held on the
+  moved code were re-anchored (adaptations-respect-trained, due-date-rebuild, pregnancy-rules, weigh-in-targets,
+  rebuild-keeps-lifts, rebuild-guards); `test:fixture-values` was red on a session length U5's gate used ('60-75').
 
 - [x] **THE LEAD'S REVIEW OF bec6c52, 11-12 DEC 2026 (Builder U5): rebuilds carry identity, kept days pass the hard stops, stand-ins come back. (The pause half moved to pause v2, 12 Dec 2026.)**
   **What was wrong** (an independent review of the keep-his-lifts and due-date work; the rulings are the lead's, CSCS):
