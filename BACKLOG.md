@@ -2,6 +2,81 @@
 
 Newest first. One line each.
 
+- [x] **BUILDER B5h, 12 DEC 2026: THE LEAD'S REVIEW OF 3d32785 (the calibration ramp), FIXED.** Branch `claude/b5-d`.
+  Every ruling is the lead's (CSCS) and FAILS SAFE: "not known" is never treated as safe. Basis and measurement per item.
+  **H1, one evidence reader** (`calibration-ramp.ts readTestedSets`): the testing week's read for week 2
+  (`testingWeekEvidence`) and the ramp's read for the later blocks (`calibratedMaxKg`) take their sets from one place:
+  warm-ups, bodyweight rows and DROP SETS out; reps past 3x the range's top or the loaded ceiling out (`repsLookImpossible`,
+  which a confirmed outlier still reads, his "Ask once, then save"); an untyped tick at the range's top is "done as
+  prescribed", never extrapolated; the cap 1.1x the heaviest lifted, 1.2x answered with nothing Hard. The later-block max
+  is never above what that cap would be at the tested reps with 2 in reserve, and no later week is priced past the cap
+  itself (`RampEvidence.ceilingKg`); ticks alone price no later week past the ticked weight. My reading of "the max is
+  capped at 1.1x/1.2x the heaviest weight lifted": a literal cap on a one-rep max would print later blocks LIGHTER than
+  what he lifted for reps (100 x 8 at RPE 7 would price 8-10 at 85.7), so the cap is applied to every later WEIGHT,
+  which is what the testing week's own cap does. Block 1's read gained the drop and impossible-rep rules (the safe side).
+  **H2 + M1, one question for the card, Finish and the offer** (`ramp-today.ts rampHoldsToday`): Finish passes the card's
+  own profile (`poolProfile`, ease-offs laid over) and the card's layoff reading; a block ramp re-anchors (up OR down)
+  only where it held that day, and prices later blocks only then. Excluded today (a break, the break not read, pregnancy,
+  a joint flagged since, an injuries list not read, an age or level that now reads light, a lift given since): no
+  re-anchor and never a lowering, and the block-start offer keeps the lift (it reads the running ease-offs and the
+  layoff itself; either read failing is not known, so the offer stays: it only asks). Another logging road (the sweep)
+  passes no facts: not known, so no ramp counts as having held; the testing week's own week-2 anchors are unchanged.
+  **H3**: a stood-down first ramp with the profile or level not known takes the SMALLEST testing-week factor (0.55),
+  never the estimate (`standDownFactor`); a known level its own `testingWeekFactor`, as the program prints.
+  **M2**: later blocks priced from a ramp carry `load_source: 'ramp_estimate'`, never `load_from_log`: screens draw it
+  as an estimate (`shownLoadSource`, no new words on screen), the coach is told "estimated from your testing week"
+  (`coach-load-source.ts`), the week's coherence pass runs on a copy and only the repriced lift's result is taken (a
+  raised main lift never moves another lift), and a kit ceiling or a coherence clamp records its `load_hold`.
+  **M3**: from 60, or with the age not known, the LIGHT ramp (the discounted testing price, no later-block pricing), the
+  same as a beginner; basis: the full ramp drops the testing week's from-60 cap (MUST 4). Fixtures at 59, 60, 66, unknown.
+  **M4**: an edit's warm-up rebuild re-applies a ramp's ladder (`warmup.ts withRampLaddersKept`), its list and minutes
+  following; a short ramp stays short. Measured before: settleWeek turned 40x8,60x5,80x3 into 40x8,65x4 under the mark.
+  **M5**: the ramp slot stamps the max it priced from (`ramp_priced_max_kg`); the same max never reprices again; rows he
+  set, rows written from what he lifted (or a lowering: `load_from_log`) and block-review holds are left alone.
+  **M6**: a level is normalised (case, spaces) and anything not one of the four is NOT known (`knownTrainingLevel`,
+  read in `lifterContextOf`, so catch-up reads it too).
+  **L1**: the deleted guard restored, both ways (`shipCalibrationRamp`): a testing-week ramp is stamped only on a lift
+  priced at the estimate, and a lift priced at the estimate that ships without its mark goes back to the testing week's
+  discount. Not measured on the 9,216 grid (the lead's "either"; restored).
+  **L2**: the ramp's time fallback also applies to a day already over his time.
+  **L3**: the cue names the build-up rows the grid draws after a typed set 1 (SetGrid reports them); the week view, the
+  peek and the program draw a ramp stood down for what is known (`ReadOnlyDayList rampFacts`); the warm-up chip counts
+  the rows each lift draws (`warmupAsDrawn`).
+  **effective-constraints :89**: an injuries list never read stays NOT KNOWN under an ease-off (`injuries-known.ts`: a
+  symbol mark JSON never carries); the ease-off's joint still keeps its moves out of the pool.
+  **Harness**: real.tsx now gives the Exercise tab what App.tsx gives it (the profile with running ease-offs laid over)
+  and reads ease-offs on mount, as App does; before, `?kneeease=1` never reached the card.
+  **VERIFIED:** `test:calibration-ramp` 164 checks (was 88); 56 new mutations across the items, all caught (one only
+  after the fixtures were made null-safe so a mutation removing every ramp failed 21 checks instead of crashing).
+  `verify:calibration-ramp` 21 checks (was 13): a stood-down case on screen (knee ease-off: ~82.5 kg ramp becomes ~70 kg,
+  the testing week's cue, two usual rows, the chip 9 -> 8 min) and a typed set 1 changing the cue; 4 driver mutations, 4
+  caught; screenshot `calibration-ramp-stood-down.png` read. Re-anchored: `test:calibration-search` (passes Finish's
+  facts; strips the new never-shown stamp), `test:app-decisions` (why-sheet lines: from 60 / unknown age, the cap,
+  ticks and drops; two exemptions). **SWEEP** (derived over the whole branch 3ce598d..HEAD: 475 `test:` gates reading a changed file or CLAUDE.md, plus
+  `test:bundle`, `test:no-dead-code`, `test:functions-parse`): 468 green first time; the 7 red, each fixed or named:
+  `test:fixture-values` (the planted "expert"/"Beginner" levels marked on purpose), `test:bundle` (raised to measured + 3:
+  1939 / 4214), `test:no-dead-code` (three exports made private), `test:exercise-today` (re-anchored on the cue's second
+  argument), `test:audit` (RED AT B5g's TIP TOO: written before the ramp; it now exempts a slot carrying the full ramp's
+  MARK only, so a lift at the estimate without its ramp still fails; 17,427/17,427), `test:session-length-change` (red
+  at B5g's tip, 2,729.5 s over a 2,700 s cap; green now: L2), `test:coach-exam-fresh` (red until the exam is re-run on
+  his machine; the why-sheet changed). A re-run of the 80 gates that finished while I briefly had the old commit
+  checked out mid-sweep (a mistake: the "never edit a tree a sweep is running" rule), plus every reader of the last
+  three files: 94/94. **DRIVERS**: 74 (every driver naming a touched screen's testids, plus every app-boot driver), one
+  build: 71 green; 3 red, each red at B5g's tip and fixed: `verify:drop-sets` (re-anchored on set 1's own line: the
+  week-2 squat's reps now climb, so the set nudge moves set 2), `verify:warmups-one-tap` and `verify:watch-sets`
+  (`?strength-week` moved to the strength block's SECOND week: its first is a block start, whose squat now builds up
+  with the ramp's two rungs). **`test:quality`**: 11.76 / 12 (committed 11.73), 0 of 9,216 under 7.2; rules moved:
+  recovery_volume_not_reduced 726 -> 470, frozen_week 4568 -> 4411, push_pull_imbalance 54 -> 36,
+  conditioning_share_over_budget 51 -> 58, load_incoherent 4 -> 0, fat_loss_structure_reduced 16 -> 17,
+  day_label_mismatch 1 -> 0 (its workers loaded the source before the brief checkout).
+  **Comparability:** none of the scorer's rules moved by definition; later-block load figures for ramp lifts change
+  (capped, inside the clamps).
+  **NOT DONE / NAMED:** a session logged by another road (the sweep, the coach, "I did it") never prices later blocks or
+  re-anchors a block ramp (not known whether the ramp held); a ramp re-work cannot add a row `formatRampSets` dropped
+  (pre-existing); the stand-down for a known level ignores an age not known (the testing week does too:
+  `testingWeekFactor` reads no age as under 60; the lead to decide whether the testing week itself should cap at 0.70
+  with the age not known). Deploys: frontend on merge; `chat-gemini` (why-sheet). No migration (new JSONB fields only).
+
 - [x] **BUILDER B5g, 12 DEC 2026: THE FIRST-SESSION CALIBRATION RAMP (batch 2 D; the rulebook's T8 and Decision 1's
   printed-plan half).** Branch `claude/b5-d` (from `claude/b5-batch2`). Items 1-7 of `docs/plans/b5-batch2.md` D
   (item 2 on the lead's ruling, below). CSCS mine under the delegation unless marked.

@@ -178,3 +178,38 @@ named.
   reverted before committing: the pre-commit hook refuses them.
 - `test:quality` takes about 25 minutes. The harness rebuild before a driver is `npx vite build --config
   .tour-harness/vite.config.ts`.
+
+## B5h (12 Dec 2026): THE LEAD'S REVIEW OF 3d32785, FIXED ON `claude/b5-d`
+
+Every item above is done; BACKLOG's B5h entry has each fix, its basis and what was measured. In short:
+
+| Item | Where | Gate |
+|---|---|---|
+| H1 one evidence reader (drops, impossible reps, ticks, the cap) | `calibration-ramp.ts readTestedSets`, `calibratedMaxKg` -> `RampEvidence`; `testingWeekEvidence` reads it | `test:calibration-ramp` §1b, §5 |
+| H2 + M1 the card's question at Finish and the offer | `ramp-today.ts rampHoldsToday`; `planCalibrationAnchors(..., { layoffEases })`; App Finish passes `poolProfile`; `beat-target-offer.ts blockRampHolds` | §6, source checks |
+| H3 not known keeps no estimate | `todays-card-weights.ts standDownFactor` (0.55) | §4 |
+| M2 an estimate, never history; inside the clamps | `load_source: 'ramp_estimate'`, `shownLoadSource`, `coach-load-source.ts`; coherence on a copy | §5 |
+| M3 light ramp from 60 or age not known | `rampExclusion` (`LifterContext.age`) | §2, §3 |
+| M4 an edit keeps the ladder | `warmup.ts withRampLaddersKept` | §3 |
+| M5 evidence once; never over another road | `ramp_priced_max_kg`; `otherRoad` in `priceLaterBlocksFromMax` | §5 |
+| M6 level normalised; unknown is not known | `lifter-context.ts knownTrainingLevel` | §2 |
+| L1 the guard, both ways | `exercise-plan.ts shipCalibrationRamp` | §3 |
+| L2 the fallback on a day already over | `withCalibrationRamp` | §3 |
+| L3 every surface draws what is shown | SetGrid `onBuildUpDrawn`, `ReadOnlyDayList rampFacts`, `warmupAsDrawn` | §3, §4, driver 13-19 |
+| effective-constraints :89 | `injuries-known.ts` | §2 |
+
+Harness: `real.tsx` gives the Exercise tab App's `poolProfile` and reads ease-offs on mount.
+
+Decided here and flagged to the lead:
+- H1's cap is applied to every later WEIGHT (and the max never implies more than the cap at the tested reps), not to a
+  one-rep max literally (that would print later blocks lighter than the sets he did).
+- The sweep (another logging road) passes no day facts, so it never re-anchors a block ramp or prices later blocks.
+- Open for the lead: should the testing week itself cap at 0.70 when the age is not known? (`testingWeekFactor` reads a
+  missing age as under 60; the stand-down follows it so the card and the program agree.)
+
+Mutations: 56 on `test:calibration-ramp` and 4 on the driver, all caught. Sweep: 475 derived gates, 7 red fixed or named
+(BACKLOG's B5h entry); 74 drivers, 3 red at B5g's tip fixed; `test:quality` 11.76, 0 under the floor. `test:audit` and
+`test:session-length-change` and the three drivers were red at B5g's own tip `3d32785`, not only after B5h.
+
+Still open: `test:coach-exam-fresh` (the exam on his machine); deploys: frontend on merge, `chat-gemini` (why-sheet).
+No migration.
