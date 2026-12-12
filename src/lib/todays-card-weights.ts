@@ -7,7 +7,7 @@
 // ---------------------------------------------------------------------------
 
 import { getDoubleProgressionRecommendation, sessionEffort, planSessionSets, withWorkingLoadKg, cardLoadFor, resumeAfterDeloadFor, perSessionCap, catchUpBarred, progressionShape, type DoubleProgressionRecommendation, type WorkingSetContext, type PlanWeekContext } from './progression-engine'
-import { lifterContextOf } from './lifter-context'
+import { lifterContextOf, knownTrainingLevel } from './lifter-context'
 import { addedLoadSourceFor, hangPhrase, BODYWEIGHT_REP_CEILING, type BodyweightStep, type BodyweightStepKind, type AddedLoadSource, type BodyweightAllowance, type BodyweightSession } from './bodyweight-progression'
 import { kitItemsFor } from './kit-list'
 import { testingWeekFactor, SMALLEST_TESTING_WEEK_FACTOR, isExternallyLoaded, addedLoadAllowance, statedImplementKg, prescribeLoad, loadingMode, roundToPlate, DELOAD_LOAD_FRACTION } from './load-prescription'
@@ -352,6 +352,14 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
     // A FIRST EXPOSURE OR A RELATED LIFT'S PRICE HAS NO "LAST TIME" (the lead's review H2): it is held at the plan's own
     // printed number, which from 28 weeks never rises either.
     if (lateInPregnancy(profile, today)) holdForLatePregnancy(results, workout.exercises, nextLoads, nextNotes, holdAnchors)
+  // A PER-LIFT READ THAT FAILED OR TIMED OUT IS NOT KNOWN (the lead's third review of bc08e61, B): the reads above answer
+  // [] on a failure (planLast, the related price's own read), which looked exactly like "no own gap". Each ramp slot's own
+  // history is asked once more, told to throw; a failure takes the slot out, so it stands down. The offer reads the same way.
+  await Promise.all(Object.keys(rampEased).map(async name => {
+    const ex = workout.exercises.find(e => e.name === name)
+    const read = await reads.lastSessionSets(profileId, ex?.id ?? getExerciseId(name), today, { throwOnFail: true }).then(() => true, () => false)
+    if (!read) delete rampEased[name]
+  }))
   return { loads: nextLoads, added: nextAdded, notes: nextNotes, rampEased }
 }
 
@@ -813,7 +821,8 @@ export function withRampStoodDown(ex: Exercise, ramp: RampToday | null | undefin
   // ONE ANSWER (ramp-today.ts, H2/M1): the Finish anchor and the block-start offer ask the same question of the same facts.
   // Not known (no facts, a read not landed, a slot the card did not answer for) stands down (items 1-2).
   if (ramp && rampHoldsToday(ex, { isDeload: false, ...ramp })) return ex
-  const experience = (profile?.training_experience || 'beginner') as TrainingExperience
+  // The level read safely (the lead's third review): a level not known builds up as a beginner, never an unknown key.
+  const experience: TrainingExperience = knownTrainingLevel(profile?.training_experience) ?? 'beginner'
   const sets = rampSchemeFor(ex.reps, experience, false).map((r, k) => ({ set_number: k + 1, load_percent: r.load_percent, reps: r.reps, note: `${r.load_percent}% of today's working weight` }))
   const plain: Exercise = { ...ex, calibration_ramp: undefined, ramp_up: ex.ramp_up && sets.length ? { ...ex.ramp_up, sets } : undefined }
   if (ex.calibration_ramp !== 'first' || ex.suggested_load_kg == null || !entry) return plain

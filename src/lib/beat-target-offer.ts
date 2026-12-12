@@ -57,7 +57,7 @@ import {
   declinePendingAction,
 } from './pending-actions-store'
 import { rampHoldsToday } from './ramp-today'
-import { getActiveAdaptations } from './plan-adaptations-store'
+import { getActiveAdaptationsChecked } from './plan-adaptations-store'
 import { constraintProfile, effectiveConstraints } from './effective-constraints'
 import { getLastWorkingSessionDate, getLastSessionSets } from './set-log-store'
 import { layoffStatus, easesWeights, liftLayoff } from './layoff'
@@ -191,7 +191,8 @@ async function blockRampHolds(profileId: string, profile: UserProfile, now: Date
   if (ramps.length === 0) return () => false
   const today = getLocalDateString(now)
   const [adaptations, last] = await Promise.all([
-    getActiveAdaptations(profileId).catch(() => null),
+    // THE CHECKED READ (the lead's third review, D): getActiveAdaptations answers [] on an error, so its catch never ran.
+    getActiveAdaptationsChecked(profileId).then(r => (r.failed ? null : r.rows), () => null),
     getLastWorkingSessionDate(profileId, today).then(d => ({ d }), () => null),
   ])
   if (adaptations == null || last == null) return () => false

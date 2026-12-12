@@ -2270,6 +2270,10 @@ function App() {
       // and throw its own result away.
       activeProfileIdRef.current = enrichedProfile.id ?? null
       setProfile(enrichedProfile)
+      // A BRAND-NEW PROFILE HAS A KNOWN, EMPTY EASE-OFF LIST (the lead's third review of bc08e61, A): nothing can be running
+      // on an account made a second ago, so its first session's calibration ramp holds and its evidence counts.
+      setActiveAdaptations([])
+      setAdaptationsKnown(true)
       setMacros(calculatedMacros)
       // Arms the app tour. Deliberately here and not in the `finally` below:
       // this line is only reached when a plan was genuinely built, and a tour of
@@ -3542,6 +3546,9 @@ function App() {
       setMealRegenerateError(null)
       setMealTopUpNote(null)
       setActiveAdaptationsForReset([])
+      // A NEW PERSON NEVER INHERITS THE LAST ONE'S EASE-OFFS OR THEIR "READ" FLAG (the lead's third review, A).
+      setActiveAdaptations([])
+      setAdaptationsKnown(false)
       setPlanInvalidation(null)
       setGroceryItems([])
       setMemoryGoals([])

@@ -1209,9 +1209,10 @@ export function probeNextKg(
       if (stepped > up) up = Number(stepped.toFixed(2))
     }
     // EVERY CEILING (the lead's review of b1575ff, MUST 2): the table and his stated kit limit (effectiveLoadingCeilingKg)
-    // and the improvised-implement cap, never below the set just done.
+    // and the improvised-implement cap, never below the set just done. A level not known takes the lowest cap (the lead's
+    // third review: never a NaN from a mis-cased or unknown level).
     const cap = entry && profile
-      ? Math.min(effectiveLoadingCeilingKg(entry, categorize(entry), profile), isImprovisedLoadImplement(entry) ? IMPROVISED_IMPLEMENT_CEILING_KG[profile.training_experience || 'novice'] : Infinity)
+      ? Math.min(effectiveLoadingCeilingKg(entry, categorize(entry), profile), isImprovisedLoadImplement(entry) ? IMPROVISED_IMPLEMENT_CEILING_KG[knownTrainingLevel(profile.training_experience) ?? 'beginner'] : Infinity)
       : Infinity
     return Number((up > cap ? Math.max(baseKg, cap) : up).toFixed(2))
   }

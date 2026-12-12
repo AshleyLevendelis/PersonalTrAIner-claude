@@ -42,7 +42,7 @@ import { getSessionMovesInRange } from './daily-tracking'
 import { getLocalDateString } from './dev-clock'
 import { readTestedSets, calibratedMaxKg, type RampEvidence, priceFromMaxKg, reserveFromIntensity } from './calibration-ramp'
 import { rampHoldsToday } from './ramp-today'
-import { enforceLoadCoherence } from './exercise-plan'
+import { settleWeekLoads } from './exercise-plan'
 
 export interface CalibrationAnchor {
   exIndex: number
@@ -543,25 +543,32 @@ export function priceLaterBlocksFromMax(
       })
       return dayMoved ? { ...d, exercises } : d
     })
-    // INSIDE THE CLAMPS (M2): the week's coherence pass run on a copy of every day this repricing changed. The repriced
-    // lift takes the pass's answer; ANY OTHER LIFT the pass LOWERS takes the lowering too, with its hold (the lead's
-    // re-review of f88f3f0, item 3, CSCS): when the ramp proved the main lift lighter than printed, the accessories held
-    // against it (a one-sided lift at 0.65 of the main, curls and laterals against the main press, an incline under the
-    // flat) come down with it. ONLY EVER LOWERING: a raised main lift never drags another lift UP (the pass's other
-    // answers are ignored), and a weight he set or lifted is the pass's own to leave (clampForCoherence).
+    // INSIDE THE CLAMPS (M2), THE SAME SETTLE AS GENERATION (the lead's re-review of f88f3f0, item 3; his third review, C):
+    // settleWeekLoads (one weight per prescription, then the coherence clamps, until nothing moves) over a copy of the
+    // WHOLE repriced week, so a lowering that crosses days is kept too. The repriced lift takes the settle's answer; ANY
+    // OTHER LIFT it LOWERS takes the lowering (CSCS: when the ramp proved the main lift lighter, the accessories held
+    // against it come down with it). ONLY EVER LOWERING: raised answers are ignored, and a weight he set or lifted is the
+    // passes' own to leave. A lowering's hold is the one the settle wrote for it ('matched', 'coherence'); a hold the lift
+    // already carried ('ceiling', 'stated_limit') no longer explains the number, so it becomes 'coherence'.
+    const touched = days.some((d, di) => d !== w.days[di])
     const clamped: WorkoutDay[] = JSON.parse(JSON.stringify(days))
-    enforceLoadCoherence(clamped)
-    const settled = days.map((d, di) => d === w.days[di] ? d : {
-      ...d,
-      exercises: d.exercises.map((e, ei) => {
+    if (touched) settleWeekLoads(clamped)
+    const loweredHold = (e: Exercise, c: Exercise): Exercise['load_hold'] => (c.load_hold && c.load_hold !== e.load_hold ? c.load_hold : 'coherence')
+    const settled = !touched ? days : days.map((d, di) => {
+      let dayMoved = d !== w.days[di]
+      const exercises = d.exercises.map((e, ei) => {
         const c = clamped[di].exercises[ei]
         if (e.name === exerciseName) {
           if (e.load_source !== 'ramp_estimate' || e === w.days[di].exercises[ei]) return e
-          return c.suggested_load_kg === e.suggested_load_kg ? e : { ...e, suggested_load: c.suggested_load, suggested_load_kg: c.suggested_load_kg, per_set_load: c.per_set_load, load_hold: c.load_hold }
+          if (c.suggested_load_kg === e.suggested_load_kg) return e
+          return { ...e, suggested_load: c.suggested_load, suggested_load_kg: c.suggested_load_kg, per_set_load: c.per_set_load,
+            load_hold: c.suggested_load_kg != null && e.suggested_load_kg != null && c.suggested_load_kg < e.suggested_load_kg ? loweredHold(e, c) : c.load_hold }
         }
         if (e.suggested_load_kg == null || c.suggested_load_kg == null || !(c.suggested_load_kg < e.suggested_load_kg)) return e
-        return { ...e, suggested_load: c.suggested_load, suggested_load_kg: c.suggested_load_kg, per_set_load: c.per_set_load, load_hold: c.load_hold ?? 'coherence' }
-      }),
+        dayMoved = true
+        return { ...e, suggested_load: c.suggested_load, suggested_load_kg: c.suggested_load_kg, per_set_load: c.per_set_load, load_hold: loweredHold(e, c) }
+      })
+      return dayMoved ? { ...d, exercises } : d
     })
     for (const d of settled) for (const e of d.exercises) {
       if (e.name === exerciseName && e.suggested_load_kg != null && !w.is_deload && !otherRoad(e)) weekKg = weekKg == null ? e.suggested_load_kg : Math.min(weekKg, e.suggested_load_kg)

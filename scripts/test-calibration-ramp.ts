@@ -13,11 +13,12 @@ import { lifterContextOf } from '../src/lib/lifter-context'
 import { constraintProfile } from '../src/lib/effective-constraints'
 import { generateExercisePlan, generateMesocycle, setRandomSource, resetRandomSource, enforceLoadCoherence, shipCalibrationRamp } from '../src/lib/exercise-plan'
 import { seededRngFromKey } from '../src/lib/seeded-random'
-import { prescribeLoad, DELOAD_LOAD_FRACTION, getLoadIncrementKg, categorize, testingWeekFactor, shownLoadSource, isUnverifiedLoadSource, getLoadingCeilingKg } from '../src/lib/load-prescription'
+import { probeNextKg, IMPROVISED_IMPLEMENT_CEILING_KG, prescribeLoad, DELOAD_LOAD_FRACTION, getLoadIncrementKg, categorize, testingWeekFactor, shownLoadSource, isUnverifiedLoadSource, getLoadingCeilingKg } from '../src/lib/load-prescription'
 import { coachLoadSourceKey, coachLoadSourceWords } from '../src/lib/coach-load-source'
-import { getExerciseEntry, getExerciseId } from '../src/lib/exercise-db'
+import { getExerciseEntry, getExerciseId, EXERCISE_DATABASE } from '../src/lib/exercise-db'
 import { planCalibrationAnchors, testingWeekEvidence, priceLaterBlocksFromMax, type RampFinishFacts } from '../src/lib/calibration-anchor'
 import type { RampToday } from '../src/lib/ramp-today'
+import { rampSchemeFor } from '../src/lib/warmup'
 import { withRampStoodDown, todaysCardWeights, liveRowExercise, type CardWeightsReads } from '../src/lib/todays-card-weights'
 import { rampTodayOf, rampHoldsToday, RAMP_NOT_KNOWN_TODAY } from '../src/lib/ramp-today'
 import { NO_LAYOFF, layoffStatus } from '../src/lib/layoff'
@@ -583,7 +584,7 @@ check('item 2: at Finish and in the preview, the ease-off read not landed re-anc
 check('...and the ramp holds only with both known (the fixture is not vacuous)', rampHoldsToday(bl, { isDeload: false, liftEased: () => false, profile: p }) && !rampHoldsToday(bl, { isDeload: false, liftEased: () => false, profile: null }))
 const panelRaw = readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8').replace(/\/\/.*$/gm, '')
 check('source: the card\'s break read is KNOWN only when it lands (a failure leaves it not known), and the card\'s weights carry rampEased',
-  /\.then\(last => \{ if \(!cancelled\) \{ setLayoff\(layoffStatus\(last, today\)\); setLayoffKnown\(true\) \} \}\)\s*\n\s*\.catch\(\(\) => \{ if \(!cancelled\) setLayoff\(NO_LAYOFF\) \}\)/.test(panelRaw)
+  /\.then\(last => \{ if \(!cancelled\) \{ setLayoff\(layoffStatus\(last, today\)\); setLayoffKnown\(true\)(; setCardRampEased\(null\))? \} \}\)\s*\n\s*\.catch\(\(\) => \{ if \(!cancelled\) setLayoff\(NO_LAYOFF\) \}\)/.test(panelRaw)
   && /setCardRampEased\(w\.rampEased\)/.test(panelRaw) && /rampTodayOf\(cardRampEased, layoffKnown, profile, adaptationsKnown\)/.test(panelRaw)
   && (panelRaw.match(/notes: progressionNotes, ramp: rampToday \}/g) ?? []).length >= 5)
 const appRaw = readFileSync('src/App.tsx', 'utf8').replace(/\/\/.*$/gm, '')
@@ -623,6 +624,63 @@ check('item 7: another day (RAMP_NOT_KNOWN_TODAY) draws a ramp stood down', with
 const hookSrc = readFileSync('src/hooks/useTodaysCardRows.ts', 'utf8').replace(/\/\/.*$/gm, '')
 check('source: the program\'s today row is the card\'s on the card\'s facts, and is always handed over once read (never stood down twice)',
   /rampTodayOf\(weights\.rampEased, layoffKnown, profile, adaptationsKnown\)/.test(hookSrc) && /return \{ \.\.\.workout, exercises \}/.test(hookSrc) && !/every\(\(ex, i\) => ex === workout\.exercises\[i\]\)/.test(hookSrc))
+
+// ---------------------------------------------------------------------------
+console.log('\n8. The lead\'s third review of bc08e61: onboarding known, a failed per-lift read, the whole-week settle, the offer\'s read, stale facts')
+// A: a brand-new profile has a KNOWN empty ease-off list; a reset carries nothing over.
+const appA = readFileSync('src/App.tsx', 'utf8').replace(/\/\/.*$/gm, '')
+const commit = appA.slice(appA.indexOf('const commitPlan = () => {'), appA.indexOf('const commitPlan = () => {') + 900)
+const reset = appA.slice(appA.indexOf('const handleReset = async () => {'), appA.indexOf('const handleReset = async () => {') + 6000)
+check('A: onboarding sets the ease-off list KNOWN and empty with the new profile', /setProfile\(enrichedProfile\)[\s\S]{0,120}setActiveAdaptations\(\[\]\)\s*\n\s*setAdaptationsKnown\(true\)/.test(commit))
+check('A: a reset clears the last person\'s ease-offs and their read flag', /setActiveAdaptations\(\[\]\)\s*\n\s*setAdaptationsKnown\(false\)/.test(reset))
+// B: a per-lift read that fails or times out is NOT KNOWN on the card: the slot leaves rampEased.
+const failingReads: CardWeightsReads = {
+  lastSessionSets: (async (_p: string, _id: string, _b: string, o?: { throwOnFail?: boolean }) => { if (o?.throwOnFail) throw new Error('timed out'); return [] }) as unknown as CardWeightsReads['lastSessionSets'],
+  recommendation: (async () => null) as unknown as CardWeightsReads['recommendation'],
+}
+const quietReads: CardWeightsReads = { lastSessionSets: (async () => []) as unknown as CardWeightsReads['lastSessionSets'], recommendation: (async () => null) as unknown as CardWeightsReads['recommendation'] }
+const blockCard = (reads: CardWeightsReads) => todaysCardWeights({ profileId: 'p1', today: blockStartDate, liveWeek: start2.week_number, workout: { ...rampDay, exercises: [rampLift] }, liveWeekPlan: start2.days, mesocycle: m, planCreatedAt: '2026-09-07T08:00:00.000Z', currentWeek: start2, profile: p, layoff: NO_LAYOFF }, reads)
+const failed = await blockCard(failingReads), answered = await blockCard(quietReads)
+check('B: the per-lift history read FAILED: the slot is not known (absent), so the ramp stands down', !(rampLift.name in failed.rampEased) && rampTodayOf(failed.rampEased, true, p, true).liftEased(rampLift.name) === null, failed.rampEased)
+check('...while a read that answered "never logged" is known (not eased)', answered.rampEased[rampLift.name] === false, answered.rampEased)
+// C: the whole-week settle, lower-only; a lowering keeps no stale hold.
+const crossDay = m.map(w => (w.block_number ?? 1) < 2 ? w : { ...w, days: w.days.map((d, i) => i === 0 ? { ...d, exercises: [
+  { ...lift, name: 'Barbell Bench Press', suggested_load_kg: 80, suggested_load: '~80kg', load_hold: undefined, load_from_log: undefined, weight_set_by_user: undefined, block_hold_note: undefined, calibration_ramp: undefined },
+  { ...lift, name: 'Single-Arm Dumbbell Bench Press', sets: 3, reps: '8-10', intensity: 'RPE 7', suggested_load_kg: 40, suggested_load: '~40kg', load_hold: 'ceiling' as const, load_from_log: undefined, weight_set_by_user: undefined, calibration_ramp: undefined },
+] } : i === 1 ? { ...d, exercises: [
+  { ...lift, name: 'Single-Arm Dumbbell Bench Press', sets: 3, reps: '8-10', intensity: 'RPE 7', suggested_load_kg: 40, suggested_load: '~40kg', load_hold: undefined, load_from_log: undefined, weight_set_by_user: undefined, calibration_ramp: undefined },
+] } : d) })
+const crossed = priceLaterBlocksFromMax(crossDay, p, 'Barbell Bench Press', { maxKg: 60, ceilingKg: 60 }, 1, lifterContextOf(p))
+const crossRows = crossed.filter(w => (w.block_number ?? 1) > 1 && !w.is_deload).map(w => ({ arm0: w.days[0].exercises[1], arm1: w.days[1].exercises[0] }))
+check('C: a lowering CROSSES days: the same press on a day without the main lift comes down to match (one weight per prescription)',
+  crossRows.length > 0 && crossRows.every(r => (r.arm0.suggested_load_kg ?? 99) < 40 && r.arm1.suggested_load_kg === r.arm0.suggested_load_kg && !!r.arm1.load_hold), crossRows.slice(0, 2).map(r => [r.arm0.suggested_load_kg, r.arm1.suggested_load_kg, r.arm1.load_hold]))
+check('C: a lowered lift that carried a hold records "coherence", never the old words ("ceiling")', crossRows.length > 0 && crossRows.every(r => r.arm0.load_hold === 'coherence'), crossRows.slice(0, 2).map(r => r.arm0.load_hold))
+const calSrcC = readFileSync('src/lib/calibration-anchor.ts', 'utf8').replace(/\/\/.*$/gm, '')
+check('source: the repricing settles the whole week with generation\'s own settle', /if \(touched\) settleWeekLoads\(clamped\)/.test(calSrcC) && !/enforceLoadCoherence\(clamped\)/.test(calSrcC))
+// D: the offer's ease-off read reports failure.
+const offerD = readFileSync('src/lib/beat-target-offer.ts', 'utf8').replace(/\/\/.*$/gm, '')
+check('D: the offer reads ease-offs through the CHECKED read, so a failed read is not known', /getActiveAdaptationsChecked\(profileId\)\.then\(r => \(r\.failed \? null : r\.rows\), \(\) => null\)/.test(offerD) && !/getActiveAdaptations\(profileId\)/.test(offerD))
+// E: stale facts and flips.
+const panelE = readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8').replace(/\/\/.*$/gm, '')
+const weightsEffect = panelE.slice(panelE.indexOf('void todaysCardWeights(') - 200, panelE.indexOf('void todaysCardWeights('))
+check('E: the per-lift answer is cleared in the same commit as the break read landing', /setLayoff\(layoffStatus\(last, today\)\); setLayoffKnown\(true\); setCardRampEased\(null\)/.test(panelE))
+check('E: a recompute keeps the last landed answer (no clear before the weights are asked again)', !/setCardRampEased\(null\)/.test(weightsEffect))
+check('E: the warm-up chip\'s drawn rows follow the ramp facts (rampToday in its deps)', /reportedBuildUp, rampToday\]\)/.test(panelE))
+const hookE = readFileSync('src/hooks/useTodaysCardRows.ts', 'utf8').replace(/\/\/.*$/gm, '')
+check('E: the program\'s today row keeps its weights through a recompute of the same day and clears them when the break read lands',
+  /setLayoffKnown\(true\); setHeld\(null\)/.test(hookE) && /held\.workout === workout && held\.today === today/.test(hookE) && !/setWeights\(null\)/.test(hookE))
+// The two raw-level readers.
+const bag = EXERCISE_DATABASE.find(e => e.equipment.includes('weighted backpack') && e.mechanics_tier !== 'primer')!
+const probed = probeNextKg(30, 'easy', bag, { ...p, training_experience: 'expert' } as unknown as UserProfile) // impossible on purpose (the level read safely)
+check('level: the testing week\'s next set for a level not known is finite and capped at the LOWEST improvised cap', Number.isFinite(probed) && probed <= Math.max(30, IMPROVISED_IMPLEMENT_CEILING_KG.beginner), [bag?.name, probed])
+check('...and a mis-cased level reads as itself', probeNextKg(10, 'easy', bag, { ...p, training_experience: 'Advanced' } as unknown as UserProfile) <= IMPROVISED_IMPLEMENT_CEILING_KG.advanced // impossible on purpose (the level read safely)
+  && probeNextKg(10, 'easy', bag, { ...p, training_experience: 'Advanced' } as unknown as UserProfile) > IMPROVISED_IMPLEMENT_CEILING_KG.beginner) // impossible on purpose (the level read safely)
+// At 3-5 reps the level decides the ladder (a beginner's is short), so the case is one where the level binds.
+const heavyBench = { ...benchW1, reps: '3-5' }
+const ladderOf = (prof: UserProfile) => (withRampStoodDown(heavyBench, RAMP_NOT_KNOWN_TODAY, prof).ramp_up?.sets ?? []).map(x => `${x.load_percent}x${x.reps}`).join(',')
+check('fixture: at 3-5 reps a beginner\'s ladder differs from an intermediate\'s', rampSchemeFor('3-5', 'beginner', false).length !== rampSchemeFor('3-5', 'intermediate', false).length)
+check('level: a stood-down ramp for a level not known builds up as a beginner (never an unknown key)', ladderOf({ ...p, training_experience: 'expert' } as unknown as UserProfile) === rampSchemeFor('3-5', 'beginner', false).map(x => `${x.load_percent}x${x.reps}`).join(',') // impossible on purpose (the level read safely)
+  && ladderOf({ ...p, training_experience: 'Intermediate' } as unknown as UserProfile) === rampSchemeFor('3-5', 'intermediate', false).map(x => `${x.load_percent}x${x.reps}`).join(',')) // impossible on purpose (the level read safely)
 
 console.log(`\n${ran - failures}/${ran} checks passed`)
 if (failures > 0) process.exit(1)

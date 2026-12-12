@@ -1166,10 +1166,13 @@ export function TodayPanel({
   const [layoffKnown, setLayoffKnown] = useState(false)
   useEffect(() => {
     setLayoffKnown(false)
+    setCardRampEased(null)
     if (!profileId) { setLayoff(NO_LAYOFF); return }
     let cancelled = false
     getLastWorkingSessionDate(profileId, today)
-      .then(last => { if (!cancelled) { setLayoff(layoffStatus(last, today)); setLayoffKnown(true) } })
+      // THE PER-LIFT ANSWER GOES IN THE SAME COMMIT AS THE READ LANDING (the lead's third review, E): it was worked out on
+      // the break as it stood before, so it is not known until the card's weights are worked out again on this one.
+      .then(last => { if (!cancelled) { setLayoff(layoffStatus(last, today)); setLayoffKnown(true); setCardRampEased(null) } })
       .catch(() => { if (!cancelled) setLayoff(NO_LAYOFF) })
     return () => { cancelled = true }
   }, [profileId, today])
@@ -1190,7 +1193,7 @@ export function TodayPanel({
       out.set(ex.name, reportedBuildUp[ex.name] ?? (r && r.kind !== 'stale' ? r.sets.length : 0))
     }
     return out
-  }, [workout, progressedLoads, addedForRows, layoff, profile, progressionNotes, reportedBuildUp])
+  }, [workout, progressedLoads, addedForRows, layoff, profile, progressionNotes, reportedBuildUp, rampToday])
   const breakStartDate = layoff.band !== 'none' ? addDays(today, -layoff.daysAway) : null
   const restartOffered = restartStillOffered(layoff.band, breakStartDate, planCreatedAt ? getLocalDateString(new Date(planCreatedAt)) : null)
   // "Not now" on the restart offer is remembered against THIS break (the date the last
@@ -1221,7 +1224,8 @@ export function TodayPanel({
     // TODAY'S CARD WEIGHTS: one library function (todays-card-weights.ts), so the coach's card reads the same number
     // the row shows (Builder E's ask, 28 Nov 2026). Here only the state it fills.
     let cancelled = false
-    setCardRampEased(null)
+    // THE LAST LANDED ANSWER STANDS UNTIL THE NEW ONE LANDS (E): a recompute mid-session (a set logged, a week re-read)
+    // no longer flips the card to stood down and back. When the break read itself changes, its effect above clears it.
     void todaysCardWeights({ profileId, today, liveWeek, workout, liveWeekPlan, mesocycle, planCreatedAt, currentWeek: currentMesoWeekObj, profile, layoff })
       .then(w => {
         if (cancelled) return
